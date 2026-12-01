@@ -969,9 +969,12 @@ export const useBoardModel = ({
   }, [G, phase, viewer, selectedUnitDef]);
   const unitMoveTargets: SpaceId[] = React.useMemo(() => [...unitIntents.keys()], [unitIntents]);
 
-  const pendingSpaceTargets: SpaceId[] = canDecide && pending
-    ? pending.options.filter((o) => SPACES[o.id]).map((o) => o.id as SpaceId)
-    : [];
+  const pendingSpaceTargets: SpaceId[] = React.useMemo(
+    () => (canDecide && pending
+      ? pending.options.filter((o) => SPACES[o.id]).map((o) => o.id as SpaceId)
+      : []),
+    [canDecide, pending],
+  );
   const battleTargets = [...enemyLandTargetsFrom(battleFrom), ...enemyNavalTargetsFrom(navalFrom)];
 
   const myOnMapArmies = viewer === null ? 0 : Object.values(G.units).filter((u) => u.owner === viewer && isArmyKind(u.kind) && u.space).length;
@@ -1808,7 +1811,7 @@ export const useBoardModel = ({
   // The map draws one ring per target with the style that explains it: an
   // ordered targeting mode owns the map, and the pending decision's spaces
   // stay visible underneath so a decision can always be answered by clicking.
-  const mapTargets: MapTarget[] = (() => {
+  const mapTargets: MapTarget[] = React.useMemo(() => {
     const out: MapTarget[] = [];
     const seen = new Set<SpaceId>();
     const add = (id: SpaceId, style: MapTarget["style"]) => {
@@ -1832,7 +1835,8 @@ export const useBoardModel = ({
     }
     for (const target of pendingSpaceTargets) add(target, "pending");
     return out;
-  })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targeting, unitIntents, pendingSpaceTargets]);
   const isCurrentSeat = !hotseat || seatUi.currentSeat === viewer;
   const otherSeatPending = hotseat && isCurrentSeat && pending !== null && viewer !== null &&
     pending.power !== viewer && seatUi.onSwitchSeat !== undefined;

@@ -213,41 +213,50 @@ const LocalImperialElegy = () => {
     setChoiceOpen((prev) => (prev[power] === open ? prev : {...prev, [power]: open}));
   }, []);
 
-  const eliminated = new Set<Power>(
-    snapshot === null ? [] : POWERS.filter((power) => snapshot.powers[power]?.eliminated === true),
+  const eliminated = React.useMemo(
+    () => new Set<Power>(snapshot === null ? [] : POWERS.filter((power) => snapshot.powers[power]?.eliminated === true)),
+    [snapshot],
   );
   // One match id for every seat of this shell: it is the same `Local()` master,
   // and exposing it on each seat is what lets a test (or the reader) tell a
   // re-dealt match from the running one without reading localStorage.
   const matchID = matchNonce === 0 ? MATCH_ID : `${MATCH_ID}_${matchNonce}`;
-  const seats = deriveSeatStatuses({
-    pendingPower: snapshot?.pending?.power ?? null,
-    activePower: snapshot?.activePower ?? "GE",
-    botSeats,
-    eliminated,
-    viewer: currentSeat,
-    locale,
-  });
+  const seats = React.useMemo(
+    () => deriveSeatStatuses({
+      pendingPower: snapshot?.pending?.power ?? null,
+      activePower: snapshot?.activePower ?? "GE",
+      botSeats,
+      eliminated,
+      viewer: currentSeat,
+      locale,
+    }),
+    [snapshot, botSeats, eliminated, currentSeat, locale],
+  );
 
-  const shellMenu = (
-    <>
-      <span className="ie-chip" data-testid="ie-local-difficulty">
-        {t.botDifficultyLabel} {botDifficultyLabel(botDifficulty, locale)}
-      </span>
-      <details className="ie-local-help">
-        <summary>{t.localHelpLabel}</summary>
-        <div className="ie-muted">{t.localHelp}</div>
-      </details>
-      <button
-        type="button"
-        className="ie-btn secondary ie-btn-xs"
-        data-testid="ie-seat-setup"
-        title={t.seatChangeWarning}
-        onClick={() => setConfirmNewGame(true)}
-      >
-        {t.newGame}
-      </button>
-    </>
+  // Memoized so `SeatUiContext` value stays referentially stable; it closes
+  // over live `t`, `botDifficulty`, `locale`, and the stable `setConfirmNewGame`.
+  const shellMenu = React.useMemo(
+    () => (
+      <>
+        <span className="ie-chip" data-testid="ie-local-difficulty">
+          {t.botDifficultyLabel} {botDifficultyLabel(botDifficulty, locale)}
+        </span>
+        <details className="ie-local-help">
+          <summary>{t.localHelpLabel}</summary>
+          <div className="ie-muted">{t.localHelp}</div>
+        </details>
+        <button
+          type="button"
+          className="ie-btn secondary ie-btn-xs"
+          data-testid="ie-seat-setup"
+          title={t.seatChangeWarning}
+          onClick={() => setConfirmNewGame(true)}
+        >
+          {t.newGame}
+        </button>
+      </>
+    ),
+    [t, botDifficulty, locale],
   );
 
   const seatUi = React.useMemo(

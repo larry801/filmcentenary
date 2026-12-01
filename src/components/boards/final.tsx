@@ -125,6 +125,8 @@ const FinalScoreTable = ({G, ctx, getName, showFinalScoreTable = true, showStats
     const [metric, setMetric] = React.useState<MetricType>("level");
     const [hoveredPlayer, setHoveredPlayer] = React.useState<number | null>(null);
     const [showStats, setShowStats] = React.useState<boolean>(showStatsSection && !showFinalScoreTable);
+    // When the stats section is hidden, skip all of its derivation work.
+    const statsActive = showStatsSection && showStats;
     const [vpStatsMode, setVpStatsMode] = React.useState<"source" | "card">("source");
     // 按牌模式下，悬停的卡牌显示在同一行的「相邻一列」，不遮挡正在浏览的那一列
     const [vpCardPreview, setVpCardPreview] = React.useState<{player: number, cardId: string} | null>(null);
@@ -165,6 +167,7 @@ const FinalScoreTable = ({G, ctx, getName, showFinalScoreTable = true, showStats
     };
 
     const timeline = React.useMemo(() => {
+        if (!statsActive) return [];
         const source = Array.isArray(G.settlementTimeline) ? [...G.settlementTimeline] : [];
         const currentTurn = typeof ctx.turn === "number" && Number.isFinite(ctx.turn) ? ctx.turn : 0;
         const playerCount = G.playerCount || G.pub.length || 1;
@@ -201,7 +204,7 @@ const FinalScoreTable = ({G, ctx, getName, showFinalScoreTable = true, showStats
             byRound.set(s.round, s);
         });
         return Array.from(byRound.values()).sort((a, b) => a.round - b.round);
-    }, [G, ctx.turn]);
+    }, [G, ctx.turn, statsActive]);
 
     // 2026-10 分数来源统计：按来源
     const vpSourceMatrix = React.useMemo(() => {

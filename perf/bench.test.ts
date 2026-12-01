@@ -16,6 +16,21 @@ const applyPlayerView = (state: any, pid: string) => ({
     G: FilmCentenaryGame.playerView(state.G, state.ctx, pid),
 });
 
+// Wall-clock milliseconds are recorded in `G`; exclude them from the digest.
+const TIMING_KEY_SKIP = new Set(['serverNowMs', 'currentTurnStartedAtMs', 'roundTimeMsByPlayer', 'totalTimeMsByPlayer']);
+const scrubTiming = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(scrubTiming);
+    if (value !== null && typeof value === 'object') {
+        const out: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+            if (k.endsWith('Ms') || TIMING_KEY_SKIP.has(k)) continue;
+            out[k] = scrubTiming(v);
+        }
+        return out;
+    }
+    return value;
+};
+
 let rngState = 12345;
 const rand = (n: number) => {
     rngState = (rngState * 1103515245 + 12345) & 0x7fffffff;
@@ -135,13 +150,16 @@ it('bench late game', () => {
         }
     }
     const finalState = fetchRaw();
-    const digest = crypto.createHash('sha1').update(JSON.stringify(finalState.G)).digest('hex');
+    // Deterministic digest: strip wall-clock timing fields recorded in game
+    // state (settlementTimeline.*Ms, timeTracking.*Ms...) so the SHA1 proves
+    // game-logic invariance rather than measuring real elapsed time.
+    const digest = crypto.createHash('sha1').update(JSON.stringify(scrubTiming(finalState.G))).digest('hex');
     console.log('DIGEST ' + JSON.stringify({
         digest,
         turn: finalState.ctx.turn,
         phase: finalState.ctx.phase,
         gameover: finalState.ctx.gameover ?? null,
-        gKB: +(JSON.stringify(finalState.G).length / 1024).toFixed(2),
+        gKB: +(JSON.stringify(scrubTiming(finalState.G)).length / 1024).toFixed(2),
     }));
     clients.forEach(c => c.stop());
 }, 600000);
