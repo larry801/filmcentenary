@@ -159,9 +159,14 @@ const theatreBox = (id: string | undefined): BoardBox => {
 };
 
 
-type TableStats = { markers: number; tokens: number; faces: number; texture: "pending" | "loaded" };
+type TableStats = {
+  markers: number; tokens: number; faces: number; texture: "pending" | "loaded";
+  drawCalls: number; triangles: number; shadowsEnabled: boolean; pixelRatio: number;
+};
 function statsEqual(a: TableStats, b: TableStats): boolean {
-  return a.markers === b.markers && a.tokens === b.tokens && a.faces === b.faces && a.texture === b.texture;
+  return a.markers === b.markers && a.tokens === b.tokens && a.faces === b.faces && a.texture === b.texture
+    && a.drawCalls === b.drawCalls && a.triangles === b.triangles
+    && a.shadowsEnabled === b.shadowsEnabled && a.pixelRatio === b.pixelRatio;
 }
 
 export const TableMap = ({
@@ -188,11 +193,15 @@ export const TableMap = ({
   const walkingRef = React.useRef(0);
 
   const [ready, setReady] = React.useState(false);
-  const [stats, setStats] = React.useState({
+  const [stats, setStats] = React.useState<TableStats>({
     markers: 0,
     tokens: 0,
     faces: 0,
     texture: "pending" as "pending" | "loaded",
+    drawCalls: 0,
+    triangles: 0,
+    shadowsEnabled: false,
+    pixelRatio: 1,
   });
   const [hovered, setHovered] = React.useState<SpaceId | null>(null);
   const [hoverAt, setHoverAt] = React.useState<Vec2 | null>(null);
@@ -269,6 +278,8 @@ export const TableMap = ({
         onContextLost: () => onUnavailable(),
         onSheetLoaded: () => setStats(prev => { const next = sceneRef.current?.stats() ?? prev; return statsEqual(prev, next) ? prev : next; }),
         onFacePainted: () => setStats(prev => { const next = sceneRef.current?.stats() ?? prev; return statsEqual(prev, next) ? prev : next; }),
+        // `renderer.info` is only populated after `renderer.render`; read it then.
+        onRendered: () => setStats(prev => { const next = sceneRef.current?.stats() ?? prev; return statsEqual(prev, next) ? prev : next; }),
       });
     } catch {
       onUnavailable();
@@ -582,6 +593,10 @@ export const TableMap = ({
       data-tokens={stats.tokens}
       data-faces={stats.faces}
       data-sheet-texture={stats.texture}
+      data-draw-calls={stats.drawCalls}
+      data-triangles={stats.triangles}
+      data-shadows={stats.shadowsEnabled ? "on" : "off"}
+      data-pixel-ratio={stats.pixelRatio}
       role="application"
       aria-label={t.map}
       aria-describedby="ie-table-3d-legend"
