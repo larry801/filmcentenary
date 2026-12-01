@@ -162,6 +162,7 @@ export class TableScene {
   private targetsSignature = "";
   private unitsSignature = "";
   private selectionSignature: string | null = null;
+  private controlBySpace = new Map<string, string | null>();
   private disposed = false;
   private sheetTexture: THREE.Texture | null = null;
 
@@ -252,6 +253,7 @@ export class TableScene {
     this.ringTextures.clear();
     this.targetsSignature = "";
     this.controlsSignature = "";
+    this.controlBySpace.clear();
     this.selectionSignature = null;
     if (this.state) this.setState(this.state);
     this.requestRender();
@@ -458,14 +460,29 @@ export class TableScene {
   }
 
   private syncControls(state: TableSceneState): void {
+    // Per-space incremental rebuild: only spaces whose `control` changed are
+    // disposed + recreated; untouched markers keep their meshes. A full
+    // signature short-circuit avoids work when nothing changed at all.
     const signature = SPACE_IDS.map((id) => state.G.spaces[id]?.control ?? "-").join(",");
     if (signature === this.controlsSignature) return;
     this.controlsSignature = signature;
-    this.disposeLayer(this.markerGroup);
-    this.markerGroup.clear();
     for (const id of SPACE_IDS) {
       const space = SPACES[id];
       const spaceState = state.G.spaces[id];
+      const prev = this.controlBySpace.get(id);
+      const nextControl = spaceState?.control ?? null;
+      if (prev === nextControl && space !== undefined && spaceState !== undefined &&
+        this.markerGroup.children.some((c) => c.userData?.spaceId === id)) {
+        continue; // unchanged space keeps its meshes
+      }
+      // remove + dispose existing meshes for this space
+      for (const child of [...this.markerGroup.children]) {
+        if (child.userData?.spaceId === id) {
+          this.disposeLayer(child);
+          this.markerGroup.remove(child);
+        }
+      }
+      this.controlBySpace.set(id, nextControl);
       if (!space || !spaceState) continue;
       const radius = markerRadius(space) / SCALE;
       const colours = this.counterPalette.powers[spaceState.control ?? ""] ?? this.counterPalette.neutral;
@@ -473,6 +490,8 @@ export class TableScene {
       const face = this.plate(space, radius, colours.fill);
       edge.position.y = 0.0035;
       face.position.y = 0.005;
+      edge.userData.spaceId = id;
+      face.userData.spaceId = id;
       this.markerGroup.add(edge, face);
     }
   }

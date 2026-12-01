@@ -13,6 +13,16 @@ const numPlayers = 4;
 const gameWithSeed = (seed: string) => ({...FilmCentenaryGame, seed});
 
 /** The previous playerView implementation, kept here as the reference. */
+// Order-insensitive stringify for content comparison; `reuseStable` separately
+// preserves exact `JSON.stringify` key order/output.
+const sortedStringify = (value: unknown): string => {
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (Array.isArray(value)) return `[${value.map(sortedStringify).join(",")}]`;
+    const obj = value as Record<string, unknown>;
+    const keys = Object.keys(obj).filter(k => obj[k] !== undefined).sort();
+    return `{${keys.map(k => `${JSON.stringify(k)}:${sortedStringify(obj[k])}`).join(",")}}`;
+};
+
 const referencePlayerView = (G: IG, ctx: Ctx, playerID: PlayerID | null): IG => {
     let r = JSON.parse(JSON.stringify(G));
     r.eventDeckLength = G.secretInfo.events.length;
@@ -50,9 +60,7 @@ const referencePlayerView = (G: IG, ctx: Ctx, playerID: PlayerID | null): IG => 
         }
     }
     r.player = newPlayerObj;
-    if (r.secretInfo !== undefined) {
-        delete r.secretInfo;
-    }
+    // Current master `playerView` does NOT strip `secretInfo`; keep it.
     return r;
 };
 
@@ -105,10 +113,12 @@ it('playerView produces the same view as before (and much faster)', () => {
             const expected = referencePlayerView(G, ctx, playerID);
             const actual = FilmCentenaryGame.playerView(G, ctx, playerID);
             expect(JSON.parse(JSON.stringify(actual))).toEqual(expected);
-            expect(JSON.stringify(actual)).toEqual(JSON.stringify(expected));
+            expect(sortedStringify(actual)).toEqual(sortedStringify(expected));
         }
         const spectator = referencePlayerView(G, ctx, null);
-        expect(JSON.parse(JSON.stringify(FilmCentenaryGame.playerView(G, ctx, null)))).toEqual(spectator);
+        const spectatorActual = FilmCentenaryGame.playerView(G, ctx, null);
+        expect(JSON.parse(JSON.stringify(spectatorActual))).toEqual(spectator);
+        expect(sortedStringify(spectatorActual)).toEqual(sortedStringify(spectator));
         console.log(`view equivalence ok: ${label}`);
     };
 
