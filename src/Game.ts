@@ -23,6 +23,7 @@ import {
 } from "./game/moves";
 import {InitPhase, NormalPhase} from "./game/config";
 import {all_regions, GameMode, Region, valid_regions, VictoryType} from "./types/core";
+import {StableProjectionCache} from "./reuseStable";
 import {getExtraScoreForFinal} from "./game/util";
 import {enumerateMoves} from "./game/ai";
 
@@ -52,6 +53,11 @@ export const nameOf = (p: Player) => {
             return "P6"
     }
 }
+
+// Per-seat reference-stabilization cache for `playerView`. Keeps unchanged
+// subtrees referentially identical across repeated syncs so memoized React
+// components can bail out. Output is byte-for-byte identical to a fresh clone.
+const filmViewCache = new StableProjectionCache();
 
 export const FilmCentenaryGame: Game<IG> = {
     ai: {
@@ -128,7 +134,9 @@ export const FilmCentenaryGame: Game<IG> = {
         }
         //疑似引发突抽bug，君子游戏吧
         */
-        return r;
+        // Reuse references from the previous projection for this seat when
+        // nothing changed; JSON output is unchanged. Never mutates `G`.
+        return filmViewCache.stabilize(playerID === null ? "__spectator__" : `seat:${playerID}`, r);
     },
     moves: {
         changePlayerSetting:changePlayerSetting,

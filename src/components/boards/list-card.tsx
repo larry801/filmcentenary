@@ -35,15 +35,44 @@ const getCardRevealText = (reveal: ICardReveal): string => {
     }
 }
 
-export const getLogText = (l: LogEntry, getPlayerName: (name: string) => string, G: IG): string => {
-    const text = getMoveLogText(l, getPlayerName, G);
+// Log entries are append-only and immutable, and rendering a line depends only
+// on the entry, the rendered player name, and the active i18n locale — NOT on
+// `G`. Cache the rendered string per entry + name + locale so the ~250 lookups
+// a late-game board does per render become cheap map reads across re-renders.
+let logTextCache = new WeakMap<object, Map<string, string>>();
+let logTextLocale = i18n.getLocaleName();
+i18n.listen(() => {
+    logTextLocale = i18n.getLocaleName();
+    logTextCache = new WeakMap();
+});
+
+export const getLogText = (l: LogEntry, getPlayerName: (name: string) => string, _G?: IG): string => {
+    const payload = (l.action as { payload?: { playerID?: string } }).payload;
+    const playerID = payload && typeof payload === "object" ? payload.playerID : undefined;
+    const name = playerID === undefined ? "" : getPlayerName(playerID);
+    const key = logTextLocale + "|" + name;
+    const cacheable = typeof l === "object" && l !== null;
+    if (cacheable) {
+        const perEntry = logTextCache.get(l);
+        if (perEntry !== undefined && perEntry.has(key)) return perEntry.get(key)!;
+    }
+    const text = formatMoveLogText(l, name);
     const reveals: ICardReveal[] = l.metadata?.cardReveals ??
         // 旧记录只有 updateSlot 的 updateResult
         (Array.isArray(l.metadata?.updateResult) ? [{reason: CardRevealReason.UPDATE, cards: l.metadata.updateResult}] : []);
-    return [text, ...reveals.map(getCardRevealText)].filter(t => t !== "").join('\n');
+    const result = [text, ...reveals.map(getCardRevealText)].filter(t => t !== "").join('\n');
+    if (cacheable) {
+        let perEntry = logTextCache.get(l);
+        if (perEntry === undefined) {
+            perEntry = new Map();
+            logTextCache.set(l, perEntry);
+        }
+        perEntry.set(key, result);
+    }
+    return result;
 }
 
-const getMoveLogText = (l: LogEntry, getPlayerName: (name: string) => string, G: IG): string => {
+const formatMoveLogText = (l: LogEntry, name: string): string => {
     switch (l.action.type) {
         case "GAME_EVENT":
             if (l.action.payload.type === "endTurn" && l.turn !== 1) {
@@ -54,13 +83,13 @@ const getMoveLogText = (l: LogEntry, getPlayerName: (name: string) => string, G:
         case "MAKE_MOVE":
             let moveName = l.action.payload.type;
             if (moveName === MoveNames.chooseEffect) {
-                return getPlayerName(l.action.payload.playerID) + i18n.chain.effect.chose + effName(
+                return name + i18n.chain.effect.chose + effName(
                     // @ts-ignore
                     l.action.payload.args[0].effect
                 )
             } else {
                 // @ts-ignore
-                return getPlayerName(l.action.payload.playerID) + i18n.chain.moves[moveName]({
+                return name + i18n.chain.moves[moveName]({
                     // @ts-ignore
                     args: l.action.payload.args
                 })
@@ -68,11 +97,11 @@ const getMoveLogText = (l: LogEntry, getPlayerName: (name: string) => string, G:
         case
         "REDO"
         :
-            return getPlayerName(l.action.payload.playerID) + i18n.chain.action.redo
+            return name + i18n.chain.action.redo
         case
         "UNDO"
         :
-            return getPlayerName(l.action.payload.playerID) + i18n.chain.action.undo
+            return name + i18n.chain.action.undo
         default:
             return ""
     }

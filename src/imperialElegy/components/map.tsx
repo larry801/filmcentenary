@@ -229,6 +229,7 @@ export const mapPropsEqual = (prev: IEMapProps, next: IEMapProps): boolean =>
   prev.locale === next.locale &&
   prev.focus === next.focus &&
   prev.emphasis === next.emphasis &&
+  prev.onFocusTarget === next.onFocusTarget &&
   prev.frame === next.frame &&
   prev.homeCapital === next.homeCapital &&
   prev.section === next.section;

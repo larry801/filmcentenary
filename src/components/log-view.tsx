@@ -16,7 +16,7 @@ export interface ILogViewProps {
     G: IG,
 }
 
-export const LogView = ({log, getPlayerName, G}: ILogViewProps) => {
+export const LogView = ({log, getPlayerName}: ILogViewProps) => {
 
     i18n.use();
 
@@ -32,7 +32,7 @@ export const LogView = ({log, getPlayerName, G}: ILogViewProps) => {
     }
 
     const onCopyLog = () => {
-        const logText = log.map((l: LogEntry) => getLogText(l, getPlayerName, G)).join("\r\n");
+        const logText = log.map((l: LogEntry) => getLogText(l, getPlayerName)).join("\r\n");
         copy(logText, {
             message: i18n.chain.lobby.copyPrompt,
         })
@@ -45,11 +45,11 @@ export const LogView = ({log, getPlayerName, G}: ILogViewProps) => {
         for (let idx = log.length - 1; idx >= 0 && lines.length < 50; idx--) {
             const entry = log[idx];
             if (entry.action.type !== "GAME_EVENT") {
-                lines.push(getLogText(entry, getPlayerName, G));
+                lines.push(getLogText(entry, getPlayerName));
             }
         }
         return lines.join('\n');
-    }, [log, log.length, getPlayerName, G]);
+    }, [log, log.length, getPlayerName]);
 
     return <Grid container size={12}>
         <Grid size={12}>

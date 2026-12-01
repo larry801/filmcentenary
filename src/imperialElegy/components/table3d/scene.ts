@@ -161,6 +161,7 @@ export class TableScene {
   private controlsSignature = "";
   private targetsSignature = "";
   private unitsSignature = "";
+  private selectionSignature: string | null = null;
   private disposed = false;
   private sheetTexture: THREE.Texture | null = null;
 
@@ -251,6 +252,7 @@ export class TableScene {
     this.ringTextures.clear();
     this.targetsSignature = "";
     this.controlsSignature = "";
+    this.selectionSignature = null;
     if (this.state) this.setState(this.state);
     this.requestRender();
   }
@@ -516,12 +518,17 @@ export class TableScene {
   }
 
   private syncSelection(state: TableSceneState): void {
-    const space = state.selected === null ? null : SPACES[state.selected];
+    const signature = state.selected;
+    const space = signature === null ? null : SPACES[signature];
     const existing = this.overlayGroup.getObjectByName("selection");
+    // Nothing changed AND the mesh is still on the overlay (syncTargets may
+    // have just cleared the overlay): skip disposing/rebuilding the ring.
+    if (signature === this.selectionSignature && (space === null || existing !== undefined)) return;
     if (existing) {
       this.disposeLayer(existing);
       this.overlayGroup.remove(existing);
     }
+    this.selectionSignature = signature;
     if (!space) return;
     const radius = (markerRadius(space) / SCALE) * 1.42;
     const mesh = new THREE.Mesh(

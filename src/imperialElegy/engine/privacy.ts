@@ -22,6 +22,7 @@ import {
 } from "../types";
 import {cardById, isCardId} from "./deck";
 import {FaceupCombatMap, faceupCombatCards} from "./greatWarFlow";
+import {StableProjectionCache} from "../../reuseStable";
 
 /** Placeholder written where a hidden card id used to be. */
 export const HIDDEN_CARD = "hidden" as const;
@@ -464,7 +465,14 @@ export const redactForView = (
     deals.shown = (deals.shown ?? []).filter((entry) =>
       entry.to === null || (viewerPower !== null && (entry.from === viewerPower || entry.to === viewerPower)));
   }
-  return view;
+  // Reference stabilization: reuse references from the previous projection for
+  // this seat when nothing changed. `JSON.stringify(view)` output is unchanged;
+  // no hidden information is added or removed; the authoritative state is never
+  // mutated. Helps memoized React children bail out across repeated syncs.
+  return stableViewCache.stabilize(seat === null ? "__spectator__" : `seat:${seat}`, view);
 };
+
+// Per-seat reference-stabilization cache for `redactForView`.
+const stableViewCache = new StableProjectionCache();
 
 export default redactForView;
