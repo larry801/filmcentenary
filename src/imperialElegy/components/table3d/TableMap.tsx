@@ -158,6 +158,12 @@ const theatreBox = (id: string | undefined): BoardBox => {
   return theatre ? theatre.box : PAPER;
 };
 
+
+type TableStats = { markers: number; tokens: number; faces: number; texture: "pending" | "loaded" };
+function statsEqual(a: TableStats, b: TableStats): boolean {
+  return a.markers === b.markers && a.tokens === b.tokens && a.faces === b.faces && a.texture === b.texture;
+}
+
 export const TableMap = ({
   G, selected, onSelect, targets, locale, t, focusedTarget = null, onFocusTarget,
   frame = null, focus = null, homeCapital = null, section = null, art, onUnavailable,
@@ -261,8 +267,8 @@ export const TableMap = ({
       scene = new TableScene(canvas, {
         art,
         onContextLost: () => onUnavailable(),
-        onSheetLoaded: () => setStats(sceneRef.current?.stats() ?? stats),
-        onFacePainted: () => setStats(sceneRef.current?.stats() ?? stats),
+        onSheetLoaded: () => setStats(prev => { const next = sceneRef.current?.stats() ?? prev; return statsEqual(prev, next) ? prev : next; }),
+        onFacePainted: () => setStats(prev => { const next = sceneRef.current?.stats() ?? prev; return statsEqual(prev, next) ? prev : next; }),
       });
     } catch {
       onUnavailable();
@@ -309,7 +315,10 @@ export const TableMap = ({
     const scene = sceneRef.current;
     if (scene === null) return;
     scene.setState({G, selected, targets});
-    setStats(scene.stats());
+    // Only re-render when a displayed stat actually changed; scene.setState
+    // already schedules the canvas frame and diffs layers internally.
+    const next = scene.stats();
+    setStats(prev => statsEqual(prev, next) ? prev : next);
   }, [G, selected, targets, art, ready]);
 
   // ---------------------------------------------------------------- framing

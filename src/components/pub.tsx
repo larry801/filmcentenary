@@ -129,16 +129,19 @@ export const PubPanel = ({log, ctx, i, idx, getName, G, regionRanks, hideLog = f
         return labelText
     }, [i.champions])
     // Only the tail of the log can be shown, so the whole history is not scanned.
+    // `getLogText` does not read `G`, so `G` is intentionally not a dependency;
+    // skip the scan entirely when the log panel is hidden.
     const playerLogText = React.useMemo(() => {
+        if (hideLog) return "";
         const lines: string[] = [];
         for (let idx2 = log.length - 1; idx2 >= 0 && lines.length < 40; idx2--) {
             const entry = log[idx2];
             if (entry.action.payload.playerID === playerID) {
-                lines.push(getLogText(entry, getName, G));
+                lines.push(getLogText(entry, getName));
             }
         }
         return lines.join('\n');
-    }, [log, log.length, playerID, getName, G]);
+    }, [hideLog, log, log.length, playerID, getName]);
     const schoolTitle = i.school !== null ? `${getCardName(i.school)}` : "";
 
     const formatDuration = (ms: number): string => {
