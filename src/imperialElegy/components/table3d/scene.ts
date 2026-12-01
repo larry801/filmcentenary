@@ -49,6 +49,7 @@ export interface TableSceneOptions {
   onSheetLoaded?: () => void;
   /** Called when a standee's module counter face has been painted. */
   onFacePainted?: () => void;
+  onRendered?: () => void;
 }
 
 /** How many counters a space paints before the "+N" badge takes over. */
@@ -162,7 +163,7 @@ export class TableScene {
   private targetsSignature = "";
   private unitsSignature = "";
   private selectionSignature: string | null = null;
-  private controlBySpace = new Map<string, string | null>();
+  private markerCount = 0;
   private disposed = false;
   private sheetTexture: THREE.Texture | null = null;
 
@@ -253,7 +254,6 @@ export class TableScene {
     this.ringTextures.clear();
     this.targetsSignature = "";
     this.controlsSignature = "";
-    this.controlBySpace.clear();
     this.selectionSignature = null;
     if (this.state) this.setState(this.state);
     this.requestRender();
@@ -269,14 +269,23 @@ export class TableScene {
   }
 
   /** What the table actually drew, for the host's diagnostics and its tests. */
-  stats(): {markers: number; tokens: number; faces: number; texture: "pending" | "loaded"} {
+  stats(): {
+    markers: number; tokens: number; faces: number; texture: "pending" | "loaded";
+    drawCalls: number; triangles: number; shadowsEnabled: boolean; pixelRatio: number;
+  } {
     let tokens = 0;
     for (const group of this.tokenGroups) tokens += group.children.length > 0 ? 1 : 0;
+    // `renderer.info` reflects the last rendered frame (main + shadow pass).
+    const info = this.renderer.info;
     return {
-      markers: Math.round(this.markerGroup.children.length / 2),
+      markers: this.markerCount,
       tokens,
       faces: this.moduleFaces.size,
       texture: this.sheetTexture === null ? "pending" : "loaded",
+      drawCalls: info.render.calls,
+      triangles: info.render.triangles,
+      shadowsEnabled: this.renderer.shadowMap.enabled,
+      pixelRatio: this.pixelRatio,
     };
   }
 
@@ -460,58 +469,85 @@ export class TableScene {
   }
 
   private syncControls(state: TableSceneState): void {
-    // Per-space incremental rebuild: only spaces whose `control` changed are
-    // disposed + recreated; untouched markers keep their meshes. A full
-    // signature short-circuit avoids work when nothing changed at all.
+    // Batched markers: one `InstancedMesh` per (shape x edge/face). Any control
+    // change rebuilds the small batch (145 spaces) instead of ~290 separate
+    // meshes; geometry is shared per shape, per-instance scale/color applied.
     const signature = SPACE_IDS.map((id) => state.G.spaces[id]?.control ?? "-").join(",");
     if (signature === this.controlsSignature) return;
     this.controlsSignature = signature;
+    this.disposeLayer(this.markerGroup);
+    this.markerGroup.clear();
+
+    type Kind = "capital" | "subcapital" | "navalBox" | "territory" | "other";
+    interface Inst { x: number; z: number; scaleX: number; scaleZ: number; color: string; }
+    const kindOf = (type: string): Kind =>
+      type === "capital" || type === "subcapital" ? type
+        : type === "navalBox" ? "navalBox"
+          : type === "territory" ? "territory" : "other";
+    const buckets = new Map<string, Inst[]>(); // key `${kind}|edge|face`
+    const push = (key: string, inst: Inst) => {
+      const list = buckets.get(key) ?? [];
+      list.push(inst);
+      buckets.set(key, list);
+    };
+
+    let count = 0;
     for (const id of SPACE_IDS) {
       const space = SPACES[id];
       const spaceState = state.G.spaces[id];
-      const prev = this.controlBySpace.get(id);
-      const nextControl = spaceState?.control ?? null;
-      if (prev === nextControl && space !== undefined && spaceState !== undefined &&
-        this.markerGroup.children.some((c) => c.userData?.spaceId === id)) {
-        continue; // unchanged space keeps its meshes
-      }
-      // remove + dispose existing meshes for this space
-      for (const child of [...this.markerGroup.children]) {
-        if (child.userData?.spaceId === id) {
-          this.disposeLayer(child);
-          this.markerGroup.remove(child);
-        }
-      }
-      this.controlBySpace.set(id, nextControl);
       if (!space || !spaceState) continue;
+      count++;
       const radius = markerRadius(space) / SCALE;
       const colours = this.counterPalette.powers[spaceState.control ?? ""] ?? this.counterPalette.neutral;
-      const edge = this.plate(space, radius * 1.12, this.counterPalette.ink);
-      const face = this.plate(space, radius, colours.fill);
-      edge.position.y = 0.0035;
-      face.position.y = 0.005;
-      edge.userData.spaceId = id;
-      face.userData.spaceId = id;
-      this.markerGroup.add(edge, face);
+      const kind = kindOf(space.type);
+      const x = space.x / SCALE;
+      const z = space.y / SCALE;
+      // per-shape unit-geometry scale (original geometry was built at `radius`)
+      const shapeScaleX = kind === "navalBox" ? radius * 2.2 : kind === "territory" || kind === "other" ? radius * 1.9 : radius;
+      const shapeScaleZ = kind === "navalBox" ? radius * 0.95 : kind === "territory" || kind === "other" ? radius * 1.9 : radius;
+      const starScale = kind === "capital" || kind === "subcapital" ? radius : 1;
+      const sx = (kind === "capital" || kind === "subcapital") ? starScale : shapeScaleX;
+      const sz = (kind === "capital" || kind === "subcapital") ? starScale : shapeScaleZ;
+      push(`${kind}|edge`, {x, z, scaleX: sx * 1.12, scaleZ: sz * 1.12, color: this.counterPalette.ink});
+      push(`${kind}|face`, {x, z, scaleX: sx, scaleZ: sz, color: colours.fill});
+    }
+    this.markerCount = count;
+
+    const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    const tmpMat = new THREE.Matrix4();
+    const tmpPos = new THREE.Vector3();
+    const tmpScale = new THREE.Vector3();
+    const tmpColor = new THREE.Color();
+    for (const [key, list] of buckets) {
+      const kind = key.split("|")[0];
+      const geometry = this.markerGeometry(kind as Kind);
+      const y = key.endsWith("|edge") ? 0.0035 : 0.005;
+      const material = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.85, metalness: 0});
+      const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i];
+        tmpPos.set(it.x, y, it.z);
+        tmpScale.set(it.scaleX, it.scaleZ, 1);
+        tmpMat.compose(tmpPos, rot, tmpScale);
+        mesh.setMatrixAt(i, tmpMat);
+        tmpColor.set(it.color);
+        mesh.setColorAt(i, tmpColor);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.renderOrder = 0;
+      this.markerGroup.add(mesh);
     }
   }
 
-  private plate(space: (typeof SPACES)[string], radius: number, colour: string): THREE.Mesh {
-    let geometry: THREE.BufferGeometry;
-    if (space.type === "capital" || space.type === "subcapital") {
-      geometry = new THREE.ShapeGeometry(starShape(radius), 24);
-    } else if (space.type === "navalBox") {
-      geometry = new THREE.PlaneGeometry(radius * 2.2, radius * 0.95);
-    } else if (space.type === "territory") {
-      geometry = new THREE.CircleGeometry(radius, 28);
-    } else {
-      geometry = new THREE.PlaneGeometry(radius * 1.9, radius * 1.9);
-    }
-    const material = new THREE.MeshStandardMaterial({color: new THREE.Color(colour), roughness: 0.85, metalness: 0});
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(space.x / SCALE, 0.004, space.y / SCALE);
-    return mesh;
+  // Fresh unit geometry per instanced mesh; shared across its instances and
+  // disposed with the layer. NOT cached across rebuilds because disposeLayer
+  // disposes `mesh.geometry`.
+  private markerGeometry(kind: "capital" | "subcapital" | "navalBox" | "territory" | "other"): THREE.BufferGeometry {
+    if (kind === "capital" || kind === "subcapital") return new THREE.ShapeGeometry(starShape(1), 24);
+    if (kind === "navalBox") return new THREE.PlaneGeometry(1, 1);
+    if (kind === "territory") return new THREE.CircleGeometry(1, 28);
+    return new THREE.PlaneGeometry(1, 1);
   }
 
   private syncTargets(state: TableSceneState): void {
@@ -778,5 +814,6 @@ export class TableScene {
       group.rotation.y = this.view.yaw + (group.userData.jitter as number ?? 0);
     }
     this.renderer.render(this.scene, this.camera);
+    this.options.onRendered?.();
   }
 }
