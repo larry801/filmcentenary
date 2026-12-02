@@ -192,7 +192,9 @@ export class TableScene {
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // PCFSoftShadowMap was removed in three@0.187 (it already fell back to
+    // PCF); use PCFShadowMap explicitly to avoid the warning, no visual change.
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     canvas.addEventListener("webglcontextlost", this.handleContextLost);
 
     this.ambient = new THREE.AmbientLight(0xffffff, 0.28);
