@@ -37,10 +37,10 @@ export interface IEBoardProps {
 }
 
 /** The full board for the seat that is in front of the reader. */
-const VisibleSeat = (props: IEBoardProps) => {
+const VisibleSeat = React.memo(function VisibleSeat(props: IEBoardProps) {
   const model = useBoardModel(props);
   return <BoardLayout model={model}/>;
-};
+});
 
 /**
  * A hotseat seat that is *not* in front.
