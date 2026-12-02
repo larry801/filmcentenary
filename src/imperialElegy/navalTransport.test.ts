@@ -57,7 +57,10 @@ const walk = (node: unknown, visit: (element: React.ReactElement<any>) => void):
   if (!React.isValidElement(node)) return;
   const el = node as React.ReactElement<any>;
   visit(el);
-  if (typeof el.type === "function") { try { walk((el.type as (p: any) => unknown)(el.props), visit); } catch {} }
+  // Unwrap `React.memo` components: `el.type` is `{$$typeof, type, compare}`,
+  // not a function. Call the inner component so memoized trees still walk.
+  const renderType = (el.type as any)?.$$typeof === Symbol.for("react.memo") ? (el.type as any).type : el.type;
+  if (typeof renderType === "function") { try { walk((renderType as (p: any) => unknown)(el.props), visit); } catch {} }
   walk(el.props?.children, visit);
 };
 const byTestId = (tree: React.ReactElement, testId: string): React.ReactElement<any> | undefined => {
