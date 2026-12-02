@@ -1837,18 +1837,32 @@ export const useBoardModel = ({
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targeting, unitIntents, pendingSpaceTargets]);
+
+  const mapLegalTargets = React.useMemo(
+    () => mapTargets.filter((target) => target.style === "pending").map((target) => target.id),
+    [mapTargets],
+  );
+  const mapBattleTargets = React.useMemo(
+    () => mapTargets.filter((target) => target.style === "attack").map((target) => target.id),
+    [mapTargets],
+  );
   const isCurrentSeat = !hotseat || seatUi.currentSeat === viewer;
   const otherSeatPending = hotseat && isCurrentSeat && pending !== null && viewer !== null &&
     pending.power !== viewer && seatUi.onSwitchSeat !== undefined;
-  const modePill = targeting !== null ? {
-    label: interactionPrompt(targeting.intent, actualLocale),
-    from: spaceLabel(targeting.from, actualLocale),
-    count: targeting.targets.length,
-    cancelLabel: t.cancel,
-    onCancel: () => dispatch({type: "cancel"}),
-    targets: targeting.targets.map((id) => ({id, label: spaceLabel(id, actualLocale)})),
-    onChoose: (id: SpaceId) => submitTargeting(id),
-  } : null;
+  const modePill = React.useMemo(
+    () => (targeting !== null ? {
+      label: interactionPrompt(targeting.intent, actualLocale),
+      from: spaceLabel(targeting.from, actualLocale),
+      count: targeting.targets.length,
+      cancelLabel: t.cancel,
+      onCancel: () => dispatch({type: "cancel"}),
+      targets: targeting.targets.map((id) => ({id, label: spaceLabel(id, actualLocale)})),
+      onChoose: (id: SpaceId) => submitTargeting(id),
+    } : null),
+    // `dispatch` is stable (useReducer); `submitTargeting` is a stable callback.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [targeting, actualLocale, t.cancel],
+  );
 
   // The reference drawer is opened from the track strip, the mat and the
   // menus; one stable callback keeps those regions free of their own state.
@@ -1859,8 +1873,8 @@ export const useBoardModel = ({
     toast,
     dismissToast,
     modePill,
-    mapLegalTargets: mapTargets.filter((target) => target.style === "pending").map((target) => target.id),
-    mapBattleTargets: mapTargets.filter((target) => target.style === "attack").map((target) => target.id),
+    mapLegalTargets,
+    mapBattleTargets,
     mapTargets,
     // The ring the map paints brightest: the chooser's destination, else the
     // keyboard's focus, else nothing.
