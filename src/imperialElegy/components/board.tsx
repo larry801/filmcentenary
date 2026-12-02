@@ -58,7 +58,7 @@ const VisibleSeat = (props: IEBoardProps) => {
  * and a hidden human seat costs nothing.  The interface is built again the
  * moment the reader switches to the seat.
  */
-const HiddenSeat = (props: IEBoardProps) => {
+const HiddenSeat = React.memo(function HiddenSeat(props: IEBoardProps) {
   const botSeats = React.useContext(BotSeatsContext)?.seats;
   const viewer = powerForPlayer(props.playerID);
   useBotAutoSubmit({
@@ -69,7 +69,7 @@ const HiddenSeat = (props: IEBoardProps) => {
     enabled: props.hotseat === true && viewer !== null && (botSeats?.has(viewer) ?? false),
   });
   return null;
-};
+});
 
 /**
  * The board is a thin composition of the state hook and the presentational
