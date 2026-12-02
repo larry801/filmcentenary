@@ -194,6 +194,9 @@ export class TableScene {
     this.renderer.shadowMap.enabled = true;
     // PCFSoftShadowMap was removed in three@0.187 (it already fell back to
     // PCF); use PCFShadowMap explicitly to avoid the warning, no visual change.
+    // info autoReset=false: we reset() explicitly per render and read after
+    // renderer.render completes (onRendered), never reading a reset-0 frame.
+    this.renderer.info.autoReset = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     canvas.addEventListener("webglcontextlost", this.handleContextLost);
 
@@ -815,6 +818,7 @@ export class TableScene {
     for (const group of this.tokenGroups) {
       group.rotation.y = this.view.yaw + (group.userData.jitter as number ?? 0);
     }
+    this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
     this.options.onRendered?.();
   }
