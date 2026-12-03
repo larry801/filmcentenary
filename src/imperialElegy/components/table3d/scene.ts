@@ -35,6 +35,7 @@ import {COUNTER_TEXTURE_PX, type CounterFace, counterFace, drawCounterFace, draw
 import {type UnitFaceArt, loadCounterImage, unitFaceArt} from "./unitArt";
 import {pickSpace, pickRadius} from "./hitTest";
 import {standeeTransform, type StandeePiece, type StandeePlacement} from "./standee";
+import {unitsSignature} from "./unitsSignature";
 
 export interface TableSceneState {
   G: ImperialElegyState;
@@ -690,7 +691,9 @@ export class TableScene {
 
   private syncTokens(state: TableSceneState): void {
     const units = Object.values(state.G.units ?? {});
-    const signature = units.map((unit) => `${unit.id}:${unit.space ?? "-"}:${unit.steps}`).sort().join(",");
+    // Every field that changes a counter's printed face is in the signature
+    // (see `unitsSignature`): a captured or refitted unit rebuilds its batch.
+    const signature = unitsSignature(units);
     if (signature === this.unitsSignature) return;
     this.unitsSignature = signature;
     this.sun.shadow.needsUpdate = true;

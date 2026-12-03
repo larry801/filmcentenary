@@ -35,6 +35,9 @@ Without it `html-dump` skips itself; `client-render` fails to import.
 | `table3d-browser.test.ts` | real Chromium (SwiftShader): structure `data-*` + in-page rAF frame gaps during an orbit. Opt-in: `TABLE3D_BROWSER=1`, needs a Vite server (starts one if absent) |
 | `table3d-shot.mjs` | deterministic felt-table screenshot + SHA-256, for a before/after pixel diff |
 | `table3d-shot-paper.mjs` | the same for the paper material (no shadow pass) |
+| `ie-region-cost.test.tsx` | per-region committed cost of one IE board update; run with `NODE_ENV=production` (React.Profiler is a no-op there, so it times the `flushSync` commit) |
+| `ie-map-cost.test.tsx` | splits an IE map update: marker loop, `shrinkMarkers`, `placeLabels`; production React only |
+| `slice-stability.test.tsx` | which board-model members change identity between two renders of one state (`sliceModel` memo targets) |
 | `render.test.tsx` | server render cost of the board for early/late states |
 | `client-render.test.tsx` | jsdom client benchmark: mount + state update time and DOM churn per update |
 | `html-dump.test.tsx` | writes board/dialog HTML to `perf/out/` so two revisions can be diffed byte for byte |

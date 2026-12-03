@@ -43,6 +43,16 @@ const hotseatGame = (scenario: ScenarioId, noGw: boolean, botDifficulty: BotDiff
     setupImperialElegy(ctx, {scenario, ...(noGw ? {noGw: true} : {}), botDifficulty}),
 });
 
+/**
+ * The unconfigured client, used only as the `typeof` for the cache below.
+ *
+ * The shell re-renders whenever a seat reports its state (for the strip), and
+ * every seat must keep the *same* component identity across those renders:
+ * a new client component would remount the board and restart a bot's 500 ms
+ * auto-submit timer.  `boardClientFor` is what guarantees that (one cached
+ * component per configuration), so no `React.memo` wrapper is needed here —
+ * the shell passes stable props and the cache returns the same type.
+ */
 const BoardClient = Client({
   numPlayers: 6,
   game: ImperialElegyGameDef,
@@ -50,11 +60,6 @@ const BoardClient = Client({
   multiplayer: Local(),
   debug: false,
 });
-
-// The shell re-renders when a seat reports its state (for the strip).  Memoising
-// the clients, and the context value below, keeps that shell update from
-// re-rendering all six boards and resetting a bot's 500 ms auto-submit timer.
-const MemoBoardClient = React.memo(BoardClient);
 
 /** Cache one client per (scenario, No-GW) pair so React keeps the same component. */
 const clients = new Map<string, typeof BoardClient>();

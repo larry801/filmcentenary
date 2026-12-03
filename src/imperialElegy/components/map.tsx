@@ -356,6 +356,15 @@ export const IEMap = React.memo(
     // under half the gap: South Africa and Rhodesia are 138 board units apart,
     // which is 8 screen pixels at fit zoom on a phone, so their counters used
     // to merge into one blob and a tap could not say which was meant.
+    // `shrinkMarkers` only depends on which spaces are on the map, and that set
+    // is fixed for a match (a scenario removes spaces from the printed board,
+    // not mid-game).  Keying the memo on a membership signature rather than on
+    // the `G.spaces` object keeps the O(n^2) radius pass from rerunning on
+    // every move, while a scenario's different set still recomputes it.
+    const spaceSignature = React.useMemo(
+      () => SPACE_IDS.filter((id) => G.spaces[id]).join(","),
+      [G.spaces],
+    );
     const markerRadii = React.useMemo(() => {
       const points: MarkerPoint[] = SPACE_IDS.flatMap((id) => {
         const space = SPACES[id];
@@ -363,7 +372,8 @@ export const IEMap = React.memo(
         return [{id, x: space.x, y: space.y, radius: markerRadius(id)}];
       });
       return shrinkMarkers(points);
-    }, [G.spaces]);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [spaceSignature]);
 
     const radiusOf = React.useCallback(
       (id: SpaceId) => markerRadii.get(id) ?? markerRadius(id),

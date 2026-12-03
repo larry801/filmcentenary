@@ -1671,15 +1671,22 @@ export const useBoardModel = ({
   // Card choices that the rules require now (home card, National Goal, the prep
   // stability discard) join the same pinned dock, so a tall map or a long hand
   // cannot hide them. HandPanel only shows a pointer.
-  const choicesProps = {
+  // Rebuilt only when one of the inputs changes.  The object travels through
+  // the core slice and is compared by reference by the layout, so a fresh
+  // object on every render would defeat that comparison for every seat.
+  const choicesProps = React.useMemo(() => ({
     viewer, me, locale: actualLocale, t, phase, canPhaseAct, hand, ngChoices,
     // 9.1: the home-card faces are not offered while the table is still
     // negotiating, so the inline fallback (a decision owns the board) cannot
     // become a second, premature home-card entry.
     homeReady: negotiationConcludedNow,
     doAction, moves,
-  };
-  const choiceKinds = handChoiceAvailability(choicesProps);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [viewer, me, actualLocale, t, phase, canPhaseAct, hand, ngChoices, negotiationConcludedNow, doAction, moves]);
+  const choiceKinds = React.useMemo(
+    () => handChoiceAvailability(choicesProps),
+    [choicesProps],
+  );
   // A decision this seat owes opens the panel by itself; the reader can close
   // it again without dismissing the decision.
   const pendingId = pending?.id ?? null;
@@ -2216,6 +2223,9 @@ export const useBoardModel = ({
   // The layout reads `locale`, while the hook's own bag only has
   // `actualLocale`; the slices need the alias too, or a region that forwards
   // it (the hand tray) silently falls back to English.
+  //
+  // `sliceModel` runs once per render (it used to run twice: once for the
+  // spread and once just to take `hand` back out of it).
   const withTray = {
     ...values,
     locale: values.actualLocale as "en" | "zh_CN",
@@ -2225,11 +2235,11 @@ export const useBoardModel = ({
     expanded: trayExpanded,
     onToggleExpanded: () => setTrayExpanded((value) => !value),
   } as unknown as ModelValues;
+  const slices = sliceModel(withTray);
   return {
     ...raw,
     locale: values.actualLocale as "en" | "zh_CN",
-    ...sliceModel(withTray),
-    hand: sliceModel(withTray).hand,
+    ...slices,
     onOpenReference,
     toast,
     dismissToast,
