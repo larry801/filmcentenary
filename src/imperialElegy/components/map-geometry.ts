@@ -287,14 +287,30 @@ export const shrinkMarkers = (points: readonly MarkerPoint[], fraction = 0.42): 
   const caps = new Map<string, number>();
   for (let i = 0; i < points.length; i++) {
     const a = points[i];
-    let nearest = Number.POSITIVE_INFINITY;
+    // The board has 145 spaces, so this pass does ~21,000 distance tests and
+    // `Math.hypot`'s overflow-safe scaling dominates them.  Rank candidates by
+    // squared distance (monotonic, so the same neighbour wins) and call
+    // `hypot` once for the winner, which keeps the radius bit-identical.
+    let nearestSquared = Number.POSITIVE_INFINITY;
+    let nearestIndex = -1;
     for (let j = 0; j < points.length; j++) {
       if (i === j) continue;
       const b = points[j];
-      nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.y - b.y));
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      const distanceSquared = dx * dx + dy * dy;
+      if (distanceSquared < nearestSquared) {
+        nearestSquared = distanceSquared;
+        nearestIndex = j;
+      }
     }
     // A lone space (or a degenerate one) keeps its printed size.
-    caps.set(a.id, Number.isFinite(nearest) ? Math.min(a.radius, nearest * fraction) : a.radius);
+    if (nearestIndex < 0) {
+      caps.set(a.id, a.radius);
+      continue;
+    }
+    const nearest = points[nearestIndex];
+    caps.set(a.id, Math.min(a.radius, Math.hypot(a.x - nearest.x, a.y - nearest.y) * fraction));
   }
   return caps;
 };

@@ -342,6 +342,29 @@ describe("marker shrinking", () => {
     expect(Math.hypot(1329 - 1449, 4702 - 4739)).toBeGreaterThan(a + b);
   });
 
+  test("the squared-distance ranking picks the same radius as a full hypot scan", () => {
+    // The performance fix ranks candidates by squared distance and calls
+    // `hypot` once for the winner.  Squared distance is monotonic, so the
+    // winner must be identical, and the radius must stay bit-identical.
+    const points = [
+      {id: "a", x: 0, y: 0, radius: 74},
+      {id: "b", x: 100, y: 0, radius: 74},
+      {id: "c", x: 100.5, y: 0, radius: 104},
+      {id: "d", x: 300, y: 400, radius: 74},
+    ];
+    const reference = (i: number): number => {
+      let nearest = Number.POSITIVE_INFINITY;
+      points.forEach((b, j) => {
+        if (i !== j) nearest = Math.min(nearest, Math.hypot(points[i].x - b.x, points[i].y - b.y));
+      });
+      return Math.min(points[i].radius, nearest * 0.42);
+    };
+    const caps = shrinkMarkers(points);
+    points.forEach((point, i) => {
+      expect(caps.get(point.id)).toBe(reference(i));
+    });
+  });
+
   test("well-separated markers keep their printed size", () => {
     const caps = shrinkMarkers([
       {id: "london", x: 1576, y: 1568, radius: 74},

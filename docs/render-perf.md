@@ -158,3 +158,47 @@ commits, same-ref update 1, deep-equal-new-ref 1, real move 1 (~52 ms of
 committed work per update on the dev machine). `perf/ie-hook-vs-layout.test.tsx`
 splits that: the hook alone is ~1 ms; the layout (`BoardLayout` + SVG map)
 is ~53 ms. Use it before claiming a render change helps.
+
+## Round 2 — measured in production React (`perf/ie-region-cost`, `perf/ie-map-cost`)
+
+The earlier app-level numbers came from a **development** React build, which
+inflates committed work 5–10×. Measured with `NODE_ENV=production` (where
+`React.Profiler` is a no-op, so the harness times the `flushSync` commit), one
+real Imperial Elegy update costs:
+
+| region | update |
+| --- | --- |
+| whole `BoardLayout` (hook + every region) | **~2.9 ms** |
+| `MapPanel` alone (mounted by itself) | ~7.9 ms |
+| `PlayerMat` / `OrdersRegion` / `TrackStrip` | 0.5–1.2 ms |
+| `TurnPanel`, `War`, `Hand`, `Reference`, `LogList` | ≤ 0.7 ms |
+
+So the 2D board is **not** where a player's frame time goes; the remaining
+React memo work (region `memo`s, `FinalScoreTable` memo, `sliceModel` dedup)
+would buy tenths of a millisecond. Two cheap wins were taken anyway:
+
+- **`shrinkMarkers`**: rank neighbours by squared distance and call `hypot`
+  once for the winner — **10.0 ms → 0.22 ms** per pass, bit-identical output
+  (a test pins that against a full `hypot` scan). The pass was already memoised
+  by a space-membership signature instead of `G.spaces` identity.
+- **`sliceModel` once per render** (it was built twice) and
+  `choicesProps`/`choiceKinds` memoised.
+- `MemoBoardClient` was dead code (the per-configuration component cache is
+  what keeps board identity stable); removed rather than left as a no-op.
+
+**Not done, and why:** `FinalScoreTable` overall `memo`, `BoardLayout`/region
+`React.memo`, `deltaState`/PATCH, `useSyncExternalStoreWithSelector` and moving
+`*Ms` out of `G` are all bigger than the measured win. `*Ms` lives in the
+**Film** `IG` only (Imperial Elegy has no wall-clock fields in `G`); changing it
+is a synchronized-state design change, not a rendering tweak.
+
+### 3D: unit-layer signature
+
+`syncTokens` now keys on `unitsSignature` (id, space, kind, owner, steps, sea/land)
+instead of `id:space:steps`, so a captured or refitted counter rebuilds its
+batch. Pixels unchanged (`perf/table3d-shot` control diff still 11 channels).
+
+`perf/html-dump`'s `dialogs.html` is not a usable byte control: its jsdom has no
+`matchMedia`, so `FinalScoreTable` throws and the dump embeds an ErrorBoundary
+stack trace that changes with line numbers. `board.html` **is** byte-identical
+before/after all of the above.
