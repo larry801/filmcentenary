@@ -34,6 +34,7 @@ import {type TablePalette, readTablePalette} from "./palette";
 import {COUNTER_TEXTURE_PX, type CounterFace, counterFace, drawCounterFace, drawUnitFace} from "./counterFace";
 import {type UnitFaceArt, loadCounterImage, unitFaceArt} from "./unitArt";
 import {pickSpace, pickRadius} from "./hitTest";
+import {standeeTransform, type StandeePiece, type StandeePlacement} from "./standee";
 
 export interface TableSceneState {
   G: ImperialElegyState;
@@ -55,6 +56,26 @@ export interface TableSceneOptions {
 /** How many counters a space paints before the "+N" badge takes over. */
 const VISIBLE_TOKENS = 3;
 const SCALE = WORLD_SCALE;
+
+/** The four shared solids every standee is built from, at one world unit. */
+interface StandeeGeometry {
+  body: THREE.BoxGeometry;
+  front: THREE.PlaneGeometry;
+  back: THREE.PlaneGeometry;
+  base: THREE.CylinderGeometry;
+}
+
+/**
+ * One instance write: which batch, which slot in it, and which standee
+ * placement the matrix should come from.
+ */
+interface StandeeSlot {
+  mesh: THREE.InstancedMesh;
+  index: number;
+  placement: number;
+  piece: StandeePiece;
+}
+
 const SHEET = {
   width: (background.viewBox?.[0] ?? 7706) / SCALE,
   height: (background.viewBox?.[1] ?? 5462) / SCALE,
@@ -124,10 +145,19 @@ const disposeMaterial = (material: THREE.Material | THREE.Material[], keep: Set<
 const disposeTree = (root: THREE.Object3D, keep: Set<THREE.Texture> = new Set()): void => {
   root.traverse((node) => {
     const mesh = node as THREE.Mesh;
-    if (mesh.geometry) mesh.geometry.dispose();
+    if (mesh.geometry && !mesh.userData.sharedGeometry) mesh.geometry.dispose();
     if (mesh.material) disposeMaterial(mesh.material, keep);
   });
 };
+
+/** The four unit solids every standee is instanced from. */
+const buildStandeeGeometry = (): StandeeGeometry => ({
+  body: new THREE.BoxGeometry(1, 1, 1),
+  /** y = 0..1 above the table, the counter's own proportions in x/z. */
+  front: new THREE.PlaneGeometry(1, 1),
+  back: new THREE.PlaneGeometry(1, 1),
+  base: new THREE.CylinderGeometry(0.26, 0.3, 0.03, 16),
+});
 
 export class TableScene {
   private readonly canvas: HTMLCanvasElement;
@@ -138,7 +168,12 @@ export class TableScene {
   private readonly sheetGroup = new THREE.Group();
   private readonly markerGroup = new THREE.Group();
   private readonly tokenGroup = new THREE.Group();
+  /** The legal-target rings, batched per ring style (never holds the selection). */
+  private readonly targetGroup = new THREE.Group();
+  /** The selection/focus ring, one mesh, rebuilt only when the selection moves. */
   private readonly overlayGroup = new THREE.Group();
+  /** The unit plane shared by every batched target ring. */
+  private readonly targetPlane = new THREE.PlaneGeometry(1, 1);
   private readonly sun: THREE.DirectionalLight;
   private readonly fill: THREE.HemisphereLight;
   private readonly ambient: THREE.AmbientLight;
@@ -147,7 +182,19 @@ export class TableScene {
   private readonly moduleFaces = new Set<string>();
   private readonly ringTextures = new Map<string, THREE.CanvasTexture>();
   private readonly materialCache = new Map<string, THREE.Material>();
-  private readonly tokenGroups: THREE.Group[] = [];
+  /** The batched standee layers: one instanced mesh per printed face. */
+  private tokenMeshes: THREE.InstancedMesh[] = [];
+  /** One placement per visible standee, shared by its body/front/back/base. */
+  private standees: StandeePlacement[] = [];
+  /** One matrix write per standee piece; rebuilt with the token layer. */
+  private instanceSlots: StandeeSlot[] = [];
+  /** The camera yaw the standee instances were last laid out at. */
+  private standeeYaw = Number.NaN;
+  /** The four unit solids every standee is instanced from (scene lifetime). */
+  private readonly standeeGeometry: StandeeGeometry;
+  /** The shadow's look-at point at the last shadow-map update. */
+  private shadowTargetX = Number.NaN;
+  private shadowTargetZ = Number.NaN;
   private readonly rims: THREE.Mesh[] = [];
   private readonly counterPalette: TablePalette["counters"];
   private readonly options: TableSceneOptions;
@@ -207,6 +254,12 @@ export class TableScene {
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0008;
+    // The light follows the camera's look-at point, but the shadow used to be
+    // redrawn every frame even when nothing in the picture moved.  A still
+    // camera now reuses the map; `needsUpdate` is set when the framing or the
+    // counters change (see `render`).
+    this.sun.shadow.autoUpdate = false;
+    this.sun.shadow.needsUpdate = true;
     const shadowCamera = this.sun.shadow.camera;
     shadowCamera.left = -9;
     shadowCamera.right = 9;
@@ -216,7 +269,8 @@ export class TableScene {
     shadowCamera.far = 40;
     shadowCamera.updateProjectionMatrix();
     this.scene.add(this.ambient, this.fill, this.sun, this.sun.target);
-    this.scene.add(this.tableGroup, this.sheetGroup, this.markerGroup, this.tokenGroup, this.overlayGroup);
+    this.scene.add(this.tableGroup, this.sheetGroup, this.markerGroup, this.tokenGroup, this.targetGroup, this.overlayGroup);
+    this.standeeGeometry = buildStandeeGeometry();
 
     this.buildTable();
     this.loadSheetTexture();
@@ -278,13 +332,11 @@ export class TableScene {
     markers: number; tokens: number; faces: number; texture: "pending" | "loaded";
     drawCalls: number; triangles: number; shadowsEnabled: boolean; pixelRatio: number;
   } {
-    let tokens = 0;
-    for (const group of this.tokenGroups) tokens += group.children.length > 0 ? 1 : 0;
     // `renderer.info` reflects the last rendered frame (main + shadow pass).
     const info = this.renderer.info;
     return {
       markers: this.markerCount,
-      tokens,
+      tokens: this.standees.length,
       faces: this.moduleFaces.size,
       texture: this.sheetTexture === null ? "pending" : "loaded",
       drawCalls: info.render.calls,
@@ -327,6 +379,14 @@ export class TableScene {
     if (this.frame !== 0) cancelAnimationFrame(this.frame);
     this.canvas.removeEventListener("webglcontextlost", this.handleContextLost);
     disposeTree(this.scene);
+    // The batched layers and the selection ring share one plane and one set of
+    // standee solids for the scene's lifetime, so `disposeTree` skipped them
+    // (`userData.sharedGeometry`); release their GPU buffers explicitly.
+    this.targetPlane.dispose();
+    this.standeeGeometry.body.dispose();
+    this.standeeGeometry.front.dispose();
+    this.standeeGeometry.back.dispose();
+    this.standeeGeometry.base.dispose();
     this.tokenTextures.forEach((texture) => texture.dispose());
     this.ringTextures.forEach((texture) => texture.dispose());
     this.sheetTexture?.dispose();
@@ -430,6 +490,8 @@ export class TableScene {
     const felt = art === "felt";
     this.renderer.shadowMap.enabled = felt;
     this.sun.castShadow = felt;
+    // Switching material toggles whether there is a shadow pass at all.
+    this.sun.shadow.needsUpdate = true;
     // three's physical units divide a light by PI inside the Lambert BRDF, so
     // a sheet lit at ~1.5 units renders at half its printed brightness.  These
     // values put the printed paper back at the scan's own tone.
@@ -480,6 +542,7 @@ export class TableScene {
     const signature = SPACE_IDS.map((id) => state.G.spaces[id]?.control ?? "-").join(",");
     if (signature === this.controlsSignature) return;
     this.controlsSignature = signature;
+    this.sun.shadow.needsUpdate = true;
     this.disposeLayer(this.markerGroup);
     this.markerGroup.clear();
 
@@ -556,24 +619,47 @@ export class TableScene {
   }
 
   private syncTargets(state: TableSceneState): void {
+    // One `InstancedMesh` per ring style: a legal-target layer is at most a few
+    // dozen rings, but they share four textures, so batching them removes one
+    // draw call per ring.  The selection ring lives in `overlayGroup` and is
+    // never touched here.
     const signature = state.targets.map((target) => `${target.id}:${target.style}`).join(",");
     if (signature === this.targetsSignature) return;
     this.targetsSignature = signature;
-    this.disposeLayer(this.overlayGroup);
-    this.overlayGroup.clear();
+    this.sun.shadow.needsUpdate = true;
+    this.disposeLayer(this.targetGroup);
+    this.targetGroup.clear();
+    const byStyle = new Map<MapTargetStyle, Array<{space: typeof SPACES[SpaceId]; radius: number}>>();
     for (const target of state.targets) {
       const space = SPACES[target.id];
       if (!space) continue;
-      const radius = (markerRadius(space) / SCALE) * 1.55;
-      const texture = this.ringTexture(target.style, false);
-      const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(radius * 2, radius * 2),
-        new THREE.MeshBasicMaterial({map: texture, transparent: true, depthWrite: false}),
-      );
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(space.x / SCALE, 0.008, space.y / SCALE);
+      const list = byStyle.get(target.style) ?? [];
+      list.push({space, radius: (markerRadius(space) / SCALE) * 1.55});
+      byStyle.set(target.style, list);
+    }
+    if (byStyle.size === 0) return;
+    const rotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    const matrix = new THREE.Matrix4();
+    const position = new THREE.Vector3();
+    const scale = new THREE.Vector3();
+    for (const [style, list] of byStyle) {
+      const geometry = this.targetPlane;
+      const material = new THREE.MeshBasicMaterial({
+        map: this.ringTexture(style, false),
+        transparent: true,
+        depthWrite: false,
+      });
+      const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+      mesh.userData.sharedGeometry = true;
+      list.forEach(({space, radius}, index) => {
+        position.set(space.x / SCALE, 0.008, space.y / SCALE);
+        scale.set(radius * 2, radius * 2, 1);
+        matrix.compose(position, rotation, scale);
+        mesh.setMatrixAt(index, matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
       mesh.renderOrder = 2;
-      this.overlayGroup.add(mesh);
+      this.targetGroup.add(mesh);
     }
   }
 
@@ -581,8 +667,6 @@ export class TableScene {
     const signature = state.selected;
     const space = signature === null ? null : SPACES[signature];
     const existing = this.overlayGroup.getObjectByName("selection");
-    // Nothing changed AND the mesh is still on the overlay (syncTargets may
-    // have just cleared the overlay): skip disposing/rebuilding the ring.
     if (signature === this.selectionSignature && (space === null || existing !== undefined)) return;
     if (existing) {
       this.disposeLayer(existing);
@@ -592,10 +676,12 @@ export class TableScene {
     if (!space) return;
     const radius = (markerRadius(space) / SCALE) * 1.42;
     const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(radius * 2, radius * 2),
+      this.targetPlane,
       new THREE.MeshBasicMaterial({map: this.selectionTexture(), transparent: true, depthWrite: false}),
     );
+    mesh.userData.sharedGeometry = true;
     mesh.rotation.x = -Math.PI / 2;
+    mesh.scale.set(radius * 2, radius * 2, 1);
     mesh.position.set(space.x / SCALE, 0.0075, space.y / SCALE);
     mesh.renderOrder = 3;
     mesh.name = "selection";
@@ -607,9 +693,12 @@ export class TableScene {
     const signature = units.map((unit) => `${unit.id}:${unit.space ?? "-"}:${unit.steps}`).sort().join(",");
     if (signature === this.unitsSignature) return;
     this.unitsSignature = signature;
+    this.sun.shadow.needsUpdate = true;
     this.disposeLayer(this.tokenGroup);
     this.tokenGroup.clear();
-    this.tokenGroups.length = 0;
+    this.tokenMeshes.length = 0;
+    this.instanceSlots.length = 0;
+    this.standees = [];
     for (const id of SPACE_IDS) {
       const space = SPACES[id];
       if (!space) continue;
@@ -622,55 +711,121 @@ export class TableScene {
         ? {x: -radius * 0.55, z: 0}
         : {x: -radius * 0.72, z: radius * 0.72};
       stack.slice(0, VISIBLE_TOKENS).forEach((entry, slot) => {
-        const group = this.standee(entry, size);
-        if (group === null) return;
-        group.position.set(
-          space.x / SCALE + origin.x - slot * size * 0.85,
-          0,
-          space.y / SCALE + origin.z + slot * size * 0.85,
-        );
-        group.userData.jitter = ((slot * 37 + id.length * 11) % 9) * 0.014 - 0.056;
-        this.tokenGroup.add(group);
-        this.tokenGroups.push(group);
+        const art = unitFaceArt(entry.power, entry.kind, entry.reduced);
+        this.standees.push({
+          x: space.x / SCALE + origin.x - slot * size * 0.85,
+          z: space.y / SCALE + origin.z + slot * size * 0.85,
+          entry,
+          key: `${entry.power}|${entry.kind}|${entry.reduced ? "r" : "f"}`,
+          size,
+          // The printed counters are not square: a squadron stands 200 x 120.
+          height: size / (art?.aspect ?? 1),
+          jitter: ((slot * 37 + id.length * 11) % 9) * 0.014 - 0.056,
+        });
       });
     }
+    if (this.standees.length === 0) {
+      this.standeeYaw = Number.NaN;
+      return;
+    }
+    // Paper body/back and ink base: identical for every counter, so they are
+    // three draws for the whole table.  The printed face keeps one batch per
+    // face key because each key carries its own texture.
+    const paper = new THREE.MeshStandardMaterial({color: new THREE.Color(this.counterPalette.paper), roughness: 0.95});
+    const ink = new THREE.MeshStandardMaterial({color: new THREE.Color(this.counterPalette.ink), roughness: 0.9});
+    const body = this.instancedPiece(this.standeeGeometry.body, paper, this.standees.length, "body");
+    const back = this.instancedPiece(this.standeeGeometry.back, paper, this.standees.length, "back");
+    const base = this.instancedPiece(this.standeeGeometry.base, ink, this.standees.length, "base");
+    // The printed back never cast a shadow (it faces away from the key light
+    // and sits inside the body's own), so it is not a caster here either.
+    body.castShadow = true;
+    base.castShadow = true;
+    for (const mesh of [body, back, base]) {
+      this.tokenGroup.add(mesh);
+      this.tokenMeshes.push(mesh);
+    }
+    for (let placement = 0; placement < this.standees.length; placement += 1) {
+      this.instanceSlots.push({mesh: body, index: placement, placement, piece: "body"});
+      this.instanceSlots.push({mesh: back, index: placement, placement, piece: "back"});
+      this.instanceSlots.push({mesh: base, index: placement, placement, piece: "base"});
+    }
+    // One batch per printed face.  The key is the texture cache key, but the
+    // batch keeps the typed entry as well, so the painters are never handed a
+    // string that was split apart again.
+    const byKey = new Map<string, {entry: StackEntry; placements: number[]}>();
+    this.standees.forEach((standee, placement) => {
+      const group = byKey.get(standee.key) ?? {entry: standee.entry, placements: []};
+      group.placements.push(placement);
+      byKey.set(standee.key, group);
+    });
+    for (const [key, {entry, placements}] of byKey) {
+      const face = counterFace(entry.power, entry.kind, entry.reduced, this.counterPalette);
+      const art = unitFaceArt(entry.power, entry.kind, entry.reduced);
+      const material = new THREE.MeshStandardMaterial({
+        map: this.tokenTexture(key, face, art),
+        transparent: true,
+        alphaTest: 0.35,
+        roughness: 0.8,
+        metalness: 0,
+        side: THREE.FrontSide,
+      });
+      const mesh = this.instancedPiece(this.standeeGeometry.front, material, placements.length, "front");
+      mesh.castShadow = true;
+      this.tokenGroup.add(mesh);
+      this.tokenMeshes.push(mesh);
+      placements.forEach((placement, index) => {
+        this.instanceSlots.push({mesh, index, placement, piece: "front"});
+      });
+    }
+    this.standeeYaw = Number.NaN;
   }
 
-  private standee(entry: StackEntry, size: number): THREE.Group | null {
-    const face = counterFace(entry.power, entry.kind, entry.reduced, this.counterPalette);
-    const art = unitFaceArt(entry.power, entry.kind, entry.reduced);
-    const key = `${entry.power}|${entry.kind}|${entry.reduced ? "r" : "f"}`;
-    const texture = this.tokenTexture(key, face, art);
-    // The printed counters are not square: a squadron stands 200 x 120.
-    const width = size;
-    const height = size / (art?.aspect ?? 1);
-    const group = new THREE.Group();
-    const paper = new THREE.MeshStandardMaterial({color: new THREE.Color(this.counterPalette.paper), roughness: 0.95});
-    const faceMaterial = new THREE.MeshStandardMaterial({
-      map: texture,
-      transparent: true,
-      alphaTest: 0.35,
-      roughness: 0.8,
-      metalness: 0,
-      side: THREE.FrontSide,
-    });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, size * 0.045), paper);
-    body.position.set(0, height / 2, -size * 0.0225);
-    body.castShadow = true;
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(width, height), faceMaterial);
-    front.position.set(0, height / 2, 0.0004);
-    front.castShadow = true;
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(width, height), paper);
-    back.position.set(0, height / 2, -size * 0.0451);
-    back.rotation.y = Math.PI;
-    const base = new THREE.Mesh(
-      new THREE.CylinderGeometry(size * 0.26, size * 0.3, size * 0.03, 16),
-      new THREE.MeshStandardMaterial({color: new THREE.Color(this.counterPalette.ink), roughness: 0.9}),
-    );
-    base.position.y = size * 0.015;
-    base.castShadow = true;
-    group.add(body, front, back, base);
-    return group;
+  private instancedPiece(
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    count: number,
+    piece: StandeePiece,
+  ): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(geometry, material, count);
+    mesh.userData.sharedGeometry = true;
+    mesh.userData.piece = piece;
+    // An instance batch spans the whole table, so the whole-scene frustum test
+    // is always true; skipping it avoids recomputing a bounding sphere for
+    // matrices that change with the orbit.
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    return mesh;
+  }
+
+  /**
+   * Lay every standee instance out for the current camera yaw.
+   *
+   * The counters face the camera (the printed back is what a player behind the
+   * table sees), so the batch matrices change with the orbit.  Only the yaw is
+   * read: a still camera and a state-only update reuse the last matrices.
+   */
+  private layoutStandees(): void {
+    if (this.instanceSlots.length === 0) return;
+    const yaw = this.view.yaw;
+    if (Math.abs(yaw - this.standeeYaw) < 1e-4) return;
+    this.standeeYaw = yaw;
+    // The counters themselves turn with the camera, so their shadows did too;
+    // the orbit therefore needs one shadow-map refresh, not one per frame.
+    this.sun.shadow.needsUpdate = true;
+    const matrix = new THREE.Matrix4();
+    const rotation = new THREE.Quaternion();
+    const position = new THREE.Vector3();
+    const scale = new THREE.Vector3();
+    const axisY = new THREE.Vector3(0, 1, 0);
+    for (const slot of this.instanceSlots) {
+      const transform = standeeTransform(this.standees[slot.placement], slot.piece, yaw);
+      rotation.setFromAxisAngle(axisY, transform.rotationY);
+      position.set(transform.position.x, transform.position.y, transform.position.z);
+      scale.set(transform.scale.x, transform.scale.y, transform.scale.z);
+      matrix.compose(position, rotation, scale);
+      slot.mesh.setMatrixAt(slot.index, matrix);
+    }
+    for (const mesh of this.tokenMeshes) mesh.instanceMatrix.needsUpdate = true;
   }
 
   private tokenTexture(key: string, face: CounterFace, art: UnitFaceArt | null): THREE.CanvasTexture {
@@ -815,9 +970,15 @@ export class TableScene {
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(this.view.target.x / SCALE, 0, this.view.target.y / SCALE);
     this.sun.target.position.set(this.view.target.x / SCALE, 0, this.view.target.y / SCALE);
-    for (const group of this.tokenGroups) {
-      group.rotation.y = this.view.yaw + (group.userData.jitter as number ?? 0);
+    // The key light is fixed in the world, but its shadow camera follows the
+    // look-at point, so a camera walk changes which part of the table the map
+    // covers.  Only then (and when a layer rebuilt) is the shadow redrawn.
+    if (this.view.target.x !== this.shadowTargetX || this.view.target.y !== this.shadowTargetZ) {
+      this.shadowTargetX = this.view.target.x;
+      this.shadowTargetZ = this.view.target.y;
+      this.sun.shadow.needsUpdate = true;
     }
+    this.layoutStandees();
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
     this.options.onRendered?.();

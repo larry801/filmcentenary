@@ -12,8 +12,9 @@ npx jest --config perf/jest.config.js perf/count.test.tsx
 NODE_ENV=production npx jest --config perf/jest.config.js perf/client-render.test.tsx
 ```
 
-The DOM benchmarks (`client-render`, `html-dump`) need jsdom, which is not a
-project dependency:
+The DOM benchmarks (`client-render`, `html-dump`, `app-profiler`,
+`ie-hook-vs-layout`, `final-score-render`, `react-render-count`) need jsdom,
+which is not a project dependency:
 
 ```shell
 npm i --no-save jsdom@24.1.3
@@ -28,6 +29,12 @@ Without it `html-dump` skips itself; `client-render` fails to import.
 | `bench.test.ts` | plays a seeded 400 move game through the real engine and prints a SHA1 of the final state (use it to prove a change does not alter game logic) |
 | `player-view.test.ts` | `playerView` and the hot helper functions vs. reference implementations of the previous code, plus timings |
 | `count.test.tsx` | how many times each helper is called per board render (server render) |
+| `app-profiler.test.tsx` | committed renders + committed work for the **real** IE and Film boards, wrapped in `React.Profiler`, per update shape (same ref / deep-equal / real move) |
+| `ie-hook-vs-layout.test.tsx` | splits an IE update into `useBoardModel` alone vs. hook + `BoardLayout` |
+| `final-score-render.test.tsx` | `FinalScoreTable` server-render cost + committed renders per update shape |
+| `table3d-browser.test.ts` | real Chromium (SwiftShader): structure `data-*` + in-page rAF frame gaps during an orbit. Opt-in: `TABLE3D_BROWSER=1`, needs a Vite server (starts one if absent) |
+| `table3d-shot.mjs` | deterministic felt-table screenshot + SHA-256, for a before/after pixel diff |
+| `table3d-shot-paper.mjs` | the same for the paper material (no shadow pass) |
 | `render.test.tsx` | server render cost of the board for early/late states |
 | `client-render.test.tsx` | jsdom client benchmark: mount + state update time and DOM churn per update |
 | `html-dump.test.tsx` | writes board/dialog HTML to `perf/out/` so two revisions can be diffed byte for byte |

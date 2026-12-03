@@ -22,6 +22,7 @@ import {
 import {getColor} from "../icons";
 import {getCardName, CardPanel} from "../card";
 import {calcCardEfficiency, calcRoundFromTurn} from "../../game/statMetrics";
+import {clockSnapshotOf, timeSnapshotForPlayer, type ClockSnapshot} from "./finalClock";
 import './final.css';
 
 
@@ -36,26 +37,6 @@ export interface IFinalScoreTableProps {
 type MetricType = "level" | "score" | "eraRatio" | "time" | "vpStats";
 
 const regionsBySeat = [Region.NA, Region.WE, Region.EE, Region.ASIA];
-
-const getTimeSnapshotForPlayer = (G: IG, playerIndex: number): { roundTimeMs: number, totalTimeMs: number } => {
-    const playerID = playerIndex.toString();
-    const tracking = G.timeTracking;
-    const baseRound = tracking?.roundTimeMsByPlayer?.[playerID] || 0;
-    const baseTotal = tracking?.totalTimeMsByPlayer?.[playerID] || 0;
-    const currentPlayer = tracking?.currentTurnPlayer;
-    const startedAt = tracking?.currentTurnStartedAtMs || 0;
-    if (currentPlayer === playerID && startedAt > 0) {
-        const running = Math.max(0, Date.now() - startedAt);
-        return {
-            roundTimeMs: baseRound + running,
-            totalTimeMs: baseTotal + running,
-        };
-    }
-    return {
-        roundTimeMs: baseRound,
-        totalTimeMs: baseTotal,
-    };
-}
 
 const metricValue = (
     metric: MetricType,
@@ -166,6 +147,15 @@ const FinalScoreTable = ({G, ctx, getName, showFinalScoreTable = true, showStats
         return raw.replace(/\(\*\*\)|\(\*\)/g, "");
     };
 
+    // The clock is read once per state, outside render-derived work, so a hover
+    // or a memoised parent cannot make the table display a different time for
+    // the same state.  `G`'s own `*Ms` fields are the dependency: any move
+    // changes them, and only then is a new snapshot taken.
+    const clock = React.useMemo<ClockSnapshot>(
+        () => clockSnapshotOf(G, Date.now()),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [G.timeTracking?.currentTurnStartedAtMs, G.timeTracking?.currentTurnPlayer],
+    );
     const timeline = React.useMemo(() => {
         if (!statsActive) return [];
         const source = Array.isArray(G.settlementTimeline) ? [...G.settlementTimeline] : [];
@@ -184,7 +174,7 @@ const FinalScoreTable = ({G, ctx, getName, showFinalScoreTable = true, showStats
             })),
         };
         currentSnapshot.players = currentSnapshot.players.map((item, idx) => {
-            const t = getTimeSnapshotForPlayer(G, idx);
+            const t = timeSnapshotForPlayer(G, idx, clock);
             return {
                 ...item,
                 roundTimeMs: t.roundTimeMs,
@@ -204,7 +194,7 @@ const FinalScoreTable = ({G, ctx, getName, showFinalScoreTable = true, showStats
             byRound.set(s.round, s);
         });
         return Array.from(byRound.values()).sort((a, b) => a.round - b.round);
-    }, [G, ctx.turn, statsActive]);
+    }, [G, ctx.turn, statsActive, clock]);
 
     // 2026-10 分数来源统计：按来源
     const vpSourceMatrix = React.useMemo(() => {

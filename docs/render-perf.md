@@ -94,5 +94,67 @@ equality; `JSON.stringify(out)===JSON.stringify(next)`. film `playerView` +
 IE `redactForView`. **Adds server CPU; payoff is downstream React memo.**
 **`*Ms` wall-clock fields in `G`** (`settlementTimeline.*Ms`, `timeTracking.
 *Ms`, `serverNowMs`, `currentTurnStartedAtMs`, ...) change every move → `G`
-not `jsonEqual`; `perf/bench` scrubs them for digest; `FinalScoreTable`
-renders live time and is **not** memoized. `getLogText` does **not** read `G`.
+not `jsonEqual`; `perf/bench` scrubs them for digest. `FinalScoreTable` is
+**not** memoized (its `G` identity changes every move); what it no longer does
+is read `Date.now()` during render — the clock is captured once per state
+(`src/components/boards/finalClock.ts`). Moving `*Ms` out of `G` entirely is
+**still not done**: it is synchronized state today, and removing it changes the
+snapshot/visibility contract, so it needs its own design. `getLogText` does
+**not** read `G`.
+
+## Measured results (this branch — `perf/table3d-instancing`)
+
+All numbers are from the harnesses above, on one machine, same scenario and
+clean reloads. They are **structure and committed-React-work**, not FPS.
+
+### 3D table: standees + target rings batch, shadow map cached
+
+Before: 34 standees = a `Group` of 4 meshes each; every legal-target ring a
+separate mesh; the shadow map was redrawn on every frame.
+
+After: `InstancedMesh` layers (paper body / printed back / ink base / one batch
+per printed face) and one batch per ring style; `sun.shadow.autoUpdate = false`
+with `needsUpdate` set when the framing, the layers or the standee yaw change.
+
+| measure | before | after |
+| --- | --- | --- |
+| `renderer.info` draw calls (felt, still frame) | **242** | **36** |
+| `renderer.info` draw calls (paper material, no shadow) | **132** | **32** |
+| `renderer.info` triangles (felt) | 7348 | 5032 |
+| `data-markers` / `data-tokens` / `data-faces` | 145 / 34 / 16 | 145 / 34 / 16 |
+
+The shadow cache is separable: forcing `autoUpdate = true` on the *batched*
+build (same code, one line) measured **59 draw calls / 7800 triangles for the
+same pixels** — the shadow pass costs 23 calls and 2768 triangles on every
+frame that does not need it. The picture is byte-identical between the two
+(`sha256` equal), so the cache changes cost, not output.
+
+Pixel equivalence (`perf/table3d-shot*.mjs`, SwiftShader, fixed camera):
+`cmp` is **not** byte-identical, but the diff is tiny — felt material
+**11 of 2,165,856 channels** (max delta 43), paper material **5 channels**
+(max delta 44), all at counter edges. The same-revision control run diffed
+**0 channels**, so the harness is deterministic; the few pixels are Float32
+instance-matrix rounding versus the old per-mesh transforms.
+`e2e-table3d` passes all 6 specs (picking, orbit repaint, standee faces,
+material switch, joystick) and now also asserts the draw-call batch
+(`data-draw-calls < 80`, measured 36).
+
+### 2D React: `FinalScoreTable` clock
+
+`G.timeTracking.*Ms` is synchronized state, so the table painted a running
+clock from `Date.now()` inside render. The clock is now captured once per state
+(`finalClock.ts`), and a snapshot from another turn is ignored rather than
+added to the current start. `renderToString` of the component is ~5 ms; a
+committed update is ~5.5 ms; the **board + dialogs HTML dumps are byte-identical
+before/after** (`perf/html-dump`). This does **not** make the table memoizable
+on its own (`G` identity still changes every move), it only makes one state
+paint one picture.
+
+### App-level Profiler harness
+
+`perf/app-profiler.test.tsx` mounts the real boards in jsdom and wraps them in
+`React.Profiler`; committed renders for the Imperial Elegy board: mount 2
+commits, same-ref update 1, deep-equal-new-ref 1, real move 1 (~52 ms of
+committed work per update on the dev machine). `perf/ie-hook-vs-layout.test.tsx`
+splits that: the hook alone is ~1 ms; the layout (`BoardLayout` + SVG map)
+is ~53 ms. Use it before claiming a render change helps.
