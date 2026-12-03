@@ -38,6 +38,10 @@ test("the 3D table draws the board and picks a space", async ({page}) => {
     // renderer.info instrumentation reports a real, non-zero frame.
     expect(Number(await stage.getAttribute("data-draw-calls"))).toBeGreaterThan(0);
     expect(Number(await stage.getAttribute("data-triangles"))).toBeGreaterThan(0);
+    // The standees and the legal-target rings are batched: 34 counters plus the
+    // table itself are a few dozen draws, not one per counter piece.  A
+    // per-counter `Group` (4 meshes each) was 242 calls on this scene.
+    expect(Number(await stage.getAttribute("data-draw-calls"))).toBeLessThan(80);
     // A browser with no WebGL would have fallen back to the sheet with a note.
     await expect(page.getByTestId("ie-table-3d-fallback")).toHaveCount(0);
     await expect(page.locator("canvas.ie-table-3d-canvas")).toBeVisible();
