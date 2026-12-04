@@ -183,6 +183,17 @@ export const CardDrawPanel = () => {
                 </Stack>
             ))}
         </Stack>}
+        {G.pendingDonJohnReturn !== undefined && me === "spain" && <Stack spacing={0.5} sx={{p: 1, border: 1, borderColor: "info.main", borderRadius: 1}}>
+            <Typography variant="subtitle2">{i18n.chain.vq.cardDraw.donJohnReturn}</Typography>
+            <Typography variant="caption" color="text.secondary">{i18n.chain.vq.cardDraw.donJohnReturnDesc}</Typography>
+            <Stack direction="row" spacing={0.5} sx={{flexWrap: "wrap"}}>
+                {G.pendingDonJohnReturn.capitals.map((capital) =>
+                    <Button key={capital} size="small" variant="outlined" disabled={!myTurn}
+                        onClick={() => moves.chooseDonJohnReturn({capital})}>
+                        {i18n.chain.vq.cardDraw.donJohnArmy} · {placeLabel(capital)}
+                    </Button>)}
+            </Stack>
+        </Stack>}
         {winterLosses.length > 0 && <Stack spacing={0.5} sx={{p: 1, border: 1, borderColor: "warning.main", borderRadius: 1}}>
             <Typography variant="subtitle2">{i18n.chain.vq.cardDraw.winterLosses}</Typography>
             <Typography variant="caption" color="text.secondary">

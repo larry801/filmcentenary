@@ -1123,7 +1123,7 @@ export const spanishRoadMove = (G: VQGame, ctx: Ctx, args: {to: string; units?: 
     const availableLeaders = G.spaces.milan.leaders.filter((id) => LEADER_BY_ID[id]?.power === "spain" && leaderIsArmy(id));
     const leaders = args.leaders ?? [];
     if (new Set(leaders).size !== leaders.length || leaders.some((id) => !availableLeaders.includes(id))) return INVALID_MOVE;
-    const capacity = Math.max(4, leaders.reduce((total, id) => total + (LEADER_BY_ID[id].command ?? 0), 0));
+    const capacity = formationCapacity(leaders);
     if (landCount(stack) > capacity) return INVALID_MOVE;
     const queue: {id: string; passes: number}[] = [{id: "milan", passes: 0}];
     const seen = new Set(["milan:0"]);
@@ -4136,6 +4136,34 @@ export const chooseWinterNavalReturn = (
 };
 
 /**
+ * Rule 20.4: Don John may switch into an Army Leader and return to either
+ * Spanish capital instead of wintering in a port with his fleet.  The
+ * automatic result keeps him a naval leader in the port; skipping keeps it.
+ */
+export const chooseDonJohnReturn = (G: VQGame, ctx: Ctx, args: {capital: string}): void | typeof INVALID_MOVE => {
+    if (ctx.phase !== "cardDraw") return INVALID_MOVE;
+    if (moveError(G, "chooseDonJohnReturn", args)) return INVALID_MOVE;
+    const pending = G.pendingDonJohnReturn;
+    if (pending === undefined || !pending.capitals.includes(args.capital)) return INVALID_MOVE;
+    if (ctx.playerID !== undefined && ctx.playerID !== null && ownerOf(G, "spain") !== ctx.playerID) return INVALID_MOVE;
+    const state = G.leaders.donJohn;
+    if (state === undefined) return INVALID_MOVE;
+    // Take him out of the winter port (he returned there with the fleet) and
+    // place him as an army leader in the chosen capital.
+    for (const location of [state.location, pending.port]) {
+        const space = G.spaces[location];
+        if (space !== undefined) space.leaders = space.leaders.filter((id) => id !== "donJohn");
+        const zone = G.seaZones[location as keyof VQGame["seaZones"]];
+        if (zone !== undefined) zone.leaders = zone.leaders.filter((id) => id !== "donJohn");
+    }
+    G.leaders.donJohn = {...state, location: args.capital};
+    G.spaces[args.capital].leaders.push("donJohn");
+    delete G.pendingDonJohnReturn;
+    pushLog(G, `Don John of Austria switches to an army leader and winters in ${SPACE_BY_ID[args.capital].name} (rule 20.4).`);
+    if (!winterLossChoicesRemain(G, "spain")) ctx.events?.endStage();
+};
+
+/**
  * Rule 20.1: during Card Draw the Ottoman's owner replaces the automatic pair
  * of winter Unrest markers with any two unoccupied spaces within two of the
  * Morisco unit.  In 2-4 player games the Ottoman is England's activated ally,
@@ -5389,6 +5417,19 @@ export const patronize = (G: VQGame, ctx: Ctx, args: {patron?: string; cp: numbe
     pushLog(G, `${powerLabel(p)} sponsors ${patron.name} for ${args.cp} CP; Winter Patronage resolution is pending.`);
 };
 
+/**
+ * Rule 22.2: a modified 10-12 or 13-14 lets the player choose how to divide a
+ * scientist award between VP and a science bonus.  `vp` takes the larger VP
+ * marker; `bonus` prefers the science bonus.
+ */
+export const setPatronagePreference = (G: VQGame, ctx: Ctx, args: {preference: "vp" | "bonus"}): void | typeof INVALID_MOVE => {
+    if (moveError(G, "setPatronagePreference", args)) return INVALID_MOVE;
+    if (ctx.phase !== "action") return INVALID_MOVE;
+    if (args.preference !== "vp" && args.preference !== "bonus") return INVALID_MOVE;
+    const p = power(G, ctx);
+    G.patronagePreference = {...(G.patronagePreference ?? {}), [p]: args.preference};
+};
+
 // --------------------------------------------------------------------------
 // Movement
 // --------------------------------------------------------------------------
@@ -5439,7 +5480,7 @@ export const navalTransport = (G: VQGame, ctx: Ctx, args: {from: string; to: str
     if (leaders.length > 2 || new Set(leaders).size !== leaders.length || leaders.some((id) => !G.spaces[args.from].leaders.includes(id) || LEADER_BY_ID[id]?.power !== p || !leaderIsArmy(id))) return INVALID_MOVE;
     // Rule 20.10: the Duke of Guise may not leave the French religious struggle area.
     if (leaders.includes("guise") && !inFrenchReligiousArea(args.to)) return INVALID_MOVE;
-    const capacity = Math.max(4, leaders.reduce((sum, id) => sum + (LEADER_BY_ID[id].command ?? 0), 0));
+    const capacity = formationCapacity(leaders);
     if (landCount(stack) > capacity || G.powers[p].cp < transportCost) return INVALID_MOVE;
     if (offerActionResponse(G, ctx, "navalTransport", args)) return;
     if (!spend(G, p, transportCost, "navalTransport")) return INVALID_MOVE;
@@ -5511,12 +5552,20 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
     const leaders = requestLeaders;
     if (landMoveIssue(G, p, {from, to, units: stack, leaders}, unitPower)) return INVALID_MOVE;
     if (new Set(leaders).size !== leaders.length || leaders.some((id) => !availableLeaders.includes(id))) return INVALID_MOVE;
-    // Rule 13.1: a lone leader may not enter a space containing enemy units
-    // (or controlled by an enemy power).
-    if (leadersOnly && ownersWithLand(G, to).some((owner) => !friendlyController(G, p, owner))) return INVALID_MOVE;
+    // Rule 13.1: "One or more army leaders may move without accompanying land
+    // units as long as they don't enter a space controlled by an enemy power or
+    // containing enemy units."  The control half needs its own check because
+    // `canMoveLandTo` lets a normal formation march into an enemy-controlled
+    // space when the powers are at war.
+    if (leadersOnly) {
+        if (ownersWithLand(G, to).some((owner) => !friendlyController(G, p, owner))) return INVALID_MOVE;
+        const control = G.spaces[to].control;
+        const enemyControl = isPower(control) ? atWar(G, p, control) : atWarWithMinor(G, p, control as MinorPower);
+        if (enemyControl) return INVALID_MOVE;
+    }
     // Rule 20.10: the Duke of Guise may not leave the French religious struggle area.
     if (leaders.includes("guise") && !inFrenchReligiousArea(to)) return INVALID_MOVE;
-    if (G.scenario === "tutorial" && (leaders.length > 2 || landCount(stack) > Math.max(4, leaders.reduce((total, id) => total + (LEADER_BY_ID[id].command ?? 0), 0)))) return INVALID_MOVE;
+    if (G.scenario === "tutorial" && (leaders.length > 2 || landCount(stack) > formationCapacity(leaders))) return INVALID_MOVE;
     // Rule 5.2: a Move action moves one formation, which may not contain more
     // land units than the Command Ratings of its leaders allow.
     if (landCount(stack) > formationCapacity(leaders)) return INVALID_MOVE;
@@ -6231,16 +6280,17 @@ export const piracy = (G: VQGame, ctx: Ctx, args: { zone: string; target: Power 
     }
     // Rule 16.4: Spain may not initiate piracy in a sea zone occupied by the Armada.
     if (p === "spain" && G.armada?.location === zone) return INVALID_MOVE;
-    // The tutorial scenario changes only the VP award (Scenario Book p. 5), not
-    // the procedure, so both scenarios share the printed 2 CP action.  The
-    // tutorial-specific award choice lives in `piracyOptions`.
-    const used = G.piracyUsed?.[p] ?? [];
-    const zoneUsers = Object.values(G.piracyUsed ?? {}).filter((zones) => zones?.includes(zone)).length;
-    if (used.includes(zone) || used.length >= 3 || zoneUsers >= 2 || G.powers[p].cp < 2) return INVALID_MOVE;
+    // Rule 16.4: "Each power may only initiate piracy in a given sea zone once
+    // per turn ... Each sea zone can be targeted for piracy by no more than two
+    // powers per turn and each power is limited to three piracy actions per
+    // turn (spread across all sea and ocean zones)."  Europe and World piracy
+    // share one ledger (`piracyActions`/`piracyZones`).
+    const actions = G.piracyActions?.[p] ?? 0;
+    const zoneUsers = (G.piracyZones?.[zone] ?? []).length;
+    if ((G.piracyZones?.[zone] ?? []).includes(p) || actions >= 3 || zoneUsers >= 2 || G.powers[p].cp < 2) return INVALID_MOVE;
     if (offerActionResponse(G, ctx, "piracy", args)) return;
     if (!spend(G, p, 2, "piracy")) return INVALID_MOVE;
-    G.piracyActions = {...(G.piracyActions ?? {}), [p]: (G.piracyActions?.[p] ?? 0) + 1};
-    G.piracyZones = {...(G.piracyZones ?? {}), [zone]: [...(G.piracyZones?.[zone] ?? []), p]};
+    // `startPiracy` records the action and the zone in the shared ledger.
     // #11 Dragut Falls may be played after a piracy action involving Dragut.
     if (G.seaZones[zone].leaders.includes("dragut") && leaderPower(G, "dragut") === p) G.dragutFought = true;
     startPiracy(G, ctx, p, args.target, zone);

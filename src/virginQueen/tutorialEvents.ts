@@ -13,7 +13,7 @@ import {startBattle} from "./combat";
 import {canPlayHolyLeague} from "./holyLeague";
 import {
     addLand, addLandFromPool, atWar, atWarWithMinor, capitalOf, captureLeaders, cleanupLand, cleanupNaval, declareOttomanTributeWar, defenderLandCount, discardCard, drawCards, ensureLand, friendlyControlled,
-    friendlyController, hits, isCityRebelsTarget, isPort, minorAlly, moveLeaders, ottomanTributeTargets, ownersWithLand,
+    friendlyController, formationCapacity, hits, isCityRebelsTarget, isPort, minorAlly, moveLeaders, ottomanTributeTargets, ownersWithLand,
     powerVp, pushLog, removeCardFromHand, resolveMajorDiplomacy, resolveMinorDiplomacy,
     ownersWithNaval, roll, setWar, shuffle, totalLand, totalNaval,
 } from "./util";
@@ -48,9 +48,8 @@ const neighborsWithin = (from: string, distance: number): string[] => {
 
 const roadSize = (G: VQGame): number => Object.values(G.pendingTutorialEvent?.roadFormation?.units ?? {})
     .reduce((sum, stack) => sum + landCount(stack), 0);
-const roadCapacity = (G: VQGame): number => Math.max(4,
-    (G.pendingTutorialEvent?.roadFormation?.leaders ?? []).map((id) => LEADER_BY_ID[id].command ?? 0)
-        .sort((a, b) => b - a).slice(0, 2).reduce((sum, rating) => sum + rating, 0));
+const roadCapacity = (G: VQGame): number =>
+    formationCapacity(G.pendingTutorialEvent?.roadFormation?.leaders ?? []);
 
 /** Spanish Road uses land paths through friendly or neutral spaces, with at most one pass. */
 export const spanishRoadDestinations = (G: VQGame): string[] => {

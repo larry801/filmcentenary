@@ -89,7 +89,7 @@ import {
 } from "./scenario";
 import {PATRONAGE_VP_AWARD_BY_ID} from "./data/patronage";
 import {SEA_CAPTAINS} from "./data/seaCaptains";
-import {WORLD_HAZARDS} from "./data/world";
+import {WORLD_HAZARDS, WORLD_SEA_ZONE_BY_ID, WORLD_SETTLEMENT_BY_ID} from "./data/world";
 import {validateSetupData} from "./configuration";
 import {canActivateMajor, isActivatedMajor, ownerOf, participatingPowers, playerCount, samePlayer} from "./ownership";
 import {TUTORIAL_FORTRESSES, TUTORIAL_KEYS, TUTORIAL_POWER_CARDS, tutorialFortressVp, tutorialSpaceAllowed} from "./tutorial";
@@ -996,13 +996,34 @@ export const awardPortugueseTreasures = (G: VQGame, ctx: Ctx): void => {
 /** 20.3: return loaned naval units to the lender. */
 export const returnLoanedNaval = (G: VQGame): void => {
     for (const loan of G.loanedNaval ?? []) {
-        const stack = G.spaces[loan.toPort].naval[loan.borrower];
+        const stack = G.spaces[loan.toPort]?.naval[loan.borrower];
         if (stack === undefined || stack[loan.kind] < 1) continue;
         stack[loan.kind] -= 1;
         if (stack.galley + stack.galleon + stack.racebuilt + stack.corsair === 0) delete G.spaces[loan.toPort].naval[loan.borrower];
+        // Rule 20.3/20.4: the borrowed fleet goes home to a port controlled by
+        // its owning power, not to the borrower.  Prefer the port it came from
+        // when the lender still controls it; otherwise take the nearest one.
+        const lenderPorts = SPACES
+            .filter((def) => G.spaces[def.id].control === loan.lender && isPort(def.id) && !isInlandPort(def.id))
+            .map((def) => def.id);
         const port = G.spaces[loan.fromPort]?.control === loan.lender ? loan.fromPort :
-            SPACES.find((def) => G.spaces[def.id].control === loan.lender && isPort(def.id) && !isInlandPort(def.id))?.id;
-        if (port === undefined) continue;
+            lenderPorts
+                .map((id) => ({id, distance: Math.min(...portZones(loan.toPort).map((zone) => winterNavalDistance(zone, id) ?? Number.POSITIVE_INFINITY))}))
+                .filter((entry) => Number.isFinite(entry.distance))
+                .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id))[0]?.id;
+        if (port === undefined) {
+            // Rule 20.4: "If there is no valid port for a naval squadron to
+            // return to, it is eliminated."  The lost counter still waits for
+            // the force-pool rebuild like any other combat loss.
+            recordNavalLoss(G, loan.lender, loan.kind);
+            if (loan.leader !== undefined && G.leaders[loan.leader] !== undefined) {
+                const capital = CAPITAL_SPACES[loan.lender].find((cap) => G.spaces[cap]?.control === loan.lender);
+                moveLeaders(G, G.leaders[loan.leader].location, capital ?? "pool", [loan.leader]);
+                delete G.leaders[loan.leader].loanedTo;
+            }
+            pushLog(G, `${powerLabel(loan.lender)}'s loaned ${loan.kind} has no home port and is eliminated.`);
+            continue;
+        }
         ensureNaval(G, port, loan.lender)[loan.kind] += 1;
         if (loan.leader !== undefined && G.leaders[loan.leader] !== undefined) {
             moveLeaders(G, G.leaders[loan.leader].location, port, [loan.leader]);
@@ -2452,7 +2473,8 @@ export const formationCapacity = (leaders: string[]): number => {
         .map((id) => LEADER_BY_ID[id]?.command ?? 0)
         .sort((a, b) => b - a)
         .slice(0, 2);
-    return Math.max(4, commands.reduce((sum, command) => sum + command, 0));
+    if (commands.length === 0) return 4;
+    return commands.reduce((sum, command) => sum + command, 0);
 };
 
 export const enemyOwners = (G: VQGame, p: Power, space: string): Controller[] =>
@@ -4050,21 +4072,31 @@ export const attemptLandInterception = (
             if (!isPower(owner) || !atWar(G, owner, active)) continue;
             if (destinationOwners.length > 0 && !destinationOwners.every((c) => friendlyController(G, owner, c))) continue;
             const control = G.spaces[to].control;
+            // Rule 13.2: "This rule also prevents intercepts into an empty,
+            // fortified space by units that are not either from the power that
+            // controls the space or an ally of that controlling power."
+            if (destinationOwners.length === 0 && isFortifiedSpace(G, to) && isPower(control) &&
+                control !== owner && !allied(G, owner, control)) continue;
             if (isPower(control) && control !== owner && !allied(G, owner, control) && !atWar(G, owner, control)) continue;
             candidates.push({space: link.id, power: owner});
         }
     }
     candidates.sort((a, b) => POWERS.indexOf(a.power) - POWERS.indexOf(b.power) || a.space.localeCompare(b.space));
+    // Rule 13.2: "Once one power succeeds, no other power may attempt an
+    // interception ... Formations belonging to the successful intercepting
+    // power may however continue to attempt to intercept from any number of
+    // adjacent spaces."
+    let succeededPower: Power | undefined;
     for (const candidate of candidates) {
+        if (succeededPower !== undefined && candidate.power !== succeededPower) continue;
         const source = G.spaces[candidate.space];
         const stack = source.land[candidate.power];
         if (stack === undefined || landCount(stack) === 0) continue;
         if (!used.includes(candidate.space)) used.push(candidate.space);
-        const leaders = source.leaders
-            .filter((id) => LEADER_BY_ID[id]?.power === candidate.power && leaderIsArmy(id))
-            .sort((a, b) => (LEADER_BY_ID[b].battle ?? 0) - (LEADER_BY_ID[a].battle ?? 0))
-            .slice(0, 2);
-        const capacity = Math.max(4, leaders.reduce((sum, id) => sum + (LEADER_BY_ID[id].command ?? 0), 0));
+        // Rule 5.2: pick the two leaders that give the largest formation, and
+        // break a tie on command rating by the better battle rating.
+        const leaders = interceptLeaders(G, candidate.space, candidate.power);
+        const capacity = formationCapacity(leaders);
         const moving = emptyLand();
         let remaining = capacity;
         for (const kind of ["regular", "merc", "cav"] as const) {
@@ -4098,10 +4130,23 @@ export const attemptLandInterception = (
         // Rule 13.3: a power whose units intercepted into this space may not
         // avoid battle; other defending powers in the space still may.
         G.interceptedByThisMove = {...(G.interceptedByThisMove ?? {}), [to]: candidate.power};
-        return true;
+        succeededPower = candidate.power;
     }
-    return false;
+    return succeededPower !== undefined;
 };
+
+/**
+ * Rule 13.2: the leaders that let an intercepting stack form the largest legal
+ * formation (two highest Command Ratings), preferring the better Battle
+ * Rating only to break a command tie.  The automatic interception uses this to
+ * pick the formation it declares.
+ */
+export const interceptLeaders = (G: VQGame, space: string, power: Power): string[] =>
+    G.spaces[space].leaders
+        .filter((id) => LEADER_BY_ID[id]?.power === power && leaderIsArmy(id))
+        .sort((a, b) => (LEADER_BY_ID[b].command ?? 0) - (LEADER_BY_ID[a].command ?? 0) ||
+            (LEADER_BY_ID[b].battle ?? 0) - (LEADER_BY_ID[a].battle ?? 0))
+        .slice(0, 2);
 
 /** Rule 13.1/13.4: destinations a retreating formation may still march into. */
 export const continueTargets = (G: VQGame, pending: NonNullable<VQGame["pendingContinue"]>): string[] =>
@@ -4226,7 +4271,12 @@ export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): bool
         pushLog(G, `${powerLabel(p)} captures ${SPACE_BY_ID[space].name}!`);
         return true;
     }
-    if (attackerLeft <= defendersListLeft) {
+    // Rule 15.1 step 10: the siege only breaks when the number of *besieging*
+    // land units no longer exceeds the defenders.  Allied co-besiegers count,
+    // so a single assaulting power taking heavy losses does not lift the siege
+    // while its allies still outnumber the garrison.
+    const besiegingLeft = totalLand(G, space, besiegerOwners(G, space));
+    if (besiegingLeft <= defendersListLeft) {
         delete s.siege;
         const leaders = leadersAt(G, space).filter((id) => LEADER_BY_ID[id].power === p);
         retreatLand(G, p, space, [p], leaders, isPower(s.control) ? s.control : p);
@@ -4915,8 +4965,11 @@ export const resolvePatronage = (G: VQGame, ctx: Ctx): void => {
                 vpClaimed = claimPatronageVpAward(G, attempt.power, award?.id);
                 claimedScienceBonus = claimScienceBonus(G, attempt.power);
                 rewarded = claimedScienceBonus !== undefined || rewarded;
-            } else if (result >= 13 && bonusAvailable &&
+            } else if (result >= 13 && G.patronagePreference?.[attempt.power] !== "vp" && bonusAvailable &&
                 G.vpAwardsAvailable.some((id) => PATRONAGE_VP_AWARD_BY_ID[id]?.kind === "scientist" && PATRONAGE_VP_AWARD_BY_ID[id]?.vp === 1)) {
+                // Rule 22.2: a 13-14 "allows the player to choose how to divide
+                // the award between VP and Bonuses."  The default (and the
+                // historical behaviour) splits one VP with the bonus.
                 const oneVp = G.vpAwardsAvailable.find((id) => {
                     const award = PATRONAGE_VP_AWARD_BY_ID[id];
                     return award?.kind === "scientist" && award.vp === 1;
@@ -4925,8 +4978,21 @@ export const resolvePatronage = (G: VQGame, ctx: Ctx): void => {
                 claimedScienceBonus = claimScienceBonus(G, attempt.power);
                 rewarded = claimedScienceBonus !== undefined || rewarded;
             } else if (result >= 13) {
+                // The player asked for VP, or no 1-VP marker was left to split
+                // with a bonus: take the best VP marker within the 2-VP limit.
                 const award = bestPatronageVpAward(G, "scientist", 2);
                 vpClaimed = claimPatronageVpAward(G, attempt.power, award?.id);
+                // Rule 22.2: "If no VP marker can be claimed by this roll, a
+                // bonus must be chosen."
+                if (vpClaimed === 0 && bonusAvailable) {
+                    claimedScienceBonus = claimScienceBonus(G, attempt.power);
+                    rewarded = claimedScienceBonus !== undefined;
+                }
+            } else if (G.patronagePreference?.[attempt.power] === "bonus" && bonusAvailable) {
+                // Rule 22.2: a 10-12 may also be split, so a power that asked
+                // for the bonus takes it instead of the lone VP.
+                claimedScienceBonus = claimScienceBonus(G, attempt.power);
+                rewarded = claimedScienceBonus !== undefined;
             } else {
                 const oneVp = bestPatronageVpAward(G, "scientist", 1);
                 vpClaimed = claimPatronageVpAward(G, attempt.power, oneVp?.id);
@@ -5160,6 +5226,9 @@ const winterLeadersHome = (G: VQGame, from: string, p: Power, leaders: string[])
 };
 
 const winterReturnNaval = (G: VQGame): void => {
+    // A stale Don John record from an abandoned earlier phase is superseded by
+    // this Winter's fleet movement.
+    delete G.pendingDonJohnReturn;
     for (const zoneDef of SEA_ZONES) {
         const zone = G.seaZones[zoneDef.id];
         const controllers = (Object.keys(zone.naval) as Controller[])
@@ -5241,6 +5310,16 @@ const winterReturnNaval = (G: VQGame): void => {
             const def = LEADER_BY_ID[id];
             if (def === undefined || !isNavalKind(def)) continue;
             const port = destinations[def.power];
+            if (id === "donJohn" && port !== undefined) {
+                // Rule 20.4: Don John "also has the option to switch into an
+                // Army Leader and return to either Spanish capital."
+                // Rule 20.4 names "either Spanish capital" without a control
+                // condition, so both printed capitals are offered.
+                const capitals = [...CAPITAL_SPACES.spain];
+                if (capitals.length > 0) {
+                    G.pendingDonJohnReturn = {zone: zoneDef.id, port, capitals};
+                }
+            }
             if (port !== undefined) {
                 moveLeaders(G, zoneDef.id, port, [id]);
                 pushLog(G, `${def.name} returns to ${SPACE_BY_ID[port].name} with the fleet.`);
@@ -5526,6 +5605,12 @@ export const autoResolveWinterReturnChoices = (G: VQGame, p?: Power): void => {
         }
         if (remaining.length === 0) delete G.winterNavalReturnChoices;
         else G.winterNavalReturnChoices = remaining;
+    }
+    // Rule 20.4: Don John keeps his automatic naval berth when the choice is
+    // skipped, so the record is simply dropped.
+    if (G.pendingDonJohnReturn !== undefined && (p === undefined || p === "spain")) {
+        if (p !== undefined) pushLog(G, "Spain keeps Don John with his fleet for the winter.");
+        delete G.pendingDonJohnReturn;
     }
 };
 
@@ -6066,8 +6151,46 @@ const winterMorisco = (G: VQGame): void => {
     checkMoriscoStatus(G, true);
 };
 
-export const returnWorldCaptains = (G: VQGame): void => {
+/** Rule 20.4: ocean zones a returning captain may be taken off the map at. */
+const WORLD_ENTRY_ZONES = (p: Power): string[] =>
+    p === "ottoman" ? ["indianOcean"] : ["northAtlantic", "guineaCoast"];
+
+/** Rule 20.4: can the captain reach `to` without crossing a Hazardous Passage? */
+const worldSafePath = (from: string, to: string): boolean => {
+    if (from === to) return true;
+    const seen = new Set<string>([from]);
+    const queue = [from];
+    while (queue.length > 0) {
+        const current = queue.shift() as string;
+        for (const next of WORLD_SEA_ZONE_BY_ID[current]?.adjacent ?? []) {
+            if (seen.has(next)) continue;
+            if (WORLD_HAZARDS.has(`${current}|${next}`)) continue;
+            if (next === to) return true;
+            seen.add(next);
+            queue.push(next);
+        }
+    }
+    return false;
+};
+
+export const returnWorldCaptains = (G: VQGame, ctx?: Ctx): void => {
     for (const [id, expedition] of Object.entries(G.worldCaptains)) {
+        const destinations: string[] = [
+            ...WORLD_ENTRY_ZONES(expedition.power),
+            ...Object.entries(G.worldColonies ?? {})
+                .filter(([, owner]) => owner === expedition.power)
+                .map(([settlement]) => WORLD_SETTLEMENT_BY_ID[settlement]?.seaZone)
+                .filter((zone): zone is string => zone !== undefined),
+        ];
+        const reachable = destinations.some((zone) => worldSafePath(expedition.location, zone));
+        if (!reachable) {
+            // Rule 20.4: "If a captain cannot reach a colony or entry zone
+            // without crossing a Hazardous Passage, he remains in his current
+            // ocean zone but must immediately roll another Navigation Check."
+            pushLog(G, `${id} cannot sail home without a Hazardous Passage and winters at sea.`);
+            if (ctx !== undefined) navigationCheck(G, ctx, id);
+            continue;
+        }
         if (!G.powers[expedition.power].seaCaptains.includes(id)) G.powers[expedition.power].seaCaptains.push(id);
         if (expedition.treasureValues !== undefined) G.powers[expedition.power].treasures.push(...expedition.treasureValues);
         delete G.worldCaptains[id];
@@ -6105,9 +6228,9 @@ export const winter = (G: VQGame, ctx: Ctx): void => {
     const neutralized = G.informants.filter((i) => i.neutralized).length;
     G.informants = G.informants.filter((i) => !i.neutralized);
     G.assassinationUsed = [];
-    for (const captain of Object.values(G.worldCaptains)) {
-        captain.damaged = false;
-    }
+    // Sea captains are not repaired at Winter: damage persists until the
+    // counter returns to the pool, and a rebuilt expedition starts undamaged
+    // (17.4).  Do not clear `damaged` here.
     if (neutralized > 0) pushLog(G, `${neutralized} neutralized informant(s) returned to their owners.`);
     // Captains finish their annual expedition in place; a colony already placed remains on the map.
     returnLoanedNaval(G);
@@ -6173,7 +6296,7 @@ export const winter = (G: VQGame, ctx: Ctx): void => {
     // Rule 20.2 (discard unused treasures) precedes rule 20.4, so the treasures
     // brought home by returning sea captains are added after the hand reset and
     // survive into the next turn.
-    returnWorldCaptains(G);
+    returnWorldCaptains(G, ctx);
     // Rule 20.7: remaining Spanish row treasures enter the hand.
     G.powers.spain.treasures.push(...(G.spanishTreasureRow ?? []));
     G.spanishTreasureRow = [];
@@ -6181,6 +6304,8 @@ export const winter = (G: VQGame, ctx: Ctx): void => {
     awardPortugueseTreasures(G, ctx);
     G.minorDiplomacyResolved = [];
     G.piracyUsed = {};
+    G.piracyActions = {};
+    G.piracyZones = {};
     for (const target of G.majorDiplomacyResolved ?? []) {
         // 2-player removes France from the Ottoman column; 4-player keeps all
         // four influence tracks, so preserve that column on the winter reset.

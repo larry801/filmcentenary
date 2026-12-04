@@ -72,6 +72,10 @@ const rollPiracy = (G: VQGame, ctx: Ctx): void => {
 };
 
 export const startPiracy = (G: VQGame, ctx: Ctx, power: Power, target: Power, zone: SeaZoneID): void => {
+    // Rule 16.4: one shared budget for all piracy actions, sea and ocean
+    // zones alike.  `piracyActions`/`piracyZones` are the single ledger.
+    G.piracyActions = {...(G.piracyActions ?? {}), [power]: (G.piracyActions?.[power] ?? 0) + 1};
+    G.piracyZones = {...(G.piracyZones ?? {}), [zone]: [...(G.piracyZones?.[zone] ?? []), power]};
     G.piracyUsed ??= {};
     G.piracyUsed[power] ??= [];
     G.piracyUsed[power]!.push(zone);

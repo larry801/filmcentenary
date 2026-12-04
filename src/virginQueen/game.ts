@@ -34,6 +34,7 @@ import {
     chooseWinterReturn,
     chooseWinterNavalReturn,
     chooseMoriscoUnrest,
+    chooseDonJohnReturn,
     chooseHreReplacement,
     chooseHreReligiousPreference,
     controlSpace,
@@ -82,6 +83,7 @@ import {
     moveNaval,
     pass,
     patronize,
+    setPatronagePreference,
     piracy,
     playCard,
     playVirginQueenCombat,
@@ -118,7 +120,8 @@ const turnBegin = (G: VQGame, ctx: Ctx): void => {
             G.winterNavalLossChoices?.some((entry) => entry.power === G.activePower)) ||
             (G.winterReturnChoices?.some((entry) => entry.power === G.activePower) ||
                 G.winterNavalReturnChoices?.some((entry) => entry.power === G.activePower)) ||
-            G.pendingMoriscoUnrest?.power === G.activePower)) {
+            G.pendingMoriscoUnrest?.power === G.activePower ||
+            (G.pendingDonJohnReturn !== undefined && G.activePower === "spain"))) {
         // Winter attrition, no-port naval losses, winter ports, return
         // destinations and the Morisco unrest placement are all resolved
         // before the new year's card draw.
@@ -274,6 +277,8 @@ const choiceStages = {
         chooseWinterReturn, chooseWinterNavalReturn,
         // Rule 20.1: the Ottoman's owner places the winter Morisco unrest.
         chooseMoriscoUnrest,
+        // Rule 20.4: Don John's naval-to-army switch.
+        chooseDonJohnReturn,
         endPhaseTurn,
     }},
     // Rule 9.1 negotiation table.  The proposer may withdraw while the other
@@ -513,6 +518,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
         fightForeignWar,
         reinforceForeignWar,
         patronize,
+        setPatronagePreference,
         moveLand,
         moveNaval,
         navalTransport,

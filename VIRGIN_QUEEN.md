@@ -1870,3 +1870,38 @@ Scenario Book 第 13 页：2–5 人局里奥斯曼（2–4 人局）与 HRE（2
 回归测试新增 `src/virginQueen/logTextCoverage.test.ts`：约 180 条按各模板真实参数拼出的战报行，逐条断言中文输出不再残留拉丁单词，并对地点、卡名、专名与"丢细节"的旧规则做精确断言。
 
 验证：`jest src/virginQueen --silent --maxWorkers=4` 281 suites、1722 tests passed；`npx tsc --noEmit` 通过。
+
+## 规则书逐条审计（第十二轮：2020/2024 Living Rules 复核）
+
+以 `VQ 2024 Living Rules Final Low-Res.pdf` 与剧本册为唯一依据，对 `src/virginQueen` 逐条复核，修复 11 处与印刷规则不符或缺失的实现；每项都有直接回归测试（`vqRuleAuditFixes.test.ts`、`patronagePreference.test.ts`，及扩充的 `donJohnDualLeader.test.ts`）。
+
+### 冬季（20.3 / 20.4）
+
+- **贷款舰船的去向（20.3/20.4）**：规则要求借出的舰船冬季返回"其**所属列强**控制的港口，而不是受借方控制的港口"。此前找不到原港时会在受借方的港口列表里找，仍找不到就静默 `continue` 后清空贷款记录，舰船凭空消失。现在优先回原港（若借出方仍控制），否则按海域距离选**借出方**最近的自控港口；确实无港口才消灭、记入 `navalLost` 并写日志，随贷的海军将领一并归位或回首都/池。
+- **海图船长返航（20.4）**：此前 `returnWorldCaptains` 无条件把船长收回池并把宝藏塞进手牌，忽略"返航目的地为所属势力的殖民地或入海口（奥斯曼=印度洋，其余=北大西洋/几内亚海岸）""路径不得穿过 Hazardous Passage""不能安全返航则留在原海域并立即再做一次 Navigation Check""未放置的殖民地牌在海上过冬可保留"。现在用 `WORLD_SEA_ZONES` + `WORLD_HAZARDS` 做有向 BFS（只走非危险边）判定可达性；不可达时留在原位，`winter()` 传入 `ctx` 后立即 `navigationCheck`；可作为未来接线的殖民地语义同样按 20.4 处理（本实现为近似海图，见下）。
+- **受损船长不再冬季自动修复**：原 `winter()` 把所有 `worldCaptains` 的 `damaged` 清零，规则并无此条（17.4 只在 Build Expedition 放到正面，20.4 只规定返航/Navigation）。已删除该循环；仍留在海图上的船长保持受损，回池重建时自然从正面开始。
+
+### 拦截与移动（5.2 / 13.1 / 13.2）
+
+- **编队上限（5.2）**：`formationCapacity` 原为 `Math.max(4, 两名最高指挥之和)`，对"1 名指挥<4 的将领"会给出 4 而非其指挥值（现有将领均 ≥4，属潜在错误）。改为 0 将→4、1 将→其指挥、2+→最高两者之和；并统一替换 `moves.ts`（海运、教学局、西班牙之路）、`interception.ts`、`tutorialEvents.ts` 中重复的公式。
+- **单人将领进入敌控空地（13.1）**："may move without accompanying land units as long as they don't enter a space controlled by an enemy power or containing enemy units"。原实现只查目的地有无敌军，未查政治控制；现在单独将领进入交战中的列强/小国控制地也被拒。
+- **拦截链与空设防地区（13.2）**：原 `attemptLandInterception` 首次成功后即 `return true`，同一势力不能继续从其他相邻地区尝试；规则明确"成功的拦截势力可继续从任意多个相邻地区尝试，其他势力一律不得再试"。现在记录成功势力并只继续该势力。另补规则末段"空设防地区只能由控制方或其盟友拦截"，并让拦截编队按最大容量（两名最高指挥）取将。
+- **围城解除判定（15.1 步骤 10）**：原突袭后只用**本次突袭方**的剩余部队与守军比较来删除围城，忽略盟友围城者。规则统计的是"全部围城部队"。现在用 `besiegerOwners` 的总陆军数比较，仅在总数不大于守军时解除围城。
+
+### 海军与海盗（16.4 / 16.5 / 23.2）
+
+- **含无敌舰队的舰队撤退（23.2）**："A stack of naval units that includes the Armada may not retreat into a port under siege." 原 `navalRetreatCandidates` 未排除被围港口；现在西班牙含 Armada 的撤退方跳过被围港口。
+- **海盗次数统一预算（16.4/16.5）**：欧陆海盗与海图海盗原各有一套计数（`piracyUsed` 与 `piracyActions`/`piracyZones`），可各做 3 次。规则"每势力每回合最多 3 次海盗行动，跨所有海域与洋区；每海域最多两个势力"是同一预算。现在两处都读写统一账本 `piracyActions`/`piracyZones`（欧陆 `piracy` 的判定走该账本，`startPiracy` 统一记账；`piracyUsed` 兼容旧存档保留写入），并在 `dealYear` 与 20.7 冬季步骤同时重置。
+
+### 交互选项（20.4 / 22.2）
+
+- **唐·约翰冬季转职（20.4）**：新增 `pendingDonJohnReturn`，冬季返港后由西班牙在 Card Draw 阶段选择"转为陆军将领并返回任一西班牙首都"或保留海军；`chooseDonJohnReturn` 走 `movePolicy`/`chooseStages`/CardDrawPanel 三个挂点，不选则保留随舰队的自动结果。
+- **科学家奖励分配（22.2）**："Results from modified rolls of 10-12 or 13-14 allow the player to choose how to divide the award between VP and Bonuses." 原实现替玩家自动取"1 VP + 奖励"。新增每势力 `patronagePreference: "vp" | "bonus"`（默认 `bonus`，即原 13–14 取值），由 `setPatronagePreference` 在 Action 阶段设置；`resolvePatronage` 在 10–12/13–14 按偏好分配，并在无对应 VP 标记或奖励时按规则回退（"If no VP marker can be claimed by this roll, a bonus must be chosen."）。
+
+### 有意保留的简化（本轮未改，注明理由）
+
+- 13.4 续行 `continueMove` 只接受非敌对目的地、不经拦截/野战：规则原文只说"continue movement into an adjacent space"，未定义为新的 Move action，现实现为可辩护读法。
+- 20.4 小国母港"major power ally 控制"的判定、同距港口不拆分编队、无舰队时海军将领回首都：现有近似实现（前两项为简化，第三项为兜底）。
+- 世界地图点位/邻接仍是近似数据（物理海图不在提供的 PDF 内），20.4"殖民地过冬"按回池处理。
+
+验证：`npx tsc --noEmit` 通过；相关单测（`vqRuleAuditFixes`、`patronagePreference`、`donJohnDualLeader`、`worldCaptainReturn`、`winter*`、`interception*`、`loan`、`naval*`、`piracy` 等）本地通过，全量 jest 由 GitHub Actions 复核。
