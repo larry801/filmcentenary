@@ -130,7 +130,7 @@ describe("the map panel", () => {
     const html = renderToStaticMarkup(<MapPanel {...props({selected: "berlin"})} />);
     const card = spaceCard(html);
     expect(card).toContain('data-testid="ie-space-card-flashpoints"');
-    expect(card).toContain("闪点");
+    expect(card).toContain("热点");
     expect(card).toContain("德意志");
   });
 

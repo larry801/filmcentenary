@@ -84,12 +84,12 @@ const achievement = (
 export const GOALS: GoalDef[] = [
   // ---------------------------------------------------------------- Germany 1-8
   ranked(1, "GE", "European Keys", "欧洲关键区", "rankedEuropeanKeys", "Control the most European keys.", "控制最多的欧洲关键区。"),
-  ranked(2, "GE", "Flashpoints", "闪点", "rankedFlashpoints", "Control the most flashpoints. Both 1st and 2nd place in Power Projection count as controlling 1 flashpoint.", "控制最多的闪点；力量投射第 1 和第 2 名各计为控制 1 个闪点。"),
+  ranked(2, "GE", "Flashpoints", "热点", "rankedFlashpoints", "Control the most flashpoints. Both 1st and 2nd place in Power Projection count as controlling 1 flashpoint.", "控制最多的热点；力量投射第 1 和第 2 名各计为控制 1 个热点。"),
   ranked(3, "GE", "Look to Berlin", "放眼柏林", "rankedAlliances", "Have the most minor power alliances.", "拥有最多小国盟友。"),
   ranked(4, "GE", "Stability", "稳定", "rankedStability", "Have the highest stability.", "拥有最高稳定度。"),
   achievement(5, "GE", "Our Place in the Sun", "阳光下的地盘", 3,
     "Control 4 colonial keys, at least one of which must be on the Asia map. OR control 2 colonial keys and dominate the Power Projection flashpoint. Clarification: you receive 3 VPs if you complete one of the options, not 6 for both.",
-    "控制 4 个殖民地关键区，其中至少 1 个在亚洲地图；或控制 2 个殖民地关键区并支配力量投射闪点。完成一项即得 3 VP，两项都完成不得 6 VP。",
+    "控制 4 个殖民地关键区，其中至少 1 个在亚洲地图；或控制 2 个殖民地关键区并支配力量投射热点。完成一项即得 3 VP，两项都完成不得 6 VP。",
     {condition: "GE_placeInTheSun"}),
   achievement(6, "GE", "Peace in Our Time", "我们时代的和平", 3,
     "The GW does not occur.", "大战没有爆发。", {condition: "noGreatWar", noGreatWar: true}),
@@ -104,7 +104,7 @@ export const GOALS: GoalDef[] = [
 
   // ---------------------------------------------------------------- UK 9-16
   ranked(9, "UK", "Scramble for Africa", "争夺非洲", "rankedAfricaKeys", "Control the most keys in Africa (including North Africa). Minor power alliances in Africa count as control.", "控制非洲（含北非）最多的关键区；非洲的小国盟友计为控制。"),
-  ranked(10, "UK", "Flashpoints", "闪点", "rankedFlashpoints", "Control the most flashpoints. Both 1st and 2nd place in Power Projection count as controlling 1 flashpoint.", "控制最多的闪点；力量投射第 1 和第 2 名各计为控制 1 个闪点。"),
+  ranked(10, "UK", "Flashpoints", "热点", "rankedFlashpoints", "Control the most flashpoints. Both 1st and 2nd place in Power Projection count as controlling 1 flashpoint.", "控制最多的热点；力量投射第 1 和第 2 名各计为控制 1 个热点。"),
   ranked(11, "UK", "Look to London", "放眼伦敦", "rankedAlliances", "Have the most minor power alliances.", "拥有最多小国盟友。"),
   ranked(12, "UK", "Stability", "稳定", "rankedStability", "Have the highest stability. Only UK stability counts.", "拥有最高稳定度（仅计算英国稳定度）。"),
   achievement(13, "UK", "Two Power Standard", "两强标准", 3,
@@ -123,12 +123,12 @@ export const GOALS: GoalDef[] = [
 
   // ---------------------------------------------------------------- France 17-24 (22 restored)
   ranked(17, "FR", "European Keys", "欧洲关键区", "rankedEuropeanKeys", "Control the most European keys.", "控制最多的欧洲关键区。"),
-  ranked(18, "FR", "Flashpoints", "闪点", "rankedFlashpoints", "Control the most flashpoints. Both 1st and 2nd place in Power Projection count as controlling 1 flashpoint.", "控制最多的闪点；力量投射第 1 和第 2 名各计为控制 1 个闪点。"),
+  ranked(18, "FR", "Flashpoints", "热点", "rankedFlashpoints", "Control the most flashpoints. Both 1st and 2nd place in Power Projection count as controlling 1 flashpoint.", "控制最多的热点；力量投射第 1 和第 2 名各计为控制 1 个热点。"),
   ranked(19, "FR", "Look to Paris", "放眼巴黎", "rankedAlliances", "Have the most minor power alliances.", "拥有最多小国盟友。"),
   ranked(20, "FR", "Stability", "稳定", "rankedStability", "Have the highest stability.", "拥有最高稳定度。"),
   achievement(21, "FR", "France Resurgent", "法兰西复兴", 3,
     "Control 6 colonial keys, at least two of which must be on the Asia map. Mexico counts as 2 keys. OR control 3 colonial keys (Mexico still counts as 2) and dominate the Power Projection flashpoint.",
-    "控制 6 个殖民地关键区，其中至少 2 个在亚洲地图（墨西哥计 2 个）；或控制 3 个殖民地关键区（墨西哥仍计 2 个）并支配力量投射闪点。",
+    "控制 6 个殖民地关键区，其中至少 2 个在亚洲地图（墨西哥计 2 个）；或控制 3 个殖民地关键区（墨西哥仍计 2 个）并支配力量投射热点。",
     {condition: "FR_franceResurgent"}),
   achievement(22, "FR", "Peace in Our Time", "我们时代的和平", 3,
     "The GW does not occur.", "大战没有爆发。",
@@ -142,7 +142,7 @@ export const GOALS: GoalDef[] = [
 
   // ---------------------------------------------------------------- Austria-Hungary 25-33
   ranked(25, "AU", "European Keys", "欧洲关键区", "rankedEuropeanKeys", "Control the most European keys.", "控制最多的欧洲关键区。"),
-  ranked(26, "AU", "Flashpoints", "闪点", "rankedFlashpoints", "Control the most flashpoints. Both 1st and 2nd place in Power Projection count as controlling 1 flashpoint.", "控制最多的闪点；力量投射第 1 和第 2 名各计为控制 1 个闪点。"),
+  ranked(26, "AU", "Flashpoints", "热点", "rankedFlashpoints", "Control the most flashpoints. Both 1st and 2nd place in Power Projection count as controlling 1 flashpoint.", "控制最多的热点；力量投射第 1 和第 2 名各计为控制 1 个热点。"),
   ranked(27, "AU", "Look to Vienna", "放眼维也纳", "rankedAlliances", "Have the most minor power alliances.", "拥有最多小国盟友。"),
   ranked(28, "AU", "Stability", "稳定", "rankedStability", "Have the highest stability.", "拥有最高稳定度。"),
   achievement(29, "AU", "Contain Italy", "遏制意大利", 3,
@@ -164,12 +164,12 @@ export const GOALS: GoalDef[] = [
 
   // ---------------------------------------------------------------- Russia 34-41
   ranked(34, "RU", "European Keys", "欧洲关键区", "rankedEuropeanKeys", "Control the most European keys.", "控制最多的欧洲关键区。"),
-  ranked(35, "RU", "Flashpoints", "闪点", "rankedFlashpoints", "Control the most flashpoints. Both 1st and 2nd place in Power Projection count as controlling 1 flashpoint.", "控制最多的闪点；力量投射第 1 和第 2 名各计为控制 1 个闪点。"),
+  ranked(35, "RU", "Flashpoints", "热点", "rankedFlashpoints", "Control the most flashpoints. Both 1st and 2nd place in Power Projection count as controlling 1 flashpoint.", "控制最多的热点；力量投射第 1 和第 2 名各计为控制 1 个热点。"),
   ranked(36, "RU", "Look to St. Petersburg", "放眼圣彼得堡", "rankedAlliances", "Have the most minor power alliances.", "拥有最多小国盟友。"),
   ranked(37, "RU", "Stability", "稳定", "rankedStability", "Have the highest stability.", "拥有最高稳定度。"),
   achievement(38, "RU", "Eastern Ambitions", "东方野心", 3,
     "Control 4 keys in Asia that you did not control at the beginning of the game. OR control 2 colonial keys on the Asia map and dominate the Power Projection flashpoint. Special: Russia may spend 3 CP to reveal this card and take control of Manchuria or Korea (once).",
-    "控制 4 个游戏开始时不属于你的亚洲关键区；或在亚洲地图控制 2 个殖民地关键区并支配力量投射闪点。特殊：俄国可花 3 CP 揭示本目标并取得满洲或朝鲜的控制（一次）。",
+    "控制 4 个游戏开始时不属于你的亚洲关键区；或在亚洲地图控制 2 个殖民地关键区并支配力量投射热点。特殊：俄国可花 3 CP 揭示本目标并取得满洲或朝鲜的控制（一次）。",
     {condition: "RU_easternAmbitions", revealable: true}),
   achievement(39, "RU", "Peace in Our Time", "我们时代的和平", 3,
     "The GW does not occur.", "大战没有爆发。", {condition: "noGreatWar", noGreatWar: true}),
@@ -183,7 +183,7 @@ export const GOALS: GoalDef[] = [
 
   // ---------------------------------------------------------------- Ottoman 42-49
   ranked(42, "OT", "Scramble for Africa", "争夺非洲", "rankedAfricaKeys", "Control the most keys in Africa (including North Africa). Minor power alliances in Africa count as control.", "控制非洲（含北非）最多的关键区；非洲的小国盟友计为控制。"),
-  ranked(43, "OT", "Flashpoints", "闪点", "rankedFlashpoints", "Control the most flashpoints. Both 1st and 2nd place in Power Projection count as controlling 1 flashpoint.", "控制最多的闪点；力量投射第 1 和第 2 名各计为控制 1 个闪点。"),
+  ranked(43, "OT", "Flashpoints", "热点", "rankedFlashpoints", "Control the most flashpoints. Both 1st and 2nd place in Power Projection count as controlling 1 flashpoint.", "控制最多的热点；力量投射第 1 和第 2 名各计为控制 1 个热点。"),
   ranked(44, "OT", "Look to Istanbul", "放眼伊斯坦布尔", "rankedAlliances", "Have the most minor power alliances.", "拥有最多小国盟友。"),
   ranked(45, "OT", "Stability", "稳定", "rankedStability", "Have the highest stability.", "拥有最高稳定度。"),
   achievement(46, "OT", "Precarious Position", "岌岌可危", 3,

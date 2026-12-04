@@ -388,7 +388,7 @@ a second rulebook.
   from a two-way lead).  Every line reads the award's own helpers
   (`flashpointCounts`, `flashpointController`, `flashpointMemberCount`,
   `powerProjectionParts`), so display and award cannot drift.
-- **Map key.** `MapLegend` gains a hatch swatch, "闪点地区 / Flashpoint
+- **Map key.** `MapLegend` gains a hatch swatch, "热点地区 / Flashpoint
   theatre"; it is a button that opens `chart:map-flashpoints`, so a phone gets
   the full chart rather than a hover title.
 - **Space card and Space page.** The map footer names the theatre(s); the

@@ -74,7 +74,7 @@ describe("the map key", () => {
   test("explains the board's flashpoint hatch, even with no rings drawn", () => {
     const html = render();
     expect(html).toContain('data-testid="ie-key-flashpoint"');
-    expect(html).toContain("闪点地区");
+    expect(html).toContain("热点地区");
     expect(html).toContain("ie-key-hatch");
     // Without a reference drawer the key is explanatory only.
     expect(html).toContain('<span class="ie-key ie-key-flashpoint"');
