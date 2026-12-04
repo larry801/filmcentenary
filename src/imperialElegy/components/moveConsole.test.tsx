@@ -298,6 +298,29 @@ describe("the War tab's move console", () => {
     expect(warHtml).toMatch(/data-testid="ie-war-action-landBattle" data-enabled="true"/);
   });
 
+  test("a refused naval battle row names the budget, not the empty sea", async () => {
+    const G = fresh(0);
+    G.phase = "wartime";
+    G.war = {
+      attacker: "UK", defender: "FR", attackerAllies: [], defenderAllies: [], attackerMinors: [], defenderMinors: [],
+      warAim: "conquest", objectives: [], status: "maneuver", budgets: {UK: 0, FR: 6}, initiative: ["UK", "FR"],
+      treaties: [], victor: null, truceTurns: 2, passed: [], startedTurn: 1,
+    } as unknown as ImperialElegyState["war"];
+    clearSpaces(G, ["london", "north-atlantic"]);
+    const fleet = placeUnit(G, "UK", "squadron", "london", 2);
+    placeUnit(G, "FR", "squadron", "north-atlantic", 2);
+    const html = await render(slice(G, "UK", moveBag("navalBattle"), {
+      selected: "london", phase: "wartime", cpBudget: () => 0,
+      selectedUnit: fleet.id, selectedUnitIds: [fleet.id], selectedUnitDef: G.units[fleet.id],
+      ownNavalInSelected: [G.units[fleet.id]],
+    }) as never);
+    expect(html).toMatch(/data-testid="ie-war-action-navalBattle" data-enabled="false"/);
+    // The old row ignored CP and said "no adjacent enemy fleet" (or cancelled
+    // silently); the shared gate names the real blocker.
+    expect(html).toContain("本行动轮需要 1 CP。");
+    expect(html).not.toContain("相邻海域没有敌方舰队");
+  });
+
   test("a refused battle row names the printed rule, not just \"no enemy\"", async () => {
     const G = fresh();
     clearSpaces(G, ["berlin", "saxony"]);
@@ -313,7 +336,7 @@ describe("the War tab's move console", () => {
     expect(html).toMatch(/data-testid="ie-war-action-landBattle" data-enabled="false"/);
     // The seat of the refused target is named (which adjacent neutral comes
     // first is a board fact, not the test's concern).
-    expect(html).toMatch(/尚未对.+的势力宣战/);
+    expect(html).toMatch(/不能进攻.+的部队/);
     expect(html).not.toContain("相邻空间没有敌军");
   });
 

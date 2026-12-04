@@ -10,9 +10,9 @@
 import React from "react";
 import {Ctx} from "boardgame.io";
 import {ImperialElegyState, PendingOption, Power, SpaceId, Unit} from "../types";
-import {SPACES, TSRR_ROUTE, isNavalBox, neighboursOf, portBoxes, spaceLabel} from "../constant/spaces";
+import {SPACES, TSRR_ROUTE, isNavalBox, portBoxes, spaceLabel} from "../constant/spaces";
 import {MINOR_POWER_HOMES} from "../constant/setup";
-import {cpBudgetFor, freeGrantCp, friendlySpace, gwAllyImpulseFor, hasLoc, hostileOwner, isArmyKind, isHomeSpace, landStackingLimit, landUnitsIn, minorAlliesOf, minorController, navalUnitsIn, ownsKey, warDeclarationEntitlement} from "../engine/rules";
+import {cpBudgetFor, freeGrantCp, friendlySpace, gwAllyImpulseFor, hasLoc, isArmyKind, isHomeSpace, landStackingLimit, landUnitsIn, minorAlliesOf, navalUnitsIn, ownsKey, warDeclarationEntitlement} from "../engine/rules";
 import {CARD_BY_ID, cardById, decadeLabel} from "../engine/deck";
 import {Decade} from "../constant/cards";
 import {cpChainResolution} from "../engine/economy";
@@ -59,7 +59,8 @@ import {pendingOptionSafety} from "./pendingSafety";
 import {pendingDeclinesItself} from "./PendingPanel";
 import {engineReasonText} from "./reasonText";
 import {landBattleBlocker, legalLandBattleTargets} from "./landBattleStatus";
-import {landBattleBlockerText} from "./actionAvailability";
+import {legalNavalBattleTargets, navalBattleBlocker} from "./navalBattleStatus";
+import {landBattleBlockerText, navalBattleBlockerText} from "./actionAvailability";
 import {ARM_MS} from "./ConfirmButton";
 import {actionHints} from "./actionHints";
 import type {InjectedUi, MobileTab, ModelValues} from "./modelValues";
@@ -922,19 +923,6 @@ export const useBoardModel = ({
   const ownLandInSelected = ownUnitsInSelected.filter((u) => !u.naval);
   const ownNavalInSelected = ownUnitsInSelected.filter((u) => u.naval);
 
-  /**
-   * A unit in an adjacent space that this seat may fight at sea.  `hostileOwner`
-   * mirrors the engine's own naval defender filter, so a neighbour that holds
-   * only friendly or allied ships offers no battle while an enemy that entered
-   * a space this seat controls is still attackable.  Land targets go through
-   * the engine's whole battle gate instead (`landBattleStatus.ts`).
-   */
-  const hostileUnit = (unit: Unit): boolean => {
-    if (viewer === null || unit.owner === viewer) return false;
-    if (!isPowerKey(unit.owner) && unit.owner !== "US" && unit.owner !== "IT"
-      && minorController(G, unit.owner) === viewer) return false;
-    return hostileOwner(G, viewer, unit.owner);
-  };
   const enemyLandTargetsFrom = (from: SpaceId | null): SpaceId[] => {
     if (!from || viewer === null) return [];
     // The engine's own gate, not a neighbour guess: a ring means the click
@@ -946,14 +934,9 @@ export const useBoardModel = ({
   };
   const enemyNavalTargetsFrom = (from: SpaceId | null): SpaceId[] => {
     if (!from || viewer === null) return [];
-    return neighboursOf(from).filter((id) => {
-      const state = G.spaces[id];
-      if (!state) return false;
-      return state.units.some((uid) => {
-        const u = G.units[uid];
-        return u !== undefined && u.naval === true && hostileUnit(u);
-      });
-    });
+    // The shared naval gate, not a neighbour guess: a ring means the click
+    // starts a battle the engine will accept.
+    return legalNavalBattleTargets(G, viewer, from);
   };
   const potentialLandTargets = enemyLandTargetsFrom(selected);
   const potentialNavalTargets = enemyNavalTargetsFrom(selected);
@@ -1116,6 +1099,18 @@ export const useBoardModel = ({
   const setNavalFrom = React.useRef<(id: SpaceId | null) => void>(() => {});
   setNavalFrom.current = (id: SpaceId | null) => {
     if (id === null) { dispatch({type: "cancel"}); return; }
+    if (viewer === null) return;
+    // Same contract as `setBattleFrom`: re-ask at click time and say why,
+    // instead of arming an empty targeting mode with no rings and no words.
+    const blocker = navalBattleBlocker(G, viewer, id, phase, {canAct, cp: cpBudget(), gw: phase === "gwManeuver"});
+    if (blocker !== null) {
+      setToast(refusalNotice(
+        {label: bi(actualLocale, "Naval battle", "海战"), reason: navalBattleBlockerText(blocker, actualLocale)},
+        (en, zh) => bi(actualLocale, en, zh),
+      ));
+      dispatch({type: "cancel"});
+      return;
+    }
     beginTargeting.current("navalBattle", id, enemyNavalTargetsFrom(id));
   };
   /**
@@ -1230,23 +1225,20 @@ export const useBoardModel = ({
         return;
       }
     }
-    const battleAllowed = phase === "gwManeuver"
-      ? canAct && viewer !== null && gwActionAllowance(G, viewer, intent === "navalBattle" ? "naval" : "landBattle").ok
-      : canSpend(1);
-    if (intent === "navalBattle" && !battleAllowed) {
-      const allowance = viewer === null ? null : gwActionAllowance(G, viewer, "naval");
-      setToast(refusalNotice(
-        {
-          label: label("Naval battle", "海战"),
-          reason: phase === "gwManeuver" && allowance !== null && !allowance.ok
-            ? gwImpulseReasonText(actualLocale, allowance.reason)
-              ?? bi(actualLocale, "Needs 1 CP in this impulse.", "本行动轮需要 1 CP。")
-            : bi(actualLocale, "Needs 1 CP in this impulse.", "本行动轮需要 1 CP。"),
-        },
-        label,
-      ));
-      dispatch({type: "cancel"});
-      return;
+    if (intent === "navalBattle" && viewer !== null) {
+      // Same re-ask as the land branch: the rings and the row both came from
+      // `navalBattleBlocker`, so a refusal here prints exactly what they print.
+      const blocker = navalBattleBlocker(G, viewer, from, phase, {
+        canAct, cp: cpBudget(), gw: phase === "gwManeuver",
+      });
+      if (blocker !== null) {
+        setToast(refusalNotice(
+          {label: label("Naval battle", "海战"), reason: navalBattleBlockerText(blocker, actualLocale)},
+          label,
+        ));
+        dispatch({type: "cancel"});
+        return;
+      }
     }
     switch (intent) {
       case "landBattle":

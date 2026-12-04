@@ -625,8 +625,15 @@ export const gwMajorSide = (G: ImperialElegyState, major: "IT" | "US"): "te" | "
   return raw === "te" || raw === "ta" ? raw : null;
 };
 
-/** 30.1: the GW side a player power currently fights for (null when neutral). */
-const gwSideOfPower = (G: ImperialElegyState, power: Power): GwSide | null =>
+/**
+ * 30.1: the GW side a player power currently fights for (null when neutral).
+ *
+ * Exported for the board's battle panels (`components/battleSides.ts`), which
+ * must answer "is that unit on my side?" the same way `atWar`/`hostileOwner`
+ * do — the printed alliance box is not always in step with `G.gw.te/ta` in a
+ * hand-assembled rule test.
+ */
+export const gwSideOfPower = (G: ImperialElegyState, power: Power): GwSide | null =>
   !G.gw?.active ? null : G.gw.te.includes(power) ? "te" : G.gw.ta.includes(power) ? "ta" : null;
 
 /**
