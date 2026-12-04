@@ -22,11 +22,14 @@ import {neighboursOf} from "../constant/spaces";
 import {landBattleProblem, type LandBattleProblem} from "../engine/combat";
 import {commandsAlliedMinor, gwAllyImpulseFor, hostileOwner, maneuverDestinationProblem} from "../engine/rules";
 import {gwActionAllowance, type GwImpulseReason} from "../engine/gwImpulse";
+import {onMySide} from "./battleSides";
 
 /** Why the land-battle control cannot start a battle.  `null` means it can. */
 export type LandBattleBlocker =
   /** A battle (or its support/loss window) is still open. */
   | {code: "battle-in-progress"}
+  /** A pending decision must be resolved first (a card choice, a loss, …). */
+  | {code: "pending-decision"}
   /** No commanded non-naval unit in this space. */
   | {code: "no-commanded-land-unit"}
   /** 12.1/15.2/27.5: land battle is not on this phase's action list. */
@@ -41,6 +44,12 @@ export type LandBattleBlocker =
   | {code: "attacker-deployed"}
   /** No adjacent space holds an enemy land unit or an enemy fort. */
   | {code: "no-enemy"}
+  /**
+   * A foreign army or fort stands next door, but the rules do not let this
+   * seat attack it (32.3's Great War neutral, an undeclared minor).  Saying
+   * "no enemy" here contradicted what the player could see on the map.
+   */
+  | {code: "foreign-not-belligerent"; space: SpaceId}
   /** The engine refused the best adjacent target, for this printed reason. */
   | {code: "engine"; problem: LandBattleProblem; space: SpaceId};
 
@@ -81,10 +90,26 @@ const foreignForceHere = (G: ImperialElegyState, power: Power, space: SpaceId): 
     return unit !== undefined && !unit.naval && hostileOwner(G, power, unit.owner, space);
   });
 
-/** A fort in a neighbouring space that some seat other than `power` holds. */
+/**
+ * A land unit in `space` that belongs to nobody on this seat's side, even when
+ * 32.3 makes it untouchable (a Great War neutral, an undeclared minor).
+ *
+ * `hostileOwner` is the right question for "may I attack it"; this is the
+ * right question for "why is the row telling me there is no enemy when I can
+ * see one standing next door".  Own units and minors this seat controls are
+ * excluded; a friendly player power's army is not "foreign".
+ */
+const unalliedForceHere = (G: ImperialElegyState, power: Power, space: SpaceId): boolean =>
+  (G.spaces[space]?.units ?? []).some((id) => {
+    const unit = G.units[id];
+    return unit !== undefined && !unit.naval && !onMySide(G, power, unit.owner, space);
+  });
+
+/** A fort in a neighbouring space that is not held by this seat's side. */
 const foreignFortHere = (G: ImperialElegyState, power: Power, space: SpaceId): boolean => {
   const fort = G.spaces[space]?.fort;
-  return fort !== undefined && fort !== null && fort.power !== power;
+  if (fort === undefined || fort === null) return false;
+  return !onMySide(G, power, fort.power, space);
 };
 
 /**
@@ -99,6 +124,9 @@ const sharedBlocker = (
   gate: LandBattleGate,
 ): LandBattleBlocker | null => {
   if (G.battle !== null) return {code: "battle-in-progress"};
+  // A pending decision blocks every move the engine would refuse with the same
+  // `busy`; saying "only during your own impulse" there names the wrong rule.
+  if (G.pending !== null) return {code: "pending-decision"};
   if (landBattleUnitsHere(G, power, space).length === 0) return {code: "no-commanded-land-unit"};
   if (gate.gw) {
     if (phase !== "gwManeuver") return {code: "wrong-phase"};
@@ -181,8 +209,18 @@ export const landBattleBlocker = (
   if (shared !== null) return shared;
   const targets = neighboursOf(space).filter((id) => G.spaces[id] !== undefined);
   if (legalLandBattleTargets(G, power, space, phase).length > 0) return null;
+  // 15.2.3 outranks the destination: an army deployed this impulse cannot
+  // attack anything, so "there is nothing there" would be misleading.
+  const attackers = landBattleUnitsHere(G, power, space).map((id) => G.units[id]);
+  if (attackers.length > 0 && attackers.every((unit) => unit.flags?.deployedThisImpulse === true)) {
+    return {code: "attacker-deployed"};
+  }
   if (!targets.some((id) => foreignForceHere(G, power, id) || foreignFortHere(G, power, id))) {
-    return {code: "no-enemy"};
+    // Nothing attackable — but is there something visible to attack that the
+    // rules forbid?  Name the space rather than claim the map is empty.  A
+    // fort counts too: a neutral-held one is the same 12.16 problem.
+    const visible = targets.find((id) => unalliedForceHere(G, power, id) || foreignFortHere(G, power, id));
+    return visible === undefined ? {code: "no-enemy"} : {code: "foreign-not-belligerent", space: visible};
   }
   return worstTargetBlocker(G, power, space, targets) ?? {code: "no-enemy"};
 };

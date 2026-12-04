@@ -53,6 +53,7 @@ import {
 import {polishReserveDeployer} from "../engine/poland";
 import {legalUnitTargets} from "./legalTargets";
 import {landBattleBlocker, sameSpaceBattle, type LandBattleBlocker} from "./landBattleStatus";
+import {navalBattleBlocker, type NavalBattleBlocker} from "./navalBattleStatus";
 import {gwImpulseReasonText, unitIsCommanded} from "./boardHelpers";
 import type {RecruitDecision} from "../engine/characteristics";
 
@@ -260,7 +261,15 @@ export const pacificationText = (problem: PacificationProblem, locale: "en" | "z
 };
 
 /**
- * The wording for every reason a land battle cannot start.
+ * The two refusals land and naval battles share, so the two exhaustive tables
+ * cannot drift apart on them.
+ */
+const battleInProgressText = (locale: "en" | "zh_CN"): string =>
+  bi(locale, "Resolve the battle in progress first.", "请先结算当前战斗。");
+const pendingDecisionText = (locale: "en" | "zh_CN"): string =>
+  bi(locale, "Resolve the pending decision first.", "请先处理待决事项。");
+
+/** The wording for every reason a land battle cannot start.
  *
  * Typed as a switch on the exhaustive `LandBattleBlocker` union: adding a code
  * in `landBattleStatus` without wording here is a compile error.  That is the
@@ -276,7 +285,9 @@ export const landBattleBlockerText = (
   const space = (id: string): string => spaceLabel(id as never, locale);
   switch (blocker.code) {
     case "battle-in-progress":
-      return bi(locale, "Resolve the battle in progress first.", "请先结算当前战斗。");
+      return battleInProgressText(locale);
+    case "pending-decision":
+      return pendingDecisionText(locale);
     case "no-commanded-land-unit":
       return bi(locale, "No land unit of yours here can attack.", "此处没有可进攻的己方陆军单位。");
     case "wrong-phase":
@@ -296,6 +307,14 @@ export const landBattleBlockerText = (
       return bi(locale, "That unit deployed this impulse and cannot attack (15.2.3).", "该单位本行动轮刚部署，不能进攻（15.2.3）。");
     case "no-enemy":
       return bi(locale, "No adjacent space holds an enemy army or fort.", "相邻空间没有敌军，也没有敌方要塞。");
+    case "foreign-not-belligerent":
+      // Deliberately no "go and declare war": a Great War neutral *player* has
+      // no declaration path at all, so that advice would be unactionable.
+      return bi(
+        locale,
+        `The forces in ${space(blocker.space)} are not belligerents, so you cannot attack them yet; make them belligerents first (12.16/13.4/32.3).`,
+        `${space(blocker.space)}的部队不是交战方，目前不能进攻；须先使其成为交战方（12.16/13.4/32.3）。`,
+      );
     case "engine":
       switch (blocker.problem) {
         case "us-south":
@@ -309,8 +328,8 @@ export const landBattleBlockerText = (
         case "defender-not-a-belligerent":
           return bi(
             locale,
-            `You have not declared war on the power holding ${space(blocker.space)} (peacetime land battles are only against rebels).`,
-            `尚未对${space(blocker.space)}的势力宣战（和平时期只能进攻叛军）。`,
+            `You may not attack the forces in ${space(blocker.space)}: declare war or make them a belligerent first (12.16/13.4).`,
+            `不能进攻${space(blocker.space)}的部队：须先宣战或使其成为交战方（12.16/13.4）。`,
           );
         case "trench-marker-from-outside":
           return bi(
@@ -331,6 +350,47 @@ export const landBattleBlockerText = (
             `进攻${space(blocker.space)}需要进攻部队中有满编军团（28.1）。`,
           );
       }
+  }
+};
+
+/**
+ * The wording for every reason a naval battle cannot start — same exhaustive
+ * switch as the land table, so the two controls explain themselves alike and a
+ * new `NavalBattleBlocker` code cannot ship untranslated.
+ */
+export const navalBattleBlockerText = (
+  blocker: NavalBattleBlocker,
+  locale: "en" | "zh_CN",
+): string => {
+  const space = (id: string): string => spaceLabel(id as never, locale);
+  switch (blocker.code) {
+    case "battle-in-progress":
+      return battleInProgressText(locale);
+    case "pending-decision":
+      return pendingDecisionText(locale);
+    case "no-commanded-naval-unit":
+      return bi(locale, "No naval unit of yours here can fight.", "此处没有可作战的己方海军单位。");
+    case "wrong-phase":
+      return bi(
+        locale,
+        "Naval battle is on the peacetime, wartime and Great War action lists, not this phase's.",
+        "海战只在平时、战时与大战的行动表上，本阶段不可用。",
+      );
+    case "not-your-turn":
+      return REASON.notYourTurn(locale);
+    case "needs-cp":
+      return REASON.cp(locale, blocker.cp);
+    case "gw":
+      return gwImpulseReasonText(locale, blocker.reason)
+        ?? bi(locale, "The Great War impulse allowance refuses this action.", "大战行动轮额度不允许此行动。");
+    case "no-enemy-fleet":
+      return bi(locale, "No enemy fleet is adjacent.", "相邻海域没有敌方舰队。");
+    case "foreign-not-belligerent":
+      return bi(
+        locale,
+        `The fleet in ${space(blocker.space)} belongs to no belligerent you may attack yet; it must become one first (13.4/32.3).`,
+        `${space(blocker.space)}的舰队不是交战方，目前不能进攻；须先使其成为交战方（13.4/32.3）。`,
+      );
   }
 };
 
@@ -438,6 +498,11 @@ export interface SpaceActionsInput {
    * engine cannot turn a refused row on.
    */
   potentialLandTargets: SpaceId[];
+  /**
+   * The map's naval-battle rings.  Same contract as `potentialLandTargets`: the
+   * naval row asks `navalBattleBlocker` and ignores the list, which stays only
+   * because the panel suites construct the input by hand.
+   */
   potentialNavalTargets: SpaceId[];
   deployLimit: number;
   deployFree: boolean;
@@ -498,7 +563,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
   const {
     G, viewer, phase, space, selectedUnit, canAct, war, me, moves, doAction,
     myOnMapArmies, myForts, ownLandInSelected, ownNavalInSelected,
-    potentialNavalTargets, deployLimit, deployFree, canDeployHere,
+    deployLimit, deployFree, canDeployHere,
     canGwDraft, canGwDeployHere, polishArmyDecision, polishReserveDecision, polishReserve, gwJointNavalAllies,
     gwJointNavalUnitIds, startBattle, startNavalBattle, locale, describeRow,
   } = input;
@@ -1012,7 +1077,6 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
   // the documented exception to "every row reads its cost gate": the battle
   // gate also owns the phase and the attack force, so it replaces canSpend.
   if (ownLandInSelected.length > 0) {
-    const cost = ACTION_COSTS.landBattle;
     const gate = {canAct, cp: input.cp, gw};
     const blocker = landBattleBlocker(G, viewer, space, phase, gate);
     const enabled = blocker === null;
@@ -1038,15 +1102,13 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     }
   }
   if (ownNavalInSelected.length > 0) {
-    const cost = ACTION_COSTS.navalBattle;
-    const battle = gw ? gwAllowed("naval") : null;
-    const enabled = (battle === null || battle.ok) && potentialNavalTargets.length > 0;
+    // Same shape as the land row below: one shared gate decides the enable and
+    // the printed reason, so CP / phase / turn are no longer ignored and the
+    // row cannot be clicked into a silent cancel.
+    const blocker = navalBattleBlocker(G, viewer, space, phase, {canAct, cp: input.cp, gw});
     push({
-      id: "navalBattle", group: "move", enabled,
-      reason: enabled ? undefined
-        : battle !== null && !battle.ok ? gwRefusal(battle)
-          : potentialNavalTargets.length === 0 ? bi(locale, "No enemy fleet is adjacent.", "相邻海域没有敌方舰队。")
-            : spendReason(cost),
+      id: "navalBattle", group: "move", enabled: blocker === null,
+      reason: blocker === null ? undefined : navalBattleBlockerText(blocker, locale),
       run: startNavalBattle,
     });
   }

@@ -15,10 +15,10 @@ import {Ctx} from "boardgame.io";
 import {POWERS, Power, SpaceId, Unit} from "../types";
 import type {ImperialElegyState} from "../types";
 import {setupImperialElegy} from "../engine/setup";
-import {placeUnit} from "../engine/effects";
+import {placeUnit, removeUnit} from "../engine/effects";
 import {landUnitsIn} from "../engine/rules";
 import * as moves from "../moves";
-import {ACTION_COSTS, ACTION_COST_ORDER, spaceActions, type SpaceAction, type SpaceActionsInput} from "./actionAvailability";
+import {ACTION_COSTS, ACTION_COST_ORDER, spaceActions, landBattleBlockerText, navalBattleBlockerText, type SpaceAction, type SpaceActionsInput} from "./actionAvailability";
 
 const testCtx = (power: Power, playerID?: string): Ctx => ({
   random: {Die: () => 1, Number: () => 1, Shuffle: (a: unknown[]) => a},
@@ -334,13 +334,33 @@ describe("land battle: the row explains every refusal", () => {
 
   test("a neutral neighbour is named as undeclared on, not as absent", () => {
     const G = game("GE");
+    // The campaign puts minor armies around Berlin; clear them so the reason
+    // names the space this test means.
+    for (const space of ["hanover", "pomerania", "prussia", "schleswig-holstein"]) {
+      for (const id of [...G.spaces[space].units]) removeUnit(G, id);
+    }
     const army = placeUnit(G, "GE", "army", "berlin", 2);
     placeUnit(G, "Saxony", "minorArmy", "saxony", 2);
     const row = spaceActions(input({
       G, viewer: "GE", space: "berlin", selectedUnit: army.id, ownLandInSelected: [army],
     })).find((candidate) => candidate.id === "landBattle");
     expect(row?.enabled).toBe(false);
-    expect(row?.reason).toMatch(/declared war on the power holding/);
+    expect(row?.reason).toMatch(/may not attack the forces in Saxony: declare war or make them a belligerent/);
+  });
+
+  test("the visible-but-not-attackable text names the space, differently for land and sea", () => {
+    const land = {code: "foreign-not-belligerent", space: "saxony"} as const;
+    const sea = {code: "foreign-not-belligerent", space: "north-atlantic"} as const;
+    expect(landBattleBlockerText(land, "en")).toContain("Saxony");
+    expect(landBattleBlockerText(land, "zh_CN")).toContain("萨克森");
+    expect(landBattleBlockerText(land, "zh_CN")).toContain("部队");
+    expect(navalBattleBlockerText(sea, "en")).toContain("North Atlantic");
+    expect(navalBattleBlockerText(sea, "zh_CN")).toContain("北大西洋");
+    // The two rows must not print the same sentence: an army is not a fleet.
+    expect(navalBattleBlockerText(sea, "zh_CN")).toContain("舰队");
+    expect(landBattleBlockerText(land, "zh_CN")).not.toContain("舰队");
+    expect(navalBattleBlockerText(sea, "en")).toContain("fleet");
+    expect(landBattleBlockerText(land, "en")).toContain("forces");
   });
 
   test("the same-space row appears only when a hostile stack shares the space", () => {
@@ -356,6 +376,50 @@ describe("land battle: the row explains every refusal", () => {
     const same = rowsAt("berlin").find((candidate) => candidate.uid === "landBattle@here");
     expect(same?.enabled).toBe(true);
     expect(same?.label).toBe("Land battle in this space");
+  });
+});
+
+describe("naval battle: the row asks the same gate as the map", () => {
+  /** A wartime UK fleet in London with a French squadron in the Atlantic. */
+  const navalWar = (cp = 4): {G: ImperialElegyState; fleet: Unit} => {
+    const G = game("UK", cp);
+    G.phase = "wartime";
+    G.war = {
+      attacker: "UK", defender: "FR", attackerAllies: [], defenderAllies: [],
+      attackerMinors: [], defenderMinors: [], warAim: "conquest", objectives: [],
+      status: "maneuver", budgets: {UK: 6, FR: 6}, initiative: ["UK", "FR"],
+      treaties: [], victor: null, truceTurns: 2, passed: [], startedTurn: 1,
+    } as never;
+    for (const space of ["london", "north-atlantic"]) {
+      for (const id of [...G.spaces[space].units]) removeUnit(G, id);
+    }
+    const fleet = placeUnit(G, "UK", "squadron", "london", 2);
+    placeUnit(G, "FR", "squadron", "north-atlantic", 2);
+    return {G, fleet};
+  };
+
+  test("an adjacent enemy fleet is a legal battle", () => {
+    const {G, fleet} = navalWar();
+    const naval = spaceActions(input({
+      G, viewer: "UK", space: "london", phase: "wartime",
+      selectedUnit: fleet.id, ownNavalInSelected: [G.units[fleet.id]],
+      potentialNavalTargets: ["north-atlantic"],
+    })).find((candidate) => candidate.id === "navalBattle");
+    expect(naval?.enabled).toBe(true);
+    expect(naval?.reason).toBeUndefined();
+  });
+
+  test("0 CP disables the row and says so, instead of a silent cancel", () => {
+    const {G, fleet} = navalWar(0);
+    const naval = spaceActions(input({
+      G, viewer: "UK", space: "london", phase: "wartime", cp: 0,
+      selectedUnit: fleet.id, ownNavalInSelected: [G.units[fleet.id]],
+      // Deliberately claims a target the real board does not offer: the row
+      // must read the live state, not the fixture's guess.
+      potentialNavalTargets: ["north-atlantic"],
+    })).find((candidate) => candidate.id === "navalBattle");
+    expect(naval?.enabled).toBe(false);
+    expect(naval?.reason).toBe("Needs 1 CP in this impulse.");
   });
 });
 

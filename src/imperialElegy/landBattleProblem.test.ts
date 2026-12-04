@@ -17,6 +17,7 @@ import {setupImperialElegy} from "./engine/setup";
 import {placeUnit, removeUnit} from "./engine/effects";
 import {beginLandBattle, canBeginLandBattle, landBattleProblem, setTrenchBattleMarker} from "./engine/combat";
 import {maneuverDestinationProblem} from "./engine/rules";
+import {landBattleBlocker} from "./components/landBattleStatus";
 
 const makeCtx = (): Ctx => ({
   playerID: "2",
@@ -144,6 +145,104 @@ describe("landBattleProblem: trench rules", () => {
     clear(G, "berlin");
     placeUnit(G, "GE", "army", "berlin", 1);
     expect(landBattleProblem(G, "GE", "berlin", "saxony")).toBe("gw-trench-needs-full-strength-army");
+  });
+});
+
+describe("landBattleBlocker: the row explains what the player can see", () => {
+  const gate = {canAct: true, cp: 4, gw: false};
+  /** The campaign puts a minor army in most of Berlin's neighbours. */
+  const clearBerlinNeighbours = (G: ImperialElegyState): void =>
+    clear(G, "hanover", "saxony", "pomerania", "prussia", "schleswig-holstein");
+
+  const gw = (G: ImperialElegyState): void => {
+    G.phase = "gwManeuver";
+    G.gw = {
+      active: true, turn: 1, order: ["GE", "FR"], belligerents: ["GE", "FR"], neutrals: ["UK", "AU", "RU", "OT"],
+      te: ["FR"], ta: ["GE"], usIn: false, italyIn: false,
+    } as unknown as GreatWarState;
+    // The legacy GW path reads the power's own budget; without it every answer
+    // would be `gw budget` before the target is ever considered.
+    G.powers.GE.gwBudget = 4;
+  };
+
+  test("a Great War neutral army next door is named, not reported as absent", () => {
+    const G = fresh("GE");
+    gw(G);
+    clearBerlinNeighbours(G);
+    placeUnit(G, "Saxony", "minorArmy", "saxony", 2);
+    // 32.3: a neutral non-player cannot be attacked, but it is visibly there.
+    expect(landBattleBlocker(G, "GE", "berlin", "gwManeuver", {...gate, gw: true}))
+      .toEqual({code: "foreign-not-belligerent", space: "saxony"});
+  });
+
+  test("a peacetime neutral player's army is named too", () => {
+    const G = fresh("GE");
+    clearBerlinNeighbours(G);
+    placeUnit(G, "GE", "army", "berlin", 2);
+    placeUnit(G, "FR", "army", "saxony", 2);
+    // `hostileOwner` answers "may I attack it" (no: no war), so the engine
+    // reports `no-defender`; the row must still know the army is standing there.
+    expect(landBattleBlocker(G, "GE", "berlin", "action", gate))
+      .toEqual({code: "foreign-not-belligerent", space: "saxony"});
+  });
+
+  test("15.2.3 outranks an empty-looking destination", () => {
+    const G = wartime();
+    const attacker = G.units[G.spaces.berlin.units[0]];
+    attacker.flags = {...attacker.flags, deployedThisImpulse: true};
+    expect(landBattleBlocker(G, "GE", "berlin", "wartime", gate))
+      .toEqual({code: "attacker-deployed"});
+  });
+
+  test("an allied power's army is not foreign", () => {
+    const G = fresh("GE");
+    clearBerlinNeighbours(G);
+    placeUnit(G, "GE", "army", "berlin", 2);
+    placeUnit(G, "AU", "army", "saxony", 2);
+    G.powers.GE.alliance = "teAligned";
+    G.powers.AU.alliance = "teAligned";
+    // Allies are not attackable and not reported as a foreign force either.
+    expect(landBattleBlocker(G, "GE", "berlin", "action", gate))
+      .toEqual({code: "no-enemy"});
+  });
+
+  test("a power on the same side of the current war is not foreign", () => {
+    const G = wartime();
+    clearBerlinNeighbours(G);
+    placeUnit(G, "GE", "army", "berlin", 2);
+    placeUnit(G, "AU", "army", "saxony", 2);
+    // The campaign opens a war with every power still `neutral`; the printed
+    // alliance boxes alone would call this ally a stranger.
+    G.war!.attackerAllies = ["AU"];
+    expect(landBattleBlocker(G, "GE", "berlin", "wartime", gate))
+      .toEqual({code: "no-enemy"});
+  });
+
+  test("a minor controlled by an ally is not foreign", () => {
+    const G = fresh("GE");
+    clearBerlinNeighbours(G);
+    placeUnit(G, "GE", "army", "berlin", 2);
+    placeUnit(G, "Saxony", "minorArmy", "saxony", 2);
+    G.spaces.saxony.ally = "GE";
+    expect(landBattleBlocker(G, "GE", "berlin", "action", gate))
+      .toEqual({code: "no-enemy"});
+  });
+
+  test("an allied minor's fort is not a foreign fort", () => {
+    const G = fresh("GE");
+    clearBerlinNeighbours(G);
+    placeUnit(G, "GE", "army", "berlin", 2);
+    G.spaces.saxony.ally = "GE";
+    G.spaces.saxony.fort = {power: "Saxony", level: 1};
+    expect(landBattleBlocker(G, "GE", "berlin", "action", gate))
+      .toEqual({code: "no-enemy"});
+  });
+
+  test("a pending decision is not reported as the wrong turn", () => {
+    const G = fresh("GE");
+    G.pending = {id: "d", kind: "confirm", power: "GE", prompt: "p", options: [], createdAt: 1};
+    expect(landBattleBlocker(G, "GE", "berlin", "action", gate))
+      .toEqual({code: "pending-decision"});
   });
 });
 
