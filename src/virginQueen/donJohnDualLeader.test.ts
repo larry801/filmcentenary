@@ -1,6 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
 import {LEADER_BY_ID, leaderIsArmy, leaderIsNaval} from "./constant/leaders";
+import {chooseDonJohnReturn} from "./moves";
 import {bestBattle, setupGame} from "./util";
 
 /**
@@ -46,5 +47,19 @@ describe("Don John as a dual leader (rules 10.4/20.4)", () => {
         G.leaders.donJohn = {id: "donJohn", location: "madrid"};
 
         expect(bestBattle(G, "madrid", ["spain"], "army")).toBe(1);
+    });
+
+    it("may switch to an army leader in a Spanish capital at Winter (20.4)", () => {
+        const G = game();
+        G.spaces.corunna.leaders = ["donJohn"];
+        G.leaders.donJohn = {id: "donJohn", location: "corunna"};
+        G.pendingDonJohnReturn = {zone: "atlanticOcean", port: "corunna", capitals: ["madrid", "milan"]};
+
+        expect(chooseDonJohnReturn(G, {...context(), phase: "cardDraw"} as Ctx, {capital: "madrid"})).toBeUndefined();
+
+        expect(G.leaders.donJohn.location).toBe("madrid");
+        expect(G.spaces.madrid.leaders).toContain("donJohn");
+        expect(G.pendingDonJohnReturn).toBeUndefined();
+        expect(leaderIsArmy("donJohn")).toBe(true);
     });
 });

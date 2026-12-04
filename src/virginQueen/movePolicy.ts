@@ -61,7 +61,7 @@ export const moveError = (G: VQGame, move: string, args?: unknown): string | und
     // already a legal result) and are simply offered during the Card Draw
     // stage.  Ending the turn accepts every automatic result.
     const winterChoiceMoves = ["chooseWinterLoss", "chooseWinterNavalLoss", "chooseWinterReturn",
-        "chooseWinterNavalReturn", "chooseMoriscoUnrest", "endPhaseTurn"];
+        "chooseWinterNavalReturn", "chooseMoriscoUnrest", "chooseDonJohnReturn", "endPhaseTurn"];
     if ((G.winterLossChoices?.some((entry) => entry.power === G.activePower) ||
         G.winterNavalLossChoices?.some((entry) => entry.power === G.activePower)) &&
         !winterChoiceMoves.includes(move)) {
@@ -71,6 +71,8 @@ export const moveError = (G: VQGame, move: string, args?: unknown): string | und
         !winterChoiceMoves.includes(move)) {
         return "请先决定摩尔人起义的冬季骚动地点。";
     }
+    // Rule 20.4: Don John's switch is optional, so it never blocks ending the
+    // Card Draw turn; the record simply lives in the winter choice stage.
     const tutorialError = tutorialActionError(G, move, args);
     if (tutorialError) return tutorialError;
     const stormImpulse = G.stormImpulse ?? G.tutorialEffects?.stormImpulse;

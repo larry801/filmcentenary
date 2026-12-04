@@ -9,7 +9,7 @@ import {tutorialSpaceAllowed} from "./tutorial";
 import {startBattle} from "./combat";
 import {
     addBesieger,
-    atWar, bestBattle, ensureLand, ensureNaval, friendlyControlled, friendlyController, isFortifiedSpace,
+    atWar, bestBattle, ensureLand, ensureNaval, formationCapacity, friendlyControlled, friendlyController, isFortifiedSpace,
     isSeaZone, moveLeaders, navalAdjacent, ownersWithLand, ownersWithNaval, powerLabel, pushLog, roll, totalLand,
 } from "./util";
 import {completeNavalInterception, offerBeaconResponse, playBeaconFires} from "./navalCombat";
@@ -84,7 +84,7 @@ const defaultAttempt = (G: VQGame, pending: NonNullable<VQGame["pendingIntercept
     const selected = leadersFor(G, pending, from).slice(0, 2);
     if (pending.phase !== "field") return {selected};
     const source = G.spaces[from].land[pending.defender]!;
-    const capacity = Math.max(4, selected.reduce((sum, id) => sum + (LEADER_BY_ID[id].command ?? 0), 0));
+    const capacity = formationCapacity(selected);
     let remaining = capacity;
     const moving = {regular: 0, merc: 0, cav: 0};
     for (const kind of ["regular", "merc", "cav"] as const) {moving[kind] = Math.min(source[kind], remaining); remaining -= moving[kind];}
@@ -173,7 +173,7 @@ export const chooseInterception = (G: VQGame, ctx: Ctx, args: {choice: string; u
     let moving = args.units;
     if (pending.phase === "field") {
         const source = G.spaces[from].land[pending.defender]!;
-        const capacity = Math.max(4, selected.reduce((sum, id) => sum + (LEADER_BY_ID[id].command ?? 0), 0));
+        const capacity = formationCapacity(selected);
         if (!moving) {
             let remaining = capacity;
             moving = {regular: 0, merc: 0, cav: 0};

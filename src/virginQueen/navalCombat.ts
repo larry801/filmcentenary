@@ -171,7 +171,13 @@ export const navalRetreatCandidates = (
             const hasEnemy = ownersWithNaval(G, id).some((target) =>
                 owners.some((owner) => controllersEnemy(G, owner, target)));
             if (hasEnemy) return false;
-            if (!isSeaZone(id)) return owners.every((owner) => G.spaces[id].control === owner);
+            if (!isSeaZone(id)) {
+                // Rule 23.2: "A stack of naval units that includes the Armada
+                // may not retreat into a port under siege."
+                if (G.armada?.location === location && owners.includes("spain") &&
+                    G.spaces[id].siege !== undefined) return false;
+                return owners.every((owner) => G.spaces[id].control === owner);
+            }
             return true;
         })
         // Rule 16.2 step 9: a sea-zone battle's loser retreats to "an adjacent

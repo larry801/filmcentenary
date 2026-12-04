@@ -256,6 +256,21 @@ export const ActionExtras = () => {
                 {[2, 3, 4].map((n) => <MenuItem key={n} value={n}>{n} CP</MenuItem>)}
             </Select>
         </FormControl>
+        {/* Rule 22.2: on a modified 10-12 / 13-14 the player picks whether to
+            take the science bonus or the larger VP marker. */}
+        <Stack direction="row" spacing={0.5} sx={{flexWrap: "wrap", alignItems: "center"}}>
+            <Typography variant="caption" color="text.secondary">{i18n.chain.vq.cardDraw.patronagePreference}</Typography>
+            <Button size="small" disabled={!myTurn}
+                variant={(G.patronagePreference?.[me] ?? "bonus") === "bonus" ? "contained" : "outlined"}
+                onClick={() => moves.setPatronagePreference({preference: "bonus"})}>
+                {i18n.chain.vq.cardDraw.patronagePreferBonus}
+            </Button>
+            <Button size="small" disabled={!myTurn}
+                variant={G.patronagePreference?.[me] === "vp" ? "contained" : "outlined"}
+                onClick={() => moves.setPatronagePreference({preference: "vp"})}>
+                {i18n.chain.vq.cardDraw.patronagePreferVp}
+            </Button>
+        </Stack>
         <Stack direction="row" spacing={0.5} sx={{flexWrap: "wrap"}}>
             {/* Rules 22.1/22.2 draw the patron at random, so the player picks
                 only the CP and the kind (artist or scientist). */}

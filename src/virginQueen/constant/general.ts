@@ -1217,6 +1217,19 @@ export interface VQGame {
      * keeps it.
      */
     pendingMoriscoUnrest?: MoriscoUnrestChoice;
+    /**
+     * Rule 20.4: Don John may switch into an Army Leader and return to either
+     * Spanish capital instead of wintering in port with his fleet.  The
+     * automatic result keeps him as a naval leader; the Card Draw choice may
+     * switch him, and skipping keeps the automatic result.
+     */
+    pendingDonJohnReturn?: {zone: string; port: string; capitals: string[]};
+    /**
+     * Rule 22.2: a modified 10-12 or 13-14 lets the player choose how to split
+     * the scientist award between VP and a science bonus.  Unset keeps the
+     * previous automatic split.
+     */
+    patronagePreference?: Partial<Record<Power, "vp" | "bonus">>;
     spanishRoadAvailable?: boolean;
     /** Beacon Fires: next interception by this power succeeds and gains +2 dice. */
     navalDiceBonus?: {power: Power; amount: number};

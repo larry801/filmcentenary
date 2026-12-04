@@ -176,6 +176,10 @@ const LINES: string[] = [
     "Gain Intelligence: 3 dice [1,2,3] = 1 hits; defense 2 [4,5] = 1 hits",
     "City State Rebels [1,2] = 1 hit(s) in Paris.",
     "Spain Patronage: Titian 3+4+rating 2+bonus 1=10",
+    "England's loaned galleon has no home port and is eliminated.",
+    "Drake cannot sail home without a Hazardous Passage and winters at sea.",
+    "Spain keeps Don John with his fleet for the winter.",
+    "Don John of Austria switches to an army leader and winters in Madrid (rule 20.4).",
 ];
 
 describe("log template coverage", () => {

@@ -644,6 +644,12 @@ const RULES: Rule[] = [
     [/^(.+) records (\d+) (.+) unit\(s\) lost in (.+) with no winter port\.$/, (_m, p, n, kind, place) => `${p} 记录在 ${place} 因无冬季港口损失 ${n} 个${unitKind(kind)}。`],
     [/^(.+) fleet in (.+) has no port to return to and is eliminated\.$/, (_m, p, place) => `${p} 在 ${place} 的舰队无港口可返，被消灭。`],
     [/^(.+) fleet returns from (.+) to (.+)\.$/, (_m, p, from, to) => `${p} 的舰队从 ${from} 返回 ${to}。`],
+    // Rules 20.3/20.4: loaned ships go home to the lender's ports, and a
+    // captain who cannot avoid a Hazardous Passage winters at sea.
+    [/^(.+)'s loaned (.+) has no home port and is eliminated\.$/, (_m, lender, kind) => `${lender} 借出的${unitKind(kind)}没有可返回的本国港口，被消灭。`],
+    [/^(.+) cannot sail home without a Hazardous Passage and winters at sea\.$/, (_m, captain) => `${captain} 无法避开危险航路返航，在海上过冬。`],
+    [/^(.+) keeps Don John with his fleet for the winter\.$/, (_m, p) => `${p} 让唐·约翰随舰队过冬。`],
+    [/^(.+) switches to an army leader and winters in (.+?) \(rule 20\.4\)\.$/, (_m, leader, place) => `${leader} 转为陆军将领，在 ${place} 过冬（规则 20.4）。`],
     [/^(.+) returns (\d+) leader\(s\) home for the winter\.$/, (_m, p, n) => `${p} 在冬季将 ${n} 名将领送回本土。`],
     [/^(.+) places (\d+) unrest in (.+) home spaces\.$/, (_m, p, n, target) => `${p} 在 ${target} 的本土地区放置 ${n} 个动荡。`],
     [/^Unrest in (.+)\.$/, (_m, place) => `${place} 出现动荡。`],
