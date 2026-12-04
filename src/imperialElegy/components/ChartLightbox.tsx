@@ -39,7 +39,7 @@ export interface ChartEntry {
 }
 
 export const CHARTS: readonly ChartEntry[] = [
-  {id: "map-flashpoints", file: "map-flashpoints", title: "Flashpoints", titleZh: "闪点地区"},
+  {id: "map-flashpoints", file: "map-flashpoints", title: "Flashpoints", titleZh: "热点地区"},
   {id: "combat-crt", file: "combat-crt", title: "Combat Results Table", titleZh: "战斗结果表"},
   {id: "colonial-great-wars", file: "colonial-great-wars", title: "Colonial & Great Wars", titleZh: "殖民战争与大战"},
   {id: "war-aims-minors", file: "war-aims-minors", title: "War Aims & Minors", titleZh: "战争目标与小国"},

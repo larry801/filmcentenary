@@ -299,7 +299,7 @@ CSA 独立后“The South 计数器最多的玩家”获得永久盟友与 +1 �
 | `IE-A045` Folie de Grandeur | “Place a pacification marker in a space … France controls” | 取第一个匹配空间 |
 | `IE-A083` Quagmire | “**any player** that is pacifying” | 见 §3.2 |
 | `IE-GW-01` Minor Power Entry | “**Choose** an independent minor … side **of your choice**” | 取 `minors[0]`，仅掷骰 ≥5 才生效 |
-| `IE-H-AU-7` Habsburg Dynasty | “**Choose** an independent minor in Europe” | 取第一个德意志闪点空间 |
+| `IE-H-AU-7` Habsburg Dynasty | “**Choose** an independent minor in Europe” | 取第一个德意志热点空间 |
 | `IE-H-UK-4` Balance of Power | “If the defender agrees …” | 事件模式仅实现 Option B |
 
 **Fix.** 上述清单已逐条改为真实玩家选择：

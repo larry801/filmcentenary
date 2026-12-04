@@ -27,7 +27,7 @@ export const ITALY_LEGEND: ChartText = {
         ),
         prose(
           "DRMs: The player who dominates the Italy Flashpoint may apply a -2 DRM",
-          "DRM：支配意大利闪点的玩家可应用 -2 DRM",
+          "DRM：支配意大利热点的玩家可应用 -2 DRM",
         ),
         sub("Explanation of results", "结果说明"),
         bullets(
@@ -97,7 +97,7 @@ export const ITALY_LEGEND: ChartText = {
           [
             [t("Star", "星形"), t("Keys (capitals are stars)", "关键区（首都是星形）")],
             [t("Coloured box", "色块"), t("Territory (Ottoman)", "领地（奥斯曼）")],
-            [same("FP"), t("Flashpoint", "闪点")],
+            [same("FP"), t("Flashpoint", "热点")],
             [t("Red pyramid", "红色金字塔"), t("Naval Base (naval units and EFs only)", "海军基地（仅限海军单位与远征军）")],
             [t("Anchor plates", "锚形标记"), t("Sea/Ocean specific ports", "特定海域／洋区港口")],
             [t("Grey double arrow", "灰色双向箭头"), t("Inter map connections", "子地图之间的连接")],

@@ -112,12 +112,12 @@ export const SpaceDetailPanel = (props: SpaceDetailPanelProps) => {
           {selectedSpace.ports?.length ? <div><strong>{t.ports}:</strong> {selectedSpace.ports.map((p) => spaceLabel(p, locale)).join(", ")}</div> : null}
           {selectedSpace.flashpoints?.length ? (
             <div data-testid="ie-space-flashpoints">
-              <strong>{bi(locale, "Flashpoints", "闪点")}:</strong>{" "}
+              <strong>{bi(locale, "Flashpoints", "热点")}:</strong>{" "}
               {spaceFlashpointLines(G, selected!, viewer, locale).join(" · ")}{" "}
               <RuleLink
                 anchor="chart:map-flashpoints"
                 locale={locale}
-                label={bi(locale, "Flashpoints chart", "闪点图表")}
+                label={bi(locale, "Flashpoints chart", "热点图表")}
                 onOpenReference={onOpenReference}
                 testId="ie-space-flashpoint-ref"
               />

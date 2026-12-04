@@ -146,7 +146,7 @@ export const flashpointOpportunity = (
       key: "flashpointOpportunity",
       text: bi(locale,
         `One more ${unit} in ${name} dominates that flashpoint (${flashpointReward(id, locale)}).`,
-        `再取 1 个${name}${unit}即可支配该闪点（${flashpointReward(id, locale)}）。`),
+        `再取 1 个${name}${unit}即可支配该热点（${flashpointReward(id, locale)}）。`),
     };
   }
   return null;

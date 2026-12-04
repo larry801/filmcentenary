@@ -680,7 +680,7 @@ const S = {
       "dreadnought": "“无畏舰”必须已打出。",
       "meiji": "“明治维新”必须已打出。",
       "japan-controlled": "日本由其他玩家控制，日本须未被控制才能打出。",
-      "balkans-ottoman": "奥斯曼控制了巴尔干闪点。",
+      "balkans-ottoman": "奥斯曼控制了巴尔干热点。",
       "morocco-other": "必须由另一名玩家控制摩洛哥。",
       "italy-unified": "意大利已统一。",
       "afghanistan-marker": "阿富汗没有玩家的标记。",

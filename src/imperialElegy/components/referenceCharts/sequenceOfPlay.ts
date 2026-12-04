@@ -38,7 +38,7 @@ export const SEQUENCE_OF_PLAY: ChartText = {
           [t("Turn order", "回合顺序"), t("Hand size", "手牌上限")],
           [
             [t("1. Germany", "1. 德国"), t("Industry level", "工业等级")],
-            [t("2. United Kingdom", "2. 英国"), t("Flashpoints", "闪点")],
+            [t("2. United Kingdom", "2. 英国"), t("Flashpoints", "热点")],
             [t("3. France", "3. 法国"), t("+/- card markers", "± 抽牌标记")],
             [t("4. Austria", "4. 奥匈"), t("Stability level", "稳定等级")],
             [t("5. Russia", "5. 俄国"), t("National Characteristics", "国家特性")],

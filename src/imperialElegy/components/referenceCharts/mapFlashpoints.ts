@@ -9,13 +9,13 @@ import {bullets, prose, same, sub, t, table, type ChartText} from "./types";
 
 export const MAP_FLASHPOINTS: ChartText = {
   id: "map-flashpoints",
-  title: t("Flashpoints", "闪点地区"),
+  title: t("Flashpoints", "热点地区"),
   sections: [
     {
-      title: t("Flashpoints", "闪点地区"),
+      title: t("Flashpoints", "热点地区"),
       blocks: [
         table(
-          [t("Marker", "标记"), t("Flashpoint", "闪点"), t("Marker", "标记"), t("Flashpoint", "闪点")],
+          [t("Marker", "标记"), t("Flashpoint", "热点"), t("Marker", "标记"), t("Flashpoint", "热点")],
           [
             [same("a."), t("Balkans", "巴尔干"), same("f."), t("Great Game", "大博弈")],
             [same("b."), t("Central Europe", "中欧"), same("g."), t("Germany", "德意志")],
@@ -106,10 +106,10 @@ export const MAP_FLASHPOINTS: ChartText = {
       ],
     },
     {
-      title: t("Flashpoint Summary", "闪点汇总"),
+      title: t("Flashpoint Summary", "热点汇总"),
       blocks: [
         table(
-          [t("Flashpoint", "闪点"), t("To dominate", "支配条件"), t("Reward", "奖励")],
+          [t("Flashpoint", "热点"), t("To dominate", "支配条件"), t("Reward", "奖励")],
           [
             [t("Germany", "德意志"), t("Control 8 keys", "控制 8 个关键区"), t("+1 card", "+1 张牌")],
             [t("China", "清帝国"), t("Control 3 keys", "控制 3 个关键区"), t("+1 card", "+1 张牌")],

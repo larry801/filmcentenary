@@ -36,10 +36,10 @@ const ENTRIES: readonly {style: MapTarget["style"]; en: string; zh: string}[] = 
  * is one click away and a phone has no hover to read a title.
  */
 const FlashpointKey = ({locale, onOpenReference}: Pick<MapLegendProps, "locale" | "onOpenReference">) => {
-  const label = bi(locale, "Flashpoint theatre", "闪点地区");
+  const label = bi(locale, "Flashpoint theatre", "热点地区");
   const title = bi(locale,
     "Hatched regions are flashpoint theatres. Controlling the most keys there gives a card bonus; the chart lists every theatre and reward.",
-    "斜纹地区为闪点地区：控制最多关键区者可获得抽牌奖励；图表列出每个闪点与奖励。");
+    "斜纹地区为热点地区：控制最多关键区者可获得抽牌奖励；图表列出每个热点与奖励。");
   const body = (
     <>
       <svg className="ie-key-hatch" width="12" height="10" viewBox="0 0 12 10" aria-hidden="true">
@@ -57,7 +57,7 @@ const FlashpointKey = ({locale, onOpenReference}: Pick<MapLegendProps, "locale" 
       className="ie-key ie-key-flashpoint"
       data-testid="ie-key-flashpoint"
       title={title}
-      aria-label={bi(locale, "Open the flashpoint chart", "打开闪点图表")}
+      aria-label={bi(locale, "Open the flashpoint chart", "打开热点图表")}
       onClick={() => onOpenReference("chart:map-flashpoints")}
     >
       {body}

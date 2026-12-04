@@ -401,7 +401,7 @@ export const MapPanel = ({
               </span>
               {spaceFlashpointNames(cardSpace!, locale).length > 0 && (
                 <span className="ie-space-card-line" data-testid="ie-space-card-flashpoints">
-                  {bi(locale, "Flashpoint", "闪点")}: {spaceFlashpointNames(cardSpace!, locale).join(" · ")}
+                  {bi(locale, "Flashpoint", "热点")}: {spaceFlashpointNames(cardSpace!, locale).join(" · ")}
                 </span>
               )}
               {selection !== t.selectSpace && <span className="ie-space-card-hint">{mapHint}</span>}
