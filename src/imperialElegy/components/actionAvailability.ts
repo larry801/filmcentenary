@@ -16,7 +16,7 @@ import type {GwActionKind, ImperialElegyState, Power, SpaceId} from "../types";
 // Engine refusal reasons are English state; this is the shared display table.
 import {engineReasonText} from "./reasonText";
 import {gwDraftProblem, gwLandMoveProblem} from "../engine/greatWarFlow";
-import {SPACES, portBoxes} from "../constant/spaces";
+import {SPACES, portBoxes, spaceLabel} from "../constant/spaces";
 import {
   efDestinationAllowed, friendlyPort, gwAllyImpulseFor, isArmyKind, isHomeSpace, isPower,
   isTerritorialKeyForPower, landUnitsIn, ownsKey,
@@ -52,6 +52,7 @@ import {
 } from "../engine/pacification";
 import {polishReserveDeployer} from "../engine/poland";
 import {legalUnitTargets} from "./legalTargets";
+import {landBattleBlocker, sameSpaceBattle, type LandBattleBlocker} from "./landBattleStatus";
 import {gwImpulseReasonText, unitIsCommanded} from "./boardHelpers";
 import type {RecruitDecision} from "../engine/characteristics";
 
@@ -259,6 +260,81 @@ export const pacificationText = (problem: PacificationProblem, locale: "en" | "z
 };
 
 /**
+ * The wording for every reason a land battle cannot start.
+ *
+ * Typed as a switch on the exhaustive `LandBattleBlocker` union: adding a code
+ * in `landBattleStatus` without wording here is a compile error.  That is the
+ * point — the row, the War tab's copy and the refusal toast all print this one
+ * sentence, so the map and the Orders list cannot explain a refusal
+ * differently (and the old "no adjacent enemy" catch-all cannot come back for
+ * a trench marker or a deployed army).
+ */
+export const landBattleBlockerText = (
+  blocker: LandBattleBlocker,
+  locale: "en" | "zh_CN",
+): string => {
+  const space = (id: string): string => spaceLabel(id as never, locale);
+  switch (blocker.code) {
+    case "battle-in-progress":
+      return bi(locale, "Resolve the battle in progress first.", "请先结算当前战斗。");
+    case "no-commanded-land-unit":
+      return bi(locale, "No land unit of yours here can attack.", "此处没有可进攻的己方陆军单位。");
+    case "wrong-phase":
+      return bi(
+        locale,
+        "Land battle is on the wartime and Great War action lists, not this phase's.",
+        "陆战只在战时与大战的行动表上，本阶段不可用。",
+      );
+    case "not-your-turn":
+      return REASON.notYourTurn(locale);
+    case "needs-cp":
+      return REASON.cp(locale, blocker.cp);
+    case "gw":
+      return gwImpulseReasonText(locale, blocker.reason)
+        ?? bi(locale, "The Great War impulse allowance refuses this action.", "大战行动轮额度不允许此行动。");
+    case "attacker-deployed":
+      return bi(locale, "That unit deployed this impulse and cannot attack (15.2.3).", "该单位本行动轮刚部署，不能进攻（15.2.3）。");
+    case "no-enemy":
+      return bi(locale, "No adjacent space holds an enemy army or fort.", "相邻空间没有敌军，也没有敌方要塞。");
+    case "engine":
+      switch (blocker.problem) {
+        case "us-south":
+          return bi(locale, "Only US units may enter the South (32.1).", "只有美国单位可以进入南方（32.1）。");
+        case "attackers-deployed-this-impulse":
+          return bi(locale, "Every unit that could attack deployed this impulse (15.2.3).", "可进攻的单位本行动轮都刚部署，不能进攻（15.2.3）。");
+        case "no-attacker":
+          return bi(locale, "No land unit of yours here can attack.", "此处没有可进攻的己方陆军单位。");
+        case "no-defender":
+          return bi(locale, `${space(blocker.space)} has no enemy army or fort to attack.`, `${space(blocker.space)}没有可进攻的敌军或要塞。`);
+        case "defender-not-a-belligerent":
+          return bi(
+            locale,
+            `You have not declared war on the power holding ${space(blocker.space)} (peacetime land battles are only against rebels).`,
+            `尚未对${space(blocker.space)}的势力宣战（和平时期只能进攻叛军）。`,
+          );
+        case "trench-marker-from-outside":
+          return bi(
+            locale,
+            `${space(blocker.space)} has a trench battle marker: only units already there may attack it (28.1.2).`,
+            `${space(blocker.space)}有战壕战标记：只能由已在该空间的部队进攻（28.1.2）。`,
+          );
+        case "same-space-needs-trench-or-rebels":
+          return bi(
+            locale,
+            "A battle in your own space needs a trench battle marker or a rebel-only defence (12.16/28.1.2).",
+            "在同格开战需要战壕战标记，或防守方仅有叛军（12.16/28.1.2）。",
+          );
+        case "gw-trench-needs-full-strength-army":
+          return bi(
+            locale,
+            `Attacking ${space(blocker.space)} needs a full-strength army in the attack force (28.1).`,
+            `进攻${space(blocker.space)}需要进攻部队中有满编军团（28.1）。`,
+          );
+      }
+  }
+};
+
+/**
  * The 12.1 action family of each Orders row, so 15.2 / 27.5 can gate the whole
  * list once.  Rows not listed here are printed on the war/GW lists themselves
  * (march, rail, land battle, deploy, draft, refit, joint naval) and need no
@@ -355,6 +431,12 @@ export interface SpaceActionsInput {
   myMinorAllies: number;
   ownLandInSelected: import("../types").Unit[];
   ownNavalInSelected: import("../types").Unit[];
+  /**
+   * The map's land-battle rings.  Kept for the board's callers and the panel
+   * suites; the land-battle row no longer trusts it — it asks the engine's own
+   * `landBattleBlocker` instead, so a target list that disagrees with the
+   * engine cannot turn a refused row on.
+   */
   potentialLandTargets: SpaceId[];
   potentialNavalTargets: SpaceId[];
   deployLimit: number;
@@ -416,7 +498,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
   const {
     G, viewer, phase, space, selectedUnit, canAct, war, me, moves, doAction,
     myOnMapArmies, myForts, ownLandInSelected, ownNavalInSelected,
-    potentialLandTargets, potentialNavalTargets, deployLimit, deployFree, canDeployHere,
+    potentialNavalTargets, deployLimit, deployFree, canDeployHere,
     canGwDraft, canGwDeployHere, polishArmyDecision, polishReserveDecision, polishReserve, gwJointNavalAllies,
     gwJointNavalUnitIds, startBattle, startNavalBattle, locale, describeRow,
   } = input;
@@ -923,18 +1005,37 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       run: () => doAction(() => moves.deployReserves(space, deployLimit, {polishReserve: polishReserveDeployer(G) === viewer && polishReserve})),
     });
   }
+  // The row asks the engine's own gate (`landBattleBlocker`), so "enabled" and
+  // the printed reason cannot drift from what a click would actually do.  The
+  // old row ignored CP entirely — it was clickable at 0 CP and the click then
+  // cancelled silently — and collapsed every rule into one sentence.  This is
+  // the documented exception to "every row reads its cost gate": the battle
+  // gate also owns the phase and the attack force, so it replaces canSpend.
   if (ownLandInSelected.length > 0) {
     const cost = ACTION_COSTS.landBattle;
-    const battle = gw ? gwAllowed("landBattle") : null;
-    const enabled = (battle === null || battle.ok) && potentialLandTargets.length > 0;
+    const gate = {canAct, cp: input.cp, gw};
+    const blocker = landBattleBlocker(G, viewer, space, phase, gate);
+    const enabled = blocker === null;
     push({
       id: "landBattle", group: "move", enabled,
-      reason: enabled ? undefined
-        : battle !== null && !battle.ok ? gwRefusal(battle)
-          : potentialLandTargets.length === 0 ? bi(locale, "No enemy army is adjacent, or the adjacent power has not been declared on.", "相邻空间没有敌军，或尚未对相邻势力宣战。")
-            : spendReason(cost),
+      reason: blocker === null ? undefined : landBattleBlockerText(blocker, locale),
       run: startBattle,
     });
+  }
+  // 12.16 / 28.1.2: the same-space battle (rebels, or a trench battle marker).
+  // No map ring can express "attack here", so it gets its own row, printed only
+  // when a hostile stack actually shares the space.
+  {
+    const same = sameSpaceBattle(G, viewer, space, phase, {canAct, cp: input.cp, gw});
+    if (same.present && ownLandInSelected.length > 0) {
+      push({
+        id: "landBattle", uid: "landBattle@here",
+        label: bi(locale, "Land battle in this space", "在本空间发动陆战"),
+        group: "move", enabled: same.enabled,
+        reason: same.blocker === null ? undefined : landBattleBlockerText(same.blocker, locale),
+        run: () => moves.landBattle(space, space),
+      });
+    }
   }
   if (ownNavalInSelected.length > 0) {
     const cost = ACTION_COSTS.navalBattle;

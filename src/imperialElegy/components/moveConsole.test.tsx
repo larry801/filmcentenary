@@ -279,21 +279,58 @@ describe("the War tab's move console", () => {
     expect(html).toMatch(/data-testid="ie-war-action-landBattle" data-enabled="false"/);
     expect(html).not.toContain('data-testid="ie-war-action-now-landBattle"');
 
-    // A declared war and an adjacent enemy army turns the row on.
+    // A declared war and an adjacent enemy army turns the row on.  Saxony
+    // borders Berlin; Bohemia does not, and the row now asks the engine about
+    // adjacency itself instead of trusting the caller's target list.
     G.war = {
       attacker: "GE", defender: "FR", attackerAllies: [], defenderAllies: [], attackerMinors: [], defenderMinors: [],
       warAim: "conquest", objectives: [], status: "maneuver", budgets: {GE: 6, FR: 6}, initiative: ["GE", "FR"],
       treaties: [], victor: null, truceTurns: 2, passed: [], startedTurn: 1,
     } as unknown as ImperialElegyState["war"];
     G.phase = "wartime";
-    clearSpaces(G, ["bohemia"]);
-    placeUnit(G, "FR", "army", "bohemia", 2);
+    clearSpaces(G, ["saxony"]);
+    placeUnit(G, "FR", "army", "saxony", 2);
     const warHtml = await render(slice(G, "GE", moveBag("redeploy"), {
       phase: "wartime",
       selectedUnit: army.id, selectedUnitIds: [army.id], selectedUnitDef: G.units[army.id],
-      ownLandInSelected: [G.units[army.id]], potentialLandTargets: ["bohemia"],
+      ownLandInSelected: [G.units[army.id]], potentialLandTargets: ["saxony"],
     }) as never);
     expect(warHtml).toMatch(/data-testid="ie-war-action-landBattle" data-enabled="true"/);
+  });
+
+  test("a refused battle row names the printed rule, not just \"no enemy\"", async () => {
+    const G = fresh();
+    clearSpaces(G, ["berlin", "saxony"]);
+    const army = placeUnit(G, "GE", "army", "berlin", 2);
+    // A neutral minor army in Saxony: the target exists, but a peacetime land
+    // battle needs a declaration (12.16).  The old row said "no enemy army is
+    // adjacent", which was wrong and unfixable by reading the board.
+    placeUnit(G, "Saxony", "minorArmy", "saxony", 2);
+    const html = await render(slice(G, "GE", moveBag("redeploy"), {
+      selectedUnit: army.id, selectedUnitIds: [army.id], selectedUnitDef: G.units[army.id],
+      ownLandInSelected: [G.units[army.id]],
+    }) as never);
+    expect(html).toMatch(/data-testid="ie-war-action-landBattle" data-enabled="false"/);
+    // The seat of the refused target is named (which adjacent neutral comes
+    // first is a board fact, not the test's concern).
+    expect(html).toMatch(/尚未对.+的势力宣战/);
+    expect(html).not.toContain("相邻空间没有敌军");
+  });
+
+  test("the same-space battle gets its own row when rebels share the space", async () => {
+    const G = fresh();
+    clearSpaces(G, ["berlin", "saxony"]);
+    const army = placeUnit(G, "GE", "army", "berlin", 2);
+    // 12.16: rebels and non-rebels can share a space, and the battle may be
+    // fought from that same space.  No ring can express "attack here".
+    G.spaces.berlin.rebellion = {minor: "Saxony", step: 0, rebels: []};
+    placeUnit(G, "REBEL:Berlin", "rebelArmy", "berlin", 2);
+    const html = await render(slice(G, "GE", moveBag("redeclare"), {
+      selectedUnit: army.id, selectedUnitIds: [army.id], selectedUnitDef: G.units[army.id],
+      ownLandInSelected: [G.units[army.id]],
+    }) as never);
+    expect(html).toContain('data-testid="ie-war-action-landBattle@here"');
+    expect(html).toContain("在本空间发动陆战");
   });
 
   test("the picker lists only commanded units of the selected space", async () => {

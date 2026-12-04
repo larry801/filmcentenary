@@ -514,32 +514,71 @@ export const recomputeBattleSupport = (G: ImperialElegyState, battle: BattleStat
 export {commandsAlliedMinor};
 
 /**
- * The units and legality gate of `beginLandBattle`, without building the
- * battle.  `beginLandBattle` returns null exactly when this does, so a caller
- * that only needs the yes/no answer (the bot's destination sweep) can ask it
- * without cloning the state for a throwaway battle.
+ * Why a land battle cannot start, or null when it can.
+ *
+ * The gate used to answer only `null`, so the panel could not tell a player
+ * which printed condition refused the attack — every non-Great-War refusal
+ * read as "no adjacent enemy".  Each branch keeps its own code now; the
+ * warnings are the board's table (`components/actionAvailability.ts`), so the
+ * engine still speaks codes, not prose.
+ *
+ * The gate deliberately has no adjacency test: adjacency is a targeting
+ * concern, and rule tests start battles between non-adjacent spaces.
  */
-const landBattleForces = (
+export type LandBattleProblem =
+  /** 32.1: a non-US attack would put units in the one space reserved for the US. */
+  | "us-south"
+  /** 15.2.3: every unit that could attack in `from` was deployed this impulse. */
+  | "attackers-deployed-this-impulse"
+  /** No commanded land unit in `from` could attack at all. */
+  | "no-attacker"
+  /** The target holds no enemy land unit and no defence fort. */
+  | "no-defender"
+  /** 12.16/13.4: the defender (or the fort's holder) has not been declared on. */
+  | "defender-not-a-belligerent"
+  /** 28.1.2: a trench battle marker space is attacked only from inside it. */
+  | "trench-marker-from-outside"
+  /** 12.16/28.1.2: a same-space attack needs the marker or a rebel-only defence. */
+  | "same-space-needs-trench-or-rebels"
+  /** 28.1: attacking a trench space needs a full-strength army in the force. */
+  | "gw-trench-needs-full-strength-army";
+
+export type LandBattleCheck =
+  | {ok: true; attackUnits: Unit[]; defendUnits: Unit[]; trenchTerrain: boolean}
+  | {ok: false; problem: LandBattleProblem};
+
+/**
+ * The units and legality gate of `beginLandBattle`, with a reason for every
+ * refusal.  `beginLandBattle` returns null exactly when this is not ok, so a
+ * caller that only needs the yes/no answer (the bot's destination sweep, the
+ * map's rings) can ask it without cloning the state for a throwaway battle.
+ */
+export const checkLandBattle = (
   G: ImperialElegyState,
   actor: Power,
   from: SpaceId,
   to: SpaceId,
-): {attackUnits: Unit[]; defendUnits: Unit[]; trenchTerrain: boolean} | null => {
+): LandBattleCheck => {
+  const deny = (problem: LandBattleProblem): LandBattleCheck => ({ok: false, problem});
   // 32.1: a non-US attack into the South would put enemy units in the one
   // space the print reserves for the US — no legal battle.
-  if (usSouthEntryRefusal(G, actor, to) !== null) return null;
+  if (usSouthEntryRefusal(G, actor, to) !== null) return deny("us-south");
   const allyImpulse = gwAllyImpulseFor(G, actor);
-  const attackUnits = landUnitsIn(G, from).filter(
+  // The owner filter first, then 15.2.3: telling "nothing to attack with" from
+  // "everything deployed this impulse" is exactly what the panel needs.
+  const candidates = landUnitsIn(G, from).filter(
     (u) =>
-      (u.owner === actor ||
-        // 15.4.1: Italian units attack during the Italian wartime impulse.
-        (u.owner === "IT" && G.flags.italyImpulse === true && actor === G.activePower) ||
-        // 26.3: the controller attacks with US/Italian units during their impulse.
-        (allyImpulse !== null && u.owner === allyImpulse) ||
-        commandsAlliedMinor(G, actor, u.owner)) &&
-      // 15.2.3: a unit deployed this impulse cannot attack.
-      u.flags?.deployedThisImpulse !== true,
+      u.owner === actor ||
+      // 15.4.1: Italian units attack during the Italian wartime impulse.
+      (u.owner === "IT" && G.flags.italyImpulse === true && actor === G.activePower) ||
+      // 26.3: the controller attacks with US/Italian units during their impulse.
+      (allyImpulse !== null && u.owner === allyImpulse) ||
+      commandsAlliedMinor(G, actor, u.owner),
   );
+  if (candidates.length === 0) return deny("no-attacker");
+  // 15.2.3: a unit deployed this impulse cannot attack.
+  const attackUnits = candidates.filter((u) => u.flags?.deployedThisImpulse !== true);
+  if (attackUnits.length === 0) return deny("attackers-deployed-this-impulse");
   const hostileDefenders = landUnitsIn(G, to).filter((u) => hostileOwner(G, actor, u.owner, to));
   // 21.4: "When attacking such spaces, players must first attack the units
   // belonging to enemy powers."  Rebel armies in a space that also holds
@@ -551,41 +590,65 @@ const landBattleForces = (
   const defendUnits = enemyPowerUnits
     ? hostileDefenders.filter((u) => !String(u.owner).startsWith("REBEL:"))
     : hostileDefenders;
-  if (attackUnits.length === 0 || (defendUnits.length === 0 && defenceFortFp(G, to) === 0)) {
-    return null;
-  }
+  if (defendUnits.length === 0 && defenceFortFp(G, to) === 0) return deny("no-defender");
   // 12.16 / 13.4: a neutral non-player is not a legal land-battle target.  The
   // declaration routes (13.4.1/13.4.2) must make it a belligerent first.  A
   // mixed stack stays legal while at least one unit is a real enemy.
   if (defendUnits.length > 0 && !defendUnits.some((u) => legalLandBattleTarget(G, actor, u.owner, to))) {
-    return null;
+    return deny("defender-not-a-belligerent");
   }
   if (defendUnits.length === 0 && defenceFortFp(G, to) > 0) {
     const control = G.spaces[to].control;
-    if (control !== null && control !== undefined && !legalLandBattleTarget(G, actor, control)) return null;
+    if (control !== null && control !== undefined && !legalLandBattleTarget(G, actor, control)) {
+      return deny("defender-not-a-belligerent");
+    }
   }
   // 28.1.2: "Only units in a given trench battle space can initiate a land
   // battle in that space.  Adjacent armies cannot initiate a battle in trench
   // battle spaces."  So a marker space is attacked only from inside it, and a
   // same-space battle is only legal while the marker is present.
   const trenchMarker = Boolean(G.spaces[to].trench);
-  if (trenchMarker && from !== to) return null;
+  if (trenchMarker && from !== to) return deny("trench-marker-from-outside");
   // 12.16: "rebel armies and non-rebel units can occupy the same space,
   // meaning that battles against rebel armies can be conducted from adjacent
   // spaces or from the same space."  A same-space battle is otherwise 28.1.2's
   // trench-battle form only.
   const rebelOnlyDefence =
     defendUnits.length > 0 && defendUnits.every((u) => String(u.owner).startsWith("REBEL:"));
-  if (from === to && !trenchMarker && !rebelOnlyDefence) return null;
+  if (from === to && !trenchMarker && !rebelOnlyDefence) {
+    return deny("same-space-needs-trench-or-rebels");
+  }
   // 28.1: trenches exist in every key from GW turn 1.  Only a force with a
   // full-strength army in its main attack force may attack a trench space.
   const trenchTerrain =
     Boolean(G.gw?.active) &&
     (G.spaces[to].trenchLine === true || Boolean(G.spaces[to].trench));
   if (trenchTerrain && !attackUnits.some((u) => isArmyKind(u.kind) && u.steps >= 2)) {
-    return null;
+    return deny("gw-trench-needs-full-strength-army");
   }
-  return {attackUnits, defendUnits, trenchTerrain};
+  return {ok: true, attackUnits, defendUnits, trenchTerrain};
+};
+
+/** The refusal code, or null when `beginLandBattle` would accept the battle. */
+export const landBattleProblem = (
+  G: ImperialElegyState,
+  actor: Power,
+  from: SpaceId,
+  to: SpaceId,
+): LandBattleProblem | null => {
+  const check = checkLandBattle(G, actor, from, to);
+  return check.ok ? null : check.problem;
+};
+
+/** The forces of a legal land battle, or null.  `beginLandBattle`'s own gate. */
+const landBattleForces = (
+  G: ImperialElegyState,
+  actor: Power,
+  from: SpaceId,
+  to: SpaceId,
+): {attackUnits: Unit[]; defendUnits: Unit[]; trenchTerrain: boolean} | null => {
+  const check = checkLandBattle(G, actor, from, to);
+  return check.ok ? check : null;
 };
 
 /** Would `beginLandBattle` find this battle legal?  Same gate, no state change. */
@@ -594,7 +657,7 @@ export const canBeginLandBattle = (
   actor: Power,
   from: SpaceId,
   to: SpaceId,
-): boolean => landBattleForces(G, actor, from, to) !== null;
+): boolean => landBattleProblem(G, actor, from, to) === null;
 
 export const beginLandBattle = (
   G: ImperialElegyState,

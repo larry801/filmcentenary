@@ -12,7 +12,7 @@ import {Ctx} from "boardgame.io";
 import {ImperialElegyState, PendingOption, Power, SpaceId, Unit} from "../types";
 import {SPACES, TSRR_ROUTE, isNavalBox, neighboursOf, portBoxes, spaceLabel} from "../constant/spaces";
 import {MINOR_POWER_HOMES} from "../constant/setup";
-import {cpBudgetFor, freeGrantCp, friendlySpace, gwAllyImpulseFor, hasLoc, hostileOwner, isArmyKind, isHomeSpace, landStackingLimit, landUnitsIn, legalLandBattleTarget, minorAlliesOf, minorController, navalUnitsIn, ownsKey, warDeclarationEntitlement} from "../engine/rules";
+import {cpBudgetFor, freeGrantCp, friendlySpace, gwAllyImpulseFor, hasLoc, hostileOwner, isArmyKind, isHomeSpace, landStackingLimit, landUnitsIn, minorAlliesOf, minorController, navalUnitsIn, ownsKey, warDeclarationEntitlement} from "../engine/rules";
 import {CARD_BY_ID, cardById, decadeLabel} from "../engine/deck";
 import {Decade} from "../constant/cards";
 import {cpChainResolution} from "../engine/economy";
@@ -58,6 +58,8 @@ import {
 import {pendingOptionSafety} from "./pendingSafety";
 import {pendingDeclinesItself} from "./PendingPanel";
 import {engineReasonText} from "./reasonText";
+import {landBattleBlocker, legalLandBattleTargets} from "./landBattleStatus";
+import {landBattleBlockerText} from "./actionAvailability";
 import {ARM_MS} from "./ConfirmButton";
 import {actionHints} from "./actionHints";
 import type {InjectedUi, MobileTab, ModelValues} from "./modelValues";
@@ -924,9 +926,8 @@ export const useBoardModel = ({
    * A unit in an adjacent space that this seat may fight at sea.  `hostileOwner`
    * mirrors the engine's own naval defender filter, so a neighbour that holds
    * only friendly or allied ships offers no battle while an enemy that entered
-   * a space this seat controls is still attackable.  Land targets use
-   * `legalLandBattleTarget` instead (12.16/13.4): a neutral non-player is not a
-   * legal land target until a declaration makes it a belligerent.
+   * a space this seat controls is still attackable.  Land targets go through
+   * the engine's whole battle gate instead (`landBattleStatus.ts`).
    */
   const hostileUnit = (unit: Unit): boolean => {
     if (viewer === null || unit.owner === viewer) return false;
@@ -936,14 +937,12 @@ export const useBoardModel = ({
   };
   const enemyLandTargetsFrom = (from: SpaceId | null): SpaceId[] => {
     if (!from || viewer === null) return [];
-    return neighboursOf(from).filter((id) => {
-      const state = G.spaces[id];
-      if (!state) return false;
-      return state.units.some((uid) => {
-        const u = G.units[uid];
-        return u !== undefined && !u.naval && legalLandBattleTarget(G, viewer, u.owner, id);
-      });
-    });
+    // The engine's own gate, not a neighbour guess: a ring means the click
+    // would start a battle.  `legalLandBattleTarget` alone used to ring a
+    // trench-marker space attacked from outside, an army deployed this
+    // impulse, or a Great War trench without a full-strength army — all of
+    // which the move then refused with no explanation.
+    return legalLandBattleTargets(G, viewer, from, phase);
   };
   const enemyNavalTargetsFrom = (from: SpaceId | null): SpaceId[] => {
     if (!from || viewer === null) return [];
@@ -1099,6 +1098,19 @@ export const useBoardModel = ({
   const setBattleFrom = React.useRef<(id: SpaceId | null) => void>(() => {});
   setBattleFrom.current = (id: SpaceId | null) => {
     if (id === null) { dispatch({type: "cancel"}); return; }
+    if (viewer === null) return;
+    // A row that was enabled a moment ago can still be refused now (the
+    // impulse passed, CP were spent elsewhere).  Arming an empty targeting
+    // mode left the player with no rings and no explanation; say why instead.
+    const blocker = landBattleBlocker(G, viewer, id, phase, {canAct, cp: cpBudget(), gw: phase === "gwManeuver"});
+    if (blocker !== null) {
+      setToast(refusalNotice(
+        {label: bi(actualLocale, "Land battle", "陆战"), reason: landBattleBlockerText(blocker, actualLocale)},
+        (en, zh) => bi(actualLocale, en, zh),
+      ));
+      dispatch({type: "cancel"});
+      return;
+    }
     beginTargeting.current("landBattle", id, enemyLandTargetsFrom(id));
   };
   const setNavalFrom = React.useRef<(id: SpaceId | null) => void>(() => {});
@@ -1200,14 +1212,42 @@ export const useBoardModel = ({
     if (!interaction.targets.includes(target)) return;
     const {from, sources} = interaction;
     const intent = override ?? (submitNow(interaction, target) ?? interaction.intent);
+    const label = (en: string, zh: string) => bi(actualLocale, en, zh);
+    // A battle click can be refused by more than the budget (the allowance, the
+    // attack force, a trench marker…).  Re-ask the engine here — CP may have
+    // moved while targeting was armed — and say which rule refused it instead
+    // of cancelling in silence, which read as a broken map.
+    if (intent === "landBattle" && viewer !== null) {
+      const blocker = landBattleBlocker(G, viewer, from, phase, {
+        canAct, cp: cpBudget(), gw: phase === "gwManeuver",
+      });
+      if (blocker !== null) {
+        setToast(refusalNotice(
+          {label: label("Land battle", "陆战"), reason: landBattleBlockerText(blocker, actualLocale)},
+          label,
+        ));
+        dispatch({type: "cancel"});
+        return;
+      }
+    }
     const battleAllowed = phase === "gwManeuver"
       ? canAct && viewer !== null && gwActionAllowance(G, viewer, intent === "navalBattle" ? "naval" : "landBattle").ok
       : canSpend(1);
-    if ((intent === "landBattle" || intent === "navalBattle") && !battleAllowed) {
+    if (intent === "navalBattle" && !battleAllowed) {
+      const allowance = viewer === null ? null : gwActionAllowance(G, viewer, "naval");
+      setToast(refusalNotice(
+        {
+          label: label("Naval battle", "海战"),
+          reason: phase === "gwManeuver" && allowance !== null && !allowance.ok
+            ? gwImpulseReasonText(actualLocale, allowance.reason)
+              ?? bi(actualLocale, "Needs 1 CP in this impulse.", "本行动轮需要 1 CP。")
+            : bi(actualLocale, "Needs 1 CP in this impulse.", "本行动轮需要 1 CP。"),
+        },
+        label,
+      ));
       dispatch({type: "cancel"});
       return;
     }
-    const label = (en: string, zh: string) => bi(actualLocale, en, zh);
     switch (intent) {
       case "landBattle":
         doAction(() => moves.landBattle(from, target), {label: label("Land battle", "陆战")});
