@@ -321,6 +321,44 @@ describe("spaceActions: disabled means the engine says no", () => {
   });
 });
 
+describe("land battle: the row explains every refusal", () => {
+  test("no CP says so instead of a rule that is not the blocker", () => {
+    const G = game("GE", 0);
+    const army = placeUnit(G, "GE", "army", "berlin", 2);
+    const row = spaceActions(input({
+      G, viewer: "GE", space: "berlin", selectedUnit: army.id, ownLandInSelected: [army],
+    })).find((candidate) => candidate.id === "landBattle");
+    expect(row?.enabled).toBe(false);
+    expect(row?.reason).toBe("Needs 1 CP in this impulse.");
+  });
+
+  test("a neutral neighbour is named as undeclared on, not as absent", () => {
+    const G = game("GE");
+    const army = placeUnit(G, "GE", "army", "berlin", 2);
+    placeUnit(G, "Saxony", "minorArmy", "saxony", 2);
+    const row = spaceActions(input({
+      G, viewer: "GE", space: "berlin", selectedUnit: army.id, ownLandInSelected: [army],
+    })).find((candidate) => candidate.id === "landBattle");
+    expect(row?.enabled).toBe(false);
+    expect(row?.reason).toMatch(/declared war on the power holding/);
+  });
+
+  test("the same-space row appears only when a hostile stack shares the space", () => {
+    const G = game("GE");
+    const army = placeUnit(G, "GE", "army", "berlin", 2);
+    const rowsAt = (space: SpaceId) => spaceActions(input({
+      G, viewer: "GE", space, selectedUnit: army.id, ownLandInSelected: [army],
+    }));
+    expect(rowsAt("berlin").find((candidate) => candidate.uid === "landBattle@here")).toBeUndefined();
+    // 12.16: a rebel army in the same space may be attacked from there.
+    G.spaces.berlin.rebellion = {minor: "Saxony", step: 0, rebels: []};
+    placeUnit(G, "REBEL:Berlin", "rebelArmy", "berlin", 2);
+    const same = rowsAt("berlin").find((candidate) => candidate.uid === "landBattle@here");
+    expect(same?.enabled).toBe(true);
+    expect(same?.label).toBe("Land battle in this space");
+  });
+});
+
 describe("spaceActions: every row has its own render key", () => {
   /**
    * The panel keys a row on `uid ?? id` and derives the row's `data-testid` from
