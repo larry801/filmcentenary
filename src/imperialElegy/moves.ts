@@ -1,5 +1,6 @@
 import {Ctx, PlayerID} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {
   CardId,
   DealOffer,
@@ -553,7 +554,7 @@ const discardCpChainsAtActionEnd = (G: ImperialElegyState): void => {
 const endActionPhase = (G: ImperialElegyState, ctx: Ctx): void => {
   clearActionImpulseSpend(G);
   discardCpChainsAtActionEnd(G);
-  ctx.events?.setPhase?.("end");
+  eventsOf(ctx).setPhase("end");
 };
 
 const finishImpulse = (G: ImperialElegyState, ctx: Ctx): void => {
@@ -598,7 +599,7 @@ const finishImpulse = (G: ImperialElegyState, ctx: Ctx): void => {
       const next = POWERS[(index + i) % POWERS.length];
       if (!G.passed.includes(next) && G.powers[next].hand.length > 0) {
         G.activePower = next;
-        ctx.events?.setActivePlayers?.({value: {[seatOf(next)]: "play"}});
+        eventsOf(ctx).setActivePlayers({value: {[seatOf(next)]: "play"}});
         // 5.5.3 / 5.6.2: the incoming player's start-of-impulse penalties.
         beginImpulseUpkeep(G, ctx, next);
         return;
@@ -940,7 +941,7 @@ export const finishPrep = (G: ImperialElegyState, ctx: Ctx): string | void => {
   }
   p.flags.prepDone = true;
   if (POWERS.every((x) => G.powers[x].flags.prepDone)) {
-    ctx.events?.setPhase?.("diplomacy");
+    eventsOf(ctx).setPhase("diplomacy");
     G.phase = "diplomacy";
     G.activePower = "GE";
     log(G, undefined, "diplomacyStarted", {});
@@ -948,7 +949,7 @@ export const finishPrep = (G: ImperialElegyState, ctx: Ctx): string | void => {
     const index = POWERS.indexOf(G.activePower);
     const next = POWERS[(index + 1) % POWERS.length];
     G.activePower = next;
-    ctx.events?.endTurn?.();
+    eventsOf(ctx).endTurn();
   }
   return undefined;
 };
@@ -1063,9 +1064,9 @@ const enterActionPhase = (G: ImperialElegyState, ctx: Ctx): string | void => {
   G.impulseCardCp = null;
   G.passed = [];
   clearActionImpulseSpend(G);
-  ctx.events?.setPhase?.("action");
+  eventsOf(ctx).setPhase("action");
   log(G, undefined, "actionPhaseStarted", {});
-  ctx.events?.setActivePlayers?.({value: {[seatOf("GE")]: "play"}});
+  eventsOf(ctx).setActivePlayers({value: {[seatOf("GE")]: "play"}});
   return startFirstActionImpulse(G, ctx);
 };
 
@@ -1095,7 +1096,7 @@ const finishHomeCardSelection = (G: ImperialElegyState, ctx: Ctx): string | void
   const index = POWERS.indexOf(G.activePower);
   const next = POWERS[(index + 1) % POWERS.length];
   G.activePower = next;
-  ctx.events?.endTurn?.();
+  eventsOf(ctx).endTurn();
   return undefined;
 };
 
@@ -3913,7 +3914,7 @@ const finalizeWarDeclaration = (
   // 13.7 is a defending-seat action during the war-aim/alliance steps, while
   // boardgame.io otherwise dispatches only the attacker's moves.  Widen
   // dispatch; every other move still checks `G.activePower`.
-  ctx.events?.setActivePlayers?.({all: "play"});
+  eventsOf(ctx).setActivePlayers({all: "play"});
   if (coPower !== null) {
     // The co-defender is recorded both as a typed declaration target and as a
     // defending-side belligerent, so every side/initiative/battle helper sees
@@ -4055,7 +4056,7 @@ const finalizeWarDeclaration = (
     grantRapidDeployment(G, "limited");
   }
   G.phase = "wartime";
-  ctx.events?.setPhase?.("wartime");
+  eventsOf(ctx).setPhase("wartime");
   G.activePower = power;
   addLog(G, power, "warDeclared", {
     target: minor?.minor ?? target,
@@ -6463,7 +6464,7 @@ const finishDemobilizationFreeActions = (
   // callers and make sure the action phase is playable.
   if (G.phase !== "action") {
     G.phase = "action";
-    ctx.events?.setPhase?.("action");
+    eventsOf(ctx).setPhase("action");
   }
   return undefined;
 };
@@ -7558,7 +7559,7 @@ const resolvePendingDecision = (G: ImperialElegyState, ctx: Ctx, optionId: strin
     if (!result.ok) return INVALID_MOVE;
     if (result.kind === "end") {
       G.phase = "gwWinter";
-      ctx.events?.setPhase?.("gwWinter");
+      eventsOf(ctx).setPhase("gwWinter");
     }
     return undefined;
   }
@@ -7956,11 +7957,11 @@ export const endPhaseTurn = (G: ImperialElegyState, ctx: Ctx): string | void => 
     // scenarios and the two-turn tutorial end on their own printed turn.
     if (Number(G.flags.turnEnded ?? 0) >= campaignWindow(G).last) {
       finishScenario(G, ctx);
-      ctx.events?.endGame?.({winner: G.result?.winners[0] ?? "GE"});
+      eventsOf(ctx).endGame({winner: G.result?.winners[0] ?? "GE"});
     } else {
       G.phase = "prep";
       applyPrepCharacteristics(G);
-      ctx.events?.setPhase?.("prep");
+      eventsOf(ctx).setPhase("prep");
     }
   }
   return undefined;
@@ -9434,7 +9435,7 @@ export const endGwPlanningMove = (G: ImperialElegyState, ctx: Ctx): string | voi
   if (G.phase !== "gwPlanning") return INVALID_MOVE;
   const res = startGwManeuver(G, ctx);
   if (!res.ok) return INVALID_MOVE;
-  ctx.events?.setPhase?.("gwManeuver");
+  eventsOf(ctx).setPhase("gwManeuver");
   return undefined;
 };
 
@@ -9527,7 +9528,7 @@ export const gwPass = (G: ImperialElegyState, ctx: Ctx): string | void => {
   if (!next.ok) return INVALID_MOVE;
   if (next.kind === "end") {
     G.phase = "gwWinter";
-    ctx.events?.setPhase?.("gwWinter");
+    eventsOf(ctx).setPhase("gwWinter");
   }
   return undefined;
 };
@@ -9683,7 +9684,7 @@ export const gwEndTurn = (G: ImperialElegyState, ctx: Ctx): string | void => {
     activateGwExhaustion(G);
     resolveGwNonPlayerEliminations(G, ctx);
     G.phase = "gwWinter";
-    ctx.events?.setPhase?.("gwWinter");
+    eventsOf(ctx).setPhase("gwWinter");
     return undefined;
   }
   if (power === null || !gwCanEndTurn(G, power)) return INVALID_MOVE;
@@ -9692,7 +9693,7 @@ export const gwEndTurn = (G: ImperialElegyState, ctx: Ctx): string | void => {
   const next = beginGwNeutralImpulses(G, ctx);
   if (next.kind === "end") {
     G.phase = "gwWinter";
-    ctx.events?.setPhase?.("gwWinter");
+    eventsOf(ctx).setPhase("gwWinter");
   }
   return undefined;
 };
@@ -9715,7 +9716,7 @@ export const gwResolveWinter = (G: ImperialElegyState, ctx: Ctx): string | void 
   // resolveGwWinter mutates G.phase out of the winter; widen it so TS does not
   // keep the narrowed "gwWinter" type from the guard above.
   const phaseAfter = G.phase as GamePhase;
-  if (!res.ended && phaseAfter === "gwPlanning") ctx.events?.setPhase?.("gwPlanning");
+  if (!res.ended && phaseAfter === "gwPlanning") eventsOf(ctx).setPhase("gwPlanning");
   return undefined;
 };
 

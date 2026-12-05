@@ -34,6 +34,7 @@ import {
 } from "./constant/general";
 import {logger} from "../game/logger";
 import {INVALID_MOVE} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {actualStage, shuffle} from "../game/util";
 import {getRegionById} from "./constant/regions";
 import {changePlayerStage} from "../game/logFix";
@@ -162,7 +163,7 @@ export const opponentMove: LongFormMove = {
             if (getStage(ctx) === 'takeDamage') {
                 changePlayerStage(G, ctx, 'takeDamage', oppo);
             } else {
-                ctx.events?.endStage();
+                eventsOf(ctx).endStage();
             }
         }
     }
@@ -400,7 +401,7 @@ export const letter: LongFormMove = {
         player.lod.push(arg);
         if (isFast(G)) {
             endRoundCheck(G, ctx);
-            ctx.events?.endTurn();
+            eventsOf(ctx).endTurn();
         }
     }
 }
@@ -723,7 +724,7 @@ export const rescueGeneral: LongFormMove = {
         }
         moveGeneralToReady(G, pid, general);
         if (G.pending.generals.length === 0) {
-            ctx.events?.endStage();
+            eventsOf(ctx).endStage();
         }
         logger.debug(`${G.matchID}|${log.join('')}`);
     }
@@ -1239,9 +1240,9 @@ export const showLetters: LongFormMove = {
             return INVALID_MOVE;
         }
         if (G.order.indexOf(pid as SJPlayer) === 0) {
-            ctx.events?.endTurn();
+            eventsOf(ctx).endTurn();
         } else {
-            ctx.events?.endPhase();
+            eventsOf(ctx).endPhase();
         }
         const pub = pid2pub(G, pid);
         const p = playerById(G, pid);
@@ -1277,7 +1278,7 @@ export const jianLiDaQi: LongFormMove = {
         }
         log.push(`|${G.qi}`);
         logger.debug(`${G.matchID}|${log.join('')}`);
-        ctx.events?.endStage();
+        eventsOf(ctx).endStage();
     }
 }
 
@@ -1377,7 +1378,7 @@ export const chooseGeneralCity: LongFormMove = {
         log.push(`|yueFei|${placeToStr(city)}`);
         G.pending.province = null;
         G.pending.places = [];
-        ctx.events?.endStage();
+        eventsOf(ctx).endStage();
         logger.debug(`${G.matchID}|${log.join('')}`);
     }
 }
@@ -1408,9 +1409,9 @@ export const emperor: LongFormMove = {
         if (ctx.phase === 'action') {
             if (isFast(G)) {
                 endRoundCheck(G, ctx);
-                ctx.events?.endTurn();
+                eventsOf(ctx).endTurn();
             } else {
-                ctx.events?.endStage();
+                eventsOf(ctx).endStage();
             }
         }
     }
@@ -1477,7 +1478,7 @@ export const develop: LongFormMove = {
                         case DevelopChoice.EMPEROR:
                             if (!G.events.includes(ActiveEvents.JinBingLaiLe)) {
                                 pub.usedDevelop = total;
-                                ctx.events?.setStage('emperor');
+                                eventsOf(ctx).setStage('emperor');
                             } else {
                                 return INVALID_MOVE;
                             }
@@ -1675,7 +1676,7 @@ export const heYi: LongFormMove = {
         heYiChange(G, ctx, city);
         if (isFast(G)) {
             endRoundCheck(G, ctx);
-            ctx.events?.endTurn();
+            eventsOf(ctx).endTurn();
         }
     }
 }
@@ -1689,7 +1690,7 @@ export const freeHeYi: LongFormMove = {
             return INVALID_MOVE;
         }
         heYiChange(G, ctx, city);
-        ctx.events?.endStage();
+        eventsOf(ctx).endStage();
     }
 }
 
@@ -1708,7 +1709,7 @@ export const developCard: LongFormMove = {
         pub.develop.push(args);
         if (isFast(G)) {
             endRoundCheck(G, ctx);
-            ctx.events?.endTurn();
+            eventsOf(ctx).endTurn();
         }
     }
 }
@@ -1732,7 +1733,7 @@ export const chooseFirst: LongFormMove = {
             G.order = [SJPlayer.P2, SJPlayer.P1];
         }
         log.push(`|order|${G.order}`);
-        ctx.events?.endPhase();
+        eventsOf(ctx).endPhase();
         logger.debug(`${G.matchID}|${log.join('')}`);
     }
 }
@@ -1777,7 +1778,7 @@ export const choosePlan: LongFormMove = {
         log.push(`|${G.secret.planDeck.toString()}`)
         if (G.order.length === 1) {
             log.push('|only1player can choose plan|endPhase');
-            ctx.events?.endPhase();
+            eventsOf(ctx).endPhase();
         } else {
             if (G.order.indexOf(ctx.playerID as SJPlayer) === 0) {
                 log.push('|drawForNextPlayer');
@@ -1791,14 +1792,14 @@ export const choosePlan: LongFormMove = {
                     G.secret.planDeck.concat(secondPlayer.plans);
                     secondPlayer.plans = [];
                     log.push(`|cannot|chose|endPhase`);
-                    ctx.events?.endPhase();
+                    eventsOf(ctx).endPhase();
                 } else {
                     log.push('endTurn');
-                    ctx.events?.endTurn();
+                    eventsOf(ctx).endTurn();
                 }
             } else {
                 log.push('endPhase');
-                ctx.events?.endPhase();
+                eventsOf(ctx).endPhase();
             }
         }
 
@@ -1862,7 +1863,7 @@ export const searchFirst: LongFormMove = {
                 return INVALID_MOVE;
             }
         }
-        ctx.events?.setStage('search');
+        eventsOf(ctx).setStage('search');
     }
 }
 
@@ -1878,9 +1879,9 @@ export const showPlan: LongFormMove = {
         pub.plan = [...player.chosenPlans];
         player.chosenPlans = [];
         if (G.order.indexOf(ctx.playerID as SJPlayer) === 0) {
-            ctx.events?.endTurn();
+            eventsOf(ctx).endTurn();
         } else {
-            ctx.events?.endPhase();
+            eventsOf(ctx).endPhase();
         }
     }
 }
@@ -2115,8 +2116,8 @@ export const endRound: LongFormMove = {
         const pub = pid2pub(G, pid);
         if (ctx.phase === 'action') {
             endRoundCheck(G, ctx);
-            ctx.events?.endStage();
-            ctx.events?.endTurn();
+            eventsOf(ctx).endStage();
+            eventsOf(ctx).endTurn();
         } else {
             if (ctx.phase === 'develop') {
                 pub.develop.forEach(c => pub.discard.push(c));
@@ -2130,10 +2131,10 @@ export const endRound: LongFormMove = {
                 if (ctx.phase === 'draw') {
                     endDraw(G, ctx);
                 } else {
-                    ctx.events?.endPhase();
+                    eventsOf(ctx).endPhase();
                 }
             } else {
-                ctx.events?.endTurn();
+                eventsOf(ctx).endTurn();
             }
         }
         logger.debug(`${G.matchID}|${log.join('')}`);
@@ -2288,7 +2289,7 @@ export const confirmRespond: LongFormMove = {
                     if (canForceRoundTwo(G) && defCCI.choice !== BeatGongChoice.NO_FORCE_ROUND_TWO) {
                         log.push(`|invalidState|error|manualMove`);
                         endCombat(G, ctx);
-                        ctx.events?.endStage();
+                        eventsOf(ctx).endStage();
                         logger.debug(`${G.matchID}|${log.join('')}`);
                         return;
                     } else {
@@ -2339,7 +2340,7 @@ export const confirmRespond: LongFormMove = {
                                                 return;
                                             } else {
                                                 log.push(`|no region|manual|retreat`);
-                                                ctx.events?.endStage();
+                                                eventsOf(ctx).endStage();
                                                 endCombat(G, ctx);
                                                 // TODO changePlayerStage(G, ctx, 'retreat', ciAtkPid(G));
                                                 if (ciAtkPid(G) !== ctx.currentPlayer) {
@@ -2349,7 +2350,7 @@ export const confirmRespond: LongFormMove = {
                                         }
                                     }
                                 } else {
-                                    ctx.events?.endStage();
+                                    eventsOf(ctx).endStage();
                                     //  TODO changePlayerStage(G, ctx, 'retreat', ciAtkPid(G));
                                     if (ciAtkPid(G) !== ctx.currentPlayer) {
                                         changePlayerStage(G, ctx, 'react', ciAtkPid(G));
@@ -2389,7 +2390,7 @@ export const confirmRespond: LongFormMove = {
                                 roundTwo(G, ctx);
                             } else {
                                 endCombat(G, ctx);
-                                ctx.events?.endStage();
+                                eventsOf(ctx).endStage();
                             }
                             logger.debug(`${G.matchID}|${log.join('')}`);
                             return;
@@ -2397,7 +2398,7 @@ export const confirmRespond: LongFormMove = {
                             log.push(`|defRetreat`);
                             defCCI.choice = BeatGongChoice.RETREAT;
                             endCombat(G, ctx);
-                            ctx.events?.endStage();
+                            eventsOf(ctx).endStage();
                             if (ciDefPid(G) !== ctx.currentPlayer) {
                                 changePlayerStage(G, ctx, 'react', ciDefPid(G));
                             }
@@ -2429,7 +2430,7 @@ export const confirmRespond: LongFormMove = {
                             logger.debug(`${G.matchID}|${log.join('')}`);
                             return;
                         } else {
-                            ctx.events?.endStage();
+                            eventsOf(ctx).endStage();
                             doPlaceUnit(G, ctx, [1, 0, 0, 0, 0, 0], Country.SONG, place);
                             logger.debug(`${G.matchID}|${log.join('')}`);
                             return;
@@ -2487,7 +2488,7 @@ export const confirmRespond: LongFormMove = {
                             return;
                         } else {
                             songLoseEmperor(G, ctx);
-                            ctx.events?.endStage();
+                            eventsOf(ctx).endStage();
                             logger.debug(`${G.matchID}|${log.join('')}`);
                             return
                         }
@@ -2499,7 +2500,7 @@ export const confirmRespond: LongFormMove = {
                         return;
                     case PendingEvents.BingShi:
                         G.pending.events.splice(G.pending.events.indexOf(PendingEvents.BingShi), 1);
-                        ctx.events?.endStage();
+                        eventsOf(ctx).endStage();
                         logger.debug(`${G.matchID}|${log.join('')}`);
                         return;
                     case PendingEvents.WeiQi:
@@ -2513,7 +2514,7 @@ export const confirmRespond: LongFormMove = {
                         } else {
                             log.push(`|error|manual|move`);
                         }
-                        ctx.events?.endStage();
+                        eventsOf(ctx).endStage();
                         logger.debug(`${G.matchID}|${log.join('')}`);
                         return;
                     case PendingEvents.JiaBeng:
@@ -2531,7 +2532,7 @@ export const confirmRespond: LongFormMove = {
                                 }
                             }
                         }
-                        ctx.events?.endStage();
+                        eventsOf(ctx).endStage();
                         logger.debug(`${G.matchID}|${log.join('')}`);
                         return;
                     case PendingEvents.HanFang:
@@ -2546,7 +2547,7 @@ export const confirmRespond: LongFormMove = {
                                 changeCivil(G, SJPlayer.P2, 1);
                             }
                         }
-                        ctx.events?.endStage();
+                        eventsOf(ctx).endStage();
                         logger.debug(`${G.matchID}|${log.join('')}`);
                         return;
                     default:
@@ -2555,7 +2556,7 @@ export const confirmRespond: LongFormMove = {
             }
         }
         log.push(`|error|no|event|hit|endStage`);
-        ctx.events?.endStage();
+        eventsOf(ctx).endStage();
         logger.debug(`${G.matchID}|${log.join('')}`);
     }
 }

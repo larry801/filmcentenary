@@ -1,5 +1,6 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {Controller, LandStack, MinorPower, MINOR_POWERS, Power, VQGame, controllerName, isPower, landCount, minorName, navalCount, powerName, spaceHomes} from "./constant/general";
 import {cardById, cardName} from "./constant/cards";
 import {beginGrandVizierEvent, canPlayGrandVizier} from "./cardEvents";
@@ -142,12 +143,12 @@ const setInfluence = (G: VQGame, track: string, power: Power, value: number): vo
 
 const prompt = (G: VQGame, ctx: Ctx): void => {
     const pending = G.pendingTutorialEvent!;
-    ctx.events?.setActivePlayers({value: {[ownerOf(G, pending.responding)!]: "tutorialEvent"}});
+    eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, pending.responding)!]: "tutorialEvent"}});
 };
 
 const finish = (G: VQGame, ctx: Ctx): void => {
     delete G.pendingTutorialEvent;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
 };
 
 /**
@@ -169,7 +170,7 @@ const beginTutorialTribute = (G: VQGame, ctx: Ctx, power: Power, cardId: string,
         pushLog(G, target === "venice"
             ? "Venice cannot pay tribute; the Ottoman declares war and gains 2 CP."
             : `${powerName(target as Power)} has nothing to pay; the Ottoman declares war and gains 2 CP.`);
-        ctx.events?.endStage();
+        eventsOf(ctx).endStage();
         return;
     }
     G.pendingTutorialEvent = {cardId, power, responding: target, step: "tribute", remaining: 1, space: target, tracks: []};

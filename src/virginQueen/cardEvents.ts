@@ -1,5 +1,6 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {CardDef, Power, VQGame, landCount, spaceHomes} from "./constant/general";
 import {LEADER_BY_ID, leaderIsArmy} from "./constant/leaders";
 import {SPACE_BY_ID, SPACES, mapName} from "./mapData";
@@ -109,7 +110,7 @@ export const beginGrandVizierEvent = (G: VQGame, ctx: Ctx, cardId: string, choic
     }
     const step = choice === "recruit" ? "recruit" : "effect";
     G.pendingCardEvent = {kind: "grandVizier", cardId, responding: "ottoman", step, remaining: 4};
-    ctx.events?.setActivePlayers({value: {[ownerOf(G, "ottoman")!]: "cardEvent"}});
+    eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, "ottoman")!]: "cardEvent"}});
 };
 
 export const chooseGrandVizierEvent = (G: VQGame, ctx: Ctx, choice: string): void | typeof INVALID_MOVE => {
@@ -134,7 +135,7 @@ export const chooseGrandVizierEvent = (G: VQGame, ctx: Ctx, choice: string): voi
         if (pending.remaining > 0 && recruitmentOptions(G).length > 0) return;
     }
     delete G.pendingCardEvent;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
 };
 
 /** Leaders printed on #76 Untimely Death. */

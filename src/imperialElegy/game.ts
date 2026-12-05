@@ -1,5 +1,6 @@
 import {Ctx, Game, PlayerID} from "boardgame.io";
 import {TurnOrder} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {GamePhase, ImperialElegyState, POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {cardsToDraw as cardsToDrawCount} from "./engine/rules";
@@ -254,7 +255,7 @@ const prepBegin = (G: ImperialElegyState, ctx: Ctx): void => {
       const res = beginGwTurn(G, {...ctx, events: undefined} as Ctx);
       if (!res.ok) G.phase = "gwPlanning";
     }
-    ctx.events?.setPhase?.("gwPlanning");
+    eventsOf(ctx).setPhase("gwPlanning");
     return;
   }
   G.phase = "prep";
@@ -421,7 +422,7 @@ const gwWinterBegin = (G: ImperialElegyState, ctx: Ctx): void => {
   if (res.ok && !res.ended && phaseAfter === "gwPlanning") {
     // resolveGwWinter has already called beginGwTurn; move the boardgame.io
     // phase as well so the next turn's stage setup is fresh.
-    ctx.events?.setPhase?.("gwPlanning");
+    eventsOf(ctx).setPhase("gwPlanning");
   }
 };
 
@@ -459,42 +460,42 @@ export const ImperialElegyGameDef: Game<ImperialElegyState> = {
     prep: {
       start: true,
       onBegin: prepBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { ctx.events?.setActivePlayers?.({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
       next: "diplomacy",
     },
     diplomacy: {
       onBegin: diplomacyBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { ctx.events?.setActivePlayers?.({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
       next: "action",
     },
     action: {
       onBegin: actionBegin,
-      turn: {order: ACTION_TURN_ORDER, onBegin: (G: ImperialElegyState, ctx: Ctx) => { ctx.events?.setActivePlayers?.({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: {order: ACTION_TURN_ORDER, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
       next: "end",
     },
     wartime: {
       onBegin: wartimeBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { ctx.events?.setActivePlayers?.({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
       next: "action",
     },
     end: {
       onBegin: endBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { ctx.events?.setActivePlayers?.({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
       next: "prep",
     },
     gwPlanning: {
       onBegin: gwPlanningBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { ctx.events?.setActivePlayers?.({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
       next: "gwManeuver",
     },
     gwManeuver: {
       onBegin: gwManeuverBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { ctx.events?.setActivePlayers?.({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
       next: "gwWinter",
     },
     gwWinter: {
       onBegin: gwWinterBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { ctx.events?.setActivePlayers?.({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
       next: "gwPlanning",
     },
   },

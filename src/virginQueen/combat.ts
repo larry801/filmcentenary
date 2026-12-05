@@ -1,5 +1,6 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {Controller, MinorPower, POWERS, Power, VQGame, isPower, landCount, navalCount, spaceHomes, controllerName} from "./constant/general";
 import {cardById, cardName} from "./constant/cards";
 import i18n from "../constant/i18n";
@@ -49,16 +50,16 @@ const prompt = (G: VQGame, ctx: Ctx, step: Battle["step"], power: Power): void =
     // auxiliary stage exists without widening the normal battle choices.
     const virginQueen = virginQueenBattleHolder(G);
     if (virginQueen !== undefined && virginQueen !== responder) value[virginQueen] = "battleChoice";
-    ctx.events?.setActivePlayers({value});
+    eventsOf(ctx).setActivePlayers({value});
 };
 
 const endBattle = (G: VQGame, ctx: Ctx): void => {
     delete G.pendingBattle;
     delete G.cardWindow;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
     // Drop the auxiliary Virgin Queen stage too; endStage only ends the stage
     // of the player who made the current move.
-    ctx.events?.setActivePlayers({value: {}});
+    eventsOf(ctx).setActivePlayers({value: {}});
     // A Naval Move action may have several arrivals.  Once this battle is
     // settled, continue the same paid action before giving the impulse back.
     resolveNavalMoves(G, ctx);

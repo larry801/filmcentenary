@@ -1,5 +1,6 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {POWERS, Power, SeaZoneID, VQGame, isPower, navalCount} from "./constant/general";
 import {SEA_ZONE_BY_ID, SEA_ZONES, SPACE_BY_ID, mapName} from "./mapData";
 import {ownerOf} from "./ownership";
@@ -12,9 +13,9 @@ const stacks = (G: VQGame, location: string) => isSeaZone(location) ? G.seaZones
 const adjacentLocations = (zone: SeaZoneID): string[] => [...zonePorts(zone).filter(tutorialSpaceAllowed), ...SEA_ZONE_BY_ID[zone].adjacent];
 const prompt = (G: VQGame, ctx: Ctx): void => {
     const pending = G.pendingPiracy!;
-    ctx.events?.setActivePlayers({value: {[ownerOf(G, pending.step === "losses" ? pending.power : pending.target)!]: "piracyChoice"}});
+    eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, pending.step === "losses" ? pending.power : pending.target)!]: "piracyChoice"}});
 };
-const finish = (G: VQGame, ctx: Ctx): void => {delete G.pendingPiracy; ctx.events?.endStage();};
+const finish = (G: VQGame, ctx: Ctx): void => {delete G.pendingPiracy; eventsOf(ctx).endStage();};
 
 export const piracyOptions = (G: VQGame): {id: string; label: string}[] => {
     const pending = G.pendingPiracy;

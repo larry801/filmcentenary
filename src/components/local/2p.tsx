@@ -9,7 +9,7 @@ import {Loading} from "../join/multiplayer";
 
 const FilmClient2p = Client({
     board: FilmCentenaryBoard,
-    debug: true,
+    debug: false,
     game: FilmCentenaryGame,
     loading: Loading,
     multiplayer: Local(),

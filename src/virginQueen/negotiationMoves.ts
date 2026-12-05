@@ -1,5 +1,6 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {isPower, Power, VQGame} from "./constant/general";
 import {actingPower, ownerOf, samePlayer} from "./ownership";
 import {moveError} from "./movePolicy";
@@ -20,7 +21,7 @@ const openTable = (G: VQGame, ctx: Ctx, proposer: Power, responder: Power): void
     const proposerOwner = ownerOf(G, proposer);
     const responderOwner = ownerOf(G, responder);
     if (proposerOwner === undefined || responderOwner === undefined) return;
-    ctx.events?.setActivePlayers?.({
+    eventsOf(ctx).setActivePlayers({
         value: {[proposerOwner]: "dealOffer", [responderOwner]: "dealResponse"},
         moveLimit: 1,
     });
@@ -29,7 +30,7 @@ const openTable = (G: VQGame, ctx: Ctx, proposer: Power, responder: Power): void
 const closeTable = (ctx: Ctx): void => {
     // An empty map clears both temporary stages, returning control to the
     // power whose Diplomacy turn opened the table.
-    ctx.events?.setActivePlayers?.({value: {}});
+    eventsOf(ctx).setActivePlayers({value: {}});
 };
 
 const promisesOf = (value: NegotiationPromise[] | undefined): NegotiationPromise[] =>

@@ -1,6 +1,7 @@
 import {Ctx} from "boardgame.io";
 import i18n from "../constant/i18n";
 import {INVALID_MOVE} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {Controller, Power, SeaZoneID, VQGame, landCount, navalCount} from "./constant/general";
 import {LEADER_BY_ID, leaderName} from "./constant/leaders";
 import {LAND_NEIGHBORS, SEA_ZONE_BY_ID, SPACE_BY_ID, mapName} from "./mapData";
@@ -59,7 +60,7 @@ const complete = (G: VQGame, ctx: Ctx): void => {
         G.pendingBattle!.transported = pending.transported;
     } else {
         if (pending.phase === "field" && isFortifiedSpace(G, pending.to) && !friendlyControlled(G, pending.power, pending.to)) addBesieger(G, pending.to, pending.power);
-        ctx.events?.endStage();
+        eventsOf(ctx).endStage();
         resolveNavalMoves(G, ctx);
     }
 };
@@ -71,7 +72,7 @@ export const offerInterception = (G: VQGame, ctx: Ctx, phase: "field" | "naval",
     if (!atWar(G, power, defender)) return false;
     G.pendingIntercept = {power, defender, phase, from, to, attackers, attempted: [], succeeded: false};
     if (!candidateSpaces(G).length) {delete G.pendingIntercept; return false;}
-    ctx.events?.setActivePlayers({value: {[ownerOf(G, defender)!]: "interceptChoice"}});
+    eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, defender)!]: "interceptChoice"}});
     return true;
 };
 
@@ -136,7 +137,7 @@ const attempt = (G: VQGame, ctx: Ctx, from: string, selected: string[], moving: 
     if (beacon || !candidateSpaces(G).length) {
         complete(G, ctx);
     } else {
-        ctx.events?.setActivePlayers({value: {[ownerOf(G, pending.defender)!]: "interceptChoice"}});
+        eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, pending.defender)!]: "interceptChoice"}});
     }
 };
 

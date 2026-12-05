@@ -1,5 +1,6 @@
 import {Ctx, PhaseConfig, StageConfig, TurnConfig} from "boardgame.io";
 import {TurnOrder} from "boardgame.io/core";
+import {eventsOf} from "../../pluginApi";
 import {
     adjustNation,
     breakout,
@@ -358,7 +359,7 @@ export const ChoosePlanPhaseConfig: PhaseConfig<SongJinnGame> = {
                 G.secret.planDeck.push(...secondPlayer.plans);
                 secondPlayer.plans = [];
                 log.push(`|cannot|chose|goto|action`);
-                ctx.events?.setPhase('showPlan');
+                eventsOf(ctx).setPhase('showPlan');
             } else {
                 log.push(`|let|p${secondPid}choosePlan`);
                 G.order = [secondPid];
@@ -449,14 +450,14 @@ export const ResolvePlanPhaseConfig: PhaseConfig<SongJinnGame> = {
         log.push(`|${completedPlanDelta}|completedPlanDelta`);
         if (completedPlanDelta >= 4) {
             log.push(`|songWinPlan|`);
-            ctx.events?.endGame({
+            eventsOf(ctx).endGame({
                 winner: SJPlayer.P1,
                 reason: VictoryReason.StrategicPlan
             });
         }
         if (completedPlanDelta <= -4) {
             log.push(`|jinnWinPlan|`);
-            ctx.events?.endGame({
+            eventsOf(ctx).endGame({
                 winner: SJPlayer.P2,
                 reason: VictoryReason.StrategicPlan
             });

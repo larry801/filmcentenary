@@ -11,7 +11,7 @@ const FilmClient2pSingle = Client({
     game: FilmCentenaryGame,
     board: FilmCentenaryBoard,
     multiplayer: Local(),
-    debug: true,
+    debug: false,
 });
 
 const SinglePlayer = () => <Grid container>
