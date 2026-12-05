@@ -12,6 +12,7 @@
  */
 
 import {Ctx} from "boardgame.io";
+import {eventsOf} from "../../pluginApi";
 import {
   AllianceBox,
   CardId,
@@ -3519,7 +3520,7 @@ export const demobilizeWar = (
   G.passed = [];
   G.cpRemaining = 0;
   G.impulseCard = null;
-  ctx?.events?.setPhase?.("action");
+  eventsOf(ctx).setPhase("action");
 
   log(G, isPower(winner) ? winner : war.attacker, "warEnded", {
     victor: war.victor ?? "whitePeace",

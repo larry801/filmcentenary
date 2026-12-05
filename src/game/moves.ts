@@ -34,6 +34,7 @@ import {
 } from "../types/core";
 import { runExtensionSetups } from "../extensions/registry";
 import {INVALID_MOVE} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {
     activePlayer,
     addRegionPoolCards,
@@ -1882,13 +1883,13 @@ export const concedeMove: LongFormMove = {
                 log.push(`|onePlayerLeft|endGame|winner|${winner}`);
                 logger.debug(`${G.matchID}|${log.join('')}`);
                 stopTimingForGameEnd(G, ctx);
-                ctx?.events?.endGame?.({
+                eventsOf(ctx).endGame({
                     winner: winner,
                     reason: VictoryType.othersConceded
                 })
             } else {
                 log.push(`|endPhaseToUpdateOrder`);
-                ctx?.events?.endPhase?.()
+                eventsOf(ctx).endPhase()
                 logger.debug(`${G.matchID}|${log.join('')}`);
             }
         } else {

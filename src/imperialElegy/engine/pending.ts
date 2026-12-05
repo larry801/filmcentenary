@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {eventsOf} from "../../pluginApi";
 import {ImperialElegyState, PendingDecision, PendingKind, PendingOption, Power, POWERS} from "../types";
 
 export const seatOf = (power: Power): string => String(POWERS.indexOf(power));
@@ -30,7 +31,7 @@ export const openDecision = (
   // every seat is made active while a decision is open.  This widens move
   // dispatch, not the rules: every other move still checks `G.activePower`, and
   // `resolvePending`/`declinePending` only accept the deciding seat.
-  ctx?.events?.setActivePlayers?.({all: "play"});
+  eventsOf(ctx).setActivePlayers({all: "play"});
   return pending;
 };
 

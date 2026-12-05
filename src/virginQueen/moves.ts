@@ -1,6 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {beginEspionageEvent, beginInformantCut, beginMassacre, beginNorthernRising, canPlayEspionageEvent, canPlayInformantCut, canPlayMassacre, canPlayNorthernRising, isEspionageEvent, plantOperative, startEspionage, espionageState} from "./espionage";
 import {INVALID_MOVE} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {CardDef,
     CityRebelsLossChoice,
     Controller,
@@ -294,7 +295,7 @@ const offerActionResponse = (G: VQGame, ctx: Ctx, move: NonNullable<VQGame["pend
         .filter((responder) => canAnswerActionResponse(G, active, responder, move));
     if (responders.length === 0) return false;
     G.pendingAction = {power: active, responder: responders[0], responders, move, args};
-    ctx.events?.setActivePlayers({value: Object.fromEntries(
+    eventsOf(ctx).setActivePlayers({value: Object.fromEntries(
         responders.map((responder) => [ownerOf(G, responder)!, "actionResponse"]))});
     return true;
 };
@@ -311,7 +312,7 @@ const offerImpulseResponse = (G: VQGame, ctx: Ctx): boolean => {
     const responders = haremResponseHolders(G).filter((holder) => haremActionResponseAllowed(G, holder));
     if (responders.length === 0) return false;
     G.pendingAction = {power: "ottoman", responder: responders[0], responders, move: "impulse", args: {}};
-    ctx.events?.setActivePlayers({value: Object.fromEntries(
+    eventsOf(ctx).setActivePlayers({value: Object.fromEntries(
         responders.map((responder) => [ownerOf(G, responder)!, "actionResponse"]))});
     return true;
 };
@@ -346,13 +347,13 @@ export const respondAction = (G: VQGame, ctx: Ctx, args: {choice: string; respon
     if (args.choice === "continue" && responders.length > 1) {
         const remaining = responders.filter((candidate) => candidate !== responder);
         G.pendingAction = {...pending, responder: remaining[0], responders: remaining};
-        ctx.events?.setActivePlayers({value: Object.fromEntries(
+        eventsOf(ctx).setActivePlayers({value: Object.fromEntries(
             remaining.map((candidate) => [ownerOf(G, candidate)!, "actionResponse"]))});
         return;
     }
     delete G.pendingAction;
-    ctx.events?.endStage();
-    if (responders.length > 1) ctx.events?.setActivePlayers({value: {}});
+    eventsOf(ctx).endStage();
+    if (responders.length > 1) eventsOf(ctx).setActivePlayers({value: {}});
     if (args.choice === "storms") {
         removeCardFromHand(G, responder, "vq-015");
         // Rule 6.2: a card played as a Response cannot be retrieved this turn.
@@ -429,7 +430,7 @@ const resolveMinorDiplomacyCard = (G: VQGame, ctx: Ctx, p: Power, def: CardDef, 
                 G.pendingRebelMove = {power: ally, space: "ulster", minor: "ireland"};
                 const allyOwner = ownerOf(G, ally);
                 if (allyOwner !== undefined) {
-                    ctx.events?.setActivePlayers({value: {[allyOwner]: "rebelMoveChoice"}});
+                    eventsOf(ctx).setActivePlayers({value: {[allyOwner]: "rebelMoveChoice"}});
                 }
             }
         }
@@ -528,7 +529,7 @@ const startForeignWar = (G: VQGame, ctx: Ctx, cardId: string, beneficiary: "otto
     G.pendingForeignWar = {power: beneficiary};
     const owner = ownerOf(G, beneficiary);
     if (owner !== undefined) {
-        ctx.events?.setActivePlayers({value: {[owner]: "foreignWarSetup"}});
+        eventsOf(ctx).setActivePlayers({value: {[owner]: "foreignWarSetup"}});
     }
 };
 
@@ -1023,7 +1024,7 @@ const resolveOttomanTribute = (G: VQGame, ctx: Ctx, p: Power, target?: string): 
         return;
     }
     G.pendingTribute = {target: targetPower, choices};
-    ctx.events?.setActivePlayers({value: {[targetOwner]: "tributeChoice"}});
+    eventsOf(ctx).setActivePlayers({value: {[targetOwner]: "tributeChoice"}});
     void p;
 };
 
@@ -1066,7 +1067,7 @@ export const chooseTribute = (G: VQGame, ctx: Ctx, args: {choice: string}): void
     if (ctx.playerID !== ownerOf(G, pending.target)) return INVALID_MOVE;
     const {target} = pending;
     delete G.pendingTribute;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
     resolveOttomanTributeChoice(G, ctx, target, args.choice);
 };
 
@@ -1082,7 +1083,7 @@ export const chooseRebelMove = (G: VQGame, ctx: Ctx, args: {to: string}): void |
     const minor = pending.minor;
     if (args.to === "decline") {
         delete G.pendingRebelMove;
-        ctx.events?.endStage();
+        eventsOf(ctx).endStage();
         pushLog(G, `${powerLabel(pending.power)} declines to move ${minor} rebels.`);
         return;
     }
@@ -1098,7 +1099,7 @@ export const chooseRebelMove = (G: VQGame, ctx: Ctx, args: {to: string}): void |
     source.merc = 0;
     source.cav = 0;
     delete G.pendingRebelMove;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
     pushLog(G, `${minor} rebels move from ${from} to ${args.to}.`);
 };
 
@@ -1256,7 +1257,7 @@ const resolveActOfAbjuration = (G: VQGame, ctx: Ctx, p: Power): void => {
     }
     if (offers.length === 0) return;
     G.pendingAbjuration = {offers};
-    ctx.events?.setActivePlayers({value: {[ownerOf(G, "protestant")!]: "abjurationChoice"}});
+    eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, "protestant")!]: "abjurationChoice"}});
     pushLog(G, "Act of Abjuration: offers are made; the Protestant must choose one.");
 };
 
@@ -1288,7 +1289,7 @@ export const chooseAbjuration = (G: VQGame, ctx: Ctx, args: {power: Power}): voi
     addVp(G, offer.power, 1);
     delete G.pendingAbjuration;
     removeCardFromGame(G, "vq-103");
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
     pushLog(G, `Act of Abjuration: the Protestant accepts ${powerLabel(offer.power)}'s offer.`);
 };
 
@@ -1675,7 +1676,7 @@ const finishCityRebelsLoss = (G: VQGame, pending: CityRebelsLossChoice, ctx?: Ct
         pushLog(G, `${G.lastRolls} in ${def.name}.`);
     }
     if (G.pendingCityRebels === pending) delete G.pendingCityRebels;
-    ctx?.events?.endStage();
+    eventsOf(ctx).endStage();
 };
 
 /**
@@ -1761,7 +1762,7 @@ const resolveCityStateRebels = (G: VQGame, ctx: Ctx, p: Power, target?: string):
         cityRebelsLossKinds(G, target, controller).length > 1 &&
         lossOwner !== undefined) {
         G.pendingCityRebels = pending;
-        ctx.events?.setActivePlayers({value: {[lossOwner!]: "cityRebelsLossChoice"}});
+        eventsOf(ctx).setActivePlayers({value: {[lossOwner!]: "cityRebelsLossChoice"}});
         pushLog(G, `City State Rebels: ${controllerLabel(controller)} must allocate ${hitCount} hit(s) in ${def.name}.`);
         return;
     }
@@ -1792,7 +1793,7 @@ const resolveArmyMutiny = (G: VQGame, ctx: Ctx, target?: string): void => {
     G.pendingMutiny = {space: spaceId, owner};
     const targetOwner = ownerOf(G, owner);
     if (targetOwner !== undefined) {
-        ctx.events?.setActivePlayers({value: {[targetOwner]: "mutinyChoice"}});
+        eventsOf(ctx).setActivePlayers({value: {[targetOwner]: "mutinyChoice"}});
     }
 };
 
@@ -1843,7 +1844,7 @@ export const chooseMutinyDiscard = (G: VQGame, ctx: Ctx, args: {card: string}): 
     if (!mutinyDiscardable(G, pending.owner).includes(args.card)) return INVALID_MOVE;
     const {space, owner} = pending;
     delete G.pendingMutiny;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
     finishMutinyDiscard(G, space, owner, args.card);
 };
 
@@ -2140,7 +2141,7 @@ const resolveSeaBeggars = (G: VQGame, ctx: Ctx, target?: string): void => {
         pushLog(G, G.lastRolls);
         if (remaining > 0) {
             G.pendingPiracy = {power: "protestant", target: "spain", zone: "northSea", step: "rewards", remaining, rewards: {}};
-            ctx.events?.setActivePlayers({value: {[ownerOf(G, "spain")!]: "piracyChoice"}});
+            eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, "spain")!]: "piracyChoice"}});
         }
     }
 };
@@ -2215,7 +2216,7 @@ const resolveDunkirkPrivateers = (G: VQGame, ctx: Ctx, target?: string): void =>
     pushLog(G, `${G.lastRolls} against ${SPACE_BY_ID[targetPort].name}.`);
     if (remaining === 0) return;
     G.pendingPiracy = {power: "spain", target: G.spaces[targetPort].control as Power, zone: "northSea", step: "rewards", remaining, rewards: {}};
-    ctx.events?.setActivePlayers({value: {[ownerOf(G, G.spaces[targetPort].control as Power)!]: "piracyChoice"}});
+    eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, G.spaces[targetPort].control as Power)!]: "piracyChoice"}});
 };
 
 const resolveGregorianCalendar = (G: VQGame, ctx: Ctx, p: Power, target?: string): void => {
@@ -2239,12 +2240,12 @@ export const startActionTurn = (G: VQGame, ctx: Ctx): void => {
     const p = G.activePower;
     if (G.tutorialEffects?.skip.includes(p)) {
         G.tutorialEffects.skip.splice(G.tutorialEffects.skip.indexOf(p), 1);
-        ctx.events?.endTurn();
+        eventsOf(ctx).endTurn();
         return;
     }
     if (G.skipImpulse?.includes(p)) {
         G.skipImpulse = G.skipImpulse.filter((power) => power !== p);
-        ctx.events?.endTurn();
+        eventsOf(ctx).endTurn();
         return;
     }
     if (ctx.phase === "action") {
@@ -2271,7 +2272,7 @@ export const declineGregorianCalendar = (G: VQGame, ctx: Ctx): void | typeof INV
     if (pending === undefined || ctx.phase !== "action" ||
         ownerOf(G, pending.responder) !== ctx.playerID) return INVALID_MOVE;
     delete G.gregorianResponse;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
     startActionTurn(G, ctx);
 };
 
@@ -2296,6 +2297,8 @@ const resolvePolishElection = (G: VQGame, ctx: Ctx, target?: string): void => {
     const remaining = order.filter((p) =>
         G.powers[p].cards.some((id) => cardById(id).officialKind !== "mandatory") ||
         G.powers[p].treasures.length > 0);
+    // Capability probe, not a null check: a partial events double without
+    // `setActivePlayers` means "no interactive path available".
     if (remaining.length === 0 || ctx.events?.setActivePlayers === undefined) {
         // Direct/headless callers (and tests) resolve with each power's best
         // available bid.
@@ -2306,7 +2309,7 @@ const resolvePolishElection = (G: VQGame, ctx: Ctx, target?: string): void => {
     const first = remaining[0];
     const firstOwner = ownerOf(G, first);
     if (firstOwner !== undefined) {
-        ctx.events?.setActivePlayers({value: {[firstOwner]: "polishElectionBid"}});
+        eventsOf(ctx).setActivePlayers({value: {[firstOwner]: "polishElectionBid"}});
     }
 };
 
@@ -2370,12 +2373,12 @@ export const choosePolishBid = (G: VQGame, ctx: Ctx, args: {bid: string}): void 
     }
     pending.bids[current] = bid === "pass" ? undefined : bid;
     pending.remaining = pending.remaining.slice(1);
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
     if (pending.remaining.length > 0) {
         const next = pending.remaining[0];
         const nextOwner = ownerOf(G, next);
         if (nextOwner !== undefined) {
-            ctx.events?.setActivePlayers({value: {[nextOwner]: "polishElectionBid"}});
+            eventsOf(ctx).setActivePlayers({value: {[nextOwner]: "polishElectionBid"}});
         }
         return;
     }
@@ -3434,7 +3437,7 @@ export const chooseCardEvent = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
         !cardEventOptions(G, ctx.numPlayers).some((option) => option.id === args.choice)) return INVALID_MOVE;
     if (pending.kind === "grandVizier") return chooseGrandVizierEvent(G, ctx, args.choice);
     delete G.pendingCardEvent;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
     if (args.choice === "cancel") {
         discardCard(G, pending.power, pending.cardId, false);
         const responseCard = pending.responseCard ?? (pending.responding === "ottoman" ? G.powers.ottoman.cards.find((id) => id === "vq-001" || id === "vq-home-grand-vizier") : undefined)!;
@@ -3583,7 +3586,7 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         if (cancelWindow) {
             G.pendingCardEvent = {kind: "cancelEvent", cardId: args.cardId, power: p, responding: cancellation!.power,
                 responseCard: cancellation!.cardId, ...(args.target !== undefined ? {target: args.target} : {})};
-            ctx.events?.setActivePlayers({value: {[ownerOf(G, cancellation!.power)!]: "cardEvent"}});
+            eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, cancellation!.power)!]: "cardEvent"}});
             return;
         }
         resolvePlayedCardEvent(G, ctx, p, args.cardId, args.target);
@@ -3591,7 +3594,7 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
             // The response ends the interrupted turn; turnEnd pivots to the
             // power chosen to begin the next action round.
             delete G.gregorianResponse;
-            ctx.events?.endTurn();
+            eventsOf(ctx).endTurn();
         }
     } else {
         ps.cp += def.cp;
@@ -3627,7 +3630,7 @@ export const playVirginQueenCombat = (G: VQGame, ctx: Ctx, args: {target?: strin
     // responder (and then the normal turn flow) keeps control.  If the play
     // opened a different response window, boardgame.io already replaced the
     // active players and this is a no-op.
-    if (ctx.playerID !== ownerOf(G, battle.responding)) ctx.events?.endStage();
+    if (ctx.playerID !== ownerOf(G, battle.responding)) eventsOf(ctx).endStage();
 };
 
 export const playTreasure = (G: VQGame, ctx: Ctx, args: {index: number}): void | typeof INVALID_MOVE => {
@@ -3720,7 +3723,7 @@ export const pass = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
     G.powers[p].passed = true;
     G.consecutivePasses += 1;
     pushLog(G, `${powerLabel(p)} passes.`);
-    ctx.events?.endTurn();
+    eventsOf(ctx).endTurn();
 };
 
 export const endImpulse = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
@@ -3746,7 +3749,7 @@ export const endImpulse = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
         pushLog(G, `${powerLabel(p)} passes (no card played).`);
     }
     G.powers[p].cp = 0;
-    ctx.events?.endTurn();
+    eventsOf(ctx).endTurn();
 };
 
 /** #11 response after Dragut fights: roll for death or return to the Turn Track. */
@@ -3839,7 +3842,7 @@ export const endPhaseTurn = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE =>
         autoResolveWinterReturnChoices(G, power(G, ctx));
         autoResolveMoriscoUnrest(G, power(G, ctx));
     }
-    ctx.events?.endTurn();
+    eventsOf(ctx).endTurn();
 };
 
 export const setTreasureFleetEscorts = (G: VQGame, ctx: Ctx, args: {count: number}): void | typeof INVALID_MOVE => {
@@ -3990,7 +3993,7 @@ export const chooseNavalLeaderPort = (G: VQGame, ctx: Ctx, args: {leader: string
     space.leaders.push(args.leader);
     G.leaders[args.leader] = {id: args.leader, location: args.port};
     pushLog(G, `${LEADER_BY_ID[args.leader]?.name ?? args.leader} arrives in ${SPACE_BY_ID[args.port].name}.`);
-    if (!(G.navalLeaderArrivals ?? []).some((entry) => entry.power === pending.power)) ctx.events?.endStage();
+    if (!(G.navalLeaderArrivals ?? []).some((entry) => entry.power === pending.power)) eventsOf(ctx).endStage();
 };
 
 /**
@@ -4015,7 +4018,7 @@ export const chooseOrangePlacement = (G: VQGame, ctx: Ctx, args: {place: boolean
     } else {
         pushLog(G, "William of Orange is held back and may lead a Protestant rebellion.");
     }
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
 };
 
 const WINTER_LOSS_KIND_NAMES: Record<keyof LandStack, string> = {
@@ -4070,7 +4073,7 @@ export const chooseWinterLoss = (G: VQGame, ctx: Ctx, args: {space: string; kind
     }
     G.winterLossChoices = (G.winterLossChoices ?? []).filter((entry) => entry !== pending);
     if (G.winterLossChoices.length === 0) delete G.winterLossChoices;
-    if (!winterLossChoicesRemain(G, p)) ctx.events?.endStage();
+    if (!winterLossChoicesRemain(G, p)) eventsOf(ctx).endStage();
 };
 
 /**
@@ -4098,7 +4101,7 @@ export const chooseWinterNavalLoss = (G: VQGame, ctx: Ctx, args: {zone: string; 
     }
     G.winterNavalLossChoices = (G.winterNavalLossChoices ?? []).filter((entry) => entry !== pending);
     if (G.winterNavalLossChoices.length === 0) delete G.winterNavalLossChoices;
-    if (!winterLossChoicesRemain(G, p)) ctx.events?.endStage();
+    if (!winterLossChoicesRemain(G, p)) eventsOf(ctx).endStage();
 };
 
 /**
@@ -4116,7 +4119,7 @@ export const chooseWinterReturn = (
     const p = power(G, ctx);
     if (ctx.playerID !== undefined && ctx.playerID !== null && ownerOf(G, p) !== ctx.playerID) return INVALID_MOVE;
     if (!applyWinterLandReturnChoice(G, p, Number(args.id), args.to, args.units)) return INVALID_MOVE;
-    if (!winterLossChoicesRemain(G, p)) ctx.events?.endStage();
+    if (!winterLossChoicesRemain(G, p)) eventsOf(ctx).endStage();
 };
 
 /**
@@ -4132,7 +4135,7 @@ export const chooseWinterNavalReturn = (
     const p = power(G, ctx);
     if (ctx.playerID !== undefined && ctx.playerID !== null && ownerOf(G, p) !== ctx.playerID) return INVALID_MOVE;
     if (!applyWinterNavalReturnChoice(G, p, Number(args.id), args.port)) return INVALID_MOVE;
-    if (!winterLossChoicesRemain(G, p)) ctx.events?.endStage();
+    if (!winterLossChoicesRemain(G, p)) eventsOf(ctx).endStage();
 };
 
 /**
@@ -4160,7 +4163,7 @@ export const chooseDonJohnReturn = (G: VQGame, ctx: Ctx, args: {capital: string}
     G.spaces[args.capital].leaders.push("donJohn");
     delete G.pendingDonJohnReturn;
     pushLog(G, `Don John of Austria switches to an army leader and winters in ${SPACE_BY_ID[args.capital].name} (rule 20.4).`);
-    if (!winterLossChoicesRemain(G, "spain")) ctx.events?.endStage();
+    if (!winterLossChoicesRemain(G, "spain")) eventsOf(ctx).endStage();
 };
 
 /**
@@ -4177,7 +4180,7 @@ export const chooseMoriscoUnrest = (G: VQGame, ctx: Ctx, args: {spaces: string[]
     if (pending === undefined) return INVALID_MOVE;
     if (ctx.playerID !== undefined && ctx.playerID !== null && ownerOf(G, pending.power) !== ctx.playerID) return INVALID_MOVE;
     if (!applyMoriscoUnrestChoice(G, pending.power, args.spaces)) return INVALID_MOVE;
-    if (!winterLossChoicesRemain(G, pending.power)) ctx.events?.endStage();
+    if (!winterLossChoicesRemain(G, pending.power)) eventsOf(ctx).endStage();
 };
 
 export const makePeace = (G: VQGame, ctx: Ctx, args: { target: Power }): void | typeof INVALID_MOVE => {
@@ -4471,7 +4474,7 @@ export const proposeBetroth = (G: VQGame, ctx: Ctx, args: { male: string; female
     G.pendingBetrothal = {male: male.id, female: female.id, proposer: p, target,
         ...(attachedLouise ? {louiseAttached: true} : {})};
     pushLog(G, `${powerLabel(p)} proposes a marriage between ${male.name} and ${female.name}.`);
-    ctx.events?.setActivePlayers?.({value: {[targetPlayerID]: "respondBetroth"}, moveLimit: 1});
+    eventsOf(ctx).setActivePlayers({value: {[targetPlayerID]: "respondBetroth"}, moveLimit: 1});
 };
 
 export const acceptBetroth = (G: VQGame, _ctx: Ctx): void | typeof INVALID_MOVE => {
@@ -4943,7 +4946,7 @@ export const chooseMajorActivation = (G: VQGame, ctx: Ctx, args: {joinDefense?: 
     })) return INVALID_MOVE;
     if (pending.aggressor) setWar(G, pending.power, pending.aggressor);
     delete G.pendingActivation;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
 };
 
 export const plantInformant = (G: VQGame, ctx: Ctx, args: {target?: Power; space?: string; fromTarget?: Power}): void | typeof INVALID_MOVE => {
@@ -5275,7 +5278,7 @@ export const commitForeignWarForce = (
     war.status = "active";
     if (pending !== undefined) {
         delete G.pendingForeignWar;
-        ctx.events?.endStage();
+        eventsOf(ctx).endStage();
     }
     pushLog(G, `${powerLabel(p)} commits ${landCount(war.units)} unit(s)${war.leaderId ? ` and ${war.leaderId}` : ""} to the ${war.enemy} war.`);
 };
@@ -5729,7 +5732,7 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
                 const decider = (isPower(G.spaces[to].control) ? G.spaces[to].control : defenderPower) as Power;
                 if (ownerOf(G, decider) !== undefined) {
                     G.pendingWithdraw = {active: p, unitPower, defender: decider, space: to, origin: from};
-                    ctx.events?.setActivePlayers({value: {[ownerOf(G, decider)!]: "withdrawChoice"}});
+                    eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, decider)!]: "withdrawChoice"}});
                     return;
                 }
             }
@@ -5894,7 +5897,7 @@ export const respondBeaconFires = (G: VQGame, ctx: Ctx, args: {choice: "play" | 
     if (ctx.activePlayers?.[ctx.playerID] !== "beaconResponse") return INVALID_MOVE;
     if (args.choice === "play" && !G.powers[pending.defender].cards.includes("vq-014")) return INVALID_MOVE;
     delete G.pendingBeacon;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
     if (G.pendingIntercept !== undefined) {
         resolveBeaconInterception(G, ctx, pending.from, args.choice === "play");
         return;
@@ -5926,7 +5929,7 @@ export const chooseInterceptionOrder = (G: VQGame, ctx: Ctx, args: {from: string
     const option = interceptionOrderOptions(G).find((entry) => entry.id === args.from);
     if (option === undefined) return INVALID_MOVE;
     delete G.pendingInterceptionOrder;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
     const result = attemptNavalInterception(G, ctx, pending.power, pending.moveFrom, pending.to, pending.destinationHadEnemy,
         undefined, {location: option.id, power: option.power});
     if (result === "paused" || result === "choice") return;
@@ -5941,7 +5944,7 @@ export const autoInterceptionOrder = (G: VQGame, ctx: Ctx): void | typeof INVALI
         ownerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
     if (ctx.activePlayers?.[ctx.playerID] !== "interceptionOrder") return INVALID_MOVE;
     delete G.pendingInterceptionOrder;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
     const result = attemptNavalInterception(G, ctx, pending.power, pending.moveFrom, pending.to, pending.destinationHadEnemy,
         undefined, undefined, true);
     if (result === "paused" || result === "choice") return;
@@ -6060,7 +6063,7 @@ export const chooseWithdraw = (G: VQGame, ctx: Ctx, args: {withdraw: boolean}): 
         .filter((candidate) => candidate !== owner && !friendlyController(G, pending.active, candidate)));
     const activeUnits = totalLand(G, pending.space, [owner]);
     delete G.pendingWithdraw;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
     if (!args.withdraw) {
         const hostile = ownersWithLand(G, pending.space).filter((candidate) => !friendlyController(G, pending.active, candidate) && !besiegerOwners(G, pending.space).includes(candidate as Power));
         const activeCtx = {...ctx, playerID: ownerOf(G, pending.active)!};

@@ -12,7 +12,7 @@ const SongJinnLocal = Client({
     game: SongJinnGameDef,
     board: SongJinnBoard,
     multiplayer: Local(),
-    debug: true,
+    debug: false,
 });
 
 const SinglePlayer = () => <Grid container>

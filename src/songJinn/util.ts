@@ -64,6 +64,7 @@ import {getRegionById} from "./constant/regions";
 import {activePlayer, shuffle} from "../game/util";
 import {logger} from "../game/logger";
 import {INVALID_MOVE, Stage} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {getProvinceById} from "./constant/province";
 import {getCityById} from "./constant/city";
 import {changePlayerStage} from "../game/logFix";
@@ -1319,7 +1320,7 @@ export const idToCard = {
         pre: (G: SongJinnGame, _ctx: Ctx) => !G.song.cities.includes(CityID.KaiFeng),
         event: (G: SongJinnGame, ctx: Ctx) => {
             G.events.push(ActiveEvents.JianYanNanDu);
-            ctx.events?.setStage('emperor');
+            eventsOf(ctx).setStage('emperor');
         }
     },
     [SongBaseCardID.S02]: {
@@ -1635,7 +1636,7 @@ export const idToCard = {
                 G.events.splice(G.events.indexOf(ActiveEvents.JinTaiZong), 1);
             }
             G.pending.events.push(PendingEvents.JiaBeng);
-            ctx.events?.setStage('confirmRespond');
+            eventsOf(ctx).setStage('confirmRespond');
         }
     },
     [SongBaseCardID.S18]: {
@@ -1655,7 +1656,7 @@ export const idToCard = {
         pre: (G: SongJinnGame, _ctx: Ctx) => G.events.includes(ActiveEvents.JianLiDaQi),
         event: (G: SongJinnGame, ctx: Ctx) => {
             G.pending.events.push(PendingEvents.WeiQi);
-            ctx.events?.setStage('confirmRespond');
+            eventsOf(ctx).setStage('confirmRespond');
         }
     },
     [SongBaseCardID.S19]: {
@@ -2345,7 +2346,7 @@ export const idToCard = {
         pre: (_G: SongJinnGame, _ctx: Ctx) => true,
         event: (G: SongJinnGame, ctx: Ctx) => {
             G.pending.events.push(PendingEvents.HanFang);
-            ctx.events?.setStage('confirmRespond');
+            eventsOf(ctx).setStage('confirmRespond');
         }
     },
     [JinnBaseCardID.J04]: {
@@ -2474,7 +2475,7 @@ export const idToCard = {
         pre: (_G: SongJinnGame, _ctx: Ctx) => true,
         event: (G: SongJinnGame, ctx: Ctx) => {
             G.pending.events.push(PendingEvents.MengAnMouKe);
-            ctx.events?.setStage('confirmRespond');
+            eventsOf(ctx).setStage('confirmRespond');
         }
     },
     [JinnBaseCardID.J11]: {
@@ -2616,7 +2617,7 @@ export const idToCard = {
         event: (G: SongJinnGame, ctx: Ctx) => {
             G.events.push(ActiveEvents.ZhangZhaoZhiZheng);
             G.pending.events.push(PendingEvents.ZhangZhaoZhiZheng);
-            ctx.events?.setStage('confirmRespond')
+            eventsOf(ctx).setStage('confirmRespond')
         }
     },
     [JinnBaseCardID.J18]: {
@@ -2634,7 +2635,7 @@ export const idToCard = {
         combat: false,
         effectText: "在3个金国控制的路，放置齐控制标志，齐控制的城市视为完成了殖民。金国获得齐军征募许可，齐军在任何结算时都同时视为签军。若金国军事等级不小于5 ,签军获得远程属性。",
         pre: (G: SongJinnGame, _ctx: Ctx) => G.events.includes(ActiveEvents.JiNanZhiFuLiuYu),
-        event: (G: SongJinnGame, ctx: Ctx) => ctx.events?.setStage('jianLiDaQi')
+        event: (G: SongJinnGame, ctx: Ctx) => eventsOf(ctx).setStage('jianLiDaQi')
     },
     [JinnBaseCardID.J19]: {
         id: JinnBaseCardID.J19,
@@ -3410,7 +3411,7 @@ export const doLoseCity = (G: SongJinnGame, ctx: Ctx, pid: PlayerID, cityID: Cit
             log.push(`|jinn|emperor`);
             G.jinn.emperor = null;
             log.push(`|songWin${VictoryReason.ZhiDaoHuangLong}`);
-            ctx.events?.endGame({
+            eventsOf(ctx).endGame({
                 winner: SJPlayer.P1,
                 reason: VictoryReason.ZhiDaoHuangLong
             });
@@ -4094,11 +4095,11 @@ export const endDraw = (G: SongJinnGame, ctx: Ctx) => {
         G.order = [SJPlayer.P1, SJPlayer.P2];
         G.first = SJPlayer.P1;
         log.push(`|civil|same|order:${G.order.toString()}`);
-        ctx.events?.setPhase('choosePlan');
+        eventsOf(ctx).setPhase('choosePlan');
     } else {
         G.order = [getLeadingPlayer(G)]
         log.push(`${G.order.toString()}`);
-        ctx.events?.setPhase('chooseFirst');
+        eventsOf(ctx).setPhase('chooseFirst');
     }
     logger.debug(`${G.matchID}|${log.join('')}`);
 }
@@ -4652,7 +4653,7 @@ const idToPlan = {
         "provinces": [ProvinceID.SHANXILIULU, ProvinceID.JINGJILU, ProvinceID.JINGDONGLIANGLU, ProvinceID.HEBEILIANGLU],
         "vp": 0,
         effect: (_G: SongJinnGame, ctx: Ctx, pid: PlayerID) => {
-            ctx.events?.endGame({
+            eventsOf(ctx).endGame({
                 winner: pid,
                 reason: VictoryReason.HuanWoHeShan
             });
@@ -4666,7 +4667,7 @@ const idToPlan = {
         "provinces": [ProvinceID.JINGJILU, ProvinceID.JINGXILIANGLU, ProvinceID.JIANGNANLIANGLU, ProvinceID.HUAINANLIANGLU],
         "vp": 0,
         effect: (_G: SongJinnGame, ctx: Ctx, pid: PlayerID) => {
-            ctx.events?.endGame({
+            eventsOf(ctx).endGame({
                 winner: pid,
                 reason: VictoryReason.WuShanLiMa
             });
@@ -5906,7 +5907,7 @@ export function endCombat(G: SongJinnGame, ctx: Ctx) {
     log.push(`|${JSON.stringify(c)}`);
     if (G.pending.events.length === 0) {
         log.push(`|no|pneding|endStage`);
-        ctx.events?.endStage();
+        eventsOf(ctx).endStage();
     } else {
         log.push(`|${JSON.stringify(G.pending.events)}|G.pending.events`);
     }
@@ -7583,7 +7584,7 @@ export const endTurnCheck = (G: SongJinnGame, ctx: Ctx) => {
                     ? SJPlayer.P1
                     : SJPlayer.P2;
         log.push(`|${winner}winner`);
-        ctx.events?.endGame({
+        eventsOf(ctx).endGame({
             winner: winner,
             reason: VictoryReason.ShaoXingHeYi
         })
@@ -7605,7 +7606,7 @@ export const endRoundCheck = (G: SongJinnGame, ctx: Ctx) => {
             G.round >= MAX_ROUND
         ) {
             log.push(`|action|end|resolvePlan`);
-            ctx.events?.setPhase('resolvePlan')
+            eventsOf(ctx).setPhase('resolvePlan')
         } else {
             G.round++;
             log.push(`|r${G.round}start`);
@@ -7697,7 +7698,7 @@ export const finishReward = (G: SongJinnGame, ctx: Ctx, reward: PendingReward) =
     const log = [`finishReward|${reward}`];
     log.push(`|${G.pending.reward}|G.pending.reward`);
     G.pending.reward = null;
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
     logger.debug(`${G.matchID}|${log.join('')}`);
 }
 

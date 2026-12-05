@@ -1,5 +1,6 @@
 import {Ctx, PhaseConfig, StageConfig, TurnConfig} from 'boardgame.io';
 import {TurnOrder} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {
     breakthrough,
     buyCard,
@@ -282,7 +283,7 @@ export const NormalTurn: TurnConfig = {
             }
         } else {
             log.push(`|playerConceded|endTurn`);
-            ctx?.events?.endTurn?.();
+            eventsOf(ctx).endTurn();
         }
         logger.debug(`${G.matchID}|${log.join('')}`);
     },

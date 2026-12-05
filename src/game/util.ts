@@ -48,6 +48,7 @@ import {
 import {IG} from "../types/setup";
 import {Ctx, PlayerID} from "boardgame.io";
 import {Stage} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {changePlayerStage, changeStage, signalEndStage, signalEndTurn, stopTimingForGameEnd} from "./logFix";
 import {getPersonCardsOnBoard} from "./board-util";
 import {getCardEffect} from "../constant/effects";
@@ -1851,7 +1852,7 @@ export const playerEffExec = (G: IG, ctx: Ctx, p: PlayerID): void => {
             log.push(`|regions|${JSON.stringify(G.e.regions)}`);
             if (G.e.regions.length === 0) {
                 log.push(`|NoRegionHasShare`)
-                ctx?.events?.endStage?.()
+                eventsOf(ctx).endStage()
                 log.push(`|endStage`);
                 break;
             } else {
@@ -5181,7 +5182,7 @@ export const finalScoring = (G: IG, ctx: Ctx) => {
     let finalRank = pid.sort(rankFunc);
     appendServerMatchStats(G, ctx, VictoryType.finalScoring, finalRank[0].toString());
     stopTimingForGameEnd(G, ctx);
-    ctx?.events?.endGame?.({
+    eventsOf(ctx).endGame({
         winner: finalRank[0].toString(),
         reason: VictoryType.finalScoring,
     })

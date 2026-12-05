@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {eventsOf} from "../pluginApi";
 import i18n from "../constant/i18n";
 import {Controller, POWER_INDEX, Power, VQGame, isPower, landCount, navalCount} from "./constant/general";
 import {recordNavalLoss, restoreRetainedNavalUnit} from "./util";
@@ -314,7 +315,7 @@ export const offerBeaconResponse = (
     const owner = ownerOf(G, defender);
     if (owner === undefined) return false;
     G.pendingBeacon = {power: active, defender, from, moveFrom, to, destinationHadEnemy};
-    ctx.events?.setActivePlayers({value: {[owner]: "beaconResponse"}});
+    eventsOf(ctx).setActivePlayers({value: {[owner]: "beaconResponse"}});
     return true;
 };
 
@@ -411,7 +412,7 @@ export const attemptNavalInterception = (
             const owner = ownerOf(G, candidate.power);
             if (owner !== undefined) {
                 G.pendingInterceptionOrder = {power: active, defender: candidate.power, moveFrom: from, to, destinationHadEnemy};
-                ctx.events?.setActivePlayers({value: {[owner]: "interceptionOrder"}});
+                eventsOf(ctx).setActivePlayers({value: {[owner]: "interceptionOrder"}});
                 return "choice";
             }
         }

@@ -1,5 +1,6 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {refreshJesuits} from "./espionage";
 import {
     AREA_NAMES,
@@ -1296,7 +1297,7 @@ export const resolveMinorDiplomacy = (
             // Rule 24.2 step 6: one free formation move from Ulster to Dublin.
             G.pendingRebelMove = {power: winner, space: "ulster", minor: "ireland"};
             const allyOwner = ownerOf(G, winner);
-            if (allyOwner !== undefined) ctx.events?.setActivePlayers?.({value: {[allyOwner]: "rebelMoveChoice"}});
+            if (allyOwner !== undefined) eventsOf(ctx).setActivePlayers({value: {[allyOwner]: "rebelMoveChoice"}});
         }
         pushLog(G, `${powerLabel(winner)} activates ${minor} as an ally.`);
     }
@@ -1938,7 +1939,7 @@ export const resolveMajorDiplomacy = (G: VQGame, ctx: Ctx, target: Power, aggres
     }
     if (G.activatedMajors?.[target]?.ally === winner) return;
     G.pendingActivation = {power: target, ally: winner, aggressor};
-    ctx.events?.setActivePlayers({value: {[ownerOf(G, winner)!]: "activateMajor"}});
+    eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, winner)!]: "activateMajor"}});
 };
 
 export const declareWar = (G: VQGame, a: Power, b: Power): boolean => {

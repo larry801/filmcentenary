@@ -1,5 +1,6 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {Controller, NavalStack, Power, POWERS, ReligionArea, VQGame, isPower, navalCount, spaceHomes} from "./constant/general";
 import {LEADER_BY_ID, isArmyKind, leaderIsArmy, leaderIsNaval} from "./constant/leaders";
 import {cardById} from "./constant/cards";
@@ -100,7 +101,7 @@ const spend = (G: VQGame, p: Power, cp: number): void => {
 };
 const stage = (G: VQGame, ctx: Ctx, responding: Power): void => {
     G.pendingEspionage!.responding = responding;
-    ctx.events?.setActivePlayers({value: {[ownerOf(G, responding)!]: "espionageChoice"}});
+    eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, responding)!]: "espionageChoice"}});
 };
 const finish = (G: VQGame, ctx: Ctx): void => {
     const p = G.pendingEspionage!;
@@ -125,7 +126,7 @@ const finish = (G: VQGame, ctx: Ctx): void => {
         if (deferred.draw !== undefined) drawCards(G, ctx, deferred.power, deferred.draw);
         if (deferred.log !== undefined) pushLog(G, deferred.log);
     }
-    ctx.events?.endStage();
+    eventsOf(ctx).endStage();
 };
 const neutralizeInformant = (G: VQGame, owner: Power, target: Power): void => {
     const i = G.informants.find((i) => i.owner === owner && i.target === target && !i.neutralized);

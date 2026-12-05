@@ -10,7 +10,7 @@ const FilmClient3pSingle = Client(
         numPlayers: 3,
         game: FilmCentenaryGame,
         board: FilmCentenaryBoard,
-        debug: true,
+        debug: false,
     })
 
 const SinglePlayer3p = () => <Grid container>

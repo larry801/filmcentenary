@@ -1,5 +1,6 @@
 import {Ctx, Game, PlayerID} from "boardgame.io";
 import {TurnOrder} from "boardgame.io/core";
+import {eventsOf} from "../pluginApi";
 import {POWERS, Power, ScenarioID, VQGame} from "./constant/general";
 import {ownerOf, participatingPowers} from "./ownership";
 import {validateSetupData} from "./configuration";
@@ -127,7 +128,7 @@ const turnBegin = (G: VQGame, ctx: Ctx): void => {
         // before the new year's card draw.
         const owner = ownerOf(G, G.activePower);
         if (owner !== undefined) {
-            ctx.events?.setActivePlayers({value: {[owner]: "winterLossChoice"}});
+            eventsOf(ctx).setActivePlayers({value: {[owner]: "winterLossChoice"}});
             return;
         }
     }
@@ -135,7 +136,7 @@ const turnBegin = (G: VQGame, ctx: Ctx): void => {
         // Returning naval leaders need a home port before the power can deploy.
         const owner = ownerOf(G, G.activePower);
         if (owner !== undefined) {
-            ctx.events?.setActivePlayers({value: {[owner]: "navalPortChoice"}});
+            eventsOf(ctx).setActivePlayers({value: {[owner]: "navalPortChoice"}});
             return;
         }
     }
@@ -143,7 +144,7 @@ const turnBegin = (G: VQGame, ctx: Ctx): void => {
         // Tournament: Protestant must decide where Orange goes before deploying.
         const owner = ownerOf(G, "protestant");
         if (owner !== undefined) {
-            ctx.events?.setActivePlayers({value: {[owner]: "orangeArrivalChoice"}});
+            eventsOf(ctx).setActivePlayers({value: {[owner]: "orangeArrivalChoice"}});
             return;
         }
     }
@@ -155,7 +156,7 @@ const turnBegin = (G: VQGame, ctx: Ctx): void => {
             const responder = G.gregorianResponse.responder;
             if (G.powers[responder].cards.includes("vq-101") &&
                 ownerOf(G, responder) !== undefined) {
-                ctx.events?.setActivePlayers({value: {[ownerOf(G, responder)!]: "gregorianResponse"}});
+                eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, responder)!]: "gregorianResponse"}});
                 return;
             }
             delete G.gregorianResponse;

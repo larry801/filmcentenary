@@ -25,6 +25,7 @@
  */
 
 import {Ctx} from "boardgame.io";
+import {eventsOf} from "../../pluginApi";
 import {
   AllianceBox,
   CardId,
@@ -3330,7 +3331,7 @@ export const joinNeutralAlliance = (
   const slot = insertNeutralOrderSlot(G, power);
   rebalanceBonusImpulse(G);
   log(G, power, "gwNeutralEntry", {side, slot: slot + 1});
-  ctx.events?.setActivePlayers?.({all: "play"});
+  eventsOf(ctx).setActivePlayers({all: "play"});
   return true;
 };
 
@@ -3934,7 +3935,7 @@ const finishGwWinter = (
     return {...base, eliminated, ended: true, reason: "elimination", result: G.result};
   }
   beginGwTurn(G, ctx);
-  if (G.phase === "gwPlanning") ctx.events?.setPhase?.("gwPlanning");
+  if (G.phase === "gwPlanning") eventsOf(ctx).setPhase("gwPlanning");
   return {...base, eliminated, ended: false, reason: null, result: G.result};
 };
 
@@ -4428,7 +4429,7 @@ export const establishItalianPresence = (G: ImperialElegyState, ctx?: Ctx): numb
     ];
     const reserve = redeploy.placed.filter((entry) => entry.space === null).length;
     log(G, undefined, "gwItalyPresence", {spaces: spaces.join(","), reserve});
-    ctx?.events?.setActivePlayers?.({all: "play"});
+    eventsOf(ctx).setActivePlayers({all: "play"});
   }
   return redeploy.placed.length;
 };

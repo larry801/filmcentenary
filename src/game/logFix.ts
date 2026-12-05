@@ -1,5 +1,6 @@
 import {Stage} from "boardgame.io/core";
 import {Ctx, PlayerID} from "boardgame.io";
+import {eventsOf} from "../pluginApi";
 import {IG} from "../types/setup";
 import {calcCardEfficiency, calcRoundFromTurn} from "./statMetrics";
 
@@ -250,7 +251,7 @@ const recordSettlementTimeline = (G: IG, ctx: Ctx): void => {
 }
 
 export function signalEndStage(G: IG, ctx: Ctx): void {
-    ctx?.events?.endStage?.();
+    eventsOf(ctx).endStage();
     // if (G.logDiscrepancyWorkaround) {
     //     G.pending.endStage = true;
     // } else {
@@ -277,7 +278,7 @@ export function signalEndTurn(G: IG, ctx: Ctx): void {
     if (G.logDiscrepancyWorkaround) {
         G.pending.endTurn = true;
     } else {
-        ctx.events?.endTurn?.();
+        eventsOf(ctx).endTurn();
     }
 }
 
@@ -286,22 +287,22 @@ export function signalEndPhase(G: IG, ctx: Ctx): void {
     if (G.logDiscrepancyWorkaround) {
         G.pending.endPhase = true;
     } else {
-        ctx.events?.endPhase?.();
+        eventsOf(ctx).endPhase();
     }
 }
 
 export function changeStage(G: IG, ctx: Ctx, stage: string): void {
-    ctx?.events?.setStage?.(stage);
+    eventsOf(ctx).setStage(stage);
 }
 
 
 export function changeBothStage(G: IG, ctx: Ctx, stage: string): void {
     if (G.logDiscrepancyWorkaround) {
-        ctx.events?.setActivePlayers?.({
+        eventsOf(ctx).setActivePlayers({
             all: Stage.NULL
         })
     } else {
-        ctx.events?.setActivePlayers?.({
+        eventsOf(ctx).setActivePlayers({
             all: stage
         })
     }
@@ -310,7 +311,7 @@ export function changeBothStage(G: IG, ctx: Ctx, stage: string): void {
 export function changePlayerStage(G: any, ctx: Ctx, stage: string, p: PlayerID): void {
     //console.log("changePlayerStage: ", G.secretInfo);
     switchTimerToPlayerNow(G, p);
-    ctx.events?.setActivePlayers?.({
+    eventsOf(ctx).setActivePlayers({
         value: {
             [p]: {stage: stage},
         }
@@ -320,21 +321,21 @@ export function changePlayerStage(G: any, ctx: Ctx, stage: string, p: PlayerID):
 
 export function changePhase(G: IG, ctx: Ctx, phase: string) {
     if (G.logDiscrepancyWorkaround) {
-        ctx.events?.setPhase?.(phase);
+        eventsOf(ctx).setPhase(phase);
     } else {
-        ctx.events?.setPhase?.(phase);
+        eventsOf(ctx).setPhase(phase);
     }
 }
 
 export const autoEventsOnMove = (G: IG, ctx: Ctx): void => {
     syncTimerToActingPlayer(G, ctx);
     if (G.pending.endTurn) {
-        ctx.events?.endTurn?.();
+        eventsOf(ctx).endTurn();
     }
     if (G.pending.endPhase) {
-        ctx.events?.endPhase?.();
+        eventsOf(ctx).endPhase();
     }
     if (G.pending.endActivePlayer) {
-        ctx.events?.setActivePlayers?.({currentPlayer: Stage.NULL});
+        eventsOf(ctx).setActivePlayers({currentPlayer: Stage.NULL});
     }
 }

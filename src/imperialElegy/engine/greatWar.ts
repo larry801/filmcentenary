@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {eventsOf} from "../../pluginApi";
 import {isBotPower} from "../configuration";
 import {AllianceBox, CardId, ImperialElegyState, PendingDecision, Power, POWERS, SpaceId} from "../types";
 import {POWER_DEFS, POWER_NAMES_ZH} from "../constant/powers";
@@ -1169,7 +1170,7 @@ export const outbreakGreatWar = (
     blame: crisis?.blame ?? "",
     blameMinor: crisis?.blameMinor ?? "",
   });
-  ctx.events?.setPhase?.("gwPlanning");
+  eventsOf(ctx).setPhase("gwPlanning");
 };
 
 /** 4.3 seat order within one alliance. */
