@@ -407,5 +407,90 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 
 .ie-map-region { grid-area: map; min-width: 0; min-height: 0; display: flex; overflow: hidden; }
 
+/* ------------------------------------------------------- selected-space card
+
+   The card under the map names the space the reader just clicked and carries
+   the one way out of "I clicked, now what?": the Orders drawer's button.  It
+   had markup and test ids but no rules at all, so it printed as bare text in
+   the page flow and the drawer looked undiscoverable on a fresh match.
+
+   Styled as a printed slip on the same paper the map art uses, so it reads as
+   part of the board rather than as a second toolbar.  One hairline, no shadow
+   (MINIMAL_UI §4), and its one accent is an outline rather than the surface's
+   filled button. */
+.ie-map-footer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ie-space-1);
+  padding-top: var(--ie-space-2);
+}
+
+.ie-space-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ie-space-1) var(--ie-space-2);
+  padding: 5px var(--ie-space-2);
+  border: 1px solid var(--ie-paper-rule);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-paper);
+  color: var(--ie-ink);
+  font-size: var(--ie-font-xs);
+  line-height: var(--ie-font-xs-line);
+}
+
+.ie-space-card-title {
+  font-size: var(--ie-font-md);
+  line-height: var(--ie-font-md-line);
+  font-weight: 600;
+  color: var(--ie-ink);
+}
+
+.ie-space-card-tag {
+  font-size: var(--ie-font-xs);
+  font-weight: 600;
+  color: var(--ie-overprint);
+}
+
+.ie-space-card-line {
+  color: var(--ie-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ie-space-card-hint {
+  flex: 1 1 100%;
+  color: var(--ie-ink-muted);
+}
+
+.ie-space-card-actions {
+  margin-left: auto;
+}
+
+/* Accent-outlined, not accent-filled: the card is navigation, and MINIMAL_UI
+   §6 reserves the one filled button for the next thing to do (a legal action
+   in the Orders panel). */
+.ie-space-card-actions .ie-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  /* `--ie-brass-ink`, not `--ie-brass`: the brass property is a fill (the
+     contrast gate forbids it as text), and its -ink variant is the same blue
+     at the text ratio on paper. */
+  border: 1px solid var(--ie-brass-ink);
+  border-radius: var(--ie-radius-sm);
+  background: transparent;
+  color: var(--ie-brass-ink);
+  font-size: var(--ie-font-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ie-space-card-actions .ie-btn:hover { background: var(--ie-brass); color: var(--ie-paper); }
+
+.ie-space-card-actions .ie-btn:focus-visible {
+  outline: 2px solid var(--ie-focus-paper);
+  outline-offset: 2px;
+}
+
 /* RU's pale fill needs the printed grey edge on the atlas paper (§4.3). */
 .ie-unit-token.ie-power-pip-ru > polygon, .ie-unit-token.ie-power-pip-ru > rect, .ie-unit-token.ie-power-pip-ru > circle { stroke: var(--ie-power-ru-edge); }

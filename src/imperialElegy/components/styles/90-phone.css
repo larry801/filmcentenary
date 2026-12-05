@@ -632,6 +632,29 @@
   .ie-map-sections { display: none; }
 }
 
+/* The selected-space card is a hint on a phone, not a toolbar: the dock owns
+   the Orders entry, so the card stays one compact line and drops the drawer
+   button (which `MapPanel` never renders at this width) and the texture of the
+   paper slip that would eat map height. */
+@media (max-width: 767px) {
+  .ie-space-card {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    gap: 0 var(--ie-space-2);
+    padding: 3px var(--ie-space-2);
+    border: 0;
+    border-top: 1px solid var(--ie-paper-rule);
+    border-radius: 0;
+    background: transparent;
+  }
+  .ie-space-card-title,
+  .ie-space-card-line,
+  .ie-space-card-tag { white-space: nowrap; }
+  .ie-space-card-hint { display: none; }
+  .ie-space-card-line { overflow: hidden; text-overflow: ellipsis; }
+  .ie-space-card-actions { display: none; }
+}
+
 /* Fingertip targets inside the sheet: a 32-36 px button keeps its printed size
    and gets a hit area 6 px larger on each side (44 px), which is the phone
    contract in VISUAL_SYSTEM §10.6.  The rows inside the sheet are 8 px apart,

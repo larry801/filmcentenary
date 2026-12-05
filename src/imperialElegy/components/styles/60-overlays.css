@@ -603,3 +603,54 @@
   padding: 8px 12px;
   border-top: 1px solid var(--ie-rule);
 }
+
+/* ------------------------------------------------------- board failure panel
+
+   What the board's error boundary draws instead of a blank page.  It keeps the
+   table's type, states what happened in one sentence and offers the two ways
+   out; the caught stack stays in the console for a report.  One hairline, no
+   shadow (MINIMAL_UI §4). */
+.ie-board-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+  height: 100%;
+  padding: var(--ie-space-3);
+}
+
+.ie-board-error-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ie-space-2);
+  max-width: 420px;
+  padding: var(--ie-space-3);
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel);
+  color: var(--ie-on-dark);
+  box-shadow: var(--ie-shadow-1);
+}
+
+.ie-board-error-title {
+  margin: 0;
+  font-size: var(--ie-font-lg);
+  line-height: var(--ie-font-lg-line);
+  font-weight: var(--ie-font-lg-weight);
+}
+
+.ie-board-error-body {
+  margin: 0;
+  color: var(--ie-on-dark-2);
+  font-size: var(--ie-font-sm);
+  line-height: var(--ie-font-sm-line);
+}
+
+.ie-board-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ie-space-2);
+  margin-top: var(--ie-space-1);
+}
+
+.ie-board-error-actions .ie-btn { text-decoration: none; }

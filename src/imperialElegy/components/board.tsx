@@ -6,6 +6,7 @@ import {BoardLayout} from "./BoardLayout";
 import {BotSeatsContext} from "./botContext";
 import {SeatUiContext} from "./seatUiContext";
 import {powerForPlayer, useBotAutoSubmit} from "./botDriver";
+import {IEBoardBoundary} from "./ErrorBoundary";
 
 export interface IEBoardProps {
   G: ImperialElegyState;
@@ -87,5 +88,13 @@ export const ImperialElegyBoard = (props: IEBoardProps) => {
   const currentSeat = React.useContext(SeatUiContext)?.currentSeat ?? null;
   const seat = powerForPlayer(props.playerID);
   const hidden = props.hotseat === true && currentSeat !== null && seat !== currentSeat;
-  return hidden ? <HiddenSeat {...props}/> : <VisibleSeat {...props}/>;
+  // A render or effect error in the visible board must not take the whole page
+  // down: the boundary keeps the failure on the board and shows a localized way
+  // out.  `HiddenSeat` is deliberately outside it — it draws nothing, and a
+  // bot's failure should not replace the board the reader is looking at.
+  return hidden ? <HiddenSeat {...props}/> : (
+    <IEBoardBoundary>
+      <VisibleSeat {...props}/>
+    </IEBoardBoundary>
+  );
 };

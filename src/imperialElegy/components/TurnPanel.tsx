@@ -89,6 +89,7 @@ export const TurnPanel = ({
 
   return (
     <aside
+      id="ie-dock"
       className={`ie-turn-panel${decisionOnlyOnPhone ? " ie-turn-panel-decision" : ""}`}
       data-testid="ie-dock"
       data-collapsed="false"

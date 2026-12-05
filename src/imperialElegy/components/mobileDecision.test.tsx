@@ -81,6 +81,10 @@ test("decisionOnlyOnPhone keeps the tab strip and bodies mounted but marks the p
   );
 
   expect(html).toContain('data-testid="ie-dock"');
+  // The space card's "Open orders" button points at this id.  One panel, one
+  // id: a duplicate would send `aria-controls` at the wrong element.  The
+  // leading space keeps `data-testid="ie-dock"` out of the count.
+  expect(html.match(/\sid="ie-dock"/g) ?? []).toHaveLength(1);
   expect(html).toContain('data-decision-only="true"');
   expect(html).toContain("ie-turn-panel-decision");
 

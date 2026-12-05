@@ -1,11 +1,11 @@
 /**
- * The map south edge: an honest, non-interactive space card, the zoom/fit
- * buttons and the printed-legend key for the target rings.
+ * The map south edge: the selected-space card, the zoom/fit buttons and the
+ * printed-legend key for the target rings.
  *
  * It replaced the floating parchment overlay and the old board tabs.  The card
- * follows `pointer-events: none` so a click that lands on it reaches the map
- * underneath, and it never covers a target: the turn panel owns the
- * interactions now.
+ * sits below the map rather than over it, so it never covers a target; the
+ * turn panel owns the interactions.  Its one control is "Open orders", which
+ * gives a fresh match a visible way into the drawer that starts closed.
  */
 import React from "react";
 import {ImperialElegyState, Power, SpaceId} from "../types";
@@ -59,12 +59,18 @@ export interface MapPanelProps {
   onArtChange?: (art: TableArt) => void;
   /** Opens the reference drawer at the flashpoint chart. */
   onOpenReference?: (anchor: string) => void;
+  /**
+   * Opens the Orders drawer.  The space card carries the only visible entry to
+   * it on a fresh match (the drawer starts closed), so the card offers one
+   * button; on a phone the bottom dock owns the entry and this is not passed.
+   */
+  onOpenOrders?: () => void;
 }
 
 export const MapPanel = ({
   G, selected, onSelect, targets, focusedTarget = null, locale, t, mapHint, modePill = null,
   focus = null, onFindSpace, viewer = null,
-  view = "sheet", art = "felt", onViewChange, onArtChange, onOpenReference,
+  view = "sheet", art = "felt", onViewChange, onArtChange, onOpenReference, onOpenOrders,
 }: MapPanelProps) => {
   // The printed map is 6693 board units wide, which is four pixels per space on
   // a phone, so the map opens on the player's own capital and every theatre of
@@ -402,6 +408,20 @@ export const MapPanel = ({
               {spaceFlashpointNames(cardSpace!, locale).length > 0 && (
                 <span className="ie-space-card-line" data-testid="ie-space-card-flashpoints">
                   {bi(locale, "Flashpoint", "热点")}: {spaceFlashpointNames(cardSpace!, locale).join(" · ")}
+                </span>
+              )}
+              {onOpenOrders !== undefined && (
+                <span className="ie-space-card-actions">
+                  <button
+                    type="button"
+                    className="ie-btn"
+                    data-testid="ie-open-orders"
+                    aria-controls="ie-dock"
+                    title={bi(locale, "Open the Orders drawer for this space", "打开该空间的指令抽屉")}
+                    onClick={onOpenOrders}
+                  >
+                    {bi(locale, "Open orders", "打开指令")}
+                  </button>
                 </span>
               )}
               {selection !== t.selectSpace && <span className="ie-space-card-hint">{mapHint}</span>}
