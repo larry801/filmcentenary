@@ -1,3 +1,45 @@
+## Fixed: four UI usability gaps — the space card, `?`, page lang and the error boundary (2026-12-05)
+
+Branch `fix/ie-ui-usability`, from the UI audit's four remaining gaps.  Each is
+a presentation-layer fix; no rules engine, action gate or existing `data-testid`
+changed.
+
+- **The selected-space card is styled and carries the Orders entry.** The
+  `.ie-space-card` markup (`MapPanel.tsx`) had test ids and no CSS at all: the
+  card printed as bare text under the map, and a fresh match's Orders drawer
+  started closed with no visible way to open it.  The card is now a paper slip
+  in `50-map.css` (tokens only, one hairline, no shadow), and on a desktop it
+  renders `ie-open-orders` / `打开指令` when the host passes `onOpenOrders`
+  (a phone leaves the entry to the bottom dock and drops the button; the card
+  also collapses to one line in `90-phone.css`).  `BoardLayout` opens the
+  drawer itself the first time a space is selected, whatever the map is showing
+  (sheet or 3D table), and leaves later openings to the card and the strip's
+  button.  The panel now carries `id="ie-dock"`, so the card's
+  `aria-controls` names a real element.
+- **`?` opens the reference.** `MINIMAL_UI` §6 and `UI_CHECKLIST` documented
+  it, but only `Esc` and `Enter` had handlers.  `referenceShortcut.ts` is the
+  pure predicate (bare `?`, not in a form control, not an IME composition, not
+  already handled), and the layout's handler opens the drawer at
+  `phaseAnchor(G)`, standing down while a blocking decision or card-choice
+  dialog is up.
+- **The page's `lang` and title follow the board.** `index.html` hardcodes
+  `<html lang="en">` and the title was the shell's `Film Centenary`; a zh_CN
+  board told a screen reader it was English.  `useDocumentLocale.ts` binds the
+  document to `t.title` and `zh-CN` / `en` while a board is mounted (only the
+  visible seat mounts the layout, so a hotseat's six clients do not race) and
+  restores the shell's own values on unmount.
+- **The board has a localized error boundary.** A render error used to take the
+  whole app down to a blank page.  `ErrorBoundary.tsx` (`IEBoardBoundary`)
+  wraps `VisibleSeat` in `board.tsx` — every entrance — logs the failure to the
+  console and shows `ie-board-error` with a reload and a home link, never the
+  stack.  `HiddenSeat` stays outside it: it draws nothing, and a bot's failure
+  must not replace the board the reader is looking at.
+
+Local gate: `tsc --noEmit` (the four pre-existing `table3d/scene.ts` errors are
+unchanged), the component suites for `MapPanel`, `board`, `localization`, the
+new `referenceShortcut` / `useDocumentLocale` / `ErrorBoundary` suites and
+`ieTokens`, plus `ie:contrast` (95 pairs) and `ie:tokens:check`.
+
 ## Fixed: the rules-audit round 5 — the MEDIUM batch (2026-11-27)
 
 Continuation of "按照规则pdf查找帝国挽歌实现问题并修复": the round-5 MEDIUM batch on

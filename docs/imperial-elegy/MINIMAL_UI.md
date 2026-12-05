@@ -149,6 +149,13 @@ Layout at 1440×900:
   opened by the status row's `指令 / Orders` button, by a pending decision or a
   battle, and closed by `Esc` or its ×. It is `inert` while closed. The War and
   Log tabs stay inside it.
+- **Space card** — `components/MapPanel.tsx`, `.ie-space-card` under the map:
+  a printed slip naming the selected (or keyboard-focused) space, its units,
+  fort, pacification and flashpoint, with the `打开指令 / Open orders` button
+  (`ie-open-orders`) that opens the Orders drawer. The drawer also opens itself
+  the first time a space is selected on desktop, so the first click leads
+  somewhere; after that the card's button is the entry (the phone's bottom dock
+  owns it there and the card drops the button).
 - **Hand** — `HandTray` folded to a 44 px bar by default. Opened, a card row is
   CP · name · its two printed plays (CP and event); industrialise, show, the CP
   chain and Save live in the card inspector the name opens. The CP-chain strip
@@ -156,8 +163,9 @@ Layout at 1440×900:
 - **Phone** — unchanged in shape: one bottom dock whose tabs are Orders, Hand,
   Mat, Log and War. `.ie-turn-slot` is `display: contents` there, so the dock
   still owns the height.
-- **Reference drawer** — right-hand drawer (`60-overlays.css`), opened by `?`,
-  a step chip or a rule link; it now also carries the player's own display.
+- **Reference drawer** — right-hand drawer (`60-overlays.css`), opened by `?`
+  (the key itself, not only the strip button), a step chip or a rule link; it
+  now also carries the player's own display.
 
 ---
 
@@ -168,7 +176,9 @@ Layout at 1440×900:
   arm-then-confirm control, and the Display menu can turn confirmations off.
 - Every surface shows at most one accent-filled button: the next thing to do.
 - `Enter` confirms, `Esc` closes the topmost surface, `1`–`6` switch hotseat
-  seats, `?` opens the reference.
+  seats, `?` opens the reference (`?` is a literal key handler now: it stands
+  down inside a text/select control and while a blocking decision dialog is
+  open, and an IME composition never triggers it).
 - Nothing is reachable only by hover; every control has a visible label or an
   `aria-label`.
 

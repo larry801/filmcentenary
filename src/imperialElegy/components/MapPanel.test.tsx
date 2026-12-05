@@ -134,6 +134,31 @@ describe("the map panel", () => {
     expect(card).toContain("德意志");
   });
 
+  test("the space card is a styled slip, and its empty state names the map", () => {
+    const empty = renderToStaticMarkup(<MapPanel {...props()} />);
+    expect(empty).toContain('class="ie-map-footer"');
+    expect(empty).toContain('class="ie-space-card"');
+    expect(spaceCard(empty)).toContain(ieT().noSpace);
+
+    const html = renderToStaticMarkup(<MapPanel {...props({selected: "berlin"})} />);
+    expect(spaceCard(html)).toContain('class="ie-space-card-title"');
+  });
+
+  test("the space card offers the Orders drawer only when the host opts in", () => {
+    const overrides = {G: twoSpaces(), selected: "berlin", targets: [{id: "vienna", style: "move"}] as never};
+    const withEntry = renderToStaticMarkup(
+      <MapPanel {...props({...overrides, onOpenOrders: () => undefined})} />,
+    );
+    expect(withEntry).toContain('data-testid="ie-open-orders"');
+    expect(withEntry).toContain('aria-controls="ie-dock"');
+    expect(withEntry).toContain("打开指令");
+
+    // A phone's bottom dock owns the entry; the layout passes no handler there
+    // and the card must not grow a second one.
+    const withoutEntry = renderToStaticMarkup(<MapPanel {...props(overrides)} />);
+    expect(withoutEntry).not.toContain('data-testid="ie-open-orders"');
+  });
+
   test("the find-space control opens the picker", () => {
     const html = renderToStaticMarkup(<MapPanel {...props()} />);
     expect(html).toContain('data-testid="ie-map-find"');

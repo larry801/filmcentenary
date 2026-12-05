@@ -70,12 +70,15 @@ test("switching back to the sheet keeps the selection", async ({page}) => {
     const stage = await openTable(page);
     const box = await stage.boundingBox();
     await page.mouse.click(box!.x + box!.width * 0.52, box!.y + box!.height * 0.45);
+    // The card is a flex column, so `innerText` breaks at every field while
+    // `toHaveText` compares the whitespace-collapsed text content by default.
+    // Compare like with like: `useInnerText` reads the same rendered text.
     const card = page.getByTestId("ie-space-card");
     const selected = await card.innerText();
 
     await page.getByTestId("ie-map-view-sheet").click();
     await expect(page.getByTestId("ie-map")).toBeVisible();
-    await expect(card).toHaveText(selected);
+    await expect(card).toHaveText(selected, {useInnerText: true});
 
     // And the choice is remembered, so a reload comes back to the table.
     await page.getByTestId("ie-map-view-table").click();

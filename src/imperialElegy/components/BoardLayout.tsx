@@ -58,6 +58,9 @@ import {Toast} from "./Toast";
 import {readShowUnavailable, writeShowUnavailable} from "./preferences";
 import {MobileDock, type MobileDockTab} from "./MobileDock";
 import type {MobileTab} from "./modelValues";
+import {isReferenceShortcut} from "./referenceShortcut";
+import {phaseAnchor} from "./phaseSteps";
+import {useDocumentLocale} from "./useDocumentLocale";
 import {mobileTabForTurnTab, resolveTurnTab, turnTabForMobileTab, type TurnTab} from "./turnPanelTab";
 import {botDifficultyLabel} from "./localSetup";
 import {botDifficultyOf} from "../configuration";
@@ -620,6 +623,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // it for its label and badges, the phone layout to show only the decision
   // body, and the hand sheet to fold itself out of the map's way.
   const decisionOwed = Boolean(pending || battle || G.result);
+  // The tab and the root language follow the board's own language and name
+  // (`index.html` hardcodes `lang="en"`, and the title is the shell's).  Only
+  // the visible seat's board mounts this layout, so the hotseat's six clients
+  // do not race over `document.title`.
+  useDocumentLocale(locale, t.title);
   // A decision on another seat is read-only here (online, or a hotseat board
   // whose seat is not the one looking).  It is named rather than reported as
   // "waiting": the reader sees who is deciding and what is being decided.
@@ -804,6 +812,33 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     return () => window.removeEventListener("keydown", onKey);
   }, [isPhone, panelOpen, setPanelOpen]);
 
+  // The drawer starts closed (MINIMAL_UI §5), so a reader's first map click
+  // would otherwise name a space with no visible way to act on it.  Open it
+  // once, the first time a space is selected; after that the space card's
+  // "Open orders" button is the entry, and closing the drawer is respected.
+  // The phone's bottom dock owns its own height and its own entries.
+  const openedOrdersOnce = React.useRef(false);
+  React.useEffect(() => {
+    if (isPhone || selected === null || openedOrdersOnce.current) return;
+    openedOrdersOnce.current = true;
+    setPanelOpen(true);
+  }, [isPhone, selected, setPanelOpen]);
+
+  // `?` opens the reference at the running step's anchor — the same anchor the
+  // strip's `?` button and the step chip use (`phaseAnchor`).  It stands down
+  // while a blocker dialog is up (those own the keyboard) and inside a form
+  // control (typing a `?` in the space picker is not a shortcut).
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (choiceModalOpen || decisionModalOpen) return;
+      if (!isReferenceShortcut(event)) return;
+      event.preventDefault();
+      setRefAnchor(phaseAnchor(G));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [G, choiceModalOpen, decisionModalOpen, setRefAnchor]);
+
   const commandStats = core.me === null ? undefined : (
     <span className="ie-stats-row" data-testid="ie-stat-row">
       {([
@@ -937,6 +972,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             onViewChange={setMapView}
             onArtChange={setTableArt}
             onOpenReference={(anchor) => setRefAnchor(anchor)}
+            onOpenOrders={isPhone ? undefined : () => setPanelOpen(true)}
           />
         </div>
 
