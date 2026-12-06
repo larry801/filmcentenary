@@ -71,6 +71,12 @@ describe("Virgin Queen board usability", () => {
         expect(blockingPendingReason(G)).toContain(i18n.chain.vq.turn.blocked.battle);
     });
 
+    it("names both sidebar panes and gives the intel pane its own heading", () => {
+        const html = renderBoard(actionGame(), "action", "1");
+        expect(html).toContain(`aria-label="${i18n.chain.vq.shellUi.sidebarAria}"`);
+        expect(html).toMatch(/class="vq-panel vq-intel"[^>]*><div class="vq-panel-heading"><h2>情报<\/h2>/);
+    });
+
     it("shows a badge only on action groups that have something available", () => {
         const withCount = renderToStaticMarkup(<ActionGroup title="Influence" available={2} availableLabel="2 available"/>);
         expect(withCount).toContain("vq-disclosure--available");

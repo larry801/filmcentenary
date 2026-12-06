@@ -2336,6 +2336,8 @@ const en = {
         },
         shellUi: {
             panelsAria: "Game board sections",
+            sidebarAria: "Orders and intelligence",
+            intelHeading: "Intelligence",
         },
         punct: {
             period: ".",

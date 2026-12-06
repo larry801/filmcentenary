@@ -62,7 +62,11 @@ space card            |
 hand tray             |
 ```
 
-The sidebar and hand tray are permanent there; the dock is hidden.
+The sidebar and hand tray are permanent there; the dock is hidden.  The
+sidebar is one scroll column (360 px, 400 px from 1440 px) so Orders and Intel
+share a single scrollbar instead of nesting two, each pane's heading sticks to
+the top of that column, and the Intel disclosures open without an inner
+scrollbar.
 
 ## Interaction contracts
 
@@ -101,7 +105,7 @@ The hotseat seat strip is a `role="tablist"` named `本地玩家面板` with
 
 | Suite | What it locks |
 |---|---|
-| `boardUsability.test.tsx` | status-first shell, turn framing, off-turn `vq-waiting`, ActionGroup badge |
+| `boardUsability.test.tsx` | status-first shell, turn framing, off-turn `vq-waiting`, ActionGroup badge, named sidebar and intel heading |
 | `board.test.tsx` | panels, VP tables, event targets, card text, tutorial headings |
 | `boardPanels.test.tsx` | log filters and space links |
 | `board.i18n.test.tsx` | English chrome carries no CJK |

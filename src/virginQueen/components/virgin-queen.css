@@ -453,12 +453,32 @@
         gap: var(--vq-space-2);
     }
     .vq-map-panel { grid-column: 1; grid-row: 1; border: 1px solid var(--vq-rule-2); border-radius: var(--vq-radius); overflow: hidden; }
-    .vq-sidebar { grid-column: 2; grid-row: 1 / 3; border: 1px solid var(--vq-rule-2); border-radius: var(--vq-radius); overflow: hidden; }
-    .vq-sidebar .vq-actions { flex: 1; }
-    .vq-sidebar .vq-intel { flex: 0 1 auto; }
+    /* One scroll column on the right: Orders and Intel share the sidebar's
+       scrollbar instead of each keeping a nested one, and each panel heading
+       stays pinned while its own section scrolls past. */
+    .vq-sidebar { grid-column: 2; grid-row: 1 / 3; border: 1px solid var(--vq-rule-2); border-radius: var(--vq-radius); overflow: auto; scrollbar-width: thin; }
+    .vq-sidebar .vq-actions { flex: 0 0 auto; overflow: visible; }
+    .vq-sidebar .vq-intel { flex: 0 0 auto; overflow: visible; }
+    .vq-sidebar .vq-panel-heading {
+        position: sticky; top: 0; z-index: 2;
+        margin: 0 calc(-1 * var(--vq-space-4)) var(--vq-space-1);
+        padding: var(--vq-space-2) var(--vq-space-4);
+        border-bottom: 1px solid var(--vq-rule);
+        background: var(--vq-paper);
+    }
+    .vq-intel .vq-disclosure-content { max-height: none; overflow: visible; }
+    /* The log was a 260 px scroller inside the pane's scroller; on desktop the
+       sidebar's own scrollbar does that job, so the list runs its full page. */
+    .vq-sidebar .vq-log-list { max-height: none; overflow: visible; }
     .vq-hand { grid-column: 1; grid-row: 2; border: 1px solid var(--vq-rule-2); border-radius: var(--vq-radius); }
     .vq-mobile-tabs { display: none; }
     .vq-step-banner { border: 1px solid var(--vq-rule-2); border-radius: var(--vq-radius); }
+}
+
+/* Wide screens: give the sidebar room for the VP tables without squeezing
+   the map, which keeps its aspect ratio. */
+@media (min-width: 1440px) {
+    .vq-workspace { grid-template-columns: minmax(0, 1fr) 400px; }
 }
 
 /* Whose turn: frame the work area in the acting power's colour. */
