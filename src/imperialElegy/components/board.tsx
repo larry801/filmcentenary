@@ -35,6 +35,12 @@ export interface IEBoardProps {
    * visible without opening the inspector.
    */
   expandHand?: boolean;
+  /**
+   * The published plugin data (boardgame.io spreads the filtered state, so a
+   * client sees `{ieUndo: {data: {available}}}`).  Read only to offer the
+   * one-step undo; the snapshot itself never leaves the authoritative side.
+   */
+  plugins?: {[name: string]: {data?: unknown}};
 }
 
 /** The full board for the seat that is in front of the reader. */

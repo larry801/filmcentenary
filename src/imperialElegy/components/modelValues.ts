@@ -47,6 +47,8 @@ export interface ModelDeps {
   hotseat?: boolean;
   /** Rule 34 seat hand-over is offered; the solo page sets this false. */
   allowSeatHandover?: boolean;
+  /** Published plugin data (the local shells' `ieUndo` availability flag). */
+  plugins?: {[name: string]: {data?: unknown}};
   /** Test seam: overrides for context values a stubbed React cannot provide. */
   injectedUi?: InjectedUi;
 }
@@ -162,6 +164,8 @@ export interface ModelValues {
   passBlocked: boolean;
   passBlockedTitle: string;
   hasPhaseButtons: boolean;
+  /** A one-step undo is offered (local shells only) and this seat owns it. */
+  canUndo: boolean;
   phaseActions: PhaseAction[];
   nationalActionPhase: boolean;
   auRightsEligible: string[];
@@ -314,6 +318,15 @@ export interface ModelValues {
   gwTransferToValue: string;
   gwTransferAmountValue: number;
   canGwTransfer: boolean;
+  /** 25.7: the viewer's alliance, if they may still submit an order this turn. */
+  gwOrderSide: "te" | "ta" | null;
+  /** The draft permutation, defaulted to the alliance's living seat order. */
+  gwOrderDraftValue: Power[];
+  canGwOrder: boolean;
+  /** 26.2: the US major's transfer recipients (the US side's powers). */
+  gwUsTransferTargets: Power[];
+  gwUsTransferToValue: string;
+  canGwUsTransfer: boolean;
   gwJointNavalAllies: Power[];
   gwJointNavalUnitIds: (ally: Power) => string[];
   gwCardId: string;
@@ -419,6 +432,10 @@ export interface ModelValues {
   setGwTransferTo: (s: string) => void;
   gwTransferAmount: number;
   setGwTransferAmount: (n: number) => void;
+  gwOrderDraft: Power[];
+  setGwOrderDraft: (order: Power[]) => void;
+  gwUsTransferTo: string;
+  setGwUsTransferTo: (s: string) => void;
   dockCollapsed: boolean;
   setDockCollapsed: SetState<boolean>;
   /** True below 768 px; the shell renders the phone bottom sheet. */

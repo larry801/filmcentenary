@@ -1019,7 +1019,14 @@ on 2026-11-24: every named blocker is live and pinned.
 ## Information security (playerView)
 
 - `game.ts#playerView` calls `engine/privacy.ts#redactForView`; secret moves are
-  `redact: true`, and undo is disabled. **Implemented.**
+  `redact: true`. Framework undo is disabled (`disableUndo: true`). **Implemented.**
+- The local hotseat and solo shells add a one-step undo through
+  `engine/undo.ts` (`withUndo`); the online definition is untouched. The
+  pre-move snapshot lives in the `ieUndo` plugin's state, never in `G`, so
+  `redactForView` cannot leak it; every client's filtered plugin data is only
+  `{available: boolean}`, true for the seat that owns the point. The undo
+  restores `G`, the core ctx (phase, turn, active players) and the PRNG, and
+  skips bot seats' moves, so a solo undo rewinds past the bots' reply.
 - Each seat sees only its own hand, goals, goal deck, GW card and per-power
   flags. Opponents’ private zones are emptied and replaced by `handCounts` /
   `goalCounts`; deck, discard and removed order become public counts.
@@ -1591,14 +1598,16 @@ on 2026-11-24: every named blocker is live and pinned.
   player entering the GW at 0 stability +1.  Follow-up closures: **15.2.3's
   multi-army GW deploy**, **28.1.5's trench-battle port naval movement** and
   **26.2's US planning transfer** (`transferGwMajorBudget` /
-  `gwUsTransferBudget`; the panel control for the US side is still pending).
-  `greatWarFlow.test.ts` and `trenchBattleSpace.test.ts` pin the closures.
+  `gwUsTransferBudget`).  `greatWarFlow.test.ts` and
+  `trenchBattleSpace.test.ts` pin the closures.
   **25.7 is live** as a GW-turn-0 planning choice (`chooseGwOrder` /
   `setGwOrderChoice` / `rebuildGwOrder`, `gwOrderChoice.test.ts`); an alliance
-  that never submits keeps seat order.  Remaining deterministic fallbacks:
-  25.5's NG top-up, 25.6's track boosts and 25.6.1's UK EC placement; the 25.7
-  order selector and 26.2 US transfer control are not yet in the planning
-  panel (engine moves only).
+  that never submits keeps seat order.  Both the **25.7 order selector** and
+  the **26.2 US transfer control** are now in the GW planning panel (the
+  order's up/down draft submits one permutation; the US row appears for a
+  player on the US's side, `gwControls.test.tsx`).  Remaining deterministic
+  fallbacks: 25.5's NG top-up, 25.6's track boosts and 25.6.1's UK EC
+  placement.
 
 ## 33 National characteristics
 
@@ -1622,7 +1631,11 @@ Summary:
   +1 DRM; India card/DRM; Crown Jewel; pass/save at two; Indian armies limited
   by colonial manpower at build and auto-displaced to Bengal/India at end of
   turn/war; Indian Fort placement/exemption; **India independence** (33.2.2
-  displacement/fort/army removal/1-army cap); **Rapid Deployment**; **Join Your
+  displacement/fort/army removal/1-army cap); the **March 2026 errata clause**
+  — an enemy occupation of India *or* Bengal flips the marker unstable, both
+  occupied grants independence at once (`engine/effects.ts#settleIndiaOccupation`,
+  applied by the `recordOccupation` wrapper, the `finishBattle` tail and the
+  impulse upkeep; `indiaOccupation.test.ts`) — **Rapid Deployment**; **Join Your
   Country’s Army!**; **Maintaining the Status Quo** and the **CW army**; treaty/
   event marker writes into independent India are rejected; **13.4.1/13.4.2**
   minor abandonment/Seeking Aid are live.

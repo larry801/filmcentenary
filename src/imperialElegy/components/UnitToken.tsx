@@ -14,6 +14,7 @@
 import type {JSX} from "react";
 import type {Power, UnitKind} from "../types";
 import {bi} from "./boardHelpers";
+import {AU_NAMES} from "./seatNames";
 import {tokenKindOf} from "./stackSummary";
 
 export interface UnitTokenProps {
@@ -26,6 +27,8 @@ export interface UnitTokenProps {
   testId?: string;
   /** True when a popover or label already names the counter; hides it from AT. */
   decorative?: boolean;
+  /** A047: whether AU is the Dual Monarchy, for the counter's spoken name. */
+  auFormed?: boolean;
 }
 
 /** The 20-unit design box every counter is drawn in. */
@@ -44,12 +47,12 @@ const kindLong = (locale: "en" | "zh_CN", kind: UnitKind): string => {
   }
 };
 
-const powerName = (locale: "en" | "zh_CN", power: Power): string => {
+const powerName = (locale: "en" | "zh_CN", power: Power, auFormed: boolean): string => {
   switch (power) {
     case "GE": return bi(locale, "Germany", "德国");
     case "UK": return bi(locale, "Britain", "英国");
     case "FR": return bi(locale, "France", "法国");
-    case "AU": return bi(locale, "Austria-Hungary", "奥匈");
+    case "AU": return (auFormed ? AU_NAMES.formed : AU_NAMES.empire)[locale === "en" ? "en" : "zh_CN"];
     case "RU": return bi(locale, "Russia", "俄国");
     case "OT": return bi(locale, "Ottoman Empire", "奥斯曼");
     default: return power;
@@ -72,11 +75,11 @@ const ReductionBand = ({r}: {r: number}) => (
     x2={CENTRE + r * 0.9} y2={CENTRE - r * 0.9} strokeWidth={1.1} vectorEffect="non-scaling-stroke"/>
 );
 
-export const UnitToken = ({kind, power, reduced, size, locale, testId, decorative = false}: UnitTokenProps): JSX.Element => {
+export const UnitToken = ({kind, power, reduced, size, locale, testId, decorative = false, auFormed = true}: UnitTokenProps): JSX.Element => {
   // The shape comes from `tokenKindOf` so the map and the token never disagree
   // about which counter is a square and which is a hull.
   const shape = tokenKindOf(kind);
-  const label = `${powerName(locale, power)} ${kindLong(locale, kind)}${reduced ? bi(locale, " · reduced", " · 受损") : ""}`;
+  const label = `${powerName(locale, power, auFormed)} ${kindLong(locale, kind)}${reduced ? bi(locale, " · reduced", " · 受损") : ""}`;
   const common = {
     className: `ie-unit-token ie-unit-token-${shape} ie-power-pip-${power.toLowerCase()}${reduced ? " is-reduced" : ""}`,
     width: size,

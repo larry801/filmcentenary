@@ -37,7 +37,7 @@ const pick = <K extends keyof ModelValues>(values: ModelValues, keys: readonly K
 const CORE_KEYS = [
   "G", "ctx", "moves", "playerID", "hotseat", "t", "locale", "actualLocale", "decade", "viewer", "me",
   "phase", "active", "isActive", "eliminated", "botSeats", "isBotViewer", "canHandOverSeat", "setSeatBot", "pending", "war", "gw",
-  "battle", "hasPhaseButtons", "phaseActions", "canDecide", "canAct", "canActionCard", "cpBudget",
+  "battle", "hasPhaseButtons", "canUndo", "phaseActions", "canDecide", "canAct", "canActionCard", "cpBudget",
   "mapLegalTargets",
   "canSpend", "dockVisible", "dockSummary", "dockNextSteps", "dockCollapsed", "setDockCollapsed", "isCurrentSeat",
   "isPhone", "mobileTab", "setMobileTab", "trayOpen", "setTrayOpen", "trayExpanded", "setTrayExpanded",
@@ -132,6 +132,8 @@ const WAR_KEYS = [
   "gwSlotLabel", "italyShowing", "italyBox", "italyBoxLabel", "italyHow", "gwTransferToValue",
   "setGwTransferTo", "gwTransferAmountValue", "gwTransferAmount", "setGwTransferAmount",
   "canGwTransfer", "gwSideAllies", "canGwReveal", "canGwDraft", "canGwDeployHere", "forcedGwCard",
+  "gwOrderSide", "gwOrderDraftValue", "setGwOrderDraft", "canGwOrder",
+  "gwUsTransferTargets", "gwUsTransferToValue", "setGwUsTransferTo", "canGwUsTransfer",
   "minorMarkerRows", "onSelect", "trenchRows", "onOpenReference",
   "canActionCard", "cpBudget", "confirmActions", "declarationWaiting", "homeCardTitle",
 ] as const;

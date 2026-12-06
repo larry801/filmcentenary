@@ -10,6 +10,7 @@
 import React from "react";
 import type {Power, UnitKind} from "../types";
 import {bi} from "./boardHelpers";
+import {AU_NAMES} from "./seatNames";
 import type {StackEntry} from "./stackSummary";
 
 export interface StackPopoverProps {
@@ -18,6 +19,8 @@ export interface StackPopoverProps {
   open: boolean;
   onClose: () => void;
   testId?: string;
+  /** A047: whether AU is the Dual Monarchy at this point of the match. */
+  auFormed?: boolean;
 }
 
 /** Counter name, in the order the popover lists them. */
@@ -33,19 +36,19 @@ const kindName = (locale: "en" | "zh_CN", kind: UnitKind): string => {
   }
 };
 
-const powerName = (locale: "en" | "zh_CN", power: Power): string => {
+const powerName = (locale: "en" | "zh_CN", power: Power, auFormed: boolean): string => {
   switch (power) {
     case "GE": return bi(locale, "Germany", "德国");
     case "UK": return bi(locale, "Britain", "英国");
     case "FR": return bi(locale, "France", "法国");
-    case "AU": return bi(locale, "Austria-Hungary", "奥匈");
+    case "AU": return (auFormed ? AU_NAMES.formed : AU_NAMES.empire)[locale === "en" ? "en" : "zh_CN"];
     case "RU": return bi(locale, "Russia", "俄国");
     case "OT": return bi(locale, "Ottoman Empire", "奥斯曼");
     default: return power;
   }
 };
 
-export const StackPopover = ({entries, locale, open, onClose, testId}: StackPopoverProps): React.JSX.Element | null => {
+export const StackPopover = ({entries, locale, open, onClose, testId, auFormed = true}: StackPopoverProps): React.JSX.Element | null => {
   const closeRef = React.useRef<HTMLButtonElement | null>(null);
   const latestClose = React.useRef(onClose);
   latestClose.current = onClose;
@@ -93,7 +96,7 @@ export const StackPopover = ({entries, locale, open, onClose, testId}: StackPopo
               data-testid={testId === undefined ? undefined : `${testId}-row-${entry.power}-${entry.kind}`}>
               <i className={`ie-stack-popover-pip ie-power-pip-${entry.power.toLowerCase()}`} aria-hidden="true"/>
               <span className="ie-stack-popover-kind">{kindName(locale, entry.kind)}</span>
-              <span className="ie-stack-popover-power">{powerName(locale, entry.power)}</span>
+              <span className="ie-stack-popover-power">{powerName(locale, entry.power, auFormed)}</span>
               <span className="ie-stack-popover-count">×{entry.count}</span>
               {entry.reduced && (
                 <span className="ie-stack-popover-reduced">{bi(locale, "reduced", "受损")}</span>

@@ -10,6 +10,7 @@
  */
 import type {ImperialElegyState, Power} from "../types";
 import type {ScenarioId} from "../constant/scenarios";
+import {auDualMonarchyFormed} from "../engine/characteristics";
 import type {IELocale, IEStrings} from "./i18n";
 
 export interface AuNames {
@@ -23,16 +24,11 @@ export const AU_NAMES: AuNames = {
   empire: {en: "Austrian Empire", zh_CN: "奥地利帝国"},
 };
 
-/** True once A047 (or a later decade) has made the Dual Monarchy historical fact. */
-export const auFormedForState = (G: ImperialElegyState): boolean => {
-  const p = G.persistent as Record<string, unknown> | undefined;
-  if (p?.dualMonarchyPlayed === true || p?.dualMonarchy === true) return true;
-  if (G.powers?.AU?.citizenship?.includes("Hungarians") === true) return true;
-  if (G.gw) return true;
-  // 1850s/1860s are before the 1867 Compromise; every later printed decade is
-  // after it, so a campaign that has advanced has formed the Dual Monarchy.
-  return typeof G.decade === "string" && G.decade >= "1870s";
-};
+/**
+ * True once A047 (or a later decade) has made the Dual Monarchy historical
+ * fact.  One predicate for the UI and the Metternich log line.
+ */
+export const auFormedForState = (G: ImperialElegyState): boolean => auDualMonarchyFormed(G);
 
 /**
  * The scenario a setup screen is about to deal, for the same question.

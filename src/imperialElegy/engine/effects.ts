@@ -611,6 +611,48 @@ export const applyIndiaIndependence = (G: ImperialElegyState): boolean => {
 };
 
 /**
+ * 33.2.2 errata (March 2026): "the marker is also flipped to its unstable side
+ * if either India or Bengal are occupied by enemy forces during wartime,
+ * including the GW."
+ *
+ * The question is enemy *troops* in the space, so this reads land units, not
+ * the 15.3 `occupiedBy` marker: a UK-controlled space suppresses the marker
+ * while a battle rages in it, and a stale marker can outlive the troops that
+ * set it.  Rebels are not "enemy forces" — Sepoy Mutiny flips the marker on
+ * its own, and a Sepoy combined with an enemy in Bengal must not read as two
+ * occupied spaces.
+ */
+const indiaEnemyOccupied = (G: ImperialElegyState, space: SpaceId): boolean => {
+  const state = G.spaces[space];
+  if (!state) return false;
+  return landUnitsIn(G, space).some((unit) =>
+    !String(unit.owner).startsWith("REBEL:") &&
+    hostileOwner(G, "UK", unit.owner, space),
+  );
+};
+
+/**
+ * Apply the 33.2.2 errata settlement.  Returns true when it changed G.
+ *
+ * Idempotent and non-stabilising: lifting an occupation leaves the marker
+ * unstable (only the prep-phase discard, 10.4, turns it stable again).
+ */
+export const settleIndiaOccupation = (G: ImperialElegyState): boolean => {
+  const uk = G.powers?.UK;
+  if (!uk || uk.eliminated === true || uk.indiaIndependent === true) return false;
+  if (G.war === null && G.gw?.active !== true) return false;
+  const occupied = (["india", "bengal"] as SpaceId[]).filter((space) => indiaEnemyOccupied(G, space));
+  if (occupied.length === 0) return false;
+  // "if both spaces are occupied India immediately gains independence", even
+  // while the marker still reads stable.
+  if (occupied.length === 2) return applyIndiaIndependence(G);
+  if (uk.indiaStable === false) return false;
+  uk.indiaStable = false;
+  log(G, undefined, "indiaOccupationUnstable", {space: occupied[0]});
+  return true;
+};
+
+/**
  * 33.2 Rapid Deployment: grant the UK one free naval movement action for
  * entering `scope` (a limited war or the Great War).  The grant is refreshed
  * for each new limited war and only once per Great War; `spent` is set by the

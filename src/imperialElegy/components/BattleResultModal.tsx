@@ -13,7 +13,8 @@ import type {BattleLossRecord, BattleReport} from "../types";
 import {spaceLabel} from "../constant/spaces";
 import {unitKindLabel} from "../engine/unitKind";
 import {Modal} from "./Modal";
-import {bi} from "./boardHelpers";
+import {bi, isPowerKey} from "./boardHelpers";
+import {seatPowerName} from "./seatNames";
 import {ieT} from "./i18n";
 import {BattleDrmList} from "./BattleDrmList";
 
@@ -22,6 +23,8 @@ export interface BattleResultModalProps {
   open: boolean;
   locale: "en" | "zh_CN";
   t: ReturnType<typeof ieT>;
+  /** A047: whether AU is the Dual Monarchy (names the A047-era report). */
+  auFormed?: boolean;
   onClose: () => void;
 }
 
@@ -94,10 +97,11 @@ const BattleSide = ({side, report, locale, t}: {
   );
 };
 
-const BattleResultBody = ({report, locale, t}: {
+const BattleResultBody = ({report, locale, t, auFormed}: {
   report: BattleReport;
   locale: "en" | "zh_CN";
   t: ReturnType<typeof ieT>;
+  auFormed: boolean;
 }) => {
   const kind = report.kind === "naval"
     ? bi(locale, "Naval battle", "海战")
@@ -105,7 +109,11 @@ const BattleResultBody = ({report, locale, t}: {
   const winner = report.winner === "attacker"
     ? report.attacker
     : report.defenderNonPlayer ?? report.defender;
-  const winnerLabel = (t.seats as Record<string, string>)[winner] ?? String(winner);
+  const seatName = (power: string): string =>
+    isPowerKey(power)
+      ? seatPowerName(t, power, locale, auFormed)
+      : (t.seats as Record<string, string>)[power] ?? power;
+  const winnerLabel = seatName(winner);
   const hasDice = report.attackerRoll !== undefined || report.defenderRoll !== undefined;
   const notes: string[] = [];
   if (report.mines > 0) notes.push(`${bi(locale, "Mine hits", "水雷命中")}: ${report.mines}`);
@@ -119,7 +127,7 @@ const BattleResultBody = ({report, locale, t}: {
           {kind} · {spaceLabel(report.from, locale)} → {spaceLabel(report.to, locale)}
         </div>
         <div className="ie-battle-result-matchup">
-          {t.seats[report.attacker]} vs {(t.seats as Record<string, string>)[report.defenderNonPlayer ?? report.defender] ?? String(report.defenderNonPlayer ?? report.defender)}
+          {seatName(report.attacker)} vs {seatName(report.defenderNonPlayer ?? report.defender)}
         </div>
         <div className="ie-battle-result-winner" data-testid="ie-battle-result-winner">
           {bi(locale, "Winner", "胜方")}: {winnerLabel}
@@ -181,7 +189,7 @@ const BattleResultBody = ({report, locale, t}: {
   );
 };
 
-export const BattleResultModal = ({report, open, locale, t, onClose}: BattleResultModalProps) => (
+export const BattleResultModal = ({report, open, locale, t, auFormed = true, onClose}: BattleResultModalProps) => (
   <Modal
     open={open && report !== null}
     // A result is a report, not a required choice: it can be dismissed.
@@ -199,6 +207,6 @@ export const BattleResultModal = ({report, open, locale, t, onClose}: BattleResu
       </button>
     )}
   >
-    {report !== null && <BattleResultBody report={report} locale={locale} t={t}/>}
+    {report !== null && <BattleResultBody report={report} locale={locale} t={t} auFormed={auFormed}/>}
   </Modal>
 );

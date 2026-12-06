@@ -34,7 +34,9 @@ import {
 } from "../engine/negotiation";
 import {cardDisplayName} from "./cardDisplay";
 import {bi} from "./boardHelpers";
+import {ieStringsFor} from "./i18n";
 import {RuleLink} from "./RuleRef";
+import {auFormedForState, seatPowerName} from "./seatNames";
 import type {OrdersSlice} from "./boardSlices";
 
 export interface DiplomacyPanelProps extends Pick<
@@ -52,12 +54,9 @@ export interface DiplomacyPanelProps extends Pick<
   onOpenHomeChoice?: () => void;
 }
 
-const powerName = (locale: "en" | "zh_CN"): ((power: Power) => string) => {
-  const t = locale === "zh_CN"
-    ? {GE: "德国", UK: "英国", FR: "法国", AU: "奥匈", RU: "俄国", OT: "奥斯曼"}
-    : {GE: "Germany", UK: "United Kingdom", FR: "France", AU: "Austria-Hungary", RU: "Russia", OT: "Ottoman Empire"};
-  return (power) => t[power];
-};
+/** Seat names through the shared AU-aware helper (A047 renames Austria). */
+const powerName = (locale: "en" | "zh_CN", auFormed: boolean): ((power: Power) => string) =>
+  (power) => seatPowerName(ieStringsFor(locale), power, locale, auFormed);
 
 /** A count, clamped into what one side can actually hold. */
 const clampCount = (value: number, max: number): number =>
@@ -70,7 +69,7 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
     dealTarget, setDealTarget, dealGive, setDealGive, dealTake, setDealTake, dealPromises, setDealPromises,
     handCounts, homeChoice, onOpenHomeChoice,
   } = props;
-  const name = powerName(locale);
+  const name = powerName(locale, auFormedForState(G));
 
   if (viewer === null) return null;
   // 9.1: negotiation is the phase's first segment and the home-card step is
