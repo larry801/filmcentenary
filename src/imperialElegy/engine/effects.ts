@@ -674,6 +674,57 @@ export const damageUnit = (G: ImperialElegyState, unitId: string, steps = 1): vo
   if (unit.steps <= 0) removeUnit(G, unitId);
 };
 
+/**
+ * 25.6: a National Will EC is attached to (and deploys with) a reserve army in
+ * the holder's box.  When a reserve army leaves the box for the map, any EC
+ * whose `attachedTo` is that army follows it to the same space, so the printed
+ * "deployed with" never strands the corps off the board.
+ *
+ * `movementEndProblem` already refused a deploy that would overstack the
+ * *reserve armies*; the EC is a dependent counter and 5.1.3 attaches it to its
+ * host, so it comes along (the printed clause allows more than one EC per
+ * army).  Called by both deploy paths and the neutral free deploy.
+ */
+export const deployAttachedEliteCorps = (
+  G: ImperialElegyState,
+  power: Power,
+  hostIds: readonly string[],
+  space: SpaceId,
+): string[] => {
+  const hosts = new Set(hostIds);
+  const moved: string[] = [];
+  for (const unit of Object.values(G.units)) {
+    if (unit.owner !== power || unit.kind !== "eliteCorps") continue;
+    if (unit.attachedTo === null || unit.attachedTo === undefined || !hosts.has(unit.attachedTo)) continue;
+    // Only a box EC follows its host; one already on the map (25.6.1's UK
+    // army, a 27.5.3 purchase) stays where it stands.
+    if (unit.space !== null && unit.space !== undefined) continue;
+    // A save written before this rule could hold the EC's id in the box;
+    // dropping it here keeps the counter count from reading a phantom entry.
+    G.powers[power].reserves = G.powers[power].reserves.filter((id) => id !== unit.id);
+    unit.space = space;
+    unit.flags = {...(unit.flags ?? {}), deployedThisImpulse: true};
+    G.spaces[space].units.push(unit.id);
+    moved.push(unit.id);
+  }
+  return moved;
+};
+
+/**
+ * The ids in a power's holding box that a deploy reserves action may place.
+ *
+ * A reserve army is the printed resident, but 25.6's bonus army from a maxed
+ * track boost is also "placed in their reserve armies holding box", so both
+ * kinds deploy.  An EC is deliberately excluded: it is a dependent counter
+ * (5.1.3) that travels with its host (`deployAttachedEliteCorps`) and must
+ * never be a deploy action's own choice.
+ */
+export const deployableReserveIds = (G: ImperialElegyState, power: Power): string[] =>
+  G.powers[power].reserves.filter((id) => {
+    const unit = G.units[id];
+    return Boolean(unit) && unit.owner === power && (unit.kind === "reserveArmy" || unit.kind === "army");
+  });
+
 export const addReserve = (G: ImperialElegyState, power: Power, count: number, steps: 1 | 2 = 2): void => {
   const p = G.powers[power];
   for (let i = 0; i < count; i += 1) {

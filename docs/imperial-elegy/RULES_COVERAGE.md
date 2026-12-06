@@ -81,12 +81,18 @@ the round's MEDIUM batch, driven by the eight audit reports under
   crisis opened by a bare player action names nobody.
 
 **Great War (25/32).**
-- **25.6:** the National Will boosts honour the printed one-per-track cap (the
-  auto-pick cycles stability → industry → manpower), respect each display's
-  printed maximum (the GW majors' 3-stability track, the per-power industry
-  box, the manpower ceiling), and a boost of an already-maxed track grants the
-  **bonus reserve army** ("can exceed players' reserve armies holding box
-  limit"); the UK's armies still wait in `joinYourCountrysArmyPending`.
+- **25.6:** the National Will bands key on the VP total adjusted by the current
+  stability, as 25.5 prints ("score can be modified by their current
+  stability"), without banking the stability VP into `vp` (7.1 applies the
+  penalty at scoring).  The EC is attached to a reserve army in the holding box
+  (UK: an on-map army, 25.6.1) and rides along when that army deploys; it never
+  enters the reserve list on its own.  The boosts honour the printed
+  one-per-track cap (the auto-pick cycles stability → industry → manpower),
+  respect each display's printed maximum (the GW majors' 3-stability track, the
+  per-power industry box, the manpower ceiling), and a boost of an already-maxed
+  track grants the **bonus reserve army** ("can exceed players' reserve armies
+  holding box limit"), which is a deployable box resident; the UK's armies still
+  wait in `joinYourCountrysArmyPending`.
 - **32.1:** "Only the US can have units in the South space, thus the US can
   never be invaded" — land battles, amphibious assaults and naval entries into
   `the-south` are refused for every non-US owner while the GW is active (the
@@ -425,8 +431,10 @@ on 2026-11-24: every named blocker is live and pinned.
   are preserved, and an alliance that never submits keeps its 4.3 seat order
   (`startGwManeuver` reveals the result).  The `chooseGwOrder` move is
   registered; the planning panel selector is still pending.  Pinned by
-  `gwOrderChoice.test.ts` (4).  25.5's NG top-up, 25.6's track boosts and
-  25.6.1's UK EC placement remain documented deterministic fallbacks.
+  `gwOrderChoice.test.ts` (4).  25.6's EC attachment/deploy-with-host and the
+  stability-aware band are live (`nationalWillEliteCorps.test.ts`); 25.5's NG
+  top-up (keep highest printed VP), 25.6's track-boost order and 25.6.1's army
+  choice remain documented deterministic fallbacks.
 
 **Still open (the exact reasons these sections stay Partial):**
 
@@ -1582,9 +1590,10 @@ on 2026-11-24: every named blocker is live and pinned.
 - **25.7 alternate order**: GE's alliance first, else the UK's (then FR/AU/RU),
   with 25.7.1's bonus chit before the larger alliance's last slot; alt GW 3 now
   starts `UK, FR, OT, RU`.
-- **25.6/25.6.1/25.6.2**: a National Will EC enters the reserve list (UK: attached
-  to an on-map army) instead of becoming an invisible space-less counter, and the
-  pacification markers are cleared at the end of the step.
+- **25.6/25.6.1/25.6.2**: a National Will EC attaches to a reserve army in the
+  holding box (UK: an on-map army) and deploys with that army; it is never a
+  reserve-list entry of its own.  The bands read the VP total adjusted by
+  current stability.  Pacification markers are cleared at the end of the step.
 - **Scenario printed status is live**: a scenario with `italy.unified` writes
   `persistent.italyUnified`; printed minor allies are `allyMarkers`; Poland's
   reserve army is in its 22.5(1) box; the historical tutorial's Rapid Deployment
@@ -1605,9 +1614,10 @@ on 2026-11-24: every named blocker is live and pinned.
   that never submits keeps seat order.  Both the **25.7 order selector** and
   the **26.2 US transfer control** are now in the GW planning panel (the
   order's up/down draft submits one permutation; the US row appears for a
-  player on the US's side, `gwControls.test.tsx`).  Remaining deterministic
-  fallbacks: 25.5's NG top-up, 25.6's track boosts and 25.6.1's UK EC
-  placement.
+  player on the US's side, `gwControls.test.tsx`).  25.6's EC
+  attachment/deploy-with-host and the stability-aware band are live
+  (`nationalWillEliteCorps.test.ts`); remaining deterministic fallbacks are
+  25.5's NG top-up, 25.6's track-boost order and 25.6.1's army choice.
 
 ## 33 National characteristics
 

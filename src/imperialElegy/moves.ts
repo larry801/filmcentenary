@@ -162,7 +162,7 @@ import {planWartimeLandMove, wartimeRailed} from "./engine/wartimeMovement";
 // without an import cycle; re-export them for direct callers and tests.
 export {beginImpulseUpkeep, resolveImpulseLoss} from "./engine/rules";
 import {closeDecision, decision, openDecision, option, powerOfSeat, seatOf} from "./engine/pending";
-import {applyWoiIndependence, finishCard, placeNonPlayerCounter, placeUnit, removeUnit, resolveCard, resolveCardDecision, resolveEffects, spendReserveSteps, addReserve, damageUnit, resolveAllianceStep, resolveItalyAllianceStep, displaceIndianArmies, grantRapidDeployment, displaceUnitsNotFriendlyTo, LOOSE_GRIP_CARD, looseGripRemovalDue, resolveAmericanCivilWarEndPhase} from "./engine/effects";
+import {applyWoiIndependence, finishCard, deployableReserveIds, deployAttachedEliteCorps, placeNonPlayerCounter, placeUnit, removeUnit, resolveCard, resolveCardDecision, resolveEffects, spendReserveSteps, addReserve, damageUnit, resolveAllianceStep, resolveItalyAllianceStep, displaceIndianArmies, grantRapidDeployment, displaceUnitsNotFriendlyTo, LOOSE_GRIP_CARD, looseGripRemovalDue, resolveAmericanCivilWarEndPhase} from "./engine/effects";
 import {POLAND, polishDeploySpace, polishRecruitDecision, polishReserveDeployer, polishReserveIds} from "./engine/poland";
 import {
   allianceResolutionOrder,
@@ -3089,10 +3089,9 @@ export const deployReserves = (
   if (!hasLoc(G, power, space, {landOnly: true})) return INVALID_MOVE;
   const p = G.powers[power];
   const limit = deployReserveLimit(G, power, G.war);
-  const available = p.reserves.filter((id) => {
-    const unit = G.units[id];
-    return Boolean(unit) && unit!.owner === power && unit!.kind === "reserveArmy";
-  });
+  // A box resident is deployable whether it is a reserve army or 25.6's bonus
+  // army; an attached EC follows its host below instead of counting here.
+  const available = deployableReserveIds(G, power);
   const room = stackingLimit(G, space, power) - landUnitsIn(G, space).filter((u) => isArmyKind(u.kind)).length;
   const requested = count === undefined ? limit : Math.floor(count);
   if (!Number.isFinite(requested) || requested < 1 || requested > limit) return INVALID_MOVE;
@@ -3118,6 +3117,10 @@ export const deployReserves = (
     unit.flags = {...(unit.flags ?? {}), deployedThisImpulse: true};
     placed.push(id);
   }
+  // 25.6: an EC in the box is attached to a reserve army and deploys with it.
+  // It is not one of the "reserve armies" the action's allowance names, so it
+  // stays outside `placed` and its count.
+  const attached = deployAttachedEliteCorps(G, power, placed, space);
   if (rapidFree) p.flags.rapidFreeDeployUsed = true;
   if (staffFree) {
     p.flags.superiorStaffWorkUsed = true;
@@ -3127,7 +3130,7 @@ export const deployReserves = (
   // Polish reserve army with the same deploy-reserves action.  It is in
   // addition to the player's own allowance and costs no extra CP.
   const polish = options.polishReserve === false ? null : deployPolishReserve(G, power, space);
-  log(G, power, "deployedReserves", {space, count: placed.length, free, polish: polish !== null});
+  log(G, power, "deployedReserves", {space, count: placed.length, free, polish: polish !== null, attached: attached.length});
   return undefined;
 };
 

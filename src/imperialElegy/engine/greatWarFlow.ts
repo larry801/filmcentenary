@@ -141,7 +141,7 @@ import {
   removeGwCombatCardInFront,
 } from "./combatCards";
 import {applyGwKeyCapture, checkGwVictory, endGreatWar, rebuildGwOrder} from "./greatWar";
-import {grantRapidDeployment, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
+import {deployableReserveIds, deployAttachedEliteCorps, grantRapidDeployment, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
 import {EXHAUSTION_CARD, eliteCorpsCap, markSuperiorStaffWorkGwImpulse} from "./characteristics";
 import {gwExhaustionTurnZero} from "./playability";
 import {
@@ -1956,10 +1956,9 @@ export const performGwManeuver = (
       // minimum of 1 and a maximum of 3)".  27.5 lists the 15.2.3 action
       // unchanged for the GW, so one GW deploy may place the whole allowance.
       const limit = deployReserveLimit(G, power);
-      const available = p.reserves.filter((id) => {
-        const unit = G.units[id];
-        return Boolean(unit) && unit!.owner === power && unit!.kind === "reserveArmy";
-      });
+      // A box resident is deployable whether it is a reserve army or 25.6's
+      // bonus army (both print as "in their reserve armies holding box").
+      const available = deployableReserveIds(G, power);
       const room = Math.max(
         0,
         landStackingLimit(request.space) - landUnitsIn(G, request.space).filter((unit) => isArmyKind(unit.kind)).length,
@@ -1984,7 +1983,7 @@ export const performGwManeuver = (
       }
       for (const unitId of chosen) {
         const unit = G.units[unitId];
-        if (!unit || unit.owner !== power || !p.reserves.includes(unitId)) {
+        if (!unit || unit.owner !== power || !available.includes(unitId)) {
           return fail("noReserve", "That unit is not in this power's reserve box");
         }
       }
@@ -2001,7 +2000,9 @@ export const performGwManeuver = (
         unit.flags = {...(unit.flags ?? {}), deployedThisImpulse: true};
         G.spaces[request.space].units.push(unitId);
       }
-      return finish({to: request.space, unitIds: chosen});
+      // 25.6: an EC attached to one of the deployed reserves comes with it.
+      const attached = deployAttachedEliteCorps(G, power, chosen, request.space);
+      return finish({to: request.space, unitIds: [...chosen, ...attached]});
     }
     case "draft": {
       // 27.5.2: drafted reduced armies "must be placed in controlled home
@@ -3799,7 +3800,9 @@ export const resolveGwNeutralOption = (
       }
       if (!joined) return false;
       if (!neutralDeploySpaces(G, power).includes(optionId)) return false;
-      const reserves = [...G.powers[power].reserves];
+      // 12.15's free redeployment moves "land units"; a 25.6 bonus army in the
+      // box is one, an attached EC travels with its host.
+      const reserves = deployableReserveIds(G, power);
       const count = Math.min(reserves.length, freeDeployAllowance(G, power));
       const placed: string[] = [];
       for (let i = 0; i < count; i += 1) {
@@ -3815,6 +3818,7 @@ export const resolveGwNeutralOption = (
         G.spaces[optionId].units.push(unitId);
         placed.push(unitId);
       }
+      placed.push(...deployAttachedEliteCorps(G, power, placed, optionId));
       entry.usedDeploy = true;
       log(G, power, "gwNeutralDeploy", {space: optionId, units: placed.join(",")});
       G.pending = null;

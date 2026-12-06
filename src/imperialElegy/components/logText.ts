@@ -1788,11 +1788,14 @@ const FORMATTERS: Record<string, Formatter> = {
     const space = spaceName(entry.args?.space, locale);
     const count = num(entry.args?.count);
     const free = entry.args?.free === true;
+    const attached = num(entry.args?.attached);
+    const ecEn = attached > 0 ? ` ${attached} attached Elite Corps deployed with it.` : "";
+    const ecZh = attached > 0 ? `附带 ${attached} 个精锐军一同部署。` : "";
     return withActor(
       entry,
       locale,
-      `deployed ${count} reserve ${count === 1 ? "army" : "armies"} at ${space}${free ? " (free)" : ""}.`,
-      `在${space}部署了 ${count} 个预备军${free ? "（免费）" : ""}。`,
+      `deployed ${count} reserve ${count === 1 ? "army" : "armies"} at ${space}${free ? " (free)" : ""}.${ecEn}`,
+      `在${space}部署了 ${count} 个预备军${free ? "（免费）" : ""}。${ecZh}`,
     );
   },
 
@@ -3639,6 +3642,14 @@ const FORMATTERS: Record<string, Formatter> = {
       locale,
       "already holds every Elite Corps counter, so the National Will Step grants none.",
       "已持有全部精锐军棋子，全国意志阶段不再获得。",
+    ),
+
+  nationalWillEcUnhosted: (entry, locale) =>
+    withActor(
+      entry,
+      locale,
+      "has no reserve army in the holding box and no army on the map, so the National Will Elite Corps has no host (25.6).",
+      "预备军盒中没有预备军、场上也没有军团，全国意志阶段的精锐军无处附着（25.6）。",
     ),
 
   pacificationRemoved: (_entry, locale) =>
