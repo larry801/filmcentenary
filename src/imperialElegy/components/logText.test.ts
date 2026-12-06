@@ -36,6 +36,7 @@ const SAMPLES: Record<string, LogTextEntry> = {
   outbreakStabilityGrant: {key: "outbreakStabilityGrant", power: "RU", args: {}},
   nationalWillEc: {key: "nationalWillEc", power: "UK", args: {space: "london"}},
   nationalWillEcLimited: {key: "nationalWillEcLimited", power: "GE", args: {}},
+  nationalWillEcUnhosted: {key: "nationalWillEcUnhosted", power: "AU", args: {}},
   reserveArmyLimited: {key: "reserveArmyLimited", power: "FR", args: {}},
   pacificationRemoved: {key: "pacificationRemoved", args: {}},
   seatOrder: {key: "seatOrder", args: {order: "GE, UK, FR, AU, RU, OT"}},
@@ -172,7 +173,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   gwCombatCardGifted: {key: "gwCombatCardGifted", power: "GE", args: {to: "AU", card: CARD_ID}},
   minorBuilt: {key: "minorBuilt", power: "GE", args: {minor: "Bavaria", kind: "army", space: "bavaria", steps: 2, cost: 2}},
   minorBuildRejected: {key: "minorBuildRejected", power: "GE", args: {minor: "Bavaria", kind: "army", space: "bavaria", reasons: "The unit must be built in a home space of Bavaria"}},
-  deployedReserves: {key: "deployedReserves", power: "GE", args: {space: "berlin", count: 2, free: false}},
+  deployedReserves: {key: "deployedReserves", power: "GE", args: {space: "berlin", count: 2, free: false, attached: 1}},
   gwManeuverAction: {
     key: "gwManeuverAction",
     power: "GE",

@@ -32,7 +32,7 @@ import {
 } from "./rules";
 import {closeDecision, decision, openDecision, option} from "./pending";
 import {counterRemaining} from "./counters";
-import {scoreGame, scoreGoals} from "./victory";
+import {scoreGame, scoreGoals, stabilityVp} from "./victory";
 import {drawBotGoals} from "./botGoals";
 import {grantRapidDeployment, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
 import {maxIndustryOf, resolveGwNeutralOption, resolveGwWinter, resolveItalyAtOutbreak, redeployItaly} from "./greatWarFlow";
@@ -863,6 +863,38 @@ export const applyGwKeyCapture = (
   return result;
 };
 
+/**
+ * 25.6/25.6.1 host lookup for a National Will EC: the first army counter of
+ * `power` that the rule can name — a reserve army waiting in the holding box,
+ * or a standing army on the map.  Deterministic first-in-box/board order is
+ * the documented fallback for the printed "of their choice".
+ */
+const firstOwnArmy = (
+  G: ImperialElegyState,
+  power: Power,
+  where: {inBox?: boolean; onMap?: boolean},
+): {id: string; space: SpaceId | null} | null => {
+  if (where.inBox === true) {
+    for (const id of G.powers[power].reserves) {
+      const unit = G.units[id];
+      // A reserve army, or 25.6's full-strength bonus reserve army, both sit
+      // in the holding box as its printed residents.
+      if (unit && unit.owner === power && (unit.kind === "reserveArmy" || unit.kind === "army")) {
+        return {id, space: unit.space ?? null};
+      }
+    }
+  }
+  if (where.onMap === true) {
+    for (const [id, unit] of Object.entries(G.units)) {
+      if (unit.owner === power && isArmyKind(unit.kind) && unit.kind !== "rebelArmy"
+        && unit.space !== null && unit.space !== undefined) {
+        return {id, space: unit.space};
+      }
+    }
+  }
+  return null;
+};
+
 /** 25.4: "If a player enters the GW at 0 stability that player immediately gains 1 stability." */
 export const grantOutbreakStability = (G: ImperialElegyState, power: Power): void => {
   if (G.gw?.active !== true) return;
@@ -1087,22 +1119,23 @@ export const outbreakGreatWar = (
     for (const entry of scores[p]) G.powers[p].vp += entry.vp;
     G.powers[p].goals = [];
   }
-  // National will (25.6).
+  // National will (25.6).  25.5 says an NG score "can be modified by their
+  // current stability", and 25.6 keys the bands on the VP total, so the
+  // thresholds read the stability-adjusted total.  7.1: the penalty itself is
+  // only applied at scoring, so this does not bank it into `vp`.
   let ukOutbreakArmies = 0;
   for (const p of POWERS) {
-    const vp = G.powers[p].vp;
+    const vp = G.powers[p].vp + stabilityVp(G, p);
     if (vp >= 3) {
       // 25.6: "ECs gained during this step are attached to (and likewise
       // deployed with) reserve armies in players' reserve armies holding box."
       // 25.6.1: "A UK EC gained during the national will step is attached to an
-      // on-map army of their choice."  A space-less counter is invisible and
-      // undeployable, so the EC joins the reserve list (or, for the UK, the
-      // first on-map army).
-      const army = p === "UK"
-        ? Object.values(G.units).find(
-          (unit) => unit.owner === "UK" && isArmyKind(unit.kind) && unit.space !== null && unit.space !== undefined,
-        )
-        : undefined;
+      // on-map army of their choice."  The EC is a dependent counter: it must
+      // never enter the reserve list (only reserve armies belong there), and
+      // it arrives without a space until its host deploys.
+      const host = p === "UK"
+        ? firstOwnArmy(G, "UK", {onMap: true})
+        : firstOwnArmy(G, p, {inBox: true}) ?? firstOwnArmy(G, p, {onMap: true});
       // 4.2: the gain is still a physical EC counter, and the outbreak is not a
       // clause that exempts it from the pool (25.6 places "ECs", it does not
       // mint them).  A player who already holds its whole EC pool gains nothing
@@ -1110,12 +1143,14 @@ export const outbreakGreatWar = (
       const room = counterRemaining(G, p, "eliteCorps");
       if (room !== null && room <= 0) {
         log(G, p, "nationalWillEcLimited", {});
-      } else {
-        const ec = army !== undefined && army.space !== null && army.space !== undefined
-          ? placeUnit(G, p, "eliteCorps", army.space, 1, {attachedTo: army.id})
-          : placeUnit(G, p, "eliteCorps", null, 1);
-        if (ec.space === null || ec.space === undefined) G.powers[p].reserves.push(ec.id);
+      } else if (host !== null) {
+        const ec = placeUnit(G, p, "eliteCorps", host.space, 1, {attachedTo: host.id});
         log(G, p, "nationalWillEc", {space: ec.space ?? null});
+      } else {
+        // No reserve army in the box and no army on the map: nothing printed
+        // can host the EC, so the counter is not created (a host-less one
+        // would sit invisible in the box forever).
+        log(G, p, "nationalWillEcUnhosted", {});
       }
     }
     // 25.6's EC bands (3/5/7/9 thresholds): three boosts at 9+ VP.  One call
