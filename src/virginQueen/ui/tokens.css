@@ -1,0 +1,79 @@
+/*
+ * Virgin Queen design tokens.
+ *
+ * One source of truth for the parchment palette, type scale, spacing, radii
+ * and motion.  Every colour is a custom property; the stylesheet never carries
+ * a bare hex.  The palette keeps the board's printed look — warm paper, dark
+ * walnut shell, one antique-gold accent — while the structure underneath is
+ * the phone-first one from `ui/ui.css`.
+ */
+:where(.vq-surface) {
+    /* Grounds and paper */
+    --vq-shell: #251e19;
+    --vq-shell-2: #33291f;
+    --vq-shell-3: #4c3b2a;
+    --vq-paper: #f4eddd;
+    --vq-paper-2: #faf3e4;
+    --vq-paper-3: #eadfc6;
+    --vq-paper-hover: #fff8e8;
+
+    /* Ink */
+    --vq-ink: #30291e;
+    --vq-ink-2: #5a4a33;
+    --vq-ink-muted: #71634e;
+    --vq-ink-on-dark: #f6ecd5;
+    --vq-ink-on-dark-muted: #d8c7a6;
+
+    /* Rules and boundaries */
+    --vq-rule: #d6c8ad;
+    --vq-rule-2: #c8b48a;
+    --vq-rule-strong: #846a41;
+
+    /* Accents: one gold for the thing to press, one amber for a decision owed */
+    --vq-accent: #77551f;
+    --vq-accent-strong: #5b4212;
+    --vq-accent-soft: #edcd85;
+    --vq-accent-ink: #fff8e8;
+    --vq-owed: #b45309;
+    --vq-owed-bg: #f5d9a8;
+    --vq-owed-ink: #4a2107;
+    --vq-ok: #3d6549;
+    --vq-danger: #9c3028;
+
+    /* Map and markers */
+    --vq-sea: #b8d0cb;
+    --vq-legal: #1f7a4d;
+    --vq-focus: #aa6d16;
+
+    /* Type */
+    --vq-font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --vq-font-display: Georgia, "Noto Serif SC", "Songti SC", serif;
+    --vq-text-xs: 11px;
+    --vq-text-sm: 12px;
+    --vq-text-md: 13px;
+    --vq-text-lg: 15px;
+    --vq-text-xl: 18px;
+
+    /* Space and shape */
+    --vq-space-1: 4px;
+    --vq-space-2: 6px;
+    --vq-space-3: 8px;
+    --vq-space-4: 12px;
+    --vq-space-5: 16px;
+    --vq-radius-sm: 4px;
+    --vq-radius: 6px;
+    --vq-radius-lg: 12px;
+    --vq-tap: 44px;
+
+    /* Layers */
+    --vq-shadow-2: 0 2px 8px #30291e22;
+    --vq-shadow-3: 0 8px 24px #211b1633;
+
+    /* Shell heights, overridden by the hotseat toolbar measurement */
+    --vq-appbar-height: 48px;
+    --vq-shell-height: 0px;
+    --vq-status-height: 44px;
+    --vq-hand-height: 44px;
+    --vq-dock-height: 44px;
+    --vq-turn-color: var(--vq-accent);
+}

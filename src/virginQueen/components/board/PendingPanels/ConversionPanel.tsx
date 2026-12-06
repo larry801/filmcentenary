@@ -1,12 +1,10 @@
 import React from "react";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import Button from "@mui/material/Button";
 import i18n from "../../../../constant/i18n";
 import {powerName} from "../../../constant/general";
 import {ownerOf} from "../../../ownership";
 import {vqLocaleNow} from "../helpers";
 import {PendingPanelProps} from "./types";
+import {VqButton, VqText, VqStack} from "../../../ui";
 
 /**
  * Rule 18.5 step 4: after the conversion dice are rolled the power may cancel
@@ -26,21 +24,21 @@ export const PendingConversionPanel = ({G, moves, playerID, ctx}: PendingPanelPr
         (playerID === ctx.currentPlayer || ctx.activePlayers?.[playerID] !== undefined);
     const canChoose = isOwner || isActiveSeat;
     const sixes = pending.dice.map((die, index) => ({die, index})).filter((entry) => entry.die === 6);
-    return <Stack spacing={1}>
-        <Typography>{t.title} · {powerName(pending.power, locale)}</Typography>
-        <Typography variant="body2">{t.rolls}: [{pending.dice.join(", ")}]</Typography>
+    return <VqStack>
+        <VqText variant="body">{t.title} · {powerName(pending.power, locale)}</VqText>
+        <VqText variant="body">{t.rolls}: [{pending.dice.join(", ")}]</VqText>
         {canChoose ? <>
-            <Typography variant="body2">{t.hint}</Typography>
-            {!isOwner && <Typography variant="caption" color="text.secondary">{t.proxy}</Typography>}
-            <Stack direction="row" spacing={0.5} sx={{flexWrap: "wrap"}}>
-                <Button variant="outlined" onClick={() => moves.chooseConversionNullify({downgrade: "none"})}>
+            <VqText variant="body">{t.hint}</VqText>
+            {!isOwner && <VqText variant="caption" muted>{t.proxy}</VqText>}
+            <VqStack direction="row" spacing="sm" wrap>
+                <VqButton onClick={() => moves.chooseConversionNullify({downgrade: "none"})}>
                     {t.keep}
-                </Button>
-                {sixes.map((entry) => <Button key={entry.index} variant="contained"
+                </VqButton>
+                {sixes.map((entry) => <VqButton variant="primary" key={entry.index}
                     onClick={() => moves.chooseConversionNullify({downgrade: entry.index})}>
                     {t.downgrade} #{entry.index + 1}
-                </Button>)}
-            </Stack>
-        </> : <Typography variant="body2">{t.waiting}</Typography>}
-    </Stack>;
+                </VqButton>)}
+            </VqStack>
+        </> : <VqText variant="body">{t.waiting}</VqText>}
+    </VqStack>;
 };

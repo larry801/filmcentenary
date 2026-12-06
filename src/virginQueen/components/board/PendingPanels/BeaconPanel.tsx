@@ -1,11 +1,9 @@
 import React from "react";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import Button from "@mui/material/Button";
 import i18n from "../../../../constant/i18n";
 import {powerName, VQGame} from "../../../constant/general";
 import {spaceName} from "../../../mapData";
 import {ownerOf} from "../../../ownership";
+import {VqButton, VqText, VqStack} from "../../../ui";
 
 export interface PendingPanelProps {
     G: VQGame;
@@ -18,15 +16,15 @@ export const PendingBeaconPanel = ({G, moves, playerID}: PendingPanelProps) => {
     i18n.use();
     const vqLocale = (i18n.getLocaleName() === "en" ? "en" : "zh_CN") as "en" | "zh_CN";
     if (G.pendingBeacon === undefined) return null;
-    return <Stack spacing={1}>
-        <Typography>{i18n.chain.vq.beacon.title} · {powerName(G.pendingBeacon.defender, vqLocale)} {i18n.chain.vq.beacon.intercepting} {spaceName(G.pendingBeacon.from, vqLocale)}{i18n.chain.vq.punct.comma}{i18n.chain.vq.beacon.canPlay}</Typography>
+    return <VqStack>
+        <VqText variant="body">{i18n.chain.vq.beacon.title} · {powerName(G.pendingBeacon.defender, vqLocale)} {i18n.chain.vq.beacon.intercepting} {spaceName(G.pendingBeacon.from, vqLocale)}{i18n.chain.vq.punct.comma}{i18n.chain.vq.beacon.canPlay}</VqText>
         {ownerOf(G, G.pendingBeacon.defender) === playerID && <>
-            <Typography variant="body2">{i18n.chain.vq.beacon.autoSuccess}</Typography>
-            <Stack direction="row" spacing={0.5}>
-                <Button variant="contained" disabled={!G.powers[G.pendingBeacon.defender].cards.includes("vq-014")}
-                    onClick={() => moves.respondBeaconFires({choice: "play"})}>{i18n.chain.vq.beacon.play}</Button>
-                <Button variant="outlined" onClick={() => moves.respondBeaconFires({choice: "decline"})}>{i18n.chain.vq.beacon.decline}</Button>
-            </Stack>
+            <VqText variant="body">{i18n.chain.vq.beacon.autoSuccess}</VqText>
+            <VqStack direction="row" spacing="sm">
+                <VqButton variant="primary" disabled={!G.powers[G.pendingBeacon.defender].cards.includes("vq-014")}
+                    onClick={() => moves.respondBeaconFires({choice: "play"})}>{i18n.chain.vq.beacon.play}</VqButton>
+                <VqButton onClick={() => moves.respondBeaconFires({choice: "decline"})}>{i18n.chain.vq.beacon.decline}</VqButton>
+            </VqStack>
         </>}
-    </Stack>;
+    </VqStack>;
 };

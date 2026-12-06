@@ -1,15 +1,10 @@
 import React from "react";
-import Button from "@mui/material/Button";
-import FormControl from "@mui/material/FormControl";
-import InputLabel from "@mui/material/InputLabel";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import i18n from "../../../../constant/i18n";
 import {powerName, VQGame} from "../../../constant/general";
 import {ownerOf} from "../../../ownership";
 import {polishElectionBidOptions, type PolishElectionPower} from "../../../polishElection";
+import {VqButton, VqText, VqStack} from "../../../ui";
+import {FormControl, InputLabel, MenuItem, Select} from "../../../ui";
 
 export interface PendingPolishElectionPanelProps {
     G: VQGame;
@@ -36,23 +31,23 @@ export const PendingPolishElectionPanel = ({G, playerID, onBid, switchToTab}: Pe
     const vqLocale = (i18n.getLocaleName() === "en" ? "en" : "zh_CN") as "en" | "zh_CN";
     const isBidder = ownerOf(G, bidder) === playerID;
     if (!isBidder) {
-        return <Stack spacing={0.5}>
-            <Typography variant="subtitle2">{i18n.chain.vq.board.polishElectionTitle}</Typography>
-            <Typography variant="body2" color="text.secondary">
+        return <VqStack spacing="sm">
+            <VqText variant="subtitle">{i18n.chain.vq.board.polishElectionTitle}</VqText>
+            <VqText variant="body" muted>
                 {i18n.chain.vq.board.polishElectionWaiting.replace("{power}", powerName(bidder, vqLocale))}
                 {switchToTab !== undefined ? ` ${switchToTab}` : ""}
-            </Typography>
-        </Stack>;
+            </VqText>
+        </VqStack>;
     }
     const options = polishElectionBidOptions(G, bidder, vqLocale);
-    return <Stack spacing={0.75}>
-        <Typography variant="subtitle2">{i18n.chain.vq.board.polishElectionTitle}</Typography>
-        <Typography variant="caption" color="text.secondary">
+    return <VqStack>
+        <VqText variant="subtitle">{i18n.chain.vq.board.polishElectionTitle}</VqText>
+        <VqText variant="caption" muted>
             {i18n.chain.vq.eventTargets.polishBidHint}
-        </Typography>
-        <Typography variant="body2">
+        </VqText>
+        <VqText variant="body">
             {i18n.chain.vq.board.polishElectionCurrent.replace("{power}", powerName(bidder, vqLocale))}
-        </Typography>
+        </VqText>
         <FormControl size="small" fullWidth>
             <InputLabel id="vq-pending-polish-bid">{i18n.chain.vq.eventTargets.polishBid}</InputLabel>
             <Select labelId="vq-pending-polish-bid" label={i18n.chain.vq.eventTargets.polishBid} displayEmpty
@@ -60,8 +55,8 @@ export const PendingPolishElectionPanel = ({G, playerID, onBid, switchToTab}: Pe
                 {options.map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
             </Select>
         </FormControl>
-        <Button variant="contained" size="small" onClick={() => onBid(bid === "" ? "pass" : bid)}>
+        <VqButton variant="primary" small onClick={() => onBid(bid === "" ? "pass" : bid)}>
             {i18n.chain.vq.board.polishElectionSubmit}
-        </Button>
-    </Stack>;
+        </VqButton>
+    </VqStack>;
 };

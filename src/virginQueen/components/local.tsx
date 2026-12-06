@@ -1,14 +1,5 @@
 import React from "react";
 import i18n from "../../constant/i18n";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Tab from "@mui/material/Tab";
-import Tabs from "@mui/material/Tabs";
-import Typography from "@mui/material/Typography";
-import FormControl from "@mui/material/FormControl";
-import InputLabel from "@mui/material/InputLabel";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
 import {Client} from "boardgame.io/react";
 import {Local} from "boardgame.io/multiplayer";
 import {SCENARIO_OPTIONS, scenarioOptionLabel, seatLabels} from "../configuration";
@@ -17,6 +8,8 @@ import {VirginQueenBoard} from "./board";
 import {setupGame} from "../util";
 import {ScenarioID} from "../constant/general";
 import {VQSurface} from "./theme";
+import {VqButton, VqText} from "../ui";
+import {FormControl, InputLabel, MenuItem, Select} from "../ui";
 
 /** Lets a seat's board activate another seat's panel from its waiting hint. */
 const SeatSwitchContext = React.createContext<((seat: number) => void) | undefined>(undefined);
@@ -104,34 +97,36 @@ const LocalVirginQueen = ({initialScenario = "campaign"}: {initialScenario?: Sce
     }, [tab, seatCount]);
     return <VQSurface className="vq-local">
         <div className="vq-local-toolbar" ref={toolbarRef}>
-            <FormControl size="small" sx={{width: {xs: 220, sm: 240}, maxWidth: "100%", flexShrink: 0}}>
+            <FormControl className="vq-scenario-select">
                 <InputLabel id="local-vq-scenario">{e.hotseatScenario}</InputLabel>
                 <Select labelId="local-vq-scenario" label={e.hotseatScenario} value={configurationID}
                         onChange={(ev) => {setConfigurationID(ev.target.value); setTab(0);}}>
                     {configurations.map((entry) => <MenuItem key={entry.id} value={entry.id}>{entry.label}</MenuItem>)}
                 </Select>
             </FormControl>
-            <Tabs className="vq-seat-tabs" value={tab} onChange={(_e, v) => setTab(v)} variant="scrollable" scrollButtons="auto"
-                  aria-label={e.seatPanel}>
-                {configuration.seats.map((label, index) => <Tab key={index} label={`P${index + 1} ${label}`} value={index}
+            <div className="vq-seat-tabs" role="tablist" aria-label={e.seatPanel}>
+                {configuration.seats.map((label, index) => <button key={index} type="button" role="tab"
+                    className="vq-tab" aria-selected={tab === index} tabIndex={tab === index ? 0 : -1}
                     aria-keyshortcuts={String(index + 1)} title={`${e.shortcut}: ${index + 1}`}
-                    ref={(element) => {tabRefs.current[index] = element;}}/>)}
-            </Tabs>
+                    onClick={() => setTab(index)}
+                    ref={(element) => {tabRefs.current[index] = element;}}>{`P${index + 1} ${label}`}</button>)}
+            </div>
             <details className="vq-local-help"><summary>{e.hotseatHelp}</summary><div>
-                <Typography variant="subtitle2">{e.vqHotseat}</Typography>
-                {configurationID === "tutorial-2" && <Typography variant="body2" sx={{my: 1}}>
+                <VqText variant="subtitle">{e.vqHotseat}</VqText>
+                {configurationID === "tutorial-2" && <VqText variant="body" sx={{my: 1}}>
                     {e.tutorial2p}
-                </Typography>}
-                <Typography variant="body2">{e.shortcuts} 1–{seatCount} {e.switchSeat}; [ {e.prev}, ] {e.next} ({e.cycle}). {e.noTrigger}</Typography>
-                {configurationID !== "tutorial-2" && <Button variant="outlined" sx={{mt: 1}}
-                    onClick={() => {setConfigurationID("tutorial-2"); setTab(0);}}>{e.enterTutorial}</Button>}
+                </VqText>}
+                <VqText variant="body">{e.shortcuts} 1–{seatCount} {e.switchSeat}; [ {e.prev}, ] {e.next} ({e.cycle}). {e.noTrigger}</VqText>
+                {configurationID !== "tutorial-2" && <VqButton sx={{mt: 1}}
+                    onClick={() => {setConfigurationID("tutorial-2"); setTab(0);}}>{e.enterTutorial}</VqButton>}
             </div></details>
         </div>
-        {configuration.seats.map((label, index) => <Box key={`${configuration.id}-${index}`} sx={{display: tab === index ? "block" : "none"}}>
+        {configuration.seats.map((label, index) => <div key={`${configuration.id}-${index}`}
+            style={{display: tab === index ? "block" : "none"}}>
             <SeatSwitchContext.Provider value={setTab}>
                 <BoardClient matchID={`${MATCH_ID}-${configuration.id}`} playerID={String(index)} debug={false}/>
             </SeatSwitchContext.Provider>
-        </Box>)}
+        </div>)}
     </VQSurface>;
 };
 

@@ -1,7 +1,4 @@
 import React from "react";
-import IconButton from "@mui/material/IconButton";
-import ExpandLessIcon from "@mui/icons-material/ExpandLess";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import i18n from "../../../constant/i18n";
 import {CONTROLLER_COLORS, powerName, powerShortName} from "../../constant/general";
 import {scenarioName} from "../../scenario";
@@ -56,10 +53,11 @@ export const StatusOverlay = () => {
             {collapsed && <span className="vq-status-summary">
                 {`${i18n.chain.vq.header.turn} ${displayYear}`}{phaseText !== "" ? ` · ${phaseText}` : ""} · <strong>{currentText}</strong>
             </span>}
-            <IconButton size="small" className="vq-status-toggle" aria-label={toggleLabel} title={toggleLabel}
-                        aria-expanded={!collapsed} aria-controls={contentId} onClick={toggle}>
-                {collapsed ? <ExpandMoreIcon fontSize="small"/> : <ExpandLessIcon fontSize="small"/>}
-            </IconButton>
+            <button type="button" className="vq-btn vq-btn--text vq-btn--sm vq-status-toggle"
+                    aria-label={toggleLabel} title={toggleLabel}
+                    aria-expanded={!collapsed} aria-controls={contentId} onClick={toggle}>
+                <span aria-hidden="true">{collapsed ? "▾" : "▴"}</span>
+            </button>
         </div>
         <div className="vq-status-meta" id={contentId} hidden={collapsed}>
             <span>{turnText}</span>

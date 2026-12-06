@@ -1,11 +1,6 @@
 import React from "react";
 import i18n from "../../constant/i18n";
-import IconButton from "@mui/material/IconButton";
-import AddIcon from "@mui/icons-material/Add";
-import RemoveIcon from "@mui/icons-material/Remove";
-import RestartAltIcon from "@mui/icons-material/RestartAlt";
-import MyLocationIcon from "@mui/icons-material/MyLocation";
-import LayersIcon from "@mui/icons-material/Layers";
+import {VqIcon, VqIconButton} from "../ui";
 import {
     Controller,
     landCount,
@@ -630,23 +625,23 @@ export const VQBoardMap = ({
         </div>
         <BoardLegend/>
         <div className="vq-map-controls">
-            <IconButton size="small" aria-label={i18n.chain.vq.map.zoomIn} disabled={view.scale >= 4}
-                        onClick={() => setView((current) => zoomView(current, 1.35, [500, 310]))}><AddIcon fontSize="small"/></IconButton>
-            <span style={{minWidth: 36, textAlign: "center", fontSize: 11}} aria-live="polite">{Math.round(view.scale * 100)}%</span>
-            <IconButton size="small" aria-label={i18n.chain.vq.map.zoomOut} disabled={view.scale <= 1}
-                        onClick={() => setView((current) => zoomView(current, 1 / 1.35, [500, 310]))}><RemoveIcon fontSize="small"/></IconButton>
-            {homeSpace !== undefined && <IconButton size="small"
+            <VqIconButton aria-label={i18n.chain.vq.map.zoomIn} disabled={view.scale >= 4}
+                        onClick={() => setView((current) => zoomView(current, 1.35, [500, 310]))}><VqIcon name="add"/></VqIconButton>
+            <span className="vq-map-zoom" aria-live="polite">{Math.round(view.scale * 100)}%</span>
+            <VqIconButton aria-label={i18n.chain.vq.map.zoomOut} disabled={view.scale <= 1}
+                        onClick={() => setView((current) => zoomView(current, 1 / 1.35, [500, 310]))}><VqIcon name="remove"/></VqIconButton>
+            {homeSpace !== undefined && <VqIconButton
                 aria-label={`${i18n.chain.vq.map.centerHome} · ${spaceName(homeSpace, vqLocale)}`}
                 title={`${i18n.chain.vq.map.centerHome} · ${spaceName(homeSpace, vqLocale)}`}
                 onClick={() => setView((current) => {
                     const point = boardSpacePoint(homeSpace);
                     return centerView([point.x, point.y], Math.max(current.scale, 2));
-                })}><MyLocationIcon fontSize="small"/></IconButton>}
-            <IconButton size="small" aria-label={i18n.chain.vq.map.reset} onClick={() => setView(INITIAL_VIEW)}><RestartAltIcon fontSize="small"/></IconButton>
-            <IconButton size="small" aria-label={i18n.chain.vq.map.switchToGeographicMap}
+                })}><VqIcon name="myLocation"/></VqIconButton>}
+            <VqIconButton aria-label={i18n.chain.vq.map.reset} onClick={() => setView(INITIAL_VIEW)}><VqIcon name="restart"/></VqIconButton>
+            <VqIconButton aria-label={i18n.chain.vq.map.switchToGeographicMap}
                         title={i18n.chain.vq.map.switchToGeographicMap} onClick={onSwitchStyle}>
-                <LayersIcon fontSize="small"/>
-            </IconButton>
+                <VqIcon name="layers"/>
+            </VqIconButton>
         </div>
         {readout !== undefined && readout !== "" && <div className="vq-map-readout" aria-hidden="true">{readout}</div>}
         <div className="vq-map-caption"><span>{i18n.chain.vq.map.boardCaption}</span><span className="vq-map-help">{i18n.chain.vq.map.boardHelp}</span></div>

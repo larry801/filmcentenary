@@ -34,14 +34,18 @@ const actionGame = (): VQGame => {
 };
 
 describe("Virgin Queen board usability", () => {
-    it("floats the collapsible game status over the map instead of above it", () => {
+    it("puts the collapsible game status first in the shell", () => {
         const html = renderBoard(actionGame(), "action", "1");
         const map = html.indexOf("vq-map-panel");
         const status = html.indexOf('class="vq-status');
         const sidebar = html.indexOf("vq-sidebar");
+        const skip = html.indexOf("vq-skip-link");
         expect(map).toBeGreaterThan(-1);
-        expect(status).toBeGreaterThan(map);
-        expect(status).toBeLessThan(sidebar);
+        // The status row is part of the shell now: after the skip link, before
+        // the map, so a screen reader hears the game state first.
+        expect(status).toBeGreaterThan(skip);
+        expect(status).toBeLessThan(map);
+        expect(map).toBeLessThan(sidebar);
         expect(html).toContain('aria-expanded="true"');
         expect(html).toContain(i18n.chain.vq.header.collapseStatus);
     });

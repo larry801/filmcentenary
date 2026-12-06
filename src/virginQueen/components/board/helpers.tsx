@@ -1,6 +1,5 @@
 import React from "react";
 import {BoardProps} from "boardgame.io/react";
-import FormControl from "@mui/material/FormControl";
 import {abjurationOffers, abjurationSelection, acceptAbjurationOffer} from "../../abjuration";
 import {eventTargetOptions, eventTargetValue} from "../../eventTargets";
 import {POLISH_ELECTION_POWERS, polishElectionBidOptions, polishElectionBidValue, polishElectionTargetValue, type PolishElectionBidChoices, type PolishElectionPower} from "../../polishElection";
@@ -14,12 +13,6 @@ export {
 export type {PolishElectionBidChoices, PolishElectionBidOption, PolishElectionPower} from "../../polishElection";
 export {eventTargetOptions, eventTargetValue} from "../../eventTargets";
 export type {EventTargetOption} from "../../eventTargets";
-import InputLabel from "@mui/material/InputLabel";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
-import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import i18n from "../../../constant/i18n";
 import {CardDef, powerName, powerShortName, minorName, landCount, POWERS, Power, RoyalDef, VQGame, isPower, VictoryReason, VICTORY_TEXT, victoryText, treasureCp, treasureName} from "../../constant/general";
 import {cardById, cardImageUrl, cardName} from "../../constant/cards";
@@ -32,6 +25,8 @@ import {atWar, victoryStandings, vpTieBreak, type VpTieBreak} from "../../util";
 import {ownerOf} from "../../ownership";
 import {canPlayBattleCard} from "../../combat";
 import {actionResponseOptions} from "../../moves";
+import {VqText, VqStack} from "../../ui";
+import {FormControl, InputLabel, MenuItem, Select, TextField} from "../../ui";
 
 export type Mode =
     | "inspect"
@@ -418,10 +413,10 @@ export const PolishElectionTargetSelect = ({G, value, onChange}: {
     G: VQGame;
     value: PolishElectionBidChoices;
     onChange: (power: PolishElectionPower, value: string) => void;
-}) => <Stack spacing={0.5} sx={{mt: 1}}>
-    <Typography variant="caption" color="text.secondary">
+}) => <VqStack spacing="sm" sx={{mt: 1}}>
+    <VqText variant="caption" muted>
         {i18n.chain.vq.eventTargets.polishBidHint}
-    </Typography>
+    </VqText>
     {POLISH_ELECTION_POWERS.map((power) => {
         const labelId = `vq-polish-bid-${power}`;
         const vqLocale = vqLocaleNow();
@@ -436,7 +431,7 @@ export const PolishElectionTargetSelect = ({G, value, onChange}: {
             </Select>
         </FormControl>;
     })}
-</Stack>;
+</VqStack>;
 
 export interface VirginQueenCombatRetrieveOption {
     /** Card in the discard pile that the immediate play would retrieve. */
@@ -531,10 +526,10 @@ export const ArmyMutinyTargetSelect = ({G, value, onChange}: {
     const vqLocale = vqLocaleNow();
     const owners = armyMutinyOwnerOptions(G, space, vqLocale);
     const owner = armyMutinyOwnerValue(G, space, value.owner);
-    return <Stack spacing={0.5} sx={{mt: 1}}>
-        <Typography variant="caption" color="text.secondary">
+    return <VqStack spacing="sm" sx={{mt: 1}}>
+        <VqText variant="caption" muted>
             {i18n.chain.vq.eventTargets.armyMutinyHint}
-        </Typography>
+        </VqText>
         <FormControl size="small" fullWidth>
             <InputLabel id="vq-army-mutiny-space">{i18n.chain.vq.board.targetRegion}</InputLabel>
             <Select labelId="vq-army-mutiny-space" label={i18n.chain.vq.board.targetRegion} value={space}
@@ -549,13 +544,13 @@ export const ArmyMutinyTargetSelect = ({G, value, onChange}: {
         </FormControl>
         <FormControl size="small" fullWidth disabled={owners.length === 0}>
             <InputLabel id="vq-army-mutiny-owner">{i18n.chain.vq.board.armyOwner}</InputLabel>
-            <Select labelId="vq-army-mutiny-owner" label={i18n.chain.vq.board.armyOwner} value={owner ?? ""}
+            <Select labelId="vq-army-mutiny-owner" disabled={owners.length === 0} label={i18n.chain.vq.board.armyOwner} value={owner ?? ""}
                     onChange={(event) => onChange(space, event.target.value as Power)}>
                 {owners.map((option) =>
                     <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
             </Select>
         </FormControl>
-    </Stack>;
+    </VqStack>;
 };
 
 export interface GermanRecruitmentTargetOption {
@@ -784,7 +779,7 @@ export const GermanRecruitmentTargetSelect = ({G, value, onChange, hre, isHre, m
     </FormControl>;
     const firstPowerSelect = <FormControl size="small" fullWidth disabled={powers.length === 0}>
         <InputLabel id="vq-german-recruitment-power">{i18n.chain.vq.board.mercOwner}</InputLabel>
-        <Select labelId="vq-german-recruitment-power" label={i18n.chain.vq.board.mercOwner} value={power ?? ""}
+        <Select labelId="vq-german-recruitment-power" disabled={powers.length === 0} label={i18n.chain.vq.board.mercOwner} value={power ?? ""}
                 onChange={(event) => emit(space, event.target.value as Power, secondSpace, secondPower)}>
             {powers.map((option) =>
                 <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
@@ -806,7 +801,7 @@ export const GermanRecruitmentTargetSelect = ({G, value, onChange, hre, isHre, m
     </FormControl>;
     const secondPowerSelect = <FormControl size="small" fullWidth disabled={secondPowers.length === 0}>
         <InputLabel id="vq-german-recruitment-second-power">{i18n.chain.vq.board.secondPower}</InputLabel>
-        <Select labelId="vq-german-recruitment-second-power" label={i18n.chain.vq.board.secondPower}
+        <Select labelId="vq-german-recruitment-second-power" disabled={secondPowers.length === 0} label={i18n.chain.vq.board.secondPower}
                 displayEmpty value={secondPower ?? ""}
                 onChange={(event) => {
                     const nextPowerValue = event.target.value as string;
@@ -818,20 +813,20 @@ export const GermanRecruitmentTargetSelect = ({G, value, onChange, hre, isHre, m
                 <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
         </Select>
     </FormControl>;
-    return <Stack spacing={0.5} sx={{mt: 1}}>
-        <Typography variant="caption" color="text.secondary">
+    return <VqStack spacing="sm" sx={{mt: 1}}>
+        <VqText variant="caption" muted>
             {i18n.chain.vq.board.germanRecruitment}
-        </Typography>
+        </VqText>
         {firstSpaceSelect}
         {firstPowerSelect}
         {limit > 1 && <>
-            <Typography variant="caption" color="text.secondary">
+            <VqText variant="caption" muted>
                 {i18n.chain.vq.board.germanSecond}
-            </Typography>
+            </VqText>
             {secondSpaceSelect}
             {secondPowerSelect}
         </>}
-    </Stack>;
+    </VqStack>;
 };
 
 /** Short aliases for callers that name the card rather than its target. */
@@ -1025,13 +1020,13 @@ export const StaffordTargetSelect = ({G, value, onChange}: {
     const power = staffordPowerValue(G, value.power);
     const options = staffordDiscardOptions(G, power);
     const discard = staffordDiscardValue(G, power, value.discard);
-    return <Stack spacing={0.5} sx={{mt: 1}}>
-        <Typography variant="caption" color="text.secondary">
+    return <VqStack spacing="sm" sx={{mt: 1}}>
+        <VqText variant="caption" muted>
             {i18n.chain.vq.board.staffordTarget}
-        </Typography>
+        </VqText>
         <FormControl size="small" fullWidth disabled={staffordPowerOptions(G).length === 0}>
             <InputLabel id="vq-stafford-power">{i18n.chain.vq.board.targetPower}</InputLabel>
-            <Select labelId="vq-stafford-power" label={i18n.chain.vq.board.targetPower} value={power}
+            <Select labelId="vq-stafford-power" disabled={staffordPowerOptions(G).length === 0} label={i18n.chain.vq.board.targetPower} value={power}
                     onChange={(event) => {
                         const nextPower = event.target.value as Power;
                         const nextDiscard = staffordDiscardValue(G, nextPower, undefined);
@@ -1043,13 +1038,13 @@ export const StaffordTargetSelect = ({G, value, onChange}: {
         </FormControl>
         <FormControl size="small" fullWidth disabled={options.length === 0}>
             <InputLabel id="vq-stafford-discard">{i18n.chain.vq.board.discard}</InputLabel>
-            <Select labelId="vq-stafford-discard" label={i18n.chain.vq.board.discard} value={discard}
+            <Select labelId="vq-stafford-discard" disabled={options.length === 0} label={i18n.chain.vq.board.discard} value={discard}
                     onChange={(event) => onChange(power as Power, event.target.value)}>
                 {options.map((option) =>
                     <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
             </Select>
         </FormControl>
-    </Stack>;
+    </VqStack>;
 };
 
 /**

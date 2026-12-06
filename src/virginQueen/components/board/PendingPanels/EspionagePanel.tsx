@@ -1,13 +1,10 @@
 import React from "react";
-import Stack from "@mui/material/Stack";
-import Paper from "@mui/material/Paper";
-import Typography from "@mui/material/Typography";
-import Button from "@mui/material/Button";
 import i18n from "../../../../constant/i18n";
 import {powerName} from "../../../constant/general";
 import {ownerOf} from "../../../ownership";
 import {espionageOptions} from "../../../espionage";
 import {PendingPanelProps} from "./types";
+import {VqButton, VqText, VqStack} from "../../../ui";
 
 /** Espionage resolution window (intelligence, informants, assassination, ...). */
 export const PendingEspionagePanel = ({G, moves, playerID}: PendingPanelProps) => {
@@ -16,13 +13,13 @@ export const PendingEspionagePanel = ({G, moves, playerID}: PendingPanelProps) =
     if (G.pendingEspionage === undefined) return null;
     const step = G.pendingEspionage;
     const isResponder = ownerOf(G, step.responding) === playerID;
-    return <Stack spacing={1}>
-        <Paper variant="outlined" sx={{p: 1.5, bgcolor: "warning.light", borderColor: "warning.main"}}>
-            <Typography variant="subtitle1" sx={{fontWeight: 700, color: "warning.dark"}}>⚠ {i18n.chain.vq.board.espionageTitle}</Typography>
-            <Typography sx={{mt: 0.5}}>{isResponder ? i18n.chain.vq.espionage.yourChoice :
-                `${i18n.chain.vq.board.waiting} ${powerName(step.responding, vqLocale)} ${i18n.chain.vq.board.choose}${i18n.chain.vq.punct.period}`}</Typography>
-        </Paper>
-        <Typography variant="body2">{step.step === "responses" ? i18n.chain.vq.espionage.responses :
+    return <VqStack>
+        <div className="vq-card vq-card--pad">
+            <VqText variant="subtitle" sx={{fontWeight: 700, color: "warning.dark"}}>⚠ {i18n.chain.vq.board.espionageTitle}</VqText>
+            <VqText variant="body" sx={{mt: 0.5}}>{isResponder ? i18n.chain.vq.espionage.yourChoice :
+                `${i18n.chain.vq.board.waiting} ${powerName(step.responding, vqLocale)} ${i18n.chain.vq.board.choose}${i18n.chain.vq.punct.period}`}</VqText>
+        </div>
+        <VqText variant="body">{step.step === "responses" ? i18n.chain.vq.espionage.responses :
             step.step === "offense" ? `${i18n.chain.vq.espionage.offense} ${step.remaining} ${i18n.chain.vq.espionage.offenseMax}` :
             step.step === "conversions" ? `${i18n.chain.vq.espionage.conversions} ${step.conversionSide === "protestant" ? i18n.chain.vq.espionage.protestant : i18n.chain.vq.espionage.catholic} ${i18n.chain.vq.espionage.conversions2}` :
             step.step === "rebelLosses" ? `${i18n.chain.vq.espionage.rebelLosses} ${step.remaining} ${i18n.chain.vq.espionage.rebelLosses2}` :
@@ -30,8 +27,8 @@ export const PendingEspionagePanel = ({G, moves, playerID}: PendingPanelProps) =
             step.step === "massacreAssassinate" ? `${i18n.chain.vq.espionage.massacreAssassinate} ${step.cp} ${i18n.chain.vq.espionage.massacreAssassinate2}` :
             step.step === "northernConvert" ? `${i18n.chain.vq.espionage.northernConvert} ${step.remaining} ${i18n.chain.vq.espionage.northernConvert2}` :
             step.step === "northernUnrest" ? `${i18n.chain.vq.espionage.northernUnrest} ${step.remaining} ${i18n.chain.vq.espionage.northernUnrest2}` :
-            i18n.chain.vq.espionage.default}</Typography>
+            i18n.chain.vq.espionage.default}</VqText>
         {ownerOf(G, step.responding) === playerID && espionageOptions(G).map((entry) =>
-            <Button key={entry.id} variant="contained" onClick={() => moves.chooseEspionage({choice: entry.id})}>{entry.label}</Button>)}
-    </Stack>;
+            <VqButton variant="primary" key={entry.id} onClick={() => moves.chooseEspionage({choice: entry.id})}>{entry.label}</VqButton>)}
+    </VqStack>;
 };

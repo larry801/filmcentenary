@@ -1,8 +1,7 @@
 import React from "react";
-import Alert from "@mui/material/Alert";
-import Snackbar from "@mui/material/Snackbar";
 import i18n from "../../../constant/i18n";
 import {localizeLogLine} from "../../logText";
+import {VqToast} from "../../ui";
 
 export interface DiceToastProps {
     /** Raw roll summary from the game state, e.g. "3, 5, 5". */
@@ -55,12 +54,8 @@ export const DiceToast = ({rolls, duration = 5000}: DiceToastProps) => {
     }, [rolls, seen, duration]);
 
     if (rolls === undefined || rolls === "") return null;
-    return <Snackbar open={open} onClose={() => setOpen(false)} autoHideDuration={duration}
-                     anchorOrigin={{vertical: "bottom", horizontal: "center"}}>
-        <Alert severity="info" variant="filled" onClose={() => setOpen(false)}
-               sx={{alignItems: "center", gap: 1}} icon={false}>
-            <span className="vq-dice-label">{i18n.chain.vq.log.recentRolls}</span>
-            <DiceFaces rolls={rolls}/>
-        </Alert>
-    </Snackbar>;
+    return <VqToast open={open} onClose={() => setOpen(false)}>
+        <span className="vq-dice-label">{i18n.chain.vq.log.recentRolls}</span>
+        <DiceFaces rolls={rolls}/>
+    </VqToast>;
 };

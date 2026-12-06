@@ -46,23 +46,22 @@ for (const width of [1440, 1100]) {
         await page.getByRole("button", {name: "Land move (1/2 CP)", exact: true}).click();
         await mapSpace(page, "Istanbul").click();
         const regulars = actions(page).getByRole("combobox", {name: "Regular", exact: true});
-        await expect(regulars).toHaveText("5");
-        await regulars.click();
-        await page.getByRole("option", {name: "6", exact: true}).click();
+        await expect(regulars).toHaveValue("5");
+        await regulars.selectOption("6");
         // Real pointer clicks: an overlay must not cover this legal destination.
         await mapSpace(page, "Edirne").click();
         await expect(actions(page).getByRole("alert")).toContainText("exceed the leaders' command limit");
-        await expect(regulars).toHaveText("6");
-        await regulars.click();
-        await page.getByRole("option", {name: "5", exact: true}).click();
+        await expect(regulars).toHaveValue("6");
+        await regulars.selectOption("5");
         await mapSpace(page, "Madrid").click();
         await expect(actions(page).getByRole("alert")).toContainText("not a legal target");
-        await expect(regulars).toHaveText("5");
+        await expect(regulars).toHaveValue("5");
         await mapSpace(page, "Edirne").click();
         await declineResponses(page);
         await expect(actions(page)).toContainText("Remaining CP: 4");
         await expect(regulars).toHaveCount(0);
-        await expect(actions(page)).toContainText("regulars 5");
+        // The space card under the map is the only copy of the selected space.
+        await expect(page.locator(".vq-space-card:visible")).toContainText("regulars 5");
         expect(errors).toEqual([]);
     });
 }
@@ -74,11 +73,11 @@ test("one naval action moves multiple fleets, while another step costs another C
         await mapSpace(page, from).click();
         await mapSpace(page, to).click();
     }
-    await expect(page.locator(".vq-naval-orders:visible .MuiChip-root")).toHaveCount(2);
+    await expect(page.locator(".vq-naval-orders:visible .vq-chip")).toHaveCount(2);
     await page.getByRole("button", {name: "Move selected fleets (1 CP)", exact: true}).click();
     await declineResponses(page);
     await expect(actions(page)).toContainText("Remaining CP: 4");
-    await expect(page.locator(".vq-naval-orders:visible .MuiChip-root")).toHaveCount(0);
+    await expect(page.locator(".vq-naval-orders:visible .vq-chip")).toHaveCount(0);
     await mapSpace(page, "Aegean Sea").click();
     await mapSpace(page, "Eastern Mediterranean").click();
     await page.getByRole("button", {name: "Move selected fleets (1 CP)", exact: true}).click();
@@ -139,7 +138,7 @@ test("hotseat tutorial reaches winter and its turn-three victory", async ({page}
     await expect(actions(page)).not.toContainText("end of turn 7");
     expect(errors).toEqual([]);
     await page.setViewportSize({width: 390, height: 844});
-    await page.getByRole("tab", {name: "Action", exact: true}).click();
+    await page.getByRole("tab", {name: /^Action/, exact: false}).click();
     await expect(actions(page)).toContainText("Spain wins after turn 3");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
@@ -198,8 +197,7 @@ for (const players of [2, 6]) {
         await page.goto("/localVQ");
         await page.getByText("English", {exact: true}).click();
         if (players === 2) {
-            await page.getByRole("combobox", {name: "Local hotseat · scenario"}).click();
-            await page.getByRole("option", {name: /^Campaign .* · 2 players$/}).click();
+            await page.getByRole("combobox", {name: "Local hotseat · scenario"}).selectOption("campaign-2");
         }
         // The two-player English seat also operates the activated Ottoman power.
         const seats = players === 2 ? [2, 1, 2, 1, 2] : [1, 2, 3, 4, 5, 6];

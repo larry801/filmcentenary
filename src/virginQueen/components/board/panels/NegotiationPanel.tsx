@@ -1,15 +1,4 @@
 import React from "react";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
-import Divider from "@mui/material/Divider";
-import FormControl from "@mui/material/FormControl";
-import InputLabel from "@mui/material/InputLabel";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
-import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import i18n from "../../../../constant/i18n";
 import {Power, POWERS, isPower, powerName} from "../../../constant/general";
 import {LEADER_BY_ID} from "../../../constant/leaders";
@@ -29,6 +18,8 @@ import {
 } from "../../../negotiation";
 import {leaderLabel, placeLabel, royalLabel} from "../helpers";
 import {useVQBoard} from "../BoardContext";
+import {VqButton, VqText, VqStack, VqChip} from "../../../ui";
+import {FormControl, InputLabel, MenuItem, Select, TextField} from "../../../ui";
 
 const GIFT_LIMIT: Record<GiftKind, number> = {cards: 2, treasures: 2, mercenaries: 4};
 const SHIP_LABEL: Record<NavalLoanShip, "galley" | "galleon" | "racebuilt"> = {
@@ -221,65 +212,65 @@ export const NegotiationPanel = () => {
         {kind: "navalLoan", label: i18n.chain.vq.negotiationUi.kinds.navalLoan},
     ] as {kind: NegotiationTermKind; label: string}[]).filter((option) => option.kind !== "betrothal" || me !== "ottoman");
 
-    return <Box sx={{p: 1, border: 1, borderColor: "divider", borderRadius: 1}}>
-        <Stack spacing={1}>
-            <Stack direction="row" spacing={1} sx={{alignItems: "center", flexWrap: "wrap"}}>
-                <Typography variant="subtitle2">{i18n.chain.vq.negotiationUi.title}</Typography>
-                <Chip size="small" variant="outlined" label={i18n.chain.vq.negotiationUi.rule}/>
-            </Stack>
-            <Typography variant="caption" color="text.secondary">{i18n.chain.vq.negotiationUi.note}</Typography>
-            {hotseatWaitHint() !== undefined && <Typography variant="body2" color="text.secondary">{hotseatWaitHint()}</Typography>}
+    return <div className="vq-negotiation">
+        <VqStack>
+            <VqStack direction="row" wrap sx={{alignItems: "center", flexWrap: "wrap"}}>
+                <VqText variant="subtitle">{i18n.chain.vq.negotiationUi.title}</VqText>
+                <VqChip >{i18n.chain.vq.negotiationUi.rule}</VqChip>
+            </VqStack>
+            <VqText variant="caption" muted>{i18n.chain.vq.negotiationUi.note}</VqText>
+            {hotseatWaitHint() !== undefined && <VqText variant="body" muted>{hotseatWaitHint()}</VqText>}
 
-            {offer !== null && <Box sx={{p: 1, borderRadius: 1, bgcolor: "action.hover"}}>
-                <Stack spacing={0.5}>
-                    <Typography variant="subtitle2">
+            {offer !== null && <div className="vq-negotiation__offer">
+                <VqStack spacing="sm">
+                    <VqText variant="subtitle">
                         {isRecipient ? i18n.chain.vq.negotiationUi.incomingFrom : i18n.chain.vq.negotiationUi.yourOfferTo}
                         {" "}{counterpart === undefined ? "" : <b>{powerName(counterpart, vqLocale)}</b>}
-                    </Typography>
+                    </VqText>
                     {offer.terms.map((term, index) =>
-                        <Typography key={`${offer.id}-${index}`} variant="body2">• {negotiationTermText(G, term, vqLocale)}</Typography>)}
+                        <VqText variant="body" key={`${offer.id}-${index}`}>• {negotiationTermText(G, term, vqLocale)}</VqText>)}
                     {offer.promises.length > 0 && <>
-                        <Typography variant="caption" color="text.secondary">{i18n.chain.vq.negotiationUi.nonBinding}</Typography>
+                        <VqText variant="caption" muted>{i18n.chain.vq.negotiationUi.nonBinding}</VqText>
                         {offer.promises.map((promise, index) =>
-                            <Typography key={`${offer.id}-p-${index}`} variant="caption" color="text.secondary">
+                            <VqText variant="caption" key={`${offer.id}-p-${index}`} muted>
                                 “{promise.text}” — {i18n.chain.vq.negotiationUi.promiseBy} {powerName(promise.from, vqLocale)}
-                            </Typography>)}
+                            </VqText>)}
                     </>}
-                    {isProposer && <Typography variant="caption" color="text.secondary">
+                    {isProposer && <VqText variant="caption" muted>
                         {i18n.chain.vq.negotiationUi.waiting} {powerName(offer.to, vqLocale)} {i18n.chain.vq.negotiationUi.waitingSuffix}
-                    </Typography>}
-                    {canRespond && <Stack direction="row" spacing={1} sx={{flexWrap: "wrap"}}>
-                        <Button size="small" variant="contained" color="success"
+                    </VqText>}
+                    {canRespond && <VqStack direction="row" wrap>
+                        <VqButton variant="primary" small
                                 onClick={() => moves.respondDeal({offerId: offer.id, action: "accept"})}>
                             {i18n.chain.vq.negotiationUi.accept}
-                        </Button>
-                        <Button size="small" variant="outlined" color="error"
+                        </VqButton>
+                        <VqButton variant="danger" small
                                 onClick={() => moves.respondDeal({offerId: offer.id, action: "reject"})}>
                             {i18n.chain.vq.negotiationUi.reject}
-                        </Button>
-                        <Button size="small" variant="outlined" onClick={() => {
+                        </VqButton>
+                        <VqButton small onClick={() => {
                             setCountering(true);
                             setDealTarget(offer.from);
                             // Symmetric clauses can be kept; directional ones
                             // would point the wrong way in a counter-offer.
                             setTerms(offer.terms.filter((term) => term.kind === "peace" || term.kind === "alliance"));
                             setPromises([]);
-                        }}>{i18n.chain.vq.negotiationUi.counter}</Button>
-                    </Stack>}
-                    {canWithdraw && <Button size="small" variant="outlined"
+                        }}>{i18n.chain.vq.negotiationUi.counter}</VqButton>
+                    </VqStack>}
+                    {canWithdraw && <VqButton small
                         onClick={() => moves.withdrawDeal({offerId: offer.id})}>
                         {i18n.chain.vq.negotiationUi.withdraw}
-                    </Button>}
-                </Stack>
-            </Box>}
+                    </VqButton>}
+                </VqStack>
+            </div>}
 
-            {(offer === null || countering) && <Stack spacing={1}>
-                {countering && <Box sx={{p: 1, border: 1, borderColor: "warning.main", borderRadius: 1}}>
-                    <Typography variant="subtitle2">
+            {(offer === null || countering) && <VqStack>
+                {countering && <div className="vq-negotiation__counter">
+                    <VqText variant="subtitle">
                         {i18n.chain.vq.negotiationUi.countering} {offer === null ? "" : powerName(offer.from, vqLocale)}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">{i18n.chain.vq.negotiationUi.counterHint}</Typography>
-                </Box>}
+                    </VqText>
+                    <VqText variant="caption" muted>{i18n.chain.vq.negotiationUi.counterHint}</VqText>
+                </div>}
                 {!countering && <FormControl size="small" fullWidth>
                     <InputLabel id="vq-deal-target">{i18n.chain.vq.negotiationUi.target}</InputLabel>
                     <Select labelId="vq-deal-target" label={i18n.chain.vq.negotiationUi.target}
@@ -295,11 +286,11 @@ export const NegotiationPanel = () => {
                         </MenuItem>)}
                     </Select>
                 </FormControl>}
-                {targetBlocked && <Typography variant="caption" color="warning.main">
+                {targetBlocked && <VqText variant="caption" color="warning.main">
                     {i18n.chain.vq.negotiationUi.targetBlocked}
-                </Typography>}
-                <Typography variant="subtitle2">{i18n.chain.vq.negotiationUi.builder}</Typography>
-                <Stack direction={{xs: "column", sm: "row"}} spacing={0.5}>
+                </VqText>}
+                <VqText variant="subtitle">{i18n.chain.vq.negotiationUi.builder}</VqText>
+                <VqStack spacing="sm" direction="row" wrap>
                     <FormControl size="small" fullWidth>
                         <InputLabel id="vq-deal-kind">{i18n.chain.vq.negotiationUi.kind}</InputLabel>
                         <Select labelId="vq-deal-kind" label={i18n.chain.vq.negotiationUi.kind} value={kind}
@@ -316,7 +307,7 @@ export const NegotiationPanel = () => {
                             <MenuItem value="take">{i18n.chain.vq.negotiationUi.take}</MenuItem>
                         </Select>
                     </FormControl>}
-                </Stack>
+                </VqStack>
 
                 {(kind === "cards" || kind === "treasures" || kind === "mercenaries") && <FormControl size="small" fullWidth>
                     <InputLabel id="vq-deal-count">{i18n.chain.vq.negotiationUi.count}</InputLabel>
@@ -357,10 +348,10 @@ export const NegotiationPanel = () => {
                 </FormControl>}
 
                 {kind === "navalLoan" && (!terms.some((term) => term.kind === "alliance")
-                    ? <Typography variant="caption" color="warning.main">{i18n.chain.vq.negotiationUi.loanNeedsAlliance}</Typography>
+                    ? <VqText variant="caption" color="warning.main">{i18n.chain.vq.negotiationUi.loanNeedsAlliance}</VqText>
                     : activeLoan === undefined || ship === undefined
-                        ? <Typography variant="caption" color="warning.main">{i18n.chain.vq.negotiationUi.noLoan}</Typography>
-                        : <Stack direction={{xs: "column", sm: "row"}} spacing={0.5}>
+                        ? <VqText variant="caption" color="warning.main">{i18n.chain.vq.negotiationUi.noLoan}</VqText>
+                        : <VqStack spacing="sm" direction="row" wrap>
                             <FormControl size="small" fullWidth>
                                 <InputLabel id="vq-deal-loan-from">{i18n.chain.vq.negotiationUi.loanFrom}</InputLabel>
                                 <Select labelId="vq-deal-loan-from" label={i18n.chain.vq.negotiationUi.loanFrom}
@@ -388,71 +379,71 @@ export const NegotiationPanel = () => {
                                     {navalLeaders.map((id) => <MenuItem key={id} value={id}>{leaderLabel(id)}</MenuItem>)}
                                 </Select>
                             </FormControl>}
-                        </Stack>)}
-                <Button size="small" variant="outlined" onClick={addTerm}
+                        </VqStack>)}
+                <VqButton small onClick={addTerm}
                         disabled={target === undefined || (kind === "navalLoan" &&
                             (!terms.some((term) => term.kind === "alliance") || activeLoan === undefined || ship === undefined))}>
                     {i18n.chain.vq.negotiationUi.add}
-                </Button>
-                {terms.length > 0 && <Stack spacing={0.25}>
-                    {terms.map((term, index) => <Stack key={`draft-${index}`} direction="row" spacing={0.5} sx={{alignItems: "center"}}>
-                        <Typography variant="body2" sx={{flex: 1}}>• {negotiationTermText(G, term, vqLocale)}</Typography>
-                        <Button size="small" onClick={() => setTerms(terms.filter((_, i) => i !== index))}>×</Button>
-                    </Stack>)}
-                </Stack>}
-                {terms.length === 0 && <Typography variant="caption" color="text.secondary">
+                </VqButton>
+                {terms.length > 0 && <VqStack spacing="sm">
+                    {terms.map((term, index) => <VqStack direction="row" spacing="sm" key={`draft-${index}`} sx={{alignItems: "center"}}>
+                        <VqText variant="body" sx={{flex: 1}}>• {negotiationTermText(G, term, vqLocale)}</VqText>
+                        <VqButton small onClick={() => setTerms(terms.filter((_, i) => i !== index))}>×</VqButton>
+                    </VqStack>)}
+                </VqStack>}
+                {terms.length === 0 && <VqText variant="caption" muted>
                     {i18n.chain.vq.negotiationUi.empty}
-                </Typography>}
-                <Divider/>
+                </VqText>}
+                <hr className="vq-divider"/>
                 <TextField size="small" fullWidth label={i18n.chain.vq.negotiationUi.promises}
                            value={promiseText} onChange={(event) => setPromiseText(event.target.value)}
                            slotProps={{htmlInput: {maxLength: 160}}}
                            helperText={i18n.chain.vq.negotiationUi.promiseHint}/>
-                <Button size="small" variant="outlined" onClick={addPromise}
+                <VqButton small onClick={addPromise}
                         disabled={promiseText.trim() === "" || promises.length >= 4}>
                     {i18n.chain.vq.negotiationUi.addPromise}
-                </Button>
-                {promises.map((promise, index) => <Stack key={`promise-${index}`} direction="row" spacing={0.5}>
-                    <Typography variant="caption" sx={{flex: 1}}>“{promise.text}”</Typography>
-                    <Button size="small" onClick={() => setPromises(promises.filter((_, i) => i !== index))}>×</Button>
-                </Stack>)}
-                {issues.length > 0 && <Stack spacing={0.25}>
-                    <Typography variant="caption" color="error.main">{i18n.chain.vq.negotiationUi.invalid}</Typography>
+                </VqButton>
+                {promises.map((promise, index) => <VqStack direction="row" spacing="sm" key={`promise-${index}`}>
+                    <VqText variant="caption" sx={{flex: 1}}>“{promise.text}”</VqText>
+                    <VqButton small onClick={() => setPromises(promises.filter((_, i) => i !== index))}>×</VqButton>
+                </VqStack>)}
+                {issues.length > 0 && <VqStack spacing="sm">
+                    <VqText variant="caption" color="error.main">{i18n.chain.vq.negotiationUi.invalid}</VqText>
                     {issues.slice(0, 4).map((issue, index) =>
-                        <Typography key={`issue-${index}`} variant="caption" color="error.main">• {issueText(issue)}</Typography>)}
-                </Stack>}
-                {issues.length === 0 && terms.length > 0 && <Typography variant="caption" color="success.main">
+                        <VqText variant="caption" key={`issue-${index}`} color="error.main">• {issueText(issue)}</VqText>)}
+                </VqStack>}
+                {issues.length === 0 && terms.length > 0 && <VqText variant="caption" ok>
                     {i18n.chain.vq.negotiationUi.valid}
-                </Typography>}
-                <Stack direction="row" spacing={1}>
-                    <Button size="small" variant="contained" onClick={send}
+                </VqText>}
+                <VqStack direction="row">
+                    <VqButton variant="primary" small onClick={send}
                             disabled={(!myTurn && !countering) || (countering && !canRespond) ||
                                 target === undefined || terms.length === 0 || issues.length > 0}>
                         {countering ? i18n.chain.vq.negotiationUi.sendCounter : i18n.chain.vq.negotiationUi.send}
-                    </Button>
-                    {countering && <Button size="small" variant="outlined"
+                    </VqButton>
+                    {countering && <VqButton small
                             onClick={() => { setCountering(false); resetDraft(); }}>
                         {i18n.chain.vq.negotiationUi.cancel}
-                    </Button>}
-                </Stack>
-            </Stack>}
+                    </VqButton>}
+                </VqStack>
+            </VqStack>}
 
             {visibleHistory.length > 0 && <>
-                <Divider/>
-                <Typography variant="subtitle2">{i18n.chain.vq.negotiationUi.history}</Typography>
-                {visibleHistory.map((record) => <Stack key={record.id} spacing={0.25} sx={{p: 0.5, bgcolor: "action.hover", borderRadius: 1}}>
-                    <Typography variant="caption" color="text.secondary">
+                <hr className="vq-divider"/>
+                <VqText variant="subtitle">{i18n.chain.vq.negotiationUi.history}</VqText>
+                {visibleHistory.map((record) => <VqStack spacing="sm" key={record.id} className="vq-negotiation__history">
+                    <VqText variant="caption" muted>
                         {powerName(record.proposer, vqLocale)} ↔ {powerName(record.confirmer, vqLocale)}
-                    </Typography>
+                    </VqText>
                     {record.terms.map((term, index) =>
-                        <Typography key={`${record.id}-${index}`} variant="body2">• {negotiationTermText(G, term, vqLocale)}</Typography>)}
+                        <VqText variant="body" key={`${record.id}-${index}`}>• {negotiationTermText(G, term, vqLocale)}</VqText>)}
                     {record.promises.map((promise, index) =>
-                        <Typography key={`${record.id}-p-${index}`} variant="caption" color="text.secondary">
+                        <VqText variant="caption" key={`${record.id}-p-${index}`} muted>
                             “{promise.text}” — {i18n.chain.vq.negotiationUi.nonBinding}
-                        </Typography>)}
-                </Stack>)}
+                        </VqText>)}
+                </VqStack>)}
             </>}
-            {switchToTab(offer?.to) !== undefined && <Typography variant="caption" color="text.secondary">{switchToTab(offer?.to)}</Typography>}
-        </Stack>
-    </Box>;
+            {switchToTab(offer?.to) !== undefined && <VqText variant="caption" muted>{switchToTab(offer?.to)}</VqText>}
+        </VqStack>
+    </div>;
 };

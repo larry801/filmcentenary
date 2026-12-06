@@ -1,13 +1,10 @@
 import React from "react";
 import i18n from "../../constant/i18n";
 import {BoardProps} from "boardgame.io/react";
-import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import {POWER_NAMES, VQGame, powerName, Power} from "../constant/general";
 import {ownerOf} from "../ownership";
 import {tutorialLesson, tutorialLessonInstruction, tutorialLessonTitle} from "../tutorial";
+import {VqButton, VqText, VqStack, VqChip} from "../ui";
 
 export const TutorialGuide = ({G, ctx, playerID}: Pick<BoardProps<VQGame>, "G" | "ctx" | "playerID">) => {
     i18n.use();
@@ -26,29 +23,28 @@ export const TutorialGuide = ({G, ctx, playerID}: Pick<BoardProps<VQGame>, "G" |
     const sentenceGap = vqLocale === "en" ? " " : "";
     return <div className="vq-guide">
         <div className="vq-guide-title">{e.title}</div>
-        <Stack direction="row" spacing={0.5} useFlexGap sx={{flexWrap: "wrap", mb: 1}}>
-            {steps.map((label, index) => <Chip key={label} size="small" label={`${index + 1}. ${label}`}
-                color={!finished && step === index ? "primary" : "default"}
-                variant={!finished && step === index ? "filled" : "outlined"}/>)}
-        </Stack>
-        <Typography variant="subtitle2">{finished ? e.finished : lesson === undefined ? "" : tutorialLessonTitle(lesson, vqLocale)}</Typography>
+        <VqStack direction="row" spacing="sm" sx={{flexWrap: "wrap", mb: 1}}>
+            {steps.map((label, index) => <VqChip key={label}
+                tone={!finished && step === index ? "filled" : "outline"}>{`${index + 1}. ${label}`}</VqChip>)}
+        </VqStack>
+        <VqText variant="subtitle">{finished ? e.finished : lesson === undefined ? "" : tutorialLessonTitle(lesson, vqLocale)}</VqText>
         {!finished && lesson && <>
-            <Typography variant="body2" color={owner === playerID ? "primary" : "text.secondary"} sx={{my: 0.5}}>
+            <VqText variant="body" color={owner === playerID ? "primary" : "text.secondary"} sx={{my: 0.5}}>
                 {`${e.currentOp}${i18n.chain.vq.punct.colon}P${Number(owner) + 1} · ${powerName(lesson.power, vqLocale)}${i18n.chain.vq.punct.period}`}
                 {sentenceGap}{playerID === null ? e.spectator : owner === playerID
                     ? e.yourTurn : `${e.waitOther} P${Number(owner) + 1} ${e.tab}`}
-            </Typography>
-            <Typography variant="body2">{tutorialLessonInstruction(lesson, vqLocale)}</Typography>
+            </VqText>
+            <VqText variant="body">{tutorialLessonInstruction(lesson, vqLocale)}</VqText>
         </>}
-        {finished && <Typography variant="body2">{e.review}</Typography>}
-        <Button size="small" aria-expanded={expanded} aria-controls={contentID} sx={{px: 0}}
-                onClick={() => setExpanded(!expanded)}>{expanded ? e.collapse : e.expand}</Button>
-        {expanded && <Stack id={contentID} spacing={1}>
-            <Typography variant="body2">{e.p1p2}</Typography>
-            <Typography variant="caption" color="text.secondary">
+        {finished && <VqText variant="body">{e.review}</VqText>}
+        <VqButton small aria-expanded={expanded} aria-controls={contentID} sx={{px: 0}}
+                onClick={() => setExpanded(!expanded)}>{expanded ? e.collapse : e.expand}</VqButton>
+        {expanded && <VqStack id={contentID}>
+            <VqText variant="body">{e.p1p2}</VqText>
+            <VqText variant="caption" muted>
                 {e.scope}
                 {e.ottomanWin}
-            </Typography>
-        </Stack>}
+            </VqText>
+        </VqStack>}
     </div>;
 };

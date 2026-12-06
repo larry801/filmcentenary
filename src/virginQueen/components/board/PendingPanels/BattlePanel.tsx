@@ -1,13 +1,11 @@
 import React from "react";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import Button from "@mui/material/Button";
 import i18n from "../../../../constant/i18n";
 import {powerName} from "../../../constant/general";
 import {mapName} from "../../../mapData";
 import {ownerOf} from "../../../ownership";
 import {battleOptions} from "../../../combat";
 import {PendingPanelProps} from "./types";
+import {VqButton, VqText, VqStack} from "../../../ui";
 
 export interface PendingBattlePanelProps extends PendingPanelProps {
     /** Virgin Queen combat-card retrieval options for this player. */
@@ -21,24 +19,24 @@ export const PendingBattlePanel = ({G, moves, playerID, retrieve}: PendingBattle
     if (G.pendingBattle === undefined) return null;
     const battle = G.pendingBattle;
     const text = i18n.chain.vq.battle;
-    return <Stack spacing={1}>
-        <Typography>{text.title}{i18n.chain.vq.punct.colon}{mapName(battle.location, vqLocale)} · {text.waiting} {powerName(battle.responding, vqLocale)} {text.choose}{i18n.chain.vq.punct.period}</Typography>
-        <Typography variant="subtitle2">{text.steps[battle.step]}</Typography>
-        {battle.rolls && <Stack spacing={0.5} className="vq-battle-results">
-            {(["attacker", "defender"] as const).map((side) => <Typography key={side} variant="body2">
+    return <VqStack>
+        <VqText variant="body">{text.title}{i18n.chain.vq.punct.colon}{mapName(battle.location, vqLocale)} · {text.waiting} {powerName(battle.responding, vqLocale)} {text.choose}{i18n.chain.vq.punct.period}</VqText>
+        <VqText variant="subtitle">{text.steps[battle.step]}</VqText>
+        {battle.rolls && <VqStack spacing="sm" className="vq-battle-results">
+            {(["attacker", "defender"] as const).map((side) => <VqText variant="body" key={side}>
                 {text[side]} · {powerName(battle[side], vqLocale)}: [{battle.rolls![side].join(", ")}] · {battle.hitCounts?.[side] ?? 0} {text.hits}
                 {battle.losses && ` · ${text.losses}: ${battle.losses[side]}`}
-            </Typography>)}
-        </Stack>}
+            </VqText>)}
+        </VqStack>}
         {ownerOf(G, G.pendingBattle.responding) === playerID && battleOptions(G).map((option) =>
-            <Button key={option.id} variant="outlined" onClick={() => moves.chooseBattle({choice: option.id})}>{option.label}</Button>)}
-        {retrieve.length > 0 && <Stack spacing={0.5}>
-            <Typography variant="body2">{i18n.chain.vq.battle.retrieve}</Typography>
-            <Stack direction="row" spacing={0.5} sx={{flexWrap: "wrap"}}>
+            <VqButton key={option.id} onClick={() => moves.chooseBattle({choice: option.id})}>{option.label}</VqButton>)}
+        {retrieve.length > 0 && <VqStack spacing="sm">
+            <VqText variant="body">{i18n.chain.vq.battle.retrieve}</VqText>
+            <VqStack direction="row" spacing="sm" wrap>
                 {retrieve.map((option) =>
-                    <Button key={option.cardId} size="small" variant="outlined"
-                            onClick={() => moves.playVirginQueenCombat({target: option.target})}>{option.label}</Button>)}
-            </Stack>
-        </Stack>}
-    </Stack>;
+                    <VqButton small key={option.cardId}
+                            onClick={() => moves.playVirginQueenCombat({target: option.target})}>{option.label}</VqButton>)}
+            </VqStack>
+        </VqStack>}
+    </VqStack>;
 };

@@ -1,14 +1,8 @@
 import React from "react";
-import Button from "@mui/material/Button";
-import useMediaQuery from "@mui/material/useMediaQuery";
 import {eventTargetOptions, eventTargetValue} from "../../eventTargets";
 import {POLISH_ELECTION_POWERS, polishElectionBidOptions, polishElectionBidValue, polishElectionTargetValue, type PolishElectionBidChoices, type PolishElectionPower} from "../../polishElection";
 import {blockingPendingReason, vqLocaleNow} from "./helpers";
 import {useNotificationPermission, usePageTitle, useTurnNotification} from "./useNotifications";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import i18n from "../../../constant/i18n";
 import {controllerName, powerName, landCount, LandStack, POWER_INFO, POWERS, Power, ReligionArea, VQGame, isPower} from "../../constant/general";
 import {cardById, cardName} from "../../constant/cards";
@@ -22,6 +16,8 @@ import {Controller} from "../../constant/general";
 import {cityRebelsDecider, passBlockReasons, type PassBlock, type NavalMoveOrder} from "../../moves";
 
 import {ArmyMutinyTargetSelection, EMPTY_EVENT_SELECTION, GermanRecruitmentTargetSelection, MODE_COST, Mode, StaffordTargetSelection, VirginQueenBoardProps, actionResponderChoices, actionWindowResponders, eventSelectionReducer, leaderLabel, legalDiplomacyTarget, phaseChoicePower, phaseLabel, unitLabel, virginQueenCombatRetrieveOptions} from "./helpers";
+import {VqButton, VqText, VqStack} from "../../ui";
+import {MenuItem, Select, useVQMediaQuery} from "../../ui";
 
 /** All board state, derived values and handlers shared by the VQ panels. */
 export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, hotseat = false, onSwitchSeat}: VirginQueenBoardProps) => {
@@ -37,7 +33,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         .replace("{goal}", String(militaryGoalFor(p)));
     const [selected, setSelected] = React.useState<string | undefined>(G.scenario === "tutorial"
         ? playerID === "1" ? "madrid" : "istanbul" : "london");
-    const isDesktop = useMediaQuery("(min-width:1024px)");
+    const isDesktop = useVQMediaQuery("(min-width:1024px)");
     const [mobileView, setMobileView] = React.useState("map");
     const [handExpanded, setHandExpanded] = React.useState(true);
     const [selectedCard, setSelectedCard] = React.useState<string>();
@@ -111,7 +107,6 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
     const [selectedAbjurationPower, setSelectedAbjurationPower] = React.useState<Power>();
     // Pass / end-impulse are destructive enough to deserve a confirmation.
     const [confirmAction, setConfirmAction] = React.useState<"pass" | "endImpulse" | null>(null);
-    const [sheetOpen, setSheetOpen] = React.useState(false);
     // Phones edit the staged formation in a bottom sheet instead of a map overlay.
     const [formationSheetOpen, setFormationSheetOpen] = React.useState(false);
 
@@ -305,20 +300,20 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
                         landCount(G.spaces[from].land[candidate]) > 0)
                     .map((candidate) => <MenuItem key={candidate} value={candidate}>{controllerName(candidate, vqLocale)}</MenuItem>)}
             </Select>}
-            {(["regular", "merc", "cav"] as const).map((kind) => <Stack key={kind} direction="row" spacing={1}>
-                <Typography variant="caption">{unitLabel(kind)}</Typography>
+            {(["regular", "merc", "cav"] as const).map((kind) => <VqStack direction="row" key={kind}>
+                <VqText variant="caption">{unitLabel(kind)}</VqText>
                 <Select size="small" inputProps={{"aria-label": unitLabel(kind)}} value={movingUnits[kind]} onChange={(event) => setMovingUnits({...movingUnits, [kind]: Number(event.target.value)})}>
                     {Array.from({length: (available[kind] ?? 0) + 1}, (_, count) => <MenuItem key={count} value={count}>{count}</MenuItem>)}
                 </Select>
-            </Stack>)}
-            <Stack direction="row" spacing={0.5} sx={{flexWrap: "wrap"}}>
+            </VqStack>)}
+            <VqStack direction="row" spacing="sm" wrap>
                 {source.leaders.filter((leader) => LEADER_BY_ID[leader]?.power === owner && LEADER_BY_ID[leader]?.kind === "army").map((leader) =>
-                    <Button key={leader} variant={movingLeaders.includes(leader) ? "contained" : "outlined"} onClick={() => setMovingLeaders(movingLeaders.includes(leader) ? movingLeaders.filter((id) => id !== leader) : [...movingLeaders, leader])}>{leaderLabel(leader)}</Button>)}
-            </Stack>
-            <Typography variant="caption" color={chosen > capacity ? "error" : "text.secondary"}>
+                    <VqButton key={leader} variant={movingLeaders.includes(leader) ? "contained" : "outlined"} onClick={() => setMovingLeaders(movingLeaders.includes(leader) ? movingLeaders.filter((id) => id !== leader) : [...movingLeaders, leader])}>{leaderLabel(leader)}</VqButton>)}
+            </VqStack>
+            <VqText variant="caption" color={chosen > capacity ? "error" : "text.secondary"}>
                 {i18n.chain.vq.springUi.commandLimit.replace("{count}", String(capacity))}
                 {chosen > capacity ? ` · ${i18n.chain.vq.springUi.overCapacity}` : ""}
-            </Typography>
+            </VqText>
         </>;
     };
 
@@ -399,7 +394,6 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         setSelectedCard(undefined);
         setFrom(null);
         setTransportZones([]);
-        setSheetOpen(false);
         setFormationSheetOpen(false);
         setActionNotice(undefined);
         setMode("inspect");
@@ -418,7 +412,10 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
 
     React.useEffect(() => {
         const cancelOnEscape = (event: KeyboardEvent) => {
-            if (event.key !== "Escape" || event.defaultPrevented || confirmAction !== null) return;
+            if (event.key !== "Escape" || event.defaultPrevented) return;
+            // A dialog, card drawer or formation sheet is the top surface: let it
+            // close first, so Escape never cancels a staged move behind it.
+            if (confirmAction !== null || selectedCard !== undefined || formationSheetOpen) return;
             if (from !== null) {
                 event.preventDefault();
                 setFrom(null);
@@ -430,7 +427,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         };
         window.addEventListener("keydown", cancelOnEscape);
         return () => window.removeEventListener("keydown", cancelOnEscape);
-    }, [from, mode, confirmAction, phase]);
+    }, [from, mode, confirmAction, selectedCard, formationSheetOpen, phase]);
 
     const doSpaceAction = (id: string): void => {
         // Sea labels share selection with cities; only naval moves and transport routes accept them.
@@ -539,9 +536,6 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
     const onSelect = (id: string): void => {
         setSelected(id);
         doSpaceAction(id);
-        // Read-only taps open the bottom sheet on phones; an active action keeps
-        // the map in front so the target can still be chosen.
-        if (!isDesktop && mode === "inspect" && G.spaces[id] !== undefined) setSheetOpen(true);
     };
 
     const space = selected !== undefined ? G.spaces[selected] : undefined;
@@ -602,16 +596,28 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         .join(" / ") || `${i18n.chain.vq.cardDraw.winterReturns} / ${i18n.chain.vq.cardDraw.winterNavalReturns}`;
     const winterReturnHint = phase === "cardDraw" && winterReturnChoice && !winterChoiceRequired;
     const selectedSea = selected ? G.seaZones[selected as keyof VQGame["seaZones"]] : undefined;
-    const panelProps = (name: string) => ({id: `${panelID}-${name}`, role: isDesktop ? undefined : "tabpanel",
-        "aria-labelledby": isDesktop ? undefined : `${panelID}-tab-${name}`, hidden: !isDesktop && mobileView !== name,
-        // Lets the skip link land on the action panel for keyboard users.
-        tabIndex: name === "action" ? -1 : undefined});
+    // On a phone the map stays mounted under every sheet so the board is never
+    // blank between panes; the active Orders/Hand/Intel pane rises over it.
+    // The map is only a tab panel while its own tab is selected; underneath a
+    // sheet it is background, not a second visible panel.
+    const panelProps = (name: string) => {
+        const mapBackground = name === "map" && mobileView !== "map";
+        return {id: `${panelID}-${name}`,
+            role: isDesktop || mapBackground ? undefined : "tabpanel",
+            "aria-labelledby": isDesktop || mapBackground ? undefined : `${panelID}-tab-${name}`,
+            hidden: !isDesktop && name !== "map" && mobileView !== name,
+            // Lets the skip link land on the action panel for keyboard users.
+            tabIndex: name === "action" ? -1 : undefined};
+    };
     React.useEffect(() => {
-        if (needsAction) {
-            if (actionRef.current) actionRef.current.scrollTop = 0;
-            if (sidebarRef.current) sidebarRef.current.scrollTop = 0;
-        }
-    }, [needsAction, pendingPower, G.pendingBattle?.step, G.pendingPiracy?.step, G.pendingTutorialEvent?.step, G.pendingCardEvent, G.pendingEspionage?.step]);
+        if (!needsAction) return;
+        // A pending decision inside a closed phone pane is unplayable: bring the
+        // Orders sheet up as soon as one appears (and again for every new step,
+        // e.g. each conversion in a queue).
+        if (!isDesktop) setMobileView("action");
+        if (actionRef.current) actionRef.current.scrollTop = 0;
+        if (sidebarRef.current) sidebarRef.current.scrollTop = 0;
+    }, [needsAction, isDesktop, pendingPower, G.pendingBattle?.step, G.pendingPiracy?.step, G.pendingTutorialEvent?.step, G.pendingCardEvent, G.pendingEspionage?.step]);
     const submitNavalOrders = (): void => {
         if (!canAct || me === undefined || navalOrders.length === 0) return;
         if (navalOrders.some(({from, to}) => !legalTargets(G, me, "moveNaval", from).has(to))) {
@@ -639,7 +645,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         openCard, expeditionCaptain, setExpeditionCaptain, expeditionHasColony, setExpeditionHasColony, expeditionZone, setExpeditionZone, foreignArmySize, setForeignArmySize,
         foreignWarUnits, setForeignWarUnits, foreignWarLeader, setForeignWarLeader, gregorianTarget, setGregorianTarget,
         selectedActionResponder, setSelectedActionResponder, selectedAbjurationPower, setSelectedAbjurationPower,
-        confirmAction, setConfirmAction, sheetOpen, setSheetOpen, formationSheetOpen, setFormationSheetOpen, viewPower, setViewPower,
+        confirmAction, setConfirmAction, formationSheetOpen, setFormationSheetOpen, viewPower, setViewPower,
         owned, piracyResponder, actionResponders, myActionChoices, myActionResponders, actionResponder, responsePower,
         me, legalEspionageTargets, espionageTarget, myTurn, diploTargetValue, switchToTab, switchToSeat, phase, phaseText, displayYear,
         ps, cp, hand, passBlockCodes, passBlockText, passBlockReason, endImpulseBlocked, hotseatWaitHint, canAct, vqCombatRetrieve,
