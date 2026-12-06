@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {logOf} from "../pluginApi";
 import {CardID, IEra, Region} from "../types/core";
 
 // 中央牌列翻牌原因
@@ -24,9 +25,9 @@ export interface ICardReveal {
 const pendingReveals = new WeakMap<object, ICardReveal[]>();
 
 export const recordCardReveal = (ctx: Ctx, reveal: ICardReveal): void => {
-    const logApi = ctx.log;
     // setup 阶段或客户端没有 log 插件，直接跳过
-    if (logApi === undefined || logApi === null || reveal.cards.length === 0) return;
+    const logApi = logOf(ctx);
+    if (logApi === undefined || reveal.cards.length === 0) return;
     const reveals = pendingReveals.get(logApi) ?? [];
     reveals.push({...reveal, cards: [...reveal.cards]});
     pendingReveals.set(logApi, reveals);

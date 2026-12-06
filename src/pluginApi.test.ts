@@ -1,8 +1,9 @@
-import {eventsOf, randomOf, requireRandom} from "./pluginApi";
+import {eventsOf, logOf, randomOf, requireRandom} from "./pluginApi";
 import type {Ctx} from "boardgame.io";
 
 const ctxWith = (events: unknown): Ctx => ({events} as unknown as Ctx);
 const ctxWithRandom = (random: unknown): Ctx => ({random} as unknown as Ctx);
+const ctxWithLog = (log: unknown): Ctx => ({log} as unknown as Ctx);
 
 describe("eventsOf", () => {
     it("returns the caller's own events object methods", () => {
@@ -82,5 +83,19 @@ describe("requireRandom", () => {
             /random API is missing/
         );
         expect(() => requireRandom(undefined)).toThrow(/random API is missing/);
+    });
+});
+
+describe("logOf", () => {
+    it("hands back the caller's own log API", () => {
+        const log = {setMetadata: jest.fn()};
+        expect(logOf(ctxWithLog(log))).toBe(log);
+    });
+
+    it("returns undefined when this run keeps no log", () => {
+        expect(logOf(ctxWithLog(undefined))).toBeUndefined();
+        expect(logOf(ctxWithLog(null))).toBeUndefined();
+        expect(logOf(undefined)).toBeUndefined();
+        expect(logOf(null)).toBeUndefined();
     });
 });

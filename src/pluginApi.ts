@@ -35,12 +35,21 @@
  * sites can spell their own fallback explicitly instead of hiding it behind an
  * optional chain; `requireRandom` is the strict accessor for code that treats a
  * missing stream as a bug.
+ *
+ * ## Log
+ *
+ * `ctx.log` is only used to attach metadata to the current move's log entry, and
+ * a missing API there means "this run keeps no log" (a hand-made context, the
+ * client, `setup`). Skipping is the correct response, so `logOf` returns the API
+ * or `undefined` and there is no strict variant — nothing in the engine treats a
+ * missing log as a bug.
  */
 
 import type {Ctx} from "boardgame.io";
 
 export type EventsAPI = NonNullable<Ctx["events"]>;
 export type RandomAPI = NonNullable<Ctx["random"]>;
+export type LogAPI = NonNullable<Ctx["log"]>;
 type EventName = keyof EventsAPI;
 
 const EVENT_NAMES: readonly EventName[] = [
@@ -106,3 +115,13 @@ export const requireRandom = (ctx: Ctx | null | undefined): RandomAPI => {
     }
     return random;
 };
+
+/**
+ * The log API for `ctx`, or `undefined` when this run keeps no log.
+ *
+ * A missing log is never a bug — it means the caller cannot attach metadata to
+ * a log entry (client-side, `setup`, a hand-made context) — so there is no
+ * strict variant; skip the metadata at the call site.
+ */
+export const logOf = (ctx: Ctx | null | undefined): LogAPI | undefined =>
+    ctx?.log ?? undefined; // a runtime `null` (some test doubles) means "no log" too
