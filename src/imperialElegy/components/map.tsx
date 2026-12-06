@@ -10,6 +10,7 @@ import {flashpointHulls} from "./flashpoints";
 import {Anchor} from "./Anchor";
 import {BOARD_FONT, capitalStar, Flag, largeFlagName, PrintedNameplate, smallFlagName} from "./printedStyle";
 import {UnitToken} from "./UnitToken";
+import {auFormedForState, seatPowerName} from "./seatNames";
 import {mapHelp, useCoarsePointer} from "./useCoarsePointer";
 import {StackPopover} from "./StackPopover";
 import {type StackEntry, stackSummary} from "./stackSummary";
@@ -223,6 +224,8 @@ export interface IEMapProps {
  */
 export const mapPropsEqual = (prev: IEMapProps, next: IEMapProps): boolean =>
   prev.G.spaces === next.G.spaces &&
+  // The AU legend follows A047's rename, which only touches `persistent`.
+  prev.G.persistent === next.G.persistent &&
   prev.selected === next.selected &&
   prev.onSelect === next.onSelect &&
   prev.targets === next.targets &&
@@ -976,6 +979,7 @@ export const IEMap = React.memo(
                             transform={`translate(${origin.x - slot * step} ${origin.y - slot * step})`}>
                             <UnitToken kind={entry.kind} power={entry.power} reduced={entry.reduced}
                               size={box} locale={locale} decorative
+                              auFormed={auFormedForState(G)}
                               testId={`ie-token-${id}-${slot}`}/>
                             {entry.count > 1 && (
                               <text className="ie-token-count" x={box * 0.82} y={box * 0.94}
@@ -1046,6 +1050,7 @@ export const IEMap = React.memo(
             <StackPopover
               entries={unitIndex.get(stackPopoverFor) ?? []}
               locale={locale}
+              auFormed={auFormedForState(G)}
               open
               onClose={closeStack}
               testId={`ie-stack-popover-${stackPopoverFor}`}
@@ -1055,7 +1060,7 @@ export const IEMap = React.memo(
         <div className="ie-map-legend">
           <span data-testid="ie-map-help">{mapHelp(locale, touchHelp)}</span>
           {(["GE", "UK", "FR", "AU", "RU", "OT"] as Power[]).map((p) => (
-            <span key={p}><i className={`ie-map-legend-dot ie-map-legend-dot-${p.toLowerCase()}`}/>{t.seats[p]}</span>
+            <span key={p}><i className={`ie-map-legend-dot ie-map-legend-dot-${p.toLowerCase()}`}/>{seatPowerName(t, p, locale, auFormedForState(G))}</span>
           ))}
           <span><i className="ie-map-legend-dot ie-map-legend-dot-neutral"/>{t.neutral}</span>
         </div>

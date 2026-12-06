@@ -23,6 +23,7 @@ import {SPACES, SPACE_IDS, spaceLabel} from "../../constant/spaces";
 import type {BoardRect} from "../map-geometry";
 import {THEATRES, theatreById, theatreOf} from "../map-geometry";
 import {StackPopover} from "../StackPopover";
+import {auFormedForState} from "../seatNames";
 import {stackSummary} from "../stackSummary";
 import {POWER_KEYS, bi} from "../boardHelpers";
 import {Icon} from "../Icon";
@@ -704,6 +705,7 @@ export const TableMap = ({
           <StackPopover
             entries={stacks.get(stackOpen) ?? []}
             locale={locale}
+            auFormed={auFormedForState(G)}
             open
             onClose={() => setStackOpen(null)}
             testId={`ie-stack-popover-${stackOpen}`}

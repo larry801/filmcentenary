@@ -231,6 +231,7 @@ import {
   isIndependentIndia,
   pacificationCost,
   applyGermanConfederationHomeOverrides,
+  auDualMonarchyFormed,
   markSuperiorStaffWorkGwImpulse,
   metternichAllies,
   passRestriction,
@@ -989,7 +990,10 @@ const applyMetternichAlly = (G: ImperialElegyState, space: SpaceId): boolean => 
   const state = G.spaces[space];
   if (!state) return false;
   state.ally = "AU";
-  log(G, "AU", "metternichAlliance", {space});
+  // A047 renames the seat; the log line names the state the seat is in when
+  // Metternich resolves, so 1850 reads "the Austrian Empire", not Austria-
+  // Hungary.
+  log(G, "AU", "metternichAlliance", {space, formed: auDualMonarchyFormed(G)});
   return true;
 };
 

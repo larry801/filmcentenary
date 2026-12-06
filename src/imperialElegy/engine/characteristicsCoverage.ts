@@ -154,7 +154,7 @@ export const CHARACTERISTICS_COVERAGE: readonly CharacteristicCoverageEntry[] = 
     index: 7,
     label: "India",
     status: "live",
-    implementation: "engine/characteristics.ts#cardDrawModifier; engine/characteristics.ts#landBattleModifier",
+    implementation: "engine/characteristics.ts#cardDrawModifier; engine/characteristics.ts#landBattleModifier; engine/effects.ts#settleIndiaOccupation",
   },
 
   // ------------------------------------------------------------------- FR

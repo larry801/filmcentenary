@@ -132,6 +132,8 @@ const WAR_KEYS = [
   "gwSlotLabel", "italyShowing", "italyBox", "italyBoxLabel", "italyHow", "gwTransferToValue",
   "setGwTransferTo", "gwTransferAmountValue", "gwTransferAmount", "setGwTransferAmount",
   "canGwTransfer", "gwSideAllies", "canGwReveal", "canGwDraft", "canGwDeployHere", "forcedGwCard",
+  "gwOrderSide", "gwOrderDraftValue", "setGwOrderDraft", "canGwOrder",
+  "gwUsTransferTargets", "gwUsTransferToValue", "setGwUsTransferTo", "canGwUsTransfer",
   "minorMarkerRows", "onSelect", "trenchRows", "onOpenReference",
   "canActionCard", "cpBudget", "confirmActions", "declarationWaiting", "homeCardTitle",
 ] as const;

@@ -48,7 +48,7 @@ import {
   planNavalMove,
 } from "./navalMovement";
 import {CARD_BY_ID, cardById, discardCard, drawCards} from "./deck";
-import {damageUnit, navalDisplacementTarget, removeUnit} from "./effects";
+import {damageUnit, navalDisplacementTarget, removeUnit, settleIndiaOccupation} from "./effects";
 import {removesAfterPlay} from "./playability";
 import {
   ELITE_COMBAT_BONUS,
@@ -4023,6 +4023,11 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
     ]);
     eliminateAloneEliteUnits(G, {space: battle.to, exclude: [...participants]});
   }
+  // 33.2.2 errata: a victorious advance into India or Bengal is an enemy
+  // occupation.  The advance writes `occupiedBy` directly (below/above in this
+  // function), so the `recordOccupation` wrapper never sees it; settle at the
+  // tail, when the battle's own mutation is done.
+  settleIndiaOccupation(G);
   // Every seat reads this from shared state: the result dialog is a public
   // report, not the active player's private notification.
   G.battleReport = buildBattleReport(G, battle, winner);

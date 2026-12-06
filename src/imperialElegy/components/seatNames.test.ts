@@ -22,19 +22,21 @@ test("the 1850 opening prints the Austrian Empire", () => {
   expect(seatPowerName(ieStringsFor("en"), "AU", "en", false)).toBe("Austrian Empire");
 });
 
-test("A047, Hungarian citizenship and a later decade form the Dual Monarchy", () => {
+test("A047, the Great War and a later decade form the Dual Monarchy", () => {
   const flags = game();
   flags.persistent.dualMonarchyPlayed = true;
   expect(auFormedForState(flags)).toBe(true);
-
-  const citizens = game();
-  citizens.powers.AU.citizenship = ["Hungarians"];
-  expect(auFormedForState(citizens)).toBe(true);
 
   const later = game();
   later.decade = "1870s";
   expect(auFormedForState(later)).toBe(true);
   expect(seatPowerName(ieStringsFor("zh_CN"), "AU", "zh_CN", true)).toBe("奥匈帝国");
+
+  // Hungarian citizenship is what A047 does, not proof it happened: a 1850
+  // match whose AU has granted citizenship must still read the Austrian Empire.
+  const citizens = game();
+  citizens.powers.AU.citizenship = ["Hungarians"];
+  expect(auFormedForState(citizens)).toBe(false);
 });
 
 test("a setup screen follows the scenario it is about to deal", () => {

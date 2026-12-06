@@ -37,6 +37,14 @@ export interface GreatWarPanelProps {
   gwTransferAmountValue: number;
   setGwTransferAmount: (n: number) => void;
   canGwTransfer: boolean;
+  gwOrderSide: "te" | "ta" | null;
+  gwOrderDraftValue: Power[];
+  setGwOrderDraft: (order: Power[]) => void;
+  canGwOrder: boolean;
+  gwUsTransferTargets: Power[];
+  gwUsTransferToValue: string;
+  setGwUsTransferTo: (s: string) => void;
+  canGwUsTransfer: boolean;
   gwSideAllies: Power[];
   canGwReveal: boolean;
   canGwDraft: boolean;
@@ -57,6 +65,8 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
     italyShowing, italyBox, italyBoxLabel, italyHow,
     gwTransferToValue, setGwTransferTo, gwTransferAmountValue, setGwTransferAmount,
     canGwTransfer, gwSideAllies, canGwReveal, canGwDraft, canGwDeployHere, forcedGwCard,
+    gwOrderSide, gwOrderDraftValue, setGwOrderDraft, canGwOrder,
+    gwUsTransferTargets, gwUsTransferToValue, setGwUsTransferTo, canGwUsTransfer,
     confirmActions, doAction, moves, onOpenReference,
   } = props;
   // 26.1: "After GW combat cards are flipped faceup, players may give their GW
@@ -201,6 +211,50 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
                   value={gwTransferAmountValue} onChange={(e) => setGwTransferAmount(Number(e.target.value))} title={bi(locale, "CP to transfer", "转交的 CP")}/>
                 <button className="ie-btn" data-testid="ie-gw-transfer-submit" disabled={!canGwTransfer || gwTransferToValue === ""}
                   onClick={() => doAction(() => moves.gwTransferBudget(gwTransferToValue as Power, gwTransferAmountValue), {label: t.gwTransfer})}>{t.gwTransfer}</button>
+              </span>
+            )}
+            {canGwOrder && gwOrderSide !== null && (
+              // 25.7: each alliance sets its own impulse order at GW turn 0.
+              // The draft starts in seat order; the submit button sends the
+              // whole permutation once and the engine refuses a second one.
+              <span className="ie-inline" data-testid="ie-gw-order">
+                <span className="ie-muted">{t.gwOrder}</span>
+                {gwOrderDraftValue.map((power, index) => (
+                  <span key={power} className="ie-inline" data-testid={`ie-gw-order-${power}`} data-index={index}>
+                    <span>{t.seats[power]}</span>
+                    <button type="button" className="ie-btn secondary ie-btn-xs" disabled={index === 0}
+                      data-testid={`ie-gw-order-up-${power}`}
+                      onClick={() => {
+                        if (index === 0) return;
+                        const next = [...gwOrderDraftValue];
+                        [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                        setGwOrderDraft(next);
+                      }}>↑</button>
+                    <button type="button" className="ie-btn secondary ie-btn-xs" disabled={index === gwOrderDraftValue.length - 1}
+                      data-testid={`ie-gw-order-down-${power}`}
+                      onClick={() => {
+                        if (index >= gwOrderDraftValue.length - 1) return;
+                        const next = [...gwOrderDraftValue];
+                        [next[index], next[index + 1]] = [next[index + 1], next[index]];
+                        setGwOrderDraft(next);
+                      }}>↓</button>
+                  </span>
+                ))}
+                <button className="ie-btn" data-testid="ie-gw-order-submit"
+                  onClick={() => doAction(() => moves.chooseGwOrder(gwOrderSide, gwOrderDraftValue), {label: t.gwOrderNow})}>{t.gwOrderNow}</button>
+              </span>
+            )}
+            {canGwUsTransfer && (
+              // 26.2: the US, when it is in the war, transfers one CP to an
+              // ally.  It has no seat, so a player on its side performs it.
+              <span className="ie-inline" data-testid="ie-gw-us-transfer">
+                <span className="ie-muted">{t.gwUsTransfer}</span>
+                <select className="ie-select" data-testid="ie-gw-us-transfer-to" value={gwUsTransferToValue}
+                  onChange={(e) => setGwUsTransferTo(e.target.value)} title={bi(locale, "Allied recipient", "受援盟友")}>
+                  {gwUsTransferTargets.map((power) => <option key={power} value={power}>{t.seats[power]}</option>)}
+                </select>
+                <button className="ie-btn" data-testid="ie-gw-us-transfer-submit" disabled={gwUsTransferToValue === ""}
+                  onClick={() => doAction(() => moves.gwUsTransferBudget(gwUsTransferToValue as Power, 1), {label: t.gwUsTransfer})}>{t.gwUsTransfer}</button>
               </span>
             )}
             {canGwReveal && (

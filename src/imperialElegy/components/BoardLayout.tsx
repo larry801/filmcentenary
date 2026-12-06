@@ -491,6 +491,8 @@ export const WarRegion = (props: WarSlice & {
     confirmSurrender, setConfirmSurrender, doAction, moves, gw, gwBudgetOrder, gwSlotLabel,
     italyShowing, italyBox, italyBoxLabel, italyHow, gwTransferToValue, setGwTransferTo,
     gwTransferAmountValue, setGwTransferAmount, canGwTransfer, gwSideAllies, canGwReveal,
+    gwOrderSide, gwOrderDraftValue, setGwOrderDraft, canGwOrder,
+    gwUsTransferTargets, gwUsTransferToValue, setGwUsTransferTo, canGwUsTransfer,
     canGwDraft, canGwDeployHere, forcedGwCard, selected, trenchRows, onSelect, onOpenReference,
     canActionCard, cpBudget, confirmActions, homeCardTitle, moveConsole,
   } = props;
@@ -540,6 +542,10 @@ export const WarRegion = (props: WarSlice & {
           gwTransferToValue={gwTransferToValue} setGwTransferTo={setGwTransferTo}
           gwTransferAmountValue={gwTransferAmountValue} setGwTransferAmount={setGwTransferAmount}
           canGwTransfer={canGwTransfer} gwSideAllies={gwSideAllies} canGwReveal={canGwReveal}
+          gwOrderSide={gwOrderSide} gwOrderDraftValue={gwOrderDraftValue} setGwOrderDraft={setGwOrderDraft}
+          canGwOrder={canGwOrder}
+          gwUsTransferTargets={gwUsTransferTargets} gwUsTransferToValue={gwUsTransferToValue}
+          setGwUsTransferTo={setGwUsTransferTo} canGwUsTransfer={canGwUsTransfer}
           canGwDraft={canGwDraft} canGwDeployHere={canGwDeployHere} forcedGwCard={forcedGwCard}
           confirmActions={confirmActions}
           doAction={doAction} moves={moves} onOpenReference={onOpenReference}
@@ -633,7 +639,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // "waiting": the reader sees who is deciding and what is being decided.
   const pendingElsewhere = pending !== null && pending.power !== viewer;
   const decidingLabel = pendingElsewhere && pending !== null
-    ? decidingText(t.seats[pending.power], locale)
+    ? decidingText(seatPowerName(t, pending.power, locale, auFormedForState(G)), locale)
     : undefined;
 
   /**
@@ -865,9 +871,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         </span>
       )}
       {battle && <IEBadge tone="warn">{bi(locale, battle.kind === "naval" ? "Naval battle" : "Land battle", battle.kind === "naval" ? "海战" : "陆战")}</IEBadge>}
-      {pending && <IEBadge tone="warn">{canDecide ? t.yourDecision : decidingText(t.seats[pending.power], locale)}</IEBadge>}
+      {pending && <IEBadge tone="warn">{canDecide ? t.yourDecision : decidingText(seatPowerName(t, pending.power, locale, auFormedForState(G)), locale)}</IEBadge>}
       {responseWindow && <IEBadge tone="warn">{t.responseWindow}</IEBadge>}
-      {viewer && <IEBadge tone={viewer.toLowerCase()}>{t.seats[viewer]}</IEBadge>}
+      {viewer && <IEBadge tone={viewer.toLowerCase()}>{seatPowerName(t, viewer, locale, auFormedForState(G))}</IEBadge>}
       {!viewer && <IEBadge>{t.spectators}</IEBadge>}
       {viewer !== null && !botSeats.has(viewer) && canHandOverSeat && (
         <button
@@ -1213,6 +1219,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         open={battleReportOpen}
         locale={locale}
         t={t}
+        auFormed={auFormedForState(G)}
         onClose={() => {
           if (battleReport !== null) setDismissedBattleReport(battleReport.id);
         }}

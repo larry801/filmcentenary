@@ -1641,10 +1641,15 @@ const FORMATTERS: Record<string, Formatter> = {
 
   metternichAlliance: (entry, locale) => {
     const space = spaceName(entry.args?.space, locale);
+    // A047: an 1850 log must not call the seat Austria-Hungary before the card
+    // resolves.  Older saves carry no `formed` argument and read as formed.
+    const name = entry.args?.formed === false
+      ? text(locale, "the Austrian Empire", "奥地利帝国")
+      : text(locale, "Austria-Hungary", "奥匈帝国");
     return text(
       locale,
-      `Metternich's Legacy: ${space} joins Austria-Hungary.`,
-      `梅特涅的遗产：${space}加入奥匈帝国。`,
+      `Metternich's Legacy: ${space} joins ${name}.`,
+      `梅特涅的遗产：${space}加入${name}。`,
     );
   },
 
@@ -3116,7 +3121,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   auRightsGranted: (entry, locale) => {
-    const nationality = str(entry.args?.nationality);
+    const nationality = nationalityLabel(str(entry.args?.nationality), locale === "zh_CN" ? "zh_CN" : "en");
     return withActor(
       entry,
       locale,
@@ -3126,7 +3131,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   auCitizenshipRoll: (entry, locale) => {
-    const nationality = str(entry.args?.nationality);
+    const nationality = nationalityLabel(str(entry.args?.nationality), locale === "zh_CN" ? "zh_CN" : "en");
     const roll = num(entry.args?.roll);
     const needed = num(entry.args?.needed);
     const success = entry.args?.success === true;
@@ -3995,6 +4000,15 @@ const FORMATTERS: Record<string, Formatter> = {
       locale,
       `India gained independence: ${displaced} units left India, ${eliminated} were eliminated, the UK keeps ${kept} Indian army (${removed} removed)${fort ? " and the Indian Fort is gone" : ""}. India can no longer be controlled.`,
       `印度独立：${displaced} 个单位离开印度，${eliminated} 个单位被消灭，英国保留 ${kept} 个印度军团（移除 ${removed} 个）${fort ? "，印度要塞被移除" : ""}。印度不再受任何玩家控制。`,
+    );
+  },
+
+  indiaOccupationUnstable: (entry, locale) => {
+    const space = spaceName(entry.args?.space, locale);
+    return text(
+      locale,
+      `${space} is occupied by enemy forces: the Indian Stability marker is flipped to unstable (33.2.2).`,
+      `${space}被敌军占领：印度稳定标记翻至不稳定面（33.2.2）。`,
     );
   },
 
