@@ -1,9 +1,11 @@
 /**
  * A two-step, arm-then-confirm button.
  *
- * There is no engine undo in Imperial Elegy (hands are hidden, dice are rolled
- * and the client runs with `disableUndo`), so an irreversible control must not
- * fire on a single stray click.  The first click arms the button and swaps its
+ * There is no engine undo in an online Imperial Elegy match (hands are hidden,
+ * dice are rolled and the client runs with `disableUndo`); the local shells'
+ * one-step undo (`engine/undo.ts`) only reaches a seat's own last action, so an
+ * irreversible control must still not fire on a single stray click.  The first
+ * click arms the button and swaps its
  * label; the second click within the arm window fires it.  Arming ends on blur,
  * on Escape, or after `ARM_MS` with nothing happening — the button never stays
  * loaded in secret.

@@ -13,6 +13,7 @@ import {SeatUiContext} from "./seatUiContext";
 import {BotDifficulty, IE_NO_GW_LABEL, IE_SCENARIOS} from "../configuration";
 import {ScenarioId} from "../constant/scenarios";
 import {setupImperialElegy} from "../engine/setup";
+import {withUndo} from "../engine/undo";
 import {Modal} from "./Modal";
 import {
   botDifficultyLabel,
@@ -37,7 +38,7 @@ const HotseatBoard = (props: React.ComponentProps<typeof ImperialElegyBoard>) =>
  * carries the scenario is the equivalent, and it keeps `setupImperialElegy`
  * the single setup path for both entrances.
  */
-const hotseatGame = (scenario: ScenarioId, noGw: boolean, botDifficulty: BotDifficulty) => ({
+const hotseatGame = (scenario: ScenarioId, noGw: boolean, botDifficulty: BotDifficulty) => withUndo({
   ...ImperialElegyGameDef,
   setup: (ctx: Parameters<typeof setupImperialElegy>[0]) =>
     setupImperialElegy(ctx, {scenario, ...(noGw ? {noGw: true} : {}), botDifficulty}),

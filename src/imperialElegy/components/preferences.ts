@@ -94,10 +94,11 @@ export const CONFIRM_ACTIONS_KEY = "ie_confirm_actions";
 /**
  * Whether a destructive or irreversible control arms before it fires.
  *
- * On by default: there is no engine undo (the state hides other players'
- * hands, rolls dice and runs with `disableUndo`), so a mis-click cannot be
- * taken back.  A player who plays fast can switch it off; every legacy e2e
- * helper does exactly that.
+ * On by default: an online match has no engine undo (the state hides other
+ * players' hands, rolls dice and runs with `disableUndo`), and the local
+ * shells' one-step undo only reaches the seat's own last action, so a mis-click
+ * cannot always be taken back.  A player who plays fast can switch it off;
+ * every legacy e2e helper does exactly that.
  */
 export const DEFAULT_CONFIRM_ACTIONS = true;
 

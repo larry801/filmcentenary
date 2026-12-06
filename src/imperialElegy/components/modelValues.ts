@@ -47,6 +47,8 @@ export interface ModelDeps {
   hotseat?: boolean;
   /** Rule 34 seat hand-over is offered; the solo page sets this false. */
   allowSeatHandover?: boolean;
+  /** Published plugin data (the local shells' `ieUndo` availability flag). */
+  plugins?: {[name: string]: {data?: unknown}};
   /** Test seam: overrides for context values a stubbed React cannot provide. */
   injectedUi?: InjectedUi;
 }
@@ -162,6 +164,8 @@ export interface ModelValues {
   passBlocked: boolean;
   passBlockedTitle: string;
   hasPhaseButtons: boolean;
+  /** A one-step undo is offered (local shells only) and this seat owns it. */
+  canUndo: boolean;
   phaseActions: PhaseAction[];
   nationalActionPhase: boolean;
   auRightsEligible: string[];
