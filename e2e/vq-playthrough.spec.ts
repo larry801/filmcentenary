@@ -60,7 +60,8 @@ for (const width of [1440, 1100]) {
         await declineResponses(page);
         await expect(actions(page)).toContainText("Remaining CP: 4");
         await expect(regulars).toHaveCount(0);
-        await expect(actions(page)).toContainText("regulars 5");
+        // The space card under the map is the only copy of the selected space.
+        await expect(page.locator(".vq-space-card:visible")).toContainText("regulars 5");
         expect(errors).toEqual([]);
     });
 }
