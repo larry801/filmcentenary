@@ -69,9 +69,10 @@
     --vq-shadow-2: 0 2px 8px #30291e22;
     --vq-shadow-3: 0 8px 24px #211b1633;
 
-    /* Shell heights, overridden by the hotseat toolbar measurement */
+    /* Shell heights, overridden by the hotseat toolbar measurement.  No
+       `--vq-shell-height` here on purpose: a value on `.vq-surface` would
+       shadow the hotseat shell's own and leave the board a toolbar too tall. */
     --vq-appbar-height: 48px;
-    --vq-shell-height: 0px;
     --vq-status-height: 44px;
     --vq-hand-height: 44px;
     --vq-dock-height: 44px;

@@ -65,3 +65,39 @@ test("selects sea zones and cities on the rendered SVG map", async ({page}) => {
     await expect(aegean).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByRole("region", {name: "选中地区详情"})).toBeVisible();
 });
+
+/** The phone shell positions the map absolutely inside `.vq-workspace`, which
+ * only has a height while `.vq-board` has a definite one.  Without it the
+ * workspace collapses to 0 and the map paints a blank panel; the desktop
+ * default viewport above never sees that, so pin the phone geometry. */
+test.describe("phone map", () => {
+    test.use({isMobile: true, hasTouch: true, viewport: {width: 390, height: 844}});
+
+    test("the map fills the screen, the dock stays on it, and a sea zone is tappable", async ({page}) => {
+        await page.goto("/localVQ");
+
+        // Six seats are mounted; one is shown.
+        const panel = page.locator(".vq-map-panel").filter({visible: true});
+        await expect(panel).toHaveCount(1);
+        await expect(panel).toBeVisible();
+        await expect.poll(async () => (await panel.boundingBox())?.height ?? 0).toBeGreaterThan(300);
+
+        // Five of the six mounted seats are `display: none`; one map is visible.
+        const surface = page.locator(".vq-board-surface svg").filter({visible: true});
+        await expect(surface).toHaveCount(1);
+        expect((await surface.boundingBox())?.height ?? 0).toBeGreaterThan(200);
+
+        // The dock is a child of the board: a board that ignores the toolbar
+        // height pushes it below the shell, where `overflow: hidden` clips it.
+        const dock = await page.locator(".vq-mobile-tabs").filter({visible: true}).boundingBox();
+        expect(dock).not.toBeNull();
+        expect(dock!.y + dock!.height).toBeLessThanOrEqual(844);
+
+        const aegean = page.getByRole("button", {name: /^爱琴海 · 海军 \d+$/}).filter({visible: true});
+        await aegean.click();
+        await expect(aegean).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByRole("region", {name: "选中海域详情"})).toBeVisible();
+
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    });
+});

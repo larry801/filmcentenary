@@ -66,8 +66,13 @@
 .vq-tab:hover { background: var(--vq-paper-3); }
 
 /* ---------------------------------------------------------------- board */
+/* The definite height is load-bearing: at <=1023px the map panel is absolutely
+   positioned inside `.vq-workspace`, so if the board's height falls back to its
+   content the workspace collapses to 0 and the map paints nothing.  `flex: 1`
+   stays for mount points that do give it a sized flex parent. */
 .vq-board {
     flex: 1;
+    height: calc(100dvh - var(--vq-appbar-height, 48px) - var(--vq-shell-height, 0px));
     min-height: 0;
     display: flex;
     flex-direction: column;
