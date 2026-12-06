@@ -8,9 +8,11 @@
  * survives between placements, which also removes the stale-target mistake of
  * the old form (pick a power, forget which one is still selected).
  *
- * A marker cannot be taken back (the client runs without undo), so each track
- * button still arms before it fires unless the `confirmActions` preference is
- * off.  Spectators and non-active seats see the same matrix as plain text.
+ * A marker play is a one-click action with no online undo (the local shells
+ * undo only the seat's own last action, and a placement may already have been
+ * followed by another seat's), so each track button still arms before it fires
+ * unless the `confirmActions` preference is off.  Spectators and non-active
+ * seats see the same matrix as plain text.
  */
 import React from "react";
 import {ImperialElegyState, Power} from "../types";

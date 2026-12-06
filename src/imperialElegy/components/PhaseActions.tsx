@@ -12,8 +12,10 @@ export interface PhaseAction {
   onClick: () => void;
   /**
    * The button ends something the rules cannot undo (the impulse, the
-   * diplomacy step, the war).  It then arms before it fires unless the
-   * `confirmActions` preference is off.
+   * diplomacy step, the war).  An online match has no engine undo at all, and
+   * the local shells offer only a one-step undo of the seat's own action, so
+   * the button arms before it fires unless the `confirmActions` preference is
+   * off.
    */
   confirm?: boolean;
 }

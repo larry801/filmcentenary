@@ -638,8 +638,12 @@ At a glance, the live game covers:
   retreat/occupation/port-fort resolution.
 - **Information security** — server-authoritative randomness; hands, goal decks,
   deck order and pending private options are stripped by
-  `engine/privacy.ts#redactForView`; secret moves are `redact: true`; undo is
-  disabled.
+  `engine/privacy.ts#redactForView`; secret moves are `redact: true`. Undo is
+  disabled online; the local hotseat (`/localIE`) and solo
+  (`/localIE/solo/play`) shells offer a one-step undo (撤回) of the seat's last
+  action, handover actions included, through `engine/undo.ts`'s plugin — its
+  snapshot lives in plugin state and each client sees only an availability
+  flag, never the snapshot.
 
 Important boundaries (the status document has the full list):
 

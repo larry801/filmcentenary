@@ -46,6 +46,11 @@ export interface ModalProps {
   onCollapse?: () => void;
   /** Footer content; only rendered for a dismissible dialog. */
   footer?: React.ReactNode;
+  /**
+   * Controls for the title bar beside the required label.  A blocker uses it
+   * for the escape hatch the dock cannot offer while it covers the table.
+   */
+  headerActions?: React.ReactNode;
   /** Extra class on the dialog frame (a wider decision dialog, for example). */
   className?: string;
   children?: React.ReactNode;
@@ -54,7 +59,7 @@ export interface ModalProps {
 export const Modal = ({
   open, dismissible, locale, title, onClose,
   testId, backdropTestId, closeTestId, requiredTestId, requiredLabel,
-  collapseTestId, collapseTitle, collapseLabel, onCollapse,
+  collapseTestId, collapseTitle, collapseLabel, onCollapse, headerActions,
   footer, className = "", children,
 }: ModalProps) => {
   // `onEscape` stays undefined for a blocker: `useFocusTrap` then swallows Esc
@@ -101,6 +106,7 @@ export const Modal = ({
               <span className="ie-muted" data-testid={requiredTestId}>
                 {requiredLabel ?? bi(locale, "This choice is required.", "此项为必选。")}
               </span>
+              {headerActions}
               {onCollapse !== undefined && (
                 <button
                   type="button"

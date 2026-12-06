@@ -1019,7 +1019,14 @@ on 2026-11-24: every named blocker is live and pinned.
 ## Information security (playerView)
 
 - `game.ts#playerView` calls `engine/privacy.ts#redactForView`; secret moves are
-  `redact: true`, and undo is disabled. **Implemented.**
+  `redact: true`. Framework undo is disabled (`disableUndo: true`). **Implemented.**
+- The local hotseat and solo shells add a one-step undo through
+  `engine/undo.ts` (`withUndo`); the online definition is untouched. The
+  pre-move snapshot lives in the `ieUndo` plugin's state, never in `G`, so
+  `redactForView` cannot leak it; every client's filtered plugin data is only
+  `{available: boolean}`, true for the seat that owns the point. The undo
+  restores `G`, the core ctx (phase, turn, active players) and the PRNG, and
+  skips bot seats' moves, so a solo undo rewinds past the bots' reply.
 - Each seat sees only its own hand, goals, goal deck, GW card and per-power
   flags. Opponents’ private zones are emptied and replaced by `handCounts` /
   `goalCounts`; deck, discard and removed order become public counts.

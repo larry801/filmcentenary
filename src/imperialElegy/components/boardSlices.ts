@@ -37,7 +37,7 @@ const pick = <K extends keyof ModelValues>(values: ModelValues, keys: readonly K
 const CORE_KEYS = [
   "G", "ctx", "moves", "playerID", "hotseat", "t", "locale", "actualLocale", "decade", "viewer", "me",
   "phase", "active", "isActive", "eliminated", "botSeats", "isBotViewer", "canHandOverSeat", "setSeatBot", "pending", "war", "gw",
-  "battle", "hasPhaseButtons", "phaseActions", "canDecide", "canAct", "canActionCard", "cpBudget",
+  "battle", "hasPhaseButtons", "canUndo", "phaseActions", "canDecide", "canAct", "canActionCard", "cpBudget",
   "mapLegalTargets",
   "canSpend", "dockVisible", "dockSummary", "dockNextSteps", "dockCollapsed", "setDockCollapsed", "isCurrentSeat",
   "isPhone", "mobileTab", "setMobileTab", "trayOpen", "setTrayOpen", "trayExpanded", "setTrayExpanded",

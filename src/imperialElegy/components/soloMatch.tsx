@@ -29,6 +29,7 @@ import {POWERS, Power} from "../types";
 import {ScenarioId} from "../constant/scenarios";
 import {BotDifficulty} from "../configuration";
 import {setupImperialElegy} from "../engine/setup";
+import {withUndo} from "../engine/undo";
 import {Modal} from "./Modal";
 import {SoloBotSeat} from "./soloBots";
 import {
@@ -66,7 +67,7 @@ const soloGameFor = (
   const key = `${power}:${scenario}:${noGw ? "noGw" : "normal"}:${botDifficulty}`;
   const cached = soloGames.get(key);
   if (cached !== undefined) return cached;
-  const game = {
+  const game = withUndo({
     ...ImperialElegyGameDef,
     setup: (ctx: Parameters<typeof setupImperialElegy>[0]) =>
       // Rule 34: the engine must know which seats are bots.  Without the list
@@ -74,7 +75,7 @@ const soloGameFor = (
       // NG counts and 34.4.5's free bot redeployment never apply.  34.1: the
       // setup page's one difficulty level covers every bot seat.
       setupImperialElegy(ctx, soloSetupData(power, scenario, noGw, botDifficulty)),
-  };
+  });
   soloGames.set(key, game);
   return game;
 };
