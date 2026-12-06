@@ -105,7 +105,7 @@ The hotseat seat strip is a `role="tablist"` named `本地玩家面板` with
 
 | Suite | What it locks |
 |---|---|
-| `boardUsability.test.tsx` | status-first shell, turn framing, off-turn `vq-waiting`, ActionGroup badge |
+| `boardUsability.test.tsx` | status-first shell, turn framing, off-turn `vq-waiting`, ActionGroup badge, named sidebar and intel heading |
 | `board.test.tsx` | panels, VP tables, event targets, card text, tutorial headings |
 | `boardPanels.test.tsx` | log filters and space links |
 | `board.i18n.test.tsx` | English chrome carries no CJK |
