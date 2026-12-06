@@ -36,7 +36,7 @@ import {
 } from "../constant/spaces";
 import {CAMPAIGN_SETUP, MINOR_POWER_HOMES} from "../constant/setup";
 import {cardById, discardCard, isCardId} from "./deck";
-import {removeUnit} from "./effects";
+import {removeUnit, settleIndiaOccupation} from "./effects";
 import {closeDecision, decision, openDecision, option} from "./pending";
 import {unitKindLabel} from "./unitKind";
 import {gwNonPlayerSide, reconcileGwNonPlayerControllers} from "./gwNonPlayer";
@@ -1053,8 +1053,13 @@ export interface OccupationOptions {
  * it only ends when another player solely occupies the space (a new marker
  * replaces it) or when the space becomes control-backed for that sole occupant
  * (the stale marker is then redundant and is cleared).
+ *
+ * Every land move path funnels through the exported wrapper below, which also
+ * applies the 33.2.2 India/Bengal occupation settlement; the marker write
+ * itself stays in the local body.  When independence fires on the same call
+ * the returned `OccupationChange` may not describe the final state.
  */
-export const recordOccupation = (
+const recordOccupationMarker = (
   G: ImperialElegyState,
   space: SpaceId,
   options: OccupationOptions = {},
@@ -1111,6 +1116,20 @@ export const recordOccupation = (
   }
   // No land unit: 15.3 keeps the occupation marker in place.
   return unchanged();
+};
+
+/**
+ * 15.3 plus the 33.2.2 India/Bengal settlement.  See `recordOccupationMarker`
+ * for the marker write and `settleIndiaOccupation` for the errata clause.
+ */
+export const recordOccupation = (
+  G: ImperialElegyState,
+  space: SpaceId,
+  options: OccupationOptions = {},
+): OccupationChange => {
+  const change = recordOccupationMarker(G, space, options);
+  settleIndiaOccupation(G);
+  return change;
 };
 
 /**
@@ -3921,6 +3940,10 @@ export const beginImpulseUpkeep = (
 ): boolean => {
   if (G.pending !== null || G.battle !== null) return false;
   if (!G.powers[power] || G.powers[power].eliminated) return false;
+  // 33.2.2 errata: catch a save made before the occupation seam existed, and
+  // any scripted/write path that bypasses `recordOccupation`.  It cannot open a
+  // decision, so it is safe before the stamp guard.
+  settleIndiaOccupation(G);
   if (G.phase === "action") G.powers[power].flags.allianceAtImpulseStart ??= G.powers[power].alliance;
   const stamp = `${G.phase}|${G.turn}|${G.turnIndex}|${G.gw?.turn ?? ""}|${G.war?.status ?? ""}|${power}`;
   if (G.flags.impulseUpkeepStamp === stamp) return false;

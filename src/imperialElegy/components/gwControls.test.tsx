@@ -198,6 +198,7 @@ beforeEach(() => {
 const GW_MOVES = [
   "gwMarch", "gwRail", "gwDeploy", "gwDraft", "gwPass", "gwEndTurn",
   "gwTransferBudget", "gwRevealCombat", "gwGiftCombatCard", "redeploy", "navalMove",
+  "chooseGwOrder", "gwUsTransferBudget",
 ] as const;
 
 describe("Great War maneuver board controls", () => {
@@ -296,6 +297,62 @@ describe("Great War maneuver board controls", () => {
     G.powers.GE.gwCard = "IE-GW-01";
     const tree = render(G, "GE", moveBag(...GW_MOVES));
     expect(byTestId(tree, "ie-gw-reveal")).toBeUndefined();
+  });
+
+  test("25.7: a GW-turn-0 member sets the alliance's impulse order", () => {
+    const G = baseGw();
+    G.gw!.turn = 0;
+    G.gw!.ta = ["GE", "AU"];
+    G.powers.AU.alliance = "taCommitted";
+    const moves = moveBag(...GW_MOVES);
+
+    const tree = render(G, "GE", moves);
+    expect(byTestId(tree, "ie-gw-order")).toBeTruthy();
+    expect(byTestId(tree, "ie-gw-order-GE")?.props["data-index"]).toBe(0);
+    expect(byTestId(tree, "ie-gw-order-AU")?.props["data-index"]).toBe(1);
+
+    // A second submission is impossible once the engine records one.
+    click(tree, "ie-gw-order-down-GE");
+    const reordered = render(G, "GE", moves);
+    expect(byTestId(reordered, "ie-gw-order-AU")?.props["data-index"]).toBe(0);
+    click(reordered, "ie-gw-order-submit");
+    expect(moves.chooseGwOrder).toHaveBeenCalledWith("ta", ["AU", "GE"]);
+  });
+
+  test("25.7: a later GW turn or a recorded order offers no order control", () => {
+    const later = baseGw();
+    later.gw!.turn = 1;
+    expect(byTestId(render(later, "GE", moveBag(...GW_MOVES)), "ie-gw-order")).toBeUndefined();
+
+    const recorded = baseGw();
+    recorded.gw!.turn = 0;
+    recorded.gw!.ta = ["GE", "AU"];
+    recorded.gw!.orderChoice = {te: null, ta: ["AU", "GE"]};
+    expect(byTestId(render(recorded, "GE", moveBag(...GW_MOVES)), "ie-gw-order")).toBeUndefined();
+  });
+
+  test("26.2: the US side's player transfers the US's one CP", () => {
+    const G = baseGw({usIn: true, usBudget: 4});
+    G.flags.usSide = "ta";
+    G.gw!.ta = ["GE", "AU"];
+    const moves = moveBag(...GW_MOVES);
+
+    const tree = render(G, "GE", moves);
+    expect(byTestId(tree, "ie-gw-us-transfer")).toBeTruthy();
+    expect(byTestId(tree, "ie-gw-us-transfer-to")?.props.value).toBe("AU");
+
+    click(tree, "ie-gw-us-transfer-submit");
+    expect(moves.gwUsTransferBudget).toHaveBeenCalledWith("AU", 1);
+  });
+
+  test("26.2: the other side and a spent US budget hide the transfer", () => {
+    const wrongSide = baseGw({usIn: true, usBudget: 4});
+    wrongSide.flags.usSide = "te";
+    expect(byTestId(render(wrongSide, "GE", moveBag(...GW_MOVES)), "ie-gw-us-transfer")).toBeUndefined();
+
+    const spent = baseGw({usIn: true, usBudget: 0});
+    spent.flags.usSide = "ta";
+    expect(byTestId(render(spent, "GE", moveBag(...GW_MOVES)), "ie-gw-us-transfer")).toBeUndefined();
   });
 });
 

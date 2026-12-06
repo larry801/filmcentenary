@@ -65,6 +65,7 @@ import {ARM_MS} from "./ConfirmButton";
 import {actionHints} from "./actionHints";
 import type {InjectedUi, MobileTab, ModelValues} from "./modelValues";
 import {panelLocaleView} from "./panelLocale";
+import {auFormedForState, seatPowerName} from "./seatNames";
 import {BoardLayout} from "./BoardLayout";
 import {botPowersOf} from "../configuration";
 
@@ -308,6 +309,10 @@ export const useBoardModel = ({
   const [polishReserve, setPolishReserve] = React.useState(true);
   const [gwTransferTo, setGwTransferTo] = React.useState<string>("");
   const [gwTransferAmount, setGwTransferAmount] = React.useState(1);
+  // 25.7: the viewer's own GW-turn-0 impulse permutation (draft until submit).
+  const [gwOrderDraft, setGwOrderDraft] = React.useState<Power[]>([]);
+  // 26.2: the US major's one-CP transfer recipient.
+  const [gwUsTransferTo, setGwUsTransferTo] = React.useState<string>("");
   const [dockCollapsed, setDockCollapsed] = React.useState(false);
   // The required card choices are dialogs the player opens, not pop-ups.  The
   // diplomacy home card used to raise itself the instant the phase began, which
@@ -1578,6 +1583,39 @@ export const useBoardModel = ({
     !eliminated && gwTransferToValue !== "" && gwTransferAmountValue <= (me.gwBudget ?? 0) &&
     me.flags.gwCpTransferDone !== true,
   );
+  // 25.7: an alliance may set its own impulse order during GW turn 0 planning,
+  // once, by a member of that alliance.  The draft starts from the alliance's
+  // living members in seat order and is only sent by the submit button.
+  const gwOrderSide: "te" | "ta" | null = viewer === null || !gw
+    ? null
+    : gw.te.includes(viewer) ? "te" : gw.ta.includes(viewer) ? "ta" : null;
+  const gwOrderMembers = gwOrderSide === null || !gw
+    ? []
+    : (gwOrderSide === "te" ? gw.te : gw.ta).filter((power) => G.powers[power]?.eliminated !== true);
+  const gwOrderDraftValue = (() => {
+    const valid = gwOrderDraft.length === gwOrderMembers.length &&
+      gwOrderMembers.every((power) => gwOrderDraft.includes(power));
+    return valid ? gwOrderDraft : gwOrderMembers;
+  })();
+  const canGwOrder = Boolean(
+    viewer !== null && gw !== null && gwOrderSide !== null && gw.turn === 0 &&
+    phase === "gwPlanning" && pending === null && !eliminated && gwOrderMembers.length >= 2 &&
+    (gw.orderChoice?.[gwOrderSide] ?? null) === null,
+  );
+  const gwUsSide: "te" | "ta" | null = G.flags.usSide === "te" || G.flags.usSide === "ta" ? G.flags.usSide : null;
+  const gwUsTransferTargets: Power[] = gwUsSide === null || !gw
+    ? []
+    : gw.te.concat(gw.ta)
+        .filter((power) => (gw.te.includes(power) ? "te" : "ta") === gwUsSide)
+        .filter((power) => power !== viewer && G.powers[power]?.eliminated !== true);
+  const gwUsTransferToValue: string = gwUsTransferTargets.includes(gwUsTransferTo as Power)
+    ? gwUsTransferTo
+    : gwUsTransferTargets[0] ?? "";
+  const canGwUsTransfer = Boolean(
+    viewer !== null && gw !== null && phase === "gwPlanning" && pending === null && !eliminated &&
+    gw.usIn === true && gwUsSide !== null && gwOrderSide === gwUsSide && gwUsTransferToValue !== "" &&
+    (gw.usBudget ?? 0) >= 1 && G.flags.usCpTransferDone !== true,
+  );
   const gwJointNavalAllies: Power[] = (() => {
     if (viewer === null || !gw || phase !== "gwManeuver" || !selectedUnitDef || !selectedUnitDef.naval ||
       selectedUnitDef.owner !== viewer || !selectedUnitDef.space) return [];
@@ -1755,7 +1793,7 @@ export const useBoardModel = ({
   const dockSummary = pending !== null
     ? canDecide
       ? t.yourDecision
-      : decidingText(t.seats[pending.power], actualLocale)
+      : decidingText(seatPowerName(t, pending.power, actualLocale, auFormedForState(G)), actualLocale)
     : battle !== null
       ? bi(actualLocale, battle.kind === "naval" ? "Naval battle" : "Land battle", battle.kind === "naval" ? "海战" : "陆战")
       : G.result !== null
@@ -2128,6 +2166,12 @@ export const useBoardModel = ({
     gwTransferToValue,
     gwTransferAmountValue,
     canGwTransfer,
+    gwOrderSide,
+    gwOrderDraftValue,
+    canGwOrder,
+    gwUsTransferTargets,
+    gwUsTransferToValue,
+    canGwUsTransfer,
     gwJointNavalAllies,
     gwJointNavalUnitIds,
     gwCardId,
@@ -2212,6 +2256,10 @@ export const useBoardModel = ({
     setGwTransferTo,
     gwTransferAmount,
     setGwTransferAmount,
+    gwOrderDraft,
+    setGwOrderDraft,
+    gwUsTransferTo,
+    setGwUsTransferTo,
     dockCollapsed,
     setDockCollapsed,
     isPhone,

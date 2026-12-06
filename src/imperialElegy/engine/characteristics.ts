@@ -1728,6 +1728,23 @@ export interface DualMonarchyDecision {
  * prep phase if it was not played on turn 1.  Also exposes the card's event
  * payload (stability +1, Hungarians gain full citizenship).
  */
+/**
+ * Whether the Austrian seat is the Dual Monarchy yet (A047 / a post-1867
+ * opening).  The seat name, the Metternich log line and the token labels all
+ * read this one predicate so 1850 never says "Austria-Hungary".
+ *
+ * Hungarian citizenship is *not* evidence: A047 grants it, and the 1870/1880
+ * openings start with it, but a 1850 match that grants it by card stays the
+ * Austrian Empire until the card's own persistent flag is set.
+ */
+export const auDualMonarchyFormed = (G: ImperialElegyState): boolean => {
+  if (G.persistent.dualMonarchyPlayed === true || G.persistent.dualMonarchy === true) return true;
+  if (G.gw !== undefined && G.gw !== null) return true;
+  // 1850s/1860s are before the 1867 Compromise; every later printed decade is
+  // after it, so a campaign that has advanced has formed the Dual Monarchy.
+  return typeof G.decade === "string" && G.decade >= "1870s";
+};
+
 export const dualMonarchy = (G: ImperialElegyState): DualMonarchyDecision => {
   const p = G.powers.AU;
   const played = Boolean(G.persistent.dualMonarchyPlayed || G.persistent.dualMonarchy);

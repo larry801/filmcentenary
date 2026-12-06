@@ -270,6 +270,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   indianFortPlaced: {key: "indianFortPlaced", args: {space: "india", level: 1}},
   indianArmyDisplaced: {key: "indianArmyDisplaced", power: "UK", args: {unit: "u1", from: "london", to: "bengal", reason: "endOfTurn"}},
   indiaIndependence: {key: "indiaIndependence", power: "UK", args: {displaced: 3, eliminated: 1, armiesKept: 1, armiesEliminated: 2, fortRemoved: true}},
+  indiaOccupationUnstable: {key: "indiaOccupationUnstable", power: undefined, args: {space: "bengal"}},
   indiaMarkerRejected: {key: "indiaMarkerRejected", power: "GE", args: {space: "india", marker: "control"}},
   rapidDeployment: {key: "rapidDeployment", power: "UK", args: {from: "north-atlantic", to: "western-mediterranean", count: 2, scope: "limited"}},
   joinYourCountrysArmy: {key: "joinYourCountrysArmy", power: "UK", args: {armies: 2}},
