@@ -470,14 +470,6 @@
     /* The log was a 260 px scroller inside the pane's scroller; on desktop the
        sidebar's own scrollbar does that job, so the list runs its full page. */
     .vq-sidebar .vq-log-list { max-height: none; overflow: visible; }
-    /* Pass / End impulse stay reachable while a long Orders list scrolls. */
-    .vq-sidebar .vq-turn-actions {
-        position: sticky; bottom: 0; z-index: 2;
-        margin: var(--vq-space-1) calc(-1 * var(--vq-space-4)) 0;
-        padding: var(--vq-space-2) var(--vq-space-4);
-        border-top: 1px solid var(--vq-rule);
-        background: var(--vq-paper);
-    }
     .vq-hand { grid-column: 1; grid-row: 2; border: 1px solid var(--vq-rule-2); border-radius: var(--vq-radius); }
     .vq-mobile-tabs { display: none; }
     .vq-step-banner { border: 1px solid var(--vq-rule-2); border-radius: var(--vq-radius); }
