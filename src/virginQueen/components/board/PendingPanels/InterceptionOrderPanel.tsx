@@ -1,12 +1,10 @@
 import React from "react";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import Button from "@mui/material/Button";
 import i18n from "../../../../constant/i18n";
 import {powerName, VQGame} from "../../../constant/general";
 import {spaceName} from "../../../mapData";
 import {ownerOf} from "../../../ownership";
 import {interceptionOrderOptions} from "../../../navalCombat";
+import {VqButton, VqText, VqStack} from "../../../ui";
 
 export interface PendingPanelProps {
     G: VQGame;
@@ -19,12 +17,12 @@ export const PendingInterceptionOrderPanel = ({G, moves, playerID}: PendingPanel
     i18n.use();
     const vqLocale = (i18n.getLocaleName() === "en" ? "en" : "zh_CN") as "en" | "zh_CN";
     if (G.pendingInterceptionOrder === undefined) return null;
-    return <Stack spacing={1}>
-        <Typography>{i18n.chain.vq.interceptionOrder.title} · {i18n.chain.vq.intercept.waiting} {powerName(G.pendingInterceptionOrder.defender, vqLocale)} {i18n.chain.vq.interceptionOrder.choose} {spaceName(G.pendingInterceptionOrder.to, vqLocale)} {i18n.chain.vq.interceptionOrder.move}{i18n.chain.vq.punct.period}</Typography>
+    return <VqStack>
+        <VqText variant="body">{i18n.chain.vq.interceptionOrder.title} · {i18n.chain.vq.intercept.waiting} {powerName(G.pendingInterceptionOrder.defender, vqLocale)} {i18n.chain.vq.interceptionOrder.choose} {spaceName(G.pendingInterceptionOrder.to, vqLocale)} {i18n.chain.vq.interceptionOrder.move}{i18n.chain.vq.punct.period}</VqText>
         {ownerOf(G, G.pendingInterceptionOrder.defender) === playerID && <>
             {interceptionOrderOptions(G).map((entry: {id: string; label: string}) =>
-                <Button key={entry.id} variant="outlined" onClick={() => moves.chooseInterceptionOrder({from: entry.id})}>{entry.label}</Button>)}
-            <Button variant="text" onClick={() => moves.autoInterceptionOrder({})}>{i18n.chain.vq.interceptionOrder.auto}</Button>
+                <VqButton key={entry.id} onClick={() => moves.chooseInterceptionOrder({from: entry.id})}>{entry.label}</VqButton>)}
+            <VqButton variant="text" onClick={() => moves.autoInterceptionOrder({})}>{i18n.chain.vq.interceptionOrder.auto}</VqButton>
         </>}
-    </Stack>;
+    </VqStack>;
 };

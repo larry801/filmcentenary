@@ -1,13 +1,4 @@
 import React from "react";
-import Box from "@mui/material/Box";
-import FormControl from "@mui/material/FormControl";
-import InputLabel from "@mui/material/InputLabel";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
-import Stack from "@mui/material/Stack";
-import ToggleButton from "@mui/material/ToggleButton";
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import Typography from "@mui/material/Typography";
 import i18n from "../../../constant/i18n";
 import {
     EventBranchChoice,
@@ -15,6 +6,8 @@ import {
     branchParamValues,
     effectiveBranchIds,
 } from "../../eventBranches";
+import {VqText, VqStack} from "../../ui";
+import {FormControl, InputLabel, MenuItem, Select} from "../../ui";
 
 const localeText = (zh: string, en: string): string => i18n.getLocaleName() === "en" ? en : zh;
 
@@ -69,39 +62,37 @@ export const EventBranchPanel = ({choice, selected, params, onSelect, onParam}: 
     const ids = effectiveBranchIds(choice, selected);
     const active = choice.branches.filter((entry) => ids.includes(entry.id));
     const two = choice.mode === "two";
-    return <Box sx={{mt: 1}} role="group" aria-label={localeText("事件效果分支", "Event effect branches")}>
-        <Typography variant="caption" color="text.secondary">
+    const pick = (id: string): void => {
+        if (two) {
+            const next = ids.includes(id) ? ids.filter((entry) => entry !== id) : [...ids, id];
+            onSelect(next.slice(0, choice.maxSelections));
+        } else {
+            onSelect([id]);
+        }
+    };
+    return <div className="vq-branch" role="group" aria-label={localeText("事件效果分支", "Event effect branches")}>
+        <VqText variant="caption" muted>
             {two
                 ? localeText(`选择 ${Math.min(choice.maxSelections, choice.branches.length)} 项效果`,
                     `Choose ${Math.min(choice.maxSelections, choice.branches.length)} effects`)
                 : localeText("选择效果分支", "Choose an effect branch")}
-        </Typography>
-        <ToggleButtonGroup
-            size="small"
-            color="primary"
-            value={two ? ids : ids[0]}
-            exclusive={!two}
-            onChange={(_, value: string | string[] | null) => {
-                if (value === null) return;
-                const next = Array.isArray(value) ? value : [value];
-                onSelect(two ? next.slice(0, choice.maxSelections) : next.slice(0, 1));
-            }}
-            sx={{display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5}}
-        >
-            {choice.branches.map((entry) =>
-                <ToggleButton key={entry.id} value={entry.id}
-                    disabled={two && ids.length >= choice.maxSelections && !ids.includes(entry.id)}
-                    sx={{textTransform: "none", py: 0.25, px: 1}}>
-                    {entry.label}
-                </ToggleButton>)}
-        </ToggleButtonGroup>
-        <Stack spacing={0.5} sx={{mt: 0.5}}>
+        </VqText>
+        <div className="vq-segment" role={two ? "group" : "radiogroup"}>
+            {choice.branches.map((entry) => {
+                const pressed = ids.includes(entry.id);
+                return <button key={entry.id} type="button" className="vq-segment__btn"
+                    role={two ? "checkbox" : "radio"} aria-checked={pressed} aria-pressed={pressed}
+                    disabled={two && ids.length >= choice.maxSelections && !pressed}
+                    onClick={() => pick(entry.id)}>{entry.label}</button>;
+            })}
+        </div>
+        <VqStack spacing="sm" sx={{mt: 0.5}}>
             {active.map((entry) => {
                 const values = branchParamValues(entry, params[entry.id]);
-                return <Box key={entry.id}>
-                    {entry.hint !== undefined && <Typography variant="caption" color="text.secondary" sx={{display: "block"}}>
+                return <div key={entry.id}>
+                    {entry.hint !== undefined && <VqText variant="caption" muted sx={{display: "block"}}>
                         {entry.hint}
-                    </Typography>}
+                    </VqText>}
                     {entry.params.map((spec) => {
                         const options = spec.options(valuesBefore(entry, spec.id, params[entry.id]));
                         return <ParamSelect key={spec.id}
@@ -112,8 +103,8 @@ export const EventBranchPanel = ({choice, selected, params, onSelect, onParam}: 
                             optional={spec.optional}
                             onChange={(next) => onParam(entry.id, spec.id, next)}/>;
                     })}
-                </Box>;
+                </div>;
             })}
-        </Stack>
-    </Box>;
+        </VqStack>
+    </div>;
 };

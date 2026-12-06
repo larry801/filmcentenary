@@ -1,16 +1,7 @@
-import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
-import FormControl from "@mui/material/FormControl";
 import {EventBranchPanel} from "../EventBranchPanel";
 import {branchParamValues, effectiveBranchIds, eventBranchChoice, eventBranchTarget} from "../../../eventBranches";
 import {eventTargetOptions, eventTargetValue} from "../../../eventTargets";
 import {POLISH_ELECTION_POWERS, polishElectionBidOptions, polishElectionBidValue, polishElectionTargetValue, type PolishElectionBidChoices, type PolishElectionPower} from "../../../polishElection";
-import InputLabel from "@mui/material/InputLabel";
-import MenuItem from "@mui/material/MenuItem";
-import Paper from "@mui/material/Paper";
-import Select from "@mui/material/Select";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import i18n from "../../../../constant/i18n";
 import {powerName, landCount, POWERS, Power} from "../../../constant/general";
 import {cardById, cardName} from "../../../constant/cards";
@@ -22,6 +13,8 @@ import {canPlayEspionageEvent, canPlayNorthernRising, doubleAgentTargets, isEspi
 
 import {ArmyMutinyTargetSelect, CardArt, EventTargetSelect, GermanRecruitmentTargetSelect, HolyLeagueTargetSelect, MenendezTargetSelect, PolishElectionTargetSelect, StaffordTargetSelect, armyMutinyTargetValue, cardKindLabel, eventTargetMode, germanRecruitmentTargetValue, holyLeagueTargetOptions, holyLeagueTargetValue, leaderLabel, menendezTargetOptions, menendezTargetValue, playEventCard, staffordTargetValue} from "../helpers";
 import {useVQBoard} from "../BoardContext";
+import {VqButton, VqText, VqStack, VqChip} from "../../../ui";
+import {FormControl, InputLabel, MenuItem, Select} from "../../../ui";
 
 export const CardDetail = ({id}: {id: string}) => {
     const {G, ctx, moves, vqLocale, selected, setSelectedCard, eventSelection, from, eventTarget, espionageEventTarget, holyLeagueEventTarget, menendezEventTarget, polishElectionBids, armyMutinySelection, staffordSelection, germanRecruitmentSelection, setEventTarget, setEspionageEventTarget, setHolyLeagueEventTarget, setMenendezEventTarget, setPolishElectionBids, setArmyMutinySelection, setStaffordSelection, setGermanRecruitmentSelection, setEventBranches, setEventBranchParam, foreignArmySize, setForeignArmySize, me, ps, canAct, onSelect, space} = useVQBoard();
@@ -66,14 +59,14 @@ export const CardDetail = ({id}: {id: string}) => {
     const targetOptions = canPlayAsEvent && branchChoice === undefined && targetMode === "freeText" && me !== undefined
         ? eventTargetOptions(G, id, me) : [];
     const targetChoice = eventTargetValue(targetOptions, eventTarget);
-    return <Paper key={id} variant="outlined" sx={{p: 0.75, mb: 0.5}}>
-        <Stack direction="row" spacing={0.5} sx={{alignItems: "center", flexWrap: "wrap"}}>
-            <Typography variant="caption" sx={{fontWeight: 700}}>{cardName(id, vqLocale)}</Typography>
-            <Chip size="small" label={`${def.cp} CP`} color={def.kind === "home" ? "secondary" : "default"}/>
-            <Chip size="small" variant="outlined" label={cardKindLabel(def)}/>
-        </Stack>
+    return <div className="vq-card vq-card--pad">
+        <VqStack direction="row" spacing="sm" wrap sx={{alignItems: "center", flexWrap: "wrap"}}>
+            <VqText variant="caption" sx={{fontWeight: 700}}>{cardName(id, vqLocale)}</VqText>
+            <VqChip tone={def.kind === "home" ? "filled" : "outline"}>{`${def.cp} CP`}</VqChip>
+            <VqChip >{cardKindLabel(def)}</VqChip>
+        </VqStack>
         <CardArt def={def} className="vq-card-detail-art"/>
-        {cardText !== undefined && <Typography variant="caption" color="text.secondary">{cardText}</Typography>}
+        {cardText !== undefined && <VqText variant="caption" muted>{cardText}</VqText>}
         {branchChoice !== undefined && <EventBranchPanel choice={branchChoice} selected={eventSelection.branches}
             params={eventSelection.branchParams} onSelect={setEventBranches} onParam={setEventBranchParam}/>}
         {branchChoice === undefined && espionageTargets.length > 0 && <Select size="small" fullWidth value={espionageTarget}
@@ -109,8 +102,8 @@ export const CardDetail = ({id}: {id: string}) => {
                 setGermanRecruitmentSelection({space, power, secondSpace, secondPower})}/>}
         {targetOptions.length > 0 && <EventTargetSelect cardId={id} options={targetOptions}
             value={targetChoice ?? ""} onChange={setEventTarget}/>}
-        <Stack direction="row" spacing={0.5} sx={{mt: 0.5}}>
-            {canPlayAsEvent && <Button size="small" variant="contained"
+        <VqStack direction="row" spacing="sm" sx={{mt: 0.5}}>
+            {canPlayAsEvent && <VqButton variant="primary" small
                                               disabled={disabled || foreignWarBlocked || !branchComplete ||
                                                   (branchChoice === undefined && isEspionageEvent(handler) && !canPlayEspionageEvent(G, me!, handler, espionageTarget)) ||
                                                   (branchChoice !== undefined && isEspionageEvent(handler) &&
@@ -136,9 +129,9 @@ export const CardDetail = ({id}: {id: string}) => {
                                                   setSelectedCard(undefined);
                                               }}>
                 {def.kind === "home" ? i18n.chain.vq.board.useAbility : i18n.chain.vq.board.asEvent}
-            </Button>}
-            <Button size="small" variant="outlined" disabled={disabled || def.officialKind === "mandatory"}
-                    onClick={() => {moves.playCard({cardId: id}); setSelectedCard(undefined);}}>{i18n.chain.vq.board.asCp}</Button>
-        </Stack>
-    </Paper>;
+            </VqButton>}
+            <VqButton small disabled={disabled || def.officialKind === "mandatory"}
+                    onClick={() => {moves.playCard({cardId: id}); setSelectedCard(undefined);}}>{i18n.chain.vq.board.asCp}</VqButton>
+        </VqStack>
+    </div>;
 };

@@ -1,13 +1,11 @@
 import React from "react";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import Button from "@mui/material/Button";
 import i18n from "../../../../constant/i18n";
 import {powerName} from "../../../constant/general";
 import {cardName} from "../../../constant/cards";
 import {ownerOf} from "../../../ownership";
 import {cardEventOptions} from "../../../cardEvents";
 import {PendingPanelProps} from "./types";
+import {VqButton, VqText, VqStack} from "../../../ui";
 
 export interface PendingCardEventPanelProps extends PendingPanelProps {
     numPlayers: number;
@@ -19,20 +17,20 @@ export const PendingCardEventPanel = ({G, moves, playerID, numPlayers}: PendingC
     const vqLocale = (i18n.getLocaleName() === "en" ? "en" : "zh_CN") as "en" | "zh_CN";
     if (G.pendingCardEvent === undefined) return null;
     const pending = G.pendingCardEvent;
-    return <Stack spacing={1}>
-        <Typography>{pending.kind === "cancelEvent" ? i18n.chain.vq.board.response : i18n.chain.vq.board.vizier} · {i18n.chain.vq.board.waitingOttoman}</Typography>
-        {pending.kind === "cancelEvent" ? <Typography variant="body2">
+    return <VqStack>
+        <VqText variant="body">{pending.kind === "cancelEvent" ? i18n.chain.vq.board.response : i18n.chain.vq.board.vizier} · {i18n.chain.vq.board.waitingOttoman}</VqText>
+        {pending.kind === "cancelEvent" ? <VqText variant="body">
             {cardName(pending.cardId, vqLocale)} {i18n.chain.vq.board.notResolved}
-        </Typography> : pending.step === "recruit" ? <Typography variant="body2">
+        </VqText> : pending.step === "recruit" ? <VqText variant="body">
             {i18n.chain.vq.board.canAdd} {pending.remaining} {i18n.chain.vq.board.units}. {i18n.chain.vq.board.regularsHome}
-        </Typography> : <Typography variant="body2">
+        </VqText> : <VqText variant="body">
             {i18n.chain.vq.board.chooseRecruit}
-        </Typography>}
+        </VqText>}
         {pending.kind === "grandVizier" && pending.step === "effect" && numPlayers >= 5 &&
-            !G.suezDone && <Typography variant="body2">
+            !G.suezDone && <VqText variant="body">
                 {i18n.chain.vq.board.canalRoll}: {G.suezAttempts}{G.powers.ottoman.scienceBonuses.includes("excavation") ? i18n.chain.vq.board.excavation : ""}{i18n.chain.vq.board.canalSuccess}
-            </Typography>}
+            </VqText>}
         {ownerOf(G, pending.responding) === playerID && cardEventOptions(G, numPlayers).map((entry) =>
-            <Button key={entry.id} variant="outlined" onClick={() => moves.chooseCardEvent({choice: entry.id})}>{entry.label}</Button>)}
-    </Stack>;
+            <VqButton key={entry.id} onClick={() => moves.chooseCardEvent({choice: entry.id})}>{entry.label}</VqButton>)}
+    </VqStack>;
 };

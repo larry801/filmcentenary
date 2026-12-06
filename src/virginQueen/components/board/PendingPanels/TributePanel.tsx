@@ -1,12 +1,10 @@
 import React from "react";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import Button from "@mui/material/Button";
 import i18n from "../../../../constant/i18n";
 import {powerName} from "../../../constant/general";
 import {ownerOf} from "../../../ownership";
 import {tributeOptions} from "../../../moves";
 import {PendingPanelProps} from "./types";
+import {VqButton, VqText, VqStack} from "../../../ui";
 
 /** Ottoman Tribute (#2) response window: the target pays or refuses. */
 export const PendingTributePanel = ({G, moves, playerID}: PendingPanelProps) => {
@@ -16,14 +14,14 @@ export const PendingTributePanel = ({G, moves, playerID}: PendingPanelProps) => 
     const pending = G.pendingTribute;
     const t = i18n.chain.vq.tribute;
     const canChoose = ownerOf(G, pending.target) === playerID;
-    return <Stack spacing={1}>
-        <Typography>{t.title} · {t.waiting} {powerName(pending.target, vqLocale)}</Typography>
+    return <VqStack>
+        <VqText variant="body">{t.title} · {t.waiting} {powerName(pending.target, vqLocale)}</VqText>
         {canChoose && <>
-            <Typography variant="body2">{t.choose}</Typography>
-            <Stack direction="row" spacing={0.5} sx={{flexWrap: "wrap"}}>
-                {tributeOptions(G).map((option) => <Button key={option.id} variant="outlined"
-                    onClick={() => moves.chooseTribute({choice: option.id})}>{option.label}</Button>)}
-            </Stack>
+            <VqText variant="body">{t.choose}</VqText>
+            <VqStack direction="row" spacing="sm" wrap>
+                {tributeOptions(G).map((option) => <VqButton key={option.id}
+                    onClick={() => moves.chooseTribute({choice: option.id})}>{option.label}</VqButton>)}
+            </VqStack>
         </>}
-    </Stack>;
+    </VqStack>;
 };

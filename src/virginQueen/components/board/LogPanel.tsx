@@ -1,11 +1,10 @@
 import React from "react";
-import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
 import i18n from "../../../constant/i18n";
 import {SetupLogCode} from "../../constant/general";
 import {SPACES} from "../../mapData";
 import {localizeLogLine} from "../../logText";
 import {scenarioName} from "../../scenario";
+import {VqButton, VqChip} from "../../ui";
 
 export interface LogMark {
     /** Index in `log` where this turn/phase starts. */
@@ -145,12 +144,13 @@ export const LogPanel = ({
     let previousGroup: string | undefined;
     return <div className="vq-log">
         <div className="vq-log-filters" role="group" aria-label={i18n.chain.vq.log.title}>
-            {FILTERS.map((candidate) => <Chip key={candidate} size="small" clickable
-                variant={filter === candidate ? "filled" : "outlined"}
-                color={filter === candidate ? "primary" : "default"}
-                label={(i18n.chain.vq.log as unknown as Record<string, string>)[FILTER_LABEL[candidate]] ?? candidate}
+            {FILTERS.map((candidate) => <VqChip key={candidate}
+                tone={filter === candidate ? "filled" : "outline"}
+                className="vq-chip--pressable"
                 aria-pressed={filter === candidate}
-                onClick={() => setFilter(candidate)}/>)}
+                onClick={() => setFilter(candidate)}>
+                {(i18n.chain.vq.log as unknown as Record<string, string>)[FILTER_LABEL[candidate]] ?? candidate}
+            </VqChip>)}
         </div>
         <ol className="vq-log-list">
             {visible.map((entry) => {
@@ -165,11 +165,11 @@ export const LogPanel = ({
             })}
         </ol>
         {ordered.length === 0 && <span className="vq-log-empty">{i18n.chain.vq.intel.none}</span>}
-        {hidden > 0 && <Button size="small" onClick={() => setExpanded(true)}>
+        {hidden > 0 && <VqButton small onClick={() => setExpanded(true)}>
             {i18n.chain.vq.log.showAll} ({hidden})
-        </Button>}
-        {expanded && ordered.length > pageSize && <Button size="small" onClick={() => setExpanded(false)}>
+        </VqButton>}
+        {expanded && ordered.length > pageSize && <VqButton small onClick={() => setExpanded(false)}>
             {i18n.chain.vq.log.collapse}
-        </Button>}
+        </VqButton>}
     </div>;
 };

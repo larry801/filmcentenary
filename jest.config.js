@@ -19,6 +19,9 @@ module.exports = {
   // tail-bound: on a 4-core box the default (cores - 1) measured 113.7 s and
   // four workers 83.0 s.  Six workers oversubscribed it back to 88.2 s, so the
   // ceiling is the core count.  `JEST_MAX_WORKERS` narrows it on a busy machine.
+  // Components import their stylesheet directly (Vite handles it in the app);
+  // under node there is no CSS loader, so map every `.css` import to an empty module.
+  moduleNameMapper: {"\\.css$": "<rootDir>/test/cssStub.js"},
   maxWorkers: process.env.JEST_MAX_WORKERS ? Number(process.env.JEST_MAX_WORKERS) : "100%",
   setupFilesAfterEnv: ["./config.js"]
 };

@@ -1,6 +1,6 @@
 import React from "react";
-import Button from "@mui/material/Button";
 import i18n from "../../../constant/i18n";
+import {VqButton} from "../../ui";
 
 export interface StepBannerProps {
     /** Completed and pending step labels, in order, e.g. ["Origin", "Units", "Target"]. */
@@ -30,8 +30,8 @@ export const StepBanner = ({steps, active, hint, onCancel}: StepBannerProps) => 
             </li>)}
         </ol>
         {hint !== undefined && hint !== "" && <span className="vq-step-hint">{hint}</span>}
-        {onCancel !== undefined && <Button size="small" variant="text" onClick={onCancel}>
+        {onCancel !== undefined && <VqButton variant="text" small onClick={onCancel}>
             {i18n.chain.vq.step.cancel}
-        </Button>}
+        </VqButton>}
     </div>;
 };

@@ -1,15 +1,10 @@
-import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
-import Drawer from "@mui/material/Drawer";
-import Tab from "@mui/material/Tab";
-import Tabs from "@mui/material/Tabs";
-import Snackbar from "@mui/material/Snackbar";
-import Alert from "@mui/material/Alert";
+import React from "react";
+import i18n from "../../constant/i18n";
 import {VQSurface} from "./theme";
+import {VqButton, VqChip, VqDrawer, VqSheet, VqStack, VqText, VqToast} from "../ui";
 import {ConfirmDialog} from "./board/ConfirmDialog";
 import {StepBanner} from "./board/StepBanner";
 import {DiceToast} from "./board/DiceToast";
-import {MobileSpaceSheet} from "./board/MobileSpaceSheet";
 import {PendingBeaconPanel} from "./board/PendingPanels/BeaconPanel";
 import {PendingEspionagePanel} from "./board/PendingPanels/EspionagePanel";
 import {PendingAbjurationPanel} from "./board/PendingPanels/AbjurationPanel";
@@ -29,20 +24,14 @@ import {PendingInterceptPanel} from "./board/PendingPanels/InterceptPanel";
 import {PendingInterceptionOrderPanel} from "./board/PendingPanels/InterceptionOrderPanel";
 import {PendingPolishElectionPanel} from "./board/PendingPanels/PolishElectionPanel";
 import ExportLogButton from "../../components/export-log-button";
-import Paper from "@mui/material/Paper";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import i18n from "../../constant/i18n";
-import {CONTROLLER_COLORS, powerName, powerShortName, minorName, landCount, Power, powerAt, treasureName} from "../constant/general";
+import {CONTROLLER_COLORS, powerName, minorName, landCount, Power, powerAt, treasureName} from "../constant/general";
 import {cardById, cardName} from "../constant/cards";
-import {seaZoneName} from "../mapData";
 import {formationCapacity, landNeighbors} from "../util";
 import {VQMap} from "./map";
 import {TutorialGuide} from "./tutorial-guide";
 import {ownerOf} from "../ownership";
-import {scenarioName} from "../scenario";
 
-import {CardArt, VirginQueenBoardProps, cardKindLabel, gameOverReasonText, placeLabel, vpTieBreakSummary, vqLocaleNow} from "./board/helpers";
+import {CardArt, VirginQueenBoardProps, cardKindLabel, gameOverReasonText, placeLabel, vpTieBreakSummary} from "./board/helpers";
 import {useBoardState} from "./board/useBoardState";
 import {VQBoardContext} from "./board/BoardContext";
 import {CardDrawPanel} from "./board/panels/CardDrawPanel";
@@ -57,7 +46,7 @@ export * from "./board/helpers";
 
 export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
     const board = useBoardState(props);
-    const {setMode, G, log, ctx, moves, playerID, matchID, vqLocale, militaryGoal, selected, isDesktop, mobileView, setMobileView, handExpanded, setHandExpanded, selectedCard, setSelectedCard, actionRef, sidebarRef, panelID, mode, from, setFrom, movingUnits, movingLeaders, setTransportZones, actionNotice, setActionNotice, openCard, gregorianTarget, setGregorianTarget, setSelectedActionResponder, selectedAbjurationPower, setSelectedAbjurationPower, confirmAction, setConfirmAction, sheetOpen, setSheetOpen, formationSheetOpen, setFormationSheetOpen, setViewPower, owned, piracyResponder, actionResponders, myActionChoices, actionResponder, responsePower, me, myTurn, switchToTab, phase, phaseText, displayYear, ps, cp, hand, canAct, vqCombatRetrieve, mapHighlights, stepInfo, stackPicker, formationSummary, onSelect, spaceDef, standings, pendingPower, hasResponse, winterChoiceRequired, needsAction, winterChoiceLabel, winterReturnChoice, winterReturnHint, panelProps} = board;
+    const {setMode, G, ctx, log, moves, playerID, matchID, vqLocale, militaryGoal, selected, isDesktop, mobileView, setMobileView, handExpanded, setHandExpanded, selectedCard, setSelectedCard, actionRef, sidebarRef, panelID, mode, from, setFrom, movingUnits, movingLeaders, setTransportZones, actionNotice, setActionNotice, openCard, gregorianTarget, setGregorianTarget, setSelectedActionResponder, selectedAbjurationPower, setSelectedAbjurationPower, confirmAction, setConfirmAction, formationSheetOpen, setFormationSheetOpen, setViewPower, owned, piracyResponder, actionResponders, myActionChoices, actionResponder, responsePower, me, myTurn, switchToTab, phase, ps, cp, hand, canAct, vqCombatRetrieve, mapHighlights, stepInfo, stackPicker, formationSummary, onSelect, space, spaceDef, selectedSea, pendingPower, hasResponse, winterChoiceRequired, needsAction, winterChoiceLabel, winterReturnHint, panelProps} = board;
     // Rule 13.1/16.1/10.6: the first click of a move (or of Spring Deployment)
     // picks the origin, so those highlights are starting points, not targets.
     const originStep = mapHighlights !== undefined && from === null &&
@@ -76,7 +65,6 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
         if (G.pendingCityRebels) return <PendingCityRebelsPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingConversion) return <PendingConversionPanel G={G} moves={moves} playerID={playerID} ctx={ctx}/>;
         if (G.pendingScienceTreasure) return <PendingScienceTreasurePanel G={G} moves={moves} playerID={playerID}/>;
-        if (G.pendingTribute) return <PendingTributePanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingMutiny) return <PendingMutinyPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.gregorianResponse) return <PendingGregorianPanel G={G} moves={moves} playerID={playerID}
             target={gregorianTarget} onTargetChange={setGregorianTarget}/>;
@@ -96,24 +84,23 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
         if (G.pendingRebelMove) {
             const pending = G.pendingRebelMove;
             const isResponder = ownerOf(G, pending.power) === playerID;
-            const targets = landNeighbors(pending.space).map((n) => n.id);
-            const locale = vqLocale;
-            return <Stack spacing={1}>
-                <Typography>{powerName(pending.power, locale)}: {i18n.chain.vq.board.rebelMove}</Typography>
-                <Typography variant="body2">
-                    {minorName(pending.minor, locale)} {i18n.chain.vq.board.rebelsIn} {placeLabel(pending.space)}
-                </Typography>
+            const targets = landNeighbors(pending.space).map((neighbor) => neighbor.id);
+            return <VqStack spacing="sm">
+                <VqText>{powerName(pending.power, vqLocale)}: {i18n.chain.vq.board.rebelMove}</VqText>
+                <VqText variant="caption">
+                    {minorName(pending.minor, vqLocale)} {i18n.chain.vq.board.rebelsIn} {placeLabel(pending.space)}
+                </VqText>
                 {isResponder && targets.map((id) =>
-                    <Button key={id} onClick={() => moves.chooseRebelMove({to: id})}>
+                    <VqButton key={id} small onClick={() => moves.chooseRebelMove({to: id})}>
                         {i18n.chain.vq.board.moveTo} {placeLabel(id)}
-                    </Button>)}
-                {isResponder && <Button onClick={() => moves.chooseRebelMove({to: "decline"})}>
+                    </VqButton>)}
+                {isResponder && <VqButton small onClick={() => moves.chooseRebelMove({to: "decline"})}>
                     {i18n.chain.vq.board.declineRebelMove}
-                </Button>}
-            </Stack>;
+                </VqButton>}
+            </VqStack>;
         }
         if (me === undefined) {
-            return <Typography variant="body2" color="text.secondary">{i18n.chain.vq.actionPanel.spectator}</Typography>;
+            return <VqText variant="caption">{i18n.chain.vq.actionPanel.spectator}</VqText>;
         }
         if (phase === "cardDraw") return <CardDrawPanel/>;
         if (phase === "action") return <ActionPhasePanel/>;
@@ -131,34 +118,50 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
     const tieBreakSummary = ctx.gameover !== undefined && (ctx.gameover.reason === "standard" || ctx.gameover.reason === "timeLimit")
         ? vpTieBreakSummary(G, vqLocale) : undefined;
     const singleClickMode = mode !== "inspect" && mode !== "spring" && mode !== "moveLand" && mode !== "moveNaval" && mode !== "navalTransport";
+    const tabs: Array<[string, string]> = [["map", i18n.chain.vq.shell.map],
+        ["action", needsAction ? i18n.chain.vq.shell.actionNeeded : i18n.chain.vq.shell.action],
+        ["hand", `${i18n.chain.vq.shell.hand} ${hand.length}`], ["intel", i18n.chain.vq.shell.intel]];
+    const hasSpaceCard = selected !== undefined && (spaceDef !== undefined || selectedSea !== undefined);
 
     return <VQBoardContext.Provider value={board}><VQSurface><div className={`vq-board ${actingNow ? "vq-board--my-turn" : "vq-board--waiting"}`}
         style={{"--vq-turn-color": CONTROLLER_COLORS[turnPower]} as React.CSSProperties}>
-        <a className="vq-skip-link" href={`#${panelID}-action`}>{i18n.chain.vq.shell.skipToActions}</a>
+        <a className="vq-skip-link" href={`#${panelID}-action`} onClick={(event) => {
+            // On a phone the Orders pane may be behind the dock; bring it up so
+            // the skip link lands on a visible panel.
+            if (!isDesktop) setMobileView("action");
+            event.preventDefault();
+            document.getElementById(`${panelID}-action`)?.focus();
+        }}>{i18n.chain.vq.shell.skipToActions}</a>
+        <StatusOverlay/>
         {hasResponse && <div className="vq-response" role="status" aria-live="polite">
             <span>{i18n.chain.vq.shell.responseNeeded} · {powerName(pendingPower, vqLocale)}{ownerOf(G, pendingPower) === playerID ? ` · ${i18n.chain.vq.shell.yourTurn}` : ` · ${i18n.chain.vq.shell.waiting}`}{switchToTab(pendingPower) !== undefined ? ` · ${switchToTab(pendingPower)}` : ""}</span>
-            {!isDesktop && <Button size="small" onClick={() => setMobileView("action")}>{i18n.chain.vq.shell.viewResponse}</Button>}
+            {!isDesktop && <VqButton small variant="primary" onClick={() => setMobileView("action")}>{i18n.chain.vq.shell.viewResponse}</VqButton>}
         </div>}
         {!hasResponse && winterChoiceRequired && <div className="vq-response" role="status" aria-live="polite">
             <span>{winterChoiceLabel}{me !== undefined ? ` · ${powerName(me, vqLocale)}` : ""}</span>
-            {!isDesktop && <Button size="small" onClick={() => setMobileView("action")}>{i18n.chain.vq.shell.viewResponse}</Button>}
+            {!isDesktop && <VqButton small variant="primary" onClick={() => setMobileView("action")}>{i18n.chain.vq.shell.viewResponse}</VqButton>}
         </div>}
         {/* Winter return revisions are optional: the automatic move already
             stands, so this only points at the extra choices in Card Draw. */}
         {!hasResponse && winterReturnHint && <div className="vq-response" role="status" aria-live="polite">
             <span>{winterChoiceLabel}{me !== undefined ? ` · ${powerName(me, vqLocale)}` : ""}</span>
-            {!isDesktop && <Button size="small" onClick={() => setMobileView("action")}>{i18n.chain.vq.shell.viewResponse}</Button>}
+            {!isDesktop && <VqButton small variant="primary" onClick={() => setMobileView("action")}>{i18n.chain.vq.shell.viewResponse}</VqButton>}
         </div>}
-        <Tabs className="vq-mobile-tabs" value={mobileView} onChange={(_event, value) => setMobileView(value)} variant="fullWidth" aria-label={i18n.chain.vq.shellUi.panelsAria}>
-            {[["map", i18n.chain.vq.shell.map], ["action", needsAction ? i18n.chain.vq.shell.actionNeeded : i18n.chain.vq.shell.action], ["hand", `${i18n.chain.vq.shell.hand} ${hand.length}`], ["intel", i18n.chain.vq.shell.intel]].map(([value, label]) =>
-                <Tab key={value} id={`${panelID}-tab-${value}`} aria-controls={`${panelID}-${value}`} value={value} label={label}/>)}
-        </Tabs>
         <div className="vq-workspace">
             <section className="vq-panel vq-map-panel" {...panelProps("map")}>
                 <VQMap G={G} selected={selected} origin={from} onSelect={onSelect}
                        highlights={mapHighlights} highlightLabel={originStep ? i18n.chain.vq.legend.origin : undefined}
                        dimUnavailable/>
-                <StatusOverlay/>
+                {!isDesktop && from !== null && (mode === "spring" || mode === "moveLand" || mode === "navalTransport") &&
+                        <div className="vq-map-formation">
+                            <VqText variant="caption" className="vq-formation-summary"
+                                style={{color: landCount(movingUnits) > formationCapacity(movingLeaders) ? "var(--vq-danger)" : undefined}}>
+                                {formationSummary()}
+                            </VqText>
+                            <VqButton small onClick={() => setFormationSheetOpen(true)}>
+                                {i18n.chain.vq.springUi.adjustFormation}
+                            </VqButton>
+                        </div>}
                 {stepInfo !== undefined && <StepBanner steps={stepInfo.steps} active={stepInfo.active}
                     hint={from !== null && (mode === "spring" || mode === "moveLand" || mode === "navalTransport")
                         ? i18n.chain.vq.step.unitsHint
@@ -167,63 +170,57 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
                         // A staged origin is undone first; otherwise cancel leaves the action mode.
                         if (from !== null) {setFrom(null); setTransportZones([]);} else if (mode !== "spring") setMode("inspect");
                     }}/>}
-                {!isDesktop && from !== null && (mode === "spring" || mode === "moveLand" || mode === "navalTransport") &&
-                        <Paper className="vq-map-formation" variant="outlined">
-                            <Typography className="vq-formation-summary" variant="caption" aria-live="polite"
-                                color={landCount(movingUnits) > formationCapacity(movingLeaders) ? "error" : undefined}>
-                                {formationSummary()}
-                            </Typography>
-                            <Button size="small" variant="outlined" onClick={() => setFormationSheetOpen(true)}>
-                                {i18n.chain.vq.springUi.adjustFormation}
-                            </Button>
-                        </Paper>}
-                {!isDesktop && selected && from === null && <div className="vq-map-selection">
-                    <Button size="small" variant="contained" onClick={() => setMobileView("action")}>
-                        {`${spaceDef !== undefined ? placeLabel(spaceDef.id) : seaZoneName(selected, vqLocaleNow())} · ${i18n.chain.vq.shell.detailOps}`}
-                    </Button>
-                </div>}
+                {/* The selected space's card sits under the map and never covers
+                    a click target; on a phone its button opens the Orders pane. */}
+                <div className="vq-space-card" hidden={!hasSpaceCard}>
+                    <SpaceDetail/>
+                    {!isDesktop && <div className="vq-space-card__open">
+                        <VqButton small variant="primary" onClick={() => setMobileView("action")}>
+                            {i18n.chain.vq.shell.detailOps}
+                        </VqButton>
+                    </div>}
+                </div>
             </section>
             <aside className="vq-sidebar" ref={sidebarRef}>
             <section className="vq-panel vq-actions" ref={actionRef} {...panelProps("action")}>
                 <TutorialGuide G={G} ctx={ctx} playerID={playerID}/>
                 <div className="vq-panel-heading"><h2>{ctx.gameover !== undefined ? i18n.chain.vq.shell.gameOver :
                     hasResponse ? i18n.chain.vq.shell.responseSettlement : i18n.chain.vq.shell.currentAction}</h2>
-                    {ctx.gameover === undefined && <Chip variant="outlined" label={me ? `${cp} CP` : i18n.chain.vq.shell.spectator}/>}</div>
-                {actionNotice !== undefined && <Alert severity="error" sx={{mb: 1}} role="alert"
-                    onClose={() => setActionNotice(undefined)}>{actionNotice}</Alert>}
-                {owned.length > 1 && <Stack direction="row" spacing={0.5} useFlexGap sx={{flexWrap: "wrap", mb: 1}}>
-                    {owned.map((power) => <Button key={power} size="small" disabled={myTurn || !!responsePower}
-                        variant={me === power ? "contained" : "outlined"} onClick={() => setViewPower(power)}>{powerName(power, vqLocale)}</Button>)}
-                </Stack>}
-                {ctx.gameover !== undefined ? <Paper variant="outlined" sx={{p: 1.5, mb: 1}} role="status">
-                    <Typography variant="h6">{i18n.chain.vq.shell.gameOver} · {i18n.chain.vq.shell.winner}{i18n.chain.vq.punct.colon}P{Number(ctx.gameover.winner) + 1} {powerName((ctx.gameover.power ?? powerAt(String(ctx.gameover.winner))) as Power, vqLocale)}</Typography>
-                    <Typography variant="body2">{i18n.chain.vq.shell.reason}: {gameOverReasonText(ctx.gameover.reason, vqLocale, G)}</Typography>
-                    {tieBreakSummary !== undefined && <Typography variant="caption" component="p">
-                        {tieBreakSummary}
-                    </Typography>}
-                    {ctx.gameover.reason === "military" && ctx.gameover.power !== undefined && <Typography variant="caption">
+                    {ctx.gameover === undefined && <VqChip tone="filled">{me ? `${cp} CP` : i18n.chain.vq.shell.spectator}</VqChip>}</div>
+                {actionNotice !== undefined && <div className="vq-notice vq-notice--error" role="alert">
+                    <span className="vq-grow">{actionNotice}</span>
+                    <VqButton variant="text" small onClick={() => setActionNotice(undefined)} aria-label={i18n.chain.vq.shell.close}>×</VqButton>
+                </div>}
+                {owned.length > 1 && <VqStack direction="row" spacing="sm" wrap>
+                    {owned.map((power) => <VqButton key={power} small disabled={myTurn || !!responsePower}
+                        pressed={me === power} onClick={() => setViewPower(power)}>{powerName(power, vqLocale)}</VqButton>)}
+                </VqStack>}
+                {ctx.gameover !== undefined ? <div className="vq-card vq-card--pad" role="status">
+                    <VqText variant="title">{i18n.chain.vq.shell.gameOver} · {i18n.chain.vq.shell.winner}{i18n.chain.vq.punct.colon}P{Number(ctx.gameover.winner) + 1} {powerName((ctx.gameover.power ?? powerAt(String(ctx.gameover.winner))) as Power, vqLocale)}</VqText>
+                    <VqText variant="caption" block>{i18n.chain.vq.shell.reason}: {gameOverReasonText(ctx.gameover.reason, vqLocale, G)}</VqText>
+                    {tieBreakSummary !== undefined && <VqText variant="caption" block>{tieBreakSummary}</VqText>}
+                    {ctx.gameover.reason === "military" && ctx.gameover.power !== undefined && <VqText variant="caption" block>
                         {militaryGoal(ctx.gameover.power as Power)}
-                    </Typography>}
-                    {ctx.gameover.reason === "catholicReligious" && <Typography variant="caption">
+                    </VqText>}
+                    {ctx.gameover.reason === "catholicReligious" && <VqText variant="caption" block>
                         {i18n.chain.vq.shell.catholicReligiousRule}
-                    </Typography>}
+                    </VqText>}
                     {matchID !== undefined && <ExportLogButton gameName="virginQueen" matchID={matchID} log={log}/>}
-                </Paper> : actionPanel()}
-                <SpaceDetail/>
+                </div> : actionPanel()}
             </section>
             <IntelPanel/>
             </aside>
             <section className="vq-panel vq-hand" {...panelProps("hand")}>
                 <div className="vq-panel-heading"><h2>{i18n.chain.vq.shell.handTitle} <span style={{fontWeight: 400}}>· {hand.length} {i18n.chain.vq.cardTray.cards}</span></h2>
-                    <Stack direction="row" spacing={0.5}>
-                        {ps?.treasures.map((treasure, index) => <Button key={index} size="small" variant="outlined"
-                            disabled={!canAct || !ps.cardPlayed || ps.treasurePlayed} onClick={() => moves.playTreasure({index})}>{treasureName(treasure, vqLocale)}</Button>)}
-                        {isDesktop && <Button size="small" aria-expanded={handExpanded} aria-controls={`${panelID}-cards`}
-                            onClick={() => setHandExpanded(!handExpanded)}>{handExpanded ? i18n.chain.vq.cardTray.collapse : i18n.chain.vq.cardTray.expand}</Button>}
-                    </Stack>
+                    <VqStack direction="row" spacing="sm" wrap>
+                        {ps?.treasures.map((treasure, index) => <VqButton key={index} small
+                            disabled={!canAct || !ps.cardPlayed || ps.treasurePlayed} onClick={() => moves.playTreasure({index})}>{treasureName(treasure, vqLocale)}</VqButton>)}
+                        {isDesktop && <VqButton small aria-expanded={handExpanded} aria-controls={`${panelID}-cards`}
+                            onClick={() => setHandExpanded(!handExpanded)}>{handExpanded ? i18n.chain.vq.cardTray.collapse : i18n.chain.vq.cardTray.expand}</VqButton>}
+                    </VqStack>
                 </div>
                 <div id={`${panelID}-cards`} hidden={isDesktop && !handExpanded}>
-                    {hand.length === 0 && <Typography variant="body2" color="text.secondary">{me ? i18n.chain.vq.cardTray.noCards : i18n.chain.vq.cardTray.spectator}</Typography>}
+                    {hand.length === 0 && <VqText variant="caption" block>{me ? i18n.chain.vq.cardTray.noCards : i18n.chain.vq.cardTray.spectator}</VqText>}
                     <div className="vq-card-tray">{hand.map((id) => {
                         const card = cardById(id);
                         return <button key={id} className="vq-card" aria-label={`${i18n.chain.vq.cardTray.viewCard} ${cardName(id, vqLocale)} · ${card.cp} CP`} onClick={() => openCard(id)}>
@@ -235,36 +232,33 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
                 </div>
             </section>
         </div>
-        <Drawer anchor="right" open={selectedCard !== undefined && hand.includes(selectedCard)} onClose={() => setSelectedCard(undefined)}>
-            {selectedCard && hand.includes(selectedCard) && <div className="vq-surface vq-card-detail" role="dialog" aria-modal="true" aria-label={`${i18n.chain.vq.shell.cardDetail} ${cardName(selectedCard, vqLocale)}`}>
-                <div className="vq-panel-heading"><h2>{i18n.chain.vq.shell.cardDetail}</h2><Button onClick={() => setSelectedCard(undefined)}>{i18n.chain.vq.shell.close}</Button></div>
-                <CardDetail id={selectedCard}/>
-            </div>}
-        </Drawer>
+        <nav className="vq-mobile-tabs" role="tablist" aria-label={i18n.chain.vq.shellUi.panelsAria}>
+            {tabs.map(([value, label]) => <button key={value} role="tab" type="button"
+                id={`${panelID}-tab-${value}`} aria-controls={`${panelID}-${value}`}
+                aria-selected={mobileView === value} className="vq-tab"
+                onClick={() => setMobileView(value)}>{label}</button>)}
+        </nav>
+        <VqDrawer open={selectedCard !== undefined && hand.includes(selectedCard ?? "")}
+            onClose={() => setSelectedCard(undefined)}
+            title={i18n.chain.vq.shell.cardDetail}
+            label={selectedCard !== undefined ? `${i18n.chain.vq.shell.cardDetail} ${cardName(selectedCard, vqLocale)}` : i18n.chain.vq.shell.cardDetail}
+            bodyClassName="vq-card-detail">
+            {selectedCard !== undefined && hand.includes(selectedCard) && <CardDetail id={selectedCard}/>}
+        </VqDrawer>
         <DiceToast rolls={ctx.gameover === undefined ? G.lastRolls : undefined}/>
-        <Snackbar open={actionNotice !== undefined} autoHideDuration={6000} onClose={() => setActionNotice(undefined)}
-                  anchorOrigin={{vertical: isDesktop ? "top" : "bottom", horizontal: "center"}}>
-            <Alert severity="error" variant="filled" onClose={() => setActionNotice(undefined)}>{actionNotice}</Alert>
-        </Snackbar>
-        {!isDesktop && <MobileSpaceSheet G={G} spaceId={selected} open={sheetOpen}
-                                         onClose={() => setSheetOpen(false)}/>}
-        {!isDesktop && <Drawer anchor="bottom" open={formationSheetOpen && from !== null}
-                              onClose={() => setFormationSheetOpen(false)}
-                              slotProps={{paper: {className: "vq-sheet", sx: {maxHeight: "72dvh", borderRadius: "14px 14px 0 0"}}}}>
-            <div className="vq-sheet-handle" aria-hidden="true"/>
-            <div className="vq-sheet-head">
-                <Typography variant="subtitle1" sx={{fontWeight: 700}}>
-                    {i18n.chain.vq.step.chooseUnit}{from !== null ? ` · ${placeLabel(from)}` : ""}
-                </Typography>
-                <Button size="small" onClick={() => setFormationSheetOpen(false)}>{i18n.chain.vq.shell.close}</Button>
-            </div>
-            {from !== null && <Stack spacing={0.75}>
+        <VqToast open={actionNotice !== undefined} tone="error" onClose={() => setActionNotice(undefined)}>
+            {actionNotice}
+        </VqToast>
+        {!isDesktop && <VqSheet open={formationSheetOpen && from !== null} onClose={() => setFormationSheetOpen(false)}
+            title={`${i18n.chain.vq.step.chooseUnit}${from !== null ? ` · ${placeLabel(from)}` : ""}`}
+            label={i18n.chain.vq.step.chooseUnit}>
+            {from !== null && <VqStack spacing="sm">
                 {stackPicker(mode === "spring")}
-                <Button variant="contained" fullWidth onClick={() => setFormationSheetOpen(false)}>
+                <VqButton variant="primary" block onClick={() => setFormationSheetOpen(false)}>
                     {i18n.chain.vq.step.chooseTarget}
-                </Button>
-            </Stack>}
-        </Drawer>}
+                </VqButton>
+            </VqStack>}
+        </VqSheet>}
         <ConfirmDialog
             open={confirmAction !== null}
             title={confirmAction === "endImpulse" ? i18n.chain.vq.turn.confirmEnd : i18n.chain.vq.turn.confirmPass}

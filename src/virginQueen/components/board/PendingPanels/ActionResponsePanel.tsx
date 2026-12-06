@@ -1,14 +1,9 @@
 import React from "react";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import Button from "@mui/material/Button";
-import FormControl from "@mui/material/FormControl";
-import InputLabel from "@mui/material/InputLabel";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
 import i18n from "../../../../constant/i18n";
 import {powerName, Power} from "../../../constant/general";
 import {PendingPanelProps} from "./types";
+import {VqButton, VqText, VqStack} from "../../../ui";
+import {FormControl, InputLabel, MenuItem, Select} from "../../../ui";
 
 export interface ActionResponseChoice {
     responder: Power;
@@ -32,10 +27,10 @@ export const PendingActionResponsePanel = ({
     const vqLocale = (i18n.getLocaleName() === "en" ? "en" : "zh_CN") as "en" | "zh_CN";
     if (G.pendingAction === undefined) return null;
     const choice = choices.find((entry) => entry.responder === responder);
-    return <Stack spacing={1}>
-        <Typography>{G.pendingAction.move === "impulse" ? i18n.chain.vq.actionResponse.impulse : i18n.chain.vq.actionResponse.response} · {i18n.chain.vq.actionResponse.waiting} {responders.map((power) => powerName(power, vqLocale)).join(i18n.chain.vq.punct.list)}{i18n.chain.vq.punct.period}</Typography>
+    return <VqStack>
+        <VqText variant="body">{G.pendingAction.move === "impulse" ? i18n.chain.vq.actionResponse.impulse : i18n.chain.vq.actionResponse.response} · {i18n.chain.vq.actionResponse.waiting} {responders.map((power) => powerName(power, vqLocale)).join(i18n.chain.vq.punct.list)}{i18n.chain.vq.punct.period}</VqText>
         {choices.length > 1 && <>
-            <Typography variant="body2">{i18n.chain.vq.actionResponse.multi}</Typography>
+            <VqText variant="body">{i18n.chain.vq.actionResponse.multi}</VqText>
             <FormControl size="small" fullWidth>
                 <InputLabel id="vq-action-responder">{i18n.chain.vq.actionResponse.responder}</InputLabel>
                 <Select labelId="vq-action-responder" label={i18n.chain.vq.actionResponse.responder} value={responder}
@@ -46,6 +41,6 @@ export const PendingActionResponsePanel = ({
             </FormControl>
         </>}
         {choice?.options.map((entry) =>
-            <Button key={entry.id} variant="outlined" onClick={() => moves.respondAction({choice: entry.id, responder: choice.responder})}>{entry.label}</Button>)}
-    </Stack>;
+            <VqButton key={entry.id} onClick={() => moves.respondAction({choice: entry.id, responder: choice.responder})}>{entry.label}</VqButton>)}
+    </VqStack>;
 };

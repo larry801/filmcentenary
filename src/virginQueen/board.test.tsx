@@ -549,8 +549,8 @@ describe("Virgin Queen board", () => {
             } as any}/>);
             expect(html).toContain("双人教学模式 · 勒班陀海战");
             expect(html).toContain("第 1 步：确认手牌");
-            expect(html).toMatch(new RegExp(`<h6[^>]*>${capital}</h6>`));
-            expect(html).not.toMatch(/<h6[^>]*>伦敦<\/h6>/);
+            expect(html).toMatch(new RegExp(`<h3[^>]*>${capital}</h3>`));
+            expect(html).not.toMatch(/<h3[^>]*>伦敦<\/h3>/);
         }
     });
 

@@ -36,8 +36,7 @@ test.describe("VQ hotseat diplomacy", () => {
         await page.getByRole("button", {name: "结束外交回合"}).click();
 
         await tabs(page).getByRole("tab", {name: /P2 西班牙/}).click();
-        await page.locator('[aria-labelledby="vq-diplo"]:visible').click();
-        await page.getByRole("option", {name: "新教联盟"}).click();
+        await page.locator('[aria-labelledby="vq-diplo"]:visible').selectOption({label: "新教联盟"});
 
         await expect(page.getByRole("button", {name: "结盟"})).toBeDisabled();
         await expect(page.getByText("西班牙与新教联盟永远不能结盟")).toBeVisible();
@@ -58,8 +57,7 @@ test.describe("VQ hotseat diplomacy", () => {
         await page.getByRole("button", {name: "结束外交回合"}).click();
         await tabs(page).getByRole("tab", {name: /P2 西班牙/}).click();
 
-        await page.locator('[aria-labelledby="vq-diplo"]:visible').click();
-        await page.getByRole("option", {name: "英格兰"}).click();
+        await page.locator('[aria-labelledby="vq-diplo"]:visible').selectOption({label: "英格兰"});
         await page.getByRole("button", {name: /^宣战/}).click();
 
         await expect(page.getByRole("button", {name: "议和"})).toBeDisabled();

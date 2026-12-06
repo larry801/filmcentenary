@@ -1905,3 +1905,7 @@ Scenario Book 第 13 页：2–5 人局里奥斯曼（2–4 人局）与 HRE（2
 - 世界地图点位/邻接仍是近似数据（物理海图不在提供的 PDF 内），20.4"殖民地过冬"按回池处理。
 
 验证：`npx tsc --noEmit` 通过；相关单测（`vqRuleAuditFixes`、`patronagePreference`、`donJohnDualLeader`、`worldCaptainReturn`、`winter*`、`interception*`、`loan`、`naval*`、`piracy` 等）本地通过，全量 jest 由 GitHub Actions 复核。
+
+## 界面重做：手机优先、去掉 MUI
+
+棋盘视图层从 MUI 换成 `src/virginQueen/ui` 的原生组件（`VqButton`、`VqChip`、`VqStack`、`VqText`、`VqDialog`/`VqDrawer`/`VqSheet`、原生 `Select`/`TextField`/`Tooltip`），保留羊皮纸配色（`ui/tokens.css`）与全部 `.vq-*` 选择器。布局改为单一 DOM 树：手机是 44 px 状态行 + 满幅地图 + 地图下方的地区卡 + 底部四个标签（地图 / 行动 / 手牌 / 情报），行动/手牌/情报作为覆盖地图的底部面板；桌面从 1024 px 起是地图 + 右侧 360 px 侧栏 + 手牌托盘。出现待响应决定、战斗步骤或教学模式时，手机自动切到「行动」面板，避免卡在看不见的选择上；Escape 先关闭最上层对话框/抽屉/面板，再取消已选起点，再退出行动模式。地区详情只在卡片里渲染一次（原先手机另有底部抽屉），选择地区不再弹层。规格、选择器与测试对照见 `docs/virgin-queen/BOARD_UI.md`；`src/virginQueen/uiKit.test.ts` 禁止再引入 `@mui/`。
