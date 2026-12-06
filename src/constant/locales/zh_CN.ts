@@ -2423,6 +2423,8 @@ const zh_CN: Locale = {
         },
         shellUi: {
             panelsAria: "对局分区",
+            sidebarAria: "行动与情报",
+            intelHeading: "情报",
         },
         punct: {
             period: "。",

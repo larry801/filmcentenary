@@ -62,7 +62,11 @@ space card            |
 hand tray             |
 ```
 
-The sidebar and hand tray are permanent there; the dock is hidden.
+The sidebar and hand tray are permanent there; the dock is hidden.  The
+sidebar is one scroll column (360 px, 400 px from 1440 px) so Orders and Intel
+share a single scrollbar instead of nesting two, each pane's heading sticks to
+the top of that column, and the Intel disclosures open without an inner
+scrollbar.
 
 ## Interaction contracts
 

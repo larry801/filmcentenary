@@ -141,6 +141,7 @@ const LeaderEntrySchedule = () => {
 export const IntelPanel = () => {
     const {G, log, playerID, vqLocale, militaryGoalFor, militaryGoal, setSelected, me, ps, panelProps} = useVQBoard();
     return <section className="vq-panel vq-intel" {...panelProps("intel")}>
+        <div className="vq-panel-heading"><h2>{i18n.chain.vq.shellUi.intelHeading}</h2></div>
         <ActionGroup title={i18n.chain.vq.intel.overview}>
             {POWERS.map((p) => <VqStack direction="row" spacing="sm" key={p} className="vq-intel-row">
                 <i className="vq-swatch vq-swatch--lg" style={{background: CONTROLLER_COLORS[p]}}/>

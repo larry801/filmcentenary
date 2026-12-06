@@ -181,7 +181,7 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
                     </div>}
                 </div>
             </section>
-            <aside className="vq-sidebar" ref={sidebarRef}>
+            <aside className="vq-sidebar" ref={sidebarRef} aria-label={i18n.chain.vq.shellUi.sidebarAria}>
             <section className="vq-panel vq-actions" ref={actionRef} {...panelProps("action")}>
                 <TutorialGuide G={G} ctx={ctx} playerID={playerID}/>
                 <div className="vq-panel-heading"><h2>{ctx.gameover !== undefined ? i18n.chain.vq.shell.gameOver :
