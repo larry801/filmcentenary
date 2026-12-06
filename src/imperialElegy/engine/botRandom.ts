@@ -10,6 +10,7 @@
  * defeat the driver's repeated-refusal guard.
  */
 import type {Ctx} from "boardgame.io";
+import {randomOf} from "../../pluginApi";
 import {Power} from "../types";
 import type {ImperialElegyState} from "../types";
 
@@ -52,4 +53,4 @@ export const ctxWithBotRandom = (
   G: ImperialElegyState,
   ctx: Ctx,
   power: Power,
-): Ctx => (ctx.random === undefined ? ({...ctx, random: botRandom(G, power)} as Ctx) : ctx);
+): Ctx => (randomOf(ctx) === undefined ? ({...ctx, random: botRandom(G, power)} as Ctx) : ctx);

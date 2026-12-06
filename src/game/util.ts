@@ -48,7 +48,7 @@ import {
 import {IG} from "../types/setup";
 import {Ctx, PlayerID} from "boardgame.io";
 import {Stage} from "boardgame.io/core";
-import {eventsOf} from "../pluginApi";
+import {eventsOf, randomOf} from "../pluginApi";
 import {changePlayerStage, changeStage, signalEndStage, signalEndTurn, stopTimingForGameEnd} from "./logFix";
 import {getPersonCardsOnBoard} from "./board-util";
 import {getCardEffect} from "../constant/effects";
@@ -101,11 +101,13 @@ export function activePlayer(ctx: Ctx) {
 export const curPub = (G: IG, ctx: Ctx): IPubInfo => G.pub[curPid(G, ctx)];
 
 export const die = (ctx: Ctx, faces: number): number => {
-    return ctx.random?.Die(faces) || faces;
+    // No stream (setup/headless helper): the largest face, as before.
+    return randomOf(ctx)?.Die(faces) || faces;
 }
 
 export const shuffle = (ctx: Ctx, arg: any[]): any[] => {
-    return ctx.random?.Shuffle(arg) || arg;
+    // No stream (setup/headless helper): leave the order untouched.
+    return randomOf(ctx)?.Shuffle(arg) || arg;
 }
 
 export const actualStage = (_G: any, ctx: Ctx,): string => {

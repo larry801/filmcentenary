@@ -25,6 +25,7 @@ import {ImperialElegyState, Power, POWERS} from "../imperialElegy/types";
 import {botDecision} from "../imperialElegy/engine/bot";
 import {powerOfSeat} from "../imperialElegy/engine/pending";
 import {botRandom} from "../imperialElegy/engine/botRandom";
+import {randomOf} from "../pluginApi";
 export {botRandom};
 import {dealsOf, negotiationConcluded, negotiationDoneFor} from "../imperialElegy/engine/negotiation";
 import {botPowersOf, powerSeat} from "../imperialElegy/configuration";
@@ -154,7 +155,7 @@ export const botStateKey = (G: ImperialElegyState, ctx: Pick<Ctx, "currentPlayer
 
 /** The move the bot plays for `power` in this state. */
 export const botMoveForSeat = (G: ImperialElegyState, ctx: Ctx, power: Power): BotMove => {
-  const withRandom = {...ctx, random: ctx.random ?? botRandom(G, power)} as Ctx;
+  const withRandom = {...ctx, random: randomOf(ctx) ?? botRandom(G, power)} as Ctx;
   return botDecision(G, withRandom, power);
 };
 

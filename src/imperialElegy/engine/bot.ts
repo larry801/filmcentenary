@@ -10,6 +10,7 @@
  */
 
 import {Ctx, PlayerID} from "boardgame.io";
+import {randomOf} from "../../pluginApi";
 import {
   CardId,
   ImperialElegyState,
@@ -1378,7 +1379,9 @@ const gwRequiredAction = (G: ImperialElegyState, ctx: Ctx, power: Power): BotMov
     if (!gwActionAllowance(G, power, request.kind).ok) continue;
     if (gwManeuverRefusedByGuards(G, request)) continue;
     const probe = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
-    if (performGwManeuver(probe, {...ctx, random: {...ctx.random, Die: () => 3}, events: undefined} as Ctx, request).ok) return move;
+    // Probe with a fixed die: the move is only checked for legality here, so a
+    // real roll would advance the stream for a what-if.
+    if (performGwManeuver(probe, {...ctx, random: {...randomOf(ctx), Die: () => 3}, events: undefined} as Ctx, request).ok) return move;
   }
   return null;
 };

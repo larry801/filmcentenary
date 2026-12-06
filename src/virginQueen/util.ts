@@ -1,6 +1,6 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
-import {eventsOf} from "../pluginApi";
+import {eventsOf, randomOf} from "../pluginApi";
 import {refreshJesuits} from "./espionage";
 import {
     AREA_NAMES,
@@ -103,10 +103,12 @@ export {SPACE_BY_ID, KEY_SPACES, DUTCH_KEYS, initialControl, initialReligion, in
 // --------------------------------------------------------------------------
 
 export const shuffle = <T>(ctx: Ctx, arr: T[]): T[] =>
-    (ctx.random?.Shuffle(arr) as T[] | undefined) ?? arr.slice();
+    (randomOf(ctx)?.Shuffle(arr) as T[] | undefined) ?? arr.slice();
 
+// No boardgame.io stream (headless helper): fall back to the process RNG.
+// `rngPurity.test.ts` pins this as the engine's only Math.random() call.
 export const die = (ctx: Ctx, sides = 6): number =>
-    (ctx.random?.Die(sides) as number | undefined) ?? 1 + Math.floor(Math.random() * sides);
+    (randomOf(ctx)?.Die(sides) as number | undefined) ?? 1 + Math.floor(Math.random() * sides);
 
 export const roll = (ctx: Ctx, n: number): number[] =>
     Array.from({length: Math.max(0, n)}, () => die(ctx, 6));

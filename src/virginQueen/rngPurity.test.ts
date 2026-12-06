@@ -10,8 +10,8 @@ import {join} from "node:path";
  * crashed remotely.
  *
  * Rule 14's "roll randomly to see who suffers any odd loss" is a *game* roll,
- * so it belongs on `ctx.random` (boardgame.io's replayable stream), not on the
- * process RNG.  This guard keeps the invariant cheap and mechanical.
+ * so it belongs on `ctx.random` (boardgame.io's replayable stream, reached via
+ * `randomOf`), not on the process RNG.  This guard keeps the invariant cheap and mechanical.
  */
 const ENGINE_DIR = join(__dirname);
 
@@ -42,7 +42,7 @@ test("util.ts only uses Math.random as the no-Ctx fallback", () => {
     const lines = source.split("\n")
         .filter((line) => !line.trimStart().startsWith("//") && !line.trimStart().startsWith("*"))
         .filter((line) => /Math\.random\s*\(\s*\)/.test(line));
-    // Exactly one use, inside `die`, behind the `ctx.random?.Die` fallback.
+    // Exactly one use, inside `die`, behind the `randomOf(ctx)?.Die` fallback.
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain("ctx.random?.Die");
+    expect(lines[0]).toContain("randomOf(ctx)?.Die");
 });

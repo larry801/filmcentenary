@@ -1,7 +1,8 @@
-import {eventsOf} from "./pluginApi";
+import {eventsOf, randomOf, requireRandom} from "./pluginApi";
 import type {Ctx} from "boardgame.io";
 
 const ctxWith = (events: unknown): Ctx => ({events} as unknown as Ctx);
+const ctxWithRandom = (random: unknown): Ctx => ({random} as unknown as Ctx);
 
 describe("eventsOf", () => {
     it("returns the caller's own events object methods", () => {
@@ -54,5 +55,32 @@ describe("eventsOf", () => {
         const events = {endTurn: jest.fn()};
         const ctx = ctxWith(events);
         expect(eventsOf(ctx)).toBe(eventsOf(ctx));
+    });
+});
+
+describe("randomOf", () => {
+    it("hands back the caller's own stream", () => {
+        const random = {Die: () => 4};
+        expect(randomOf(ctxWithRandom(random))).toBe(random);
+    });
+
+    it("returns undefined when the stream is stripped", () => {
+        expect(randomOf(ctxWithRandom(undefined))).toBeUndefined();
+        expect(randomOf(undefined)).toBeUndefined();
+        expect(randomOf(null)).toBeUndefined();
+    });
+});
+
+describe("requireRandom", () => {
+    it("hands back the caller's own stream", () => {
+        const random = {Die: () => 4};
+        expect(requireRandom(ctxWithRandom(random))).toBe(random);
+    });
+
+    it("throws when a move runs without a stream", () => {
+        expect(() => requireRandom(ctxWithRandom(undefined))).toThrow(
+            /random API is missing/
+        );
+        expect(() => requireRandom(undefined)).toThrow(/random API is missing/);
     });
 });

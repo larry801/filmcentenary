@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {requireRandom} from "../../pluginApi";
 import {
   AllianceBox,
   CardId,
@@ -40,7 +41,7 @@ import {closeDecision, decision, openDecision, option} from "./pending";
 import {unitKindLabel} from "./unitKind";
 import {gwNonPlayerSide, reconcileGwNonPlayerControllers} from "./gwNonPlayer";
 
-export const die = (ctx: Ctx, sides: number): number => ctx.random!.Die(sides);
+export const die = (ctx: Ctx, sides: number): number => requireRandom(ctx).Die(sides);
 
 // ---------------------------------------------------------------------------
 // Home-card war declarations (errata 12.17)
