@@ -64,7 +64,7 @@ import {getRegionById} from "./constant/regions";
 import {activePlayer, shuffle} from "../game/util";
 import {logger} from "../game/logger";
 import {INVALID_MOVE, Stage} from "boardgame.io/core";
-import {eventsOf} from "../pluginApi";
+import {eventsOf, randomOf} from "../pluginApi";
 import {getProvinceById} from "./constant/province";
 import {getCityById} from "./constant/city";
 import {changePlayerStage} from "../game/logFix";
@@ -4248,7 +4248,7 @@ const takeDamageText = (arg: ITakeDamageArgs) => {
 export const rollDiceByPid = (G: SongJinnGame, ctx: Ctx, pid: PlayerID, count: number) => {
     const log = [`rollDiceByPid|${pid}|${count}`];
     const country = getCountryById(pid);
-    const dices = ctx.random?.D6(count);
+    const dices = randomOf(ctx)?.D6(count);
     log.push(`|${dices}`);
     if (dices === undefined) {
         logger.debug(`${G.matchID}|${log.join('')}`);

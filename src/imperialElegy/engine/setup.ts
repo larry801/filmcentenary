@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {randomOf} from "../../pluginApi";
 import {
   ImperialElegyState,
   LogEntry,
@@ -450,7 +451,7 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
 
 /** Deterministic index for a deck pick (keeps `shuffle`'s single dice source). */
 const dieIndex = (ctx: Ctx, length: number): number =>
-  length <= 0 ? 0 : Math.min(length - 1, Math.max(0, (ctx.random?.Die(length) ?? 1) - 1));
+  length <= 0 ? 0 : Math.min(length - 1, Math.max(0, (randomOf(ctx)?.Die(length) ?? 1) - 1));
 
 /**
  * The decade a scenario turn belongs to, without importing `economy` (which
