@@ -33,6 +33,7 @@ import {POWER_KEYS, amphibiousReasonText, bi, gwImpulseReasonText, interceptReas
 import {handChoiceAvailability} from "./HandChoices";
 import {CardChoiceFace} from "./CardChoice";
 import {PhaseAction} from "./PhaseActions";
+import {isUndoShortcut} from "./undoShortcut";
 import {BotSeatsContext} from "./botContext";
 import {negotiationConcluded, negotiationDoneFor} from "../engine/negotiation";
 import {useBotAutoSubmit} from "./botDriver";
@@ -67,6 +68,7 @@ import type {InjectedUi, MobileTab, ModelValues} from "./modelValues";
 import {panelLocaleView} from "./panelLocale";
 import {BoardLayout} from "./BoardLayout";
 import {botPowersOf} from "../configuration";
+import {undoAvailableIn, UNDO_MOVE} from "../engine/undo";
 
 const EMPTY_SEATS: ReadonlySet<Power> = new Set<Power>();
 
@@ -176,6 +178,8 @@ export interface BoardModelProps {
   handOpen?: boolean;
   /** Draw every hand card's operations inline (tests/embeds). */
   expandHand?: boolean;
+  /** Published plugin data; the local shells' one-step undo reads its flag. */
+  plugins?: {[name: string]: {data?: unknown}};
   /** boardgame.io state counter; a rejected move leaves it untouched. */
   _stateID?: number;
   /** False when the socket is down (remote play). */
@@ -218,7 +222,7 @@ export const useIsPhone = (): boolean => {
 
 export const useBoardModel = ({
   G, ctx, moves, playerID, hotseat = false, allowSeatHandover = true,
-  handOpen, expandHand = false, _stateID, isConnected = true, injectedUi,
+  handOpen, expandHand = false, _stateID, isConnected = true, plugins, injectedUi,
 }: BoardModelProps) => {
   i18n.use();
   const t = injectedUi?.i18n ?? ieT();
@@ -390,6 +394,12 @@ export const useBoardModel = ({
     return new Set<Power>([...contextBotSeats, ...matchBots]);
   }, [G, contextBotSeats]);
   const isBotViewer = viewer !== null && botSeats.has(viewer);
+  // The local shells publish a one-step undo; the plugin's filtered view says
+  // whether *this* seat owns the last point and may dispatch the move.  A battle
+  // is a report (the dock stays reachable), so it does not hide the control; an
+  // own decision raises a dialog over the dock, which offers its own undo.  A
+  // finished match offers none: the master refuses every action after gameover.
+  const canUndo = undoAvailableIn(plugins) && viewer !== null && !eliminated && !isBotViewer && G.result === null;
   const pending = G.pending;
   const canDecide = pending !== null && viewer !== null && pending.power === viewer && !isBotViewer;
   const war = G.war;
@@ -503,6 +513,21 @@ export const useBoardModel = ({
             : phase === "gwManeuver" ? isActive && pending === null && battle === null && G.result === null
               : false
   );
+  // The one-step undo (local shells only).  It sits in the pinned dock with the
+  // phase buttons: a misclick often opens a decision or a battle at once, and
+  // the dock is where that is taken back, so the undo does not depend on the
+  // seat still being the active power.  Last in the row, so it is never the
+  // primary-styled button, and deliberately not arm-then-confirm: undo is
+  // itself the recovery from a misclick, and there is no redo to lose.
+  const undoAction: PhaseAction[] = canUndo
+    ? [{
+        key: UNDO_MOVE,
+        label: t.undo,
+        title: t.undoTitle,
+        testId: "ie-undo",
+        onClick: () => doAction(() => moves[UNDO_MOVE](), {label: t.undo}),
+      }]
+    : [];
   // 6.0 / 9.1: the diplomacy home-card selection is a step of its own, after the
   // negotiation segment.  Whether it is still outstanding is the same test
   // `HandChoices` uses, so the dock button and the dialog can never disagree.
@@ -601,6 +626,9 @@ export const useBoardModel = ({
         ]
       : []),
     ] : []),
+    // Last, so it never takes the primary styling, and outside the phase-button
+    // gate: the point may belong to a seat a handover just demoted.
+    ...undoAction,
   ];
 
   // ------------------------------------------------------------- 33.x national actions
@@ -1346,13 +1374,23 @@ export const useBoardModel = ({
 
   // Esc leaves targeting (or clears the selection); a single legal target can
   // be confirmed with Enter.  Both keys stand down while a form control has
-  // focus so typing in a space picker never fires a battle.
+  // focus so typing in a space picker never fires a battle.  Ctrl/⌘+Z undoes
+  // the last local action.  The handler reads the live undo state through a
+  // ref, so the effect's dependency list does not churn on every game update.
+  const undoKey = React.useRef({canUndo, onUndo: () => undefined as void});
+  undoKey.current = {canUndo, onUndo: () => undoAction[0]?.onClick()};
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       const target = event.target as HTMLElement | null;
       if (target && typeof target.closest === "function" &&
         target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])") !== null) return;
+      if (isUndoShortcut(event)) {
+        if (!undoKey.current.canUndo) return;
+        event.preventDefault();
+        undoKey.current.onUndo();
+        return;
+      }
       if (event.key === "Escape" || event.key === "Esc") {
         pendingArm.current = null;
         // Ordering matters: the chooser is a targeting sub-mode, so it must be
@@ -1980,6 +2018,7 @@ export const useBoardModel = ({
     passBlocked,
     passBlockedTitle,
     hasPhaseButtons,
+    canUndo,
     phaseActions,
     nationalActionPhase,
     auRightsEligible,

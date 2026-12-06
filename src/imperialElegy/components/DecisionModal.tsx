@@ -30,9 +30,15 @@ export interface DecisionModalProps extends Omit<PendingPanelProps, "dock" | "in
   open: boolean;
   /** Fold the dialog out of the way; the decision stays owed. */
   onCollapse?: () => void;
+  /**
+   * A misclick often opens the decision it caused.  The dialog covers the
+   * dock's Undo button, so when the local shells offer one it is repeated in
+   * the title bar; undo closes the decision and restores the board.
+   */
+  onUndo?: () => void;
 }
 
-export const DecisionModal = ({open, locale, t, onCollapse, ...body}: DecisionModalProps) => (
+export const DecisionModal = ({open, locale, t, onCollapse, onUndo, ...body}: DecisionModalProps) => (
   <Modal
     open={open}
     // A decision must be answered: no ✕, no backdrop dismiss, Escape is held.
@@ -44,6 +50,17 @@ export const DecisionModal = ({open, locale, t, onCollapse, ...body}: DecisionMo
     backdropTestId="ie-decision-modal-backdrop"
     requiredTestId="ie-decision-required"
     requiredLabel={bi(locale, "This decision is required.", "此项决策为必选。")}
+    headerActions={onUndo === undefined ? undefined : (
+      <button
+        type="button"
+        className="ie-btn secondary"
+        data-testid="ie-decision-undo"
+        title={t.undoTitle}
+        onClick={onUndo}
+      >
+        {t.undo}
+      </button>
+    )}
     collapseTestId="ie-decision-collapse"
     collapseLabel={bi(locale, "Collapse", "收起")}
     collapseTitle={bi(locale, "Collapse to inspect the board — the decision stays owed",

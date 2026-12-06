@@ -64,6 +64,7 @@ import {useDocumentLocale} from "./useDocumentLocale";
 import {mobileTabForTurnTab, resolveTurnTab, turnTabForMobileTab, type TurnTab} from "./turnPanelTab";
 import {botDifficultyLabel} from "./localSetup";
 import {botDifficultyOf} from "../configuration";
+import {UNDO_MOVE} from "../engine/undo";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import type {BoardModel} from "./useBoardModel";
 import type {CoreSlice, HandSlice, InteractionSlice, OrdersSlice, ReferenceSlice, WarSlice, T} from "./boardSlices";
@@ -606,7 +607,7 @@ interface ShellProps {
 
 const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellProps) => {
   const {
-    G, t, locale, viewer, phase, active, botSeats, pending, battle, phaseActions,
+    G, t, locale, viewer, phase, active, botSeats, pending, battle, phaseActions, canUndo,
     canHandOverSeat, setSeatBot, hotseat,
     otherSeatPending, seatUi, pendingPrompt, pendingKind, responseWindow, cardFaceMode,
     setCardFaceMode, confirmActions, setConfirmActions, mapView, setMapView, tableArt, setTableArt,
@@ -1184,6 +1185,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       <DecisionModal
         open={decisionModalOpen}
         onCollapse={collapseDecision}
+        // The dialog covers the dock's Undo button.  A misclick is a likely
+        // reason the decision is open at all, so repeat the control here.
+        onUndo={canUndo ? () => doAction(() => moves[UNDO_MOVE](), {label: t.undo}) : undefined}
         G={G}
         pending={pending}
         canDecide={canDecide}
