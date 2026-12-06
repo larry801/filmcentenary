@@ -76,7 +76,9 @@ test.describe("phone map", () => {
     test("the map fills the screen, the dock stays on it, and a sea zone is tappable", async ({page}) => {
         await page.goto("/localVQ");
 
-        const panel = page.locator(".vq-map-panel");
+        // Six seats are mounted; one is shown.
+        const panel = page.locator(".vq-map-panel").filter({visible: true});
+        await expect(panel).toHaveCount(1);
         await expect(panel).toBeVisible();
         await expect.poll(async () => (await panel.boundingBox())?.height ?? 0).toBeGreaterThan(300);
 
@@ -87,11 +89,11 @@ test.describe("phone map", () => {
 
         // The dock is a child of the board: a board that ignores the toolbar
         // height pushes it below the shell, where `overflow: hidden` clips it.
-        const dock = await page.locator(".vq-mobile-tabs").boundingBox();
+        const dock = await page.locator(".vq-mobile-tabs").filter({visible: true}).boundingBox();
         expect(dock).not.toBeNull();
         expect(dock!.y + dock!.height).toBeLessThanOrEqual(844);
 
-        const aegean = page.getByRole("button", {name: /^爱琴海 · 海军 \d+$/});
+        const aegean = page.getByRole("button", {name: /^爱琴海 · 海军 \d+$/}).filter({visible: true});
         await aegean.click();
         await expect(aegean).toHaveAttribute("aria-pressed", "true");
         await expect(page.getByRole("region", {name: "选中海域详情"})).toBeVisible();
