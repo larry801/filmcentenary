@@ -47,14 +47,12 @@ for (const width of [1440, 1100]) {
         await mapSpace(page, "Istanbul").click();
         const regulars = actions(page).getByRole("combobox", {name: "Regular", exact: true});
         await expect(regulars).toHaveValue("5");
-        await regulars.click();
-        await page.getByRole("option", {name: "6", exact: true}).click();
+        await regulars.selectOption("6");
         // Real pointer clicks: an overlay must not cover this legal destination.
         await mapSpace(page, "Edirne").click();
         await expect(actions(page).getByRole("alert")).toContainText("exceed the leaders' command limit");
-        await expect(regulars).toHaveText("6");
-        await regulars.click();
-        await page.getByRole("option", {name: "5", exact: true}).click();
+        await expect(regulars).toHaveValue("6");
+        await regulars.selectOption("5");
         await mapSpace(page, "Madrid").click();
         await expect(actions(page).getByRole("alert")).toContainText("not a legal target");
         await expect(regulars).toHaveValue("5");
