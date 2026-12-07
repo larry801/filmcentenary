@@ -15,29 +15,41 @@ import {expect, test, type Page} from "@playwright/test";
  */
 const popover = (page: Page) => page.getByTestId("ie-space-actions-popover");
 const popoverTitle = (page: Page) => page.getByTestId("ie-space-actions-title");
+const cardTitle = (page: Page) => page.locator('[data-testid="ie-space-card"] .ie-space-card-title');
 
 /**
  * The centre of a space's printed marker, in client pixels.
  *
- * The marker group also contains nameplates and counters, so its own bounding
- * box is not the marker; the first shape inside it is.
+ * The marker group also holds nameplates and counters, so its own bounding box
+ * is not the marker; the first shape inside it is.  The board mounts its map
+ * after its first measurement, hence the poll rather than a bare read.
  */
 const markerPoint = async (page: Page, id: string): Promise<{x: number; y: number}> => {
-    const point = await page.evaluate((spaceId) => {
-        const group = document.querySelector(`[data-testid="ie-space-${spaceId}"]`);
-        if (group === null) return null;
-        const shape = group.querySelector("circle, polygon, rect") ?? group;
-        const rect = shape.getBoundingClientRect();
-        return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2};
-    }, id);
+    await expect(page.getByTestId("ie-map").filter({visible: true}).first()).toBeVisible();
+    let point: {x: number; y: number} | null = null;
+    await expect.poll(async () => {
+        point = await page.evaluate((spaceId) => {
+            const group = document.querySelector(`[data-testid="ie-space-${spaceId}"]`);
+            if (group === null) return null;
+            const shape = group.querySelector("circle, polygon, rect") ?? group;
+            const rect = shape.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return null;
+            return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2};
+        }, id);
+        return point !== null;
+    }).toBe(true);
     if (point === null) throw new Error(`no marker for ${id}`);
     return point;
 };
 
+const selectBerlin = async (page: Page) => {
+    const berlin = await markerPoint(page, "berlin");
+    await page.mouse.click(berlin.x, berlin.y);
+    await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
+};
+
 test("right-clicking a space opens its actions and Escape closes them", async ({page}) => {
     await page.goto("/localIE");
-    await expect(page.getByTestId("ie-map")).toBeVisible();
-
     const berlin = await markerPoint(page, "berlin");
     await page.mouse.click(berlin.x, berlin.y, {button: "right"});
     await expect(popover(page)).toBeVisible();
@@ -56,16 +68,13 @@ test("an outside press closes the popover", async ({page}) => {
     await expect(popover(page)).toBeVisible();
 
     // The space card is outside the card and is not its opener.
-    await page.locator('[data-testid="ie-space-card"] .ie-space-card-title').click();
+    await cardTitle(page).click();
     await expect(popover(page)).toHaveCount(0);
 });
 
 test("the space card's Actions button opens the same popover", async ({page}) => {
     await page.goto("/localIE");
-    const berlin = await markerPoint(page, "berlin");
-    await page.mouse.click(berlin.x, berlin.y);
-    // Selecting the space is what gives the card its title and its button.
-    await expect(page.locator('[data-testid="ie-space-card"] .ie-space-card-title')).toHaveText(/柏林|Berlin/);
+    await selectBerlin(page);
 
     const button = page.getByTestId("ie-open-actions");
     await expect(button).toBeVisible();
@@ -82,10 +91,8 @@ test.describe("on a phone", () => {
 
     test("the card keeps its Actions button and a long-press opens the popover", async ({page}) => {
         await page.goto("/localIE");
-        await expect(page.getByTestId("ie-map")).toBeVisible();
+        await selectBerlin(page);
 
-        const berlin = await markerPoint(page, "berlin");
-        await page.mouse.click(berlin.x, berlin.y);
         // The dock owns the Orders entry on a phone; the map-first Actions
         // button is what stays on the card.
         const button = page.getByTestId("ie-open-actions");
@@ -96,6 +103,7 @@ test.describe("on a phone", () => {
         // A touch long-press reaches the map as a pointerdown and, in a real
         // browser, a synthesised contextmenu.  Dispatch the latter at the
         // marker: it is the event the map's handler listens for.
+        const berlin = await markerPoint(page, "berlin");
         await page.evaluate(({x, y}) => {
             const svg = document.querySelector('[data-testid="ie-map"]');
             if (svg === null) throw new Error("no map");

@@ -420,13 +420,17 @@
   font-size: var(--ie-font-sm);
 }
 
-/* The space card's button: no pointer to hang from, so it sits over the card. */
+/* The space card's button: no pointer to hang from, so it sits over the card.
+   It is absolutely positioned *inside* `.ie-map-stage`, which clips, so its
+   height is a share of that stage rather than of the viewport — a `dvh` cap
+   would let a short stage cut off the first rows. */
 .ie-space-actions-popover-docked {
   position: absolute;
   left: 8px;
   right: 8px;
   bottom: 8px;
   width: auto;
+  max-height: min(60%, 320px);
 }
 
 .ie-space-actions-popover-head {
