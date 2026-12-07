@@ -123,8 +123,8 @@ export const spaceActionInputFor = (globals: SpaceGlobals, space: SpaceId): UseS
   const polishOwner = viewer === null ? null : polishController(G);
   const gwAllowed = (kind: Parameters<typeof gwActionAllowance>[2]) =>
     viewer === null ? {ok: false, reason: "busy"} : gwActionAllowance(G, viewer, kind);
-  const gwDeployRoom = Math.max(0,
-    landStackingLimit(space) - landUnitsIn(G, space).filter((u) => isArmyKind(u.kind)).length);
+  // Both deploy gates ask the same question of the same space: how many armies
+  // may still stack here.
   const deployRoom = Math.max(0,
     landStackingLimit(space) - landUnitsIn(G, space).filter((u) => isArmyKind(u.kind)).length);
   return {
@@ -166,7 +166,7 @@ export const spaceActionInputFor = (globals: SpaceGlobals, space: SpaceId): UseS
     canGwDeployHere: Boolean(
       viewer !== null && me !== null && phase === "gwManeuver" && active && G.pending === null &&
       me.eliminated !== true && gwAllowed("deploy").ok && me.reserves.length > 0 &&
-      gwDeployRoom > 0 && !isNavalBox(space) && friendlySpace(G, space, viewer) &&
+      deployRoom > 0 && !isNavalBox(space) && friendlySpace(G, space, viewer) &&
       (isHomeSpace(G, space, viewer) || ownsKey(G, space, viewer)) && !state?.trench,
     ),
     polishArmyDecision: viewer !== null && phase === "action" && polishOwner === viewer
