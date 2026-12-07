@@ -78,6 +78,9 @@ const ORDERS_KEYS = [
   "polishReserveDecision", "myOnMapArmies", "myForts", "myMinorAllies", "ownLandInSelected",
   "ownNavalInSelected", "potentialLandTargets", "potentialNavalTargets", "selectedUnitDef",
   "doAction", "confirmActions", "moves", "selected", "selectedUnit", "setSelectedUnit", "battleFrom", "setBattleFrom",
+  // The map's right-click/long-press popover: rows for any space, not just the
+  // selection.
+  "spaceActionRowsFor",
   "navalFrom", "setNavalFrom", "showNationalActions", "zouaveInPlay", "zouaveReason",
   "auReformValue", "setAuReformTarget", "auReformDecision", "auReformReason", "auCitizenValue",
   "setAuCitizenTarget", "auCitizenDecision", "auCitizenRoll", "auCitizenReason", "auSacrifice", "setAuSacrifice",

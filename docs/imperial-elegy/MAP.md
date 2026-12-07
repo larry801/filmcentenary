@@ -114,6 +114,36 @@ without a DOM in `components/map-geometry.test.ts`:
   neighbouring marker's counter, and more names are revealed as the player zooms
   in.
 
+### Acting on a space from the map
+
+A space's action rows are reachable without opening the Orders drawer. The
+popover (`components/SpaceActionPopover.tsx`) opens on:
+
+- **right-click** on the sheet or the 3D table (a right-drag still pans the
+  table; only a right-click that did not drag opens the card);
+- **long-press** for 500 ms (`LONG_PRESS_MS` in `map-geometry.ts`), which is
+  cancelled by 6 px of travel (`DRAG_THRESHOLD_PX`), a second finger, or a
+  synthetic `contextmenu` — so a pan or a pinch never opens it;
+- the **Actions** button on the selected-space card, both on desktop and on a
+  phone (the phone card hides only the drawer's button, not this one).
+
+The rows are the drawer's own: the popover and the Orders list both run
+`spaceActions` (`spaceActionModel.ts#spaceActionRowsForSpace`), so labels,
+costs, enablement and the printed refusal reasons cannot drift. The popover
+titles itself from the space it was opened on, not from the map selection, and
+it never changes that selection — opening it must not cancel a soft targeting
+mode. A selection-dependent row ("Move selected unit") therefore appears only in
+the space the selected unit actually stands in.
+
+Only `submitTargeting` spends CP on a map click; the rows run through `doAction`
+exactly as the drawer's do. The drawer keeps its complete list: the popover is a
+faster entry, not a replacement. A spectator, a bot seat, or a board owned by a
+pending decision / battle / result gets no popover; a seat that may not act
+*this* impulse still gets a read-only card naming the space.
+
+Escape closes the card (in the capture phase, so the board's own Escape handler
+does not also cancel the selection), as does a press outside it.
+
 Every board panel folds from its title bar (`IEPanel` in `components/theme.tsx`),
 which matters on a phone and whenever a player is reading their hand, the log or
 a decision instead of the map.  Clicking anywhere in the bar toggles the body;

@@ -652,7 +652,10 @@
   .ie-space-card-tag { white-space: nowrap; }
   .ie-space-card-hint { display: none; }
   .ie-space-card-line { overflow: hidden; text-overflow: ellipsis; }
-  .ie-space-card-actions { display: none; }
+  /* The dock owns the entry to the Orders drawer, but the map-first Actions
+     button stays: it opens this space's rows without the drawer at all. */
+  .ie-space-card-orders { display: none; }
+  .ie-space-card-actions .ie-btn { min-height: 44px; }
 }
 
 /* Fingertip targets inside the sheet: a 32-36 px button keeps its printed size

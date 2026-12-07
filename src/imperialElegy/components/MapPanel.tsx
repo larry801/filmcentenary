@@ -65,12 +65,19 @@ export interface MapPanelProps {
    * button; on a phone the bottom dock owns the entry and this is not passed.
    */
   onOpenOrders?: () => void;
+  /**
+   * The action popover for a space's right-click / long-press / card button.
+   * Omitted when the map is read-only (a spectator or a bot seat): the map then
+   * ignores context requests and the card shows no Actions button.
+   */
+  renderActions?: (space: SpaceId, close: () => void, point: {clientX: number; clientY: number} | null) => React.ReactNode;
 }
 
 export const MapPanel = ({
   G, selected, onSelect, targets, focusedTarget = null, locale, t, mapHint, modePill = null,
   focus = null, onFindSpace, viewer = null,
   view = "sheet", art = "felt", onViewChange, onArtChange, onOpenReference, onOpenOrders,
+  renderActions,
 }: MapPanelProps) => {
   // The printed map is 6693 board units wide, which is four pixels per space on
   // a phone, so the map opens on the player's own capital and every theatre of
@@ -112,6 +119,35 @@ export const MapPanel = ({
   // The map owns its roving keyboard focus; lift the focused target here so the
   // space card can name it (the map draws the brighter ring itself).
   const [keyboardFocus, setKeyboardFocus] = React.useState<SpaceId | null>(null);
+  /**
+   * The action popover: which space, and where the pointer was (client pixels)
+   * when it was asked for.  One state for both map presentations and the card
+   * button, so there is one popover and one close path.
+   */
+  const [actionAt, setActionAt] = React.useState<{
+    space: SpaceId;
+    point: {clientX: number; clientY: number} | null;
+  } | null>(null);
+  const closeActions = React.useCallback(() => setActionAt(null), []);
+  // Stable identity: `IEMap`/`TableMap` compare their props, and a fresh closure
+  // per render would re-render the whole memoised sheet in a six-seat hotseat.
+  const onContextRequest = React.useCallback((space: SpaceId, point: {clientX: number; clientY: number}) => {
+    setActionAt({space, point});
+  }, []);
+  // Outside press closes the card.  A press inside it is stopped by the card;
+  // its own opener is exempt too, so pressing "Actions" twice toggles instead
+  // of the outside-close winning on `pointerdown` and the click reopening it.
+  React.useEffect(() => {
+    if (actionAt === null) return;
+    const onDown = (event: PointerEvent) => {
+      const node = event.target as HTMLElement | null;
+      if (node !== null && typeof node.closest === "function" &&
+        node.closest(".ie-space-actions-popover, .ie-space-actions-anchor") !== null) return;
+      setActionAt(null);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+  }, [actionAt]);
 
   const focusSpace = React.useCallback((id: SpaceId) => {
     const space = SPACES[id];
@@ -191,6 +227,10 @@ export const MapPanel = ({
           </div>
         )}
 
+        {actionAt !== null && renderActions !== undefined && (
+          renderActions(actionAt.space, closeActions, actionAt.point)
+        )}
+
         {showTable ? (
           <React.Suspense fallback={(
             <div className="ie-table-3d-loading" data-testid="ie-table-3d-suspense" role="status">
@@ -212,6 +252,7 @@ export const MapPanel = ({
               section={sectionBox}
               art={art}
               onUnavailable={() => setRendererUnavailable(true)}
+              onContextRequest={renderActions !== undefined ? onContextRequest : undefined}
             />
           </React.Suspense>
         ) : (
@@ -227,6 +268,7 @@ export const MapPanel = ({
             frame={frame}
             homeCapital={capital ?? null}
             section={sectionBox}
+            onContextRequest={renderActions !== undefined ? onContextRequest : undefined}
           />
         )}
 
@@ -410,18 +452,39 @@ export const MapPanel = ({
                   {bi(locale, "Flashpoint", "热点")}: {spaceFlashpointNames(cardSpace!, locale).join(" · ")}
                 </span>
               )}
-              {onOpenOrders !== undefined && (
+              {(renderActions !== undefined || onOpenOrders !== undefined) && (
                 <span className="ie-space-card-actions">
-                  <button
-                    type="button"
-                    className="ie-btn"
-                    data-testid="ie-open-orders"
-                    aria-controls="ie-dock"
-                    title={bi(locale, "Open the Orders drawer for this space", "打开该空间的指令抽屉")}
-                    onClick={onOpenOrders}
-                  >
-                    {bi(locale, "Open orders", "打开指令")}
-                  </button>
+                  {/* The map-first entry: this space's legal actions without
+                      opening the Orders drawer.  It is here on a phone too —
+                      the dock owns Orders, not the actions. */}
+                  {renderActions !== undefined && (
+                    <button
+                      type="button"
+                      className="ie-btn ie-space-actions-anchor"
+                      data-testid="ie-open-actions"
+                      aria-expanded={actionAt !== null && actionAt.space === cardSpace}
+                      title={bi(locale, "This space's actions", "此空间的行动")}
+                      onClick={() => {
+                        if (cardSpace !== null) setActionAt({space: cardSpace, point: null});
+                      }}
+                    >
+                      {bi(locale, "Actions", "行动")}
+                    </button>
+                  )}
+                  {onOpenOrders !== undefined && (
+                    <span className="ie-space-card-orders">
+                      <button
+                        type="button"
+                        className="ie-btn secondary"
+                        data-testid="ie-open-orders"
+                        aria-controls="ie-dock"
+                        title={bi(locale, "Open the Orders drawer for this space", "打开该空间的指令抽屉")}
+                        onClick={onOpenOrders}
+                      >
+                        {bi(locale, "Open orders", "打开指令")}
+                      </button>
+                    </span>
+                  )}
                 </span>
               )}
               {selection !== t.selectSpace && <span className="ie-space-card-hint">{mapHint}</span>}

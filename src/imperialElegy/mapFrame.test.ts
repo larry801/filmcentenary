@@ -50,4 +50,13 @@ describe("the map's memo comparison", () => {
   test("the drawn state is still compared", () => {
     expect(mapPropsEqual(props(), props({selected: "berlin"}))).toBe(false);
   });
+
+  test("a context-request callback re-renders the map", () => {
+    // The popover's opener: a memoised map that ignored this prop would swallow
+    // every right-click and long-press.
+    const first = () => undefined;
+    const second = () => undefined;
+    expect(mapPropsEqual(props({onContextRequest: first}), props({onContextRequest: first}))).toBe(true);
+    expect(mapPropsEqual(props({onContextRequest: first}), props({onContextRequest: second}))).toBe(false);
+  });
 });

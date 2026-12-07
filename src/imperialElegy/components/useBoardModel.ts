@@ -62,6 +62,7 @@ import {engineReasonText} from "./reasonText";
 import {landBattleBlocker, legalLandBattleTargets} from "./landBattleStatus";
 import {legalNavalBattleTargets, navalBattleBlocker} from "./navalBattleStatus";
 import {landBattleBlockerText, navalBattleBlockerText} from "./actionAvailability";
+import {spaceActionRowsForSpace} from "./spaceActionModel";
 import {ARM_MS} from "./ConfirmButton";
 import {actionHints} from "./actionHints";
 import type {InjectedUi, MobileTab, ModelValues} from "./modelValues";
@@ -1701,6 +1702,33 @@ export const useBoardModel = ({
     hasLoc(G, viewer, selected, {landOnly: true}),
   );
 
+  /**
+   * The action rows for **any** space, for the map's right-click/long-press
+   * popover.  The popover may open on a space that is not the selection, so the
+   * space-scoped inputs are re-derived per space by `spaceActionInputFor`;
+   * the Orders drawer keeps its own `useSpaceActions` rows untouched.
+   *
+   * Stable across renders (the popover's opener is compared by `mapPropsEqual`),
+   * and the rows come from the same `spaceActions` the drawer uses, so a row the
+   * rules refuse is refused with the same printed reason in both places.
+   */
+  const spaceActionRowsFor = React.useCallback((space: SpaceId) => {
+    if (viewer === null) return [];
+    const rows = spaceActionRowsForSpace({
+      G, viewer, phase, cp: cpBudget(), canAct, canActionCard, war, me, moves, doAction,
+      deployFree, deployLimit, gwJointNavalAllies, gwJointNavalUnitIds,
+      selectedUnit, startMoveTargeting,
+      setBattleFrom: (id) => setBattleFrom.current(id),
+      setNavalFrom: (id) => setNavalFrom.current(id),
+      locale: actualLocale, battleFrom, navalFrom,
+    }, space);
+    return rows;
+    // `cpBudget` closes over G and viewer; G is the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [G, viewer, me, phase, canAct, canActionCard, war, deployFree, deployLimit,
+    gwJointNavalAllies, gwJointNavalUnitIds, selectedUnit, startMoveTargeting,
+    actualLocale, battleFrom, navalFrom, moves, doAction]);
+
   const homeCardTitle = (id: string): string => {
     const card = CARD_BY_ID[id];
     return card ? cardDisplayName(card, actualLocale) : id;
@@ -2171,6 +2199,7 @@ export const useBoardModel = ({
     goalCounts,
     doAction,
     beginTargeting,
+    spaceActionRowsFor,
     setBattleFrom,
     setNavalFrom,
     setSelectedUnit,

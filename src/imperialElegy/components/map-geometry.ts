@@ -53,6 +53,13 @@ export const MAX_HIT_UNITS = 320;
 export const DRAG_THRESHOLD_PX = 6;
 
 /**
+ * How long a finger must rest on a space before the map opens that space's
+ * action popover.  Long enough that a pan or a pinch cancels it first (a drag
+ * is recognised after `DRAG_THRESHOLD_PX`), short enough not to feel stuck.
+ */
+export const LONG_PRESS_MS = 500;
+
+/**
  * Board units per CSS pixel at zoom `k`, given the on-screen size the SVG is
  * drawn at.  The viewBox is fitted with `xMidYMid meet`, so the limiting axis
  * decides.

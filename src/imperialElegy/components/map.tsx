@@ -17,6 +17,7 @@ import {type StackEntry, stackSummary} from "./stackSummary";
 import {bi} from "./boardHelpers";
 import {
   DRAG_THRESHOLD_PX,
+  LONG_PRESS_MS,
   MAX_ZOOM,
   MIN_ZOOM,
   BoardRect,
@@ -211,6 +212,12 @@ export interface IEMapProps {
    * board.  The three values come from `MAP_SECTIONS`.
    */
   section?: BoardRect | null;
+  /**
+   * A right-click (desktop) or long-press (touch) on a space.  The host opens
+   * that space's action popover; the map itself never acts on the space, so a
+   * miss while targeting cannot spend CP.
+   */
+  onContextRequest?: (id: SpaceId, point: {clientX: number; clientY: number}) => void;
 }
 
 /**
@@ -235,7 +242,8 @@ export const mapPropsEqual = (prev: IEMapProps, next: IEMapProps): boolean =>
   prev.onFocusTarget === next.onFocusTarget &&
   prev.frame === next.frame &&
   prev.homeCapital === next.homeCapital &&
-  prev.section === next.section;
+  prev.section === next.section &&
+  prev.onContextRequest === next.onContextRequest;
 
 /**
  * The printed board, drawn as vectors.
@@ -252,7 +260,7 @@ export const mapPropsEqual = (prev: IEMapProps, next: IEMapProps): boolean =>
  */
 export const IEMap = React.memo(
   ({G, selected, onSelect, targets = [], locale, focus = null, emphasis = null, onFocusTarget = undefined,
-    frame = null, homeCapital = null, section = null}: IEMapProps) => {
+    frame = null, homeCapital = null, section = null, onContextRequest = undefined}: IEMapProps) => {
     const t = ieT();
     // A section crop uses the same board-space maths as the whole sheet; only
     // the viewport rectangle changes.  `PAPER` stays the full sheet for masks
@@ -455,6 +463,47 @@ export const IEMap = React.memo(
     const zoom = (factor: number, anchor = {x: board.x + board.width / 2, y: board.y + board.height / 2}) =>
       setView((current) => zoomAt(current, factor, anchor, board));
 
+    /** The space under a screen point, or null.  One rule for click, right-click and long-press. */
+    const hitSpaceAt = (clientX: number, clientY: number): SpaceId | null => {
+      const rect = svgRef.current?.getBoundingClientRect();
+      if (!rect) return null;
+      const point = toBoardPoint({x: clientX, y: clientY}, rect, board, view);
+      const radius = hitRadiusUnits(size, board, view.k, coarse.current);
+      const candidates = SPACE_IDS.filter((id) => G.spaces[id]).map((id) => ({
+        id,
+        x: SPACES[id].x,
+        y: SPACES[id].y,
+        // A legal target wins a tie against a neighbour the player cannot use.
+        weight: highlight.has(id) ? radius * 0.25 : 0,
+      }));
+      const hit = nearestCandidate(point, candidates, radius);
+      return hit ? (hit.id as SpaceId) : null;
+    };
+    // The hit test reads the live view and the current highlight set; the
+    // pointer handlers below run between renders, so read them through a ref
+    // rather than freezing this render's closure into the timer callback.
+    const hitSpaceAtRef = React.useRef(hitSpaceAt);
+    hitSpaceAtRef.current = hitSpaceAt;
+
+    /**
+     * Long-press opens the same popover as a right-click.  The timer is armed
+     * only for a single finger; a pan (`DRAG_THRESHOLD_PX`), a pinch, or a
+     * synthetic `contextmenu` cancels it, so the gesture never fights the
+     * pan/zoom the map already owns.
+     */
+    const longPress = React.useRef<{timer: ReturnType<typeof setTimeout>; x: number; y: number} | null>(null);
+    const cancelLongPress = React.useCallback(() => {
+      const pending = longPress.current;
+      if (pending === null) return;
+      clearTimeout(pending.timer);
+      longPress.current = null;
+    }, []);
+    React.useEffect(() => cancelLongPress, [cancelLongPress]);
+
+    const requestActionsAt = React.useCallback((id: SpaceId, clientX: number, clientY: number) => {
+      onContextRequest?.(id, {clientX, clientY});
+    }, [onContextRequest]);
+
     const onPointerDown = (event: React.PointerEvent) => {
       if (event.button !== 0) return;
       coarse.current = event.pointerType === "touch" || event.pointerType === "pen";
@@ -462,14 +511,41 @@ export const IEMap = React.memo(
       if (pointers.current.size === 1) {
         press.current = {x: event.clientX, y: event.clientY, moved: false};
         setDragging(true);
+        // A mouse already has a right-click; the finger is what needs this.
+        if (event.pointerType !== "mouse" && onContextRequest !== undefined) {
+          cancelLongPress();
+          const x = event.clientX;
+          const y = event.clientY;
+          longPress.current = {
+            x,
+            y,
+            timer: setTimeout(() => {
+              longPress.current = null;
+              const id = hitSpaceAtRef.current(x, y);
+              if (id === null) return;
+              // The trailing click must not also select (nor cancel targeting).
+              if (press.current) press.current.moved = true;
+              requestActionsAt(id, x, y);
+            }, LONG_PRESS_MS),
+          };
+        }
       } else {
-        // A second finger starts a pinch, never a click.
+        // A second finger starts a pinch, never a click or a long-press.
+        cancelLongPress();
         if (press.current) press.current.moved = true;
       }
     };
 
     const onPointerMove = (event: React.PointerEvent) => {
       const previous = pointers.current.get(event.pointerId);
+      // Any real travel (or a second finger) turns the press into a pan: the
+      // long-press must stand down before it fires.
+      const pendingPress = longPress.current;
+      if (pendingPress !== null &&
+        (pointers.current.size > 1 ||
+          Math.abs(event.clientX - pendingPress.x) + Math.abs(event.clientY - pendingPress.y) >= DRAG_THRESHOLD_PX)) {
+        cancelLongPress();
+      }
       if (!previous) return;
       const rect = svgRef.current?.getBoundingClientRect();
       if (!rect) return;
@@ -515,6 +591,7 @@ export const IEMap = React.memo(
     };
 
     const endPress = (event: React.PointerEvent) => {
+      cancelLongPress();
       pointers.current.delete(event.pointerId);
       if (pointers.current.size === 0) {
         setDragging(false);
@@ -537,19 +614,23 @@ export const IEMap = React.memo(
       const started = press.current;
       if (started?.moved) return;
       press.current = null;
-      const rect = svgRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const point = toBoardPoint({x: event.clientX, y: event.clientY}, rect, board, view);
-      const radius = hitRadiusUnits(size, board, view.k, coarse.current);
-      const candidates = SPACE_IDS.filter((id) => G.spaces[id]).map((id) => ({
-        id,
-        x: SPACES[id].x,
-        y: SPACES[id].y,
-        // A legal target wins a tie against a neighbour the player cannot use.
-        weight: highlight.has(id) ? radius * 0.25 : 0,
-      }));
-      const hit = nearestCandidate(point, candidates, radius);
-      if (hit) onSelect(hit.id as SpaceId);
+      cancelLongPress();
+      const id = hitSpaceAt(event.clientX, event.clientY);
+      if (id !== null) onSelect(id);
+    };
+
+    /**
+     * Right-click: the same popover as a long-press, for a mouse.  The browser
+     * menu is always suppressed (the map is an application surface), and a
+     * right-click on empty sea does nothing.
+     */
+    const onContextMenu = (event: React.MouseEvent) => {
+      event.preventDefault();
+      if (onContextRequest === undefined) return;
+      cancelLongPress();
+      press.current = null;
+      const id = hitSpaceAt(event.clientX, event.clientY);
+      if (id !== null) requestActionsAt(id, event.clientX, event.clientY);
     };
 
     // Keyboard: the legal targets form one roving group.  Focus moves with
@@ -761,6 +842,7 @@ export const IEMap = React.memo(
           onPointerCancel={endPress}
           onPointerLeave={endPress}
           onClick={onClick}
+          onContextMenu={onContextMenu}
           onKeyDown={onMapKeyDown}
           // The legal targets are the only focus stop; Tab reaches the map
           // once, and the arrows then walk the rings.
