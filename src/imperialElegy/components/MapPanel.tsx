@@ -465,7 +465,11 @@ export const MapPanel = ({
                       aria-expanded={actionAt !== null && actionAt.space === cardSpace}
                       title={bi(locale, "This space's actions", "此空间的行动")}
                       onClick={() => {
-                        if (cardSpace !== null) setActionAt({space: cardSpace, point: null});
+                        if (cardSpace === null) return;
+                        // A second press on the same space's button closes it.
+                        setActionAt((current) => current !== null && current.space === cardSpace
+                          ? null
+                          : {space: cardSpace, point: null});
                       }}
                     >
                       {bi(locale, "Actions", "行动")}
