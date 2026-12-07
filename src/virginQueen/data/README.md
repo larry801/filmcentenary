@@ -78,8 +78,8 @@ does not place starting units there; its four links are approximate.
   applies the two-player component removals; `../ownership.ts` handles
   activated-major ownership. The separate Lepanto tutorial uses turns 1–3,
   cards 1–31 and the tutorial power-card tracks in `../tutorial.ts`.
-* Setup references: 2024 Living Scenario Book pp. 4–5 and 10–13. Downloaded
-  PDFs and the distribution archive remain local, uncommitted references.
+* Setup references: 2024 Living Scenario Book pp. 4–5 and 10–13. The official
+  PDFs and distribution archive are kept in the repository root.
   See `../../../VIRGIN_QUEEN.md` for runtime coverage and outstanding rules.
 * Card pools are built in `deck.ts`; `cardsInPlay` and `cardsRemoved` partition
   the 112-card deck for each scenario.
@@ -124,15 +124,17 @@ does not place starting units there; its four links are approximate.
 
 The runtime uses the scenario spaces, initial VP tracks, Protestant Spaces
 track offsets, official card pools and turn availability, scenario royals,
-patron and science catalogs, and scenario captain assignments. Shared
-France/Protestant captains can be claimed during Card Draw. Scenario patron
-The current data includes patron ratings and the full VP award-marker pool.
+patron and science catalogs, and scenario captain assignments. The current
+data includes patron ratings and the full VP award-marker pool.
+
 Most complex card text outside the tutorial remains manual. Grand Vizier's
 recruitment, Suez Canal attempt and event-cancellation window are implemented
 in `../cardEvents.ts` for normal games and the tutorial, with the printed
-player-count restrictions. Tutorial handlers
-live in `../tutorialEvents.ts`; the existence of a handler does not establish
-full coverage of every printed timing or choice (see the main coverage notes).
+player-count restrictions. Tutorial handlers live in `../tutorialEvents.ts`.
+
+For what the engine covers and what is still simplified, see
+[`../../../VIRGIN_QUEEN.md`](../../../VIRGIN_QUEEN.md) §二 (已实现规则) and §四
+(未实现 / 有意简化); this file documents the data only.
 
 ## Offline geographic background
 

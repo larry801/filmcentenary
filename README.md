@@ -144,7 +144,8 @@ yarn build:single  # 服务端 → build/server.js（约 9 MB，依赖全部内�
 
 - 电影百年：`src/game/`
 - 宋金战争：`src/songJinn/`
-- Virgin Queen：`src/virginQueen/`（说明见 `VIRGIN_QUEEN.md`）
+- Virgin Queen：`src/virginQueen/`（文档索引见 `docs/virgin-queen/README.md`，
+  状态与规则的主文档是 `VIRGIN_QUEEN.md`）
 - Imperial Elegy：`src/imperialElegy/`（说明见 `docs/imperial-elegy/README.md`）
 
 电影百年主要逻辑在 src/game/util.ts。
