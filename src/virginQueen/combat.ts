@@ -4,15 +4,16 @@ import {eventsOf} from "../pluginApi";
 import {Controller, MinorPower, POWERS, Power, VQGame, isPower, landCount, navalCount, spaceHomes, controllerName} from "./constant/general";
 import {cardById, cardName} from "./constant/cards";
 import i18n from "../constant/i18n";
-import {LEADER_BY_ID} from "./constant/leaders";
+import {LEADER_BY_ID, leaderIsArmy} from "./constant/leaders";
 import {LAND_NEIGHBORS, SEA_ZONE_BY_ID, SPACE_BY_ID, SPACES, mapName} from "./mapData";
 import {ownerOf} from "./ownership";
 import {resolveNavalMoves} from "./moves";
 import {tutorialSpaceAllowed} from "./tutorial";
+import {navalRetreatCandidates} from "./navalCombat";
 import {
     addBesieger,
-    addLandFromPool, atWar, bestBattle, captureLeaders, checkCyprusVp, defenderOwners, discardCard, ensureLand, ensureNaval, friendlyControlled, landDistance,
-    friendlyController, hits, isFortifiedSpace, isSeaZone, minorAlly, moveLeaders, navalAdjacent,
+    addLandFromPool, atWar, bestBattle, captureLeaders, checkCyprusVp, defenderOwners, discardCard, ensureLand, ensureNaval, formationCapacity, friendlyControlled, landDistance,
+    friendlyController, hits, isFortifiedSpace, isSeaZone, minorAlly, moveLeaders,
     ownersWithLand, ownersWithNaval, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, roll, totalLand, totalNaval,
 } from "./util";
 
@@ -68,16 +69,40 @@ const endBattle = (G: VQGame, ctx: Ctx): void => {
 const retreatOptions = (G: VQGame, battle: Battle, power: Power): string[] => {
     if (battle.transported && power === battle.attacker) return [];
     if (battle.phase === "naval") {
-        const candidates = [...Object.keys(SEA_ZONE_BY_ID), ...Object.keys(G.spaces)];
-        return candidates.filter((id) => navalAdjacent(battle.location, id) &&
-            (isSeaZone(id) || (tutorialSpaceAllowed(id) && friendlyControlled(G, power, id))) &&
-            Object.keys(navalStacks(G, id)).every((owner) => friendlyController(G, power, owner as Controller)));
+        // Rule 16.2 step 9: a port battle's attacker always retreats to a
+        // connected sea zone (even after winning); a sea-zone loser may use an
+        // adjacent controlled port or a sea zone free of enemy naval units.
+        // `power` is the side's winning/responding seat (the attacker in a port
+        // battle, else the loser); its own ports are the legal destinations.
+        // The whole side moves together, so take the union of the individual
+        // owners' legal destinations rather than requiring one power to
+        // control every candidate port.
+        const portAttacker = !isSeaZone(battle.location);
+        const candidates = new Set<string>();
+        for (const owner of sideOwners(battle, power === battle.attacker)) {
+            if (owner === "independent") continue;
+            for (const id of navalRetreatCandidates(G, battle.location, [owner], portAttacker)) candidates.add(id);
+        }
+        return [...candidates].filter((id) => isSeaZone(id) || G.scenario !== "tutorial" || tutorialSpaceAllowed(id));
+    }
+    if (battle.phase === "assault") {
+        // Rule 15.1 step 10 / 15.3: an unsuccessful assaulting force that no
+        // longer outnumbers the garrison retreats to any legal adjacent space.
+        // It is already in the contested space, so the field-battle rule that
+        // sends the attacker back "where it came from" does not apply.
+        return (LAND_NEIGHBORS[battle.location] ?? []).filter((neighbor) =>
+            (G.scenario !== "tutorial" || tutorialSpaceAllowed(neighbor.id)) &&
+            !G.spaces[neighbor.id].unrest &&
+            friendlyControlled(G, power, neighbor.id) &&
+            ownersWithLand(G, neighbor.id).every((owner) => friendlyController(G, power, owner)))
+            .map((neighbor) => neighbor.id);
     }
     // Rule 2.5: "Units may retreat or avoid battle over a pass."  The pass
     // surcharge only applies to movement, so it does not restrict retreats.
     // Rule 14.1: a defeated attacker must retreat to the space it entered
     // from; a defeated defender may not retreat into that same space.
-    return (LAND_NEIGHBORS[battle.location] ?? []).filter((neighbor) => tutorialSpaceAllowed(neighbor.id) &&
+    return (LAND_NEIGHBORS[battle.location] ?? []).filter((neighbor) =>
+        (G.scenario !== "tutorial" || tutorialSpaceAllowed(neighbor.id)) &&
         (power === battle.attacker ? neighbor.id === battle.from : neighbor.id !== battle.from && friendlyControlled(G, power, neighbor.id)) &&
         !G.spaces[neighbor.id].unrest && ownersWithLand(G, neighbor.id).every((owner) => friendlyController(G, power, owner)))
         .map((neighbor) => neighbor.id);
@@ -289,8 +314,24 @@ const rollBattle = (G: VQGame, ctx: Ctx): void => {
             }, 0);
         }
         if (battle.phase === "assault") {
-            count -= sideOwners(battle, attacker).reduce((total, owner) => total + (G.spaces[battle.location].land[owner]?.cav ?? 0), 0);
-            if (attacker && sideUnits(G, battle, false) > 0) count = Math.ceil(count / 2);
+            const owners = sideOwners(battle, attacker);
+            count -= owners.reduce((total, owner) => total + (G.spaces[battle.location].land[owner]?.cav ?? 0), 0);
+            if (attacker) {
+                // Rule 15.1 step 3: the assault is made by a single formation,
+                // so units beyond the command capacity of the army leaders
+                // present add no dice (cavalry already removed above).
+                const leaders = G.spaces[battle.location].leaders.filter((id) => {
+                    const owner = LEADER_BY_ID[id]?.power;
+                    return owner !== undefined && owners.includes(owner) && leaderIsArmy(id);
+                });
+                count = Math.min(count, formationCapacity(leaders));
+                if (sideUnits(G, battle, false) > 0) count = Math.ceil(count / 2);
+            } else if (G.powers[battle.defender].scienceBonuses.includes("ravelin")) {
+                // Rule 15.1 step 4: "The player controlling the space is always
+                // considered the defender in an assault", and the Ravelin
+                // science bonus adds one die to that defender.
+                count += 1;
+            }
         }
         count += bestBattle(G, battle.location, sideOwners(battle, attacker), battle.phase === "naval" ? "naval" : "army") +
             (attacker || (battle.phase === "naval" && isSeaZone(battle.location)) ? 0 : 1);
