@@ -75,7 +75,10 @@ Design notes, the full invariant table and the rule mapping are in
 ## Findings
 
 The sweep found three bugs so far, and the rule-invariant layer below adds three
-more. Each is pinned by a test under `src/virginQueen/`.
+more. Each is pinned by a test under `src/virginQueen/`. The rule-invariant
+findings (items 5 and 7–11) are also written up in
+[`docs/vq-invariant-property-tests.md`](../../docs/vq-invariant-property-tests.md)
+§6; this list is the tool's own record.
 
 1. **Mandatory #74 deadlocked the Action Phase** (`mandatoryResolvedMinor.test.ts`).
    `playCard` refused Scottish Lords Rebel whenever Scotland had already been
