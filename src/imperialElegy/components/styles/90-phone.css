@@ -651,7 +651,14 @@
   .ie-space-card-line,
   .ie-space-card-tag { white-space: nowrap; }
   .ie-space-card-hint { display: none; }
-  .ie-space-card-line { overflow: hidden; text-overflow: ellipsis; }
+  /* One line, so the title, the facts and the Actions button compete for it.
+     Only the facts may shrink: the title names the space and the button is the
+     map-first action, and `nowrap` + `overflow: hidden` used to clip the
+     button off the right edge on a 390 px card. */
+  .ie-space-card-title,
+  .ie-space-card-tag,
+  .ie-space-card-actions { flex: 0 0 auto; }
+  .ie-space-card-line { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* The dock owns the entry to the Orders drawer, but the map-first Actions
      button stays: it opens this space's rows without the drawer at all. */
   .ie-space-card-orders { display: none; }
