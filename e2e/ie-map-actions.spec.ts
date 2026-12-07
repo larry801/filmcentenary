@@ -63,6 +63,9 @@ test("right-clicking a space opens its actions and Escape closes them", async ({
 
 test("an outside press closes the popover", async ({page}) => {
     await page.goto("/localIE");
+    // A right-click opens the card but deliberately does not select, so select
+    // first — the space card only carries a title for a selected space.
+    await selectBerlin(page);
     const berlin = await markerPoint(page, "berlin");
     await page.mouse.click(berlin.x, berlin.y, {button: "right"});
     await expect(popover(page)).toBeVisible();

@@ -1071,6 +1071,12 @@
 
 .ie-turn-slot[data-open="true"] { transform: none; }
 
+/* The drawer floats over the map's right edge, and the space card runs the full
+   width underneath it — so with the drawer open the card's trailing buttons sat
+   under the drawer and could not be clicked (the drawer's body got the press).
+   Reserve the drawer's width on the card only while it is open. */
+.ie-table[data-orders-open="true"] .ie-map-footer { padding-right: 358px; }
+
 .ie-turn-slot > .ie-turn-panel { flex: 1 1 auto; min-height: 0; }
 
 .ie-panel-close {

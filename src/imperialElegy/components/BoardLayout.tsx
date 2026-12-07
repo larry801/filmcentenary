@@ -963,7 +963,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         ) : undefined}
       />
 
-      <div className="ie-table">
+      <div className="ie-table" data-orders-open={panelOpen ? "true" : "false"}>
         <div className="ie-map-region">
           <MapPanel
             G={G}
