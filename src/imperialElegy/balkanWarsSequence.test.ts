@@ -12,6 +12,26 @@ const scripted = (dice: number[] = []) => {
   return {ctx, Die};
 };
 
+/** The Outbreak Step's live choices (25.5/25.6/25.6.1). */
+const OUTBREAK_KINDS = ["outbreakGoal", "nationalWillBoost", "nationalWillEcHost"];
+
+/**
+ * Answer every outbreak choice with the deciding seat's first option until the
+ * step closes.  The choices themselves are covered by `outbreakChoices.test.ts`;
+ * these cases only care whether the outbreak finished and what survived it.
+ */
+const drainOutbreak = (G: ReturnType<typeof setupImperialElegy>, ctx: Ctx): void => {
+  let guard = 0;
+  while (G.pending !== null && OUTBREAK_KINDS.includes(G.pending.kind)) {
+    const option = G.pending.options[0];
+    if (option === undefined) throw new Error("an outbreak choice had no option");
+    // Each power answers its own decision.
+    const own = {...ctx, playerID: String(POWERS.indexOf(G.pending.power))} as Ctx;
+    resolvePending(G, own, option.id);
+    if ((guard += 1) > 200) throw new Error("the outbreak step did not finish");
+  }
+};
+
 const fresh = (wtt = 3) => {
   const G = setupImperialElegy(scripted().ctx);
   G.phase = "action";
@@ -58,6 +78,7 @@ test("a second-increase outbreak preserves preceding independence but skips the 
   resolvePending(G, ctx, "bulgaria");
   expect(G.pending?.kind).toBe("crisis");
   expect(resolvePending(G, ctx, "roll")).toBeUndefined();
+  drainOutbreak(G, ctx);
   expect(G.gw?.active).toBe(true);
   expect(G.spaces.serbia.control).toBe("Serbia");
   expect(G.spaces.bulgaria.control).toBe("Bulgaria");
@@ -78,6 +99,7 @@ test("a first-increase conference does not suppress the card's second printed in
   expect(G.pending?.kind).toBe("crisis");
   expect(G.wtt).toBe(5);
   expect(resolvePending(G, ctx, "roll")).toBeUndefined();
+  drainOutbreak(G, ctx);
   expect(G.gw?.active).toBe(true);
   expect(G.log.filter((entry) => entry.key === "wttMax")).toHaveLength(2);
 });

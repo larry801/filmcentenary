@@ -19,6 +19,24 @@ const makeCtx = (playerID: string | null = "0") => ({
 
 const fresh = () => setupImperialElegy(makeCtx());
 
+/** The Outbreak Step's live choices (25.5/25.6/25.6.1). */
+const OUTBREAK_KINDS = ["outbreakGoal", "nationalWillBoost", "nationalWillEcHost"];
+
+/**
+ * Answer every outbreak choice with the deciding seat's first option until the
+ * step closes, so the transition tests below start inside `gwPlanning`.  The
+ * choices themselves are covered by `outbreakChoices.test.ts`.
+ */
+const drainOutbreak = (G: ReturnType<typeof fresh>): void => {
+  let guard = 0;
+  while (G.pending !== null && OUTBREAK_KINDS.includes(G.pending.kind)) {
+    const option = G.pending.options[0];
+    if (option === undefined) throw new Error("an outbreak choice had no option");
+    resolvePending(G, makeCtx(String(POWERS.indexOf(G.pending.power))), option.id);
+    if ((guard += 1) > 200) throw new Error("the outbreak step did not finish");
+  }
+};
+
 test("CRT matches the printed table", () => {
   expect(crt(4)).toMatchObject({attackerLosses: 0, defenderLosses: 2, victor: "attacker", decisive: true});
   expect(crt(2)).toMatchObject({attackerLosses: 1, defenderLosses: 1, victor: "attacker"});
@@ -178,6 +196,7 @@ test("Great War planning and maneuver transitions do not throw", () => {
   G.powers.UK.alliance = "teCommitted";
   crisisRoll(G, {...makeCtx("0"), random: {Die: () => 1}}, "GE", "test");
   expect(G.gw?.active).toBe(true);
+  drainOutbreak(G);
   const {endGwPlanningMove, gwPass} = require("./moves");
   endGwPlanningMove(G, makeCtx("0"));
   expect(G.phase).toBe("gwManeuver");
@@ -197,6 +216,7 @@ test("Great War winter resolves colonial war and advances the turn", () => {
   G.powers.FR.alliance = "teCommitted";
   G.powers.UK.alliance = "teCommitted";
   crisisRoll(G, {...makeCtx("0"), random: {Die: () => 1}}, "GE", "test");
+  drainOutbreak(G);
   const before = G.gw!.turn;
   const {winter} = require("./engine/greatWar");
   winter(G, makeCtx("0"));

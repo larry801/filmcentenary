@@ -866,8 +866,9 @@ export const applyGwKeyCapture = (
 /**
  * 25.6/25.6.1 host lookup for a National Will EC: the first army counter of
  * `power` that the rule can name — a reserve army waiting in the holding box,
- * or a standing army on the map.  Deterministic first-in-box/board order is
- * the documented fallback for the printed "of their choice".
+ * or a standing army on the map.  A non-UK EC uses this first-in-box order
+ * (25.6 names the box resident, not a choice); the UK's on-map "of their
+ * choice" opens a decision when it has more than one army (25.6.1).
  */
 const firstOwnArmy = (
   G: ImperialElegyState,
@@ -991,12 +992,24 @@ export const displaceUnitsFromRebelSpaces = (G: ImperialElegyState): number => {
   return moved;
 };
 
+export interface OutbreakOptions {
+  /**
+   * Run the 25.5/25.6/25.6.1 player choices as real decisions instead of the
+   * deterministic fallbacks.  The live crisis path (`completeCrisis`) passes
+   * `true`; bots, the alternate-GW setup and the tests that call this engine
+   * entry directly keep the fallbacks (bots must never be asked, and a direct
+   * caller has no move to answer with).
+   */
+  interactive?: boolean;
+}
+
 export const outbreakGreatWar = (
   G: ImperialElegyState,
   ctx: Ctx,
   actor: Power,
   incident: string,
   crisis?: CrisisOutbreakInfo,
+  opts: OutbreakOptions = {},
 ): void => {
   if (G.gw?.active) return;
   // A110 Extreme Militarism: "If the Great War does not occur you receive -1
@@ -1085,127 +1098,464 @@ export const outbreakGreatWar = (
     G.powers.RU.outbreakSecondRomeVp = 2;
     log(G, "RU", "secondRomeVp", {vp: 2});
   }
-  // 25.5: "If the GW occurs early, it is possible for players to have less than
-  // 3 NGs.  If this happens, all players with less than 3 NGs draw 3 NGs and
-  // choose one to keep.  They repeat this process until they have 3 NGs to
-  // score."  The Outbreak Step runs inside one move, so the printed choice is
-  // resolved deterministically (keep the highest printed VP) instead of
-  // suspending the step; the card count the rule requires is always met.  A
-  // resumable Outbreak Step would let the player pick.
-  for (const power of POWERS) {
-    if (isBotPower(G, power)) continue;
-    const p = G.powers[power];
-    while (p.goals.length < 3) {
+  // 25.5–25.6.1: the printed outbreak choices.  The Outbreak Step is one move,
+  // so the choices are driven by a serializable run (`OutbreakRun`) that
+  // `advanceOutbreak` walks one decision at a time; a human seat answers each
+  // round, a bot (and the alternating fallbacks the direct callers use) lets the
+  // run take the printed deterministic pick.  See `OutbreakRun`'s comment.
+  const run: OutbreakRun = {
+    actor,
+    incident,
+    crisis: crisis ?? null,
+    interactive: opts.interactive === true,
+    stage: "topup",
+    topUpIndex: 0,
+    ecDone: false,
+    bandsLeft: 0,
+    willPhase: "ec",
+    willIndex: 0,
+    usedTracks: [],
+    ukOutbreakArmies: 0,
+    te,
+    ta,
+    neutrals,
+  };
+  advanceOutbreak(G, ctx, run);
+};
+
+/** 25.6's three display tracks, in the printed panel order. */
+type BoostTrack = "stability" | "industry" | "manpower";
+
+/**
+ * The serializable continuation of the Outbreak Step (25.5, 25.6, 25.6.1).
+ *
+ * The whole Outbreak Step normally runs in one move, but each of these three
+ * clauses prints a player choice.  When `interactive` and the deciding seat is
+ * human, `advanceOutbreak` opens one pending decision per choice and stops,
+ * carrying this run in `pending.context.outbreak`; answering it resumes the run
+ * from the same stage.  The irreversible first half of the step (25.1 discards,
+ * 25.2 alliances, 25.3 Italy, 25.4 stability, 32.5 displacement, 33.5 Second
+ * Rome) has already run synchronously by the time this object exists, exactly
+ * as it did before the choices became live.
+ */
+export interface OutbreakRun {
+  actor: Power;
+  incident: string;
+  crisis: CrisisOutbreakInfo | null;
+  /** A human seat may answer the printed choices; bots and direct calls may not. */
+  interactive: boolean;
+  /** Which part of 25.5/25.6 the run is in. */
+  stage: "topup" | "score" | "will" | "ukArmies" | "done";
+  /** 25.5: seat index into POWERS for the top-up loop. */
+  topUpIndex: number;
+  /** The three goals just drawn by the open `outbreakGoal` decision. */
+  pendingDrawn?: string[];
+  /** 25.6: whether the current power's EC has already been placed. */
+  ecDone: boolean;
+  /** 25.6: track boosts still owed to the current power. */
+  bandsLeft: number;
+  /** 25.6: `ec` places the EC (and reads the bands), `boost` spends them. */
+  willPhase: "ec" | "boost";
+  /** 25.6: seat index into POWERS for the National Will loop. */
+  willIndex: number;
+  /** 25.6: tracks already boosted this step ("cannot boost the same track twice"). */
+  usedTracks: BoostTrack[];
+  /** 25.6.1: bonus UK armies earned from maxed boosts (placed at GW turn 1). */
+  ukOutbreakArmies: number;
+  te: Power[];
+  ta: Power[];
+  neutrals: Power[];
+}
+
+/**
+ * Read the Outbreak run off an open decision.  Returns null for an unrelated
+ * pending (or a legacy save without the context).
+ */
+export const outbreakRunOf = (pending: PendingDecision): OutbreakRun | null => {
+  const raw = pending.context?.outbreak;
+  if (raw === null || typeof raw !== "object") return null;
+  const run = raw as unknown as OutbreakRun;
+  return typeof run.stage === "string" && Array.isArray(run.usedTracks) ? run : null;
+};
+
+/** 25.5's deterministic pick for an unattended seat: the highest printed VP. */
+const highestVpGoal = (drawn: readonly string[]): string =>
+  drawn.reduce(
+    (best, id) => ((GOALS_BY_ID[id]?.vp ?? 0) > (GOALS_BY_ID[best]?.vp ?? 0) ? id : best),
+    drawn[0],
+  );
+
+/** 25.5: keep one of the drawn goals, return the rest to the NG deck, and log. */
+const applyGoalKeep = (G: ImperialElegyState, power: Power, drawn: readonly string[], keep: string): void => {
+  const p = G.powers[power];
+  p.goals.push(keep);
+  p.goalDeck.push(...drawn.filter((id) => id !== keep));
+  log(G, power, "outbreakGoalTopUp", {goal: keep, drawn: drawn.length, goals: p.goals.length});
+};
+
+/** 25.6: one display track boost; returns the bonus UK army it granted (0 or 1). */
+const applyBoost = (G: ImperialElegyState, power: Power, track: BoostTrack, ctx: Ctx): number => {
+  const p = G.powers[power];
+  if (track === "stability") {
+    // A stability gain goes through changeStability so a future characteristic
+    // that reacts to gains (or the elimination check) is not bypassed.
+    if (p.stability < stabilityMaxOf(power)) changeStability(G, power, 1, ctx);
+    else return grantBoostReserveArmy(G, power);
+  } else if (track === "industry") {
+    // Each display stops at its own printed industry box (GE's is 7).
+    if (p.industry < maxIndustryOf(G, power)) p.industry += 1;
+    else return grantBoostReserveArmy(G, power);
+  } else if (p.manpower < manpowerCeilingOf(power)) {
+    p.manpower += 1;
+  } else {
+    return grantBoostReserveArmy(G, power);
+  }
+  return 0;
+};
+
+/** Every on-map army of `power` (25.6.1's "an on map army of their choice"). */
+const onMapArmiesOf = (G: ImperialElegyState, power: Power): {id: string; space: SpaceId}[] => {
+  const out: {id: string; space: SpaceId}[] = [];
+  for (const [id, unit] of Object.entries(G.units)) {
+    if (unit.owner === power && isArmyKind(unit.kind) && unit.kind !== "rebelArmy"
+      && unit.space !== null && unit.space !== undefined) {
+      out.push({id, space: unit.space});
+    }
+  }
+  return out;
+};
+
+/** Whether a display track is already at its printed top box. */
+const trackMaxed = (G: ImperialElegyState, power: Power, track: BoostTrack): boolean => {
+  const p = G.powers[power];
+  if (track === "stability") return p.stability >= stabilityMaxOf(power);
+  if (track === "industry") return p.industry >= maxIndustryOf(G, power);
+  return p.manpower >= manpowerCeilingOf(power);
+};
+
+/** 25.6's bands: an EC at 3, plus one track boost per 5/7/9 threshold. */
+const willBandsOf = (G: ImperialElegyState, power: Power): number => {
+  const vp = G.powers[power].vp + stabilityVp(G, power);
+  return (vp >= 5 ? 1 : 0) + (vp >= 7 ? 1 : 0) + (vp >= 9 ? 1 : 0);
+};
+
+const boostTrackLabel = (track: BoostTrack, maxed: boolean): string => {
+  const base = track === "stability" ? "Stability" : track === "industry" ? "Industry" : "Manpower";
+  return maxed ? `${base} (maxed: bonus reserve army)` : base;
+};
+
+const boostTrackLabelZh = (track: BoostTrack, maxed: boolean): string => {
+  const base = track === "stability" ? "稳定" : track === "industry" ? "工业" : "人力";
+  return maxed ? `${base}（已满：奖励预备军）` : base;
+};
+
+/**
+ * 25.6/25.6.1: place the National Will EC for one power, or open the UK's
+ * on-map-host choice.  Returns "pending" when it opened a decision; the caller
+ * resumes through `resolveOutbreakPending`.
+ */
+const placeNationalWillEc = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  power: Power,
+  run: OutbreakRun,
+): "pending" | "placed" => {
+  // 4.2: the gain is still a physical EC counter; a player who already holds
+  // its whole EC pool gains nothing and is told so.
+  const room = counterRemaining(G, power, "eliteCorps");
+  if (room !== null && room <= 0) {
+    log(G, power, "nationalWillEcLimited", {});
+    return "placed";
+  }
+  if (power === "UK") {
+    // 25.6.1: "A UK EC gained during the national will step is attached to an on
+    // map army of their choice."  Ask when more than one army could host it.
+    const armies = onMapArmiesOf(G, "UK");
+    if (run.interactive && !isBotPower(G, "UK") && armies.length > 1) {
+      openDecision(G, ctx, decision(
+        "nationalWillEcHost",
+        power,
+        "Choose the on-map army for the National Will Elite Corps",
+        // The option id names the unit (the board's `unit:<id>` prefix keeps
+        // the generic unit label from hiding which space each army sits in).
+        armies.map((army) => {
+          const full = (G.units[army.id]?.steps ?? 1) > 1;
+          const where = SPACES[army.space]?.name ?? army.space;
+          const whereZh = SPACES[army.space]?.nameZh ?? army.space;
+          return option(
+            `unit:${army.id}`,
+            `${where} — ${full ? "full" : "reduced"}`,
+            {space: army.space, unit: army.id},
+            false,
+            `${whereZh} — ${full ? "满编" : "减员"}`,
+          );
+        }),
+        {outbreak: run},
+        undefined,
+        "选择全国意志精锐军附着的场上军团",
+      ));
+      return "pending";
+    }
+    if (armies.length === 0) {
+      log(G, power, "nationalWillEcUnhosted", {});
+      return "placed";
+    }
+    const host = armies[0];
+    placeNationalWillEcAt(G, power, host);
+    return "placed";
+  }
+  // 25.6: "ECs gained during this step are attached to ... reserve armies in
+  // players' reserve armies holding box."  The box resident is the printed
+  // host; a standing army is the fallback when the box is empty.
+  const host = firstOwnArmy(G, power, {inBox: true}) ?? firstOwnArmy(G, power, {onMap: true});
+  if (host === null) {
+    // Nothing printed can host the EC, so the counter is not created (a
+    // host-less one would sit invisible in the box forever).
+    log(G, power, "nationalWillEcUnhosted", {});
+    return "placed";
+  }
+  placeNationalWillEcAt(G, power, host);
+  return "placed";
+};
+
+/** Place an EC attached to `host` and log it (25.6 / 25.6.1). */
+const placeNationalWillEcAt = (
+  G: ImperialElegyState,
+  power: Power,
+  host: {id: string; space: SpaceId | null},
+): void => {
+  const ec = placeUnit(G, power, "eliteCorps", host.space, 1, {attachedTo: host.id});
+  log(G, power, "nationalWillEc", {space: ec.space ?? null});
+};
+
+/**
+ * 25.5–25.6.1: advance the Outbreak run to the next decision or to the end of
+ * the step.  Returns "pending" when a decision is open, "done" once the tail
+ * (25.6.2 pacification, 25.7 order reset, `greatWarOutbreak` log, gwPlanning)
+ * has run.  Everything before the tail is idempotent when re-entered from the
+ * same stage, so a resumed run never double-applies a boost or a draw.
+ */
+const advanceOutbreak = (G: ImperialElegyState, ctx: Ctx, run: OutbreakRun): "pending" | "done" => {
+  for (;;) {
+    if (run.stage === "topup") {
+      if (run.topUpIndex >= POWERS.length) {
+        run.stage = "score";
+        continue;
+      }
+      const power = POWERS[run.topUpIndex];
+      // 34.1: bots draw all their NGs at the GW start (handled in "score"), so
+      // they never top up here.
+      if (isBotPower(G, power) || G.powers[power].goals.length >= 3) {
+        run.topUpIndex += 1;
+        continue;
+      }
+      const p = G.powers[power];
       p.goalDeck = shuffle(ctx, p.goalDeck);
       const drawn = p.goalDeck.splice(0, Math.min(3, p.goalDeck.length));
-      if (drawn.length === 0) break;
-      const keep = drawn.reduce(
-        (best, id) => ((GOALS_BY_ID[id]?.vp ?? 0) > (GOALS_BY_ID[best]?.vp ?? 0) ? id : best),
-        drawn[0],
-      );
-      p.goals.push(keep);
-      p.goalDeck.push(...drawn.filter((id) => id !== keep));
-      log(G, power, "outbreakGoalTopUp", {goal: keep, drawn: drawn.length, goals: p.goals.length});
-    }
-  }
-  // 34.1: "bots draw all their NGs … at the start of the GW", so the difficulty
-  // count is dealt before 25.5 scores them.
-  drawBotGoals(G, ctx);
-  // Score NGs at the outbreak (25.5).  Keep the lines so the final score panel
-  // can still explain the VP that is now banked on the player display.
-  const scores = scoreGoals(G);
-  for (const p of POWERS) {
-    if (scores[p].length > 0) G.powers[p].outbreakGoalScores = scores[p].map(({goal, vp}) => ({goal, vp}));
-    for (const entry of scores[p]) G.powers[p].vp += entry.vp;
-    G.powers[p].goals = [];
-  }
-  // National will (25.6).  25.5 says an NG score "can be modified by their
-  // current stability", and 25.6 keys the bands on the VP total, so the
-  // thresholds read the stability-adjusted total.  7.1: the penalty itself is
-  // only applied at scoring, so this does not bank it into `vp`.
-  let ukOutbreakArmies = 0;
-  for (const p of POWERS) {
-    const vp = G.powers[p].vp + stabilityVp(G, p);
-    if (vp >= 3) {
-      // 25.6: "ECs gained during this step are attached to (and likewise
-      // deployed with) reserve armies in players' reserve armies holding box."
-      // 25.6.1: "A UK EC gained during the national will step is attached to an
-      // on-map army of their choice."  The EC is a dependent counter: it must
-      // never enter the reserve list (only reserve armies belong there), and
-      // it arrives without a space until its host deploys.
-      const host = p === "UK"
-        ? firstOwnArmy(G, "UK", {onMap: true})
-        : firstOwnArmy(G, p, {inBox: true}) ?? firstOwnArmy(G, p, {onMap: true});
-      // 4.2: the gain is still a physical EC counter, and the outbreak is not a
-      // clause that exempts it from the pool (25.6 places "ECs", it does not
-      // mint them).  A player who already holds its whole EC pool gains nothing
-      // and is told so, exactly like the UK army gain below.
-      const room = counterRemaining(G, p, "eliteCorps");
-      if (room !== null && room <= 0) {
-        log(G, p, "nationalWillEcLimited", {});
-      } else if (host !== null) {
-        const ec = placeUnit(G, p, "eliteCorps", host.space, 1, {attachedTo: host.id});
-        log(G, p, "nationalWillEc", {space: ec.space ?? null});
-      } else {
-        // No reserve army in the box and no army on the map: nothing printed
-        // can host the EC, so the counter is not created (a host-less one
-        // would sit invisible in the box forever).
-        log(G, p, "nationalWillEcUnhosted", {});
+      if (drawn.length === 0) {
+        run.topUpIndex += 1;
+        continue;
       }
+      if (run.interactive && !isBotPower(G, power) && drawn.length > 1) {
+        run.pendingDrawn = drawn;
+        openDecision(G, ctx, decision(
+          "outbreakGoal",
+          power,
+          "Draw three National Goals and keep one",
+          drawn.map((id) => option(id, GOALS_BY_ID[id]?.title ?? id, undefined, false, GOALS_BY_ID[id]?.titleZh)),
+          {outbreak: run},
+          undefined,
+          "抽三张国家目标并保留一张",
+        ));
+        return "pending";
+      }
+      applyGoalKeep(G, power, drawn, highestVpGoal(drawn));
+      continue;
     }
-    // 25.6's EC bands (3/5/7/9 thresholds): three boosts at 9+ VP.  One call
-    // so the whole set shares the printed "cannot boost the same track twice"
-    // cap (the engine's auto-pick, see boostTrack).
-    const bands = (vp >= 5 ? 1 : 0) + (vp >= 7 ? 1 : 0) + (vp >= 9 ? 1 : 0);
-    if (bands > 0) ukOutbreakArmies += boostTrack(G, p, bands, ctx);
-  }
-  // 25.6.1 / 33.2 "Join Your Country's Army!": the UK has no reserve box, so
-  // every bonus reserve army gained here waits in the UK's holding box and is
-  // placed in London during the Planning Step of GW turn 1.
-  if (ukOutbreakArmies > 0) {
-    // 4.2 counter limit: the free outbreak armies are still British standing
-    // army counters and no printed clause exempts them from the UK pool
-    // (5 standing + 5 Indian/CW).  Cap the gain at the counters the UK still
-    // owns; the rulebook gives no "gained but unbuildable" marker.
-    const room = counterRemaining(G, "UK", "army");
-    const placeable = room === null ? ukOutbreakArmies : Math.min(ukOutbreakArmies, Math.max(0, room));
-    if (placeable > 0) G.powers.UK.flags.joinYourCountrysArmyPending = placeable;
-    if (placeable < ukOutbreakArmies) {
-      log(G, "UK", "joinYourCountrysArmyLimited", {gained: ukOutbreakArmies, placeable});
+    if (run.stage === "score") {
+      // 34.1: "bots draw all their NGs … at the start of the GW", so the
+      // difficulty count is dealt before 25.5 scores them.
+      drawBotGoals(G, ctx);
+      // Score NGs at the outbreak (25.5).  Keep the lines so the final score
+      // panel can still explain the VP that is now banked on the display.
+      const scores = scoreGoals(G);
+      for (const p of POWERS) {
+        if (scores[p].length > 0) G.powers[p].outbreakGoalScores = scores[p].map(({goal, vp}) => ({goal, vp}));
+        for (const entry of scores[p]) G.powers[p].vp += entry.vp;
+        G.powers[p].goals = [];
+      }
+      run.stage = "will";
+      run.willIndex = 0;
+      run.willPhase = "ec";
+      run.ecDone = false;
+      run.bandsLeft = 0;
+      run.usedTracks = [];
+      continue;
     }
+    if (run.stage === "will") {
+      if (run.willIndex >= POWERS.length) {
+        run.stage = "ukArmies";
+        continue;
+      }
+      const power = POWERS[run.willIndex];
+      if (run.willPhase === "ec") {
+        // 25.6: the EC and the boosts both key on the stability-adjusted VP
+        // total (25.5 says an NG score "can be modified by their current
+        // stability"); 7.1 applies the penalty only at scoring, so this does
+        // not bank it into `vp`.
+        const vp = G.powers[power].vp + stabilityVp(G, power);
+        if (!run.ecDone) {
+          // Mark it before placing: a UK on-map choice can suspend here, and
+          // the resume must not place a second EC.
+          run.ecDone = true;
+          if (vp >= 3) {
+            const placed = placeNationalWillEc(G, ctx, power, run);
+            if (placed === "pending") return "pending";
+          }
+        }
+        run.bandsLeft = willBandsOf(G, power);
+        run.usedTracks = [];
+        run.willPhase = "boost";
+        continue;
+      }
+      // 25.6 "boost" phase: spend the remaining bands for this power.
+      if (run.bandsLeft <= 0) {
+        run.willIndex += 1;
+        run.willPhase = "ec";
+        run.ecDone = false;
+        run.bandsLeft = 0;
+        run.usedTracks = [];
+        continue;
+      }
+      const available = (["stability", "industry", "manpower"] as const)
+        .filter((track) => !run.usedTracks.includes(track));
+      if (available.length === 0) {
+        // Defensive: the printed cap is at most three boosts, one per track.
+        run.bandsLeft = 0;
+        continue;
+      }
+      if (run.interactive && !isBotPower(G, power) && available.length > 1) {
+        openDecision(G, ctx, decision(
+          "nationalWillBoost",
+          power,
+          "National Will: choose a display track to boost",
+          available.map((track) => option(
+            track,
+            boostTrackLabel(track, trackMaxed(G, power, track)),
+            undefined,
+            false,
+            boostTrackLabelZh(track, trackMaxed(G, power, track)),
+          )),
+          {outbreak: run},
+          undefined,
+          "全国意志：选择要提升的显示轨道",
+        ));
+        return "pending";
+      }
+      // The last remaining track (and every unattended seat) applies directly.
+      run.ukOutbreakArmies += applyBoost(G, power, available[0], ctx);
+      run.usedTracks.push(available[0]);
+      run.bandsLeft -= 1;
+      continue;
+    }
+    if (run.stage === "ukArmies") {
+      // 25.6.1 / 33.2 "Join Your Country's Army!": the UK has no reserve box, so
+      // every bonus reserve army gained here waits in the UK's holding box and
+      // is placed in London during the Planning Step of GW turn 1.
+      if (run.ukOutbreakArmies > 0) {
+        // 4.2 counter limit: the free outbreak armies are still British standing
+        // army counters and no printed clause exempts them from the UK pool
+        // (5 standing + 5 Indian/CW).  Cap the gain at the counters the UK still
+        // owns; the rulebook gives no "gained but unbuildable" marker.
+        const room = counterRemaining(G, "UK", "army");
+        const placeable = room === null ? run.ukOutbreakArmies : Math.min(run.ukOutbreakArmies, Math.max(0, room));
+        if (placeable > 0) G.powers.UK.flags.joinYourCountrysArmyPending = placeable;
+        if (placeable < run.ukOutbreakArmies) {
+          log(G, "UK", "joinYourCountrysArmyLimited", {gained: run.ukOutbreakArmies, placeable});
+        }
+      }
+      run.stage = "done";
+      continue;
+    }
+    // 25.3: Italy enters at the outbreak before 25.4 — a major that enters at 0
+    // stability gains 1.
+    if (G.gw && G.gw.italyIn && G.gw.italyStability <= 0) G.gw.italyStability = 1;
+    // 25.6.2: "At the end of the National Will Step players remove all
+    // pacification markers from the board.  They will no longer be needed for
+    // the rest of the game."
+    for (const space of Object.values(G.spaces)) {
+      space.pacification = 0;
+      space.pacificationMarker = false;
+    }
+    delete G.persistent.goe;
+    delete G.persistent.boers;
+    log(G, undefined, "pacificationRemoved", {});
+    // 25.7: GE's alliance goes first, but each alliance has until the maneuver
+    // step to set its own impulse order secretly; the default is 4.3 seat order.
+    // Italy's own impulse slot is folded into the rebuild through `G.gw.italyIn`.
+    if (G.gw) {
+      G.gw.orderChoice = {te: null, ta: null};
+      rebuildGwOrder(G);
+      G.gw.outbreakDone = true;
+      G.gw.nationalWillDone = true;
+    }
+    G.phase = "gwPlanning";
+    G.wtt = 4;
+    log(G, run.actor, "greatWarOutbreak", {
+      incident: run.incident,
+      te: run.te.join(","),
+      ta: run.ta.join(","),
+      neutrals: run.neutrals.join(","),
+      crisis: run.crisis?.label ?? "",
+      blame: run.crisis?.blame ?? "",
+      blameMinor: run.crisis?.blameMinor ?? "",
+    });
+    eventsOf(ctx).setPhase("gwPlanning");
+    return "done";
   }
-  // 25.3: Italy enters at the outbreak before 25.4 — a major that enters at 0
-  // stability gains 1.
-  if (G.gw.italyIn && G.gw.italyStability <= 0) G.gw.italyStability = 1;
-  // 25.6.2: "At the end of the National Will Step players remove all
-  // pacification markers from the board.  They will no longer be needed for the
-  // rest of the game."
-  for (const space of Object.values(G.spaces)) {
-    space.pacification = 0;
-    space.pacificationMarker = false;
+};
+
+/**
+ * 25.5/25.6/25.6.1: apply one answer to the Outbreak run and continue it.
+ * `G.pending` is cleared here; the caller decides whether to finalize the
+ * suspended card (it does so when the run reports "done").
+ */
+export const resolveOutbreakPending = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  pending: PendingDecision,
+  optionId: string,
+): "pending" | "done" | "invalid" => {
+  const run = outbreakRunOf(pending);
+  if (run === null) return "invalid";
+  const power = pending.power;
+  G.pending = null;
+  if (pending.kind === "outbreakGoal") {
+    const drawn = run.pendingDrawn ?? [];
+    if (!drawn.includes(optionId)) return "invalid";
+    applyGoalKeep(G, power, drawn, optionId);
+    delete run.pendingDrawn;
+    return advanceOutbreak(G, ctx, run);
   }
-  delete G.persistent.goe;
-  delete G.persistent.boers;
-  log(G, undefined, "pacificationRemoved", {});
-  // 25.7: GE's alliance goes first, but each alliance has until the maneuver
-  // step to set its own impulse order secretly; the default is 4.3 seat order.
-  // Italy's own impulse slot is folded into the rebuild through `G.gw.italyIn`.
-  G.gw.orderChoice = {te: null, ta: null};
-  rebuildGwOrder(G);
-  G.gw.outbreakDone = true;
-  G.gw.nationalWillDone = true;
-  G.phase = "gwPlanning";
-  G.wtt = 4;
-  log(G, actor, "greatWarOutbreak", {
-    incident,
-    te: te.join(","),
-    ta: ta.join(","),
-    neutrals: neutrals.join(","),
-    crisis: crisis?.label ?? "",
-    blame: crisis?.blame ?? "",
-    blameMinor: crisis?.blameMinor ?? "",
-  });
-  eventsOf(ctx).setPhase("gwPlanning");
+  if (pending.kind === "nationalWillBoost") {
+    if (optionId !== "stability" && optionId !== "industry" && optionId !== "manpower") return "invalid";
+    if (run.usedTracks.includes(optionId) || run.bandsLeft <= 0) return "invalid";
+    run.ukOutbreakArmies += applyBoost(G, power, optionId, ctx);
+    run.usedTracks.push(optionId);
+    run.bandsLeft -= 1;
+    return advanceOutbreak(G, ctx, run);
+  }
+  if (pending.kind === "nationalWillEcHost") {
+    const unitId = optionId.startsWith("unit:") ? optionId.slice("unit:".length) : optionId;
+    const unit = G.units[unitId];
+    const chosen = pending.options.find((entry) => entry.id === optionId);
+    if (!unit || unit.owner !== "UK" || unit.space === null || unit.space === undefined || !chosen) {
+      return "invalid";
+    }
+    placeNationalWillEcAt(G, power, {id: unitId, space: unit.space});
+    return advanceOutbreak(G, ctx, run);
+  }
+  return "invalid";
 };
 
 /** 4.3 seat order within one alliance. */
@@ -1286,41 +1636,6 @@ export const setGwOrderChoice = (
   rebuildGwOrder(G);
   return true;
 };
-
-/**
- * 25.6: apply the National Will Step's display track boosts.  "Players can
- * boost any track but cannot boost the same track twice"; a boost of an
- * already-maxed track becomes a bonus reserve army instead (see
- * grantBoostReserveArmy).  The auto-pick order is a documented fallback for
- * the printed player choice.
- */
-const boostTrack = (G: ImperialElegyState, power: Power, count: number, ctx: Ctx): number => {
-  let joinArmies = 0;
-  for (let i = 0; i < count; i += 1) {
-    const p = G.powers[power];
-    // "cannot boost the same track twice": the auto-pick cycles stability →
-    // industry → manpower, so a 3-boost set touches each track once.
-    const track = BOOST_TRACK_ORDER[i % BOOST_TRACK_ORDER.length];
-    if (track === "stability") {
-      // A stability gain goes through changeStability so a future
-      // characteristic that reacts to gains (or the elimination check) is not
-      // bypassed.
-      if (p.stability < stabilityMaxOf(power)) changeStability(G, power, 1, ctx);
-      else joinArmies += grantBoostReserveArmy(G, power);
-    } else if (track === "industry") {
-      // Each display stops at its own printed industry box (GE's is 7).
-      if (p.industry < maxIndustryOf(G, power)) p.industry += 1;
-      else joinArmies += grantBoostReserveArmy(G, power);
-    } else if (p.manpower < manpowerCeilingOf(power)) {
-      p.manpower += 1;
-    } else {
-      joinArmies += grantBoostReserveArmy(G, power);
-    }
-  }
-  return joinArmies;
-};
-
-const BOOST_TRACK_ORDER = ["stability", "industry", "manpower"] as const;
 
 /** The top box of a seated power's stability track (printed 6). */
 const stabilityMaxOf = (_power: Power): number => 6;
@@ -1861,7 +2176,7 @@ const completeCrisis = (G: ImperialElegyState, ctx: Ctx, actor: Power, run: Cris
     label: run.label,
     blame: run.blame,
     blameMinor: run.blameMinor,
-  });
+  }, {interactive: true});
   return "outbreak";
 };
 
