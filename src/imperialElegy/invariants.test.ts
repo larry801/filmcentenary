@@ -12,7 +12,7 @@ import type {BattleState, GreatWarState, ImperialElegyState, WarState} from "./t
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
-import {INVARIANTS, PRINTED, STRUCTURAL, checkAll} from "./testing/invariants";
+import {INVARIANTS, PRINTED, STRUCTURAL, TERMINAL, TRANSITION, checkAll} from "./testing/invariants";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -461,13 +461,294 @@ describe("B22 — characteristic markers", () => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// C group — transition.  Every check is a no-op without a `before` state, so
+// each negative case builds a pair: an unchanged copy (positive), then the one
+// field a refused or resolved action would wrongly change (negative).
+// ---------------------------------------------------------------------------
+
+/** A deep copy a check can diff against; `before` must never be mutated. */
+const previous = (G: ImperialElegyState): ImperialElegyState => JSON.parse(JSON.stringify(G)) as ImperialElegyState;
+
+const transitionCodes = (before: ImperialElegyState, after: ImperialElegyState, refused = false): string[] =>
+  checkAll(after, {level: "cheap", before, refused}).map((violation) => violation.code);
+
+describe("C01 — a refused action changes nothing", () => {
+  test("an unchanged state reports nothing", () => {
+    const G = fresh();
+    expect(transitionCodes(previous(G), G, true)).not.toContain("C01");
+  });
+
+  test("a refusal that spent CP is reported", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.cpRemaining += 1;
+    expect(transitionCodes(before, G, true)).toContain("C01");
+  });
+
+  test("a refusal with no `refused` flag is not judged", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.cpRemaining += 1;
+    expect(transitionCodes(before, G, false)).not.toContain("C01");
+  });
+});
+
+describe("C03 — CP growth needs a printed grant", () => {
+  test("a logged card play explains the growth", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.cpRemaining = 3;
+    G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, key: "cardPlayed", args: {card: "IE-A001"}});
+    expect(transitionCodes(before, G)).not.toContain("C03");
+  });
+
+  test("an unexplained growth is reported", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.cpRemaining = 3;
+    expect(transitionCodes(before, G)).toContain("C03");
+  });
+
+  test("a cross-phase wallet reset is not judged", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.phase = "end";
+    G.cpRemaining = 3;
+    expect(transitionCodes(before, G)).not.toContain("C03");
+  });
+});
+
+describe("C02 — a removed card does not silently return", () => {
+  test("a card staying removed reports nothing", () => {
+    const G = fresh();
+    const before = previous(G);
+    expect(transitionCodes(before, G)).not.toContain("C02");
+  });
+
+  test("a removed card reappearing with no log entry is reported", () => {
+    const G = fresh();
+    const card = G.deck[0];
+    G.removed.push(card);
+    G.deck = G.deck.filter((id) => id !== card);
+    const before = previous(G);
+    G.deck.push(card);
+    G.removed = G.removed.filter((id) => id !== card);
+    expect(transitionCodes(before, G)).toContain("C02");
+  });
+
+  test("a logged return is explained", () => {
+    const G = fresh();
+    const card = G.deck[0];
+    G.removed.push(card);
+    G.deck = G.deck.filter((id) => id !== card);
+    const before = previous(G);
+    G.deck.push(card);
+    G.removed = G.removed.filter((id) => id !== card);
+    G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, key: "dualMonarchyAdded", args: {card}});
+    expect(transitionCodes(before, G)).not.toContain("C02");
+  });
+});
+
+describe("C04 — a battle's committed counter is accounted for", () => {
+  /** A minimal live battle with one committed OT army on each side. */
+  const battleState = (G: ImperialElegyState): void => {
+    G.battle = {
+      kind: "land", attacker: "OT", defender: "OT", from: "serbia", to: "bosnia-herzegovina",
+      mainAttack: ["u36"], mainDefense: ["u57"], supportAttack: [], supportDefense: [],
+      stage: "lossesAttack", supportSide: "attacker", attackerDrm: 0, defenderDrm: 0,
+      attackerLosses: 1, defenderLosses: 0, notes: [],
+    } as never;
+  };
+
+  const addArmy = (G: ImperialElegyState, id: string, space: string): void => {
+    G.units[id] = {id, kind: "army", owner: "OT", steps: 2, space, naval: false} as never;
+    G.spaces[space].units = [...(G.spaces[space].units ?? []), id];
+  };
+
+  test("a casualty-recorded removal reports nothing", () => {
+    const G = fresh();
+    addArmy(G, "u36", "serbia");
+    addArmy(G, "u57", "bosnia-herzegovina");
+    battleState(G);
+    const before = previous(G);
+    delete G.units.u36;
+    G.spaces.serbia.units = G.spaces.serbia.units.filter((id) => id !== "u36");
+    G.battle!.casualties = {attacker: [{unitId: "u36", owner: "OT", kind: "army", steps: 1, eliminated: true}], defender: []};
+    expect(transitionCodes(before, G)).not.toContain("C04");
+  });
+
+  test("an unrecorded committed removal is reported", () => {
+    const G = fresh();
+    addArmy(G, "u36", "serbia");
+    addArmy(G, "u57", "bosnia-herzegovina");
+    battleState(G);
+    const before = previous(G);
+    delete G.units.u36;
+    G.spaces.serbia.units = G.spaces.serbia.units.filter((id) => id !== "u36");
+    expect(transitionCodes(before, G)).toContain("C04");
+  });
+
+  test("a power eliminated in the same action loses its counters without casualty records", () => {
+    const G = fresh();
+    addArmy(G, "u36", "serbia");
+    addArmy(G, "u57", "bosnia-herzegovina");
+    battleState(G);
+    // 30.1: the whole power leaves the board, battle counters included.
+    G.powers.OT.eliminated = true;
+    const before = previous(G);
+    G.powers.OT.eliminated = true;
+    delete G.units.u36;
+    G.spaces.serbia.units = G.spaces.serbia.units.filter((id) => id !== "u36");
+    // Flip the elimination on the *after* state only, so the check sees it.
+    before.powers.OT.eliminated = false;
+    expect(transitionCodes(before, G)).not.toContain("C04");
+  });
+
+  test("an attached elite destroyed with its army is not a casualty", () => {
+    const G = fresh();
+    addArmy(G, "u36", "serbia");
+    addArmy(G, "u57", "bosnia-herzegovina");
+    battleState(G);
+    // The EC is not in `mainAttack`, so it is outside the check's scope: its
+    // 18.6.2 destruction needs no casualty record.  The army it went with is
+    // recorded, as 18.6 requires.
+    G.units.u2 = {id: "u2", kind: "eliteCorps", owner: "OT", steps: 1, space: "serbia"} as never;
+    const before = previous(G);
+    delete G.units.u36;
+    delete G.units.u2;
+    G.spaces.serbia.units = G.spaces.serbia.units.filter((id) => id !== "u36" && id !== "u2");
+    G.battle!.casualties = {attacker: [{unitId: "u36", owner: "OT", kind: "army", steps: 1, eliminated: true}], defender: []};
+    expect(transitionCodes(before, G)).not.toContain("C04");
+  });
+});
+
+describe("C09 — one action closes at most one decision", () => {
+  const decisionOf = (id: string) => ({
+    id, kind: "confirm" as const, power: "GE" as const, prompt: "p", options: [], createdAt: 1,
+  });
+
+  test("one suspension is allowed", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.pendingStack.push(decisionOf("d1") as never);
+    expect(transitionCodes(before, G)).not.toContain("C09");
+  });
+
+  test("a resolved decision replaced by one is allowed", () => {
+    const G = fresh();
+    G.pending = decisionOf("d1") as never;
+    const before = previous(G);
+    G.pending = decisionOf("d2") as never;
+    expect(transitionCodes(before, G)).not.toContain("C09");
+  });
+
+  test("a chain opening a second decision is allowed", () => {
+    const G = fresh();
+    G.pending = decisionOf("d1") as never;
+    const before = previous(G);
+    G.pendingStack.push(decisionOf("d1") as never);
+    G.pending = decisionOf("d2") as never;
+    expect(transitionCodes(before, G)).not.toContain("C09");
+  });
+
+  test("two decisions lost in one action are reported", () => {
+    const G = fresh();
+    G.pending = decisionOf("d1") as never;
+    G.pendingStack.push(decisionOf("d2") as never);
+    const before = previous(G);
+    G.pending = null;
+    G.pendingStack = [];
+    expect(transitionCodes(before, G)).toContain("C09");
+  });
+});
+
+describe("C11 — an unchanged state keeps its decision ids", () => {
+  test("a changed state is not judged", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.cpRemaining += 1;
+    G.pending = {id: "d9", kind: "confirm", power: "GE", prompt: "p", options: [], createdAt: 1} as never;
+    expect(transitionCodes(before, G)).not.toContain("C11");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// E group — the terminal result.
+// ---------------------------------------------------------------------------
+
+describe("E01 — the result names real powers and a reason", () => {
+  test("a well-formed result reports nothing", () => {
+    const G = fresh();
+    G.result = {winners: ["GE"], reason: "endOfTurn7", scores: {GE: 10}};
+    expect(codes(G)).not.toContain("E01");
+  });
+
+  test("a non-power winner is reported", () => {
+    const G = fresh();
+    G.result = {winners: ["Serbia" as never], reason: "endOfTurn7", scores: {}};
+    expect(codes(G)).toContain("E01");
+  });
+
+  test("an empty reason is reported", () => {
+    const G = fresh();
+    G.result = {winners: ["GE"], reason: "", scores: {GE: 1}};
+    expect(codes(G)).toContain("E01");
+  });
+});
+
+describe("E02 — an eliminated power never acts", () => {
+  test("an eliminated power holding the deciding seat is reported", () => {
+    const G = fresh();
+    G.powers.FR.eliminated = true;
+    G.pending = {id: "d1", kind: "confirm", power: "FR", prompt: "p", options: [], createdAt: 1} as never;
+    expect(codes(G)).toContain("E02");
+  });
+
+  test("an eliminated power as the active power is reported", () => {
+    const G = fresh();
+    G.powers.FR.eliminated = true;
+    G.activePower = "FR";
+    expect(codes(G)).toContain("E02");
+  });
+
+  test("a surviving deciding seat is fine", () => {
+    const G = fresh();
+    G.pending = {id: "d1", kind: "confirm", power: "FR", prompt: "p", options: [], createdAt: 1} as never;
+    expect(codes(G)).not.toContain("E02");
+  });
+});
+
+describe("E03 — every winner has a recorded score", () => {
+  test("a scored winner reports nothing", () => {
+    const G = fresh();
+    G.result = {winners: ["GE"], reason: "endOfTurn7", scores: {GE: 3}};
+    expect(codes(G)).not.toContain("E03");
+  });
+
+  test("a winner with no score is reported", () => {
+    const G = fresh();
+    G.result = {winners: ["GE"], reason: "endOfTurn7", scores: {FR: 3}};
+    expect(codes(G)).toContain("E03");
+  });
+
+  test("the tutorial result with no winner is exempt", () => {
+    const G = fresh();
+    G.result = {winners: [], reason: "tutorialNoVp", scores: {GE: 0}};
+    expect(codes(G)).not.toContain("E03");
+  });
+});
+
 test("the registry is ordered, unique and cites a rule", () => {
   const codes = INVARIANTS.map((invariant) => invariant.code);
   expect(new Set(codes).size).toBe(codes.length);
   expect(codes.slice(0, STRUCTURAL.length)).toEqual(
     Array.from({length: STRUCTURAL.length}, (_unused, index) => `A${String(index + 1).padStart(2, "0")}`),
   );
-  expect(codes.slice(STRUCTURAL.length)).toEqual(PRINTED.map((invariant) => invariant.code));
+  expect(codes.slice(STRUCTURAL.length, STRUCTURAL.length + PRINTED.length)).toEqual(PRINTED.map((invariant) => invariant.code));
+  expect(codes.slice(STRUCTURAL.length + PRINTED.length)).toEqual(
+    [...TRANSITION, ...TERMINAL].map((invariant) => invariant.code),
+  );
   for (const invariant of INVARIANTS) expect(invariant.rule.length).toBeGreaterThan(0);
   expect(POWERS.length).toBe(6);
 });

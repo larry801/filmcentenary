@@ -1,7 +1,9 @@
 # Invariant catalog
 
-**Snapshot:** 2026-11-26. Scope: the `A` (structural) group is implemented and
-gating; `B`–`E` are catalogued below with what each still needs.
+**Snapshot:** 2026-12-08. Scope: `A` (structural) and `E` (terminal) are
+implemented and gating; `B` (printed-rule state) and a `C` (transition) subset
+are implemented, with `C` shipping as `warn` until a census earns it `error`; the
+rest of `C`, `D` and `E` is catalogued below with what each still needs.
 
 The self-play harness already proved the engine does not crash, does not deadlock
 and does not refuse its own legal moves. This catalog covers the other half: that
@@ -18,6 +20,10 @@ npx jest --testPathPatterns "tools/ie-sim/invariants" \
 IE_MODES=campaign,war IE_SEEDS=IE-SIM-1 npx jest \
   --testPathPatterns "tools/ie-sim/invariants" \
   --testPathIgnorePatterns "/node_modules/" --runInBand
+
+# the D determinism gate (~2 min)
+npx jest --testPathPatterns "tools/ie-sim/determinism" \
+  --testPathIgnorePatterns "/node_modules/" --runInBand
 ```
 
 ## Layout
@@ -26,10 +32,13 @@ IE_MODES=campaign,war IE_SEEDS=IE-SIM-1 npx jest \
 | --- | --- |
 | `src/imperialElegy/testing/invariants/types.ts` | `Violation`, `Invariant`, levels and severities |
 | `src/imperialElegy/testing/invariants/structural.ts` | `A01`–`A16` |
+| `src/imperialElegy/testing/invariants/printed.ts` | `B` group (printed-rule state) |
+| `src/imperialElegy/testing/invariants/transition.ts` | `C` group (transition) and `E` group (terminal) |
 | `src/imperialElegy/testing/invariants/index.ts` | registry, `checkAll`, report formatting |
 | `src/imperialElegy/testing/hash.ts` | stable serialization + FNV-1a state hash |
 | `src/imperialElegy/invariants.test.ts` | per-constraint positive and negative cases, in `yarn test` |
-| `tools/ie-sim/invariants.test.ts` | census over seeds x modes, baseline ratchet |
+| `tools/ie-sim/invariants.test.ts` | census over seeds x modes, baseline ratchet, warn report |
+| `tools/ie-sim/determinism.test.ts` | the `D` determinism gate: two runs of one seed must hash identically |
 | `tools/ie-sim/harness.ts` | runs the cheap set after every action, the full set at phase boundaries and every 25th step |
 | `docs/imperial-elegy/invariants.baseline.json` | the recorded, triaged breaks |
 
@@ -147,10 +156,58 @@ is recorded as a limit below rather than shipped as an error.
   treats `homeCards` as a permanent pool outside the zones by design (10.4), so a
   card appearing there is not a double placement.
 
-## C–E — catalogued, not yet implemented
+## C group — transition (implemented subset)
 
-These are the remaining groups of the design. Each is listed with the state it
-needs, because several cannot be written as a single-state check.
+Every check in this group compares the state an action produced against the
+state it ran on (`CheckContext.before`).  All of them are no-ops when `before`
+is absent, which is what keeps the direct `checkAll(fresh)` calls and the card
+sweeps unchanged, and all run at the `cheap` level (they read two states and no
+board derivation).
+
+The group ships as `warn`, not `error`: a fresh check's false-positive rate is
+unknown until it has run a full census.  Each promotes to `error` (and then the
+baseline ratchet holds it) once a census shows it names only real breaks.
+
+| id | rule | asserts |
+| --- | --- | --- |
+| C01 | move dispatch | a refused action — an `INVALID_MOVE`, or a dispatch that returned its input unchanged — leaves the state byte-identical. Read only when the harness says the action was refused; a shallow field/length/signature pass decides before any serialization |
+| C02 | 9.x | a card in `removed` does not reappear in a live zone unless the action logs a line naming it (A027 Foreign Investment, 33.4 Dual Monarchy) |
+| C03 | 12.0 / 14.3 | the CP wallet grows only in the same action as a logged grant, a card play, or a change in the open decision; a cross-phase comparison is skipped (a war/GW budget is a different wallet) |
+| C04 | 18.4 / 18.6 | a committed main-force army/ship that leaves the board during a battle appears in the battle's `casualties` (live) or `G.battleReport` (ended). An attached EC/EF destroyed with its army (18.6.2) is outside the check's scope by construction |
+| C09 | pending | an action closes at most one decision. Opening several is normal (a card chain's stages); losing two means one was resolved or dropped without its owner's answer |
+| C11 | pending | a state that did not change keeps every decision id |
+
+**Known limits of C.** C01 cannot see a refusal that returned normally and
+mutated `G` (boardgame.io rolls back only `INVALID_MOVE`, so the check exists
+precisely for that path) — it can only prove the unchanged side.  C03 treats a
+changed decision as an explanation because a grant inside a resolution is
+invisible to a caller; a chained card that grants CP with a stale decision id
+would slip through.  C09's "closed" is the only provable half.
+
+## D group — protocol (implemented subset: determinism)
+
+`tools/ie-sim/determinism.test.ts` runs one seed twice through the real reducer
+and compares `testing/hash.ts`'s FNV-1a digest at fixed step intervals, then
+runs a second seed as a negative control so the comparison is known to be
+sensitive; the Great War path gets its own pair.  Every census, every baseline
+entry and every reproduced bug assumes the property, and a saved online match
+assumes the server and client agree.  The remaining D items (validator
+agreement, `redactForView` leakage, save round-trip, random-call accounting,
+move coverage, termination) are catalogued below.
+
+## E group — terminal (implemented)
+
+`E01`–`E03` ship as `error`: a finished match's result is easy to check and any
+break in it is unambiguous.  Error checks gate the census immediately, so no
+baseline entry was needed.
+
+| id | rule | asserts |
+| --- | --- | --- |
+| E01 | 2.2 / 2.3 | a result names only player powers and carries a non-empty reason |
+| E02 | 30.1 | an eliminated power holds no deciding seat and, in a live match, is never the active power |
+| E03 | 2.2.1 / 2.2.2 | every recorded winner has a recorded score (the tutorial's no-winner result is exempt). The winner is *not* compared to the top score: 2.2.2's GW bonus and the alternate GW pages both allow a winner below a neutral |
+
+## Still catalogued, not implemented
 
 **B — the seventeen items still open.** The decade deal and its card markers
 (10.1–10.3), one card per impulse (12.0), the standing/reserve ceilings
@@ -163,24 +220,19 @@ colonial war (29.2), surrender and elimination (30.1/30.2) and bot legality
 (34.x). Most of these are assertions about a *resolution*, so they will be
 written against a `C` delta rather than a lone state.
 
-**C — transition (12 items).** Needs `ctx.before`, which the harness now passes
-to `checkAll` but no check reads yet: `INVALID_MOVE` ⇒ deep-equal state (C01),
-card zone change at most once per move (C02), `cpRemaining` monotonicity and
-exact action cost (C03), battle loss accounting (C04), track deltas against a
-whitelist (C05), WTT delta by phase (C06), control change justified by entry,
-victory or event (C07), alliance shift adjacency (C08), one pending opened and
-one closed per move (C09), movement legality (C10), decision idempotence (C11),
-VP timing (C12).
+**C — the remaining items.** `C05` (track deltas against a whitelist), `C06`
+(WTT delta by phase), `C07` (control change justified by entry, victory or
+event), `C08` (alliance shift adjacency), `C10` (movement legality) and `C12` (VP
+timing).  Each needs a per-rule delta table; the six shipped checks above were
+the ones provable without one.
 
-**D — protocol (8 items).** Validator agreement (`allowed` ⇒ dispatch succeeds,
+**D — the remaining items.** Validator agreement (`allowed` ⇒ dispatch succeeds,
 `!allowed` ⇒ `INVALID_MOVE` and no change), `redactForView` leakage,
-view-playability, determinism (same seed + same decisions ⇒ same hash, for which
-`testing/hash.ts` exists), save round-trip, random-call accounting, move
-coverage, termination.
+view-playability, save round-trip, random-call accounting, move coverage,
+termination.
 
-**E — terminal (4 items).** Result shape and winner set (2.3), the terminal path
-that produced it (2.2), eliminated players never acting or scoring (30.1),
-terminal cleanup (`battle`/`pending` null, `cpRemaining` 0, GW cards home).
+**E — the remaining items.** The terminal *path* that produced a result (2.2)
+and terminal cleanup (`battle`/`pending` null, `cpRemaining` 0, GW cards home).
 
 ## The baseline ratchet
 
@@ -192,5 +244,10 @@ fix, and a seed/mode pair that reproduces it.
 - A baselined break that no longer reproduces fails the census, so fixing it
   forces the entry to be deleted in the same change.
 - Entries are `error` only. Warns never gate and are never recorded.
+- Warns are not gating, but the census now prints them in their own table (and
+  `IE_CENSUS_DUMP` writes them under `warned`).  That is how the `C` group's
+  first census earns its checks a promotion to `error`: a warn that names only
+  real breaks for a whole census is promoted, and one that fires on legal play
+  stays a warn or is rewritten.
 - `IE_CENSUS_DUMP=path` writes the full observation, which is the input for
   adding an entry.

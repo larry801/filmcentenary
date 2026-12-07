@@ -9,13 +9,16 @@
 import type {ImperialElegyState} from "../../types";
 import {PRINTED} from "./printed";
 import {STRUCTURAL} from "./structural";
+import {TERMINAL, TRANSITION} from "./transition";
 import type {CheckContext, CheckLevel, Invariant, Violation} from "./types";
 
-export const INVARIANTS: readonly Invariant[] = [...STRUCTURAL, ...PRINTED];
+export const INVARIANTS: readonly Invariant[] = [...STRUCTURAL, ...PRINTED, ...TRANSITION, ...TERMINAL];
 
 export interface CheckOptions {
   level?: CheckLevel;
   before?: ImperialElegyState;
+  /** True when the action was refused (see `CheckContext.refused`). */
+  refused?: boolean;
   /**
    * Whether this pass follows a phase change.  Defaults to `true` so a direct
    * `checkAll(G, {level: "full"})` keeps the whole-state round trip; the
@@ -27,7 +30,7 @@ export interface CheckOptions {
 /** Run the registry.  `full` implies every `cheap` check. */
 export const checkAll = (G: ImperialElegyState, options: CheckOptions = {}): Violation[] => {
   const level: CheckLevel = options.level ?? "cheap";
-  const ctx: CheckContext = {level, before: options.before, phaseBoundary: options.phaseBoundary ?? true};
+  const ctx: CheckContext = {level, before: options.before, refused: options.refused, phaseBoundary: options.phaseBoundary ?? true};
   const out: Violation[] = [];
   for (const invariant of INVARIANTS) {
     if (level !== "full" && invariant.level !== "cheap") continue;
@@ -65,4 +68,4 @@ export const countByCode = (violations: readonly Violation[]): Record<string, nu
 };
 
 export type {CheckContext, CheckLevel, Invariant, Violation};
-export {STRUCTURAL, PRINTED};
+export {STRUCTURAL, PRINTED, TRANSITION, TERMINAL};

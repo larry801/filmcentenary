@@ -1,3 +1,62 @@
+## Added: the C (transition) and E (terminal) invariant groups, and the D determinism gate (2026-12-08)
+
+Branch `test/ie-invariant-groups-cde`.  `INVARIANTS.md` had catalogued the `C`,
+`D` and `E` groups since the first snapshot but nothing implemented them: the
+harness passed `before` into `checkAll` and no check read it, and the state
+hash existed only for the undo suite.  This round ships the checks that are
+provable without a per-rule delta table, and the terminal/protocol gates.
+
+- **`C` group (`testing/invariants/transition.ts`, `warn`).** Six transition
+  checks, all no-ops when `before` is absent (so `checkAll(fresh)` and the card
+  sweeps are unchanged) and all at the `cheap` level: **C01** a refused action
+  leaves the state byte-identical (read only when the harness marks the action
+  refused; a shallow field/length/signature pass decides before any
+  serialization), **C02** a card in `removed` does not reappear in a live zone
+  unless the action logs a line naming it, **C03** the CP wallet grows only
+  beside a logged grant, a card play or a changing decision (cross-phase
+  comparison skipped), **C04** a committed army/ship that leaves during a
+  battle appears in `casualties` or `G.battleReport` (an EC/EF destroyed with
+  its army, 18.6.2, is outside the check by construction), **C09** an action
+  closes at most one decision (opening several is a normal card chain), and
+  **C11** an unchanged state keeps its decision ids.  They ship as `warn`
+  until a census earns them `error`.
+- **`E` group (`error`).** **E01** a result names only player powers and has a
+  non-empty reason; **E02** an eliminated power holds no deciding seat and, in a
+  live match, is never the active power; **E03** every recorded winner has a
+  recorded score (the tutorial's no-winner result is exempt; the winner is not
+  compared to the top score because 2.2.2's GW bonus and the alternate GW pages
+  both allow a winner below a neutral).  `error` from the start, so no baseline
+  entry was needed.
+- **`D` determinism gate (`tools/ie-sim/determinism.test.ts`, own CI job).**
+  One seed played twice through the real reducer must produce identical
+  `testing/hash.ts` digests at fixed step intervals, with a second seed as a
+  negative control and a Great War pair; a different seed must diverge, so the
+  comparison is known to be sensitive.  This is the property every census,
+  baseline entry and resumed online match silently assumes.
+- **Census report.** The `checkAll` options gained `refused`; the harness marks
+  a refused step from the reducer's own answer (an `INVALID_MOVE` or an
+  unchanged state).  The census now keeps every first sample (warns included)
+  and prints a separate warn table, and `IE_CENSUS_DUMP` writes `warned`
+  beside `observed`, so a new check's false-positive rate is triageable before
+  it is promoted.
+- **Documentation.** `INVARIANTS.md` moves the implemented `C`/`D`/`E` subsets
+  out of "catalogued, not yet implemented" into their own sections with known
+  limits, and `tools/ie-sim/README.md` lists the new suite and the census's
+  warn report.
+
+Local gate: `tsc --noEmit` clean; `src/…/invariants.test.ts` 74/74 (the
+positive/negative case per new check); and the full six-mode census on all
+three seeds — **no error-severity breaks anywhere**, the only warn the
+pre-existing A08 retreat overstack (5.5.3).  Two first-census warns were
+retuned, not engine bugs: **C09** was treating a card chain's intermediate
+decision as an "opened twice" break, so it now asserts only the provable half
+(an action closes at most one decision); **C04** flagged (a) an attached EC
+destroyed with its army on a battle that ends the same action (18.6.2, outside
+the committed-force scope) and (b) a power eliminated by stability in the
+battle's own tail (30.1 removes every counter it has), so it now excludes both
+by construction.  `tools/ie-sim/determinism` 3/3.  GitHub Actions is the
+authoritative full result for this commit.
+
 ## Fixed: four UI usability gaps — the space card, `?`, page lang and the error boundary (2026-12-05)
 
 Branch `fix/ie-ui-usability`, from the UI audit's four remaining gaps.  Each is

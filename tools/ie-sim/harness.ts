@@ -1069,10 +1069,19 @@ export function runSeededGame(opts: SimOptions): SimResult {
     const invariantLevel: CheckLevel = phaseBoundary || steps % 25 === 0 ? "full" : "cheap";
     if (invariantLevel === "full") fullChecks += 1;
     if (phaseBoundary) phaseBoundaries += 1;
-    const violations = checkAll(after, {level: invariantLevel, before, phaseBoundary});
+    // `C01` only has something to say when the reducer refused the action: a
+    // transient error (a rejected `INVALID_MOVE`) or a returned-unchanged
+    // state is the framework's "nothing happened" answer, and it must be true
+    // byte for byte.  Any other step leaves `refused` undefined, so the check
+    // is skipped.
+    const refused = event.status === "invalid" || !changed;
+    const violations = checkAll(after, {level: invariantLevel, before, phaseBoundary, refused});
     for (const violation of violations) {
       invariantCounts[violation.code] = (invariantCounts[violation.code] ?? 0) + 1;
-      if (violation.severity === "error" && invariantSamples[violation.code] === undefined) {
+      // A warn (a new C-group check, or a known-transient overstack) is
+      // reported in the census's warn table, so its first sample is kept too;
+      // only errors gate, but a reader needs the sample to triage a warn.
+      if (invariantSamples[violation.code] === undefined) {
         invariantSamples[violation.code] = violation.path + ": " + violation.msg;
       }
     }

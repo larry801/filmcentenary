@@ -44,6 +44,14 @@ The harness is deliberately **not** under `src/`, so `yarn test` stays fast.
   human-controlled (no `G.bots`), asserting the printed milestones and no
   refused move.  This is the hotseat/“整局” gate; it is slow (~35 s) and is run
   explicitly like the other tools suites.
+- `determinism.test.ts` — the D-group protocol gate: one seed played twice
+  through the real reducer must hash identically at every sampled step (and a
+  second seed must differ, so the comparison is known to be sensitive).  Every
+  census and baseline entry assumes this property; a saved online match assumes
+  the server and client agree.  ~2 min, own CI job.
+- `invariants.test.ts` — the A/B/C/E census over seeds × modes: the A group and
+  the E terminal checks gate (`error`), the C transition checks report as
+  `warn` until a census promotes them.
 - `war.test.ts` — campaign with limited-war declarations.
 - `navy.test.ts` — fleet builds, sea moves and naval battles (19.1–19.9).
 - `amph.test.ts` — 19.10 amphibious assaults (unopposed and contested).
@@ -78,12 +86,13 @@ The harness is deliberately **not** under `src/`, so `yarn test` stays fast.
   power, …), so an effect's arithmetic is checked, not just its text.
 - `cardSweep.ts` — the shared scaffolding those three use (ctx with a
   `sides`-aware die, single-copy card injection, settle loop, reporting).
-- `invariants.test.ts` — the structural (A-group) invariant census: real
-  seeded games across modes, failing on any break that is not recorded in
+- `invariants.test.ts` (listed above) — the A/B/C/E invariant census: real
+  seeded games across modes, failing on any `error` break that is not recorded in
   [`../../docs/imperial-elegy/invariants.baseline.json`](../../docs/imperial-elegy/invariants.baseline.json)
   and on a baseline entry that no longer reproduces.  `IE_SEEDS`, `IE_MODES`
-  and `IE_CENSUS_DUMP` steer it.  The catalog and its per-constraint tests are
-  in [`../../docs/imperial-elegy/INVARIANTS.md`](../../docs/imperial-elegy/INVARIANTS.md).
+  and `IE_CENSUS_DUMP` steer it (the dump carries a `warned` table beside
+  `observed`).  The catalog and its per-constraint tests are in
+  [`../../docs/imperial-elegy/INVARIANTS.md`](../../docs/imperial-elegy/INVARIANTS.md).
 - `batch.test.ts` — N seeds × all six modes, aggregated: completion rate per
   mode, result reasons, distinct fatal signatures (each with a reproducing
   seed) and the moves the batch never touched.  Not a pass/fail gate on
