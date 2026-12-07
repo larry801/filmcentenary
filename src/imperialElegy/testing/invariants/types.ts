@@ -41,10 +41,19 @@ export interface Violation {
 export interface CheckContext {
   level: CheckLevel;
   /**
-   * The state before the action that produced `G`.  Reserved for the `C`
-   * (transition) group; the `A` group ignores it.
+   * The state before the action that produced `G`.  The `C` (transition) group
+   * compares the two; every `C` check is a no-op when this is absent (a direct
+   * `checkAll(G)`, a card sweep or a fresh-state eval has no previous state).
    */
   before?: ImperialElegyState;
+  /**
+   * True when the action that produced `G` was refused by the reducer: either
+   * it returned a transient error (an `INVALID_MOVE`) or it produced an
+   * unchanged state.  A refused action must leave the state byte-identical, so
+   * `C01` is the only check that reads this.  Absent means "not known to be
+   * refused", never "accepted".
+   */
+  refused?: boolean;
   /**
    * True when `G` is the state after a phase change.  Whole-state work (A16's
    * JSON round trip serializes the full state) is only worth its cost there: on

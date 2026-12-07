@@ -95,6 +95,8 @@ const errorCounts = (result: SimResult): Record<string, number> => {
 
 interface Census {
   observed: Map<string, Observation>;
+  /** Warn-severity breaks: reported for triage, never gating. */
+  warned: Map<string, Observation>;
   perRun: {
     seed: string;
     mode: string;
@@ -113,22 +115,33 @@ interface Census {
 
 const runCensus = (chosenSeeds: string[], chosenModes: Mode[]): Census => {
   const observed = new Map<string, Observation>();
+  const warned = new Map<string, Observation>();
   const perRun: Census["perRun"] = [];
+  const record = (target: Map<string, Observation>, result: SimResult, seed: string, mode: string, counts: Record<string, number>): void => {
+    for (const [code, count] of Object.entries(counts)) {
+      const previous = target.get(code);
+      target.set(code, {
+        count: (previous?.count ?? 0) + count,
+        sample: previous?.sample ?? result.invariantSamples[code] ?? "",
+        seed: previous?.seed ?? seed,
+        mode: previous?.mode ?? mode,
+      });
+    }
+  };
   for (const seed of chosenSeeds) {
     for (const mode of chosenModes) {
       const startedAt = Date.now();
       const result = runSeededGame({seed, ...mode.options} as SimOptions);
       const elapsedMs = Date.now() - startedAt;
+      const errors: Record<string, number> = {};
+      const warns: Record<string, number> = {};
       for (const [code, count] of Object.entries(result.invariantCounts)) {
-        if (severityOf(code) !== "error") continue;
-        const previous = observed.get(code);
-        observed.set(code, {
-          count: (previous?.count ?? 0) + count,
-          sample: previous?.sample ?? result.invariantSamples[code] ?? "",
-          seed: previous?.seed ?? seed,
-          mode: previous?.mode ?? mode.name,
-        });
+        const severity = severityOf(code);
+        if (severity === "error") errors[code] = count;
+        else if (severity === "warn") warns[code] = count;
       }
+      record(observed, result, seed, mode.name, errors);
+      record(warned, result, seed, mode.name, warns);
       perRun.push({
         seed,
         mode: mode.name,
@@ -142,7 +155,7 @@ const runCensus = (chosenSeeds: string[], chosenModes: Mode[]): Census => {
       });
     }
   }
-  return {observed, perRun};
+  return {observed, warned, perRun};
 };
 
 /**
@@ -166,15 +179,26 @@ const perfTable = (census: Census): string => {
   return [header, ...lines, `total ${(totalMs / 1000).toFixed(2)}s over ${totalSteps} steps (${(totalMs / Math.max(1, totalSteps)).toFixed(2)} ms/step)`].join("\n");
 };
 
-const table = (census: Census): string => {
+const tableOf = (entries: Iterable<[string, Observation]>): string[] => {
   const header = "code rule      count seed        mode      sample";
-  const lines = [...census.observed.entries()]
+  const lines = [...entries]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([code, observation]) => `${code}  ${(INVARIANTS.find((invariant) => invariant.code === code)?.rule ?? "").padEnd(9)} ${String(observation.count).padStart(5)} ${observation.seed.padEnd(11)} ${observation.mode.padEnd(9)} ${observation.sample}`);
-  return [header, ...lines].join("\n");
+  return [header, ...lines];
 };
 
-describe("A-group invariant census", () => {
+const table = (census: Census): string => tableOf(census.observed.entries()).join("\n");
+
+/**
+ * Warn-severity breaks never gate, but they are printed: the C group ships as
+ * `warn` so a first census shows its false-positive rate before any check is
+ * promoted to `error`.  An empty table means every new check stayed quiet.
+ */
+const warnTable = (census: Census): string => census.warned.size === 0
+  ? "no warn-severity breaks"
+  : tableOf(census.warned.entries()).join("\n");
+
+describe("A/C/E invariant census", () => {
   jest.setTimeout(30 * 60 * 1000);
 
   const chosenSeeds = seeds();
@@ -189,6 +213,7 @@ describe("A-group invariant census", () => {
         seeds: chosenSeeds,
         modes: chosenModes.map((mode) => mode.name),
         observed: Object.fromEntries(census.observed),
+        warned: Object.fromEntries(census.warned),
         perRun: census.perRun.map((run) => ({seed: run.seed, mode: run.mode, errors: run.errors, steps: run.steps, finished: run.finished})),
       };
       fs.writeFileSync(process.env.IE_CENSUS_DUMP, JSON.stringify(dump, null, 2));
@@ -202,7 +227,10 @@ describe("A-group invariant census", () => {
       `seeds: ${chosenSeeds.join(", ")}`,
       `modes: ${chosenModes.map((mode) => mode.name).join(", ")}`,
       census.observed.size === 0 ? "no error-severity breaks" : table(census),
+      warnTable(census),
     ].join("\n");
+    // The perf footer is printed with the failure text only; a green run's
+    // numbers are not a gate.
     const text = `${report}\n${perfTable(census)}`;
     if (unexpected.length > 0) {
       console.error(text);

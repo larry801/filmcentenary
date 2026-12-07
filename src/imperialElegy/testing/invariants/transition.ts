@@ -1,0 +1,431 @@
+/**
+ * C group — transition (before/after).
+ *
+ * Every check here compares the state an action *produced* against the state it
+ * ran on.  `CheckContext.before` is that previous state, and a direct
+ * `checkAll(G)` call (a fresh eval, a card sweep) passes none, so every check
+ * in this module is a silent no-op unless a before state is present.  That is
+ * what keeps `invariants.test.ts`'s `checkAll(fresh, {level: "full"})` and the
+ * card sweeps working unchanged.
+ *
+ * All of them read two states and nothing else, so they are `cheap`: the
+ * harness pays for them after every dispatched action.  The one deep comparison
+ * (`C01`) runs only when the context says the action was refused, and even then
+ * a shallow identity/length/signature pass decides before any serialization.
+ *
+ * The group starts as `warn`, per the round's plan: a fresh check's false
+ * -positive rate is unknown until it has run a full census, and a `warn` still
+ * prints to the census report.  Promote a check to `error` (and let the baseline
+ * ratchet hold it) once the census shows it names only real breaks.
+ * `E01`–`E03` are the terminal group and ship as `error`: a finished match's
+ * result is easy to check and any break in it is unambiguous.
+ */
+import type {ImperialElegyState} from "../../types";
+import {POWERS} from "../../types";
+import {violationAt} from "./types";
+import type {CheckContext, Invariant, Violation} from "./types";
+
+const at = violationAt;
+
+/**
+ * A cheap "is this the same state" test.
+ *
+ * `JSON.stringify` of a 200 KB state per step would defeat the point of a
+ * cheap check, so the fast fields are compared first and the deep comparison is
+ * only paid when they all agree — which is exactly the refused-move case, the
+ * only place the answer matters.
+ */
+const sameState = (before: ImperialElegyState, after: ImperialElegyState): boolean => {
+  if (after === before) return true;
+  if (before.nextLogId !== after.nextLogId) return false;
+  if (before.cpRemaining !== after.cpRemaining) return false;
+  if (before.turn !== after.turn) return false;
+  if (before.phase !== after.phase) return false;
+  if (before.activePower !== after.activePower) return false;
+  if ((before.pending?.id ?? null) !== (after.pending?.id ?? null)) return false;
+  if ((before.log?.length ?? 0) !== (after.log?.length ?? 0)) return false;
+  return JSON.stringify(before) === JSON.stringify(after);
+};
+
+// ---------------------------------------------------------------------------
+// C01 — a refused action leaves the state byte-identical
+// ---------------------------------------------------------------------------
+
+/**
+ * `INVALID_MOVE` and an unchanged-state dispatch both mean the engine declined
+ * the action.  The printed and framework contract for that answer is "nothing
+ * happened": no card moved, no CP was spent, no decision opened.  boardgame.io
+ * itself guarantees it only for `INVALID_MOVE` (the reducer discards the
+ * Immer draft); a move that returns normally but mutates `G` before bailing out
+ * is *not* rolled back, so this check is the one that catches a partial write
+ * on a refusal path.
+ */
+export const C01: Invariant = {
+  code: "C01",
+  rule: "move dispatch",
+  level: "cheap",
+  severity: "warn",
+  title: "a refused action leaves the state byte-identical",
+  check: (G, ctx: CheckContext) => {
+    if (ctx.before === undefined || ctx.refused !== true) return [];
+    if (sameState(ctx.before, G)) return [];
+    return [at(C01)(
+      "G",
+      {before: {cpRemaining: ctx.before.cpRemaining, log: ctx.before.log?.length ?? 0, pending: ctx.before.pending?.id ?? null},
+        after: {cpRemaining: G.cpRemaining, log: G.log?.length ?? 0, pending: G.pending?.id ?? null}},
+      "a refused action changes nothing",
+      "the engine refused the action but still wrote to the state",
+    )];
+  },
+};
+
+// ---------------------------------------------------------------------------
+// C02 — a card's zone changes at most once per action
+// ---------------------------------------------------------------------------
+
+/** Every real card zone, as a map from card id to the zone holding it. */
+const cardZoneIndex = (G: ImperialElegyState): Map<string, string> => {
+  const index = new Map<string, string>();
+  const add = (where: string, cards: readonly string[] | undefined): void => {
+    for (const card of cards ?? []) index.set(card, where);
+  };
+  add("deck", G.deck);
+  add("discard", G.discard);
+  add("removed", G.removed);
+  for (const [decade, cards] of Object.entries(G.delayedCards ?? {})) add(`delayedCards.${decade}`, cards);
+  for (const power of POWERS) {
+    const state = G.powers[power];
+    add(`powers.${power}.hand`, state?.hand);
+    add(`powers.${power}.cpChain`, state?.cpChain);
+    if (state?.industryCard) add(`powers.${power}.industryCard`, [state.industryCard]);
+    if (state?.gwCard) add(`powers.${power}.gwCard`, [state.gwCard]);
+  }
+  return index;
+};
+
+export const C02: Invariant = {
+  code: "C02",
+  rule: "9.x / 10.x",
+  level: "cheap",
+  severity: "warn",
+  title: "a card leaves the removed pile only when the action says so",
+  check: (G, ctx: CheckContext) => {
+    const before = ctx.before;
+    if (before === undefined) return [];
+    const was = cardZoneIndex(before);
+    const now = cardZoneIndex(G);
+    const bad = at(C02);
+    const out: Violation[] = [];
+    const entries = (G.log ?? []).slice(before.log?.length ?? 0);
+    for (const [card, zone] of now) {
+      if (was.get(card) !== "removed" || zone === "removed") continue;
+      // 9.x: a removed card is out of the game for good.  The printed
+      // exceptions (A027 Foreign Investment taking its card into an industry
+      // slot, 33.4 Dual Monarchy re-dealing A047) all name the card in their
+      // own log line, so a return with *no* line naming it is the anomaly.
+      const explained = entries.some((entry) => entry.args?.card === card);
+      if (explained) continue;
+      out.push(bad(`removed.${card}`, zone, "stays in `removed`", `removed card ${card} reappeared in ${zone} with no log entry naming it`));
+    }
+    return out;
+  },
+};
+
+// ---------------------------------------------------------------------------
+// C03 — the CP wallet grows only by a printed grant
+// ---------------------------------------------------------------------------
+
+/**
+ * 12.0/14.3: the wallet grows from the played card's CP, an event's printed
+ * bonus, or the CP chain's banked card — and every one of those is a move or a
+ * decision this check can see.  A growth with no log entry, no card play and no
+ * decision change is an unaccounted grant.  Card effects that add CP through
+ * `effects.ts` all log their card's key (`cardPlayed`, `…Home`, `…NoOffer`,
+ * &c.), so a bare `cpRemaining += N` with no line is the leak this names.
+ */
+export const C03: Invariant = {
+  code: "C03",
+  rule: "12.0 / 14.3",
+  level: "cheap",
+  severity: "warn",
+  title: "the CP wallet grows only by a played card, an event or a chain",
+  check: (G, ctx: CheckContext) => {
+    const before = ctx.before;
+    if (before === undefined) return [];
+    if (before.phase !== G.phase) return [];
+    if (G.cpRemaining <= before.cpRemaining) return [];
+    const entries = (G.log ?? []).slice(before.log?.length ?? 0);
+    // A played card, a chained card, or any effect's own log line explains a
+    // grant; so does a change in the open decision (the grant happens inside
+    // a resolution the caller cannot see).  The list is deliberately broad: it
+    // is a `warn`, and a false report is cheap to read.
+    const explained = entries.some((entry) =>
+      entry.args?.cp !== undefined
+      || entry.key === "cardPlayed"
+      || entry.key === "cpChained"
+      || entry.key === "cpChainUsed");
+    const decisionChanged = (before.pending?.id ?? null) !== (G.pending?.id ?? null);
+    if (explained || decisionChanged) return [];
+    return [at(C03)(
+      "cpRemaining",
+      {before: before.cpRemaining, after: G.cpRemaining, phase: G.phase},
+      "growth only alongside a card, an event or a resolving decision",
+      `CP grew ${before.cpRemaining} -> ${G.cpRemaining} with no logged grant or decision`,
+    )];
+  },
+};
+
+// ---------------------------------------------------------------------------
+// C04 — a battle's losses are accounted against the counters it names
+// ---------------------------------------------------------------------------
+
+/**
+ * 18.4/18.6: a battle's step losses fall on the armies, ships and elite
+ * counters it committed, and every counter so removed is recorded — in the
+ * live battle's `casualties` while it runs, and in `G.battleReport.attackerUnits`
+ * / `defenderUnits` once it ends.  An army or ship that disappears during a
+ * battle, in neither record, is an unaccounted loss.
+ *
+ * Two removals are legal and are not casualties, so the check excludes them:
+ * an attached EC/EF destroyed *with* an eliminated army (18.6.2 — an EC/EF
+ * counter is destroyed, not a step taken), and anything removed outside the
+ * battle's own forces (a supply or overrun elimination the resolution tail
+ * runs elsewhere on the board).  Only the committed main force and support,
+ * and only the army/ship counter kinds, are judged.
+ */
+const STEP_LOSS_KINDS = new Set(["army", "squadron", "dreadnought"]);
+
+export const C04: Invariant = {
+  code: "C04",
+  rule: "18.4 / 18.6",
+  level: "cheap",
+  severity: "warn",
+  title: "a main-force counter removed during a battle is in its casualty record",
+  check: (G, ctx: CheckContext) => {
+    const before = ctx.before;
+    if (before === undefined) return [];
+    const battle = before.battle;
+    if (battle === null || battle === undefined) return [];
+    const committed = new Set<string>([
+      ...(battle.mainAttack ?? []),
+      ...(battle.mainDefense ?? []),
+      ...(battle.supportAttack ?? []).flatMap((entry) => entry.units ?? []),
+      ...(battle.supportDefense ?? []).flatMap((entry) => entry.units ?? []),
+    ]);
+    if (committed.size === 0) return [];
+    // 30.1: a power eliminated in the same action loses every counter on the
+    // board, battle or not.  Its remaining units are not casualties.
+    const eliminatedNow = new Set<string>(
+      POWERS.filter((power) => before.powers[power]?.eliminated !== true && G.powers[power]?.eliminated === true),
+    );
+    const removed = [...committed].filter((id) => {
+      const unit = before.units[id];
+      return unit !== undefined
+        && STEP_LOSS_KINDS.has(unit.kind)
+        && G.units[id] === undefined
+        && !eliminatedNow.has(String(unit.owner));
+    });
+    if (removed.length === 0) return [];
+    const listed = new Set<string>();
+    for (const state of [before, G]) {
+      for (const side of ["attacker", "defender"] as const) {
+        for (const record of state.battle?.casualties?.[side] ?? []) listed.add(record.unitId);
+      }
+      for (const record of state.battleReport?.attackerUnits ?? []) listed.add(record.unitId);
+      for (const record of state.battleReport?.defenderUnits ?? []) listed.add(record.unitId);
+    }
+    const bad = at(C04);
+    return removed
+      .filter((id) => !listed.has(id))
+      .map((id) => bad(
+        `units.${id}`,
+        id,
+        "a counter named in the battle's casualties",
+        `committed unit ${id} vanished during a battle (${before.battle?.stage} -> ${G.battle?.stage ?? "ended"}) without a casualty record`,
+      ));
+  },
+};
+
+// ---------------------------------------------------------------------------
+// C09 — a decision's owner may need the pending stage, but the stack grows
+//        only by suspending an open decision
+// ---------------------------------------------------------------------------
+
+/**
+ * An action answers at most one question.  A resolution may legitimately open
+ * an intermediate decision and then the next one in the same action (a card
+ * chain stepping through its stages), so *opening* several is normal; *closing*
+ * several is not — each closed decision was a question only its owner could
+ * answer, and an action that loses two has resolved or discarded one nobody
+ * answered.  The structural checks only prove each remaining decision is
+ * well-formed, not that a chain did not drop one.
+ */
+const decisionIds = (state: ImperialElegyState): Set<string> => {
+  const ids = new Set<string>();
+  if (state.pending) ids.add(state.pending.id);
+  for (const decision of state.pendingStack ?? []) ids.add(decision.id);
+  return ids;
+};
+
+export const C09: Invariant = {
+  code: "C09",
+  rule: "pending",
+  level: "cheap",
+  severity: "warn",
+  title: "one action closes at most one decision",
+  check: (G, ctx: CheckContext) => {
+    const before = ctx.before;
+    if (before === undefined) return [];
+    const was = decisionIds(before);
+    const now = decisionIds(G);
+    const closed: string[] = [];
+    for (const id of was) if (!now.has(id)) closed.push(id);
+    if (closed.length <= 1) return [];
+    return [at(C09)(
+      "pending",
+      {closed, before: [...was], after: [...now]},
+      "at most one decision closed per action",
+      `a single action closed ${closed.length} decisions (${closed.join(", ")})`,
+    )];
+  },
+};
+
+// ---------------------------------------------------------------------------
+// C11 — an unchanged state keeps every decision id
+// ---------------------------------------------------------------------------
+
+/**
+ * The converse of C01: if the state really did not change (a legal no-op such
+ * as a declined redundant choice), the decision stack is part of "did not
+ * change".  A move that rewrites a decision id without touching anything else
+ * is a state churn bug that the structural checks would not see.
+ */
+export const C11: Invariant = {
+  code: "C11",
+  rule: "pending",
+  level: "cheap",
+  severity: "warn",
+  title: "an unchanged state keeps every decision id",
+  check: (G, ctx: CheckContext) => {
+    const before = ctx.before;
+    if (before === undefined) return [];
+    if (!sameState(before, G)) return [];
+    const ids = (state: ImperialElegyState): string[] => [
+      state.pending?.id ?? "-",
+      ...(state.pendingStack ?? []).map((decision) => decision.id),
+    ];
+    const was = ids(before);
+    const now = ids(G);
+    if (was.length === now.length && was.every((id, index) => id === now[index])) return [];
+    return [at(C11)(
+      "pending",
+      {before: was, after: now},
+      "identical decision ids",
+      "the state did not change but its decision stack did",
+    )];
+  },
+};
+
+// ---------------------------------------------------------------------------
+// E01 — a finished game's result names real powers and a reason
+// ---------------------------------------------------------------------------
+
+export const E01: Invariant = {
+  code: "E01",
+  rule: "2.2 / 2.3",
+  level: "cheap",
+  severity: "error",
+  title: "a finished game names real powers and a reason",
+  check: (G) => {
+    const result = G.result;
+    if (result === null || result === undefined) return [];
+    const bad = at(E01);
+    const out: Violation[] = [];
+    const winners: unknown[] = Array.isArray(result.winners) ? result.winners : [];
+    for (const [index, winner] of winners.entries()) {
+      if (!POWERS.includes(winner as never)) {
+        out.push(bad(`result.winners[${index}]`, winner, "a player power", `result names ${String(winner)}, not a player power`));
+      }
+    }
+    if (typeof result.reason !== "string" || result.reason.length === 0) {
+      out.push(bad("result.reason", result.reason, "a non-empty reason", "the result has no reason string"));
+    }
+    return out;
+  },
+};
+
+// ---------------------------------------------------------------------------
+// E02 — no eliminated power is still acting or being asked to act
+// ---------------------------------------------------------------------------
+
+export const E02: Invariant = {
+  code: "E02",
+  rule: "30.1",
+  level: "cheap",
+  severity: "error",
+  title: "an eliminated power is never the active power or the deciding seat",
+  check: (G) => {
+    const bad = at(E02);
+    const out: Violation[] = [];
+    for (const power of POWERS) {
+      if (G.powers[power]?.eliminated !== true) continue;
+      if (G.pending?.power === power) {
+        out.push(bad("pending.power", power, "a surviving power", `${power} is eliminated but must still answer ${G.pending.kind}`));
+      }
+      // 30.1 permits the eliminated power to keep the seat in a *finished*
+      // game (the GW winner's own tally still names it); only a live phase
+      // that would hand it an impulse is a break.
+      if (G.result === null || G.result === undefined) {
+        if (G.activePower === power) {
+          out.push(bad("activePower", power, "a surviving power", `${power} is eliminated but is the active power in ${G.phase}`));
+        }
+      }
+    }
+    return out;
+  },
+};
+
+// ---------------------------------------------------------------------------
+// E03 — every recorded winner holds the highest recorded score
+// ---------------------------------------------------------------------------
+
+/**
+ * The campaign and GW paths both record `result.scores` beside `result.winners`.
+ * Two printed exceptions mean the winner is *not* always the top score:
+ * 2.2.2's GW win scores bonus VPs and may leave the victor below a neutral, and
+ * the alternate GW pages make the winning alliance win regardless of scores.  So
+ * this check only asserts what is true of every path: a recorded winner must
+ * have a score recorded, and a victory-type result must actually name someone.
+ */
+export const E03: Invariant = {
+  code: "E03",
+  rule: "2.2.1 / 2.2.2",
+  level: "cheap",
+  severity: "error",
+  title: "a finished game records a score for every winner it names",
+  check: (G) => {
+    const result = G.result;
+    if (result === null || result === undefined) return [];
+    const scores = (result.scores ?? {}) as Partial<Record<string, number>>;
+    const values = POWERS.map((power) => scores[power]).filter((value): value is number => typeof value === "number");
+    // The tutorial result records a score line with no winner on purpose
+    // (`tutorialNoVp`), so an empty winner list there is not a break.
+    if (result.reason === "tutorialNoVp") return [];
+    if (values.length === 0) return [];
+    const bad = at(E03);
+    const out: Violation[] = [];
+    const winners: unknown[] = Array.isArray(result.winners) ? result.winners : [];
+    if (winners.length === 0) {
+      out.push(bad("result.winners", winners, "at least one winner", `result reason ${String(result.reason)} records scores but names no winner`));
+    }
+    for (const winner of winners) {
+      if (typeof scores[winner as string] !== "number") {
+        out.push(bad(`result.scores.${String(winner)}`, null, "a recorded score", `winner ${String(winner)} has no score in the result`));
+      }
+    }
+    return out;
+  },
+};
+
+export const TRANSITION: readonly Invariant[] = [C01, C02, C03, C04, C09, C11];
+export const TERMINAL: readonly Invariant[] = [E01, E02, E03];

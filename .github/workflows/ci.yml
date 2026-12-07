@@ -205,6 +205,32 @@ jobs:
           --testPathPatterns "tools/ie-sim/invariants"
           --testPathIgnorePatterns "/node_modules/"
 
+  # A seeded match must be a function of its seed and its decisions: every
+  # census, every baseline entry and every reproduced bug assumes it, and a
+  # saved online match assumes the server and the client agree.  The suite
+  # plays the same seed twice through the real reducer and compares
+  # `testing/hash.ts`'s digest at fixed steps, plus a second seed as a negative
+  # control.  ~2 min of play, one runner, no sharding (the runs are compared
+  # step for step, so they have to live in one job).
+  ie-sim-determinism:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: yarn
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+      - name: Run the determinism suite
+        run: >-
+          yarn test --ci --runInBand
+          --testPathPatterns "tools/ie-sim/determinism"
+          --testPathIgnorePatterns "/node_modules/"
+
   # Rule-invariant and property-based self-play for Virgin Queen.  Both suites
   # live under tools/ and are outside `yarn test`, so they need their own gate.
   # The mutation suite proves each invariant actually fires on a broken board;
