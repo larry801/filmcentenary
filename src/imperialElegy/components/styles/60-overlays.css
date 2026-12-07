@@ -396,6 +396,120 @@
 
 .ie-toast-close:hover { border-color: var(--ie-brass); color: var(--ie-on-dark); }
 
+/* ---------------------------------------------------------------- space actions popover */
+/* Right-click / long-press on the map: that space's legal rows, in place.
+   Anchored inside `.ie-map-stage`, which clips its children, so the height is
+   capped and the caller clamps the position; 40 sits above the map's own
+   controls (6-9) yet below the reference drawer (1300). */
+.ie-space-actions-popover {
+  position: fixed;
+  z-index: 40;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  max-height: min(60vh, 340px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ie-space-2);
+  padding: var(--ie-space-2) var(--ie-space-3);
+  border: 1px solid var(--ie-brass);
+  border-radius: var(--ie-radius-md);
+  background: var(--ie-panel);
+  color: var(--ie-on-dark);
+  box-shadow: var(--ie-shadow-2);
+  font-size: var(--ie-font-sm);
+}
+
+/* The space card's button: no pointer to hang from, so it sits over the card.
+   It is absolutely positioned *inside* `.ie-map-stage`, which clips, so its
+   height is a share of that stage rather than of the viewport — a `dvh` cap
+   would let a short stage cut off the first rows. */
+.ie-space-actions-popover-docked {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  width: auto;
+  max-height: min(60%, 320px);
+}
+
+.ie-space-actions-popover-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ie-space-1);
+}
+
+.ie-space-actions-title {
+  font-weight: 700;
+  color: var(--ie-on-dark);
+}
+
+.ie-space-actions-close {
+  flex: 0 0 auto;
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-2);
+  color: var(--ie-on-dark);
+  font-size: var(--ie-font-md);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ie-space-actions-close:hover { background: var(--ie-panel-3); border-color: var(--ie-brass); }
+
+.ie-space-actions-close:focus-visible { outline: 2px solid var(--ie-brass); outline-offset: 1px; }
+
+.ie-space-actions-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ie-space-1);
+}
+
+/* A phone's fingertip wants a 44 px row; pointer users get the printed size. */
+.ie-space-action {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 32px;
+}
+
+.ie-space-action-label { flex: 1 1 auto; }
+
+.ie-space-actions-note {
+  margin: 0;
+  color: var(--ie-on-dark-2);
+  font-size: var(--ie-font-xs);
+}
+
+.ie-space-actions-refused > summary {
+  cursor: pointer;
+  color: var(--ie-on-dark-2);
+  font-size: var(--ie-font-xs);
+}
+
+.ie-space-actions-refused > ul {
+  list-style: none;
+  margin: var(--ie-space-1) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ie-space-1);
+}
+
+.ie-space-actions-refused .ie-space-action-label { color: var(--ie-on-dark-2); }
+
+.ie-space-actions-orders { align-self: flex-start; }
+
+@media (max-width: 767px) {
+  .ie-space-actions-popover { width: auto; max-height: min(50dvh, 320px); }
+  .ie-space-action { min-height: 44px; }
+}
+
 /* ---------------------------------------------------------------- card-choice dialog */
 /* A required card choice is a blocker, so it is a dialog rather than one more
    panel in the Orders body.  It is anchored to `.ie-board`, not the viewport:

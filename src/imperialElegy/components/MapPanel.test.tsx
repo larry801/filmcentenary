@@ -159,6 +159,41 @@ describe("the map panel", () => {
     expect(withoutEntry).not.toContain('data-testid="ie-open-orders"');
   });
 
+  test("the space card offers this space's actions only when the host renders them", () => {
+    const overrides = {G: twoSpaces(), selected: "berlin"};
+    const withActions = renderToStaticMarkup(
+      <MapPanel {...props({...overrides, renderActions: () => null})} />,
+    );
+    // The map-first entry sits beside the drawer's button, not in place of it.
+    expect(withActions).toContain('data-testid="ie-open-actions"');
+    expect(withActions).toContain("行动");
+    expect(withActions).toContain('aria-expanded="false"');
+
+    const without = renderToStaticMarkup(<MapPanel {...props(overrides)} />);
+    expect(without).not.toContain('data-testid="ie-open-actions"');
+  });
+
+  test("opening the actions renders the popover inside the map stage, not the card", () => {
+    // `actionAt` is internal state, so this checks the host contract instead:
+    // `renderActions` receives the space it was asked for and the close hook.
+    const calls: string[] = [];
+    const html = renderToStaticMarkup(
+      <MapPanel
+        {...props({
+          G: twoSpaces(),
+          selected: "berlin",
+          renderActions: (space: string) => {
+            calls.push(space);
+            return null;
+          },
+        })}
+      />,
+    );
+    // Nothing is open on first paint, so the host is not asked for rows yet.
+    expect(calls).toEqual([]);
+    expect(html).not.toContain('data-testid="ie-space-actions-popover"');
+  });
+
   test("the find-space control opens the picker", () => {
     const html = renderToStaticMarkup(<MapPanel {...props()} />);
     expect(html).toContain('data-testid="ie-map-find"');

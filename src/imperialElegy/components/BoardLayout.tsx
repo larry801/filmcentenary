@@ -28,6 +28,7 @@ import {bi, PHASE_LABEL} from "./boardHelpers";
 import {LogList} from "./LogList";
 import type {CardFaceMode} from "./preferences";
 import {MapPanel} from "./MapPanel";
+import {SpaceActionPopover} from "./SpaceActionPopover";
 import {SpaceActionsPanel, SpaceDetailPanel, SpaceUnitPicker} from "./SpacePanel";
 import {useSpaceActions} from "./spaceActionModel";
 import {OrdersPanel} from "./OrdersPanel";
@@ -622,9 +623,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     optionLabel, optionFace, optionAction, canDecline, jihadDecision, jihadReason, doAction,
     moves, mapHint, cpBudget, canDecide, refAnchor, setRefAnchor, toast, dismissToast, goalCounts,
     isPhone, mobileTab, setMobileTab, trayOpen, setTrayOpen, trayExpanded, setTrayExpanded, isCurrentSeat,
-    panelOpen, setPanelOpen,
+    panelOpen, setPanelOpen, isBotViewer, canAct,
     railTab, setRailTab,
   } = core;
+  const {spaceActionRowsFor} = orders;
   const {selected, onSelect, modePill, mapTargets, mapFocusedTarget, chooser} = interaction;
   // The one definition of "a decision is owed and on screen".  The panel uses
   // it for its label and badges, the phone layout to show only the decision
@@ -961,7 +963,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         ) : undefined}
       />
 
-      <div className="ie-table">
+      <div className="ie-table" data-orders-open={panelOpen ? "true" : "false"}>
         <div className="ie-map-region">
           <MapPanel
             G={G}
@@ -980,6 +982,28 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             onArtChange={setTableArt}
             onOpenReference={(anchor) => setRefAnchor(anchor)}
             onOpenOrders={isPhone ? undefined : () => setPanelOpen(true)}
+            // Map-first actions: right-click (desktop), long-press (touch) or
+            // the space card's button opens this space's rows in place.  A
+            // spectator or a bot seat gets no entry, and a blocker (a pending
+            // decision, a battle, the result) owns the board: its modal is
+            // above the map and must not be worked around.
+            //
+            // A seat that may not act yet (prep, another seat's impulse) still
+            // gets the card: it opens read-only, naming the space, which is
+            // more useful than a right-click that silently does nothing.
+            renderActions={viewer !== null && !isBotViewer && !decisionOwed
+              ? (space, close, point) => (
+                  <SpaceActionPopover
+                    space={space}
+                    locale={locale}
+                    rows={spaceActionRowsFor(space)}
+                    at={point}
+                    canAct={canAct}
+                    onClose={close}
+                    onOpenOrders={() => { close(); if (!isPhone) setPanelOpen(true); }}
+                  />
+                )
+              : undefined}
           />
         </div>
 

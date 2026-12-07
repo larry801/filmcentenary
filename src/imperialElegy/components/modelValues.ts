@@ -272,6 +272,8 @@ export interface ModelValues {
   goalCounts: Partial<Record<Power, number>>;
   doAction: DoAction;
   beginTargeting: {current: (intent: TargetIntentLike, from: SpaceId, targets: SpaceId[], sources?: string[]) => void};
+  /** The action rows for any space: the map popover's own list. */
+  spaceActionRowsFor: (space: SpaceId) => import("./actionAvailability").SpaceAction[];
   setBattleFrom: {current: (id: SpaceId | null) => void};
   setNavalFrom: {current: (id: SpaceId | null) => void};
   setSelectedUnit: (id: string | null) => void;

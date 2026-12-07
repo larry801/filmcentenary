@@ -94,6 +94,10 @@
   display: block;
   cursor: grab;
   touch-action: none;
+  /* A held fingerprint must open the space popover, not iOS's callout menu. */
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
   background: var(--ie-paper);
 }
 
@@ -465,6 +469,9 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 
 .ie-space-card-actions {
   margin-left: auto;
+  display: inline-flex;
+  gap: var(--ie-space-1);
+  align-items: center;
 }
 
 /* Accent-outlined, not accent-filled: the card is navigation, and MINIMAL_UI

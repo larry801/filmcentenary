@@ -21,7 +21,7 @@ import React from "react";
 import background from "../../data/map-background.json";
 import {SPACES, SPACE_IDS, spaceLabel} from "../../constant/spaces";
 import type {BoardRect} from "../map-geometry";
-import {THEATRES, theatreById, theatreOf} from "../map-geometry";
+import {LONG_PRESS_MS, THEATRES, theatreById, theatreOf} from "../map-geometry";
 import {StackPopover} from "../StackPopover";
 import {auFormedForState} from "../seatNames";
 import {stackSummary} from "../stackSummary";
@@ -70,6 +70,12 @@ export interface TableMapProps {
   art: TableArt;
   /** The renderer could not start; the host falls back to the sheet. */
   onUnavailable: () => void;
+  /**
+   * Right-click (or a long-press) on a space: the host opens that space's
+   * action popover.  A right-click used to select; it now asks for the popover
+   * instead, so both presentations open the same list.
+   */
+  onContextRequest?: (id: SpaceId, point: {clientX: number; clientY: number}) => void;
 }
 
 const PAPER: BoardBox = {
@@ -173,6 +179,7 @@ function statsEqual(a: TableStats, b: TableStats): boolean {
 export const TableMap = ({
   G, selected, onSelect, targets, locale, t, focusedTarget = null, onFocusTarget,
   frame = null, focus = null, homeCapital = null, section = null, art, onUnavailable,
+  onContextRequest = undefined,
 }: TableMapProps) => {
   const holder = React.useRef<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -416,6 +423,19 @@ export const TableMap = ({
     return {x: event.clientX - rect.left, y: event.clientY - rect.top};
   };
 
+  /**
+   * The 3D table's long-press, cancelled exactly like the sheet's: a drag past
+   * `DRAG_THRESHOLD`, a second finger, or the finger lifting first.
+   */
+  const longPress = React.useRef<{timer: ReturnType<typeof setTimeout>; x: number; y: number} | null>(null);
+  const cancelLongPress = React.useCallback(() => {
+    const pending = longPress.current;
+    if (pending === null) return;
+    clearTimeout(pending.timer);
+    longPress.current = null;
+  }, []);
+  React.useEffect(() => cancelLongPress, [cancelLongPress]);
+
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 && event.button !== 2) return;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -427,10 +447,37 @@ export const TableMap = ({
       dragging: false,
       button: event.button,
     };
+    // A right-click asks for the popover on release (see `endPress`); a finger
+    // has no second button, so it holds instead.
+    cancelLongPress();
+    if (event.pointerType !== "mouse" && event.button === 0 && onContextRequest !== undefined) {
+      const point = localPoint(event);
+      const x = event.clientX;
+      const y = event.clientY;
+      longPress.current = {
+        x,
+        y,
+        timer: setTimeout(() => {
+          longPress.current = null;
+          const press = pointedRef.current;
+          if (press === null) return;
+          const id = sceneRef.current?.pick(point, coarse) ?? null;
+          if (id === null) return;
+          // The lift must not also select.
+          press.dragging = true;
+          onContextRequest(id as SpaceId, {clientX: x, clientY: y});
+        }, LONG_PRESS_MS),
+      };
+    }
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const local = localPoint(event);
+    const held = longPress.current;
+    if (held !== null && (pinchRef.current.size > 1 ||
+      Math.hypot(event.clientX - held.x, event.clientY - held.y) >= DRAG_THRESHOLD)) {
+      cancelLongPress();
+    }
     if (pinchRef.current.has(event.pointerId)) {
       pinchRef.current.set(event.pointerId, {x: event.clientX, y: event.clientY});
     }
@@ -466,6 +513,7 @@ export const TableMap = ({
   };
 
   const endPress = (event: React.PointerEvent<HTMLDivElement>) => {
+    cancelLongPress();
     pinchRef.current.delete(event.pointerId);
     if (pinchRef.current.size < 2) pinchDistanceRef.current = null;
     const press = pointedRef.current;
@@ -473,7 +521,14 @@ export const TableMap = ({
     if (press === null || press.id !== event.pointerId || press.dragging) return;
     const local = localPoint(event);
     const id = sceneRef.current?.pick(local, coarse) ?? null;
-    if (id !== null) onSelect(id as SpaceId);
+    if (id === null) return;
+    // The right button is the popover: it used to select the space, and the
+    // sheet's right-click means "actions here" too.
+    if (press.button === 2 && onContextRequest !== undefined) {
+      onContextRequest(id as SpaceId, {clientX: event.clientX, clientY: event.clientY});
+      return;
+    }
+    onSelect(id as SpaceId);
   };
 
   // A native, non-passive listener: React's root wheel listener is passive, so
