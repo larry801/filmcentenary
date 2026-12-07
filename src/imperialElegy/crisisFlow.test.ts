@@ -55,6 +55,25 @@ const setAlliances = (G: ImperialElegyState, boxes: Partial<Record<Power, Allian
 
 const lastLog = (G: ImperialElegyState, key: string) => [...G.log].reverse().find((entry) => entry.key === key);
 
+/** The Outbreak Step's live choices (25.5/25.6/25.6.1). */
+const OUTBREAK_KINDS = ["outbreakGoal", "nationalWillBoost", "nationalWillEcHost"];
+
+/**
+ * Answer every outbreak choice with the deciding seat's first option until the
+ * step closes, so a live-path assertion still reads the finished outbreak.
+ * (The per-choice behaviour itself is covered by `outbreakChoices.test.ts`.)
+ */
+const drainOutbreak = (G: ImperialElegyState, ctxFor: (power: Power) => Ctx): void => {
+  let guard = 0;
+  while (G.pending !== null && OUTBREAK_KINDS.includes(G.pending.kind)) {
+    const power = G.pending.power;
+    const first = G.pending.options[0];
+    expect(first).toBeDefined();
+    expect(resolvePending(G, ctxFor(power), first.id)).toBeUndefined();
+    if ((guard += 1) > 200) throw new Error("the outbreak step did not finish");
+  }
+};
+
 describe("23.1 crisis roll sequencing", () => {
   test("an International Conference resets the WTT and resumes the inciting card", () => {
     const G = fresh();
@@ -163,6 +182,7 @@ describe("23.2/23.3 special results", () => {
     expect(optionIds).not.toContain("power:GE");
 
     expect(resolvePending(G, next("0"), "minor:Serbia")).toBeUndefined();
+    drainOutbreak(G, (power) => next(seat(power)));
     expect(G.gw?.active).toBe(true);
     // The alliance opposing AU is the TE, so the first TE player places it.
     expect(G.spaces.serbia.ally).toBe("UK");
@@ -204,6 +224,7 @@ describe("23.2/23.3 special results", () => {
     playCard(G, next("0"), "IE-A017", "event");
     resolvePending(G, next("0"), "roll");
     expect(resolvePending(G, next("0"), "power:FR")).toBeUndefined();
+    drainOutbreak(G, (power) => next(seat(power)));
     expect(G.pending).toBeNull();
     expect(G.gw?.active).toBe(true);
     // "A member of the opposing alliance is blamed": the TA (AU/RU) is opposing.
@@ -255,6 +276,7 @@ describe("23.2/23.3 special results", () => {
     expect(G.pending?.power).toBe("RU");
     expect(G.pending!.options.map((o) => o.id).sort()).toEqual(["ta", "te"]);
     expect(resolvePending(G, next(seat("RU")), "te")).toBeUndefined();
+    drainOutbreak(G, (power) => next(seat(power)));
     expect(G.gw?.active).toBe(true);
     // RU joined the TE, so a TA player holds Romania.
     expect(G.spaces.romania.ally).toBe("GE");
@@ -271,6 +293,7 @@ describe("23.2/23.3 special results", () => {
     const next = scripted([1, 3, 4, 6, 1]);
     playCard(G, next("0"), "IE-A053", "event");
     expect(resolvePending(G, next("0"), "roll")).toBeUndefined();
+    drainOutbreak(G, (power) => next(seat(power)));
     expect(G.gw?.active).toBe(true);
     expect(G.pending).toBeNull();
     // Serbia had no ally, so Russia is the respondent; Serbia joins Russia.
@@ -302,6 +325,7 @@ describe("23.2/23.3 special results", () => {
     playCard(G, next("0"), "IE-A103", "event");
     expect(G.pending?.kind).toBe("crisis");
     expect(resolvePending(G, next("0"), "roll")).toBeUndefined();
+    drainOutbreak(G, (power) => next(seat(power)));
     expect(G.gw?.active).toBe(true);
     expect(G.spaces.serbia.ally).toBe("UK");
     expect(G.spaces.greece.ally).toBe("UK");
@@ -320,6 +344,7 @@ describe("23.2/23.3 special results", () => {
     expect(G.pending?.kind).toBe("crisisIncident");
     expect(G.pending!.options.map((o) => o.id)).toContain("minor:Bulgaria");
     expect(resolvePending(G, next("0"), "minor:Bulgaria")).toBeUndefined();
+    drainOutbreak(G, (power) => next(seat(power)));
     expect(G.gw?.active).toBe(true);
     expect(G.spaces.serbia.ally).toBe("RU");
     expect(G.spaces.bulgaria.ally).toBe("UK");
@@ -343,6 +368,7 @@ describe("23.1 the inciting card's post-WTT text", () => {
     resolvePending(G, next("0"), "roll");
     expect(G.pending?.kind).toBe("crisisIncident"); // the "Blame" incident target
     expect(resolvePending(G, next("0"), "power:FR")).toBeUndefined();
+    drainOutbreak(G, (power) => next(seat(power)));
     expect(G.pending).toBeNull();
     expect(G.gw?.active).toBe(true);
     // "If GW breaks out the rest of the text on the event is ignored": FR never
@@ -386,6 +412,7 @@ describe("23.1 the inciting card's post-WTT text", () => {
     playCard(G, next("0"), "IE-A053", "event");
     expect(G.pending?.kind).toBe("crisis");
     expect(resolvePending(G, next("0"), "roll")).toBeUndefined();
+    drainOutbreak(G, (power) => next(seat(power)));
     expect(G.gw?.active).toBe(true);
     // "If GW breaks out the rest of the text on the event is ignored": the
     // 2 rebel armies and 0 WoI markers are never placed.
@@ -404,6 +431,7 @@ describe("23.1 the inciting card's post-WTT text", () => {
     playCard(G, next("0"), "IE-A100", "event");
     expect(G.pending?.kind).toBe("crisis");
     expect(resolvePending(G, next("0"), "roll")).toBeUndefined();
+    drainOutbreak(G, (power) => next(seat(power)));
     expect(G.gw?.active).toBe(true);
     // No independence decision and no award: the printed text after the WTT
     // increase is ignored on outbreak.
@@ -422,6 +450,7 @@ describe("23.5 neutral players joining an alliance", () => {
     const next = scripted([4, 1]);
     playCard(G, next("0"), "IE-A101", "event");
     resolvePending(G, next("0"), "roll");
+    drainOutbreak(G, (power) => next(seat(power)));
     expect(G.gw?.active).toBe(true);
     expect(G.pending).toBeNull();
     expect(G.powers.RU.alliance).toBe("teCommitted");

@@ -41,6 +41,20 @@ const seat = (power: Power): string => String(POWERS.indexOf(power));
 
 const fresh = (): ImperialElegyState => setupImperialElegy(makeCtx());
 
+/** The Outbreak Step's live choices (25.5/25.6/25.6.1). */
+const OUTBREAK_KINDS = ["outbreakGoal", "nationalWillBoost", "nationalWillEcHost"];
+
+/** Answer each outbreak choice with the deciding seat's first option. */
+const drainOutbreak = (G: ImperialElegyState): void => {
+  let guard = 0;
+  while (G.pending !== null && OUTBREAK_KINDS.includes(G.pending.kind)) {
+    const option = G.pending.options[0];
+    if (option === undefined) throw new Error("an outbreak choice had no option");
+    resolvePending(G, makeCtx([], seat(G.pending.power)), option.id);
+    if ((guard += 1) > 200) throw new Error("the outbreak step did not finish");
+  }
+};
+
 /** A legal FR war of conquest against AU over the single key Bohemia. */
 const declareConquest = (G: ImperialElegyState, wtt: number): string | void => {
   G.phase = "action";
@@ -105,6 +119,7 @@ describe("13.3 conquest declaration and the crisis roll", () => {
     expect(G.pending?.kind).toBe("crisis");
 
     expect(resolvePending(G, makeCtx([2], seat("FR")), "roll")).toBeUndefined();
+    drainOutbreak(G);
     expect(G.gw?.active).toBe(true);
     expect(G.phase).toBe("gwPlanning");
     // 25.7 steps the track back down once the war has begun.

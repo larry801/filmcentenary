@@ -660,6 +660,9 @@ export const botPendingMove = (
     case "crisisIncident":
     case "crisisAlliance":
     case "crisis":
+    case "outbreakGoal":
+    case "nationalWillBoost":
+    case "nationalWillEcHost":
     case "italianInternalWar":
       return {move: "resolvePending", args: [pending.options[botChoiceIndex(ctx, pending.options.length)].id]};
 

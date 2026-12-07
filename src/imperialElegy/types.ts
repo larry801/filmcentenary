@@ -1128,6 +1128,12 @@ export const PENDING_KINDS = [
   /** 23.5: a single neutral player chooses the alliance it joins. */
   "crisisAlliance",
   "gwDraft",
+  /** 25.5: the outbreak draws three NGs and the player keeps one. */
+  "outbreakGoal",
+  /** 25.6: the player picks which display track a National Will boost raises. */
+  "nationalWillBoost",
+  /** 25.6.1: the UK picks the on-map army its National Will EC attaches to. */
+  "nationalWillEcHost",
   /** 25.7.1: the alliance chooses a player for its bonus impulse, or passes. */
   "gwBonusImpulse",
   "gwCard",

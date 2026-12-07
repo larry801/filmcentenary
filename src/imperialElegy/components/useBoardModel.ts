@@ -142,6 +142,11 @@ export const MANDATORY_PENDING_KINDS: ReadonlySet<string> = new Set([
   "crisis",
   "crisisIncident",
   "crisisAlliance",
+  // 25.5/25.6/25.6.1: the Outbreak Step's goal keep, track boost and UK EC host
+  // are printed mandatory choices; decline auto-picks the first option.
+  "outbreakGoal",
+  "nationalWillBoost",
+  "nationalWillEcHost",
   // 22.x: Italy's internal war, petition, nationalist wave, naval base and
   // Ottoman-war choices are all mandatory picks.
   "italianInternalWar",
@@ -1484,6 +1489,8 @@ export const useBoardModel = ({
     if (o.secret && (viewer === null || pending === null || pending.power !== viewer)) return null;
     const card = optionCardId(o);
     if (card !== null) return {card: CARD_BY_ID[card]};
+    // An `outbreakGoal` option carries the goal id, so its printed face renders
+    // exactly like a `goalChoice`'s.
     const goal = GOALS_BY_ID[o.id];
     return goal ? {goal} : null;
   };
@@ -1491,7 +1498,9 @@ export const useBoardModel = ({
   const optionAction = (o: PendingOption): string => {
     if (pending?.kind === "combatCard") return bi(actualLocale, "Play this card", "打出此牌");
     if (pending?.kind === "combatDiscard") return bi(actualLocale, "Discard this card", "弃置此牌");
-    if (pending?.kind === "goalChoice") return bi(actualLocale, "Keep this Goal", "保留此目标");
+    if (pending?.kind === "goalChoice" || pending?.kind === "outbreakGoal") {
+      return bi(actualLocale, "Keep this Goal", "保留此目标");
+    }
     if (o.id.startsWith("card:")) return bi(actualLocale, "Bid with this card", "以此牌竞价");
     return bi(actualLocale, "Choose", "选择");
   };

@@ -287,6 +287,7 @@ import {
   endGreatWar,
   openCrisisDecision,
   resolveCrisisPending,
+  resolveOutbreakPending,
   resolveItalianNationalistWaveChoice,
   italianUnificationRoll,
   checkItalianUnification,
@@ -7561,6 +7562,20 @@ const resolvePendingDecision = (G: ImperialElegyState, ctx: Ctx, optionId: strin
     resolveCrisisDecision(G, ctx, pending, optionId);
     return undefined;
   }
+  if (
+    pending.kind === "outbreakGoal" ||
+    pending.kind === "nationalWillBoost" ||
+    pending.kind === "nationalWillEcHost"
+  ) {
+    // 25.5–25.6.1: the Outbreak Step's printed choices run through a
+    // serializable run carried on the pending.  The suspended inciting card is
+    // finalized once the run reaches its tail (25.1 already discarded every
+    // action card, so there is usually nothing left to finalize).
+    const outcome = resolveOutbreakPending(G, ctx, pending, optionId);
+    if (outcome === "invalid") return INVALID_MOVE;
+    if (outcome === "done") finalizePendingCard(G, ctx);
+    return undefined;
+  }
   if (pending.kind === "gwBonusImpulse") {
     const result = resolveGwBonusImpulse(G, ctx, pending, optionId);
     if (!result.ok) return INVALID_MOVE;
@@ -7637,6 +7652,17 @@ const declinePendingDecision = (G: ImperialElegyState, ctx: Ctx): string | void 
   if (!pending || playerID !== seatOf(pending.power)) return INVALID_MOVE;
   // 16.1.4/16.1.5: declining a peace proposal keeps the war going.
   if (pending.kind === "warPeace") return resolveWarPeaceAnswer(G, ctx, pending, false);
+  // 25.5–25.6.1: the Outbreak Step's printed choices are mandatory (the panel
+  // hides 拒绝); an unattended decline takes the first legal option so the
+  // suspended step can never deadlock.
+  if (
+    pending.kind === "outbreakGoal" ||
+    pending.kind === "nationalWillBoost" ||
+    pending.kind === "nationalWillEcHost"
+  ) {
+    const first = pending.options[0];
+    return first ? resolvePending(G, ctx, first.id) : INVALID_MOVE;
+  }
   if (pending.kind === "gwBonusImpulse") return resolvePending(G, ctx, "skip");
   if (pending.kind === "movementDestination" && pending.context?.special === "endPhaseNavalReturn") {
     const first = pending.options[0];
