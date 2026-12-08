@@ -868,7 +868,18 @@ export interface VQGame {
     pendingNavalOrder?: {attacker: Power; location: string; enemies: Power[]};
     /** All fleets have moved simultaneously; resolve each destination before another action. */
     pendingNavalMoves?: {power: Power; arrivals: {from: string; to: string; destinationHadEnemy: boolean; destinationHadFriendly?: boolean}[]};
-    pendingWithdraw?: {active: Power; /** Owner of the incoming stack; may be an ally of `active`. */ unitPower?: Controller; defender: Power; space: string; origin: string};
+    pendingWithdraw?: {
+        active: Power;
+        /** Owner of the incoming stack; may be an ally of `active`. */
+        unitPower?: Controller;
+        defender: Power;
+        space: string;
+        origin: string;
+        /** Rule 14 step 2: the command capacity of the formation that forced the battle. */
+        formationCap?: number;
+        /** Rule 16.3.4: units that arrived by naval transport are eliminated if they lose. */
+        transported?: boolean;
+    };
     pendingReliefSplit?: {space: string; from: string; power: Power; keepLimit: number; pUnits: number};
     /** `unitPower` owns the moving stack; it may be an ally of `power` (rule 13.4 + 9.1). */
     pendingContinue?: {power: Power; unitPower?: Controller; origin: string; space: string; units: LandStack; leaders: string[]};

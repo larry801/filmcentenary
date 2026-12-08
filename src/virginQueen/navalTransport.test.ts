@@ -1,7 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {VQGame, landCount} from "./constant/general";
-import {navalTransport} from "./moves";
+import {chooseWithdraw, navalTransport} from "./moves";
 import {atWar, setupGame} from "./util";
 
 const context = (values: number[] = []): Ctx => ({
@@ -56,6 +56,12 @@ describe("naval transport in the full game (rule 16.3)", () => {
         expect(navalTransport(G, context([1, 1, 1, 1, 1, 1]), {
             from: "dover", to: "rouen", zones: ["englishChannel"], units: {regular: 2},
         })).toBeUndefined();
+
+        // Rule 16.3 step 3: the final leg is a Move action, so France may
+        // withdraw into Rouen's fortifications.  Decline and fight instead.
+        expect(G.pendingWithdraw).toMatchObject({space: "rouen", origin: "dover", transported: true});
+        const frenchCtx = {...context([1, 1, 1, 1, 1, 1]), currentPlayer: "3", playerID: "3"} as Ctx;
+        expect(chooseWithdraw(G, frenchCtx, {withdraw: false})).toBeUndefined();
 
         // Both sides roll no hits; the defender wins ties, so the transported
         // units are eliminated rather than retreating to Dover.

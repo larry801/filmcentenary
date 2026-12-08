@@ -5509,10 +5509,69 @@ export const navalTransport = (G: VQGame, ctx: Ctx, args: {from: string; to: str
             startBattle(G, ctx, "field", args.to, p, enemies, args.from);
             G.pendingBattle!.transported = true;
         } else {
-            // Rule 16.3.4: a lost field battle at the port eliminates the
-            // transported units instead of retreating them.  Rule 14 step 2:
-            // only the transported formation contributes dice.
-            fieldBattle(G, ctx, args.to, p, enemies, args.from, true, [p], formationCapacity(leaders));
+            // Rule 16.3 step 3: "Treat this movement into the final space as if
+            // it were a Move action.  Enemy units may intercept, avoid battle,
+            // withdraw into fortifications or stay and force a field battle."
+            // The interception ran above; resolve avoidance next.
+            if (!friendlyControlled(G, p, args.to)) attemptLandAvoidBattle(G, ctx, p, args.to, args.from);
+            const remaining = ownersWithLand(G, args.to)
+                .filter((owner) => !friendlyController(G, p, owner))
+                .filter((owner) => isPower(owner) ? atWar(G, p, owner) : true);
+            const defenders = totalLand(G, args.to, remaining);
+            const fortressDefender = remaining.find(isPower);
+            // Rule 13.4: a major power's units may only withdraw behind walls
+            // they control; inactive minor and independent garrisons always
+            // withdraw (rules 24.1/24.7).
+            const garrisonWithdraws = fortressDefender === undefined ||
+                friendlyControlled(G, fortressDefender as Power, args.to);
+            if (defenders > 0 && isFortifiedSpace(G, args.to) && defenders <= 4 && garrisonWithdraws) {
+                if (fortressDefender !== undefined && friendlyControlled(G, fortressDefender as Power, args.to)) {
+                    const decider = (isPower(destination.control) ? destination.control : fortressDefender) as Power;
+                    if (ownerOf(G, decider) !== undefined) {
+                        G.pendingWithdraw = {
+                            active: p, unitPower: p, defender: decider, space: args.to, origin: args.from,
+                            formationCap: formationCapacity(leaders), transported: true,
+                        };
+                        eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, decider)!]: "withdrawChoice"}});
+                        G.navalTransportImpulse = G.impulse;
+                        pushLog(G, `${powerLabel(p)} transports ${landCount(stack)} units from ${args.from} to ${args.to}.`);
+                        return;
+                    }
+                }
+                if (totalLand(G, args.to, [p]) > defenders) {
+                    addBesieger(G, args.to, p);
+                    pushLog(G, `The defenders of ${SPACE_BY_ID[args.to].name} withdraw into the fortifications; the space is under siege.`);
+                } else if (G.powers[p].cp >= 1) {
+                    G.pendingContinue = {
+                        power: p, unitPower: p, origin: args.from, space: args.to,
+                        units: {regular: stack.regular, merc: stack.merc, cav: stack.cav}, leaders: [...leaders],
+                    };
+                    pushLog(G, "The defenders withdraw; the active formation may spend 1 CP to continue or return.");
+                } else {
+                    const st = G.spaces[args.to].land[p];
+                    if (st !== undefined) {
+                        delete G.spaces[args.to].land[p];
+                        const back = ensureLand(G, args.from, p);
+                        back.regular += st.regular;
+                        back.merc += st.merc;
+                        back.cav += st.cav;
+                        for (const id of leaders) {
+                            G.spaces[args.to].leaders = G.spaces[args.to].leaders.filter((x) => x !== id);
+                            G.spaces[args.from].leaders.push(id);
+                            G.leaders[id].location = args.from;
+                        }
+                        pushLog(G, "Not enough troops to besiege the space; the formation returns.");
+                    }
+                }
+            } else if (defenders > 0) {
+                // Rule 16.3.4: a lost field battle at the port eliminates the
+                // transported units instead of retreating them.  Rule 14 step 2:
+                // only the transported formation contributes dice.
+                fieldBattle(G, ctx, args.to, p, remaining, args.from, true, [p], formationCapacity(leaders));
+            } else if (isFortifiedSpace(G, args.to) && !friendlyControlled(G, p, args.to)) {
+                addBesieger(G, args.to, p);
+                pushLog(G, `${SPACE_BY_ID[args.to].name} is under siege.`);
+            }
         }
     } else if (isFortifiedSpace(G, args.to) && !friendlyControlled(G, p, args.to)) destination.siege = {by: p, sinceImpulse: G.impulse};
     G.navalTransportImpulse = G.impulse;
@@ -5731,7 +5790,10 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
             if (defenderPower !== undefined && friendlyControlled(G, defenderPower as Power, to)) {
                 const decider = (isPower(G.spaces[to].control) ? G.spaces[to].control : defenderPower) as Power;
                 if (ownerOf(G, decider) !== undefined) {
-                    G.pendingWithdraw = {active: p, unitPower, defender: decider, space: to, origin: from};
+                    G.pendingWithdraw = {
+                        active: p, unitPower, defender: decider, space: to, origin: from,
+                        formationCap: formationCapacity(leaders),
+                    };
                     eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, decider)!]: "withdrawChoice"}});
                     return;
                 }
@@ -6067,7 +6129,11 @@ export const chooseWithdraw = (G: VQGame, ctx: Ctx, args: {withdraw: boolean}): 
     if (!args.withdraw) {
         const hostile = ownersWithLand(G, pending.space).filter((candidate) => !friendlyController(G, pending.active, candidate) && !besiegerOwners(G, pending.space).includes(candidate as Power));
         const activeCtx = {...ctx, playerID: ownerOf(G, pending.active)!};
-        fieldBattle(G, activeCtx, pending.space, pending.active, hostile, pending.origin, false, [owner]);
+        // Rule 14 step 2: the field battle that follows a declined withdrawal
+        // still uses the moving formation's command capacity, and a lost battle
+        // at the end of a naval transport eliminates the transported units.
+        fieldBattle(G, activeCtx, pending.space, pending.active, hostile, pending.origin,
+            pending.transported === true, [owner], pending.formationCap);
         return;
     }
     if (activeUnits > defenders) {

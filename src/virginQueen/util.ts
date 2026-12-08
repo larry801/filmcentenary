@@ -3747,11 +3747,32 @@ export const fieldBattle = (
             const inside = Math.min(4, defendersLeft);
             const surplus = defendersLeft - inside;
             if (surplus > 0) {
+                // Rules 24.1/24.7: an inactive-minor or independent garrison
+                // that loses a field battle "retain[s] up to 4 units which
+                // withdraw into the fortifications; all other land units in
+                // excess of 4 are eliminated" — it does not retreat.  An
+                // activated minor's surplus follows its allied major instead
+                // (rule 24.3), so look the ally up before giving up on a retreat.
                 const defenderMajor = defenderOwners.find((c) => isPower(c)) as Power | undefined;
-                if (defenderMajor !== undefined) {
-                    retreatSurplusLand(G, defenderMajor, space, defenderOwners, surplus, [from]);
+                const minorMajor = defenderOwners
+                    .map((c) => isPower(c) ? c : c === "independent" ? undefined : minorAlly(G, c as MinorPower))
+                    .find((major): major is Power => major !== undefined);
+                const retreatingMajor = defenderMajor ?? minorMajor;
+                if (retreatingMajor !== undefined) {
+                    retreatSurplusLand(G, retreatingMajor, space, defenderOwners, surplus, [from]);
                 } else {
-                    for (const c of defenderOwners) delete G.spaces[space].land[c];
+                    let left = surplus;
+                    for (const c of defenderOwners) {
+                        const st = G.spaces[space].land[c];
+                        if (st === undefined) continue;
+                        for (const kind of ["cav", "merc", "regular"] as const) {
+                            const take = Math.min(left, st[kind]);
+                            st[kind] -= take;
+                            left -= take;
+                        }
+                        cleanupLand(G, space, c);
+                    }
+                    pushLog(G, `${surplus} surplus defender(s) are eliminated for want of a retreat.`);
                 }
             }
             pushLog(G, `${inside} defender(s) withdraw into the fortifications.`);
@@ -4250,6 +4271,8 @@ export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): bool
         s.control = p;
         delete s.siege;
         G.lastCapture = {space, attacker: p, impulse: G.impulse};
+        // Card #6 Selim II: seizing the marked Cyprus target awards 1 VP.
+        checkCyprusVp(G, p, space);
         // Rule 15.1 step 9: naval units and naval leaders in a captured port go
         // to the next turn of the Turn Track; they may be rebuilt later.
         for (const c of ownersWithNaval(G, space)) {
