@@ -17,7 +17,7 @@
  * -positive rate is unknown until it has run a full census, and a `warn` still
  * prints to the census report.  Promote a check to `error` (and let the baseline
  * ratchet hold it) once the census shows it names only real breaks.
- * `E01`–`E03` are the terminal group and ship as `error`: a finished match's
+ * `E01`–`E06` are the terminal group and ship as `error`: a finished match's
  * result is easy to check and any break in it is unambiguous.
  */
 import type {ImperialElegyState, Power} from "../../types";
@@ -244,6 +244,70 @@ export const C04: Invariant = {
         "a counter named in the battle's casualties",
         `committed unit ${id} vanished during a battle (${before.battle?.stage} -> ${G.battle?.stage ?? "ended"}) without a casualty record`,
       ));
+  },
+};
+
+// ---------------------------------------------------------------------------
+// C05 — a power's own tracks move only when something says why
+// ---------------------------------------------------------------------------
+
+/**
+ * 7.x: stability, manpower, industry and the three key counts are printed
+ * tracks on a player display.  They move from a played event, a unit or
+ * marker placed, a war resolution, a prep-phase step — every one of which logs
+ * a line.  So a track that changes with *no* new log entry at all is a silent
+ * write; that is the half this check can prove, and it is the one a stray
+ * `G.powers[p].stability -= 1` produces.
+ *
+ * Deliberately not asserted: which line explains a change.  The probe over all
+ * six census modes (26 silent deltas, all inside an open crisis decision's
+ * chain) showed a rule-level attribution table would have to name every
+ * effect key, and a miss there is a false report, not a finding.  The key
+ * counts are excluded entirely: `recomputeTracks` derives them from the board
+ * and may legitimately move them with no line (it is A07's job to check them
+ * against the board).
+ *
+ * A change with no entry is still legal when a decision opens, closes or is
+ * answered in the same action: a resolution the caller cannot see is doing the
+ * write (the crisis roll's stability losses are the common case), and a log
+ * line inside a resolution is not guaranteed.
+ */
+const DIRECT_TRACKS = ["stability", "manpower", "secondaryManpower", "industry"] as const;
+
+export const C05: Invariant = {
+  code: "C05",
+  rule: "7.x",
+  level: "cheap",
+  severity: "warn",
+  title: "a display track changes only alongside a log entry or a decision",
+  check: (G, ctx: CheckContext) => {
+    const before = ctx.before;
+    if (before === undefined) return [];
+    if (ctx.refused === true) return []; // C01 owns a refusal's writes
+    const entries = (G.log ?? []).slice(before.log?.length ?? 0);
+    if (entries.length > 0) return [];
+    // A decision opening, closing or being answered in place (same id, new
+    // content) all mean a resolution is running; the stack is at most a
+    // handful of decisions, so the comparison is cheap.
+    const decisionChanged = (before.pending?.id ?? null) !== (G.pending?.id ?? null)
+      || JSON.stringify(before.pendingStack ?? []) !== JSON.stringify(G.pendingStack ?? []);
+    if (decisionChanged) return [];
+    const bad = at(C05);
+    const out: Violation[] = [];
+    for (const power of POWERS) {
+      for (const track of DIRECT_TRACKS) {
+        const was = before.powers[power]?.[track] ?? 0;
+        const now = G.powers[power]?.[track] ?? 0;
+        if (was === now) continue;
+        out.push(bad(
+          `powers.${power}.${track}`,
+          {before: was, after: now},
+          "unchanged, or changed with a log entry or a decision",
+          `${power}.${track} moved ${was} -> ${now} with no log entry and no decision change`,
+        ));
+      }
+    }
+    return out;
   },
 };
 
@@ -579,5 +643,5 @@ export const E06: Invariant = {
   },
 };
 
-export const TRANSITION: readonly Invariant[] = [C01, C02, C03, C04, C09, C11];
+export const TRANSITION: readonly Invariant[] = [C01, C02, C03, C04, C05, C09, C11];
 export const TERMINAL: readonly Invariant[] = [E01, E02, E03, E04, E05, E06];

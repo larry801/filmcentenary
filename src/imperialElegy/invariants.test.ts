@@ -891,6 +891,64 @@ describe("C04 — a battle's committed counter is accounted for", () => {
   });
 });
 
+describe("C05 — a display track needs a line or a decision", () => {
+  test("a silent stability write is reported", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.powers.GE.stability -= 1;
+    expect(transitionCodes(before, G)).toContain("C05");
+  });
+
+  test("a new log entry explains the write", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.powers.GE.stability -= 1;
+    G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, key: "stabilityOrCard", args: {}});
+    expect(transitionCodes(before, G)).not.toContain("C05");
+  });
+
+  test("a decision change explains the write", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.powers.UK.stability -= 1;
+    G.pending = {id: "d1", kind: "confirm", power: "GE", prompt: "p", options: [], createdAt: 1} as never;
+    expect(transitionCodes(before, G)).not.toContain("C05");
+  });
+
+  test("a suspended-stack change explains the write", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.powers.FR.industry += 1;
+    G.pendingStack.push({id: "d2", kind: "confirm", power: "GE", prompt: "p", options: [], createdAt: 1} as never);
+    expect(transitionCodes(before, G)).not.toContain("C05");
+  });
+
+  test("a refusal is C01's, not C05's", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.powers.GE.stability -= 1;
+    expect(transitionCodes(before, G, true)).not.toContain("C05");
+  });
+
+  test("a key count is not judged (recomputeTracks derives it)", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.powers.GE.territorialKeys += 1;
+    G.powers.GE.colonialKeys += 1;
+    expect(transitionCodes(before, G)).not.toContain("C05");
+  });
+
+  test("three tracks moving at once are reported", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.powers.GE.stability -= 1;
+    G.powers.GE.manpower -= 1;
+    G.powers.GE.industry += 1;
+    const reported = checkAll(G, {level: "cheap", before}).filter((violation) => violation.code === "C05");
+    expect(reported.length).toBe(3);
+  });
+});
+
 describe("C09 — one action closes at most one decision", () => {
   const decisionOf = (id: string) => ({
     id, kind: "confirm" as const, power: "GE" as const, prompt: "p", options: [], createdAt: 1,

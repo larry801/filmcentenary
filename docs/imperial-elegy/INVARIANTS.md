@@ -212,6 +212,7 @@ baseline ratchet holds it) once a census shows it names only real breaks.
 | C02 | 9.x | a card in `removed` does not reappear in a live zone unless the action logs a line naming it (A027 Foreign Investment, 33.4 Dual Monarchy) |
 | C03 | 12.0 / 14.3 | the CP wallet grows only in the same action as a logged grant, a card play, or a change in the open decision; a cross-phase comparison is skipped (a war/GW budget is a different wallet) |
 | C04 | 18.4 / 18.6 | a committed main-force army/ship that leaves the board during a battle appears in the battle's `casualties` (live) or `G.battleReport` (ended). An attached EC/EF destroyed with its army (18.6.2) is outside the check's scope by construction |
+| C05 | 7.x | stability, manpower, secondary manpower and industry move only in an action that adds a log entry or opens/closes/answers a decision. The key counts are excluded: `recomputeTracks` derives them from the board (A07 checks them) |
 | C09 | pending | an action closes at most one decision. Opening several is normal (a card chain's stages); losing two means one was resolved or dropped without its owner's answer |
 | C11 | pending | a state that did not change keeps every decision id |
 
@@ -220,7 +221,13 @@ mutated `G` (boardgame.io rolls back only `INVALID_MOVE`, so the check exists
 precisely for that path) — it can only prove the unchanged side.  C03 treats a
 changed decision as an explanation because a grant inside a resolution is
 invisible to a caller; a chained card that grants CP with a stale decision id
-would slip through.  C09's "closed" is the only provable half.
+would slip through.  C09's "closed" is the only provable half.  C05 proves
+only the silent half of a track change: an action with *no* new log entry and
+*no* decision change may not move a display track.  A rule-level attribution
+table (which line explains which delta) was dropped on purpose — the probe over
+all six modes found 26 silent deltas, every one inside an open crisis decision's
+chain, so a per-effect whitelist would report false positives the day a new
+effect key appeared.
 
 ## D group — protocol (implemented subset: determinism, validator agreement)
 
@@ -367,11 +374,10 @@ lone state. The victory/treaty family (16.x), the GW combat cards (26.1),
 exhaustion (27.6), the neutral impulses (27.4) and the rebellion record itself
 (21.0/21.1) are now implemented as `B23`–`B31`.
 
-**C — the remaining items.** `C05` (track deltas against a whitelist), `C06`
-(WTT delta by phase), `C07` (control change justified by entry, victory or
-event), `C08` (alliance shift adjacency), `C10` (movement legality) and `C12` (VP
-timing).  Each needs a per-rule delta table; the six shipped checks above were
-the ones provable without one.
+**C — the remaining items.** `C06` (WTT delta by phase), `C07` (control change
+justified by entry, victory or event), `C08` (alliance shift adjacency), `C10`
+(movement legality) and `C12` (VP timing).  Each needs a per-rule delta table;
+the seven shipped checks above were the ones provable without one.
 
 **D — the remaining items.** Validator agreement for the card and phase gates is
 `D01`, and the remaining protocol properties are `D02`–`D04` or the harness
