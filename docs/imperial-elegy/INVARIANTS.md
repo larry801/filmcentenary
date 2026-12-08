@@ -280,11 +280,14 @@ by every holder).  An id the spectator's redacted log still names is likewise
 not counted as a leak: `privacy.ts` masks every card argument that was not
 played in the open, so a state that names such a card (a battle report's DRM
 breakdown cites the combat card it was fought with even after it returns to the
-deck) is repeating something already public.  The test also asserts the reverse
-direction — an owner still sees every card in its own hand — so the check is
-known to be sensitive.  `delayedCards` is an empty container on every path
-today (10.1 deals decade bands from `setup`), so it is currently unobserved
-rather than asserted.
+deck) is repeating something already public.  `delayedCards` ids are hidden
+too: 10.1 gives each card the decade it enters, so a band is future draw
+material like the deck.  `redactForView` empties the bands and publishes
+`delayedCardCounts` instead, for every seat and the spectator, and
+`privacy.test.ts` pins that directly (the census never fills a band, so the
+views suite alone could not).  The test also asserts the reverse direction —
+an owner still sees every card in its own hand — so the check is known to be
+sensitive.
 
 **D03 — view playability.** The same suite requires the owner's redacted view
 (after `ensureStateDefaults`) to answer every gate exactly as the master state
@@ -373,8 +376,7 @@ the ones provable without one.
 **D — the remaining items.** Validator agreement for the card and phase gates is
 `D01`, and the remaining protocol properties are `D02`–`D04` or the harness
 suites mapped above.  What is left is the same pairing for every non-card
-move's own helper, which needs a per-move table, and a `delayedCards` leak
-assertion once a path actually fills that container.
+move's own helper, which needs a per-move table.
 
 **E — the remaining items.** None of the original list is still open: the
 terminal path is `E05`, the cleanup is `E04` (minus the deliberately ungated GW

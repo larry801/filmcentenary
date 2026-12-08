@@ -41,6 +41,13 @@ export interface RedactedView extends ImperialElegyState {
   gwDiscardCount: number;
   /** Faceup Great War combat cards are public by rule. */
   faceupCombat: FaceupCombatMap;
+  /**
+   * Public sizes of the delayed-card bands (10.1: cards hold a printed
+   * decade).  The bands are future draw material, so — like `deck` — their
+   * contents stay hidden from every seat, including the owner of a card that
+   * will enter play later.
+   */
+  delayedCardCounts: Record<string, number>;
 }
 
 /**
@@ -388,6 +395,15 @@ export const redactForView = (
   view.deck = [];
   view.discard = [];
   view.removed = [];
+
+  // 10.1: a delayed band holds cards that enter on its printed decade, so it
+  // is future draw material like `deck` — the sizes are public, the ids are
+  // not, for every seat and for the spectator alike.
+  view.delayedCardCounts = {};
+  for (const [decade, cards] of Object.entries(G.delayedCards ?? {})) {
+    view.delayedCardCounts[decade] = cards?.length ?? 0;
+  }
+  view.delayedCards = {};
 
   // The Great War discard pile follows the same precedent as the top-level
   // discard: its size is public, its order and card ids are not.  Owners do

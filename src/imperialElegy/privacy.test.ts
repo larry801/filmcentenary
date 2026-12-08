@@ -172,6 +172,27 @@ test("deck, discard and removed order cannot be reconstructed from any view", ()
   expect(asView(G, null)).toEqual(asView(reordered, null));
 });
 
+test("10.1 delayed-card bands expose only their sizes, to every viewer", () => {
+  const G = fresh();
+  G.deck = ["IE-A061"];
+  // A band holds cards that enter on a later decade, so it is future draw
+  // material: its size is public, its ids are not — even for a seat that owns
+  // one of the cards in another zone.
+  G.delayedCards = {"1880s": ["IE-A017", "IE-A018"], "1890s": ["IE-A019"]};
+
+  for (const playerID of [...SEATS, null]) {
+    const view = asView(G, playerID);
+    expect(view.delayedCards).toEqual({});
+    expect(view.delayedCardCounts).toEqual({"1880s": 2, "1890s": 1});
+    const serialized = JSON.stringify({...view, log: []});
+    for (const id of ["IE-A017", "IE-A018", "IE-A019"]) expect(serialized).not.toContain(id);
+  }
+
+  // A save from before the container existed stays a no-op, not a crash.
+  delete (G as Partial<ImperialElegyState>).delayedCards;
+  expect(asView(G, "0").delayedCardCounts).toEqual({});
+});
+
 test("public counters and faceup combat cards survive redaction", () => {
   const G = fresh();
   G.flags.gwFaceupCombat = "GE:IE-GW-03,FR:IE-GW-04";
