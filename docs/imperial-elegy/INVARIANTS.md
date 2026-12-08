@@ -246,8 +246,10 @@ one owner and one failure mode.
 #### C06 — WTT delta by phase
 
 **Reads** `G.wtt`, with `G.flags.wttIncreasedTurn` and the `wttMax` entry as
-witnesses.  **Legal deltas:** −2 … +1 in one action, clamped to
-`0..worldTensionMax`; a delta of 0 is not a change.  **Explained by** a new log
+witnesses.  **Legal deltas:** −2 … +2 in one action, clamped to
+`0..worldTensionMax`; a delta of 0 is not a change.  A single printed effect is
+always ±1 or −2; +2 is reachable only through a card whose effect list prints
+`wtt` twice.  **Explained by** a new log
 entry (`wttMax`, `cardPlayed`, `warDeclared`, `allianceResolution`,
 `internationalConference`, …).  **Out of scope:** the four direct assignments
 that are not increments — `G.wtt = 5` at the GW outbreak and `G.wtt = 4` on the
@@ -265,12 +267,16 @@ A06's range and E05's terminal shape already cover those.
 
 **Check.** With no new log entry and no decision change, `wtt` may not move —
 C05's silent half with the WTT in the track set, which is why C05 excludes it.
-With a new entry, a delta of magnitude > 2 is reported: no printed source moves
-the track more than two at once.  Do **not** assert that an increase reaching 5
-must open a crisis roll — the roll follows the crossing, not every increase.
+With a new entry, a delta of magnitude > 2 is reported.  Do **not** assert that
+an increase reaching 5 must open a crisis roll — the roll follows the crossing,
+not every increase.
 
 **Evidence.** 85 changes, 0 silent.  Keys: `allianceResolution` 162,
-`cardPlayed` 30, `warDeclared` 14, `allianceShifted` 11.  No delta exceeded ±2.
+`cardPlayed` 30, `warDeclared` 14, `allianceShifted` 11.  The ±2 bound comes
+from the call sites, not the probe: `changeWtt` is handed ±1 everywhere, −2 by
+World's Fair, and a card that prints `wtt` twice in one list (Balkan Wars)
+reaches +2.  The probe did not record delta magnitudes, so the bound is
+unmeasured and the check stays `warn` until a census prints the observed set.
 
 **Risk.** The end-phase decrease runs inside the phase driver and may add no
 entry of its own, so the check must accept "an end-phase step advanced"
