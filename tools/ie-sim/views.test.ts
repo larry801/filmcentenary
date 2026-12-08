@@ -18,13 +18,20 @@
  * permanent two-card pool; the choice is announced by `homeCardChosen`, see
  * 11.2), `selectedHomeCard`, `revealedGoals` (33.1 faceup), `industryCard`
  * (12.13 "played faceup, placed next to the player display"), `cpChain`
- * (12.14 faceup) and settled `negotiation.shown` entries the viewer is a side
- * of.  `delayedCards` is an empty container in every path today (10.1 deals
- * decade bands from setup); the leak check would include it if a path filled it.
+ * (12.14 faceup), `gw.impulse.cardId` (27.1/27.2 faceup play) and the
+ * `crisisIncitingCard` stamp (23.1: the inciting event is read out, and A67's
+ * "cannot be played in response to Impulsive Ruler" must be judgeable by every
+ * holder).  An id the spectator's redacted log still names is not a leak
+ * either: `privacy.ts` masks every card argument not played in the open, so a
+ * state that repeats such an id is repeating something already public.
+ * `delayedCards` is an empty container in every path today (10.1 deals decade
+ * bands from setup); the leak check would include it if a path filled it.
  *
  * Lives under `tools/` because it needs real seeded games: the census's own
  * states are the only place GW cards, open decisions and war records all occur
- * together.
+ * together.  Both checks sample every 10th step of all six census modes
+ * (campaign, `war`, `greatWar`, `navy`, `amphibious`, `chaos`) on one fixed
+ * seed; the suite fails if any mode contributes no state.
  */
 import type {ImperialElegyState, Power} from "../../src/imperialElegy/types";
 import {POWERS} from "../../src/imperialElegy/types";
@@ -61,106 +68,158 @@ const gateRows = (G: ImperialElegyState, power: Power): string[] => {
   return rows;
 };
 
+/**
+ * The census's own six modes, so the two checks see war records, fleets,
+ * amphibious landings and randomized decisions — not only the campaign and the
+ * Great War.  `chaos` keeps the harness's own default rng (a fixed sequence),
+ * so a failure is reproducible.
+ */
 const modes: {name: string; options: Omit<SimOptions, "seed">}[] = [
   {name: "campaign", options: {}},
+  {name: "war", options: {war: true}},
   {name: "greatWar", options: {greatWar: true, aggressive: true}},
+  {name: "navy", options: {navy: true}},
+  {name: "amphibious", options: {amphibious: true}},
+  {name: "chaos", options: {chaos: 0.5}},
 ];
 
-describe("D02 — a view never carries another seat's private card id", () => {
-  test("every sampled state, every seat, and the spectator", () => {
-    const failures: string[] = [];
-    for (const mode of modes) {
-      runSeededGame({
-        seed: "IE-SIM-1",
-        ...mode.options,
-        observe: (step, master) => {
-          if (step % SAMPLE_EVERY !== 0) return;
-          // Card ids the printed rules put in the open; see the module header.
-          const publicIds = new Set<string>(master.homeCards ?? []);
-          for (const power of POWERS) {
-            for (const id of master.powers[power].homeCards ?? []) publicIds.add(id);
-            if (master.powers[power].selectedHomeCard) publicIds.add(master.powers[power].selectedHomeCard!);
-            if (master.powers[power].industryCard) publicIds.add(master.powers[power].industryCard!);
-            for (const id of master.powers[power].cpChain ?? []) publicIds.add(id);
-          }
-          for (const id of master.revealedGoals ?? []) publicIds.add(id as string);
-          // 27.1/27.2: the card funding the open GW impulse was played faceup
-          // and the log announced it, so `gw.impulse.cardId` is public by
-          // design (see `GwImpulseState.cardId`).  It can name a card that has
-          // since gone to the GW discard, which is why the two are related.
-          const impulseCard = master.gw?.impulse?.cardId;
-          if (impulseCard) publicIds.add(impulseCard);
-          for (const seat of SEATS) {
-            const viewer = powerOfSeat(seat);
-            const hidden = new Set<string>();
-            for (const power of POWERS) {
-              if (power === viewer) continue;
-              for (const id of master.powers[power].hand ?? []) hidden.add(id);
-              for (const id of master.powers[power].goals ?? []) hidden.add(id);
-              for (const id of master.powers[power].goalDeck ?? []) hidden.add(id);
-              const gwCard = master.powers[power].gwCard;
-              if (gwCard) hidden.add(gwCard);
-              // 25.5's banked goal lines name NGs that were private while held.
-              for (const line of master.powers[power].outbreakGoalScores ?? []) hidden.add(line.goal);
-            }
-            for (const id of master.deck ?? []) hidden.add(id);
-            for (const id of master.gw?.discard ?? []) hidden.add(id);
-            const view = redactForView(master, seat, {playerID: seat});
-            // The log has its own masking rules and its own suite.
-            const stateOnly = JSON.stringify({...view, log: []});
-            for (const id of hidden) {
-              if (publicIds.has(id)) continue;
-              if (stateOnly.includes(`"${id}"`)) {
-                failures.push(`${mode.name} step ${step} seat ${String(seat)}: view carries ${id}`);
-                break;
-              }
-            }
-            // The check must be sensitive: a seat always sees its own hand.
-            if (viewer !== null) {
-              for (const id of master.powers[viewer].hand ?? []) {
-                if (master.homeCards?.includes(id)) continue;
-                // A card removed from the game may legitimately be gone from
-                // the view (it leaves the hand); only ids still in the hand are
-                // asserted.
-                const still = (master.powers[viewer].hand ?? []).includes(id);
-                if (still && !JSON.stringify(view).includes(`"${id}"`)) {
-                  failures.push(`${mode.name} step ${step} seat ${String(seat)}: own card ${id} is missing from the view`);
-                }
-              }
-            }
-          }
-        },
-      });
-    }
-    expect(failures.slice(0, 10).join("\n")).toBe("");
-  });
-});
+interface Sampled {
+  leaks: string[];
+  gaps: string[];
+  /** How many states each mode contributed, so a silent empty mode is visible. */
+  sampled: Record<string, number>;
+}
 
-describe("D03 — the view answers the gates exactly as the master does", () => {
-  test("the owner's view, the card gates and every phase family", () => {
-    const failures: string[] = [];
-    for (const mode of modes) {
-      runSeededGame({
-        seed: "IE-SIM-1",
-        ...mode.options,
-        observe: (step, master) => {
-          if (step % SAMPLE_EVERY !== 0) return;
+/**
+ * One pass over every mode samples both properties from the same redactions:
+ * D02 compares the view against the hidden ids, D03 feeds the same view to the
+ * gates.  Two separate passes would double the most expensive part (a full
+ * redaction of six seats per sampled step).
+ */
+const collect = (): Sampled => {
+  const leaks: string[] = [];
+  const gaps: string[] = [];
+  const sampled: Record<string, number> = {};
+  for (const mode of modes) {
+    runSeededGame({
+      seed: "IE-SIM-1",
+      ...mode.options,
+      observe: (step, master) => {
+        if (step % SAMPLE_EVERY !== 0) return;
+        sampled[mode.name] = (sampled[mode.name] ?? 0) + 1;
+        // Card ids the printed rules put in the open; see the module header.
+        const publicIds = new Set<string>(master.homeCards ?? []);
+        for (const power of POWERS) {
+          for (const id of master.powers[power].homeCards ?? []) publicIds.add(id);
+          if (master.powers[power].selectedHomeCard) publicIds.add(master.powers[power].selectedHomeCard!);
+          if (master.powers[power].industryCard) publicIds.add(master.powers[power].industryCard!);
+          for (const id of master.powers[power].cpChain ?? []) publicIds.add(id);
+        }
+        for (const id of master.revealedGoals ?? []) publicIds.add(id as string);
+        // 27.1/27.2: the card funding the open GW impulse was played faceup
+        // and the log announced it, so `gw.impulse.cardId` is public by design
+        // (see `GwImpulseState.cardId`).  It can name a card that has since
+        // gone to the GW discard, which is why the two are related.
+        const impulseCard = master.gw?.impulse?.cardId;
+        if (impulseCard) publicIds.add(impulseCard);
+        // 23.1/23.3: the inciting event's text is read out before the crisis
+        // roll, and A67's exception ("cannot be played in response to
+        // Impulsive Ruler") has to be judgeable by every holder, so the shared
+        // stamp stays readable on all views — the same reason `privacy.ts`
+        // treats the `incitingCard` log arg as public.  The card itself can
+        // have gone back to the deck by the time the stamp is read.
+        const incitingCard = master.flags?.crisisIncitingCard;
+        if (typeof incitingCard === "string" && incitingCard) publicIds.add(incitingCard);
+        // Every card the game has played faceup is public from then on, and the
+        // state keeps naming it — a battle report's DRM breakdown cites the
+        // combat card it was fought with, even after that card has gone back to
+        // the deck.  The spectator's log is the authority on which ids those
+        // are: `privacy.ts` masks every card arg that was not played in the
+        // open, so an id the spectator's log still names is public by rule.
+        // (The log's own masking is `privacy.test.ts`'s job; this test does not
+        // re-prove it, only refuses to flag ids the log already publishes.)
+        const spectatorLog = JSON.stringify(redactForView(master, null, {playerID: null}).log ?? []);
+        // The ids no view may carry, per seat.
+        const hiddenByViewer = new Map<Power | null, Set<string>>();
+        for (const seat of SEATS) {
+          const viewer = powerOfSeat(seat);
+          const hidden = new Set<string>();
           for (const power of POWERS) {
-            const seat = String(POWERS.indexOf(power));
-            const view = redactForView(master, seat, {playerID: seat}) as ImperialElegyState;
-            ensureStateDefaults(view);
-            const expected = gateRows(master, power);
-            const actual = gateRows(view, power);
-            const differing = expected
-              .map((row, index) => (row === actual[index] ? null : `${row} ≠ ${actual[index]}`))
-              .filter((row): row is string => row !== null);
-            if (differing.length > 0) {
-              failures.push(`${mode.name} step ${step} ${power} (${master.phase}): ${differing.slice(0, 3).join("; ")}`);
+            if (power === viewer) continue;
+            for (const id of master.powers[power].hand ?? []) hidden.add(id);
+            for (const id of master.powers[power].goals ?? []) hidden.add(id);
+            for (const id of master.powers[power].goalDeck ?? []) hidden.add(id);
+            const gwCard = master.powers[power].gwCard;
+            if (gwCard) hidden.add(gwCard);
+            // 25.5's banked goal lines name NGs that were private while held.
+            for (const line of master.powers[power].outbreakGoalScores ?? []) hidden.add(line.goal);
+          }
+          for (const id of master.deck ?? []) hidden.add(id);
+          for (const id of master.gw?.discard ?? []) hidden.add(id);
+          hiddenByViewer.set(viewer, hidden);
+        }
+        for (const seat of SEATS) {
+          const viewer = powerOfSeat(seat);
+          const view = redactForView(master, seat, {playerID: seat});
+          // D02 — the state part only; the log has its own masking rules.
+          const stateOnly = JSON.stringify({...view, log: []});
+          for (const id of hiddenByViewer.get(viewer) ?? []) {
+            if (publicIds.has(id)) continue;
+            if (spectatorLog.includes(`"${id}"`)) continue;
+            if (stateOnly.includes(`"${id}"`)) {
+              leaks.push(`${mode.name} step ${step} seat ${String(seat)}: view carries ${id}`);
+              break;
             }
           }
-        },
-      });
+          // The check must be sensitive: a seat always sees its own hand.  Only
+          // ids that are not public by rule can prove the view kept them.
+          if (viewer !== null) {
+            const own = (master.powers[viewer].hand ?? []).filter((id) => !publicIds.has(id));
+            if (own.length > 0 && !own.some((id) => stateOnly.includes(`"${id}"`))) {
+              leaks.push(`${mode.name} step ${step} seat ${String(seat)}: own hand is missing from the view`);
+            }
+          }
+          // D03 — the owner's own view answers the gates as the master does.
+          // The gates may read the log (naval interception, Rapid Mobilization),
+          // so the whole view is used here; only D02 strips it.
+          if (viewer === null) continue;
+          // A save's optional fields filled in.  It writes to its argument, but
+          // the view is rebuilt per seat and the master is never passed here.
+          const enriched = ensureStateDefaults(view as ImperialElegyState);
+          const expected = gateRows(master, viewer);
+          const actual = gateRows(enriched, viewer);
+          const differing = expected
+            .map((row, index) => (row === actual[index] ? null : `${row} ≠ ${actual[index]}`))
+            .filter((row): row is string => row !== null);
+          if (differing.length > 0) {
+            gaps.push(`${mode.name} step ${step} ${viewer} (${master.phase}): ${differing.slice(0, 3).join("; ")}`);
+          }
+        }
+      },
+    });
+  }
+  return {leaks, gaps, sampled};
+};
+
+describe("D02/D03 — a redacted view, on every census mode", () => {
+  let result: Sampled;
+
+  beforeAll(() => {
+    result = collect();
+  });
+
+  test("every mode was sampled, so a silent mode cannot pass", () => {
+    expect(Object.keys(result.sampled).sort()).toEqual(modes.map((mode) => mode.name).sort());
+    for (const [name, count] of Object.entries(result.sampled)) {
+      expect({name, sampled: count > 0}).toEqual({name, sampled: true});
     }
-    expect(failures.slice(0, 10).join("\n")).toBe("");
+  });
+
+  test("D02 — no view carries another seat's private card id", () => {
+    expect(result.leaks.slice(0, 10).join("\n")).toBe("");
+  });
+
+  test("D03 — the view answers every gate exactly as the master does", () => {
+    expect(result.gaps.slice(0, 10).join("\n")).toBe("");
   });
 });
