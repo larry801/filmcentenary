@@ -170,7 +170,7 @@ harness passed `before` into `checkAll` and no check read it, and the state
 hash existed only for the undo suite.  This round ships the checks that are
 provable without a per-rule delta table, and the terminal/protocol gates.
 
-- **`C` group (`testing/invariants/transition.ts`, `warn`).** Six transition
+- **`C` group (`testing/invariants/transition.ts`, `warn`).** Seven transition
   checks, all no-ops when `before` is absent (so `checkAll(fresh)` and the card
   sweeps are unchanged) and all at the `cheap` level: **C01** a refused action
   leaves the state byte-identical (read only when the harness marks the action
@@ -180,10 +180,13 @@ provable without a per-rule delta table, and the terminal/protocol gates.
   beside a logged grant, a card play or a changing decision (cross-phase
   comparison skipped), **C04** a committed army/ship that leaves during a
   battle appears in `casualties` or `G.battleReport` (an EC/EF destroyed with
-  its army, 18.6.2, is outside the check by construction), **C09** an action
-  closes at most one decision (opening several is a normal card chain), and
-  **C11** an unchanged state keeps its decision ids.  They ship as `warn`
-  until a census earns them `error`.
+  its army, 18.6.2, is outside the check by construction), **C05** a display
+  track (stability, manpower, secondary manpower, industry) moves only in an
+  action that adds a log entry or changes a decision — the key counts are
+  excluded because `recomputeTracks` derives them, **C09** an action closes at
+  most one decision (opening several is a normal card chain), and **C11** an
+  unchanged state keeps its decision ids.  They ship as `warn` until a census
+  earns them `error`.
 - **`E` group (`error`).** **E01** a result names only player powers and has a
   non-empty reason; **E02** an eliminated power holds no deciding seat and, in a
   live match, is never the active power; **E03** every recorded winner has a
