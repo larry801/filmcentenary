@@ -5,8 +5,9 @@
  *
  *  - **D02 (no leak).** A seat's view and the spectator view must not contain a
  *    card id from any other seat's hand, goals or goal deck, a GW card held by
- *    another seat, a deck/discard id or a GW-discard id.  The log is excluded:
- *    the log has its own masking rules and its own tests (`privacy.test.ts`).
+ *    another seat, a deck/discard/delayed-band id or a GW-discard id.  The log
+ *    is excluded: the log has its own masking rules and its own tests
+ *    (`privacy.test.ts`).
  *  - **D03 (view playability).** The gates the board asks — the two card
  *    predicates, the response window, the GW card gate and the phase action
  *    gate — must return the same answer on the owner's own view as on the
@@ -24,8 +25,9 @@
  * holder).  An id the spectator's redacted log still names is not a leak
  * either: `privacy.ts` masks every card argument not played in the open, so a
  * state that repeats such an id is repeating something already public.
- * `delayedCards` is an empty container in every path today (10.1 deals decade
- * bands from setup); the leak check would include it if a path filled it.
+ * `delayedCards` holds future draw material (10.1: each card names the decade
+ * it enters), so its ids are treated like the deck's; every path leaves the
+ * container empty today, and the check covers the first one that fills it.
  *
  * Lives under `tools/` because it needs real seeded games: the census's own
  * states are the only place GW cards, open decisions and war records all occur
@@ -162,6 +164,13 @@ const collect = (): Sampled => {
           }
           for (const id of master.deck ?? []) hidden.add(id);
           for (const id of master.gw?.discard ?? []) hidden.add(id);
+          // 10.1: a delayed band becomes draw material on its printed decade,
+          // so its ids are hidden like the deck's — every path leaves the
+          // container empty today, and this keeps the first path that fills it
+          // from leaking silently.
+          for (const cards of Object.values(master.delayedCards ?? {})) {
+            for (const id of cards ?? []) hidden.add(id);
+          }
           hiddenByViewer.set(viewer, hidden);
         }
         for (const seat of SEATS) {
