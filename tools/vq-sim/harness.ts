@@ -372,6 +372,8 @@ export const describeState = (G: VQGame, ctx: Ctx): string => {
         ["battle", G.pendingBattle !== undefined], ["espionage", G.pendingEspionage !== undefined],
         ["cardEvent", G.pendingCardEvent !== undefined], ["tutorialEvent", G.pendingTutorialEvent !== undefined],
         ["activation", G.pendingActivation !== undefined], ["tribute", G.pendingTribute !== undefined],
+        ["minorWar", G.pendingMinorWarDeclarations !== undefined],
+        ["minorIntervention", G.pendingMinorIntervention !== undefined],
         ["abjuration", G.pendingAbjuration !== undefined], ["cityRebels", G.pendingCityRebels !== undefined],
         ["mutiny", G.pendingMutiny !== undefined], ["polish", G.pendingPolishElection !== undefined],
         ["piracy", G.pendingPiracy !== undefined], ["action", G.pendingAction !== undefined],

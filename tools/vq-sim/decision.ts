@@ -136,6 +136,16 @@ const stageDecision = (
             return choose("chooseCardEvent", "choice", options.map((option) => option.id), chaos, rng, "continue");
         }
         case "activateMajor": return {move: "chooseMajorActivation", args: [{}]};
+        case "minorWarDeclaration": {
+            // Rule 24.2 step 2: declare with probability 0.5, otherwise decline.
+            const declare = chaos > 0 && rng() < 0.5;
+            return {move: "respondMinorWarDeclaration", args: [{declare}]};
+        }
+        case "minorInterventionChoice": {
+            // Rule 9.4 step 4: intervene unless the chaos roll says isolate.
+            const isolate = chaos > 0 && rng() < 0.35;
+            return {move: "chooseMinorIntervention", args: [{choice: isolate ? "isolate" : "intervene"}]};
+        }
         case "abjurationChoice": {
             const offers = abjurationOffers(G);
             const offer = pick(offers, chaos, rng) ?? offers[0];

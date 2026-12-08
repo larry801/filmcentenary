@@ -1384,6 +1384,18 @@ const zh_CN: Locale = {
             joinDefense: "协同参战并激活",
             activateWar: "激活并向",
         },
+        minorDiplomacy: {
+            interventionTitle: "小国地位判定（9.4）",
+            interventionWaiting: "等待",
+            interventionChoose: "你在地位判定中胜出：替小国介入，还是选择孤立、避免参战？",
+            intervene: "介入（与小国结盟，向宣战方宣战）",
+            isolate: "孤立（放弃结盟，避免战争）",
+            warTitle: "小国被激活（24.2）",
+            warWaiting: "可向激活方宣战：",
+            warHint: "你正与该小国交战。可不花费 CP 立即向激活它的列强宣战；若拒绝，你在该国控制地区的单位将被驱离（12.5）。",
+            declare: "向激活方宣战",
+            decline: "拒绝（单位被驱离）",
+        },
         battle: {
             title: "战斗",
             attacker: "攻方",

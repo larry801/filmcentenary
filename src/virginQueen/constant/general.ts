@@ -815,6 +815,32 @@ export interface VQGame {
     activatedMajors?: Partial<Record<Power, {ally: Power; baseline: number}>>;
     majorInfluence?: Partial<Record<Power, Partial<Record<Power, number>>>>;
     pendingActivation?: {power: Power; ally: Power; aggressor?: Power};
+    /**
+     * Rule 24.2 step 2: each power at war with a just-activated minor may
+     * declare war on the activating major at no CP.  `remaining` is a queue
+     * in Impulse order; a power that declines has its units displaced out of
+     * the spaces listed in `controlled`.
+     */
+    pendingMinorWarDeclarations?: {
+        minor: MinorPower;
+        activator: Power;
+        remaining: Power[];
+        /** Spaces the minor controlled at step 2 (before steps 3-4 flip them). */
+        controlled: string[];
+    };
+    /**
+     * Rule 9.4 step 4: the winner of a minor's diplomatic status check (and,
+     * on Isolation, each lower finisher in turn) chooses Intervention or
+     * Isolation.  `remaining` lists the finishers in ranked order.
+     */
+    pendingMinorIntervention?: {
+        minor: MinorPower;
+        declarer: Power;
+        /** The status-check winner, kept for the headless auto-resolution. */
+        winner?: Power;
+        candidates: Power[];
+        remaining: Power[];
+    };
     majorDiplomacyResolved?: Power[];
     tutorialHreAlly?: Power;
     tutorialEffects?: {
@@ -1097,7 +1123,13 @@ export interface VQGame {
     philippinesSpanish?: boolean;
     pragueCulturalCenter?: string;
     hreCapital?: string;
+    /** Rule 23.6: the Huguenot (France) capital, designated by a rebellion. */
     protestantCapital?: string;
+    /** Rule 23.6: the Dutch (Netherlands) capital, designated by a rebellion. */
+    dutchCapital?: string;
+    /** Rule 23.6: the area's capital marker is on the Turn Track after a loss. */
+    protestantCapitalOffMap?: boolean;
+    dutchCapitalOffMap?: boolean;
     unionOfArras?: boolean;
     dutchSpanishHome?: boolean;
     /**

@@ -9,7 +9,7 @@ import {chooseBattle} from "./combat";
 import {chooseTutorialEvent} from "./tutorialEvents";
 import {choosePiracy} from "./piracy";
 import {chooseInterception} from "./interception";
-import {arriveLeaders, autoResolveMoriscoUnrest, autoResolvePendingConversion, autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices, checkImmediateVictory, checkVictory, chooseReliefSplit, dealYear, pushLog, resolvePendingCatholicLeague, resolvePendingHreReplacement, restorePatrons, setupGame, winter} from "./util";
+import {arriveLeaders, autoResolveMinorIntervention, autoResolveMinorWarDeclarations, autoResolveMoriscoUnrest, autoResolvePendingConversion, autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices, checkImmediateVictory, checkVictory, chooseReliefSplit, dealYear, pushLog, resolvePendingCatholicLeague, resolvePendingHreReplacement, restorePatrons, setupGame, winter} from "./util";
 import {
     assault,
     autoInterceptionOrder,
@@ -53,6 +53,8 @@ import {
     chooseMutinyDiscard,
     choosePolishBid,
     chooseRebelMove,
+    respondMinorWarDeclaration,
+    chooseMinorIntervention,
     giveTreasure,
     cancelWalsingham,
     scurvyNavigation,
@@ -166,6 +168,12 @@ const turnBegin = (G: VQGame, ctx: Ctx): void => {
 };
 
 const phaseBegin = (G: VQGame, ctx?: Ctx): void => {
+    // A skipped 24.2 step 2 queue or intervention window cannot cross a phase
+    // boundary: every wavering power declines, and the winner intervenes.
+    if (ctx !== undefined) {
+        autoResolveMinorWarDeclarations(G, ctx);
+        autoResolveMinorIntervention(G, ctx);
+    }
     // Rule 9.1: an unconfirmed offer lapses with the Negotiation Segment.
     if (ctx?.phase !== "diplomacy") expireOpenOffer(G);
     // A #18 choice cannot cross a phase boundary; apply the automatic order.
@@ -229,6 +237,11 @@ const choiceStages = {
     espionageChoice: {moves: {...conversionChoiceMoves, chooseEspionage}},
     cardEvent: {moves: {...conversionChoiceMoves, chooseCardEvent}},
     activateMajor: {moves: {...conversionChoiceMoves, chooseMajorActivation}},
+    // Rule 24.2 step 2: a power at war with a freshly activated minor either
+    // declares war on the activating major at no CP or has its units displaced.
+    minorWarDeclaration: {moves: {...conversionChoiceMoves, respondMinorWarDeclaration}},
+    // Rule 9.4 step 4: the status-check winner chooses Intervention/Isolation.
+    minorInterventionChoice: {moves: {...conversionChoiceMoves, chooseMinorIntervention}},
     abjurationChoice: {moves: {...conversionChoiceMoves, chooseAbjuration}},
     tributeChoice: {moves: {...conversionChoiceMoves, chooseTribute}},
     rebelMoveChoice: {moves: {...conversionChoiceMoves, chooseRebelMove}},

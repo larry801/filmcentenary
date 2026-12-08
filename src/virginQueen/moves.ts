@@ -171,6 +171,9 @@ import {
     resolveMoriscoRevolt,
     resolveOfficialCardEffect,
     resolveMinorDiplomacy,
+    resolveMinorWarDeclaration,
+    applyMinorIntervention,
+    setMinorIsolation,
     resolveRebellion,
     rulerStats,
     roll,
@@ -2457,7 +2460,10 @@ const resolveParisMass = (G: VQGame, target?: string): void => {
     const preferred = target?.split(":").filter((id) => region.includes(id)) ?? [];
     const chosen = preferred.length > 0 ? preferred.slice(0, 3) : region.slice(0, 3);
     for (const id of chosen) G.spaces[id].control = "protestant";
+    // Scenario Book card clarification #111: "Place the Huguenot capital
+    // marker even if it's on the Turn Track from removal earlier in the turn."
     G.protestantCapital = "paris";
+    delete G.protestantCapitalOffMap;
     removeCardFromGame(G, "vq-111");
     pushLog(G, "Paris is Worth a Mass: the Protestant takes Paris and moves the Huguenot capital there.");
 };
@@ -3945,18 +3951,39 @@ export const declareWarMinor = (G: VQGame, ctx: Ctx, args: { target: MinorPower 
     G.minorInfluenceBlocked[p].push(target);
     delete G.powers[p].influence[target];
     delete G.minorInfluenceDefaults[p][target];
-    const winner = resolveMinorDiplomacy(G, ctx, target, {
+    // Rule 9.4 step 4: the status check offers the winner Intervention (become
+    // the minor's ally and go to war with the declarer) or Isolation (forfeit
+    // the ally and stay at peace, passing the option to the runner-up).
+    resolveMinorDiplomacy(G, ctx, target, {
         exclude: [p, ...MINOR_DIPLOMACY[target].deactivate],
+        intervention: p,
     });
-    if (winner !== undefined && G.powers[winner].alliedMinors.includes(target)) {
-        setWar(G, winner, p);
-        const shared = SPACES.map((d) => d.id).filter((id) => {
-            const s = G.spaces[id];
-            if (s === undefined) return false;
-            return ownersWithLand(G, id).includes(winner) && ownersWithLand(G, id).includes(p);
-        });
-        displaceNonFriendlyUnits(G, winner, shared);
-    }
+};
+
+/**
+ * Rule 24.2 step 2: a power at war with a just-activated minor chooses whether
+ * to declare war on the activating major at no cost.  Declining displaces its
+ * units from the spaces the minor controlled (12.5).
+ */
+export const respondMinorWarDeclaration = (G: VQGame, ctx: Ctx, args: {declare: boolean}): void | typeof INVALID_MOVE => {
+    const pending = G.pendingMinorWarDeclarations;
+    if (pending === undefined || args === undefined || typeof args.declare !== "boolean") return INVALID_MOVE;
+    const power = pending.remaining[0];
+    if (power === undefined || ctx.playerID !== ownerOf(G, power)) return INVALID_MOVE;
+    resolveMinorWarDeclaration(G, ctx, power, args.declare);
+};
+
+/**
+ * Rule 9.4 step 4: the winner of a minor's status check (or, after an
+ * Isolation, the runner-up) chooses Intervention or Isolation.
+ */
+export const chooseMinorIntervention = (G: VQGame, ctx: Ctx, args: {choice: "intervene" | "isolate"}): void | typeof INVALID_MOVE => {
+    const pending = G.pendingMinorIntervention;
+    if (pending === undefined || (args?.choice !== "intervene" && args?.choice !== "isolate")) return INVALID_MOVE;
+    const power = pending.remaining[0];
+    if (power === undefined || ctx.playerID !== ownerOf(G, power)) return INVALID_MOVE;
+    if (args.choice === "intervene") applyMinorIntervention(G, ctx, power);
+    else setMinorIsolation(G, ctx, power);
 };
 
 export const chooseHreReplacement = (G: VQGame, ctx: Ctx, args: {choice: "regular" | "mercs" | "marker"}): void | typeof INVALID_MOVE => {
@@ -4891,15 +4918,14 @@ export const buildFortress = (G: VQGame, ctx: Ctx, args: { space: string }): voi
     if (s === undefined || def === undefined) {
         return INVALID_MOVE;
     }
-    // Minor-home fortresses: the allied major may build in a minor home it controls.
-    const minorFortress = spaceHomes(def).some((h) => !isPower(h) && h !== "independent" && G.powers[p].alliedMinors.includes(h as never)) &&
-        s.control !== p && spaceHomes(def).includes(s.control);
     // Rule 17.5: "Fortresses may be constructed in any controlled, unfortified
     // home space ... that is not occupied by enemy units or an existing
-    // fortress marker (and is not in unrest)."  `enemyOwners` counts only
-    // powers at war, exactly like the recruitment check above.
-    if (def.kind !== "open" || s.fortress || ((!minorFortress && s.control !== p) || (minorFortress && s.control !== spaceHomes(def).find((h) => !isPower(h) && h !== "independent"))) ||
-        s.unrest || spaceHasEnemyLand(G, p, args.space) || (!minorFortress && !spaceHomes(def).includes(p))) {
+    // fortress marker (and is not in unrest)."  Rule 24.3's active-minor list
+    // does not include fortress construction, so an allied minor's home space
+    // is not a legal target even when the ally controls it.  `enemyOwners`
+    // counts only powers at war, exactly like the recruitment check above.
+    if (def.kind !== "open" || s.fortress || s.control !== p ||
+        s.unrest || spaceHasEnemyLand(G, p, args.space) || !spaceHomes(def).includes(p)) {
         return INVALID_MOVE;
     }
     if (!spend(G, p, 2, "buildFortress")) {
