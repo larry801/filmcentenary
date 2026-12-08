@@ -117,6 +117,40 @@ without a DOM in `components/map-geometry.test.ts`:
   neighbouring marker's counter, and more names are revealed as the player zooms
   in.
 
+### Reading a space
+
+Hovering a space — on the sheet or on the 3D table — opens one card
+(`components/StackPopover.tsx`, the same element both presentations mount), and
+it is the space's whole record rather than a count of its counters:
+
+| Line | Source |
+| --- | --- |
+| name, space type, key class | `SPACES[id]`, `effectiveKeyType` |
+| control, wartime occupation, influence / diplomacy / ally | `G.spaces[id]`, `controlLabel` |
+| fort, pacification, rebellion | `G.spaces[id]` |
+| trench posture or trench line | `state.trench?.status`, `state.trenchLine` |
+| flashpoint theatre | `spaceFlashpointNames` |
+| ports | `SPACES[id].ports` (the anchors the board prints) |
+| adjacent spaces (six, then a count) | `neighboursOf` |
+| the seat's supply line | `hasLoc` (5.6); omitted for a spectator |
+| every counter group, by power, kind and step | `spaceFacts` |
+
+`spaceFacts.ts#spaceFacts` is the one source for the units line: it groups the
+space's whole stack, including the minor powers', rebels', US and Italian
+counters that `stackSummary` leaves to the SVG's colours, so the total a reader
+sees always matches the counters under the pointer. `majorGroups` is exactly
+`stackSummary`, which the printed tokens paint; both share `isOneStep` so
+"reduced" means the same thing in each.
+
+The card never takes focus when it is opened by hover — the pointer crossing the
+board would otherwise steal focus from whatever the player is typing in — and a
+press on the board clears it, so it cannot hang over the space a player is about
+to act on. A finger has no hover, so the map's **i** button
+(`ie-map-space-info`, in the map's own controls) opens the same card for the
+selected space; the `+N` counter still opens it too. The map's one-line hint
+(`mapHint`) is printed at the foot of the card, and `heading` names what a click
+would do when the space is one of the current legal targets.
+
 ### Acting on a space from the map
 
 A space's action rows are reachable without opening the Orders drawer. The

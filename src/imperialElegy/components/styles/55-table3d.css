@@ -75,26 +75,21 @@
   font-size: var(--ie-font-xs);
 }
 
-/* Hovering a space names it: the printed names are on the sheet, but they are
-   too small to read at fit zoom and the counter sits on top of them. */
+/* Hovering a space names it and reports what it holds: the printed names are
+   on the sheet, but they are too small to read at fit zoom, the counter sits on
+   top of them, and "单位: N" alone was the whole tooltip (reported as "只显示有
+   几个单位").  The card itself is the shared `StackPopover`, so it wears the
+   paper chrome and its own scroll; this frame only positions it. */
 .ie-table-3d-hover {
   position: absolute;
   z-index: 7;
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  max-width: 220px;
-  padding: 4px 8px;
-  border: 1px solid var(--ie-rule-strong);
-  border-radius: var(--ie-radius-sm);
-  background: var(--ie-panel);
-  color: var(--ie-on-dark);
-  font-size: var(--ie-font-xs);
+  max-width: min(320px, calc(100vw - 24px));
   pointer-events: none;
 }
 
-.ie-table-3d-hover-name { font-weight: 600; }
-.ie-table-3d-hover-meta { color: var(--ie-on-dark-muted); }
+.ie-table-3d-hover .ie-stack-popover { min-width: 220px; }
 
 /* The "+N" counter the sheet prints at the corner of a big stack. */
 .ie-table-3d-more {

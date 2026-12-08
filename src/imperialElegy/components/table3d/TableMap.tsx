@@ -25,6 +25,7 @@ import {LONG_PRESS_MS, THEATRES, theatreById, theatreOf} from "../map-geometry";
 import {StackPopover} from "../StackPopover";
 import {auFormedForState} from "../seatNames";
 import {stackSummary} from "../stackSummary";
+import {spaceFacts} from "../spaceFacts";
 import {POWER_KEYS, bi} from "../boardHelpers";
 import {Icon} from "../Icon";
 import {useCoarsePointer} from "../useCoarsePointer";
@@ -76,6 +77,10 @@ export interface TableMapProps {
    * instead, so both presentations open the same list.
    */
   onContextRequest?: (id: SpaceId, point: {clientX: number; clientY: number}) => void;
+  /** The seat reading the table: adds its supply line to the hover card. */
+  viewer?: Power | null;
+  /** The board's own one-line hint ("click to select"), printed on the card. */
+  mapHint?: string | null;
 }
 
 const PAPER: BoardBox = {
@@ -179,7 +184,7 @@ function statsEqual(a: TableStats, b: TableStats): boolean {
 export const TableMap = ({
   G, selected, onSelect, targets, locale, t, focusedTarget = null, onFocusTarget,
   frame = null, focus = null, homeCapital = null, section = null, art, onUnavailable,
-  onContextRequest = undefined,
+  onContextRequest = undefined, viewer = null, mapHint = null,
 }: TableMapProps) => {
   const holder = React.useRef<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -613,9 +618,15 @@ export const TableMap = ({
     return projected === null ? null : {x: projected.x, y: projected.y};
   }, []);
 
-  const hoveredSpace = hovered === null ? null : SPACES[hovered];
-  const hoverLabel = hoveredSpace == null ? null : spaceLabel(hoveredSpace.id, locale);
-  const hoverUnits = hovered === null ? 0 : (G.spaces[hovered]?.units.length ?? 0);
+  // Reported as "地块tooltip 内容太少 只显示有几个单位": the table's hover used to
+  // print the name and `G.spaces[id].units.length`, which counts the minor
+  // powers' counters that `stackSummary` leaves out — so the number it showed
+  // and the stack card that opened beside it could disagree.  The card is the
+  // same one the sheet opens, and both read `spaceFacts`.
+  const hoverFacts = React.useMemo(
+    () => (hovered === null ? null : spaceFacts(G, hovered)),
+    [G, hovered],
+  );
 
   const openStacks = React.useMemo(() => {
     const badges: {id: SpaceId; at: Vec2; extra: number}[] = [];
@@ -720,14 +731,32 @@ export const TableMap = ({
         >⌃</button>
       </div>
 
-      {hovered !== null && hoverAt !== null && hoverLabel !== null && (
+      {hovered !== null && hoverAt !== null && hoverFacts !== null && (
+        // The same card the sheet opens: one vocabulary whichever presentation
+        // the reader is on.  It never takes focus (the pointer is over the
+        // table, not on a control) and it ignores the pointer, or it would
+        // swallow the drag that orbits.
         <div
           className="ie-table-3d-hover"
           data-testid="ie-table-3d-hover"
           style={{left: hoverAt.x + 14, top: hoverAt.y + 14}}
         >
-          <span className="ie-table-3d-hover-name">{hoverLabel}</span>
-          <span className="ie-table-3d-hover-meta">{t.units}: {hoverUnits}</span>
+          <StackPopover
+            entries={hoverFacts.majorGroups}
+            locale={locale}
+            auFormed={auFormedForState(G)}
+            open
+            G={G}
+            space={hovered}
+            viewer={viewer}
+            mapHint={mapHint}
+            canAct={onContextRequest !== undefined}
+            focusOnOpen={false}
+            onClose={() => { setHovered(null); setHoverAt(null); }}
+            // The same per-space address the sheet uses, so one card at a time
+            // answers a selector and the card's own rows are reachable.
+            testId={`ie-stack-popover-${hovered}`}
+          />
         </div>
       )}
 

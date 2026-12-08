@@ -113,6 +113,69 @@ test("the space card's Actions button opens the same popover", async ({page}) =>
     await expect(popover(page)).toHaveCount(0);
 });
 
+/**
+ * The hover card.
+ *
+ * Reported as "地块tooltip 内容太少 只显示有几个单位": hovering a space used
+ * to say who it was and nothing else, and only a stack of more than three
+ * counters opened a card at all.  The card now names the space, its control and
+ * key class, and lists its counters, and a touch reader can open it for the
+ * selected space with the map's "i" button.
+ */
+// The card is addressed by the space it describes (`ie-stack-popover-<id>`),
+// so one at a time is on the board and a stale one cannot answer a selector.
+const tooltip = (page: Page) => page.locator('.ie-stack-popover[data-kind="space"]');
+
+/** Hover Berlin until the card names it (the panel re-frames after measuring). */
+const hoverBerlin = async (page: Page) => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const berlin = await markerPoint(page, "berlin");
+        await page.mouse.move(berlin.x, berlin.y);
+        try {
+            await expect(tooltip(page)).toBeVisible({timeout: 2000});
+            await expect(tooltip(page)).toContainText(/柏林|Berlin/);
+            return;
+        } catch (error) {
+            if (attempt === 4) throw error;
+        }
+    }
+};
+
+test("hovering a space opens a card with its control, key type and units", async ({page}) => {
+    await page.goto("/localIE");
+    await hoverBerlin(page);
+
+    // The card is the space's record, not a counter of counters: the control
+    // line and the unit section are both there, and the units section names
+    // the space rather than only a number.
+    await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-control$/)).toBeVisible();
+    await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-units$/)).toContainText(/单位|Units/);
+    await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-type$/)).toContainText(/首都|Capital/);
+    // A spectating-free hotseat always knows the seat, so the supply line shows.
+    await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-supply$/)).toBeVisible();
+
+    // Moving the pointer off the board closes it.
+    await page.mouse.move(4, 4);
+    await expect(tooltip(page)).toHaveCount(0);
+});
+
+test("the map's info button opens the card for the selected space", async ({page}) => {
+    await page.goto("/localIE");
+    await selectBerlin(page);
+
+    const button = page.getByTestId("ie-map-space-info");
+    await expect(button).toBeVisible();
+    await button.click();
+    await expect(tooltip(page)).toBeVisible();
+    await expect(tooltip(page)).toContainText(/柏林|Berlin/);
+    await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-control$/)).toBeVisible();
+
+    // The card's own close button dismisses it, and the button reads closed.
+    await tooltip(page).getByRole("button", {name: /关闭|Close/}).click();
+    await expect(tooltip(page)).toHaveCount(0);
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+});
+
 test.describe("on a phone", () => {
     test.use({isMobile: true, hasTouch: true, viewport: {width: 390, height: 844}});
 

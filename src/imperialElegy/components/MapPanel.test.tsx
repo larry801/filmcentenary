@@ -308,6 +308,26 @@ test("the sheet is the default presentation and offers the 3D table", () => {
   expect(html).not.toContain('data-testid="ie-table-art-felt"');
 });
 
+// The map's stubbed `IEMap` in this suite drops its props, so the hover card
+// itself is covered by `StackPopover.test.tsx` and the e2e specs; here the
+// panel's contract is that the seat and the hint reach the map at all.
+test("the map is given the seat and the board's hint, for the space tooltip", () => {
+  const mapped = jest.requireMock("./map") as {IEMap: (props: any) => React.JSX.Element};
+  const seen: any[] = [];
+  const original = mapped.IEMap;
+  mapped.IEMap = (props: any) => {
+    seen.push(props);
+    return original(props);
+  };
+  try {
+    renderToStaticMarkup(<MapPanel {...props({viewer: "GE", mapHint: "点击空间"})}/>);
+  } finally {
+    mapped.IEMap = original;
+  }
+  expect(seen.at(-1)?.viewer).toBe("GE");
+  expect(seen.at(-1)?.mapHint).toBe("点击空间");
+});
+
 test("the 3D presentation swaps the map and offers the two materials", () => {
   const html = renderToStaticMarkup(
     <MapPanel {...props({view: "table", art: "felt"})} />,

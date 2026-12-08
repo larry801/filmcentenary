@@ -5268,3 +5268,43 @@ Coverage: `components/SeatStrip.test.tsx` (labels and the no-`onGo` notice),
 France and has no jump button), `components/mobileDock.test.tsx` (labelled
 peek, generic fallback) and `components/mobileDecision.test.tsx` (the hand
 peek's labelled line).
+
+## The space tooltip reports the space, not only its unit count (2026-12-09)
+
+Reported as "帝国挽歌 地块tooltip 内容太少 只显示有几个单位".  The 3D table's
+hover printed `柏林 / 单位: 3` and the sheet printed nothing unless a stack
+overflowed the three painted counters, so every question about a space —
+who held it, what kind of key it was, whether it was fortified, in supply, and
+which powers' counters made up the stack — cost a trip to the Orders drawer.
+
+- **One card, both presentations.** `components/StackPopover.tsx` renders the
+  space's record when given `G` and `space`, and keeps its `entries`-only stack
+  list (the `+N` marker's original card) otherwise.  `map.tsx` and
+  `table3d/TableMap.tsx` mount that one element, so the wording cannot drift.
+- **What it prints.** Name and space type; key class (`effectiveKeyType`):
+  control and wartime occupation; influence / diplomacy / ally; fort,
+  pacification and rebellion; trench posture or trench line; flashpoint
+  theatre; ports; adjacent spaces (six, then a count); the seat's supply line
+  (`hasLoc`, 5.6) when a seat is reading; and every counter group.
+- **New `components/spaceFacts.ts`.** `spaceFacts(G, space)` groups the whole
+  stack — minor powers, rebels, US and Italy included — which is what the
+  table's old `G.spaces[id].units.length` was counting while the card beside it
+  listed the majors only; the two numbers could disagree.  `majorGroups` is
+  `stackSummary` itself, and `isOneStep` is now exported from `stackSummary.ts`
+  so both callers read "reduced" the same way (an EC with one step is full).
+- **Entry and dismissal.** A mouse or pen hovers; the card follows the
+  pointer and closes on leaving the board.  A finger has no hover, so the map's
+  own **i** button (`ie-map-space-info`) opens it for the selected space, and a
+  press on the board clears a hover card so it never hangs over the space being
+  acted on.  A hover-opened card never takes focus (`focusOnOpen`).
+- **Locale.** The card's labels come from `bi(locale)` rather than `ieT()`:
+  `ieT()` follows the *document* locale, and an English card in a zh_CN
+  document rendered half Chinese.  `controlLabel` is fed a `seats` table from
+  the card's own locale for the same reason.
+
+Coverage: `components/spaceFacts.test.ts` (grouping, ordering, major-only
+tokens, stale ids, the shared reduced rule), `components/StackPopover.test.tsx`
+(every line, both languages, the legacy stack list, the closed state),
+`components/MapPanel.test.tsx` (the seat and hint reach the map),
+`e2e/ie-map-actions.spec.ts` (hover on the sheet, the **i** button) and
+`e2e/table3d.spec.ts` (the table's hover card).

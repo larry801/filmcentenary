@@ -539,3 +539,23 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 
 /* RU's pale fill needs the printed grey edge on the atlas paper (§4.3). */
 .ie-unit-token.ie-power-pip-ru > polygon, .ie-unit-token.ie-power-pip-ru > rect, .ie-unit-token.ie-power-pip-ru > circle { stroke: var(--ie-power-ru-edge); }
+
+/* The space card's own entry, in the legend bar: a finger has no hover, and the
+   vertical controls sit under the Orders panel on a desktop. */
+.ie-map-legend-info {
+  flex: 0 0 auto;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel);
+  color: var(--ie-on-dark);
+  font-size: var(--ie-font-xs);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ie-map-legend-info:hover,
+.ie-map-legend-info[aria-expanded="true"] { background: var(--ie-panel-3); border-color: var(--ie-brass-deep); }
