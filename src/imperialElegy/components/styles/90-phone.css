@@ -663,6 +663,64 @@
   .ie-map-hud-exit-label { display: none; }
 }
 
+/* Full screen is the one mode where the viewport height is the board's, so the
+   shell is always the grid of exactly one row — whatever the viewport.  Two
+   cascade overrides that were written for the *chrome* layout (and so stayed
+   off a full-screen surface) are put back here, in this last-imported file, so
+   they win over the media queries below and in `30-panels.css` by source order
+   as well as by specificity.
+
+   1. A short desktop (height < 700 px) turns `.ie-board` into a scrolling
+      `display: block` with `height: auto`, so `.ie-table` — a grid child — lost
+      its height and sized to its content: the map sat in the upper half of the
+      viewport with the rest of the window empty.  Full screen has no header
+      row to scroll to, so it keeps the grid.
+   2. A phone (`max-width: 767px`) turns `.ie-table` into a column flex.  With
+      the strip gone, the board has one row and it went to the map; the phone's
+      bottom dock (`ie-mobile-dock`, the only route to Orders / Hand / Mat)
+      grew below the fold — off screen, and outside the dock's own sheet
+      rules.  The grid keeps the dock in the single row under the map. */
+
+@media (max-height: 699px) and (min-width: 768px) {
+  body.ie-map-fullscreen .ie-board {
+    height: 100dvh;
+    min-height: 0;
+    display: grid;
+    overflow: clip;
+  }
+}
+
+@media (max-width: 767px) {
+  body.ie-map-fullscreen .ie-table {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "map" "hand";
+    gap: 0;
+  }
+
+  /* The dock is the table's `hand` row in the mode: its peek bar stays at the
+     bottom edge (plus the home indicator), and an opened sheet may take the
+     viewport above it.  The phone sheets are written for a table row that was
+     `1fr` and capped in `dvh`; with the map now flexing around them they cap
+     at the board's own height, and their `dvh` cap stops counting the site
+     app bar that full screen hides — 44dvh of 844 px is 371 px, not 350. */
+  body.ie-map-fullscreen .ie-mobile-dock {
+    grid-area: hand;
+    flex: 0 0 auto;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  body.ie-map-fullscreen .ie-mobile-dock[data-open="true"],
+  body.ie-map-fullscreen .ie-mobile-dock[data-decision="true"][data-open="true"] {
+    max-height: 100%;
+  }
+
+  body.ie-map-fullscreen .ie-mobile-dock[data-open="true"][data-expanded="true"] {
+    height: min(calc(100dvh - 120px), calc(100% - 120px));
+  }
+}
+
 /* The selected-space card is a hint on a phone, not a toolbar: the dock owns
    the Orders entry, so the card stays one compact line and drops the drawer
    button (which `MapPanel` never renders at this width) and the texture of the

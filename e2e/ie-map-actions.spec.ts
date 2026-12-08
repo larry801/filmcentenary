@@ -284,6 +284,32 @@ test.describe("the map's framing menu", () => {
         await expect(page.getByTestId("ie-track-strip")).toBeVisible();
     });
 
+    test.describe("on a short laptop screen", () => {
+        // 1000x690 is a 13" laptop at 125 % scaling: under the board's
+        // `max-height: 699px` breakpoint, which lays the chrome layout out as a
+        // scrolling `display: block`.  The full-screen mode must still own the
+        // whole viewport, not the upper half of it.
+        test.use({viewport: {width: 1000, height: 690}});
+
+        test("the map fills the height, with no empty half below it", async ({page}) => {
+            await page.goto("/localIE");
+            await page.getByTestId("ie-map-fullscreen").click();
+            await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
+
+            const table = (await page.locator(".ie-table").boundingBox())!;
+            const region = (await page.locator(".ie-map-region").boundingBox())!;
+            const stage = (await page.getByTestId("ie-map").filter({visible: true}).first().boundingBox())!;
+            expect(table.height).toBeGreaterThan(690 - 2);
+            expect(region.height).toBeGreaterThan(690 - 2);
+            // The board does not scroll: everything was laid out where it is.
+            expect(await page.evaluate(() => document.documentElement.scrollHeight))
+                .toBeLessThanOrEqual(690);
+            // And the map itself reaches the bottom edge (the legend is the one
+            // strip under it), rather than stopping halfway down.
+            expect(stage.y + stage.height).toBeGreaterThan(690 - 60);
+        });
+    });
+
     test("the strip's round button enters the mode too", async ({page}) => {
         await page.goto("/localIE");
         await page.getByTestId("ie-map-fullscreen-toggle").click();
