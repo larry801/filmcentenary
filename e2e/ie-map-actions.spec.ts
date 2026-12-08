@@ -122,7 +122,9 @@ test("the space card's Actions button opens the same popover", async ({page}) =>
  * key class, and lists its counters, and a touch reader can open it for the
  * selected space with the map's "i" button.
  */
-const tooltip = (page: Page) => page.getByTestId("ie-space-tooltip");
+// The card is addressed by the space it describes (`ie-stack-popover-<id>`),
+// so one at a time is on the board and a stale one cannot answer a selector.
+const tooltip = (page: Page) => page.locator('.ie-stack-popover[data-kind="space"]');
 
 /** Hover Berlin until the card names it (the panel re-frames after measuring). */
 const hoverBerlin = async (page: Page) => {
@@ -146,11 +148,11 @@ test("hovering a space opens a card with its control, key type and units", async
     // The card is the space's record, not a counter of counters: the control
     // line and the unit section are both there, and the units section names
     // the space rather than only a number.
-    await expect(tooltip(page).getByTestId(/ie-space-tooltip-control$/)).toBeVisible();
-    await expect(tooltip(page).getByTestId(/ie-space-tooltip-units$/)).toContainText(/单位|Units/);
-    await expect(tooltip(page).getByTestId(/ie-space-tooltip-type$/)).toContainText(/首都|Capital/);
+    await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-control$/)).toBeVisible();
+    await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-units$/)).toContainText(/单位|Units/);
+    await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-type$/)).toContainText(/首都|Capital/);
     // A spectating-free hotseat always knows the seat, so the supply line shows.
-    await expect(tooltip(page).getByTestId(/ie-space-tooltip-supply$/)).toBeVisible();
+    await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-supply$/)).toBeVisible();
 
     // Moving the pointer off the board closes it.
     await page.mouse.move(4, 4);
@@ -166,7 +168,7 @@ test("the map's info button opens the card for the selected space", async ({page
     await button.click();
     await expect(tooltip(page)).toBeVisible();
     await expect(tooltip(page)).toContainText(/柏林|Berlin/);
-    await expect(tooltip(page).getByTestId(/ie-space-tooltip-control$/)).toBeVisible();
+    await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-control$/)).toBeVisible();
 
     // The card's own close button dismisses it, and the button reads closed.
     await tooltip(page).getByRole("button", {name: /关闭|Close/}).click();

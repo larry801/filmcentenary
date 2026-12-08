@@ -753,7 +753,9 @@ export const TableMap = ({
             canAct={onContextRequest !== undefined}
             focusOnOpen={false}
             onClose={() => { setHovered(null); setHoverAt(null); }}
-            testId="ie-space-tooltip"
+            // The same per-space address the sheet uses, so one card at a time
+            // answers a selector and the card's own rows are reachable.
+            testId={`ie-stack-popover-${hovered}`}
           />
         </div>
       )}

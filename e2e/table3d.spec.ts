@@ -97,10 +97,10 @@ test("hovering the table shows the space card, not just a unit count", async ({p
 
     // The card names the space and its control, and lists a units section —
     // never only "单位: N".
-    const card = hover.getByTestId("ie-space-tooltip");
-    await expect(card).toHaveAttribute("data-kind", "space");
-    await expect(card.getByTestId(/ie-space-tooltip-control$/)).toBeVisible();
-    await expect(card.getByTestId(/ie-space-tooltip-units$/)).toContainText(/单位|Units/);
+    const card = hover.locator('.ie-stack-popover[data-kind="space"]');
+    await expect(card).toHaveCount(1);
+    await expect(card.getByTestId(/ie-stack-popover-[a-z-]+-control$/)).toBeVisible();
+    await expect(card.getByTestId(/ie-stack-popover-[a-z-]+-units$/)).toContainText(/单位|Units/);
 });
 
 test("switching back to the sheet keeps the selection", async ({page}) => {

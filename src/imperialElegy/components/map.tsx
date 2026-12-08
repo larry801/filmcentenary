@@ -272,6 +272,26 @@ export const mapPropsEqual = (prev: IEMapProps, next: IEMapProps): boolean =>
   prev.mapHint === next.mapHint;
 
 /**
+ * Where the map's usable right edge is, in client pixels.
+ *
+ * The map's column runs under the Orders panel, and the SVG's own box does not
+ * know it: a card hung off a space in eastern Europe came out *behind* the
+ * drawer, with its close button unreachable.  The nearest ancestor that hides
+ * overflow is the honest boundary, so probe the top edge of the map and take
+ * the first x whose topmost element is no longer inside the SVG.
+ */
+const coveredRight = (svg: SVGSVGElement, rect: DOMRect): number => {
+  if (typeof document === "undefined" || typeof document.elementFromPoint !== "function") return rect.right;
+  const owner = svg.closest(".ie-map-wrap, .ie-map-stage, .ie-map-region") ?? svg;
+  const y = rect.top + 24;
+  for (let x = Math.round(rect.right); x > rect.left + 64; x -= 16) {
+    const hit = document.elementFromPoint(x, y);
+    if (hit === null || owner.contains(hit)) return x;
+  }
+  return rect.left + 64;
+};
+
+/**
  * The printed board, drawn as vectors.
  *
  * The terrain comes from `data/map-background.json` — the printed coastlines
@@ -327,10 +347,22 @@ export const IEMap = React.memo(
      * against the state value there answered about an older hover.
      */
     const hoverSpaceRef = React.useRef<SpaceId | null>(null);
+    /**
+     * Set while a card the reader dismissed stays dismissed.
+     *
+     * Unmounting the card under the pointer lets whatever is beneath it fire a
+     * fresh `pointerenter` — sometimes on a *different* space, since the card
+     * itself was covering one.  The next card waits for real pointer movement,
+     * not for another enter, so a dismissal is never undone by its own close.
+     */
+    const dismissedRef = React.useRef(false);
+    const dismissPointRef = React.useRef<{x: number; y: number} | null>(null);
     const [hoverAt, setHoverAt] = React.useState<{left: number; top: number} | null>(null);
     const [infoOpen, setInfoOpen] = React.useState(false);
     const [popoverAt, setPopoverAt] = React.useState<{left: number; top: number} | null>(null);
     const pointerInside = React.useRef(false);
+    /** The pointer's last client point, so a dismissal can anchor to it. */
+    const lastPointRef = React.useRef<{x: number; y: number} | null>(null);
 
     const unitIndex = React.useMemo(() => {
       const index = new Map<SpaceId, StackEntry[]>();
@@ -375,13 +407,31 @@ export const IEMap = React.memo(
       };
     }, [view, board]);
 
-    const openStackAt = React.useCallback((id: SpaceId) => {
-      const space = SPACES[id];
-      const point = space ? screenPoint(space.x, space.y) : null;
-      setHovered(id);
-      setStackOpen(true);
-      setInfoOpen(false);
-      if (point) setPopoverAt({left: point.left + 16, top: point.top + 16});
+    /**
+     * Where to hang the card so it stays on the board.
+     *
+     * The wrapper clips (`overflow: hidden`), so a card that ran past an edge
+     * lost its last rows — including its close button.  The card is flipped to
+     * the marker's left when the right side has no room, and pulled back up
+     * off the bottom edge.  The box is the SVG's, which is the card's real
+     * container: the legend bar below it is not card space.
+     */
+    const CARD_WIDTH = 320;
+    const CARD_HEIGHT = 300;
+    const cardPoint = React.useCallback((x: number, y: number): {left: number; top: number} | null => {
+      const point = screenPoint(x, y);
+      const svg = svgRef.current;
+      if (!point || !svg) return point ? {left: point.left + 16, top: point.top + 16} : null;
+      const rect = svg.getBoundingClientRect();
+      // `point` is measured from the card's containing block, the SVG element,
+      // while the covered region is in client pixels; the difference is the
+      // letterbox offset of the fitted viewBox.
+      const room = Math.max(CARD_WIDTH + 16, coveredRight(svg, rect) - rect.left);
+      const left = point.left + 16 + CARD_WIDTH <= room
+        ? point.left + 16
+        : Math.max(8, Math.min(point.left - 16 - CARD_WIDTH, room - CARD_WIDTH));
+      const top = Math.min(point.top + 16, Math.max(8, rect.height - CARD_HEIGHT));
+      return {left: Math.max(8, left), top};
     }, [screenPoint]);
 
     /**
@@ -392,23 +442,28 @@ export const IEMap = React.memo(
      */
     const hoverSpaceAt = React.useCallback((id: SpaceId) => {
       setHovered(id);
+      if (dismissedRef.current) return;
       hoverSpaceRef.current = id;
       setHoverSpace(id);
       const space = SPACES[id];
-      const point = space ? screenPoint(space.x, space.y) : null;
-      setHoverAt(point ? {left: point.left + 16, top: point.top + 16} : null);
-    }, [screenPoint]);
+      setHoverAt(space ? cardPoint(space.x, space.y) : null);
+    }, [cardPoint]);
+
+    const openStackAt = React.useCallback((id: SpaceId) => {
+      const space = SPACES[id];
+      setHovered(id);
+      setStackOpen(true);
+      setInfoOpen(false);
+      const point = space ? cardPoint(space.x, space.y) : null;
+      if (point) setPopoverAt(point);
+    }, [cardPoint]);
 
     /** The card target for a space: the `+N` marker's point wins, then the hover's. */
     const cardAnchor = stackPopoverFor !== null
       ? popoverAt ?? hoverAt
       : hoverSpace !== null
         ? hoverAt
-        : (selected !== null && infoOpen ? (() => {
-          const space = SPACES[selected];
-          const point = space ? screenPoint(space.x, space.y) : null;
-          return point ? {left: point.left + 16, top: point.top + 16} : null;
-        })() : null);
+        : (selected !== null && infoOpen ? cardPoint(SPACES[selected].x, SPACES[selected].y) : null);
 
     /** Apply a framing request against a measured viewport. */
     const applyFrame = React.useCallback((request: MapFrameRequest, viewport: {width: number; height: number}) => {
@@ -628,6 +683,15 @@ export const IEMap = React.memo(
     };
 
     const onPointerMove = (event: React.PointerEvent) => {
+      lastPointRef.current = {x: event.clientX, y: event.clientY};
+      // Real travel is what ends a dismissal: the pointer must go somewhere
+      // new before another card may open.
+      const dismissedAt = dismissPointRef.current;
+      if (dismissedAt !== null &&
+        Math.abs(event.clientX - dismissedAt.x) + Math.abs(event.clientY - dismissedAt.y) >= DRAG_THRESHOLD_PX) {
+        dismissedRef.current = false;
+        dismissPointRef.current = null;
+      }
       const previous = pointers.current.get(event.pointerId);
       // Any real travel (or a second finger) turns the press into a pan: the
       // long-press must stand down before it fires.
@@ -894,6 +958,8 @@ export const IEMap = React.memo(
           // Leaving the board closes a hover-opened stack and the hover card;
           // Escape closes a pinned one (the popover owns that listener).
           pointerInside.current = false;
+          dismissedRef.current = false;
+          dismissPointRef.current = null;
           setHovered(null);
           hoverSpaceRef.current = null;
           setHoverSpace(null);
@@ -923,20 +989,6 @@ export const IEMap = React.memo(
               data-testid="ie-map-focus-selected"
               onClick={() => setView(centreOn({x: SPACES[selected].x, y: SPACES[selected].y}, Math.max(view.k, 2.6), board))}
             ><Icon name="crosshair" size={16}/></button>
-          )}
-          {/* A finger, or a keyboard reader, has no hover: this opens the same
-              card the mouse gets for the selected space. */}
-          {selected && (
-            <button
-              aria-label={bi(locale, "About this space", "该地块详情")}
-              title={bi(locale, "About this space", "该地块详情")}
-              data-testid="ie-map-space-info"
-              aria-expanded={infoOpen}
-              onClick={() => {
-                setInfoOpen((open) => !open);
-                setStackOpen(false);
-              }}
-            >i</button>
           )}
         </div>
         <svg
@@ -1273,6 +1325,8 @@ export const IEMap = React.memo(
               canAct={onContextRequest !== undefined}
               focusOnOpen={cardPressed}
               onClose={() => {
+                dismissedRef.current = true;
+                dismissPointRef.current = lastPointRef.current;
                 setStackOpen(false);
                 setInfoOpen(false);
                 hoverSpaceRef.current = null;
@@ -1284,6 +1338,24 @@ export const IEMap = React.memo(
           </div>
         )}
         <div className="ie-map-legend">
+          {/* A finger, or a keyboard reader, has no hover.  The entry lives here
+              rather than in the vertical controls: those are anchored inside the
+              map, and the Orders panel overlaps them on a desktop, so the button
+              was there but covered. */}
+          {selected && (
+            <button
+              type="button"
+              className="ie-map-legend-info"
+              aria-label={bi(locale, "About this space", "该地块详情")}
+              title={bi(locale, "About this space", "该地块详情")}
+              data-testid="ie-map-space-info"
+              aria-expanded={infoOpen}
+              onClick={() => {
+                setInfoOpen((open) => !open);
+                setStackOpen(false);
+              }}
+            >{bi(locale, "i", "ⓘ")}</button>
+          )}
           <span data-testid="ie-map-help">{mapHelp(locale, touchHelp)}</span>
           {(["GE", "UK", "FR", "AU", "RU", "OT"] as Power[]).map((p) => (
             <span key={p}><i className={`ie-map-legend-dot ie-map-legend-dot-${p.toLowerCase()}`}/>{seatPowerName(t, p, locale, auFormedForState(G))}</span>
