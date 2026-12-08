@@ -42,17 +42,43 @@ const markerPoint = async (page: Page, id: string): Promise<{x: number; y: numbe
     return point;
 };
 
+/**
+ * Click Berlin until the card names it.
+ *
+ * The panel frames the map after its first measurement, so a marker read a
+ * moment earlier can move out from under the click.  Re-reading the point and
+ * retrying is the honest wait; a single click flaked one run in three.
+ */
 const selectBerlin = async (page: Page) => {
-    const berlin = await markerPoint(page, "berlin");
-    await page.mouse.click(berlin.x, berlin.y);
-    await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const berlin = await markerPoint(page, "berlin");
+        await page.mouse.click(berlin.x, berlin.y);
+        try {
+            await expect(cardTitle(page)).toHaveText(/柏林|Berlin/, {timeout: 2000});
+            return;
+        } catch (error) {
+            if (attempt === 4) throw error;
+        }
+    }
+};
+
+/** Right-click Berlin until its popover opens (the same re-frame race). */
+const openBerlinPopover = async (page: Page) => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const berlin = await markerPoint(page, "berlin");
+        await page.mouse.click(berlin.x, berlin.y, {button: "right"});
+        try {
+            await expect(popover(page)).toBeVisible({timeout: 2000});
+            return;
+        } catch (error) {
+            if (attempt === 4) throw error;
+        }
+    }
 };
 
 test("right-clicking a space opens its actions and Escape closes them", async ({page}) => {
     await page.goto("/localIE");
-    const berlin = await markerPoint(page, "berlin");
-    await page.mouse.click(berlin.x, berlin.y, {button: "right"});
-    await expect(popover(page)).toBeVisible();
+    await openBerlinPopover(page);
     // The title names the space the popover is about, never the card beneath.
     await expect(popoverTitle(page)).toHaveText(/柏林|Berlin/);
 
@@ -66,9 +92,7 @@ test("an outside press closes the popover", async ({page}) => {
     // A right-click opens the card but deliberately does not select, so select
     // first — the space card only carries a title for a selected space.
     await selectBerlin(page);
-    const berlin = await markerPoint(page, "berlin");
-    await page.mouse.click(berlin.x, berlin.y, {button: "right"});
-    await expect(popover(page)).toBeVisible();
+    await openBerlinPopover(page);
 
     // The space card is outside the card and is not its opener.
     await cardTitle(page).click();
@@ -164,15 +188,22 @@ test.describe("on a phone", () => {
  * 视图 popover.  The bar itself is the part that must not overflow, at either
  * width, and the full-screen mode is entered from it and from the strip.
  */
-/** The framing bar's own children and whether the row overflows its box. */
+/**
+ * The framing bar's own children, its overflow, and how far the last one
+ * reaches — the row is absolutely positioned, so "fits" means its right edge,
+ * not a scroll width that a chip's 2 px hit-area pseudo-element also counts.
+ */
 const barControls = async (page: Page) => page.evaluate(() => {
     const bar = document.querySelector('[data-testid="ie-map-views"]');
     if (bar === null) return null;
+    const children = [...bar.querySelectorAll(":scope > button, :scope > a, :scope > select")];
+    const stage = document.querySelector(".ie-map-stage");
     return {
-        controls: [...bar.querySelectorAll(":scope > button, :scope > a, :scope > select")]
-            .map((node) => node.getAttribute("data-testid") ?? node.tagName.toLowerCase()),
+        controls: children.map((node) => node.getAttribute("data-testid") ?? node.tagName.toLowerCase()),
         scrollWidth: bar.scrollWidth,
         clientWidth: bar.clientWidth,
+        lastRight: Math.max(...children.map((node) => node.getBoundingClientRect().right)),
+        stageRight: stage === null ? null : stage.getBoundingClientRect().right,
     };
 });
 
@@ -183,7 +214,7 @@ test.describe("the map's framing menu", () => {
         const bar = await barControls(page);
         expect(bar).not.toBeNull();
         expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen"]);
-        expect(bar!.scrollWidth).toBeLessThanOrEqual(bar!.clientWidth);
+        expect(bar!.lastRight).toBeLessThanOrEqual(bar!.stageRight!);
 
         // Closed (and hidden) until asked for, then every old control is there.
         const panel = page.getByTestId("ie-map-menu-panel");
@@ -268,12 +299,18 @@ test.describe("the framing menu and full screen on a phone", () => {
 
     test("three controls fit the row and the menu opens as a sheet", async ({page}) => {
         await page.goto("/localIE");
+        // The board mounts its map after its first measurement, so wait for the
+        // bar before reading it (the desktop case does the same).
+        await expect(page.getByTestId("ie-map-views")).toBeVisible();
         const bar = await barControls(page);
         expect(bar).not.toBeNull();
         expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen"]);
-        // The row must not overflow at 390 px, which is what the old chip row
-        // relied on `display: none` to achieve.
-        expect(bar!.scrollWidth).toBeLessThanOrEqual(bar!.clientWidth);
+        // The row must not run past the map at 390 px, which is what the old
+        // chip row relied on `display: none` to achieve.  (The bar's own scroll
+        // width is one to two pixels over its box: each chip's hit area is a
+        // pseudo-element inset by -2 px, so it is measured, not clipped.)
+        expect(bar!.lastRight).toBeLessThanOrEqual(bar!.stageRight!);
+        expect(bar!.scrollWidth).toBeLessThanOrEqual(bar!.clientWidth + 4);
 
         await page.getByTestId("ie-map-menu").click();
         const panel = page.getByTestId("ie-map-menu-panel");

@@ -167,6 +167,24 @@ describe("full-screen map: the phone", () => {
 describe("the framing bar stays three controls", () => {
   test("the menu row and the full-screen chip are styled as bar controls", () => {
     expect(ruleFor(map, ".ie-map-menu-row")).toContainEqual({property: "display", value: "flex"});
-    expect(ruleFor(map, ".ie-map-fullscreen")).toContainEqual({property: "display", value: "inline-flex"});
+    expect(ruleFor(map, ".ie-view-fullscreen")).toContainEqual({property: "display", value: "inline-flex"});
+  });
+
+  test("no rule keys off `.ie-map-fullscreen` as an element class", () => {
+    // `.ie-map-fullscreen` is the body-class hook.  A rule like
+    // `.ie-map-fullscreen { display: inline-flex }` also matches
+    // `body.ie-map-fullscreen` and collapses the whole page to zero width — the
+    // bug this test exists to keep out.  Any rule naming the class must be
+    // qualified by `body` (or scoped under it).
+    for (const css of [shell, map, phone]) {
+      for (const rule of rules(css)) {
+        if (!rule.selector.includes("ie-map-fullscreen")) continue;
+        for (const part of rule.selector.split(",")) {
+          const selector = part.trim();
+          if (!selector.includes("ie-map-fullscreen")) continue;
+          expect(selector).toMatch(/^body\.ie-map-fullscreen\b/);
+        }
+      }
+    }
   });
 });

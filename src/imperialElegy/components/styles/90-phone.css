@@ -630,7 +630,7 @@
   /* One row, three controls: 视图 / 查找 / 全屏.  The full-screen chip drops its
      label the way the find chip does; the row still fits at 390 px because the
      theatre list and the chips that used to live here are inside the menu. */
-  .ie-map-fullscreen { padding: 0 6px; }
+  .ie-view-fullscreen { padding: 0 6px; }
   .ie-view-fullscreen .ie-view-label { display: none; }
   /* The framing menu is a full-width sheet under the 44 px bar, not a small
      popover: every section is a row of 44 px targets, and it scrolls on its

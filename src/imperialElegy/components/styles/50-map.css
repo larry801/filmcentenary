@@ -67,9 +67,12 @@
    would be clipped by the stage's `overflow: hidden` and would cover the map). */
 .ie-map-menu-toggle { display: inline-flex; align-items: center; gap: 4px; }
 
-.ie-map-fullscreen { display: inline-flex; align-items: center; gap: 5px; }
+/* The chip's own class.  It must never be `.ie-map-fullscreen`: that is the
+   body-class hook for the mode, and `body.ie-map-fullscreen` would then match
+   this rule and give the body `display: inline-flex`. */
+.ie-view-fullscreen { display: inline-flex; align-items: center; gap: 5px; }
 
-.ie-map-fullscreen .ie-icon { flex: 0 0 auto; }
+.ie-view-fullscreen .ie-icon { flex: 0 0 auto; }
 
 .ie-map-menu[hidden] { display: none; }
 
