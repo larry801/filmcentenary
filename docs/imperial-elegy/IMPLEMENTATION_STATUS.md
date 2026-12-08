@@ -39,8 +39,10 @@ sending a move the engine was waiting for:
 
 **Fix.**
 
-- `engine/botSeat.ts` (new) is the one answer to *who owes a move* and *what
-  move*, shared by the client driver, the server driver's callers and the tests.
+- `engine/botSeat.ts` (new) is the client driver's one answer to *who owes a
+  move* and *what move*, used by `components/botDriver.ts` and the tests.  (The
+  server's online-bot driver keeps its own `botSeatToAct`/`botEscapeMove` for
+  now; its tests pin that behaviour and unifying the two is a separate step.)
   `botOwedNow` keys the `end` phase on each seat's own `endDone` and gives a
   dead seat its phase-legal wrap-up instead of skipping it; `botResponseFor`
   routes open decisions through `botPendingMove` rather than taking the first

@@ -23,9 +23,12 @@
  *   2. its repeated-refusal escape could itself be refused and was then
  *      re-sent forever, with nothing on screen.
  *
- * `botOwedNow` and `botResponseFor` are the single answer, so the three callers
- * can no longer drift.  Nothing here touches `G` or needs a React tree, which
- * is also what makes the stall reproducible in a plain unit test.
+ * `botOwedNow` and `botResponseFor` are now the client driver's whole answer,
+ * which is what makes the stall reproducible in a plain unit test.  The server
+ * driver (`src/game/ieBotDriver.ts`) still keeps its own `botSeatToAct` /
+ * `botEscapeMove` pair; they are being left alone in this change because their
+ * online-bot tests pin their exact behaviour, and unifying them is a separate
+ * step.  Nothing here touches `G` or needs a React tree.
  */
 import type {Ctx} from "boardgame.io";
 import {POWERS, type ImperialElegyState, type Power} from "../types";
