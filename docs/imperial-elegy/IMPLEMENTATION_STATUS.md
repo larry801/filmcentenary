@@ -1,3 +1,49 @@
+## Added: the rest of the B (printed-rule state) invariant group (2026-12-08)
+
+Branch `test/ie-printed-invariants-b`.  `B23`–`B31` close the half of the `B`
+catalog that a single state can adjudicate without a per-rule delta table.  All
+are `cheap` (they read `G`'s containers and nothing else); every one gates as
+`error` except B31, which warns.
+
+- **B23** (`error`): `WarState.status` is one of the five rungs the engine
+  actually writes (`warAim`, `alliance`, `maneuver`, `victory`, `done`), and
+  every archived war in `G.wars` is `done` — `demobilizeWar` writes it before
+  archiving.
+- **B24** (`error`): `truceTurns` is a whole number 0..2.  The only writers are
+  `createWarState` (2), `applyVictoryOutcome` (1 white peace, else 2) and 20.7's
+  `Math.max(0, … - 1)`.
+- **B25** (`error`): `victor` is `attacker`/`defender`/null and a present
+  `victoryPrimary` is a printed `PrimaryVictoryKind`.
+- **B26** (`error`): every `treaties`/`treatyTargets` option is a printed treaty
+  option, and neither list repeats one (`canApplyTreaty` rejects a repeat before
+  `applyTreaty` appends to both).
+- **B27** (`error`): the Great War's two alliances are disjoint, inside the
+  belligerents, and never also listed neutral — the partition that A15's per-list
+  validity does not assert.
+- **B28** (`error`): `gw.combatCardsInFront` holds real combat cards, in front
+  of player powers, with boolean `faceup`, one entry per card id.
+- **B29** (`error`): 27.4's neutral-impulse order holds distinct player powers
+  with a cursor inside `0..order.length`; 27.6's exhaustion queue names a real
+  mode, a player power and a whole GW turn.
+- **B30** (`error`) / **B31** (`warn`): a rebellion's `step` is 0 or 1, it names
+  a nationality, and every listed rebel is a distinct live `rebelArmy` (B30);
+  that army still stands in the listing space (B31, a warn because no mover is
+  known to rewrite the record).
+
+`INVARIANTS.md` moves these out of "still catalogued" into the B table with
+known limits (B23 does not tie status to phase, B25 tolerates an unclassified
+victory, B27 does not claim `te ∪ ta === belligerents`, B29 does not require the
+order to be a subset of `neutrals`, B30 asserts only the one-way record claim).
+
+Local gate: `tsc --noEmit` clean; `src/…/invariants.test.ts` 104/104; a narrow
+census on campaign, war, greatWar and chaos (`IE-SIM-1`) — **no error-severity
+breaks**, the only warn the pre-existing A08 retreat overstack.  A one-off probe
+confirmed the new fields are actually reached: `victoryPrimary`/archived wars
+and `treatyTargets` appear in the thousands of observed states, `rebellion` in
+hundreds, and the GW fields (`combatCardsInFront`, `neutralImpulses`,
+`exhaustionPending`) in the Great War and chaos runs.  GitHub Actions is the
+authoritative full result for this commit.
+
 ## Added: the C (transition) and E (terminal) invariant groups, and the D determinism gate (2026-12-08)
 
 Branch `test/ie-invariant-groups-cde`.  `INVARIANTS.md` had catalogued the `C`,

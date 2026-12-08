@@ -49,9 +49,9 @@ The harness is deliberately **not** under `src/`, so `yarn test` stays fast.
   second seed must differ, so the comparison is known to be sensitive).  Every
   census and baseline entry assumes this property; a saved online match assumes
   the server and client agree.  ~2 min, own CI job.
-- `invariants.test.ts` — the A/B/C/E census over seeds × modes: the A group and
-  the E terminal checks gate (`error`), the C transition checks report as
-  `warn` until a census promotes them.
+- `invariants.test.ts` — the A/B/C/E census over seeds × modes: the A group,
+  the B printed-rule checks and the E terminal checks gate (`error`), the C
+  transition checks report as `warn` until a census promotes them.
 - `war.test.ts` — campaign with limited-war declarations.
 - `navy.test.ts` — fleet builds, sea moves and naval battles (19.1–19.9).
 - `amph.test.ts` — 19.10 amphibious assaults (unopposed and contested).
