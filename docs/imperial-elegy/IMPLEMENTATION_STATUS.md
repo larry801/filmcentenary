@@ -31,20 +31,20 @@ unreached families (and auto-victory) have fixtures in `src/…/invariants.test.
 
 - **D02** — `tools/ie-sim/views.test.ts` redacts real states from all six
   census modes (campaign, `war`, `greatWar`, `navy`, `amphibious`, `chaos`) for
-  all six seats and the spectator, sampling every 10 steps, and
-  requires no other seat's `hand`/`goals`/`goalDeck`/`gwCard` id and no hidden
-  deck or GW-discard id to appear in the state part of the view.  The public
-  exceptions are documented in the test header: `homeCards`/`selectedHomeCard`,
+  all six seats and the spectator, sampling every 10 steps, and requires no
+  other seat's `hand`/`goals`/`goalDeck`/`gwCard` id and no hidden deck or
+  GW-discard id to appear in the state part of the view.  The public exceptions
+  are documented in the test header: `homeCards`/`selectedHomeCard`,
   `revealedGoals`, `industryCard`, `cpChain`, the viewer's own settled shown
   cards, `gw.impulse.cardId`, and the shared `crisisIncitingCard` stamp.  An id
   the spectator's redacted log still names is exempt too — `privacy.ts` masks
   every card argument not played in the open, so a battle report citing the
-  combat card it was fought with is repeating something public.  (Two of those were found the hard way while
-  writing it: `chooseHomeCard` announces the choice with a public log line and
-  `DashboardPanel` renders every seat's choice on purpose; and the impulse's
-  card is played faceup, so 27.1/27.2 make it public.  Neither is a leak.)  The
-  test also asserts an owner still sees every card in its own hand, so the
-  comparison is known to be sensitive.
+  combat card it was fought with is repeating something public.  (Two of those
+  were found the hard way while writing it: `chooseHomeCard` announces the
+  choice with a public log line and `DashboardPanel` renders every seat's
+  choice on purpose; and the impulse's card is played faceup, so 27.1/27.2 make
+  it public.  Neither is a leak.)  The test also asserts an owner still sees
+  every card in its own hand, so the comparison is known to be sensitive.
 - **D03** — on the same sample, each seat's redacted view (after
   `ensureStateDefaults`) answers `eventPlayability`/`cpPlayability` for every
   card in hand, `responseCardEligibility`, `gwCardProblem` in both modes and the
