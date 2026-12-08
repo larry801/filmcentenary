@@ -100,10 +100,8 @@ describe("D02 — a view never carries another seat's private card id", () => {
               for (const id of master.powers[power].goalDeck ?? []) hidden.add(id);
               const gwCard = master.powers[power].gwCard;
               if (gwCard) hidden.add(gwCard);
-              for (const id of master.powers[power].outbreakGoalScores ?? []) {
-                const reported = (id as unknown as {goal?: string}).goal;
-                if (typeof reported === "string") hidden.add(reported);
-              }
+              // 25.5's banked goal lines name NGs that were private while held.
+              for (const line of master.powers[power].outbreakGoalScores ?? []) hidden.add(line.goal);
             }
             for (const id of master.deck ?? []) hidden.add(id);
             for (const id of master.gw?.discard ?? []) hidden.add(id);
