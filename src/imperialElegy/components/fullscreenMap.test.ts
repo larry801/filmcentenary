@@ -141,6 +141,40 @@ describe("full-screen map: the body class carries the mode", () => {
   });
 });
 
+describe("full-screen map: the table always fills the viewport", () => {
+  // Two cascade overrides exist for the *chrome* layout and would each shrink
+  // the map in the mode: a short desktop's `display: block` board (whose grid
+  // cell no longer stretched) and a phone's flex table (which left the dock
+  // below the fold).  Both are put back in `90-phone.css`, the last-imported
+  // stylesheet, so they win by source order as well as by specificity.
+  const fullscreenShell = rules(phone).filter((rule) =>
+    rule.selector.includes("body.ie-map-fullscreen"));
+
+  test("a short desktop keeps the board a one-row grid", () => {
+    const short = fullscreenShell.find((rule) =>
+      rule.selector === "body.ie-map-fullscreen .ie-board" &&
+      rule.ancestors.join(" ").includes("max-height: 699px"));
+    expect(short).toBeDefined();
+    expect(short!.declarations).toContainEqual({property: "display", value: "grid"});
+    expect(short!.declarations).toContainEqual({property: "height", value: "100dvh"});
+    expect(short!.declarations).toContainEqual({property: "overflow", value: "clip"});
+  });
+
+  test("a phone keeps the table a grid, so the dock stays in the viewport", () => {
+    const table = fullscreenShell.find((rule) =>
+      rule.selector === "body.ie-map-fullscreen .ie-table" &&
+      rule.ancestors.join(" ").includes("max-width: 767px"));
+    expect(table).toBeDefined();
+    expect(table!.declarations).toContainEqual({property: "display", value: "grid"});
+    expect(table!.declarations).toContainEqual({
+      property: "grid-template-areas", value: '"map" "hand"',
+    });
+    const dock = fullscreenShell.find((rule) => rule.selector === "body.ie-map-fullscreen .ie-mobile-dock");
+    expect(dock).toBeDefined();
+    expect(dock!.declarations).toContainEqual({property: "grid-area", value: "hand"});
+  });
+});
+
 describe("full-screen map: the phone", () => {
   test("the HUD clears the dock's peek bar and stays under the dock", () => {
     const hud = ruleFor(phone, ".ie-map-hud");
