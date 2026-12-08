@@ -302,16 +302,24 @@ unexplained writes.
 
 #### C08 — alliance shift adjacency
 
-**Reads** `G.powers[*].alliance`.  **Legal moves** are one or two boxes along
-the five-box track and never across the centre in one action: 8.2/8.3 move one,
-8.6 moves two only when the resolution differential is ≥ 10
-(`allianceStepsFor`).  A jump from `taAligned` to `teAligned`, and any move of
-more than two, is illegal.  The cap (8.4) and the forced declaration exception
-belong to A12 and the shift helper, not here.
+**Reads** `G.powers[*].alliance`.  **Legal shifts** are one or two boxes along
+the five-box track: 8.2/8.3 move one, 8.6 moves two only when the resolution
+differential is ≥ 10 (`allianceStepsFor`).  A two-step shift may cross the
+centre (`taAligned → neutral → teAligned`); only a shift *toward neutrality*
+stops at the centre.  The cap (8.4) and the forced declaration exception belong
+to A12 and the shift helper, not here.
 
-**Check.** `|index(after) − index(before)| ∈ {1, 2}`; a 2 is reported unless the
-action logged an `allianceResolution` whose `steps === 2`.  The silent half is
-unnecessary — every writer logs.
+**Not a hop limit: the outbreak's setup write.** 25.2.2 *places* chits
+(neither alliance had a player ⇒ two into committed boxes, one alliance empty ⇒
+a neutral into a committed box), and `formAlliances` writes them directly.  A
+`neutral → teCommitted` write is two boxes with no resolution behind it.  The
+check must therefore skip the whole `gwOutbreak`/`gwPlanning` transition, the
+way E05 owns the terminal state.
+
+**Check.** Outside the outbreak, `|index(after) − index(before)| ∈ {1, 2}`; a 2
+is reported unless the action logged an `allianceResolution` whose `steps === 2`
+or an `allianceShifted` whose `steps === 2`.  The silent half is unnecessary —
+every writer logs.
 
 **Evidence.** 133 changes across the six modes, 0 silent.  Keys:
 `allianceResolution` 450, `gwOutbreakDiscard` 66, `allianceShifted` 28,
@@ -319,9 +327,10 @@ unnecessary — every writer logs.
 distance on 32 samples: all one box, none two.  So the `steps === 2` clause is
 unproven and keeps the check at `warn`.
 
-**Risk.** The GW outbreak resets several chits at once (`gwOutbreakDiscard`);
-those are direct assignments outside the track walker and arrive as one-box
-moves or with an entry the log names.
+**Risk.** Two declared effect types, `allianceShift` and `shiftAllianceOf`,
+call `shiftAlliance` without logging, and no card in `cards.data.ts` uses
+either today.  A card that did use one would move a chit with no entry and no
+way to prove a two-step, so a live use has to log its `steps` first.
 
 #### C10 — movement legality
 
