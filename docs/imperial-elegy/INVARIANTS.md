@@ -233,10 +233,12 @@ effect key appeared.
 
 The five outstanding checks were held back because each needs a per-rule delta
 table rather than the "two states are equal" shape the shipped seven use.  The
-tables below were written against the printed text and then measured with a
-probe over the census seeds.  Every count quoted is `IE-SIM-1` on the campaign
-and `greatWar` modes unless it says otherwise; the `warn`-first policy still
-applies, and the probe is what earns a later promotion.
+tables below were written against the printed text and then measured with
+probes over the census seeds.  Unless a count says otherwise it is `IE-SIM-1`
+over all six modes; C10's move counts, C12's `vp` counts and the alliance-
+distance samples are measured on a narrower set and say so where quoted.  The
+`warn`-first policy still applies, and the probe is what earns a later
+promotion.
 
 None of the five is implemented yet.  Each is specified here so the code has
 one owner and one failure mode.
@@ -311,9 +313,10 @@ belong to A12 and the shift helper, not here.
 action logged an `allianceResolution` whose `steps === 2`.  The silent half is
 unnecessary — every writer logs.
 
-**Evidence.** 133 changes, 0 silent; every sampled step was exactly one box.
-Keys: `allianceResolution` 450, `gwOutbreakDiscard` 66, `allianceShifted` 28,
-`warDeclared` 14.  No two-box move was observed, so the `steps === 2` clause is
+**Evidence.** 133 changes across the six modes, 0 silent.  Keys:
+`allianceResolution` 450, `gwOutbreakDiscard` 66, `allianceShifted` 28,
+`warDeclared` 14.  A second probe over campaign + greatWar measured the step
+distance on 32 samples: all one box, none two.  So the `steps === 2` clause is
 unproven and keeps the check at `warn`.
 
 **Risk.** The GW outbreak resets several chits at once (`gwOutbreakDiscard`);
@@ -339,10 +342,12 @@ shape.
 | 5.7 displacement | nearest friendly | `unitDisplaced` |
 | 16.x victory / 17.x demobilization | redeploy or remove | `warVictory`, `warEnded` |
 
-**Evidence.** 265 space changes, 2 silent — both rebel-army *placements*
+**Evidence.** Over all six modes at `IE-SIM-1`, 1266 space changes with 0
+silent.  A narrower probe (campaign + greatWar) isolated 265 of them and found
+the 2 silent ones are both rebel-army *placements*
 (`null → bosnia-herzegovina` inside a crisis `resolvePending`), not moves; a
-placement has `space === null` on one side and must be excluded.  Of the rest,
-33 were land moves to a non-adjacent space, every one carrying
+placement has `space === null` on one side and must be excluded.  Of the
+remaining 263, 33 were land moves to a non-adjacent space, every one carrying
 `demobilizationFreeAction` (12.15), `unitDisplaced` or `warVictory`, so
 "non-adjacent" is legal on its own and must not be asserted.
 
@@ -364,7 +369,10 @@ change.  `G.scores` may be written once, in the same action as a `gameOver` (or
 `greatWarEnded`) entry — a score line appearing mid-game is the break whose
 final shape E05 already gates.
 
-**Evidence.** Three seeds, campaign + chaos: 11 `vp` changes, 0 silent.  Keys:
+**Evidence.** The first six-mode probe at `IE-SIM-1` saw no `vp` write at all —
+neither the campaign nor the greatWar run scored anyone before it stopped.  A
+second probe, three seeds over campaign and chaos, found 11 `vp` changes, 0
+silent.  Keys:
 `gwOutbreakDiscard` (the outbreak action, which runs 25.5), `cardRemoved`,
 `jihadMarkersGained`, `gwItalyOutbreak`, `nationalWillEc*`, `gwNeutralEntry`.
 4 `G.scores` writes, every one with `gameOver`.
