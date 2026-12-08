@@ -218,16 +218,47 @@ changed decision as an explanation because a grant inside a resolution is
 invisible to a caller; a chained card that grants CP with a stale decision id
 would slip through.  C09's "closed" is the only provable half.
 
-## D group — protocol (implemented subset: determinism)
+## D group — protocol (implemented subset: determinism, validator agreement)
 
-`tools/ie-sim/determinism.test.ts` runs one seed twice through the real reducer
-and compares `testing/hash.ts`'s FNV-1a digest at fixed step intervals, then
-runs a second seed as a negative control so the comparison is known to be
-sensitive; the Great War path gets its own pair.  Every census, every baseline
-entry and every reproduced bug assumes the property, and a saved online match
-assumes the server and client agree.  The remaining D items (validator
-agreement, `redactForView` leakage, save round-trip, random-call accounting,
-move coverage, termination) are catalogued below.
+**D — determinism.** `tools/ie-sim/determinism.test.ts` runs one seed twice
+through the real reducer and compares `testing/hash.ts`'s FNV-1a digest at fixed
+step intervals, then runs a second seed as a negative control so the comparison
+is known to be sensitive; the Great War path gets its own pair.  Every census,
+every baseline entry and every reproduced bug assumes the property, and a saved
+online match assumes the server and client agree.
+
+**D01 — validator agreement.** `src/…/validatorAgreement.test.ts` (in `yarn
+test`, so the three CI shards run it) pairs each pure gate with the move it
+guards and requires the same answer in both directions:
+
+- **Card gates.** Every action and home card, in both `event` and `cp` mode,
+  for all six seats: `eventPlayability`/`cpPlayability` (folded exactly as
+  `playCard` folds them — a mandatory event's CP play *is* its event) must say
+  `allowed` iff `playCard` returns `undefined`, and `blocked` iff it returns
+  `INVALID_MOVE` with nothing else in the state changed.  A `threw` outcome is
+  always a failure.
+- **Responses.** Every response card × six seats against
+  `responseCardEligibility`/`playResponseCard`, plus the spent-impulse case
+  where the window itself is the reason.
+- **Great War cards.** Every `IE-GW-*` card × both modes × six seats at GW turn
+  0 and 1 against `gwCardProblem`/`playGwCardMove`; the two turns matter because
+  GW-02's event window closes on turn 0 only.
+- **Phase gate.** A representative table (recruit, constructFleet,
+  placeInfluence, placeDiplomacy, minorAlliance, buildFort, placeMpit) is
+  legal in the action phase and refused in `wartime`/`gwManeuver` wherever
+  `phaseActionProblem` blocks it.
+
+Known limits of D01: it proves the gate and the move agree, not that the
+predicate models the printed rule correctly; `playCard`'s outer guards (active
+seat, card in hand, unused impulse, no open decision, Aux Armes' free play) are
+preconditions the test sets up, and a refusal from one of them is not a
+divergence; and because the test calls the move directly rather than through
+the reducer, a refusal's `card*NotPlayable` log line appears in the state it
+inspects — "unchanged" is asserted with the log excluded (C01 owns the reducer's
+rollback).
+
+The remaining D items (`redactForView` leakage, save round-trip, random-call
+accounting, move coverage, termination) are catalogued below.
 
 ## E group — terminal (implemented)
 
@@ -262,10 +293,11 @@ event), `C08` (alliance shift adjacency), `C10` (movement legality) and `C12` (V
 timing).  Each needs a per-rule delta table; the six shipped checks above were
 the ones provable without one.
 
-**D — the remaining items.** Validator agreement (`allowed` ⇒ dispatch succeeds,
-`!allowed` ⇒ `INVALID_MOVE` and no change), `redactForView` leakage,
-view-playability, save round-trip, random-call accounting, move coverage,
-termination.
+**D — the remaining items.** `redactForView` leakage, view-playability, save
+round-trip, random-call accounting, move coverage, termination.  Validator
+agreement for the card and phase gates is now `D01` (see above); the move
+beyond it is the same pairing for every non-card move's own helper, which needs
+a per-move table.
 
 **E — the remaining items.** The terminal *path* that produced a result (2.2)
 and terminal cleanup (`battle`/`pending` null, `cpRemaining` 0, GW cards home).

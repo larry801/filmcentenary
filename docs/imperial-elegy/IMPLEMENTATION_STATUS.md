@@ -1,3 +1,40 @@
+## Added: D01 validator agreement — a card's gate and its move answer alike (2026-12-08)
+
+Branch `test/ie-validator-agreement`.  Every disabled button is backed by a
+pure predicate the board and the bot query, and each of those predicates is also
+that move's own precondition; that is the only reason a button can be trusted.
+`src/…/validatorAgreement.test.ts` (under `src/`, so the normal `yarn test`
+shards run it) now pins it:
+
+- **Card gates, exhaustively.** Every action and home card × `event`/`cp` × six
+  seats, against `eventPlayability`/`cpPlayability` and `playCard`.  The gate is
+  folded the way `playCard` folds it (a mandatory event's CP play is its event)
+  so the test cannot accidentally audit a different question than the move
+  answers.  A `threw` is always a failure.
+- **Responses.** Every response card × six seats against
+  `responseCardEligibility`/`playResponseCard`, plus the spent-impulse window.
+- **Great War cards.** Every `IE-GW-*` × both modes × six seats at GW turn 0 and
+  1, against `gwCardProblem`/`playGwCardMove` (turn 0 matters for GW-02).
+- **Phase gate.** Seven representative families that are legal in the action
+  phase and refused in `wartime`/`gwManeuver` wherever `phaseActionProblem`
+  blocks them; each positive control was probed against the real move first, so
+  a refusal is attributable to the phase gate and not to an unrelated
+  precondition.
+
+The four card sweeps found no divergence, which is the intended state — the
+gates and moves were already written in pairs.  Sensitivity was checked by
+mutating the move's own folding (`gate = {ok: true}` on the event path): the
+suite then reported `IE-A031 <seat> event: gate afghanistan-marker, move ok` for
+all six seats, so the comparison is live and not vacuous.  A mutation inside the
+shared predicate changes both sides and correctly reports nothing — D01 claims
+agreement, not rule-correctness.  `INVARIANTS.md` gains the D01 section and its
+known limits (outer guards are preconditions, refusals are compared with the
+log excluded since C01 owns the reducer's rollback).
+
+Local gate: `tsc --noEmit` clean; `validatorAgreement.test.ts` 5/5;
+`src/…/invariants.test.ts` still 104/104.  GitHub Actions is the authoritative
+full result for this commit.
+
 ## Added: the rest of the B (printed-rule state) invariant group (2026-12-08)
 
 Branch `test/ie-printed-invariants-b`.  `B23`–`B31` close the half of the `B`
