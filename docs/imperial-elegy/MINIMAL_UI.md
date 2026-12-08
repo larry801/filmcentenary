@@ -161,7 +161,11 @@ Layout at 1440×900:
   viewport (`100dvh`) and floats the HUD `ie-map-hud` (seat, CP, Orders, exit)
   bottom-right. Entered from either `⛶` or `f`, left by the HUD, either `⛶`,
   `f` or `Esc` (when no drawer, targeting mode or modal owns the key). On a
-  phone the bottom dock stays and the HUD sits above its peek. Session-only: no
+  phone the bottom dock stays and the HUD sits above its peek. The mode is the
+  full viewport at **every** size: the short-desktop (`max-height: 699px`)
+  scrolling board and the phone's column-flex table are both replaced by the
+  one-row grid, so the map (and, on a phone, the dock) reach the bottom edge
+  instead of leaving the lower half of the window empty. Session-only: no
   stored preference.
 - **Space card** — `components/MapPanel.tsx`, `.ie-space-card` under the map:
   a printed slip naming the selected (or keyboard-focused) space, its units,
