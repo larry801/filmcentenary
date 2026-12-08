@@ -321,6 +321,12 @@ export const IEMap = React.memo(
     // not only a stack that overflowed.  `infoOpen` is the touch entry, since a
     // finger has no hover.
     const [hoverSpace, setHoverSpace] = React.useState<SpaceId | null>(null);
+    /**
+     * The same space as `hoverSpace`, readable between renders: the space's
+     * `pointerleave` handler is a closure from an earlier render, so comparing
+     * against the state value there answered about an older hover.
+     */
+    const hoverSpaceRef = React.useRef<SpaceId | null>(null);
     const [hoverAt, setHoverAt] = React.useState<{left: number; top: number} | null>(null);
     const [infoOpen, setInfoOpen] = React.useState(false);
     const [popoverAt, setPopoverAt] = React.useState<{left: number; top: number} | null>(null);
@@ -386,6 +392,7 @@ export const IEMap = React.memo(
      */
     const hoverSpaceAt = React.useCallback((id: SpaceId) => {
       setHovered(id);
+      hoverSpaceRef.current = id;
       setHoverSpace(id);
       const space = SPACES[id];
       const point = space ? screenPoint(space.x, space.y) : null;
@@ -587,6 +594,7 @@ export const IEMap = React.memo(
       if (event.button !== 0) return;
       // A press on the board is the start of a pan or a click: the hover card
       // must not hang over the space the player is about to act on.
+      hoverSpaceRef.current = null;
       setHoverSpace(null);
       setHoverAt(null);
       coarse.current = event.pointerType === "touch" || event.pointerType === "pen";
@@ -887,6 +895,7 @@ export const IEMap = React.memo(
           // Escape closes a pinned one (the popover owns that listener).
           pointerInside.current = false;
           setHovered(null);
+          hoverSpaceRef.current = null;
           setHoverSpace(null);
           setHoverAt(null);
           setStackOpen(false);
@@ -1107,9 +1116,13 @@ export const IEMap = React.memo(
                     if (!pointerInside.current || stackOpen) return;
                     // Only the space the card is showing may clear it: the leave
                     // of a neighbour whose enter already replaced the card must
-                    // not blank the card that just appeared.
-                    setHoverSpace((current) => (current === id ? null : current));
-                    setHoverAt((current) => (hoverSpace === id ? null : current));
+                    // not blank the card that just appeared.  The answer comes
+                    // from the live value, since this render's closure can
+                    // already be one hover behind.
+                    if (hoverSpaceRef.current !== id) return;
+                    hoverSpaceRef.current = null;
+                    setHoverSpace(null);
+                    setHoverAt(null);
                   }}
                 >
                   {ring !== null && <TargetRing ring={ring} r={r} u={unitsPerPx}
@@ -1262,6 +1275,7 @@ export const IEMap = React.memo(
               onClose={() => {
                 setStackOpen(false);
                 setInfoOpen(false);
+                hoverSpaceRef.current = null;
                 setHoverSpace(null);
                 setHoverAt(null);
               }}
