@@ -149,6 +149,20 @@ Layout at 1440×900:
   opened by the status row's `指令 / Orders` button, by a pending decision or a
   battle, and closed by `Esc` or its ×. It is `inert` while closed. The War and
   Log tabs stay inside it.
+- **Map framing bar** — one 44 px row over the map's top-left, three controls:
+  the `视图 / View` menu (`ie-map-menu`), the find control (`ie-map-find`) and
+  the full-screen chip (`ie-map-fullscreen`). The menu is the one home for the
+  map's presentation (sheet / 3D, felt / paper), the three atlas sheets, the
+  framing chips (whole map, capital, theatre) and the printed-board link; a
+  choice, a map press or `Esc` closes it. On a phone it opens as a full-width
+  sheet under the bar.
+- **Full-screen map** — `ie-map-fullscreen` on `document.body` hides the site
+  app bar, the track strip and the space-card footer, gives the board the whole
+  viewport (`100dvh`) and floats the HUD `ie-map-hud` (seat, CP, Orders, exit)
+  bottom-right. Entered from either `⛶` or `f`, left by the HUD, either `⛶`,
+  `f` or `Esc` (when no drawer, targeting mode or modal owns the key). On a
+  phone the bottom dock stays and the HUD sits above its peek. Session-only: no
+  stored preference.
 - **Space card** — `components/MapPanel.tsx`, `.ie-space-card` under the map:
   a printed slip naming the selected (or keyboard-focused) space, its units,
   fort, pacification and flashpoint, with the `打开指令 / Open orders` button
@@ -178,7 +192,9 @@ Layout at 1440×900:
 - `Enter` confirms, `Esc` closes the topmost surface, `1`–`6` switch hotseat
   seats, `?` opens the reference (`?` is a literal key handler now: it stands
   down inside a text/select control and while a blocking decision dialog is
-  open, and an IME composition never triggers it).
+  open, and an IME composition never triggers it). `f` toggles the full-screen
+  map, and `Esc` leaves it after the drawer, targeting, the chooser and both
+  modals have declined the key.
 - Nothing is reachable only by hover; every control has a visible label or an
   `aria-label`.
 

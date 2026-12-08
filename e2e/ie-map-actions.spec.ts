@@ -155,3 +155,166 @@ test.describe("on a phone", () => {
         expect(footer!.width).toBeGreaterThanOrEqual(390 * 0.8);
     });
 });
+
+/**
+ * The map's framing bar is three controls and a menu.
+ *
+ * It used to print eleven chips over the top-left of the map; the presentation,
+ * the atlas sheets, the theatre list and the printed-board link moved into the
+ * 视图 popover.  The bar itself is the part that must not overflow, at either
+ * width, and the full-screen mode is entered from it and from the strip.
+ */
+/** The framing bar's own children and whether the row overflows its box. */
+const barControls = async (page: Page) => page.evaluate(() => {
+    const bar = document.querySelector('[data-testid="ie-map-views"]');
+    if (bar === null) return null;
+    return {
+        controls: [...bar.querySelectorAll(":scope > button, :scope > a, :scope > select")]
+            .map((node) => node.getAttribute("data-testid") ?? node.tagName.toLowerCase()),
+        scrollWidth: bar.scrollWidth,
+        clientWidth: bar.clientWidth,
+    };
+});
+
+test.describe("the map's framing menu", () => {
+    test("the bar is view, find and full screen, and the menu holds the rest", async ({page}) => {
+        await page.goto("/localIE");
+        await expect(page.getByTestId("ie-map-views")).toBeVisible();
+        const bar = await barControls(page);
+        expect(bar).not.toBeNull();
+        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen"]);
+        expect(bar!.scrollWidth).toBeLessThanOrEqual(bar!.clientWidth);
+
+        // Closed (and hidden) until asked for, then every old control is there.
+        const panel = page.getByTestId("ie-map-menu-panel");
+        await expect(panel).toBeHidden();
+        await page.getByTestId("ie-map-menu").click();
+        await expect(panel).toBeVisible();
+        for (const id of [
+            "ie-map-view-sheet", "ie-map-view-table", "ie-map-section-europeAmerica",
+            "ie-map-section-asia", "ie-map-section-africa", "ie-map-fit", "ie-map-capital",
+            "ie-map-theatre", "ie-map-printed-board",
+        ]) {
+            await expect(page.getByTestId(id)).toBeAttached();
+        }
+
+        // A choice re-frames the map and closes the menu.
+        await page.getByTestId("ie-map-section-africa").click();
+        await expect(panel).toBeHidden();
+    });
+
+    test("Escape and an outside press close the menu", async ({page}) => {
+        await page.goto("/localIE");
+        const panel = page.getByTestId("ie-map-menu-panel");
+        await page.getByTestId("ie-map-menu").click();
+        await expect(panel).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(panel).toBeHidden();
+
+        await page.getByTestId("ie-map-menu").click();
+        await expect(panel).toBeVisible();
+        // A press on the map, well clear of the menu's own top-left corner.
+        const map = (await page.getByTestId("ie-map").filter({visible: true}).first().boundingBox())!;
+        await page.mouse.click(map.x + map.width * 0.75, map.y + map.height * 0.8);
+        await expect(panel).toBeHidden();
+    });
+
+    test("full screen hides the chrome, keeps the HUD and exits with Escape", async ({page}) => {
+        await page.goto("/localIE");
+        await page.getByTestId("ie-map-fullscreen").click();
+
+        // The body class is the contract; the site bar and the strip follow it.
+        await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
+        await expect(page.locator(".MuiAppBar-root")).toBeHidden();
+        await expect(page.getByTestId("ie-track-strip")).toBeHidden();
+        await expect(page.locator(".ie-map-footer")).toBeHidden();
+        await expect(page.getByTestId("ie-map-hud")).toBeVisible();
+        await expect(page.getByTestId("ie-map-hud-cp")).toBeVisible();
+
+        // The map took the viewport: the board is the window's height.
+        const board = await page.locator(".ie-board").boundingBox();
+        const viewport = page.viewportSize()!;
+        expect(board!.height).toBeGreaterThan(viewport.height - 4);
+
+        // Orders is still one press away, and opening it does not leave the mode.
+        const drawer = page.locator(".ie-turn-slot");
+        await expect(drawer).toHaveAttribute("data-open", "false");
+        await page.getByTestId("ie-map-hud-orders").click();
+        await expect(drawer).toHaveAttribute("data-open", "true");
+        await expect(page.getByTestId("ie-dock")).toBeVisible();
+        await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
+        // The first Escape closes the drawer (the drawer owns the key first)...
+        await page.keyboard.press("Escape");
+        await expect(drawer).toHaveAttribute("data-open", "false");
+        await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
+        // ...the next one leaves the full screen.
+        await page.keyboard.press("Escape");
+        await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
+        await expect(page.getByTestId("ie-track-strip")).toBeVisible();
+    });
+
+    test("the strip's round button enters the mode too", async ({page}) => {
+        await page.goto("/localIE");
+        await page.getByTestId("ie-map-fullscreen-toggle").click();
+        await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
+        // The HUD's exit is the way back out with the mouse.
+        await page.getByTestId("ie-map-fullscreen-exit").click();
+        await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
+    });
+});
+
+test.describe("the framing menu and full screen on a phone", () => {
+    test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+
+    test("three controls fit the row and the menu opens as a sheet", async ({page}) => {
+        await page.goto("/localIE");
+        const bar = await barControls(page);
+        expect(bar).not.toBeNull();
+        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen"]);
+        // The row must not overflow at 390 px, which is what the old chip row
+        // relied on `display: none` to achieve.
+        expect(bar!.scrollWidth).toBeLessThanOrEqual(bar!.clientWidth);
+
+        await page.getByTestId("ie-map-menu").click();
+        const panel = page.getByTestId("ie-map-menu-panel");
+        await expect(panel).toBeVisible();
+        const box = (await panel.boundingBox())!;
+        expect(box.width).toBeGreaterThan(390 * 0.8);
+        // The three sheets are real rows here, not hidden and buried in the
+        // theatre select.
+        for (const id of ["ie-map-section-europeAmerica", "ie-map-section-asia", "ie-map-section-africa"]) {
+            await expect(page.getByTestId(id)).toBeVisible();
+        }
+        // A fingertip row, not a 28 px desktop chip.
+        const chip = await page.getByTestId("ie-map-section-africa").boundingBox();
+        expect(chip!.height).toBeGreaterThanOrEqual(40);
+    });
+
+    test("full screen keeps the dock and the HUD above it", async ({page}) => {
+        await page.goto("/localIE");
+        await page.getByTestId("ie-map-fullscreen").click();
+        await expect(page.locator(".MuiAppBar-root")).toBeHidden();
+        await expect(page.getByTestId("ie-track-strip")).toBeHidden();
+        // The dock is the phone's only route to Orders / Hand / Mat / Log.
+        const dock = page.getByTestId("ie-mobile-dock");
+        await expect(dock).toBeVisible();
+        expect((await dock.boundingBox())!.height).toBeLessThanOrEqual(60);
+        // The HUD sits above the dock's bar, not on top of its tabs.
+        const hud = (await page.getByTestId("ie-map-hud").boundingBox())!;
+        expect(hud.y + hud.height).toBeLessThanOrEqual(844 - 44 + 2);
+
+        // A dock tab still opens its sheet over the map, and the mode survives.
+        await page.getByTestId("ie-mobile-tab-log").click();
+        await expect(dock).toHaveAttribute("data-open", "true");
+        await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
+
+        // Fold the sheet away again before reaching for the HUD: the open sheet
+        // covers it (the dock sits above the HUD's z-index, so its own controls
+        // win the press), which is the layering the mode intends.
+        await page.getByTestId("ie-mobile-toggle").click();
+        await expect(dock).toHaveAttribute("data-open", "false");
+        await page.getByTestId("ie-map-fullscreen-exit").click();
+        await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
+        await expect(page.getByTestId("ie-track-strip")).toBeVisible();
+    });
+});

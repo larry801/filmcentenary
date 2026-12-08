@@ -164,10 +164,8 @@
   pointer-events: none;
 }
 
-/* The presentation chips sit in the stage's framing bar, before the sheets. */
-.ie-map-view-mode { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
-
-.ie-map-view-mode + .ie-map-view-mode { border-left: 1px solid var(--ie-rule); padding-left: 6px; }
+/* The presentation chips now live in the map's view menu (`.ie-map-menu`), so
+   `.ie-map-view-mode` has no box of its own there. */
 
 /* A phone gives the table the same full-height stage as the sheet; the drag
    gestures belong to the canvas, so the stage must not scroll under a finger. */

@@ -344,6 +344,12 @@ export const useBoardModel = ({
   // The instruction panel is a drawer on desktop: the map owns the screen until
   // a decision, a battle or the reader asks for the orders.
   const [panelOpen, setPanelOpen] = React.useState(false);
+  // The full-screen map is a layout mode, not the browser Fullscreen API: the
+  // site bar, the strip, the footer and the desktop hand hide and the map
+  // takes the viewport, with a small HUD over it.  Session-only on purpose
+  // (like `panelOpen`): landing chrome-less after a reload would be
+  // disorienting, and a view preference must not enter a save.
+  const [mapFullscreen, setMapFullscreen] = React.useState(false);
   const [cardFaceMode, setCardFaceMode] = useCardFaceMode();
   const [mapView, setMapView] = useMapView();
   const [tableArt, setTableArt] = useTableArt();
@@ -2373,6 +2379,8 @@ export const useBoardModel = ({
     setRefAnchor,
     panelOpen,
     setPanelOpen,
+    mapFullscreen,
+    setMapFullscreen,
   };
   const values = raw as unknown as ModelValues;
   // The hand slice keeps the tray's controlled three-position state under the

@@ -18,12 +18,10 @@
   .ie-display-trigger { min-height: 32px; padding: 4px 7px; }
   .ie-map-panel { height: 100%; }
   .ie-map-stage { min-height: 0; }
-  /* The framing bar is the map's one thumb row.  The chips keep their 28 px
-     look and get a 44 px hit area inside a 44 px row; the native theatre select
-     is 40 px because a native control's box *is* its hit area.  Below 460 px the
-     three atlas-sheet chips step aside so the theatre select sits on screen
-     instead of 79 px past the right edge — its sheets are three options away in
-     that same select, and the sheet crop stays a desktop framing. */
+  /* The framing bar is the map's one thumb row: view menu, find and full screen.
+     The chips keep their 28 px look and get a 44 px hit area inside a 44 px row.
+     Everything else (the theatre select, the sheet chips) moved into the view
+     menu at every width, which is what lets three controls fit at 390 px. */
   .ie-map-views { height: 44px; align-items: center; padding-bottom: 0; }
   .ie-view-chip { position: relative; }
   .ie-view-chip::before { content: ""; position: absolute; inset: -8px -2px; }
@@ -628,8 +626,41 @@
     inset: -7px -2px;
   }
 }
-@media (max-width: 460px) {
-  .ie-map-sections { display: none; }
+@media (max-width: 767px) {
+  /* One row, three controls: 视图 / 查找 / 全屏.  The full-screen chip drops its
+     label the way the find chip does; the row still fits at 390 px because the
+     theatre list and the chips that used to live here are inside the menu. */
+  .ie-map-fullscreen { padding: 0 6px; }
+  .ie-view-fullscreen .ie-view-label { display: none; }
+  /* The framing menu is a full-width sheet under the 44 px bar, not a small
+     popover: every section is a row of 44 px targets, and it scrolls on its
+     own so a long theatre list cannot grow the page. */
+  .ie-map-menu {
+    /* 8 px stage inset + the 44 px bar + 4 px: clear of the trigger row. */
+    top: 56px;
+    left: 6px;
+    right: 6px;
+    width: auto;
+    max-width: none;
+    max-height: min(60dvh, 320px);
+    z-index: 9;
+  }
+  .ie-map-menu-row > .ie-view-chip,
+  .ie-map-menu-row > .ie-view-board { min-height: 40px; }
+  .ie-map-menu .ie-view-chip { position: relative; }
+  .ie-map-menu .ie-view-chip::before { content: ""; position: absolute; inset: -2px; }
+  /* The bottom dock is the phone's Orders route, so the HUD sits just above
+     its peek bar — 56 px when a decision is owed, 44 px otherwise; 60 clears
+     both — and never covers a tab.  Its stacking stays under the dock (9), so
+     an open sheet covers the HUD instead of the HUD floating over the sheet. */
+  .ie-map-hud {
+    right: 6px;
+    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+    z-index: 8;
+    gap: 4px;
+    padding: 3px 4px;
+  }
+  .ie-map-hud-exit-label { display: none; }
 }
 
 /* The selected-space card is a hint on a phone, not a toolbar: the dock owns

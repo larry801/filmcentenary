@@ -71,13 +71,23 @@ export interface MapPanelProps {
    * ignores context requests and the card shows no Actions button.
    */
   renderActions?: (space: SpaceId, close: () => void, point: {clientX: number; clientY: number} | null) => React.ReactNode;
+  /** Whether the full-screen map mode is on (the bar's chip reflects it). */
+  fullscreen?: boolean;
+  /** Toggles the full-screen map mode; the board owns the state. */
+  onToggleFullscreen?: () => void;
+  /**
+   * Start with the framing menu open (tests and embeds).  The menu stays
+   * mounted and `hidden` while closed, so its controls are always in the DOM
+   * and only one attribute changes.
+   */
+  menuDefaultOpen?: boolean;
 }
 
 export const MapPanel = ({
   G, selected, onSelect, targets, focusedTarget = null, locale, t, mapHint, modePill = null,
   focus = null, onFindSpace, viewer = null,
   view = "sheet", art = "felt", onViewChange, onArtChange, onOpenReference, onOpenOrders,
-  renderActions,
+  renderActions, fullscreen = false, onToggleFullscreen, menuDefaultOpen = false,
 }: MapPanelProps) => {
   // The printed map is 6693 board units wide, which is four pixels per space on
   // a phone, so the map opens on the player's own capital and every theatre of
@@ -129,6 +139,45 @@ export const MapPanel = ({
     point: {clientX: number; clientY: number} | null;
   } | null>(null);
   const closeActions = React.useCallback(() => setActionAt(null), []);
+  /**
+   * The framing menu: the one home for the map's presentation and framing
+   * controls.  It used to be eleven chips in a row over the map; the row now
+   * holds three controls and everything else lives here.  A click on the map,
+   * a choice, or `Esc` closes it.
+   */
+  const [menuOpen, setMenuOpen] = React.useState(menuDefaultOpen);
+  const menuRef = React.useRef<HTMLDivElement | null>(null);
+  const menuButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const closeMenu = React.useCallback(() => setMenuOpen(false), []);
+  React.useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (event: PointerEvent) => {
+      const node = event.target as HTMLElement | null;
+      if (node === null || typeof node.closest !== "function") return;
+      // The menu itself, and its own opener (so pressing the opener toggles
+      // instead of the outside-close winning on `pointerdown` and the click
+      // reopening it).
+      if (menuRef.current?.contains(node) || node.closest(".ie-map-menu-toggle") !== null) return;
+      setMenuOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" && event.key !== "Esc") return;
+      setMenuOpen(false);
+      menuButtonRef.current?.focus({preventScroll: true});
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+  // Choosing anything in the menu closes it: the reader asked for that view,
+  // and a popover left open would cover the map it just re-framed.
+  const chooseAndClose = (run: () => void) => () => {
+    run();
+    setMenuOpen(false);
+  };
   // Stable identity: `IEMap`/`TableMap` compare their props, and a fresh closure
   // per render would re-render the whole memoised sheet in a six-seat hotseat.
   const onContextRequest = React.useCallback((space: SpaceId, point: {clientX: number; clientY: number}) => {
@@ -297,116 +346,23 @@ export const MapPanel = ({
 
         <div className="ie-map-views" data-testid="ie-map-views" role="group"
           aria-label={bi(locale, "Map framing", "地图取景")}>
-          <div className="ie-map-view-mode" role="group"
-            aria-label={bi(locale, "Map presentation", "地图视图")}>
-            <button
-              type="button"
-              className={`ie-view-chip${!showTable ? " selected" : ""}`}
-              data-testid="ie-map-view-sheet"
-              aria-pressed={!showTable}
-              title={bi(locale, "The printed sheet, as specified by One Sheet", "单页纸面（One Sheet 规范）")}
-              onClick={() => onViewChange?.("sheet")}
-            >
-              {bi(locale, "Sheet", "平面图")}
-            </button>
-            <button
-              type="button"
-              className={`ie-view-chip${showTable ? " selected" : ""}`}
-              data-testid="ie-map-view-table"
-              aria-pressed={showTable}
-              title={bi(locale, "The board as a 3D table with counters standing on it", "把棋盘当作 3D 桌面，计数器立在桌上")}
-              onClick={() => onViewChange?.("table")}
-            >
-              3D
-            </button>
-          </div>
-          {showTable && (
-            <div className="ie-map-view-mode" role="group"
-              aria-label={bi(locale, "Table material", "桌面材质")}>
-              <button
-                type="button"
-                className={`ie-view-chip${art === "felt" ? " selected" : ""}`}
-                data-testid="ie-table-art-felt"
-                aria-pressed={art === "felt"}
-                title={bi(locale, "Felt table under a warm lamp", "台灯下的绒布桌面")}
-                onClick={() => onArtChange?.("felt")}
-              >
-                {bi(locale, "Felt", "绒布")}
-              </button>
-              <button
-                type="button"
-                className={`ie-view-chip${art === "paper" ? " selected" : ""}`}
-                data-testid="ie-table-art-paper"
-                aria-pressed={art === "paper"}
-                title={bi(locale, "Plain paper ground, the One Sheet palette", "纸面色底（沿用 One Sheet 配色）")}
-                onClick={() => onArtChange?.("paper")}
-              >
-                {bi(locale, "Paper", "纸面")}
-              </button>
-            </div>
-          )}
-          <div className="ie-map-sections" role="tablist"
-            aria-label={bi(locale, "Atlas sheets", "地图分册")}>
-            {MAP_SECTIONS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                role="tab"
-                className={`ie-view-chip ie-map-section-chip${section === option.id ? " selected" : ""}`}
-                data-testid={`ie-map-section-${option.id}`}
-                aria-selected={section === option.id}
-                onClick={() => frameSection(option.id)}
-              >
-                {locale === "zh_CN" ? option.labelZh : option.labelEn}
-              </button>
-            ))}
-          </div>
+          {/* Three controls, not eleven.  Everything else (presentation,
+              materials, the atlas sheets, the theatre list, whole map, capital
+              and the printed-board link) lives in the 视图 popover below; the
+              row used to print all of it over the top-left of the map. */}
           <button
             type="button"
-            className={`ie-view-chip${theatre === "all" ? " selected" : ""}`}
-            data-testid="ie-map-fit"
-            aria-pressed={theatre === "all"}
-            onClick={() => frameTheatre("all")}
+            ref={menuButtonRef}
+            className={`ie-view-chip ie-map-menu-toggle${menuOpen ? " selected" : ""}`}
+            data-testid="ie-map-menu"
+            aria-expanded={menuOpen ? "true" : "false"}
+            aria-controls="ie-map-menu-panel"
+            aria-haspopup="true"
+            title={bi(locale, "Map view and framing", "地图视图与取景")}
+            onClick={() => setMenuOpen((open) => !open)}
           >
-            {bi(locale, "Whole map", "全图")}
+            {bi(locale, "View", "视图")} <Icon name="chevron-down" size={14}/>
           </button>
-          <button
-            type="button"
-            className={`ie-view-chip${theatre === "capital" ? " selected" : ""}`}
-            data-testid="ie-map-capital"
-            aria-pressed={theatre === "capital"}
-            title={capital ? spaceLabel(capital, locale) : undefined}
-            onClick={frameCapital}
-          >
-            {bi(locale, "Capital", "首都")}
-          </button>
-          <a
-            className="ie-view-chip ie-view-board"
-            data-testid="ie-map-printed-board"
-            href="/board/imperialElegy"
-            target="_blank"
-            rel="noreferrer"
-            title={bi(locale, "Open the printed board as one vector sheet", "打开 1:1 印刷版图（矢量单页）")}
-          >
-            {bi(locale, "Printed board", "印刷版图")}
-          </a>
-          <select
-            className="ie-select ie-view-select"
-            data-testid="ie-map-theatre"
-            aria-label={bi(locale, "Theatre", "战区")}
-            value={theatre}
-            onChange={(event) => frameTheatre(event.target.value)}
-          >
-            {/* "Whole map" and "Capital" are the two chips beside this list, so
-                neither is repeated as a visible option. */}
-            <option value="capital" hidden>{bi(locale, "Capital", "首都")}</option>
-            {THEATRES.filter((option) => option.id !== "all").map((option) => (
-              <option key={option.id} value={option.id}>
-                {locale === "zh_CN" ? option.labelZh : option.labelEn}
-              </option>
-            ))}
-            <option value="all" hidden>{bi(locale, "Whole map", "全图")}</option>
-          </select>
           {/* The find control belongs to the framing bar: it was a bare
               <button> in the stage's flow, so the stage's `overflow: hidden`
               clipped it at every width and the space picker could not be opened
@@ -424,6 +380,169 @@ export const MapPanel = ({
             <Icon name="search" size={16}/>
             <span className="ie-view-find-label">{bi(locale, "Find space", "查找空间")}</span>
           </button>
+          {onToggleFullscreen !== undefined && (
+            <button
+              type="button"
+              className={`ie-view-chip ie-view-fullscreen${fullscreen ? " selected" : ""}`}
+              data-testid="ie-map-fullscreen"
+              aria-pressed={fullscreen}
+              title={fullscreen
+                ? bi(locale, "Exit full screen (Esc)", "退出全屏（Esc）")
+                : bi(locale, "Full-screen map", "全屏地图")}
+              onClick={onToggleFullscreen}
+            >
+              <Icon name={fullscreen ? "minimize" : "maximize"} size={16}/>
+              <span className="ie-view-label">{bi(locale, "Full screen", "全屏")}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Kept mounted and `hidden` when closed, like the reference drawer and
+            the Orders pages: a static render (and a reader who tabs through)
+            sees the same controls, and it is one attribute, not two trees. */}
+        <div
+          className="ie-map-menu"
+          id="ie-map-menu-panel"
+          data-testid="ie-map-menu-panel"
+          data-open={menuOpen ? "true" : "false"}
+          ref={menuRef}
+          role="group"
+          hidden={!menuOpen}
+          aria-label={bi(locale, "Map view and framing", "地图视图与取景")}
+        >
+            <div className="ie-map-menu-section">
+              <span className="ie-map-menu-title">{bi(locale, "Presentation", "呈现")}</span>
+              <div className="ie-map-menu-row" role="group"
+                aria-label={bi(locale, "Map presentation", "地图视图")}>
+                <button
+                  type="button"
+                  className={`ie-view-chip${!showTable ? " selected" : ""}`}
+                  data-testid="ie-map-view-sheet"
+                  aria-pressed={!showTable}
+                  title={bi(locale, "The printed sheet, as specified by One Sheet", "单页纸面（One Sheet 规范）")}
+                  onClick={chooseAndClose(() => onViewChange?.("sheet"))}
+                >
+                  {bi(locale, "Sheet", "平面图")}
+                </button>
+                <button
+                  type="button"
+                  className={`ie-view-chip${showTable ? " selected" : ""}`}
+                  data-testid="ie-map-view-table"
+                  aria-pressed={showTable}
+                  title={bi(locale, "The board as a 3D table with counters standing on it", "把棋盘当作 3D 桌面，计数器立在桌上")}
+                  onClick={chooseAndClose(() => onViewChange?.("table"))}
+                >
+                  3D
+                </button>
+                {showTable && (
+                  <>
+                    <button
+                      type="button"
+                      className={`ie-view-chip${art === "felt" ? " selected" : ""}`}
+                      data-testid="ie-table-art-felt"
+                      aria-pressed={art === "felt"}
+                      title={bi(locale, "Felt table under a warm lamp", "台灯下的绒布桌面")}
+                      onClick={chooseAndClose(() => onArtChange?.("felt"))}
+                    >
+                      {bi(locale, "Felt", "绒布")}
+                    </button>
+                    <button
+                      type="button"
+                      className={`ie-view-chip${art === "paper" ? " selected" : ""}`}
+                      data-testid="ie-table-art-paper"
+                      aria-pressed={art === "paper"}
+                      title={bi(locale, "Plain paper ground, the One Sheet palette", "纸面色底（沿用 One Sheet 配色）")}
+                      onClick={chooseAndClose(() => onArtChange?.("paper"))}
+                    >
+                      {bi(locale, "Paper", "纸面")}
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="ie-map-menu-section">
+              <span className="ie-map-menu-title">{bi(locale, "Atlas sheets", "地图分册")}</span>
+              {/* A phone used to hide these three chips below 460 px and leave
+                  them only as options inside the theatre select.  In the menu
+                  each is a full row at every width. */}
+              <div className="ie-map-sections ie-map-menu-row" role="tablist"
+                aria-label={bi(locale, "Atlas sheets", "地图分册")}>
+                {MAP_SECTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="tab"
+                    className={`ie-view-chip ie-map-section-chip${section === option.id ? " selected" : ""}`}
+                    data-testid={`ie-map-section-${option.id}`}
+                    aria-selected={section === option.id}
+                    onClick={chooseAndClose(() => frameSection(option.id))}
+                  >
+                    {locale === "zh_CN" ? option.labelZh : option.labelEn}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="ie-map-menu-section">
+              <span className="ie-map-menu-title">{bi(locale, "Framing", "取景")}</span>
+              <div className="ie-map-menu-row" role="group"
+                aria-label={bi(locale, "Framing", "取景")}>
+                <button
+                  type="button"
+                  className={`ie-view-chip${theatre === "all" ? " selected" : ""}`}
+                  data-testid="ie-map-fit"
+                  aria-pressed={theatre === "all"}
+                  onClick={chooseAndClose(() => frameTheatre("all"))}
+                >
+                  {bi(locale, "Whole map", "全图")}
+                </button>
+                <button
+                  type="button"
+                  className={`ie-view-chip${theatre === "capital" ? " selected" : ""}`}
+                  data-testid="ie-map-capital"
+                  aria-pressed={theatre === "capital"}
+                  title={capital ? spaceLabel(capital, locale) : undefined}
+                  onClick={chooseAndClose(frameCapital)}
+                >
+                  {bi(locale, "Capital", "首都")}
+                </button>
+                <select
+                  className="ie-select ie-view-select"
+                  data-testid="ie-map-theatre"
+                  aria-label={bi(locale, "Theatre", "战区")}
+                  value={theatre}
+                  onChange={(event) => {
+                    frameTheatre(event.target.value);
+                    setMenuOpen(false);
+                  }}
+                >
+                  {/* "Whole map" and "Capital" are the two buttons beside this
+                      list, so neither is repeated as a visible option. */}
+                  <option value="capital" hidden>{bi(locale, "Capital", "首都")}</option>
+                  {THEATRES.filter((option) => option.id !== "all").map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {locale === "zh_CN" ? option.labelZh : option.labelEn}
+                    </option>
+                  ))}
+                  <option value="all" hidden>{bi(locale, "Whole map", "全图")}</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="ie-map-menu-section">
+              <span className="ie-map-menu-title">{bi(locale, "Printed board", "印刷版图")}</span>
+              <a
+                className="ie-view-chip ie-view-board"
+                data-testid="ie-map-printed-board"
+                href="/board/imperialElegy"
+                target="_blank"
+                rel="noreferrer"
+                title={bi(locale, "Open the printed board as one vector sheet", "打开 1:1 印刷版图（矢量单页）")}
+              >
+                {bi(locale, "Printed board", "印刷版图")}
+              </a>
+            </div>
         </div>
       </div>
 

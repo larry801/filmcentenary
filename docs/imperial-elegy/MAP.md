@@ -29,13 +29,16 @@ actually fought on:
 - **Africa (`非洲`)** — the African board, including the Africa inset and the
   North African spaces printed on the main map.
 
-The chips live in the map's framing bar (`ie-map-section-europeAmerica`,
-`ie-map-section-asia`, `ie-map-section-africa`).  Selecting one crops the SVG
-viewBox in `components/map.tsx` to the section's box and clamps pan/zoom to that
-crop, so the three sheets can each use the full panel instead of sharing it with
-the whole world map.  The **Whole map** chip still restores the complete printed
-sheet, and the space finder automatically switches to the sheet containing the
-space it locates.
+The chips live in the map's **视图 / View** menu (`ie-map-menu`;
+`ie-map-section-europeAmerica`, `ie-map-section-asia`,
+`ie-map-section-africa`) — they were the framing bar's own chips until the bar
+was collapsed to three controls, and on a phone they are ordinary rows in the
+menu's sheet instead of `display: none` below 460 px.  Selecting one crops the
+SVG viewBox in `components/map.tsx` to the section's box and clamps pan/zoom to
+that crop, so the three sheets can each use the full panel instead of sharing it
+with the whole world map.  The **Whole map** chip still restores the complete
+printed sheet, and the space finder automatically switches to the sheet
+containing the space it locates.
 
 ## Regenerating the terrain
 
@@ -172,7 +175,7 @@ runtime: the sheet has no `<image>`, no external font and no stylesheet
 dependency when it is exported.
 
 - **Route** — `src/imperialElegy/components/PrintedBoardPage.tsx`, linked from
-  the map's framing bar as **印刷版图 / Printed board**.
+  the map's 视图 menu as **印刷版图 / Printed board**.
 - **Sheet** — `src/imperialElegy/components/PrintedBoard.tsx`; it uses the same
   traced terrain as the game map, so the two cannot drift apart.
 - **Export** — the page's **Download SVG** button serialises the inline SVG at

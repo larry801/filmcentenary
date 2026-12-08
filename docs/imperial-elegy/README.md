@@ -7,8 +7,8 @@ Imperial World at War, 1850–1920** (VUCA Simulations, design Michael Lorino).
 
 The map has a second presentation: `TABLE_3D.md` describes the 3D tabletop
 (three.js, orbit camera, standee counters) that coexists with the printed sheet.
-The sheet stays the default; the chip in the map's framing bar (or Display → Map)
-switches, and the choice is remembered.
+The sheet stays the default; the chip in the map's 视图 / View menu switches, and
+the choice is remembered.
 
 ## Visual system
 
@@ -76,8 +76,8 @@ yarn serve          # build + boardgame.io server (multiplayer)
 - Local hotseat: <http://localhost:5173/localIE>
 - Solo (pick one great power): <http://localhost:5173/localIE/solo>
 - Printed board (static, 1:1 vector sheet): <http://localhost:5173/board/imperialElegy>
-- 3D table: the `3D` chip in the map's framing bar (or Display → Map) on any
-  board page.
+- 3D table: the `3D` chip in the map's 视图 / View menu on any board page.
+- Full-screen map: the `⛶` in the map's framing bar or the track strip, or `f`.
 - Online match creation: `/imperialElegy`
 - Join/spectate: `/join/imperialElegy/:matchID/:player` (or `/spectate`)
 

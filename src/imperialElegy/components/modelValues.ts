@@ -452,6 +452,9 @@ export interface ModelValues {
   trayOpen: boolean;
   panelOpen: boolean;
   setPanelOpen: (open: boolean) => void;
+  /** The map owns the whole browser viewport (site bar, strip and footer hidden). */
+  mapFullscreen: boolean;
+  setMapFullscreen: SetState<boolean>;
   setTrayOpen: SetState<boolean>;
   trayExpanded: boolean;
   setTrayExpanded: SetState<boolean>;

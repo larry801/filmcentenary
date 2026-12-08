@@ -12,7 +12,7 @@ export type IconName =
   | "book-reference" | "chart" | "printer" | "download" | "crosshair"
   | "anchor" | "crossed-sabres" | "seal-decision" | "star" | "laurel-goal"
   | "fort" | "trench" | "rail" | "arrow-right" | "bot" | "lock"
-  | "warning-triangle" | "info-circle";
+  | "warning-triangle" | "info-circle" | "maximize" | "minimize";
 
 export type IconSize = 14 | 16 | 20 | 24;
 
@@ -51,6 +51,8 @@ const paths: Record<IconName, JSX.Element> = {
   lock: <><rect x="3.5" y="7" width="9" height="6.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></>,
   "warning-triangle": <><path d="M8 2.5l6 11H2z" /><line x1="8" y1="6" x2="8" y2="9.5" /><line x1="8" y1="11.2" x2="8" y2="11.4" /></>,
   "info-circle": <><circle cx="8" cy="8" r="6" /><line x1="8" y1="7" x2="8" y2="11.5" /><line x1="8" y1="4.5" x2="8" y2="4.7" /></>,
+  maximize: <><polyline points="2.5,6 2.5,2.5 6,2.5" /><polyline points="10,2.5 13.5,2.5 13.5,6" /><polyline points="13.5,10 13.5,13.5 10,13.5" /><polyline points="6,13.5 2.5,13.5 2.5,10" /></>,
+  minimize: <><polyline points="6,2.5 6,6 2.5,6" /><polyline points="13.5,6 10,6 10,2.5" /><polyline points="10,13.5 10,10 13.5,10" /><polyline points="2.5,10 6,10 6,13.5" /></>,
 };
 
 export const Icon = ({name, size = 16, className = ""}: IconProps): JSX.Element => (

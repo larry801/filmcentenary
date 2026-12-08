@@ -14,9 +14,17 @@ import {expect, test, type Page} from "@playwright/test";
 // SwiftShader too and starve their 10 s timeouts.
 test.use({launchOptions: {args: ["--enable-unsafe-swiftshader"]}});
 
+/** The presentation chips live in the map's 视图 menu now. */
+const openMapMenu = async (page: Page) => {
+    const menu = page.getByTestId("ie-map-menu");
+    if (await menu.getAttribute("aria-expanded") !== "true") await menu.click();
+    await expect(page.getByTestId("ie-map-menu-panel")).toBeVisible();
+};
+
 const openTable = async (page: Page) => {
     await page.goto("/localIE");
     await expect(page.getByTestId("ie-map")).toBeVisible();
+    await openMapMenu(page);
     await page.getByTestId("ie-map-view-table").click();
     const stage = page.locator(".ie-table-3d");
     await expect(stage).toBeVisible();
@@ -76,11 +84,13 @@ test("switching back to the sheet keeps the selection", async ({page}) => {
     const card = page.getByTestId("ie-space-card");
     const selected = await card.innerText();
 
+    await openMapMenu(page);
     await page.getByTestId("ie-map-view-sheet").click();
     await expect(page.getByTestId("ie-map")).toBeVisible();
     await expect(card).toHaveText(selected, {useInnerText: true});
 
     // And the choice is remembered, so a reload comes back to the table.
+    await openMapMenu(page);
     await page.getByTestId("ie-map-view-table").click();
     await expect(page.locator(".ie-table-3d")).toBeVisible();
     expect(await page.evaluate(() => window.localStorage.getItem("ie_map_view"))).toBe("table");
@@ -89,12 +99,14 @@ test("switching back to the sheet keeps the selection", async ({page}) => {
 test("the table has two materials and remembers the chosen one", async ({page}) => {
     const stage = await openTable(page);
     await expect(stage).toHaveAttribute("data-art", "felt");
+    await openMapMenu(page);
     await page.getByTestId("ie-table-art-paper").click();
     await expect(stage).toHaveAttribute("data-art", "paper");
     expect(await page.evaluate(() => window.localStorage.getItem("ie_table_art"))).toBe("paper");
 
     // The two materials are visibly different, not a class name only.
     const paper = await stage.screenshot();
+    await openMapMenu(page);
     await page.getByTestId("ie-table-art-felt").click();
     await expect(stage).toHaveAttribute("data-art", "felt");
     await page.waitForTimeout(400);
