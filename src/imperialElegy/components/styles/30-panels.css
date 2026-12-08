@@ -1043,6 +1043,12 @@
     "map"
     "hand";
   position: relative;
+  /* The orders drawer (`.ie-turn-slot`) and the gutter the space card keeps
+     clear of it — one value for both.  It is 40 % of the viewport capped at
+     348 px, so a laptop (768–870 px) gives the map 60 % instead of the 348 px
+     drawer covering all but 55 px of it; a wide desktop keeps the printed
+     348 px. */
+  --ie-orders-drawer: clamp(240px, 40vw, 348px);
   gap: var(--ie-space-1) var(--ie-space-2);
   min-height: 0;
   overflow: hidden;
@@ -1058,7 +1064,11 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: 348px;
+  /* One width for the drawer and for the gutter the space card keeps clear of
+     it.  It narrows with the viewport (see `.ie-table`'s custom property):
+     348 px is the ceiling, not a constant, because a fixed 348 px drawer over a
+     768 px table left the map under half the screen. */
+  width: var(--ie-orders-drawer, 348px);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -1074,8 +1084,19 @@
 /* The drawer floats over the map's right edge, and the space card runs the full
    width underneath it — so with the drawer open the card's trailing buttons sat
    under the drawer and could not be clicked (the drawer's body got the press).
-   Reserve the drawer's width on the card only while it is open. */
-.ie-table[data-orders-open="true"] .ie-map-footer { padding-right: 358px; }
+   Reserve the drawer's width on the card only while it is open.
+
+   Desktop only: a phone has no drawer (`.ie-turn-slot` is `display: contents`
+   below 768 px), but `data-orders-open` can still be true — a pending decision
+   or a battle sets it and never clears it.  Unscoped, this reserved 358 px of a
+   390 px screen, the footer wrapped one glyph per line and the map collapsed to
+   nothing.  `BoardLayout` also keeps the attribute false on a phone; this is
+   the cascade's own guard. */
+@media (min-width: 768px) {
+  .ie-table[data-orders-open="true"] .ie-map-footer {
+    padding-right: calc(var(--ie-orders-drawer) + 10px);
+  }
+}
 
 .ie-turn-slot > .ie-turn-panel { flex: 1 1 auto; min-height: 0; }
 

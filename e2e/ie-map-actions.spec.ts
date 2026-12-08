@@ -128,4 +128,30 @@ test.describe("on a phone", () => {
         expect(card!.y).toBeGreaterThanOrEqual(0);
         expect(card!.x + card!.width).toBeLessThanOrEqual(390);
     });
+
+    /**
+     * The drawer's gutter is desktop geometry, and it used to leak onto the
+     * phone: `panelOpen` is set by a decision or a battle and never cleared, so
+     * `data-orders-open` was true on a 390 px screen and `padding-right: 358px`
+     * on the footer wrapped the legend one glyph per line and squeezed the map
+     * stage to zero height.  Select a space on a wide viewport first (that is
+     * what opens the drawer, and only off a phone), then narrow to a handset.
+     */
+    test("a drawer opened at desktop width leaves the map its height on a phone", async ({page}) => {
+        await page.setViewportSize({width: 1440, height: 900});
+        await page.goto("/localIE");
+        await selectBerlin(page);
+        await expect(page.locator('[data-orders-open="true"]')).toHaveCount(1);
+
+        await page.setViewportSize({width: 390, height: 844});
+        // The layout follows the media query, not the resize event alone.
+        await expect(page.getByTestId("ie-mobile-dock")).toBeVisible();
+        await expect(page.locator('[data-orders-open="true"]')).toHaveCount(0);
+
+        await expect.poll(async () => (await page.locator(".ie-map-stage").boundingBox())?.height ?? 0)
+            .toBeGreaterThan(200);
+        const footer = await page.locator(".ie-map-footer").boundingBox();
+        expect(footer).not.toBeNull();
+        expect(footer!.width).toBeGreaterThanOrEqual(390 * 0.8);
+    });
 });
