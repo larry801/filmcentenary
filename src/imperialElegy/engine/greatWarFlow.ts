@@ -4191,7 +4191,17 @@ export const resolveGwWinter = (
       (battle) => battle.attacker === "AU" && battle.to === "serbia",
     );
     applyAuSerbiaClause(G, sawSerbianBattle, (state, power, delta) => changeStability(state, power, delta, ctx));
-    applyOttomanWinterJoin(G);
+    // The tutorial's own winter clause adds OT to the Triple Alliance.  That is
+    // the same state change as a printed neutral entry (29.3), so it has to
+    // take the same two follow-up steps: give OT an order slot and rebalance
+    // the bonus markers.  Without them OT was a belligerent with a war budget
+    // but no slot to spend it in: the order ran out, every ordinary seat was on
+    // zero budget, and `advanceGwImpulse` answered "no living, unpassed power
+    // left" — `gwPass` refused, so the maneuver step could never reach winter.
+    if (applyOttomanWinterJoin(G)) {
+      insertNeutralOrderSlot(G, "OT");
+      rebalanceBonusImpulse(G);
+    }
     // Clear any winter continuation left by an older interrupted save.
     gw.neutralEntry = null;
 

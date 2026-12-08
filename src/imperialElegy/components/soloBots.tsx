@@ -17,7 +17,7 @@
  */
 import React from "react";
 import {Ctx} from "boardgame.io";
-import {ImperialElegyState} from "../types";
+import {ImperialElegyState, Power} from "../types";
 import {powerForPlayer, useBotAutoSubmit} from "./botDriver";
 
 export interface SoloBotSeatProps {
@@ -27,17 +27,39 @@ export interface SoloBotSeatProps {
   playerID: string | null;
 }
 
+/**
+ * Raised when a bot's own escape move was refused too: the match can no longer
+ * be advanced automatically.
+ *
+ * A context rather than a prop: boardgame.io's `Client` only forwards its own
+ * props (matchID, playerID, …) to the board, and the solo page must not rebuild
+ * the cached client to pass a callback.  The page provides it; the headless
+ * seat reads it.
+ */
+export interface SoloStuckDetail {
+  power: Power;
+  reason: string;
+  move: string;
+}
+
+export const SoloStuckContext = React.createContext<((detail: SoloStuckDetail) => void) | undefined>(undefined);
+
 export {powerForPlayer};
 
 /** Drive one bot seat and render nothing. */
 export const SoloBotSeat = ({G, ctx, moves, playerID}: SoloBotSeatProps) => {
+  const reportStuck = React.useContext(SoloStuckContext);
+  const viewer = powerForPlayer(playerID);
   useBotAutoSubmit({
     G,
     ctx,
     moves,
-    viewer: powerForPlayer(playerID),
+    viewer,
     enabled: true,
     label: "[IE solo bot]",
+    onStuck: viewer === null || reportStuck === undefined
+      ? undefined
+      : (detail) => reportStuck({power: viewer, ...detail}),
   });
   return null;
 };

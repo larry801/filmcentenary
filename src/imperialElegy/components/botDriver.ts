@@ -14,13 +14,18 @@
  * state take the phase's legal escape move instead of re-sending the same
  * illegal move forever (boardgame.io re-syncs the view even when a move is
  * rejected, so a naive retry flooded the console and froze the match).
+ *
+ * *Who* owes a move and *what* move they owe is `engine/botSeat.ts`, shared with
+ * the server driver, so a dead seat's own wrap-up and the diplomacy escape can
+ * no longer drift between the two.  That module is also the only source of the
+ * escape move itself: this one used to keep its own phase→move table, which has
+ * been removed rather than left to fall out of step.
  */
 import React from "react";
 import {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "../types";
 import {POWER_KEYS} from "./boardHelpers";
-import {botMoveFor} from "../engine/bot";
-import {negotiationConcluded, negotiationDoneFor} from "../engine/negotiation";
+import {botEscapeMoveFor, botOwedNow, botResponseFor} from "../engine/botSeat";
 
 export interface BotDriverOptions {
   G: ImperialElegyState;
@@ -32,95 +37,139 @@ export interface BotDriverOptions {
   enabled: boolean;
   /** Console prefix for the repeated-refusal path, e.g. "[IE bot]". */
   label?: string;
+  /**
+   * Called once the match can no longer be advanced automatically: the escape
+   * move was refused too.  The solo page renders a visible hint from this
+   * instead of leaving the board silently frozen.
+   */
+  onStuck?: (detail: {reason: string; move: string}) => void;
 }
-
-/** The legal escape move when the bot's decided move keeps being refused. */
-export const ESCAPE_MOVE: Record<string, string> = {
-  action: "pass",
-  wartime: "passWarMove",
-  prep: "finishPrep",
-  diplomacy: "endDiplomacy",
-  end: "endPhaseTurn",
-  gwPlanning: "endGwPlanningMove",
-  gwManeuver: "gwPass",
-  gwWinter: "gwResolveWinter",
-};
 
 export const powerForPlayer = (playerID: string | null): Power | null =>
   playerID === null || playerID === undefined ? null : POWER_KEYS[Number(playerID)] ?? null;
 
+/** The retry bookkeeping: which decision was refused, and on which state. */
+export interface BotFailure {
+  /** `move|args` of the decision that was last attempted. */
+  key: string;
+  /** Fingerprint of the state it was attempted on. */
+  state: string;
+  /** Consecutive attempts of that same decision on that same state. */
+  count: number;
+  /** The escape move was already taken once for this decision and state. */
+  escaped: boolean;
+  /**
+   * The escape move was refused too (or there was none / it was the same move):
+   * nothing more can be tried on this state until it changes.
+   */
+  stuck: boolean;
+}
+
+export type BotStep =
+  | {action: "submit"; move: string; args?: unknown[]; failure: BotFailure}
+  | {action: "escape"; move: string; args?: unknown[]; failure: BotFailure}
+  | {action: "stuck"; reason: string; move: string; failure: BotFailure};
+
+/**
+ * Decide what to do with one bot decision, given what was refused before.
+ *
+ * boardgame.io re-syncs the view even when a move is rejected, so a driver that
+ * simply re-sends the same decision floods the console and freezes the match.
+ * The policy is, in order:
+ *
+ *  1. the same decision on the same state up to 3 times, then
+ *  2. take the phase's legal escape move (`botEscapeMoveFor`) once, and
+ *  3. if that escape is refused too — or is the very move being refused, or
+ *     there is none — report `stuck` so the page can say so instead of
+ *     spinning silently at 500 ms intervals forever.
+ *
+ * Pure, so the escalation contract is testable without a React tree.
+ */
+export const botSubmissionStep = (
+  decision: {move: string; args?: unknown[]},
+  stateKey: string,
+  previous: BotFailure | null,
+  escape: {move: string; args?: unknown[]} | null,
+): BotStep => {
+  const key = `${decision.move}|${JSON.stringify(decision.args ?? [])}`;
+  const sameDecision = previous !== null && previous.key === key && previous.state === stateKey;
+  const count = sameDecision ? previous.count + 1 : 0;
+  const escaped = sameDecision && previous.escaped;
+  if (count < 3) {
+    return {action: "submit", move: decision.move, args: decision.args, failure: {key, state: stateKey, count, escaped: false, stuck: false}};
+  }
+  // The escape gets exactly one attempt: if it did not move the state either,
+  // the next round is stuck, not another escape.
+  if (escaped) {
+    return {
+      action: "stuck",
+      reason: `${decision.move} and its escape ${escape?.move ?? "-"} were both refused`,
+      move: decision.move,
+      failure: {key, state: stateKey, count, escaped: true, stuck: true},
+    };
+  }
+  if (escape === null) {
+    return {
+      action: "stuck",
+      reason: `${decision.move} is refused and this phase has no legal exit`,
+      move: decision.move,
+      failure: {key, state: stateKey, count, escaped: false, stuck: true},
+    };
+  }
+  if (escape.move === decision.move && JSON.stringify(escape.args ?? []) === JSON.stringify(decision.args ?? [])) {
+    return {
+      action: "stuck",
+      reason: `${escape.move} is refused in this phase`,
+      move: decision.move,
+      failure: {key, state: stateKey, count, escaped: false, stuck: true},
+    };
+  }
+  return {action: "escape", move: escape.move, args: escape.args, failure: {key, state: stateKey, count, escaped: true, stuck: false}};
+};
+
 /**
  * Submit this seat's bot decision whenever it is the bot's turn to act.
  *
- * The bot needs to act when there is an open pending decision addressed to this
- * power, or when it is this power's normal turn (action / wartime / prep /
- * diplomacy / gwManeuver all use `isActive`; end / gwPlanning / gwWinter ask
- * every power to take its turn sequentially, so the phase alone is enough).
- *
- * 9.1 adds two cases.  During the negotiation segment every seat may close its
- * own segment (and answer an offer addressed to it) out of turn, so a bot must
- * not wait behind the active power.  And because the home-card step stays
- * closed until *every* seat has finished negotiating, a bot that has already
- * closed its own segment has to park instead of proposing a card the engine
- * refuses.
+ * `botOwedNow` decides when; `botResponseFor` decides what.  An eliminated seat
+ * is *not* skipped: the engine accepts its own wrap-up (a dead seat still
+ * holding the Great War slot passes through `gwPass`, 30.0), and skipping it
+ * froze solo matches whose active GW seat was eliminated.
  */
-export const useBotAutoSubmit = ({G, ctx, moves, viewer, enabled, label = "[IE bot]"}: BotDriverOptions) => {
+export const useBotAutoSubmit = ({G, ctx, moves, viewer, enabled, label = "[IE bot]", onStuck}: BotDriverOptions) => {
   const phase = G.phase;
   const pending = G.pending;
-  const eliminated = viewer === null || G.powers[viewer]?.eliminated === true;
-  const isActive = viewer !== null && viewer === G.activePower;
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const failureRef = React.useRef<{key: string; state: string; count: number} | null>(null);
+  const failureRef = React.useRef<BotFailure | null>(null);
 
   React.useEffect(() => {
-    if (!enabled || viewer === null || eliminated) return;
-
-    const negotiatingBot = phase === "diplomacy" && (
-      !negotiationDoneFor(G, viewer) ||
-      (G.negotiation?.offers ?? []).some((offer) => offer.status === "proposed" && offer.to === viewer)
-    );
-    // 9.1: the home-card step stays closed until every seat has finished
-    // negotiating, so a bot that has closed its own segment parks.
-    const parkedUntilNegotiationCloses = phase === "diplomacy"
-      && negotiationConcluded(G) === false
-      && !negotiatingBot;
-    const needsAct =
-      (pending !== null && pending.power === viewer) ||
-      (pending === null && !parkedUntilNegotiationCloses && (
-        isActive ||
-        negotiatingBot ||
-        phase === "end" ||
-        phase === "gwPlanning" ||
-        phase === "gwWinter"
-      ));
-    if (!needsAct) return;
+    if (!enabled || viewer === null) return;
+    const owed = botOwedNow(G, viewer);
+    if (!owed.owed) return;
+    // A seat already reported stuck on this exact state must not keep re-sending
+    // the refused escape every 500 ms; a state change clears it below.
+    const stuckStateKey = `${G.turn}|${phase}|${G.activePower}|${G.cpRemaining}|${G.log.length}|${pending?.id ?? "-"}`;
+    if (failureRef.current?.stuck === true && failureRef.current.state === stuckStateKey) return;
 
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
       try {
-        const decision = botMoveFor(G, ctx, viewer);
-        const key = `${decision.move}|${JSON.stringify(decision.args ?? [])}`;
+        const decision = botResponseFor(G, ctx, viewer);
         // A rejected move leaves the state untouched, so "same decision on an
-        // unchanged state" is the reliable failure signal.
-        const stateKey = `${G.turn}|${phase}|${G.activePower}|${G.cpRemaining}|${G.log.length}|${pending?.id ?? "-"}`;
-        const previous = failureRef.current;
-        const count = previous !== null && previous.key === key && previous.state === stateKey
-          ? previous.count + 1
-          : 0;
-        if (count >= 3) {
-          // The engine keeps refusing this decision.  Take a legal escape move
-          // so the match can continue instead of spinning forever.
-          failureRef.current = {key, state: stateKey, count};
-          const fallback = ESCAPE_MOVE[phase];
-          console.warn(`${label} repeated invalid decision`, key, "→ falling back to", fallback);
-          const fn = fallback === undefined ? undefined : moves[fallback];
-          if (typeof fn === "function") fn();
+        // unchanged state" is the reliable failure signal.  The escalation
+        // (retry ×3 → one legal escape → visible stuck) is `botSubmissionStep`.
+        const step = botSubmissionStep(decision, stuckStateKey, failureRef.current, botEscapeMoveFor(G, viewer));
+        failureRef.current = step.failure;
+        if (step.action === "stuck") {
+          console.warn(`${label} cannot advance ${viewer}:`, step.reason);
+          onStuck?.({reason: step.reason, move: step.move});
           return;
         }
-        failureRef.current = {key, state: stateKey, count};
-        const fn = moves[decision.move];
-        if (typeof fn === "function") fn(...(decision.args ?? []));
+        if (step.action === "escape") {
+          console.warn(`${label} repeated invalid decision`, decision.move, "→ falling back to", step.move);
+        }
+        const fn = moves[step.move];
+        if (typeof fn === "function") fn(...(step.args ?? []));
       } catch (err) {
         console.warn(`${label} auto-submit error`, err);
       }
@@ -135,5 +184,5 @@ export const useBotAutoSubmit = ({G, ctx, moves, viewer, enabled, label = "[IE b
   // G and ctx change on every game-state update — that is the correct trigger.
   // `moves` is a stable boardgame.io object.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [G, ctx, enabled, viewer, eliminated, pending, isActive, phase]);
+  }, [G, ctx, enabled, viewer, phase, pending]);
 };

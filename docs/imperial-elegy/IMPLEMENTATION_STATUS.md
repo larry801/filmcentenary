@@ -1,3 +1,77 @@
+## Fixed: a solo match no longer freezes on a bot's turn (2026-12-09)
+
+Branch `fix/ie-solo-bot-stall`.  Reported as "修复帝国挽歌solo卡住问题", with the
+symptom given as "机器人回合不动" — the bots' turn simply stopped advancing — and
+no console output to go on.
+
+The engine was not deadlocking: the seeded self-play census that already guards
+this game kept reaching a result in every scenario.  The stall was in the solo
+page's only bot driver, `components/botDriver.ts`, which had no test at all
+(`useBotAutoSubmit` needs a React render, the page a browser).  Five distinct
+stalls were found on that path, each a different way for the driver to stop
+sending a move the engine was waiting for:
+
+- **A dead seat was skipped outright.**  The driver returned early for
+  `eliminated`, but a seat killed mid-impulse still holds `G.activePower` and
+  the engine accepts its own `gwPass` wrap-up (30.0, `advanceGwImpulse`'s
+  `deadSeatBonus`); the server driver never skipped it.  With the slot on an
+  eliminated bot, all five bots concluded "not my turn" and the maneuver step
+  never reached winter.  The same skip left a dead bot's `prepDone` /
+  `endDone` / `homeChosen` unset, and those flags are reset for *every* power, so
+  those phases could not close either.
+- **`engine/bot.ts` mutated immer-frozen client state.**  Choosing an influence
+  target used `alliedBmpitTarget`, which writes to `G`; under the client the
+  state is frozen, so the decision threw and the driver silently skipped it.
+- **The bot named targets the move refused.**  `placeDiplomacy` was chosen with
+  the *influence* gate, so the same illegal target was re-sent every 500 ms
+  (150 refused `placeDiplomacy` in a real solo turn); an elite corps was picked
+  in a space `canRecruitIn` would not allow.
+- **The `end` phase was treated as one seat's turn.**  `activePower` is left
+  over from the action phase and `endPhaseTurn` never advances it, so gating on
+  "active" re-sent an idempotent `endPhaseTurn` to that one seat forever while
+  the seats behind it never wrote their flag.
+- **The Great War could not reach winter.**  The bonus-impulse decision answered
+  "the first option", which kept naming an alliance member whose budget was
+  already spent; that member could only pass, the same slot reopened, and the
+  step looped.  Separately, the tutorial's Ottoman winter join gave OT a budget
+  but no place in the order, so `gwPass` was refused ("No living, unpassed power
+  left in the order").
+
+**Fix.**
+
+- `engine/botSeat.ts` (new) is the one answer to *who owes a move* and *what
+  move*, shared by the client driver, the server driver's callers and the tests.
+  `botOwedNow` keys the `end` phase on each seat's own `endDone` and gives a
+  dead seat its phase-legal wrap-up instead of skipping it; `botResponseFor`
+  routes open decisions through `botPendingMove` rather than taking the first
+  option.
+- `components/botDriver.ts` no longer skips eliminated seats, and its
+  repeated-refusal policy is now a pure `botSubmissionStep`: the same decision
+  on an unchanged state is tried three times, then the phase's one legal escape
+  (`botEscapeMoveFor`), then it reports **stuck** — once — instead of spinning
+  forever.  `soloMatch.tsx` renders that as a visible `ie-solo-stuck` alert
+  (`对局已无法自动推进——` / "The match can no longer advance automatically —")
+  naming the seat, where before the board just froze with nothing on screen.
+- `engine/bot.ts` gained a `diplomacyTarget` helper (a space whose
+  `diplomacyPlacementProblem` is null), an `alreadyInfluenced` guard on the
+  influence branch, `efDestinationAllowed` + the expeditionary counter check,
+  and a `canRecruitIn(..., "eliteCorps")` guard on the elite-corps branch.
+- `engine/greatWarFlow.ts#resolveGwWinter` now calls `insertNeutralOrderSlot` and
+  `rebalanceBonusImpulse` when `applyOttomanWinterJoin` adds OT, so a power that
+  joins with a budget also has a slot to pass in.
+
+**Coverage.** `soloProgress.test.ts` drives the real reducer — one seat at a
+time, each asking from its own `redactForView` projection as the six headless
+drivers do — through all five scenarios (campaign, the 1850 tutorial, 1870,
+1880, the Great War tutorial) and requires a decisive `result` in each, plus one
+six-client `Local()` end-to-end run for the real transport and four dead-seat
+unit cases.  `components/botDriver.test.ts` pins the owe table (pending, active,
+end, diplomacy park, `gwPlanning`, `gwWinter`, dead GW seat) and the refusal
+escalation (retry ×3 → one escape → stuck once; a changed state clears it; the
+escape is never the refused move).  Local: `npx tsc --noEmit` clean apart from
+the pre-existing missing `three` module in `table3d/scene.ts`; both suites green.
+Authoritative full run is GitHub Actions.
+
 ## Added: the rest of the D and E invariant groups (2026-12-08)
 
 Branch `test/ie-invariants-d-e`.  Completes both groups the catalog still
@@ -4993,25 +5067,20 @@ yarn build:server
 # all repository regressions
 yarn test
 
-# IE browser specs (preview prerequisites below; full commands in README)
-./node_modules/.bin/playwright test --config=playwright.ie-regression.config.ts e2e/imperial-elegy.spec.ts
-./node_modules/.bin/playwright test --config=playwright.ie-controls.config.ts e2e/imperial-elegy-controls.spec.ts
-./node_modules/.bin/playwright test --config=playwright.ie-spectator.config.ts e2e/imperial-elegy-spectator.spec.ts
-
 # asset integrity
 python3 scripts/extract-imperial-elegy.py --check
 ```
 
-The IE browser specs use three separate Playwright configs. The **regression**
-config (5 tests, preview `:5203`) and the **controls** config (3 tests, preview
-`:5201`) each start their own `vite preview` over `build/`; the **spectator**
-config (3 tests) self-starts a boardgame.io server on `:4004` and a preview on
-`:5202` and requires `yarn build:server` first (build the server after
-`yarn build`, which clears `build/`). The default `yarn test:e2e` ignores all
-three because they do not run on the dev server's origin; `yarn test:e2e:ie`
-runs them. **Browser specs were rerun on this build:** 5/5 regression, 3/3
-controls and 3/3 spectator passed. The full commands are in
-[`README.md#ie-playwright-configs`](README.md#ie-playwright-configs).
+> **Correction (2026-12-09).** The three IE Playwright configs named in older
+> entries of this file (`playwright.ie-regression|ie-controls|ie-spectator
+> .config.ts`, `e2e/imperial-elegy.spec.ts`, `e2e/imperial-elegy-controls.spec.ts`,
+> `e2e/imperial-elegy-spectator.spec.ts`) no longer exist in the tree. The
+> current browser coverage is `e2e/ie-map-actions.spec.ts` (the map's action
+> entry), plus the shared hotseat/lobby specs; everything else the deleted specs
+> once named is covered by the Jest suites above. Where an older entry below
+> cites one of those files, read it as "was covered by a browser spec at the
+> time"; the rule itself is pinned by the Jest suite named in the same entry.
+
 
 ### Targeted evidence available in the tree
 
@@ -5039,7 +5108,7 @@ controls and 3/3 spectator passed. The full commands are in
 | Round-4 capital / war / Poland / UI | `capitalBookkeeping` (12), `wartimeKnockout` (12), `italianRebuild` (9), `minorWar` (14), `allyAidShift` (6), `italyRandomShift` (10), `allianceCardTie` (6), `polishRecruitment` (14), `tsrrRailArmy` (10), `nonPlayerCounters` (8), `cardImpulseWindows` (21), `looseGripSpaces` (8), `navalTransport` (14), `usExit` (4), `revealedGoalsUi` (3), `polishDeployToggle` (5), `indiaTreatyGuard` (5), `zollverein` (4) and `joinYourCountryArmyPool` (4) cover the round-4 rules. |
 | Round-5 war clauses / elimination | `minorAbandonment` (8), `seekingAid` (22), `loserTreatyChoice` (8), `italyAidShift` (9), `eliminationDisplacement` (12), `formerlyControlledRail` (11) and `gwMajorChitCleanup` (10) cover 13.4.1/13.4.2/14.2/16.1.6 and the 15.6/30.1/30.2 cleanup. |
 | Round-5 naval / flags / colonial / Poland | `navalDrmComplete` (7), `dreadnoughtLosses` (4), `transitInterception` (11), `ordinaryRetreatChoice` (8), `battleDrmConsumption` (11), `turnDurationFlags` (6), `exhaustionImpulseBoundary` (9), `colonialTransferChoice` (10), `colonialBonusCpAllocation` (7), `a79Removal` (8), `nonPlayerPlacementLimits` (19), `polishCap` (7) and `tsrrAllies` (11) cover the remaining printed DRMs/losses/retreats, flag lifecycles, Exhaustion timing, colonial choices/A79 and non-player/Polish/TSRR limits. |
-| Browser smoke | `e2e/imperial-elegy.spec.ts` (5), `e2e/imperial-elegy-controls.spec.ts` (3) and `e2e/imperial-elegy-spectator.spec.ts` (3) cover seat switching, map/card play, a support decision, bilingual rendering, online creation, panels and spectators. Controls/regression need a manual preview (`:5201`/`:5203`); spectator self-starts `:4004`/`:5202`. |
+| Browser smoke | `e2e/ie-map-actions.spec.ts` covers the map's action entry and close paths. (The older `imperial-elegy*.spec.ts` trio named here was removed — see the correction under Commands; the seat switching, card play, support decision, bilingual rendering, online creation and panel behaviour it covered is pinned by the Jest suites in the rows above.) |
 
 The prior QA run in `docs/qa/ie-hotseat-2026-11-12/REPORT.md` predates this work;
 the targeted counts above are the current evidence. The manifest on this

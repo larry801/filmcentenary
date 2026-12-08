@@ -389,6 +389,10 @@ const S = {
     soloNewGameTitle: "Start a new solo match?",
     soloNewGameBody: "The current game will end and you return to the setup page to choose the great power and the scenario again.",
     soloNewGameConfirm: "End and choose",
+    // Shown when a bot's own escape move was refused too, so the board stopped
+    // advancing on its own.  The seat name follows the sentence.
+    soloStuck: "The match can no longer advance automatically —",
+    soloStuckHint: "Start a new game to play again.",
     english: "English",
     chinese: "中文",
     rulesCoverage: "Rules & sources",
@@ -778,6 +782,8 @@ const S = {
     soloNewGameTitle: "开始新的单人游戏？",
     soloNewGameBody: "当前对局将结束，返回选择大国与剧本的页面重新开始。",
     soloNewGameConfirm: "结束并重选",
+    soloStuck: "对局已无法自动推进——",
+    soloStuckHint: "可点「新游戏」重新开始。",
     english: "English",
     chinese: "中文",
     rulesCoverage: "规则与来源",
