@@ -646,6 +646,8 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
     }
     if (G.pendingTutorialEvent !== undefined) return G.pendingTutorialEvent.responding;
     if (G.pendingActivation !== undefined) return G.pendingActivation.ally;
+    if (G.pendingMinorWarDeclarations !== undefined) return G.pendingMinorWarDeclarations.remaining[0];
+    if (G.pendingMinorIntervention !== undefined) return G.pendingMinorIntervention.remaining[0];
     if (G.pendingTribute !== undefined) return G.pendingTribute.target;
     if (G.pendingAbjuration !== undefined) return "protestant";
     if (G.pendingCityRebels !== undefined) {

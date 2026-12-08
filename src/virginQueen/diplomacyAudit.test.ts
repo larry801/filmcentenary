@@ -1,7 +1,8 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {POWERS, Power, VQGame} from "./constant/general";
-import {declareWar, formAlliance} from "./moves";
+import {chooseMinorIntervention, declareWar, formAlliance, respondMinorWarDeclaration} from "./moves";
+import {moveError} from "./movePolicy";
 import {declareOttomanTributeWar, resolveMinorDiplomacy, setupGame, warCost} from "./util";
 
 const context = (player = "1", phase = "diplomacy"): Ctx => ({
@@ -71,16 +72,38 @@ describe("one payment covers every declaration in the diplomacy step (rule 9.4 s
 });
 
 describe("Ottoman Tribute on Venice brings the intervening power to war (rule 9.4 step 4)", () => {
-    it("sets war between the winner of the status check and the Ottoman", () => {
+    it("lets the winner intervene and puts it at war with the Ottoman", () => {
         const G = game();
         setInfluence(G, "venice", "france", 9);
         G.minorDiplomacyResolved = G.minorDiplomacyResolved.filter((minor) => minor !== "venice");
 
         declareOttomanTributeWar(G, context("0", "action"), "venice");
+        // Rule 9.4 step 4: the winner must choose Intervention or Isolation;
+        // the choice is a pending window, not an automatic war.
+        expect(G.pendingMinorIntervention?.minor).toBe("venice");
+        expect(G.pendingMinorIntervention?.declarer).toBe("ottoman");
+        expect(G.pendingMinorIntervention?.remaining[0]).toBe("france");
+
+        expect(chooseMinorIntervention(G, context("3", "action"), {choice: "intervene"})).toBeUndefined();
 
         expect(G.powers.france.alliedMinors).toContain("venice");
         expect(G.powers.france.wars).toContain("ottoman");
         expect(G.powers.ottoman.wars).toContain("france");
+    });
+
+    it("offers Isolation as the alternative, leaving the minor inactive", () => {
+        const G = game();
+        setInfluence(G, "venice", "france", 9);
+        G.minorDiplomacyResolved = G.minorDiplomacyResolved.filter((minor) => minor !== "venice");
+
+        declareOttomanTributeWar(G, context("0", "action"), "venice");
+        expect(chooseMinorIntervention(G, context("3", "action"), {choice: "isolate"})).toBeUndefined();
+
+        // The winner forfeits the ally and avoids the war.
+        expect(G.powers.france.alliedMinors).not.toContain("venice");
+        expect(G.powers.france.wars).not.toContain("ottoman");
+        // Spain finished second and now gets the same option.
+        expect(G.pendingMinorIntervention?.remaining).toEqual(["spain"]);
     });
 });
 
@@ -120,5 +143,116 @@ describe("Ireland activation (rule 24.2)", () => {
         expect(resolveMinorDiplomacy(G, context("1", "action"), "ireland")).toBe("spain");
         expect(G.powers.spain.wars).toContain("england");
         expect(G.powers.england.wars).toContain("spain");
+    });
+});
+
+describe("24.2 step 2: powers at war with the activated minor choose (rule 9.4 all-times list)", () => {
+    const prepare = (G: VQGame): void => {
+        setInfluence(G, "ireland", "spain", 9);
+        G.minorDiplomacyResolved = G.minorDiplomacyResolved.filter((minor) => minor !== "ireland");
+        G.powers.england.warsMinors = ["ireland"];
+        G.spaces.cork.control = "ireland";
+        G.spaces.cork.land = {england: {regular: 1, merc: 0, cav: 0}};
+    };
+
+    it("queues every warring power and asks the first in impulse order", () => {
+        const G = game();
+        prepare(G);
+        G.powers.france.warsMinors = ["ireland"];
+
+        resolveMinorDiplomacy(G, context("1", "action"), "ireland");
+
+        expect(G.pendingMinorWarDeclarations?.minor).toBe("ireland");
+        expect(G.pendingMinorWarDeclarations?.activator).toBe("spain");
+        expect(G.pendingMinorWarDeclarations?.remaining).toEqual(["england", "france"]);
+        expect(moveError(G, "buildLand")).toBeDefined();
+    });
+
+    it("declares at no cost and runs the Irish special case afterwards", () => {
+        const G = game();
+        prepare(G);
+
+        resolveMinorDiplomacy(G, context("1", "action"), "ireland");
+        expect(respondMinorWarDeclaration(G, context("2", "action"), {declare: true})).toBeUndefined();
+
+        expect(G.pendingMinorWarDeclarations).toBeUndefined();
+        expect(G.powers.england.wars).toContain("spain");
+        expect(G.pendingRebelMove).toEqual({power: "spain", space: "ulster", minor: "ireland"});
+    });
+
+    it("declining displaces the power's units from the minor's controlled spaces", () => {
+        const G = game();
+        prepare(G);
+
+        resolveMinorDiplomacy(G, context("1", "action"), "ireland");
+        expect(respondMinorWarDeclaration(G, context("2", "action"), {declare: false})).toBeUndefined();
+
+        expect(G.powers.england.wars).not.toContain("spain");
+        expect(G.spaces.cork.land.england).toBeUndefined();
+        expect(G.pendingRebelMove).toEqual({power: "spain", space: "ulster", minor: "ireland"});
+    });
+
+    it("does not ask a power barred by the all-times restrictions", () => {
+        const G = game();
+        prepare(G);
+        // Rule 9.4: a current ally (or the activator itself) never gets the choice.
+        G.powers.england.allies.push("spain");
+        G.powers.spain.allies.push("england");
+
+        resolveMinorDiplomacy(G, context("1", "action"), "ireland");
+
+        expect(G.pendingMinorWarDeclarations).toBeUndefined();
+        expect(G.spaces.cork.land.england).toBeUndefined();
+        expect(G.pendingRebelMove).toEqual({power: "spain", space: "ulster", minor: "ireland"});
+    });
+});
+
+describe("9.4 step 4: Intervention versus Isolation", () => {
+    it("intervention allies the winner and displaces shared-space units (12.5)", () => {
+        const G = game();
+        setInfluence(G, "venice", "france", 9);
+        G.minorDiplomacyResolved = G.minorDiplomacyResolved.filter((minor) => minor !== "venice");
+        // Both powers share the Adriatic; neither controls it, so both are
+        // displaced once the war begins.
+        G.seaZones.adriatic.naval.spain = {galley: 1, galleon: 0, racebuilt: 0, corsair: 0};
+        G.seaZones.adriatic.naval.france = {galley: 1, galleon: 0, racebuilt: 0, corsair: 0};
+
+        declareOttomanTributeWar(G, context("0", "action"), "venice");
+        expect(chooseMinorIntervention(G, context("3", "action"), {choice: "intervene"})).toBeUndefined();
+
+        expect(G.powers.france.alliedMinors).toContain("venice");
+        expect(G.powers.france.wars).toContain("ottoman");
+        // France declares on the Ottoman; the Ottoman is not asked to answer a
+        // second declaration for the same war.
+        expect(G.pendingMinorWarDeclarations).toBeUndefined();
+    });
+
+    it("passes the option to the runner-up after an isolation", () => {
+        const G = game();
+        setInfluence(G, "venice", "france", 9);
+        G.minorDiplomacyResolved = G.minorDiplomacyResolved.filter((minor) => minor !== "venice");
+
+        declareOttomanTributeWar(G, context("0", "action"), "venice");
+        expect(chooseMinorIntervention(G, context("3", "action"), {choice: "isolate"})).toBeUndefined();
+        expect(G.pendingMinorIntervention?.remaining).toEqual(["spain"]);
+
+        expect(chooseMinorIntervention(G, context("1", "action"), {choice: "intervene"})).toBeUndefined();
+        expect(G.pendingMinorIntervention).toBeUndefined();
+        expect(G.powers.spain.alliedMinors).toContain("venice");
+        expect(G.powers.spain.wars).toContain("ottoman");
+    });
+
+    it("intervenes automatically when there is no event API to ask", () => {
+        const G = game();
+        setInfluence(G, "venice", "france", 9);
+        G.minorDiplomacyResolved = G.minorDiplomacyResolved.filter((minor) => minor !== "venice");
+        const headless = {currentPlayer: "0", playerID: "0", phase: "action", numPlayers: 6,
+            random: {Die: () => 6, Shuffle: (cards: unknown[]) => cards}} as unknown as Ctx;
+
+        declareOttomanTributeWar(G, headless, "venice");
+
+        expect(G.pendingMinorIntervention).toBeUndefined();
+        expect(G.powers.france.alliedMinors).toContain("venice");
+        expect(G.powers.france.wars).toContain("ottoman");
     });
 });

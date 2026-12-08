@@ -514,6 +514,13 @@ export const setupGame = (ctx: Ctx, setupData?: ScenarioSetupData): VQGame => {
         protestantSpacesMapAtStart: 0,
     };
 
+    // Scenario Book p. 9: the Tournament setup prints the Huguenot Capital at
+    // La Rochelle ("scm, Huguenot Capital").  The Campaign setup prints no
+    // capital marker, so its Huguenot capital is only designated by a
+    // rebellion (the printed La Rochelle/Amsterdam fallbacks in
+    // `capitalSpacesFor` cover Spring/winter until then).
+    if (scenarioId === "tournament") G.protestantCapital = "laRochelle";
+
     G.protestantSpacesMapAtStart = mapProtestantSpaceCount(G);
     // The printable map in this repository draws fewer Protestant spaces than
     // the Scenario Book's track (18/30).  Keep the difference as off-map
@@ -1203,12 +1210,162 @@ export const minorAlly = (G: VQGame, minor: MinorPower): Power | undefined =>
 export const minorAvailable = (G: VQGame, minor: MinorPower): boolean =>
     minor !== "portugal" || POWERS.some((p) => G.minorInfluenceDefaults[p].portugal !== undefined);
 
+/**
+ * Rule 9.4 "Restrictions at All Times": a free declaration of war is also
+ * barred by the same list, so a power that is allied with (or co-seated with)
+ * the activator, or already at war with it, has no choice to make.
+ *
+ * The N/A / "Possible Ally" bar applies only to the minor-power boxes
+ * (`MINOR_WAR_COST` stores those as `undefined`); every major-power pair has a
+ * printed cost, so no major-major declaration is forbidden on that ground.
+ */
+export const canDeclareWarAtAllTimes = (G: VQGame, a: Power, b: Power): boolean =>
+    a !== b && !samePlayer(G, a, b) && !atWar(G, a, b) && !allied(G, a, b);
+
+/**
+ * Rule 12.5 displacement of one power's units out of the given spaces: land
+ * units (with their army leaders) to the nearest friendly-controlled
+ * fortified space, naval units (with their naval leaders) to the nearest
+ * friendly-controlled port.  Units with no destination are eliminated.
+ */
+export const displacePowerUnits = (G: VQGame, power: Power, spaceIds: string[]): void => {
+    for (const id of spaceIds) {
+        const space = G.spaces[id];
+        if (space === undefined) continue;
+        const land = space.land[power];
+        if (land !== undefined && landCount(land) > 0) {
+            const destination = nearestFriendlyFortifiedFrom(G, power, id);
+            const leaders = stackLeaders(G, id, power, "army");
+            if (destination !== undefined) {
+                moveLandStack(G, id, destination, power);
+                if (leaders.length > 0) moveLeaders(G, id, destination, leaders);
+                pushLog(G, `${powerLabel(power)} land units are displaced from ${SPACE_BY_ID[id].name} to ${SPACE_BY_ID[destination].name}.`);
+            } else {
+                delete space.land[power];
+                if (leaders.length > 0) moveLeaders(G, id, "pool", leaders);
+                pushLog(G, `${powerLabel(power)} land units in ${SPACE_BY_ID[id].name} are eliminated (no friendly fortified space).`);
+            }
+        }
+        const naval = space.naval[power];
+        if (naval !== undefined && navalCount(naval) > 0) {
+            const destination = nearestFriendlyPortFromSpace(G, power, id);
+            const leaders = stackLeaders(G, id, power, "naval");
+            if (destination !== undefined) {
+                moveNavalStack(G, id, destination, power);
+                if (leaders.length > 0) moveLeaders(G, id, destination, leaders);
+                pushLog(G, `${powerLabel(power)} naval units are displaced from ${SPACE_BY_ID[id].name} to ${SPACE_BY_ID[destination].name}.`);
+            } else {
+                delete space.naval[power];
+                if (leaders.length > 0) moveLeaders(G, id, "pool", leaders);
+                pushLog(G, `${powerLabel(power)} naval units in ${SPACE_BY_ID[id].name} are eliminated (no friendly port).`);
+            }
+        }
+    }
+};
+
+/**
+ * Rule 24.2 steps 3-6 for a minor that is not (or is no longer) allied:
+ * clear the old ally's markers, let the winner take control, then run step 2
+ * (the free war declarations of powers at war with the minor) and, once that
+ * queue drains, the Irish special case.
+ */
+const finishMinorActivation = (G: VQGame, ctx: Ctx, minor: MinorPower, winner: Power): void => {
+    if (minor === "ireland") {
+        // Rule 24.2 step 6: clear every land unit from Ulster, add the
+        // fortress, and place 3 Irish rebels there.
+        const ulster = G.spaces.ulster;
+        if (ulster !== undefined) {
+            ulster.land = {};
+            ulster.fortress = true;
+            addLandFromPool(G, "ulster", "ireland", "regular", 3);
+        }
+        // Rule 24.2 step 6: the new ally may immediately declare war on
+        // the power controlling Dublin at no CP; Spain may only do so
+        // against England while their DOW cost is 3 or less.
+        const dublin = G.spaces.dublin?.control;
+        if (isPower(dublin) && dublin !== winner && ownerOf(G, dublin) !== undefined &&
+            !allied(G, winner, dublin) && !atWar(G, winner, dublin) &&
+            !(winner === "spain" && dublin === "england" && warCost(G, winner, dublin) > 3)) {
+            setWar(G, winner, dublin);
+            pushLog(G, `${powerLabel(winner)} declares war on ${powerLabel(dublin)} at no cost (24.2 step 6).`);
+        }
+        // Rule 24.2 step 6: one free formation move from Ulster to Dublin.
+        G.pendingRebelMove = {power: winner, space: "ulster", minor: "ireland"};
+        const allyOwner = ownerOf(G, winner);
+        if (allyOwner !== undefined) eventsOf(ctx).setActivePlayers({value: {[allyOwner]: "rebelMoveChoice"}});
+    }
+};
+
+/** Rule 24.2 Activation Procedure, steps 1-6. */
+export const activateMinorFor = (G: VQGame, ctx: Ctx, minor: MinorPower, winner: Power): void => {
+    const def = MINOR_DIPLOMACY[minor];
+    const oldAlly = minorAlly(G, minor);
+    if (oldAlly !== undefined && oldAlly !== winner) {
+        G.powers[oldAlly].alliedMinors = G.powers[oldAlly].alliedMinors.filter((m) => m !== minor);
+        for (const s of SPACES.filter((space) => spaceHomes(space).includes(minor))) {
+            if (G.spaces[s.id].control === oldAlly) G.spaces[s.id].control = minor;
+        }
+    }
+    if (!G.powers[winner].alliedMinors.includes(minor)) G.powers[winner].alliedMinors.push(minor);
+    // Step 2 runs before steps 3-4 flip control, so snapshot the spaces the
+    // minor controls now; a power that declines loses its units from them.
+    const controlled = SPACES.map((space) => space.id).filter((id) => G.spaces[id].control === minor);
+    // A power "currently at war with this minor power" is one with an At War
+    // marker in the minor's column; step 5 removes those markers below, so
+    // read them first.
+    const warPowers = POWERS.filter((p) => p !== winner && G.powers[p].warsMinors.includes(minor));
+    // Rule 24.2 steps 3-4: only the printed Activate powers lose their
+    // control markers here (a Deactivate-only power such as England in
+    // Ireland keeps Dublin), and units of any other power in a flipped
+    // space are displaced.
+    const flipped: string[] = [];
+    for (const s of SPACES.filter((space) => spaceHomes(space).includes(minor))) {
+        const owner = G.spaces[s.id].control;
+        if (owner === minor) {
+            // The minor's own marker is simply replaced by its new ally.
+            G.spaces[s.id].control = winner;
+        } else if (isPower(owner) && def.activateOrder.includes(owner)) {
+            // Rule 24.2 steps 3-4: a marker belonging to a major that was
+            // eligible to activate this minor is removed, and units of any
+            // other power in that space are displaced.
+            G.spaces[s.id].control = winner;
+            flipped.push(s.id);
+        }
+    }
+    if (flipped.length > 0) displaceNonFriendlyUnits(G, winner, flipped);
+    // Rule 24.2 step 5: remove all At War markers from the minor's column.
+    for (const p of POWERS) G.powers[p].warsMinors = G.powers[p].warsMinors.filter((m) => m !== minor);
+    pushLog(G, `${powerLabel(winner)} activates ${minor} as an ally.`);
+    // Rule 24.2 step 2: every power at war with the minor may now declare war
+    // on the activating major at no CP.  Restrictions at all times may bar the
+    // declaration; a power that cannot (or will not) declare has its units
+    // displaced out of the minor's controlled spaces, so those cases resolve
+    // immediately.  The rest answer in Impulse order, which needs a queue.
+    const responders: Power[] = [];
+    for (const p of warPowers) {
+        if (ownerOf(G, p) === undefined || !canDeclareWarAtAllTimes(G, p, winner)) {
+            displacePowerUnits(G, p, controlled);
+            pushLog(G, `${powerLabel(p)} cannot declare war on ${powerLabel(winner)} and its units leave ${minor}'s spaces (24.2 step 2).`);
+        } else {
+            responders.push(p);
+        }
+    }
+    if (responders.length === 0) {
+        finishMinorActivation(G, ctx, minor, winner);
+        return;
+    }
+    G.pendingMinorWarDeclarations = {minor, activator: winner, remaining: responders, controlled};
+    const first = responders[0];
+    const owner = ownerOf(G, first);
+    if (owner !== undefined) eventsOf(ctx).setActivePlayers({value: {[owner]: "minorWarDeclaration"}});
+};
+
 /** Evaluate one minor's influence track and apply the resulting activation. */
 export const resolveMinorDiplomacy = (
     G: VQGame,
     ctx: Ctx,
     minor: MinorPower,
-    options: {exclude?: Power[]; modifier?: Partial<Record<Power, number>>} = {},
+    options: {exclude?: Power[]; modifier?: Partial<Record<Power, number>>; intervention?: Power} = {},
 ): Power | undefined => {
     if (!MINOR_POWERS.includes(minor) || G.minorDiplomacyResolved.includes(minor) || !minorAvailable(G, minor)) return undefined;
     if (minor === "portugal") G.portugalEntered = true;
@@ -1250,61 +1407,147 @@ export const resolveMinorDiplomacy = (
         returnCascadedMinorUnits(G, minor);
         pushLog(G, `${powerLabel(winner)} deactivates ${minor}.`);
     } else if (def.activateOrder.includes(winner) && oldAlly !== winner) {
-        if (oldAlly !== undefined) {
-            G.powers[oldAlly].alliedMinors = G.powers[oldAlly].alliedMinors.filter((m) => m !== minor);
-            for (const s of SPACES.filter((space) => spaceHomes(space).includes(minor))) {
-                if (G.spaces[s.id].control === oldAlly) G.spaces[s.id].control = minor;
-            }
+        if (options.intervention !== undefined) {
+            // Rule 9.4 step 4: a status check forced by a declaration of war
+            // first offers the winner the choice to intervene.
+            offerMinorIntervention(G, ctx, minor, winner, rolls.map((r) => r.power), options.intervention);
+        } else {
+            activateMinorFor(G, ctx, minor, winner);
         }
-        G.powers[winner].alliedMinors.push(minor);
-        // Rule 24.2 steps 3-4: only the printed Activate powers lose their
-        // control markers here (a Deactivate-only power such as England in
-        // Ireland keeps Dublin), and units of any other power in a flipped
-        // space are displaced.
-        const flipped: string[] = [];
-        for (const s of SPACES.filter((space) => spaceHomes(space).includes(minor))) {
-            const owner = G.spaces[s.id].control;
-            if (owner === minor) {
-                // The minor's own marker is simply replaced by its new ally.
-                G.spaces[s.id].control = winner;
-            } else if (isPower(owner) && def.activateOrder.includes(owner)) {
-                // Rule 24.2 steps 3-4: a marker belonging to a major that was
-                // eligible to activate this minor is removed, and units of any
-                // other power in that space are displaced.
-                G.spaces[s.id].control = winner;
-                flipped.push(s.id);
-            }
-        }
-        if (flipped.length > 0) displaceNonFriendlyUnits(G, winner, flipped);
-        for (const p of POWERS) G.powers[p].warsMinors = G.powers[p].warsMinors.filter((m) => m !== minor);
-        if (minor === "ireland") {
-            // Rule 24.2 step 6: clear every land unit from Ulster, add the
-            // fortress, and place 3 Irish rebels there.
-            const ulster = G.spaces.ulster;
-            if (ulster !== undefined) {
-                ulster.land = {};
-                ulster.fortress = true;
-                addLandFromPool(G, "ulster", "ireland", "regular", 3);
-            }
-            // Rule 24.2 step 6: the new ally may immediately declare war on
-            // the power controlling Dublin at no CP; Spain may only do so
-            // against England while their DOW cost is 3 or less.
-            const dublin = G.spaces.dublin?.control;
-            if (isPower(dublin) && dublin !== winner && ownerOf(G, dublin) !== undefined &&
-                !allied(G, winner, dublin) && !atWar(G, winner, dublin) &&
-                !(winner === "spain" && dublin === "england" && warCost(G, winner, dublin) > 3)) {
-                setWar(G, winner, dublin);
-                pushLog(G, `${powerLabel(winner)} declares war on ${powerLabel(dublin)} at no cost (24.2 step 6).`);
-            }
-            // Rule 24.2 step 6: one free formation move from Ulster to Dublin.
-            G.pendingRebelMove = {power: winner, space: "ulster", minor: "ireland"};
-            const allyOwner = ownerOf(G, winner);
-            if (allyOwner !== undefined) eventsOf(ctx).setActivePlayers({value: {[allyOwner]: "rebelMoveChoice"}});
-        }
-        pushLog(G, `${powerLabel(winner)} activates ${minor} as an ally.`);
     }
     G.minorDiplomacyResolved.push(minor);
     return winner;
+};
+
+/**
+ * Rule 9.4 step 4: "The power that wins the status check earns the right to
+ * intervene on behalf of the Minor Power.  That player must then choose one of
+ * these options …".  Only the printed Activate powers can become the ally, and
+ * the option passes at most to the second-place finisher.
+ */
+const offerMinorIntervention = (
+    G: VQGame, ctx: Ctx, minor: MinorPower, winner: Power, ranked: Power[], declarer: Power,
+): void => {
+    const def = MINOR_DIPLOMACY[minor];
+    const remaining = ranked.slice(0, 2).filter((p) => def.activateOrder.includes(p));
+    G.pendingMinorIntervention = {minor, declarer, winner, candidates: remaining, remaining};
+    // A headless caller (a helper or test without the event API) cannot ask,
+    // so the winner intervenes — the rule's default intent.  The same applies
+    // when the winner has no controlling seat: leaving the window open would
+    // strand it, since nobody could answer.
+    const owner = ownerOf(G, winner);
+    if (owner === undefined || typeof ctx?.events?.setActivePlayers !== "function") {
+        applyMinorIntervention(G, ctx, winner);
+        return;
+    }
+    eventsOf(ctx).setActivePlayers({value: {[owner]: "minorInterventionChoice"}});
+};
+
+/**
+ * Apply Intervention: the minor becomes the chosen power's ally, that power is
+ * at war with the declarer, and units of the two powers sharing a space are
+ * displaced unless their power controls it (12.5).
+ */
+export const applyMinorIntervention = (G: VQGame, ctx: Ctx, power: Power): void => {
+    const pending = G.pendingMinorIntervention;
+    if (pending === undefined) return;
+    delete G.pendingMinorIntervention;
+    // The war comes first: rule 24.2 step 2 only offers a declaration to a
+    // power that is not already at war with the activator, and the declarer
+    // must not be asked to declare a war the intervention already created.
+    if (!atWar(G, power, pending.declarer)) setWar(G, power, pending.declarer);
+    activateMinorFor(G, ctx, pending.minor, power);
+    const shared = SPACES.filter((def) => {
+        const s = G.spaces[def.id];
+        const has = (c: Power): boolean =>
+            (s.land[c] !== undefined && landCount(s.land[c]!) > 0) ||
+            (s.naval[c] !== undefined && navalCount(s.naval[c]!) > 0);
+        return has(power) && has(pending.declarer);
+    }).map((def) => def.id);
+    for (const id of shared) {
+        for (const p of [power, pending.declarer]) {
+            if (G.spaces[id].control !== p) displacePowerUnits(G, p, [id]);
+        }
+    }
+    pushLog(G, `${powerLabel(power)} intervenes for ${pending.minor} and is at war with ${powerLabel(pending.declarer)}.`);
+};
+
+/** Rule 9.4 step 4: Isolation forfeits the ally and avoids the war. */
+export const setMinorIsolation = (G: VQGame, ctx: Ctx, power: Power): void => {
+    const pending = G.pendingMinorIntervention;
+    if (pending === undefined) return;
+    pending.remaining = pending.remaining.filter((p) => p !== power);
+    eventsOf(ctx).endStage();
+    const next = pending.remaining[0];
+    if (next !== undefined) {
+        const owner = ownerOf(G, next);
+        if (owner !== undefined) {
+            eventsOf(ctx).setActivePlayers({value: {[owner]: "minorInterventionChoice"}});
+            pushLog(G, `${powerLabel(power)} chooses isolation; ${powerLabel(next)} may still intervene for ${pending.minor}.`);
+            return;
+        }
+    }
+    delete G.pendingMinorIntervention;
+    pushLog(G, `${pending.minor} remains inactive without a major-power ally (9.4 step 4).`);
+};
+
+/**
+ * Safety net for an unanswered Intervention window (a seat that went silent or
+ * a skipped choice): the winner intervenes.  Called at phase boundaries.
+ */
+export const autoResolveMinorIntervention = (G: VQGame, ctx: Ctx): void => {
+    if (G.pendingMinorIntervention !== undefined) {
+        // `remaining[0]` rather than `winner`: after an isolation the option has
+        // passed to the second-place finisher, and it is that power (not the one
+        // that isolated) that the fallback fulfils.
+        const power = G.pendingMinorIntervention.remaining[0] ?? G.pendingMinorIntervention.winner;
+        if (power !== undefined) applyMinorIntervention(G, ctx, power);
+        else delete G.pendingMinorIntervention;
+    }
+};
+
+/**
+ * Rule 24.2 step 2 answer: `declare` adds the At War marker at no CP;
+ * `decline` displaces that power's units out of the minor's controlled spaces.
+ * `decline` is the automatic fallback for a skipped choice.
+ *
+ * `stage` is false for that automatic path (a phase hook has no stage to end
+ * and must not leave a responder's stage behind for the next phase).
+ */
+export const resolveMinorWarDeclaration = (G: VQGame, ctx: Ctx, power: Power, declare: boolean, stage = true): void => {
+    const pending = G.pendingMinorWarDeclarations;
+    if (pending === undefined || pending.remaining[0] !== power) return;
+    if (declare) {
+        if (!atWar(G, power, pending.activator)) setWar(G, power, pending.activator);
+        pushLog(G, `${powerLabel(power)} declares war on ${powerLabel(pending.activator)} at no cost (24.2 step 2).`);
+    } else {
+        displacePowerUnits(G, power, pending.controlled);
+        pushLog(G, `${powerLabel(power)} declines to declare war; its units leave ${pending.minor}'s spaces (24.2 step 2).`);
+    }
+    pending.remaining = pending.remaining.slice(1);
+    if (stage) eventsOf(ctx).endStage();
+    const next = pending.remaining[0];
+    if (next !== undefined) {
+        const owner = ownerOf(G, next);
+        if (owner !== undefined) {
+            if (stage) eventsOf(ctx).setActivePlayers({value: {[owner]: "minorWarDeclaration"}});
+            return;
+        }
+    }
+    const activator = pending.activator;
+    const minor = pending.minor;
+    delete G.pendingMinorWarDeclarations;
+    finishMinorActivation(G, ctx, minor, activator);
+};
+
+/** Safety net for an unanswered 24.2 step 2 queue: every power declines. */
+export const autoResolveMinorWarDeclarations = (G: VQGame, ctx: Ctx): void => {
+    for (let guard = 0; guard < POWERS.length && G.pendingMinorWarDeclarations !== undefined; guard++) {
+        const pending = G.pendingMinorWarDeclarations;
+        const power = pending.remaining[0];
+        if (power === undefined) break;
+        resolveMinorWarDeclaration(G, ctx, power, false, false);
+    }
 };
 
 export const allied = (G: VQGame, a: Power, b: Power): boolean =>
@@ -1357,17 +1600,9 @@ export const declareOttomanTributeWar = (G: VQGame, ctx: Ctx, target: OttomanTri
         if (!G.minorInfluenceBlocked.ottoman.includes("venice")) G.minorInfluenceBlocked.ottoman.push("venice");
         delete G.powers.ottoman.influence.venice;
         delete G.minorInfluenceDefaults.ottoman.venice;
-        const winner = resolveMinorDiplomacy(G, ctx, "venice", {exclude: ["ottoman"]});
-        // Rule 9.4 step 4: the power that wins this status check intervenes on
-        // Venice's behalf and is now at war with the declarer (the Ottoman).
-        if (winner !== undefined && G.powers[winner].alliedMinors.includes("venice") && !atWar(G, winner, "ottoman")) {
-            setWar(G, winner, "ottoman");
-            const shared = SPACES.map((d) => d.id).filter((id) => {
-                const space = G.spaces[id];
-                return space !== undefined && ownersWithLand(G, id).includes(winner) && ownersWithLand(G, id).includes("ottoman");
-            });
-            if (shared.length > 0) displaceNonFriendlyUnits(G, winner, shared);
-        }
+        // Rule 9.4 step 4: the power that wins this status check may intervene
+        // on Venice's behalf (ally + war with the Ottoman) or choose isolation.
+        resolveMinorDiplomacy(G, ctx, "venice", {exclude: ["ottoman"], intervention: "ottoman"});
         return;
     }
     setWar(G, "ottoman", target);
@@ -2861,10 +3096,38 @@ export const capitalSpacesFor = (G: VQGame, p: Power): string[] => {
     if (p === "hre" && G.hreCapital !== undefined) {
         return [G.hreCapital, ...CAPITAL_SPACES.hre.filter((id) => id !== G.hreCapital)];
     }
-    if (p === "protestant" && G.protestantCapital !== undefined) {
-        return [G.protestantCapital, ...CAPITAL_SPACES.protestant.filter((id) => id !== G.protestantCapital)];
+    // Rule 23.6: the Protestant may have two capitals, one for Huguenot units
+    // in France and one for Dutch units in the Netherlands.  Each is
+    // designated during a rebellion in its own area; until then the printed
+    // campaign capitals (La Rochelle and Amsterdam) serve as the fallbacks.
+    // A marker the Protestant lost waits on the Turn Track, so its area has no
+    // capital until a later rebellion designates one.
+    if (p === "protestant") {
+        const capitals: string[] = [];
+        if (G.protestantCapitalOffMap !== true) capitals.push(G.protestantCapital ?? "laRochelle");
+        if (G.dutchCapitalOffMap !== true) capitals.push(G.dutchCapital ?? "amsterdam");
+        return [...new Set(capitals)];
     }
     return CAPITAL_SPACES[p];
+};
+
+/**
+ * Rule 23.6: a designated capital "remains in that space unless the space
+ * falls to another major power", when its marker goes to the Turn Track and a
+ * later rebellion may designate a new one.  Called at the Winter Phase so the
+ * return-home procedure never sends units to a capital that just fell.
+ */
+export const maintainProtestantCapitals = (G: VQGame): void => {
+    if (G.protestantCapital !== undefined && G.spaces[G.protestantCapital]?.control !== "protestant") {
+        pushLog(G, `The Protestant loses its Huguenot capital in ${SPACE_BY_ID[G.protestantCapital].name}.`);
+        delete G.protestantCapital;
+        G.protestantCapitalOffMap = true;
+    }
+    if (G.dutchCapital !== undefined && G.spaces[G.dutchCapital]?.control !== "protestant") {
+        pushLog(G, `The Protestant loses its Dutch capital in ${SPACE_BY_ID[G.dutchCapital].name}.`);
+        delete G.dutchCapital;
+        G.dutchCapitalOffMap = true;
+    }
 };
 
 export const capitalOf = (G: VQGame, p: Power): string | undefined => {
@@ -4487,14 +4750,28 @@ export const resolveRebellion = (G: VQGame, ctx: Ctx, p: Power, space: string, c
     // control and must be a fortified Protestant home space… It does not have
     // to be the target space chosen in Step 1."  Prefer the target when it
     // qualifies, otherwise any controlled fortified Protestant home space.
-    if (G.protestantCapital === undefined) {
-        const capital = (spaceHomes(def).includes("protestant") && isFortifiedSpace(G, space) && G.spaces[space].control === "protestant")
-            ? space
-            : SPACES.find((candidate) => spaceHomes(candidate).includes("protestant") &&
-                isFortifiedSpace(G, candidate.id) && G.spaces[candidate.id].control === "protestant")?.id;
+    // Rule 23.6: each area designates its own capital — France the Huguenot
+    // capital, the Netherlands the Dutch one.
+    const area = def.area;
+    // "If the Protestant does not have a capital designated for this religious
+    // struggle area (and his capital is not on the Turn Track due to capture
+    // earlier this turn), he may add one."  A marker still recorded when its
+    // space has fallen was captured earlier this turn, so no new designation is
+    // allowed now; `maintainProtestantCapitals` moves it to the Turn Track at
+    // Winter, after which a later rebellion may designate a new capital.
+    const designated = area === "france" ? G.protestantCapital : G.dutchCapital;
+    const hasCapital = designated !== undefined;
+    if (!hasCapital) {
+        const inArea = (candidate: (typeof SPACES)[number]): boolean =>
+            spaceHomes(candidate).includes("protestant") && isFortifiedSpace(G, candidate.id) &&
+            G.spaces[candidate.id].control === "protestant" && candidate.area === area;
+        const capital = inArea(def) ? space : SPACES.find(inArea)?.id;
         if (capital !== undefined) {
-            G.protestantCapital = capital;
-            pushLog(G, `The Protestant designates ${SPACE_BY_ID[capital].name} as its capital.`);
+            if (area === "france") G.protestantCapital = capital;
+            else G.dutchCapital = capital;
+            if (area === "france") delete G.protestantCapitalOffMap;
+            else delete G.dutchCapitalOffMap;
+            pushLog(G, `The Protestant designates ${SPACE_BY_ID[capital].name} as its ${area === "france" ? "Huguenot" : "Dutch"} capital.`);
         }
     }
     // Place an available army leader in the target space.  Only leaders who
@@ -5121,12 +5398,19 @@ const winterNavalDistance = (from: SeaZoneID, port: string): number | undefined 
 const winterPortRank = (G: VQGame, major: Controller, port: string): number =>
     isPower(major) && capitalSpacesFor(G, major).includes(port) ? 0 : 1;
 
-/** Home capitals that can receive this power's land units (20.4 exceptions). */
+/**
+ * Home capitals that can receive this power's land units (20.4 exceptions).
+ *
+ * Rule 23.6 and 20.4 exception 3: Huguenot units return to the Huguenot
+ * capital and Dutch units to the Dutch capital.  The split is by home area,
+ * not by unit colour, because the force pools are shared on the map.
+ */
 const winterCapitalsFor = (G: VQGame, p: Power, origin?: string): string[] => {
     const controlled = capitalSpacesFor(G, p).filter((id) => G.spaces[id]?.control === p);
     if (p !== "protestant" || origin === undefined) return controlled;
     const dutch = SPACE_BY_ID[origin]?.area === "netherlands";
-    return controlled.filter((id) => dutch ? id === "amsterdam" : id === "laRochelle");
+    const wanted = dutch ? (G.dutchCapital ?? "amsterdam") : (G.protestantCapital ?? "laRochelle");
+    return controlled.includes(wanted) ? [wanted] : [];
 };
 
 const winterIsCapital = (G: VQGame, p: Power, id: string): boolean => capitalSpacesFor(G, p).includes(id);
@@ -6261,6 +6545,10 @@ export const winter = (G: VQGame, ctx: Ctx): void => {
     // Captains finish their annual expedition in place; a colony already placed remains on the map.
     returnLoanedNaval(G);
     winterReturnNaval(G);
+    // Rule 23.6: a designated capital whose space fell to another major power
+    // returns its marker to the Turn Track before the return-home procedure
+    // runs, so no unit is sent to a lost capital.
+    maintainProtestantCapitals(G);
     for (const p of POWERS) {
         winterReturnLand(G, p);
         G.powers[p].allies = [];
@@ -6857,17 +7145,15 @@ const canBuildFortressAt = (G: VQGame, p: Power, id: string): boolean => {
     const def = SPACE_BY_ID[id];
     if (s === undefined || def === undefined) return false;
     if (G.powers[p].cp < 2) return false;
-    const homes = spaceHomes(def);
-    const alliedMinorHome = homes.some((h) => !isPower(h) && h !== "independent" && G.powers[p].alliedMinors.includes(h as never));
-    const minorFortress = alliedMinorHome && s.control !== p && homes.includes(s.control);
-    const minorFortressHome = homes.find((h) => !isPower(h) && h !== "independent");
-    if (def.kind !== "open" || s.fortress) return false;
-    if ((!minorFortress && s.control !== p) || (minorFortress && s.control !== minorFortressHome)) return false;
+    // Rule 17.5: the space must be a controlled, unfortified home space of the
+    // building power.  Rule 24.3 grants allies no fortress building in an
+    // active minor's home spaces.
+    if (def.kind !== "open" || s.fortress || s.control !== p) return false;
     if (s.unrest) return false;
     // Rule 17.5: "not occupied by enemy units".  Keep this in step with the
     // `buildFortress` guard so the map never highlights an illegal target.
     if (spaceHasEnemyLand(G, p, id)) return false;
-    if (!minorFortress && !homes.includes(p)) return false;
+    if (!spaceHomes(def).includes(p)) return false;
     return true;
 };
 

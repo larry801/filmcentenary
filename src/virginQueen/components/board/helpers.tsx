@@ -159,7 +159,7 @@ export const blockingPendingReason = (G: VQGame): string | undefined => {
         : G.pendingTribute ? b.tribute
         : G.pendingMutiny ? b.mutiny
         : G.pendingForeignWar ? b.foreignWar
-        : G.pendingActivation ? b.activation
+        : G.pendingActivation || G.pendingMinorWarDeclarations || G.pendingMinorIntervention ? b.activation
         : G.pendingAction ? b.other
         : undefined;
     return what === undefined ? undefined : i18n.chain.vq.turn.resolveFirst.replace("{what}", what);

@@ -20,6 +20,7 @@ import {PendingTributePanel} from "./board/PendingPanels/TributePanel";
 import {PendingMutinyPanel} from "./board/PendingPanels/MutinyPanel";
 import {PendingBattlePanel} from "./board/PendingPanels/BattlePanel";
 import {PendingActivationPanel} from "./board/PendingPanels/ActivationPanel";
+import {PendingMinorDiplomacyPanel} from "./board/PendingPanels/MinorDiplomacyPanel";
 import {PendingInterceptPanel} from "./board/PendingPanels/InterceptPanel";
 import {PendingInterceptionOrderPanel} from "./board/PendingPanels/InterceptionOrderPanel";
 import {PendingPolishElectionPanel} from "./board/PendingPanels/PolishElectionPanel";
@@ -81,6 +82,9 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
         if (G.pendingTutorialEvent) return <PendingTutorialEventPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingBattle) return <PendingBattlePanel G={G} moves={moves} playerID={playerID} retrieve={vqCombatRetrieve}/>;
         if (G.pendingActivation) return <PendingActivationPanel G={G} moves={moves} playerID={playerID}/>;
+        if (G.pendingMinorIntervention || G.pendingMinorWarDeclarations) {
+            return <PendingMinorDiplomacyPanel G={G} moves={moves} playerID={playerID}/>;
+        }
         if (G.pendingRebelMove) {
             const pending = G.pendingRebelMove;
             const isResponder = ownerOf(G, pending.power) === playerID;

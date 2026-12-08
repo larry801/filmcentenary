@@ -48,15 +48,22 @@ describe("minor powers 24.3 — allied construction", () => {
         expect(G.spaces.venice.naval.venice?.galley).toBe(before + 1);
     });
 
-    it("builds a fortress in an allied minor open home", () => {
+    it("refuses a fortress in an allied minor open home (rules 17.5, 24.3)", () => {
+        // Rule 24.3 lists the benefits of an active minor power: minor-unit
+        // wintering, raising the minor's regulars, and (for the Papacy,
+        // Venice and Portugal) building the minor's ships.  Fortress
+        // construction is not among them, and rule 17.5 limits fortresses to
+        // "any controlled ... home space" — an allied minor's home is neither
+        // the ally's own home nor a benefit granted by 24.3.
         const G = game();
         G.powers.spain.alliedMinors.push("scotland");
         G.spaces.perth.control = "scotland";
         G.spaces.perth.unrest = false;
         G.spaces.perth.fortress = false;
 
-        expect(buildFortress(G, context(), {space: "perth"})).toBeUndefined();
-        expect(G.spaces.perth.fortress).toBe(true);
+        expect(buildFortress(G, context(), {space: "perth"})).toBe("INVALID_MOVE");
+        expect(G.spaces.perth.fortress).toBe(false);
+        expect(G.powers.spain.cp).toBe(20);
     });
 
     it("rejects minor construction without the alliance", () => {

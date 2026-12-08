@@ -1297,6 +1297,18 @@ const en = {
             joinDefense: "Join defense and activate",
             activateWar: "Activate and declare war on",
         },
+        minorDiplomacy: {
+            interventionTitle: "Minor status check (9.4)",
+            interventionWaiting: "Waiting for",
+            interventionChoose: "You won the status check: intervene on the minor's behalf, or isolate it and stay out of the war?",
+            intervene: "Intervene (ally the minor, declare war on the declarer)",
+            isolate: "Isolate (forfeit the ally and avoid war)",
+            warTitle: "Minor power activated (24.2)",
+            warWaiting: "May declare war on the activator:",
+            warHint: "You are at war with this minor power. Declare war on the power that activated it at no CP cost, or decline and have your units there displaced (12.5).",
+            declare: "Declare war on the activator",
+            decline: "Decline (units displaced)",
+        },
         battle: {
             title: "Battle",
             attacker: "Attacker",

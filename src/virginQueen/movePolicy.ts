@@ -18,6 +18,14 @@ export const moveError = (G: VQGame, move: string, args?: unknown): string | und
     if (G.pendingEspionage && move !== "chooseEspionage") return "请先完成当前谍报结算。";
     if (G.pendingCardEvent && move !== "chooseCardEvent") return "请先完成当前事件响应。";
     if (G.pendingRebelMove && move !== "chooseRebelMove") return "请先完成叛军移动。";
+    // Rules 24.2 step 2 / 9.4 step 4: the powers answering these diplomacy
+    // windows block play until each has chosen.
+    if (G.pendingMinorWarDeclarations !== undefined && move !== "respondMinorWarDeclaration") {
+        return "请先完成小国激活时的宣战选择（24.2 步骤 2）。";
+    }
+    if (G.pendingMinorIntervention !== undefined && move !== "chooseMinorIntervention") {
+        return "请先选择介入小国还是选择孤立（9.4 步骤 4）。";
+    }
     // Rule 23.7: the affected power (not necessarily the event player) must
     // commit its foreign-war force before the impulse can continue.  The event
     // player may end that impulse to fall back to the automatic selection.
