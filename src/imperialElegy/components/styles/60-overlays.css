@@ -261,12 +261,16 @@
   z-index: 30;
   left: calc(var(--ie-stack-left, 12px) * 1px);
   top: calc(var(--ie-stack-top, 12px) * 1px);
-  max-width: min(280px, calc(100% - 16px));
+  /* The card is the space's whole record now (control, key, fort, ports,
+     supply, adjacency and every counter group), so it needs the width of a
+     readable sentence, not of a stack of three counters.  It is still clamped
+     inside the map so a space near an edge cannot push it off the board. */
+  max-width: min(320px, calc(100% - 16px));
 }
 
 .ie-stack-popover {
   min-width: 168px;
-  max-height: 40vh;
+  max-height: min(52vh, 420px);
   overflow: auto;
   padding: var(--ie-space-2) var(--ie-space-3);
   border: 1px solid var(--ie-brass);
@@ -279,6 +283,10 @@
 }
 
 .ie-stack-popover-head { display: flex; align-items: center; gap: var(--ie-space-1); margin-bottom: var(--ie-space-1); }
+
+/* A card whose head holds only the close button keeps it at the right, where
+   the reader looks for it; the space card's name is its own line below. */
+.ie-stack-popover-head > .ie-stack-popover-close:first-child { margin-left: auto; }
 
 .ie-stack-popover-title { font-weight: 700; color: var(--ie-ink-2); }
 
@@ -337,6 +345,54 @@
 .ie-stack-popover-count { margin-left: auto; font-weight: 700; }
 
 .ie-stack-popover-reduced { flex: 1 1 100%; color: var(--ie-warn-text-paper); font-size: var(--ie-font-xs); }
+
+/* ---------------------------------------------------------------- space card */
+/* The hover card and the table's hover card are one component; only the frame
+   around it differs (the table paints it over dark chrome). */
+.ie-stack-popover[data-kind="space"] { display: flex; flex-direction: column; gap: 3px; }
+
+.ie-space-tooltip-head { display: flex; align-items: baseline; gap: var(--ie-space-1); flex-wrap: wrap; margin-bottom: 2px; }
+
+.ie-space-tooltip-name { font-weight: 700; font-size: var(--ie-font-sm); }
+
+.ie-space-tooltip-type { color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); }
+
+.ie-stack-popover-heading {
+  flex: 1 1 100%;
+  font-size: var(--ie-font-xs);
+  font-weight: 700;
+  color: var(--ie-brass-ink);
+}
+
+/* `flex-start`: a value that wraps (a long frontier list) puts its second line
+   under the first.  The container's default `justify-content` centred it. */
+.ie-space-tooltip-row,
+.ie-space-tooltip-units { display: flex; align-items: baseline; justify-content: flex-start; gap: var(--ie-space-1); }
+
+.ie-space-tooltip-k { flex: 0 0 auto; color: var(--ie-on-dark-muted); }
+
+/* A wrapped value (a long frontier list) keeps its second line under the first:
+   the row's default centring put it under the middle of the card. */
+.ie-space-tooltip-v { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; text-align: left; }
+
+.ie-space-tooltip-units { margin-top: 2px; font-weight: 600; }
+
+.ie-space-tooltip-note { margin: 0; color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); }
+
+.ie-space-tooltip-hint { margin: 2px 0 0; color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); }
+
+.ie-space-tooltip-act { border-top: 1px solid var(--ie-rule); padding-top: 3px; }
+
+.ie-space-tooltip-empty { margin: 0; color: var(--ie-on-dark-muted); }
+
+/* The card's own list shares the stack popover's rows, but a space can hold
+   several owners' counters, so it scrolls before it grows past the map. */
+.ie-stack-popover[data-kind="space"] .ie-stack-popover-list { max-height: 22vh; overflow: auto; }
+
+/* Inside the card a row is one line: the "reduced" tag sits after the count
+   instead of taking a row of its own, which the stack list needs only because
+   it has no other column to spare. */
+.ie-stack-popover[data-kind="space"] .ie-stack-popover-row > .ie-stack-popover-reduced { flex: 0 0 auto; }
 
 /* ---------------------------------------------------------------- rejection notice */
 .ie-toast {

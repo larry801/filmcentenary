@@ -91,6 +91,22 @@ const TARGET_RING: Record<MapTargetStyle, {
   pending: {stroke: "var(--ie-overprint)", dash: "1.6 1.6", ticks: null, double: true},
 };
 
+/**
+ * What pressing this space would do, in the words of the printed key: the card
+ * prints it above the space's facts so a target is never mistaken for a
+ * neighbour the rules refuse.
+ */
+const cardHeading = (locale: "en" | "zh_CN", style: MapTargetStyle): string => {
+  switch (style) {
+    case "move": return bi(locale, "Target: move here", "目标：可移动至此");
+    case "attack": return bi(locale, "Target: attack here", "目标：可攻击此处");
+    case "rail": return bi(locale, "Target: rail move only", "目标：仅可铁路移动");
+    case "choice": return bi(locale, "Target: choose this space", "目标：选择该地块");
+    case "pending": return bi(locale, "A decision waits here", "此处等待决策");
+    default: return "";
+  }
+};
+
 /** One ring around a target.  `u` converts screen pixels to board units. */
 const TargetRing = ({
   ring, r, u, focused, pending,
@@ -218,6 +234,13 @@ export interface IEMapProps {
    * miss while targeting cannot spend CP.
    */
   onContextRequest?: (id: SpaceId, point: {clientX: number; clientY: number}) => void;
+  /**
+   * The seat reading the board.  Adds its supply line to the hover card; a
+   * spectator gets the card without that line, since 5.6 is about a seat's army.
+   */
+  viewer?: Power | null;
+  /** The board's own one-line hint ("click to select"), printed on the card. */
+  mapHint?: string | null;
 }
 
 /**
@@ -243,7 +266,10 @@ export const mapPropsEqual = (prev: IEMapProps, next: IEMapProps): boolean =>
   prev.frame === next.frame &&
   prev.homeCapital === next.homeCapital &&
   prev.section === next.section &&
-  prev.onContextRequest === next.onContextRequest;
+  prev.onContextRequest === next.onContextRequest &&
+  // The hover card prints both, so a seat change must redraw the board's memo.
+  prev.viewer === next.viewer &&
+  prev.mapHint === next.mapHint;
 
 /**
  * The printed board, drawn as vectors.
@@ -260,7 +286,8 @@ export const mapPropsEqual = (prev: IEMapProps, next: IEMapProps): boolean =>
  */
 export const IEMap = React.memo(
   ({G, selected, onSelect, targets = [], locale, focus = null, emphasis = null, onFocusTarget = undefined,
-    frame = null, homeCapital = null, section = null, onContextRequest = undefined}: IEMapProps) => {
+    frame = null, homeCapital = null, section = null, onContextRequest = undefined,
+    viewer = null, mapHint = null}: IEMapProps) => {
     const t = ieT();
     // A section crop uses the same board-space maths as the whole sheet; only
     // the viewport rectangle changes.  `PAPER` stays the full sheet for masks
@@ -288,6 +315,14 @@ export const IEMap = React.memo(
     // screen pixels to anchor the card near that space.
     const [hovered, setHovered] = React.useState<SpaceId | null>(null);
     const [stackOpen, setStackOpen] = React.useState(false);
+    // The hover card (reported as "地块tooltip 内容太少 只显示有几个单位"): the
+    // space under the mouse, in screen pixels, and whether the reader pinned it
+    // with a press instead of hovering — the card is the whole space's facts,
+    // not only a stack that overflowed.  `infoOpen` is the touch entry, since a
+    // finger has no hover.
+    const [hoverSpace, setHoverSpace] = React.useState<SpaceId | null>(null);
+    const [hoverAt, setHoverAt] = React.useState<{left: number; top: number} | null>(null);
+    const [infoOpen, setInfoOpen] = React.useState(false);
     const [popoverAt, setPopoverAt] = React.useState<{left: number; top: number} | null>(null);
     const pointerInside = React.useRef(false);
 
@@ -308,6 +343,19 @@ export const IEMap = React.memo(
     const hoverStack = hovered !== null && stackTotal(hovered) > TOKEN_VISIBLE ? hovered : null;
     const stackPopoverFor = hoverStack ?? (stackOpen ? hovered ?? selected : null);
 
+    /**
+     * Which space the card describes, and whether the reader opened it.
+     *
+     * A mouse reads by pointing, so any space it is over gets the card — a
+     * space with no counters is exactly the one the old tooltip could not
+     * describe.  A finger has no hover, so there the card is opened by the
+     * map's "i" button (or by the `+N` marker, which still opens the stack).
+     * A card opened by hover never takes focus: the pointer crossing the board
+     * would steal it from whatever the player was typing in.
+     */
+    const cardSpace: SpaceId | null = stackPopoverFor ?? hoverSpace ?? (infoOpen ? selected : null);
+    const cardPressed = stackPopoverFor !== null || infoOpen;
+
     /** Screen point of a board point, reproducing the SVG's letterboxed fit. */
     const screenPoint = React.useCallback((x: number, y: number) => {
       const rect = svgRef.current?.getBoundingClientRect();
@@ -321,15 +369,39 @@ export const IEMap = React.memo(
       };
     }, [view, board]);
 
-    const closeStack = React.useCallback(() => setStackOpen(false), []);
-
     const openStackAt = React.useCallback((id: SpaceId) => {
       const space = SPACES[id];
       const point = space ? screenPoint(space.x, space.y) : null;
       setHovered(id);
       setStackOpen(true);
+      setInfoOpen(false);
       if (point) setPopoverAt({left: point.left + 16, top: point.top + 16});
     }, [screenPoint]);
+
+    /**
+     * The pointer arrived at a space: name it and hang the card off it.
+     *
+     * `screenPoint` reproduces the SVG's letterboxed fit, so the card can sit
+     * beside the counter the reader is pointing at rather than at a fixed spot.
+     */
+    const hoverSpaceAt = React.useCallback((id: SpaceId) => {
+      setHovered(id);
+      setHoverSpace(id);
+      const space = SPACES[id];
+      const point = space ? screenPoint(space.x, space.y) : null;
+      setHoverAt(point ? {left: point.left + 16, top: point.top + 16} : null);
+    }, [screenPoint]);
+
+    /** The card target for a space: the `+N` marker's point wins, then the hover's. */
+    const cardAnchor = stackPopoverFor !== null
+      ? popoverAt ?? hoverAt
+      : hoverSpace !== null
+        ? hoverAt
+        : (selected !== null && infoOpen ? (() => {
+          const space = SPACES[selected];
+          const point = space ? screenPoint(space.x, space.y) : null;
+          return point ? {left: point.left + 16, top: point.top + 16} : null;
+        })() : null);
 
     /** Apply a framing request against a measured viewport. */
     const applyFrame = React.useCallback((request: MapFrameRequest, viewport: {width: number; height: number}) => {
@@ -430,6 +502,13 @@ export const IEMap = React.memo(
       setView(centreOn({x: focus.x, y: focus.y}, focus.k ?? 3.2, board));
     }, [focus, board]);
 
+    // The pinned card describes the space it was opened on.  Selecting another
+    // space must not leave it standing over the previous one's record.
+    React.useEffect(() => {
+      setInfoOpen(false);
+      setStackOpen(false);
+    }, [selected]);
+
     const label = React.useCallback(
       (id: SpaceId) => (locale === "zh_CN" ? SPACES[id].nameZh : SPACES[id].name),
       [locale],
@@ -506,6 +585,10 @@ export const IEMap = React.memo(
 
     const onPointerDown = (event: React.PointerEvent) => {
       if (event.button !== 0) return;
+      // A press on the board is the start of a pan or a click: the hover card
+      // must not hang over the space the player is about to act on.
+      setHoverSpace(null);
+      setHoverAt(null);
       coarse.current = event.pointerType === "touch" || event.pointerType === "pen";
       pointers.current.set(event.pointerId, {x: event.clientX, y: event.clientY});
       if (pointers.current.size === 1) {
@@ -800,10 +883,12 @@ export const IEMap = React.memo(
       <div className="ie-map-wrap"
         onPointerEnter={() => { pointerInside.current = true; }}
         onPointerLeave={() => {
-          // Leaving the board closes a hover-opened stack; Escape closes a
-          // pinned one (the popover owns that listener).
+          // Leaving the board closes a hover-opened stack and the hover card;
+          // Escape closes a pinned one (the popover owns that listener).
           pointerInside.current = false;
           setHovered(null);
+          setHoverSpace(null);
+          setHoverAt(null);
           setStackOpen(false);
         }}>
         <div className="ie-map-controls">
@@ -829,6 +914,20 @@ export const IEMap = React.memo(
               data-testid="ie-map-focus-selected"
               onClick={() => setView(centreOn({x: SPACES[selected].x, y: SPACES[selected].y}, Math.max(view.k, 2.6), board))}
             ><Icon name="crosshair" size={16}/></button>
+          )}
+          {/* A finger, or a keyboard reader, has no hover: this opens the same
+              card the mouse gets for the selected space. */}
+          {selected && (
+            <button
+              aria-label={bi(locale, "About this space", "该地块详情")}
+              title={bi(locale, "About this space", "该地块详情")}
+              data-testid="ie-map-space-info"
+              aria-expanded={infoOpen}
+              onClick={() => {
+                setInfoOpen((open) => !open);
+                setStackOpen(false);
+              }}
+            >i</button>
           )}
         </div>
         <svg
@@ -993,6 +1092,25 @@ export const IEMap = React.memo(
               return (
                 <g key={id} transform={`translate(${space.x} ${space.y})`}
                   data-testid={`ie-space-${id}`} className="ie-space-hit"
+                  // The card follows the mouse.  Touch is excluded on purpose:
+                  // a finger's "leave" never arrives, so the press paths above
+                  // own the card there.
+                  onPointerEnter={(event) => {
+                    // Mouse and pen hover; a finger cannot.  (Checked against
+                    // "touch" rather than for "mouse": some engines report an
+                    // empty type on a synthesised SVG pointer.)
+                    if (event.pointerType === "touch") return;
+                    hoverSpaceAt(id);
+                  }}
+                  onPointerLeave={(event) => {
+                    if (event.pointerType === "touch") return;
+                    if (!pointerInside.current || stackOpen) return;
+                    // Only the space the card is showing may clear it: the leave
+                    // of a neighbour whose enter already replaced the card must
+                    // not blank the card that just appeared.
+                    setHoverSpace((current) => (current === id ? null : current));
+                    setHoverAt((current) => (hoverSpace === id ? null : current));
+                  }}
                 >
                   {ring !== null && <TargetRing ring={ring} r={r} u={unitsPerPx}
                     focused={focusedTarget === id} pending={targetStyle === "pending"}/>}
@@ -1120,22 +1238,34 @@ export const IEMap = React.memo(
             </g>
           </g>
         </svg>
-        {stackPopoverFor !== null && (
+        {cardSpace !== null && (
           // Card position lives in two CSS custom properties, set from the
           // measured screen point of the space; the stylesheet turns them into
           // `left`/`top` and clamps the card inside the map.
           <div className="ie-stack-popover-anchor" ref={(node) => {
             if (!node) return;
-            node.style.setProperty("--ie-stack-left", String(Math.max(8, popoverAt?.left ?? 12)));
-            node.style.setProperty("--ie-stack-top", String(Math.max(8, popoverAt?.top ?? 12)));
+            node.style.setProperty("--ie-stack-left", String(Math.max(8, cardAnchor?.left ?? 12)));
+            node.style.setProperty("--ie-stack-top", String(Math.max(8, cardAnchor?.top ?? 12)));
           }}>
             <StackPopover
-              entries={unitIndex.get(stackPopoverFor) ?? []}
+              entries={unitIndex.get(cardSpace) ?? []}
               locale={locale}
               auFormed={auFormedForState(G)}
               open
-              onClose={closeStack}
-              testId={`ie-stack-popover-${stackPopoverFor}`}
+              G={G}
+              space={cardSpace}
+              viewer={viewer}
+              heading={styleOf.has(cardSpace) ? cardHeading(locale, styleOf.get(cardSpace) as MapTargetStyle) : null}
+              mapHint={mapHint}
+              canAct={onContextRequest !== undefined}
+              focusOnOpen={cardPressed}
+              onClose={() => {
+                setStackOpen(false);
+                setInfoOpen(false);
+                setHoverSpace(null);
+                setHoverAt(null);
+              }}
+              testId={`ie-stack-popover-${cardSpace}`}
             />
           </div>
         )}

@@ -302,6 +302,8 @@ export const MapPanel = ({
               art={art}
               onUnavailable={() => setRendererUnavailable(true)}
               onContextRequest={renderActions !== undefined ? onContextRequest : undefined}
+              viewer={viewer}
+              mapHint={mapHint}
             />
           </React.Suspense>
         ) : (
@@ -318,6 +320,8 @@ export const MapPanel = ({
             homeCapital={capital ?? null}
             section={sectionBox}
             onContextRequest={renderActions !== undefined ? onContextRequest : undefined}
+            viewer={viewer}
+            mapHint={mapHint}
           />
         )}
 

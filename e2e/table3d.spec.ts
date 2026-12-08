@@ -74,6 +74,35 @@ test("the 3D table draws the board and picks a space", async ({page}) => {
     expect(Buffer.compare(before, after)).not.toBe(0);
 });
 
+test("hovering the table shows the space card, not just a unit count", async ({page}) => {
+    const stage = await openTable(page);
+    const box = await stage.boundingBox();
+    expect(box).not.toBeNull();
+
+    // Reported as "地块tooltip 内容太少 只显示有几个单位": sweeping the pointer
+    // across the table used to print a name and a count.  The card that appears
+    // is the same one the sheet opens, so it carries the space's own record.
+    const hover = page.locator(".ie-table-3d-hover");
+    let reached = false;
+    for (let step = 0; step < 40 && !reached; step += 1) {
+        // A sparse sweep over the map area: the first space that answers is
+        // proof enough, and a fixed point would depend on the opening camera.
+        const x = box!.x + box!.width * (0.3 + (step % 8) * 0.05);
+        const y = box!.y + box!.height * (0.3 + Math.floor(step / 8) * 0.08);
+        await page.mouse.move(x, y);
+        reached = await hover.count() > 0;
+    }
+    expect(reached).toBe(true);
+    await expect(hover).toBeVisible();
+
+    // The card names the space and its control, and lists a units section —
+    // never only "单位: N".
+    const card = hover.getByTestId("ie-space-tooltip");
+    await expect(card).toHaveAttribute("data-kind", "space");
+    await expect(card.getByTestId(/ie-space-tooltip-control$/)).toBeVisible();
+    await expect(card.getByTestId(/ie-space-tooltip-units$/)).toContainText(/单位|Units/);
+});
+
 test("switching back to the sheet keeps the selection", async ({page}) => {
     const stage = await openTable(page);
     const box = await stage.boundingBox();

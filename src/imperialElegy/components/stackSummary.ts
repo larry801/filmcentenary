@@ -37,7 +37,8 @@ const KIND_ORDER: UnitKind[] = [
   "dreadnought",
 ];
 
-const kindRank = (kind: UnitKind): number => {
+/** Where a kind sits in the printed counter family order (unknown kinds last). */
+export const kindRank = (kind: UnitKind): number => {
   const index = KIND_ORDER.indexOf(kind);
   return index < 0 ? KIND_ORDER.length : index;
 };
@@ -62,8 +63,14 @@ export const tokenKindOf = (kind: UnitKind): TokenShape => {
   }
 };
 
-/** True for the counters that only ever have a single step. */
-const isOneStep = (kind: UnitKind): boolean =>
+/**
+ * True for the counters that only ever have a single step.
+ *
+ * Exported because the hover card (`spaceFacts.ts`) lists the minor powers'
+ * counters too, which `stackSummary` leaves out, and "reduced" must mean the
+ * same thing in both places: an EC with one step is full, not reduced.
+ */
+export const isOneStep = (kind: UnitKind): boolean =>
   kind === "eliteCorps" || kind === "expeditionary";
 
 /**

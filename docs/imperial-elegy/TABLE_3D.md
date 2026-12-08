@@ -91,7 +91,7 @@ has no table point.
 | target rings | `MapTarget.style`, the printed key's vocabulary (pip / crosshair / rail / double) |
 | selection ring | the lamp-toned ring, plus a hairline outer ring |
 | counters | `stackSummary` → one standee per (power, kind, reduced), top three + `+N`, wearing the module's printed counter face |
-| names | the hover tooltip; the printed map already names every space |
+| names and spaces | the hover card: name, space type, control, key class, fort/pacification, ports, supply line, adjacency and every counter group (`spaceFacts`), the same card the sheet opens |
 
 The sheet and its edge are drawn as two parallel planes. They are separated in
 both height (`SHEET_EDGE_TOP`) and depth (`SHEET_DEPTH_OFFSET`, a constant
