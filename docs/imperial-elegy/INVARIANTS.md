@@ -249,9 +249,8 @@ one owner and one failure mode.
 witnesses.  **Legal deltas:** −2 … +2 in one action, clamped to
 `0..worldTensionMax`; a delta of 0 is not a change.  A single printed effect is
 always ±1 or −2; +2 is reachable only through a card whose effect list prints
-`wtt` twice.  **Explained by** a new log
-entry (`wttMax`, `cardPlayed`, `warDeclared`, `allianceResolution`,
-`internationalConference`, …).  **Out of scope:** the four direct assignments
+`wtt` twice.  **Explained by** a new log entry (`wttMax`, `cardPlayed`,
+`warDeclared`, `allianceResolution`, `internationalConference`, …).  **Out of scope:** the four direct assignments
 that are not increments — `G.wtt = 5` at the GW outbreak and `G.wtt = 4` on the
 International Conference and the GW setup paths — which set the value outright;
 A06's range and E05's terminal shape already cover those.
