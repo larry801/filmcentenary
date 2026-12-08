@@ -1,3 +1,74 @@
+## Added: the rest of the D and E invariant groups (2026-12-08)
+
+Branch `test/ie-invariants-d-e`.  Completes both groups the catalog still
+listed as open.
+
+**E04–E06 (terminal, `error`).**
+
+- **E04** — a finished match keeps no open `pending`, no `pendingStack`, no open
+  `battle` and no unspent `cpRemaining`.  Probed first on the final state of a
+  campaign, the 1850 tutorial, the 1870 scenario and three Great War runs: all
+  four facts held on every path.  The Great War cards are deliberately *not*
+  asserted home — the census leaves them in `powers[].gwCard` at `gameOver`,
+  `playerView` hides other seats' cards, and 2.2 prints no cleanup duty, so that
+  is tidiness, not a rule.
+- **E05** — the phase a result was written in matches the family in
+  `result.reason`: `endOfTurn<N>` and `tutorialNoVp` require `end` (and `N` is
+  the scenario's own last turn, so the four-turn scenarios and the two-turn
+  tutorial pass), `noGw:*` requires `end`, `greatWar:*`/`gwTurnLimit:*` require
+  `gameOver`.  2.2.4's auto-victory is written from `finishImpulse` while the
+  phase is still `action`, so its family makes no phase claim.
+- **E06** — `G.scores` and `result.scores` are the same numbers, power by power.
+  E03 only asks that each winner has *some* number; this catches a scoreboard
+  rewritten after the result was frozen.  A pre-score-line save records no
+  numbers and is exempt, as in E03.
+
+The census never reaches the tutorial, Scenario 4 or an auto-victory, so E05's
+unreached families (and auto-victory) have fixtures in `src/…/invariants.test.ts`
+(15 new cases; the file is 119/119).
+
+**D02–D04 (protocol).**
+
+- **D02** — `tools/ie-sim/views.test.ts` redacts real campaign and Great War
+  states for all six seats and the spectator, sampling every 10 steps, and
+  requires no other seat's `hand`/`goals`/`goalDeck`/`gwCard` id and no hidden
+  deck or GW-discard id to appear in the state part of the view.  The public
+  exceptions are documented in the test header: `homeCards`/`selectedHomeCard`,
+  `revealedGoals`, `industryCard`, `cpChain`, the viewer's own settled shown
+  cards, and `gw.impulse.cardId`.  (Two of those were found the hard way while
+  writing it: `chooseHomeCard` announces the choice with a public log line and
+  `DashboardPanel` renders every seat's choice on purpose; and the impulse's
+  card is played faceup, so 27.1/27.2 make it public.  Neither is a leak.)  The
+  test also asserts an owner still sees every card in its own hand, so the
+  comparison is known to be sensitive.
+- **D03** — on the same sample, each seat's redacted view (after
+  `ensureStateDefaults`) answers `eventPlayability`/`cpPlayability` for every
+  card in hand, `responseCardEligibility`, `gwCardProblem` in both modes and the
+  seven phase families through `phaseActionProblem` *identically* to the master
+  state.  A first probe across campaign/Great War/chaos found zero
+  disagreements, which is the intended state; the test is the permanent guard.
+  Not in the census: seven extra projections per step would several-fold the
+  10-minute shards.
+- **D04** — `src/…/engineDeterminism.test.ts` statically refuses `Math.random(`,
+  `Date.now(`, `performance.now(`, argument-less `new Date()` and `crypto.*` in
+  every reducer-reachable module (49 engine modules plus `moves.ts`, `game.ts`,
+  `configuration.ts` and the two shared helpers).  `new Date(value)` parsing is
+  allowed and comments/tests are stripped.  A planted `Math.random()` in
+  `engine/victory.ts` was reported with file, line and reason, then removed, so
+  the scan is not vacuous.
+
+The rest of the D list needed no new code and is now mapped in `INVARIANTS.md`:
+save round-trip is `saveMigration.test.ts` (it keeps playing after a field is
+dropped), move coverage is `batch.test.ts`, termination is
+`fullGame.test.ts`/`scenarios.test.ts` plus the census's step-cap assertion.
+
+CI: the determinism job gains a second step running `tools/ie-sim/views`.
+
+Local gate: `tsc --noEmit` clean; `invariants.test.ts` 119/119;
+`engineDeterminism.test.ts` 2/2; `views.test.ts` 2/2 (campaign + Great War,
+~3 min); the four `privacy*.test.ts` suites 35/35.  GitHub Actions is the
+authoritative full result for this commit.
+
 ## Added: D01 validator agreement — a card's gate and its move answer alike (2026-12-08)
 
 Branch `test/ie-validator-agreement`.  Every disabled button is backed by a
