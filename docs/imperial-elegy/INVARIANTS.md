@@ -131,6 +131,15 @@ is recorded as a limit below rather than shipped as an error.
 | B10 | 20.1–20.12 | cheap | error | end-phase progress exists only in the end phase, its step cursor is inside the twelve printed steps, 20.1's settlement list holds each power once, and the 20.9/20.11 cursors are inside their orders |
 | B18 | 29.1 | cheap | error | industry never exceeds its blockade maximum; a stored maximum is a whole number, at least 3, and no higher than the printed display maximum |
 | B22 | 33.x | cheap | error | the characteristic markers sit only on the power that owns them: GE `unified`; RU `tsrr`/`scorchedEarth`; OT `jihad`; UK `indiaStable`/`indiaIndependent`; FR `cityOfLight`/`government` |
+| B23 | 13.0 / 15.5 / 17.0 | cheap | error | a war's `status` is one of the five printed rungs (`warAim`, `alliance`, `maneuver`, `victory`, `done`), and every war in `G.wars` is `done` — `demobilizeWar` writes it before archiving |
+| B24 | 16.3 / 17.0 / 20.7 | cheap | error | `truceTurns` is a whole number 0..2: `createWarState` starts at 2, `applyVictoryOutcome` writes 1 (white peace) or 2, and 20.7 only decrements |
+| B25 | 15.5 / 16.1 | cheap | error | `victor` is `attacker`, `defender` or null, and a present `victoryPrimary` is one of `major`/`normal`/`defensive`/`negotiated`/`whitePeace` |
+| B26 | 16.2 | cheap | error | every entry in `treaties` and `treatyTargets` is a printed treaty option, and no option appears twice in either list (`canApplyTreaty` rejects a repeat before `applyTreaty` appends) |
+| B27 | 25.2 / 29.3 | cheap | error | the Great War's two alliances are disjoint, both are inside the belligerents, and neither lists a power that is still neutral (the partition A15's per-list checks do not assert) |
+| B28 | 26.1 | cheap | error | a card in `gw.combatCardsInFront` is a real GW combat card, sits in front of a player power, has a boolean `faceup`, and no card id appears twice (`placeGwCombatCardFaceDown` keys the list by id) |
+| B29 | 27.4 / 27.6 | cheap | error | 27.4's neutral-impulse order holds distinct player powers with a cursor inside `0..order.length`; 27.6's queue has mode `stability`/`vp`, a player power and a whole GW turn |
+| B30 | 21.0 / 21.1 | cheap | error | a rebellion's `step` is 0 or 1, it names a nationality, and every id in `rebels` is a distinct live `rebelArmy` (the one-way half only) |
+| B31 | 21.0 | cheap | warn | a rebel army listed by a space still stands in that space; a path that moves one without rewriting the record would trip this |
 
 ### Known limits of the B group
 
@@ -155,6 +164,31 @@ is recorded as a limit below rather than shipped as an error.
 - **B02** does not assert that home cards never enter deck or discard. `A01`
   treats `homeCards` as a permanent pool outside the zones by design (10.4), so a
   card appearing there is not a double placement.
+- **B23** does not check that a live war's status matches the phase it is in.
+  `wartimeBegin` deliberately preserves `alliance`/`maneuver`/`victory` across a
+  re-entry, and the war is settled from several moves, so only the *values* and
+  the archive's `done` are provable from one state.
+- **B25** does not require a victor once a war is `victory`, because `surrender`
+  leaves `status = "victory"` with an outgoing decision still open and a
+  negotiated peace records `peace` first; the classification is written by
+  `applyVictoryOutcome` a step later.
+- **B26** checks only the option *names*.  The 16.2 non-primary cap needs
+  `treatyTargets` to agree with the losing side, which is a classification
+  question, and B07 already proves the objectives and sides.
+- **B27** does not assert `te ∪ ta === belligerents`: 30.1 removes an eliminated
+  power from all three lists in one write, but a save that predates the field's
+  maintenance can hold a belligerent in neither alliance, and that history is
+  what `A15`'s per-list validity already tolerates.
+- **B29** does not require the order to be a subset of `neutrals`:
+  `joinNeutralAlliance` filters an entering neutral out of `neutrals` while the
+  list it is walking stays as it was, and an eliminated neutral is skipped by the
+  cursor rather than pruned.
+- **B30/B31** are split because only one direction is provable. The campaign
+  setup places a rebel army with no rebellion record at all, an exhausted
+  non-player counter pool can leave a record with no army, and the record's
+  `minor` does not always name the unit's owner (`"Italian Rebels"` vs
+  `REBEL:Italian`), so none of those are asserted. B30 gates; B31 (the space
+  match) warns so a census can decide whether a mover exists.
 
 ## C group — transition (implemented subset)
 
@@ -209,16 +243,18 @@ baseline entry was needed.
 
 ## Still catalogued, not implemented
 
-**B — the seventeen items still open.** The decade deal and its card markers
-(10.1–10.3), one card per impulse (12.0), the standing/reserve ceilings
-(7.2/7.3/12.2), the WTT declaration gates (12.17.1), truce expiry (13.5), victory
-types and treaty options (16.x), territory transfer bookkeeping (13.1–13.3), what
-each of the twelve end-phase steps owes beyond its cursor (20.2–20.12), rebels
-(21.x), Italy (22.x), the crisis table's modifiers (23.2–23.4), the GW outbreak
-(25.x), GW combat cards (26.1), GW impulses (27.1–27.5), exhaustion (27.6),
-colonial war (29.2), surrender and elimination (30.1/30.2) and bot legality
-(34.x). Most of these are assertions about a *resolution*, so they will be
-written against a `C` delta rather than a lone state.
+**B — the items still open.** The decade deal and its card markers (10.1–10.3),
+one card per impulse (12.0), the standing/reserve ceilings (7.2/7.3/12.2), the WTT
+declaration gates (12.17.1), truce expiry (13.5), territory transfer bookkeeping
+(13.1–13.3), what each of the twelve end-phase steps owes beyond its cursor
+(20.2–20.12), the 21.x rebellion's *controlling* bookkeeping (the 21.1 key
+suppression itself), Italy (22.x), the crisis table's modifiers (23.2–23.4), the
+GW outbreak (25.x), GW impulses (27.1–27.5), colonial war (29.2), surrender and
+elimination (30.1/30.2) and bot legality (34.x). Most of these are assertions
+about a *resolution*, so they will be written against a `C` delta rather than a
+lone state. The victory/treaty family (16.x), the GW combat cards (26.1),
+exhaustion (27.6), the neutral impulses (27.4) and the rebellion record itself
+(21.0/21.1) are now implemented as `B23`–`B31`.
 
 **C — the remaining items.** `C05` (track deltas against a whitelist), `C06`
 (WTT delta by phase), `C07` (control change justified by entry, victory or

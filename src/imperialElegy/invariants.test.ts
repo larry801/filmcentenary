@@ -461,6 +461,274 @@ describe("B22 — characteristic markers", () => {
   });
 });
 
+/** A complete `WarState` so the war checks read every field they name. */
+const warFixture = (overrides: Partial<WarState> = {}): WarState => ({
+  attacker: "GE",
+  defender: "FR",
+  attackerAllies: [],
+  defenderAllies: [],
+  attackerMinors: [],
+  defenderMinors: [],
+  warAim: "conquest",
+  objectives: [],
+  status: "maneuver",
+  budgets: {},
+  treaties: [],
+  initiative: [],
+  victor: null,
+  truceTurns: 2,
+  passed: [],
+  startedTurn: 1,
+  ...overrides,
+} as WarState);
+
+/** A minimal Great War container: every list the state actually writes. */
+const gwFixture = (overrides: Partial<GreatWarState> = {}): GreatWarState => ({
+  active: true,
+  turn: 1,
+  order: ["GE", "FR"],
+  belligerents: ["GE", "FR"],
+  neutrals: [],
+  te: ["FR"],
+  ta: ["GE"],
+  usIn: false,
+  italyIn: false,
+  usStability: 3,
+  usManpower: 3,
+  usBudget: 4,
+  italyStability: 3,
+  italyManpower: 3,
+  italyBudget: 2,
+  trenches: {},
+  lastColonialWar: null,
+  victor: null,
+  outbreakDone: true,
+  nationalWillDone: true,
+  bonusImpulses: [],
+  ...overrides,
+} as GreatWarState);
+
+describe("B23 — a war's status and the archive", () => {
+  test("a live war in any printed rung and an archived done war pass", () => {
+    const G = fresh();
+    G.war = warFixture({status: "victory"});
+    G.wars = [warFixture({status: "done"})];
+    expect(codes(G)).not.toContain("B23");
+  });
+
+  test("an unknown status on the live war is reported", () => {
+    const G = fresh();
+    G.war = warFixture({status: "annexation" as never});
+    expect(codes(G)).toContain("B23");
+  });
+
+  test("an archived war that is not settled is reported", () => {
+    const G = fresh();
+    G.wars = [warFixture({status: "maneuver"})];
+    expect(codes(G)).toContain("B23");
+  });
+});
+
+describe("B24 — the truce counter", () => {
+  test("0, 1 and 2 are all legal", () => {
+    const G = fresh();
+    G.wars = [warFixture({status: "done", truceTurns: 0}), warFixture({status: "done", truceTurns: 1})];
+    G.war = warFixture({truceTurns: 2});
+    expect(codes(G)).not.toContain("B24");
+  });
+
+  test("a truce beyond two turns is reported", () => {
+    const G = fresh();
+    G.war = warFixture({truceTurns: 3});
+    expect(codes(G)).toContain("B24");
+  });
+
+  test("a fractional truce is reported", () => {
+    const G = fresh();
+    G.wars = [warFixture({status: "done", truceTurns: 1.5})];
+    expect(codes(G)).toContain("B24");
+  });
+});
+
+describe("B25 — the classified outcome", () => {
+  test("a printed victor and victory kind pass", () => {
+    const G = fresh();
+    G.wars = [warFixture({status: "done", victor: "defender", victoryPrimary: "major"})];
+    expect(codes(G)).not.toContain("B25");
+  });
+
+  test("an unknown victor is reported", () => {
+    const G = fresh();
+    G.war = warFixture({victor: "nobody" as never});
+    expect(codes(G)).toContain("B25");
+  });
+
+  test("an unknown victory classification is reported", () => {
+    const G = fresh();
+    G.wars = [warFixture({status: "done", victoryPrimary: "allyKnockout" as never})];
+    expect(codes(G)).toContain("B25");
+  });
+});
+
+describe("B26 — treaty options", () => {
+  test("printed options applied once pass", () => {
+    const G = fresh();
+    G.wars = [warFixture({
+      status: "done",
+      treaties: ["territorialCession", "warReparations"],
+      treatyTargets: [{option: "territorialCession", target: "FR"}, {option: "warReparations", target: "FR"}],
+    })];
+    expect(codes(G)).not.toContain("B26");
+  });
+
+  test("an unprinted option is reported", () => {
+    const G = fresh();
+    G.war = warFixture({treaties: ["annexation"]});
+    expect(codes(G)).toContain("B26");
+  });
+
+  test("the same option twice is reported", () => {
+    const G = fresh();
+    G.war = warFixture({treaties: ["realignment", "realignment"]});
+    expect(codes(G)).toContain("B26");
+  });
+
+  test("a repeated treaty target is reported", () => {
+    const G = fresh();
+    G.wars = [warFixture({
+      status: "done",
+      treatyTargets: [{option: "realignment", target: "FR"}, {option: "realignment", target: "GE"}],
+    })];
+    expect(codes(G)).toContain("B26");
+  });
+});
+
+describe("B27 — the Great War alliance partition", () => {
+  test("two disjoint alliances inside the belligerents pass", () => {
+    const G = fresh();
+    G.gw = gwFixture();
+    expect(codes(G)).not.toContain("B27");
+  });
+
+  test("a power on both sides is reported", () => {
+    const G = fresh();
+    G.gw = gwFixture({ta: ["GE", "FR"]});
+    expect(codes(G)).toContain("B27");
+  });
+
+  test("an alliance member who is not a belligerent is reported", () => {
+    const G = fresh();
+    G.gw = gwFixture({te: ["FR", "UK"], belligerents: ["GE", "FR"]});
+    expect(codes(G)).toContain("B27");
+  });
+
+  test("a neutral listed in an alliance is reported", () => {
+    const G = fresh();
+    G.gw = gwFixture({te: ["FR", "UK"], belligerents: ["GE", "FR", "UK"], neutrals: ["UK"]});
+    expect(codes(G)).toContain("B27");
+  });
+});
+
+describe("B28 — 26.1 in-front combat cards", () => {
+  test("one real card in front of a player passes", () => {
+    const G = fresh();
+    G.gw = gwFixture({combatCardsInFront: [{holder: "GE", cardId: "IE-GW-03", faceup: false}]});
+    expect(codes(G)).not.toContain("B28");
+  });
+
+  test("an id that is not a combat card is reported", () => {
+    const G = fresh();
+    G.gw = gwFixture({combatCardsInFront: [{holder: "GE", cardId: "IE-A001", faceup: true}]});
+    expect(codes(G)).toContain("B28");
+  });
+
+  test("a holder that is not a player power is reported", () => {
+    const G = fresh();
+    G.gw = gwFixture({combatCardsInFront: [{holder: "Serbia" as never, cardId: "IE-GW-03", faceup: true}]});
+    expect(codes(G)).toContain("B28");
+  });
+
+  test("the same card in front of two players is reported", () => {
+    const G = fresh();
+    G.gw = gwFixture({combatCardsInFront: [
+      {holder: "GE", cardId: "IE-GW-04", faceup: true},
+      {holder: "FR", cardId: "IE-GW-04", faceup: false},
+    ]});
+    expect(codes(G)).toContain("B28");
+  });
+});
+
+describe("B29 — neutral impulses and the exhaustion queue", () => {
+  test("a cursor inside its order and a live queue pass", () => {
+    const G = fresh();
+    G.gw = gwFixture({
+      neutralImpulses: {order: ["UK", "OT"], index: 2},
+      exhaustionPending: {mode: "vp", power: "GE", turn: 2},
+    });
+    expect(codes(G)).not.toContain("B29");
+  });
+
+  test("a cursor past its order is reported", () => {
+    const G = fresh();
+    G.gw = gwFixture({neutralImpulses: {order: ["UK"], index: 2}});
+    expect(codes(G)).toContain("B29");
+  });
+
+  test("the same neutral twice in the order is reported", () => {
+    const G = fresh();
+    G.gw = gwFixture({neutralImpulses: {order: ["UK", "UK"], index: 0}});
+    expect(codes(G)).toContain("B29");
+  });
+
+  test("an unknown exhaustion mode or a negative turn is reported", () => {
+    const G = fresh();
+    G.gw = gwFixture({exhaustionPending: {mode: "collapse" as never, power: "GE", turn: -1}});
+    const reported = checkAll(G, {level: "cheap"}).filter((violation) => violation.code === "B29");
+    expect(reported.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("B30 — a rebellion's listed rebels exist", () => {
+  test("a live rebel army listed by its own space passes", () => {
+    const G = fresh();
+    const rebel = placeUnit(G, "REBEL:Serbians", "rebelArmy", "serbia", 2);
+    G.spaces.serbia.rebellion = {minor: "Serbians", step: 0, rebels: [rebel.id]};
+    const reported = codes(G);
+    expect(reported).not.toContain("B30");
+    expect(reported).not.toContain("B31");
+  });
+
+  test("a listed id that is not on the board is reported", () => {
+    const G = fresh();
+    G.spaces.serbia.rebellion = {minor: "Serbians", step: 0, rebels: ["ghost-rebel"]};
+    expect(codes(G)).toContain("B30");
+  });
+
+  test("a listed counter that is not a rebel army is reported", () => {
+    const G = fresh();
+    const army = placeUnit(G, "REBEL:Serbians", "army", "serbia", 2);
+    G.spaces.serbia.rebellion = {minor: "Serbians", step: 1, rebels: [army.id]};
+    expect(codes(G)).toContain("B30");
+  });
+
+  test("an impossible WoI step is reported", () => {
+    const G = fresh();
+    G.spaces.serbia.rebellion = {minor: "Serbians", step: 2 as never, rebels: []};
+    expect(codes(G)).toContain("B30");
+  });
+});
+
+describe("B31 — a listed rebel stands where it is listed", () => {
+  test("a rebel that moved away is warned about", () => {
+    const G = fresh();
+    const rebel = placeUnit(G, "REBEL:Serbians", "rebelArmy", "berlin", 2);
+    G.spaces.serbia.rebellion = {minor: "Serbians", step: 0, rebels: [rebel.id]};
+    const reported = checkAll(G, {level: "cheap"}).filter((violation) => violation.code === "B31");
+    expect(reported.length).toBe(1);
+    expect(reported[0].severity).toBe("warn");
+  });
+});
+
 // ---------------------------------------------------------------------------
 // C group — transition.  Every check is a no-op without a `before` state, so
 // each negative case builds a pair: an unchanged copy (positive), then the one
