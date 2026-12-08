@@ -96,17 +96,13 @@ export const BoardLayout = ({model}: BoardLayoutProps) => (
  * is passed down as a prop for the same reason: storage alone only reaches a
  * consumer on its next mount.
  */
-const DisplayMenu = ({mode, setMode, confirmActions, setConfirmActions, showUnavailable, setShowUnavailable, mapView, setMapView, tableArt, setTableArt, locale}: {
+const DisplayMenu = ({mode, setMode, confirmActions, setConfirmActions, showUnavailable, setShowUnavailable, locale}: {
   mode: "svg" | "print";
   setMode: (mode: "svg" | "print") => void;
   confirmActions: boolean;
   setConfirmActions: (enabled: boolean) => void;
   showUnavailable: boolean;
   setShowUnavailable: (open: boolean) => void;
-  mapView: "sheet" | "table";
-  setMapView: (view: "sheet" | "table") => void;
-  tableArt: "felt" | "paper";
-  setTableArt: (art: "felt" | "paper") => void;
   locale: "en" | "zh_CN";
 }) => (
   <details className="ie-display-menu" data-testid="ie-display-menu">
@@ -139,54 +135,9 @@ const DisplayMenu = ({mode, setMode, confirmActions, setConfirmActions, showUnav
         {bi(locale, "Printed scans load the 14 MB card image set.", "印刷卡图会加载约 14 MB 的卡图资源。")}
       </div>
 
-      <div className="ie-display-title">{bi(locale, "Map", "地图")}</div>
-      <div className="ie-display-options" role="group" aria-label={bi(locale, "Map presentation", "地图视图")}>
-        <button
-          type="button"
-          className={`ie-display-option${mapView === "sheet" ? " selected" : ""}`}
-          aria-pressed={mapView === "sheet"}
-          data-testid="ie-display-map-sheet"
-          onClick={() => setMapView("sheet")}
-        >
-          {bi(locale, "Sheet", "平面图")}
-        </button>
-        <button
-          type="button"
-          className={`ie-display-option${mapView === "table" ? " selected" : ""}`}
-          aria-pressed={mapView === "table"}
-          data-testid="ie-display-map-table"
-          onClick={() => setMapView("table")}
-        >
-          {bi(locale, "3D table", "3D 桌面")}
-        </button>
-      </div>
-      {mapView === "table" && (
-        <div className="ie-display-options" role="group" aria-label={bi(locale, "Table material", "桌面材质")}>
-          <button
-            type="button"
-            className={`ie-display-option${tableArt === "felt" ? " selected" : ""}`}
-            aria-pressed={tableArt === "felt"}
-            data-testid="ie-display-table-felt"
-            onClick={() => setTableArt("felt")}
-          >
-            {bi(locale, "Felt", "绒布")}
-          </button>
-          <button
-            type="button"
-            className={`ie-display-option${tableArt === "paper" ? " selected" : ""}`}
-            aria-pressed={tableArt === "paper"}
-            data-testid="ie-display-table-paper"
-            onClick={() => setTableArt("paper")}
-          >
-            {bi(locale, "Paper", "纸面")}
-          </button>
-        </div>
-      )}
-      <div className="ie-display-note">
-        {bi(locale,
-          "The 3D table is the same board: the same spaces, the same legal targets, the same click. It loads the renderer only when selected.",
-          "3D 桌面是同一张棋盘：同样的地块、同样的合法目标、同样的点击。仅在选中时才加载渲染器。")}
-      </div>
+      {/* The map's presentation and material moved to the map's own 视图 menu:
+          two switches for one setting drift apart, and the map owns the
+          framing question. */}
 
       <div className="ie-display-title">{bi(locale, "Confirmation", "确认")}</div>
       <label className="ie-display-toggle">
@@ -618,6 +569,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     canHandOverSeat, setSeatBot, hotseat,
     otherSeatPending, seatUi, pendingPrompt, pendingKind, responseWindow, cardFaceMode,
     setCardFaceMode, confirmActions, setConfirmActions, mapView, setMapView, tableArt, setTableArt,
+    mapFullscreen, setMapFullscreen,
     board, setBoard, choiceKinds, choicesProps, pendingSpaceTargets,
     homeChoice, goalChoice, homeCardDialogOpen, setHomeCardDialogOpen,
     optionLabel, optionFace, optionAction, canDecline, jihadDecision, jihadReason, doAction,
@@ -627,7 +579,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     railTab, setRailTab,
   } = core;
   const {spaceActionRowsFor} = orders;
-  const {selected, onSelect, modePill, mapTargets, mapFocusedTarget, chooser} = interaction;
+  const {selected, onSelect, modePill, mapTargets, mapFocusedTarget, chooser, targeting} = interaction;
   // The one definition of "a decision is owed and on screen".  The panel uses
   // it for its label and badges, the phone layout to show only the decision
   // body, and the hand sheet to fold itself out of the map's way.
@@ -803,13 +755,69 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       setConfirmActions={setConfirmActions}
       showUnavailable={showUnavailableMenu}
       setShowUnavailable={setUnavailablePreference}
-      mapView={mapView}
-      setMapView={setMapView}
-      tableArt={tableArt}
-      setTableArt={setTableArt}
       locale={locale}
     />
   );
+
+  /**
+   * The full-screen map: a layout mode, not the browser Fullscreen API.
+   *
+   * The body class is what lets the stylesheet hide the site app bar (mounted
+   * above every route in `index.tsx`) without reaching across the router — the
+   * same device the printed board route uses.  It is added here and removed on
+   * cleanup; a hotseat seat switch unmounts this board, which ends the mode for
+   * the seat that had it on.
+   */
+  React.useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.body.classList.toggle("ie-map-fullscreen", mapFullscreen);
+    return () => document.body.classList.remove("ie-map-fullscreen");
+  }, [mapFullscreen]);
+
+  const toggleMapFullscreen = React.useCallback(() => {
+    setMapFullscreen((value) => {
+      if (!value) {
+        // Entering: the map is the point, so nothing may start on top of it.
+        setPanelOpen(false);
+        setTrayOpen(false);
+        setTrayExpanded(false);
+      }
+      return !value;
+    });
+  }, [setTrayExpanded, setTrayOpen, setPanelOpen]);
+
+  // `Esc` leaves the full screen, but only when nothing else owns the key: the
+  // drawer, the reference, a targeting mode, the intent chooser and the
+  // modals all come first (the modals' focus traps swallow Escape outright).
+  // `f` toggles it, except while typing or while a blocking dialog is up.
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      const inControl = target !== null && typeof target.closest === "function" && target.closest(
+        "input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='combobox'], [role='listbox']",
+      ) !== null;
+      if (inControl) return;
+      if (event.key === "Escape" || event.key === "Esc") {
+        if (!mapFullscreen) return;
+        if (choiceModalOpen || decisionModalOpen) return;
+        if (panelOpen || refAnchor !== null || chooser !== null) return;
+        if (targeting !== null) return;
+        event.preventDefault();
+        toggleMapFullscreen();
+        return;
+      }
+      if (event.key !== "f" && event.key !== "F") return;
+      if (choiceModalOpen || decisionModalOpen) return;
+      event.preventDefault();
+      toggleMapFullscreen();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [
+    mapFullscreen, toggleMapFullscreen, choiceModalOpen, decisionModalOpen,
+    panelOpen, refAnchor, chooser, targeting,
+  ]);
 
   // Esc closes the orders drawer, the same key that closes the reference.
   React.useEffect(() => {
@@ -828,10 +836,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // The phone's bottom dock owns its own height and its own entries.
   const openedOrdersOnce = React.useRef(false);
   React.useEffect(() => {
-    if (isPhone || selected === null || openedOrdersOnce.current) return;
+    if (isPhone || mapFullscreen || selected === null || openedOrdersOnce.current) return;
     openedOrdersOnce.current = true;
     setPanelOpen(true);
-  }, [isPhone, selected, setPanelOpen]);
+  }, [isPhone, mapFullscreen, selected, setPanelOpen]);
 
   // `?` opens the reference at the running step's anchor — the same anchor the
   // strip's `?` button and the step chip use (`phaseAnchor`).  It stands down
@@ -945,6 +953,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           label: decisionOwed ? bi(locale, "Decision", "决策") : bi(locale, "Orders", "指令"),
           badge: pending !== null && viewer !== null && pending.power === viewer,
         }}
+        fullscreen={{on: mapFullscreen, onToggle: toggleMapFullscreen}}
         seats={seatUi.seats !== undefined && seatUi.onSwitchSeat !== undefined ? (
           <SeatStrip
             seats={seatUi.seats}
@@ -1010,7 +1019,51 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                   />
                 )
               : undefined}
+            fullscreen={mapFullscreen}
+            onToggleFullscreen={toggleMapFullscreen}
           />
+          {/* The full-screen HUD: the four things a player still needs when the
+              chrome is gone.  It floats over the map and is not drawn while a
+              blocker dialog is up (its own exit would fight the dialog). */}
+          {mapFullscreen && (
+            <div className="ie-map-hud" data-testid="ie-map-hud" role="toolbar"
+              aria-label={bi(locale, "Full-screen map", "全屏地图")}>
+              <span className="ie-map-hud-seat" data-testid="ie-map-hud-seat">
+                {viewer !== null
+                  ? seatPowerName(t, viewer, locale, auFormedForState(G))
+                  : t.spectators}
+              </span>
+              <span className="ie-map-hud-cp" data-testid="ie-map-hud-cp" title={bi(locale, "CP left this impulse", "本行动轮剩余 CP")}>
+                <span className="ie-map-hud-cp-label">{t.cp.replace(/\s*CP\s*$/, "")}</span>
+                <b>{viewer ? cpBudget() : G.cpRemaining}</b>
+              </span>
+              {!isPhone && (
+                <button
+                  type="button"
+                  className="ie-btn secondary ie-mini"
+                  data-testid="ie-map-hud-orders"
+                  aria-expanded={panelOpen}
+                  aria-controls="ie-dock"
+                  onClick={() => setPanelOpen(!panelOpen)}
+                >
+                  {decisionOwed ? bi(locale, "Decision", "决策") : bi(locale, "Orders", "指令")}
+                  {pending !== null && viewer !== null && pending.power === viewer && (
+                    <i className="ie-panel-pip" aria-hidden="true"/>
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                className="ie-btn secondary ie-mini"
+                data-testid="ie-map-fullscreen-exit"
+                title={bi(locale, "Exit full screen (Esc)", "退出全屏（Esc）")}
+                onClick={toggleMapFullscreen}
+              >
+                <Icon name="minimize" size={16}/>
+                <span className="ie-map-hud-exit-label">{bi(locale, "Exit full screen", "退出全屏")}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* One bottom sheet on a phone: the turn panel, the mat and the hand

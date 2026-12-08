@@ -41,9 +41,7 @@
 
 .ie-map-views::-webkit-scrollbar { display: none; }
 
-/* Three atlas sheets: Europe & America, Asia, Africa.  Kept inside the same
-   scrolling framing bar so the chips never cover the map's working area. */
-/* The framing bar's own find control: an icon chip beside the theatre list.
+/* The framing bar's own find control: an icon chip beside the view menu.
    It used to be a bare <button> in the stage's flow, which the stage's
    `overflow: hidden` clipped away at every width — the space picker had no way
    in. */
@@ -63,13 +61,53 @@
 }
 
 .ie-map-sections { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
-.ie-map-sections::after {
-  content: "";
-  width: 1px;
-  height: 18px;
-  margin: 0 2px;
-  background: var(--ie-rule-strong);
+
+/* The framing menu: every presentation and framing control behind one chip.
+   It is a popover under the bar, not a flow child of the stage (a flow child
+   would be clipped by the stage's `overflow: hidden` and would cover the map). */
+.ie-map-menu-toggle { display: inline-flex; align-items: center; gap: 4px; }
+
+/* The chip's own class.  It must never be `.ie-map-fullscreen`: that is the
+   body-class hook for the mode, and `body.ie-map-fullscreen` would then match
+   this rule and give the body `display: inline-flex`. */
+.ie-view-fullscreen { display: inline-flex; align-items: center; gap: 5px; }
+
+.ie-view-fullscreen .ie-icon { flex: 0 0 auto; }
+
+.ie-map-menu[hidden] { display: none; }
+
+.ie-map-menu {
+  position: absolute;
+  top: 44px;
+  left: 8px;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ie-space-2);
+  width: max-content;
+  max-width: calc(100% - 16px);
+  max-height: min(70dvh, 420px);
+  overflow: auto;
+  padding: var(--ie-space-2) var(--ie-space-3);
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-md);
+  background: var(--ie-panel);
+  color: var(--ie-on-dark);
+  box-shadow: var(--ie-shadow-2);
 }
+
+.ie-map-menu-section { display: flex; flex-direction: column; gap: 4px; }
+
+.ie-map-menu-title {
+  font-size: var(--ie-font-xs);
+  color: var(--ie-on-dark-muted);
+  text-transform: uppercase;
+  letter-spacing: .02em;
+}
+
+.ie-map-menu-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+.ie-map-menu-row.ie-map-sections { flex: 0 0 auto; }
 
 .ie-view-chip {
   flex: 0 0 auto;

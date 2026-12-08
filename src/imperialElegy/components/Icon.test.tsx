@@ -8,7 +8,7 @@ const INVENTORY: IconName[] = [
   "book-reference", "chart", "printer", "download", "crosshair",
   "anchor", "crossed-sabres", "seal-decision", "star", "laurel-goal",
   "fort", "trench", "rail", "arrow-right", "bot", "lock",
-  "warning-triangle", "info-circle",
+  "warning-triangle", "info-circle", "maximize", "minimize",
 ];
 
 describe("Imperial Elegy icon set", () => {
@@ -25,7 +25,7 @@ describe("Imperial Elegy icon set", () => {
   });
 
   test("accepts only published names", () => {
-    expect(INVENTORY).toHaveLength(28);
+    expect(INVENTORY).toHaveLength(30);
     expect(isIconName("bot")).toBe(true);
     expect(isIconName("gear")).toBe(false);
   });

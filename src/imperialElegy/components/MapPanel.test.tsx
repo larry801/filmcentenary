@@ -233,9 +233,21 @@ describe("the map panel", () => {
   });
 });
 
-test("the framing bar offers the whole map, the player's capital and every theatre", () => {
+test("the framing bar holds three controls and keeps the rest in the view menu", () => {
   const html = renderToStaticMarkup(<MapPanel {...props()} viewer="GE" />);
   expect(html).toContain('data-testid="ie-map-views"');
+  // The bar itself: view menu, find, full screen.  No projection is passed, so
+  // the full-screen chip is absent — the board is the one that offers it.
+  expect(html).toContain('data-testid="ie-map-menu"');
+  expect(html).toContain('data-testid="ie-map-find"');
+  expect(html).not.toContain('data-testid="ie-map-fullscreen"');
+  // Everything else is in the menu, which is mounted and hidden when closed.
+  expect(html).toContain('data-testid="ie-map-menu-panel"');
+  expect(html).toMatch(/data-testid="ie-map-menu-panel"[^>]*hidden/);
+});
+
+test("the view menu offers the whole map, the player's capital and every theatre", () => {
+  const html = renderToStaticMarkup(<MapPanel {...props()} viewer="GE" />);
   expect(html).toContain('data-testid="ie-map-fit"');
   expect(html).toContain("全图");
   expect(html).toContain('data-testid="ie-map-capital"');
@@ -250,6 +262,24 @@ test("the framing bar offers the whole map, the player's capital and every theat
   for (const label of ["西欧", "中欧与意大利", "东欧与俄国", "巴尔干与近东", "非洲", "亚洲", "美洲"]) {
     expect(html).toContain(label);
   }
+});
+
+test("the view menu opens when asked and its trigger reflects the state", () => {
+  const closed = renderToStaticMarkup(<MapPanel {...props()} />);
+  expect(closed).toMatch(/data-testid="ie-map-menu"[^>]*aria-expanded="false"/);
+  const open = renderToStaticMarkup(<MapPanel {...props({menuDefaultOpen: true})} />);
+  expect(open).toMatch(/data-testid="ie-map-menu"[^>]*aria-expanded="true"/);
+  expect(open).not.toMatch(/data-testid="ie-map-menu-panel"[^>]*hidden/);
+  expect(open).toContain('data-open="true"');
+});
+
+test("the full-screen chip exists only when the board offers the mode", () => {
+  const html = renderToStaticMarkup(
+    <MapPanel {...props()} fullscreen onToggleFullscreen={() => undefined} />,
+  );
+  expect(html).toContain('data-testid="ie-map-fullscreen"');
+  expect(html).toContain('aria-pressed="true"');
+  expect(html).toContain("全屏");
 });
 
 test("the theatre list does not repeat the whole-map chip as an option", () => {

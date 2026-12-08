@@ -25,6 +25,83 @@
   overflow: clip;
 }
 
+/* ------------------------------------------------------- full-screen map
+   The map takes the whole browser viewport: the site app bar (mounted above
+   every route in `index.tsx`), the track strip, the space-card footer and the
+   desktop hand tray step aside, and a small HUD floats over the map.  A body
+   class carries the mode (the printed board route uses the same device to
+   hide the app bar); the board adds and removes it. */
+body.ie-map-fullscreen .MuiAppBar-root { display: none; }
+
+body.ie-map-fullscreen .ie-surface { padding: 0; }
+
+body.ie-map-fullscreen .ie-board,
+body.ie-map-fullscreen .ie-local {
+  height: 100dvh;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+}
+
+body.ie-map-fullscreen .ie-track-strip { display: none; }
+
+body.ie-map-fullscreen .ie-table {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "map";
+  gap: 0;
+}
+
+body.ie-map-fullscreen .ie-map-footer { display: none; }
+
+/* The desktop hand tray (and the spectator's private-info line) is the table's
+   second row; with the chrome gone it would still take its 44 px (or 228 px
+   open) off the map.  Desktop only: on a phone the tray lives inside the dock,
+   where the Hand tab must keep working in the mode. */
+@media (min-width: 768px) {
+  body.ie-map-fullscreen .ie-hand-tray,
+  body.ie-map-fullscreen .ie-private-info { display: none; }
+}
+
+body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
+
+/* The HUD: seat, CP, Orders and exit.  Bottom-right, above the map's zoom
+   stack (6) and the framing bar (6), below the Orders drawer (30) and the
+   reference drawer (1300). */
+.ie-map-hud {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: var(--ie-space-2);
+  max-width: calc(100% - 16px);
+  padding: 4px 6px;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-md);
+  background: var(--ie-panel);
+  color: var(--ie-on-dark);
+  box-shadow: var(--ie-shadow-2);
+  font-size: var(--ie-font-xs);
+}
+
+.ie-map-hud-seat { font-weight: 600; white-space: nowrap; }
+
+.ie-map-hud-cp {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 1px 7px;
+  border: 1px solid var(--ie-brass);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-3);
+  white-space: nowrap;
+}
+
+.ie-map-hud-cp b { color: var(--ie-brass-soft); font-variant-numeric: tabular-nums; }
+
+.ie-map-hud .ie-btn { display: inline-flex; align-items: center; gap: 4px; }
+
 /* ---------------------------------------------------------------- header */
 .ie-header {
   min-height: 44px;

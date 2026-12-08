@@ -15,6 +15,7 @@ import {ImperialElegyState, Power, POWERS} from "../types";
 import {IEBadge} from "./theme";
 import {ieT} from "./i18n";
 import {bi, controlLabel, PHASE_LABEL} from "./boardHelpers";
+import {Icon} from "./Icon";
 import {phaseSteps, type PhaseStep} from "./phaseSteps";
 import type {PhaseAction} from "./PhaseActions";
 
@@ -40,6 +41,8 @@ export interface TrackStripProps {
   stats?: React.ReactNode;
   /** The instruction drawer's toggle (desktop). */
   panel?: {open: boolean; onToggle: () => void; label: string; badge?: boolean};
+  /** The full-screen map mode's state and toggle (a round ⛶ beside ? / ☰). */
+  fullscreen?: {on: boolean; onToggle: () => void};
   /** Opens the reference drawer at an anchor. */
   onOpenReference?: (anchor: string) => void;
 }
@@ -65,7 +68,7 @@ const ALLIANCE_MARKERS: readonly {box: string; short: string; title: string; tit
 
 export const TrackStrip = ({
   G, viewer, active, phase, war, gw, cp, cpBudget, locale, t,
-  menu, status, notice, seats, stats, panel, onOpenReference,
+  menu, status, notice, seats, stats, panel, fullscreen, onOpenReference,
 }: TrackStripProps) => {
   const [menuOpen, setMenuOpen] = React.useState(false);
   // 27.0: once the Great War runs the campaign clock is frozen and the Alliance
@@ -219,6 +222,23 @@ export const TrackStrip = ({
       )}
 
       <div className="ie-track-round">
+        {fullscreen !== undefined && (
+          <button
+            type="button"
+            className="ie-round-btn"
+            data-testid="ie-map-fullscreen-toggle"
+            aria-pressed={fullscreen.on}
+            aria-label={fullscreen.on
+              ? bi(locale, "Exit full screen", "退出全屏")
+              : bi(locale, "Full-screen map", "全屏地图")}
+            title={fullscreen.on
+              ? bi(locale, "Exit full screen (Esc)", "退出全屏（Esc）")
+              : bi(locale, "Full-screen map (f)", "全屏地图（f）")}
+            onClick={fullscreen.onToggle}
+          >
+            <Icon name={fullscreen.on ? "minimize" : "maximize"} size={16}/>
+          </button>
+        )}
         <button
           type="button"
           className="ie-round-btn"
