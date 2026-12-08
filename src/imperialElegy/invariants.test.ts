@@ -1007,6 +1007,132 @@ describe("E03 — every winner has a recorded score", () => {
   });
 });
 
+describe("E04 — a finished match leaves no live machinery", () => {
+  test("a clean result reports nothing", () => {
+    const G = fresh();
+    G.phase = "end";
+    G.result = {winners: ["GE"], reason: "endOfTurn7", scores: {GE: 1}};
+    G.pending = null;
+    G.pendingStack = [];
+    G.battle = null;
+    G.cpRemaining = 0;
+    expect(codes(G)).not.toContain("E04");
+  });
+
+  test("an open decision at game over is reported", () => {
+    const G = fresh();
+    G.result = {winners: ["GE"], reason: "endOfTurn7", scores: {GE: 1}};
+    G.pending = {id: "d1", kind: "confirm", power: "GE", prompt: "p", options: [], createdAt: 1} as never;
+    expect(codes(G)).toContain("E04");
+  });
+
+  test("a suspended decision at game over is reported", () => {
+    const G = fresh();
+    G.result = {winners: ["GE"], reason: "endOfTurn7", scores: {GE: 1}};
+    G.pendingStack = [{id: "d1", kind: "confirm", power: "GE", prompt: "p", options: [], createdAt: 1}] as never;
+    expect(codes(G)).toContain("E04");
+  });
+
+  test("an open battle or unspent CP at game over is reported", () => {
+    const G = fresh();
+    G.result = {winners: ["GE"], reason: "endOfTurn7", scores: {GE: 1}};
+    G.battle = {kind: "land"} as never;
+    G.cpRemaining = 2;
+    const reported = checkAll(G, {level: "cheap"}).filter((violation) => violation.code === "E04");
+    expect(reported.map((violation) => violation.path).sort()).toEqual(["battle", "cpRemaining"]);
+  });
+
+  test("a live match is untouched by the check", () => {
+    const G = fresh();
+    G.pending = {id: "d1", kind: "confirm", power: "GE", prompt: "p", options: [], createdAt: 1} as never;
+    G.cpRemaining = 3;
+    expect(codes(G)).not.toContain("E04");
+  });
+});
+
+describe("E05 — the end a result names agrees with the phase", () => {
+  test("the campaign's endOfTurn7 in the end phase is fine", () => {
+    const G = fresh();
+    G.phase = "end";
+    G.result = {winners: ["GE"], reason: "endOfTurn7", scores: {GE: 1}};
+    expect(codes(G)).not.toContain("E05");
+  });
+
+  test("a campaign result written in the action phase is reported", () => {
+    const G = fresh();
+    G.phase = "action";
+    G.result = {winners: ["GE"], reason: "endOfTurn7", scores: {GE: 1}};
+    expect(codes(G)).toContain("E05");
+  });
+
+  test("a reason naming a turn this scenario does not end on is reported", () => {
+    const G = fresh();
+    G.phase = "end";
+    G.result = {winners: ["GE"], reason: "endOfTurn5", scores: {GE: 1}};
+    expect(codes(G)).toContain("E05");
+  });
+
+  test("the tutorial result names no winner and sits in the end phase", () => {
+    const G = fresh();
+    G.phase = "end";
+    G.result = {winners: [], reason: "tutorialNoVp", scores: {GE: 0}};
+    expect(codes(G)).not.toContain("E05");
+    const withWinner = fresh();
+    withWinner.phase = "end";
+    withWinner.result = {winners: ["GE"], reason: "tutorialNoVp", scores: {GE: 0}};
+    expect(codes(withWinner)).toContain("E05");
+  });
+
+  test("a Great War result belongs to gameOver", () => {
+    const G = fresh();
+    G.phase = "gameOver";
+    G.result = {winners: ["UK"], reason: "greatWar:te", scores: {UK: 9}};
+    expect(codes(G)).not.toContain("E05");
+    const misplaced = fresh();
+    misplaced.phase = "end";
+    misplaced.result = {winners: ["UK"], reason: "gwTurnLimit:stability", scores: {UK: 9}};
+    expect(codes(misplaced)).toContain("E05");
+  });
+
+  test("Scenario 4's noGw result belongs to the end phase", () => {
+    const G = fresh();
+    G.noGw = true;
+    G.phase = "end";
+    G.result = {winners: ["GE"], reason: "noGw:allianceVp", scores: {GE: 4}};
+    expect(codes(G)).not.toContain("E05");
+  });
+
+  test("an auto-victory makes no phase claim", () => {
+    const G = fresh();
+    G.phase = "action";
+    G.result = {winners: ["RU"], reason: "autoVictory:RU", scores: {RU: 1}};
+    expect(codes(G)).not.toContain("E05");
+  });
+});
+
+describe("E06 — the scoreboard equals the result's score line", () => {
+  test("a matching scoreboard reports nothing", () => {
+    const G = fresh();
+    G.result = {winners: ["GE"], reason: "endOfTurn7", scores: {GE: 3, FR: 1}};
+    G.scores = {GE: 3, FR: 1};
+    expect(codes(G)).not.toContain("E06");
+  });
+
+  test("a scoreboard that drifted from the result is reported", () => {
+    const G = fresh();
+    G.result = {winners: ["GE"], reason: "endOfTurn7", scores: {GE: 3}};
+    G.scores = {GE: 4};
+    expect(codes(G)).toContain("E06");
+  });
+
+  test("a result with no recorded scores is exempt", () => {
+    const G = fresh();
+    G.result = {winners: ["GE"], reason: "endOfTurn7", scores: {}};
+    G.scores = {GE: 4};
+    expect(codes(G)).not.toContain("E06");
+  });
+});
+
 test("the registry is ordered, unique and cites a rule", () => {
   const codes = INVARIANTS.map((invariant) => invariant.code);
   expect(new Set(codes).size).toBe(codes.length);

@@ -1,9 +1,10 @@
 # Invariant catalog
 
-**Snapshot:** 2026-12-08. Scope: `A` (structural) and `E` (terminal) are
-implemented and gating; `B` (printed-rule state) and a `C` (transition) subset
-are implemented, with `C` shipping as `warn` until a census earns it `error`; the
-rest of `C`, `D` and `E` is catalogued below with what each still needs.
+**Snapshot:** 2026-12-08. Scope: `A` (structural), `B` (printed-rule state) and
+`E` (terminal) are implemented and gating; a `C` (transition) subset is
+implemented, shipping as `warn` until a census earns it `error`; `D` (protocol)
+has determinism, validator agreement, view privacy, view playability and
+random-call accounting, with the last non-card pairing catalogued below.
 
 The self-play harness already proved the engine does not crash, does not deadlock
 and does not refuse its own legal moves. This catalog covers the other half: that
@@ -39,6 +40,9 @@ npx jest --testPathPatterns "tools/ie-sim/determinism" \
 | `src/imperialElegy/invariants.test.ts` | per-constraint positive and negative cases, in `yarn test` |
 | `tools/ie-sim/invariants.test.ts` | census over seeds x modes, baseline ratchet, warn report |
 | `tools/ie-sim/determinism.test.ts` | the `D` determinism gate: two runs of one seed must hash identically |
+| `tools/ie-sim/views.test.ts` | `D02`/`D03`: a redacted view leaks no private card and answers every gate as the master does |
+| `src/imperialElegy/engineDeterminism.test.ts` | `D04`: a static scan of the reducer-reachable modules for ambient randomness or clock reads |
+| `src/imperialElegy/validatorAgreement.test.ts` | `D01`: each card and phase gate agrees with the move it guards |
 | `tools/ie-sim/harness.ts` | runs the cheap set after every action, the full set at phase boundaries and every 25th step |
 | `docs/imperial-elegy/invariants.baseline.json` | the recorded, triaged breaks |
 
@@ -257,12 +261,60 @@ the reducer, a refusal's `card*NotPlayable` log line appears in the state it
 inspects — "unchanged" is asserted with the log excluded (C01 owns the reducer's
 rollback).
 
-The remaining D items (`redactForView` leakage, save round-trip, random-call
-accounting, move coverage, termination) are catalogued below.
+**D02 — no leak.** `tools/ie-sim/views.test.ts` (own CI step in
+`ie-sim-determinism`) redacts every sampled state for each of the six seats and
+for the spectator and requires the view to carry no card id from another seat's
+`hand`, `goals`, `goalDeck`, `gwCard` or `outbreakGoalScores`, nor any `deck`,
+`gw.discard` or other hidden ordering.  The log is excluded (it has its own
+masking rules and its own suite).  Public by rule, and therefore excluded:
+`homeCards`/`selectedHomeCard` (10.4's permanent pool, and `chooseHomeCard`
+announces the choice), `revealedGoals` (33.1 faceup), `industryCard` (12.13
+"played faceup, placed next to the player display"), `cpChain` (12.14 faceup),
+the settled `negotiation.shown` entries a viewer is a side of, and
+`gw.impulse.cardId` (27.1/27.2: the impulse's card is played faceup and the log
+announces it).  The test also asserts the reverse direction — an owner still
+sees every card in its own hand — so the check is known to be sensitive.
+`delayedCards` is an empty container on every path today (10.1 deals decade
+bands from `setup`), so it is currently unobserved rather than asserted.
+
+**D03 — view playability.** The same suite requires the owner's redacted view
+(after `ensureStateDefaults`) to answer every gate exactly as the master state
+does: `eventPlayability`, `cpPlayability`, `responseCardEligibility`,
+`gwCardProblem` and the seven phase families through `phaseActionProblem`, on
+each of the six views, sampled across a campaign and a Great War run.  A board
+built from a view that disagrees with the server offers or disables the wrong
+action; D01 proves the gate matches the move, D03 proves the view matches the
+gate.  Kept out of the census on purpose: seven extra projections per step would
+several-fold the 10-minute shards.
+
+**D04 — random-call accounting.** `src/…/engineDeterminism.test.ts` (in `yarn
+test`) is the static complement to the determinism gate: every reducer-reachable
+module (`engine/`, `moves.ts`, `game.ts`, `configuration.ts`, and the two shared
+helpers one level up) is scanned for `Math.random(`, `Date.now(`,
+`performance.now(`, argument-less `new Date()` and `crypto.*`, and any hit fails
+with file, line and the reason it breaks a replay.  Comments and tests are
+stripped/skipped; `new Date(value)` parsing is allowed.  A planted call in
+`engine/victory.ts` was used to prove the scan reports it, then removed.
+
+**D underneath the harness.** The other three D items are covered, not by a
+new check, but by an existing suite that already runs in CI:
+
+- **save round-trip** — `tools/ie-sim/saveMigration.test.ts` deletes documented
+  optional fields one at a time and keeps *playing*, so a save that only loads
+  fails.
+- **move coverage** — `tools/ie-sim/batch.test.ts` reports every move and phase
+  the batch never touched (not a pass/fail gate, by design) and fails on a
+  crash, stall or unfinished game.
+- **termination** — `tools/ie-sim/fullGame.test.ts` and `scenarios.test.ts`
+  require every printed scenario to reach its printed last turn or its war
+  sequence's own ending, and the census asserts no run stops at the step cap.
+
+The remaining D work is the per-move pairing D01 does for the card and phase
+gates, extended to every other move's own helper, which needs a per-move table.
 
 ## E group — terminal (implemented)
 
-`E01`–`E03` ship as `error`: a finished match's result is easy to check and any
+`E01`–`E06` ship as `error`: a finished match's result is easy to check and any
 break in it is unambiguous.  Error checks gate the census immediately, so no
 baseline entry was needed.
 
@@ -271,6 +323,22 @@ baseline entry was needed.
 | E01 | 2.2 / 2.3 | a result names only player powers and carries a non-empty reason |
 | E02 | 30.1 | an eliminated power holds no deciding seat and, in a live match, is never the active power |
 | E03 | 2.2.1 / 2.2.2 | every recorded winner has a recorded score (the tutorial's no-winner result is exempt). The winner is *not* compared to the top score: 2.2.2's GW bonus and the alternate GW pages both allow a winner below a neutral |
+| E04 | 2.2 / 2.3 / 12.0 | a finished match keeps no open decision, no suspended decision, no open battle and no unspent CP. Deliberately silent on the Great War cards: the census leaves them in `powers[].gwCard` at `gameOver` in every mode, they are hidden from non-owners, and 2.2 does not require their return — a cleanup target, not a rule |
+| E05 | 2.2.1–2.2.4 | the phase a result was written in matches the family its reason names: `endOfTurn<N>` and the tutorial's no-VP ending require `end` and `N` equal to the scenario's last turn; `noGw:*` requires `end`; `greatWar:*`/`gwTurnLimit:*` require `gameOver`; `tutorialNoVp` also names no winner. `autoVictory:*` makes no phase claim (2.2.4 is written from `finishImpulse` while the phase is still `action`), and an unclassified reason is left to E01 |
+| E06 | 2.2.1 | the public scoreboard `G.scores` equals the score line the result recorded, power by power — the drift E03 cannot see, since E03 only asks that each winner has *some* number. A result saved before the score line existed records no numbers and is exempt, as in E03 |
+
+One thing the catalog deliberately does not gate: **GW cards left dealt**.  In
+every mode that reaches `gameOver` the census finds all six seats still holding
+a `gwCard`; `playerView` hides other seats' cards and the printed 2.2 sets no
+cleanup obligation, so returning them is machine tidiness, not a rule.  E04
+therefore checks the three states a finished match truly cannot carry (open
+decision, open battle, unspent CP) and leaves the pile alone.
+
+The census never reaches two of E05's families — the tutorial's `tutorialNoVp`
+and Scenario 4's `noGw:*` — so those (and `autoVictory:*`) are covered by
+fixtures in `src/…/invariants.test.ts`, not by a live run.  Everything E04–E06
+asserts was observed at the final state of the campaign, the 1850 tutorial, the
+1870 scenario and the Great War runs before the check was written.
 
 ## Still catalogued, not implemented
 
@@ -293,14 +361,18 @@ event), `C08` (alliance shift adjacency), `C10` (movement legality) and `C12` (V
 timing).  Each needs a per-rule delta table; the six shipped checks above were
 the ones provable without one.
 
-**D — the remaining items.** `redactForView` leakage, view-playability, save
-round-trip, random-call accounting, move coverage, termination.  Validator
-agreement for the card and phase gates is now `D01` (see above); the move
-beyond it is the same pairing for every non-card move's own helper, which needs
-a per-move table.
+**D — the remaining items.** Validator agreement for the card and phase gates is
+`D01`, and the remaining protocol properties are `D02`–`D04` or the harness
+suites mapped above.  What is left is the same pairing for every non-card
+move's own helper, which needs a per-move table, and a `delayedCards` leak
+assertion once a path actually fills that container.
 
-**E — the remaining items.** The terminal *path* that produced a result (2.2)
-and terminal cleanup (`battle`/`pending` null, `cpRemaining` 0, GW cards home).
+**E — the remaining items.** None of the original list is still open: the
+terminal path is `E05`, the cleanup is `E04` (minus the deliberately ungated GW
+card pile, explained above) and the score-line agreement is `E06`.  What could
+still be added is a check that the *winning* side is the one 2.2.1/2.2.2 picks
+— but that is a rule model, not a state invariant, and the printed tie and
+neutral readings vary by scenario (E03's note).
 
 ## The baseline ratchet
 

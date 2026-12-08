@@ -49,6 +49,11 @@ The harness is deliberately **not** under `src/`, so `yarn test` stays fast.
   second seed must differ, so the comparison is known to be sensitive).  Every
   census and baseline entry assumes this property; a saved online match assumes
   the server and client agree.  ~2 min, own CI job.
+- `views.test.ts` — the rest of the D group on real games: no seat's view (or the
+  spectator's) carries another seat's private card id, and each seat's own view
+  answers every card, GW-card and phase gate exactly as the master state does.
+  Runs as a second step in the determinism job (`src/…/engineDeterminism.test.ts`
+  adds the static half: no ambient randomness in the engine).
 - `invariants.test.ts` — the A/B/C/E census over seeds × modes: the A group,
   the B printed-rule checks and the E terminal checks gate (`error`), the C
   transition checks report as `warn` until a census promotes them.

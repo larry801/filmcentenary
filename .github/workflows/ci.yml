@@ -230,6 +230,14 @@ jobs:
           yarn test --ci --runInBand
           --testPathPatterns "tools/ie-sim/determinism"
           --testPathIgnorePatterns "/node_modules/"
+      # D02/D03: no view carries another seat's private card, and the owner's
+      # view answers every gate exactly as the master state does.  Same group
+      # as determinism, so it rides this job rather than a seventh shard.
+      - name: Run the view privacy and playability suite
+        run: >-
+          yarn test --ci --runInBand
+          --testPathPatterns "tools/ie-sim/views"
+          --testPathIgnorePatterns "/node_modules/"
 
   # Rule-invariant and property-based self-play for Virgin Queen.  Both suites
   # live under tools/ and are outside `yarn test`, so they need their own gate.

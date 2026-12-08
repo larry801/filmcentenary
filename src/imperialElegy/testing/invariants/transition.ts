@@ -20,8 +20,9 @@
  * `E01`–`E03` are the terminal group and ship as `error`: a finished match's
  * result is easy to check and any break in it is unambiguous.
  */
-import type {ImperialElegyState} from "../../types";
+import type {ImperialElegyState, Power} from "../../types";
 import {POWERS} from "../../types";
+import {campaignWindow} from "../../engine/scenario";
 import {violationAt} from "./types";
 import type {CheckContext, Invariant, Violation} from "./types";
 
@@ -427,5 +428,156 @@ export const E03: Invariant = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// E04 — a finished match leaves no live machinery behind
+// ---------------------------------------------------------------------------
+
+/**
+ * Once `G.result` is written the match is over; nothing may still be waiting on
+ * a seat or a die.  The four paths that write a result all let the live fields
+ * settle first (`finishGame` from the end phase, `endGreatWar` from the winter
+ * or a battle's close, `finishScenario` from `endPhaseTurn`), and a result with
+ * an open decision would leave the board asking a question the match can no
+ * longer answer.
+ *
+ * Deliberately not asserted: the Great War cards staying in
+ * `powers[].gwCard`.  The census keeps them there at `gameOver` in every mode,
+ * they are hidden from non-owners in `playerView`, and returning them is
+ * bookkeeping the printed 2.2 does not require — a cleanup target, not a rule.
+ */
+export const E04: Invariant = {
+  code: "E04",
+  rule: "2.2 / 2.3 / 12.0",
+  level: "cheap",
+  severity: "error",
+  title: "a finished match has no open decision, battle or CP left",
+  check: (G) => {
+    const result = G.result;
+    if (result === null || result === undefined) return [];
+    const bad = at(E04);
+    const out: Violation[] = [];
+    if (G.pending !== null && G.pending !== undefined) {
+      out.push(bad("pending", G.pending.kind, "no open decision", `the match has a result but still asks ${G.pending.kind}`));
+    }
+    if ((G.pendingStack ?? []).length > 0) {
+      out.push(bad("pendingStack", G.pendingStack.length, "an empty stack", `the match has a result but keeps ${G.pendingStack.length} suspended decision(s)`));
+    }
+    if (G.battle !== null && G.battle !== undefined) {
+      out.push(bad("battle", G.battle.kind, "no open battle", `the match has a result but a ${G.battle.kind} battle is still open`));
+    }
+    if (G.cpRemaining !== 0) {
+      out.push(bad("cpRemaining", G.cpRemaining, "0", `the match has a result but ${G.cpRemaining} CP are still unspent`));
+    }
+    return out;
+  },
+};
+
+// ---------------------------------------------------------------------------
+// E05 — the printed end the reason names is the phase the match is in
+// ---------------------------------------------------------------------------
+
+/**
+ * 2.2 lists the four ways a match ends, and the engine names each one in
+ * `result.reason`.  Three of them are terminal phases: the campaign's last
+ * turn ends in `end` (2.2.1, and the tutorial / Scenario 4 share that path) and
+ * the Great War ends in `gameOver` (2.2.2/2.2.3).  A reason that disagrees with
+ * the phase means the result was written from a path that does not own it.
+ *
+ * 2.2.4's auto-victory is the exception: `finishImpulse` writes it while the
+ * phase is still `action`, so its family is only checked to be a real power.
+ * A reason the catalog does not know is not judged here — E01 still requires it
+ * to be non-empty, and an unknown family must not fail a census on its wording.
+ */
+export const E05: Invariant = {
+  code: "E05",
+  rule: "2.2.1 / 2.2.2 / 2.2.3 / 2.2.4",
+  level: "cheap",
+  severity: "error",
+  title: "the end a result names agrees with the phase the match is in",
+  check: (G) => {
+    const result = G.result;
+    if (result === null || result === undefined) return [];
+    const reason = typeof result.reason === "string" ? result.reason : "";
+    const bad = at(E05);
+    const out: Violation[] = [];
+    const endOfTurn = /^endOfTurn(\d+)$/.exec(reason);
+    if (endOfTurn !== null) {
+      if (G.phase !== "end") {
+        out.push(bad("phase", G.phase, "end", `result ${reason} was written in the ${G.phase} phase`));
+      }
+      const last = campaignWindow(G).last;
+      if (Number(endOfTurn[1]) !== last) {
+        out.push(bad("result.reason", reason, `endOfTurn${last}`, `the result names turn ${endOfTurn[1]}, but this scenario ends on turn ${last}`));
+      }
+      return out;
+    }
+    if (reason === "tutorialNoVp") {
+      if (G.phase !== "end") {
+        out.push(bad("phase", G.phase, "end", "the tutorial's no-VP ending was written outside the end phase"));
+      }
+      if ((result.winners ?? []).length > 0) {
+        out.push(bad("result.winners", result.winners, "no winner", "the tutorial does not count VPs, so it cannot name a winner"));
+      }
+      return out;
+    }
+    if (reason.startsWith("noGw:")) {
+      if (G.phase !== "end") {
+        out.push(bad("phase", G.phase, "end", `result ${reason} was written in the ${G.phase} phase`));
+      }
+      return out;
+    }
+    if (reason.startsWith("greatWar:") || reason.startsWith("gwTurnLimit:")) {
+      if (G.phase !== "gameOver") {
+        out.push(bad("phase", G.phase, "gameOver", `result ${reason} was written in the ${G.phase} phase`));
+      }
+      return out;
+    }
+    // 2.2.4 auto-victory (and any reason this catalog does not classify yet)
+    // carries no phase claim.
+    return out;
+  },
+};
+
+// ---------------------------------------------------------------------------
+// E06 — the public scoreboard is the result's own score line
+// ---------------------------------------------------------------------------
+
+/**
+ * `G.scores` is the scoreboard every panel reads; `G.result.scores` is the
+ * frozen record of the same scoring.  Both are written together by every path
+ * (`scoreGame` once), so a disagreement means one of them was rewritten after
+ * the fact — a drift E03 cannot see, because E03 only checks that each winner
+ * has *some* number.
+ */
+export const E06: Invariant = {
+  code: "E06",
+  rule: "2.2.1",
+  level: "cheap",
+  severity: "error",
+  title: "the scoreboard equals the score line the result recorded",
+  check: (G) => {
+    const result = G.result;
+    if (result === null || result === undefined) return [];
+    const recorded = result.scores;
+    if (recorded === null || recorded === undefined) return [];
+    const recordedValues = POWERS.map((power) => (recorded as Partial<Record<Power, number>>)[power])
+      .filter((value): value is number => typeof value === "number");
+    // A result saved before the score line existed records no numbers at all;
+    // there is nothing to compare then (E03 already exempts the same case).
+    if (recordedValues.length === 0) return [];
+    if (G.scores === null || G.scores === undefined) return [];
+    const bad = at(E06);
+    const out: Violation[] = [];
+    for (const power of POWERS) {
+      const live = G.scores[power];
+      const frozen = (recorded as Partial<Record<Power, number>>)[power];
+      if (live !== frozen) {
+        out.push(bad(`scores.${power}`, {live, frozen}, "the same score", `the scoreboard says ${String(live)} for ${power}, the result says ${String(frozen)}`));
+      }
+    }
+    return out;
+  },
+};
+
 export const TRANSITION: readonly Invariant[] = [C01, C02, C03, C04, C09, C11];
-export const TERMINAL: readonly Invariant[] = [E01, E02, E03];
+export const TERMINAL: readonly Invariant[] = [E01, E02, E03, E04, E05, E06];
