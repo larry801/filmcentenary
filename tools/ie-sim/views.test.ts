@@ -130,6 +130,12 @@ const collect = (): Sampled => {
         // have gone back to the deck by the time the stamp is read.
         const incitingCard = master.flags?.crisisIncitingCard;
         if (typeof incitingCard === "string" && incitingCard) publicIds.add(incitingCard);
+        // Each seat's view is redacted once per sampled step and shared by both
+        // checks; redaction is the expensive half of this suite.
+        const views = new Map<string | null, ReturnType<typeof redactForView>>();
+        for (const seat of SEATS) {
+          views.set(seat, redactForView(master, seat, {playerID: seat}));
+        }
         // Every card the game has played faceup is public from then on, and the
         // state keeps naming it — a battle report's DRM breakdown cites the
         // combat card it was fought with, even after that card has gone back to
@@ -138,7 +144,7 @@ const collect = (): Sampled => {
         // open, so an id the spectator's log still names is public by rule.
         // (The log's own masking is `privacy.test.ts`'s job; this test does not
         // re-prove it, only refuses to flag ids the log already publishes.)
-        const spectatorLog = JSON.stringify(redactForView(master, null, {playerID: null}).log ?? []);
+        const spectatorLog = JSON.stringify(views.get(null)!.log ?? []);
         // The ids no view may carry, per seat.
         const hiddenByViewer = new Map<Power | null, Set<string>>();
         for (const seat of SEATS) {
@@ -160,7 +166,7 @@ const collect = (): Sampled => {
         }
         for (const seat of SEATS) {
           const viewer = powerOfSeat(seat);
-          const view = redactForView(master, seat, {playerID: seat});
+          const view = views.get(seat)!;
           // D02 — the state part only; the log has its own masking rules.
           const stateOnly = JSON.stringify({...view, log: []});
           for (const id of hiddenByViewer.get(viewer) ?? []) {
