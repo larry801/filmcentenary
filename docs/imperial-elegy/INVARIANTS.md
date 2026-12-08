@@ -297,9 +297,9 @@ B group.
 
 **Evidence.** 106 changes, 24 silent — all 24 `resolvePending` with an open
 action-phase decision (Qing China → UK/FR/GE/RU, Korea → Japan, Nigeria →
-Belgium, Tuscany → Sardinia-Piedmont, the Egypt trio → FR).  The decision-change
-exemption C05 already uses covers every one of them, making the run 82/82
-attributable.
+Belgium, Tuscany → Sardinia-Piedmont, the Egypt trio → FR).  A follow-up probe
+applied C05's decision-change test to those 24: all 24 pass it, so the check
+would report nothing over this seed, and the run is 106/106 attributable.
 
 **Risk.** The tripoli↔benghazi and Egypt-trio cascade writes up to three spaces
 in one action; report per space, or a legitimate cascade reads as two
