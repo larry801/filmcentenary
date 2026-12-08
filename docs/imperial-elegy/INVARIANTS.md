@@ -262,26 +262,35 @@ inspects — "unchanged" is asserted with the log excluded (C01 owns the reducer
 rollback).
 
 **D02 — no leak.** `tools/ie-sim/views.test.ts` (own CI step in
-`ie-sim-determinism`) redacts every sampled state for each of the six seats and
-for the spectator and requires the view to carry no card id from another seat's
-`hand`, `goals`, `goalDeck`, `gwCard` or `outbreakGoalScores`, nor any `deck`,
-`gw.discard` or other hidden ordering.  The log is excluded (it has its own
-masking rules and its own suite).  Public by rule, and therefore excluded:
-`homeCards`/`selectedHomeCard` (10.4's permanent pool, and `chooseHomeCard`
-announces the choice), `revealedGoals` (33.1 faceup), `industryCard` (12.13
-"played faceup, placed next to the player display"), `cpChain` (12.14 faceup),
-the settled `negotiation.shown` entries a viewer is a side of, and
-`gw.impulse.cardId` (27.1/27.2: the impulse's card is played faceup and the log
-announces it).  The test also asserts the reverse direction — an owner still
-sees every card in its own hand — so the check is known to be sensitive.
-`delayedCards` is an empty container on every path today (10.1 deals decade
-bands from `setup`), so it is currently unobserved rather than asserted.
+`ie-sim-determinism`) redacts every sampled state — all six census modes
+(campaign, `war`, `greatWar`, `navy`, `amphibious`, `chaos`), one seed, every
+10th step — for each of the six seats and for the spectator, and requires the
+view to carry no card id from another seat's `hand`, `goals`, `goalDeck`,
+`gwCard` or `outbreakGoalScores`, nor any `deck`, `gw.discard` or other hidden
+ordering.  The log is excluded (it has its own masking rules and its own
+suite).  Public by rule, and therefore excluded: `homeCards`/`selectedHomeCard`
+(10.4's permanent pool, and `chooseHomeCard` announces the choice),
+`revealedGoals` (33.1 faceup), `industryCard` (12.13 "played faceup, placed
+next to the player display"), `cpChain` (12.14 faceup), the settled
+`negotiation.shown` entries a viewer is a side of, `gw.impulse.cardId`
+(27.1/27.2: the impulse's card is played faceup and the log announces it), and
+the shared `crisisIncitingCard` stamp (23.1: the inciting event is read out,
+and A67's "cannot be played in response to Impulsive Ruler" must be judgeable
+by every holder).  An id the spectator's redacted log still names is likewise
+not counted as a leak: `privacy.ts` masks every card argument that was not
+played in the open, so a state that names such a card (a battle report's DRM
+breakdown cites the combat card it was fought with even after it returns to the
+deck) is repeating something already public.  The test also asserts the reverse
+direction — an owner still sees every card in its own hand — so the check is
+known to be sensitive.  `delayedCards` is an empty container on every path
+today (10.1 deals decade bands from `setup`), so it is currently unobserved
+rather than asserted.
 
 **D03 — view playability.** The same suite requires the owner's redacted view
 (after `ensureStateDefaults`) to answer every gate exactly as the master state
 does: `eventPlayability`, `cpPlayability`, `responseCardEligibility`,
 `gwCardProblem` and the seven phase families through `phaseActionProblem`, on
-each of the six views, sampled across a campaign and a Great War run.  A board
+each of the six views, sampled across the same six census modes.  A board
 built from a view that disagrees with the server offers or disables the wrong
 action; D01 proves the gate matches the move, D03 proves the view matches the
 gate.  Kept out of the census on purpose: seven extra projections per step would

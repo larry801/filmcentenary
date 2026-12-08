@@ -52,6 +52,8 @@ The harness is deliberately **not** under `src/`, so `yarn test` stays fast.
 - `views.test.ts` — the rest of the D group on real games: no seat's view (or the
   spectator's) carries another seat's private card id, and each seat's own view
   answers every card, GW-card and phase gate exactly as the master state does.
+  Sampled over all six modes (campaign, `war`, `greatWar`, `navy`,
+  `amphibious`, `chaos`), one seed, every 10th step.
   Runs as a second step in the determinism job (`src/…/engineDeterminism.test.ts`
   adds the static half: no ambient randomness in the engine).
 - `invariants.test.ts` — the A/B/C/E census over seeds × modes: the A group,
