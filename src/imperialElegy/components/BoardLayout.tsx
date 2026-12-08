@@ -963,7 +963,13 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         ) : undefined}
       />
 
-      <div className="ie-table" data-orders-open={panelOpen ? "true" : "false"}>
+      {/* "Orders open" is the desktop drawer's state.  On a phone the drawer has
+          no box (`90-phone.css` makes `.ie-turn-slot` `display: contents`), yet
+          `panelOpen` is still set true by a pending decision or a battle
+          (`useBoardModel`) and never reset — so the attribute must not claim it
+          there, or the footer reserves the desktop drawer's width on a 390 px
+          screen and squeezes the map to nothing. */}
+      <div className="ie-table" data-orders-open={!isPhone && panelOpen ? "true" : "false"}>
         <div className="ie-map-region">
           <MapPanel
             G={G}
