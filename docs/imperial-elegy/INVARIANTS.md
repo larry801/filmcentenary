@@ -229,6 +229,158 @@ all six modes found 26 silent deltas, every one inside an open crisis decision's
 chain, so a per-effect whitelist would report false positives the day a new
 effect key appeared.
 
+### The remaining C checks — delta-table design
+
+The five outstanding checks were held back because each needs a per-rule delta
+table rather than the "two states are equal" shape the shipped seven use.  The
+tables below were written against the printed text and then measured with a
+probe over the census seeds.  Every count quoted is `IE-SIM-1` on the campaign
+and `greatWar` modes unless it says otherwise; the `warn`-first policy still
+applies, and the probe is what earns a later promotion.
+
+None of the five is implemented yet.  Each is specified here so the code has
+one owner and one failure mode.
+
+#### C06 — WTT delta by phase
+
+**Reads** `G.wtt`, with `G.flags.wttIncreasedTurn` and the `wttMax` entry as
+witnesses.  **Legal deltas:** −2 … +1 in one action, clamped to
+`0..worldTensionMax`; a delta of 0 is not a change.  **Explained by** a new log
+entry (`wttMax`, `cardPlayed`, `warDeclared`, `allianceResolution`,
+`internationalConference`, …).  **Out of scope:** the four direct assignments
+that are not increments — `G.wtt = 5` at the GW outbreak and `G.wtt = 4` on the
+International Conference and the GW setup paths — which set the value outright;
+A06's range and E05's terminal shape already cover those.
+
+| direction | printed source | delta | log key |
+| --- | --- | --- | --- |
+| up | 13.3 war of conquest | +1 (clamped) | `warDeclared` |
+| up | event effects (`{"type":"wtt"}`) | +1 (two cards print it twice in one action) | `wttMax` at the crossing |
+| up | A105 Impulsive Ruler response | +1 | `wttMax` |
+| down | 20.10 end phase | −1 | (end-phase step; no separate key) |
+| down | A067 International Conference / World's Fair | −1 / −2 | `worldsFairResolved` |
+| down | event effects | −1 | `cardPlayed` |
+
+**Check.** With no new log entry and no decision change, `wtt` may not move —
+C05's silent half with the WTT in the track set, which is why C05 excludes it.
+With a new entry, a delta of magnitude > 2 is reported: no printed source moves
+the track more than two at once.  Do **not** assert that an increase reaching 5
+must open a crisis roll — the roll follows the crossing, not every increase.
+
+**Evidence.** 85 changes, 0 silent.  Keys: `allianceResolution` 162,
+`cardPlayed` 30, `warDeclared` 14, `allianceShifted` 11.  No delta exceeded ±2.
+
+**Risk.** The end-phase decrease runs inside the phase driver and may add no
+entry of its own, so the check must accept "an end-phase step advanced"
+(`G.endPhase.step` changed) as an explanation, the way C05 accepts a decision
+change.
+
+#### C07 — control change justified by an entry, a victory or an event
+
+**Reads** `G.spaces[*].control`, cascade included.  **Not a rule model:** the
+new controller need not hold the space.  The probe found legitimate writes with
+no unit of the new owner present — `treatyApplied` (13.x transfer),
+`auctionCardsRevealed` (12.14 area bid) and `gwColonialTransfer` (30.x) — so
+"the new owner has a unit in the space" is false and must not be asserted.
+
+**Check.** The underlying silent half of C05, read per space: a `control` write
+with no new log entry and no decision change is a violation.  Everything
+stronger (13.1 objectives, 16.2 treaty terms) is a rule model and belongs to the
+B group.
+
+**Evidence.** 106 changes, 24 silent — all 24 `resolvePending` with an open
+action-phase decision (Qing China → UK/FR/GE/RU, Korea → Japan, Nigeria →
+Belgium, Tuscany → Sardinia-Piedmont, the Egypt trio → FR).  The decision-change
+exemption C05 already uses covers every one of them, making the run 82/82
+attributable.
+
+**Risk.** The tripoli↔benghazi and Egypt-trio cascade writes up to three spaces
+in one action; report per space, or a legitimate cascade reads as two
+unexplained writes.
+
+#### C08 — alliance shift adjacency
+
+**Reads** `G.powers[*].alliance`.  **Legal moves** are one or two boxes along
+the five-box track and never across the centre in one action: 8.2/8.3 move one,
+8.6 moves two only when the resolution differential is ≥ 10
+(`allianceStepsFor`).  A jump from `taAligned` to `teAligned`, and any move of
+more than two, is illegal.  The cap (8.4) and the forced declaration exception
+belong to A12 and the shift helper, not here.
+
+**Check.** `|index(after) − index(before)| ∈ {1, 2}`; a 2 is reported unless the
+action logged an `allianceResolution` whose `steps === 2`.  The silent half is
+unnecessary — every writer logs.
+
+**Evidence.** 133 changes, 0 silent; every sampled step was exactly one box.
+Keys: `allianceResolution` 450, `gwOutbreakDiscard` 66, `allianceShifted` 28,
+`warDeclared` 14.  No two-box move was observed, so the `steps === 2` clause is
+unproven and keeps the check at `warn`.
+
+**Risk.** The GW outbreak resets several chits at once (`gwOutbreakDiscard`);
+those are direct assignments outside the track walker and arrive as one-box
+moves or with an entry the log names.
+
+#### C10 — movement legality
+
+**Reads** `G.units[*].space`.  **The only provable half is the silent half:** a
+unit that changes space with no new log entry, no decision change and no battle
+opened is a violation.  Distance, network and LoC are rule models — 12.3's NMP
+budget, 12.15's unlimited redeployment, 15.2's wartime march/rail and 27.x's GW
+maneuver each compute a legal set — and A03/A08 already hold the placement
+shape.
+
+| path | printed distance | log key |
+| --- | --- | --- |
+| 12.15 redeployment | unlimited | `demobilizationFreeAction`, free redeploy |
+| 12.3 naval movement | one NMP budget | `navalMove` |
+| 15.2 wartime march | adjacent | `wartimeMarch` |
+| 15.2 wartime rail | industry-limited | (redeploy action) |
+| 27.x GW march / rail | adjacent / friendly | `gwManeuverAction` |
+| 5.7 displacement | nearest friendly | `unitDisplaced` |
+| 16.x victory / 17.x demobilization | redeploy or remove | `warVictory`, `warEnded` |
+
+**Evidence.** 265 space changes, 2 silent — both rebel-army *placements*
+(`null → bosnia-herzegovina` inside a crisis `resolvePending`), not moves; a
+placement has `space === null` on one side and must be excluded.  Of the rest,
+33 were land moves to a non-adjacent space, every one carrying
+`demobilizationFreeAction` (12.15), `unitDisplaced` or `warVictory`, so
+"non-adjacent" is legal on its own and must not be asserted.
+
+**Risk.** `cardsDrawn` appears 30 times among the entries of an action that also
+moved a unit.  The key list is "entries this action added", not a cause, so the
+check must accept *any* entry or a decision change, never a movement-specific
+key.
+
+#### C12 — VP timing
+
+**Reads** `G.powers[*].vp` and `G.scores`.  **Legal writes:** `vp += delta`
+inside a resolution (event `vp` effects, A110's provisional −1 and its outbreak
+refund, 33.5 Second Rome's +2, 25.5's outbreak goal score), and `G.scores` only
+in `finishGame`/`finishScenario`.  **Not a scoring model:** `scoreGame`'s
+goal/rank/stability arithmetic is E06's fixture.
+
+**Check.** `powers[*].vp` may not move without a new log entry or a decision
+change.  `G.scores` may be written once, in the same action as a `gameOver` (or
+`greatWarEnded`) entry — a score line appearing mid-game is the break whose
+final shape E05 already gates.
+
+**Evidence.** Three seeds, campaign + chaos: 11 `vp` changes, 0 silent.  Keys:
+`gwOutbreakDiscard` (the outbreak action, which runs 25.5), `cardRemoved`,
+`jihadMarkersGained`, `gwItalyOutbreak`, `nationalWillEc*`, `gwNeutralEntry`.
+4 `G.scores` writes, every one with `gameOver`.
+
+**Risk.** The outbreak scores every seat inside one action, so five or six
+seats' `vp` move together under one long entry list; judge each seat
+independently and never expect a per-seat key.
+
+#### Promotion
+
+All five ship as `warn` and run `cheap`.  C08 and C12's `scores` clause are the
+closest to `error` — their probes found zero unattributable writes.  C06, C07
+and C10 stay warns until a full six-mode census over `IE-SIM-1..3` shows no
+false positive, because each leans on the "a decision changed" exemption, whose
+coverage was measured on one seed.
+
 ## D group — protocol (implemented subset: determinism, validator agreement)
 
 **D — determinism.** `tools/ie-sim/determinism.test.ts` runs one seed twice
@@ -376,8 +528,9 @@ exhaustion (27.6), the neutral impulses (27.4) and the rebellion record itself
 
 **C — the remaining items.** `C06` (WTT delta by phase), `C07` (control change
 justified by entry, victory or event), `C08` (alliance shift adjacency), `C10`
-(movement legality) and `C12` (VP timing).  Each needs a per-rule delta table;
-the seven shipped checks above were the ones provable without one.
+(movement legality) and `C12` (VP timing).  Their delta tables are designed and
+measured above; none is implemented yet.  The seven shipped checks are the ones
+provable without a table.
 
 **D — the remaining items.** Validator agreement for the card and phase gates is
 `D01`, and the remaining protocol properties are `D02`–`D04` or the harness
