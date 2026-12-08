@@ -28,7 +28,7 @@ import {
   controlledBy,
   cpBudgetFor,
   gwAllyImpulseFor,
-  friendlySpace,
+  efDestinationAllowed,
   hasLoc,
   allied,
   capitalOf,
@@ -47,7 +47,7 @@ import {
   commandsAlliedMinor,
   unitsOfPower,
 } from "./rules";
-import {influencePlacementProblem, minorAllianceProblem} from "./foreignAffairs";
+import {diplomacyPlacementProblem, influencePlacementProblem, minorAllianceProblem} from "./foreignAffairs";
 import {impulseAlreadyUsed, recruit as recruitMove} from "../moves";
 import {ottomanArmyTypeFor, passRestriction} from "./characteristics";
 import {battleDrmTotals, canBeginLandBattle} from "./combat";
@@ -175,11 +175,16 @@ const alliedBmpitTarget = (
     && Number(p.flags.bmpitTurn ?? -1) === G.turn) {
     return {power: stored as Power, track: storedTrack};
   }
-  const rolled = bmpitTarget(roll2d6(ctx), roll2d6(ctx));
-  p.flags.bmpitTarget = rolled.power;
-  p.flags.bmpitTrack = rolled.track;
-  p.flags.bmpitTurn = G.turn;
-  return rolled;
+  // The decision must not write `G`.  A bot is asked for its move from a
+  // *client* state, and boardgame.io hands clients an immer-frozen tree: an
+  // assignment here threw `Cannot add property bmpitTarget, object is not
+  // extensible`, the driver caught the throw and logged it to the console, and
+  // the seat never submitted — a solo match froze on the bot's turn with the
+  // reason only visible in devtools.  The stickiness the old write was reaching
+  // for comes from the state-keyed die below: `botRandom` is seeded from
+  // `G.log.length`, which does not move between the bot's impulses, so every
+  // re-ask inside one impulse rolls the same target again.
+  return bmpitTarget(roll2d6(ctx), roll2d6(ctx));
 };
 
 // ---------------------------------------------------------------------------
@@ -398,6 +403,25 @@ const influenceTarget = (G: ImperialElegyState, power: Power, region: BditRegion
   return null;
 };
 
+/**
+ * Find a space in a BDIT region where 12.5.3 actually allows a diplomacy
+ * marker.
+ *
+ * This used `influenceTarget`, which answers a different question — 12.5.1
+ * wants *uncontrolled* land, while 12.5.3 wants a space a **minor power**
+ * controls.  Those sets barely overlap, so the bot named a space the move
+ * always refused (`diplomacyPlacementProblem` → `not-minor-power`) and re-sent
+ * it every 500 ms for the rest of the impulse: the frozen solo turn.  Ask the
+ * move's own gate, exactly as `minorAllianceTarget` does.
+ */
+const diplomacyTarget = (G: ImperialElegyState, region: BditRegion): SpaceId | null => {
+  for (const id of spacesInBditRegion(region)) {
+    if (diplomacyPlacementProblem(G, id) !== null) continue;
+    return id;
+  }
+  return null;
+};
+
 /** The ctx a probe move gets: it never rolls, so a probe cannot consume randomness. */
 const botBattleCtx = {random: {Die: () => 3, Number: () => 0, Shuffle: (a: unknown[]) => a}} as unknown as Ctx;
 
@@ -505,6 +529,25 @@ export const botPendingMove = (
 
   // For specific decision kinds, the bot has printed rules.
   switch (pending.kind) {
+    case "gwBonusImpulse": {
+      // 25.7.1: the alliance picks which member takes its bonus impulse.  The
+      // candidate list includes members whose GW budget is already spent (the
+      // page asks "any alliance member … players are always allowed to pass"),
+      // but a *bot* has no reason to hand the slot to a member that can only
+      // pass: it would take the impulse, finish its (non-existent) action and
+      // hand the same bonus slot straight back, so `gwMilitaryFinished` never
+      // sees the alliance's budget spent and the maneuver step never ends.
+      // Prefer a member that can still act; when none can, decline the slot.
+      const options = pending.options.filter((entry) => entry.id !== "skip");
+      const funded = options.filter((entry) => (G.powers[entry.id as Power]?.gwBudget ?? 0) > 0);
+      const pool = funded.length > 0 ? funded : options;
+      if (pool.length === 0) {
+        const skip = pending.options.find((entry) => entry.id === "skip");
+        return {move: "resolvePending", args: [skip ? skip.id : pending.options[0].id]};
+      }
+      return {move: "resolvePending", args: [pool[botChoiceIndex(ctx, pool.length)].id]};
+    }
+
     case "navalAvoid":
       // Bot always fights (never avoids).
       return {move: "declinePending"};
@@ -956,16 +999,25 @@ const priorityTwo = (
   }
 
   if (roll === 1) {
-    // Step 1: place influence in Asia/Africa based on BDIT.
-    const target = influenceTarget(G, power, region);
-    if (target !== null && G.cpRemaining >= 1) {
-      return {move: "placeInfluence", args: [target]};
+    // Step 1: place influence in Asia/Africa based on BDIT.  Both 12.5.1 and
+    // 12.5.3 print "once per impulse", enforced by `alreadyInfluenced`; naming
+    // either move again is refused, so the flag gates both branches.
+    if (!p.flags.alreadyInfluenced) {
+      const target = influenceTarget(G, power, region);
+      if (target !== null && G.cpRemaining >= 1) {
+        return {move: "placeInfluence", args: [target]};
+      }
     }
     // Step 2: build or move EF to a space, then attempt to pacify.
     if (G.cpRemaining >= 2) {
       for (const [id, def] of Object.entries(SPACES)) {
         if (def.region !== "africa" && def.region !== "asia") continue;
-        if (!friendlySpace(G, id, power)) continue;
+        // 12.10's own destination gate (the EF action's target set is *not*
+        // `friendlySpace`: it also admits a friendly home space whose marker
+        // was lost, and refuses a naval box).  Naming `friendlySpace` alone
+        // re-sent refused EF builds.
+        if (!efDestinationAllowed(G, id, power)) continue;
+        if (!hasCounterFor(G, power, "expeditionary")) continue;
         return {move: "buildEf", args: [id]};
       }
     }
@@ -980,8 +1032,8 @@ const priorityTwo = (
       }
     }
     // Diplomacy placement on main map (1 CP).
-    if (G.cpRemaining >= 1) {
-      const dipTarget = influenceTarget(G, power, region);
+    if (G.cpRemaining >= 1 && !p.flags.alreadyInfluenced) {
+      const dipTarget = diplomacyTarget(G, region);
       if (dipTarget !== null) {
         return {move: "placeDiplomacy", args: [dipTarget]};
       }
@@ -1014,13 +1066,19 @@ const priorityTwo = (
         return {move: "buildFort", args: [space]};
       }
     }
-    // Then EC.
+    // Then EC.  "Somewhere the power has an army" is not the gate `recruit`
+    // applies: 33.6/12.2 also require a space the power may *build* in (a home
+    // space or one with a LoC, the counter pool, the printed EC ceiling).  The
+    // bot named a merely-occupied space, the move refused it, and the seat
+    // re-sent it every 500 ms for the rest of the impulse — a solo match froze
+    // in the action phase on exactly this branch.  `canRecruitIn` is the move's
+    // own gate, so a refusal is never named.
     if (roll === 4 && G.cpRemaining >= 2 && hasCounterFor(G, power, "eliteCorps")) {
       for (const [id] of Object.entries(SPACES)) {
-        const armies = landUnitsIn(G, id).filter((u) => u.owner === power);
-        if (armies.length > 0) {
-          return {move: "recruit", args: [id, "eliteCorps", 2, {}]};
-        }
+        const armies = landUnitsIn(G, id).filter((u) => u.owner === power && isArmyKind(u.kind));
+        if (armies.length === 0) continue;
+        if (!canRecruitIn(G, power, id, "eliteCorps").allowed) continue;
+        return {move: "recruit", args: [id, "eliteCorps", 2, {}]};
       }
     }
   }

@@ -134,6 +134,21 @@
 
 .ie-local-setup { height: auto; min-height: calc(100dvh - 48px); overflow: auto; }
 
+/* The solo page's "a bot can no longer advance the match" alert.  It is the
+   only signal a frozen match gives now that the driver stops re-sending a
+   refused move instead of looping silently at 500 ms. */
+.ie-solo-stuck {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 4px var(--ie-space-3);
+  border: 1px solid var(--ie-warn);
+  border-left-width: 4px;
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-2);
+  color: var(--ie-warn-text-dark);
+  font-size: var(--ie-font-sm);
+}
+
 .ie-local-setup-body { padding: var(--ie-space-4); max-width: 720px; }
 
 .ie-local-subtitle { font-size: var(--ie-font-md); color: var(--ie-brass-soft); margin: 0 0 4px; }

@@ -31,7 +31,7 @@ import {BotDifficulty} from "../configuration";
 import {setupImperialElegy} from "../engine/setup";
 import {withUndo} from "../engine/undo";
 import {Modal} from "./Modal";
-import {SoloBotSeat} from "./soloBots";
+import {SoloBotSeat, SoloStuckContext} from "./soloBots";
 import {
   botDifficultyLabel,
   loadBotDifficulty,
@@ -136,6 +136,13 @@ const LocalImperialElegySoloMatch = () => {
   const [botDifficulty] = React.useState<BotDifficulty>(loadBotDifficulty);
   const [session] = React.useState<number>(() => Date.now());
   const [confirmNewGame, setConfirmNewGame] = React.useState(false);
+  // Set when a bot's own escape move was refused too: the match cannot advance
+  // on its own any more.  Shown as a visible hint (the console is not), and
+  // cleared when the page deals a new match.
+  const [stuck, setStuck] = React.useState<{power: Power; reason: string; move: string} | null>(null);
+  const onBotStuck = React.useCallback((detail: {power: Power; reason: string; move: string}) => {
+    setStuck((current) => current ?? detail);
+  }, []);
 
   if (power === null) {
     // A direct visit (or a cleared storage) has no solo setup to play.
@@ -184,18 +191,25 @@ const LocalImperialElegySoloMatch = () => {
           <Player key={matchID} matchID={matchID} playerID={String(index)} debug={false}/>
         </section>
       </div>
+      {stuck !== null && (
+        <p className="ie-solo-stuck" role="alert" data-testid="ie-solo-stuck">
+          {`${t.soloStuck} ${seatPowerName(t, stuck.power, locale, auFormedForScenario(scenario))}. ${t.soloStuckHint}`}
+        </p>
+      )}
       {/* One headless client per bot seat.  The board renders nothing; the
           client exists to give the bot its own credentials and moves. */}
-      <div className="ie-solo-bot-drivers" hidden aria-hidden="true">
-        {[...bots].map((bot) => (
-          <Bot
-            key={`${matchID}-${bot}`}
-            matchID={matchID}
-            playerID={String(POWERS.indexOf(bot))}
-            debug={false}
-          />
-        ))}
-      </div>
+      <SoloStuckContext.Provider value={onBotStuck}>
+        <div className="ie-solo-bot-drivers" hidden aria-hidden="true">
+          {[...bots].map((bot) => (
+            <Bot
+              key={`${matchID}-${bot}`}
+              matchID={matchID}
+              playerID={String(POWERS.indexOf(bot))}
+              debug={false}
+            />
+          ))}
+        </div>
+      </SoloStuckContext.Provider>
       <Modal
         open={confirmNewGame}
         dismissible
