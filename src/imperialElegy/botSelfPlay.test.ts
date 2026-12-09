@@ -1,10 +1,8 @@
 /**
- * Rule 34 bot — self-play legality.
- *
- * `bot.test.ts` only checks that `botDecision` returns a well-formed object.
- * These tests go further: they execute the decision against the real moves and
- * fail when the engine rejects it.  A rejected decision is what actually breaks
- * a hotseat solo match, because the board re-sends it every 500 ms.
+ * Rule 34 bot — self-play legality. `bot.test.ts` only checks that
+ * `botDecision` returns a well-formed object; these tests execute the decision
+ * against the real moves. A rejected decision stalls a hotseat solo match,
+ * because the board re-sends it every 500 ms.
  */
 import {INVALID_MOVE} from "boardgame.io/core";
 import {setupImperialElegy} from "./engine/setup";
@@ -54,8 +52,7 @@ const fresh = (phase: ImperialElegyState["phase"], active: Power): ImperialElegy
 describe("bot decisions are legal moves", () => {
   test("a home card played in the action phase is never chosen again", () => {
     // Regression: `priorityOne` returned `chooseHomeCard` whenever `homeCards`
-    // was non-empty, but the move is diplomacy-only.  After the home card was
-    // played the action phase stalled on that illegal move forever.
+    // was non-empty, but the move is diplomacy-only, so the action phase stalled.
     const G = fresh("action", "FR");
     G.powers.FR.flags.homeChosen = true;
     G.powers.FR.selectedHomeCard = null;
@@ -128,7 +125,6 @@ describe("bot decisions are legal moves", () => {
     G.powers.FR.selectedHomeCard = null;
     G.powers.FR.hand = [];
     G.cpRemaining = 2;
-    // Give the bot a legal minor-alliance candidate in its BDIT region.
     const minor = Object.keys(SPACES).find((id) => {
       const def = SPACES[id];
       const state = G.spaces[id];
@@ -142,7 +138,6 @@ describe("bot decisions are legal moves", () => {
       const result = moves.minorAlliance(G, makeCtx("2"), ...(decision.args as any[]));
       expect(result).toBe(INVALID_MOVE);
     }
-    // Whatever it decides, the decision itself must be executable.
     const rerun = runDecision(G, "FR");
     expect(rerun.result).not.toBe(INVALID_MOVE);
   });
@@ -170,8 +165,7 @@ describe("bot decisions are legal moves", () => {
     G.powers.GE.gwBudget = 3;
     G.powers.GE.manpower = 3;
 
-    // The roll-6 draft tier is only reachable when the budget allows it; make
-    // the draft the only thing left by removing the refit targets.
+    // The roll-6 draft tier needs budget room; remove the refit targets so it is all that is left.
     for (const unit of Object.values(G.units)) {
       if (unit.owner === "GE" && !unit.naval) unit.steps = 2;
     }
@@ -180,7 +174,6 @@ describe("bot decisions are legal moves", () => {
       expect(typeof decision.args?.[0]).toBe("string");
       expect(SPACES[decision.args![0] as string]).toBeDefined();
     }
-    // Whatever it decides, it must be a move the phase accepts.
     const result = moves[decision.move](G, makeCtx("0"), ...(decision.args ?? []));
     expect([INVALID_MOVE, undefined]).toContain(result);
   });
@@ -193,16 +186,15 @@ describe("bot decisions are legal moves", () => {
     const decision = botDecision(G, ctx, "GE");
     expect(decision.move).toBe("gwResolveWinter");
     // With no active Great War the retry is refused, but it must be a real move
-    // — not a manoeuvre move that the phase can never accept.
+    // — not a manoeuvre move the phase can never accept.
     const result = moves.gwResolveWinter(G, makeCtx("0"));
     expect(typeof result === "string" || result === undefined).toBe(true);
   });
 
   test("a home card granted by British Trade is played instead of a refused pass", () => {
     // A040 British Trade puts the home card *not* chosen for this turn into the
-    // UK's hand.  A home card in hand forbids passing (12.0), and the old
-    // selection-only guard in `playCard` refused it too, so the seat had no
-    // legal move at all.  The bot must play it, and the move must accept it.
+    // UK's hand. A home card in hand forbids passing (12.0) and the old
+    // selection-only guard in `playCard` refused it, leaving no legal move.
     const G = fresh("action", "UK");
     G.cpRemaining = 0;
     const [selected, other] = G.powers.UK.homeCards;
@@ -220,8 +212,7 @@ describe("bot decisions are legal moves", () => {
 
   test("a seat whose army counter pool is empty does not name a build it cannot make", () => {
     // 4.2: the printed counter pool is a real limit that `recruit` enforces
-    // after `canRecruitIn` has said "legal".  The bot used to name the build
-    // anyway and repeated the refusal, which stalled the match.
+    // after `canRecruitIn` said "legal"; the bot used to repeat the refusal.
     const G = fresh("action", "OT");
     G.cpRemaining = 3;
     G.wtt = 1;
@@ -248,8 +239,8 @@ describe("bot self-play", () => {
     const G = setupImperialElegy(ctx);
     const failures: string[] = [];
 
-    // Mirror the hotseat driver: end/gwPlanning/gwWinter ask every power in
-    // turn, every other phase asks the active power (or the pending owner).
+    // Mirror the hotseat driver: end/gwPlanning/gwWinter ask every power in turn,
+    // every other phase asks the active power (or the pending owner).
     const nextPower = (): Power => {
       if (G.phase === "end" || G.phase === "gwPlanning" || G.phase === "gwWinter") {
         const undone = POWERS.find((p) => !G.powers[p].flags.endDone);
@@ -275,7 +266,6 @@ describe("bot self-play", () => {
     const G = setupImperialElegy(ctx);
     const failures: string[] = [];
 
-    // Reach the action phase through the real moves.
     for (const power of POWERS) {
       moves.finishPrep(G, makeCtx(String(POWERS.indexOf(power))));
     }
@@ -293,7 +283,6 @@ describe("bot self-play", () => {
     expect(failures).toEqual([]);
     expect(G.phase).toBe("action");
 
-    // Now let each power take several decisions in turn.
     for (const power of POWERS) {
       G.activePower = power;
       for (let step = 0; step < 12; step += 1) {

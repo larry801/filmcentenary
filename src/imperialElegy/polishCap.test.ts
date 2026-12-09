@@ -1,22 +1,10 @@
 /**
- * 22.5(1) — the Polish map + holding-box cap.
- *
- * Interpretation pinned here: "Poland can build armies equal to the number of
- * Polish spaces they control +1 (the Polish 4th and 5th armies are reserve
- * armies and must be placed in the Polish reserve armies holding box during
- * peacetime)" caps **all** Polish army counters — on the map and in the Polish
- * reserve armies holding box — at Polish spaces + 1, with 4.2's five-counter
- * mix as the hard ceiling.  The scenario data corroborates it (Independent
- * Poland: three Polish spaces, three armies on the map and the fourth counter
- * as a reserve army in the box = spaces + 1).
- *
- * Consequences pinned by these tests:
- *   - independence does not hand Poland two free reserve counters;
- *   - the 20.3 build step puts the 4th/5th counter in the box once the three
- *     standing counters are on the map;
- *   - 22.5(2) moves a reserve counter from the box to the map, which does not
- *     change the total, so it is not blocked by the cap;
- *   - no build may take the map+box total past the cap or the five-counter mix.
+ * 22.5(1) — the Polish map + holding-box cap, read as capping **all** Polish
+ * army counters (map and reserve box) at Polish spaces + 1, with 4.2's five
+ * counters as the hard ceiling (the Independent Poland scenario: 3 spaces, 3 map
+ * armies, 1 reserve = spaces + 1). Pins: independence hands out no free
+ * reserves; 20.3 boxes the 4th/5th counter; 22.5(2) deployment is a box→map move
+ * and does not raise the total.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -89,9 +77,7 @@ const prepareWartime = (G: ImperialElegyState, power: Power): void => {
   G.war.budgets[power] = 9;
 };
 
-// ---------------------------------------------------------------------------
 // the cap is total counters, not on-map counters
-// ---------------------------------------------------------------------------
 
 describe("22.5(1) the cap counts the map and the holding box", () => {
   test("spaces controlled + 1, capped by the five printed army counters", () => {
@@ -167,9 +153,7 @@ describe("22.5(1) the cap counts the map and the holding box", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 22.5(2) deployment is a box -> map move, not a new army
-// ---------------------------------------------------------------------------
 
 describe("22.5(2) deploying a reserve does not violate the cap", () => {
   test("a reserve can deploy even when map + box already equals the cap", () => {

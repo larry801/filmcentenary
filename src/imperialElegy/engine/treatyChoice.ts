@@ -1,21 +1,14 @@
 /**
  * Live treaty chooser for limited wars (Imperial Elegy rule 16.2).
  *
- * `limitedWar.ts` already knows how to validate and apply a single
- * `TreatyChoice`, but nothing in the move layer asks the winner which option
- * to impose.  This module is the pure decision layer between the two:
+ * The pure decision layer between `limitedWar.ts`'s validation (`canApplyTreaty`
+ * / `applyTreaty`) and the move layer:
  *
- *   classifyVictory()            (limitedWar.ts)
- *        -> treatyOptionsFor()   legal options + display labels
- *        -> buildTreatyPending() `treatyOption` PendingDecision
- *        -> applyTreatyChoice()  validate + applyTreaty(), or no-op
- *        -> treatySpaceOptions() follow-up `treatySpace` options
- *        -> treatyMinorOptions() follow-up realignment minor options
+ *   classifyVictory() -> treatyOptionsFor() -> buildTreatyPending()
+ *        -> applyTreatyChoice() -> treatySpaceOptions() / treatyMinorOptions()
  *
- * Nothing here touches boardgame.io plumbing.  `buildTreatyPending` returns
- * the same shape as `Omit<PendingDecision, "id" | "createdAt">` so the caller
- * can hand it to `openDecision`; `applyTreatyChoice` only mutates the state
- * through `applyTreaty`, which validates before writing, so an invalid or
+ * `buildTreatyPending` returns the shape `openDecision` takes, and the only
+ * mutation goes through `applyTreaty`, which re-validates, so an invalid or
  * already-used option leaves the state untouched.
  */
 
@@ -103,9 +96,9 @@ export const treatyOptionLabel = (option: string, locale: "en" | "zh_CN" = "en")
 export interface TreatyOptionEntry {
   option: TreatyOption;
   /**
-   * Stable pending-option id.  It is the bare option name for the primary
-   * beneficiary + primary target (backward compatible with stored pendings),
-   * and gains `@ally` / `#knockoutTarget` suffixes for the extra allocations.
+   * Stable pending-option id: the bare option name for the primary beneficiary
+   * + primary target (stored-pending compatible), with `@ally` /
+   * `#knockoutTarget` suffixes for the extra allocations.
    */
   id: string;
   /** Display label without the winner, e.g. "Territorial Cession". */
@@ -196,10 +189,9 @@ interface EntryMeta {
 }
 
 /**
- * Stable pending-option id.  The bare option name is kept for the primary
- * beneficiary + primary target so stored pendings and existing clients keep
- * working; the extra allocations are disambiguated with `@ally` and
- * `#knockoutTarget` suffixes.
+ * Stable pending-option id: the bare option name for the primary beneficiary +
+ * primary target so stored pendings keep working; the extra allocations are
+ * disambiguated with `@ally` and `#knockoutTarget` suffixes.
  */
 const entryId = (option: TreatyOption, meta: EntryMeta): string => {
   let id: string = option;
@@ -209,11 +201,9 @@ const entryId = (option: TreatyOption, meta: EntryMeta): string => {
 };
 
 /**
- * Include `target` in a choice only when it is not the default loser.  A
- * knockout pick always names its target explicitly, even in a knockout-only
- * victory where the knocked-out ally is also `victory.loser`, so the applied
- * choice can never be mistaken for a primary pick when the pick counts are
- * recomputed.
+ * Include `target` in a choice only when it is not the default loser. A knockout
+ * pick always names its target explicitly, even when that ally is also
+ * `victory.loser`, so the choice is never mistaken for a primary pick.
  */
 const choiceTarget = (meta: EntryMeta): Pick<TreatyChoice, "target"> =>
   meta.target !== null && (meta.pick !== "primary" || meta.target !== meta.primaryTarget)
@@ -461,13 +451,12 @@ export interface TreatyPickAvailability {
 
 /**
  * Rule 16.1 / 16.1.6: how many primary and ally-knockout treaty picks each side
- * has.  The first side chooses first; the second side then chooses one
- * mandatory option per ally of the first side that it knocked out
- * (`loserKnockout`).
+ * has. The first side chooses first; the second side then chooses one mandatory
+ * option per ally of the first side that it knocked out (`loserKnockout`).
  *
- * In a white peace with no primary victor the live settlement negotiates the
- * order between the two primaries (16.1.6); this helper falls back to the war's
- * initiative order (the first primary to act) for explicit/unattended callers.
+ * A white peace with no primary victor negotiates the order between the two
+ * primaries live (16.1.6); this helper falls back to the war's initiative order
+ * for explicit/unattended callers.
  */
 export const treatyPickCounts = (
   victory: VictoryClassification,
@@ -485,12 +474,11 @@ export const treatyPickCounts = (
 };
 
 /**
- * Rule 16.2: who may receive a treaty concession.  "Spaces and war reparations
- * may be awarded to any of the victorious player's allies, including
- * independent minor powers", so territorial cessions, colonial cessions,
- * reparations and righteous-defense home returns can go to the primary or an
- * ally.  Realignment belongs to the imposing primary ("replace it with your
- * own"), rule 16.2.2.
+ * Rule 16.2: who may receive a treaty concession — "Spaces and war reparations
+ * may be awarded to any of the victorious player's allies, including independent
+ * minor powers" — so cessions, reparations and righteous-defense home returns
+ * go to the primary or an ally, while realignment belongs to the imposing
+ * primary ("replace it with your own", 16.2.2).
  */
 const beneficiaryCandidates = (
   G: ImperialElegyState,
@@ -506,15 +494,15 @@ const beneficiaryCandidates = (
     (power) => power !== primary && G.powers[power]?.eliminated !== true,
   );
   if (option === "righteousDefense") {
-    // v1.1(2) returns a home to its owner, including a non-participating owner.
+    // v1.1(2) returns a home to its owner, including a non-participating one;
     // canApplyTreaty restricts these recipients to their own lost homes.
     const owners = Object.values(G.spaces).flatMap((state) => state.independentHome ? [state.independentHome.power] : []);
     return [...new Set([primary, ...allies, ...POWERS, ...Object.keys(MINOR_POWER_HOMES), ...owners])];
   }
   if (option === "territorialCession" && war.italianBeneficiary !== undefined) {
     // Rule 13.2.1: "Any land gained in such a war must be given to either
-    // Sardinia-Piedmont or the Kingdom of the Two Sicilies (whichever was
-    // chosen at the start of the war)."  The beneficiary is not allocatable.
+    // Sardinia-Piedmont or the Kingdom of the Two Sicilies" — the beneficiary
+    // chosen at the start of the war is not allocatable.
     return [war.italianBeneficiary];
   }
   if (
@@ -522,10 +510,8 @@ const beneficiaryCandidates = (
     option === "warReparations" ||
     option === "colonialCession"
   ) {
-    // 16.2: "Spaces and war reparations may be awarded to any of the victorious
-    // player's allies, including independent minor powers."  A colonial cession
-    // is a space, so it follows the same allocation rule as a territorial
-    // cession; only realignment stays with the imposing primary ("your own").
+    // 16.2: a colonial cession is a space, so it follows the same allocation
+    // rule as a territorial cession; only realignment stays with the primary.
     return [primary, ...allies, ...independentMinorBeneficiaries(G, war, imposingSide)];
   }
   return primaryPlayers;
@@ -553,12 +539,10 @@ interface KnockoutTargetEntry {
 /**
  * Rule 16.1.6 settlement order: the first side's primary pick and its own
  * knockout options, then one mandatory group per power on the second side that
- * made a knockout.  In a normal victory the winner primary answers for its own
- * side (rule 16.2's "final say"); on the losing side the power that made the
- * knockout answers ("the loser chooses their treaty option after the winner").
- * In a white peace with knockouts on both sides there is no winner, so every
- * knockout is answered by its captor and the chosen first side's groups come
- * first (the attacker by default).
+ * made a knockout. In a normal victory the winner primary answers for its own
+ * side (16.2's "final say"); on the losing side the power that made the
+ * knockout answers. In a white peace with knockouts on both sides every knockout
+ * is answered by its captor, the chosen first side's groups first.
  */
 export const treatyChooserGroups = (war: WarState, victory: VictoryClassification): TreatyChooserGroup[] => {
   const firstSide = firstTreatySide(victory);
@@ -611,20 +595,16 @@ export const treatyChooserGroups = (war: WarState, victory: VictoryClassificatio
 };
 
 /**
- * Legal treaty options for a classified victory, in rulebook order.
+ * Legal treaty options for a classified victory, in rulebook order. Every
+ * candidate runs through `canApplyTreaty` (once per option in `war.treaties`,
+ * white-peace restriction, option-specific requirements), so the list is safe
+ * to show as-is; space options keep their legal spaces but stay refused until a
+ * `treatySpace` decision supplies one.
  *
- * Every candidate is run through `canApplyTreaty`, which enforces the
- * once-per-option rule (`war.treaties`), the white-peace restriction and the
- * option-specific requirements, so this list is safe to show as-is.  Options
- * that need a space (righteous defense / colonial cession) are still returned
- * with their legal candidate spaces; `applyTreatyChoice` will refuse them
- * until a space is supplied through the context of a `treatySpace` decision.
- *
- * When the winning side has allied belligerents (or knocked-out enemy allies)
- * each option is expanded into one entry per eligible allocation, so the
- * primary's "final say" (rule 16.2) is exercised by picking an option rather
- * than silently defaulting to the primary.  `picks` narrows the entries to one
- * chooser's outstanding picks; `entry.chooser` names the power that answers it.
+ * With allied belligerents (or knocked-out enemy allies) each option expands
+ * into one entry per eligible allocation, so 16.2's "final say" is exercised by
+ * picking rather than defaulting to the primary. `picks` narrows to one
+ * chooser's outstanding picks; `entry.chooser` names the answerer.
  */
 export const treatyOptionsFor = (
   G: ImperialElegyState,
@@ -750,10 +730,9 @@ export const treatyOptionsFor = (
     }
   }
   // 16.2.1: a victorious attacker in a liberation / Italian-unification war
-  // must select territorial cession.  While it is still outstanding, the
-  // primary-outcome picks are restricted to that option; the knockout picks are
-  // unaffected.  If no legal cession entry exists at all, fall back to the full
-  // list so the settlement can still finish rather than deadlock.
+  // must select territorial cession; while it is outstanding the primary picks
+  // are restricted to that option, and the knockout picks unaffected unless no
+  // legal cession exists (then fall back to the full list rather than deadlock).
   if (
     primaryEnabled &&
     victory.victor === "attacker" &&
@@ -835,8 +814,7 @@ const pendingOptionFor = (entry: TreatyOptionEntry): PendingOption => {
   const knockedOut = treatyTargetLabel(entry.target);
 
   // Same text in Chinese, built from the engine's own option/beneficiary
-  // helpers so a decorated pending id (`territorialCession@UK#AU`) never has
-  // to be shown to the player.
+  // helpers so a decorated pending id is never shown to the player.
   const optionZh = TREATY_OPTION_LABELS_ZH[entry.option];
   const winnerZh = beneficiaryLabel(entry.beneficiary, "zh_CN");
   const labelZh = `${optionZh}（${winnerZh}）`;
@@ -852,14 +830,10 @@ const pendingOptionFor = (entry: TreatyOptionEntry): PendingOption => {
 };
 
 /**
- * Build the `treatyOption` decision for `actor` from the entries returned by
- * `treatyOptionsFor`.  The returned object is ready for `openDecision`; it
- * carries the complete victory classification and the option list in
- * `context` so the chooser can be resumed later.
- *
- * `context.beneficiaries` lists every eligible recipient and
- * `context.knockoutTargets` every knocked-out ally that may receive the
- * ally-knockout options, so a client can render the allocation choice without
+ * Build the `treatyOption` decision for `actor` from `treatyOptionsFor`, ready
+ * for `openDecision`. It carries the victory classification and option list in
+ * `context` so the chooser can be resumed, and `context.beneficiaries` /
+ * `context.knockoutTargets` let a client render the allocation choice without
  * re-deriving the rules.
  */
 export const buildTreatyPending = (
@@ -1015,14 +989,12 @@ const treatyTouchesIndependentIndia = (G: ImperialElegyState, choice: TreatyChoi
 };
 
 /**
- * Apply the option chosen in a `treatyOption` (or `treatySpace`) decision.
- *
- * The chosen `PendingOption` carries a validated default `TreatyChoice`; a
- * space decision replaces its `space`/`spaces` field.  Application goes
- * through `applyTreaty`, so the once-per-option guard, white-peace check and
- * every option rule are re-validated against the live state.  On any failure
- * (unknown id, unsupported decision kind, illegal treaty) the function
- * returns `ok: false` without mutating `G`.
+ * Apply the option chosen in a `treatyOption` (or `treatySpace`) decision. The
+ * chosen `PendingOption` carries a validated default `TreatyChoice`; a space
+ * decision replaces its `space`/`spaces` field. Application goes through
+ * `applyTreaty`, so the once-per-option guard, white-peace check and every
+ * option rule are re-validated; on any failure it returns `ok: false` without
+ * mutating `G`.
  */
 export const applyTreatyChoice = (
   G: ImperialElegyState,
@@ -1072,12 +1044,10 @@ export const applyTreatyChoice = (
 // ---------------------------------------------------------------------------
 
 /**
- * Options for the realignment minor-power follow-up.
- *
- * This is deliberately separate from `treatySpaceOptions`: realignment picks a
- * minor name, not a space, and `treatySpaceOptions` must keep returning an
- * empty list for it.  Only the minors `treatyOptionsFor` already validated as
- * legal are offered.
+ * Options for the realignment minor-power follow-up. Deliberately separate from
+ * `treatySpaceOptions` — realignment picks a minor name, not a space, and
+ * `treatySpaceOptions` must keep returning an empty list for it; only the minors
+ * `treatyOptionsFor` already validated are offered.
  */
 export const treatyMinorOptions = (entry: TreatyOptionEntry): PendingOption[] =>
   entry.minors.map((minor) => ({
@@ -1093,13 +1063,11 @@ export const treatyMinorOptions = (entry: TreatyOptionEntry): PendingOption[] =>
   }));
 
 /**
- * Options for a follow-up `treatySpace` decision.
- *
- * Territorial cession offers the war objectives that the loser still controls
- * (or, with `victory`, every objective that would validate as a one-space
- * cession).  Righteous defense and colonial cession offer the spaces accepted
- * by `canApplyTreaty`.  Realignment (a minor-power choice) and war reparations
- * (no choice) return an empty list.
+ * Options for a follow-up `treatySpace` decision: territorial cession offers the
+ * war objectives the loser still controls (or, with `victory`, every objective
+ * that validates as a one-space cession); righteous defense and colonial cession
+ * offer the spaces `canApplyTreaty` accepts; realignment and war reparations
+ * return an empty list.
  */
 export const treatySpaceOptions = (
   G: ImperialElegyState,

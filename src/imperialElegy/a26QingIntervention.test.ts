@@ -1,15 +1,9 @@
 /**
- * A026 Chinese Intervention deadline scan (card 26 / rule 13.4.4 errata).
- *
- * `resolveQingInterventionDeadline` runs at the top of 20.12 while `G.turn`
- * still names the play turn: a surviving Qing army and the intervention's
- * control marker are removed, and the controlling player either loses a
- * stability or gains a -1 card marker.  These tests drive the live end phase
- * (earlier 20.x decisions answered with their printed defaults) and pin:
- *  - the pending stability-or-marker choice for the interactive player;
- *  - the decline path taking the printed stability default;
- *  - the printed stability default when nobody can answer;
- *  - no penalty once the Qing army was eliminated before the deadline.
+ * A026 Chinese Intervention deadline (card 26 / 13.4.4 errata): at the top of
+ * 20.12 a surviving Qing army and the intervention's control marker are removed
+ * and the controller loses 1 stability or takes a -1 card marker. Pins the
+ * pending choice, the decline/nobody-answers stability default and no penalty
+ * once the Qing army is gone.
  */
 
 import type {Ctx} from "boardgame.io";

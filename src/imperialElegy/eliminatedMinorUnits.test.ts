@@ -1,16 +1,11 @@
 /**
  * 30.1 / 15.6 / 5.7 — orphaned minor-power units after a player elimination.
- *
- * 30.1: "If any of the eliminated player's allies were actively fighting in the
- * GW, replace the eliminated player's ally marker with an ally marker belonging
- * to a member of their alliance (that player now controls the minor power's
- * units)."  When no member survives the ally marker is removed — and the same
- * is true for a minor that has already been permanently eliminated.  Before
- * this change those minor-power units were left on the map with no commander.
- *
- * The deterministic cleanup follows 5.7 for an independent minor: withdraw to a
- * friendly controlled space with a LoC (its own home key), otherwise displace a
- * naval unit to an adjacent box, otherwise eliminate the unit.
+ * 30.1 replaces the eliminated player's ally marker with one belonging to a
+ * surviving alliance member, who now commands the minor's units; with no
+ * survivor the marker is removed, as it is for an already permanently eliminated
+ * minor. Those units used to be left on the map with no commander. The cleanup
+ * follows 5.7: withdraw to a friendly controlled space with a LoC (its own home
+ * key), else displace a naval unit to an adjacent box, else eliminate the unit.
  */
 
 import type {Ctx} from "boardgame.io";

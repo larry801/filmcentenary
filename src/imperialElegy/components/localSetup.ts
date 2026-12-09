@@ -3,10 +3,10 @@
  *
  * The boardgame.io `Local()` master deals the match on demand with
  * `setupData: undefined`, so neither the scenario nor the bot seats can travel
- * through the normal online setup bag.  They live in `localStorage` instead,
- * written by the setup screens (`local.tsx`, `solo.tsx`) and read once when the
- * shell mounts.  Keeping the keys and the parsing in one module means the seat
- * setup screen and the solo page cannot disagree about where a choice is kept.
+ * through the online setup bag; they live in `localStorage`, written by the setup
+ * screens (`local.tsx`, `solo.tsx`) and read once when the shell mounts.  Keeping
+ * the keys and parsing here means the seat screen and the solo page cannot
+ * disagree about where a choice is kept.
  */
 import {POWERS, Power} from "../types";
 import {ScenarioId, scenarioFromSetupData, SCENARIOS} from "../constant/scenarios";
@@ -69,10 +69,9 @@ export const saveBotSeats = (seats: ReadonlySet<Power>): void => {
 };
 
 /**
- * The power the player took for a solo match, if a solo match was started.
- *
- * The dedicated match page uses it to build the one visible board and to name
- * the five headless bot seats.  A hotseat match ignores it.
+ * The power the player took for a solo match, if one was started: the dedicated
+ * match page uses it to build the one visible board and name the five headless bot
+ * seats.  A hotseat match ignores it.
  */
 export const loadSoloPower = (): Power | null => {
   try {
@@ -91,8 +90,8 @@ export const soloBotSeats = (power: Power): Set<Power> =>
  * The setup bag a solo match hands the engine.
  *
  * Rule 34: the five seats the player does not take are bots, and the engine has
- * to be told so (`G.bots`) or 34.1's bot NG counts and 34.4.5's free bot
- * redeployment never apply.  34.1: one difficulty covers every bot seat.
+ * to be told (`G.bots`) or 34.1's bot NG counts and 34.4.5's free bot
+ * redeployment never apply; 34.1 gives one difficulty for every bot seat.
  */
 export const soloSetupData = (
   power: Power,
@@ -107,10 +106,9 @@ export const soloSetupData = (
 });
 
 /**
- * Record everything the local shell needs to deal the chosen solo match.
- *
- * The other five seats are bots, and the chosen power becomes the first seat
- * shown.  Called by the solo page immediately before it navigates to the shell.
+ * Record everything the local shell needs to deal the chosen solo match: the five
+ * bot seats and the power the board opens on.  Called by the solo page just before
+ * it navigates to the shell.
  */
 export const saveSoloSetup = (
   power: Power,
@@ -143,11 +141,9 @@ export const wantsSeatSetup = (search: string): boolean =>
   new URLSearchParams(search).get("solo") === "1";
 
 /**
- * The fresh-match nonce a hotseat entrance may pass to the shell.
- *
- * The dedicated solo page no longer uses this: it owns its own match id.  The
- * hotseat shell still folds a supplied stamp into its `matchID` so an older
- * `?fresh=<stamp>` link cannot resume the previous match.
+ * The fresh-match nonce a hotseat entrance may pass to the shell: it is folded
+ * into the `matchID`, so an older `?fresh=<stamp>` link cannot resume the previous
+ * match.  The solo page owns its own match id and does not use this.
  */
 export const loadFreshNonce = (search: string): number => {
   const raw = Number(new URLSearchParams(search).get("fresh"));
@@ -159,10 +155,8 @@ export const SOLO_MATCH_PATH = "/localIE/solo/play";
 export const soloMatchPath = (): string => SOLO_MATCH_PATH;
 
 /**
- * The display name of a Rule 34.1 difficulty level.
- *
- * Kept next to the saved setup so the solo page, the local shell and the bot
- * badge all print the same three words.
+ * The display name of a Rule 34.1 difficulty level, kept beside the saved setup so
+ * the solo page, the local shell and the bot badge print the same three words.
  */
 export const botDifficultyLabel = (
   difficulty: BotDifficulty,
@@ -178,9 +172,8 @@ export const botDifficultyLabel = (
 
 /**
  * The scenario line, Scenario-4 availability, the seat setup and the hand-over
- * stamp are all read from `localStorage` and the URL.  They are gathered in one
- * read so the shell's initial state describes one coherent setup instead of
- * three independent lookups that could disagree.
+ * stamp are gathered in one `localStorage`/URL read, so the shell's initial state
+ * describes one coherent setup instead of lookups that could disagree.
  */
 export interface ILocalSetup {
   botSeats: Set<Power>;
@@ -197,12 +190,10 @@ export interface ILocalSetup {
 }
 
 /**
- * Read the whole local setup for one shell mount.
- *
- * `?solo=1` is the old seat-setup entrance: with nothing saved it pre-selects
- * P2–P6 as bots and leaves P1 for the person at the keyboard.  The dedicated
- * solo pages (`/localIE/solo` and `/localIE/solo/play`) do not use this read:
- * they derive every seat from the saved solo power.
+ * Read the whole local setup for one shell mount.  `?solo=1` is the old
+ * seat-setup entrance: with nothing saved it pre-selects P2–P6 as bots and leaves
+ * P1 to the person at the keyboard; the dedicated solo pages derive every seat
+ * from the saved solo power instead.
  */
 export const readLocalSetup = (search: string): ILocalSetup => {
   const fresh = loadFreshNonce(search);
@@ -227,8 +218,8 @@ export const readLocalSetup = (search: string): ILocalSetup => {
 };
 
 /**
- * A one-line summary of a chosen scenario, shared by the hotseat seat-setup
- * screen and the solo page so both describe the same printed setup.
+ * A one-line summary of a chosen scenario, shared by the seat-setup screen and the
+ * solo page so both describe the same printed setup.
  */
 export const scenarioSummary = (
   scenario: ScenarioId,
@@ -245,11 +236,10 @@ export const scenarioSummary = (
 };
 
 /**
- * Whether a printed scenario offers Scenario 4's "No GW" modifier.
- *
- * The playbook applies the modifier to "whichever scenario you wish to play",
- * but the two tutorials print their own victory checks (`allowsNoGw: false`),
- * so the toggle is hidden rather than silently ignored.
+ * Whether a printed scenario offers Scenario 4's "No GW" modifier.  The playbook
+ * allows it for "whichever scenario you wish to play", but the two tutorials print
+ * their own victory checks (`allowsNoGw: false`), so the toggle is hidden rather
+ * than silently ignored.
  */
 export const scenarioAllowsNoGw = (scenario: ScenarioId): boolean =>
   SCENARIOS[scenario].special.allowsNoGw !== false;

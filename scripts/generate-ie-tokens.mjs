@@ -2,10 +2,10 @@
 /**
  * Generate the Imperial Elegy custom properties from the single token source.
  *
- *   node scripts/generate-ie-tokens.mjs            # write the stylesheet
- *   node scripts/generate-ie-tokens.mjs --check    # fail if it is out of date
+ *   node scripts/generate-ie-tokens.mjs          # write the stylesheet
+ *   node scripts/generate-ie-tokens.mjs --check  # fail if out of date
  *
- * The generated file is committed.  `npm run ie:tokens:check` is the CI gate.
+ * Committed output; `npm run ie:tokens:check` is the CI gate.
  */
 import {readFileSync, writeFileSync, mkdirSync} from "node:fs";
 import {dirname, resolve} from "node:path";

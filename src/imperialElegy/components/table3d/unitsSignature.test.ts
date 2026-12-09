@@ -1,6 +1,6 @@
 /**
- * The standee layer must rebuild for every field that changes a counter's
- * face, and must not rebuild when nothing visible changed.
+ * The standee layer rebuilds for every field that changes a counter's face, and
+ * not otherwise.
  */
 import {unitsSignature} from "./unitsSignature";
 import type {Unit} from "../../types";

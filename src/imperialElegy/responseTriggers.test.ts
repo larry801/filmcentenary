@@ -5,8 +5,6 @@
  * A44/A89/A109 only print a trigger (France lost a war / French or Russian
  * stability decreased); A67 prints a fixed WTT window with one exception.  The
  * impulse window alone used to be enough, which left those clauses cosmetic.
- * These suites pin the live gate, the state it reads, and the move layer's
- * refusal.
  */
 import {INVALID_MOVE} from "boardgame.io/core";
 import type {Ctx} from "boardgame.io";
@@ -75,8 +73,7 @@ describe("A89 / A109 — Russian stability triggers", () => {
     G.turn += 1;
     atImpulseStart(G, "RU", "IE-A089");
     G.powers.RU.hand.push("IE-A109");
-    // The response window opens at the start of an impulse, which can be the
-    // turn after the loss.
+    // The response window opens at an impulse start, which can be the next turn.
     expect(responseCardEligibility(G, "RU", "IE-A089")).toEqual({ok: true});
     expect(responseCardEligibility(G, "RU", "IE-A109")).toEqual({ok: true});
     G.turn += 1;
@@ -109,7 +106,6 @@ describe("A44 — Paris Commune triggers", () => {
     atImpulseStart(G, "GE", "IE-A044");
     expect(responseCardEligibility(G, "GE", "IE-A044")).toEqual({ok: true});
     G.turn += 1;
-    // The next impulse window may fall just after the turn boundary.
     expect(responseCardEligibility(G, "GE", "IE-A044")).toEqual({ok: true});
     G.turn += 1;
     expect(responseCardEligibility(G, "GE", "IE-A044")).toMatchObject({ok: false, reason: "france-trigger"});

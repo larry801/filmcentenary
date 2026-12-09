@@ -81,9 +81,7 @@ const makeBattle = (
   notes: [],
 });
 
-// ---------------------------------------------------------------------------
 // cardsToDraw -> cardDrawModifier
-// ---------------------------------------------------------------------------
 
 describe("cardsToDraw national characteristics", () => {
   test("UK India stable contributes one more card than unstable", () => {
@@ -126,9 +124,7 @@ describe("cardsToDraw national characteristics", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // changeStability -> stabilityLoss
-// ---------------------------------------------------------------------------
 
 describe("changeStability national characteristics", () => {
   test("AU Unstable Situation rolls 6+ with rights DRMs and logs a failure", () => {
@@ -235,17 +231,14 @@ describe("changeStability national characteristics", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // beginLandBattle -> landBattleModifier
-// ---------------------------------------------------------------------------
 
 describe("beginLandBattle characteristic DRMs", () => {
   test("UK 1st Army adds +1 to the attacker DRM", () => {
     const G = fresh();
     G.phase = "wartime";
-    // 12.16/13.4: a land battle needs a war.  London is a UK home key, so the
-    // force keeps its LoC and the only printed modifier under test is the
-    // 1st Army's +1.
+    // 12.16/13.4: a land battle needs a war. London is a UK home key, so the force
+    // keeps its LoC and the only printed modifier under test is the 1st Army's +1.
     G.war = {
       attacker: "UK", defender: "Belgium", attackerAllies: [], defenderAllies: [],
       attackerMinors: [], defenderMinors: ["Belgium"], warAim: "conquest",
@@ -262,9 +255,7 @@ describe("beginLandBattle characteristic DRMs", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // supportCandidates -> endlessSpaceSupport
-// ---------------------------------------------------------------------------
 
 describe("supportCandidates Russian support halving", () => {
   test("halves support when the battle is fought from a Russian home space", () => {
@@ -298,9 +289,7 @@ describe("supportCandidates Russian support halving", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // discardHandAtEndOfTurn -> banking.saveLimit
-// ---------------------------------------------------------------------------
 
 describe("discardHandAtEndOfTurn save limit", () => {
   const hand = ["IE-A018", "IE-A019", "IE-A020"];

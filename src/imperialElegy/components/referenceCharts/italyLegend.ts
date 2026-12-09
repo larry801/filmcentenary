@@ -1,9 +1,7 @@
 /**
- * Chart 8 — the Italian mandatory event and the map legend.
- *
- * Rule 22.0's two tables and the unification procedure, then the legend the
- * board itself reuses in `MapLegend` (keys, territory, naval bases, the three
- * connection styles and the Trans-Siberian Railroad).
+ * Chart 8 — rule 22.0's Italian mandatory-event tables and the unification
+ * procedure, then the map legend `MapLegend` reuses (keys, territory, naval
+ * bases, the three connection styles and the Trans-Siberian Railroad).
  */
 import {bullets, prose, same, sub, t, table, type ChartText} from "./types";
 

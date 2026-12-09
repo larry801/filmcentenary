@@ -1,12 +1,10 @@
 /**
  * Rule 28.1.2 / 28.1.5 — land battles and movement in trench battle spaces.
- *
  * 28.1.2: only units already in a trench battle space may initiate a battle
- * there; adjacent armies cannot.  A same-space battle (from === to) is the
- * representation of the intra-space trench battle.  28.1.5: march/rail may
- * enter and leave a marker space, the first space left must not be enemy
- * controlled/occupied unless it also has a marker, and a side that completely
- * vacates the space removes the marker while the opponent occupies it.
+ * there (a same-space battle, from === to, is the intra-space trench battle);
+ * adjacent armies cannot.  28.1.5: march/rail may enter and leave a marker space,
+ * the first space left must not be enemy controlled/occupied unless it also has a
+ * marker, and a side that completely vacates removes the marker while the opponent occupies.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -100,9 +98,7 @@ const maneuverFixture = (): {G: ImperialElegyState; ctx: Ctx} => {
   return {G, ctx};
 };
 
-// ---------------------------------------------------------------------------
 // 28.1.2 battle initiation
-// ---------------------------------------------------------------------------
 
 describe("28.1.2 trench battle space initiation", () => {
   test("an adjacent army cannot attack into a space with a trench battle marker", () => {
@@ -140,8 +136,7 @@ describe("28.1.2 trench battle space initiation", () => {
     expect(battle).not.toBeNull();
     expect(battle!.from).toBe("saxony");
     expect(battle!.to).toBe("saxony");
-    // The battle may auto-resolve inside beginLandBattle when no support window
-    // is open; the defeated defender is then pushed out of the shared space.
+    // With no support window the battle auto-resolves in `beginLandBattle` and the defender is pushed out.
     expect(landUnitsIn(G, "saxony").filter((unit) => unit.owner === "FR")).toHaveLength(0);
     finishSupportWindows(G, ctx);
   });
@@ -152,7 +147,6 @@ describe("28.1.2 trench battle space initiation", () => {
     clearLand(G, "berlin");
     placeUnit(G, "GE", "army", "berlin", 2);
     placeUnit(G, "FR", "army", "saxony", 2);
-    // Trench terrain without a battle marker is a normal adjacent attack.
     expect(G.spaces.saxony.trench).toBeFalsy();
     const battle = beginLandBattle(G, ctx, "GE", "berlin", "saxony");
     expect(battle).not.toBeNull();
@@ -161,9 +155,7 @@ describe("28.1.2 trench battle space initiation", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 28.1.1 / 28.1.5 same-space battles and marker removal
-// ---------------------------------------------------------------------------
 
 describe("28.1.1 same-space trench battles", () => {
   test("a winning attacker forces the defender out, lifts the marker and occupies", () => {
@@ -178,7 +170,6 @@ describe("28.1.1 same-space trench battles", () => {
     expect(battle).not.toBeNull();
     finishSupportWindows(G, battleCtx);
     expect(G.battle).toBeNull();
-    // The defeated defenders leave the shared space; the marker is lifted.
     expect(landUnitsIn(G, "saxony").filter((unit) => unit.owner === "FR")).toHaveLength(0);
     expect(landUnitsIn(G, "saxony").filter((unit) => unit.owner === "GE").length).toBeGreaterThan(0);
     expect(G.spaces.saxony.trench).toBeFalsy();
@@ -197,8 +188,7 @@ describe("28.1.1 same-space trench battles", () => {
     const battle = beginLandBattle(G, battleCtx, "GE", "saxony", "saxony")!;
     expect(battle).not.toBeNull();
     finishSupportWindows(G, battleCtx);
-    // 28.1.1: with several legal retreat spaces the defeated attacker chooses;
-    // the first legal option keeps this test focused on the marker lifecycle.
+    // 28.1.1: the defeated attacker chooses among legal retreats; the first keeps this test on the marker lifecycle.
     if (G.pending?.kind === "combatRetreat") {
       expect(resolvePending(G, battleCtx, G.pending.options[0].id)).toBeUndefined();
     }
@@ -210,16 +200,13 @@ describe("28.1.1 same-space trench battles", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 28.1.5 march / rail movement
-// ---------------------------------------------------------------------------
 
 describe("28.1.5 naval movement and trench battle ports", () => {
   test("a land unit may be transported directly into and out of a trench battle port", () => {
     const {G, ctx} = maneuverFixture();
     clearLand(G, "picardy");
-    // A German army and squadron wait in the North Atlantic; Picardy is the
-    // French North Atlantic port and becomes a trench battle space.
+    // A German army and squadron wait in the North Atlantic; Picardy is the French North Atlantic port.
     const army = placeUnit(G, "GE", "army", "north-atlantic", 2);
     const fleet = placeUnit(G, "GE", "squadron", "north-atlantic", 2);
 
@@ -229,8 +216,7 @@ describe("28.1.5 naval movement and trench battle ports", () => {
     setTrenchBattleMarker(G, "picardy", "deadlock", 1);
     expect(planNavalTransport(G, "GE", army, [fleet], "picardy").ok).toBe(true);
 
-    // The live move lands the stack without an amphibious assault and spends
-    // the one GW budget point.
+    // The live move lands the stack without an amphibious assault and spends one GW budget point.
     const budget = G.powers.GE.gwBudget;
     expect(navalTransport(G, ctx, army.id, [fleet.id], "picardy")).toBeUndefined();
     expect(G.units[army.id].space).toBe("picardy");
@@ -272,7 +258,6 @@ describe("28.1.5 leaving and entering trench battle spaces", () => {
     G.spaces.saxony.control = "GE";
     G.spaces.silesia.control = "GE";
     setTrenchBattleMarker(G, "saxony", "deadlock", 1);
-    // Only the German side leaves; the marker is lifted and France occupies.
     const res = performGwManeuver(G, ctx, {kind: "march", power: "GE", unitId: mover.id, to: "silesia"});
     if (!res.ok) throw new Error(res.message);
     expect(res.ok).toBe(true);

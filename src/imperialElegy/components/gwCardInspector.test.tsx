@@ -1,13 +1,9 @@
 /**
- * The Great War card's face lives in the seat's GW slot (`me.gwCard`), not in
- * the hand, so the tray's "a card that left the hand closes the inspector"
- * guard closed the GW card's dialog in the same commit that opened it — the
- * card flashed open and snapped shut.  Reported as "帝国挽歌 大战专用卡点不开
- * 弹出来一下马上缩回去了".
- *
- * Jest runs here without a DOM, so the tray is driven through the same kind of
- * stateful hook shim the board suites use — except that this one runs the
- * effects after each render, which is the only place the regression lives.
+ * The Great War card's face lives in the seat's GW slot (`me.gwCard`), not in the
+ * hand, so the tray's "a card that left the hand closes the inspector" guard shut
+ * the GW card's dialog in the same commit that opened it — it flashed open and
+ * snapped shut ("点开弹出来一下马上缩回去了").  Jest runs here without a DOM: a
+ * stateful hook shim runs the effects after each render, where the bug lived.
  */
 const mockHookState: unknown[] = [];
 const mockHookIndex = {value: 0};
@@ -32,8 +28,8 @@ jest.mock("react", () => {
     ];
   };
   const useMemo = (fn: () => unknown) => fn();
-  // The tray's guards only ever close a dialog, so running them on every render
-  // is stricter than React's dependency lists and keeps the shim honest.
+  // The guards only ever close a dialog, so running them every render is stricter
+  // than React's dependency lists.
   const useEffect = (fn: () => void) => {
     mockPendingEffects.push(fn);
   };
@@ -120,8 +116,8 @@ const trayProps = (G: ImperialElegyState, moves: MoveBag = {}): HandTrayProps =>
 });
 
 /**
- * Render the tray, then run its effects, re-rendering while any of them changed
- * state — the commit-and-rerender the real client performs.
+ * Render the tray, run its effects, re-render while any changed state — the
+ * commit-and-rerender the real client performs.
  */
 const render = (props: HandTrayProps): React.ReactElement => {
   let tree: React.ReactElement = React.createElement(React.Fragment);
@@ -183,7 +179,6 @@ describe("the Great War card's inspector", () => {
   test("stays open when its face is tapped, because a GW card is not a hand card", () => {
     const G = gwSeat();
     const props = trayProps(G);
-    // The card face the tray draws for `me.gwCard` is the GW block's opener.
     const before = render(props);
     expect(byTestId(before, `ie-gw-card-${GW_CARD}`)).toBeTruthy();
     openButton(before, `ie-open-gw-card-${GW_CARD}`).props.onClick();
@@ -219,10 +214,9 @@ describe("the Great War card's inspector", () => {
       const testId = element.props?.["data-testid"];
       if (typeof testId === "string") ids.push(testId);
     });
-    // 26.0/27.2: the card is played from `me.gwCard`, so the hand's CP,
-    // event, industrialization, chain and Save controls belong to moves that
-    // refuse it.  Reported as "大战卡牌无法打出 UI 上面显示 cp 事件 工业化
-    // 跟普通卡牌一样".
+    // 26.0/27.2: the card is played from `me.gwCard`, so the hand's CP, event,
+    // industrialization, chain and Save controls belong to moves that refuse it
+    // ("大战卡牌无法打出 UI 上面显示 cp 事件 工业化 跟普通卡牌一样").
     expect(ids).toEqual([`ie-gw-bonus-inspector-${GW_CARD}`, `ie-gw-event-inspector-${GW_CARD}`]);
   });
 
@@ -237,13 +231,12 @@ describe("the Great War card's inspector", () => {
     openButton(before, `ie-open-gw-card-${GW_CARD}`).props.onClick();
 
     const dialog = inspector(render(props))!;
-    // GW-03 is a battle-window combat card: its event cannot be opened from
-    // the impulse, and the button says why instead of silently refusing.
+    // GW-03 is a battle-window card: its event cannot open from the impulse, and
+    // the button says why instead of silently refusing.
     const event = find(dialog.props.actions as React.ReactNode,
       (element) => element.props?.["data-testid"] === `ie-gw-event-inspector-${GW_CARD}`)!;
     expect(event.props.disabled).toBe(true);
     expect(event.props.title).toContain("战斗窗口");
-    // The footer repeats the shut mode's reason: a touch reader has no tooltip.
     expect(dialog.props.unavailable).toEqual(["此牌事件须在规定的战斗窗口使用。"]);
 
     const bonus = find(dialog.props.actions as React.ReactNode,
@@ -266,8 +259,7 @@ describe("the Great War card's inspector", () => {
       const testId = element.props?.["data-testid"];
       if (typeof testId === "string") ids.push(testId);
     });
-    // 27.3: playing Exhaustion for CP *is* its event, so the two controls the
-    // old block drew would do the same thing.
+    // 27.3: playing Exhaustion for CP *is* its event, so two controls would agree.
     expect(ids).toEqual(["ie-gw-event-inspector-IE-GW-10"]);
   });
 
@@ -282,9 +274,8 @@ describe("the Great War card's inspector", () => {
   test("the bonus control's tooltip names 27.2's two restrictions", () => {
     const G = gwSeat();
     const bonus = byTestId(render(trayProps(G)), `ie-gw-bonus-${GW_CARD}`)!;
-    // Reported as "增加悬停说明 不能重复本轮预算行动、本轮不能发动陆战": an
-    // open button had no title at all, so neither printed restriction showed
-    // on hover and only the engine's refusal taught them.
+    // "增加悬停说明 不能重复本轮预算行动、本轮不能发动陆战": an open button had no
+    // title, so only the engine's refusal taught the restrictions.
     expect(bonus.props.title).toContain("不能重复本轮预算行动");
     expect(bonus.props.title).toContain("本轮不能发动陆战");
   });
@@ -304,10 +295,8 @@ describe("the Great War card's inspector", () => {
     const G = gwSeat();
     const tree = render(trayProps(G));
     const card = CARD_BY_ID[GW_CARD];
-    // Reported as "现有界面显示也有点模糊": the block used to draw the 300×380
-    // face in a 126×118 box, which put the printed text on screen at 5 px.
-    // The row now carries the CP, the title and the printed line, and the face
-    // is the inspector's job.
+    // "现有界面显示也有点模糊": the block drew the 300×380 face in a 126×118 box
+    // (5 px text).  The row carries the CP, title and line.
     expect(byTestId(tree, `ie-gw-text-${GW_CARD}`)!.props.children).toBe(card.textZh);
     const section = byTestId(tree, `ie-gw-card-${GW_CARD}`)!;
     expect(section.props.className).toContain("ie-tray-gw");
@@ -316,7 +305,6 @@ describe("the Great War card's inspector", () => {
       if (element.type === CardFace) faces += 1;
     });
     expect(faces).toBe(0);
-    // The whole row opens the inspector, exactly like a hand row does.
     expect(openButton(tree, `ie-open-gw-card-${GW_CARD}`).props["aria-haspopup"]).toBe("dialog");
   });
 
@@ -333,11 +321,9 @@ describe("the Great War card's inspector", () => {
   });
 
   test("GW #2's turn-0 event button follows the move's own offer", () => {
-    // Reported as "HandTray 只用 gwCardProblem 判断 GW 卡按钮，所以 UI 同样会给出
-    // 引擎会拒绝的 GW-02 as event": the tray has only `gwCardProblem` to go on,
-    // so the card's play window must be that function's, not a second copy in
-    // `playGwCardMove`.  GW #2 is the card with a turn-0 exception (25.3's
-    // outbreak Italy), so it is the one that can disagree.
+    // "HandTray 只用 gwCardProblem 判断 GW 卡按钮，所以 UI 同样会给出引擎会拒绝的
+    // GW-02 as event": the play window must be `gwCardProblem`'s, not a second copy
+    // in `playGwCardMove`.  GW #2 has a turn-0 exception (25.3's outbreak Italy).
     const G = gwSeat();
     G.powers.GE.gwCard = "IE-GW-02";
     G.gw!.turn = 0;
@@ -347,11 +333,8 @@ describe("the Great War card's inspector", () => {
     G.gw!.italySurrendered = false;
     G.gw!.italyStability = 3;
     G.flags.gwMajorEntryOutbreak = false;
-    // A unified Italy outside the war is the one offer the card has on turn 0.
     expect(byTestId(render(trayProps(G)), "ie-gw-event-IE-GW-02")!.props.disabled).toBe(false);
 
-    // Italy already joined (or the offer was spent): the move refuses, so the
-    // button must be shut rather than offering a play that does nothing.
     G.gw!.italyIn = true;
     const shut = byTestId(render(trayProps(G)), "ie-gw-event-IE-GW-02")!;
     expect(shut.props.disabled).toBe(true);

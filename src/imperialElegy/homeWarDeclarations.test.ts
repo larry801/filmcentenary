@@ -1,21 +1,14 @@
 /**
- * The three remaining "declare war using this card's CP value" home cards.
- *
- * Errata 12.17 funds the declaration from the card rather than from impulse
- * CP.  Each card also prints its own target/aim limits:
- *
- *   FR-6 Aux Armes, Citoyens! — aims open; conquest may target two keys or
- *                               two different powers, and either choice lets
- *                               neutral powers join the defending side.
- *   RU-9 Russo-Turkish Wars   — only the Ottomans; liberation may reach
- *                               non-rebellious Balkan spaces; conquest skips
- *                               the WTT/stability penalty.
- *   OT-12 Jihad               — Russia or an Ottoman-home controller (a Russian
- *                               minor ally counts as Russia); conquest skips
- *                               the WTT/stability penalty.
- *
- * The tests drive the real event handlers through `playCard` and the real
- * `declareWar` move, matching `bismarckWar.test.ts`.
+ * The three remaining "declare war using this card's CP value" home cards
+ * (errata 12.17 funds the declaration from the card, not impulse CP), each with
+ * its printed target/aim limits:
+ *   FR-6 Aux Armes, Citoyens! — aims open; conquest may target two keys or two
+ *     powers, and either choice lets neutral powers join the defending side.
+ *   RU-9 Russo-Turkish Wars — Ottomans only; liberation may reach
+ *     non-rebellious Balkan spaces; conquest skips the WTT/stability penalty.
+ *   OT-12 Jihad — Russia or an Ottoman-home controller (a Russian minor ally
+ *     counts as Russia); conquest skips the WTT/stability penalty.
+ * The tests drive the real handlers through `playCard` and `declareWar`.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -201,8 +194,8 @@ describe("Russo-Turkish Wars declaration entitlement", () => {
 
   test("liberation may target a non-rebellious Balkan space", () => {
     const G = homeImpulse("RU", RUSSO_TURKISH_WARS_HOME_CARD);
-    // Serbia starts Ottoman-controlled and not in rebellion.  Without the
-    // card's 13.1.2 exception this objective would be refused.
+    // Serbia starts Ottoman-controlled and not in rebellion; without the card's
+    // 13.1.2 exception this objective would be refused.
     expect(declareWar(G, makeCtx([], seat("RU")), "OT", "liberation", ["serbia"], 3)).toBeUndefined();
     expect(G.war?.warAim).toBe("liberation");
     expect(G.war?.objectives).toEqual(["serbia"]);
@@ -324,8 +317,8 @@ describe("Jihad declaration entitlement", () => {
 
 /**
  * The three cards that print a win bonus: Aux Armes ("If France wins the war
- * gain 1 stability"), Russo-Turkish Wars and Jihad ("Gain 1 stability if you
- * win the war").  The bonus is paid on top of 16.1's major-victory swing.
+ * gain 1 stability"), Russo-Turkish Wars and Jihad ("Gain 1 stability if you win
+ * the war"), paid on top of 16.1's major-victory swing.
  */
 describe("home-card win stability bonus", () => {
   const forceMajorVictory = (G: ImperialElegyState, capital: SpaceId, victor: Power): void => {

@@ -1,12 +1,10 @@
 /**
- * The table's colours, read from the Imperial Elegy tokens at runtime.
- *
+ * The table's colours, read from the Imperial Elegy tokens at runtime:
  * `design/tokens.json` is the single source of colour and the generated
- * stylesheet is the only place a hex may live, so the 3D scene never names a
- * colour: it reads the custom properties the same way a component would.  The
- * two materials use different ring colours on purpose — the ink rings are
- * legible on the paper sheet, and the felt table needs their light variants
- * (checked at 3:1 in `scripts/check-ie-contrast.mjs`).
+ * stylesheet the only place a hex may live, so the 3D scene reads custom
+ * properties instead of naming a colour.  The two art directions use different
+ * ring colours on purpose — ink rings for the paper sheet, light variants for
+ * the felt table (checked at 3:1 in `scripts/check-ie-contrast.mjs`).
  */
 import {POWER_KEYS} from "../boardHelpers";
 import type {MapTargetStyle} from "../map";

@@ -1,11 +1,9 @@
 /**
- * Consumed battle DRMs (round 5):
- *  - A41 Prussian Military Tradition: +1 for German land battles in which
- *    Germany is the attacker, for the rest of the turn, no effect in the GW;
- *  - A98 Dreyfus Affair: -1 for French land battles, for the rest of the turn,
- *    no effect in the GW;
- *  - both are "rest of turn" effects, so a battle reads the flag without
- *    consuming it; the turn boundary clears it (`turnDurationFlags.test.ts`).
+ * Consumed battle DRMs: A41 Prussian Military Tradition (+1 for German land
+ * battles where Germany attacks, no effect in the GW) and A98 Dreyfus Affair
+ * (-1 for French land battles, no effect in the GW). Both are "rest of turn"
+ * effects, so a battle reads the flag without consuming it; the turn boundary
+ * clears it (`turnDurationFlags.test.ts`).
  */
 import type {Ctx} from "boardgame.io";
 import type {BattleState, GreatWarState, ImperialElegyState, Power, SpaceId} from "./types";
@@ -101,7 +99,6 @@ const makeBattle = (attacker: Power, defender: Power, from: SpaceId, to: SpaceId
   notes: [],
 });
 
-// ---------------------------------------------------------------------------
 // A41 Prussian Military Tradition
 // ---------------------------------------------------------------------------
 
@@ -161,7 +158,6 @@ describe("A41 Prussian Military Tradition", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A98 Dreyfus Affair
 // ---------------------------------------------------------------------------
 

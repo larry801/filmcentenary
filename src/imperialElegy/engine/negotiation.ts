@@ -1,32 +1,8 @@
 /**
- * Rules 11.0 / 11.1 — the diplomacy phase's negotiation table.
- *
- * 11.0 says most deals are non-binding talk: players may show each other their
- * action cards "to encourage cooperation or to back up a threat", and nothing
- * about a conversation changes the board.  11.1 is the one binding clause:
- *
- *   "Players can give other players a number of cards in the diplomacy phase.
- *    This must be a formal agreement between both players and it is done at the
- *    end of the diplomacy phase.  Players cannot give other players specific
- *    cards, all card draws must be random and home cards can never be drawn
- *    from a player's hand.  Once all negotiations have been concluded players
- *    announce the card draws they will be giving and/or receiving in turn order.
- *    An announced card draw must be confirmed by the other player in order for
- *    it to take place.  The random card draw is done in full view of all
- *    players."
- *
- * So this module keeps three things apart:
- *
- *  - `shown` — a card one power showed the table (11.0).  Read through
- *    `playerView`, never a rule effect.
- *  - `offers` — proposals, counters and refusals.  Both sides may only name a
- *    *count*, never a card, so the draw stays random.  Nothing moves here.
- *  - `history` — the settlements.  `settleDeals` runs once, when the diplomacy
- *    phase closes, in printed seat order, and draws every card from
- *    `ctx.random`.  The drawn cards are public.
- *
- * The module is pure: it never touches React, so the moves, the board and the
- * tests all read the same predicates.
+ * 11.0 / 11.1 — the diplomacy negotiation table.  11.0 shows are non-binding; 11.1
+ * binds: at phase end players give a number of cards (never specific ones, never home
+ * cards), announced in turn order, confirmed, drawn randomly in full view.  `shown`,
+ * `offers` (counts only) and `history` stay apart; pure, so moves, board and tests agree.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -42,10 +18,7 @@ export const MAX_PROMISE_LENGTH = 120;
 /** The documented empty table, for saves and fixtures that predate it. */
 const EMPTY: DiplomacyDeals = {offers: [], history: [], shown: [], nextId: 1};
 
-/**
- * The negotiation table, creating the record on first use.  A legacy save or a
- * hand-written test state reads as an empty table instead of throwing.
- */
+/** The negotiation table, created on first use (legacy saves read as empty). */
 export const negotiationOf = (G: ImperialElegyState): DiplomacyDeals => {
   if (G.negotiation === undefined || G.negotiation === null) G.negotiation = {...EMPTY, offers: [], history: [], shown: []};
   const deals = G.negotiation;
@@ -59,26 +32,12 @@ export const negotiationOf = (G: ImperialElegyState): DiplomacyDeals => {
 /** Read-only view of the table (never writes, so `playerView` may call it). */
 export const dealsOf = (G: ImperialElegyState): DiplomacyDeals => G.negotiation ?? EMPTY;
 
-/**
- * The cards a power may put into a deal: 11.1 draws from the hand and "home
- * cards can never be drawn from a player's hand".
- */
+/** The cards a power may deal: 11.1 draws from the hand and never from home cards. */
 export const dealableCards = (G: ImperialElegyState, power: Power): CardId[] =>
   (G.powers[power]?.hand ?? []).filter((id) => cardById(id).kind !== "home");
 
-// ---------------------------------------------------------------------------
-// 9.1 — the negotiation segment ends before the home-card step.
-// ---------------------------------------------------------------------------
-
-/**
- * Whether a power has finished negotiating this diplomacy phase.
- *
- * The step is collective: `9.1` prints "reach agreements, announce them, then
- * choose home cards".  A new diplomacy phase writes `negotiationDone = false`
- * for every seat (`game.ts#diplomacyBegin`); a legacy save or a hand-written
- * fixture that predates the step has the flag absent, which reads as done so an
- * old phase still closes instead of stalling on a seat that cannot answer.
- */
+// --- 9.1 — the negotiation segment ends before the home-card step. ---
+/** Whether a power finished negotiating (9.1); a new phase clears the flag for every seat (`game.ts#diplomacyBegin`), and an absent flag reads as done so old phases close. */
 export const negotiationDoneFor = (G: ImperialElegyState, power: Power): boolean =>
   G.powers[power]?.flags?.negotiationDone !== false;
 
@@ -87,11 +46,7 @@ export const negotiatingPowers = (G: ImperialElegyState): Power[] =>
   POWERS.filter((power) =>
     G.powers[power]?.eliminated !== true && !negotiationDoneFor(G, power));
 
-/**
- * 9.1: the negotiation segment is over only once every surviving power has
- * declared itself done.  `chooseHomeCard` refuses until then, so nobody can
- * pick a home card while another player is still talking.
- */
+/** 9.1: the segment ends only once every surviving power is done; `chooseHomeCard` refuses until then. */
 export const negotiationConcluded = (G: ImperialElegyState): boolean =>
   negotiatingPowers(G).length === 0;
 
@@ -99,7 +54,6 @@ export const negotiationConcluded = (G: ImperialElegyState): boolean =>
 // Validation — shared by the moves and the panel, so a row is never offered for
 // a deal the engine would refuse.
 // ---------------------------------------------------------------------------
-
 export type DealProblem =
   | "not-diplomacy"
   | "same-power"
@@ -108,14 +62,7 @@ export type DealProblem =
   | "nothing-moved"
   | "too-many-cards";
 
-/**
- * Rules 11.0/11.1 — why `from` may not open a deal with `to` right now.
- *
- * `handSizes` lets a client mirror the check from the public hand *counts*:
- * an opponent's hand is hidden in a player view, so `dealableCards` would read
- * zero and wrongly refuse every "take".  The server always calls without it
- * and validates the real hands.
- */
+/** 11.0/11.1 — why `from` may not deal with `to`; `handSizes` lets a client check public counts while the server validates real hands. */
 export const dealProblem = (
   G: ImperialElegyState,
   from: Power,
@@ -156,17 +103,9 @@ export const offerFor = (deals: DiplomacyDeals, power: Power): DealOffer | undef
 export const openOffers = (deals: DiplomacyDeals): DealOffer[] =>
   deals.offers.filter((offer) => offer.status === "proposed" || offer.status === "accepted");
 
-// ---------------------------------------------------------------------------
-// Settlement — 11.1 "it is done at the end of the diplomacy phase"
-// ---------------------------------------------------------------------------
+// --- Settlement — 11.1 "it is done at the end of the diplomacy phase" ---
 
-/**
- * Draw `count` cards at random from `giver`'s hand into `taker`'s hand.
- *
- * `ctx.random` owns the draw (11.1: "all card draws must be random"), and the
- * caller passes no card ids at all.  Home cards are never drawn.  A hand that
- * ran short moves what it still has, which the caller reports as a shortfall.
- */
+/** Draw `count` random cards from `giver` to `taker` via `ctx.random` (11.1); home cards never drawn, a short hand moves what it has. */
 const drawRandomCards = (G: ImperialElegyState, ctx: Ctx, giver: Power, taker: Power, count: number): CardId[] => {
   const drawn: CardId[] = [];
   for (let i = 0; i < count; i++) {
@@ -181,15 +120,7 @@ const drawRandomCards = (G: ImperialElegyState, ctx: Ctx, giver: Power, taker: P
   return drawn;
 };
 
-/**
- * Close the table: settle every accepted deal in printed seat order (11.1:
- * "players announce the card draws … in turn order"), then drop the round's
- * proposals.  Returns the settlements, which the caller logs and the panel can
- * read straight back.
- *
- * Idempotent through `settledTurn`: re-entering the action phase from a second
- * path must never draw the same cards twice.
- */
+/** Close the table: settle accepted deals in printed seat order (11.1), then drop the proposals; idempotent via `settledTurn`. */
 export const settleDeals = (G: ImperialElegyState, ctx: Ctx): DealSettlement[] => {
   const deals = G.negotiation;
   if (deals === undefined || deals === null) return [];
@@ -232,16 +163,7 @@ export const settleDeals = (G: ImperialElegyState, ctx: Ctx): DealSettlement[] =
   return settled;
 };
 
-/**
- * Close the table: drop the round's proposals that were never confirmed and
- * take the faceup cards back down (11.0's show lasts for the diplomacy phase
- * that showed it).
- *
- * It runs at the phase's close and again as the next phase opens, so a resumed
- * save can never start a turn with last turn's offers or faceup cards.  Returns
- * how many offers lapsed, so the caller can log one line instead of one per
- * offer.
- */
+/** Drop unconfirmed proposals and take shown cards down (11.0's show lasts one phase); runs at close and next open, returns lapsed count. */
 export const expireOffers = (G: ImperialElegyState): number => {
   const deals = G.negotiation;
   if (deals === undefined || deals === null) return 0;
@@ -253,19 +175,13 @@ export const expireOffers = (G: ImperialElegyState): number => {
   return lapsed;
 };
 
-// ---------------------------------------------------------------------------
-// Display helpers
-// ---------------------------------------------------------------------------
+// --- Display helpers ---
 
 /** The seat order 11.1 announces in. */
 export const inTurnOrder = (offers: readonly DealOffer[]): DealOffer[] =>
   [...offers].sort((a, b) => POWERS.indexOf(a.from) - POWERS.indexOf(b.from) || a.seq - b.seq);
 
-/**
- * One deal as a sentence, in the reader's language.
- *
- * "France gives 2 random cards to Russia." / "法国向俄国随机转交 2 张牌。"
- */
+/** One deal as a sentence: "France gives 2 random cards to Russia." */
 export const dealTermsText = (
   offer: Pick<DealOffer, "from" | "to" | "give" | "take">,
   locale: "en" | "zh_CN",
@@ -285,12 +201,7 @@ export const dealTermsText = (
   return parts.join("; ") + ".";
 };
 
-/**
- * What a card shown by `from` to `to` (or to the table) means for `viewer`:
- * the table sees public shows, the two parties see their own private ones, and
- * nobody else sees anything.  11.0 lets the table watch; it does not let a
- * third power read a private show.
- */
+/** What a shown card means for `viewer`: public shows for the table, private ones for the parties only (11.0). */
 export const shownCardsFor = (G: ImperialElegyState, viewer: Power | null): CardId[] => {
   if (viewer === null) return dealsOf(G).shown.filter((entry) => entry.to === null).map((entry) => entry.card);
   return dealsOf(G).shown

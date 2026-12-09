@@ -1,13 +1,8 @@
 /**
- * The hand's data model: may this card be played for CP / its event / as a
- * response, may it industrialize, chain or be saved, and why not.
- *
- * The fixture is a real campaign setup, so `G.cpRemaining`, the seat and the
- * printed window are the ones the engine checks.  `CARDS` is the
- * `{actions, home, greatWar}` bag of printed arrays, not one flat list: the
- * action cards live in `CARDS.actions`, home cards in `CARDS.home` (their
- * `kind` is `"home"`, which the save rule keys on; the selected home card may
- * industrialize).
+ * The hand's data model: whether a card may be played for CP / its event / as a
+ * response, industrialize, chain or be saved, and why not.  The fixture is a real
+ * campaign setup; `CARDS` is the `{actions, home, greatWar}` bag, and home cards
+ * (`kind: "home"`) are what the save rule keys on.
  */
 import type {Ctx} from "boardgame.io";
 
@@ -87,7 +82,6 @@ const eventOpenNow = (): string => {
 
 describe("cardAvailability", () => {
   test("the fixture draws from the three printed card arrays", () => {
-    // CARDS is `{actions, home, greatWar}` of arrays; ALL_CARDS is the flat deck.
     expect(Array.isArray(CARDS)).toBe(false);
     expect(ALL_CARDS).toHaveLength(CARDS.actions.length + CARDS.home.length + CARDS.greatWar.length);
     for (const id of [normalActionCard(), mandatoryCard(), germanResponseCard()]) {
@@ -114,7 +108,6 @@ describe("cardAvailability", () => {
     expect(midImpulse.firstReason).toBe(midImpulse.reasons[0]);
     expect(new Set(midImpulse.reasons).size).toBe(midImpulse.reasons.length);
 
-    // Printing a card for its event is equally an empty-pool move.
     const eventCard = eventOpenNow();
     expect(cardAvailability(input(G, eventCard)).eventModeOk).toBe(true);
     const lateEvent = cardAvailability(input(G, eventCard, {G: withCp(G, 3)}));
@@ -124,30 +117,23 @@ describe("cardAvailability", () => {
 
   test("every card may be spent for CP, mandatory events included", () => {
     // 12.0: "All cards except Mandatory Event cards can be played for CP."  A
-    // mandatory card has no plain CP mode — playing it for CP resolves its
-    // event and grants the printed CP — so the move accepts it but the button
-    // is still the one that plays the event.
+    // mandatory card has no plain CP mode — its CP play resolves the event.
     const G = game(0);
     const id = mandatoryCard();
     const a = cardAvailability(input(G, id));
     expect(a.isMandatory).toBe(true);
     expect(a.cpAllowed).toBe(true);
     expect(a.cpModeOk).toBe(true);
-    // The tray still folds the CP/event pair into the one event control: a
-    // mandatory event has no CP-only play, so offering both is a false choice.
+    // The tray folds the CP/event pair into one control (no CP-only play exists).
     expect(a.showCp).toBe(false);
 
-    // Nothing about the impulse's CP pool refuses it either.
     expect(cardAvailability(input(game(3), id)).cpModeOk).toBe(false);
 
-    // `forcedCardIds` grants no extra slot: a used impulse can be handed over,
-    // so the printed no-pass card never needs a second card play.  Here the
-    // impulse is still unused, so the card is playable like any other.
+    // `forcedCardIds` grants no extra slot: a used impulse can be handed over.
     const forced = cardAvailability(input(G, id, {forcedCardIds: [id]}));
     expect(forced.cpModeOk).toBe(true);
 
-    // Spending the impulse (even down to zero CP) shuts the mandatory play too:
-    // its 2 CP are that impulse's budget, not a second impulse.
+    // Spending the impulse shuts it too: its 2 CP are that impulse's budget.
     const spent = { ...G, cpRemaining: 0 } as typeof G;
     spent.powers.GE.flags.actionCpSpentThisImpulse = true;
     const after = cardAvailability(input(spent, id));
@@ -166,20 +152,17 @@ describe("cardAvailability", () => {
   });
 
   test("response and combat cards are CP cards outside their window", () => {
-    // 12.0 / the printed card types: a response or combat card played for CP is
-    // a normal discard play; only its *event* mode is window-bound.
+    // 12.0: a response or combat card played for CP is a normal discard play.
     const G = game(0);
     const id = germanResponseCard();
     const open = cardAvailability(input(G, id));
     expect(open.cpAllowed).toBe(true);
     expect(open.cpModeOk).toBe(true);
     expect(open.showResponse).toBe(true);
-    // Active German impulse, nothing spent yet: the window is open.
     expect(open.responseOk).toBe(true);
 
     // A41, A65 and A67 are the printed responses with a standard-event mode
-    // ("during your impulse" / "as a normal event"); every other response card
-    // has no event mode at all.
+    // ("during your impulse" / "as a normal event"); the others have none.
     expect(open.eventAllowed).toBe(true);
     expect(open.eventModeOk).toBe(true);
     const battleOnly = actionCardsOfType("response")
@@ -190,7 +173,6 @@ describe("cardAvailability", () => {
     expect(plain.eventModeOk).toBe(false);
     expect(plain.reasons).toContain("This card has no printed event");
 
-    // A combat card is a CP card too, with no event mode outside a battle.
     const combatId = actionCardsOfType("combat")[0];
     const combat = cardAvailability(input(G, combatId));
     expect(combat.cpAllowed).toBe(true);
@@ -198,25 +180,21 @@ describe("cardAvailability", () => {
     expect(combat.eventAllowed).toBe(false);
     expect(combat.showResponse).toBe(false);
 
-    // Spending the impulse's CP shuts the response window but not the tray's
-    // slot: the card is still a response card, it just cannot be answered yet.
+    // Spent CP shuts the window but not the tray's slot.
     const spent = cardAvailability(input(G, id, {G: withCp(G, 3)}));
     expect(spent.showResponse).toBe(true);
     expect(spent.responseOk).toBe(false);
 
-    // A seat that is not on the clock has no response slot at all.
     const idle = cardAvailability(input(G, id, {isActive: false}));
     expect(idle.showResponse).toBe(false);
 
-    // The same card is a German wartime response, not a neutral spectator's.
     expect(cardAvailability(input(G, id, {phase: "wartime", isBelligerent: false})).showResponse).toBe(false);
     expect(cardAvailability(input(G, id, {phase: "wartime", isBelligerent: true})).showResponse).toBe(true);
   });
 
   test("International Conference's printed event rides the WTT-5 trigger", () => {
-    // A67 is printed "Play when the WTT reaches 5", so the tray must show its
-    // standard-event control and state that condition instead of hiding it as
-    // a window-only response card.
+    // A67 is printed "Play when the WTT reaches 5": show the standard-event
+    // control and state that condition rather than hiding it as window-only.
     const G = game(0);
     const conference = "IE-A067";
     G.powers.GE.hand = [conference];
@@ -229,7 +207,6 @@ describe("cardAvailability", () => {
     expect(low.eventBlockKey).toBe("wtt-max");
     expect(low.eventBlockReason).toBe("Play when the WTT reaches 5.");
     expect(low.reasons).toContain("Play when the WTT reaches 5.");
-    // No crisis roll is open, so the response use is shut as well.
     expect(low.responseOk).toBe(false);
 
     G.wtt = 5;
@@ -240,9 +217,8 @@ describe("cardAvailability", () => {
   });
 
   test("International Conference answers the open crisis roll from any seat", () => {
-    // A67's printed response window is the crisis decision itself, not the
-    // start of an impulse, so an off-the-clock holder still gets the control
-    // while the roll waits; its own-impulse event face stays shut.
+    // A67's response window is the crisis decision itself, so an off-the-clock
+    // holder still gets the control while the roll waits; its event face stays shut.
     const G = game(0);
     G.resolvingCard = null;
     G.powers.GE.hand = ["IE-A067"];
@@ -262,8 +238,7 @@ describe("cardAvailability", () => {
   });
 
   test("Indian Ocean Arms Trade's normal event needs a reduced rebel", () => {
-    // A65's grey box is a standard impulse event, so the tray must expose it;
-    // without a reduced rebel army the event has no legal target and states why.
+    // A65's grey box is a standard impulse event; with no reduced rebel it states why.
     const G = game(0);
     const card = "IE-A065";
     G.powers.GE.hand = [card];
@@ -307,7 +282,6 @@ describe("cardAvailability", () => {
 
     const saved = cardAvailability(input(G, id, {saveList: [id]}));
     expect(saved.saved).toBe(true);
-    // Marking a card as kept does not close the save slot: the phase does.
     expect(saved.saveOk).toBe(true);
     expect(saved.reasons).not.toContain("Save only in the Action or End phase");
 
@@ -316,7 +290,6 @@ describe("cardAvailability", () => {
     expect(outsideAction.reasons).toContain("Save only in the Action or End phase");
     expect(cardAvailability(input(G, id, {phase: "end"})).saveOk).toBe(true);
 
-    // Home cards and mandatory events are never saved, whatever the phase.
     const homeId = CARDS.home[0].id;
     expect(cardById(homeId).kind).toBe("home");
     const home = cardAvailability(input(G, homeId, {saveList: [homeId]}));
@@ -338,13 +311,10 @@ describe("cardAvailability", () => {
     expect(used.industOk).toBe(false);
     expect(used.reasons).toContain("A card is already industrializing");
 
-    // No impulse, no industry.
     const closed = cardAvailability(input(G, id, {canActionCard: false}));
     expect(closed.industOk).toBe(false);
     expect(closed.reasons).toContain("Industrialize only during your Action impulse");
 
-    // Mandatory events and the mandatory response may be placed into the
-    // Industry Card slot like any other card.
     for (const type of ["mandatory", "mandatoryResponse"] as const) {
       const id = actionCardsOfType(type)[0];
       expect(cardAvailability(input(G, id)).industOk).toBe(true);
@@ -355,8 +325,8 @@ describe("cardAvailability", () => {
     expect(mandatory.reasons).not.toContain("Industrialize only during your Action impulse");
     expect(mandatory.reasons).not.toContain("A card is already industrializing");
 
-    // 12.13: the home card selected in Diplomacy may industrialize.  An
-    // unselected home card is not in play and keeps the home-card reason.
+    // 12.13: the home card selected in Diplomacy may industrialize; an unselected
+    // one is not in play and keeps the home-card reason.
     const homeId = CARDS.home[0].id;
     const selectedHome = cardAvailability(input(G, homeId, {homeCards: [homeId]}));
     expect(selectedHome.industOk).toBe(true);
@@ -377,19 +347,16 @@ describe("cardAvailability", () => {
   test("33.6 Europeanization closes the Ottoman industry slot on every card", () => {
     const G = game(0);
     const id = normalActionCard();
-    // The move refuses it (`industryRoll.allowed === false`), so the tray must
-    // not offer a button that is a guaranteed refusal.
+    // The move refuses it (`industryRoll.allowed === false`), so offer no button.
     const ot = cardAvailability(input(G, id, {power: "OT"}));
     expect(ot.industOk).toBe(false);
     expect(ot.firstReason).toBe("Europeanization: the Ottomans industrialize only through Modernization");
 
-    // A mandatory event hides its generic reasons, but the printed prohibition
-    // still has to be told: OT cannot industrialize at all.
+    // A mandatory event hides its generic reasons, but the prohibition is told.
     const otMandatory = cardAvailability(input(G, mandatoryCard(), {power: "OT"}));
     expect(otMandatory.industOk).toBe(false);
     expect(otMandatory.reasons).toContain("Europeanization: the Ottomans industrialize only through Modernization");
 
-    // Every other power keeps the slot.
     for (const power of ["GE", "UK", "FR", "AU", "RU"] as const) {
       expect(cardAvailability(input(G, id, {power})).industOk).toBe(true);
     }

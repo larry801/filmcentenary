@@ -1,13 +1,10 @@
 /**
- * One reference chart as markup — the text view of a printed PNG.
- *
- * The charts are published art, so a zh_CN board used to show English sheets
- * and nothing else.  The transcription lives in `referenceCharts/`; this
- * component renders it with the board's own type scale, keeps the printed
- * rule numbers, and leaves the PNG one button away in the lightbox.
- *
- * It is pure markup over frozen data (no state, no effects), so a static render
- * is enough to verify both languages.
+ * One reference chart as markup — the text view of a printed PNG.  The charts
+ * are published art, so a zh_CN board used to show English sheets only; the
+ * transcription lives in `referenceCharts/` and renders here with the board's
+ * type scale and printed rule numbers, the PNG staying one button away in the
+ * lightbox.  Pure markup over frozen data, so a static render verifies both
+ * languages.
  */
 import React from "react";
 import type {Bi, ChartBlock, ChartText} from "./referenceCharts";
@@ -19,12 +16,9 @@ const say = (locale: ChartLocale, value: Bi): string =>
   keepMarker(bi(locale, value.en, value.zh));
 
 /**
- * Keep a printed marker (`*`, `†`) with the word it annotates.
- *
- * CJK line breaking may break between a Han character and a following ASCII
- * marker, which left `国际会议*` printing as `国际会议` and a lone `*` on the
- * next line.  A zero-width word joiner (U+2060) between the two forbids that
- * break without changing the text a reader copies or searches for.
+ * Keep a printed marker (`*`, `†`) with the word it annotates: CJK line
+ * breaking can split `国际会议*` into a lone `*`, so a zero-width word joiner
+ * (U+2060) forbids the break without changing the copied text.
  */
 const keepMarker = (text: string): string => text.replace(/([\u3400-\u9fff])([*†]+)/g, "$1\u2060$2");
 

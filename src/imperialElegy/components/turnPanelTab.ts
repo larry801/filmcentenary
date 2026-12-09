@@ -1,20 +1,10 @@
 /**
- * Which turn-panel body is in front.
+ * Which turn-panel body is in front. The three bodies (Orders, War, Log) are chosen in
+ * two places — the desktop tab strip and the phone's bottom sheet — so the mapping
+ * lives here: the model stores `railTab`, the dock `mobileTab`.
  *
- * The three bodies (Orders, War, Log) are chosen in two places — the desktop
- * turn panel's own tab strip and the phone's one bottom sheet — and a war
- * starting has to move both of them.  Keeping the mapping here means the shell
- * cannot drift from the panel: the model stores one `railTab`, and the dock
- * stores one `mobileTab`, but both name the same three bodies.
- *
- * The War body is always present now.  It used to exist only while a war ran,
- * which is exactly what pushed war declarations back into the Orders panel and
- * onto the map: a declaration happens before any war exists, so it has no
- * place in a tab that is hidden until the war starts.  It now carries the
- * declaration form and the war controls, so it is reachable in every phase.
- *
- * The phone sheet also owns Hand and Mat, which have no counterpart in the turn
- * panel.
+ * The War body is always present: a declaration happens before any war exists, so
+ * hiding the tab until a war starts pushed declarations back onto the map.
  */
 import type {MobileTab} from "./modelValues";
 
@@ -28,7 +18,7 @@ export const turnTabKeys = (): TurnTab[] => ["action", "war", "log"];
 export const resolveTurnTab = (requested: string): TurnTab =>
   turnTabKeys().includes(requested as TurnTab) ? requested as TurnTab : "action";
 
-/** The dock body that shows a turn-panel body; Hand/Mat have no counterpart. */
+/** The dock body for a turn-panel body; Hand/Mat have no counterpart. */
 export const mobileTabForTurnTab = (tab: TurnTab): MobileTab =>
   tab === "war" ? "war" : tab === "log" ? "log" : "orders";
 

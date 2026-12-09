@@ -9,18 +9,15 @@ import {GW_TUTORIAL_SCENARIO} from "./gwTutorial";
 import {ALT_GW_SCENARIOS} from "./altGw";
 
 /**
- * Every printed scenario, keyed by its `ScenarioId`.
- *
- * The playbook prints: Scenario 1 campaign + the 1850 tutorial (p. 3),
- * Scenario 2 1870 (p. 4), Scenario 3 1880 (p. 5), Scenario 4 No GW (p. 7, a
- * victory-condition modifier, see `configuration.ts#parseNoGw`), the Historical
- * Great War tutorial (p. 7) and Alternate Great War Scenarios 1-3 (pp. 8-10).
+ * Every printed scenario, keyed by `ScenarioId`: the playbook's campaign + 1850
+ * tutorial (p. 3), 1870 (p. 4), 1880 (p. 5), No GW (p. 7, a victory-condition
+ * modifier, see `configuration.ts#parseNoGw`), the GW tutorial (p. 7) and
+ * Alternate GW 1-3 (pp. 8-10).
  */
 export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
   campaign: CAMPAIGN_SCENARIO,
-  // The 1850 tutorial prints the identical setup as the campaign; only the
-  // length (two turns) and "do not count VPs" differ, so it inherits the
-  // campaign's units and overrides those two rules.
+  // The 1850 tutorial prints the campaign's identical setup; only the length
+  // (two turns) and "do not count VPs" differ.
   tutorial1850: {
     ...CAMPAIGN_SCENARIO,
     id: "tutorial1850",
@@ -30,8 +27,8 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDef> = {
     lastTurn: 2,
     special: {
       ...CAMPAIGN_SCENARIO.special,
-      // "Do not count VPs at the end of the tutorial scenario."  The tutorial
-      // is a two-turn walk-through, so no NG draw and no Blood and Iron!.
+      // "Do not count VPs at the end of the tutorial scenario."  Two-turn
+      // walk-through: no NG draw and no Blood and Iron!.
       countVp: false,
       ngDrawTurns: [],
       bloodAndIron: false,
@@ -61,11 +58,9 @@ export const scenarioOf = (G: {scenario?: unknown} | null | undefined): Scenario
   scenarioById(G?.scenario);
 
 /**
- * Resolve a `setupData` scenario token.
- *
- * Accepts the id the lobby writes and the name a hand-written fixture may use;
- * anything unrecognised reads as the campaign rather than throwing, because a
- * stale client must still be able to open a match.
+ * Resolve a `setupData` scenario token: the lobby id or a fixture's name.
+ * Anything unrecognised reads as the campaign, so a stale client can still open
+ * a match.
  */
 export const scenarioFromSetupData = (value: unknown): ScenarioId => {
   if (isScenarioId(value)) return value;
@@ -77,13 +72,10 @@ export const scenarioFromSetupData = (value: unknown): ScenarioId => {
 };
 
 /**
- * The scenario's opening marker for one track of one power.
- *
- * `ScenarioPowerStart` may omit a track a scenario does not print (e.g. the
- * 1870 print lists no City of Light points for FR).  A tester comparing the
- * board to the printed display then needs an unambiguous "not printed" answer,
- * so the printed values live here and the *printed* totals are what the tests
- * assert against — the engine still derives board totals from control.
+ * The scenario's opening marker for one track of one power.  A scenario may omit
+ * a track it does not print (e.g. 1870 has no City of Light points for FR); the
+ * printed values live here and are what tests assert, while the engine derives
+ * board totals from control.
  */
 export const printedStart = (def: ScenarioDef, power: Power): ScenarioPowerStart => def.powers[power];
 

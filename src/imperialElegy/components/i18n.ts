@@ -390,8 +390,8 @@ const S = {
     soloNewGameTitle: "Start a new solo match?",
     soloNewGameBody: "The current game will end and you return to the setup page to choose the great power and the scenario again.",
     soloNewGameConfirm: "End and choose",
-    // Shown when a bot's own escape move was refused too, so the board stopped
-    // advancing on its own.  The seat name follows the sentence.
+    // Shown when the bot's own escape move was refused too, so the board stopped
+    // advancing on its own; the seat name follows the sentence.
     soloStuck: "The match can no longer advance automatically —",
     soloStuckHint: "Start a new game to play again.",
     english: "English",
@@ -794,9 +794,9 @@ const S = {
 };
 
 /**
- * "France is deciding" / "法国决策中" — a decision belongs to another seat and
- * the reader can only watch.  One helper keeps the seat strip, the notice, the
- * pending panel and the dock naming that seat the same way.
+ * "France is deciding" / "法国决策中": a decision belongs to another seat and the
+ * reader can only watch.  One helper keeps the seat strip, notice, pending panel
+ * and dock naming that seat the same way.
  */
 export const decidingText = (seat: string, locale: IELocale): string =>
   locale === "en" ? `${seat} is deciding` : `${seat}决策中`;

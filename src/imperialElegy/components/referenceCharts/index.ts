@@ -1,10 +1,7 @@
 /**
- * The nine published reference charts, transcribed as bilingual text.
- *
- * `CHARTS` in `ChartLightbox.tsx` is the catalogue of the printed PNGs; this
- * module is the same nine ids with their panels as markup.  A chart with no
- * transcription is a bug, not a fallback: the lightbox's text view asks
- * `chartTextById` and the test suite asserts that all nine resolve.
+ * The nine published reference charts transcribed as bilingual markup, keyed by
+ * the same ids as `CHARTS` in `ChartLightbox.tsx`.  A missing transcription is a
+ * bug, not a fallback: `chartTextById` resolves all nine and the tests assert it.
  */
 import {COLONIAL_GREAT_WARS} from "./colonialGreatWars";
 import {COMBAT_CRT} from "./combatCrt";

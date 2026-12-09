@@ -1,12 +1,10 @@
 /**
- * Rules 11.0 / 11.1 — what the table may see.
- *
- * 11.1 announces the settled draws "in full view of all players", so the
- * `history` and the drawn cards are public.  An offer that nobody has confirmed
- * is table talk between two powers, so `playerView` must not leak it to a third
- * one; the same goes for a private show (11.0 lets a power show its cards to
- * another, not to the whole world).  A public show, by contrast, is faceup by
- * definition and even a spectator may read it.
+ * Rules 11.0 / 11.1 — what the table may see. 11.1 announces the settled draws
+ * "in full view of all players", so `history` and the drawn cards are public. An
+ * unconfirmed offer is table talk between two powers, so `playerView` must not
+ * leak it to a third one; the same goes for a private show (11.0 lets a power
+ * show its cards to another, not to the whole world). A public show is faceup by
+ * definition, so even a spectator may read it.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";

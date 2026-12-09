@@ -1,13 +1,4 @@
-/**
- * Rules 17.1 / 29.1 — the shared blockade trace.
- *
- * "A player is blockaded if they cannot trace a LoC from their capital to any
- * naval box except the Baltic Sea or Black Sea. ... Players can trace through
- * the Baltic Sea and Black Sea, but ending their trace in either box counts as
- * being blockaded."  Rule 17.1 applies this to the end of a limited war and
- * 29.1 to the GW winter step, so the trace lives here rather than in either
- * caller.
- */
+/** 17.1 / 29.1 — the shared blockade trace: no LoC from the capital to a naval box except the Baltic/Black Sea, where ending counts as blockaded.  17.1 (war end) and 29.1 (GW winter) share it. */
 import {ImperialElegyState, Power, SpaceId} from "../types";
 import {SPACES, connectionBetween, neighboursOf} from "../constant/spaces";
 import {
@@ -38,22 +29,11 @@ const boxHasEnemyNaval = (G: ImperialElegyState, power: Power, box: SpaceId): bo
     return Boolean(unit) && unit!.naval === true && hostileOwner(G, power, unit!.owner);
   });
 
-/**
- * 15.2.5 + 27.5 + 29.1: a GW Rail Move follows the wartime rail rule, whose
- * TSRR exception lets "the RU player, and players allied to RU" move along the
- * railroad once it is complete.  The same eligibility gates the 17.1/29.1
- * Pacific LoC: RU and its allies can only reach the Pacific boxes through the
- * completed railroad.  A rail action already moves one army for one CP, so the
- * printed "1 army via the TSRR per impulse" is the action's own limit.
- */
+/** 15.2.5 + 27.5 + 29.1: the TSRR lets RU and its allies use the completed railroad; the same gate applies to their Pacific LoC. */
 export const tsrrConnectionUsable = (G: ImperialElegyState, power: Power): boolean =>
   G.powers.RU?.tsrr === true && ruWarAlly(G, power);
 
-/**
- * 4.9.4: is `power` allied to RU *in the running war*?  During the Great War
- * the participating allies are the side rosters; outside it the 8.x alliance
- * boxes decide.  A neutral RU never qualifies.
- */
+/** 4.9.4: allied to RU *in this war* — GW side rosters, else the 8.x boxes; a neutral RU never qualifies. */
 const ruWarAlly = (G: ImperialElegyState, power: Power): boolean => {
   if (power === "RU") return true;
   if (G.gw?.active) {
@@ -72,21 +52,7 @@ const gwSideOf = (G: ImperialElegyState, power: Power): "te" | "ta" | null => {
   return null;
 };
 
-/**
- * 17.1 / 29.1: the naval boxes a power can reach from its capital with an
- * uninterrupted LoC.
- *
- * - land connections may only pass through friendly spaces (5.6: "through
- *   friendly spaces during wartime"; neutral spaces never);
- * - naval boxes may be traced through, provided they hold no enemy naval
- *   units (5.6);
- * - the Baltic and Black Seas may be *passed through* but are returned in the
- *   trace so the caller can treat "ending there" as blockaded;
- * - RU and its allies may only use the Pacific boxes / TSRR land connections
- *   when the TSRR is complete (15.2.5 + 17.1/29.1), so those routes are
- *   excluded from their trace otherwise.  A power not allied to RU keeps the
- *   ordinary sea route to the Pacific.
- */
+/** 17.1 / 29.1: naval boxes reachable by LoC.  Land crosses friendly spaces only (5.6); boxes with enemy ships are cut (5.6); the Baltic/Black Sea are returned so ending there counts; RU allies reach the Pacific only via the completed TSRR (15.2.5). */
 export const blockadeTrace = (G: ImperialElegyState, power: Power): SpaceId[] => {
   // 33.5: the OT capital may have moved to Ankara; 30.0 also means an
   // enemy-held capital cannot be traced from at all.

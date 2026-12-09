@@ -1,16 +1,10 @@
 /**
  * Rule 8.4 — three-player alliance maximum.
  *
- * The cap is owned by `engine/alliance.ts` and enforced by every live path that
- * can move a player's chit into an alliance box: the alliance-resolution step
- * (20.9), the Shifting Alliances / Alliance System events and card specials
- * (through `shiftAlliance`), and the GW neutral entry.  The ally-call path can
- * only ever call a power that is already a member, so it is covered as an
- * invariant rather than a fourth-player path.
- *
- * Rule 8.4's "Important: Italy is not a player power and hence they are not
- * subject to this rule" also exempts the US major: their GW entry is tested
- * here to pin that printed exemption.
+ * The cap lives in `engine/alliance.ts` and is enforced by every chit-moving
+ * path: the 20.9 step, `shiftAlliance` (Shifting Alliances / Alliance System)
+ * and the GW neutral entry; ally calls can only reach an existing member.
+ * 8.4's "Italy is not a player power" also exempts the US major, pinned here.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -57,9 +51,7 @@ const fillAlliance = (G: ImperialElegyState, side: "te" | "ta"): Power[] => {
   return members;
 };
 
-// ---------------------------------------------------------------------------
 // The shared helper
-// ---------------------------------------------------------------------------
 
 test("allianceAtCapacity counts three player powers and excludes the moving power", () => {
   const G = fresh();
@@ -69,7 +61,6 @@ test("allianceAtCapacity counts three player powers and excludes the moving powe
   expect(ALLIANCE_MAX_PLAYERS).toBe(3);
   expect(allianceMembers(G, "te")).toEqual(["UK", "FR", "RU"]);
   expect(allianceAtCapacity(G, "te")).toBe(true);
-  // A power already in the alliance is not blocked by its own presence.
   expect(allianceAtCapacity(G, "te", "RU")).toBe(false);
   expect(canJoinAlliance(G, "RU", "te")).toBe(true);
   expect(canJoinAlliance(G, "GE", "te")).toBe(false);
@@ -99,15 +90,12 @@ test("shiftAlliance stops before a full alliance but a legal third join works", 
   expect(allianceMembers(open, "te")).toHaveLength(3);
 });
 
-// ---------------------------------------------------------------------------
 // 20.9 alliance resolution
-// ---------------------------------------------------------------------------
 
 test("the alliance-resolution step refuses a shift into a full alliance in printed order", () => {
   const G = fresh();
   fillAlliance(G, "te");
-  // Germany has the highest total influence, so it resolves first and finds
-  // the Entente already full.
+  // GE has the highest influence, so it resolves first and finds the Entente full.
   G.powers.GE.mpit = {te: 6, ta: 0, neutral: 0};
   G.powers.AU.mpit = {te: 0, ta: 4, neutral: 0};
 
@@ -115,7 +103,6 @@ test("the alliance-resolution step refuses a shift into a full alliance in print
   expect(resolved[0].power).toBe("GE");
   expect(resolved[0].blocked).toBe(true);
   expect(G.powers.GE.alliance).toBe("neutral");
-  // AU shifts into the still-open Triple Alliance afterwards.
   expect(G.powers.AU.alliance).toBe("taAligned");
 });
 
@@ -123,8 +110,7 @@ test("a legal third player still joins through the alliance-resolution step", ()
   const G = fresh();
   G.powers.UK.alliance = "teAligned";
   G.powers.FR.alliance = "teCommitted";
-  // Give the existing members their matching MPIT influence so they do not
-  // drift back to neutral while Germany resolves.
+  // Matching MPIT keeps the existing members from drifting back to neutral.
   G.powers.UK.mpit = {te: 1, ta: 0, neutral: 0};
   G.powers.FR.mpit = {te: 1, ta: 0, neutral: 0};
   G.powers.GE.mpit = {te: 5, ta: 0, neutral: 0};
@@ -133,9 +119,7 @@ test("a legal third player still joins through the alliance-resolution step", ()
   expect(allianceMembers(G, "te")).toHaveLength(3);
 });
 
-// ---------------------------------------------------------------------------
 // Neutral entry (29.3)
-// ---------------------------------------------------------------------------
 
 const gwState = (G: ImperialElegyState, te: Power[], ta: Power[], neutrals: Power[]): void => {
   G.gw = {
@@ -173,13 +157,11 @@ test("a neutral player cannot join a full alliance (logged) and is offered the o
 
   // 8.4: the three-player Entente is closed to OT.
   expect(neutralEntrySides(G, "OT")).toEqual(["ta"]);
-  // The live 29.3 decision offers only the legal side plus staying neutral.
   const res = resolveGwWinter(G, makeCtx());
   expect(res.ok).toBe(true);
   if (!res.ok) throw new Error(res.message);
   expect(G.pending?.kind).toBe("gwNeutralEntry");
   expect(G.pending?.options.map((entry) => entry.id)).toEqual(["join:ta", "stay"]);
-  // A direct join of the full alliance is refused through the engine helper.
   expect(joinNeutralAlliance(G, makeCtx(), "OT", "te")).toBe(false);
   expect(G.powers.OT.alliance).toBe("neutral");
   expect(G.gw?.neutrals).toContain("OT");
@@ -198,9 +180,7 @@ test("a neutral player enters a side that still has room", () => {
   expect(allianceMembers(G, "te")).toHaveLength(2);
 });
 
-// ---------------------------------------------------------------------------
-// GW #2 — non-player majors are exempt
-// ---------------------------------------------------------------------------
+// GW non-player majors are exempt
 
 test("US/Italy entry is exempt from the player cap (8.4 Important)", () => {
   const G = fresh();
@@ -212,9 +192,7 @@ test("US/Italy entry is exempt from the player cap (8.4 Important)", () => {
   expect(G.flags.usSide).toBe("te");
 });
 
-// ---------------------------------------------------------------------------
 // Ally calls
-// ---------------------------------------------------------------------------
 
 test("an ally call only joins an existing member, so it cannot create a fourth player", () => {
   const G = fresh();
@@ -231,8 +209,7 @@ test("an ally call only joins an existing member, so it cannot create a fourth p
   // An outsider (UK, neutral) cannot be called even with an open alliance.
   expect(callWarAlly(G, ctx, "UK")).toBe(INVALID_MOVE);
   expect(G.powers.UK.alliance).toBe("neutral");
-  // The existing ally can still be called normally.  Rule 14.0 requires the
-  // called ally's own consent before it joins (agent 2's live flow).
+  // The existing ally can still be called; 14.0 requires its consent to join.
   expect(callWarAlly(G, ctx, "AU")).toBeUndefined();
   expect(G.pending?.kind).toBe("warAllyConsent");
   expect(G.pending?.power).toBe("AU");

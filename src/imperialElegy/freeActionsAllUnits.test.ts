@@ -1,9 +1,6 @@
 /**
- * Rule 17.0 / 12.15 — the post-war free redeployment and free naval movement
- * actions "allow players to move all their units, not just those that
- * participated in the war".  The live pending chain re-opens after every unit,
- * accumulates the moved units into the single free-action record, never spends
- * CP, and stays optional.
+ * 17.0 / 12.15: free redeploy and naval movement move all units, not just war
+ * participants; one free-action record accumulates them and no CP is spent.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -88,9 +85,7 @@ describe("17.0 free actions move all units", () => {
     expect(G.pending).toBeNull();
     expect(G.phase).toBe("action");
 
-    // CP was never spent.
     expect(G.cpRemaining).toBe(0);
-    // One record per printed free action, each carrying every unit that moved.
     const free = war.freeActions ?? [];
     const redeploy = free.find((entry) => entry.action === "redeploy")!;
     const naval = free.find((entry) => entry.action === "naval")!;
@@ -101,7 +96,6 @@ describe("17.0 free actions move all units", () => {
     expect(naval).toBeDefined();
     expect(naval.unitIds).toEqual([squadron]);
     expect(naval.moves).toEqual([{unitId: squadron, from: "pomerania", to: "baltic-sea"}]);
-    // Both armies actually arrived somewhere friendly.
     expect(G.units[land1].space).not.toBeNull();
     expect(G.units[land2].space).not.toBeNull();
   });

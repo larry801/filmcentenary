@@ -1,10 +1,7 @@
 /**
- * 33.3 Second French Empire: "After FR calculates their CP war budget
- * (including during the GW) they automatically increase it by 1."
- *
- * The GW half is `greatWarFlow.ts#beginGwTurn`; this suite pins the limited-war
- * half (`limitedWar.ts#warBudgetFor`) through both the pure budget helper and a
- * real `declareWar`/`startWarManeuver` flow.
+ * 33.3 Second French Empire: after FR calculates its CP war budget (including the
+ * GW) it gains +1. The GW half is `beginGwTurn`; this pins the limited-war half
+ * through the helper and a real declaration.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";

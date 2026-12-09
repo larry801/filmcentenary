@@ -1,10 +1,7 @@
 /**
- * 12.4 Construct Fleets: "Newly built fleets must be placed in a controlled,
- * territorial home key on the main map with a port."
- *
- * The old gate accepted any home key with a port, which let a player build
- * squadrons in Canada, India, South Africa or Australia — colonial home keys on
- * the Africa/Asia/North America submaps, not territorial keys on the main map.
+ * 12.4 Construct Fleets: newly built fleets go in a controlled territorial home
+ * key on the main map with a port. The old gate accepted any home port, letting
+ * squadrons be built in Canada/India/South Africa/Australia.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -50,15 +47,12 @@ describe("12.4 fleet construction is main-map territorial home keys only", () =>
 
   test("Tripoli needs Local Autonomy's land LoC before it counts as a territorial home key", () => {
     const G = game("OT", 20);
-    // At campaign setup Egypt is an independent minor, so Tripoli/Tunisia only
-    // connect to each other and neither counts as a key yet (33.6).
+    // At setup Egypt is an independent minor, so Tripoli/Tunisia neither counts as a key (33.6).
     expect(hasOtAutonomyLandLoc(G, "tripoli")).toBe(false);
     expect(constructFleet(G, makeCtx("OT"), "tripoli", "squadron")).toBe(INVALID_MOVE);
-    // A land route to another Ottoman key makes them territorial keys, and the
-    // printed fleet action then applies.
+    // A land route to another Ottoman key makes them territorial keys.
     G.spaces.egypt.control = "OT";
-    // Benghazi-Egypt is a sea edge; the overland route crosses the Great Sand
-    // Sea, which must therefore be Ottoman-controlled too.
+    // Benghazi-Egypt is a sea edge, so the overland route needs the Great Sand Sea too.
     G.spaces["great-sand-sea"].control = "OT";
     expect(hasOtAutonomyLandLoc(G, "tripoli")).toBe(true);
     expect(constructFleet(G, makeCtx("OT"), "tripoli", "squadron")).toBeUndefined();

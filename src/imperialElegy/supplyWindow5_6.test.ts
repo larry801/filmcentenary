@@ -1,27 +1,14 @@
 /**
- * 5.6 / 5.6.2 — the printed *window* of a broken LoC.
- *
- * 5.6 opens with "if, **at any point**, an army cannot trace to a supply
- * source it has a broken LoC", and its Play Note says players "really only
- * need to check for LoCs at the start of their impulse during wartime".
- * 5.6.2 then prints three penalties: "(1) the stack suffers one step loss at
- * the start of the player's impulse, (2) they have a -1 land battle modifier,
- * and (3) they cannot provide support."
- *
- * The two time points are distinct and must stay distinct:
- *
- *  - (2) and (3) are properties of the moment of battle ("at any point"), so a
- *    LoC cut during an impulse counts for every battle and support window in
- *    the rest of that impulse;
- *  - (1) is charged **only** at the start of the owning player's next impulse,
- *    to a stack that is still out of supply then.  A LoC that an event, a
- *    treaty or an alliance shift restored before that point is not broken at
- *    the printed moment, so the stack keeps its step.
- *
- * An earlier implementation answered "is this stack out of supply right now"
- * at every read, which merged the two points: a stack cut mid-impulse paid in
- * the same impulse it was cut.  These cases pin the printed timing.  Coverage
- * for the -1 BDRM and the support prohibition lives in `brokenLoc.test.ts`.
+ * 5.6 / 5.6.2 — the printed *window* of a broken LoC.  A LoC can break "at any
+ * point"; the Play Note only asks for a check at the start of the impulse.
+ * 5.6.2's three penalties split across two moments:
+ *  - (2) -1 land battle modifier and (3) no support are properties of the moment
+ *    of battle, so a cut during an impulse counts to its end;
+ *  - (1) one step loss is charged only at the start of the owner's next impulse,
+ *    to a stack still out of supply then.
+ * An earlier implementation answered "out of supply right now" at every read,
+ * merging the two points.  The -1 BDRM and no-support coverage lives in
+ * `brokenLoc.test.ts`.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -83,15 +70,14 @@ describe("5.6.2(1) step-loss timing", () => {
     own(G, "GE", "berlin", "silesia");
     own(G, "FR", "paris");
     war(G);
-    // Silesia is cut off from its supplier because Austria holds the land
-    // bridge the trace needs.
+    // Silesia is cut off from its supplier: Austria holds the land bridge.
     own(G, "AU", "pomerania");
     const army = placeUnit(G, "GE", "army", "silesia", 2);
     expect(brokenLoc(G, "GE", "silesia")).toBe(true);
 
-    // The corridor reopens before the German impulse begins (an event, a
-    // treaty, an alliance shift).  5.6 only calls a LoC broken while the army
-    // cannot trace, so nothing is broken at the printed point of step (1).
+    // The corridor reopens before the German impulse (an event, treaty or
+    // alliance shift).  5.6 only calls a LoC broken while the army cannot trace,
+    // so nothing is broken at the printed point of (1).
     own(G, "GE", "pomerania");
     expect(brokenLoc(G, "GE", "silesia")).toBe(false);
 
@@ -142,7 +128,7 @@ describe("5.6.2(1) step-loss timing", () => {
     own(G, "AU", "pomerania");
     const army = placeUnit(G, "GE", "army", "silesia", 2);
     // 5.6 "at any point": the space is broken right away, so a battle fought
-    // in this impulse already suffers 5.6.2(2)/(3) ...
+    // now already suffers 5.6.2(2)/(3) ...
     expect(brokenLoc(G, "GE", "silesia")).toBe(true);
     // ... while 5.6.2(1) waits for the start of the owner's impulse.
     expect(G.units[army.id].steps).toBe(2);

@@ -1,14 +1,8 @@
 /**
- * 15.6 / 30.1 unit displacement out of a departed power's territory.
- *
- * 15.6: "When a player ally (or Italy) is knocked out, displace any allied
- * units in their territory.  Do not displace any enemy units in occupied
- * spaces, those units will displace at the end of the war."
- *
- * 30.1: a player's surrender/elimination removes that player's units and
- * markers; 5.7 moves an allied land unit to the closest friendly controlled
- * space with a LoC (or a naval unit to an adjacent naval box), and eliminates
- * it when no such space exists.
+ * 15.6 / 30.1 displacement out of a departed power's territory: on an ally's (or
+ * Italy's) knockout allied units leave, enemy units in occupied spaces stay
+ * until war's end; surrender/elimination removes the power's own units and 5.7
+ * moves allies to the closest friendly LoC space or adjacent box.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, Power, WarState} from "./types";
@@ -116,8 +110,7 @@ describe("30.1 a player elimination displaces allied units in its territory", ()
     const landed = G.units[au.id].space;
     expect(landed).not.toBe("silesia");
     expect(G.spaces[landed!].control).not.toBe("GE");
-    // The unit left the eliminated power's territory for the closest friendly
-    // controlled space with a LoC (5.7), here the reassigned Saxony ally.
+    // Left the eliminated territory for the closest friendly LoC space (5.7).
     expect(displacementTargetForLoc(G, "AU", "silesia")).toBe(landed);
     expect(G.spaces.silesia.units).not.toContain(au.id);
     const entry = unitDisplacements(G)[0];
@@ -156,8 +149,6 @@ describe("30.1 a player elimination displaces allied units in its territory", ()
     const G = gwState();
     G.powers.AU.alliance = "taCommitted";
     G.gw!.ta.push("AU");
-    // Strip AU of every unit and controlled home key so it has no friendly
-    // space with a LoC anywhere.
     stripAuSupply(G);
     const stranded = placeUnit(G, "AU", "army", "silesia", 2);
     G.spaces.berlin.occupiedBy = "FR";
@@ -235,10 +226,8 @@ describe("15.6 a knocked-out limited-war ally displaces allied units", () => {
 
     const landed = G.units[ally.id].space!;
     expect(landed).not.toBe("moscow");
-    // The unit is displaced *out of* the knocked-out power's territory.
     expect(G.spaces[landed].control).not.toBe("RU");
-    // 15.6 (round 5): the knocked-out power's own armies displace to an
-    // unoccupied home space and overstack there.
+    // 15.6: the knocked-out power's own armies overstack in an empty home space.
     expect(G.units[own.id].space).toBe("astrakhan");
     expect(unitDisplacements(G).map((entry) => entry.args?.unit)).toEqual([ally.id]);
     expect(unitDisplacements(G)[0].args).toMatchObject({from: "moscow", territory: "RU"});

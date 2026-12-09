@@ -41,15 +41,12 @@ const seat = (power: Power): string => String(POWERS.indexOf(power));
 
 const fresh = (): ImperialElegyState => setupImperialElegy(makeCtx());
 
-// ---------------------------------------------------------------------------
 // Pure destination rules
-// ---------------------------------------------------------------------------
 
 describe("5.7 displacement destinations", () => {
   test("a land unit teleports to the closest friendly controlled space with a LoC", () => {
     const G = fresh();
-    // Give GE a friendly LoC corridor out of Paris: Champagne and
-    // Alsace-Lorraine connect through Westphalia/Hanover to Berlin.
+    // GE corridor out of Paris: Champagne and Alsace-Lorraine reach Berlin.
     G.spaces.champagne.control = "GE";
     G.spaces["alsace-lorraine"].control = "GE";
     G.spaces.hanover.control = "GE";
@@ -68,8 +65,7 @@ describe("5.7 displacement destinations", () => {
 
   test("a unit with no friendly destination is eliminated", () => {
     const G = fresh();
-    // Strip every GE-controlled space: the BFS is unrestricted, so the only
-    // way to have no destination is for GE to control none.
+    // Strip every GE space: the BFS is unrestricted, so GE must control none.
     for (const state of Object.values(G.spaces)) {
       if (state.control === "GE") state.control = null;
     }
@@ -90,7 +86,6 @@ describe("5.7 displacement destinations", () => {
 
   test("an independent minor and a controlled minor both find a friendly space", () => {
     const G = fresh();
-    // Independent Serbia (controls Serbia) displaces into its own space.
     G.spaces.serbia.control = "Serbia";
     G.spaces.greece.control = "Greece";
     G.spaces.macedonia.control = "Greece";
@@ -115,9 +110,7 @@ describe("5.7 displacement destinations", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Live paths
-// ---------------------------------------------------------------------------
 
 describe("5.7 live wiring", () => {
   test("20.8 WoI independence displaces foreign units through the shared helper", () => {
@@ -131,8 +124,7 @@ describe("5.7 live wiring", () => {
     expect(G.spaces[movedTo].control).toBe("GE");
     expect(G.spaces.poland.control).toBe("Poland");
     expect(G.nonPlayerBuildBox?.minors).toContain("Poland");
-    // 22.5(1): independence creates the empty holding box; the 4th/5th reserve
-    // counters count against the spaces+1 allowance and are built, not seeded.
+    // 22.5(1): independence makes the holding box; reserves are built, not seeded.
     expect(G.nonPlayerBuildBox?.poland?.reserveArmies).toHaveLength(0);
     expect(G.log.some((entry) => entry.key === "unitDisplaced" && entry.args?.from === "poland")).toBe(true);
   });

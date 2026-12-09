@@ -1,12 +1,9 @@
 /**
- * The target list the home-card war declarations offer.
- *
- * The four declaration home cards used to require the player to find an enemy
- * space on the map; the target chooser now lists every legal declaration.  This
- * suite pins the list itself: each card's printed target/aim limits, the 13.0
- * World Tension gate, and — most importantly — that every listed candidate is
- * actually accepted by `declareWar`, so the chooser can never offer a move the
- * engine refuses.
+ * The target list the home-card war declarations offer.  The four declaration
+ * home cards used to make the player find an enemy space on the map; the
+ * chooser now lists every legal declaration.  This suite pins each card's
+ * printed target/aim limits, the 13.0 World Tension gate, and that every listed
+ * candidate is accepted by `declareWar`.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, SpaceId} from "./types";
@@ -74,20 +71,16 @@ describe("Bismarck's unification targets", () => {
     const G = homeImpulse("GE", BISMARCK_HOME_CARD);
     const candidates = candidatesFor(G, "GE");
     expect(candidates.length).toBeGreaterThan(0);
-    // Every candidate is a unification war; Bismarck prints no other aim.
     expect(candidates.every((candidate) => candidate.aim === "unification")).toBe(true);
     const objectives = objectivesOf(G, "GE");
-    // FR-held Alsace-Lorraine and Danish Schleswig-Holstein are the historic
-    // objectives; the independent German minors are 13.4 targets.
+    // Historic objectives: FR-held Alsace-Lorraine and Danish Schleswig-Holstein; German minors are 13.4 targets.
     expect(objectives).toContain("alsace-lorraine");
     expect(objectives).toContain("schleswig-holstein");
     expect(objectives).toContain("bavaria");
     expect(objectives).toContain("saxony");
     expect(objectives).toContain("hanover");
-    // German spaces GE already controls are not targets.
     expect(objectives).not.toContain("berlin");
     expect(objectives).not.toContain("westphalia");
-    // The chooser names the defender a 13.4 declaration resolves to.
     const alsace = candidates.find((candidate) => candidate.objective === "alsace-lorraine");
     expect(alsace?.target).toBe("FR");
     expect(alsace?.defender).toBe("FR");
@@ -101,8 +94,7 @@ describe("Bismarck's unification targets", () => {
     const candidates = candidatesFor(base, "GE");
     expect(candidates.length).toBeGreaterThan(4);
     for (const candidate of candidates) {
-      // Each declaration changes the state (war or a 13.4 aid search), so try
-      // it on a fresh copy of the same impulse.
+      // Each declaration changes state (war or a 13.4 aid search): use a fresh copy.
       const G = JSON.parse(JSON.stringify(base)) as ImperialElegyState;
       const result = declareWar(
         G,
@@ -146,9 +138,7 @@ describe("Bismarck's unification targets", () => {
   });
 });
 
-/**
- * Rule 14.1 / 13.0 — a two-target declaration and its objective pairs.
- */
+/** Rule 14.1 / 13.0 — a two-target declaration and its objective pairs. */
 describe("two-target declarations", () => {
   const bismarck = () => homeImpulse("GE", BISMARCK_HOME_CARD);
 
@@ -163,14 +153,11 @@ describe("two-target declarations", () => {
 
   test("Bismarck offers a second target of either kind, in both directions", () => {
     const G = bismarck();
-    // A unification war only attacks German-nationality spaces, so a player
-    // power is a second target only while it holds one: give Austria Saxony
-    // (the state the Prussian-led Confederation actually disputed).
+    // Unification only attacks German-nationality spaces, so give Austria Saxony.
     G.spaces.saxony.control = "AU";
     const {entitlement, fr, denmark} = entriesFor(G);
 
-    // 14.1 counts "two different powers", and the reported fix is that a
-    // non-player power may be one of them.
+    // 14.1 counts "two different powers"; a non-player power may be one.
     const secondOfFr = declarationSecondTargets(G, "GE", entitlement, fr, "unification")
       .map((entry) => warTargetKey(entry.target));
     expect(secondOfFr).toContain("AU");
@@ -187,16 +174,14 @@ describe("two-target declarations", () => {
   test("a second target the unification refuses on its own is not offered", () => {
     const G = bismarck();
     const {entitlement, fr} = entriesFor(G);
-    // AU holds no German-nationality space, so naming it would only borrow
-    // France's objectives; RU, OT and UK are in the same position.
+    // AU holds no German-nationality space; RU, OT and UK are in the same position.
     const secondOfFr = declarationSecondTargets(G, "GE", entitlement, fr, "unification");
     const keys = secondOfFr.map((entry) => warTargetKey(entry.target));
     expect(keys).not.toContain("AU");
     expect(keys).not.toContain("RU");
     expect(keys).not.toContain("OT");
     expect(keys).not.toContain("UK");
-    // Every row can be attacked under the aim by itself, so the dropdown never
-    // offers a power the declaration does not actually reach.
+    // Every row is attackable under the aim, so nothing unreachable is offered.
     for (const entry of secondOfFr) {
       expect(declarationObjectives(G, "GE", entitlement, entry, "unification").length)
         .toBeGreaterThan(0);
@@ -205,8 +190,7 @@ describe("two-target declarations", () => {
 
   test("a player allied to a German minor is a target through that minor's key", () => {
     const G = bismarck();
-    // 13.4 / controlledBy: an allied minor's key counts for its ally, so Austria
-    // is attackable under the unification once Hanover is allied to it.
+    // 13.4 / controlledBy: an allied minor's key counts for its ally.
     G.spaces.hanover.ally = "AU";
     G.spaces.hanover.diplomacy = null;
     const {entitlement, fr} = entriesFor(G);
@@ -219,20 +203,17 @@ describe("two-target declarations", () => {
 
   test("errata 13.4.5: an allied minor is offered beside an unaligned one", () => {
     const G = bismarck();
-    // Hanover is allied to AU; Denmark has no ally.
     G.spaces.hanover.ally = "AU";
     G.spaces.hanover.diplomacy = null;
     const {entitlement, denmark} = entriesFor(G);
     const seconds = declarationSecondTargets(G, "GE", entitlement, denmark, "unification");
     const hanover = seconds.find((entry) => warTargetKey(entry.target) === "minor:Hanover");
     expect(hanover).toBeDefined();
-    // The option is labelled with the player the minor resolves to.
     expect(hanover!.defender).toBe("AU");
     // The pair may take one space from each named minor.
     const objectives = declarationObjectives(G, "GE", entitlement, denmark, "unification", hanover);
     expect(objectives).toEqual(expect.arrayContaining(["schleswig-holstein", "hanover"]));
-    // The exact printed declaration is one the engine accepts, and it resolves
-    // to Austria with Denmark as its new ally.
+    // The exact printed declaration is accepted and resolves to Austria, with Denmark its ally.
     const play = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
     expect(declareWar(play, makeCtx([], seat("GE")), denmark.target, "unification",
       ["schleswig-holstein", "hanover"], 3, {
@@ -267,7 +248,6 @@ describe("two-target declarations", () => {
     const G = bismarck();
     const {entitlement, fr, denmark} = entriesFor(G);
 
-    // One target alone: only its own spaces.
     expect(declarationObjectives(G, "GE", entitlement, fr, "unification")).toContain("alsace-lorraine");
     expect(declarationObjectives(G, "GE", entitlement, fr, "unification")).not.toContain("schleswig-holstein");
     // The pair: both, so each named target can contribute its space (13.0).
@@ -302,25 +282,21 @@ describe("two-target declarations", () => {
     const G = JSON.parse(JSON.stringify(base)) as ImperialElegyState;
     expect(declareWar(G, makeCtx([2, 1], seat("GE")), fr.target, "unification",
       ["alsace-lorraine", "schleswig-holstein"], 3, {secondTarget: denmark.target})).toBeUndefined();
-    // 13.0: the attacker chooses up to two spaces, and with two named targets
-    // they may come from either side of the pair.
+    // 13.0: the attacker chooses up to two spaces, from either named target.
     expect(G.war?.objectives).toEqual(["alsace-lorraine", "schleswig-holstein"]);
     expect(G.war?.defender).toBe("FR");
   });
 
   test("two spaces of one target stay legal without a second target", () => {
     const G = bismarck();
-    // Aux Armes prints "up to two keys"; Bismarck's aim has no key limit, so
-    // any two German spaces of the same power are one legal declaration.
+    // Aux Armes prints "up to two keys"; Bismarck's aim has no key limit.
     const {entitlement, fr} = entriesFor(G);
     const pair = declarationSecondObjectives(G, "GE", entitlement, fr, "unification", "alsace-lorraine");
     expect(Array.isArray(pair)).toBe(true);
   });
 
   test("an ordinary unification takes two spaces of the same power (13.2)", () => {
-    // "其他统一和解放战争是同一 power 的 2 个地块": the campaign's setup leaves
-    // each power one German space, so drive FR into Schleswig-Holstein and check
-    // the panel offers the pair — no home card involved.
+    // "其他统一和解放战争是同一 power 的 2 个地块": put FR in Schleswig-Holstein.
     const G = setupImperialElegy(makeCtx());
     G.phase = "action";
     G.activePower = "GE";
@@ -334,7 +310,6 @@ describe("two-target declarations", () => {
     const second = declarationSecondObjectives(G, "GE", null, fr, "unification", first[0]);
     expect(second).toHaveLength(1);
 
-    // Both spaces, and 13.0's ceiling still refuses a third.
     expect(declareWar(G, makeCtx([2, 1], seat("GE")), "FR", "unification", [first[0], second[0]], 2)).toBeUndefined();
     expect(G.war?.objectives).toEqual([first[0], second[0]]);
     expect(validateWarAim(G, "GE", "FR", "unification", ["alsace-lorraine", "schleswig-holstein", "bavaria"]).ok)

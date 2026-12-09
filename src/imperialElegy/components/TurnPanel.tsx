@@ -1,15 +1,7 @@
 /**
- * The turn panel: the 348 px column right of the map.
- *
- * Head: the single CP readout used on phones and the phase buttons.  Tabs:
- * Orders, War and Log.  The War body is always there: it holds the war
- * declaration form before a war exists and the war controls once one runs.
- *
- * A pending decision or an open battle replaces the Orders body, so the panel
- * never covers map targets: `canAct` already requires `pending === null` and a
- * battle target is chosen on the map through the mode pill.  The panel keeps
- * the historic `ie-dock`/`ie-dock-summary`/`ie-pending`/`ie-command-cp` ids so
- * the control suite and the static-markup suites keep their anchors.
+ * The turn panel right of the map: CP readout and phase buttons (the one exit of
+ * an impulse, 12.0) plus the Orders/War/Log tabs. A decision or battle replaces
+ * the Orders body. Historic `ie-dock*` ids stay as test anchors.
  */
 import React from "react";
 import {ieT} from "./i18n";
@@ -29,26 +21,15 @@ export interface TurnPanelProps {
   phaseLabel: string;
   activeLabel: string;
   turn: number;
-  /**
-   * What the turn chip reads, when the campaign clock is not the running one:
-   * the Great War has its own turn counter (`gw.turn`) and the campaign's
-   * `G.turn` is frozen from the outbreak, so the board passes "大战 · GW 2".
-   */
+  /** The frozen GW clock ("大战 · GW 2"); `G.turn` stops at the outbreak. */
   turnLabel?: string;
   /** One-line "what now". */
   summary: string;
-  /**
-   * The concrete next click, one or two lines under the summary (the summary
-   * names the rule; these name the control that performs it).
-   */
+  /** The concrete next click under the summary (summary = rule, these = control). */
   nextSteps?: ActionHint[];
   /** A decision or battle is open, so Orders shows it instead of actions. */
   hasDecision: boolean;
-  /**
-   * A decision is owed and on screen (phone redesign): the panel shows only
-   * the decision body — the tab strip and every other body are hidden by CSS,
-   * never unmounted, so their state and test ids survive.
-   */
+  /** Phone redesign: CSS hides the tab strip and bodies (never unmounts them). */
   decisionOnlyOnPhone?: boolean;
   decisionBadge?: boolean;
   warBadge?: React.ReactNode;
@@ -75,8 +56,7 @@ export const TurnPanel = ({
     if (onTabChange) onTabChange(key);
     else setInternal(key);
   };
-  // The keys and the fallback are the shared `turnPanelTab` contract, so the
-  // board's `railTab` and the panel can never disagree about what exists.
+  // The shared `turnPanelTab` contract, so `railTab` and the panel agree on keys.
   const keys = turnTabKeys();
   const selected = resolveTurnTab(active);
   const roving = useRovingTabs(keys, selected, choose);
@@ -107,8 +87,7 @@ export const TurnPanel = ({
         <span className="ie-command-cp" data-testid="ie-command-cp" title={bi(locale, "CP left this impulse", "本行动轮剩余 CP")}>
           <span className="ie-command-cp-label">{t.cp}</span> <b>{cp}</b>
         </span>
-        {/* The one exit of an impulse (12.0) lives in the panel head next to
-            the CP readout; the strip above only reports the position. */}
+        {/* The one exit of an impulse (12.0) sits next to the CP readout. */}
         <PhaseActions title={t.yourTurnActions} locale={locale} actions={phaseActions} confirmActions={confirmActions}/>
       </div>
 
@@ -150,9 +129,8 @@ export const TurnPanel = ({
           aria-labelledby={`ie-turn-tab-${key}`}
           className={key === "action" ? "ie-turn-body ie-turn-body-action" : `ie-turn-body ie-turn-body-${key}`}
           data-testid={`ie-turn-panel-${key}`}
+          // Inactive bodies stay mounted (hidden) so bot effects ignore the tab.
           hidden={key !== selected}
-          // Inactive bodies stay mounted (hidden) so their derived state and
-          // the bots' effects never depend on the open tab.
         >
           {tabs[key as "action" | "war" | "log"]}
         </div>

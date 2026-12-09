@@ -20,14 +20,11 @@ type PrivateView = ImperialElegyState & Counts;
 const stateIdOf = (c: {getState: () => any}) => Number(c.getState()?._stateID ?? -1);
 
 /**
- * Wait until the shared `Local` master has applied a move.
- *
- * Both clients sit on one embedded master whose `onUpdate` chain is
- * promise-based, so `_stateID` is the observable "the move landed" signal.
- * A fixed sleep races it on a loaded CI runner: this test failed there on
- * `prepStabilityDiscard` appearing in the log because 80 ms was not always
- * enough.  Falls through after the bound so a genuinely rejected move is
- * reported by the assertions rather than hanging.
+ * Wait until the shared `Local` master has applied a move: both clients sit on
+ * one embedded promise-based `onUpdate` chain, so `_stateID` is the observable
+ * "the move landed" signal. A fixed sleep races it on a loaded CI runner. Falls
+ * through after the bound so a genuinely rejected move is reported by the
+ * assertions rather than hanging.
  */
 const settled = async (client: {getState: () => any}, before: number) => {
   for (let tick = 0; tick < 500; tick += 1) {
@@ -36,11 +33,7 @@ const settled = async (client: {getState: () => any}, before: number) => {
   }
 };
 
-/**
- * Poll until `probe` returns a truthy value (or time out).  Local-mode clients
- * propagate moves over the event loop, so a fixed sleep races the update on a
- * loaded CI box; waiting for the state we are about to assert on does not.
- */
+/** Poll until `probe` is truthy (or time out): Local-mode moves land on the event loop. */
 const wait = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
 const eventually = async <T>(probe: () => T | undefined | null | false, timeout = 5_000, interval = 25): Promise<T> => {
@@ -99,7 +92,6 @@ test("each seat sees only its own hand, goals, GW card and private flags", () =>
     const own = POWERS[i];
     const view = asView(G, String(i));
 
-    // Own private zones are intact.
     expect(view.powers[own].hand).toEqual(G.powers[own].hand);
     expect(view.powers[own].goalDeck).toEqual(G.powers[own].goalDeck);
     expect(view.powers[own].goals).toEqual([`GOAL-${own}`]);
@@ -184,7 +176,6 @@ test("pending decision exposes options and context only to its owner", () => {
     expect(view.pending!.options).toEqual([]);
     expect(view.pending!.context).toEqual({});
     expect(view.pending!.promptArgs).toEqual({});
-    // Non-secret metadata is deliberately public.
     expect(view.pending!.kind).toBe(G.pending!.kind);
     expect(view.pending!.power).toBe("GE");
     expect(view.pending!.prompt).toBe(G.pending!.prompt);
@@ -212,7 +203,6 @@ test("an event play and a CP play are both public; the CP card is still not in a
   expect(cardPlayed.args?.card).toBe("IE-A017");
   expect(cardPlayed.args?.mode).toBe("event");
 
-  // Events are resolved faceup: every seat and the spectator may name the card.
   for (const playerID of [...SEATS, null]) {
     const entry = asView(G, playerID).log.find((e) => e.id === cardPlayed.id)!;
     expect(entry.args?.card).toBe("IE-A017");
@@ -220,8 +210,6 @@ test("an event play and a CP play are both public; the CP card is still not in a
     expect(entry.power).toBe("GE");
   }
 
-  // A card spent for CP is played openly as well (12.0), so the log names it to
-  // every seat; only the discard pile order stays hidden.
   const cp = fresh();
   cp.phase = "action";
   cp.activePower = "GE";
@@ -328,7 +316,6 @@ test("reconnecting the GE client preserves its private hand and keeps other view
 
   ge.start();
   observer.start();
-  // `start()` performs the initial sync asynchronously.
   for (let tick = 0; tick < 500 && (!ge.getState()?.G || !observer.getState()?.G); tick += 1) {
     await new Promise(resolve => setImmediate(resolve));
   }
@@ -339,25 +326,18 @@ test("reconnecting the GE client preserves its private hand and keeps other view
   expect(handBefore.length).toBeGreaterThan(0);
   expect(initial.pending).toBeNull();
 
-  // Reaching the action phase needs moves from all six seats, so this
-  // reconnect-style test uses a prep-phase private action. Pending-decision
-  // redaction is covered separately with playerView above.
+  // Reaching the action phase needs moves from all six seats, so this uses a
+  // prep-phase private action; pending-decision redaction is covered above.
   // A prep-phase private action: discard a card from the GE hand for stability.
   const stateBefore = handBefore.length;
   expect(stateBefore).toBeGreaterThan(0);
 
-  // The discard is random now, so wait for the master to apply the move (a new
-  // `_stateID`) and then for the log entry that names the card, instead of
-  // choosing a card ourselves or sleeping a fixed 80 ms.
+  // The discard is random, so wait for the master to apply the move (a new
   const beforeDiscard = stateIdOf(ge);
   ge.moves.discardForStability();
   await settled(ge, beforeDiscard);
   const discardLog = await eventually(() =>
     (ge.getState()!.G as PrivateView).log.find((entry) => entry.key === "prepStabilityDiscard"));
-  // The observer is a second `Local()` client: its update arrives on the next
-  // event-loop turn, and on a loaded CI runner that can be well past the
-  // helper's default 5 s budget.  Wait for the observer's own view rather than
-  // sharing the short default.
   await eventually(
     () => observer.getState()!.G.log.some((entry) => entry.id === discardLog.id),
     15_000,
@@ -377,11 +357,9 @@ test("reconnecting the GE client preserves its private hand and keeps other view
   expect(discardLog.args?.card).toBe(discarded);
   expect(observerAfter.log.find((entry) => entry.id === discardLog.id)!.args?.card).toBe("hidden");
 
-  // Stop and restart the GE client, as a reconnecting tab would.
   ge.stop();
   ge.start();
-  // A restart re-syncs from scratch: wait until the client has a state again
-  // instead of a fixed 150 ms.
+  // A restart re-syncs from scratch: wait until the client has a state again.
   for (let tick = 0; tick < 500 && !ge.getState()?.G; tick += 1) {
     await new Promise(resolve => setImmediate(resolve));
   }
@@ -398,10 +376,8 @@ test("reconnecting the GE client preserves its private hand and keeps other view
 
   ge.stop();
   observer.stop();
-// Two `Local()` clients, a shared master, a discard that has to round-trip
-// through both views and a stop/restart: the default 5 s is the same budget the
-// `eventually` helper is allowed to spend on a single probe, so a loaded CI
-// runner can spend the whole test margin inside one wait and time the test out
-// (seen once on the `fix/ie-orders-panel-merge` run).  The bound only relaxes
-// Jest's clock; every assertion is unchanged and still fails on a real defect.
+// Two `Local()` clients, a shared master, a discard that round-trips through both
+// views and a stop/restart: the default 5 s is the same budget one `eventually`
+// probe may spend, so a loaded CI runner can time the test out. The bound only
+// relaxes Jest's clock; every assertion is unchanged.
 }, 20_000);

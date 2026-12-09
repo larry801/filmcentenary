@@ -1,16 +1,7 @@
 /**
- * The full-screen map's HUD.
- *
- * With the chrome gone (the site app bar, the track strip, the space card and
- * the desktop hand tray are all hidden by `body.ie-map-fullscreen`), a small bar
- * floats over the map and carries the four things a player still needs: whose
- * seat it is, the CP left, the Orders drawer and the way out.  The hand is the
- * fifth: the tray is a floating sheet in the mode (`20-shell.css`), and this bar
- * is its only route on a desktop — reported as "帝国遗歌全屏模式找不到手牌面板".
- *
- * A phone keeps its bottom dock, which already has a Hand tab, so both the
- * Orders and the Hand buttons are desktop-only (`orders` / `hand` are absent
- * there).
+ * The full-screen map's HUD: with the chrome hidden, this bar carries the seat,
+ * the CP left, the Orders drawer, the Hand sheet (its only desktop route) and
+ * the way out. A phone keeps its bottom dock, so Orders/Hand are desktop-only.
  */
 import type {JSX} from "react";
 import {Icon} from "./Icon";
@@ -35,11 +26,7 @@ export interface MapHudHand {
   open: boolean;
   /** The tray's own title, so the button reads "手牌" / "Hand". */
   label: string;
-  /**
-   * A decision owns the board (its dialog is up), so the sheet cannot be opened
-   * over it: the button stays drawn but switched off, with the reason as its
-   * tooltip, exactly like every other blocked control in the board.
-   */
+  /** A decision owns the board (its dialog is up), so the sheet stays shut: the button is drawn but off, with the reason as tooltip. */
   disabled?: boolean;
   disabledTitle?: string;
   onToggle: () => void;

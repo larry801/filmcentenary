@@ -1,12 +1,10 @@
 /**
- * Rule 19.3 — "Follow these steps to resolve a naval battle
- *   1. Check for Mines! ... 2. Calculate the BDRM ... 3. Each side rolls a die".
+ * Rule 19.3 — "1. Check for Mines! ... 2. Calculate the BDRM ... 3. Each side rolls
+ * a die": the 19.4 mine dice come *before* the battle dice.
  *
- * The 19.4 mine dice are therefore rolled *before* the battle dice.  The
- * engine used to roll them after the CRT, which changed which random values the
- * two steps consumed (and rolled battle dice even for an attacker who then
- * retreated after two mine hits).  These tests pin the printed order, the
- * pre-dice retreat choice, and IE-A061's "no mines" cancellation.
+ * The engine used to roll them after the CRT, changing which random values each
+ * step consumed and rolling battle dice for an attacker who had retreated.  Pins
+ * the printed order, the pre-dice retreat choice and IE-A061's "no mines" mode.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -60,8 +58,8 @@ const clearNaval = (G: ImperialElegyState): void => {
 };
 
 /**
- * UK attacks FR-held Brittany (an unfortified port) from the North Atlantic.
- * `turn` sets the number of 19.4 mine dice.
+ * UK attacks FR-held Brittany (an unfortified port) from the North Atlantic; `turn`
+ * sets the number of 19.4 mine dice.
  */
 const fixture = (turn: number): {G: ImperialElegyState; ctx: Ctx} => {
   const G = setupImperialElegy(makeCtx());
@@ -142,7 +140,6 @@ describe("19.3 naval battle sequence", () => {
     expect(G.pending?.kind).toBe("mineRetreat");
     expect(resolvePending(G, makeCtx([], seat("UK")), "retreat")).toBeUndefined();
     expect(G.battle).toBeNull();
-    // The defender never rolled: no CRT result was produced.
     expect(battleRollLog(G)).toBeUndefined();
     const mine = G.log.filter((entry) => entry.key === "mineRetreat").pop();
     expect(mine?.args?.hits).toBe(MINE_RETREAT_HITS);
@@ -152,11 +149,10 @@ describe("19.3 naval battle sequence", () => {
 
   test("IE-A061's no-mines mode cancels the mine dice before either side rolls", () => {
     const {G, ctx} = fixture(4);
-    // Keep the pre-dice card window open so A061 can be played.
     expect(beginNavalBattle(G, ctx, "UK", "north-atlantic", "brittany")).not.toBeNull();
     expect(G.pending?.kind).toBe("combatCard");
-    // A061: the card window resolves straight into the roll with no mine dice,
-    // so the two dice supplied are the battle dice.
+    // A061: the window resolves straight into the roll, so both dice are battle
+    // dice.
     expect(resolvePending(G, makeCtx([5, 2], seat("UK")), "card:IE-A061:noMines")).toBeUndefined();
     const roll = battleRollLog(G);
     expect(roll?.args?.mines).toBe(0);

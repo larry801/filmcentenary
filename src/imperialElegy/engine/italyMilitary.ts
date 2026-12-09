@@ -1,20 +1,7 @@
 /**
- * 22.4 Italian Military — the lone-defender and one-industry clauses.
- *
- * The printed text is:
- *
- *   "In wartime, Italy is controlled by the allied player who is earliest in
- *    the wartime initiative order.  Treat Italy as though it has 1 industry for
- *    the purposes of rail movement and deploy reserves actions.
- *    If Italy is defending alone with no allies, their standing armies not in
- *    Rome automatically displace to the targeted war goal space(s) at the start
- *    of the war.  During the Italian impulse they will always deploy a reserve
- *    army to defend or support (in that order) the goal space(s)."
- *
- * These helpers are pure state transforms called from `moves.ts#startWarManeuver`
- * (limited war) and from the Great War's Italian impulse.  They deliberately
- * reuse the shared 22.4 plan in `rules.ts`, so the Italian army/naval placement
- * cannot drift from the unification redeployment.
+ * 22.4 Italian Military: Italy counts as 1 industry in wartime, and alone its armies
+ * displace to the targeted war goal space(s), then it deploys a reserve to defend or
+ * support (in that order).  Called from `moves.ts#startWarManeuver` and the GW impulse.
  */
 import {Ctx} from "boardgame.io";
 import {ImperialElegyState, Power, SpaceId, Unit, WarState} from "../types";
@@ -45,13 +32,7 @@ export const italyWarGoals = (war: WarState | null | undefined): SpaceId[] => {
   return [...(war?.objectives ?? [])];
 };
 
-/**
- * 22.4: "Italy is controlled by the allied player who is earliest in the
- * wartime initiative order."  During `warAim`/`alliance` the initiative order
- * has not been rolled yet, so fall back to the printed side order; at/after
- * `startWarManeuver` the recorded initiative order decides.  An Italy with no
- * player ally is its own sovereign ("IT").
- */
+/** 22.4: Italy is controlled by the earliest allied player in the wartime initiative order, or is its own sovereign ("IT"). */
 export const italyWartimeCommander = (
   G: ImperialElegyState,
   war: WarState | null = G.war,
@@ -63,9 +44,8 @@ export const italyWartimeCommander = (
     ? [war.defender, ...war.defenderAllies].filter(isPower)
     : [war.attacker, ...war.attackerAllies].filter(isPower);
   if (players.length === 0) return "IT";
-  // Only a player allied to Italy can command it.  `defenderAllies` is the
-  // player side of a 13.4 declaration, so it already names the ally; a
-  // multi-player side still uses the earliest initiative slot.
+  // Only a player allied to Italy can command it; `defenderAllies` is the player
+  // side of a 13.4 declaration, so it already names the ally.
   const ordered = war.initiative.filter((seat) => players.includes(seat));
   return ordered[0] ?? players[0];
 };
@@ -95,12 +75,7 @@ const moveItalianArmy = (G: ImperialElegyState, unit: Unit, to: SpaceId): void =
   unit.space = to;
 };
 
-/**
- * 22.4 lone defender: "their standing armies not in Rome automatically
- * displace to the targeted war goal space(s) at the start of the war."
- * Armies are distributed over the printed goals, never into Rome, respecting
- * stacking; an army that cannot fit stays where it is.
- */
+/** 22.4 lone defender: standing armies not in Rome displace to the targeted goals, never into Rome, respecting stacking. */
 export const displaceItalyForLoneDefense = (
   G: ImperialElegyState,
   war: WarState | null = G.war,
@@ -115,8 +90,7 @@ export const displaceItalyForLoneDefense = (
     if (!unit.space || unit.space === "rome") continue;
     if (goals.includes(unit.space)) continue;
     // 22.4: "If Italy ever has to choose between two spaces, roll a die to
-    // determine the space."  A ctx-less caller (tests) keeps the old
-    // list-order fallback.
+    // determine the space."  A ctx-less caller (tests) keeps list order.
     const preferred = goals.filter(
       (goal) => italyRoomIn(G, goal) && !displaced.some((entry) => entry.to === goal),
     );
@@ -136,15 +110,7 @@ export const displaceItalyForLoneDefense = (
   return displaced;
 };
 
-/**
- * 22.4: "During the Italian impulse they will always deploy a reserve army to
- * defend or support (in that order) the goal space(s)."
- *
- * A reserve army is an Italian army counter with no map space (the Minor
- * Power Build Box / reserve holding box).  The first goal with an enemy
- * adjacent (or enemy-held) is the "defend" target; otherwise the first goal
- * with room is the "support" target.  Returns the placed unit, or null.
- */
+/** 22.4: during the Italian impulse a reserve army deploys to defend, else support, a goal space; a reserve is an Italian army with no space. */
 export const deployItalianReserveForGoal = (
   G: ImperialElegyState,
   war: WarState | null = G.war,
@@ -159,9 +125,8 @@ export const deployItalianReserveForGoal = (
     (unit) => unit.owner === "IT" && unit.kind === ITALY_ARMY_KIND && (unit.space === null || unit.space === undefined),
   );
   if (!reserve) return null;
-  // 22.4's defend/support order picks among several goal spaces by die when
-  // more than one qualifies ("If Italy ever has to choose between two
-  // spaces, roll a die to determine the space").
+  // 22.4's defend/support order picks among qualifying goals by die when more than
+  // one qualifies ("If Italy ever has to choose between two spaces, roll a die").
   const threatenedPool = goals.filter((goal) => {
     if (G.spaces[goal]?.occupiedBy !== null && G.spaces[goal]?.occupiedBy !== undefined) return true;
     return neighboursOf(goal).some((next) => {

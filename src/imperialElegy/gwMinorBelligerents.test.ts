@@ -1,22 +1,12 @@
 /**
  * 25.2.1 / 23.3 — a minor power's GW participation is a *drawn* event, not an
- * inherited ally marker.
- *
- * Printed:
- *  - 25.2.1 — "Minor power allies will not join the GW at this time. They will
- *    only join the GW via certain special crisis table results or the Minor
- *    Power Entry GW card."
- *  - 23.0's `**` note — those results "draw minor powers into the GW when it
- *    starts (otherwise no minor powers enter the war when it starts regardless
- *    of who is their current ally)".
- *  - 23.3.1–23.3.3 — the bordering-nation and Balkan Table results place ally
- *    markers "to determine who will control those powers during the GW", and
- *    23.3.3 adds "remember that Balkan powers can switch allies at this time".
- *
- * `SpaceState.ally` alone cannot express this: a minor allied in an earlier
- * limited war keeps its marker, and a drawn GW belligerent gets the same one.
- * The engine therefore keeps `G.flags.gwMinorBelligerents` (the home spaces of
- * minors actually drawn in), read through `gwMinorBelligerents`.
+ * inherited ally marker: "Minor power allies will not join the GW at this time.
+ * They will only join via certain special crisis table results or the Minor
+ * Power Entry GW card" (25.2.1), and 23.0's `**` results "draw minor powers into
+ * the GW when it starts (otherwise no minor powers enter the war regardless of
+ * who is their current ally)". `SpaceState.ally` alone cannot express this: a
+ * minor allied in an earlier limited war keeps its marker, so the engine keeps
+ * `G.flags.gwMinorBelligerents`, read through `gwMinorBelligerents`.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, Power} from "./types";

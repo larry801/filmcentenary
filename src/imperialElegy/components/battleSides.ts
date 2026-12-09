@@ -1,21 +1,12 @@
 /**
- * Whose side is that counter on?
- *
- * The battle panels need one question the engine does not answer in one call:
- * "this army or fleet is standing next door, but is it *mine*?"  They used to
- * answer it by hand, and both hand-written answers were wrong in the same way
- * — they compared printed alliance boxes, so two powers that had never entered
- * a war (both `neutral`) read as allies, and a power on the same side of the
- * current limited war read as foreign because its box had not been updated.
- *
- * `hostileOwner` is the right question for "may I attack it".  This module is
- * the right question for "why does the row claim the map is empty when I can
- * see something standing there", and every branch defers to an engine helper:
+ * Whose side is that counter on? The battle panels need "is this neighbouring army
+ * or fleet *mine*?", which `hostileOwner` ("may I attack it") does not answer and
+ * printed alliance boxes get wrong for two peacetime neutrals. Every branch defers
+ * to an engine helper:
  *
  *   - rebels: `hostileOwner` (liberation-war rebels are friendly, 21.2);
  *   - players: `gwSideOfPower`, the current war's two sides, then `allied`;
- *   - the US and Italy: the 26.3 ally impulse, `gwMajorSide`,
- *     `gwNonPlayerSide`;
+ *   - the US and Italy: the 26.3 ally impulse, `gwMajorSide`, `gwNonPlayerSide`;
  *   - minors: the 32.4 declaration ledger, the war's minor lists, then the
  *     controlling player's alliance.
  */
@@ -59,14 +50,10 @@ const majorOnMySide = (G: ImperialElegyState, power: Power, major: "US" | "IT"):
 };
 
 /**
- * True when a counter owned by `owner` belongs to `power`'s side — its own, an
- * ally's, a controlled minor's, or a friendly liberation rebel's.  `space` is
- * needed only for that last case.
- *
- * Deliberately permissive about a *neutral* standing next door in peacetime:
- * whether the rules let it be attacked is `hostileOwner`'s question, and a
- * neutral power is not on anyone's side.  It is reported as foreign so the row
- * can name it instead of claiming the space is empty.
+ * True when `owner`'s counter is on `power`'s side — its own, an ally's, a
+ * controlled minor's or a friendly liberation rebel's (`space` for that last). A
+ * peacetime neutral reads as foreign so the row can name it; attack legality is
+ * `hostileOwner`'s question.
  */
 export const onMySide = (
   G: ImperialElegyState,

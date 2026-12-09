@@ -11,10 +11,8 @@ jest.mock("./theme", () => {
 });
 
 /**
- * The live preference is only observable on `ConfirmButton`'s `confirm` prop:
- * a server render never clicks, so `data-armed` is `"false"` either way.  The
- * mock keeps the real button (its markup contract is asserted below) and
- * mirrors `confirm` into an attribute, so the tray's wiring is assertable.
+ * `ConfirmButton`'s `confirm` prop is only observable through markup, so the mock
+ * keeps the real button and mirrors `confirm` into `data-confirm`.
  */
 jest.mock("./ConfirmButton", () => {
   const React = require("react");
@@ -69,7 +67,7 @@ test("the desktop tray defaults to its 220 px hand row and can fold to a header"
   expect(open).toContain('data-testid="ie-hand-tray"');
   expect(open).toContain('data-open="true"');
   expect(open).toContain('class="ie-hand"');
-  expect(open).toContain(".ie-card".slice(1)); // cards are present
+  expect(open).toContain(".ie-card".slice(1));
   expect(open).toContain('data-testid="ie-tray-toggle"');
   expect(open).toContain('aria-expanded="true"');
 
@@ -77,14 +75,12 @@ test("the desktop tray defaults to its 220 px hand row and can fold to a header"
   expect(folded).toContain('data-open="false"');
   expect(folded).toContain('aria-expanded="false"');
   expect(folded).not.toContain('class="ie-hand"');
-  // The heading stays so the spectator/heading contract and the seat label remain.
   expect(folded).toContain("手牌 · 德国");
 });
 
 test("a card row is its CP value and name, with its operations on the row", () => {
   const G = game();
-  // A plain event card: a mandatory event deliberately has no CP control (its
-  // CP play *is* its event), so it cannot stand in for "every operation".
+  // A plain event card: a mandatory event has no CP control (its CP play is its event).
   G.powers.GE.hand = ["IE-A029"];
   const id = "IE-A029";
   const html = renderToStaticMarkup(<HandTray {...props(G, true)}/>);
@@ -93,17 +89,14 @@ test("a card row is its CP value and name, with its operations on the row", () =
 
   expect(rowHtml).toContain(`data-testid="ie-card-cp-${id}"`);
   expect(rowHtml).toContain("ie-card-name");
-  // The printed type glyph used to sit over the CP number; the row carries the
-  // type as data for the suites, not as an icon.
+  // The type is data for the suites, not a printed glyph (it once sat over the CP).
   expect(rowHtml).not.toContain("ie-card-type");
   expect(rowHtml).toContain('data-card-type="');
   expect(rowHtml).toContain('data-expanded="false"');
-  // The name is still a dialog opener, so the full face and the aggregated
-  // reasons stay one click away.
+  // The name still opens the dialog, so the face and reasons stay one click away.
   expect(rowHtml).toContain('aria-haspopup="dialog"');
   expect(rowHtml).not.toContain("aria-expanded");
-  // The operations are printed on the row itself on a desktop (no phone mode
-  // here): CP, event, industrialization, CP chain and Save are all in place.
+  // Desktop row: CP, event, industrialization, CP chain and Save all sit on the row.
   expect(rowHtml).toContain('data-row-actions="true"');
   expect(rowHtml).toContain(`data-testid="ie-card-row-actions-${id}"`);
   expect(rowHtml).toContain(`data-testid="ie-play-cp-${id}"`);
@@ -118,9 +111,7 @@ test("a card row is its CP value and name, with its operations on the row", () =
 });
 
 test("12.0 a used impulse offers no second card in the industry slot or the CP chain", () => {
-  // Reported as "帝国挽歌 事件俾斯麦之后不应该还能在同一行动轮打出其他牌": Bismarck's
-  // event leaves the impulse open for its declaration, so the row of every
-  // *other* card in hand must not still offer a second card play.
+  // Bismarck's open impulse must not let every other card play a second card (12.0).
   const G = game();
   G.powers.GE.hand = ["IE-A029", "IE-A030"];
   G.powers.GE.flags.actionCpSpentThisImpulse = true;
@@ -170,8 +161,7 @@ test("every card in the hand is listed and the tray has no sort control", () => 
   expect(html).not.toContain('data-testid="ie-hand-filter"');
   expect(html).not.toContain('data-testid="ie-hand-empty-filter"');
   for (const id of G.powers.GE.hand) expect(html).toContain(`data-testid="ie-card-${id}"`);
-  // The sort select is gone: the hand is always printed order, and every row
-  // carries its own operations instead of a re-ordering control.
+  // The hand is always printed order; rows carry their own operations, no sort control.
   expect(html).not.toContain('data-testid="ie-hand-sort"');
   expect(html).not.toContain('data-testid="ie-hand-tools"');
 });
@@ -188,9 +178,7 @@ test("cards are listed in the order they are held", () => {
 
 test("a home card is pinned to the front of the row, ahead of the rest of the hand", () => {
   const G = game();
-  // A home card dealt into the middle of a long hand: the row must not push it
-  // off the right edge, where a player would never find the card they are
-  // required to keep.
+  // A home card must not be pushed off the right edge; the player must find it.
   const home = G.powers.GE.homeCards[0];
   G.powers.GE.hand = ["IE-A029", "IE-A104", home, "IE-A041"];
   const html = renderToStaticMarkup(<HandTray {...props(G, true)}/>);
@@ -208,8 +196,7 @@ test("a card that forbids passing is still one row; its event is on the row", ()
   const html = renderToStaticMarkup(<HandTray {...props(G, true)} forcedCardIds={[id]}/>);
   const row = html.slice(html.lastIndexOf("<article", html.indexOf(`data-testid="ie-card-${id}"`)));
   const rowHtml = row.slice(0, row.indexOf("</article>"));
-  // Nothing unfolds in place: the buttons sit on the row and the reasons stay
-  // one click away in the inspector.
+  // Nothing unfolds in place: buttons on the row, reasons in the inspector.
   expect(rowHtml).toContain('data-expanded="false"');
   expect(rowHtml).toContain(`data-testid="ie-card-row-actions-${id}"`);
   expect(rowHtml).not.toContain(`data-testid="ie-card-face-${id}"`);
@@ -229,8 +216,7 @@ test("expandAll draws the operations inline for embeds and rules-level tests", (
 
 test("a mandatory card's button says 打出强制事件, not 打出事件", () => {
   const G = game();
-  // Give GE a mandatory event (A104 The Funeral of Edward VII, 2 CP) and no
-  // ordinary card, so the unfolded row's event button is the one under test.
+  // GE holds only mandatory A104, so the unfolded row's event button is under test.
   G.powers.GE.hand = ["IE-A104"];
   const html = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
   const eventButton = html.match(/<button[^>]*data-testid="ie-play-event-IE-A104"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
@@ -243,8 +229,7 @@ test("a mandatory event is one control: 打出强制事件, with no CP alternati
   const G = game();
   G.powers.GE.hand = ["IE-A104"];
   const html = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
-  // 12.0: a mandatory event has no CP-only mode — its CP play resolves the
-  // printed event — so the CP/event pair is a false choice on the card.
+  // 12.0: a mandatory event has no CP-only mode, so CP/event would be a false choice.
   expect(html).not.toContain('data-testid="ie-play-cp-IE-A104"');
   const eventButton = html.match(/<button[^>]*data-testid="ie-play-event-IE-A104"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
   expect(eventButton).not.toBe("");
@@ -271,9 +256,7 @@ test("an ordinary card keeps the plain 打出事件 label", () => {
 });
 
 test("International Conference draws its printed event control at WTT 5", () => {
-  // A67's standard-event mode is printed on the card, so the row must offer it
-  // and state "Play when the WTT reaches 5" rather than hiding it as a
-  // window-only response.
+  // A67's standard event is printed, so the row offers it (blocked at WTT < 5).
   const G = game();
   G.powers.GE.hand = ["IE-A067"];
   G.wtt = 4;
@@ -293,8 +276,7 @@ test("International Conference draws its printed event control at WTT 5", () => 
 });
 
 test("Indian Ocean Arms Trade draws its normal-event control once a rebel is reduced", () => {
-  // A65's grey box is an ordinary event, so the row must offer it; with no
-  // reduced rebel the button states the printed reason instead of vanishing.
+  // A65's grey box is an ordinary event: the row offers it, naming the printed reason.
   const G = game();
   G.powers.GE.hand = ["IE-A065"];
   const empty = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
@@ -314,8 +296,7 @@ test("Indian Ocean Arms Trade draws its normal-event control once a rebel is red
 
 test("svg is the zero-image default and print mode uses the stored card scan", () => {
   const G = game();
-  // The card face is what the inspector draws; drive it through `expandAll`
-  // so it is present in a static render.
+  // The face belongs to the inspector; `expandAll` renders it statically.
   const svg = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
   expect(svg).toContain("<svg");
   expect(svg).not.toContain("img class=\"ie-card-face");
@@ -335,8 +316,7 @@ test("card play is a two-step confirm: the armed state is data, never a modal", 
     expect(tag).toContain('data-armed="false"');
     expect(tag).not.toContain("dialog");
   }
-  // The tray itself is unchanged: no overlay element is inserted for the
-  // confirmation, so the static-markup contract holds.
+  // No overlay element is inserted for the confirmation.
   expect(open).not.toContain("ie-confirm-dialog");
 });
 
@@ -344,12 +324,7 @@ test("card play is a two-step confirm: the armed state is data, never a modal", 
 const playTags = (html: string): string[] =>
   html.match(/<button[^>]*data-testid="ie-play-(?:cp|event)-[^"]*"[^>]*>/g) ?? [];
 
-/**
- * Run `render` with a fake `localStorage` holding `raw` for every key, so the
- * mount-time fallback can be exercised.  Jest runs in the `node` environment,
- * where `globalThis.localStorage` does not exist, so the descriptor is removed
- * again afterwards.
- */
+/** Run `render` with a fake `localStorage` holding `raw`; Jest's `node` env has none. */
 const withStoredPreference = (raw: string, render: () => string): string => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", {
@@ -364,11 +339,7 @@ const withStoredPreference = (raw: string, render: () => string): string => {
   }
 };
 
-/**
- * The Display menu's switch must reach the card buttons on the next render,
- * with no remount: the prop the board forwards is the live value, and it wins
- * over whatever `readConfirmActions()` saw when the tray mounted.
- */
+/** The switch must reach the card buttons with no remount, beating the mount-time read. */
 test("the live confirmActions prop governs every card-play control", () => {
   const G = game();
 
@@ -394,8 +365,7 @@ test("the live confirmActions prop governs every card-play control", () => {
 test("the prop wins over the value stored at mount, in both directions", () => {
   const G = game();
 
-  // Storage says off, but the Display menu has switched confirmations back on:
-  // the live prop wins without a remount.
+  // Storage off, switch on: the live prop wins without a remount.
   const enabled = withStoredPreference("off", () =>
     renderToStaticMarkup(<HandTray {...props(G, true)} expandAll confirmActions/>));
   for (const tag of playTags(enabled)) expect(tag).toContain('data-confirm="true"');
@@ -421,8 +391,7 @@ test("11.0 the hand row asks whom to show the card to", () => {
   G.phase = "diplomacy";
   G.powers.GE.hand = ["IE-A019"];
   const html = renderToStaticMarkup(<HandTray {...props(G, true)} phase="diplomacy"/>);
-  // The old label ("展示") read as a public reveal; 11.0 also allows a private
-  // show to exactly one power, so the button names the wider action.
+  // 11.0 also allows a private show to one power, so the label names the wider action.
   expect(html).toContain('data-testid="ie-show-card-IE-A019"');
   expect(html).toContain("向他人展示");
   expect(html).not.toContain(">展示</button>");
@@ -460,9 +429,7 @@ describe("one accent per card", () => {
   });
 
   test("a mandatory response keeps its CP play outlined: it is a real choice", () => {
-    // A105 is `mandatoryResponse`; `isMandatory` covers it, but its printed CP
-    // mode does not resolve the event, so the fill would claim one play where
-    // the card really offers two.
+    // A105's CP mode does not resolve the event: a fill would claim one play of two.
     const G = game();
     G.powers.GE.hand = ["IE-A105"];
     const html = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);

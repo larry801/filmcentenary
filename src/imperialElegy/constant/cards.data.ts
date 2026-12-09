@@ -96,15 +96,12 @@ const choosePlayerLoss: Effect = {
 
 /**
  * Rule 9.2 / 34.3.4 — the BOT BOX transcribed from the printed action cards
- * (module "Action Card N_result.jpg").  Six cells sit under the CP value:
- * GE/UK, FR/AU, RU/OT.  A lit cell names a power whose bot always plays the
- * card for its event.  Cards without an entry print no box at all (or an
- * entirely blank one), which reads the same at the table: no automatic play.
- *
- * Card 21 (National Railroad) and card 82 (Wilhelm II) have no bot box: neither
- * prints one, so neither appears here.  Their module slots also carry no face
- * of their own (21's holds a duplicate of card 27), which is why the absence
- * cannot be cross-checked against artwork — see CORRECTIONS.md.
+ * (module "Action Card N_result.jpg"): six cells under the CP value (GE/UK,
+ * FR/AU, RU/OT), a lit cell naming a power whose bot always plays the card for
+ * its event.  Cards printing no box, or a blank one, are absent: no automatic
+ * play.  Cards 21 (National Railroad) and 82 (Wilhelm II) print none, and their
+ * module slots hold no face (21's duplicates card 27), so the absence cannot be
+ * cross-checked against artwork — see CORRECTIONS.md.
  */
 export const BOT_BOX: Record<number, Power[]> = {
   18: ["GE", "UK", "FR", "AU", "RU", "OT"],
@@ -536,8 +533,8 @@ export const ACTION_CARDS: CardDef[] = [
   A(100, 2, "mandatory", "The Balkan Wars", "巴尔干战争",
     "Increase the WTT by 1. If the Ottomans control space(s) in the Balkans other than Istanbul, remove all Ottoman ally markers in the Balkans and roll a die: +1 per non-player army in the Balkans including rebels, -1 per Ottoman army in the Balkans. On 5 or more two Ottoman-controlled Balkan spaces gain independence (not Istanbul); displace units. On any other result all rebel armies in the Balkans and each independent Balkan minor power army suffer a step loss. Increase the WTT by 1. The active player gives Macedonia to Greece, Bulgaria, Serbia or the Ottomans (a minor power must be independent).",
     "世界紧张 +1。若奥斯曼控制伊斯坦布尔以外的巴尔干空间，移除其巴尔干联盟标记并掷骰（巴尔干非玩家军团 +1，奥斯曼军团 -1）：5+ 则两个奥斯曼巴尔干空间独立；否则巴尔干叛军与独立小国各受 1 步损失。世界紧张再 +1。当前玩家将马其顿交给希腊/保加利亚/塞尔维亚/奥斯曼之一。",
-    // 23.1: either increase may incite a crisis. Finish the intervening
-    // independence/loss choices before the second; award Macedonia afterwards.
+    // 23.1: either increase may incite a crisis; finish the intervening
+    // independence/loss choices before the second, and award Macedonia after.
     [{type: "wtt", delta: 1}, {type: "special", handler: "balkanWars"},
       {type: "wtt", delta: 1}, {type: "special", handler: "balkanWarsAward"}]),
   A(101, 2, "mandatory", "The Black Hand", "黑手党",

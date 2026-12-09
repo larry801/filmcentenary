@@ -1,25 +1,14 @@
 /**
- * Imperial Elegy — the Alliance Track (rules 8.0–8.6).
+ * Imperial Elegy — the Alliance Track (rules 8.0–8.6): taCommitted — taAligned —
+ * neutral — teAligned — teCommitted.
  *
- * The Alliance Track has five boxes, from the Triple Alliance committed box
- * through neutral to the Triple Entente committed box:
- *
- *   taCommitted — taAligned — neutral — teAligned — teCommitted
- *
- * Rule 8.4: "Only three player powers can ever be in an alliance."  Every live
- * path that moves a player's chit into an alliance box must go through this
- * module so the cap is enforced in one place:
- *  - `shiftAlliance` moves a chit one box at a time and refuses a step that
- *    would put a fourth player into an alliance;
- *  - `allianceAtCapacity`/`canJoinAlliance` are the predicates used by the
- *    alliance-resolution step, event-driven shifts and the GW neutral entry.
- *
- * Rule 8.4's printed exception is that a defender forced to shift after a
- * declaration of war may join an alliance that already has three players.  The
- * only live path that uses it is `declarationShift` below, called by
- * `moves.ts#declareWar` (8.2) and its both-neutral choice move.  Italy and the
- * US are not player powers (8.4 "Important: Italy is not a player power and
- * hence they are not subject to this rule"), so their GW entries never call
+ * Rule 8.4: "Only three player powers can ever be in an alliance." Every live path
+ * into an alliance box goes through this module, so the cap lives in one place:
+ * `shiftAlliance` refuses a step admitting a fourth player, and
+ * `allianceAtCapacity`/`canJoinAlliance` serve the resolution step, event shifts and
+ * the GW neutral entry. 8.4's printed exception (a forced defender may join a full
+ * alliance) is used only by `declarationShift`, called from `moves.ts#declareWar`
+ * (8.2). Italy and the US are not player powers, so their GW entries never call
  * these helpers.
  */
 
@@ -52,19 +41,15 @@ export const isCommittedAllianceBox = (box: AllianceBox): boolean =>
   box === "teCommitted" || box === "taCommitted";
 
 /**
- * Player powers currently in `side`'s alliance (aligned or committed).
- * Non-player majors (unified Italy, the US) are deliberately not players and
- * are not counted (rule 8.4).
+ * Player powers in `side`'s alliance (aligned or committed); non-player majors
+ * (unified Italy, the US) are not counted (rule 8.4).
  */
 export const allianceMembers = (G: ImperialElegyState, side: AllianceSide): Power[] =>
   POWERS.filter((power) => sideOfAllianceBox(G.powers[power].alliance) === side);
 
 /**
- * Rule 8.4: the alliance already has its three player powers.
- *
- * `except` lets a caller ask "can this power join without counting itself?"
- * (a power already in the alliance moving from aligned to committed must not be
- * blocked by its own presence).
+ * Rule 8.4: the alliance already has its three player powers. `except` asks "can
+ * this power join without counting itself?" (aligned → committed).
  */
 export const allianceAtCapacity = (
   G: ImperialElegyState,
@@ -73,9 +58,8 @@ export const allianceAtCapacity = (
 ): boolean => allianceMembers(G, side).filter((power) => power !== except).length >= ALLIANCE_MAX_PLAYERS;
 
 /**
- * Rule 8.4: may `power` be in `side`'s alliance?  A power already on that side
- * may always move within it; a power outside it may only join while fewer than
- * three player powers are members.
+ * Rule 8.4: may `power` be in `side`'s alliance? A power already there may always
+ * move within it; an outsider may join only under three player members.
  */
 export const canJoinAlliance = (G: ImperialElegyState, power: Power, side: AllianceSide): boolean => {
   if (sideOfAllianceBox(G.powers[power].alliance) === side) return true;
@@ -101,19 +85,15 @@ export interface AllianceShiftResult {
   to: AllianceBox;
   /** How many boxes were actually shifted. */
   steps: number;
-  /**
-   * True when a step was refused by the alliance cap (8.4) or an event's
-   * prohibition on returning to neutrality. Earlier legal steps still apply.
-   */
+  /** True when a step was refused by the 8.4 cap or an event's ban on returning to neutrality; earlier legal steps still apply. */
   blocked: boolean;
 }
 
 export interface AllianceShiftOptions {
   /**
    * Rule 8.4's printed exception: "when a defender is forced to shift after a
-   * declaration of war, the defender can shift into an alliance that already
-   * has three players."  Only the 8.2 declaration shift may set this; every
-   * voluntary shift keeps the cap.
+   * declaration of war, the defender can shift into an alliance that already has
+   * three players." Only the 8.2 declaration shift may set this.
    */
   ignoreCap?: boolean;
   /** A015/A111: a player who began the impulse neutral cannot shift back. */
@@ -121,15 +101,11 @@ export interface AllianceShiftOptions {
 }
 
 /**
- * Move `power`'s chit up to `steps` boxes toward `direction`, refusing any
- * step into a full alliance.  This is the single application helper for rule
- * 8.4: the alliance-resolution step, the Shifting Alliances/Alliance System
- * events and the card specials all call it instead of assigning `p.alliance`
- * directly.
- *
- * A shift toward neutrality is never capped.  A shift toward an alliance is
- * checked at every step, so a double shift from the other aligned box stops at
- * neutral when the target alliance already has three players (8.6.1).
+ * Move `power`'s chit up to `steps` boxes toward `direction`, refusing any step
+ * into a full alliance — the single application helper for rule 8.4 (resolution
+ * step, Shifting Alliances/Alliance System events, card specials). Neutrality is
+ * never capped, but an alliance is checked at every step, so a double shift from
+ * the other aligned box stops at neutral when the target is full (8.6.1).
  * `options.ignoreCap` is reserved for the printed 8.4 declaration exception.
  */
 export const shiftAlliance = (
@@ -164,9 +140,8 @@ export const shiftAlliance = (
 };
 
 /**
- * Put a player's chit directly in `box`, refusing a fourth player in an
- * alliance.  Used where the printed effect names a destination box rather than
- * a direction (a crisis-table result, a treaty realignment).
+ * Put a player's chit directly in `box`, refusing a fourth player. Used where the
+ * printed effect names a box rather than a direction (crisis table, treaty).
  */
 export const setAlliance = (G: ImperialElegyState, power: Power, box: AllianceBox): boolean => {
   const side = sideOfAllianceBox(box);
@@ -175,24 +150,15 @@ export const setAlliance = (G: ImperialElegyState, power: Power, box: AllianceBo
   return true;
 };
 
-// ---------------------------------------------------------------------------
 // Rule 8.2 — the declaration-driven defender shift
-// ---------------------------------------------------------------------------
 
 /**
- * Rule 8.2: "A declaration of war causes the defending power to shift away
- * from the attacker one space on the Alliance Track."
+ * Rule 8.2: a declaration of war shifts the defender one space away from the
+ * attacker. The direction comes from the two chits — a neutral defender attacked by
+ * an aligned power shifts to the *opposite* aligned box.
  *
- * The direction is derived from the two chits: a defender to the Triple
- * Entente side of the attacker steps further toward the Triple Entente, and a
- * defender on the Triple Alliance side steps further toward the Triple
- * Alliance.  The neutral box is the middle, so a neutral defender attacked by
- * an aligned power steps to the *opposite* alliance's aligned box.
- *
- * Returns null when both chits are in the same box.  The printed rule only
- * allows the players to share a box in the neutral box (8.1.2 forbids
- * declaring war on an alliance member), where "the defending power chooses
- * which alliance box to shift into" — the caller must ask the defender.
+ * Null when both chits share a box: allowed only in neutral (8.1.2 bans declaring on
+ * an alliance member), where 8.2 gives the defending power the choice of box.
  */
 export const declarationShiftDirection = (
   attackerBox: AllianceBox,
@@ -222,15 +188,10 @@ export interface DeclarationShiftResult {
 }
 
 /**
- * Rule 8.2 / 14.2 — one declaration-driven shift for the defender, using rule
- * 8.4's printed exception ("when a defender is forced to shift after a
- * declaration of war, the defender can shift into an alliance that already has
- * three players").
- *
- * `side` is required only for the both-neutral case (the defender's choice);
- * when it is omitted and the chits share the neutral box the helper reports
- * `needsChoice` and leaves the chit untouched so the caller can ask the
- * defender.  No die is rolled and no state other than the chit is touched.
+ * Rule 8.2 / 14.2 — the declaration-driven defender shift, applying 8.4's printed
+ * exception ("... the defender can shift into an alliance that already has three
+ * players"). `side` is needed only for the both-neutral case; without it the helper
+ * reports `needsChoice` and leaves the chit untouched. No die is rolled.
  */
 export const declarationShift = (
   G: ImperialElegyState,
@@ -269,9 +230,7 @@ export const declarationShift = (
   };
 };
 
-// ---------------------------------------------------------------------------
 // Rule 14.2 — the player ally that aids a non-player power
-// ---------------------------------------------------------------------------
 
 /** The result of the 14.2 shift for a player ally aiding a non-player power. */
 export interface AllyAidShiftResult {
@@ -284,9 +243,8 @@ export interface AllyAidShiftResult {
   /** Chosen direction, or null while the both-neutral choice is still open. */
   direction: AllianceSide | null;
   /**
-   * True when the two chits did not determine a direction (both neutral).
-   * When the caller asked to defer, `needsChoice` is also true and no chit
-   * moved; otherwise the deterministic Triple-Entente-first default was used.
+   * True when the chits gave no direction (both neutral): with `deferChoice` no
+   * chit moved, otherwise the Triple-Entente-first default was used.
    */
   defaultDirection: boolean;
   /** Rule 8.2: both chits neutral, so the defending power chooses the box. */
@@ -296,19 +254,13 @@ export interface AllyAidShiftResult {
 }
 
 /**
- * Rule 14.2: "The defender shifts their alliance chit away from the attacker
- * on the alliance track [8.2].  This includes a player ally that just agreed
- * to aid a minor power."
+ * Rule 14.2: the defender (including a player ally that just agreed to aid a minor)
+ * shifts its chit away from the attacker as in 8.2. The aid is voluntary, so the 8.4
+ * cap applies — no 8.2 exception.
  *
- * The direction comes from the two chits exactly like an 8.2 declaration
- * shift.  Unlike a forced defender shift this is a voluntary aid, so rule
- * 8.4's three-player maximum is enforced (the 8.2 exception is not used).
- *
- * When both chits are neutral, 8.2 gives the choice to the defending power.
- * `deferChoice` lets the caller open that choice (`needsChoice: true`, no chit
- * moved) instead of guessing; without it the historical Triple-Entente-first
- * default is kept for flows that cannot prompt (e.g. an abandonment where the
- * defending seat has just left the war).
+ * Both neutral gives the choice to the defending power: `deferChoice` opens it
+ * (`needsChoice`, no chit moved), else the Triple-Entente-first default serves flows
+ * that cannot prompt.
  */
 export const allyAidShift = (
   G: ImperialElegyState,
@@ -354,9 +306,7 @@ export const allyAidShift = (
   };
 };
 
-// ---------------------------------------------------------------------------
 // Rule 8.2 — the unified-Italy random declaration shift
-// ---------------------------------------------------------------------------
 
 /** The result of a unified-Italy declaration shift. */
 export interface ItalyDeclarationShiftResult {
@@ -374,15 +324,10 @@ export interface ItalyDeclarationShiftResult {
 }
 
 /**
- * Rule 8.2: "If a unified Italy is attacked by a neutral player and it is not
- * aided by a player [13.4.2], randomly determine where Italy shifts by rolling
- * a die (1-3 Triple Entente, 4-6 Triple Alliance)."  An aligned attacker
- * instead shifts Italy away from its own chit, exactly like any other 8.2
- * declaration.
- *
- * The roll is supplied by the caller (`ctx.random.Die(6)`) so the helper is a
- * pure state mutation and tests stay deterministic.  Italy is not a player
- * power, so rule 8.4's three-player cap does not apply to its chit.
+ * Rule 8.2: a unified Italy attacked by a neutral player and not aided by one
+ * [13.4.2] rolls a die to pick its shift (1-3 Triple Entente, 4-6 Triple Alliance);
+ * an aligned attacker shifts Italy away from its own chit instead. The roll is the
+ * caller's (`ctx.random.Die(6)`), and 8.4's cap does not apply: Italy is not a player.
  */
 export const italyDeclarationShift = (
   G: ImperialElegyState,

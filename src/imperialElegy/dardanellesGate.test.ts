@@ -1,9 +1,8 @@
 /**
- * Rule 3.4.1 — the Dardanelles crossing needs the controlling player's
- * permission.  A neutral controller is no longer treated as granting it: the
- * live move opens a `dardanellesPassage` decision (the controller grants or
- * refuses, logged both ways), and the planner keeps the strait closed until a
- * grant exists.  The GW maneuver path uses the same hard gate.
+ * Rule 3.4.1 — the Dardanelles crossing needs the controller's permission.  A
+ * neutral controller no longer grants it: the live move opens a
+ * `dardanellesPassage` decision (grant/refuse, logged), the planner keeps the
+ * strait closed until a grant exists, and the GW path uses the same gate.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -155,8 +154,7 @@ describe("3.4.1 Dardanelles permission", () => {
     expect(denied.ok).toBe(false);
     if (!denied.ok) {
       expect(denied.error).toBe("invalidTarget");
-      // The direct GW caller now raises the same 3.4.1 permission decision as
-      // the live wrapper (no budget spent while it is open).
+      // The direct GW caller raises the same 3.4.1 decision as the live wrapper; no budget is spent while it is open.
       expect(denied.pending).toBe(true);
     }
     expect(G.pending?.kind).toBe("dardanellesPassage");

@@ -1,31 +1,20 @@
 /**
  * Rule 25.3 — Italy in the Great War (the Outbreak Step).
  *
- *   "If Italy is in the neutral box it does not join the GW during the Outbreak
- *   Step.  If Italy is in an aligned alliance box a die is rolled to see if
- *   Italy joins the war during the Outbreak Step.  On a roll of 4 or higher
- *   Italy joins the GW, but if the roll is 3 or less Italy immediately shifts
- *   to the neutral box and does not join the war at this time.  However, if
- *   Italy is in a committed alliance box, it automatically joins the GW with
- *   its alliance.  If Italy is not unified this rule does not apply.
- *   Exception: if Italy is blamed for the inciting incident based on the Crisis
- *   Table Result, it will automatically join the GW."
+ * A neutral Italy does not join during the Outbreak Step; an aligned Italy rolls a
+ * die (4+ joins, 3 or less shifts to neutral); a committed Italy joins
+ * automatically; an Italy blamed for the inciting incident by the Crisis Table
+ * joins regardless.  A non-unified Italy is not affected.
  *
- * Together with GW #2 ("Shift your chit on the Alliance Track" — Italy was the
- * historical case) this makes Italy an Alliance Track chit of its own, like the
- * US chit of 25.2.  The position lives in `G.gw.italyAlliance` and this module
- * imports no other engine module, so both `greatWar.ts` (outbreak) and
- * `greatWarFlow.ts` (GW #2) can use it without an import cycle.
+ * With GW #2 this makes Italy an Alliance Track chit of its own, like the US chit
+ * of 25.2.  The position lives in `G.gw.italyAlliance` and this module imports no
+ * other engine module, so `greatWar.ts` (outbreak) and `greatWarFlow.ts` (GW #2) can
+ * both use it without a cycle.  Joining is left to the caller (`enterGwAlly`), which
+ * needs a `Ctx`; this module decides only *whether* and *on which side*.
  *
- * Joining is left to the caller (`enterGwAlly`), which needs a `Ctx`, the map
- * placement helpers and the entry log; this module only decides *whether* and
- * *on which side*.
- *
- * The same module owns Italy's own MPIT column (8.5/8.6/13.4.1): the typed
- * `G.italyMpit` counters, the neutral influence a player's refusal awards
- * Italy, and the end-phase alliance resolution that reads the column and
- * shifts the Italian chit.  That keeps the chart/column logic together without
- * pulling engine modules into the GW entry helpers.
+ * It also owns Italy's own MPIT column (8.5/8.6/13.4.1): the typed `G.italyMpit`
+ * counters, the neutral influence a refusal awards Italy, and the end-phase
+ * resolution that reads the column and shifts the chit.
  */
 import type {AllianceBox, ImperialElegyState, ItalyMpit} from "../types";
 
@@ -65,8 +54,8 @@ export const isCommittedBox = (box: AllianceBox): boolean => box.endsWith("Commi
 
 /**
  * 22.3.1: "If Italy and OT are allied, shift Italy into the neutral box and end
- * this procedure."  That is a jump the single-box 8.6 shift cannot express, so
- * the box is written directly (and `G.gw`'s copy, when the Great War is live).
+ * this procedure."  That jump cannot be expressed by the single-box 8.6 shift, so
+ * the box is written directly (and `G.gw`'s copy when the Great War is live).
  */
 export const setItalyAllianceBox = (G: ImperialElegyState, box: AllianceBox): AllianceBox => {
   if (G.gw) G.gw.italyAlliance = box;
@@ -75,10 +64,9 @@ export const setItalyAllianceBox = (G: ImperialElegyState, box: AllianceBox): Al
 };
 
 /**
- * Shift Italy one box toward `side`.  A neutral Italy only reaches that
- * alliance's *aligned* box, which is what makes GW #2's "4–6 roll" meaningful;
- * an Italy already in a box moves toward committed or back toward neutrality.
- * Returns the new box.
+ * Shift Italy one box toward `side`.  A neutral Italy only reaches that alliance's
+ * *aligned* box, which is what makes GW #2's "4–6 roll" meaningful.  Returns the
+ * new box.
  */
 export const shiftItalyToward = (G: ImperialElegyState, side: ItalySide): AllianceBox =>
   shiftItalyTowardDirection(G, side);
@@ -86,8 +74,7 @@ export const shiftItalyToward = (G: ImperialElegyState, side: ItalySide): Allian
 /**
  * Rule 8.6: shift Italy's chit one box toward `direction`.  "A player in an
  * alliance box whose roll means a shift towards the other alliance, will move
- * closer to neutrality first", so the neutral direction always steps toward
- * the centre of the track.
+ * closer to neutrality first", so the neutral direction steps toward the centre.
  */
 export const shiftItalyTowardDirection = (
   G: ImperialElegyState,
@@ -115,10 +102,9 @@ const counter = (value: unknown): number => {
 };
 
 /**
- * Rule 8.5: a unified Italy has its own MPIT column with three counters.  The
- * typed column is `G.italyMpit`; saves written before it existed kept the same
- * markers under the legacy `persistent.italy_mpit_*` string keys, which are
- * still read (and folded into the typed column on the next write).
+ * Rule 8.5: a unified Italy has its own MPIT column with three counters, held in
+ * `G.italyMpit`.  Saves written before it existed kept the same markers under the
+ * legacy `persistent.italy_mpit_*` keys, still read and folded in on the next write.
  */
 export const italyMpitOf = (G: ImperialElegyState): ItalyMpit => {
   if (G.italyMpit !== undefined) {
@@ -136,10 +122,9 @@ export const italyMpitOf = (G: ImperialElegyState): ItalyMpit => {
 };
 
 /**
- * Rule 13.4.1: "If Italy is attacked and a player refuses to join the war
- * Italy gains 10 neutral influence on the MPIT per player that refused to
- * join."  `track` is one of Italy's three counters; the only printed source is
- * the neutral one.  Returns the new column for the log/callers.
+ * Rule 13.4.1: "If Italy is attacked and a player refuses to join the war Italy
+ * gains 10 neutral influence on the MPIT per player that refused to join."
+ * `track` is one of Italy's three counters; the only printed source is neutral.
  */
 export const addItalyMpit = (
   G: ImperialElegyState,
@@ -177,10 +162,10 @@ export interface ItalyAllianceRoll {
 const italyOrder: readonly ItalyAllianceDirection[] = ["te", "ta", "neutral"];
 
 /**
- * Rule 8.6, Italy's half.  Italy rolls exactly like a player power — one
- * influence type shifts automatically, two or three roll one die per marker with
- * the influence as a DRM — except that "reroll the dice if the Italian result
- * produces a tie".  Returns null when Italy has no influence to resolve.
+ * Rule 8.6, Italy's half: Italy rolls exactly like a player power — one influence
+ * type shifts automatically, two or three roll one die per marker with the influence
+ * as a DRM — except that "reroll the dice if the Italian result produces a tie".
+ * Returns null when Italy has no influence to resolve.
  */
 export const rollItalyAllianceResolution = (
   G: ImperialElegyState,
@@ -202,9 +187,9 @@ export const rollItalyAllianceResolution = (
     };
   }
 
-  // 8.6: "a die is rolled for each marker" — only the markers with at least
-  // one influence are rolled (the printed example rolls two dice for a power
-  // with neutral + Triple Alliance influence).
+  // 8.6: "a die is rolled for each marker" — only the markers with at least one
+  // influence are rolled (the printed example rolls two dice for a power with
+  // neutral + Triple Alliance influence).
   const rollOnce = (): {te: number; ta: number; neutral: number} => ({
     te: present.includes("te") ? rollDie() + influence.te : 0,
     ta: present.includes("ta") ? rollDie() + influence.ta : 0,
@@ -281,11 +266,11 @@ export interface ItalyOutbreakPlan {
 }
 
 /**
- * 25.3, pure decision half.  `blamed` is true when the inciting incident is one
- * of the cards the Crisis Table blames Italy for (Assassination!, Powder Keg and
- * The Black Hand are the printed "*blame*" rows of the table; Morocco / 'Urabi
- * Revolt sits in a neighbouring cell, so it is accepted too).  A unified Italy
- * that stood in an aligned box and rolled low moves to neutral in the caller.
+ * 25.3, pure decision half.  `blamed` is true when the inciting incident is one of
+ * the cards the Crisis Table blames Italy for (Assassination!, Powder Keg and The
+ * Black Hand are the printed "*blame*" rows; Morocco / 'Urabi Revolt sits in a
+ * neighbouring cell, so it is accepted too).  A unified Italy in an aligned box that
+ * rolled low moves to neutral in the caller.
  */
 export const planItalyOutbreak = (
   G: ImperialElegyState,
@@ -306,11 +291,10 @@ export const planItalyOutbreak = (
 };
 
 /**
- * GW #2 for Italy: "If Italy is chosen roll a die, on a 4–6 Italy shifts into
- * the chosen alliance and joins the GW."  One play moves one box, so repeated
- * plays walk Italy neutral -> aligned -> committed; only a 4–6 at the end of
- * that road brings it into the war, and a committed box then joins
- * automatically (25.3).
+ * GW #2 for Italy: "If Italy is chosen roll a die, on a 4–6 Italy shifts into the
+ * chosen alliance and joins the GW."  One play moves one box, so repeated plays
+ * walk Italy neutral -> aligned -> committed; a committed box joins automatically
+ * (25.3).
  */
 export const italyGwCardEntryPlan = (G: ImperialElegyState, side: ItalySide, rolled: number): ItalyOutbreakPlan => {
   shiftItalyToward(G, side);

@@ -1,18 +1,9 @@
 /**
- * The zh_CN board must never print an English sentence the engine built.
- *
- * Two channels carry engine-owned English into the board:
- *
- *   1. a pending decision's `prompt`.  The board prints `promptZh` when the
- *      engine supplied one, else looks the prompt up in `PROMPT_ZH`, else
- *      prints the English.  A fixed prompt therefore has to be in that table.
- *   2. a decision's `reasons` list (and the refusal lines the log stores).
- *      `engineReasonText` translates them on the display side.
- *
- * Both tables are keyed by hand, so a new prompt or refusal can silently
- * reintroduce English.  This suite reads the engine sources and fails on any
- * fixed prompt that is in neither place and on any English refusal sentence
- * that `engineReasonText` leaves as it is.
+ * The zh_CN board must never print engine-built English: a pending decision's
+ * `prompt` resolves via `promptZh`, `PROMPT_ZH` or the English fallback, and a
+ * decision's `reasons`/log refusals via `engineReasonText`. Both tables are
+ * hand-keyed, so this suite parses the engine sources and fails on a fixed prompt
+ * missing from both and on an English refusal left untranslated.
  */
 import fs from "fs";
 import path from "path";
@@ -60,8 +51,7 @@ describe("engine-built English cannot reach the zh_CN board", () => {
         if (promptArg === undefined || !ts.isStringLiteral(promptArg)) return;
         const prompt = promptArg.text;
         fixed.push({file: path.basename(file), line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1, prompt});
-        // The seventh argument is `promptZh`; `undefined` means the board falls
-        // back to PROMPT_ZH.
+        // The seventh argument is `promptZh`; `undefined` falls back to PROMPT_ZH.
         const hasZh = node.arguments.length >= 7 && !undefinedLike(node.arguments[6]);
         if (hasZh) return;
         if (PROMPT_ZH[prompt] === undefined) {

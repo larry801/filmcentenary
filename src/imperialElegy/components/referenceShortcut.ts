@@ -1,14 +1,8 @@
 /**
- * `?` opens the rules reference.
+ * `?` opens the rules reference (`MINIMAL_UI.md` §6, `UI_CHECKLIST.md`).
  *
- * `MINIMAL_UI.md` §6 and `UI_CHECKLIST.md` already document the shortcut ("?
- * opens the reference", next to Enter and Esc), but the board never listened
- * for it: only Esc and Enter had handlers.  A reader who learned the shortcut
- * from the docs pressed it and nothing happened.
- *
- * The test is a pure predicate so the key matrix (layout shift, a form control,
- * an IME composition, an event another surface already handled) is testable in
- * the Node test environment, where no DOM keyboard event exists.
+ * The predicate is pure so the key matrix (layout shift, form control, IME
+ * composition, already-handled event) is testable without a DOM.
  */
 
 /** The subset of `KeyboardEvent` the shortcut reads. */
@@ -32,12 +26,11 @@ export const isFormControlTarget = (target: EventTarget | null | undefined): boo
 };
 
 /**
- * A bare `?` (Shift+/ on most layouts) that the board should act on.
+ * A bare `?` (Shift+/ on most layouts) the board should act on.
  *
- * `fromFormControl` is passed in by the caller because the DOM target is not
- * available in every environment this predicate is tested from.  An IME
- * composition must never be read as a shortcut (keyCode 229 is the historical
- * composition sentinel some browsers still send).
+ * `fromFormControl` is passed by the caller because the DOM target is not
+ * available everywhere the predicate is tested; keyCode 229 is the IME
+ * composition sentinel some browsers still send.
  */
 export const isReferenceShortcut = (
   event: ReferenceKeyEvent,

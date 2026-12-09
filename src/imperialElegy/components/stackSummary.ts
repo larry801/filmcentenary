@@ -1,11 +1,7 @@
 /**
- * Stack summary for the map's unit tokens (pure, no React).
- *
- * A space holds a stack of unit ids; the map draws the top few as printed-style
- * counters and a `+N` marker for the rest.  `stackSummary` turns that stack into
- * a stable, ordered list of (power, kind, reduced) groups so the same stack
- * always paints in the same order and identical counters collapse into one
- * entry with a count.
+ * Stack summary for the map's unit tokens (pure, no React): a stable, ordered list of (power,
+ * kind, reduced) groups, so a stack always paints in the same order and identical counters
+ * collapse into one entry with a count. The map draws the top few plus a `+N` marker.
  */
 import type {Power, SpaceId, Unit, UnitKind} from "../types";
 import {type OttomanArmyFlavor, ottomanArmyVariantOf} from "../engine/ottomanArmy";
@@ -30,9 +26,8 @@ export interface StackEntry {
 export type TokenShape = "army" | "elite" | "ef" | "ship" | "fort";
 
 /**
- * Fixed kind order.  The rulebook's counter family order, largest to smallest,
- * then the navy; a kind not listed here sorts last so a new counter type never
- * jumps ahead of the printed ones.
+ * Fixed kind order: the rulebook's counter family order then the navy; an unlisted kind sorts
+ * last so a new counter never jumps printed ones.
  */
 const KIND_ORDER: UnitKind[] = [
   "army",
@@ -65,14 +60,9 @@ const ottomanRank = (variant: OttomanArmyFlavor | undefined): number =>
   variant === undefined ? -1 : OTTOMAN_VARIANT_ORDER.indexOf(variant);
 
 /**
- * The shape `UnitToken` draws for a kind.
- *
- * `reserveArmy` is still a square (it prints an "R" inside, the token decides
- * that), `squadron`/`dreadnought` share the ship hull.  Every other kind
- * (colonial EF, zouave, the minor-power armies) draws as an army square rather
- * than inventing a shape it does not have.  A fort is space terrain, not a
- * unit, so it never reaches this function; `fort` stays in `TokenShape` for the
- * map's own hexagon.
+ * The shape `UnitToken` draws: `reserveArmy` is a square printing "R", squadrons and
+ * dreadnoughts share the ship hull, every other kind draws as an army square. `fort` stays in
+ * `TokenShape` for the map's hexagon.
  */
 export const tokenKindOf = (kind: UnitKind): TokenShape => {
   switch (kind) {
@@ -85,22 +75,16 @@ export const tokenKindOf = (kind: UnitKind): TokenShape => {
 };
 
 /**
- * True for the counters that only ever have a single step.
- *
- * Exported because the hover card (`spaceFacts.ts`) lists the minor powers'
- * counters too, which `stackSummary` leaves out, and "reduced" must mean the
- * same thing in both places: an EC with one step is full, not reduced.
+ * True for single-step counters; exported because the hover card (`spaceFacts.ts`) also lists
+ * minor counters and "reduced" must mean the same thing there.
  */
 export const isOneStep = (kind: UnitKind): boolean =>
   kind === "eliteCorps" || kind === "expeditionary";
 
 /**
- * Group the land and naval units standing on `space` by (power, kind, reduced).
- *
- * Order: `POWER_KEYS` order, then the fixed kind order, then full counters
- * before reduced ones.  Nothing is capped — the map decides how many of the
- * entries it shows.  Units of a minor power, a rebel or the US/Italian
- * counters have no token colour, so they are left to the space overlay.
+ * Group the units on `space` by (power, kind, reduced) in `POWER_KEYS`, kind, variant and
+ * full-before-reduced order; nothing is capped — the map decides. Minor, rebel and US/Italian
+ * counters have no token colour, so the space overlay shows them.
  */
 export const stackSummary = (units: Unit[], space: SpaceId): StackEntry[] => {
   const groups = new Map<string, StackEntry>();

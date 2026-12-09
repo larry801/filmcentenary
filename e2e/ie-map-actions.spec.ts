@@ -1,28 +1,18 @@
 import {expect, test, type Page} from "@playwright/test";
 
 /**
- * The map's own action entry.
- *
- * A space can be acted on without opening the Orders drawer: right-click it on
- * a desktop, long-press it with a finger, or press the space card's Actions
- * button.  The popover is titled with its own space.
- *
- * This spec only proves the entry and the close paths — the rows themselves are
- * covered by `spaceActionModel.test.ts`, which drives the same `spaceActions`
- * and compares them with the drawer's.  Driving six seats through prep and
- * diplomacy just to watch a CP counter tick would trade minutes of CI for a
- * fact those unit tests already pin.
+ * The map's own action entry: right-click, long-press, or the space card's Actions
+ * button, with the popover titled by its own space.  The rows are
+ * `spaceActionModel.test.ts`'s job; this spec proves the entry and the close paths.
  */
 const popover = (page: Page) => page.getByTestId("ie-space-actions-popover");
 const popoverTitle = (page: Page) => page.getByTestId("ie-space-actions-title");
 const cardTitle = (page: Page) => page.locator('[data-testid="ie-space-card"] .ie-space-card-title');
 
 /**
- * The centre of a space's printed marker, in client pixels.
- *
- * The marker group also holds nameplates and counters, so its own bounding box
- * is not the marker; the first shape inside it is.  The board mounts its map
- * after its first measurement, hence the poll rather than a bare read.
+ * The centre of a space's printed marker, in client pixels: the group also holds
+ * nameplates and counters, so the first shape inside it is the marker.  The map
+ * mounts after the board's first measurement, hence the poll.
  */
 const markerPoint = async (page: Page, id: string): Promise<{x: number; y: number}> => {
     await expect(page.getByTestId("ie-map").filter({visible: true}).first()).toBeVisible();
@@ -43,11 +33,9 @@ const markerPoint = async (page: Page, id: string): Promise<{x: number; y: numbe
 };
 
 /**
- * Click Berlin until the card names it.
- *
- * The panel frames the map after its first measurement, so a marker read a
- * moment earlier can move out from under the click.  Re-reading the point and
- * retrying is the honest wait; a single click flaked one run in three.
+ * Click Berlin until the card names it: the panel re-frames the map after
+ * measuring, so a marker read a moment earlier can move from under the click
+ * (a single click flaked one run in three).
  */
 const selectBerlin = async (page: Page) => {
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -82,15 +70,14 @@ test("right-clicking a space opens its actions and Escape closes them", async ({
     // The title names the space the popover is about, never the card beneath.
     await expect(popoverTitle(page)).toHaveText(/柏林|Berlin/);
 
-    // Escape belongs to the popover: it closes it and leaves the board alone.
+    // Escape belongs to the popover, and leaves the board alone.
     await page.keyboard.press("Escape");
     await expect(popover(page)).toHaveCount(0);
 });
 
 test("an outside press closes the popover", async ({page}) => {
     await page.goto("/localIE");
-    // A right-click opens the card but deliberately does not select, so select
-    // first — the space card only carries a title for a selected space.
+    // A right-click opens the card without selecting, so select first for a title.
     await selectBerlin(page);
     await openBerlinPopover(page);
 
@@ -108,22 +95,17 @@ test("the space card's Actions button opens the same popover", async ({page}) =>
     await button.click();
     await expect(popover(page)).toBeVisible();
     await expect(popoverTitle(page)).toHaveText(/柏林|Berlin/);
-    // The docked card is addressed by its own close button.
     await page.getByTestId("ie-space-actions-close").click();
     await expect(popover(page)).toHaveCount(0);
 });
 
 /**
- * The hover card.
- *
- * Reported as "地块tooltip 内容太少 只显示有几个单位": hovering a space used
- * to say who it was and nothing else, and only a stack of more than three
- * counters opened a card at all.  The card now names the space, its control and
- * key class, and lists its counters, and a touch reader can open it for the
- * selected space with the map's "i" button.
+ * The hover card: reported as "地块tooltip 内容太少 只显示有几个单位" — it used to say
+ * who the space was, and only a stack of more than three counters opened a card.
+ * It now names the space, its control and key class, lists its counters, and the
+ * map's "i" button opens it for the selected space.
  */
-// The card is addressed by the space it describes (`ie-stack-popover-<id>`),
-// so one at a time is on the board and a stale one cannot answer a selector.
+// Addressed by the space it describes (`ie-stack-popover-<id>`), so no stale card answers.
 const tooltip = (page: Page) => page.locator('.ie-stack-popover[data-kind="space"]');
 
 /** Hover Berlin until the card names it (the panel re-frames after measuring). */
@@ -145,16 +127,13 @@ test("hovering a space opens a card with its control, key type and units", async
     await page.goto("/localIE");
     await hoverBerlin(page);
 
-    // The card is the space's record, not a counter of counters: the control
-    // line and the unit section are both there, and the units section names
-    // the space rather than only a number.
+    // The card is the space's record, not a count of counters.
     await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-control$/)).toBeVisible();
     await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-units$/)).toContainText(/单位|Units/);
     await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-type$/)).toContainText(/首都|Capital/);
     // A spectating-free hotseat always knows the seat, so the supply line shows.
     await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-supply$/)).toBeVisible();
 
-    // Moving the pointer off the board closes it.
     await page.mouse.move(4, 4);
     await expect(tooltip(page)).toHaveCount(0);
 });
@@ -183,16 +162,13 @@ test.describe("on a phone", () => {
         await page.goto("/localIE");
         await selectBerlin(page);
 
-        // The dock owns the Orders entry on a phone; the map-first Actions
-        // button is what stays on the card.
+        // The dock owns Orders on a phone; the map-first Actions button stays on the card.
         const button = page.getByTestId("ie-open-actions");
         await expect(button).toBeVisible();
         const box = await button.boundingBox();
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 
-        // A touch long-press reaches the map as a pointerdown and, in a real
-        // browser, a synthesised contextmenu.  Dispatch the latter at the
-        // marker: it is the event the map's handler listens for.
+        // A touch long-press arrives as a `contextmenu`; dispatch it at the marker.
         const berlin = await markerPoint(page, "berlin");
         await page.evaluate(({x, y}) => {
             const svg = document.querySelector('[data-testid="ie-map"]');
@@ -207,8 +183,7 @@ test.describe("on a phone", () => {
         await expect(popover(page)).toBeVisible();
         await expect(popoverTitle(page)).toHaveText(/柏林|Berlin/);
 
-        // It fits the viewport: the stage clips and the card scrolls rather than
-        // running off the screen.
+        // It fits the viewport: the stage clips and the card scrolls.
         const card = await popover(page).boundingBox();
         expect(card).not.toBeNull();
         expect(card!.x).toBeGreaterThanOrEqual(0);
@@ -217,12 +192,10 @@ test.describe("on a phone", () => {
     });
 
     /**
-     * The drawer's gutter is desktop geometry, and it used to leak onto the
-     * phone: `panelOpen` is set by a decision or a battle and never cleared, so
-     * `data-orders-open` was true on a 390 px screen and `padding-right: 358px`
-     * on the footer wrapped the legend one glyph per line and squeezed the map
-     * stage to zero height.  Select a space on a wide viewport first (that is
-     * what opens the drawer, and only off a phone), then narrow to a handset.
+     * The drawer's gutter is desktop geometry and used to leak onto the phone: a
+     * decision or battle sets `panelOpen`, so `data-orders-open` was true at 390 px
+     * and the footer's 358 px padding wrapped the legend one glyph per line and
+     * squeezed the stage to zero.  Hence: open the drawer at 1440 px first.
      */
     test("a drawer opened at desktop width leaves the map its height on a phone", async ({page}) => {
         await page.setViewportSize({width: 1440, height: 900});
@@ -244,17 +217,10 @@ test.describe("on a phone", () => {
 });
 
 /**
- * The map's framing bar is three controls and a menu.
- *
- * It used to print eleven chips over the top-left of the map; the presentation,
- * the atlas sheets, the theatre list and the printed-board link moved into the
- * 视图 popover.  The bar itself is the part that must not overflow, at either
- * width, and the full-screen mode is entered from it and from the strip.
- */
-/**
- * The framing bar's own children, its overflow, and how far the last one
- * reaches — the row is absolutely positioned, so "fits" means its right edge,
- * not a scroll width that a chip's 2 px hit-area pseudo-element also counts.
+ * The map's framing bar: three controls and a menu, down from eleven chips (the
+ * presentation, atlas sheets, theatre list and printed-board link moved into the
+ * 视图 popover).  `barControls` reads the bar's children and last right edge — the
+ * row is absolutely positioned, so "fits" means that edge, not the scroll width.
  */
 const barControls = async (page: Page) => page.evaluate(() => {
     const bar = document.querySelector('[data-testid="ie-map-views"]');
@@ -279,7 +245,6 @@ test.describe("the map's framing menu", () => {
         expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen"]);
         expect(bar!.lastRight).toBeLessThanOrEqual(bar!.stageRight!);
 
-        // Closed (and hidden) until asked for, then every old control is there.
         const panel = page.getByTestId("ie-map-menu-panel");
         await expect(panel).toBeHidden();
         await page.getByTestId("ie-map-menu").click();
@@ -292,7 +257,6 @@ test.describe("the map's framing menu", () => {
             await expect(page.getByTestId(id)).toBeAttached();
         }
 
-        // A choice re-frames the map and closes the menu.
         await page.getByTestId("ie-map-section-africa").click();
         await expect(panel).toBeHidden();
     });
@@ -325,7 +289,6 @@ test.describe("the map's framing menu", () => {
         await expect(page.getByTestId("ie-map-hud")).toBeVisible();
         await expect(page.getByTestId("ie-map-hud-cp")).toBeVisible();
 
-        // The map took the viewport: the board is the window's height.
         const board = await page.locator(".ie-board").boundingBox();
         const viewport = page.viewportSize()!;
         expect(board!.height).toBeGreaterThan(viewport.height - 4);
@@ -348,10 +311,9 @@ test.describe("the map's framing menu", () => {
     });
 
     test.describe("on a short laptop screen", () => {
-        // 1000x690 is a 13" laptop at 125 % scaling: under the board's
-        // `max-height: 699px` breakpoint, which lays the chrome layout out as a
-        // scrolling `display: block`.  The full-screen mode must still own the
-        // whole viewport, not the upper half of it.
+        // 1000x690 is a 13" laptop at 125 % scaling, under the board's
+        // `max-height: 699px` breakpoint (chrome is a scrolling block).  Full screen
+        // must own the whole viewport, not its upper half.
         test.use({viewport: {width: 1000, height: 690}});
 
         test("the map fills the height, with no empty half below it", async ({page}) => {
@@ -367,8 +329,7 @@ test.describe("the map's framing menu", () => {
             // The board does not scroll: everything was laid out where it is.
             expect(await page.evaluate(() => document.documentElement.scrollHeight))
                 .toBeLessThanOrEqual(690);
-            // And the map itself reaches the bottom edge (the legend is the one
-            // strip under it), rather than stopping halfway down.
+            // And the map reaches the bottom edge, with only the legend strip below.
             expect(stage.y + stage.height).toBeGreaterThan(690 - 60);
         });
     });
@@ -385,9 +346,8 @@ test.describe("the map's framing menu", () => {
     test("the HUD's Hand button opens the tray as a sheet over the map", async ({page}) => {
         await page.goto("/localIE");
         await page.getByTestId("ie-map-fullscreen").click();
-        // The tray is the table's second row and the mode collapses the table to
-        // the map, so the row is gone: without the HUD button the hand had no
-        // route at all ("帝国挽歌全屏模式找不到手牌面板").
+        // The mode collapses the table to the map, so the tray's row is gone: without
+        // this HUD button the hand had no route ("帝国挽歌全屏模式找不到手牌面板").
         const tray = page.getByTestId("ie-hand-tray");
         await expect(tray).toBeHidden();
         const button = page.getByTestId("ie-map-hud-hand");
@@ -397,8 +357,7 @@ test.describe("the map's framing menu", () => {
         await expect(tray).toHaveAttribute("data-open", "true");
         await expect(button).toHaveAttribute("aria-expanded", "true");
 
-        // The sheet floats over the map, clear of the HUD that opened it and
-        // clear of the viewport's bottom edge (so its own controls are usable).
+        // The sheet floats over the map, clear of the HUD and the viewport's bottom edge.
         const sheet = (await tray.boundingBox())!;
         const hud = (await page.getByTestId("ie-map-hud").boundingBox())!;
         expect(sheet.y + sheet.height).toBeLessThanOrEqual(hud.y + 1);
@@ -415,8 +374,7 @@ test.describe("the map's framing menu", () => {
         await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
         await expect(button).toHaveAttribute("aria-expanded", "false");
 
-        // The sheet owns `Esc` first, like the Orders drawer: the first press
-        // folds it and the mode survives, the second leaves the mode.
+        // The sheet owns `Esc` first, like the Orders drawer: fold, then leave the mode.
         await button.click();
         await expect(tray).toBeVisible();
         await page.keyboard.press("Escape");
@@ -432,16 +390,13 @@ test.describe("the framing menu and full screen on a phone", () => {
 
     test("three controls fit the row and the menu opens as a sheet", async ({page}) => {
         await page.goto("/localIE");
-        // The board mounts its map after its first measurement, so wait for the
-        // bar before reading it (the desktop case does the same).
+        // The board mounts its map after its first measurement; wait for the bar.
         await expect(page.getByTestId("ie-map-views")).toBeVisible();
         const bar = await barControls(page);
         expect(bar).not.toBeNull();
         expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen"]);
-        // The row must not run past the map at 390 px, which is what the old
-        // chip row relied on `display: none` to achieve.  (The bar's own scroll
-        // width is one to two pixels over its box: each chip's hit area is a
-        // pseudo-element inset by -2 px, so it is measured, not clipped.)
+        // The row must not run past the map at 390 px, which the old chip row got
+        // from `display: none`; the 1-2 px scroll overshoot is hit-area insets.
         expect(bar!.lastRight).toBeLessThanOrEqual(bar!.stageRight!);
         expect(bar!.scrollWidth).toBeLessThanOrEqual(bar!.clientWidth + 4);
 
@@ -450,8 +405,7 @@ test.describe("the framing menu and full screen on a phone", () => {
         await expect(panel).toBeVisible();
         const box = (await panel.boundingBox())!;
         expect(box.width).toBeGreaterThan(390 * 0.8);
-        // The three sheets are real rows here, not hidden and buried in the
-        // theatre select.
+        // The three sheets are real rows here, not hidden in the theatre select.
         for (const id of ["ie-map-section-europeAmerica", "ie-map-section-asia", "ie-map-section-africa"]) {
             await expect(page.getByTestId(id)).toBeVisible();
         }
@@ -478,9 +432,7 @@ test.describe("the framing menu and full screen on a phone", () => {
         await expect(dock).toHaveAttribute("data-open", "true");
         await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
 
-        // Fold the sheet away again before reaching for the HUD: the open sheet
-        // covers it (the dock sits above the HUD's z-index, so its own controls
-        // win the press), which is the layering the mode intends.
+        // Fold the sheet first: the dock sits above the HUD's z-index and would take the press.
         await page.getByTestId("ie-mobile-toggle").click();
         await expect(dock).toHaveAttribute("data-open", "false");
         await page.getByTestId("ie-map-fullscreen-exit").click();

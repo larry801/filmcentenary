@@ -1,16 +1,10 @@
 /**
  * Card-effect combination sweep.
  *
- * The existing `src/imperialElegy/fuzz.test.ts` plays each action card once on
- * a fresh state.  That cannot catch an effect that only misbehaves when some
- * earlier card has already changed the board: overlapping stability/industry
- * order, a marker that must be consumed once, a card that removes another
- * card, two `targetPower` prompts in a row, and so on.
- *
- * This sweep plays every ordered pair (A, B) on one state — A resolved
- * completely, then B — and re-checks the structural invariants after each step.
- * Ordered (not unordered) because resolution order is what these effects are
- * sensitive to.
+ * `src/imperialElegy/fuzz.test.ts` plays each action card once on a fresh state,
+ * which misses effects that only misbehave after an earlier card changed the board.
+ * This plays every ordered pair (A, B) on one state, re-checking the invariants
+ * after each step, because resolution order is what matters.
  */
 import {ImperialElegyState, POWERS, Power} from "../../src/imperialElegy/types";
 import {setupImperialElegy} from "../../src/imperialElegy/engine/setup";
@@ -27,10 +21,8 @@ const runPair = (first: string, second: string, power: Power): {failure: string 
   const G = setupImperialElegy(makeCtx(String(POWERS.indexOf(power))));
   const beforeFirst = G.powers[power].hand.slice();
 
-  // Some cards are printed "Playable if …" (A031 needs an Afghanistan marker,
-  // A049 an Austrian-aligned Bavaria).  On a fresh board those are correctly
-  // refused; asking the engine first keeps the sweep about effect interaction
-  // rather than about playability gates.
+  // Some cards are printed "Playable if …" (A031 needs an Afghanistan marker),
+  // so ask the engine first and keep the sweep about effect interaction.
   const playable = eventPlayability(G, power, first as never);
   if (!playable.ok) return {failure: null, refused: false};
 
@@ -42,8 +34,7 @@ const runPair = (first: string, second: string, power: Power): {failure: string 
   const afterFirst = checkInvariants(G);
   if (afterFirst.length > 0) return {failure: `A=${first}: invariant ${afterFirst[0]}`, refused: false};
 
-  // A card may have been removed from the game or the power eliminated; only
-  // continue when the power can still act.
+
   if (G.powers[power].eliminated) return {failure: null, refused: false};
   const stepTwo = playAndSettle(G, power, second);
   if (stepTwo.refused) return {failure: null, refused: true};

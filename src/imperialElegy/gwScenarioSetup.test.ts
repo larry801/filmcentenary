@@ -1,24 +1,10 @@
 /**
- * Great-War scenario setup regression coverage.
- *
- * These tests pin the fixes for the printed scenario pages (`IE_playbook.pdf`
- * pp. 7-10) and the map facts they depend on:
- *
- *  - Hanover's North Sea anchor makes it a port (`3.2.7`), which the historical
- *    setup needs: "Hanover: 3 dreadnoughts, 1 squadron".
- *  - The historical setup's Alsace-Lorraine is German ("Alsace Lorraine: 1 army,
- *    level 2 fort"), so the space carries the GE control marker.
- *  - The alternate GWs' printed setup procedure: step 2 build points are
- *    actually offered, step 3 takes the printed uncontrolled keys, step 4 sets
- *    manpower from the final control markers, step 5 places every printed
- *    counter legally (ports, port capacity, two armies per space, two naval
- *    units per submap).
- *  - The printed minor alliances (AU-Papal States, AU-Poland) and Poland's
- *    reserve army holding box (`22.5(1)`).
- *  - 25.7's alternate-GW initiative order (GE neutral ⇒ the UK's alliance
- *    first), Italy's "unified" status, the tutorial's already-spent Rapid
- *    Deployment, and the alternate victory rule ("the team that wins the GW
- *    wins the game, all other players lose").
+ * Great-War scenario setup: the printed scenario pages (`IE_playbook.pdf` pp. 7-10)
+ * and the map facts they depend on — Hanover's North Sea anchor making it a port
+ * (3.2.7), the German Alsace-Lorraine, the alternate GWs' five-step setup (build
+ * points, uncontrolled keys, manpower, legal placement), the printed alliances and
+ * Poland's reserve box (22.5(1)), 25.7's initiative order, and 31.0 replaced by
+ * "the team that wins the GW wins the game, all other players lose".
  */
 
 import type {Ctx} from "boardgame.io";
@@ -59,10 +45,6 @@ const navalUnits = (G: ImperialElegyState) =>
 const armies = (G: ImperialElegyState) =>
   Object.values(G.units).filter((unit) => unit.kind === "army" || unit.kind === "minorArmy" || unit.kind === "italianArmy" || unit.kind === "usArmy");
 
-// ---------------------------------------------------------------------------
-// Map: Hanover's printed anchor
-// ---------------------------------------------------------------------------
-
 test("Hanover is a North Sea port (the GW tutorial places the German fleet there)", () => {
   expect(SPACES.hanover.ports).toEqual(["north-atlantic"]);
   expect(portBoxes("hanover")).toEqual(["north-atlantic"]);
@@ -91,13 +73,8 @@ test("the historical setup's Alsace-Lorraine is German", () => {
   expect(G.spaces["alsace-lorraine"].fort).toMatchObject({power: "GE", level: 2});
 });
 
-// ---------------------------------------------------------------------------
-// Historical GW tutorial: printed status flags
-// ---------------------------------------------------------------------------
-
 test("the GW tutorial's Rapid Deployment is already accounted for by the setup", () => {
-  // Playbook p. 7: "The setup takes into account … the UK Rapid Deployment
-  // national characteristic", so the grant exists but is not a second free move.
+  // Playbook p. 7: the setup already accounts for the UK Rapid Deployment.
   const G = setup("gwTutorial");
   expect(G.powers.UK.rapidDeployment).toMatchObject({scope: "gw", spent: true});
 });
@@ -112,28 +89,18 @@ test("a scenario that prints 'Italy: Unified' marks Italy unified at runtime", (
   expect(setup("altGw1").persistent.italyUnified).toBeUndefined();
 });
 
-// ---------------------------------------------------------------------------
-// Alternate GW 25.7 initiative order
-// ---------------------------------------------------------------------------
-
 test("alternate-GW order: GE's alliance first, or the UK's when GE is neutral", () => {
-  // Alt GW 1: GE is in the Triple Entente, so the TE leads.
   expect(setup("altGw1").gw?.order).toEqual(["GE", "UK", "FR", "AU", "OT", "RU"]);
-  // Alt GW 2: GE is in the Triple Alliance, so the TA leads.
   expect(setup("altGw2").gw?.order).toEqual(["RU", "FR", "GE", "AU"]);
-  // Alt GW 3: GE is neutral, so 25.7 gives the UK's alliance the first impulse.
+  // GE in the TE leads; in the TA the TA leads; neutral, 25.7 gives the UK's
+  // alliance the first impulse.
   expect(setup("altGw3").gw?.order).toEqual(["UK", "FR", "OT", "RU"]);
   // All four alternate/GW setups are 2v2 or 3v3, so no bonus chit is printed.
   for (const id of ["altGw1", "altGw2", "altGw3"] as const) expect(setup(id).gw?.bonusImpulseSide ?? null).toBeNull();
 });
 
-// ---------------------------------------------------------------------------
-// Alternate GW step 2: the build-point decisions
-// ---------------------------------------------------------------------------
-
 test("alternate-GW build points are offered as setup decisions and start the GW planning", () => {
   const G = setup("altGw2");
-  // The ledger is seeded and the first decision is already open.
   expect(G.buildPoints?.remaining).toEqual({GE: 7, UK: 5, FR: 6, AU: 6, RU: 6, OT: 6});
   expect(G.flags.gwSetupPending).toBe(true);
   expect(G.pending?.kind).toBe("gwBuildPoint");
@@ -142,7 +109,6 @@ test("alternate-GW build points are offered as setup decisions and start the GW 
     while (state.pending !== null && guard < 64) {
       guard += 1;
       const pending: PendingDecision = state.pending;
-      // Every point into industry keeps the accounting obvious.
       expect(resolvePending(state, seatCtx(pending.power), "industry")).toBeUndefined();
     }
   };
@@ -150,7 +116,6 @@ test("alternate-GW build points are offered as setup decisions and start the GW 
   spendAll(G);
   expect(G.buildPoints?.remaining).toEqual({GE: 0, UK: 0, FR: 0, AU: 0, RU: 0, OT: 0});
   expect(G.flags.gwSetupPending).toBeUndefined();
-  // Every grant was actually applied: 7/5/6/6/6/6 industry points.
   const printed = SCENARIOS.altGw2.special.altGw!.buildPoints!;
   for (const power of POWERS) {
     expect(G.powers[power].industry).toBe(industryBefore[power] + (printed[power] ?? 0));
@@ -165,28 +130,21 @@ test("the build-point opener only offers points that are still unspent", () => {
   expect(openGwBuildPointDecision(G)).toBe(false);
 });
 
-// ---------------------------------------------------------------------------
-// Alternate GW steps 3-4: uncontrolled keys and manpower
-// ---------------------------------------------------------------------------
-
 test("alternate-GW setup takes its printed uncontrolled keys and derives manpower", () => {
   for (const id of ["altGw1", "altGw2", "altGw3"] as const) {
     const G = setup(id);
     const def = SCENARIOS[id];
     const claimed = G.log.filter((entry) => entry.key === "gwSetupControl");
     expect(claimed.length).toBeGreaterThan(0);
-    // Every claimed space now carries that power's control marker.
     for (const entry of claimed) {
       expect(G.spaces[String(entry.args?.space)].control).toBe(entry.power);
     }
-    // No power claims more than its printed total.
     const printedTotal = Object.values(def.special.altGw!.uncontrolledKeys).reduce(
       (total, counts) => total + (counts?.africa ?? 0) + (counts?.asia ?? 0),
       0,
     );
     expect(claimed.length).toBeLessThanOrEqual(printedTotal);
-    // Step 4: the track state already reflects the final board, so a fresh
-    // recomputation changes nothing (manpower, territorial and colonial keys).
+    // Step 4: the tracks already reflect the final board; recomputing is a no-op.
     const clone = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
     recomputeTracks(clone);
     for (const power of POWERS) {
@@ -197,10 +155,6 @@ test("alternate-GW setup takes its printed uncontrolled keys and derives manpowe
   }
 });
 
-// ---------------------------------------------------------------------------
-// Alternate GW step 5: legal unit placement
-// ---------------------------------------------------------------------------
-
 test.each(["altGw2", "altGw3"])("%s places Italy's printed inventory in Italy, not in uncontrolled spaces", (id) => {
   const G = setup(id);
   const italian = Object.values(G.units).filter((unit) => unit.owner === "IT");
@@ -208,8 +162,7 @@ test.each(["altGw2", "altGw3"])("%s places Italy's printed inventory in Italy, n
   const deployable = new Set(["rome", "piedmont", "lombardy", "tuscany", "naples"]);
   for (const unit of italian) {
     if (unit.space === null || unit.space === undefined) continue;
-    // Italy's own spaces and its printed holdings (scenario 2 also prints
-    // Tripoli/Benghazi/Cyprus; those are not unit spaces).
+    // Scenario 2's Tripoli/Benghazi/Cyprus holdings are not unit spaces.
     expect(deployable.has(unit.space)).toBe(true);
   }
   // 22.4: the fleet sits in Naples/Piedmont, never in an ocean box.
@@ -221,8 +174,7 @@ test.each(["altGw2", "altGw3"])("%s places Italy's printed inventory in Italy, n
 
 test.each(["altGw1", "altGw2", "altGw3"] as const)("%s places every printed counter in a legal position", (id) => {
   const G = setup(id);
-  // Naval units are in ports, no port exceeds its printed capacity, and no
-  // player has more than the printed two naval units on a non-main submap.
+  // Naval units in ports, no port over capacity, at most two per non-main submap.
   const perPort: Record<string, number> = {};
   for (const unit of navalUnits(G)) {
     if (unit.space === null || unit.space === undefined) continue;
@@ -233,8 +185,7 @@ test.each(["altGw1", "altGw2", "altGw3"] as const)("%s places every printed coun
     if (SPACES[space]?.type === "navalBox") continue;
     expect(count).toBeLessThanOrEqual(PORT_NAVAL_LIMIT);
   }
-  // Land stacking: no space is above its normal stacking limit, and no space
-  // has more than the printed two setup armies of one power.
+  // Land stacking: the normal limit, and at most two setup armies of one power.
   for (const [space, state] of Object.entries(G.spaces)) {
     if (SPACES[space]?.type === "navalBox") continue;
     const land = state.units.map((unitId) => G.units[unitId]).filter((unit) => unit !== undefined && !unit.naval);
@@ -244,7 +195,6 @@ test.each(["altGw1", "altGw2", "altGw3"] as const)("%s places every printed coun
       expect(ownArmies.length).toBeLessThanOrEqual(2);
     }
   }
-  // Italy's unification spaces are not overstacked when its inventory is placed.
   if (id !== "altGw1") {
     const rome = G.spaces.rome.units.map((unitId) => G.units[unitId]).filter((unit) => unit?.owner === "IT" && unit.kind === "italianArmy");
     expect(rome.length).toBeLessThanOrEqual(2);
@@ -270,10 +220,6 @@ test("no printed alternate-GW counter is dropped", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// Printed alliances, Poland and the starting war
-// ---------------------------------------------------------------------------
-
 test("alternate GW 1 gives AU the printed Papal States alliance", () => {
   const G = setup("altGw1");
   expect(G.spaces.rome.ally).toBe("AU");
@@ -293,10 +239,6 @@ test("alternate GW 2 records independent Poland, allied to AU and at war with RU
   expect(unit).toMatchObject({owner: "Poland", kind: "reserveArmy", steps: 1});
 });
 
-// ---------------------------------------------------------------------------
-// Victory: the alternate scenarios' own rule
-// ---------------------------------------------------------------------------
-
 test("only the alternate GW pages replace 31.0's neutral-VP comparison", () => {
   expect(altGwVictoryOnly(setup("altGw1"))).toBe(true);
   expect(altGwVictoryOnly(setup("altGw2"))).toBe(true);
@@ -308,10 +250,9 @@ test("only the alternate GW pages replace 31.0's neutral-VP comparison", () => {
 test("an alternate GW's alliance victory is not stolen by a neutral player", () => {
   // Alternate GW 3: TE = FR/RU, TA = UK/OT, neutral = GE/AU.
   const G = setup("altGw3");
-  // Reduce the Triple Alliance to one living power so the war is decided.
   G.powers.OT.eliminated = true;
-  // A neutral with a huge VP total must not take the game: the printed rule is
-  // "the team that wins the GW wins the game, all other players lose".
+  // A neutral with huge VP must not win: 31.0 becomes "the team that wins the GW
+  // wins the game, all other players lose".
   G.powers.GE.vp = 999;
   endGreatWar(G, ctxOf(), "onePower");
   expect(G.gw?.victor).toBe("te");
@@ -325,26 +266,19 @@ test("every GW scenario still opens inside the Great War", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// The opening history lines name the scenario that is actually being played
-// ---------------------------------------------------------------------------
-
 test("a Great-War scenario does not claim the 1850 campaign has begun", () => {
   for (const id of ["gwTutorial", "altGw1", "altGw2", "altGw3"] as const) {
     const G = setup(id);
     expect(G.log.some((entry) => entry.key === "campaignStarted")).toBe(false);
-    // Its own start is already on the ledger (playbook p. 7).
     expect(G.log.some((entry) => entry.key === "greatWarOutbreak")).toBe(true);
   }
-  // The campaign itself still opens with the 1850 line.
   expect(setup("campaign").log.some((entry) => entry.key === "campaignStarted")).toBe(true);
 });
 
 test("the planning step is written to the log once per GW turn", () => {
   const G = setup("gwTutorial");
   const turn = G.gw?.turn ?? 0;
-  // `prepBegin` and the planning phase hook both call beginGwTurn on a fresh
-  // match; the history must not show the same planning step twice.
+  // Both `prepBegin` and the planning hook call beginGwTurn; log it once.
   beginGwTurn(G, ctxOf());
   beginGwTurn(G, ctxOf());
   const planning = G.log.filter((entry) => entry.key === "gwPlanning" && entry.args?.turn === turn);

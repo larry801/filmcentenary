@@ -1,16 +1,6 @@
 /**
- * The face of a counter standing on the 3D table.
- *
- * The map draws its counters as SVG so they stay sharp at any zoom; a texture
- * cannot.  What a standee needs instead is a raster face that is *drawn*, not
- * styled: an `<img>` of the SVG would lose every colour, because the document's
- * stylesheet does not reach into an SVG loaded as an image.  So the face is
- * reduced to plain data here and painted onto a canvas by `drawCounterFace`.
- *
- * The design is the printed counter's: a filled square for an army (an "R" for
- * a reserve), a circle for an Elite Corps, a small square for an Expeditionary
- * Force, a hull for a squadron.  A reduced counter carries the printed diagonal
- * band.  Colours come from the Imperial Elegy tokens, never from this file.
+ * The face of a counter on the 3D table: plain data painted onto a canvas (an `<img>`
+ * of the map SVG would lose every colour).  Printed design, colours from the tokens.
  */
 import type {Power, UnitKind} from "../../types";
 import type {OttomanArmyFlavor} from "../../engine/ottomanArmy";
@@ -134,8 +124,7 @@ export const drawCounterFace = (
 
   if (face.mark !== null) {
     context.fillStyle = face.ink;
-    // A three-letter UK family mark (IND / CW / 1st) must fit the square; a
-    // single reserve "R" keeps the larger printed size.
+    // A three-letter UK mark (IND / CW / 1st) must fit the square; "R" keeps the larger size.
     const scale = face.mark.length >= 3 ? 0.24 : face.mark.length === 2 ? 0.32 : 0.44;
     context.font = `700 ${Math.round(size * scale)}px system-ui, sans-serif`;
     context.textAlign = "center";
@@ -144,12 +133,7 @@ export const drawCounterFace = (
   }
 };
 
-/**
- * The printed removal band: one diagonal across the face, in the edge ink.
- *
- * Exported because a UK Indian/CW/1st counter has no printed reduced back in
- * the module; the scene paints the front and then lays this band over it.
- */
+/** The printed removal band (one diagonal in the edge ink), exported for the UK Indian/CW/1st counters the scene overlays. */
 export const drawReductionBand = (
   context: CanvasRenderingContext2D,
   size: number,
@@ -165,14 +149,7 @@ export const drawReductionBand = (
   context.stroke();
 };
 
-/**
- * Paint a published counter face into a standee's square texture.
- *
- * The module prints a squadron at 200 x 120, so the face is stretched across
- * the square canvas here and the standee's own geometry carries the printed
- * proportions back.  `badge` is the module's reserve marker, drawn in the
- * face's corner so the army underneath stays readable.
- */
+/** Paint a published counter face into a standee's square texture; the module prints a squadron at 200 x 120, so it is stretched. */
 export const drawUnitFace = (
   context: CanvasRenderingContext2D,
   size: number,

@@ -1,14 +1,8 @@
 /**
- * The local shells' one-step undo through the real client transport.
- *
- * `undo.test.ts` drives the reducer; this suite mounts six React `Client`s on
- * one embedded `Local()` master — the same wiring `/localIE` uses — so it pins
- * the two things only the client path can show:
- *
- *  - the plugin's filtered view is exactly `{available}` for every seat, so no
- *    snapshot ever reaches a client (the privacy guarantee);
- *  - a seat demoted by an impulse handover is still allowed to dispatch its own
- *    undo (the master's `isPlayerActive` gate, reopened by the plugin's flush).
+ * The local shells' one-step undo through the real client transport: six React
+ * `Client`s on one embedded `Local()` master (the `/localIE` wiring).  It pins
+ * what only the client path shows — a filtered view of exactly `{available}`
+ * for every seat, and a seat demoted by an impulse handover still able to undo.
  */
 import {Client} from "boardgame.io/client";
 import {Local} from "boardgame.io/multiplayer";
@@ -118,7 +112,6 @@ describe("single-step undo over the local client", () => {
     await send(clients, 5, "undoLast");
     expect(clients[0].getState().G.phase).toBe("prep");
     expect(clients[0].getState().G.powers.OT.flags.prepDone).not.toBe(true);
-    // The point is cleared: one step, no redo.
     expect(undoData(clients[5])).toEqual({available: false});
 
     await send(clients, 5, "finishPrep");
@@ -131,7 +124,6 @@ describe("single-step undo over the local client", () => {
     expect(clients[0].getState().G.phase).toBe("action");
     expect(clients[0].getState().G.activePower).toBe("GE");
 
-    // GE spends its card, then hands the impulse over.
     const hand: string[] = clients[0].getState().G.powers.GE.hand;
     const card = hand.find(id => {
       const def = cardById(id as never);
@@ -144,8 +136,7 @@ describe("single-step undo over the local client", () => {
 
     await send(clients, 0, "pass");
     expect(clients[0].getState().G.activePower).not.toBe("GE");
-    // GE is no longer the active power, but it keeps the point and the master
-    // still accepts its undo.
+    // GE is no longer active, but it keeps the point and the undo is accepted.
     expect(undoData(clients[0])).toEqual({available: true});
 
     await send(clients, 0, "undoLast");

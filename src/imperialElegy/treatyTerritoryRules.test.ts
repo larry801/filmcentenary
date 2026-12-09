@@ -205,8 +205,8 @@ describe("16.2.4 righteous defense", () => {
     G = JSON.parse(JSON.stringify(G));
     expect(resolvePending(G, ctxFor(), "silesia")).toBeUndefined();
     expect(G.spaces.silesia.control).toBe("AU");
-    // 16.2.3 (round 5): a ceded-but-unoccupied loser home is no occupation,
-    // so war reparations stay illegal and the settlement closes at once.
+    // 16.2.3: a ceded-but-unoccupied loser home is no occupation, so reparations
+    // stay illegal and the settlement closes at once.
     expect(G.war).toBeNull();
     const settled = G.wars![G.wars!.length - 1];
     expect(settled.treaties).toContain("righteousDefense");
@@ -218,8 +218,7 @@ describe("16.2.4 righteous defense", () => {
     expect(treatyOptionsFor(G, G.war!, victory).some((entry) => entry.option === "warReparations")).toBe(false);
     G.spaces.pomerania.occupiedBy = "AU";
     expect(treatyOptionsFor(G, G.war!, victory).some((entry) => entry.option === "warReparations")).toBe(true);
-    // A home the winner already controls but does not occupy (UK's Egypt
-    // against OT) does not count either.
+    // A home the winner controls but does not occupy (UK's Egypt vs OT) does not count.
     const controlled = fresh();
     controlled.spaces.pomerania.control = "AU";
     const controlledVictory = defense(controlled);
@@ -265,9 +264,8 @@ describe("16.2.5 colonial cession", () => {
     const G = colonialWar("OT");
     // Cyprus is a printed territory, not a key, so it is no treaty key at all.
     expect(isColonialTreatyKey(G, "cyprus", "OT")).toBe(false);
-    // Madagascar is an island key: the port-to-naval-box hop to East Africa
-    // must not bridge the land trace, so it stays a colonial treaty key even
-    // with the whole African corridor under OT control.
+    // Madagascar is an island key: the port-to-naval-box hop to East Africa must
+    // not bridge the land trace, so it stays colonial even with the corridor held.
     G.spaces.madagascar.control = "OT";
     for (const id of ["east-africa", "central-congo", "sudan", "egypt", "palestine", "syria", "antalya"]) {
       G.spaces[id as keyof typeof G.spaces].control = "OT";

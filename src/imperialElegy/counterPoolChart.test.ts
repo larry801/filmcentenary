@@ -16,8 +16,8 @@ import {buildEf} from "./moves";
 
 /**
  * Rule 4.2 counter pools, transcribed from the publisher's counter chart
- * (`public/imperial-elegy/charts/counter-count.png`).  The chart is legible, so
- * no pool is `null` and no cap below the printed mix is invented.
+ * (`public/imperial-elegy/charts/counter-count.png`): the chart is legible, so no
+ * pool is `null` and no cap below the printed mix is invented.
  */
 
 const makeCtx = (playerID: string | null = "0"): Ctx =>

@@ -1,17 +1,8 @@
 /**
- * 20.5 "Set manpower" — the UK British/colonial and OT Turkish/Arab tracks.
- *
- * 20.5: "Players set their manpower based on how many keys they control [7.2].
- * Armies in excess of a player's new manpower limit are eliminated."  7.2:
- * "both UK and OT have two manpower markers because they have two different
- * kinds of manpower."
- *
- * The printed rule does not ask the owner to choose *which track's* excess is
- * removed: every marker is set from its own keys, so each over-limit track is
- * trimmed on its own and the owner only chooses which army *inside that track*
- * is eliminated.  These tests pin that reading and the live decision shape.
- * 33.2.1 puts Indian and Commonwealth armies on the UK's colonial track, so a
- * CW army is never counted against British manpower.
+ * 20.5 "Set manpower" — the UK British/colonial and OT Turkish/Arab tracks:
+ * 20.5 trims each over-limit track from its own keys (7.2), so the owner only
+ * chooses which army inside that track dies, never which track pays. 33.2.1
+ * puts Indian and Commonwealth armies on the UK colonial track.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -80,9 +71,7 @@ const runEndPhase = (
   return seen;
 };
 
-// ---------------------------------------------------------------------------
 // The pure planner: one track at a time, no cross-track choice
-// ---------------------------------------------------------------------------
 
 describe("20.5 per-track excess (no printed choice of track)", () => {
   test("UK British and colonial excess are separate tracks with disjoint candidates", () => {
@@ -140,8 +129,7 @@ describe("20.5 per-track excess (no printed choice of track)", () => {
 
     const excess = manpowerExcess(G, "UK");
 
-    // British 1/1 and colonial 2/1: only the colonial track is over, and its
-    // forced choice is one of the two colonial armies.
+    // British 1/1, colonial 2/1: only the colonial track is over, choosing between its two armies.
     expect(excess).toHaveLength(1);
     expect(excess[0].key).toBe("indian");
     expect(excess[0].count - excess[0].limit).toBe(1);
@@ -149,9 +137,7 @@ describe("20.5 per-track excess (no printed choice of track)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // The live end phase opens one decision per over-limit track
-// ---------------------------------------------------------------------------
 
 test("20.5 opens one owner decision per over-limit track and never offers a cross-track pick", () => {
   const G = fresh();
@@ -184,7 +170,6 @@ test("20.5 opens one owner decision per over-limit track and never offers a cros
   // No decision mixes the two pools: there is no "which track" option.
   expect(britishOnly.length + colonialOnly.length).toBe(ukDecisions.length);
 
-  // The printed limits are enforced one track at a time.
   expect(britishArmies(G).length).toBeLessThanOrEqual(britishLimit);
   expect(colonialArmies(G).length).toBeLessThanOrEqual(colonialLimit);
   // Every eliminated army came from its own over-limit track.

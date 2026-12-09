@@ -1,10 +1,8 @@
 /**
- * `duration: "turn"` flag lifecycle (round 5).
- *
- * Every card effect printed "for the rest of the turn" must stop at the turn
- * boundary instead of leaking into the next turn/decade.  The generic `flag`
- * effect writes to the acting power's `flags` bag; a few live readers were
- * pointed at `G.flags`, so the cleanup covers both scopes.
+ * `duration: "turn"` flag lifecycle: every card effect printed "for the rest of
+ * the turn" must stop at the turn boundary instead of leaking into the next
+ * turn/decade.  The generic `flag` effect writes to the power's `flags` bag, but
+ * a few live readers use `G.flags`, so cleanup covers both scopes.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -39,10 +37,8 @@ const printedTurnFlags = (): string[] => {
 };
 
 test("the typed list covers every duration:turn flag in the card data (plus the handler flags)", () => {
-  // A41 is a `special` handler, so its `landDrm` flag never appears in the
-  // card data; H-RU-10's God Save the Tsar build cap (`godSaveTsarEc`) is
-  // likewise raised by the handler, not by card data.  Both are documented
-  // extra keys.
+  // A41's `landDrm` and H-RU-10's `godSaveTsarEc` are raised by `special`
+  // handlers, never by card data: both are documented extra keys.
   expect(Object.keys(TURN_DURATION_FLAG_DEFAULTS).sort()).toEqual(
     [...printedTurnFlags(), "landDrm", "godSaveTsarEc"].sort(),
   );

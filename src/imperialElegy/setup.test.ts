@@ -49,10 +49,9 @@ test("playbook setup quantities are represented in the card data", () => {
   expect(CAMPAIGN_SETUP.units.filter((u) => u.kind === "eliteCorps")).toHaveLength(2);
 });
 
-// 10.2: "Deal cards to each player based on their current industry level,
-// their domination of flashpoints, any plus or minus card markers, their
-// current stability level, and certain conditions such as India being stable."
-// The initial deal must use the same formula as every later prep deal.
+// 10.2: deal by industry, flashpoint domination, plus/minus card markers,
+// stability and conditions such as a stable India.  The initial deal must use
+// the same formula as every later prep deal.
 test("the initial deal uses the printed 10.2 card-draw formula", () => {
   const ctx = {
     playerID: "0",

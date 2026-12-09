@@ -1,19 +1,9 @@
 /**
- * Localized display of the engine's refusal reasons.
- *
- * The engine speaks English on purpose: reasons are stored in decisions and
- * the public log as stable text, not as locale-dependent state.  The board is
- * the display layer, so a Chinese UI must translate them.  This module is the
- * one table for those strings: the space action rows, the AU national-action
- * panel, the log formatters and any other panel that shows a
- * `Decision.reasons` list go through `engineReasonText`, so the same refusal
- * cannot read Chinese in one panel and English in another.
- *
- * A reason list is joined with " · " by the board and with " | " by the log;
- * the caller passes the whole list and each part is translated independently,
- * keeping the separator it was given.  Unknown parts are left as printed
- * rather than replaced by a generic sentence: an untranslated rule citation is
- * more useful to a player than "不合法".
+ * Localized display of the engine's refusal reasons. The engine speaks English on
+ * purpose (reasons are stored in decisions and the log as stable text), and every
+ * surface goes through `engineReasonText` so one refusal cannot read Chinese in one
+ * panel and English in another. Unknown parts stay as printed — an untranslated
+ * rule citation beats a generic "不合法".
  */
 import {POWER_DEFS} from "../constant/powers";
 import type {Power} from "../types";
@@ -206,11 +196,7 @@ const PATTERN_ZH: ReadonlyArray<[RegExp, string | Translator]> = [
   [/^(.+) does not have enough army counters for a draft$/, (m) => `${powerName(m[1])}已无足够的军团棋子来征召（4.2）`],
 ];
 
-/**
- * The separators a reason list is joined with: the board uses " · " and the
- * log uses " | ".  Split on either, translate each part, and put the same
- * separator back so the rendered sentence keeps its original punctuation.
- */
+/** The board joins reasons with " · " and the log with " | "; split on either, translate each part. */
 const SEPARATOR = /\s*([·|])\s*/;
 
 /** Translate one engine reason list for display. */

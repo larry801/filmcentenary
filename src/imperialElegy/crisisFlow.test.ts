@@ -1,10 +1,8 @@
 /**
- * Live Crisis Table flow (rulebook 23.0–23.5).
- *
- * These drive the real moves: a card that raises the WTT to 5 opens the
- * "Roll on the Crisis Table" decision, `resolvePending` rolls, and any special
- * result opens its follow-up choice through the same pending decision pattern.
- * The dice are scripted, so every scenario is deterministic.
+ * Live Crisis Table flow (rulebook 23.0–23.5): the real moves — a card that
+ * raises the WTT to 5 opens the "Roll on the Crisis Table" decision,
+ * `resolvePending` rolls, and any special result opens its follow-up through
+ * the same pending decision pattern. The dice are scripted, so flows stay deterministic.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -60,8 +58,8 @@ const OUTBREAK_KINDS = ["outbreakGoal", "nationalWillBoost", "nationalWillEcHost
 
 /**
  * Answer every outbreak choice with the deciding seat's first option until the
- * step closes, so a live-path assertion still reads the finished outbreak.
- * (The per-choice behaviour itself is covered by `outbreakChoices.test.ts`.)
+ * step closes, so a live-path assertion reads the finished outbreak (the
+ * per-choice behaviour itself lives in `outbreakChoices.test.ts`).
  */
 const drainOutbreak = (G: ImperialElegyState, ctxFor: (power: Power) => Ctx): void => {
   let guard = 0;
@@ -79,7 +77,6 @@ describe("23.1 crisis roll sequencing", () => {
     const G = fresh();
     armCard(G, "IE-A017");
     const next = scripted([5]);
-    // The WTT increase opens the crisis before the card's target choice.
     expect(playCard(G, next("0"), "IE-A017", "event")).toBeUndefined();
     expect(G.pending?.kind).toBe("crisis");
     expect(G.wtt).toBe(5);
@@ -88,8 +85,7 @@ describe("23.1 crisis roll sequencing", () => {
     expect(G.gw).toBeNull();
     expect(G.wtt).toBe(4);
     expect(G.persistent.conferenceUsed).toBe(true);
-    // 23.1: "If it doesn't break out, the rest of the text is followed" — the
-    // Assassination's own "choose a player" is now the open decision.
+    // 23.1: "If it doesn't break out, the rest of the text is followed".
     expect(G.pending?.kind).toBe("eventTargetPower");
   });
 
@@ -100,8 +96,7 @@ describe("23.1 crisis roll sequencing", () => {
     const next = scripted([6, 3]);
     playCard(G, next("0"), "IE-A017", "event");
     expect(resolvePending(G, next("0"), "roll")).toBeUndefined();
-    // The 6 was a conference (already used) so the 3 was rolled: bordering
-    // nation, which asks for the assassination target.
+    // The 6 was an already-used conference, so the 3 rolled: bordering nation.
     expect(G.gw).toBeNull();
     expect(G.pending?.kind).toBe("crisisIncident");
     const reroll = G.log.filter((entry) => entry.key === "crisisRoll" && /reroll/.test(String(entry.args?.result)));
@@ -115,12 +110,10 @@ describe("23.1 crisis roll sequencing", () => {
     const next = scripted([3]);
     playCard(G, next("0"), "IE-A017", "event");
     resolvePending(G, next("0"), "roll");
-    // 3 + 2 = 5: conference, not the bordering nation a bare 3 would give.
     expect(G.persistent.conferenceUsed).toBe(true);
     expect(G.wtt).toBe(4);
     expect(G.flags.crisisDrm).toBe(0);
     const rollLog = G.log.filter((entry) => entry.key === "crisisRoll");
-    // The logged total includes the DRM (3 + 2), and it is a conference.
     expect(rollLog.some((entry) => entry.args?.roll === 5 && entry.args?.result === "International Conference")).toBe(true);
   });
 
@@ -144,19 +137,17 @@ describe("23.0 the WTT increase inside a special handler also incites", () => {
     armCard(G, "IE-A092");
     const next = scripted([4]);
     expect(playCard(G, next("0"), "IE-A092", "event")).toBeUndefined();
-    // A92 now opens the printed target choice first; its WTT increase happens
-    // when the target is chosen (agent 5's live chain).
+    // A92 opens the printed target choice first; the WTT increase follows.
     expect(G.pending?.kind).toBe("eventTargetPower");
     expect(resolvePending(G, next("0"), "UK")).toBeUndefined();
-    // The handler raised the WTT inside its own text; the post-effect check
-    // still opens the printed crisis decision.
+    // The handler raised the WTT inside its own text; the post-effect check still
+    // opens the printed crisis decision.
     expect(G.wtt).toBe(5);
     expect(G.pending?.kind).toBe("crisis");
     expect(resolvePending(G, next("0"), "roll")).toBeUndefined();
     expect(G.gw).toBeNull();
     expect(G.wtt).toBe(4);
     expect(G.persistent.conferenceUsed).toBe(true);
-    // The card's text had no further effects, so the event is finished.
     expect(G.pending).toBeNull();
     expect(G.discard).toContain("IE-A092");
   });
@@ -170,15 +161,13 @@ describe("23.2/23.3 special results", () => {
     const next = scripted([3]);
     playCard(G, next("0"), "IE-A017", "event");
     resolvePending(G, next("0"), "roll");
-    // The Assassination row's incident is "Blame": the crisis first asks who
-    // was targeted, then who is blamed.
+    // The Assassination row's incident is "Blame": first who was targeted, then who is blamed.
     expect(G.pending?.kind).toBe("crisisIncident");
     expect(G.pending?.power).toBe("GE");
     expect(resolvePending(G, next("0"), "power:AU")).toBeUndefined();
     expect(G.pending?.kind).toBe("crisisIncident");
     const optionIds = G.pending!.options.map((o) => o.id);
     expect(optionIds).toContain("minor:Serbia");
-    // A power allied to the targeted power may not be chosen.
     expect(optionIds).not.toContain("power:GE");
 
     expect(resolvePending(G, next("0"), "minor:Serbia")).toBeUndefined();
@@ -215,8 +204,7 @@ describe("23.2/23.3 special results", () => {
 
   test("23.4: an impossible bordering nation is narrative but the war still starts", () => {
     const G = fresh();
-    // FR, GE and OT are one alliance; every power/minor bordering FR is allied
-    // to it, so the bordering nation cannot be chosen.
+    // FR, GE and OT are one alliance and every neighbour of FR is allied to it.
     setAlliances(G, {FR: "teCommitted", GE: "teCommitted", OT: "teCommitted", AU: "taCommitted", RU: "taCommitted"});
     for (const space of ["bavaria", "belgium", "morocco", "piedmont"]) G.spaces[space].ally = "FR";
     armCard(G, "IE-A017");
@@ -227,11 +215,9 @@ describe("23.2/23.3 special results", () => {
     drainOutbreak(G, (power) => next(seat(power)));
     expect(G.pending).toBeNull();
     expect(G.gw?.active).toBe(true);
-    // "A member of the opposing alliance is blamed": the TA (AU/RU) is opposing.
     const outbreak = lastLog(G, "greatWarOutbreak");
     expect(outbreak?.args?.blame).toBe("AU");
     expect(G.log.some((entry) => entry.key === "noLegalTarget")).toBe(true);
-    // Purely narrative: no ally markers were placed by the impossible choice.
     expect(G.spaces.bavaria.ally).toBe("FR");
   });
 
@@ -249,8 +235,8 @@ describe("23.2/23.3 special results", () => {
     playCard(G, next("0"), "IE-A101", "event");
     expect(resolvePending(G, next("0"), "roll")).toBeUndefined();
     expect(G.gw).toBeNull();
-    // 23.5: FR is neutral and targeted, so FR freely chooses an alliance.  The
-    // TE already has three players, so only the TA is legal.
+    // 23.5: FR is neutral and targeted, so it chooses freely; the TE is full, so
+    // only the TA is legal.
     expect(G.pending?.kind).toBe("crisisAlliance");
     expect(G.pending?.power).toBe("FR");
     expect(G.pending!.options.map((o) => o.id)).toEqual(["ta"]);
@@ -270,15 +256,13 @@ describe("23.2/23.3 special results", () => {
     resolvePending(G, next("0"), "roll");
     expect(G.pending?.kind).toBe("crisisIncident");
     expect(resolvePending(G, next("0"), "minor:Romania")).toBeUndefined();
-    // RU is neutral and involved, so it chooses an alliance before the marker
-    // in Romania is placed (TE 2 vs TA 2: both legal).
+    // RU is neutral and involved, so it chooses before the Romania marker (TE 2 vs TA 2).
     expect(G.pending?.kind).toBe("crisisAlliance");
     expect(G.pending?.power).toBe("RU");
     expect(G.pending!.options.map((o) => o.id).sort()).toEqual(["ta", "te"]);
     expect(resolvePending(G, next(seat("RU")), "te")).toBeUndefined();
     drainOutbreak(G, (power) => next(seat(power)));
     expect(G.gw?.active).toBe(true);
-    // RU joined the TE, so a TA player holds Romania.
     expect(G.spaces.romania.ally).toBe("GE");
   });
 
@@ -288,17 +272,13 @@ describe("23.2/23.3 special results", () => {
     G.spaces.serbia.control = "Serbia";
     G.spaces.bulgaria.control = "Bulgaria";
     armCard(G, "IE-A053");
-    // 1 = Balkan Table (roll twice); 3 = Serbia threatened; 4 = Bulgaria and
-    // 6 = Greece threatening; 1 = step 2 "Ally (Russia if no ally)".
     const next = scripted([1, 3, 4, 6, 1]);
     playCard(G, next("0"), "IE-A053", "event");
     expect(resolvePending(G, next("0"), "roll")).toBeUndefined();
     drainOutbreak(G, (power) => next(seat(power)));
     expect(G.gw?.active).toBe(true);
     expect(G.pending).toBeNull();
-    // Serbia had no ally, so Russia is the respondent; Serbia joins Russia.
     expect(G.spaces.serbia.ally).toBe("RU");
-    // The threatening states join the alliance opposing Russia (the TE).
     expect(G.spaces.bulgaria.ally).toBe("UK");
     expect(G.spaces.greece.ally).toBe("UK");
     const rolls = G.log.filter((entry) => entry.key === "crisisRoll");
@@ -311,16 +291,12 @@ describe("23.2/23.3 special results", () => {
     setAlliances(G, {GE: "taCommitted", AU: "taCommitted", UK: "teCommitted", FR: "teCommitted"});
     G.spaces.serbia.control = "Serbia";
     // A103 is printed "Playable if the Ottomans do not control the Balkans
-    // flashpoint".  The printed Balkans row is "control most keys", so the
-    // Ottomans hold the theatre from setup (five of its seven keys); the
-    // historical annexation moves Bosnia and Macedonia to Austria, which takes
-    // the lead and opens the event.
+    // flashpoint"; the printed row is "control most keys", so the Ottomans hold
+    // the theatre from setup and the annexation moves Bosnia/Macedonia to Austria.
     G.spaces["bosnia-herzegovina"].control = "AU";
     G.spaces.macedonia.control = "AU";
     G.spaces.bulgaria.control = "Bulgaria";
     armCard(G, "IE-A103");
-    // 4 = the Bosnian Crisis die raises the WTT; 1 = Balkan Table (twice);
-    // 3 = Serbia and 6 = Greece.
     const next = scripted([4, 1, 3, 6]);
     playCard(G, next("0"), "IE-A103", "event");
     expect(G.pending?.kind).toBe("crisis");
@@ -337,7 +313,6 @@ describe("23.2/23.3 special results", () => {
     G.spaces.serbia.control = "Serbia";
     G.spaces.bulgaria.control = "Bulgaria";
     armCard(G, "IE-A053");
-    // 3 = Balkan Table (roll once); 3 = Serbia threatened; 1 = Choice; 1 = respondent.
     const next = scripted([3, 3, 1, 1]);
     playCard(G, next("0"), "IE-A053", "event");
     resolvePending(G, next("0"), "roll");
@@ -354,8 +329,7 @@ describe("23.2/23.3 special results", () => {
 describe("23.1 the inciting card's post-WTT text", () => {
   test("a narrative outbreak ignores the rest of the Assassination! text", () => {
     const G = fresh();
-    // 25.5/25.6: empty NG decks keep the national-will step from adding a VP
-    // band that would shift stability unrelated to the card text under test.
+    // 25.5/25.6: empty NG decks keep the national-will step from adding a VP band.
     for (const power of POWERS) {
       G.powers[power].goals = [];
       G.powers[power].goalDeck = [];
@@ -372,8 +346,7 @@ describe("23.1 the inciting card's post-WTT text", () => {
     expect(G.pending).toBeNull();
     expect(G.gw?.active).toBe(true);
     // "If GW breaks out the rest of the text on the event is ignored": FR never
-    // loses a card (no event discard) or stability for the Assassination.  The
-    // hand is empty only because 25.1 discards every action card at the outbreak.
+    // loses a card or stability; the hand is empty only because 25.1 discards it.
     expect(G.powers.FR.stability).toBe(stabilityBefore);
     expect(G.log.some((entry) => entry.key === "eventDiscard")).toBe(false);
     expect(G.discard).toContain("IE-A017");
@@ -392,8 +365,7 @@ describe("23.1 the inciting card's post-WTT text", () => {
     expect(G.gw).toBeNull();
     expect(G.wtt).toBe(4);
     // No outbreak, so "the rest of the text is followed": the errata gives the
-    // placement to the player (Istanbul is barred, and one space may take both
-    // armies now that the two-different-spaces clause is gone).
+    // placement to the player (one space may take both armies).
     expect(G.pending?.kind).toBe("eventTargetSpace");
     resolvePending(G, next("0"), "bosnia-herzegovina");
     resolvePending(G, next("0"), "bosnia-herzegovina");
@@ -407,7 +379,6 @@ describe("23.1 the inciting card's post-WTT text", () => {
     G.spaces.serbia.control = "Serbia";
     G.spaces.bulgaria.control = "Bulgaria";
     armCard(G, "IE-A053");
-    // 1 = Balkan Table (roll twice); then the printed Balkan draws/respondent.
     const next = scripted([1, 3, 4, 6, 1]);
     playCard(G, next("0"), "IE-A053", "event");
     expect(G.pending?.kind).toBe("crisis");
@@ -433,8 +404,6 @@ describe("23.1 the inciting card's post-WTT text", () => {
     expect(resolvePending(G, next("0"), "roll")).toBeUndefined();
     drainOutbreak(G, (power) => next(seat(power)));
     expect(G.gw?.active).toBe(true);
-    // No independence decision and no award: the printed text after the WTT
-    // increase is ignored on outbreak.
     expect(G.pending).toBeNull();
     expect(G.spaces.macedonia.control).toBe("OT");
   });
@@ -445,8 +414,7 @@ describe("23.5 neutral players joining an alliance", () => {
     const G = fresh();
     setAlliances(G, {GE: "taCommitted", AU: "taCommitted", UK: "teCommitted", FR: "teCommitted", RU: "teCommitted"});
     armCard(G, "IE-A101");
-    // Step 1: RU target, step 2: minority nationality.  RU is already TE, so no
-    // join; the die is not used again.
+    // Step 1: RU target, step 2: minority nationality; RU is already TE.
     const next = scripted([4, 1]);
     playCard(G, next("0"), "IE-A101", "event");
     resolvePending(G, next("0"), "roll");
@@ -487,8 +455,8 @@ describe("25.3 blame from the Crisis Table result", () => {
     const G = fresh();
     setAlliances(G, {GE: "taCommitted", AU: "taCommitted", UK: "teCommitted", FR: "teCommitted"});
     unifiedNeutralItaly(G);
-    // The printed-card approximation would blame Italy for Assassination!;
-    // the table's real blame (GE) must override it.
+    // The printed-card approximation would blame Italy for Assassination!; the
+    // table's real blame (GE) must override it.
     outbreakGreatWar(G, scripted([6])("0"), "GE", "IE-A017", {label: "Assassination — Blame — Minority Nationality", blame: "GE"});
     expect(G.gw?.active).toBe(true);
     expect(G.gw!.italyIn).toBe(false);
@@ -543,7 +511,6 @@ describe("pending decline safety", () => {
     resolvePending(G, next("0"), "roll");
     expect(G.pending?.kind).toBe("crisisIncident");
     expect(declinePending(G, next("0"))).toBeUndefined();
-    // Declining the target choice picks the first power (GE) and finishes.
     expect(G.pending === null || G.pending.kind === "crisisIncident").toBe(true);
   });
 });

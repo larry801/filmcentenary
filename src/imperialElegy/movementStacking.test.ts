@@ -2,9 +2,8 @@
  * 5.5.3 / 5.5.4 — movement-end stacking.
  *
  * "Stacking can be violated during movement, but units cannot end their
- * movement overstacked."  These tests cover the live movement paths that were
- * previously unchecked: wartime redeploy, GW march/rail and naval move (port
- * capacity of four), plus the pass-through/source exception.
+ * movement overstacked."  Covers wartime redeploy, GW march/rail and naval move
+ * (port capacity of four), plus the pass-through/source exception.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -114,9 +113,7 @@ const gw = (): {G: ImperialElegyState; ctx: Ctx} => {
   return {G, ctx};
 };
 
-// ---------------------------------------------------------------------------
 // Pure validator
-// ---------------------------------------------------------------------------
 
 describe("movementEndProblem", () => {
   test("counts only the arriving armies against the land limit", () => {
@@ -148,9 +145,7 @@ describe("movementEndProblem", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Wartime redeploy
-// ---------------------------------------------------------------------------
 
 describe("redeploy movement-end stacking", () => {
   const redeployFixture = (): ImperialElegyState => {
@@ -163,7 +158,6 @@ describe("redeploy movement-end stacking", () => {
     clearLand(G, "berlin");
     clearLand(G, "paris");
     clearLand(G, "istanbul");
-    // Friendly destinations for the German mover.
     G.spaces.paris.control = "GE";
     G.spaces.paris.occupiedBy = "GE";
     return G;
@@ -171,9 +165,7 @@ describe("redeploy movement-end stacking", () => {
 
   test("a move into a full European key is refused; one with room is allowed", () => {
     const G = redeployFixture();
-    // 15.2.4: wartime land movement is a march, so the fixture marches into an
-    // adjacent controlled home key (Berlin → Saxony) instead of the old
-    // unlimited 12.15 redeploy.
+    // 15.2.4: wartime land movement is a march into an adjacent controlled key.
     G.spaces.saxony.control = "GE";
     G.spaces.saxony.occupiedBy = "GE";
     clearLand(G, "saxony");
@@ -189,9 +181,7 @@ describe("redeploy movement-end stacking", () => {
 
   test("an Ottoman home space ends at two armies", () => {
     const G = redeployFixture();
-    // 15.2.4/15.2.5: Istanbul is not adjacent to Berlin, so the test reaches it
-    // with the rail action, which is the printed way to travel an unlimited
-    // distance over friendly land.
+    // 15.2.4/15.2.5: Istanbul is reached by rail over friendly land, not a march.
     G.spaces.istanbul.control = "GE";
     G.spaces.istanbul.occupiedBy = "GE";
     for (const id of ["pomerania", "poland", "galicia", "romania", "bulgaria"]) {
@@ -216,9 +206,7 @@ describe("redeploy movement-end stacking", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Naval move port capacity
-// ---------------------------------------------------------------------------
 
 describe("navalMove movement-end port capacity", () => {
   const navalFixture = (): ImperialElegyState => {
@@ -262,9 +250,7 @@ describe("navalMove movement-end port capacity", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // GW maneuver capacity
-// ---------------------------------------------------------------------------
 
 describe("GW maneuver movement-end stacking", () => {
   test("a GW naval move into a full port is refused", () => {
@@ -298,9 +284,7 @@ describe("GW maneuver movement-end stacking", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Trans-Siberian Railroad and GW deployment capacity
-// ---------------------------------------------------------------------------
 
 describe("other movement-end capacity paths", () => {
   test("a free TSRR rail move cannot end on three armies", () => {
@@ -340,9 +324,7 @@ describe("other movement-end capacity paths", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 27.5.2 draft placement
-// ---------------------------------------------------------------------------
 
 describe("27.5.2 draft split placement", () => {
   const reducedArmies = (G: ImperialElegyState, space: string) =>
@@ -370,7 +352,6 @@ describe("27.5.2 draft split placement", () => {
     expect(resolvePending(G, ctx, second)).toBeUndefined();
     expect(G.pending).toBeNull();
     expect(reducedArmies(G, second)).toHaveLength(1);
-    // The single 1 CP / 1 manpower cost covers both armies.
     expect(G.powers.GE.gwBudget).toBe(2);
     expect(G.powers.GE.manpower).toBe(2);
   });
@@ -391,8 +372,7 @@ describe("27.5.2 draft split placement", () => {
     clearLand(G, "berlin");
     clearLand(G, "westphalia");
     clearLand(G, "silesia");
-    // The occupiers' own counter pools do not matter: 5.5.1 counts every
-    // owner's armies in the space.
+    // 5.5.1 counts every owner's armies in the space, whoever holds the pool.
     for (let i = 0; i < 3; i += 1) placeUnit(G, "FR", "army", "westphalia", 2);
     G.spaces.silesia.trench = {status: "deadlock", turn: 1};
     const res = performGwManeuver(G, ctx, {kind: "draft", power: "GE", space: "berlin"});
@@ -415,8 +395,8 @@ describe("27.5.2 draft split placement", () => {
     expect(res.ok).toBe(true);
     expect(reducedArmies(G, "berlin")).toHaveLength(1);
     // 27.5.2 lets the second army become an EF.  EFs do not count against army
-    // stacking, so the decision can still be offered even when every army space
-    // is full; only an exhausted EF pool falls back to the forfeit log.
+    // stacking, so the decision can still be offered when every army space is
+    // full; only an exhausted EF pool falls back to the forfeit log.
     if (G.pending === null) {
       expect(G.log.some((entry) => entry.key === "gwDraftSecondForfeited" && entry.args?.reason === "noSpace")).toBe(true);
     } else {

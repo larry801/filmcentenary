@@ -1,14 +1,6 @@
 import type {ScenarioDef} from "./types";
 
-/**
- * Scenario 1 — Campaign and Tutorial (`IE_playbook.pdf` p. 3).
- *
- * This is the setup the game shipped with, re-expressed on the shared
- * `ScenarioDef` shape so every scenario is described the same way.  The
- * quantities are unchanged: `scenarioData.test.ts` pins them and cross-checks
- * the module's saved game (`data/generated/campaign-setup.json`), exactly as the
- * older `setup.test.ts`/`data.test.ts` did.
- */
+/** Scenario 1 — Campaign and Tutorial (`IE_playbook.pdf` p. 3) on the shared `ScenarioDef` shape; `scenarioData.test.ts` pins the quantities. */
 export const CAMPAIGN_SCENARIO: ScenarioDef = {
   id: "campaign",
   name: "Campaign 1850-1920",
@@ -107,9 +99,9 @@ export const CAMPAIGN_SCENARIO: ScenarioDef = {
   powerProjection: {GE: 0, UK: 8, FR: 3, AU: 0, RU: 3, OT: 0},
   removedCards: [],
   buildBox: ["Tuscany", "Serbia", "Bosnia", "Bulgaria", "Romania"],
-  // Egypt's independence is expressed the campaign's way: the three spaces are
-  // controlled by the minor power "Egypt" in `controlOverrides`.  The IMP marker
-  // is how the 1870/1880/GW setups print it, so the campaign adds none.
+  // Egypt's independence is expressed the campaign's way: three spaces are
+  // controlled by "Egypt" in `controlOverrides`; the IMP marker is the 1870/1880/GW
+  // form, so the campaign adds none.
   italy: {unified: false},
   special: {
     countVp: true,

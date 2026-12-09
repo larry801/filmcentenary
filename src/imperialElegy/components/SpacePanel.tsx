@@ -1,23 +1,4 @@
-/**
- * The selected space, split into the two questions a player asks about it.
- *
- * The Orders panel used to be one long column holding both answers, so a
- * twelve-row action list pushed the space's own facts off screen and the facts
- * pushed the only two legal actions below the fold.  The two halves are now
- * separate components and separate pages of the Orders panel:
- *
- *   SpaceDetailPanel   what this space *is* (control, markers, units, supply)
- *   SpaceActionsPanel  what this seat may *do* here, right now
- *
- * `SpacePanel` composes them in that order for the suites that render the panel
- * on its own; the board mounts them on their own pages instead.
- *
- * The action list keeps a single render of every row.  Before, the legal rows
- * were printed twice — once in an "available now" shortcut strip and again
- * inside their group — which doubled the panel's height for no new
- * information.  Now the legal rows *are* the strip and the refused rows fold
- * into one collapsible section that still carries each printed reason.
- */
+/** The selected space: what it *is* (`SpaceDetailPanel`) and what this seat may *do* (`SpaceActionsPanel`); `SpacePanel` composes both for the suites.  Legal rows form the "available now" strip, refused rows fold with their printed reason. */
 import React from "react";
 import {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {SPACES, neighboursOf, spaceLabel} from "../constant/spaces";
@@ -44,31 +25,18 @@ interface SpaceBaseProps {
   canAct: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Space details (read + unit selection)
-// ---------------------------------------------------------------------------
+// --- Space details (read + unit selection) ---
 
 export interface SpaceUnitPickerProps extends SpaceBaseProps {
   selectedUnit: string | null;
   setSelectedUnit: (id: string | null) => void;
-  /**
-   * Namespace for the picker's test ids.
-   *
-   * The same picker is printed twice while the turn panel is open — on the
-   * Orders page and in the War tab's move console — and both bodies stay
-   * mounted (inactive ones are only `hidden`).  A prefix keeps each copy
-   * addressable: `ie-war-unit-…` in the War tab, `ie-unit-…` on the Orders page.
-   */
+  /** Namespace for the picker's test ids: it is printed twice (Orders page and War tab), both mounted, so addresses must differ. */
   testIdPrefix?: string;
   /** Every unit of the current selection, primary first (12.15/16.1 stacks). */
   selectedUnitIds?: string[];
   /** Add or remove one unit from the current selection (the stack form). */
   toggleUnitSelection?: (id: string) => void;
-  /**
-   * Replace the selection with a whole stack in one dispatch.  A loop of
-   * `toggleUnitSelection` cannot build a group: React batches the dispatches
-   * and each reducer call still sees the pre-batch state.
-   */
+  /** Replace the selection with a stack in one dispatch; a loop of `toggleUnitSelection` loses units to React batching. */
   selectUnitGroup?: (ids: string[]) => void;
   pending: ImperialElegyState["pending"];
   canDecide: boolean;
@@ -134,9 +102,8 @@ export const SpaceDetailPanel = (props: SpaceDetailPanelProps) => {
           )}
           <div><strong>{t.connections}:</strong> {neighboursOf(selected!).map((id) => spaceLabel(id, locale)).join(", ")}</div>
           {viewer && me && <div><strong>{t.supply}:</strong> {hasLoc(G, viewer, selected!) ? t.inSupply : t.outOfSupply}</div>}
-          {/* Read-only: choosing a unit is how an action starts, so the buttons
-              live on the Actions page.  The Space page answers "what is here",
-              and says which of these chips are in the current selection. */}
+          {/* Read-only: picking a unit starts an action, so the buttons live on
+              the Actions page; here the chips only mark the selection. */}
           <div className="ie-space-units" data-testid="ie-space-units">
             <strong>{t.units}:</strong> {selectedState.units.length === 0 ? "—" : selectedState.units.map((id) => {
               const u = G.units[id];
@@ -160,13 +127,7 @@ export const SpaceDetailPanel = (props: SpaceDetailPanelProps) => {
   );
 };
 
-/**
- * The unit buttons: the first click of most actions.
- *
- * They sit on the Actions page rather than the Space page because selecting a
- * unit is not reading — it arms the map's rings — so it must not cost a page
- * switch.  The Space page prints the same units as read-only chips.
- */
+/** The unit buttons, first click of most actions; on the Actions page because selecting a unit arms the map's rings. */
 export const SpaceUnitPicker = (props: SpaceUnitPickerProps) => {
   const {
     G, selected, viewer, locale, t, phase, canAct,
@@ -187,10 +148,7 @@ export const SpaceUnitPicker = (props: SpaceUnitPickerProps) => {
     .filter((u): u is Unit => u !== undefined && viewer !== null && commanded(u));
   if (ownUnits.length === 0) return null;
 
-  // A 15.4 controlled minor fights with its controller, but the limited war's
-  // 12.15/16.1 move actions still accept the seat's own counters only.
-  // Keeping them out of the stack shortcut stops "move all" from silently
-  // leaving the minor behind; the Great War ladder commands them (27.5).
+  // A 15.4 controlled minor fights for its controller, but 12.15/16.1 moves accept only the seat's counters (27.5 in the GW); "move all" must not leave it behind.
   const moveCapable = (unit: Unit): boolean =>
     phase === "gwManeuver" || unit.owner === commandedOwner;
   const movable = ownUnits.filter((u) => !(u.flags?.deployedThisImpulse === true) && moveCapable(u));
@@ -208,10 +166,8 @@ export const SpaceUnitPicker = (props: SpaceUnitPickerProps) => {
           if (!mine) return <span key={id} className={`ie-unit-chip${isPendingUnit ? " pending" : ""}`}>{unitLabel(u, t, locale)}</span>;
           if (isPendingUnit) return <button key={id} className="ie-btn secondary selected" aria-pressed onClick={() => doAction(() => moves.resolvePending(id), {label: unitLabel(u, t, locale)})}>{unitLabel(u, t, locale)}</button>;
           const selectedHere = selectedUnitIds.includes(id);
-          // Clicking toggles the unit in the selection instead of replacing it,
-          // so several units of one space can move as a single action (12.15
-          // land stacks, 16.1 fleets).  A single click still behaves exactly as
-          // before when nothing else is selected.
+          // Clicking toggles the unit, so several units of one space can move as
+          // one action (12.15 land stacks, 16.1 fleets).
           const onClick = toggleUnitSelection !== undefined
             ? () => (selectedUnit === id && selectedUnitIds.length === 1 ? setSelectedUnit(null) : toggleUnitSelection(id))
             : () => setSelectedUnit(id);
@@ -219,10 +175,7 @@ export const SpaceUnitPicker = (props: SpaceUnitPickerProps) => {
         })}
       </div>
       {/*
-        * A whole-stack shortcut.  Both rules that move several units at once
-        * (12.15 redeployment, 16.1 naval movement) move "all" of them, so
-        * selecting each one by hand is busywork; the button selects every
-        * commanded unit in the space that can actually leave.
+        * Whole-stack shortcut: 12.15/16.1 move "all" units, so select every commanded one that can leave.
         */}
       {canAct && movable.length > 1 && (
         <div className="ie-space-select-all">
@@ -233,9 +186,8 @@ export const SpaceUnitPicker = (props: SpaceUnitPickerProps) => {
             data-all-selected={allSelected ? "true" : "false"}
             onClick={() => {
               if (allSelected) { setSelectedUnit(null); return; }
-              // One dispatch, not "select the first then toggle the rest":
-              // React batches these, so a second dispatch would still read the
-              // pre-batch state and drop the first unit.
+              // One dispatch, not "select first then toggle the rest": React
+              // batches these, so a second dispatch reads pre-batch state.
               selectUnitGroup?.(movable.map((unit) => unit.id));
             }}
           >
@@ -249,20 +201,14 @@ export const SpaceUnitPicker = (props: SpaceUnitPickerProps) => {
   );
 };
 
-// ---------------------------------------------------------------------------
-// Space actions (the write side)
-// ---------------------------------------------------------------------------
+// --- Space actions (the write side) ---
 
 export interface SpaceActionsPanelProps extends SpaceBaseProps {
   /** Opens the reference drawer (the "?" next to the action list). */
   onOpenReference?: (anchor: string) => void;
   /** The rows `useSpaceActions` computed for this selection. */
   rows: SpaceAction[];
-  /**
-   * The live "show unavailable" preference.  Omitted means "read the stored one
-   * on mount", which is what the panel suites rely on; the board passes its own
-   * state so the Display menu's switch takes effect without a reload.
-   */
+  /** Live "show unavailable" preference; omitted reads storage on mount, the board passes its state so the menu applies live. */
   showUnavailable?: boolean;
   setShowUnavailable?: (open: boolean) => void;
   cpRemaining: number;
@@ -275,31 +221,15 @@ export interface SpaceActionsPanelProps extends SpaceBaseProps {
   setBattleFrom: (id: SpaceId | null) => void;
   navalFrom: SpaceId | null;
   setNavalFrom: (id: SpaceId | null) => void;
-  /**
-   * Render only the rows this predicate accepts.
-   *
-   * The War tab prints the movement half of this same list (the "Move & battle"
-   * group) so a wartime player does not have to switch to the Orders page to
-   * march, rail, sail or fight.  One renderer keeps the labels, costs and printed
-   * reasons identical to the Orders page; only the subset differs.
-   */
+  /** Render only accepted rows: the War tab prints this list's movement half, with identical labels, costs and reasons. */
   rowFilter?: (row: SpaceAction) => boolean;
-  /**
-   * Namespace for every test id inside the panel.
-   *
-   * Both panel bodies stay mounted while the turn panel is open, so the War
-   * tab's copy must not collide with the Orders page's addresses.
-   */
+  /** Namespace for every test id inside the panel; both bodies stay mounted, so addresses must not collide. */
   testIdPrefix?: string;
   /** Print the space's name, the page hint and the cost link (default true). */
   showHead?: boolean;
 }
 
-/**
- * The historic test ids for rows that used to be their own buttons.  The e2e
- * specs, the bot suites and the control tests address these names, so a row
- * keeps the name of the button it replaced.
- */
+/** Historic test ids for rows that used to be buttons; the e2e, bot and control specs address them. */
 const LEGACY_ACTION_IDS: Partial<Record<SpaceAction["id"], string>> = {
   gwMarch: "ie-gw-march",
   gwRail: "ie-gw-rail",
@@ -335,25 +265,17 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
   } = props;
   const rows = rowFilter === undefined ? allRows : allRows.filter(rowFilter);
   // A088 / UK-3: these free-CP grants are part of this impulse's budget without
-  // appearing in `cpRemaining`, so the foot says so — otherwise a seat that just
-  // played Sun Never Sets reads "CP left: 0" while its printed rows are enabled.
+  // appearing in `cpRemaining`, so the foot says so.
   const freeGrants = me === null
     ? 0
     : Number(me.flags.freeColonialCp ?? 0) + Number(me.flags.freeOperationCp ?? 0) + Number(me.flags.freeIndianCp ?? 0);
 
-  /**
-   * The fold state is remembered per browser (`ie_show_unavailable`): a reader
-   * who studies the printed restrictions once keeps them open, and everyone
-   * else gets the legal rows without a scroll.  The board supplies the live
-   * value so the Display menu's switch applies without a reload; on its own the
-   * panel reads storage once, like the other preference-driven controls.
-   */
+  /** Fold state remembered per browser (`ie_show_unavailable`); the board supplies it live, otherwise storage is read once. */
   const [internalShow, setInternalShow] = React.useState<boolean>(() => readShowUnavailable());
   const showUnavailable = liveShowUnavailable ?? internalShow;
   const setShowUnavailable = (open: boolean) => {
-    // The board owns the preference when it is connected (so the Display menu,
-    // the fold and the storage key cannot drift); on its own the panel writes
-    // it directly, exactly like the other preference-driven controls.
+    // The board owns the preference when connected (so the menu, fold and
+    // storage cannot drift); otherwise the panel writes it directly.
     if (setLiveShowUnavailable !== undefined) setLiveShowUnavailable(open);
     else {
       writeShowUnavailable(open);
@@ -361,25 +283,13 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
     }
   };
 
-  /**
-   * Run a row.  `spaceActions` already funnels each `run` through the board's
-   * `doAction` wrapper with the row's own label and reason, so the rejection
-   * notice names exactly the action the player clicked; wrapping it again here
-   * would arm a second probe for the same click.
-   */
+  /** Run a row; `spaceActions` already wraps each `run` in `doAction` with its label and reason, so wrapping again double-probes. */
   const runAction = (item: SpaceAction): void => {
     if (!item.enabled) return;
     item.run();
   };
 
-  /**
-   * One action row.  Legal and refused rows share the exact same markup: the
-   * wrapper keeps the historic `ie-action-<id>` address and the `data-enabled`
-   * flag, and the button keeps the name of the button it replaced (or the
-   * `ie-action-now-<id>` shortcut address).  Only the placement differs — legal
-   * rows in the "available now" strip, refused ones behind the fold — so a
-   * selector finds the same control wherever it is rendered.
-   */
+  /** One action row; legal and refused share markup (historic `ie-action-<id>`, `data-enabled`, replaced button name). */
   const actionRow = (item: SpaceAction, primary = false) => {
     const legacy = LEGACY_ACTION_IDS[item.id];
     return (
@@ -391,11 +301,8 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
       data-enabled={item.enabled ? "true" : "false"}
     >
       {/*
-        One accent per surface (MINIMAL_UI §6).  The cheapest legal row keeps the
-        filled button; the other legal rows, and every refused row, are
-        outlined.  A refused row used to be filled too — behind `opacity: .4`,
-        which read as "you could press this" on a panel whose whole point is
-        that you cannot.
+        One accent per surface (MINIMAL_UI §6): the cheapest legal row is filled,
+        all others outlined — a filled refused row reads as pressable.
       */}
       <button
         type="button"
@@ -404,11 +311,7 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
         className={primary
           ? "ie-btn ie-btn-xs"
           : item.enabled ? "ie-btn secondary ie-btn-xs" : "ie-btn secondary"}
-        // The button keeps the name of the control it replaced (`ie-gw-march`,
-        // …); a row without a historic name is addressed by its wrapper's
-        // `ie-action-<id>` and, while legal, also by the strip's
-        // `ie-action-now-<id>`.  The War tab's copy prefixes every id so the two
-        // mounted copies never answer to the same selector.
+        // Keep the replaced control's name (`ie-gw-march`, …); otherwise the wrapper and `ie-action-now-<id>` address it.
         data-testid={legacy !== undefined
           ? `${testIdPrefix}${legacy.replace(/^ie-/, "")}`
           : (item.enabled ? `${testIdPrefix}action-now-${item.uid ?? item.id}` : undefined)}
@@ -420,19 +323,14 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
         {item.cost > 0 && <span className="ie-action-cost" aria-hidden="true"> · {item.cost} CP</span>}
         {item.extra !== undefined && <span className="ie-action-cost" aria-hidden="true"> · {item.extra}</span>}
       </button>
-      {/* The reason is a block, not a title attribute: the printed restriction
-          must be legible on a phone, where a tooltip needs a pointer. */}
+      {/* The reason is a block, not a title: the restriction must be legible on
+          a phone, where a tooltip needs a pointer. */}
       {!item.enabled && item.reason !== undefined && <span className="ie-action-reason">{item.reason}</span>}
     </div>
     );
   };
 
-  /**
-   * The legal rows, cheapest first.  Cost order rather than rulebook order: the
-   * list exists to be clicked without reading, and a 1 CP build sits above a
-   * 4 CP alliance.  Ties keep their list order so the list is stable between
-   * renders.
-   */
+  /** Legal rows, cheapest first (the list is clicked without reading); ties keep list order. */
   const enabledRows: SpaceAction[] = React.useMemo(
     () => rows.filter((item) => item.enabled).sort((a, b) => a.cost - b.cost),
     [rows],
@@ -472,9 +370,7 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
           )}
 
           {/*
-            * The legal rows, and the only copy of them.  A typical space
-            * refuses ten of its twelve rows, so the two that work are printed
-            * first, in cost order, with no scroll and no second list below.
+            * The legal rows and their only copy, cheapest first, with no second list.
             */}
           {enabledRows.length > 0 ? (
             <div className="ie-action-now" data-testid={`${testIdPrefix}action-available`} data-count={enabledRows.length}>
@@ -500,9 +396,7 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
           )}
 
           {/*
-            * The refused rows, folded.  They are never dropped: a disabled row's
-            * reason is how a player learns the restriction, so the section stays
-            * in the DOM with every printed reason behind one summary line.
+            * Refused rows fold but never drop: their reason teaches the restriction.
             */}
           {refusedByGroup.length > 0 && (
             <details
@@ -540,9 +434,7 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
         </div>
       )}
 
-      {/* The selection echo: a unit chosen on the Space page moves from here,
-          and the cost chip answers "what can I afford" at a glance now that the
-          grouped heads are gone. */}
+      {/* The selection echo; the CP chip answers "what can I afford" at a glance. */}
       {canAct && (selectedUnitDef !== undefined || enabledRows.length > 0) && (
         <div className="ie-action-foot" data-testid={`${testIdPrefix}action-foot`}>
           <span className="ie-action-cp-note">
@@ -567,15 +459,10 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
   );
 };
 
-// ---------------------------------------------------------------------------
-// The composite (suites that render the panel on its own)
-// ---------------------------------------------------------------------------
+// --- The composite (suites that render the panel on its own) ---
 
 export interface SpacePanelProps extends SpaceBaseProps {
-  /**
-   * The composite's own inputs: the unit picker's selection state, and the rows'
-   * engine inputs when the caller does not pass `rows`.
-   */
+  /** Unit-picker selection state; the rows' engine inputs follow when `rows` is omitted. */
   selectedUnit?: string | null;
   setSelectedUnit?: (id: string | null) => void;
   selectedUnitIds?: string[];
@@ -632,15 +519,7 @@ const invokeSetter = (
   else setter.current(id);
 };
 
-/**
- * Detail + actions, in that order.
- *
- * The board does not use this composition any more — the two halves are
- * separate pages of the Orders panel — but the panel suites render it as one
- * element.  It computes the rows itself when the caller does not supply them,
- * which is the contract the panel had before the split: one component, one
- * action list, no caller-side bookkeeping.
- */
+/** Detail + actions for the panel suites; the board uses separate Orders pages.  Computes rows when the caller does not supply them. */
 export const SpacePanel = (props: SpacePanelProps) => {
   const {
     G, selected, viewer, me, locale, t, phase, canAct, selectedUnit, selectedUnitDef,

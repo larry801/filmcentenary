@@ -2,19 +2,12 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 
 /**
- * The orders drawer's geometry, read from the cascade rather than rendered.
+ * The orders drawer's geometry, read from the cascade. A phone (<768 px) has no
+ * drawer — `.ie-turn-slot` becomes `display: contents` — but `panelOpen` is still
+ * set by a pending decision or battle, so the stylesheet must scope the desktop
+ * gutter (unscoped `padding-right: 358px` once squeezed the map to zero height).
  *
- * A phone has no drawer: below 768 px `90-phone.css` makes `.ie-turn-slot`
- * `display: contents` and the sheet owns Orders instead.  But `panelOpen` — and
- * therefore the `data-orders-open` attribute — is still set by a pending
- * decision or a battle (`useBoardModel`, and it is never cleared), so the
- * stylesheet is the guard that keeps a desktop-only reservation from reaching a
- * 390 px screen.  Unscoped, `padding-right: 358px` on `.ie-map-footer` left
- * ~26 px of card, wrapped the legend one glyph per line, and squeezed
- * `.ie-map-stage` to zero height: the map went missing on a phone.
- *
- * The tests parse the rule's enclosing blocks by brace depth, not by line, so
- * moving the rule without moving its `@media` wrapper still fails.
+ * Rules are parsed by brace depth, so moving one out of its `@media` still fails.
  */
 
 const stylesDir = join(__dirname, "styles");
@@ -28,9 +21,8 @@ const declarations = (
 ): {value: string; ancestors: string[]}[] => {
   const found: {value: string; ancestors: string[]}[] = [];
   const stack: string[] = [];
-  // Split into statements at braces while tracking the open blocks.  A line is
-  // a block opener, a closer, or a declaration — the stylesheets are written
-  // one declaration per line, which `ieTokens.test.ts` relies on too.
+  // Split at braces while tracking open blocks; the stylesheets are one
+  // declaration per line (as `ieTokens.test.ts` expects).
   for (const rawLine of css.split("\n")) {
     const line = rawLine.trim();
     if (line.endsWith("{")) {
@@ -71,8 +63,7 @@ describe("the orders drawer's space-card gutter", () => {
     for (const gutter of gutters) {
       expect(gutter.value).toContain("var(--ie-orders-drawer");
     }
-    // The property is defined on the table and shrinks with the viewport, so a
-    // narrow desktop cannot be covered by a fixed-width drawer.
+    // Defined on the table with `clamp(`, so a narrow desktop is never covered.
     const definition = declarations(css, ".ie-table", "--ie-orders-drawer");
     expect(definition).toHaveLength(1);
     expect(definition[0].value).toContain("clamp(");

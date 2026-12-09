@@ -12,12 +12,10 @@ import {nationalityLabel} from "../engine/nationality";
 import {engineReasonText} from "./reasonText";
 
 /**
- * Bilingual, key-driven rendering for the Imperial Elegy engine log.
- *
- * The engine deliberately stores a stable key plus public arguments rather
- * than a rendered sentence.  This module is the single display-time mapping
- * from that pair to English / Simplified Chinese, so the log is not locale
- * dependent state and player views never leak raw JSON.
+ * Bilingual, key-driven rendering for the Imperial Elegy engine log: the single
+ * display-time mapping from the engine's stable key + arguments to English or
+ * Simplified Chinese, so the log is not locale-dependent state and player views
+ * never leak raw JSON.
  */
 
 export type LogLocale = "en" | "zh_CN";
@@ -26,14 +24,10 @@ export type LogLocale = "en" | "zh_CN";
 export type LogTextEntry = Pick<LogEntry, "key" | "args" | "power">;
 
 /**
- * A rendered log entry, split so the board can draw a card as a control.
- *
- * The formatters still produce one sentence, with each card name carried as a
- * `card` segment instead of a substring.  That keeps the sentence logic in one
- * place while letting the log put the card's CP and a click on it: the caller
- * renders `text` as written and `card` as a chip that opens the inspector.
- * {@link logText} joins the same segments back into plain text for exports,
- * tests and anything that needs a string.
+ * A rendered log entry split so the board can draw a card as a control: the
+ * formatter produces one sentence, each card name carried as a `card` segment
+ * so the caller renders `text` as written and `card` as a chip opening the
+ * inspector.  {@link logText} joins them back into plain text.
  */
 export type LogSegment =
   | {kind: "text"; text: string}
@@ -46,11 +40,9 @@ const text = (locale: LogLocale, en: string, zh: string): string => (locale === 
 const str = (value: unknown): string => (value === undefined || value === null ? "" : String(value));
 
 /**
- * An engine reason list as the log prints it.
- *
- * The engine stores refusal reasons as English text and joins several of them
- * with " | "; a Chinese log has to translate each part, so the log and the
- * action rows share one table (`reasonText.ts`) instead of drifting apart.
+ * An engine reason list as the log prints it: reasons are English joined with
+ * " | ", so each part is translated through the shared `reasonText.ts` table the
+ * action rows also use.
  */
 const reasonList = (value: unknown, locale: LogLocale): string => engineReasonText(locale, str(value));
 
@@ -89,14 +81,10 @@ const article = (word: string): string => (/^[aeiou]/i.test(word) ? "an" : "a");
 const HIDDEN_CARD = "hidden";
 
 /**
- * Sentinels around a card id inside a formatted sentence.
- *
- * The formatters build one string, and a card name is one word of it ("played
- * ⟨card⟩ for CP").  Wrapping the id rather than the name keeps every sentence
- * template untouched while {@link logSegments} can hand the id to the board, so
- * the log draws a CP chip for the card instead of spelling its title out.  The
- * characters are control codes no engine argument can carry, and {@link logText}
- * removes them, so the plain string stays exactly what it was before.
+ * Sentinels around a card id inside a formatted sentence: wrapping the id (not
+ * the name) keeps every template untouched while {@link logSegments} can hand
+ * the id to the board for a CP chip.  The control codes cannot occur in an
+ * engine argument, and {@link logText} strips them.
  */
 const CARD_MARK_OPEN = "\u0001";
 const CARD_MARK_CLOSE = "\u0002";
@@ -112,9 +100,8 @@ const cardName = (value: unknown, locale: LogLocale): string => {
 };
 
 /**
- * A card as it appears in a sentence: the marked id for a real card, so the
- * log can render it as a chip, and plain wording for a card the viewer may not
- * see (a hidden one must never reach the board as a link).
+ * A card as a sentence names it: the marked id for a real card (a chip in the
+ * log), plain wording for a hidden or unknown card, which must never be a link.
  */
 const cardLabel = (value: unknown, locale: LogLocale): string => {
   const id = str(value);
@@ -308,11 +295,8 @@ const minorLabel = (value: unknown, locale: LogLocale): string => {
 };
 
 /**
- * A war participant: a player power's name, else a non-player power's.
- *
- * Several 32.4 / 30.2 lines name a non-player belligerent ("Belgium",
- * "Poland"); `powerLabel` has no entry for those and used to print the raw
- * English name.
+ * A war participant: a player power's name, else a non-player power's, so 32.4/
+ * 30.2 lines naming "Belgium"/"Poland" do not print the raw English name.
  */
 const nonPlayerLabel = (value: unknown, locale: LogLocale): string => {
   const id = str(value);
@@ -392,9 +376,8 @@ const treatyOptionLabel = (value: unknown, locale: LogLocale): string => {
 };
 
 /**
- * `settleLimitedWar` reports stable codes rather than prose.  Decode the ones
- * the engine can currently emit; anything newer still renders as a readable
- * token instead of an empty sentence.
+ * `settleLimitedWar` reports stable codes; decode the ones it can emit, and let
+ * anything newer render as a readable token rather than an empty sentence.
  */
 const settlementIssueLabel = (value: unknown, locale: LogLocale): string => {
   const issue = str(value);
@@ -426,8 +409,8 @@ const victorLabel = (value: unknown, locale: LogLocale): string => {
 };
 
 /**
- * Prefix a body with the acting power.  English needs a space, Chinese does
- * not; entries without a power read as standalone sentences.
+ * Prefix a body with the acting power: English needs a space, Chinese does not;
+ * entries without a power read as standalone sentences.
  */
 const withActor = (entry: LogTextEntry, locale: LogLocale, enBody: string, zhBody: string): string => {
   const name = entry.power === undefined ? "" : powerLabel(entry.power, locale);
@@ -1451,9 +1434,8 @@ const FORMATTERS: Record<string, Formatter> = {
         : winner === "ta"
           ? text(locale, "TA wins", "TA 获胜")
           : text(locale, "no winner", "无人获胜");
-    // 29.2's printed modifiers are per unit on the submap plus naval
-    // supremacy.  The totals alone leave a reader unable to check them without
-    // recounting both submaps, so the engine's source list is spelled out.
+    // 29.2's modifiers are per unit on the submap plus naval supremacy; spelling
+    // out the engine's source list lets a reader check the totals.
     const breakdown = (value: unknown): string => {
       const codes = str(value).split(",").filter(Boolean);
       const counts = new Map<string, number>();
@@ -3489,9 +3471,8 @@ const FORMATTERS: Record<string, Formatter> = {
   unitDisplaced: (entry, locale) => {
     const from = spaceName(entry.args?.from, locale);
     const to = spaceName(entry.args?.to, locale);
-    // Prefer the displaced counter's own kind (army / elite corps / …): two
-    // units leaving the same space otherwise read as the same sentence.  The
-    // domain-only fallback still names the arm instead of the raw code.
+    // Prefer the counter's own kind (army / elite corps / …) so two units from
+    // one space differ; the domain-only fallback still names the arm.
     const kind = entry.args?.unitKind !== undefined
       ? unitKind(entry.args?.unitKind, locale)
       : unitKind(entry.args?.kind, locale);
@@ -4402,12 +4383,9 @@ const humanizeKey = (key: string): string => {
 };
 
 /**
- * Format one engine log entry.  Known keys always return a translated
- * sentence; an unknown key degrades to a readable label rather than raw JSON.
- *
- * A card the viewer may see is printed with its title, exactly as the sentence
- * templates read; the card markers {@link logSegments} consumes are invisible
- * here, so callers that want a string (exports, tests, `copy`) get one.
+ * Format one engine log entry: known keys return a translated sentence, an
+ * unknown key a readable label rather than raw JSON.  Card markers are invisible
+ * here, so callers wanting a string (exports, tests, `copy`) get one.
  */
 export const logText = (entry: LogTextEntry, locale: LogLocale): string =>
   logSegments(entry, locale)
@@ -4415,12 +4393,9 @@ export const logText = (entry: LogTextEntry, locale: LogLocale): string =>
     .join("");
 
 /**
- * The same sentence as {@link logText}, split into text and cards.
- *
- * The board renders the text as written and each card segment as its own
- * control, which is how a log line shows a card's CP and opens it on click.  A
- * single-entry sentence never yields two adjacent text segments, and a
- * sentence without a visible card yields one text segment.
+ * The same sentence as {@link logText}, split into text and cards so the board
+ * renders each card segment as a control showing its CP and opening on click.
+ * A sentence without a visible card yields one text segment.
  */
 export const logSegments = (entry: LogTextEntry, locale: LogLocale): LogSegment[] => {
   const formatter = FORMATTERS[entry.key];

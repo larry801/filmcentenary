@@ -202,8 +202,7 @@ describe("25.7.1 bonus-impulse alliance choice", () => {
     expect(steps()).toBe(before - 1);
     expect(beginImpulseUpkeep(G, ctxFor("FR"), "FR")).toBe(false);
     expect(G.pending).toBeNull();
-    // Everyone else passed: the same bonus slot can recur for the same player.
-    // Re-enter it without another player's activation replacing the stamp.
+    // Everyone else passed: the same bonus slot can recur; re-enter it directly.
     G.turnIndex = 4;
     advanceGwImpulse(G, ctxFor("FR"));
     resolvePending(G, ctxFor(G.pending!.power), "FR");

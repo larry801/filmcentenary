@@ -1,19 +1,9 @@
 /**
- * The headless bot seat of a solo match.
- *
- * A solo match is *not* the six-board hotseat shell: only the player's own
- * board is mounted, so the five bot seats need a driver that does not render a
- * seat interface at all.  boardgame.io still gives every seat its own client
- * (and therefore its own credentials); this component mounts one of those
- * clients and submits the same Rule 34 decision the hotseat shell's board
- * would have submitted.
- *
- * Keeping the driver on the board props is deliberate: `moves` are owned by the
- * seat's own client, exactly as in an online match, so the engine sees the
- * bot's player id and cannot mistake the move for the human seat's.
- *
- * The loop itself lives in `useBotAutoSubmit`, shared with the hotseat shell —
- * the same rule, the same timing and one place to change them.
+ * The headless bot seat of a solo match.  Only the player's board is mounted, so
+ * the five bot seats need a driver that renders no seat interface; it mounts one
+ * of boardgame.io's per-seat clients and submits the same Rule 34 decision the
+ * hotseat shell would; `moves` stay on that client so the engine sees the bot's
+ * player id.  `useBotAutoSubmit` owns the loop for both shells.
  */
 import React from "react";
 import {Ctx} from "boardgame.io";
@@ -29,12 +19,8 @@ export interface SoloBotSeatProps {
 
 /**
  * Raised when a bot's own escape move was refused too: the match can no longer
- * be advanced automatically.
- *
- * A context rather than a prop: boardgame.io's `Client` only forwards its own
- * props (matchID, playerID, …) to the board, and the solo page must not rebuild
- * the cached client to pass a callback.  The page provides it; the headless
- * seat reads it.
+ * advance automatically.  A context, not a prop, because boardgame.io's `Client`
+ * only forwards its own props and the page must not rebuild the cached client.
  */
 export interface SoloStuckDetail {
   power: Power;

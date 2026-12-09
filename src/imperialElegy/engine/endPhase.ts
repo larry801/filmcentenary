@@ -1,25 +1,13 @@
 /**
  * Imperial Elegy — pure planning helpers for the printed end-phase steps.
  *
- * The end phase (rule 20.0) runs twelve steps in a fixed order.  `resolveEnd`
- * in `moves.ts` walks `economy.ts#endPhaseOrder` and applies each step; this
- * module owns the *pure* decision logic for the steps that need board
- * inspection, so the printed cadence can be tested without mutating state:
- *
- *  - 20.1 Militarism: `militarismOptions` (one free army step under the 12.2
- *    rules, or protecting a fort of level 1-2 from the 20.2 degradation).
- *  - 20.3 Non-Player Power Build Step: `nonPlayerBuildPlan` / `italianRebuildPlan`
- *    (the End Phase Build Box bookkeeping + Italy's full-strength rebuild).
- *  - 20.4 Naval Units Go to Port: `navalReturnPlan` (nearest friendly port,
- *    four-unit port stacking, enemy-occupied ports excluded, elimination when
- *    the power controls no port).
- *  - 20.5 Set manpower: `manpowerExcess` (the standing armies over each
- *    manpower track after `recomputeTracks`).
- *  - 20.8 Progress Wars of Independence: `woiProgressPlan` (which +1 markers
- *    gain independence this phase and which 0 markers flip).
- *
- * `moves.ts` applies the plans and owns the side effects (placing/removing
- * units, displacement, stability, logs).
+ * `resolveEnd` in `moves.ts` walks rule 20.0's twelve steps via
+ * `economy.ts#endPhaseOrder`; this module owns the *pure* decision logic, so the
+ * printed cadence is testable without mutating state: 20.1 Militarism
+ * (`militarismOptions`), 20.3 Non-Player Power Build Step (`nonPlayerBuildPlan` /
+ * `italianRebuildPlan`), 20.4 Naval Units Go to Port (`navalReturnPlan`), 20.5 Set
+ * manpower (`manpowerExcess`), 20.8 Wars of Independence (`woiProgressPlan`).
+ * `moves.ts` applies the plans and owns the side effects.
  */
 
 import {ImperialElegyState, NonPlayerBuildBox, Power, PowerOrMinor, SpaceId, Unit} from "../types";
@@ -65,9 +53,7 @@ import {
 /** Rule 5.5.4: a port holds a maximum of four naval units. */
 export const PORT_NAVAL_CAPACITY = 4;
 
-// ---------------------------------------------------------------------------
 // 20.1 — Militarism
-// ---------------------------------------------------------------------------
 
 /** The four printed Militarism benefits (rule 20.1). */
 export type MilitarismBenefit = "army" | "reserve" | "fort" | "skip";
@@ -84,24 +70,14 @@ export interface MilitarismOption {
 }
 
 /**
- * Rule 20.1: "Players gain one of the following benefits: gain one army step
- * (either reserve or standing) or prevent a fort from degrading in the next
- * step. Players cannot prevent level 3 forts from degrading."
+ * Rule 20.1: one army step (reserve or standing, at 12.2's rules) or fort
+ * protection; level 3 forts cannot be protected.
  *
- * The army step is "a 1 CP recruitment action [12.2], applying all relevant
- * rules", so every standing option is passed through the live
- * `canRecruitIn` (home key, ownership, manpower/colonial/Arab pools, the UK's
- * Professional Army, OT Local Autonomy) plus the stacking and counter checks
- * the recruit move makes.  A reserve step needs room in the holding box and a
- * reserve counter.
- *
- * The benefit is the power's own fort: 24.1's "prevent a fort from degrading"
- * is written for the player's own fortifications, and offering every fort on
- * the board let a seat spend its whole Militarism step protecting an opponent's
- * (the Rule 34 bot reliably did, picking the first fort in map order).  The
- * Indian fort never degrades, so protecting it would be a no-op.  The printed
- * rule gives no "skip" choice: it is only present when no benefit is legal, so
- * a player who can take a step must take one.
+ * Standing options pass through `canRecruitIn` (home key, ownership, manpower/
+ * colonial/Arab pools, Professional Army, Local Autonomy) plus stacking and counter
+ * checks; a reserve step needs holding-box room and a counter. The fort benefit is
+ * the power's own fort (24.1), levels 1-2, and skip exists only when nothing else is
+ * legal — a player who can take a step must.
  */
 export const militarismOptions = (G: ImperialElegyState, power: Power): MilitarismOption[] => {
   const options: MilitarismOption[] = [];
@@ -169,8 +145,7 @@ export const militarismOptions = (G: ImperialElegyState, power: Power): Militari
   }
 
   if (options.length === 0) {
-    // Rule 20.1 has no optional "skip": it is only a deterministic fallback
-    // for a player with no legal benefit at all.
+    // Rule 20.1 has no optional "skip": it is only a deterministic fallback for a player with no legal benefit at all.
     options.push({
       id: "skip",
       benefit: "skip",
@@ -193,9 +168,7 @@ export const defaultMilitarismOption = (options: readonly MilitarismOption[]): M
     labelZh: "没有合法的军事主义收益",
   };
 
-// ---------------------------------------------------------------------------
 // 20.5 — Set manpower (armies over the new limit)
-// ---------------------------------------------------------------------------
 
 /** One manpower track that is over its limit after 20.5 (UK/OT keep two tracks). */
 export interface ManpowerExcessTrack {
@@ -228,25 +201,21 @@ const standingArmiesOnMap = (
     );
 
 /**
- * Rule 20.5: "Players set their manpower based on how many keys they control
- * [7.2]. Armies in excess of a player's new manpower limit are eliminated."
+ * Rule 20.5: manpower is set from the keys controlled [7.2] and armies over the new
+ * limit are eliminated.
  *
- * Only standing armies on the map count (reserve armies sit in the holding
- * box and are not eliminated by 20.5).  The UK's British/colonial armies and
- * the Ottomans' Turkish/Arab armies use their separate printed manpower tracks,
- * so each track is checked against its own final value from `recomputeTracks`.
- * 33.2.1 places Indian *and* Commonwealth armies on the colonial track.  The
- * printed 20.5 text does not ask the owner to choose which track's excess is
- * removed — every marker is set from its own keys, so each over-limit track is
- * trimmed separately (the owner only chooses which army inside that track).
+ * Only standing armies on the map count (reserves sit in the holding box). UK
+ * British/colonial and OT Turkish/Arab armies use separate printed tracks, each
+ * checked against its own `recomputeTracks` value (33.2.1 puts Indian and
+ * Commonwealth armies on the colonial track); every over-limit track is trimmed
+ * separately and the owner only picks which army goes.
  */
 export const manpowerExcess = (G: ImperialElegyState, power: Power): ManpowerExcessTrack[] => {
   const p = G.powers[power];
   const tracks: {key: ManpowerExcessTrack["key"]; limit: number; units: Unit[]}[] = [];
   if (power === "UK") {
     // 33.2.1: British and colonial manpower are separate markers; Indian and
-    // Commonwealth armies both draw on the colonial track, so neither belongs
-    // to the British (primary) count.
+    // Commonwealth armies draw on the colonial track, not the primary count.
     const colonial = (u: Unit): boolean => u.flags?.indian === true || u.flags?.cw === true;
     tracks.push({key: "primary", limit: p.manpower, units: standingArmiesOnMap(G, power, (u) => !colonial(u))});
     tracks.push({key: "indian", limit: p.secondaryManpower ?? 0, units: standingArmiesOnMap(G, power, colonial)});
@@ -267,9 +236,7 @@ export const manpowerExcess = (G: ImperialElegyState, power: Power): ManpowerExc
 };
 
 
-// ---------------------------------------------------------------------------
 // 20.3 — Non-Player Power Build Step
-// ---------------------------------------------------------------------------
 
 /** The campaign's printed build box (playbook p. 3: Tuscany, Serbia, Bosnia, Bulgaria, Romania). */
 export const initialNonPlayerBuildBox = (): NonPlayerBuildBox => ({
@@ -287,10 +254,9 @@ export interface NonPlayerBuildEntry {
   /** The minor's home space (null when the data has no home for it). */
   home: SpaceId | null;
   /**
-   * "promote" flips a reduced army to full; "placeReduced" puts a 1-step army
-   * on the map; "placeReserve" puts a 1-step Polish reserve counter in the
-   * Polish reserve armies holding box (22.5(1): the 4th/5th armies are reserve
-   * counters and stay in the box during peacetime).
+   * "promote" flips a reduced army to full; "placeReduced" puts a 1-step army on
+   * the map; "placeReserve" puts a 1-step Polish reserve counter in the holding box
+   * (22.5(1): the 4th/5th armies stay in the box during peacetime).
    */
   action: "promote" | "placeReduced" | "placeReserve";
   /** The army to flip for "promote". */
@@ -303,10 +269,9 @@ export interface NonPlayerBuildEntry {
 const BUILD_STEPS: Record<string, number> = {Poland: 2};
 
 /**
- * The map space that shares a minor's name (20.3: "place the army in the space
- * that shares the name with the minor power").  The printed roster is fully
- * mapped in `MINOR_POWER_HOMES`; Poland gains independence during play and has
- * no entry there, so fall back to the space id / `minorHome` marker.
+ * The space sharing a minor's name (20.3). `MINOR_POWER_HOMES` maps the printed
+ * roster; Poland gains independence during play and has no entry, so fall back to
+ * the space id / `minorHome` marker.
  */
 const homeForMinor = (G: ImperialElegyState, minor: string): SpaceId | null => {
   if (minor === POLAND && G.spaces.poland?.control === POLAND) return "poland";
@@ -321,34 +286,21 @@ const homeForMinor = (G: ImperialElegyState, minor: string): SpaceId | null => {
 };
 
 /**
- * Rule 20.3: "give each independent minor power in the build box one army
- * step. Minor powers with no army on the map place the reduced army from the
- * box on the map. While minor powers with a reduced army flip that army to
- * full strength. ... This step increase cannot give a minor power more than 1
- * army (exception: Poland, rule 22.5)."
+ * Rule 20.3: each independent minor in the build box gets one army step — flip a
+ * reduced army to full, else place the reduced army from the box — and the step
+ * cannot give a minor more than 1 army (exception: Poland, rule 22.5).
  *
- * The plan is deterministic: a reduced army is promoted before a new one is
- * placed, and the new army always appears on the space that shares the minor's
- * name (e.g. Serbian units are placed in independent Serbia).
- *
- * 20.3 explicitly cannot place a second army (except Poland). The larger 4.2
- * physical pools apply to player actions/events, not this automatic build.
- * Existing reduced armies may still be promoted. `nonPlayerHasCounterFor`
- * also guards each replacement against the physical counter pool.
- *
- * Poland is gated on rule 22.5: only an independent Poland build-box power
- * takes the two Polish steps.  Its allowance (Polish spaces + 1) counts the map
- * **and** the holding box, so once the three standing counters are on the map
- * the next step places a reduced reserve counter in the Polish reserve armies
- * holding box instead of a fourth standing army.
+ * Deterministic: promote before placing, and place on the space sharing the minor's
+ * name. The larger 4.2 pools are for player actions, and `nonPlayerHasCounterFor`
+ * guards the counter pool. Poland's allowance (spaces + 1) counts map **and** holding
+ * box, so once three standing counters are out the next step adds a reserve counter.
  */
 export const nonPlayerBuildPlan = (G: ImperialElegyState): NonPlayerBuildEntry[] => {
   const box = buildBoxOf(G);
   const plan: NonPlayerBuildEntry[] = [];
   for (const minor of box.minors) {
-    // 22.2: "All Italian minor powers cease to exist."  A unified Italy's
-    // spaces must not receive a minor-power build step (the printed 20.3 minor
-    // is no longer an independent power), so skip them for the 22.4 rebuild.
+    // 22.2: "All Italian minor powers cease to exist." A unified Italy's spaces get
+    // no minor-power build step; the 22.4 rebuild covers them.
     if (G.persistent.italyUnified === true && ITALIAN_MINOR_POWERS.has(minor)) continue;
     if (G.eliminatedMinors?.includes(minor)) continue;
     const home = homeForMinor(G, minor);
@@ -363,9 +315,7 @@ export const nonPlayerBuildPlan = (G: ImperialElegyState): NonPlayerBuildEntry[]
     const steps = isPoland ? BUILD_STEPS[POLAND] : 1;
     const reduced = armies.filter((unit) => unit.steps < 2);
     let total = armies.length;
-    // "army" is the printed Polish standing counter; a legacy save may still
-    // hold a Polish counter created as a generic "minorArmy", which also uses
-    // one of the three standing counters.
+    // "army" is the printed Polish standing counter; a legacy generic "minorArmy" also uses one of the three standing counters.
     let standingOnMap = armies.filter(
       (unit) =>
         (unit.kind === "army" || unit.kind === "minorArmy") &&
@@ -409,29 +359,23 @@ export interface ItalianRebuildPlan {
   /** Destroyed Italian units placed back on the map with Italian redeployment. */
   rebuild: ItalianRebuildEntry[];
   /**
-   * 22.4 "Place destroyed Italian units in the Minor Power Build Box space
-   * marked Italy": units with no legal redeployment space stay there for the
-   * next end phase instead of being placed illegally.
+   * 22.4 "Place destroyed Italian units in the Minor Power Build Box space marked
+   * Italy": units with no legal redeployment space stay there for the next end
+   * phase rather than being placed illegally.
    */
   heldBack: {italianArmy: number; squadron: number; dreadnought: number};
 }
 
 /**
- * Rule 20.3: "If Italy is unified they automatically rebuild all their units
- * at full strength and flip all reduced units to full strength. Then conduct
- * an Italian redeployment [22.4]."
+ * Rule 20.3: a unified Italy rebuilds all units at full strength and flips reduced
+ * ones, then conducts an Italian redeployment [22.4].
  *
- * Returns null while Italy is not unified.  Destroyed Italian units are tracked
- * in the build box by `removeUnit`; they are placed back through the very same
- * 22.4 order the unification uses (Rome, then the frontier next to
- * player-controlled spaces, then any other Italian space; the naval units go to
- * Naples or Piedmont).  `italianArmyDeploySpaces`/`italianNavalDeploySpace` in
- * rules.ts are shared with `redeployItaly`, so the two paths cannot drift.
- *
- * The plan is idempotent: it only fills the spaces that do not already hold an
- * Italian army, never exceeds the three printed standing armies / four printed
- * army counters, and reports the units it could not place in `heldBack` (they
- * stay in the Italy box).
+ * Null while Italy is not unified. Units destroyed into the build box return through
+ * the same 22.4 order unification uses (Rome, then the frontier next to a player's
+ * spaces, then any other Italian space; naval units to Naples or Piedmont) — the
+ * deploy helpers are shared with `redeployItaly`, so the paths cannot drift.
+ * Idempotent: only empty spaces are filled, the printed limits respected, and
+ * unplaceable units reported in `heldBack`.
  */
 export const italianRebuildPlan = (G: ImperialElegyState): ItalianRebuildPlan | null => {
   if (G.persistent.italyUnified !== true) return null;
@@ -446,9 +390,8 @@ export const italianRebuildPlan = (G: ImperialElegyState): ItalianRebuildPlan | 
   const lost = buildBoxOf(G).italy;
   const armies = Object.values(G.units).filter((unit) => unit.owner === "IT" && unit.kind === "italianArmy");
   const standing = armies.filter((unit) => unit.space !== null && unit.space !== undefined).length;
-  // 22.4 places one standing army in Rome and one in each frontier space; a
-  // destroyed reserve counter (the 22.3.1 grant) returns to the reserve armies
-  // holding box rather than becoming a fourth standing army.
+  // 22.4 places one standing army in Rome and one per frontier space; a destroyed
+  // reserve counter (the 22.3.1 grant) returns to the reserve holding box.
   const target = italianArmyTarget(G);
   const totalRoom = Math.max(
     0,
@@ -470,9 +413,8 @@ export const italianRebuildPlan = (G: ImperialElegyState): ItalianRebuildPlan | 
     planned.push(space);
     placedArmies += 1;
   }
-  // Only a granted reserve counter (target above the three standing armies) may
-  // return to the reserve box; an unplaceable standing army stays in the Italy
-  // build box for the next end phase.
+  // Only a granted reserve counter may return to the reserve box; an unplaceable
+  // standing army stays in the Italy build box for the next end phase.
   const reserveRoom = Math.max(
     0,
     Math.min(
@@ -500,9 +442,7 @@ export const italianRebuildPlan = (G: ImperialElegyState): ItalianRebuildPlan | 
   return {promote, rebuild, heldBack};
 };
 
-// ---------------------------------------------------------------------------
 // 20.4 — Naval Units Go to Port
-// ---------------------------------------------------------------------------
 
 export type NavalReturnReason =
   | "adjacentPort"
@@ -546,10 +486,9 @@ const friendlyPortFor = (G: ImperialElegyState, owner: PowerOrMinor, space: Spac
 };
 
 /**
- * Rule 20.4: a friendly-controlled port that contains enemy units is not a
- * legal destination "until the enemy units are dealt with".  Friendly means the
- * returning power's own units and the units of a minor power allied to it; a
- * rebel or unaligned minor counter blocks the port like a hostile power does.
+ * Rule 20.4: a friendly-controlled port holding enemy units is not a legal
+ * destination "until the enemy units are dealt with" — friendly being the power's
+ * own units and an allied minor's; rebels and unaligned minors block it.
  */
 const portHasEnemyUnits = (G: ImperialElegyState, owner: PowerOrMinor, port: SpaceId): boolean => {
   const state = G.spaces[port];
@@ -562,8 +501,7 @@ const portHasEnemyUnits = (G: ImperialElegyState, owner: PowerOrMinor, port: Spa
     if (!unit || unit.owner === owner) continue;
     if (!isPower(owner)) return true;
     if (isPower(unit.owner) || unit.owner === "US" || unit.owner === "IT") {
-      // `hostileOwner` resolves the Great War sides for the US/Italian majors
-      // and limited wars for player powers.
+      // `hostileOwner` resolves the Great War sides for the US/Italian majors and limited wars for player powers.
       if (hostileOwner(G, owner, unit.owner)) return true;
       continue;
     }
@@ -602,16 +540,14 @@ const boxDistances = (G: ImperialElegyState, start: SpaceId, owner: PowerOrMinor
 };
 
 /**
- * Rule 20.4: every naval unit (and land unit at sea) returns to the nearest
- * friendly port; when possible that port must be adjacent to the naval box.
- * A port already holding four naval units cannot take another (5.5.4), so a
- * unit with no room stays at sea.  A power that controls no port at all loses
- * its naval units ("If a power does not control a port their naval units are
- * eliminated").
+ * Rule 20.4: every naval unit (and land unit at sea) returns to the nearest friendly
+ * port, adjacent to the naval box when possible. A port holding four naval units
+ * cannot take another (5.5.4), so a unit with no room stays at sea, and a power
+ * controlling no port loses its naval units.
  *
- * The plan retains all equally-near destinations for the live owner choice.
- * Its one-shot default tries ports in id order, adjacent boxes before farther
- * ones, reserving earlier arrivals' capacity for subsequent units.
+ * All equally-near destinations are kept for the live owner choice; the one-shot
+ * default tries ports in id order, adjacent boxes first, reserving earlier arrivals'
+ * capacity.
  */
 export const navalReturnPlan = (G: ImperialElegyState): NavalReturnEntry[] => {
   const plan: NavalReturnEntry[] = [];
@@ -633,9 +569,8 @@ export const navalReturnPlan = (G: ImperialElegyState): NavalReturnEntry[] => {
       const unitIds = group.map((member) => member.id);
       for (const id of unitIds) processed.add(id);
       const owner = unit.owner;
-      // Rule 20.4: a friendly port that contains enemy units is not a legal
-      // destination "until the enemy units are dealt with", so it is skipped
-      // in favour of the next nearest friendly port.
+      // Rule 20.4: a friendly port holding enemy units is not legal "until the enemy
+      // units are dealt with", so it is skipped for the next nearest friendly port.
       const portCandidates = (space: SpaceId): SpaceId[] =>
         Object.values(SPACES)
           .filter((def) => def.ports?.includes(space))
@@ -706,9 +641,7 @@ export const navalReturnPlan = (G: ImperialElegyState): NavalReturnEntry[] => {
   return plan;
 };
 
-// ---------------------------------------------------------------------------
 // 20.8 — Progress Wars of Independence
-// ---------------------------------------------------------------------------
 
 export interface WoiIndependence {
   space: SpaceId;
@@ -725,13 +658,9 @@ export interface WoiProgressPlan {
 }
 
 /**
- * Rule 20.8: "progress all WoIs on the map by one step. WoIs have two steps: 0
- * and +1. If a space contains a WoI marker that began this phase on its +1 side
- * that space gains independence. ... All 0 WoI markers are flipped to their +1
- * side."
- *
- * The marker is read before anything is flipped, so a marker created this turn
- * can never gain independence in the same phase.
+ * Rule 20.8: WoIs have two steps (0 and +1); a marker that began the phase at +1
+ * gains independence, and every 0 marker flips to +1. Markers are read before
+ * anything flips, so one created this turn cannot gain independence now.
  */
 export const woiProgressPlan = (G: ImperialElegyState): WoiProgressPlan => {
   const independence: WoiIndependence[] = [];
@@ -751,10 +680,7 @@ export const woiProgressPlan = (G: ImperialElegyState): WoiProgressPlan => {
   return {independence, advance};
 };
 
-/**
- * The minor a unit belongs to, for 20.8's "all units, except those belonging to
- * the newly independent minor power, are immediately displaced".
- */
+/** The minor a unit belongs to, for 20.8's displacement of everything except the newly independent minor power's units. */
 export const unitMinor = (owner: PowerOrMinor): string | null => {
   if (isPower(owner)) return null;
   return owner.startsWith("REBEL:") ? owner.slice("REBEL:".length) : owner;

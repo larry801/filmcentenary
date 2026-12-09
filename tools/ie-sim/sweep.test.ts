@@ -1,19 +1,14 @@
 /**
- * Seeded self-play sweep for Imperial Elegy.
+ * Seeded self-play sweep: the real boardgame.io engine (seeded random plugin,
+ * phase/turn flow, move validation, `playerView`) with the Rule 34 bot for every
+ * seat, asserting no action was refused and `harness.ts#checkInvariants` held.
  *
- * Drives the real boardgame.io engine (seeded random plugin, phase/turn flow,
- * move validation and `playerView` redaction) with the Rule 34 bot for every
- * seat, then asserts that no action was refused and that the structural
- * invariants in `harness.ts#checkInvariants` held throughout.
- *
- * Not part of `yarn test` (it lives under `tools/` and is slow).  Run it with:
+ * Under `tools/` (slow, not part of `yarn test`). Run it with:
  *
  *   npx jest --testPathPatterns tools/ie-sim --runInBand
  *   IE_SEEDS=A,B,C npx jest --testPathPatterns tools/ie-sim --runInBand
  *
- * Each seed runs twice: the 1850 campaign to the end of turn 7, then a match
- * that starts in the Great War with aggressive play, so the maneuver, battle,
- * winter and colonial/neutral decisions are all exercised.
+ * Each seed runs the 1850 campaign, then a Great War match with aggressive play.
  */
 import {runSeededGame, SimResult} from "./harness";
 

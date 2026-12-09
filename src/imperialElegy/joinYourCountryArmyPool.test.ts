@@ -1,15 +1,12 @@
 /**
- * 33.2 "Join Your Country's Army!" / 4.2 / 5.5.3.
+ * 33.2 "Join Your Country's Army!" / 4.2 / 5.5.3. The printed rule places every
+ * army gained during the Outbreak Step in London at the start of GW turn 1, even
+ * if the UK is neutral, and 33.2.1 says they cost no manpower. Two edges:
  *
- * The printed rule places every army gained during the Outbreak Step in London
- * at the start of GW turn 1, even if the UK is neutral, and 33.2.1 says they
- * cost no manpower.  Two edges are pinned here:
- *
- *  - the free British armies are standing-army counters, and rule 4.2 prints no
- *    exemption for them, so the gain is capped by the UK 4.2 army pool;
- *  - the placement is unconditional, so London may end overstacked; that excess
- *    must then be resolved by the live 5.5.3 impulse-start upkeep, not silently
- *    dropped or hidden.
+ *  - the free British armies are standing-army counters and 4.2 prints no
+ *    exemption, so the gain is capped by the UK 4.2 army pool;
+ *  - the placement is unconditional, so London may end overstacked, and that
+ *    excess must be resolved by the live 5.5.3 impulse-start upkeep.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";

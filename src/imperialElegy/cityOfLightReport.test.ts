@@ -1,13 +1,8 @@
 /**
- * H-FR-5 The City of Light's roll is public state, not only a log line.
- *
- * The roll used to end with a log entry alone, so the table could miss the raw
- * die, the CP the seat forgone, and why the modified result did or did not
- * score against the current turn.  Keeping the report in `G` is what lets every
- * client raise the same result dialog instead of only the French seat.
- *
- * The rule itself is unchanged (`modified ≤ turn` gains the point, capped at
- * six); these checks pin the record, not a new rule.
+ * H-FR-5 The City of Light's roll is public state: the report keeps the raw die,
+ * the CP the seat forgone, the modified result and whether it scored, so every
+ * client raises the same dialog. The rule is unchanged (`modified ≤ turn` gains
+ * the point, capped at six); these checks pin the record.
  */
 
 import type {Ctx} from "boardgame.io";

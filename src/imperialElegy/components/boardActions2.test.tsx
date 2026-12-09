@@ -1,15 +1,9 @@
 /**
- * Board controls added in round 3 (agent 4):
- *  - 19.10 amphibious assault: origin box/port, up to two loaded armies, enemy
- *    coastal port, legality reasons (2:1 escort, naval presence, army cap);
- *  - 19.1 naval interception: the defender's reactive control keyed to the last
- *    naval move, gated to the legal defender with a printed reason;
- *  - per-kind bilingual labels for every `PendingKind`.
+ * Board controls: 19.10 amphibious assault, 19.1 naval interception (keyed to the
+ * last naval move, gated to the legal defender) and per-kind bilingual labels.
  *
- * Jest runs in a Node environment (no jsdom), so this suite renders the
- * component with the two React hooks it uses stubbed, walks the element tree,
- * and invokes `onClick` against a mocked move bag — the same technique as
- * `boardActions.test.tsx`.
+ * Jest is a Node environment (no jsdom): hooks are stubbed, the element tree is
+ * walked and `onClick` runs against a mocked move bag.
  */
 jest.mock("react", () => {
   const actual = jest.requireActual("react");
@@ -17,10 +11,8 @@ jest.mock("react", () => {
     typeof initial === "function" ? (initial as () => unknown)() : initial,
     () => undefined,
   ];
-  // The board's map selection is now one interaction reducer. These suites
-  // render the component function directly, so the reducer is stubbed: its
-  // initial idle state is replaced by Berlin, which is what the old first
-  // useState(null) stub selected for the SpacePanel assertions.
+  // Map selection is one interaction reducer; its idle state is replaced by Berlin
+  // (what the old useState(null) stub picked for the SpacePanel assertions).
   const useReducer = (reducer: (state: unknown, action: unknown) => unknown, initial: unknown) => {
     const state = initial && typeof initial === "object" && (initial as {kind?: string}).kind === "idle"
       ? ((globalThis as unknown as {__IE_TEST_INTERACTION__?: unknown}).__IE_TEST_INTERACTION__
@@ -182,22 +174,16 @@ const isDisabled = (tree: React.ReactElement, testId: string): boolean => {
 
 const titleOf = (tree: React.ReactElement, testId: string): string | undefined => byTestId(tree, testId)?.props?.title;
 
-// ---------------------------------------------------------------------------
-// 19.10 amphibious assault
-// ---------------------------------------------------------------------------
 describe("19.10 amphibious assault control", () => {
   /** A UK army group in the North Atlantic with Brittany as the first target. */
   const assaultSetup = (): ImperialElegyState => {
     const G = fresh("UK", 6);
-    // hostileOwner follows `atWar`, so declare the limited war the assault
-    // belongs to (Carthaginian peace is not a thing here).
+    // hostileOwner follows `atWar`: declare the war the assault belongs to.
     G.war = warState("UK", "FR");
     clearSpaces(G, ["north-atlantic", "brittany", "picardy", "aquitaine"]);
     clearArmies(G, "UK");
-    // Earlier North Atlantic ports are friendly, so Brittany is the default
-    // enemy target for the selector.
-    // Hanover prints a North Sea anchor, so it is a port too; hold it friendly
-    // so Brittany stays the first enemy target for the selector.
+    // Brittany is the default enemy target; Hanover's North Sea anchor makes it a
+    // port too, held friendly for the same reason.
     for (const id of ["the-south", "mexico", "belgium", "netherlands", "hanover"]) G.spaces[id].control = "UK";
     return G;
   };
@@ -224,9 +210,8 @@ describe("19.10 amphibious assault control", () => {
 
   test("an army standing in a friendly port is not loaded at assault time (19.10)", () => {
     const G = assaultSetup();
-    // 19.10: "both armies must begin the impulse in the same naval box
-    // adjacent to the port space."  An army in London began in the port, not
-    // in the North Atlantic, so the round-5 audit fix refuses the assault.
+    // 19.10: "both armies must begin the impulse in the same naval box adjacent
+    // to the port space" — an army in London began in the port, not the box.
     const army = placeUnit(G, "UK", "army", "london", 2).id;
     const moves = moveBag("amphibiousAssault");
     const tree = renderTree(G, "UK", moves);
@@ -275,9 +260,6 @@ describe("19.10 amphibious assault control", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 19.1 naval interception
-// ---------------------------------------------------------------------------
 describe("19.1 naval interception control", () => {
   /** UK (active) has just moved a ship into the North Atlantic; FR defends. */
   const staged = (): ImperialElegyState => {
@@ -335,9 +317,6 @@ describe("19.1 naval interception control", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Pending-kind labels
-// ---------------------------------------------------------------------------
 const PENDING_KINDS: PendingKind[] = [
   "discardForStability", "chooseHomeCard", "giveCard", "eventTargetSpace", "eventTargetPower",
   "eventChoice", "eventUnits", "combatSupport", "navalAvoid", "combatElite", "combatCard",
@@ -409,9 +388,6 @@ describe("14.0 minor ally calls", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 12.8 / 15.4: a controlled allied minor's unit is commanded in wartime
-// ---------------------------------------------------------------------------
 describe("12.8 controlled allied minor command", () => {
   /** GE at war with FR, Bavaria allied to GE, one Bavarian army in Bavaria. */
   const minorWarSetup = (): {G: ImperialElegyState; unitId: string} => {
@@ -436,12 +412,11 @@ describe("12.8 controlled allied minor command", () => {
       {kind: "unit", space: "bavaria", unit: unitId};
     try {
       const tree = renderTree(G, "GE", moveBag("landBattle"));
-      // The picker already made the chip clickable; the board model used to
-      // disagree and left the battle row (and the map) empty.
+      // The picker made the chip clickable; the board model used to disagree.
       expect(byTestId(tree, `ie-unit-${unitId}`)).toBeDefined();
       expect(byTestId(tree, "ie-action-landBattle")?.props["data-enabled"]).toBe("true");
-      // A controlled minor fights for its controller, but limited-war
-      // redeployment still moves the seat's own counters only (15.2 vs 12.15).
+      // A controlled minor fights for its controller, but 15.2 redeployment still
+      // moves the seat's own counters only (vs 12.15).
       expect(byTestId(tree, "ie-action-move")).toBeUndefined();
     } finally {
       delete (globalThis as unknown as {__IE_TEST_INTERACTION__?: unknown}).__IE_TEST_INTERACTION__;

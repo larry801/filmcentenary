@@ -1,11 +1,8 @@
 /**
- * Small, dependency-light display preferences for the Imperial Elegy client.
- *
- * Every storage access is wrapped in try/catch: web storage can be absent
- * (Node/Jest, SSR), disabled (private browsing, cookie policy), or full, and a
- * broken preference must never stop a card from rendering.  Nothing here
- * touches `window` or `localStorage` at module scope, so importing this module
- * in a Node test or on the server is safe.
+ * Small, dependency-light display preferences for the Imperial Elegy client.  Every
+ * storage access is wrapped in try/catch (storage can be absent, disabled or full),
+ * and a broken preference must never stop a card from rendering.  Nothing touches
+ * `window`/`localStorage` at module scope, so Node and server imports are safe.
  */
 import {useCallback, useState} from "react";
 import type {TableArt} from "./table3d/camera";
@@ -23,10 +20,9 @@ export type PreferenceStorage = {
 const DEFAULT_CARD_FACE: CardFaceMode = "svg";
 
 /**
- * The browser's `localStorage` when it exists and can be read, otherwise null.
- * Merely reading the property can throw in locked-down browsing contexts, and
- * accessing an exposed-but-blocked storage throws on the first call, so the
- * lookup is probed rather than trusted.
+ * The browser's `localStorage` when readable, otherwise null.  Reading the property
+ * can throw in locked-down contexts and blocked storage throws on first use, so the
+ * lookup is probed, not trusted.
  */
 export const defaultPreferenceStorage = (): PreferenceStorage | null => {
   try {
@@ -76,9 +72,8 @@ export const useCardFaceMode = (): [CardFaceMode, (mode: CardFaceMode) => void] 
 };
 
 /**
- * Public URL for a card face image, or null when the card has no image.
- * Card images live under `public/imperial-elegy/`; the stored path is relative
- * to that directory and may or may not carry a leading slash.
+ * Public URL for a card face image, or null when the card has none.  Images live
+ * under `public/imperial-elegy/`; the stored path is relative and may carry a slash.
  */
 export const cardImageSrc = (image: string | undefined | null): string | null => {
   if (!image) return null;
@@ -86,19 +81,15 @@ export const cardImageSrc = (image: string | undefined | null): string | null =>
 };
 
 // ---------------------------------------------------------------------------
-// Confirmations (phase 4): two-step "arm, then confirm" for irreversible actions
+// Confirmations: two-step "arm, then confirm" for irreversible actions
 // ---------------------------------------------------------------------------
 
 export const CONFIRM_ACTIONS_KEY = "ie_confirm_actions";
 
 /**
- * Whether a destructive or irreversible control arms before it fires.
- *
- * On by default: an online match has no engine undo (the state hides other
- * players' hands, rolls dice and runs with `disableUndo`), and the local
- * shells' one-step undo only reaches the seat's own last action, so a mis-click
- * cannot always be taken back.  A player who plays fast can switch it off;
- * every legacy e2e helper does exactly that.
+ * Whether a destructive or irreversible control arms before it fires.  On by
+ * default: an online match has no engine undo (`disableUndo`; hands hidden, dice
+ * rolled), and the local one-step undo reaches only the seat's last action.
  */
 export const DEFAULT_CONFIRM_ACTIONS = true;
 
@@ -142,11 +133,9 @@ export const useConfirmActions = (): [boolean, (enabled: boolean) => void] => {
 export const SHOW_UNAVAILABLE_KEY = "ie_show_unavailable";
 
 /**
- * Whether the Orders panel's "unavailable" fold starts open.
- *
- * Closed by default: a typical space refuses ten of its twelve rows, and the
- * reason lines are reference material, not the next click.  The rows are never
- * removed — only folded — so the printed restriction stays one tap away.
+ * Whether the Orders panel's "unavailable" fold starts open.  Closed by default: a
+ * typical space refuses ten of twelve rows and the reasons are reference material;
+ * rows are only folded, so the printed restriction stays one tap away.
  */
 export const DEFAULT_SHOW_UNAVAILABLE = false;
 
@@ -183,8 +172,8 @@ export const MAP_VIEW_KEY = "ie_map_view";
 export const TABLE_ART_KEY = "ie_table_art";
 
 /**
- * The map is a sheet by default: it is the interface every player already
- * knows, and the 3D table is the fuller experience the reader opts into.
+ * The map is a sheet by default — the interface every player knows — with the 3D
+ * table as the fuller experience the reader opts into.
  */
 export const DEFAULT_MAP_VIEW: MapViewMode = "sheet";
 /** The physical table is the 3D view's default material. */

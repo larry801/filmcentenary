@@ -1,11 +1,8 @@
 /**
- * 33.5 / 15.2.5 — the Trans-Siberian Railroad "rail 1 army" clause.
- *
- * The rulebook prints a *movement allowance* ("can rail 1 army along the
- * railroad per impulse"), not a distinct railroad army unit.  The RU "Special"
- * counter on the 4.2 chart is the TSRR completion marker.  These tests pin that
- * reading and the live move: an existing army counter is moved for free, once
- * per impulse, by RU or by an ally at war with RU.
+ * 33.5 / 15.2.5 — the Trans-Siberian Railroad "rail 1 army" clause is a movement
+ * allowance, not a distinct unit (the RU "Special" counter on 4.2 is the TSRR
+ * completion marker): an existing army counter is moved free, once per impulse,
+ * by RU or by an ally at war with RU.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -85,8 +82,7 @@ describe("33.5 the railroad clause is a movement allowance, not a unit", () => {
   test("no railroad army counter is printed or modelled", () => {
     expect(TSRR_RAIL_ARMY_KINDS).toEqual(["army", "reserveArmy"]);
     expect(TSRR_RAIL_ARMY_KINDS).not.toContain("railroadArmy" as never);
-    // The RU "Special" chart counter is the TSRR completion marker; the RU
-    // player's army pool stays at the printed five counters.
+    // The RU "Special" counter is the TSRR marker; the army pool stays at five.
     expect(RU_TSRR_MARKER_COUNTERS).toBe(1);
     const G = fresh();
     expect(counterPool(G, "RU").army).toBe(5);
@@ -189,9 +185,8 @@ describe("33.5 per-impulse reset (4.5)", () => {
     expect(tsrrRailMove(G, makeCtx([], seat("RU")), unitId, "urals")).toBeUndefined();
     expect(tsrrRailMove(G, makeCtx([], seat("RU")), unitId, "tsaritsyn")).toBe(INVALID_MOVE);
 
-    // Hand the used impulse over (a played card clears neither 15.0 nor 12.0's
-    // pass record); the allowance resets for the next impulse, which may belong
-    // to RU again after the other seats.
+    // Hand the impulse over (a played card clears neither 15.0 nor 12.0's pass
+    // record); the allowance resets for the next impulse, which may be RU's again.
     G.powers.RU.flags.actionCpSpentThisImpulse = true;
     expect(pass(G, makeCtx([], seat("RU")))).toBeUndefined();
     for (const power of POWERS) expect(G.powers[power].flags.tsrrRailImpulse).toBeUndefined();
@@ -216,7 +211,6 @@ describe("33.5 per-impulse reset (4.5)", () => {
     expect(passWar(G, makeCtx([], seat("FR")))).toBeUndefined();
     expect(G.powers.FR.flags.tsrrRailImpulse).toBeUndefined();
 
-    // FR's next impulse may rail again.
     G.phase = "wartime";
     G.activePower = "FR";
     expect(tsrrRailMove(G, makeCtx([], seat("FR")), french.id, "moscow")).toBeUndefined();

@@ -1,7 +1,7 @@
 /**
- * A047 The Dual Monarchy renames the Austrian seat.  The panel must print
- * "Austrian Empire" before the card resolves (the solo QA report caught 1850
- * already calling it Austria-Hungary) and the formed name afterwards.
+ * A047 The Dual Monarchy renames the Austrian seat: "Austrian Empire" before the
+ * card resolves (solo QA caught 1850 already saying Austria-Hungary) and the
+ * formed name afterwards.
  */
 import {setupImperialElegy} from "../engine/setup";
 import {ieStringsFor} from "./i18n";
@@ -32,8 +32,8 @@ test("A047, the Great War and a later decade form the Dual Monarchy", () => {
   expect(auFormedForState(later)).toBe(true);
   expect(seatPowerName(ieStringsFor("zh_CN"), "AU", "zh_CN", true)).toBe("奥匈帝国");
 
-  // Hungarian citizenship is what A047 does, not proof it happened: a 1850
-  // match whose AU has granted citizenship must still read the Austrian Empire.
+  // Hungarian citizenship is what A047 does, not proof it happened: an 1850
+  // match whose AU has granted it must still read the Austrian Empire.
   const citizens = game();
   citizens.powers.AU.citizenship = ["Hungarians"];
   expect(auFormedForState(citizens)).toBe(false);

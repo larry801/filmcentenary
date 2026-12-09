@@ -75,8 +75,8 @@ const darkFor = (control: string | null): string => {
 
 /**
  * A legal target's ring: shape and colour carry the meaning (the printed key's
- * move / attack / rail / choice vocabulary), so a colour-blind player reads
- * the difference from the dash pattern and the tick marks alone.
+ * move / attack / rail / choice vocabulary), so a colour-blind player reads the
+ * difference from the dash pattern and the tick marks alone.
  */
 const TARGET_RING: Record<MapTargetStyle, {
   stroke: string;
@@ -92,9 +92,9 @@ const TARGET_RING: Record<MapTargetStyle, {
 };
 
 /**
- * What pressing this space would do, in the words of the printed key: the card
- * prints it above the space's facts so a target is never mistaken for a
- * neighbour the rules refuse.
+ * What pressing this space would do, in the printed key's words: the card prints
+ * it above the space's facts so a target is never mistaken for a neighbour the
+ * rules refuse.
  */
 const cardHeading = (locale: "en" | "zh_CN", style: MapTargetStyle): string => {
   switch (style) {
@@ -150,9 +150,9 @@ const MarkerShape = ({type, r}: {type: SpaceDef["type"]; r: number}) => {
 };
 
 /**
- * A naval box as it is printed: a cream plate with a blue title band and an
- * anchor, not a coloured game counter.  The interactive hit target stays at
- * the box's centre, so the plate can grow without changing the map geometry.
+ * A naval box as printed: a cream plate with a blue title band and an anchor, not
+ * a coloured counter.  The hit target stays at the box's centre, so the plate can
+ * grow without changing the map geometry.
  */
 const NavalPlateMarker = ({r, label}: {r: number; label: string}) => {
   const width = r * 3;
@@ -177,11 +177,11 @@ const NavalPlateMarker = ({r, label}: {r: number; label: string}) => {
 };
 
 /**
- * What clicking a space would do, as the map draws it:
- * `move` a dashed blue-ink ring with a tick, `attack` a dashed overprint ring
- * with crosshair ticks, `rail` a dashed brass-ink ring with a rail tick (Great War rail but not march),
- * `choice` a gold double ring with a pip (the target of an extra option),
- * `pending` a gold double ring (a decision waits on that space).
+ * What clicking a space would do, as the map draws it: `move` a dashed blue-ink
+ * ring with a tick, `attack` a dashed overprint ring with crosshair ticks, `rail`
+ * a dashed brass-ink ring with a rail tick (Great War rail but not march),
+ * `choice` a gold double ring with a pip, `pending` a gold double ring (a decision
+ * waits on that space).
  */
 export type MapTargetStyle = "move" | "attack" | "rail" | "choice" | "pending";
 
@@ -192,9 +192,8 @@ export interface MapTarget {
 }
 
 /**
- * A framing request from the map's own controls (the theatre chips, "fit", or
- * the player's capital).  `nonce` makes a repeat press re-apply the same
- * framing after the player has panned away.
+ * A framing request from the map's own controls (theatre chips, "fit", the
+ * player's capital).  `nonce` makes a repeat press re-apply it after a pan.
  */
 export interface MapFrameRequest {
   kind: "theatre" | "capital" | "fit";
@@ -223,15 +222,15 @@ export interface IEMapProps {
   /** The seat whose capital the map opens on. */
   homeCapital?: SpaceId | null;
   /**
-   * The atlas sheet to show.  When set, the SVG viewBox is cropped to this
-   * rectangle and pan/zoom are clamped to it; `null` shows the whole printed
-   * board.  The three values come from `MAP_SECTIONS`.
+   * The atlas sheet to show.  When set, the viewBox is cropped to this rectangle
+   * and pan/zoom are clamped to it; `null` shows the whole printed board.  The
+   * three values come from `MAP_SECTIONS`.
    */
   section?: BoardRect | null;
   /**
-   * A right-click (desktop) or long-press (touch) on a space.  The host opens
-   * that space's action popover; the map itself never acts on the space, so a
-   * miss while targeting cannot spend CP.
+   * A right-click (desktop) or long-press (touch): the host opens that space's
+   * action popover.  The map never acts on the space itself, so a miss while
+   * targeting cannot spend CP.
    */
   onContextRequest?: (id: SpaceId, point: {clientX: number; clientY: number}) => void;
   /**
@@ -246,11 +245,10 @@ export interface IEMapProps {
 /**
  * Whether the memoized map can skip a render.
  *
- * Every prop that changes the drawn board or the framing must be compared.
- * `frame` is how the framing chips and the theatre list move the view, and
- * `homeCapital` is the fallback that framing uses; leaving either out left
- * those controls clickable but inert, because the click only changed a prop
- * the memo decided to ignore.
+ * Every prop that changes the drawn board or the framing must be compared:
+ * `frame` is how the chips and the theatre list move the view and `homeCapital` is
+ * the framing fallback, and leaving either out left those controls clickable but
+ * inert.
  */
 export const mapPropsEqual = (prev: IEMapProps, next: IEMapProps): boolean =>
   prev.G.spaces === next.G.spaces &&
@@ -274,11 +272,10 @@ export const mapPropsEqual = (prev: IEMapProps, next: IEMapProps): boolean =>
 /**
  * Where the map's usable right edge is, in client pixels.
  *
- * The map's column runs under the Orders panel, and the SVG's own box does not
- * know it: a card hung off a space in eastern Europe came out *behind* the
- * drawer, with its close button unreachable.  The nearest ancestor that hides
- * overflow is the honest boundary, so probe the top edge of the map and take
- * the first x whose topmost element is no longer inside the SVG.
+ * The map's column runs under the Orders panel and the SVG's box does not know it,
+ * so a card hung off a space in eastern Europe came out behind the drawer with its
+ * close button unreachable.  The nearest ancestor that hides overflow is the
+ * boundary, so probe the top edge and take the first x outside the SVG.
  */
 const coveredRight = (svg: SVGSVGElement, rect: DOMRect): number => {
   if (typeof document === "undefined" || typeof document.elementFromPoint !== "function") return rect.right;
@@ -295,23 +292,21 @@ const coveredRight = (svg: SVGSVGElement, rect: DOMRect): number => {
  * The printed board, drawn as vectors.
  *
  * The terrain comes from `data/map-background.json` — the printed coastlines
- * traced once into SVG paths, so the map is sharp at any zoom and weighs tens
- * of KB instead of the 15 MB scan.  Markers, connections and names are drawn
- * live from game state.
+ * traced once into SVG paths, so the map is sharp at any zoom and weighs tens of
+ * KB instead of the 15 MB scan.  Markers, connections and names are drawn live
+ * from game state.
  *
- * Interaction is screen-pixel based: the clickable area of a space is at least
- * ~14 CSS px across at any zoom, and the nearest marker to the pointer wins, so
- * a click in dense Europe selects what the player aimed at rather than whatever
- * happens to be painted on top.
+ * Interaction is screen-pixel based: a space is at least ~14 CSS px across at any
+ * zoom and the nearest marker wins, so a click in dense Europe selects what the
+ * player aimed at rather than whatever is painted on top.
  */
 export const IEMap = React.memo(
   ({G, selected, onSelect, targets = [], locale, focus = null, emphasis = null, onFocusTarget = undefined,
     frame = null, homeCapital = null, section = null, onContextRequest = undefined,
     viewer = null, mapHint = null}: IEMapProps) => {
     const t = ieT();
-    // A section crop uses the same board-space maths as the whole sheet; only
-    // the viewport rectangle changes.  `PAPER` stays the full sheet for masks
-    // and paint servers.
+    // A section crop uses the same board-space maths as the whole sheet; only the
+    // viewport rectangle changes.  `PAPER` stays the full sheet for masks/paint.
     const board = section ?? PAPER;
     const [view, setView] = React.useState<MapView>({k: MIN_ZOOM, x: 0, y: 0});
     /** Whether the map has framed itself once. After that the view belongs to the player. */
@@ -325,35 +320,31 @@ export const IEMap = React.memo(
     const pointers = React.useRef(new Map<number, {x: number; y: number}>());
     const press = React.useRef<PressRecord | null>(null);
     const coarse = React.useRef(false);
-    // The one-line help names the gesture the reader has: wheel on a mouse,
-    // pinch on a finger.  (The `coarse` ref above tracks a gesture in flight.)
+    // The one-line help names the gesture the reader has: wheel on a mouse, pinch
+    // on a finger.  (The `coarse` ref tracks a gesture in flight.)
     const touchHelp = useCoarsePointer();
 
-    // Stack tokens and their popover.  `hovered` marks the space whose stack
-    // the pointer (or keyboard focus) is on, `stackOpen` pins the popover open
-    // after a click on the "+N" marker, and `popoverAt` is a board point in
-    // screen pixels to anchor the card near that space.
+    // Stack tokens and their popover: `hovered` is the space whose stack the
+    // pointer or focus is on, `stackOpen` pins the popover after a click on "+N",
+    // and `popoverAt` anchors the card near that space.
     const [hovered, setHovered] = React.useState<SpaceId | null>(null);
     const [stackOpen, setStackOpen] = React.useState(false);
-    // The hover card (reported as "地块tooltip 内容太少 只显示有几个单位"): the
-    // space under the mouse, in screen pixels, and whether the reader pinned it
-    // with a press instead of hovering — the card is the whole space's facts,
-    // not only a stack that overflowed.  `infoOpen` is the touch entry, since a
-    // finger has no hover.
+    // The hover card: the space under the mouse, where to hang the card in screen
+    // pixels, and whether the reader pinned it with a press instead of hovering.
+    // `infoOpen` is the touch entry, since a finger has no hover.
     const [hoverSpace, setHoverSpace] = React.useState<SpaceId | null>(null);
     /**
-     * The same space as `hoverSpace`, readable between renders: the space's
-     * `pointerleave` handler is a closure from an earlier render, so comparing
-     * against the state value there answered about an older hover.
+     * The same space as `hoverSpace`, readable between renders: a space's
+     * `pointerleave` closure is from an earlier render, so comparing the state
+     * value there answered about an older hover.
      */
     const hoverSpaceRef = React.useRef<SpaceId | null>(null);
     /**
      * Set while a card the reader dismissed stays dismissed.
      *
      * Unmounting the card under the pointer lets whatever is beneath it fire a
-     * fresh `pointerenter` — sometimes on a *different* space, since the card
-     * itself was covering one.  The next card waits for real pointer movement,
-     * not for another enter, so a dismissal is never undone by its own close.
+     * fresh `pointerenter`, sometimes on a different space, so the next card waits
+     * for real pointer movement: a dismissal is never undone by its own close.
      */
     const dismissedRef = React.useRef(false);
     const dismissPointRef = React.useRef<{x: number; y: number} | null>(null);
@@ -384,12 +375,10 @@ export const IEMap = React.memo(
     /**
      * Which space the card describes, and whether the reader opened it.
      *
-     * A mouse reads by pointing, so any space it is over gets the card — a
-     * space with no counters is exactly the one the old tooltip could not
-     * describe.  A finger has no hover, so there the card is opened by the
-     * map's "i" button (or by the `+N` marker, which still opens the stack).
-     * A card opened by hover never takes focus: the pointer crossing the board
-     * would steal it from whatever the player was typing in.
+     * A mouse reads by pointing, so any space it is over gets the card (a space
+     * with no counters is exactly what the old tooltip could not describe).  A
+     * finger opens it from the "i" button or the `+N` marker.  A hover-opened card
+     * never takes focus: the pointer would steal it from whatever was being typed.
      */
     const cardSpace: SpaceId | null = stackPopoverFor ?? hoverSpace ?? (infoOpen ? selected : null);
     const cardPressed = stackPopoverFor !== null || infoOpen;
@@ -410,11 +399,10 @@ export const IEMap = React.memo(
     /**
      * Where to hang the card so it stays on the board.
      *
-     * The wrapper clips (`overflow: hidden`), so a card that ran past an edge
-     * lost its last rows — including its close button.  The card is flipped to
-     * the marker's left when the right side has no room, and pulled back up
-     * off the bottom edge.  The box is the SVG's, which is the card's real
-     * container: the legend bar below it is not card space.
+     * The wrapper clips (`overflow: hidden`), so a card past an edge lost its last
+     * rows, close button included: it flips to the marker's left when the right has
+     * no room and is pulled up off the bottom.  The box is the SVG's, the card's
+     * real container (the legend bar below is not card space).
      */
     const CARD_WIDTH = 320;
     const CARD_HEIGHT = 300;
@@ -435,10 +423,8 @@ export const IEMap = React.memo(
     }, [screenPoint]);
 
     /**
-     * The pointer arrived at a space: name it and hang the card off it.
-     *
-     * `screenPoint` reproduces the SVG's letterboxed fit, so the card can sit
-     * beside the counter the reader is pointing at rather than at a fixed spot.
+     * The pointer arrived at a space: name it and hang the card off it, beside the
+     * counter being pointed at rather than at a fixed spot.
      */
     const hoverSpaceAt = React.useCallback((id: SpaceId) => {
       setHovered(id);
@@ -498,14 +484,10 @@ export const IEMap = React.memo(
     }, []);
 
     // Markers whose printed radius would overlap a neighbour are shrunk to just
-    // under half the gap: South Africa and Rhodesia are 138 board units apart,
-    // which is 8 screen pixels at fit zoom on a phone, so their counters used
-    // to merge into one blob and a tap could not say which was meant.
-    // `shrinkMarkers` only depends on which spaces are on the map, and that set
-    // is fixed for a match (a scenario removes spaces from the printed board,
-    // not mid-game).  Keying the memo on a membership signature rather than on
-    // the `G.spaces` object keeps the O(n^2) radius pass from rerunning on
-    // every move, while a scenario's different set still recomputes it.
+    // under half the gap (South Africa and Rhodesia are 8 screen pixels apart at fit
+    // zoom on a phone).  `shrinkMarkers` depends only on which spaces are on the
+    // map, which is fixed for a match, so the memo key is a membership signature
+    // rather than `G.spaces`: the O(n^2) radius pass must not rerun on every move.
     const spaceSignature = React.useMemo(
       () => SPACE_IDS.filter((id) => G.spaces[id]).join(","),
       [G.spaces],
@@ -525,20 +507,13 @@ export const IEMap = React.memo(
       [markerRadii],
     );
 
-    // The first frame waits for a *real* measurement: the panel's size is the
-    // 960x600 guess until the observer reports, and framing against that guess
-    // would centre the capital wrong (the guess is more than twice a phone's
-    // map panel).
-    //
-    // Later size changes must NOT re-frame.  The map re-measures whenever the
-    // shell around it changes height — the phone's browser chrome slides away,
-    // the bottom dock opens, the rail unfolds — and re-framing there threw away
-    // whatever the player had zoomed or panned to, which is the second half of
-    // "the pinch does not stick".  The view is in board units, so it stays
-    // correct at any pixel size; only the first measurement frames the map.
-    //
-    // A different seat's capital is still a reason to re-frame: the board opens
-    // on the player's own capital, and switching seats must show that seat's war.
+    // The first frame waits for a *real* measurement: the panel is the 960x600
+    // guess until the observer reports, and framing against it centres the capital
+    // wrong on a phone.  Later size changes must NOT re-frame — the shell around
+    // the map changes height constantly (browser chrome, dock, rail) and that threw
+    // away the player's zoom and pan.  The view is in board units, so it stays
+    // correct at any pixel size.  A different seat's capital is still a reason to
+    // re-frame: the board opens on the player's own capital.
     React.useEffect(() => {
       if (!measured) return;
       const first = !framed.current;
@@ -551,8 +526,8 @@ export const IEMap = React.memo(
     }, [measured, size, homeCapital, applyFrame, frame]);
 
     // Explicit requests (a chip, the "fit" button) re-apply when the request
-    // changes.  `size` is deliberately absent: it is not a reason to move the
-    // view, and including it re-framed the map under the player's fingers.
+    // changes.  `size` is deliberately absent: including it re-framed the map
+    // under the player's fingers.
     React.useEffect(() => {
       if (!frame) return;
       applyFrame(frame, size);
@@ -583,9 +558,8 @@ export const IEMap = React.memo(
     }, [targets]);
     const highlight = styleOf;
 
-    // Zoom with the wheel.  React attaches wheel listeners passively at the
-    // root, so `preventDefault` there is ignored (the page scrolls instead);
-    // owning the listener lets the map keep the gesture.
+    // Zoom with the wheel.  React attaches wheel listeners passively at the root,
+    // so `preventDefault` there is ignored and the page scrolls instead.
     React.useEffect(() => {
       const node = svgRef.current;
       if (!node) return;
@@ -620,17 +594,15 @@ export const IEMap = React.memo(
       const hit = nearestCandidate(point, candidates, radius);
       return hit ? (hit.id as SpaceId) : null;
     };
-    // The hit test reads the live view and the current highlight set; the
-    // pointer handlers below run between renders, so read them through a ref
-    // rather than freezing this render's closure into the timer callback.
+    // The hit test reads the live view and highlight set; the pointer handlers run
+    // between renders, so read them through a ref rather than a stale closure.
     const hitSpaceAtRef = React.useRef(hitSpaceAt);
     hitSpaceAtRef.current = hitSpaceAt;
 
     /**
-     * Long-press opens the same popover as a right-click.  The timer is armed
-     * only for a single finger; a pan (`DRAG_THRESHOLD_PX`), a pinch, or a
-     * synthetic `contextmenu` cancels it, so the gesture never fights the
-     * pan/zoom the map already owns.
+     * Long-press opens the same popover as a right-click: one finger only, and a
+     * pan (`DRAG_THRESHOLD_PX`), a pinch or a synthetic `contextmenu` cancels it so
+     * the gesture never fights the pan/zoom the map owns.
      */
     const longPress = React.useRef<{timer: ReturnType<typeof setTimeout>; x: number; y: number} | null>(null);
     const cancelLongPress = React.useCallback(() => {
@@ -709,9 +681,8 @@ export const IEMap = React.memo(
       const other = [...pointers.current.entries()].find(([id]) => id !== event.pointerId);
       if (other) {
         // Pinch: scale about the midpoint of the two fingers.  The anchor is
-        // resolved inside the state update, against the view the gesture has
-        // actually reached: two fingers report their moves as separate events,
-        // so a view captured during this render can already be one step stale.
+        // resolved inside the state update, against the view the gesture reached:
+        // two fingers report separately, so a render-captured view can be stale.
         const [, second] = other;
         const before = Math.hypot(previous.x - second.x, previous.y - second.y);
         const after = Math.hypot(current.x - second.x, current.y - second.y);
@@ -729,18 +700,17 @@ export const IEMap = React.memo(
       if (!started) return;
       const travel = Math.abs(current.x - started.x) + Math.abs(current.y - started.y);
       if (!started.moved && travel < DRAG_THRESHOLD_PX) {
-        // Still a click candidate, but keep the recorded point current so the
-        // first drag step after the threshold moves by one gesture step rather
-        // than by everything the finger has travelled so far.
+        // Still a click candidate, but keep the recorded point current so the first
+        // drag step past the threshold moves by one gesture step, not the whole
+        // travel so far.
         pointers.current.set(event.pointerId, current);
         return;
       }
       started.moved = true;
       const fit = Math.min(rect.width / board.width, rect.height / board.height);
-      // Pan by the step since the last move, against the view *now*.  A pinch
-      // changes the zoom mid-press, and dragging from a view captured at
-      // pointerdown would undo it: fingers never leave the glass together, so
-      // the finger left behind must pan the map the player just zoomed.
+      // Pan by the step since the last move, against the view *now*: a pinch
+      // changes the zoom mid-press, and dragging from a pointerdown-captured view
+      // would undo it, so the finger left behind must pan what was just zoomed.
       setView((v) => panBy(v, current.x - previous.x, current.y - previous.y, fit, board));
       pointers.current.set(event.pointerId, current);
     };
@@ -755,9 +725,8 @@ export const IEMap = React.memo(
         const started = press.current;
         if (started) setTimeout(() => { if (press.current === started) press.current = null; }, 0);
       } else if (press.current) {
-        // The pinch is over but one finger is still down: it continues as a
-        // drag from the finger's current point, and it stays a drag (a pinch
-        // never ends in a click) so lifting it selects nothing.
+        // The pinch is over but one finger is still down: it continues as a drag
+        // from its current point and stays a drag, so lifting it selects nothing.
         const survivor = pointers.current.get([...pointers.current.keys()][0]);
         if (survivor) {
           press.current = {x: survivor.x, y: survivor.y, moved: true};
@@ -775,9 +744,9 @@ export const IEMap = React.memo(
     };
 
     /**
-     * Right-click: the same popover as a long-press, for a mouse.  The browser
-     * menu is always suppressed (the map is an application surface), and a
-     * right-click on empty sea does nothing.
+     * Right-click: the same popover as a long-press, for a mouse.  The browser menu
+     * is always suppressed (the map is an application surface); a right-click on
+     * empty sea does nothing.
      */
     const onContextMenu = (event: React.MouseEvent) => {
       event.preventDefault();
@@ -788,9 +757,8 @@ export const IEMap = React.memo(
       if (id !== null) requestActionsAt(id, event.clientX, event.clientY);
     };
 
-    // Keyboard: the legal targets form one roving group.  Focus moves with
-    // the arrow keys and Enter activates the focused target exactly as a
-    // click would (same `onSelect`), so the map is usable without a pointer.
+    // Keyboard: the legal targets form one roving group.  Arrows move focus and
+    // Enter activates the focused target exactly as a click would (same `onSelect`).
     const targetIds = React.useMemo(() => targets.map((target) => target.id), [targets]);
     const [kbFocus, setKbFocus] = React.useState<SpaceId | null>(null);
     const focusedTarget = emphasis ?? (kbFocus !== null && styleOf.has(kbFocus) ? kbFocus : null);
@@ -843,23 +811,20 @@ export const IEMap = React.memo(
 
     const unitsPerPx = unitsPerPixel(size, board, view.k);
     const labelSize = LABEL_PX * unitsPerPx;
-    // The board's detail level, taken from a typical land marker.  It must be
-    // decided in *screen pixels*: the same zoom is comfortable on a desktop and
-    // four pixels wide on a phone, where a shape outline, a unit token and a
-    // port anchor are all indistinguishable noise.
+    // The board's detail level, from a typical land marker.  It must be decided in
+    // *screen pixels*: the same zoom is comfortable on a desktop and four pixels
+    // wide on a phone, where outline, token and anchor are indistinguishable noise.
     const detail = markerTier(74 / unitsPerPx);
     const showNetwork = detail === "full";
 
-    // Printed regional shading.  The board hatches its flashpoint theatres
-    // (Central Europe, the Balkans, Italy, Africa, the Great Game, China–Japan)
-    // and colours them by the alliance that contests them; the hull of each
-    // region's member spaces gives the same shape from game data.
+    // Printed regional shading: the board hatches its flashpoint theatres and
+    // colours them by the alliance that contests them; the hull of each region's
+    // member spaces gives the same shape from game data.
     const flashpoints = React.useMemo(() => flashpointHulls(80), []);
 
     const labels = React.useMemo(() => {
-      // Names are noise when every one of the 145 shows at once, so they are
-      // revealed in layers: occupied spaces and capitals first, then the rest as
-      // the player zooms in.
+      // Names are noise when all 145 show, so they are revealed in layers:
+      // occupied spaces and capitals first, the rest as the player zooms in.
       const showAll = detail === "full";
       const showOccupied = detail !== "dot";
       const requests = SPACE_IDS.flatMap((id) => {
@@ -886,8 +851,8 @@ export const IEMap = React.memo(
       });
       const always = new Set<string>([...highlight.keys(), ...(selected ? [selected] : [])]);
       // Treat each printed marker as an obstacle: a name placed across a
-      // neighbour's counter is unreadable even when it does not touch another
-      // name, which is what makes the dense Low Countries legible.
+      // neighbour's counter is unreadable even when names do not touch, which is
+      // what makes the dense Low Countries legible.
       const obstacles = SPACE_IDS.flatMap((id) => {
         const space = SPACES[id];
         if (!space || !G.spaces[id]) return [];
@@ -901,17 +866,16 @@ export const IEMap = React.memo(
     }, [G.spaces, selected, highlight, label, labelSize, view.k, detail]);
 
     // The whole printed network is drawn, not only the selected space's links:
-    // reading the frontiers is how a player plans a move, and the sea routes
-    // (dashed, red) are the only cue for which neighbours are reachable by
-    // fleet.  The selected space's own links are then redrawn on top, brighter,
-    // so they stand out from the 340-line background.
+    // reading the frontiers is how a player plans a move, and the dashed red sea
+    // routes are the only cue for which neighbours a fleet can reach.  The
+    // selected space's links are redrawn on top, brighter, out of the 340 lines.
     const connectionLayer = React.useMemo(() => {
       const draw = (c: ConnectionDef, key: string, emphasis: number) => {
         const a = SPACES[c.a];
         const b = SPACES[c.b];
         if (!a || !b) return null;
-        // Stop at the marker edge, like the printed board: a line that runs
-        // under a counter reads as a smudge on the counter.
+        // Stop at the marker edge, like the printed board: a line under a counter
+        // reads as a smudge on the counter.
         const trimmed = trimSegment(a, b, radiusOf(c.a) + unitsPerPx, radiusOf(c.b) + unitsPerPx);
         if (!trimmed) return null;
         const style = CONNECTION_STYLE[c.type];
@@ -922,18 +886,14 @@ export const IEMap = React.memo(
             strokeLinecap="butt" strokeDashoffset={0} opacity={emphasis > 1 ? 1 : 0.88} pointerEvents="none"/>
         );
       };
-      // Every printed frontier is drawn, the way the board prints it: the land
-      // network solid or dashed by terrain, and the sea routes in red.  The
-      // selected space's own links are repeated on top, brighter, so the move a
-      // player is considering stands out from the 300-line background.
-      // 340 frontier lines on a phone are a grey smudge, so the printed network
-      // only appears once the board is large enough to read it; the selected
-      // space's own links are drawn at every level.
+      // 340 frontier lines on a phone are a grey smudge, so the printed network only
+      // appears once the board is large enough to read it; the selected space's own
+      // links are drawn at every level.
       const land = showNetwork ? CONNECTIONS
         .filter((c) => c.type !== "sea")
         .map((c) => draw(c, `${c.a}-${c.b}`, 1)) : [];
-      // Sea routes are lighter and masked to water in the renderer: a route
-      // that crossed a continent would read as a land frontier.
+      // Sea routes are lighter and masked to water: a route crossing a continent
+      // would read as a land frontier.
       const sea = showNetwork ? CONNECTIONS
         .filter((c) => c.type === "sea")
         .map((c) => {
@@ -1004,8 +964,8 @@ export const IEMap = React.memo(
           onClick={onClick}
           onContextMenu={onContextMenu}
           onKeyDown={onMapKeyDown}
-          // The legal targets are the only focus stop; Tab reaches the map
-          // once, and the arrows then walk the rings.
+          // The legal targets are the only focus stop: Tab reaches the map once,
+          // and the arrows then walk the rings.
           tabIndex={targetIds.length > 0 ? 0 : -1}
           aria-describedby="ie-map-legend"
           data-testid="ie-map"
@@ -1024,29 +984,28 @@ export const IEMap = React.memo(
               <stop offset="100%" stopColor="#87adb4"/>
             </linearGradient>
             {/* Flashpoint hatching, as printed: a warm diagonal wash over the
-                contested theatres.  Pattern units are board units, so the
-                stripes keep the printed density as the player zooms. */}
+                contested theatres.  Pattern units are board units, so the stripes
+                keep the printed density as the player zooms. */}
             <pattern id="ie-hachure" width="104" height="104" patternUnits="userSpaceOnUse"
               patternTransform="rotate(34)">
               <rect width="104" height="104" fill="#c98f78" opacity="0.18"/>
               <line x1="0" y1="0" x2="0" y2="104" stroke="#9c4a34" strokeWidth="11" opacity="0.57"/>
             </pattern>
-            {/* A light printed graticule, as on the sheet: it gives the land
-                some texture at zoom without competing with the counters. */}
+            {/* A light printed graticule, as on the sheet: texture at zoom without
+                competing with the counters. */}
             <pattern id="ie-grid" width="590" height="500" patternUnits="userSpaceOnUse">
               <path d="M590,0 H0 V500" fill="none" stroke="#3c7170" strokeWidth="1.8" opacity="0.13"/>
             </pattern>
             <clipPath id="ie-clip-main">
               <rect {...toRect(background.regions.find((r) => r.id === "main")?.box)}/>
             </clipPath>
-            {/* Regional shading is clipped to the traced land, so a theatre
-                hull never washes over the sea between its member spaces. */}
+            {/* Regional shading is clipped to the traced land, so a theatre hull
+                never washes over the sea between its member spaces. */}
             <clipPath id="ie-clip-land">
               <path d={background.regions.find((r) => r.id === "main")?.d ?? ""}/>
             </clipPath>
-            {/* Sea routes are printed over water only.  Masking them with the
-                traced land silhouette keeps a long route from cutting across a
-                continent, which is how the printed board reads. */}
+            {/* Sea routes are printed over water only.  Masking them with the traced
+                land silhouette keeps a long route from cutting across a continent. */}
             <mask id="ie-water" maskUnits="userSpaceOnUse"
               x={PAPER.x} y={PAPER.y} width={PAPER.width} height={PAPER.height}>
               <rect {...toRect(background.paper)} fill="white"/>
@@ -1062,9 +1021,8 @@ export const IEMap = React.memo(
           </defs>
 
           <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-            {/* One board: the Great War is fought on the same printed map
-                (its sideboard is a reference chart), so the old separate JPG
-                tab is gone. */}
+            {/* One board: the Great War is fought on the same printed map (its
+                sideboard is a reference chart), so there is no separate JPG tab. */}
             {(
               <>
                 {/* Paper and sea, then the traced coastline of each printed panel. */}
@@ -1074,9 +1032,8 @@ export const IEMap = React.memo(
                   <g key={region.id} clipPath={`url(#ie-clip-${region.id})`}>
                     <rect {...toRect(region.box)} fill="url(#ie-sea)"/>
                     <path d={region.d} fill="#ebdfc6" fillRule="evenodd"/>
-                    {/* Flashpoint theatres: the board shades them, and the
-                        shading is what tells a player which regions are worth
-                        contesting. */}
+                    {/* Flashpoint theatres: the shading is what tells a player
+                        which regions are worth contesting. */}
                     {region.id === "main" && (
                       <g pointerEvents="none" clipPath="url(#ie-clip-land)">
                         {flashpoints.map((point) => (
@@ -1088,8 +1045,8 @@ export const IEMap = React.memo(
                       fillRule="evenodd" pointerEvents="none"/>
                   </g>
                 ))}
-                {/* Printed continent names, as on the board: they orient the
-                    eye far faster than the coastlines alone at fit zoom. */}
+                {/* Printed continent names: they orient the eye far faster than
+                    the coastlines alone at fit zoom. */}
                 <g pointerEvents="none" fill="#a5926f" opacity={0.64}
                   fontFamily="Georgia, 'Times New Roman', serif" fontStyle="italic" letterSpacing="0.35em">
                   {CONTINENTS.map((continent) => (
@@ -1124,14 +1081,13 @@ export const IEMap = React.memo(
               const stroke = ring !== null ? ring.stroke : isSelected ? "#fff4cf" : darkFor(state.control);
               const strokeWidth = (isHighlighted || isSelected ? 16 : 8) * Math.max(0.5, unitsPerPx * 0.6);
               const units = state.units.length;
-              // Naval boxes are wide: the counters fan from the corner of the
-              // printed box, the others from the lower-left corner of the
-              // marker, clear of the space's name underneath it.
+              // Naval boxes are wide: their counters fan from the corner of the
+              // printed box, the others from the lower-left corner of the marker,
+              // clear of the space's name underneath.
               const tokenEntries = unitIndex.get(id) ?? [];
-              // Tokens are drawn in board units, so their on-screen size grows
-              // with the zoom.  At 34 px they covered their neighbours' names at
-              // the fit zoom; 24 px keeps a readable counter and still leaves
-              // the map's labels and the welfare of the space name visible.
+              // Tokens are in board units, so their on-screen size grows with zoom.  At
+              // 34 px they covered their neighbours' names at fit zoom; 24 px keeps a
+              // readable counter and still leaves the labels and space name visible.
               const tokenPx = isNavalBox(id) ? 30 : space.type === "territory" ? 24 : 26;
               const tokenStack = tokenEntries.length === 0 ? null : {
                 visible: tokenEntries.slice(0, TOKEN_VISIBLE),
@@ -1144,8 +1100,7 @@ export const IEMap = React.memo(
               const small = smallFlagName(space, state.control);
               // The sheet prints a small control strip on a major power's own
               // counter; on the interactive board the larger flag is the cue a
-              // player actually reads, so fall back to it when no minority flag
-              // is printed.
+              // player reads, so fall back to it when no minority flag is printed.
               const large = minority ?? small;
               const flagPx = r * unitsPerPx;
               const showFlags = detail !== "dot" && flagPx >= 8 && !isNavalBox(id);
@@ -1153,24 +1108,22 @@ export const IEMap = React.memo(
               return (
                 <g key={id} transform={`translate(${space.x} ${space.y})`}
                   data-testid={`ie-space-${id}`} className="ie-space-hit"
-                  // The card follows the mouse.  Touch is excluded on purpose:
-                  // a finger's "leave" never arrives, so the press paths above
-                  // own the card there.
+                  // The card follows the mouse.  Touch is excluded on purpose: a
+                  // finger's "leave" never arrives, so the press paths own the card.
                   onPointerEnter={(event) => {
-                    // Mouse and pen hover; a finger cannot.  (Checked against
-                    // "touch" rather than for "mouse": some engines report an
-                    // empty type on a synthesised SVG pointer.)
+                    // Mouse and pen hover; a finger cannot.  (Checked against "touch"
+                    // rather than for "mouse": some engines report an empty type on a
+                    // synthesised SVG pointer.)
                     if (event.pointerType === "touch") return;
                     hoverSpaceAt(id);
                   }}
                   onPointerLeave={(event) => {
                     if (event.pointerType === "touch") return;
                     if (!pointerInside.current || stackOpen) return;
-                    // Only the space the card is showing may clear it: the leave
-                    // of a neighbour whose enter already replaced the card must
-                    // not blank the card that just appeared.  The answer comes
-                    // from the live value, since this render's closure can
-                    // already be one hover behind.
+                    // Only the space the card is showing may clear it: a neighbour's
+                    // leave must not blank the card that just appeared.  The answer
+                    // comes from the live ref, since this closure can be one hover
+                    // behind.
                     if (hoverSpaceRef.current !== id) return;
                     hoverSpaceRef.current = null;
                     setHoverSpace(null);
@@ -1180,18 +1133,16 @@ export const IEMap = React.memo(
                   {ring !== null && <TargetRing ring={ring} r={r} u={unitsPerPx}
                     focused={focusedTarget === id} pending={targetStyle === "pending"}/>}
                   {detail === "dot" ? (
-                    // A marker a few pixels across is a coloured dot: a printed
-                    // outline at that size is invisible and only dirties the
-                    // board, so the control colour carries the information.
+                    // A marker a few pixels across is a coloured dot: an outline at
+                    // that size is invisible, so the control colour carries it.
                     <circle r={r} fill={fill} stroke={stroke} strokeWidth={strokeWidth}/>
                   ) : isNavalBox(id) ? (
                     <NavalPlateMarker r={r} label={label(id)}/>
                   ) : (
                     <>
-                      {/* The printed counter is a paper edge under a coloured
-                          face.  Drawing the same outline twice is cheaper than
-                          a second stroke and keeps the star/triangle/circle
-                          geometry exact at every zoom. */}
+                      {/* The printed counter is a paper edge under a coloured face.
+                          Drawing the outline twice is cheaper than a second stroke
+                          and keeps the star/triangle/circle exact at every zoom. */}
                       <g fill="#f8f1df" stroke={darkFor(state.control)}
                         strokeWidth={strokeWidth * 1.15} strokeLinejoin="round">
                         <MarkerShape type={space.type} r={r + 5}/>
@@ -1209,9 +1160,9 @@ export const IEMap = React.memo(
                     <Flag name={small} x={r * 0.28} y={r * 0.35} w={r * 0.56} h={r * 0.34} rotate={-6}/>
                   )}
 
-                  {/* A port prints an anchor on the board; it is the cue for
-                      "a fleet can reach this space" without drawing a red line
-                      across the sea for every one of the 120 routes. */}
+                  {/* A port prints an anchor on the board: the cue for "a fleet can
+                      reach here" without drawing a red line for each of the 120
+                      routes. */}
                   {detail === "full" && space.ports && space.ports.length > 0 && (
                     <g transform={`translate(${-r * 1.25} ${-r * 0.9})`} opacity={0.85}>
                       <Anchor size={unitsPerPx * 8}/>
@@ -1220,11 +1171,10 @@ export const IEMap = React.memo(
                   {detail === "full" && state.fort && <text y={r + unitsPerPx * 22} textAnchor="middle" fontSize={unitsPerPx * 14} fill="#4a3a22">▲{state.fort.level}</text>}
                   {detail === "full" && state.trench && <text x={-r} y={-r - unitsPerPx * 6} fontSize={unitsPerPx * 13} fill="#8a6a2a">▦</text>}
                   {(detail === "full" || isSelected || isHighlighted) && tokenStack && (
-                    // Counter layer: the top of the stack as printed tokens, a
-                    // "+N" marker for the rest, and a hover ring on the whole
-                    // group.  A click here is the space's own click (the SVG's
-                    // `onClick` hit test), so the tokens need no handler of
-                    // their own.
+                    // Counter layer: the top of the stack as printed tokens, a "+N"
+                    // marker for the rest, and a hover ring on the group.  A click is
+                    // the space's own click (the SVG hit test), so the tokens need no
+                    // handler of their own.
                     <g className="ie-map-tokens" data-testid={`ie-tokens-${id}`}
                       data-count={units}
                       data-extra={tokenStack.extra}
@@ -1285,8 +1235,8 @@ export const IEMap = React.memo(
             })}
 
             {/* Names sit above every marker: the placement pass already picked
-                non-overlapping ones, and keeping them in one layer stops a
-                neighbouring counter from covering a name. */}
+                non-overlapping ones, and one layer keeps a counter from covering a
+                name. */}
             <g pointerEvents="none">
               {SPACE_IDS.map((id) => {
                 if (!labels.has(id)) return null;
@@ -1306,9 +1256,9 @@ export const IEMap = React.memo(
           </g>
         </svg>
         {cardSpace !== null && (
-          // Card position lives in two CSS custom properties, set from the
-          // measured screen point of the space; the stylesheet turns them into
-          // `left`/`top` and clamps the card inside the map.
+          // Card position lives in two CSS custom properties, set from the measured
+          // screen point of the space; the stylesheet turns them into `left`/`top`
+          // and clamps the card inside the map.
           <div className="ie-stack-popover-anchor" ref={(node) => {
             if (!node) return;
             node.style.setProperty("--ie-stack-left", String(Math.max(8, cardAnchor?.left ?? 12)));
@@ -1341,9 +1291,8 @@ export const IEMap = React.memo(
         )}
         <div className="ie-map-legend">
           {/* A finger, or a keyboard reader, has no hover.  The entry lives here
-              rather than in the vertical controls: those are anchored inside the
-              map, and the Orders panel overlaps them on a desktop, so the button
-              was there but covered. */}
+              rather than in the vertical controls, which the Orders panel overlaps
+              on a desktop, leaving the button there but covered. */}
           {selected && (
             <button
               type="button"
@@ -1377,9 +1326,9 @@ function toRect(box: number[] | undefined) {
 }
 
 /**
- * The continents the board names in large letters, and where their names sit.
- * These are printed decoration: they orient the eye at fit zoom, when no space
- * labels are legible yet.
+ * The continents the board names in large letters, and where those names sit.
+ * Printed decoration: they orient the eye at fit zoom, when no space labels are
+ * legible yet.
  */
 const CONTINENTS = [
   {name: "EUROPE", x: 2450, y: 2450, size: 210, rotate: -6},

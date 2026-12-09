@@ -1,8 +1,4 @@
-/**
- * Long, mixed sweep: campaign + limited-war + Great War, several seeds each,
- * with the random pending-choice mode on half of them so decisions the bot
- * always answers the same way also get explored.
- */
+/** Long mixed sweep: campaign + limited war + Great War, random pending choices on half. */
 import {runSeededGame, SimResult} from "./harness";
 
 jest.setTimeout(1800000);

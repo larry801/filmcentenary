@@ -77,8 +77,7 @@ describe("Great War planning", () => {
     const G = baseGw();
     G.powers.GE.industry = 5;
     G.powers.GE.gwCard = "IE-GW-03"; // combat card, held over on purpose
-    // Only in-front cards are faceup combat cards (26.1); planning flips this
-    // facedown card and leaves the held GW-03 out of the faceup display.
+    // Only in-front cards are faceup combat cards (26.1); planning flips this facedown card and leaves held GW-03 out.
     G.gw!.combatCardsInFront = [{holder: "GE", cardId: "IE-GW-04", faceup: false}];
     const res = beginGwTurn(G, makeCtx());
 
@@ -93,7 +92,6 @@ describe("Great War planning", () => {
     expect(res.dealt.GE).toBeUndefined();
     expect(res.dealt.FR).toBeTruthy();
 
-    // All non-eliminated powers end planning with a GW card.
     for (const p of ["GE", "UK", "FR", "AU", "RU", "OT"] as Power[]) {
       expect(G.powers[p].gwCard).toBeTruthy();
     }
@@ -107,9 +105,7 @@ describe("Great War planning", () => {
 
   test("26.0 reshuffles the GW discard pile into the GW deck at planning", () => {
     const G = baseGw();
-    // Five powers hold a card; OT is dealt from the pool.  GW-07/GW-08 sit in
-    // the discard pile from last turn, so the reshuffle must make them
-    // dealable again (the printed pool order then deals GW-08 to OT).
+    // Five powers hold a card and OT draws from the pool; GW-07/GW-08 sit in the discard and the reshuffle must make them available.
     const held: CardId[] = ["IE-GW-01", "IE-GW-02", "IE-GW-03", "IE-GW-04", "IE-GW-05"];
     (["GE", "UK", "FR", "AU", "RU"] as Power[]).forEach((power, index) => {
       G.powers[power].gwCard = held[index];
@@ -121,7 +117,6 @@ describe("Great War planning", () => {
     expect(res.ok).toBe(true);
     expect(G.gw!.discard).toEqual([]);
     expect(G.powers.OT.gwCard).toBe("IE-GW-08");
-    // The held cards are kept, not redrawn.
     expect(G.powers.GE.gwCard).toBe("IE-GW-01");
   });
 
@@ -192,8 +187,7 @@ describe("Great War impulse order", () => {
     expect(G.flags.gwBonusImpulse).toBe(true);
     expect(G.gw!.bonusImpulses).toContain("GE");
 
-    // The bonus power is the same as slot 0; the cursor must move on to FR
-    // (index 2), not back to GE's first slot.
+    // The bonus power is slot 0, so the cursor must move on to FR (index 2), not back to GE.
     const next = advanceGwImpulse(G, ctx);
     expect(next.ok).toBe(true);
     if (!next.ok) throw new Error(next.message);
@@ -276,8 +270,7 @@ describe("Great War maneuver budget spending", () => {
     G.spaces.prussia.control = "GE";
     const ctx = makeCtx();
     const reserve = reserveId(G);
-    // 15.2.3: the newly deployed reserve cannot move, so rail/march use a
-    // pre-existing Berlin army instead.
+    // 15.2.3: the newly deployed reserve cannot move, so use a pre-existing Berlin army.
     const mover = G.spaces.berlin.units
       .map((id) => G.units[id])
       .find((unit) => unit.owner === "GE" && unit.kind === "army" && unit.steps === 2)!.id;
@@ -299,8 +292,7 @@ describe("Great War maneuver budget spending", () => {
     if (!draft.ok) throw new Error(draft.message);
     expect(G.powers.GE.gwBudget).toBe(4);
     expect(G.powers.GE.manpower).toBe(2);
-    // 27.5.2: one reduced army in the requested space, then a second-space
-    // decision ("no more than one per space").
+    // 27.5.2: one reduced army in the space, then a second-space decision ("no more than one per space").
     expect(G.spaces.berlin.units.length).toBe(berlinBefore + 1);
     expect(G.pending?.kind).toBe("gwDraft");
     expect(G.pending?.options.map((entry) => entry.id)).not.toContain("berlin");
@@ -367,8 +359,7 @@ describe("Great War maneuver budget spending", () => {
     G.powers.GE.industry = 6;
     G.spaces.silesia.control = "GE";
     for (const id of [...G.spaces.silesia.units]) removeUnit(G, id);
-    // The campaign setup starts with an empty holding box; fill it so the
-    // half-industry allowance can actually place three armies.
+    // The setup starts with an empty holding box; fill it so the half-industry allowance can place three armies.
     for (let i = 0; i < 3; i += 1) {
       const unit = placeUnit(G, "GE", "reserveArmy", null, 2);
       G.powers.GE.reserves.push(unit.id);
@@ -527,7 +518,6 @@ describe("Great War winter", () => {
     expect(G.powers.OT.alliance).toBe("teCommitted");
     expect(G.gw!.turn).toBe(3);
     expect(G.phase).toBe("gwPlanning");
-    // The next planning step has already recalculated budgets and dealt cards.
     expect(G.powers.GE.gwBudget).toBeGreaterThanOrEqual(2);
     expect(G.powers.GE.gwCard).toBeTruthy();
   });
@@ -573,8 +563,7 @@ describe("Great War winter", () => {
     const res = resolveGwWinter(G, makeCtx());
     expect(res.ok).toBe(true);
     if (!res.ok) throw new Error(res.message);
-    // FR is the only Entente power left and no neutral can join it: the
-    // Entente is defeated even though FR still stands (31.0 second bullet).
+    // FR is the only Entente power left and no neutral can join it: the Entente is defeated even though FR stands (31.0).
     expect(G.powers.FR.eliminated).toBe(false);
     expect(G.gw!.victor).toBe("ta");
     expect(res.ended).toBe(true);
@@ -642,8 +631,7 @@ describe("Great War winter", () => {
     if (!res.ok) throw new Error(res.message);
     expect(res.awaitingNeutrals).toBe(true);
     expect(G.pending?.kind).toBe("gwNeutralEntry");
-    // OT stays out, so a neutral player remains and the Entente is not yet
-    // defeated; the winter then closes normally.
+    // OT stays out, so a neutral remains and the Entente is not yet defeated; winter closes normally.
     const ot = {...makeCtx(), playerID: "5"};
     expect(resolvePending(G, ot, "stay")).toBeUndefined();
     expect(resolvePending(G, ot, "done")).toBeUndefined();

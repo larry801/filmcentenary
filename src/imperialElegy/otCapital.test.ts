@@ -128,7 +128,6 @@ describe("29.1 blockade follows the capital", () => {
     G.spaces.istanbul.occupiedBy = "RU";
 
     expect(isBlockaded(G, "OT")).toBe(true);
-    // The other belligerents still trace to their own capitals.
     expect(isBlockaded(G, "GE")).toBe(false);
     expect(isBlockaded(G, "FR")).toBe(false);
     expect(isBlockaded(G, "RU")).toBe(false);
@@ -142,7 +141,6 @@ describe("29.1 blockade follows the capital", () => {
   test("after the switch Ankara is the capital, so RU-held Istanbul is not a blockade", () => {
     const G = gwState();
     G.persistent.otCapital = "ankara";
-    // RU took Istanbul, exactly as the Second Rome result leaves it.
     G.spaces.istanbul.control = "RU";
     G.spaces.istanbul.occupiedBy = null;
     G.spaces.ankara.control = "OT";

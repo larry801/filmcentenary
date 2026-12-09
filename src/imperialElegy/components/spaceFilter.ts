@@ -10,13 +10,11 @@ export interface SpaceFilter {
 }
 
 /**
- * Filter the space catalogue for the chooser.
- *
- * Search matches both printed names — so a Chinese-UI player can type either
- * "柏林" or "berlin" — and the stable id, which makes partial words and the
- * printed English names usable even when the UI is in Chinese.  Legal targets
- * are always moved to the top by `orderSpaces`, because a pending decision is
- * the one case where the player must pick from a known set.
+ * Filter the space catalogue for the chooser.  Search matches both printed
+ * names (so "柏林" and "berlin" both work) and the stable id, which makes
+ * partial words and printed English names usable in a Chinese UI.  Legal
+ * targets are pinned to the top by `orderSpaces`, because a pending decision
+ * must be picked from a known set.
  */
 export const filterSpaces = (filter: SpaceFilter, locale: "en" | "zh_CN"): SpaceId[] => {
   const needle = filter.search.trim().toLowerCase();

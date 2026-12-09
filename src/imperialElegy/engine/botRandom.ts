@@ -1,13 +1,9 @@
 /**
- * Rule 34's die, outside a boardgame.io reducer.
- *
- * A bot seat is often driven from the board (hotseat/solo) or from the server
- * driver, where the stored `ctx` has no plugin APIs (they are attached only
- * while a move runs).  Consuming the real seeded PRNG there would also desync
- * it from the moves.  This state-keyed stand-in gives every PAC die, BDIT/BMPIT
- * roll and unlisted-decision roll a different result from the same state while
- * staying stable across a retry — a roll that changed on every retry would
- * defeat the driver's repeated-refusal guard.
+ * Rule 34's die, outside a boardgame.io reducer: the stored `ctx` has no plugin
+ * APIs there, and consuming the real seeded PRNG would desync it from the moves.
+ * This state-keyed stand-in gives each roll a different result from the same
+ * state yet stays stable across a retry, so the driver's repeated-refusal guard
+ * still works.
  */
 import type {Ctx} from "boardgame.io";
 import {randomOf} from "../../pluginApi";
@@ -45,9 +41,9 @@ export const botRandom = (G: ImperialElegyState, power: Power): Ctx["random"] =>
 };
 
 /**
- * A context carrying a usable random plugin.  Inside a real move the engine's
- * seeded PRNG is already present and must be used; outside one, fall back to
- * the state-keyed stand-in so a hotseat bot still rolls the PAC dice.
+ * A context carrying a usable random plugin: inside a real move the seeded PRNG
+ * is already there and must be used; outside one, fall back to the state-keyed
+ * stand-in so a hotseat bot still rolls the PAC dice.
  */
 export const ctxWithBotRandom = (
   G: ImperialElegyState,

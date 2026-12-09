@@ -1,25 +1,18 @@
 /**
  * The player mat: the printed display, at table size.
  *
- * The printed display (published as a reference chart) is the authority for
- * every track and every value printed under a track box, so the mat repeats
- * them rather than inventing its own summary:
- *
- *  - the stability track, with the VP / BM / card effect printed in each box;
- *  - the manpower ladder, with the key box that currently supplies it;
- *  - the industry track, with the cards each level draws ("3 cards", "4 cards");
- *  - the territorial keys track, with the manpower each key count prints
- *    ("MP=1", "MP=2") and the AUTO VICTORY box;
- *  - the colonial (UK) or Arab (OT) keys track with its own MP ladder;
- *  - the reserve-armies holding box and its limit formula;
- *  - the Industry Card and CP Chain slots, and the VP / National Goal box.
+ * The printed display (published as a reference chart) is the authority for every
+ * track and every value printed under a track box, so the mat repeats them: the
+ * stability track (VP / BM / card effect per box), the manpower ladder with the
+ * key box that supplies it, the industry track with the cards each level draws,
+ * the territorial and colonial/Arab key tracks with their MP ladders and the AUTO
+ * VICTORY box, the reserve-armies box with its limit formula, and the Industry
+ * Card, CP Chain, Goal and VP slots.
  *
  * Everything numeric is read from `POWER_DEFS` and the engine's own helpers
  * (`cardsToDraw`, `reserveAllowance`, `industryTarget`), so the mat can never
- * disagree with the rules: it only prints them.
- *
- * Below 1100 px the mat collapses to a chip row (`data-collapsed`) whose
- * popover shows the same figures.  On a phone it is the dock's Mat tab.
+ * disagree with the rules.  Below 1100 px it collapses to a chip row
+ * (`data-collapsed`); on a phone it is the dock's Mat tab.
  */
 import React from "react";
 import {Icon} from "./Icon";
@@ -47,9 +40,9 @@ export interface PlayerMatProps {
   /** Opens the reference drawer at the printed display. */
   onOpenReference?: (anchor: string) => void;
   /**
-   * The phone dock shows the mat as one of its tabs, so the figures must be in
-   * the DOM whether or not the reader ever pressed the chip row's toggle.  On
-   * desktop this is unset and the internal `open` state rules.
+   * The phone dock shows the mat as a tab body, so the figures must be in the DOM
+   * whether or not the chip row's toggle was pressed; on desktop this is unset and
+   * the internal `open` state rules.
    */
   forceOpen?: boolean;
 }
@@ -80,9 +73,9 @@ interface TrackRange<T = number> {
 }
 
 /**
- * Group a track's printed values into the bands the display implies, so the mat
- * can say "0–2: 3 cards · 3–5: 4 cards" — the question a player actually asks
- * the industry and key tracks — instead of a caption under every box.
+ * Group a track's printed values into bands, so the mat can say "0–2: 3 cards ·
+ * 3–5: 4 cards" — the question a player actually asks the industry and key
+ * tracks — instead of a caption under every box.
  */
 export function trackRanges<T>(values: readonly T[]): TrackRange<T>[] {
   const ranges: TrackRange<T>[] = [];
@@ -95,11 +88,9 @@ export function trackRanges<T>(values: readonly T[]): TrackRange<T>[] {
 }
 
 /**
- * The effect a stability box prints, e.g. "-2 VP · -2 BM · 1 card".
- *
- * `formatCards(count, signed)` lets the caller localize the counter word; the
- * `signed` flag prints "+1 card" for a `cardDelta`, which the printed boxes do
- * ("+1 card" in the 6 box of every display).
+ * The effect a stability box prints, e.g. "-2 VP · -2 BM · 1 card".  `formatCards`
+ * lets the caller localize the counter word; `signed` prints "+1 card" for a
+ * `cardDelta`, which the printed boxes do.
  */
 export const stabilityNote = (effect: StabilityEffect, formatCards: (count: number, signed?: boolean) => string): string => {
   const parts: string[] = [];
@@ -132,8 +123,8 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
   const def = POWER_DEFS[viewer];
   const seatName = seatPowerName(t, viewer, locale, auFormedForState(G));
   // Only the UK and OT displays print a secondary (colonial / Arab) manpower
-  // ladder; `ensureStateDefaults` fills `secondaryManpower`/`arabKeys` on every
-  // power, so the printed tracks — not the state shape — decide what shows.
+  // ladder; `ensureStateDefaults` fills both on every power, so the printed tracks
+  // — not the state shape — decide what shows.
   const hasSecondaryManpower = def.secondaryKeyManpower !== undefined;
   const arabKeys = viewer === "OT" ? me.arabKeys : undefined;
   const reserves = me.reserves.length;
@@ -183,9 +174,8 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
   const industryRanges = trackRanges(Array.from({length: industryMax + 1}, (_, index) => def.industryCards[index] ?? 3));
 
   // The printed key track stops where the display does: the AUTO VICTORY box is
-  // printed only when it follows the last manpower box (GE/FR/AU 15, RU 20,
-  // OT 14).  The UK's territorial track ends at box 5 and prints no AUTO
-  // VICTORY box, so its auto-victory total stays a note.
+  // printed only when it follows the last manpower box (GE/FR/AU 15, RU 20, OT 14).
+  // The UK's territorial track ends at box 5 with no AUTO VICTORY box.
   const showAutoBox = def.autoVictoryKeys === def.keyManpower.length;
   const keyBoxes: TrackBox[] = def.keyManpower.map((mp, index) => ({
     index,
@@ -210,8 +200,8 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
   const secondary = def.secondaryKeyManpower;
   const secondaryLabel = viewer === "OT" ? t.arabKeys : t.colonialKeys;
   const secondaryCurrent = viewer === "OT" ? (me.arabKeys ?? 0) : me.colonialKeys;
-  // The UK Colonial Keys track prints "17+": box 17 is the last box and every
-  // count from there on uses its value, so the box reads open-ended.
+  // The UK Colonial Keys track prints "17+": box 17 is the last, and every count
+  // from there on uses its value, so the box reads open-ended.
   const secondaryOpenEnded = viewer === "UK";
   const secondaryBoxes: TrackBox[] = (secondary ?? []).map((mp, index) => ({
     index,
@@ -249,14 +239,10 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
   ];
 
   /**
-   * The printed boxes of one track, with the marker's box highlighted.
-   *
-   * Each box carries the number and, under it, the value the board prints there
-   * ("3 cards", "MP=2", "AUTO VICTORY").  The 148 px desktop strip is too narrow
-   * for a caption under every box, so the stylesheet drops the caption there and
-   * the range line below the boxes states the same values ("0–2: 3 张卡"); the
-   * phone's Mat tab is full width and prints the captions the way the display
-   * does.  The caption is never removed from the DOM, so both widths print the
+   * The printed boxes of one track, with the marker's box highlighted: the number
+   * and, under it, the value the board prints there ("3 cards", "MP=2", "AUTO
+   * VICTORY").  The 148 px desktop strip drops the caption and the range line
+   * states the same values; the caption stays in the DOM, so both widths print the
    * same text and the box's `title` repeats it.
    */
   const renderBoxes = (boxes: TrackBox[], testId: string) => (
@@ -446,10 +432,9 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
             </span>
           </div>
 
-          {/* 33.4.1: the eight AU nationalities and the two states that decide
-              instability DRMs, citizenship difficulty, annexation and war aims.
-              They are printed on the Austrian player display, so the mat prints
-              them too instead of leaving the only trace in the log. */}
+          {/* 33.4.1: the eight AU nationalities that decide instability DRMs,
+              citizenship difficulty, annexation and war aims, printed on the
+              Austrian display and so printed here too. */}
           {viewer === "AU" && (
             <div className="ie-mat-figure ie-mat-nationalities" data-testid="ie-mat-au-nationalities">
               <span className="ie-mat-figure-label">{t.auNationalities}</span>
@@ -495,8 +480,8 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
             {me.industryCard ? cardName(me.industryCard, locale) : bi(locale, "empty", "空")}
           </span>
         </div>
-        {/* 25.1 empties every hand at the outbreak and the CP chain belongs to
-            the action phase, so the slot has nothing to say in the war. */}
+        {/* 25.1 empties every hand at the outbreak and the CP chain belongs to the
+            action phase, so the slot has nothing to say in the war. */}
         {!G.gw?.active && (
           <div className="ie-mat-slot" data-testid="ie-mat-cp-chain">
             <span className="ie-mat-slot-label">{t.cpChain}</span>
@@ -522,8 +507,8 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
         </div>
       </div>
 
-      {/* The printed display prints the national characteristics beside the
-          tracks; folded here so the strip stays a dashboard. */}
+      {/* The printed display prints the national characteristics beside the tracks;
+          folded here so the strip stays a dashboard. */}
       <details className="ie-mat-characteristics" data-testid="ie-mat-characteristics">
         <summary>{t.characteristics}</summary>
         <ul>
@@ -533,8 +518,8 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
         </ul>
       </details>
 
-      {/* The display the tracks above are transcribed from — this power's own
-          board under `displays/`, not the influence-track chart. */}
+      {/* The display the tracks above are transcribed from: this power's own board
+          under `displays/`, not the influence-track chart. */}
       <button
         type="button"
         className="ie-mat-display"

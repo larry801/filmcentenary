@@ -1,23 +1,10 @@
 /**
- * Imperial Elegy — rule 22.5 (Poland) helpers.
- *
- * "An independent Poland follows all normal minor power rules, however they
- * have 3 special rules:
- *  (1) Poland can build armies equal to the number of Polish spaces they
- *      control +1 (the Polish 4th and 5th armies are reserve armies and must be
- *      placed in the Polish reserve armies holding box during peacetime),
- *  (2) during wartime when the player controlling Poland takes a deploy
- *      reserves action they may also deploy 1 Polish reserve army in addition
- *      to their own armies,
- *  (3) during the end phase an independent Poland builds 2 army steps (instead
- *      of 1)."
- *
- * The counter chart (`public/imperial-elegy/charts/counter-count.png`,
- * transcribed in `engine/counters.ts`) gives Poland 5 army counters and 1 EC:
- * the 1st–3rd armies are standing counters, the 4th and 5th are the reserve
- * counters held in the Polish reserve armies holding box (3.8).  This module
- * is pure: it never mutates state and is safe to call from the end phase, the
- * deploy-reserves move, the demobilisation step and tests.
+ * Rule 22.5 (Poland) helpers. An independent Poland follows normal minor-power rules plus
+ * three special ones: (1) it builds armies equal to the Polish spaces it controls +1, the 4th
+ * and 5th armies being reserve counters in the Polish reserve box at peace; (2) in wartime its
+ * controller's deploy-reserves action may also deploy 1 Polish reserve army; (3) it builds 2
+ * army steps in the end phase. The counter chart (`engine/counters.ts`) gives 5 armies and 1 EC
+ * (3.8). Pure: never mutates state.
  */
 
 import {ImperialElegyState, Power, SpaceId} from "../types";
@@ -49,10 +36,8 @@ export const polishControlledSpaces = (G: ImperialElegyState): SpaceId[] =>
     .sort();
 
 /**
- * Rule 22.5: Poland is independent once it controls at least one Polish space.
- * A player-allied Poland is still independent (the ally marker records the
- * controlling player, not ownership of the minor), so independence and control
- * are separate questions.
+ * 22.5: Poland is independent once it controls a Polish space; a player-allied Poland is still
+ * independent (the ally marker records the controller, not ownership).
  */
 export const isPolandIndependent = (G: ImperialElegyState): boolean =>
   polishControlledSpaces(G).length > 0;
@@ -68,23 +53,10 @@ export const polishArmyCap = (G: ImperialElegyState): number =>
     : 0;
 
 /**
- * Every Polish army counter in play, on the map **and** in the Polish reserve
- * armies holding box.
- *
- * 22.5(1) settles the cap interpretation: "Poland can build armies equal to
- * the number of Polish spaces they control +1 (the Polish 4th and 5th armies
- * are reserve armies and must be placed in the Polish reserve armies holding
- * box during peacetime)".  The allowance therefore counts all army counters —
- * the ones on the map plus the reserve counters waiting in the box — and 4.2's
- * five-counter mix is the hard ceiling.  Scenario 2 ("Independent Poland")
- * corroborates it: three Polish spaces, three armies on the map and the fourth
- * counter as a reserve army in the box = spaces + 1.
- *
- * Reserve counters are not free: they are built through 20.3 (once the three
- * standing counters are on the map) or 12.8 recruitment, and `polishArmyTotal`
- * is what every build gate compares with `polishArmyCap`.  22.5(2) deployment
- * is the one exception: it moves a counter from the box to the map without
- * changing the total.
+ * Every Polish army counter, on the map **and** in the reserve box. 22.5(1) settles the cap:
+ * spaces controlled +1 counts map counters plus box reserves, with 4.2's five-counter mix as the
+ * ceiling (scenario 2: 3 spaces, 3 on map + 1 in box). Reserves are built through 20.3 or 12.8;
+ * only 22.5(2) deployment moves one box→map without changing the total.
  */
 export const polishArmyTotal = (G: ImperialElegyState): number =>
   Object.values(G.units).filter((unit) => unit.owner === POLAND && isArmyKind(unit.kind)).length;
@@ -93,12 +65,8 @@ export const polishArmyTotal = (G: ImperialElegyState): number =>
 export const isWartime = (G: ImperialElegyState): boolean => G.war !== null || G.gw?.active === true;
 
 /**
- * The on-map Polish *standing-army* ceiling for the printed 20.3 build step.
- * Only three standing army counters exist: the printed 4th and 5th armies are
- * reserve-army counters, so they never enter the map through the build step
- * (peacetime they must stay in the holding box; in wartime 22.5(2) may deploy
- * them as reserve armies).  `polishArmyCap` still reports the printed
- * spaces + 1 total, which those deployed reserve counters count towards.
+ * The on-map standing-army ceiling for the printed 20.3 build step: only three standing counters
+ * exist, so the 4th/5th reserves never enter by building. `polishArmyCap` still reports spaces + 1.
  */
 export const polishMapArmyCap = (G: ImperialElegyState): number =>
   Math.min(POLISH_STANDING_COUNTERS, polishArmyCap(G));
@@ -113,9 +81,8 @@ export const polishReserveIds = (G: ImperialElegyState): string[] => {
 };
 
 /**
- * 5.6.1: a Polish supply source is the Polish home key it controls (no second
- * key is required); otherwise a Polish army traces through friendly spaces to
- * a supply source of the player controlling Poland.
+ * 5.6.1: a Polish supply source is the Polish home key it controls (no second key); otherwise a
+ * Polish army traces through friendly spaces to its controller's supply source.
  */
 export const polishHasLoc = (G: ImperialElegyState, from: SpaceId): boolean => {
   if (!G.spaces[from]) return false;
@@ -145,17 +112,10 @@ export const polishHasLoc = (G: ImperialElegyState, from: SpaceId): boolean => {
 };
 
 /**
- * The space a Polish reserve army may deploy to.  Rule 15.2.3 requires a
- * controlled or occupied main-map space with a land LoC; for the Polish clause
- * the army may join the controller's deployment target, so the preferred space
- * is accepted when it is friendly to the controller/Poland, and Poland's own
- * home key is the deterministic fallback.  Returns null when neither space
- * qualifies.
- *
- * 22.5(2) moves a counter out of the holding box onto the map, so the total
- * 22.5(1) allowance does not change and the deployment is not gated on it (the
- * deployment is exactly how the 4th/5th army counters reach the map during
- * wartime).  5.5.3 stacking still applies.
+ * The space a Polish reserve army may deploy to. 15.2.3 needs a controlled or occupied main-map
+ * space with a land LoC; `preferred` is accepted when friendly to the controller/Poland, with
+ * Poland's home key as fallback, else null. 22.5(2) moves a counter out of the box, so the total
+ * does not change and the deployment is not gated on it; 5.5.3 stacking still applies.
  */
 export const polishDeploySpace = (
   G: ImperialElegyState,
@@ -193,19 +153,12 @@ export const polishReserveDeployer = (G: ImperialElegyState): Power | null => {
   return polishController(G);
 };
 
-// ---------------------------------------------------------------------------
 // 12.8 / 22.5 — player-initiated Polish recruitment
-// ---------------------------------------------------------------------------
 
 /**
- * 12.8 Minor Power Alliance: "The allied player can build more of that minor
- * power's units.  This includes armies in excess of those in the End Phase
- * Build Box.  However, the amount of armies and naval units a minor power can
- * have is limited by the counter mix."  The 22.5 clauses then cap Poland.
- *
- * Costs are the printed 12.2 costs: 1 CP per army step and 2 CP for an elite
- * corps.  A new army may be built reduced (1 step) or full (2 steps); flipping
- * a reduced Polish army to full always costs 1 CP.
+ * 12.8: "The allied player can build more of that minor power's units … limited by the counter
+ * mix." Costs are printed 12.2 costs (1 CP per army step, 2 per EC); a new army may be reduced or
+ * full, and flipping a reduced one costs 1 CP.
  */
 export type PolishRecruitKind = "army" | "reserveArmy" | "eliteCorps";
 
@@ -248,8 +201,8 @@ export const polishArmyCounters = (G: ImperialElegyState): number =>
   Object.values(G.units).filter((unit) => unit.owner === POLAND && isArmyKind(unit.kind)).length;
 
 /**
- * The printed placement conditions for a Polish build: a Polish space on the
- * main map, held by Poland or by the player controlling it, with a Polish LoC.
+ * The printed placement conditions: a Polish space on the main map, held by Poland or its
+ * controller, with a Polish LoC.
  */
 const polishBuildSpaceReasons = (
   G: ImperialElegyState,
@@ -272,18 +225,11 @@ const polishBuildSpaceReasons = (
 };
 
 /**
- * Pure 12.8/22.5 decision for a player-initiated Polish build.
- *
- * - only the player holding Poland's ally marker may build (12.8);
- * - only an independent Poland has units to build (22.5);
- * - recruitment is an action-phase action (12.2);
- * - a standing army/EC goes to a Polish space with a LoC and stacking room,
- *   while the 4th/5th reserve counters go to the Polish reserve armies holding
- *   box (3.8, 22.5(1));
- * - the ceiling is Polish spaces controlled + 1 **total** army counters, map
- *   plus holding box (max 5, 4.2); a new build needs
- *   `polishArmyTotal < polishArmyCap`, and a standing build additionally needs
- *   one of the three printed standing counters free.
+ * Pure 12.8/22.5 decision for a player-initiated Polish build: only the ally-marker holder may
+ * build (12.8), only an independent Poland has units (22.5), recruitment is action-phase (12.2).
+ * A standing army/EC goes to a Polish space with a LoC and stacking room; the 4th/5th reserves go
+ * to the holding box (3.8). The ceiling is spaces + 1 **total** counters (max 5, 4.2), so a build
+ * needs `polishArmyTotal < polishArmyCap`, and a standing build a free printed counter.
  */
 export const polishRecruitDecision = (
   G: ImperialElegyState,

@@ -1,11 +1,7 @@
 /**
- * Privacy coverage for the treaty-minor and combat support-deny pendings.
- *
- * These decisions are opened by newer code paths (rule 16.2 realignment, A062
- * Miscommunication and GW-05 Capable Commander) and all reuse the generic
- * `pending`/`combatSupport` plumbing.  Each test checks the authoritative state
- * still holds the secret, then checks the owner's view keeps it while every
- * other seat and a spectator get the redacted decision.
+ * Privacy for the treaty-minor and combat support-deny pendings, opened by
+ * rule 16.2 realignment, A062 and GW-05; each test checks the authoritative
+ * state keeps the secret and that only the owner's view shows it.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -19,9 +15,7 @@ import {beginLandBattle, chooseSupport, playCombatCard} from "./engine/combat";
 import {placeUnit, removeUnit} from "./engine/effects";
 import {landUnitsIn} from "./engine/rules";
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
+// --- Fixtures --------------------------------------------------------------
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -98,8 +92,7 @@ const stageEvenBattle = (G: ImperialElegyState, ctx: Ctx): void => {
 const finishSupportWindows = (G: ImperialElegyState, ctx: Ctx): void => {
   let guard = 0;
   while (G.pending?.kind === "combatSupport" && guard++ < 6) {
-    // Clear first so the next support window does not suspend the previous one
-    // on `pendingStack`; that keeps the redaction assertions focused.
+    // Clear first: the next window must not suspend this one on `pendingStack`.
     G.pending = null;
     chooseSupport(G, ctx, "done");
   }
@@ -185,14 +178,11 @@ const openGw05Pending = (): ImperialElegyState => {
   return G;
 };
 
-// ---------------------------------------------------------------------------
-// Shared assertions
-// ---------------------------------------------------------------------------
+// --- Shared assertions -----------------------------------------------------
 
 /**
- * Seed the top-level card fields that an open decision normally carries.  The
- * real new pending paths leave them null, so seeding them proves the generic
- * redaction branch fires for these decisions instead of passing vacuously.
+ * Seed the top-level card fields an open decision normally carries. The new
+ * paths leave them null, so seeding proves the generic redaction branch fires.
  */
 const plantIncitingCard = (G: ImperialElegyState, cardId: string): void => {
   G.resolvingCard = cardId;
@@ -251,9 +241,7 @@ const expectIncitingCardHidden = (view: RedactedView): void => {
   expect(view.flags.pendingResponse).toBeUndefined();
 };
 
-// ---------------------------------------------------------------------------
-// 1. Treaty-minor pending
-// ---------------------------------------------------------------------------
+// --- 1. Treaty-minor pending -----------------------------------------------
 
 test("treaty-minor pending exposes minors, victory, remaining and applied only to the winner", () => {
   const G = openTreatyMinorPending();
@@ -276,7 +264,6 @@ test("treaty-minor pending exposes minors, victory, remaining and applied only t
   G.flags.gwFaceupCombat = "GE:IE-GW-03,FR:IE-GW-04";
   const before = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
 
-  // The winner (GE, seat 0) keeps the full chooser.
   const ownerView = asView(G, "0");
   expectOwnerKeepsDecision(G, ownerView);
   expect(ownerView.resolvingCard).toBe("IE-A017");
@@ -285,8 +272,7 @@ test("treaty-minor pending exposes minors, victory, remaining and applied only t
   expectPublicDataVisible(G, ownerView);
   expect(viaPlayerView(G, "0")).toEqual(ownerView);
 
-  // Every other seat and the spectator see an empty decision, but the public
-  // prompt/kind/power and all public counters survive.
+  // Every other seat and the spectator see an empty decision; public fields survive.
   for (const seat of NON_GE) {
     const view = asView(G, seat);
     expectNonOwnerDecisionRedacted(G, view);
@@ -312,9 +298,7 @@ test("treaty-minor pending exposes minors, victory, remaining and applied only t
   expect(JSON.parse(JSON.stringify(G))).toEqual(before);
 });
 
-// ---------------------------------------------------------------------------
-// 2. A062 combat support-deny pending
-// ---------------------------------------------------------------------------
+// --- 2. A062 combat support-deny pending -----------------------------------
 
 test("A062 support-deny pending hides the space options and support-deny context from non-owners", () => {
   const G = openA062Pending();
@@ -353,16 +337,14 @@ test("A062 support-deny pending hides the space options and support-deny context
     expectNonOwnerDecisionRedacted(G, view);
     expectIncitingCardHidden(view);
     expectPublicDataVisible(G, view);
-    // No denied space, support-deny marker or card id leaks through the
-    // decision payload or the redacted card fields.
+    // No denied space, support-deny marker or card id leaks via the decision or card fields.
     expect(view.pending!.context?.supportDeny).toBeUndefined();
     expect(view.battle?.supportDenied ?? []).toEqual([]);
     for (const option of pending.options) {
       expect(JSON.stringify(view.pending)).not.toContain(option.id);
     }
     expect(JSON.stringify(view)).not.toContain("supportDenied");
-    // The combat-card play itself is faceup; only the decision's payload and the
-    // inciting-card fields stay private.
+    // The combat play is faceup; only the decision payload and inciting-card fields stay private.
     expect(view.log.find((entry) => entry.key === "combatCardPlayed")!.args?.card).toBe("IE-A062");
   }
 
@@ -373,15 +355,12 @@ test("A062 support-deny pending hides the space options and support-deny context
   expect(viaPlayerView(G, "1")).toEqual(asView(G, "1"));
   expect(viaPlayerView(G, null)).toEqual(spectatorView);
 
-  // Authoritative state is untouched.
   expect(G.pending!.options.map((option) => option.id)).toContain("bavaria");
   expect(G.battle!.supportDenied ?? []).toEqual([]);
   expect(JSON.parse(JSON.stringify(G))).toEqual(before);
 });
 
-// ---------------------------------------------------------------------------
-// 3. GW-05 reroll-side pending
-// ---------------------------------------------------------------------------
+// --- 3. GW-05 reroll-side pending ------------------------------------------
 
 test("GW-05 reroll-side pending hides the side options and reroll context from non-owners", () => {
   const G = openGw05Pending();
@@ -414,8 +393,7 @@ test("GW-05 reroll-side pending hides the side options and reroll context from n
   expect(ownerView.flags.pendingCard).toBe("IE-GW-05");
   expectPublicDataVisible(G, ownerView);
   expect(viaPlayerView(G, "0")).toEqual(ownerView);
-  // Owner behaviour follows the top-level discard precedent: the pile's size
-  // is visible but its ordering and card ids are not, even to its owner.
+  // Owner follows the top-level discard precedent: size visible, order and ids not.
   expect(ownerView.gw!.discard).toEqual([]);
   expect(ownerView.gwDiscardCount).toBe(1);
 
@@ -424,8 +402,7 @@ test("GW-05 reroll-side pending hides the side options and reroll context from n
     expectNonOwnerDecisionRedacted(G, view);
     expectIncitingCardHidden(view);
     expectPublicDataVisible(G, view);
-    // The secret side payload/context is gone.  `rerollPending` is public
-    // battle status (the battle continues), not the chosen side, so it remains.
+    // Secret side context is gone; `rerollPending` is public battle status.
     expect(view.pending!.context?.gwReroll).toBeUndefined();
     expect(view.battle?.rerollPending).toBe(true);
     expect(view.battle?.rerollUsed).toBeUndefined();
@@ -435,8 +412,7 @@ test("GW-05 reroll-side pending hides the side options and reroll context from n
     for (const option of pending.options) {
       expect(JSON.stringify(view.pending)).not.toContain(option.id);
     }
-    // The GW-05 combat play is public (a combat card is played openly), but the
-    // pile itself holds no card id for any viewer.
+    // The combat play is public, but the pile holds no card id for any viewer.
     expect(JSON.stringify(view.gw!.discard)).not.toContain("IE-GW-05");
   }
 
@@ -450,15 +426,12 @@ test("GW-05 reroll-side pending hides the side options and reroll context from n
   expect(viaPlayerView(G, "1")).toEqual(asView(G, "1"));
   expect(viaPlayerView(G, null)).toEqual(spectatorView);
 
-  // Authoritative state is untouched.
   expect(G.pending!.options.map((option) => option.id)).toEqual(["attacker", "defender"]);
   expect(G.battle!.rerollPending).toBe(true);
   expect(JSON.parse(JSON.stringify(G))).toEqual(before);
 });
 
-// ---------------------------------------------------------------------------
-// 4. Great War discard privacy
-// ---------------------------------------------------------------------------
+// --- 4. Great War discard privacy ------------------------------------------
 
 test("gw.discard card ids are hidden from every viewer and only its count is public", () => {
   const G = openGw05Pending();
@@ -481,8 +454,7 @@ test("gw.discard card ids are hidden from every viewer and only its count is pub
     expect(view.faceupCombat).toEqual({GE: "IE-GW-03", FR: "IE-GW-04"});
   }
 
-  // No GW discard card id is reachable from the pile; the only public trace is
-  // the log line for a combat card that was played faceup on the table.
+  // No id is reachable from the pile; the only trace is the faceup combat play log.
   for (const seat of [...SEATS, null]) {
     const view = asView(G, seat);
     expect(JSON.stringify(view.gw!.discard)).not.toContain("IE-GW-05");
@@ -493,8 +465,7 @@ test("gw.discard card ids are hidden from every viewer and only its count is pub
   const ownerView = asView(G, "0");
   expect(ownerView.gw!.discard).toEqual([]);
   expect(ownerView.gwDiscardCount).toBe(2);
-  // The owner's own play log may still name the card they just played; that
-  // is pre-existing owner-visible log behaviour, not the discard pile.
+  // The owner's own play log may name the card just played; that is not the pile.
 
   // Redaction never mutates the authoritative piles.
   expect(JSON.parse(JSON.stringify(G))).toEqual(before);

@@ -1,18 +1,8 @@
 /**
- * A small, hand-rolled focus trap for the card inspector and the chart
- * lightbox.
- *
- * `CardInspector` renders a full-height overlay; without a trap, Tab walks out
- * of it into the board behind, which is both confusing for a keyboard user and
- * a way to trigger an action the inspector was opened to review.  The trap
- * keeps Tab/Shift+Tab inside the container, sends Escape to the caller, and
- * restores focus to whatever opened the overlay.  A modal that must be answered
- * (the required card choice) passes no Escape handler, which makes the trap
- * swallow the key instead of closing the dialog.
- *
- * No dependency: the tab stops are read from the DOM on every key press, so an
- * overlay whose content changes (a card operation appearing, a chart zooming)
- * needs no bookkeeping.
+ * A small hand-rolled focus trap for the card inspector and chart lightbox: Tab/Shift+Tab stay
+ * inside `CardInspector`'s overlay (Tab would otherwise reach the board and trigger an action),
+ * Escape goes to the caller, and focus returns to the opener. A modal that must be answered
+ * passes no Escape handler, so the key is swallowed; tab stops are read from the DOM each press.
  */
 import React from "react";
 
@@ -30,9 +20,8 @@ const TABBABLE = [
 export const tabbableIn = (root: HTMLElement | null): HTMLElement[] => {
   if (root === null) return [];
   return [...root.querySelectorAll<HTMLElement>(TABBABLE)].filter((node) => {
-    // `offsetParent` is null in a Node (no layout) and for fixed-position
-    // overlays, so fall back to the client rects; both are absent in a
-    // non-DOM render, where every element is treated as visible.
+    // `offsetParent` is null in a Node and for fixed overlays, so fall back to client rects;
+    // in a non-DOM render every element counts as visible.
     const laidOut = typeof node.getClientRects === "function" ? node.getClientRects().length > 0 : true;
     return laidOut || node.offsetParent !== null || node === document.activeElement;
   });
@@ -42,9 +31,8 @@ export interface UseFocusTrapOptions {
   /** Trap only while true; a closed overlay passes everything through. */
   active: boolean;
   /**
-   * Escape handler (the overlay's close).  Omitting it makes the trap *hold*
-   * Escape: the event is still swallowed, so a modal that must be answered does
-   * not leak the key to the board behind it — it simply does not close.
+   * Escape handler (the overlay's close). Without it the trap *holds* Escape — swallowed, so
+   * a blocking modal does not leak the key to the board.
    */
   onEscape?: () => void;
 }
@@ -65,10 +53,8 @@ export const useFocusTrap = <T extends HTMLElement>(
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" || event.key === "Esc") {
-        // The overlay is modal: Escape belongs to it alone.  Stopping the event
-        // here (document capture) keeps the same key from also reaching the
-        // board, the reference drawer or an open toast.  Without a handler it
-        // is swallowed too — a blocker must be answered, not escaped.
+        // Escape belongs to the modal alone: stopping it at document capture keeps it from the
+        // board, drawer or toast; with no handler it is swallowed — answered, not escaped.
         event.preventDefault();
         event.stopPropagation();
         onEscape?.();

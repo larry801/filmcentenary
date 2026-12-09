@@ -43,9 +43,7 @@ import {gwNonPlayerSide, reconcileGwNonPlayerControllers} from "./gwNonPlayer";
 
 export const die = (ctx: Ctx, sides: number): number => requireRandom(ctx).Die(sides);
 
-// ---------------------------------------------------------------------------
 // Home-card war declarations (errata 12.17)
-// ---------------------------------------------------------------------------
 
 /** GE home card #1 — the Bismarck event (see `CORRECTIONS.md`). */
 export const BISMARCK_HOME_CARD: CardId = "IE-H-GE-1";
@@ -68,64 +66,36 @@ export interface WarDeclarationEntitlement {
 }
 
 /**
- * The printed limits a home card puts on the war it funds.
- *
- * Errata 12.17 turns the four "declare war using this card's CP value" home
- * cards into declaration entitlements.  The entitlement itself is only the
- * funding record (card, CP and any single fixed aim); this policy table is
- * where the card-specific aim list, legal defender and conquest exceptions
- * live.  Keeping the two apart leaves `warDeclarationEntitlement`'s shape
- * unchanged for Bismarck while every path — `declareWar`, its pending-decision
- * revalidation, the UI — can read the same printed rules.
+ * Printed limits a home card puts on the war it funds (errata 12.17); the entitlement is
+ * only the funding record, so `declareWar`, its revalidation and the UI share this table.
  */
 export interface WarDeclarationPolicy {
   /** The war aims the card allows. */
   aims: readonly WarDeclarationAim[];
   /**
-   * Player powers that may be the defending primary.  `null` means any player
-   * power (Bismarck, Aux Armes); an array restricts the declaration to those
-   * powers.  A non-player target is judged by its player ally under 13.4.
+   * Legal defending primaries; `null` means any player power. A non-player target
+   * is judged by its player ally under 13.4.
    */
   powers: readonly Power[] | null;
-  /**
-   * Jihad: a power that controls at least one printed Ottoman home space is
-   * also a legal defender ("a power that controls an OT home space or RU").
-   */
+  /** Jihad: controlling a printed OT home space also makes a power a legal defender. */
   ottomanHomeController: boolean;
-  /**
-   * Rule 13.3 normally lets a conquest war target one key.  Aux Armes prints
-   * "may target up to two keys", so its limit is 2.
-   */
+  /** Rule 13.3 allows one conquest key; Aux Armes prints "up to two keys". */
   conquestKeyLimit: number;
   /** The card's conquest declaration neither raises the WTT nor costs stability. */
   exemptConquestPenalty: boolean;
   /** Rule 13.1.2: the card opens non-rebellious Balkan spaces to liberation. */
   russianBalkanLiberation: boolean;
-  /**
-   * Rule 14.1: the declaration may name two different player powers.  Only
-   * the Bismarck and Aux Armes home cards print this clause; the other two
-   * declaration cards fund a single defender.
-   */
+  /** Rule 14.1: how many different player powers may be named (Bismarck and Aux Armes print 2). */
   maxPowers: number;
-  /**
-   * The aims for which the two-power clause applies.  Bismarck prints it on
-   * the war of unification; Aux Armes prints it only for a conquest aim.
-   */
+  /** Aims the two-power clause covers: Bismarck unification, Aux Armes conquest. */
   twoPowerAims: readonly WarDeclarationAim[];
-  /**
-   * Bismarck: after declaring, the attacker may forbid other players from
-   * joining.  Minor allies still join under 14.0.
-   */
+  /** Bismarck: the attacker may forbid other players from joining (minor allies still join, 14.0). */
   mayForbidPlayerJoins: boolean;
-  /**
-   * Aux Armes: targeting two keys or two powers lets neutral powers join the
-   * war against the attacker.
-   */
+  /** Aux Armes: two keys or two powers let neutral powers join against the attacker. */
   neutralJoinOnDouble: boolean;
   /**
-   * "If France wins the war gain 1 stability" (Aux Armes), the Russian and
-   * Ottoman equivalents print the same clause.  The bonus is separate from
-   * 16.1's major-victory swing and is paid only when the declaring side wins.
+   * "If ... wins the war gain 1 stability" (Aux Armes, Russo-Turkish Wars, Jihad);
+   * separate from 16.1's major-victory swing and paid only on a declaring-side win.
    */
   winStability: boolean;
 }
@@ -145,9 +115,8 @@ const WAR_DECLARATION_POLICIES: Partial<Record<CardId, WarDeclarationPolicy>> = 
     winStability: false,
   },
   [AUX_ARMES_HOME_CARD]: {
-    // "If you choose a conquest war aim you may target up to two keys and you
-    // may also target two different powers."  Both halves are enforced:
-    // `conquestKeyLimit` handles the keys and `maxPowers` the second power.
+    // "If you choose a conquest war aim you may target up to two keys and two
+    // different powers": `conquestKeyLimit` and `maxPowers` enforce both halves.
     aims: ["liberation", "conquest"],
     powers: null,
     ottomanHomeController: false,
@@ -167,8 +136,7 @@ const WAR_DECLARATION_POLICIES: Partial<Record<CardId, WarDeclarationPolicy>> = 
     powers: ["OT"],
     ottomanHomeController: false,
     conquestKeyLimit: 1,
-    // "If a conquest war aim is chosen, do not increase the WTT or decrease
-    // your stability."
+    // "If a conquest war aim is chosen, do not increase the WTT or decrease stability."
     exemptConquestPenalty: true,
     russianBalkanLiberation: true,
     maxPowers: 1,
@@ -179,8 +147,8 @@ const WAR_DECLARATION_POLICIES: Partial<Record<CardId, WarDeclarationPolicy>> = 
     winStability: true,
   },
   [JIHAD_HOME_CARD]: {
-    // "Declare war against a power that controls an OT home space or RU …
-    // Do not increase the WTT or decrease your stability."
+    // "Declare war against a power that controls an OT home space or RU … do not
+    // increase the WTT or decrease your stability."
     aims: ["liberation", "conquest"],
     powers: ["RU"],
     ottomanHomeController: true,
@@ -234,15 +202,7 @@ export const warDeclarationGrantsWinStability = (card: CardId): boolean =>
 export const controlsOttomanHome = (G: ImperialElegyState, power: Power): boolean =>
   Object.values(SPACES).some((def) => def.home === "OT" && G.spaces[def.id]?.control === power);
 
-/**
- * Whether the entitlement lets this declaration name `defender`.
- *
- * `defender` is the resolved defending primary: the player target itself, or
- * the 13.4 player ally of a non-player target (the non-player id when it has
- * no ally, which a restricted card cannot name).  A restricted card's targets
- * are therefore checked through the same 13.4/13.5 lens as the declaration
- * itself, so Jihad attacking a Russian minor ally is a declaration on Russia.
- */
+/** Whether the entitlement lets this declaration name `defender`, judged through 13.4/13.5 like the declaration. */
 export const warDeclarationTargetLegal = (
   G: ImperialElegyState,
   entitlement: WarDeclarationEntitlement | null,
@@ -260,14 +220,8 @@ export const warDeclarationTargetLegal = (
 };
 
 /**
- * Errata 12.17: "A war can be declared for any number of CP, and all the CP
- * spent from a given card must be spent to declare war."
- *
- * The home cards that print "declare war using this card's CP value" therefore
- * do not bank ordinary CP: the event records an entitlement on the power's
- * public flags, and `moves.declareWar` consumes it instead of spending
- * `G.cpRemaining`.  The entitlement belongs to the impulse that played the
- * card; `finishImpulse` clears it, so a seat that does not declare hands over.
+ * Errata 12.17: a card's CP must all be spent to declare war, so the event records an
+ * entitlement on the public flags that `moves.declareWar` consumes; `finishImpulse` clears it.
  */
 export const grantWarDeclarationEntitlement = (G: ImperialElegyState, power: Power, card: CardId): void => {
   G.powers[power].flags.warDeclaration = true;
@@ -298,13 +252,8 @@ export const warDeclarationEntitlement = (
 };
 
 /**
- * A safe index for "pick a random one of these" effects.
- *
- * The printed text ("discard a random card") implies a card, not a crash: an
- * out-of-range face — a migrated save, a mocked die in a test, a future caller
- * passing the wrong `sides` — must clamp into the collection instead of
- * indexing past it and resolving `cardById(undefined)`.  Returns 0 for an empty
- * collection; callers still have to handle "nothing to pick".
+ * A safe index for "pick a random one of these": an out-of-range face clamps into the
+ * collection instead of resolving `cardById(undefined)`; 0 for an empty collection.
  */
 export const randomIndex = (ctx: Ctx, length: number): number => {
   if (!Number.isFinite(length) || length <= 0) return 0;
@@ -351,9 +300,8 @@ export const isArmyKind = (kind: string): boolean =>
   ["army", "reserveArmy", "minorArmy", "italianArmy", "usArmy", "rebelArmy"].includes(kind);
 
 /**
- * A65 Indian Ocean Arms Trade's normal-event targets: rebel armies still at one
- * step.  A rebel army in the counter pool (`space` null) is not on the map and
- * cannot be flipped, which is why the printed "a rebel army" means one here.
+ * A65 Indian Ocean Arms Trade's targets: rebel armies still at one step. A rebel
+ * army in the counter pool (`space` null) is not on the map and cannot be flipped.
  */
 export const reducedRebelArmies = (G: ImperialElegyState): Unit[] =>
   Object.values(G.units).filter(
@@ -417,17 +365,8 @@ export interface ItalianRedeployPlan {
 }
 
 /**
- * 22.4 Italian Military: "When Italy redeploys, one Italian standing army is
- * placed in Rome and the other two Italian standing armies are placed in spaces
- * that are adjacent to player controlled spaces (usually Piedmont and
- * Lombardy).  If there are two such spaces, place an Italian army in each
- * space.  Italian naval units are always placed in Naples or Piedmont if Naples
- * is not Italian controlled."
- *
- * The plan is pure and deterministic: the Italian unification spaces are read
- * in printed map order (Piedmont, Lombardy, Tuscany, Rome, Naples), so the
- * usual frontier spaces come out as Piedmont and Lombardy when Lombardy is
- * Italian-held, or Piedmont and Tuscany when Lombardy is still an AU home.
+ * 22.4: one standing army to Rome, two to spaces adjacent to player-controlled ones, naval
+ * to Naples or Piedmont. Pure: unification spaces in printed order (Piedmont, Lombardy, …).
  */
 export const italianRedeployPlan = (G: ImperialElegyState): ItalianRedeployPlan => {
   const held = (space: SpaceId): boolean => G.spaces[space]?.control === "IT";
@@ -446,13 +385,7 @@ export const italianRedeployPlan = (G: ImperialElegyState): ItalianRedeployPlan 
 /** 22.2: "Italy gains three standing armies and one naval squadron." */
 export const ITALIAN_STANDING_ARMIES = 3;
 
-/**
- * 22.2/22.3.1 + the printed GW counter mix: three standing armies plus the two
- * reserve armies the Kingdom of Italy table can grant ("Italy permanently gains
- * an additional reserve army"; the Italy row prints five army counters).
- * Redeployment (22.4 and the 20.3 rebuild) never fields more Italian army
- * counters than this, and the 22.3.1 grants never exceed the two spare counters.
- */
+/** 22.2/22.3.1 + counter mix: three standing armies plus the two reserve armies the Italy table can grant. */
 export const ITALIAN_ARMY_COUNTER_MAX = 5;
 
 /** 22.2/22.3.1: the army counters beyond the three standing armies. */
@@ -462,11 +395,8 @@ export const ITALIAN_RESERVE_ARMY_MAX = ITALIAN_ARMY_COUNTER_MAX - ITALIAN_STAND
 export const ITALIAN_EXTRA_NAVAL_MAX = 2;
 
 /**
- * 22.2: "All Italian minor powers cease to exist."  Unification removes their
- * units and turns their spaces into Italy's, so they are permanently eliminated
- * (the same state 33.1 records in `ImperialElegyState.eliminatedMinors`).  The
- * set lives here so the end phase (which skips their 20.3 build) and the 30.1
- * orphan sweep agree on which minors are gone for good.
+ * 22.2: "All Italian minor powers cease to exist" — permanently eliminated (33.1's
+ * `eliminatedMinors`), so the end phase and the 30.1 orphan sweep agree.
  */
 export const ITALIAN_MINOR_POWERS: ReadonlySet<string> = new Set([
   "Sardinia-Piedmont",
@@ -476,9 +406,8 @@ export const ITALIAN_MINOR_POWERS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * 22.2/22.3.1/4.2: how many Italian army counters may be in play.  The printed
- * row is five (three standing + two reserve); the Kingdom of Italy table's
- * 5–6 result adds one reserve counter per play, up to the printed row.
+ * 22.2/22.3.1/4.2: how many Italian army counters may be in play — the printed five
+ * (three standing + two reserve), with the Kingdom of Italy table's grants capped.
  */
 export const italianArmyTarget = (G: ImperialElegyState): number =>
   Math.min(
@@ -486,12 +415,7 @@ export const italianArmyTarget = (G: ImperialElegyState): number =>
     ITALIAN_STANDING_ARMIES + Math.max(0, Math.min(ITALIAN_RESERVE_ARMY_MAX, G.italyReinforcements?.armies ?? 0)),
   );
 
-/**
- * 22.2/22.4: a printed Italian space that can receive a redeployed unit.  A
- * space with a player control marker stays with that player (22.2), an enemy
- * occupation blocks it, and a space already holding a foreign unit cannot host
- * Italy's redeployment.
- */
+/** 22.2/22.4: an Italian space that can receive a redeployed unit — Italian controlled, not enemy occupied, no foreign unit. */
 export const italianSpacePlaceable = (G: ImperialElegyState, space: SpaceId): boolean => {
   const state = G.spaces[space];
   if (!state) return false;
@@ -501,11 +425,8 @@ export const italianSpacePlaceable = (G: ImperialElegyState, space: SpaceId): bo
 };
 
 /**
- * 22.4: the printed order in which Italy's standing armies take the field —
- * Rome first, then the two frontier spaces next to a player-controlled space,
- * then any other Italian-held unification space as the fallback.  Both the
- * unification redeployment (`greatWarFlow#redeployItaly`) and the 20.3 rebuild
- * read this list, so they cannot drift apart.
+ * 22.4: Rome, the two frontier spaces, then any other Italian-held unification space;
+ * `greatWarFlow#redeployItaly` and the 20.3 rebuild share it so they cannot drift apart.
  */
 export const italianArmyDeploySpaces = (G: ImperialElegyState): SpaceId[] => {
   const plan = italianRedeployPlan(G);
@@ -528,13 +449,7 @@ export const italianNavalDeploySpace = (G: ImperialElegyState): SpaceId | null =
   return null;
 };
 
-/**
- * The Italian minor-power spaces still controlled by a minor power.  Used by
- * the Italian unification rules and by the Papal Influence card, which may
- * target "any Italian minor power" once its player is allied to the Papal
- * States.  A unified Italy's spaces are controlled by "IT", which is not one
- * of `MINOR_POWER_HOMES`, so they are excluded.
- */
+/** Italian minor-power spaces still held by a minor (Papal Influence's "any Italian minor power"); unified "IT" control is excluded. */
 export const italianMinorSpaces = (G: ImperialElegyState): SpaceId[] =>
   Object.values(SPACES)
     .filter((s) => s.flashpoints?.includes("italy"))
@@ -547,24 +462,14 @@ export const italianMinorSpaces = (G: ImperialElegyState): SpaceId[] =>
 /** The Papal States' home space (Rome), which the Papal Influence card allies. */
 export const PAPAL_STATES_SPACE: SpaceId = "rome";
 
-/**
- * 33.5 The Second Rome: "If RU takes Istanbul, Ankara becomes the OT capital."
- * Every capital lookup goes through this helper so the printed switch also
- * moves the blockade (29.1) and any capital-occupation check (30.1).  The
- * other powers keep the capital printed on their display.
- */
+/** 33.5: "If RU takes Istanbul, Ankara becomes the OT capital"; every capital lookup goes through here (29.1, 30.1). */
 export const capitalOf = (G: ImperialElegyState, power: Power): SpaceId =>
   power === "OT" && G.persistent.otCapital === "ankara" ? "ankara" : POWER_DEFS[power].capital;
 
 /** 30.1: the subcapital, when the power has one (AU, RU, OT). */
 export const subcapitalOf = (power: Power): SpaceId | undefined => POWER_DEFS[power].subcapital;
 
-/**
- * 29.1 Blockade: a belligerent that cannot trace a LoC to its capital is
- * blockaded.  A capital held by an enemy cannot be traced to at all, so it is
- * an immediate blockade (this is what makes the Ankara switch matter: once RU
- * takes Istanbul, Istanbul is no longer the Ottoman capital).
- */
+/** 29.1: a belligerent that cannot trace a LoC to its capital is blockaded; an enemy-held capital cannot be traced to at all. */
 export const isBlockaded = (G: ImperialElegyState, power: Power): boolean => {
   const capital = capitalOf(G, power);
   const state = G.spaces[capital];
@@ -580,9 +485,8 @@ export const isBlockaded = (G: ImperialElegyState, power: Power): boolean => {
 };
 
 /**
- * The minor powers allied to `power`, one entry per minor power.  Rule 4.2.1
- * caps a player at five minor power allies, and a minor that controls several
- * spaces is still one ally, so the list is de-duplicated by the minor's name.
+ * The minor powers allied to `power`, de-duplicated by name: 4.2.1 caps a player at
+ * five allies, and a minor controlling several spaces is still one ally.
  */
 export const minorAlliesOf = (G: ImperialElegyState, power: Power): string[] => [
   ...new Set(
@@ -641,38 +545,15 @@ export const gwMajorSide = (G: ImperialElegyState, major: "IT" | "US"): "te" | "
   return raw === "te" || raw === "ta" ? raw : null;
 };
 
-/**
- * 30.1: the GW side a player power currently fights for (null when neutral).
- *
- * Exported for the board's battle panels (`components/battleSides.ts`), which
- * must answer "is that unit on my side?" the same way `atWar`/`hostileOwner`
- * do — the printed alliance box is not always in step with `G.gw.te/ta` in a
- * hand-assembled rule test.
- */
+/** 30.1: the GW side a player power fights for (null when neutral); `components/battleSides.ts` answers "my side?" the same way. */
 export const gwSideOfPower = (G: ImperialElegyState, power: Power): GwSide | null =>
   !G.gw?.active ? null : G.gw.te.includes(power) ? "te" : G.gw.ta.includes(power) ? "ta" : null;
 
 /**
- * Whether a unit owned by `owner` is an enemy of `power` for battle purposes.
- * Player units follow `atWar`.  US/Italian units that have entered the Great
- * War are enemies only of the other alliance (and never of a neutral player).
- *
- * 15.4: an allied minor power's units fight for their controlling player, so
- * they are friendly to that player and to its allies.  Resolving the minor's
- * controller before `atWar` is what keeps a Great War battle from being opened
- * against the attacker's own minor ally: the historic "every non-player owner
- * is hostile" shortcut let any stack containing a minor counter be attacked by
- * anyone, including its controller (a seeded full game had FR attack the
- * AU-allied Netherlands).  A minor with no controller (and every rebel) stays
- * hostile, matching the pre-GW permissive paths.
+ * Whether `owner` is an enemy of `power` in battle. 15.4: an allied minor fights for its
+ * controller, resolved before `atWar`, so a controller cannot attack its own minor ally.
  */
-/**
- * 13.1.1 / 21.2: "Rebels in a war of liberation are friendly to and may
- * support the attacking player if that player's war aim is to liberate them."
- * A rebel standing in one of the liberation war's targeted spaces is friendly
- * to the attacking side; rebels the attacking player is not trying to liberate
- * stay hostile to every warring power (21.2).
- */
+/** 13.1.1 / 21.2: a rebel in a liberation target's space is friendly to the attacker; all others stay hostile. */
 export const liberationWarRebelsFriendlyTo = (
   G: ImperialElegyState,
   power: Power,
@@ -710,8 +591,7 @@ export const hostileOwner = (
     }
   }
   if (isMinorPowerOwner(owner)) {
-    // 32.4: a declared non-player fights for the alliance whose marker was
-    // placed in its home.
+    // 32.4: a declared non-player fights for the alliance whose marker was placed in its home.
     const declared = gwNonPlayerSide(G, owner);
     if (declared !== null) {
       const mine = gwSideOfPower(G, power);
@@ -728,17 +608,8 @@ export const hostileOwner = (
 };
 
 /**
- * Rules 12.16 / 13.4 / 15.2.6 — the legal land-battle targets.
- *
- * Outside wartime "players can attack rebel armies" only; in a war a land
- * battle may be fought against an enemy player or against a non-player power
- * that is actually a belligerent of that war (13.4's declared minor, a minor
- * controlled by an enemy, or a minor allied to one).  A neutral non-player is
- * not a legal target until 13.4.1/13.4.2 resolves a declaration against it,
- * which is why the UI and `beginLandBattle` share this predicate.
- *
- * The Great War keeps its own belligerent tracking (`G.gw`), so its existing
- * paths are left untouched here.
+ * 12.16 / 13.4 / 15.2.6: outside wartime only rebels; in a war, an enemy player or a
+ * belligerent non-player (13.4). Neutral non-players stay illegal; the GW uses `G.gw`.
  */
 export const legalLandBattleTarget = (
   G: ImperialElegyState,
@@ -750,12 +621,9 @@ export const legalLandBattleTarget = (
   if (typeof owner !== "string") return false;
   if (owner.startsWith("REBEL:")) return hostileOwner(G, power, owner, space);
   if (owner === "US" || owner === "IT") return hostileOwner(G, power, owner);
-  // The Great War tracks belligerency on `G.gw`, not on `G.war`.  32.3/32.4:
-  // neutral non-players are not legal targets; a declared power is handled by
-  // `hostileOwner` through the 32.4 ledger, and a player-controlled minor
-  // through its controller.  A state assembled directly by a rule test may
-  // carry `G.gw` without `active`, so inactive GW states keep the old
-  // permissive path.
+  // The GW tracks belligerency on `G.gw`, not `G.war`: 32.3/32.4 send a declared power
+  // through `hostileOwner` and a player-controlled minor through its controller. A rule-test
+  // state may carry `G.gw` without `active`, keeping the permissive path.
   if (G.gw?.active === true) return hostileOwner(G, power, owner);
   if (G.gw !== null) return true;
   const war = G.war;
@@ -769,11 +637,7 @@ export const legalLandBattleTarget = (
   return false;
 };
 
-/**
- * Rule 26.3: during a US/Italian impulse the controlling player moves that
- * major's units with that major's own budget.  Returns the major whose
- * impulse `power` is currently taking, if any.
- */
+/** Rule 26.3: the US/Italian major whose impulse `power` is taking (own budget), if any. */
 export const gwAllyImpulseFor = (G: ImperialElegyState, power: Power): "IT" | "US" | null => {
   if (!G.gw?.active || G.activePower !== power) return null;
   const slot = G.flags.gwAllyImpulse;
@@ -781,16 +645,8 @@ export const gwAllyImpulseFor = (G: ImperialElegyState, power: Power): "IT" | "U
 };
 
 /**
- * The single place that decides which CP "wallet" the current phase spends
- * from.  Action impulses draw on the shared `G.cpRemaining`; wartime
- * maneuvers on the belligerent's `war.budgets` entry; GW maneuvers on the
- * acting power's `gwBudget`, except during a US/Italian ally impulse (26.3)
- * where the major's own `usBudget` / `italyBudget` is spent instead.  Phases
- * without a CP budget have no wallet.
- *
- * UI, move validation and the bot must all read and charge the same wallet.
- * Keeping that choice here is what stops the status badge, the legality checks
- * and `requireCp` from drifting apart.
+ * The one place choosing the phase's CP wallet: `G.cpRemaining`, `war.budgets`, `gwBudget`,
+ * or the 26.3 major's own budget. UI, validation and the bot must charge the same wallet.
  */
 interface CpWallet {
   get: () => number;
@@ -804,8 +660,8 @@ const cpWalletFor = (G: ImperialElegyState, power: Power): CpWallet | null => {
   if (G.phase === "wartime") {
     const war = G.war;
     if (war === null) return null;
-    // 15.4.1: the Italian impulse spends Italy's own budget, which "always
-    // starts at 2", not the commander's player budget.
+    // 15.4.1: the Italian impulse spends Italy's own budget, which "always starts
+    // at 2", not the commander's player budget.
     if (G.flags.italyImpulse === true && power === G.activePower && war.italyBudget !== undefined) {
       return {
         get: () => war.italyBudget ?? 0,
@@ -852,31 +708,19 @@ export const spendCpFor = (G: ImperialElegyState, power: Power, amount: number):
   return true;
 };
 
-/**
- * A088 Our Place in the Sun / UK-3 Sun Never Sets: a public grant of free CP that
- * may only pay for "colonial" actions (naval movement, construct fleet,
- * expeditionary force, pacification).  The grant lives in the power's public
- * flag bag because the card is played faceup, so the table can see it.
- */
+/** A088 / UK-3: a public grant of free CP for "colonial" actions only, held in the power's public flags. */
 export const freeColonialCp = (G: ImperialElegyState, power: Power): number =>
   Number(G.powers[power]?.flags.freeColonialCp ?? 0);
 
-/**
- * UK-3 Sun Never Sets has two separate 2 CP grants.  The naval option's CP may
- * pay only for expeditionary force, pacification and naval movement actions;
- * the India option's CP may pay only for Indian army steps or an EF in India or
- * Bengal.  Keeping them as named flags (instead of folding them into the
- * ordinary wallet) is what makes the printed restrictions enforceable.
- */
+/** UK-3's two 2 CP grants (naval and India), named so the printed restrictions stay enforceable. */
 export type FreeCpGrant = "freeColonialCp" | "freeOperationCp" | "freeIndianCp" | "freeBuildCp";
 
 export const freeGrantCp = (G: ImperialElegyState, power: Power, grant: FreeCpGrant): number =>
   Number(G.powers[power]?.flags[grant] ?? 0);
 
 /**
- * Spend from the named grants in order, then the ordinary wallet.  A refused
- * action restores every grant because the caller only mutates state after the
- * whole amount is covered.
+ * Spend the named grants in order, then the ordinary wallet; a refused action restores
+ * every grant because state is mutated only once the whole amount is covered.
  */
 export const spendGrantCp = (
   G: ImperialElegyState,
@@ -934,17 +778,9 @@ export const friendlySpace = (G: ImperialElegyState, space: SpaceId, power: Powe
 };
 
 /**
- * Rule 12.10 (as amended by the March 2026 errata): "The EF action sends an EF
- * unit to a friendly controlled space, a friendly home space, or any space with
- * a friendly influence or control marker. ... there is no need for EFs to
- * follow land or sea connections and no LoC is required."
- *
- * "Friendly controlled" is the same notion `friendlySpace` already encodes (own
- * or allied control, a minor ally's marker, or the player's influence on an
- * uncontrolled space).  The errata's separate "friendly home space" adds the
- * printed case of a home space the player has temporarily lost the marker in
- * (`control === null`); a home space under enemy control is not friendly.
- * Only the destination is constrained — no path is traced.
+ * 12.10 (March 2026 errata): an EF goes to a friendly controlled space, a friendly home
+ * space or a friendly influence/control marker — no connections or LoC. "Friendly home" is
+ * an own home space with `control` null; an enemy-controlled one is not friendly.
  */
 export const efDestinationAllowed = (
   G: ImperialElegyState,
@@ -961,9 +797,8 @@ export const efDestinationAllowed = (
 };
 
 /**
- * 4.9.4 / 12.4: a friendly port is a port space controlled or occupied by the
- * power or by one of its allies.  An uncontrolled space where the power only
- * has an influence marker is not a friendly port.
+ * 4.9.4 / 12.4: a friendly port is a port space controlled or occupied by the power or
+ * an ally; influence alone does not make one.
  */
 export const friendlyPort = (G: ImperialElegyState, power: Power, space: SpaceId): boolean => {
   const def = SPACES[space];
@@ -983,12 +818,7 @@ export const neutralSpace = (G: ImperialElegyState, space: SpaceId, power: Power
   return state.ally !== power;
 };
 
-/**
- * 15.3: who holds a space by occupation.  An occupied space needs no land unit,
- * so the occupation marker counts on its own; a land unit standing in the space
- * also occupies it (naval units never do).  Shared by the 30.1 capital check and
- * the Italian home-key check so both agree on what "occupied" means.
- */
+/** 15.3: the occupation marker counts on its own, and so does a land unit (never naval); shared by 30.1 and the Italian home-key check. */
 export const occupyingOwners = (G: ImperialElegyState, space: SpaceId): PowerOrMinor[] => {
   const state = G.spaces[space];
   if (!state) return [];
@@ -1014,18 +844,16 @@ const landOccupants = (G: ImperialElegyState, space: SpaceId): PowerOrMinor[] =>
       out.add(unit.owner);
       continue;
     }
-    // 15.4: a minor power's units move as part of its controlling player's
-    // actions, so a controlled minor counts as that player's presence.  An
-    // independent/uncontrolled minor (or a rebel) stands for itself.
+    // 15.4: a minor's units move as part of its controller's actions, so a controlled
+    // minor counts as that player's presence; an uncontrolled one or a rebel stands for itself.
     out.add(minorController(G, unit.owner) ?? minorUpkeepPower(G, unit.owner) ?? unit.owner);
   }
   return [...out];
 };
 
 /**
- * Whether the space's formal control marker already puts `occupant` in charge:
- * its own control, an allied player's control, or a minor power controlled by
- * the occupant.  Such a space needs no separate 15.3 occupation marker.
+ * Whether the space's formal control marker already puts `occupant` in charge (its own,
+ * an ally's, or a minor it controls), so no separate 15.3 marker is needed.
  */
 const controlledFor = (G: ImperialElegyState, space: SpaceId, occupant: PowerOrMinor): boolean => {
   const state = G.spaces[space];
@@ -1053,26 +881,9 @@ export interface OccupationOptions {
 }
 
 /**
- * 15.3 "Occupied vs Controlled": "In wartime, the last player to solely be in a
- * space occupies it.  Use control markers to identify which spaces are
- * occupied."  This is the one live helper every land move path funnels through.
- *
- * It only ever writes `SpaceState.occupiedBy`; the formal `control` marker is
- * never overwritten (a wartime capture leaves control with the defender until
- * the end of the war).  Naval units never occupy.  A space whose formal control
- * already belongs to the occupant (or to its alliance / a minor it controls)
- * keeps no redundant marker.
- *
- * 15.3 persistence: "An occupied space does not need to contain a land unit to
- * remain occupied."  A marker therefore survives the occupying units leaving;
- * it only ends when another player solely occupies the space (a new marker
- * replaces it) or when the space becomes control-backed for that sole occupant
- * (the stale marker is then redundant and is cleared).
- *
- * Every land move path funnels through the exported wrapper below, which also
- * applies the 33.2.2 India/Bengal occupation settlement; the marker write
- * itself stays in the local body.  When independence fires on the same call
- * the returned `OccupationChange` may not describe the final state.
+ * 15.3: in wartime the last player solely in a space occupies it. Only `occupiedBy` is
+ * written (control is never overwritten), naval units never occupy, and a control-backed
+ * space keeps no marker; a marker survives its units leaving. The wrapper adds 33.2.2.
  */
 const recordOccupationMarker = (
   G: ImperialElegyState,
@@ -1086,10 +897,8 @@ const recordOccupationMarker = (
   const wartime = options.force === true || G.war !== null || G.gw?.active === true;
   if (!wartime) return unchanged();
   let occupants = landOccupants(G, space);
-  // 21.4: "the space cannot be occupied until the rebels are eliminated,
-  // unless the rebels are friendly to the attacker."  Rebels that a lone
-  // player occupant is liberating do not stand between that player and the
-  // occupation marker; rebels hostile to that player still block it.
+  // 21.4: "the space cannot be occupied until the rebels are eliminated, unless the
+  // rebels are friendly to the attacker" — friendly rebels do not block the marker.
   const playerOccupants = occupants.filter(
     (owner) => isPower(owner) || owner === "US" || owner === "IT",
   );
@@ -1106,20 +915,18 @@ const recordOccupationMarker = (
       occupants = playerOccupants;
     }
   }
-  // Two or more players share the space: nobody solely occupies it, so the
-  // existing marker is left for the battle/trench logic to resolve.
+  // Two or more players share the space: nobody solely occupies it, so the existing
+  // marker is left to the battle/trench logic.
   if (occupants.length > 1) return unchanged();
   if (occupants.length === 1) {
     const occupant = occupants[0];
-    // 15.3 speaks of the last *player* solely in the space: a lone independent
-    // minor or rebel force does not give a player the occupation marker (and
-    // does not end the previous player's occupation either).
+    // 15.3 speaks of the last *player* solely in the space: a lone independent minor
+    // or rebel gives no marker and does not end the previous player's occupation.
     if (!isPower(occupant) && occupant !== "US" && occupant !== "IT") return unchanged();
     if (controlledFor(G, space, occupant)) {
-      // The space is formally controlled by the sole occupant (or its side):
-      // any occupation marker is now redundant.  Clearing it is the "until
-      // another player ... controls the space" half of 15.3 — e.g. the
-      // controller marching back into its own space ends the enemy's occupation.
+      // Formally controlled by the sole occupant (or its side): any marker is now
+      // redundant. Clearing it is the "until another player ... controls the space"
+      // half of 15.3 — the controller marching back ends an enemy's occupation.
       if (before === null) return unchanged();
       state.occupiedBy = null;
       return {space, before, after: null, changed: true, cleared: true};
@@ -1133,10 +940,7 @@ const recordOccupationMarker = (
   return unchanged();
 };
 
-/**
- * 15.3 plus the 33.2.2 India/Bengal settlement.  See `recordOccupationMarker`
- * for the marker write and `settleIndiaOccupation` for the errata clause.
- */
+/** 15.3 plus `settleIndiaOccupation`'s 33.2.2 clause; see `recordOccupationMarker`. */
 export const recordOccupation = (
   G: ImperialElegyState,
   space: SpaceId,
@@ -1148,9 +952,8 @@ export const recordOccupation = (
 };
 
 /**
- * An owner that can force a 30.1 surrender.  Only an enemy power — or a
- * US/unified-Italy major fighting for the other side — counts; a neutral minor
- * power or a rebel standing in the space never surrenders a player.
+ * An owner that can force a 30.1 surrender: an enemy power, or a US/unified-Italy major
+ * on the other side. A neutral minor or a rebel never does.
  */
 const capitalEnemy = (G: ImperialElegyState, power: Power, owner: PowerOrMinor): boolean => {
   if (isPower(owner)) return !G.powers[owner].eliminated && atWar(G, power, owner);
@@ -1159,16 +962,8 @@ const capitalEnemy = (G: ImperialElegyState, power: Power, owner: PowerOrMinor):
 };
 
 /**
- * 30.1 GW Surrender: "A player immediately surrenders when their stability
- * reaches 0 or if their capital is occupied.  Exception: AU, RU, and OT players
- * have a capital and a subcapital, both must be occupied to force them to
- * surrender."
- *
- * The capital comes from `capitalOf`, so the Ottoman capital is Ankara after
- * the 33.5 Second Rome switch (where Ankara is then both capital and
- * subcapital); every other power keeps its printed capital.  Occupation is read
- * through `occupyingOwners` (15.3), i.e. the occupation marker or an enemy land
- * unit.
+ * 30.1: surrender at stability 0 or an occupied capital; AU/RU/OT need both capital and
+ * subcapital. Capital from `capitalOf`, occupation from `occupyingOwners` (15.3).
  */
 export const capitalOccupiedByEnemy = (G: ImperialElegyState, power: Power): boolean => {
   const occupiedByEnemy = (space: SpaceId): boolean =>
@@ -1180,13 +975,7 @@ export const capitalOccupiedByEnemy = (G: ImperialElegyState, power: Power): boo
   return occupiedByEnemy(subcapital);
 };
 
-/**
- * 30.1: eliminate every living GW belligerent whose capital (and, for AU/RU/OT,
- * subcapital) is occupied by an enemy.  Idempotent — an already eliminated
- * power is skipped, so a second call never double-surrenders it.  Units and the
- * alliance/belligerent markers leave play through `eliminatePower`; the
- * elimination is logged with `cause: "capital"`.
- */
+/** 30.1: eliminate every living GW belligerent whose capital (and subcapital) is enemy-held; idempotent. */
 export const resolveCapitalSurrenders = (G: ImperialElegyState, ctx?: Ctx): Power[] => {
   const eliminated: Power[] = [];
   if (!G.gw?.active) return eliminated;
@@ -1200,10 +989,8 @@ export const resolveCapitalSurrenders = (G: ImperialElegyState, ctx?: Ctx): Powe
 };
 
 /**
- * 5.6.1: a non-player power allied to a player is part of that player's side
- * for supply, even outside a war ("home spaces of minor powers allied to your
- * major power allies").  Only an allied *minor* qualifies; a neutral minor
- * that merely sits on the route is not a supply corridor.
+ * 5.6.1: an allied minor's home spaces are part of its controller's side for supply
+ * even at peace; only an allied *minor* qualifies, not a neutral one on the route.
  */
 const alliedMinorController = (
   G: ImperialElegyState,
@@ -1238,9 +1025,8 @@ const locAllies = (G: ImperialElegyState, power: Power): readonly Power[] => {
 };
 
 /**
- * 5.6 land portion of a LoC: own controlled spaces at peace, friendly held
- * spaces in war. Occupation takes precedence over formal control (15.3).
- * This is deliberately narrower than movement's influence-space allowance.
+ * 5.6 land LoC: controlled at peace, friendly held in war, occupation ahead of control
+ * (15.3); narrower than movement's influence allowance.
  */
 export const locFriendlySpace = (
   G: ImperialElegyState,
@@ -1251,20 +1037,15 @@ export const locFriendlySpace = (
   const state = G.spaces[space];
   if (!state || isNavalBox(space)) return false;
   if (unitsIn(G, space).some((unit) => unit.kind === "rebelArmy")) {
-    // Hostile rebels keep a space out of every LoC: 21.4 bars occupying the
-    // space until they are eliminated.  21.2 / 13.1.1: the rebels of a
-    // liberation war's targeted space are friendly to the attacking side, and
-    // a space solely containing them counts as occupied by that side, so the
-    // side traces through; a stack the side moved in traces via 21.4's
-    // friendly-rebel occupation exception below.
+    // Hostile rebels keep the space out of every LoC (21.4). 21.2/13.1.1: rebels of a
+    // liberation target are friendly to the attacking side, and a space holding only
+    // them counts as occupied by that side, so it traces through.
     if (!liberationWarRebelsFriendlyTo(G, power, space)) return false;
     if (landUnitsIn(G, space).every((unit) => String(unit.owner).startsWith("REBEL:"))) return true;
   }
   const allies = locAllies(G, power);
-  // 12.5.1: "For the purposes of placing influence, players can trace LoCs
-  // through allied minor power spaces."  That allowance is separate from the
-  // normal wartime friendly-space rule, so it is gated by an explicit option
-  // and applies at peace too.
+  // 12.5.1: "players can trace LoCs through allied minor power spaces" — a separate
+  // allowance from the wartime rule, gated by an explicit option and applying at peace.
   const alliedMinor = (holder: PowerOrMinor | null | undefined): boolean => {
     if (!throughAlliedMinorSpaces || holder === null || holder === undefined || isPower(holder)) return false;
     const controller = minorController(G, holder) ?? minorUpkeepPower(G, holder);
@@ -1301,9 +1082,8 @@ const connectionPassable = (
   const state = G.spaces[to];
   if (!state) return false;
   if (isNavalBox(to)) {
-    // A LoC that follows the sea route must respect the same straits as naval
-    // movement: Suez (3.4/12.3) and the Dardanelles (3.4.1).  Otherwise a
-    // blockaded capital could trace through a closed canal or strait.
+    // A sea LoC must respect the same straits as naval movement — Suez (3.4/12.3) and
+    // the Dardanelles (3.4.1) — or a blockaded capital could trace through a closed canal.
     if (respectNavalGates && !navalHopPassable(G, power, from, to)) return false;
     // 5.6: "naval boxes are never controlled; they can always be traced
     // through, provided they don't contain enemy units in wartime."
@@ -1324,11 +1104,7 @@ export const hasLoc = (
     capitalOnly?: boolean;
     /** Follow Suez and Dardanelles closures on sea hops (default true). */
     respectNavalGates?: boolean;
-    /**
-     * 12.5.1: allow the trace to pass through spaces controlled by a minor
-     * power allied to `power`.  Only the influence-placement path passes this;
-     * supply and every other LoC check keep the printed rule.
-     */
+    /** 12.5.1: trace through an allied minor's spaces (influence placement only). */
     throughAlliedMinorSpaces?: boolean;
   } = {},
 ): boolean => {
@@ -1406,19 +1182,11 @@ export const isSupplySource = (
 export const brokenLoc = (G: ImperialElegyState, power: Power, space: SpaceId): boolean =>
   !isNavalBox(space) && !hasLoc(G, power, space);
 
-// ---------------------------------------------------------------------------
 // Stacking (5.5) and start-of-impulse penalties (5.5.3 / 5.6.2)
-// ---------------------------------------------------------------------------
 
 /**
- * 5.5.1 Army stacking: 3 armies on land spaces of the main map, 2 elsewhere,
- * and all Ottoman home spaces hold 2 (including those in Europe).  ECs and EFs
- * never count against this limit (5.5.2).
- *
- * The main map is a map area, not the `region` label: North Africa (Algeria,
- * Tripoli, Tunisia, Egypt) is on it, so those spaces hold 3 like Europe, while
- * the Africa submap and the colonial homes hold 2.  The Ottoman home-space
- * exception applies first.
+ * 5.5.1: 3 armies on main-map land, 2 elsewhere, 2 in OT home spaces (Europe included);
+ * ECs and EFs never count (5.5.2). North Africa counts as main map; OT applies first.
  */
 export const landStackingLimit = (space: SpaceId): number => {
   if (SPACES[space]?.home === "OT") return 2;
@@ -1465,12 +1233,7 @@ export const isOverstacked = (G: ImperialElegyState, space: SpaceId): boolean =>
   return navalUnitsIn(G, space).length > PORT_NAVAL_LIMIT;
 };
 
-/**
- * 5.5.3 / 5.5.4 overstacked spaces for a power: the space is over its limit
- * and the power has at least one step-bearing unit there (armies on land,
- * naval units in a port).  A retreating stack may exceed the limit until the
- * owning player's next impulse.
- */
+/** 5.5.3 / 5.5.4: over the limit with a step-bearing unit of the power (armies, or ships in a port). */
 export const overstackedSpaces = (G: ImperialElegyState, power: Power): SpaceId[] =>
   Object.keys(G.spaces).filter(
     (space) =>
@@ -1479,9 +1242,8 @@ export const overstackedSpaces = (G: ImperialElegyState, power: Power): SpaceId[
   );
 
 /**
- * 5.6.2 broken-LoC spaces for a power during wartime / the Great War: a space
- * where one of its armies cannot trace to a supply source.  Peacetime broken
- * LoCs displace instead (5.6.3), so no step-loss penalty is produced.
+ * 5.6.2 broken-LoC spaces for a power in wartime/GW: a space where one of its armies
+ * cannot trace to a supply source. Peacetime broken LoCs displace instead (5.6.3).
  */
 export const brokenLocSpaces = (G: ImperialElegyState, power: Power): SpaceId[] => {
   if (G.war === null && !G.gw?.active) return [];
@@ -1493,17 +1255,14 @@ export const brokenLocSpaces = (G: ImperialElegyState, power: Power): SpaceId[] 
   );
 };
 
-// ---------------------------------------------------------------------------
 // Movement-end stacking (5.5.3) and 28.1.5 trench exits
-// ---------------------------------------------------------------------------
 
 /** Why a movement may not end in a space (5.5.3 / 5.5.4). */
 export type MovementEndReason = "armyStacking" | "portCapacity";
 
 /**
- * 5.5.3: would `arrivingArmies` more armies end `space` over its limit?  This
- * is the shared army half of the movement-end guard, for callers that create
- * counters (drafts) instead of moving existing ones.
+ * 5.5.3: would `arrivingArmies` more armies end `space` over its limit? The shared army
+ * half of the movement-end guard, for callers that create counters (drafts).
  */
 export const armyEndProblem = (
   G: ImperialElegyState,
@@ -1516,13 +1275,7 @@ export const armyEndProblem = (
   return null;
 };
 
-/**
- * 3.2.8: "These spaces are all ports and can only be entered by naval units
- * and expeditionary forces (EFs).  Armies can never enter naval bases."
- * Armies and elite corps are barred; every EF flavour (expeditionary, elite
- * colonial EF, Zouaves) may enter, matching the displacement guard the end
- * phase already applies.
- */
+/** 3.2.8: only naval units and EFs may enter a naval base; armies and elite corps are barred. */
 export const armyBarredFromNavalBase = (space: SpaceId, kind: Unit["kind"]): boolean => {
   const def = SPACES[space];
   if (!def) return false;
@@ -1531,13 +1284,7 @@ export const armyBarredFromNavalBase = (space: SpaceId, kind: Unit["kind"]): boo
   return isArmyKind(kind) || kind === "eliteCorps";
 };
 
-/**
- * 5.5.3 / 5.5.4: "stacking can be violated during movement, but units cannot
- * end their movement overstacked."  Only the destination is validated; passing
- * through an overstacked space stays legal.  A naval battle in a port is the
- * one exception handled by the caller (5.5.4 lets an attack bring up to four
- * ships, so the defender's ships are not counted against the attacker's move).
- */
+/** 5.5.3 / 5.5.4: only the destination is validated (passing through is legal); a port naval battle is the caller's exception. */
 export const movementEndProblem = (
   G: ImperialElegyState,
   space: SpaceId,
@@ -1553,15 +1300,7 @@ export const movementEndProblem = (
   return null;
 };
 
-/**
- * 12.15 Redeployment: "move all their land units an unlimited distance by
- * land.  Units may move through spaces that the player controls and through
- * uncontrolled spaces where that player has influence.  Likewise, this
- * movement must end in spaces that the player controls (or uncontrolled spaces
- * with influence)."  The path is land/rail only, and a space containing enemy
- * units is not passable; entering a space with rebels is allowed but stops the
- * move (12.15).
- */
+/** 12.15: land/rail through controlled and influence spaces, ending in one; enemies block, rebels stop the move. */
 export const redeployLandPath = (
   G: ImperialElegyState,
   power: Power,
@@ -1583,8 +1322,7 @@ export const redeployLandPath = (
       if (!unit) return false;
       if (unit.owner === power) return false;
       if (isPower(unit.owner)) return !allied(G, unit.owner, power);
-      // Non-player units (minor allies, rebels) never block passage; a rebel
-      // space stops the move below instead.
+      // Non-player units never block passage; a rebel space stops the move below.
       return false;
     });
   };
@@ -1617,12 +1355,7 @@ export interface ManeuverDestinationRequest {
   allyUnitIds?: string[];
 }
 
-/**
- * Movement-end validation shared by the Great War maneuver flow (27.5) and its
- * callers: 5.5.3/5.5.4 stacking at the destination and 28.1.5's trench-exit
- * restriction.  Returns an error message or null; the flow owns the other
- * legality checks (friendly space, rail path, sea connection).
- */
+/** 27.5 destination checks: 5.5.3/5.5.4 stacking and 28.1.5's trench exit; the flow owns the other legality. */
 export const maneuverDestinationProblem = (
   G: ImperialElegyState,
   power: Power,
@@ -1650,10 +1383,8 @@ export const maneuverDestinationProblem = (
       .map((id) => G.units[id])
       .filter((unit): unit is Unit => unit !== undefined);
     if (units.length === 0) return null;
-    // 19.0: ending in a space that contains enemy naval units is a contact
-    // battle, not an overstacked legal parking spot.  The port capacity check
-    // applies to ordinary moves only; a contact attack is capped at four
-    // attacking ships by 5.5.4 (checked by the caller).
+    // 19.0: ending in a space with enemy naval units is a contact battle, not parking.
+    // The port-capacity check covers ordinary moves only (5.5.4 caps the attack).
     const contact = unitsIn(G, to).some((unit) => hostileOwner(G, power, unit.owner));
     if (!contact && movementEndProblem(G, to, units) !== null) {
       return "That move would end with too many naval units in the port (5.5.4)";
@@ -1662,12 +1393,7 @@ export const maneuverDestinationProblem = (
   return null;
 };
 
-/**
- * 28.1.5: "when units leave a trench battle space the first space they enter
- * cannot be an enemy controlled (or occupied) space (unless it also contains a
- * trench battle marker)."  The caller has already resolved the move path, so
- * this checks one space hop.
- */
+/** 28.1.5: leaving a trench space, the first entry may not be enemy held unless it has a trench battle marker. */
 export const trenchExitBlocked = (
   G: ImperialElegyState,
   power: Power,
@@ -1710,9 +1436,7 @@ export const spaceHostileTo = (
   });
 };
 
-// ---------------------------------------------------------------------------
 // 5.6.1 / 5.6.2 non-player (minor power) supply
-// ---------------------------------------------------------------------------
 
 /** True for a named minor power (not a player, the US, Italy or a rebel). */
 export const isMinorPowerOwner = (owner: PowerOrMinor): owner is string =>
@@ -1721,13 +1445,7 @@ export const isMinorPowerOwner = (owner: PowerOrMinor): owner is string =>
   !["US", "IT", "United States", "Italy"].includes(owner) &&
   !owner.startsWith("REBEL:");
 
-/**
- * 12.8 / 15.4: an allied minor power's ordinary army/fleet counters fight for
- * their controller.  Asking `minorController` (rather than the battle space's
- * own ally marker) keeps a minor that marched away from its allied home in the
- * controller's action.  US and unified Italy are 26.3 majors, not minor powers,
- * and never join through this path.
- */
+/** 12.8 / 15.4: an allied minor fights for its controller (`minorController`) even away from its home; US/Italy are 26.3 majors. */
 export const commandsAlliedMinor = (
   G: ImperialElegyState,
   actor: Power,
@@ -1737,9 +1455,8 @@ export const commandsAlliedMinor = (
   && minorController(G, owner) === actor;
 
 /**
- * The player currently controlling a minor (its allied player), or null when
- * the minor is independent.  A minor alliance keeps the minor's control of its
- * own spaces and records the controlling player in `SpaceState.ally`.
+ * The player controlling a minor, or null when it is independent. An alliance keeps the
+ * minor's control of its spaces and records the player in `SpaceState.ally`.
  */
 export const minorController = (G: ImperialElegyState, minor: string): Power | null => {
   const home = MINOR_POWER_HOMES[minor];
@@ -1751,9 +1468,8 @@ export const minorController = (G: ImperialElegyState, minor: string): Power | n
 };
 
 /**
- * 5.6.2: whose impulse pays a broken-LoC minor army's step.  A controlled
- * minor loses the step in its controller's impulse; an independent minor that
- * is fighting on a side loses it in the first player of that side's impulse.
+ * 5.6.2: a controlled minor's broken-LoC step falls in its controller's impulse; an
+ * independent minor on a side loses it in the first player of that side's impulse.
  */
 export const minorUpkeepPower = (G: ImperialElegyState, minor: string): Power | null => {
   const controller = minorController(G, minor);
@@ -1762,20 +1478,16 @@ export const minorUpkeepPower = (G: ImperialElegyState, minor: string): Power | 
   if (war === null) return null;
   if (war.attackerMinors.includes(minor)) return war.attacker;
   // Rule 15.4.2: a lone non-player defender has no player on its side, so no
-  // player pays its broken-LoC step (5.6.2); `war.defender` is the non-player
-  // id then, not a seat.
+  // player pays its broken-LoC step (5.6.2); `war.defender` is the non-player id then, not a seat.
   if (war.defenderMinors.includes(minor)) return isPower(war.defender) ? war.defender : null;
   return null;
 };
 
-// ---------------------------------------------------------------------------
 // 30.1 formerly controlled space (post-elimination march / rail)
-// ---------------------------------------------------------------------------
 
 /**
- * Whether `owner` counts as friendly to `power` for movement purposes: a
- * player power in the same alliance (or the power itself), a US/Italy major on
- * the power's Great War side, or a minor power controlled by one of those.
+ * Whether `owner` counts as friendly for movement: same alliance (or itself), a US/Italy
+ * major on the power's GW side, or a minor they control.
  */
 export const ownerFriendlyTo = (G: ImperialElegyState, power: Power, owner: PowerOrMinor): boolean => {
   if (owner === power) return true;
@@ -1791,10 +1503,8 @@ export const ownerFriendlyTo = (G: ImperialElegyState, power: Power, owner: Powe
 };
 
 /**
- * 30.1: "all spaces formally controlled by the eliminated power".  During the
- * Great War a captured space keeps its control marker (15.3), so a power that
- * has been eliminated (or a US/Italy major that surrendered) leaves its
- * territory behind with that formal control recorded.
+ * 30.1: "all spaces formally controlled by the eliminated power". A GW capture keeps its
+ * control marker (15.3), so a surrendered power leaves its territory recorded.
  */
 export const formerlyControlledOwner = (
   G: ImperialElegyState,
@@ -1812,10 +1522,8 @@ export const isFormerlyControlledSpace = (G: ImperialElegyState, space: SpaceId)
   formerlyControlledOwner(G, space) !== null;
 
 /**
- * 30.1: "other players may freely march through their territory".  A formerly
- * controlled space is a legal march destination (or march origin) when it holds
- * no enemy land unit and no enemy occupation marker; an enemy still has to be
- * fought with a land battle, not walked through.
+ * 30.1: "other players may freely march through their territory" — legal while the space
+ * holds no enemy land unit and no enemy occupation marker; an enemy must be fought.
  */
 export const formerlyControlledMarchAllowed = (
   G: ImperialElegyState,
@@ -1835,10 +1543,8 @@ export const formerlyControlledMarchAllowed = (
 };
 
 /**
- * 30.1: "all spaces formally controlled by the eliminated power must be
- * occupied (including by that power's former allies) before players may rail
- * through them."  A space is occupied (15.3) by its occupation marker or by a
- * land unit standing in it; the occupier must be on the railing power's side.
+ * 30.1: those spaces "must be occupied (including by that power's former allies) before
+ * players may rail through them"; the occupier must be on the railing power's side.
  */
 export const formerlyControlledRailAllowed = (
   G: ImperialElegyState,
@@ -1849,10 +1555,7 @@ export const formerlyControlledRailAllowed = (
   return occupyingOwners(G, space).some((owner) => ownerFriendlyTo(G, power, owner));
 };
 
-/**
- * 5.6.1: a non-player supply source is any home key the minor itself controls;
- * it does not need to trace to a second key.
- */
+/** 5.6.1: a non-player supply source is any home key the minor itself controls (no second key). */
 export const minorSupplySource = (G: ImperialElegyState, minor: string, space: SpaceId): boolean => {
   const def = SPACES[space];
   if (!def || !isKeySpace(G, space)) return false;
@@ -1891,9 +1594,8 @@ export const minorFriendlySpace = (
 };
 
 /**
- * 5.6.1 / 5.6.2: a minor army's LoC.  It traces through its own and its
- * controller's friendly spaces to one of its home keys (no second key needed)
- * or to a supply source of its controlling/allied player.
+ * 5.6.1 / 5.6.2: a minor army's LoC — through its own and its controller's friendly
+ * spaces to one of its home keys (no second key needed) or to its player's source.
  */
 export const minorHasLoc = (G: ImperialElegyState, minor: string, from: SpaceId): boolean => {
   if (!G.spaces[from]) return false;
@@ -1910,9 +1612,8 @@ export const minorHasLoc = (G: ImperialElegyState, minor: string, from: SpaceId)
     const current = queue.shift()!;
     for (const next of neighboursOf(current)) {
       if (visited.has(next)) continue;
-      // Land portions may only pass through the minor's/controller's friendly
-      // spaces; naval boxes are never controlled and are always traceable,
-      // except for an enemy-held box in wartime (5.6).
+      // Land passes only through friendly spaces; naval boxes are always traceable
+      // except an enemy-held one in wartime (5.6).
       if (isNavalBox(next)) {
         if (supplier !== null && spaceHostileTo(G, supplier, next)) continue;
       } else if (!minorFriendlySpace(G, minor, next)) continue;
@@ -1928,9 +1629,7 @@ export const minorHasLoc = (G: ImperialElegyState, minor: string, from: SpaceId)
 export const minorBrokenLoc = (G: ImperialElegyState, minor: string, space: SpaceId): boolean =>
   !isNavalBox(space) && minorUpkeepPower(G, minor) !== null && !minorHasLoc(G, minor, space);
 
-// ---------------------------------------------------------------------------
 // 5.6.1 Italian Exception
-// ---------------------------------------------------------------------------
 
 /** The printed Italian home keys (the unification spaces, including Rome). */
 export const ITALIAN_HOME_SPACES: readonly SpaceId[] = Object.values(SPACES)
@@ -1974,10 +1673,7 @@ export const italianFriendlySpace = (G: ImperialElegyState, space: SpaceId): boo
   return false;
 };
 
-/**
- * 5.6.1 Italian Exception: "A supply source is any Italian controlled home key
- * with a LoC to another Italian controlled home key."
- */
+/** 5.6.1 Italian Exception: "any Italian controlled home key with a LoC to another one." */
 export const italianSupplySource = (G: ImperialElegyState, space: SpaceId): boolean => {
   if (G.spaces[space]?.control !== "IT" || !ITALIAN_HOME_SPACES.includes(space) || !italianFriendlySpace(G, space)) return false;
   const others = italianControlledHomeKeys(G).filter((id) => id !== space);
@@ -2043,28 +1739,19 @@ const minorBrokenCandidates = (
   );
 
 /**
- * The stack penalties that apply at the start of `power`'s impulse, in a
- * deterministic space order.  Each entry is one step loss for that space
- * (5.5.3 and 5.6.2 each give one step per stack; a space that is both
- * overstacked and out of supply therefore yields two entries).
- *
- * 5.6.2 clarification: "if multiple players have units in the stack, at the
- * beginning of each player's impulse their unit in that stack will lose a
- * step."  A controlled minor's armies are paid for in its controller's impulse
- * and share that one stack step; an independent minor on a war side is charged
- * to the first player on that side.
+ * The start-of-impulse stack penalties in deterministic space order, one step per entry
+ * (5.5.3, 5.6.2); 5.6.2 charges a controlled minor's step to its controller's impulse.
  */
 export const impulsePenalties = (G: ImperialElegyState, power: Power): ImpulsePenalty[] => {
   if (G.powers[power].eliminated) return [];
   const out: ImpulsePenalty[] = [];
-  // 26.3's major-impulse upkeep belongs to the live 27.1 ledger flow. A state
-  // without that ledger (legacy save / rule fixture) keeps the pre-26.3 check
-  // of the commanding player's own stacks, so an old save is not hit with a
-  // new upkeep decision the moment a US/Italian slot activates.
+  // 26.3's major-impulse upkeep belongs to the live 27.1 ledger flow; a state without
+  // that ledger (legacy save / rule fixture) keeps the pre-26.3 check of the commanding
+  // player's own stacks, so an old save is not hit with a new upkeep decision.
   const major = G.gw?.impulse !== undefined ? gwAllyImpulseFor(G, power) : null;
   if (major !== null) {
-    // 26.3: taking Italy's/US's slot never charges the commanding player's
-    // own stacks a second upkeep. The prompt still belongs to that seat.
+    // 26.3: taking Italy's/US's slot never charges the commanding player's own stacks
+    // a second upkeep; the prompt still belongs to that seat.
     for (const space of Object.keys(G.spaces)) {
       if (isNavalBox(space)) continue;
       const units = unitsIn(G, space).filter((u) => u.owner === major && u.steps > 0);
@@ -2088,8 +1775,8 @@ export const impulsePenalties = (G: ImperialElegyState, power: Power): ImpulsePe
       const own = penaltyCandidates(G, space, power, false);
       const ownBroken = own.length > 0 && brokenLoc(G, power, space);
       const minors = minorBrokenCandidates(G, space, power);
-      // 5.6.1 Italian Exception: a unified Italy's armies follow player LoC
-      // rules.  Charge their step to the player taking Italy's own GW impulse.
+      // 5.6.1 Italian Exception: a unified Italy's armies follow player LoC rules; their
+      // step falls on the player taking Italy's own GW impulse.
       const italians = gwAllyImpulseFor(G, power) === "IT" ? italianBrokenCandidates(G, space) : [];
       if (!ownBroken && minors.length === 0 && italians.length === 0) continue;
       out.push({
@@ -2107,9 +1794,8 @@ export const impulsePenalties = (G: ImperialElegyState, power: Power): ImpulsePe
 };
 
 /**
- * 5.6.3 / 5.7: the nearest friendly land space with a LoC that can receive a
- * displaced army.  Deterministic breadth-first search in the printed
- * connection order; naval boxes are never destinations for land units.
+ * 5.6.3 / 5.7: the nearest friendly land space with a LoC for a displaced army —
+ * deterministic breadth-first search in printed connection order; naval boxes never.
  */
 export const displacementTargetForLoc = (
   G: ImperialElegyState,
@@ -2132,21 +1818,15 @@ export const displacementTargetForLoc = (
 };
 
 /**
- * The printed key type, unless a live effect has reclassified the space.
- *
- * A71 Urabi Revolt: "If the UK or France wins, all Egyptian spaces become
- * colonial home spaces."  The home-space half lives in `homeOverride`; the
- * Egypt key's counting half lives here so tracks, goals and the display all
- * agree that it is a colonial key for that player.
+ * The printed key type unless an effect reclassifies it: A71 makes Egypt colonial for a
+ * UK/FR winner (home-space half in `homeOverride`, counting half here).
  */
 export const effectiveKeyType = (G: ImperialElegyState, space: SpaceId): KeyType | undefined => {
   const state = G.spaces[space];
   if (state?.keyTypeOverride !== undefined) return state.keyTypeOverride;
-  // A71 Urabi Revolt: "If the UK or France wins, all Egyptian spaces become
-  // colonial home spaces."  A legacy save may carry the `homeOverride` written
-  // before the explicit key-type field existed, so derive the same colonial
-  // classification dynamically instead of silently falling back to the printed
-  // territorial key.
+  // A71 Urabi Revolt: a legacy save may carry the `homeOverride` written before the
+  // explicit key-type field existed, so derive the same colonial classification
+  // dynamically instead of falling back to the printed territorial key.
   if (
     space === "egypt" &&
     (state?.control === "UK" || state?.control === "FR") &&
@@ -2157,27 +1837,14 @@ export const effectiveKeyType = (G: ImperialElegyState, space: SpaceId): KeyType
   return SPACES[space]?.keyType;
 };
 
-/**
- * 33.1 Zollverein: "German Unification spaces are always considered territorial
- * keys to the GE player."  The printed German minor spaces are key spaces
- * without a printed key type; Germany counts them as territorial keys when it
- * controls them.  Every other power still sees no key there.
- */
+/** 33.1 Zollverein: "German Unification spaces are always considered territorial keys to the GE player"; others see none. */
 export const isGermanUnificationSpace = (space: SpaceId): boolean =>
   SPACES[space]?.flashpoints?.includes("germany") === true;
 
 /**
- * The key type `power` counts for `space`.  This is `effectiveKeyType` plus
- * Zollverein plus 3.2.1's rule for the printed keys that carry no track type:
- * the printed map marks them as keys (squares and stars) without choosing a
- * track, so the owner's situation classifies them.
- *
- * RU/AU/OT count every key they control as territorial (3.2.1; 33.6 moves OT's
- * Arab-nationality keys onto the Arab track instead, which `recomputeTracks`
- * applies before this value is read for OT).  UK/FR/GE count the key as
- * territorial only while a contiguous controlled land path links it to their
- * capital - the same trace 16.2.5 uses for treaty keys; anything else is a
- * colonial key.
+ * The key type `power` counts: effective/Zollverein plus 3.2.1. RU/AU/OT see territorial
+ * (33.6 moves OT's Arab keys to the Arab track); UK/FR/GE only with a land path to their
+ * capital (16.2.5), else colonial.
  */
 export const keyTypeForPower = (
   G: ImperialElegyState,
@@ -2189,13 +1856,8 @@ export const keyTypeForPower = (
   const def = SPACES[space];
   if (!def || !["key", "capital", "subcapital"].includes(def.type)) return undefined;
   if (power === "GE" && isGermanUnificationSpace(space)) return "territorial";
-  // 33.6 Local Autonomy: "Tunisia and Tripoli neither count as keys nor for
-  // power projection unless OT can trace a LoC to the keys by land."  They are
-  // printed key spaces without a key type, so OT's conditional type is the only
-  // way that clause can ever be observed.  `recomputeTracks` applies the land
-  // LoC test; every other power still sees no key there — 33.6 is the printed
-  // treatment for these two spaces, so the general 3.2.1 fallback below does
-  // not reach them.
+  // 33.6: Tripoli/Tunisia print no key type, so OT's conditional type is the only way the
+  // clause is observable; `recomputeTracks` applies the land test and others see no key.
   if (power === "OT" && SPACES[space]?.otLandLocKeyType !== undefined) {
     return SPACES[space].otLandLocKeyType;
   }
@@ -2204,12 +1866,7 @@ export const keyTypeForPower = (
   return hasControlledLandPathToCapital(G, space, power) ? "territorial" : "colonial";
 };
 
-/**
- * 3.2.1: "keys with a contiguous land connection back to a player's capital.
- * The land connection cannot be traced through neutral or allied spaces."
- * Formal control only (15.3), never across a naval box or a sea connection -
- * the same trace `limitedWar.ts#isColonialTreatyKey` runs for treaty keys.
- */
+/** 3.2.1: a contiguous controlled land path to the capital — formal control only (15.3), never by sea. */
 const hasControlledLandPathToCapital = (
   G: ImperialElegyState,
   space: SpaceId,
@@ -2236,14 +1893,8 @@ const hasControlledLandPathToCapital = (
 export const OT_AUTONOMY_KEYS: ReadonlySet<SpaceId> = new Set<SpaceId>(["tripoli", "tunisia"]);
 
 /**
- * 33.6 Local Autonomy: "Tunisia and Tripoli neither count as keys ... unless OT
- * can trace a LoC to the keys by land."  The trace must reach another
- * Ottoman-controlled key: the two spaces cannot certify each other (they are
- * the very keys whose own status is in question), which is why the standard
- * supply-source test is not enough here.  At campaign setup no land route
- * reaches an OT key outside the pair (Egypt is an independent minor), so the
- * printed track totals exclude both; gaining Egypt or another connected OT key
- * by land makes them count.
+ * 33.6: the land trace must reach another OT key — the pair cannot certify each other. At
+ * setup none is reachable (Egypt is independent), so both are excluded until one is.
  */
 export const hasOtAutonomyLandLoc = (G: ImperialElegyState, space: SpaceId): boolean => {
   if (!OT_AUTONOMY_KEYS.has(space)) return true;
@@ -2269,14 +1920,7 @@ export const hasOtAutonomyLandLoc = (G: ImperialElegyState, space: SpaceId): boo
   return false;
 };
 
-/**
- * True when `space` currently counts as a territorial key for `power`.
- *
- * This is `keyTypeForPower` plus 33.6's Local Autonomy clause: Tripoli and
- * Tunisia only count once a land LoC reaches the Ottoman rail of keys, so a
- * fleet cannot be laid down in them merely because the printed map calls them
- * home keys.
- */
+/** `keyTypeForPower` plus 33.6: Tripoli/Tunisia count only once a land LoC reaches the OT keys. */
 export const isTerritorialKeyForPower = (
   G: ImperialElegyState,
   space: SpaceId,
@@ -2288,14 +1932,8 @@ export const isTerritorialKeyForPower = (
 };
 
 /**
- * 12.4: "Newly built fleets must be placed in a controlled, territorial home
- * key on the main map with a port."
- *
- * One gate for `constructFleet` and every caller that has to name a port the
- * move will accept (the bot picks its dreadnought port from this).  A colonial
- * home key on a submap (Canada, India, South Africa, Australia) has a port but
- * is neither territorial nor on the main map, and A71 can reclassify a printed
- * territorial key (Egypt) as colonial, so the live key type decides.
+ * 12.4: a new fleet needs a controlled, territorial home key on the main map with a port.
+ * Shared by `constructFleet` and the bot; the live key type decides (A71 can make Egypt colonial).
  */
 export const fleetPlacementProblem = (
   G: ImperialElegyState,
@@ -2314,10 +1952,9 @@ export const recomputeTracks = (
   G: ImperialElegyState,
   trace?: {territorial: Map<Power, SpaceId[]>; colonial: Map<Power, SpaceId[]>},
 ): void => {
-  // 33.1 German Confederation: "Whenever GE takes control of a German
-  // unification space it becomes a permanent home space."  Sweeping here (the
-  // single board-reading entry point) covers every treaty/conquest/GW gain, not
-  // just the German Confederation annexation.
+  // 33.1 German Confederation: "Whenever GE takes control of a German unification space
+  // it becomes a permanent home space." Sweeping here (the single board-reading entry
+  // point) covers every treaty/conquest/GW gain, not just the annexation.
   applyGermanConfederationHomeOverrides(G);
   for (const power of POWERS) {
     G.powers[power].territorialKeys = 0;
@@ -2328,23 +1965,19 @@ export const recomputeTracks = (
   let otArab = 0;
   for (const def of Object.values(SPACES)) {
     if (def.type === "navalBox") continue;
-    // 33.2.2: an independent India is never a key, whoever might place a
-    // control marker there through a treaty or a legacy path.
+    // 33.2.2: an independent India is never a key, whoever placed a control marker there.
     if (def.id === "india" && G.powers.UK.indiaIndependent === true) continue;
     const state = G.spaces[def.id];
     if (!state) continue;
-    // 21.1: "While a space contains rebel units it cannot be controlled. When
-    // rebel armies are placed, decrease the controlling player's keys … until
-    // the rebels are eliminated."  Read the actual units, so a stale rebellion
-    // id cannot keep a freed key suppressed.
+    // 21.1: "While a space contains rebel units it cannot be controlled." Read the actual
+    // units, so a stale rebellion id cannot keep a freed key suppressed.
     if (state.units.some((id) => G.units[id]?.kind === "rebelArmy")) continue;
     const owner = state.control;
     if (!isPower(owner)) continue;
     const keyType = keyTypeForPower(G, def.id, owner);
     if (keyType === undefined) continue;
     if (def.id === "tripoli" || def.id === "tunisia") {
-      // 33.6 Local Autonomy: only the Ottomans count them as keys, and only
-      // with a land LoC to another OT key.
+      // 33.6 Local Autonomy: only the Ottomans count them, and only with a land LoC to another OT key.
       if (owner === "OT" && !hasOtAutonomyLandLoc(G, def.id)) continue;
     }
     if (owner === "OT") {
@@ -2364,8 +1997,8 @@ export const recomputeTracks = (
   }
   // TSRR adds +2 Russian keys.
   if (G.powers.RU.tsrr) G.powers.RU.territorialKeys += 2;
-  // Pacification in a controlled space reduces that player's keys by one.
-  // A 0-value marker (12.11/12.11.2) is still a marker, so presence comes from
+  // Pacification in a controlled space reduces that player's keys by one. A 0-value
+  // marker (12.11/12.11.2) is still a marker, so presence comes from
   // `hasPacificationMarker`, not from the number.
   for (const def of Object.values(SPACES)) {
     const state = G.spaces[def.id];
@@ -2380,8 +2013,7 @@ export const recomputeTracks = (
     }
   }
   ot.arabKeys = otArab;
-  // A07 diagnosis: record when the tracks were last refreshed so the invariant
-  // message can tell a stale track from a divergent one.
+  // A07 diagnosis: stamp the refresh so the invariant can tell a stale track from a divergent one.
   G.flags.lastRecomputeTurn = G.turn;
   G.flags.lastRecomputePhase = G.phase;
   // OT Turkish keys are "all other keys"; keep territorialKeys as that total.
@@ -2401,9 +2033,8 @@ export const recomputeTracks = (
       p.secondaryManpower = secondary[arabIndex] ?? p.secondaryManpower;
     }
   }
-  // AU "A New Way Forward": +1 manpower after the base key-manpower
-  // calculation, latched once by the end phase when four citizenship
-  // nationalities were matched (33.4: "this is a one time bonus").
+  // AU "A New Way Forward": +1 manpower after the base calculation, latched once by the
+  // end phase when four citizenship nationalities matched (33.4: "one time bonus").
   if (auNewWayForwardGranted(G)) G.powers.AU.manpower += 1;
   // GE Imperial Germany: the one-time +1 granted at the first end phase after
   // unification stays on top of the key track.
@@ -2412,10 +2043,9 @@ export const recomputeTracks = (
   if (G.persistent.otTwoElite === true) {
     G.powers.OT.manpower += Number(G.persistent.otManpowerBonus ?? 1);
   }
-  // 3.3.1: power projection is derived from port control (and naval units), so
-  // refresh the cached public track in the same board-reading pass that updates
-  // the keys.  Idempotent; `finishBattle` and `constructFleet` cover the naval
-  // changes this pass cannot see.
+  // 3.3.1: power projection derives from port control and naval units, so refresh the
+  // cached track in the same pass as the keys. Idempotent; `finishBattle` and
+  // `constructFleet` cover the naval changes this pass cannot see.
   refreshPowerProjection(G);
 };
 
@@ -2443,22 +2073,14 @@ export interface PowerProjectionParts {
   total: number;
 }
 
-/**
- * 3.3.1: a box grants 1 for ports, 2 with both an ordinary port and a base.
- *
- * `computePowerProjection` is the number the track stores; this split exists so
- * the board can say where the number came from (the player asks "why is my
- * projection 3 when I hold four ports?").  Both read the same board, so the
- * display and the track cannot disagree.
- */
+/** 3.3.1: 1 per port, 2 with a port and base; this split lets the board explain the track value. */
 export const powerProjectionParts = (G: ImperialElegyState, power: Power): PowerProjectionParts => {
   const byBox = new Map<SpaceId, {port: boolean; base: boolean}>();
   for (const def of Object.values(SPACES)) {
     if (!def.ports || def.ports.length === 0) continue;
     if (G.spaces[def.id]?.control !== power) continue;
     if (unitsIn(G, def.id).some((unit) => unit.kind === "rebelArmy")) continue;
-    // 33.6 Local Autonomy: "Tunisia and Tripoli neither count as keys nor for
-    // power projection unless OT can trace a LoC to the keys by land."
+    // 33.6 Local Autonomy: Tripoli/Tunisia count for projection only with an OT land LoC.
     if (power === "OT" && OT_AUTONOMY_KEYS.has(def.id) && !hasOtAutonomyLandLoc(G, def.id)) continue;
     for (const box of def.ports) {
       if (def.id === "egypt" && box === "indian-ocean" && G.persistent.suezCanal !== true) continue;
@@ -2472,8 +2094,8 @@ export const powerProjectionParts = (G: ImperialElegyState, power: Power): Power
   for (const [box, present] of byBox) {
     scored.push({box, value: present.port && present.base ? 2 : 1, european: EUROPEAN_WATERS.has(box)});
   }
-  // The three-box maximum is a limit on scoring, not map iteration order: the
-  // three best European boxes count, the rest stay visible as uncounted.
+  // The three-box maximum limits scoring, not iteration order: the three best European
+  // boxes count, the rest stay visible as uncounted.
   const european = scored.filter((entry) => entry.european).sort((a, b) => b.value - a.value);
   const counted = new Set(european.slice(0, 3).map((entry) => entry.box));
   const parts: PowerProjectionPart[] = scored.map((entry) => ({
@@ -2500,15 +2122,8 @@ export const EUROPEAN_WATERS = new Set<SpaceId>([
 ]);
 
 /**
- * 3.3.1 Power Projection: the public/cached track value.  Power projection is
- * always derived from the board ("players can dominate a flashpoint at any
- * point during a turn"), so this is an idempotent overwrite, never an
- * incremental update.  `recomputeTracks` (control and key changes, end phase)
- * refreshes it, and the two naval-change paths that do not go through that
- * pass — `finishBattle` (losses/port captures) and `constructFleet` (naval
- * cap) — refresh it themselves.  Cost is one scan of spaces plus units per
- * power, so it is cheap enough for those action boundaries but not for
- * per-unit loops.
+ * 3.3.1: projection is always derived from the board, so this overwrites the cached track;
+ * `recomputeTracks`, `finishBattle` and `constructFleet` call it.
  */
 export const refreshPowerProjection = (G: ImperialElegyState): void => {
   for (const power of POWERS) {
@@ -2516,15 +2131,7 @@ export const refreshPowerProjection = (G: ImperialElegyState): void => {
   }
 };
 
-/**
- * The printed members of one flashpoint that a power can count.
- *
- * The chart prints every row but the Caucasus in keys, so the Low Countries'
- * "both keys", Italy's four and Germany's eight ignore non-key spaces.  The
- * Caucasus row prints spaces, so its territories count.  Key typing goes
- * through `isKeySpace`, so a unification or key-type change moves the count
- * with the board instead of a hand-kept list.
- */
+/** The printed members of a flashpoint that count: keys for every row but the Caucasus, which counts spaces. */
 export const flashpointMemberCount = (G: ImperialElegyState, flashpoint: string): number => {
   const unit = FLASHPOINTS[flashpoint]?.unit ?? "keys";
   return Object.values(SPACES).filter((def) =>
@@ -2567,10 +2174,9 @@ export const flashpointController = (G: ImperialElegyState, flashpoint: string):
   if (flashpoint === "suez" && G.persistent.suezCanal) {
     const controller = G.spaces.egypt?.control;
     if (isPower(controller)) return [controller];
-    // 3.4.3: "If Egypt is controlled by a minor power, the player allied with
-    // that minor power dominates the Suez Canal flashpoint."  Egypt-held-Egypt
-    // (the normal campaign state after the Urabi auction) falls through the
-    // player branch, so the ally's marker decides.
+    // 3.4.3: "If Egypt is controlled by a minor power, the player allied with that minor
+    // dominates the Suez Canal flashpoint." Egypt-held-Egypt falls through the player
+    // branch, so the ally's marker decides.
     if (typeof controller === "string" && !controller.startsWith("REBEL:")) {
       const ally = minorController(G, controller);
       if (ally !== null) return [ally];
@@ -2617,12 +2223,9 @@ export const cardsToDraw = (G: ImperialElegyState, power: Power): number => {
   const stab = stabilityEffect(G, power);
   if (stab.cards !== undefined) count = stab.cards;
   if (stab.cardDelta) count += stab.cardDelta;
-  // The printed Flashpoint Summary: Germany, China, Italy and Africa print
-  // "+1 card", the other theatres "+½ card".  The engine keeps no half-card
-  // marker, so the printed weights are summed and the total rounds up — the
-  // same treatment the old "each domination is half a card" shortcut gave a
-  // lone half.  3.3.1: PP grants industry DRM, never an inherent card bonus;
-  // A028 awards a separate +1 marker when that event is played.
+  // The Flashpoint Summary prints "+1 card" for Germany, China, Italy and Africa and
+  // "+½" elsewhere; with no half-card marker the weights are summed and rounded up.
+  // 3.3.1: PP grants industry DRM, never a card bonus; A028 adds a separate +1 marker.
   const flashpoints = dominatedFlashpoints(G, power).filter((id) => id !== "powerProjection");
   count += Math.ceil(flashpoints.reduce((sum, id) => sum + (FLASHPOINTS[id]?.cardBonus ?? 0), 0));
   // National characteristics (India, City of Light, TSRR) now live in one place.
@@ -2638,9 +2241,8 @@ export const cardsToDraw = (G: ImperialElegyState, power: Power): number => {
 };
 
 /**
- * Optional context for `changeStability`, so callers can tell the national
- * characteristics *why* stability is changing.  Backward compatible: the
- * existing `(G, power, delta, ctx)` call form keeps working.
+ * Optional context for `changeStability`, telling the national characteristics *why*
+ * stability changes; the `(G, power, delta, ctx)` call form keeps working.
  */
 export interface StabilityChangeOptions {
   /** Why stability is changing.  RU Scorched Earth only triggers on a key loss. */
@@ -2669,17 +2271,16 @@ export const changeStability = (
     dieRoll: options.dieRoll,
   };
   let result = stabilityLoss(G, power, delta, lossContext);
-  // AU Unstable Situation needs a die only when it actually applies, so roll
-  // lazily rather than consuming randomness for every stability loss.
+  // AU Unstable Situation rolls lazily, only when it applies, rather than consuming
+  // randomness for every stability loss.
   if (result.unstableSituation.applies && result.unstableSituation.dieRoll === null) {
     result = stabilityLoss(G, power, delta, {...lossContext, dieRoll: ctx ? die(ctx, 6) : 1});
   }
   // Scorched Earth is consumed by the key loss it absorbs (33.5).
   if (result.scorchedEarth.consumes) p.scorchedEarth = false;
   p.stability = result.stabilityAfter;
-  // 9.1.3: A44/A89/A109 are printed responses to a stability decrease.  Record
-  // the trigger on the power so the response gate can answer from live state
-  // instead of trusting the card face.
+  // 9.1.3: A44/A89/A109 respond to a stability decrease; the trigger is recorded on the
+  // power so the response gate answers from live state, not the card face.
   if (p.stability < before) {
     p.flags.stabilityDecreased = true;
     p.flags.stabilityDecreasedTurn = G.turn;
@@ -2689,12 +2290,9 @@ export const changeStability = (
     log(G, power, "frThirdRepublic", {});
   }
   if (result.unstableSituation.applies && result.unstableSituation.passes === false) {
-    // 33.4 Unstable Situation: "they must either discard a random card or take
-    // a minus one card marker (if they cannot discard a card, they must take
-    // the minus one card marker)."  The choice belongs to AU, so open a
-    // private pending decision instead of auto-discarding.  A forced marker
-    // (no eligible card) and non-interactive callers keep the deterministic
-    // fallback so an unattended game can never stall.
+    // 33.4 Unstable Situation: "discard a random card or take a minus one card marker."
+    // The choice belongs to AU, so open a private decision. A forced marker (no eligible
+    // card) and non-interactive callers keep the deterministic fallback so an unattended game cannot stall.
     const eligible = p.hand.filter((id) => id !== p.selectedHomeCard && cardById(id).kind !== "home");
     if (eligible.length > 0 && ctx !== undefined && G.pending === null) {
       openDecision(G, ctx, decision(
@@ -2736,8 +2334,8 @@ export const changeStability = (
 };
 
 /**
- * 33.4 Unstable Situation: answer AU's discard-or-marker decision.  Returns
- * false for an illegal option so the move layer can return `INVALID_MOVE`.
+ * 33.4 Unstable Situation: answer AU's discard-or-marker decision; false for an illegal
+ * option, so the move layer returns `INVALID_MOVE`.
  */
 export const resolveAuUnstableChoice = (
   G: ImperialElegyState,
@@ -2768,18 +2366,9 @@ export const resolveAuUnstableChoice = (
 };
 
 /**
- * 30.1: remove every unit owned by `owner` from play (map, ports and boxes).
- * Shared by `eliminatePower` (player powers) and `surrenderGwMajor` (the US and
- * unified Italy) so every GW surrender cleans up the same way.  It deletes
- * units directly — the surrender is not a combat elimination, so it must not
- * charge the US stability or fill Italy's build box (`removeUnit` does both).
- *
- * 15.3/30.1: the owner's occupation markers leave play too.  Persistence keeps
- * an occupation marker on the map after its units leave, but a power that has
- * left the game cannot keep occupying anything (its former territory is read
- * from `control`, not from `occupiedBy`).  Both callers are elimination paths,
- * so no live occupation is lost.
- * Returns the number removed.
+ * 30.1: remove all of `owner`'s units (map, ports, boxes) and occupation markers, shared by
+ * `eliminatePower` and `surrenderGwMajor`. Deletes directly: a surrender must not charge US
+ * stability or fill Italy's box (`removeUnit` does both). Returns the number removed.
  */
 export const removeAllUnitsOf = (G: ImperialElegyState, owner: PowerOrMinor): number => {
   let removed = 0;
@@ -2794,24 +2383,16 @@ export const removeAllUnitsOf = (G: ImperialElegyState, owner: PowerOrMinor): nu
   for (const state of Object.values(G.spaces)) {
     if (state.occupiedBy === owner) state.occupiedBy = null;
   }
-  // 4.2: the reserve box is a second listing of the same counters.  A power
-  // that leaves the game takes its box with it; leaving the ids behind makes
-  // every later bookkeeping pass read a reserve counter that no longer exists.
+  // 4.2: the reserve box lists the same counters. A power that leaves takes its box with
+  // it; stale ids would make later bookkeeping read counters that no longer exist.
   const leaving = (G.powers as Record<string, {reserves?: string[]} | undefined>)[String(owner)];
   if (leaving !== undefined) leaving.reserves = [];
   return removed;
 };
 
 /**
- * 30.1: align the bonus-impulse markers with the elimination. The
- * eliminated power's initiative slot becomes a bonus impulse for its alliance,
- * but "only one alliance can have a bonus impulse on the wartime initiative
- * track": if the other alliance already owns the marker, both markers are
- * removed and the player initiative markers move up to fill the vacated slots.
- *
- * The track itself stays the generic `"bonus"` order entry; `bonusImpulseSide`
- * records which alliance owns it so the side is not re-derived from the new
- * (and possibly equal) alliance sizes.
+ * 30.1: the eliminated slot becomes a bonus impulse; "only one alliance can have a bonus
+ * impulse", so if the other owns one both go and the track compacts (`bonusImpulseSide`).
  */
 const syncEliminationBonusImpulse = (
   G: ImperialElegyState,
@@ -2822,12 +2403,11 @@ const syncEliminationBonusImpulse = (
   if (!gw) return;
   const slotIndex = gw.order.indexOf(leaving);
   if (slotIndex < 0) return;
-  // Removing/compacting order entries shifts every later index.  Keep the
-  // maneuver cursor on the slot it was actually pointing at so the rest of the
-  // turn still visits every remaining power exactly once.
+  // Removing order entries shifts every later index, so keep the maneuver cursor on the
+  // slot it pointed at; the rest of the turn still visits each remaining power once.
   const removeSlots = (remove: (slot: GreatWarState["order"][number]) => boolean): void => {
-    // Count removed positions instead of looking up a slot value: multiple
-    // bonus markers have the same value but are different impulse positions.
+    // Count removed positions rather than looking up values: bonus markers share a value
+    // but are different impulse positions.
     if (Number.isInteger(G.turnIndex) && G.turnIndex >= 0) {
       G.turnIndex -= gw.order.slice(0, G.turnIndex + 1).filter(remove).length;
     }
@@ -2847,32 +2427,22 @@ const syncEliminationBonusImpulse = (
     return;
   }
   if (existing && ownedSide !== side) {
-    // The other alliance would also gain a marker: remove both and compact the
-    // track so every remaining player initiative marker moves up.
+    // The other alliance would also gain a marker: remove both and compact the track.
     removeSlots((slot) => slot === "bonus" || slot === leaving);
     gw.bonusImpulseSide = null;
     log(G, undefined, "gwBonusImpulseRemoved", {te: counts.te, ta: counts.ta, reason: "elimination"});
     return;
   }
-  // 30.1 limits bonus markers to ONE ALLIANCE, not one marker. Each eliminated
-  // player's slot becomes a bonus even when that alliance already has one.
+  // 30.1 allows one ALLIANCE with bonus markers, not one marker: every eliminated
+  // player's slot becomes a bonus even when its alliance already has one.
   gw.order = gw.order.map((slot) => (slot === leaving ? "bonus" : slot));
   gw.bonusImpulseSide = side;
   log(G, undefined, "gwBonusImpulse", {side, te: counts.te, ta: counts.ta, reason: "elimination"});
 };
 
 /**
- * 30.1: "If any of the eliminated player's allies were actively fighting in the
- * GW, replace the eliminated player's ally marker with an ally marker belonging
- * to a member of their alliance ... If there are two remaining powers in the
- * alliance and they cannot agree which receives the minor powers, use a die
- * roll to resolve it."
- *
- * The engine has no negotiation channel, so when exactly two alliance members
- * survive, the printed fallback is a die roll: each rolls one die and the
- * highest receives the minor powers (a tie keeps the earliest initiative
- * order, so an unattended or deterministic call never loops).  With one
- * survivor the heir is unambiguous; with none the markers leave play.
+ * 30.1: pass the eliminated player's ally markers to a surviving member; with two survivors
+ * the printed die roll decides (ties keep initiative order), with none they leave play.
  */
 const reassignMinorAllyMarkers = (
   G: ImperialElegyState,
@@ -2893,16 +2463,14 @@ const reassignMinorAllyMarkers = (
     });
   let heir: Power | null = survivors[0] ?? null;
   let heirRolls: {power: Power; roll: number}[] = [];
-  // 30.1: "If there are two remaining powers in the alliance and they cannot
-  // agree which receives the minor powers, use a die roll to resolve it."
-  // The negotiation happens at the table; the engine always uses the printed
-  // die-roll fallback when two members remain.
+  // 30.1: with two members left the engine always uses the printed die roll — the
+  // negotiation happens at the table.
   if (survivors.length === 2 && ctx !== undefined) {
     heirRolls = survivors.map((power) => ({power, roll: die(ctx, 6)}));
     const best = Math.max(...heirRolls.map((entry) => entry.roll));
     const winners = heirRolls.filter((entry) => entry.roll === best);
-    // A tie is resolved by the existing initiative/seat order (survivors is
-    // already sorted that way), so a constant test die cannot loop forever.
+    // A tie resolves by initiative/seat order (survivors is sorted that way), so a
+    // constant test die cannot loop forever.
     heir = winners[0]?.power ?? survivors[0];
   }
   for (const space of Object.keys(G.spaces).sort()) {
@@ -2921,19 +2489,7 @@ const reassignMinorAllyMarkers = (
   }
 };
 
-/**
- * 30.1 GW Surrender and Elimination: the marker bookkeeping every surrender
- * path shares.  Called by `eliminatePower` for a player power and by
- * `surrenderGwMajor` for the US / unified Italy:
- *
- *  - the Alliance Track chit is removed (a player's chit leaves the track;
- *    Italy's 25.3 chit goes back to neutral);
- *  - the wartime initiative slot becomes a bonus impulse for the alliance,
- *    keeping markers for one alliance and compacting the track when both
- *    alliances would hold markers;
- *  - the eliminated player's minor-power ally markers are transferred to a
- *    surviving alliance member (deterministically) or removed.
- */
+/** 30.1: marker bookkeeping shared by `eliminatePower` and `surrenderGwMajor` — chit, bonus impulse, minor allies. */
 export const removeGwSurrenderMarkers = (
   G: ImperialElegyState,
   leaving: Power | "IT" | "US",
@@ -2942,22 +2498,19 @@ export const removeGwSurrenderMarkers = (
 ): void => {
   if (!G.gw) return;
   if (isPower(leaving)) {
-    // 30.1: "remove ... their marker on the Alliance track".  A GW-eliminated
-    // power no longer counts as being in an alliance, which also reopens an
-    // 8.4 alliance slot.
+    // 30.1: "remove ... their marker on the Alliance track." A GW-eliminated power is no
+    // longer in an alliance, which also reopens an 8.4 slot.
     G.powers[leaving].alliance = "neutral";
     G.gw.bonusImpulses = G.gw.bonusImpulses.filter((entry) => entry !== leaving);
   } else if (leaving === "IT") {
-    // 25.3 / 30.2: Italy's chit goes back to the neutral box (both the GW copy
-    // and the persistent mirror) and can never be shifted again (a surrendered
-    // major cannot re-enter).
+    // 25.3 / 30.2: Italy's chit returns to neutral (GW copy and persistent mirror) and
+    // can never shift again — a surrendered major cannot re-enter.
     G.gw.italyAlliance = "neutral";
     G.persistent.italyAlliance = "neutral";
     G.gw.bonusImpulses = G.gw.bonusImpulses.filter((entry) => entry !== "IT");
   } else {
-    // 25.2 / 30.2: the same cleanup for the US alliance chit, whose position
-    // lives only in the persistent mirror (`usAllianceBox` reads it back as the
-    // neutral box).  Symmetric with the Italy branch above.
+    // 25.2 / 30.2: the same cleanup for the US chit, whose position lives only in the
+    // persistent mirror (`usAllianceBox` reads it back as the neutral box).
     G.persistent.usAlliance = "neutral";
     G.gw.bonusImpulses = G.gw.bonusImpulses.filter((entry) => entry !== "US");
   }
@@ -2967,12 +2520,7 @@ export const removeGwSurrenderMarkers = (
   reconcileGwNonPlayerControllers(G, leaving);
 };
 
-/**
- * Remove a power from the game (30.1 GW surrender/elimination).  Its units and
- * its alliance/belligerent markers leave play.  Already-eliminated powers are
- * left untouched so a repeated check (battle advance plus the winter safety
- * net) cannot double-surrender or double-log the same power.
- */
+/** 30.1: remove a power and its markers; already-eliminated powers are skipped so a repeat check cannot double-log. */
 export const eliminatePower = (
   G: ImperialElegyState,
   power: Power,
@@ -2990,12 +2538,10 @@ export const eliminatePower = (
     // 30.1: capture the minors under this power before its ally markers move.
     const controlledMinors = minorsControlledBy(G, power);
     removeGwSurrenderMarkers(G, power, side, ctx);
-    // 30.1: minors the surviving alliance did not inherit are disbanded by
-    // 15.6/5.7 instead of leaving orphaned units on the map.
+    // 30.1: minors the alliance did not inherit are disbanded (15.6/5.7), not orphaned.
     sweepOrphanedMinorUnits(G, {leaving: power, candidates: controlledMinors});
-    // 30.1 / 15.6: allied units in the eliminated power's territory displace by
-    // 5.7.  Runs after the marker bookkeeping so the territory is no longer
-    // friendly to the departed power's former allies while they leave it.
+    // 30.1 / 15.6: allied units in its territory displace by 5.7. Runs after the marker
+    // bookkeeping, so the territory is no longer friendly while they leave.
     displaceAlliedUnitsInTerritory(G, power, side);
     G.gw.te = G.gw.te.filter((x) => x !== power);
     G.gw.ta = G.gw.ta.filter((x) => x !== power);
@@ -3007,8 +2553,8 @@ export const changeWtt = (G: ImperialElegyState, delta: number, ctx?: Ctx, incit
   const before = G.wtt;
   G.wtt = Math.max(0, Math.min(5, G.wtt + delta));
   if (G.wtt > before) {
-    // A105 Impulsive Ruler: "MUST be played as a response card if the WTT
-    // increases."  The response trigger reads this stamp through `recentTurn`.
+    // A105 Impulsive Ruler: "MUST be played as a response card if the WTT increases";
+    // the response trigger reads this stamp through `recentTurn`.
     G.flags.wttIncreasedTurn = G.turn;
   }
   if (G.wtt >= 5 && before < 5 && !G.gw?.active) {
@@ -3019,18 +2565,8 @@ export const changeWtt = (G: ImperialElegyState, delta: number, ctx?: Ctx, incit
 };
 
 /**
- * 15.3 / 16.2: write a formal control marker and retire a now-stale occupation
- * marker.
- *
- * Occupation persistence (15.3) keeps `occupiedBy` after the occupying units
- * leave, until the war ends.  A direct control write — an event, treaty,
- * unification or surrender bookkeeping path — supersedes that occupation, so
- * every such write must clear the marker when the control actually changes.
- * Keeping the old marker is what allowed an event to leave a space both
- * controlled by the new owner and "occupied" by an old one.
- *
- * Passing `null` leaves a live occupation marker alone: an uncontrolled space
- * may still be occupied by an enemy until the war ends.
+ * 15.3 / 16.2: write control and retire a stale occupation marker, which every direct control
+ * write supersedes; `null` leaves a live marker alone (the space may stay enemy-occupied).
  */
 export const setSpaceControl = (
   G: ImperialElegyState,
@@ -3042,9 +2578,8 @@ export const setSpaceControl = (
   if (!state) return false;
   const changed = state.control !== control;
   state.control = control;
-  // A formal control write supersedes any 15.3 occupation, even when the
-  // control value itself is unchanged (e.g. a treaty freeing a home space that
-  // was already controlled by its owner but still carried an enemy marker).
+  // A control write supersedes any 15.3 occupation even when the value is unchanged
+  // (a treaty freeing a home space that still carried an enemy marker).
   if (control !== null && control !== undefined && options.preserveOccupation !== true) {
     state.occupiedBy = null;
   }
@@ -3054,16 +2589,7 @@ export const setSpaceControl = (
   return changed;
 };
 
-/**
- * 3.4.4: "The power that controls Egypt also gains control of the other two
- * Egyptian spaces: Sinai and the Great Sand Sea.  Similarly, the power that
- * controls Tripoli always controls Benghazi."  The trio moves with every
- * ordinary control write — cessions, events, setup overrides — not just the
- * auction paths that used to hand-place it.  A rebel owner or a cleared
- * control propagates too, so the trio never disagrees; a rebel never "gains
- * control" as a power would, but the spaces must not stay in the old owner's
- * hands either.
- */
+/** 3.4.4: Egypt carries Sinai and the Great Sand Sea, Tripoli carries Benghazi, on every control write. */
 const applyControlCascade = (G: ImperialElegyState, space: SpaceId, control: PowerOrMinor | null): void => {
   const partners: readonly SpaceId[] =
     space === "tripoli" ? ["benghazi"]
@@ -3076,15 +2602,7 @@ const applyControlCascade = (G: ImperialElegyState, space: SpaceId, control: Pow
   }
 };
 
-/**
- * True when a pacification marker is physically in `space`.
- *
- * 12.11 and 12.11.2 print 0-value markers (a land unit entering an uncontrolled
- * space, and the Colonial Conflict / Boer Wars events), so the numeric value
- * cannot stand in for presence: every space starts at 0.  `pacificationMarker`
- * records the marker itself; the value check keeps legacy saves that predate
- * the flag readable.
- */
+/** True when a marker is physically there: 12.11 prints 0-value markers, so the flag records presence. */
 export const hasPacificationMarker = (G: ImperialElegyState, space: SpaceId): boolean => {
   const state = G.spaces[space];
   if (!state) return false;
@@ -3092,8 +2610,8 @@ export const hasPacificationMarker = (G: ImperialElegyState, space: SpaceId): bo
 };
 
 export const log = (G: ImperialElegyState, power: Power | undefined, key: string, args?: Record<string, unknown>): void => {
-  // `G.turn` is the campaign turn and stops advancing at the outbreak (27.0),
-  // so a Great War entry has to carry its own clock for the log's marker.
+  // `G.turn` stops advancing at the outbreak (27.0), so a Great War entry carries its
+  // own clock for the log's marker.
   G.log.push({
     id: G.nextLogId++,
     turn: G.turn,
@@ -3137,24 +2655,16 @@ export const canTraceNaval = (G: ImperialElegyState, power: Power, from: SpaceId
 export const crossesSuez = (a: SpaceId, b: SpaceId): boolean =>
   (a === "eastern-mediterranean" && b === "indian-ocean") ||
   (a === "indian-ocean" && b === "eastern-mediterranean") ||
-  // 3.2.9 note / 3.4.3(3): the canal connects the Eastern Mediterranean to the
-  // Indian Ocean, and Egypt is a port in BOTH boxes only while the canal is
-  // built.  A fleet that docks in an Egyptian port and leaves it for the Indian
-  // Ocean performs the canal hop the same way, so the Egyptian port spaces'
-  // Indian-Ocean port edges are Suez crossings too — otherwise a closed canal
-  // is void whenever Egypt is friendly, pre- and post-canal alike.
+  // 3.2.9 note / 3.4.3(3): a fleet docking in an Egyptian port and leaving for the
+  // Indian Ocean performs the canal hop too, so those port edges are Suez crossings —
+  // otherwise a closed canal is void whenever Egypt is friendly.
   (isEgyptianSuezPort(a) && b === "indian-ocean") ||
   (a === "indian-ocean" && isEgyptianSuezPort(b));
 
 /** 3.4.3: the Egyptian spaces whose ports face the Indian Ocean. */
 const isEgyptianSuezPort = (space: SpaceId): boolean => space === "egypt" || space === "sinai";
 
-/**
- * 29.1 / 29.2: whether a sea hop between two naval boxes is open for this
- * power's LoC.  It applies the same Suez and Dardanelles geography as naval
- * movement, so a blockaded or colonial LoC cannot slip through a closed canal
- * or a refused strait.
- */
+/** 29.1 / 29.2: a sea hop for a LoC with the same Suez, Dardanelles and Denmark rules as naval movement. */
 export const navalHopPassable = (
   G: ImperialElegyState,
   power: Power,
@@ -3169,9 +2679,8 @@ export const navalHopPassable = (
 };
 
 /**
- * 3.4 / 12.3: one Suez hop.  The canal must be built and, once a power closes
- * it, only that power may pass.  Shared by naval movement and by every LoC
- * trace that follows a sea route (29.1 blockade, 29.2 colonial war).
+ * 3.4 / 12.3: one Suez hop — the canal must be built, and once a power closes it only
+ * that power passes. Shared by naval movement and every sea-route LoC trace (29.1, 29.2).
  */
 export const crossesClosedSuez = (
   G: ImperialElegyState,
@@ -3200,12 +2709,8 @@ export const isDenmarkCrossing = (a: SpaceId, b: SpaceId): boolean =>
   (a === "north-atlantic" && b === "baltic-sea") || (a === "baltic-sea" && b === "north-atlantic");
 
 /**
- * 3.4.2: "While Denmark is at war, the player who controls Denmark can prevent
- * units from moving between the North Atlantic Box and the Baltic Sea Box."
- * Denmark is at war when it fights as a minor belligerent in the running
- * limited war (either side's minors list or the war's minor target) or was
- * drawn into the Great War; a controller's own war without Denmark is not
- * Denmark's war.
+ * 3.4.2: Denmark is at war as a minor belligerent in the running war (either minors list or
+ * the minor target) or when drawn into the GW; its controller's own war is not Denmark's.
  */
 export const denmarkAtWar = (G: ImperialElegyState): boolean => {
   const war = G.war;
@@ -3229,9 +2734,8 @@ export const denmarkClosureController = (G: ImperialElegyState): Power | null =>
 };
 
 /**
- * 3.4.2: whether this power may use the strait without asking.  The
- * controller passes freely; everyone else needs a live grant recorded for this
- * turn — the same shape as the Dardanelles permission.
+ * 3.4.2: the controller passes freely; everyone else needs a live grant for this turn,
+ * as with the Dardanelles.
  */
 export const hasDenmarkPassage = (G: ImperialElegyState, power: Power): boolean => {
   const controller = denmarkClosureController(G);
@@ -3245,9 +2749,8 @@ export const hasDenmarkPassage = (G: ImperialElegyState, power: Power): boolean 
 };
 
 /**
- * 3.4.1: whether this power may pass without asking the controller.  Only the
- * controller itself passes freely; everyone else — ally, neutral or enemy — must
- * have a live grant recorded for this turn.
+ * 3.4.1: only the controller passes freely; everyone else — ally, neutral or enemy —
+ * needs a live grant for this turn.
  */
 export const hasDardanellesPermission = (G: ImperialElegyState, power: Power): boolean => {
   const controller = dardanellesController(G);
@@ -3269,8 +2772,8 @@ export const allPortsOf = (box: SpaceId): SpaceId[] =>
   Object.values(SPACES).filter((s) => s.ports?.includes(box)).map((s) => s.id);
 
 /**
- * All current key spaces.  With a state argument, dynamic key overrides are
- * honoured (Egypt after a UK/FR Urabi win); without one it is the printed map.
+ * All current key spaces; with a state argument dynamic overrides are honoured (Egypt after
+ * a UK/FR Urabi win), without one it is the printed map.
  */
 export const keySpaces = (G?: ImperialElegyState): SpaceId[] =>
   Object.values(SPACES)
@@ -3279,16 +2782,9 @@ export const keySpaces = (G?: ImperialElegyState): SpaceId[] =>
 
 export const expectedKeyTotals = CAMPAIGN_SETUP.powers;
 
-// ---------------------------------------------------------------------------
 // 15.6 / 30.1 allied-unit displacement out of a departed power's territory
-// ---------------------------------------------------------------------------
 
-/**
- * One 5.7 displacement caused by 15.6/30.1.  Mirrors the generic
- * `UnitDisplacementResult` in `effects.ts`; it is declared here so the
- * elimination hooks in `rules.ts` / `gwMajors.ts` / `limitedWar.ts` can use it
- * without importing the card-effect layer (`effects.ts` imports this module).
- */
+/** One 5.7 displacement from 15.6/30.1, mirroring `effects.ts#UnitDisplacementResult` without importing that layer. */
 export interface TerritoryDisplacementResult {
   unitId: string;
   owner: PowerOrMinor;
@@ -3324,11 +2820,8 @@ const closestLandSpace = (
 };
 
 /**
- * 5.7: "Displaced land units are moved to the closest friendly controlled
- * space with a LoC."  A player power uses its own network; a minor (including
- * Poland) displaces to its controller's network, or, when it has none, to its
- * own controlled space with a LoC (5.6.1).  The 15.6/30.1 displacement is out
- * of the departed power's territory, so that territory is never a destination.
+ * 5.7: the closest friendly space with a LoC — the player's network, or a minor's
+ * controller's (5.6.1); the departed power's territory never qualifies.
  */
 const territoryLandTarget = (
   G: ImperialElegyState,
@@ -3336,12 +2829,12 @@ const territoryLandTarget = (
   from: SpaceId,
   territory: ReadonlySet<string>,
 ): SpaceId | null => {
-  // A unit is displaced *out of* the departed power's territory, so no space
-  // of that territory is a destination even when it is friendly/occupied.
+  // A unit displaces *out of* the departed power's territory, so none of it is a
+  // destination even when friendly/occupied.
   const outside = (space: SpaceId): boolean => !territory.has(space);
   if (owner === "US" || owner === "IT") {
-    // 5.7 for a non-player major: its own spaces are friendly, and it may also
-    // use an alliance member's friendly space with a LoC.
+    // 5.7 for a non-player major: its own spaces are friendly, as is an alliance
+    // member's friendly space with a LoC.
     const side = gwMajorSide(G, owner);
     if (side === null || !G.gw) return null;
     const own = owner === "US" ? ["US", "United States"] : ["IT"];
@@ -3363,9 +2856,8 @@ const territoryLandTarget = (
 };
 
 /**
- * 5.7: "Naval units displace to an adjacent naval box."  Adjacent boxes are
- * tried in id order, preferring one without hostile units; a Suez crossing
- * still requires the canal to be open.
+ * 5.7: "Naval units displace to an adjacent naval box" — tried in id order, preferring one
+ * without hostile units; a Suez crossing still needs the open canal.
  */
 const territoryNavalTarget = (
   G: ImperialElegyState,
@@ -3382,12 +2874,7 @@ const territoryNavalTarget = (
   return boxes.find((box) => !hostile(box)) ?? boxes[0];
 };
 
-/**
- * 15.6: "displace any allied units in their territory.  Do not displace any
- * enemy units in occupied spaces, those units will displace at the end of the
- * war."  Only units friendly to the departed power are candidates; its own
- * units are handled by the caller (30.1 removes them).
- */
+/** 15.6: only units friendly to the departed power displace (enemy units wait for war's end); its own are removed by 30.1. */
 const unitAlliedToLeaving = (
   G: ImperialElegyState,
   owner: PowerOrMinor,
@@ -3413,12 +2900,7 @@ const moveDisplacedUnit = (G: ImperialElegyState, unit: Unit, to: SpaceId): void
   unit.space = to;
 };
 
-/**
- * 30.1: the minor powers whose units were under `power`'s control before its
- * alliance markers are reassigned.  Both the ally-marker spaces and the units
- * themselves are inspected so a minor controlled through a non-home space is
- * still found.
- */
+/** 30.1: minors under `power`'s control before its markers move, found via marker spaces and units. */
 const minorsControlledBy = (G: ImperialElegyState, power: Power): Set<string> => {
   const out = new Set<string>();
   for (const state of Object.values(G.spaces)) {
@@ -3435,9 +2917,8 @@ const minorsControlledBy = (G: ImperialElegyState, power: Power): Set<string> =>
 };
 
 /**
- * 30.1 / 15.6 / 5.7: one minor-unit sweep result (also returned for tests).
- * `permanent` marks a minor that has left play for good, so its counters are
- * removed rather than displaced.
+ * 30.1 / 15.6 / 5.7: one minor-unit sweep result; `permanent` marks a minor gone for
+ * good, whose counters are removed rather than displaced.
  */
 export interface MinorSweepResult {
   minor: string;
@@ -3447,9 +2928,8 @@ export interface MinorSweepResult {
 }
 
 /**
- * Remove every counter owned by a permanently eliminated minor, together with
- * any elite step attached to one of its units (33.1 removes those too).  Its
- * 15.3 occupation markers leave play with it.
+ * Remove every counter of a permanently eliminated minor, plus any elite step attached to
+ * one of its units (33.1), and its 15.3 occupation markers.
  */
 const removeMinorUnitsPermanently = (G: ImperialElegyState, minor: string): number => {
   const removed = new Set<string>();
@@ -3480,12 +2960,7 @@ const removeMinorUnitsPermanently = (G: ImperialElegyState, minor: string): numb
   return removed.size;
 };
 
-/**
- * 30.1: an eliminated commander's ally marker on a minor leaves play.  Both
- * lookup paths of `minorController` are cleared: the minor's home space (whose
- * `ally` marker survives even when the space itself was captured) and any
- * space the minor still controls.
- */
+/** 30.1: an eliminated commander's marker leaves both `minorController` paths — the home space and any space the minor controls. */
 const clearEliminatedCommander = (G: ImperialElegyState, minor: string, commander: Power): void => {
   const home = MINOR_POWER_HOMES[minor];
   for (const [space, state] of Object.entries(G.spaces)) {
@@ -3495,24 +2970,9 @@ const clearEliminatedCommander = (G: ImperialElegyState, minor: string, commande
 };
 
 /**
- * 30.1 / 15.6 / 5.7: sweep minor-power units that have no surviving commander.
- *
- * Two cases are caught, including minors that were not controlled by the
- * eliminated power at the instant it left:
- *
- *  - permanently eliminated minors (`G.eliminatedMinors`, or a 22.2 Italian
- *    minor after unification) lose every remaining counter — they have no home
- *    to withdraw to;
- *  - minors whose controlling player is gone (or that were handed to this
- *    sweep through `candidates` when their ally marker could not be inherited)
- *    follow 5.7 for an independent minor: a unit already standing in a friendly
- *    space with a LoC stays, a land unit withdraws to the closest such space, a
- *    naval unit displaces to an adjacent naval box, and a unit with no legal
- *    destination is eliminated.
- *
- * Deterministic (sorted minor ids, sorted unit ids) and idempotent: once a
- * minor has no units left it produces no further log entry.  The whole sweep is
- * logged once per minor under `minorUnitsDisbanded`.
+ * 30.1 / 15.6 / 5.7: sweep minors with no surviving commander — permanent ones lose every
+ * counter; the rest follow 5.7 (stay, withdraw to the closest LoC space, displace to a box,
+ * or die). Deterministic and idempotent; logged once per minor under `minorUnitsDisbanded`.
  */
 export const sweepOrphanedMinorUnits = (
   G: ImperialElegyState,
@@ -3525,8 +2985,8 @@ export const sweepOrphanedMinorUnits = (
 ): MinorSweepResult[] => {
   const handedOver = new Set<string>(options.candidates ?? []);
   const permanent = new Set<string>(G.eliminatedMinors ?? []);
-  // 22.2: a unified Italy's minor states cease to exist; a save that predates
-  // the `eliminatedMinors` write still has to sweep their remaining units.
+  // 22.2: a unified Italy's minor states cease to exist; a save predating the
+  // `eliminatedMinors` write still has to sweep their units.
   if (G.persistent.italyUnified === true) {
     for (const minor of ITALIAN_MINOR_POWERS) permanent.add(minor);
   }
@@ -3543,11 +3003,9 @@ export const sweepOrphanedMinorUnits = (
     const isPermanent = permanent.has(minor);
     const commander = minorController(G, minor) ?? minorUpkeepPower(G, minor);
     const commanderGone = commander !== null && G.powers[commander]?.eliminated === true;
-    // A minor that still has a living commander keeps its units (including the
-    // heir that inherited a knocked-out player's ally marker).  Only a minor
-    // that lost its commander to this elimination (`handedOver` with no heir)
-    // or an already-dead commander is swept; an independent minor with no
-    // commander is a legitimate power and is left alone.
+    // A minor with a living commander keeps its units, including an heir that inherited
+    // the marker. Only a minor that lost its commander to this elimination (`handedOver`
+    // with no heir) or an already-dead one is swept; an independent minor is left alone.
     const lostCommander = commander === null && handedOver.has(minor);
     if (!isPermanent && !commanderGone && !lostCommander) continue;
     const actor = isPower(options.leaving) ? options.leaving : undefined;
@@ -3568,8 +3026,8 @@ export const sweepOrphanedMinorUnits = (
       results.push({minor, permanent: true, displaced: 0, eliminated});
       continue;
     }
-    // The commander is gone: clear its ally marker first so 5.6.1 traces the
-    // minor as an independent power instead of through the dead player.
+    // The commander is gone: clear its ally marker first so 5.6.1 traces the minor as
+    // independent rather than through the dead player.
     if (commanderGone && commander !== null) clearEliminatedCommander(G, minor, commander);
     let displaced = 0;
     let eliminated = 0;
@@ -3610,16 +3068,9 @@ export const sweepOrphanedMinorUnits = (
 };
 
 /**
- * 15.6 / 30.1: after a player ally (or Italy/US) leaves the war, every allied
- * unit standing in its formally controlled territory is displaced by 5.7:
- * land units to the closest friendly controlled space with a LoC, naval units
- * to an adjacent naval box, and a unit with no legal destination is eliminated.
- *
- * `side` is the GW side the departed power fought for; it is captured by the
- * caller *before* the surrender clears the alliance markers (for a limited-war
- * 15.6 knockout it is null and the player alliance boxes are used).  The unit
- * list is taken up front so a unit displaced into another territory space is
- * never displaced twice.
+ * 15.6 / 30.1: displace allied units out of a departed power's territory by 5.7. `side` is
+ * captured before the markers clear (null for a limited-war 15.6 knockout); the unit list is
+ * taken first so nothing displaces twice.
  */
 export const displaceAlliedUnitsInTerritory = (
   G: ImperialElegyState,
@@ -3685,26 +3136,9 @@ export const displaceAlliedUnitsInTerritory = (
 };
 
 /**
- * 12.11's pacification-marker lifecycle, reconciled once per impulse.
- *
- * Printed:
- *  - "When a land unit is placed in (or moved to) an uncontrolled space, a 0
- *    pacification marker is also placed in that space if it did not already
- *    contain one. Exception: if the space is a naval base, place a 2
- *    pacification marker instead."
- *  - "If all a player's units leave an uncontrolled space with a pacification
- *    marker, remove the pacification marker."
- *
- * Both halves are consequences of movement, and movement reaches the map
- * through many moves (redeploy, march, rail, naval transport, event placement,
- * combat advance).  Reconciling at the impulse boundary covers all of them
- * once, instead of hooking every move: an uncontrolled space holding land
- * units keeps — or gains — its printed entry marker, and one with no land
- * units loses it.
- *
- * Controlled spaces are left alone: 12.11's event marker in a player's own
- * space has a different lifecycle (it reduces the owner's keys until the space
- * is pacified).
+ * 12.11's marker lifecycle, reconciled once per impulse: an uncontrolled space holding land
+ * units keeps or gains its entry marker (0, or 2 in a naval base) and loses it with none.
+ * Controlled spaces' event markers follow a different lifecycle.
  */
 export const reconcilePacificationMarkers = (G: ImperialElegyState): void => {
   for (const [space, state] of Object.entries(G.spaces)) {
@@ -3727,27 +3161,14 @@ export const reconcilePacificationMarkers = (G: ImperialElegyState): void => {
   }
 };
 
-// ---------------------------------------------------------------------------
 // 5.1.2–5.1.6 "alone in a space" elimination
-// ---------------------------------------------------------------------------
 
-/**
- * 5.1.3 ECs: "If an EC is ever alone in a space at the end of a combat or at
- * the end of a movement, it is eliminated."  5.1.5's elite colonial EFs and
- * 5.1.6's Zouaves carry the same clause (and are treated as ECs for elimination
- * elsewhere), so the three kinds are swept together.  5.1.4's ordinary EFs and
- * 5.1.2's reserve armies print the weaker "must end a move with a standing
- * army" form and are not eliminated by this helper.
- */
+/** 5.1.3/5.1.5/5.1.6: ECs, elite colonial EFs and Zouaves die if alone after combat or movement; EF/reserve rules differ. */
 export const isAloneSensitiveKind = (kind: Unit["kind"]): boolean => isEliteKind(kind);
 
 /**
- * The one setup exception.  5.1.3's clause is written for the end of a combat or
- * a movement; a counter the campaign setup *places* on the printed map (the FR
- * Zouave in Algeria, the UK elite colonial EF at Suez) is not the end of
- * either.  `setup.ts` stamps those counters with their start turn, and the
- * sweep leaves them alone until an impulse of a later turn has passed, so the
- * printed 1850 setup cannot eliminate itself before play starts.
+ * The setup exception: a counter the campaign setup *places* (FR Zouave, UK elite colonial EF)
+ * is not end-of-combat or end-of-movement; `setup.ts` stamps it and the sweep waits a turn.
  */
 export const SETUP_PLACEMENT_FLAG = "setupPlacedTurn";
 
@@ -3768,18 +3189,8 @@ export interface AloneElimination {
 }
 
 /**
- * 5.1.3 / 5.1.5 / 5.1.6 at one space: every EC, elite colonial EF and Zouave
- * that is not stacked with a land army of its own power is eliminated.
- *
- * The commonest way for one to be left alone is the way its army leaves a
- * space — a retirement, a march, a rail move, a naval transport, a 5.7
- * displacement, an event placement, or a battle in which that army was
- * eliminated — so rather than hooking every move the sweep runs where the
- * printed clause is observable: at the end of a battle
- * (`combat.ts#finishBattle`, claim-based: only a counter whose own army that
- * battle removed) and at the impulse boundary (`beginImpulseUpkeep`), which is
- * the end of the movement that produced the split.  Idempotent: a second pass
- * over a settled board finds nothing.
+ * 5.1.3 / 5.1.5 / 5.1.6 at one space: an EC/elite EF/Zouave not stacked with its own land
+ * army dies. Runs at `combat.ts#finishBattle` (claim-based) and `beginImpulseUpkeep`; idempotent.
  */
 export const eliminateAloneEliteUnits = (
   G: ImperialElegyState,
@@ -3813,13 +3224,8 @@ export const eliminateAloneEliteUnits = (
 };
 
 // ---------------------------------------------------------------------------
-// 5.5.3 / 5.6.2 / 5.6.3 start-of-impulse upkeep
-//
-// Lives in rules.ts (not moves.ts) so both the move layer and the Great War
-// flow can run it without an import cycle.  Only player-owned armies and ships
-// are candidates, so a plain step decrement is sufficient and cannot bypass the
-// GW non-player-major elimination bookkeeping (US/Italian units are not owned
-// by the player and are never candidates here).
+// 5.5.3 / 5.6.2 / 5.6.3 start-of-impulse upkeep — lives here (not moves.ts) so the move
+// layer and GW flow avoid an import cycle; only player-owned units are candidates.
 // ---------------------------------------------------------------------------
 
 const moveUnitForUpkeep = (G: ImperialElegyState, unit: Unit, to: SpaceId): void => {
@@ -3829,12 +3235,7 @@ const moveUnitForUpkeep = (G: ImperialElegyState, unit: Unit, to: SpaceId): void
   unit.space = to;
 };
 
-/**
- * 5.6.3: in peacetime a unit with a broken LoC "immediately displaces to a
- * friendly space with a LoC".  The engine checks at the start of the owning
- * player's impulse (the earliest point the owning player is prompted), which
- * is the live fallback for "immediately".
- */
+/** 5.6.3: a peacetime broken LoC "immediately displaces"; checked at the owner's impulse start. */
 export const repairBrokenLinesOfCommunication = (G: ImperialElegyState, power: Power): number =>
   displacePeacetimeBrokenLoc(G, power);
 
@@ -3878,8 +3279,8 @@ const applyUpkeepStep = (
   penalty: ImpulsePenalty,
   unitId?: string,
 ): string | null => {
-  // Candidates are already scoped to `power` (its own units plus the minor
-  // armies it pays for under 5.6.2), so the owner filter must not drop minors.
+  // Candidates are already scoped to `power` (its own units plus the minor armies it pays
+  // for under 5.6.2), so the owner filter must not drop minors.
   const live = penalty.candidates.filter((id) => {
     const unit = G.units[id];
     return Boolean(unit) && unit!.steps > 0;
@@ -3893,9 +3294,8 @@ const applyUpkeepStep = (
 };
 
 /**
- * Apply the remaining penalties in order, auto-resolving stacks with a single
- * eligible unit and opening the owning player's choice when several units can
- * take the step.  Returns true when a decision is left open.
+ * Apply the remaining penalties in order, auto-resolving single-unit stacks and opening
+ * the owner's choice when several qualify; true when a decision is left open.
  */
 const continueImpulseUpkeep = (
   G: ImperialElegyState,
@@ -3942,13 +3342,8 @@ const continueImpulseUpkeep = (
 };
 
 /**
- * Rule 5.5.3/5.6.2: at the beginning of the owning player's impulse every
- * overstacked stack (and, in wartime/GW, every stack with a broken LoC) loses
- * one step, with the owning player choosing the unit when several qualify.
- * Rule 5.6.3: peacetime broken LoCs displace instead.
- *
- * Called from every impulse-start transition.  The stamp guard makes a second
- * call for the same impulse a no-op, so the penalty never fires twice.
+ * 5.5.3/5.6.2: each overstacked (and, in wartime, broken-LoC) stack loses one step at impulse
+ * start, the owner choosing; 5.6.3 displaces peacetime instead. A stamp guard prevents repeats.
  */
 export const beginImpulseUpkeep = (
   G: ImperialElegyState,
@@ -3957,26 +3352,22 @@ export const beginImpulseUpkeep = (
 ): boolean => {
   if (G.pending !== null || G.battle !== null) return false;
   if (!G.powers[power] || G.powers[power].eliminated) return false;
-  // 33.2.2 errata: catch a save made before the occupation seam existed, and
-  // any scripted/write path that bypasses `recordOccupation`.  It cannot open a
-  // decision, so it is safe before the stamp guard.
+  // 33.2.2 errata: catch saves made before the occupation seam and write paths that
+  // bypass `recordOccupation`; it cannot open a decision, so it is safe before the guard.
   settleIndiaOccupation(G);
   if (G.phase === "action") G.powers[power].flags.allianceAtImpulseStart ??= G.powers[power].alliance;
   const stamp = `${G.phase}|${G.turn}|${G.turnIndex}|${G.gw?.turn ?? ""}|${G.war?.status ?? ""}|${power}`;
   if (G.flags.impulseUpkeepStamp === stamp) return false;
   G.flags.impulseUpkeepStamp = stamp;
-  // 5.1.3/5.1.5/5.1.6: an EC, elite colonial EF or Zouave left alone in a space
-  // "at the end of a movement" is eliminated.  The impulse boundary is the end
-  // of the movement whose split made it alone, whatever move produced it.  The
-  // wait ends when the next seat acts, so a decision that placed one of them out
-  // of stack on purpose has already settled by then.
+  // 5.1.3/5.1.5/5.1.6: an EC, elite colonial EF or Zouave left alone "at the end of a
+  // movement" is eliminated. The impulse boundary is the end of whatever movement split
+  // it, and a deliberate out-of-stack placement has settled by the next seat's action.
   eliminateAloneEliteUnits(G);
-  // 12.11: an uncontrolled space keeps its pacification marker only while a
-  // land unit stands in it, and a unit entering one places the printed entry
-  // marker.  Reconciled here so every movement path is covered once.
+  // 12.11: an uncontrolled space keeps its pacification marker only while a land unit
+  // stands in it; reconciled here so every movement path is covered once.
   reconcilePacificationMarkers(G);
-  // 5.6.3: peacetime broken LoCs repair "immediately"; the impulse boundary is
-  // the fallback for saves made before the immediate callers existed.
+  // 5.6.3: peacetime broken LoCs repair "immediately"; the impulse boundary is the
+  // fallback for saves made before the immediate callers existed.
   repairBrokenLinesOfCommunication(G, power);
   const penalties = impulsePenalties(G, power);
   if (penalties.length === 0) return false;
@@ -4008,19 +3399,11 @@ export const resolveImpulseLoss = (
   continueImpulseUpkeep(G, ctx, pending.power, penalties, index + 1);
 };
 
-// ---------------------------------------------------------------------------
 // `duration: "turn"` card flags
-// ---------------------------------------------------------------------------
 
 /**
- * The card flags printed "for the rest of the turn".
- *
- * Every `duration: "turn"` effect in `cards.data.ts` is listed here, plus A41
- * Prussian Military Tradition's `landDrm`, which its dedicated handler writes
- * without a `flag` effect.  The generic `flag` effect writes to the acting
- * power's `flags` bag; a few live readers were historically pointed at
- * `G.flags` (`combatDrm`, `enemyLandDrm`, `gwCombatDrm`, `auNoCitizenship`),
- * so `clearTurnDurationFlags` covers both scopes.
+ * The "for the rest of the turn" card flags: every `duration: "turn"` effect plus A41's
+ * `landDrm`; a few readers use `G.flags`, so `clearTurnDurationFlags` covers both scopes.
  */
 export type TurnDurationFlag =
   | "combatDrm"
@@ -4051,17 +3434,14 @@ export const TURN_DURATION_FLAG_DEFAULTS: Readonly<Record<TurnDurationFlag, numb
   noRetreat: false,
   // A41's dedicated handler (no `flag` effect in the card data).
   landDrm: 0,
-  // H-RU-10 God Save the Tsar, builds option: "you can only gain 1 elite
-  // corps through this event".
+  // H-RU-10 God Save the Tsar, builds option: "you can only gain 1 elite corps through this event".
   godSaveTsarEc: false,
 });
 
 /**
- * The printed defaults, mirroring every `duration: "turn"` effect in
- * `cards.data.ts` (A43 combatDrm, A58 siegeGuns, A59 flankAttack,
- * A60 enemyLandDrm, A61 navalDrm, A66 noMines, A75 industryDrm,
- * A85 auNoCitizenship, A98 frLandDrm, GW-03/GW-04 gwCombatDrm, GW-06
- * noRetreat) plus A41's `landDrm`.
+ * The printed defaults for every `duration: "turn"` effect: A43 combatDrm, A58 siegeGuns,
+ * A59 flankAttack, A60 enemyLandDrm, A61 navalDrm, A66 noMines, A75 industryDrm, A85 auNoCitizenship,
+ * A98 frLandDrm, GW-03/GW-04 gwCombatDrm, GW-06 noRetreat, plus A41's `landDrm`.
  */
 export const clearTurnDurationFlags = (G: ImperialElegyState): void => {
   for (const [flag, value] of Object.entries(TURN_DURATION_FLAG_DEFAULTS)) {

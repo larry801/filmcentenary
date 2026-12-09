@@ -1,15 +1,9 @@
 /**
- * Rule 8.6 — a unified Italy resolves its own MPIT column during the
- * action-phase Alliance System / Shifting Alliances events.
- *
- * "During this step all players and a unified Italy determine if they shift on
- * the alliance track. ... If it has 2 or 3 types of influence ≥1, a die is
- * rolled for each marker. ... Reroll the dice if the Italian result produces a
- * tie."  The live card events previously resolved players only; they now run
- * the same `resolveItalyAllianceStep` as the 20.9 end phase: one marker shifts
- * automatically, d6 + influence decides multiple markers, a differential of
- * 10+ shifts two boxes (8.6.1), a tie is rerolled, and 8.5 resets the column to
- * the marker matching the new box.
+ * 8.6: a unified Italy resolves its own MPIT column during action-phase Alliance
+ * System / Shifting Alliances events. It runs the same `resolveItalyAllianceStep`
+ * as 20.9: one marker shifts automatically, d6 + influence decides multiple, a
+ * differential of 10+ shifts two boxes (8.6.1), ties are rerolled, and 8.5 resets
+ * the column to the new box.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -38,11 +32,7 @@ const fresh = (): ImperialElegyState => setupImperialElegy(makeCtx());
 const lastLog = (G: ImperialElegyState, key: string) =>
   [...G.log].reverse().find((entry) => entry.key === key);
 
-/**
- * Arm GE with Shifting Alliances.  Every player power starts at zero influence
- * so only GE (one marker, automatic shift) takes part; the scripted dice are
- * then Italy's alone.
- */
+/** Arm GE with Shifting Alliances; zero player influence leaves only GE's auto shift and Italy's dice. */
 const armShiftingAlliances = (
   G: ImperialElegyState,
   options: {unified?: boolean; italyBox?: string; italyMpit?: {te: number; ta: number; neutral: number}} = {},
@@ -83,8 +73,7 @@ describe("8.6 action-phase events resolve unified Italy's MPIT", () => {
     playShiftingAlliances(G, ctx);
 
     expect(G.pending).toBeNull();
-    // GE auto-shifts TE -> committed; Italy's neutral marker steps one box
-    // toward neutrality.
+    // GE auto-shifts TE -> committed; Italy's neutral marker steps toward neutrality.
     expect(G.persistent.italyAlliance).toBe("neutral");
     expect(G.italyMpit).toEqual({te: 0, ta: 0, neutral: 1});
     expect(lastLog(G, "italyAllianceResolution")?.args).toMatchObject({
@@ -167,7 +156,6 @@ describe("8.6 action-phase events resolve unified Italy's MPIT", () => {
 
     expect(resolvePending(G, ctx, "te")).toBeUndefined();
     expect(G.pending).toBeNull();
-    // Italy's neutral marker then shifts TE aligned -> neutral and resets.
     expect(G.persistent.italyAlliance).toBe("neutral");
     expect(G.italyMpit).toEqual({te: 0, ta: 0, neutral: 1});
     expect(G.log.filter((entry) => entry.key === "italyAllianceResolution")).toHaveLength(1);

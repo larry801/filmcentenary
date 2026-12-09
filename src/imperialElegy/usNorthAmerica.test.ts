@@ -94,8 +94,7 @@ describe("32.1 usCanLeaveNorthAmerica", () => {
 
   test("enemy Mexico and enemy Canada must both be occupied", () => {
     const G = usSetup();
-    // Mexico is an independent minor (hostile); Canada is British and the UK
-    // is on the other GW side.
+    // Mexico is an independent (hostile) minor; Canada is British and the UK is on the other GW side.
     G.gw!.ta.push("UK");
     G.gw!.belligerents.push("UK");
     G.spaces.mexico.control = "Mexico";
@@ -110,7 +109,6 @@ describe("32.1 usCanLeaveNorthAmerica", () => {
     expect(usCanLeaveNorthAmerica(G).unoccupied).toEqual(["canada"]);
     expect(usCanLeaveNorthAmerica(G).allowed).toBe(false);
 
-    // A US army occupies Canada.
     placeUnit(G, "US", "usArmy", "canada", 2);
     expect(usCanLeaveNorthAmerica(G)).toEqual({allowed: true, required: ["mexico", "canada"], unoccupied: []});
   });
@@ -202,8 +200,7 @@ describe("32.1 live US GW maneuver", () => {
     G.spaces.canada.control = "FR";
     const army = Object.values(G.units).find((unit) => unit.owner === "US")!;
     const budget = G.gw!.usBudget;
-    // The printed map has no land route out of the North America inset, so mark
-    // Canada as a main-map destination to exercise the maneuver boundary.
+    // The map has no land route out of the North America inset, so mark Canada as a main-map destination.
     const canada = SPACES.canada as {submap: string};
     const originalSubmap = canada.submap;
     canada.submap = "main";

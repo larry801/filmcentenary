@@ -1,14 +1,9 @@
 /**
- * 30.1 GW Surrender and Elimination + 15.5/16.1.1/16.1.6 war capitals.
- *
- * "A player immediately surrenders when their stability reaches 0 or if their
- * capital is occupied.  Exception: AU, RU, and OT players have a capital and a
- * subcapital, both must be occupied to force them to surrender."  The 33.5
- * Second Rome switch moves the Ottoman capital to Ankara, which every capital
- * lookup (the live 30.1 check and the limited-war knockout/victory rules) must
- * follow.  Outside the GW a taken capital is a major victory or an ally
- * knockout, never a game elimination, so those paths must not call
- * `eliminatePower`.
+ * 30.1 GW surrender/elimination + 15.5/16.1.1/16.1.6 capitals: a player
+ * surrenders at stability 0 or when its capital is occupied, but AU, RU and OT
+ * need both occupied. 33.5's Second Rome switch moves the Ottoman capital to
+ * Ankara for every lookup; outside the GW a taken capital is a major victory or
+ * ally knockout, never an elimination.
  */
 import type {Ctx} from "boardgame.io";
 import type {BattleState, GreatWarState, ImperialElegyState, Power, WarState} from "./types";
@@ -77,7 +72,7 @@ const clearSpace = (G: ImperialElegyState, space: string): void => {
   G.spaces[space].occupiedBy = null;
 };
 
-/** Finish a land battle with a fixed outcome (the romeSpace.test.ts pattern). */
+/** Finish a land battle with a fixed outcome. */
 const resolveBattle = (
   G: ImperialElegyState,
   attacker: Power,
@@ -158,8 +153,7 @@ describe("30.1 capital occupation", () => {
 
   test("an enemy land unit alone occupies the capital (15.3)", () => {
     const G = gwState();
-    // The occupation marker is the usual case, but 15.3 also counts the last
-    // enemy force standing in the space.
+    // 15.3: a lone enemy force in the space also counts, not just the occupation marker.
     G.spaces.berlin.occupiedBy = null;
     placeUnit(G, "FR", "army", "berlin", 2);
 
@@ -256,7 +250,6 @@ describe("30.1 capital occupation", () => {
     const logged = G.log.filter((item) => item.key === "powerEliminated").length;
     expect(resolveCapitalSurrenders(G, makeCtx())).toEqual([]);
     expect(G.log.filter((item) => item.key === "powerEliminated")).toHaveLength(logged);
-    // An already-eliminated power is skipped even while its capital is held.
     expect(G.powers.GE.eliminated).toBe(true);
   });
 
@@ -325,12 +318,10 @@ describe("30.1 live occupation", () => {
     G.powers.AU.stability = 3;
     clearSpace(G, "vienna");
     clearSpace(G, "hungary");
-    // Hungary is the AU subcapital and already occupied, so taking Vienna
-    // eliminates AU.  GE is then the only Triple Alliance power left and no
-    // neutral can join it (31.0), so the war ends in this battle's finish.
+    // Hungary (AU's subcapital) is already occupied, so taking Vienna eliminates
+    // AU; GE is then TA's only power and no neutral can join (31.0).
     placeUnit(G, "FR", "army", "hungary", 2);
-    // The occupation marker persists when that army advances, keeping the
-    // subcapital occupied and so completing AU's 30.1 surrender.
+    // The occupation marker stays when that army advances, completing AU's 30.1 surrender.
     G.spaces.hungary.occupiedBy = "FR";
     placeUnit(G, "AU", "army", "vienna", 2);
 

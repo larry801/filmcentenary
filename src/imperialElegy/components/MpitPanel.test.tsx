@@ -1,19 +1,16 @@
 /**
- * The MPIT matrix is the control.
- *
- * It replaced two `<select>`s (target power, track) plus a "place" button with
- * one button per power/track value, so a placement is a single click on the
- * number that will change.  Jest here is the static-markup environment (no
- * jsdom), so these tests pin what Playwright and a screen reader receive: the
- * dropdowns are gone, all 18 buttons carry the full action name, and a
- * spectator gets the same numbers as read-only text.
+ * The MPIT matrix is the control: one button per power/track value replaced the
+ * two `<select>`s and the "place" button. Jest here is the static-markup
+ * environment (no jsdom), so these tests pin what Playwright and a screen reader
+ * receive — no dropdowns, 18 buttons with full action names, read-only text for
+ * spectators.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {Ctx} from "boardgame.io";
 
 // The theme module imports the stylesheet, which the node test environment
-// cannot parse; the matrix's structure is what is under test, not its paint.
+// cannot parse; the matrix's structure is under test, not its paint.
 jest.mock("./theme", () => {
   const React = require("react");
   return {
@@ -71,8 +68,7 @@ test("every power/track value is its own placement button", () => {
       expect(html).toContain(`data-testid="ie-mpit-place-${power}-${track}"`);
     }
   }
-  // The visible label stays terse (track + count); the accessible name is the
-  // full action, so 18 similar buttons are still distinguishable by voice.
+  // Labels stay terse (track + count); the accessible name is the full action.
   expect(html).toContain('aria-label="放置大国影响力（1 CP） · 德国 TE"');
   expect(html).toContain('aria-label="放置大国影响力（1 CP） · 德国 中立"');
   expect(html).toContain('title="放置大国影响力（1 CP） · 德国 TA"');

@@ -65,8 +65,7 @@ const openNavalCardWindow = () => {
   placeUnit(G, "GE", "squadron", "north-atlantic", 2);
   clearHands(G);
   G.powers.UK.hand = ["IE-A061"];
-  // Give the defender a card so the window pauses after the attacker's card;
-  // the assertions below then read the still-live battle copy.
+  // Give the defender a card so the window pauses after the attacker's; the battle copy stays live for reads.
   G.powers.GE.hand = ["IE-A066"];
   const ctx = makeCtx("1");
   const battle = beginNavalBattle(G, ctx, "UK", "london", "north-atlantic");
@@ -90,8 +89,7 @@ test("playResponseCard resolves a response card at impulse start without ending 
   expect(G.discard.filter((id) => id === "IE-A041")).toHaveLength(1);
   expect(G.resolvingCard).toBeNull();
   expect(G.impulseCard).toBeNull();
-  // Every hand is now empty, so a completed impulse would move the phase to
-  // "end"; the response card must leave the impulse open.
+  // Every hand is empty, so a completed impulse would move to "end"; a response card must leave it open.
   expect(G.phase).toBe("action");
   expect(G.activePower).toBe("GE");
 });
@@ -144,9 +142,8 @@ test("a response card that opens a pending choice keeps the impulse alive and di
   G.powers.GE.hand = ["IE-A041"];
   const ctx = makeCtx("0");
 
-  // No printed response card currently opens a decision, so give this one a
-  // card-style option in memory. This exercises the generic pending path that
-  // `flags.pendingResponse` is meant to protect.
+  // No printed response card opens a decision, so give this one a card-style option
+  // in memory to exercise the generic pending path `flags.pendingResponse` protects.
   const card = cardById("IE-A041");
   const originalOptions = card.options;
   try {
@@ -164,8 +161,7 @@ test("a response card that opens a pending choice keeps the impulse alive and di
     expect(G.flags.pendingResponse).toBeUndefined();
     expect(G.flags.pendingCard).toBeUndefined();
     expect(G.discard.filter((id) => id === "IE-A041")).toHaveLength(1);
-    // If the response flag were lost, resolving the pending would finish the
-    // impulse (all hands are empty) and advance to "end".
+    // Losing the response flag would finish the impulse (all hands empty) and advance to "end".
     expect(G.phase).toBe("action");
     expect(G.activePower).toBe("GE");
   } finally {
@@ -189,9 +185,8 @@ test("land battle combat-card window plays a card and hands the window to the de
   const resolved = G.battle;
   expect(resolved).not.toBeNull();
   expect(resolved!.attackerDrm).toBe(beforeDrm + 1);
-  // With no defender card the window resolves to the roll — unless A078/A080/
-  // A091 still owe an elite-bonus answer, which keeps the battle in the card
-  // stage and flags it with a `combatElite` decision.
+  // With no defender card the window resolves to the roll — unless A078/A080/A091 owe
+  // an elite-bonus answer, keeping the battle in the card stage with a `combatElite` decision.
   expect(resolved!.cardSide).toBe("defender");
   if (G.pending?.kind === "combatElite") {
     expect(resolved!.stage).toBe("cards");
@@ -213,8 +208,7 @@ test("naval battle combat-card window plays a naval card exactly once", () => {
 
   expect(G.powers.UK.hand).not.toContain("IE-A061");
   expect(G.discard.filter((id) => id === "IE-A061")).toHaveLength(1);
-  // Ironclads is worth +2: applied once, not once per window.  The defender's
-  // card window keeps the applied battle copy live for these reads.
+  // Ironclads is worth +2, applied once not per window; the defender's card window keeps the battle live.
   const resolved = G.battle;
   expect(resolved).not.toBeNull();
   expect(resolved!.attackerDrm).toBe(beforeDrm + 2);

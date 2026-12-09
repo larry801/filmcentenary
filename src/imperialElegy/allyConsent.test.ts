@@ -1,10 +1,7 @@
 /**
- * Rule 14.0 — player allies must consent to a call to war.
- *
- * The old `callWarAlly` joined the ally immediately.  These tests pin the
- * live consent flow: the call opens a private `warAllyConsent` decision for
- * the called ally, accepting joins exactly as before, and refusing (or
- * declining) applies the printed 14.0 penalties and blocks a second call.
+ * Rule 14.0 — a player ally must consent to a call to war: the call opens a
+ * private `warAllyConsent` decision, accepting joins, and refusing (or
+ * declining) applies 14.0's penalties and blocks a second call.
  */
 
 import {Ctx} from "boardgame.io";
@@ -103,8 +100,7 @@ describe("14.0 ally-call consent", () => {
     expect(G.discard).toContain(EVENT_CARD);
     expect(G.war!.refusedAllies ?? []).toEqual([]);
 
-    // The caller may continue the war flow: another eligible ally can be
-    // called now that the first decision has closed.
+    // A second eligible ally can be called once the first decision closes.
     G.powers.FR.alliance = "taCommitted";
     G.powers.FR.hand = [EVENT_CARD];
     expect(callWarAlly(G, makeCtx("0"), "FR")).toBeUndefined();
@@ -178,14 +174,12 @@ describe("14.0 ally-call consent", () => {
     expect(declinePending(G, makeCtx(seat("GE")))).toBe(INVALID_MOVE);
     expect(G.pending?.kind).toBe("warAllyConsent");
 
-    // A second call while the first is unanswered is rejected.
     G.powers.FR.alliance = "taCommitted";
     G.powers.FR.hand = [EVENT_CARD];
     expect(callWarAlly(G, makeCtx("0"), "FR")).toBe(INVALID_MOVE);
     expect(G.pending?.power).toBe("RU");
 
-    // The ally then accepts and the war flow continues.
-    expect(resolvePending(G, makeCtx(seat("RU")), "accept")).toBeUndefined();
+        expect(resolvePending(G, makeCtx(seat("RU")), "accept")).toBeUndefined();
     expect(G.pending).toBeNull();
     expect(G.war!.attackerAllies).toEqual(["RU"]);
   });
@@ -221,8 +215,7 @@ describe("14.0 ally-call consent", () => {
     expect(cardId).toBe(EVENT_CARD);
     expect(callWarAlly(G, makeCtx("0"), "RU")).toBeUndefined();
 
-    // The ally loses the card before answering; the join must be rejected and
-    // must not silently spend a different card.
+    // The ally loses the card before answering: the join is rejected, not re-funded.
     G.powers.RU.hand = [];
     expect(resolvePending(G, makeCtx(seat("RU")), "accept")).toBe(INVALID_MOVE);
     expect(G.war!.attackerAllies).toEqual([]);

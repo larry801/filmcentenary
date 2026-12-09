@@ -1,9 +1,6 @@
 /**
- * 34.1 — bot National Goals.
- *
- *   "Bots do not draw NGs when player's draw NGs, instead bots draw all their
- *   NGs at the end of the game (if there has been no GW) or the start of the
- *   GW. … Easy: 3 NGs, Normal: 4 NGs, Hard: 5 NGs."
+ * 34.1 — bots draw all their NGs at the end of the game (no GW) or the start of
+ * the GW, never with the players: Easy 3, Normal 4, Hard 5.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -73,7 +70,6 @@ test("difficulty sets the bot NG count at the GW/end-of-game checkpoint", () => 
     expect(botGoalCount(G)).toBe(count);
     drawBotGoals(G, makeCtx());
     for (const bot of BOTS) expect(G.powers[bot].goals).toHaveLength(count);
-    // The human is untouched by the bot draw.
     expect(G.powers.AU.goals).toHaveLength(0);
   }
 });
@@ -98,8 +94,7 @@ test("the end of a no-GW scenario deals the bots their NGs before scoring", () =
   finishScenario(G, makeCtx());
   expect(G.result).not.toBeNull();
   for (const bot of BOTS) {
-    // The 5 goals were dealt for the end-of-game score, then scored.
-    expect(G.log.some((entry) => entry.key === "botGoalsDrawn" && entry.power === bot)).toBe(true);
+        expect(G.log.some((entry) => entry.key === "botGoalsDrawn" && entry.power === bot)).toBe(true);
     expect(G.result?.breakdown?.[bot]?.goals.length).toBe(5);
   }
 });
@@ -112,8 +107,7 @@ test("25.5 tops every player up to 3 NGs at the outbreak", () => {
   for (const power of POWERS) expect(G.powers[power].goals).toHaveLength(1);
   outbreakGreatWar(G, makeCtx(4), "GE", "IE-A001");
   for (const power of POWERS) {
-    // The goal that was kept is either still held or replaced by the top-up;
-    // either way the outbreak scores the printed three.
+    // The kept goal is redrawn or topped up; the outbreak still scores the printed three.
     expect(G.powers[power].outbreakGoalScores ?? []).toHaveLength(3);
   }
   expect(G.log.some((entry) => entry.key === "outbreakGoalTopUp")).toBe(true);

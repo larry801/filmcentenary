@@ -1,11 +1,7 @@
 /**
- * Ctrl/⌘+Z undoes the last local action.
- *
- * The local shells offer a one-step undo; this is its keyboard twin, next to
- * the dock's "撤回" button.  The predicate is pure so the key matrix (modifier
- * combinations, a form control, an IME composition, an event another surface
- * already handled) is testable in the Node environment, where no DOM keyboard
- * event exists — the same shape as `referenceShortcut.ts`.
+ * Ctrl/⌘+Z undoes the last local action — the keyboard twin of the dock's
+ * "撤回" button.  The predicate is pure so the key matrix is testable without a
+ * DOM, the same shape as `referenceShortcut.ts`.
  */
 
 /** The subset of `KeyboardEvent` the shortcut reads. */
@@ -33,12 +29,11 @@ export const isFormControlTarget = (target: EventTarget | null | undefined): boo
 };
 
 /**
- * A bare Cmd+Z (macOS) or Ctrl+Z (elsewhere) that the board should act on.
+ * A bare Cmd+Z (macOS) or Ctrl+Z (elsewhere) the board should act on.
  *
- * Shift+Ctrl+Z is the common *redo* binding and Alt is a window-manager chord,
- * so both are left alone.  A composition (keyCode 229 is the historical
- * sentinel some browsers still send) and any event another surface already
- * handled are ignored, exactly like `?`.
+ * Shift+Ctrl+Z is the common redo binding and Alt a window-manager chord, so
+ * both are left alone, as are IME composition (keyCode 229) and events another
+ * surface already handled, exactly like `?`.
  */
 export const isUndoShortcut = (
   event: UndoKeyEvent,

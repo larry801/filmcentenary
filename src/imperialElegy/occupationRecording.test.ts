@@ -1,14 +1,10 @@
 /**
- * 15.3 "Occupied vs Controlled" — general occupation recording.
+ * 15.3 "Occupied vs Controlled": "In wartime, the last player to solely be in a
+ * space occupies it."  Every live move path funnels through `recordOccupation`,
+ * which writes only `SpaceState.occupiedBy`, never the formal control marker.
  *
- * "In wartime, the last player to solely be in a space occupies it.  Use
- * control markers to identify which spaces are occupied."  The live move paths
- * funnel through `recordOccupation`, which writes only the occupation marker
- * (`SpaceState.occupiedBy`) and never overwrites the formal control marker.
- *
- * These tests pin the helper and the live integrations that previously only
- * recorded occupation on a free march / combat advance: GW march and rail,
- * wartime redeploy, naval transport, amphibious landing, and retreat.
+ * Covers GW march and rail, wartime redeploy, naval transport, amphibious landing
+ * and retreat — paths that once recorded occupation only on a free march.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -118,10 +114,6 @@ const gwFixture = (): ImperialElegyState => {
   return G;
 };
 
-// ---------------------------------------------------------------------------
-// The pure 15.3 helper
-// ---------------------------------------------------------------------------
-
 describe("15.3 recordOccupation", () => {
   test("records the sole player's marker but never touches a foreign control marker", () => {
     const G = fresh();
@@ -134,8 +126,7 @@ describe("15.3 recordOccupation", () => {
 
     expect(change).toMatchObject({before: null, after: "FR", changed: true, cleared: false});
     expect(G.spaces.westphalia.occupiedBy).toBe("FR");
-    // 15.3: the capture is occupation, not formal control (30.1 keeps control
-    // with the defender until the end of the war).
+    // 15.3: capture is occupation, not control (30.1 keeps control with the defender).
     expect(G.spaces.westphalia.control).toBe("GE");
   });
 
@@ -216,8 +207,8 @@ describe("15.3 recordOccupation", () => {
     resetSpace(G, "westphalia");
     G.spaces.westphalia.occupiedBy = "FR";
 
-    // 15.3: "An occupied space does not need to contain a land unit to remain
-    // occupied."  Repeated reconciliation keeps the marker.
+    // 15.3: "An occupied space does not need to contain a land unit"; repeated
+    // reconciliation keeps the marker.
     expect(recordOccupation(G, "westphalia").changed).toBe(false);
     expect(G.spaces.westphalia.occupiedBy).toBe("FR");
     expect(recordOccupation(G, "westphalia").changed).toBe(false);
@@ -232,17 +223,12 @@ describe("15.3 recordOccupation", () => {
     G.spaces.westphalia.occupiedBy = "FR";
     placeUnit(G, "GE", "army", "westphalia", 2);
 
-    // The controller marched back in: "until another player ... controls the
-    // space" ends the FR occupation and no redundant marker is kept.
+    // The controller marched back in, which ends the FR occupation.
     const change = recordOccupation(G, "westphalia");
     expect(change).toMatchObject({before: "FR", after: null, changed: true, cleared: true});
     expect(G.spaces.westphalia.occupiedBy).toBeNull();
   });
 });
-
-// ---------------------------------------------------------------------------
-// GW march / rail
-// ---------------------------------------------------------------------------
 
 describe("15.3 live GW march and rail", () => {
   test("a free march into a formerly controlled space occupies it, and the marker persists after leaving", () => {
@@ -253,8 +239,7 @@ describe("15.3 live GW march and rail", () => {
     G.spaces["alsace-lorraine"].control = "FR";
     G.spaces.westphalia.control = "GE";
     G.spaces.hanover.control = "FR";
-    // 30.1: GE is eliminated, so its formal control remains as former territory
-    // that FR may march into (and occupy under 15.3).
+    // 30.1: GE is eliminated, so its formal control remains as former territory.
     G.powers.GE.eliminated = true;
     G.gw!.belligerents = ["FR"];
     G.gw!.ta = [];
@@ -278,10 +263,8 @@ describe("15.3 live GW march and rail", () => {
     });
     expect(onward.ok).toBe(true);
     expect(G.units[army].space).toBe("hanover");
-    // 15.3 persistence: the vacated origin remains occupied until another
-    // player occupies or controls it.
+    // 15.3 persistence: the vacated origin stays occupied.
     expect(G.spaces.westphalia.occupiedBy).toBe("FR");
-    // The destination is FR-controlled, so no redundant occupation marker.
     expect(G.spaces.hanover.occupiedBy).toBeNull();
   });
 
@@ -307,10 +290,6 @@ describe("15.3 live GW march and rail", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Wartime redeploy / naval transport / amphibious landing
-// ---------------------------------------------------------------------------
-
 describe("15.3 live wartime moves", () => {
   test("a wartime redeploy occupies an influence-only destination and keeps the origin marker", () => {
     const G = fresh();
@@ -324,9 +303,7 @@ describe("15.3 live wartime moves", () => {
     G.spaces.berlin.control = "GE";
     G.spaces.westphalia.control = null;
     G.spaces.westphalia.influence = "GE";
-    // 15.2.4: a wartime land move is a march (Berlin → Hanover → Westphalia are
-    // clear connections), not the peacetime 12.15 redeploy.  Hanover is a
-    // friendly minor here so the two-space march is legal.
+    // 15.2.4: a wartime land move is a march, not the peacetime 12.15 redeploy.
     G.spaces.hanover.control = "Hanover";
     G.spaces.hanover.ally = "GE";
     const army = placeUnit(G, "GE", "army", "berlin", 2).id;
@@ -336,7 +313,6 @@ describe("15.3 live wartime moves", () => {
     expect(G.spaces.westphalia.control).toBeNull();
 
     expect(redeploy(G, makeCtx([], seat("GE")), army, "berlin")).toBeUndefined();
-    // 15.3 persistence: Westphalia stays occupied by GE after the army leaves.
     expect(G.spaces.westphalia.occupiedBy).toBe("GE");
   });
 
@@ -389,9 +365,7 @@ describe("15.3 live wartime moves", () => {
     for (const space of relevant) resetSpace(G, space);
     G.spaces.berlin.control = "GE";
     G.spaces.saxony.control = "FR";
-    // Exactly two divergent contingents: the FR army may retreat to Bavaria
-    // or Bohemia (both FR-allied); the UK army only to Hanover (UK-allied
-    // minor).  The split decision therefore opens.
+    // Two divergent contingents (FR to Bavaria/Bohemia, UK only to Hanover).
     for (const space of neighboursOf("saxony")) {
       if (space === "bavaria" || space === "bohemia" || space === "hanover") continue;
       G.spaces[space].control = "GE";
@@ -424,23 +398,16 @@ describe("15.3 live wartime moves", () => {
     expect(G.pending?.options.map((entry) => entry.id)).toContain(option);
     expect(resolvePending(G, makeCtx([], seat("FR")), option)).toBeUndefined();
 
-    // 15.3/18.7 (round-5 audit): every legal retreat destination is a
-    // controlled or allied space, so the retreat records no occupation marker
-    // — an army standing in its own side's space is not an occupant.
+    // 15.3/18.7: every retreat destination is controlled or allied, so no marker —
+    // an army in its own side's space is no occupant.
     expect(G.units[fr].space).toBe("bavaria");
     expect(G.spaces.bavaria.occupiedBy).toBeNull();
     expect(G.spaces.bavaria.control).toBe("Bavaria");
-    // The UK army lands in its UK-allied minor space.
     expect(G.units[uk].space).toBe("hanover");
     expect(G.spaces.hanover.occupiedBy).toBeNull();
-    // The combat advance into Saxony still records the attacker (unchanged).
     expect(G.spaces.saxony.occupiedBy).toBe("GE");
   });
 });
-
-// ---------------------------------------------------------------------------
-// Rejections leave occupation untouched
-// ---------------------------------------------------------------------------
 
 test("a rejected move never records occupation", () => {
   const G = gwFixture();
@@ -461,10 +428,6 @@ test("a rejected move never records occupation", () => {
   expect(G.spaces.westphalia.occupiedBy).toBeNull();
   expect(redeploy(G, makeCtx([], "0"), army, "westphalia")).toBe(INVALID_MOVE);
 });
-
-// ---------------------------------------------------------------------------
-// Direct event control writes supersede a stale 15.3 occupation marker
-// ---------------------------------------------------------------------------
 
 describe("event control writes clear a stale occupation marker", () => {
   test("a controlSpace event retires the previous occupier", () => {

@@ -9,17 +9,10 @@ import type {ImperialElegyState} from "./types";
 const stateIdOf = (c: {getState: () => any}) => Number(c.getState()?._stateID ?? -1);
 
 /**
- * Wait until the embedded boardgame.io master has applied the move.
- *
- * The six `Client`s share one `Local` master whose `onUpdate` chain is
- * promise-based, so an action only becomes visible to the other seats once the
- * master settles.  The previous version slept a fixed 30 ms after each of the
- * campaign's ~370 steps, which dominated this test's runtime; this waits on the
- * observable outcome (a new `_stateID`) instead, so it costs a few ticks and
- * scales with real engine work only.
- *
- * The bounded wait means a *rejected* move does not hang the run: the caller's
- * own assertion or the step limit reports it.
+ * Wait until the embedded boardgame.io master has applied the move: the six
+ * clients share one promise-chained Local master, so an action becomes visible
+ * once `_stateID` changes. The bounded wait means a rejected move surfaces
+ * through the caller's assertion rather than hanging the run.
  */
 const settle = async (client: {getState: () => any}, before: number) => {
   for (let tick = 0; tick < 500; tick += 1) {
@@ -30,14 +23,9 @@ const settle = async (client: {getState: () => any}, before: number) => {
 
 jest.setTimeout(120000);
 test("campaign auto-play reaches a result", async () => {
-  // boardgame.io seeds its RNG from the match when the game definition has no
-  // seed, so an unseeded run shuffles differently every time.  A ~4% of those
-  // shuffles takes the campaign into the Great War at the turn-7 crisis, which
-  // is a legal and decisive ending; pinning the seed keeps this long auto-play
-  // reproducible so a failure means a real regression rather than a new shuffle.
-  // The RNG stream changed when the NG draws started shuffling and the 25.2.2
-  // alliance roll became a real die, so the arm was re-pinned to a seed whose
-  // campaign still reaches a result inside the step budget.
+  // boardgame.io seeds its RNG per match, so an unseeded run shuffles differently
+  // each time. Pinning the seed keeps this long auto-play reproducible; a failure
+  // then means a real regression rather than a new shuffle.
   const game = {...ImperialElegyGameDef, seed: "campaign-autoplay-3"};
   const cs = ["0","1","2","3","4","5"].map(playerID => Client({game, numPlayers: 6, multiplayer: Local(), playerID, debug: false}));
   cs.forEach(c => c.start());
@@ -59,10 +47,9 @@ test("campaign auto-play reaches a result", async () => {
     const seatState = (p: string) => cs[POWERS.indexOf(p as any)].getState()!.G as ImperialElegyState;
     if (G.result) { break; }
     if (G.phase !== lastPhase) { phases.push(`${G.turn}:${G.phase}`); lastPhase = G.phase; }
-    // Every phase can suspend on a pending decision (the GW draft's second
-    // space, colonial transfers, neutral entry, ...).  Answer it before the
-    // phase-specific action, otherwise the loop sends an action the engine
-    // rejects and never reaches a result.
+    // Any phase can suspend on a pending decision (GW draft second space,
+    // colonial transfer, neutral entry, ...); answer it before the phase action
+    // or the move is refused and the loop never reaches a result.
     if (G.pending) {
       const p = G.pending.power; const i = POWERS.indexOf(p); const own = seatState(p);
       const opt = own.pending?.options[0];
@@ -76,8 +63,7 @@ test("campaign auto-play reaches a result", async () => {
       continue;
     }
     if (G.phase === "diplomacy") {
-      // 9.1: close every seat's negotiation segment first; the home-card step
-      // waits for the whole table, so this loop walks all six before choosing.
+      // 9.1: close every seat's negotiation segment first; the home-card step waits for the whole table.
       const negotiating = POWERS.find((x) => seatState(x).powers[x].flags.negotiationDone !== true);
       if (negotiating !== undefined) {
         await act(() => cs[POWERS.indexOf(negotiating)].moves.finishNegotiation());
@@ -119,9 +105,8 @@ test("campaign auto-play reaches a result", async () => {
       await act(() => cs[i].moves.passWarMove()); continue;
     }
     if (G.phase === "gwManeuver") {
-      // The pinned seed now takes the turn-7 crisis into the GW; drive the
-      // maneuver step with the Rule 34 bot so the auto-play reaches a result
-      // instead of throwing on a phase it never used to visit.
+      // The pinned seed takes the turn-7 crisis into the GW; the Rule 34 bot drives
+      // the maneuver step so the auto-play still reaches a result.
       const p = G.activePower;
       const i = POWERS.indexOf(p);
       const own = seatState(p);
@@ -135,9 +120,8 @@ test("campaign auto-play reaches a result", async () => {
     if (G.phase === "gwPlanning") { await act(() => cs[0].moves.endGwPlanningMove()); continue; }
     if (G.phase === "gwImpulse") {
       const p = G.activePower; const i = POWERS.indexOf(p); const own = seatState(p);
-      // 27.3: Exhaustion (GW-10) forbids passing, and it is the turn's GW card
-      // rather than a hand card.  Without this the campaign driver re-sends a
-      // refused `gwPass` for the rest of the step budget and never ends.
+      // 27.3: Exhaustion (GW-10) forbids passing and is the turn's GW card, not a
+      // hand card; without this the loop re-sends a refused `gwPass` forever.
       const gwCard = own.powers[p].gwCard;
       if (gwCard && passRestriction(own, p, [gwCard]).forced) {
         await act(() => cs[i].moves.playGwCardMove("cp")); continue;
@@ -149,11 +133,9 @@ test("campaign auto-play reaches a result", async () => {
   }
   const G = cs[0].getState()!.G as ImperialElegyState;
   if (G.result === null) throw new Error(`campaign did not end after ${phases.length} phases: ${phases.join(" ")}`);
-  // The auto-play path now takes the printed decisions added in rounds 1-2
-  // (crisis, consent, auctions, end-phase choices), so the campaign may end at
-  // turn 7, with a Great War alliance victory, or on the Great War turn limit
-  // when a turn-7 crisis starts the war.  The invariant is that it reaches a
-  // decisive, non-empty result.
+  // The printed decisions added in rounds 1-2 (crisis, consent, auctions,
+  // end-phase choices) mean a campaign may end at turn 7, with a GW alliance
+  // victory, or on the GW turn limit; any decisive, non-empty result is fine.
   const reason = G.result.reason;
   const expected = ["endOfTurn7", "greatWar:te", "greatWar:ta", "gwTurnLimit:neutralVp", "gwTurnLimit:stability"];
   if (!expected.includes(reason) && !reason.startsWith("autoVictory:")) {

@@ -3,20 +3,12 @@ import type {ScenarioDef} from "./types";
 /**
  * Historical Great War (GW Tutorial) — `IE_playbook.pdf` p. 7.
  *
- * "Start this scenario with the Maneuver Step of GW turn 0.  The setup takes
- * into account the Outbreak Step of the GW, including the National Will Step and
- * the UK Rapid Deployment national characteristic."
- *
- * This is therefore not a pre-war scenario with a Great War bolted on: when play
- * begins the war is already running, the Outbreak and National Will steps are
- * already resolved and the printed wartime initiative order is standing.  The
- * data below is transcribed display by display, in printed order, and every
- * printed unit/fort/control marker is expressed concretely.
- *
- * Unlike the campaign, this page prints no key totals: the six powers' starting
- * `territorialKeys`/`colonialKeys` are derived from the board by
- * `engine/rules.ts#recomputeTracks`, so they are deliberately omitted here
- * instead of being written as numbers the page does not show.
+ * Play starts at the Maneuver Step of GW turn 0, with the Outbreak and National
+ * Will steps already resolved, so the war is running and the printed wartime
+ * initiative order stands.  Data is transcribed display by display in printed
+ * order, every unit/fort/control marker concretely.  The page prints no key
+ * totals: `territorialKeys`/`colonialKeys` come from
+ * `engine/rules.ts#recomputeTracks` and are deliberately omitted.
  */
 export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
   id: "gwTutorial",
@@ -29,9 +21,8 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
   // Rule 25.7 steps the WTT back down once the war has begun.
   wtt: 4,
   powers: {
-    // GE: Stability 6, Industry 7, Manpower 5.  Germany is unified in 1914: the
-    // printed 4 dreadnoughts (+ 3 more) exceed the 2/2 pre-unification naval
-    // limit of rule 4.2, so the setup only makes sense with GE.unified.
+    // GE: Stability 6, Industry 7, Manpower 5.  Unified in 1914: 4 dreadnoughts
+    // (+3 more) exceed rule 4.2's 2/2 pre-unification naval limit.
     GE: {
       stability: 6,
       manpower: 5,
@@ -40,8 +31,7 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
       alliance: "taCommitted",
     },
     // UK: Stability 6, Industry 5, Brit. Manpower 3, Col. Manpower 3.  "Indian
-    // Stability marker on its stable side" is the `createEmptyPowerState`
-    // default (`indiaStable: true`).
+    // Stability marker stable" is `createEmptyPowerState`'s default.
     UK: {
       stability: 6,
       manpower: 3,
@@ -80,8 +70,7 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
     {owner: "GE", kind: "eliteCorps", space: "westphalia", steps: 1},
     {owner: "GE", kind: "eliteCorps", space: "westphalia", steps: 1},
     // "Hanover: 3 dreadnoughts, 1 squadron".  Hanover is a land key with no
-    // printed port on this map, but the page places the German fleet there, so
-    // the naval units are transcribed exactly as printed (see notes).
+    // printed port, but the page places the fleet there (see notes).
     {owner: "GE", kind: "dreadnought", space: "hanover", steps: 2},
     {owner: "GE", kind: "dreadnought", space: "hanover", steps: 2},
     {owner: "GE", kind: "dreadnought", space: "hanover", steps: 2},
@@ -118,10 +107,8 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
     {owner: "UK", kind: "squadron", space: "north-atlantic", steps: 2},
     // "Picardy: 1 army"
     {owner: "UK", kind: "army", space: "picardy", steps: 2},
-    // "Mediterranean: 1 dreadnought, 1 squadron" — the print names the sea, not
-    // one of the two Mediterranean boxes; the map has no space called
-    // "Mediterranean", so the Western Mediterranean Box (Malta's box, where the
-    // campaign setup puts the UK squadron) is used.  See notes.
+    // "Mediterranean: 1 dreadnought, 1 squadron" — the print names no box, so
+    // the Western Mediterranean Box (Malta's, the campaign's UK squadron) is used.
     {owner: "UK", kind: "dreadnought", space: "western-mediterranean", steps: 2},
     {owner: "UK", kind: "squadron", space: "western-mediterranean", steps: 2},
     // "Singapore: 1 squadron"
@@ -226,8 +213,8 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
     {owner: "OT", kind: "reserveArmy", space: null, steps: 2, special: "arab"},
 
     // ------------------------------------------------------------------- Italy
-    // Italy is a non-player power here (unified, neutral box): its counters use
-    // owner "IT" / kind "italianArmy", exactly as the 1870 and 1880 setups do.
+    // Italy is a non-player power here (unified, neutral): owner "IT" / kind
+    // "italianArmy", as in the 1870 and 1880 setups.
     // "Tuscany: 1 army", "Piedmont: 1 army", "Lombardy: 1 army"
     {owner: "IT", kind: "italianArmy", space: "tuscany", steps: 2},
     {owner: "IT", kind: "italianArmy", space: "piedmont", steps: 2},
@@ -242,8 +229,7 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
 
     // ------------------------------------------------------------- Minor powers
     // "Belgium: 1 army, control marker in Congo" — the army belongs to the
-    // "Belgium:" bullet, so it stands in Belgium; only the control marker is
-    // printed for the Congo.
+    // Belgium bullet; only the control marker is printed for the Congo.
     {owner: "Belgium", kind: "minorArmy", space: "belgium", steps: 2},
     // "Netherlands: 1 army"
     {owner: "Netherlands", kind: "minorArmy", space: "netherlands", steps: 2},
@@ -291,28 +277,21 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
     // "Belgium: diplomacy marker" (printed on the UK display).
     {power: "UK", space: "belgium"},
   ],
-  // The page prints no influence or pacification markers for this setup:
-  // "West Congo"/"West Africa: 1 EF, French control" are control markers, not
-  // the campaign's influence marker in West Africa.
+  // No influence or pacification markers: "West Congo"/"West Africa: 1 EF,
+  // French control" are control markers, not the campaign's influence marker.
   influence: [],
   pacification: [],
   controlOverrides: [
     // ------------------------------------------------------------- Germany
     // "Other control markers: All German home spaces, Caroline Islands, New
-    // Guinea".  The five German home keys are already GE on the map, but the
-    // German unification spaces (Hanover, Saxony, Bavaria) and
-    // Schleswig-Holstein print as minors/Danish by default and are German in
-    // 1914 — the page's own "All German home spaces" plus the German units it
-    // prints in Hanover and Schleswig-Holstein require them.
+    // Guinea".  The home keys are already GE, but the unification spaces and
+    // Schleswig-Holstein default to minors/Danish and must be German in 1914.
     {space: "hanover", control: "GE"},
     {space: "saxony", control: "GE"},
     {space: "bavaria", control: "GE"},
     {space: "schleswig-holstein", control: "GE"},
-    // "Alsace Lorraine: 1 army, level 2 fort" — the German-held province in
-    // 1914.  The FR list names only Champagne, Burgundy, Paris, Provence,
-    // Algeria, West Congo and West Africa, and prints no Alsace-Lorraine
-    // marker, so the space carries the German control marker (it is a FR home
-    // space on the map, which is why the override is required).
+    // "Alsace Lorraine: 1 army, level 2 fort" — German-held in 1914; FR's list
+    // omits it, so it carries the GE marker though it is a FR home space.
     {space: "alsace-lorraine", control: "GE"},
     {space: "caroline-islands", control: "GE"},
     {space: "new-guinea", control: "GE"},
@@ -323,9 +302,8 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
     {space: "southwest-africa", control: "GE"},
 
     // --------------------------------------------------------------- Britain
-    // "Other control markers: Cyprus, Fiji, Balochistan, Oman, Aden, Kuwait,
-    // Great Sand Sea, Sinai, Shanghai, Shandong Peninsula".  Fiji has no space
-    // on this map (see notes), so the remaining nine are transcribed.
+    // "Other control markers: Cyprus, Fiji, …".  Fiji has no space on this map
+    // (see notes), so the remaining nine are transcribed.
     {space: "cyprus", control: "UK"},
     {space: "balochistan", control: "UK"},
     {space: "oman", control: "UK"},
@@ -365,8 +343,7 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
 
     // ----------------------------------------------------------------- Italy
     // "Control markers: all Italian home spaces, Tripoli, Benghazi, Somalia".
-    // The Italian home spaces on this map are the five unification spaces, whose
-    // defaults are the four Italian minors plus AU (Lombardy).
+    // The home spaces are the five unification spaces (four minors + AU Lombardy).
     {space: "piedmont", control: "IT"},
     {space: "lombardy", control: "IT"},
     {space: "tuscany", control: "IT"},
@@ -377,23 +354,20 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
     {space: "somalia", control: "IT"},
 
     // ---------------------------------------------------------- Minor powers
-    // "Minor Powers: Belgium: 1 army, control marker in Congo"; "Macedonia:
-    // Greek control, 1 reduced Greek army"; "Japan: … control marker in Korea".
-    // Serbia and Bulgaria are printed as minor powers with their own armies, so
-    // they take their own control markers back from the map's Ottoman defaults.
-    // (Romania's map default is already Romanian, so it needs no override.)
+    // "Belgium: … control marker in Congo"; "Macedonia: Greek control"; "Japan:
+    // … control marker in Korea".  Serbia/Bulgaria take their own markers back
+    // from the map's OT defaults; Romania's default is already Romanian.
     {space: "central-congo", control: "Belgium"},
     {space: "macedonia", control: "Greece"},
     {space: "korea", control: "Japan"},
     {space: "serbia", control: "Serbia"},
     {space: "bulgaria", control: "Bulgaria"},
   ],
-  // Power Projection is not printed for this scenario; the engine derives it
-  // from port control and naval units (`recomputeTracks`).
+  // Power Projection is not printed; the engine derives it (`recomputeTracks`).
   powerProjection: {GE: 0, UK: 0, FR: 0, AU: 0, RU: 0, OT: 0},
   removedCards: [],
-  // "The Great War has no End Phase Build Box step" (24.1 replaces the campaign
-  // end phase), so the 20.3 roster is empty.
+  // "The Great War has no End Phase Build Box step": 24.1 replaces the phase,
+  // so the 20.3 roster is empty.
   buildBox: [],
   // "In Effect: Suez Canal, Kiel Canal."
   suezComplete: true,

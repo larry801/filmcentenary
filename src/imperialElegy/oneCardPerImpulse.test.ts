@@ -1,16 +1,13 @@
 /**
- * 12.0 — **one card per impulse**.
- *
- * An impulse starts with exactly one card play: either the card is spent for CP
- * or it is played as its event (a mandatory event resolves first, then grants
- * its printed CP).  The impulse may then spend that CP; it may *not* open a
- * second card in the same impulse, whether the first was spent for CP or as an
- * event.
+ * 12.0 — **one card per impulse**. An impulse starts with exactly one card play:
+ * either the card is spent for CP or played as its event (a mandatory event
+ * resolves first, then grants its printed CP). The impulse may then spend that
+ * CP; it may *not* open a second card in the same impulse.
  *
  * The bug this pins: `playCard` only refused a second card while CP were still
- * banked (`G.cpRemaining > 0`).  Spending the last CP — including the 2 CP a
- * mandatory event grants — left the counter at 0, so the seat could play a
- * second card in the same impulse and effectively take two impulses in one.
+ * banked (`G.cpRemaining > 0`). Spending the last CP — including the 2 CP a
+ * mandatory event grants — left the counter at 0, so the seat effectively took
+ * two impulses in one.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -71,14 +68,12 @@ describe("12.0 one card opens an impulse", () => {
     G.powers.GE.hand = [MANDATORY_CARD, ORDINARY_CARD];
 
     expect(playCard(G, makeCtx("0"), MANDATORY_CARD, "event")).toBeUndefined();
-    // The printed event resolved first and granted its 2 CP.
     expect(G.wtt).toBe(2);
     expect(G.cpRemaining).toBe(2);
     while (G.cpRemaining > 0) expect(placeMpit(G, makeCtx("0"), "UK", "te")).toBeUndefined();
 
     expect(playCard(G, makeCtx("0"), ORDINARY_CARD, "cp")).toBe(INVALID_MOVE);
     expect(playCard(G, makeCtx("0"), ORDINARY_CARD, "event")).toBe(INVALID_MOVE);
-    // No boardgame.io undo either: the refused play did not touch the hand.
     expect(G.powers.GE.hand).toEqual([ORDINARY_CARD]);
   });
 
@@ -118,12 +113,11 @@ describe("12.0 one card opens an impulse", () => {
 });
 
 describe("12.0 the industry slot and the CP chain are the impulse's card too", () => {
-  // The report: "帝国挽歌 事件俾斯麦之后不应该还能在同一行动轮打出其他牌".  Bismarck's
-  // event keeps the impulse open so the seat can declare the war the card
-  // grants; the tray stayed live and offered the *other* cards in hand as the
-  // industry card (12.13) or a CP-chain card (12.14).  Both are "1 Card" — the
-  // impulse's own card play — so a used impulse must refuse them, and refusing
-  // them keeps the open declaration instead of losing it to `finishImpulse`.
+  // Bismarck's event keeps the impulse open so the seat can declare the war the
+  // card grants; the tray stayed live and offered the *other* cards in hand as
+  // the industry card (12.13) or a CP-chain card (12.14). Both are "1 Card" —
+  // the impulse's own card play — so a used impulse must refuse them, and
+  // refusing them keeps the open declaration instead of losing it to `finishImpulse`.
   const input = (G: ImperialElegyState, cardId: string, industryCard: string | null, cpChainLength: number): CardAvailabilityInput => ({
     G, power: "GE", cardId, phase: "action", isActive: true, isBelligerent: false,
     war: null, canActionCard: true, saveList: [], forcedCardIds: [], industryCard,
@@ -158,7 +152,6 @@ describe("12.0 the industry slot and the CP chain are the impulse's card too", (
 
     expect(industrialize(G, makeCtx("0"), ORDINARY_CARD)).toBe(INVALID_MOVE);
     expect(cpChain(G, makeCtx("0"), ORDINARY_CARD)).toBe(INVALID_MOVE);
-    // Nothing moved and the impulse still belongs to GE with its declaration.
     expect(G.powers.GE.hand).toEqual([ORDINARY_CARD]);
     expect(G.powers.GE.industryCard).toBeNull();
     expect(G.powers.GE.cpChain).toEqual([]);

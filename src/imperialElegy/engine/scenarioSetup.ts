@@ -1,20 +1,4 @@
-/**
- * Scenario setup steps that a player decides *after* the boards are set up.
- *
- * `IE_playbook.pdf` prints two such steps before the first Prep Phase:
- *
- *  - **1870, The Franco-Prussian War** (p. 4): "Prior to the Prep Phase of turn
- *    3, the FR player may decide to concede defeat and skip the Franco-Prussian
- *    War.  If they decide this, adjust the setup as follows: …" — six numbered
- *    adjustments, applied here in printed order.
- *  - the National Goal deck edits both four-turn scenarios print for AU
- *    ("adds the 'Precarious Position' NG … may remove either 'Contain Italy' or
- *    'Contain Prussia'").
- *
- * The Franco-Prussian War step is a decision, so it is a `PendingDecision`
- * answered by the FR seat from the prep phase; the NG deck edits are printed
- * setup data and run during `setupImperialElegy`.
- */
+/** Scenario setup steps decided after the boards are set: the 1870 FR concession of the Franco-Prussian War (playbook p. 4, six steps) as a FR `PendingDecision`, and the AU National Goal deck edits, run during setup. */
 
 import {Ctx} from "boardgame.io";
 import {ImperialElegyState, Power, POWERS, SpaceId, Unit} from "../types";
@@ -41,24 +25,15 @@ export const applyGoalDeckEdits = (G: ImperialElegyState, def: ScenarioDef, ctx:
       }
     }
     if (edit.removeOneOf !== undefined && edit.removeOneOf.length > 0) {
-      // "they may remove either A or B": the choice belongs to the power, so
-      // the deck is left holding both until the power answers.  Recorded as a
-      // setup choice below.
+      // "they may remove either A or B": the choice belongs to the power, so the
+      // deck keeps both until it answers; recorded as a setup choice below.
       G.flags[`goalChoice:${edit.power}`] = edit.removeOneOf.join(",");
     }
     p.goalDeck = shuffle(ctx, p.goalDeck);
   }
 };
 
-/**
- * Resolve the printed "may remove either A or B" deck edit.
- *
- * The playbook gives the power the choice, so it is a pending decision offered
- * during the preparation of the first turn.  `choice` is the goal the power
- * removes from its NG deck; the printed "may" also allows keeping both, passed
- * as the literal `keep`.  Only a candidate that is actually still in the deck
- * can be removed — the opening draw may already have taken one into the hand.
- */
+/** Resolve the "may remove either A or B" edit during turn 1 prep; `keep` retains both, and only a candidate still in the deck can go. */
 export const resolveGoalChoice = (
   G: ImperialElegyState,
   power: Power,
@@ -85,13 +60,7 @@ export const resolveGoalChoice = (
   return true;
 };
 
-/**
- * Resolve the scenario's opening "draw N NGs, keep one, return the rest".
- *
- * 2.4 / 20.11: "players will shuffle their NG deck, draw three NG cards, keep
- * one card, and return the other two to their NG deck."  The unkept cards are
- * pushed back instead of being dropped, so the NG deck keeps its printed size.
- */
+/** Resolve "draw N NGs, keep one, return the rest" (2.4 / 20.11); unkept cards go back so the deck keeps its printed size. */
 export const resolveStartingGoal = (
   G: ImperialElegyState,
   power: Power,
@@ -119,16 +88,9 @@ export const pendingGoalChoice = (G: ImperialElegyState): {power: Power; candida
     return candidates.length > 0 ? [{power, candidates}] : [];
   });
 
-// ---------------------------------------------------------------------------
-// 1870 — The Franco-Prussian War
-// ---------------------------------------------------------------------------
+// --- 1870 — The Franco-Prussian War ---
 
-/**
- * The six printed adjustments, as data.
- *
- * Each entry is one numbered step of the playbook's list; keeping them separate
- * makes the implementation auditable line by line against the page.
- */
+/** The six printed adjustments as data, one per numbered step, auditable against the page. */
 export interface FrancoPrussianAdjustment {
   /** The numbered printed step (1-6). */
   step: 1 | 2 | 3 | 4 | 5 | 6;
@@ -174,13 +136,7 @@ export const FRANCO_PRUSSIAN_STEPS: FrancoPrussianAdjustment[] = [
 export const hasFrancoPrussianWar = (G: ImperialElegyState): boolean =>
   G.scenario === "s1870";
 
-/**
- * Apply the printed "FR concedes the Franco-Prussian War" adjustment.
- *
- * Runs before the first Prep Phase (i.e. from the setup's opening state), so it
- * edits the freshly dealt position rather than a board that has been played.
- * Idempotent: the `persistent` marker records that the branch was taken.
- */
+/** Apply "FR concedes the Franco-Prussian War" before the first Prep Phase; idempotent via `persistent`. */
 export const applyFrancoPrussianConcession = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -221,21 +177,17 @@ export const applyFrancoPrussianConcession = (
     else removeUnit(G, geArmy.id);
     geStepLoss = 1;
   }
-  // "Set GE territorial keys to 10.  Gain a +1 card marker.  Gain a 2 turn FR
-  // truce marker."  The key track is derived from the board (see
-  // `engine/rules.ts#recomputeTracks`), so the printed 10 is recorded as the
-  // scenario's expectation and checked by `scenarioSetup.test.ts`; the board
-  // stays the single source of truth during play.  The +1 marker is written
-  // here like FR's -1 in step 2: both land after the turn-3 hand was dealt and
-  // are zeroed by the next turn's prep (`game.ts#prepBegin`).
+  // "Set GE territorial keys to 10.  Gain a +1 card marker.  Gain a 2 turn FR truce
+  // marker."  Keys derive from the board (`engine/rules.ts#recomputeTracks`), so 10 is the
+  // scenario's expectation (`scenarioSetup.test.ts`); the +1 lands after the turn-3 hand and
+  // is zeroed by the next prep (`game.ts#prepBegin`).
   G.flags.francoPrussianGeKeys = 10;
   G.powers.GE.cardMarkers += 1;
   G.persistent["scenarioTruce:GE:FR"] = 2;
 
-  // ---------------------------------------------------------------- step 2 FR
-  // "displace any units in Alsace-Lorraine": the space is now German, so every
-  // French unit there moves to its nearest friendly space (5.7); one that has
-  // no destination is eliminated by the same helper's contract.
+  // --- step 2 FR
+  // "displace any units in Alsace-Lorraine": now German, so French units move to the
+  // nearest friendly space (5.7); one with no destination is eliminated.
   const alsace = G.spaces["alsace-lorraine"];
   let frDisplaced = 0;
   for (const unitId of [...(alsace?.units ?? [])]) {
@@ -259,21 +211,17 @@ export const applyFrancoPrussianConcession = (
   G.powers.GE.mpit = {te: 0, ta: 1, neutral: 0};
   G.powers.FR.mpit = {te: 1, ta: 0, neutral: 0};
 
-  // ---------------------------------------------------------------- step 4 turn track
-  // "place a -1 card marker with a FR control marker on turn 4 of the turn
-  // track": the FR marker is already on its display, so only the -1 card
-  // marker is new — recorded for the FR draw on that turn.
+  // --- step 4 turn track
+  // The FR marker is already on its display, so only the -1 card marker is new.
   G.flags.francoPrussianTurn4Marker = 4;
 
-  // ---------------------------------------------------------------- step 5 cards
-  // "on the first turn, GE does not select a home card and FR receives one
-  // less card."  Both are prep-phase rules, keyed on the first turn.
+  // --- step 5 cards
+  // "on the first turn, GE does not select a home card and FR receives one less card."
   G.flags.francoPrussianNoHomeCard = "GE";
   G.flags.francoPrussianFrMinusOne = 1;
 
-  // ---------------------------------------------------------------- step 6 order
-  // "Skip the GE's first impulse": the action phase opens with the next seat in
-  // printed order instead of GE.
+  // --- step 6 order
+  // "Skip the GE's first impulse": the action phase opens with the next seat.
   G.flags.francoPrussianSkipGeImpulse = true;
 
   // The printed territorial-key totals are board-derived: recompute so the
@@ -320,22 +268,13 @@ const removeFirstUnits = (
   return removed;
 };
 
-/**
- * 5.7 displacement to the nearest friendly space.
- *
- * A unit with no friendly destination is eliminated; that is the same contract
- * the engine's other displacement paths use, so the concession step cannot leave
- * a unit in an enemy space.
- */
+/** 5.7 displacement to the nearest friendly space; no destination eliminates the unit, as elsewhere in the engine. */
 const displaceToNearestFriendly = (G: ImperialElegyState, unit: Unit): void => {
   const id = displaceUnitToFriendlyLoc(G, unit.id);
   if (id === null) removeUnit(G, unit.id);
 };
 
-/**
- * Alternate GW build points (playbook p. 8 step 2): spend one point on either
- * stability or industry.  Returns false when the power has none left.
- */
+/** Alternate GW build points (playbook p. 8 step 2): one point on stability or industry; false when none remain. */
 export const spendBuildPoint = (
   G: ImperialElegyState,
   power: Power,
@@ -353,16 +292,7 @@ export const spendBuildPoint = (
   return true;
 };
 
-/**
- * Open the next alternate-GW build-point decision, if any power has points left.
- *
- * Playbook p. 8 setup step 2: "Players can spend build points to increase their
- * industry and stability, each build point increases either industry and
- * stability by one."  A scenario that opens directly in the Great War has no
- * prep phase to carry the setup decisions, so `engine/setup.ts` opens the first
- * one while the state is being built and each answer opens the next; the
- * planning step begins only once every point has been spent.
- */
+/** Open the next alternate-GW build-point decision; `engine/setup.ts` starts the chain and each answer opens the next until points run out. */
 export const openGwBuildPointDecision = (G: ImperialElegyState, ctx?: Ctx): boolean => {
   for (const power of POWERS) {
     const remaining = buildPointsRemaining(G, power);
@@ -419,15 +349,7 @@ export const francoPrussianPrepRule = (
   return {noHomeCard: noHome, drawDelta: delta};
 };
 
-/**
- * Settle a power's home-card obligation without a card.
- *
- * Only the 1870 Franco-Prussian branch prints this ("on the first turn, GE does
- * not select a home card"), so this is reached from exactly that path.  It runs
- * as the diplomacy phase opens rather than by refusing a move, because a
- * rejected move must never mutate state; marking `homeChosen` is what lets the
- * printed diplomacy phase close normally.
- */
+/** Settle a skipped home card (1870's "GE does not select a home card") as diplomacy opens, never by refusing a move; `homeChosen` lets the phase close. */
 export const settleSkippedHomeCards = (G: ImperialElegyState): Power[] => {
   const skipped: Power[] = [];
   for (const power of POWERS) {
@@ -438,10 +360,7 @@ export const settleSkippedHomeCards = (G: ImperialElegyState): Power[] => {
     log(G, power, "homeCardSkipped", {reason: "francoPrussian"});
     skipped.push(power);
   }
-  // The printed diplomacy phase walks the seats in order and only advances when
-  // the current seat has chosen.  A seat whose card is skipped by the scenario
-  // is already "chosen", so the pointer must move past it here — otherwise the
-  // phase would wait on a seat that can never act.
+  // A skip-marked seat is already "chosen", so the pointer must move past it or the phase waits forever.
   if (skipped.length > 0) {
     const next = POWERS.find((power) => !G.powers[power].flags.homeChosen);
     G.activePower = next ?? G.activePower;

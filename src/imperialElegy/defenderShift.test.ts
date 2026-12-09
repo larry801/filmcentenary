@@ -1,16 +1,10 @@
 /**
- * Rule 8.2 / 14.2 — the declaration-driven Alliance Track shift.
- *
- * "A declaration of war causes the defending power to shift away from the
- * attacker one space on the Alliance Track.  If both powers are in the neutral
- * box, the defending power chooses which alliance box to shift into."
- *
- * The shift is applied by `declareWar` when the two chits determine the
- * direction, and answered by the defender (or defaulted deterministically at
- * the alliance-shift step) when both chits are neutral.  Rule 8.4's printed
- * exception — "when a defender is forced to shift after a declaration of war,
- * the defender can shift into an alliance that already has three players" — is
- * exercised here too.
+ * Rule 8.2 / 14.2 — the declaration-driven Alliance Track shift: the defender
+ * shifts one space away from the attacker; if both are neutral, the defender
+ * chooses the box.  `declareWar` applies a determinate shift and leaves a
+ * both-neutral choice to the defender (defaulted at the alliance-shift step).
+ * Rule 8.4's exception — a defender forced to shift may enter an alliance that
+ * already has three players — is exercised here too.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -62,9 +56,7 @@ const declareOnFrance = (G: ImperialElegyState): void => {
   expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine", "algeria"], 2)).toBeUndefined();
 };
 
-// ---------------------------------------------------------------------------
 // Direction helper
-// ---------------------------------------------------------------------------
 
 test("the shift direction is derived from the two chits", () => {
   // Defender on the Entente side of the attacker steps further to the Entente.
@@ -80,9 +72,7 @@ test("the shift direction is derived from the two chits", () => {
   expect(declarationShiftDirection("neutral", "neutral")).toBeNull();
 });
 
-// ---------------------------------------------------------------------------
 // Determinate declaration shift
-// ---------------------------------------------------------------------------
 
 describe("declareWar applies the printed 8.2 defender shift", () => {
   test("a neutral defender attacked by an aligned power shifts to the other alliance", () => {
@@ -101,14 +91,12 @@ describe("declareWar applies the printed 8.2 defender shift", () => {
     const entry = lastLog(G, "allianceShifted");
     expect(entry?.power).toBe("FR");
     expect(entry?.args).toMatchObject({from: "neutral", to: "teAligned", steps: 1, attacker: "GE"});
-    // The defender is now a member of the Entente (8.2 gives it a defined box).
     expect(allianceMembers(G, "te")).toContain("FR");
   });
 
   test("a defender already on the attacker's far side not already at the extreme steps further away", () => {
     const G = fresh();
-    // GE is TA-aligned; FR is TE-aligned but not committed, so away from GE
-    // means one more step toward the committed Entente box.
+    // GE is TA-aligned; FR is TE-aligned but not committed, so one more step.
     G.powers.GE.alliance = "taAligned";
     G.powers.FR.alliance = "teAligned";
     beginAction(G);
@@ -128,9 +116,7 @@ describe("declareWar applies the printed 8.2 defender shift", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Both neutral: the defender chooses
-// ---------------------------------------------------------------------------
 
 describe("both chits neutral: the defending power chooses the box", () => {
   test("declareWar records the open choice instead of guessing", () => {
@@ -152,7 +138,6 @@ describe("both chits neutral: the defending power chooses the box", () => {
     expect(G.war?.defenderShift).toEqual({from: "neutral", to: "taAligned", steps: 1, forced: false, choice: false});
     expect(lastLog(G, "allianceShifted")?.args).toMatchObject({to: "taAligned", chosen: true});
 
-    // The choice is answered once only.
     expect(chooseAllianceShift(G, makeCtx([], seat("FR")), "te")).toBe(INVALID_MOVE);
   });
 
@@ -197,14 +182,11 @@ describe("both chits neutral: the defending power chooses the box", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Rule 8.4 exception
-// ---------------------------------------------------------------------------
 
 describe("rule 8.4's printed declaration exception", () => {
   test("a defender forced to shift may enter an alliance that already has three players", () => {
     const G = fresh();
-    // The Entente is already full at the printed maximum.
     for (const power of ["UK", "FR", "AU"] as Power[]) G.powers[power].alliance = "teAligned";
 
     expect(allianceMembers(G, "te")).toHaveLength(ALLIANCE_MAX_PLAYERS);
@@ -243,23 +225,19 @@ describe("rule 8.4's printed declaration exception", () => {
     for (const power of ["UK", "AU", "RU"] as Power[]) G.powers[power].alliance = "teAligned";
     declareOnFrance(G);
     expect(G.war?.defenderShift?.choice).toBe(true);
-    // The chosen box is full, but this is the forced declaration shift.
     expect(chooseAllianceShift(G, makeCtx([], seat("FR")), "te")).toBeUndefined();
     expect(G.powers.FR.alliance).toBe("teAligned");
     expect(G.war?.defenderShift).toMatchObject({to: "teAligned", forced: true});
   });
 });
 
-// ---------------------------------------------------------------------------
 // Guards
-// ---------------------------------------------------------------------------
 
 test("no shift is recorded before a war exists or for a war created without a declaration", () => {
   const G = fresh();
   expect(G.war).toBeNull();
   beginAction(G);
-  // A hand-built war state (no `declareWar`) has no defenderShift record and
-  // the maneuver step must not invent one.
+  // A hand-built war (no `declareWar`) has no defenderShift record to invent.
   G.war = {
     attacker: "GE", defender: "FR", attackerAllies: [], defenderAllies: [], attackerMinors: [], defenderMinors: [],
     warAim: "conquest", objectives: ["alsace-lorraine"], status: "alliance", budgets: {GE: 5},

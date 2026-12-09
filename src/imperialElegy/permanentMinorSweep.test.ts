@@ -1,13 +1,10 @@
 /**
- * 30.1 / 15.6 / 5.7 — the permanent-minor / orphan-commander sweep.
- *
- * 30.1 removes an eliminated player's markers and units.  A minor that has been
+ * 30.1 / 15.6 / 5.7 — the permanent-minor / orphan-commander sweep.  A minor
  * permanently eliminated (33.1 German Confederation, 22.2 Italian unification)
- * or whose controlling player is gone must not keep orphaned counters on the
- * map even when it was not under the eliminated power at the instant of
- * elimination.  Permanent minors lose every counter; orphaned minors follow
- * 5.7 (withdraw to a friendly space with a LoC, or leave play).  The winter step
- * runs the same sweep as a safety net, and each minor is logged once.
+ * or whose controlling player is gone must not keep orphaned counters, even when
+ * it was not under the eliminated power at that instant.  Permanent minors lose
+ * every counter; orphans follow 5.7 (withdraw to a friendly space with a LoC, or
+ * leave play).  The winter step runs the same sweep, logging each minor once.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -72,13 +69,11 @@ describe("30.1 permanent minors leave play on a player elimination", () => {
   test("a permanently eliminated minor is swept even under another player's ally marker", () => {
     const G = gwState();
     G.eliminatedMinors = ["Bavaria"];
-    // Bavaria is permanently gone but its ally marker still names the living FR:
-    // GE's elimination must not be what makes the orphan visible.
+    // Permanently gone, but its ally marker names the living FR.
     G.spaces.bavaria.control = "Bavaria";
     G.spaces.bavaria.ally = "FR";
     const army = placeUnit(G, "Bavaria", "army", "bavaria", 2);
-    // Attached to the minor's army but owned by a surviving power: the sweep
-    // must take the attached step with the permanently eliminated minor.
+    // Owned by a survivor: the sweep must still take the attached step.
     const step = placeUnit(G, "FR", "eliteCorps", "bavaria", 1, {attachedTo: army.id});
     const ownerCount = Object.values(G.units).filter((unit) => unit.owner === "Bavaria").length;
 
@@ -99,8 +94,7 @@ describe("30.1 permanent minors leave play on a player elimination", () => {
 
   test("a minor whose controlling player is already gone is swept at a later elimination", () => {
     const G = gwState();
-    // AU was eliminated earlier (a stale save): Tuscany's ally marker still
-    // names it, and the army sits in GE's territory.
+    // AU was eliminated earlier (a stale save); Tuscany's army sits in GE's land.
     G.powers.AU.eliminated = true;
     G.gw!.ta = ["GE", "AU"];
     G.gw!.belligerents = ["FR", "GE", "AU"];
@@ -145,7 +139,6 @@ describe("30.1 elimination leaves no stale occupation marker", () => {
     eliminatePower(G, "GE", makeCtx(), "capital");
 
     expect(G.spaces.westphalia.occupiedBy).toBeNull();
-    // The surviving occupier's marker in another space is not touched.
     G.spaces.saxony.occupiedBy = "FR";
     eliminatePower(G, "GE", makeCtx(), "capital");
     expect(G.spaces.saxony.occupiedBy).toBe("FR");
@@ -154,7 +147,6 @@ describe("30.1 elimination leaves no stale occupation marker", () => {
   test("a stale commander on a captured home is cleared so a minor logs once", () => {
     const G = gwState();
     G.powers.AU.eliminated = true;
-    // Tuscany's home was captured but its ally marker still names the dead AU.
     G.spaces.tuscany.control = "GE";
     G.spaces.tuscany.ally = "AU";
     placeUnit(G, "Tuscany", "army", "silesia", 2);
@@ -163,7 +155,6 @@ describe("30.1 elimination leaves no stale occupation marker", () => {
     expect(G.spaces.tuscany.ally).toBeNull();
     expect(logsFor(G, "Tuscany")).toHaveLength(1);
 
-    // The winter backstop finds no units and no stale commander: no second log.
     sweepOrphanedMinorUnits(G);
     expect(logsFor(G, "Tuscany")).toHaveLength(1);
   });

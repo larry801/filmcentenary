@@ -1,52 +1,18 @@
 /**
  * One-step misclick undo for the local shells (hotseat and solo).
  *
- * boardgame.io's own UNDO cannot serve Imperial Elegy: the master only allows
- * it while exactly one seat is active and is the requester, and IE opens every
- * phase turn with `setActivePlayers({all: "play"})` (six active seats).  The
- * client transport also empties `_undo`/`_redo` in `applyPlayerView`, so the
- * framework's history never reaches the board anyway.
+ * boardgame.io's UNDO cannot serve IE: it needs exactly one active seat, while every
+ * phase turn opens with `setActivePlayers({all: "play"})`, and the transport empties
+ * `_undo`/`_redo` in `applyPlayerView`. So this plugin records, on the authoritative
+ * reducer only, the state *before* the last human move, and `undoLast` restores it;
+ * it is registered only on `hotseatGame` / `soloGameFor`, never online.
  *
- * This plugin records, on the authoritative reducer only, the state *before*
- * the last human move, and a normal engine move (`undoLast`) restores it.  It
- * is registered only on the local game definitions
- * (`components/local.tsx#hotseatGame`, `components/soloMatch.tsx#soloGameFor`),
- * never on `ImperialElegyGameDef`; online matches keep no undo and store no
- * snapshots.
- *
- * ## What is recorded
- *
- * `{seat, G, ctx, random}` — a JSON clone of the whole public state, the core
- * ctx fields (plugin APIs stripped), and the PRNG state.  The PRNG matters:
- * without it a re-rolled die after an undo would differ from the roll the
- * player saw.  The snapshot lives in plugin state, not in `G`, so
- * `engine/privacy.ts#redactForView` cannot leak it and no migration or setup
- * change is needed.
- *
- * ## Ownership rule
- *
- * The point belongs to the seat that made it.  Any human move by that seat
- * replaces it; another human seat's move replaces it with *its* point, so the
- * first seat's undo is refused (the UI hides the button for them anyway).  A
- * bot seat's move (a seat in `G.bots`) never replaces the point, so undo in a
- * solo match rewinds past the bots' reply to just before the human's misclick.
- *
- * ## Dispatch after a handover
- *
- * A handover action (pass / end phase / GW end turn) can demote the very seat
- * that just moved, and the master refuses any action from an inactive seat
- * before dispatch.  Whenever an accepted action leaves a point, the flush adds
- * that one seat back to `ctx.activePlayers`.  This restores IE's normal
- * condition — every seat dispatchable, `G.activePower` deciding who may act —
- * and every real move still passes `requireActive`.
- *
- * ## Limits
- *
- * - Single step, no redo: after an undo the point is cleared.
- * - Game over is final: once `ctx.gameover` is set the master refuses actions,
- *   so the move that ends the match cannot be undone.
- * - Hotseat bots are client-side (`BotSeatsContext`), not in `G.bots`, so their
- *   reply takes the point there; solo bots are in `G.bots` and are skipped.
+ * Recorded: `{seat, G, ctx, random}` — a JSON clone of the public state, the core ctx
+ * fields and the PRNG state, since without the stream a re-rolled die would differ
+ * from the roll seen. It lives in plugin state, not `G`, so `redactForView` cannot
+ * leak it. The point belongs to the seat that made it: a human's move replaces it, a
+ * bot's (in `G.bots`) does not. A handover demotes the mover, so the flush re-adds that
+ * seat to `ctx.activePlayers`. Single step, no redo; game over is final.
  */
 
 import {Ctx, Game, MoveMap, PlayerID, Plugin} from "boardgame.io";
@@ -62,17 +28,12 @@ export interface UndoPoint {
   seat: PlayerID;
   G: ImperialElegyState;
   ctx: Ctx;
-  /** The PRNG state before the move, or null when the engine kept no stream. */
   random: unknown;
 }
 
 export interface IeUndoData {
   point: UndoPoint | null;
-  /**
-   * Present only on the authoritative side.  A client's plugin data is the
-   * filtered `{available}` view, so an optimistic client reducer never records
-   * (and never widens `activePlayers` ahead of the master).
-   */
+  /** Authoritative side only: a client sees the filtered `{available}` view and never records. */
   tracked?: boolean;
 }
 
@@ -86,12 +47,7 @@ export interface IeUndoApi {
   _take: (seat: PlayerID) => boolean;
 }
 
-/**
- * Whether this client's filtered plugin data offers the undo right now.
- *
- * The plugin's `playerView` publishes exactly `{available: boolean}`, so this
- * reads the one flag without ever touching a snapshot.
- */
+/** Whether this client may undo now; `playerView` publishes only `{available}`. */
 export const undoAvailableIn = (
   plugins: {[name: string]: {data?: unknown}} | undefined,
 ): boolean => {
@@ -99,13 +55,13 @@ export const undoAvailableIn = (
   return data?.available === true;
 };
 
-/** Deep clone that matches boardgame.io's own JSON state contract. */
+/** Deep clone matching boardgame.io's JSON state contract. */
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 /** ctx keys that are plugin APIs (or the per-move id), never state. */
 const CTX_API_KEYS = new Set(["events", "random", "log", "playerID", UNDO_PLUGIN_NAME]);
 
-/** The core ctx fields, cloned; every plugin API and the per-move id dropped. */
+/** Core ctx fields, cloned; plugin APIs and the per-move id dropped. */
 const coreCtx = (ctx: Ctx): Ctx => {
   const out: Record<string, unknown> = {};
   for (const key of Object.keys(ctx)) {
@@ -178,9 +134,9 @@ const ieUndoPlugin: Plugin<IeUndoApi, IeUndoData, ImperialElegyState> = {
     // The undo move succeeded: restore the snapshot wholesale.
     if (api?.restore != null) {
       const point = api.restore;
-      // RandomPlugin's flush runs after ours and reads its live api object, so
-      // the stream is restored through that object rather than by replacing
-      // the plugin state (which would drop the api).
+      // RandomPlugin's flush runs after ours and reads its live api object, so the
+      // stream is restored through that object rather than by replacing the plugin
+      // state (which would drop the api).
       const random = state.plugins?.random as unknown as
         {api?: {_private?: {state?: unknown}}} | undefined;
       if (point.random !== null && random?.api?._private !== undefined) {
@@ -199,18 +155,16 @@ const ieUndoPlugin: Plugin<IeUndoApi, IeUndoData, ImperialElegyState> = {
 
     if (!api?.canRecord) return state;
 
-    // A staged snapshot means this action really ran and is now the last one.
-    // `pre === null` marks a move the game refused, and `undefined` a move this
-    // plugin deliberately skipped (a bot seat), so both keep the point as it was
-    // — a refused move never happened, and it must not erase anyone's undo.
+    // A staged snapshot means this action ran and is now the last one; `pre === null`
+    // marks a refused move and `undefined` a skipped one (a bot seat), so both keep the
+    // point.
     const nextData: IeUndoData = api.pre != null
       ? {point: api.pre, tracked: true}
       : {point: data?.point ?? null, tracked: true};
     api.pre = undefined;
 
-    // Keep the point's seat dispatchable even after a handover demoted it.
-    // A null `activePlayers` means "one current player only"; the next phase
-    // turn re-activates every seat, and `playerView` follows the same rule.
+    // Keep the point's seat dispatchable after a handover demoted it; a null
+    // `activePlayers` means "current player only" until the next phase turn.
     const point = nextData.point;
     const activePlayers = state.ctx.activePlayers;
     if (point !== null && activePlayers !== null && activePlayers[point.seat] === undefined) {
@@ -231,8 +185,7 @@ const ieUndoPlugin: Plugin<IeUndoApi, IeUndoData, ImperialElegyState> = {
     const point = data?.point;
     if (!point || playerID == null || String(playerID) !== point.seat) return {available: false};
     if (ctx.gameover !== undefined) return {available: false};
-    // The seat must be able to dispatch the move: every active seat can, and
-    // with no activePlayers only the current player can.
+    // Every active seat can dispatch; with no activePlayers only the current player can.
     const dispatchable = ctx.activePlayers === null
       ? ctx.currentPlayer === String(playerID)
       : ctx.activePlayers[String(playerID)] !== undefined;
@@ -241,8 +194,8 @@ const ieUndoPlugin: Plugin<IeUndoApi, IeUndoData, ImperialElegyState> = {
 };
 
 /**
- * The undo move.  `client: false` keeps the optimistic client reducer from
- * applying the wholesale restore; the master's update is authoritative.
+ * The undo move. `client: false` keeps the optimistic client reducer from applying
+ * the wholesale restore; the master's update is authoritative.
  */
 const undoLastMove = (G: ImperialElegyState, ctx: Ctx): string | void => {
   const api = undoApi(ctx);
@@ -260,13 +213,10 @@ const withUndoMove = (
   moves === undefined ? undefined : {...moves, [UNDO_MOVE]: UNDO_MOVE_DEF};
 
 /**
- * A game definition with single-step undo added.
- *
- * Clones every phase and stage map (the online definition's phase objects share
- * the `MOVES` object, which must not gain `undoLast`), and is idempotent.  The
- * move must appear in each phase's `turn.stages[*].moves`: when `activePlayers`
- * is set, `GetMove` looks only in the requester's stage and does not fall
- * through to the top-level map.
+ * A game definition with single-step undo added: clones every phase and stage map (the
+ * online phases share `MOVES`, which must not gain `undoLast`) and is idempotent. The
+ * move must sit in each `turn.stages[*].moves` — with `activePlayers` set, `GetMove`
+ * looks only in the requester's stage.
  */
 export const withUndo = (game: Game<ImperialElegyState>): Game<ImperialElegyState> => {
   if (game.plugins?.some((plugin) => plugin.name === UNDO_PLUGIN_NAME)) return game;

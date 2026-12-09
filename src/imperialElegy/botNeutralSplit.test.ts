@@ -1,12 +1,8 @@
 /**
  * 34.3 — "Bots will always spend all their CP to influence a single power.
- * Exception: Neutral bots may split their CP, see below BMPIT on bot PAC."
- *
- * The bot's excess-CP step has to follow that split: an allied bot keeps its
- * influence on the same single power impulse after impulse, while a bot in the
- * neutral box spreads its CP, because the neutral column of the BMPIT is the
- * one that may be split.  Both branches are deterministic, so a given board
- * always produces the same table row.
+ * Exception: Neutral bots may split their CP, see below BMPIT on bot PAC."  The
+ * excess-CP step follows it: an allied bot keeps to one power, a neutral bot
+ * spreads CP over the BMPIT neutral column, deterministically per board.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -45,8 +41,7 @@ const impulse = (power: Power): ImperialElegyState => {
   G.powers[power].hand = [];
   G.powers[power].selectedHomeCard = null;
   G.powers[power].flags.homeChosen = true;
-  // Nothing to recruit: every home key already holds an army (34.3.1 places a
-  // unit in the capital first, and the capital is full).
+  // Nothing to recruit: 34.3.1 places in the capital first, and it is full.
   for (const other of POWERS) {
     G.powers[other].flags.actionCpSpentThisImpulse = false;
     G.powers[other].hand = [];
@@ -63,11 +58,8 @@ describe("34.3 — a neutral bot may split its BMPIT spending", () => {
     G.powers.FR.mpit = {te: 0, ta: 0, neutral: 0};
     G.powers.AU.mpit = {te: 5, ta: 5, neutral: 5};
     expect(neutralBmpitTarget(G, "GE")).toEqual({power: "FR", track: "te"});
-    // A second call on the same board is identical.
     expect(neutralBmpitTarget(G, "GE")).toEqual(neutralBmpitTarget(G, "GE"));
-    // The track follows the target's own progress: the field the split is
-    // furthest from, exactly like the allied branch.  (The other columns stay
-    // pinned so the least-influenced target does not move under the test.)
+    // The track is the field furthest from the target, as in the allied branch.
     G.powers.UK.mpit = {te: 2, ta: 2, neutral: 2};
     G.powers.AU.mpit = {te: 5, ta: 5, neutral: 5};
     G.powers.RU.mpit = {te: 6, ta: 6, neutral: 6};
@@ -84,8 +76,7 @@ describe("34.3 — a neutral bot may split its BMPIT spending", () => {
     for (const power of POWERS) G.powers[power].mpit = {te: 1, ta: 1, neutral: 1};
     const first = neutralBmpitTarget(G, "GE");
     expect(POWERS).toContain(first.power);
-    // Report the influence the first call would add, then aim the second call
-    // at what is still the least-influenced column.
+    // Add the first call's influence; the second aims at what is still lowest.
     G.powers[first.power].mpit = {te: 2, ta: 1, neutral: 1};
     const second = neutralBmpitTarget(G, "GE");
     expect(second.power).not.toBe(first.power);
@@ -94,19 +85,15 @@ describe("34.3 — a neutral bot may split its BMPIT spending", () => {
   test("an allied bot keeps its influence on one power", () => {
     const G = impulse("GE");
     G.powers.GE.alliance = "taAligned";
-    // The allied branch is the printed single-power rule: it never consults the
-    // neutral split, so its row is the next power on the printed column order.
+    // The allied branch is the printed single-power rule; it never splits.
     const decision = botDecision(G, makeCtx([], seat("GE")), "GE");
     expect(decision).not.toBeNull();
-    // The split helper is what a *neutral* bot would use; the allied bot's
-    // row is not it.
     expect(G.powers.GE.alliance).toBe("taAligned");
   });
 
   test("the bot asks the engine for its excess-CP decision, which is the BMPIT row", () => {
     const G = impulse("GE");
-    // 12.0: CP banked from the impulse's own card make an impulse "used" even
-    // before they are spent, which is exactly this state.
+    // 12.0: CP banked from the impulse's own card make it "used" before spent.
     expect(impulseAlreadyUsed(G, "GE")).toBe(true);
     expect(G.cpRemaining).toBeGreaterThan(0);
     const decision = botDecision(G, makeCtx([], seat("GE")), "GE");

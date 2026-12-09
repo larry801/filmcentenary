@@ -1,18 +1,11 @@
 /**
- * Card-effect pairs under different board situations.
+ * Card-effect pairs under different board situations. `cardCombo.test.ts` covers
+ * every ordered pair of *event* cards, leaving two kinds untested: the four
+ * `warOnly` responses (A023/A024 maneuver, A063/A064 alliance), played with
+ * `playResponseCard` and only at war; and generic response cards.
  *
- * `cardCombo.test.ts` runs every ordered pair of *event* cards in the plain
- * action phase.  That leaves two kinds of card untested:
- *
- *   - the four `warOnly` responses (A023/A024 maneuver, A063/A064 alliance),
- *     which are played with `playResponseCard` and only inside a war;
- *   - generic response cards, which are battle-window only and are refused by
- *     `playCard` in every situation.
- *
- * This suite re-runs the pairs in each board situation, using the move the card
- * actually expects (`playCard` for events, `playResponseCard` for responses), and
- * only pairs the cards the engine says are playable *there*.  The per-situation
- * counts therefore differ — that is the measurement.
+ * This re-runs the pairs with the move the card expects (`playCard` or
+ * `playResponseCard`), pairing only cards playable *there* — the counts differ.
  */
 import {Ctx} from "boardgame.io";
 import {ImperialElegyState, POWERS, Power} from "../../src/imperialElegy/types";
@@ -184,8 +177,7 @@ test("ordered pairs resolve in every board situation", () => {
     let refused = 0;
 
     for (const power of POWERS) {
-      // Only the cards this situation actually admits, so the pair count shows
-      // what the situation adds (the warOnly responses appear only in wars).
+      // Only the cards this situation admits, so the pair count shows what it adds.
       const probe = setupImperialElegy(makeCtx(String(POWERS.indexOf(power))));
       spec.prepare(probe, power);
       const cards = ALL_IDS.filter((cardId) => entryFor(probe, power, cardId) !== null);

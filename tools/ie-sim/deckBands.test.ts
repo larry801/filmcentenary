@@ -1,15 +1,9 @@
 /**
- * Cross-check the card decade bands against the module's deck layout.
- *
- * `constant/cards.data.ts` assigns each action card to a printed decade band by
- * its number (`entryFor`), which the README documents as
- * 13–70 / 71–81 / 82–91 / 92–99 / 100–112.  That mapping is a transcription from
- * the printed sheets, so — like the setup — a logic test cannot catch a slip.
- *
- * `data/generated/deck-entry.json` is the module's own saved deck placement: 42
- * card names listed under the decade bands they belong to.  Matching a card's
- * printed *title* to our card records gives an independent witness that the
- * band assignment is right, not merely that the counts are.
+ * Cross-check the card decade bands against the module's deck layout:
+ * `constant/cards.data.ts` maps each card to a printed decade band by number
+ * (13–70 / 71–81 / 82–91 / 92–99 / 100–112), and `data/generated/deck-entry.json`
+ * is the module's own placement, so matching a printed *title* is an independent
+ * witness that the band is right.
  */
 import deckEntry from "../../src/imperialElegy/data/generated/deck-entry.json";
 import {ACTION_CARDS} from "../../src/imperialElegy/constant/cards.data";
@@ -17,7 +11,6 @@ import {Decade} from "../../src/imperialElegy/constant/cards";
 
 jest.setTimeout(300000);
 
-/** The bands the module actually stores, keyed by the decade label we use. */
 const MODULE_BANDS: Record<string, Decade> = {
   "1870s": "1870s",
   "1880s": "1880s",
@@ -27,18 +20,10 @@ const MODULE_BANDS: Record<string, Decade> = {
 
 const ENTRIES = deckEntry as unknown as Record<string, string[]>;
 
-/**
- * A module deck entry is `"<printed title>/<suffix>"`.  Matching is done on the
- * title, normalised so punctuation, case and the printed ampersand/spelling
- * variants do not matter.
- */
+/** A module deck entry is `"<printed title>/<suffix>"`, matched on the normalised title. */
 const deckTitle = (entry: string): string => entry.replace(/\/.*$/, "");
 
-/**
- * Printed spelling variants the module uses for the same card.  The module is a
- * beta and its deck labels carry a few older spellings ("Dreadnaught"), so the
- * comparison is about the card and its band, not about how it was typed.
- */
+/** Printed spelling variants the module uses ("Dreadnaught"). */
 const SPELLING_VARIANTS: Record<string, string> = {
   dreadnaught: "dreadnought",
   dreadnoughts: "dreadnought",
@@ -59,13 +44,7 @@ for (const card of ACTION_CARDS) {
   cardByTitle.set(normalize(card.title), card);
 }
 
-/**
- * Our card for a module deck entry, or undefined when the title has no match.
- *
- * Deliberately exact after normalisation: a probe showed all 42 module entries
- * match a card title directly, so a prefix/fuzzy fallback would only hide a
- * future misfiling behind a plausible-looking match.
- */
+/** Our card for a module deck entry, exact after normalisation: a fuzzy fallback would hide a misfiling. */
 const cardForEntry = (entry: string): (typeof ACTION_CARDS)[number] | undefined =>
   cardByTitle.get(normalize(deckTitle(entry)));
 
@@ -117,8 +96,7 @@ describe("card decade bands against the module deck", () => {
   });
 
   test("the module lists every card we place after the 1850s band", () => {
-    // The other direction: a card we file in 1870s+ that the module never lists
-    // means its band was invented here, not transcribed.
+    // The other direction: a card we file in 1870s+ that the module never lists.
     const listed = new Set(
       Object.entries(ENTRIES)
         .filter(([band]) => band !== "greatwar")
@@ -134,8 +112,7 @@ describe("card decade bands against the module deck", () => {
   });
 
   test("the Great War deck is the module's ten cards", () => {
-    // `greatwar` is a separate deck; assert its size here so a stray action card
-    // cannot be filed into it by accident.
+    // `greatwar` is a separate deck; assert its size so no card is filed into it.
     expect(ENTRIES.greatwar).toHaveLength(10);
     expect(ACTION_CARDS.filter((card) => card.entry === "1910s")).toHaveLength(0);
   });

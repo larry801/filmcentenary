@@ -70,24 +70,18 @@ const newUnit = (
 };
 
 /**
- * Build the initial state for one printed scenario.
- *
- * `setupData` carries the match configuration (`configuration.ts#IESetupData`):
- *
- *  - `scenario` — the printed scenario id (absent => campaign);
- *  - `noGw` — Scenario 4's victory-condition modifier;
- *  - `bots` / `botDifficulty` — Rule 34 seats of an online match.
+ * Build the initial state for one printed scenario.  `setupData` carries the match
+ * configuration (`configuration.ts#IESetupData`): `scenario` (absent => campaign),
+ * `noGw` (Scenario 4's victory-condition modifier), and `bots`/`botDifficulty`
+ * (Rule 34 seats of an online match).
  */
 export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegyState => {
-  // Rule 34 seats of an online match: the lobby names the bot powers in
-  // `setupData.bots` (see configuration.ts#parseBotPowers).  A hotseat match
-  // passes no setupData at all and keeps its per-seat toggles on the client.
-  // Stored in rulebook seat order, so every reader sees the same list.
+  // Rule 34 seats of an online match, named by the lobby in `setupData.bots` (see
+  // configuration.ts#parseBotPowers); a hotseat match keeps its toggles on the client.
   const bots = botPowersOf({bots: parseBotPowers(setupData) ?? []});
-  // 34.1: one difficulty for the whole table.  Written for a match that names
-  // bot seats *or* explicitly names a level (the local/solo shell keeps its bot
-  // seats on the client, so `bots` is empty there).  An ordinary hotseat visit
-  // names neither and keeps the field absent.
+  // 34.1: one difficulty for the whole table, written when a match names bot seats or
+  // a level (the local/solo shell keeps its seats on the client, so `bots` is empty);
+  // an ordinary hotseat visit names neither and keeps the field absent.
   const botDifficulty = bots.length > 0 || declaresBotDifficulty(setupData)
     ? parseBotDifficulty(setupData)
     : undefined;
@@ -144,16 +138,13 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   };
 
   // ---------------------------------------------------------------- control
-  // The printed "control markers".  Scenario data lists only the overrides
-  // (the map's own `control` field carries the campaign defaults), so applying
-  // the list is enough for every scenario.
+  // The printed "control markers": scenario data lists only the overrides, since the
+  // map's own `control` field carries the campaign defaults.
   for (const override of def.controlOverrides) {
     const state = G.spaces[override.space];
     if (!state) continue;
     state.control = override.control;
-    // A scenario may print the A71-style halves with its control marker ("the
-    // latter three are colonial home spaces"): the home-space override and, for
-    // a key, the colonial key-type override.
+    // The A71-style halves print with their control marker: home override plus key type.
     if (override.home !== undefined) state.homeOverride = override.home;
     if (override.keyType !== undefined) state.keyTypeOverride = override.keyType;
   }
@@ -163,13 +154,12 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   for (const entry of def.influence) G.spaces[entry.space].influence = entry.power;
   for (const entry of def.pacification) {
     G.spaces[entry.space].pacification = entry.value;
-    // Scenarios print "Pac 0" as a real marker, not as an unset value.
+    // Scenarios print "Pac 0" as a real marker, not an unset value.
     G.spaces[entry.space].pacificationMarker = true;
   }
 
-  // Printed "Ally marker" entries: a minor power already allied to a player at
-  // the scenario's start (4.8 / 12.5.3).  An ally marker is the allied side of
-  // the diplomacy marker, so it clears any diplomacy marker in the space.
+  // Printed "Ally marker" entries: a minor already allied at the scenario's start
+  // (4.8 / 12.5.3).  The ally marker clears any diplomacy marker in the space.
   for (const entry of def.allyMarkers ?? []) {
     const state = G.spaces[entry.space];
     if (!state) continue;
@@ -199,9 +189,9 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
     if (setup.owner === "UK" && setup.kind === "army" && setup.space === "london") {
       unit.flags = {...(unit.flags ?? {}), firstArmy: true};
     }
-    // 5.1.3 / 5.1.5 / 5.1.6: a counter the printed setup places on its own (the
-    // FR Zouave in Algeria, the UK elite colonial EF at Suez) is exempt from the
-    // end-of-movement alone clause until the game has actually moved on.
+    // 5.1.3 / 5.1.5 / 5.1.6: a counter the printed setup places on its own (the FR
+    // Zouave in Algeria, the UK elite colonial EF at Suez) is exempt from the
+    // end-of-movement alone clause until the game has moved on.
     if (isAloneSensitiveKind(setup.kind as Unit["kind"])) {
       unit.flags = {...(unit.flags ?? {}), [SETUP_PLACEMENT_FLAG]: G.turn};
     }
@@ -211,32 +201,25 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
     }
   }
 
-  // ---------------------------------------------- scenario markers / states
-  // The Suez Canal is printed "complete" by the 1870/1880/GW scenarios and only
-  // built by A055 in the campaign.
+  // The Suez and Kiel canals are printed complete by the 1870/1880/GW scenarios; A055 builds Suez.
   if (def.suezComplete === true) G.persistent.suezCanal = true;
   if (def.kielComplete === true) G.persistent.kielCanal = true;
-  // Independently printing minor powers ("IMP marker"): they are independent
-  // from the start.  `applyIndependentMinorMarkers` records the marker on the
-  // spaces that print it as well as the minor itself.
+  // Independently printing minor powers ("IMP marker") start independent;
+  // `applyIndependentMinorMarkers` records it on the spaces as well as the minor.
   for (const minor of def.independentMinors ?? []) {
     G.persistent[`independentMinor:${minor}`] = true;
   }
   applyIndependentMinorMarkers(G, def);
-  // Printed truces between two powers ("1 turn FR Truce").
-  // A scenario prints truces as a flat list; each one is recorded with its
-  // remaining turn count under a stable key and counted down by 20.7.
+  // Printed truces, each recorded under a stable key and counted down by 20.7.
   for (const truce of def.truces ?? []) {
     G.persistent[`scenarioTruce:${truce.a}:${truce.b}`] = truce.turns;
   }
   // A completed Trans-Siberian RR is printed by the GW setups.
   if (def.powers.RU.tsrr === true) G.powers.RU.tsrr = true;
 
-  // 22.2 / 22.3: a scenario printing "Italy Status: Unified" starts with the
-  // Kingdom of Italy on the map.  The scenario's own unit list carries the
-  // printed Italian units (e.g. the 1870 setup drops AU's Lombardy army and
-  // places Italian ones), so only the flag, the MPIT column and the control
-  // half are applied here - every Italian unification space joins Italy.
+  // 22.2 / 22.3: "Italy Status: Unified" starts with the Kingdom of Italy on the map.
+  // The scenario's unit list carries the printed Italian units, so only the flag, the
+  // MPIT column and the control half are applied — every Italian space joins Italy.
   if (def.italy?.unified === true && !def.special.gwTutorial && !def.special.altGw) {
     G.persistent.italyUnified = true;
     G.flags.italyUnified = true;
@@ -255,23 +238,18 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
 
   // ---------------------------------------------------------------- GW scenarios
   if (def.special.gwTutorial || def.special.altGw) {
-    // Great-War scenarios open with the war already in progress: `beginScenarioGw`
-    // builds the GW state (alliances, order, canals, permanent events) from the
-    // scenario data.  `beginScenarioGw` is a static import: this file is served
-    // to the browser (the hotseat and solo shells run `setup` client-side), and
-    // a `require` there is not defined, which used to leave every GW scenario
-    // stuck on "connecting".
+    // Great-War scenarios open with the war in progress: `beginScenarioGw` builds the
+    // GW state from scenario data.  The import is static on purpose — this module is
+    // served to the browser (hotseat/solo run `setup` client-side), where `require` is
+    // not defined.
     beginScenarioGw(G, def);
   }
 
   // ---------------------------------------------------------------- build box
   G.nonPlayerBuildBox = initialNonPlayerBuildBox();
   G.nonPlayerBuildBox.minors = [...def.buildBox];
-  // 22.5(1): an independent Poland's 4th/5th armies are *reserve* army counters
-  // and belong in the Polish reserve armies holding box (3.8).  A scenario that
-  // prints one (Independent Poland, playbook p. 9: "1 reserve army") registers
-  // it here; a space-less reserve counter owned by a non-player power has no
-  // player reserve box to go to.
+  // 22.5(1) / 3.8: an independent Poland's 4th/5th armies are *reserve* counters and
+  // belong in the Polish holding box; a space-less non-player reserve has no box.
   for (const unit of Object.values(G.units)) {
     if (unit.space !== null && unit.space !== undefined) continue;
     if (unit.owner !== "Poland" || unit.kind !== "reserveArmy") continue;
@@ -286,23 +264,15 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   for (const power of POWERS) {
     G.powers[power].goalDeck = shuffle(ctx, goalsForPower(power, scenarioId).map((g) => g.id));
   }
-  // The four-turn scenarios print National Goal deck edits for AU: "adds the
-  // 'Precarious Position' NG … and they may remove either 'Contain Italy' or
-  // 'Contain Prussia'".  The add happens here; the removal is the power's
-  // choice and is offered as a setup decision.
+  // The four-turn scenarios print AU National Goal deck edits: "adds the 'Precarious
+  // Position' NG … and they may remove either 'Contain Italy' or 'Contain Prussia'".
+  // The add happens here; the removal is offered as a setup decision.
   applyGoalDeckEdits(G, def, ctx);
-  // 10.1: the deck starts with every card band up to and including the
-  // scenario's opening decade.  The campaign starts at the 1850s (58 cards);
-  // the 1870 and 1880 scenarios also include the earlier bands, and the printed
-  // "Removed Cards" never enter it.
+  // 10.1: the deck holds every band up to the scenario's opening decade; printed "Removed Cards" never enter.
   G.deck = shuffle(ctx, [...cardsThroughDecade(decadeForScenarioTurn(def.firstTurn))]);
-  // A mid-campaign scenario opens with every card band already in play, plus
-  // its own band; the 1850s campaign starts with only the 1850s cards.  Remove
-  // the duplicates that the data may carry for scenario variants.
+  // A mid-campaign scenario also carries earlier bands; drop the duplicates the data may repeat.
   G.deck = [...new Set(G.deck)];
-  // Printed removals: the scenario's "Removed Cards" list names cards that are
-  // out of the game entirely, so they are moved to `removed` (not left in the
-  // deck or the discard pile).
+  // Printed removals leave the game entirely: `removed`, not the deck or discard pile.
   for (const title of def.removedCards) {
     const card = CARDS.actions.find((entry) => entry.title === title);
     if (!card) {
@@ -313,8 +283,7 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
     if (!G.removed.includes(card.id)) G.removed.push(card.id);
   }
   // 1880 Berlin Conference: "set aside five random action cards and the Berlin
-  // Conference mandatory event.  Shuffle the six cards and place them on the top
-  // of the deck."
+  // Conference mandatory event.  Shuffle the six cards and place them on the top".
   if (def.special.berlinConference === true) {
     const berlin = CARDS.actions.find((card) => card.title === "Berlin Conference");
     if (berlin) {
@@ -331,11 +300,9 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   }
 
   // ---------------------------------------------------------------- opening deal
-  // Turn 1 prep: no new deck cards, deal to every power by the printed 10.2
-  // formula (industry, flashpoint domination, card markers, stability and
-  // conditions such as India being stable), minimum 3.  A scenario that opens
-  // mid-campaign (1870/1880) uses the same formula plus its printed extras, and
-  // one that opens at the Great War deals no action cards at all.
+  // Turn 1 prep: no new deck cards, deal by the printed 10.2 formula (industry,
+  // flashpoint domination, card markers, stability, India), minimum 3.  A mid-campaign
+  // scenario adds its printed extras; a Great War opening deals no action cards.
   if (!def.special.gwTutorial && !def.special.altGw) {
     for (const power of POWERS) {
       drawCards(G, ctx, power, cardsToDraw(G, power));
@@ -343,15 +310,11 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   }
 
   // ---------------------------------------------------------------- national goals
-  // 20.11 Play Note: "Players do not start the campaign game with any NGs
-  // (players start with 1 NG in the 1870 and 1880 scenarios)."  A scenario
-  // prints that as the opening "draw 3 NGs and pick one" (GE draws 2).  2.4 /
-  // 20.11 require the deck to be shuffled, one card kept and the other two
-  // *returned to the NG deck*, so the drawn cards are held in
-  // `startingGoalChoices` until the seat answers the setup decision; nothing is
-  // discarded here.
-  // 34.1: a bot does not draw NGs with the players — its NGs are drawn at the
-  // end of the game (or the start of the GW), so bot seats skip this draw.
+  // 20.11 Play Note: "Players do not start the campaign game with any NGs (players
+  // start with 1 NG in the 1870 and 1880 scenarios)."  The printed opening is "draw 3
+  // NGs and pick one" (GE draws 2); 2.4 / 20.11 require the other two *returned to the
+  // NG deck*, so they wait in `startingGoalChoices` until the seat answers.  34.1: a
+  // bot draws no NGs here (they come at the end of the game or the GW).
   for (const power of POWERS) {
     const draw = def.special.startingGoalDraw?.[power] ?? 0;
     if (draw <= 0) continue;
@@ -365,9 +328,9 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   }
 
   // ---------------------------------------------------------------- alt-GW setup
-  // Playbook p. 8: the alternate setups give each power a printed unit
-  // inventory plus build points; their positions are a secret player choice,
-  // so `placeAltGwInventory` applies the deterministic legal default.
+  // Playbook p. 8: the alternate setups give each power a printed inventory plus build
+  // points; positions are a secret choice, so `placeAltGwInventory` applies the legal
+  // default.
   if (def.special.altGw) {
     for (const power of POWERS) {
       const inventory = def.special.altGw.units?.[power];
@@ -375,28 +338,22 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
       const placed = placeAltGwInventory(G, power, inventory);
       log(G, power, "altGwUnitsPlaced", {count: placed.length});
     }
-    // A unified Italy is a non-player major, not a `Power`, so its printed
-    // inventory is placed through the same helper with the "IT" owner.
+    // A unified Italy is a non-player major, not a `Power`, so its inventory is placed
+    // through the same helper with the "IT" owner.
     const italianInventory = def.special.altGw.units?.Italy;
     if (italianInventory !== undefined && def.italy?.unified === true) {
       const placed = placeAltGwInventory(G, "IT", italianInventory);
       log(G, undefined, "altGwUnitsPlaced", {count: placed.length, power: "IT"});
     }
-    // Step 3 of the printed procedure: "Taking Control of Uncontrolled
-    // Spaces" (in turn order, UK 2 per placement, LoC required).  The printed
-    // spaces are a player choice, so the deterministic legal default is
-    // applied here before step 4 sets manpower.
+    // Step 3: "Taking Control of Uncontrolled Spaces" (turn order, UK 2 per placement,
+    // LoC required).  The printed spaces are a player choice, so the legal default is used.
     const claimed = applyAltGwUncontrolledSpaces(G, def);
     if (claimed > 0) log(G, undefined, "altGwUncontrolledKeys", {count: claimed});
-    // Step 4: "Set manpower for each player based on how many keys they
-    // control."  The track recomputation is the single board-reading step, so
-    // the printed setup's control markers decide the starting manpower.
+    // Step 4: "Set manpower for each player based on how many keys they control."
     recomputeTracks(G);
-    // "Poland begins the scenario at war and allied with AU."  The alliance is
-    // the printed ally marker in the scenario data; during the Great War being
-    // on AU's side against RU already makes Poland a belligerent, so the
-    // printed war is recorded on the ledger rather than as a separate limited
-    // war (the GW supersedes limited wars for alliance purposes).
+    // "Poland begins the scenario at war and allied with AU."  In the Great War, being
+    // on AU's side against RU already makes Poland a belligerent, so the printed war goes
+    // on the ledger rather than becoming a separate limited war.
     for (const war of def.special.altGw.startingWars ?? []) {
       G.persistent[`startingWar:${war.attacker}:${war.defender}`] = true;
       log(G, undefined, "scenarioStartingWar", {
@@ -410,21 +367,17 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
       const points = buildPointsFor(def, power);
       if (points > 0) log(G, power, "buildPointsGranted", {points});
     }
-    // Step 2's spend choice: a Great-War scenario has no prep phase, so the
-    // first decision is opened here (the deciding seat answers it from the
-    // opening planning step) and each answer opens the next one.
+    // Step 2's spend choice: a Great-War scenario has no prep phase, so the first decision opens here.
     if (openGwBuildPointDecision(G)) G.flags.gwSetupPending = true;
   }
 
-  // A Great-War scenario opens with the war already in progress (playbook p. 7),
-  // so it does not begin the 1850 campaign; `beginScenarioGw` already wrote the
-  // `greatWarOutbreak` line that names its own start.
+  // A Great-War scenario opens with the war in progress (playbook p. 7) and does not
+  // begin the 1850 campaign; `beginScenarioGw` already logged its own start.
   if (!def.special.gwTutorial && !def.special.altGw) {
     G.log.push({id: G.nextLogId++, turn: G.turn, phase: "prep", key: "campaignStarted", args: {}});
   }
   if (def.id !== "campaign") {
-    // A separate line names the scenario, so the campaign's original log entry
-    // (and every test that reads its empty `args`) stays exactly as it was.
+    // A separate line names the scenario, leaving the campaign's log entry (and its empty `args`) untouched.
     log(G, undefined, "scenarioStarted", {
       scenario: def.id,
       name: def.name,
@@ -434,18 +387,11 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   }
   log(G, undefined, "seatOrder", {order: POWERS.join(", ")});
   G.phase = "prep";
-  // Power Projection is derived from the board (3.3.1).  A scenario's stored
-  // value is the printed marker where the print and the formula agree, and the
-  // campaign's UK 8 / FR 3 / RU 3 agree because the printed naval-base station
-  // at Algeria is modelled.  The 1870/1880 prints now store their own line
-  // (UK 8 / FR 4 / RU 3); only AU is stored at the derived 1 there, because the
-  // printed 0 contradicts its own map.  Keeping the scenario value equal to the
-  // formula means the track the player sees at setup and the one 20.6 derives
-  // at the first end phase are the same.
-  // Rounds 1–6 added typed records that this function does not have to spell
-  // out one by one: the migration is the single list of documented defaults
-  // (build box, Italy MPIT, revealed goals, GW lifecycle, …), so a fresh game
-  // and a migrated old save have exactly the same shape.
+  // Power Projection is derived from the board (3.3.1).  A scenario's stored value is
+  // the printed marker where print and formula agree (the campaign's UK 8 / FR 3 / RU 3
+  // agree because the Algeria naval-base station is modelled; 1870/1880 store UK 8 /
+  // FR 4 / RU 3, with AU at the derived 1 because the printed 0 contradicts its map).
+  // `ensureStateDefaults` then fills every typed record this function omits.
   return ensureStateDefaults(G);
 };
 
@@ -454,10 +400,8 @@ const dieIndex = (ctx: Ctx, length: number): number =>
   length <= 0 ? 0 : Math.min(length - 1, Math.max(0, (randomOf(ctx)?.Die(length) ?? 1) - 1));
 
 /**
- * The decade a scenario turn belongs to, without importing `economy` (which
- * imports this module's siblings).  The mapping is the campaign's, so a
- * scenario that starts at turn 3 begins in the 1870s and one at turn 4 in the
- * 1880s, exactly as the printed headers say.
+ * The decade a scenario turn belongs to, without importing `economy` (which imports
+ * this module's siblings); the mapping is the campaign's, as the printed headers say.
  */
 const SCENARIO_TURN_DECADES = ["1850s", "1860s", "1870s", "1880s", "1890s", "1900s", "1910s"] as const;
 const decadeForScenarioTurn = (turn: number): Decade => {

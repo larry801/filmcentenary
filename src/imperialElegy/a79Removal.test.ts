@@ -1,11 +1,8 @@
 /**
  * A79 Loose Grip — "Remove from the game if Tunisia and Libya are no longer
- * Ottoman controlled."
- *
- * The condition is checked both at the card's resolution (event and CP play)
- * and at every live control-marker change on the three named spaces.  Libya is
- * the printed pair Tripoli + Benghazi, so the card only leaves the game once
- * none of the three spaces is Ottoman controlled.
+ * Ottoman controlled."  Checked at resolution (event and CP play) and at each
+ * control change on the named spaces; Libya is Tripoli + Benghazi, so the card
+ * leaves only once none of the three is Ottoman controlled.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -119,7 +116,7 @@ describe("A79 removal at the card's resolution", () => {
 describe("A79 removal at a live control change", () => {
   test("the card leaves the game when the last Ottoman space changes hands", () => {
     const G = fresh();
-    // Tunisia is the last Ottoman space; the card is held by another power.
+    // Tunisia is the last Ottoman space; FR holds the card.
     G.spaces.tripoli.control = "FR";
     G.spaces.benghazi.control = "FR";
     G.spaces.tunisia.control = "OT";
@@ -153,7 +150,6 @@ describe("A79 removal at a live control change", () => {
     const G = fresh();
     for (const id of NAMED) G.spaces[id].control = "FR";
     G.powers.UK.hand = [LOOSE_GRIP_CARD];
-    // Re-establishing Ottoman control over one space keeps the condition false.
     placeControlMarker(G, "tunisia", "OT");
     expect(looseGripRemovalDue(G)).toBe(false);
     expect(G.powers.UK.hand).toContain(LOOSE_GRIP_CARD);

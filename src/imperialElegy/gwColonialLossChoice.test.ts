@@ -1,6 +1,6 @@
 /**
  * 29.2 The Colonial War — the losing alliance chooses which of its units
- * eliminates (or which army takes the step loss).  The winner then takes the
+ * eliminates (or which army takes the step loss); the winner then takes the
  * unoccupied spaces.
  */
 import {Ctx} from "boardgame.io";
@@ -64,8 +64,7 @@ describe("29.2 losing-side loss choice", () => {
     expect(roll.losses).toEqual([]);
     expect(G.units[target.id].steps).toBe(2);
 
-    // The helper's deterministic fallback is still available for bots and
-    // non-interactive callers.
+    // The deterministic fallback remains for bots and non-interactive callers.
     const G2 = baseGw();
     placeUnit(G2, "FR", "army", "sudan", 2);
     placeUnit(G2, "FR", "army", "nigeria", 2);
@@ -90,8 +89,7 @@ describe("29.2 losing-side loss choice", () => {
     expect(G.pending?.power).toBe("GE");
     expect(G.pending?.options.map((o) => o.id).sort()).toEqual([full.id, reduced.id].sort());
 
-    // The losing player chooses the full army, so it loses one step instead of
-    // the reduced army being eliminated.
+    // The loser steps the full army instead of losing the reduced one.
     expect(resolvePending(G, makeCtx([], "0"), full.id)).toBeUndefined();
     expect(G.units[full.id].steps).toBe(1);
     expect(G.units[reduced.id].steps).toBe(1);

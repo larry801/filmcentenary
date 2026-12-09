@@ -1,23 +1,8 @@
 /**
- * Regression tests for six engine bugs found by seeded self-play.
- *
- * Each case started from a real campaign (a seeded boardgame.io match driven by
- * the Rule 34 bot) and failed there, not in a hand-built fixture:
- *
- *  1. `applyPrepCharacteristics` pushed The Dual Monarchy into AU's hand
- *     without removing the physical copy from the deck/discard, so a later
- *     shuffle produced two A047s.
- *  2. `canRecruitIn` said "legal" while `recruit` refused on the 5.5 stacking
- *     cap, so the hotseat bot re-sent the rejected build forever.
- *  3. `canRecruitIn` ignored A83 Liberal Reforms' "no armies this impulse",
- *     with the same deadlock.
- *  4. `gwWinterBegin` opened a pending decision from a phase `onBegin` hook;
- *     `openDecision` calls `setActivePlayers`, which boardgame.io rejects in
- *     that hook, so the winter move was rolled back and the GW deadlocked.
- *  5. The bot passed in the GW maneuver while holding GW-10 Exhaustion, which
- *     27.3 forbids; `gwPass` refused and the seat had no legal move.
- *  6. The bot "marched" onto enemy- and ally-held spaces instead of declaring
- *     a battle, so `performGwManeuver` refused the move every impulse.
+ * Regression tests for engine bugs found by seeded self-play: each case started
+ * from a real campaign (a seeded boardgame.io match driven by the Rule 34 bot) and
+ * failed there, not in a hand-built fixture. Each block below names the bug and
+ * the printed rule it broke, and its comments keep the reproduction.
  */
 import {Ctx} from "boardgame.io";
 import {CreateGameReducer, InitializeGame, ProcessGameConfig} from "boardgame.io/internal";
@@ -54,9 +39,7 @@ const makeCtx = (playerID: string | null = "0"): Ctx =>
 
 const fresh = (): ImperialElegyState => setupImperialElegy(makeCtx());
 
-// ---------------------------------------------------------------------------
 // 1. The Dual Monarchy is one physical card
-// ---------------------------------------------------------------------------
 
 describe("1 — The Dual Monarchy is never duplicated", () => {
   test("adding it on turn 2 moves the copy out of the deck and discard", () => {
@@ -64,8 +47,7 @@ describe("1 — The Dual Monarchy is never duplicated", () => {
     G.turn = 2;
     G.phase = "end";
     G.powers.AU.hand = [];
-    // Played for CP on turn 1, so the single copy is in the discard pile and the
-    // prep deck merge will shuffle it back into the deck.
+    // Played for CP on turn 1, so the single copy is in the discard the prep merge reshuffles.
     G.discard.push("IE-A047");
     G.deck = G.deck.filter((id) => id !== "IE-A047");
 
@@ -95,9 +77,7 @@ describe("1 — The Dual Monarchy is never duplicated", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 2 / 3. The recruitment decision must agree with the move
-// ---------------------------------------------------------------------------
 
 describe("2 — the stacking cap is part of the recruitment decision", () => {
   test("canRecruitIn refuses a full space and the move agrees", () => {
@@ -107,8 +87,7 @@ describe("2 — the stacking cap is part of the recruitment decision", () => {
     G.cpRemaining = 3;
     // Keep the manpower ceiling out of the way so the only refusal is stacking.
     G.powers.GE.manpower = 12;
-    // A reduced army in the space would legally be flipped in place instead, so
-    // make every German army there full strength first.
+    // A reduced army there would legally flip in place, so make them all full strength.
     for (const unit of landUnitsIn(G, "berlin")) unit.steps = 2;
     // Berlin is a European key (cap 3): fill it with the power's own armies.
     for (let i = 0; i < 5 && landUnitsIn(G, "berlin").filter((unit) => isArmyKind(unit.kind)).length < 3; i += 1) {
@@ -152,9 +131,7 @@ describe("3 — A83 Liberal Reforms is part of the recruitment decision", () => 
   });
 });
 
-// ---------------------------------------------------------------------------
 // 4. The winter hook must not touch stage events
-// ---------------------------------------------------------------------------
 
 describe("4 — resolving the winter opens no stage event from onBegin", () => {
   /** A GW harness that can start the war from inside a real move. */
@@ -194,8 +171,7 @@ describe("4 — resolving the winter opens no stage event from onBegin", () => {
     const phaseOf = () => {
       const ctxPhase = (state.ctx as {phase?: string}).phase;
       const gPhase = (state.G as ImperialElegyState).phase;
-      // The engine sets G.phase before the framework's ctx catches up; either is
-      // a valid "the winter was reached" signal.
+      // The engine sets G.phase before the framework ctx catches up; either is a valid signal.
       return ctxPhase === "gwWinter" || gPhase === "gwWinter" ? "gwWinter" : ctxPhase;
     };
     for (let step = 0; step < 40 && !sawError && phaseOf() !== "gwWinter"; step += 1) {
@@ -213,15 +189,12 @@ describe("4 — resolving the winter opens no stage event from onBegin", () => {
       state = next;
     }
     expect(sawError).toBeNull();
-    // The winter resolved to a pending decision (or straight on to planning):
-    // either way the hook itself completed.
+    // The winter resolved to a pending decision or straight on to planning; the hook completed.
     expect(["gwWinter", "gwPlanning", "gameOver"]).toContain(phaseOf());
   });
 });
 
-// ---------------------------------------------------------------------------
 // 5 / 6. The bot must never name a GW move the engine refuses
-// ---------------------------------------------------------------------------
 
 describe("5 — GW-10 Exhaustion: the bot plays it instead of passing", () => {
   test("a bot holding Exhaustion chooses a legal card play", () => {
@@ -273,9 +246,8 @@ describe("6 — the bot attacks enemies, never allies or illegal targets", () =>
     G.powers.AU.alliance = "taCommitted";
     G.powers.GE.gwBudget = 3;
 
-    // An allied (Austrian) army standing next to a German one must never be the
-    // target: `hostileOwner` is false for an ally, so `beginLandBattle` would
-    // refuse the attack and the bot would spin on a rejected move.
+    // An allied (Austrian) army next to a German one must never be the target:
+    // `hostileOwner` is false for an ally, so the attack would be refused forever.
     const german = Object.values(G.units).find((unit) => unit.owner === "GE" && !unit.naval)!;
     const neighbour = neighboursOf(german.space as string).find((id) => G.spaces[id] !== undefined)!;
     const ally: typeof german = {id: "uAlly", kind: "minorArmy", owner: "AU", steps: 2, space: neighbour, naval: false};
@@ -287,8 +259,7 @@ describe("6 — the bot attacks enemies, never allies or illegal targets", () =>
       const decision = botDecision(G, makeCtx("0"), "GE");
       if (decision.move !== "landBattle") continue;
       const to = String((decision.args ?? [])[1]);
-      // Whatever it attacks must hold a genuinely hostile unit, so the engine
-      // will accept the battle.
+      // Whatever it attacks must hold a genuinely hostile unit for the engine to accept.
       const defenders = landUnitsIn(G, to).filter((unit) => hostileOwner(G, "GE", unit.owner));
       expect(defenders.length).toBeGreaterThan(0);
     }
@@ -330,9 +301,7 @@ describe("6 — the bot attacks enemies, never allies or illegal targets", () =>
   });
 });
 
-// ---------------------------------------------------------------------------
 // 7 / 8. Two more bot deadlocks found by the limited-war sweep
-// ---------------------------------------------------------------------------
 
 describe("7 — a rebel space is not a legal GW battle target", () => {
   test("the bot never names a battle into a rebel space during the GW", () => {
@@ -401,9 +370,7 @@ describe("8 — the prep stability discard happens once per phase", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 9. A non-player naval defender must not crash the 19.2/19.5 modifiers
-// ---------------------------------------------------------------------------
 
 describe("9 — a minor power's fleet can be the naval defender", () => {
   const baseGw = (G: ImperialElegyState): void => {
@@ -450,9 +417,7 @@ describe("9 — a minor power's fleet can be the naval defender", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 10. A naval box is never a land-battle origin
-// ---------------------------------------------------------------------------
 
 describe("10 — the GW bot does not attack from a naval box", () => {
   test("a fleet sharing a box with an enemy army is not used as a land attacker", () => {
@@ -493,9 +458,7 @@ describe("10 — the GW bot does not attack from a naval box", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 11. A GW naval move may not enter a rebel space (32.5)
-// ---------------------------------------------------------------------------
 
 describe("11 — a rebel space is not a legal GW naval destination", () => {
   test("the destination gate refuses it before the move is attempted", () => {
@@ -528,9 +491,7 @@ describe("11 — a rebel space is not a legal GW naval destination", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 12. The Rule 34 B1 die is rolled, not fixed
-// ---------------------------------------------------------------------------
 
 describe("12 — the B1 priority die is actually rolled", () => {
   test("different dice reach different priority rows", () => {
@@ -571,9 +532,7 @@ describe("12 — the B1 priority die is actually rolled", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 13. A non-player defender never owns a decision
-// ---------------------------------------------------------------------------
 
 describe("13 — an independent major's units are not a deciding seat", () => {
   test("defenderSupportPower ignores a non-player defender name", () => {
@@ -627,9 +586,7 @@ describe("13 — an independent major's units are not a deciding seat", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 14. A card parked in front of a player is in exactly one zone
-// ---------------------------------------------------------------------------
 
 describe("14 — A027 Foreign Investment lives only in the industry slot", () => {
   /** Every zone a physical card can occupy, for the duplicate check. */
@@ -679,9 +636,7 @@ describe("14 — A027 Foreign Investment lives only in the industry slot", () =>
   });
 });
 
-// ---------------------------------------------------------------------------
 // 15. A "discard a random card" effect never indexes past the hand
-// ---------------------------------------------------------------------------
 
 describe("15 — random-discard effects clamp an out-of-range die", () => {
   /** A ctx whose die ignores `sides`, so every face — including nonsense — is reachable. */

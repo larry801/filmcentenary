@@ -1,11 +1,8 @@
 /**
- * The after-battle report is public state, not only a log line.
- *
- * It records the dice, the winner and — the part the table asked for — the
- * losses each side actually took.  The CRT budget is not enough: a
+ * The after-battle report is public state: it records the dice, the winner and
+ * the step losses each side actually took (the CRT budget is not enough — a
  * `combatLosses` answer decrements it, so the report counts the loss
- * applications themselves.  Keeping the report in `G` is also what lets every
- * client raise the same dialog instead of only the seat that answered.
+ * applications), and every client raises the same dialog from `G`.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -59,9 +56,8 @@ const clearLand = (G: ImperialElegyState, space: string): void => {
 };
 
 /**
- * One GE army attacks one FR army.  With a single loss candidate per side the
- * engine takes the losses deterministically (no `combatLosses` dialogue), so
- * the fixture exercises the same `applyOneLoss` path a real battle uses.
+ * One GE army attacks one FR army; one loss candidate per side, so `applyOneLoss`
+ * settles deterministically.
  */
 const fixture = (dice: number[]): ImperialElegyState => {
   const G = setupImperialElegy(makeCtx());

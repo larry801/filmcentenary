@@ -43,11 +43,9 @@ export interface WarPanelProps {
 }
 
 /**
- * A non-player power's printed name in the UI language.
- *
- * `loneMinorDefender` returns the minor's *name* ("Denmark"), not a space id,
- * so the space label is reached through the minor's printed home space; a
- * minor with no home falls back to the name as printed on its counters.
+ * A non-player power's printed name. `loneMinorDefender` returns the minor's
+ * *name* ("Denmark"), so the label is reached through its printed home space; a
+ * minor with no home falls back to its counter name.
  */
 const minorName = (t: ReturnType<typeof ieT>, locale: "en" | "zh_CN", minor: string | null): string => {
   if (minor === null || minor === "") return "—";
@@ -66,14 +64,12 @@ export const WarPanel = (props: WarPanelProps) => {
     callableMinors, warMinorValue, setWarMinor, confirmSurrender, setConfirmSurrender,
     doAction, moves, onOpenReference,
   } = props;
-  // Aux Armes: a neutral power may volunteer for the defending side without an
-  // invitation when the card's two-key/two-power clause opened the war.
+  // Aux Armes: a neutral may volunteer for the defender when the card's two-key clause opened the war.
   const neutralJoin = viewer !== null && pending === null && !eliminated
     && (war.status === "warAim" || war.status === "alliance")
     ? neutralJoinEligibility(G, war, viewer)
     : null;
-  // 13.7: the defending seat may play one card for its CP war budget while the
-  // war is still in its war-aim/alliance steps.
+  // 13.7: the defending seat may play one card for CP war budget in the aim/alliance steps.
   const isDefender = viewer !== null && (viewer === war.defender || war.defenderAllies.includes(viewer));
   const budgetCards = viewer === null || !isDefender || eliminated || pending !== null
     || !["warAim", "alliance"].includes(war.status)
@@ -134,7 +130,7 @@ export const WarPanel = (props: WarPanelProps) => {
         {isBelligerent && !eliminated && pending === null && (
           <div className="ie-war-controls">
             {/* 13.2/14.3: the attacker opens the aim and initiative steps; the
-                defender's own choices there (13.7, 8.2, 13.6) are below. */}
+                defender's own choices (13.7, 8.2, 13.6) are below. */}
             {viewer === war.attacker && (war.status === "warAim" || war.status === "alliance") && (
               <button className="ie-btn" onClick={() => doAction(() => moves.startWarManeuver(), {label: t.startWar})}>{t.startWar}</button>
             )}
@@ -174,8 +170,7 @@ export const WarPanel = (props: WarPanelProps) => {
               </div>
             )}
             {/* 13.6: a defender may concede before the maneuver starts, at any
-                impulse; 15.5 keeps the maneuver-time offer to the seat whose
-                impulse is open (4.4), so the button matches the move. */}
+                impulse; 15.5/4.4 keeps the maneuver-time offer to the impulse holder. */}
             {isPrincipal && viewer !== null && canSurrender(G, viewer)
               && (war.status !== "maneuver" || holdsWarImpulse(G, viewer)) && (
               <button data-testid="ie-surrender" className={`ie-btn secondary${confirmSurrender ? " danger" : ""}`} onClick={() => {
@@ -184,8 +179,8 @@ export const WarPanel = (props: WarPanelProps) => {
                 setConfirmSurrender(false);
               }}>{confirmSurrender ? bi(locale, "Confirm surrender", "确认投降") : bi(locale, "Surrender", "投降")}</button>
             )}
-            {/* 16.1.4/16.1.5: both primaries may agree to end the fighting,
-                with one side conceding a treaty option or with no terms. */}
+            {/* 16.1.4/16.1.5: both primaries may agree to end the fighting, one
+                side conceding a treaty option, or with no terms. */}
             {isPrincipal && phase === "wartime" && war.status === "maneuver" && viewer !== null && !pending && (
               <>
                 <button
@@ -210,15 +205,14 @@ export const WarPanel = (props: WarPanelProps) => {
                 </button>
               </>
             )}
-            {/* 15.0: the impulse holder passes its impulse on ("战争停牌"), and a
-                war already recorded as won (15.5) is sent on to its victory
-                step by any belligerent. */}
+            {/* 15.0: the impulse holder passes its impulse ("战争停牌"); a war
+                already recorded as won (15.5) moves to its victory step. */}
             {phase === "wartime" && canPassWarImpulse(G, viewer!) && (
               <button className="ie-btn" disabled={war.passed.includes(viewer!)} onClick={() => doAction(() => moves.passWarMove(), {label: t.passWar})}>{t.passWar}</button>
             )}
             {/* 15.0's all-passed boundary is where a maneuver settles; the last
-                pass already does this, so the button is the manual recovery for
-                a settlement that returned without opening a decision. */}
+                pass already does this — a manual recovery for a settlement that
+                returned without opening a decision. */}
             {phase === "wartime" && war.status === "maneuver" && warAllPassed(war) && (
               <button className="ie-btn" onClick={() => doAction(() => moves.resolveWar(), {label: t.resolveWar})}>{t.resolveWar}</button>
             )}

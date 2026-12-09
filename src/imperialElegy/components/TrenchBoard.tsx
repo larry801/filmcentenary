@@ -1,11 +1,7 @@
 /**
- * The War tab's trench-battle list (rule 28.1).
- *
- * The dead sideboard JPG tab is gone; the trenches are a list the reader can
- * act on instead: each row names the space, whose side the 28.1.1 marker
- * favours and both forces standing there.
- * Clicking a row focuses the space on the map (`onSelect`), which is the same
- * selection every other map control uses.
+ * The War tab's trench-battle list (rule 28.1): each row names the space, whose
+ * side the 28.1.1 marker favours and both forces standing there; clicking a row
+ * focuses that space on the map (`onSelect`).
  *
  * The rows are pure data (`trenchRows.ts`); this file only renders them.
  */
@@ -31,9 +27,8 @@ const STATUS_LABEL: Record<TrenchRow["status"], {en: string; zh: string}> = {
 };
 
 /**
- * The marker names the side, not the power: 28.1.1 talks about "the Attacker"
- * and "the Defender" of the battle, so the row underlines the force the marker
- * favours instead of guessing which power that is.
+ * The marker names the side, not the power: 28.1.1 talks about "the Attacker" and
+ * "the Defender", so the row underlines the force the marker favours.
  */
 const sideLine = (side: TrenchSide, locale: "en" | "zh_CN"): string => {
   const elite = side.eliteCorps > 0

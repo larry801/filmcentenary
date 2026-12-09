@@ -1,8 +1,7 @@
 /**
- * The framing bar in the map's top-left corner (the chips and the theatre
- * list) reaches the map as a `frame` request.  The map is memoized, so its
- * comparison has to treat a new request as a change; when it did not, the
- * controls were clickable but the view never moved.
+ * The framing bar (the chips and the theatre list) reaches the map as a `frame`
+ * request.  The map is memoized, so its comparison must treat a new request as a
+ * change; when it did not, the controls were clickable but the view never moved.
  */
 import {IEMapProps, MapFrameRequest} from "./components/map";
 import {mapPropsEqual} from "./components/map";
@@ -52,8 +51,7 @@ describe("the map's memo comparison", () => {
   });
 
   test("a context-request callback re-renders the map", () => {
-    // The popover's opener: a memoised map that ignored this prop would swallow
-    // every right-click and long-press.
+    // The popover's opener: a memoised map ignoring it swallows every right-click.
     const first = () => undefined;
     const second = () => undefined;
     expect(mapPropsEqual(props({onContextRequest: first}), props({onContextRequest: first}))).toBe(true);

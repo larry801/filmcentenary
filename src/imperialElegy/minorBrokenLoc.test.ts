@@ -1,12 +1,8 @@
 /**
- * 5.6.1 / 5.6.2 — broken lines of communication for non-player (minor) powers.
- *
- * 5.6.1: a non-player supply source is a home key the minor controls and needs
- * no second key; a non-player power may also trace to an allied player's supply
- * source.  5.6.2: an out-of-supply army loses one step at the start of the
- * owning player's impulse, takes -1 in battle and cannot support.  For a minor
- * army that impulse belongs to its controlling player (or, when independent and
- * fighting on a side, the first player on that side).
+ * 5.6.1 / 5.6.2: broken lines of communication for non-player (minor) powers.
+ * 5.6.1: a minor's supply source is a controlled home key, no second key
+ * needed, and it may trace to an allied player's source. 5.6.2: an out-of-supply
+ * army loses a step at the owning impulse, takes -1 in battle and cannot support.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -80,9 +76,7 @@ const finishSupportWindows = (G: ImperialElegyState, ctx: Ctx): void => {
   while (G.pending?.kind === "combatSupport" && guard++ < 6) chooseSupport(G, ctx, "done");
 };
 
-// ---------------------------------------------------------------------------
-// 5.6.1 supply and detection
-// ---------------------------------------------------------------------------
+// --- 5.6.1 supply and detection --------------------------------------------
 
 describe("5.6.1 minor supply", () => {
   test("a minor in its own controlled home key is in supply without a second key", () => {
@@ -105,22 +99,18 @@ describe("5.6.1 minor supply", () => {
 
   test("a non-player supply source may trace to its controlling player's supply source", () => {
     const G = controlledMinorWar();
-    // Serbia's home is lost, but the unit sits in a German home key RU has
-    // captured and linked to its own supply network.
+    // Serbia's home is lost, but the unit sits in a German key RU captured and linked to its supply.
     G.spaces.serbia.control = "GE";
     for (const space of ["warsaw", "vilnius", "minsk", "moscow", "st-petersburg", "riga"]) {
       if (G.spaces[space]) G.spaces[space].control = "RU";
     }
-    // RU home keys still supply RU, so a minor in a friendly, connected space
-    // traces to RU's source.
+    // RU home keys still supply RU, so a friendly connected space traces to RU's source.
     const supplied = minorHasLoc(G, "Serbia", "moscow");
     expect(supplied).toBe(true);
   });
 });
 
-// ---------------------------------------------------------------------------
-// 5.6.2 (1) step loss at the controlling player's impulse
-// ---------------------------------------------------------------------------
+// --- 5.6.2 (1) step loss at the controlling player's impulse ---------------
 
 describe("5.6.2 minor step loss", () => {
   test("a controlled minor's broken army loses its step on the controller's impulse only", () => {
@@ -170,9 +160,7 @@ describe("5.6.2 minor step loss", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 5.6.2 (2) -1 land battle modifier
-// ---------------------------------------------------------------------------
+// --- 5.6.2 (2) -1 land battle modifier -------------------------------------
 
 describe("5.6.2 minor battle modifier", () => {
   test("a minor army defending out of supply gives its side -1", () => {
@@ -198,9 +186,7 @@ describe("5.6.2 minor battle modifier", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 5.6.2 (3) no support
-// ---------------------------------------------------------------------------
+// --- 5.6.2 (3) no support --------------------------------------------------
 
 describe("5.6.2 minor armies cannot support out of supply", () => {
   test("a broken-LoC minor army is removed from the support candidates", () => {
@@ -229,9 +215,7 @@ describe("5.6.2 minor armies cannot support out of supply", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 5.6 / 5.6.1 sea LoC
-// ---------------------------------------------------------------------------
+// --- 5.6 / 5.6.1 sea LoC ---------------------------------------------------
 
 describe("5.6.1 minor sea LoC", () => {
   test("an enemy fleet blocks a minor army's sea trace in wartime", () => {

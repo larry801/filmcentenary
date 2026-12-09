@@ -1,12 +1,4 @@
-/**
- * The camera's walk: the pure part of WASD and the touch stick.
- *
- * Both controls answer the same question — "how fast is the look-at point
- * moving this frame, and which way" — so the arithmetic lives here rather than
- * inside the component's animation loop, where it could not be tested without
- * a browser.  A unit is a fraction of full speed: `1` is a key held down or a
- * stick pushed to the rim, `0.5` half of either.
- */
+/** The camera's walk: pure arithmetic behind WASD and the touch stick, testable without a browser; a unit is a fraction of full speed. */
 export interface WalkInput {
   /** Positive walks up the screen, away from the camera. */
   forward: number;
@@ -16,11 +8,7 @@ export interface WalkInput {
 
 export const STILL: WalkInput = {forward: 0, right: 0};
 
-/**
- * How fast a held key or a fully deflected stick walks, in CSS pixels per
- * second of the stage.  Expressed the way a drag is, so the same camera
- * distance means the same feel on a phone and on a desk.
- */
+/** Walking speed of a held key or fully deflected stick, in CSS pixels per second — expressed as a drag, so phone and desk match. */
 export const WALK_PIXELS_PER_SECOND = 620;
 
 const clampAxis = (value: number): number => Math.max(-1, Math.min(1, value));
@@ -31,13 +19,7 @@ export const stickAxis = (offset: number, radius: number): number => {
   return clampAxis(offset / radius);
 };
 
-/**
- * The walk a set of held keys asks for.
- *
- * W and S are opposite on the forward axis, A and D on the right axis, and a
- * key and its opposite cancel — holding both walks nowhere rather than
- * jittering.  Any other key is ignored, so the map's own shortcuts still work.
- */
+/** The walk held keys ask for; a key and its opposite cancel, and any other key is ignored so the map shortcuts work. */
 export const keysWalk = (keys: Iterable<string>): WalkInput => {
   let forward = 0;
   let right = 0;

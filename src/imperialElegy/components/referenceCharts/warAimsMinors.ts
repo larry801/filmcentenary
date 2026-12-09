@@ -1,10 +1,7 @@
 /**
- * Chart 4 — War Aims, wartime actions, the Non-Player Alliance Table, victory
- * types and treaty options.
- *
- * The alliance rows are transcribed from `engine/limitedWar.ts`
- * (`NON_PLAYER_ALLIANCE_TABLE`) where the engine already owns them; the rules
- * text around them is the printed player aid's own wording.
+ * Chart 4 — War Aims, wartime actions, the Non-Player Alliance Table, victory types and treaty
+ * options. Alliance rows are transcribed from `engine/limitedWar.ts`
+ * (`NON_PLAYER_ALLIANCE_TABLE`); the surrounding text is the printed player aid's wording.
  */
 import {bullets, prose, same, sub, t, table, type ChartText} from "./types";
 

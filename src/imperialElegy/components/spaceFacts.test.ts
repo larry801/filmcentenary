@@ -1,10 +1,7 @@
 /**
- * The hover card's unit grouping.
- *
- * Reported as "地块tooltip 内容太少 只显示有几个单位": the card now lists every
- * counter group, so these tests pin what "every" means — minor powers and
- * rebels included, stale ids skipped, and the reduced rule shared with the
- * map's own tokens.
+ * The hover card's unit grouping.  Reported as "地块tooltip 内容太少 只显示有几个单位":
+ * the card now lists every counter group — minor powers and rebels included,
+ * stale ids skipped, and the reduced rule shared with the map's own tokens.
  */
 import {spaceFacts, spaceUnitGroups} from "./spaceFacts";
 import {stackSummary} from "./stackSummary";
@@ -49,8 +46,7 @@ describe("spaceUnitGroups", () => {
   });
 
   test("lists the counters the map's tokens leave out", () => {
-    // `stackSummary` keeps the six majors only; the card reports what is on the
-    // board, so a minor's army and a rebel are listed too.
+    // `stackSummary` keeps the six majors only; the card also lists a minor's army and a rebel.
     const units = [
       unit("m1", {owner: "Serbia"}),
       unit("r1", {owner: "REBEL:Bulgaria"}),
@@ -88,8 +84,7 @@ describe("spaceUnitGroups", () => {
   });
 
   test("an EC with one step is full, not reduced", () => {
-    // Same rule as `stackSummary`: elite corps and expeditionary forces have a
-    // single step, so one remaining step is their full strength.
+    // Same rule as `stackSummary`: ECs and expeditionary forces have one step, so one step is full strength.
     const groups = spaceUnitGroups(state([
       unit("a", {kind: "eliteCorps", steps: 1}),
       unit("b", {kind: "expeditionary", steps: 1}),

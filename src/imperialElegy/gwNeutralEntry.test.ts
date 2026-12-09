@@ -1,8 +1,7 @@
 /**
- * 29.3 Neutral player powers in the Great War — the winter player choice, the
- * 8.4 / "larger alliance" limits, the roll-off order, the joining free
- * redeployment / deploy reserves / order slot, the stay-out free redeployment
- * and bonus CP, the opposing alliance bonus impulse, and privacy.
+ * 29.3 Neutral player powers in the Great War — the winter choice, the 8.4 /
+ * "larger alliance" limits, the roll-off order, joining free actions, the
+ * stay-out free redeployment and bonus CP, the opposing bonus impulse, privacy.
  */
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -111,8 +110,7 @@ const choose = (G: ImperialElegyState, optionId: string, dieValue = 3): string |
 
 describe("29.3 neutral entry decision", () => {
   test("the winter stops for the neutral choice; joining grants the seat and free actions", () => {
-    // TA starts with two powers so RU joining the Entente leaves 2v2: 31.0
-    // would otherwise end the war for the one-power Triple Alliance.
+    // TA starts with two powers so RU joining leaves 2v2 (else 31.0 ends it).
     const G = baseGw(["FR"], ["GE", "AU"], ["RU"]);
     const res = resolveGwWinter(G, ctxFor("0"));
     expect(res.ok).toBe(true);
@@ -120,17 +118,14 @@ describe("29.3 neutral entry decision", () => {
     expect(res.awaitingNeutrals).toBe(true);
     expect(G.pending?.kind).toBe("gwNeutralEntry");
     expect(G.pending?.power).toBe("RU");
-    // RU may only join the smaller Entente (the Triple Alliance already has two
-    // players, 29.3's "not larger than the opposing alliance").
+    // RU may only join the smaller Entente (29.3: not larger than the opposing alliance).
     expect(optionIds(G)).toEqual(["join:te", "stay"]);
 
-    // Join the Entente.
     expect(choose(G, "join:te")).toBeUndefined();
     expect(G.powers.RU.alliance).toBe("teCommitted");
     expect(G.gw!.te).toContain("RU");
     expect(G.gw!.belligerents).toContain("RU");
     expect(G.gw!.neutrals).not.toContain("RU");
-    // The next free player slot, after the existing player slots.
     expect(G.gw!.order).toContain("RU");
     expect(G.gw!.order.indexOf("RU")).toBeGreaterThan(G.gw!.order.indexOf("GE"));
     expect(G.pending?.kind).toBe("gwNeutralAction");
@@ -147,7 +142,6 @@ describe("29.3 neutral entry decision", () => {
     expect(G.powers.RU.reserves).toEqual(reservesBefore.slice(placed.length));
     expect(G.log.some((entry) => entry.key === "gwNeutralDeploy" && entry.power === "RU")).toBe(true);
 
-    // Free redeployment: one unit to a friendly destination.
     const beforeRedeploy = Object.keys(G.units).find((id) => {
       const unit = G.units[id];
       return unit.owner === "RU" && unit.naval !== true && Boolean(unit.space);
@@ -167,7 +161,6 @@ describe("29.3 neutral entry decision", () => {
     expect(G.spaces[from!].units).not.toContain(unitId);
     expect(G.log.some((entry) => entry.key === "gwNeutralRedeploy" && entry.power === "RU")).toBe(true);
 
-    // Finish the (only) neutral: the winter closes and planning begins.
     expect(choose(G, "done")).toBeUndefined();
     expect(G.pending).toBeNull();
     expect(G.gw!.neutralEntry).toBeNull();
@@ -183,8 +176,6 @@ describe("29.3 neutral entry decision", () => {
     phases.gwWinter.onBegin(G, ctxFor("0"));
     expect(G.pending?.kind).toBe("gwNeutralEntry");
     expect(G.pending?.power).toBe("AU");
-    // The phase stayed on winter, so the boardgame.io hook did not advance to
-    // planning before the player answered.
     expect(G.phase).toBe("gwWinter");
     expect(choose(G, "stay")).toBeUndefined();
     expect(choose(G, "done")).toBeUndefined();
@@ -198,13 +189,11 @@ describe("29.3 neutral entry decision", () => {
     expect(order.map((entry) => entry.power)).toEqual(["AU", "OT", "UK"]);
     expect(order.map((entry) => entry.roll)).toEqual([5, 4, 2]);
 
-    // UK and AU tie on 3; the reroll ranks UK first without letting OT's lower
-    // initial 2 jump the queue.
+    // UK and AU tie on 3; the reroll ranks UK first without letting OT's 2 jump.
     const tied = rollOffNeutralOrder(G, seqCtx([3, 3, 2, 6]), ["UK", "AU", "OT"]);
     expect(tied.map((entry) => entry.power)).toEqual(["UK", "AU", "OT"]);
     expect(tied.map((entry) => entry.roll)).toEqual([3, 3, 2]);
 
-    // A constant die can never loop forever and keeps the seat order.
     const constant = rollOffNeutralOrder(G, ctxFor("0", 3), ["UK", "AU", "OT"]);
     expect(constant.map((entry) => entry.power)).toEqual(["UK", "AU", "OT"]);
   });
@@ -216,7 +205,6 @@ describe("29.3 neutral entry decision", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) throw new Error(res.message);
     expect(optionIds(G)).toEqual(["join:ta", "stay"]);
-    // A direct attempt at the full alliance is refused and changes nothing.
     expect(resolvePending(G, seatCtx("OT"), "join:te")).toBe(INVALID_MOVE);
     expect(G.powers.OT.alliance).toBe("neutral");
     expect(G.pending?.kind).toBe("gwNeutralEntry");
@@ -224,8 +212,7 @@ describe("29.3 neutral entry decision", () => {
 
   test("an eliminated ally no longer fills the 8.4 slot (30.1)", () => {
     const G = baseGw(["FR", "UK", "RU"], ["AU", "GE"], ["OT"]);
-    // `eliminatePower` removes the power from the GW rosters but its alliance
-    // chit stays in the committed box; the cap must count living players only.
+    // The chit stays in the committed box; the cap must count living players only.
     G.gw!.te = ["FR", "UK"];
     G.gw!.belligerents = ["FR", "UK", "AU", "GE"];
     G.powers.RU.eliminated = true;
@@ -266,11 +253,9 @@ describe("29.3 staying neutral", () => {
     expect(G.pending?.kind).toBe("gwNeutralAction");
     expect(optionIds(G)).toContain("cp:GE");
     expect(optionIds(G)).not.toContain("deploy");
-    // Giving the CP ends that neutral's choices and closes the winter.
     expect(choose(G, "cp:GE")).toBeUndefined();
     expect(G.pending).toBeNull();
     expect(G.log.some((entry) => entry.key === "gwNeutralBonusCp" && entry.power === "AU")).toBe(true);
-    // The bonus lands in GE's next planning budget.
     expect(G.powers.GE.gwBudget).toBe(Math.max(2, G.powers.GE.industry) + 1);
   });
 
@@ -281,8 +266,7 @@ describe("29.3 staying neutral", () => {
     expect(choose(G, "redeploy")).toBeUndefined();
     expect(pending(G).options.filter((entry) => entry.id.startsWith("unit:")).length).toBeGreaterThan(1);
 
-    // 12.15: one free redeployment action moves all of the power's land units,
-    // each once; the action stays open after each unit's destination.
+    // 12.15: one free redeployment moves all land units once; the action stays open.
     const moved: string[] = [];
     for (let i = 0; i < 2; i += 1) {
       if (i > 0) {
@@ -303,7 +287,6 @@ describe("29.3 staying neutral", () => {
       expect(G.pending?.kind).toBe("gwNeutralAction");
     }
 
-    // The menu comes back so the neutral can still give its bonus CP.
     expect(optionIds(G)).toContain("done");
     expect(choose(G, "done")).toBeUndefined();
     expect(G.pending).toBeNull();
@@ -313,8 +296,7 @@ describe("29.3 staying neutral", () => {
   test("declining the pending decision means staying neutral", () => {
     const G = baseGw(["FR"], ["GE"], ["AU"]);
     resolveGwWinter(G, ctxFor("0"));
-    // declinePending is exercised through the generic move: staying neutral is
-    // the printed "no" answer, then finish the free-action menu.
+    // Staying neutral is the printed "no" answer; then finish the free-action menu.
     expect(resolvePending(G, seatCtx("AU"), "stay")).toBeUndefined();
     expect(G.pending?.kind).toBe("gwNeutralAction");
     expect(choose(G, "done")).toBeUndefined();
@@ -348,7 +330,6 @@ describe("29.3 order slot and bonus impulse", () => {
     const G = baseGw(["FR"], ["GE", "AU"], [], ["GE", "AU", "FR"]);
     rebalanceBonusImpulse(G);
     expect(G.gw!.order.filter((slot) => slot === "bonus")).toHaveLength(1);
-    // Equal sizes have no bonus slot.
     G.powers.RU.alliance = "teCommitted";
     G.gw!.te.push("RU");
     rebalanceBonusImpulse(G);

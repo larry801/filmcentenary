@@ -2,13 +2,11 @@
  * The board's polite rejection notice.
  *
  * boardgame.io answers a refused move with a bare `INVALID_MOVE`, so the screen
- * would otherwise just not change: the click silently did nothing. The board
- * wraps its own moves and, when one is refused, raises this notice with the
- * action it tried and the best reason the UI already computed for that control.
+ * would otherwise just not change.  The board wraps its moves and raises this
+ * notice with the action it tried and the best reason the UI already computed.
  *
- * `role="status"` + `aria-live="polite"`: it is announced without stealing
- * focus, and it never blocks a click, so a wrong guess costs nothing but a
- * sentence. It dismisses itself so it cannot pile up.
+ * `role="status"` + `aria-live="polite"`: announced without stealing focus, never
+ * blocking a click; it dismisses itself so notices cannot pile up.
  */
 import React from "react";
 import {Icon} from "./Icon";

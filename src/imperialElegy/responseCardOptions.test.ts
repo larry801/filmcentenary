@@ -139,16 +139,14 @@ test("International Conference's event mode needs the WTT at 5", () => {
   G.powers.GE.hand = ["IE-A067"];
   const ctx = makeCtx("0");
 
-  // Printed "Play when the WTT reaches 5": below the top of the track the
-  // normal-event mode is shut, so the card cannot bank a free WTT decrease.
+  // Below the top of the track the normal-event mode is shut.
   G.wtt = 4;
   expect(eventPlayability(G, "GE", "IE-A067")).toMatchObject({ok: false, reason: "wtt-max"});
   expect(playCard(G, ctx, "IE-A067", "event")).toBe(INVALID_MOVE);
   expect(G.powers.GE.hand).toContain("IE-A067");
   expect(G.wtt).toBe(4);
 
-  // At 5 the printed normal-event mode is the WTT decrease; the +2 DRM stays
-  // exclusive to the open crisis window.
+  // At 5 the normal-event mode is the WTT decrease; +2 DRM stays response-only.
   G.wtt = 5;
   expect(playCard(G, ctx, "IE-A067", "event")).toBeUndefined();
   expect(G.wtt).toBe(4);
@@ -158,8 +156,7 @@ test("International Conference's event mode needs the WTT at 5", () => {
 });
 
 test("International Conference's normal event waits for a pending decision", () => {
-  // The normal-event mode is a standard impulse play, so it cannot pre-empt the
-  // crisis decision whose roll it would otherwise amend as a response.
+  // A normal impulse play cannot pre-empt the crisis decision it would amend.
   const {G} = startCrisisResponse();
   expect(eventPlayability(G, "GE", "IE-A067")).toMatchObject({ok: false, reason: "pending"});
   expect(playCard(G, makeCtx("0"), "IE-A067", "event")).toBe(INVALID_MOVE);
@@ -190,7 +187,7 @@ test("Indian Ocean Arms Trade prints two distinct, non-empty options", () => {
  * A65's white box is printed "Play prior to a pacification roll", so it is
  * offered by `pacify`'s printed `a065` argument at the roll itself.  Its grey
  * box ("play as a normal event to flip a rebel army") is the ordinary impulse
- * event and is exercised separately below.
+ * event, exercised below.
  */
 const startPacifyWithArmsTrade = (dice: number[] = [3, 3]) => {
   const G = fresh();
@@ -203,7 +200,6 @@ const startPacifyWithArmsTrade = (dice: number[] = [3, 3]) => {
   G.spaces.dagestan.control = null;
   G.spaces.dagestan.influence = "GE";
   G.spaces.dagestan.pacification = 3;
-  // 12.11 requires a land unit in the space to pacify it.
   placeUnit(G, "GE", "army", "dagestan", 2);
   const ctx = makeCtxWith(dice);
 
@@ -226,8 +222,7 @@ test("the response face is only offered in the pacification window", () => {
 });
 
 test("the marker mode decreases the marker before the roll and draws a card", () => {
-  // 5 + 5 + the reduced marker (2) = 12: the roll only reaches 10+ if the
-  // card's -1 was applied before it.
+  // 5 + 5 + the reduced marker (2) = 12: the -1 applied before the roll.
   const {G} = startPacifyWithArmsTrade([5, 5]);
 
   expect(G.powers.GE.hand).not.toContain("IE-A065");
@@ -242,7 +237,7 @@ test("the marker mode decreases the marker before the roll and draws a card", ()
 /**
  * A65's grey box: "Play as a normal event to flip a rebel army from reduced to
  * full strength. Draw an additional card."  The normal-event play resolves only
- * this half — never the pre-roll marker decrease.
+ * this half, never the pre-roll marker decrease.
  */
 const startArmsTradeEvent = (spaces: {owner: string; space: string}[]) => {
   const G = fresh();
@@ -260,15 +255,13 @@ test("the normal event flips the chosen reduced rebel and draws a card", () => {
     {owner: "REBEL:Poland", space: "poland"},
     {owner: "REBEL:Ireland", space: "ireland"},
   ]);
-  // A pacification marker in the flipped space must not be touched: that is
-  // the white box's effect, not this one.
+  // A pacification marker must stay: that is the white box's effect.
   G.spaces.ireland.pacification = 2;
   const handBefore = G.powers.GE.hand.length;
 
   expect(eventPlayability(G, "GE", "IE-A065")).toEqual({ok: true});
   expect(playCard(G, ctx, "IE-A065", "event")).toBeUndefined();
-  // The printed OR chooser must not open; instead the player chooses which
-  // reduced rebel army to flip.
+  // The OR chooser must not open; the player picks which rebel to flip.
   expect(G.pending?.kind).toBe("eventTargetSpace");
   expect(G.pending?.options.map((option) => option.id).sort()).toEqual(["ireland", "poland"]);
 
@@ -306,7 +299,6 @@ test("declining the card rolls the pacification as printed", () => {
   G.spaces.dagestan.control = null;
   G.spaces.dagestan.influence = "GE";
   G.spaces.dagestan.pacification = 0;
-  // 12.11 requires a land unit in the space to pacify it.
   placeUnit(G, "GE", "army", "dagestan", 2);
 
   expect(pacify(G, makeCtxWith([6, 6]), "dagestan")).toBeUndefined();

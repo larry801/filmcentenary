@@ -9,11 +9,9 @@ export interface Point {
 /**
  * Convex hull (monotone chain) of a set of board points.
  *
- * The printed board shades its "flashpoint" regions — the Low Countries,
- * Germany, Central Europe, Italy, the Balkans, Africa, the Great Game and
- * China–Japan — with a tinted hatch.  The rules name the member spaces, so the
- * hull of those spaces is a faithful, data-driven outline for that shading: no
- * extra artwork, and nothing to drift out of date when a space moves.
+ * The printed board shades its "flashpoint" regions with a tinted hatch and the
+ * rules name the member spaces, so the hull of those spaces is a faithful,
+ * data-driven outline: no extra artwork and nothing to drift when a space moves.
  */
 export const convexHull = (points: readonly Point[]): Point[] => {
   if (points.length < 3) return [...points];
@@ -95,10 +93,9 @@ const toPath = (points: readonly Point[]): string =>
 /**
  * Hull polygons for the flashpoint shading.
  *
- * A theatre can span more than one printed panel — the African flashpoint names
- * both the Mediterranean coast on the main map and the inset board — so the
- * hull is computed per panel; one hull across both would smear a huge tinted
- * wedge over the ocean between them.
+ * A theatre can span more than one printed panel (the African flashpoint names
+ * both the Mediterranean coast and the inset board), so the hull is computed per
+ * panel; one hull across both would smear a tinted wedge over the ocean between.
  */
 export const flashpointHulls = (pad: number): {id: string; d: string}[] => {
   const out: {id: string; d: string}[] = [];

@@ -1,14 +1,8 @@
 /**
- * Old-save robustness.
- *
- * `ensureStateDefaults` claims every round-1–7 field is additive, so a save from
- * an earlier build keeps working.  The claim is easy to state and easy to
- * break: one new field read without a `??=` turns a resumed match into a crash
- * for whoever loaded it.
- *
- * This deletes state — one top-level field at a time, then the newer optional
- * fields as a group — and then drives the game forward through real moves.  A
- * save that only survives *loading* is not enough; it has to survive playing.
+ * Old-save robustness: `ensureStateDefaults` claims every round-1–7 field is
+ * additive, so an earlier save keeps working. This deletes state, one field at a
+ * time and then as a group, and drives real moves: surviving *loading* is not
+ * enough, it has to survive playing.
  */
 import {ImperialElegyState, POWERS} from "../../src/imperialElegy/types";
 import {setupImperialElegy} from "../../src/imperialElegy/engine/setup";
@@ -19,11 +13,8 @@ import {finishPrep} from "../../src/imperialElegy/moves";
 
 jest.setTimeout(1800000);
 
-/** Fields the migration documents as "added by a later round". */
-// Only fields that a fresh state really carries: `persistentlyEliminatedMinors`
-// and `endPhase` are conditional records the migration creates on demand, so
-// deleting them proves nothing.  `italyMpit` is deliberately left out too — the
-// migration deletes it as a lazy default, so its absence is the normal shape.
+// Fields the migration documents as "added by a later round", limited to those a
+// fresh state really carries; `endPhase` and `italyMpit` are created on demand.
 const OPTIONAL_FIELDS = [
   "minorDeclarations",
   "minorCardMarkers",

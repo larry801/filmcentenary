@@ -1,8 +1,7 @@
 /**
  * Rule 19.5 footnote — a port battle adjacent to two naval boxes: the attacker
- * chooses the box that counts for the "no friendly ports adjacent" / "two more
- * ports" DRMs.  The choice is a live decision opened before the defender's
- * 19.2 avoid roll and is used by `navalAvoidanceModifiers`.
+ * chooses the box for the port-count DRMs, as a live decision before the
+ * defender's 19.2 avoid roll (used by `navalAvoidanceModifiers`).
  */
 
 import type {Ctx} from "boardgame.io";
@@ -81,8 +80,7 @@ describe("19.5 port-box choice", () => {
   test("the chosen box changes the port-count DRMs", () => {
     const G = navalWar();
     G.spaces.gibraltar.control = "FR";
-    // UK friendly ports on the North Atlantic (London/Scotland/...) but not in
-    // the Western Mediterranean; Malta stays UK, Gibraltar is FR.
+    // UK ports on the North Atlantic but none in the Western Mediterranean; Malta stays UK, Gibraltar FR.
     const west = navalAvoidanceModifiers(G, "UK", "FR", "gibraltar", "western-mediterranean");
     const north = navalAvoidanceModifiers(G, "UK", "FR", "gibraltar", "north-atlantic");
     expect(west.notes).not.toContain("attackerPortAdvantage");
@@ -101,7 +99,6 @@ describe("19.5 port-box choice", () => {
     const ids = G.pending!.options.map((option) => option.id);
     expect(ids).toEqual(expect.arrayContaining(["box:north-atlantic", "box:western-mediterranean"]));
 
-    // Only the attacking seat may pick the box.
     expect(resolvePending(G, makeCtx([], seat("FR")), "box:western-mediterranean")).toBe(INVALID_MOVE);
     expect(resolvePending(G, makeCtx([], seat("UK")), "box:nowhere")).toBe(INVALID_MOVE);
     expect(G.pending?.kind).toBe("navalPortBox");

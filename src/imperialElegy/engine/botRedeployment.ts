@@ -1,21 +1,10 @@
 /**
- * Rule 34.4.5 — Free Bot Redeployment (as amended by the March 2026 errata).
- *
- *   "At the beginning of the maneuver step of a war, or the GW, bots receive a
- *   free redeployment action based on their difficulty:
- *     Easy: redeploy 1 army
- *     Normal: redeploy 1/2 of all their armies
- *     Hard: redeploy all armies
- *   Treat this action as if it were taken during peacetime, in other words the
- *   bot's units can only move through spaces they control."
- *
- * The bot PAC does not say where the armies go, and 34.2's standing instruction
- * for anything the PAC leaves open is "roll a die to determine the result".
- * This implementation keeps the engine deterministic (every other bot branch is)
- * by sending the armies toward the nearest enemy along controlled land: each
- * selected army moves to the reachable controlled space with the smallest land
- * distance to an enemy-occupied space, and only when that is a strict
- * improvement over where it stands.
+ * Rule 34.4.5 — Free Bot Redeployment (March 2026 errata): at the start of a war's
+ * or the GW's maneuver step, bots redeploy 1 army (Easy), 1/2 of all armies
+ * (Normal) or all armies (Hard), moving as in peacetime through spaces they
+ * control.  34.2 says "roll a die" for what the PAC leaves open; the engine stays
+ * deterministic by moving each army to the controlled space nearest an enemy,
+ * only on a strict improvement.
  */
 
 import {Ctx} from "boardgame.io";
@@ -45,8 +34,7 @@ export const botRedeployCount = (
 ): number => {
   if (armies <= 0) return 0;
   if (difficulty === "easy") return 1;
-  // "1/2 of all their armies": rounded up, the same way the engine rounds the
-  // other "half" quantities (15.2.3's reserve deployment).
+  // "1/2 of all their armies", rounded up like the other "half" quantities (15.2.3's reserve deployment).
   if (difficulty === "normal") return Math.ceil(armies / 2);
   return armies;
 };
@@ -67,11 +55,7 @@ const botArmies = (G: ImperialElegyState, power: Power) =>
       unit.space !== null,
   );
 
-/**
- * The errata's narrower path rule: every hop, and the destination, must be a
- * land space the bot controls.  This is deliberately stricter than 12.15,
- * which also allows influence in an uncontrolled space.
- */
+/** The errata's path rule: every hop and the destination must be controlled land — stricter than 12.15. */
 const controlledLandPath = (
   G: ImperialElegyState,
   power: Power,
@@ -102,11 +86,7 @@ const controlledLandPath = (
   return false;
 };
 
-/**
- * Land distance from every space to the nearest space holding a unit hostile to
- * `power`.  Uniform-cost BFS over land connections; naval boxes are never part
- * of the walk, so a bot cannot "redeploy" across water.
- */
+/** Land distance to the nearest enemy via land BFS; naval boxes are never part of the walk. */
 const distanceToEnemy = (G: ImperialElegyState, power: Power): Map<SpaceId, number> => {
   const distance = new Map<SpaceId, number>();
   const queue: SpaceId[] = [];
@@ -132,12 +112,7 @@ const distanceToEnemy = (G: ImperialElegyState, power: Power): Map<SpaceId, numb
   return distance;
 };
 
-/**
- * The best controlled destination for one army: strictly closer to an enemy
- * than its current space, reachable through controlled land, and able to take
- * the army without overstacking.  Ties break on the space id so the sweep is
- * reproducible across saves.
- */
+/** The best controlled destination for one army: strictly closer to an enemy, reachable, and not overstacked; ids break ties for reproducibility. */
 const botRedeployDestination = (
   G: ImperialElegyState,
   power: Power,
@@ -161,13 +136,7 @@ const botRedeployDestination = (
   return best?.space ?? null;
 };
 
-/**
- * Run 34.4.5 for one maneuver-step start.  Returns the number of armies moved.
- *
- * `stamp` identifies the step (the war, or the GW turn) so a repeated phase
- * hook cannot grant the redeployment twice.  The caller passes the phase's own
- * identity, and the guard lives on `G.flags`.
- */
+/** Run 34.4.5 for one maneuver step; `stamp` (war or GW turn) guards `G.flags` against a repeated phase hook. */
 export const botFreeRedeployment = (
   G: ImperialElegyState,
   ctx: Ctx | undefined,
@@ -186,8 +155,7 @@ export const botFreeRedeployment = (
     const count = botRedeployCount(difficulty, armies.length);
     if (count <= 0) continue;
     const distance = distanceToEnemy(G, power);
-    // Closest-first: the armies already nearest the front are the ones a
-    // redeployment helps most, and the order keeps the result deterministic.
+    // Closest-first: the armies already nearest the front are the ones a redeployment helps most, and the order keeps the result deterministic.
     const ordered = [...armies].sort((a, b) => {
       const da = distance.get(a.space as SpaceId) ?? Number.MAX_SAFE_INTEGER;
       const db = distance.get(b.space as SpaceId) ?? Number.MAX_SAFE_INTEGER;
@@ -199,8 +167,7 @@ export const botFreeRedeployment = (
       const from = unit.space as SpaceId;
       const to = botRedeployDestination(G, power, distance, unit.id);
       if (to === null) continue;
-      // Move through the engine's own space bookkeeping so occupation and the
-      // space `units` lists stay in step.
+      // Move through the engine's own space bookkeeping so occupation and the space `units` lists stay in step.
       G.spaces[from].units = G.spaces[from].units.filter((id) => id !== unit.id);
       G.spaces[to].units.push(unit.id);
       unit.space = to;
@@ -214,8 +181,7 @@ export const botFreeRedeployment = (
         count: used,
       });
     } else if (count > 0) {
-      // Nothing improved: record that the entitlement was used and had no
-      // legal move, so the status document can tell "no move" from "not run".
+      // Nothing improved: record that the entitlement was used and had no legal move, so the status document can tell "no move" from "not run".
       log(G, power, "botFreeRedeploy", {
         difficulty: DIFFICULTY_LABEL[difficulty],
         armies: armies.length,

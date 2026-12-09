@@ -20,8 +20,7 @@ test("the breakdown names each score source and matches scoreGame", () => {
   G.powers.GE.vp = 4;
   G.powers.GE.goals = ["NG-01"];
   G.powers.FR.goals = ["NG-22"];
-  // The metric is geographic (round-5 audit): GE's 9 transferred Ottoman
-  // European keys put it first on 14.
+  // The metric is geographic (round-5 audit): GE's 9 transferred Ottoman European keys put it first on 14.
   for (const space of ["istanbul", "izmir", "ankara", "antalya", "syria", "palestine", "mecca", "mosul", "baghdad"] as const) {
     G.spaces[space].control = "GE";
   }
@@ -40,8 +39,7 @@ test("the breakdown names each score source and matches scoreGame", () => {
 
 test("the Great War outbreak banks named goals and the Second Rome VP", () => {
   const G = fresh();
-  // 25.5 tops every player up to 3 NGs at the outbreak; empty decks keep the
-  // banked lines to the one named goal this test pins.
+  // 25.5 tops every player up to 3 NGs at the outbreak; empty decks keep one banked line.
   for (const power of Object.keys(G.powers) as (keyof typeof G.powers)[]) {
     G.powers[power].goals = [];
     G.powers[power].goalDeck = [];

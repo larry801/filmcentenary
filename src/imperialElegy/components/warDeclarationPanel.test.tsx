@@ -1,15 +1,8 @@
 /**
- * The War panel's declaration form.
- *
- * Declaring war used to need a map click: the Orders panel only showed the
- * form once the target's space was selected, and a home card opened a separate
- * target chooser.  The panel now asks all three questions itself, so these
- * tests drive the dropdowns and the chips and expect the exact `declareWar`
- * arguments — with no selection in sight.
- *
- * Jest runs without jsdom, so the component is called as a plain function and
- * the returned tree is walked; a stateful `useState` shim makes a dropdown
- * change survive the next call, which is what the real component does.
+ * The War panel's declaration form: it asks target, aim, objectives and CP itself
+ * with no map selection, and these tests expect the exact `declareWar` arguments.
+ * Jest has no jsdom: call the component, walk the tree, and a `useState` shim
+ * keeps a dropdown change across calls.
  */
 const mockStateStore: unknown[] = [];
 const mockHookIndex = {value: 0};
@@ -267,14 +260,12 @@ describe("the War panel's declaration form", () => {
 
   test("Bismarck may name a second power and forbid player allies", () => {
     const G = homeImpulse("GE", BISMARCK_HOME_CARD);
-    // A unification war only reaches German-nationality spaces, so Austria is
-    // a second target only while it holds one.
+    // A unification war reaches German-nationality spaces, so AU counts as a second target.
     G.spaces.bavaria.control = "AU";
     const {tree, declared, props} = renderPanel(G, "GE");
     change(tree, "ie-war-declare-defender", "FR");
     let next = rerender(props);
-    // The second target sits beside the first one, so the shape of the
-    // declaration is visible before any space is picked (14.1).
+    // The second target sits beside the first, so the 14.1 shape shows before a space is picked.
     expect(optionsOf(next, "ie-war-second-power")).toContain("AU");
     change(next, "ie-war-second-power", "AU");
     next = rerender(props);
@@ -316,8 +307,7 @@ describe("the War panel's declaration form", () => {
     expect(objectives).toContain("alsace-lorraine");
     change(next, "ie-war-declare-objective", "schleswig-holstein");
     next = rerender(props);
-    // The only named player is FR, so it is automatically the primary and the
-    // select is not drawn (there is nothing to choose).
+    // FR is the only named player, so it is primary automatically and the select is not drawn.
     expect(byTestId(next, "ie-war-primary-defender")).toBeUndefined();
     click(next, "ie-declare-war");
     expect(declared).toEqual([{
@@ -347,8 +337,7 @@ describe("the War panel's declaration form", () => {
       aim: "unification",
       objectives: ["schleswig-holstein"],
       cp: 3,
-      // 14.1's primary clause names a player power, so a pair of two
-      // non-player powers leaves it out.
+      // 14.1's primary clause names a player power, so two non-player powers leave it out.
       options: {secondTarget: {minor: "Bavaria"}},
     }]);
   });
@@ -358,14 +347,12 @@ describe("the War panel's declaration form", () => {
     G.spaces.hanover.ally = "AU";
     G.spaces.hanover.diplomacy = null;
     const {tree, declared, props} = renderPanel(G, "GE");
-    // Target 1: Denmark (no ally).  Target 2: Hanover, allied to Austria.  The
-    // ordinary defender list hides Hanover behind Austria's row; the errata
-    // keys on the minor itself, so the pair is offered as two minors.
+    // Target 1: Denmark (no ally).  Target 2: Hanover, allied to Austria — the
+    // errata keys on the minor itself, so the pair is offered as two minors.
     change(tree, "ie-war-declare-defender", "minor:Denmark");
     let next = rerender(props);
     expect(optionsOf(next, "ie-war-second-power")).toContain("minor:Hanover");
-    // Before the second target is picked the hint already names the errata, so
-    // the five-ally cap is visible while the pair is being chosen.
+    // The hint names the errata (five-ally cap) before the second target is picked.
     expect(textOf(byTestId(next, "ie-war-nonplayer-pair-preview"))).toContain("five-ally cap");
     let hanoverOption: React.ReactElement<any> | undefined;
     walk(byTestId(next, "ie-war-second-power"), (element) => {
@@ -426,8 +413,7 @@ describe("the War panel's declaration form", () => {
     let next = rerender(props);
     change(next, "ie-war-second-power", "minor:Bavaria");
     next = rerender(props);
-    // 13.4.2 asks only about the first target; the second is a co-defender
-    // minor recorded with the war, and the hint says so.
+    // 13.4.2 asks only about the first target; the second is a recorded co-defender minor.
     expect(textOf(byTestId(next, "ie-war-nonplayer-aid"))).toContain("only the first target");
     // The aid candidates are still Denmark's row, not Bavaria's.
     expect(textOf(byTestId(next, "ie-war-nonplayer-aid-candidates"))).toContain("Denmark");
@@ -485,8 +471,7 @@ describe("the War panel's declaration form", () => {
   test("outside the Action impulse it explains the phase without listing targets", () => {
     const G = ordinaryImpulse();
     const {tree} = renderPanel(G, "GE", {canActionCard: false});
-    // Nothing is enumerated away from the action phase (the panel stays
-    // mounted, hidden, alongside the Orders body), so no dead dropdowns exist.
+    // The panel stays mounted, hidden; away from the action phase nothing is enumerated.
     expect(byTestId(tree, "ie-war-declare-defender")).toBeUndefined();
     expect(textOf(byTestId(tree, "ie-war-declare-none"))).toContain("Action impulse");
   });

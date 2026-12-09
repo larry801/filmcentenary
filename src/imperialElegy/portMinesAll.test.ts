@@ -1,14 +1,8 @@
 /**
- * Rule 19.4 — "All keys that are ports inherently have mines.  During naval
- * battles in keys that are ports, the defending player will roll for mines.
- * When rolling for mines players roll dice equal to the current turn (the
- * current game turn, not the current GW turn).  All rolls of 4+ inflict one hit
- * on the attacker."
- *
- * Before this suite the engine only rolled mines in a port that also had a
- * fort.  Mines are now a property of every port key; the fort is only the 19.9
- * elimination clause.  IE-A061/IE-A066's printed "no mines" clause still
- * cancels the roll.
+ * 19.4: every key that is a port inherently has mines; in a port battle the
+ * defender rolls dice equal to the current game turn (not the GW turn) and 4+
+ * inflicts a hit on the attacker. Mines are now every port key's property (the
+ * fort is only 19.9's elimination clause); IE-A061/A066's "no mines" still cancels.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -61,10 +55,7 @@ const clearNaval = (G: ImperialElegyState): void => {
   for (const unit of Object.values(G.units)) if (unit.naval) removeUnit(G, unit.id);
 };
 
-/**
- * UK (seat 1) at war with FR.  North Atlantic holds the UK fleet, Brittany (a
- * port key with no fort) holds the FR squadron.  `turn` drives the mine dice.
- */
+/** UK at war with FR: the UK fleet in North Atlantic, the FR squadron in unfortified Brittany. */
 const portBattleFixture = (dice: number[] = []): {G: ImperialElegyState; ctx: Ctx; uk: string} => {
   const G = setupImperialElegy(makeCtx());
   G.phase = "action";
@@ -125,8 +116,7 @@ describe("19.4 every port key has mines", () => {
     if (!battle) throw new Error("naval battle did not start");
     G.pending = null;
     resolveBattleRoll(G, ctx);
-    // 19.3 step 1: G.turn = 3, so the first three dice (4, 4, 1) are the mine
-    // roll and two of them hit.
+    // 19.3 step 1: G.turn = 3, so the first three dice (4, 4, 1) are the mine roll.
     expect(battle.mines).toBe(2);
     expect(G.log.filter((entry) => entry.key === "battleRoll").pop()?.args?.mines).toBe(2);
   });

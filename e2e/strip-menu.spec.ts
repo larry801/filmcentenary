@@ -1,13 +1,10 @@
 import {expect, test, type Page} from "@playwright/test";
 
 /**
- * The strip's ☰ menu and the one accent per surface.
- *
- * The status row's step chip and World Tension are labels now, not second
- * controls, and the ☰ menu is a disclosure on the map's 视图-menu contract:
- * always mounted, closed by outside press, by `Esc` (which returns focus to
- * the opener) and by a reference row.  On a phone it is a full-width sheet and
- * nothing inside it is hidden from reach any more.
+ * The strip's ☰ menu: the step chip and World Tension are labels now, not second
+ * controls.  The menu follows the map's 视图-menu contract — always mounted, closed by
+ * outside press, `Esc` (focus back to the opener) or a reference row — and is a
+ * full-width sheet on a phone.
  */
 const menuToggle = (page: Page) => page.getByTestId("ie-menu-toggle");
 const menuPanel = (page: Page) => page.getByTestId("ie-menu");
@@ -44,7 +41,6 @@ test.describe("the strip menu", () => {
             await expect(page.getByTestId(id)).toBeAttached();
         }
 
-        // A reference row closes the menu behind the drawer it opened.
         await page.getByTestId("ie-open-scores").click();
         await expect(menuPanel(page)).toBeHidden();
         await expect(page.getByTestId("ie-menu-toggle")).toBeVisible();
@@ -76,8 +72,7 @@ test.describe("on a phone", () => {
         expect(panel!.x).toBeGreaterThanOrEqual(0);
         expect(panel!.x + panel!.width).toBeLessThanOrEqual(390);
 
-        // The three reference rows and the new-game button used to be in the DOM
-        // but `display: none` at this width.
+        // These rows and the new-game button used to be `display: none` at this width.
         for (const id of ["ie-open-charts", "ie-open-rules", "ie-seat-setup"]) {
             const control = page.getByTestId(id);
             await expect(control).toBeVisible();
@@ -85,7 +80,6 @@ test.describe("on a phone", () => {
             expect(size!.height).toBeGreaterThanOrEqual(44);
         }
 
-        // The strip still does not scroll.
         const strip = await page.getByTestId("ie-track-strip").evaluate((node) => ({
             scrollWidth: node.scrollWidth,
             clientWidth: node.clientWidth,

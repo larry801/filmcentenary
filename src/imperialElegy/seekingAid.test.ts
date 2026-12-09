@@ -1,19 +1,8 @@
 /**
- * Rule 13.4.2 — Seeking Aid, and rule 13.4.3 — the Non-Player Alliance Table.
- *
- * "If the attacked non-player power does not have an ally, it will immediately
- * try to find a player ally.  The first player with the option to ally with the
- * non-player power is the player who has a diplomacy marker with it.  If no
- * player does, or that player declines, the Non-Player Alliance Table is
- * consulted.  The '1st Choice' player has the option ... followed by the '2nd
- * Choice,' and then the '3rd Choice.'  Some columns have two players listed.  If
- * two players are listed the players roll off (re-roll ties) to see who gets
- * the first chance to ally with the non-player power."
- *
- * The table is typed data (`NON_PLAYER_ALLIANCE_TABLE`), the ordering helper is
- * `seekingAidSlots`, and the live chain runs through the private `minorAid`
- * pending decision.  A search that finds no ally now creates the 15.4.2 lone
- * non-player war (see `unaidedSeekingAid.test.ts` for that path).
+ * 13.4.2 Seeking Aid / 13.4.3 Non-Player Alliance Table: diplomacy holder
+ * first, then the printed choices, rolling off (re-roll ties) on two-player
+ * cells. Typed as `NON_PLAYER_ALLIANCE_TABLE`, ordered by `seekingAidSlots`,
+ * run through `minorAid`; no ally means the 15.4.2 lone war.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -75,9 +64,7 @@ const diceSource = (rolls: number[]): (() => number) => {
   return () => rolls[Math.min(index++, rolls.length - 1)] ?? 3;
 };
 
-// ---------------------------------------------------------------------------
-// 13.4.3 table data
-// ---------------------------------------------------------------------------
+// --- 13.4.3 table data -----------------------------------------------------
 
 describe("13.4.3 Non-Player Alliance Table data", () => {
   test("every printed row is transcribed with its three choice columns", () => {
@@ -158,9 +145,7 @@ describe("13.4.3 Non-Player Alliance Table data", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Candidate eligibility and ordering
-// ---------------------------------------------------------------------------
+// --- Candidate eligibility and ordering ------------------------------------
 
 describe("13.4.2 aid eligibility", () => {
   test("the attacker, its allies, truce partners and eliminated powers cannot aid", () => {
@@ -186,8 +171,7 @@ describe("13.4.2 aid eligibility", () => {
 
   test("the diplomacy holder is asked first, then the table choices filter the attacker", () => {
     const G = fresh();
-    // Belgium's diplomacy marker belongs to the UK at setup; the table's 1st
-    // Choice is UK/GE, and GE is the attacker, so the UK is the only candidate.
+    // Belgium's diplomacy marker is the UK's; the table's 1st Choice is UK/GE and GE attacks.
     const slots = seekingAidSlots(G, "GE", "Belgium");
     expect(slots).toEqual([
       {step: 1, diplomacy: true, candidates: ["UK"], rollOff: false},
@@ -221,8 +205,7 @@ describe("13.4.2 aid eligibility", () => {
 
   test("no eligible candidate means no slots at all", () => {
     const G = fresh();
-    // Put every table power of Denmark's row into the attacker's alliance.
-    // The March 2026 errata adds Austria as the 3rd Choice.
+    // Put every table power of Denmark's row into the attacker's alliance (Austria is the errata's 3rd Choice).
     G.powers.GE.alliance = "taAligned";
     for (const power of ["UK", "FR", "RU", "AU"] as const) G.powers[power].alliance = "taAligned";
     expect(seekingAidSlots(G, "GE", "Denmark")).toEqual([]);
@@ -238,9 +221,7 @@ describe("13.4.2 aid eligibility", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 13.4.3 roll-off
-// ---------------------------------------------------------------------------
+// --- 13.4.3 roll-off -------------------------------------------------------
 
 describe("13.4.3 roll-off", () => {
   test("the higher roll gets the first chance", () => {
@@ -271,9 +252,7 @@ describe("13.4.3 roll-off", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Live aid chain
-// ---------------------------------------------------------------------------
+// --- Live aid chain --------------------------------------------------------
 
 describe("13.4.2 live Seeking Aid", () => {
   test("the aid decision is a private pending owned by the asked player", () => {
@@ -286,8 +265,7 @@ describe("13.4.2 live Seeking Aid", () => {
     expect(G.war).toBeNull();
     expect(G.phase).toBe("action");
     expect(lastLog(G, "minorAllyAsked")?.args).toMatchObject({minor: "Belgium", power: "UK", step: 1, diplomacy: true});
-    // 13.4.2: the attacked minor asks, not the attacker, so no player is the
-    // actor of that entry.
+    // 13.4.2: the attacked minor asks, so no player is the actor of that entry.
     expect(lastLog(G, "minorAllyAsked")?.power).toBeUndefined();
 
     const other = redactForView(G, seat("FR"));
@@ -308,8 +286,7 @@ describe("13.4.2 live Seeking Aid", () => {
     expect(G.war?.minorTarget).toEqual({minor: "Belgium", ally: "UK"});
     expect(G.war?.defenderMinors).toEqual(["Belgium"]);
     expect(G.phase).toBe("wartime");
-    // 8.2: both chits are neutral, so the defending ally chooses its box.  The
-    // shift stays open until the live choice (or the maneuver-start default).
+    // 8.2: both chits are neutral, so the defending ally chooses its box; the shift waits for that choice.
     expect(G.war?.defenderShift?.choice).toBe(true);
     expect(G.powers.UK.alliance).toBe("neutral");
     expect(chooseAllianceShift(G, makeCtx([], seat("UK")), "te")).toBeUndefined();
@@ -337,9 +314,8 @@ describe("13.4.2 live Seeking Aid", () => {
     expect(G.pending?.power).toBe("FR");
     expect(resolvePending(G, makeCtx([], seat("FR")), "decline")).toBeUndefined();
 
-    // No player aids the power: 13.4.2's "proceed to the initiative order and
-    // war budget step" now creates the 15.4.2 lone non-player war (and keeps
-    // the declaration ledger).
+    // No aid: 13.4.2 proceeds to initiative and budget as the 15.4.2 lone war
+    // (the declaration ledger stays).
     expect(G.pending).toBeNull();
     expect(G.war).not.toBeNull();
     expect(G.war?.defender).toBe("Belgium");
@@ -374,7 +350,7 @@ describe("13.4.2 live Seeking Aid", () => {
     G.wars.push(settled);
     expect(declareOn(G, "Belgium", ["belgium"])).toBeUndefined();
     // The UK cannot join a war against GE (13.5); the 1st Choice cell has no
-    // other eligible name, so the 2nd Choice (France) is asked.
+    // other name, so the 2nd Choice (France) is asked.
     expect(G.pending?.power).toBe("FR");
   });
 
@@ -413,8 +389,7 @@ describe("13.4.2 live Seeking Aid", () => {
     expect(G.revealedGoals).toContain("NG-24");
     expect(G.pending?.kind).toBe("minorAid");
 
-    // No aid: the unopposed declaration applies the printed 13.3 penalty with
-    // the 2-point Napoleon's Legacy discount (WTT 1 - 2 = no stability loss).
+    // No aid: the unopposed declaration applies the printed 13.3 penalty with the 2-point discount.
     declinePending(G, makeCtx([], seat(G.pending.power)));
     if (G.pending?.kind === "minorAid") declinePending(G, makeCtx([], seat(G.pending.power)));
     if (G.pending?.kind === "minorAid") declinePending(G, makeCtx([], seat(G.pending.power)));

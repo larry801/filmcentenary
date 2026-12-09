@@ -1,30 +1,11 @@
 /**
- * Rules found by playing a local hotseat campaign.
+ * Rules found by playing a local hotseat campaign — each a printed clause the
+ * engine did not enforce:
  *
- * Every case below was reproduced on the live board first (a seeded campaign
- * driven through the real moves, and the `/localIE` hotseat), and each one is a
- * printed clause the engine did not enforce:
- *
- *  1. **12.11's once-per-impulse retry.**  A failed pacification set a
- *     `pacified_<space>` flag that nothing cleared, so one bad roll locked the
- *     space for the rest of the match.  The rulebook says "if the attempt fails
- *     you must wait until a future impulse to roll again in that space".
- *  2. **12.11's land-unit requirement.**  "Players must have a land unit in a
- *     space to pacify it" was never checked, so a seat could pacify a space its
- *     armies had not reached.
- *  3. **12.12.1's rebel gate.**  "If a rebel army occupies a space with a
- *     pacification marker, it must first be eliminated in a land battle before
- *     a pacification roll can be attempted."
- *  4. **12.11's marker lifecycle.**  A unit entering an uncontrolled space
- *     places the printed 0 (or 2 in a naval base) marker, and the marker goes
- *     away when the last land unit leaves.  Neither half ran.
- *  5. **12.12's rebuildable fort.**  A `fort_<space>` flag was never cleared,
- *     so a fort that 20.2 degraded away could never be rebuilt there.
- *  6. **15.2 / 27.5's action lists.**  Every 12.1 peacetime action — recruit,
- *     fleet, EF, influence, diplomacy, minor alliance, pacification, fort,
- *     MPIT — was accepted during a limited war and during the Great War, all on
- *     the war budget, although 15.2 says "players cannot perform recruitment or
- *     refit actions in wartime" and prints a six-item action list.
+ * 1. 12.11's once-per-impulse retry (a `pacified_<space>` flag nothing cleared) and
+ *    its land-unit requirement; 2. 12.12.1's rebel gate; 3. 12.11's marker
+ *    lifecycle; 4. 12.12's rebuildable fort (`fort_<space>` never cleared);
+ * 5. 15.2 / 27.5's action lists: 12.1 peacetime actions were accepted in wartime.
  */
 jest.mock("./components/imperial-elegy.css", () => ({}));
 
@@ -119,10 +100,6 @@ const clearLandUnits = (G: ImperialElegyState, space: string): void => {
   }
 };
 
-// ---------------------------------------------------------------------------
-// 12.11 — the pacification action's own rules
-// ---------------------------------------------------------------------------
-
 describe("12.11 pacification", () => {
   test("a failed attempt is retryable in a later impulse", () => {
     const G = fresh();
@@ -141,8 +118,7 @@ describe("12.11 pacification", () => {
     expect(moves.pacify(G, makeCtx([6, 6], seat("GE")), "saxony")).toBe(INVALID_MOVE);
     expect(G.spaces.saxony.control).toBeNull();
 
-    // Impulse boundary (the engine's own upkeep pass clears the attempt flag)
-    // then a fresh CP budget: the printed retry is legal and this one succeeds.
+    // Impulse boundary clears the attempt flag: the printed retry is legal.
     G.cpRemaining = 8;
     delete G.powers.GE.flags["pacifiedThisImpulse:saxony"];
     expect(moves.pacify(G, makeCtx([6, 6], seat("GE")), "saxony")).toBeUndefined();
@@ -156,7 +132,6 @@ describe("12.11 pacification", () => {
     G.spaces.saxony.influence = "GE";
     clearLandUnits(G, "saxony");
     placeUnit(G, "GE", "army", "saxony", 2);
-    // A save written before the fix: the old once-per-game flag is still set.
     G.powers.GE.flags["pacified_saxony"] = true;
 
     beginImpulseUpkeep(G, makeCtx(), "GE");
@@ -175,7 +150,6 @@ describe("12.11 pacification", () => {
     expect(moves.pacify(G, makeCtx([6, 6], seat("GE")), "saxony")).toBe(INVALID_MOVE);
     expect(G.spaces.saxony.control).toBeNull();
 
-    // A unit of another power does not satisfy it either.
     placeUnit(G, "AU", "army", "saxony", 2);
     expect(moves.pacify(G, makeCtx([6, 6], seat("GE")), "saxony")).toBe(INVALID_MOVE);
 
@@ -196,7 +170,6 @@ describe("12.11 pacification", () => {
     expect(moves.pacify(G, makeCtx([6, 6], seat("GE")), "saxony")).toBe(INVALID_MOVE);
     expect(G.spaces.saxony.control).toBeNull();
 
-    // Eliminating the rebel re-opens the action.
     G.spaces.saxony.units = G.spaces.saxony.units.filter((id) => id !== rebel.id);
     delete G.units[rebel.id];
     expect(moves.pacify(G, makeCtx([6, 6], seat("GE")), "saxony")).toBeUndefined();
@@ -256,18 +229,13 @@ describe("12.11 pacification-marker lifecycle", () => {
   test("a controlled space's event marker is left alone", () => {
     const G = fresh();
     beginAction(G, "GE");
-    // Algeria begins the campaign with a 0 pacification marker and is
-    // FR-controlled: 12.11's event marker, with its own key-reduction rule.
+    // Algeria starts FR-controlled with 12.11's event marker (its own key rule).
     expect(G.spaces.algeria.control).toBe("FR");
     G.spaces.algeria.pacification = 2;
     beginImpulseUpkeep(G, makeCtx(), "GE");
     expect(G.spaces.algeria.pacification).toBe(2);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 12.12 — a fort can be rebuilt once 20.2 has degraded it away
-// ---------------------------------------------------------------------------
 
 describe("12.12 an obsolete fort can be rebuilt", () => {
   test("after 20.2 removes a level 1 fort the space accepts a new one", () => {
@@ -276,8 +244,8 @@ describe("12.12 an obsolete fort can be rebuilt", () => {
     expect(moves.buildFort(G, makeCtx([], seat("GE")), "berlin", 1)).toBeUndefined();
     expect(G.spaces.berlin.fort).toEqual({power: "GE", level: 1});
 
-    // 20.2: "Players degrade all forts on the map by one level, this also
-    // removes level one forts."
+    // 20.2: "Players degrade all forts on the map by one level, this also removes
+    // level one forts."
     G.spaces.berlin.fort = null;
 
     expect(moves.buildFort(G, makeCtx([], seat("GE")), "berlin", 1)).toBeUndefined();
@@ -291,17 +259,12 @@ describe("12.12 an obsolete fort can be rebuilt", () => {
     // A second fort in the same space is the 1 CP upgrade, never a new fort.
     expect(moves.buildFort(G, makeCtx([], seat("GE")), "berlin", 2)).toBe(INVALID_MOVE);
 
-    // Three forts is the cap.
     G.spaces.vienna.fort = {power: "GE", level: 1};
     G.spaces.silesia.fort = {power: "GE", level: 1};
     G.powers.GE.flags.homeChosen = true;
     expect(moves.buildFort(G, makeCtx([], seat("GE")), "westphalia", 1)).toBe(INVALID_MOVE);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 15.2 / 27.5 — the action list changes with the phase
-// ---------------------------------------------------------------------------
 
 describe("15.2 wartime action list", () => {
   const attempts: {label: string; move: (G: ImperialElegyState) => unknown}[] = [
@@ -338,7 +301,6 @@ describe("15.2 wartime action list", () => {
   });
 
   test("the same actions are legal in the action phase", () => {
-    // The gate is phase-scoped, not a blanket refusal of the moves.
     const G = fresh();
     beginAction(G, "GE", 10);
     G.spaces.saxony.control = null;

@@ -29,14 +29,10 @@ jest.mock("./components/map", () => {
 
 /**
  * 12.3 naval movement: "Each naval movement action allows a player to move all
- * their naval units plus one land unit by sea for 1 CP. The land unit can move
- * through naval boxes as if it was a naval unit (they are considered to be on
- * transports), and they are not required to be escorted by friendly naval
- * units."
- *
- * The live `navalTransport` move: one army-type land unit + any of the power's
- * naval units starting in the same port/box, one NMP path, port/stacking
- * limits, no enemy-port landing (19.10 keeps that for amphibious assault).
+ * their naval units plus one land unit by sea for 1 CP"; the land unit travels on
+ * transports and needs no escort.  The live move: one army-type land unit plus
+ * any of the power's naval units from the same port/box, one NMP path,
+ * port/stacking limits, no enemy-port landing (19.10 keeps amphibious assault).
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -57,8 +53,8 @@ const walk = (node: unknown, visit: (element: React.ReactElement<any>) => void):
   if (!React.isValidElement(node)) return;
   const el = node as React.ReactElement<any>;
   visit(el);
-  // Unwrap `React.memo` components: `el.type` is `{$$typeof, type, compare}`,
-  // not a function. Call the inner component so memoized trees still walk.
+  // Unwrap `React.memo` components: `el.type` is `{$$typeof, type, compare}`, not
+  // a function; call the inner component so memoized trees still walk.
   const renderType = (el.type as any)?.$$typeof === Symbol.for("react.memo") ? (el.type as any).type : el.type;
   if (typeof renderType === "function") { try { walk((renderType as (p: any) => unknown)(el.props), visit); } catch {} }
   walk(el.props?.children, visit);
@@ -179,10 +175,8 @@ describe("12.3 naval transport", () => {
     clearSpace(G, "berlin");
     const corps = placeUnit(G, "GE", "eliteCorps", "berlin", 1).id;
     expect(navalTransportCheck(G, "GE", corps, [], "berlin").reason).toBe("land-kind");
-    // A naval unit cannot be the carried land unit either.
     const ship = placeUnit(G, "GE", "squadron", "berlin", 2).id;
     expect(navalTransportCheck(G, "GE", ship, [], "berlin").reason).toBe("land-kind");
-    // Another power's land unit is not commanded by this seat.
     const foreignLand = Object.values(G.units).find((unit) => unit.owner === "FR" && !unit.naval)!;
     expect(navalTransportCheck(G, "GE", foreignLand.id, [], "berlin").reason).toBe("land-unit");
   });
@@ -233,7 +227,6 @@ describe("12.3 naval transport", () => {
     const {G, army, fleet} = londonToBrest();
     for (let i = 0; i < 4; i += 1) placeUnit(G, "UK", "squadron", "brittany", 2);
     expect(navalTransportCheck(G, "UK", army, [fleet[0]], "brittany").reason).toBe("port-capacity");
-    // The army alone still fits: the four ships are already in port.
     expect(navalTransportCheck(G, "UK", army, [], "brittany").ok).toBe(true);
   });
 
@@ -279,8 +272,7 @@ describe("12.3 naval transport", () => {
     G.gw = gwState();
     G.powers.UK.gwBudget = 3;
     G.powers.UK.flags.gwActionsThisImpulse = 0;
-    // 3.2.8: Malta is a naval base, so the army cannot disembark there; the
-    // budget mechanics are asserted on a regular port instead.
+    // 3.2.8: Malta is a naval base, so the army cannot disembark there.
     expect(navalTransportCheck(G, "UK", army, fleet, "malta").reason).toBe("target-not-port");
     expect(navalTransport(G, makeCtx(seat("UK")), army, fleet, "wales")).toBeUndefined();
     expect(G.powers.UK.gwBudget).toBe(2);
@@ -309,7 +301,6 @@ describe("planNavalTransport (pure)", () => {
 describe("12.3 naval transport board control", () => {
   test("renders the loading port, one land unit and calls the move", () => {
     const {G, army, fleet} = londonToBrest();
-    // Keep the selector deterministic: London is the only transportable port.
     clearSpace(G, "india");
     const moves: MoveBag = {navalTransport: jest.fn()};
     const tree = (ImperialElegyBoard as unknown as (props: unknown) => React.ReactElement)({
@@ -328,11 +319,9 @@ describe("12.3 naval transport board control", () => {
   });
 });
 
-// Rule 12.3: "The land unit can move through naval boxes as if it was a naval
-// unit (they are considered to be on transports) ... Additionally, units moving
-// by sea can be intercepted during wartime [19.1]."  Rule 19.6.1 says a
-// transported land unit retreats with its escorting fleet and is eliminated
-// when that escort is destroyed.
+// Rule 12.3: the land unit moves through naval boxes on transports; units moving
+// by sea can be intercepted in wartime (19.1).  Rule 19.6.1: a transported land
+// unit retreats with its escort and is eliminated when it is destroyed.
 describe("12.3 transport interception (19.1) and carried land losses (19.6.1)", () => {
   /** UK army + fleet at London, sailing to friendly Brest, with FR at war. */
   const contested = () => {
@@ -347,8 +336,7 @@ describe("12.3 transport interception (19.1) and carried land losses (19.6.1)", 
     const {G, army, fleet, ctx} = contested();
     expect(navalTransport(G, ctx, army, fleet, "brittany")).toBeUndefined();
 
-    // The whole stack (transported army included) is parked in the box where
-    // the 19.1 window opened, not at the destination.
+    // The whole stack parks in the box where the 19.1 window opened, not at the destination.
     expect(G.pending?.kind).toBe("navalInterception");
     expect(G.pending?.power).toBe("FR");
     expect(G.navalTransit?.index).toBe(1);
@@ -361,8 +349,7 @@ describe("12.3 transport interception (19.1) and carried land losses (19.6.1)", 
 
   test("declining the interception finishes the landing at the planned port", () => {
     const {G, army, fleet, ctx} = contested();
-    // An uncontrolled port where the UK has influence: the interrupted landing
-    // must still record the 15.3 occupation.
+    // An uncontrolled port where the UK has influence: the landing must still record 15.3.
     G.spaces.brittany.control = null;
     G.spaces.brittany.influence = "UK";
     expect(navalTransport(G, ctx, army, fleet, "brittany")).toBeUndefined();
@@ -422,7 +409,6 @@ describe("12.3 transport interception (19.1) and carried land losses (19.6.1)", 
     expect(battle).not.toBeNull();
     G.pending = null;
     battle!.winner = "defender";
-    // The last escorting ship is destroyed before the battle is finished.
     removeUnit(G, ship);
     finishBattle(G, ctx);
 

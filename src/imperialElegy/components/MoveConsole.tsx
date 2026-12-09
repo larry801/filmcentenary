@@ -1,24 +1,10 @@
 /**
- * The War tab's movement half.
- *
- * Reported as "帝国挽歌的单位移动ui 在战局标签里面也放一份 战争时不用来回切换".
- * Once a war runs the turn panel parks on the War tab, but every march, rail,
- * naval move and battle still lived on the Orders page, so a wartime player had
- * to switch tabs between the war situation and the units doing the fighting.
- *
- * This is the same two controls the Orders page prints — the unit picker and
- * the space's action rows — restricted to the player aid's "Move & battle"
- * group, mounted a second time inside the War tab.  Nothing is re-implemented:
- * `useSpaceActions` and `SpaceActionsPanel` are shared, so the labels, costs,
- * legal gates and the printed refusal reasons cannot drift between the copies,
- * and the War copy prefixes its test ids (`ie-war-unit-…`) so the two mounted
- * bodies never answer to the same selector.
- *
- * The selection is the board's single selection, not a copy: picking a unit
- * here rings the same legal destinations on the map, and the Orders page shows
- * the same unit pressed.  The console stays mounted while another tab is in
- * front (the turn panel only hides inactive bodies), so a half-made selection
- * and the bots' effects survive a switch.
+ * The War tab's movement half: the same unit picker and action rows as the
+ * Orders page, restricted to the "Move & battle" group. It reuses
+ * `useSpaceActions`/`SpaceActionsPanel` (never re-implemented, so gate and
+ * refusal reasons cannot drift) and prefixes its test ids (`ie-war-`). The
+ * selection is the board's single selection, and the console stays mounted
+ * while another tab is in front, so a half-made selection survives a switch.
  */
 import React from "react";
 import {SPACES} from "../constant/spaces";
@@ -61,8 +47,8 @@ export const MoveConsole = (props: MoveConsoleProps) => {
     onOpenReference, showUnavailable, setShowUnavailable,
   } = props;
 
-  // The same hook the Orders page uses, over the same engine gates, so a row
-  // the rules refuse here is refused there too — with the same printed reason.
+  // The same hook and engine gates as the Orders page, so a row refused there is
+  // refused here with the same printed reason.
   const rows = useSpaceActions({
     G, viewer, phase, selected, selectedUnit,
     cp: cpBudget(), canAct, canActionCard, war, me, moves, doAction,
@@ -101,8 +87,7 @@ export const MoveConsole = (props: MoveConsoleProps) => {
                   : ` · ${bi(locale, "read-only", "只读")}`}
               </span>
             </div>
-            {/* Choosing a unit is the first click of every move, so the picker
-                leads — exactly as it does on the Orders page. */}
+            {/* Unit first: choosing one is the first click of every move. */}
             <SpaceUnitPicker
               G={G} selected={selected} viewer={viewer} me={me} locale={locale} t={t} phase={phase} canAct={canAct}
               selectedUnit={selectedUnit} setSelectedUnit={setSelectedUnit}

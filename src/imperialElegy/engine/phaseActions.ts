@@ -1,27 +1,11 @@
 /**
- * 15.2 / 27.5 — which actions a player may take, by phase.
+ * 15.2 / 27.5 — which actions a player may take, by phase. 12.1 lists the
+ * **peacetime** actions; 15.2 replaces the list during a limited war's maneuver
+ * step (no recruitment or refit), and 27.5 prints the Great War list (plus the
+ * GW-only Refit Fleet, Refit, Draft and Elite Corps).
  *
- * 12.1 lists the **peacetime** actions.  15.2 replaces that list during a
- * limited war:
- *
- *   "During the maneuver step, players are limited to the following wartime
- *    actions: Naval movement, Joint naval operations, Deploy reserves, March,
- *    Rail movement, Land battle…  Play Note: players cannot perform
- *    recruitment or refit actions in wartime…"
- *
- * 27.5 prints the Great War list (Deploy Reserves, Land Battle, Rail, March,
- * Naval Movement, Joint Naval Operations plus the GW-only Refit Fleet, Refit,
- * Draft and Elite Corps).
- *
- * Before this module every peacetime action was *accepted* during a war: a
- * hotseat limited war let a seat recruit, build a fort, place influence, form a
- * minor alliance, pacify and industrialise, all on the war budget.  The engine
- * checked CP and the space, never the phase, so the two printed action lists
- * were not enforced at all.
- *
- * The gate lives in one place and returns a reason code, so the moves and the
- * Orders panel cannot drift apart: a row the panel disables is a move the
- * engine refuses.
+ * The gate lives in one place and returns a reason code, so a row the Orders
+ * panel disables is a move the engine refuses.
  */
 import type {ImperialElegyState} from "../types";
 
@@ -60,9 +44,8 @@ export type ActionFamily =
   | "tableAction";
 
 /**
- * 12.1's peacetime action list applies only to the action phase: the prep,
- * diplomacy and end phases have their own moves, and the war/GW phases replace
- * the list.
+ * 12.1's peacetime list applies only to the action phase; the war/GW phases
+ * replace it and the other steps have their own moves.
  */
 
 /** 15.2's limited-war list (plus the GW's, when the war phase hands over). */
@@ -109,11 +92,9 @@ const GW_ONLY_ACTIONS: ReadonlySet<ActionFamily> = new Set<ActionFamily>([
 ]);
 
 /**
- * The reason `family` cannot be taken right now, or null when it can.
- *
- * A `tableAction` (the card-driven events, and every move that is not an action
- * at all) is always allowed: the printed lists constrain *actions*, not the
- * cards' own text.
+ * The reason `family` cannot be taken right now, or null. A `tableAction` (the
+ * card-driven events and every non-action move) is always allowed: the printed
+ * lists constrain *actions*, not the cards' own text.
  */
 export const phaseActionProblem = (
   G: ImperialElegyState,
@@ -131,8 +112,7 @@ export const phaseActionProblem = (
   if (wartime) return WARTIME_ACTIONS.has(family) ? null : "wartime-only";
   if (peacetime) return null;
   // Any other phase (prep/diplomacy/end/war steps/GW planning) has no 12.1
-  // actions; the move-layer guards above already reject them, and this makes
-  // the panel agree.
+  // actions; the move-layer guards reject them and this keeps the panel in step.
   return "peacetime-only";
 };
 

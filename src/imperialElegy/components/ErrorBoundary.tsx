@@ -1,19 +1,8 @@
 /**
- * The board's error boundary.
- *
- * `src/components/error.tsx` wraps only the Film Centenary pages, and it prints
- * the caught error's name, message and stack straight into the page: useful in
- * development, unreadable and unsafe in a game a player is in the middle of.
- *
- * A render or effect error in the Imperial Elegy board (the map, a panel, the
- * three.js table) would otherwise unmount the whole app and leave a blank page.
- * This boundary catches it, logs the details to the console for a report, and
- * shows a localized, actionable panel instead — the same behaviour for all four
- * entrances (hotseat, solo, online, embedded) because they all render
- * `ImperialElegyBoard`.
- *
- * `IEErrorPanel` is split out so the fallback can be tested without making
- * React throw.
+ * The board's error boundary: a render or effect error in `ImperialElegyBoard`
+ * (all four entrances) would blank the app, so it logs to the console and shows
+ * a localized fallback panel. `IEErrorPanel` is split out so it can be tested
+ * without making React throw.
  */
 import React from "react";
 import {bi} from "./boardHelpers";

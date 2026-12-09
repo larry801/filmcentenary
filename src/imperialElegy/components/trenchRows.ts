@@ -1,14 +1,7 @@
 /**
- * The Great War's trench battles, as the War tab lists them.
- *
- * Rule 28.1 keeps one 28.1.1 marker per trench-battle space; the map draws a
- * marker on the space, but a marker alone does not say who is pressing whom.
- * This module turns the markers into rows the panel can render and the map can
- * focus: one row per space, both sides' strength on the space, and the state
- * the next 28.1.1 shift would move from.
- *
- * Pure: it reads `G` and never mutates it, so the panel and the tests use the
- * same values the engine wrote.
+ * The Great War's trench battles as the War tab lists them: one row per space
+ * carrying a 28.1.1 marker, both sides' strength and the state the next 28.1.1
+ * shift would move from. Pure: reads `G`, never mutates it.
  */
 import type {ImperialElegyState, Power, SpaceId} from "../types";
 import {SPACES} from "../constant/spaces";
@@ -33,7 +26,7 @@ export interface TrenchRow {
   status: TrenchStatus;
   /** The Great War turn the marker was last updated. */
   turn: number;
-  /** The two sides on the space, strongest first; fewer than two when one side holds it alone. */
+  /** The two sides on the space, strongest first (fewer than two when one holds it alone). */
   sides: TrenchSide[];
   /** The power that holds the stronger force on the space, for the map focus tint. */
   holder: Power | null;
@@ -52,11 +45,10 @@ const belligerents = (G: ImperialElegyState): Set<Power> => {
 };
 
 /**
- * The 28.1.1 rows for the War tab, newest marker first.
- *
- * `G.gw.trenches` is the authoritative record (it is what `setTrenchBattleMarker`
- * writes and `clearTrenchBattleMarker` deletes); a space's own `trench` field is
- * mirrored onto the row so a marker left by an older save still lists.
+ * The 28.1.1 rows for the War tab, newest marker first. `G.gw.trenches` is
+ * authoritative (written by `setTrenchBattleMarker`, deleted by
+ * `clearTrenchBattleMarker`); a space's own `trench` is mirrored in so an older
+ * save's marker still lists.
  */
 export const trenchRows = (G: ImperialElegyState): TrenchRow[] => {
   if (!G.gw?.active) return [];
@@ -97,8 +89,8 @@ export const trenchRows = (G: ImperialElegyState): TrenchRow[] => {
       holder: sides[0]?.power ?? null,
     });
   }
-  // A marker updated on a later turn is the fresher problem; ties fall back to
-  // the printed space order so the list does not shuffle between renders.
+  // A later turn is the fresher problem; ties fall back to printed space order
+  // so the list does not shuffle between renders.
   const order = (row: TrenchRow): number => powerRank(row.sides[0]?.power ?? "GE");
   return rows.sort((a, b) => b.turn - a.turn || order(a) - order(b) || a.space.localeCompare(b.space));
 };

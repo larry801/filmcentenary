@@ -1,15 +1,10 @@
 /**
- * Agent 2 round 7 — rule 15.4.2 lone non-player defender war panel.
- *
- * A lone non-player war stores the non-player's control id in
- * `WarState.defender` (typed `Power`), so the old `t.seats[war.defender]`
- * lookup rendered a blank name and an unnamed 0 CP budget row.  These tests
- * render the board markup and assert the name resolves through the
- * minor-power / space-label helpers while player wars stay unchanged.
- *
- * Jest runs in a Node environment (no jsdom), so the board is rendered with
- * `renderToStaticMarkup` and the theme/map/i18n modules are stubbed exactly as
- * `board.test.tsx` does.
+ * Agent 2 round 7 — rule 15.4.2 lone non-player defender war panel.  A lone
+ * non-player war stores its control id in `WarState.defender` (typed `Power`),
+ * so `t.seats[war.defender]` rendered a blank name and an unnamed 0 CP budget
+ * row; these tests assert the name resolves through the minor-power / space-label
+ * helpers while player wars stay unchanged.  Jest has no jsdom, so the board is
+ * rendered with `renderToStaticMarkup` and theme/map/i18n stubbed as in `board.test.tsx`.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -66,8 +61,7 @@ const loneWar = (G: ImperialElegyState, minor: string, controlId = minor): WarSt
   });
 
 const html = (G: ImperialElegyState): string => {
-  // The suite stubs the i18n module's locale object, so the board is told the
-  // selected language through the same seam the other UI suites use.
+  // Publish the locale through the same stubbed-i18n seam the other UI suites use.
   setPanelLocale(mockLocale as "en" | "zh_CN");
   return renderToStaticMarkup(React.createElement(ImperialElegyBoard, {
     G,

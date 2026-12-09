@@ -1,9 +1,7 @@
 /**
- * A group — structural conservation.
- *
- * Every check here is a statement about one state in isolation: it holds after
- * *every* dispatched action, whatever the phase.  Checks that need the previous
- * state are in the `C` group instead.
+ * A group — structural conservation: each check holds for one state in isolation, after
+ * *every* dispatched action whatever the phase. Checks needing the previous state are in
+ * the `C` group.
  */
 import type {CardId, ImperialElegyState, Power, SpaceId} from "../../types";
 import {PENDING_KINDS, POWERS} from "../../types";
@@ -64,9 +62,8 @@ const BATTLE_STAGES = [
 const at = violationAt;
 
 /**
- * A home card is not a zone: it lives in `homeCards` permanently and is also in
- * `hand` while it is the turn's selected card (10.4).  Tracking it as a zone
- * would report every normal turn as a double-placement.
+ * A home card is not a zone: it lives in `homeCards` permanently and also in `hand` while
+ * selected (10.4), so tracking it as a zone would report every normal turn as a duplicate.
  */
 const isHomeCard = (G: ImperialElegyState, card: CardId): boolean =>
   POWERS.some((p) => (G.powers[p].homeCards ?? []).includes(card));
@@ -96,9 +93,7 @@ const cardZones = (G: ImperialElegyState): Zone[] => {
   return zones;
 };
 
-// ---------------------------------------------------------------------------
 // A01 — one physical copy, one zone
-// ---------------------------------------------------------------------------
 
 export const A01: Invariant = {
   code: "A01",
@@ -132,9 +127,7 @@ export const A01: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // A02 — no duplicate inside a zone, and no duplicate decision id
-// ---------------------------------------------------------------------------
 
 export const A02: Invariant = {
   code: "A02",
@@ -166,9 +159,7 @@ export const A02: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // A03 — unit bookkeeping is a bijection
-// ---------------------------------------------------------------------------
 
 export const A03: Invariant = {
   code: "A03",
@@ -227,9 +218,7 @@ export const A03: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // A04 — counter shape: steps, elite, naval
-// ---------------------------------------------------------------------------
 
 export const A04: Invariant = {
   code: "A04",
@@ -259,17 +248,14 @@ export const A04: Invariant = {
           out.push(bad(`units.${uid}.space`, unit.space, "a naval box or a port", `${unit.kind} ${uid} is in ${unit.space}, which is neither`));
         }
       }
-      // An army may sit in a naval box: 12.3 transport and 19.10 embark it
-      // there, so "land counter on the water" is a legal staging state, not a
-      // break.
+      // An army may sit in a naval box: 12.3 transport and 19.10 embark it there, so
+      // "land counter on the water" is legal staging, not a break.
     }
     return out;
   },
 };
 
-// ---------------------------------------------------------------------------
 // A05 — 4.2 counter pools
-// ---------------------------------------------------------------------------
 
 const COUNTER_KINDS: readonly CounterKind[] = ["army", "reserveArmy", "eliteCorps", "expeditionary", "squadron", "dreadnought"];
 
@@ -297,9 +283,7 @@ export const A05: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // A06 — track bounds
-// ---------------------------------------------------------------------------
 
 export const A06: Invariant = {
   code: "A06",
@@ -339,9 +323,7 @@ export const A06: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // A07 — key tracks agree with the board
-// ---------------------------------------------------------------------------
 
 export const A07: Invariant = {
   code: "A07",
@@ -350,9 +332,8 @@ export const A07: Invariant = {
   severity: "error",
   title: "key tracks equal the board at the start of a campaign turn",
   check: (G) => {
-    // 7.2 recomputes keys in the end phase, and several in-turn effects change
-    // the board before that point, so a mid-turn lag is the printed sequence,
-    // not a break.  The turn's first phase is where the tracks must be fresh.
+    // 7.2 recomputes keys in the end phase, so a mid-turn lag is the printed sequence; the
+    // turn's first phase is where the tracks must be fresh.
     if (G.phase !== "prep") return [];
     const bad = at(A07);
     const out: Violation[] = [];
@@ -386,9 +367,7 @@ export const A07: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // A08 — stacking limits (warn: 5.5.3 permits a transient overstack)
-// ---------------------------------------------------------------------------
 
 export const A08: Invariant = {
   code: "A08",
@@ -415,9 +394,7 @@ export const A08: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // A09 — 12.12 forts
-// ---------------------------------------------------------------------------
 
 export const A09: Invariant = {
   code: "A09",
@@ -439,17 +416,13 @@ export const A09: Invariant = {
         out.push(bad(`spaces.${space}.fort`, def.submap, "main map (12.12)", `fort in ${space} sits on the ${def.submap} submap`));
       }
     }
-    // 12.12's three-fort cap is deliberately not asserted here: it bounds the
-    // Construct Fort action (`buildFort`), while a card effect may place a fort
-    // regardless (`effects.ts`), and the state records no provenance for a fort.
-    // See docs/imperial-elegy/INVARIANTS.md.
+    // 12.12's three-fort cap is not asserted: it bounds `buildFort`, while a card effect
+    // may place a fort regardless and the state records no provenance.
     return out;
   },
 };
 
-// ---------------------------------------------------------------------------
 // A10 — 12.14 CP chain
-// ---------------------------------------------------------------------------
 
 export const A10: Invariant = {
   code: "A10",
@@ -474,17 +447,12 @@ export const A10: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // A11 — 4.2.1 minor ally cap
-// ---------------------------------------------------------------------------
 
 /**
- * 4.2.1 caps a player at five minor allies, and every construction path enforces
- * it (`canGainMinorAlly`).  Errata 13.4.5 is the printed exception: Bismarck's
- * declaration allies the unaligned minor "even if that player already has five
- * minor power allies", and the state does not record that the sixth came from
- * that errata.  So the count is a warn, like 5.5.3's overstack (A08) and 8.3's
- * forced alliance shift (A12).
+ * 4.2.1 caps a player at five minor allies (`canGainMinorAlly`). Errata 13.4.5 is the
+ * printed exception (Bismarck allies a sixth unaligned minor) and the state records no
+ * provenance, so the count is a warn, like A08's overstack and A12's forced shift.
  */
 export const A11: Invariant = {
   code: "A11",
@@ -505,9 +473,7 @@ export const A11: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // A12 — 8.4 alliance cap
-// ---------------------------------------------------------------------------
 
 export const A12: Invariant = {
   code: "A12",
@@ -518,13 +484,9 @@ export const A12: Invariant = {
   check: (G) => {
     const bad = at(A12);
     const out: Violation[] = [];
-    // 8.4: "Only three player powers can ever be in an alliance.  Exception:
-    // when a defender is forced to shift after a declaration of war, the
-    // defender can shift into an alliance that already has three players."
-    // The engine records that exact exception as `defenderShift.forced` on the
-    // war (8.2 in `moves.ts#declareWar` / `alliance.ts#declarationShift`), so a
-    // fourth member whose side matches a forced declaration shift is the
-    // printed allowance, not a break.
+    // 8.4: "Only three player powers can ever be in an alliance. Exception: when a defender is
+    // forced to shift after a declaration of war, [it] can shift into an alliance that already
+    // has three players." Recorded as `defenderShift.forced` (8.2, `alliance.ts#declarationShift`).
     const forcedSides = new Set<AllianceSide>();
     for (const war of [...(G.wars ?? []), ...(G.war ? [G.war] : [])]) {
       const shift = war?.defenderShift;
@@ -536,8 +498,7 @@ export const A12: Invariant = {
       const members = allianceMembers(G, side);
       const over = members.length - ALLIANCE_MAX_PLAYERS;
       if (over <= 0) continue;
-      // A recorded forced declaration shift lets exactly one extra member sit
-      // in a full alliance; a fifth player is still a break on either reading.
+      // A forced declaration shift allows exactly one extra member; a fifth is still a break.
       const allowance = forcedSides.has(side) ? 1 : 0;
       if (over <= allowance) continue;
       out.push(bad(`alliance.${side}`, members, `<= ${ALLIANCE_MAX_PLAYERS}`, `${side} holds ${members.length} players (${members.join(", ")}), 8.4 allows ${ALLIANCE_MAX_PLAYERS}`));
@@ -546,9 +507,7 @@ export const A12: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // A13 — pending decisions are answerable
-// ---------------------------------------------------------------------------
 
 export const A13: Invariant = {
   code: "A13",
@@ -587,9 +546,7 @@ export const A13: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // A14 — flow fields
-// ---------------------------------------------------------------------------
 
 export const A14: Invariant = {
   code: "A14",
@@ -603,23 +560,22 @@ export const A14: Invariant = {
     if (!(PHASES as readonly string[]).includes(G.phase)) {
       out.push(bad("phase", G.phase, "a GamePhase", `phase ${String(G.phase)} is not in the enum`));
     }
-    // 20.12 advances the turn counter before the game ends, so a finished
-    // campaign sits on turn 8; the Great War then runs on `gw.turn`.
+    // 20.12 advances the turn counter before the game ends, so a finished campaign sits on
+    // turn 8; the Great War then runs on `gw.turn`.
     if (!Number.isInteger(G.turn) || G.turn < 1 || G.turn > 8) {
       out.push(bad("turn", G.turn, "1..8", `turn ${String(G.turn)} is outside 1..8`));
     }
-    // 24.1's Great War runs turns 0..5, but the winter step advances the
-    // counter before 2.2.2 scores, so the terminal state sits on 6.
+    // 24.1's Great War runs turns 0..5, but the winter step advances the counter before
+    // 2.2.2 scores, so the terminal state sits on 6.
     if (G.gw && (!Number.isInteger(G.gw.turn) || G.gw.turn < 0 || G.gw.turn > 6)) {
       out.push(bad("gw.turn", G.gw.turn, "0..6", `Great War turn ${String(G.gw.turn)} is outside 0..6`));
     }
     if (!POWERS.includes(G.activePower)) {
       out.push(bad("activePower", G.activePower, "a player power", `activePower ${String(G.activePower)} is not a power`));
     }
-    // It indexes the six seats in a campaign phase, the Great War's impulse
-    // order (25.7, bonus slots included) or 27.4's neutral-impulse order after
-    // that, and the engine keeps the last used index after an order clears — so
-    // only the lower bound is a state invariant.
+    // It indexes the campaign seats, the GW impulse order (25.7, bonus slots included) or
+    // 27.4's neutral order, and the last index is kept after an order clears, so only the
+    // lower bound is invariant.
     if (!Number.isInteger(G.turnIndex) || G.turnIndex < 0) {
       out.push(bad("turnIndex", G.turnIndex, "a non-negative integer", `turnIndex ${String(G.turnIndex)} is not an index`));
     }
@@ -634,9 +590,7 @@ export const A14: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // A15 — battle / Great War coherence (partial, see INVARIANTS.md)
-// ---------------------------------------------------------------------------
 
 export const A15: Invariant = {
   code: "A15",
@@ -654,8 +608,8 @@ export const A15: Invariant = {
           out.push(bad(`battle.${field}`, battle[field], "an existing space", `battle ${field} ${String(battle[field])} does not exist`));
         }
       }
-      // 15.4.2: a lone non-player defender has no seat, so `defender` may hold
-      // a control id ("Japan", "Serbia") and only the attacker must be a player.
+      // 15.4.2: a lone non-player defender has no seat, so `defender` may hold a control id
+      // ("Japan", "Serbia") and only the attacker must be a player.
       if (!POWERS.includes(battle.attacker)) {
         out.push(bad("battle.attacker", battle.attacker, "a player power", `battle attacker ${String(battle.attacker)} is not a power`));
       }
@@ -679,22 +633,13 @@ export const A15: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // A16 — the state is plain JSON
-// ---------------------------------------------------------------------------
 
 /**
- * One structural walk, reporting exactly the values a JSON round trip would
- * change: a non-finite number (it arrives as `null`), a function/symbol/bigint
- * (dropped or refused), a `Map`/`Set` or class instance (it arrives as `{}` or
- * through `toJSON`), and an `undefined` array entry (it arrives as `null`).
- * A property explicitly set to `undefined` is dropped by transport and reads
- * the same as an absent optional field, so it is not a break here.
- *
- * The path is only built when something is reported, so the common case pays
- * one prototype check and one key loop per node.  `A16.check` still runs the
- * real serialize/parse/serialize at a phase boundary, which is what catches a
- * `toJSON` or a cycle; this walk is what the cadence steps pay for.
+ * One structural walk, reporting exactly what a JSON round trip would change: a non-finite
+ * number, a function/symbol/bigint, a `Map`/`Set` or class instance, and an `undefined` array
+ * entry. An explicitly `undefined` property reads as an absent optional field, so it is not a
+ * break. The path is built only on report; the real round trip runs at a phase boundary.
  */
 const isPlainJson = (G: ImperialElegyState, limit = 8): Violation[] => {
   const bad = at(A16);
@@ -727,8 +672,8 @@ const isPlainJson = (G: ImperialElegyState, limit = 8): Violation[] => {
     }
     if (kind !== "object" || value === null) return;
     const array = Array.isArray(value);
-    // A plain object can never be a `Map`/`Set`, so the `instanceof` pair is
-    // only paid for the rare non-plain object, where it names the class.
+    // A plain object can never be a Map/Set, so the `instanceof` pair is paid only for a rare
+    // non-plain object, where it names the class.
     if (!array) {
       const prototype = Object.getPrototypeOf(value);
       if (prototype !== Object.prototype && prototype !== null) {
@@ -742,8 +687,8 @@ const isPlainJson = (G: ImperialElegyState, limit = 8): Violation[] => {
     if (array) {
       const items = value as unknown[];
       for (let index = 0; index < items.length; index += 1) {
-        // A hole is not a JSON value either, but `forEach` (the walk this
-        // replaces) never visited it, so it is not reported here.
+        // A hole is not a JSON value either, but the `forEach` walk this replaces never
+        // visited it, so it is not reported.
         if (!(index in items)) continue;
         trail.push(index);
         walk(items[index], depth + 1, true);
@@ -773,9 +718,8 @@ export const A16: Invariant = {
   check: (G, ctx) => {
     const bad = at(A16);
     const out = isPlainJson(G);
-    // The round trip serializes the whole state twice: 2.2 ms of the full
-    // tier's 6.0 ms on the 215 KB end state, so the harness only pays it where
-    // a `toJSON` or a cycle could first appear.
+    // Serializing twice is costly, so the harness pays it only at a phase boundary, where a
+    // `toJSON` or a cycle could first appear.
     if (!ctx.phaseBoundary) return out;
     const serialized = JSON.stringify(G);
     const roundTripped = JSON.stringify(JSON.parse(serialized));

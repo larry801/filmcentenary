@@ -1,13 +1,7 @@
 /**
- * 25.2.2 — the Outbreak Step's alliance formation.
- *
- *   "In the unlikely event that neither alliance has a player in it, roll a die
- *   and use the following results: 1 - GE and FR go to war … 6 - AU and GE go
- *   to war."
- *
- * The engine used to key that roll on the constant setup seed (`G.seed`, always
- * 0), which made the pair deterministically GE vs FR.  These tests pin a real
- * die.
+ * 25.2.2: when neither alliance has a player, a die picks the enemies (1 = GE/FR
+ * … 6 = AU/GE). The engine used to key that roll on the constant `G.seed` (0),
+ * which made the pair deterministically GE vs FR; these tests pin a real die.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState} from "./types";

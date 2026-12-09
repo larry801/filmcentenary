@@ -1,11 +1,7 @@
 /**
- * The display layout must agree with the published setup markers.
- *
- * `campaign-setup.json` records where every printed marker starts on each
- * player display, in the display scan's own pixels.  The layout's job is to
- * reproduce those boxes from a grid, so a start value's computed centre has to
- * land on the marker the module itself places.  This is the test that keeps
- * the origin/pitch table honest across all six displays.
+ * The display layout must agree with the published setup markers:
+ * `campaign-setup.json` records the printed marker positions, so each start
+ * value's computed centre must land on the marker the module places.
  */
 import setup from "../../data/generated/campaign-setup.json";
 import {POWER_DEFS} from "../../constant/powers";

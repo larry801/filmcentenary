@@ -1,12 +1,8 @@
 /**
- * Rules 11.0 / 11.1 through the real boardgame.io reducer.
- *
- * `negotiation.test.ts` calls the moves directly; this suite drives six real
- * `Client`s over `Local()` multiplayer, so the parts a unit test cannot see are
- * covered: that a seat may answer an offer **outside its own diplomacy turn**
- * (all seats are active during the phase), that the settlement happens on the
- * real phase change into the action phase, and that every client's view agrees
- * about what is public.
+ * Rules 11.0 / 11.1 through the real boardgame.io reducer: six real `Client`s
+ * over `Local()` multiplayer, so a seat may answer an offer **outside its own
+ * diplomacy turn** (all seats are active), settlement happens on the real phase
+ * change into the action phase, and every client agrees on what is public.
  */
 import {Ctx} from "boardgame.io";
 import {Client} from "boardgame.io/client";
@@ -18,12 +14,9 @@ import {negotiationOf} from "./engine/negotiation";
 const HAND = ["IE-A018", "IE-A019", "IE-A020"];
 
 /**
- * A campaign definition that opens directly in the diplomacy phase.
- *
- * Marking `diplomacy` as the starting phase (and `prep` as non-starting) is what
- * the VQ negotiation stage suite does too: boardgame.io's own `ctx.phase` has
- * to agree with the engine's `G.phase`, otherwise the transport refuses every
- * move before the engine ever sees it.
+ * A campaign definition that opens directly in the diplomacy phase:
+ * boardgame.io's `ctx.phase` must agree with the engine's `G.phase`, or the
+ * transport refuses every move before the engine sees it.
  */
 const diplomacyGame = () => ({
   ...ImperialElegyGameDef,
@@ -64,7 +57,6 @@ const settle = async (client: Client<ImperialElegyState>, before: number): Promi
   }
 };
 
-/** Start the clients and wait for their asynchronous initial sync. */
 const startAll = async (clients: Client<ImperialElegyState>[]): Promise<void> => {
   for (let tick = 0; tick < 500 && clients.some((client) => client.getState()?.G === undefined); tick += 1) {
     await new Promise((resolve) => setImmediate(resolve));
@@ -72,10 +64,8 @@ const startAll = async (clients: Client<ImperialElegyState>[]): Promise<void> =>
 };
 
 /**
- * boardgame.io's client applies a move optimistically and the master applies it
- * again; a one-way move (answering the same offer twice, acting after a phase
- * closed) therefore logs one refused replay.  These suites assert on the state,
- * so the framework's console line is silenced for the call.
+ * boardgame.io applies a move optimistically and the master again, so a one-way
+ * move logs one refused replay; these suites assert on state, so silence it.
  */
 const quiet = async (run: () => void): Promise<void> => {
   const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
@@ -87,7 +77,6 @@ const quiet = async (run: () => void): Promise<void> => {
   }
 };
 
-/** Run one move per seat, waiting for each to land. */
 const all = async (
   clients: Client<ImperialElegyState>[],
   run: (client: Client<ImperialElegyState>, power: Power) => void,
@@ -100,8 +89,8 @@ const all = async (
 };
 
 /**
- * 33.4 Metternich's Legacy resolves at the end of the turn-1 diplomacy phase,
- * so the phase stays on diplomacy until the AU client has picked both allies.
+ * 33.4 Metternich's Legacy resolves at the end of the turn-1 diplomacy phase, so
+ * the phase stays on diplomacy until AU has picked both allies.
  */
 const answerMetternich = async (clients: Client<ImperialElegyState>[]): Promise<void> => {
   const au = clients[POWERS.indexOf("AU")];
@@ -124,8 +113,7 @@ describe("11.1 over the running game", () => {
     const fr = clients[POWERS.indexOf("FR")];
     expect(ge.getState()!.G.phase).toBe("diplomacy");
 
-    // Germany opens the table; France is not the active seat, but every seat is
-    // active during the diplomacy phase, so it may answer immediately.
+    // Germany opens; France is not the active seat, but every seat is active during diplomacy.
     const before = stateId(clients[0]);
     ge.moves.proposeDeal("FR", 1, 0, []);
     await settle(clients[0], before);
@@ -140,8 +128,7 @@ describe("11.1 over the running game", () => {
     expect(negotiationOf(ge.getState()!.G).offers[0].status).toBe("accepted");
     expect(fr.getState()!.G.powers.FR.hand).toEqual(HAND);
 
-    // 9.1: every seat first ends its negotiation segment, then picks a home
-    // card; the last pick closes the phase and settles.
+    // 9.1: each seat ends negotiation, then picks a home card; the last pick closes the phase and settles.
     await all(clients, (client) => client.moves.finishNegotiation());
     await all(clients, (client, power) => {
       const G = client.getState()!.G;
@@ -155,8 +142,7 @@ describe("11.1 over the running game", () => {
     expect(after.phase).toBe("action");
     expect(negotiationOf(after).offers).toEqual([]);
     expect(negotiationOf(after).history).toHaveLength(1);
-    // Every client agrees on the settled record, including a seat that was not
-    // party to the deal.
+    // Every client agrees on the settled record, including a seat not party to the deal.
     const history = negotiationOf(after).history;
     for (const client of clients) expect(negotiationOf(client.getState()!.G).history).toEqual(history);
   });

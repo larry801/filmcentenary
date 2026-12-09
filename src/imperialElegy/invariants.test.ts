@@ -1,11 +1,8 @@
 /**
- * Per-constraint tests for the `A` group of `testing/invariants`.
- *
- * Every check gets one positive case (a fresh campaign state passes) and one
- * negative case (a single hand-made break is reported with that catalog id).
- * The negative cases are deliberately surgical: they assert that the code is
- * *reported*, not that it is the only thing wrong, because a mutated board can
- * legitimately trip a second invariant.
+ * Per-constraint tests for the `A` group of `testing/invariants`: every check
+ * gets a positive case (a fresh state passes) and one surgical negative case
+ * (one hand-made break reported with that catalog id — other invariants may
+ * also trip).
  */
 import type {Ctx} from "boardgame.io";
 import type {BattleState, GreatWarState, ImperialElegyState, WarState} from "./types";
@@ -286,9 +283,8 @@ describe("A15 — battle and Great War coherence", () => {
 
 describe("A16 — the state is plain JSON", () => {
   /**
-   * The cadence path: the structural scan on its own, without the whole-state
-   * round trip the harness only pays for at a phase boundary.  Every failure
-   * mode has to be reported here, or a cadence step would miss it.
+   * The cadence path: the structural scan alone, without the whole-state round
+   * trip paid at a phase boundary. Every failure mode must be reported here.
    */
   const scan = (G: ImperialElegyState) => checkAll(G, {level: "full", phaseBoundary: false});
   const scanCodes = (G: ImperialElegyState): string[] => scan(G).map((violation) => violation.code);
@@ -349,9 +345,8 @@ describe("A16 — the state is plain JSON", () => {
   });
 
   test("the round trip still runs at a phase boundary", () => {
-    // A cycle is the one break the scan cannot see: `JSON.stringify` throws and
-    // the registry reports that as an A16 violation.  It is why the harness
-    // keeps one real round trip at every phase boundary.
+    // A cycle is the one break the scan cannot see: `JSON.stringify` throws, which
+    // the registry reports as A16 — why one real round trip runs per phase boundary.
     const G = fresh();
     const flags = G.flags as Record<string, unknown>;
     flags.self = flags;
@@ -745,11 +740,7 @@ describe("B31 — a listed rebel stands where it is listed", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// C group — transition.  Every check is a no-op without a `before` state, so
-// each negative case builds a pair: an unchanged copy (positive), then the one
-// field a refused or resolved action would wrongly change (negative).
-// ---------------------------------------------------------------------------
+// C group — transition: each negative case pairs an unchanged copy with one changed field.
 
 /** A deep copy a check can diff against; `before` must never be mutated. */
 const previous = (G: ImperialElegyState): ImperialElegyState => JSON.parse(JSON.stringify(G)) as ImperialElegyState;
@@ -894,9 +885,8 @@ describe("C04 — a battle's committed counter is accounted for", () => {
     addArmy(G, "u36", "serbia");
     addArmy(G, "u57", "bosnia-herzegovina");
     battleState(G);
-    // The EC is not in `mainAttack`, so it is outside the check's scope: its
-    // 18.6.2 destruction needs no casualty record.  The army it went with is
-    // recorded, as 18.6 requires.
+    // The EC is outside `mainAttack`, so 18.6.2's destruction needs no casualty
+    // record; the army it went with is recorded, as 18.6 requires.
     G.units.u2 = {id: "u2", kind: "eliteCorps", owner: "OT", steps: 1, space: "serbia"} as never;
     const before = previous(G);
     delete G.units.u36;
@@ -1358,9 +1348,7 @@ describe("C11 — an unchanged state keeps its decision ids", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // E group — the terminal result.
-// ---------------------------------------------------------------------------
 
 describe("E01 — the result names real powers and a reason", () => {
   test("a well-formed result reports nothing", () => {

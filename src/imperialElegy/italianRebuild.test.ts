@@ -1,13 +1,8 @@
 /**
- * 20.3 Non-Player Power Build Step — Italy's rebuild through 22.4.
- *
- * "If Italy is unified they automatically rebuild all their units at full
- * strength and flip all reduced units to full strength.  Then conduct an
- * Italian redeployment [22.4]."
- *
- * 22.4 places one standing army in Rome and the other two next to
- * player-controlled spaces; naval units go to Naples (Piedmont when Naples is
- * not Italian controlled).  The old Naples/Piedmont/Tuscany seeding is gone.
+ * 20.3 non-player build step: a unified Italy rebuilds all units at full strength
+ * and then redeploys under 22.4 — one standing army in Rome, the other two next
+ * to player-controlled spaces, naval units in Naples (Piedmont when Naples is not
+ * Italian). The old Naples/Piedmont/Tuscany seeding is gone.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState} from "./types";
@@ -88,8 +83,7 @@ describe("20.3 the plan uses the 22.4 placement", () => {
     removeUnit(G, shipsIn(G, "naples")[0].id);
     expect(italianRebuildPlan(G)!.rebuild).toEqual([{kind: "squadron", space: "naples"}]);
 
-    // A player-controlled Naples stays with that player (22.2); 22.4's naval
-    // grant then goes to Piedmont.
+    // A player-controlled Naples stays with that player (22.2); 22.4's naval grant goes to Piedmont.
     const H = unified();
     H.spaces.naples.control = "FR";
     expect(italianRedeployPlan(H).naval).toBe("piedmont");
@@ -114,8 +108,7 @@ describe("20.3 the plan uses the 22.4 placement", () => {
 
   test("no legal 22.4 space leaves the destroyed units in the Italy build box", () => {
     const G = fresh();
-    // A unified Italy without a single Italian-controlled space (hand-written
-    // state): the rebuild has nowhere to redeploy.
+    // A unified Italy without a single Italian-controlled space (hand-written state).
     G.persistent.italyUnified = true;
     G.nonPlayerBuildBox = initialNonPlayerBuildBox();
     G.nonPlayerBuildBox.italy = {italianArmy: 1, squadron: 1, dreadnought: 1};

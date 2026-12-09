@@ -1,16 +1,12 @@
 /**
- * Rule 8.2 — the unified-Italy random declaration shift.
- *
- * "If a unified Italy is attacked by a neutral player and it is not aided by a
- * player [13.4.2], randomly determine where Italy shifts by rolling a die
- * (1-3 Triple Entente, 4-6 Triple Alliance)."  Italy is not a player power:
- * its chit lives outside the six MPIT columns, so the shift goes through
- * `engine/italyEntry.ts#shiftItalyToward` and rule 8.4's cap does not apply.
- *
- * The live path is `declareWar` with the typed `{minor: "Italy"}` target.  A
- * unified Italy with no player ally defends alone (15.4.2): the declaration
- * creates a live `WarState` whose typed `minorTarget` has `ally: null` and
- * whose `defender` is Italy's control id ("IT"), and it is also recorded on
+ * Rule 8.2 — the unified-Italy random declaration shift: "If a unified Italy is
+ * attacked by a neutral player and it is not aided by a player [13.4.2], randomly
+ * determine where Italy shifts by rolling a die (1-3 Triple Entente, 4-6 Triple
+ * Alliance)." Italy is not a player power, so its chit lives outside the six MPIT
+ * columns: the shift goes through `engine/italyEntry.ts#shiftItalyToward` and
+ * rule 8.4's cap does not apply. The live path is `declareWar` with the typed
+ * `{minor: "Italy"}` target; an unaided unified Italy defends alone (15.4.2), so
+ * the war's `minorTarget` has `ally: null` and `defender` is "IT", recorded on
  * `G.minorDeclarations` with the printed shift.
  */
 import type {Ctx} from "boardgame.io";
@@ -78,9 +74,7 @@ const declineAllAid = (G: ImperialElegyState, finalDice: number[] = []): void =>
   expect(G.pending).toBeNull();
 };
 
-// ---------------------------------------------------------------------------
 // Pure helper
-// ---------------------------------------------------------------------------
 
 describe("8.2 unified-Italy shift helper", () => {
   test("a roll of 1-3 shifts Italy toward the Triple Entente", () => {
@@ -130,9 +124,7 @@ describe("8.2 unified-Italy shift helper", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Live declaration
-// ---------------------------------------------------------------------------
 
 describe("declareWar on a unified Italy", () => {
   test("a neutral attacker's declaration rolls the server die and shifts Italy", () => {

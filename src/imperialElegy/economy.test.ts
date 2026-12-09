@@ -27,19 +27,14 @@ const fresh = () => setupImperialElegy(ctx);
 
 const actionCard = (cp: number): CardDef => ALL_CARDS.find((c) => c.kind === "action" && c.cp === cp)!;
 
-// ---------------------------------------------------------------------------
-// Decade sequence
-// ---------------------------------------------------------------------------
+// --- Decade sequence -------------------------------------------------------
 
 test("decade sequence runs 1850s → 1910s across the seven campaign turns", () => {
   const sequence = [1, 2, 3, 4, 5, 6, 7].map(decadeForTurn);
   expect(sequence[0]).toBe("1850s");
   expect(sequence[sequence.length - 1]).toBe("1910s");
   expect(sequence).toEqual(["1850s", "1860s", "1870s", "1880s", "1890s", "1900s", "1910s"]);
-  // One playbook decade label per turn, including the two label-only bands
-  // (1860s/1910s) that no card is printed for.
   expect([...new Set(sequence)]).toEqual(["1850s", "1860s", "1870s", "1880s", "1890s", "1900s", "1910s"]);
-  // Out-of-range turns clamp rather than throw (UI/logs may read turn 8+).
   expect(decadeForTurn(0)).toBe("1850s");
   expect(decadeForTurn(-1)).toBe("1850s");
   expect(decadeForTurn(8)).toBe("1910s");
@@ -74,18 +69,15 @@ test("beginTurnDecade reports the entering cards without mutating G", () => {
   expect(beginTurnDecade(G, 5).entering).toHaveLength(8);
   expect(beginTurnDecade(G, 6).entering).toHaveLength(13);
 
-  // 1910s is likewise a label only; on a fresh state the 1900s band is still
-  // unentered, so turn 7 reports the 1910s label with no cards of its own.
+  // 1910s is label-only too; on a fresh state the 1900s band is still unentered.
   expect(beginTurnDecade(G, 7)).toMatchObject({decade: "1910s", entering: []});
 
-  // Every reported card really is printed for that decade and is not yet in play.
   const inPlay = new Set([...G.deck, ...G.discard, ...G.removed, ...POWERS.flatMap((p) => G.powers[p].hand)]);
   for (const id of beginTurnDecade(G, 3).entering) {
     expect(cardById(id).entry).toBe("1870s");
     expect(inPlay.has(id)).toBe(false);
   }
 
-  // The helper is pure and repeatable.
   expect(beginTurnDecade(G, 3)).toEqual(beginTurnDecade(G, 3));
   expect(JSON.stringify({
     deck: G.deck,
@@ -112,9 +104,7 @@ test("beginTurnDecade excludes cards already in the discard, removed pile, or a 
   expect(beginTurnDecade(G, 3).entering).toHaveLength(8);
 });
 
-// ---------------------------------------------------------------------------
-// CP Chain (12.14)
-// ---------------------------------------------------------------------------
+// --- CP Chain (12.14) ------------------------------------------------------
 
 test("CP chain banks its printed CP but one action may spend at most 4", () => {
   const G = fresh();
@@ -140,11 +130,9 @@ test("chained mandatory events still trigger and the chain never survives the ac
 
   const res = cpChainResolution(G, "FR");
   expect(res.mandatoryEvents).toEqual([mandatory.id]);
-  // 12.14: CP chained cards cannot be used to industrialize.
+  // 12.14: chained cards cannot industrialize and are discarded at phase end, never returned.
   expect(res.canIndustrialize).toBe(false);
-  // 12.14: always discarded at the end of the action phase …
   expect(res.discardAtEndOfActionPhase).toEqual([mandatory.id]);
-  // … never returned to hand and never carried into the next turn.
   expect(res.returnsToHand).toEqual([]);
   expect(res.cpNextTurn).toBe(0);
 });
@@ -175,9 +163,7 @@ test("more than the two-card limit is flagged defensively", () => {
   expect(res.cpSpendable).toBe(CP_CHAIN_SINGLE_ACTION_CAP);
 });
 
-// ---------------------------------------------------------------------------
-// Industrialization (12.13 / 20.6)
-// ---------------------------------------------------------------------------
+// --- Industrialization (12.13 / 20.6) --------------------------------------
 
 test("industrialization targets are 5, and 6 for RU and OT", () => {
   const G = fresh();
@@ -197,7 +183,6 @@ test("industryRollNeeded subtracts the card CP and the turn's DRM from the targe
   // World's Fair gives every other player +2 this turn.
   G.powers.GE.flags.industryDrm = 2;
   expect(industryRollNeeded(G, "GE", 2)).toBe(1);
-  // 4 CP is already enough for a standard power.
   expect(industryRollNeeded(G, "GE", 4)).toBeLessThanOrEqual(1);
   // RU's Agrarian target: a 1 CP card needs a 5, a 0 CP card needs a 6.
   expect(industryRollNeeded(G, "RU", 1)).toBe(5);
@@ -213,9 +198,7 @@ test("autoIndustrySuccess needs both the auto chit and a played card", () => {
   expect(autoIndustrySuccess(G, "GE")).toBe(true);
 });
 
-// ---------------------------------------------------------------------------
-// Reserve allowance (7.3 / national characteristics)
-// ---------------------------------------------------------------------------
+// --- Reserve allowance (7.3 / national characteristics) --------------------
 
 test("reserve allowance is the lower of manpower and industry, and the UK has none", () => {
   const G = fresh();
@@ -244,7 +227,6 @@ test("RU Steamroller adds one to the lower of manpower and industry", () => {
   expect(reserveAllowance(G, "RU")).toBe(3);
   G.powers.RU.industry = 4;
   expect(reserveAllowance(G, "RU")).toBe(5);
-  // Lower of the two still wins.
   G.powers.RU.manpower = 1;
   G.powers.RU.industry = 6;
   expect(reserveAllowance(G, "RU")).toBe(2);
@@ -283,9 +265,7 @@ test("reserveRemaining subtracts the armies in the box and never goes negative",
   expect(reserveRemaining(G, "UK")).toBe(0);
 });
 
-// ---------------------------------------------------------------------------
-// End-phase order (20.0)
-// ---------------------------------------------------------------------------
+// --- End-phase order (20.0) ------------------------------------------------
 
 test("endPhaseOrder lists rules 20.1–20.12 in printed order", () => {
   const steps = endPhaseOrder();
@@ -324,6 +304,5 @@ test("endPhaseOrder lists rules 20.1–20.12 in printed order", () => {
   // 20.11 only happens on turns 1, 3, and 5.
   expect(steps.find((s) => s.key === "drawNationalGoals")?.turns).toEqual([1, 3, 5]);
   expect(steps.filter((s) => s.turns !== undefined)).toHaveLength(1);
-  // The list is immutable.
   expect(Object.isFrozen(steps)).toBe(true);
 });

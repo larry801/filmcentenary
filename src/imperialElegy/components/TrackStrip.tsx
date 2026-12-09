@@ -1,14 +1,10 @@
 /**
- * The 52 px track strip: the row above the table.
- *
- * Left to right it reads like the printed display: the decade, the sequence of
- * play (each step opens the reference at that step), World Tension with the
- * "3: no war" warning, the six alliance markers, the Great War turn, and then
- * the two round controls — the reference "?" and the menu.
- *
- * It replaces the old command bar, so it also carries the single CP readout
- * (`ie-command-cp`) and the phase buttons (ready / pass / continue).  It is
- * presentation only: every value and every action comes from the board model.
+ * The 52 px track strip: the row above the table, reading like the printed
+ * display — decade, sequence of play (each step opens its reference), World
+ * Tension with the "3: no war" warning, the alliance markers, the Great War
+ * turn, then the round controls.  It replaces the old command bar, so it also
+ * carries the CP readout (`ie-command-cp`) and the phase buttons.  Presentation
+ * only: every value and action comes from the board model.
  */
 import React from "react";
 import {ImperialElegyState, Power, POWERS} from "../types";
@@ -80,15 +76,12 @@ export const TrackStrip = ({
   const menuButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const closeMenu = React.useCallback(() => setMenuOpen(false), []);
   /**
-   * The ☰ menu follows the map's 视图 menu, not a bare `useState` toggle: an
-   * outside press closes it, `Esc` closes it and returns focus to the opener,
-   * and the panel stays mounted (`hidden`) so the static suites and a keyboard
-   * reader see the same tree whether it is open or not.
-   *
-   * `Esc` is shared by the full-screen map, the orders drawer and the reference
-   * drawer, all on window listeners.  This handler runs only while the menu is
-   * open and refuses a key another surface already claimed, so the menu is the
-   * first thing one `Esc` closes — the next press reaches the drawer.
+   * The ☰ menu follows the map's 视图 menu: an outside press closes it, `Esc`
+   * closes it and returns focus to the opener, and the panel stays mounted
+   * (`hidden`) so the static suites and a screen reader see the same tree.
+   * The handler runs only while the menu is open and refuses a key another
+   * surface claimed, so one `Esc` closes the menu and the next reaches the
+   * drawer.
    */
   React.useEffect(() => {
     if (!menuOpen) return;
@@ -113,9 +106,7 @@ export const TrackStrip = ({
     };
   }, [menuOpen]);
   // 27.0: once the Great War runs the campaign clock is frozen and the Alliance
-  // Track has been resolved into the GW rosters; the war's own turn is the
-  // only clock left, so the left cluster follows it and the peacetime tracks
-  // (World Tension, the five alliance boxes) are gone until the game ends.
+  // Track is resolved into the GW rosters, so the strip follows the war's turn and the peacetime tracks are hidden until the game ends.
   const gwActive = gw !== null && gw.active;
   const steps = React.useMemo(() => phaseSteps({
     phase: phase as ImperialElegyState["phase"],
@@ -145,10 +136,9 @@ export const TrackStrip = ({
         <span className="ie-track-decade-turn" data-testid="ie-track-turn">
           {gwActive && gw !== null ? `GW ${gw.turn}` : `T${G.turn}`}
         </span>
-        {/* The same `ie-sub` line the header carried: turn, decade and the
-            game's subtitle, localized by `decadeLabel`.  In the Great War the
-            campaign turn is frozen, so the subline drops it and the token
-            above carries the war's own turn. */}
+        {/* The same `ie-sub` line the header carried, localized by
+            `decadeLabel`; in the Great War the campaign turn is frozen, so the
+            token above carries the war's own turn instead. */}
         <span className="ie-track-decade-label ie-sub">
           {gwActive
             ? `${t.subtitle} · ${locale === "zh_CN" ? decade.zh : decade.en}`
@@ -159,14 +149,10 @@ export const TrackStrip = ({
       {seats !== undefined && <div className="ie-statusline-seats">{seats}</div>}
 
       {/*
-        The step chip names the current step and the acting power.  It is a
-        label, not a control: it used to open that step's reference, which is
-        exactly what the `?` round button beside it does at the same anchor, so
-        the row printed two buttons for one destination.  It replaced the
-        four-button stepper (the sequence of play is reference material, not a
-        permanent control), and it is the only place the desktop row names the
-        step and whose turn it is — the turn panel's own `ie-command-phase`
-        lives in the drawer, which is closed until asked for.
+        The step chip names the current step and acting power.  It is a label,
+        not a control: the `?` button opens the same reference, and it replaced
+        the four-button stepper.  It is the only place the desktop row names the
+        step, since the turn panel's `ie-command-phase` lives in the drawer.
       */}
       <span
         className="ie-track-step"
@@ -183,7 +169,7 @@ export const TrackStrip = ({
       </span>
 
       <div className="ie-track-status">
-        {/* 3.7 / 13.0 and the 8.0 Alliance Track: both are settled by the
+        {/* 3.7 / 13.0 and the 8.0 Alliance Track are both settled by the
             outbreak (`G.wtt` pins at 5, `formAlliances` writes the rosters the
             Great War panel prints), so neither is shown once the war runs. */}
         {!gwActive && (

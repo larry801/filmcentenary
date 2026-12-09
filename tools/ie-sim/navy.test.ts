@@ -1,7 +1,6 @@
 /**
- * Naval sweep: builds fleets, sails them, and fights 19.0 contact battles, so
- * the 19.1–19.9 path (avoid, interception, DRMs, dreadnought losses, retreat,
- * port forts) is exercised through the engine.
+ * Naval sweep: builds fleets, sails them and fights 19.0 contact battles, so
+ * 19.1–19.9 (avoid, interception, DRMs, losses, retreat, port forts) runs.
  */
 import {runSeededGame, SimResult} from "./harness";
 
@@ -20,9 +19,8 @@ test("naval sweep", () => {
       console.log(`   ${issue.kind} step=${issue.step} t${issue.turn} ${issue.phase} ${issue.power ?? "-"} ${issue.move ?? ""} ${JSON.stringify(issue.args ?? [])}: ${issue.detail.slice(0, 400)}`);
     }
   }
-  // As with the amphibious sweep, a stranded fleet can make one named move
-  // illegal (recorded once, never retried).  What must never happen is a spin,
-  // an invariant break, a crash, or an unfinished game.
+  // A stranded fleet can make one named move illegal (recorded once, never
+  // retried); what must never happen is a spin, a break, a crash or an unfinished game.
   const fatal = results.flatMap((r) => r.issues.filter((issue) => STALL_KINDS.has(issue.kind)));
   expect(fatal).toEqual([]);
   expect(results.filter((r) => !r.finished).map((r) => r.seed)).toEqual([]);

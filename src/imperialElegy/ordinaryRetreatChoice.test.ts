@@ -1,11 +1,8 @@
 /**
- * Rules 18.7 / 19.7 — "Defenders retreat one space ... Units do not have to
- * retreat to the same space" (18.7) and "Losers must retreat to an adjacent
- * friendly port or to an adjacent naval box that does not contain enemy units"
- * (19.7).  When the defeated force is mixed and its units have different legal
- * spaces, the `combatRetreat` decision (previously raised only for same-space
- * trench battles) covers the whole force in one decision: common group spaces
- * stay group options, and divergent units get per-unit split assignments.
+ * Rules 18.7 / 19.7 — defenders retreat one space but "do not have to retreat to
+ * the same space" (18.7); naval losers go to an adjacent friendly port or an
+ * adjacent enemy-free box (19.7).  A mixed force gets one `combatRetreat`
+ * decision: common spaces stay group options, divergent units split per unit.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -108,7 +105,6 @@ const landFixture = (spaces: LandSpaces): {
   for (const [space, owner] of Object.entries(spaces) as [string, "FR" | "UK" | "GE"][]) {
     const state = G.spaces[space];
     if (owner === "GE") continue;
-    // Minor-controlled border space allied to one player only.
     state.control = owner === "FR" ? "Bavaria" : "Saxony";
     state.ally = owner;
   }
@@ -138,7 +134,6 @@ describe("18.7 ordinary land retreat choice", () => {
     expect((destinations[fr] ?? []).sort()).toEqual(["bavaria", "bohemia"]);
     expect(destinations[uk]).toEqual(["silesia"]);
 
-    // Stale/foreign answers keep the decision open.
     expect(resolvePending(G, makeCtx([], seat("GE")), options[0].id)).toBe(INVALID_MOVE);
     expect(resolvePending(G, ctx, "berlin")).toBe(INVALID_MOVE);
     expect(G.pending?.kind).toBe("combatRetreat");
@@ -151,7 +146,6 @@ describe("18.7 ordinary land retreat choice", () => {
     for (const entry of assignments) expect(G.units[entry.unitId].space).toBe(entry.space);
     expect(G.units[fr].space).not.toBe("saxony");
     expect(G.units[uk].space).not.toBe("saxony");
-    // The winning attacker advances into the vacated space.
     expect(landUnitsIn(G, "saxony").some((unit) => unit.owner === "GE")).toBe(true);
   });
 
@@ -222,8 +216,6 @@ describe("18.7 ordinary land retreat choice", () => {
     battle.attackerLosses = 0;
     battle.defenderLosses = 0;
     finishBattle(G, makeCtx([], seat("FR")));
-    // One unit cannot diverge from itself: the first legal space stays the
-    // deterministic fallback (no prompt).
     expect(G.pending).toBeNull();
     expect(G.units[fr].space).toBe("bavaria");
   });
@@ -254,7 +246,6 @@ const navalFixture = (withUk: boolean): {G: ImperialElegyState; fr: string; uk?:
     G.powers[power].hand = [];
     G.powers[power].gwCard = null;
   }
-  // Hold the naval battle at the pre-dice card window.
   G.powers.GE.hand = ["IE-A061"];
   clearAllNaval(G);
   for (const def of Object.values(SPACES)) {
@@ -295,8 +286,6 @@ describe("19.7 ordinary naval retreat choice", () => {
     expect(G.pending?.kind).toBe("combatRetreat");
     expect(G.pending?.power).toBe("FR");
     const ids = G.pending!.options.map((option) => option.id);
-    // The Baltic Sea is a shared friendly box, so it stays a group option; the
-    // divergent ports are offered as split assignments.
     expect(ids).toContain("baltic-sea");
     expect(ids.some((id) => id.startsWith("split:"))).toBe(true);
     const destinations = G.pending!.context?.unitDestinations as Record<string, string[]>;
@@ -327,7 +316,6 @@ describe("19.7 ordinary naval retreat choice", () => {
     expect(resolvePending(G, makeCtx([], seat("GE")), "stay")).toBeUndefined();
     expect(G.pending).toBeNull();
     expect(G.battle).toBeNull();
-    // Deterministic first legal space (the connection order, not a prompt).
     expect(["baltic-sea", "brittany", "picardy"]).toContain(G.units[fr].space);
   });
 

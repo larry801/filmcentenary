@@ -58,7 +58,7 @@ test.each(["interactive", "explicit"])("%s settlement lets the UK choose its sec
   expect(G.pending?.power).toBe("UK");
   expect(G.pending?.options.map((o) => o.id)).toEqual(["AU", "RU"]);
   expect(hands(G)).toEqual(before);
-  // Includes the complete explicit/interactive continuation and original ledger.
+  // JSON round-trip: the choice still resolves after the pending is serialized.
   G = JSON.parse(JSON.stringify(G));
   expect(resolvePending(G, ctxFor("UK"), "RU")).toBeUndefined();
   expectDraws(G, before, "RU");

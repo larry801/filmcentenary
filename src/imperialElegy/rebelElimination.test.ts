@@ -1,10 +1,8 @@
 /**
- * 21.0 — "If a rebel army under a WoI marker is ever eliminated, the WoI
- * marker is also removed, and the player regains control of the space."
- *
- * `rebellion.rebels` was only written when an event placed a rebel; `removeUnit`
- * never cleaned it up.  `recomputeTracks` then skipped the space forever, so the
- * controlling player never got the key (and India never got its card) back.
+ * 21.0 — "If a rebel army under a WoI marker is ever eliminated, the WoI marker
+ * is also removed, and the player regains control of the space." `removeUnit`
+ * must clean `rebellion.rebels`, or `recomputeTracks` skips the space forever
+ * and the key (and India's card) never comes back.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState} from "./types";

@@ -1,14 +1,8 @@
 /**
- * Independent validation of the Imperial Elegy map, setup and printed tracks.
- *
- * This file deliberately does not import engine helpers that compute the same
- * values it checks.  It reads the map data, the campaign setup and the VASSAL
- * metadata directly, and compares them with the printed player displays and
- * the saved campaign setup in `data/generated/campaign-setup.json`.
- *
- * Failures are reported as a list of named offenders rather than as a bare
- * boolean, so a broken space/connection/track can be fixed without debugging
- * the test itself.
+ * Independent validation of the Imperial Elegy map, setup and printed tracks: no
+ * engine helper that computes the same values, just the raw map data, campaign
+ * setup and VASSAL metadata against the printed displays and the saved setup.
+ * Failures are named offenders rather than a bare boolean.
  */
 import fs from "fs";
 import path from "path";
@@ -143,9 +137,7 @@ const countKeysFromMap = (): Record<Power, KeyCounts> => {
   return counts;
 };
 
-// ---------------------------------------------------------------------------
 // Ports and naval boxes
-// ---------------------------------------------------------------------------
 
 test("every port entry names a real naval box", () => {
   const violations: string[] = [];
@@ -228,9 +220,7 @@ test("the naval-box sea graph is connected", () => {
   report("Naval boxes are not mutually reachable by sea:", unreachable.map((box) => `${box} is unreachable`));
 });
 
-// ---------------------------------------------------------------------------
 // Connection graph
-// ---------------------------------------------------------------------------
 
 test("connections have no self-links, duplicates or dangling endpoints and are symmetric", () => {
   const violations: string[] = [];
@@ -310,9 +300,7 @@ test("every space has at least one connection", () => {
   report("Isolated spaces:", violations);
 });
 
-// ---------------------------------------------------------------------------
 // Key counts against the campaign playbook markers
-// ---------------------------------------------------------------------------
 
 test.each(POWER_TABLE)("%s initial key count matches the playbook start marker", (power) => {
   const actual = countKeysFromMap()[power];
@@ -395,9 +383,7 @@ test("CAMPAIGN_SETUP mirrors POWER_DEFS.start for every track start", () => {
   report("CAMPAIGN_SETUP and POWER_DEFS.start disagree:", violations);
 });
 
-// ---------------------------------------------------------------------------
 // Printed tracks
-// ---------------------------------------------------------------------------
 
 test.each(POWER_TABLE)("%s track array lengths match the printed player display", (power) => {
   const definition = POWER_DEFS[power];
@@ -441,8 +427,7 @@ test.each(POWER_TABLE)("%s key manpower table matches the printed display", (pow
   const actual = POWER_DEFS[power].keyManpower;
   const expected = KEY_MANPOWER_EXPECTED[power];
   const violations: string[] = [];
-  // Length mismatches are reported by the dedicated track-length test; here we
-  // only compare the boxes that both tables claim to describe.
+  // Length mismatches belong to the track-length test; compare overlapping boxes only.
   const length = Math.min(actual.length, expected.length);
   for (let index = 0; index < length; index += 1) {
     if (actual[index] !== expected[index]) {
@@ -486,10 +471,9 @@ test.each(POWER_TABLE)("%s track arrays are monotonic", (power) => {
   checkNonDecreasing(definition.stability.map((entry) => entry.bm ?? 0), "stability.bm");
   checkNonDecreasing(definition.stability.map((entry) => entry.abm ?? 0), "stability.abm");
   checkNonIncreasing(definition.stability.map((entry) => entry.cards ?? 0), "stability.cards");
-  // Boxes print their card effect as a boxed delta: "-1 card" at 0-1 and
-  // "+1 card" at 6 (10.2 applies these plus/minus markers to the industry draw
-  // and then enforces the three-card minimum), so a negative delta is the
-  // printed value and the ladder must not shrink as stability rises.
+  // Boxes print their card effect as a boxed delta ("-1 card" at 0-1, "+1 card"
+  // at 6; 10.2 applies these to the industry draw with a three-card minimum), so
+  // the printed ladder must not shrink as stability rises.
   checkNonDecreasing(definition.stability.map((entry) => entry.cardDelta ?? 0), "stability.cardDelta");
   checkNonDecreasing(definition.industryCards, "industryCards");
   checkNonDecreasing(definition.keyManpower, "keyManpower");
@@ -558,9 +542,7 @@ test("UK colonial manpower follows the printed Colonial Keys track", () => {
   report("UK colonial manpower does not match the printed track:", violations);
 });
 
-// ---------------------------------------------------------------------------
 // Initial control, home and minor fields
-// ---------------------------------------------------------------------------
 
 test("keyType is only used on square/star spaces and every capital is a key", () => {
   const violations: string[] = [];
@@ -701,9 +683,7 @@ test("Austria's scenario-only goal is outside the campaign pool", () => {
   expect(CAMPAIGN_GOAL_IDS).not.toContain("NG-31");
 });
 
-// ---------------------------------------------------------------------------
 // VASSAL zone metadata
-// ---------------------------------------------------------------------------
 
 test("Main Map zone names and centres match the spaces they represent", () => {
   const violations: string[] = [];

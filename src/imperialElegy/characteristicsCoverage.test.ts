@@ -1,11 +1,9 @@
 /**
  * Typed coverage for every national-characteristic bullet printed on the six
- * power displays (33.1–33.6), plus the audit fixes made in this round.
- *
- * The registry (`engine/characteristicsCoverage.ts`) is the single place that
- * says whether a bullet is live or display-only.  These tests pin it to the
- * printed text in `constant/powers.ts` in both directions, so a new or edited
- * display bullet cannot silently drop out of the audit.
+ * power displays (33.1–33.6), plus this round's audit fixes. The registry in
+ * `engine/characteristicsCoverage.ts` says whether a bullet is live or
+ * display-only; these tests pin it to the printed text in `constant/powers.ts`
+ * in both directions, so a new or edited bullet cannot drop out of the audit.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";

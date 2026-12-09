@@ -1,13 +1,7 @@
 /**
- * 12.4 Construct Fleets: "Refit Naval Unit - 1 CP".
- *
- * "Refitting a naval unit refers to flipping it from its reduced side to its
- * full strength side. Naval units cannot refit if they are in a naval box; they
- * may only refit if they are in a friendly port."
- *
- * 15.2 prints that no refit action is available during a limited war, and the
- * Great War has its own 27.5.4 action (`gwRefitFleet`), so this path is the
- * action phase only.
+ * 12.4 Refit Naval Unit (1 CP) flips a reduced naval unit to full strength, only
+ * in a friendly port (never a naval box). 15.2 bars refits during a limited war,
+ * and GW uses its own 27.5.4 `gwRefitFleet`, so this is action-phase only.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";

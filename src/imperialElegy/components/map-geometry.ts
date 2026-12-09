@@ -1,11 +1,11 @@
 /**
- * Pure geometry for the Imperial Elegy board: view (pan/zoom) maths, hit
- * testing and label decluttering.
+ * Pure geometry for the Imperial Elegy board: view (pan/zoom) maths, hit testing
+ * and label decluttering.
  *
- * These helpers exist so the map behaves the same for mouse, touch and
- * keyboard, and so the interaction rules can be tested without a DOM.  Points
- * and sizes are in *board units* (the printed scan's pixels, which is also the
- * coordinate space of `constant/spaces.ts`) unless a name says `Px`.
+ * These helpers keep the map behaving the same for mouse, touch and keyboard, and
+ * let the interaction rules be tested without a DOM.  Points and sizes are in
+ * *board units* (the printed scan's pixels, also the coordinate space of
+ * `constant/spaces.ts`) unless a name says `Px`.
  */
 
 export interface MapView {
@@ -53,9 +53,9 @@ export const MAX_HIT_UNITS = 320;
 export const DRAG_THRESHOLD_PX = 6;
 
 /**
- * How long a finger must rest on a space before the map opens that space's
- * action popover.  Long enough that a pan or a pinch cancels it first (a drag
- * is recognised after `DRAG_THRESHOLD_PX`), short enough not to feel stuck.
+ * How long a finger must rest on a space before the map opens its action popover:
+ * long enough that a pan or a pinch cancels it first (a drag is recognised after
+ * `DRAG_THRESHOLD_PX`), short enough not to feel stuck.
  */
 export const LONG_PRESS_MS = 500;
 
@@ -71,9 +71,9 @@ export const unitsPerPixel = (screen: Size, board: Size, k: number): number => {
 };
 
 /**
- * Clickable radius in board units.  The printed board is ~6700 units wide, so
- * at "fit" zoom a whole space is only a few pixels across: the radius is
- * derived from the *screen* size and clamped so it stays precise when zoomed in.
+ * Clickable radius in board units.  The printed board is ~6700 units wide, so at
+ * "fit" zoom a whole space is a few pixels across: the radius comes from the
+ * *screen* size and is clamped so it stays precise when zoomed in.
  */
 export const hitRadiusUnits = (screen: Size, board: Size, k: number, coarse: boolean): number => {
   const px = coarse ? TOUCH_HIT_PX : MOUSE_HIT_PX;
@@ -97,11 +97,9 @@ export const clampView = (view: MapView, board: BoardRect): MapView => {
 };
 
 /**
- * A press in progress: where the finger went down and whether it has moved.
- *
- * `x`/`y` stay at the landing point so the click-versus-drag threshold is
- * measured from where the press began, while the pan itself is applied as an
- * incremental delta (`panBy`).
+ * A press in progress.  `x`/`y` stay at the landing point so the click-versus-drag
+ * threshold is measured from where the press began, while the pan itself is
+ * applied incrementally (`panBy`).
  */
 export interface PressRecord {
   x: number;
@@ -113,10 +111,9 @@ export interface PressRecord {
 /**
  * Pan the view by a pointer travel, in screen pixels, at the given fit.
  *
- * Applied against the *current* view, so two fingers can zoom and the one left
- * on the glass can then pan without undoing the pinch: fingers never leave the
- * glass together, and the survivor's few pixels of drift used to snap the map
- * back to the zoom the whole gesture started at.
+ * Applied against the *current* view, so after a two-finger zoom the finger left
+ * on the glass can pan instead of snapping the map back to the zoom the whole
+ * gesture started at.
  */
 export const panBy = (
   view: MapView,
@@ -151,10 +148,8 @@ export const centreOn = (point: Point, k: number, board: BoardRect): MapView =>
   }, board);
 
 /**
- * View that frames every point in `points` with a little margin.  Used by
- * "show me the legal targets": a pending decision can name spaces on opposite
- * sides of the world, and hunting for them by panning is the worst part of the
- * old map.
+ * View that frames every point in `points` with a little margin, for "show me the
+ * legal targets": a decision can name spaces on opposite sides of the world.
  */
 export const viewForPoints = (
   points: readonly Point[],
@@ -184,9 +179,9 @@ export const viewForPoints = (
 /**
  * Pointer position in board units.
  *
- * The SVG letterboxes its viewBox with `xMidYMid meet`, so the conversion has
- * to reproduce that fit: a click lands where the player aimed even in a short,
- * wide viewport, and it stays correct while the board is panned and zoomed.
+ * The SVG letterboxes its viewBox with `xMidYMid meet`, so the conversion must
+ * reproduce that fit: a click lands where the player aimed even in a short, wide
+ * viewport, and stays correct while panned and zoomed.
  */
 export const toBoardPoint = (
   client: Point,
@@ -214,10 +209,10 @@ export interface HitCandidate {
 /**
  * Pick the nearest candidate to a board point.
  *
- * The printed spaces are a few dozen units apart in Europe, so at fit zoom
- * their clickable areas overlap heavily.  Choosing the nearest centre (rather
- * than trusting DOM paint order) makes a click on a visible marker select that
- * marker; `weight` lets a legal target win a tie against an inert neighbour.
+ * Printed spaces are a few dozen units apart in Europe, so at fit zoom their
+ * clickable areas overlap heavily; choosing the nearest centre (rather than DOM
+ * paint order) makes a click select the visible marker, and `weight` lets a legal
+ * target win a tie against an inert neighbour.
  */
 export const nearestCandidate = <T extends HitCandidate>(
   point: Point,
@@ -253,11 +248,10 @@ export const candidatesUnder = <T extends HitCandidate>(
 /**
  * How much detail a printed marker can carry at its current on-screen size.
  *
- * The printed board is ~6700 units wide, so a phone at fit zoom draws a whole
- * space in about four pixels: at that size a shape, a unit bubble and a name
- * are all noise that hides the board underneath.  Deciding by *screen pixels*
- * rather than by zoom factor keeps one rule working for a phone and a desktop,
- * whose fit zooms differ by a factor of three.
+ * A phone at fit zoom draws a whole space in about four pixels, where a shape, a
+ * unit bubble and a name are all noise.  Deciding by *screen pixels* rather than
+ * zoom factor keeps one rule working for a phone and a desktop, whose fit zooms
+ * differ threefold.
  */
 export type MarkerTier = "dot" | "shape" | "full";
 
@@ -280,24 +274,21 @@ export interface MarkerPoint extends Point {
 }
 
 /**
- * Cap every marker's radius at a fraction of the distance to its nearest
- * neighbour.
+ * Cap every marker's radius at a fraction of the distance to its nearest neighbour.
  *
- * A handful of printed spaces sit closer together than two counters can be
- * drawn — South Africa and Rhodesia are 138 units apart, which is 8 px at fit
- * zoom on a phone — so their markers overlap into one blob and a click cannot
- * say which one was meant.  Shrinking them to just under half the gap keeps a
- * visible edge between neighbours at every zoom, and leaves markers that are
- * already comfortably apart untouched.
+ * A few printed spaces sit closer than two counters can be drawn — South Africa
+ * and Rhodesia are 138 units apart, 8 px at fit zoom on a phone — so their markers
+ * overlap into one blob and a click cannot say which was meant.  Shrinking them to
+ * just under half the gap keeps a visible edge between neighbours; markers already
+ * comfortably apart are untouched.
  */
 export const shrinkMarkers = (points: readonly MarkerPoint[], fraction = 0.42): Map<string, number> => {
   const caps = new Map<string, number>();
   for (let i = 0; i < points.length; i++) {
     const a = points[i];
     // The board has 145 spaces, so this pass does ~21,000 distance tests and
-    // `Math.hypot`'s overflow-safe scaling dominates them.  Rank candidates by
-    // squared distance (monotonic, so the same neighbour wins) and call
-    // `hypot` once for the winner, which keeps the radius bit-identical.
+    // `Math.hypot`'s scaling dominates them.  Rank by squared distance (monotonic,
+    // so the same neighbour wins) and call `hypot` once for the winner.
     let nearestSquared = Number.POSITIVE_INFINITY;
     let nearestIndex = -1;
     for (let j = 0; j < points.length; j++) {
@@ -333,14 +324,10 @@ export interface Theatre {
 /**
  * The theatres the board can be framed around.
  *
- * The whole printed map is 6693x4382 units; on a phone that is 0.05 board units
- * per pixel, so two neighbouring spaces can be eight pixels apart.  Every one
- * of these boxes frames a coherent part of the war instead: the tightest pair
- * of spaces inside them is still 23+ px apart on a 348 px wide map, which is
- * when names and unit counts become readable.
- *
- * `all` is the printed paper itself and exists so the player can always get
- * back to the whole board in one press.
+ * The whole printed map is 6693x4382 units, so on a phone two neighbouring spaces
+ * can be eight pixels apart.  Each box frames a coherent part of the war where the
+ * tightest pair of spaces is still 23+ px apart on a 348 px wide map, which is
+ * when names and unit counts become readable.  `all` is the printed paper itself.
  */
 export const THEATRES: readonly Theatre[] = [
   {id: "all", labelEn: "Whole map", labelZh: "全图",
@@ -368,12 +355,10 @@ export const theatreById = (id: string): Theatre | undefined =>
 export type MapSectionId = "europeAmerica" | "asia" | "africa";
 
 /**
- * The physical map is one printed sheet, but reading it as one view makes
- * every space a few pixels wide.  These three overlapping crops are the
- * playable sheets: the Atlantic/European board with the North America inset,
- * the Asian board, and the African board with its inset.  They are deliberately
- * wider than the strict space bounds so coastlines and the inset frames stay
- * legible at the crop edge.
+ * The physical map is one printed sheet, but reading it as one view makes every
+ * space a few pixels wide.  These three overlapping crops are the playable sheets
+ * (Europe with the North America inset, Asia, Africa with its inset), deliberately
+ * wider than the strict space bounds so coastlines and inset frames stay legible.
  */
 export const MAP_SECTIONS: readonly (Theatre & {id: MapSectionId})[] = [
   {id: "europeAmerica", labelEn: "Europe & America", labelZh: "欧美",
@@ -400,12 +385,9 @@ export const theatreOf = (point: Point): Theatre => {
 };
 
 /**
- * Frame a theatre in the given viewport.
- *
- * Delegates to `viewForPoints` so the theatre fit obeys the same margin and
- * maximum-zoom rules as "show me the legal targets".  The margin scales with
- * the viewport: the fixed 64 px default is a quarter of a phone's map width,
- * which would waste the space the theatre is meant to use.
+ * Frame a theatre in the given viewport, through `viewForPoints` so it obeys the
+ * same margin and maximum-zoom rules as "show me the legal targets".  The margin
+ * scales with the viewport: the fixed 64 px default would waste a phone's width.
  */
 export const viewForTheatre = (theatre: Theatre, board: BoardRect, screen: Size): MapView => {
   const margin = Math.min(48, Math.max(12, Math.min(screen.width, screen.height) * 0.06));
@@ -454,12 +436,10 @@ const overlaps = (a: LabelBox, b: LabelBox, gap = 0): boolean =>
   b.y < a.y + a.height + gap;
 
 /**
- * Choose which labels to draw.
- *
- * At fit zoom 145 names cannot all show, so the important ones win: the
- * selection, the legal targets, then occupied spaces, then capitals, then
- * everything else.  Survivors never overlap, so a clicked marker's name stays
- * readable instead of colliding with its neighbours.
+ * Choose which labels to draw: at fit zoom 145 names cannot all show, so the
+ * important ones win — selection and legal targets first, then occupied spaces,
+ * capitals, everything else.  Survivors never overlap, so a clicked marker's name
+ * stays readable.
  */
 export const placeLabels = (
   requests: readonly LabelRequest[],

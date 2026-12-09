@@ -140,11 +140,7 @@ const powerOf = (G: ImperialElegyState, actor: Power, target?: "self" | Power): 
 const nextAuNationality = (assigned: readonly string[]): string | undefined =>
   AU_NATIONALITIES.find((nationality) => !assigned.includes(nationality));
 
-/**
- * The powers a card flag applies to.  `"others"` is A75's printed "all other
- * players"; `"self"` keeps the historical per-power bag for every other
- * `duration: "turn"`/`"war"` card.  The `"global"` scope never reaches here.
- */
+/** The powers a card flag applies to; `"others"` is A75's "all other players". */
 const flagRecipients = (actor: Power, scope: "self" | "others"): readonly Power[] =>
   scope === "others" ? POWERS.filter((power) => power !== actor) : [actor];
 
@@ -172,19 +168,8 @@ export const placeUnit = (
 };
 
 /**
- * Rule 4.2 — place a **non-player** counter only while its printed chart row
- * still has that counter available.
- *
- * Legacy creation sites (20.3 minor builds, the 22.4 Italian rebuild, the 25.2
- * US entry, and the Zulu/Mahdi/Boxer/Meiji event placements) used to call
- * `placeUnit` directly, which could exceed the transposed non-player mix.  They
- * now call this guard: an exhausted row logs `nonPlayerCounterExhausted` and
- * skips the placement instead of over-placing.  Owners the chart does not print
- * (Tuscany, Egypt, `REBEL:Sepoy`, …) keep the deliberate "no invented cap"
- * behaviour of `nonPlayerHasCounterFor` and are always placed.
- *
- * Player powers are not routed through here; their own builds already go
- * through `hasCounterFor` in `recruit`/`constructFleet`/`buildEf`/the GW draft.
+ * Rule 4.2 — place a **non-player** counter only while its printed chart row has
+ * one; an exhausted row logs `nonPlayerCounterExhausted` and skips.
  */
 export const placeNonPlayerCounter = (
   G: ImperialElegyState,
@@ -219,10 +204,8 @@ export const removeUnit = (G: ImperialElegyState, unitId: string): void => {
   const space = unit.space;
   if (space && G.spaces[space]) {
     G.spaces[space].units = G.spaces[space].units.filter((id) => id !== unitId);
-    // 21.0: "If a rebel army under a WoI marker is ever eliminated, the WoI
-    // marker is also removed, and the player regains control of the space."
-    // The rebellion record carries the WoI step and its rebel ids; leaving a
-    // stale id behind would keep the key penalty and the WoI alive forever.
+    // 21.0: eliminating a rebel army under a WoI marker removes the marker and
+    // returns control; a stale id would keep the key penalty alive forever.
     if (unit.kind === "rebelArmy") {
       const state = G.spaces[space];
       if (state.rebellion) {
@@ -233,10 +216,8 @@ export const removeUnit = (G: ImperialElegyState, unitId: string): void => {
     }
   }
   delete G.units[unitId];
-  // 4.2: a reserve army is listed twice — in `G.units` and in its owner's
-  // reserve box.  A counter destroyed while it sits in that box (a Great War
-  // loss can name one) must leave the box too, or every later invariant pass
-  // reads a reserve id that resolves to nothing.
+  // 4.2: a reserve army is listed twice (in `G.units` and the reserve box), and
+  // a counter destroyed in the box must leave it or invariants read a dead id.
   const box = (G.powers as Record<string, {reserves?: string[]} | undefined>)[String(unit.owner)];
   if (box?.reserves?.includes(unitId)) {
     box.reserves = box.reserves.filter((id) => id !== unitId);
@@ -257,15 +238,7 @@ export const removeUnit = (G: ImperialElegyState, unitId: string): void => {
   }
 };
 
-/**
- * Rule 33.2.3 — place or upgrade the Indian Fort.
- *
- * The UK can only do this with one of their home cards (the Sun Never Sets
- * card); the standard Construct Fort action can neither place nor upgrade it.
- * The marker lives in India, its maximum level is 2, and its `indian` flag is
- * what exempts it from the 20.2 end-phase degradation.  An existing Indian
- * fort is upgraded rather than replaced, so a level-1 marker becomes level 2.
- */
+/** Rule 33.2.3 — place/upgrade the Indian Fort (UK home card, max 2; `indian` skips 20.2). */
 export const placeIndianFort = (G: ImperialElegyState, space: SpaceId = "india", level: 1 | 2 = 1): boolean => {
   const state = G.spaces[space];
   if (!state) return false;
@@ -326,15 +299,8 @@ const closestSpace = (
 };
 
 /**
- * 5.7: "Displaced land units are moved to the closest friendly controlled
- * space with a LoC.  There are no restrictions around this.  They are just
- * picked up and moved (teleported)."
- *
- * The BFS walks the printed connection order and returns the first qualifying
- * space, so the result is stable across saves.  An independent minor traces to
- * its own controlled spaces (5.6.1); a controlled minor uses its controller's
- * friendly spaces and LoC.  A rebel (or a non-player major with no anchor) has
- * no friendly controlled space, so it is eliminated by the caller.
+ * 5.7: displaced land units teleport to the closest friendly LoC space; the BFS runs
+ * in printed connection order, and a minor traces to its own (5.6.1) spaces.
  */
 export const landDisplacementTarget = (
   G: ImperialElegyState,
@@ -366,11 +332,7 @@ export const landDisplacementTarget = (
   return null;
 };
 
-/**
- * 5.7: "Naval units displace to an adjacent naval box."  Adjacent boxes are
- * tried in id order, preferring a box without hostile units; a Suez crossing
- * still requires the canal to be open.
- */
+/** 5.7: naval units displace to an adjacent naval box (no hostile unit preferred; Suez open). */
 export const navalDisplacementTarget = (
   G: ImperialElegyState,
   owner: PowerOrMinor,
@@ -386,18 +348,7 @@ export const navalDisplacementTarget = (
   return boxes.find((box) => !hostile(box)) ?? boxes[0];
 };
 
-/**
- * 5.7 — move one on-map unit to the closest friendly controlled space with a
- * LoC (land) or to an adjacent naval box (naval), with any unit that has no
- * legal destination eliminated.  This is the single reusable displacement
- * helper: the WoI independence step, the treaty cession settlement, the
- * Balkan/American event specials and the demobilisation paths all call it, so
- * they share the printed tie-breaking instead of hand-rolling a "first
- * friendly space" search.
- *
- * Returns null for an unknown unit or a unit that is already off map (in a
- * reserve holding box, for example); such a unit is not displaced.
- */
+/** 5.7 — displace one unit to the closest friendly LoC space or naval box; eliminates if none. */
 export const displaceUnitToFriendlyLoc = (
   G: ImperialElegyState,
   unitId: string,
@@ -437,11 +388,7 @@ export const displaceUnitToFriendlyLoc = (
   return {unitId, owner: unit.owner, from, to, kind, eliminated: false};
 };
 
-/**
- * True when a unit owned by `owner` may stay in a space that is now controlled
- * by `keeper` (a treaty cession or a liberation).  Enemy units leave; the
- * beneficiary's own units, its player allies and its allied minor troops stay.
- */
+/** True when `owner`'s unit may stay under `keeper`: own and allied units stay. */
 const unitStaysWithController = (
   G: ImperialElegyState,
   owner: PowerOrMinor,
@@ -457,11 +404,7 @@ const unitStaysWithController = (
   return false;
 };
 
-/**
- * 5.7 / 16.2.1: after a treaty cedes or liberates a space, every unit that is
- * not friendly to the new controller is displaced (to its closest friendly
- * controlled space with a LoC, or eliminated when none exists).
- */
+/** 5.7 / 16.2.1: displace every unit not friendly to the new controller (or eliminate it). */
 export const displaceUnitsNotFriendlyTo = (
   G: ImperialElegyState,
   space: SpaceId,
@@ -481,16 +424,8 @@ export const displaceUnitsNotFriendlyTo = (
 };
 
 /**
- * 22.5 / 3.8: the Polish reserve armies holding box is created the first time
- * Poland becomes independent.  Add Poland to the End Phase Build Box roster
- * (20.3 only builds for powers in the box) and create its reserve box.
- *
- * 22.5(1) caps **all** Polish army counters (on the map plus this holding box)
- * at the Polish spaces controlled + 1, so independence does not hand Poland two
- * free reserve counters: the 4th and 5th army counters are built by the 20.3
- * build step (once the three standing counters are on the map) or by 12.8
- * recruitment, and live in this box during peacetime.  Idempotent: a second call
- * never creates a second box.
+ * 22.5 / 3.8: create Poland's reserve box on first independence and add it to the
+ * 20.3 roster; 22.5(1) caps all Polish armies at spaces + 1. Idempotent.
  */
 export const registerPolishIndependence = (G: ImperialElegyState): boolean => {
   if (!isPolandIndependent(G)) return false;
@@ -514,13 +449,8 @@ export const registerPolishIndependence = (G: ImperialElegyState): boolean => {
 };
 
 /**
- * 20.8 / A97: give one WoI space its independence.
- *
- * Printed sequence: every unit except those belonging to the newly independent
- * minor is displaced (5.7), the player who lost the space loses 1 stability,
- * and the space is controlled by the new minor.  A97 Diplomatic Recognition
- * reaches the same result from a card, so both paths share this helper instead
- * of the card silently writing a control marker.
+ * 20.8 / A97: one WoI space gains independence — non-minor units displaced (5.7),
+ * loser −1 stability, the minor controls it. A97 shares this path.
  */
 export const applyWoiIndependence = (
   G: ImperialElegyState,
@@ -556,14 +486,7 @@ export const applyWoiIndependence = (
   });
 };
 
-/**
- * 33.2 The Indian Army: "Indian armies automatically displace to Bengal or
- * India: (1) at the end of a turn, or (2) the conclusion of a war the UK
- * participated in."
- *
- * Pure planning lives in `characteristics.ts#planIndianArmyDisplacement`; this
- * applies it, keeps every unit on the map and returns how many armies moved.
- */
+/** 33.2: Indian armies displace to Bengal/India at turn end or after a UK war. */
 export const displaceIndianArmies = (
   G: ImperialElegyState,
   reason: "endOfTurn" | "warEnd",
@@ -582,14 +505,8 @@ export const displaceIndianArmies = (
 };
 
 /**
- * 33.2.2 India independence.  Applies the printed sequence:
- *   - displace all units in India (skipped during the GW);
- *   - eliminate the Indian Fort and all Indian armies except one;
- *   - the UK is limited to 1 Indian army for the rest of the game;
- *   - India cannot be controlled by any player for the rest of the game.
- *
- * Bengal is a separate space (33.2.2 "Important") and is never touched here.
- * Returns false when India was already independent (idempotent).
+ * 33.2.2 India independence: displace units, drop the fort and all but one Indian
+ * army, limit the UK to 1, make India uncontrollable (Bengal is separate).
  */
 export const applyIndiaIndependence = (G: ImperialElegyState): boolean => {
   const uk = G.powers.UK;
@@ -628,16 +545,8 @@ export const applyIndiaIndependence = (G: ImperialElegyState): boolean => {
 };
 
 /**
- * 33.2.2 errata (March 2026): "the marker is also flipped to its unstable side
- * if either India or Bengal are occupied by enemy forces during wartime,
- * including the GW."
- *
- * The question is enemy *troops* in the space, so this reads land units, not
- * the 15.3 `occupiedBy` marker: a UK-controlled space suppresses the marker
- * while a battle rages in it, and a stale marker can outlive the troops that
- * set it.  Rebels are not "enemy forces" — Sepoy Mutiny flips the marker on
- * its own, and a Sepoy combined with an enemy in Bengal must not read as two
- * occupied spaces.
+ * 33.2.2 errata: enemy-held India/Bengal in wartime (GW included) flips the marker
+ * unstable. Reads troops, not 15.3 `occupiedBy`; rebels are not "enemy forces".
  */
 const indiaEnemyOccupied = (G: ImperialElegyState, space: SpaceId): boolean => {
   const state = G.spaces[space];
@@ -648,12 +557,7 @@ const indiaEnemyOccupied = (G: ImperialElegyState, space: SpaceId): boolean => {
   );
 };
 
-/**
- * Apply the 33.2.2 errata settlement.  Returns true when it changed G.
- *
- * Idempotent and non-stabilising: lifting an occupation leaves the marker
- * unstable (only the prep-phase discard, 10.4, turns it stable again).
- */
+/** Apply the 33.2.2 errata; lifting an occupation stays unstable until the 10.4 prep discard. */
 export const settleIndiaOccupation = (G: ImperialElegyState): boolean => {
   const uk = G.powers?.UK;
   if (!uk || uk.eliminated === true || uk.indiaIndependent === true) return false;
@@ -669,12 +573,7 @@ export const settleIndiaOccupation = (G: ImperialElegyState): boolean => {
   return true;
 };
 
-/**
- * 33.2 Rapid Deployment: grant the UK one free naval movement action for
- * entering `scope` (a limited war or the Great War).  The grant is refreshed
- * for each new limited war and only once per Great War; `spent` is set by the
- * move layer when the action is used or declined.
- */
+/** 33.2 Rapid Deployment: one free naval move per limited war, once per GW. */
 export const grantRapidDeployment = (G: ImperialElegyState, scope: "limited" | "gw"): boolean => {
   const uk = G.powers.UK;
   if (!uk || uk.eliminated === true) return false;
@@ -691,17 +590,7 @@ export const damageUnit = (G: ImperialElegyState, unitId: string, steps = 1): vo
   if (unit.steps <= 0) removeUnit(G, unitId);
 };
 
-/**
- * 25.6: a National Will EC is attached to (and deploys with) a reserve army in
- * the holder's box.  When a reserve army leaves the box for the map, any EC
- * whose `attachedTo` is that army follows it to the same space, so the printed
- * "deployed with" never strands the corps off the board.
- *
- * `movementEndProblem` already refused a deploy that would overstack the
- * *reserve armies*; the EC is a dependent counter and 5.1.3 attaches it to its
- * host, so it comes along (the printed clause allows more than one EC per
- * army).  Called by both deploy paths and the neutral free deploy.
- */
+/** 25.6: a National Will EC deploys with its reserve army (5.1.3); only box ECs follow. */
 export const deployAttachedEliteCorps = (
   G: ImperialElegyState,
   power: Power,
@@ -727,15 +616,7 @@ export const deployAttachedEliteCorps = (
   return moved;
 };
 
-/**
- * The ids in a power's holding box that a deploy reserves action may place.
- *
- * A reserve army is the printed resident, and 25.6's bonus army from a maxed
- * track boost is a reserve army too, so both kinds deploy.  An EC is
- * deliberately excluded: it is a dependent counter
- * (5.1.3) that travels with its host (`deployAttachedEliteCorps`) and must
- * never be a deploy action's own choice.
- */
+/** Box ids a deploy may place: reserve armies; an EC only travels with its host. */
 export const deployableReserveIds = (G: ImperialElegyState, power: Power): string[] =>
   G.powers[power].reserves.filter((id) => {
     const unit = G.units[id];
@@ -745,9 +626,8 @@ export const deployableReserveIds = (G: ImperialElegyState, power: Power): strin
 export const addReserve = (G: ImperialElegyState, power: Power, count: number, steps: 1 | 2 = 2): void => {
   const p = G.powers[power];
   for (let i = 0; i < count; i += 1) {
-    // 4.2: a reserve army is a physical counter, so a card that grants more
-    // than the power still owns cannot place them.  Aux Armes could take France
-    // past its nine reserve counters this way.
+    // 4.2: a reserve army is a physical counter; a card granting more than the
+    // power owns cannot place them (Aux Armes could exceed France's nine).
     if (!hasCounterFor(G, power, "reserveArmy")) {
       log(G, power, "reserveArmyLimited", {});
       break;
@@ -818,10 +698,8 @@ export const resolveCard = (
   // any card changes the chit, and retain it across chained mandatory events.
   if (G.phase === "action") G.powers[actor].flags.allianceAtImpulseStart ??= G.powers[actor].alliance;
   G.resolvingCard = card.id;
-  // A card may carry several printed plays (its `options`) while only one of
-  // them is this play's mode: A65's normal-event half is the rebel flip, not
-  // the pre-roll marker half.  `playCard` passes the chosen list explicitly so
-  // the OR chooser is not opened for that play.
+  // A card may carry several printed plays while one is this play's mode: A65's
+  // normal-event half is the rebel flip, so `playCard` passes the list explicitly.
   if (effectsOverride === undefined && card.options && card.options.length > 0) {
     openDecision(G, ctx, decision(
       "eventChoice",
@@ -849,11 +727,8 @@ export const resolveEffects = (
     const done = performEffect(G, ctx, actor, effect, data, resume);
     if (!done) return false;
   }
-  // 23.0/23.1: several inciting events raise the WTT inside a special handler
-  // (Powder Keg, Naval Arms Race, Balkan Wars, Bosnian Crisis) instead of the
-  // `wtt` effect.  Catch that here, once the handler's own text has been
-  // followed, so those printed Crisis Table rows are reachable in live play.
-  // A decision opened mid-chain returns false above and never reaches this.
+  // 23.0/23.1: the handler itself raised the WTT (Powder Keg, Naval Arms Race,
+  // Balkan Wars, Bosnian Crisis), so open the Crisis Table here once.
   if (G.wtt >= 5 && !G.gw?.active && G.pending === null) {
     openCrisisDecision(G, ctx, actor, []);
     return false;
@@ -867,13 +742,11 @@ export const resumeEffects = (G: ImperialElegyState, ctx: Ctx, pending: PendingD
   if (resume.length > 0) {
     resolveEffects(G, ctx, actor, resume, data);
   }
-  // A later decision still belongs to this card (including its Crisis Table
-  // row). Do not erase the inciting card while an alliance tie is outstanding.
+  // A later decision still belongs to this card (its Crisis Table row too): do
+  // not erase the inciting card while an alliance tie is outstanding.
   if (G.pending !== null) return;
-  // 23.0/23.1: a special handler that raised the WTT inside a card-choice chain
-  // (e.g. Naval Arms Race) must still open the Crisis Table once the chain's
-  // printed text has been followed.  `resolveEffects` already does this for
-  // chains with a non-empty resume list; this covers the chain-special path.
+  // 23.0/23.1: a handler that raised the WTT inside a card-choice chain must
+  // still open the Crisis Table once the printed text is followed.
   if (G.wtt >= 5 && !G.gw?.active && G.pending === null) {
     openCrisisDecision(G, ctx, actor, []);
     return;
@@ -935,12 +808,7 @@ const openTargetPower = (
   return false;
 };
 
-/**
- * Open an explicit "choose a space" decision for a card special.
- *
- * Returning true when there is no legal space keeps the old behaviour of a
- * special with no target: the remaining effects continue immediately.
- */
+/** Open a "choose a space" decision for a card special; true when no legal space. */
 const openSpecialSpace = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -964,21 +832,12 @@ const openSpecialSpace = (
   return false;
 };
 
-/**
- * A070 Papal Influence: "gain an alliance with the Papal States (Rome)",
- * removing an opposing diplomacy/ally marker in the space first.  Also used
- * for the card's second mode, which targets another Italian minor power.
- */
+/** A070 Papal Influence: alliance with the Papal States (second mode: another Italian minor). */
 /** 4.2.1: "Players can have a maximum of five minor power allies." */
 export const MINOR_ALLY_CAP = 5;
 
 /**
- * 4.2.1 on the event paths.  `minorAlliance` (12.8) has always refused a sixth
- * distinct minor ally, but the card handlers wrote `state.ally` directly, so an
- * event — or 22.1.1's Italian petition (and its diplomatic-recognition follow-up)
- * for an already allied minor — could take a player to six, seven, … allies.
- * A minor that is already allied does not count twice, so re-affirming an
- * existing alliance is always allowed.
+ * 4.2.1 on event paths: enforce the five-ally cap; re-affirming never counts twice.
  */
 export const canGainMinorAlly = (G: ImperialElegyState, actor: Power, space: SpaceId): boolean => {
   const state = G.spaces[space];
@@ -1003,18 +862,12 @@ const allyItalianMinor = (G: ImperialElegyState, actor: Power, space: SpaceId): 
   log(G, actor, "minorAlliance", {space});
 };
 
-/**
- * The card's Special: "+1 card marker" when the player is allied to the Papal
- * States and at least one other Italian minor power after the event resolves.
- */
+/** The card's Special: +1 card marker when allied to the Papal States and another Italian minor. */
 const papalInfluenceCardBonus = (G: ImperialElegyState, actor: Power): boolean =>
   G.spaces[PAPAL_STATES_SPACE]?.ally === actor &&
   italianMinorSpaces(G).some((id) => id !== PAPAL_STATES_SPACE && G.spaces[id]?.ally === actor);
 
-/**
- * 12.8: an alliance grows out of the player's own diplomacy marker, and the
- * marker is spent turning into the ally side.
- */
+/** 12.8: an alliance spends the player's diplomacy marker, which becomes the ally side. */
 export const gainMinorAlliance = (G: ImperialElegyState, actor: Power, space: SpaceId): boolean => {
   const state = G.spaces[space];
   if (!state) return false;
@@ -1033,13 +886,8 @@ export const gainMinorAlliance = (G: ImperialElegyState, actor: Power, space: Sp
 };
 
 /**
- * Russo-Turkish Wars: "If possible gain an alliance with a Balkan minor power
- * with which you have a diplomacy marker."
- *
- * The shared 12.8 gate (`minorAllianceProblem`) supplies "if possible": a
- * marker that cannot become an alliance — the minor is allied elsewhere or the
- * five-ally cap is reached — is skipped.  When more than one marker qualifies
- * the card prints no order, so the Russian player picks.
+ * Russo-Turkish Wars: ally a Balkan minor holding a diplomacy marker; the 12.8 gate
+ * supplies "if possible" and Russia picks among several.
  */
 const balkanAllianceCandidates = (G: ImperialElegyState): SpaceId[] =>
   Object.entries(G.spaces)
@@ -1074,17 +922,9 @@ export interface AllianceResolutionEntry {
 
 // ------------------------------------------------------------------ card choice chains
 /**
- * Multi-step card events (the printed "choose a player, who then chooses a
- * space", the card auctions and the placement rounds) are driven as a chain of
- * ordinary pending decisions.  Every decision carries `context.special` naming
- * the chain plus the remaining `queue`, and `resolveCardDecision` dispatches it
- * back into `resolveCardChain`.  Only `eventTargetSpace` / `eventTargetPower` /
- * `eventChoice` are used, so the generic pending-decision panel renders every
- * step without any UI change.
- *
- * Privacy: the deciding seat is `pending.power`, and `playerView` hides every
- * other seat's options, context and prompt arguments, so an auction bid (the
- * card being played face down) never leaks to the other bidders.
+ * Multi-step card events run as decisions carrying `context.special` and the
+ * remaining `queue`, dispatched by `resolveCardChain`; `playerView` hides other
+ * seats' context, so bids never leak.
  */
 const CARD_CHAIN_SPECIALS: ReadonlySet<string> = new Set([
   "secondOpiumWar",
@@ -1133,16 +973,7 @@ const spaceOptions = (G: ImperialElegyState, spaces: SpaceId[]) =>
 const powerOptions = (powers: readonly Power[]) =>
   powers.map((p) => option(p, POWER_DEFS[p].name, undefined, false, POWER_DEFS[p].nameZh));
 
-/**
- * 12.7 — one marker of the Major Power Influence Track.
- *
- * A marker is a (column, track) pair: the column is the power whose track is
- * being advanced and the track is Triple Entente / Triple Alliance / neutral.
- * The printed action lets a player influence *any* power's column in *any*
- * direction, so the options are the cross product rather than one prompt per
- * track with the actor's own column implied.  Option ids are `POWER:track`,
- * which is what `resolveCardDecision`'s `mpitAllocation` branch reads back.
- */
+/** 12.7 — one MPIT marker: a (column, track) pair; ids are `POWER:track`. */
 const mpitAllocationOptions = () => {
   const tracks: {id: "te" | "ta" | "neutral"; en: string; zh: string}[] = [
     {id: "te", en: "Triple Entente", zh: "协约国"},
@@ -1190,11 +1021,7 @@ export const queueMandatoryDiscardTrigger = (
   writeMandatoryDiscardQueue(G, [...readMandatoryDiscardQueue(G), {power, card: cardId}]);
 };
 
-/**
- * Resolve queued mandatory-discard triggers in 4.3 seat order.  Called when a
- * chain finishes and no decision/battle is open; a triggered event that opens a
- * decision leaves the rest queued, and its own resume drains them later.
- */
+/** Drain queued 9.1.4 mandatory-discard triggers in 4.3 seat order. */
 export const drainMandatoryDiscardQueue = (G: ImperialElegyState, ctx: Ctx): void => {
   for (;;) {
     if (G.pending !== null || G.battle !== null) return;
@@ -1232,12 +1059,7 @@ const finishCardChain = (G: ImperialElegyState, ctx: Ctx, pending: PendingDecisi
   resumeEffects(G, ctx, pending, {});
 };
 
-/**
- * 33.2.2: after independence "India cannot be controlled by any player for the
- * rest of the game".  Every event/treaty marker write funnels through here so a
- * legacy or card path cannot quietly re-control India; the write is skipped and
- * the rejection is logged.  Bengal is a separate space (33.2.2 "Important").
- */
+/** 33.2.2: after independence India cannot be controlled; every marker write funnels here. */
 const rejectIndependentIndiaMarker = (
   G: ImperialElegyState,
   actor: Power | undefined,
@@ -1253,19 +1075,11 @@ const rejectIndependentIndiaMarker = (
 export const LOOSE_GRIP_CARD = "IE-A079" as const;
 export const LOOSE_GRIP_SPACES: readonly SpaceId[] = ["tripoli", "benghazi", "tunisia"];
 
-/**
- * A79: "Remove from the game if Tunisia and Libya are no longer Ottoman
- * controlled."  Libya is the two printed spaces (Tripoli and Benghazi), so the
- * condition holds once none of the three is Ottoman controlled.
- */
+/** A79: "Remove from the game if Tunisia and Libya are no longer Ottoman controlled" (Libya = Tripoli + Benghazi). */
 export const looseGripRemovalDue = (G: ImperialElegyState): boolean =>
   LOOSE_GRIP_SPACES.every((id) => G.spaces[id]?.control !== "OT");
 
-/**
- * A79: move the card to the removed pile when its printed condition holds.
- * `reason` is public provenance only (a live control change, the event, or a
- * CP play); the card id is public because the removal is a deck event.
- */
+/** A79: remove the card when its printed condition holds; `reason` is public provenance. */
 export const removeLooseGripIfDue = (
   G: ImperialElegyState,
   reason: "control" | "cp" | "event",
@@ -1289,11 +1103,7 @@ export const placeControlMarker = (G: ImperialElegyState, space: SpaceId, contro
   if (LOOSE_GRIP_SPACES.includes(space)) removeLooseGripIfDue(G, "control");
 };
 
-/**
- * Displace every unit in `space` that does not belong to `keep` (or to a minor
- * power allied with `keep`) to a friendly space, eliminating units with nowhere
- * to go ("Displace units" on the Balkan cards).
- */
+/** Displace every unit not `keep`'s (or its allied minor) to a friendly space, eliminating it if none. */
 const displaceUnits = (G: ImperialElegyState, space: SpaceId, keep: PowerOrMinor): SpaceId[] => {
   const state = G.spaces[space];
   if (!state) return [];
@@ -1363,11 +1173,7 @@ const clearAuctionBids = (G: ImperialElegyState, powers: readonly Power[]): void
   }
 };
 
-/**
- * Highest d6 + bonus wins; ties are rerolled among the tied leaders.  The
- * printed auctions are resolved with the server-authoritative dice, so the
- * result is deterministic for a given seed.
- */
+/** Highest d6 + bonus wins; ties reroll among leaders. Deterministic per seed (server dice). */
 const auctionWinner = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -1387,25 +1193,14 @@ const auctionWinner = (
   return {winner: remaining[0]?.power ?? contenders[0].power, totals};
 };
 
-/**
- * Rule 8.6: alliance resolutions run from the highest total influence down,
- * with ties broken by turn order (the fixed GE, UK, FR, AU, RU, OT seat order).
- * Powers with no influence at all have nothing to resolve and are skipped.
- */
+/** Rule 8.6: resolutions run from the highest influence total down, ties by seat order. */
 export const allianceResolutionOrder = (G: ImperialElegyState): Power[] =>
   POWERS.map((power, index) => ({power, index, total: G.powers[power].mpit.te + G.powers[power].mpit.ta + G.powers[power].mpit.neutral}))
     .filter((entry) => entry.total > 0)
     .sort((a, b) => b.total - a.total || a.index - b.index)
     .map((entry) => entry.power);
 
-/**
- * Rule 8.6's tie-break is "the player chooses how they shift".  The
- * deterministic default prefers the direction of the power's current box (a
- * player moving toward the alliance they are already in), then TE, TA, neutral
- * in printed track order.  The live 20.9 step asks the player instead; this
- * default is used by the action-phase alliance events and as the pending
- * decision's decline fallback, so no game can stall on a tie.
- */
+/** Rule 8.6's deterministic tie fallback (current box, then TE/TA/neutral) so play never stalls. */
 const tieBreakDirection = (
   G: ImperialElegyState,
   power: Power,
@@ -1429,27 +1224,15 @@ export interface AllianceResolutionRoll {
   rolls: {te: number; ta: number; neutral: number} | null;
   /** Directions by result, highest first (printed TE/TA/neutral order on ties). */
   ranked: {side: AllianceDirection; result: number}[];
-  /**
-   * Directions tied for the highest result.  More than one is the printed
-   * "in the case of a tie the player chooses how they shift" (8.6).
-   */
+  /** Directions tied for the highest result — the printed player's choice (8.6). */
   tied: AllianceDirection[];
   /** The direction a non-interactive caller takes (8.6's deterministic default). */
   direction: AllianceDirection;
 }
 
 /**
- * Rule 8.6, first half: total a power's influence and roll the markers.
- *
- *  - one influence type ≥ 1: the chit shifts one box in that direction
- *    automatically, no die roll;
- *  - two or three types ≥ 1: one die is rolled for each present marker and the
- *    influence is added as a DRM; the highest result wins, and a differential
- *    of 10 or more shifts two boxes (8.6.1);
- *  - a tie among the top results is the deciding player's choice.
- *
- * The rolls are performed here (and only here) so an interactive caller can
- * suspend the step without re-rolling when play resumes.
+ * Rule 8.6, first half: one influence type ≥1 shifts alone; two or three roll +
+ * influence (10+ shifts twice, 8.6.1); ties are chosen. Rolls happen only here.
  */
 export const rollAllianceResolution = (
   G: ImperialElegyState,
@@ -1492,21 +1275,14 @@ export const rollAllianceResolution = (
   };
 };
 
-/**
- * Rule 8.6.1: a differential of 10+ between the highest and second-highest
- * results shifts the chit twice "if possible".  A second-highest result is
- * always a remaining marker; on a tie the differential is 0.
- */
+/** Rule 8.6.1: a 10+ differential between the top two results shifts twice; on a tie it is 0. */
 export const allianceStepsFor = (roll: AllianceResolutionRoll, direction: AllianceDirection): number => {
   const top = roll.ranked[0];
   const second = roll.ranked.find((entry) => entry.side !== direction);
   return top !== undefined && second !== undefined && top.result - second.result >= 10 ? 2 : 1;
 };
 
-/**
- * Rule 8.6, second half: shift the chit, then reset the MPIT except for the
- * marker matching the new Alliance Track box, which is set to 1 (8.5).
- */
+/** Rule 8.6, second half: shift the chit, reset the MPIT except the new box's marker = 1 (8.5). */
 export const applyAllianceResolution = (
   G: ImperialElegyState,
   roll: AllianceResolutionRoll,
@@ -1541,17 +1317,8 @@ export const applyAllianceResolution = (
 };
 
 /**
- * Rule 8.6 — conduct the Alliance Resolution Step.
- *
- * Each player totals their MPIT influence (TE + TA + neutral).  Resolutions run
- * from the highest total down (ties by turn order, 8.6) because the order
- * decides who can still enter an alliance at the three-player cap (8.4).
- * A tied highest roll is resolved with the deterministic default; the live
- * 20.9 end-phase step asks the player instead (`rollAllianceResolution` /
- * `applyAllianceResolution`).
- *
- * Afterwards the MPIT is reset, except the marker matching the new Alliance
- * Track box, which is set to 1 (8.5).
+ * Rule 8.6 — Alliance Resolution Step: highest influence first (the 8.4 cap), then
+ * MPIT resets except the new box = 1.
  */
 export const resolveAllianceStep = (G: ImperialElegyState, ctx: Ctx): AllianceResolutionEntry[] => {
   const resolved: AllianceResolutionEntry[] = [];
@@ -1563,14 +1330,8 @@ export const resolveAllianceStep = (G: ImperialElegyState, ctx: Ctx): AllianceRe
 };
 
 /**
- * Rule 8.6 — the live action-phase Alliance Resolution Step of the Alliance
- * System / Shifting Alliances events.
- *
- * The printed tie ("in the case of a tie the player chooses how they shift")
- * suspends the card exactly like the live 20.9 step: the already-rolled dice
- * and the resolution cursor are kept in the pending decision's context, and
- * the same `allianceTie` pending kind is used for both callers.  Returns false
- * when the card chain suspended on a tie, true when every resolution ran.
+ * Rule 8.6 — live action-phase resolution for the Alliance System / Shifting
+ * Alliances events; a tie suspends on the shared `allianceTie` pending.
  */
 export const continueAllianceResolutionEvent = (
   G: ImperialElegyState,
@@ -1605,14 +1366,12 @@ export const continueAllianceResolutionEvent = (
     }
     applyAllianceResolution(G, roll, roll.direction, preventNeutral);
   }
-  // Rule 8.6: "all players and a unified Italy determine if they shift".  Italy
-  // is not a player power, so its own typed MPIT column resolves after the
-  // players (it is exempt from the 8.4 cap, so its position cannot change any
-  // player's shift) with the printed Italian tie reroll rather than a decision.
+  // Rule 8.6: "all players and a unified Italy determine if they shift". Italy
+  // resolves after the players (exempt from the 8.4 cap) with its own tie reroll.
   resolveItalyAllianceStep(G, ctx);
   G.flags.allianceResolutionRequested = true;
-  // When the effect chain continues synchronously the outer `resolveEffects`
-  // loop runs `resume`; only the suspended-and-resumed path owns it here.
+  // When the chain continues synchronously the outer `resolveEffects` runs
+  // `resume`; only the suspended-and-resumed path owns it here.
   if (resumeOnComplete && resume.length > 0) resolveEffects(G, ctx, actor, resume, {});
   return true;
 };
@@ -1627,17 +1386,8 @@ export const beginAllianceResolutionEvent = (
 ): boolean => continueAllianceResolutionEvent(G, ctx, actor, allianceResolutionOrder(G), 0, resume, false, preventNeutral);
 
 /**
- * Rules 8.5/8.6: resolve a unified Italy's own MPIT column.
- *
- * "During this step all players and a unified Italy determine if they shift on
- * the alliance track."  Italy rolls like a player power (one marker shifts
- * automatically; two or three roll one die per marker with influence as a DRM) but
- * rerolls a tie instead of opening a decision.  The 20.9 end phase and the
- * action-phase Alliance System / Shifting Alliances events share this one
- * resolver so their printed behaviour cannot drift apart.
- *
- * Returns the applied shift, or null when Italy is not unified / has no
- * influence (both are legal no-ops).
+ * Rules 8.5/8.6: a unified Italy's MPIT column — rolls but rerolls a tie; null when
+ * not unified / no influence.
  */
 export const resolveItalyAllianceStep = (
   G: ImperialElegyState,
@@ -1661,10 +1411,7 @@ export const resolveItalyAllianceStep = (
   return shift;
 };
 
-/**
- * Rule 8.6 — finish a suspended action-phase resolution when its tie is
- * answered (or declined to the deterministic default).
- */
+/** Rule 8.6 — finish a suspended action-phase resolution once its tie is answered. */
 export const resolveAllianceResolutionTie = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -1688,16 +1435,8 @@ export const resolveAllianceResolutionTie = (
 };
 
 /**
- * A032 American Civil War — "At the start of the end phase roll a die; on a
- * result of 6 or more the CSA becomes an independent country.  The UK and
- * France may add positive DRMs by placing diplomacy markers in and moving naval
- * units to The South space (+1 each, maximum one diplomacy marker and one
- * squadron each).  If the CSA gains independence the power with the most
- * counters in The South gains a permanent alliance with the CSA and +1 colonial
- * key.  All powers that supported the CSA gain a -1 card marker."
- *
- * Called once at the start of each end phase while the ACW is in effect.
- * Returns the roll so callers can log it.
+ * A032 American Civil War — each end phase rolls 6+ (UK/FR add +1 per marker and
+ * squadron in The South); the strongest power there gains the CSA alliance.
  */
 export const resolveAmericanCivilWarEndPhase = (
   G: ImperialElegyState,
@@ -1753,10 +1492,8 @@ export const resolveAmericanCivilWarEndPhase = (
 };
 
 /**
- * A051 Polish Revolt: "Place a Polish army and a 0 War of Independence marker
- * in two spaces that player controls (or one if only one)."  One call places
- * one army in one chosen space; a rebellion record that has already lost its
- * rebels is reset instead of being orphaned by the new marker.
+ * A051 Polish Revolt: "Place a Polish army and a 0 WoI marker in two spaces that
+ * player controls (or one…)." One call = one army; an orphaned record is reset.
  */
 const placePolishRevoltRebels = (G: ImperialElegyState, victim: Power, space: SpaceId): void => {
   const state = G.spaces[space];
@@ -1769,14 +1506,8 @@ const placePolishRevoltRebels = (G: ImperialElegyState, victim: Power, space: Sp
 };
 
 /**
- * A073 Economic Panic — "All players must either discard a random card or lose
- * one stability.  If a player chooses to discard a card but cannot do so they
- * receive a -1 card marker."
- *
- * Every uneliminated power is asked in print order, so the choice is genuinely
- * the player's rather than the engine always discarding.  A power with an
- * empty hand is asked too: the printed "chooses to discard a card but cannot
- * do so" branch converts its discard into the -1 card marker.
+ * A073 Economic Panic — "…either discard a random card or lose one stability. If a
+ * player chooses to discard a card but cannot do so they receive a -1 card marker."
  */
 const panicQueue = (G: ImperialElegyState): Power[] =>
   POWERS.filter((p) => !G.powers[p].eliminated);
@@ -1814,28 +1545,9 @@ const openEconomicPanicStep = (
 };
 
 /**
- * 12.13.1 — Ottoman Industrialization.
- *
- * "The OT player does not industrialize like the other players; they can only
- * industrialize through the play of their Modernization home card.  When this
- * card is played, each player can offer the OT player a card.  To do so they
- * tell the OT player the CP value of the card they will give them (and they
- * cannot lie).  The OT player accepts one of these cards and places an
- * industrialization chit on it, the gifting player then draws a card.  If a
- * player gives OT a mandatory event, the OT player conducts the event.  If no
- * player gives OT a card they may use their home card for 3 CP worth of
- * actions instead."
- *
- * The offers are public (the printer's "they cannot lie" means the CP value is
- * announced), so every power with a givable card is asked in seat order.  The
- * giver's reward is the replacement draw; the card itself becomes OT's
- * industrialization card.  Because the rule says "the OT player accepts one",
- * a round with at least one offer has no "take the 3 CP instead" answer: the 3
- * CP are the fallback for a round in which *nobody* gave OT a card.
- *
- * A gifted mandatory event is then conducted by the Ottoman seat, but its CP
- * are not granted — the card is busy industrializing, not being played for CP
- * (12.13's "played into industrialization still trigger" clause).
+ * 12.13.1 — Ottoman Industrialization: only the Modernization home card lets OT
+ * industrialize; offered cards announce their CP, OT accepts one and the giver
+ * redraws, and with no offer OT takes 3 CP.
  */
 const openModernizationStep = (
   G: ImperialElegyState,
@@ -1850,9 +1562,8 @@ const openModernizationStep = (
     const power = rest[0];
     const offerable = G.powers[power].hand.filter((id) => {
       const def = cardById(id);
-      // A home card is the power's own reserved card, never a gift.  Everything
-      // else can be offered, mandatory events included: 12.13.1 prints exactly
-      // what happens when one is given ("the OT player conducts the event").
+      // A home card is the power's own reserved card, never a gift; anything else
+      // (mandatory events included) may be offered — 12.13.1.
       return def.kind !== "home";
     });
     if (G.powers[power].eliminated || power === owner || offerable.length === 0) {
@@ -1907,14 +1618,7 @@ const openModernizationStep = (
   return true;
 };
 
-/**
- * A107 World's Fair — "each player (including you) may discard a card of their
- * choice … If at least 3 players discard … decrease the WTT by 1.  If 5 or
- * more … by 2.  These decreases are not cumulative."
- *
- * Each power chooses whether to discard at all, so the count is the number of
- * players who actually discarded.
- */
+/** A107 World's Fair — 3+ discards lower the WTT by 1, 5+ by 2 (not cumulative). */
 const openWorldsFairStep = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -1956,11 +1660,8 @@ const openWorldsFairStep = (
 };
 
 /**
- * A039 Uprising in Ireland — the printed event body, shared by the immediate
- * path (UK is the actor, or holds no 3/4 CP card) and the UK cancel window.
- *
- * "Place an Irish army and a 0 WoI marker in Ireland.  The player that controls
- * Ireland decreases their stability by 1 and gains a -1 card marker."
+ * A039 Uprising in Ireland — "Place an Irish army and a 0 WoI marker… The player
+ * controlling Ireland decreases stability by 1 and gains a -1 card marker."
  */
 const resolveUprisingInIreland = (G: ImperialElegyState, ctx: Ctx, actor: Power): boolean => {
   G.spaces.ireland.rebellion = {minor: "Ireland", step: 0, rebels: []};
@@ -1975,11 +1676,7 @@ const resolveUprisingInIreland = (G: ImperialElegyState, ctx: Ctx, actor: Power)
 };
 
 // ------------------------------------------------------------------ chain steps
-/**
- * Open the next decision of a chain.  Returns true when a decision was opened
- * and false when the chain has nothing left to ask (the caller then finishes
- * the chain, or - from `doSpecial` - simply continues the effect list).
- */
+/** Open the next decision of a chain; false when nothing is left to ask. */
 const openSecondOpiumWarStep = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -2040,11 +1737,8 @@ const openRebellionsInChinaPlacement = (
 };
 
 /**
- * A074 The Berlin Conference (March 2026 errata): "First, the active player
- * places one influence marker on the Africa submap.  Then proceeding in the
- * following order, the UK, FR, GE and a unified Italy (IT), players place one
- * influence marker on the Africa submap until all uncontrolled spaces on the
- * submap contain a player marker."  Every round rebuilds this seat order.
+ * A074 The Berlin Conference (March 2026 errata): active player, then UK/FR/GE and
+ * unified Italy place influence in Africa until all uncontrolled spaces carry one.
  */
 const berlinConferenceOrder = (G: ImperialElegyState, actor: Power): {seat: Power; label: string}[] => {
   const order: {seat: Power; label: string}[] = [{seat: actor, label: POWER_DEFS[actor].name}];
@@ -2052,9 +1746,8 @@ const berlinConferenceOrder = (G: ImperialElegyState, actor: Power): {seat: Powe
     if (p !== actor) order.push({seat: p, label: POWER_DEFS[p].name});
   }
   if (G.persistent.italyUnified === true) {
-    // "A player allied with Italy places Italy's markers; if Italy has no
-    // ally the active player places them."  Italy is not a player power, so
-    // its marker is represented by its controlling ally's influence marker.
+    // "A player allied with Italy places Italy's markers; if Italy has no ally
+    // the active player places them." Italy rides on its ally's marker.
     const ally = POWERS.find(
       (p) => p !== actor && Object.values(SPACES).some(
         (s) => G.spaces[s.id].control === "Italy" && G.spaces[s.id].ally === p,
@@ -2096,9 +1789,8 @@ const openBerlinConferenceStep = (
     ));
     return true;
   }
-  // Errata: the seat order repeats "until all uncontrolled spaces on the
-  // submap contain a player marker", so a drained queue starts the next round
-  // while uncontrolled African spaces remain.
+  // Errata: the order repeats "until all uncontrolled spaces on the submap
+  // contain a player marker", so a drained queue starts the next round.
   if (africanInfluenceSpaces(G).length > 0) {
     return openBerlinConferenceStep(G, ctx, resume, berlinConferenceOrder(G, owner), owner);
   }
@@ -2167,17 +1859,15 @@ const resolveUrabiAuction = (G: ImperialElegyState, ctx: Ctx): void => {
     state.influence = null;
     state.diplomacy = null;
     // "If the UK or France wins, all Egyptian spaces become colonial home
-    // spaces": the home-space half is live.  The Egypt key also becomes a
-    // colonial key for that player (the other two spaces are not keys, so
-    // they get the home override but keep their printed territory type).
+    // spaces"; the Egypt key also becomes a colonial key for them.
     if (winner === "UK" || winner === "FR") {
       state.homeOverride = winner;
       if (SPACES[id]?.keyType !== undefined) state.keyTypeOverride = "colonial";
     }
   }
   if (played >= 2) changeWtt(G, 1, ctx, G.resolvingCard ?? undefined);
-  // Every bid is in: the face-down cards are no longer secret, so reveal their
-  // titles publicly before the private bid flags are cleared.
+  // Every bid is in: reveal the face-down titles before the private bid flags
+  // are cleared.
   revealAuctionCards(G, "urabi", bidders);
   clearAuctionBids(G, bidders);
   if (winner === "UK" || winner === "FR") G.persistent.egyptColonialHome = winner;
@@ -2317,12 +2007,8 @@ const resolveEmpireOfTheSun = (
   target: SpaceId,
   discard: boolean,
 ): void => {
-  // "At the end of the war the active player becomes the ally of Japan": the
-  // player's ally marker goes on Japan (the minor's home space), which is what
-  // `friendlySpace` and `minorAlliesOf` read.
-  // "At the end of the war the active player becomes the ally of Japan" — the
-  // alliance is not immediate.  Record the pending claim; `demobilizeWar`
-  // applies it when the war actually ends.
+  // "At the end of the war the active player becomes the ally of Japan" — not
+  // immediate: record the pending claim, which `demobilizeWar` applies.
   const crownJapanAlliance = (): void => {
     G.flags.japanAlliancePending = owner;
   };
@@ -2381,10 +2067,8 @@ const sharedNavalBox = (G: ImperialElegyState, a: Power, b: Power): boolean => {
 };
 
 /**
- * One card-driven alliance step.  Rule 8.4's cap is absolute ("Only three
- * player powers can ever be in an alliance"), so every event shift goes
- * through the shared `shiftAlliance` helper rather than writing the chit
- * directly; a blocked step is logged with the same suffix as 20.9's.
+ * One card-driven alliance step: 8.4's cap is absolute, so it goes through
+ * `shiftAlliance` and a blocked step is logged like 20.9's.
  */
 const shiftAllianceOnce = (
   G: ImperialElegyState,
@@ -2401,10 +2085,7 @@ const shiftAllianceOnce = (
   return result;
 };
 
-/**
- * A92: "Shift both powers away from each other on the Alliance Track (if both
- * neutral, determine shifts randomly)."
- */
+/** A92: "Shift both powers away from each other on the Alliance Track (both neutral: random)." */
 const shiftAllianceAway = (G: ImperialElegyState, ctx: Ctx, a: Power, b: Power): void => {
   const indexA = ALLIANCE_TRACK.indexOf(G.powers[a].alliance);
   const indexB = ALLIANCE_TRACK.indexOf(G.powers[b].alliance);
@@ -2416,16 +2097,14 @@ const shiftAllianceAway = (G: ImperialElegyState, ctx: Ctx, a: Power, b: Power):
     return;
   }
   shiftAllianceOnce(G, a, indexA < indexB ? "ta" : "te");
-  // "Shift both powers away from each other": b moves up the track when it
-  // sits below a, and down when it sits above (a is always already moving
-  // away).  The old inverted ternary pulled b toward a in every mixed case.
+  // "Shift both powers away from each other": b moves toward the side it sits
+  // away from a.
   shiftAllianceOnce(G, b, indexB > indexA ? "te" : "ta");
 };
 
 const applyNavalArmsRace = (G: ImperialElegyState, ctx: Ctx, actor: Power, target: Power): void => {
-  // "You and the chosen power receive a 1 CP discount when constructing naval
-  // squadrons or dreadnoughts for the rest of this turn and during the next
-  // turn."  `constructFleet` reads the flag and its expiry turn.
+  // "You and the chosen power get a 1 CP naval discount this turn and next";
+  // `constructFleet` reads the flag and expiry.
   for (const power of [actor, target]) {
     const p = G.powers[power];
     p.flags.navalDiscount = 1;
@@ -2477,22 +2156,17 @@ const applySubmarines = (
       const next = ALLIANCE_TRACK[Math.max(0, Math.min(ALLIANCE_TRACK.length - 1, index + (side === "te" ? 1 : -1)))];
       G.persistent.usAlliance = next;
       usBox = next;
-      // 25.2: without the US chit on the alliance track there is nothing to
-    // shift — the ACW exception (CSA won, or the war still running) keeps the
-    // US out of the GW even on a GW-07 six.
+    // 25.2: without the US chit on the alliance track there is nothing to shift
+    // — the ACW exception (CSA won, or the war running) keeps the US out.
     if (isCommittedBox(next) && usChitOnTrack(G)) enterGwAlly(G, ctx, "US", side);
     }
   }
 };
 
 /**
- * A17 Assassination!, A18 Socialist Musings and A56 Nationalism: the chosen
- * player "must either decrease their stability by 1 or discard a random card
- * (they must decrease their stability if they cannot discard a card)".
- *
- * The victim makes the choice, so this opens an `eventChoice` owned by that
- * player.  With an empty hand the stability loss is forced and no decision is
- * needed.  Returns true when a decision was opened.
+ * A17 Assassination!, A18 Socialist Musings, A56 Nationalism: the victim "must
+ * either decrease their stability by 1 or discard a random card (…if they cannot
+ * discard)"; an empty hand forces the loss.
  */
 const openStabilityOrCardChoice = (
   G: ImperialElegyState,
@@ -2536,15 +2210,7 @@ const applyStabilityOrCardChoice = (
   log(G, power, "stabilityOrCard", {choice: "stability"});
 };
 
-/**
- * The chain dispatcher.  Called from `resolveCardDecision` before the generic
- * target/choice handling; it consumes the option and either opens the next
- * step or closes the chain.
- *//**
- * The chain dispatcher.  Called from `resolveCardDecision` before the generic
- * target/choice handling; it consumes the option and either opens the next
- * step or closes the chain.
- */
+/** The chain dispatcher: consumes the option and opens the next step or closes. */
 const resolveCardChain = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -2612,9 +2278,8 @@ const resolveCardChain = (
       return;
     }
     case "polishRevolt": {
-      // Step 1 picks the victim; steps 2–3 place the Polish armies in two
-      // spaces that victim controls (the print names no nationality for them);
-      // step 4 is that player's stability-or-discard choice.
+      // Step 1 picks the victim; steps 2–3 place Polish armies in two of its
+      // spaces; step 4 is its stability-or-discard choice.
       const stage = String(context.stage ?? "");
       const victim = stage === "choice"
         ? pending.power
@@ -2959,10 +2624,9 @@ const resolveCardChain = (
         for (const space of remaining.slice(0, Math.max(0, needed))) {
           grantBalkanIndependence(G, space);
         }
-        // The remaining card effects own the second WTT increase and award.
-        // Resolving the crisis here must precede choosing Macedonia's owner.
-        // Legacy saves already charged the second increase before this choice
-        // and carry no award effect. Resume their old tail without charging it twice.
+        // The remaining effects own the second WTT increase and award; resolving
+        // the crisis precedes Macedonia. Legacy saves carry no award effect — resume
+        // their tail without charging the increase twice.
         if (!resume.some((effect) => effect.type === "special" && effect.handler === "balkanWarsAward")) {
           openBalkanAward(G, ctx, resume, owner);
           return;
@@ -2995,10 +2659,9 @@ const resolveCardChain = (
         finishCardChain(G, ctx, pending);
         return;
       }
-      // The Ottoman seat answered.  "The OT player accepts one of these cards":
-      // a round that produced an offer has no "take the 3 CP instead" answer, so
-      // an unknown choice (a legacy save still carrying `accept:none`) falls back
-      // to the 3 CP rather than stalling the card.
+      // The Ottoman seat answered. "The OT player accepts one of these cards": a
+      // round with an offer has no 3 CP answer, so an unknown choice (a legacy
+      // `accept:none`) falls back to 3 CP rather than stalling the card.
       const choice = optionId.startsWith("accept:") ? optionId.slice("accept:".length) : "none";
       const entry = choice === "none" ? undefined : offers.find((o) => o.card === choice);
       if (entry === undefined || G.powers.OT.industryCard !== null) {
@@ -3008,8 +2671,7 @@ const resolveCardChain = (
         return;
       }
       // "places an industrialization chit on it, the gifting player then draws a
-      // card": the offered card becomes OT's industrialization card and the
-      // giver is replaced with a fresh draw.
+      // card": the card becomes OT's industry card and the giver redraws.
       const def = cardById(entry.card);
       const giver = G.powers[entry.power];
       giver.hand = giver.hand.filter((id) => id !== entry.card);
@@ -3019,15 +2681,12 @@ const resolveCardChain = (
       // `isHeldAsIndustryCard` keeps `finalizePendingCard` from discarding it.
       G.powers.OT.industryCard = entry.card;
       // 12.13: "All players with auto industrialization chits automatically
-      // industrialize if they played a card, of any CP value, into
-      // industrialization."  A gift is such a card, so the chit stays (`the
-      // playbook's own OT example accepts a 1 CP card precisely to cash it in).
+      // industrialize if they played a card, of any CP value, into it." A gift
+      // counts, so the chit stays.
       log(G, owner, "modernizationAccepted", {card: entry.card, from: entry.power});
       finishCardChain(G, ctx, pending);
       // "If a player gives OT a mandatory event, the OT player conducts the
-      // event."  The card is industrializing, not played for CP, so no CP are
-      // granted; `pendingCard` still names the Modernization home card, which is
-      // what the outer chain finalizes once the event's own decisions are done.
+      // event." No CP are granted; `pendingCard` holds the home card until done.
       if (def.type === "mandatory" || def.type === "mandatoryResponse") {
         const done = resolveCard(G, ctx, "OT", def);
         if (!done) return;
@@ -3080,9 +2739,8 @@ const resolveCardChain = (
 type SunNeverSetsFleet = "squadron" | "dreadnought";
 
 /**
- * UK-3 Sun Never Sets: the printed free fleet must satisfy 12.4's placement
- * rules.  Prefer London, then the first other legal controlled territorial
- * home key on the main map with a free port slot.
+ * UK-3 Sun Never Sets: the free fleet must satisfy 12.4; prefer London, then the
+ * first controlled territorial home key with a free port slot.
  */
 const sunNeverSetsPort = (G: ImperialElegyState, power: Power): SpaceId | null => {
   const candidates = Object.keys(SPACES).filter((id) => {
@@ -3131,10 +2789,8 @@ const applySunNeverSetsIndia = (G: ImperialElegyState): void => {
 };
 
 /**
- * H-FR-5 The City of Light: roll the die, apply the purchased `-drm`, and grant
- * the point when the modified result is less than or equal to the current turn
- * ("if the result is less than or equal to the current turn").  The roll is
- * clamped to 1 so a fully discounted die cannot score below the printed scale.
+ * H-FR-5 The City of Light: roll, apply the purchased `-drm`, grant the point
+ * when the result is ≤ the current turn (clamped to 1).
  */
 const rollCityOfLight = (G: ImperialElegyState, ctx: Ctx, drm: number): boolean => {
   const raw = die(ctx, 6);
@@ -3162,11 +2818,9 @@ const rollCityOfLight = (G: ImperialElegyState, ctx: Ctx, drm: number): boolean 
   return gained;
 };
 
-/** H-FR-6 war half: 2 reserve army steps, then the CP-valued war declaration.
- *
- * Errata 12.17: the event banks no ordinary CP; it leaves the declaration
- * entitlement that `declareWar` consumes, and the impulse stays open until the
- * seat declares or hands it over.
+/**
+ * H-FR-6 war half: 2 reserve army steps and the CP-valued declaration. Errata
+ * 12.17: no CP banked; `declareWar` consumes the entitlement.
  */
 const applyAuxArmesWarHalf = (G: ImperialElegyState): void => {
   // The card grants 2 reserve army steps, not 2 full armies: two 1-step
@@ -3243,9 +2897,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "choosePlayerStabilityOrCard": {
-      // A17/A18 choose any player; A56 additionally requires a player that
-      // controls a space with a minority nationality and gives the actor +1
-      // stability.
+      // A17/A18 choose any player; A56 needs a minority-nationality space and
+      // gives the actor +1 stability.
       const minorityOnly = args.minorityOnly === true;
       const candidates = POWERS.filter(
         (p) =>
@@ -3291,17 +2944,10 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "divideAndConquer": {
-      // Printed: "Add two to the pacification value in a space. Roll to pacify
-      // that space. OR eliminate a rebel army in a space you control or
-      // influence, then you may place an EF in (or move an existing EF to) the
-      // chosen space and immediately make a pacification attempt."
-      //
-      // The space itself was never chosen: the old handler added 2 to the
-      // first legal space and removed the first rebel on the board.  Every
-      // printed target is now an option, with the same 12.11 legality the
-      // pacification action uses (own land unit, own influence, no rebel) and
-      // the errata's Egyptian special (independent Egypt plus a diplomacy
-      // marker).
+      // Printed: "Add two to the pacification value in a space. Roll to pacify that
+      // space. OR eliminate a rebel army in a space you control or influence, then
+      // place/move an EF there and immediately attempt pacification." Every target
+      // is an option under the 12.11 legality, plus the errata's Egyptian special.
       const options: PendingOption[] = [];
       for (const id of Object.keys(G.spaces).sort() as SpaceId[]) {
         if (pacificationProblem(G, actor, id) !== null) continue;
@@ -3392,9 +3038,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "secondOpiumWar": {
-      // "The UK player and French player place a control marker in China (the
-      // UK places first)."  Each of the two chooses; a power with no legal
-      // space is skipped and logged.
+      // "The UK player and French player place a control marker in China (the UK
+      // places first)"; each chooses, and a power with no legal space is skipped.
       return openSecondOpiumWarStep(G, ctx, resume, chainQueue(G, ["UK", "FR"]));
     }
     case "britishTrade": {
@@ -3433,9 +3078,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
         }
       }
       // "All players with control markers in Qing China gain a -1 card marker
-      // until all the rebels are destroyed.  Special: players do not lose this
-      // -1 card marker until all the Boxers are eliminated."  The marker is
-      // therefore persistent rather than a one-deal `cardMarkers` entry.
+      // until all the rebels are destroyed… players do not lose this -1 card
+      // marker until all the Boxers are eliminated." Hence a persistent marker.
       const marked = new Set<Power>();
       for (const [spaceId, state] of Object.entries(G.spaces)) {
         if (SPACES[spaceId]?.minorHome !== "Qing China") continue;
@@ -3449,17 +3093,14 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     }
     case "berlinConference": {
       // "The limit of one influence marker in Africa is lifted for the rest of
-      // the game."  `placeInfluence`/`removeInfluence` read this flag (12.5.2 /
-      // 12.6).
+      // the game"; `placeInfluence`/`removeInfluence` read this (12.5.2 / 12.6).
       G.persistent.berlinConference = true;
       return openBerlinConferenceStep(G, ctx, resume, berlinConferenceOrder(G, actor), actor);
     }
     case "quagmire": {
       // "Give a -1 card marker to any player that is pacifying a space.
       // Additionally, decrease the value of their pacification marker by 2 to a
-      // minimum of 0."  The targets are the spaces whose pacification marker is
-      // still in play (a marker at 0 is not "pacifying"), on any map and for
-      // any owner, not only enemy-held African spaces.
+      // minimum of 0." Targets are spaces with a live (>0) pacification marker.
       const candidates = Object.values(SPACES)
         .filter((s) => (G.spaces[s.id]?.pacification ?? 0) > 0)
         .map((s) => s.id);
@@ -3471,16 +3112,13 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "looseGrip": {
-      // "Take control of the two spaces in Libya (Tripoli and Benghazi) if they
-      // are Ottoman controlled. Take control of Tunisia if it is Ottoman
-      // controlled."  The card takes every named space that still qualifies —
-      // it is not a choice — and the event is removed from the game once
-      // Tunisia and Libya are no longer Ottoman controlled.
+      // "Take control of the two spaces in Libya (Tripoli, Benghazi) if Ottoman
+      // controlled [and Tunisia]." It takes every named space — no choice — and
+      // the event removes itself once neither is Ottoman.
       const named = LOOSE_GRIP_SPACES.filter((id) => G.spaces[id]?.control === "OT");
       if (named.length === 0) {
         // "Remove from the game if Tunisia and Libya are no longer Ottoman
-        // controlled."  The card is being resolved, so remove it now instead of
-        // letting the normal event play discard it.
+        // controlled": remove it now, not via the normal discard.
         removeLooseGripIfDue(G, "event");
         return true;
       }
@@ -3492,9 +3130,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     }
     case "indianNationalism": {
       // 33.2.2: "If the Indian Stability marker was already on its unstable
-      // side India immediately gains independence."  The card is the only
-      // printed flip-to-unstable event with that clause (Sepoy Mutiny only
-      // flips the marker), so independence is applied here.
+      // side India immediately gains independence" (Sepoy only flips it).
       if (G.powers.UK.indiaStable === false) applyIndiaIndependence(G);
       else G.powers.UK.indiaStable = false;
       return true;
@@ -3504,13 +3140,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "impulsiveRuler": {
-      // 9.1.5: "It must be played as a response card when its conditions are
-      // met. Once its event is resolved, the player who played it does not get
-      // any CP to spend (as it would with a mandatory event) but instead draws
-      // another card."  The card text repeats both halves and adds the response
-      // play's WTT increase.  `playCard` gives every mandatory response its
-      // printed CP, so the CP this handler must not grant is cleared here; the
-      // draw is the printed compensation.
+      // 9.1.5: "Once its event is resolved, the player… does not get any CP… but
+      // instead draws another card." `playCard` grants the CP, so clear it here.
       if (G.resolvingCard === "IE-A105") {
         G.cpRemaining = 0;
         changeWtt(G, 1, ctx, "IE-A105");
@@ -3542,10 +3173,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       const ef = landUnitsIn(G, "afghanistan").find((u) => u.kind === "expeditionary");
       if (ef) removeUnit(G, ef.id);
       // "The player with an influence or control marker in Afghanistan gains a
-      // -1 card marker, then remove the marker from the space."  One player
-      // holds one marker: control (a pacified space's influence was replaced)
-      // outranks a bare influence marker, and both never coexist for different
-      // players in an uncontrolled space.
+      // -1 card marker, then remove the marker." Control outranks bare influence.
       const holder = isPower(G.spaces.afghanistan.control)
         ? G.spaces.afghanistan.control as Power
         : isPower(G.spaces.afghanistan.influence) ? G.spaces.afghanistan.influence as Power : null;
@@ -3581,15 +3209,13 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "rebellionsInChina": {
-      // "Place a control marker in a Qing-controlled space in China, then
-      // choose another player to do the same.  ... does not allow players to
-      // place control markers in spaces that already contain control markers."
+      // "Place a control marker in a Qing-controlled space in China, then choose
+      // another player to do the same. … does not allow markers where one exists."
       return openRebellionsInChinaPlacement(G, ctx, resume, actor, actor, "place");
     }
     case "greatGame": {
-      // Errata: "Place an influence marker and an EF … If you already have an
-      // influence marker, just place the EF.  You must follow normal placement
-      // restrictions.  Then immediately make a pacification roll."
+      // Errata: "Place an influence marker and an EF… If you already have an
+      // influence marker, just place the EF… Then immediately pacify."
       const targets = ["qajar-persia", "kuwait", "balochistan", "central-asia", "afghanistan"]
         .filter((id) => {
           if (!G.spaces[id]) return false;
@@ -3608,10 +3234,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return openSpecialSpace(G, ctx, actor, handler, targets, "Choose a space for influence and an EF", resume, "选择一个空间以放置影响与远征军");
     }
     case "uprisingInIreland": {
-      // "The UK player may immediately discard a 3 or 4 CP card of their
-      // choice to ignore this event."  The print restricts neither who the
-      // actor is nor the card kind: the UK may cancel even when it plays the
-      // event itself, and a home card may be discarded.
+      // "The UK player may immediately discard a 3 or 4 CP card… to ignore this
+      // event." The print bars neither actor nor card kind (a home card may go).
       const cancelable = G.powers.UK.hand.filter((id) => {
         const def = cardById(id);
         return def.cp === 3 || def.cp === 4;
@@ -3632,9 +3256,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return resolveUprisingInIreland(G, ctx, actor);
     }
     case "prussianTradition": {
-      // "This event has no effect during the Great War."  The card can still be
-      // played as a standard event during a German GW impulse (the response
-      // window itself is closed there by playability), but it does nothing.
+      // "This event has no effect during the Great War." The card is still
+      // playable as a standard event during a German GW impulse, but does nothing.
       if (G.gw?.active === true) return true;
       G.powers.GE.flags.landDrm = 1;
       return true;
@@ -3664,10 +3287,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       );
     }
     case "frenchIntervention": {
-      // Indochina and Mexico are the card's special targets; they may still
-      // be held by a minor power (but not by a player or the United States).
-      // The printed card bars nothing else - "an eligible uncontrolled space"
-      // includes Europe - so no region filter applies to the general list.
+      // Indochina and Mexico are the special targets (minor or US excluded);
+      // nothing else is barred, so no region filter on the general list.
       const preferred = ["indochina", "mexico"].filter((id) =>
         G.spaces[id] && !isPower(G.spaces[id].control) && G.spaces[id].control !== "United States");
       const general = legalSpaces(G, actor, {uncontrolled: true})
@@ -3684,10 +3305,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       );
     }
     case "dualMonarchy": {
-      // The +1 stability is the card's own declared `stability` effect, which
-      // `resolveEffects` already applied; applying it here as well granted +2.
-      // 33.4.1: the card grants full citizenship; the nationality also keeps
-      // the benefits of rights, so both tracks are recorded.
+      // The +1 stability is the card's own `stability` effect (applying it twice
+      // granted +2). 33.4.1: it grants full citizenship; rights are also kept.
       grantAuCitizenship(G, "Hungarians");
       G.persistent.dualMonarchy = true;
       G.persistent.dualMonarchyPlayed = true;
@@ -3697,10 +3316,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // A85 Hungarian Obstinacy blocks both branches of the card.
       if (auCitizenshipBlocked(G)) return true;
       changeStability(G, "AU", -1, ctx);
-      // "If The Dual Monarchy has been played choose one of the following
-      // options: (1) Austria grants rights to one nationality, or (2) Austria
-      // attempts to grant citizenship to a nationality; this attempt succeeds
-      // on a roll of 4 or more on one die."
+      // "If The Dual Monarchy has been played choose: (1) Austria grants rights
+      // to one nationality, or (2) attempts citizenship, succeeding on a roll of 4+."
       if (G.persistent.dualMonarchyPlayed !== true && G.persistent.dualMonarchy !== true) {
         log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
         return true;
@@ -3736,10 +3353,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "polishRevolt": {
-      // "Choose a player that controls a space with Polish nationality.  Place
-      // a Polish army and a 0 War of Independence marker in two spaces that
-      // player controls (or one if only one).  That player must either decrease
-      // stability by 1 or discard a random card."
+      // "Choose a player that controls a space with Polish nationality. Place a
+      // Polish army and a 0 WoI marker in two spaces (or one). That player must
+      // either decrease stability by 1 or discard a random card."
       const polish = Object.values(SPACES).filter((s) => s.nationalities?.includes("Poles") || s.id === "poland");
       const controllers = [...new Set(
         polish.map((s) => G.spaces[s.id].control).filter((c): c is Power => isPower(c) && !G.powers[c].eliminated),
@@ -3758,10 +3374,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "easternOrthodoxy": {
-      // "The Russian player chooses a Balkan minor power (not Bosnia).  Remove
-      // any diplomacy markers belonging to another power.  Russia gains an
-      // alliance with that power.  This event can replace another player's
-      // alliance marker."
+      // "The Russian player chooses a Balkan minor power (not Bosnia). Remove any
+      // diplomacy markers belonging to another power. Russia allies with it."
       const candidates = ["greece", "serbia", "bulgaria", "romania", "macedonia"]
         .filter((id) => G.spaces[id] && G.spaces[id].control !== null && !isPower(G.spaces[id].control));
       if (candidates.length === 0) {
@@ -3780,12 +3394,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       );
     }
     case "powderKeg": {
-      // The card data raises the WTT first (rule 23.1: on outbreak the rest of
-      // the text is ignored); this handler is the "rest of the text".  Errata:
-      // "Place 2 rebel armies in OT controlled spaces in the Balkans (they
-      // cannot be placed in Istanbul), and place a 0 War of Independence
-      // marker in each space."  The errata drops the two-different-spaces
-      // clause, so the same space may take both armies.
+      // Rule 23.1: the card data raises the WTT first; this is the "rest of the
+      // text". Errata: place 2 rebel armies in OT Balkan spaces (not Istanbul) with
+      // a 0 WoI marker each; the two-different-spaces clause is dropped.
       const candidates = Object.values(SPACES)
         .filter((s) => (s.flashpoints ?? []).includes("balkans")
           && s.id !== "istanbul" && G.spaces[s.id].control === "OT")
@@ -3826,10 +3437,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "secretTreaty": {
-      // "Choose a minor power allied with an enemy player.  Remove that
-      // player's ally marker and replace it with your own."  The printed text
-      // names no region, so every enemy-allied minor is a candidate, and the
-      // actor's own 4.2.1 five-ally cap still bounds the gain.
+      // "Choose a minor power allied with an enemy player. Remove that player's
+      // ally marker and replace it with your own." No region named; 4.2.1 caps it.
       const candidates = Object.values(SPACES)
         .filter((s) => {
           const ally = G.spaces[s.id].ally;
@@ -3857,10 +3466,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     }
     case "flipReducedRebelToFull": {
       // Printed normal-event half: "flip a rebel army from reduced to full
-      // strength. Draw an additional card."  The player chooses which rebel
-      // army (the same choice the marker half gives), so offer every space that
-      // holds a reduced rebel.  The marker half is the pre-roll response and
-      // never reaches this handler.
+      // strength. Draw an additional card." The player picks the rebel; the marker
+      // half is the pre-roll response and never reaches this handler.
       const spaces = reducedRebelSpaces(G);
       if (spaces.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
@@ -3883,9 +3490,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     }
     case "theUnitedStates": {
       if (G.persistent.acw) return true;
-      // "American Trade: draw one card and gain a +1 card marker.  OR Carry a
-      // Big Stick: place an American control marker in either Mexico or Japan."
-      // The printed OR is the player's choice, not a die roll.
+      // "American Trade: draw one card and gain a +1 card marker. OR Carry a Big
+      // Stick: place an American control marker in either Mexico or Japan." No die.
       const targets = ["mexico", "japan"].filter((id) => G.spaces[id]);
       openDecision(G, ctx, decision(
         "eventChoice",
@@ -3932,10 +3538,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "urabiRevolt": {
-      // "Eliminate the minor power army in Egypt."  Then the printed auction:
-      // the UK, France and the Ottomans may each play a card face down (not a
-      // mandatory event), each rolls d6 + the card's CP (+2 with a diplomacy or
-      // ally marker in Egypt) and the highest total controls all of Egypt.
+      // "Eliminate the minor power army in Egypt." Then the printed auction: UK,
+      // FR and OT each play a card face down, roll d6 + its CP (+2 with a marker
+      // in Egypt), and the highest total controls all of Egypt.
       for (const id of EGYPTIAN_SPACES) {
         for (const u of landUnitsIn(G, id)) if (u.owner === "Egypt") removeUnit(G, u.id);
       }
@@ -3946,10 +3551,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "economicPanic": {
-      // "All players must either discard a random card or lose one stability.
-      //  If a player chooses to discard a card but cannot do so they receive a
-      //  -1 card marker."  Every uneliminated player is asked; the empty-hand
-      //  conversion happens at the player's own step, not up front.
+      // "All players must either discard a random card or lose one stability. If…
+      // cannot do so they receive a -1 card marker." The conversion is per player.
       return openEconomicPanicStep(G, ctx, resume, actor, panicQueue(G));
     }
     case "zulus": {
@@ -3959,12 +3562,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "crackColonialTroops": {
-      // A71 can make Egypt a colonial key, so read the live type.  "Place an
-      // elite colonial EF in a colonial key you control (Russia can place it
-      // in any space they control on the Asian submap)" — the player picks the
-      // space.  The elite colonial EF arrives alone (it is an expedition, not
-      // a corps attached to an army), so this placement carries 5.1.3's
-      // placement exemption until the game has moved on (SETUP_PLACEMENT_FLAG).
+      // A71 can make Egypt colonial, so read the live type: "Place an elite
+      // colonial EF in a colonial key you control (Russia: anywhere in Asia)."
+      // It arrives alone, so it carries 5.1.3's exemption (SETUP_PLACEMENT_FLAG).
       const candidates = Object.values(SPACES)
         .filter((s) => actor === "RU"
           ? SPACES[s.id].submap === "asia" && G.spaces[s.id].control === actor
@@ -3988,10 +3588,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return openSpecialSpace(G, ctx, actor, handler, candidates, "Choose a space containing a minority nationality", resume, "选择一个包含少数民族的空间");
     }
     case "boerWars": {
-      // "Place the Boer pacification marker in South Africa.  The Boers are
-      // pacified on a roll of 11 or more."  This is one of 12.11.2's special
-      // counters: it raises the roll target, it does not add +2 to the normal
-      // 10+ marker (which made the Boers easier, the opposite of the print).
+      // "Place the Boer pacification marker in South Africa. The Boers are pacified
+      // on a roll of 11+." A 12.11.2 special counter: raises the target, no +2.
       G.spaces["south-africa"].pacification = 0;
       G.spaces["south-africa"].pacificationMarker = true;
       G.persistent.boers = "south-africa";
@@ -4011,9 +3609,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "navalArmsRace": {
-      // "Choose one player with whom you are not allied.  That player must
-      // either (1) be the UK, or (2) be adjacent to a naval box you are also
-      // adjacent to."
+      // "Choose one player with whom you are not allied; that player must be the
+      // UK or adjacent to a naval box you are also adjacent to."
       const targets = POWERS.filter(
         (p) => p !== actor &&
           !G.powers[p].eliminated &&
@@ -4050,11 +3647,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "diplomaticRecognition": {
-      // "Flip a 0 WoI marker to its +1 side.  A space with a +1 WoI marker
-      // immediately gains independence."  With more than one 0 marker the
-      // active player chooses; the chosen space then runs 20.8's independence
-      // sequence (displace non-minor units, losing player -1 stability, control
-      // to the new minor), not just a silent control write on the first marker.
+      // "Flip a 0 WoI marker to its +1 side. A space with a +1 WoI marker
+      // immediately gains independence." The chosen space runs 20.8's sequence.
       const targets = Object.values(SPACES)
         .filter((s) => G.spaces[s.id]?.rebellion?.step === 0)
         .map((s) => s.id);
@@ -4070,9 +3664,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       );
     }
     case "dreadnought": {
-      // "Gain a dreadnought and place it in a friendly port space in Europe."
-      // The port is the player's choice; a power with no friendly European
-      // port gains nothing rather than docking in a foreign port.
+      // "Gain a dreadnought and place it in a friendly port space in Europe." The
+      // port is chosen; no friendly port means nothing rather than a foreign dock.
       const candidates = Object.values(SPACES)
         .filter((s) => s.region === "europe" && (s.ports?.length ?? 0) > 0 && friendlyPort(G, actor, s.id))
         .map((s) => s.id);
@@ -4084,11 +3677,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     }
     case "balkanWars": {
       // 23.1: "Increase the WTT by 1. If the Ottomans control space(s) in the
-      // Balkans …".  The card prints TWO WTT increases, and each may incite a
-      // crisis, so this handler can be reached a second time through a crisis
-      // resume list.  Re-running the independence roll / step losses would be
-      // wrong: the printed text says it happens once.  `balkanWarsDone` marks
-      // the body as spent so the second arrival just continues the tail.
+      // Balkans…" The card prints TWO increases and each may incite a crisis, so
+      // the handler can be re-entered; `balkanWarsDone` makes the body run once.
       if (G.flags.balkanWarsDone === G.resolvingCard) return true;
       if (G.resolvingCard) G.flags.balkanWarsDone = G.resolvingCard;
       const openBalkanIndependence = (candidates: SpaceId[]): boolean => {
@@ -4108,10 +3698,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
         ));
         return true;
       };
-      // The card data raises the WTT first (rule 23.1: on outbreak the rest of
-      // the text is ignored); this handler is the "rest of the text".
-      // "If the Ottomans control space(s) in the Balkans other than Istanbul,
-      // remove all Ottoman ally markers in the Balkans and roll a die."
+      // Rule 23.1: the card data raises the WTT first; this is the "rest of the
+      // text": "If the Ottomans control space(s) in the Balkans other than
+      // Istanbul, remove all Ottoman ally markers in the Balkans and roll a die."
       const otBalkan = BALKAN_SPACES.filter((id) => id !== "istanbul" && G.spaces[id].control === "OT");
       if (otBalkan.length > 0) {
         for (const space of BALKAN_SPACES) {
@@ -4148,9 +3737,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     }
     case "moroccanCrisis": {
       // "You and the player currently controlling Morocco may play a card
-      // facedown ... Then, if not already involved, the UK may play a card to
-      // help either side.  The chosen players roll a die adding the CP of the
-      // card they played.  The player with the higher total gains control."
+      // facedown… if not involved, the UK may help either side. Chosen players
+      // roll a die + card CP; the higher total gains control."
       const controller = G.spaces.morocco.control;
       if (!isPower(controller) || controller === actor) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
@@ -4171,12 +3759,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "youngTurks": {
-      // "Place an Ottoman elite corps with an Ottoman army.  Permanent: (1)
-      // increase Turkish manpower by one and (2) the Ottoman player can field
-      // 2 ECs instead of one."  `recruit` reads `otTwoElite` for the EC cap and
-      // `otManpowerBonus` for the manpower ceiling.  A54 Failed Reforms is
-      // printed "Cannot be played after The Young Turks", so record the turn
-      // gate for `playability.ts#youngTurksBlocksFailedReforms`.
+      // "Place an Ottoman elite corps with an Ottoman army. Permanent: (1) Turkish
+      // manpower +1, (2) 2 ECs instead of one." A54 records the turn gate for
+      // `playability.ts#youngTurksBlocksFailedReforms`.
       const army = Object.values(G.units).find((u) => u.owner === "OT" && u.kind === "army");
       placeUnit(G, "OT", "eliteCorps", army?.space ?? "istanbul", 1);
       G.powers.OT.manpower += 1;
@@ -4207,9 +3792,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "revolution1905": {
-      // "The Russian player must either decrease their stability by 1 or
-      // discard a random card (they must decrease their stability if they
-      // cannot discard a card).  Draw an additional card."
+      // "The Russian player must either decrease their stability by 1 or discard a
+      // random card (if they cannot discard). Draw an additional card."
       drawCards(G, ctx, actor, 1);
       const hasCards = G.powers.RU.hand.length > 0;
       if (!hasCards) {
@@ -4232,9 +3816,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     }
     case "extremeMilitarism": {
       G.powers[actor].flags.reserveLimitBonus = 1;
-      // A110: "If the Great War does not occur you receive -1 VP for playing
-      // this event."  The charge is provisional: outbreakGreatWar refunds one
-      // VP per recorded play once the GW does occur.
+      // A110: "If the Great War does not occur you receive -1 VP for playing this
+      // event." Provisional: `outbreakGreatWar` refunds one VP per play.
       if (G.gw === null) {
         G.powers[actor].vp -= 1;
         const key = `extremeMilitarism_${actor}`;
@@ -4243,15 +3826,12 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "grantRightsOrCitizenship": {
-      // A95 Death of Franz Joseph is the prerequisite A112 Franz Ferdinand
-      // prints; the two cards share their effect text, so tag the state while
-      // A95 itself resolves.  A85 blocks the grant itself but not the record
-      // that Franz Joseph has died.
+      // A95 Death of Franz Joseph is the prerequisite A112 prints; tag the state
+      // while A95 resolves. A85 blocks the grant, not the record of the death.
       if (G.resolvingCard === "IE-A095") G.persistent.franzJosephDead = true;
       if (auCitizenshipBlocked(G)) return true;
-      // Printed OR: "grants full citizenship to a nationality that already has
-      // rights. OR … grants rights to a nationality."  Open the choice when
-      // both halves are legal; a single legal half resolves directly.
+      // Printed OR: full citizenship for a nationality with rights, or rights for
+      // a nationality. Both legal opens the choice; one resolves directly.
       const citizenshipCandidate = AU_NATIONALITIES.find(
         (nationality) => G.powers.AU.rights.includes(nationality) && !G.powers.AU.citizenship.includes(nationality),
       );
@@ -4276,9 +3856,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     case "germanGeneralStaff": {
       changeStability(G, "GE", 1, ctx);
       const retrievable = G.discard.filter((id) => ["response", "combat"].includes(cardById(id).type));
-      // Printed OR: take a response/combat card from the discard pile, or gain
-      // two elite corps.  With no eligible discard card only the EC option
-      // remains.
+      // Printed OR: take a response/combat card from the discard, or gain two ECs.
+      // With no eligible card only the EC option remains.
       if (retrievable.length === 0) {
         grantEliteCorps(G, actor);
         return true;
@@ -4298,17 +3877,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "sunNeverSets": {
-      // The +1 stability is the card's declared `stability` effect already
-      // applied by `resolveEffects`; repeating it here granted +2.
-      //
-      // The printed card is a choice between its two halves:
-      //   naval — build 1 squadron or dreadnought, then 2 CP on EF,
-      //           pacification and/or naval movement;
-      //   india — flip the Indian Stability marker, spend up to 2 CP on Indian
-      //           army steps or an EF in India/Bengal, and place/upgrade the
-      //           Indian Fort.
-      // The old handler resolved *both* halves at once (and always placed a
-      // London squadron), so the UK never got to choose.
+      // The +1 stability is the card's declared `stability` effect; the halves are
+      // the printed choice, so resolving both denied the UK its choice.
       const kinds = sunNeverSetsFleetKinds(G, "UK");
       const options: PendingOption[] = [];
       if (kinds.length > 0) {
@@ -4345,10 +3915,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "balanceOfPower": {
-      // Option B of the card: "Playable as an event to gain 1 stability.  Draw
-      // a card."  Option A (becoming the primary defender of a just-declared
-      // war) is the dedicated `moves.playBalanceOfPower` path; the flag below
-      // is the public record of either resolution.
+      // Option B: "Playable as an event to gain 1 stability. Draw a card." Option A
+      // (primary defender of a just-declared war) is `moves.playBalanceOfPower`.
       G.powers.UK.flags.balanceOfPower = true;
       changeStability(G, "UK", 1, ctx);
       drawCards(G, ctx, actor, 1);
@@ -4358,13 +3926,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // The +1 stability is the card's declared `stability` effect already
       // applied by `resolveEffects`; repeating it here granted +2.
       G.cpRemaining += 3;
-      // "…and 3 CP to spend.  Roll a die; if the result is less than or equal
-      // to the current turn gain 1 City of Light point.  Before rolling you may
-      // forgo X CP to apply a -X DRM to the die roll."  The CP arrive first and
-      // the printed pre-roll offer must be put to the seat: rolling straight
-      // away silently denied the DRM.  X is the card's own 3 CP (and never more
-      // than the wallet holds); a lower roll is the better result here, so the
-      // DRM is a real purchase.
+      // "…3 CP to spend. Roll: if the result is ≤ the current turn gain 1 City of
+      // Light point. Before rolling you may forgo X CP for -X DRM." X = ≤3.
       const spendable = Math.max(0, Math.min(3, G.cpRemaining));
       if (spendable === 0) {
         rollCityOfLight(G, ctx, 0);
@@ -4394,12 +3957,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "auxArmes": {
-      // Printed OR (the playbook calls the retrieval the card's "secondary
-      // ability"): the war half — 2 reserve army steps, then the CP-valued war
-      // declaration with its conquest clauses and win-stability bonus — or the
-      // retrieval half — French Intervention or Papal Influence from the
-      // discard pile, playable immediately.  With nothing retrievable only the
-      // war half remains.
+      // Printed OR (the playbook's "secondary ability"): war half — 2 reserve army
+      // steps then the CP-valued declaration — or retrieval of A046/A070 from the
+      // discard, playable immediately. Nothing retrievable leaves only the war half.
       const retrievable = ["IE-A046", "IE-A070"].filter((id) => G.discard.includes(id as CardId)) as CardId[];
       if (retrievable.length === 0) {
         applyAuxArmesWarHalf(G);
@@ -4420,12 +3980,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "habsburgDynasty": {
-      // "Choose an independent minor power in Europe.  Remove an opposing
-      // player's diplomacy marker, if present, and gain an alliance with that
-      // minor power."
-      // 12.8: "Each minor power can only be allied with one player", so a
-      // minor wearing another player's ally marker is out of reach — except a
-      // German minor, whose marker the card's Special may remove.
+      // "Choose an independent minor power in Europe. Remove an opposing player's
+      // diplomacy marker, and gain an alliance with it." 12.8: only one ally, so a
+      // minor wearing another ally marker is out of reach — except a German one.
       const candidates = Object.values(SPACES)
         .filter((s) => s.region === "europe"
           && s.minorHome !== undefined
@@ -4450,13 +4007,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       );
     }
     case "kaiserreich": {
-      // The printed card is a choice between its two options, both opening
-      // with "Gain 1 stability":
-      //   rights — grant rights to a nationality;
-      //   citizenship — attempt to grant citizenship to a nationality that
-      //   already has rights (roll 3+, +1 difficulty per nationality with
-      //   citizenship; before rolling you may forgo the stability increase for
-      //   a +2 DRM).  Playable after The Dual Monarchy has been played.
+      // Both options open with "Gain 1 stability": rights, or citizenship for a
+      // rights-holder (3+, +1 per citizen; may forgo stability for +2 DRM).
       const rightsCandidates = AU_NATIONALITIES.filter(
         (n) => auRightsDecision(G, n).allowed,
       );
@@ -4495,10 +4047,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "russoTurkishWars": {
-      // "Then declare war against the Ottomans using this card's CP value."
-      // The target and aim restrictions live in the card's declaration policy
-      // (`engine/rules.ts`): only OT, either liberation or conquest, and the
-      // 13.1.2 Balkan liberation exception / conquest penalty exemption.
+      // "Then declare war against the Ottomans using this card's CP value." Target
+      // and aim live in the card's declaration policy: only OT, liberation or
+      // conquest, with the 13.1.2 Balkan exception.
       const candidates = balkanAllianceCandidates(G);
       if (candidates.length > 1) {
         // The card prints no order, so the Russian player chooses which of
@@ -4526,15 +4077,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "godSaveTheTsar": {
-      // The printed card is a choice between its two halves, both opening with
-      // "Gain 1 stability":
-      //   builds — spend 4 CP on recruitment and construct fort actions, with
-      //            the printed "you can only gain 1 elite corps through this
-      //            event" cap riding on the grant wallet;
-      //   tsrr — attempt the Trans-Siberian Railroad: roll <= current turn.
-      // A093 Nicholas II keeps its own gate on the stability grant ("Russia's
-      // God Save the Tsar home card only grants a stability on a roll of 3 or
-      // more"), rolled once per play before the chosen half resolves.
+      // Both halves open with "Gain 1 stability": builds (4 CP, one EC cap) or tsrr
+      // (roll ≤ turn); A093 gates the stability grant (3+), rolled once.
       openDecision(G, ctx, decision(
         "eventChoice",
         "RU",
@@ -4550,15 +4094,11 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "modernization": {
-      // 12.13.1: "+1 stability" (the card's own printed first clause) and then
-      // the offer round.  The card's 3 CP are not banked up front: only when no
-      // player offers a card does the Ottoman seat "use their home card for 3 CP
-      // worth of actions instead".
+      // 12.13.1: "+1 stability" then the offer round. The 3 CP are not banked: only
+      // when nobody offers does OT "use their home card for 3 CP of actions".
       changeStability(G, "OT", 1, ctx);
-      // An industry slot that is already taken (A027 Foreign Investment parks a
-      // card there) cannot receive a second chit, and overwriting it would make
-      // the parked card vanish from every zone.  The offer round is skipped and
-      // the home card is spent for its printed 3 CP.
+      // A taken industry slot (A027 parks a card there) cannot take a chit; skip
+      // the offer round and spend the home card for its printed 3 CP.
       if (G.powers.OT.industryCard !== null) {
         G.cpRemaining += 3;
         log(G, "OT", "modernizationNoOffer", {cp: 3, reason: "industry-slot-full"});
@@ -4568,9 +4108,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     }
     case "jihadWar": {
       // "Declare war against a power that controls an OT home space or RU using
-      // this card's CP value … Do not increase the WTT or decrease your
-      // stability."  The target list and penalty exemption are the card's
-      // declaration policy.
+      // this card's CP… Do not increase the WTT or decrease stability."
       grantWarDeclarationEntitlement(
         G,
         "OT",
@@ -4579,12 +4117,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "bismarckWar": {
-      // "Gain 1 stability.  Declare a war of unification using this card's CP
-      // value."  The +1 stability is the card's declared `stability` effect
-      // already applied by `resolveEffects`; repeating it here granted +2.
-      // The declaration itself is an entitlement (errata 12.17: all the CP
-      // from a card go into the war), consumed by `moves.declareWar`.  It is
-      // the selected home card's own CP that funds the war.
+      // "Gain 1 stability. Declare a war of unification using this card's CP." The
+      // stability is the declared effect; the declaration is an errata 12.17 entitlement.
       const card = G.resolvingCard;
       grantWarDeclarationEntitlement(
         G,
@@ -4597,10 +4131,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "gwMinorPowerEntry": {
-      // "Choose an independent minor power and roll a die.  On a roll of 5 or
-      // more that power joins the GW on a side of your choice. … OR place a
-      // strict neutrality marker on a minor power; powers with a strict
-      // neutrality marker cannot join the GW."
+      // "Choose an independent minor power and roll; on 5+ it joins the GW on a
+      // side of your choice. OR place a strict neutrality marker (cannot join)."
       const minors = Object.values(SPACES)
         .filter((s) => s.minorHome && G.spaces[s.id].control === s.minorHome && !s.keyType)
         .map((s) => s.id);
@@ -4630,10 +4162,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "gwMajorPowerEntry": {
-      // The play itself is gated by `playGwCardMove` (GW #2 "cannot be played on
-      // GW turn 0" except for Italy inside the Outbreak Step).  Here only who
-      // can still join matters — the outbreak flag is spent by this very play.
-      // The play already checked GW #2's timing; here only who can join matters.
+      // `playGwCardMove` already checked GW #2's timing (not turn 0 except Italy's
+      // Outbreak Step); here only who can still join matters.
       const majors = majorEntryCandidates(G, actor, "resolve");
       if (majors.length === 0) {
         // "Remove from the game and draw another card if neither Italy nor
@@ -4694,9 +4224,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "gwSubmarines": {
-      // "Choose a player that is not currently blockaded and was not blockaded
-      // last turn, then roll a die."  The pre-roll modifier is a second
-      // decision (see `resolveCardChain`).
+      // "Choose a player not currently blockaded, nor blockaded last turn, then
+      // roll." The pre-roll modifier is a second decision (`resolveCardChain`).
       const blockedNow = G.gw?.blockaded ?? [];
       const blockedLast = G.gw?.blockadedLastTurn ?? [];
       const targets = POWERS.filter(
@@ -4814,11 +4343,9 @@ export const performEffect = (
       return true;
     }
     case "mpitChoice": {
-      // 12.7: the CP buy influence on the Major Power Influence Track, one
-      // marker per CP, and "players can move … MPIT markers belonging to other
-      // powers … in any direction".  The decision therefore offers a column and
-      // a track (two answers per marker served on one prompt), and it stays
-      // open until the printed amount is fully allocated.
+      // 12.7: CP buy influence, one marker per CP, and a player may move any
+      // power's MPIT markers in any direction. The decision offers column + track
+      // per marker and stays open until the printed amount is allocated.
       openDecision(G, ctx, decision(
         "mpitAllocation",
         actor,
@@ -4837,9 +4364,8 @@ export const performEffect = (
       return true;
     }
     case "allianceResolution": {
-      // Rule 8.6: a tied marker roll is the player's choice, so the action-
-      // phase event suspends on the shared 20.9 `allianceTie` pending instead
-      // of applying the deterministic default.
+      // Rule 8.6: a tied roll is the player's choice, so the action-phase event
+      // suspends on the shared 20.9 `allianceTie` pending, not the default.
       return beginAllianceResolutionEvent(G, ctx, actor, resume, effect.preventNeutral);
     }
     case "placeInfluence":
@@ -5008,9 +4534,8 @@ export const performEffect = (
           G.persistent[effect.flag] = effect.value;
         }
       } else if (duration === "war" && G.war) {
-        // War-duration flags live directly on `G.flags`; combat reads them
-        // there (e.g. A023/A024 write `warLandDrm`).  `"others"` war cards
-        // would target each other power instead.
+        // War-duration flags live on `G.flags`; combat reads them there (A023/A024
+        // write `warLandDrm`). `"others"` war cards target each power.
         if (scope === "others") {
           for (const power of flagRecipients(actor, scope)) G.powers[power].flags[effect.flag] = effect.value;
         } else {
@@ -5018,8 +4543,7 @@ export const performEffect = (
         }
       } else if (scope === "global") {
         // A85 Hungarian Obstinacy is a public Austria-wide restriction: every
-        // reader (`canGrantCitizenship`, `auRightsDecision`, the AU card
-        // handlers) reads the single `G.flags` slot, whichever power played it.
+        // reader reads the single `G.flags` slot, whichever power played it.
         G.flags[effect.flag] = effect.value;
       } else {
         for (const power of flagRecipients(actor, scope)) G.powers[power].flags[effect.flag] = effect.value;
@@ -5170,10 +4694,8 @@ const finishHabsburgDynasty = (G: ImperialElegyState, ctx: Ctx, space: SpaceId):
 };
 
 /**
- * H-AU-8 Kaiserreich: resolve the chosen half of the printed two-option card.
- * Both options open with "Gain 1 stability"; the citizenship attempt may forgo
- * it for a +2 DRM before the roll (3+, +1 difficulty per nationality that
- * already has citizenship — the shared 33.4.1 mechanic).
+ * H-AU-8 Kaiserreich: resolve the chosen half; citizenship may forgo the +1
+ * stability for a +2 DRM (3+, +1 per existing citizen — 33.4.1).
  */
 const resolveKaiserreich = (
   G: ImperialElegyState,
@@ -5236,10 +4758,8 @@ export const resolveCardDecision = (
   }
   const data: EffectContext = {...context, choice: optionId, targetSpace: optData.space as SpaceId | undefined, targetPower: optData.power as Power | undefined};
   if (special === "cityOfLightHome" && context.stage === "drm") {
-    // H-FR-5: the seat's pre-roll purchase.  `xN` spends N of the card's CP for
-    // a -N DRM; `x0` rolls plainly.  The CP belong to this impulse's wallet, so
-    // they are charged through the normal spend path rather than by decrementing
-    // the raw counter.
+    // H-FR-5: the pre-roll purchase. `xN` spends N CP for -N DRM; `x0` rolls
+    // plainly. CP are charged through the normal spend path, not the raw counter.
     const amount = optionId === "x0" ? 0 : Math.max(0, Number(optionId.slice(1)) || 0);
     // The DRM is only bought when the CP are actually paid; a short wallet rolls
     // plainly rather than granting the discount for free.
@@ -5250,9 +4770,8 @@ export const resolveCardDecision = (
     return;
   }
   if (special === "grantRightsOrCitizenship" && context.stage === "mode") {
-    // A95/A112's printed OR choice.  Each half targets its first eligible
-    // nationality: citizenship needs a rights-holder without citizenship,
-    // rights the next nationality without rights.
+    // A95/A112's printed OR: each half targets its first eligible nationality —
+    // citizenship a rights-holder, rights the next without rights.
     if (optionId === "citizenship") {
       const candidate = AU_NATIONALITIES.find(
         (nationality) => G.powers.AU.rights.includes(nationality) && !G.powers.AU.citizenship.includes(nationality),
@@ -5517,9 +5036,8 @@ export const resolveCardDecision = (
     }
   }
   if (special === "divideAndConquer") {
-    // A25 is resolved entirely from the option ids (`pacify:<space>`,
-    // `rebel:<space>`, `egypt`, then the EF choice), so the printed card no
-    // longer silently picks the first legal space or removes a rebel anywhere.
+    // A25 resolves entirely from option ids (`pacify:<space>`, `rebel:<space>`,
+    // `egypt`, then EF), so no space is silently picked.
     const stage = String(context.stage ?? "mode");
     const chosenSpace = (optData.space as SpaceId | undefined) ?? (context.space as SpaceId | undefined);
     if (stage === "ef" && chosenSpace !== undefined) {
@@ -5616,10 +5134,8 @@ export const resolveCardDecision = (
       // bonus value, so the placed marker is the printed default.
       applyPacification(G, space, SPACES[space]?.type === "navalBase" ? 2 : 0);
     } else if (special === "habsburgDynasty") {
-      // "Remove an opposing player's diplomacy marker, if present, and gain an
-      // alliance with that minor power.  Special: If you choose a German minor
-      // power (Bavaria, Saxony or Hanover) you may remove an opposing player's
-      // alliance marker from the chosen space."
+      // "Remove an opposing player's diplomacy marker… and gain an alliance.
+      // Special: a German minor may also lose an opposing ally marker."
       const foreignAlly = isPower(G.spaces[space].ally) && G.spaces[space].ally !== "AU"
         ? G.spaces[space].ally as Power
         : null;
@@ -5659,8 +5175,7 @@ export const resolveCardDecision = (
       // "Gain a dreadnought and place it in a friendly port space in Europe."
       placeUnit(G, actor, "dreadnought", space, 2);
       // "Special: if this is the first card you play this turn, gain an
-      // additional dreadnought."  `playCard` stamps `firstCardThisTurn` before
-      // the event resolves.
+      // additional dreadnought." `playCard` stamps `firstCardThisTurn` first.
       if (G.flags.firstCardThisTurn === true) {
         placeUnit(G, actor, "dreadnought", space, 2);
         log(G, actor, "dreadnoughtBonus", {space});
@@ -5670,8 +5185,7 @@ export const resolveCardDecision = (
       if (!rejectIndependentIndiaMarker(G, "FR", space, "influence")) {
         G.spaces[space].influence = "FR";
         // "France places an influence marker and an EF (or moves an EF) to an
-        // eligible uncontrolled space.  They then immediately make a
-        // pacification roll in the chosen space."
+        // eligible uncontrolled space, then immediately pacifies it."
         const canPlace = hasCounterFor(G, "FR", "expeditionary");
         const moving = Object.values(G.units).filter(
           (u) => u.kind === "expeditionary" && u.owner === "FR" && u.space !== null && u.space !== space,
@@ -5711,9 +5225,8 @@ export const resolveCardDecision = (
       G.spaces[space].rebellion = {minor: "Rebels", step: 0, rebels: []};
       const rebel = placeNonPlayerCounter(G, `REBEL:${nationalities[0]}`, "rebelArmy", space, 2);
       if (rebel) G.spaces[space].rebellion!.rebels.push(rebel.id);
-      // "The controlling player must either decrease stability by 1 or discard
-      // a random card."  The victim chooses; an empty hand resolves the choice
-      // at the answer step (the discard converts to the stability loss).
+      // "The controlling player must either decrease stability by 1 or discard a
+      // random card." The victim chooses; an empty hand resolves at the answer step.
       const controller = G.spaces[space].control as Power;
       if (isPower(controller)) {
         openDecision(G, ctx, decision(
@@ -5732,9 +5245,8 @@ export const resolveCardDecision = (
       }
     } else if (special === "mahdistWar") {
       placeNonPlayerCounter(G, "REBEL:Mahdi", "rebelArmy", space, 1);
-      // "Place the reduced Mahdist army and a pacification marker in the chosen
-      // space (if the space already contains a pacification marker reduce its
-      // value by 1 to a minimum of 0)."
+      // "Place the reduced Mahdist army and a pacification marker (if one exists,
+      // reduce its value by 1 to a minimum of 0)."
       if (hasPacificationMarker(G, space)) applyPacification(G, space, -1);
       else {
         G.spaces[space].pacification = 0;
@@ -5778,9 +5290,8 @@ export const resolveCardDecision = (
         drawCards(G, ctx, actor, 1);
       }
     } else if (special === "crackColonialTroops") {
-      // The elite colonial EF arrives alone (it is an expedition, not a corps
-      // attached to an army), so this placement carries 5.1.3's placement
-      // exemption until the game has moved on (SETUP_PLACEMENT_FLAG).
+      // The elite colonial EF arrives alone, so it carries 5.1.3's placement
+      // exemption (SETUP_PLACEMENT_FLAG) until the game has moved on.
       placeUnit(G, actor, "eliteColonialEf", space, 1, {elite: true, flags: {[SETUP_PLACEMENT_FLAG]: G.turn}});
     } else {
       const then = (context.then as Effect[] | undefined) ?? [];
@@ -5808,10 +5319,8 @@ export const resolveCardDecision = (
       if (card) {
         G.powers[target].industryCard = card;
         G.powers[target].autoIndustry = true;
-        // The event play already pushed this card into the discard pile (the
-        // slot was not filled yet when `playCard` finished).  A physical card
-        // lives in one zone, so take it back out of the discard/removed piles
-        // and out of every hand.
+        // The event play already pushed the card into the discard; a card lives in
+        // one zone, so pull it out of every pile and hand.
         for (const pile of [G.discard, G.removed, G.deck] as CardId[][]) {
           for (let index = pile.indexOf(card); index >= 0; index = pile.indexOf(card)) pile.splice(index, 1);
         }
@@ -5909,12 +5418,8 @@ export const resolveCardDecision = (
     return;
   }
   if (pending.kind === "mpitAllocation") {
-    // 12.7: "Players can move their own MPIT markers or MPIT markers belonging
-    // to other powers … Players are not limited to influencing a single power,
-    // likewise players can influence powers in any direction."  The card buys
-    // influence with CP (1 CP per marker), so A019's 4 points are allocated one
-    // marker at a time — same column, another column, any track — instead of
-    // being dumped into a single cell by one answer.
+    // 12.7: a player may move any power's MPIT markers in any direction. A019's
+    // 4 points are allocated one marker per answer (same or another column/track).
     const total = Math.max(1, Number(context.amount ?? 1));
     const [columnId, trackId] = optionId.split(":");
     const target = isPower(columnId) ? columnId : actor;
@@ -5943,9 +5448,8 @@ export const resolveCardDecision = (
   if (pending.kind === "goalChoice") {
     const p = G.powers[pending.power];
     if (context.mode === "return") {
-      // 2.4 / 20.11 / A22: "if a player has more than 3 NG cards, they choose
-      // one and return it to their NG deck."  The old handler removed the
-      // oldest automatically.
+      // 2.4 / 20.11 / A22: "if a player has more than 3 NG cards, they choose one
+      // and return it to their NG deck." The player chooses, not the oldest.
       if (p.goals.includes(optionId)) {
         p.goals = p.goals.filter((id) => id !== optionId);
         p.goalDeck.push(optionId);

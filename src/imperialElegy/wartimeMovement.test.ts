@@ -1,11 +1,10 @@
 /**
  * 15.2.4 March and 15.2.5 Rail Movement — the two printed wartime land actions.
- *
  * The live wartime move used to be the peacetime 12.15 redeployment (unlimited
- * distance over controlled/influenced land).  In a war the printed actions are
- * a one- or two-space march and a half-industry rail allowance, so these tests
- * pin the distance, the pass-through rule, the neutral/enemy-stop rule and the
- * rail budget through both the pure planner and the live `redeploy` move.
+ * distance over controlled/influenced land); in a war it is a one- or two-space
+ * march or a half-industry rail allowance. These tests pin the distance, the
+ * pass-through rule, the neutral/enemy-stop rule and the rail budget through both
+ * the pure planner and the live `redeploy` move.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -73,9 +72,7 @@ const war = (): {G: ImperialElegyState; army: string} => {
   return {G, army};
 };
 
-// ---------------------------------------------------------------------------
 // The pure planner
-// ---------------------------------------------------------------------------
 
 describe("15.2.4 march distance and pass-through", () => {
   test("one space is a march; two clear spaces are a march", () => {
@@ -123,9 +120,9 @@ describe("15.2.4 march distance and pass-through", () => {
 
   test("a march cannot pass through an enemy army or fort", () => {
     const {G, army} = war();
-    // Berlin → Westphalia has two printed two-space routes (through Hanover and
-    // through Saxony).  Put an enemy army in both: the printed pass-through
-    // exception only covers an enemy space with no enemy land unit.
+    // Berlin → Westphalia has two printed two-space routes (via Hanover and via
+    // Saxony). Put an enemy army in both: the pass-through exception only covers
+    // an enemy space with no enemy land unit.
     G.spaces.hanover.control = "FR";
     G.spaces.westphalia.control = "GE";
     G.spaces.saxony.control = "GE";
@@ -214,9 +211,7 @@ describe("15.2.5 rail movement", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // The live move
-// ---------------------------------------------------------------------------
 
 describe("the live wartime land move", () => {
   test("an adjacent controlled space is a march, and the CP is charged once", () => {

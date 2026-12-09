@@ -7,8 +7,7 @@
  *
  * The handler used to bank its 3 CP and roll in the same breath, so the "forgo
  * X CP" clause never reached the table.  These checks pin the decision, the CP
- * charge and the modified result.
- */
+ * charge and the modified result. */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
@@ -51,10 +50,8 @@ describe("H-FR-5 The City of Light", () => {
     playCard(G, makeCtx([], seat("FR"), 3), "IE-H-FR-5", "event");
     expect(G.pending?.kind).toBe("eventChoice");
     expect(G.pending?.power).toBe("FR");
-    // The card's own 3 CP are on the table, untouched until the seat answers.
     expect(G.cpRemaining).toBe(3);
     expect(G.pending?.options.map((entry) => entry.id)).toEqual(["x0", "x1", "x2", "x3"]);
-    // Nothing is rolled while the decision is open.
     expect(G.powers.FR.cityOfLight).toBe(2);
   });
 
@@ -85,7 +82,6 @@ describe("H-FR-5 The City of Light", () => {
     const G = begin(1);
     playCard(G, makeCtx([1], seat("FR"), 1), "IE-H-FR-5", "event");
     expect(resolvePending(G, makeCtx([1], seat("FR"), 1), "x1")).toBeUndefined();
-    // 3 CP were banked, 1 was forgone for the DRM.
     expect(G.cpRemaining).toBe(2);
   });
 
@@ -101,15 +97,13 @@ describe("H-FR-5 The City of Light", () => {
     const G = begin(4);
     playCard(G, makeCtx([4], seat("FR"), 4), "IE-H-FR-5", "event");
     const pending = G.pending!;
-    // The generic decline path picks the first option, which is the plain roll.
     expect(resolvePending(G, makeCtx([4], seat("FR"), 4), pending.options[0].id)).toBeUndefined();
     expect(G.cpRemaining).toBe(3);
     expect(G.powers.FR.cityOfLight).toBe(3);
   });
 
-  // The roll is also a public report now, so every seat can raise the same
-  // result dialog.  These pin the record the dialog reads, including the
-  // comparison the log line already stated ("T3: 6 -3 = 3 ≤ 3, gained").
+  // The roll is a public report every seat can show, including the comparison the
+  // log line states ("T3: 6 -3 = 3 ≤ 3, gained").
   test("the roll leaves a public report a result dialog can read", () => {
     const G = begin(3);
     playCard(G, makeCtx([6], seat("FR"), 3), "IE-H-FR-5", "event");
@@ -161,8 +155,7 @@ describe("H-FR-5 The City of Light", () => {
     expect(resolvePending(first, makeCtx([2], seat("FR"), 3), "x0")).toBeUndefined();
     const firstId = first.cityOfLightReport?.id;
 
-    // The same turn and die, but one extra log line first: the roll's id is
-    // built from `G.nextLogId`, so a second roll cannot collide with the first.
+    // The id is built from `G.nextLogId`, so a second roll cannot collide.
     const second = begin(3);
     second.log.push({id: second.nextLogId++, turn: 3, phase: "action", key: "cardPlayed", args: {}});
     playCard(second, makeCtx([2], seat("FR"), 3), "IE-H-FR-5", "event");

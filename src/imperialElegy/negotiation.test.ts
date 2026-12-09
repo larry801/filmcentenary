@@ -1,16 +1,9 @@
 /**
- * Rules 11.0 / 11.1 — the diplomacy negotiation table's rules engine.
- *
- * 11.1 is the only binding diplomacy clause and it is narrow: a **formal
- * agreement between both players** to exchange a **number** of randomly drawn
- * action cards, done at the **end of the diplomacy phase**, announced "in full
- * view of all players", and never naming a card ("Players cannot give other
- * players specific cards, all card draws must be random and home cards can never
- * be drawn from a player's hand").
- *
- * `negotiationSettlement.test.ts` covers the settlement itself; this suite pins
- * the table: what may be offered, who may answer, refusals, withdrawals and the
- * 11.1 counter-offer, plus 11.0's shown cards.
+ * 11.0 / 11.1: the diplomacy negotiation table's rules engine. 11.1 is narrow:
+ * a formal agreement to exchange a number of randomly drawn action cards, at the
+ * end of the diplomacy phase, announced openly, never naming a card. Settlement
+ * is `negotiationSettlement.test.ts`; this pins offers, answers, refusals,
+ * withdrawals, the counter-offer and 11.0's shown cards.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -93,8 +86,7 @@ describe("11.1 what may be offered", () => {
 
   test("a player view mirrors the take limit from the public hand count", () => {
     const G = diplomacy();
-    // Opponent hands are redacted to [] in a player view; the UI passes the
-    // public count so a private-hand seat can still be offered a legal take.
+    // Opponent hands are redacted to [] in a player view; the public count keeps a legal take offerable.
     G.powers.FR.hand = [];
     expect(dealProblem(G, "GE", "FR", 0, 1, {FR: 2})).toBeNull();
     expect(dealProblem(G, "GE", "FR", 0, 3, {FR: 2})).toBe("too-many-cards");
@@ -217,8 +209,7 @@ describe("11.1 counter-offer", () => {
   test("a counter turns the table around and retires the old offer", () => {
     const G = offered();
     const id = dealsOf(G).offers[0].id;
-    // FR now offers 1 card and asks for 2: the counts are the countering
-    // side's own, so the form needs no direction switch.
+    // FR now offers 1 card and asks for 2: the counts are the countering side's own.
     expect(counterDeal(G, makeCtx([], "FR"), id, 1, 2)).toBeUndefined();
     const offers = dealsOf(G).offers;
     expect(offers).toHaveLength(1);
@@ -269,7 +260,6 @@ describe("11.0 showing action cards", () => {
     const G = diplomacy();
     expect(showCard(G, makeCtx(), "IE-A019", null)).toBeUndefined();
     expect(dealsOf(G).shown).toEqual([{card: "IE-A019", from: "GE", to: null, turn: G.turn}]);
-    // Every seat and every spectator sees a public show.
     for (const power of POWERS) expect(shownCardsFor(G, power)).toContain("IE-A019");
     expect(shownCardsFor(G, null)).toContain("IE-A019");
     expect(G.log.find((entry) => entry.key === "cardShownPublic")?.args).toMatchObject({card: "IE-A019"});
@@ -387,7 +377,6 @@ describe("the table is created lazily", () => {
       shown: [],
       nextId: 2,
     });
-    // Idempotent: a second read does not renumber anything.
     expect(negotiationOf(G).nextId).toBe(2);
   });
 });

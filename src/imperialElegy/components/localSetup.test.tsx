@@ -1,10 +1,6 @@
 /**
- * The local entrance's saved setup, and the solo pages built on top of it.
- *
- * Solo play has its own match page (it does not reuse the hotseat shell), but
- * it still reads the same saved setup.  These tests pin that wiring: which
- * seats become bots, the "No GW" modifier's availability per scenario, and the
- * URL of the dedicated solo match page.
+ * The local entrance's saved setup and the solo pages built on it: which seats
+ * become bots, the "No GW" modifier per scenario, and the solo match page's URL.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -105,8 +101,7 @@ describe("solo seat setup", () => {
 describe("the hand-over to the solo match page", () => {
   test("the solo page has its own route and never opens the hotseat shell", () => {
     expect(soloMatchPath()).toBe("/localIE/solo/play");
-    // The hotseat shell still understands an explicit fresh stamp, but the
-    // dedicated solo page does not pass one.
+    // The hotseat shell still understands an explicit fresh stamp; the solo page never passes one.
     expect(loadFreshNonce("?fresh=1234")).toBe(1234);
     // A plain hotseat visit (or a junk stamp) is not a solo hand-over.
     expect(loadFreshNonce("")).toBe(0);
@@ -152,8 +147,7 @@ describe("reading the whole local setup", () => {
   test("a saved setup whose P1 is a bot opens on the first human seat", () => {
     localStorage.setItem(BOT_SEATS_KEY, JSON.stringify(["GE", "UK"]));
     expect(readLocalSetup("").tabIndex).toBe(POWERS.indexOf("FR"));
-    // The solo setup leaves exactly one human seat, so the hotseat shell opens
-    // on it even when it is the first printed power.
+    // The solo setup leaves exactly one human seat, so the hotseat shell opens on it.
     saveSoloSetup("GE", "campaign", false);
     expect(readLocalSetup("?fresh=7").tabIndex).toBe(POWERS.indexOf("GE"));
   });
@@ -192,25 +186,21 @@ describe("the solo page", () => {
     for (const power of POWERS) {
       expect(html).toContain(`data-testid="ie-solo-power-${power}"`);
     }
-    // Six power radios plus Rule 34.1's three difficulty levels; one of each
-    // group is selected (GE and Normal).
+    // Six power radios plus Rule 34.1's three difficulty levels; GE and Normal are selected.
     expect((html.match(/type="radio"/g) ?? []).length).toBe(POWERS.length + 3);
     expect((html.match(/checked=""/g) ?? []).length).toBe(2);
     for (const level of ["easy", "normal", "hard"]) {
       expect(html).toContain(`data-testid="ie-solo-difficulty-${level}"`);
     }
-    // The button that hands over to the match is present, and the summary names
-    // the five bot seats.
+    // The start button and a summary naming the five bot seats.
     expect(html).toContain('data-testid="ie-solo-start"');
     expect(html).toContain('data-testid="ie-solo-summary"');
     expect(html).toContain('data-testid="ie-solo-scenario"');
-    // Solo has its own match page; the setup page must not offer the hotseat
-    // entrance as an alternative way to start the same match.
+    // Solo has its own match page; the setup page must not offer the hotseat entrance.
     expect(html).not.toContain('data-testid="ie-solo-hotseat"');
     expect(html).not.toContain("/localIE?solo=1");
   });
 });
 
-// Imported last: the page imports `i18n`, which must be initialised the same
-// way the client does before rendering.
+// Imported last: the page imports `i18n`, which must be initialised before rendering.
 import LocalImperialElegySolo from "./solo";

@@ -1,19 +1,9 @@
 /**
- * Rule 8.1.2 and 8.4 — the alliance track's absolute prohibitions.
- *
- * 8.1.2: "Players in an alliance box: cannot declare war on members of their
- * alliance."  The War panel (`declarationDefenders`) and the engine
- * (`declareWar`) must agree; this suite pins both, including a two-power
- * declaration's second target.
- *
- * 8.4: "Only three player powers can ever be in an alliance."  The cap is
- * enforced by `engine/alliance.ts#shiftAlliance`; this suite pins the A92 Naval
- * Arms Race event shift, which used to write the chit directly and could seat a
- * fourth member.
- *
- * A92 is the printed event, not a synthetic helper: `playCard(..., "event")`
- * opens its target decision and `resolvePending` answers it, so the live card
- * path is what the test exercises.
+ * Rule 8.1.2 and 8.4 — the alliance track's absolute prohibitions: members
+ * cannot declare war on each other (pinned in both `declarationDefenders` and
+ * `declareWar`, including a two-power declaration's second target), and only
+ * three player powers may ever be in an alliance (`shiftAlliance`).  A92 used to
+ * write the chit directly and could seat a fourth; it runs live here.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -136,16 +126,14 @@ describe("8.1.2 — an alliance member is not a legal declaration target", () =>
 describe("8.4 — A92 Naval Arms Race respects the three-player maximum", () => {
   test("cannot shift a fourth player into a full alliance", () => {
     const G = impulse(fresh(), "GE");
-    // Triple Entente is full; GE and RU are neutral, and A92 needs a shared
-    // naval box (both touch the Baltic Sea).
+    // Entente full; GE and RU are neutral and share the Baltic naval box.
     putInAlliance(G, "UK", "teAligned");
     putInAlliance(G, "FR", "teAligned");
     putInAlliance(G, "AU", "teAligned");
     expect(allianceMembers(G, "te")).toHaveLength(3);
 
     G.powers.GE.hand.push("IE-A092");
-    // Roll 1 sends the actor toward the Triple Entente in the both-neutral
-    // branch; the cap must refuse that step.
+    // Roll 1 sends GE toward the Entente; the cap must refuse that step.
     expect(playCard(G, makeCtx([1], seat("GE")), "IE-A092", "event")).toBeUndefined();
     expect(G.pending?.kind).toBe("eventTargetPower");
     const target = G.pending!.options.find((entryOption) => entryOption.id === "RU");
@@ -154,7 +142,7 @@ describe("8.4 — A92 Naval Arms Race respects the three-player maximum", () => 
 
     expect(allianceMembers(G, "te")).toHaveLength(3);
     expect(G.powers.GE.alliance).toBe("neutral");
-    // The printed shift is applied to the direction that is not full.
+    // The shift falls back to the side that is not full.
     expect(G.powers.RU.alliance).not.toBe("teAligned");
   });
 
@@ -162,7 +150,6 @@ describe("8.4 — A92 Naval Arms Race respects the three-player maximum", () => 
     const G = impulse(fresh(), "GE");
     putInAlliance(G, "UK", "teAligned");
     putInAlliance(G, "FR", "teAligned");
-    // GE neutral, RU neutral: a roll of 1 puts GE into the open Entente.
     G.powers.GE.hand.push("IE-A092");
     expect(playCard(G, makeCtx([1], seat("GE")), "IE-A092", "event")).toBeUndefined();
     expect(resolvePending(G, makeCtx([1], seat("GE")), "RU")).toBeUndefined();

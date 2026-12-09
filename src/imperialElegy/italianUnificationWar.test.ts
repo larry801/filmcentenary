@@ -1,18 +1,10 @@
 /**
- * Rule 13.2.1 — Italian wars of unification (printed p. 29, errata p. 29).
- *
- * "Any player with a diplomacy or ally marker with either Sardinia-Piedmont or
- * the Kingdom of the Two Sicilies may declare a war for Italian unification.
- * First, the attacking player must declare which Italian state they will give
- * any conquered land to … then the attacking player gains an alliance with
- * that power if they do not already have one.  Players target up to two
- * adjacent spaces that contain Italian nationality.  … If the attacking player
- * wins the war they must choose the territorial cession treaty option.
- * Additionally, if the attacking player wins, roll for Italian unification."
- *
- * The same file pins the other half of errata 13.4.4: the player that aids the
- * Qing in a war of conquest gains a +1 card marker regardless of the outcome,
- * including when Qing already had a player ally (the 13.4 defender).
+ * Rule 13.2.1 — Italian wars of unification (printed p. 29, errata p. 29): a
+ * player with a diplomacy/ally marker with Sardinia-Piedmont or the Two Sicilies
+ * may declare, names the Italian state that takes conquered land and gains its
+ * alliance, targets up to two adjacent Italian-nationality spaces, must cede on
+ * a win and then rolls for unification. Also pins errata 13.4.4's Qing aid
+ * marker, paid even when Qing already had a player ally (13.4).
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -68,8 +60,7 @@ describe("13.2.1 Italian war of unification", () => {
   test("a diplomacy marker with Sardinia-Piedmont opens the declaration and grants the alliance", () => {
     const G = fresh();
     beginAction(G, "FR");
-    // Piedmont is S-P's home and still under its control; a diplomacy marker
-    // is enough (13.2.1 says "diplomacy or ally marker").
+    // 13.2.1 accepts "diplomacy or ally marker": the diplomacy marker alone is enough.
     G.spaces.piedmont.diplomacy = "FR";
 
     expect(
@@ -174,8 +165,7 @@ describe("13.4.4 errata: the aider of Qing China", () => {
   test("an existing player ally who joins the war gains the +1 card marker", () => {
     const G = fresh();
     beginAction(G, "GE");
-    // Qing already has a player ally: 13.4 turns the declaration into a war on
-    // the UK, and the UK's 13.4.1 answer is to fight for Qing.
+    // Qing has a player ally: 13.4 makes the war on the UK, whose 13.4.1 answer is to fight.
     G.spaces.shanghai.ally = "UK";
     const before = G.powers.UK.cardMarkers;
     expect(

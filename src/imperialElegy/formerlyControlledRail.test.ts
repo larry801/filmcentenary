@@ -1,15 +1,8 @@
 /**
- * 30.1 formerly controlled space — march and rail after an elimination.
- *
- * "After a player is eliminated, other players may freely march through their
- * territory, but all spaces formally controlled by the eliminated power must be
- * occupied (including by that power's former allies) before players may rail
- * through them."
- *
- * Occupation follows 15.3: the last player solely in a space occupies it, so a
- * free march records the occupation marker and opens the rail line for that
- * side; an unoccupied (or enemy-occupied) former territory stays closed to
- * rail and cannot be marched into while an enemy holds it.
+ * 30.1 formerly controlled space: after an elimination others may march freely
+ * through the territory, but each such space must be occupied (including by the
+ * eliminated power's former allies) before rail may pass.  Occupation follows
+ * 15.3, so a free march records the marker and opens the line.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState} from "./types";
@@ -33,10 +26,10 @@ const makeCtx = (dieValue = 3): Ctx =>
   }) as unknown as Ctx;
 
 /**
- * FR is the active maneuver power.  GE has been eliminated, so its formally
- * controlled spaces (berlin, westphalia, silesia, pomerania, prussia) remain on
- * the map as its former territory.  Hanover is FR-controlled so there is a
- * friendly rail destination beyond Westphalia.
+ * FR is the active maneuver power.  GE was eliminated, so its formally
+ * controlled spaces (berlin, westphalia, silesia, pomerania, prussia) remain as
+ * its former territory.  Hanover is FR-controlled, so a friendly rail
+ * destination exists beyond Westphalia.
  */
 const formerTerritoryState = (): ImperialElegyState => {
   const G = setupImperialElegy(makeCtx());
@@ -86,7 +79,6 @@ describe("30.1 formerly controlled space detection", () => {
     expect(isFormerlyControlledSpace(G, "westphalia")).toBe(true);
     expect(isFormerlyControlledSpace(G, "alsace-lorraine")).toBe(false);
     expect(isFormerlyControlledSpace(G, "hanover")).toBe(false);
-    // Neutral control (an unoccupied minor) is not former territory.
     expect(isFormerlyControlledSpace(G, "saxony")).toBe(false);
   });
 });
@@ -102,8 +94,7 @@ describe("30.1 free march through former territory", () => {
     expect(march.ok).toBe(true);
     if (!march.ok) throw new Error(march.message);
     expect(G.units[unit].space).toBe("westphalia");
-    // 15.3: the mover now solely occupies the space, so it is friendly and may
-    // be railed through (30.1).
+    // 15.3: the mover solely occupies the space, so rail may pass (30.1).
     expect(G.spaces.westphalia.occupiedBy).toBe("FR");
     expect(friendlySpace(G, "westphalia", "FR")).toBe(true);
     const entry = G.log.find((item) => item.key === "gwFreeMarch");
@@ -179,8 +170,7 @@ describe("30.1 rail through former territory needs occupation", () => {
   test("occupation by a former ally of the eliminated power also opens the rail line", () => {
     const G = formerTerritoryState();
     const unit = frArmy(G, "alsace-lorraine");
-    // UK (FR's ally) occupies the former GE space; friendlySpace() alone does
-    // not treat an ally's occupation marker as friendly, 30.1 does.
+    // friendlySpace() ignores an ally's marker; 30.1 accepts it.
     G.spaces.westphalia.occupiedBy = "UK";
     expect(friendlySpace(G, "westphalia", "FR")).toBe(false);
 
@@ -220,8 +210,7 @@ describe("30.1 rail through former territory needs occupation", () => {
 
     const rail = performGwManeuver(G, makeCtx(), {kind: "rail", power: "FR", unitId: unit, to: "hanover"});
 
-    // The space itself is not occupied by an occupation marker, but the army
-    // standing in it occupies it (15.3), so the rail move is legal.
+    // No marker, but the army standing there occupies it (15.3), so rail is legal.
     expect(rail.ok).toBe(true);
     if (!rail.ok) throw new Error(rail.message);
     expect(G.units[unit].space).toBe("hanover");

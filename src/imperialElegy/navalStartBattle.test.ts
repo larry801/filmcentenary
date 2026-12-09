@@ -1,14 +1,8 @@
 /**
- * 15.1 Special Naval Actions:
- *
- *   "At the start of the maneuver step, if opposing units occupy a naval box a
- *   naval battle is immediately fought (players are still allowed to attempt
- *   to avoid battle)."
- *
- * The rule is a start-of-step sweep, not an action: nobody spends CP, the
- * higher-initiative side is the attacker, and the defender still gets 19.2's
- * avoidance attempt.  Contested boxes resolve one at a time so decisions never
- * stack.
+ * 15.1 Special Naval Actions: opposing units in a naval box fight a battle
+ * immediately at the start of the maneuver step, though the defender may still
+ * attempt 19.2 avoidance.  It is a sweep, not an action: no CP is spent, the
+ * higher-initiative side attacks, and contested boxes resolve one at a time.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -107,7 +101,6 @@ describe("15.1 start-of-maneuver naval battles", () => {
     placeUnit(G, "FR", "squadron", "baltic-sea", 2);
     expect(navalStartContacts(G, ["GE", "FR", "RU"])).toEqual([]);
 
-    // A lone fleet is not a contact either.
     removeUnit(G, navalUnitsIn(G, "baltic-sea").find((unit) => unit.owner === "FR")!.id);
     expect(navalStartContacts(G, ["GE", "FR", "RU"])).toEqual([]);
   });
@@ -162,8 +155,6 @@ describe("15.1 start-of-maneuver naval battles", () => {
     expect(G.pending?.power).toBe("FR");
     expect(G.flags.navalStartQueue).toBe("western-mediterranean:GE:RU");
 
-    // Fight the Baltic battle; the battle auto-resolves without combat cards and
-    // the queue moves straight on to the second box.
     expect(resolvePending(G, makeCtx([], seat("FR")), "fight")).toBeUndefined();
     expect(G.pending?.kind).toBe("navalAvoid");
     expect(G.pending?.power).toBe("RU");
@@ -171,8 +162,7 @@ describe("15.1 start-of-maneuver naval battles", () => {
   });
 
   test("a limited war's maneuver start fights the same immediate battle", () => {
-    // The campaign setup puts GE and FR squadrons in the Baltic-adjacent ports;
-    // move one of each into the box so the war opens with a contact.
+    // Move a GE and FR squadron into the box so the war opens with a contact.
     const G = planning();
     G.gw = null;
     G.phase = "action";
@@ -203,7 +193,6 @@ describe("15.1 start-of-maneuver naval battles", () => {
     expect(beginNavalStartBattles(G, makeCtx(), ["GE", "FR", "RU"])).toBe("baltic-sea");
     expect(G.pending?.kind).toBe("navalAvoid");
 
-    // The second contact's fleets no longer share the box when its turn comes.
     removeUnit(G, ru.id);
     expect(resolvePending(G, makeCtx([], seat("FR")), "fight")).toBeUndefined();
     expect(G.pending).toBeNull();

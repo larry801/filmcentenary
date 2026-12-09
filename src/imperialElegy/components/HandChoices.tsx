@@ -10,13 +10,9 @@ import {CardChoice} from "./CardChoice";
 /**
  * Card choices the rules require right now: the diplomacy home card, the
  * end-phase National Goal pick, the prep-phase stability discard and the
- * diplomacy card transfer.  They live in the pinned decision dock (see
- * `board.tsx`) instead of the hand panel, because a tall map or a long hand
- * would otherwise push them below the fold.
- *
- * The home card and the Goal pick render printed faces, because the player
- * really does choose a specific card.  The prep discard and the diplomacy gift
- * are draws, not picks: they only name *whether* to act, never the card.
+ * diplomacy card transfer, rendered in the pinned decision dock (`board.tsx`).
+ * The home card and Goal pick show printed faces; the prep discard and the
+ * diplomacy gift are draws, not picks, so they only name *whether* to act.
  */
 export interface HandChoicesProps {
   viewer: Power | null;
@@ -26,9 +22,9 @@ export interface HandChoicesProps {
   phase: string;
   canPhaseAct: boolean;
   /**
-   * 9.1: the negotiation segment comes first, so the home-card faces are not
-   * offered until the whole table has finished negotiating.  Optional/defaults
-   * to true so a direct caller that only renders one choice keeps working.
+   * 9.1: the negotiation segment comes first, so home-card faces are not
+   * offered until the table has finished negotiating.  Optional/defaults to
+   * true so a direct caller rendering one choice keeps working.
    */
   homeReady?: boolean;
   hand: string[];
@@ -47,8 +43,8 @@ export interface HandChoiceAvailability {
 
 /**
  * Split the card choices into mandatory and optional.  The distinction matters
- * for the dock: a required choice is a blocker, while an optional one must not
- * read as "you cannot continue until you pick".
+ * for the dock: a required choice blocks it, an optional one must not read as
+ * "you cannot continue until you pick".
  */
 export const handChoiceAvailability = ({
   phase, canPhaseAct, me, ngChoices, viewer, hand, homeReady = true,
@@ -56,8 +52,7 @@ export const handChoiceAvailability = ({
   if (viewer === null || me === null) return {required: false, optional: false};
   const home = homeReady && phase === "diplomacy" && me.homeCards.length > 0 && me.selectedHomeCard === null;
   const goals = phase === "end" && ngChoices.length > 0;
-  // The discard needs a legal card in hand; otherwise the dock would announce a
-  // choice with an empty body.
+  // The discard needs a legal card in hand, otherwise the dock announces an empty choice.
   const discard = phase === "prep" && canPhaseAct && !me.flags.prepStability &&
     hand.some((id) => isDiscardableForStability(id));
   // 10.4's separate UK action: discard a random card to flip India stable.
@@ -84,9 +79,7 @@ export const HandChoices = (props: HandChoicesProps) => {
   } = props;
   if (viewer === null || me === null) return null;
 
-  // Once the card is chosen the faces stay (they mark the selection) but the
-  // dock no longer treats the step as an open required choice.  9.1 hides them
-  // entirely while the table is still negotiating.
+  // Once chosen the faces stay as the selection marker, but the dock no longer treats the step as open; 9.1 hides them entirely while negotiating.
   const showHome = homeReady && phase === "diplomacy" && me.homeCards.length > 0;
   const showGoals = phase === "end" && ngChoices.length > 0;
   const showDiscard = phase === "prep" && canPhaseAct && !me.flags.prepStability &&
@@ -96,8 +89,7 @@ export const HandChoices = (props: HandChoicesProps) => {
   if (!showHome && !showGoals && !showDiscard && !showIndia) return null;
 
   const chooseLabel = bi(locale, "Choose", "选择");
-  // Only the prep discard may be skipped; the home card and the National Goal
-  // are mandatory, so their sections carry no "optional" wording.
+  // Only the prep discard may be skipped; the home card and the National Goal are mandatory, so their sections carry no "optional" wording.
   const optionalTag = bi(locale, "Optional", "可选");
 
   return (
@@ -165,7 +157,7 @@ export const HandChoices = (props: HandChoicesProps) => {
           </div>
           <div className="ie-choice-grid">
             {/* The card is drawn at random, so there is one button and no card
-                faces here: choosing the card would contradict the rule. */}
+                faces: choosing the card would contradict the rule. */}
             <button
               className="ie-btn"
               data-testid="ie-discard-random"

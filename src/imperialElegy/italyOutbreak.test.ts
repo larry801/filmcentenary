@@ -1,16 +1,11 @@
 /**
- * Rule 25.3 — Italy in the Great War (Outbreak Step), plus its interaction with
- * GW #2 Major Power Entry and the 26.3 Italy impulse slot.
+ * Rule 25.3 — Italy in the Great War (Outbreak Step), plus GW #2 Major Power
+ * Entry and the 26.3 Italy impulse slot.
  *
- * Covered here:
- *  - a unified Italy's Alliance Track chit (`gw.italyAlliance`);
- *  - neutral box: Italy stays out; aligned box: 4+ joins, 3 or less withdraws;
- *    committed box: automatic join; blamed incident: automatic join;
- *  - an un-unified Italy is untouched by 25.3;
- *  - Italy enters under its own flag (independent) through the printed 22.4
- *    redeployment (Rome + two frontier armies) and its own impulse slot;
- *  - GW #2 reopens a turn-0 Italy option, and its "4–6 shifts" threshold;
- *  - 25.4: Italy entering at 0 stability gains 1.
+ * Neutral Italy stays out; aligned 4+ joins and 3 or less withdraws; committed
+ * and blamed-incident join automatically; an un-unified Italy is untouched.
+ * Italy enters under its own flag through 22.4's redeployment and its own
+ * impulse slot; 25.4 grants 1 stability at 0.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -76,7 +71,7 @@ const gwState = (overrides: Partial<GreatWarState> = {}): GreatWarState => ({
   ...overrides,
 });
 
-/** A fresh campaign with GE in the TA committed box and FR in the TE committed box. */
+/** A fresh campaign; `setAlliances` picks the alliance boxes. */
 const fresh = (): ImperialElegyState => setupImperialElegy(makeCtx());
 
 const setAlliances = (G: ImperialElegyState, boxes: Partial<Record<Power, AllianceBox>>): void => {
@@ -91,7 +86,7 @@ const barriersDefault = (power: Power, box: AllianceBox | undefined): AllianceBo
 /**
  * Unify Italy and choose its Alliance Track box.  The chit lives on `persistent`
  * in a real campaign (unification happens long before the war); `G.gw` is only
- * created by the outbreak, so it is the fallback slot for a later war state.
+ * the fallback slot for a later war state.
  */
 const unifiedItaly = (G: ImperialElegyState, box: AllianceBox = "neutral"): void => {
   G.persistent.italyUnified = true;
@@ -135,7 +130,6 @@ describe("25.3 Italy's Alliance Track chit", () => {
     expect(shiftItalyToward(G, "te")).toBe("teAligned");
     expect(shiftItalyToward(G, "te")).toBe("teCommitted");
     expect(shiftItalyToward(G, "te")).toBe("teCommitted");
-    // and back towards its own neutral box
     expect(shiftItalyToward(G, "ta")).toBe("teAligned");
     expect(shiftItalyToward(G, "ta")).toBe("neutral");
     expect(shiftItalyToward(G, "ta")).toBe("taAligned");
@@ -168,7 +162,6 @@ describe("25.3 the Outbreak Step", () => {
     const G = fresh();
     setAlliances(G, {});
     unifiedItaly(G, "taAligned");
-    // Incident A015 (Shifting Alliances) is not blamed on Italy, so the die stands.
     outbreakGreatWar(G, makeCtx([3]), "GE", "IE-A015");
     expect(G.gw!.italyIn).toBe(false);
     expect(G.gw!.italyAlliance).toBe("neutral");
@@ -199,12 +192,10 @@ describe("25.3 the Outbreak Step", () => {
     const G = fresh();
     setAlliances(G, {});
     unifiedItaly(G, "neutral");
-    // The final index of the [functions, die, functions] replace passes the die
-    // value straight through, so the first makeCtx([4]) only feeds setup.
+    // The replace passes the die straight through; this ctx only feeds setup.
     const dieValue = (value: number): Ctx =>
       ({...makeCtx([4]), random: {Die: () => value}} as unknown as Ctx);
-    // Assassination! is one of the Crisis Table's "Blame" rows; the power that
-    // played the incident takes Italy into its own alliance.
+    // Assassination! is a "Blame" row: the incident's player takes Italy.
     outbreakGreatWar(G, dieValue(4), "GE", "IE-A017");
     expect(G.gw!.italyIn).toBe(true);
     expect(G.flags.italySide).toBe("ta");
@@ -225,7 +216,7 @@ describe("25.3 the Outbreak Step", () => {
     setAlliances(G, {});
     G.persistent.italyUnified = false;
     G.gw = gwState({italyAlliance: "teCommitted", turn: 0});
-    // `outbreakGreatWar` rebuilds the GW state; keep the chit by pre-setting it.
+    // `outbreakGreatWar` rebuilds the GW state.
     G.gw = null;
     outbreakGreatWar(G, makeCtx([6]), "GE", "IE-A017");
     expect(G.gw!.italyIn).toBe(false);
@@ -245,14 +236,10 @@ describe("25.3 a joined Italy takes the field", () => {
     expect(landUnitsIn(G, "piedmont").some((u) => u.owner === "IT")).toBe(true);
     expect(G.spaces.piedmont.control).toBe("IT");
     expect(G.spaces.piedmont.diplomacy).toBeNull();
-    // The minor state's army gives way to Italy's.
     expect(landUnitsIn(G, "piedmont").some((u) => u.owner === "Sardinia-Piedmont")).toBe(false);
-    // Lombardy stays an AU home key and is untouched.
     expect(G.spaces.lombardy.control).toBe("AU");
     expect(landUnitsIn(G, "lombardy").some((u) => u.owner === "IT")).toBe(false);
-    // 22.4: three standing armies (Rome plus the two frontier spaces) and
-    // 22.2's single squadron in Naples.  The old fixed four-army seeding is
-    // gone; a fourth army counter only exists if 22.3.1 grants it.
+    // 22.4: three armies (Rome + two frontier) and 22.2's squadron in Naples.
     expect(italianArmies).toHaveLength(3);
     expect(landUnitsIn(G, "rome").some((u) => u.owner === "IT")).toBe(true);
     expect(Object.values(G.units).filter((u) => u.owner === "IT" && u.space === null)).toHaveLength(0);
@@ -265,7 +252,6 @@ describe("25.3 a joined Italy takes the field", () => {
     unifiedItaly(G, "taCommitted");
     outbreakGreatWar(G, makeCtx([1]), "GE", "IE-A017");
     const before = Object.values(G.units).filter((u) => u.owner === "IT").length;
-    // A second entry attempt is refused, so nothing is placed twice.
     expect(enterGwAlly(G, makeCtx(), "IT", "ta", {independent: true}).ok).toBe(false);
     expect(Object.values(G.units).filter((u) => u.owner === "IT").length).toBe(before);
   });
@@ -277,7 +263,6 @@ describe("25.3 a joined Italy takes the field", () => {
     outbreakGreatWar(G, makeCtx([1]), "GE", "IE-A017");
     expect(G.gw!.order[G.gw!.order.length - 1]).toBe("IT");
     expect(allyImpulseController(G, "IT")).toBe(G.gw!.ta[0]);
-    // An independent Italy is commanded by itself, not by a player.
     expect(italyCommander(G)).toBe("IT");
   });
 
@@ -318,7 +303,6 @@ describe("25.3 with GW #2 Major Power Entry", () => {
     outbreakGreatWar(G, makeCtx([4, 3]), "GE", "IE-A015");
     expect(G.gw!.italyIn).toBe(false);
     expect(G.gw!.turn).toBe(0);
-    // GW #2 is on the table during the Outbreak Step for Italy specifically.
     expect(majorEntryOptions(G, G.gw!.ta[0])).toEqual(["IT"]);
     // Without the turn-0 exception the US cannot be chosen on GW turn 0.
     G.persistent.italyUnified = false;
@@ -329,7 +313,6 @@ describe("25.3 with GW #2 Major Power Entry", () => {
     const G = fresh();
     setAlliances(G, {});
     unifiedItaly(G, "neutral");
-    // Shifting Alliances does not blame Italy, so 25.3 leaves it out.
     outbreakGreatWar(G, makeCtx([4, 3]), "GE", "IE-A015");
     const ta = G.gw!.ta[0];
     G.powers[ta].gwCard = "IE-GW-02";
@@ -343,8 +326,7 @@ describe("25.3 with GW #2 Major Power Entry", () => {
     expect(G.gw!.italyAlliance).toBe("taAligned");
     expect(G.gw!.italyIn).toBe(false);
 
-    // The Outbreak Step takes one GW #2: a second copy is refused (the card
-    // exists once in a deck), so Italy has to wait for the next GW turn.
+    // Only one GW #2 exists, so a second copy waits for the next GW turn.
     G.powers[ta].gwCard = "IE-GW-02";
     expect(playGwCardMove(G, makeCtx([4], seat(ta)), "event")).toBe(INVALID_MOVE);
     G.gw!.turn = 1;
@@ -352,8 +334,7 @@ describe("25.3 with GW #2 Major Power Entry", () => {
     expect(resolvePending(G, makeCtx([4], seat(ta)), "IT")).toBeUndefined();
     expect(G.gw!.italyIn).toBe(true);
     expect(G.flags.italySide).toBe("ta");
-    // From the aligned box a 4+ promotes Italy to the committed box, and
-    // GW #2 puts it under the player's control, not its own flag.
+    // A 4+ promotes Italy to committed under the player's, not its own, control.
     expect(G.gw!.italyAlliance).toBe("taCommitted");
     expect(isIndependentItaly(G)).toBe(false);
     expect(G.gw!.order).toContain("IT");
@@ -391,7 +372,6 @@ describe("an entered Italy acts on its own impulse", () => {
     setAlliances(G, {});
     unifiedItaly(G, "taCommitted");
     outbreakGreatWar(G, makeCtx([1]), "GE", "IE-A017");
-    // Trim the order to GE + Italy so the pass below reaches Italy's slot.
     G.gw!.order = [G.gw!.ta[0], "IT"];
     G.gw!.belligerents = [G.gw!.ta[0]];
     G.phase = "gwManeuver";
@@ -427,14 +407,12 @@ describe("the map knows the Italian home keys", () => {
     setAlliances(G, {});
     unifiedItaly(G, "taCommitted");
     outbreakGreatWar(G, makeCtx([1]), "GE", "IE-A015");
-    // 25.3 hands Piedmont to Italy itself, so no player owns it: 30.0's capture
-    // path finds no controlling player and Italy's 32.2 track starts intact.
+    // 25.3 gives Piedmont to Italy itself: no player owns it (30.0, 32.2).
     expect(G.spaces.piedmont.control).toBe("IT");
     const ta = G.gw!.ta[0];
     expect(keyHolder(G, "piedmont")).toBeNull();
     expect(applyGwKeyCapture(G, "piedmont", null, ta)).toEqual({loser: 0, captor: 0});
     expect(G.gw!.italyStability).toBe(3);
-    // Italy's soldiers answer to the Kingdom, and its home keys are its own.
     expect(italyCommander(G)).toBe("IT");
     expect(italianHomeKeys()).toContain("piedmont");
   });

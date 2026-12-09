@@ -44,9 +44,7 @@ const clearNaval = (G: ImperialElegyState, space: string): void => {
   for (const unit of [...navalUnitsIn(G, space)]) removeUnit(G, unit.id);
 };
 
-// ---------------------------------------------------------------------------
-// 5.5.1 / 5.5.2 / 5.5.4 stacking limits
-// ---------------------------------------------------------------------------
+// --- 5.5.1 / 5.5.2 / 5.5.4 stacking limits --------------------------------
 
 describe("stacking limits", () => {
   test("3 on the main map (including North Africa), 2 on submaps, 2 for every Ottoman home space", () => {
@@ -95,9 +93,7 @@ describe("stacking limits", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 5.5.3 overstacking losses at the start of the owning player's impulse
-// ---------------------------------------------------------------------------
+// --- 5.5.3 overstacking losses at the start of the owning player's impulse --
 
 describe("5.5.3 overstacking losses", () => {
   test("the stack loses one step total, and the owning player chooses the unit", () => {
@@ -121,7 +117,7 @@ describe("5.5.3 overstacking losses", () => {
   test("only the owning player's units are candidates; other players lose their own step on their impulse", () => {
     const G = fresh();
     // A port overstack with two owners: naval units are never displaced by the
-    // peacetime broken-LoC rule, so the stack persists across impulses.
+    // peacetime broken-LoC rule, so the stack persists.
     clearNaval(G, "london");
     const ge = [0, 1, 2].map(() => placeUnit(G, "GE", "squadron", "london", 2).id);
     const fr = [placeUnit(G, "FR", "squadron", "london", 2).id, placeUnit(G, "FR", "squadron", "london", 2).id];
@@ -171,7 +167,6 @@ describe("5.5.3 overstacking losses", () => {
     expect(G.pending?.power).toBe("UK");
     resolvePending(G, makeCtx([], "1"), uk[2]);
     expect(G.units[uk[2]].steps).toBe(1);
-    // No double fire when the impulse-start helper is called again.
     const before = uk.map((id) => G.units[id].steps);
     beginImpulseUpkeep(G, makeCtx([], "1"), "UK");
     expect(uk.map((id) => G.units[id].steps)).toEqual(before);
@@ -187,8 +182,7 @@ describe("5.5.3 overstacking losses", () => {
     clearLand(G, "berlin");
     [0, 1, 2, 3].forEach(() => placeUnit(G, "GE", "army", "berlin", 2));
     expect(endDiplomacy(G, makeCtx([], "0"))).toBeUndefined();
-    // 33.4 Metternich's Legacy resolves at the end of diplomacy, before the
-    // action phase opens; answer the AU choice so the 5.5.3 upkeep runs.
+    // 33.4 Metternich's Legacy resolves at the end of diplomacy, before the action phase.
     while (G.pending?.kind === "metternich") {
       const option = G.pending.options[0];
       expect(resolvePending(G, makeCtx([], "3"), option.id)).toBeUndefined();

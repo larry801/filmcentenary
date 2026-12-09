@@ -1,12 +1,7 @@
 /**
- * Regressions for the log a live player reported after turn 1:
- *
- *   - the Berlin EC was used as the first step loss (5.3.1/18.6.2 say ECs have
- *     no steps and cannot take losses);
- *   - the EC then "automatically" died after its bonus, although Machine Guns
- *     (A080) and Hydraulic Recoil (A091) were not in the deck yet;
- *   - neutral Hanover was attacked during a war with Bavaria without a
- *     declaration (12.16/13.4).
+ * Regressions from a live turn-1 log: an EC taken as a first step loss (5.3.1/
+ * 18.6.2), the EC dying after its bonus before A080/A091 existed, and neutral
+ * Hanover attacked without a declaration (12.16/13.4).
  */
 import type {Ctx} from "boardgame.io";
 import {setupImperialElegy} from "./engine/setup";
@@ -173,14 +168,12 @@ describe("5.3.1 / A080 / A091 — EC bonus only self-destructs after the addendu
   });
 
   test("the destruction is logged against the committed unit's owner", () => {
-    // A defender's EC is destroyed on FR's behalf, not the attacker's.
     const G = fresh();
     G.phase = "wartime";
     G.war = warState("GE", "FR") as never;
     G.persistent.machineGuns = true;
     for (const unit of [...landUnitsIn(G, "berlin"), ...landUnitsIn(G, "saxony")]) removeUnit(G, unit.id);
-    // A defeated defender retreats (18.7); give FR a friendly Hanover so the
-    // committed EC survives the retreat step and reaches the printed clause.
+    // A defeated defender retreats (18.7); give FR a friendly Hanover so the EC survives to the clause.
     for (const unit of landUnitsIn(G, "hanover")) removeUnit(G, unit.id);
     G.spaces.hanover.control = "FR";
     G.spaces.hanover.ally = null;

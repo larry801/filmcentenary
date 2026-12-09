@@ -1,13 +1,11 @@
 /**
  * The prep discard for +1 stability is a "draw one card at random" move, not a
- * "pick a card" move.  It used to accept a specific card from the client, which
- * turns a random draw into a free choice: a player could dump the worst card
- * and keep the good one.  The move now resolves the card from `ctx.random`, so
- * its arguments cannot name a card at all.
+ * "pick a card" move: it used to accept a card from the client, so a player could
+ * dump the worst card and keep the good one.  It now resolves the card from
+ * `ctx.random`, so its arguments cannot name a card at all.
  *
- * The diplomacy card transfer (11.1) is the same kind of draw but a **formal
- * agreement**, so it no longer lives here as a one-way gift: `negotiation.test.ts`
- * covers the offered counts, the confirmation and the end-of-phase settlement.
+ * The diplomacy transfer (11.1) is a **formal agreement** covered by
+ * `negotiation.test.ts`, not a one-way gift.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -20,8 +18,8 @@ import {discardForStability} from "./moves";
 const seat = (power: Power): string => String(POWERS.indexOf(power));
 
 /**
- * `Die(sides)` is 1-based, so a face of `n` selects index `n - 1`.  `faced`
- * repeats its last value once the list runs out.
+ * `Die(sides)` is 1-based, so a face of `n` selects index `n - 1`; the list's last
+ * value repeats once it runs out.
  */
 const makeCtx = (faces: number[] = [], power: Power = "GE"): Ctx => {
   let index = 0;

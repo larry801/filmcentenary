@@ -1,14 +1,9 @@
 /**
- * The printed Flashpoint Summary, as data.
- *
- * The map chart (`public/imperial-elegy/charts/map-flashpoints.png`, also
- * transcribed in `components/referenceCharts/mapFlashpoints.ts`) prints one
- * domination condition and one reward per flashpoint.  The engine had inherited
- * a different set of thresholds, and two of them (Germany 6, the Low Countries
- * 3) could never be reached: Germany carried five tagged spaces and the Low
- * Countries two.  These tests pin the chart's own numbers, the member counts
- * that make them reachable, the keys-versus-spaces wording, and the card
- * bonuses the summary prints.
+ * The printed Flashpoint Summary as data (map chart, transcribed in
+ * `components/referenceCharts/mapFlashpoints.ts`).  The engine had inherited
+ * thresholds two of which were unreachable (Germany 6 with five tagged spaces,
+ * the Low Countries 3 with two); this pins the chart's numbers, member counts,
+ * keys-versus-spaces wording and card bonuses.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -99,16 +94,14 @@ describe("the Caucasus is the chart's spaces-based region", () => {
   test("seven spaces, five to dominate", () => {
     const G = fresh();
     expect(flashpointMemberCount(G, "caucasus")).toBe(7);
-    // RU starts with the five Russian Caucasus spaces, so the chart's five
-    // spaces already dominate at setup.
+    // RU starts with the five Russian Caucasus spaces, so five already dominate.
     expect(flashpointCounts(G, "caucasus").get("RU")).toBe(5);
     expect(flashpointController(G, "caucasus")).toEqual(["RU"]);
   });
 
   test("territories count here, unlike the key-based rows", () => {
     const G = fresh();
-    // Georgia, Dagestan, Azerbaijan, Baku and the Caucasus are territories;
-    // taking them is enough because the chart says spaces, not keys.
+    // Those five are territories; taking them is enough, the chart says spaces.
     const russian = Object.values(SPACES).filter((space) => space.flashpoints?.includes("caucasus") && space.home === "RU");
     expect(russian.every((space) => space.keyType === undefined && space.type === "territory")).toBe(true);
     for (const space of russian) G.spaces[space.id].control = null;

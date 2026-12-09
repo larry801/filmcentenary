@@ -1,14 +1,9 @@
 import React from "react";
 
 /**
- * Whether the pointer is a finger (or a pen) rather than a mouse.
- *
- * The map pans by drag and zooms by pinch on a touch screen and by wheel on a
- * mouse, so the one-line help under the map has to name the gesture the reader
- * actually has.  CSS cannot change text, hence this hook.
- *
- * SSR and the node test environment have no `window`; there the answer is
- * `false` (the desktop wording), matching `useIsPhone`.
+ * Whether the pointer is a finger or pen rather than a mouse, so the map help
+ * names the gesture the reader has. No `window` (SSR, node tests) reads
+ * `false`, matching `useIsPhone`.
  */
 const COARSE_QUERY = "(pointer: coarse)";
 

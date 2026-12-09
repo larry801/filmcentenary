@@ -2,10 +2,10 @@
  * 17.1 / 29.1 — "the RU player, and players allied to RU" may use the
  * Trans-Siberian Railroad instead of the ordinary Pacific sea route.
  *
- * `allied()` answers the 8.x alliance-track question: two powers in the same
- * alliance box are "allied" even before either joins the war.  The blockade
- * gate is about *this war's* participants (4.9.4), so a neutral RU must not
- * silently disable the Pacific route of the other alliance's members.
+ * `allied()` answers the 8.x alliance-track question (the same box counts as
+ * allied before either joins the war), but the blockade gate is about *this
+ * war's* participants (4.9.4), so a neutral RU must not silently disable the
+ * Pacific route of the other alliance's members.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState} from "./types";

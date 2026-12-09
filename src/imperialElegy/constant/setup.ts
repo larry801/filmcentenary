@@ -4,25 +4,17 @@ import {CAMPAIGN_SCENARIO} from "./scenarios/campaign";
 import type {ScenarioDef, ScenarioFortSetup, ScenarioPowerStart, ScenarioUnitSetup} from "./scenarios/types";
 
 /**
- * Campaign setup constants.
- *
- * The scenario data lives in `constant/scenarios/` — one module per printed
- * scenario (`IE_playbook.pdf` pp. 3-10).  This file keeps the campaign's
- * historical export names (`CAMPAIGN_SETUP`, `SetupUnit`, `SetupFort`,
- * `START_BUILD_BOX`, `MINOR_POWER_HOMES`) so the rest of the engine, the board
- * and the existing test suites keep reading the campaign exactly as before,
- * while `constant/scenarios/index.ts#SCENARIOS` is the single source of truth
- * for every scenario.
+ * Campaign setup constants: the data lives in `constant/scenarios/` (one module per
+ * printed scenario, `IE_playbook.pdf` pp. 3-10).  This file keeps the campaign's
+ * historical export names so the engine, board and tests read it as before, while
+ * `SCENARIOS` is the single source of truth.
  */
 
 export type SetupUnit = ScenarioUnitSetup;
 export type SetupFort = ScenarioFortSetup;
 export type CampaignSetup = ScenarioDef;
 
-/**
- * The campaign setup (playbook p. 3), kept as a value export because the tests,
- * the board and several engine modules compare against it.
- */
+/** The campaign setup (playbook p. 3), a value export several modules compare against. */
 export const CAMPAIGN_SETUP: ScenarioDef = CAMPAIGN_SCENARIO;
 
 /** Every printed scenario, keyed by id. */
@@ -31,12 +23,7 @@ export {SCENARIOS};
 /** Minor powers with an army in the End Phase Build Box at campaign start. */
 export const START_BUILD_BOX: string[] = [...CAMPAIGN_SCENARIO.buildBox];
 
-/**
- * The printed home space of every minor power (rules 12.5.3 / 20.3).
- *
- * This is map data, not scenario data: a minor's home is the space that shares
- * its name, in every scenario.
- */
+/** The printed home space of every minor power (12.5.3 / 20.3); map data, since a minor's home shares its name in every scenario. */
 export const MINOR_POWER_HOMES: Record<string, SpaceId> = {
   Belgium: "belgium",
   Netherlands: "netherlands",
@@ -47,9 +34,7 @@ export const MINOR_POWER_HOMES: Record<string, SpaceId> = {
   "Sardinia-Piedmont": "piedmont",
   "Two Sicilies": "naples",
   Tuscany: "tuscany",
-  // The fourth Italian minor power (12.5.3).  It owns Rome, which is also
-  // Italy's capital for the 30.2 surrender rule.  It has no units in the
-  // campaign setup and is not in the End Phase Build Box (20.3).
+  // The fourth Italian minor power (12.5.3), which owns Rome — Italy's capital for the 30.2 surrender rule.  No campaign units, not in the 20.3 Build Box.
   "Papal States": "rome",
   Greece: "greece",
   Romania: "romania",
@@ -67,29 +52,19 @@ export const MINOR_POWER_HOMES: Record<string, SpaceId> = {
   Mexico: "mexico",
 };
 
-/**
- * An empty power display marker for a scenario.
- *
- * The campaign's values are used when the scenario does not print a track, so
- * a caller can always build a state; scenario data that does print a value
- * overrides it.  The characteristic markers (government, unified, tsrr, …) keep
- * their printed per-power defaults.
- */
+/** An empty power display marker for a scenario, falling back to the campaign's printed tracks; characteristic markers keep their per-power defaults. */
 export const createEmptyPowerState = (power: Power, scenario: ScenarioDef = CAMPAIGN_SCENARIO): PowerState => {
   const campaign = CAMPAIGN_SCENARIO.powers[power];
   const setup: ScenarioPowerStart = {...campaign, ...scenario.powers[power]};
-  // The campaign prints every track, so its marker is a complete fallback for
-  // the tracks a later scenario may leave out.
+  // The campaign prints every track, so its marker is a complete fallback for the tracks a later scenario may leave out.
   const campaignManpower = campaign.manpower ?? 0;
   const campaignTerritorial = campaign.territorialKeys ?? 0;
   const campaignColonial = campaign.colonialKeys ?? 0;
   return {
     stability: setup.stability,
     // Manpower is printed on every scenario display, but a track total may be
-    // omitted when the print derives it from the keys (the alternate GW
-    // setups say "set manpower from the keys"); fall back to the campaign
-    // marker so the state always starts from a legal value and
-    // `recomputeTracks` corrects it at the first end phase.
+    // omitted when the print derives it from the keys ("set manpower from the
+    // keys" in the alternate GW setups); fall back to the campaign marker so the state starts legal and `recomputeTracks` corrects it at the first end phase.
     manpower: setup.manpower ?? campaignManpower,
     secondaryManpower: setup.secondaryManpower,
     industry: setup.industry,
@@ -100,8 +75,7 @@ export const createEmptyPowerState = (power: Power, scenario: ScenarioDef = CAMP
     citizenship: [...(setup.citizenship ?? [])],
     rights: [],
     government: power === "FR" ? (setup.government ?? "secondEmpire") : undefined,
-    // A scenario may print an already unified Germany (1880) or a completed
-    // TSRR (the GW setups); everything else starts at the campaign default.
+    // A scenario may print an already unified Germany (1880) or a completed TSRR (the GW setups); everything else starts at the campaign default.
     unified: power === "GE" ? (setup.unified ?? false) : undefined,
     tsrr: power === "RU" ? (setup.tsrr ?? false) : undefined,
     scorchedEarth: power === "RU" ? true : undefined,

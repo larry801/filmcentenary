@@ -3,8 +3,7 @@
  *
  * Hotseat/solo bots are driven from the board, where `ctx` carries no random
  * plugin.  The old fallback was a constant 3, so every PAC priority collapsed
- * onto the 3–4 row and every unlisted decision took option 0.  These tests pin
- * the state-keyed fallback and the 34.3 "roll a die" answer.
+ * onto the 3–4 row and every unlisted decision took option 0; 34.3 says roll.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, PendingDecision, Power} from "./types";

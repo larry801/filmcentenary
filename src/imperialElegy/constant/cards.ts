@@ -1,12 +1,10 @@
 import {CardId, Power, SpaceId} from "../types";
 
 /**
- * Decade labels used by the campaign and by a card's printed entry band.
- *
- * The playbook labels one decade per campaign turn (turn 1 = 1850s … turn 7 =
- * 1910s), so the union includes the 1860s and 1910s even though no card is
- * printed with either entry band.  Cards themselves stay on the five printed
- * bands, so those two turns simply add no cards; see `engine/economy.ts`.
+ * Decade labels used by the campaign and by a card's printed entry band. The
+ * playbook labels one decade per campaign turn (turn 1 = 1850s … turn 7 =
+ * 1910s); the 1860s and 1910s print no cards, so those turns add none (see
+ * `engine/economy.ts`).
  */
 export type Decade = "1850s" | "1860s" | "1870s" | "1880s" | "1890s" | "1900s" | "1910s";
 
@@ -70,10 +68,9 @@ export type Effect =
       value: number | boolean | string;
       duration?: "turn" | "war" | "game";
       /**
-       * Who receives the flag.  `"self"` (the default) is the playing power,
-       * `"global"` is the public `G.flags` / `G.persistent` bag (used by A85's
-       * Austria-wide "no citizenship" restriction), and `"others"` is every
-       * power except the playing power (A75's +2 DRM to all other players).
+       * Who receives the flag: `"self"` (default, the playing power),
+       * `"global"` (`G.flags` / `G.persistent`, e.g. A85's Austria-wide
+       * restriction) or `"others"` (every other power, A75's +2 DRM).
        */
       scope?: "self" | "global" | "others";
     }
@@ -121,16 +118,14 @@ export interface CardDef {
   text: string;
   textZh: string;
   /**
-   * Unconditional "remove from the game" after the card resolves.
-   *
-   * Cards whose removal is conditional on the campaign turn use
-   * {@link removeFromTurn} instead; both are read through
+   * Unconditional "remove from the game" after the card resolves; conditional
+   * removal uses {@link removeFromTurn}. Both are read through
    * `engine/playability.ts#removesAfterPlay`.
    */
   remove?: boolean;
   /**
    * "Remove from the game if played during or after turn N" (A069 Concert of
-   * Europe).  Before that turn the card goes to the discard pile as usual.
+   * Europe); before that turn it discards as usual.
    */
   removeFromTurn?: number;
   draw?: boolean;
@@ -146,10 +141,9 @@ export interface CardDef {
   /** Requires the GW. */
   gwOnly?: boolean;
   /**
-   * Rule 9.2 / 34.3.4 — the printed "BOT BOX" under the CP value.  A bot that
-   * reveals this card always plays it for its event when its own power is
-   * listed (unless that would hurt the bot or an ally).  Only action cards
-   * print the box; home and Great War cards never do.
+   * Rule 9.2 / 34.3.4 — the printed "BOT BOX" under the CP value: a bot that
+   * reveals this card always plays its event when its own power is listed,
+   * unless that would hurt the bot or an ally. Only action cards print it.
    */
   botBox?: Power[];
 }
@@ -159,7 +153,7 @@ export const cardIdForHome = (power: Power, n: number): CardId => `IE-H-${power}
 export const cardIdForGw = (n: number): CardId => `IE-GW-${String(n).padStart(2, "0")}`;
 
 /**
- * All card data is transcribed in `cards.data.ts`.  This module only holds the
+ * All card data is transcribed in `cards.data.ts`; this module only holds the
  * types so the engine and the data stay separable.
  */
 export interface CardData {

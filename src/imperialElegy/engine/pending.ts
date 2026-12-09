@@ -25,12 +25,9 @@ export const openDecision = (
     G.pendingStack.push(G.pending);
   }
   G.pending = pending;
-  // The deciding power is often not the power that played the card ("choose
-  // another player to do the same", the printed card auctions, a defender's
-  // combat windows).  boardgame.io only dispatches moves for active players, so
-  // every seat is made active while a decision is open.  This widens move
-  // dispatch, not the rules: every other move still checks `G.activePower`, and
-  // `resolvePending`/`declinePending` only accept the deciding seat.
+  // The deciding power is often not the one that played the card, and boardgame.io dispatches
+  // only for active players, so every seat is active while a decision is open. This widens
+  // dispatch, not the rules: moves still check `G.activePower` and only the decider may resolve.
   eventsOf(ctx).setActivePlayers({all: "play"});
   return pending;
 };
@@ -65,12 +62,9 @@ export const findOption = (pending: PendingDecision, optionId: string): PendingO
 };
 
 /**
- * Generic decision factory used by card effects.
- *
- * `promptZh` is the Chinese wording of the prompt.  A prompt assembled from
- * state (a power name, a stage, a count) cannot be translated by the board, so
- * the engine that built it supplies both languages; a fixed prompt may omit it
- * and fall back to the board's `PROMPT_ZH` table.
+ * Generic decision factory used by card effects. `promptZh` is the Chinese prompt: state-built
+ * prompts (names, stages, counts) cannot be translated by the board, so the engine supplies
+ * both; a fixed prompt may omit it and use the board's `PROMPT_ZH`.
  */
 export const decision = (
   kind: PendingKind,

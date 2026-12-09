@@ -1,12 +1,9 @@
 /**
- * 33.1 German Confederation / 33.1.1 German Unification:
- * "Whenever GE takes control of a German unification space it becomes a
- * permanent home space."
- *
- * Every control-changing settlement (annexation, treaty, conquest, GW capture)
- * funnels through `recomputeTracks`; the shared sweep
- * `applyGermanConfederationHomeOverrides` stamps the permanent `homeOverride`
- * there, not just on the German Confederation annexation.
+ * 33.1 German Confederation / 33.1.1 German Unification: "Whenever GE takes
+ * control of a German unification space it becomes a permanent home space."
+ * Every control-changing settlement funnels through `recomputeTracks`, and the
+ * shared sweep `applyGermanConfederationHomeOverrides` stamps the permanent
+ * `homeOverride` there.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -53,8 +50,8 @@ describe("33.1 German Confederation permanent home spaces", () => {
 
   test("a treaty/conquest gain of a German unification space is stamped by the live sweep", () => {
     const G = fresh();
-    // A won war's treaty hands GE control of Bavaria (the treaty application
-    // writes `control`; `recomputeTracks` is the live settlement sweep).
+    // A won war's treaty hands GE control of Bavaria; `recomputeTracks` is the
+    // live settlement sweep.
     G.spaces.bavaria.control = "GE";
     G.spaces.bavaria.ally = null;
     recomputeTracks(G);
@@ -97,8 +94,7 @@ describe("33.1 German Confederation permanent home spaces", () => {
     G.spaces.bavaria.ally = "GE";
     placeUnit(G, "Bavaria", "army", "bavaria", 2);
     expect(germanConfederationCandidates(G).map((entry) => entry.minor)).toContain("Bavaria");
-    // Simulate the live annexation (the pending itself is covered by
-    // geCharacteristicsLive.test.ts).
+    // Simulate the live annexation (the pending is covered by geCharacteristicsLive).
     G.spaces.bavaria.control = "GE";
     G.spaces.bavaria.ally = null;
     recomputeTracks(G);

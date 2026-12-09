@@ -1,19 +1,10 @@
 /**
- * 30.1 GW Surrender and Elimination — the marker bookkeeping.
- *
- * "When a player surrenders, remove the following markers from play: all their
- * units, their marker on the Alliance track, their wartime initiative marker,
- * and all their ally markers on minor powers.  Lastly, replace the eliminated
- * player's space on the wartime initiative track with a bonus impulse for their
- * alliance.  Exception: only one alliance can have a bonus impulse on the
- * wartime initiative track.  If a player elimination would cause both
- * alliances to have a bonus impulse on the wartime initiative track, instead
- * remove both bonus impulse markers and move all player initiative markers up
- * the track to fill the newly vacated spaces."
- *
- * Also: "If any of the eliminated player's allies were actively fighting in
- * the GW, replace the eliminated player's ally marker with an ally marker
- * belonging to a member of their alliance."
+ * 30.1 GW Surrender and Elimination — marker bookkeeping.  On surrender an
+ * eliminated player's units, Alliance track chit, wartime initiative marker and
+ * minor-power ally markers all leave play; the vacated initiative slot becomes
+ * a bonus impulse for its alliance.  Exception: if both alliances would have a
+ * bonus impulse, remove both markers and compact the track.  An ally actively
+ * fighting in the GW inherits the eliminated player's minor ally marker.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState} from "./types";
@@ -112,8 +103,7 @@ describe("30.1 eliminated power's markers", () => {
     G.powers.AU.alliance = "taCommitted";
     G.spaces.berlin.occupiedBy = "FR";
     resolveCapitalSurrenders(G, makeCtx());
-    // The alliances are now equal (1 v 1): the historic size heuristic would
-    // hand out nothing, but the recorded marker still belongs to the TA.
+    // The alliances are equal (1 v 1), but the recorded marker still belongs to the TA.
     G.powers.FR.flags.passedGw = true;
     G.powers.AU.flags.passedGw = false;
     G.activePower = "FR";
@@ -186,9 +176,8 @@ describe("30.1 eliminated power's markers", () => {
       ta: ["GE", "AU"],
       belligerents: ["FR", "GE", "AU"],
     });
-    // No bonusImpulseSide on this save.  After GE is eliminated the alliances
-    // are 1 v 1, so the size heuristic cannot identify the marker's owner; the
-    // elimination must then follow 30.1's "both alliances" exception.
+    // No bonusImpulseSide on this save.  After GE's elimination the alliances are
+    // 1 v 1, so 30.1's "both alliances" exception must apply.
     G.spaces.berlin.occupiedBy = "FR";
     eliminatePower(G, "GE", makeCtx(), "capital");
     expect(bonusCount(G)).toBe(0);
@@ -209,8 +198,6 @@ describe("30.1 eliminated power's markers", () => {
     eliminatePower(G, "GE", makeCtx(), "capital");
 
     expect(G.gw!.order).toEqual(["AU", "FR", "UK"]);
-    // FR's slot moved from index 2 to index 1; the cursor must follow it or the
-    // next impulse would skip UK.
     expect(G.turnIndex).toBe(1);
   });
 
@@ -248,7 +235,6 @@ describe("30.1 minor-power ally markers", () => {
 
     resolveCapitalSurrenders(G, makeCtx());
 
-    // OT is earlier in the initiative order than AU, so it is the heir.
     expect(G.spaces.tuscany.ally).toBe("OT");
     expect(G.spaces.saxony.ally).toBe("OT");
     const entries = G.log.filter((item) => item.key === "allyMarkerReassigned");
@@ -274,11 +260,8 @@ describe("30.1 minor-power ally markers", () => {
       resolveCapitalSurrenders(G, ctx);
       return G.spaces.tuscany.ally;
     };
-    // OT and AU are the two remaining alliance members; the higher roll takes
-    // the minor power, whichever seat that is.
     expect(run([2, 6])).toBe("AU");
     expect(run([6, 2])).toBe("OT");
-    // A tie falls back to the earlier initiative order (OT).
     expect(run([3, 3])).toBe("OT");
   });
 

@@ -1,12 +1,8 @@
 /**
- * 33.6 Ottoman Manpower in the Orders panel.
- *
- * `moves.recruit` already infers the army type from the build space, but the
- * panel used to ask `canRecruitIn` the Turkish default everywhere.  In an Arab
- * key that reported "Turkish armies need a key without a minority nationality"
- * and disabled the row, so the Arab pool could never be spent from the UI (and
- * the Rule 34 bot made the same check).  The row must ask about the same type
- * the move will build and pass that type through.
+ * 33.6 Ottoman Manpower in the Orders panel: `recruit` infers the army type from
+ * the build space, but the row used to ask `canRecruitIn` for the Turkish
+ * default everywhere, so an Arab key disabled the row and the Arab pool was
+ * unspendable.  The row must ask about the type the move builds.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";

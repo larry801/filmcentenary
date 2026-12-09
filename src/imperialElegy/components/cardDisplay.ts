@@ -1,13 +1,4 @@
-/**
- * Card names as the UI prints them.
- *
- * A mandatory event and a combat card are easy to confuse at a glance in the
- * hand row, the card list and a pending decision, so their titles carry the
- * letter the rulebook uses for the printed type: 【M】 and 【C】.  Every other
- * type — and every National Goal, which has no card type — keeps its bare
- * title.  Keeping the rule in one place means the row, the face, the inspector,
- * the log and the card table cannot drift apart.
- */
+/** Card names as the UI prints them, with 【M】/【C】 for mandatory events and combat cards; one place so row, face, inspector, log and card table cannot drift. */
 import type {CardDef} from "../constant/cards";
 import type {GoalDef} from "../constant/goals";
 import {GOALS_BY_ID} from "../constant/goals";
@@ -37,16 +28,9 @@ export const cardDisplayNameById = (id: string, locale: CardNameLocale): string 
 };
 
 /**
- * The hand as the tray prints it: home cards first, then the rest.
- *
- * A home card is the card the diplomacy step makes the seat keep, and it is
- * the one card in hand that is always legal to play (12.0) and always worth
- * finding.  A long hand pushes it off the right edge of the row, so it is
- * pinned to the front instead: the order within each group stays the order the
- * cards are held, so nothing else about the row changes.
- *
- * `kind` comes from the card definition; an id the deck does not know is left
- * where it is rather than being silently moved.
+ * The hand as the tray prints it: home cards first, then the rest.  A home card is
+ * always legal to play (12.0), so a long hand pins it to the front; order within
+ * groups is unchanged and an unknown id stays put.
  */
 export const pinHomeCards = (hand: readonly string[]): string[] => {
   const home: string[] = [];

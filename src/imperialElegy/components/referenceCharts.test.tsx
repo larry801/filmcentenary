@@ -1,20 +1,11 @@
 /**
- * The nine printed reference charts, transcribed for the UI.
- *
- * The charts are published English PNGs; `referenceCharts/` gives each one a
- * bilingual transcription and `ChartLightbox` opens it in the reader's
- * language.  These tests pin the contract from both sides:
- *
- *   1. all nine published chart ids resolve to a transcription, and the ids are
- *      exactly the catalogue's (`CHARTS`), so a new chart cannot ship without
- *      its text;
- *   2. every string has a real Chinese translation — not the English text, not
- *      an empty string, no unrendered placeholder;
- *   3. the tables the engine already owns (the counter mix, the crisis rows,
- *      the non-player alliance rows) agree with the transcription, so a printed
- *      table cannot drift from the rules it documents;
- *   4. the component renders the language it is asked for, and the lightbox
- *      picks that language's view by default.
+ * The nine printed reference charts, transcribed for the UI.  Each English PNG
+ * gets a bilingual transcription opened by `ChartLightbox` in the reader's
+ * language.  Contract:
+ *   1. all nine catalogue ids (`CHARTS`) resolve to a transcription;
+ *   2. every string has a real Chinese translation (no English copy, no placeholder);
+ *   3. engine-owned tables (counter mix, crisis, non-player alliance) agree;
+ *   4. the component renders the requested language and the lightbox defaults to it.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -75,8 +66,6 @@ describe("the catalogue and the transcriptions", () => {
     expect(CHART_TEXTS.map((chart) => chart.id)).toEqual(CHARTS.map((chart) => chart.id));
     for (const entry of CHARTS) {
       expect(chartTextById(entry.id)).toBeDefined();
-      // The title is the same pair the catalogue shows, so the lightbox heading
-      // and the transcription cannot disagree.
       expect(chartTextById(entry.id)!.title).toEqual({en: entry.title, zh: entry.titleZh});
     }
   });
@@ -97,9 +86,7 @@ describe("the catalogue and the transcriptions", () => {
 describe("bilingual parity", () => {
   /**
    * A cell that prints the same in both languages: a number, a power code
-   * (`GE`, `UK/GE*`), an icon letter (`M`, `R`, `G`), `FP`, `MPIT`, `VP`.
-   * Those are the printed sheet's own notation, not prose; everything else
-   * must be translated.
+   * (`GE`, `UK/GE*`), an icon letter, `FP`, `MPIT`, `VP` — not prose.
    */
   const isNotation = (entry: Bi): boolean =>
     /^[A-Z0-9\s/*+\-=<>≤≥·.()%½†]+$/.test(entry.en) || /^[a-z]\.$/.test(entry.en) || /^\d{4}s$/.test(entry.en);
@@ -109,7 +96,6 @@ describe("bilingual parity", () => {
       expect(entry.en.trim()).not.toBe("");
       expect(entry.zh.trim()).not.toBe("");
       if (isNotation(entry)) continue;
-      // A copy of the English is a missed translation, not a translation.
       expect(entry.zh).not.toBe(entry.en);
     }
   });
@@ -126,8 +112,7 @@ describe("bilingual parity", () => {
   });
 
   test("the Chinese text really is Chinese", () => {
-    // Every chart's first prose or bullet carries a Han character; a chart that
-    // silently fell back to the English sheet would fail here.
+    // Every chart's first prose or bullet carries a Han character.
     for (const chart of CHART_TEXTS) {
       const zh = stringsOf(chart).map((entry) => entry.zh).join(" ");
       expect(zh).toMatch(/[\u4e00-\u9fff]/);
@@ -154,8 +139,7 @@ describe("the transcriptions agree with the engine", () => {
     const rows = rowOf(chart, "Counter");
     const byLabel = new Map(rows.map((row) => [row[0], row.slice(1, 7)]));
 
-    // The sheet prints a dash for "no counter" and a figure otherwise; the
-    // engine stores zero for the same thing.
+    // The sheet prints a dash for "no counter"; the engine stores zero.
     const numbers = (pick: (power: "GE" | "UK" | "FR" | "AU" | "RU" | "OT") => number): string[] =>
       (["GE", "UK", "FR", "AU", "RU", "OT"] as const).map((power) => String(pick(power)));
     expect(byLabel.get("Standing Armies")).toEqual(numbers((power) => PLAYER_COUNTER_CHART[power].standingArmies));
@@ -164,9 +148,8 @@ describe("the transcriptions agree with the engine", () => {
     expect(byLabel.get("ECs")).toEqual(numbers((power) => PLAYER_COUNTER_CHART[power].eliteCorps));
     expect(byLabel.get("Squadrons")).toEqual(numbers((power) => PLAYER_COUNTER_CHART[power].squadrons));
     expect(byLabel.get("Dreadnoughts")).toEqual(numbers((power) => PLAYER_COUNTER_CHART[power].dreadnoughts));
-    // The chart splits the special armies into standing and reserve; the engine
-    // stores the two halves, so the printed figure is their sum, and a power
-    // with none prints the sheet's dash.
+    // The chart splits special armies into standing and reserve; the engine
+    // stores both halves, so the printed figure is their sum (a dash if none).
     expect(byLabel.get("Special Armies")).toEqual(
       (["GE", "UK", "FR", "AU", "RU", "OT"] as const).map((power) => {
         const total = PLAYER_COUNTER_CHART[power].specialStandingArmies + PLAYER_COUNTER_CHART[power].specialReserveArmies;
@@ -200,12 +183,9 @@ describe("the transcriptions agree with the engine", () => {
     const chart = chartTextById("war-aims-minors")!;
     const rows = rowOf(chart, "Nation");
     expect(rows).toHaveLength(NON_PLAYER_ALLIANCE_TABLE.length);
-    // The printed sheet names one row "Italy/Italian Minor" and marks the two
-    // late-independent nations with `**`; normalise those before matching.
-    // The printed sheet prints a third column of "Germany" for Denmark, which
-    // the March 2026 errata corrects to Austria.  The chart shows the errata
-    // cell (AU), matching `engine/limitedWar.ts`; the errata note is still
-    // rendered so the printed misprint remains documented.
+    // The sheet says "Italy/Italian Minor" and marks two nations `**`; normalise.
+    // It prints "Germany" for Denmark, which the March 2026 errata corrects to
+    // Austria: the chart shows the errata cell (AU) and renders the note.
     const CELL_CODE: Record<string, string> = {
       France: "FR", Russia: "RU", Ottomans: "OT", Germany: "GE", UK: "UK", AU: "AU",
     };
@@ -216,10 +196,8 @@ describe("the transcriptions agree with the engine", () => {
     const printed = new Map(
       rows.map((row) => [row[0].replace(/\*\*$/, "").replace("Italy/Italian Minor", "Italy/IT Minor"), row]),
     );
-    // Engine choices are compared against the printed row's *prefix*: every
-    // choice the engine carries must equal the printed cell in that column.
-    // A trailing printed column the engine has no choice for is collected and
-    // asserted separately (see `printedOnly`), never silently dropped.
+    // Engine choices are compared against the printed row's prefix; a trailing
+    // printed column with no engine choice is collected in `printedOnly`.
     const printedOnly = new Map<string, string[]>();
     for (const row of NON_PLAYER_ALLIANCE_TABLE) {
       const cells = printed.get(row.nation);
@@ -234,15 +212,12 @@ describe("the transcriptions agree with the engine", () => {
           continue;
         }
         expect(codes(cell).split("/")).toEqual([...choice.candidates]);
-        // A roll-off cell is marked with the printed `*`.
         expect(cell.endsWith("*")).toBe(choice.rollOff);
       }
       const extra = printedChoices.slice(lastEngineChoice + 1).filter((cell) => cell !== "-");
       if (extra.length > 0) printedOnly.set(row.nation, extra);
     }
-    // Every engine choice now has a printed cell: the March 2026 errata's
-    // Austria cell is the chart's Denmark 3rd Choice, so nothing is
-    // printed-only.  The errata note still names the sheet's "Germany" misprint.
+    // The errata's Austria cell is the chart's Denmark 3rd Choice; nothing is printed-only.
     expect([...printedOnly.entries()]).toEqual([]);
     const errata = stringsOf(chartTextById("war-aims-minors")!)
       .find((entry) => entry.en.includes("Denmark's 3rd choice"));

@@ -1,6 +1,6 @@
 /**
- * The standee layout maths, checked against the geometry the old per-counter
- * `Group` produced.  These are pure functions: no WebGL, so CI runs them.
+ * Standee layout maths against the old per-counter `Group` geometry; pure
+ * functions, no WebGL, so CI runs them.
  */
 import {standeeTransform, type StandeePlacement} from "./standee";
 
@@ -29,9 +29,8 @@ describe("standeeTransform", () => {
   test("the printed face sits just in front of the body", () => {
     const front = standeeTransform(placement, "front", 0);
     const body = standeeTransform(placement, "body", 0);
-    // At yaw 0 the heading is the tilt, so measure along the counter's own
-    // depth axis: the face is 0.0004 in front of the counter plane, the body's
-    // centre 0.0045 behind it.
+    // At yaw 0 the heading is the tilt: the face is 0.0004 in front of the counter
+    // plane, the body's centre 0.0045 behind it.
     const heading = placement.jitter;
     const depth = (position: {x: number; z: number}) =>
       (position.z - placement.z) * Math.cos(heading) + (position.x - placement.x) * Math.sin(heading);
@@ -43,8 +42,7 @@ describe("standeeTransform", () => {
     const front = standeeTransform(placement, "front", 0.3);
     const back = standeeTransform(placement, "back", 0.3);
     expect(back.rotationY - front.rotationY).toBeCloseTo(Math.PI, 12);
-    // Its depth offset stays along the counter's own heading, so the two faces
-    // straddle the body by the same amount (0.0004 in front, 0.0045 behind).
+    // The offsets follow the counter's heading, straddling the body (0.0004 front, 0.0045 behind).
     const heading = placement.jitter + 0.3;
     const frontDepth = (front.position.z - placement.z) / Math.cos(heading);
     const backDepth = (back.position.z - placement.z) / Math.cos(heading);
@@ -54,8 +52,7 @@ describe("standeeTransform", () => {
   test("the base is a squat cylinder under the paper", () => {
     const base = standeeTransform(placement, "base", 0);
     expect(base.position.y).toBeCloseTo((0.2 * 0.03) / 2, 9);
-    // The unit cylinder already has the base's proportions; the instance only
-    // carries the counter's size (the same uniform scale the old geometry had).
+    // The cylinder has the base's proportions; the instance carries the uniform scale.
     expect(base.scale).toEqual({x: 0.2, y: 0.2, z: 0.2});
     expect(base.rotationY).toBeCloseTo(placement.jitter, 9);
   });
@@ -65,7 +62,6 @@ describe("standeeTransform", () => {
     const b = standeeTransform(placement, "front", Math.PI / 2);
     expect(a.rotationY).toBeCloseTo(placement.jitter, 12);
     expect(b.rotationY).toBeCloseTo(placement.jitter + Math.PI / 2, 12);
-    // A pure camera orbit moves the depth offset, never the standee's height.
     expect(b.position.y).toBeCloseTo(a.position.y, 12);
   });
 
@@ -74,7 +70,6 @@ describe("standeeTransform", () => {
     const front = standeeTransform(placement, "front", yaw);
     const back = standeeTransform(placement, "back", yaw);
     const heading = yaw + placement.jitter;
-    // Both offsets point along (sin heading, cos heading); the back is behind.
     expect(front.position.x - placement.x).toBeCloseTo(Math.sin(heading) * 0.0004, 9);
     expect(back.position.x - placement.x).toBeCloseTo(Math.sin(heading) * -(0.2 * 0.0451), 9);
     void back.rotationY;

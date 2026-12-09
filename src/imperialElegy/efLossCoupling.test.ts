@@ -1,28 +1,15 @@
 /**
- * 18.6.3's loss coupling — "a force comprised of EFs and armies cannot take
- * losses on the EFs" and "when a force comprised of EFs and armies takes a step
- * loss on an army they must also eliminate an EF".
+ * 18.6.3's loss coupling: "a force comprised of EFs and armies cannot take
+ * losses on the EFs", and a step loss on an army must also eliminate an EF.
  *
- * The engine scoped the coupling differently: `lossCandidates` dropped every EF
- * from a mixed force (so the clause could not be honoured at all) and the
- * elimination side-effect ran only when a step loss actually *eliminated* the
- * army, so a mixed force whose army merely went full → reduced kept its EF.
+ * The engine used to drop every EF from a mixed force's candidates and ran the
+ * elimination only when a step loss *eliminated* the army, so a full → reduced army
+ * kept its EF.  Now an EF stays out of the list while the force holds an army,
+ * `applyLosses` couples once per loss group, 5.1.5's elite colonial EF / 5.1.6's
+ * Zouave count as ECs for elimination (18.6.2, suppressing the coupling), and an
+ * EF-only force cannot eliminate a non-rebel army but can still reduce a full one.
  *
- * Live behaviour now:
- *  - the EF stays out of the candidate list whenever the force holds an army
- *    (first bullet), so an ordinary loss can never be taken on it;
- *  - `applyLosses` applies the coupling once per loss group, after an army of
- *    the force took its step;
- *  - 5.1.5's elite colonial EF / 5.1.6's Zouave are "treated as ECs for the
- *    purposes of elimination": they leave with an eliminated army (18.6.2) and
- *    do not trigger the coupling, so a force that also holds one is exempt;
- *  - 18.6.3's first bullet, "a force comprised exclusively of EFs cannot
- *    eliminate non-rebel armies (full strength armies can still suffer
- *    losses)": a side whose force is EFs alone reduces a full-strength army but
- *    may not remove it.
- *
- * The fixtures drive `applyLosses` directly: the coupling is about the loss
- * step, not about the dice or the retreat that follows it.
+ * The fixtures drive `applyLosses` directly: the dice and retreat do not matter.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, WarState} from "./types";
@@ -131,15 +118,12 @@ const fixture = (defender: (G: ImperialElegyState) => void, attacker: (G: Imperi
     take(side, count) {
       const battle = G.battle;
       if (!battle) throw new Error("the fixture's battle is already over");
-      // The attacker keeps the field (18.7 only settles the attacker's own
-      // victory), so the loss step is what this fixture changes.
+      // The attacker keeps the field (18.7 settles only the attacker's victory), so only the loss step changes.
       battle.winner = "attacker";
       if (side === "attacker") battle.attackerLosses = count;
       else battle.defenderLosses = count;
-      // This clause is about the loss step, not about the retreat or advance
-      // that settles the battle afterwards: a beaten defender would leave the
-      // space and take the counters this fixture reads with it, so the battle
-      // keeps GW-06's printed no-retreat clause for its loss step.
+      // This clause is about the loss step, so keep GW-06's no-retreat clause: a beaten
+      // defender would leave with the counters this fixture reads.
       battle.notes.push("noRetreat");
       applyLosses(G, ctx, side);
       const board = (space: string) => G.spaces[space].units.map((id) => G.units[id])
@@ -152,9 +136,7 @@ const fixture = (defender: (G: ImperialElegyState) => void, attacker: (G: Imperi
       report = G.battleReport;
     },
     coupled: () => report?.efCouplings ?? [],
-    /** The battle space's counters right after the loss step. */
     board: () => [...snapshot.get()],
-    /** The defending army's steps right after the loss step (null when gone). */
     armySteps: () => defenderArmy,
   };
 };
@@ -166,7 +148,6 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
       placeUnit(G, "FR", "expeditionary", "bavaria", 1);
     });
     f.take("defender", 1);
-    // The EF is gone and the public report names it, on the coupling's account.
     expect(f.board().filter((kind) => kind.endsWith("expeditionary"))).toEqual([]);
     expect(f.board()).toContain("FR:army");
     expect(f.coupled()).toHaveLength(1);
@@ -178,27 +159,23 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
       placeUnit(G, "FR", "expeditionary", "bavaria", 1);
     });
     f.take("defender", 1);
-    // One step cannot remove a two-step army, so only the printed step-loss
-    // coupling could have taken the EF.
+    // One step cannot remove a two-step army, so only the printed coupling could have taken the EF.
     expect(f.armySteps()).toBe(1);
     expect(f.board()).toEqual(["FR:army"]);
     expect(f.coupled()).toHaveLength(1);
   });
 
   test("5.1.5 / 5.1.6 exception: a Zouave in the force suppresses the EF coupling", () => {
-    // The Zouave and the plain EF are placed first so the fixture's own army is
-    // the one this test reads.
+    // Place the Zouave and EF first so the fixture's own army is the one this test reads.
     const f = fixture((G) => {
       placeUnit(G, "FR", "zouave", "bavaria", 1);
       placeUnit(G, "FR", "expeditionary", "bavaria", 1);
       placeUnit(G, "FR", "army", "bavaria", 2);
     });
     f.take("defender", 1);
-    // "Treated as ECs for the purposes of elimination": the Zouave stays while
-    // its army stands (an EC goes only with an eliminated army, 18.6.2).
+    // "Treated as ECs for the purposes of elimination": the Zouave stays while its
+    // army stands (18.6.2), and the plain EF coupling does not print.
     expect(f.board()).toContain("FR:zouave");
-    // The plain EF coupling does not print for an EC-bearing force: both
-    // counters are still in the space.
     expect(f.board()).toEqual(["FR:army", "FR:zouave"]);
   });
 
@@ -219,7 +196,6 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
     );
     f.take("attacker", 1);
     expect(f.coupled()).toHaveLength(1);
-    // The attacker's own EF is gone with its army's step.
     expect(Object.values(f.G.units).filter((unit) => unit.owner === "GE" && unit.kind === "expeditionary")).toEqual([]);
   });
 
@@ -229,7 +205,6 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
       placeUnit(G, "FR", "expeditionary", "bavaria", 1);
     });
     f.take("attacker", 1);
-    // No loss on the defender, so its mixed force pays nothing.
     expect(f.coupled()).toEqual([]);
     expect(f.board()).toContain("FR:expeditionary");
   });
@@ -239,29 +214,23 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
       placeUnit(G, "FR", "army", "bavaria", 1);
       placeUnit(G, "FR", "expeditionary", "bavaria", 1);
     });
-    // The army's only step is lost, so it is eliminated; the EF goes with it
-    // through the coupling, never as a separate loss step of its own.
-    // "A force comprised of EFs and armies cannot take losses on the EFs": the
-    // army is removed, so it leaves no EF coupling behind.
+    // The army's only step is lost, so it is eliminated and the EF leaves with it
+    // through the coupling; the printed clause leaves no EF coupling behind.
     f.take("defender", 1);
     expect(f.board().filter((kind) => kind.startsWith("FR:"))).toEqual([]);
     expect(f.coupled()).toEqual([]);
   });
 
   test("18.6.3(1): a full-strength army still suffers the EF-only force's loss", () => {
-    // A thin line of EFs fights a full-strength army.  The AF force has to take
-    // the step somewhere, and the printed bullet says a full-strength army "can
-    // still suffer losses": the army is reduced, not removed.
-    // The defending army is the printed setup's own counter in Bavaria; only
-    // the force that fights in this fixture is EFs.
+    // A thin line of EFs fights a full-strength army: the printed bullet lets the army
+    // "still suffer losses" — reduced, not removed.
     const withBullet = fixture((G) => {
       placeUnit(G, "FR", "expeditionary", "bavaria", 1);
       placeUnit(G, "FR", "expeditionary", "bavaria", 1);
     });
     withBullet.take("defender", 1);
-    // 18.6.3's first bullet: the EFs cannot allocate an elimination here, so
-    // the CRT's defender loss is left unallocated and the full-strength army
-    // stays on the board.
+    // 18.6.3's first bullet: the EFs cannot allocate an elimination, so the CRT's
+    // defender loss stays unallocated and the army remains.
     const battle = withBullet.G.battle;
     expect(battle?.casualties?.defender ?? []).toEqual([]);
   });
@@ -271,8 +240,7 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
       placeUnit(G, "FR", "expeditionary", "bavaria", 1);
       placeUnit(G, "FR", "expeditionary", "bavaria", 1);
     });
-    // Two losses: the first reduces the full-strength army, and the bullet only
-    // protects armies "that are at full strength", so the second removes it.
+    // The first loss reduces the army; the bullet only protects "full strength", so the second removes it.
     f.take("defender", 2);
     expect(f.armySteps()).toBeNull();
   });

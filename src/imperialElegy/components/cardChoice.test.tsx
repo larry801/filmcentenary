@@ -1,9 +1,7 @@
 /**
- * A card choice prints one language.
- *
- * The card face carries an optional "English text" disclosure for the
- * inspector, but a choice modal is already the reader's card; the disclosure
- * there mixed an English control into the Chinese UI.
+ * A card choice prints one language.  The card face's optional English
+ * disclosure is for the inspector; in the choice modal it mixed an English
+ * control into the Chinese UI.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";

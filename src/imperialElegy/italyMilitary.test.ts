@@ -1,6 +1,5 @@
 /**
- * 22.4 Italian Military — the clauses the coverage map used to record as
- * approximations: lone-defender displacement, the reserve-army impulse,
+ * 22.4 Italian Military: lone-defender displacement, the reserve-army impulse,
  * earliest-allied commander and the one-industry treatment.
  */
 import type {Ctx} from "boardgame.io";
@@ -65,8 +64,7 @@ describe("22.4 Italy defending alone", () => {
 
     const displaced = displaceItalyForLoneDefense(G, war);
 
-    // Rome is the capital and does not move; the other two fill the two goals
-    // one per space, exactly as the printed plan reads.
+    // Rome is the capital and does not move; the other two fill the two goals.
     expect(G.units[rome.id].space).toBe("rome");
     expect(displaced).toHaveLength(2);
     expect(new Set(displaced.map((entry) => entry.to))).toEqual(new Set(["piedmont", "lombardy"]));

@@ -1,16 +1,12 @@
 /**
- * 22.1.3 Internal Italian War.
- *
- * "Choose either Sardinia-Piedmont or the Kingdom of the Two Sicilies.  That
- * power gains 1 army, 1 naval squadron, and takes control of a neighboring
- * Italian key that is not controlled by a player (there will only ever be one).
- * Eliminate all minor power armies in the conquered space."
- *
- * The live Italy card (22.1) resolves the result through `italyTable`, so this
- * suite pins both the pure 22.1.3 helper and the real card path.  The 4.2
- * non-player counter row must be respected: a second play may replace the minor
- * army in Tuscany, but it can never create a third Sardinia-Piedmont / Two
- * Sicilies army or a second squadron.
+ * 22.1.3 Internal Italian War: "Choose either Sardinia-Piedmont or the Kingdom of
+ * the Two Sicilies. That power gains 1 army, 1 naval squadron, and takes control
+ * of a neighboring Italian key that is not controlled by a player (there will
+ * only ever be one). Eliminate all minor power armies in the conquered space."
+ * The live Italy card (22.1) resolves through `italyTable`, so both the pure
+ * helper and the card path are pinned. The 4.2 non-player counter row must still
+ * hold: a second play replaces the minor army in Tuscany but can never create a
+ * third Sardinia-Piedmont / Two Sicilies army or a second squadron.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -95,8 +91,8 @@ describe("22.1.3 the minor gains an army and a squadron through the 4.2 pool", (
 
   test("the chosen minor's controller keeps the conquered key friendly", () => {
     const G = fresh();
-    // GE controls Sardinia-Piedmont; the takeover must carry GE's ally marker
-    // onto Tuscany (otherwise the new key would not be friendly to its army).
+    // GE controls Sardinia-Piedmont; the takeover must carry GE's ally marker onto
+    // Tuscany, or the new key would not be friendly to its army.
     G.spaces.piedmont.ally = "GE";
 
     applyInternalItalianWar(G, "Sardinia-Piedmont");
@@ -120,8 +116,8 @@ describe("22.1.3 the minor gains an army and a squadron through the 4.2 pool", (
 
   test("an exhausted 4.2 row refuses the counter instead of over-placing", () => {
     const G = fresh();
-    // Sardinia-Piedmont already fields its printed second army and its one
-    // squadron, so the 22.1.3 grant has no counter left.
+    // Sardinia-Piedmont already fields its printed second army and its squadron,
+    // so the 22.1.3 grant has no counter left.
     placeUnit(G, "Sardinia-Piedmont", "minorArmy", "piedmont", 2);
     placeUnit(G, "Sardinia-Piedmont", "squadron", "piedmont", 2);
 

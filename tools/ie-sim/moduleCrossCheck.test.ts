@@ -1,17 +1,7 @@
 /**
- * Cross-check the hand-transcribed setup against the VASSAL module.
- *
- * `src/imperialElegy/data/generated/campaign-setup.json` is the publisher's own
- * saved campaign: 591 pieces with a board, an x/y position and sometimes a zone.
- * `module.json` carries the map's zone polygons, so a piece's coordinates say
- * which printed space it starts in.  That gives an independent witness for the
- * setup in `constant/setup.ts` — the numbers were transcribed by hand from the
- * printed sheets, and a transcription slip is invisible to every logic test.
- *
- * Scope note: this compares *counts per power and per space*, not every marker.
- * A mismatch here is either a transcription bug or a stale generated file, and
- * both are worth failing on; the point is to have the comparison written down
- * so a future data edit cannot silently disagree with the module.
+ * Cross-check the hand-transcribed setup in `constant/setup.ts` against the VASSAL
+ * module's `campaign-setup.json` and zone polygons: a piece's coordinates say
+ * which printed space it starts in. Scope: counts per power and per space.
  */
 import setup from "../../src/imperialElegy/data/generated/campaign-setup.json";
 import moduleData from "../../src/imperialElegy/data/generated/module.json";
@@ -34,12 +24,12 @@ interface Zone {
   path: string;
 }
 
-/** The transcribed setup units, typed the way `constant/setup.ts` declares them. */
+/** The transcribed setup units. */
 const SETUP_UNITS = CAMPAIGN_SETUP.units as unknown as {owner: Power; space: string; kind: string}[];
 
 const PIECES = (setup as unknown as {pieces: Piece[]}).pieces;
 
-/** Main-map zone polygons, parsed into point lists. */
+/** Main-map zone polygons. */
 const MAIN_MAP_ZONES: Zone[] = (moduleData as unknown as {
   zones: Record<string, Zone[]>;
 }).zones["Main Map"];
@@ -67,12 +57,7 @@ const zoneOf = (piece: Piece): string | null => {
   return null;
 };
 
-/** Module piece-name prefix → power (the module writes "French Army/1"). */
-/**
- * Module piece-name prefix → the owner it belongs to.  Players map to a `Power`;
- * the independent minors map to their own name, which is what the setup uses as
- * a unit owner, so both are compared.
- */
+/** Module piece-name prefix → owner: players map to a `Power`, minors to their own name. */
 const OWNER_OF_NAME: Record<string, string> = {
   German: "GE",
   "UK": "UK",
@@ -81,9 +66,7 @@ const OWNER_OF_NAME: Record<string, string> = {
   Austrian: "AU",
   Russian: "RU",
   Ottoman: "OT",
-  // The module labels a minor's armies by the *space*, not by the minor
-  // ("Piedmont 1st Army/0"), and India's army as "Indian Army/1" rather than a
-  // UK unit, so both conventions need an entry.
+  // The module labels a minor's armies by the *space*, and India's as "Indian Army/1".
   Belgium: "Belgium",
   Netherlands: "Netherlands",
   Hanover: "Hanover",
@@ -108,18 +91,12 @@ const ownerOfPiece = (name: string): string | undefined => {
   return prefix === undefined ? undefined : OWNER_OF_NAME[prefix];
 };
 
-/**
- * Display markers the module draws on the map but which are not a unit on a
- * space: influence, VP/PP tracks, alliance and pacification markers.  They are
- * modelled elsewhere in our state (`influence`, `powerProjection`,
- * `pacification`) and are deliberately out of scope for a unit comparison.
- */
+/** Display markers that are not a unit on a space (influence, VP/PP, alliance, pacification). */
 const NON_UNIT_NAMES = /Influence|Power Projection|VP |Pacification|Fortress Marker|Alliance|Initiative|Independence|\bFP\b/i;
 
 const isUnitPiece = (piece: Piece): boolean =>
   !NON_UNIT_NAMES.test(piece.name)
-  // "EXP Force" is the module's label for an expeditionary force (South Africa,
-  // Russian Far East), which our setup lists as an `expeditionary` unit.
+  // "EXP Force" is the module's expeditionary force (South Africa, Russian Far East).
   && /Army|Squadron|Dreadnought|Corps|Expeditionary|EXP Force/i.test(piece.name);
 
 /** Module zone name → our SpaceId, for the names that differ in print. */
@@ -141,7 +118,6 @@ const ZONE_TO_SPACE: Record<string, string> = {
 const normalize = (value: string): string =>
   value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-/** Our space id for a module zone name. */
 const spaceForZone = (zone: string): string | undefined => {
   if (ZONE_TO_SPACE[zone] !== undefined) return ZONE_TO_SPACE[zone];
   const direct = normalize(zone);
@@ -169,19 +145,14 @@ const modulePlacements = (): Map<string, Set<string>> => {
 };
 
 /**
- * Spaces where the module and our setup describe the same start differently.
- * Each entry is checked by "the representation notes stay honest": a note that
- * no longer matches anything fails, and so does one whose space no longer holds
- * that owner's unit.  Keeping them honest matters — a stale note silently hides
- * the next real difference.
+ * Spaces where the module and our setup describe the same start differently, kept
+ * honest by the "representation notes stay honest" tests.
  */
 const REPRESENTATION_NOTES: Record<string, string> = {
-  // (A UK influence marker in Belgium is filtered out by `isUnitPiece`, so it
-  // never reaches this table; see "the representation notes stay honest".)
+  // (A UK influence marker in Belgium is filtered out by `isUnitPiece`.)
   // India's army is the UK's Indian Army (`special: "indian"` in our setup).
   "UK @ india": "Indian Army special unit",
-  // The module draws only a fort/fleet marker here; our setup lists the
-  // formation that garrisons it.
+  // The module draws only a fort/fleet marker; our setup lists the formation.
   "AU @ lombardy": "fort-garrison formation",
   "RU @ sevastopol": "fort-garrison formation",
 };
@@ -205,8 +176,7 @@ describe("VASSAL module cross-check", () => {
     const placements = modulePlacements();
     expect(placements.size).toBeGreaterThan(20);
 
-    // For each space the module fills, the transcribed setup must also have a
-    // unit of that power there.  This catches a unit typed in the wrong space.
+    // For each space the module fills, the setup must have a unit of that power.
     const missing: string[] = [];
     for (const [space, owners] of placements) {
       for (const power of owners) {
@@ -225,8 +195,7 @@ describe("VASSAL module cross-check", () => {
     const placements = modulePlacements();
     const extra: string[] = [];
     for (const unit of SETUP_UNITS) {
-      // Only look at spaces the module actually draws on the main map; a setup
-      // unit in a space with no module polygon is simply out of scope here.
+      // Only spaces the module draws on the main map; others are out of scope.
       const zone = MAIN_MAP_ZONES.find((candidate) => spaceForZone(candidate.name) === unit.space);
       if (zone === undefined) continue;
       const owners = placements.get(unit.space);
@@ -242,8 +211,7 @@ describe("VASSAL module cross-check", () => {
 
 describe("the representation notes stay honest", () => {
   test("every note still corresponds to a real difference", () => {
-    // A note that no longer matches anything is dead weight that hides the next
-    // real difference, so assert each one is actually in play today.
+    // A note that matches nothing hides the next real difference.
     const placements = modulePlacements();
     const live: string[] = [];
     for (const [space, owners] of placements) {
@@ -269,9 +237,7 @@ describe("the representation notes stay honest", () => {
   });
 
   test("each noted space still holds that owner's unit in our setup", () => {
-    // The note says "same start, described differently" — so the setup must
-    // still list something there.  This catches a note left behind after the
-    // unit moved or was deleted.
+    // The note says "same start, described differently", so the setup must list it.
     const missing: string[] = [];
     for (const entry of Object.keys(REPRESENTATION_NOTES)) {
       const [owner, space] = entry.split(" @ ");

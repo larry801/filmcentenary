@@ -15,11 +15,7 @@ export const IESurface = ({children, className = ""}: {children: React.ReactNode
   </IEThemeProvider>
 );
 
-/**
- * Whether a click inside a panel head came from one of the controls that live
- * there.  Those keep their own behaviour; anywhere else the bar folds the panel.
- * Kept as a pure predicate so it can be tested without a DOM.
- */
+/** A click inside a panel head on one of its controls (which act on their own); pure. */
 export const isHeaderControl = (target: EventTarget | null): boolean => {
   const element = target as (Element & {closest?: (selector: string) => Element | null}) | null;
   if (!element || typeof element.closest !== "function") return false;
@@ -31,27 +27,19 @@ export interface IEPanelProps {
   children: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
-  /**
-   * Panels fold by clicking their title bar.  Every board panel does this, so a
-   * phone can show just the one or two panels being used; `collapsible={false}`
-   * is for the rare panel whose body must stay visible (a blocking decision).
-   */
+  /** Fold by clicking the title bar; `false` keeps the body visible (a blocking decision). */
   collapsible?: boolean;
   /** Controlled collapsed state; omit to let the panel manage it. */
   collapsed?: boolean;
-  /** Initial state for an uncontrolled panel. */
   defaultCollapsed?: boolean;
   onToggle?: (collapsed: boolean) => void;
-  /** Shown in the title bar while folded, e.g. "3 legal targets". */
+  /** Shown in the title bar while folded. */
   collapsedHint?: React.ReactNode;
 }
 
 /**
- * A board panel with a foldable title bar.
- *
- * Clicking anywhere in the bar toggles the body, except on the controls that
- * live there — a tab, a badge button or a close button must still do its own
- * job.  The caret and `aria-expanded` carry the state for assistive tech.
+ * A board panel with a foldable title bar: the bar toggles the body except on the
+ * controls living there; the caret and `aria-expanded` carry the state.
  */
 export const IEPanel = ({
   title, children, actions, className = "",

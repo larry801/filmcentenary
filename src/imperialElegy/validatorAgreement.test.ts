@@ -1,31 +1,21 @@
 /**
  * D01 — validator agreement: a gate and its move give the same answer.
  *
- * Every disabled button in the engine is backed by a pure predicate
- * (`eventPlayability`, `cpPlayability`, `responseCardEligibility`,
- * `gwCardProblem`, `phaseActionProblem`) that the board and the bot query, and
- * every one of those predicates is also the move's own precondition.  That is
- * the only reason a button can be trusted: if a predicate says "allowed" and
- * the move refuses, the seat has been offered an action it cannot take; if a
- * predicate says "blocked" and the move succeeds, the board hid a legal move.
+ * Every disabled button is backed by a pure predicate (`eventPlayability`,
+ * `cpPlayability`, `responseCardEligibility`, `gwCardProblem`,
+ * `phaseActionProblem`) that the board and the bot query, and each one is also
+ * the move's own precondition. That is the only reason a button can be trusted:
+ * a gate that says "allowed" while the move refuses offers the seat an action it
+ * cannot take, and a "blocked" gate that still moves hides a legal move. The
+ * check is exhaustive for the card gates — every action, home and Great War card,
+ * in every mode, for every seat — and a representative table for the phase gate,
+ * dispatched on a deep clone so nothing leaks between cases.
  *
- * The check is exhaustive for the card gates — every action, home and Great War
- * card, in every mode, for every seat — and a representative table for the
- * phase gate.  It dispatches on a deep clone, so nothing leaks between cases.
- *
- * What it deliberately does *not* claim:
- *
- * - The predicates themselves are not audited here.  D01 proves that the gate
- *   and the move agree, not that the printed rule is modelled correctly.
- * - `playCard`'s outer guards (the seat is active, the card is in hand, the
- *   impulse is unused, no decision is open) are preconditions this test sets up
- *   rather than something it can derive from the gate.  A case where the gate
- *   is fine but an outer guard refuses is not a divergence; it is a state the
- *   board would never offer.
- * - A refusal through `playCard` writes a `card*NotPlayable` log line before it
- *   returns, so "the state is unchanged" is asserted with the log excluded.
- *   Under the real reducer an `INVALID_MOVE` discards that draft; this file
- *   calls the move directly and cannot see the rollback (C01 covers it there).
+ * Deliberately not claimed: the predicates are not audited here (D01 proves the
+ * gate and move agree, not that the printed rule is modelled correctly);
+ * `playCard`'s outer guards (active seat, card in hand, unused impulse, no open
+ * decision) are set up by the test; and a refusal writes a `card*NotPlayable` log
+ * line, so "unchanged" excludes it (C01 covers the real reducer's rollback).
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -73,7 +63,6 @@ const seatOf = (power: Power): string => String(POWERS.indexOf(power));
 
 const fresh = (): ImperialElegyState => setupImperialElegy(makeCtx());
 
-/** A clone to dispatch on; the template is never given to a move. */
 const clone = (G: ImperialElegyState): ImperialElegyState => JSON.parse(JSON.stringify(G)) as ImperialElegyState;
 
 /** The state with its log removed, for a "nothing else changed" comparison. */
@@ -82,7 +71,6 @@ const withoutLog = (G: ImperialElegyState): string => {
   return JSON.stringify(copy);
 };
 
-/** Make `power` the active, unspent seat and put `cardId` in its hand. */
 const readySeat = (G: ImperialElegyState, power: Power, cardId: CardId): void => {
   G.phase = "action";
   G.activePower = power;
@@ -96,7 +84,6 @@ const readySeat = (G: ImperialElegyState, power: Power, cardId: CardId): void =>
   G.powers[power].flags.actionCpSpentThisImpulse = false;
   G.impulseCard = null;
   G.resolvingCard = null;
-  // One physical copy, in this seat's hand only.
   for (const zone of [G.deck, G.discard, G.removed] as CardId[][]) {
     for (let index = zone.indexOf(cardId); index >= 0; index = zone.indexOf(cardId)) zone.splice(index, 1);
   }
@@ -118,10 +105,7 @@ const attempt = (run: () => string | void): Outcome => {
   }
 };
 
-/**
- * The `playCard` gate, computed exactly as the move computes it: a mandatory
- * event's CP play *is* its event (12.0), so it answers to the event gate.
- */
+/** The `playCard` gate: a mandatory event's CP play *is* its event (12.0). */
 const playGate = (G: ImperialElegyState, power: Power, cardId: CardId, mode: "cp" | "event") => {
   const card = cardById(cardId);
   const resolvesEvent = mode === "event" || card.type === "mandatory";
@@ -137,10 +121,8 @@ interface Divergence {
 }
 
 /**
- * One card, one mode, one seat: the gate's answer against the move's.
- *
- * A "threw" outcome is always reported — a gate that says a move is legal and a
- * move that crashes is the worst version of this bug.
+ * One card, one mode, one seat: the gate's answer against the move's. A "threw"
+ * outcome is always reported — a legal gate over a crashing move is the worst bug.
  */
 const cardCase = (
   template: ImperialElegyState,
@@ -210,9 +192,7 @@ describe("D01 — a card's printed gate agrees with its move", () => {
   });
 
   test("the response window is also the move's answer from a spent impulse", () => {
-    // The one outer guard a response card has that its predicate does own: an
-    // impulse whose CP are already spent closes the window, and the move must
-    // refuse for that same reason.
+    // The one outer guard the predicate does own: a spent impulse closes the window.
     const G = fresh();
     const cardId = ACTION_CARDS.find((card) => card.type === "response" && card.id !== "IE-A067")?.id as CardId;
     const power: Power = "GE";
@@ -226,9 +206,8 @@ describe("D01 — a card's printed gate agrees with its move", () => {
 
 describe("D01 — a Great War card's gate agrees with playGwCardMove", () => {
   /**
-   * A GW scenario gives a real `gw` container.  With no live impulse ledger the
-   * move takes the pre-27.1 path, which is exactly the path `gwCardProblem`
-   * documents; both modes are swept because the ledger changes the answer.
+   * A GW scenario gives a real `gw` container; with no live impulse ledger the
+   * move takes the pre-27.1 path `gwCardProblem` documents. Both modes are swept.
    */
   const gwTemplate = (turn: number): ImperialElegyState => {
     const G = setupImperialElegy(makeCtx(), {scenario: "gwTutorial"});
@@ -254,7 +233,6 @@ describe("D01 — a Great War card's gate agrees with playGwCardMove", () => {
             readySeat(G, power, cardId);
             G.phase = "gwManeuver";
             G.powers[power].gwCard = cardId;
-            // The GW card is held in its own slot, not in the action hand.
             G.powers[power].hand = G.powers[power].hand.filter((id) => id !== cardId);
             const gate = {ok: gwCardProblem(G, power, mode) === null, reason: gwCardProblem(G, power, mode) ?? undefined};
             const before = withoutLog(G);
@@ -274,18 +252,12 @@ describe("D01 — a Great War card's gate agrees with playGwCardMove", () => {
 
 describe("D01 — the phase gate agrees with the moves it guards", () => {
   /**
-   * Each row is a positive control that proves the move is legal in the action
-   * phase, so a refusal after the phase changes is attributable to the phase
-   * gate and not to some unrelated precondition.  `family` is the gate's own
-   * name for the action, so the table also pins the mapping.
+   * Each row is a positive control proving the move is legal in the action phase,
+   * so a refusal after the phase change is attributable to the phase gate.
    */
   interface PhaseCase {
     family: ActionFamily;
-    /**
-     * Prepare a fresh action-phase board so this action is legal.  Each one was
-     * probed against the move first: the point of the test is the phase gate,
-     * not whether a 3-step army fits.
-     */
+    /** Prepare a fresh action-phase board on which this action is legal. */
     prepare: (G: ImperialElegyState) => void;
     /** Dispatch in the action phase; must return undefined. */
     act: (G: ImperialElegyState, power: Power) => string | void;
@@ -357,7 +329,7 @@ describe("D01 — the phase gate agrees with the moves it guards", () => {
         continue;
       }
       for (const phase of ["wartime", "gwManeuver"] as const) {
-        // Negative: the same board, in a phase the printed list excludes.
+      // Negative: the same board, in a phase the printed list excludes.
         const G = clone(control);
         G.phase = phase;
         if (phase === "wartime") {

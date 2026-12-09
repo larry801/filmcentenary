@@ -39,7 +39,6 @@ test("the mat prints the player display's numbers and slots", () => {
   expect(html).toContain('data-testid="ie-mat"');
   expect(html).toContain('data-power="GE"');
   expect(html).toContain('data-active="true"');
-  // The compact figures the printed display leads with.
   expect(html).toContain('data-testid="ie-mat-stability"');
   expect(html).toContain('data-testid="ie-mat-manpower"');
   expect(html).toContain('data-testid="ie-mat-industry"');
@@ -47,12 +46,10 @@ test("the mat prints the player display's numbers and slots", () => {
   expect(html).toContain('data-testid="ie-mat-colonial"');
   expect(html).toContain(`>${me.stability}<`);
   expect(html).toContain(`>${me.industry}<`);
-  // Reserves, the Industry Card slot and the CP chain are actual slots.
   expect(html).toContain(`data-testid="ie-mat-reserves"`);
   expect(html).toContain('data-testid="ie-mat-industry-card"');
   expect(html).toContain('data-testid="ie-mat-cp-chain"');
   expect(html).toContain("0/2");
-  // The printed display is one click away.
   expect(html).toContain('data-testid="ie-mat-display"');
   expect(html).toContain("印刷面板");
 });
@@ -101,7 +98,6 @@ test("the Austrian mat prints the eight nationalities with rights and citizenshi
   expect(html).toContain("意大利");
   expect(html).toContain("完整公民权");
   expect(html).toContain("权利");
-  // Another power's display has no such table.
   expect(render(G, "GE")).not.toContain('data-testid="ie-mat-au-nationalities"');
 });
 
@@ -121,9 +117,7 @@ test("each mat string is Chinese in the zh_CN UI", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
 // The printed display: every track box and every value under it.
-// ---------------------------------------------------------------------------
 
 /** The boxes of one track, read back from the markup as their printed labels. */
 const boxesOf = (html: string, testId: string): string[] => {
@@ -163,14 +157,12 @@ test("the stability track prints the VP, BM and card of each box", () => {
   const html = render(G);
   const stability = boxesOf(html, "ie-mat-stability-boxes");
   expect(stability).toEqual(POWER_DEFS.GE.stability.map((_, i) => String(i)));
-  // Boxes 0 and 1 print a boxed "-1 card" and box 6 a boxed "+1 card": the
-  // printed boxed value is a plus/minus card marker (10.2/10.3), which the
-  // display shows with a sign.  It is not an absolute hand size.
+  // Boxes 0 and 1 print a boxed "-1 card" and box 6 a boxed "+1 card": the printed
+  // boxed value is a plus/minus card marker (10.2/10.3), not an absolute hand size.
   const zero = stabilityNote(POWER_DEFS.GE.stability[0], (n, signed) => `${signed && n > 0 ? "+" : ""}${n} card${Math.abs(n) === 1 ? "" : "s"}`);
   expect(zero).toBe("-2 VP · -2 BM · -1 card");
   const six = stabilityNote(POWER_DEFS.GE.stability[6], (n, signed) => `${signed && n > 0 ? "+" : ""}${n} card${Math.abs(n) === 1 ? "" : "s"}`);
   expect(six).toBe("+1 card");
-  // The mat prints the current box's effect in words.
   expect(html).toContain('data-testid="ie-mat-stability-effect"');
   expect(html).toContain("当前 3");
 });
@@ -233,7 +225,6 @@ test("the draw figure is the engine's 10.2 count, not the industry column", () =
 test("the national characteristics are folded under the tracks", () => {
   const html = render(game());
   expect(html).toContain('data-testid="ie-mat-characteristics"');
-  // GE's first characteristic, in the zh_CN UI.
   expect(html).toContain("运动战");
 });
 
@@ -247,9 +238,8 @@ test("a blockade caps the industry track at the current maximum", () => {
 });
 
 test("only the displays that print a secondary manpower track show one", () => {
-  // `ensureStateDefaults` fills `secondaryManpower`/`arabKeys` on every power,
-  // but only the UK and OT displays print those ladders.  A German mat must not
-  // claim "2/0" or offer an Arab-keys chip.
+  // `ensureStateDefaults` fills `secondaryManpower`/`arabKeys` on every power, but
+  // only the UK and OT displays print those ladders; a German mat must not claim "2/0".
   const G = game();
   const german = render(G, "GE");
   expect(german).not.toContain("人力 <b>2/0</b>");

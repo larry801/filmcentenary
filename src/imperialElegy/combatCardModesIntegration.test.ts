@@ -18,9 +18,7 @@ import {
 import {placeUnit} from "./engine/effects";
 import {resolvePending} from "./moves";
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
+// --- Fixtures ---
 
 const makeCtx = (dice: number[] = [6], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -78,13 +76,10 @@ const optionLabel = (G: ImperialElegyState, id: string): string =>
 const expectedLabel = (mode: CombatCardMode): string => `Play ${mode.label}`;
 
 /**
- * A UK attack on the fortified GE port of Gibraltar.  At turn 4 the port's
- * mines are four dice (all 6s with this ctx), but the roll is deferred until
- * after the pre-dice combat-card window.
- *
- * Giving GE `A066` keeps a defender card window open after the UK play, which
- * leaves the applied battle live for DRM assertions instead of resolving
- * straight into the dice and losses.
+ * A UK attack on the fortified GE port of Gibraltar at turn 4: the port's mines
+ * are four dice, rolled after the pre-dice combat-card window. A defender `A066`
+ * keeps the window open after the UK play, leaving the applied battle live for
+ * DRM assertions instead of resolving straight into the dice and losses.
  */
 const openMinedPortBattle = (
   hand: CardId[],
@@ -108,8 +103,8 @@ const openMinedPortBattle = (
 };
 
 /**
- * A GE attack on a RU-held Saxony.  `defenderHand` keeps the defender's card
- * window open so the attacker's applied battle copy stays live.
+ * A GE attack on RU-held Saxony; `defenderHand` keeps the defender's window open
+ * so the attacker's applied battle copy stays live.
  */
 const openLandCardWindow = (
   hand: CardId[],
@@ -140,9 +135,7 @@ const modeOf = (cardId: CardId, modeId: string): CombatCardMode => {
   return mode;
 };
 
-// ---------------------------------------------------------------------------
-// Mode selection in the card window
-// ---------------------------------------------------------------------------
+// --- Mode selection in the card window ---
 
 describe("combat-card mode options", () => {
   test("A066 offers its no-mines and +1 naval modes", () => {
@@ -150,7 +143,6 @@ describe("combat-card mode options", () => {
 
     expect(G.pending?.kind).toBe("combatCard");
     expect(G.pending?.power).toBe("UK");
-    // The window is built from availableCombatCardModes, one option per mode.
     expect(cardOptionIds(G)).toEqual([
       "card:IE-A066:noMines",
       "card:IE-A066:navalDrm",
@@ -159,7 +151,6 @@ describe("combat-card mode options", () => {
       "noMines",
       "navalDrm",
     ]);
-    // Labels come from the mode definitions, not the raw card id.
     expect(optionLabel(G, "card:IE-A066:noMines")).toBe(
       expectedLabel(modeOf("IE-A066", "noMines")),
     );
@@ -191,9 +182,7 @@ describe("combat-card mode options", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Resolving a chosen mode
-// ---------------------------------------------------------------------------
+// --- Resolving a chosen mode ---
 
 describe("combat-card mode resolution", () => {
   test("A066 no-mines prevents the deferred mine losses", () => {
@@ -203,8 +192,7 @@ describe("combat-card mode resolution", () => {
     // finishes here, so read the (still-mutated) battle object rather than G.battle.
     expect(control.battle.mines).toBe(4);
 
-    // Keep a defender card window open so the applied battle stays live (the
-    // 19.5 port DRMs and deferred mines would otherwise finish it).
+    // A defender card window keeps the applied battle live (19.5 DRMs/mines would finish it).
     const {G, ctx, battle} = openMinedPortBattle(["IE-A066"], ["IE-A066"]);
     expect(battle.notes).toContain("minefield");
     expect(battle.mines).toBe(0);
@@ -216,7 +204,6 @@ describe("combat-card mode resolution", () => {
     expect(applied?.notes).toContain("noMines");
     expect(applied?.mines).toBe(0);
     expect(applied?.attackerDrm).toBe(battle.attackerDrm);
-    // The noMines mode suppresses the four mine hits entirely.
     expect(applied?.mines).toBe(0);
   });
 
@@ -276,9 +263,7 @@ describe("combat-card mode resolution", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Invalid choices must not consume the card or touch the battle
-// ---------------------------------------------------------------------------
+// --- Invalid choices must not consume the card or touch the battle ---
 
 describe("combat-card mode validation", () => {
   test("rejects unknown cards, unoffered modes and malformed selections without mutation", () => {
@@ -309,7 +294,6 @@ describe("combat-card mode validation", () => {
     expect(G.battle).toBe(battle);
     expect(G.powers.UK.hand).toEqual(["IE-A066"]);
 
-    // A valid choice still works after the rejected attempts.
     expect(resolvePending(G, ctx, "card:IE-A066:navalDrm")).toBeUndefined();
     expect(G.powers.UK.hand).not.toContain("IE-A066");
     expect(G.discard).toContain("IE-A066");

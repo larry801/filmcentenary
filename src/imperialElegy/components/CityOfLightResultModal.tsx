@@ -1,12 +1,9 @@
 /**
- * The City of Light's after-roll report.
- *
- * H-FR-5 reads "Roll a die; if the result is less than or equal to the current
- * turn gain 1 City of Light point."  The roll used to end with only a log line,
- * so the table could miss the raw die, the CP the seat forgone, the modified
- * result and why it did or did not score.  The engine now keeps
- * `G.cityOfLightReport`; this dialog reads it from shared state, so every seat
- * raises the same report, and it is dismissible like the battle result.
+ * The City of Light's after-roll report (H-FR-5: "Roll a die; if the result is
+ * less than or equal to the current turn gain 1 City of Light point").  The
+ * engine keeps `G.cityOfLightReport`; this dismissible dialog reads it from
+ * shared state, so every seat raises the same report with the raw die, the CP
+ * the seat forgone, the modified result and why it did or did not score.
  */
 import React from "react";
 import type {CityOfLightReport} from "../types";
@@ -53,7 +50,7 @@ const CityOfLightResultBody = ({report, locale, t}: {
 }) => {
   const seatName = (t.seats as Record<string, string>)[report.power] ?? report.power;
   // The point cannot exceed the printed six, so a true `gained` may not have
-  // moved the counter.  Say so instead of claiming a point that was not added.
+  // moved the counter; say so instead of claiming a point that was not added.
   const atCap = report.gained && report.points === report.pointsBefore;
   const verdict = atCap
     ? bi(locale, "Already at the printed cap: no point added", "已达牌面上限：未增加点数")
@@ -97,8 +94,8 @@ const CityOfLightResultBody = ({report, locale, t}: {
         </div>
       </dl>
 
-      {/* The comparison the card prints, stated literally: this is the line the
-          table needs to see why the point was or was not gained. */}
+      {/* The comparison the card prints, stated literally: the line that shows
+          why the point was or was not gained. */}
       <p className="ie-city-of-light-compare" data-testid="ie-city-of-light-compare">
         {bi(
           locale,

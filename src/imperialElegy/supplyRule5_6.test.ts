@@ -1,17 +1,7 @@
 /**
- * 5.6 / 5.6.3 — supply is traced from a controlled home **key**, and a broken
- * peacetime LoC is repaired *immediately*, not at the next impulse.
- *
- * Two defects were live in the shared engine:
- *
- *  1. `locFriendlySpace` accepted any space the power or a wartime ally merely
- *     *held*, home territory included.  A player could therefore draw supply
- *     from an ordinary home space (or from an ally's home territory) even
- *     though it controlled no home key there.  Britain holding Shanghai (a
- *     foreign key) sat in supply.
- *  2. `displacePeacetimeBrokenLoc` only ran at the start of the owning player's
- *     impulse, so an army stranded by an event or a treaty stayed out of supply
- *     for the rest of the turn.  5.6.3 prints "immediately displace".
+ * 5.6 / 5.6.3 — supply traces from a controlled home **key**, and a broken
+ * peacetime LoC is repaired immediately, not at the next impulse: a merely-held
+ * home space is no source (Britain in Shanghai), and displacement does not wait.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, WarState} from "./types";
@@ -69,14 +59,11 @@ const war = (G: ImperialElegyState, attacker: Power = "GE", defender: Power = "F
   } as unknown as WarState;
 };
 
-// ---------------------------------------------------------------------------
 // 5.6 — sources must be controlled home KEYS
-// ---------------------------------------------------------------------------
 
 test("a foreign key a power holds with no home key there gives no supply", () => {
   const G = blank();
-  // UK holds London (its own home key) and Shanghai (Qing China's key).  The
-  // Shanghai garrison has no British home key behind it.
+  // UK holds London (its home key) and Shanghai (Qing's): no British home key behind Shanghai.
   own(G, "UK", "london");
   G.spaces.shanghai.occupiedBy = "UK";
   expect(isSupplySource(G, "UK", "shanghai", false)).toBe(false);
@@ -104,12 +91,10 @@ test("wartime supply runs through an ally's controlled home key it could not use
   own(G, "GE", "berlin", "silesia");
   own(G, "AU", "saxony");
   G.spaces.saxony.occupiedBy = "GE";
-  // The peacetime trace only follows German control, so the occupied
-  // Austrian key next to Silesia cannot certify a second source.
+  // The peacetime trace follows German control only, so the occupied Austrian key cannot certify.
   expect(isSupplySource(G, "GE", "silesia")).toBe(false);
   war(G, "GE", "FR");
-  // The occupied ally key is friendly during the war; it still cannot be a
-  // *second source* for Germany itself, which needs a German home key.
+  // The ally key is friendly but cannot be a second source: Germany needs a German key.
   expect(isSupplySource(G, "GE", "saxony", false)).toBe(false);
   // Austria's entry makes its occupied home key a friendly corridor.
   G.war!.attackerAllies.push("AU");
@@ -119,15 +104,12 @@ test("wartime supply runs through an ally's controlled home key it could not use
   expect(G.units[army.id].space).toBe("silesia");
 });
 
-// ---------------------------------------------------------------------------
 // 5.6.3 — broken lines repair immediately
-// ---------------------------------------------------------------------------
 
 test("repairBrokenLinesOfCommunication displaces a stranded army at once", () => {
   const G = blank();
   own(G, "GE", "berlin", "pomerania");
-  // Galicia is Austrian: the German army standing there has no German home key
-  // it can reach, so it is out of supply and must leave.
+  // Galicia is Austrian: the German army there has no German key and is out of supply.
   const army = placeUnit(G, "GE", "army", "galicia", 2);
   expect(hasLoc(G, "GE", "galicia")).toBe(false);
   const moved = repairBrokenLinesOfCommunication(G, "GE");
@@ -146,9 +128,7 @@ test("the impulse upkeep still repairs a peacetime broken LoC", () => {
   expect(G.units[army.id].steps).toBe(2);
 });
 
-// ---------------------------------------------------------------------------
 // 5.6.3 — the live move layer repairs a broken LoC in the same resolution
-// ---------------------------------------------------------------------------
 
 const moveCtx = (): Ctx => ({
   playerID: "0",

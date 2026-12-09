@@ -11,8 +11,8 @@ import {cardImageSrc} from "./preferences";
 
 /**
  * Imperial Elegy card list. Names, effects and card types are bilingual in
- * `cards.data.ts` / `goals.ts`, so the table follows the active locale. Type
- * labels and power names come from the game's own i18n dictionary.
+ * `cards.data.ts` / `goals.ts`, so the table follows the active locale; type
+ * labels and power names come from the i18n dictionary.
  */
 const ImperialElegyCardTable = () => {
     i18n.use();

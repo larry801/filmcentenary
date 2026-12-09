@@ -1,21 +1,14 @@
 /**
- * A required card choice, raised as a modal.
+ * A required card choice, raised as a modal: the diplomacy step (pick one of
+ * your home cards) or the end step (keep one of three National Goals).  Both
+ * are blockers, so they are their own dialog rather than a panel in the Orders
+ * body.
  *
- * Two rules put a card choice on screen: the diplomacy step (pick one of your
- * home cards) and the end step (keep one of three National Goals).  Both are
- * blockers — nothing else in the Orders panel can be played around them — so
- * they used to be painted at the top of the Orders body, where they pushed the
- * space's action list below the fold and read as "one more panel".
- *
- * They are their own dialog now.  The home card cannot be dismissed (the step
- * cannot continue without one), while the Goal pick may be closed: continuing
- * keeps the first Goal, which is exactly what the printed hint promises.  Focus
- * is trapped, Escape closes only what may be closed, and focus returns to the
- * element that opened the dialog.
- *
- * The body is `HandChoices`, unchanged, so the faces, the buttons and their test
- * ids are the same ones the inline panel rendered.  The shell is the shared
- * `Modal`, so the card choice and the decision dialog cannot drift apart.
+ * The home-card choice cannot be dismissed; the Goal pick may be closed, and
+ * closing keeps the first Goal as the printed hint promises.  Focus is trapped,
+ * Escape closes only what may be closed, and focus returns to the opener.  The
+ * body is `HandChoices` and the shell the shared `Modal`, so the card choice
+ * and the decision dialog cannot drift apart.
  */
 import React from "react";
 import {bi} from "./boardHelpers";
@@ -31,8 +24,8 @@ export interface CardChoiceModalProps {
   locale: "en" | "zh_CN";
   title: string;
   /**
-   * What the footer button says.  The Goal pick keeps the first Goal when it is
-   * closed; a closed home-card dialog only hides the choice, which stays owed.
+   * Footer button label.  Closing the Goal pick keeps the first Goal; closing
+   * the home-card dialog only hides a choice that stays owed.
    */
   continueLabel?: string;
   onClose: () => void;

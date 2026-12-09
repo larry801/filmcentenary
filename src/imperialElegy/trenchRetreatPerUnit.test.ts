@@ -1,9 +1,8 @@
 /**
  * 18.7 / 28.1.1 — a trench battle forces the losing side out of the shared
- * space.  When the defeated force is mixed (e.g. two allied contingents whose
- * only legal spaces differ), `combatRetreat` offers per-unit destinations as
- * one single decision; a single possible assignment stays deterministic and a
- * unit with no legal space is eliminated.
+ * space.  When the defeated force is mixed (allied contingents with different
+ * legal spaces), `combatRetreat` offers per-unit destinations in one decision;
+ * a single assignment stays deterministic and a unit with no legal space is eliminated.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -60,9 +59,8 @@ const clearLand = (G: ImperialElegyState, space: string): void => {
 };
 
 /**
- * A same-space trench battle at Saxony: GE attacks the shared space and wins,
- * pushing the FR + UK defenders out.  Bavaria/Bohemia can be made friendly to
- * FR only and Silesia to UK only, so the two contingents cannot share a space.
+ * A same-space trench battle at Saxony: GE wins and pushes the FR + UK defenders
+ * out; Bavaria/Bohemia can be FR-only and Silesia UK-only, so they cannot share.
  */
 const fixture = (spaces: {
   bavaria: "FR" | "UK" | "GE";
@@ -85,8 +83,7 @@ const fixture = (spaces: {
   const ge = placeUnit(G, "GE", "army", "saxony", 2).id;
   const fr = placeUnit(G, "FR", "army", "saxony", 2).id;
   const uk = placeUnit(G, "UK", "army", "saxony", 2).id;
-  // GE's own spaces stay enemy-held for the retreating allies; the three
-  // border spaces are minor-controlled and aligned to one of the two allies.
+  // GE's own spaces stay enemy-held for the retreating allies; the border spaces align to one ally.
   G.spaces.berlin.control = "GE";
   for (const [space, ally] of Object.entries(spaces) as [string, string][]) {
     const state = G.spaces[space];
@@ -133,7 +130,6 @@ describe("28.1.1 per-unit trench retreat", () => {
     expect(destinations[fr].sort()).toEqual(["bavaria", "bohemia"]);
     expect(destinations[uk]).toEqual(["silesia"]);
 
-    // Stale/foreign answers keep the decision open.
     expect(resolvePending(G, makeCtx([], "0"), ids[0])).toBe(INVALID_MOVE);
     expect(resolvePending(G, ctx, "berlin")).toBe(INVALID_MOVE);
     expect(G.pending?.kind).toBe("combatRetreat");
@@ -176,8 +172,7 @@ describe("28.1.1 per-unit trench retreat", () => {
   test("a unit with no legal space is eliminated while the rest retreat", () => {
     const {G, ctx, uk} = fixture({bavaria: "FR", silesia: "GE", bohemia: "FR"});
     finishBattle(G, ctx);
-    // UK has no legal space: only FR is movable, with Bavaria and Bohemia as
-    // group choices.
+    // UK has no legal space, so only FR moves, with Bavaria and Bohemia as group choices.
     expect(G.pending?.kind).toBe("combatRetreat");
     expect(G.pending?.power).toBe("FR");
     expect(G.pending!.options.map((option) => option.id).sort()).toEqual(["bavaria", "bohemia"]);

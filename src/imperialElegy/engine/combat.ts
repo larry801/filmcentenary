@@ -85,16 +85,7 @@ export {supportDenySpaces} from "./combatCards";
 /** 28.1.1 trench-battle marker statuses. */
 export type TrenchStatus = "attacker" | "deadlock" | "defender";
 
-/**
- * Rule 28.1.1: "If either the Attacker or Defender force the other to retreat
- * by launching a successful attack, the status is shifted in favor of their
- * side.  An unsuccessful attack does not alter the status ... A Deadlock occurs
- * when the power/s who had the advantage are forced to retreat."
- *
- * So a side that already holds the advantage keeps it by winning; the other
- * side's win shifts the marker to them, except that forcing the advantaged
- * side to retreat produces a deadlock instead.
- */
+/** Rule 28.1.1: a win shifts the trench marker toward the winner; forcing the advantaged side back is a deadlock. */
 export const nextTrenchStatus = (
   current: TrenchStatus,
   winner: "attacker" | "defender",
@@ -123,17 +114,12 @@ export const clearTrenchBattleMarker = (G: ImperialElegyState, space: SpaceId): 
   if (G.gw) delete G.gw.trenches[space];
 };
 
-/**
- * 28.1.5: "When a side completely vacates a trench battle space, the trench
- * battle marker is removed and the opposing player immediately occupies (or
- * retains control of) the space."  A trench battle exists only while two
- * hostile forces share the space.  Returns true when the marker was removed.
- */
+/** 28.1.5: when one side vacates a trench battle space the marker is removed and the other occupies it; true when removed. */
 export const pruneTrenchBattle = (G: ImperialElegyState, space: SpaceId): boolean => {
   const state = G.spaces[space];
   if (!state || !state.trench) return false;
-  // Map every unit to the side it fights for: player units to their power,
-  // minor units to their controlling ally (or to their own minor power).
+  // Map every unit to the side it fights for: player units to their power, minor
+  // units to their controlling ally (or their own minor power).
   const sides = [...new Set(
     landUnitsIn(G, space)
       .filter((unit) => unit.steps > 0)
@@ -207,11 +193,7 @@ const stabilityDrm = (G: ImperialElegyState, power: Power): number => {
   return effect?.bm ?? 0;
 };
 
-/**
- * 18.2.1: "OT Arab armies receive this modifier earlier than OT Turkish
- * armies."  A main force containing Arab armies reads the printed `abm`
- * column; the worse of the two values covers a mixed stack.
- */
+/** 18.2.1: a main force with Arab armies reads the printed `abm` column, the worse of the two values covering a mixed stack. */
 const stabilityDrmForForce = (G: ImperialElegyState, power: Power, unitIds: readonly string[]): number => {
   const p = G.powers[power];
   const def = POWER_DEFS[power];
@@ -227,34 +209,21 @@ const stabilityDrmForForce = (G: ImperialElegyState, power: Power, unitIds: read
   return Math.min(bm, effect.abm);
 };
 
-/**
- * 27.5: "if a player's manpower reaches zero it becomes exhausted.  A player
- * with exhausted manpower ... receives a permanent -1 modifier for both land
- * and naval battles for the rest of the GW."  The GW-only guard keeps the
- * pre-war games (which have no manpower exhaustion clause) unaffected.
- */
+/** 27.5: at zero manpower a player is exhausted: permanent -1 on land and naval battles for the rest of the GW (GW-only guard). */
 export const manpowerExhausted = (G: ImperialElegyState, power: Power): boolean =>
   G.gw?.active === true && isPower(power) && (G.powers[power]?.manpower ?? 0) <= 0;
 
-/**
- * The player who controls the defending side of a battle, or null for a minor
- * defending alone.  A player main defender, a player-controlled space and a
- * minor's controlling ally all count; the attacker is never a defender.
- */
+/** The player controlling the defending side, or null for a minor alone; a player defender/space/controlling ally counts, never the attacker. */
 export const defenderSupportPower = (
   G: ImperialElegyState,
   battle: BattleState,
 ): Power | null => {
-  // `beginLandBattle`/`beginNavalBattle` set the real main defender (a player
-  // unit owner or a minor's controlling ally).  Trust it first: scanning the
-  // space for any player unit would also pick up a neutral/allied bystander
-  // that is not part of the main defense force.
+  // Trust the recorded main defender first: scanning the space would also pick up
+  // a neutral/allied bystander that is not part of the main defense force.
   //
-  // It must still be an actual *player*: a unified Italy that entered the Great
-  // War on its own fights under `"IT"`, which is not a seat.  Returning that
-  // name made `defenderHasPlayer` report "a player decides", so the engine
-  // skipped the no-player fallback and opened a `combatLosses` decision owned by
-  // `"IT"` — a decision nobody can answer, which deadlocked the game.
+  // It must still be an actual *player*: a unified Italy fighting alone uses "IT",
+  // which is not a seat, and returning it opened a `combatLosses` decision nobody
+  // could answer, deadlocking the game.
   if (battle.defender !== battle.attacker && isPower(battle.defender)) return battle.defender;
   const state = G.spaces[battle.to];
   if (!state) return null;
@@ -267,12 +236,7 @@ export const defenderSupportPower = (
 export const defenderHasPlayer = (G: ImperialElegyState, battle: BattleState): boolean =>
   defenderSupportPower(G, battle) !== null;
 
-/**
- * A unit may support a side only when it belongs to that side.  For a
- * minor-held space the defender side is the minor (or its controlling ally),
- * never the attacker: the previous blanket filter admitted every player unit,
- * which leaked the attacker's own units into the defender's support list.
- */
+/** A unit supports only its own side; a minor-held space's defender is the minor (or its ally), never the attacker. */
 const unitCanSupportSide = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -291,23 +255,17 @@ const unitCanSupportSide = (
   const controller = G.spaces[space]?.ally ?? null;
   if (side === "attacker") return controller === battle.attacker;
   if (leader === null) {
-    // A minor defending alone can only be supported by other non-player units
-    // in independent (non-player-controlled) spaces.
+    // A minor defending alone can only be supported by other non-player units in
+    // independent (non-player-controlled) spaces.
     return controller === null;
   }
-  // A minor-led defense may be supported by other minor powers' armies; those
-  // units are halved unless they belong to the defending minor itself.  A
-  // player-led defense only admits minor units controlled by that player.
+  // A minor-led defense may be supported by other minors' armies (halved unless
+  // they belong to the defending minor); a player-led one only by that player's.
   if (battle.notes.includes("minorDefender") && controller === null) return true;
   return controller === leader;
 };
 
-/**
- * The power (or minor power) whose units count as "the same power" for the
- * half-support rule (18.3.2).  For a minor-led defense this is the DEFENDING
- * MINOR, not the player controlling it: the controller's own armies and every
- * other minor's armies are a different power and therefore halved.
- */
+/** The "same power" for the 18.3.2 half-support rule: for a minor-led defense the defending minor, so others are halved. */
 const supportLeader = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -334,13 +292,7 @@ export const committedSupport = (
 
 export const MAX_SUPPORT_SPACES = 2;
 
-/**
- * 5.6.2 (3): an army with a broken LoC cannot provide support.  Player armies
- * trace as before; 5.6.1/5.6.2 also apply to a non-player (minor) power's
- * armies, which trace to their own home key or to an allied player's supply
- * source.  Rebels, US and Italian units are not minor powers and keep their
- * previous behaviour.
- */
+/** 5.6.2 (3): a broken LoC forbids support; 5.6.1/5.6.2 trace minor armies too, while rebels/US/Italian units keep their behaviour. */
 const locBlocksSupport = (G: ImperialElegyState, space: SpaceId, unit: Unit): boolean => {
   if (G.war === null && !G.gw?.active) return false;
   if (isPower(unit.owner)) return brokenLoc(G, unit.owner, space);
@@ -357,9 +309,8 @@ export const supportCandidates = (G: ImperialElegyState, _power: Power, battle: 
   const out: {space: SpaceId; units: string[]; fp: number}[] = [];
   // A062 can deny support from a space for the rest of the battle.
   const denied = new Set(battle.supportDenied ?? []);
-  // 18.3.1: supporting armies adjacent to BOTH battle spaces may all support;
-  // armies adjacent to only one provide a single army.  Red (`severe`)
-  // connections never provide support.
+  // 18.3.1: armies adjacent to BOTH battle spaces may all support; those adjacent
+  // to only one provide a single army.  Red (`severe`) connections never support.
   const leader = supportLeader(G, battle, side);
   // RU Endless Space (33.5): support into or out of a Russian home space is
   // halved.  The characteristic helper owns the from/to space check.
@@ -374,16 +325,15 @@ export const supportCandidates = (G: ImperialElegyState, _power: Power, battle: 
     const units = landUnitsIn(G, adjacent).filter(
       (u) =>
         isArmyKind(u.kind) &&
-        // 15.2.3: armies placed by deploy reserves cannot support in the
-        // impulse they were placed.
+        // 15.2.3: an army placed by deploy reserves cannot support that impulse.
         u.flags?.deployedThisImpulse !== true &&
         // 5.6.2: a broken LoC forbids support.
         !locBlocksSupport(G, adjacent, u) &&
         unitCanSupportSide(G, battle, side, adjacent, u),
     );
     if (units.length === 0) continue;
-    // 18.3.1: a supporting space linked only by red/severe connections cannot
-    // support at all; a sea link is not a land support route either.
+    // 18.3.1: a space linked only by red/severe connections cannot support at
+    // all; a sea link is not a land support route either.
     const landLinks = connectionsOf(adjacent)
       .map((c) => ({to: c.a === adjacent ? c.b : c.a, type: c.type}))
       .filter((link) => link.to === battle.from || link.to === battle.to)
@@ -392,12 +342,10 @@ export const supportCandidates = (G: ImperialElegyState, _power: Power, battle: 
     let adjFrom = landLinks.some((link) => link.to === battle.from);
     let adjTo = landLinks.some((link) => link.to === battle.to);
     if (!adjFrom && !adjTo) continue;
-    // GW trench battle (28.1.3): "all units supporting a trench battle are
-    // automatically adjacent to both the attacker and the defender because
-    // they're both in the same space" — the clause describes the intra-space
-    // battle, so the auto-adjacency applies only when the battle is fought
-    // inside one space (from === to).  The halving itself stays on the
-    // supporting space's own marker for every battle (28.1.3/18.3.2).
+    // GW trench battle (28.1.3): all units supporting a trench battle are
+    // automatically adjacent to both sides because they share the space, so the
+    // auto-adjacency applies only when from === to; the halving itself stays on
+    // the supporting space's own marker for every battle (28.1.3/18.3.2).
     const supportingTrench =
       Boolean(G.gw?.active) &&
       !battle.notes.includes("cancelTrenches") &&
@@ -407,14 +355,14 @@ export const supportCandidates = (G: ImperialElegyState, _power: Power, battle: 
       adjTo = true;
     }
     const allowed = battle.amphibious && side === "attacker" ? 1 : adjFrom && adjTo ? units.length : 1;
-    // Half support conditions (18.3.2).  Only a space whose usable links are
-    // ALL difficult is halved; clear + difficult is explicitly not halved.
+    // Half support conditions (18.3.2): only a space whose usable links are ALL
+    // difficult is halved; clear + difficult is explicitly not halved.
     let halved = landLinks.length > 0 && landLinks.every((link) => link.type === "difficult");
     // Different power (or different minor) than the side's leader.
     if (leader !== null && units.some((unit) => unit.owner !== leader)) halved = true;
     if (endlessSpace.halvesSupport) halved = true;
     // Only a supporting space that is itself in a trench battle is halved;
-    // merely attacking into a trench space does not halve adjacent support.
+    // attacking into a trench space does not halve adjacent support.
     if (supportingTrench) halved = true;
     let fp = units.slice(0, allowed).reduce((sum, u) => sum + unitFp(u), 0);
     if (halved) fp = Math.ceil(fp / 2);
@@ -423,11 +371,7 @@ export const supportCandidates = (G: ImperialElegyState, _power: Power, battle: 
   return out;
 };
 
-/**
- * Candidates this side may still commit: at most two spaces, and never a space
- * that already supports this battle.  Used both for the decision options and
- * for validating a `chooseSupport` call.
- */
+/** Candidates still committable: at most two spaces, never a duplicate; used for the options and to validate `chooseSupport`. */
 export const availableSupportCandidates = (
   G: ImperialElegyState,
   power: Power,
@@ -466,12 +410,7 @@ const openSupportWindow = (
   return true;
 };
 
-/**
- * Recompute already-committed support FPs after a battle-wide modifier changes
- * (GW-03/GW-04 cancelling trenches).  Support was declared before the card
- * window, so the stored `fp` values include the trench halving that the card
- * has just removed.
- */
+/** Recompute committed support FPs after GW-03/GW-04 cancel trenches: the stored `fp` still includes the removed halving. */
 export const recomputeBattleSupport = (G: ImperialElegyState, battle: BattleState): void => {
   const unitFpOf = (id: string): number => {
     const unit = unitById(G, id);
@@ -486,10 +425,9 @@ export const recomputeBattleSupport = (G: ImperialElegyState, battle: BattleStat
     const candidates = supportCandidates(G, power, battle, side);
     for (const entry of entries) {
       const candidate = candidates.find((item) => item.space === entry.space);
-      // Restore the full FP of every army that was already allowed to support.
-      // The committed `units` remain authoritative for "allowed armies": GW-03
-      // cancels the trench restrictions, it does not retroactively reduce a
-      // declared support space.
+      // Restore the full FP of every army already allowed to support: the committed
+      // `units` stay authoritative, since GW-03 cancels the trench restrictions
+      // rather than retroactively reducing a declared support space.
       const ids = entry.units.length > 0 ? entry.units : candidate?.units ?? [];
       const full = ids.reduce((sum, id) => sum + unitFpOf(id), 0);
       if (!candidate) {
@@ -498,33 +436,17 @@ export const recomputeBattleSupport = (G: ImperialElegyState, battle: BattleStat
       }
       const candidateFull = candidate.units.reduce((sum, id) => sum + unitFpOf(id), 0);
       // The candidate's fp/full ratio carries any remaining half condition
-      // (different power, difficult-only link, Endless Space) with the trench
-      // halving already removed.
+      // (different power, difficult-only link, Endless Space) minus the trench halving.
       const ratio = candidateFull > 0 ? candidate.fp / candidateFull : 1;
       entry.fp = Math.ceil(full * ratio);
     }
   }
 };
 
-/**
- * 12.8 / 15.4: allied-minor command is defined once in `rules.ts` so the battle
- * path, the wartime march/rail planner and the Great War maneuvers agree.
- * Re-exported for the existing callers in this module's public surface.
- */
+/** 12.8 / 15.4: allied-minor command lives in `rules.ts` so battle, march/rail and GW maneuvers agree. */
 export {commandsAlliedMinor};
 
-/**
- * Why a land battle cannot start, or null when it can.
- *
- * The gate used to answer only `null`, so the panel could not tell a player
- * which printed condition refused the attack — every non-Great-War refusal
- * read as "no adjacent enemy".  Each branch keeps its own code now; the
- * warnings are the board's table (`components/actionAvailability.ts`), so the
- * engine still speaks codes, not prose.
- *
- * The gate deliberately has no adjacency test: adjacency is a targeting
- * concern, and rule tests start battles between non-adjacent spaces.
- */
+/** Why a land battle cannot start, or null; codes are worded in `components/actionAvailability.ts`.  No adjacency test (targeting only). */
 export type LandBattleProblem =
   /** 32.1: a non-US attack would put units in the one space reserved for the US. */
   | "us-south"
@@ -547,12 +469,7 @@ export type LandBattleCheck =
   | {ok: true; attackUnits: Unit[]; defendUnits: Unit[]; trenchTerrain: boolean}
   | {ok: false; problem: LandBattleProblem};
 
-/**
- * The units and legality gate of `beginLandBattle`, with a reason for every
- * refusal.  `beginLandBattle` returns null exactly when this is not ok, so a
- * caller that only needs the yes/no answer (the bot's destination sweep, the
- * map's rings) can ask it without cloning the state for a throwaway battle.
- */
+/** The units and legality gate of `beginLandBattle`, with a reason per refusal; null exactly when the battle is refused. */
 export const checkLandBattle = (
   G: ImperialElegyState,
   actor: Power,
@@ -560,12 +477,12 @@ export const checkLandBattle = (
   to: SpaceId,
 ): LandBattleCheck => {
   const deny = (problem: LandBattleProblem): LandBattleCheck => ({ok: false, problem});
-  // 32.1: a non-US attack into the South would put enemy units in the one
-  // space the print reserves for the US — no legal battle.
+  // 32.1: a non-US attack into the South would put enemy units in the one space
+  // reserved for the US — no legal battle.
   if (usSouthEntryRefusal(G, actor, to) !== null) return deny("us-south");
   const allyImpulse = gwAllyImpulseFor(G, actor);
-  // The owner filter first, then 15.2.3: telling "nothing to attack with" from
-  // "everything deployed this impulse" is exactly what the panel needs.
+  // Owner filter first, then 15.2.3, so the panel can tell "nothing to attack
+  // with" from "everything deployed this impulse".
   const candidates = landUnitsIn(G, from).filter(
     (u) =>
       u.owner === actor ||
@@ -580,20 +497,17 @@ export const checkLandBattle = (
   const attackUnits = candidates.filter((u) => u.flags?.deployedThisImpulse !== true);
   if (attackUnits.length === 0) return deny("attackers-deployed-this-impulse");
   const hostileDefenders = landUnitsIn(G, to).filter((u) => hostileOwner(G, actor, u.owner, to));
-  // 21.4: "When attacking such spaces, players must first attack the units
-  // belonging to enemy powers."  Rebel armies in a space that also holds
-  // enemy-power units stand out of this battle; the attacker may turn on them
-  // on a subsequent impulse (or from a decisive battle).  A rebel-only space
-  // stays a legal rebel battle (12.16), except the friendly rebels of a
-  // liberation war, which `hostileOwner` already removed above.
+  // 21.4: players must first attack the units of enemy powers, so rebels in a
+  // space also holding enemy-power units stand out of this battle; a rebel-only
+  // space stays a legal rebel battle (12.16) unless the rebels are friendly.
   const enemyPowerUnits = hostileDefenders.some((u) => !String(u.owner).startsWith("REBEL:"));
   const defendUnits = enemyPowerUnits
     ? hostileDefenders.filter((u) => !String(u.owner).startsWith("REBEL:"))
     : hostileDefenders;
   if (defendUnits.length === 0 && defenceFortFp(G, to) === 0) return deny("no-defender");
-  // 12.16 / 13.4: a neutral non-player is not a legal land-battle target.  The
-  // declaration routes (13.4.1/13.4.2) must make it a belligerent first.  A
-  // mixed stack stays legal while at least one unit is a real enemy.
+  // 12.16 / 13.4: a neutral non-player is not a legal land-battle target; the
+  // declaration routes (13.4.1/13.4.2) must make it a belligerent first.  A mixed
+  // stack stays legal while at least one unit is a real enemy.
   if (defendUnits.length > 0 && !defendUnits.some((u) => legalLandBattleTarget(G, actor, u.owner, to))) {
     return deny("defender-not-a-belligerent");
   }
@@ -603,22 +517,18 @@ export const checkLandBattle = (
       return deny("defender-not-a-belligerent");
     }
   }
-  // 28.1.2: "Only units in a given trench battle space can initiate a land
-  // battle in that space.  Adjacent armies cannot initiate a battle in trench
-  // battle spaces."  So a marker space is attacked only from inside it, and a
-  // same-space battle is only legal while the marker is present.
+  // 28.1.2: only units in a trench battle space can initiate a battle there, so a
+  // marker space is attacked only from inside it.
   const trenchMarker = Boolean(G.spaces[to].trench);
   if (trenchMarker && from !== to) return deny("trench-marker-from-outside");
-  // 12.16: "rebel armies and non-rebel units can occupy the same space,
-  // meaning that battles against rebel armies can be conducted from adjacent
-  // spaces or from the same space."  A same-space battle is otherwise 28.1.2's
-  // trench-battle form only.
+  // 12.16: rebels and non-rebel units may share a space, so a rebel battle may be
+  // fought from adjacent spaces or the same space; otherwise same-space is 28.1.2.
   const rebelOnlyDefence =
     defendUnits.length > 0 && defendUnits.every((u) => String(u.owner).startsWith("REBEL:"));
   if (from === to && !trenchMarker && !rebelOnlyDefence) {
     return deny("same-space-needs-trench-or-rebels");
   }
-  // 28.1: trenches exist in every key from GW turn 1.  Only a force with a
+  // 28.1: trenches exist in every key from GW turn 1; only a force with a
   // full-strength army in its main attack force may attack a trench space.
   const trenchTerrain =
     Boolean(G.gw?.active) &&
@@ -679,18 +589,17 @@ export const beginLandBattle = (
     : defendUnits;
   const playerDefender = defenceCandidates.find((u) => isPower(u.owner))?.owner as Power | undefined;
   const controlDefender = isPower(G.spaces[to].control) ? G.spaces[to].control : undefined;
-  // A minor's controlling ally defends with the minor (15.4).  The ally is a
-  // real player for support/card decisions, so it takes precedence over the
-  // `actor` fallback used only for a minor defending completely alone.
+  // A minor's controlling ally defends with the minor (15.4).  The ally is a real
+  // player for support/card decisions, so it takes precedence over the `actor`
+  // fallback used only for a minor defending completely alone.
   const allyDefender =
     isPower(G.spaces[to].ally) && G.spaces[to].ally !== actor
       ? G.spaces[to].ally
       : undefined;
   const defender = playerDefender ?? controlDefender ?? allyDefender ?? actor;
-  // `defender` still falls back to the attacker when no player controls the
-  // minor, so the battle has a power for the loss/retreat helpers.  The
-  // defender support/card windows are gated on `defenderSupportPower`, not on
-  // the presence of this note, so they are never offered to the attacker.
+  // `defender` falls back to the attacker when no player controls the minor, so the
+  // battle has a power for the loss/retreat helpers; the defender support/card
+  // windows are gated on `defenderSupportPower`, never this note.
   const defenderMinor = playerDefender === undefined && controlDefender === undefined;
   const battle: BattleState = {
     kind: "land",
@@ -719,9 +628,8 @@ export const beginLandBattle = (
   };
   if (defenderMinor) {
     battle.notes.push("minorDefender");
-    // 15.4.2/32.4: keep the real non-player defender in the battle record.
-    // `battle.defender` stays the attacker fallback the loss/retreat helpers
-    // need, but logs, the result dialog and the report read this field.
+    // 15.4.2/32.4: keep the real non-player defender in the battle record; `battle.defender`
+    // stays the attacker fallback, but logs, result dialog and report read this field.
     const nonPlayer = defenceCandidates.find((unit) => !isPower(unit.owner))?.owner;
     if (nonPlayer !== undefined) battle.defenderNonPlayer = nonPlayer;
   }
@@ -729,15 +637,14 @@ export const beginLandBattle = (
   // GW-08/09 Political Pressure: record that this power made a land attack in
   // the current GW turn (the end-of-turn check reads `landAttackTurn`).
   if (G.gw?.active) G.powers[actor].flags.landAttackTurn = G.gw.turn;
-  // Modifiers.  Every clause below records its name with `recordBattleDrm` so
-  // the battle panel and the result dialog can explain both totals.
+  // Modifiers.  Every clause records its name with `recordBattleDrm` so the panel
+  // and result dialog can explain both totals.
   if (amphibious) recordBattleDrm(battle, "attacker", -1, "amphibious", undefined, "rule");
   const landDefenderLeader = defenderSupportPower(G, battle);
   const attackerStability = stabilityDrmForForce(G, actor, battle.mainAttack);
-  // 18.2.1: "minor powers fighting a battle alone never incur this penalty."
-  // A defence with no player leader (a lone minor or an empty fort) records no
-  // stability DRM — the old fallback charged the ATTACKER's stability against
-  // the defender side.
+  // 18.2.1: "minor powers fighting a battle alone never incur this penalty", so a
+  // defence with no player leader (a lone minor or an empty fort) records none —
+  // the old fallback charged the ATTACKER's stability against the defender side.
   const defenderStability = landDefenderLeader === null ? 0 : stabilityDrmForForce(G, landDefenderLeader, battle.mainDefense);
   recordBattleDrm(battle, "attacker", attackerStability, "stability", {
     power: actor,
@@ -747,10 +654,9 @@ export const beginLandBattle = (
     power: defender,
     value: G.powers[defender]?.stability,
   }, "rule");
-  // 18.2.1: "Manpower exhausted (GW only): -1" is part of the printed land
-  // battle modifier list, not only the 19.5 naval one.  Supporting armies never
-  // suffer it (the rule applies to units in the main attack/defense), so the
-  // side's leader is charged exactly once.
+  // 18.2.1: the "manpower exhausted (GW only): -1" printed modifier is part of the
+  // land list, not only 19.5's naval one.  Supporting armies never suffer it, so
+  // the side's leader is charged exactly once.
   if (manpowerExhausted(G, actor)) {
     recordBattleDrm(battle, "attacker", -1, "manpowerExhausted", undefined, "rule");
     battle.notes.push("manpowerExhaustedAttacker");
@@ -763,9 +669,8 @@ export const beginLandBattle = (
   if (isReducedOnly(defenceCandidates) && defenceFortFp(G, to) === 0) {
     recordBattleDrm(battle, "defender", -1, "reducedOnly", undefined, "rule");
   }
-  // National characteristics (1st Army, Indian armies, Zouaves, Prussian
-  // Military Tradition): route the helper's DRM by the side it reports, and
-  // keep each of its named sources so the breakdown names the clause.
+  // National characteristics (1st Army, Indian armies, Zouaves, Prussian Military
+  // Tradition): route each DRM by the side it reports and keep its named sources.
   const attackerCharacteristic = landBattleModifier(G, actor, battle);
   for (const source of attackerCharacteristic.sources) {
     if (source.side !== "attacker") continue;
@@ -780,13 +685,11 @@ export const beginLandBattle = (
   if (conn && (conn.type === "difficult" || conn.type === "severe")) {
     recordBattleDrm(battle, "attacker", -1, "difficultTerrain", {space: to}, "rule");
   }
-  // A023/A024 New Rifles / New Artillery (errata): "Your armies gain a +1 land
-  // battle modifier in each battle fought during this war.  This modifier is a
-  // total of +1, not +1 per army, and your armies only provide this bonus if
-  // they are in the main attack force or main defense force."  The flag is
-  // shared on `G.flags`, so the playing belligerent is stamped on its own
-  // `PowerState.flags` (see `playResponseCard`) and the +1 follows that side:
-  // it is a side-level DRM, never one per army, and it applies on defense too.
+  // A023/A024 New Rifles / New Artillery (errata): "+1 land battle modifier in
+  // each battle fought during this war", a total of +1 rather than per army, and
+  // only for armies in the main force.  The shared `G.flags` value is stamped on
+  // the playing belligerent's own `PowerState.flags` (see `playResponseCard`), so
+  // the +1 follows that side and applies on defense too.
   if (G.flags.warLandDrm && G.war) {
     const warDrm = Number(G.flags.warLandDrm);
     const warDrmOwner = POWERS.find((p) => G.powers[p]?.flags.warLandDrm === true) ?? null;
@@ -807,12 +710,11 @@ export const beginLandBattle = (
   }
   if (G.persistent.machineGuns) battle.notes.push("machineGuns");
   if (G.persistent.hydraulicRecoil) battle.notes.push("hydraulicRecoil");
-  // 18.2.1 / 5.6.2: a force whose armies have a broken LoC suffers -1.  A unit
-  // at sea (amphibious assault) is out of the land LoC network and is not
-  // charged twice; the amphibious -1 above already models the landing.
+  // 18.2.1 / 5.6.2: a force whose armies have a broken LoC suffers -1.  A unit at
+  // sea (amphibious assault) is out of the land LoC network and not charged twice.
   if (G.war !== null || G.gw?.active) {
-    // 5.6.2: the force itself suffers -1 when out of supply, and so do the
-    // minor armies fighting in it (their own 5.6.1 trace).
+    // 5.6.2: the force itself suffers -1 when out of supply, and so do the minor
+    // armies fighting in it (their own 5.6.1 trace).
     const attackerOutOfSupply =
       (!isNavalBox(from) && brokenLoc(G, actor, from)) ||
       attackUnits.some((u) => isMinorPowerOwner(u.owner) && minorBrokenLoc(G, u.owner, from)) ||
@@ -832,8 +734,8 @@ export const beginLandBattle = (
     }
   }
   G.battle = battle;
-  // GW tutorial (playbook p. 7): record every land battle fought during GW turn
-  // 0 so the winter step can check AU's printed Serbian-battle clause.
+  // GW tutorial (playbook p. 7): record every land battle fought during GW turn 0
+  // so the winter step can check AU's printed Serbian-battle clause.
   if (G.gw?.active && G.gw.turn === 0) {
     (G.gw.turnZeroBattles ??= []).push({attacker: actor, to});
   }
@@ -852,14 +754,7 @@ const supportDecisionPower = (
   side: "attacker" | "defender",
 ): Power | null => (side === "attacker" ? battle.attacker : defenderSupportPower(G, battle));
 
-/**
- * A078/A080/A091: offer the controlling player the *choice* of committing an
- * elite corps / elite colonial EF for its printed +1.  The bonus is never
- * automatic, because committing it is what triggers the printed
- * auto-elimination against a non-rebel army.
- *
- * Returns true when a decision was opened (the caller then stops the sequence).
- */
+/** A078/A080/A091: offer the *choice* of committing an elite unit's printed +1 (committing triggers auto-elimination); true when opened. */
 const openEliteBonusWindow = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -880,9 +775,8 @@ const openEliteBonusWindow = (
     return false;
   }
   asked[side] = true;
-  // 18.2.1: "Each side can only commit one elite unit in a given battle."  A
-  // stack with several eligible units picks the one it risks — the committed
-  // unit is eliminated when the battle is lost.
+  // 18.2.1: each side may commit only one elite unit per battle; a stack with
+  // several eligible units picks the one it risks.
   if (candidates.length === 1) {
     openDecision(G, ctx, decision(
       "combatElite",
@@ -919,12 +813,7 @@ const openEliteBonusWindow = (
   return true;
 };
 
-/**
- * A078/A080/A091 sit between the combat-card windows and the dice: the player
- * has seen which cards are available and now decides whether to spend the
- * elite unit's printed +1 (and, against a non-rebel army, the unit itself).
- * Returns true when a decision was opened.
- */
+/** A078/A080/A091 sit between the card windows and the dice: spend the elite +1 (and the unit) or not; true when opened. */
 const openEliteBonusSequence = (G: ImperialElegyState, ctx: Ctx, battle: BattleState): boolean => {
   if (!eliteBonusAsked(battle, "attacker") && openEliteBonusWindow(G, ctx, battle, "attacker")) return true;
   if (!eliteBonusAsked(battle, "defender") && openEliteBonusWindow(G, ctx, battle, "defender")) return true;
@@ -938,9 +827,8 @@ const eliteBonusAsked = (battle: BattleState, side: "attacker" | "defender"): bo
 export const chooseSupport = (G: ImperialElegyState, ctx: Ctx, spaceOrDone: string): void => {
   const battle = G.battle;
   if (!battle) return;
-  // A062's "choose a space that cannot support" uses the same combatSupport
-  // pending kind so the generic pending resolver can drive it; the battle flag
-  // tells this helper which sub-decision is active.
+  // A062's "choose a space that cannot support" reuses the combatSupport pending
+  // kind so the generic resolver can drive it; the battle flag names the sub-decision.
   if (battle.pendingSupportDeny) {
     chooseSupportDeny(G, ctx, spaceOrDone);
     return;
@@ -972,8 +860,8 @@ export const chooseSupport = (G: ImperialElegyState, ctx: Ctx, spaceOrDone: stri
       }
     } else {
       committedSupport(battle, side).push(chosen);
-      // 18.3 allows up to two supporting spaces per side, attacker first; keep
-      // the same side's window open while another legal space remains.
+      // 18.3 allows up to two supporting spaces per side, attacker first; keep the
+      // side's window open while another legal space remains.
       const power = decisionPower ?? battle.attacker;
       if (openSupportWindow(G, ctx, battle, side, power)) return;
     }
@@ -981,10 +869,8 @@ export const chooseSupport = (G: ImperialElegyState, ctx: Ctx, spaceOrDone: stri
   if (side === "attacker") {
     const defenderDecisionPower = defenderSupportPower(G, battle);
     battle.supportSide = "defender";
-    // A minor defending alone has no player to make the choice: commit every
-    // legal support (or none) and move on, never opening a window to the
-    // attacker.  A minor with a controlling ally is represented by that ally
-    // and gets the normal window.
+    // A minor defending alone has no player to choose: commit every legal support
+    // and move on.  A minor with a controlling ally gets the normal window.
     if (defenderDecisionPower !== null) {
       if (openSupportWindow(G, ctx, battle, "defender", defenderDecisionPower)) return;
     } else {
@@ -998,19 +884,11 @@ export const chooseSupport = (G: ImperialElegyState, ctx: Ctx, spaceOrDone: stri
   openCombatCardWindow(G, ctx, battle, "attacker");
 };
 
-/**
- * A defender-side window is safe only when a player controls the minor (or a
- * normal defender exists).  `battle.defender` may be the attacker fallback, so
- * checking that field alone is not enough.
- */
+/** A defender window is safe only when a player controls the minor (or a normal defender exists); `battle.defender` can be the attacker. */
 const hasDefenderPlayer = (G: ImperialElegyState, battle: BattleState): boolean =>
   defenderHasPlayer(G, battle);
 
-/**
- * A played GW card is no longer faceup.  The flag is a public
- * `POWER:cardId,...` string in top-level `G.flags`; drop only this power's
- * entry so other powers' faceup combat cards stay visible.
- */
+/** A played GW card is no longer faceup: drop only this power's `POWER:cardId,...` entry so others stay visible. */
 const clearFaceupCombat = (G: ImperialElegyState, power: Power): void => {
   const raw = G.flags.gwFaceupCombat;
   if (typeof raw !== "string" || raw.length === 0) return;
@@ -1027,21 +905,20 @@ export const openCombatCardWindow = (G: ImperialElegyState, ctx: Ctx, battle: Ba
     afterCombatCardWindow(G, ctx);
     return;
   }
-  // Availability (side, land/naval, GW era, Dreadnoughts, before/after dice)
-  // and the printed alternatives are owned by the data-driven helpers; the
-  // window only formats one option per playable (card, mode) pair.
+  // Availability (side, land/naval, GW era, Dreadnoughts, before/after dice) and
+  // the printed alternatives are owned by the data-driven helpers; this formats one
+  // option per playable (card, mode) pair.
   const modes = availableCombatCardModes(G, power, battle);
-  // IE-A043 may also be played from the discard pile (special clause); that is
-  // a separate source option, not a printed mode of the card.
+  // IE-A043 may also be played from the discard pile (special clause): a separate
+  // source option, not a printed mode of the card.
   const discardA043 = canPlayA043FromDiscard(G, power, battle);
   if (modes.length === 0 && !discardA043) {
     afterCombatCardWindow(G, ctx);
     return;
   }
   const choices = modes.map(({cardId, mode}) => {
-    // Only a synthesized single default mode keeps the historical
-    // `card:<id>` option id; cards with printed alternatives carry the mode
-    // in both the id and the label.
+    // Only a synthesized single default mode keeps the historical `card:<id>`
+    // option id; printed alternatives put the mode in id and label.
     const singleMode = mode.id === "default" && combatCardModes(COMBAT_CARD_BY_ID[cardId]).length === 1;
     const id = singleMode ? `card:${cardId}` : `card:${cardId}:${mode.id}`;
     return option(id, `Play ${mode.label}`, undefined, false, `打出 ${mode.labelZh}`);
@@ -1065,10 +942,7 @@ export const openCombatCardWindow = (G: ImperialElegyState, ctx: Ctx, battle: Ba
   ));
 };
 
-/**
- * Open the first post-dice combat-card window (GW-05/GW-06) for `side`, if that
- * side has one.  Returns true when a decision was opened.
- */
+/** Open the first post-dice combat-card window (GW-05/GW-06) for `side`; true when opened. */
 const openAfterDiceWindow = (G: ImperialElegyState, ctx: Ctx, battle: BattleState, side: "attacker" | "defender"): boolean => {
   const power = side === "attacker" ? battle.attacker : defenderSupportPower(G, battle);
   if (!power || (side === "defender" && power === battle.attacker)) return false;
@@ -1100,10 +974,7 @@ export const openSupportDenyDecision = (
   return true;
 };
 
-/**
- * Resolve the elite-bonus decision: record the committed units, then continue
- * the post-support sequence (the other side's question, then the cards).
- */
+/** Resolve the elite-bonus decision: record the committed units and continue the sequence (other side, then cards). */
 export const resolveEliteBonus = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -1115,9 +986,8 @@ export const resolveEliteBonus = (
   if (!battle) return;
   if (commit) {
     const candidates = eliteBonusCandidates(G, battle, side);
-    // 18.2.1: one elite unit per side per battle.  The chosen unit wins when
-    // the player picked one; otherwise the stack's first eligible unit is
-    // committed (the single-candidate case is the ordinary path).
+    // 18.2.1: one elite unit per side per battle.  The chosen unit wins when the
+    // player picked one, else the stack's first eligible unit.
     const chosen = candidates.find((unit) => unit.id === chosenUnitId) ?? candidates[0];
     const units = chosen ? [chosen] : [];
     const ids = units.map((unit) => unit.id);
@@ -1132,8 +1002,8 @@ export const resolveEliteBonus = (
       battle.eliteBonusKinds = {...battle.eliteBonusKinds, defender: kinds};
       battle.eliteBonusOwners = {...battle.eliteBonusOwners, defender: owners};
     }
-    // Record the printed condition now: the opposing units may be removed by
-    // step losses before the battle ends.
+    // Record the printed condition now: step losses may remove the opposing units
+    // before the battle ends.
     battle.eliteBonusVsRebel = {
       ...battle.eliteBonusVsRebel,
       [side]: !opponentIsNonRebelArmy(G, battle, side),
@@ -1146,9 +1016,9 @@ export const resolveEliteBonus = (
     });
   }
   G.pending = null;
-  // Continue where the elite question interrupted: the remaining elite
-  // question, then the dice.  Read the battle back from `G` because opening a
-  // decision may have replaced the object the caller held.
+  // Continue where the elite question interrupted: the remaining elite question,
+  // then the dice.  Read the battle back from `G` because opening a decision may
+  // have replaced the object the caller held.
   const current = G.battle;
   if (!current) return;
   if (openEliteBonusSequence(G, ctx, current)) return;
@@ -1172,13 +1042,12 @@ export const chooseSupportDeny = (G: ImperialElegyState, ctx: Ctx, space: SpaceI
     return;
   }
   battle.supportDenied = [...new Set([...(battle.supportDenied ?? []), space])];
-  // If support was already declared (the normal engine order is support then
-  // cards), the denied space loses that support too.
+  // If support was already declared (support comes before cards), the denied space
+  // loses that support too.
   battle.supportAttack = battle.supportAttack.filter((entry) => entry.space !== space);
   battle.supportDefense = battle.supportDefense.filter((entry) => entry.space !== space);
-  // A recorded BDRM total must drop the denied FP as well.  Normally the card
-  // resolves before the dice, so this is a no-op, but it keeps the invariant
-  // true for direct/test callers.
+  // A recorded BDRM total must drop the denied FP as well; normally a no-op because
+  // the card resolves before the dice, but it keeps the invariant true for tests.
   refreshBattleDrmTotals(G, battle);
   battle.pendingSupportDeny = false;
   if (G.pending?.context?.supportDeny === true) G.pending = null;
@@ -1209,23 +1078,14 @@ const openGwRerollChoice = (
   ));
 };
 
-/**
- * 12.12: a fort falls when ENEMY units enter its space, so ownership decides —
- * a player owner falls to a power at war with it, a minor owner to a power at
- * war with the minor's controller.
- */
+/** 12.12: a fort falls when ENEMY units enter, so ownership decides — a minor owner falls when at war with its controller. */
 const fortOwnerHostile = (G: ImperialElegyState, power: Power, owner: PowerOrMinor): boolean => {
   if (isPower(owner)) return atWar(G, power, owner);
   const controller = minorController(G, owner);
   return controller !== null ? atWar(G, power, controller) : false;
 };
 
-/**
- * The fort that defends `space`.  3.4.1(3): "Any fort that exists in the
- * Istanbul space is also considered to exist in the Dardanelles space so long
- * as both spaces are OT controlled" (19.9 repeats it for naval battles), so a
- * battle at the Dardanelles reads Istanbul's fort as its own.
- */
+/** The fort defending `space`; 3.4.1(3): Istanbul's fort also defends the Dardanelles while both are OT (19.9 repeats it). */
 export const effectiveDefenceFort = (
   G: ImperialElegyState,
   space: SpaceId,
@@ -1240,13 +1100,7 @@ export const effectiveDefenceFort = (
   return own;
 };
 
-/**
- * The fort FP the defence actually receives: the fort must still belong to the
- * side holding the space (12.12 keeps a captured fort from fighting for its
- * former owner's enemy), and the 3.4.1(3) Istanbul mirror applies.  A minor
- * holder keeps a friendly power's station fort — hostility, not marker
- * equality, is the test.
- */
+/** Fort FP the defence receives: the fort must belong to the holding side (12.12), plus the 3.4.1(3) mirror; hostility, not equality. */
 const defenceFortFp = (G: ImperialElegyState, space: SpaceId): number => {
   const fort = effectiveDefenceFort(G, space);
   if (fort === null) return 0;
@@ -1273,15 +1127,13 @@ const battleFpTotals = (
   G: ImperialElegyState,
   battle: BattleState,
 ): {attackFp: number; defenceFp: number} => {
-  // 5.2.1: "the presence of even a single dreadnought halves the total FP of
-  // all enemy naval squadrons. If both sides have a dreadnought(s) then both
-  // sides' naval squadrons half their FP" — each side halves against the
-  // opponent's dreadnoughts, so compute both flags before either total.
+  // 5.2.1: "the presence of even a single dreadnought halves the total FP of all
+  // enemy naval squadrons"; each side halves against the opponent's dreadnoughts,
+  // so both flags are computed before either total.
   const attackHasDreadnought = battle.mainAttack.some((id) => unitById(G, id)?.kind === "dreadnought");
   const defenceHasDreadnought = battle.mainDefense.some((id) => unitById(G, id)?.kind === "dreadnought");
-  // 5.1.4: an expeditionary force is worth 2 FP versus rebel armies and/or
-  // other EFs, 0 FP versus non-rebel armies — the opponent's composition
-  // decides, per side.
+  // 5.1.4: an expeditionary force is worth 2 FP versus rebel armies and/or other
+  // EFs, 0 versus non-rebel armies — the opponent's composition decides, per side.
   const attackFacesSoft = battle.mainDefense.some((id) => {
     const u = unitById(G, id);
     return u !== undefined && (u.kind === "rebelArmy" || u.kind === "expeditionary");
@@ -1309,26 +1161,12 @@ const refreshBattleDrmTotals = (G: ImperialElegyState, battle: BattleState): voi
   const {attackFp, defenceFp} = battleFpTotals(G, battle);
   battle.attackDrmTotal = battle.attackerDrm + eliteBonusDrm(battle, "attacker") + Math.max(0, attackFp - defenceFp);
   battle.defenceDrmTotal = battle.defenderDrm + eliteBonusDrm(battle, "defender") + Math.max(0, defenceFp - attackFp);
-  // A frozen breakdown must move with the totals it explains, or the panel
-  // would show a list that no longer adds up after denied support.
+  // A frozen breakdown must move with the totals it explains, or the panel shows a
+  // list that no longer adds up after denied support.
   if (battle.drmBreakdown !== undefined) battle.drmBreakdown = liveDrmBreakdown(G, battle);
 };
 
-/**
- * The complete named DRM breakdown for a battle, ready for the board and the
- * result dialog.
- *
- * The recorded sources cover every clause that mutated `attackerDrm` /
- * `defenderDrm`.  Two contributions are derived rather than recorded — the
- * committed elite bonus and the force-point differential — because both are
- * recomputed from the live main forces/support every time they are needed
- * (support may change after a card resolves).  They are added here so the
- * listed entries always add up to the printed totals.
- *
- * Once the dice are rolled the battle freezes a snapshot (`drmBreakdown`), so
- * a running loss sequence or a finished report still explains the roll it
- * actually scored rather than the board as it looks afterwards.
- */
+/** The complete named DRM breakdown; derived elite bonus and force-point edge are added so entries total the printed DRMs, and the post-roll snapshot explains the roll scored. */
 const liveDrmBreakdown = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -1377,8 +1215,8 @@ const liveDrmBreakdown = (
       detail: {count: defenderFpEdge},
     });
   }
-  // A080 Machine Guns changes a die instead of a total; listing it at 0 keeps
-  // the report honest about why a rolled 1 or 2 counted as 3.
+  // A080 Machine Guns changes a die instead of a total; listing it at 0 keeps the
+  // report honest about why a rolled 1 or 2 counted as 3.
   if (machineGunsApplies(G, battle, "attacker")) {
     attacker.push({key: "machineGuns", side: "attacker", drm: 0, origin: "flag"});
   }
@@ -1394,11 +1232,7 @@ export const battleDrmBreakdown = (
   battle: BattleState,
 ): BattleDrmBreakdown => battle.drmBreakdown ?? liveDrmBreakdown(G, battle);
 
-/**
- * Re-freeze an already-rolled battle's snapshot after a late modifier (19.5's
- * failed-avoid roll and 33.6's Jihad are both legal at this point in some
- * callers).  A battle that has not rolled keeps its live list.
- */
+/** Re-freeze an already-rolled snapshot after a late modifier (19.5 avoid roll, 33.6 Jihad); an unrolled battle keeps its live list. */
 export const refreshBattleDrmSnapshot = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -1434,17 +1268,7 @@ const dreadnoughtStepsIn = (G: ImperialElegyState, ids: readonly string[]): numb
     return sum + (unit && unit.kind === "dreadnought" && unit.steps > 0 ? unit.steps : 0);
   }, 0);
 
-/**
- * 19.4/19.6: fix the dreadnought-loss quota once the battle losses are known.
- *
- * "Dreadnought Losses: the majority (more than half) of step losses from mines
- * must be taken by dreadnoughts if any are present" (19.4) and "the majority
- * (more than half) of step losses in naval battles must be taken by
- * dreadnoughts if any are present" (19.6).  Mine hits are part of the
- * attacker's loss total, so the quota is the larger of the two printed
- * majorities, capped by the dreadnought steps actually available.  The
- * allocation helpers then restrict the owner's choice until it is met.
- */
+/** 19.4/19.6: the majority of mine and naval step losses must fall on dreadnoughts; the quota is the larger majority, capped by available steps. */
 const recordDreadnoughtRequirement = (G: ImperialElegyState, battle: BattleState): void => {
   if (battle.kind !== "naval") return;
   const mines = Math.max(0, battle.mines ?? 0);
@@ -1470,11 +1294,7 @@ const dreadnoughtQuotaRemaining = (battle: BattleState, side: "attacker" | "defe
   return Math.max(0, required - taken);
 };
 
-/**
- * 19.4/19.6: while a side still owes dreadnought step losses, only its
- * dreadnoughts may take the next loss.  Once the quota is met the normal 18.6
- * candidate order (player units first) governs the remainder.
- */
+/** 19.4/19.6: while the dreadnought quota is owed only dreadnoughts may take losses; afterwards 18.6's order governs. */
 const withDreadnoughtPriority = (
   battle: BattleState,
   side: "attacker" | "defender",
@@ -1501,9 +1321,9 @@ const recomputeBattleResult = (G: ImperialElegyState, battle: BattleState): void
     if (result.victor === "attacker") defenderLosses *= 2;
     else attackerLosses *= 2;
   }
-  // 19.4: mine hits are added after the decisive doubling (and never trigger
-  // the trench penalty), exactly as in `rollBattleDice`.  Adding them before
-  // the doubling made a GW-05 reroll double the mine hits.
+  // 19.4: mine hits are added after the decisive doubling (and never trigger the
+  // trench penalty), exactly as in `rollBattleDice`; adding them before the
+  // doubling made a GW-05 reroll double the mine hits.
   attackerLosses += battle.trench ? 1 : 0;
   if (!battle.notes.includes("noMines")) attackerLosses += Math.max(0, battle.mines ?? 0);
   battle.attackerLosses = attackerLosses;
@@ -1515,10 +1335,7 @@ const recomputeBattleResult = (G: ImperialElegyState, battle: BattleState): void
   recordDreadnoughtRequirement(G, battle);
 };
 
-/**
- * GW-05 "Capable Commander": reroll one battle die, recompute the differential
- * and CRT losses from the recorded dice/BDRMs, then resume the battle once.
- */
+/** GW-05 "Capable Commander": reroll one die, recompute differential/CRT losses, resume the battle once. */
 export const chooseGwReroll = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -1556,11 +1373,7 @@ export const chooseGwReroll = (
   afterCombatCardWindow(G, ctx);
 };
 
-/**
- * A091 `*` row: the victor answered the optional "+1 loss to both sides".
- * Applies or skips the extra losses, then resumes the loss step that the
- * decision interrupted.
- */
+/** A091 `*` row: the victor answered the optional "+1 loss to both sides"; applies/skips it, then resumes the loss step. */
 export const resolveHydraulicRecoil = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -1584,7 +1397,7 @@ export const resolveHydraulicRecoil = (
 export const afterCombatCardWindow = (G: ImperialElegyState, ctx: Ctx): void => {
   const battle = G.battle;
   if (!battle) return;
-  // GW-05/GW-06 are printed "after dice"; resolveBattleRoll opens their window
+  // GW-05/GW-06 are printed "after dice": `resolveBattleRoll` opens their window
   // while the battle is already at the losses stage.
   if (battle.stage === "lossesAttack" && battle.attackerRoll !== undefined) {
     const completed = battle.cardSide;
@@ -1614,10 +1427,8 @@ export const playCombatCard = (G: ImperialElegyState, ctx: Ctx, selection: strin
   if (!isCombatCardId(cardId)) return;
   const def = COMBAT_CARD_BY_ID[cardId];
   const side = battle.cardSide ?? "attacker";
-  // A defending side with no player (an independent major's units, a lone
-  // minor) cannot play a combat card at all: `G.powers[power]` would be
-  // undefined and every later lookup would throw or create a decision its
-  // "owner" can never answer.
+  // A defending side with no player (an independent major's units, a lone minor)
+  // cannot play a combat card: `G.powers[power]` would be undefined.
   let power: Power;
   if (side === "attacker") {
     power = battle.attacker;
@@ -1626,8 +1437,8 @@ export const playCombatCard = (G: ImperialElegyState, ctx: Ctx, selection: strin
     if (defending === null) return;
     power = defending;
   }
-  // IE-A043's special discard-pile play.  It is not a printed mode: reserve
-  // the choice of which hand card to discard, then resolve after that choice.
+  // IE-A043's special discard-pile play (not a printed mode): reserve the discard
+  // choice, then resolve after that choice.
   if (modeId === "discard") {
     if (cardId !== "IE-A043") return;
     if (power !== "GE" || !canPlayA043FromDiscard(G, power, battle)) return;
@@ -1648,9 +1459,8 @@ export const playCombatCard = (G: ImperialElegyState, ctx: Ctx, selection: strin
   }
   let mode: CombatCardMode | undefined;
   if (modeId !== undefined) {
-    // Only a mode this power is currently offered may be played.  Validate the
-    // pair against the same helper that built the window, then resolve the
-    // canonical mode object from the card definition.
+    // Only a mode this power is currently offered may be played: validate the pair
+    // against the helper that built the window, then take the canonical mode.
     const offered = availableCombatCardModes(G, power, battle).some(
       (entry) => entry.cardId === cardId && entry.mode.id === modeId,
     );
@@ -1658,25 +1468,24 @@ export const playCombatCard = (G: ImperialElegyState, ctx: Ctx, selection: strin
     mode = combatCardModes(def).find((entry) => entry.id === modeId);
     if (!mode) return;
   } else if (!availableCombatCards(G, power, battle).includes(cardId)) {
-    // A bare card id stays valid (legacy callers and single-mode cards), but it
-    // must still be offered for this side, battle kind, era and timing.
+    // A bare card id stays valid (legacy callers and single-mode cards), but it must
+    // still be offered for this side, battle kind, era and timing.
     return;
   }
   const card = CARD_BY_ID[cardId];
   const cardHolder = G.powers[power];
   if (def.source === "greatWar") {
-    // GW cards are played from the GW slot or from the faceup cards in front
-    // of the power, never from the hand.
+    // GW cards are played from the GW slot or the faceup cards in front, never
+    // from the hand.
     if (cardHolder && cardHolder.gwCard === cardId) cardHolder.gwCard = null;
     else removeGwCombatCardInFront(G, power, cardId);
     clearFaceupCombat(G, power);
   } else {
     cardHolder.hand = cardHolder.hand.filter((id) => id !== cardId);
   }
-  // GW-03/GW-04 are never discarded: after the battle they go facedown in
-  // front of the opponent (26.1), handled by `finishBattle`.  Every other GW
-  // combat card (GW-05/GW-06) goes to the GW discard pile, NEVER the action
-  // discard: that pile is reshuffled into the action deck.
+  // GW-03/GW-04 are never discarded: they go facedown in front of the opponent after
+  // the battle (26.1).  Other GW combat cards (GW-05/GW-06) go to the GW discard
+  // pile, NEVER the action discard, which is reshuffled into the action deck.
   const faceDownAfterBattle = cardId === "IE-GW-03" || cardId === "IE-GW-04";
   if (card && removesAfterPlay(G, cardId)) G.removed.push(cardId);
   else if (def.source === "greatWar") {
@@ -1686,10 +1495,10 @@ export const playCombatCard = (G: ImperialElegyState, ctx: Ctx, selection: strin
   } else if (!faceDownAfterBattle) {
     G.discard.push(cardId);
   }
-  // Apply the selected printed mode to a copy, then make it the live battle.
-  // The helper reads `battle.cardSide` for the DRM target and `G.gw.turn` for
-  // the GW-03/GW-04 trench clause.  A bare card id keeps the combined legacy
-  // effect (notably IE-A061's printed +2 and no-mines clauses together).
+  // Apply the selected printed mode to a copy, then make it the live battle.  The
+  // helper reads `battle.cardSide` for the DRM target and `G.gw.turn` for the
+  // GW-03/GW-04 trench clause; a bare card id keeps the combined legacy effect
+  // (notably IE-A061's +2 and no-mines clauses together).
   const next = mode
     ? applyCombatCardModeToBattle(battle, def, mode, G.gw?.turn ?? 0)
     : applyCombatCardToBattle(battle, def, G.gw?.turn ?? 0);
@@ -1699,16 +1508,16 @@ export const playCombatCard = (G: ImperialElegyState, ctx: Ctx, selection: strin
       : battle.attacker;
     next.faceDownCards = [...(next.faceDownCards ?? []), {cardId, holder: opponent}];
   }
-  // The A058/A059/A062 and A043 "draw an additional card at the end of the
-  // battle" clause is queued once, when the card resolves.  A043's discard-pile
-  // play explicitly does NOT draw (handled in `resolveCombatDiscard`).
+  // The A058/A059/A062 and A043 "draw an additional card at the end of the battle"
+  // clause is queued once, when the card resolves; A043's discard-pile play does
+  // NOT draw (handled in `resolveCombatDiscard`).
   if (cardId === "IE-A043" || cardId === "IE-A058" || cardId === "IE-A059" || cardId === "IE-A062") {
     next.extraDraws = [...(next.extraDraws ?? []), power];
   }
   G.battle = next;
-  // Fort reduction (A058) and the pre-dice step loss (A059) take effect before
-  // any dice are rolled.  `resolveBattleRoll` calls this again defensively;
-  // the applied notes make it idempotent.
+  // Fort reduction (A058) and the pre-dice step loss (A059) take effect before the
+  // dice; `resolveBattleRoll` calls this again defensively and the notes make it
+  // idempotent.
   applyPreDiceCardEffects(G, next, ctx);
   // GW-03/GW-04 cancelled the trench after support was declared: recompute the
   // stored support FPs without the trench halving.
@@ -1724,12 +1533,7 @@ export const playCombatCard = (G: ImperialElegyState, ctx: Ctx, selection: strin
   maybeOpenDecisiveFollowUp(G, ctx);
 };
 
-/**
- * Resolve IE-A043's discard-pile special after its controller chose the card
- * to discard.  The discarded card pays the cost; the A043 stays in the discard
- * pile (it was played from there), gives its +1 and, per the printed special,
- * does NOT draw an additional card.
- */
+/** Resolve IE-A043's discard-pile play: the discarded card pays the cost; A043 gives +1 and does NOT draw. */
 export const resolveCombatDiscard = (G: ImperialElegyState, ctx: Ctx, cardId: string): boolean => {
   const pending = G.pending;
   if (!pending || pending.kind !== "combatDiscard") return false;
@@ -1761,20 +1565,17 @@ export const resolveCombatDiscard = (G: ImperialElegyState, ctx: Ctx, cardId: st
 export const resolveBattleRoll = (G: ImperialElegyState, ctx: Ctx): void => {
   const battle = G.battle;
   if (!battle) return;
-  // A058's fort reduction and A059's step loss happen before the dice.  They
-  // are normally applied when the card resolves; this is the idempotent
-  // fallback for direct/test callers that only set the battle note.
+  // A058's fort reduction and A059's step loss happen before the dice (normally when
+  // the card resolves; this is the idempotent fallback for direct/test callers).
   applyPreDiceCardEffects(G, battle, ctx);
   // A058/A059 can win the battle before any die is rolled.
   if (G.battle !== battle) return;
-  // 19.3: "Follow these steps to resolve a naval battle 1. Check for Mines!"
-  // The 19.4 mine dice come first, before the BDRM and the battle dice.
+  // 19.3: the 19.4 mine dice come first, before the BDRM and the battle dice.
   rollMines(G, ctx, battle);
-  // 19.4: "after suffering the first two hits the attacker may ignore any
-  // remaining hits if they choose to immediately retreat."  The choice is
-  // offered as soon as the mine dice are known, so a retreat consumes no
-  // battle dice at all.  A caller that cannot open decisions (or an attacker
-  // with no retreat route) keeps the deterministic full-hit resolution.
+  // 19.4: after the first two mine hits the attacker may ignore the rest by
+  // retreating at once.  The choice opens as soon as the mine dice are known, so a
+  // retreat consumes no battle dice; a caller that cannot open decisions (or an
+  // attacker with no retreat route) keeps the deterministic full-hit resolution.
   if (openMineRetreatDecision(G, ctx, battle)) {
     battle.stage = "roll";
     return;
@@ -1782,13 +1583,7 @@ export const resolveBattleRoll = (G: ImperialElegyState, ctx: Ctx): void => {
   rollBattleDice(G, ctx, battle);
 };
 
-/**
- * 19.3 step 1 / 19.4: roll the defending port's mines.  Every port key has a
- * minefield; the defender rolls one die per current game turn and each 4+
- * inflicts one hit on the attacker.  `noMines` (IE-A061/IE-A066) cancels the
- * roll before any die is consumed.  `minesRolled` makes the step idempotent for
- * callers that re-enter the battle (for example after a reload).
- */
+/** 19.3 step 1 / 19.4: port mines, one die per turn, 4+ hits the attacker; `noMines` cancels, `minesRolled` is idempotent. */
 const rollMines = (G: ImperialElegyState, ctx: Ctx, battle: BattleState): void => {
   if (battle.minesRolled === true) return;
   battle.minesRolled = true;
@@ -1802,21 +1597,8 @@ const rollMines = (G: ImperialElegyState, ctx: Ctx, battle: BattleState): void =
   battle.mines = mines;
 };
 
-/**
- * 19.3 steps 2-5 / 19.5: calculate the BDRM, roll one die per side and apply
- * the CRT.  The 19.4 mine hits are added after the CRT because decisive naval
- * victories double only the CRT losses; the mine hits themselves are never
- * doubled.
- */
-/**
- * A080 Machine Guns: "during land battles, non-rebel units now have a minimum
- * die roll of 3 (rolls of 1 or 2 become 3)."
- *
- * The clause is land-only and excludes rebels, so a naval battle and a fight
- * against a rebel army keep their raw dice.  `side` is the side whose die is
- * being floored; the opposing main force decides whether that side is fighting
- * rebels.
- */
+/** 19.3 steps 2-5 / 19.5: BDRM, one die per side, CRT; 19.4 mine hits follow the CRT and are never doubled. */
+/** A080 Machine Guns: land battles, non-rebel units roll a minimum 3; land-only and rebels excluded, per rolling side. */
 export const machineGunsApplies = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -1824,10 +1606,8 @@ export const machineGunsApplies = (
 ): boolean => {
   if (G.persistent.machineGuns !== true) return false;
   if (battle.kind !== "land") return false;
-  // 18.5: "Machine guns give non-rebel units a minimum die roll of a 3 in land
-  // battles" — the floor attaches to the units rolling, so only the rolling
-  // side's own rebel armies forfeit it.  21.0: rebels never benefit from
-  // machine guns; the opponent's composition is irrelevant.
+  // 18.5: the floor attaches to the units rolling, so only the rolling side's own
+  // rebel armies forfeit it.  21.0: rebels never benefit; the opponent is irrelevant.
   const own = side === "attacker" ? battle.mainAttack : battle.mainDefense;
   const ownRebel = own.some((id) => G.units[id]?.kind === "rebelArmy");
   return !ownRebel;
@@ -1835,15 +1615,14 @@ export const machineGunsApplies = (
 
 const rollBattleDice = (G: ImperialElegyState, ctx: Ctx, battle: BattleState): void => {
   const {attackFp, defenceFp} = battleFpTotals(G, battle);
-  // A078/A080/A091: the elite bonus only counts once the player committed it,
-  // and the commitment happens after the battle is created, so it is folded in
-  // here rather than at `beginLandBattle`.
+  // A078/A080/A091: the elite bonus counts only once committed, which happens after
+  // the battle is created, so it is folded in here rather than at `beginLandBattle`.
   const attackDrm = battle.attackerDrm + eliteBonusDrm(battle, "attacker") + Math.max(0, attackFp - defenceFp);
   const defenceDrm = battle.defenderDrm + eliteBonusDrm(battle, "defender") + Math.max(0, defenceFp - attackFp);
   battle.attackDrmTotal = attackDrm;
   battle.defenceDrmTotal = defenceDrm;
-  // Snapshot the named modifiers with the roll, so the report can still explain
-  // it after the units and support have left the board.
+  // Snapshot the named modifiers with the roll, so the report can still explain it
+  // after the units and support have left the board.
   battle.drmBreakdown = battleDrmBreakdown(G, battle);
   let a = die(ctx, 6);
   let d = die(ctx, 6);
@@ -1868,8 +1647,8 @@ const rollBattleDice = (G: ImperialElegyState, ctx: Ctx, battle: BattleState): v
   if (battle.trench) {
     battle.attackerLosses += 1;
   }
-  // 19.4: the mine hits are part of the attacker's loss total, but they are
-  // never doubled by a decisive result and never trigger the trench penalty.
+  // 19.4: the mine hits are part of the attacker's loss total, but are never
+  // doubled by a decisive result and never trigger the trench penalty.
   if (!battle.notes.includes("noMines")) battle.attackerLosses += Math.max(0, battle.mines ?? 0);
   resolveRollOutcome(G, ctx, battle);
 };
@@ -1877,13 +1656,7 @@ const rollBattleDice = (G: ImperialElegyState, ctx: Ctx, battle: BattleState): v
 /** 19.4: an attacker retreating from mines still suffers this many hits. */
 export const MINE_RETREAT_HITS = 2;
 
-/**
- * 19.4: open the attacker's "retreat after two mine hits" choice when three or
- * more mines hit.  Options are private to the attacking seat.  The printed
- * choice is unconditional; when the attacked-from box holds a hostile fleet
- * the retreating force simply cannot retreat, so 19.7 eliminates it instead of
- * the choice being withheld.
- */
+/** 19.4: offer the "retreat after two mine hits" choice at 3+ hits; if the attacked-from box is hostile the force is eliminated (19.7). */
 const openMineRetreatDecision = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -1906,13 +1679,7 @@ const openMineRetreatDecision = (
   return true;
 };
 
-/**
- * 19.4: resolve the mine-retreat choice.  "continue" keeps every mine hit and
- * then rolls the battle dice; "retreat" caps the mines at two, cancels the
- * battle and sends the attacker home through the ordinary lost-battle path
- * without ever rolling a battle die.  Returns false for a stale option so the
- * decision stays open.
- */
+/** 19.4: "continue" keeps all mine hits and rolls the dice; "retreat" caps at two, ends the battle as a loss, no dice. */
 export const resolveMineRetreat = (G: ImperialElegyState, ctx: Ctx, optionId: string): boolean => {
   const battle = G.battle;
   const pending = G.pending;
@@ -1923,8 +1690,8 @@ export const resolveMineRetreat = (G: ImperialElegyState, ctx: Ctx, optionId: st
     const total = Math.max(0, battle.mines ?? 0);
     const ignored = Math.max(0, total - MINE_RETREAT_HITS);
     battle.mines = MINE_RETREAT_HITS;
-    // The battle never happens: only the two mine hits stand, and the attack
-    // is a loss (`finishBattle` retreats the surviving ships to `from`).
+    // The battle never happens: only the two mine hits stand, and the attack is a
+    // loss (`finishBattle` retreats the surviving ships to `from`).
     battle.attackerLosses = MINE_RETREAT_HITS;
     battle.defenderLosses = 0;
     battle.winner = "defender";
@@ -1942,8 +1709,8 @@ export const resolveMineRetreat = (G: ImperialElegyState, ctx: Ctx, optionId: st
     applyLosses(G, ctx, "attacker");
     return true;
   }
-  // "Continue" fights on: the battle dice were deliberately not rolled while
-  // the choice was open (19.3 step 1), so roll them now.
+  // "Continue" fights on: the battle dice were deliberately not rolled while the
+  // choice was open (19.3 step 1), so roll them now.
   if (battle.attackerRoll === undefined || battle.defenderRoll === undefined) {
     rollBattleDice(G, ctx, battle);
   } else {
@@ -1952,22 +1719,8 @@ export const resolveMineRetreat = (G: ImperialElegyState, ctx: Ctx, optionId: st
   return true;
 };
 
-/**
- * Complete a naval/land roll once mines and any mine-retreat choice are fixed:
- * set the dreadnought quota, publish the dice, open the GW-05/GW-06 windows and
- * start the loss step.  Shared by `resolveBattleRoll` and the 19.4 "continue"
- * path so the two can never diverge.
- */
-/**
- * A091 Hydraulic Recoil: "applies asterisk and double asterisk results on the
- * CRT" (18.5).  The two printed footnotes are the CRT's own:
- *
- *   `**` — "Both sides take +1 loss" (mandatory).
- *   `*`  — "The victor may opt to inflict +1 loss to both sides" (a choice).
- *
- * The effect is permanent once A091 has been played, so it is keyed on
- * `persistent.hydraulicRecoil` rather than a per-turn flag.
- */
+/** Complete a roll once mines/retreat are fixed: quota, dice, GW-05/GW-06 windows, loss step (shared paths). */
+/** A091 Hydraulic Recoil (18.5): `**` both sides +1 (mandatory), `*` victor may inflict +1 to both; permanent, hence `persistent`. */
 const hydraulicRecoilApplies = (G: ImperialElegyState, battle: BattleState): boolean =>
   G.persistent.hydraulicRecoil === true &&
   battle.hydraulicRecoilResolved !== true &&
@@ -1998,12 +1751,11 @@ const resolveRollOutcome = (G: ImperialElegyState, ctx: Ctx, battle: BattleState
     winner: battle.winner,
   });
   battle.stage = "lossesAttack";
-  // GW-05/GW-06 are played after the dice; open their response windows before
-  // any losses are taken so `noRetreat` can still affect the retreat step.
+  // GW-05/GW-06 are played after the dice; open their response windows before any
+  // losses are taken so `noRetreat` can still affect the retreat step.
   if (openAfterDiceWindow(G, ctx, battle, "attacker")) return;
   if (openAfterDiceWindow(G, ctx, battle, "defender")) return;
-  // A091 / 18.5: the CRT footnotes apply before the losses are taken, so the
-  // extra losses are part of the same loss step.
+  // A091 / 18.5: the CRT footnotes apply before the losses, in the same loss step.
   if (hydraulicRecoilApplies(G, battle)) {
     if (battle.doubleStar === true) {
       applyHydraulicRecoilLosses(battle);
@@ -2029,18 +1781,8 @@ const resolveRollOutcome = (G: ImperialElegyState, ctx: Ctx, battle: BattleState
   applyLosses(G, ctx, "attacker");
 };
 
-/**
- * Units that may take a step loss on `side`.  The first loss must come from
- * the main attack/defense force (18.6 priority 1); subsequent losses may be
- * applied to supporting armies, so `includeSupport` adds the armies recorded
- * in this battle's committed support spaces.
- */
-/**
- * 5.3.1 / 5.1.6 / 18.6.2 / 18.6.3: ECs (and the Zouave and elite colonial EF,
- * which are treated as ECs) have no steps and cannot take losses.  A regular
- * EF may take one only when the force has no army to absorb it ("a force
- * comprised of EFs and armies cannot take losses on the EFs").
- */
+/** Units that may take a step loss: first from the main force (18.6 priority 1); `includeSupport` adds supporting armies. */
+/** 5.3.1 / 5.1.6 / 18.6.2 / 18.6.3: ECs (and Zouave/elite colonial EF) have no steps; an EF takes one only without an army. */
 const canTakeStepLoss = (unit: Unit, mainForce: Unit[]): boolean => {
   if (isEliteKind(unit.kind)) return false;
   if (unit.kind === "expeditionary") return !mainForce.some((other) => isArmyKind(other.kind));
@@ -2096,15 +1838,14 @@ const applyOneLoss = (
 ): void => {
   const candidates = lossCandidates(G, battle, side, includeSupport);
   if (candidates.length === 0) return;
-  // 19.4/19.6: a side with dreadnoughts must take the majority of its step
-  // losses on them.  A player-supplied id stays authoritative (chooseLoss
-  // validates it against the same restriction), while the deterministic
-  // fallback draws only from the permitted pool.
+  // 19.4/19.6: a side with dreadnoughts must take the majority of its step losses
+  // on them.  A player-supplied id stays authoritative (chooseLoss validates it
+  // against the same restriction); the deterministic fallback uses the pool.
   const pool = withDreadnoughtPriority(battle, side, candidates);
   let target = unitId ? candidates.find((u) => u.id === unitId) : undefined;
   if (!target) {
-    // Player units first; non-player units cannot be eliminated until all
-    // player units in the stack are reduced (18.6).
+    // Player units first; non-player units cannot be eliminated until all player
+    // units in the stack are reduced (18.6).
     const playerUnits = pool.filter((u) => isPower(u.owner));
     target = (playerUnits.length > 0 ? playerUnits : pool)[0];
   }
@@ -2140,8 +1881,8 @@ const applyOneLoss = (
   }
   damageUnit(G, target.id, 1);
   // 18.6.3's first bullet: a force of EFs alone "can inflict a step loss on a
-  // non-rebel army that is at full strength" but "cannot eliminate" it.  Such a
-  // loss is recorded and the army stays on the board.
+  // non-rebel army that is at full strength" but "cannot eliminate" it, so the loss
+  // is recorded and the army stays on the board.
   if (options.skipElimination === true) {
     recordCasualty(false);
     return;
@@ -2149,28 +1890,26 @@ const applyOneLoss = (
   const eliminate = !G.units[target.id];
   recordCasualty(eliminate);
   if (eliminate) {
-    // 30.0: a dreadnought eliminated in battle costs its owner 1 stability.
-    // Record the owner here (the unit is already gone) and charge it when the
-    // battle's other effects are resolved.
+    // 30.0: a dreadnought eliminated in battle costs its owner 1 stability.  Record
+    // the owner here (the unit is gone) and charge it when effects resolve.
     if (battle.kind === "naval" && target.kind === "dreadnought") {
       battle.dreadnoughtsSunk = [...(battle.dreadnoughtsSunk ?? []), String(target.owner)];
     }
-    // An eliminated army also eliminates an attached EC (18.6.2).  A078's
-    // elite colonial EF and the Zouave are treated as ECs for elimination, so
-    // they go with the army too.
+    // An eliminated army also eliminates an attached EC (18.6.2).  A078's elite
+    // colonial EF and the Zouave are treated as ECs, so they go with the army too.
     if (!isEliteKind(target.kind)) {
       const attachedElite = Object.values(G.units).find(
         (u) => isEliteKind(u.kind) && u.space === target.space && u.owner === target.owner,
       );
       if (attachedElite) {
         removeUnit(G, attachedElite.id);
-        // The counter is gone as a step loss, so the end-of-battle clause must
-        // not announce the same destruction twice.
+        // The counter is gone as a step loss, so the end-of-battle clause must not
+        // announce the same destruction twice.
         battle.eliteBonusAttack = (battle.eliteBonusAttack ?? []).filter((id) => id !== attachedElite.id);
         battle.eliteBonusDefense = (battle.eliteBonusDefense ?? []).filter((id) => id !== attachedElite.id);
       }
-      // 18.6.3: "When a force comprised of EFs and armies takes a step loss on
-      // an army they must also eliminate an EF."
+      // 18.6.3: "When a force comprised of EFs and armies takes a step loss on an
+      // army they must also eliminate an EF."
       const attachedEf = Object.values(G.units).find(
         (u) => u.kind === "expeditionary" && u.space === target.space && u.owner === target.owner,
       );
@@ -2178,8 +1917,7 @@ const applyOneLoss = (
     }
   } else if (target.kind === "army") {
     // 18.6.3's third bullet as the per-unit fallback: when the chosen army of a
-    // mixed force loses its last step, an EF of the same force goes with it even
-    // when `chooseLoss` did not reach the group-level coupling.
+    // mixed force loses its last step, an EF of the same force goes with it.
     const attachedEf = Object.values(G.units).find(
       (u) => u.kind === "expeditionary" && u.space === target.space && u.owner === target.owner,
     );
@@ -2208,12 +1946,7 @@ const finishBattleBeforeDice = (
   return true;
 };
 
-/**
- * Units that still have steps in the battle space.  ECs/EFs/Zouaves have no
- * steps (18.6.2/18.6.3), so A059's "last step in the space" check must ignore
- * them or a lone EC floating over an eliminated army would suppress the
- * decisive win.
- */
+/** Units that still have steps; ECs/EFs/Zouaves have none (18.6.2/18.6.3), so A059's last-step check ignores them. */
 const stepUnitsIn = (G: ImperialElegyState, space: SpaceId): Unit[] =>
   landUnitsIn(G, space).filter(
     (unit) =>
@@ -2223,16 +1956,7 @@ const stepUnitsIn = (G: ImperialElegyState, space: SpaceId): Unit[] =>
       unit.steps > 0,
   );
 
-/**
- * Resolve the printed pre-dice clauses of A058/A059 before any die is rolled.
- * The applied notes make repeated calls harmless (playCombatCard applies them
- * immediately, and resolveBattleRoll calls this again as a safety net).
- *
- * A058 reduces the enemy fort by two levels.  A059 puts one step loss on a
- * main-defense ARMY (never an EC/EF) and, if that removes the last step in the
- * space, wins the battle decisively before the dice (not a war-level "major
- * victory", which only a capital/surrender can trigger).
- */
+/** Resolve A058/A059 pre-dice clauses (idempotent): A058 drops a fort 2 levels; A059 steps a main-defense army and can win decisively pre-dice. */
 export const applyPreDiceCardEffects = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -2246,8 +1970,8 @@ export const applyPreDiceCardEffects = (
       else fort.level = Math.min(3, level) as 1 | 2 | 3;
     }
     battle.notes.push("siegeGunsApplied");
-    // A fort that was the battle space's only defender and is now gone ends
-    // the battle without dice (there is nothing left to defend).
+    // A fort that was the battle space's only defender and is now gone ends the
+    // battle without dice.
     const remainingDefenders = landUnitsIn(G, battle.to).filter((u) =>
       hostileOwner(G, battle.attacker, u.owner),
     );
@@ -2259,16 +1983,14 @@ export const applyPreDiceCardEffects = (
     const target = lossCandidates(G, battle, "defender", false).find((unit) => isArmyKind(unit.kind));
     if (target) {
       applyOneLoss(G, battle, "defender", target.id, false);
-      // A059's pre-dice step loss does not satisfy 18.6's "first CRT loss from
-      // the main force" priority; reset the marker for the dice losses.
+      // A059's pre-dice step loss does not satisfy 18.6's "first CRT loss from the
+      // main force" priority; reset the marker for the dice losses.
       battle.firstLossDefense = false;
     }
     battle.notes.push("flankAttackApplied");
-    // "If this eliminates the last step in a space it triggers a decisive
-    // victory."  A 1-CP card cannot end a war, so finish the battle rather
-    // than writing a war-level victory that classifyVictory would treat as a
-    // capital fall/surrender.  ECs/EFs are not steps and cannot keep the
-    // battle alive.
+    // "If this eliminates the last step in a space it triggers a decisive victory."
+    // A 1-CP card cannot end a war, so finish the battle rather than writing a
+    // war-level victory that classifyVictory would treat as a capital fall/surrender.
     const remainingDefenders = stepUnitsIn(G, battle.to);
     if (target && remainingDefenders.length === 0) {
       finishBattleBeforeDice(G, ctx, battle, true);
@@ -2283,19 +2005,7 @@ const isEfOnlyForce = (G: ImperialElegyState, battle: BattleState, side: "attack
     units.every((unit) => isEliteKind(unit.kind) || unit.kind === "expeditionary");
 };
 
-/**
- * 18.6.3's third bullet: "When a force comprised of EFs and armies takes a step
- * loss on an army they must also eliminate an EF."  The engine scoped the
- * coupling to the moment an army is *eliminated* (`applyOneLoss`), so a mixed
- * force whose army merely went full → reduced kept its EF.  The printed clause
- * is about any step loss applied to an army of a mixed force, so the whole loss
- * group is answered here.
- *
- * The exception is 5.1.5's elite colonial EF and 5.1.6's Zouave: "treated as
- * ECs for the purposes of elimination", i.e. they go with the army only when
- * that army is eliminated (18.6.2).  A force that also holds one of those
- * counters is not a plain EF+army force, and the coupling does not print.
- */
+/** 18.6.3's third bullet: a step loss on an army of a mixed EF+army force also eliminates an EF; an elite colonial EF/Zouave (5.1.5/5.1.6) goes only with elimination (18.6.2). */
 const eliminateCoupledEfs = (G: ImperialElegyState, battle: BattleState, side: "attacker" | "defender"): void => {
   const space = battle.to;
   const present = (G.spaces[space]?.units ?? [])
@@ -2308,26 +2018,23 @@ const eliminateCoupledEfs = (G: ImperialElegyState, battle: BattleState, side: "
   // The exception: an elite colonial EF / Zouave in the force makes it an
   // EC-bearing force, and the EF coupling does not print for those.
   if (present.some((unit) => isEliteKind(unit.kind))) return;
-  // One EF per loss group, taken from the side that lost: the EFs in the battle
-  // space that belong to that side's units.  A mixed force of several allied
-  // contingents still prints one elimination.
+  // One EF per loss group, from the side that lost: the battle space's EFs of that
+  // side's owners.  A mixed force of several allied contingents prints one elimination.
   const sideOwners = new Set(
     (side === "attacker" ? battle.mainAttack : battle.mainDefense).map((id) => G.units[id]?.owner),
   );
   // One EF per loss group, even when its force fielded several.
   const coupled = efs.filter((unit) => sideOwners.has(unit.owner)).sort((a, b) => a.id.localeCompare(b.id));
   if (coupled.length === 0) return;
-  // The counter named by `efCouplings` for this space: the first EF of the
-  // losing force; its own step already kept it alive on the board.
+  // The first EF of the losing force; its own step already kept it alive on the board.
   const ef = coupled[0];
   if (!G.units[ef.id]) return;
   removeUnit(G, ef.id);
   // Keep the loss step's own record on the battle: 18.7's retreat and 18.8's
-  // follow-up settle the space afterwards, and the coupling must still be
-  // readable (and reportable) once they have.
+  // follow-up settle the space afterwards, and the coupling must stay readable.
   battle.efCouplings = [...(battle.efCouplings ?? []), ef.id];
-  // Record it among the battle's casualties as well, so the public result
-  // dialog lists the EF the printed coupling destroyed.
+  // Record it among the casualties too, so the public result dialog lists the EF the
+  // printed coupling destroyed.
   const casualties = battle.casualties ?? (battle.casualties = {attacker: [], defender: []});
   casualties[side].push({unitId: ef.id, owner: String(ef.owner), kind: ef.kind, steps: 1, eliminated: true});
   log(G, isPower(ef.owner) ? ef.owner : undefined, "efLossCoupling", {space, unit: ef.id, owner: ef.owner, side});
@@ -2339,8 +2046,8 @@ export const applyLosses = (G: ImperialElegyState, ctx: Ctx, side: "attacker" | 
   const losses = side === "attacker" ? battle.attackerLosses : battle.defenderLosses;
   const firstDone = firstLossTaken(battle, side);
   const includeSupport = firstDone;
-  // 19.4/19.6: while a dreadnought quota is outstanding, only dreadnoughts are
-  // legal targets; afterwards the normal 18.6 candidates apply.
+  // 19.4/19.6: while a dreadnought quota is outstanding only dreadnoughts are legal
+  // targets; afterwards the normal 18.6 candidates apply.
   const candidates = withDreadnoughtPriority(battle, side, lossCandidates(G, battle, side, includeSupport));
   const allCandidates = withDreadnoughtPriority(battle, side, lossCandidates(G, battle, side, true));
   if (losses <= 0 || candidates.length === 0) {
@@ -2352,8 +2059,8 @@ export const applyLosses = (G: ImperialElegyState, ctx: Ctx, side: "attacker" | 
     }
     return;
   }
-  // 18.6.3: a mixed EF+army force that takes a step loss on an army also
-  // eliminates an EF.  Applied once for the group, after the army losses below.
+  // 18.6.3: a mixed EF+army force that takes a step loss on an army also eliminates
+  // an EF, applied once for the group after the army losses below.
   let losesArmyStep = false;
   const noteArmyLoss = (unitId: string | undefined, allowSupport: boolean): void => {
     const chosen = unitId
@@ -2361,16 +2068,13 @@ export const applyLosses = (G: ImperialElegyState, ctx: Ctx, side: "attacker" | 
       : lossCandidates(G, battle, side, allowSupport)[0];
     if (chosen && isArmyKind(chosen.kind)) losesArmyStep = true;
   };
-  // 18.6.3's first bullet: "a force comprised exclusively of EFs cannot
-  // eliminate non-rebel armies (full strength armies can still suffer
-  // losses)".  The engine removed a full-strength army on that step loss, so an
-  // all-EF side could eliminate an army with the very clause the bullet
-  // forbids.  Such a step reduces the army; it is never the step that removes
-  // it.
+  // 18.6.3's first bullet: a force of only EFs cannot eliminate non-rebel armies
+  // (full-strength armies can still suffer losses), so such a step reduces rather
+  // than removes the army.
   const efOnlyBefore = isEfOnlyForce(G, battle, side);
   if (allCandidates.length <= 1 || losses >= allCandidates.length) {
-    // Every loss can be applied without a real choice: take the first from the
-    // main force, then allow supporting armies for the remainder.
+    // Every loss can be applied without a real choice: take the first from the main
+    // force, then allow supporting armies for the remainder.
     let allowSupport = includeSupport;
     for (let i = 0; i < losses; i += 1) {
       noteArmyLoss(undefined, allowSupport);
@@ -2386,8 +2090,8 @@ export const applyLosses = (G: ImperialElegyState, ctx: Ctx, side: "attacker" | 
     }
     return;
   }
-  // A minor defending alone has no player to pick a loss target; apply the
-  // engine's priority order instead of offering the choice to the attacker.
+  // A minor defending alone has no player to pick a loss target; apply the engine's
+  // priority order instead of offering the choice to the attacker.
   if (side === "defender" && !hasDefenderPlayer(G, battle)) {
     let allowSupport = includeSupport;
     for (let i = 0; i < losses; i += 1) {
@@ -2436,9 +2140,9 @@ export const chooseLoss = (G: ImperialElegyState, ctx: Ctx, unitId: string): voi
   const includeSupport = pending.context?.includeSupport === true || firstLossTaken(battle, side);
   const candidates = withDreadnoughtPriority(battle, side, lossCandidates(G, battle, side, includeSupport));
   if (!candidates.some((unit) => unit.id === unitId)) return;
-  // 18.6: "Non-player (purple) units cannot be eliminated unless all player
-  // units in their stack are reduced."  A stack mixing the player's own full
-  // armies with an allied minor's units must lose the player's units first.
+  // 18.6: "Non-player (purple) units cannot be eliminated unless all player units
+  // in their stack are reduced."  A stack mixing the player's armies with an allied
+  // minor's must lose the player's units first.
   const chosen = G.units[unitId];
   if (chosen && !isPower(chosen.owner)) {
     const stackFull = candidates.some(
@@ -2489,34 +2193,15 @@ const isPortSpace = (space: SpaceId): boolean => portBoxes(space).length > 0;
 const enemyNavalIn = (G: ImperialElegyState, space: SpaceId, power: PowerOrMinor): boolean =>
   navalUnitsIn(G, space).some((unit) => {
     if (!isPower(unit.owner)) return false;
-    // A non-player side is not a Power, so `atWar` cannot answer for it; a
-    // player's ship in the box is simply hostile to it.
+    // A non-player side is not a Power, so `atWar` cannot answer for it: a player's
+    // ship in the box is simply hostile to it.
     if (!isPower(power)) return unit.owner !== power;
     return atWar(G, power, unit.owner);
   });
 
-/**
- * 19.7: a defeated naval force retreats to an adjacent friendly port or an
- * adjacent naval box that does not contain enemy units, and "defending units
- * cannot retreat to a naval box that the attacker attacked from".  Land units
- * carried in the stack retreat with it.  Port overstacking is allowed (19.7
- * lets retreats overstack; the owner then pays the 5.5.3 step at the next
- * impulse).
- */
-/**
- * 19.x helpers answer "is this space friendly to this side?", where the side can
- * be a player *or* a non-player defender (an independent minor's own squadron,
- * or a port whose control marker is a minor name).  `friendlySpace` reads
- * `G.powers[power].alliance` and throws for a minor name, so route non-players
- * through their own control/ally markers.
- */
-/**
- * 4.9.4: "Friendly spaces are those that are controlled or occupied ... by a
- * power or any of its allies that are also involved in the war."  Combat's
- * retreats, port counts and interception DRMs read this stricter test: an
- * influence-only neutral space is not friendly to a beaten force, unlike the
- * movement/LoC reading in `friendlySpace`.
- */
+/** 19.7: the loser retreats to a friendly port or empty naval box, never the attacker's box; carried land units follow; overstacking allowed (5.5.3 later). */
+/** 19.x "friendly to this side" for a player or non-player; `friendlySpace` throws for minor names, so use their own markers. */
+/** 4.9.4: friendly means controlled/occupied by the power or a war ally; an influence-only neutral space is not friendly. */
 const combatFriendlySpace = (G: ImperialElegyState, space: SpaceId, power: Power): boolean => {
   const state = G.spaces[space];
   if (!state) return false;
@@ -2564,11 +2249,7 @@ const navalRetreatTarget = (
   attackerFrom?: SpaceId,
 ): SpaceId | null => navalRetreatDestinations(G, power, from, attackerFrom)[0] ?? null;
 
-/**
- * The player deciding the naval loser's retreat: the owner of a defending
- * player ship, else the space's controlling player/ally.  `battle.defender`
- * can be the attacker fallback for a minor-held space, so it is not enough.
- */
+/** The player deciding the naval loser's retreat: a defending player ship's owner, else the space's controller/ally. */
 const navalRetreatPower = (G: ImperialElegyState, battle: BattleState): Power | undefined =>
   (battle.mainDefense
     .map((id) => unitById(G, id))
@@ -2576,11 +2257,7 @@ const navalRetreatPower = (G: ImperialElegyState, battle: BattleState): Power | 
   ?? defenderSupportPower(G, battle)
   ?? undefined;
 
-/**
- * Queue 18.8's follow-up for a decisive land victory.  The actual decision is
- * opened once the current card/loss resolution has cleared `G.pending`, so it
- * can never be swallowed by an enclosing combat-card move.
- */
+/** Queue 18.8's decisive follow-up; it opens once the card/loss resolution clears `G.pending`, so nothing swallows it. */
 const queueDecisiveFollowUp = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -2599,12 +2276,7 @@ const queueDecisiveFollowUp = (
   });
 };
 
-/**
- * Open the 18.8 choice ("another land battle action or move one additional
- * space for free") for a queued decisive victory.  Safe to call after any move
- * that may have finished a battle: it does nothing while a decision or battle
- * is still open.
- */
+/** Open 18.8's choice (another battle or one free space) for a queued decisive win; no-op while a decision/battle is open. */
 export const maybeOpenDecisiveFollowUp = (G: ImperialElegyState, ctx: Ctx | undefined): boolean => {
   if (!ctx || G.pending !== null || G.battle !== null) return false;
   const raw = G.flags.decisiveFollowUp;
@@ -2663,10 +2335,7 @@ export const maybeOpenDecisiveFollowUp = (G: ImperialElegyState, ctx: Ctx | unde
   return true;
 };
 
-/**
- * Resolve the 18.8 follow-up.  Returns false when the option is stale or
- * illegal (the decision is left open so the player can choose again).
- */
+/** Resolve the 18.8 follow-up; false for a stale/illegal option so the player can choose again. */
 export const resolveDecisiveFollowUp = (G: ImperialElegyState, ctx: Ctx, optionId: string): boolean => {
   const pending = G.pending;
   if (!pending || pending.kind !== "decisiveBattle") return false;
@@ -2704,20 +2373,15 @@ export const resolveDecisiveFollowUp = (G: ImperialElegyState, ctx: Ctx, optionI
   return true;
 };
 
-/**
- * 18.7 / 28.1.5 / 28.1.1: every legal adjacent retreat space for a defeated
- * land force, in the printed connection order (so the deterministic fallback is
- * unchanged).  A trench battle space may be entered even when it is enemy
- * controlled/occupied (28.1.5's exception for the first space left).
- */
+/** 18.7 / 28.1.5 / 28.1.1: legal adjacent retreat spaces in printed order; a trench space may be entered even if enemy held. */
 const landRetreatDestinations = (
   G: ImperialElegyState,
   space: SpaceId,
   retreatPower: Power | null,
 ): SpaceId[] => {
   const targetState = G.spaces[space];
-  // 28.1.5's exception only applies when the force is leaving a trench battle
-  // space; an ordinary retreat still needs a friendly adjacent space.
+  // 28.1.5's exception only applies when the force leaves a trench battle space; an
+  // ordinary retreat still needs a friendly adjacent space.
   const leavingTrench = Boolean(targetState?.trench);
   return neighboursOf(space).filter((id) => {
     if (isNavalBox(id)) return false;
@@ -2737,12 +2401,7 @@ const landRetreatTarget = (
   retreatPower: Power | null,
 ): SpaceId | null => landRetreatDestinations(G, space, retreatPower)[0] ?? null;
 
-/**
- * 18.7 / 28.1.1: a mixed force may contain units of different powers (a minor
- * ally's army, an ally's corps), and each unit can only retreat to a space
- * friendly to *it*.  A player unit therefore uses its own seat; a non-player
- * minor uses the battle side's power.
- */
+/** 18.7 / 28.1.1: each unit of a mixed force retreats to a space friendly to *it*; a minor uses the side's power. */
 const unitRetreatPower = (unit: Unit, sidePower: Power | null): Power | null =>
   isPower(unit.owner) ? unit.owner : sidePower;
 
@@ -2767,25 +2426,10 @@ const decodeRetreatAssignments = (optionId: string): RetreatAssignment[] | null 
   return out.length > 0 ? out : null;
 };
 
-/**
- * 18.7 / 19.7: "Units do not have to retreat to the same space."  The printed
- * choice is one destination per unit, so the live decision should list every
- * distinct split assignment.  This bound only keeps a pathological force from
- * producing an unusable option list: realistic forces (a three-army land stack
- * with its ECs/EFs, or a port's four ships) are below it and enumerate
- * completely.  Above it the deterministic single-divergence cover is used
- * instead of silently truncating the depth-first order (see
- * `enumerateRetreatSplits`).
- */
+/** 18.7 / 19.7: bound on split-retreat options; realistic forces enumerate fully, above it a deterministic single-divergence cover. */
 export const SPLIT_RETREAT_OPTION_LIMIT = 512;
 
-/**
- * Every distinct per-unit retreat assignment (at least two different spaces),
- * or -- when the cartesian product exceeds `limit` -- a deterministic covering
- * set in which exactly one unit diverges from its first legal space.  The
- * covering set still offers every single-unit divergence and never depends on
- * enumeration order.
- */
+/** Every distinct per-unit retreat assignment, or — past `limit` — a deterministic cover with exactly one unit diverging. */
 export const enumerateRetreatSplits = (
   unitIds: readonly string[],
   unitDestinations: ReadonlyMap<string, readonly SpaceId[]>,
@@ -2836,17 +2480,7 @@ export const enumerateRetreatSplits = (
   return out;
 };
 
-/**
- * 28.1.1/18.7: build the live retreat choices.  Group destinations (legal for
- * every unit in the force) come first and keep the plain space id, so the
- * legacy behaviour and the deterministic fallback are unchanged.  When the
- * units have different legal spaces, per-unit "split" assignments are appended
- * (deterministically, complete within `SPLIT_RETREAT_OPTION_LIMIT`) so one
- * decision still covers the whole force.
- *
- * Both labels are built here (a split composes unit names and space names), so
- * a zh_CN board never shows "Split: army→Berlin".
- */
+/** 28.1.1/18.7: live retreat choices — group destinations first (plain ids, legacy fallback), then per-unit "split" assignments with both labels. */
 const retreatChoiceOptions = (
   G: ImperialElegyState,
   units: readonly Unit[],
@@ -2901,12 +2535,7 @@ const friendlyFortInSpace = (
   return isPower(fort.power) ? allied(G, power, fort.power) : state.ally === power;
 };
 
-/**
- * 28.2: "prior to GW turn 1, if a player is forced to retreat they may remove a
- * friendly fort from the space to cancel the retreat."  A fort alone cannot
- * save an empty space, and a force that was entirely eliminated has no retreat
- * to cancel.
- */
+/** 28.2: pre-GW-turn-1 a friendly fort may be removed to cancel a retreat; not an empty space, and not the Indian fort. */
 const gwFortCancelRetreatOption = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -2918,8 +2547,7 @@ const gwFortCancelRetreatOption = (
   if (retreatPower === null) return null;
   if (!retreatingUnits.some((unit) => G.units[unit.id] !== undefined)) return null;
   if (!friendlyFortInSpace(G, battle.to, retreatPower)) return null;
-  // 28.2: "Exception: The Indian fort [33.2.3] cannot be removed to cancel a
-  // retreat."
+  // 28.2: "Exception: The Indian fort [33.2.3] cannot be removed to cancel a retreat."
   if (G.spaces[battle.to]?.fort?.indian === true) return null;
   return option(
     GW_FORT_CANCEL_RETREAT,
@@ -2956,12 +2584,7 @@ const commonDestinations = (
   );
 };
 
-/**
- * 18.7/19.7: whether the defeated units really have *different* legal
- * destinations.  The per-unit choice is only raised for a divergent force; a
- * homogeneous force keeps the deterministic first-space fallback (and group
- * choices stay available once a decision is open).
- */
+/** 18.7/19.7: true when the units' legal destinations really differ; a homogeneous force keeps the first-space fallback. */
 const destinationSetsDiffer = (
   units: readonly Unit[],
   unitDestinations: ReadonlyMap<string, SpaceId[]>,
@@ -2971,11 +2594,7 @@ const destinationSetsDiffer = (
   return new Set(keys).size > 1;
 };
 
-/**
- * 18.7/28.1.1: move every defeated unit out with its chosen (or deterministic
- * first legal) destination; a unit with no legal space is eliminated.  Returns
- * the number of units that actually retreated.
- */
+/** 18.7/28.1.1: move every unit out, chosen or first legal space; a unit with none is eliminated.  Returns how many moved. */
 const applyRetreatAssignments = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -2991,14 +2610,12 @@ const applyRetreatAssignments = (
       continue;
     }
     const power = unitRetreatPower(unit, sidePower);
-    // A per-unit assignment list is authoritative: an uncovered unit (no legal
-    // space of its own) is eliminated instead of being dragged to another
-    // contingent's group destination.  Legacy callers that only set
-    // `retreatTo` still move the whole force there.
+    // A per-unit assignment list is authoritative: an uncovered unit (no legal space
+    // of its own) is eliminated instead of being dragged to another contingent's group
+    // destination.  Legacy callers that only set `retreatTo` still move the whole force.
     const legacyGroup = battle.retreatAssignments === undefined ? battle.retreatTo : undefined;
-    // A minor defender alone has no player seat: an ordinary 18.7 retreat
-    // falls back to the neighbours with the same control/ally (the pre-existing
-    // `landRetreatTarget(..., null)` behaviour).
+    // A minor defender alone has no player seat: an ordinary 18.7 retreat falls back to
+    // the neighbours with the same control/ally (`landRetreatTarget(..., null)`).
     const fallback = power === null && !fallbackToControl
       ? null
       : landRetreatTarget(G, battle.to, power);
@@ -3013,13 +2630,7 @@ const applyRetreatAssignments = (
   return moved;
 };
 
-/**
- * 19.8: "After the loser retreats, if the active player won the naval battle,
- * the active player may move any of their units that participated in the naval
- * battle (including an accompanying land unit) into an adjacent friendly port
- * space(s)."  This is the port-only counterpart of 19.1's "finish the
- * interrupted naval movement" (which may also end in a naval box).
- */
+/** 19.8: after losing, the naval winner may move participating units (and a carried land unit) into adjacent friendly ports; the port-only counterpart of 19.1. */
 export interface NavalPortContinuationPlan {
   /** The naval box the winning fleet occupies. */
   space: SpaceId;
@@ -3027,11 +2638,7 @@ export interface NavalPortContinuationPlan {
   unitIds: string[];
   /** Adjacent friendly ports that can hold the whole force together. */
   destinations: SpaceId[];
-  /**
-   * 19.8 "space(s)": each participating unit's own legal adjacent ports (5.5.4
-   * capacity checked for that unit alone).  A split assignment uses these, so a
-   * force can divide across ports or leave part of the fleet at sea.
-   */
+  /** 19.8 "space(s)": each unit's own legal ports (5.5.4 per unit), so a force can split or stay at sea. */
   unitDestinations: Record<string, SpaceId[]>;
   /** The attacker and any joint-operation power that took part. */
   powers: Power[];
@@ -3049,11 +2656,10 @@ const navalPortContinuationPlan = (
   battle: BattleState,
 ): NavalPortContinuationPlan | null => {
   if (battle.kind !== "naval") return null;
-  // `finishBattle` treats an unrecorded winner as the attacker's; keep the two
-  // in step for direct callers.
+  // `finishBattle` treats an unrecorded winner as the attacker's; keep the two in step.
   if ((battle.winner ?? "attacker") !== "attacker") return null;
-  // A port victory displaces the attackers back to the sea (19.9); the printed
-  // 19.8 move is the post-battle move of a fleet that fought in a naval box.
+  // A port victory displaces the attackers back to the sea (19.9); the printed 19.8
+  // move is the post-battle move of a fleet that fought in a naval box.
   if (!isNavalBox(battle.to)) return null;
   const ships = battle.mainAttack
     .map((id) => G.units[id])
@@ -3078,8 +2684,8 @@ const navalPortContinuationPlan = (
         Boolean(G.spaces[def.id]),
     )
     .map((def) => def.id);
-  // Per-unit destinations: friendly to the unit's own power, no hostile
-  // occupants, and the unit alone fits (5.5.4 / 5.5.3).
+  // Per-unit destinations: friendly to the unit's own power, no hostile occupants,
+  // and the unit alone fits (5.5.4 / 5.5.3).
   const unitDestinations: Record<string, SpaceId[]> = {};
   for (const unit of movers) {
     const power = effectivePower(unit);
@@ -3092,8 +2698,8 @@ const navalPortContinuationPlan = (
     allowed.sort((a, b) => a.localeCompare(b, "en"));
     unitDestinations[unit.id] = allowed;
   }
-  // Whole-force destinations keep the original group choice and its stricter
-  // "friendly to every participating power" test.
+  // Whole-force destinations keep the group choice and its stricter "friendly to
+  // every participating power" test.
   const destinations: SpaceId[] = [];
   for (const port of adjacentPorts) {
     if (!powerOrder.every((power) => combatFriendlySpace(G, port, power))) continue;
@@ -3142,22 +2748,10 @@ const navalPortSplitProblem = (
   return false;
 };
 
-/**
- * 19.8: keep the single port-continuation decision's option list usable.  At or
- * below this many per-unit assignments the full list is offered; above it the
- * complete per-unit chooser is used instead of a lossy covering set.
- */
+/** 19.8: option-list bound; above it the complete per-unit chooser replaces a lossy cover. */
 export const NAVAL_PORT_SPLIT_OPTION_LIMIT = 512;
 
-/**
- * 19.8: every distinct split assignment (at least one unit moves to a port, and
- * the assignment is neither "all stay" nor a whole-force group move, which the
- * plain destination options already cover).  The full product is enumerated up
- * to `NAVAL_PORT_SPLIT_OPTION_LIMIT`; above it the caller switches to the
- * per-unit chooser instead of dropping legal combinations behind a
- * deterministic cover.  A cover can never represent every legal split (for
- * example, two units swapping ports), so it is not used as a fallback.
- */
+/** 19.8: distinct split assignments (some move, not all to one port); fully enumerated to the limit, else the per-unit chooser. */
 const enumerateNavalPortSplits = (
   G: ImperialElegyState,
   movers: readonly Unit[],
@@ -3200,8 +2794,8 @@ const enumerateNavalPortSplits = (
     walk(0);
     return out;
   }
-  // Too many combinations for a single option list: the caller opens the
-  // complete per-unit chooser instead (never a lossy deterministic cover).
+  // Too many combinations for one option list: the caller opens the complete
+  // per-unit chooser instead (never a lossy deterministic cover).
   return [];
 };
 
@@ -3238,13 +2832,7 @@ const navalPortSplitLabel = (
   return locale === "zh_CN" ? `拆分：${parts.join(separator)}（19.8）` : `Split: ${parts.join(separator)} (19.8)`;
 };
 
-/**
- * 19.8: open the active player's port-only continuation.  `continuation` marks
- * whether a 19.1 "finish the interrupted movement" decision is waiting behind
- * this choice (offered again if the player stays at sea).  Returns false when
- * the battle was not a won naval-box battle or no participating unit can reach
- * an adjacent friendly port.
- */
+/** 19.8: open the winner's port-only continuation; `continuation` marks a waiting 19.1 decision; false when no port is reachable. */
 export const openNavalPortContinuationDecision = (
   G: ImperialElegyState,
   ctx: Ctx | undefined,
@@ -3299,13 +2887,7 @@ export const openNavalPortContinuationDecision = (
   return true;
 };
 
-/**
- * 19.8: one step of the complete per-unit chooser used when the cartesian
- * product would exceed `NAVAL_PORT_SPLIT_OPTION_LIMIT`.  It asks for the next
- * unit's port (or "sea") and keeps a running assignment list, so every legal
- * split remains reachable without a lossy covering set.  "stay" leaves the
- * whole force at sea as the ordinary `stay` option does.
- */
+/** 19.8: one step of the complete per-unit chooser above the option limit; "stay" leaves the whole force at sea. */
 const openNavalPortUnitStep = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -3347,13 +2929,7 @@ const openNavalPortUnitStep = (
   return true;
 };
 
-/**
- * 19.8: resolve the port-only continuation.  "stay" keeps the fleet in the box
- * and hands over to the 19.1 continuation when one is waiting.  Any unit not
- * named by a split assignment stays at sea; a partial move therefore leaves
- * those units in the interrupted movement, and only a move of the whole force
- * consumes the 19.1 continuation.
- */
+/** 19.8: resolve the port continuation; "stay" hands over to a waiting 19.1 continuation, and only a whole-force move consumes it. */
 export const resolveNavalPortContinuation = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -3427,9 +3003,9 @@ export const resolveNavalPortContinuation = (
       const unit = byId.get(entry.unitId);
       if (unit) moveUnitTo(G, unit, entry.space);
     }
-    // 19.1: "The active player will be able to finish their naval movement."
-    // Only the units that entered a port give up the interrupted movement; a
-    // partial 19.8 move leaves the rest at sea still able to finish it.
+    // 19.1: "The active player will be able to finish their naval movement."  Only the
+    // units that entered a port give up the interrupted movement; a partial 19.8 move
+    // leaves the rest at sea still able to finish it.
     const remaining = units.filter((unit) => unit.space === space && unit.steps > 0);
     const waitingContinuation = context.continuation === true ? G.navalContinuation ?? null : null;
     G.navalContinuation = waitingContinuation === null || remaining.length === 0
@@ -3447,8 +3023,8 @@ export const resolveNavalPortContinuation = (
     });
     if (G.navalContinuation !== null) {
       openNavalContinuationDecision(G, ctx, G.navalContinuation);
-      // A stale continuation (no legal destination left) is consumed rather
-      // than parked for a later battle.
+      // A stale continuation (no legal destination left) is consumed rather than
+      // parked for a later battle.
       if (G.pending === null) G.navalContinuation = null;
     }
     return true;
@@ -3512,13 +3088,7 @@ export const resolveNavalPortContinuation = (
   return true;
 };
 
-/**
- * Capture the public after-battle report before `G.battle` clears.  The CRT's
- * loss budget is deliberately not reused: a seat may answer a `combatLosses`
- * decision, which decrements that budget, so `lossesTaken` records what the
- * battle actually cost.  The log id makes the report stable across clients so
- * each one can dismiss the same dialog exactly once.
- */
+/** Capture the public report before `G.battle` clears; `lossesTaken` (not the CRT budget) records the real cost; the log id keeps it stable. */
 const buildBattleReport = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -3551,13 +3121,7 @@ const buildBattleReport = (
   turn: G.turn,
 });
 
-/**
- * Finish a battle.  Land battles use 18.7's retreat/advance; naval battles use
- * 19.7/19.8/19.9 (loser retreats to a friendly port or empty naval box, the
- * attacker displaces back to its origin when the battle was in a port, and a
- * fort is eliminated when the port's defender loses).  GW-06's `noRetreat`
- * applies to both kinds.
- */
+/** Finish a battle: 18.7 land retreat/advance, 19.7/19.8/19.9 naval retreat/displacement/fort; GW-06 `noRetreat` applies to both. */
 export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   const battle = G.battle;
   if (!battle) return;
@@ -3566,9 +3130,9 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   const noRetreat = battle.notes.includes("noRetreat");
   // 28.1.2: a trench battle fought from inside the space has from === to.
   const intraSpace = battle.kind === "land" && battle.from === battle.to;
-  // 18.7 / 19.7: when the defeated force is mixed and its units have different
-  // legal retreat spaces, one `combatRetreat` decision covers the whole force.
-  // A divergent force with only one possible assignment stays deterministic.
+  // 18.7 / 19.7: when the defeated force is mixed and its units have different legal
+  // retreat spaces, one `combatRetreat` decision covers the whole force; a divergent
+  // force with only one possible assignment stays deterministic.
   if (!noRetreat && battle.retreatAssignments === undefined && G.pending === null) {
     if (battle.kind === "naval" && winner === "attacker") {
       const retreatPower = navalRetreatPower(G, battle);
@@ -3653,11 +3217,9 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       }
     }
   }
-  // 28.1.1/18.7: the side forced out of a shared trench battle space chooses
-  // its retreat destination when more than one legal space exists.  The
-  // decision is opened before any retreat/advance mutation so the battle state
-  // is untouched until the player answers; `battle.retreatTo` records the pick
-  // and the second finishBattle pass applies it.
+  // 28.1.1/18.7: the side forced out of a shared trench battle space chooses its retreat
+  // destination when more than one legal space exists.  The decision opens before any
+  // mutation, so the battle is untouched until answered; the second pass applies it.
   if (intraSpace && !noRetreat && battle.retreatAssignments === undefined && G.pending === null) {
     const retreatPower = winner === "attacker"
       ? defenderSupportPower(G, battle)
@@ -3724,8 +3286,7 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       );
       if (!noRetreat) {
         // 19.7: each ship may have its own legal space (a mixed player fleet);
-        // retreatAssignments carries the owner's per-unit choice, and an
-        // uncovered unit falls back to its own deterministic first space.
+        // `retreatAssignments` carries the owner's per-unit choice.
         const assignments = new Map(
           (battle.retreatAssignments ?? []).map((entry) => [entry.unitId, entry.space]),
         );
@@ -3757,9 +3318,9 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       }
       // 19.9: losing a port battle eliminates the port's fort.
       if (port && G.spaces[battle.to].fort) G.spaces[battle.to].fort = null;
-      // 19.8: attacking naval units displace back to the box they attacked from
-      // when the battle was in a port.  In a naval box they occupy the box
-      // unless GW-06 kept the defeated defenders there.
+      // 19.8: attacking naval units displace back to the box they attacked from when
+      // the battle was in a port; in a naval box they occupy the box unless GW-06
+      // kept the defeated defenders there.
       const defendersRemain = unitsIn(G, battle.to).some((unit) =>
         hostileOwner(G, battle.attacker, unit.owner),
       );
@@ -3771,9 +3332,9 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
         G.spaces[battle.to].occupiedBy = battle.attacker;
       }
       if (port) {
-        // 19.9/19.8: "victorious attacking naval units will always displace back
-        // to the naval box they attacked from".  A naval move that ended in the
-        // port put them there; a separate port attack left them at sea.
+        // 19.9/19.8: "victorious attacking naval units will always displace back to
+        // the naval box they attacked from" — a naval move that ended in the port put
+        // them there; a separate port attack left them at sea.
         for (const id of battle.mainAttack) {
           const unit = G.units[id];
           if (unit && unit.space === battle.to && battle.from !== battle.to) {
@@ -3782,9 +3343,8 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
         }
       }
     } else {
-      // The attacker loses: it falls back to the space it attacked from.  The
-      // engine keeps attacking units there, so no displacement is needed
-      // unless GW-06's no-retreat clause is in effect (they remain in place).
+      // The attacker loses: it falls back to the space it attacked from, where the
+      // engine keeps attacking units.  GW-06's no-retreat clause leaves them in place.
       if (!noRetreat) {
         for (const id of battle.mainAttack) {
           const unit = G.units[id];
@@ -3798,9 +3358,8 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
           }
         }
       }
-      // 19.6.1: "land units retreat with their accompanying naval units" when
-      // the fleet is forced to retreat, and are eliminated when all of the
-      // naval units accompanying their stack are eliminated (or they cannot
+      // 19.6.1: "land units retreat with their accompanying naval units" when the fleet
+      // retreats, and are eliminated when all their escorts are (or they cannot
       // retreat).  A 12.3 transport carries its land unit into the battle.
       const attackerOwners = new Set<string>([battle.attacker, ...(battle.forceOwners?.attacker ?? [])]);
       const carriedLand = unitsIn(G, battle.to).filter(
@@ -3824,53 +3383,48 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
     const trenchDefence = Boolean(battle.trench);
     let retreated = false;
     if (intraSpace) {
-      // 28.1.1: in a trench battle the side that loses a battle must retreat
-      // from the shared space; a side that cannot retreat is eliminated.  The
-      // defeated force may be mixed (allied contingents), so each unit uses its
+      // 28.1.1: in a trench battle the losing side must retreat from the shared space
+      // and a side that cannot retreat is eliminated; a mixed force uses each unit's
       // own chosen/legal space.
       const retreatPower = defenderSupportPower(G, battle);
       const losers = defenderUnits.filter((u) => hostileOwner(G, battle.attacker, u.owner));
       retreated = applyRetreatAssignments(G, battle, losers, retreatPower) > 0;
     } else if (trenchDefence) {
-      // 28.1.1: the defender does not retreat; if it survives, the attacker
-      // advances into the space and a trench battle marker is placed on the
-      // attacker's stack.  The marker update happens below, after the retreat
-      // step, so it can see whether any defender remains.
+      // 28.1.1: the defender does not retreat; if it survives, the attacker advances
+      // and a trench marker is placed on the attacker's stack (below).
     } else if (!noRetreat) {
-      // 18.7: "units do not have to retreat to the same space".  A mixed force
-      // uses its per-unit assignments; otherwise each unit falls back to its
-      // own deterministic first legal space (a minor defending alone uses the
-      // same-control neighbour rule).
+      // 18.7: "units do not have to retreat to the same space".  A mixed force uses its
+      // per-unit assignments; otherwise each unit falls back to its own first legal
+      // space (a minor defending alone uses the same-control neighbour rule).
       const retreatPower = defenderSupportPower(G, battle);
       retreated = applyRetreatAssignments(G, battle, defenderUnits, retreatPower, true) > 0;
     }
-    // 18.7: a fort is eliminated when the defender is forced to retreat out of
-    // its space; 12.12 adds the entry case, handled at the advance below.
+    // 18.7: a fort is eliminated when the defender is forced to retreat out of its
+    // space; 12.12 adds the entry case, handled at the advance below.
     if (retreated && G.spaces[battle.to].fort) G.spaces[battle.to].fort = null;
-    // GW-06 only blocks the advance while a defeated defender actually remains
-    // in the space.  If every defender was eliminated, the attacker advances.
+    // GW-06 only blocks the advance while a defeated defender actually remains in the
+    // space; if every defender was eliminated, the attacker advances.
     const defenderSurvives = landUnitsIn(G, battle.to).length > 0;
     if (trenchDefence) {
       if (defenderSurvives) {
-        // 28.1.1: marker on the attacker's stack, flipped to attacker advantage
-        // (or deadlocked when the advantaged defender was thrown back).
+        // 28.1.1: marker on the attacker's stack, shifted to attacker advantage (or
+        // deadlocked when the advantaged defender was thrown back).
         const current = G.spaces[battle.to].trench?.status ?? "deadlock";
         const status = nextTrenchStatus(current, "attacker");
         setTrenchBattleMarker(G, battle.to, status, G.gw?.turn ?? 0);
         log(G, battle.attacker, "trenchBattle", {space: battle.to, status, turn: G.gw?.turn ?? 0});
       } else {
-        // 28.1.4 exception: wiping out the main defence turns it into a normal
-        // capture and allows the usual decisive-battle bonus.
+        // 28.1.4 exception: wiping out the main defence turns it into a normal capture
+        // and allows the usual decisive-battle bonus.
         clearTrenchBattleMarker(G, battle.to);
         battle.trench = false;
       }
     }
     const attackerUnit = landUnitsIn(G, battle.from).find((u) => u.owner === battle.attacker);
     if (attackerUnit && (!noRetreat || !defenderSurvives)) {
-      // 12.12: "A fort is eliminated if enemy units enter its space."  The
-      // advance is that entry, including the GW-06 no-retreat case with an
-      // annihilated garrison; a fort owned by the advancer's side survives
-      // allied entry.
+      // 12.12: "A fort is eliminated if enemy units enter its space."  The advance is
+      // that entry, including the GW-06 no-retreat case with an annihilated garrison;
+      // a fort owned by the advancer's side survives allied entry.
       const enteredFort = G.spaces[battle.to].fort;
       if (enteredFort && fortOwnerHostile(G, battle.attacker, enteredFort.power)) {
         G.spaces[battle.to].fort = null;
@@ -3878,11 +3432,11 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       const previousHolder = keyHolder(G, battle.to);
       moveUnitTo(G, attackerUnit, battle.to);
       G.spaces[battle.to].occupiedBy = battle.attacker;
-      // 30.0: GW key loss (−1, RU Scorched Earth absorbs the first) and
-      // recapture (+1).  Inert outside the Great War.
+      // 30.0: GW key loss (-1, RU Scorched Earth absorbs the first) and recapture (+1);
+      // inert outside the Great War.
       applyGwKeyCapture(G, battle.to, previousHolder, battle.attacker, ctx);
-      // 19.11: an advance into a port holding enemy ships displaces them at
-      // once; the resulting battles are deferred to the action's end.
+      // 19.11: an advance into a port holding enemy ships displaces them at once; the
+      // resulting battles are deferred to the action's end.
       queuePortNavalDisplacements(G, battle.attacker, battle.to);
       advancedUnitIds = [attackerUnit.id];
     }
@@ -3891,9 +3445,8 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       queueDecisiveFollowUp(G, battle, advancedUnitIds);
     }
   } else {
-    // Land attacker loses; no retreat (18.7).  If a trench battle marker is
-    // present, the defender's successful attack shifts it (28.1.1), and in a
-    // same-space trench battle the beaten attacker must leave the space.
+    // Land attacker loses; no retreat (18.7).  A trench marker shifts on the defender's
+    // successful attack (28.1.1), and a beaten attacker must leave a same-space battle.
     if (intraSpace) {
       const losers = battle.mainAttack
         .map((id) => G.units[id])
@@ -3909,30 +3462,28 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       }
     }
   }
-  // 32.2 / 30.2: Italian home keys lost or retaken (and Rome taken) by this
-  // battle's advance.  Inert unless Italy is fighting.
+  // 32.2 / 30.2: Italian home keys lost or retaken (and Rome taken) by this battle's
+  // advance; inert unless Italy is fighting.
   if (G.gw?.active && battle.kind === "land") syncItalianHomeKeys(G, ctx);
   // Stability losses for decisive battles (GW).
   if (G.gw?.active && battle.decisive) {
-    // A minor defending alone has no stability track to lose; use the
-    // controlling ally when there is one instead of the attacker fallback.
+    // A minor defending alone has no stability track; use the controlling ally when
+    // there is one instead of the attacker fallback.
     const loserPower = loser === "attacker"
       ? battle.attacker
       : defenderSupportPower(G, battle);
     const units = loser === "attacker" ? battle.mainAttack : battle.mainDefense;
-    // 32.1 / 32.2: a US- or Italian-led force charges that major's own track
-    // rather than its controlling player's.  The leader is read from the
-    // battle's recorded owners because eliminated units are already gone.
+    // 32.1 / 32.2: a US- or Italian-led force charges that major's own track rather
+    // than its controlling player's; the leader is read from the recorded owners
+    // because eliminated units are already gone.
     const leader = battle.forceOwners
       ? forceLeaderFromOwners(battle.forceOwners[loser])
       : forceLeader(G, units);
-    // GW-10 Exhaustion (stability mode): a major defeat costs 2 stability
-    // instead of 1 for the remainder of the GW turn.
+    // GW-10 Exhaustion (stability mode): a major defeat costs 2 stability for the
+    // remainder of the GW turn.
     const lossSteps = G.persistent.exhaustion === "stability" ? 2 : 1;
-    // 30.0 footnote: "at least 2 armies (including supporting armies) or 2
-    // naval units".  The defeated force is the main force plus the armies that
-    // supported it, so a one-army main force with a supporting army still
-    // triggers the loss.
+    // 30.0 footnote: "at least 2 armies (including supporting armies) or 2 naval
+    // units" — the defeated force is the main force plus its supporting armies.
     const support = loser === "attacker" ? battle.supportAttack : battle.supportDefense;
     const forceSize = units.length + support.reduce((count, entry) => count + entry.units.length, 0);
     if (forceSize >= 2) {
@@ -3942,24 +3493,20 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       }
     }
   }
-  // 30.0: "Losing a dreadnought in battle: -1 stability."  One loss for each
-  // dreadnought eliminated (recorded while the losses were applied).  The US
-  // and Italy have their own 32.1/32.2 lists, so only player powers are
-  // charged here.
+  // 30.0: "Losing a dreadnought in battle: -1 stability", once per eliminated
+  // dreadnought (recorded while losses were applied).  The US and Italy have their own
+  // 32.1/32.2 lists, so only player powers are charged here.
   for (const owner of battle.dreadnoughtsSunk ?? []) {
-    // 7.1.1 charts "Losing a dreadnought: -1" among the stability changes that
-    // apply prior to the GW, and 30.0 repeats it for the GW; the charge is not
-    // GW-gated.  The US and Italy have their own 32.1/32.2 lists, so only
-    // player powers are charged here.
+    // 7.1.1 charts "Losing a dreadnought: -1" among the pre-GW stability changes and
+    // 30.0 repeats it for the GW, so the charge is not GW-gated.
     if (isPower(owner) && !G.powers[owner].eliminated) {
       changeStability(G, owner, -1, ctx, {cause: "battle"});
     }
   }
-  // 30.1: an advance that occupies an enemy capital surrenders that player at
-  // once (both capital and subcapital for AU/RU/OT; Ankara after the 33.5
-  // switch).  Italy's Rome path is handled by `syncItalianHomeKeys` above.
-  // Resolved after the battle's own stability effects so an eliminated power
-  // is never charged for a battle it no longer fights.
+  // 30.1: an advance that occupies an enemy capital surrenders that player at once (both
+  // capital and subcapital for AU/RU/OT; Ankara after the 33.5 switch); Italy's Rome
+  // path is `syncItalianHomeKeys` above.  Resolved after the battle's stability effects
+  // so an eliminated power is never charged for a battle it no longer fights.
   if (G.gw?.active && battle.kind === "land") resolveCapitalSurrenders(G, ctx);
   log(G, battle.attacker, "battleEnded", {to: battle.to, winner, decisive: battle.decisive});
   // 28.1.5: a trench battle ends when one side no longer holds the space.
@@ -3968,20 +3515,18 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   for (const power of battle.extraDraws ?? []) {
     if (G.powers[power]) drawCards(G, ctx, power, 1);
   }
-  // 28.2: "During the GW, if a defending fort remains in a space after a
-  // battle, it automatically reduces by one level."  A fort removed by a
-  // retreat or a lost port battle is already gone, so only a surviving marker
-  // degrades.
+  // 28.2: "During the GW, if a defending fort remains in a space after a battle, it
+  // automatically reduces by one level."  A fort already removed (retreat, lost port
+  // battle) is gone, so only a surviving marker degrades.
   degradeGwFortAfterBattle(G, battle.to);
-  // GW-03/GW-04 are placed facedown in front of the opponent after the battle
-  // (26.1); they never enter the discard pile.
+  // GW-03/GW-04 are placed facedown in front of the opponent after the battle (26.1);
+  // they never enter the discard pile.
   for (const entry of battle.faceDownCards ?? []) {
     placeGwCombatCardFaceDown(G, entry.holder, entry.cardId);
   }
-  // A078/A080/A091: "ECs and elite colonial EFs are automatically eliminated if
-  // their combat bonus is used against a non-rebel army in a land battle."
-  // Destroyed after every other battle effect so the unit can still take its
-  // own battle losses first (it is already gone by then, which is harmless).
+  // A078/A080/A091: "ECs and elite colonial EFs are automatically eliminated if their
+  // combat bonus is used against a non-rebel army in a land battle."  Destroyed after
+  // every other battle effect so the unit can still take its own losses first.
   for (const side of ["attacker", "defender"] as const) {
     if (!eliteBonusDestroys(G, battle, side)) continue;
     const kinds = committedEliteKinds(G, battle, side);
@@ -3990,13 +3535,12 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
     for (let i = 0; i < ids.length; i += 1) {
       const unitId = ids[i];
       const unit = G.units[unitId];
-      // The unit may already have been removed by another battle effect; the
-      // printed clause is still satisfied, and the recorded kind keeps the log
-      // honest even then.
+      // The unit may already have been removed; the printed clause is still satisfied
+      // and the recorded kind keeps the log honest.
       const kind = unit?.kind ?? kinds[i] ?? "elite";
       if (!eliteUnitAutoDestroys(G, kind)) continue;
-      // Attribute the destruction to the unit's owner (a committed defender EC
-      // is not the attacker's loss).
+      // Attribute the destruction to the unit's owner (a committed defender EC is not
+      // the attacker's loss).
       const recordedOwner = owners[i];
       const owner: Power | undefined = isPower(unit?.owner)
         ? unit.owner
@@ -4007,12 +3551,12 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       log(G, owner, "eliteBonusDestroyed", {to: battle.to, side, kind});
     }
   }
-  // 5.1.3 / 5.1.5 / 5.1.6: "If an EC is ever alone in a space ... at the end of
-  // a combat ... it is eliminated."  The sweep is claim-based: it only removes a
-  // counter this battle stranded, so one that was already standing alone (a
-  // free redeployment, a draft, a setup placement) is not silently destroyed by
-  // an unrelated battle in its space — that case is the impulse boundary's.
-  // It runs after the retreat/advance, when the surviving stacks are final.
+  // 5.1.3 / 5.1.5 / 5.1.6: "If an EC is ever alone in a space ... at the end of a
+  // combat ... it is eliminated."  The sweep is claim-based: it only removes a counter
+  // this battle stranded, so one already standing alone (a free redeployment, a draft,
+  // a setup placement) is not silently destroyed by an unrelated battle in its space —
+  // that case is the impulse boundary's.  Runs after the retreat/advance, when the
+  // surviving stacks are final.
   {
     // The battle's own participants, still on the board or already gone.
     const participants = new Set([
@@ -4023,32 +3567,30 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
     ]);
     eliminateAloneEliteUnits(G, {space: battle.to, exclude: [...participants]});
   }
-  // 33.2.2 errata: a victorious advance into India or Bengal is an enemy
-  // occupation.  The advance writes `occupiedBy` directly (below/above in this
-  // function), so the `recordOccupation` wrapper never sees it; settle at the
-  // tail, when the battle's own mutation is done.
+  // 33.2.2 errata: a victorious advance into India or Bengal is an enemy occupation.
+  // The advance writes `occupiedBy` directly, so `recordOccupation` never sees it;
+  // settle at the tail, when the battle's own mutation is done.
   settleIndiaOccupation(G);
-  // Every seat reads this from shared state: the result dialog is a public
-  // report, not the active player's private notification.
+  // Every seat reads this from shared state: the result dialog is a public report,
+  // not the active player's private notification.
   G.battleReport = buildBattleReport(G, battle, winner);
   G.battle = null;
   G.flags.combatDrm = 0;
   G.flags.enemyLandDrm = 0;
   G.flags.gwCombatDrm = 0;
-  // 19.8 / 19.1: the winner's post-battle movement.  19.8's port-only move is a
-  // separate choice from 19.1's "finish the interrupted naval movement"; when
-  // both apply the port decision comes first and the general continuation is
-  // kept for the "stay at sea" answer, so a battle can never grant two moves.
+  // 19.8 / 19.1: the winner's post-battle movement.  The port-only 19.8 move is a
+  // separate choice from 19.1's "finish the interrupted naval movement"; when both
+  // apply the port decision comes first and the general continuation is kept for the
+  // "stay at sea" answer, so a battle can never grant two moves.
   if (battle.kind === "naval") {
     const continuation = G.navalContinuation;
     const continuationApplies =
       continuation !== null &&
       continuation !== undefined &&
       winner === "attacker" &&
-      // Errata 19.1/19.8: "Units using naval movement in European Waters that
-      // were intercepted may continue moving in European Waters **if they win
-      // a decisive victory**" (the printed 19.8 said they may not continue at
-      // all; the errata replaces both clauses).  A plain win ends the move.
+      // Errata 19.1/19.8: units intercepted in European Waters may continue there "if
+      // they win a decisive victory" (the printed 19.8 forbade continuing at all).  A
+      // plain win ends the move.
       battle.decisive === true &&
       continuation.contact === battle.to &&
       continuation.power === battle.attacker &&
@@ -4066,35 +3608,24 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       G.navalContinuation = null;
     }
   }
-  // 3.3.1: a battle can capture ports and eliminate ships, both of which move
-  // power projection.  Refresh the cached track once the battle's own effects
-  // are settled; the next key recompute would otherwise be the end phase.
+  // 3.3.1: a battle can capture ports and eliminate ships, both of which move power
+  // projection.  Refresh the cached track once the battle's effects are settled.
   refreshPowerProjection(G);
-  // 31.0: the Great War ends immediately when an alliance is defeated, so a
-  // battle that eliminates the last-but-one power of an alliance (or its last
-  // power) closes the war here rather than waiting for the winter step.
+  // 31.0: the Great War ends immediately when an alliance is defeated, so a battle
+  // that eliminates its last-but-one (or last) power closes the war here.
   if (G.gw?.active) checkGwVictory(G, ctx);
-  // Open 18.8's follow-up now when nothing else owns the decision; otherwise
-  // the enclosing move calls `maybeOpenDecisiveFollowUp` after it clears the
-  // card/loss decision.
+  // Open 18.8's follow-up now when nothing else owns the decision; otherwise the
+  // enclosing move calls `maybeOpenDecisiveFollowUp` after the card/loss decision.
   if (!G.result) maybeOpenDecisiveFollowUp(G, ctx);
-  // 15.1: after a start-of-maneuver battle (or an avoided one) the next
-  // contested naval box fights.  19.11's deferred displacement battles drain
-  // first: they belong to the action that just finished (a land advance into an
-  // enemy port can queue them too, hence the flag check).  Runs last so a
-  // battle that opens its own 19.8 port/continuation decision or 18.8
-  // follow-up defers the queue to the move that closes that decision (both
-  // re-enter this tail).
+  // 15.1: after a start-of-maneuver battle (or an avoided one) the next contested naval
+  // box fights.  19.11's deferred displacement battles drain first.  Runs last so a
+  // battle that opens its own 19.8 decision or 18.8 follow-up defers the queue.
   if (!G.result && G.pending === null && (battle.kind === "naval" || portDisplacementQueuePending(G))) {
     resolveDeferredNavalWork(G, ctx);
   }
 };
 
-/**
- * 28.1.1/18.7: resolve the losing side's `combatRetreat` choice and finish the
- * battle with that destination.  Returns false for a stale/illegal option so
- * the decision stays open.
- */
+/** 28.1.1/18.7: resolve the `combatRetreat` choice and finish the battle; false for a stale option so the decision stays open. */
 export const resolveCombatRetreat = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -4121,9 +3652,8 @@ export const resolveCombatRetreat = (
     : [];
   if (!pending.options.some((entry) => entry.id === optionId)) return false;
   if (optionId === GW_FORT_CANCEL_RETREAT) {
-    // 28.2: the defending force stays in the space; the fort is spent and the
-    // attacker does not advance.  `noRetreat` reuses GW-06's "defender remains"
-    // branch so the second finishBattle pass applies exactly that outcome.
+    // 28.2: the defending force stays in the space, the fort is spent and the attacker
+    // does not advance.  `noRetreat` reuses GW-06's "defender remains" branch.
     if (!G.spaces[battle.to]?.fort) return false;
     // 28.2's exception: the Indian fort can never be removed this way.
     if (G.spaces[battle.to]?.fort?.indian === true) return false;
@@ -4170,16 +3700,9 @@ export const resolveCombatRetreat = (
 };
 
 export interface NavalBattleOptions {
-  /**
-   * Interception (19.1): the defending ships may have moved into the battle
-   * space, so they are supplied explicitly instead of being read from `to`.
-   */
+  /** Interception (19.1): the defending ships may have moved in, so they are supplied explicitly. */
   defenderUnits?: string[];
-  /**
-   * 19.0: a naval move ends with the active player's ships already in the
-   * contacted space, so the main attack force is supplied explicitly instead of
-   * being read from `from` (which is still the origin for retreat purposes).
-   */
+  /** 19.0: a naval move ends with the ships already contacted, so the attack force is explicit; `from` stays the retreat origin. */
   attackerUnits?: string[];
   /** 19.5 footnote: the adjacent box the attacker chose for a port battle. */
   portBox?: SpaceId;
@@ -4198,9 +3721,7 @@ export interface InterceptionResult {
   battle: BattleState | null;
 }
 
-/**
- * 19.1.1 interception DRMs.  The intercepting player needs a 5+ on one die.
- */
+/** 19.1.1 interception DRMs: the intercepting player needs a 5+ on one die. */
 export const interceptionModifiers = (
   G: ImperialElegyState,
   mover: Power,
@@ -4229,11 +3750,7 @@ export const interceptionModifiers = (
   return {drm, notes};
 };
 
-/**
- * Resolve one port's interception attempt: roll 19.1.1, and on success move
- * the intercepting ships into the box and start a naval battle with the active
- * player as the attacker (19.1).  Returns the structured roll for the log/tests.
- */
+/** Resolve one port's interception attempt: roll 19.1.1, and on success move the ships in and start a battle (19.1). */
 export const attemptInterception = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -4256,12 +3773,9 @@ export const attemptInterception = (
     return {roll, drm, total, success: false, notes, battle: null};
   }
   for (const ship of ships) moveUnitTo(G, ship, box);
-  // 19.1: the reactive `navalIntercept` move is a separate entry point, so
-  // record the interrupted movement before the battle (which may auto-resolve)
-  // so the mover can finish it after winning.  The live contact window already
-  // recorded the richer state (origin + joint ally).  19.11's displaced fleet
-  // made no naval move, so nothing can be continued and no continuation is
-  // recorded.
+  // 19.1: the reactive `navalIntercept` move is a separate entry point, so record the
+  // interrupted movement before the battle (which may auto-resolve) so the mover can
+  // finish it after winning.  19.11's displaced fleet made no move, so no continuation.
   const priorContinuation = G.navalContinuation;
   if (options.displaced !== true && (priorContinuation === null || priorContinuation === undefined)) {
     G.navalContinuation = {
@@ -4274,9 +3788,8 @@ export const attemptInterception = (
       intercepted: true,
     };
   }
-  // The successful interceptor joins any fleet already contacted in the box;
-  // the battle is against every hostile ship there (the default defence list),
-  // so the contacted defender and the interceptor fight together.
+  // The successful interceptor joins any fleet already contacted in the box; the battle
+  // is against every hostile ship there, so the contacted defender fights alongside it.
   const battle = beginNavalBattle(G, ctx, mover, box, box);
   if (battle === null) G.navalContinuation = priorContinuation ?? null;
   log(G, interceptor, "navalInterception", {
@@ -4297,13 +3810,7 @@ export interface NavalInterceptCandidate {
   port: SpaceId;
 }
 
-/**
- * 19.1: "when the active player's units move into a naval box that is connected
- * to a port containing enemy naval units, those enemy naval units may attempt
- * to intercept".  Multiple players and spaces may intercept the same move; each
- * port makes its own roll.  Candidates are ordered deterministically by power
- * seat then port id so the interception window is stable across clients.
- */
+/** 19.1: enemy ships in a port adjacent to the contacted box may intercept; each port rolls, ordered by seat then port id. */
 export const navalInterceptCandidates = (
   G: ImperialElegyState,
   mover: Power,
@@ -4348,12 +3855,7 @@ const decodeInterceptCandidates = (value: unknown): NavalInterceptCandidate[] =>
   return out;
 };
 
-/**
- * 19.1 transit candidates: ports adjacent to an intermediate box.  A fleet in
- * the move's final destination port is not an interceptor — the normal
- * 19.0/19.1/19.2 contact chain at that destination handles it — so it is
- * excluded here to avoid double-counting the same contact.
- */
+/** 19.1 transit candidates: ports adjacent to an intermediate box, excluding the final destination port (handled there). */
 const transitInterceptCandidates = (
   G: ImperialElegyState,
   mover: Power,
@@ -4362,12 +3864,7 @@ const transitInterceptCandidates = (
 ): NavalInterceptCandidate[] =>
   navalInterceptCandidates(G, mover, hop).filter((candidate) => candidate.port !== destination);
 
-/**
- * 19.1: after an interception window exhausts at an intermediate box, resume
- * the interrupted naval movement (a transit hop) instead of opening 19.2
- * avoidance — there are no enemy ships in the box to fight.  Every other
- * window still hands over to avoidance/battle at its destination.
- */
+/** 19.1: after an exhausted intermediate-box window, resume the transit hop instead of 19.2 avoidance; other windows fall through. */
 function resumeInterruptedNavalMove(
   G: ImperialElegyState,
   ctx: Ctx,
@@ -4377,10 +3874,8 @@ function resumeInterruptedNavalMove(
   attackerUnits: readonly string[],
   options: {displaced?: boolean; port?: SpaceId} = {},
 ): boolean {
-  // 19.11: a displaced fleet is not making a naval move, so a declined or
-  // failed interception window simply falls through to the displacement's
-  // battle check — there is no transit to advance and no 19.2 avoidance step
-  // to open.
+  // 19.11: a displaced fleet is not making a naval move, so a declined or failed
+  // interception window falls through to the displacement's battle check.
   if (options.displaced === true) {
     G.navalContinuation = null;
     const contact: PortNavalDisplacement = {
@@ -4400,12 +3895,7 @@ function resumeInterruptedNavalMove(
   return openNavalAvoidOrBattle(G, ctx, attacker, from, to, attackerUnits);
 }
 
-/**
- * 19.1: open the interception window at the box a transit move currently
- * occupies.  A won interception is handed to the normal 19.1 continuation
- * (`navalContinuation`), so the mover can finish the move without spending
- * another action.
- */
+/** 19.1: open the transit window; a won interception hands over to the normal 19.1 continuation without another action. */
 function beginTransitWindow(G: ImperialElegyState, ctx: Ctx, transit: NavalTransitState): boolean {
   const hop = transit.path[transit.index];
   const from = transit.path[transit.index - 1];
@@ -4427,14 +3917,7 @@ function beginTransitWindow(G: ImperialElegyState, ctx: Ctx, transit: NavalTrans
   return openNavalInterceptionWindow(G, ctx, transit.power, from, hop, transit.unitIds, candidates);
 }
 
-/**
- * 19.1 transit interception: a multi-box naval move enters each box in turn, so
- * a box connected to an enemy port can be intercepted even when it is not the
- * final destination.  `navalMove` parks the fleet in the first such box and
- * opens the window; when every attempt fails (or is declined) this helper
- * walks on to the next interceptable box, or finishes the movement at the
- * planned destination and runs the normal 19.0/19.2 contact chain there.
- */
+/** 19.1 transit interception: each box a multi-box move enters can be intercepted; all failures walk on, then the 19.0/19.2 chain at the destination. */
 export function advanceNavalTransit(G: ImperialElegyState, ctx: Ctx): boolean {
   const transit = G.navalTransit;
   if (transit === null || transit === undefined) return false;
@@ -4462,14 +3945,14 @@ export function advanceNavalTransit(G: ImperialElegyState, ctx: Ctx): boolean {
   G.navalTransit = null;
   const defenders = navalUnitsIn(G, to).filter((unit) => hostileOwner(G, transit.power, unit.owner));
   if (defenders.length === 0 && movementEndProblem(G, to, units) !== null) {
-    // The destination would end overstacked (it cannot happen for a route the
-    // planner already validated with the same units, but never park illegally).
+    // The destination would end overstacked (impossible for a route the planner
+    // validated with the same units, but never park illegally).
     log(G, transit.power, "navalContinuation", {from, stopped: true, units: units.length});
     return true;
   }
   for (const unit of units) moveUnitTo(G, unit, to);
-  // 12.3/15.3: a transported land unit that completes an interrupted move can
-  // occupy the destination port; a pure naval move leaves occupation alone.
+  // 12.3/15.3: a transported land unit that completes an interrupted move can occupy
+  // the destination port; a pure naval move leaves occupation alone.
   if (units.some((unit) => unit.naval !== true)) recordOccupation(G, to);
   log(G, transit.power, "navalContinuation", {from, to, units: units.length});
   const interceptAtDestination =
@@ -4485,11 +3968,7 @@ export function advanceNavalTransit(G: ImperialElegyState, ctx: Ctx): boolean {
   return true;
 }
 
-/**
- * 19.1: the first intermediate box of a planned route that is connected to an
- * enemy port whose ships could intercept.  Deterministic: the earliest hop on
- * the printed path wins, matching the order in which the move enters the boxes.
- */
+/** 19.1: the first intermediate box whose adjacent enemy ports could intercept; the earliest printed hop wins. */
 export const firstTransitInterceptHop = (
   G: ImperialElegyState,
   mover: Power,
@@ -4512,12 +3991,7 @@ export const openNavalTransitInterception = (G: ImperialElegyState, ctx: Ctx): b
   return beginTransitWindow(G, ctx, transit);
 };
 
-/**
- * 19.1: open the interception window for the first eligible port's controller
- * before any 19.2 avoidance decision.  The deciding seat only sees its own
- * ports; when it declines or fails, the window continues with the remaining
- * ports/players and finally hands over to avoidance.
- */
+/** 19.1: open the first eligible port controller's interception window before 19.2; on decline/failure continue, then avoidance. */
 const openNavalInterceptionWindow = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -4569,11 +4043,7 @@ const openNavalInterceptionWindow = (
   return true;
 };
 
-/**
- * 19.1/19.2: resolve one interception window.  A successful interception starts
- * the battle immediately (intercepted/intercepting ships cannot avoid); a
- * failure continues with the remaining ports, then opens avoidance.
- */
+/** 19.1/19.2: resolve one interception window; success fights at once (cannot avoid), failure continues then opens avoidance. */
 export const resolveNavalInterception = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -4602,8 +4072,8 @@ export const resolveNavalInterception = (
       ? resumeInterruptedNavalMove(G, ctx, attacker, from, to, attackerUnits, windowOptions)
       : openNavalInterceptionWindow(G, ctx, attacker, from, to, attackerUnits, remaining, windowOptions);
   if (optionId === "skip") {
-    // Commit the decline even if nothing further opens (the roll/decision must
-    // not be rolled back by an INVALID_MOVE return).
+    // Commit the decline even if nothing further opens (the roll/decision must not be
+    // rolled back by an INVALID_MOVE return).
     continueWindow(candidates.filter((candidate) => candidate.power !== pending.power));
     return true;
   }
@@ -4617,8 +4087,8 @@ export const resolveNavalInterception = (
     (candidate) => !(candidate.power === pending.power && candidate.port === port),
   );
   if (result.success && result.battle !== null) {
-    // A battle interrupts the movement: the 19.1 continuation (on a win) owns
-    // how the move finishes, so the transit cursor is no longer needed.
+    // A battle interrupts the movement: the 19.1 continuation (on a win) owns how the
+    // move finishes, so the transit cursor is no longer needed.
     G.navalTransit = null;
     return true;
   }
@@ -4636,9 +4106,8 @@ const openNavalAvoidOrBattle = (
   attackerUnits: readonly string[],
 ): boolean => {
   if (G.pending !== null || G.battle !== null) return false;
-  // 19.3: a naval battle exists only when hostile units share the space.  A box
-  // whose adjacent enemy ports declined/failed to intercept leaves nothing to
-  // fight, so the move simply finishes there.
+  // 19.3: a naval battle exists only when hostile units share the space.  A box whose
+  // adjacent enemy ports declined/failed to intercept leaves nothing to fight.
   const defendersPresent = navalUnitsIn(G, to).some((unit) => hostileOwner(G, attacker, unit.owner));
   if (!defendersPresent) return false;
   const defender = navalDefenderPower(G, to);
@@ -4650,11 +4119,7 @@ const openNavalAvoidOrBattle = (
   }) !== null;
 };
 
-/**
- * 19.0/19.1/19.2: the live contact chain for a naval move that ends in a space
- * containing enemy ships — interception first, then the defender's avoidance
- * decision, then battle.
- */
+/** 19.0/19.1/19.2: the contact chain — interception, the defender's avoidance decision, then battle. */
 export const openNavalContactDecision = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -4669,9 +4134,8 @@ export const openNavalContactDecision = (
   if (isNavalBox(to)) {
     const candidates = navalInterceptCandidates(G, attacker, to);
     if (candidates.length > 0) {
-      // 19.1: the interception interrupts the naval movement.  Record the
-      // interrupted move now so `finishBattle` can offer the winner the
-      // printed right to finish it without spending another action.
+      // 19.1: the interception interrupts the naval movement.  Record the interrupted
+      // move now so `finishBattle` can offer the winner the printed right to finish it.
       const allies = navalMoveAllies({ally: options.ally, allies: options.allies});
       const leadAlly = options.ally ?? allies[0];
       G.navalContinuation = {
@@ -4693,21 +4157,7 @@ export const openNavalContactDecision = (
 // 19.11 Displaced naval units during wartime
 // ---------------------------------------------------------------------------
 
-/**
- * 19.11: "If a player moves land units into an enemy port containing enemy
- * naval units, those naval units are immediately displaced to an adjacent naval
- * box.  This displacement may result in a naval battle, if it does the displaced
- * units are considered the attackers.  This displacement can be intercepted,
- * and displacing naval units cannot attempt to avoid battle if moving into a
- * naval box containing enemy naval units.  Finish the active player's action
- * before resolving any naval interception attempts and/or naval battles that
- * result from such a displacement."
- *
- * So the *movement* is immediate (the ships leave the port at once, unblocking
- * the land move and any following 15.3 occupation) while the battles and
- * interception attempts are deferred to the end of the active player's action.
- * A queue on `G.flags` keeps the deferred work resumable across decisions.
- */
+/** 19.11: land units entering an enemy port displace its ships at once, then (at the action's end) intercept and fight them as attackers; a `G.flags` queue keeps that resumable. */
 export const PORT_DISPLACEMENT_QUEUE_FLAG = "portDisplacementQueue";
 
 /** One displaced fleet: the box it went to and the ships that must fight. */
@@ -4747,12 +4197,7 @@ const setPortDisplacementQueue = (
 export const portDisplacementQueuePending = (G: ImperialElegyState): boolean =>
   parsePortDisplacementQueue(G).length > 0;
 
-/**
- * The player seat that answers for a displaced fleet: a player-owned ship, else
- * a controlled minor's controller (the minor's counters fight for its ally).
- * An independent minor with no player seat has nobody to open a battle
- * decision, so its displacement simply happens.
- */
+/** The seat answering for a displaced fleet: its player or a controlled minor's controller; an independent minor simply displaces. */
 const displacedFleetSeat = (
   G: ImperialElegyState,
   port: SpaceId,
@@ -4766,12 +4211,7 @@ const displacedFleetSeat = (
   return isPower(ally) ? ally : null;
 };
 
-/**
- * 19.11: move every enemy ship out of the port the land units just entered.
- * Ships of each owner are displaced together into one adjacent box (the printed
- * "an adjacent naval box"), deterministically the first box that is not
- * hostile — 5.7's naval displacement tie-break.  Returns the queued fleets.
- */
+/** 19.11: displace each owner's ships into the first non-hostile adjacent box (5.7 tie-break); returns the queued fleets. */
 export const queuePortNavalDisplacements = (
   G: ImperialElegyState,
   entering: Power,
@@ -4818,14 +4258,7 @@ export const queuePortNavalDisplacements = (
   return queued;
 };
 
-/**
- * 19.11's contact once the interception window is closed: "This displacement
- * may result in a naval battle, if it does the displaced units are considered
- * the attackers."  The displaced fleet made no naval move and "cannot attempt
- * to avoid battle", so the battle opens directly with them in `mainAttack` —
- * no 19.2 step.  A box with no hostile ships has nothing to fight.
- * Returns the box it resolved in, or null when it only drained the queue.
- */
+/** 19.11: the displaced ships are the attackers and cannot avoid battle, so the fight opens with them in `mainAttack` (no 19.2). */
 const resolveDisplacedContact = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -4846,12 +4279,7 @@ const resolveDisplacedContact = (
   return null;
 };
 
-/**
- * 19.11's deferred tail: resolve one displaced fleet.  The displacement itself
- * already happened during the land move; here the printed order is applied —
- * "This displacement can be intercepted" first (19.1's adjacent-port window),
- * then the battle with the displaced ships as attackers.
- */
+/** 19.11's deferred tail: intercept first ("This displacement can be intercepted"), then fight with the displaced ships as attackers. */
 export const resolveNextPortDisplacement = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -4870,8 +4298,8 @@ export const resolveNextPortDisplacement = (
   log(G, contact.seat, "portNavalInterceptionWindow", {
     port: contact.port, box: contact.box, ships: liveIds.join(","),
   });
-  // The window's tail (`resumeInterruptedNavalMove` with `displaced`) runs the
-  // battle check above once every port has declined or failed.
+  // The window's tail (`resumeInterruptedNavalMove` with `displaced`) runs the battle
+  // check once every port has declined or failed.
   return openNavalInterceptionWindow(
     G,
     ctx,
@@ -4886,11 +4314,7 @@ export const resolveNextPortDisplacement = (
     : resolveNextPortDisplacement(G, ctx);
 };
 
-/**
- * Drain the deferred 19.11 work, then the 15.1 start-of-maneuver queue.  The
- * displacement queue goes first: it was produced by the action that just
- * finished, while the 15.1 queue belongs to the start of the maneuver step.
- */
+/** Drain deferred 19.11 work, then the 15.1 start-of-maneuver queue; displacement first (it belongs to the finished action). */
 export const resolveDeferredNavalWork = (G: ImperialElegyState, ctx: Ctx): boolean => {
   if (G.pending !== null || G.battle !== null) return false;
   if (portDisplacementQueuePending(G)) return resolveNextPortDisplacement(G, ctx) !== null;
@@ -4907,17 +4331,7 @@ export interface NavalPortBattleModifiers {
   sources: {side: "attacker" | "defender"; key: string; drm: number}[];
 }
 
-/**
- * 19.5's port-count BDRMs (distinct from 19.2's avoid-roll DRMs):
- *
- *   - "No friendly ports adjacent to embattled area: -2" (per side);
- *   - ">= 2 more ports than your opponent adjacent to embattled area: +1".
- *
- * The footnote treats a port battle as taking place in an adjacent naval box;
- * when the port touches two boxes the attacker's `portBox` choice supplies the
- * only box that counts, with the deterministic union fallback for direct
- * callers that never made the choice.
- */
+/** 19.5's port-count BDRMs: -2 without a friendly adjacent port, +1 for >= 2 ports more than the opponent; the chosen `portBox` decides a two-box port. */
 export const navalPortBattleModifiers = (
   G: ImperialElegyState,
   attacker: Power,
@@ -4933,11 +4347,9 @@ export const navalPortBattleModifiers = (
   const adjacentPorts = Object.values(SPACES).filter(
     (def) => def.ports !== undefined && boxes.some((entry) => def.ports!.includes(entry)),
   );
-  // 19.5: a non-player defender (a minor power's or an independent port's
-  // fleet) has no alliance box of its own.  `friendlySpace` reads
-  // `G.powers[power].alliance`, which throws for a minor name, so only real
-  // players are asked.  An independent minor's own ports still count for it,
-  // which is what `control === defender` expresses.
+  // 19.5: a non-player defender (a minor power's or independent port's fleet) has no
+  // alliance box of its own, and `friendlySpace` throws for a minor name, so only real
+  // players are asked.  An independent minor's own ports still count via `control`.
   const count = (power: PowerOrMinor): number =>
     adjacentPorts.filter((def) =>
       isPower(power)
@@ -4992,8 +4404,7 @@ export const beginNavalBattle = (
     .filter((unit): unit is Unit => Boolean(unit) && unit!.naval === true && unit!.steps > 0);
   const rawDefence = explicitDefence ?? navalUnitsIn(G, to).filter((u) => hostileOwner(G, actor, u.owner));
   // 5.5.4 / 19.7: a port can be attacked with at most four naval units, and an
-  // overstacked port contributes at most four.  Keep the strongest ships
-  // deterministically.
+  // overstacked port contributes at most four; keep the strongest ships deterministically.
   const byStrength = (a: Unit, b: Unit): number => (b.steps - a.steps) || a.id.localeCompare(b.id);
   const portBattle = !isNavalBox(to);
   const attackUnits = portBattle && rawAttack.length > PORT_NAVAL_LIMIT
@@ -5026,30 +4437,27 @@ export const beginNavalBattle = (
     notes: [],
     drmSources: {attacker: [], defender: []},
   };
-  // 19.4: "All keys that are ports inherently have mines.  During naval
-  // battles in keys that are ports, the defending player will roll for mines."
-  // The minefield is therefore a property of the port, not of a fort.  The
-  // actual roll is step 1 of 19.3, made at the start of `resolveBattleRoll`
-  // (before the dice); deferring it to that point only lets the pre-dice card
-  // window cancel it with IE-A061/IE-A066 (`noMines`).
+  // 19.4: "All keys that are ports inherently have mines" — the minefield is a property
+  // of the port, not of a fort.  The roll itself is 19.3 step 1 at the start of
+  // `resolveBattleRoll` (before the dice), so the pre-dice card window can cancel it
+  // with IE-A061/IE-A066 (`noMines`).
   if (!isNavalBox(to)) {
     battle.notes.push("minefield");
     battle.mines = 0;
   }
-  // 19.5 footnote: remember the adjacent box the attacker chose for a port
-  // battle and use it for the printed port-count BDRMs.
+  // 19.5 footnote: remember the adjacent box the attacker chose for a port battle and
+  // use it for the printed port-count BDRMs.
   if (!isNavalBox(to) && options.portBox !== undefined) battle.portBox = options.portBox;
-  // 19.5: apply the port-count battle DRMs (the 19.2 avoid roll keeps its own
-  // printed +1/-1 list in `navalAvoidanceModifiers`).
+  // 19.5: apply the port-count DRMs (the 19.2 avoid roll keeps its own +1/-1 list in
+  // `navalAvoidanceModifiers`).
   const portBattleMods = navalPortBattleModifiers(G, battle.attacker, defender, to, battle.portBox);
   for (const source of portBattleMods.sources) {
     recordBattleDrm(battle, source.side, source.drm, source.key, undefined, "rule");
   }
   battle.notes.push(...portBattleMods.notes);
-  // 19.5: the remaining printed naval battle modifiers.  Stability comes from
-  // each side's display (the defender uses its deciding player, never a
-  // minor-standing-alone fallback); "only reduced units in battle" and the
-  // GW-only exhausted-manpower penalty apply per side.
+  // 19.5: the remaining printed naval modifiers.  Stability comes from each side's
+  // display (the defender uses its deciding player, never a minor-standing-alone
+  // fallback); "only reduced units" and the GW-only exhausted-manpower penalty are per side.
   const attackerStability = stabilityDrm(G, battle.attacker);
   if (attackerStability !== 0) {
     recordBattleDrm(battle, "attacker", attackerStability, "stability", {
@@ -5106,14 +4514,7 @@ export interface NavalAvoidanceModifiers {
   notes: string[];
 }
 
-/**
- * 19.2 avoidance DRMs.  The avoiding player needs a modified 5+ on one die.
- * When the battle is in a port the embattled area is treated as an adjacent
- * naval box for the port-count DRMs (19.5's stated port convention).  A port
- * adjacent to two boxes uses the box the attacker chose in the live
- * `navalPortBox` decision; direct callers that pass no box keep the
- * deterministic union fallback.
- */
+/** 19.2 avoidance DRMs: modified 5+; a port counts as an adjacent box (19.5), the chosen one for a two-box port, else the union. */
 export const navalAvoidanceModifiers = (
   G: ImperialElegyState,
   attacker: Power,
@@ -5128,9 +4529,9 @@ export const navalAvoidanceModifiers = (
     drm += 1;
     notes.push("oceanBox");
   }
-  // 19.5 footnote: a port battle is treated as taking place in an adjacent
-  // naval box.  When the attacker chose the box (two-box port), only that
-  // box's ports count; the union fallback below is for direct callers.
+  // 19.5 footnote: a port battle is treated as taking place in an adjacent naval box.
+  // When the attacker chose the box (two-box port), only that box's ports count; the
+  // union fallback below is for direct callers.
   const boxes = isNavalBox(space)
     ? [space]
     : box !== undefined && portBoxes(space).includes(box)
@@ -5152,10 +4553,7 @@ export const navalAvoidanceModifiers = (
   return {drm, notes};
 };
 
-/**
- * The player who decides on behalf of the naval defenders, or null when only
- * independently controlled non-player ships are present.
- */
+/** The player deciding for the naval defenders, or null for independently controlled non-player ships only. */
 export const navalDefenderPower = (G: ImperialElegyState, space: SpaceId): Power | null => {
   const player = navalUnitsIn(G, space).find((unit) => isPower(unit.owner))?.owner;
   if (isPower(player)) return player;
@@ -5189,30 +4587,14 @@ const setNavalQueue = (G: ImperialElegyState, contacts: readonly NavalStartConta
   G.flags[NAVAL_START_QUEUE_FLAG] = contacts.map((c) => `${c.box}:${c.attacker}:${c.defender}`).join(",");
 };
 
-/**
- * 15.1: "At the start of the maneuver step, if opposing units occupy a naval
- * box a naval battle is immediately fought (players are still allowed to
- * attempt to avoid battle)."
- *
- * Only *opposing units* trigger this — units hostile to each other, which for
- * a limited war means the two belligerent sides and for the GW means the two
- * alliances.  A merely allied or neutral fleet in the box is not a trigger.
- *
- * The higher-initiative side is the attacker (14.3's order decides who the
- * active player is); the defender still gets the printed 19.2 avoidance
- * attempt through `openNavalAvoidDecision`.
- */
+/** 15.1: mutually opposing units in a naval box fight at the start of the maneuver step (19.2 avoidance still allowed); allied/neutral fleets do not trigger. */
 export interface NavalStartContact {
   box: SpaceId;
   attacker: Power;
   defender: Power;
 }
 
-/**
- * The player seat that answers for `owner`'s ships in `box`: a player owns its
- * own fleet, a controlled minor's squadrons follow their controller, and an
- * independent minor's ships fall back to the box's ally marker.
- */
+/** The seat answering for `owner`'s ships in `box`: its player, a controlled minor's controller, or the box's ally marker. */
 const fleetSideOf = (G: ImperialElegyState, box: SpaceId, owner: PowerOrMinor): Power | null => {
   if (isPower(owner)) return owner;
   const controller = minorController(G, owner);
@@ -5221,21 +4603,8 @@ const fleetSideOf = (G: ImperialElegyState, box: SpaceId, owner: PowerOrMinor): 
   return isPower(ally) ? ally : null;
 };
 
-/**
- * Every naval box where opposing units sit at the start of the maneuver step,
- * with the initiative-higher belligerent as the attacker.  Pure; the caller
- * resolves them one at a time.
- *
- * "Opposing units" is checked per unit, not per player pair: a player's fleet
- * facing a hostile minor's squadron fights exactly like two players' fleets.
- * A box with no player seat on the defending side is dropped, because 19.2's
- * avoidance decision needs an owner.
- */
-/**
- * The player seat that decides for the fleets hostile to `attacker` in `box`.
- * A player's own ships win over its controlled minor's; the box's control and
- * ally markers are the fallback for a box holding only independent minors.
- */
+/** 15.1: every box with opposing units, the initiative-higher side attacking; per-unit check, and a box with no defending seat is dropped. */
+/** The seat deciding for the fleets hostile to `attacker`: a player's own ships first, then control/ally markers. */
 const hostileSeatIn = (G: ImperialElegyState, box: SpaceId, attacker: Power): Power | null => {
   const hostile = navalUnitsIn(G, box).filter(
     (unit) => unit.steps > 0 && hostileOwner(G, attacker, unit.owner),
@@ -5253,14 +4622,7 @@ const hostileSeatIn = (G: ImperialElegyState, box: SpaceId, attacker: Power): Po
   return isPower(ally) && ally !== attacker ? ally : null;
 };
 
-/**
- * 19.6.1(2): "Land units in a naval box are eliminated if ... the land units
- * are caught alone in a naval box without any accompanying naval units."
- * Ships arriving in a box whose only enemy presence is unescorted land units
- * eliminate them; a box that still holds enemy ships resolves as a naval
- * battle instead, and the land units are covered by their fleet until it
- * loses.
- */
+/** 19.6.1(2): unescorted enemy land units caught in a box are eliminated; with enemy ships present it is a naval battle instead. */
 export const eliminateCaughtLandUnits = (G: ImperialElegyState, box: SpaceId, byPower: Power): void => {
   if (!isNavalBox(box)) return;
   if (navalUnitsIn(G, box).some((unit) => hostileOwner(G, byPower, unit.owner))) return;
@@ -5290,8 +4652,8 @@ export const navalStartContacts = (
       const side = fleetSideOf(G, box, unit.owner);
       if (side !== null) owners.add(side);
     }
-    // The initiative-higher side attacks, but only when the box actually holds
-    // ships on both sides of the hostility line.
+    // The initiative-higher side attacks, but only when the box holds ships on both
+    // sides of the hostility line.
     const attacker = [...owners]
       .sort((a, b) => rank(a) - rank(b))
       .find((power) =>
@@ -5305,51 +4667,39 @@ export const navalStartContacts = (
   return out;
 };
 
-/**
- * Start the 15.1 sequence: queue every contested box and open the first one.
- * Returns the box now resolving, or null when no box is contested.  The
- * remaining boxes stay on `G.flags.navalStartQueue` and are drained by
- * `resolveNextNavalStartContact` once each battle ends, so decisions never
- * stack.
- */
+/** Start 15.1: queue every contested box and open the first; the rest drain from `G.flags.navalStartQueue` so decisions never stack. */
 export const beginNavalStartBattles = (
   G: ImperialElegyState,
   ctx: Ctx,
   initiative: readonly Power[],
 ): SpaceId | null => {
-  // Every contact already names a player seat on both sides, so 19.2's
-  // avoidance decision always has an owner.
-  // Queue first, resolve second: an impulse-start upkeep decision may already
-  // own `G.pending`, and the queue then waits for the resolver that closes it.
+  // Every contact already names a player seat on both sides, so 19.2's avoidance decision
+  // always has an owner.  Queue first, resolve second: an impulse-start upkeep decision
+  // may already own `G.pending`, and the queue waits for the resolver that closes it.
   setNavalQueue(G, navalStartContacts(G, initiative));
   return resolveNextNavalStartContact(G, ctx);
 };
 
-/**
- * Continue the 15.1 sequence after a battle (or an avoided battle) finishes.
- * Returns the next box now resolving, or null when the queue is empty.  Called
- * from `finishBattle` and from the naval-avoidance resolver, which are the two
- * ways a 15.1 battle can end.
- */
+/** Continue 15.1 after a battle/avoidance: the next box, or null; called from `finishBattle` and the avoidance resolver. */
 export const resolveNextNavalStartContact = (G: ImperialElegyState, ctx: Ctx): SpaceId | null => {
   if (G.pending !== null || G.battle !== null) return null;
-  // The queue records each contact's sides, so a battle that resolved earlier
-  // (or a fleet that already fled) cannot change who is now fighting.
+  // The queue records each contact's sides, so an earlier battle (or a fleet that already
+  // fled) cannot change who is now fighting.
   const [contact, ...rest] = parseNavalQueue(G);
   setNavalQueue(G, rest);
   if (contact === undefined) return null;
   const {box} = contact;
-  // A box whose fleets are no longer mutually hostile, or whose attacker's
-  // fleet is gone, is skipped rather than fought.
+  // A box whose fleets are no longer mutually hostile, or whose attacker's fleet is gone,
+  // is skipped rather than fought.
   if (
     !navalUnitsIn(G, box).some((unit) => unit.steps > 0 && hostileOwner(G, contact.attacker, unit.owner)) ||
     !navalUnitsIn(G, box).some((unit) => unit.steps > 0 && unit.owner === contact.attacker)
   ) {
     return resolveNextNavalStartContact(G, ctx);
   }
-  // Both fleets share the box, so `navalDefenderPower` would return whichever
-  // player ship happens to be listed first — possibly the attacker's own.  The
-  // seat that answers 19.2 is the hostile fleet's.
+  // Both fleets share the box, so `navalDefenderPower` would return whichever player ship
+  // is listed first — possibly the attacker's own.  The seat answering 19.2 is the
+  // hostile fleet's.
   const defender = hostileSeatIn(G, box, contact.attacker);
   if (defender === null) return resolveNextNavalStartContact(G, ctx);
   log(G, contact.attacker, "navalStartBattle", {box, defender});
@@ -5379,14 +4729,7 @@ export interface NavalAvoidPlan {
   ports: SpaceId[];
 }
 
-/**
- * 19.2: the defensive fleet chooses a destination before rolling.  Legal
- * destinations are friendly ports or naval boxes that do not contain enemy
- * units and were not the space the attack came from.  The route must be a legal
- * naval move (12.3 gates) and may not cross a hostile Gibraltar (19.2).  When a
- * port's capacity of four would be exceeded, the plan splits the fleet across
- * further friendly ports; one die roll still decides.
- */
+/** 19.2: legal avoid destinations (friendly ports/boxes without enemies, not the attack origin) via a legal 12.3 route without a hostile Gibraltar; split across ports when capacity is short; one roll. */
 export const navalAvoidPlans = (
   G: ImperialElegyState,
   attacker: Power,
@@ -5394,9 +4737,8 @@ export const navalAvoidPlans = (
   space: SpaceId,
   attackedFrom: SpaceId,
 ): NavalAvoidPlan[] => {
-  // The defending fleet is exactly the block beginNavalBattle treats as the
-  // main defence: every ship hostile to the attacker (including a controlled
-  // minor's squadrons).
+  // The defending fleet is exactly the block `beginNavalBattle` treats as the main
+  // defence: every ship hostile to the attacker (including a controlled minor's).
   const ships = unitsIn(G, space).filter(
     (unit) => unit.naval === true && unit.steps > 0 && hostileOwner(G, attacker, unit.owner),
   );
@@ -5414,10 +4756,9 @@ export const navalAvoidPlans = (
     // "Players cannot avoid battle into a naval box containing enemy units."
     // Side-aware: a friendly minor's squadron in the box is not an enemy.
     if (spaceHostileTo(G, defender, def.id)) continue;
-    // `planNavalMove` / `crossesHostileGibraltar` are keyed on a player Power
-    // (they read `G.powers[power].alliance` and the player gate permissions).
-    // An independent minor's squadron retreats along the plain adjacency the
-    // caller already checked; it owns no gate permissions of its own.
+    // `planNavalMove` / `crossesHostileGibraltar` are keyed on a player Power (they read
+    // `G.powers[power].alliance` and the gate permissions); an independent minor's
+    // squadron retreats along the plain adjacency the caller already checked.
     if (isPower(defender)) {
       const plan = planNavalMove(G, defender, space, def.id);
       if (!plan.ok) continue;
@@ -5449,17 +4790,7 @@ export const navalAvoidPlans = (
   return single;
 };
 
-/**
- * 19.2: open the naval defender's avoid/fight decision.  The attacker is always
- * the active player; the decision belongs to the defending player.
- *
- * 19.5 footnote: "if the battle is in a port, treat the embattled area as
- * taking place in an adjacent naval box ... if the port is adjacent to two
- * naval boxes the attacker chooses the naval box".  The attacker is offered
- * that choice first; the chosen box is then used for the port-count DRMs (both
- * the 19.5 list and the 19.2 avoid roll).  Direct callers that pass no box keep
- * the deterministic union fallback.
- */
+/** 19.2: the defender's avoid/fight decision; for a two-box port the attacker first chooses the 19.5 box, which drives the port-count DRMs and the avoid roll. */
 export const openNavalAvoidDecision = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -5530,11 +4861,7 @@ export const openNavalAvoidDecision = (
   return true;
 };
 
-/**
- * 19.5 footnote: resolve the attacker's adjacent-box choice for a port battle
- * that touches two boxes.  The choice re-opens the defender's avoid decision,
- * now using that box for the port-count DRMs.
- */
+/** 19.5 footnote: resolve the attacker's two-box port choice and re-open avoidance with that box for the port DRMs. */
 export const resolveNavalPortBox = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -5571,12 +4898,7 @@ export interface NavalAvoidanceResult {
   destination: SpaceId;
 }
 
-/**
- * Resolve a 19.2 avoid attempt.  On success every defending unit moves to the
- * chosen destination (ships split across the planned ports first, land units
- * travel with the first port/box), and no battle is fought.  The caller starts
- * the battle with the printed "failure to avoid battle" -1 on a failure.
- */
+/** Resolve a 19.2 avoid attempt: on success every defender moves (ships split across the ports, land with the first); the caller applies the printed -1 on failure. */
 export const attemptNavalAvoidance = (
   G: ImperialElegyState,
   ctx: Ctx,

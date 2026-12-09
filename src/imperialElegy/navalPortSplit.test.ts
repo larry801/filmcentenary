@@ -1,13 +1,10 @@
 /**
- * Rule 19.8 — "After the loser retreats, if the active player won the naval
- * battle, the active player may move any of their units that participated in
- * the naval battle (including an accompanying land unit) into an adjacent
- * friendly port space(s)."
+ * Rule 19.8 — after the loser retreats, the winning active player "may move any
+ * of their units that participated ... into an adjacent friendly port space(s)".
  *
  * "any of their units" and "space(s)" allow a partial move and a split across
- * several ports, subject to 5.5.4 port capacity.  The engine used to offer one
- * whole-force destination only.  These tests pin the live per-unit/subset
- * decision, its capacity handling, and the deterministic option cover.
+ * several ports, subject to 5.5.4 port capacity; the engine used to offer one
+ * whole-force destination only.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -115,8 +112,7 @@ const boxBattle = (options: BoxBattleOptions = {}): {
   for (let i = 0; i < (options.londonShips ?? 0); i += 1) {
     placeUnit(G, "UK", "squadron", "london", 2);
   }
-  // Hold the battle at the pre-dice card window, then declare the attacker the
-  // winner and finish the battle by hand.
+  // Hold at the pre-dice window, then award the win and finish by hand.
   G.powers.UK.hand = ["IE-A061"];
   const ctx = makeCtx([], seat("UK"));
   const battle = beginNavalBattle(G, ctx, "UK", "north-atlantic", "north-atlantic");
@@ -155,12 +151,10 @@ describe("19.8 split port continuation", () => {
     expect(ids).toContain("stay");
     const splits = splitOptions(G);
     expect(splits.length).toBeGreaterThan(0);
-    // At least one split uses two different ports ("space(s)" in 19.8).
     expect(splits.some((entry) => {
       const spaces = new Set(entry.assignments.filter((a) => a.space !== null).map((a) => a.space));
       return spaces.size > 1;
     })).toBe(true);
-    // The accompanying land unit is one of the participants.
     if (army) expect(G.pending?.context?.unitIds).toContain(army);
   });
 
@@ -213,8 +207,6 @@ describe("19.8 split port continuation", () => {
     const splits = splitOptions(G);
     expect(splits).toHaveLength(81 - 2 - 1);
     expect(G.pending!.options.some((entry) => entry.id === "custom")).toBe(false);
-    // A mixed 2/2 assignment is present, proving the old deterministic cover
-    // (single-unit divergences only) is gone.
     expect(
       splits.some((entry) => {
         const counts = new Map<SpaceId, number>();
@@ -269,7 +261,6 @@ describe("19.8 split port continuation", () => {
       expect(count).toBeLessThanOrEqual(4);
       expect(navalUnitsIn(G, space).filter((unit) => unit.owner === "UK").length).toBeGreaterThanOrEqual(count);
     }
-    // Every participating ship left the box.
     expect(navalUnitsIn(G, "north-atlantic").filter((unit) => unit.owner === "UK")).toHaveLength(0);
   });
 
@@ -278,7 +269,6 @@ describe("19.8 split port continuation", () => {
     expect(G.pending?.kind).toBe("navalPortContinuation");
     const ids = G.pending!.options.map((entry) => entry.id);
     expect(ids).not.toContain("london");
-    // No split may put both battle ships into London: 3 + 2 > 4.
     for (const option of splitOptions(G)) {
       const toLondon = option.assignments.filter((entry) => entry.space === "london").length;
       expect(toLondon).toBeLessThanOrEqual(1);
@@ -294,8 +284,7 @@ describe("19.8 split port continuation", () => {
   test("a stale or capacity-violating split id is rejected and the choice stays open", () => {
     const {G, ships} = boxBattle({ships: 2, londonShips: 3});
     expect(G.pending?.kind).toBe("navalPortContinuation");
-    // London is at capacity for a whole-force move, so the plain id is not an
-    // option even though London is an adjacent friendly port.
+    // London is full, so the plain id is not offered even as a friendly port.
     expect(resolvePending(G, makeCtx([], seat("UK")), "london")).toBe(INVALID_MOVE);
     // A hand-crafted split that overstacks London must be rejected too.  Inject
     // the id into the offered list so resolution itself, not the membership

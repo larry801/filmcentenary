@@ -1,19 +1,9 @@
 /**
- * Imperial Elegy — national characteristics.
- *
- * This module is the single, typed home for the power-display rules that used
- * to be enforced ad hoc in `rules.ts`, `combat.ts` and `moves.ts`.  Every
- * helper is a *pure decision function*: it reads `G` and returns data telling
- * the caller what to apply.  Nothing here mutates game state.
- *
- * Integration rule of thumb: the `delta`/`drm` fields are amounts to add to an
- * existing calculation; once-per-game or once-per-turn consumption is returned
- * as a flag (`scorchedEarth.consumes`, `jihad.consume`, ...) for the caller to
- * apply.  `cardDrawModifier().delta` is specifically the *additional* cards
- * from national characteristics and is designed to replace the three
- * characteristic-specific lines in `rules.cardsToDraw` (India / City of Light
- * / TSRR).  Tsarist Repression is already encoded in RU's stability table, so
- * it is reported but contributes no extra delta.
+ * Imperial Elegy — national characteristics: the single typed home for the
+ * power-display rules. Every helper is a *pure decision function* that reads `G` and
+ * returns what to apply; nothing here mutates state. `delta`/`drm` are amounts to add,
+ * consumption comes back as a flag (`jihad.consume`, …), and `cardDrawModifier()`
+ * replaces the India / City of Light / TSRR cases in `rules.cardsToDraw`.
  */
 
 import {
@@ -58,9 +48,7 @@ import {
   unitsIn,
 } from "./rules";
 
-// ---------------------------------------------------------------------------
-// Shared definitions
-// ---------------------------------------------------------------------------
+// ---- Shared definitions ----
 
 /** The eight nationalities AU may grant rights / full citizenship (33.4.1). */
 export const AU_NATIONALITIES = [
@@ -80,10 +68,10 @@ export type AuNationality = (typeof AU_NATIONALITIES)[number];
 export const DUAL_MONARCHY_CARD = "IE-A047";
 
 /**
- * A85 Hungarian Obstinacy: "Austria-Hungary cannot grant citizenship or rights
- * for the rest of the turn."  The card writes the single public `G.flags` slot
+ * A85 Hungarian Obstinacy: "Austria-Hungary cannot grant citizenship or rights for
+ * the rest of the turn." The card writes the single public `G.flags` slot
  * (`scope: "global"` in `cards.data.ts`), so every reader must use this helper
- * rather than a per-power `flags` bag.  Cleared by `clearTurnDurationFlags`.
+ * rather than a per-power bag; cleared by `clearTurnDurationFlags`.
  */
 export const auCitizenshipBlocked = (G: ImperialElegyState): boolean =>
   G.flags.auNoCitizenship === true;
@@ -102,10 +90,9 @@ const isArabKey = (space: SpaceId): boolean =>
   ARAB_KEY_SPACES.has(space) || space === "egypt" || EGYPTIAN_SPACES.has(space);
 
 /**
- * The army type a build in `space` implies for the Ottomans (33.6): Arab
- * armies come from Arab/Egyptian-nationality keys, Turkish armies from the
- * remaining keys.  Used by `moves.recruit` so the existing build buttons pick
- * the correct manpower pool without a new UI toggle.
+ * The army type a build in `space` implies for the Ottomans (33.6): Arab armies
+ * from Arab/Egyptian keys, Turkish from the rest; used by `moves.recruit` so the
+ * existing build buttons pick the right manpower pool without a UI toggle.
  */
 export const ottomanArmyTypeFor = (space: SpaceId): OttomanArmyType =>
   isArabKey(space) || spaceNationalities(space).some((n) => ["Arab", "Arabs", "Egyptian", "Egyptians"].includes(n))
@@ -123,18 +110,15 @@ const hasUnitFlag = (units: Unit[], flag: string): boolean =>
 
 const isStandingArmy = (u: Unit): boolean => u.kind === "army";
 
-// ---------------------------------------------------------------------------
-// 33.4 / 33.3 / 33.5 — stability loss
-// ---------------------------------------------------------------------------
+// ---- 33.4 / 33.3 / 33.5 — stability loss ----
 
 export type StabilityCause = "keyLoss" | "battle" | "war" | "card" | "other";
 
 export interface StabilityLossContext {
-  /** Why stability is being lost.  Scorched Earth only triggers on a key loss. */
+  /** Why stability is being lost; Scorched Earth only triggers on a key loss. */
   cause?: StabilityCause;
   /** Override `G.gw?.active` (useful for unit tests and for hypothetical losses). */
   gw?: boolean;
-  /** The key/space being lost, if any. */
   space?: SpaceId;
   /** Pre-rolled d6 for AU's Unstable Situation.  Omit to leave the outcome pending. */
   dieRoll?: number;
@@ -145,7 +129,6 @@ export interface StabilityLossContext {
 export interface ScorchedEarthDecision {
   /** Scorched Earth is still unused and the GW is active. */
   available: boolean;
-  /** This particular loss is the key loss that Scorched Earth absorbs. */
   applies: boolean;
   /** Caller must set `RU.scorchedEarth = false` when true. */
   consumes: boolean;
@@ -159,7 +142,6 @@ export interface UnstableSituationDecision {
   dieRoll: number | null;
   /** die roll + 1 per nationality with rights; null while awaiting a roll. */
   total: number | null;
-  /** 6+ passes. */
   passes: boolean | null;
   effect: "none" | "discardCardOrMinusOneMarker" | "pending";
   reason: string | null;
@@ -174,13 +156,11 @@ export interface GovernmentTransition {
 
 export interface StabilityLossResult {
   power: Power;
-  /** The delta the caller asked for. */
   requestedDelta: number;
   /** The delta that should actually be applied (after prevention/clamping). */
   delta: number;
   stabilityBefore: number;
   stabilityAfter: number;
-  /** True when a characteristic prevented the loss. */
   prevented: boolean;
   scorchedEarth: ScorchedEarthDecision;
   unstableSituation: UnstableSituationDecision;
@@ -189,13 +169,10 @@ export interface StabilityLossResult {
 }
 
 /**
- * Resolve a stability change against the national characteristics.
- *
- * Handles:
- *  - RU Scorched Earth (first key lost during the GW, once);
- *  - AU Unstable Situation (roll 6+ after rights DRMs, no effect during GW);
- *  - FR Second Empire -> Third Republic at stability 1 or after losing a war,
- *    never during the GW.
+ * Resolve a stability change against the characteristics: RU Scorched Earth (33.5),
+ * AU Unstable Situation (33.4, roll 6+ after rights DRMs), FR Second Empire ->
+ * Third Republic (33.3, at stability 1 or after a lost war) — the last two never
+ * during the GW.
  */
 export const stabilityLoss = (
   G: ImperialElegyState,
@@ -230,12 +207,10 @@ export const stabilityLoss = (
   const appliedDelta = stabilityAfter - stabilityBefore;
   const prevented = appliedDelta > requestedDelta;
 
-  // AU Unstable Situation (33.4): no effect during the GW, and only when AU
-  // actually loses a point of stability.
+  // AU Unstable Situation (33.4): no effect during the GW, and only on a real loss.
   const unstableApplies = power === "AU" && appliedDelta < 0 && !gw;
-  // 33.4.1: "a nationality with full citizenship is no longer considered a
-  // minority nationality to the AU player", so a citizen does not add the
-  // 33.4 Unstable Situation +1 DRM on top of the rights it already held.
+  // 33.4.1: a nationality with full citizenship "is no longer considered a minority
+  // nationality", so a citizen does not add the 33.4 +1 DRM on top of its rights.
   const rights = p.rights.filter((nationality) => !p.citizenship.includes(nationality)).length;
   const dieRoll = typeof ctx.dieRoll === "number" ? ctx.dieRoll : null;
   const total = dieRoll === null ? null : dieRoll + rights;
@@ -295,9 +270,7 @@ export const stabilityLoss = (
   };
 };
 
-// ---------------------------------------------------------------------------
-// 10.2 / 33.2 / 33.3 / 33.5 — card draw and card economy
-// ---------------------------------------------------------------------------
+// ---- 10.2 / 33.2 / 33.3 / 33.5 — card draw and card economy ----
 
 export type CardDrawSourceId =
   | "tsaristRepression"
@@ -315,19 +288,13 @@ export interface CardDrawSource {
 
 export interface CardDrawModifier {
   power: Power;
-  /**
-   * Additional cards to add to the base draw (industry + stability table +
-   * flashpoint bonuses).  Designed to replace the UK/FR/RU special cases in
-   * `rules.cardsToDraw`.
-   */
+  /** Additional cards on the base draw; replaces the UK/FR/RU cases in `rules.cardsToDraw`. */
   delta: number;
   sources: CardDrawSource[];
   tsaristRepression: {
-    /** RU is exactly at stability 5. */
     activeAtStability5: boolean;
-    /** RU is at stability 6 (the printed stability-6 card is in the table). */
+    /** Stability 6: the printed card is already in the table. */
     atStability6: boolean;
-    /** The one printed card, when the characteristic is active. */
     printedBonus: number;
     /** Always 0: the RU stability table already contains this card. */
     netAdditional: number;
@@ -338,8 +305,7 @@ export interface CardDrawModifier {
     stable: boolean;
     /** Cards contributed by the India marker: +1 stable/controlled, 0 otherwise. */
     delta: number;
-    /** Relative to the stable marker (unstable is one fewer). */
-    relativeToStable: number;
+      relativeToStable: number;
   };
   cityOfLight: {points: number; threshold: number; delta: number};
   tsrr: {completed: boolean; delta: number};
@@ -352,12 +318,9 @@ export interface CardDrawModifier {
 }
 
 /**
- * Card-draw modifiers from national characteristics.
- *
- * The three numeric sources (India stable, City of Light >= 4, completed TSRR)
- * are additive.  Tsarist Repression is surfaced for UI/audit purposes but adds
- * no delta because RU's row at stability 5 (and the non-cumulative stability 6
- * row) already contains it.
+ * Card-draw modifiers: the three numeric sources (India stable, City of Light >= 4,
+ * completed TSRR) are additive; Tsarist Repression adds no delta (already in RU's
+ * stability 5 row).
  */
 export const cardDrawModifier = (G: ImperialElegyState, power: Power): CardDrawModifier => {
   const p = G.powers[power];
@@ -439,9 +402,7 @@ export const cardDrawModifier = (G: ImperialElegyState, power: Power): CardDrawM
   };
 };
 
-// ---------------------------------------------------------------------------
-// 18.2 / 33.2 / 33.3 / 33.5 / 33.6 — land battles
-// ---------------------------------------------------------------------------
+// ---- 18.2 / 33.2 / 33.3 / 33.5 / 33.6 — land battles ----
 
 export type BattleSide = "attacker" | "defender";
 
@@ -455,7 +416,6 @@ export interface LandBattleSource {
     | "dreyfusAffair"
     | "endlessSpace"
     | "jihad";
-  /** DRM added to this power's roll. */
   drm: number;
   side: BattleSide | null;
   origin: "national" | "event";
@@ -504,17 +464,12 @@ const sideUnits = (G: ImperialElegyState, battle: BattleState, side: BattleSide)
 
 const jihadQualifies = (G: ImperialElegyState, space: SpaceId): boolean =>
   isOtHomeSpace(G, space) ||
-  // "a Caucasus space" is the Caucasus flashpoint region, parallel to the
-  // Great Game clause in the same sentence: the Russian-side Caucasus
-  // members (dagestan, georgia, azerbaijan, baku) qualify alongside the
-  // space named Caucasus.
+  // "a Caucasus space" is the flashpoint region, parallel to the Great Game clause
+  // in the same sentence, so the Russian-side Caucasus members qualify too.
   SPACES[space]?.flashpoints?.includes("caucasus") === true ||
   SPACES[space]?.flashpoints?.includes("greatGame") === true;
 
-/**
- * RU Endless Space support check, usable before support is recorded.
- * Pass the battle's from/to spaces plus the candidate supporting space.
- */
+/** RU Endless Space support check, usable before support is recorded. */
 export const endlessSpaceSupport = (
   G: ImperialElegyState,
   spaces: SpaceId[],
@@ -531,18 +486,10 @@ export const endlessSpaceSupport = (
 };
 
 /**
- * Land-battle DRMs and support decisions from national characteristics.
- *
- *  - UK 1st Army: +1 when in the main force (either side);
- *  - UK Indian armies: -1 while India is unstable;
- *  - FR Zouaves: +1 when in the main force;
- *  - FR Dreyfus Affair (A98): -1 for the rest of the turn, either side, outside
- *    the GW (`flags.frLandDrm`);
- *  - GE: no intrinsic DRM, but exposes Bewegungskrieg's initiative tie-break
- *    and the Prussian Military Tradition event flag (`flags.landDrm`, attacker,
- *    outside the GW);
- *  - RU Endless Space: support into/from a Russian home space is halved;
- *  - OT Jihad: offers the once-per-battle -1 to the opponent.
+ * Land-battle DRMs: UK 1st Army +1 / Indian armies -1 while India is unstable; FR
+ * Zouaves +1, Dreyfus Affair (A98) -1 (`flags.frLandDrm`); GE Bewegungskrieg's
+ * tie-break and Prussian Military Tradition (`flags.landDrm`, attacker, outside GW);
+ * RU Endless Space halves support; OT Jihad gives the opponent -1.
  */
 export const landBattleModifier = (
   G: ImperialElegyState,
@@ -592,10 +539,8 @@ export const landBattleModifier = (
       });
     }
 
-    // A98 Dreyfus Affair: "France receives a -1 land battle modifier for the
-    // rest of the turn. ... no effect during the Great War."  It applies to
-    // every French land battle this turn, attacking or defending, and is
-    // cleared at the turn boundary by `clearTurnDurationFlags`.
+    // A98 Dreyfus Affair: -1 on every French land battle this turn, either side, "no
+    // effect during the Great War"; cleared at the turn boundary.
     if (power === "FR" && !G.gw?.active) {
       const eventDrm = Number(p.flags.frLandDrm ?? 0);
       if (eventDrm !== 0) {
@@ -632,12 +577,8 @@ export const landBattleModifier = (
     }
   }
 
-  // RU Endless Space (33.5).  Affects support FP, not the main-force DRM.
-  // The printed trigger is the *battle*: armies supporting a battle into
-  // (`to`) or from (`from`) a Russian home space are halved.  A supporting
-  // army that merely stands in a Russian home space while the battle is fought
-  // elsewhere is not halved — `combat.supportCandidates` applies the same
-  // from/to test when it halves the FP.
+  // RU Endless Space (33.5) halves support FP into (`to`) or from (`from`) a Russian
+  // home space, not the main-force DRM; an army merely standing there is unaffected.
   const endlessSpace = endlessSpaceSupport(G, [battle.from, battle.to]);
   if (endlessSpace.halvesSupport) {
     sources.push({
@@ -691,9 +632,7 @@ export const landBattleModifier = (
   };
 };
 
-// ---------------------------------------------------------------------------
-// 7.3 / 12.2 / 33.2 / 33.5 / 33.6 — recruitment limits
-// ---------------------------------------------------------------------------
+// ---- 7.3 / 12.2 / 33.2 / 33.5 / 33.6 — recruitment limits ----
 
 export type RecruitKind = "army" | "reserveArmy" | "eliteCorps";
 export type OttomanArmyType = "turkish" | "arab";
@@ -705,18 +644,14 @@ export interface BritishRecruitment {
   canBuildAnotherBritishArmy: boolean;
   indianArmyLimit: number;
   currentIndianArmies: number;
-  /** 33.2.1: the colonial-manpower ceiling the CW army shares with the Indian Army. */
+  /** 33.2.1: colonial-manpower ceiling shared with the Indian Army. */
   cwArmyLimit: number;
   currentCwArmies: number;
   /** True during the Great War, the only window a CW army may be built in. */
   cwArmyAvailable: boolean;
 }
 
-/**
- * 33.2.1's printed CW build spaces live with the other UK army identities in
- * `ukArmy.ts`; re-exported here because the board and the tests have always
- * read them from `characteristics`.
- */
+/** 33.2.1's CW build spaces live in `ukArmy.ts`; re-exported for existing callers. */
 export {CW_ARMY_SPACES, isCwArmySpace} from "./ukArmy";
 
 export interface OttomanRecruitment {
@@ -734,7 +669,7 @@ export interface OttomanRecruitment {
 
 export interface RecruitmentLimits {
   power: Power;
-  /** Maximum standing armies from the manpower track. */
+  /** Standing-army ceiling from the manpower track. */
   armyLimit: number;
   currentArmies: number;
   armyRemaining: number;
@@ -773,10 +708,7 @@ const currentIndianArmies = (G: ImperialElegyState): number =>
 const currentCwArmies = (G: ImperialElegyState): number =>
   Object.values(G.units).filter((u) => u.owner === "UK" && Boolean(u.flags?.cw)).length;
 
-/**
- * 33.2.1: Indian and CW armies both "consume colonial manpower", so the
- * colonial track is one shared ceiling, not two independent ones.
- */
+/** 33.2.1: Indian and CW armies share the colonial-manpower ceiling. */
 const currentColonialArmies = (G: ImperialElegyState): number =>
   currentIndianArmies(G) + currentCwArmies(G);
 
@@ -792,12 +724,8 @@ const currentArmiesFor = (G: ImperialElegyState, power: Power): number => {
 };
 
 /**
- * Recruitment ceilings from national characteristics.
- *
- * Includes UK Professional Army (no reserves, one British army before the GW),
- * RU Russian Steamroller (lower of manpower/industry, +1), the base reserve
- * rule (lower of manpower/industry), and OT separate Turkish/Arab manpower
- * with Local Autonomy build restrictions.
+ * Recruitment ceilings: UK Professional Army, RU Russian Steamroller (lower of
+ * manpower/industry, +1), the base reserve rule, OT separate Turkish/Arab manpower.
  */
 export const recruitmentLimits = (G: ImperialElegyState, power: Power): RecruitmentLimits => {
   const p = G.powers[power];
@@ -869,13 +797,9 @@ export const recruitmentLimits = (G: ImperialElegyState, power: Power): Recruitm
 };
 
 /**
- * Errata 33.6: "OT is limited to building one EC until the play of the Young
- * Turks mandatory event", and A106 then prints "the Ottoman player can field
- * 2 ECs instead of one".  Every other power is limited only by the printed
- * counter chart (4.2), so the ceiling is `null` (the counter pool applies).
- *
- * Shared by the action-phase `recruit` move and the 27.5.3 GW draft so the two
- * build paths cannot disagree.
+ * Errata 33.6: "OT is limited to building one EC until the play of the Young Turks"
+ * (A106 then allows 2); every other power is limited only by the 4.2 counter chart,
+ * so `null` means the pool applies. Shared by `recruit` and the 27.5.3 GW draft.
  */
 export const eliteCorpsCap = (G: ImperialElegyState, power: Power): number | null =>
   power === "OT" ? (G.persistent.otTwoElite === true ? 2 : 1) : null;
@@ -889,21 +813,15 @@ export interface RecruitDecision {
 }
 
 export interface RecruitContext {
-  /** OT only: whether the army is Turkish or Arab. Defaults to Turkish. */
+  /** OT only: Turkish or Arab (defaults to Turkish). */
   ottoman?: OttomanArmyType;
-  /** UK only: build an Indian army (colonial manpower) rather than a British one. */
+  /** UK only: an Indian army (colonial manpower) rather than a British one. */
   indian?: boolean;
-  /**
-   * UK only, 33.2.1: build the Commonwealth army (colonial manpower, Great War
-   * only, in Australia/New Zealand or Canada) rather than a British one.
-   */
+  /** UK only, 33.2.1: the CW army (colonial manpower, GW only, ANZ/Canada). */
   cw?: boolean;
 }
 
-/**
- * Space-level recruitment legality.  This is the companion to
- * `recruitmentLimits`: limits answer "how many", this answers "where/which".
- */
+/** Where/which, the companion to `recruitmentLimits`'s how-many. */
 export const canRecruitIn = (
   G: ImperialElegyState,
   power: Power,
@@ -914,11 +832,9 @@ export const canRecruitIn = (
   const reasons: string[] = [];
   const limits = recruitmentLimits(G, power);
 
-  // A83 Liberal Reforms: "no armies may be built this impulse."  The move
-  // enforced it on its own, after this helper had already said "legal", so the
-  // Rule 34 bot re-sent a rejected build forever.  It is a build gate, so it
-  // belongs here with every other one (elite corps are unaffected: the rule
-  // speaks about armies).
+  // A83 Liberal Reforms: "no armies may be built this impulse." A build gate, so it
+  // lives here — the move enforced it alone, so the Rule 34 bot re-sent a rejected
+  // build forever. Elite corps are unaffected: the rule speaks about armies.
   if (kind !== "eliteCorps" && G.powers[power].flags.noBuildArmiesThisImpulse === true) {
     return {power, space, kind, allowed: false, reasons: ["Armies may not be built this impulse"]};
   }
@@ -944,9 +860,8 @@ export const canRecruitIn = (
   }
 
   if (kind === "eliteCorps") {
-    // Errata 33.6 / A106: only the Ottomans have a printed EC ceiling, and the
-    // Orders panel and the Rule 34 bot read this helper, so it belongs here
-    // with the other build gates (a refusal must not be offered as a button).
+    // Errata 33.6 / A106: only the Ottomans have a printed EC ceiling, and this helper
+    // is what the Orders panel and the bot read.
     const cap = eliteCorpsCap(G, power);
     if (cap !== null && Object.values(G.units).filter((u) => u.owner === power && u.kind === "eliteCorps").length >= cap) {
       return {
@@ -985,21 +900,11 @@ export const canRecruitIn = (
   if (reasons.length > 0) return {power, space, kind, allowed: false, reasons};
 
   if (kind === "army") {
-    // 5.5: a space may never hold more armies than its stacking limit.  The
-    // `recruit` move enforces this too, but it did so *after* this helper said
-    // "legal", which made this the one gate the UI and the Rule 34 bot trusted
-    // and the move refused: the bot then re-sent a rejected build every impulse
-    // and the game deadlocked.  Report it here so every caller sees one answer.
-    // A reduced army of the same nationality may still be flipped in place.
-    //
-    // The gate is checked first for correctness, but it is *reported* last: a
-    // power-specific limit (Professional Army, colonial manpower, Local
-    // Autonomy) is the more useful reason, and callers that quote it in a
-    // refusal message must not be shadowed by a stacking line.
-    // The UK's three standing-army families are separate builds.  A British
-    // army must not flip an Indian/CW counter (and the reverse): the recruit
-    // move already filters its upgrade candidate this way, and the gate must
-    // answer the same question or it reports a legal refit the move refuses.
+    // 5.5: a space may never hold more armies than its stacking limit. The gate lives
+    // here so UI, bot and `recruit` agree (the move alone enforced it, deadlocking the
+    // bot), but is *reported* last: a power-specific limit is the better reason. A
+    // reduced same-nationality army still flips, and UK army families never flip each
+    // other's counters.
     const cw = power === "UK" && ctx.cw === true;
     const indian = power === "UK" && !cw && (ctx.indian ?? isIndianArmySpace(space));
     const ottoman = power === "OT" ? (ctx.ottoman ?? ottomanArmyTypeFor(space)) : null;
@@ -1011,10 +916,8 @@ export const canRecruitIn = (
         (unit.flags?.indian === true) === indian &&
         (unit.flags?.arab === true) === (ottoman === "arab"),
     );
-    // A reduced army of the same nationality is flipped in place: it adds no
-    // counter, so neither the stacking cap nor a manpower/counter ceiling may
-    // block it.  Every power starts the campaign at its manpower track, so
-    // without this exception no starting reduced army could ever be refit.
+    // A reduced army of the same nationality adds no counter, so no ceiling may block
+    // its flip — otherwise no starting reduced army could ever be refit.
     const upgrade = sameKind.some((unit) => unit.steps < 2);
     const armies = landUnitsIn(G, space).filter((unit) => isArmyKind(unit.kind)).length;
     const stacked = !upgrade && armies >= landStackingLimit(space);
@@ -1023,8 +926,7 @@ export const canRecruitIn = (
         ? {power, space, kind, allowed: false, reasons: [...reasons.filter((r) => r !== "Recruitment legal"), "Stacking limit reached"]}
         : {power, space, kind, allowed: false, reasons};
     if (power === "UK") {
-      // 33.2.1 Commonwealth army: colonial manpower, Great War only, and only
-      // in Australia/New Zealand or Canada.
+      // 33.2.1 CW army: colonial manpower, GW only, ANZ/Canada only.
       if (cw) {
         if (limits.british?.cwArmyAvailable !== true) {
           return reject(["The CW army can only be built during the GW"]);
@@ -1046,8 +948,7 @@ export const canRecruitIn = (
         }
         return stacked ? reject(["CW army within colonial manpower"]) : {power, space, kind, allowed: true, reasons: ["CW army within colonial manpower"]};
       }
-      // The Indian Army (33.2): Indian armies draw on colonial manpower, never
-      // on British manpower, and the UK may field no more than that track.
+      // 33.2: Indian armies draw on colonial manpower, never British manpower.
       if (indian === true) {
         if (!isIndianArmySpace(space)) {
           return reject(["Indian armies must be built in India or Bengal"]);
@@ -1061,7 +962,6 @@ export const canRecruitIn = (
             return reject(["No colonial manpower available"]);
           }
           const cap = indianArmyCap(G);
-          // 33.2.1: Indian and CW armies share the colonial-manpower ceiling.
           if (currentColonialArmies(G) >= cap) {
             return reject([`Colonial manpower limit ${cap} reached for Indian and CW armies`]);
           }
@@ -1071,10 +971,8 @@ export const canRecruitIn = (
         }
         return stacked ? reject(["Indian army within colonial manpower"]) : {power, space, kind, allowed: true, reasons: ["Indian army within colonial manpower"]};
       }
-      // 12.2: a British standing army is placed in a home *territorial* key.
-      // The UK's colonial home keys (Canada, India, South Africa, …) are not
-      // territorial, so a British build cannot be hidden there; an Indian or
-      // CW build is the only army those spaces accept.
+      // 12.2: a British army needs a home *territorial* key; the colonial home keys
+      // (Canada, India, South Africa, …) accept only Indian or CW builds.
       if (!isTerritorialKeyForPower(G, space, "UK")) {
         return reject([`British armies must be built in a home territorial key`]);
       }
@@ -1133,9 +1031,7 @@ export const canRecruitIn = (
   return {power, space, kind, allowed: true, reasons: ["Recruitment legal", ...limits.reasons]};
 };
 
-// ---------------------------------------------------------------------------
-// 12.2 / 12.4 (March 2026 errata) — building for an allied minor power
-// ---------------------------------------------------------------------------
+// ---- 12.2 / 12.4 (March 2026 errata) — building for an allied minor power ----
 
 export type MinorBuildKind = "army" | "squadron" | "dreadnought" | "eliteCorps";
 
@@ -1154,27 +1050,10 @@ const minorFleetCost = (kind: "squadron" | "dreadnought"): number =>
   kind === "dreadnought" ? 3 : 2;
 
 /**
- * 12.2 / 12.4 as amended by the March 2026 errata:
- *
- *   "Players may use recruitment actions to build land units for their minor
- *   power allies.  Such units must be built in a home space of the respective
- *   minor power."
- *   "Players may use construct fleet actions to build naval units for their
- *   minor power allies.  Such units must be built in a home space with a port
- *   of the respective minor power."
- *
- * This is the 12.8 benefit ("the allied player can build more of that minor
- * power's units ... limited by the counter mix").  It is deliberately separate
- * from `canRecruitIn`: that helper is keyed on a player `Power`, and threading
- * a minor owner through every power-specific gate (Professional Army, colonial
- * manpower, Local Autonomy) would make those rules apply to a minor that has
- * none of them.
- *
- * Cost follows the player chart — 1 CP per army step, the printed fleet chart
- * otherwise — and the 4.2 non-player counter row is the cap.  The errata does
- * not repeat the "territorial home key on the main map" restriction that
- * constrains a player's own fleet builds, so this helper does not impose it;
- * it only requires the minor's home space and (for fleets) a port.
+ * 12.2 / 12.4 as amended by the March 2026 errata: a player may build for a minor ally
+ * "in a home space of the respective minor power" (a port for fleets) — 12.8's
+ * counter-mix benefit. Separate from `canRecruitIn`, which is keyed on a player
+ * `Power`; the cost is the player chart, capped by the 4.2 non-player row.
  */
 export const minorBuildDecision = (
   G: ImperialElegyState,
@@ -1185,8 +1064,7 @@ export const minorBuildDecision = (
   steps: 1 | 2 = 1,
 ): MinorBuildDecision => {
   const reasons: string[] = [];
-  // A reduced minor army is flipped for one CP; a new one may be built at one
-  // or two steps (12.2's "1 CP per step"), like a player's standing army.
+  // A reduced minor army flips for one CP; a new one is one or two steps (12.2).
   const reducedExisting = kind === "army" && space !== null
     ? landUnitsIn(G, space).find((unit) => unit.owner === minor && unit.kind === "minorArmy" && unit.steps < 2)
     : undefined;
@@ -1198,10 +1076,8 @@ export const minorBuildDecision = (
     reasons.push("No player controls this minor power");
     return decision;
   }
-  // A16 Liberal Reforms: "The CP from this card cannot be used to build new
-  // armies."  The own-power gate lives in `recruitmentLimits`; the minor-ally
-  // path needs the same check, otherwise the card's CP could build a Bavarian
-  // or Serbian army instead.
+  // A16 Liberal Reforms: "The CP from this card cannot be used to build new armies."
+  // The minor-ally path needs the same gate as `recruitmentLimits`.
   if (kind === "army" && G.powers[power].flags.noBuildArmiesThisImpulse === true) {
     reasons.push("Armies may not be built this impulse (Liberal Reforms)");
     return decision;
@@ -1224,10 +1100,8 @@ export const minorBuildDecision = (
     reasons.push("That is not a land space on the map");
     return decision;
   }
-  // 12.8: "Players can build generic ECs for their allied minor powers; these
-  // units are marked MP for minor power, minor powers can only have 1 EC."
-  // 12.2: a newly built EC goes with an army that has a LoC.  The EC is a minor
-  // unit, so the attaching army may be the minor's or its controller's.
+  // 12.8: minor allies may field generic ECs, but "minor powers can only have 1 EC";
+  // 12.2: a new EC goes with an army that has a LoC — the minor's or its controller's.
   if (kind === "eliteCorps") {
     const army = landUnitsIn(G, space).find(
       (unit) => isArmyKind(unit.kind) && (unit.owner === minor || unit.owner === power),
@@ -1262,8 +1136,7 @@ export const minorBuildDecision = (
       reasons.push("An army build is one or two steps");
       return decision;
     }
-    // A reduced army of the minor may be flipped in place; otherwise this is a
-    // new counter and must respect the stacking limit.
+    // A reduced minor army flips in place; a new counter must respect stacking.
     if (!reducedExisting && armyEndProblem(G, space, 1) !== null) {
       reasons.push("Stacking limit reached");
       return decision;
@@ -1297,26 +1170,16 @@ export const buildableMinorAllies = (G: ImperialElegyState, power: Power): strin
   return [...minors].filter((minor) => minor !== "IT" && minor !== "US" && minorController(G, minor) === power).sort();
 };
 
-// ---------------------------------------------------------------------------
-// 33.2 — India, the Indian Army and Rapid Deployment
-// ---------------------------------------------------------------------------
+// ---- 33.2 — India, the Indian Army and Rapid Deployment ----
 
-/**
- * The UK armies that are Indian armies (33.2): they draw on colonial manpower,
- * auto-displace to Bengal or India and are the units the independence sequence
- * removes.
- */
+/** The UK's Indian armies (33.2): colonial manpower, auto-displace to Bengal/India. */
 export const indianArmies = (G: ImperialElegyState): Unit[] =>
   Object.values(G.units).filter((unit) => unit.owner === "UK" && Boolean(unit.flags?.indian));
 
 /** 33.2.2: after independence the UK is limited to one Indian army. */
 export const INDIAN_ARMY_INDEPENDENCE_CAP = 1;
 
-/**
- * The Indian-army ceiling: colonial manpower, or the printed one-army cap once
- * India is independent.  Exposed separately from `recruitmentLimits` so the
- * live build path can quote the same number the display shows.
- */
+/** Indian-army ceiling: colonial manpower, or 33.2.2's one-army cap after independence. */
 export const indianArmyCap = (G: ImperialElegyState): number =>
   G.powers.UK.indiaIndependent === true
     ? INDIAN_ARMY_INDEPENDENCE_CAP
@@ -1326,7 +1189,7 @@ export const indianArmyCap = (G: ImperialElegyState): number =>
 export const isIndependentIndia = (G: ImperialElegyState, space: SpaceId): boolean =>
   space === "india" && G.powers.UK.indiaIndependent === true;
 
-/** True when a space holds units hostile to `power` (a displacement may not end there). */
+/** A space holds units hostile to `power` (a displacement may not end there). */
 export const spaceHasHostileUnits = (
   G: ImperialElegyState,
   power: Power,
@@ -1337,9 +1200,8 @@ export const spaceHasHostileUnits = (
 const byUnitId = (a: Unit, b: Unit): number => a.id.localeCompare(b.id, "en", {numeric: true});
 
 /**
- * 5.7 / 33.2: the space an Indian army auto-displaces to.  The printed rule
- * names Bengal or India; when neither is legal the general displacement rule
- * (closest friendly controlled space with a LoC and no enemy units) applies.
+ * 5.7 / 33.2: where an Indian army auto-displaces — Bengal or India, else the general
+ * rule (closest friendly controlled space with a LoC and no enemy units).
  */
 export const indianArmyDestination = (
   G: ImperialElegyState,
@@ -1355,8 +1217,8 @@ export const indianArmyDestination = (
       return candidate;
     }
   }
-  // General displacement fallback: deterministic breadth-first search for the
-  // closest friendly, LoC-connected space without enemy units.
+  // General fallback: deterministic BFS for the closest friendly, LoC-connected,
+  // enemy-free space.
   const seen = new Set<SpaceId>([from]);
   const queue: SpaceId[] = [from];
   while (queue.length > 0) {
@@ -1384,11 +1246,7 @@ export interface IndianArmyDisplacement {
   to: SpaceId | null;
 }
 
-/**
- * 33.2: Indian armies auto-displace to Bengal or India at the end of a turn
- * and at the conclusion of a war the UK fought in.  Armies already in Bengal
- * or India stay where they are; the rest get one destination each.
- */
+/** 33.2: Indian armies auto-displace to Bengal or India at the end of a turn or war. */
 export const planIndianArmyDisplacement = (G: ImperialElegyState): IndianArmyDisplacement[] =>
   indianArmies(G)
     .sort(byUnitId)
@@ -1406,11 +1264,8 @@ export interface UnitDisplacement {
 export interface IndiaIndependencePlan {
   /** 33.2.2: displacement is skipped when India gains independence during the GW. */
   displace: boolean;
-  /** Land units in India with a legal friendly destination. */
   landDisplacements: UnitDisplacement[];
-  /** Naval units in India moving to an adjacent box. */
   navalDisplacements: UnitDisplacement[];
-  /** Units with nowhere legal to go; they are eliminated. */
   eliminatedUnitIds: string[];
   /** The one Indian army the UK keeps (null when it has none). */
   keepIndianArmyId: string | null;
@@ -1421,15 +1276,9 @@ export interface IndiaIndependencePlan {
 }
 
 /**
- * 33.2.2: the full printed independence sequence as a pure plan.
- *
- * "Displace all units in India (skip this step if India gains independence
- * during the GW). The UK eliminates the Indian Fort and all their Indian
- * armies, except 1, and they are now limited to 1 Indian army for the
- * remainder of the game."
- *
- * The caller (`effects.ts#applyIndiaIndependence`) applies the plan and then
- * makes India uncontrolled; nothing here mutates G.
+ * 33.2.2: the independence sequence as a pure plan — displace all units in India (skip
+ * during the GW), eliminate the Indian Fort and all but one Indian army. The caller
+ * (`effects.ts#applyIndiaIndependence`) applies it; nothing here mutates G.
  */
 export const planIndiaIndependence = (
   G: ImperialElegyState,
@@ -1454,8 +1303,8 @@ export const planIndiaIndependence = (
     };
   }
 
-  // Naval units displace to an adjacent box (5.7).  Prefer a box without
-  // enemy naval units; fall back to the printed port box, then elimination.
+  // Naval units displace to an adjacent box (5.7), preferring one without enemy
+  // naval units, else the printed port box, else eliminated.
   const portBoxesForIndia = SPACES.india?.ports ?? [];
   const navalBox = portBoxesForIndia.find((box) => !spaceHasHostileUnits(G, "UK", box)) ?? portBoxesForIndia[0] ?? null;
   for (const unit of unitsIn(G, "india").sort(byUnitId)) {
@@ -1482,7 +1331,7 @@ export const planIndiaIndependence = (
   };
 };
 
-/** 33.2 Rapid Deployment: whether the UK still holds its free naval action. */
+/** 33.2 Rapid Deployment: the UK's unspent free naval action, if any. */
 export const rapidDeploymentGrant = (G: ImperialElegyState): RapidDeploymentGrant | null =>
   G.powers.UK.rapidDeployment ?? null;
 
@@ -1492,9 +1341,7 @@ export const canUseRapidDeployment = (G: ImperialElegyState, power: Power): bool
   return grant !== null && grant.spent === false;
 };
 
-// ---------------------------------------------------------------------------
-// 12.13 / 33.5 / 33.6 — industrialization
-// ---------------------------------------------------------------------------
+// ---- 12.13 / 33.5 / 33.6 — industrialization ----
 
 export interface IndustryRollOptions {
   /** If known, whose card is being played as the industrialization card. */
@@ -1521,11 +1368,8 @@ export interface IndustryRollDecision {
 }
 
 /**
- * Industrialization roll target and restrictions.
- *
- * Success is `d6 + cp + industryDrm >= target`.  RU (Agrarian) and OT
- * (Europeanization) need a 6 after DRMs; OT additionally may not use their own
- * cards as the industrialization card.
+ * Industrialization: succeeds on `d6 + cp + industryDrm >= target`; RU (Agrarian)
+ * and OT (Europeanization) need a 6 after DRMs, and OT may not use its own card.
  */
 export const industryRoll = (
   G: ImperialElegyState,
@@ -1563,14 +1407,11 @@ export const industryRoll = (
   };
 };
 
-// ---------------------------------------------------------------------------
-// 33.4.1 — AU rights and full citizenship
-// ---------------------------------------------------------------------------
+// ---- 33.4.1 — AU rights and full citizenship ----
 
 export interface CitizenshipOptions {
   /** Spend 1 stability before rolling for +2 DRM. */
   sacrificeStability?: boolean;
-  /** Extra difficulty from a card or scenario, if any. */
   extraDifficulty?: number;
 }
 
@@ -1594,11 +1435,9 @@ export interface CitizenshipDecision {
 }
 
 /**
- * AU Expand Citizenship eligibility (33.4.1): the nationality must be one of
- * the eight, must already have rights, must not already be a full citizen, and
- * AU must not be under a "no citizenship this turn" effect.  The roll succeeds
- * on 3+, +1 difficulty per nationality that already has citizenship; AU may
- * trade 1 stability for +2 DRM before rolling.
+ * AU Expand Citizenship (33.4.1): one of the eight nationalities, already with
+ * rights, not yet a citizen, AU not blocked this turn. Roll 3+, +1 per existing
+ * citizen; 1 stability buys +2 DRM.
  */
 export const canGrantCitizenship = (
   G: ImperialElegyState,
@@ -1649,11 +1488,8 @@ export const canGrantCitizenship = (
 };
 
 /**
- * 33.4.1: "A nationality must be granted rights before it can be granted full
- * citizenship.  A nationality retains the benefits of having rights when it
- * has full citizenship."  Every citizenship grant therefore records rights as
- * well, so the printed ordering holds even when a card (A47 The Dual Monarchy)
- * grants citizenship directly.  Unknown nationalities and repeats are ignored.
+ * 33.4.1: rights precede citizenship and citizenship keeps their benefits, so every
+ * grant records rights too (even A47's direct grant); repeats are ignored.
  */
 export const grantAuCitizenship = (G: ImperialElegyState, nationality: string): boolean => {
   if (!(AU_NATIONALITIES as readonly string[]).includes(nationality)) return false;
@@ -1670,9 +1506,7 @@ export const grantAuCitizenship = (G: ImperialElegyState, nationality: string): 
   return changed;
 };
 
-// ---------------------------------------------------------------------------
-// 33.4 — Metternich's Legacy / A Compromise Needed
-// ---------------------------------------------------------------------------
+// ---- 33.4 — Metternich's Legacy / A Compromise Needed ----
 
 export interface MetternichDecision {
   power: "AU";
@@ -1685,11 +1519,7 @@ export interface MetternichDecision {
   reasons: string[];
 }
 
-/**
- * Turn-1 diplomacy end: AU gains alliances with two eligible minor powers.
- * Candidates must be independent European minors with no opponent's diplomacy
- * marker and no existing ally; AU's own diplomacy marker is allowed.
- */
+/** Turn-1 diplomacy end: two eligible minors — independent European, no rival marker, no ally. */
 export const metternichAllies = (G: ImperialElegyState): MetternichDecision => {
   const consumed = Boolean(G.persistent.metternich);
   const reasons: string[] = [];
@@ -1729,11 +1559,8 @@ export const metternichAllies = (G: ImperialElegyState): MetternichDecision => {
 };
 
 /**
- * 33.4 Metternich's Legacy: the printed choice is two minor powers *of the AU
- * player's choice*.  The live move (`moves.ts#chooseHomeCard` / `endDiplomacy`)
- * opens a `metternich` decision when more than two candidates are eligible; the
- * deterministic first-two list here is only the fallback when the board offers
- * no choice at all (zero or exactly two candidates, or an unattended decision).
+ * 33.4 Metternich's Legacy: the two minors are *the AU player's choice*, opened as a
+ * `metternich` decision when more than two qualify; this list is the fallback.
  */
 export const metternichChoiceCandidates = (G: ImperialElegyState): SpaceId[] =>
   metternichAllies(G).candidates;
@@ -1757,27 +1584,17 @@ export interface DualMonarchyDecision {
 }
 
 /**
- * A Compromise Needed (33.4): add The Dual Monarchy to AU's hand in the turn-2
- * prep phase if it was not played on turn 1.  Also exposes the card's event
- * payload (stability +1, Hungarians gain full citizenship).
- */
-/**
- * Whether the Austrian seat is the Dual Monarchy yet (A047 / a post-1867
- * opening).  The seat name, the Metternich log line and the token labels all
- * read this one predicate so 1850 never says "Austria-Hungary".
- *
- * Hungarian citizenship is *not* evidence: A047 grants it, and the 1870/1880
- * openings start with it, but a 1850 match that grants it by card stays the
- * Austrian Empire until the card's own persistent flag is set.
+ * Whether the Austrian seat is the Dual Monarchy yet (A047 / post-1867); seat name,
+ * log and labels read this predicate. Hungarian citizenship is *not* evidence.
  */
 export const auDualMonarchyFormed = (G: ImperialElegyState): boolean => {
   if (G.persistent.dualMonarchyPlayed === true || G.persistent.dualMonarchy === true) return true;
   if (G.gw !== undefined && G.gw !== null) return true;
-  // 1850s/1860s are before the 1867 Compromise; every later printed decade is
-  // after it, so a campaign that has advanced has formed the Dual Monarchy.
+  // 1850s/1860s precede the 1867 Compromise; every later printed decade follows it.
   return typeof G.decade === "string" && G.decade >= "1870s";
 };
 
+/** A Compromise Needed (33.4): add The Dual Monarchy to AU's hand in the turn-2 prep. */
 export const dualMonarchy = (G: ImperialElegyState): DualMonarchyDecision => {
   const p = G.powers.AU;
   const played = Boolean(G.persistent.dualMonarchyPlayed || G.persistent.dualMonarchy);
@@ -1807,9 +1624,7 @@ export const dualMonarchy = (G: ImperialElegyState): DualMonarchyDecision => {
   };
 };
 
-// ---------------------------------------------------------------------------
-// 12.0 — a card that forbids passing must never softlock the impulse
-// ---------------------------------------------------------------------------
+// ---- 12.0 — a card that forbids passing must never softlock the impulse ----
 
 /** GW #10 Exhaustion (27.3): the holder may not pass until it is played. */
 export const EXHAUSTION_CARD = "IE-GW-10";
@@ -1827,15 +1642,11 @@ export interface PassRestriction {
   power: Power;
   /** True when the hand holds a card whose special forbids passing. */
   forced: boolean;
-  /** The offending cards, in hand order. */
   cards: PassRestrictionCard[];
   /**
-   * Rule 12.0 *also* caps the hand a player may pass with ("zero or one card,
-   * two for the UK").  When a forced card is present that cap is the only
-   * thing standing between the player and an unwinnable impulse: the card
-   * cannot be passed and it must be played, so paying its CP is the legal
-   * escape.  The engine requires CP to be spent first and refuses `pass`
-   * until then, which turns a rules interaction into a dead table.
+   * 12.0 also caps the hand a player may pass with ("zero or one card, two for the
+   * UK"); with a forced card that is the only way out of an unwinnable impulse —
+   * play it for its CP, which the engine requires before `pass`.
    */
   cpRequired: boolean;
   reasons: string[];
@@ -1848,12 +1659,8 @@ const forcedCard = (id: string): PassRestrictionCard | null => {
 };
 
 /**
- * Why a power may or may not pass right now.
- *
- * Pure decision helper: the caller (`moves.pass` / `moves.gwPass` and the UI)
- * decides what to do with it.  `forced` is the card-level prohibition printed
- * on A047 and GW-10; `cpRequired` is the matching engine requirement, so the
- * player can always leave a forced impulse by playing the card for CP.
+ * Why a power may or may not pass now: `forced` is the A047 / GW-10 prohibition,
+ * `cpRequired` the matching engine requirement that keeps the impulse escapable.
  */
 export const passRestriction = (G: ImperialElegyState, power: Power, hand?: readonly string[]): PassRestriction => {
   const cards = (hand ?? G.powers[power].hand)
@@ -1871,9 +1678,7 @@ export const passRestriction = (G: ImperialElegyState, power: Power, hand?: read
   };
 };
 
-// ---------------------------------------------------------------------------
-// 33.3 — French government benefits
-// ---------------------------------------------------------------------------
+// ---- 33.3 — French government benefits ----
 
 export interface GovernmentBenefits {
   power: Power;
@@ -1900,9 +1705,7 @@ export const governmentBenefits = (G: ImperialElegyState, power: Power): Governm
   };
 };
 
-// ---------------------------------------------------------------------------
-// 33.1 / 33.4 — pacification action cost
-// ---------------------------------------------------------------------------
+// ---- 33.1 / 33.4 — pacification action cost ----
 
 export type PacificationCostSource = "continentalPower" | "continentalFocus";
 
@@ -1913,11 +1716,7 @@ export interface PacificationCostDecision {
   reasons: string[];
 }
 
-/**
- * Printed pacification costs: AU's Continental Power is always 2 CP, and GE's
- * Continental Focus is 2 CP until Germany unifies.  Everything else is the
- * standard 1 CP.
- */
+/** Printed pacification cost: AU 2 CP, GE 2 CP until unified, everyone else 1 CP. */
 export const pacificationCost = (G: ImperialElegyState, power: Power): PacificationCostDecision => {
   const sources: PacificationCostSource[] = [];
   const reasons: string[] = [];
@@ -1942,12 +1741,7 @@ export interface PacificationModifier {
   reasons: string[];
 }
 
-/**
- * 33.3 The Zouaves / A78 Crack Colonial Troops: an elite colonial unit in the
- * space adds +1 to its owner's pacification roll.  The Zouaves are France's
- * unique elite colonial EF; the A78 elite colonial EF is the generic one.
- * Only the pacifying power's own units count.
- */
+/** 33.3 Zouaves / A78: an elite colonial unit here adds +1 to its owner's pacification. */
 export const pacificationModifier = (
   G: ImperialElegyState,
   power: Power,
@@ -1967,9 +1761,7 @@ export const pacificationModifier = (
   return {power, space, drm: sources.length, sources, reasons};
 };
 
-// ---------------------------------------------------------------------------
-// 33.1 — German characteristics
-// ---------------------------------------------------------------------------
+// ---- 33.1 — German characteristics ----
 
 /** The NG card 33.1 Blood and Iron! searches for (playbook: GE Unification #8). */
 export const GE_UNIFICATION_GOAL = "NG-08";
@@ -1983,10 +1775,8 @@ export interface GermanConfederationCandidate {
 }
 
 /**
- * 33.1 German Confederation: "After GE wins a war of unification, they may take
- * control of one of their German minor allies (including one they just gained
- * through the realignment treaty option)."  A candidate is a named German
- * minor that still controls its home space and is allied to GE.
+ * 33.1 German Confederation: after a won war of unification GE may take control of a
+ * German minor ally still holding its home space.
  */
 export const germanConfederationCandidates = (
   G: ImperialElegyState,
@@ -2004,20 +1794,14 @@ export const germanConfederationCandidates = (
 };
 
 /**
- * 33.1 German Confederation: "Whenever GE takes control of a German unification
- * space it becomes a permanent home space."  A German unification space is any
- * space flashing for Germany (33.1.1).  The stamp is one-way: a permanent home
- * space stays GE's home even if the space later changes hands.  Idempotent, so
- * every control-changing settlement (annexation, treaty, conquest, GW capture)
- * can call it, and `recomputeTracks` sweeps it once per recomputation.
- * Returns the spaces newly stamped.
+ * 33.1 German Confederation: a German unification space (one flashing for Germany,
+ * 33.1.1) under GE control becomes a permanent home. One-way, idempotent.
  */
 export const applyGermanConfederationHomeOverrides = (G: ImperialElegyState): SpaceId[] => {
   const stamped: SpaceId[] = [];
   if (G.powers.GE.eliminated) return stamped;
   for (const def of Object.values(SPACES)) {
     if (def.flashpoints?.includes("germany") !== true) continue;
-    // A space already printed as a GE home needs no override.
     if (def.home === "GE") continue;
     const state = G.spaces[def.id];
     if (!state) continue;
@@ -2030,10 +1814,8 @@ export const applyGermanConfederationHomeOverrides = (G: ImperialElegyState): Sp
 };
 
 /**
- * 33.1 Superior Staff Work: "During GE's first impulse of a war or the GW, they
- * may conduct one free deploy reserves action."  The limited-war half is
- * available during GE's first maneuver impulse and forfeited when that impulse
- * ends (GE first passes).
+ * 33.1 Superior Staff Work: one free deploy reserves in GE's first impulse of a war
+ * (this half) or of the GW; forfeited when that impulse ends.
  */
 export const superiorStaffWorkFreeDeploy = (
   G: ImperialElegyState,
@@ -2055,25 +1837,16 @@ export const superiorStaffWorkFreeDeploy = (
 };
 
 /**
- * 33.1 Superior Staff Work, Great War half.
- *
- * "During GE's first impulse of ... the GW" is GE's first maneuver impulse in
- * GW turn 0, not any later impulse of that turn.  The impulse is identified by
- * `gwImpulseKey` (`turn:slot:power`); the first key seen while GE is active is
- * latched by `markSuperiorStaffWorkGwImpulse` before this helper is consulted,
- * so the free deploy is only offered while that same impulse is current.  A GE
- * that enters the war later does not receive the grant (turn 0 only).
+ * 33.1 Superior Staff Work, Great War half: only GE's first maneuver impulse of GW
+ * turn 0, latched by `markSuperiorStaffWorkGwImpulse` as `gwImpulseKey`; a GE entering
+ * the war later gets nothing.
  */
 export const gwImpulseKey = (G: ImperialElegyState): string =>
   G.gw?.impulseSeq === undefined
     ? `${G.gw?.turn ?? 0}:${G.turnIndex}:${G.activePower}`
     : `${G.gw.turn}:impulse${G.gw.impulseSeq}:${G.activePower}`;
 
-/**
- * Latch GE's first GW maneuver impulse.  Called by the live GW moves before
- * they consult `superiorStaffWorkGwFreeDeploy`; deterministic because the first
- * call is always made inside GE's first active impulse of GW turn 0.
- */
+/** Latch GE's first GW maneuver impulse, before `superiorStaffWorkGwFreeDeploy` reads it. */
 export const markSuperiorStaffWorkGwImpulse = (G: ImperialElegyState): void => {
   if (!G.gw?.active || G.gw.turn !== 0) return;
   if (G.gw.neutralImpulses || !G.gw.belligerents.includes("GE") || G.flags.gwAllyImpulse) return;
@@ -2092,15 +1865,12 @@ export const superiorStaffWorkGwFreeDeploy = (G: ImperialElegyState): boolean =>
   if (!p || p.eliminated) return false;
   if (!G.gw.belligerents.includes("GE")) return false;
   if (p.flags.superiorStaffWorkGwUsed === true) return false;
-  // Only the latched first impulse of GW turn 0 grants the free action.  It may
-  // be the impulse's second action: 15.2 explicitly allows a characteristic's
-  // free action (such as this one) in addition to the paid action.
+  // Only the latched first impulse of GW turn 0 grants it, possibly as that impulse's
+  // second action (15.2 allows a characteristic's free action on top of the paid one).
   return p.flags.superiorStaffWorkGwFirst === gwImpulseKey(G);
 };
 
-// ---------------------------------------------------------------------------
-// 33.3 — Cultural Symbol (City of Light)
-// ---------------------------------------------------------------------------
+// ---- 33.3 — Cultural Symbol (City of Light) ----
 
 /** FR private flag: this Paris-occupied episode already cost its point. */
 export const CULTURAL_SYMBOL_EPISODE = "culturalSymbolEpisode";
@@ -2118,7 +1888,6 @@ export const parisOccupationWartime = (G: ImperialElegyState): boolean =>
 
 export interface CulturalSymbolLoss {
   power: "FR";
-  /** An enemy occupies Paris right now and the game is at war. */
   applies: boolean;
   /** The episode already cost a point (one loss per occupation). */
   alreadyLost: boolean;
@@ -2131,11 +1900,8 @@ export interface CulturalSymbolLoss {
 }
 
 /**
- * 33.3 Cultural Symbol: "Reduce the FR player's City of Light points by 1 when
- * Paris is occupied by an enemy power in wartime.  This can happen multiple
- * times per game."  One point per occupation episode: the private
- * `culturalSymbolEpisode` marker is cleared as soon as Paris is no longer
- * enemy-occupied, so a liberation and later re-occupation cost another point.
+ * 33.3 Cultural Symbol: -1 City of Light when Paris is occupied in wartime, once per
+ * occupation episode (`culturalSymbolEpisode` clears on liberation).
  */
 export const culturalSymbolLoss = (G: ImperialElegyState): CulturalSymbolLoss => {
   const p = G.powers.FR;
@@ -2162,12 +1928,7 @@ export const culturalSymbolLoss = (G: ImperialElegyState): CulturalSymbolLoss =>
   };
 };
 
-/**
- * Apply the 33.3 Cultural Symbol loss (idempotent per occupation episode).
- * Returns the points actually lost.  Called from the live occupation seams
- * (`rules.ts#recordOccupation` for marches/redeployments, `moves.ts` after a
- * battle or battle decision resolves).
- */
+/** Apply the 33.3 Cultural Symbol loss (idempotent per episode); returns points lost. */
 export const settleCulturalSymbolLoss = (G: ImperialElegyState): number => {
   const p = G.powers.FR;
   if (!p) return 0;
@@ -2184,9 +1945,7 @@ export const settleCulturalSymbolLoss = (G: ImperialElegyState): number => {
   return decision.lost;
 };
 
-// ---------------------------------------------------------------------------
-// 33.3 — FR Napoleon's Legacy
-// ---------------------------------------------------------------------------
+// ---- 33.3 — FR Napoleon's Legacy ----
 
 /** The revealable FR National Goal. */
 export const NAPOLEONS_LEGACY_GOAL = "NG-24";
@@ -2195,7 +1954,6 @@ export interface NapoleonsLegacyDecision {
   power: "FR";
   /** FR holds the goal in its (private) goal hand. */
   held: boolean;
-  /** The goal is public/faceup. */
   revealed: boolean;
   /** This declaration is a war of conquest by FR. */
   applies: boolean;
@@ -2206,11 +1964,7 @@ export interface NapoleonsLegacyDecision {
   reasons: string[];
 }
 
-/**
- * 33.3 Napoleon's Legacy: "You may reveal this National Goal when you launch a
- * war of conquest; while revealed, reduce your stability loss for declaring
- * wars of conquest by 2 (you still increase the WTT by 1)."
- */
+/** 33.3 Napoleon's Legacy: reveal on a war of conquest for -2 declaration stability loss. */
 export const napoleonsLegacyDecision = (
   G: ImperialElegyState,
   power: Power,
@@ -2235,9 +1989,7 @@ export const napoleonsLegacyDecision = (
   };
 };
 
-// ---------------------------------------------------------------------------
-// 33.4.1 — AU Reforms / Incorporate
-// ---------------------------------------------------------------------------
+// ---- 33.4.1 — AU Reforms / Incorporate ----
 
 export interface AuRightsDecision {
   power: "AU";
@@ -2279,9 +2031,8 @@ export interface AuIncorporateDecision {
 }
 
 /**
- * AU Incorporate (3 CP, 33.4): take control of a minor power that is allied to
- * AU and has a nationality with full citizenship.  The caller applies the
- * control transfer and removes the minor's units.
+ * AU Incorporate (3 CP, 33.4): an allied minor whose nationality has full citizenship;
+ * the caller applies the transfer.
  */
 export const auIncorporateDecision = (G: ImperialElegyState, space: SpaceId): AuIncorporateDecision => {
   const p = G.powers.AU;
@@ -2308,9 +2059,7 @@ export const auIncorporateDecision = (G: ImperialElegyState, space: SpaceId): Au
   };
 };
 
-// ---------------------------------------------------------------------------
-// 33.3 — FR Second Empire becomes the Third Republic after a lost war
-// ---------------------------------------------------------------------------
+// ---- 33.3 — FR Second Empire becomes the Third Republic after a lost war ----
 
 export interface FrLostWarDecision {
   power: "FR";
@@ -2329,9 +2078,8 @@ const warSideOf = (war: WarState, power: Power): BattleSide | null => {
 };
 
 /**
- * FR lost a war (33.3): outside the GW the Second Empire immediately becomes the
- * Third Republic.  The caller routes the switch through `changeStability` with
- * `{lostWar: true}` so there is a single implementation of the transition.
+ * FR lost a war (33.3): outside the GW the Second Empire becomes the Third Republic,
+ * routed through `changeStability` with `{lostWar: true}`.
  */
 export const frLostWar = (G: ImperialElegyState, war: WarState | null): FrLostWarDecision => {
   const government = G.powers.FR.government ?? null;
@@ -2355,24 +2103,17 @@ export const frLostWar = (G: ImperialElegyState, war: WarState | null): FrLostWa
   };
 };
 
-// ---------------------------------------------------------------------------
-// 33.3 — Third Republic alliance-track CP
-// ---------------------------------------------------------------------------
+// ---- 33.3 — Third Republic alliance-track CP ----
 
 export interface ThirdRepublicCpDecision {
   power: "FR";
   applies: boolean;
   cp: number;
-  /** Turn already granted, if any. */
   grantedTurn: number | null;
   reasons: string[];
 }
 
-/**
- * The Third Republic gains 2 free CP at the beginning of the alliance
- * resolution step, once per turn (33.3).  `G.flags.frAllianceCpTurn` records the
- * grant; the alliance-track spender is `moves.placeMpit`.
- */
+/** Third Republic: 2 free CP at the alliance resolution step, once per turn (33.3). */
 export const thirdRepublicCp = (G: ImperialElegyState): ThirdRepublicCpDecision => {
   const grantedTurn = typeof G.flags.frAllianceCpTurn === "number" ? G.flags.frAllianceCpTurn : null;
   const applies =
@@ -2385,9 +2126,7 @@ export const thirdRepublicCp = (G: ImperialElegyState): ThirdRepublicCpDecision 
   return {power: "FR", applies, cp: applies ? 2 : 0, grantedTurn, reasons};
 };
 
-// ---------------------------------------------------------------------------
-// 33.5 — Trans-Siberian Railroad rail move
-// ---------------------------------------------------------------------------
+// ---- 33.5 — Trans-Siberian Railroad rail move ----
 
 export interface TsrrRailDecision {
   power: Power;
@@ -2413,28 +2152,16 @@ const ruAllyAtWar = (G: ImperialElegyState, power: Power): boolean => {
 };
 
 /**
- * 33.5 rails an **existing** army counter along the railroad; the publishers
- * print no "railroad army" unit.  The RU "Special" counter on the 4.2 chart
- * (`counters.ts#RU_TSRR_MARKER_COUNTERS`) is the TSRR completion marker, and
- * this move never creates a counter.  Reserve armies are army counters too
- * (5.1.2: "Reserve armies function identically to standing armies except..."),
- * so both kinds may be the one army railed per impulse.
+ * 33.5 rails an **existing** army — no "railroad army" is printed; the 4.2 RU
+ * "Special" counter is the completion marker. Reserve armies ride too (5.1.2).
  */
 export const TSRR_RAIL_ARMY_KINDS: readonly UnitKind[] = ["army", "reserveArmy"];
 
 /**
- * Trans-Siberian Railroad (33.5): RU (and RU's allies during wartime) may rail
- * one army along the railroad per impulse.  The route spaces carry the printed
- * railroad connection (`constant/spaces.ts#TSRR_ROUTE`).
- *
- * This is a *movement allowance*, not a unit type: the move relocates an
- * existing army counter and its owner keeps that counter.  The allowance is
- * cleared at every impulse boundary by `moves.clearActionImpulseSpend` /
- * `clearWarImpulseSpend`, so a player who gets another impulse can rail again
- * (4.5).  In the Great War the printed rail action [27.5 + 15.2.5] is handled
- * by the GW flow (`engine/greatWarFlow.ts`), where RU may traverse the TSRR
- * connections; this free per-impulse move is only the limited-war/action
- * allowance.
+ * Trans-Siberian Railroad (33.5): RU (and its wartime allies) may rail one army per
+ * impulse along `constant/spaces.ts#TSRR_ROUTE`. A *movement allowance*, not a unit
+ * type; it clears at each impulse boundary (4.5), and the GW rail action
+ * [27.5 + 15.2.5] lives in `engine/greatWarFlow.ts`.
  */
 export const tsrrRail = (
   G: ImperialElegyState,
@@ -2483,9 +2210,7 @@ export const tsrrRail = (
   };
 };
 
-// ---------------------------------------------------------------------------
-// 33.6 — Jihad markers in battle
-// ---------------------------------------------------------------------------
+// ---- 33.6 — Jihad markers in battle ----
 
 export interface JihadUseDecision {
   power: "OT";
@@ -2493,16 +2218,11 @@ export interface JihadUseDecision {
   markers: number;
   /** The side that suffers the -1 DRM. */
   opponent: Power | null;
-  /** The battle side the opponent is on. */
   opponentSide: BattleSide | null;
   reasons: string[];
 }
 
-/**
- * OT may discard one Jihad marker in an OT home / Caucasus / Great Game battle
- * to give the opponent -1 (33.6).  The caller decrements `OT.jihad` and applies
- * the DRM to the opponent's recorded battle modifier.
- */
+/** OT Jihad (33.6): discard one marker in an OT home / Caucasus / Great Game battle for -1. */
 export const jihadUse = (
   G: ImperialElegyState,
   power: Power,
@@ -2537,9 +2257,7 @@ export const jihadUse = (
   };
 };
 
-// ---------------------------------------------------------------------------
-// 33.5 — The Second Rome
-// ---------------------------------------------------------------------------
+// ---- 33.5 — The Second Rome ----
 
 export interface SecondRomeDecision {
   power: "RU";
@@ -2550,11 +2268,7 @@ export interface SecondRomeDecision {
   reasons: string[];
 }
 
-/**
- * The Second Rome (33.5): if RU occupies Istanbul at the end of a war it won,
- * RU automatically takes control of the space.  The caller applies the control
- * change; the OT capital move to Ankara is returned as a flag for the caller.
- */
+/** The Second Rome (33.5): RU occupying Istanbul after a won war takes control of it. */
 export const secondRome = (G: ImperialElegyState, war: WarState | null): SecondRomeDecision => {
   const state = G.spaces.istanbul;
   const istanbulHeld = state !== undefined && (state.occupiedBy === "RU" || state.control === "RU");

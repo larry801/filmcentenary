@@ -1,10 +1,7 @@
 /**
- * Rule 9.2 / 34.3.4 — the printed BOT BOX on the Imperial Elegy action cards.
- *
- * The box sits under the CP value as a 2×3 grid (GE/UK, FR/AU, RU/OT).  A lit
- * cell names a power whose Rule 34 bot always plays that card for its event.
- * The transcription is keyed by printed card number in `BOT_BOX`
- * (`constant/cards.data.ts`) and copied onto `CardDef.botBox`.
+ * Rule 9.2 / 34.3.4 — the printed BOT BOX on action cards: a 2×3 grid
+ * (GE/UK, FR/AU, RU/OT) naming powers whose Rule 34 bot always plays the card
+ * for its event; keyed by card number in `BOT_BOX` and copied to `CardDef.botBox`.
  */
 import {ACTION_CARDS, BOT_BOX, HOME_CARDS, GREAT_WAR_CARDS} from "./constant/cards.data";
 import {botDecision} from "./engine/bot";
@@ -37,8 +34,7 @@ test("bot boxes name only real powers, without duplicates", () => {
     expect(powers.length).toBeGreaterThan(0);
     expect(new Set(powers).size).toBe(powers.length);
     for (const power of powers) expect(POWERS).toContain(power);
-    // The box is printed on action cards only, and every list is a subset of
-    // the six printed cells.
+    // Printed on action cards only; every list is a subset of the six cells.
     expect(Number(number)).toBeGreaterThanOrEqual(13);
     expect(Number(number)).toBeLessThanOrEqual(112);
   }
@@ -57,8 +53,7 @@ test("home and Great War cards never carry a bot box", () => {
 });
 
 test("cards 21 and 82 print no bot box", () => {
-  // Both cards print no BOT BOX, so neither is in BOT_BOX and no bot
-  // auto-plays them; see CORRECTIONS.md §8.
+  // Cards 21 and 82 print no BOT BOX, so no bot auto-plays them (CORRECTIONS.md §8).
   expect(byNumber(21).botBox).toBeUndefined();
   expect(byNumber(82).botBox).toBeUndefined();
   expect(BOT_BOX[21]).toBeUndefined();
@@ -84,17 +79,15 @@ test("a bot plays its own boxed card for the event", () => {
 });
 
 test("a bot ignores a box that does not name it", () => {
-  // #40 British Trade lists UK only: the French bot may still spend it for CP,
-  // but nothing may drive it to the event.
+  // #40 lists UK only: the French bot may spend it for CP but never for the event.
   const G = actionState("FR", "IE-A040");
   const move = botDecision(G, ctx, "FR");
   if (move.move === "playCard") expect(move.args?.[1]).toBe("cp");
 });
 
 test("a boxed event the engine would refuse is not re-sent", () => {
-  // #103 Bosnian Crisis is denied while the Ottomans control the Balkans
-  // flashpoint (eventPlayability "balkans-ottoman"); the AU bot may spend the
-  // card for CP but must never name an event `playCard` will refuse.
+  // #103 is denied while the Ottomans hold the Balkans flashpoint ("balkans-ottoman");
+  // the AU bot may spend it for CP but must never name an event `playCard` refuses.
   const G = actionState("AU", "IE-A103");
   expect(flashpointController(G, "balkans")).toContain("OT");
   const move = botDecision(G, ctx, "AU");

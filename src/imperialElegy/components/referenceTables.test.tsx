@@ -1,22 +1,18 @@
 /**
  * ReferenceTables — the inline tables, rendered from the engine's own data.
  *
- * The drawer promises that what it prints can never drift from the rules, so
- * these tests render the real component with a real `setupImperialElegy` game
- * and read the markup back: the CRT has one row per printed differential and
- * the `crt()` values, the cost list is `ACTION_COSTS` in the player aid's
- * order, and the sequence of play is `phaseSteps` — not a second copy of it.
+ * What the drawer prints must never drift from the rules: these tests render the
+ * real component with a real game and read the markup back — one CRT row per
+ * printed differential carrying `crt()`'s values, `ACTION_COSTS` in the player
+ * aid's order, and `phaseSteps` for the sequence of play.
  *
- * Jest runs in the `node` environment (no jsdom, no testing-library), so this
- * is `renderToStaticMarkup`: a static, deterministic reading of the component's
- * contract.  The slice is built through `sliceModel`, the same function the
- * board model uses, so the props are exactly the ones the drawer passes.
+ * Jest is the `node` environment (no jsdom), so this is `renderToStaticMarkup` over
+ * a slice built through `sliceModel`, the same function the board model uses.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 
-// The node test environment cannot parse the stylesheet import (see
-// `theme.test.tsx`); the panel itself is the real one.
+// The node environment cannot parse the stylesheet import; the panel is real.
 jest.mock("./imperial-elegy.css", () => ({}));
 
 import {CRT_ROWS, ReferenceTables} from "./referenceTables";
@@ -40,10 +36,8 @@ const game = (): ImperialElegyState =>
   } as unknown as Parameters<typeof setupImperialElegy>[0]);
 
 /**
- * A reference slice for `G`, built the way the board builds it (through
- * `sliceModel`) but with only the members the reference drawer reads.  The bag
- * is cast because the hook assembles it at run time, exactly as `sliceModel`
- * documents.
+ * A reference slice for `G`, built through `sliceModel` with only the members the
+ * drawer reads; the bag is cast because the hook assembles it at run time.
  */
 const referenceSlice = (
   G: ImperialElegyState,
@@ -109,11 +103,9 @@ describe("the combat results table", () => {
 
     const rowIds = [...crtSection.matchAll(/data-testid="ie-crt-row-(-?\d+)"/g)].map((m) => Number(m[1]));
     expect(rowIds).toEqual([...CRT_ROWS]);
-    // The table is exactly the printed range: no +5, no -5.
     expect(crtSection).not.toContain("ie-crt-row-5");
     expect(crtSection).not.toContain("ie-crt-row--5");
 
-    // The headers name the columns the rules add up.
     for (const heading of ["骰值±差值", "攻方损失", "守方损失", "胜利方"]) {
       expect(crtSection).toContain(heading);
     }
@@ -170,7 +162,6 @@ describe("the action costs", () => {
   test("lists every fixed-cost action, in the player aid's order, at ACTION_COSTS", () => {
     const costs = sectionOf(renderTables(game()), "ie-ref-costs");
 
-    // The rendered CP values, in order, are the table's values in order.
     const shown = [...costs.matchAll(/<b class="ie-ref-cost">(\d+) CP<\/b>/g)].map((m) => Number(m[1]));
     expect(shown).toEqual(ACTION_COST_ORDER.map((id) => ACTION_COSTS[id]));
 
@@ -252,7 +243,6 @@ describe("the sequence of play", () => {
       "war:maneuver", "war:victory", "war:demobilization",
     ]);
     expect(sequence).not.toContain('data-testid="ie-ref-step-action"');
-    // Only the war's current rung is marked.
     expect(elementOf(sequence, "ie-ref-step-war:maneuver", "li")).toContain('data-current="true"');
     expect([...sequence.matchAll(/data-current="true"/g)].length).toBe(1);
   });
@@ -290,8 +280,7 @@ describe("the headings", () => {
   });
 
   test("never print a raw template placeholder", () => {
-    // The doubled brace is the tell for an interpolation token that reached
-    // the page unrendered; the tables must hand the reader finished text.
+    // The doubled brace is the tell for an unrendered interpolation token.
     for (const locale of ["zh_CN", "en"] as const) {
       const html = renderTables(game(), locale);
       expect(html).not.toContain("{{");

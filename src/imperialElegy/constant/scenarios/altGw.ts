@@ -3,38 +3,16 @@ import type {ScenarioDef, ScenarioUnitSetup} from "./types";
 /**
  * Alternate Great War Scenarios 1-3 — `IE_playbook.pdf` pp. 8-10.
  *
- * The printed common procedure (p. 8) is:
+ * Printed common procedure (p. 8): take the explicitly listed control; spend
+ * build points (each raises stability or industry by one); take uncontrolled
+ * keys in turn order (UK two per placement, LoC required); derive manpower;
+ * place units secretly (max 2 armies per space, max 2 naval units per submap).
+ * Victory: the team that wins the GW wins the game, all others lose.
  *
- *  1. Initial Control: "take control of all spaces explicitly listed in the
- *     setup".
- *  2. Build Points: "Stability and industry start at the campaign levels (the
- *     circled numbers) for all players.  Players can spend build points to
- *     increase their industry and stability, each build point increases either
- *     industry and stability by one."
- *  3. Taking Control of Uncontrolled Spaces: in turn order players take
- *     uncontrolled keys they can trace a LoC to; "the UK gains control of 2
- *     spaces each time they place markers during this step".
- *  4. Set Manpower: derived from the keys each player controls.
- *  5. Placing Units: "Players will secretly write down the location of their
- *     starting units.  A maximum of 2 armies can be stacked in the same space
- *     during setup.  A maximum of 2 naval units for each player can begin the
- *     game deployed on a submap."
- *
- * "Victory: In the Alternate Great War scenarios the team that wins the GW wins
- * the game, all other players lose."
- *
- * Consequences for the data below:
- *  - `controlOverrides` is the applied control list (step 1); `special.altGw.control`
- *    mirrors the same spaces per power so the printed lists stay readable.
- *  - Steps 3 and 5 make the *player* unit positions a secret choice, so each
- *    power's printed inventory is carried by kind in `special.altGw.units` and
- *    the engine's `placeAltGwInventory` gives it a deterministic legal default.
- *  - The minor powers' printed units have no such freedom: the page names one
- *    counter per minor, placed in that minor's home space, so they are ordinary
- *    `units` rows.
- *  - Steps 2 and 4 leave the track values to the campaign markers, so `powers[]`
- *    carries the campaign circled stability/industry and no manpower (the
- *    engine derives it).
+ * So `controlOverrides` is the applied list while `special.altGw.control`
+ * mirrors the printed lists; player inventories live in `special.altGw.units`
+ * for `placeAltGwInventory` to place legally; minor units are concrete `units`
+ * rows; `powers[]` carries only the campaign circled levels.
  */
 
 /** The printed "campaign levels (the circled numbers)" — `campaign.ts`. */
@@ -114,14 +92,12 @@ const ALT_GW_1: ScenarioDef = altScenario({
   diplomacy: [],
   influence: [],
   pacification: [],
-  // "AU: … Alliance with Papal States."  A printed ally marker is applied by
-  // the shared setup path (4.8 / 12.5.3); `special.altGw.minorAlliances` keeps
-  // the printed line beside it.
+  // "AU: … Alliance with Papal States."  The printed ally marker is applied by
+  // the shared setup path (4.8 / 12.5.3); `minorAlliances` keeps the printed line.
   allyMarkers: [{power: "AU", minor: "Papal States", space: "rome"}],
   controlOverrides: [
     // "GE: Control all home spaces plus: Schleswig-Holstein, Hanover, and
-    // Saxony."  Bavaria is deliberately NOT named and prints a Bavarian army of
-    // its own, so it stays a minor power here.
+    // Saxony."  Bavaria is not named and prints its own army: still a minor.
     {space: "schleswig-holstein", control: "GE"},
     {space: "hanover", control: "GE"},
     {space: "saxony", control: "GE"},
@@ -132,8 +108,8 @@ const ALT_GW_1: ScenarioDef = altScenario({
     {space: "manchuria", control: "RU"},
     {space: "van", control: "RU"},
     // "OT: Control all home spaces except Serbia, Bosnia, Van, and the three
-    // Egyptian spaces.  Control Somalia and Kuwait."  Kuwait is already OT on
-    // the map, so only Somalia is an actual override.
+    // Egyptian spaces.  Control Somalia and Kuwait."  Kuwait is already OT, so
+    // only Somalia is an actual override.
     {space: "somalia", control: "OT"},
     {space: "serbia", control: "Serbia"},
     {space: "bosnia-herzegovina", control: "Serbia"},
@@ -143,8 +119,8 @@ const ALT_GW_1: ScenarioDef = altScenario({
     {space: "sinai", control: "Egypt"},
     // "Mexico: US control marker"
     {space: "mexico", control: "United States"},
-    // "Japan: 1 army, 2 squadrons" — Korea's printed control marker is not
-    // repeated in this scenario's list, so it keeps the map default.
+    // "Japan: 1 army, 2 squadrons" — Korea's printed marker is not repeated
+    // here, so it keeps the map default.
   ],
   powerProjection: {GE: 0, UK: 0, FR: 0, AU: 0, RU: 0, OT: 0},
   removedCards: [],
@@ -181,9 +157,8 @@ const ALT_GW_1: ScenarioDef = altScenario({
       },
       // Every power's list starts "Control all home spaces".
       allHomeSpaces: {GE: true, UK: true, FR: true, AU: true, RU: true, OT: true},
-      // "Control four uncontrolled keys: three in Africa, one in Asia" (GE) /
-      // "seven uncontrolled keys (four in Africa, three in Asia)" (UK) /
-      // "six … (four in Africa, two in Asia)" (FR) / "one other … in Asia" (RU).
+      // "Control four uncontrolled keys: three in Africa, one in Asia" (GE);
+      // UK seven (four Africa, three Asia); FR six (four, two); RU one in Asia.
       uncontrolledKeys: {
         GE: {africa: 3, asia: 1},
         UK: {africa: 4, asia: 3},
@@ -191,10 +166,9 @@ const ALT_GW_1: ScenarioDef = altScenario({
         RU: {africa: 0, asia: 1},
       },
       buildPoints: {GE: 7, UK: 5, FR: 6, AU: 6, RU: 6, OT: 6},
-      // "Units: …" per power, verbatim.  The UK's "1 British, 3 Indian" and the
-      // OT's "3 Turkish armies, 1 Arab army" and FR's "3 EFs (including the
-      // Zouaves)" name counter types this per-kind inventory cannot split, so
-      // they are counted together and the split is recorded in `notes`.
+      // "Units: …" per power, verbatim.  The UK's "1 British, 3 Indian", OT's
+      // "3 Turkish armies, 1 Arab army" and FR's "3 EFs (including the Zouaves)"
+      // need splits this per-kind field cannot carry; see `notes`.
       units: {
         GE: [
           {kind: "army", count: 3},
@@ -333,9 +307,8 @@ const ALT_GW_2: ScenarioDef = altScenario({
   // AU."  The alliance is a printed ally marker in Poland's space.
   allyMarkers: [{power: "AU", minor: "Poland", space: "poland"}],
   controlOverrides: [
-    // "GE: Control all home German Unification Spaces."  Those are the map's
-    // Germany-flashpoint spaces: Hanover, Saxony, Bavaria, Silesia and
-    // Schleswig-Holstein (Silesia is already a GE home key).
+    // "GE: Control all home German Unification Spaces."  These are the map's
+    // Germany-flashpoint spaces (Silesia already a GE home key).
     {space: "hanover", control: "GE"},
     {space: "saxony", control: "GE"},
     {space: "bavaria", control: "GE"},
@@ -383,10 +356,9 @@ const ALT_GW_2: ScenarioDef = altScenario({
   buildBox: [],
   // "(the Suez Canal is complete)"
   suezComplete: true,
-  // "Italy: Unified".  Italy is a non-player power and this scenario's
-  // Alliance Track line puts it in the neutral box ("Neutral: UK, OT, and IT"),
-  // so only `unified` is written: `engine/greatWar.ts#beginScenarioGw` treats a
-  // present `italy.alliance` as "Italy is in the war".
+  // "Italy: Unified".  Non-player power in the neutral box, so only `unified`
+  // is written: `greatWar.ts#beginScenarioGw` reads a present `italy.alliance`
+  // as "Italy is in the war".
   italy: {unified: true},
   // "Belorussia: IMP marker" and the two Polish IMP markers.
   independentMinors: ["Poland"],
@@ -417,9 +389,8 @@ const ALT_GW_2: ScenarioDef = altScenario({
       // Every power's list starts "Control all home spaces" (GE's says "all home
       // German Unification Spaces", FR's and AU's carry one exception each).
       allHomeSpaces: {GE: true, UK: true, FR: true, AU: true, RU: true, OT: true},
-      // "Control three uncontrolled keys: three in Africa" (GE) / "nine
-      // uncontrolled keys (five in Africa, four in Asia)" (UK) / "five … (three
-      // in Africa, two in Asia)" (FR) / "one other … in Asia" (RU).
+      // "Control three uncontrolled keys: three in Africa" (GE); UK nine (five
+      // Africa, four Asia); FR five (three, two); RU one in Asia.
       uncontrolledKeys: {
         GE: {africa: 3, asia: 0},
         UK: {africa: 5, asia: 4},
@@ -486,9 +457,8 @@ const ALT_GW_2: ScenarioDef = altScenario({
         ],
       },
       tsrrComplete: ["RU"],
-      // "Poland begins the scenario at war and allied with AU."  The page names
-      // no attacker; Russia is the neighbouring Triple Alliance power whose
-      // home list gives up Poland, Western Ukraine and Belorussia.
+      // "Poland begins the scenario at war and allied with AU."  No attacker is
+      // named; RU is the TA neighbour giving up Poland, Western Ukraine, Belorussia.
       startingWars: [{attacker: "RU", defender: "Poland", minorTarget: {minor: "Poland", ally: "AU"}}],
       minorAlliances: [{power: "AU", minor: "Poland"}],
       independentPoland: true,
@@ -594,8 +564,7 @@ const ALT_GW_3: ScenarioDef = altScenario({
     {space: "bulgaria", control: "Bulgaria"},
     {space: "macedonia", control: "Bulgaria"},
     // "Libya" (Tripoli) and Benghazi are excluded from OT's list and given to no
-    // one, and Tunis is French: all three are uncontrolled / French here, not
-    // the map's Ottoman defaults.
+    // one, and Tunis is French: all three differ from the map's OT defaults.
     {space: "tripoli", control: null},
     {space: "benghazi", control: null},
     // "Italy: Unified.  Control all Italian Unification spaces except Lombardy."
@@ -634,9 +603,8 @@ const ALT_GW_3: ScenarioDef = altScenario({
       },
       // Every power's list starts "Control all home spaces".
       allHomeSpaces: {GE: true, UK: true, FR: true, AU: true, RU: true, OT: true},
-      // "Control three uncontrolled keys: three in Africa" (GE) / "eleven
-      // uncontrolled keys (six in Africa, five in Asia)" (UK) / "four … (three in
-      // Africa, one in Asia)" (FR) / "two other … in Asia" (RU).
+      // "Control three uncontrolled keys: three in Africa" (GE); UK eleven (six
+      // Africa, five Asia); FR four (three, one); RU two in Asia.
       uncontrolledKeys: {
         GE: {africa: 3, asia: 0},
         UK: {africa: 6, asia: 5},

@@ -1,12 +1,8 @@
 /**
- * Rule 12.0 / 27.3 — the two cards that forbid passing.
- *
- * A047 The Dual Monarchy and GW #10 Exhaustion both print "you cannot pass
- * with this card in your hand".  Because `pass` is the only way out of an
- * action impulse, a naive reading of that clause dead-ends the table: the
- * holder cannot pass, and only a card played for CP opens the exit again.
- * These tests pin the recoverable behaviour — the card must be played, and that
- * used impulse can then be handed over.
+ * 12.0 / 27.3: A047 The Dual Monarchy and GW #10 Exhaustion print "you cannot
+ * pass with this card in your hand". A naive reading dead-ends the table, so
+ * the recoverable behaviour is pinned: the card must be played (for CP), and
+ * that used impulse can then be handed over.
  */
 
 import {Ctx} from "boardgame.io";
@@ -120,9 +116,7 @@ describe("12.0 A047 The Dual Monarchy", () => {
   });
 
   test("the no-pass card grants no second card in the same impulse", () => {
-    // 12.0 is one card per impulse, so A047 cannot be a "rescue" play on top of
-    // CP banked by another card.  The legal exit is to hand the used impulse
-    // over, which `pass` always allows once a card has been played.
+    // 12.0 is one card per impulse, so A047 cannot rescue an impulse whose card was played.
     const G = reachActionPhase();
     const au = makeCtx("AU", {phase: "action"});
     G.activePower = "AU";
@@ -146,13 +140,9 @@ describe("12.0 A047 The Dual Monarchy", () => {
     const holder: {phase?: string} = {phase: "action"};
     const ot = makeCtx("OT", holder);
 
-    // This is the state the seven-turn auto-play campaign reached on turn 5:
-    // A047 (no passing) beside A043, a combat card, plus a home card.  Before
-    // the fix every move returned INVALID_MOVE and the match had no exit at all.
-    //
-    // The impulse is unused here on purpose: once a card has been played for CP
-    // the seat may always hand the used impulse over (12.0 only restricts the
-    // pass of an *unused* one), so banked CP would hide the deadlock.
+    // A live auto-play deadlock: A047 beside a combat card and a home card left
+    // every move INVALID_MOVE. The impulse is unused on purpose: banked CP would
+    // hide the deadlock, since a used impulse may always be handed over.
     G.activePower = "OT";
     G.cpRemaining = 0;
     G.powers.OT.hand = ["IE-A043", DUAL_MONARCHY_CARD, "IE-H-OT-11"];
@@ -165,9 +155,7 @@ describe("12.0 A047 The Dual Monarchy", () => {
   });
 
   test("the no-pass card grants no second card in the same impulse", () => {
-    // 12.0 is one card per impulse, so A047 cannot be a "rescue" play on top of
-    // CP banked by another card.  The legal exit is to hand the used impulse
-    // over, which `pass` always allows once a card has been played.
+    // 12.0 is one card per impulse, so A047 cannot rescue an impulse whose card was played.
     const G = reachActionPhase();
     const holder: {phase?: string} = {phase: "action"};
     const ot = makeCtx("OT", holder);
@@ -181,27 +169,23 @@ describe("12.0 A047 The Dual Monarchy", () => {
     expect(G.cpRemaining).toBe(2);
     expect(G.powers.OT.hand).not.toContain(DUAL_MONARCHY_CARD);
 
-    // The second card is refused even though the impulse still holds CP, and
-    // refused again once the CP are gone: one card per impulse.
+    // The second card is refused with CP left and again once they are gone: one per impulse.
     expect(playCard(G, ot, "IE-A018", "cp")).toBe(INVALID_MOVE);
     G.cpRemaining = 0;
     expect(passCardReason(G, "IE-A018")).toContain("One card per impulse; finish this impulse first");
     expect(playCard(G, ot, "IE-A018", "cp")).toBe(INVALID_MOVE);
     expect(G.powers.OT.hand).toContain("IE-A018");
 
-    // The used impulse can still be handed over normally.
     expect(pass(G, ot)).toBeUndefined();
     expect(G.activePower).not.toBe("OT");
   });
 
   test("a seat without the card keeps the ordinary 12.0 pass rules", () => {
-    // 12.0 also caps the hand: two cards cannot be passed away (UK excepted),
-    // one plain event can.
+    // 12.0 also caps the hand: two cards cannot be passed away (UK excepted).
     const G = reachActionPhase();
     G.activePower = "GE";
     G.cpRemaining = 0;
-    // Two non-home, non-mandatory cards: more than the one card a non-UK seat
-    // may pass with, so passing is refused for the printed reason only.
+    // Two non-home, non-mandatory cards: more than the one card a non-UK seat may pass with.
     G.powers.GE.hand = ["IE-A018", "IE-A020"];
     expect(pass(G, makeCtx("GE"))).toBe(INVALID_MOVE);
     expect(passRestriction(G, "GE").forced).toBe(false);
@@ -226,7 +210,6 @@ describe("12.0 one exit: a used impulse may always be handed over", () => {
     G.cpRemaining = 0;
     expect(canPassNow(G, "GE")).toBe(false);
     expect(pass(G, makeCtx("GE"))).toBe(INVALID_MOVE);
-    // Nothing moved: no pass recorded, GE still active.
     expect(G.passed).toEqual([]);
     expect(G.activePower).toBe("GE");
   });
@@ -236,10 +219,8 @@ describe("12.0 one exit: a used impulse may always be handed over", () => {
     const ctx = makeCtx("GE");
     expect(playCard(G, ctx, "IE-A018", "cp")).toBeUndefined();
     expect(G.cpRemaining).toBeGreaterThan(0);
-    // The unused-impulse restriction no longer applies …
     expect(canPassNow(G, "GE")).toBe(false);
     expect(pass(G, ctx)).toBeUndefined();
-    // … and the remaining CP are forfeited, with no pass recorded.
     expect(G.cpRemaining).toBe(0);
     expect(G.passed).toEqual([]);
     expect(G.activePower).not.toBe("GE");
@@ -247,8 +228,8 @@ describe("12.0 one exit: a used impulse may always be handed over", () => {
 
   test("the flag alone is enough, even with every hand card still held", () => {
     const G = crowded();
-    // A card was played but the engine kept the hand full (an event that gives
-    // CP back, a chained mandatory card): the impulse is still used.
+    // A card was played but the hand stayed full (an event returning CP, a chained
+    // mandatory card): the impulse is still used.
     G.cpRemaining = 0;
     G.powers.GE.flags.actionCpSpentThisImpulse = true;
     expect(pass(G, makeCtx("GE"))).toBeUndefined();

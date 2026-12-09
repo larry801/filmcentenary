@@ -1,54 +1,23 @@
 /**
  * Imperial Elegy — legacy-save defaults and state migration.
  *
- * Rounds 1–6 of the conversion added a large number of typed state fields and
- * nested records: the top-level `minorDeclarations` / `italyMpit` /
- * `minorCardMarkers` / `navalTransit` / `italyReinforcements` /
- * `revealedGoals` / `eliminatedMinors` / `nonPlayerBuildBox` records, the
- * `gw.*` lifecycle records (`blockaded`, `combatCardsInFront`, `discard`,
- * `exhaustionPending`, `bonusImpulseSide`, `italyAlliance`, …), the per-power
- * `maxIndustry` / `rapidDeployment` fields and the optional `WarState`
- * bookkeeping.  Old saves, hand-built test states and partial fixtures can be
- * missing them, and the engine (and the board) read several of them without a
- * fallback.
+ * `ensureStateDefaults` is the one place that knows each documented default on
+ * an old save, a hand-built test state or a partial fixture — the engine and
+ * the board read many of those fields without a fallback. It is additive (only
+ * fills `undefined`/`null` where the default is not `null`), idempotent,
+ * recursive (powers, spaces, war/wars and gw, including legacy `persistent`
+ * markers folded into their typed homes) and JSON-safe.
  *
- * `ensureStateDefaults` is the one place that knows each documented default.
- * It is:
+ * Called from `engine/setup.ts#setupImperialElegy`, `game.ts#prepBegin` (the
+ * earliest live hook) and `moves.ts#resolveEnd`; deliberately **not** from
+ * `playerView`, which must stay read-only (`engine/privacy.ts` tolerates
+ * missing fields).
  *
- *  - **additive** — it only fills fields that are `undefined`/`null` where the
- *    documented default is not `null`; an existing value is never overwritten;
- *  - **idempotent** — running it twice leaves the state deep-equal;
- *  - **recursive** — `powers`, `spaces`, `war`/`wars` and `gw` are normalised
- *    too, including legacy `persistent` markers folded into their typed homes;
- *  - **JSON-safe** — it never introduces functions or class instances, so the
- *    migrated state still round-trips through `JSON.parse(JSON.stringify())`.
- *
- * Live call sites: `engine/setup.ts#setupImperialElegy` (new game / fresh
- * boardgame.io match), `game.ts#prepBegin` (the prep phase `onBegin`, the
- * earliest live hook) and `moves.ts#resolveEnd` (defensive: a save resumed in
- * the middle of a turn never runs a phase `onBegin` before its next move).
- *
- * It is deliberately **not** called from `playerView`: that hook must stay
- * read-only.  `engine/privacy.ts` instead tolerates missing fields directly.
- *
- * Fields intentionally left alone (documented so the audit is complete):
- *  - `endPhase` — a live end-phase cursor; absent means "no end phase in
- *    progress" and `moves.ts` deletes it when the phase completes.
- *  - `scores` — absent means "not scored yet"; `{}` would be a different
- *    (scored, empty) state.
- *  - `BattleState` optional fields (`retreatAssignments`, `dreadnoughtRequired`,
- *    `forceOwners`, …) — `undefined` is a *semantic* value there ("no per-unit
- *    retreat choice yet", "no dreadnought quota", "leader not snapshotted"),
- *    so filling them would change rules behaviour.
- *  - per-power characteristic markers (`government`, `unified`, `tsrr`,
- *    `jihad`, `indiaStable`, …) — their defaults are printed per power, so
- *    "absent" already encodes the printed value; every reader uses `?? 0` /
- *    `=== true`.  Blanket-filling them would invent markers a power never had.
- *  - `Persistent` bag keys — rules track one-off markers by presence; seeding
- *    them (e.g. `italyUnified: false`) would make `delete`-based cleanup and
- *    "marker never happened" assertions lie.
- *  - `keyTypeOverride`, `trenchLine`, `occupiedBy`, `global.Unit.flags` — the
- *    canonical fresh state leaves them absent; readers use `??`/`=== true`.
+ * Left alone on purpose: `endPhase` (a live cursor; absent = none in progress),
+ * `scores` (absent = not scored yet, `{}` is a different state), `BattleState`
+ * optionals whose `undefined` is semantic, per-power characteristic markers
+ * (printed per power, read with `?? 0` / `=== true`), `Persistent` presence
+ * keys, and `keyTypeOverride`/`trenchLine`/`occupiedBy`/`global.Unit.flags`.
  */
 
 import {
@@ -94,10 +63,10 @@ const allianceBoxOf = (raw: unknown): AllianceBox | null =>
     : null;
 
 /**
- * 8.5: an old save kept Italy's MPIT column in the `persistent` bag with
- * string keys.  Return the typed column when at least one legacy marker is
- * present, else null (so a state that never had a column keeps the documented
- * lazy default — `unifyItaly` still seeds the printed 1 neutral influence).
+ * 8.5: an old save kept Italy's MPIT column in the `persistent` bag with string
+ * keys. Return the typed column when at least one legacy marker is present, else
+ * null so a state that never had one keeps the lazy default (`unifyItaly` seeds
+ * the printed 1 neutral influence).
  */
 const legacyItalyMpit = (G: ImperialElegyState): ItalyMpit | null => {
   const bag = G.persistent;
@@ -116,10 +85,10 @@ const legacyItalyMpit = (G: ImperialElegyState): ItalyMpit | null => {
 // ---------------------------------------------------------------------------
 
 /**
- * Fill the build box recursively.  The printed campaign roster and the empty
- * Italy counter row are the documented defaults (`initialNonPlayerBuildBox`);
- * the 22.5 Polish reserve box defaults to an empty holding box.  A missing
- * box is created, an existing box only has its missing pieces filled.
+ * Fill the build box recursively. The printed campaign roster and the empty
+ * Italy counter row are the defaults (`initialNonPlayerBuildBox`); the 22.5
+ * Polish reserve box defaults to empty. Missing pieces are filled, never
+ * overwritten.
  */
 const ensureNonPlayerBuildBox = (G: ImperialElegyState): void => {
   if (G.nonPlayerBuildBox === undefined || G.nonPlayerBuildBox === null) {
@@ -153,7 +122,7 @@ const ensurePowers = (G: ImperialElegyState): void => {
     if (p === undefined || p === null) {
       // A partial fixture without the seat: rebuild the printed starting
       // display rather than leave a hole every `for (const power of POWERS)`
-      // loop (privacy, end phase, GW) would trip over.
+      // loop would trip over.
       p = createEmptyPowerState(power);
       powers[power] = p;
     }
@@ -195,7 +164,7 @@ const ensurePowers = (G: ImperialElegyState): void => {
 
 /**
  * Restore the canonical fresh-space shape (`constant/spaces#createSpaceStates`)
- * on partial saves and re-create missing printed spaces.  Only fields whose
+ * on partial saves and re-create missing printed spaces. Only fields whose
  * absent value differs from the canonical `null`/`0`/`[]` are touched; the
  * genuinely dynamic fields (`occupiedBy`, `keyTypeOverride`, `homeOverride`,
  * `trenchLine`) keep their absent encoding.
@@ -225,9 +194,9 @@ const ensureSpaces = (G: ImperialElegyState): void => {
     if (state.trench === undefined) state.trench = null;
     if (!Array.isArray(state.units)) state.units = [];
   }
-  // A71 Urabi Revolt: older saves recorded only the Egyptian `homeOverride`.
-  // Backfill the explicit colonial key classification so the display and every
-  // `effectiveKeyType` reader agree without a live replay of the event.
+  // A71 Urabi Revolt: older saves recorded only the Egyptian `homeOverride`;
+  // backfill the colonial key classification so every `effectiveKeyType` reader
+  // agrees without a replay of the event.
   const egypt = spaces["egypt"];
   if (
     egypt !== undefined &&
@@ -245,11 +214,10 @@ const ensureSpaces = (G: ImperialElegyState): void => {
 // ---------------------------------------------------------------------------
 
 /**
- * Fill the optional `WarState` bookkeeping added by rounds 4–6.  Every reader
- * uses `?? []` / `?? null` for these, so materialising the documented default
- * is behaviour-neutral and makes the archive (`wars`) easier to inspect.
- * `minorTarget` is deliberately left absent: it is the typed marker of a
- * 13.4/15.4.2 non-player war, not an optional bag entry.
+ * Fill the optional `WarState` bookkeeping. Every reader uses `?? []` / `?? null`
+ * for these, so materialising the default is behaviour-neutral and makes the
+ * `wars` archive easier to inspect. `minorTarget` is deliberately left absent:
+ * it is the typed marker of a 13.4/15.4.2 non-player war.
  */
 const ensureWar = (war: WarState | null | undefined): void => {
   if (war === undefined || war === null) return;
@@ -329,11 +297,9 @@ const ensureGreatWar = (G: ImperialElegyState, gw: GreatWarState): void => {
 // ---------------------------------------------------------------------------
 
 /**
- * Fill every documented default on `G` in place and return it.
- *
- * Safe to call on a fresh `setupImperialElegy` state (it is a no-op apart from
- * the version stamp), on an old save loaded by boardgame.io and on the
- * hand-built partial states the tests use.  It never overwrites an existing
+ * Fill every documented default on `G` in place and return it. Safe on a fresh
+ * `setupImperialElegy` state (a no-op apart from the version stamp), on a save
+ * loaded by boardgame.io and on hand-built partial states; it never overwrites a
  * value and never mutates `playerView` (call it before the view is built).
  */
 export const ensureStateDefaults = (G: ImperialElegyState): ImperialElegyState => {
@@ -360,14 +326,13 @@ export const ensureStateDefaults = (G: ImperialElegyState): ImperialElegyState =
   if (!Number.isFinite(G.decisionSeq) || G.decisionSeq < 1) G.decisionSeq = 1;
 
   // ------------------------------------------------ top-level optional records
-  // Online bot seats.  A save from before this field (or a hotseat match, which
-  // has no bot list at all) reads as "no bots": `?? []` would write a key the
-  // hotseat board never produced, so the absent case is left alone and every
-  // reader goes through `botPowersOf`, which tolerates it.
+  // Online bot seats. A save from before this field (or a hotseat match, which
+  // has no bot list) reads as "no bots"; the absent case stays absent because
+  // every reader goes through `botPowersOf`, which tolerates it.
   if (G.bots !== undefined && !Array.isArray(G.bots)) G.bots = [];
-  // 34.1: a save from before the difficulty field plays at the default.  Only
-  // written when the field is present but unusable, so the absent case stays
-  // absent (hotseat states never carried it) and `botDifficultyOf` defaults it.
+  // 34.1: a save from before the difficulty field plays at the default. Written
+  // only when present but unusable, so hotseat states stay absent and
+  // `botDifficultyOf` defaults it.
   if (G.botDifficulty !== undefined && botDifficultyOf(G) !== G.botDifficulty) {
     G.botDifficulty = botDifficultyOf(G);
   }
@@ -383,16 +348,14 @@ export const ensureStateDefaults = (G: ImperialElegyState): ImperialElegyState =
   G.italyReinforcements ??= {armies: 0, squadrons: 0};
   G.italyReinforcements.armies = counter(G.italyReinforcements.armies);
   G.italyReinforcements.squadrons = counter(G.italyReinforcements.squadrons);
-  // 8.5: fold legacy `persistent.italy_mpit_*` into the typed column.  Only
-  // when the legacy markers exist: a state that never had a column keeps the
-  // documented lazy default (all zeroes), which `unifyItaly` seeds with the
-  // printed 1 neutral influence.
+  // 8.5: fold legacy `persistent.italy_mpit_*` into the typed column when those
+  // markers exist; a state that never had one keeps the lazy default (all
+  // zeroes), which `unifyItaly` seeds with the printed 1 neutral influence.
   if (G.italyMpit === undefined || G.italyMpit === null) {
     const legacy = legacyItalyMpit(G);
     if (legacy !== null) G.italyMpit = legacy;
-    // A `null` column (never written by this code, but possible in a
-    // hand-edited save) must not stay null: `italyMpitOf` reads it as zeroes
-    // when it is absent, so restore that encoding.
+    // A `null` column (hand-edited save) must not stay null: `italyMpitOf` reads
+    // an absent column as zeroes, so restore that encoding.
     else delete G.italyMpit;
   }
   // 3.4.1: Dardanelles permissions for this turn.
@@ -402,7 +365,7 @@ export const ensureStateDefaults = (G: ImperialElegyState): ImperialElegyState =
   // 19.1: interrupted naval moves.
   if (G.navalContinuation === undefined) G.navalContinuation = null;
   if (G.navalTransit === undefined) G.navalTransit = null;
-  // 11.0/11.1: the diplomacy negotiation table.  A save from before it reads as
+  // 11.0/11.1: the diplomacy negotiation table. A save from before it reads as
   // an empty table; the record itself is only created on first use so a hotseat
   // state that never negotiated keeps the field absent.
   if (G.negotiation !== undefined && G.negotiation !== null) {

@@ -29,15 +29,12 @@ import {BoardLayout} from "./BoardLayout";
 import {ieStringsOf, setPanelLocale} from "./panelLocale";
 
 /**
- * Whole-hook board for static markup: the five `useContext` hooks the board
- * reads are not part of React's identity, so calling the hook from a renderer
- * is safe, and the layout regions are the same components the host renders.
+ * Whole-hook board for static markup: the board's `useContext` hooks are safe to
+ * call from a renderer, and the layout regions are the host's own components.
  */
-// The suite runs the zh_CN UI: pin the locale and hand the board the real
-// sentence table, so every assertion below is unambiguous.
+// The suite runs the zh_CN UI: pin the locale and the real sentence table.
 const Board = (props: Parameters<typeof useBoardModel>[0]) => {
   setPanelLocale("zh_CN");
-  // `injectedUi` on the props wins: the decade test asks for English.
   const model = useBoardModel({...props, injectedUi: props.injectedUi ?? {i18n: ieStringsOf("zh_CN")}});
   return React.createElement(BoardLayout, {model});
 };
@@ -108,8 +105,6 @@ const html = (G: ImperialElegyState, playerID: string | null): string =>
     ctx: testCtx,
     moves: {},
     playerID,
-    // These suites assert on the hand panel's contents (CP chain, card
-    // transfers, save buttons), and the tray only renders them while open.
     handOpen: true,
       expandHand: true,
   }));
@@ -122,9 +117,6 @@ const divTag = (markup: string, testId: string): string =>
 
 describe("Imperial Elegy board controls", () => {
   test("score breakdown opens from the command menu and prints on game over", () => {
-    // The menu is mounted and `hidden` in static markup (it is a disclosure of
-    // the strip's ☰, always in the tree so a static render and a keyboard
-    // reader see the same controls).
     const strip = html(freshGame(), "0");
     expect(strip).toContain('data-testid="ie-menu-toggle"');
     expect(strip).toMatch(/data-testid="ie-menu" data-open="false"[^>]*hidden/);
@@ -175,8 +167,7 @@ describe("Imperial Elegy board controls", () => {
     };
     const markup = html(G, "0");
     expect(markup).toContain('data-testid="ie-pending-option-reserve"');
-    // 20.1 says "gain one of the following"; the engine's decline fallback is
-    // for unattended seats, not a player-facing option.
+    // 20.1 says "gain one of the following"; the decline fallback is for idle seats.
     expect(buttonTag(markup, "ie-pending-option-decline")).toBe("");
   });
 
@@ -211,11 +202,9 @@ describe("Imperial Elegy board controls", () => {
     const markup = html(G, "0");
     expect(markup).toContain('data-testid="ie-pending-option-stability"');
     expect(markup).toContain('data-testid="ie-pending-option-industry"');
-    // p. 8 step 2: every build point is spent.  The engine's decline fallback
-    // would silently spend it on stability, so no generic 拒绝 may appear.
+    // p. 8 step 2: every build point is spent, so no generic 拒绝 may appear.
     expect(buttonTag(markup, "ie-decline-generic")).toBe("");
     expect(markup).not.toContain(">拒绝<");
-    // The dialog folds (the decision stays owed), so the board is inspectable.
     expect(markup).toContain('data-testid="ie-decision-collapse"');
   });
 
@@ -247,8 +236,7 @@ describe("Imperial Elegy board controls", () => {
     };
     const eliteMarkup = html(elite, "0");
     expect(eliteMarkup).toContain('data-testid="ie-pending-option-decline"');
-    // The generic 拒绝 routes to the engine's fallback, which would commit
-    // the elite; the printed decline is the only refusal control.
+    // The generic 拒绝 would commit the elite; the printed decline is the only refusal.
     expect(buttonTag(eliteMarkup, "ie-decline-generic")).toBe("");
 
     const recoil = freshGame();
@@ -315,8 +303,7 @@ describe("Imperial Elegy board controls", () => {
     // attacker's offer at a wartime impulse boundary.
     expect(buttonTag(belligerent, "ie-surrender")).toBe("");
     expect(buttonTag(html(G, "2"), "ie-surrender")).not.toBe("");
-    // 16.2: the war panel shows human treaty labels, never the stored keys.
-    // This suite renders the zh_CN UI, so the printed Chinese label is expected.
+    // 16.2: the war panel shows human labels (zh_CN here), never the stored keys.
     expect(belligerent).toContain("领土割让");
     expect(belligerent).toContain("战争赔款");
     expect(belligerent).not.toContain("territorialCession");
@@ -347,24 +334,18 @@ describe("Imperial Elegy board controls", () => {
   });
 
   test("the Great War drops the settled World Tension and Alliance Track from the strip", () => {
-    // A peacetime board still prints both: they are live public state that no
-    // other always-visible surface shows.
     const G = freshGame();
     const peace = html(G, "0");
     expect(peace).toContain('data-testid="ie-track-wtt"');
     expect(peace).toContain('data-testid="ie-track-alliance"');
-    // World Tension is printed once: the strip's own pips.  The old
-    // `ie-status-wtt` badge repeated the same number beside them.
     expect(peace).not.toContain('data-testid="ie-status-wtt"');
     expect(peace).toMatch(/data-testid="ie-track-turn">T\d+</);
     expect(peace).toContain('data-testid="ie-orders-tab-influence"');
     expect(peace).toContain('data-testid="ie-mpit"');
     expect(peace).toContain('data-testid="ie-dash-mpit-GE"');
 
-    // The outbreak pins the World Tension at 5, resolves the Alliance Track
-    // into `G.gw`'s rosters and stops the campaign clock, so all three are
-    // frozen (or duplicated by the Great War panel) and the MPIT matrix has
-    // nothing left to place under 27.5.
+    // The outbreak pins WTT at 5, resolves the Alliance Track into `G.gw` and stops
+    // the clock, so the MPIT has nothing left to place (27.5).
     G.phase = "gwManeuver";
     G.wtt = 5;
     G.gw = greatWarState();
@@ -381,9 +362,7 @@ describe("Imperial Elegy board controls", () => {
   });
 
   test("the Great War drops the hand count and the CP chain", () => {
-    // 25.1 discards every action card at the outbreak, and 12.14's chain only
-    // lives in the action phase.  A seat that still carries a card (the state
-    // an outbreak resolves mid-impulse leaves behind) must not print either.
+    // 25.1 discards every action card at the outbreak; 12.14's chain is action-phase only.
     const G = freshGame();
     const [first, second] = CARDS.actions;
     G.powers.GE.hand = [first.id];
@@ -427,7 +406,6 @@ describe("Imperial Elegy board controls", () => {
     const G = freshGame();
     G.phase = "gwManeuver";
     G.gw = greatWarState();
-    // Not unified: 25.3 does not apply and there is nothing to show.
     expect(html(G, "0")).not.toContain("data-testid=\"ie-gw-italy-track\"");
 
     G.persistent.italyUnified = true;
@@ -436,11 +414,9 @@ describe("Imperial Elegy board controls", () => {
     expect(aligned).toContain("data-testid=\"ie-gw-italy-track\" data-box=\"teAligned\"");
     expect(aligned).toContain("4–6");
 
-    // A committed Italy joins automatically, so the panel says so.
     G.gw.italyAlliance = "taCommitted";
     expect(html(G, "0")).toContain("data-box=\"taCommitted\"");
 
-    // Once Italy is in the war the readout becomes the stability/budget line.
     G.gw.italyIn = true;
     const joined = html(G, "0");
     expect(joined).not.toContain("data-testid=\"ie-gw-italy-track\"");
@@ -473,8 +449,7 @@ describe("Imperial Elegy board controls", () => {
   test("Great War panel shows both in-front combat cards held by one power", () => {
     const G = freshGame();
     G.phase = "gwManeuver";
-    // The legacy partial map is not the source of truth: the array holds both
-    // cards (GW-03 and GW-04 may sit in front of the same power).
+    // The legacy partial map is not the source of truth: both cards may share a power.
     G.flags.gwFaceupCombat = "GE:IE-GW-03";
     G.gw = greatWarState([
       {holder: "FR", cardId: "IE-GW-03", faceup: false},
@@ -519,8 +494,7 @@ describe("Imperial Elegy board controls", () => {
     expect(buttonTag(halfSpent, "ie-use-cp-chain")).toContain("disabled");
     expect(halfSpent).toContain("请先结束本次行动");
 
-    // Once used, the chain stays disabled for the rest of the action phase,
-    // although the faceup cards remain visible until the phase ends.
+    // Once used, the chain stays disabled for the phase; faceup cards stay visible.
     G.cpRemaining = 0;
     G.flags.cpChainSpent = true;
     const used = html(G, "0");
@@ -528,7 +502,6 @@ describe("Imperial Elegy board controls", () => {
     expect(used).toContain("本行动阶段已使用");
     expect(used).toContain(first.titleZh);
 
-    // A non-active seat cannot draw on its own (empty) chain.
     G.flags.cpChainSpent = false;
     const inactive = html(G, "1");
     expect(inactive).toContain("data-testid=\"ie-cp-chain\"");
@@ -554,7 +527,6 @@ describe("Imperial Elegy board controls", () => {
     const option = buttonTag(markup, "ie-pending-option-territorialCession@UK#AU");
     const label = option.slice(option.indexOf(">") + 1, option.lastIndexOf("<"));
     expect(label).toBe("领土割让（德国）— 奥匈帝国");
-    // Only the label is visible; the decorated id stays an internal handle.
     expect(label).not.toContain("territorialCession");
     expect(label).not.toContain("Territorial Cession");
   });
@@ -582,7 +554,7 @@ describe("Imperial Elegy board controls", () => {
     G.gw.order = ["GE", "UK", "AU", "FR", "RU", "bonus"];
     G.gw.bonusImpulseSide = "te";
     // 25.7.1: the chooser only opens for allies that still have a GW budget;
-    // the live flow grants this in beginGwTurn, which a board fixture skips.
+    // the live flow grants this in beginGwTurn, which the fixture skips.
     for (const power of ["UK", "FR"] as const) G.powers[power].gwBudget = 2;
     G.phase = "gwManeuver";
     G.activePower = "RU";
@@ -621,9 +593,7 @@ describe("Imperial Elegy board controls", () => {
       createdAt: 1,
     };
     const markup = html(G, "0");
-    // The decision this seat owes is a dialog over the board, not a panel in the
-    // Orders body: it is a blocker, and inline it pushed the action list below
-    // the fold.
+    // The owed decision is a dialog over the board: inline it pushed actions below the fold.
     const modal = markup.indexOf("data-testid=\"ie-decision-modal\"");
     expect(modal).toBeGreaterThan(-1);
     expect(markup).toContain("data-testid=\"ie-decision-modal-backdrop\"");
@@ -632,8 +602,6 @@ describe("Imperial Elegy board controls", () => {
     expect(markup).toContain('data-dismissible="false"');
     expect(markup).not.toContain("data-testid=\"ie-choice-close\"");
     expect(markup).not.toContain("data-testid=\"ie-dock-toggle\"");
-    // The Orders body is still there behind the dialog, so the tab strip and
-    // the space's actions survive the decision.
     expect(markup).toContain("data-testid=\"ie-turn-panel-action\"");
   });
 
@@ -647,28 +615,24 @@ describe("Imperial Elegy board controls", () => {
       options: [{id: "berlin", label: "Berlin"}],
       createdAt: 1,
     };
-    // GE is the active seat; the decision belongs to FR, so GE is only told
-    // about it.  A dialog here would cover a board its reader cannot answer.
+    // GE is active and the decision is FR's: a dialog would cover a board GE cannot answer.
     const markup = html(G, "0");
     expect(markup).not.toContain("data-testid=\"ie-decision-modal\"");
     expect(markup).toContain("data-testid=\"ie-pending\"");
     expect(markup).toContain("等待");
-    // The reader is told who is deciding, not just that someone is.  An online
-    // table cannot switch to that seat, so the notice has no "go" button.
+    // The reader is told who is deciding; an online table cannot switch seats.
     expect(markup).toContain("法国决策中");
     expect(markup).toContain('data-testid="ie-seat-alert"');
     expect(markup).not.toContain('data-testid="ie-seat-alert-go"');
   });
 
   test("the dock is the control bar for the active seat and is absent for a spectator", () => {
-    // Phase buttons now live in the dock, so a seat with something to press
-    // always gets one; a spectator has nothing to press and gets none.
+    // Phase buttons live in the dock; a spectator has nothing to press.
     const active = html(freshGame(), "0");
     expect(active).toContain("data-testid=\"ie-dock\"");
     expect(active).toContain("data-testid=\"ie-phase-actions\"");
 
-    // A spectator keeps the panel (orders explain why nothing may be done,
-    // and the log works) but never gets a private action control.
+    // A spectator keeps the panel (orders explain, the log works) but no private control.
     const spectator = html(freshGame(), null);
     expect(spectator).toContain("data-testid=\"ie-dock\"");
     expect(spectator).toContain("data-testid=\"ie-turn-panel-log\"");
@@ -684,14 +648,11 @@ describe("Imperial Elegy board controls", () => {
     const dock = markup.indexOf("data-testid=\"ie-dock\"");
     const layout = markup.indexOf("class=\"ie-table\"");
     expect(dock).toBeGreaterThan(-1);
-    // The phase buttons sit once, in the turn panel head next to the CP
-    // readout: the strip above reports the position and nothing else, so the
-    // same test id is never rendered twice.
+    // The phase buttons sit once, next to the CP readout, so no test id renders twice.
     const first = markup.indexOf("data-testid=\"ie-impulse-actions\"");
     expect(first).toBeGreaterThan(layout);
     expect(markup.indexOf("data-testid=\"ie-impulse-actions\"", first + 1)).toBe(-1);
-    // 12.0 has one exit, not two: the dock shows a single button whose label
-    // follows the impulse state, and the separate end-impulse button is gone.
+    // 12.0 has one exit: a single button whose label follows the impulse state.
     expect(buttonTag(markup, "ie-pass")).toContain("停牌");
     expect(markup).not.toContain("ie-end-impulse");
     expect(markup).not.toContain("ie-hand-panel-actions");
@@ -701,11 +662,9 @@ describe("Imperial Elegy board controls", () => {
     const G = freshGame();
     G.phase = "action";
     G.activePower = "GE";
-    // A fresh impulse (no CP banked, no card played) reads as 停牌 …
     G.cpRemaining = 0;
     expect(buttonTag(html(G, "0"), "ie-pass")).toContain("停牌");
 
-    // … and a used one (a card was played) reads as 结束行动轮.
     G.cpRemaining = 1;
     G.powers.GE.flags.actionCpSpentThisImpulse = true;
     const used = buttonTag(html(G, "0"), "ie-pass");
@@ -714,8 +673,7 @@ describe("Imperial Elegy board controls", () => {
   });
 
   test("the dock names a printed free-CP grant the wallet readout cannot show", () => {
-    // Report follow-up: after Sun Never Sets the UK still has its 2 event CP to
-    // spend, so "Your impulse" must not read like an empty wallet.
+    // Report follow-up: after Sun Never Sets the UK still has its 2 event CP to spend.
     const G = freshGame();
     G.activePower = "UK";
     G.cpRemaining = 0;
@@ -723,7 +681,6 @@ describe("Imperial Elegy board controls", () => {
     G.powers.UK.flags.freeOperationCp = 2;
     const seat = String(POWERS.indexOf("UK"));
     expect(html(G, seat)).toContain("你的行动轮——还有 2 点事件赠予 CP 可花");
-    // Without a grant the dock reads exactly as before.
     delete G.powers.UK.flags.freeOperationCp;
     expect(html(G, seat)).toContain("你的行动轮");
   });
@@ -760,7 +717,6 @@ describe("Imperial Elegy board controls", () => {
     expect(collapsed).toContain(summary);
     expect(collapsed).toContain("aria-expanded=\"false\"");
     expect(collapsed).toContain("展开");
-    // Collapsing must not take the phase buttons with it.
     expect(collapsed).toContain("data-testid=\"ie-pass\"");
     expect(collapsed).not.toContain("data-testid=\"ie-dock-child\"");
   });
@@ -797,8 +753,7 @@ describe("Imperial Elegy board controls", () => {
     const G = freshGame();
     G.phase = "diplomacy";
     G.activePower = "GE";
-    // 9.1: the phase opens in the negotiation segment.  The home card must not
-    // be offered until every seat has ended it.
+    // 9.1: the home card must wait until every seat has ended its negotiation.
     for (const power of POWERS) G.powers[power].flags.negotiationDone = false;
     const markup = html(G, "0");
     expect(markup).not.toContain("data-testid=\"ie-choice-modal\"");
@@ -811,7 +766,6 @@ describe("Imperial Elegy board controls", () => {
     expect(markup).toContain("data-testid=\"ie-hand-choices-hint\"");
     expect(markup).toContain("先结束谈判");
     expect(markup).toContain("data-testid=\"ie-deals-negotiation-step\"");
-    // The hand panel does not duplicate the card buttons.
     expect(markup.match(/data-testid="ie-home-card-choice"/g)).toBeNull();
   });
 
@@ -830,8 +784,7 @@ describe("Imperial Elegy board controls", () => {
   });
 
   test("the home-card dialog is dismissible: the choice stays owed when it is closed", () => {
-    // The dialog itself is opened by the reader, so it must be closable; the
-    // engine still refuses `endDiplomacy` until a card is chosen.
+    // The dialog is reader-opened, so it must be closable; `endDiplomacy` still needs a card.
     const html = renderToStaticMarkup(
       React.createElement(CardChoiceModal, {
         open: true,
@@ -853,7 +806,6 @@ describe("Imperial Elegy board controls", () => {
     G.phase = "diplomacy";
     G.activePower = "GE";
     const home = G.powers.GE.homeCards[0];
-    // The face carries the card id and the rules text; the button stays bare.
     const markup = renderToStaticMarkup(React.createElement(HandChoices, {
       viewer: "GE",
       me: G.powers.GE,
@@ -893,8 +845,7 @@ describe("Imperial Elegy board controls", () => {
     G.activePower = "GE";
     G.powers.GE.flags.prepStability = false;
     const markup = html(G, "0");
-    // The card is drawn at random, so the dock must never render a per-card
-    // choice (that would let the player pick the card).
+    // The card is drawn at random, so the dock must never offer a per-card pick.
     expect(markup).toContain(`data-testid="ie-discard-random"`);
     expect(markup).not.toMatch(/data-testid="ie-discard-card-/);
     expect(markup).not.toMatch(/data-testid="ie-discard-IE-/);
@@ -914,7 +865,6 @@ describe("Imperial Elegy board controls", () => {
     const markup = html(G, "0");
     expect(markup).toContain("data-testid=\"ie-pending-cards\"");
     expect(markup).toContain(`data-testid="ie-pending-card-${card.id}"`);
-    // The existing option selector still resolves the move.
     expect(markup).toContain(`data-testid="ie-pending-option-${card.id}"`);
     const face = markup.match(new RegExp(`<article[^>]*data-testid="ie-pending-card-${card.id}"[\\s\\S]*?</article>`))?.[0] ?? "";
     expect(face).toContain("<svg");
@@ -952,12 +902,10 @@ describe("Imperial Elegy board controls", () => {
       ],
       createdAt: 1,
     };
-    // The deciding seat must recognise the card it is bidding.
     const own = html(G, "0");
     expect(own).toContain(`data-testid="ie-pending-card-${card.id}"`);
 
-    // An opponent (or spectator) never sees which card is hidden: no options
-    // at all, and therefore no face.
+    // An opponent never sees which card is hidden: no options, therefore no face.
     for (const playerID of ["1", null]) {
       const markup = html(G, playerID);
       expect(markup).not.toContain("data-testid=\"ie-pending-cards\"");
@@ -992,7 +940,6 @@ describe("Imperial Elegy board controls", () => {
     expect(choice).toBeGreaterThan(-1);
     expect(choice).toBeGreaterThan(modal);
     expect(markup.match(/data-testid="ie-goal-choice"/g)).toHaveLength(1);
-    // Continue-with-the-first-Goal is legal, so this one may be closed.
     expect(markup).toContain('data-dismissible="true"');
     expect(markup).toContain("data-testid=\"ie-choice-close\"");
     expect(markup).toContain("继续（保留第一张目标）");
@@ -1004,8 +951,7 @@ describe("Imperial Elegy board controls", () => {
     G.flags = {...G.flags};
     G.powers.GE.flags.prepStability = false;
     const markup = html(G, "0");
-    // A skippable choice is not a blocker: it stays inline, above the action
-    // list, and never becomes a dialog.
+    // A skippable choice stays inline, above the action list, never a dialog.
     expect(markup).toContain("data-testid=\"ie-stability-discard\"");
     expect(markup.match(/data-testid="ie-stability-discard"/g)).toHaveLength(1);
     expect(markup).not.toContain("data-testid=\"ie-choice-modal\"");
@@ -1021,21 +967,17 @@ describe("Imperial Elegy board controls", () => {
     G.activePower = "GE";
     G.powers.GE.flags.prepStability = false;
     const markup = html(G, "0");
-    // A dashed frame and an "optional" tag distinguish it from a blocker.
     expect(markup).toContain("ie-dock-choice-optional");
     expect(markup).toContain(`data-testid="ie-stability-discard-optional"`);
     expect(markup).toContain("可选");
-    // The hint names the way out: press Ready without discarding.
     const hint = markup.slice(
       markup.indexOf(`data-testid="ie-stability-discard-hint"`),
       markup.indexOf(`data-testid="ie-stability-discard-hint"`) + 400,
     );
     expect(hint).toContain("也可跳过");
     expect(hint).toContain("准备完毕");
-    // The dock summary must not claim a choice is required.
     expect(markup).toContain("可选：随机弃牌换稳定");
     expect(markup).not.toContain("需要选择卡牌");
-    // The ready button is right there to continue without discarding.
     expect(buttonTag(markup, "ie-finish-prep")).toContain("准备完毕");
   });
 
@@ -1044,8 +986,7 @@ describe("Imperial Elegy board controls", () => {
     home.phase = "diplomacy";
     home.activePower = "GE";
     const homeMarkup = html(home, "0");
-    // 9.1: the home card is still required, but the dock reports the step it
-    // owes rather than a dialog that has already covered the table.
+    // 9.1: the home card is still required; the dock reports the owed step, not a dialog.
     expect(homeMarkup).toContain("尚未选择本土牌");
     expect(homeMarkup).not.toContain("ie-dock-choice-optional");
     expect(homeMarkup).not.toContain(`data-testid="ie-stability-discard-optional"`);
@@ -1065,7 +1006,6 @@ describe("Imperial Elegy board controls", () => {
     G.powers.GE.flags.prepStability = false;
     G.powers.GE.hand = [];
     const markup = html(G, "0");
-    // Nothing to discard means no empty optional section in the dock.
     expect(markup).not.toContain("data-testid=\"ie-stability-discard\"");
     expect(markup).not.toContain("可选：随机弃牌换稳定");
   });
@@ -1086,30 +1026,24 @@ describe("Imperial Elegy board controls", () => {
     G.powers.GE.hand = ["IE-A018", "IE-A019"];
     const markup = html(G, "0");
 
-    // 11.0: "Players are allowed to show other players their action cards."
-    // The row offers the public show; no card face is previewed, because the
-    // show is the player's own choice and the card is already in hand.
+    // 11.0: players may show other players their action cards.
     expect(markup).toContain('data-testid="ie-show-card-IE-A018"');
     expect(markup).toContain('data-testid="ie-show-card-IE-A019"');
 
-    // 11.1's formal agreement is not a hand-panel button any more: the offer
-    // form lives on the Orders panel's deals page, where both counts and the
-    // promises are entered.
+    // 11.1's offer form lives on the Orders panel's deals page, not in the hand.
     expect(markup).not.toContain('data-testid="ie-give-card"');
     expect(markup).toContain('data-testid="ie-orders-tab-deals"');
     expect(markup).toContain('data-testid="ie-deals-form"');
   });
 
   test("every move the board calls is registered on the game definition", () => {
-    // The deploy-reserves control calls `moves.deployReserves`; a missing entry
-    // in ALL_MOVES makes that button throw at runtime.
+    // A missing ALL_MOVES entry makes the deploy-reserves button throw at runtime.
     expect(typeof (ImperialElegyGameDef.moves as unknown as Record<string, unknown>).deployReserves).toBe("function");
   });
 });
 
 describe("Imperial Elegy decade header", () => {
-  // The decade moved from the board header into the track strip's second
-  // line (`<span class="ie-track-decade-label ie-sub">…</span>`).
+  // The decade moved into the track strip's second line.
   const header = (markup: string): string =>
     markup.match(/class="ie-track-decade-label ie-sub">([^<]*)</)?.[1] ?? "";
 
@@ -1126,8 +1060,7 @@ describe("Imperial Elegy decade header", () => {
       expect(chinese).toContain(zh);
       expect(chinese).not.toContain(decade);
 
-      // The English side: the board reads the module's locale unless a suite
-      // pins one, so render through a wrapper that says "en" for this step.
+      // The English side renders through a wrapper that pins "en".
       const english = header(renderToStaticMarkup(React.createElement(Board, {
         G, ctx: testCtx, moves: {}, playerID: "0",
         injectedUi: {i18n: ieStringsOf("en"), locale: {current: "en"}},
@@ -1139,8 +1072,7 @@ describe("Imperial Elegy decade header", () => {
 });
 
 describe("Rule 34 handover control", () => {
-  // The board sends the engine's `setSeatBot` move; the static renderer only
-  // needs the move bag to contain that name for the control to appear.
+  // The board sends the engine's `setSeatBot`; the move bag must carry that name.
   const withMove = (markup: string) => markup.includes('data-testid="ie-hand-over-seat"');
 
   test("a human seat offers the handover control when the move exists", () => {
@@ -1168,8 +1100,7 @@ describe("Rule 34 handover control", () => {
   });
 
   test("an open decision hides the control", () => {
-    // Handing a seat over mid-question would leave the question with a
-    // controller that cannot see it, so the control is withheld instead.
+    // Handing a seat over mid-question would leave it unanswerable, so it is withheld.
     const G = freshGame();
     G.pending = {
       id: "d1",
@@ -1291,8 +1222,7 @@ describe("the City of Light result dialog", () => {
 
   test("waits while this seat owes a decision", () => {
     const G = withReport();
-    // The viewer of playerID "0" is GE, so the decision must be GE's for the
-    // modal gate to see it as this seat's blocker.
+    // playerID "0" is GE, so the decision must be GE's to be this seat's blocker.
     G.pending = {
       id: "d-1",
       createdAt: 1,

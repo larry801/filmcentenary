@@ -1,10 +1,9 @@
 /**
- * 12.8 / 15.4: an allied minor power's ordinary counters are commanded by
- * their controller during a war.  The board and the engine must agree on that
- * — the reported bug was a wartime unit chip that selected but produced no
- * battle, because the board model read a `gwManeuver`-only predicate
- * and `beginLandBattle` looked at the *space's* ally marker instead of the
- * minor's controller.
+ * 12.8 / 15.4: an allied minor power's ordinary counters are commanded by their
+ * controller during a war.  The reported bug: a wartime unit chip selected but
+ * produced no battle, because the board model read a `gwManeuver`-only
+ * predicate and `beginLandBattle` looked at the *space's* ally marker instead of
+ * the minor's controller.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, WarState} from "./types";
@@ -50,9 +49,8 @@ const clearSpace = (G: ImperialElegyState, space: string): void => {
 };
 
 /**
- * GE at war with FR and allied to Bavaria.  The Bavarian army stands in
- * Saxony, which carries no ally marker of its own: only the minor's home
- * (Bavaria) records the alliance, exactly as after the minor marched out.
+ * GE at war with FR and allied to Bavaria.  The Bavarian army stands in Saxony,
+ * which carries no ally marker: only the minor's home records the alliance.
  */
 const setup = (): {G: ImperialElegyState; minorId: string} => {
   const G = setupImperialElegy(makeCtx());
