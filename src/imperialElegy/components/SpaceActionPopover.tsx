@@ -132,11 +132,13 @@ export const SpaceActionPopover = ({
         </p>
       ) : (
         <div className="ie-space-actions-grid" role="group" aria-label={bi(locale, "Available now", "现在可用")}>
-          {enabled.map((row) => (
+          {/* One accent per surface: the list's first row is the cheapest legal
+              move and keeps the filled button; the rest are outlined. */}
+          {enabled.map((row, index) => (
             <button
               key={row.uid ?? row.id}
               type="button"
-              className="ie-btn ie-space-action"
+              className={index === 0 ? "ie-btn ie-space-action" : "ie-btn secondary ie-space-action"}
               data-testid={`ie-space-action-${row.uid ?? row.id}`}
               title={row.label}
               onClick={() => {

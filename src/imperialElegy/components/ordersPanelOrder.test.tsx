@@ -155,3 +155,31 @@ describe("rows inside a group", () => {
     }
   });
 });
+
+describe("one accent per surface", () => {
+  test("the available-now strip fills exactly its cheapest row", () => {
+    const G = freshGame(6);
+    placeUnit(G, "GE", "army", "berlin", 2);
+    const html = render(G);
+    const start = html.indexOf('data-testid="ie-action-available"');
+    expect(start).toBeGreaterThan(-1);
+    const strip = html.slice(start, html.indexOf('data-testid="ie-unavailable"'));
+    const filled = [...strip.matchAll(/class="ie-btn ie-btn-xs"/g)].length;
+    expect(stripButtonCount(html)).toBeGreaterThan(0);
+    // `ie-btn secondary ie-btn-xs` is the outlined row; only the first carries
+    // the bare `ie-btn`.
+    expect(filled).toBe(1);
+    expect(strip).toContain('class="ie-btn secondary ie-btn-xs"');
+  });
+
+  test("no refused row carries a filled button", () => {
+    const G = freshGame(6);
+    const html = render(G);
+    const folded = html.slice(html.indexOf('data-testid="ie-unavailable"'));
+    expect(folded).toContain('data-enabled="false"');
+    // Every button in the fold is outlined.  The bare form is only the
+    // secondary one, since `class="ie-btn ` (with a space) precedes it.
+    expect(folded).not.toMatch(/class="ie-btn"/);
+    expect(folded).toContain('class="ie-btn secondary"');
+  });
+});

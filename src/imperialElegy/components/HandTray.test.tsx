@@ -418,3 +418,40 @@ test("a card already faceup to the table offers no further show", () => {
   expect(html).toContain("本阶段已展示");
   expect(html).toContain("全桌");
 });
+
+describe("one accent per card", () => {
+  const button = (html: string, testId: string): string =>
+    html.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>[\\s\\S]*?</button>`))?.[0] ?? "";
+
+  test("an ordinary card's plays are outlined, not filled", () => {
+    const G = game();
+    G.powers.GE.hand = ["IE-A029"];
+    const html = renderToStaticMarkup(<HandTray {...props(G, true)}/>);
+    expect(button(html, "ie-play-cp-IE-A029")).not.toContain("ie-card-primary");
+    expect(button(html, "ie-play-event-IE-A029")).not.toContain("ie-card-primary");
+  });
+
+  test("a mandatory card's event keeps the fill", () => {
+    const G = game();
+    G.powers.GE.hand = ["IE-A104"];
+    const html = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
+    expect(button(html, "ie-play-event-IE-A104")).toContain("ie-card-primary");
+  });
+
+  test("a mandatory response keeps its CP play outlined: it is a real choice", () => {
+    // A105 is `mandatoryResponse`; `isMandatory` covers it, but its printed CP
+    // mode does not resolve the event, so the fill would claim one play where
+    // the card really offers two.
+    const G = game();
+    G.powers.GE.hand = ["IE-A105"];
+    const html = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
+    expect(button(html, "ie-play-cp-IE-A105")).not.toContain("ie-card-primary");
+  });
+
+  test("the card an event forces plays for CP with the fill", () => {
+    const G = game();
+    G.powers.GE.hand = ["IE-A029"];
+    const html = renderToStaticMarkup(<HandTray {...props(G, true)} forcedCardIds={["IE-A029"]}/>);
+    expect(button(html, "ie-play-cp-IE-A029")).toContain("ie-card-primary");
+  });
+});

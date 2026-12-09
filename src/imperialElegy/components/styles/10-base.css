@@ -250,8 +250,6 @@
 
 .ie-local-top .ie-local-title { font-size: var(--ie-font-md); }
 
-.ie-track-actions .ie-section-title { display: none; }
-
 .ie-sr-only {
   position: absolute;
   width: 1px;

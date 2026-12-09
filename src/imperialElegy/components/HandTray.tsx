@@ -269,6 +269,13 @@ export const HandTray = (props: HandTrayProps) => {
     // is what the button must say, or the player reads "打出事件" for a card the
     // rules call 强制事件.  A mandatory *response* keeps its own printed type.
     const mandatoryResponse = cardById(id).type === "mandatoryResponse";
+    // One accent per surface (MINIMAL_UI §6).  A card's play is filled only
+    // when the rules leave no choice: a mandatory card's event, or the CP play
+    // of the card an event forces (`forcedCardIds`, A047 / GW-10).  Two
+    // predicates, not one — A105 is a mandatory *response* that keeps a real
+    // CP mode, so `isMandatory` alone would fill both of its buttons.
+    const mandatoryEvent = a.isMandatory;
+    const forcedCp = forcedCardIds.includes(id);
     const eventLabel = !a.isMandatory
       ? t.eventMode
       : bi(locale,
@@ -289,7 +296,7 @@ export const HandTray = (props: HandTrayProps) => {
           // one control, not a second identical choice.
           <ConfirmButton
             key="cp"
-            className="ie-card-primary"
+            className={forcedCp ? "ie-card-primary" : undefined}
             data-testid={`ie-play-cp-${id}`}
             disabled={cpDisabled}
             title={cpDisabled ? a.reasons[0] ?? mandatoryTitle : undefined}
@@ -308,7 +315,7 @@ export const HandTray = (props: HandTrayProps) => {
         {(all || a.eventAllowed) && (
           <ConfirmButton
             key="event"
-            className="ie-card-primary"
+            className={mandatoryEvent ? "ie-card-primary" : undefined}
             data-testid={`ie-play-event-${id}`}
             disabled={!a.eventModeOk}
             data-blocked={a.eventBlockKey}

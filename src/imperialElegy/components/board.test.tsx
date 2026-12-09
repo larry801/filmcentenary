@@ -122,8 +122,13 @@ const divTag = (markup: string, testId: string): string =>
 
 describe("Imperial Elegy board controls", () => {
   test("score breakdown opens from the command menu and prints on game over", () => {
-    // The command menu is behind the track strip's toggle in static markup.
-    expect(html(freshGame(), "0")).toContain('data-testid="ie-menu-toggle"');
+    // The menu is mounted and `hidden` in static markup (it is a disclosure of
+    // the strip's ☰, always in the tree so a static render and a keyboard
+    // reader see the same controls).
+    const strip = html(freshGame(), "0");
+    expect(strip).toContain('data-testid="ie-menu-toggle"');
+    expect(strip).toMatch(/data-testid="ie-menu" data-open="false"[^>]*hidden/);
+    expect(strip).toContain('data-testid="ie-open-scores"');
     expect(resolveAnchor("rules:scores").section).toBe("scores");
 
     const done = freshGame();
@@ -348,7 +353,9 @@ describe("Imperial Elegy board controls", () => {
     const peace = html(G, "0");
     expect(peace).toContain('data-testid="ie-track-wtt"');
     expect(peace).toContain('data-testid="ie-track-alliance"');
-    expect(peace).toContain('data-testid="ie-status-wtt"');
+    // World Tension is printed once: the strip's own pips.  The old
+    // `ie-status-wtt` badge repeated the same number beside them.
+    expect(peace).not.toContain('data-testid="ie-status-wtt"');
     expect(peace).toMatch(/data-testid="ie-track-turn">T\d+</);
     expect(peace).toContain('data-testid="ie-orders-tab-influence"');
     expect(peace).toContain('data-testid="ie-mpit"');
@@ -367,7 +374,6 @@ describe("Imperial Elegy board controls", () => {
     expect(gw).not.toContain('data-testid="ie-track-wtt"');
     expect(gw).not.toContain('data-testid="ie-track-alliance"');
     expect(gw).not.toContain('data-testid="ie-track-box-');
-    expect(gw).not.toContain('data-testid="ie-status-wtt"');
     expect(gw).not.toContain('data-testid="ie-orders-tab-influence"');
     expect(gw).not.toContain('data-testid="ie-orders-panel-influence"');
     expect(gw).not.toContain('data-testid="ie-mpit"');

@@ -267,58 +267,10 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 
 .ie-command-menu { flex: 0 0 auto; display: flex; align-items: center; }
 
-/* Display menu (card face preference) */
-.ie-display-menu { position: relative; }
-
-.ie-display-trigger {
-  list-style: none;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 36px;
-  padding: 4px 10px;
-  border: 1px solid var(--ie-rule-strong);
-  border-radius: var(--ie-radius-sm);
-  background: var(--ie-panel-3);
-  color: var(--ie-on-dark);
-  font-size: var(--ie-font-xs);
-  white-space: nowrap;
-}
-
-.ie-display-trigger::-webkit-details-marker { display: none; }
-
-.ie-display-trigger:hover { background: var(--ie-panel-3); }
-
-.ie-display-panel {
-  position: relative;
-  z-index: 60;
-  width: 240px;
-  padding: var(--ie-space-2);
-  border: 1px solid var(--ie-brass);
-  border-radius: var(--ie-radius-md);
-  background: var(--ie-panel);
-  box-shadow: var(--ie-shadow-2);
-}
-
-.ie-display-title { font-size: var(--ie-font-xs); color: var(--ie-on-dark-2); text-transform: uppercase; letter-spacing: .02em; margin-bottom: 4px; }
-
-.ie-display-options { display: flex; gap: 4px; }
-
-.ie-display-option {
-  flex: 1;
-  padding: 5px 6px;
-  border: 1px solid var(--ie-rule-strong);
-  border-radius: var(--ie-radius-sm);
-  background: var(--ie-panel);
-  color: var(--ie-on-dark);
-  font-size: var(--ie-font-xs);
-  cursor: pointer;
-}
-
-.ie-display-option[aria-pressed="true"] { border-color: var(--ie-brass); background: var(--ie-rule); color: var(--ie-on-dark); }
-
-.ie-display-note { margin-top: 6px; color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); line-height: 1.4; }
+/* Display preferences inside the strip's ☰ menu: one settings section of the
+   popover, not a popover of its own.  The face chips reuse `.ie-view-chip`; only
+   the note and the switch rows are local. */
+.ie-display-note { color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); line-height: 1.4; }
 
 /* ---------------------------------------------------------------- rail */
 .ie-rail {
@@ -446,46 +398,10 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   text-underline-offset: 1px;
 }
 
-.ie-stepper {
-  flex: 0 1 auto;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.ie-stepper::-webkit-scrollbar { display: none; }
-
-.ie-step {
-  flex: 0 0 auto;
-  min-height: 36px;
-  padding: 4px 9px;
-  border: 1px solid transparent;
-  border-radius: var(--ie-radius-sm);
-  background: transparent;
-  color: var(--ie-on-dark-2);
-  font-size: var(--ie-font-sm);
-  font-weight: 600;
-  line-height: var(--ie-font-xs-line);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.ie-step:hover { background: var(--ie-panel-3); color: var(--ie-on-dark); }
-
-.ie-step.done { color: var(--ie-on-dark-muted); }
-
-.ie-step.current { border-color: var(--ie-brass); background: var(--ie-panel-3); color: var(--ie-on-dark); font-weight: 700; }
-
-.ie-step.current::before { content: "●"; margin-right: 5px; color: var(--ie-brass-soft); font-size: 12px; }
-
-.ie-stepper-sep { flex: 0 0 auto; color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); padding: 0 1px; }
-
-/* Phone only: one chip in place of the four-button stepper (see TrackStrip).
-   It names the current step and the acting power and opens that step's
-   reference; `90-phone.css` turns it on below 768 px. */
+/* The step chip: a label naming the current step and the acting power at every
+   width.  It is not a control — the `?` round button beside it opens the same
+   reference at the same anchor — so it has no hover, no cursor and no focus
+   ring.  It replaced the four-button stepper. */
 .ie-track-step {
   display: inline-flex;
   flex: 0 1 auto;
@@ -497,16 +413,12 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   padding: 0 6px;
   border: 0;
   border-radius: var(--ie-radius-sm);
-  background: transparent;
   color: var(--ie-on-dark);
   font-size: var(--ie-font-xs);
   font-weight: 700;
   line-height: var(--ie-font-xs-line);
   white-space: nowrap;
-  cursor: pointer;
 }
-
-.ie-track-step:hover { background: var(--ie-panel-3); color: var(--ie-on-dark); }
 
 /* The viewer's four printed figures, inline in the one top row. */
 .ie-track-stats { flex: 0 0 auto; display: inline-flex; min-width: 0; overflow: hidden; }
@@ -665,6 +577,7 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 }
 
 .ie-display-toggle {
+  margin-top: 2px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -679,7 +592,5 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   accent-color: var(--ie-brass);
   margin: 0;
 }
-
-.ie-display-toggle + .ie-display-note { margin-top: 4px; }
 
 .ie-view-board { display: inline-flex; align-items: center; text-decoration: none; }

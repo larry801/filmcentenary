@@ -26,7 +26,7 @@ What changed from the Field Atlas:
 | 148 px player-mat column | four figures in the status row; the full printed display in the reference drawer |
 | 212 px hand tray always open | folded 44 px bar by default; 152 px card strip when opened |
 | 348 px permanent turn panel | an orders drawer over the map, closed until asked for |
-| Four-button sequence stepper | one step chip that opens the reference |
+| Four-button sequence stepper | one step label (the `?` button opens the reference) |
 
 The rules engine, the printed map, the card faces, both UI languages and every
 `data-testid` that names a control are unchanged.
@@ -127,7 +127,7 @@ Layout at 1440×900:
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ 44 px  status row: turn · step · seats · VP/stab/MP/ind · WTT │
-│        alliance pips · CP · Orders · ? · menu                 │
+│        alliance pips · CP · Orders · ? · ⛶ · menu              │
 ├──────────────────────────────────────────────────────────────┤
 │                                                              │
 │  map (full width, ~1390 × 730)      ┌ orders drawer 348 px ┐ │
@@ -140,7 +140,13 @@ Layout at 1440×900:
 - **Status row** — `components/TrackStrip.tsx` (class `ie-track-strip`). The
   hotseat's seat tabs render inside it through `SeatUiContext.seats`; the
   shell's own controls (new game, help, difficulty) live in its menu
-  (`SeatUiContext.shellMenu`). One row, one turn readout.
+  (`SeatUiContext.shellMenu`). One row, one turn readout. The step chip is a
+  label — the `?` button opens the same reference — and each fact is printed
+  once: World Tension only as pips, the viewer's name only in the seat tabs.
+- **☰ menu** — one disclosure on the map's 视图-menu contract: mounted and
+  `hidden`, closed by an outside press, a choice and `Esc` (focus back on `☰`),
+  and grouped 卡面 / 确认 / 指令面板 / 参考 / 本局. On a phone it is a full-width
+  sheet with 44 px rows and nothing inside it is hidden.
 - **Figures** — VP, stability, manpower and industry, from `core.me`. The
   printed display (all tracks and boxes) is the reference drawer's first
   section (`ie-ref-mat`), rendered from the same `PlayerMat` the phone's dock
@@ -182,7 +188,7 @@ Layout at 1440×900:
   Mat, Log and War. `.ie-turn-slot` is `display: contents` there, so the dock
   still owns the height.
 - **Reference drawer** — right-hand drawer (`60-overlays.css`), opened by `?`
-  (the key itself, not only the strip button), a step chip or a rule link; it
+  (the key itself, not only the strip button) or a rule link; it
   now also carries the player's own display.
 
 ---
@@ -193,6 +199,11 @@ Layout at 1440×900:
   target. Irreversible decisions (declare war, play an event, pass) keep the
   arm-then-confirm control, and the Display menu can turn confirmations off.
 - Every surface shows at most one accent-filled button: the next thing to do.
+  In the Orders panel's available-now strip that is the cheapest legal row and
+  no other; refused rows are always outlined. A hand card's play is filled only
+  when the rules leave no choice — a mandatory card's event, or the CP play of
+  the card an event forces — so an ordinary hand has no fill at all until one
+  card is the only move.
 - `Enter` confirms, `Esc` closes the topmost surface, `1`–`6` switch hotseat
   seats, `?` opens the reference (`?` is a literal key handler now: it stands
   down inside a text/select control and while a blocking decision dialog is

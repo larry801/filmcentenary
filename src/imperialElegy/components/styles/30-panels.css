@@ -501,8 +501,6 @@
 
 .ie-action-now .ie-actions-grid { margin-top: 0; }
 
-.ie-action-now .ie-btn { background: var(--ie-brass); }
-
 /* ---------------------------------------------------------------- Orders pages */
 /* The Orders body's own navigation: five pages behind one segmented control.
    The strip sticks to the top of the panel body so the page stays nameable
@@ -905,14 +903,6 @@
 
 .ie-track-decade-label { color: var(--ie-on-dark-2); font-size: var(--ie-font-xs); white-space: nowrap; }
 
-.ie-track-actions { flex: 0 0 auto; display: flex; align-items: center; }
-
-.ie-track-actions .ie-dock-choice { margin: 0; }
-
-.ie-track-actions [data-testid="ie-impulse-actions"] { flex-wrap: nowrap; gap: 4px; }
-
-.ie-track-actions .ie-btn { min-height: 40px; padding: 4px 12px; }
-
 .ie-track-status {
   flex: 1 1 auto;
   display: flex;
@@ -1000,9 +990,7 @@
 
 .ie-power-pip-us { background: var(--ie-power-us); }
 
-.ie-track-gw, .ie-track-war { flex: 0 0 auto; white-space: nowrap; color: var(--ie-on-dark-2); font-size: var(--ie-font-xs); }
-
-.ie-track-gw b { color: var(--ie-brass-soft); }
+.ie-track-war { flex: 0 0 auto; white-space: nowrap; color: var(--ie-on-dark-2); font-size: var(--ie-font-xs); }
 
 .ie-track-cp { display: none; }
 
@@ -1016,20 +1004,47 @@
 
 .ie-track-menu-wrap { position: relative; }
 
+/* The ☰ menu, on the map's 视图-menu contract.  It stays mounted and `hidden`,
+   so a static render and a keyboard reader see one tree; the `[hidden]` rule is
+   required because an author `display` would otherwise beat the UA one. */
+.ie-track-menu[hidden] { display: none; }
+
 .ie-track-menu {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
   z-index: 60;
-  min-width: 220px;
-  padding: var(--ie-space-2);
-  border: 1px solid var(--ie-brass);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ie-space-2);
+  width: max-content;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: min(70dvh, 460px);
+  overflow: auto;
+  padding: var(--ie-space-2) var(--ie-space-3);
+  border: 1px solid var(--ie-rule-strong);
   border-radius: var(--ie-radius-md);
   background: var(--ie-panel);
+  color: var(--ie-on-dark);
   box-shadow: var(--ie-shadow-2);
+  /* Anchored to the round button, not the strip: the last column is flush with
+     the right edge, so `right: 0` keeps the panel inside a narrow viewport. */
+  text-align: left;
 }
 
+/* The shell's own row (difficulty, help, new game) is one column, like the
+   reference rows above it. */
 .ie-track-menu .ie-command-menu { flex-direction: column; align-items: stretch; gap: 4px; }
+
+/* The map menu's chips are 28 px; the strip's menu is a settings page with
+   fewer, taller rows.  A descendant selector outranks `.ie-view-chip` in
+   50-map.css whatever the load order. */
+.ie-track-menu .ie-view-chip {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+  min-height: 30px;
+  text-align: left;
+}
 
 /* ---------------------------------------------------------------- table grid */
 .ie-table {
