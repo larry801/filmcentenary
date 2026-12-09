@@ -202,9 +202,11 @@ is absent, which is what keeps the direct `checkAll(fresh)` calls and the card
 sweeps unchanged, and all run at the `cheap` level (they read two states and no
 board derivation).
 
-The group ships as `warn`, not `error`: a fresh check's false-positive rate is
-unknown until it has run a full census.  Each promotes to `error` (and then the
-baseline ratchet holds it) once a census shows it names only real breaks.
+`C01`–`C05`, `C09` and `C11` ship as `warn`.  `C06`, `C07`, `C08` and `C10`
+were promoted to `error` after a six-seed census over all six modes (36 runs,
+38 362 steps) with no hit: a fresh check's false-positive rate is unknown until
+it has run a full census, and these four had none.  `C12` stays a warn — the
+same census observed only 11 `vp` changes, too thin a sample to promote.
 
 | id | rule | asserts |
 | --- | --- | --- |
@@ -413,11 +415,20 @@ move and still needs its entry.
 
 #### Promotion
 
-All of them ship as `warn` and run `cheap`.  `C06`–`C08`, `C10` and `C12` all
-lean on the shared explanation test, whose decision-change coverage was measured
-on one seed, so each stays `warn` until a full six-mode census over
-`IE-SIM-1..3` shows no false positive.  C08's and C12's `scores` clause are the
-closest to `error`: their probes found zero unattributable writes.
+`C06`, `C07`, `C08` and `C10` are `error`: a six-seed census over all six modes
+(36 runs, 38 362 steps) produced no hit for any of them, and their probes had
+already measured the write populations they cover (85 WTT moves, 106 control
+moves, 133 alliance moves, 1266 unit moves).  `C12` remains `warn`: the same
+census saw only 11 `vp` changes, and a check with that little coverage is not
+earned by a quiet run.  The shared explanation test is the same for all five;
+promotion is per check, on its own population.
+
+The wide census also surfaced two *pre-existing* `error` breaks outside this
+group's scope — A05 (RU holds 6 army counters against a pool of 5, IE-SIM-4
+navy and IE-SIM-5 war/amphibious) and E02 (an eliminated GE is the active power
+in `gwManeuver`, IE-SIM-4 war).  They are not baselined; the default
+`IE-SIM-1..3` CI run does not reach them.  They need a triage pass, not a
+severity change here.
 
 ## D group — protocol (implemented subset: determinism, validator agreement)
 
