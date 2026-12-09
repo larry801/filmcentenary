@@ -246,7 +246,7 @@ harness passed `before` into `checkAll` and no check read it, and the state
 hash existed only for the undo suite.  This round ships the checks that are
 provable without a per-rule delta table, and the terminal/protocol gates.
 
-- **`C` group (`testing/invariants/transition.ts`, `warn`).** Seven transition
+- **`C` group (`testing/invariants/transition.ts`, `warn`).** Eight transition
   checks, all no-ops when `before` is absent (so `checkAll(fresh)` and the card
   sweeps are unchanged) and all at the `cheap` level: **C01** a refused action
   leaves the state byte-identical (read only when the harness marks the action
@@ -262,7 +262,11 @@ provable without a per-rule delta table, and the terminal/protocol gates.
   excluded because `recomputeTracks` derives them, **C09** an action closes at
   most one decision (opening several is a normal card chain), and **C11** an
   unchanged state keeps its decision ids.  They ship as `warn` until a census
-  earns them `error`.
+  earns them `error`.  **C08** was added after that first round: an alliance
+  chit moves at most two boxes in one action, which is the printed 8.6 maximum
+  and also the exact distance of the outbreak's 25.2.2 placement, 29.3's
+  neutral entry and 30.1's elimination reset — so the bound survives every
+  legitimate multi-box write and needs no per-effect whitelist.
 - **`E` group (`error`).** **E01** a result names only player powers and has a
   non-empty reason; **E02** an eliminated power holds no deciding seat and, in a
   live match, is never the active power; **E03** every recorded winner has a

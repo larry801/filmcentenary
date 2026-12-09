@@ -213,6 +213,7 @@ baseline ratchet holds it) once a census shows it names only real breaks.
 | C03 | 12.0 / 14.3 | the CP wallet grows only in the same action as a logged grant, a card play, or a change in the open decision; a cross-phase comparison is skipped (a war/GW budget is a different wallet) |
 | C04 | 18.4 / 18.6 | a committed main-force army/ship that leaves the board during a battle appears in the battle's `casualties` (live) or `G.battleReport` (ended). An attached EC/EF destroyed with its army (18.6.2) is outside the check's scope by construction |
 | C05 | 7.x | stability, manpower, secondary manpower and industry move only in an action that adds a log entry or opens/closes/answers a decision. The key counts are excluded: `recomputeTracks` derives them from the board (A07 checks them) |
+| C08 | 8.0 / 8.2 / 8.6 | an alliance chit moves at most two boxes in one action (8.6's double shift is the printed maximum). The outbreak's 25.2.2 placement, 29.3's neutral entry and 30.1's elimination reset are all two-box placements and pass; the check does not judge whether the two boxes were walked legally |
 | C09 | pending | an action closes at most one decision. Opening several is normal (a card chain's stages); losing two means one was resolved or dropped without its owner's answer |
 | C11 | pending | a state that did not change keeps every decision id |
 
@@ -305,37 +306,39 @@ would report nothing over this seed, and the run is 106/106 attributable.
 in one action; report per space, or a legitimate cascade reads as two
 unexplained writes.
 
-#### C08 — alliance shift adjacency
+#### C08 — an alliance chit moves at most two boxes (implemented)
 
-**Reads** `G.powers[*].alliance`.  **Legal shifts** are one or two boxes along
-the five-box track: 8.2/8.3 move one, 8.6 moves two only when the resolution
-differential is ≥ 10 (`allianceStepsFor`).  A two-step shift may cross the
-centre (`taAligned → neutral → teAligned`); only a shift *toward neutrality*
-stops at the centre.  The cap (8.4) and the forced declaration exception belong
-to A12 and the shift helper, not here.
+**Reads** `G.powers[*].alliance`.  **The bound:** two boxes along the five-box
+track.  8.2/8.3 move one; 8.6 moves two only on a 10+ differential, so two is
+the largest move any printed rule makes in one action.
 
-**Not a hop limit: the outbreak's setup write.** 25.2.2 *places* chits
-(neither alliance had a player ⇒ two into committed boxes, one alliance empty ⇒
-a neutral into a committed box), and `formAlliances` writes them directly.  A
-`neutral → teCommitted` write is two boxes with no resolution behind it.  The
-check must therefore skip the whole `gwOutbreak`/`gwPlanning` transition, the
-way E05 owns the terminal state.
+**Why not "a two-box move needs a `steps: 2` entry".**  The design first
+proposed exactly that, and the code says it is a false-positive generator:
+`formAlliances` (25.2.2) puts two powers into opposing committed boxes,
+`joinNeutralAlliance` (29.3/23.x) sends a joining neutral straight to a
+committed box, and `removeGwSurrenderMarkers` (30.1) returns an eliminated
+power's chit to `neutral`.  Every one of those is a *placement* of exactly two
+boxes with no resolution behind it.  Requiring a `steps: 2` line would report
+every Great War outbreak and every neutral entry.  The shipped check therefore
+drops the entry requirement and keeps only the distance bound, which all three
+placements satisfy.
 
-**Check.** Outside the outbreak, `|index(after) − index(before)| ∈ {1, 2}`; a 2
-is reported unless the action logged an `allianceResolution` whose `steps === 2`
-or an `allianceShifted` whose `steps === 2`.  The silent half is unnecessary —
-every writer logs.
+**Check.** `|index(after) − index(before)| ≤ 2`, skipping the action that makes
+`G.gw.active` true (the outbreak's setup writes).  A refused action is C01's.
 
-**Evidence.** 133 changes across the six modes, 0 silent.  Keys:
-`allianceResolution` 450, `gwOutbreakDiscard` 66, `allianceShifted` 28,
-`warDeclared` 14.  A second probe over campaign + greatWar measured the step
-distance on 32 samples: all one box, none two.  So the `steps === 2` clause is
-unproven and keeps the check at `warn`.
+**Not asserted:** which two boxes were walked (8.1.3's committed barrier, 8.4's
+cap, a blocked step).  Those are the shift helper's and A12's jobs; a
+`neutral → teCommitted` placement and a legal `taAligned → neutral → teAligned`
+double shift are indistinguishable at the state level.
+
+**Evidence.** 133 changes across six modes, 0 silent; a campaign + greatWar
+probe measured 32 samples, all one box.  The bound of two is the printed
+maximum, not an observed one, so the check stays `warn`.  The first census with
+it registered (six modes, three seeds, 18 074 steps) produced no C08 violation.
 
 **Risk.** Two declared effect types, `allianceShift` and `shiftAllianceOf`,
 call `shiftAlliance` without logging, and no card in `cards.data.ts` uses
-either today.  A card that did use one would move a chit with no entry and no
-way to prove a two-step, so a live use has to log its `steps` first.
+either today.  They obey the two-box bound like every other writer.
 
 #### C10 — movement legality
 
@@ -549,10 +552,9 @@ exhaustion (27.6), the neutral impulses (27.4) and the rebellion record itself
 (21.0/21.1) are now implemented as `B23`–`B31`.
 
 **C — the remaining items.** `C06` (WTT delta by phase), `C07` (control change
-justified by entry, victory or event), `C08` (alliance shift adjacency), `C10`
-(movement legality) and `C12` (VP timing).  Their delta tables are designed and
-measured above; none is implemented yet.  The seven shipped checks are the ones
-provable without a table.
+justified by entry, victory or event), `C10` (movement legality) and `C12` (VP
+timing).  Their delta tables are designed and measured above; none is
+implemented yet.  `C08` shipped and is in the table above.
 
 **D — the remaining items.** Validator agreement for the card and phase gates is
 `D01`, and the remaining protocol properties are `D02`–`D04` or the harness

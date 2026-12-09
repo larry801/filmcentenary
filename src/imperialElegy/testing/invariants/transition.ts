@@ -312,6 +312,70 @@ export const C05: Invariant = {
 };
 
 // ---------------------------------------------------------------------------
+// C08 — an alliance chit moves at most two boxes per action
+// ---------------------------------------------------------------------------
+
+/**
+ * Rule 8.0: "Moving an alliance chit to an adjacent box on the Alliance Track
+ * is called a shift."  The printed sources are 8.2 (one box away from an
+ * attacker), 8.3 (both chits shifted one box apart) and 8.6 (one box, or two
+ * when the resolution differential is 10+).  Two is therefore the largest move
+ * the rules allow in a single action.
+ *
+ * Three engines also *place* a chit rather than shift it: 25.2.2 puts two
+ * powers into opposing committed boxes, 29.3/23.x send a joining neutral
+ * straight to a committed box, and 30.1 takes an eliminated power's chit off
+ * the track.  Every one of those moves exactly two boxes (`neutral` to a
+ * committed box, or a committed box back to `neutral`), so the two-box bound
+ * holds for placements too — which is why this check does not need a
+ * per-effect whitelist, and why it deliberately does *not* require a
+ * `steps: 2` entry for a two-box shift.
+ *
+ * What it cannot see: whether the two boxes were walked legally (8.4's cap,
+ * 8.1.3's committed barrier, a blocked step).  Those are the shift helper's
+ * and A12's jobs.
+ */
+const ALLIANCE_TRACK_ORDER = ["taCommitted", "taAligned", "neutral", "teAligned", "teCommitted"] as const;
+
+const allianceIndex = (box: string | undefined): number =>
+  ALLIANCE_TRACK_ORDER.indexOf(box as (typeof ALLIANCE_TRACK_ORDER)[number]);
+
+export const C08: Invariant = {
+  code: "C08",
+  rule: "8.0 / 8.2 / 8.6",
+  level: "cheap",
+  severity: "warn",
+  title: "an alliance chit moves at most two boxes in one action",
+  check: (G, ctx: CheckContext) => {
+    const before = ctx.before;
+    if (before === undefined) return [];
+    if (ctx.refused === true) return []; // C01 owns a refusal's writes
+    // 25.2.2 places chits as the Great War opens.  Those writes are setup, and
+    // the outbreak is where the largest legitimate re-arrangement happens.
+    if (G.gw?.active === true && before.gw?.active !== true) return [];
+    const bad = at(C08);
+    const out: Violation[] = [];
+    for (const power of POWERS) {
+      const from = before.powers[power]?.alliance;
+      const to = G.powers[power]?.alliance;
+      if (from === to || from === undefined || to === undefined) continue;
+      const was = allianceIndex(from);
+      const now = allianceIndex(to);
+      if (was < 0 || now < 0) continue;
+      const distance = Math.abs(now - was);
+      if (distance <= 2) continue;
+      out.push(bad(
+        `powers.${power}.alliance`,
+        {before: from, after: to},
+        "at most two boxes",
+        `${power} moved ${from} -> ${to} (${distance} boxes) in one action`,
+      ));
+    }
+    return out;
+  },
+};
+
+// ---------------------------------------------------------------------------
 // C09 — a decision's owner may need the pending stage, but the stack grows
 //        only by suspending an open decision
 // ---------------------------------------------------------------------------
@@ -643,5 +707,5 @@ export const E06: Invariant = {
   },
 };
 
-export const TRANSITION: readonly Invariant[] = [C01, C02, C03, C04, C05, C09, C11];
+export const TRANSITION: readonly Invariant[] = [C01, C02, C03, C04, C05, C08, C09, C11];
 export const TERMINAL: readonly Invariant[] = [E01, E02, E03, E04, E05, E06];
