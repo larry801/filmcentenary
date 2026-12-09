@@ -823,5 +823,116 @@ export const E06: Invariant = {
   },
 };
 
-export const TRANSITION: readonly Invariant[] = [C01, C02, C03, C04, C05, C06, C07, C08, C09, C11];
+// ---------------------------------------------------------------------------
+// C10 — a unit changes space only when something says why
+// ---------------------------------------------------------------------------
+
+/**
+ * 5.x / 12.3 / 12.15 / 15.2 / 27.x: a unit leaves a space or arrives in one
+ * from a redeployment, a naval move, a march or rail, a GW maneuver, a
+ * displacement, a demobilization or a battle result.  Every one logs, so a
+ * space change with no entry, no decision change and no end-phase step is a
+ * stray write.
+ *
+ * Not asserted: the distance, network or LoC.  12.15 moves an army an
+ * unlimited distance, 12.3 spends an NMP budget, 15.2's rail is
+ * industry-limited and 27.x's GW march is adjacent-only — each computes its
+ * own legal set, and the census found 33 legal non-adjacent land moves.  A03
+ * and A08 hold the placement shape.
+ *
+ * A reserve counter entering the board (`null -> space`) and a unit passing
+ * through `null` are included: the write is still a space change, and the
+ * action that does it logs (`deployedReserves`, `demobilizationFreeAction`).
+ */
+export const C10: Invariant = {
+  code: "C10",
+  rule: "5.x / 12.3 / 12.15 / 15.2 / 27.x",
+  level: "cheap",
+  severity: "warn",
+  title: "a unit changes space only alongside a log entry or a decision",
+  check: (G, ctx: CheckContext) => {
+    const before = ctx.before;
+    if (before === undefined) return [];
+    if (ctx.refused === true) return []; // C01 owns a refusal's writes
+    // A unit that did not exist before is a placement, not a move (a new
+    // counter from a card); only units present in both states are compared.
+    const bad = at(C10);
+    const out: Violation[] = [];
+    let explained: boolean | null = null;
+    for (const [id, unit] of Object.entries(G.units ?? {})) {
+      const prior = before.units?.[id];
+      if (prior === undefined) continue;
+      const was = prior.space ?? null;
+      const now = unit.space ?? null;
+      if (was === now) continue;
+      if (explained === null) explained = writeExplained(G, before);
+      if (explained) break;
+      out.push(bad(
+        `units.${id}.space`,
+        {before: was, after: now},
+        "unchanged, or changed with a log entry or a decision",
+        `${id} moved ${String(was)} -> ${String(now)} with no log entry and no decision change`,
+      ));
+    }
+    return out;
+  },
+};
+
+// ---------------------------------------------------------------------------
+// C12 — a victory point moves only when something says why
+// ---------------------------------------------------------------------------
+
+/**
+ * 2.2 / 25.5 / 33.5: a power's `vp` moves from an event's `vp` effect, A110's
+ * provisional −1 and its outbreak refund, 33.5's Second Rome +2, and 25.5's
+ * outbreak goal score — every one inside a resolution that logs or opens a
+ * decision.  `G.scores` is written only by `finishGame`/`finishScenario`/the
+ * GW end, each of which logs `gameOver` or `greatWarEnded` in the same action.
+ *
+ * Not asserted: the arithmetic of `scoreGame` (goal ranks, stability VP).  That
+ * is E06's fixture and the score panel's job.
+ */
+export const C12: Invariant = {
+  code: "C12",
+  rule: "2.2 / 25.5 / 33.5",
+  level: "cheap",
+  severity: "warn",
+  title: "a victory point and the score line move only alongside a log entry or a decision",
+  check: (G, ctx: CheckContext) => {
+    const before = ctx.before;
+    if (before === undefined) return [];
+    if (ctx.refused === true) return []; // C01 owns a refusal's writes
+    const bad = at(C12);
+    const out: Violation[] = [];
+    const scoresChanged = G.scores !== undefined && before.scores === undefined;
+    let explained: boolean | null = null;
+    const check = (): boolean => {
+      if (explained === null) explained = writeExplained(G, before);
+      return explained;
+    };
+    for (const power of POWERS) {
+      const was = before.powers[power]?.vp ?? 0;
+      const now = G.powers[power]?.vp ?? 0;
+      if (was === now) continue;
+      if (check()) break;
+      out.push(bad(
+        `powers.${power}.vp`,
+        {before: was, after: now},
+        "unchanged, or changed with a log entry or a decision",
+        `${power}.vp moved ${was} -> ${now} with no log entry and no decision change`,
+      ));
+    }
+    if (scoresChanged && !check()) {
+      out.push(bad(
+        "scores",
+        G.scores,
+        "written alongside a gameOver or greatWarEnded entry",
+        "the score line appeared with no log entry and no decision change",
+      ));
+    }
+    return out;
+  },
+};
+
+export const TRANSITION: readonly Invariant[] = [C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12];
 export const TERMINAL: readonly Invariant[] = [E01, E02, E03, E04, E05, E06];

@@ -217,6 +217,8 @@ baseline ratchet holds it) once a census shows it names only real breaks.
 | C07 | 4.7 / 12.11 / 12.12 / 13.x / 15.3 / 30.x | a space's control changes only with a log entry, a decision change or an end-phase step. Not asserted: that the new controller holds the space — treaty transfers, area bids and colonial transfers change hands with no unit present. A cascade reports one violation per space |
 | C08 | 8.0 / 8.2 / 8.6 | an alliance chit moves at most two boxes in one action (8.6's double shift is the printed maximum). The outbreak's 25.2.2 placement, 29.3's neutral entry and 30.1's elimination reset are all two-box placements and pass; the check does not judge whether the two boxes were walked legally |
 | C09 | pending | an action closes at most one decision. Opening several is normal (a card chain's stages); losing two means one was resolved or dropped without its owner's answer |
+| C10 | 5.x / 12.3 / 12.15 / 15.2 / 27.x | a unit present in both states changes space only with a log entry, a decision change or an end-phase step. Distance and network are not judged: 12.15 is unlimited, 12.3 is an NMP budget, 15.2's rail is industry-limited. A counter new to this state is a placement, not a move |
+| C12 | 2.2 / 25.5 / 33.5 | `powers[*].vp` moves only with a log entry, a decision change or an end-phase step, and `G.scores` only appears in an explained action. `scoreGame`'s arithmetic is E06's fixture |
 | C11 | pending | a state that did not change keeps every decision id |
 
 **Known limits of C.** C01 cannot see a refusal that returned normally and
@@ -349,7 +351,7 @@ it registered (six modes, three seeds, 18 074 steps) produced no C08 violation.
 call `shiftAlliance` without logging, and no card in `cards.data.ts` uses
 either today.  They obey the two-box bound like every other writer.
 
-#### C10 — movement legality
+#### C10 — a unit changes space only when something says why (implemented)
 
 **Reads** `G.units[*].space`.  **The only provable half is the silent half:** a
 unit that changes space with no new log entry, no decision change and no battle
@@ -370,19 +372,19 @@ shape.
 
 **Evidence.** Over all six modes at `IE-SIM-1`, 1266 space changes with 0
 silent.  A narrower probe (campaign + greatWar) isolated 265 of them and found
-the 2 silent ones are both rebel-army *placements*
-(`null → bosnia-herzegovina` inside a crisis `resolvePending`), not moves; a
-placement has `space === null` on one side and must be excluded.  Of the
-remaining 263, 33 were land moves to a non-adjacent space, every one carrying
-`demobilizationFreeAction` (12.15), `unitDisplaced` or `warVictory`, so
-"non-adjacent" is legal on its own and must not be asserted.
+the 2 silent ones are both rebel-army *placements* inside a crisis
+`resolvePending` — new counters, which the shipped check skips because the unit
+did not exist in the before state.  Of the remaining 263, 33 were land moves to
+a non-adjacent space, every one carrying `demobilizationFreeAction` (12.15),
+`unitDisplaced` or `warVictory`, so "non-adjacent" is legal on its own and must
+not be asserted.
 
 **Risk.** `cardsDrawn` appears 30 times among the entries of an action that also
 moved a unit.  The key list is "entries this action added", not a cause, so the
 check must accept *any* entry or a decision change, never a movement-specific
 key.
 
-#### C12 — VP timing
+#### C12 — victory points move only when something says why (implemented)
 
 **Reads** `G.powers[*].vp` and `G.scores`.  **Legal writes:** `vp += delta`
 inside a resolution (event `vp` effects, A110's provisional −1 and its outbreak
@@ -390,9 +392,9 @@ refund, 33.5 Second Rome's +2, 25.5's outbreak goal score), and `G.scores` only
 in `finishGame`/`finishScenario`.  **Not a scoring model:** `scoreGame`'s
 goal/rank/stability arithmetic is E06's fixture.
 
-**Check.** `powers[*].vp` may not move without a new log entry or a decision
-change.  `G.scores` may be written once, in the same action as a `gameOver` (or
-`greatWarEnded`) entry — a score line appearing mid-game is the break whose
+**Check (shipped).** `powers[*].vp` may not move without a new log entry, a
+decision change or an end-phase step.  `G.scores` may only appear in an action
+with an explanation — a score line written silently mid-game is the break whose
 final shape E05 already gates.
 
 **Evidence.** The first six-mode probe at `IE-SIM-1` saw no `vp` write at all —
@@ -404,16 +406,18 @@ silent.  Keys:
 4 `G.scores` writes, every one with `gameOver`.
 
 **Risk.** The outbreak scores every seat inside one action, so five or six
-seats' `vp` move together under one long entry list; judge each seat
-independently and never expect a per-seat key.
+seats' `vp` move together under one long entry list; the check reports each seat
+independently and never looks for a per-seat key.  A unit that *was* on the
+board and passes through `null` (a reserve returning to the box) is still a
+move and still needs its entry.
 
 #### Promotion
 
-All of them ship as `warn` and run `cheap`.  C08 and C12's `scores` clause are
-the closest to `error` — their probes found zero unattributable writes.  C06
-and C07 stay warns until a full six-mode census over `IE-SIM-1..3` shows no
-false positive, because each leans on the shared explanation test, whose
-decision-change coverage was measured on one seed.  C10 waits on the same.
+All of them ship as `warn` and run `cheap`.  `C06`–`C08`, `C10` and `C12` all
+lean on the shared explanation test, whose decision-change coverage was measured
+on one seed, so each stays `warn` until a full six-mode census over
+`IE-SIM-1..3` shows no false positive.  C08's and C12's `scores` clause are the
+closest to `error`: their probes found zero unattributable writes.
 
 ## D group — protocol (implemented subset: determinism, validator agreement)
 
@@ -560,9 +564,8 @@ lone state. The victory/treaty family (16.x), the GW combat cards (26.1),
 exhaustion (27.6), the neutral impulses (27.4) and the rebellion record itself
 (21.0/21.1) are now implemented as `B23`–`B31`.
 
-**C — the remaining items.** `C10` (movement legality) and `C12` (VP timing).
-Their delta tables are designed and measured above; neither is implemented yet.
-`C06`, `C07` and `C08` shipped and are in the table above.
+**C — the remaining items.** None.  `C06`–`C08`, `C10` and `C12` all shipped and
+are in the table above.
 
 **D — the remaining items.** Validator agreement for the card and phase gates is
 `D01`, and the remaining protocol properties are `D02`–`D04` or the harness

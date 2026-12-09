@@ -1072,6 +1072,143 @@ describe("C07 — control needs an explanation", () => {
   });
 });
 
+describe("C10 — a unit move needs an explanation", () => {
+  const placeArmy = (G: ImperialElegyState, id: string, space: string): void => {
+    G.units[id] = {id, kind: "army", owner: "OT", steps: 2, space, naval: false} as never;
+    G.spaces[space].units = [...(G.spaces[space].units ?? []), id];
+  };
+
+  test("a silent move is reported", () => {
+    const G = fresh();
+    placeArmy(G, "u36", "serbia");
+    const before = previous(G);
+    G.units.u36.space = "bosnia-herzegovina";
+    G.spaces.serbia.units = [];
+    G.spaces["bosnia-herzegovina"].units = ["u36"];
+    expect(transitionCodes(before, G)).toContain("C10");
+  });
+
+  test("a redeployment line explains an unlimited-distance move", () => {
+    const G = fresh();
+    placeArmy(G, "u36", "serbia");
+    const before = previous(G);
+    G.units.u36.space = "brittany";
+    G.spaces.serbia.units = [];
+    G.spaces.brittany.units = ["u36"];
+    G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, key: "demobilizationFreeAction", args: {}});
+    expect(transitionCodes(before, G)).not.toContain("C10");
+  });
+
+  test("a decision change explains the move", () => {
+    const G = fresh();
+    placeArmy(G, "u36", "serbia");
+    const before = previous(G);
+    G.units.u36.space = "bosnia-herzegovina";
+    G.spaces.serbia.units = [];
+    G.spaces["bosnia-herzegovina"].units = ["u36"];
+    G.pending = {id: "d1", kind: "confirm", power: "GE", prompt: "p", options: [], createdAt: 1} as never;
+    expect(transitionCodes(before, G)).not.toContain("C10");
+  });
+
+  test("a newly placed counter is not a move", () => {
+    const G = fresh();
+    const before = previous(G);
+    placeArmy(G, "u99", "berlin");
+    expect(transitionCodes(before, G)).not.toContain("C10");
+  });
+
+  test("a reserve entering the board is still a move", () => {
+    const G = fresh();
+    G.units.u98 = {id: "u98", kind: "reserveArmy", owner: "GE", steps: 1, space: null} as never;
+    const before = previous(G);
+    G.units.u98.space = "berlin";
+    expect(transitionCodes(before, G)).toContain("C10");
+  });
+
+  test("several silent moves report one violation each", () => {
+    const G = fresh();
+    placeArmy(G, "u36", "serbia");
+    placeArmy(G, "u37", "serbia");
+    const before = previous(G);
+    G.units.u36.space = "bosnia-herzegovina";
+    G.units.u37.space = "bosnia-herzegovina";
+    G.spaces.serbia.units = [];
+    G.spaces["bosnia-herzegovina"].units = ["u36", "u37"];
+    const reported = checkAll(G, {level: "cheap", before}).filter((violation) => violation.code === "C10");
+    expect(reported).toHaveLength(2);
+  });
+
+  test("a refused action is C01's", () => {
+    const G = fresh();
+    placeArmy(G, "u36", "serbia");
+    const before = previous(G);
+    G.units.u36.space = "bosnia-herzegovina";
+    expect(transitionCodes(before, G, true)).not.toContain("C10");
+  });
+});
+
+describe("C12 — victory points need an explanation", () => {
+  test("a silent vp write is reported", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.powers.GE.vp += 2;
+    expect(transitionCodes(before, G)).toContain("C12");
+  });
+
+  test("an outbreak scoring entry explains it", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.powers.GE.vp += 3;
+    G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, key: "gwOutbreakDiscard", args: {}});
+    expect(transitionCodes(before, G)).not.toContain("C12");
+  });
+
+  test("a decrease inside a decision is explained", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.powers.GE.vp -= 1;
+    G.pending = {id: "d1", kind: "confirm", power: "GE", prompt: "p", options: [], createdAt: 1} as never;
+    expect(transitionCodes(before, G)).not.toContain("C12");
+  });
+
+  test("a score line appearing with gameOver is fine", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.scores = {GE: 3, UK: 4, FR: 5, AU: 2, RU: 1, OT: 0} as never;
+    G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, key: "gameOver", args: {}});
+    expect(transitionCodes(before, G)).not.toContain("C12");
+  });
+
+  test("a score line appearing with no entry is reported", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.scores = {GE: 3, UK: 4, FR: 5, AU: 2, RU: 1, OT: 0} as never;
+    const reported = checkAll(G, {level: "cheap", before}).filter((violation) => violation.code === "C12");
+    expect(reported).toHaveLength(1);
+    expect(reported[0].path).toBe("scores");
+  });
+
+  test("six seats scored at once report one violation each", () => {
+    const G = fresh();
+    const before = previous(G);
+    for (const power of Object.keys(G.powers) as never[]) G.powers[power].vp += 5;
+    const reported = checkAll(G, {level: "cheap", before}).filter((violation) => violation.code === "C12");
+    expect(reported).toHaveLength(6);
+  });
+
+  test("an unchanged vp reports nothing", () => {
+    const G = fresh();
+    expect(transitionCodes(previous(G), G)).not.toContain("C12");
+  });
+
+  test("a refused action is C01's, not C12's", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.powers.GE.vp += 2;
+    expect(transitionCodes(before, G, true)).not.toContain("C12");
+  });
+});
+
 describe("C08 — an alliance chit moves at most two boxes", () => {
   test("a one-box 8.2 declaration shift is legal", () => {
     const G = fresh();
