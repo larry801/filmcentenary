@@ -442,7 +442,9 @@ provable without a per-rule delta table, and the terminal/protocol gates.
   11 `vp` changes.
 - **`E` group (`error`).** **E01** a result names only player powers and has a
   non-empty reason; **E02** an eliminated power holds no deciding seat and, in a
-  live match, is never the active power; **E03** every recorded winner has a
+  live match, is never the active power — except the 30.0/30.1 window where a
+  seat killed mid-impulse keeps `activePower` to wind its GW slot down with a
+  pass; **E03** every recorded winner has a
   recorded score (the tutorial's no-winner result is exempt; the winner is not
   compared to the top score because 2.2.2's GW bonus and the alternate GW pages
   both allow a winner below a neutral).  `error` from the start, so no baseline
