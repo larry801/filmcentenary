@@ -106,4 +106,67 @@ describe("H-FR-5 The City of Light", () => {
     expect(G.cpRemaining).toBe(3);
     expect(G.powers.FR.cityOfLight).toBe(3);
   });
+
+  // The roll is also a public report now, so every seat can raise the same
+  // result dialog.  These pin the record the dialog reads, including the
+  // comparison the log line already stated ("T3: 6 -3 = 3 ≤ 3, gained").
+  test("the roll leaves a public report a result dialog can read", () => {
+    const G = begin(3);
+    playCard(G, makeCtx([6], seat("FR"), 3), "IE-H-FR-5", "event");
+    expect(resolvePending(G, makeCtx([6], seat("FR"), 3), "x3")).toBeUndefined();
+    expect(G.cityOfLightReport).toMatchObject({
+      power: "FR",
+      roll: 6,
+      drm: 3,
+      total: 3,
+      turn: 3,
+      gained: true,
+      pointsBefore: 2,
+      points: 3,
+    });
+    expect(G.cityOfLightReport?.id).toMatch(/^city-of-light-3-\d+$/);
+  });
+
+  test("a miss leaves a report with the unchanged count", () => {
+    const G = begin(2);
+    playCard(G, makeCtx([5], seat("FR"), 2), "IE-H-FR-5", "event");
+    expect(resolvePending(G, makeCtx([5], seat("FR"), 2), "x0")).toBeUndefined();
+    expect(G.cityOfLightReport).toMatchObject({
+      roll: 5,
+      drm: 0,
+      total: 5,
+      turn: 2,
+      gained: false,
+      pointsBefore: 2,
+      points: 2,
+    });
+  });
+
+  test("a capping roll reports that no point was added", () => {
+    const G = begin(6);
+    G.powers.FR.cityOfLight = 6;
+    playCard(G, makeCtx([1], seat("FR"), 6), "IE-H-FR-5", "event");
+    expect(resolvePending(G, makeCtx([1], seat("FR"), 6), "x0")).toBeUndefined();
+    expect(G.cityOfLightReport).toMatchObject({
+      total: 1,
+      gained: true,
+      pointsBefore: 6,
+      points: 6,
+    });
+  });
+
+  test("the report id is keyed to the log sequence, so a later roll differs", () => {
+    const first = begin(3);
+    playCard(first, makeCtx([2], seat("FR"), 3), "IE-H-FR-5", "event");
+    expect(resolvePending(first, makeCtx([2], seat("FR"), 3), "x0")).toBeUndefined();
+    const firstId = first.cityOfLightReport?.id;
+
+    // The same turn and die, but one extra log line first: the roll's id is
+    // built from `G.nextLogId`, so a second roll cannot collide with the first.
+    const second = begin(3);
+    second.log.push({id: second.nextLogId++, turn: 3, phase: "action", key: "cardPlayed", args: {}});
+    playCard(second, makeCtx([2], seat("FR"), 3), "IE-H-FR-5", "event");
+    expect(resolvePending(second, makeCtx([2], seat("FR"), 3), "x0")).toBeUndefined();
+    expect(second.cityOfLightReport?.id).not.toBe(firstId);
+  });
 });

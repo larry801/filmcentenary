@@ -702,6 +702,21 @@ you may forgo X CP to apply a -X DRM to the die roll.**”*
 掷骰、点数上限 6、放弃决策走默认首项）；`components/logText.test.ts` 增加
 `cityOfLightRoll` 的双语样例。
 
+**掷骰结果弹窗。** 判定规则未变（`total ≤ G.turn` 才 +1，点数上限 6），但结果
+原先只写进日志，桌上容易漏看。现在 `rollCityOfLight` 同时写一份公开状态
+`G.cityOfLightReport`（`{id, power, roll, drm, total, turn, gained, pointsBefore,
+points}`，id 取 `log` 自增前的 `nextLogId`，同回合两次掷骰不撞），由
+`components/CityOfLightResultModal.tsx` 以可关闭的 `Modal` 呈现：原始骰、放弃的
+CP、修正后点数、回合与“`3 ≤ T3`：得分”的逐字比较，以及 `X / 6` 点数。它和战斗
+结果一样对**所有座位**弹出（`redactForView` 深拷贝 `G`，无需改隐私代码），在
+决策、活战斗、战斗结果或终局计分面前会让位。点数已到 6 时据
+`gained && points === pointsBefore` 显示“已达上限：未增加点数”。
+
+回归：`cityOfLightReport.test.ts`（记录字段、FR/GE 视图都保留、未中、达上限）、
+`components/cityOfLightResultModal.test.tsx`（可关闭、test id、中/未中/上限文案）、
+`frCityOfLightDrm.test.ts` 增加报告字段与 id 用例、`components/board.test.tsx` 增加
+“the City of Light result dialog”用例（所有座位弹出、决策/战斗/战斗报告时让位）。
+
 ### 3.17 2026 年 3 月勘误：A023/A024 与 A096 / the March 2026 card errata
 
 `IE_ERRATA_-_Mar_20_2026.pdf` 对两张牌面文本有改动，实现随之调整：

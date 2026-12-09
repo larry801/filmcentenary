@@ -1263,3 +1263,91 @@ describe("the public battle result dialog", () => {
     expect(html(G, "0")).not.toContain('data-testid="ie-battle-result-modal"');
   });
 });
+
+describe("the City of Light result dialog", () => {
+  const withReport = (): ImperialElegyState => {
+    const G = freshGame();
+    G.battle = null;
+    G.cityOfLightReport = {
+      id: "city-of-light-3-9",
+      power: "FR",
+      roll: 6,
+      drm: 3,
+      total: 3,
+      turn: 3,
+      gained: true,
+      pointsBefore: 2,
+      points: 3,
+    };
+    return G;
+  };
+
+  test("opens for the French seat and for the others alike", () => {
+    const G = withReport();
+    for (const playerID of ["0", "1", "2"]) {
+      expect(html(G, playerID)).toContain('data-testid="ie-city-of-light-modal"');
+    }
+  });
+
+  test("waits while this seat owes a decision", () => {
+    const G = withReport();
+    // The viewer of playerID "0" is GE, so the decision must be GE's for the
+    // modal gate to see it as this seat's blocker.
+    G.pending = {
+      id: "d-1",
+      createdAt: 1,
+      kind: "confirm",
+      power: "GE",
+      prompt: "Confirm?",
+      options: [{id: "yes", label: "Yes"}],
+    } as never;
+    expect(html(G, "0")).not.toContain('data-testid="ie-city-of-light-modal"');
+  });
+
+  test("yields to a live battle and to the battle report", () => {
+    const battle = withReport();
+    battle.battle = {
+      kind: "land",
+      attacker: "GE",
+      defender: "FR",
+      from: "berlin",
+      to: "saxony",
+      mainAttack: [],
+      mainDefense: [],
+      supportAttack: [],
+      supportDefense: [],
+      stage: "roll",
+      supportSide: "attacker",
+      attackerDrm: 0,
+      defenderDrm: 0,
+      attackerLosses: 0,
+      defenderLosses: 0,
+      decisive: false,
+      notes: [],
+    } as never;
+    expect(html(battle, "0")).not.toContain('data-testid="ie-city-of-light-modal"');
+
+    const report = withReport();
+    report.battleReport = {
+      id: "battle-1-7-land-saxony",
+      kind: "land",
+      from: "berlin",
+      to: "saxony",
+      attacker: "GE",
+      defender: "FR",
+      winner: "attacker",
+      decisive: false,
+      attackerDrm: 0,
+      defenderDrm: 0,
+      attackerLosses: 1,
+      defenderLosses: 1,
+      attackerUnits: [],
+      defenderUnits: [],
+      mines: 0,
+      trench: false,
+      noRetreat: false,
+      turn: 1,
+    } as never;
+    expect(html(report, "0")).not.toContain('data-testid="ie-city-of-light-modal"');
+  });
+});

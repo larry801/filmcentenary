@@ -55,6 +55,7 @@ import {MpitPanel} from "./MpitPanel";
 import {CardChoiceModal} from "./CardChoiceModal";
 import {DecisionModal} from "./DecisionModal";
 import {BattleResultModal} from "./BattleResultModal";
+import {CityOfLightResultModal} from "./CityOfLightResultModal";
 import {Toast} from "./Toast";
 import {readShowUnavailable, writeShowUnavailable} from "./preferences";
 import {MobileDock, type MobileDockTab} from "./MobileDock";
@@ -697,6 +698,24 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     !choiceModalOpen;
 
   /**
+   * H-FR-5 The City of Light's roll, reported like the battle result: the
+   * report is public state, every seat raises it, and each seat dismisses its
+   * own copy by id.  It waits behind the same blockers as the battle report
+   * and behind the battle report itself, so two dismissible dialogs never
+   * fight for the keyboard; a final score is not covered by a late roll.
+   */
+  const cityOfLightReport = G.cityOfLightReport ?? null;
+  const [dismissedCityOfLightReport, setDismissedCityOfLightReport] = React.useState<string | null>(null);
+  const cityOfLightReportOpen = cityOfLightReport !== null &&
+    cityOfLightReport.id !== dismissedCityOfLightReport &&
+    isCurrentSeat &&
+    G.battle === null &&
+    G.result === null &&
+    !decisionModalOpen &&
+    !choiceModalOpen &&
+    !battleReportOpen;
+
+  /**
    * The optional prep discard is a real choice but a skippable one, so it stays
    * one line at the top of the Actions page instead of becoming a dialog.
    * `HandChoices` renders the required choice too; while a decision already owns
@@ -1334,6 +1353,17 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         auFormed={auFormedForState(G)}
         onClose={() => {
           if (battleReport !== null) setDismissedBattleReport(battleReport.id);
+        }}
+      />
+
+      {/* H-FR-5 The City of Light's public roll report, raised the same way. */}
+      <CityOfLightResultModal
+        report={cityOfLightReport}
+        open={cityOfLightReportOpen}
+        locale={locale}
+        t={t}
+        onClose={() => {
+          if (cityOfLightReport !== null) setDismissedCityOfLightReport(cityOfLightReport.id);
         }}
       />
 
