@@ -3,6 +3,8 @@ import {CARD_BY_ID} from "../engine/deck";
 import {POWER_DEFS} from "../constant/powers";
 import {SPACES, spaceLabel} from "../constant/spaces";
 import {MINOR_POWER_HOMES} from "../constant/setup";
+import {SCENARIOS} from "../constant/scenarios";
+import {CARDS} from "../constant/cards.data";
 import {ieStringsFor} from "./i18n";
 import {cardDisplayName} from "./cardDisplay";
 import type {PlayBlockReason} from "../engine/playability";
@@ -182,6 +184,10 @@ const UNIT_KINDS: Record<string, {en: string; zh: string}> = {
   usArmy: {en: "US army", zh: "美军"},
   squadron: {en: "squadron", zh: "分舰队"},
   dreadnought: {en: "dreadnought", zh: "无畏舰"},
+  // A displacement entry may carry only the domain (`"land" | "naval"`) when
+  // the emitting path has no unit at hand; it must never print the raw code.
+  land: {en: "land unit", zh: "陆军单位"},
+  naval: {en: "naval unit", zh: "海军单位"},
 };
 
 const unitKind = (value: unknown, locale: LogLocale): string => {
@@ -281,6 +287,14 @@ const reasonLabel = (value: unknown, locale: LogLocale): string => {
   return reason === "" ? text(locale, "game end", "游戏结束") : reason;
 };
 
+/** Minors with no `MINOR_POWER_HOMES` row (no namesake space of their own). */
+const EXTRA_MINOR_LABELS: Record<string, {en: string; zh: string}> = {
+  Italy: {en: "Italy", zh: "意大利"},
+  Poland: {en: "Poland", zh: "波兰"},
+  "United States": {en: "United States", zh: "美国"},
+  Japan: {en: "Japan", zh: "日本"},
+};
+
 const minorLabel = (value: unknown, locale: LogLocale): string => {
   const minor = str(value);
   if (minor === "") return text(locale, "a minor power", "一个中立方");
@@ -288,7 +302,62 @@ const minorLabel = (value: unknown, locale: LogLocale): string => {
   if (minor === "German minors") return text(locale, "the German minors", "德意志诸小国");
   const home = MINOR_POWER_HOMES[minor];
   if (home !== undefined && SPACES[home] !== undefined) return spaceLabel(home, locale);
+  const extra = EXTRA_MINOR_LABELS[minor];
+  if (extra !== undefined) return locale === "zh_CN" ? extra.zh : extra.en;
   return minor;
+};
+
+/**
+ * A war participant: a player power's name, else a non-player power's.
+ *
+ * Several 32.4 / 30.2 lines name a non-player belligerent ("Belgium",
+ * "Poland"); `powerLabel` has no entry for those and used to print the raw
+ * English name.
+ */
+const nonPlayerLabel = (value: unknown, locale: LogLocale): string => {
+  const id = str(value);
+  if (id === "") return powerLabel(id, locale);
+  if ((POWER_DEFS as Record<string, unknown>)[id] !== undefined) return powerLabel(id, locale);
+  return minorLabel(id, locale);
+};
+
+/** 34.1/34.4.5 bot difficulty; the engine stores the lowercase level. */
+const DIFFICULTY_LABELS: Record<string, {en: string; zh: string}> = {
+  easy: {en: "easy", zh: "简单"},
+  normal: {en: "normal", zh: "普通"},
+  hard: {en: "hard", zh: "困难"},
+};
+
+const difficultyLabel = (value: unknown, locale: LogLocale): string => {
+  const key = str(value).toLowerCase();
+  const entry = DIFFICULTY_LABELS[key];
+  if (entry === undefined) return str(value);
+  return locale === "zh_CN" ? entry.zh : entry.en;
+};
+
+/** 19.x naval-path refusals: the engine stores these as reason codes. */
+const NAVAL_REASON_LABELS: Record<string, {en: string; zh: string}> = {
+  ok: {en: "the route is legal", zh: "路线合法"},
+  unknownSpace: {en: "unknown space", zh: "未知空间"},
+  notNavalSpace: {en: "that is not a naval space", zh: "该处不是海域"},
+  enemyBox: {en: "the route crosses an enemy-controlled box", zh: "路线经过敌方控制的海域"},
+  enemyPort: {en: "the route enters an enemy port", zh: "路线进入敌方港口"},
+  usSouth: {en: "the route crosses the closed Southern waters", zh: "路线经过封闭的南方海域"},
+  suezClosed: {en: "the Suez Canal is closed", zh: "苏伊士运河已关闭"},
+  suezBlocked: {en: "the Suez Canal is blockaded", zh: "苏伊士运河被封锁"},
+  dardanellesDenied: {en: "the Dardanelles passage was refused", zh: "达达尼尔海峡通行被拒"},
+  dardanellesPermission: {en: "the Dardanelles passage needs permission", zh: "达达尼尔海峡需要通行许可"},
+  denmarkDenied: {en: "the Danish straits passage was refused", zh: "丹麦海峡通行被拒"},
+  denmarkPermission: {en: "the Danish straits passage needs permission", zh: "丹麦海峡需要通行许可"},
+  disconnected: {en: "there is no connected route", zh: "没有连通的海路"},
+  route: {en: "the route is not connected", zh: "路线不连通"},
+};
+
+const navalReasonLabel = (value: unknown, locale: LogLocale): string => {
+  const key = str(value);
+  const entry = NAVAL_REASON_LABELS[key];
+  if (entry === undefined) return text(locale, "an illegal route", "路线不合法");
+  return locale === "zh_CN" ? entry.zh : entry.en;
 };
 
 const VICTORY_KIND_LABELS: Record<string, {en: string; zh: string}> = {
@@ -655,18 +724,18 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   rightsGranted: (entry, locale) => {
-    const nationality = str(entry.args?.nationality) ?? "";
+    const nationality = nationalityLabel(str(entry.args?.nationality), locale);
     return withActor(entry, locale, `granted rights to ${nationality}.`, `给予${nationality}权利。`);
   },
 
   citizenshipGranted: (entry, locale) => {
-    const nationality = str(entry.args?.nationality) ?? "";
+    const nationality = nationalityLabel(str(entry.args?.nationality), locale);
     const roll = num(entry.args?.roll);
     return withActor(entry, locale, `granted ${nationality} full citizenship (rolled ${roll}).`, `授予${nationality}完整公民权（掷出 ${roll}）。`);
   },
 
   citizenshipFailed: (entry, locale) => {
-    const nationality = str(entry.args?.nationality) ?? "";
+    const nationality = nationalityLabel(str(entry.args?.nationality), locale);
     const roll = num(entry.args?.roll);
     return withActor(entry, locale, `failed to grant ${nationality} citizenship (rolled ${roll}).`, `未能授予${nationality}完整公民权（掷出 ${roll}）。`);
   },
@@ -695,7 +764,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   polishRevoltRebels: (entry, locale) => {
-    const spaces = str(entry.args?.spaces);
+    const spaces = spaceList(entry.args?.spaces, locale);
     return withActor(
       entry,
       locale,
@@ -837,7 +906,7 @@ const FORMATTERS: Record<string, Formatter> = {
 
   woiIndependence: (entry, locale) => {
     const space = spaceName(entry.args?.space, locale);
-    const minor = powerLabel(entry.args?.minor, locale);
+    const minor = minorLabel(entry.args?.minor, locale);
     const stability = num(entry.args?.stability);
     return withActor(
       entry,
@@ -898,7 +967,7 @@ const FORMATTERS: Record<string, Formatter> = {
 
   gwBonusVps: (entry, locale) => {
     const bonus = Number(entry.args?.bonus);
-    const powers = str(entry.args?.powers);
+    const powers = powerList(entry.args?.powers, locale);
     const sentence = locale === "zh_CN"
       ? `大战在第 ${entry.args?.turn} 回合结束：${powers} 因胜利方加成获得 ${bonus} VP（2.2.2）。`
       : `the GW ended on turn ${entry.args?.turn}: ${powers} score the winning-alliance bonus of ${bonus} VP (2.2.2).`;
@@ -927,17 +996,18 @@ const FORMATTERS: Record<string, Formatter> = {
 
   extremeMilitarismRefund: (entry, locale) => {
     const count = num(entry.args?.count);
-    const times = count === 1 ? "one play" : `${count} plays`;
+    const timesEn = count === 1 ? "one play" : `${count} plays`;
+    const timesZh = `${count} 次`;
     return withActor(
       entry,
       locale,
-      `regains ${count} VP: the Great War has broken out, so Extreme Militarism's ${times} no longer cost anything (A110).`,
-      `大战已爆发，收回 ${count} VP：极端军国主义的 ${times} 不再有代价（A110）。`,
+      `regains ${count} VP: the Great War has broken out, so Extreme Militarism's ${timesEn} no longer cost anything (A110).`,
+      `大战已爆发，收回 ${count} VP：极端军国主义的 ${timesZh}不再有代价（A110）。`,
     );
   },
 
   nonPlayerBuild: (entry, locale) => {
-    const minor = powerLabel(entry.args?.minor, locale);
+    const minor = minorLabel(entry.args?.minor, locale);
     const space = spaceName(entry.args?.space, locale);
     const kind = unitKind(entry.args?.kind, locale);
     if (bool(entry.args?.promoted)) {
@@ -961,7 +1031,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   nonPlayerCounterExhausted: (entry, locale) => {
-    const owner = powerLabel(entry.args?.owner, locale);
+    const owner = nonPlayerLabel(entry.args?.owner, locale);
     const kind = unitKind(entry.args?.kind, locale);
     const space = spaceName(entry.args?.space, locale);
     const place = str(entry.args?.space) === "" ? "" : ` in ${space}`;
@@ -1064,7 +1134,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   italyPetition: (entry, locale) => {
-    const minor = str(entry.args?.minor);
+    const minor = minorLabel(entry.args?.minor, locale);
     const removed = num(entry.args?.removed);
     return withActor(
       entry,
@@ -1085,7 +1155,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   italyUnificationMpit: (entry, locale) => {
-    const track = str(entry.args?.track);
+    const track = trackLabel(entry.args?.track, locale);
     const remaining = num(entry.args?.remaining);
     return withActor(
       entry,
@@ -1103,7 +1173,7 @@ const FORMATTERS: Record<string, Formatter> = {
     ),
 
   italyNationalistWave: (entry, locale) => {
-    const minor = str(entry.args?.minor);
+    const minor = minorLabel(entry.args?.minor, locale);
     const keys = String(entry.args?.keys ?? "").split(",").filter(Boolean).map((id) => spaceName(id, locale)).join(", ");
     return withActor(
       entry,
@@ -1204,7 +1274,7 @@ const FORMATTERS: Record<string, Formatter> = {
     const from = spaceName(entry.args?.from, locale);
     const to = spaceName(entry.args?.to, locale);
     const count = Number(entry.args?.count ?? 0);
-    const allies = str(entry.args?.allies);
+    const allies = powerList(entry.args?.allies, locale);
     return withActor(
       entry,
       locale,
@@ -1217,8 +1287,8 @@ const FORMATTERS: Record<string, Formatter> = {
     withActor(
       entry,
       locale,
-      `could not conduct the joint naval operation (${str(entry.args?.reason) || "illegal route"}).`,
-      `无法进行联合海上行动（${str(entry.args?.reason) || "路线不合法"}）。`,
+      `could not conduct the joint naval operation (${navalReasonLabel(entry.args?.reason, locale)}).`,
+      `无法进行联合海上行动（${navalReasonLabel(entry.args?.reason, locale)}）。`,
     ),
 
   warPeaceProposed: (entry, locale) => {
@@ -1353,7 +1423,7 @@ const FORMATTERS: Record<string, Formatter> = {
 
   gwOrderChosen: (entry, locale) => {
     const side = str(entry.args?.side) === "te" ? "Triple Entente" : "Triple Alliance";
-    const order = str(entry.args?.order).split(",").filter(Boolean).join(" → ");
+    const order = powerList(entry.args?.order, locale);
     return withActor(
       entry,
       locale,
@@ -1480,7 +1550,7 @@ const FORMATTERS: Record<string, Formatter> = {
   // member inherited are disbanded (5.7 displacement, or elimination when the
   // minor has no friendly space with a LoC).
   minorUnitsDisbanded: (entry, locale) => {
-    const minor = str(entry.args?.minor);
+    const minor = minorLabel(entry.args?.minor, locale);
     const displaced = num(entry.args?.displaced);
     const eliminated = num(entry.args?.eliminated);
     return withActor(
@@ -1580,7 +1650,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   germanConfederation: (entry, locale) => {
-    const minor = str(entry.args?.minor);
+    const minor = minorLabel(entry.args?.minor, locale);
     const space = spaceName(entry.args?.space, locale);
     return withActor(
       entry,
@@ -1738,7 +1808,7 @@ const FORMATTERS: Record<string, Formatter> = {
 
   // 12.2 / 12.4 (errata) + 12.8: a player builds a unit for an allied minor.
   minorBuilt: (entry, locale) => {
-    const minor = str(entry.args?.minor);
+    const minor = minorLabel(entry.args?.minor, locale);
     const space = spaceName(entry.args?.space, locale);
     const kind = unitKind(entry.args?.kind, locale);
     const steps = num(entry.args?.steps) || 1;
@@ -1755,7 +1825,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   minorBuildRejected: (entry, locale) => {
-    const minor = str(entry.args?.minor);
+    const minor = minorLabel(entry.args?.minor, locale);
     const reasons = reasonList(entry.args?.reasons, locale);
     return withActor(
       entry,
@@ -1887,9 +1957,11 @@ const FORMATTERS: Record<string, Formatter> = {
 
   passRefused: (entry, locale) => {
     const reason = str(entry.args?.reason);
-    const phase = str(entry.args?.phase);
+    const phaseCode = str(entry.args?.phase);
+    const phases = ieStringsFor(locale).phases as Record<string, string>;
+    const phaseName = phases[phaseCode] ?? phaseCode;
     const reasonText = reason === "wrong-phase"
-      ? (locale === "zh_CN" ? `当前为${phase}阶段` : `this is the ${phase} phase`)
+      ? (locale === "zh_CN" ? `当前为${phaseName}阶段` : `this is the ${phaseName} phase`)
       : (locale === "zh_CN" ? "当前不可停牌" : "a pass is not legal now");
     return withActor(
       entry,
@@ -2125,7 +2197,7 @@ const FORMATTERS: Record<string, Formatter> = {
       );
     }
     if (kind === "minorArmy") {
-      const minor = str(entry.args?.minor);
+      const minor = minorLabel(entry.args?.minor, locale);
       return withActor(
         entry,
         locale,
@@ -3148,7 +3220,7 @@ const FORMATTERS: Record<string, Formatter> = {
 
   auIncorporated: (entry, locale) => {
     const space = spaceName(entry.args?.space, locale);
-    const minor = str(entry.args?.minor);
+    const minor = minorLabel(entry.args?.minor, locale);
     return withActor(entry, locale, `incorporated ${minor} at ${space}.`, `吞并了${space}的${minor}。`);
   },
 
@@ -3267,7 +3339,7 @@ const FORMATTERS: Record<string, Formatter> = {
   // ------------------------------------------------------------------ rule 14.0 consent
   // Rule 14.2.1 / the UK home card.
   balanceOfPower: (entry, locale) => {
-    const defender = powerLabel(entry.args?.defender, locale);
+    const defender = nonPlayerLabel(entry.args?.defender, locale);
     const navalBase = str(entry.args?.navalBase);
     switch (str(entry.args?.result)) {
       case "accepted":
@@ -3401,7 +3473,12 @@ const FORMATTERS: Record<string, Formatter> = {
   unitDisplaced: (entry, locale) => {
     const from = spaceName(entry.args?.from, locale);
     const to = spaceName(entry.args?.to, locale);
-    const kind = unitKind(entry.args?.kind, locale);
+    // Prefer the displaced counter's own kind (army / elite corps / …): two
+    // units leaving the same space otherwise read as the same sentence.  The
+    // domain-only fallback still names the arm instead of the raw code.
+    const kind = entry.args?.unitKind !== undefined
+      ? unitKind(entry.args?.unitKind, locale)
+      : unitKind(entry.args?.kind, locale);
     const owner = str(entry.args?.owner);
     const ownerLabel = entry.power ? powerLabel(entry.power, locale) : minorLabel(owner, locale);
     if (bool(entry.args?.eliminated)) {
@@ -3486,26 +3563,27 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   scenarioCardMissing: (entry, locale) => {
+    // The scenario data names the card by its printed English title.
     const title = str(entry.args?.card);
+    const zh = CARDS.actions.find((card) => card.title === title)?.titleZh ?? title;
+    const shown = locale === "zh_CN" ? zh : title;
     return text(
       locale,
-      `Scenario setup names the removed card "${title}", which is not in the card data.`,
-      `剧本设定要求移除的卡“${title}”不在卡牌数据中。`,
+      `Scenario setup names the removed card "${shown}", which is not in the card data.`,
+      `剧本设定要求移除的卡“${shown}”不在卡牌数据中。`,
     );
   },
 
   scenarioStarted: (entry, locale) => {
-    const name = str(entry.args?.name);
+    // The stored name is the English print; a Chinese log names the scenario
+    // from its own data so no English leaks into the line.
+    const id = str(entry.args?.scenario);
+    const def = (SCENARIOS as Record<string, {name: string; nameZh: string} | undefined>)[id];
+    const name = locale === "zh_CN" ? def?.nameZh ?? str(entry.args?.name) : def?.name ?? str(entry.args?.name);
     const first = num(entry.args?.firstTurn);
     const last = num(entry.args?.lastTurn);
-    if (first === last) {
-      return text(locale, `Scenario ${name}: turn ${first}.`, `剧本 ${name}：第 ${first} 回合。`);
-    }
-    return text(
-      locale,
-      `Scenario ${name}: turns ${first}-${last}.`,
-      `剧本 ${name}：第 ${first}-${last} 回合。`,
-    );
+    const span = first === last ? `${first}` : `${first}-${last}`;
+    return locale === "zh_CN" ? `${name}：第 ${span} 回合。` : `${name}: ${first === last ? "turn" : "turns"} ${span}.`;
   },
 
   goalDeckAdded: (entry, locale) => {
@@ -3516,6 +3594,16 @@ const FORMATTERS: Record<string, Formatter> = {
   goalRemoved: (entry, locale) => {
     const goal = str(entry.args?.goal);
     const kept = str(entry.args?.kept);
+    // A printed deck edit removes the card from the deck; the >3-NG rule
+    // returns a held card to it.  They must not read the same.
+    if (str(entry.args?.mode) === "deckEdit") {
+      return withActor(
+        entry,
+        locale,
+        `removed ${goal} from the NG deck and kept ${kept}.`,
+        `将 ${goal} 从国家目标牌堆移除，保留 ${kept}。`,
+      );
+    }
     return withActor(
       entry,
       locale,
@@ -3527,11 +3615,86 @@ const FORMATTERS: Record<string, Formatter> = {
   francoPrussianConcession: (entry, locale) => {
     const geKeys = num(entry.args?.geKeys);
     const frKeys = num(entry.args?.frKeys);
+    // A save recorded before the printed steps were logged carries only the two
+    // key totals; the clauses are built from what the entry actually has.
+    const hasSteps = entry.args?.geSpaces !== undefined;
+    if (!hasSteps) {
+      return withActor(
+        entry,
+        locale,
+        `conceded the Franco-Prussian War: the printed adjustments leave GE ${geKeys} and FR ${frKeys} territorial keys.`,
+        `放弃普法战争：按印刷调整后德国 ${geKeys} 个、法国 ${frKeys} 个领土关键区。`,
+      );
+    }
+    const spaces = spaceList(entry.args?.geSpaces, locale);
+    const minorArmies = num(entry.args?.geMinorArmies);
+    const geEc = num(entry.args?.geEliteCorps);
+    const geStepLoss = num(entry.args?.geStepLoss);
+    const frDisplaced = num(entry.args?.frDisplaced);
+    const frArmies = num(entry.args?.frArmies);
+    const frEc = num(entry.args?.frEliteCorps);
+    const truce = num(entry.args?.truce);
+    const geBox = allianceBoxLabel(entry.args?.geBox, locale);
+    const frBox = allianceBoxLabel(entry.args?.frBox, locale);
+    const geMarker = num(entry.args?.geMarker);
+    const frMarker = num(entry.args?.frMarker);
+    const skipGe = bool(entry.args?.skipGeImpulse);
+    const noHome = str(entry.args?.noHomeCard);
+    const frMinusOne = bool(entry.args?.frMinusOne);
+
+    // GE clause: the three keys and what was removed/weakened there.
+    const geLosses: string[] = [];
+    if (minorArmies > 0) geLosses.push(text(locale, `${minorArmies} minor armies`, `${minorArmies} 个小国军团`));
+    if (geEc > 0) geLosses.push(text(locale, `${geEc} GE ECs`, `德国 ${geEc} 个精英军`));
+    const geElim = geLosses.length > 0
+      ? text(locale, ` and eliminates the ${geLosses.join(" and ")}`, `，消灭 ${geLosses.join("、")}`)
+      : "";
+    const geStep = geStepLoss > 0
+      ? text(locale, " (one GE army takes a step loss)", "，1 个德国军团降一级")
+      : "";
+    const geClause = text(
+      locale,
+      `GE takes ${spaces}${geElim}${geStep}; GE has ${geKeys} territorial keys${geMarker > 0 ? ` and gains a +${geMarker} card marker` : ""}`,
+      `德国取得${spaces}${geElim}${geStep}（关键区 ${geKeys}${geMarker > 0 ? `，+${geMarker} 抽牌标记` : ""}）`,
+    );
+    // FR clause.
+    const frDisplace = frDisplaced > 0
+      ? text(locale, ` displaces ${frDisplaced === 1 ? "1 unit" : `${frDisplaced} units`} from Alsace-Lorraine`, `转移在阿尔萨斯-洛林的 ${frDisplaced} 个单位`)
+      : "";
+    const frLosses: string[] = [];
+    if (frArmies > 0) frLosses.push(text(locale, `${frArmies} armies`, `${frArmies} 个军团`));
+    if (frEc > 0) frLosses.push(text(locale, `${frEc} EC`, `${frEc} 个精英军`));
+    const frElim = frLosses.length > 0
+      ? text(locale, ` and eliminates ${frLosses.join(" and ")}`, `，消灭 ${frLosses.join("、")}`)
+      : "";
+    const frClause = text(
+      locale,
+      `FR${frDisplace}${frElim}; FR has ${frKeys} territorial keys${frMarker < 0 ? ` and gains a ${frMarker} card marker` : ""}`,
+      `法国${frDisplace}${frElim}（关键区 ${frKeys}${frMarker < 0 ? `，−${Math.abs(frMarker)} 抽牌标记` : ""}）`,
+    );
+    const truceClause = truce > 0
+      ? text(locale, `the two powers gain a ${truce}-turn truce`, `双方停战 ${truce} 回合`)
+      : "";
+    const boxClause = text(
+      locale,
+      `GE enters the ${geBox} box and FR the ${frBox} box`,
+      `德国进入${geBox}、法国进入${frBox}`,
+    );
+    const cardClause: string[] = [];
+    if (noHome !== "") cardClause.push(text(locale, `${powerLabel(noHome, locale)} skips its home card`, `${powerLabel(noHome, locale)}不选本土牌`));
+    if (frMinusOne) cardClause.push(text(locale, "FR draws one fewer card", "法国少抽 1 张"));
+    const firstTurnClause = cardClause.length > 0
+      ? text(locale, `on the first turn ${cardClause.join(" and ")}`, `首回合${cardClause.join("、")}`)
+      : "";
+    const impulseClause = skipGe
+      ? text(locale, "GE's first impulse is skipped", "跳过德国的首个行动轮")
+      : "";
+    const clauses = [geClause, frClause, truceClause, boxClause, firstTurnClause, impulseClause].filter((part) => part !== "");
     return withActor(
       entry,
       locale,
-      `conceded the Franco-Prussian War: the printed adjustments leave GE ${geKeys} and FR ${frKeys} territorial keys.`,
-      `放弃普法战争：按印刷调整后德国 ${geKeys} 个、法国 ${frKeys} 个领土关键区。`,
+      `conceded the Franco-Prussian War, applying the printed adjustments: ${clauses.join("; ")}.`,
+      `放弃普法战争，按印刷调整结算：${clauses.join("；")}。`,
     );
   },
 
@@ -3588,7 +3751,7 @@ const FORMATTERS: Record<string, Formatter> = {
 
   scenarioStartingWar: (entry, locale) => {
     const attacker = powerLabel(entry.args?.attacker, locale);
-    const defender = powerLabel(entry.args?.defender, locale);
+    const defender = nonPlayerLabel(entry.args?.defender, locale);
     const ally = str(entry.args?.ally);
     if (ally === "") {
       return text(locale, `${attacker} starts at war with ${defender}.`, `${attacker}开局即与${defender}交战。`);
@@ -3684,7 +3847,7 @@ const FORMATTERS: Record<string, Formatter> = {
   // 34.1: the bot NG batch dealt at the game end / GW start.
   botGoalsDrawn: (entry, locale) => {
     const count = num(entry.args?.count);
-    const difficulty = str(entry.args?.difficulty);
+    const difficulty = difficultyLabel(entry.args?.difficulty, locale);
     return withActor(
       entry,
       locale,
@@ -3840,7 +4003,7 @@ const FORMATTERS: Record<string, Formatter> = {
 
   // 34.4.5: the bot's free start-of-maneuver redeployment.
   botFreeRedeploy: (entry, locale) => {
-    const difficulty = entry.args?.difficulty ?? "—";
+    const difficulty = entry.args?.difficulty === undefined ? "—" : difficultyLabel(entry.args?.difficulty, locale);
     const armies = entry.args?.armies ?? 0;
     const count = entry.args?.count ?? 0;
     return withActor(
@@ -3854,7 +4017,7 @@ const FORMATTERS: Record<string, Formatter> = {
   // 15.1: opposing fleets already sharing a box fight as the maneuver step opens.
   navalStartBattle: (entry, locale) => {
     const box = spaceName(entry.args?.box, locale);
-    const defender = powerLabel(entry.args?.defender, locale);
+    const defender = nonPlayerLabel(entry.args?.defender, locale);
     return withActor(
       entry,
       locale,
@@ -3931,7 +4094,7 @@ const FORMATTERS: Record<string, Formatter> = {
     return text(
       locale,
       "Land units caught alone in a naval box were eliminated (19.6.1).",
-      "在海军 box 中无舰队伴随的陆军被歼灭（19.6.1）。",
+      "在海军海域中无舰队伴随的陆军被歼灭（19.6.1）。",
     );
   },
 
@@ -4087,7 +4250,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   gwNonPlayerWarDeclared: (entry, locale) => {
-    const target = powerLabel(entry.args?.target, locale);
+    const target = nonPlayerLabel(entry.args?.target, locale);
     const side = str(entry.args?.side) === "te"
       ? text(locale, "the Triple Entente", "协约国")
       : text(locale, "the Triple Alliance", "同盟国");
@@ -4101,8 +4264,8 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   gwNonPlayerJoinAsked: (entry, locale) => {
-    const neutral = powerLabel(entry.args?.neutral, locale);
-    const target = powerLabel(entry.args?.target, locale);
+    const neutral = nonPlayerLabel(entry.args?.neutral, locale);
+    const target = nonPlayerLabel(entry.args?.target, locale);
     return text(
       locale,
       `${neutral} may join the war against ${target} (32.4).`,
@@ -4111,7 +4274,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   gwNonPlayerJoin: (entry, locale) => {
-    const target = powerLabel(entry.args?.target, locale);
+    const target = nonPlayerLabel(entry.args?.target, locale);
     const side = str(entry.args?.side) === "te"
       ? text(locale, "the Triple Entente", "协约国")
       : text(locale, "the Triple Alliance", "同盟国");
@@ -4124,7 +4287,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   gwNonPlayerJoinBlocked: (entry, locale) => {
-    const target = powerLabel(entry.args?.target, locale);
+    const target = nonPlayerLabel(entry.args?.target, locale);
     return withActor(
       entry,
       locale,
@@ -4134,7 +4297,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   gwNonPlayerStayOut: (entry, locale) => {
-    const target = powerLabel(entry.args?.target, locale);
+    const target = nonPlayerLabel(entry.args?.target, locale);
     return withActor(
       entry,
       locale,
@@ -4144,7 +4307,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   gwNonPlayerEliminated: (entry, locale) => {
-    const target = powerLabel(entry.args?.target, locale);
+    const target = nonPlayerLabel(entry.args?.target, locale);
     const surrender = str(entry.args?.reason) === "30.2-surrender";
     return text(
       locale,
@@ -4158,7 +4321,7 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   gwNonPlayerAllyInherited: (entry, locale) => {
-    const target = powerLabel(entry.args?.target, locale);
+    const target = nonPlayerLabel(entry.args?.target, locale);
     return withActor(
       entry,
       locale,
@@ -4177,7 +4340,7 @@ const FORMATTERS: Record<string, Formatter> = {
     );
   },
   habsburgCardMarker: (entry, locale) => {
-    const minors = str(entry.args?.minors);
+    const minors = spaceList(entry.args?.minors, locale);
     return withActor(
       entry,
       locale,

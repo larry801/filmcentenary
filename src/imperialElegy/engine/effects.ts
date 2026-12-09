@@ -412,11 +412,27 @@ export const displaceUnitToFriendlyLoc = (
   const actor = isPower(unit.owner) ? unit.owner : undefined;
   if (to === null) {
     removeUnit(G, unitId);
-    log(G, actor, "unitDisplaced", {unit: unitId, owner: unit.owner, from, to: null, kind, eliminated: true});
+    log(G, actor, "unitDisplaced", {
+      unit: unitId,
+      owner: unit.owner,
+      from,
+      to: null,
+      kind,
+      unitKind: unit.kind,
+      eliminated: true,
+    });
     return {unitId, owner: unit.owner, from, to: null, kind, eliminated: true};
   }
   moveUnitTo(G, unit, to);
-  log(G, actor, "unitDisplaced", {unit: unitId, owner: unit.owner, from, to, kind, eliminated: false});
+  log(G, actor, "unitDisplaced", {
+    unit: unitId,
+    owner: unit.owner,
+    from,
+    to,
+    kind,
+    unitKind: unit.kind,
+    eliminated: false,
+  });
   return {unitId, owner: unit.owner, from, to, kind, eliminated: false};
 };
 

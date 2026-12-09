@@ -18,12 +18,34 @@ const SAMPLES: Record<string, LogTextEntry> = {
   campaignStarted: {key: "campaignStarted", args: {}},
   scenarioStarted: {key: "scenarioStarted", args: {scenario: "s1870", name: "1870 Scenario", firstTurn: 3, lastTurn: 6}},
   goalDeckAdded: {key: "goalDeckAdded", power: "AU", args: {goal: "NG-31"}},
-  goalRemoved: {key: "goalRemoved", power: "AU", args: {goal: "NG-30", kept: "NG-29"}},
+  goalRemoved: {key: "goalRemoved", power: "AU", args: {goal: "NG-30", kept: "NG-29", mode: "deckEdit"}},
   goalDrawn: {key: "goalDrawn", power: "GE", args: {count: 2, kept: "NG-01"}},
   homeCardSkipped: {key: "homeCardSkipped", power: "GE", args: {reason: "francoPrussian"}},
-  homeCardRejected: {key: "homeCardRejected", power: "GE", args: {reasons: "The Franco-Prussian War branch skips GE's home card on turn 1"}},
+  homeCardRejected: {key: "homeCardRejected", power: "GE", args: {reasons: "The Franco-Prussian War branch skips this home card on turn 1"}},
   scenarioCardMissing: {key: "scenarioCardMissing", args: {card: "Suez Canal"}},
-  francoPrussianConcession: {key: "francoPrussianConcession", power: "FR", args: {geKeys: 10, frKeys: 8}},
+  francoPrussianConcession: {
+    key: "francoPrussianConcession",
+    power: "FR",
+    args: {
+      geKeys: 10,
+      frKeys: 8,
+      geSpaces: "alsace-lorraine,bavaria,saxony",
+      geMinorArmies: 2,
+      geEliteCorps: 2,
+      geStepLoss: 1,
+      frDisplaced: 1,
+      frArmies: 2,
+      frEliteCorps: 1,
+      geMarker: 1,
+      frMarker: -1,
+      truce: 2,
+      geBox: "taAligned",
+      frBox: "teCommitted",
+      skipGeImpulse: true,
+      noHomeCard: "GE",
+      frMinusOne: true,
+    },
+  },
   francoPrussianFought: {key: "francoPrussianFought", power: "FR", args: {}},
   gwBuildPointSpent: {key: "gwBuildPointSpent", power: "GE", args: {field: "stability", remaining: 6}},
   altGwUnitsPlaced: {key: "altGwUnitsPlaced", power: "GE", args: {count: 7}},
@@ -69,8 +91,8 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
     args: {from: "berlin", to: "paris", attackerRoll: 5, defenderRoll: 3, differential: 2, attackerLosses: 1, defenderLosses: 2, winner: "attacker"},
   },
   battleEnded: {key: "battleEnded", power: "GE", args: {to: "paris", winner: "attacker", decisive: true}},
-  decisiveFollowUpBattle: {key: "decisiveFollowUpBattle", power: "GE", args: {from: "paris", to: "orleans"}},
-  decisiveFollowUpMove: {key: "decisiveFollowUpMove", power: "GE", args: {from: "paris", to: "orleans"}},
+  decisiveFollowUpBattle: {key: "decisiveFollowUpBattle", power: "GE", args: {from: "berlin", to: "paris"}},
+  decisiveFollowUpMove: {key: "decisiveFollowUpMove", power: "GE", args: {from: "berlin", to: "paris"}},
   decisiveFollowUpFailed: {key: "decisiveFollowUpFailed", power: "GE", args: {space: "paris"}},
   battleReroll: {
     key: "battleReroll",
@@ -92,7 +114,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   cityOfLightRoll: {key: "cityOfLightRoll", power: "FR", args: {roll: 4, drm: 2, total: 2, gained: true, points: 3}},
   citizenshipGranted: {key: "citizenshipGranted", power: "AU", args: {nationality: "Italians", roll: 5}},
   citizenshipFailed: {key: "citizenshipFailed", power: "AU", args: {nationality: "Italians", roll: 2}},
-  polishRevoltRebels: {key: "polishRevoltRebels", power: "RU", args: {spaces: "poland,warsaw"}},
+  polishRevoltRebels: {key: "polishRevoltRebels", power: "RU", args: {spaces: "poland"}},
   qingInterventionExpired: {key: "qingInterventionExpired", power: "RU", args: {space: "shanghai"}},
   hydraulicRecoilApplied: {key: "hydraulicRecoilApplied", power: "FR", args: {to: "paris", optional: true}},
   eliteBonusCommitted: {key: "eliteBonusCommitted", power: "FR", args: {to: "paris", side: "attacker", drm: 1}},
@@ -142,8 +164,8 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   warPeaceProposed: {key: "warPeaceProposed", power: "GE", args: {kind: "negotiated", conceding: "defender"}},
   warPeaceAccepted: {key: "warPeaceAccepted", power: "AU", args: {kind: "white"}},
   warPeaceRefused: {key: "warPeaceRefused", power: "AU", args: {kind: "negotiated"}},
-  gwFortDegraded: {key: "gwFortDegraded", args: {space: "verdun", level: 1}},
-  gwFortCancelsRetreat: {key: "gwFortCancelsRetreat", power: "FR", args: {space: "verdun"}},
+  gwFortDegraded: {key: "gwFortDegraded", args: {space: "paris", level: 1}},
+  gwFortCancelsRetreat: {key: "gwFortCancelsRetreat", power: "FR", args: {space: "paris"}},
   italyPetition: {key: "italyPetition", power: "GE", args: {minor: "Two Sicilies", removed: 1}},
   italyUnificationCardMarker: {key: "italyUnificationCardMarker", power: "GE", args: {marker: "+1"}},
   italyUnificationMpitCp: {key: "italyUnificationMpitCp", power: "GE", args: {cp: 2}},
@@ -225,7 +247,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   allyMarkerReassigned: {key: "allyMarkerReassigned", power: "GE", args: {space: "tuscany", from: "AU", to: "GE", side: "ta"}},
   minorUnitsDisbanded: {key: "minorUnitsDisbanded", power: "GE", args: {minor: "Tuscany", leaving: "GE", displaced: 1, eliminated: 0, units: "u1"}},
   warAllyKnockout: {key: "warAllyKnockout", power: "GE", args: {power: "RU", by: "attacker", capital: "st-petersburg"}},
-  warKnockoutDisplacement: {key: "warKnockoutDisplacement", power: "GE", args: {power: "RU", to: "vologda", count: 3}},
+  warKnockoutDisplacement: {key: "warKnockoutDisplacement", power: "GE", args: {power: "RU", to: "moscow", count: 3}},
   warKnockoutDisplacementBlocked: {key: "warKnockoutDisplacementBlocked", power: "GE", args: {power: "RU", homes: "st-petersburg,moscow"}},
   warBlockade: {key: "warBlockade", power: "GE", args: {penalty: -1, cardMarkers: 2}},
   wttMax: {key: "wttMax", args: {incitingCard: CARD_ID}},
@@ -350,7 +372,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
     args: {result: "accepted", defender: "OT", navalBase: "rhodes"},
   },
   allyRefusedWar: {key: "allyRefusedWar", power: "AU", args: {caller: "GE", side: "attacker", stability: -1, neutralInfluence: 10, exemptForTruce: false}},
-  demobilizationFreeAction: {key: "demobilizationFreeAction", power: "GE", args: {action: "redeploy", units: "u1", from: "paris", to: "orleans"}},
+  demobilizationFreeAction: {key: "demobilizationFreeAction", power: "GE", args: {action: "redeploy", units: "u1", from: "berlin", to: "paris"}},
   demobilizationFreeActionSkipped: {key: "demobilizationFreeActionSkipped", power: "FR", args: {reason: "no-legal-action"}},
   demobilizationFreeActionsFinished: {key: "demobilizationFreeActionsFinished", args: {reason: "completed"}},
   dardanellesPassageRequested: {key: "dardanellesPassageRequested", power: "RU", args: {from: "black-sea", to: "eastern-mediterranean", controller: "OT"}},
@@ -360,13 +382,13 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   landUnitsCaughtInBox: {key: "landUnitsCaughtInBox", power: "UK", args: {box: "north-atlantic", count: 1}},
   denmarkPassageRequested: {key: "denmarkPassageRequested", power: "UK", args: {from: "north-atlantic", to: "baltic-sea", controller: "GE"}},
   denmarkPassage: {key: "denmarkPassage", power: "GE", args: {requesting: "UK", granted: false}},
-  brokenLocDisplaced: {key: "brokenLocDisplaced", power: "RU", args: {unit: "u1", from: "warsaw", to: "moscow", kind: "army"}},
-  unitDisplaced: {key: "unitDisplaced", power: "GE", args: {unit: "u1", owner: "GE", from: "paris", to: "berlin", kind: "land", eliminated: false}},
+  brokenLocDisplaced: {key: "brokenLocDisplaced", power: "RU", args: {unit: "u1", from: "poland", to: "moscow", kind: "army"}},
+  unitDisplaced: {key: "unitDisplaced", power: "GE", args: {unit: "u1", owner: "GE", from: "paris", to: "berlin", kind: "land", unitKind: "army", eliminated: false}},
   polishIndependence: {key: "polishIndependence", args: {spaces: 1, reserves: 2}},
-  deployedPolishReserve: {key: "deployedPolishReserve", power: "GE", args: {space: "warsaw", unit: "u9"}},
+  deployedPolishReserve: {key: "deployedPolishReserve", power: "GE", args: {space: "poland", unit: "u9"}},
   polishReserveReturned: {key: "polishReserveReturned", power: "GE", args: {count: 1}},
   polishRecruited: {key: "polishRecruited", power: "GE", args: {kind: "army", space: "poland", unit: "u21", steps: 2, cost: 2, upgrade: false}},
-  polishRecruitRejected: {key: "polishRecruitRejected", power: "GE", args: {kind: "army", space: "poland", reasons: "Polish armies already equal the 22.5 limit (2)"}},
+  polishRecruitRejected: {key: "polishRecruitRejected", power: "GE", args: {kind: "army", space: "poland", reasons: "Polish army counters already equal the 22.5 limit (2)"}},
   impulseUpkeepLoss: {key: "impulseUpkeepLoss", power: "GE", args: {space: "paris", cause: "brokenLoc", unit: "u1", kind: "army"}},
   aloneEliteEliminated: {key: "aloneEliteEliminated", power: "GE", args: {space: "paris", owner: "GE", unit: "u1", kind: "eliteCorps"}},
   efLossCoupling: {key: "efLossCoupling", power: "FR", args: {space: "paris", unit: "u1", owner: "FR", side: "defender"}},
@@ -379,7 +401,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   portNavalBattle: {key: "portNavalBattle", power: "FR", args: {port: "brittany", box: "north-atlantic", ships: "u3,u4"}},
   portNavalInterceptionWindow: {key: "portNavalInterceptionWindow", power: "FR", args: {port: "brittany", box: "north-atlantic", ships: "u3,u4"}},
   navalInterception: {key: "navalInterception", power: "FR", args: {roll: 4, drm: 1, total: 5, success: true, port: "toulon", box: "western-mediterranean", ships: "u3"}},
-  navalAvoidance: {key: "navalAvoidance", power: "FR", args: {roll: 4, drm: 1, total: 5, success: true, space: "western-mediterranean", to: "toulon", ports: "toulon"}},
+  navalAvoidance: {key: "navalAvoidance", power: "FR", args: {roll: 4, drm: 1, total: 5, success: true, space: "western-mediterranean", to: "provence", ports: "provence"}},
   navalPortBoxChoice: {key: "navalPortBoxChoice", power: "UK", args: {port: "gibraltar", box: "western-mediterranean"}},
   botGoalsDrawn: {key: "botGoalsDrawn", power: "GE", args: {count: 4, difficulty: "normal"}},
   goalKept: {key: "goalKept", power: "AU", args: {goal: "NG-32", returned: 2}},
@@ -388,14 +410,14 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   gwAllianceRoll: {key: "gwAllianceRoll", args: {roll: 3, first: "GE", second: "FR"}},
   gwAllianceTarget: {key: "gwAllianceTarget", args: {target: "OT", side: "te"}},
   botFreeRedeploy: {key: "botFreeRedeploy", power: "RU", args: {difficulty: "Normal", armies: 4, count: 2}},
-  navalStartBattle: {key: "navalStartBattle", power: "UK", args: {box: "north-sea", defender: "GE"}},
+  navalStartBattle: {key: "navalStartBattle", power: "UK", args: {box: "north-atlantic", defender: "GE"}},
   navalContinuation: {key: "navalContinuation", power: "GE", args: {from: "baltic-sea", to: "pomerania", units: 2}},
   navalPortContinuation: {key: "navalPortContinuation", power: "GE", args: {from: "north-atlantic", to: "london", units: 2}},
   mineRetreat: {key: "mineRetreat", power: "GE", args: {from: "north-atlantic", space: "brittany", hits: 2, ignored: 2}},
   combatRetreat: {key: "combatRetreat", power: "GE", args: {space: "saxony", to: "berlin"}},
   trenchesPlaced: {key: "trenchesPlaced", args: {turn: 1, count: 24}},
-  trenchBattle: {key: "trenchBattle", power: "GE", args: {space: "verdun", status: "attackerAdvantage", turn: 2}},
-  trenchBattleLifted: {key: "trenchBattleLifted", power: "FR", args: {space: "verdun"}},
+  trenchBattle: {key: "trenchBattle", power: "GE", args: {space: "paris", status: "attackerAdvantage", turn: 2}},
+  trenchBattleLifted: {key: "trenchBattleLifted", power: "FR", args: {space: "paris"}},
   empireOfTheSun: {key: "empireOfTheSun", power: "FR", args: {card: CARD_ID}},
   auctionCardsRevealed: {key: "auctionCardsRevealed", args: {auction: "urabi", cards: `${CARD_ID},${Object.keys(CARD_BY_ID)[1]}`}},
 };
@@ -461,6 +483,23 @@ describe("Imperial Elegy engine log localization", () => {
     }
   });
 
+  it("leaves no English word in the Chinese record", () => {
+    // Every abbreviation the printed game uses on purpose, plus card / goal /
+    // rule ids.  Anything else Latin-script in a Chinese line is a leak.
+    const allowed = /\b(?:CP|VP|DRM|MPIT|TE|TA|GW|EC|EF|TSRR|US|CSA|NG-\d+|IE-[A-Z]+-\d+|A\d{3})\b/g;
+    // An unimplemented special names its handler id on purpose: the id is what
+    // a developer needs to find it, and it has no display name.
+    const handlerKeys = new Set(["unhandledSpecial"]);
+    const leaks: string[] = [];
+    for (const key of LOG_TEXT_KEYS) {
+      if (handlerKeys.has(key)) continue;
+      const zh = logText(SAMPLES[key], "zh_CN").replace(allowed, " ");
+      const match = zh.match(/[A-Za-z]{3,}/);
+      if (match !== null) leaks.push(`${key}: ${match[0]}`);
+    }
+    expect(leaks).toEqual([]);
+  });
+
   it("renders card, space and power arguments through the shared data", () => {
     const played = {key: "cardPlayed", power: "GE" as const, args: {card: CARD_ID, mode: "event"}};
     expect(logText(played, "en")).toContain(CARD.title);
@@ -494,10 +533,40 @@ describe("Imperial Elegy engine log localization", () => {
     // The Historical Great War is printed as turn 7 only; "turns 7-7" read as
     // if the scenario spanned two turns.
     const single: LogTextEntry = {key: "scenarioStarted", args: {scenario: "gwTutorial", name: "Historical Great War", firstTurn: 7, lastTurn: 7}};
-    expect(logText(single, "en")).toBe("Scenario Historical Great War: turn 7.");
-    expect(logText(single, "zh_CN")).toBe("剧本 Historical Great War：第 7 回合。");
-    const span: LogTextEntry = {key: "scenarioStarted", args: {scenario: "campaign", name: "1870 Scenario", firstTurn: 3, lastTurn: 6}};
-    expect(logText(span, "zh_CN")).toBe("剧本 1870 Scenario：第 3-6 回合。");
+    expect(logText(single, "en")).toBe("Historical Great War: turn 7.");
+    expect(logText(single, "zh_CN")).toBe("历史大战剧本：第 7 回合。");
+    // The Chinese line names the scenario from its own data, not the stored
+    // English print, so no English reaches the record.
+    const span: LogTextEntry = {key: "scenarioStarted", args: {scenario: "s1870", name: "1870 Scenario", firstTurn: 3, lastTurn: 6}};
+    expect(logText(span, "zh_CN")).toBe("1870 剧本：第 3-6 回合。");
+    const fallback: LogTextEntry = {key: "scenarioStarted", args: {scenario: "unknown", name: "Custom", firstTurn: 1, lastTurn: 2}};
+    expect(logText(fallback, "zh_CN")).toBe("Custom：第 1-2 回合。");
+  });
+
+  it("spells out the Franco-Prussian concession and the deck-edit removal", () => {
+    const zh = logText(SAMPLES.francoPrussianConcession, "zh_CN");
+    expect(zh).toContain("阿尔萨斯-洛林、巴伐利亚、萨克森");
+    expect(zh).toContain("关键区 10");
+    expect(zh).toContain("关键区 8");
+    expect(zh).toContain("停战 2 回合");
+    expect(zh).toContain("同盟国倾向框");
+    expect(zh).toContain("跳过德国的首个行动轮");
+    // An old save with only the key totals still renders the short sentence.
+    const legacy = logText({key: "francoPrussianConcession", power: "FR", args: {geKeys: 10, frKeys: 8}}, "zh_CN");
+    expect(legacy).toBe("法国放弃普法战争：按印刷调整后德国 10 个、法国 8 个领土关键区。");
+
+    const deckEdit = logText(SAMPLES.goalRemoved, "zh_CN");
+    expect(deckEdit).toBe("奥匈帝国将 NG-30 从国家目标牌堆移除，保留 NG-29。");
+    const returned = logText({key: "goalRemoved", power: "AU", args: {goal: "NG-30", kept: "NG-29"}}, "zh_CN");
+    expect(returned).toBe("奥匈帝国将 NG-30 放回国家目标牌堆，保留 NG-29。");
+  });
+
+  it("names the displaced counter and never prints the raw domain", () => {
+    const zh = logText(SAMPLES.unitDisplaced, "zh_CN");
+    expect(zh).toBe("德国将军团从巴黎转移至柏林（5.7）。");
+    const domainOnly = logText({key: "unitDisplaced", power: "FR", args: {owner: "FR", from: "alsace-lorraine", to: "champagne", kind: "land", eliminated: false}}, "zh_CN");
+    expect(domainOnly).toBe("法国将陆军单位从阿尔萨斯-洛林转移至香槟（5.7）。");
+    expect(domainOnly).not.toContain("land");
   });
 
   it("renders a lone non-player defender's victory without a player actor", () => {
