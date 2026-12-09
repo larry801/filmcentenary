@@ -213,6 +213,8 @@ baseline ratchet holds it) once a census shows it names only real breaks.
 | C03 | 12.0 / 14.3 | the CP wallet grows only in the same action as a logged grant, a card play, or a change in the open decision; a cross-phase comparison is skipped (a war/GW budget is a different wallet) |
 | C04 | 18.4 / 18.6 | a committed main-force army/ship that leaves the board during a battle appears in the battle's `casualties` (live) or `G.battleReport` (ended). An attached EC/EF destroyed with its army (18.6.2) is outside the check's scope by construction |
 | C05 | 7.x | stability, manpower, secondary manpower and industry move only in an action that adds a log entry or opens/closes/answers a decision. The key counts are excluded: `recomputeTracks` derives them from the board (A07 checks them) |
+| C06 | 3.7 / 13.3 / 20.10 | world tension moves only with a log entry, a decision change or an end-phase step, and by at most two steps (Balkan Wars' double print, World's Fair's −2). The outbreak's assignment to 5 is skipped; a reaching-5 increase is not required to have rolled a crisis |
+| C07 | 4.7 / 12.11 / 12.12 / 13.x / 15.3 / 30.x | a space's control changes only with a log entry, a decision change or an end-phase step. Not asserted: that the new controller holds the space — treaty transfers, area bids and colonial transfers change hands with no unit present. A cascade reports one violation per space |
 | C08 | 8.0 / 8.2 / 8.6 | an alliance chit moves at most two boxes in one action (8.6's double shift is the printed maximum). The outbreak's 25.2.2 placement, 29.3's neutral entry and 30.1's elimination reset are all two-box placements and pass; the check does not judge whether the two boxes were walked legally |
 | C09 | pending | an action closes at most one decision. Opening several is normal (a card chain's stages); losing two means one was resolved or dropped without its owner's answer |
 | C11 | pending | a state that did not change keeps every decision id |
@@ -244,7 +246,7 @@ promotion.
 None of the five is implemented yet.  Each is specified here so the code has
 one owner and one failure mode.
 
-#### C06 — WTT delta by phase
+#### C06 — world tension moves at most two steps, and only when something says why (implemented)
 
 **Reads** `G.wtt`, with `G.flags.wttIncreasedTurn` and the `wttMax` entry as
 witnesses.  **Legal deltas:** −2 … +2 in one action, clamped to
@@ -265,25 +267,31 @@ A06's range and E05's terminal shape already cover those.
 | down | A067 International Conference / World's Fair | −1 / −2 | `worldsFairResolved` |
 | down | event effects | −1 | `cardPlayed` |
 
-**Check.** With no new log entry and no decision change, `wtt` may not move —
-C05's silent half with the WTT in the track set, which is why C05 excludes it.
-With a new entry, a delta of magnitude > 2 is reported.  Do **not** assert that
-an increase reaching 5 must open a crisis roll — the roll follows the crossing,
-not every increase.
+**Check (shipped).** With no new log entry, no decision change and no end-phase
+step advancing, `wtt` may not move — C05's silent half with the WTT in the
+track set, which is why C05 excludes it.  With an explanation, a delta of
+magnitude > 2 is reported.  Do **not** assert that an increase reaching 5 must
+open a crisis roll — the roll follows the crossing, not every increase.
 
-**Evidence.** 85 changes, 0 silent.  Keys: `allianceResolution` 162,
-`cardPlayed` 30, `warDeclared` 14, `allianceShifted` 11.  The ±2 bound comes
-from the call sites, not the probe: `changeWtt` is handed ±1 everywhere, −2 by
-World's Fair, and a card that prints `wtt` twice in one list (Balkan Wars)
-reaches +2.  The probe did not record delta magnitudes, so the bound is
-unmeasured and the check stays `warn` until a census prints the observed set.
+The end-phase step is part of the explanation because 20.10's −1 runs inside
+the phase driver and can add no entry of its own; `G.endPhase.step` advancing is
+the witness.  The outbreak's assignment to 5 is skipped explicitly (the action
+that makes `G.gw.active` true), matching C08.
+
+**Evidence.** 85 changes, 0 silent, all six modes at `IE-SIM-1`.  Keys:
+`allianceResolution` 162, `cardPlayed` 30, `warDeclared` 14, `allianceShifted`
+11.  The ±2 bound comes from the call sites, not the probe: `changeWtt` is
+handed ±1 everywhere, −2 by World's Fair, and a card that prints `wtt` twice in
+one list (Balkan Wars) reaches +2.  The probe did not record magnitudes, so the
+bound is the printed maximum rather than an observed one; the check stays
+`warn`, and the first census with it registered produced no C06 violation.
 
 **Risk.** The end-phase decrease runs inside the phase driver and may add no
 entry of its own, so the check must accept "an end-phase step advanced"
 (`G.endPhase.step` changed) as an explanation, the way C05 accepts a decision
 change.
 
-#### C07 — control change justified by an entry, a victory or an event
+#### C07 — a space changes hands only when something says why (implemented)
 
 **Reads** `G.spaces[*].control`, cascade included.  **Not a rule model:** the
 new controller need not hold the space.  The probe found legitimate writes with
@@ -291,10 +299,10 @@ no unit of the new owner present — `treatyApplied` (13.x transfer),
 `auctionCardsRevealed` (12.14 area bid) and `gwColonialTransfer` (30.x) — so
 "the new owner has a unit in the space" is false and must not be asserted.
 
-**Check.** The underlying silent half of C05, read per space: a `control` write
-with no new log entry and no decision change is a violation.  Everything
-stronger (13.1 objectives, 16.2 treaty terms) is a rule model and belongs to the
-B group.
+**Check (shipped).** The underlying silent half of C05, read per space: a
+`control` write with no new log entry, no decision change and no end-phase step
+is a violation.  Everything stronger (13.1 objectives, 16.2 treaty terms) is a
+rule model and belongs to the B group.
 
 **Evidence.** 106 changes, 24 silent — all 24 `resolvePending` with an open
 action-phase decision (Qing China → UK/FR/GE/RU, Korea → Japan, Nigeria →
@@ -303,8 +311,9 @@ applied C05's decision-change test to those 24: all 24 pass it, so the check
 would report nothing over this seed, and the run is 106/106 attributable.
 
 **Risk.** The tripoli↔benghazi and Egypt-trio cascade writes up to three spaces
-in one action; report per space, or a legitimate cascade reads as two
-unexplained writes.
+in one action, and the check reports per space on purpose: three visible changes
+with no explanation is three findings, and a legitimate cascade carries an
+entry (or an open decision) that explains all three at once.
 
 #### C08 — an alliance chit moves at most two boxes (implemented)
 
@@ -400,11 +409,11 @@ independently and never expect a per-seat key.
 
 #### Promotion
 
-All five ship as `warn` and run `cheap`.  C08 and C12's `scores` clause are the
-closest to `error` — their probes found zero unattributable writes.  C06, C07
-and C10 stay warns until a full six-mode census over `IE-SIM-1..3` shows no
-false positive, because each leans on the "a decision changed" exemption, whose
-coverage was measured on one seed.
+All of them ship as `warn` and run `cheap`.  C08 and C12's `scores` clause are
+the closest to `error` — their probes found zero unattributable writes.  C06
+and C07 stay warns until a full six-mode census over `IE-SIM-1..3` shows no
+false positive, because each leans on the shared explanation test, whose
+decision-change coverage was measured on one seed.  C10 waits on the same.
 
 ## D group — protocol (implemented subset: determinism, validator agreement)
 
@@ -551,10 +560,9 @@ lone state. The victory/treaty family (16.x), the GW combat cards (26.1),
 exhaustion (27.6), the neutral impulses (27.4) and the rebellion record itself
 (21.0/21.1) are now implemented as `B23`–`B31`.
 
-**C — the remaining items.** `C06` (WTT delta by phase), `C07` (control change
-justified by entry, victory or event), `C10` (movement legality) and `C12` (VP
-timing).  Their delta tables are designed and measured above; none is
-implemented yet.  `C08` shipped and is in the table above.
+**C — the remaining items.** `C10` (movement legality) and `C12` (VP timing).
+Their delta tables are designed and measured above; neither is implemented yet.
+`C06`, `C07` and `C08` shipped and are in the table above.
 
 **D — the remaining items.** Validator agreement for the card and phase gates is
 `D01`, and the remaining protocol properties are `D02`–`D04` or the harness

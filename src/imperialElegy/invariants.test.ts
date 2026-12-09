@@ -949,6 +949,129 @@ describe("C05 — a display track needs a line or a decision", () => {
   });
 });
 
+describe("C06 — world tension needs an explanation", () => {
+  test("a silent WTT increase is reported", () => {
+    const G = fresh();
+    G.wtt = 1;
+    const before = previous(G);
+    G.wtt = 2;
+    expect(transitionCodes(before, G)).toContain("C06");
+  });
+
+  test("a new log entry explains a one-step increase", () => {
+    const G = fresh();
+    G.wtt = 1;
+    const before = previous(G);
+    G.wtt = 2;
+    G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, key: "warDeclared", args: {}});
+    expect(transitionCodes(before, G)).not.toContain("C06");
+  });
+
+  test("the end-phase 20.10 step explains a silent decrease", () => {
+    const G = fresh();
+    G.wtt = 3;
+    G.endPhase = {step: 9} as never;
+    const before = previous(G);
+    G.wtt = 2;
+    G.endPhase = {step: 10} as never;
+    expect(transitionCodes(before, G)).not.toContain("C06");
+  });
+
+  test("an explained move of more than two steps is reported", () => {
+    const G = fresh();
+    G.wtt = 0;
+    const before = previous(G);
+    G.wtt = 4;
+    G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, key: "cardPlayed", args: {}});
+    const reported = checkAll(G, {level: "cheap", before}).filter((violation) => violation.code === "C06");
+    expect(reported).toHaveLength(1);
+    expect(reported[0].path).toBe("wtt");
+  });
+
+  test("a two-step move is the printed maximum and passes", () => {
+    const G = fresh();
+    G.wtt = 5;
+    const before = previous(G);
+    G.wtt = 3;
+    G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, key: "cardPlayed", args: {}});
+    expect(transitionCodes(before, G)).not.toContain("C06");
+  });
+
+  test("the outbreak's assignment to 5 is out of scope", () => {
+    const G = fresh();
+    G.wtt = 4;
+    G.gw = {active: false} as never;
+    const before = previous(G);
+    G.wtt = 5;
+    G.gw = {active: true} as never;
+    expect(transitionCodes(before, G)).not.toContain("C06");
+  });
+
+  test("a decision change explains a silent move", () => {
+    const G = fresh();
+    G.wtt = 1;
+    const before = previous(G);
+    G.wtt = 0;
+    G.pending = {id: "d1", kind: "confirm", power: "GE", prompt: "p", options: [], createdAt: 1} as never;
+    expect(transitionCodes(before, G)).not.toContain("C06");
+  });
+
+  test("a refused action is C01's", () => {
+    const G = fresh();
+    G.wtt = 2;
+    const before = previous(G);
+    G.wtt = 4;
+    expect(transitionCodes(before, G, true)).not.toContain("C06");
+  });
+});
+
+describe("C07 — control needs an explanation", () => {
+  test("a silent control write is reported", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.spaces["bosnia-herzegovina"].control = "AU";
+    expect(transitionCodes(before, G)).toContain("C07");
+  });
+
+  test("a new log entry explains a transfer", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.spaces["bosnia-herzegovina"].control = "AU";
+    G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, key: "treatyApplied", args: {}});
+    expect(transitionCodes(before, G)).not.toContain("C07");
+  });
+
+  test("an open decision explains a resolution's control write", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.spaces.manchuria.control = "UK";
+    G.pending = {id: "d1", kind: "confirm", power: "GE", prompt: "p", options: [], createdAt: 1} as never;
+    expect(transitionCodes(before, G)).not.toContain("C07");
+  });
+
+  test("the Egypt trio reports one violation per space", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.spaces.egypt.control = "FR";
+    G.spaces.sinai.control = "FR";
+    G.spaces["great-sand-sea"].control = "FR";
+    const reported = checkAll(G, {level: "cheap", before}).filter((violation) => violation.code === "C07");
+    expect(reported).toHaveLength(3);
+  });
+
+  test("an unchanged board reports nothing", () => {
+    const G = fresh();
+    expect(transitionCodes(previous(G), G)).not.toContain("C07");
+  });
+
+  test("a refused action is C01's, not C07's", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.spaces["bosnia-herzegovina"].control = "AU";
+    expect(transitionCodes(before, G, true)).not.toContain("C07");
+  });
+});
+
 describe("C08 — an alliance chit moves at most two boxes", () => {
   test("a one-box 8.2 declaration shift is legal", () => {
     const G = fresh();
