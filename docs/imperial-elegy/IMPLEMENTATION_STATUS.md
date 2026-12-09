@@ -135,6 +135,11 @@ treated the UK's standing armies as one family.
   the printed removal band.
 - **Not changed:** the documented Join Your Country's Army pool approximation;
   the free outbreak armies still use the existing 4.2 cap.
+- **Census follow-up:** the changed army builds move the seeded `navy` game to
+  game over at a sampled step.  `tools/ie-sim/views.test.ts` now treats the
+  final result's goal breakdown as public, which is what `privacy.ts` already
+  documents for the one final score report; the D02 leak check stays sensitive
+  for every in-progress state.
 
 Coverage: `ukArmyDistinction.test.ts` (11), plus updated `cwArmy.test.ts`,
 `joinYourCountrysArmy.test.ts`, `indiaIndependence.test.ts`,
