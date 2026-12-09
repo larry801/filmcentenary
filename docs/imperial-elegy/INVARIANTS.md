@@ -410,16 +410,27 @@ final shape E05 already gates.
 **Evidence.** The first six-mode probe at `IE-SIM-1` saw no `vp` write at all —
 neither the campaign nor the greatWar run scored anyone before it stopped.  A
 second probe, three seeds over campaign and chaos, found 11 `vp` changes, 0
-silent.  Keys:
-`gwOutbreakDiscard` (the outbreak action, which runs 25.5), `cardRemoved`,
-`jihadMarkersGained`, `gwItalyOutbreak`, `nationalWillEc*`, `gwNeutralEntry`.
-4 `G.scores` writes, every one with `gameOver`.
+silent.  A wider sweep — six seeds over campaign, chaos, war and greatWar —
+found 34 in-loop `vp` changes, 0 silent, 0 `C12` hits.  Keys:
+`gwOutbreakDiscard` (the outbreak action, which runs 25.5), `outbreakGoalTopUp`,
+`jihadMarkersGained`, `gwItalyOutbreak`, `nationalWillEc*`, `gwNeutralEntry`,
+`minorAlliance`, `cardRemoved`, `crisisRoll`.  Every one of the 34 was the
+outbreak scoring or a card-resolution write.  The probe also replayed the
+harness's *setup* `simOutbreak` action (see Risk) for eight seeds: 41 `vp`
+changes, all six seats scoring at once, 390 log entries, 0 silent.
 
 **Risk.** The outbreak scores every seat inside one action, so five or six
 seats' `vp` move together under one long entry list; the check reports each seat
-independently and never looks for a per-seat key.  A unit that *was* on the
-board and passes through `null` (a reserve returning to the box) is still a
-move and still needs its entry.
+independently and never looks for a per-seat key.  `G.scores` appeared 4 times
+in the narrow probe, every one with `gameOver`.
+
+The greatWar census mode fires `simOutbreak` before the observation loop
+(`tools/ie-sim/harness.ts` `runSeededGame`), so the six-seat 25.5 write is
+invisible to the census in that mode; campaign games cover it only when they
+reach the outbreak before the turn cap.  The 41-change setup replay above
+exists because the census cannot see that write, not because the engine is
+unexercised: `outbreakChoices.test.ts`, `botGoals.test.ts` and
+`scoreBreakdown.test.ts` drive it directly.
 
 #### Promotion
 
@@ -432,8 +443,14 @@ every one recorded, C05 saw 376 display-track changes with no silent write.
 no card ever returned from `removed` — so a quiet run proves nothing about
 them.  `C06`–`C08`/`C10` came from the six-seed census (85 WTT moves, 106
 control moves, 133 alliance moves, 1266 unit moves).  `C12` remains `warn`:
-11 `vp` changes is too thin a sample.  Promotion is per check, on its own
-measured population; the shared explanation test is irrelevant to that decision.
+the 25.5 outbreak score and every card `vp` effect now have measured
+population (34 in-loop changes plus the 41-change setup replay, all explained,
+0 silent), but three writers — 33.5 Second Rome's +2, A110's provisional −1
+and its refund, and GW-10's exhaustion `vp` mode — had *zero* population in
+that sweep.  A quiet run proves nothing about them, exactly as for `C01`/`C02`;
+those paths are covered by unit fixtures, not by the census.  Promotion is per
+check, on its own measured population; the shared explanation test is
+irrelevant to that decision.
 
 The wide census also surfaced two *pre-existing* `error` breaks outside this
 group's scope — A05 and E02.  A05 (RU holds 6 army counters against a pool of

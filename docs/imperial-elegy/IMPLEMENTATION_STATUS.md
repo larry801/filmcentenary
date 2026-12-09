@@ -503,8 +503,12 @@ provable without a per-rule delta table, and the terminal/protocol gates.
   counter new to the state — that is a placement — and C12 judges each seat
   separately because 25.5 scores every seat in one outbreak action.  A six-seed
   census over all six modes (36 runs, 38 362 steps) then promoted C06, C07, C08
-  and C10 to `error` with no hit; C12 stays a `warn` because that census saw only
-  11 `vp` changes.  A follow-up coverage probe promoted **C03**, **C04** and
+  and C10 to `error` with no hit; C12 stays a `warn` — its first census saw only
+  11 `vp` changes, and a wider sweep (six seeds, campaign/chaos/war/greatWar,
+  34 in-loop changes plus a 41-change replay of the setup outbreak action) still
+  left three writers, 33.5 Second Rome, A110's provisional −1/refund and GW-10's
+  exhaustion mode, with zero population, so a quiet run proves nothing about
+  them.  A follow-up coverage probe promoted **C03**, **C04** and
   **C05** too: 1146 same-phase CP increases, 41 committed counters removed in
   battle (all recorded) and 376 display-track changes, none silent.  **C01** and
   **C02** stay `warn` because they have no population to earn it — the bots never
