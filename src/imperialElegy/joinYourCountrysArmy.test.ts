@@ -11,6 +11,7 @@ import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
+import {removeUnit} from "./engine/effects";
 import {outbreakGreatWar} from "./engine/greatWar";
 import {beginGwTurn, placeJoinYourCountrysArmy} from "./engine/greatWarFlow";
 import {gwDraft, resolvePending} from "./moves";
@@ -144,6 +145,10 @@ describe("Join Your Country's Army! (33.2 / 25.6.1)", () => {
     maxedUk(G);
     outbreakUkBelligerent(G);
     startTurn1Planning(G);
+    // The 1st Army plus the three free armies fill four of the five British
+    // counters.  Free one so the two-army draft can take the remaining two.
+    const freed = londonArmies(G).find((unit) => unit !== undefined)!;
+    removeUnit(G, freed.id);
     const fullStrength = londonArmies(G).filter((unit) => unit!.steps === 2).length;
     const manpowerBefore = G.powers.UK.manpower;
 

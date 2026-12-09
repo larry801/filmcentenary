@@ -23,7 +23,7 @@ errata note; see `IMPLEMENTATION_STATUS.md`.
 | National goals | 48 | `cards/goal-P-01.png` … | `Card P Objective N.png` |
 | Card backs | 4 | `cards/back-*.png` | action, GW, goal and home backs |
 | Counters | 312 | `counters/*` | every unique `PieceSlot` image |
-| Unit faces | 53 | `units/*` | each power's printed counter front and reduced back, plus the reserve badge (see `TABLE_3D.md`) |
+| Unit faces | 56 | `units/*` | each power's printed counter front and reduced back, the UK 1st/Indian/CW army faces, and the reserve badge (see `TABLE_3D.md`) |
 
 The manifest at `public/imperial-elegy/manifest.json` is the authoritative
 list. It is plain JSON and does not declare a `$schema` (there is no companion

@@ -42,7 +42,14 @@ import {
   navalHopPassable,
 } from "./rules";
 import {canRecruitIn, ottomanArmyTypeFor} from "./characteristics";
-import {hasCounterFor, nonPlayerCounterPool, nonPlayerCounterRemaining, nonPlayerHasCounterFor} from "./counters";
+import {
+  hasCounterFor,
+  hasUkArmyCounterFor,
+  nonPlayerCounterPool,
+  nonPlayerCounterRemaining,
+  nonPlayerHasCounterFor,
+} from "./counters";
+import {isIndianArmySpace, ukArmyFlavorOf} from "./ukArmy";
 import {reserveRemaining} from "./economy";
 import {
   POLAND,
@@ -103,14 +110,25 @@ export const militarismOptions = (G: ImperialElegyState, power: Power): Militari
   for (const space of spaces) {
     if (G.spaces[space]?.control !== power) continue;
     const ottoman = power === "OT" ? ottomanArmyTypeFor(space) : undefined;
-    const indian = power === "UK" ? space === "india" || space === "bengal" : undefined;
+    const indian = power === "UK" ? isIndianArmySpace(space) : undefined;
     if (!canRecruitIn(G, power, space, "army", {ottoman, indian}).allowed) continue;
-    const ownArmies = landUnitsIn(G, space).filter((unit) => unit.owner === power && unit.kind === "army");
+    // A UK standing step is British or Indian by the space it happens in; the
+    // refit candidate and the counter pool must use that same family.
+    const ukFlavor = power === "UK" ? (indian === true ? "indian" : "british") : null;
+    const ownArmies = landUnitsIn(G, space).filter(
+      (unit) =>
+        unit.owner === power &&
+        unit.kind === "army" &&
+        (ukFlavor === null || ukArmyFlavorOf(unit) === ukFlavor),
+    );
     const upgrade = ownArmies.some((unit) => unit.steps < 2);
     if (!upgrade) {
       const stacked = landUnitsIn(G, space).filter((unit) => isArmyKind(unit.kind)).length;
       if (stacked >= landStackingLimit(space)) continue;
-      if (!hasCounterFor(G, power, "army")) continue;
+      const hasCounter = power === "UK"
+        ? hasUkArmyCounterFor(G, ukFlavor as "british" | "indian")
+        : hasCounterFor(G, power, "army");
+      if (!hasCounter) continue;
     }
     options.push({
       id: `army:${space}`,

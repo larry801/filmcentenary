@@ -31,7 +31,14 @@ import {
   unprojectPoint,
 } from "./camera";
 import {type TablePalette, readTablePalette} from "./palette";
-import {COUNTER_TEXTURE_PX, type CounterFace, counterFace, drawCounterFace, drawUnitFace} from "./counterFace";
+import {
+  COUNTER_TEXTURE_PX,
+  type CounterFace,
+  counterFace,
+  drawCounterFace,
+  drawReductionBand,
+  drawUnitFace,
+} from "./counterFace";
 import {type UnitFaceArt, loadCounterImage, unitFaceArt} from "./unitArt";
 import {pickSpace, pickRadius} from "./hitTest";
 import {standeeTransform, type StandeePiece, type StandeePlacement} from "./standee";
@@ -714,12 +721,12 @@ export class TableScene {
         ? {x: -radius * 0.55, z: 0}
         : {x: -radius * 0.72, z: radius * 0.72};
       stack.slice(0, VISIBLE_TOKENS).forEach((entry, slot) => {
-        const art = unitFaceArt(entry.power, entry.kind, entry.reduced);
+        const art = unitFaceArt(entry.power, entry.kind, entry.reduced, entry.variant ?? null);
         this.standees.push({
           x: space.x / SCALE + origin.x - slot * size * 0.85,
           z: space.y / SCALE + origin.z + slot * size * 0.85,
           entry,
-          key: `${entry.power}|${entry.kind}|${entry.reduced ? "r" : "f"}`,
+          key: `${entry.power}|${entry.kind}|${entry.reduced ? "r" : "f"}|${entry.variant ?? ""}`,
           size,
           // The printed counters are not square: a squadron stands 200 x 120.
           height: size / (art?.aspect ?? 1),
@@ -762,8 +769,8 @@ export class TableScene {
       byKey.set(standee.key, group);
     });
     for (const [key, {entry, placements}] of byKey) {
-      const face = counterFace(entry.power, entry.kind, entry.reduced, this.counterPalette);
-      const art = unitFaceArt(entry.power, entry.kind, entry.reduced);
+      const face = counterFace(entry.power, entry.kind, entry.reduced, this.counterPalette, entry.variant ?? null);
+      const art = unitFaceArt(entry.power, entry.kind, entry.reduced, entry.variant ?? null);
       const material = new THREE.MeshStandardMaterial({
         map: this.tokenTexture(key, face, art),
         transparent: true,
@@ -844,7 +851,7 @@ export class TableScene {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
     this.tokenTextures.set(key, texture);
-    if (art !== null) this.paintUnitFace(key, context, texture, art);
+    if (art !== null) this.paintUnitFace(key, context, texture, art, face);
     return texture;
   }
 
@@ -859,6 +866,7 @@ export class TableScene {
     context: CanvasRenderingContext2D,
     texture: THREE.CanvasTexture,
     art: UnitFaceArt,
+    counter: CounterFace,
   ): void {
     const urls = art.badge === undefined ? [art.url] : [art.url, art.badge];
     void Promise.all(urls.map(loadCounterImage)).then((images) => {
@@ -866,6 +874,11 @@ export class TableScene {
       const face = images[0] ?? null;
       if (face === null) return;
       drawUnitFace(context, COUNTER_TEXTURE_PX, face, images[1] ?? null);
+      // The module has no reduced backs for the UK's Indian/CW/1st counters;
+      // keep their distinct printed face and lay the removal band over it.
+      if (counter.reduced && !art.reduced) {
+        drawReductionBand(context, COUNTER_TEXTURE_PX, counter.dark);
+      }
       texture.needsUpdate = true;
       this.moduleFaces.add(key);
       this.options.onFacePainted?.();

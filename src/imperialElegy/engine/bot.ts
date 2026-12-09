@@ -59,7 +59,7 @@ import {warDeclarationEntitlement, warDeclarationPolicy} from "./rules";
 import {reserveRemaining} from "./economy";
 import {planWartimeLandMove} from "./wartimeMovement";
 import {ctxWithBotRandom} from "./botRandom";
-import {hasCounterFor} from "./counters";
+import {hasCounterFor, hasUkArmyCounterFor} from "./counters";
 import {allyCallEligibility, holdsWarImpulse, truceRivals, validateWarAim, warCapitalFallen, warTargetKey} from "./limitedWar";
 import {pacificationProblem} from "./pacification";
 
@@ -292,10 +292,14 @@ const botRecruitSpace = (G: ImperialElegyState, power: Power): SpaceId | null =>
     const ottoman = power === "OT" ? ottomanArmyTypeFor(id) : undefined;
     const decision = canRecruitIn(G, power, id, "army", {ottoman});
     if (!decision.allowed) continue;
-    // 4.2: the printed counter pool is a real limit, and `recruit` enforces it
-    // after `canRecruitIn` has said "legal".  A reduced army of the same kind is
-    // upgraded in place and needs no new counter; anything else does.  Naming a
-    // build the pool cannot supply made the bot repeat a refused move forever.
+    // The UK's counter pool is split by army family and `canRecruitIn` has
+    // already asked the family the build would pay for (British, Indian or CW).
+    if (power === "UK") return id;
+    // 4.2: for the other powers the printed counter pool is a real limit, and
+    // `recruit` enforces it after `canRecruitIn` has said "legal".  A reduced
+    // army of the same kind is upgraded in place and needs no new counter;
+    // anything else does.  Naming a build the pool cannot supply made the bot
+    // repeat a refused move forever.
     const upgrade = landUnitsIn(G, id).some(
       (unit) => unit.owner === power && unit.kind === "army" && unit.steps < 2,
     );
@@ -1385,7 +1389,8 @@ const gwPriorityTwo = (G: ImperialElegyState, power: Power, roll: number, ctx: C
     // Draft into a legal home key; the engine decides the second placement.
     if (G.powers[power].manpower > 0) {
       const space = botDraftSpace(G, power);
-      if (space !== null && hasCounterFor(G, power, "army") && gwActionAllowance(G, power, "draft").ok
+      const armyCounter = power === "UK" ? hasUkArmyCounterFor(G, "british") : hasCounterFor(G, power, "army");
+      if (space !== null && armyCounter && gwActionAllowance(G, power, "draft").ok
         && gwRequestAccepted(G, ctx, {kind: "draft", power, space})) {
         return {move: "gwDraft", args: [space]};
       }

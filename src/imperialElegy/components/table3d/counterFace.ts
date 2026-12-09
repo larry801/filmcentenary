@@ -13,6 +13,7 @@
  * band.  Colours come from the Imperial Elegy tokens, never from this file.
  */
 import type {Power, UnitKind} from "../../types";
+import type {UkArmyVariant} from "../../engine/ukArmy";
 import {type TokenShape, tokenKindOf} from "../stackSummary";
 
 export interface CounterColours {
@@ -43,11 +44,22 @@ export interface CounterFace {
   reduced: boolean;
 }
 
+/** The printed mark inside a UK army face, or null for a plain British army. */
+const ukArmyMark = (variant: UkArmyVariant | null): string | null => {
+  switch (variant) {
+    case "first": return "1st";
+    case "indian": return "IND";
+    case "cw": return "CW";
+    default: return null;
+  }
+};
+
 export const counterFace = (
   power: Power | string,
   kind: UnitKind,
   reduced: boolean,
   palette: CounterPalette,
+  variant: UkArmyVariant | null = null,
 ): CounterFace => {
   const colours = palette.powers[power] ?? palette.neutral;
   return {
@@ -55,7 +67,7 @@ export const counterFace = (
     fill: colours.fill,
     dark: colours.dark,
     ink: colours.ink,
-    mark: kind === "reserveArmy" ? "R" : null,
+    mark: kind === "reserveArmy" ? "R" : ukArmyMark(variant),
     reduced,
   };
 };
@@ -115,23 +127,39 @@ export const drawCounterFace = (
     context.stroke();
   }
 
-  if (face.reduced) {
-    // The printed removal band: one diagonal across the face, in the edge ink.
-    context.strokeStyle = face.dark;
-    context.lineWidth = Math.max(3, size * 0.045);
-    context.beginPath();
-    context.moveTo(centre - radius * 0.8, centre + radius * 0.8);
-    context.lineTo(centre + radius * 0.8, centre - radius * 0.8);
-    context.stroke();
-  }
+  if (face.reduced) drawReductionBand(context, size, face.dark);
 
   if (face.mark !== null) {
     context.fillStyle = face.ink;
-    context.font = `700 ${Math.round(size * 0.44)}px system-ui, sans-serif`;
+    // A three-letter UK family mark (IND / CW / 1st) must fit the square; a
+    // single reserve "R" keeps the larger printed size.
+    const scale = face.mark.length >= 3 ? 0.24 : face.mark.length === 2 ? 0.32 : 0.44;
+    context.font = `700 ${Math.round(size * scale)}px system-ui, sans-serif`;
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(face.mark, centre, centre + size * 0.02);
   }
+};
+
+/**
+ * The printed removal band: one diagonal across the face, in the edge ink.
+ *
+ * Exported because a UK Indian/CW/1st counter has no printed reduced back in
+ * the module; the scene paints the front and then lays this band over it.
+ */
+export const drawReductionBand = (
+  context: CanvasRenderingContext2D,
+  size: number,
+  colour: string,
+): void => {
+  const centre = size / 2;
+  const radius = size * 0.44;
+  context.strokeStyle = colour;
+  context.lineWidth = Math.max(3, size * 0.045);
+  context.beginPath();
+  context.moveTo(centre - radius * 0.8, centre + radius * 0.8);
+  context.lineTo(centre + radius * 0.8, centre - radius * 0.8);
+  context.stroke();
 };
 
 /**

@@ -283,9 +283,13 @@ describe("independent India is uncontrolled (33.2.2)", () => {
     expect(G.spaces.bengal.control).toBe("UK");
     expect(G.spaces.bengal.fort).not.toBeNull();
     expect(G.units[army.id].space).toBe("bengal");
-    // The Indian-specific ban does not leak to Bengal's own British path:
-    // the only reason a British build is refused is Professional Army.
-    expect(canRecruitIn(G, "UK", "bengal", "army").reasons.join(" ")).toMatch(/Professional Army/);
+    // 12.2 makes every army built in Bengal an Indian army; Bengal's separate
+    // status keeps it controlled and garrisonable, but there is no British
+    // build path there.  The kept Indian army already fills the post-
+    // independence limit of one.
+    const bengalBuild = canRecruitIn(G, "UK", "bengal", "army");
+    expect(bengalBuild.allowed).toBe(false);
+    expect(bengalBuild.reasons.join(" ")).toMatch(/India is independent|Indian army cap/);
   });
 });
 

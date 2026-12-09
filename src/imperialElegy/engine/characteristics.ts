@@ -31,7 +31,8 @@ import {
 import {POWER_DEFS, PowerDef} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {SPACES, TSRR_ROUTE, isNavalBox, neighboursOf} from "../constant/spaces";
-import {nonPlayerHasCounterFor} from "./counters";
+import {hasUkArmyCounterFor, nonPlayerHasCounterFor} from "./counters";
+import {isCwArmySpace, isIndianArmySpace} from "./ukArmy";
 import {
   ARAB_KEY_SPACES,
   EGYPTIAN_SPACES,
@@ -44,6 +45,7 @@ import {
   isArmyKind,
   minorHasLoc,
   isHomeSpace,
+  isTerritorialKeyForPower,
   isPower,
   industrializationModifier,
   landStackingLimit,
@@ -710,15 +712,11 @@ export interface BritishRecruitment {
 }
 
 /**
- * 33.2.1: "The CW army can only be built during the GW, and it must be built
- * in Australia/New Zealand or Canada."  The two printed spaces, in one place
- * so the build decision, the board control and the tests agree.
+ * 33.2.1's printed CW build spaces live with the other UK army identities in
+ * `ukArmy.ts`; re-exported here because the board and the tests have always
+ * read them from `characteristics`.
  */
-export const CW_ARMY_SPACES: readonly SpaceId[] = ["australia-new-zealand", "canada"] as const;
-
-/** True when `space` is one of the printed CW-army build spaces (33.2.1). */
-export const isCwArmySpace = (space: SpaceId | null | undefined): boolean =>
-  space !== null && space !== undefined && CW_ARMY_SPACES.includes(space);
+export {CW_ARMY_SPACES, isCwArmySpace} from "./ukArmy";
 
 export interface OttomanRecruitment {
   separateManpower: true;
@@ -1000,8 +998,18 @@ export const canRecruitIn = (
     // power-specific limit (Professional Army, colonial manpower, Local
     // Autonomy) is the more useful reason, and callers that quote it in a
     // refusal message must not be shadowed by a stacking line.
+    // The UK's three standing-army families are separate builds.  A British
+    // army must not flip an Indian/CW counter (and the reverse): the recruit
+    // move already filters its upgrade candidate this way, and the gate must
+    // answer the same question or it reports a legal refit the move refuses.
+    const cw = power === "UK" && ctx.cw === true;
+    const indian = power === "UK" && !cw && (ctx.indian ?? isIndianArmySpace(space));
     const sameKind = landUnitsIn(G, space).filter(
-      (unit) => unit.owner === power && unit.kind === "army" && (unit.flags?.cw === true) === (ctx.cw === true),
+      (unit) =>
+        unit.owner === power &&
+        unit.kind === "army" &&
+        (unit.flags?.cw === true) === cw &&
+        (unit.flags?.indian === true) === indian,
     );
     // A reduced army of the same nationality is flipped in place: it adds no
     // counter, so neither the stacking cap nor a manpower/counter ceiling may
@@ -1017,7 +1025,7 @@ export const canRecruitIn = (
     if (power === "UK") {
       // 33.2.1 Commonwealth army: colonial manpower, Great War only, and only
       // in Australia/New Zealand or Canada.
-      if (ctx.cw === true) {
+      if (cw) {
         if (limits.british?.cwArmyAvailable !== true) {
           return reject(["The CW army can only be built during the GW"]);
         }
@@ -1032,12 +1040,18 @@ export const canRecruitIn = (
           if (currentColonialArmies(G) >= colonial) {
             return reject([`Colonial manpower limit ${colonial} reached for Indian and CW armies`]);
           }
+          if (!hasUkArmyCounterFor(G, "cw")) {
+            return reject(["No Commonwealth army counter remains"]);
+          }
         }
         return stacked ? reject(["CW army within colonial manpower"]) : {power, space, kind, allowed: true, reasons: ["CW army within colonial manpower"]};
       }
       // The Indian Army (33.2): Indian armies draw on colonial manpower, never
       // on British manpower, and the UK may field no more than that track.
-      if (ctx.indian === true) {
+      if (indian === true) {
+        if (!isIndianArmySpace(space)) {
+          return reject(["Indian armies must be built in India or Bengal"]);
+        }
         if (!upgrade) {
           if (G.powers.UK.indiaIndependent) {
             return reject(["India is independent: no new Indian armies may be built"]);
@@ -1051,14 +1065,27 @@ export const canRecruitIn = (
           if (currentColonialArmies(G) >= cap) {
             return reject([`Colonial manpower limit ${cap} reached for Indian and CW armies`]);
           }
+          if (!hasUkArmyCounterFor(G, "indian")) {
+            return reject(["No Indian army counter remains"]);
+          }
         }
         return stacked ? reject(["Indian army within colonial manpower"]) : {power, space, kind, allowed: true, reasons: ["Indian army within colonial manpower"]};
+      }
+      // 12.2: a British standing army is placed in a home *territorial* key.
+      // The UK's colonial home keys (Canada, India, South Africa, …) are not
+      // territorial, so a British build cannot be hidden there; an Indian or
+      // CW build is the only army those spaces accept.
+      if (!isTerritorialKeyForPower(G, space, "UK")) {
+        return reject([`British armies must be built in a home territorial key`]);
       }
       if (!upgrade && limits.british?.preGw && !limits.british.canBuildAnotherBritishArmy) {
         return reject(["Professional Army: only the 1st British Army may be built before the GW"]);
       }
       if (!upgrade && !limits.british?.preGw && limits.currentArmies >= limits.armyLimit) {
         return reject([`British manpower limit ${limits.armyLimit} reached`]);
+      }
+      if (!upgrade && !hasUkArmyCounterFor(G, "british")) {
+        return reject(["No British army counter remains"]);
       }
     } else if (power === "OT") {
       const type = ctx.ottoman ?? "turkish";

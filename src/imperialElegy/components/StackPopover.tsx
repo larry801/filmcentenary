@@ -28,7 +28,7 @@ import type {ImperialElegyState, Power, PowerOrMinor, SpaceId, UnitKind} from ".
 import {SPACES, neighboursOf, spaceLabel} from "../constant/spaces";
 import {effectiveKeyType, hasLoc} from "../engine/rules";
 import {AU_NAMES} from "./seatNames";
-import {bi, controlLabel} from "./boardHelpers";
+import {bi, controlLabel, ukArmyVariantLabel} from "./boardHelpers";
 import {spaceFlashpointNames} from "./flashpointHints";
 import type {ieT} from "./i18n";
 import {spaceFacts, type SpaceFacts} from "./spaceFacts";
@@ -131,11 +131,15 @@ const UnitRows = ({
 }: {groups: SpaceFacts["groups"]; locale: "en" | "zh_CN"; auFormed: boolean; testId?: string}) => (
   <ul className="ie-stack-popover-list">
     {groups.map((entry) => (
-      <li key={`${entry.power}-${entry.kind}-${entry.reduced ? "r" : "f"}`}
+      <li key={`${entry.power}-${entry.kind}-${entry.reduced ? "r" : "f"}-${entry.variant ?? ""}`}
         className="ie-stack-popover-row"
-        data-testid={testId === undefined ? undefined : `${testId}-${entry.power}-${entry.kind}`}>
+        data-testid={testId === undefined
+          ? undefined
+          : `${testId}-${entry.power}-${entry.kind}${entry.variant === undefined ? "" : `-${entry.variant}`}`}>
         <i className={`ie-stack-popover-pip ie-power-pip-${String(entry.power).toLowerCase()}`} aria-hidden="true"/>
-        <span className="ie-stack-popover-kind">{kindName(locale, entry.kind)}</span>
+        <span className="ie-stack-popover-kind">
+          {entry.variant === undefined ? kindName(locale, entry.kind) : ukArmyVariantLabel(locale, entry.variant)}
+        </span>
         <span className="ie-stack-popover-power">{powerName(locale, entry.power, auFormed)}</span>
         <span className="ie-stack-popover-count">×{entry.count}</span>
         {entry.reduced && (
@@ -347,7 +351,13 @@ export const StackPopover = ({
         <SpaceCardBody G={G as ImperialElegyState} space={space as SpaceId} locale={locale}
           auFormed={auFormed} viewer={viewer} testId={testId}/>
       ) : entries.length > 0 && <UnitRows groups={
-        entries.map((entry) => ({power: entry.power, kind: entry.kind, count: entry.count, reduced: entry.reduced}))
+        entries.map((entry) => ({
+          power: entry.power,
+          kind: entry.kind,
+          count: entry.count,
+          reduced: entry.reduced,
+          ...(entry.variant === undefined ? {} : {variant: entry.variant}),
+        }))
       } locale={locale} auFormed={auFormed} testId={testId}/>}
 
       {mapHint !== null && mapHint !== undefined && mapHint !== "" && (

@@ -36,7 +36,7 @@
     "goals": 48,
     "backs": 4,
     "counters": 312,
-    "unitFaces": 53
+    "unitFaces": 56
   },
   "assets": [
     {
@@ -6166,6 +6166,42 @@
       "published": "units/UK-army-reduced.png",
       "checksum": "14b71b297c828ba13e0da366a9536a64e4efa597570a1dd463db1d8207a35998",
       "bytes": 29456,
+      "width": 141,
+      "height": 141,
+      "source": "buildFile.xml PrototypeDefinition",
+      "note": null
+    },
+    {
+      "kind": "unitFace",
+      "id": "UK-armyFirst-full",
+      "original": "images/Army 1st UK.png",
+      "published": "units/UK-armyFirst-full.png",
+      "checksum": "4022a9437d244f0dc91c65bd6977c538248f70717a832dc8b51bf1b7b711da06",
+      "bytes": 38556,
+      "width": 141,
+      "height": 141,
+      "source": "buildFile.xml PrototypeDefinition",
+      "note": null
+    },
+    {
+      "kind": "unitFace",
+      "id": "UK-armyIndian-full",
+      "original": "images/Army UK IND.png",
+      "published": "units/UK-armyIndian-full.png",
+      "checksum": "b582cf681bef227ef1b9f8d20f55d0504267f85f4b44a62e45a956a501582496",
+      "bytes": 41400,
+      "width": 141,
+      "height": 141,
+      "source": "buildFile.xml PrototypeDefinition",
+      "note": null
+    },
+    {
+      "kind": "unitFace",
+      "id": "UK-armyCw-full",
+      "original": "images/Army UK CW.png",
+      "published": "units/UK-armyCw-full.png",
+      "checksum": "38088266e9f075e2aa9a05dab05b0c9ab790d5e356fcc5fcd7e126dcf3193566",
+      "bytes": 39688,
       "width": 141,
       "height": 141,
       "source": "buildFile.xml PrototypeDefinition",

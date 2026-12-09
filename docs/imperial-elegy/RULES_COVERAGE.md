@@ -1646,8 +1646,9 @@ Summary:
   Staff Work**, **German Confederation**, **Zollverein** (GE-controlled German
   unification spaces are keys) and **Blood and Iron!** (turn-1 NG search).
   Full Zollverein home/source treatment remains limited.
-- **UK:** no reserve armies; global pre-GW British army limit; starting 1st Army
-  +1 DRM; India card/DRM; Crown Jewel; pass/save at two; Indian armies limited
+- **UK:** no reserve armies; global pre-GW British army limit; separate British
+  / Indian / Commonwealth build locations, refits and **5 / 4 / 1** printed
+  counters; starting 1st Army +1 DRM; India card/DRM; Crown Jewel; pass/save at two; Indian armies limited
   by colonial manpower at build and auto-displaced to Bengal/India at end of
   turn/war; Indian Fort placement/exemption; **India independence** (33.2.2
   displacement/fort/army removal/1-army cap); the **March 2026 errata clause**

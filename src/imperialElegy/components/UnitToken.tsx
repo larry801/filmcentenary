@@ -13,7 +13,8 @@
  */
 import type {JSX} from "react";
 import type {Power, UnitKind} from "../types";
-import {bi} from "./boardHelpers";
+import type {UkArmyVariant} from "../engine/ukArmy";
+import {bi, ukArmyVariantLabel} from "./boardHelpers";
 import {AU_NAMES} from "./seatNames";
 import {tokenKindOf} from "./stackSummary";
 
@@ -24,6 +25,8 @@ export interface UnitTokenProps {
   /** Side length in board units. */
   size: number;
   locale: "en" | "zh_CN";
+  /** The printed UK army family, when the counter is a UK standing army. */
+  variant?: UkArmyVariant;
   testId?: string;
   /** True when a popover or label already names the counter; hides it from AT. */
   decorative?: boolean;
@@ -66,6 +69,13 @@ const HEX_POINTS = Array.from({length: 6}, (_, i) => {
   return `${(CENTRE + Math.cos(angle) * r).toFixed(2)},${(CENTRE + Math.sin(angle) * r).toFixed(2)}`;
 }).join(" ");
 
+/** The printed UK army marks.  A plain British army needs no mark. */
+const UK_ARMY_MARK: Partial<Record<UkArmyVariant, string>> = {
+  first: "1st",
+  indian: "IND",
+  cw: "CW",
+};
+
 /** A simple ship silhouette: the hull, plus a deck line and a funnel. */
 const HULL_POINTS = "1,11 19,11 14.5,16 5.5,16";
 
@@ -75,11 +85,12 @@ const ReductionBand = ({r}: {r: number}) => (
     x2={CENTRE + r * 0.9} y2={CENTRE - r * 0.9} strokeWidth={1.1} vectorEffect="non-scaling-stroke"/>
 );
 
-export const UnitToken = ({kind, power, reduced, size, locale, testId, decorative = false, auFormed = true}: UnitTokenProps): JSX.Element => {
+export const UnitToken = ({kind, power, reduced, size, locale, variant, testId, decorative = false, auFormed = true}: UnitTokenProps): JSX.Element => {
   // The shape comes from `tokenKindOf` so the map and the token never disagree
   // about which counter is a square and which is a hull.
   const shape = tokenKindOf(kind);
-  const label = `${powerName(locale, power, auFormed)} ${kindLong(locale, kind)}${reduced ? bi(locale, " · reduced", " · 受损") : ""}`;
+  const baseLabel = variant === undefined ? kindLong(locale, kind) : ukArmyVariantLabel(locale, variant);
+  const label = `${powerName(locale, power, auFormed)} ${baseLabel}${reduced ? bi(locale, " · reduced", " · 受损") : ""}`;
   const common = {
     className: `ie-unit-token ie-unit-token-${shape} ie-power-pip-${power.toLowerCase()}${reduced ? " is-reduced" : ""}`,
     width: size,
@@ -89,6 +100,7 @@ export const UnitToken = ({kind, power, reduced, size, locale, testId, decorativ
     "data-power": power,
     "data-kind": kind,
     "data-reduced": reduced ? "true" : "false",
+    ...(variant === undefined ? {} : {"data-variant": variant}),
     role: "img",
     "aria-label": label,
   } as const;
@@ -119,6 +131,12 @@ export const UnitToken = ({kind, power, reduced, size, locale, testId, decorativ
       {kind === "reserveArmy" && (
         <text className="ie-unit-token-mark" x={CENTRE} y={CENTRE + 3.4} textAnchor="middle" fontSize={11}
           fontWeight={700}>R</text>
+      )}
+      {shape === "army" && variant !== undefined && UK_ARMY_MARK[variant] !== undefined && (
+        <text className="ie-unit-token-mark" x={CENTRE} y={CENTRE + 1.9} textAnchor="middle"
+          fontSize={variant === "cw" ? 6.2 : 5.1} fontWeight={700}>
+          {UK_ARMY_MARK[variant]}
+        </text>
       )}
       {reduced && <ReductionBand r={shape === "ef" ? 5 : shape === "ship" ? 6 : 8.4}/>}
     </svg>

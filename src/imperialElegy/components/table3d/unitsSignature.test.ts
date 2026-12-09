@@ -44,6 +44,16 @@ describe("unitsSignature", () => {
     expect(unitsSignature([unit()])).not.toBe(unitsSignature([unit({naval: true})]));
   });
 
+  test("the UK army family changes the printed face and rebuilds the layer", () => {
+    const british = unit({owner: "UK"});
+    const indian = unit({owner: "UK", flags: {indian: true}});
+    const cw = unit({owner: "UK", flags: {cw: true}});
+    const first = unit({owner: "UK", flags: {firstArmy: true}});
+    expect(unitsSignature([british])).not.toBe(unitsSignature([indian]));
+    expect(unitsSignature([british])).not.toBe(unitsSignature([cw]));
+    expect(unitsSignature([british])).not.toBe(unitsSignature([first]));
+  });
+
   test("a unit in no space keeps its own sentinel", () => {
     expect(unitsSignature([unit({space: null})])).toContain("u1:-:");
     expect(unitsSignature([unit({space: null})])).not.toBe(unitsSignature([unit()]));

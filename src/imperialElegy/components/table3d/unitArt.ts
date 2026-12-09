@@ -9,6 +9,7 @@
  * token rather than a lookalike drawn from the palette.
  */
 import type {PowerOrMinor, UnitKind} from "../../types";
+import type {UkArmyVariant} from "../../engine/ukArmy";
 
 export interface UnitFaceArt {
   /** The printed front, or the reduced back after a step loss. */
@@ -17,6 +18,8 @@ export interface UnitFaceArt {
   aspect: number;
   /** The module's reserve badge, painted over the face of a reserve army. */
   badge?: string;
+  /** True when `url` is the printed reduced back rather than the front. */
+  reduced: boolean;
 }
 
 const BASE = "/imperial-elegy/units/";
@@ -42,6 +45,12 @@ const FACES: Record<string, Record<string, UnitFaceFiles | undefined>> = {
   },
   UK: {
     army: {front: "UK-army-full.png", back: "UK-army-reduced.png"},
+    // The module prints a distinct face for the 1st Army, the Indian Army and
+    // the Commonwealth Army, but has no separate reduced back for them; the
+    // scene draws the printed reduction band over the front instead.
+    armyFirst: {front: "UK-armyFirst-full.png"},
+    armyIndian: {front: "UK-armyIndian-full.png"},
+    armyCw: {front: "UK-armyCw-full.png"},
     elite: {front: "UK-elite-full.png"},
     ef: {front: "UK-ef-full.png"},
     colonialEf: {front: "UK-colonialEf-full.png"},
@@ -110,6 +119,14 @@ const roleOf = (kind: UnitKind): string => {
 /** A role one power does not print a counter for falls back to its family. */
 const FALLBACK_ROLE: Record<string, string> = {colonialEf: "ef"};
 
+/** The UK's printed standing-army faces, keyed by the unit's display variant. */
+const UK_ARMY_VARIANT_ROLE: Record<UkArmyVariant, string> = {
+  british: "army",
+  first: "armyFirst",
+  indian: "armyIndian",
+  cw: "armyCw",
+};
+
 const ASPECT: Record<string, number> = {squadron: HULL, dreadnought: HULL};
 
 /**
@@ -121,18 +138,23 @@ export const unitFaceArt = (
   power: PowerOrMinor,
   kind: UnitKind,
   reduced: boolean,
+  variant: UkArmyVariant | null = null,
 ): UnitFaceArt | null => {
   const faces = FACES[power];
   if (faces === undefined) return null;
-  const role = roleOf(kind);
+  const role = power === "UK" && kind === "army" && variant !== null
+    ? UK_ARMY_VARIANT_ROLE[variant]
+    : roleOf(kind);
   const fallback = FALLBACK_ROLE[role];
   const files = faces[role] ?? (fallback === undefined ? undefined : faces[fallback]);
   if (files === undefined) return null;
-  const file = reduced && files.back !== undefined ? files.back : files.front;
+  const hasReducedBack = reduced && files.back !== undefined;
+  const file = hasReducedBack ? files.back! : files.front;
   return {
     url: `${BASE}${file}`,
     aspect: ASPECT[role] ?? SQUARE,
     badge: kind === "reserveArmy" ? RESERVE_BADGE : undefined,
+    reduced: hasReducedBack,
   };
 };
 

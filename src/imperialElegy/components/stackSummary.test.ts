@@ -55,6 +55,19 @@ describe("stackSummary", () => {
     expect(summary[0].count).toBe(1);
   });
 
+  test("UK British, Indian, CW and 1st armies stay separate groups", () => {
+    const summary = stackSummary([
+      unit("b1", {owner: "UK", flags: {}}),
+      unit("b2", {owner: "UK", flags: {}}),
+      unit("i1", {owner: "UK", flags: {indian: true}}),
+      unit("c1", {owner: "UK", flags: {cw: true}}),
+      unit("f1", {owner: "UK", flags: {firstArmy: true}}),
+    ], "berlin");
+    expect(summary.map((entry) => `${entry.variant}:${entry.count}`)).toEqual([
+      "first:1", "british:2", "indian:1", "cw:1",
+    ]);
+  });
+
   test("owners without a counter colour are left to the space overlay", () => {
     expect(stackSummary([
       unit("a", {owner: "REBEL:bavaria" as never}),

@@ -1240,9 +1240,10 @@ export const IEMap = React.memo(
                         const box = unitsPerPx * tokenPx;
                         const step = box * 0.9;
                         return (
-                          <g key={`${entry.power}-${entry.kind}-${entry.reduced ? "r" : "f"}`}
+                          <g key={`${entry.power}-${entry.kind}-${entry.reduced ? "r" : "f"}-${entry.variant ?? ""}`}
                             transform={`translate(${origin.x - slot * step} ${origin.y - slot * step})`}>
                             <UnitToken kind={entry.kind} power={entry.power} reduced={entry.reduced}
+                              variant={entry.variant}
                               size={box} locale={locale} decorative
                               auFormed={auFormedForState(G)}
                               testId={`ie-token-${id}-${slot}`}/>

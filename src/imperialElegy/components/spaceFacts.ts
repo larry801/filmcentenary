@@ -12,6 +12,7 @@
  * skipped them disagreed with the map under the reader's pointer.
  */
 import type {ImperialElegyState, PowerOrMinor, SpaceId, Unit, UnitKind} from "../types";
+import {type UkArmyVariant, ukArmyVariantOf} from "../engine/ukArmy";
 import {POWER_KEYS} from "./boardHelpers";
 import {isOneStep, kindRank, type StackEntry, stackSummary} from "./stackSummary";
 
@@ -20,10 +21,12 @@ export interface SpaceUnitGroup {
   /** Every owner, not only the six major powers. */
   power: PowerOrMinor;
   kind: UnitKind;
-  /** How many units share this owner, kind and state. */
+  /** How many units share this owner, kind, state and UK family. */
   count: number;
   /** True when these counters have taken a step loss (one step left). */
   reduced: boolean;
+  /** The printed UK army family; absent for every other counter. */
+  variant?: UkArmyVariant;
 }
 
 /** The space's counters, sorted for the card and for the map's tokens. */
@@ -37,6 +40,11 @@ export interface SpaceFacts {
 }
 
 const isMajor = (owner: string): boolean => (POWER_KEYS as string[]).includes(owner);
+
+/** Keep the printed UK counter families together in a readable order. */
+const UK_VARIANT_ORDER: readonly UkArmyVariant[] = ["first", "british", "indian", "cw"] as const;
+const variantRank = (variant: UkArmyVariant | undefined): number =>
+  variant === undefined ? -1 : UK_VARIANT_ORDER.indexOf(variant);
 
 /**
  * Order the groups the way a player reads a stack: the major powers in seat
@@ -53,6 +61,7 @@ const compareGroups = (a: SpaceUnitGroup, b: SpaceUnitGroup): number => {
     : String(a.power).localeCompare(String(b.power));
   return byPower ||
     kindRank(a.kind) - kindRank(b.kind) ||
+    variantRank(a.variant) - variantRank(b.variant) ||
     Number(a.reduced) - Number(b.reduced);
 };
 
@@ -76,10 +85,17 @@ export const spaceUnitGroups = (G: ImperialElegyState, space: SpaceId): SpaceUni
     // Same rule as `stackSummary`, so the card and the tokens never disagree
     // about which counters are reduced.
     const reduced = isOneStep(unit.kind) ? false : unit.steps <= 1;
-    const key = `${unit.owner}|${unit.kind}|${reduced ? "r" : "f"}`;
+    const variant = ukArmyVariantOf(unit) ?? undefined;
+    const key = `${unit.owner}|${unit.kind}|${reduced ? "r" : "f"}|${variant ?? ""}`;
     const existing = groups.get(key);
     if (existing) existing.count += 1;
-    else groups.set(key, {power: unit.owner, kind: unit.kind, count: 1, reduced});
+    else groups.set(key, {
+      power: unit.owner,
+      kind: unit.kind,
+      count: 1,
+      reduced,
+      ...(variant === undefined ? {} : {variant}),
+    });
   }
   return [...groups.values()].sort(compareGroups);
 };

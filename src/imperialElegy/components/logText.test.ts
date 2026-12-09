@@ -500,6 +500,15 @@ describe("Imperial Elegy engine log localization", () => {
     expect(leaks).toEqual([]);
   });
 
+  it("distinguishes an Indian recruit from a British or CW one", () => {
+    const entry: LogTextEntry = {key: "recruited", power: "UK", args: {kind: "army", space: "bengal", indian: true}};
+    expect(logText(entry, "en")).toContain("Indian army");
+    expect(logText(entry, "zh_CN")).toContain("英印军");
+    const cw: LogTextEntry = {key: "recruited", power: "UK", args: {kind: "army", space: "canada", cw: true}};
+    expect(logText(cw, "en")).toContain("CW army");
+    expect(logText(cw, "zh_CN")).toContain("自治领军");
+  });
+
   it("renders card, space and power arguments through the shared data", () => {
     const played = {key: "cardPlayed", power: "GE" as const, args: {card: CARD_ID, mode: "event"}};
     expect(logText(played, "en")).toContain(CARD.title);

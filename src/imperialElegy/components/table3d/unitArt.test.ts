@@ -63,6 +63,25 @@ test("an owner the module prints no counter for has no face", () => {
   expect(unitFaceArt("Bavaria", "army", false)).toBeNull();
 });
 
+test("the UK's British, 1st, Indian and CW armies use their printed faces", () => {
+  const first = unitFaceArt("UK", "army", false, "first")!;
+  const indian = unitFaceArt("UK", "army", false, "indian")!;
+  const cw = unitFaceArt("UK", "army", false, "cw")!;
+  const british = unitFaceArt("UK", "army", false, "british")!;
+  expect(first.url).toBe("/imperial-elegy/units/UK-armyFirst-full.png");
+  expect(indian.url).toBe("/imperial-elegy/units/UK-armyIndian-full.png");
+  expect(cw.url).toBe("/imperial-elegy/units/UK-armyCw-full.png");
+  expect(british.url).toBe("/imperial-elegy/units/UK-army-full.png");
+  for (const art of [first, indian, cw, british]) {
+    expect(existsSync(published(art.url))).toBe(true);
+  }
+  // The module has no reduced backs for the three special counters: the scene
+  // keeps the front and draws the band over it.
+  expect(unitFaceArt("UK", "army", true, "indian")!.url).toBe(indian.url);
+  expect(unitFaceArt("UK", "army", true, "indian")!.reduced).toBe(false);
+  expect(unitFaceArt("UK", "army", true, "british")!.reduced).toBe(true);
+});
+
 test("the colonial EF falls back to the power's expeditionary counter", () => {
   const colonial = unitFaceArt("FR", "eliteColonialEf", false)!;
   expect(colonial.url).toBe("/imperial-elegy/units/FR-colonialEf-full.png");

@@ -129,7 +129,7 @@ import {
 } from "./combat";
 import {planNavalMove, requestDardanellesPassage, requestStraitPassages} from "./navalMovement";
 import {botFreeRedeployment, gwBotPowers} from "./botRedeployment";
-import {counterRemaining, hasCounterFor, nonPlayerCounterRemaining, nonPlayerHasCounterFor} from "./counters";
+import {counterRemaining, hasCounterFor, nonPlayerCounterRemaining, nonPlayerHasCounterFor, ukArmyCounterRemaining} from "./counters";
 import {ALLIANCE_MAX_PLAYERS} from "./alliance";
 import {
   facedownGwCombatCards,
@@ -951,7 +951,9 @@ export const gwDraftProblem = (
   // when there is nowhere legal to put it, but a full draft needs both).
   // 27.5.2: an allied minor army or the FR Zouaves may replace the second
   // army, so one own counter is then enough.
-  const remaining = counterRemaining(G, power, "army");
+  // 27.5.2's draft builds British armies (the UK's other standing counters
+  // are Indian/CW), so the UK asks its British pool, not the mixed chart total.
+  const remaining = power === "UK" ? ukArmyCounterRemaining(G, "british") : counterRemaining(G, power, "army");
   const minorChoices = gwDraftMinorChoices(G, power, space);
   const zouaveChoice = gwDraftZouaveChoice(G, power, space);
   if (remaining !== null && remaining < (minorChoices.length > 0 || zouaveChoice !== null ? 1 : 2)) {

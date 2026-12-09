@@ -169,7 +169,7 @@ describe("during the Great War", () => {
     expect(cwArmies(G)).toHaveLength(0);
   });
 
-  test("Canada and Australia/New Zealand both accept the build and consume colonial manpower", () => {
+  test("Canada and Australia/New Zealand both accept the one printed CW counter", () => {
     const G = fresh();
     startGwBuild(G, 12);
     openColonialTrack(G);
@@ -185,18 +185,18 @@ describe("during the Great War", () => {
     expect(lastLog(G, "recruited")?.args).toMatchObject({cw: true, indian: false, space: "canada"});
     expect(recruitmentLimits(G, "UK").british).toMatchObject({currentCwArmies: 1, cwArmyLimit: 2});
 
-    // The shared colonial pool is now full: the setup Indian army + 1 CW army.
-    // A step onto the reduced Canadian counter would still be legal (it adds
-    // no army), so the cap is pinned on a fresh counter in the other space.
-    expect(recruit(G, ctx, "australia-new-zealand", "army", 1, {cw: true})).toBe(INVALID_MOVE);
-    expect(lastLog(G, "recruitRejected")?.args?.reasons).toMatch(/Colonial manpower limit 2/);
-
-    // Freeing the Indian army opens the second printed space.
+    // The chart prints exactly one CW counter.  Freeing colonial manpower does
+    // not create a second one, so the build in the other printed space is
+    // refused by the counter mix rather than by manpower.
     const indian = Object.values(G.units).find((unit) => unit.owner === "UK" && unit.flags?.indian === true)!;
     removeUnit(G, indian.id);
+    expect(recruit(G, ctx, "australia-new-zealand", "army", 1, {cw: true})).toBe(INVALID_MOVE);
+    expect(lastLog(G, "recruitRejected")?.args?.reasons).toMatch(/No Commonwealth army counter/);
+
+    // Returning the counter to the pool makes the other printed space legal.
+    removeUnit(G, canada.id);
     expect(recruit(G, ctx, "australia-new-zealand", "army", 1, {cw: true})).toBeUndefined();
-    expect(cwArmies(G)).toHaveLength(2);
-    expect(colonialCount(G)).toBe(2);
+    expect(cwArmies(G)).toHaveLength(1);
     expect(G.powers.UK.gwBudget).toBe(10);
   });
 
@@ -210,10 +210,12 @@ describe("during the Great War", () => {
     expect(lastLog(G, "recruitRejected")?.args?.reasons).toMatch(/Colonial manpower/);
 
     // 27.5.2 makes the draft the GW build action, so the British-side limits
-    // are read from the same recruit helper the move uses; the British build
-    // itself is legal (its manpower pool is not the colonial one).
-    const britishBuild = canRecruitIn(G, "UK", "canada", "army");
+    // are read from the same recruit helper the move uses.  A British build is
+    // legal in a home territorial key; Canada is a colonial home key and only
+    // accepts the CW army (12.2).
+    const britishBuild = canRecruitIn(G, "UK", "scotland", "army");
     expect(britishBuild.allowed).toBe(true);
+    expect(canRecruitIn(G, "UK", "canada", "army").allowed).toBe(false);
     // A British build does not consume the colonial track.
     expect(colonialCount(G)).toBe(1);
     expect(G.powers.UK.gwBudget).toBe(6);
@@ -224,38 +226,35 @@ describe("during the Great War", () => {
     startGwBuild(G, 12);
     openColonialTrack(G);
     const ctx = makeCtx([], seat("UK"));
-    // Free the track from the setup Indian army, then fill it with CW armies.
+    // Free the track from the setup Indian army, then spend the only CW
+    // counter.  The shared ceiling is now one army over two families.
     const indian = Object.values(G.units).find((unit) => unit.owner === "UK" && unit.flags?.indian === true)!;
     removeUnit(G, indian.id);
     expect(recruit(G, ctx, "canada", "army", 1, {cw: true})).toBeUndefined();
-    expect(recruit(G, ctx, "australia-new-zealand", "army", 1, {cw: true})).toBeUndefined();
-    expect(colonialCount(G)).toBe(2);
+    expect(colonialCount(G)).toBe(1);
+    expect(recruitmentLimits(G, "UK").british).toMatchObject({currentCwArmies: 1, currentIndianArmies: 0});
 
-    // No colonial manpower is left for a new Indian army: the Indian and CW
-    // armies share the one printed ceiling (the live GW build action is the
-    // draft, so the helper's limit is the assertion here).
-    const limits = recruitmentLimits(G, "UK").british!;
-    expect(limits.currentCwArmies).toBe(2);
-    expect(limits.cwArmyLimit).toBe(2);
-    expect(limits.currentIndianArmies + limits.currentCwArmies).toBe(2);
+    // Shrinking the shared track to one leaves no colonial manpower for a new
+    // Indian army even though an Indian counter is free.
+    G.powers.UK.secondaryManpower = 1;
+    const bengal = canRecruitIn(G, "UK", "bengal", "army", {indian: true});
+    expect(bengal.allowed).toBe(false);
+    expect(bengal.reasons.join(" ")).toMatch(/Colonial manpower limit 1/);
   });
 
-  test("the normal stacking rule still caps the CW armies in one space", () => {
+  test("the normal stacking rule still caps a CW build in one space", () => {
     const G = fresh();
     startGwBuild(G, 12);
     const ctx = makeCtx([], seat("UK"));
-    // Canada is outside Europe: at most two armies per space.  The pool is
-    // pinned per build because the move recomputes it from the colonial keys.
-    // Full-strength builds (2 CP, 12.2) keep adding counters, so the third is
-    // the one the stacking cap refuses.
-    simulateColonialManpower(G, 6);
-    expect(recruit(G, ctx, "canada", "army", 2, {cw: true})).toBeUndefined();
-    simulateColonialManpower(G, 6);
-    expect(recruit(G, ctx, "canada", "army", 2, {cw: true})).toBeUndefined();
+    // Canada is outside Europe: at most two armies per space.  The printed mix
+    // gives the UK only one CW counter, so fill the space with other UK armies
+    // and pin the colonial pool before asking for the CW build.
+    placeUnit(G, "UK", "army", "canada", 2);
+    placeUnit(G, "UK", "army", "canada", 2);
     simulateColonialManpower(G, 6);
     expect(recruit(G, ctx, "canada", "army", 2, {cw: true})).toBe(INVALID_MOVE);
     expect(lastLog(G, "recruitRejected")?.args?.reasons).toMatch(/Stacking limit reached/);
-    expect(cwArmies(G)).toHaveLength(2);
+    expect(cwArmies(G)).toHaveLength(0);
   });
 
   test("a CW build does not relabel or upgrade an existing British army", () => {
