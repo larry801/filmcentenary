@@ -92,8 +92,11 @@ the round's MEDIUM batch, driven by the eight audit reports under
   respect each display's printed maximum (the GW majors' 3-stability track, the
   per-power industry box, the manpower ceiling), and a boost of an already-maxed
   track grants the **bonus reserve army** ("can exceed players' reserve armies
-  holding box limit"), which is a deployable box resident; the UK's armies still
-  wait in `joinYourCountrysArmyPending`.
+  holding box limit"), which is a *reserve army* counter (4.2 charges it against
+  the reserve-army row, never the standing-army row), only the holding-box limit
+  is exempt, and it is a deployable box resident; when every reserve counter is
+  already in play 4.2 still binds and the gain logs `reserveArmyLimited`.  The
+  UK's armies still wait in `joinYourCountrysArmyPending`.
 - **32.1:** "Only the US can have units in the South space, thus the US can
   never be invaded" — land battles, amphibious assaults and naval entries into
   `the-south` are refused for every non-US owner while the GW is active (the

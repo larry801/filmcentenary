@@ -729,9 +729,9 @@ export const deployAttachedEliteCorps = (
 /**
  * The ids in a power's holding box that a deploy reserves action may place.
  *
- * A reserve army is the printed resident, but 25.6's bonus army from a maxed
- * track boost is also "placed in their reserve armies holding box", so both
- * kinds deploy.  An EC is deliberately excluded: it is a dependent counter
+ * A reserve army is the printed resident, and 25.6's bonus army from a maxed
+ * track boost is a reserve army too, so both kinds deploy.  An EC is
+ * deliberately excluded: it is a dependent counter
  * (5.1.3) that travels with its host (`deployAttachedEliteCorps`) and must
  * never be a deploy action's own choice.
  */
