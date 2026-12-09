@@ -764,6 +764,51 @@
   .ie-battle-result-sides { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* H-FR-5 The City of Light's roll report: a compact read-out of the die, the
+   purchased DRM, the turn comparison and the point. It shares the battle
+   report's one-dialog language but needs no two-column body, so it is narrow. */
+.ie-city-of-light-modal { width: min(520px, 100%); max-height: min(88dvh, 560px); }
+
+.ie-city-of-light-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--ie-space-2);
+  border-bottom: 1px solid var(--ie-rule);
+}
+
+.ie-city-of-light-seat { color: var(--ie-brass-soft); font-size: var(--ie-font-sm); }
+
+.ie-city-of-light-verdict { color: var(--ie-on-dark-2); font-size: var(--ie-font-lg); font-weight: var(--ie-font-lg-weight); line-height: var(--ie-font-lg-line); }
+
+.ie-city-of-light-verdict.is-hit { color: var(--ie-ok-text-dark); }
+
+.ie-city-of-light-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ie-space-2) var(--ie-space-4);
+  margin: var(--ie-space-3) 0 0;
+  padding: 0;
+}
+
+.ie-city-of-light-facts div { display: flex; flex-direction: column; gap: 1px; }
+
+.ie-city-of-light-facts dt { color: var(--ie-on-dark-2); font-size: var(--ie-font-xs); }
+
+.ie-city-of-light-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.ie-city-of-light-compare {
+  margin: var(--ie-space-3) 0 0;
+  padding: var(--ie-space-2) var(--ie-space-3);
+  border: 1px solid var(--ie-rule);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ie-city-of-light-cap { margin: var(--ie-space-2) 0 0; color: var(--ie-warn-text-dark); font-size: var(--ie-font-xs); }
+
 .ie-choice-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--ie-space-3); }
 
 .ie-choice-foot {

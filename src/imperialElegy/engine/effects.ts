@@ -3113,8 +3113,25 @@ const rollCityOfLight = (G: ImperialElegyState, ctx: Ctx, drm: number): boolean 
   const raw = die(ctx, 6);
   const total = Math.max(1, Math.min(6, raw - drm));
   const gained = total <= G.turn;
-  if (gained) G.powers.FR.cityOfLight = Math.min(6, (G.powers.FR.cityOfLight ?? 0) + 1);
+  const pointsBefore = G.powers.FR.cityOfLight ?? 0;
+  if (gained) G.powers.FR.cityOfLight = Math.min(6, pointsBefore + 1);
+  // The report id comes from the log sequence taken before `log` bumps it, so
+  // two rolls in one turn differ and every client can dismiss its own copy.
+  const logId = G.nextLogId;
   log(G, "FR", "cityOfLightRoll", {roll: raw, drm, total, gained, points: G.powers.FR.cityOfLight ?? 0});
+  // Public like `battleReport`: the result dialog is a report for every seat,
+  // not the French seat's private notification.
+  G.cityOfLightReport = {
+    id: `city-of-light-${G.turn}-${logId}`,
+    power: "FR",
+    roll: raw,
+    drm,
+    total,
+    turn: G.turn,
+    gained,
+    pointsBefore,
+    points: G.powers.FR.cityOfLight ?? 0,
+  };
   return gained;
 };
 

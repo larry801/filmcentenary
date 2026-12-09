@@ -1534,6 +1534,13 @@ export interface ImperialElegyState {
    * Optional so older saves and hand-written test states remain valid.
    */
   battleReport?: BattleReport | null;
+  /**
+   * The last H-FR-5 City of Light roll, public so every seat raises the same
+   * result dialog.  Kept like `battleReport` (a newer roll replaces it; each
+   * client dismisses its own copy by id).  Optional so older saves and
+   * hand-written test states remain valid.
+   */
+  cityOfLightReport?: CityOfLightReport | null;
   /** Pending decision that blocks the active action. */
   pending: PendingDecision | null;
   /** Stack of suspended decisions (nested responses). */
@@ -1877,6 +1884,34 @@ export interface BattleReport {
   retreatTo?: SpaceId;
   noRetreat: boolean;
   turn: number;
+}
+
+/**
+ * H-FR-5 The City of Light's public roll record.
+ *
+ * "Roll a die; if the result is less than or equal to the current turn gain 1
+ * City of Light point."  Kept after the roll so the board can raise the same
+ * result dialog for every seat, exactly like {@link BattleReport}.
+ */
+export interface CityOfLightReport {
+  /** Stable per-roll id; a client dismisses the dialog by this id. */
+  id: string;
+  /** The rolling power.  Always "FR" today; typed so the report explains itself. */
+  power: Power;
+  /** The raw die (before the purchased DRM). */
+  roll: number;
+  /** The CP the seat chose to forgo; the die was reduced by this much. */
+  drm: number;
+  /** The modified result, clamped to the printed 1–6 scale. */
+  total: number;
+  /** The campaign turn the roll was compared against. */
+  turn: number;
+  /** Whether the modified result was ≤ the turn and the point was gained. */
+  gained: boolean;
+  /** The counter before the roll (6 means the point was already capped). */
+  pointsBefore: number;
+  /** The counter after the roll, capped at the printed six. */
+  points: number;
 }
 
 export interface MoveContext {
