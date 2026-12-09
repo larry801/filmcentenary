@@ -462,7 +462,11 @@ provable without a per-rule delta table, and the terminal/protocol gates.
   separately because 25.5 scores every seat in one outbreak action.  A six-seed
   census over all six modes (36 runs, 38 362 steps) then promoted C06, C07, C08
   and C10 to `error` with no hit; C12 stays a `warn` because that census saw only
-  11 `vp` changes.
+  11 `vp` changes.  A follow-up coverage probe promoted **C03**, **C04** and
+  **C05** too: 1146 same-phase CP increases, 41 committed counters removed in
+  battle (all recorded) and 376 display-track changes, none silent.  **C01** and
+  **C02** stay `warn` because they have no population to earn it — the bots never
+  get a move refused and no card ever left `removed` and came back.
 - **`E` group (`error`).** **E01** a result names only player powers and has a
   non-empty reason; **E02** an eliminated power holds no deciding seat and, in a
   live match, is never the active power — except the 30.0/30.1 window where a
