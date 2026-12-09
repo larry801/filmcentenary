@@ -148,7 +148,7 @@ export const C03: Invariant = {
   code: "C03",
   rule: "12.0 / 14.3",
   level: "cheap",
-  severity: "warn",
+  severity: "error",
   title: "the CP wallet grows only by a played card, an event or a chain",
   check: (G, ctx: CheckContext) => {
     const before = ctx.before;
@@ -200,7 +200,7 @@ export const C04: Invariant = {
   code: "C04",
   rule: "18.4 / 18.6",
   level: "cheap",
-  severity: "warn",
+  severity: "error",
   title: "a main-force counter removed during a battle is in its casualty record",
   check: (G, ctx: CheckContext) => {
     const before = ctx.before;
@@ -303,7 +303,7 @@ export const C05: Invariant = {
   code: "C05",
   rule: "7.x",
   level: "cheap",
-  severity: "warn",
+  severity: "error",
   title: "a display track changes only alongside a log entry or a decision",
   check: (G, ctx: CheckContext) => {
     const before = ctx.before;

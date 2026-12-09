@@ -206,11 +206,15 @@ is absent, which is what keeps the direct `checkAll(fresh)` calls and the card
 sweeps unchanged, and all run at the `cheap` level (they read two states and no
 board derivation).
 
-`C01`–`C05`, `C09` and `C11` ship as `warn`.  `C06`, `C07`, `C08` and `C10`
-were promoted to `error` after a six-seed census over all six modes (36 runs,
-38 362 steps) with no hit: a fresh check's false-positive rate is unknown until
-it has run a full census, and these four had none.  `C12` stays a warn — the
-same census observed only 11 `vp` changes, too thin a sample to promote.
+`C01`, `C02`, `C09` and `C11` ship as `warn`.  `C03`, `C04`, `C05`, `C06`,
+`C07`, `C08` and `C10` are `error`.  The first four were promoted after a
+coverage probe measured the write population each judges with no hit: 1146 CP
+increases (C03), 160 battle steps of which 41 removed a committed army/ship —
+all 41 recorded (C04), 376 display-track changes (C05).  `C06`–`C08`/`C10`
+came from the six-seed census (36 runs, 38 362 steps).  `C01`/`C02` stay warn
+because the census gives them *no* population to earn promotion: the bots never
+get an action refused, and no card ever leaves `removed` and returns.  `C12`
+stays a warn too — the same census observed only 11 `vp` changes.
 
 | id | rule | asserts |
 | --- | --- | --- |
@@ -419,13 +423,17 @@ move and still needs its entry.
 
 #### Promotion
 
-`C06`, `C07`, `C08` and `C10` are `error`: a six-seed census over all six modes
-(36 runs, 38 362 steps) produced no hit for any of them, and their probes had
-already measured the write populations they cover (85 WTT moves, 106 control
-moves, 133 alliance moves, 1266 unit moves).  `C12` remains `warn`: the same
-census saw only 11 `vp` changes, and a check with that little coverage is not
-earned by a quiet run.  The shared explanation test is the same for all five;
-promotion is per check, on its own population.
+`C03`, `C04`, `C05`, `C06`, `C07`, `C08` and `C10` are `error`.  `C01`–`C05`
+came from a dedicated coverage probe (two seeds, six modes, 12 772 steps and a
+separate three-seed C01/C02 sweep of 18 074 steps): C03 saw 1146 same-phase CP
+increases with no hit, C04 saw 41 committed counters removed in battle with
+every one recorded, C05 saw 376 display-track changes with no silent write.
+`C01` and `C02` saw zero population — the bots never had an action refused and
+no card ever returned from `removed` — so a quiet run proves nothing about
+them.  `C06`–`C08`/`C10` came from the six-seed census (85 WTT moves, 106
+control moves, 133 alliance moves, 1266 unit moves).  `C12` remains `warn`:
+11 `vp` changes is too thin a sample.  Promotion is per check, on its own
+measured population; the shared explanation test is irrelevant to that decision.
 
 The wide census also surfaced two *pre-existing* `error` breaks outside this
 group's scope — A05 and E02.  A05 (RU holds 6 army counters against a pool of
