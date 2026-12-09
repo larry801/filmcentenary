@@ -106,8 +106,11 @@ A standee wears the module's own counter. `unitArt.ts` maps (power, kind,
 reduced) to a published face under `units/` — the printed front, or the back the
 module's "Reduced" layer flips to after a step loss — and the face is painted
 into a canvas texture (`counterFace.ts`), with the module's reserve badge over a
-reserve army. A squadron keeps its printed 200 × 120 proportions, so its standee
-is wider and shorter than an army's.
+reserve army. The UK's 1st, Indian and Commonwealth armies keep their own
+printed faces (`UK-armyFirst`, `UK-armyIndian`, `UK-armyCw`); the module has no
+reduced backs for those three, so the table keeps the front and draws the
+printed removal band over it. A squadron keeps its printed 200 × 120
+proportions, so its standee is wider and shorter than an army's.
 
 The standee is on the table before the image decodes, so the same canvas is
 first painted with a drawn stand-in — the printed family's shape in the power's

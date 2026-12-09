@@ -99,6 +99,12 @@ UNIT_FACES = {
     },
     "UK": {
         "army": ("Army UK.png", "Army UK B.png"),
+        # The printed 1st Army, Indian Army and Commonwealth Army faces.  The
+        # module has no separate reduced backs for them; the 3D table keeps the
+        # front and draws the removal band over it.
+        "armyFirst": ("Army 1st UK.png", None),
+        "armyIndian": ("Army UK IND.png", None),
+        "armyCw": ("Army UK CW.png", None),
         "elite": ("UK Elite Corps.png", None),
         "ef": ("UK Exp Force.png", None),
         "colonialEf": ("UK Exp Force 1 DRM.png", None),

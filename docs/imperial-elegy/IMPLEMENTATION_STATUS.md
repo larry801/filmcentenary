@@ -148,6 +148,53 @@ escape is never the refused move).  Local: `npx tsc --noEmit` clean apart from
 the pre-existing missing `three` module in `table3d/scene.ts`; both suites green.
 Authoritative full run is GitHub Actions.
 
+## Fixed: the British, Indian and Commonwealth armies are distinct counters (2026-12-09)
+
+Branch `fix/ie-uk-army-distinction`.  The engine already carried
+`flags.indian`, `flags.cw` and `flags.firstArmy`, but several live paths still
+treated the UK's standing armies as one family.
+
+- **Build location (12.2).**  `canRecruitIn` now normalizes the UK family from
+  the space exactly as `recruit` does.  A British build needs a home
+  *territorial* key; an Indian build needs India or Bengal; the CW build keeps
+  its Great War-only Australia/New Zealand/Canada gate.  A British army can no
+  longer be built in Canada, India or another colonial home key.
+- **Refits and 20.1.**  The upgrade candidate is filtered by family:
+  `canRecruitIn`, `militarismOptions`, `applyMilitarismChoice` and the Rule 34
+  bot all flip only a reduced army of the family the step pays for.
+- **Counter pool (4.2).**  `UK_ARMY_COUNTERS` records the printed **5 British /
+  4 Indian / 1 Commonwealth** mix.  `ukArmyCounterRemaining` /
+  `hasUkArmyCounterFor` are used by `recruit`, the Great War draft and the bot;
+  a sixth British army, a fifth Indian army and a second CW army are refused
+  even when manpower would otherwise allow them.
+- **Display.**  `ukArmyVariantOf` names `British army`, `1st Army`,
+  `Indian army` and `Commonwealth army` in both languages.  The map's
+  `stackSummary` and the space card keep the four families as separate groups,
+  the 2D token prints `IND` / `CW` / `1st`, and the recruit row reads
+  “Recruit British army” or “Recruit Indian army”.  The 3D table uses the
+  module's `Army 1st UK`, `Army UK IND` and `Army UK CW` faces; those three
+  have no printed reduced back, so a reduced counter keeps its face and gets
+  the printed removal band.
+- **Not changed:** the documented Join Your Country's Army pool approximation;
+  the free outbreak armies still use the existing 4.2 cap.
+- **Census follow-up:** the changed army builds move the seeded `navy` game to
+  game over at a sampled step.  `tools/ie-sim/views.test.ts` now treats the
+  final result's goal breakdown as public, which is what `privacy.ts` already
+  documents for the one final score report; the D02 leak check stays sensitive
+  for every in-progress state.
+
+Coverage: `ukArmyDistinction.test.ts` (11), plus updated `cwArmy.test.ts`,
+`joinYourCountrysArmy.test.ts`, `indiaIndependence.test.ts`,
+`stackSummary.test.ts`, `spaceFacts.test.ts`, `StackPopover.test.tsx`,
+`localization.test.tsx`, `logText.test.ts`, `table3d/unitArt.test.ts`,
+`table3d/unitsSignature.test.ts` and `table3d/counterFace.test.ts`.
+
+Local gate: `tsc --noEmit` clean; 51/51 affected engine/board jest suites
+(1449 tests) and 19/19 map/3D suites (377 tests).  `python3
+scripts/extract-imperial-elegy.py --check` verifies 557 assets and
+`yarn ie:table:check` passes.  GitHub Actions is the authoritative full result
+for this commit.
+
 ## Added: the rest of the D and E invariant groups (2026-12-08)
 
 Branch `test/ie-invariants-d-e`.  Completes both groups the catalog still

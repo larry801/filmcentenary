@@ -80,6 +80,17 @@ describe("zh_CN localization of constructed engine text", () => {
     expect(unitLabel(army, ieStringsFor("zh_CN"))).toBe("GE army · full");
   });
 
+  test("UK army chips name the printed family in both languages", () => {
+    const uk = (flags: Record<string, boolean>): Unit => ({
+      id: "u1", kind: "army", owner: "UK", space: "london", steps: 2, naval: false, flags,
+    } as unknown as Unit);
+    expect(unitLabel(uk({}), ieStringsFor("zh_CN"), "zh_CN")).toBe("UK 英国本土军 · 满编");
+    expect(unitLabel(uk({indian: true}), ieStringsFor("zh_CN"), "zh_CN")).toBe("UK 英印军 · 满编");
+    expect(unitLabel(uk({cw: true}), ieStringsFor("zh_CN"), "zh_CN")).toBe("UK 自治领军 · 满编");
+    expect(unitLabel(uk({firstArmy: true}), ieStringsFor("zh_CN"), "zh_CN")).toBe("UK 第一军团 · 满编");
+    expect(unitLabel(uk({indian: true}), ieStringsFor("en"), "en")).toBe("UK Indian army · full");
+  });
+
   test("a room chart link prints the chart's Chinese title, not its id", () => {
     expect(ruleRefDisplayLabel("chart:influence-track", "zh_CN")).toBe("玩家面板");
     expect(ruleRefDisplayLabel("chart:war-aims-minors", "zh_CN")).toBe("战争目标与小国");

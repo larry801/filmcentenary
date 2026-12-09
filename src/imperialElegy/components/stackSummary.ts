@@ -8,16 +8,19 @@
  * entry with a count.
  */
 import type {Power, SpaceId, Unit, UnitKind} from "../types";
+import {type UkArmyVariant, ukArmyVariantOf} from "../engine/ukArmy";
 import {POWER_KEYS} from "./boardHelpers";
 
-/** One counter group standing on a space: same owner, same kind, same state. */
+/** One counter group standing on a space: same owner, kind, state and UK family. */
 export interface StackEntry {
   power: Power;
   kind: UnitKind;
-  /** How many units of this (power, kind, reduced) are in the stack. */
+  /** How many units of this (power, kind, reduced, variant) are in the stack. */
   count: number;
   /** True when these counters have taken a step loss (one step left). */
   reduced: boolean;
+  /** The printed UK army family; absent for every other counter. */
+  variant?: UkArmyVariant;
 }
 
 /** The shapes a counter can print as. */
@@ -41,6 +44,15 @@ const KIND_ORDER: UnitKind[] = [
 export const kindRank = (kind: UnitKind): number => {
   const index = KIND_ORDER.indexOf(kind);
   return index < 0 ? KIND_ORDER.length : index;
+};
+
+/** Printed UK family order: the 1st British Army first, then British/Indian/CW. */
+const UK_VARIANT_ORDER: readonly UkArmyVariant[] = ["first", "british", "indian", "cw"] as const;
+
+const variantRank = (variant: UkArmyVariant | undefined): number => {
+  if (variant === undefined) return -1;
+  const index = UK_VARIANT_ORDER.indexOf(variant);
+  return index < 0 ? UK_VARIANT_ORDER.length : index;
 };
 
 /**
@@ -87,12 +99,19 @@ export const stackSummary = (units: Unit[], space: SpaceId): StackEntry[] => {
     if (unit.space !== space) continue;
     if (!(POWER_KEYS as string[]).includes(unit.owner)) continue;
     const reduced = isOneStep(unit.kind) ? false : unit.steps <= 1;
-    const key = `${unit.owner}|${unit.kind}|${reduced ? "r" : "f"}`;
+    const variant = ukArmyVariantOf(unit) ?? undefined;
+    const key = `${unit.owner}|${unit.kind}|${reduced ? "r" : "f"}|${variant ?? ""}`;
     const existing = groups.get(key);
     if (existing) {
       existing.count += 1;
     } else {
-      groups.set(key, {power: unit.owner as Power, kind: unit.kind, count: 1, reduced});
+      groups.set(key, {
+        power: unit.owner as Power,
+        kind: unit.kind,
+        count: 1,
+        reduced,
+        ...(variant === undefined ? {} : {variant}),
+      });
     }
   }
 
@@ -103,5 +122,6 @@ export const stackSummary = (units: Unit[], space: SpaceId): StackEntry[] => {
   return [...groups.values()].sort((a, b) =>
     powerRank(a.power) - powerRank(b.power) ||
     kindRank(a.kind) - kindRank(b.kind) ||
+    variantRank(a.variant) - variantRank(b.variant) ||
     Number(a.reduced) - Number(b.reduced));
 };

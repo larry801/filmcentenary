@@ -95,6 +95,21 @@ describe("StackPopover as the space card", () => {
     expect(render({G: state({units}), space: "berlin" as SpaceId})).toContain("受损");
   });
 
+  test("names the UK army families instead of collapsing them into one Army row", () => {
+    const units = [
+      {...army("b1", "UK"), flags: {}},
+      {...army("i1", "UK"), flags: {indian: true}},
+      {...army("c1", "UK"), flags: {cw: true}},
+      {...army("f1", "UK"), flags: {firstArmy: true}},
+    ];
+    const html = render({G: state({units}), space: "berlin" as SpaceId});
+    expect(html).toContain("英国本土军");
+    expect(html).toContain("英印军");
+    expect(html).toContain("自治领军");
+    expect(html).toContain("第一军团");
+    expect((html.match(/ie-space-tooltip-row-/g) ?? []).length).toBe(4);
+  });
+
   test("shows a trench posture only when there is one", () => {
     const plain = render({G: state(), space: "berlin" as SpaceId});
     expect(plain).not.toContain('data-testid="ie-space-tooltip-trench"');

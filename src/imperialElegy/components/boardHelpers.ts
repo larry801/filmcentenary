@@ -6,6 +6,7 @@ import {SPACES, spaceLabel} from "../constant/spaces";
 import {POWER_DEFS} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {gwAllyImpulseFor, minorController} from "../engine/rules";
+import {type UkArmyVariant, ukArmyVariantOf} from "../engine/ukArmy";
 import {ieT} from "./i18n";
 import type {GwImpulseReason} from "../engine/gwImpulse";
 import {
@@ -477,6 +478,26 @@ const UNIT_KIND_LABEL: Record<string, {en: string; zh: string}> = {
 };
 
 /**
+ * The UK's three standing-army families, as the board names them.
+ *
+ * The printed counters say ARMY, IND, CW and 1st ARMY; on a chip or in a log a
+ * reader needs the words, because the rule difference (colonial manpower, the
+ * unstable-India DRM, the one-army cap) is invisible otherwise.
+ */
+export const UK_ARMY_VARIANT_LABEL: Record<UkArmyVariant, {en: string; zh: string}> = {
+  british: {en: "British army", zh: "英国本土军"},
+  indian: {en: "Indian army", zh: "英印军"},
+  cw: {en: "Commonwealth army", zh: "自治领军"},
+  first: {en: "1st Army", zh: "第一军团"},
+};
+
+/** The display name of one UK army variant. */
+export const ukArmyVariantLabel = (locale: "en" | "zh_CN", variant: UkArmyVariant): string => {
+  const label = UK_ARMY_VARIANT_LABEL[variant];
+  return bi(locale, label.en, label.zh);
+};
+
+/**
  * A unit's chip label: owner code, kind and whether it is at full strength.
  *
  * `locale` defaults to English so the engine-side callers that only need a
@@ -484,8 +505,11 @@ const UNIT_KIND_LABEL: Record<string, {en: string; zh: string}> = {
  * language.
  */
 export const unitLabel = (u: Unit, t: ReturnType<typeof ieT>, locale: "en" | "zh_CN" = "en"): string => {
+  const variant = ukArmyVariantOf(u);
   const kind = UNIT_KIND_LABEL[u.kind];
-  const base = kind === undefined ? u.kind : bi(locale, kind.en, kind.zh);
+  const base = variant !== null
+    ? ukArmyVariantLabel(locale, variant)
+    : kind === undefined ? u.kind : bi(locale, kind.en, kind.zh);
   const strength = u.steps > 1
     ? bi(locale, " · full", " · 满编")
     : bi(locale, " · reduced", " · 减员");

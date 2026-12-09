@@ -1,4 +1,5 @@
 import {ImperialElegyState, Power, PowerOrMinor, POWERS, UnitKind} from "../types";
+import {type UkArmyFlavor, ukArmyFlavorOf} from "./ukArmy";
 
 /**
  * Rule 4.2 — counter limits.
@@ -86,6 +87,38 @@ export const PLAYER_COUNTER_CHART: Readonly<Record<Power, PlayerCounterChart>> =
 };
 
 /**
+ * The printed UK standing-army mix: five British armies (the 1st Army is one
+ * of them), four Indian armies and one Commonwealth army.
+ *
+ * `counterPool(UK).army` is the physical total (5 + 5 special = 10), which is
+ * the right ceiling for the chart but the wrong ceiling for a build: 12.2 and
+ * 33.2 give each family its own counters, so a British build cannot consume an
+ * Indian counter (or the reverse).  These three numbers are the transcribed
+ * chart's footnote, "UK - 4 Indian armies, one Commonwealth (CW) army", plus
+ * the five standing counters in the same row.
+ */
+export const UK_ARMY_COUNTERS: Readonly<Record<UkArmyFlavor, number>> = {
+  british: 5,
+  indian: 4,
+  cw: 1,
+};
+
+/** The printed counter ceiling of one UK army family. */
+export const ukArmyCounterLimit = (flavor: UkArmyFlavor): number => UK_ARMY_COUNTERS[flavor];
+
+/** Counters of one UK army family currently in play (map, port or holding box). */
+export const ukArmyCountersUsed = (G: ImperialElegyState, flavor: UkArmyFlavor): number =>
+  Object.values(G.units).filter((unit) => ukArmyFlavorOf(unit) === flavor).length;
+
+/** Remaining counters of one UK army family, never below zero. */
+export const ukArmyCounterRemaining = (G: ImperialElegyState, flavor: UkArmyFlavor): number =>
+  Math.max(0, UK_ARMY_COUNTERS[flavor] - ukArmyCountersUsed(G, flavor));
+
+/** Whether a new UK army of `flavor` can still take a physical counter. */
+export const hasUkArmyCounterFor = (G: ImperialElegyState, flavor: UkArmyFlavor): boolean =>
+  ukArmyCounterRemaining(G, flavor) > 0;
+
+/**
  * The RU "Special" counter on the player chart (row RU = 1, notes: "RU -
  * Trans-Siberian RR") is the TSRR completion marker.  It is **not** an army
  * counter: 33.5's "rail 1 army along the railroad per impulse" is a movement
@@ -164,6 +197,8 @@ export const counterPool = (G: ImperialElegyState, power: Power): CounterPool =>
   const chart = PLAYER_COUNTER_CHART[power];
   const naval = navalCounterLimit(G, power);
   return {
+    // Physical total.  A UK army build must ask `hasUkArmyCounterFor` so the
+    // British/Indian/CW families keep their own printed counters.
     army: chart.standingArmies + chart.specialStandingArmies,
     reserveArmy: chart.reserveArmies + chart.specialReserveArmies,
     eliteCorps: chart.eliteCorps,

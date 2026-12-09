@@ -41,6 +41,13 @@ test("only a reserve army prints the R", () => {
   }
 });
 
+test("a UK army family prints its mark on the fallback face", () => {
+  expect(counterFace("UK", "army", false, palette, "first").mark).toBe("1st");
+  expect(counterFace("UK", "army", false, palette, "indian").mark).toBe("IND");
+  expect(counterFace("UK", "army", false, palette, "cw").mark).toBe("CW");
+  expect(counterFace("UK", "army", false, palette, "british").mark).toBeNull();
+});
+
 test("a reduced counter keeps its band", () => {
   expect(counterFace("FR", "army", true, palette).reduced).toBe(true);
   expect(counterFace("FR", "army", false, palette).reduced).toBe(false);

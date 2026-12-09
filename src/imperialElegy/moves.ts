@@ -145,7 +145,8 @@ import {
   removeMarkerProblem,
   removeMinorAllianceProblem,
 } from "./engine/foreignAffairs";
-import {hasCounterFor} from "./engine/counters";
+import {hasCounterFor, hasUkArmyCounterFor} from "./engine/counters";
+import {isIndianArmySpace, ukArmyFlavorOf} from "./engine/ukArmy";
 import {
   cpPlayability,
   eventPlayability,
@@ -1533,7 +1534,7 @@ export const recruit = (
   const ottoman = power === "OT" ? options.ottoman ?? ottomanArmyTypeFor(space) : undefined;
   const cw = power === "UK" && options.cw === true;
   const indian =
-    power === "UK" && !cw ? options.indian ?? (space === "india" || space === "bengal") : undefined;
+    power === "UK" && !cw ? options.indian ?? isIndianArmySpace(space) : undefined;
 
   if (kind === "reserveArmy") {
     // 33.2 Professional Army: the UK has no reserve box at all.
@@ -1642,8 +1643,13 @@ export const recruit = (
   // holding a full army ahead of a reduced one would build instead of refit.
   const upgrade = existing.find((unit) => unit.steps < 2);
   // The stacking gate lives in `canRecruitIn` (called above), so the UI, the
-  // bot and this move all read one answer; nothing to re-check here.
-  if (upgrade === undefined && !hasCounterFor(G, power, "army")) {
+  // bot and this move all read one answer; the physical counter check stays as
+  // the move's own last guard, and for the UK it asks the same family the
+  // build is paying for (British / Indian / CW).
+  const hasArmyCounter = power === "UK"
+    ? hasUkArmyCounterFor(G, cw ? "cw" : indian === true ? "indian" : "british")
+    : hasCounterFor(G, power, "army");
+  if (upgrade === undefined && !hasArmyCounter) {
     log(G, power, "recruitRejected", {kind, space, reasons: "No army counter available"});
     return INVALID_MOVE;
   }
@@ -8019,9 +8025,16 @@ export const applyMilitarismChoice = (
   if (G.powers[power].eliminated) return;
   if (choice.benefit === "army" && choice.space !== null && G.spaces[choice.space]) {
     const space = choice.space;
-    // 12.2: a step flips a reduced army rather than adding a new counter.
+    // 12.2: a step flips a reduced army rather than adding a new counter.  A
+    // UK build in India/Bengal is an Indian step, so it must not flip a
+    // reduced British army standing in the same space (or the reverse).
+    const ukFlavor = power === "UK" ? (isIndianArmySpace(space) ? "indian" : "british") : null;
     const reduced = landUnitsIn(G, space).find(
-      (unit) => unit.owner === power && unit.kind === "army" && unit.steps < 2,
+      (unit) =>
+        unit.owner === power &&
+        unit.kind === "army" &&
+        unit.steps < 2 &&
+        (ukFlavor === null || ukArmyFlavorOf(unit) === ukFlavor),
     );
     if (reduced) {
       reduced.steps = 2;

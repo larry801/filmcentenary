@@ -118,6 +118,17 @@ const collect = (): Sampled => {
           for (const id of master.powers[power].cpChain ?? []) publicIds.add(id);
         }
         for (const id of master.revealedGoals ?? []) publicIds.add(id as string);
+        // The final result carries the full score breakdown once, including
+        // each power's goals and banked outbreak goals (privacy.ts's own
+        // comment on `outbreakGoalScores`).  A sampled navy game can now end
+        // before the step cap, so the D02 set has to name those ids too.
+        if (master.result) {
+          for (const power of POWERS) {
+            const breakdown = master.result.breakdown?.[power];
+            for (const line of breakdown?.goals ?? []) publicIds.add(line.goal);
+            for (const line of breakdown?.bankedGoals ?? []) publicIds.add(line.goal);
+          }
+        }
         // 27.1/27.2: the card funding the open GW impulse was played faceup
         // and the log announced it, so `gw.impulse.cardId` is public by design
         // (see `GwImpulseState.cardId`).  It can name a card that has since
