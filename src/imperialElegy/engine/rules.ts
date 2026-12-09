@@ -3646,6 +3646,7 @@ export const displaceAlliedUnitsInTerritory = (
         from,
         to: null,
         kind,
+        unitKind: unit.kind,
         eliminated: true,
         territory: leaving,
       });
@@ -3659,6 +3660,7 @@ export const displaceAlliedUnitsInTerritory = (
       from,
       to,
       kind,
+      unitKind: unit.kind,
       eliminated: false,
       territory: leaving,
     });

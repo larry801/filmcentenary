@@ -77,7 +77,11 @@ export const resolveGoalChoice = (
   if (!p.goalDeck.includes(choice)) return false;
   p.goalDeck = p.goalDeck.filter((entry) => entry !== choice);
   delete G.flags[`goalChoice:${power}`];
-  log(G, power, "goalRemoved", {goal: choice, kept: candidates.filter((id) => id !== choice).join(",")});
+  log(G, power, "goalRemoved", {
+    goal: choice,
+    kept: candidates.filter((id) => id !== choice).join(","),
+    mode: "deckEdit",
+  });
   return true;
 };
 
@@ -186,34 +190,46 @@ export const applyFrancoPrussianConcession = (
   G.persistent.francoPrussianConceded = true;
 
   // ---------------------------------------------------------------- step 1 GE
-  for (const space of ["alsace-lorraine", "bavaria", "saxony"] as SpaceId[]) {
+  const geSpaces: SpaceId[] = ["alsace-lorraine", "bavaria", "saxony"];
+  for (const space of geSpaces) {
     setSpaceControl(G, space, "GE");
   }
   // "Eliminate the Saxon and Bavarian armies"
+  let geMinorArmies = 0;
   for (const unit of Object.values(G.units)) {
     if (unit.kind !== "minorArmy") continue;
     if (unit.owner !== "Saxony" && unit.owner !== "Bavaria") continue;
     removeUnit(G, unit.id);
+    geMinorArmies += 1;
   }
   // "and both GE ECs"
+  let geEliteCorps = 0;
   for (const unit of Object.values(G.units)) {
-    if (unit.owner === "GE" && unit.kind === "eliteCorps") removeUnit(G, unit.id);
+    if (unit.owner === "GE" && unit.kind === "eliteCorps") {
+      removeUnit(G, unit.id);
+      geEliteCorps += 1;
+    }
   }
   // "1 GE standing army takes a step loss" — the reduced step is a loss, so an
   // already-reduced army is destroyed (18.6.2: an army at one step is removed).
   const geArmy = Object.values(G.units)
     .filter((unit) => unit.owner === "GE" && unit.kind === "army")
     .sort((a, b) => String(a.space ?? "").localeCompare(String(b.space ?? "")) || a.id.localeCompare(b.id))[0];
+  let geStepLoss = 0;
   if (geArmy !== undefined) {
     if (geArmy.steps > 1) geArmy.steps = 1;
     else removeUnit(G, geArmy.id);
+    geStepLoss = 1;
   }
   // "Set GE territorial keys to 10.  Gain a +1 card marker.  Gain a 2 turn FR
   // truce marker."  The key track is derived from the board (see
   // `engine/rules.ts#recomputeTracks`), so the printed 10 is recorded as the
   // scenario's expectation and checked by `scenarioSetup.test.ts`; the board
-  // stays the single source of truth during play.
+  // stays the single source of truth during play.  The +1 marker is written
+  // here like FR's -1 in step 2: both land after the turn-3 hand was dealt and
+  // are zeroed by the next turn's prep (`game.ts#prepBegin`).
   G.flags.francoPrussianGeKeys = 10;
+  G.powers.GE.cardMarkers += 1;
   G.persistent["scenarioTruce:GE:FR"] = 2;
 
   // ---------------------------------------------------------------- step 2 FR
@@ -221,14 +237,16 @@ export const applyFrancoPrussianConcession = (
   // French unit there moves to its nearest friendly space (5.7); one that has
   // no destination is eliminated by the same helper's contract.
   const alsace = G.spaces["alsace-lorraine"];
+  let frDisplaced = 0;
   for (const unitId of [...(alsace?.units ?? [])]) {
     const unit = G.units[unitId];
     if (!unit || unit.owner !== "FR") continue;
     displaceToNearestFriendly(G, unit);
+    frDisplaced += 1;
   }
   // "eliminate 2 FR standing armies and 1 EC"
-  removeFirstUnits(G, "FR", "army", 2);
-  removeFirstUnits(G, "FR", "eliteCorps", 1);
+  const frArmies = removeFirstUnits(G, "FR", "army", 2);
+  const frEliteCorps = removeFirstUnits(G, "FR", "eliteCorps", 1);
   // "Set FR territorial keys to 8.  Gain a -1 card marker.  Gain a 2 turn GE
   // truce marker."
   G.flags.francoPrussianFrKeys = 8;
@@ -265,6 +283,21 @@ export const applyFrancoPrussianConcession = (
   log(G, "FR", "francoPrussianConcession", {
     geKeys: G.powers.GE.territorialKeys,
     frKeys: G.powers.FR.territorialKeys,
+    geSpaces: geSpaces.join(","),
+    geMinorArmies,
+    geEliteCorps,
+    geStepLoss,
+    frDisplaced,
+    frArmies,
+    frEliteCorps,
+    geMarker: 1,
+    frMarker: -1,
+    truce: 2,
+    geBox: "taAligned",
+    frBox: "teCommitted",
+    skipGeImpulse: true,
+    noHomeCard: "GE",
+    frMinusOne: true,
   });
   return true;
 };

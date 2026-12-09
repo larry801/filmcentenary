@@ -135,9 +135,17 @@ tutorial scenario."）。结束时 `G.result.reason === "tutorialNoVp"`，
    2. FR 在 Alsace-Lorraine 的单位被推离，消灭 2 个常备军 + 1 个 EC，
       记录 FR 关键区 8，−1 卡标记；
    3. 同盟轨道：GE → Triple Alliance (uncommitted)，FR → committed TE；
-   4. 记录 turn-4 的 −1 卡标记；
+   4. 记录 turn-4 的 −1 卡标记（**仅记账，尚无下游效果**）；
    5. 首回合 GE 不选本土牌、FR 少抽 1 张；
    6. 跳过 GE 的第一个行动轮（行动阶段由 UK 开启）。
+
+   「记录」里这条日志（`francoPrussianConcession`）写明**实际生效**的各项，例如：
+   `法国放弃普法战争，按印刷调整结算：德国取得阿尔萨斯-洛林、巴伐利亚、萨克森，
+   消灭 2 个小国军团、德国 2 个精英军，1 个德国军团降一级（关键区 10，+1 抽牌标记）；
+   法国转移在阿尔萨斯-洛林的 2 个单位，消灭 2 个军团、1 个精英军（关键区 8，−1 抽牌标记）；
+   双方停战 2 回合；德国进入同盟国倾向框、法国进入协约国承诺框；
+   首回合德国不选本土牌、法国少抽 1 张；跳过德国的首个行动轮。`
+   GE 的 +1 卡标记在 2026-12 修复前漏写，现已与 FR 的 −1 对称写入。
 7. **IMP**：`independentMinorMarkers` 记 Egypt/Great Sand Sea/Sinai。
 
 ### 3.3 Scenario 3 — 1880（`s1880`）

@@ -278,6 +278,7 @@ test("the printed goal removal removes the chosen goal, not the other one", () =
   // The log names the goal that actually left the deck.
   const removed = G.log.filter((entry) => entry.key === "goalRemoved").pop();
   expect(removed?.args?.goal).toBe("NG-29");
+  expect(removed?.args?.mode).toBe("deckEdit");
   // A second attempt is refused: the choice is spent.
   expect(resolveGoalChoice(G, "AU", "NG-30")).toBe(false);
 });
@@ -351,6 +352,18 @@ test("the 1870 Franco-Prussian concession applies all six printed steps", () => 
   // The printed key totals are recorded against the board.
   expect(G.flags.francoPrussianGeKeys).toBe(10);
   expect(G.flags.francoPrussianFrKeys).toBe(8);
+  // The printed card markers are symmetric: GE +1, FR -1.
+  expect(G.powers.GE.cardMarkers).toBe(1);
+  expect(G.powers.FR.cardMarkers).toBe(-1);
+  // The record carries the effects the printed steps actually applied.
+  const entry = G.log.filter((item) => item.key === "francoPrussianConcession").pop();
+  expect(entry?.args?.geSpaces).toBe("alsace-lorraine,bavaria,saxony");
+  expect(entry?.args?.geEliteCorps).toBe(2);
+  expect(entry?.args?.frArmies).toBe(2);
+  expect(entry?.args?.frEliteCorps).toBe(1);
+  expect(entry?.args?.geBox).toBe("taAligned");
+  expect(entry?.args?.frBox).toBe("teCommitted");
+  expect(entry?.args?.skipGeImpulse).toBe(true);
 });
 
 test("the Franco-Prussian concession is idempotent", () => {

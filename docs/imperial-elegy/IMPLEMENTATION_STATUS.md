@@ -1,3 +1,35 @@
+## Fixed: the record spells out the concession and speaks Chinese (2026-12-09)
+
+Branch `fix/ie-record-detail-and-english`.  Reported from the 1870 turn-3
+record: "普法战争…详细描述印刷调整" and "记录里面的残留英文修一下".
+
+- **The concession line lists what actually changed** (`francoPrussianConcession`).
+  The engine now logs the printed steps it applied — the three spaces taken,
+  the minor and German units removed, the GE step loss, the FR displacement and
+  losses, both key totals and card markers, the truce, both alliance boxes, the
+  first-turn card rules and the skipped GE impulse.  Still one line, built from
+  numbers and space ids, so an older entry without them renders the short
+  sentence it always did.
+- **The German +1 card marker is applied.**  `applyFrancoPrussianConcession`
+  wrote FR's −1 but never GE's +1 (audit F5).  Both are now written and
+  symmetric, zeroed by the next turn's prep.
+- **The deck edit removes, it does not return.**  The 1870/1880 AU goal edit is
+  a deck removal but shared the ">3 NG returns one" wording; it now logs
+  `mode: "deckEdit"` and reads `将 NG-29 从国家目标牌堆移除，保留 NG-30`.
+- **Displacement names the counter.**  `unitDisplaced` carried only
+  `kind: "land" | "naval"`, which is not a counter kind, so the record printed
+  `land`.  Both emitters now add the real `unitKind` (so two French units
+  leaving Alsace-Lorraine read as 军团 and 精英军), and the domain-only fallback
+  still says 陆军单位 / 海军单位.
+- **The rest of the English is gone.**  Scenario names come from `nameZh`, bot
+  difficulty prints 简单/普通/困难, phase codes, naval-path reasons and the GW
+  bonus power list are translated, minors and non-player powers go through
+  `minorLabel`/a new `nonPlayerLabel` (Italy, Poland, the US and Japan gained
+  labels), nationalities print in Chinese, and the stray "plays"/"box" literals
+  are Chinese.  A new guard in `logText.test.ts` renders every logged key in
+  Chinese and fails on any Latin word other than the printed abbreviations
+  (CP/VP/DRM/TE/TA/GW/EC/EF/NG-n/rule ids).
+
 ## Fixed: a solo match no longer freezes on a bot's turn (2026-12-09)
 
 Branch `fix/ie-solo-bot-stall`.  Reported as "修复帝国挽歌solo卡住问题", with the
