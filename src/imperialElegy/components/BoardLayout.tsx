@@ -59,6 +59,7 @@ import {CityOfLightResultModal} from "./CityOfLightResultModal";
 import {Toast} from "./Toast";
 import {readShowUnavailable, writeShowUnavailable} from "./preferences";
 import {MobileDock, type MobileDockTab} from "./MobileDock";
+import {MapHud} from "./MapHud";
 import type {MobileTab} from "./modelValues";
 import {isReferenceShortcut} from "./referenceShortcut";
 import {phaseAnchor} from "./phaseSteps";
@@ -586,6 +587,14 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // it for its label and badges, the phone layout to show only the decision
   // body, and the hand sheet to fold itself out of the map's way.
   const decisionOwed = Boolean(pending || battle || G.result);
+  /**
+   * Whether the hand is the one the reader is looking at.  In the full-screen
+   * mode the desktop tray is a floating sheet over the map (the stylesheet), so
+   * its frame must be hidden while it is folded and the HUD's Hand button has to
+   * say whether it is up.  A decision folds the tray on its own
+   * (`decisionPeek`), so it counts as folded here too.
+   */
+  const handShown = trayOpen && !decisionOwed;
   // The tab and the root language follow the board's own language and name
   // (`index.html` hardcodes `lang="en"`, and the title is the shell's).  Only
   // the visible seat's board mounts this layout, so the hotseat's six clients
@@ -823,6 +832,15 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         if (choiceModalOpen || decisionModalOpen) return;
         if (panelOpen || refAnchor !== null || chooser !== null) return;
         if (targeting !== null) return;
+        // The Hand sheet is a surface of this mode, so on a desktop it takes the
+        // key before the mode itself: with it up, the first `Esc` folds it (the
+        // order the Orders drawer follows) and a second one leaves the mode.  A
+        // phone's sheet is its dock, whose `Esc` contract is the exit.
+        if (!isPhone && trayOpen) {
+          event.preventDefault();
+          setTrayOpen(false);
+          return;
+        }
         event.preventDefault();
         toggleMapFullscreen();
         return;
@@ -836,7 +854,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     return () => window.removeEventListener("keydown", onKey);
   }, [
     mapFullscreen, toggleMapFullscreen, choiceModalOpen, decisionModalOpen,
-    panelOpen, refAnchor, chooser, targeting,
+    panelOpen, refAnchor, chooser, targeting, isPhone, trayOpen, setTrayOpen,
   ]);
 
   // Esc closes the orders drawer, the same key that closes the reference.
@@ -1066,47 +1084,50 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             fullscreen={mapFullscreen}
             onToggleFullscreen={toggleMapFullscreen}
           />
-          {/* The full-screen HUD: the four things a player still needs when the
-              chrome is gone.  It floats over the map and is not drawn while a
-              blocker dialog is up (its own exit would fight the dialog). */}
+          {/* The full-screen HUD: the things a player still needs when the chrome
+              is gone.  It floats over the map and is not drawn while a blocker
+              dialog is up (its own exit would fight the dialog). */}
           {mapFullscreen && (
-            <div className="ie-map-hud" data-testid="ie-map-hud" role="toolbar"
-              aria-label={bi(locale, "Full-screen map", "全屏地图")}>
-              <span className="ie-map-hud-seat" data-testid="ie-map-hud-seat">
-                {viewer !== null
-                  ? seatPowerName(t, viewer, locale, auFormedForState(G))
-                  : t.spectators}
-              </span>
-              <span className="ie-map-hud-cp" data-testid="ie-map-hud-cp" title={bi(locale, "CP left this impulse", "本行动轮剩余 CP")}>
-                <span className="ie-map-hud-cp-label">{t.cp.replace(/\s*CP\s*$/, "")}</span>
-                <b>{viewer ? cpBudget() : G.cpRemaining}</b>
-              </span>
-              {!isPhone && (
-                <button
-                  type="button"
-                  className="ie-btn secondary ie-mini"
-                  data-testid="ie-map-hud-orders"
-                  aria-expanded={panelOpen}
-                  aria-controls="ie-dock"
-                  onClick={() => setPanelOpen(!panelOpen)}
-                >
-                  {decisionOwed ? bi(locale, "Decision", "决策") : bi(locale, "Orders", "指令")}
-                  {pending !== null && viewer !== null && pending.power === viewer && (
-                    <i className="ie-panel-pip" aria-hidden="true"/>
-                  )}
-                </button>
-              )}
-              <button
-                type="button"
-                className="ie-btn secondary ie-mini"
-                data-testid="ie-map-fullscreen-exit"
-                title={bi(locale, "Exit full screen (Esc)", "退出全屏（Esc）")}
-                onClick={toggleMapFullscreen}
-              >
-                <Icon name="minimize" size={16}/>
-                <span className="ie-map-hud-exit-label">{bi(locale, "Exit full screen", "退出全屏")}</span>
-              </button>
-            </div>
+            <MapHud
+              locale={locale}
+              seat={viewer !== null
+                ? seatPowerName(t, viewer, locale, auFormedForState(G))
+                : t.spectators}
+              cpLabel={t.cp.replace(/\s*CP\s*$/, "")}
+              cpTitle={bi(locale, "CP left this impulse", "本行动轮剩余 CP")}
+              cp={viewer ? cpBudget() : G.cpRemaining}
+              orders={!isPhone ? {
+                open: panelOpen,
+                decision: decisionOwed,
+                pip: pending !== null && viewer !== null && pending.power === viewer,
+                onToggle: () => setPanelOpen(!panelOpen),
+              } : undefined}
+              // The desktop tray is the table's second row and the mode collapses
+              // the table to the map, so without this control the hand had no
+              // route at all (reported as "帝国挽歌全屏模式找不到手牌面板").  The
+              // tray is a floating sheet here (`20-shell.css`) and this button
+              // mirrors it.  A phone keeps the dock's Hand tab instead.
+              hand={!isPhone && viewer !== null ? {
+                label: t.hand,
+                count: hand.hand.length,
+                showCount: !G.gw?.active,
+                open: handShown,
+                // A decision folds the sheet and is answered in its own dialog:
+                // opening the hand underneath it would be a dead click.
+                disabled: decisionOwed,
+                disabledTitle: bi(locale,
+                  "Answer the decision first — the hand opens afterwards",
+                  "请先作答决策——之后即可展开手牌"),
+                onToggle: () => {
+                  if (trayOpen) setTrayOpen(false);
+                  else {
+                    setTrayOpen(true);
+                    setTrayExpanded(false);
+                  }
+                },
+              } : undefined}
+              onExit={toggleMapFullscreen}
+            />
           )}
         </div>
 

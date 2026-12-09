@@ -53,13 +53,38 @@ body.ie-map-fullscreen .ie-table {
 
 body.ie-map-fullscreen .ie-map-footer { display: none; }
 
-/* The desktop hand tray (and the spectator's private-info line) is the table's
-   second row; with the chrome gone it would still take its 44 px (or 228 px
-   open) off the map.  Desktop only: on a phone the tray lives inside the dock,
-   where the Hand tab must keep working in the mode. */
+/* The desktop hand tray is the table's second row, and the table collapses to
+   the map alone in the mode, so that row no longer exists.  The tray is a
+   floating sheet over the map instead: folded it stays hidden (its HUD button is
+   the route), and open it is the table's own `hand` row drawn bottom-left, clear
+   of the HUD in the right corner.  Desktop only: on a phone the tray lives in
+   the dock, where the Hand tab must keep working in the mode. */
 @media (min-width: 768px) {
   body.ie-map-fullscreen .ie-hand-tray,
   body.ie-map-fullscreen .ie-private-info { display: none; }
+
+  /* Open it is a sheet over the map, and it stops short of the HUD's row
+     (`right: 8px; bottom: 8px`, ~40 px tall) so the Hand button that opened it
+     is never covered: the sheet sits above the HUD's 12, under the Orders drawer
+     (30). */
+  body.ie-map-fullscreen .ie-hand-tray[data-open="true"] {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 52px;
+    display: flex;
+    max-height: min(220px, calc(100% - 112px));
+    border: 1px solid var(--ie-rule-strong);
+    border-radius: var(--ie-radius-md);
+    background: var(--ie-panel);
+    z-index: 20;
+  }
+
+  /* The sheet owns the height, not the table's second row: the body scrolls
+     inside it so a long hand never grows past the map. */
+  body.ie-map-fullscreen .ie-hand-tray[data-open="true"] .ie-tray-body {
+    min-height: 0;
+  }
 }
 
 body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
@@ -101,6 +126,17 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 .ie-map-hud-cp b { color: var(--ie-brass-soft); font-variant-numeric: tabular-nums; }
 
 .ie-map-hud .ie-btn { display: inline-flex; align-items: center; gap: 4px; }
+
+/* The Hand button's count reads like the tray's own badge, not a second title. */
+.ie-map-hud-hand-count {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-3);
+  color: var(--ie-brass-soft);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
 
 /* ---------------------------------------------------------------- header */
 .ie-header {
