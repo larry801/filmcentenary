@@ -1,3 +1,26 @@
+## Fixed: A12 sees 8.4's forced-declaration exception (2026-12-09)
+
+Branch `fix/ie-a12-forced-declaration-exception`.  The wide census reported A12
+780 times on `IE-SIM-3 amphibious`: a Triple Entente of four players.  A probe
+showed the cause was the printed exception, not a bug — `declareWar` shifts the
+defender into the attacker's opposite alliance with `ignoreCap`, and 8.4 says
+"when a defender is forced to shift after a declaration of war, the defender can
+shift into an alliance that already has three players."
+
+- **A12 now reads the record the engine already keeps.**  `defenderShift.forced`
+  is set by `alliance.ts#declarationShift` (via `moves.ts#declareWar`), so A12
+  gathers each recorded forced shift's destination side (current war and
+  `G.wars`) and excuses exactly one extra member there.
+- **The check still has teeth.**  An unexplained fourth member still warns, and
+  a fifth player warns even with a forced shift recorded.  5.5.3's transient
+  overstack (A08) is unchanged: it is a printed allowance, and the step-loss
+  requirement is a `C` check.
+
+**Coverage:** three A12 cases in `src/…/invariants.test.ts` (unexplained fourth
+warns, recorded forced shift excuses the fourth, a fifth still warns).  Local:
+`tsc --noEmit` clean, `invariants.test` 172/172, and the A12 warn is gone from
+the `IE-SIM-3 amphibious` reproducer.  GitHub Actions is the authority.
+
 ## Fixed: the full-screen map keeps the hand reachable (2026-12-09)
 
 Branch `fix/ie-fullscreen-hand`.  Reported as "帝国挽歌全屏模式找不到手牌面板": in the

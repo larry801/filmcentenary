@@ -26,7 +26,12 @@ import {
   navalUnitsIn,
   recomputeTracks,
 } from "../../engine/rules";
-import {ALLIANCE_MAX_PLAYERS, allianceMembers} from "../../engine/alliance";
+import {
+  ALLIANCE_MAX_PLAYERS,
+  allianceMembers,
+  sideOfAllianceBox,
+  type AllianceSide,
+} from "../../engine/alliance";
 import {MINOR_ALLY_CAP} from "../../engine/effects";
 import {cpChainResolution} from "../../engine/economy";
 import {violationAt} from "./types";
@@ -513,11 +518,29 @@ export const A12: Invariant = {
   check: (G) => {
     const bad = at(A12);
     const out: Violation[] = [];
+    // 8.4: "Only three player powers can ever be in an alliance.  Exception:
+    // when a defender is forced to shift after a declaration of war, the
+    // defender can shift into an alliance that already has three players."
+    // The engine records that exact exception as `defenderShift.forced` on the
+    // war (8.2 in `moves.ts#declareWar` / `alliance.ts#declarationShift`), so a
+    // fourth member whose side matches a forced declaration shift is the
+    // printed allowance, not a break.
+    const forcedSides = new Set<AllianceSide>();
+    for (const war of [...(G.wars ?? []), ...(G.war ? [G.war] : [])]) {
+      const shift = war?.defenderShift;
+      if (shift?.forced !== true || shift.to === null) continue;
+      const side = sideOfAllianceBox(shift.to);
+      if (side !== null) forcedSides.add(side);
+    }
     for (const side of ["te", "ta"] as const) {
       const members = allianceMembers(G, side);
-      if (members.length > ALLIANCE_MAX_PLAYERS) {
-        out.push(bad(`alliance.${side}`, members, `<= ${ALLIANCE_MAX_PLAYERS}`, `${side} holds ${members.length} players (${members.join(", ")}), 8.4 allows ${ALLIANCE_MAX_PLAYERS}`));
-      }
+      const over = members.length - ALLIANCE_MAX_PLAYERS;
+      if (over <= 0) continue;
+      // A recorded forced declaration shift lets exactly one extra member sit
+      // in a full alliance; a fifth player is still a break on either reading.
+      const allowance = forcedSides.has(side) ? 1 : 0;
+      if (over <= allowance) continue;
+      out.push(bad(`alliance.${side}`, members, `<= ${ALLIANCE_MAX_PLAYERS}`, `${side} holds ${members.length} players (${members.join(", ")}), 8.4 allows ${ALLIANCE_MAX_PLAYERS}`));
     }
     return out;
   },

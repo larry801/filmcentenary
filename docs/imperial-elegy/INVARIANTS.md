@@ -89,7 +89,7 @@ Every check holds after *every* action in every phase.
 | A09 | 12.12 | cheap | error | fort level 1..3 and forts only on the main map (the Indian fort of 33.2.3 is exempt). The three-fort cap is **not** asserted — see below |
 | A10 | 12.14 | cheap | error | a CP chain holds at most two cards and never the industry card |
 | A11 | 4.2.1 | cheap | **warn** | at most five distinct minor allies per player. Errata 13.4.5 (Bismarck) allies the unaligned minor even past the cap, and the state does not record which path produced the sixth, so the count warns |
-| A12 | 8.4 | cheap | warn | at most three player powers per alliance; Italy and the US are exempt by the rule itself. 8.3's forced shift can legally fill a full alliance, so this warns |
+| A12 | 8.4 | cheap | warn | at most three player powers per alliance; Italy and the US are exempt by the rule itself. A recorded `defenderShift.forced` excuses the fourth member 8.4 prints; an unexplained fourth still warns |
 | A13 | pending.ts | cheap | error | every decision has a player owner, a known kind, and non-empty options with unique ids |
 | A14 | 2.1 / 24.1 | cheap | error | phase in the enum, turn 1..8 (20.12 advances the counter before the end), GW turn 0..6 (the winter step advances it before 2.2.2 scores), `activePower` a power, `turnIndex` a non-negative integer (it indexes a seat, then the GW impulse order, then 27.4's neutral order, and keeps the last used value after an order clears), `passed` duplicate-free |
 | A15 | 15 / 24 / 25 | cheap | error | a live battle names existing spaces, a player attacker and a known stage (15.4.2 lets `defender` hold a non-player control id); a live Great War's lists hold only powers, and no power is belligerent and neutral at once |
@@ -104,12 +104,16 @@ Every check holds after *every* action in every phase.
 - **A05** covers the six printed player counter kinds. Non-player pools
   (`nonPlayerCounterPool`: Italy, the US, the minors) are enforced by the live
   build paths but not yet asserted here.
-- **A08** and **A12** are warns for the same reason: the printed rules allow the
-  state to exceed the limit in one specific case, and the state does not record
-  which case produced it. 5.5.3 lets a retreating stack overstack until its
-  owner's next impulse (the actual requirement is the step loss, a `C` check);
-  8.3 lets a forced alliance shift fill an already-full alliance, and no field
-  says whether a member joined voluntarily.
+- **A08** is a warn because 5.5.3 lets a stack overstack until its owner's next
+  impulse (the actual requirement is the step loss, a `C` check).  The census's
+  loudest case is Rebel placement (Powder Keg / Balkan Wars): two rebel armies
+  dropped into an Ottoman home space holding two armies leave it at 4/2, and the
+  rebels never move, so the penalty waits for the owner's own next impulse.
+- **A12** is still a warn, but now it can see the printed exception: 8.4 lets a
+  defender forced to shift after a declaration join a full alliance, and the
+  engine records that as `defenderShift.forced` on the war.  A12 accepts one
+  extra member per recorded forced shift (current war or `G.wars`) and still
+  warn on an unexplained fourth or on a fifth.
 - **A11** is a warn for the same reason as A08 and A12: errata 13.4.5 (Bismarck)
   allies the unaligned minor of a two-target declaration "even if that player
   already has five minor power allies", and no field says whether the sixth came

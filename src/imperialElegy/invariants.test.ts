@@ -194,9 +194,25 @@ describe("A12 — 8.4 alliance cap", () => {
     for (const power of ["GE", "UK", "FR", "RU"] as const) G.powers[power].alliance = "teAligned";
     const reported = checkAll(G, {level: "cheap"}).filter((violation) => violation.code === "A12");
     expect(reported.length).toBe(1);
-    // 8.3's forced shift can legally fill an already-full alliance, and the
-    // state does not record how a member joined, so this can only warn.
+    // A fourth member with no recorded forced declaration is unexplained, but
+    // every printed cause is a shift, so this can only warn.
     expect(reported[0].severity).toBe("warn");
+  });
+
+  test("a recorded forced declaration shift explains the fourth member", () => {
+    const G = fresh();
+    for (const power of ["GE", "UK", "FR", "RU"] as const) G.powers[power].alliance = "teAligned";
+    // 8.4's printed exception: the defender forced into a full alliance.
+    G.wars = [{...({} as never), defenderShift: {from: "neutral", to: "teAligned", steps: 1, forced: true, choice: false}}];
+    const reported = checkAll(G, {level: "cheap"}).filter((violation) => violation.code === "A12");
+    expect(reported).toHaveLength(0);
+  });
+
+  test("a fifth player is still reported even with a forced shift", () => {
+    const G = fresh();
+    for (const power of ["GE", "UK", "FR", "RU", "OT"] as const) G.powers[power].alliance = "teAligned";
+    G.wars = [{...({} as never), defenderShift: {from: "neutral", to: "teAligned", steps: 1, forced: true, choice: false}}];
+    expect(checkAll(G, {level: "cheap"}).some((violation) => violation.code === "A12")).toBe(true);
   });
 });
 
