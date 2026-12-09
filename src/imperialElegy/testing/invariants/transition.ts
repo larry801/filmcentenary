@@ -248,6 +248,31 @@ export const C04: Invariant = {
 };
 
 // ---------------------------------------------------------------------------
+// C05 / C06 / C07 — the shared "something explains this write" test
+// ---------------------------------------------------------------------------
+
+/**
+ * True when the action that produced `G` says why it wrote.  Three answers
+ * count: a new log entry, a decision that opened/closed/was answered, and (for
+ * the end phase only) a printed 20.x step advancing.  The last one is what
+ * makes 20.10's silent WTT decrease provable: the step is the explanation.
+ *
+ * Deliberately not a per-effect whitelist: the census probe showed a rule-level
+ * attribution table would have to name every effect key, and a miss there is a
+ * false report, not a finding.
+ */
+const writeExplained = (G: ImperialElegyState, before: ImperialElegyState): boolean => {
+  const entries = (G.log ?? []).slice(before.log?.length ?? 0);
+  if (entries.length > 0) return true;
+  const decisionChanged = (before.pending?.id ?? null) !== (G.pending?.id ?? null)
+    || JSON.stringify(before.pendingStack ?? []) !== JSON.stringify(G.pendingStack ?? []);
+  if (decisionChanged) return true;
+  const wasStep = before.endPhase?.step ?? null;
+  const nowStep = G.endPhase?.step ?? null;
+  return wasStep !== nowStep;
+};
+
+// ---------------------------------------------------------------------------
 // C05 — a power's own tracks move only when something says why
 // ---------------------------------------------------------------------------
 
@@ -284,14 +309,7 @@ export const C05: Invariant = {
     const before = ctx.before;
     if (before === undefined) return [];
     if (ctx.refused === true) return []; // C01 owns a refusal's writes
-    const entries = (G.log ?? []).slice(before.log?.length ?? 0);
-    if (entries.length > 0) return [];
-    // A decision opening, closing or being answered in place (same id, new
-    // content) all mean a resolution is running; the stack is at most a
-    // handful of decisions, so the comparison is cheap.
-    const decisionChanged = (before.pending?.id ?? null) !== (G.pending?.id ?? null)
-      || JSON.stringify(before.pendingStack ?? []) !== JSON.stringify(G.pendingStack ?? []);
-    if (decisionChanged) return [];
+    if (writeExplained(G, before)) return [];
     const bad = at(C05);
     const out: Violation[] = [];
     for (const power of POWERS) {
@@ -306,6 +324,104 @@ export const C05: Invariant = {
           `${power}.${track} moved ${was} -> ${now} with no log entry and no decision change`,
         ));
       }
+    }
+    return out;
+  },
+};
+
+// ---------------------------------------------------------------------------
+// C06 — world tension moves only when something says why, and never far
+// ---------------------------------------------------------------------------
+
+/**
+ * 3.7 / 13.3 / 20.10: the World Tension Track moves from a played event (+1,
+ * or −1 for the cards that calm Europe), 13.3's war of conquest (+1) and the
+ * end phase's 20.10 step (−1).  A067 / World's Fair print the one −2.
+ *
+ * The four *assignments* are not increments and are out of scope:
+ * `outbreakGreatWar` pins 5, and the International Conference and GW setup
+ * paths set 4.  A06 bounds the value and E05 owns the terminal shape.
+ *
+ * The bound is two in either direction because a card whose effect list prints
+ * `wtt` twice (Balkan Wars) resolves both, and World's Fair removes two.
+ * Deliberately not asserted: that an increase reaching 5 opened a crisis roll.
+ * The roll answers the crossing, and the harvester sees the state after it.
+ */
+const WTT_MAX_STEP = 2;
+
+export const C06: Invariant = {
+  code: "C06",
+  rule: "3.7 / 13.3 / 20.10",
+  level: "cheap",
+  severity: "warn",
+  title: "world tension moves only alongside a log entry, a decision or an end-phase step",
+  check: (G, ctx: CheckContext) => {
+    const before = ctx.before;
+    if (before === undefined) return [];
+    if (ctx.refused === true) return []; // C01 owns a refusal's writes
+    const was = before.wtt ?? 0;
+    const now = G.wtt ?? 0;
+    if (was === now) return [];
+    // The outbreak's pin to 5 and the conference's reset to 4 are assignments.
+    if (G.gw?.active === true && before.gw?.active !== true) return [];
+    if (writeExplained(G, before)) {
+      // Even an explained move stays inside the printed step sizes.
+      if (Math.abs(now - was) <= WTT_MAX_STEP) return [];
+      return [at(C06)(
+        "wtt",
+        {before: was, after: now},
+        `at most ${WTT_MAX_STEP} per action`,
+        `world tension moved ${was} -> ${now} (${Math.abs(now - was)} steps) in one action`,
+      )];
+    }
+    return [at(C06)(
+      "wtt",
+      {before: was, after: now},
+      "unchanged, or changed with a log entry, a decision or an end-phase step",
+      `world tension moved ${was} -> ${now} with no log entry, no decision change and no end-phase step`,
+    )];
+  },
+};
+
+// ---------------------------------------------------------------------------
+// C07 — a space's control changes only when something says why
+// ---------------------------------------------------------------------------
+
+/**
+ * 4.7 / 12.11 / 12.12 / 13.x / 15.3 / 30.x: control moves from pacification,
+ * a treaty, an area bid, a colonial transfer, a war's resolution or an
+ * elimination.  Every one logs; the only silent writes the census found are
+ * inside an open crisis decision, which the shared test already accepts.
+ *
+ * Not asserted: that the new controller holds the space.  Treaty transfers,
+ * area bids and `gwColonialTransfer` all write control with no unit of the new
+ * owner present, so that rule would fire on legal play.  The cascade writes
+ * (tripoli↔benghazi, the Egypt trio) are reported per space, since one legal
+ * write is two or three visible changes.
+ */
+export const C07: Invariant = {
+  code: "C07",
+  rule: "4.7 / 12.11 / 12.12 / 13.x / 15.3 / 30.x",
+  level: "cheap",
+  severity: "warn",
+  title: "a space changes hands only alongside a log entry or a decision",
+  check: (G, ctx: CheckContext) => {
+    const before = ctx.before;
+    if (before === undefined) return [];
+    if (ctx.refused === true) return []; // C01 owns a refusal's writes
+    if (writeExplained(G, before)) return [];
+    const bad = at(C07);
+    const out: Violation[] = [];
+    for (const [space, state] of Object.entries(G.spaces ?? {})) {
+      const was = before.spaces?.[space]?.control ?? null;
+      const now = state.control ?? null;
+      if (was === now) continue;
+      out.push(bad(
+        `spaces.${space}.control`,
+        {before: was, after: now},
+        "unchanged, or changed with a log entry or a decision",
+        `${space} went ${String(was)} -> ${String(now)} with no log entry and no decision change`,
+      ));
     }
     return out;
   },
@@ -707,5 +823,5 @@ export const E06: Invariant = {
   },
 };
 
-export const TRANSITION: readonly Invariant[] = [C01, C02, C03, C04, C05, C08, C09, C11];
+export const TRANSITION: readonly Invariant[] = [C01, C02, C03, C04, C05, C06, C07, C08, C09, C11];
 export const TERMINAL: readonly Invariant[] = [E01, E02, E03, E04, E05, E06];
