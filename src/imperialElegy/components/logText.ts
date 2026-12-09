@@ -1854,6 +1854,14 @@ const FORMATTERS: Record<string, Formatter> = {
         `在${space}征募了英印军（殖民地人力）。`,
       );
     }
+    if (entry.args?.ottoman === "arab") {
+      return withActor(
+        entry,
+        locale,
+        `recruited an Arab army in ${space} (Arab manpower).`,
+        `在${space}征募了阿拉伯军团（阿拉伯人力）。`,
+      );
+    }
     return withActor(
       entry,
       locale,

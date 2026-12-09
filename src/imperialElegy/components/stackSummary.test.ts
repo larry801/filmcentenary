@@ -68,6 +68,17 @@ describe("stackSummary", () => {
     ]);
   });
 
+  test("Ottoman Turkish and Arab armies stay separate groups", () => {
+    const summary = stackSummary([
+      unit("t1", {owner: "OT", flags: {}}),
+      unit("t2", {owner: "OT", flags: {}}),
+      unit("a1", {owner: "OT", flags: {arab: true}}),
+    ], "berlin");
+    expect(summary.map((entry) => `${entry.ottoman}:${entry.count}`)).toEqual([
+      "turkish:2", "arab:1",
+    ]);
+  });
+
   test("owners without a counter colour are left to the space overlay", () => {
     expect(stackSummary([
       unit("a", {owner: "REBEL:bavaria" as never}),

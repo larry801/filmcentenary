@@ -292,9 +292,10 @@ const botRecruitSpace = (G: ImperialElegyState, power: Power): SpaceId | null =>
     const ottoman = power === "OT" ? ottomanArmyTypeFor(id) : undefined;
     const decision = canRecruitIn(G, power, id, "army", {ottoman});
     if (!decision.allowed) continue;
-    // The UK's counter pool is split by army family and `canRecruitIn` has
-    // already asked the family the build would pay for (British, Indian or CW).
-    if (power === "UK") return id;
+    // The UK's and Ottomans' counter pools are split by army family and
+    // `canRecruitIn` has already asked the family the build would pay for
+    // (British/Indian/CW, Turkish/Arab).
+    if (power === "UK" || power === "OT") return id;
     // 4.2: for the other powers the printed counter pool is a real limit, and
     // `recruit` enforces it after `canRecruitIn` has said "legal".  A reduced
     // army of the same kind is upgraded in place and needs no new counter;

@@ -507,6 +507,9 @@ describe("Imperial Elegy engine log localization", () => {
     const cw: LogTextEntry = {key: "recruited", power: "UK", args: {kind: "army", space: "canada", cw: true}};
     expect(logText(cw, "en")).toContain("CW army");
     expect(logText(cw, "zh_CN")).toContain("自治领军");
+    const arab: LogTextEntry = {key: "recruited", power: "OT", args: {kind: "army", space: "syria", ottoman: "arab"}};
+    expect(logText(arab, "en")).toContain("Arab army");
+    expect(logText(arab, "zh_CN")).toContain("阿拉伯军团");
   });
 
   it("renders card, space and power arguments through the shared data", () => {

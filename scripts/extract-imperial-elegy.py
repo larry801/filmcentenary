@@ -137,6 +137,9 @@ UNIT_FACES = {
     },
     "OT": {
         "army": ("OT Army.png", "OT Army b.png"),
+        # The printed Arab Army face; the module has no separate reduced back,
+        # so the 3D table keeps the front and draws the removal band over it.
+        "armyArab": ("OT Arab Army.png", None),
         "elite": ("OT Elite Corps.png", None),
         "ef": ("OT Exp Force.png", None),
         "squadron": ("OT Sq.png", "OT Sq B.png"),

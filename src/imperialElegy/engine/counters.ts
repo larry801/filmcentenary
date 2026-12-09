@@ -1,4 +1,5 @@
 import {ImperialElegyState, Power, PowerOrMinor, POWERS, UnitKind} from "../types";
+import {type OttomanArmyFlavor, ottomanArmyVariantOf} from "./ottomanArmy";
 import {type UkArmyFlavor, ukArmyFlavorOf} from "./ukArmy";
 
 /**
@@ -119,6 +120,37 @@ export const hasUkArmyCounterFor = (G: ImperialElegyState, flavor: UkArmyFlavor)
   ukArmyCounterRemaining(G, flavor) > 0;
 
 /**
+ * The printed Ottoman standing-army mix: four Turkish and two Arab counters.
+ *
+ * The chart's special arms note is "OT - 4 Arab Armies (2 standing, 2
+ * reserve)"; the ordinary standing row is four Turkish armies.  The reserve
+ * counters are not split here because a reserve build has no printed space
+ * that determines its type; see `IMPLEMENTATION_STATUS.md`.
+ */
+export const OTTOMAN_STANDING_COUNTERS: Readonly<Record<OttomanArmyFlavor, number>> = {
+  turkish: 4,
+  arab: 2,
+};
+
+/** The printed standing-counter ceiling of one Ottoman army family. */
+export const ottomanArmyCounterLimit = (flavor: OttomanArmyFlavor): number =>
+  OTTOMAN_STANDING_COUNTERS[flavor];
+
+/** Ottoman standing-army counters of one family currently in play. */
+export const ottomanArmyCountersUsed = (G: ImperialElegyState, flavor: OttomanArmyFlavor): number =>
+  Object.values(G.units).filter(
+    (unit) => unit.kind === "army" && ottomanArmyVariantOf(unit) === flavor,
+  ).length;
+
+/** Remaining Ottoman standing counters of one family, never below zero. */
+export const ottomanArmyCounterRemaining = (G: ImperialElegyState, flavor: OttomanArmyFlavor): number =>
+  Math.max(0, OTTOMAN_STANDING_COUNTERS[flavor] - ottomanArmyCountersUsed(G, flavor));
+
+/** Whether a new Ottoman standing army of `flavor` can take a physical counter. */
+export const hasOttomanArmyCounterFor = (G: ImperialElegyState, flavor: OttomanArmyFlavor): boolean =>
+  ottomanArmyCounterRemaining(G, flavor) > 0;
+
+/**
  * The RU "Special" counter on the player chart (row RU = 1, notes: "RU -
  * Trans-Siberian RR") is the TSRR completion marker.  It is **not** an army
  * counter: 33.5's "rail 1 army along the railroad per impulse" is a movement
@@ -198,7 +230,9 @@ export const counterPool = (G: ImperialElegyState, power: Power): CounterPool =>
   const naval = navalCounterLimit(G, power);
   return {
     // Physical total.  A UK army build must ask `hasUkArmyCounterFor` so the
-    // British/Indian/CW families keep their own printed counters.
+    // British/Indian/CW families keep their own printed counters, and an
+    // Ottoman standing build must ask `hasOttomanArmyCounterFor` for the
+    // Turkish/Arab split.
     army: chart.standingArmies + chart.specialStandingArmies,
     reserveArmy: chart.reserveArmies + chart.specialReserveArmies,
     eliteCorps: chart.eliteCorps,

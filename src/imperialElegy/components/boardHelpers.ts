@@ -6,6 +6,7 @@ import {SPACES, spaceLabel} from "../constant/spaces";
 import {POWER_DEFS} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {gwAllyImpulseFor, minorController} from "../engine/rules";
+import {type OttomanArmyFlavor, ottomanArmyVariantOf} from "../engine/ottomanArmy";
 import {type UkArmyVariant, ukArmyVariantOf} from "../engine/ukArmy";
 import {ieT} from "./i18n";
 import type {GwImpulseReason} from "../engine/gwImpulse";
@@ -497,6 +498,25 @@ export const ukArmyVariantLabel = (locale: "en" | "zh_CN", variant: UkArmyVarian
   return bi(locale, label.en, label.zh);
 };
 
+/** The Ottoman standing-army families, as the board names them. */
+export const OTTOMAN_ARMY_VARIANT_LABEL: Record<OttomanArmyFlavor, {en: string; zh: string}> = {
+  turkish: {en: "Turkish army", zh: "土耳其军团"},
+  arab: {en: "Arab army", zh: "阿拉伯军团"},
+};
+
+/** The display name of one Ottoman army variant. */
+export const ottomanArmyVariantLabel = (
+  locale: "en" | "zh_CN",
+  variant: OttomanArmyFlavor,
+  reserve = false,
+): string => {
+  const label = OTTOMAN_ARMY_VARIANT_LABEL[variant];
+  if (!reserve) return bi(locale, label.en, label.zh);
+  return variant === "arab"
+    ? bi(locale, "Arab reserve army", "阿拉伯预备军")
+    : bi(locale, "Turkish reserve army", "土耳其预备军");
+};
+
 /**
  * A unit's chip label: owner code, kind and whether it is at full strength.
  *
@@ -506,10 +526,13 @@ export const ukArmyVariantLabel = (locale: "en" | "zh_CN", variant: UkArmyVarian
  */
 export const unitLabel = (u: Unit, t: ReturnType<typeof ieT>, locale: "en" | "zh_CN" = "en"): string => {
   const variant = ukArmyVariantOf(u);
+  const ottoman = ottomanArmyVariantOf(u);
   const kind = UNIT_KIND_LABEL[u.kind];
   const base = variant !== null
     ? ukArmyVariantLabel(locale, variant)
-    : kind === undefined ? u.kind : bi(locale, kind.en, kind.zh);
+    : ottoman !== null
+      ? ottomanArmyVariantLabel(locale, ottoman, u.kind === "reserveArmy")
+      : kind === undefined ? u.kind : bi(locale, kind.en, kind.zh);
   const strength = u.steps > 1
     ? bi(locale, " · full", " · 满编")
     : bi(locale, " · reduced", " · 减员");

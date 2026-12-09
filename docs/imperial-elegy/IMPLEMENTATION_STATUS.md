@@ -148,6 +148,47 @@ escape is never the refused move).  Local: `npx tsc --noEmit` clean apart from
 the pre-existing missing `three` module in `table3d/scene.ts`; both suites green.
 Authoritative full run is GitHub Actions.
 
+## Fixed: the Ottoman Turkish and Arab armies are distinct counters (2026-12-09)
+
+Branch `fix/ie-ottoman-army-distinction`.  The engine already carried
+`flags.arab` and separate Turkish/Arab manpower, but several live paths still
+treated the two standing armies as one family.
+
+- **Refits and 20.1.**  `canRecruitIn` now infers the Ottoman family from the
+  space exactly as `recruit` does, filters its upgrade candidate by `arab`, and
+  20.1 Militarism / `applyMilitarismChoice` and the Rule 34 bot flip only a
+  reduced army of the family the step pays for.
+- **Counter pool (4.2).**  `OTTOMAN_STANDING_COUNTERS` records the printed **4
+  Turkish / 2 Arab** standing mix.  `ottomanArmyCounterRemaining` /
+  `hasOttomanArmyCounterFor` are used by `recruit` and the Great War draft; a
+  fifth Turkish army or a third Arab army is refused even when manpower would
+  allow it.
+- **GW draft.**  A drafted Ottoman army takes the family of the space it is
+  placed in (`flags.arab` in an Arab/Egyptian key), and a family with no
+  counter left no longer offers that space as a draft target.
+- **Display.**  `ottomanArmyVariantOf` names `Turkish army` and `Arab army` in
+  both languages.  `stackSummary` and the space card keep the two families as
+  separate groups, the 2D token prints `AR` for an Arab army, and the recruit
+  row reads “Recruit Turkish army” or “Recruit Arab army”.  The 3D table uses
+  the module's `OT Arab Army` face; it has no printed reduced back, so a
+  reduced counter keeps its face and gets the printed removal band.
+- **Not changed:** the Ottoman **reserve** mix (1 Turkish + 2 Arab).  A reserve
+  build has no printed space that decides its type, so the existing mixed
+  `reserveArmy` pool and the scenario-placed `special: "arab"` reserve remain;
+  this is recorded as a gap rather than inventing a choice the rules do not
+  print.
+
+Coverage: `ottomanArmyDistinction.test.ts` (9), plus updated
+`recruitmentLimitsLive`/`characteristics`, `stackSummary`, `spaceFacts`,
+`StackPopover`, `localization`, `logText`, `scenarioData`, the Great War draft
+suites and the 3D face/signature tests.
+
+Local gate: `tsc --noEmit` clean; 52/52 affected engine/board suites (1458
+tests), 19/19 map/3D suites (383 tests) and `tools/ie-sim/views` 3/3.
+`python3 scripts/extract-imperial-elegy.py --check` verifies 558 assets and
+`yarn ie:table:check` passes.  GitHub Actions is the authoritative full result
+for this commit.
+
 ## Fixed: the British, Indian and Commonwealth armies are distinct counters (2026-12-09)
 
 Branch `fix/ie-uk-army-distinction`.  The engine already carried

@@ -44,11 +44,13 @@ import {
 import {canRecruitIn, ottomanArmyTypeFor} from "./characteristics";
 import {
   hasCounterFor,
+  hasOttomanArmyCounterFor,
   hasUkArmyCounterFor,
   nonPlayerCounterPool,
   nonPlayerCounterRemaining,
   nonPlayerHasCounterFor,
 } from "./counters";
+import {ottomanArmyVariantOf} from "./ottomanArmy";
 import {isIndianArmySpace, ukArmyFlavorOf} from "./ukArmy";
 import {reserveRemaining} from "./economy";
 import {
@@ -115,11 +117,13 @@ export const militarismOptions = (G: ImperialElegyState, power: Power): Militari
     // A UK standing step is British or Indian by the space it happens in; the
     // refit candidate and the counter pool must use that same family.
     const ukFlavor = power === "UK" ? (indian === true ? "indian" : "british") : null;
+    const ottomanFlavor = power === "OT" ? ottoman ?? "turkish" : null;
     const ownArmies = landUnitsIn(G, space).filter(
       (unit) =>
         unit.owner === power &&
         unit.kind === "army" &&
-        (ukFlavor === null || ukArmyFlavorOf(unit) === ukFlavor),
+        (ukFlavor === null || ukArmyFlavorOf(unit) === ukFlavor) &&
+        (ottomanFlavor === null || ottomanArmyVariantOf(unit) === ottomanFlavor),
     );
     const upgrade = ownArmies.some((unit) => unit.steps < 2);
     if (!upgrade) {
@@ -127,7 +131,9 @@ export const militarismOptions = (G: ImperialElegyState, power: Power): Militari
       if (stacked >= landStackingLimit(space)) continue;
       const hasCounter = power === "UK"
         ? hasUkArmyCounterFor(G, ukFlavor as "british" | "indian")
-        : hasCounterFor(G, power, "army");
+        : power === "OT"
+          ? hasOttomanArmyCounterFor(G, ottomanFlavor as "turkish" | "arab")
+          : hasCounterFor(G, power, "army");
       if (!hasCounter) continue;
     }
     options.push({

@@ -92,6 +92,8 @@ const EXACT_ZH: Readonly<Record<string, string>> = {
   "No British army counter remains": "已无英国本土军棋子",
   "No Indian army counter remains": "已无英印军棋子",
   "No Commonwealth army counter remains": "已无自治领军棋子",
+  "No Turkish army counter remains": "已无土耳其军团棋子",
+  "No Arab army counter remains": "已无阿拉伯军团棋子",
   "British armies must be built in a home territorial key": "英国本土军必须建在本土领土关键区",
   "Indian armies must be built in India or Bengal": "英印军必须建在印度或孟加拉",
   "No battle is in progress": "当前没有进行中的战斗",

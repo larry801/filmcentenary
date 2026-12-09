@@ -31,7 +31,8 @@ import {
 import {POWER_DEFS, PowerDef} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {SPACES, TSRR_ROUTE, isNavalBox, neighboursOf} from "../constant/spaces";
-import {hasUkArmyCounterFor, nonPlayerHasCounterFor} from "./counters";
+import {hasOttomanArmyCounterFor, hasUkArmyCounterFor, nonPlayerHasCounterFor} from "./counters";
+import {ottomanArmyVariantOf} from "./ottomanArmy";
 import {isCwArmySpace, isIndianArmySpace} from "./ukArmy";
 import {
   ARAB_KEY_SPACES,
@@ -781,10 +782,7 @@ const currentColonialArmies = (G: ImperialElegyState): number =>
 
 const currentOttomanArmies = (G: ImperialElegyState, type: OttomanArmyType): number =>
   Object.values(G.units).filter(
-    (u) =>
-      u.owner === "OT" &&
-      isStandingArmy(u) &&
-      (type === "arab" ? Boolean(u.flags?.arab) : !u.flags?.arab),
+    (u) => isStandingArmy(u) && ottomanArmyVariantOf(u) === type,
   ).length;
 
 const currentArmiesFor = (G: ImperialElegyState, power: Power): number => {
@@ -1004,12 +1002,14 @@ export const canRecruitIn = (
     // answer the same question or it reports a legal refit the move refuses.
     const cw = power === "UK" && ctx.cw === true;
     const indian = power === "UK" && !cw && (ctx.indian ?? isIndianArmySpace(space));
+    const ottoman = power === "OT" ? (ctx.ottoman ?? ottomanArmyTypeFor(space)) : null;
     const sameKind = landUnitsIn(G, space).filter(
       (unit) =>
         unit.owner === power &&
         unit.kind === "army" &&
         (unit.flags?.cw === true) === cw &&
-        (unit.flags?.indian === true) === indian,
+        (unit.flags?.indian === true) === indian &&
+        (unit.flags?.arab === true) === (ottoman === "arab"),
     );
     // A reduced army of the same nationality is flipped in place: it adds no
     // counter, so neither the stacking cap nor a manpower/counter ceiling may
@@ -1088,7 +1088,7 @@ export const canRecruitIn = (
         return reject(["No British army counter remains"]);
       }
     } else if (power === "OT") {
-      const type = ctx.ottoman ?? "turkish";
+      const type = ctx.ottoman ?? ottomanArmyTypeFor(space);
       if (type === "arab") {
         if (
           !isArabKey(space) &&
@@ -1104,6 +1104,9 @@ export const canRecruitIn = (
           if (currentOttomanArmies(G, "arab") >= arabManpower) {
             return reject([`Arab manpower limit ${arabManpower} reached`]);
           }
+          if (!hasOttomanArmyCounterFor(G, "arab")) {
+            return reject(["No Arab army counter remains"]);
+          }
         }
       } else {
         if (isArabKey(space)) {
@@ -1115,6 +1118,9 @@ export const canRecruitIn = (
         }
         if (!upgrade && currentOttomanArmies(G, "turkish") >= G.powers.OT.manpower) {
           return reject([`Turkish manpower limit ${G.powers.OT.manpower} reached`]);
+        }
+        if (!upgrade && !hasOttomanArmyCounterFor(G, "turkish")) {
+          return reject(["No Turkish army counter remains"]);
         }
       }
     } else if (!upgrade && limits.currentArmies >= limits.armyLimit) {

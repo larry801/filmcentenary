@@ -1685,7 +1685,8 @@ Summary:
   Total Keys ladder (MP 5 at keys 10-14, the first MP 6 at key 15). The TSRR is
   a movement allowance, not a distinct railroad unit (as printed).
 - **OT:** 2-stack home limit; Local Autonomy incl. Egypt Arab key and
-  Tunisia/Tripoli LoC; Turkish/Arab split with separate Arab manpower;
+  Tunisia/Tripoli LoC; Turkish/Arab split with separate Arab manpower and
+  separate **4 / 2** standing counters, war-draft family and refit targets;
   Europeanization 6 and no-own-card rejection; Jihad gain/use/discard; A106 two
   ECs; the 29.2 colonial-war EF/elite/naval modifiers. OT colonial-war Jihad
   interaction remains simplified.

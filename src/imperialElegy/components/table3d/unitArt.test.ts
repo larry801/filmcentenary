@@ -82,6 +82,18 @@ test("the UK's British, 1st, Indian and CW armies use their printed faces", () =
   expect(unitFaceArt("UK", "army", true, "british")!.reduced).toBe(true);
 });
 
+test("the Ottoman Turkish and Arab armies use their printed faces", () => {
+  const turkish = unitFaceArt("OT", "army", false, "turkish")!;
+  const arab = unitFaceArt("OT", "army", false, "arab")!;
+  expect(turkish.url).toBe("/imperial-elegy/units/OT-army-full.png");
+  expect(arab.url).toBe("/imperial-elegy/units/OT-armyArab-full.png");
+  expect(existsSync(published(arab.url))).toBe(true);
+  // No printed reduced back for the Arab face: the scene keeps the front and
+  // draws the band over it.
+  expect(unitFaceArt("OT", "army", true, "arab")!.url).toBe(arab.url);
+  expect(unitFaceArt("OT", "army", true, "arab")!.reduced).toBe(false);
+});
+
 test("the colonial EF falls back to the power's expeditionary counter", () => {
   const colonial = unitFaceArt("FR", "eliteColonialEf", false)!;
   expect(colonial.url).toBe("/imperial-elegy/units/FR-colonialEf-full.png");

@@ -145,7 +145,8 @@ import {
   removeMarkerProblem,
   removeMinorAllianceProblem,
 } from "./engine/foreignAffairs";
-import {hasCounterFor, hasUkArmyCounterFor} from "./engine/counters";
+import {hasCounterFor, hasOttomanArmyCounterFor, hasUkArmyCounterFor} from "./engine/counters";
+import {ottomanArmyVariantOf} from "./engine/ottomanArmy";
 import {isIndianArmySpace, ukArmyFlavorOf} from "./engine/ukArmy";
 import {
   cpPlayability,
@@ -1636,7 +1637,10 @@ export const recruit = (
       (u.flags?.cw === true) === cw &&
       // 33.2: an Indian build flips an Indian counter; a British build must not
       // relabel a British army as Indian (or the reverse) in a mixed stack.
-      (u.flags?.indian === true) === (indian === true),
+      (u.flags?.indian === true) === (indian === true) &&
+      // 33.6: likewise, a Turkish step must not flip an Arab counter and an
+      // Arab step must not flip a Turkish one.
+      (u.flags?.arab === true) === (ottoman === "arab"),
   );
   // 12.2: a step flips a reduced army rather than adding a new counter.  Pick
   // the reduced counter itself, not the first army in the space, or a stack
@@ -1648,7 +1652,9 @@ export const recruit = (
   // build is paying for (British / Indian / CW).
   const hasArmyCounter = power === "UK"
     ? hasUkArmyCounterFor(G, cw ? "cw" : indian === true ? "indian" : "british")
-    : hasCounterFor(G, power, "army");
+    : power === "OT"
+      ? hasOttomanArmyCounterFor(G, ottoman ?? "turkish")
+      : hasCounterFor(G, power, "army");
   if (upgrade === undefined && !hasArmyCounter) {
     log(G, power, "recruitRejected", {kind, space, reasons: "No army counter available"});
     return INVALID_MOVE;
@@ -8029,12 +8035,14 @@ export const applyMilitarismChoice = (
     // UK build in India/Bengal is an Indian step, so it must not flip a
     // reduced British army standing in the same space (or the reverse).
     const ukFlavor = power === "UK" ? (isIndianArmySpace(space) ? "indian" : "british") : null;
+    const ottomanFlavor = power === "OT" ? ottomanArmyTypeFor(space) : null;
     const reduced = landUnitsIn(G, space).find(
       (unit) =>
         unit.owner === power &&
         unit.kind === "army" &&
         unit.steps < 2 &&
-        (ukFlavor === null || ukArmyFlavorOf(unit) === ukFlavor),
+        (ukFlavor === null || ukArmyFlavorOf(unit) === ukFlavor) &&
+        (ottomanFlavor === null || ottomanArmyVariantOf(unit) === ottomanFlavor),
     );
     if (reduced) {
       reduced.steps = 2;

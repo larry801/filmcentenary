@@ -8,6 +8,7 @@
  * entry with a count.
  */
 import type {Power, SpaceId, Unit, UnitKind} from "../types";
+import {type OttomanArmyFlavor, ottomanArmyVariantOf} from "../engine/ottomanArmy";
 import {type UkArmyVariant, ukArmyVariantOf} from "../engine/ukArmy";
 import {POWER_KEYS} from "./boardHelpers";
 
@@ -21,6 +22,8 @@ export interface StackEntry {
   reduced: boolean;
   /** The printed UK army family; absent for every other counter. */
   variant?: UkArmyVariant;
+  /** The printed Ottoman army family; absent for every other counter. */
+  ottoman?: OttomanArmyFlavor;
 }
 
 /** The shapes a counter can print as. */
@@ -54,6 +57,12 @@ const variantRank = (variant: UkArmyVariant | undefined): number => {
   const index = UK_VARIANT_ORDER.indexOf(variant);
   return index < 0 ? UK_VARIANT_ORDER.length : index;
 };
+
+/** Printed Ottoman family order: Turkish armies before Arab armies. */
+const OTTOMAN_VARIANT_ORDER: readonly OttomanArmyFlavor[] = ["turkish", "arab"] as const;
+
+const ottomanRank = (variant: OttomanArmyFlavor | undefined): number =>
+  variant === undefined ? -1 : OTTOMAN_VARIANT_ORDER.indexOf(variant);
 
 /**
  * The shape `UnitToken` draws for a kind.
@@ -100,7 +109,8 @@ export const stackSummary = (units: Unit[], space: SpaceId): StackEntry[] => {
     if (!(POWER_KEYS as string[]).includes(unit.owner)) continue;
     const reduced = isOneStep(unit.kind) ? false : unit.steps <= 1;
     const variant = ukArmyVariantOf(unit) ?? undefined;
-    const key = `${unit.owner}|${unit.kind}|${reduced ? "r" : "f"}|${variant ?? ""}`;
+    const ottoman = ottomanArmyVariantOf(unit) ?? undefined;
+    const key = `${unit.owner}|${unit.kind}|${reduced ? "r" : "f"}|${variant ?? ""}|${ottoman ?? ""}`;
     const existing = groups.get(key);
     if (existing) {
       existing.count += 1;
@@ -111,6 +121,7 @@ export const stackSummary = (units: Unit[], space: SpaceId): StackEntry[] => {
         count: 1,
         reduced,
         ...(variant === undefined ? {} : {variant}),
+        ...(ottoman === undefined ? {} : {ottoman}),
       });
     }
   }
@@ -123,5 +134,6 @@ export const stackSummary = (units: Unit[], space: SpaceId): StackEntry[] => {
     powerRank(a.power) - powerRank(b.power) ||
     kindRank(a.kind) - kindRank(b.kind) ||
     variantRank(a.variant) - variantRank(b.variant) ||
+    ottomanRank(a.ottoman) - ottomanRank(b.ottoman) ||
     Number(a.reduced) - Number(b.reduced));
 };

@@ -48,6 +48,11 @@ test("a UK army family prints its mark on the fallback face", () => {
   expect(counterFace("UK", "army", false, palette, "british").mark).toBeNull();
 });
 
+test("an Ottoman Arab army prints its mark on the fallback face", () => {
+  expect(counterFace("OT", "army", false, palette, "arab").mark).toBe("AR");
+  expect(counterFace("OT", "army", false, palette, "turkish").mark).toBeNull();
+});
+
 test("a reduced counter keeps its band", () => {
   expect(counterFace("FR", "army", true, palette).reduced).toBe(true);
   expect(counterFace("FR", "army", false, palette).reduced).toBe(false);

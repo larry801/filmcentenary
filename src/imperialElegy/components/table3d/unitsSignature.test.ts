@@ -54,6 +54,12 @@ describe("unitsSignature", () => {
     expect(unitsSignature([british])).not.toBe(unitsSignature([first]));
   });
 
+  test("the Ottoman Turkish/Arab face is part of the signature", () => {
+    const turkish = unit({owner: "OT"});
+    const arab = unit({owner: "OT", flags: {arab: true}});
+    expect(unitsSignature([turkish])).not.toBe(unitsSignature([arab]));
+  });
+
   test("a unit in no space keeps its own sentinel", () => {
     expect(unitsSignature([unit({space: null})])).toContain("u1:-:");
     expect(unitsSignature([unit({space: null})])).not.toBe(unitsSignature([unit()]));
