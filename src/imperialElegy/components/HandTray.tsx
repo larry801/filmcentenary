@@ -457,6 +457,7 @@ export const HandTray = (props: HandTrayProps) => {
 
   return (
     <section
+      id="ie-hand-tray"
       className={`ie-hand-tray${decisionPeek ? " ie-hand-tray-decision" : ""}`}
       data-testid="ie-hand-tray"
       data-open={shownOpen ? "true" : "false"}

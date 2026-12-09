@@ -381,6 +381,50 @@ test.describe("the map's framing menu", () => {
         await page.getByTestId("ie-map-fullscreen-exit").click();
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
+
+    test("the HUD's Hand button opens the tray as a sheet over the map", async ({page}) => {
+        await page.goto("/localIE");
+        await page.getByTestId("ie-map-fullscreen").click();
+        // The tray is the table's second row and the mode collapses the table to
+        // the map, so the row is gone: without the HUD button the hand had no
+        // route at all ("帝国挽歌全屏模式找不到手牌面板").
+        const tray = page.getByTestId("ie-hand-tray");
+        await expect(tray).toBeHidden();
+        const button = page.getByTestId("ie-map-hud-hand");
+        await expect(button).toHaveAttribute("aria-expanded", "false");
+        await button.click();
+        await expect(tray).toBeVisible();
+        await expect(tray).toHaveAttribute("data-open", "true");
+        await expect(button).toHaveAttribute("aria-expanded", "true");
+
+        // The sheet floats over the map, clear of the HUD that opened it and
+        // clear of the viewport's bottom edge (so its own controls are usable).
+        const sheet = (await tray.boundingBox())!;
+        const hud = (await page.getByTestId("ie-map-hud").boundingBox())!;
+        expect(sheet.y + sheet.height).toBeLessThanOrEqual(hud.y + 1);
+        expect(sheet.x).toBeGreaterThanOrEqual(0);
+        expect(sheet.x + sheet.width).toBeLessThanOrEqual(1440 - 1);
+
+        // The map kept its height: the sheet is drawn over it, not in its grid.
+        const board = await page.locator(".ie-board").boundingBox();
+        expect(board!.height).toBeGreaterThan(900 - 4);
+
+        // It folds again from the same button, and the mode survives.
+        await button.click();
+        await expect(tray).toBeHidden();
+        await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
+        await expect(button).toHaveAttribute("aria-expanded", "false");
+
+        // The sheet owns `Esc` first, like the Orders drawer: the first press
+        // folds it and the mode survives, the second leaves the mode.
+        await button.click();
+        await expect(tray).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(tray).toBeHidden();
+        await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
+        await page.keyboard.press("Escape");
+        await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
+    });
 });
 
 test.describe("the framing menu and full screen on a phone", () => {

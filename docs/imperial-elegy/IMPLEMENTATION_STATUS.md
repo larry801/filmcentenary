@@ -1,3 +1,45 @@
+## Fixed: the full-screen map keeps the hand reachable (2026-12-09)
+
+Branch `fix/ie-fullscreen-hand`.  Reported as "帝国挽歌全屏模式找不到手牌面板": in the
+full-screen map the hand panel could not be opened at all on a desktop.
+
+- **The cause is the layout the mode sets up.**  The hand tray is the table's
+  `hand` row (`.ie-table`'s second grid row).  Entering the mode collapses the
+  table to a single `map` row (`20-shell.css`) and hid the tray outright to stop
+  it taking its 44 px (or 228 px open) off the map.  The HUD — the four things
+  the mode leaves on screen — offered the seat, the CP, the Orders drawer and
+  the exit, and nothing else, so a desktop player had no route to the hand.  (A
+  phone was fine: its dock's Hand tab lives in a sheet the mode keeps.)
+- **The HUD gained a Hand button** (`components/MapHud.tsx`, extracted from
+  `BoardLayout` so the bar's contract is testable on its own).
+  `ie-map-hud-hand` reads 手牌 / **Hand** with the seat's card count beside it,
+  mirrors the tray's state through `aria-expanded`, and folds it again.  The
+  count is dropped once the Great War discards the hand (25.1), where a "0"
+  would read as an empty hand rather than as a rule.  A spectator gets no
+  button (there is no hand to show), and a phone keeps the dock's Hand tab.
+- **The tray is a floating sheet in the mode.**  Folded it stays hidden (the
+  button is the route); open (`[data-open="true"]`) it is drawn over the map —
+  `left`/`right` 8 px, `bottom` 52 px so the HUD's own row never covers the
+  button that opened it, `z-index` 20 (above the HUD's 12, below the Orders
+  drawer's 30), `max-height` the smaller of 220 px and the viewport less its
+  chrome, with the tray's own body scrolling inside.  The map keeps its
+  `100dvh` height; the sheet is an overlay, not a second row.
+- **A decision keeps the button, switched off.**  While a decision or battle is
+  owed its dialog owns the board (`decisionPeek` folds the tray), so the Hand
+  button is disabled with the reason as its tooltip — the panel is visibly
+  present and explained rather than missing again.
+
+**Coverage:** `components/MapHud.test.tsx` (7: the control set, the Hand button's
+label/state/count, the decision case, the phone and spectator cases, the Orders
+label, both languages), `components/fullscreenMap.test.ts` (the stylesheet
+contract: hidden when folded, floating when open, clear of the HUD and under the
+drawer) and a browser case in `e2e/ie-map-actions.spec.ts` that enters the mode,
+opens the tray from the HUD, checks the sheet's geometry against the HUD and the
+viewport, and folds it again.  Local: `tsc --noEmit` (only the pre-existing
+missing-`three` errors), the 85 `components` suites (1743 tests) and the
+15-case `ie-map-actions` spec.  Remote GitHub Actions remains the authority
+(AGENTS.md §7/§10).
+
 ## Fixed: the record spells out the concession and speaks Chinese (2026-12-09)
 
 Branch `fix/ie-record-detail-and-english`.  Reported from the 1870 turn-3

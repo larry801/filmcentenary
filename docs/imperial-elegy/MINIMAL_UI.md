@@ -164,10 +164,15 @@ Layout at 1440×900:
   sheet under the bar.
 - **Full-screen map** — `ie-map-fullscreen` on `document.body` hides the site
   app bar, the track strip and the space-card footer, gives the board the whole
-  viewport (`100dvh`) and floats the HUD `ie-map-hud` (seat, CP, Orders, exit)
-  bottom-right. Entered from either `⛶` or `f`, left by the HUD, either `⛶`,
+  viewport (`100dvh`) and floats the HUD `ie-map-hud` (seat, CP, Orders, Hand,
+  exit) bottom-right. The table collapses to its one `map` row, so the hand tray
+  — normally that table's second row — is a floating sheet over the map, opened
+  and folded from the HUD's `ie-map-hud-hand` (`ie-hand-tray[data-open="true"]`
+  in `20-shell.css`); it is clear of the HUD's pixel corners and scrolls inside
+  its own body. Entered from either `⛶` or `f`, left by the HUD, either `⛶`,
   `f` or `Esc` (when no drawer, targeting mode or modal owns the key). On a
-  phone the bottom dock stays and the HUD sits above its peek. The mode is the
+  phone the bottom dock stays (its Hand tab is the hand's route there) and the
+  HUD sits above its peek. The mode is the
   full viewport at **every** size: the short-desktop (`max-height: 699px`)
   scrolling board and the phone's column-flex table are both replaced by the
   one-row grid, so the map (and, on a phone, the dock) reach the bottom edge

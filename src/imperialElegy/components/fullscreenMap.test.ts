@@ -112,17 +112,43 @@ describe("full-screen map: the body class carries the mode", () => {
     expect(rule!.declarations).toContainEqual({property: "height", value: "100dvh"});
   });
 
-  test("the desktop hand tray steps aside, but only off a phone", () => {
-    // The tray is the table's `hand` row; as long as it is mounted it keeps its
-    // 44 px (or 228 px open) off the map. On a phone it lives inside the dock,
-    // where the Hand tab must keep working, so the rule is scoped to 768+.
-    const handRules = rules(shell).filter((entry) =>
-      entry.selector.includes("body.ie-map-fullscreen .ie-hand-tray"));
-    expect(handRules.length).toBeGreaterThan(0);
-    for (const rule of handRules) {
+  test("the desktop hand tray is a floating sheet, not a second row", () => {
+    // The tray used to be the table's `hand` row, and the mode collapsed the
+    // table to the map — so the tray kept its 44 px (or 228 px open) off the map
+    // and, once hidden, left the hand with no route at all.  It is a sheet over
+    // the map now: folded it stays hidden (the HUD's Hand button is the route),
+    // open it floats clear of the HUD.
+    const hidden = rules(shell).filter((entry) =>
+      entry.selector.includes("body.ie-map-fullscreen .ie-hand-tray") &&
+      !entry.selector.includes("data-open"));
+    expect(hidden.length).toBeGreaterThan(0);
+    for (const rule of hidden) {
       expect(rule.declarations).toContainEqual({property: "display", value: "none"});
       expect(rule.ancestors.join(" ")).toContain("min-width: 768px");
     }
+
+    // The open sheet is drawn again and floats.  `[data-open="true"]` is the
+    // hand's own attribute (HandTray), so a folded tray cannot cover the map.
+    const sheet = rules(shell).filter((entry) =>
+      entry.selector.includes("body.ie-map-fullscreen .ie-hand-tray[data-open=\"true\"]") &&
+      !entry.selector.includes(".ie-tray-body"));
+    expect(sheet.length).toBeGreaterThan(0);
+    for (const rule of sheet) {
+      expect(rule.declarations).toContainEqual({property: "display", value: "flex"});
+      expect(rule.declarations).toContainEqual({property: "position", value: "absolute"});
+      expect(rule.ancestors.join(" ")).toContain("min-width: 768px");
+    }
+    // Clear of the HUD (right/bottom 8 px, ~40 px tall): the Hand button that
+    // opened the sheet must never be covered by it.
+    const huddle = sheet.find((rule) => rule.declarations.some((entry) => entry.property === "bottom"));
+    expect(huddle).toBeDefined();
+    expect(Number.parseInt(huddle!.declarations.find((entry) => entry.property === "bottom")?.value ?? "", 10))
+      .toBeGreaterThanOrEqual(48);
+    // Above the HUD (12), below the Orders drawer (30), so the drawer covers it.
+    const zIndex = Number.parseInt(
+      huddle!.declarations.find((entry) => entry.property === "z-index")?.value ?? "", 10);
+    expect(zIndex).toBeGreaterThan(12);
+    expect(zIndex).toBeLessThan(30);
   });
 
   test("the table collapses to the map alone", () => {
