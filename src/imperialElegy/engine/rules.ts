@@ -350,6 +350,21 @@ export const unitName = (kind: string): string => {
 export const isArmyKind = (kind: string): boolean =>
   ["army", "reserveArmy", "minorArmy", "italianArmy", "usArmy", "rebelArmy"].includes(kind);
 
+/**
+ * A65 Indian Ocean Arms Trade's normal-event targets: rebel armies still at one
+ * step.  A rebel army in the counter pool (`space` null) is not on the map and
+ * cannot be flipped, which is why the printed "a rebel army" means one here.
+ */
+export const reducedRebelArmies = (G: ImperialElegyState): Unit[] =>
+  Object.values(G.units).filter(
+    (unit) => unit.kind === "rebelArmy" && unit.steps === 1 && unit.space !== null && unit.space !== undefined,
+  );
+
+/** The spaces holding a reduced rebel army, one entry per space (A65's choice). */
+export const reducedRebelSpaces = (G: ImperialElegyState): SpaceId[] => [
+  ...new Set(reducedRebelArmies(G).map((unit) => unit.space as SpaceId)),
+];
+
 export const isEliteKind = (kind: string): boolean => ["eliteCorps", "zouave", "eliteColonialEf"].includes(kind);
 
 export const isNavalKind = (kind: string): boolean => ["squadron", "dreadnought"].includes(kind);

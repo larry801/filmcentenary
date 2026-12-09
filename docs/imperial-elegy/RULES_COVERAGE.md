@@ -699,7 +699,8 @@ on 2026-11-24: every named blocker is live and pinned.
   - **A064 Secret Treaty / A065 Indian Ocean Arms Trade / A078 Crack Colonial
     Troops:** the printed "choose" clauses are player choices — every
     enemy-allied minor (4.2.1 cap bound), the pacification marker to reduce
-    (still draws the printed card), the colonial key to garrison (Russia: any
+    (still draws the printed card) or the rebel army to flip (the card's normal
+    event, played from the hand), the colonial key to garrison (Russia: any
     controlled Asian space) — and the resolution wiring applies the flip, the
     reduction+draw and the elite colonial EF placement
     (`responseAlliance`, `nationalityIntegration`, `egyptKeyType`).
@@ -806,7 +807,10 @@ on 2026-11-24: every named blocker is live and pinned.
   roll can be attempted") and the printed once-per-space, **per impulse** limit
   — the old `pacified_<space>` flag was permanent, so one failed roll locked a
   space for the rest of the match. A65's marker mode is the printed pre-roll
-  window; its *rebel* branch is a separate normal-event play that makes no roll.
+  window; its *rebel* half is the printed normal-event play ("play as a normal
+  event to flip a rebel army from reduced to full strength"), resolved by
+  `playCard(..., "event")` with no roll and no pacification preconditions, and
+  it never touches a pacification marker.
   The marker lifecycle is reconciled at the impulse boundary
   (`rules.ts#reconcilePacificationMarkers`): a land unit entering an
   uncontrolled space places the printed 0 marker (2 in a naval base), and the
@@ -887,7 +891,11 @@ on 2026-11-24: every named blocker is live and pinned.
   same `eventPlayability` predicate drives the tray and the move, so the event
   control is shown and refused with the printed reason below 5.  A crisis
   incited by A105 at WTT 5 is refused; A65 (Indian
-  Ocean Arms Trade) is offered by `pacify`'s printed pre-roll mode. A066
+  Ocean Arms Trade) is printed with two halves: its white marker box is offered
+  by `pacify`'s pre-roll mode, and its grey box — "play as a normal event to
+  flip a rebel army from reduced to full strength. Draw an additional card." —
+  is an ordinary impulse event through `playCard(..., "event")`, refused with
+  `no-reduced-rebel` when no rebel army is reduced. A066
   is a combat card, not a response card.
   A063's free-deploy and extra-reserve clauses are live through the
   deploy-reserves action (see §13–17).

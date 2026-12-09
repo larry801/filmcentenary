@@ -57,6 +57,7 @@ import {
   ownsKey,
   unitsIn,
   recomputeTracks,
+  reducedRebelSpaces,
   refreshPowerProjection,
   setSpaceControl,
   spendCpFor,
@@ -806,12 +807,22 @@ const promptSpaceOptions = (G: ImperialElegyState, actor: Power, filter: SpaceFi
   legalSpaces(G, actor, filter).map((id) =>
     option(id, spaceLabel(id, "en"), undefined, false, spaceLabel(id, "zh_CN")));
 
-export const resolveCard = (G: ImperialElegyState, ctx: Ctx, actor: Power, card: CardDef): boolean => {
+export const resolveCard = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  actor: Power,
+  card: CardDef,
+  effectsOverride?: Effect[],
+): boolean => {
   // Legacy mid-impulse saves may lack the start snapshot. Capture it before
   // any card changes the chit, and retain it across chained mandatory events.
   if (G.phase === "action") G.powers[actor].flags.allianceAtImpulseStart ??= G.powers[actor].alliance;
   G.resolvingCard = card.id;
-  if (card.options && card.options.length > 0) {
+  // A card may carry several printed plays (its `options`) while only one of
+  // them is this play's mode: A65's normal-event half is the rebel flip, not
+  // the pre-roll marker half.  `playCard` passes the chosen list explicitly so
+  // the OR chooser is not opened for that play.
+  if (effectsOverride === undefined && card.options && card.options.length > 0) {
     openDecision(G, ctx, decision(
       "eventChoice",
       actor,
@@ -821,7 +832,7 @@ export const resolveCard = (G: ImperialElegyState, ctx: Ctx, actor: Power, card:
     ));
     return false;
   }
-  return resolveEffects(G, ctx, actor, card.effects, {});
+  return resolveEffects(G, ctx, actor, effectsOverride ?? card.effects, {});
 };
 
 /** Run effects in order.  Returns false when a decision interrupts the chain. */
@@ -3845,17 +3856,26 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return openSpecialSpace(G, ctx, actor, handler, candidates, "Indian Ocean Arms Trade: choose a pacification marker to reduce", resume, "印度洋军火贸易：选择要降低的绥靖标记");
     }
     case "flipReducedRebelToFull": {
-      // Flip one reduced rebel army to full strength, preferring a rebel in a
-      // space that still has a pacification marker, then draw an extra card.
-      const reduced = Object.values(G.units).filter(
-        (unit) => unit.kind === "rebelArmy" && unit.steps === 1 && unit.space !== null && unit.space !== undefined,
+      // Printed normal-event half: "flip a rebel army from reduced to full
+      // strength. Draw an additional card."  The player chooses which rebel
+      // army (the same choice the marker half gives), so offer every space that
+      // holds a reduced rebel.  The marker half is the pre-roll response and
+      // never reaches this handler.
+      const spaces = reducedRebelSpaces(G);
+      if (spaces.length === 0) {
+        log(G, actor, "noLegalTarget", {card: G.resolvingCard});
+        return true;
+      }
+      return openSpecialSpace(
+        G,
+        ctx,
+        actor,
+        handler,
+        spaces,
+        "Indian Ocean Arms Trade: choose a rebel army to flip to full strength",
+        resume,
+        "印度洋军火贸易：选择要翻回满编的减员叛军",
       );
-      const target =
-        reduced.find((unit) => (G.spaces[unit.space as SpaceId]?.pacification ?? 0) > 0) ?? reduced[0];
-      if (!target) return true;
-      target.steps = 2;
-      drawCards(G, ctx, actor, 1);
-      return true;
     }
     case "internationalConference": {
       G.flags.crisisDrm = Number(G.flags.crisisDrm ?? 0) + 2;
@@ -5747,6 +5767,16 @@ export const resolveCardDecision = (
       // 0). Draw a card."
       applyPacification(G, space, -1);
       drawCards(G, ctx, actor, 1);
+    } else if (special === "flipReducedRebelToFull") {
+      // A65's normal-event half: flip the chosen reduced rebel to full strength
+      // and draw the printed additional card.
+      const rebel = landUnitsIn(G, space).find(
+        (unit) => unit.kind === "rebelArmy" && unit.steps === 1,
+      );
+      if (rebel) {
+        rebel.steps = 2;
+        drawCards(G, ctx, actor, 1);
+      }
     } else if (special === "crackColonialTroops") {
       // The elite colonial EF arrives alone (it is an expedition, not a corps
       // attached to an army), so this placement carries 5.1.3's placement

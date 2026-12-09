@@ -63,7 +63,7 @@ export type ActionId =
   | "buildSquadron" | "buildDreadnought" | "refitFleet" | "buildFort" | "buildFort2" | "upgradeFort"
   | "buildEf" | "moveEf"
   | "influence" | "diplomacy" | "minorAlliance" | "removeInfluence" | "breakAlliance" | "pacify"
-  | "pacifyA065Marker" | "pacifyA065Rebel"
+  | "pacifyA065Marker"
   | "move" | "gwNaval" | "gwMarch" | "gwRail" | "refit" | "rapidDeploy"
   | "deployReserves" | "landBattle" | "navalBattle" | "jointNaval" | "gwDraft" | "gwDeploy" | "gwElite";
 
@@ -97,7 +97,6 @@ export const ACTION_COSTS: Record<ActionId | "rebuildZouave" | "placeMpit", numb
   breakAlliance: 4,
   pacify: 1,
   pacifyA065Marker: 1,
-  pacifyA065Rebel: 1,
   move: 1,
   gwNaval: 1,
   gwMarch: 1,
@@ -151,7 +150,6 @@ const LABELS: Record<ActionId | "rebuildZouave" | "placeMpit", {en: string; zh: 
   breakAlliance: {en: "Break minor alliance", zh: "解除小国联盟"},
   pacify: {en: "Pacify", zh: "绥靖"},
   pacifyA065Marker: {en: "Pacify with Indian Ocean Arms Trade (−1 marker)", zh: "打出《印度洋军火贸易》绥靖（标记 -1）"},
-  pacifyA065Rebel: {en: "Pacify with Indian Ocean Arms Trade (flip a rebel)", zh: "打出《印度洋军火贸易》绥靖（叛军恢复满编）"},
   move: {en: "Move selected units…", zh: "移动所选单位…"},
   gwNaval: {en: "Naval move here", zh: "海军移动至此"},
   gwMarch: {en: "March here", zh: "行军至此"},
@@ -426,7 +424,6 @@ const ACTION_PHASE_FAMILY: Partial<Record<ActionId, ActionFamily>> = {
   breakAlliance: "breakAlliance",
   pacify: "pacify",
   pacifyA065Marker: "pacify",
-  pacifyA065Rebel: "pacify",
   rapidDeploy: "navalMovement",
 };
 
@@ -949,17 +946,13 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       reason: pacifyEnabled ? undefined : pacifyReason ?? colonialSpendReason(pacifyCost),
       run: () => doAction(() => moves.pacify(space)),
     });
-    // A65 is printed "Play prior to a pacification roll".  One row per printed
-    // effect keeps the card out of the generic impulse-response window while
-    // still letting its holder use it at the printed moment.
+    // A65's marker half is printed "Play prior to a pacification roll".  It
+    // stays a row here because the roll is a move, not a card window; the
+    // card's rebel half is an ordinary event played from the hand.
     if (pacifyEnabled && me.hand.includes("IE-A065")) {
       push({
         id: "pacifyA065Marker", group: "diplomacy", enabled: true, cost: pacifyCost,
         run: () => doAction(() => moves.pacify(space, "marker")),
-      });
-      push({
-        id: "pacifyA065Rebel", group: "diplomacy", enabled: true, cost: pacifyCost,
-        run: () => doAction(() => moves.pacify(space, "rebel")),
       });
     }
   }

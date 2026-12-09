@@ -126,7 +126,7 @@ describe("A New Way Forward", () => {
 });
 
 describe("Indian Ocean Arms Trade (IE-A065)", () => {
-  test("flipReducedRebelToFull prefers a pacified space and draws an extra card", () => {
+  test("flipReducedRebelToFull lets the player choose the rebel and draws an extra card", () => {
     const G = fresh();
     const ctx = makeCtx();
     const unpacified = placeUnit(G, "REBEL:Poland", "rebelArmy", "poland", 1);
@@ -134,10 +134,15 @@ describe("Indian Ocean Arms Trade (IE-A065)", () => {
     G.spaces.ireland.pacification = 1;
     const handBefore = G.powers.GE.hand.length;
 
-    expect(special(G, ctx, "GE", "flipReducedRebelToFull")).toBe(true);
+    expect(special(G, ctx, "GE", "flipReducedRebelToFull")).toBe(false);
+    expect(G.pending?.kind).toBe("eventTargetSpace");
+    expect(G.pending?.options.map((option) => option.id).sort()).toEqual(["ireland", "poland"]);
+
+    resolvePending(G, ctx, "ireland");
     expect(G.units[pacified.id].steps).toBe(2);
     expect(G.units[unpacified.id].steps).toBe(1);
     expect(G.powers.GE.hand.length).toBe(handBefore + 1);
+    expect(G.pending).toBeNull();
   });
 
   test("flipReducedRebelToFull does nothing when no rebel is reduced", () => {
@@ -148,6 +153,7 @@ describe("Indian Ocean Arms Trade (IE-A065)", () => {
 
     expect(special(G, ctx, "GE", "flipReducedRebelToFull")).toBe(true);
     expect(G.units[full.id].steps).toBe(2);
+    expect(G.pending ?? null).toBeNull();
     expect(G.powers.GE.hand.length).toBe(handBefore);
   });
 

@@ -16,7 +16,7 @@
 import {CardId, ImperialElegyState, Power} from "../types";
 import {CARD_BY_ID} from "./deck";
 import {SPACES} from "../constant/spaces";
-import {flashpointController, isPower} from "./rules";
+import {flashpointController, isPower, reducedRebelSpaces} from "./rules";
 
 export type PlayBlockReason =
   | "unknown-card"
@@ -58,6 +58,8 @@ export type PlayBlockReason =
   | "central-asia"
   /** A87 Mahdist War: needs an African space with a player marker. */
   | "mahdist-target"
+  /** A65 Indian Ocean Arms Trade: the normal-event half needs a reduced rebel. */
+  | "no-reduced-rebel"
   /** AU-8 Kaiserreich: The Dual Monarchy must have been played. */
   | "dual-monarchy"
   /** A112 Franz Ferdinand: Death of Franz Joseph must have been played. */
@@ -193,6 +195,25 @@ export const removeAfterCpPlay = (G: ImperialElegyState, cardId: CardId): boolea
   cardId === "IE-A070" && G.persistent.italyUnified === true;
 
 /**
+ * Response/combat cards printed with a second, *normal-event* half:
+ *
+ * - A41 Prussian Military Tradition — "This can also be played as a standard
+ *   event during your impulse."
+ * - A65 Indian Ocean Arms Trade — "OR play as a normal event to flip a rebel
+ *   army from reduced to full strength. Draw an additional card."
+ * - A67 International Conference — "Playable as a normal event (not as a
+ *   response) to decrease the WTT by 1."
+ *
+ * Every other response/combat card is window-only (`battle-window`).  The set
+ * is shared with the hand tray and the bot so the three cannot disagree again.
+ */
+export const RESPONSE_CARDS_WITH_NORMAL_EVENT: ReadonlySet<CardId> = new Set([
+  "IE-A041",
+  "IE-A065",
+  "IE-A067",
+]);
+
+/**
  * The printed event prerequisites, keyed by card id.  Every card that can be
  * started through `playCard(..., "event")` is covered; cards without a hard
  * condition (only a "Playable by" power list) are checked through
@@ -205,15 +226,9 @@ export const eventPlayability = (
 ): EventPlayability => {
   const card = CARD_BY_ID[cardId];
   if (card === undefined) return deny("unknown-card");
-  // A41 and A67 are printed with an explicit normal-event mode ("This can also
-  // be played as a standard event during your impulse" / "OR play as a normal
-  // event (not as a response) to decrease the WTT by 1"), so they keep their
-  // event mode; every other response/combat card is battle-window only.
-  if (
-    (card.type === "response" || card.type === "combat") &&
-    cardId !== "IE-A041" &&
-    cardId !== "IE-A067"
-  ) {
+  // The printed "normal event" exceptions keep their event mode; every other
+  // response/combat card is battle-window only.
+  if ((card.type === "response" || card.type === "combat") && !RESPONSE_CARDS_WITH_NORMAL_EVENT.has(cardId)) {
     return deny("battle-window");
   }
 
@@ -268,6 +283,13 @@ export const eventPlayability = (
       // for any pending decision instead of stocking the DRM outside the roll.
       if (G.wtt < 5) return deny("wtt-max");
       return G.pending === null ? OK : deny("pending");
+    case "IE-A065":
+      // Printed normal-event half: "play as a normal event to flip a rebel army
+      // from reduced to full strength. Draw an additional card."  The marker
+      // half is the pre-roll response offered by `pacify(..., "marker")`, so it
+      // is not part of this gate.  Without a reduced rebel the event has no
+      // legal target and would only burn the card.
+      return reducedRebelSpaces(G).length > 0 ? OK : deny("no-reduced-rebel");
     case "IE-A108":
       return G.persistent.dreadnoughts === true ? OK : deny("dreadnought");
     case "IE-A112":
@@ -293,7 +315,7 @@ export type ResponseTriggerBlock =
   | "russia-trigger"
   /** A105's printed "MUST be played as a response card if the WTT increases". */
   | "wtt-trigger"
-  /** A65 is played inside the pacification window, never at impulse start. */
+  /** A65's marker half is played inside the pacification window. */
   | "pacification-window";
 
 /** True when a recorded turn is the current or the previous one. */
@@ -330,7 +352,10 @@ export const responseTriggerBlock = (
     case "IE-A065":
       // "Play prior to a pacification roll."  That roll is a move, and the
       // pacifying player is offered this card as one of its pre-roll options
-      // (`moves.ts#pacify`), so it is never a generic impulse response.
+      // (`moves.ts#pacify`), so the *response* button is never a generic
+      // impulse response.  The card's other printed half — "play as a normal
+      // event to flip a rebel army" — is the ordinary event play handled by
+      // `eventPlayability`, not this trigger.
       return "pacification-window";
     case "IE-A044": {
       // "Play during the Victory Step of a war in which France lost or if
