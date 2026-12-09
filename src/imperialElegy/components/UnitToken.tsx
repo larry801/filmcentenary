@@ -13,8 +13,9 @@
  */
 import type {JSX} from "react";
 import type {Power, UnitKind} from "../types";
+import type {OttomanArmyFlavor} from "../engine/ottomanArmy";
 import type {UkArmyVariant} from "../engine/ukArmy";
-import {bi, ukArmyVariantLabel} from "./boardHelpers";
+import {bi, ottomanArmyVariantLabel, ukArmyVariantLabel} from "./boardHelpers";
 import {AU_NAMES} from "./seatNames";
 import {tokenKindOf} from "./stackSummary";
 
@@ -27,6 +28,8 @@ export interface UnitTokenProps {
   locale: "en" | "zh_CN";
   /** The printed UK army family, when the counter is a UK standing army. */
   variant?: UkArmyVariant;
+  /** The printed Ottoman army family, when the counter is an OT standing army. */
+  ottoman?: OttomanArmyFlavor;
   testId?: string;
   /** True when a popover or label already names the counter; hides it from AT. */
   decorative?: boolean;
@@ -85,11 +88,15 @@ const ReductionBand = ({r}: {r: number}) => (
     x2={CENTRE + r * 0.9} y2={CENTRE - r * 0.9} strokeWidth={1.1} vectorEffect="non-scaling-stroke"/>
 );
 
-export const UnitToken = ({kind, power, reduced, size, locale, variant, testId, decorative = false, auFormed = true}: UnitTokenProps): JSX.Element => {
+export const UnitToken = ({kind, power, reduced, size, locale, variant, ottoman, testId, decorative = false, auFormed = true}: UnitTokenProps): JSX.Element => {
   // The shape comes from `tokenKindOf` so the map and the token never disagree
   // about which counter is a square and which is a hull.
   const shape = tokenKindOf(kind);
-  const baseLabel = variant === undefined ? kindLong(locale, kind) : ukArmyVariantLabel(locale, variant);
+  const baseLabel = variant !== undefined
+    ? ukArmyVariantLabel(locale, variant)
+    : ottoman !== undefined
+      ? ottomanArmyVariantLabel(locale, ottoman, kind === "reserveArmy")
+      : kindLong(locale, kind);
   const label = `${powerName(locale, power, auFormed)} ${baseLabel}${reduced ? bi(locale, " · reduced", " · 受损") : ""}`;
   const common = {
     className: `ie-unit-token ie-unit-token-${shape} ie-power-pip-${power.toLowerCase()}${reduced ? " is-reduced" : ""}`,
@@ -101,6 +108,7 @@ export const UnitToken = ({kind, power, reduced, size, locale, variant, testId, 
     "data-kind": kind,
     "data-reduced": reduced ? "true" : "false",
     ...(variant === undefined ? {} : {"data-variant": variant}),
+    ...(ottoman === undefined ? {} : {"data-ottoman": ottoman}),
     role: "img",
     "aria-label": label,
   } as const;
@@ -137,6 +145,10 @@ export const UnitToken = ({kind, power, reduced, size, locale, variant, testId, 
           fontSize={variant === "cw" ? 6.2 : 5.1} fontWeight={700}>
           {UK_ARMY_MARK[variant]}
         </text>
+      )}
+      {shape === "army" && ottoman === "arab" && (
+        <text className="ie-unit-token-mark" x={CENTRE} y={CENTRE + 1.9} textAnchor="middle"
+          fontSize={5.4} fontWeight={700}>AR</text>
       )}
       {reduced && <ReductionBand r={shape === "ef" ? 5 : shape === "ship" ? 6 : 8.4}/>}
     </svg>

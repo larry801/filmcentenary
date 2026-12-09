@@ -129,7 +129,15 @@ import {
 } from "./combat";
 import {planNavalMove, requestDardanellesPassage, requestStraitPassages} from "./navalMovement";
 import {botFreeRedeployment, gwBotPowers} from "./botRedeployment";
-import {counterRemaining, hasCounterFor, nonPlayerCounterRemaining, nonPlayerHasCounterFor, ukArmyCounterRemaining} from "./counters";
+import {
+  counterRemaining,
+  hasCounterFor,
+  hasOttomanArmyCounterFor,
+  nonPlayerCounterRemaining,
+  nonPlayerHasCounterFor,
+  ottomanArmyCounterRemaining,
+  ukArmyCounterRemaining,
+} from "./counters";
 import {ALLIANCE_MAX_PLAYERS} from "./alliance";
 import {
   facedownGwCombatCards,
@@ -142,7 +150,7 @@ import {
 } from "./combatCards";
 import {applyGwKeyCapture, checkGwVictory, endGreatWar, rebuildGwOrder} from "./greatWar";
 import {deployableReserveIds, deployAttachedEliteCorps, grantRapidDeployment, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
-import {EXHAUSTION_CARD, eliteCorpsCap, markSuperiorStaffWorkGwImpulse} from "./characteristics";
+import {EXHAUSTION_CARD, eliteCorpsCap, markSuperiorStaffWorkGwImpulse, ottomanArmyTypeFor} from "./characteristics";
 import {gwExhaustionTurnZero} from "./playability";
 import {
   enemyOccupiedItalianKeys,
@@ -847,6 +855,9 @@ const gwDraftSpaceAllowed = (
   if (type !== "key" && type !== "capital" && type !== "subcapital") return false;
   if (!ownsKey(G, space, power) || !isHomeSpace(G, space, power)) return false;
   if (state.trench) return false;
+  // 33.6: a drafted Ottoman army takes the family of the space it appears in,
+  // so a family with no printed counter left cannot accept the draft.
+  if (power === "OT" && !hasOttomanArmyCounterFor(G, ottomanArmyTypeFor(space))) return false;
   return armyEndProblem(G, space, 1) === null;
 };
 
@@ -952,8 +963,15 @@ export const gwDraftProblem = (
   // 27.5.2: an allied minor army or the FR Zouaves may replace the second
   // army, so one own counter is then enough.
   // 27.5.2's draft builds British armies (the UK's other standing counters
-  // are Indian/CW), so the UK asks its British pool, not the mixed chart total.
-  const remaining = power === "UK" ? ukArmyCounterRemaining(G, "british") : counterRemaining(G, power, "army");
+  // are Indian/CW), so the UK asks its British pool, not the mixed chart
+  // total.  The Ottomans draw from both printed families: the chosen space's
+  // family is checked by `gwDraftSpaceAllowed`, and this total check keeps a
+  // two-army draft from starting when only one own counter exists.
+  const remaining = power === "UK"
+    ? ukArmyCounterRemaining(G, "british")
+    : power === "OT"
+      ? ottomanArmyCounterRemaining(G, "turkish") + ottomanArmyCounterRemaining(G, "arab")
+      : counterRemaining(G, power, "army");
   const minorChoices = gwDraftMinorChoices(G, power, space);
   const zouaveChoice = gwDraftZouaveChoice(G, power, space);
   if (remaining !== null && remaining < (minorChoices.length > 0 || zouaveChoice !== null ? 1 : 2)) {
@@ -1089,6 +1107,9 @@ export const resolveGwDraftSecond = (
     ? placeNonPlayerCounter(G, minor, "minorArmy", space, 1)
     : placeUnit(G, pending.power, kind as "army" | "expeditionary" | "eliteColonialEf" | "zouave", space, 1);
   if (!unit) return false;
+  if (pending.power === "OT" && kind === "army" && ottomanArmyTypeFor(space) === "arab") {
+    unit.flags = {...(unit.flags ?? {}), arab: true};
+  }
   G.pending = null;
   log(G, pending.power, "gwDraftSecond", {space, unit: unit.id, first, kind, ...(minor ? {minor} : {})});
   return true;
@@ -2014,6 +2035,9 @@ export const performGwManeuver = (
       if (draftProblem !== null) return fail(draftProblem.error, draftProblem.message);
       p.manpower -= 1;
       const first = placeUnit(G, power, "army", request.space, 1);
+      if (power === "OT" && ottomanArmyTypeFor(request.space) === "arab") {
+        first.flags = {...(first.flags ?? {}), arab: true};
+      }
       const payload = finish({to: request.space, unitIds: [first.id]});
       // A capital surrender or another printed decision opened by `finish`
       // takes precedence; the second army is then forfeited rather than

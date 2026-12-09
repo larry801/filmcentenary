@@ -91,6 +91,17 @@ describe("zh_CN localization of constructed engine text", () => {
     expect(unitLabel(uk({indian: true}), ieStringsFor("en"), "en")).toBe("UK Indian army · full");
   });
 
+  test("Ottoman army chips name Turkish and Arab armies", () => {
+    const ot = (flags: Record<string, boolean>, kind: Unit["kind"] = "army"): Unit => ({
+      id: "u1", kind, owner: "OT", space: "istanbul", steps: 2, naval: false, flags,
+    } as unknown as Unit);
+    expect(unitLabel(ot({}), ieStringsFor("zh_CN"), "zh_CN")).toBe("OT 土耳其军团 · 满编");
+    expect(unitLabel(ot({arab: true}), ieStringsFor("zh_CN"), "zh_CN")).toBe("OT 阿拉伯军团 · 满编");
+    expect(unitLabel(ot({arab: true}, "reserveArmy"), ieStringsFor("zh_CN"), "zh_CN"))
+      .toBe("OT 阿拉伯预备军 · 满编");
+    expect(unitLabel(ot({arab: true}), ieStringsFor("en"), "en")).toBe("OT Arab army · full");
+  });
+
   test("a room chart link prints the chart's Chinese title, not its id", () => {
     expect(ruleRefDisplayLabel("chart:influence-track", "zh_CN")).toBe("玩家面板");
     expect(ruleRefDisplayLabel("chart:war-aims-minors", "zh_CN")).toBe("战争目标与小国");

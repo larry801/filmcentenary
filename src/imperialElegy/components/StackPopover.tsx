@@ -28,7 +28,7 @@ import type {ImperialElegyState, Power, PowerOrMinor, SpaceId, UnitKind} from ".
 import {SPACES, neighboursOf, spaceLabel} from "../constant/spaces";
 import {effectiveKeyType, hasLoc} from "../engine/rules";
 import {AU_NAMES} from "./seatNames";
-import {bi, controlLabel, ukArmyVariantLabel} from "./boardHelpers";
+import {bi, controlLabel, ottomanArmyVariantLabel, ukArmyVariantLabel} from "./boardHelpers";
 import {spaceFlashpointNames} from "./flashpointHints";
 import type {ieT} from "./i18n";
 import {spaceFacts, type SpaceFacts} from "./spaceFacts";
@@ -131,14 +131,18 @@ const UnitRows = ({
 }: {groups: SpaceFacts["groups"]; locale: "en" | "zh_CN"; auFormed: boolean; testId?: string}) => (
   <ul className="ie-stack-popover-list">
     {groups.map((entry) => (
-      <li key={`${entry.power}-${entry.kind}-${entry.reduced ? "r" : "f"}-${entry.variant ?? ""}`}
+      <li key={`${entry.power}-${entry.kind}-${entry.reduced ? "r" : "f"}-${entry.variant ?? ""}-${entry.ottoman ?? ""}`}
         className="ie-stack-popover-row"
         data-testid={testId === undefined
           ? undefined
-          : `${testId}-${entry.power}-${entry.kind}${entry.variant === undefined ? "" : `-${entry.variant}`}`}>
+          : `${testId}-${entry.power}-${entry.kind}${entry.variant === undefined ? "" : `-${entry.variant}`}${entry.ottoman === undefined ? "" : `-${entry.ottoman}`}`}>
         <i className={`ie-stack-popover-pip ie-power-pip-${String(entry.power).toLowerCase()}`} aria-hidden="true"/>
         <span className="ie-stack-popover-kind">
-          {entry.variant === undefined ? kindName(locale, entry.kind) : ukArmyVariantLabel(locale, entry.variant)}
+          {entry.variant !== undefined
+            ? ukArmyVariantLabel(locale, entry.variant)
+            : entry.ottoman !== undefined
+              ? ottomanArmyVariantLabel(locale, entry.ottoman, entry.kind === "reserveArmy")
+              : kindName(locale, entry.kind)}
         </span>
         <span className="ie-stack-popover-power">{powerName(locale, entry.power, auFormed)}</span>
         <span className="ie-stack-popover-count">×{entry.count}</span>
@@ -357,6 +361,7 @@ export const StackPopover = ({
           count: entry.count,
           reduced: entry.reduced,
           ...(entry.variant === undefined ? {} : {variant: entry.variant}),
+          ...(entry.ottoman === undefined ? {} : {ottoman: entry.ottoman}),
         }))
       } locale={locale} auFormed={auFormed} testId={testId}/>}
 

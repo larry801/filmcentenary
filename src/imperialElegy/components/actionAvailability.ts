@@ -647,11 +647,13 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       : canSpend(armyCost));
     const armyLabel = ottoman === "arab"
       ? bi(locale, "Recruit Arab army", "征募阿拉伯军团")
-      : viewer === "UK"
-        ? indianSpace
-          ? bi(locale, "Recruit Indian army", "征募英印军")
-          : bi(locale, "Recruit British army", "征募英国本土军")
-        : bi(locale, "Recruit army", "征募军团");
+      : ottoman === "turkish"
+        ? bi(locale, "Recruit Turkish army", "征募土耳其军团")
+        : viewer === "UK"
+          ? indianSpace
+            ? bi(locale, "Recruit Indian army", "征募英印军")
+            : bi(locale, "Recruit British army", "征募英国本土军")
+          : bi(locale, "Recruit army", "征募军团");
     push({
       id: "recruitArmy", group: "recruit", enabled: armyEnabled,
       label: armyLabel,

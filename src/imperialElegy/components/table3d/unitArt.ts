@@ -9,6 +9,7 @@
  * token rather than a lookalike drawn from the palette.
  */
 import type {PowerOrMinor, UnitKind} from "../../types";
+import type {OttomanArmyFlavor} from "../../engine/ottomanArmy";
 import type {UkArmyVariant} from "../../engine/ukArmy";
 
 export interface UnitFaceArt {
@@ -83,6 +84,9 @@ const FACES: Record<string, Record<string, UnitFaceFiles | undefined>> = {
   },
   OT: {
     army: {front: "OT-army-full.png", back: "OT-army-reduced.png"},
+    // The printed Arab Army face; the module gives it no reduced back, so the
+    // scene keeps the front and draws the removal band over it.
+    armyArab: {front: "OT-armyArab-full.png"},
     elite: {front: "OT-elite-full.png"},
     ef: {front: "OT-ef-full.png"},
     squadron: {front: "OT-squadron-full.png", back: "OT-squadron-reduced.png"},
@@ -127,6 +131,12 @@ const UK_ARMY_VARIANT_ROLE: Record<UkArmyVariant, string> = {
   cw: "armyCw",
 };
 
+/** Turkish armies print the ordinary OT face; Arab armies have their own. */
+const OTTOMAN_ARMY_VARIANT_ROLE: Record<OttomanArmyFlavor, string> = {
+  turkish: "army",
+  arab: "armyArab",
+};
+
 const ASPECT: Record<string, number> = {squadron: HULL, dreadnought: HULL};
 
 /**
@@ -138,13 +148,15 @@ export const unitFaceArt = (
   power: PowerOrMinor,
   kind: UnitKind,
   reduced: boolean,
-  variant: UkArmyVariant | null = null,
+  variant: UkArmyVariant | OttomanArmyFlavor | null = null,
 ): UnitFaceArt | null => {
   const faces = FACES[power];
   if (faces === undefined) return null;
   const role = power === "UK" && kind === "army" && variant !== null
-    ? UK_ARMY_VARIANT_ROLE[variant]
-    : roleOf(kind);
+    ? UK_ARMY_VARIANT_ROLE[variant as UkArmyVariant]
+    : power === "OT" && kind === "army" && (variant === "turkish" || variant === "arab")
+      ? OTTOMAN_ARMY_VARIANT_ROLE[variant]
+      : roleOf(kind);
   const fallback = FALLBACK_ROLE[role];
   const files = faces[role] ?? (fallback === undefined ? undefined : faces[fallback]);
   if (files === undefined) return null;

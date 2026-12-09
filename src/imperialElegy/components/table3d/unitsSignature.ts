@@ -22,9 +22,12 @@ const unitKey = (unit: Unit): string => [
   // stands; `stackSummary` also derives `reduced` from `steps`, so carrying the
   // flag here keeps this in step with what the layer actually draws.
   unit.naval === true ? "n" : "l",
-  // The UK's printed army face changes with the family, even when id, space,
+  // The printed army face changes with the family, even when id, space,
   // owner and steps stay the same (a captured/relabelled counter).
   unit.flags?.indian === true ? "i" : unit.flags?.cw === true ? "c" : unit.flags?.firstArmy === true ? "f" : "-",
+  // The Ottoman Turkish/Arab split is a separate field so an Indian flag on a
+  // captured counter cannot mask the Arab face.
+  unit.flags?.arab === true ? "a" : "-",
 ].join(":");
 
 /**

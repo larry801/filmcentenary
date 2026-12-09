@@ -13,6 +13,7 @@
  * band.  Colours come from the Imperial Elegy tokens, never from this file.
  */
 import type {Power, UnitKind} from "../../types";
+import type {OttomanArmyFlavor} from "../../engine/ottomanArmy";
 import type {UkArmyVariant} from "../../engine/ukArmy";
 import {type TokenShape, tokenKindOf} from "../stackSummary";
 
@@ -59,7 +60,7 @@ export const counterFace = (
   kind: UnitKind,
   reduced: boolean,
   palette: CounterPalette,
-  variant: UkArmyVariant | null = null,
+  variant: UkArmyVariant | OttomanArmyFlavor | null = null,
 ): CounterFace => {
   const colours = palette.powers[power] ?? palette.neutral;
   return {
@@ -67,7 +68,9 @@ export const counterFace = (
     fill: colours.fill,
     dark: colours.dark,
     ink: colours.ink,
-    mark: kind === "reserveArmy" ? "R" : ukArmyMark(variant),
+    mark: kind === "reserveArmy"
+      ? "R"
+      : variant === "arab" ? "AR" : ukArmyMark(variant as UkArmyVariant | null),
     reduced,
   };
 };

@@ -12,6 +12,7 @@
  * skipped them disagreed with the map under the reader's pointer.
  */
 import type {ImperialElegyState, PowerOrMinor, SpaceId, Unit, UnitKind} from "../types";
+import {type OttomanArmyFlavor, ottomanArmyVariantOf} from "../engine/ottomanArmy";
 import {type UkArmyVariant, ukArmyVariantOf} from "../engine/ukArmy";
 import {POWER_KEYS} from "./boardHelpers";
 import {isOneStep, kindRank, type StackEntry, stackSummary} from "./stackSummary";
@@ -27,6 +28,8 @@ export interface SpaceUnitGroup {
   reduced: boolean;
   /** The printed UK army family; absent for every other counter. */
   variant?: UkArmyVariant;
+  /** The printed Ottoman army family; absent for every other counter. */
+  ottoman?: OttomanArmyFlavor;
 }
 
 /** The space's counters, sorted for the card and for the map's tokens. */
@@ -46,6 +49,11 @@ const UK_VARIANT_ORDER: readonly UkArmyVariant[] = ["first", "british", "indian"
 const variantRank = (variant: UkArmyVariant | undefined): number =>
   variant === undefined ? -1 : UK_VARIANT_ORDER.indexOf(variant);
 
+/** Ottoman Turkish armies sort before Arab armies. */
+const OTTOMAN_VARIANT_ORDER: readonly OttomanArmyFlavor[] = ["turkish", "arab"] as const;
+const ottomanRank = (variant: OttomanArmyFlavor | undefined): number =>
+  variant === undefined ? -1 : OTTOMAN_VARIANT_ORDER.indexOf(variant);
+
 /**
  * Order the groups the way a player reads a stack: the major powers in seat
  * order (`GE`, `UK`, `FR`, `AU`, `RU`, `OT`), then everyone else — minor
@@ -62,6 +70,7 @@ const compareGroups = (a: SpaceUnitGroup, b: SpaceUnitGroup): number => {
   return byPower ||
     kindRank(a.kind) - kindRank(b.kind) ||
     variantRank(a.variant) - variantRank(b.variant) ||
+    ottomanRank(a.ottoman) - ottomanRank(b.ottoman) ||
     Number(a.reduced) - Number(b.reduced);
 };
 
@@ -86,7 +95,8 @@ export const spaceUnitGroups = (G: ImperialElegyState, space: SpaceId): SpaceUni
     // about which counters are reduced.
     const reduced = isOneStep(unit.kind) ? false : unit.steps <= 1;
     const variant = ukArmyVariantOf(unit) ?? undefined;
-    const key = `${unit.owner}|${unit.kind}|${reduced ? "r" : "f"}|${variant ?? ""}`;
+    const ottoman = ottomanArmyVariantOf(unit) ?? undefined;
+    const key = `${unit.owner}|${unit.kind}|${reduced ? "r" : "f"}|${variant ?? ""}|${ottoman ?? ""}`;
     const existing = groups.get(key);
     if (existing) existing.count += 1;
     else groups.set(key, {
@@ -95,6 +105,7 @@ export const spaceUnitGroups = (G: ImperialElegyState, space: SpaceId): SpaceUni
       count: 1,
       reduced,
       ...(variant === undefined ? {} : {variant}),
+      ...(ottoman === undefined ? {} : {ottoman}),
     });
   }
   return [...groups.values()].sort(compareGroups);

@@ -110,6 +110,17 @@ describe("StackPopover as the space card", () => {
     expect((html.match(/ie-space-tooltip-row-/g) ?? []).length).toBe(4);
   });
 
+  test("names the Ottoman Turkish and Arab armies separately", () => {
+    const units = [
+      {...army("t1", "OT"), flags: {}},
+      {...army("a1", "OT"), flags: {arab: true}},
+    ];
+    const html = render({G: state({units}), space: "berlin" as SpaceId});
+    expect(html).toContain("土耳其军团");
+    expect(html).toContain("阿拉伯军团");
+    expect((html.match(/ie-space-tooltip-row-/g) ?? []).length).toBe(2);
+  });
+
   test("shows a trench posture only when there is one", () => {
     const plain = render({G: state(), space: "berlin" as SpaceId});
     expect(plain).not.toContain('data-testid="ie-space-tooltip-trench"');

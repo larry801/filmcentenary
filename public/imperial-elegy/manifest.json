@@ -36,7 +36,7 @@
     "goals": 48,
     "backs": 4,
     "counters": 312,
-    "unitFaces": 56
+    "unitFaces": 57
   },
   "assets": [
     {
@@ -6634,6 +6634,18 @@
       "published": "units/OT-army-reduced.png",
       "checksum": "aec8178db2e6cb9709fef0a0bad508ed2555e61d4c082a3da62b2722921503b2",
       "bytes": 23126,
+      "width": 141,
+      "height": 141,
+      "source": "buildFile.xml PrototypeDefinition",
+      "note": null
+    },
+    {
+      "kind": "unitFace",
+      "id": "OT-armyArab-full",
+      "original": "images/OT Arab Army.png",
+      "published": "units/OT-armyArab-full.png",
+      "checksum": "c53864cd3ccf2785f21434e3a1ab876f6b8e3d5da39a01b7c41e01973c6d60df",
+      "bytes": 26557,
       "width": 141,
       "height": 141,
       "source": "buildFile.xml PrototypeDefinition",

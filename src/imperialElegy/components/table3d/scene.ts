@@ -721,12 +721,12 @@ export class TableScene {
         ? {x: -radius * 0.55, z: 0}
         : {x: -radius * 0.72, z: radius * 0.72};
       stack.slice(0, VISIBLE_TOKENS).forEach((entry, slot) => {
-        const art = unitFaceArt(entry.power, entry.kind, entry.reduced, entry.variant ?? null);
+        const art = unitFaceArt(entry.power, entry.kind, entry.reduced, entry.variant ?? entry.ottoman ?? null);
         this.standees.push({
           x: space.x / SCALE + origin.x - slot * size * 0.85,
           z: space.y / SCALE + origin.z + slot * size * 0.85,
           entry,
-          key: `${entry.power}|${entry.kind}|${entry.reduced ? "r" : "f"}|${entry.variant ?? ""}`,
+          key: `${entry.power}|${entry.kind}|${entry.reduced ? "r" : "f"}|${entry.variant ?? ""}|${entry.ottoman ?? ""}`,
           size,
           // The printed counters are not square: a squadron stands 200 x 120.
           height: size / (art?.aspect ?? 1),
@@ -769,8 +769,9 @@ export class TableScene {
       byKey.set(standee.key, group);
     });
     for (const [key, {entry, placements}] of byKey) {
-      const face = counterFace(entry.power, entry.kind, entry.reduced, this.counterPalette, entry.variant ?? null);
-      const art = unitFaceArt(entry.power, entry.kind, entry.reduced, entry.variant ?? null);
+      const counterVariant = entry.variant ?? entry.ottoman ?? null;
+      const face = counterFace(entry.power, entry.kind, entry.reduced, this.counterPalette, counterVariant);
+      const art = unitFaceArt(entry.power, entry.kind, entry.reduced, counterVariant);
       const material = new THREE.MeshStandardMaterial({
         map: this.tokenTexture(key, face, art),
         transparent: true,

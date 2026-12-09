@@ -107,9 +107,9 @@ reduced) to a published face under `units/` — the printed front, or the back t
 module's "Reduced" layer flips to after a step loss — and the face is painted
 into a canvas texture (`counterFace.ts`), with the module's reserve badge over a
 reserve army. The UK's 1st, Indian and Commonwealth armies keep their own
-printed faces (`UK-armyFirst`, `UK-armyIndian`, `UK-armyCw`); the module has no
-reduced backs for those three, so the table keeps the front and draws the
-printed removal band over it. A squadron keeps its printed 200 × 120
+printed faces (`UK-armyFirst`, `UK-armyIndian`, `UK-armyCw`), and the Ottoman
+Arab army uses `OT-armyArab`; the module has no reduced backs for those four,
+so the table keeps the front and draws the printed removal band over it. A squadron keeps its printed 200 × 120
 proportions, so its standee is wider and shorter than an army's.
 
 The standee is on the table before the image decodes, so the same canvas is
