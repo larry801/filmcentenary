@@ -161,6 +161,10 @@ describe("25.6 — the track boost is the player's choice", () => {
     answer(G, "industry");
     expect(G.powers.GE.reserves.length).toBe(reserves + 1);
     expect(G.log.some((entry) => entry.key === "boostReserveArmy" && entry.power === "GE")).toBe(true);
+    // 4.2: the counter is a reserve army, so it is charged against the
+    // reserve-army row and never against GE's five standing-army counters.
+    const gained = G.units[G.powers.GE.reserves[G.powers.GE.reserves.length - 1]];
+    expect(gained.kind).toBe("reserveArmy");
     drain(G);
   });
 });

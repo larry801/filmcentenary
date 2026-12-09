@@ -31,7 +31,7 @@ import {
   dominatedFlashpoints,
 } from "./rules";
 import {closeDecision, decision, openDecision, option} from "./pending";
-import {counterRemaining} from "./counters";
+import {counterRemaining, hasCounterFor} from "./counters";
 import {scoreGame, scoreGoals, stabilityVp} from "./victory";
 import {drawBotGoals} from "./botGoals";
 import {grantRapidDeployment, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
@@ -878,8 +878,9 @@ const firstOwnArmy = (
   if (where.inBox === true) {
     for (const id of G.powers[power].reserves) {
       const unit = G.units[id];
-      // A reserve army, or 25.6's full-strength bonus reserve army, both sit
-      // in the holding box as its printed residents.
+      // A reserve army is the holding box's printed resident.  The `army`
+      // clause stays for older saves written before 25.6's bonus counter was
+      // typed as a reserve army.
       if (unit && unit.owner === power && (unit.kind === "reserveArmy" || unit.kind === "army")) {
         return {id, space: unit.space ?? null};
       }
@@ -1652,11 +1653,20 @@ const manpowerCeilingOf = (power: Power): number => {
  * — the print allows these to exceed the box limit.  The UK owns no reserve
  * box (33.2 Professional Army), so its army is returned to the caller and
  * waits in `joinYourCountrysArmyPending` for the GW turn 1 planning step.
+ *
+ * The counter is a **reserve army** (4.2 charges it against the reserve-army
+ * row, not the standing-army row); only the *holding box* limit may be
+ * exceeded.  When every reserve counter is already in play the printed 4.2
+ * component limit still binds, so the army is not created.
  */
 const grantBoostReserveArmy = (G: ImperialElegyState, power: Power): number => {
   if (power === "UK") return 1;
-  const unit = placeUnit(G, power, "army", null, 1);
-  if (unit.space === null || unit.space === undefined) G.powers[power].reserves.push(unit.id);
+  if (!hasCounterFor(G, power, "reserveArmy")) {
+    log(G, power, "reserveArmyLimited", {});
+    return 0;
+  }
+  const unit = placeUnit(G, power, "reserveArmy", null, 1);
+  G.powers[power].reserves.push(unit.id);
   log(G, power, "boostReserveArmy", {});
   return 0;
 };

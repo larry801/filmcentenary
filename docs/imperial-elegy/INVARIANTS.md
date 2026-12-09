@@ -424,11 +424,12 @@ earned by a quiet run.  The shared explanation test is the same for all five;
 promotion is per check, on its own population.
 
 The wide census also surfaced two *pre-existing* `error` breaks outside this
-group's scope — A05 (RU holds 6 army counters against a pool of 5, IE-SIM-4
-navy and IE-SIM-5 war/amphibious) and E02 (an eliminated GE is the active power
-in `gwManeuver`, IE-SIM-4 war).  They are not baselined; the default
-`IE-SIM-1..3` CI run does not reach them.  They need a triage pass, not a
-severity change here.
+group's scope — A05 and E02.  A05 (RU holds 6 army counters against a pool of
+5, IE-SIM-4 navy and IE-SIM-5 war/amphibious) was a real engine bug: 25.6's
+bonus reserve army was created as a standing `army` counter, so it consumed a
+standing-army slot; it is now a `reserveArmy`.  E02 (an eliminated GE is the
+active power in `gwManeuver`, IE-SIM-4 war) is still open — it is not
+baselined, and the default `IE-SIM-1..3` CI run does not reach it.
 
 ## D group — protocol (implemented subset: determinism, validator agreement)
 
