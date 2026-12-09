@@ -88,7 +88,13 @@ export const BoardLayout = ({model}: BoardLayoutProps) => (
 );
 
 /**
- * Display preferences; lives in the track strip's menu.
+ * Display preferences, rendered as sections of the track strip's ☰ menu.
+ *
+ * It used to be a nested `<details>` inside that menu, so the one popover held
+ * a second fold: two focus stops for one settings page, and the outer menu's
+ * `Esc` could not tell whether the inner one was open.  The controls are
+ * unchanged — the card face, the confirm switch and the unavailable-actions
+ * switch keep their test ids; only the fold around them is gone.
  *
  * Both switches are stored in `localStorage` (`preferences.ts`) and read by the
  * tray and the phase buttons; the card face is read from this component's own
@@ -105,73 +111,68 @@ const DisplayMenu = ({mode, setMode, confirmActions, setConfirmActions, showUnav
   setShowUnavailable: (open: boolean) => void;
   locale: "en" | "zh_CN";
 }) => (
-  <details className="ie-display-menu" data-testid="ie-display-menu">
-    <summary className="ie-display-trigger" title={bi(locale, "Display options", "显示选项")}>
-      {bi(locale, "Display", "显示")} <Icon name="chevron-down" size={14}/>
-    </summary>
-    <div className="ie-display-panel">
-      <div className="ie-display-title">{bi(locale, "Card face", "卡面")}</div>
-      <div className="ie-display-options" role="group" aria-label={bi(locale, "Card face", "卡面")}>
-        <button
-          type="button"
-          className={`ie-display-option${mode === "svg" ? " selected" : ""}`}
-          aria-pressed={mode === "svg"}
-          data-testid="ie-card-face-svg"
-          onClick={() => setMode("svg")}
-        >
-          {bi(locale, "SVG (fast)", "SVG（快速）")}
-        </button>
-        <button
-          type="button"
-          className={`ie-display-option${mode === "print" ? " selected" : ""}`}
-          aria-pressed={mode === "print"}
-          data-testid="ie-card-face-print"
-          onClick={() => setMode("print")}
-        >
-          {bi(locale, "Printed scans", "印刷卡图")}
-        </button>
-      </div>
-      <div className="ie-display-note">
-        {bi(locale, "Printed scans load the 14 MB card image set.", "印刷卡图会加载约 14 MB 的卡图资源。")}
-      </div>
-
-      {/* The map's presentation and material moved to the map's own 视图 menu:
-          two switches for one setting drift apart, and the map owns the
-          framing question. */}
-
-      <div className="ie-display-title">{bi(locale, "Confirmation", "确认")}</div>
-      <label className="ie-display-toggle">
-        <input
-          type="checkbox"
-          data-testid="ie-confirm-actions"
-          checked={confirmActions}
-          onChange={(event) => setConfirmActions(event.target.checked)}
-        />
-        <span>{bi(locale, "Ask before irreversible actions", "不可撤销的操作需要二次确认")}</span>
-      </label>
-      <div className="ie-display-note">
-        {bi(locale,
-          "Play for CP, events, pass, ending a phase and destructive decisions arm first when this is on.",
-          "开启时，作 CP 打出、事件、停牌、结束阶段与破坏性决策都需先点击蓄势、再点击确认。")}
-      </div>
-
-      <div className="ie-display-title">{bi(locale, "Orders panel", "指令面板")}</div>
-      <label className="ie-display-toggle">
-        <input
-          type="checkbox"
-          data-testid="ie-show-unavailable"
-          checked={showUnavailable}
-          onChange={(event) => setShowUnavailable(event.target.checked)}
-        />
-        <span>{bi(locale, "Show unavailable actions", "显示不可用行动")}</span>
-      </label>
-      <div className="ie-display-note">
-        {bi(locale,
-          "The Actions page prints the legal rows first and folds the refused ones, with their printed reasons, into one section. This switch opens that section, and the fold remembers your choice.",
-          "行动页先列出可用行动，再把不可用行动连同其规则原因折叠成一节。此开关控制该节是否展开，并会记住你的选择。")}
-      </div>
+  <div className="ie-map-menu-section" data-testid="ie-display-menu">
+    <span className="ie-map-menu-title">{bi(locale, "Card face", "卡面")}</span>
+    <div className="ie-map-menu-row" role="group" aria-label={bi(locale, "Card face", "卡面")}>
+      <button
+        type="button"
+        className={`ie-view-chip${mode === "svg" ? " selected" : ""}`}
+        aria-pressed={mode === "svg"}
+        data-testid="ie-card-face-svg"
+        onClick={() => setMode("svg")}
+      >
+        {bi(locale, "SVG (fast)", "SVG（快速）")}
+      </button>
+      <button
+        type="button"
+        className={`ie-view-chip${mode === "print" ? " selected" : ""}`}
+        aria-pressed={mode === "print"}
+        data-testid="ie-card-face-print"
+        onClick={() => setMode("print")}
+      >
+        {bi(locale, "Printed scans", "印刷卡图")}
+      </button>
     </div>
-  </details>
+    <div className="ie-display-note">
+      {bi(locale, "Printed scans load the 14 MB card image set.", "印刷卡图会加载约 14 MB 的卡图资源。")}
+    </div>
+
+    {/* The map's presentation and material live in the map's own 视图 menu:
+        two switches for one setting drift apart, and the map owns the framing
+        question. */}
+
+    <span className="ie-map-menu-title">{bi(locale, "Confirmation", "确认")}</span>
+    <label className="ie-display-toggle">
+      <input
+        type="checkbox"
+        data-testid="ie-confirm-actions"
+        checked={confirmActions}
+        onChange={(event) => setConfirmActions(event.target.checked)}
+      />
+      <span>{bi(locale, "Ask before irreversible actions", "不可撤销的操作需要二次确认")}</span>
+    </label>
+    <div className="ie-display-note">
+      {bi(locale,
+        "Play for CP, events, pass, ending a phase and destructive decisions arm first when this is on.",
+        "开启时，作 CP 打出、事件、停牌、结束阶段与破坏性决策都需先点击蓄势、再点击确认。")}
+    </div>
+
+    <span className="ie-map-menu-title">{bi(locale, "Orders panel", "指令面板")}</span>
+    <label className="ie-display-toggle">
+      <input
+        type="checkbox"
+        data-testid="ie-show-unavailable"
+        checked={showUnavailable}
+        onChange={(event) => setShowUnavailable(event.target.checked)}
+      />
+      <span>{bi(locale, "Show unavailable actions", "显示不可用行动")}</span>
+    </label>
+    <div className="ie-display-note">
+      {bi(locale,
+        "The Actions page prints the legal rows first and folds the refused ones, with their printed reasons, into one section. This switch opens that section, and the fold remembers your choice.",
+        "行动页先列出可用行动，再把不可用行动连同其规则原因折叠成一节。此开关控制该节是否展开，并会记住你的选择。")}
+    </div>
+  </div>
 );
 
 const RulesReference = ({locale}: {locale: "en" | "zh_CN"}) => (
@@ -872,19 +873,24 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     </span>
   );
 
+  /**
+   * The hotseat's seat tabs are in the same row, and each tab already names its
+   * power, so a separate "you are France" badge only repeats the tab that is
+   * selected.  Gated on the same two values that decide whether the tabs render
+   * at all: a shell that has seats but no switch callback gets no tabs, and so
+   * keeps its badge.
+   */
+  const seatTabsShown = seatUi.seats !== undefined && seatUi.onSwitchSeat !== undefined;
+
   const commandStatus = (
     <div className="ie-status">
-      {/* 3.7 / 13.0 are settled by the outbreak: `G.wtt` pins at 5 and no new
-          war can be declared under 27.5, so the badge is dead weight then. */}
-      {!G.gw?.active && (
-        <span data-testid="ie-status-wtt">
-          <IEBadge tone={G.wtt >= 4 ? "warn" : "default"}>{t.wtt}: {G.wtt}/5</IEBadge>
-        </span>
-      )}
+      {/* World Tension is printed once, by the strip's `ie-track-wtt` (label,
+          five pips, count, "3: no war").  The `ie-status-wtt` badge that also
+          printed `n/5` here was the second copy of one number. */}
       {battle && <IEBadge tone="warn">{bi(locale, battle.kind === "naval" ? "Naval battle" : "Land battle", battle.kind === "naval" ? "海战" : "陆战")}</IEBadge>}
       {pending && <IEBadge tone="warn">{canDecide ? t.yourDecision : decidingText(seatPowerName(t, pending.power, locale, auFormedForState(G)), locale)}</IEBadge>}
       {responseWindow && <IEBadge tone="warn">{t.responseWindow}</IEBadge>}
-      {viewer && <IEBadge tone={viewer.toLowerCase()}>{seatPowerName(t, viewer, locale, auFormedForState(G))}</IEBadge>}
+      {viewer && !seatTabsShown && <IEBadge tone={viewer.toLowerCase()}>{seatPowerName(t, viewer, locale, auFormedForState(G))}</IEBadge>}
       {!viewer && <IEBadge>{t.spectators}</IEBadge>}
       {viewer !== null && !botSeats.has(viewer) && canHandOverSeat && (
         <button
@@ -920,14 +926,33 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       )}
     </div>
   );
-  const commandMenu = (
-    <div className="ie-command-menu">
+  /**
+   * The ☰ menu's body: grouped like the map's 视图 menu, and closed by a choice
+   * exactly as that one is.  The three reference rows are the only entries here
+   * that navigate away, so they are the only ones that close the panel; a
+   * preference switch leaves it open, since the reader is comparing faces.
+   */
+  const commandMenu = (close: () => void) => (
+    <>
       {displayMenu}
-      <button className="ie-btn secondary ie-mini" data-testid="ie-open-scores" onClick={() => setRefAnchor("rules:scores")}>{t.scores}</button>
-      <button className="ie-btn secondary ie-mini" data-testid="ie-open-charts" onClick={() => setRefAnchor("chart:sequence-of-play")}>{t.charts}</button>
-      <button className="ie-btn secondary ie-mini" data-testid="ie-open-rules" onClick={() => setRefAnchor("rules:crt")}>{t.rulesCoverage}</button>
-      {seatUi.shellMenu}
-    </div>
+      <div className="ie-map-menu-section">
+        <span className="ie-map-menu-title">{bi(locale, "Reference", "参考")}</span>
+        <div className="ie-map-menu-row">
+          <button type="button" className="ie-view-chip" data-testid="ie-open-scores"
+            onClick={() => { close(); setRefAnchor("rules:scores"); }}>{t.scores}</button>
+          <button type="button" className="ie-view-chip" data-testid="ie-open-charts"
+            onClick={() => { close(); setRefAnchor("chart:sequence-of-play"); }}>{t.charts}</button>
+          <button type="button" className="ie-view-chip" data-testid="ie-open-rules"
+            onClick={() => { close(); setRefAnchor("rules:crt"); }}>{t.rulesCoverage}</button>
+        </div>
+      </div>
+      {seatUi.shellMenu !== undefined && (
+        <div className="ie-map-menu-section">
+          <span className="ie-map-menu-title">{bi(locale, "This game", "本局")}</span>
+          <div className="ie-map-menu-row ie-command-menu">{seatUi.shellMenu}</div>
+        </div>
+      )}
+    </>
   );
 
   return (

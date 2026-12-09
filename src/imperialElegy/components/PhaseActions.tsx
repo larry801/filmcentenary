@@ -50,7 +50,7 @@ export const PhaseActions = ({title, actions, locale, confirmActions: liveConfir
         {actions.map((action, index) => (
           <ConfirmButton
             key={action.key}
-            className={index === 0 ? "ie-btn primary" : "ie-btn"}
+            className={index === 0 ? "ie-btn" : "ie-btn secondary"}
             data-testid={action.testId}
             disabled={action.disabled}
             title={action.title}

@@ -116,7 +116,6 @@
 
 @media (max-width: 767px) {
   .ie-command-status { display: none; }
-  .ie-command-menu .ie-btn { display: none; }
   .ie-local-top .ie-local-title { display: block; font-size: var(--ie-font-xs); max-width: 42vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ie-local-top .ie-local-help { display: none; }
   .ie-solo-match-top .ie-solo-match-scenario { display: none; }
@@ -143,7 +142,6 @@
   .ie-track-strip { height: 44px; padding: 0 4px; gap: 4px; }
   .ie-track-decade { padding: 1px 5px; }
   .ie-track-decade-label { display: none; }
-  .ie-stepper { display: none; }
   .ie-track-status .ie-track-wtt { padding: 1px 6px; }
   .ie-track-wtt-label, .ie-track-wtt-note { display: none; }
   .ie-track-alliance, .ie-track-war { display: none; }
@@ -171,7 +169,29 @@
   /* Visual 36 px, hit 44 px: the strip is 44 px tall, so the pseudo-element
      reaches its edges exactly. */
   .ie-round-btn::before { content: ""; position: absolute; inset: -4px; }
-  .ie-track-actions .ie-btn { min-height: 36px; padding: 4px 9px; }
+  /* The ☰ menu is a full-width sheet under the strip, not a popover: the wrap
+     holding the button is 36 px wide and sits at the right edge, so a panel
+     sized against it ran past the left edge of a 390 px screen.  With the wrap
+     unpositioned, the strip is the containing block and `left`/`right: 6px`
+     mean the full row, directly under the strip. */
+  .ie-track-menu-wrap { position: static; }
+  .ie-track-menu {
+    top: calc(100% + 4px);
+    left: 6px;
+    right: 6px;
+    width: auto;
+    max-width: none;
+    max-height: min(60dvh, 420px);
+    padding: var(--ie-space-2);
+  }
+  /* Beats the map menu's 40 px chip row: the strip's sheet is a settings page,
+     and a row that opens a drawer is a fingertip target. */
+  .ie-track-menu .ie-map-menu-row > .ie-view-chip,
+  .ie-track-menu .ie-command-menu .ie-btn,
+  .ie-track-menu .ie-display-toggle {
+    min-height: 44px;
+  }
+  .ie-track-menu .ie-command-menu .ie-btn { width: 100%; }
   .ie-table {
     display: flex;
     flex-direction: column;

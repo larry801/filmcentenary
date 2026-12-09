@@ -31,7 +31,12 @@ export interface TrackStripProps {
   cpBudget: () => number;
   locale: "en" | "zh_CN";
   t: ReturnType<typeof ieT>;
-  menu?: React.ReactNode;
+  /**
+   * The ☰ menu's body, as a render function so an entry can close the panel it
+   * was chosen from (`ie-open-scores` opens the reference drawer; leaving the
+   * menu open would put a popover under the drawer).
+   */
+  menu?: (close: () => void) => React.ReactNode;
   status?: React.ReactNode;
   /** A decision waiting on another seat (hotseat). */
   notice?: React.ReactNode;
@@ -71,6 +76,42 @@ export const TrackStrip = ({
   menu, status, notice, seats, stats, panel, fullscreen, onOpenReference,
 }: TrackStripProps) => {
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const menuRef = React.useRef<HTMLDivElement | null>(null);
+  const menuButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const closeMenu = React.useCallback(() => setMenuOpen(false), []);
+  /**
+   * The ☰ menu follows the map's 视图 menu, not a bare `useState` toggle: an
+   * outside press closes it, `Esc` closes it and returns focus to the opener,
+   * and the panel stays mounted (`hidden`) so the static suites and a keyboard
+   * reader see the same tree whether it is open or not.
+   *
+   * `Esc` is shared by the full-screen map, the orders drawer and the reference
+   * drawer, all on window listeners.  This handler runs only while the menu is
+   * open and refuses a key another surface already claimed, so the menu is the
+   * first thing one `Esc` closes — the next press reaches the drawer.
+   */
+  React.useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (event: PointerEvent) => {
+      const node = event.target as HTMLElement | null;
+      if (node === null || typeof node.closest !== "function") return;
+      if (menuRef.current?.contains(node) || node.closest(".ie-track-menu-wrap") !== null) return;
+      setMenuOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" && event.key !== "Esc") return;
+      if (event.defaultPrevented) return;
+      event.preventDefault();
+      setMenuOpen(false);
+      menuButtonRef.current?.focus({preventScroll: true});
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
   // 27.0: once the Great War runs the campaign clock is frozen and the Alliance
   // Track has been resolved into the GW rosters; the war's own turn is the
   // only clock left, so the left cluster follows it and the peacetime tracks
@@ -118,22 +159,19 @@ export const TrackStrip = ({
       {seats !== undefined && <div className="ie-statusline-seats">{seats}</div>}
 
       {/*
-        The step chip names the current step and the acting power, and opens
-        that step's reference.  It replaced the four-button stepper: the
-        sequence of play is reference material, not a permanent control. (the stylesheet
-        hides it below 768 px), which left the folded screen with a bare turn
-        number and no way to tell whose turn it was or which step of the season
-        was running.  This one chip names the current step and the acting power
-        in the band the stepper would occupy, and opens that step's reference
-        exactly as a stepper button does.  It is hidden from 768 px up, where
-        the stepper is the better control.
+        The step chip names the current step and the acting power.  It is a
+        label, not a control: it used to open that step's reference, which is
+        exactly what the `?` round button beside it does at the same anchor, so
+        the row printed two buttons for one destination.  It replaced the
+        four-button stepper (the sequence of play is reference material, not a
+        permanent control), and it is the only place the desktop row names the
+        step and whose turn it is — the turn panel's own `ie-command-phase`
+        lives in the drawer, which is closed until asked for.
       */}
-      <button
-        type="button"
+      <span
         className="ie-track-step"
         data-testid="ie-track-step"
-        title={bi(locale, "Current step — open its rules reference", "当前步骤 —— 打开该步规则参考")}
-        onClick={() => onOpenReference?.(currentStep?.anchor ?? "chart:sequence-of-play")}
+        title={bi(locale, "Current step and acting power", "当前步骤与行动方")}
       >
         <span className="ie-track-step-name">
           {currentStep !== undefined ? stepLabel(currentStep) : PHASE_LABEL(t, phase)}
@@ -142,7 +180,7 @@ export const TrackStrip = ({
           <i className={`ie-power-pip ie-power-pip-${active.toLowerCase()}`} aria-hidden="true"/>
           {active}
         </span>
-      </button>
+      </span>
 
       <div className="ie-track-status">
         {/* 3.7 / 13.0 and the 8.0 Alliance Track: both are settled by the
@@ -252,19 +290,29 @@ export const TrackStrip = ({
         <div className="ie-track-menu-wrap">
           <button
             type="button"
+            ref={menuButtonRef}
             className="ie-round-btn"
             data-testid="ie-menu-toggle"
-            aria-haspopup="true"
             aria-expanded={menuOpen ? "true" : "false"}
+            aria-controls="ie-track-menu-panel"
             aria-label={bi(locale, "Menu", "菜单")}
             title={bi(locale, "Menu", "菜单")}
             onClick={() => setMenuOpen((open) => !open)}
           >
             ☰
           </button>
-          {menuOpen && menu !== undefined && (
-            <div className="ie-track-menu" data-testid="ie-menu" role="menu">
-              {menu}
+          {menu !== undefined && (
+            <div
+              className="ie-track-menu"
+              id="ie-track-menu-panel"
+              ref={menuRef}
+              data-testid="ie-menu"
+              data-open={menuOpen ? "true" : "false"}
+              role="group"
+              aria-label={bi(locale, "Display, reference and game", "显示、参考与本局")}
+              hidden={!menuOpen}
+            >
+              {menu(closeMenu)}
             </div>
           )}
         </div>

@@ -363,13 +363,16 @@ regions plus two surfaces that open on demand (see
 ```
 
 - **Status row** — `components/TrackStrip.tsx`, 44 px, the only permanent chrome.
-  It carries the turn and decade, one **step chip** naming the current step of
-  the sequence (it opens that step's reference; it replaced the four-button
-  stepper), the hotseat's seat tabs (passed in through `SeatUiContext.seats`),
-  the viewer's four figures (VP, stability, manpower, industry), World Tension
-  pips with the "3: no war" warning, the five alliance boxes (cTA / aTA / N /
-  aTE / cTE), the current limited war, the CP chip on a phone, the Orders
-  drawer toggle, `?` (reference) and the menu. From the Great War's outbreak
+  It carries the turn and decade, one **step label** naming the current step of
+  the sequence and the acting power (a span, not a control — the `?` button
+  opens that step's reference; it replaced the four-button stepper), the
+  hotseat's seat tabs (passed in through `SeatUiContext.seats`), the viewer's
+  four figures (VP, stability, manpower, industry), World Tension pips with the
+  "3: no war" warning, the five alliance boxes (cTA / aTA / N / aTE / cTE), the
+  current limited war, the CP chip on a phone, the Orders drawer toggle, `?`
+  (reference) and the menu. World Tension and the viewer's seat are printed
+  once: the badge that repeated `n/5` is gone, and so is the seat badge when the
+  hotseat's own tabs are in the row. From the Great War's outbreak
   the campaign clock stops and the Alliance Track is resolved, so the cluster
   shows `GW n` in place of the campaign turn and drops the tension pips and the
   alliance boxes; the war's rosters live in the Great War panel. The hotseat
@@ -416,7 +419,7 @@ regions plus two surfaces that open on demand (see
   Every card may be played for CP (rule 12.0), so a playable row carries no
   badge. On a phone it is the dock's Hand tab and the same compact row.
 - **Reference drawer** — `components/ReferenceDrawer.tsx` opens from the right
-  at an anchor (the row's `?`, the step chip, the hand's rule links) and closes
+  at an anchor (the row's `?`, the hand's rule links) and closes
   on Esc. It begins with the viewer's own printed display (`ie-ref-mat`), then
   the tables the engine renders — the CRT from `crt()`, the action costs from
   `ACTION_COSTS`, the sequence of play from `phaseSteps`
@@ -426,7 +429,7 @@ regions plus two surfaces that open on demand (see
   into drawer width. There is no rail or board-wide Reference tab, and no
   always-open chart grid.
 - **Reference drawer** — `components/ReferenceDrawer.tsx` opens from the right
-  at an anchor (the row's `?`, the step chip, a `?` rule link) and closes on Esc. It shows the tables the engine renders — the
+  at an anchor (the row's `?`, a `?` rule link) and closes on Esc. It shows the tables the engine renders — the
   CRT from `crt()`, the action costs from `ACTION_COSTS`, the sequence of play
   from `phaseSteps` (`components/referenceTables.tsx`) — then the other powers'
   dashboards, and finally the nine printed PNG charts. Opening a chart opens
@@ -484,7 +487,7 @@ Enter commits a single target. Only `submitTargeting` in
 
 ### Phones
 
-Below 768 px the board becomes one column: the 44 px status row (the step chip
+Below 768 px the board becomes one column: the 44 px status row (the step label
 names the step, the figures and alliance boxes are dropped, the seat tabs stay
 in a horizontally scrolling strip, and the CP readout shows here because the
 turn panel's head hides `ie-command-cp` below 768 px), the map, and **one**
@@ -547,10 +550,11 @@ so the sheet stays at its 40 dvh half rather than covering the map target the
 decision asks about. Answering leaves the dock where the reader put it rather
 than snapping it back to an earlier state; normally it stays at half on Orders.
 
-Only Display is reachable in the strip's ☰ menu at this width: the `Charts` /
-`Rules` buttons stay in the DOM but CSS hides them
-(`.ie-command-menu .ie-btn { display: none }`), and the `?` button still opens
-the reference drawer.
+The strip's ☰ menu is one full-width sheet at this width and every row in it
+is reachable: the card face, the two switches, the three reference rows and the
+shell's own new-game control. It follows the map's 视图 menu — mounted and
+`hidden`, closed by an outside press, by a choice and by `Esc` (which returns
+focus to `☰`).
 
 The desktop mat remains narrower than the brief's 320 px column: it is 148 px
 beside the map (132 px below 1100 px) and scrolls its own figures, recorded as

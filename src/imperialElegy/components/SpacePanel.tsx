@@ -380,7 +380,7 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
    * rows in the "available now" strip, refused ones behind the fold — so a
    * selector finds the same control wherever it is rendered.
    */
-  const actionRow = (item: SpaceAction) => {
+  const actionRow = (item: SpaceAction, primary = false) => {
     const legacy = LEGACY_ACTION_IDS[item.id];
     return (
     <div
@@ -390,9 +390,20 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
       data-legacy-testid={legacy}
       data-enabled={item.enabled ? "true" : "false"}
     >
+      {/*
+        One accent per surface (MINIMAL_UI §6).  The cheapest legal row keeps the
+        filled button; the other legal rows, and every refused row, are
+        outlined.  A refused row used to be filled too — behind `opacity: .4`,
+        which read as "you could press this" on a panel whose whole point is
+        that you cannot.
+      */}
       <button
         type="button"
-        className={item.enabled ? "ie-btn ie-btn-xs" : "ie-btn"}
+                // The available strip keeps its compact rows; the folded refused rows
+        // keep their printed size so their reasons stay legible.
+        className={primary
+          ? "ie-btn ie-btn-xs"
+          : item.enabled ? "ie-btn secondary ie-btn-xs" : "ie-btn secondary"}
         // The button keeps the name of the control it replaced (`ie-gw-march`,
         // …); a row without a historic name is addressed by its wrapper's
         // `ie-action-<id>` and, while legal, also by the strip's
@@ -471,7 +482,7 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
                 {bi(locale, `${enabledRows.length} available now`, `${enabledRows.length} 项现在可用`)}
               </span>
               <div className="ie-actions-grid">
-                {enabledRows.map(actionRow)}
+                {enabledRows.map((item, index) => actionRow(item, index === 0))}
               </div>
               {/* 22.5(2): the modifier belongs to the deploy row, which lives in
                   this strip while it is legal. */}
@@ -513,7 +524,7 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
                       {locale === "zh_CN" ? ACTION_GROUP_LABELS[group].zh : ACTION_GROUP_LABELS[group].en}
                       <span className="ie-action-group-badge" aria-label={bi(locale, "0 available", "0 项可用")}>0</span>
                     </h5>
-                    <div className="ie-actions-grid">{items.map(actionRow)}</div>
+                    <div className="ie-actions-grid">{items.map((item) => actionRow(item))}</div>
                   </section>
                 ))}
               </div>
