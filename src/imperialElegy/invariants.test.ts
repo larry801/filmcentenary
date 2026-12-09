@@ -949,6 +949,89 @@ describe("C05 — a display track needs a line or a decision", () => {
   });
 });
 
+describe("C08 — an alliance chit moves at most two boxes", () => {
+  test("a one-box 8.2 declaration shift is legal", () => {
+    const G = fresh();
+    G.powers.FR.alliance = "neutral";
+    const before = previous(G);
+    G.powers.FR.alliance = "teAligned";
+    expect(transitionCodes(before, G)).not.toContain("C08");
+  });
+
+  test("a two-box 8.6 double shift is legal", () => {
+    const G = fresh();
+    G.powers.FR.alliance = "taAligned";
+    const before = previous(G);
+    G.powers.FR.alliance = "teAligned";
+    expect(transitionCodes(before, G)).not.toContain("C08");
+  });
+
+  test("25.2.2's neutral-to-committed placement at the outbreak is legal", () => {
+    const G = fresh();
+    G.powers.GE.alliance = "neutral";
+    G.gw = {active: false} as never;
+    const before = previous(G);
+    G.powers.GE.alliance = "taCommitted";
+    G.gw = {active: true} as never;
+    expect(transitionCodes(before, G)).not.toContain("C08");
+  });
+
+  test("30.1's elimination reset back to neutral is legal", () => {
+    const G = fresh();
+    G.gw = {active: true} as never;
+    G.powers.OT.alliance = "teCommitted";
+    const before = previous(G);
+    G.powers.OT.alliance = "neutral";
+    expect(transitionCodes(before, G)).not.toContain("C08");
+  });
+
+  test("a three-box jump across the whole track is reported", () => {
+    const G = fresh();
+    G.gw = {active: true} as never;
+    G.powers.AU.alliance = "taCommitted";
+    const before = previous(G);
+    G.powers.AU.alliance = "teAligned";
+    const reported = checkAll(G, {level: "cheap", before}).filter((violation) => violation.code === "C08");
+    expect(reported).toHaveLength(1);
+    expect(reported[0].path).toBe("powers.AU.alliance");
+  });
+
+  test("a four-box reversal is reported", () => {
+    const G = fresh();
+    G.gw = {active: true} as never;
+    G.powers.UK.alliance = "teCommitted";
+    const before = previous(G);
+    G.powers.UK.alliance = "taCommitted";
+    expect(transitionCodes(before, G)).toContain("C08");
+  });
+
+  test("an unchanged chit reports nothing", () => {
+    const G = fresh();
+    G.powers.RU.alliance = "teAligned";
+    expect(transitionCodes(previous(G), G)).not.toContain("C08");
+  });
+
+  test("a refused action is C01's, not C08's", () => {
+    const G = fresh();
+    G.powers.RU.alliance = "taCommitted";
+    const before = previous(G);
+    G.powers.RU.alliance = "teCommitted";
+    expect(transitionCodes(before, G, true)).not.toContain("C08");
+  });
+
+  test("two powers jumping in one action are reported separately", () => {
+    const G = fresh();
+    G.gw = {active: true} as never;
+    G.powers.FR.alliance = "taCommitted";
+    G.powers.AU.alliance = "taCommitted";
+    const before = previous(G);
+    G.powers.FR.alliance = "teCommitted";
+    G.powers.AU.alliance = "teAligned";
+    const reported = checkAll(G, {level: "cheap", before}).filter((violation) => violation.code === "C08");
+    expect(reported).toHaveLength(2);
+  });
+});
+
 describe("C09 — one action closes at most one decision", () => {
   const decisionOf = (id: string) => ({
     id, kind: "confirm" as const, power: "GE" as const, prompt: "p", options: [], createdAt: 1,
