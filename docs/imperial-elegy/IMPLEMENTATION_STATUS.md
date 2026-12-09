@@ -306,7 +306,10 @@ provable without a per-rule delta table, and the terminal/protocol gates.
   **C10** and **C12** close the group: a unit's space and a power's `vp` (plus
   the score line's first appearance) each need an explanation.  C10 skips a
   counter new to the state — that is a placement — and C12 judges each seat
-  separately because 25.5 scores every seat in one outbreak action.
+  separately because 25.5 scores every seat in one outbreak action.  A six-seed
+  census over all six modes (36 runs, 38 362 steps) then promoted C06, C07, C08
+  and C10 to `error` with no hit; C12 stays a `warn` because that census saw only
+  11 `vp` changes.
 - **`E` group (`error`).** **E01** a result names only player powers and has a
   non-empty reason; **E02** an eliminated power holds no deciding seat and, in a
   live match, is never the active power; **E03** every recorded winner has a

@@ -353,7 +353,7 @@ export const C06: Invariant = {
   code: "C06",
   rule: "3.7 / 13.3 / 20.10",
   level: "cheap",
-  severity: "warn",
+  severity: "error",
   title: "world tension moves only alongside a log entry, a decision or an end-phase step",
   check: (G, ctx: CheckContext) => {
     const before = ctx.before;
@@ -403,7 +403,7 @@ export const C07: Invariant = {
   code: "C07",
   rule: "4.7 / 12.11 / 12.12 / 13.x / 15.3 / 30.x",
   level: "cheap",
-  severity: "warn",
+  severity: "error",
   title: "a space changes hands only alongside a log entry or a decision",
   check: (G, ctx: CheckContext) => {
     const before = ctx.before;
@@ -460,7 +460,7 @@ export const C08: Invariant = {
   code: "C08",
   rule: "8.0 / 8.2 / 8.6",
   level: "cheap",
-  severity: "warn",
+  severity: "error",
   title: "an alliance chit moves at most two boxes in one action",
   check: (G, ctx: CheckContext) => {
     const before = ctx.before;
@@ -848,7 +848,7 @@ export const C10: Invariant = {
   code: "C10",
   rule: "5.x / 12.3 / 12.15 / 15.2 / 27.x",
   level: "cheap",
-  severity: "warn",
+  severity: "error",
   title: "a unit changes space only alongside a log entry or a decision",
   check: (G, ctx: CheckContext) => {
     const before = ctx.before;
