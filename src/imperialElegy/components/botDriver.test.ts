@@ -1,18 +1,11 @@
 /**
- * The solo/hotseat bot driver's two decisions, tested without a React tree.
- *
- * The reported bug was a solo match that stopped advancing ("机器人回合不动").
- * The stall lived in the *client* driver, which is the only place the solo page
- * submits bot moves, and it had no test at all: `useBotAutoSubmit` needs a React
- * render and the page needs a browser.  The parts that decide *when* to act
- * (`engine/botSeat.ts#botOwedNow`) and *how to escalate* a refused move
- * (`botSubmissionStep` here) are pure, so this suite pins them directly:
- *
- *  - every state in the "who owes a move" table, including the ones that used
- *    to freeze a match (end phase, dead seat holding the Great War slot, a
- *    diplomacy seat parked until the living seats finish negotiating);
- *  - the escalation policy: same refused decision three times → one legal
- *    phase exit → `stuck` (visible to the page) instead of re-sending forever.
+ * The solo/hotseat bot driver's decisions, tested without a React tree: the
+ * stall ("机器人回合不动") lived in the *client* driver, which had no test. These
+ * pin its two pure parts: `botOwedNow`'s "who owes a move" table (including the
+ * states that used to freeze a match — end phase, a dead seat holding the Great
+ * War slot, a diplomacy seat parked until the living seats finish negotiating)
+ * and `botSubmissionStep`'s escalation (three refusals → one legal phase exit →
+ * `stuck`, visible to the page, instead of re-sending forever).
  */
 import type {Ctx} from "boardgame.io";
 import {ImperialElegyGameDef} from "../game";
@@ -96,7 +89,6 @@ describe("who owes a move", () => {
     G.bots = [...POWERS];
     expect(botOwedNow(G, "GE")).toEqual({owed: true, reason: "gwPlanning"});
     G.bots = ["GE", "FR", "RU", "AU", "IT"];
-    // OT is played by the person, so no bot may start the maneuver for them.
     expect(botOwedNow(G, "GE")).toEqual({owed: false, reason: "idle"});
   });
 
@@ -116,7 +108,6 @@ describe("who owes a move", () => {
     G.powers.FR.eliminated = true;
     expect(botOwedNow(G, "FR")).toEqual({owed: true, reason: "eliminated-wrapup"});
     expect(botResponseFor(G, ctx(), "FR").move).toBe("gwPass");
-    // A dead seat with no slot has nothing to say.
     G.activePower = "GE";
     expect(botOwedNow(G, "FR").owed).toBe(false);
   });
@@ -149,7 +140,7 @@ describe("a refused decision escalates instead of spinning", () => {
   });
 
   test("a changed decision on the same state starts the count over", () => {
-    // The bot's decision is a function of state; a different one means the
+    // The bot's decision is a function of state, so a different one means the
     // previous refusals say nothing about this move.
     let failure: BotFailure | null = null;
     for (const move of ["a", "b", "c", "d"]) {
@@ -160,8 +151,6 @@ describe("a refused decision escalates instead of spinning", () => {
   });
 
   test("an escape refused after the same state is reached reports stuck, once", () => {
-    // The live loop: escape refused → the state is unchanged → hook is called
-    // again.  It must not re-send the escape forever.
     const steps = drive({move: "placeDiplomacy"}, {move: "endDiplomacy"}, 6);
     expect(steps[3].action).toBe("escape");
     expect(steps[4].action).toBe("stuck");
@@ -195,9 +184,8 @@ describe("driver labels", () => {
   });
 
   test("every phase the engine can be in names a legal escape", () => {
-    // The driver has no phase→move table of its own any more: the only source
-    // is `botEscapeMoveFor`, so this asserts the engine's table covers every
-    // phase rather than a copy that could drift from it.
+    // The driver has no phase→move table any more: the only source is
+    // `botEscapeMoveFor`, so this asserts the engine's table covers every phase.
     const G = fresh();
     for (const phase of ["action", "wartime", "prep", "diplomacy", "end", "gwPlanning", "gwManeuver", "gwWinter"]) {
       const state = {...G, phase, pending: null} as ImperialElegyState;
@@ -220,9 +208,9 @@ describe("the bot's answer names a real move", () => {
       state.activePower = "GE" as Power;
       for (const power of POWERS) {
         const move = botResponseFor(state, ctx(), power).move;
-        // A name the board's `moves` record does not carry is a move the
-        // driver can never dispatch — exactly the silent no-op that froze a
-        // solo turn.  Sensitive moves are wrapped as `{move, redact}`.
+        // A name the board's `moves` record does not carry can never be
+        // dispatched — the silent no-op that froze a solo turn. Sensitive moves
+        // are wrapped as `{move, redact}`.
         const entry = moves[move] as unknown;
         const fn = typeof entry === "function" ? entry : (entry as {move?: unknown} | null)?.move;
         expect(typeof fn).toBe("function");

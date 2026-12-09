@@ -1,12 +1,9 @@
 /**
- * Rule 8.6 — the action-phase Alliance Resolution Step's tie.
- *
- * The Shifting Alliances / The Alliance System events "immediately conduct an
- * alliance resolution step".  Rule 8.6 says "in the case of a tie the player
- * chooses how they shift", so the event must suspend exactly like the live
- * 20.9 end-phase step.  Both callers now share the `allianceTie` pending kind:
- * the dice already rolled are kept in the decision's context and are never
- * re-rolled, and declining takes the deterministic default.
+ * Rule 8.6 — action-phase Alliance Resolution Step tie.  The Shifting
+ * Alliances / The Alliance System events "immediately conduct an alliance
+ * resolution step"; a tie must suspend like the 20.9 end-phase step, sharing
+ * the `allianceTie` pending kind: rolled dice stay in the context (never
+ * re-rolled) and declining takes the deterministic default.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -38,11 +35,7 @@ const fresh = (): ImperialElegyState => setupImperialElegy(makeCtx());
 const lastLog = (G: ImperialElegyState, key: string) =>
   [...G.log].reverse().find((entry) => entry.key === key);
 
-/**
- * Arm GE with Shifting Alliances.  GE has two influence types with equal
- * influence, so each marker rolls one die; the scripted dice [3,3] make
- * both results tie at 4.
- */
+/** GE has two equal influence types, so dice [3,3] tie both results at 4. */
 const armShiftingAlliances = (G: ImperialElegyState): void => {
   G.phase = "action";
   G.activePower = "GE";
@@ -64,7 +57,6 @@ describe("8.6 action-phase alliance resolution tie", () => {
     // The card's own "shift your chit" choice comes first.
     expect(G.pending?.kind).toBe("eventChoice");
     expect(resolvePending(G, next, "te")).toBeUndefined();
-    // GE shifts to the Entente aligned box; the resolution then ties.
     expect(G.powers.GE.alliance).toBe("teAligned");
     expect(G.pending?.kind).toBe("allianceTie");
     expect(G.pending?.power).toBe("GE");
@@ -72,13 +64,11 @@ describe("8.6 action-phase alliance resolution tie", () => {
     // The rolled dice live in the context (private) and are not re-rolled.
     expect(G.pending?.context?.roll).toMatchObject({tied: ["te", "ta"]});
 
-    // The deciding player chooses the Triple Entente.
     expect(resolvePending(G, next, "te")).toBeUndefined();
     expect(G.pending).toBeNull();
     expect(G.powers.GE.alliance).toBe("teCommitted");
     // 8.5: the MPIT resets to the marker matching the new box.
     expect(G.powers.GE.mpit).toEqual({te: 1, ta: 0, neutral: 0});
-    // The card is only discarded after the chain finishes.
     expect(G.discard).toContain("IE-A015");
     expect(G.resolvingCard).toBeNull();
     expect(lastLog(G, "allianceResolution")?.args).toMatchObject({steps: 1, to: "teCommitted"});
@@ -120,9 +110,8 @@ describe("8.6 action-phase alliance resolution tie", () => {
   test("a later power's tie suspends again without re-rolling the first", () => {
     const G = fresh();
     armShiftingAlliances(G);
-    // GE resolves first (same total, earlier seat).  UK then ties as well.
+    // GE resolves first (earlier seat); UK also ties: 3+1=4/3+1=4 then 4+1=5/4+1=5.
     G.powers.UK.mpit = {te: 1, ta: 1, neutral: 0};
-    // GE: TE 3+1=4, TA 3+1=4. UK: TE 4+1=5, TA 4+1=5.
     const next = makeCtx([3, 3, 4, 4], seat("GE"));
     playCard(G, next, "IE-A015", "event");
     resolvePending(G, next, "te");
@@ -130,7 +119,6 @@ describe("8.6 action-phase alliance resolution tie", () => {
     expect(G.pending?.power).toBe("GE");
     expect(resolvePending(G, next, "te")).toBeUndefined();
     expect(G.pending?.kind).toBe("allianceTie");
-    // The next tied power is asked with its own dice; GE was already resolved.
     expect(G.pending?.kind).toBe("allianceTie");
     expect(G.pending?.power).toBe("UK");
     expect(G.pending?.context?.roll).toMatchObject({tied: ["te", "ta"]});

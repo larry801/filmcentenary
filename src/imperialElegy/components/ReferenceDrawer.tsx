@@ -1,14 +1,8 @@
 /**
- * The reference drawer: a right-hand panel plus a full-screen chart lightbox.
- *
- * It replaced the Reference tab and the always-open chart grid: the drawer is
- * opened on purpose (the track strip's "?", the mat's printed display, a step
- * in the stepper) at an anchor, and then shows the inline tables first — the
- * CRT computed from `crt()`, the action costs from `ACTION_COSTS`, the
- * sequence of play from `phaseSteps` — and the printed PNG charts after them.
- *
- * Other powers' dashboards live here too: the mat shows the viewer only, so
- * the drawer is where a table reads everybody else at once.
+ * The reference drawer: a right-hand panel plus a full-screen chart lightbox, replacing the
+ * old Reference tab and chart grid. Opened on purpose at an anchor (track strip "?", the mat,
+ * a stepper step), it shows inline tables first (CRT from `crt()`, costs from `ACTION_COSTS`,
+ * sequence from `phaseSteps`) then the printed PNG charts. Other powers' dashboards live here.
  */
 import React from "react";
 import {Icon} from "./Icon";
@@ -31,15 +25,9 @@ export interface ReferenceDrawerProps {
 }
 
 /**
- * Anchors inside the drawer:
- *   chart:<id>   the printed chart id (`combat-crt`, …)
- *   rules:<key>  an inline section (`prep`, `maneuver`, `victory`, `crt`, `costs`, …)
- */
-/**
- * The stepper's phase/war anchors (`rules:prep`, `rules:maneuver`, …) name a
- * rule that lives in the inline sequence list, not a separate section.  They
- * all open (and highlight) `sequence`, whose list marks the current step; the
- * two inline tables keep their own anchors and unknown keys pass through.
+ * Anchors: `chart:<id>`, `rules:<key>` (inline section) and `display:<POWER>` (the mat's own
+ * board). The stepper's phase anchors (`rules:prep`, …) all open and highlight `sequence`;
+ * the inline tables keep their own anchors and unknown keys pass through.
  */
 const SEQUENCE_ANCHORS: Readonly<Record<string, string>> = {
   prep: "sequence",
@@ -53,8 +41,7 @@ const SEQUENCE_ANCHORS: Readonly<Record<string, string>> = {
 
 export const resolveAnchor = (anchor: string | null | undefined, locale: "en" | "zh_CN" = "en"): {chart: ChartEntry | null; section: string | null} => {
   if (!anchor) return {chart: null, section: null};
-  // `display:<POWER>` is the mat's own board under `displays/`, which is not one
-  // of the nine published charts and keeps its own file extension.
+  // `display:<POWER>` is the mat's own board under `displays/`, not one of the nine charts.
   const displayPower = displayAnchorPower(anchor);
   if (displayPower !== null) return {chart: playerDisplayChart(displayPower, locale), section: null};
   if (anchor.startsWith("chart:")) {
@@ -74,14 +61,11 @@ export const ReferenceDrawer = ({core, reference, open: openProp, anchor = null,
   const locale = core.locale;
   const [internalOpen, setInternalOpen] = React.useState(false);
   const open = openProp ?? internalOpen;
-  // Memoised so the lightbox effect below only fires when the anchor (or the
-  // UI language) really changes.  A new object each render would re-open the
-  // chart immediately after it was closed.
+  // Memoised so the lightbox effect fires only on a real anchor or locale change.
   const resolved = React.useMemo(() => resolveAnchor(anchor, locale), [anchor, locale]);
   const [lightbox, setLightbox] = React.useState<ChartEntry | null>(null);
 
-  // Opening the drawer at a chart means opening that chart, not just
-  // scrolling to it: the PNGs are unreadable at drawer width.
+  // Opening the drawer at a chart means opening that chart: the PNGs are unreadable at drawer width.
   React.useEffect(() => {
     if (open && resolved.chart) setLightbox(resolved.chart);
   }, [open, resolved.chart]);
@@ -96,7 +80,7 @@ export const ReferenceDrawer = ({core, reference, open: openProp, anchor = null,
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // `close` is re-created each render; the guard on `lightbox` is what matters.
+    // `close` is re-created each render; only the `lightbox` guard matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, lightbox]);
 
@@ -140,9 +124,8 @@ export const ReferenceDrawer = ({core, reference, open: openProp, anchor = null,
               {mat}
             </section>
           )}
-          {/* The drawer's stale copy of the slice lost `locale` (the `locale` key
-              is resolved late in the hook), so the board's own values are
-              passed explicitly and the slice fills the rest. */}
+          {/* The drawer's stale slice copy lost `locale` (resolved late in the
+              hook), so the board's values are passed explicitly here. */}
           <ReferenceTables
             {...reference}
             locale={core.actualLocale}

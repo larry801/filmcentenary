@@ -1,19 +1,11 @@
 /**
- * The reference, as a lightbox: one printed chart, full screen.
+ * The reference as a lightbox: one printed chart, full screen.
  *
- * The nine published charts are PNGs, so opening one is an image with a
- * close button and a zoom hint; the inline tables (CRT, costs, sequence of
- * play) are rendered as markup and addressable by anchor, which is what the
- * track strip, the mat and the "?" controls link to.
- *
- * Each of the nine charts is also transcribed in both UI languages
- * (`referenceCharts/`), because the art is printed English.  The lightbox
- * opens on the transcription for a zh_CN reader and on the printed sheet for
- * an English one, and a two-button switch swaps between the two; the printed
- * sheet stays authoritative.
- *
- * Focus is trapped while open, Esc closes, and the scroll position returns to
- * the page underneath.
+ * The nine charts are PNGs; the inline tables (CRT, costs, sequence of play) are
+ * markup, anchorable from the track strip, mat and "?" controls. Each chart is
+ * transcribed in both UI languages (`referenceCharts/`), so a zh_CN reader opens on
+ * the transcription, an English one on the sheet, and a switch swaps them. Focus is
+ * trapped, Esc closes, and the page's scroll position comes back.
  */
 import React from "react";
 import {Icon} from "./Icon";
@@ -30,11 +22,7 @@ export interface ChartEntry {
   file: string;
   title: string;
   titleZh: string;
-  /**
-   * Full published path, for the entries that are not one of the nine charts —
-   * the six player displays live under `displays/` and keep their own
-   * extension (the module publishes the UK board as a PNG).
-   */
+  /** Full path for non-chart entries: the six displays under `displays/` (UK is PNG). */
   src?: string;
 }
 
@@ -52,16 +40,10 @@ export const CHARTS: readonly ChartEntry[] = [
 
 export const chartById = (id: string): ChartEntry | undefined => CHARTS.find((chart) => chart.id === id);
 
-/** A chart's public URL; the PNGs live under the published asset root. */
+/** A chart's public URL. */
 export const chartSrc = (entry: ChartEntry): string => entry.src ?? `/imperial-elegy/charts/${entry.file}.png`;
 
-/**
- * The printed player display of one power, as a chart entry.
- *
- * `displays/` carries the six board images the tracks and printed values are
- * transcribed from; the mat's "Printed display" opens the viewer's own board
- * rather than the influence track, which is a different chart.
- */
+/** One power's printed display: the mat's "Printed display" opens the viewer's own board. */
 export const PLAYER_DISPLAY_EXT: Record<Power, "jpg" | "png"> = {
   GE: "jpg",
   UK: "png",
@@ -72,11 +54,8 @@ export const PLAYER_DISPLAY_EXT: Record<Power, "jpg" | "png"> = {
 };
 
 /**
- * The entries are memoised because their identity is part of the contract:
- * `ReferenceDrawer` opens the lightbox from an effect keyed on the resolved
- * entry, so a fresh object per render re-opened the chart on the render right
- * after Esc or ✕ closed it — the printed player display could not be dismissed.
- * `chartById` already returns stable entries; the displays must match.
+ * Identity is part of the contract: `ReferenceDrawer` keys an effect on the resolved
+ * entry, so a fresh object per render re-opened the chart right after Esc/✕ closed it.
  */
 const displayCharts = new Map<string, ChartEntry>();
 
@@ -95,13 +74,10 @@ export const playerDisplayChart = (power: Power, locale: "en" | "zh_CN"): ChartE
   return entry;
 };
 
-/** The anchor the mat's "Printed display" button opens for one power. */
+/** The anchor the mat's "Printed display" opens. */
 export const displayAnchor = (power: Power): string => `display:${power}`;
 
-/**
- * The power a `display:<POWER>` anchor names, or null for any other anchor.
- * Kept next to `displayAnchor` so the two halves of the contract sit together.
- */
+/** The power a `display:<POWER>` anchor names, or null; the other half of `displayAnchor`. */
 export const displayAnchorPower = (anchor: string): Power | null => {
   const match = /^display:(GE|UK|FR|AU|RU|OT)$/.exec(anchor);
   return match === null ? null : (match[1] as Power);
@@ -114,11 +90,7 @@ export interface ChartLightboxProps {
   onZoom?: () => void;
 }
 
-/**
- * How one chart opens: the transcription for a reader whose language the art
- * does not use, the printed sheet for an English one.  A display board (or a
- * chart without a transcription) has no text view, so it always opens as art.
- */
+/** Transcription when the reader's language is not the art's, else the printed sheet. */
 export const initialChartMode = (chart: ChartEntry, locale: "en" | "zh_CN"): "text" | "print" =>
   (locale === "zh_CN" && chartTextById(chart.id) !== undefined ? "text" : "print");
 
@@ -127,13 +99,11 @@ export const ChartLightbox = ({chart, locale, onClose, onZoom}: ChartLightboxPro
   const title = locale === "zh_CN" ? chart.titleZh : chart.title;
   const text = chartTextById(chart.id);
   const [mode, setMode] = React.useState<"text" | "print">(() => initialChartMode(chart, locale));
-  // Moving to another chart (the drawer can open one while this is mounted)
-  // re-picks the default for that chart and language.
+  // Another chart may be opened while mounted, so re-pick the default.
   React.useEffect(() => {
     setMode(initialChartMode(chart, locale));
   }, [chart, locale]);
-  // Focus moves into the dialog and stays there: Esc closes it, Tab cycles its
-  // controls, and focus returns to whatever opened the chart.
+  // Focus moves into the dialog and returns to whatever opened the chart.
   const dialogRef = useFocusTrap<HTMLDivElement>({active: true, onEscape: onClose});
   const showingText = mode === "text" && text !== undefined;
 
@@ -190,9 +160,8 @@ export const ChartLightbox = ({chart, locale, onClose, onZoom}: ChartLightboxPro
         </button>
       </div>
       {showingText ? (
-        // The transcription is text to read, not a backdrop to dismiss: only
-        // the bar's ✕ and Esc close it, so a click while selecting a line does
-        // not throw the reader back to the board.
+        // The transcription is text to read, not a backdrop to dismiss: only ✕
+        // and Esc close it, so selecting a line keeps the reader there.
         <div className="ie-lightbox-stage ie-lightbox-text" data-testid="ie-chart-text-stage">
           <ChartTextView chart={text} locale={locale}/>
         </div>

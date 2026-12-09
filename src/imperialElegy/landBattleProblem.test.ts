@@ -1,15 +1,11 @@
 /**
- * Every way a land battle may be refused, as a code.
+ * Every way a land battle may be refused, as a code: the gate used to answer
+ * only `null`, so an outside attack on a trench marker, an army deployed this
+ * impulse, a GW trench without a full-strength army and an undeclared neutral
+ * all read as "no adjacent enemy".
  *
- * The gate used to answer only `null`, so the Orders row and the map could not
- * explain a refusal: a trench battle marker attacked from outside, an army
- * deployed this impulse, a Great War trench without a full-strength army and a
- * neutral non-player never declared on all read as "no adjacent enemy".
- *
- * These tests pin the codes to the branches 12.16 / 13.4 / 15.2.3 / 28.1 /
- * 28.1.2 / 32.1 print, and pin the compatibility contract the bot and the
- * existing suites rely on: `landBattleProblem` is null exactly when
- * `canBeginLandBattle` is true, and the gate still has no adjacency test.
+ * Codes follow 12.16 / 13.4 / 15.2.3 / 28.1 / 28.1.2 / 32.1, and
+ * `landBattleProblem` is null exactly when `canBeginLandBattle` is true.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, WarState} from "./types";
@@ -160,8 +156,7 @@ describe("landBattleBlocker: the row explains what the player can see", () => {
       active: true, turn: 1, order: ["GE", "FR"], belligerents: ["GE", "FR"], neutrals: ["UK", "AU", "RU", "OT"],
       te: ["FR"], ta: ["GE"], usIn: false, italyIn: false,
     } as unknown as GreatWarState;
-    // The legacy GW path reads the power's own budget; without it every answer
-    // would be `gw budget` before the target is ever considered.
+    // The legacy GW path reads the power's budget; without it every answer is that.
     G.powers.GE.gwBudget = 4;
   };
 
@@ -180,8 +175,7 @@ describe("landBattleBlocker: the row explains what the player can see", () => {
     clearBerlinNeighbours(G);
     placeUnit(G, "GE", "army", "berlin", 2);
     placeUnit(G, "FR", "army", "saxony", 2);
-    // `hostileOwner` answers "may I attack it" (no: no war), so the engine
-    // reports `no-defender`; the row must still know the army is standing there.
+    // `hostileOwner` says no (no war), so the engine reports `no-defender`.
     expect(landBattleBlocker(G, "GE", "berlin", "action", gate))
       .toEqual({code: "foreign-not-belligerent", space: "saxony"});
   });
@@ -201,7 +195,6 @@ describe("landBattleBlocker: the row explains what the player can see", () => {
     placeUnit(G, "AU", "army", "saxony", 2);
     G.powers.GE.alliance = "teAligned";
     G.powers.AU.alliance = "teAligned";
-    // Allies are not attackable and not reported as a foreign force either.
     expect(landBattleBlocker(G, "GE", "berlin", "action", gate))
       .toEqual({code: "no-enemy"});
   });
@@ -211,8 +204,7 @@ describe("landBattleBlocker: the row explains what the player can see", () => {
     clearBerlinNeighbours(G);
     placeUnit(G, "GE", "army", "berlin", 2);
     placeUnit(G, "AU", "army", "saxony", 2);
-    // The campaign opens a war with every power still `neutral`; the printed
-    // alliance boxes alone would call this ally a stranger.
+    // Every power is still `neutral`; alliance boxes alone would call AU a stranger.
     G.war!.attackerAllies = ["AU"];
     expect(landBattleBlocker(G, "GE", "berlin", "wartime", gate))
       .toEqual({code: "no-enemy"});
@@ -264,8 +256,7 @@ describe("landBattleProblem: contracts the rest of the code depends on", () => {
   });
 
   test("adjacency is not the engine's business", () => {
-    // Berlin and Bavaria do not border each other; rule suites start battles
-    // across the map on purpose, and the UI enumerates neighbours separately.
+    // Berlin and Bavaria do not border; the UI enumerates neighbours separately.
     const G = wartime();
     clear(G, "bavaria");
     placeUnit(G, "FR", "army", "bavaria", 2);

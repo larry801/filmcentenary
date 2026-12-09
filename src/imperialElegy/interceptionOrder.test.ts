@@ -1,8 +1,7 @@
 /**
- * Rule 19.1/19.2 — a naval move that contacts enemy ships resolves the 19.1
- * interception attempts *before* opening the defender's 19.2 avoidance
- * decision, then the battle.  Intercepted/intercepting units are never offered
- * avoidance.
+ * Rule 19.1/19.2 — a naval move contacting enemy ships resolves interception
+ * attempts before the defender's avoidance decision, then the battle.
+ * Intercepted/intercepting units are never offered avoidance.
  */
 
 import type {Ctx} from "boardgame.io";

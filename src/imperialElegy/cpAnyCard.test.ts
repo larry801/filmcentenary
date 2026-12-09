@@ -1,15 +1,9 @@
 /**
- * 12.0/12.1 — every card is a CP card.
- *
- * The playbook: "All cards except Mandatory Event cards can be played for CP
- * during an impulse."  A mandatory event has no plain CP mode — the event
- * resolves first and its CP are then spent — so a CP play of one takes the
- * event path.  Response and combat cards are ordinary CP cards outside their
- * windows, and the only printed CP restriction on any face is A105 Impulsive
- * Ruler's hand-size clause.
- *
- * These tests pin both layers: the pure `cpPlayability` predicate and the live
- * `playCard` rejection, so the tray button and the move cannot drift apart.
+ * 12.0/12.1 — every card is a CP card: "All cards except Mandatory Event cards
+ * can be played for CP during an impulse." A mandatory event's CP play takes the
+ * event path; response and combat cards are ordinary CP cards outside their
+ * windows, and A105's hand-size clause is the only printed CP restriction.
+ * Pins both `cpPlayability` and the live `playCard` rejection so they cannot drift.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -114,13 +108,11 @@ describe("playCard(..., 'cp') — live rejection", () => {
     const G = fresh();
     const wtt = G.wtt;
     expect(playCp(G, MANDATORY_CARD)).toBeUndefined();
-    // The printed event ("Increase the WTT by 1") ran …
+    // The printed event ("Increase the WTT by 1") ran and its CP are banked.
     expect(G.wtt).toBe(wtt + 1);
-    // … and the card's CP are banked for the impulse.
     expect(G.cpRemaining).toBe(2);
     expect(G.discard).toContain(MANDATORY_CARD);
-    // The resolved text is public information, so the log line is the event one
-    // (privacy keeps `mode: "cp"` card names masked).
+    // The text is public, so the log line is the event one (privacy masks `mode: "cp"`).
     const entry = G.log.find((e) => e.key === "cardPlayed" && e.args?.card === MANDATORY_CARD);
     expect(entry?.args?.mode).toBe("event");
   });
@@ -135,10 +127,9 @@ describe("playCard(..., 'cp') — live rejection", () => {
   });
 
   test("a blocked event is refused in event mode but stays spendable for CP", () => {
-    // AU-8 Kaiserreich is printed "Playable after The Dual Monarchy has been
-    // played".  The *event* is refused; spending the card for CP is a different
-    // printed action, so it stays legal — and it has to, because a home card in
-    // hand forbids passing (12.0) and a seat with no legal move deadlocks.
+    // AU-8 Kaiserreich is "Playable after The Dual Monarchy has been played": the
+    // event is refused but the CP play stays legal, because a home card in hand
+    // forbids passing (12.0) and a seat with no legal move would deadlock.
     const G = fresh("AU");
     G.powers.AU.hand = ["IE-H-AU-8"];
     expect(playCard(G, makeCtx("AU"), "IE-H-AU-8", "event")).toBe(INVALID_MOVE);
@@ -158,22 +149,19 @@ describe("playCard(..., 'cp') — live rejection", () => {
   });
 
   test("the impulse still allows one card: spending the wallet does not open a second", () => {
-    // The point of the fix is the *card type*, not the impulse.  Rule 12.0 gives
-    // an impulse exactly one card play, and that holds after the wallet reaches
-    // zero too — otherwise a seat could take two impulses in one.
+    // 12.0 gives an impulse exactly one card play, and that holds after the wallet
+    // reaches zero too — otherwise a seat could take two impulses in one.
     const G = fresh();
     G.powers.GE.hand = [COMBAT_CARD, RESPONSE_CARD];
     expect(playCard(G, makeCtx("GE"), COMBAT_CARD, "cp")).toBeUndefined();
     expect(playCard(G, makeCtx("GE"), RESPONSE_CARD, "cp")).toBe(INVALID_MOVE);
     expect(G.cpRemaining).toBe(1);
 
-    // Spending the wallet does not open the next card in the same impulse.
     expect(spendCpFor(G, "GE", cpBudgetFor(G, "GE"))).toBe(true);
     expect(playCard(G, makeCtx("GE"), RESPONSE_CARD, "cp")).toBe(INVALID_MOVE);
     expect(G.powers.GE.hand).toContain(RESPONSE_CARD);
     expect(G.cpRemaining).toBe(0);
 
-    // The next impulse is a fresh card play.
     delete G.powers.GE.flags.actionCpSpentThisImpulse;
     expect(playCard(G, makeCtx("GE"), RESPONSE_CARD, "cp")).toBeUndefined();
     expect(G.cpRemaining).toBe(3);

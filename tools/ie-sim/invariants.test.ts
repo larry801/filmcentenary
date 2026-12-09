@@ -1,18 +1,10 @@
 /**
- * Invariant census — the CI gate for the structural (`A`) group.
+ * Invariant census — the CI gate for the structural (`A`) group: no
+ * `error`-severity break outside the baseline, and no baselined code that no
+ * longer reproduces (so fixing a bug deletes its entry).
  *
- * Runs real games through the real reducer and asserts that no `error`-severity
- * invariant breaks outside the recorded baseline.  Two rules keep the baseline
- * honest:
- *
- * 1. A code that breaks and is not in the baseline fails the run.
- * 2. A baselined code that no longer reproduces fails the run too, so fixing an
- *    engine bug forces its baseline entry to be deleted in the same change.
- *
- * `IE_SEEDS` selects seeds, `IE_MODES` a comma-separated subset of the six
- * modes (all of them by default),
- * `IE_CENSUS_DUMP=<path>` writes the full observation for triage.  `warn`
- * severities are reported but never gate (5.5.3 permits a transient overstack).
+ * `IE_SEEDS` selects seeds, `IE_MODES` a subset of the six modes, and
+ * `IE_CENSUS_DUMP` dumps the observation. `warn` severities never gate (5.5.3).
  */
 import fs from "fs";
 import path from "path";
@@ -58,12 +50,9 @@ const ALL_MODES: Mode[] = [
 ];
 
 /**
- * The gate runs the whole mode matrix by default: the three modes a first
- * version skipped (amphibious, navy, chaos) produced three of the first six
- * census findings.  That is 18 runs / 19 200 steps, measured 566 s of play on
- * the CI runner, of which the invariant checks are ~2% (see the per-run table
- * the report prints); the rest is the reducer.
- * `IE_MODES=campaign,war` narrows it for a quick local loop.
+ * The gate runs the whole mode matrix by default (the modes a first version
+ * skipped produced half the first census findings): 18 runs / 19 200 steps, ~566 s
+ * on CI, of which the checks are ~2%. `IE_MODES=campaign,war` narrows it locally.
  */
 const modes = (): Mode[] => {
   const requested = process.env.IE_MODES;
@@ -95,7 +84,7 @@ const errorCounts = (result: SimResult): Record<string, number> => {
 
 interface Census {
   observed: Map<string, Observation>;
-  /** Warn-severity breaks: reported for triage, never gating. */
+
   warned: Map<string, Observation>;
   perRun: {
     seed: string;
@@ -158,11 +147,7 @@ const runCensus = (chosenSeeds: string[], chosenModes: Mode[]): Census => {
   return {observed, warned, perRun};
 };
 
-/**
- * Per-run throughput.  `full` is the number of full-tier passes, which is what
- * the cadence and the phase boundaries actually buy: a run that crosses few
- * phases pays the full tier rarely.
- */
+/** Per-run throughput; `full` counts the full-tier passes the cadence buys. */
 const perfTable = (census: Census): string => {
   const header = "seed        mode        steps   elapsed   ms/step   full  phase";
   const lines = census.perRun.map((run) => [
@@ -189,11 +174,7 @@ const tableOf = (entries: Iterable<[string, Observation]>): string[] => {
 
 const table = (census: Census): string => tableOf(census.observed.entries()).join("\n");
 
-/**
- * Warn-severity breaks never gate, but they are printed: the C group ships as
- * `warn` so a first census shows its false-positive rate before any check is
- * promoted to `error`.  An empty table means every new check stayed quiet.
- */
+/** Warn breaks never gate, but print, so a first census shows their false positives. */
 const warnTable = (census: Census): string => census.warned.size === 0
   ? "no warn-severity breaks"
   : tableOf(census.warned.entries()).join("\n");
@@ -229,8 +210,7 @@ describe("A/C/E invariant census", () => {
       census.observed.size === 0 ? "no error-severity breaks" : table(census),
       warnTable(census),
     ].join("\n");
-    // The perf footer is printed with the failure text only; a green run's
-    // numbers are not a gate.
+    // The perf footer prints with failure text only; a green run's numbers gate nothing.
     const text = `${report}\n${perfTable(census)}`;
     if (unexpected.length > 0) {
       console.error(text);
@@ -253,8 +233,7 @@ describe("A/C/E invariant census", () => {
     const stale: string[] = [];
     for (const entry of baseline) {
       if (census.observed.has(entry.code)) continue;
-      // Not seen in this slice: the recorded repro must still produce it,
-      // otherwise the entry describes a break that no longer exists.
+      // Not seen in this slice: the recorded repro must still produce it.
       const reproduced = entry.repro.some((repro) => {
         const mode = ALL_MODES.find((candidate) => candidate.name === repro.mode);
         if (!mode) throw new Error(`baseline ${entry.code} names unknown mode ${repro.mode}`);

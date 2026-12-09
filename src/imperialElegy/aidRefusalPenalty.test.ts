@@ -1,14 +1,9 @@
 /**
- * Rules 13.4.1 / 13.4.2 + 14.0 — refusing to aid a minor also takes the
- * printed 14.0 refusal penalties.
- *
- * 13.4.1: "If Italy is attacked and a player refuses to join the war Italy
- * gains 10 neutral influence on the MPIT per player that refused to join.  This
- * is in addition to the normal penalties incurred per rule 14.0."  14.0's
- * penalties fall on the refusing player's own MPIT: +5 neutral influence from
- * an aligned box, and +10 plus -1 stability from a committed box.  A refusal
- * forced by a truce is the printed exception: no 14.0 penalty, and it also
- * cancels the Italy clause.  A neutral power has no printed box penalty.
+ * Rules 13.4.1 / 13.4.2 + 14.0 — refusing to aid a minor also takes the printed
+ * 14.0 penalties: +5 neutral on an aligned refuser's own MPIT, +10 and -1
+ * stability on a committed one, in addition to 13.4.1's 10 influence for Italy.
+ * A truce refusal is the exception (no 14.0 penalty, Italy clause cancelled);
+ * a neutral power has no printed box penalty.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -46,7 +41,7 @@ const beginAction = (G: ImperialElegyState, active: Power = "GE", cp = 4): void 
   G.war = null;
 };
 
-/** A unified Italy with no player ally and its all-important MPIT column. */
+/** A unified Italy with no player ally, plus its MPIT column. */
 const unifiedItaly = (G: ImperialElegyState): void => {
   G.persistent.italyUnified = true;
   G.flags.italyUnified = true;
@@ -72,9 +67,7 @@ const declareOnItaly = (G: ImperialElegyState): void => {
   expect(declareWar(G, makeCtx([], seat("GE")), {minor: "Italy"}, "conquest", ["naples"], 2)).toBeUndefined();
 };
 
-// ---------------------------------------------------------------------------
 // 13.4.2 Seeking Aid declines
-// ---------------------------------------------------------------------------
 
 describe("13.4.2 aid declines take the 14.0 refusal penalty", () => {
   test("an aligned refuser gains 5 neutral influence on its own MPIT, not just Italy's +10", () => {
@@ -158,8 +151,7 @@ describe("13.4.2 aid declines take the 14.0 refusal penalty", () => {
     withTruce(G);
     declareOnItaly(G);
 
-    // 13.5: FR cannot join a war against its truce partner, so the aid search
-    // skips it (the 14.0 exception's effect) and asks AU instead.
+    // 13.5: FR cannot join against its truce partner, so the search asks AU (14.0).
     expect(G.pending?.power).not.toBe("FR");
     expect(G.pending?.power).toBe("AU");
     const stability = G.powers.FR.stability;
@@ -174,17 +166,13 @@ describe("13.4.2 aid declines take the 14.0 refusal penalty", () => {
       expect(resolvePending(G, makeCtx([], seat(candidate)), "decline")).toBeUndefined();
     }
     expect(asked).not.toContain("FR");
-    // FR was never asked: no own-MPIT change, no stability loss, and Italy
-    // gains nothing from it.
     expect(G.powers.FR.mpit).toEqual({te: 0, ta: 0, neutral: 0});
     expect(G.powers.FR.stability).toBe(stability);
     expect(G.italyMpit.neutral).toBe(asked.length * 10);
   });
 });
 
-// ---------------------------------------------------------------------------
 // 13.4.1 abandonment
-// ---------------------------------------------------------------------------
 
 describe("13.4.1 abandoning Italy takes the 14.0 penalty in addition", () => {
   /** FR is Italy's player ally and the attacker is neutral GE. */
@@ -237,7 +225,6 @@ describe("13.4.1 abandoning Italy takes the 14.0 penalty in addition", () => {
 
     // 13.4.1's own -1 and 14.0's committed-box -1 are separate penalties.
     expect(G.powers.FR.stability).toBe(stability - 2);
-    // The committed 14.0 MPIT penalty is still added.
     expect(G.powers.FR.mpit).toEqual({te: 0, ta: 0, neutral: 10});
     expect(G.italyMpit).toEqual({te: 0, ta: 0, neutral: 11});
     expect(lastLog(G, "allyRefusedWar")?.args).toMatchObject({

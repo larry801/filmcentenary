@@ -69,9 +69,8 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
     gwUsTransferTargets, gwUsTransferToValue, setGwUsTransferTo, canGwUsTransfer,
     confirmActions, doAction, moves, onOpenReference,
   } = props;
-  // 26.1: "After GW combat cards are flipped faceup, players may give their GW
-  // combat card(s) to another player(s) in their alliance."  The panel offers
-  // one gift at a time; the engine owns the legality.
+  // 26.1: after GW combat cards are flipped faceup, players may give them to
+  // an alliance member.  The panel offers one gift; the engine owns legality.
   const [giftCard, setGiftCard] = React.useState("");
   const [giftTo, setGiftTo] = React.useState("");
   const [gwWarTarget, setGwWarTarget] = React.useState("");
@@ -87,11 +86,9 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
   // 32.4: the declaration list is derived from the engine's own gate, so the
   // dropdown can never offer a target the move refuses.
   /**
-   * Why the seat cannot close its impulse yet (27.1–27.3): the budget action is
-   * still owed, a card bonus is pending, or Exhaustion is in hand.  It also
-   * drives the inline hint — a grey "End impulse" with the reason only in a
-   * tooltip reads as a dead board (a reported case was a card-funded reserve
-   * deploy, after which every GW button was grey).
+   * Why the seat cannot close its impulse yet (27.1–27.3): budget action owed, card
+   * bonus pending or Exhaustion in hand.  It drives the inline hint — a grey button
+   * with the reason only in a tooltip reads as a dead board.
    */
   const impulseProblem = viewer === null ? null : gwFinishImpulseProblem(G, viewer);
   const gwTargets = viewer !== null && phase === "gwManeuver" && isActive && !eliminated && pending === null
@@ -214,9 +211,8 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
               </span>
             )}
             {canGwOrder && gwOrderSide !== null && (
-              // 25.7: each alliance sets its own impulse order at GW turn 0.
-              // The draft starts in seat order; the submit button sends the
-              // whole permutation once and the engine refuses a second one.
+              // 25.7: each alliance sets its own impulse order at GW turn 0; the
+              // draft starts in seat order and one submit sends the permutation.
               <span className="ie-inline" data-testid="ie-gw-order">
                 <span className="ie-muted">{t.gwOrder}</span>
                 {gwOrderDraftValue.map((power, index) => (
@@ -245,8 +241,8 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
               </span>
             )}
             {canGwUsTransfer && (
-              // 26.2: the US, when it is in the war, transfers one CP to an
-              // ally.  It has no seat, so a player on its side performs it.
+              // 26.2: when the US is in the war it transfers one CP to an ally;
+              // it has no seat, so a player on its side performs it.
               <span className="ie-inline" data-testid="ie-gw-us-transfer">
                 <span className="ie-muted">{t.gwUsTransfer}</span>
                 <select className="ie-select" data-testid="ie-gw-us-transfer-to" value={gwUsTransferToValue}

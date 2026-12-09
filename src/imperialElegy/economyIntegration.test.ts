@@ -1,15 +1,10 @@
 /**
- * Imperial Elegy — economy integration tests.
- *
- * These exercise the live `game.ts` phase hooks and `moves.ts` end/action
- * paths against `engine/economy.ts`:
- *  - the decade advances with the turn and entering cards never duplicate a
- *    card already in a hand, home slot, CP chain, or industry slot;
- *  - end-phase reserve growth respects the reserve-box allowance (UK: none);
- *  - industrialization uses the RU/OT target of 6 and the auto chit;
- *  - the CP Chain funds one action of at most 4 CP per action phase, mandatory
- *    events played into the chain still trigger, chained cards are discarded
- *    at the end of the action phase, and chain CP cannot industrialize.
+ * Imperial Elegy — economy integration tests against the live `game.ts` hooks and
+ * `moves.ts` end/action paths: the decade advance and entering-card dedupe (hand,
+ * home slot, CP chain, industry slot); end-phase reserve growth capped by
+ * `reserveAllowance` (UK: none); RU/OT industrial target 6 and the auto chit; and
+ * the CP Chain (one action of ≤4 CP per phase, mandatory events still trigger,
+ * cards discarded at action end, chain CP cannot industrialize).
  */
 
 import {Ctx} from "boardgame.io";
@@ -48,7 +43,6 @@ type PhaseOnBegin = (G: ImperialElegyState, ctx: Ctx) => void;
 const onBegin = (phase: "prep" | "action" | "end"): PhaseOnBegin =>
   (ImperialElegyGameDef.phases as unknown as Record<string, {onBegin: PhaseOnBegin}>)[phase].onBegin;
 
-/** Every zone economy.ts treats as "already in play". */
 const allCardsInPlay = (G: ImperialElegyState): CardId[] => [
   ...G.deck,
   ...G.discard,
@@ -59,7 +53,6 @@ const allCardsInPlay = (G: ImperialElegyState): CardId[] => [
   }),
 ];
 
-/** Pull a card out of every zone so a test can place it deliberately. */
 const takeCard = (G: ImperialElegyState, id: CardId): void => {
   G.deck = G.deck.filter((card) => card !== id);
   G.discard = G.discard.filter((card) => card !== id);
@@ -111,9 +104,7 @@ const oneCpCards = (count: number): CardId[] =>
     .slice(0, count)
     .map((c) => c.id);
 
-// ---------------------------------------------------------------------------
 // Decades and entering cards
-// ---------------------------------------------------------------------------
 
 test("deck.ts and economy.ts share one canonical turn -> decade mapping", () => {
   const turns = [0, 1, 2, 3, 4, 5, 6, 7, 8, Number.NaN];
@@ -204,9 +195,7 @@ test("resolveEnd advances G.decade after the turn increment", () => {
   expect(G.decade).toBe("1910s");
 });
 
-// ---------------------------------------------------------------------------
 // Reserves (7.3 / national characteristics)
-// ---------------------------------------------------------------------------
 
 test("end-phase reserve growth is capped by reserveAllowance and the UK gets none", () => {
   const G = fresh();
@@ -223,7 +212,6 @@ test("end-phase reserve growth is capped by reserveAllowance and the UK gets non
   expect(G.powers.UK.reserves).toHaveLength(0);
   expect(G.powers.GE.reserves).toHaveLength(1);
 
-  // Fill Germany to its cap; another end phase must not add a third army.
   G.powers.GE.manpower = 3;
   G.powers.GE.industry = 2;
   G.powers.GE.reserves = ["reserve-a", "reserve-b"];
@@ -236,9 +224,7 @@ test("end-phase reserve growth is capped by reserveAllowance and the UK gets non
   }
 });
 
-// ---------------------------------------------------------------------------
 // Industrialization (12.13 / 20.6)
-// ---------------------------------------------------------------------------
 
 test("resolveEnd uses the RU/OT target 6 and the auto-industrialization chit", () => {
   const G = fresh();
@@ -258,8 +244,7 @@ test("resolveEnd uses the RU/OT target 6 and the auto-industrialization chit", (
   G.powers.RU.industryCard = ruCard;
   G.powers.OT.industryCard = otCard;
 
-  // The same die of 4 succeeds against the ordinary target 5 and fails the
-  // RU/OT target 6 (1 CP card + 4 = 5).
+  // The same die of 4 succeeds against target 5 and fails RU/OT target 6 (1 CP card + 4 = 5).
   resolveEnd(G, makeCtx("0", 4));
   expect(industryTarget(G, "GE")).toBe(5);
   expect(industryTarget(G, "RU")).toBe(6);
@@ -288,9 +273,7 @@ test("resolveEnd uses the RU/OT target 6 and the auto-industrialization chit", (
   expect(G.discard).toEqual(expect.arrayContaining([ruAuto, otAuto]));
 });
 
-// ---------------------------------------------------------------------------
 // CP Chain (12.14)
-// ---------------------------------------------------------------------------
 
 test("two chained cards fund one action of at most 4 CP and are discarded at action end", () => {
   const G = fresh();
@@ -311,8 +294,7 @@ test("two chained cards fund one action of at most 4 CP and are discarded at act
   const fund = actionCard(1);
   giveToHand(G, "GE", fund);
   expect(G.powers.GE.cpChain).toEqual([four, two]);
-  // 6 chained CP are capped at 4 for the single action; the funding card's CP
-  // stays inside the same 4-CP action budget.
+  // 6 chained CP cap at 4 for the single action; the funding card's CP stays inside that budget.
   expect(useCpChain(G, ctx, fund)).toBeUndefined();
   expect(G.cpRemaining).toBe(4);
   expect(G.flags.cpChainActive).toBe(true);
@@ -320,7 +302,6 @@ test("two chained cards fund one action of at most 4 CP and are discarded at act
   // The physical cards stay faceup until the action phase ends.
   expect(G.powers.GE.cpChain).toEqual([four, two]);
 
-  // One chain-funded action per action phase.
   expect(useCpChain(G, ctx, fund)).toBe(INVALID_MOVE);
 
   G.passed = [...POWERS];
@@ -332,7 +313,6 @@ test("two chained cards fund one action of at most 4 CP and are discarded at act
   expect(G.flags.cpChainActive).toBeUndefined();
   expect(G.flags.cpChainSpent).toBeUndefined();
 
-  // No chained card or CP survives into the next action phase.
   beginAction(G);
   expect(G.cpRemaining).toBe(0);
   expect(G.powers.GE.cpChain).toEqual([]);
@@ -408,8 +388,7 @@ test("the selected home card may industrialize and stays in the home slot", () =
   expect(G.powers.GE.selectedHomeCard).toBeNull();
   expect(G.powers.GE.homeCards).toContain(home);
 
-  // The end-phase industry roll consumes the slot but returns a home card to
-  // its permanent slot rather than putting a second copy into the discard.
+  // The end-phase roll consumes the slot but returns the home card to its permanent slot, not the discard.
   const industryBefore = G.powers.GE.industry;
   resolveEnd(G, ctx);
   expect(G.powers.GE.industry).toBe(industryBefore + 1);
@@ -420,9 +399,7 @@ test("the selected home card may industrialize and stays in the home slot", () =
 
 test("mandatory events and the mandatory response may be used to industrialize, and still trigger", () => {
   // 12.13 Important: "mandatory events that are played into industrialization
-  // still trigger".  A104's printed event is "Decrease the WTT by 1", and the
-  // CP that 9.1.4 normally grants are *not* granted: the card is industrializing,
-  // not being played for CP.
+  // still trigger".  A104 decreases the WTT; the 9.1.4 CP are not granted.
   const G = fresh();
   const ctx = makeCtx("0", 6);
   beginAction(G);
@@ -435,11 +412,9 @@ test("mandatory events and the mandatory response may be used to industrialize, 
   expect(G.powers.GE.hand).not.toContain("IE-A104");
   expect(G.wtt).toBe(2);
   expect(G.cpRemaining).toBe(0);
-  // One physical card, one zone: not also in the discard pile.
   expect(G.discard).not.toContain("IE-A104");
 
-  // A105 Impulsive Ruler is the mandatory *response*; as a mandatory response
-  // it draws instead of granting CP, so the same slot still works.
+  // A105 is the mandatory *response*; it draws instead of granting CP, so the same slot works.
   const R = fresh();
   const rctx = makeCtx("0", 6);
   beginAction(R);
@@ -455,9 +430,7 @@ test("mandatory events and the mandatory response may be used to industrialize, 
   expect(R.powers.GE.hand.length).toBe(handBefore - 1 + 1);
 });
 
-// ---------------------------------------------------------------------------
 // Surrender guard (15.5 / 16.0)
-// ---------------------------------------------------------------------------
 
 test("surrender rejects allies, outsiders, pending decisions, and a second surrender", () => {
   const G = fresh();

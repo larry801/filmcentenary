@@ -1,16 +1,7 @@
 /**
- * Card-effect triple sweep.
- *
- * The pair sweep (`cardCombo.test.ts`) proves that any two playable events can
- * follow each other.  Some state only becomes reachable after three: a third
- * card can overlap a marker the first two both wrote, or replay a chain the
- * second one armed.
- *
- * There are ~1.6M ordered triples, so this samples them: a deterministic
- * stratification (seeded PRNG, fixed seed) that guarantees every card appears
- * as the first, middle and last element, then keeps a fixed budget.  The sample
- * is reproducible — the same seed always probes the same triples — so a
- * reported failure can be re-run exactly.
+ * Card-effect triple sweep: some state only becomes reachable after three cards.
+ * ~1.6M ordered triples, sampled with a seeded stratification covering every card
+ * first/middle/last, then a fixed budget. Reproducible per seed.
  */
 import {ImperialElegyState, POWERS, Power} from "../../src/imperialElegy/types";
 import {setupImperialElegy} from "../../src/imperialElegy/engine/setup";
@@ -35,9 +26,8 @@ const prng = (seed: number) => {
 };
 
 /**
- * Build the triple list.  The first pass is a deliberate cover — every card in
- * each position, rotated across the six powers — and the rest is a seeded
- * sample, so widening `BUDGET` never re-shuffles the early probes.
+ * Build the triple list: a cover (every card in each position), then a seeded sample
+ * so widening `BUDGET` never re-shuffles it.
  */
 const buildTriples = (budget: number): {cards: [string, string, string]; power: Power}[] => {
   const ids = PLAYABLE_EVENT_IDS;
@@ -95,8 +85,7 @@ const runTriple = (cards: [string, string, string], power: Power): {failure: str
   for (let step = 0; step < cards.length; step += 1) {
     const cardId = cards[step];
 
-    // A printed playability gate only matters for the leading card: once an
-    // earlier card has changed the board, a refusal is legitimate.
+    // A printed gate only matters for the leading card.
     if (step === 0 && !eventPlayability(G, power, cardId as never).ok) {
       return {failure: null, refused: 0};
     }

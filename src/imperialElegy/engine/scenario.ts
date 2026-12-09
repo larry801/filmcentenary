@@ -1,23 +1,9 @@
 /**
- * Scenario rules — the live engine side of `IE_playbook.pdf`'s printed scenarios.
- *
- * `constant/scenarios/` owns the *data* (one module per scenario, transcribed
- * from the playbook pages).  This module owns the *rules* that differ between
- * scenarios, so no `if (scenario === …)` branch is scattered through the moves:
- *
- *  - the campaign window (`firstTurn`/`lastTurn`) that replaces the hard-coded
- *    "after turn 7" checks in the end phase and `endTurn`;
- *  - the decisive end-of-turn NG draws (campaign 1/3/5, 1870 3/5, 1880 4/6);
- *  - the opening `draw 3, keep 1` that the 1870/1880 scenarios print
- *    (rule 20.11's Play Note: "players start with 1 NG in the 1870 and 1880
- *    scenarios");
- *  - the 1880 "OT is dealt one additional card each prep phase";
- *  - Scenario 4's "No GW" victory-condition modifier;
- *  - the GW tutorial's "start at the maneuver step of GW turn 0" entry;
- *  - the alternate-GW build-point setup procedure.
- *
- * Everything here is pure or takes an explicit state, so a scenario rule can be
- * unit-tested without playing a match.
+ * Scenario rules — the engine side of `IE_playbook.pdf`'s scenarios.
+ * `constant/scenarios/` owns the data; this module owns the rules that differ
+ * (campaign window, NG draws, 20.11 opening draw, 1880's extra OT card, Scenario
+ * 4, the GW tutorial and the alternate-GW setup), so no `if (scenario === …)`
+ * branch is scattered through the moves.  Pure, so each rule is unit-testable.
  */
 
 import {Ctx} from "boardgame.io";
@@ -54,13 +40,7 @@ export const campaignWindow = (G: ImperialElegyState): {first: number; last: num
   return {first: def.firstTurn, last: def.lastTurn};
 };
 
-/**
- * True when `turn` is the scenario's final campaign turn.
- *
- * Replaces the campaign's hard-coded `>= 7` in `moves.ts#endPhaseTurn` and
- * `endTurn` so the two four-turn scenarios and the two-turn tutorial end on
- * their own printed turn.
- */
+/** True on the scenario's final turn, replacing the hard-coded `>= 7` in `moves.ts#endPhaseTurn`/`endTurn`. */
 export const isFinalTurn = (G: ImperialElegyState, turn: number = G.turn): boolean =>
   turn >= campaignWindow(G).last;
 
@@ -81,28 +61,13 @@ export const ngDrawTurns = (G: ImperialElegyState): number[] => scenarioOf(G).sp
 export const drawsNgsThisTurn = (G: ImperialElegyState): boolean =>
   ngDrawTurns(G).includes(G.turn);
 
-/**
- * How many NGs a power draws in one of 20.11's windows.
- *
- * The print says "draw three NG cards, keep one"; the 1870/1880 scenarios print
- * "The GE player only draws 2 NGs", which is carried in `special.startingGoalDraw`
- * (the same table that seeds the opening draw), so a scenario only states the
- * count once.
- */
+/** 20.11: NGs drawn in a window ("draw three, keep one"); the 1870/1880 "GE draws 2" comes from `special.startingGoalDraw`. */
 export const ngDrawCount = (G: ImperialElegyState, power: Power): number => {
   const special = scenarioOf(G).special;
   return special.ngDrawCount?.[power] ?? special.startingGoalDraw?.[power] ?? 3;
 };
 
-/**
- * How many NGs a power starts with before the first prep phase.
- *
- * Rule 20.11's Play Note: "Players do not start the campaign game with any NGs
- * (players start with 1 NG in the 1870 and 1880 scenarios)."  The 1870/1880
- * print expresses that as the opening "draw 3 NGs and pick one" (GE draws 2), so
- * the value stored in `startingGoalDraw` is the *number of cards drawn*; the
- * resulting hand size is always one.
- */
+/** 20.11 Play Note: no NGs in the campaign, 1 in 1870/1880 (the opening "draw 3, pick one"; GE draws 2).  The stored value is cards drawn. */
 export const openingGoalDraw = (G: ImperialElegyState, power: Power): number =>
   scenarioOf(G).special.startingGoalDraw?.[power] ?? 0;
 
@@ -125,19 +90,7 @@ export const hasBloodAndIron = (G: ImperialElegyState): boolean =>
 // Scenario 4 — No GW
 // ---------------------------------------------------------------------------
 
-/**
- * Scenario 4 (playbook p. 7) is a victory-condition modifier on any scenario.
- *
- * "If the GW does not start, resolve victory normally.  If the GW does start,
- * form alliances, reveal NGs, and count up VPs.  Total the VPs together for all
- * nations in each alliance.  The alliance with more collective VPs wins the
- * game.  In the case of a tie all players lose.  The difference in VPs between
- * the alliances is the margin of victory.  If there is a neutral player(s),
- * compare each neutral player's VP total to the margin of victory.  If the
- * neutral player(s) with the highest VP total has more VPs than the margin of
- * victory, they win the game.  Otherwise all members of the victorious alliance
- * in the war win the game.  In the case of a tie the neutral player(s) wins."
- */
+/** Scenario 4 (playbook p. 7): if the GW starts, the alliance with more VPs wins; a tie loses for all, and a top neutral above the margin wins. */
 export const isNoGwScenario = (G: ImperialElegyState): boolean => G.noGw === true;
 
 export interface NoGwVictory {
@@ -154,13 +107,7 @@ export interface NoGwVictory {
   neutralBest: number | null;
 }
 
-/**
- * Scenario 4's alliance victory.
- *
- * `scores` is each power's final VP total (the same numbers `scoreGame`
- * computes).  Alliances come from the live GW rosters when the war started
- * (they are authoritative once formed) and from the Alliance Track otherwise.
- */
+/** Scenario 4's alliance victory; alliances come from the GW rosters once formed, otherwise the Alliance Track. */
 export const noGwVictory = (
   G: ImperialElegyState,
   scores: Record<Power, number>,
@@ -178,15 +125,13 @@ export const noGwVictory = (
   const bestSide = teTotal > taTotal ? te : taTotal > teTotal ? ta : [];
   const neutralBest =
     neutrals.length === 0 ? null : Math.max(...neutrals.map((entry) => scores[entry.power] ?? 0));
-  // "In the case of a tie all players lose": an equal alliance total is nobody's
-  // win, so `winners` is empty (boardgame.io reports no winner).
+  // "In the case of a tie all players lose": an equal alliance total is nobody's win, so `winners` is empty (boardgame.io reports no winner).
   if (bestSide.length === 0) {
     return {winners: [], reason: "noGw:tie", te: teTotal, ta: taTotal, margin, neutralBest};
   }
   if (neutralBest !== null && neutralBest >= margin) {
     // "If the neutral player(s) with the highest VP total has more VPs than the
-    // margin of victory, they win the game ... In the case of a tie the neutral
-    // player(s) wins."  An equal total is therefore a neutral win too.
+    // margin of victory, they win the game ... In the case of a tie the neutral player(s) wins."  An equal total is therefore a neutral win too.
     const winners = neutrals.filter((entry) => (scores[entry.power] ?? 0) === neutralBest).map((entry) => entry.power);
     return {winners, reason: "noGw:neutralVp", te: teTotal, ta: taTotal, margin, neutralBest};
   }
@@ -205,15 +150,7 @@ export const noGwVictory = (
 // Great War entrances
 // ---------------------------------------------------------------------------
 
-/**
- * True when the scenario's own victory rule replaces 31.0's neutral-VP check.
- *
- * The alternate GW pages print: "Victory: In the Alternate Great War scenarios
- * the team that wins the GW wins the game, all other players lose."  That is
- * stricter than 31.0's "if neither alliance has won … the neutral player(s) with
- * the highest VP total wins", so a neutral cannot take an alternate game from
- * the alliance that won its Great War.
- */
+/** True when the scenario replaces 31.0's neutral-VP check: the alternate GW pages give the game to the GW winner only. */
 export const altGwVictoryOnly = (G: ImperialElegyState): boolean =>
   scenarioOf(G).special.altGw !== undefined;
 
@@ -221,12 +158,7 @@ export const altGwVictoryOnly = (G: ImperialElegyState): boolean =>
 export const startsInGreatWar = (G: ImperialElegyState): boolean =>
   scenarioOf(G).special.gwTutorial !== undefined || scenarioOf(G).special.altGw !== undefined;
 
-/**
- * The GW turn the scenario opens at, or null for a pre-war scenario.
- *
- * The Historical GW tutorial prints "start this scenario with the Maneuver Step
- * of GW turn 0"; the alternate setups are Great Wars from their first step too.
- */
+/** The GW turn the scenario opens at (the tutorial prints turn 0's Maneuver Step; alternate setups start at 0), or null. */
 export const startingGwTurn = (G: ImperialElegyState): number | null => {
   const def = scenarioOf(G);
   if (def.special.gwTutorial) return def.special.gwTutorial.turn;
@@ -272,16 +204,7 @@ export const buildPointsRemaining = (G: ImperialElegyState, power: Power): numbe
 export const ukNoAmphibiousGermanPorts = (G: ImperialElegyState): boolean =>
   scenarioOf(G).special.gwSpecial?.ukNoAmphibiousGermanPorts === true;
 
-/**
- * The UK amphibious restriction in one predicate.
- *
- * "GE home spaces containing a GE naval unit(s)": the space is a German home
- * space — the engine's `isHomeSpace`, so a printed home, an annexed unification
- * space and a `homeOverride` all count — and a German naval unit is in it.  The
- * attacker must be the UK.  19.10 makes the home space's port the landing
- * target, so the naval unit is looked for in the port itself and in the naval
- * box it opens onto (a fleet at sea still guards its home port).
- */
+/** The UK amphibious restriction: the target must be a German home space holding a German naval unit (19.10's port, or the box it opens onto). */
 export const blocksUkAmphibiousPort = (
   G: ImperialElegyState,
   power: Power,
@@ -307,13 +230,7 @@ export const ottomanJoinsTaInWinter = (G: ImperialElegyState): boolean =>
 export const auSerbiaBattleOrStability = (G: ImperialElegyState): boolean =>
   scenarioOf(G).special.gwSpecial?.auSerbiaBattleOrStability === true;
 
-/**
- * Apply the GW tutorial's AU/Serbia clause at the end of GW turn 0.
- *
- * "If AU does not launch a land battle against Serbia on GW turn 0 they lose one
- * stability."  The record of the battles fought is `G.gw.turnZeroBattles` (the
- * live battle path appends `{attacker, to}`); the clause is applied once.
- */
+/** The GW tutorial's AU/Serbia clause at the end of GW turn 0, once, from `G.gw.turnZeroBattles`. */
 export const applyAuSerbiaClause = (
   G: ImperialElegyState,
   sawAustrianSerbianBattle: boolean,
@@ -328,10 +245,7 @@ export const applyAuSerbiaClause = (
   return true;
 };
 
-/**
- * Apply the GW tutorial's "OT joins the Triple Alliance during the winter step
- * of GW turn 0" clause.  Idempotent; only runs for the scenario that prints it.
- */
+/** The GW tutorial's "OT joins the TA in GW turn 0's winter" clause.  Idempotent. */
 export const applyOttomanWinterJoin = (G: ImperialElegyState): boolean => {
   if (!ottomanJoinsTaInWinter(G)) return false;
   if (G.gw?.turn !== 0) return false;
@@ -353,14 +267,7 @@ export const applyOttomanWinterJoin = (G: ImperialElegyState): boolean => {
 /** The printed space of a minor power (falls back to the map's `minorHome`). */
 export const minorHomeSpace = (minor: string): SpaceId | undefined => MINOR_POWER_HOMES[minor];
 
-/**
- * Units an alternate-GW scenario still has to place.
- *
- * The printed procedure makes the *positions* a secret player choice ("players
- * will secretly write down the location of their starting units"), so the data
- * carries the inventory by kind and the game places it at the power's capital
- * and home keys, which is the legal deterministic default.
- */
+/** Units an alternate-GW scenario still has to place; the data holds them by kind and the game places them legally. */
 export const altGwInventory = (
   def: ScenarioDef,
   power: Power | "Italy",
@@ -382,8 +289,7 @@ const isSetupArmy = (kind: UnitKind): boolean =>
 const altGwLandPool = (G: ImperialElegyState, owner: PowerOrMinor): SpaceId[] => {
   if (owner === "IT") {
     // 22.4 puts the Italian standing armies in Rome, then the frontier spaces,
-    // then any other Italian-held unification space; a scenario that prints an
-    // Italian inventory therefore uses the same printed order.
+    // then any other Italian-held unification space; a scenario that prints an Italian inventory therefore uses the same printed order.
     const italian = italianArmyDeploySpaces(G);
     const controlled = Object.values(SPACES)
       .filter((space) => space.type !== "navalBox" && G.spaces[space.id]?.control === "IT")
@@ -393,8 +299,7 @@ const altGwLandPool = (G: ImperialElegyState, owner: PowerOrMinor): SpaceId[] =>
   }
   const land = Object.values(SPACES).filter((space) => space.type !== "navalBox");
   if (!isPlayerOwned(owner)) {
-    // A printed minor-power inventory (none is used today) stands in the
-    // minor's own controlled spaces.
+    // A printed minor-power inventory (none is used today) stands in the minor's own controlled spaces.
     return land
       .filter((space) => G.spaces[space.id]?.control === owner)
       .map((space) => space.id)
@@ -415,8 +320,7 @@ const altGwLandPool = (G: ImperialElegyState, owner: PowerOrMinor): SpaceId[] =>
 /** The ports an alternate setup may place `owner`'s printed naval units in. */
 const altGwNavalPool = (G: ImperialElegyState, owner: PowerOrMinor): SpaceId[] => {
   if (owner === "IT") {
-    // 22.4: "Italian naval units are always placed in Naples or Piedmont if
-    // Naples is not Italian controlled."
+    // 22.4: "Italian naval units are always placed in Naples or Piedmont if Naples is not Italian controlled."
     const naval = italianNavalDeploySpace(G);
     const ports = Object.values(SPACES)
       .filter((space) => isPort(space.id) && G.spaces[space.id]?.control === "IT")
@@ -430,34 +334,11 @@ const altGwNavalPool = (G: ImperialElegyState, owner: PowerOrMinor): SpaceId[] =
     .sort();
   if (!isPlayerOwned(owner)) return ports;
   const capital = capitalOf(G, owner);
-  // The capital's own port first (London, Paris via Provence is not the capital,
-  // so the fallback is the first friendly port in name order).
+  // The capital's own port first (London, Paris via Provence is not the capital, so the fallback is the first friendly port in name order).
   return isPort(capital) ? [...new Set([capital, ...ports])] : ports;
 };
 
-/**
- * Place an alternate-GW power's printed unit inventory.
- *
- * The printed procedure makes the *positions* a secret player choice ("players
- * will secretly write down the location of their starting units"), so this is
- * the deterministic legal default:
- *
- *  - reserve armies go to the owner's reserve holding box;
- *  - land units fill the capital and the owner's controlled home keys in name
- *    order, at most two armies per space (the printed setup stack limit) and
- *    never above the normal per-space stacking limit;
- *  - naval units fill the capital's port first, then the owner's other ports,
- *    never above the printed port capacity of four and at most two naval units
- *    per non-main submap (the printed "maximum of 2 naval units ... deployed on
- *    a submap");
- *  - a unified Italy's printed inventory is placed through the 22.4 Italian
- *    deployment order (Rome/frontier armies, Naples fleet) instead of being
- *    treated like a player's home keys.
- *
- * Anything that cannot be placed legally stays in the last legal space and is
- * counted in `G.flags.altGwOverstacked` / `G.flags.altGwNavalOverstacked` so a
- * printed counter is never silently dropped.
- */
+/** Place an alternate-GW inventory deterministically: reserves to the box, land in the capital and home keys (two armies per space), naval in the capital's port then others (four per port, two per submap), Italy via 22.4.  Unplaceable counters are counted in `G.flags` and never dropped. */
 export const placeAltGwInventory = (
   G: ImperialElegyState,
   owner: PowerOrMinor,
@@ -499,8 +380,7 @@ export const placeAltGwInventory = (
       const extra: Partial<Unit> = entry.flags === undefined ? {} : {flags: {...entry.flags}};
       if (entry.kind === "reserveArmy") {
         // The reserve-army holding box is a per-power record; Italy has no
-        // player seat, so its printed reserve counter stays a space-less
-        // non-player counter (the same shape the historical GW setup uses).
+        // player seat, so its printed reserve counter stays a space-less non-player counter (the same shape the historical GW setup uses).
         const unit = placeUnit(G, owner, entry.kind, null, 2, extra);
         if (isPlayerOwned(owner)) G.powers[owner].reserves.push(unit.id);
         placed.push(unit);
@@ -529,24 +409,7 @@ export const placeAltGwInventory = (
   return placed;
 };
 
-/**
- * Alternate-GW setup step 3 — "Taking Control of Uncontrolled Spaces".
- *
- * "In turn order, players gain control of one controlled space.  Exception: the
- * UK gains control of 2 spaces each time they place markers during this step.
- * Players must be able to trace a LoC to the uncontrolled space in order to
- * place a control marker there."
- *
- * The printed positions are a player choice, so this applies the deterministic
- * legal default the same way the unit placement does: walk the Great War turn
- * order (every belligerent, then the neutral players in seat order), and give
- * each power the printed number of uncontrolled keys (split by the printed
- * Africa/Asia counts), preferring keys a LoC can reach through spaces the power
- * already controls (each marker therefore extends the reach for the next one).
- * With UK's printed 2-per-placement exception the UK takes up to two keys per
- * round.  The print only names counts, not spaces, and a key no LoC can reach is
- * skipped rather than invented.
- */
+/** Alternate-GW step 3, "Taking Control of Uncontrolled Spaces": each power takes its printed Africa/Asia keys a LoC can reach (UK two per round); an unreachable key is skipped, not invented. */
 export const applyAltGwUncontrolledSpaces = (G: ImperialElegyState, def: ScenarioDef): number => {
   const alt = def.special.altGw;
   if (!alt || !G.gw) return 0;
@@ -554,8 +417,7 @@ export const applyAltGwUncontrolledSpaces = (G: ImperialElegyState, def: Scenari
     ...G.gw.order.filter((slot): slot is Power => isPower(slot)),
   ];
   for (const power of G.gw.neutrals) if (!order.includes(power)) order.push(power);
-  // 25.7 lists the belligerents' order; neutral players act after them in seat
-  // order (27.4), so their printed control markers are taken at the end.
+  // 25.7 lists the belligerents' order; neutral players act after them in seat order (27.4), so their printed control markers are taken at the end.
   for (const power of POWERS) if (G.gw.neutrals.includes(power) && !order.includes(power)) order.push(power);
   /** Keys reachable from a space the power already controls, by land or sea. */
   const reachable = (power: Power): Set<SpaceId> => {
@@ -574,8 +436,7 @@ export const applyAltGwUncontrolledSpaces = (G: ImperialElegyState, def: Scenari
         if (!G.spaces[next]) continue;
         const def2 = SPACES[next];
         // A LoC may pass through friendly controlled spaces only; an
-        // uncontrolled key is a valid *target*, not a stepping stone, so it is
-        // recorded as reachable without being expanded.
+        // uncontrolled key is a valid *target*, not a stepping stone, so it is recorded as reachable without being expanded.
         const passable = G.spaces[next].control === power
           || G.spaces[next].ally === power
           || (def2 !== undefined && def2.type === "navalBox");

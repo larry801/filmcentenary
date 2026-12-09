@@ -85,10 +85,6 @@ const makeBattle = (
   notes: [],
 });
 
-// ---------------------------------------------------------------------------
-// stabilityLoss
-// ---------------------------------------------------------------------------
-
 describe("stabilityLoss", () => {
   test("RU Scorched Earth absorbs the first GW key loss once", () => {
     const G = fresh();
@@ -103,7 +99,6 @@ describe("stabilityLoss", () => {
     expect(first.prevented).toBe(true);
     expect(first.reasons).toContain("scorchedEarth");
 
-    // Caller consumes the flag; the next key loss is real.
     G.powers.RU.scorchedEarth = false;
     const second = stabilityLoss(G, "RU", -1, {cause: "keyLoss"});
     expect(second.scorchedEarth.applies).toBe(false);
@@ -149,9 +144,8 @@ describe("stabilityLoss", () => {
   });
 
   test("AU Unstable Situation DRM excludes nationalities with full citizenship", () => {
-    // 33.4.1: "a nationality with full citizenship is no longer considered a
-    // minority nationality to the AU player", so it stops adding the 33.4 +1
-    // DRM even though it keeps the benefits of rights.
+    // 33.4.1: a nationality with full citizenship "is no longer considered a
+    // minority nationality", so it stops adding the +1 DRM but keeps its rights.
     const G = fresh();
     G.powers.AU.stability = 3;
     G.powers.AU.rights = ["Hungarians", "Czechs"];
@@ -189,7 +183,6 @@ describe("stabilityLoss", () => {
     duringGw.powers.FR.stability = 1;
     expect(stabilityLoss(duringGw, "FR", -1).government.changed).toBe(false);
 
-    // A gain that happens to land on 1 does not create the Republic.
     const gain = fresh();
     gain.powers.FR.stability = 0;
     expect(stabilityLoss(gain, "FR", 1).government.changed).toBe(false);
@@ -218,10 +211,6 @@ describe("stabilityLoss", () => {
     }
   });
 });
-
-// ---------------------------------------------------------------------------
-// cardDrawModifier
-// ---------------------------------------------------------------------------
 
 describe("cardDrawModifier", () => {
   test("UK India stable adds one card and British Banking raises both limits", () => {
@@ -289,10 +278,6 @@ describe("cardDrawModifier", () => {
     }
   });
 });
-
-// ---------------------------------------------------------------------------
-// landBattleModifier
-// ---------------------------------------------------------------------------
 
 describe("landBattleModifier", () => {
   test("UK 1st Army gives +1 and Indian armies give -1 while India is unstable", () => {
@@ -416,10 +401,6 @@ describe("landBattleModifier", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// recruitmentLimits / canRecruitIn
-// ---------------------------------------------------------------------------
-
 describe("recruitmentLimits", () => {
   test("UK Professional Army: no reserves, one British army before the GW", () => {
     const G = fresh();
@@ -427,7 +408,6 @@ describe("recruitmentLimits", () => {
     expect(limits).toMatchObject({reserveAllowed: false, reserveLimit: 0, reserveFormula: "none"});
     expect(limits.british).toMatchObject({preGw: true, britishArmyLimit: 1, canBuildAnotherBritishArmy: false});
     expect(canRecruitIn(G, "UK", null, "reserveArmy").allowed).toBe(false);
-    // The setup already has the 1st British Army, so no second British army.
     expect(canRecruitIn(G, "UK", "london", "army").allowed).toBe(false);
   });
 
@@ -476,15 +456,12 @@ describe("recruitmentLimits", () => {
       turkishRule: "keysWithoutMinorityNationality",
       arabRule: "arabNationalityKeysOnly",
     });
-    // The printed Arab keys plus A71's Egyptian spaces (arabia is a printed
-    // territory, so it is the nationality rule that covers building there).
+    // The printed Arab keys plus A71's Egyptian spaces.
     expect(limits.ottoman?.arabKeySpaces).toEqual(expect.arrayContaining(["syria", "palestine", "egypt"]));
 
-    // Turkish armies may not be built in an Arab key.
+    // Turkish armies only in Turkish keys, Arab armies only in Arab keys.
     expect(canRecruitIn(G, "OT", "arabia", "army", {ottoman: "turkish"}).allowed).toBe(false);
-    // Arab armies may not be built in a Turkish key.
     expect(canRecruitIn(G, "OT", "ankara", "army", {ottoman: "arab"}).allowed).toBe(false);
-    // Both are legal in their own kind of key.
     expect(canRecruitIn(G, "OT", "ankara", "army", {ottoman: "turkish"}).allowed).toBe(true);
     expect(canRecruitIn(G, "OT", "arabia", "army", {ottoman: "arab"}).allowed).toBe(true);
   });
@@ -497,10 +474,6 @@ describe("recruitmentLimits", () => {
     expect(decision.reasons.join(" ")).toMatch(/Arab manpower/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// industryRoll
-// ---------------------------------------------------------------------------
 
 describe("industryRoll", () => {
   test("RU Agrarian needs a 6 after CP and DRMs", () => {
@@ -534,10 +507,6 @@ describe("industryRoll", () => {
     }
   });
 });
-
-// ---------------------------------------------------------------------------
-// canGrantCitizenship
-// ---------------------------------------------------------------------------
 
 describe("canGrantCitizenship", () => {
   test("AU needs rights first and gains +1 difficulty per existing citizen", () => {
@@ -598,16 +567,11 @@ describe("grantAuCitizenship", () => {
     expect(G.powers.AU.rights).toHaveLength(1);
     expect(G.powers.AU.citizenship).toHaveLength(1);
 
-    // Only the eight rule-33.4.1 nationalities can be naturalised.
     expect(grantAuCitizenship(G, "Germans")).toBe(false);
     expect(G.powers.AU.rights).not.toContain("Germans");
     expect(G.powers.AU.citizenship).not.toContain("Germans");
   });
 });
-
-// ---------------------------------------------------------------------------
-// metternichAllies / dualMonarchy / governmentBenefits
-// ---------------------------------------------------------------------------
 
 describe("metternichAllies", () => {
   test("turn-1 diplomacy offers two minor allies and excludes an opponent's diplomacy marker", () => {

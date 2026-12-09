@@ -1,18 +1,9 @@
 /**
- * The inline reference tables.
- *
- * The drawer shows what can be computed from the game (so it can never drift
- * from the rules) before it shows the printed PNGs:
- *
- * - the Combat Results Table, one row per die differential, read from `crt()`;
- * - the action costs, read from the same `ACTION_COSTS` table the Orders panel
- *   prints on its buttons;
- * - the sequence of play, read from `phaseSteps`;
- * - the per-power score breakdown, read from the same `scoreGame` arithmetic;
- * - the other powers' dashboards and the public log.
- *
- * Every anchor (`rules:crt`, `rules:costs`, `chart:<id>`) scrolls to its
- * section when the drawer opens at it.
+ * The inline reference tables.  The drawer shows what can be computed from the
+ * game before the printed PNGs: the CRT (`crt()`), action costs (`ACTION_COSTS`),
+ * the sequence of play (`phaseSteps`), per-power scores (`scoreGame`), the other
+ * dashboards and the public log.  Every anchor (`rules:crt`, `rules:costs`,
+ * `chart:<id>`) scrolls to its section when the drawer opens at it.
  */
 import React from "react";
 import {crt} from "../engine/combat";
@@ -181,8 +172,8 @@ export const ReferenceTables = (props: ReferenceTablesProps) => {
 
       <section className="ie-ref-section ie-log-panel" data-testid="ie-ref-log">
         <h3>{bi(locale, "History", "历史记录")}</h3>
-        {/* The drawer's copy is the same list as the Log tab, cards included:
-            a card named here opens the inspector in place. */}
+        {/* The drawer's copy is the same list as the Log tab; a card named here
+            opens the inspector in place. */}
         <LogList entries={G.log.slice(-80).reverse()} locale={locale} testId="ie-ref-log-entries" mode={cardFaceMode}/>
       </section>
 

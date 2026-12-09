@@ -1,10 +1,8 @@
 /**
- * Great War integration tests.
- *
- * These exercise the live `game.ts` phase hooks and the `moves.ts` entry
- * points, not the `engine/greatWarFlow.ts` helpers in isolation (those are
- * covered by `greatWarFlow.test.ts`).  They use direct moves + direct phase
- * hooks so the tests stay deterministic and do not need a boardgame.io server.
+ * Great War integration tests: the live `game.ts` phase hooks and the `moves.ts`
+ * entry points, not the `engine/greatWarFlow.ts` helpers in isolation (those are
+ * covered by `greatWarFlow.test.ts`). Direct moves + direct phase hooks keep the
+ * tests deterministic without a boardgame.io server.
  */
 
 import {Ctx} from "boardgame.io";
@@ -103,7 +101,6 @@ describe("Great War phase hook integration", () => {
     expect(G.turnIndex).toBe(0);
     expect(G.flags.gwBonusImpulse).toBe(false);
 
-    // Re-entering the maneuver hook must not move the cursor or spend budget.
     const budget = G.powers.GE.gwBudget;
     onBegin("gwManeuver")(G, ctx);
     expect(G.activePower).toBe("GE");
@@ -112,10 +109,9 @@ describe("Great War phase hook integration", () => {
   });
 
   test("endGwPlanningMove is already satisfied once the maneuver has started", () => {
-    // The GW scenarios that print "start this scenario with the Maneuver Step"
-    // open on planning so the cards and budgets are dealt; every bot client can
-    // send the move in the same tick.  The duplicates used to be refused with
-    // eight invalid-move errors in the console on every solo GW match.
+    // GW scenarios that print "start this scenario with the Maneuver Step" open
+    // on planning so cards/budgets are dealt and every bot client can send the
+    // move in the same tick; duplicates used to log eight invalid-move errors.
     const G = baseGw();
     G.phase = "gwManeuver";
     G.activePower = "GE";
@@ -236,11 +232,9 @@ describe("Great War move integration", () => {
     expect(G.gw!.turn).toBe(turnBefore + 1);
     expect(G.phase).toBe("gwPlanning");
     expect(phaseCalls).toContain("gwPlanning");
-    // The next planning step has already recalculated budgets / dealt cards.
     expect(G.powers.GE.gwBudget).toBeGreaterThanOrEqual(2);
     expect(G.powers.GE.gwCard).toBeTruthy();
 
-    // A second winter hook call is a no-op (the turn must not advance twice).
     const turnAfter = G.gw!.turn;
     onBegin("gwWinter")(G, fr);
     expect(G.gw!.turn).toBe(turnAfter);
@@ -292,13 +286,11 @@ describe("Great War move integration", () => {
     const ctx = makeCtx("0");
 
     expect(landBattle(G, ctx, "berlin", "saxony")).toBeUndefined();
-    // Exactly one charge: the old path charged in requireCp *and* the helper.
     expect(G.powers.GE.gwBudget).toBe(2);
     expect(G.cpRemaining).toBe(0);
     expect(G.battle).not.toBeNull();
     expect(G.pending).not.toBeNull();
 
-    // A second attack is blocked by the battle in progress and spends nothing.
     expect(landBattle(G, ctx, "berlin", "saxony")).toBe(INVALID_MOVE);
     expect(G.powers.GE.gwBudget).toBe(2);
   });
@@ -341,7 +333,6 @@ describe("Great War move integration", () => {
     expect(faceupCombatCards(G).FR).toBe("IE-GW-04");
     expect(String(G.flags.gwFaceupCombat)).not.toContain("GE:");
 
-    // Faceup combat cards are public in playerView.
     const view = ImperialElegyGameDef.playerView!(G, fr, "2") as ImperialElegyState & {
       faceupCombat?: Partial<Record<Power, string>>;
     };

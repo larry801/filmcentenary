@@ -1,20 +1,11 @@
 /**
- * Invariant vocabulary for the Imperial Elegy test system.
+ * Invariant vocabulary: a *violation* is one observed break of one numbered constraint,
+ * following `docs/imperial-elegy/INVARIANTS.md` (`A` structural, `B` printed-rule state,
+ * `C` transition, `D` protocol, `E` terminal).
  *
- * A *violation* is one observed break of one numbered constraint.  Numbering
- * follows `docs/imperial-elegy/INVARIANTS.md`: `A` structural, `B` printed-rule
- * state, `C` transition (before/after), `D` protocol, `E` terminal.
- *
- * Two axes decide when a violation is worth paying for:
- *
- * - `level` — `cheap` runs after every dispatched action (~0.2 ms); `full` runs
- *   at phase boundaries and on a step cadence because it recomputes board
- *   derivations (~2-5 ms).
- * - `severity` — `error` means the state is impossible under the printed rules
- *   and the strict gate fails on it.  `warn` means the printed rules permit the
- *   state transiently (5.5.3 lets a retreating stack overstack until its owner's
- *   next impulse) or the check is known to be incomplete; warns are reported
- *   but never gate.
+ * `level` `cheap` runs after every action, `full` at phase boundaries. `severity` `error`
+ * fails the strict gate; `warn` is a state the rules permit transiently (5.5.3) or an
+ * incomplete check, reported but never gating.
  */
 import type {ImperialElegyState} from "../../types";
 
@@ -30,7 +21,7 @@ export interface Violation {
   severity: Severity;
   /** Where in `G` the break is visible, e.g. `powers.GE.hand[2]`. */
   path: string;
-  /** The offending value (JSON-serializable). */
+  /** The offending value. */
   observed: unknown;
   /** What the printed constraint requires. */
   expected: string;
@@ -40,26 +31,14 @@ export interface Violation {
 
 export interface CheckContext {
   level: CheckLevel;
-  /**
-   * The state before the action that produced `G`.  The `C` (transition) group
-   * compares the two; every `C` check is a no-op when this is absent (a direct
-   * `checkAll(G)`, a card sweep or a fresh-state eval has no previous state).
-   */
+  /** The state before the action; the `C` checks compare the two and no-op without it. */
   before?: ImperialElegyState;
   /**
-   * True when the action that produced `G` was refused by the reducer: either
-   * it returned a transient error (an `INVALID_MOVE`) or it produced an
-   * unchanged state.  A refused action must leave the state byte-identical, so
-   * `C01` is the only check that reads this.  Absent means "not known to be
-   * refused", never "accepted".
+   * The action was refused, so the state must be byte-identical; only `C01` reads it.
+   * Absent means "not known to be refused", never "accepted".
    */
   refused?: boolean;
-  /**
-   * True when `G` is the state after a phase change.  Whole-state work (A16's
-   * JSON round trip serializes the full state) is only worth its cost there: on
-   * a mid-phase cadence step the structural scan covers the same failure modes
-   * for a fraction of the time.
-   */
+  /** `G` follows a phase change, where whole-state work (A16's JSON round trip) is worth it. */
   phaseBoundary: boolean;
 }
 

@@ -21,30 +21,24 @@ import {
 import {auFormedForScenario, seatPowerName} from "./seatNames";
 
 /**
- * The solo entrance: a page of its own where the player picks the one great
- * power they command.
- *
- * A solo match has its own page (`/localIE/solo/play`) and its own client: it
- * does not reuse the six-board hotseat shell.  This setup page only collects
- * the power the player commands (plus the printed scenario), writes the solo
- * setup and hands over to that page.  The five remaining powers are always the
- * bots, and the match page never exposes their boards or a seat switcher.
+ * The solo entrance, a page of its own where the player picks the one great
+ * power they command.  A solo match has its own page (`/localIE/solo/play`) and
+ * client; this page only collects the power and scenario, saves the setup and
+ * hands over.  The five remaining powers are always bots.
  */
 const LocalImperialElegySolo = () => {
   i18n.use();
   const t = ieT();
   const locale = i18n.getLocaleName() === "en" ? "en" : "zh_CN";
   const navigate = useNavigate();
-  // The power is a single choice: keep the last one the player took, and fall
-  // back to the first printed seat (GE) so the radio group always has one.
+  // Single choice: keep the last power played, else the first printed seat (GE).
   const [power, setPower] = React.useState<Power>(() => loadSoloPower() ?? POWERS[0]);
   const [scenario, setScenario] = React.useState<ScenarioId>(loadScenario);
   const [noGw, setNoGw] = React.useState<boolean>(loadNoGw);
   // 34.1: one difficulty level for every bot seat.
   const [difficulty, setDifficulty] = React.useState<BotDifficulty>(loadBotDifficulty);
 
-  // Language switches must re-render: the i18n object is mutable state that
-  // React cannot observe.
+  // i18n is mutable state React cannot observe; a tick forces the re-render.
   const [, setLocaleTick] = React.useState(0);
   React.useEffect(() => i18n.listen(() => setLocaleTick((n) => n + 1)), []);
 
@@ -159,8 +153,7 @@ const LocalImperialElegySolo = () => {
             className="ie-btn primary ie-local-start"
             data-testid="ie-solo-start"
             onClick={() => {
-              // Persist the single choice and hand over to the dedicated solo
-              // match page, which deals a fresh match on the picked seat.
+              // Persist the choice, then the solo match page deals a fresh match.
               saveSoloSetup(power, scenario, noGw, difficulty);
               navigate(soloMatchPath());
             }}

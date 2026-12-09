@@ -1,18 +1,9 @@
 /**
  * 8.0 — placing a major-power influence marker.
  *
- * The panel used to be two dropdowns (target power, track) plus a "place"
- * button: three interactions for a 1 CP action.  The matrix below is now the
- * control itself — every track value is a button, so one click on "GE · TE 3"
- * places a marker on Germany's TE track.  Nothing is preselected and no state
- * survives between placements, which also removes the stale-target mistake of
- * the old form (pick a power, forget which one is still selected).
- *
- * A marker play is a one-click action with no online undo (the local shells
- * undo only the seat's own last action, and a placement may already have been
- * followed by another seat's), so each track button still arms before it fires
- * unless the `confirmActions` preference is off.  Spectators and non-active
- * seats see the same matrix as plain text.
+ * The matrix is the control: one click on "GE · TE 3" places a marker, with no
+ * preselected state and so no stale target. Buttons arm before firing unless
+ * the `confirmActions` preference is off; spectators see plain text.
  */
 import React from "react";
 import {ImperialElegyState, Power} from "../types";
@@ -38,9 +29,8 @@ export interface MpitPanelProps {
   /** The live `confirmActions` preference; omitted means "read the stored one". */
   confirmActions?: boolean;
   /**
-   * Why the matrix is read-only, when the phase rather than the seat blocks it.
-   * 8.0's placement is a 12.1 peacetime action, so 15.2 and 27.5 do not offer
-   * it — a Great War impulse is active without being an action phase.
+   * Why the matrix is read-only when the phase blocks it: 8.0's placement is a
+   * 12.1 peacetime action, not offered by 15.2/27.5 Great War impulses.
    */
   lockedReason?: string;
 }

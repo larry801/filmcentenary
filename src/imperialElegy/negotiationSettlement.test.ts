@@ -1,19 +1,9 @@
 /**
- * Rule 11.1 — settlement at the end of the diplomacy phase.
- *
- *   "Players can give other players a number of cards in the diplomacy phase.
- *    This must be a formal agreement between both players and it is done at the
- *    end of the diplomacy phase.  Players cannot give other players specific
- *    cards, all card draws must be random and home cards can never be drawn from
- *    a player's hand.  Once all negotiations have been concluded players
- *    announce the card draws they will be giving and/or receiving in turn order.
- *    An announced card draw must be confirmed by the other player in order for
- *    it to take place.  The random card draw is done in full view of all
- *    players."
- *
- * The suite drives the real diplomacy close (`chooseHomeCard` for every seat,
- * which is what actually enters the action phase) so the draw happens exactly
- * where the printed rule puts it.
+ * Rule 11.1 — settlement at the end of the diplomacy phase: deals are formal,
+ * announced in turn order and confirmed by the other player, card draws are
+ * random and public, specific cards cannot be asked for, and home cards never
+ * leave a hand. Drives the real close (`chooseHomeCard` per seat) so the draw
+ * happens where the printed rule puts it.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -49,9 +39,8 @@ const makeCtx = (faces: number[] = [], power: Power = "GE"): Ctx => {
 const HAND = ["IE-A018", "IE-A019", "IE-A020"];
 
 /**
- * The dealable hand.  Choosing a home card adds it to the hand (11.2: "A
- * player's home card is always taken in addition to the cards they received in
- * the Prep phase"), and home cards never take part in a draw.
+ * The dealable hand: choosing a home card adds it (11.2), and home cards never
+ * take part in a draw.
  */
 const dealable = (G: ImperialElegyState, power: Power): string[] =>
   G.powers[power].hand.filter((id) => cardById(id).kind !== "home");
@@ -97,8 +86,7 @@ describe("11.1 the draw is random", () => {
 
   test("home cards are never drawn", () => {
     const G = diplomacy();
-    // Leave only home cards plus one action card: a naive draw would pick a
-    // home card at index 0.
+    // Only home cards plus one action card: a naive draw would pick index 0's home card.
     const home = G.powers.GE.homeCards[0];
     G.powers.GE.hand = [home, HAND[2]];
     expect(proposeDeal(G, makeCtx(), "FR", 1, 0)).toBeUndefined();
@@ -188,8 +176,7 @@ describe("11.1 the settlement point", () => {
     expect(respondDeal(G, makeCtx([], "FR"), dealsOf(G).offers[0].id, true)).toBeUndefined();
     closeDiplomacy(G, [2]);
     const handAfter = [...G.powers.FR.hand];
-    // Re-entering the action phase (a resumed save, a second close) must never
-    // draw the same cards twice.
+    // Re-entering the action phase must never draw the same cards twice.
     expect(settleDeals(G, makeCtx([2]))).toEqual([]);
     expect(G.powers.FR.hand).toEqual(handAfter);
     expect(dealsOf(G).history).toHaveLength(1);
@@ -200,8 +187,7 @@ describe("11.1 the settlement point", () => {
 describe("11.1 announcements", () => {
   test("deals settle in printed seat order", () => {
     const G = diplomacy();
-    // UK opens first (seat 1) and GE second (seat 0); 11.1 announces in turn
-    // order, so Germany's deal settles before the UK's.
+    // UK opens first (seat 1), GE second (seat 0); 11.1 announces in turn order.
     expect(proposeDeal(G, makeCtx([], "UK"), "OT", 1, 0)).toBeUndefined();
     expect(proposeDeal(G, makeCtx([], "GE"), "RU", 1, 0)).toBeUndefined();
     expect(respondDeal(G, makeCtx([], "OT"), dealsOf(G).offers[0].id, true)).toBeUndefined();
@@ -242,8 +228,7 @@ describe("the action phase is still entered", () => {
     expect(proposeDeal(G, makeCtx(), "FR", 1, 0)).toBeUndefined();
     expect(respondDeal(G, makeCtx([], "FR"), dealsOf(G).offers[0].id, true)).toBeUndefined();
     closeDiplomacy(G, [2]);
-    // 33.4 Metternich's Legacy resolves at the end of diplomacy, before the
-    // action phase opens; answer AU's choice and then the phase advances.
+    // 33.4 Metternich's Legacy resolves at the end of diplomacy; answer AU's choice.
     while (G.pending?.kind === "metternich") {
       expect(resolvePending(G, makeCtx([2], "AU"), G.pending.options[0].id)).toBeUndefined();
     }

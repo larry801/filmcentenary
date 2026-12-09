@@ -1,9 +1,8 @@
 /**
- * The printed Crisis Table (rulebook 23.0–23.5, playbook "CRISIS TABLE").
- *
- * The grid below is transcribed from the playbook back page; the test asserts
- * the engine's data matches it row by row and that one die result resolves to
- * the structured outcome the live layer consumes.  No game state is needed.
+ * The printed Crisis Table (rulebook 23.0–23.5, playbook "CRISIS TABLE"),
+ * transcribed from the playbook back page: the engine's data must match it row
+ * by row, and one die result must resolve to the structured outcome the live
+ * layer consumes.  No game state is needed.
  */
 import {
   BALKAN_MINORS,
@@ -36,9 +35,7 @@ const ROW_IDS: CrisisRowId[] = [
 
 type Printed = readonly [CrisisResultKind, string];
 
-/**
- * The printed grid, results 1..6.  Labels are exactly the words on the table.
- */
+/** The printed grid, results 1..6; labels are exactly the words on the table. */
 const GRID: Record<Exclude<CrisisRowId, "fallback">, Printed[]> = {
   assassination: [
     ["minorityNationality", "Minority Nationality"],
@@ -176,8 +173,8 @@ describe("footnote * — International Conference", () => {
   });
 
   test("any total above 6 is an International Conference", () => {
-    // The fallback row's 4 is narrative; +3 DRM makes it 7 and therefore a
-    // conference ("Treat any results >6 as an International Conference*").
+    // The fallback row's 4 is narrative; +3 DRM makes it 7 ("Treat any results
+    // >6 as an International Conference*").
     expect(resolveCrisisRoll({rowId: "fallback", roll: 4}).kind).toBe("outbreak");
     expect(resolveCrisisRoll({rowId: "fallback", roll: 4, drm: 3})).toMatchObject({
       kind: "conference",

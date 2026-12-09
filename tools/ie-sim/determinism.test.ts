@@ -1,19 +1,11 @@
 /**
- * D group — protocol: determinism.
+ * D group — protocol: determinism. A seeded match must be a function of its seed
+ * and its decisions, or every census and baseline entry is a coin flip. This runs
+ * the same seed twice through the real reducer and compares
+ * `testing/hash.ts#hashState` digests at fixed steps, with a second seed as a
+ * negative control.
  *
- * The engine's whole self-play gate rests on one property: a seeded match is
- * a function of its seed and its decisions.  If it is not, every census,
- * every baseline entry and every reproduced bug is a coin flip, and a saved
- * online match can diverge from the one the server played.
- *
- * `testing/hash.ts#hashState` already produces a stable, key-sorted FNV-1a
- * digest of a state (it was written for the undo tests); nothing has used it
- * to compare two runs.  This suite runs the same seed twice through the real
- * reducer and compares the hashes at fixed step intervals, then runs a second
- * seed as a negative control so the comparison is known to be sensitive.
- *
- * Lives under `tools/` because a full campaign is ~30-60 s per run; run it
- * explicitly like the rest of the harness.
+ * Under `tools/` (a full campaign is ~30-60 s per run).
  */
 import {hashState} from "../../src/imperialElegy/testing/hash";
 import type {ImperialElegyState} from "../../src/imperialElegy/types";
@@ -54,8 +46,7 @@ describe("D — a seeded match is a function of its seed", () => {
     const second = sample(opts);
     expect(second.steps).toBe(first.steps);
     expect(second.finished).toBe(first.finished);
-    // Compare the positions first: a divergence reads better as
-    // "step 380: turn 2 / action -> turn 3 / end" than as two hex digests.
+    // Compare positions first: a divergence reads better than two hex digests.
     expect(second.samples.map((entry) => [entry.step, entry.position]))
       .toEqual(first.samples.map((entry) => [entry.step, entry.position]));
     expect(second.samples.map((entry) => entry.hash))

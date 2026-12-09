@@ -1,12 +1,9 @@
 /**
- * Round-8: Great War maneuver board controls.
- *
- * `ALL_MOVES` already registered gwMarch/gwRail/gwDeploy/gwTransferBudget/
- * gwRevealCombat, but the board only exposed draft/pass/end, so a GW turn could
- * not be played from the UI.  These tests render the real component with a
- * stateful `useState` shim and an interactive map stub (Jest runs in a Node
- * environment), then drive the same clicks a player would: pick the origin
- * space, pick a unit, pick the destination, and press the GW action button.
+ * Round-8: Great War maneuver board controls.  `ALL_MOVES` registered
+ * gwMarch/gwRail/gwDeploy/gwTransferBudget/gwRevealCombat, but the board only
+ * exposed draft/pass/end, so a GW turn could not be played from the UI.  These
+ * tests render the real component with a stateful `useState` shim and an
+ * interactive map stub, then drive the clicks a player would.
  */
 const mockStateStore: unknown[] = [];
 const mockHookIndex = {value: 0};
@@ -27,8 +24,7 @@ jest.mock("react", () => {
       },
     ];
   };
-  // The interaction state machine is a real reducer; keep it stateful so the
-  // suite's mapSelect / unit-click / mapSelect sequence behaves like a board.
+  // Keep the interaction reducer stateful so mapSelect / unit-click / mapSelect behaves like a board.
   const useReducer = (reducer: (state: unknown, action: unknown) => unknown, initial: unknown) => {
     const index = mockHookIndex.value++;
     if (!(index in mockStateStore)) {
@@ -60,8 +56,7 @@ jest.mock("./theme", () => {
 
 jest.mock("./map", () => {
   const React = require("react");
-  // The board renders IEMap as a child component, so the element tree only
-  // carries its onSelect prop; `mapSelect` below drives that callback directly.
+  // The board renders IEMap as a child, so only its onSelect prop is visible; `mapSelect` drives it.
   return {IEMap: () => React.createElement("svg", {"data-testid": "ie-map"})};
 });
 
@@ -172,7 +167,6 @@ const click = (tree: React.ReactElement, testId: string): void => {
   element.props.onClick?.({currentTarget: element, target: element});
 };
 
-/** Drive the map's onSelect callback, as a click on that space would. */
 const mapSelect = (tree: React.ReactElement, space: string): void => {
   let onSelect: ((id: string) => void) | undefined;
   walk(tree, (element) => {
@@ -311,7 +305,6 @@ describe("Great War maneuver board controls", () => {
     expect(byTestId(tree, "ie-gw-order-GE")?.props["data-index"]).toBe(0);
     expect(byTestId(tree, "ie-gw-order-AU")?.props["data-index"]).toBe(1);
 
-    // A second submission is impossible once the engine records one.
     click(tree, "ie-gw-order-down-GE");
     const reordered = render(G, "GE", moves);
     expect(byTestId(reordered, "ie-gw-order-AU")?.props["data-index"]).toBe(0);
@@ -358,9 +351,9 @@ describe("Great War maneuver board controls", () => {
 
 /**
  * 27.1–27.3: the impulse's exit is one button, and when it is grey the panel must
- * say why.  Reported case: France played its 1-CP GW card, deployed reserves with
- * the bonus, and every control went grey — the card's action is not a substitute
- * for the ordinary budget action, so the pass is refused until one is spent.
+ * say why.  Reported: France played its 1-CP GW card and deployed reserves with
+ * the bonus, then every control went grey — a card action is not a substitute for
+ * the budget action, so the pass is refused until one is spent.
  */
 describe("Great War impulse exit states", () => {
   const fr = (impulse: Record<string, unknown>): ImperialElegyState => {
@@ -394,11 +387,9 @@ describe("Great War impulse exit states", () => {
 });
 
 /**
- * 27.1: the maneuver's exit belongs in the pinned dock, not only in the War
- * tab.  A player who reads the dock (every campaign phase ends there) used to
- * see no way to finish a Great War impulse at all: the button existed only
- * inside the War panel, and the dock's one-line summary never said what the
- * impulse still owed.
+ * 27.1: the maneuver's exit belongs in the pinned dock, not only the War tab;
+ * the button existed only in the War panel, so a player reading the dock saw no
+ * way to finish a GW impulse, and its summary never said what the impulse owed.
  */
 describe("Great War exit in the pinned dock", () => {
   const maneuver = (impulse: Record<string, unknown>): ImperialElegyState => {

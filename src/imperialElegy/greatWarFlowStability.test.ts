@@ -1,9 +1,9 @@
 /**
  * 29.2.1 Colonial War Stability — the printed effects are UK-only and RU-only:
- * the UK loses 1 stability for each colonial-war roll its alliance loses, and
- * RU loses 1 when at least two of Central Asia, Qajar Persia and Manchuria are
- * enemy controlled.  Both go through `changeStability(..., {cause: "war"})`,
- * unlike a 30.0 key loss (which Scorched Earth may absorb).
+ * the UK loses 1 stability for each colonial-war roll its alliance loses, RU
+ * loses 1 when at least two of Central Asia, Qajar Persia and Manchuria are enemy
+ * controlled. Both use `changeStability(..., {cause: "war"})`, unlike a 30.0 key
+ * loss (which Scorched Earth may absorb).
  */
 import {Ctx} from "boardgame.io";
 import {GreatWarState, ImperialElegyState, Power} from "./types";

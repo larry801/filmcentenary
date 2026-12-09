@@ -1,19 +1,7 @@
 /**
- * The dock's "what now" lines.
- *
- * The board already printed one summary sentence per step (`dockSummary`), but
- * that sentence names the *rule* — "spend a war-budget CP on an action", "play
- * Exhaustion before passing".  A player who only reads the board still has to
- * guess which control performs it, which is what stalled the solo Historical
- * Great War: the Exhaustion prompt named a card that lives in the hand tray,
- * and the "must act" prompt did not say that an action starts with a space
- * click on the map.
- *
- * Each hint therefore names the **control path** in the order the player walks
- * it — map space, then Orders page, then button — and carries the live number
- * that makes the step checkable (budget, balance, remaining card count).  The
- * list is short by design: the summary above it still carries the rule, and the
- * Order panel carries the rows.
+ * The dock's "what now" lines. `dockSummary` names the rule; each hint names
+ * the control path in the order the player walks it (map space, Orders page,
+ * button) and carries the live number that makes the step checkable.
  *
  * Pure and state-in only, so the hints can be tested against hand-built states
  * exactly like the engine's own allowance helpers.
@@ -40,11 +28,10 @@ export interface ActionHint {
 /**
  * 27.1–27.6, 12.0 and the diplomacy/end steps: the concrete next click.
  *
- * Returns the owed step first and its follow-on second, and never repeats the
- * dock summary, which already names the governing rule.  The campaign action
- * phase may add one opportunity line after them (a flashpoint one key short of
- * domination, or one point of projection from a tie) — an opportunity, not an
- * owed step, so it never displaces the two lines above it.
+ * Returns the owed step first and its follow-on second, never repeating the
+ * dock summary's rule. The campaign action phase may add one opportunity line
+ * (a flashpoint one short of domination, or one point of projection from a tie)
+ * after them, since an opportunity never displaces an owed step.
  */
 export const actionHints = (
   G: ImperialElegyState,
@@ -91,8 +78,8 @@ export const actionHints = (
       return out;
     }
     if (problem === "bonusPending") {
-      // 27.2: name the card that funds the bonus — "a card" alone left the
-      // reader unsure whether the play had registered at all.
+      // 27.2: name the card that funds the bonus — "a card" alone reads as if
+      // the play did not register.
       const played = currentGwImpulse(G, viewer).cardId;
       const card = played === undefined ? undefined : CARD_BY_ID[played];
       const title = card === undefined ? null : cardDisplayName(card, locale);
@@ -156,10 +143,9 @@ export const actionHints = (
   }
 
   if (G.phase === "diplomacy") {
-    // 9.1 / 11.2: two separate steps, and the seat owes a different click in
-    // each.  A single "negotiate, then finish" line kept telling the table to
-    // press a button that had already gone once every seat had ended its
-    // negotiation, while the step actually owed was the home card.
+    // 9.1 / 11.2: two separate steps, each owing a different click — a single
+    // "negotiate, then finish" line kept pointing at a button already gone
+    // while the home card was the step actually owed.
     if (!negotiationDoneFor(G, viewer)) {
       push("diplomacy",
         "Negotiate on the Deals page, then press “Finish negotiating”; the home-card choice opens once every seat has.",

@@ -1,10 +1,7 @@
 /**
- * A16 Liberal Reforms.
- *
- * "All players eliminate 2 reserve army steps … The CP from this card cannot be
- * used to build new armies."  The own-power build gate existed, but the
- * minor-ally build path did not read it, so the event's CP could still raise a
- * Bavarian or Serbian army.
+ * A16 Liberal Reforms: "All players eliminate 2 reserve army steps … The CP from
+ * this card cannot be used to build new armies" — including a minor ally's new
+ * army, which the own-power gate alone did not stop.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";

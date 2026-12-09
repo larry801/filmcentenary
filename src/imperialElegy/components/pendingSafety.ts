@@ -1,14 +1,11 @@
 /**
- * Which pending decisions destroy something, and what to warn about.
+ * Which pending decisions destroy something, and what to warn about: the turn
+ * panel confirms only options the rules make one-way (units, cards, a
+ * character, stability, a war aim), while a harmless "pick a space" stays a
+ * single click.
  *
- * The rules ask the deciding seat to give something up — units, cards, a
- * character, stability, a war aim — and several of those options are one-way.
- * The turn panel renders a confirmation on exactly those, while a harmless
- * "pick a space" stays a single click.
- *
- * Pure: given the pending decision's kind and option, it says whether the
- * option needs a second click and what the warning should read.  The UI reads
- * it; the tests pin it.
+ * Pure: given the decision's kind and option it says whether a second click is
+ * needed and what the warning reads. The UI reads it; the tests pin it.
  */
 import type {PendingOption} from "../types";
 
@@ -18,14 +15,13 @@ export interface PendingKindLike {
 }
 
 /**
- * Decision kinds whose *every* option is irreversible: committing to a side,
- * discarding a card, giving a unit up, choosing a treaty.  The player aid's
- * flow treats these as "say it twice".
+ * Decision kinds whose *every* option is irreversible, so the player aid's
+ * flow treats them as "say it twice".
  */
 const DESTRUCTIVE_KINDS: readonly string[] = [
   "discardForStability",
-  // `combatElite` deliberately stays out: it always offers a no-op "decline",
-  // so a second confirmation would only add a click to a reversible answer.
+  // `combatElite` stays out: it always offers a no-op "decline", so a second
+  // confirmation would only add a click to a reversible answer.
   "combatDiscard",
   "combatLosses",
   "hydraulicRecoil",
@@ -53,10 +49,9 @@ const DESTRUCTIVE_KINDS: readonly string[] = [
 ];
 
 /**
- * Words in an option's label that mark it as one-way even in a mixed list.
- * The Chinese patterns mirror the English verbs above them, so a control that
- * arms in one locale arms in the other (labels are often localized into a
- * single language, e.g. a Chinese-only "拒绝").
+ * Words in an option's label that mark it one-way even in a mixed list. The
+ * Chinese patterns mirror the English verbs so a control that arms in one
+ * locale arms in the other.
  */
 const DESTRUCTIVE_WORDS: readonly RegExp[] = [
   /\bdiscard\b/i, /\bsurrender\b/i, /\bsacrifice\b/i, /\bremove\b/i, /\bdestroy\b/i,

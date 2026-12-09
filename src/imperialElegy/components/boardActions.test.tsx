@@ -1,12 +1,8 @@
 /**
  * Board controls for the round-1 engine moves that had no buttons:
  * 33.4 auAction, 33.3 rebuildZouave, 33.5 tsrrRailMove, 33.6 useJihad.
- *
- * Jest runs in a Node environment with no jsdom, so the existing board tests
- * inspect static markup.  To exercise the handlers as well, this suite renders
- * the component with the two React hooks it uses stubbed, walks the returned
- * element tree, and invokes the button's `onClick` against a mocked `moves`
- * object (exactly the boardgame.io move bag the real client passes in).
+ * Jest has no jsdom, so this suite stubs the two hooks, walks the returned
+ * element tree and invokes `onClick` against a mocked `moves` bag.
  */
 jest.mock("react", () => {
   const actual = jest.requireActual("react");
@@ -14,10 +10,8 @@ jest.mock("react", () => {
     typeof initial === "function" ? (initial as () => unknown)() : initial,
     () => undefined,
   ];
-  // The board's map selection is now one interaction reducer. These suites
-  // render the component function directly, so the reducer is stubbed: its
-  // initial idle state is replaced by Berlin, which is what the old first
-  // useState(null) stub selected for the SpacePanel assertions.
+  // The board's map selection is one interaction reducer; stub its idle state to
+  // Berlin, which is what the old useState(null) stub selected for SpacePanel.
   const useReducer = (reducer: (state: unknown, action: unknown) => unknown, initial: unknown) => {
     const state = initial && typeof initial === "object" && (initial as {kind?: string}).kind === "idle"
       ? {kind: "space", space: "berlin"}

@@ -1,11 +1,9 @@
 /**
- * 27.5.2's draft eligibility, as the board and the move both read it.
- *
- * Reported while playing the solo Historical Great War: the Orders panel
- * offered "Draft · 1 CP" on a home key that was already at its stacking limit
- * and for a power whose army-counter pool was empty, and the engine then
- * refused the click with no reason on screen.  The move now calls
- * `gwDraftProblem`, and the action row asks it before it enables itself.
+ * 27.5.2's draft eligibility, as the board and the move both read it.  Reported
+ * in the solo Historical Great War: the Orders panel offered "Draft · 1 CP" on a
+ * home key at its stacking limit or with an empty army-counter pool, and the
+ * engine then refused silently.  The move now calls `gwDraftProblem`, and the
+ * action row asks it before enabling itself.
  */
 import {Ctx} from "boardgame.io";
 import {Power} from "./types";
@@ -35,8 +33,8 @@ const game = (power: Power = "GE"): ImperialElegyState => {
 describe("gwDraftProblem (27.5.2)", () => {
   test("a controlled home key with room, manpower and counters is legal", () => {
     const G = game("UK");
-    // The UK has ten standing army counters and only three on the map at the
-    // campaign setup, so a draft in its empty capital is legal.
+    // The UK has ten standing army counters and three on the map at setup, so a
+    // draft in its empty capital is legal.
     expect(counterRemaining(G, "UK", "army")).toBeGreaterThanOrEqual(2);
     expect(G.powers.UK.manpower).toBeGreaterThanOrEqual(1);
     expect(gwDraftProblem(G, "UK", "london")).toBeNull();
@@ -72,8 +70,8 @@ describe("gwDraftProblem (27.5.2)", () => {
 
   test("an exhausted army-counter pool is its own refusal (4.2)", () => {
     const G = game("GE");
-    // GE's chart row is five standing army counters.  Use every leftover one
-    // off the map so the home key has room but no counter can be drafted.
+    // GE's chart row is five standing army counters; use every leftover one off
+    // the map so the key has room but no counter can be drafted.
     for (let remaining = counterRemaining(G, "GE", "army"); remaining > 0; remaining -= 1) {
       placeUnit(G, "GE", "army", null, 2);
     }

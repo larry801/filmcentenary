@@ -1,15 +1,10 @@
 /**
- * Typed coverage registry for the national-characteristic bullets printed on
- * the six power displays (33.1–33.6).
- *
- * The printed text lives in `constant/powers.ts`; this module is the audit
- * layer that says, for every bullet, whether the live engine honours it and
- * where.  An entry marked `display-only` must carry the reason it is not live;
- * a `live` entry may still list printed sub-clauses that remain approximations
- * in `gaps` (the registry never claims more than the code does).
- *
- * `characteristicsCoverage.test.ts` pins both directions: every printed bullet
- * has exactly one entry, and every entry points at a real bullet.
+ * Typed coverage registry for the national-characteristic bullets printed on the
+ * six power displays (33.1–33.6).  The printed text lives in `constant/powers.ts`;
+ * this layer says, per bullet, whether the live engine honours it and where.  A
+ * `display-only` entry must give its reason; a `live` entry may list remaining
+ * approximations in `gaps`.  `characteristicsCoverage.test.ts` pins both
+ * directions: one entry per bullet and one bullet per entry.
  */
 
 import {POWERS, Power} from "../types";

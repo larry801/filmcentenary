@@ -1,12 +1,8 @@
 /**
- * Rule 16.2.1 — "During an Italian war of unification or during a war of
- * liberation this option [territorial cession] must be selected by a victorious
- * attacker."
- *
- * The interactive chooser cannot offer "Finish treaties" before cession is
- * taken, and the explicit `settleLimitedWar` path rejects a settlement that
- * omits it.  German unification is not an Italian unification war and keeps the
- * ordinary optional treaty list.
+ * 16.2.1: during an Italian unification war or a war of liberation a victorious
+ * attacker must select territorial cession. The chooser offers no early finish
+ * and `settleLimitedWar` rejects a cession-less settlement; German unification
+ * keeps the ordinary optional list.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, WarState} from "./types";
@@ -80,8 +76,7 @@ describe("16.2.1 mandatory territorial cession", () => {
 
     expect(resolvePending(G, ctx, "territorialCession")).toBeUndefined();
     expect(G.spaces.berlin.control).toBe("GE");
-    // A major victory awards a second pick; once cession is applied the
-    // ordinary "done" option is back.
+    // A major victory awards a second pick; once cession is applied "done" is back.
     if (G.pending?.kind === "treatyOption") {
       expect(G.pending.options.map((entry) => entry.id)).toContain("done");
       expect(resolvePending(G, ctx, "done")).toBeUndefined();
@@ -101,7 +96,6 @@ describe("16.2.1 mandatory territorial cession", () => {
     expect(settlement.ok).toBe(false);
     expect(settlement.issues).toContain("mandatory-cession-missing");
     expect(settlement.demobilization).toBeNull();
-    // Nothing was applied: the war is still live and Berlin is still AU's.
     expect(G.war).toBe(war);
     expect(G.spaces.berlin.control).toBe("AU");
   });

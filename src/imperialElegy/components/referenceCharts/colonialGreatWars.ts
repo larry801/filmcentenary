@@ -1,7 +1,4 @@
-/**
- * Chart 6 — the Great War panels: national will, the GW sequence of play, the
- * stability tables, the colonial war and the trenches.
- */
+/** Chart 6 — the Great War panels: national will, the GW sequence of play, the stability tables, the colonial war and the trenches. */
 import {bullets, prose, same, t, table, type ChartText} from "./types";
 
 export const COLONIAL_GREAT_WARS: ChartText = {

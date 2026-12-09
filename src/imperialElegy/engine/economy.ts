@@ -1,23 +1,10 @@
 /**
- * Imperial Elegy — pure turn / decade / card-economy helpers.
- *
- * Everything in this module is pure: no helper mutates `G` or any card data.
- * The helpers own the five economy concerns and are wired into the live game:
- *
- *  - `decadeForTurn`/`beginTurnDecade` supply the turn -> decade mapping and the
- *    "not already in play" filter used by `game.ts#prepBegin` and
- *    `moves.ts#resolveEnd`, both of which advance `G.decade` (rules 10.1 / 10.2);
- *  - `cpChainResolution` backs the live `cpChain`/`useCpChain` path, which banks
- *    up to two cards, caps one action at 4 CP and discards the chain when the
- *    action phase ends (rule 12.14);
- *  - `industryTarget`/`industryRollNeeded`/`autoIndustrySuccess` drive the
- *    end-phase industrialization roll in `moves.ts#resolveEnd` (12.13 / 20.6);
- *  - `reserveAllowance`/`reserveRemaining` drive end-phase reserve growth
- *    (rule 7.3 plus national characteristics);
- *  - `endPhaseOrder` lists the printed twelve-step sequence for reference.
- *
- * The helpers are intentionally side-effect free so they can be called from
- * moves, the board UI, tests, and future bots with identical results.
+ * Imperial Elegy — pure turn / decade / card-economy helpers, wired into the live
+ * game: `decadeForTurn`/`beginTurnDecade` (10.1/10.2, for
+ * `game.ts#prepBegin` and `moves.ts#resolveEnd`), `cpChainResolution` (12.14),
+ * `industryTarget`/`industryRollNeeded`/`autoIndustrySuccess` (12.13/20.6),
+ * `reserveAllowance`/`reserveRemaining` (7.3 plus national characteristics),
+ * and the printed `endPhaseOrder`.  Nothing here mutates `G` or card data.
  */
 
 import {CardId, ImperialElegyState, Power, POWERS} from "../types";
@@ -31,16 +18,12 @@ import {industrializationModifier} from "./rules";
 // ---------------------------------------------------------------------------
 
 /**
- * Campaign turn -> decade label, one decade per turn, matching the playbook's
- * scenario headers (`IE_playbook.pdf` pp. 3-4): turn 1 = 1850s, turn 2 = 1860s,
- * turn 3 = 1870s, turn 4 = 1880s, turn 5 = 1890s, turn 6 = 1900s, turn 7 =
- * 1910s.
+ * Campaign turn -> decade label, one per turn, matching the playbook's scenario
+ * headers (`IE_playbook.pdf` pp. 3-4): turn 1 = 1850s … turn 7 = 1910s.
  *
- * The campaign label is not the same thing as a card's printed entry band.  No
- * action card is printed for the 1860s or 1910s (`docs/imperial-elegy/
- * CORRECTIONS.md` §5), so `cardsForDecade` selects nothing for turns 2 and 7:
- * those two turns add zero cards, while every printed card still enters the
- * deck exactly once.  Turn 1's 1850s band is dealt during setup.
+ * A card's printed entry band is narrower: nothing is printed for the 1860s or
+ * 1910s (`CORRECTIONS.md` §5), so turns 2 and 7 add zero cards; turn 1's 1850s
+ * band is dealt during setup.
  */
 const CAMPAIGN_TURN_DECADES: readonly Decade[] = [
   "1850s", // turn 1
@@ -53,12 +36,9 @@ const CAMPAIGN_TURN_DECADES: readonly Decade[] = [
 ];
 
 /**
- * Decade shown for a campaign turn (1-7).  Out-of-range turns clamp to the
- * first/last band instead of throwing, so UI and log code can call this with a
- * turn that has already advanced past turn 7.
- *
- * Rule 10.1: "Many cards do not start in the deck. Instead, these cards are
- * marked with the turn/decade they come into play."
+ * Decade shown for a campaign turn (1-7); out-of-range turns clamp rather than
+ * throw, so UI/log code can call it after turn 7.  Rule 10.1: cards marked with
+ * the turn/decade they come into play.
  */
 export const decadeForTurn = (turn: number): Decade => {
   if (!Number.isFinite(turn)) return CAMPAIGN_TURN_DECADES[0];
@@ -72,11 +52,9 @@ export interface TurnDecadeEntry {
   /** The decade `G.decade` should show for this turn. */
   decade: Decade;
   /**
-   * Action cards printed for `decade` that are not yet in play anywhere (deck,
-   * discard, removed pile, a hand, a home-card slot, a CP Chain, or the
-   * industrialization slot).  Empty when the band has already entered, and
-   * always empty for the label-only 1860s/1910s bands because no card is
-   * printed there.
+   * Printed `decade` cards not yet anywhere in play (deck, discard, removed, a
+   * hand, home slot, CP Chain or industry slot); empty for entered and for the
+   * label-only 1860s/1910s bands.
    */
   entering: CardId[];
 }
@@ -98,12 +76,9 @@ const cardsInPlay = (G: ImperialElegyState): Set<CardId> => {
 };
 
 /**
- * The prep-phase view of rules 10.1/10.2: which decade this turn belongs to and
- * which printed cards should be added to the deck before the discard pile is
- * shuffled in.  Pure: `G` is only read.
- *
- * Integration: `game.ts#prepBegin` calls this, assigns `G.decade = decade`, and
- * passes exactly `entering` to `prepareDeck` before reshuffling.
+ * The prep-phase view of 10.1/10.2: this turn's decade and the printed cards to
+ * add before the discard is shuffled in.  `game.ts#prepBegin` assigns
+ * `G.decade = decade` and passes `entering` to `prepareDeck`.
  */
 export const beginTurnDecade = (G: ImperialElegyState, turn: number): TurnDecadeEntry => {
   const normalizedTurn = Number.isFinite(turn) ? Math.max(Math.floor(turn), 1) : 1;
@@ -150,28 +125,11 @@ export interface CpChainResolution {
 }
 
 /**
- * Rule 12.14 — CP Chain (IE_rule.pdf, p. 28):
- *
- *   "Playing a card into CP chain saves the CP on that card for a future
- *    impulse to conduct a single action. When cards are played into CP Chain
- *    they are placed faceup, and that player's CP Chain chit is placed on the
- *    card. Players may spend the CP in their CP Chain when they play a card for
- *    CP on a future impulse. Below is a list of special rules that apply to CP
- *    Chained cards:
- *     • A maximum of 2 cards can be played into a player's CP Chain.
- *     • The spent CP can only be used to conduct a single action which cannot
- *       exceed 4 CP.
- *     • CP chained cards cannot be used to industrialize.
- *     • Mandatory events played into the CP chain still trigger their event,
- *       and the active player controls the event.
- *     • Cards played into CP Chain are always discarded at the end of the
- *       action phase (so don't forget to use them)."
- *
- * Consequently the chain grants CP *within the current action phase only*:
- * `cpSpendable` is the most that one action may draw from it, and at the end of
- * the action phase `discardAtEndOfActionPhase` must be discarded and the chain
- * emptied.  Nothing is returned to hand and no CP carries into the next turn —
- * the rulebook has no next-turn grant.  Pure: `G` is only read.
+ * Rule 12.14 — CP Chain: at most 2 cards; the spent CP funds a single action
+ * capped at 4 CP; chained cards cannot industrialize; mandatory events still
+ * trigger under the active player's control; everything is discarded at the end
+ * of the action phase.  The chain therefore grants CP within the current action
+ * phase only: nothing returns to hand and no CP survives to the next turn.
  */
 export const cpChainResolution = (G: ImperialElegyState, power: Power): CpChainResolution => {
   const cards = [...G.powers[power].cpChain];
@@ -207,36 +165,26 @@ export const cpChainResolution = (G: ImperialElegyState, power: Power): CpChainR
 export type IndustryTarget = 5 | 6;
 
 /**
- * Rule 12.13: "During the end phase each player rolls a die and adds the CP
- * value of the card they played into industrialization. If the total is ≥ 5
- * (≥6 for RU and OT) that player successfully industrializes."
- *
- * RU's national characteristic (Agrarian) and OT's (Europeanization) are what
- * make their printed target 6; the target itself is not a card/flag value.
- * `G` is accepted so the signature matches the other economy helpers and so a
- * future event could modify the target without changing every call site.
+ * Rule 12.13: the die plus the industrialization card's CP must total ≥ 5 (≥6
+ * for RU and OT, whose Agrarian/Europeanization characteristics raise it).
+ * `_G` is accepted to match the other helpers and allow future event changes.
  */
 export const industryTarget = (_G: ImperialElegyState, power: Power): IndustryTarget =>
   power === "RU" || power === "OT" ? 6 : 5;
 
 /**
- * Die face needed for this power to industrialize with a card of `cp` value,
- * after the turn's `industryDrm` (e.g. World's Fair gives other players +2).
- *
- * The return value is not clamped: ≤ 1 means any die roll succeeds, and > 6
- * means only the auto-industrialization chit can succeed.
+ * Die face needed to industrialize with a `cp` card after `industryDrm` (e.g.
+ * World's Fair gives other players +2).  Unclamped: ≤ 1 succeeds on any die,
+ * > 6 needs the auto-industrialization chit.
  */
 export const industryRollNeeded = (G: ImperialElegyState, power: Power, cp: number): number => {
   return industryTarget(G, power) - cp - industrializationModifier(G, power);
 };
 
 /**
- * Rule 12.13: a failed industrialization flips the chit to its auto side, and
- * "they will automatically industrialize during the next end phase if they play
- * a card of any CP value into industrialization."
- *
- * True only when the auto chit is present *and* a card was played into the
- * industrialization slot this turn; without a card there is no roll at all.
+ * Rule 12.13: a failed industrialization flips the chit to auto, succeeding
+ * automatically next end phase with a card of any CP.  True only when the auto
+ * chit is present and a card was played into the slot this turn.
  */
 export const autoIndustrySuccess = (G: ImperialElegyState, power: Power): boolean =>
   G.powers[power].autoIndustry === true && G.powers[power].industryCard !== null;
@@ -254,18 +202,12 @@ const reserveBonusFor = (G: ImperialElegyState, power: Power): number => {
 };
 
 /**
- * Maximum reserve armies allowed in the holding box.
+ * Maximum reserve armies in the holding box.
  *
- * Rule 7.3: "Players can hold reserve armies equal to their industry or
- * manpower, whichever is lower."
- * UK — Professional Army (33.2): the UK can never build reserve armies.
- * RU — Russian Steamroller (33.5): "reserve army limit is the lower of manpower
- * or industry, +1."
- * Extreme Militarism (card 110): "Your reserve armies holding box limit is
- * increased by 1 until the end of the game."
- *
- * The UK stays at 0 even if the bonus flag is somehow set, because the
- * prohibition is absolute.  Pure: `G` is only read.
+ * Rule 7.3: reserves equal to the lower of industry or manpower.  UK —
+ * Professional Army (33.2): never builds reserves.  RU — Russian Steamroller
+ * (33.5): lower of manpower/industry, +1.  Extreme Militarism (card 110):
+ * limit +1 until the end of the game.  The UK stays at 0 even with the flag.
  */
 export const reserveAllowance = (G: ImperialElegyState, power: Power): number => {
   const formula: ReserveFormula = POWER_DEFS[power].reserveFormula;
@@ -277,9 +219,8 @@ export const reserveAllowance = (G: ImperialElegyState, power: Power): number =>
 };
 
 /**
- * Rule 5.1.2 / 7.3: how many more reserve armies the power may add to its box.
- * Never negative, even if the box is over its limit after a manpower/industry
- * drop.
+ * Rule 5.1.2 / 7.3: reserve armies the power may still add; never negative even
+ * when a manpower/industry drop leaves the box over its limit.
  */
 export const reserveRemaining = (G: ImperialElegyState, power: Power): number =>
   Math.max(0, reserveAllowance(G, power) - G.powers[power].reserves.length);
@@ -344,15 +285,7 @@ const END_PHASE_STEPS: readonly EndPhaseStep[] = Object.freeze([
 ]);
 
 /**
- * Rule 20.0 — the twelve end-phase steps in printed order:
- * (1) 20.1 Militarism, (2) 20.2 Degrade forts, (3) 20.3 Non-Player Power Build,
- * (4) 20.4 Naval Units Go to Port, (5) 20.5 Set manpower,
- * (6) 20.6 Industrialization, (7) 20.7 Progress truces,
- * (8) 20.8 Progress Wars of Independence, (9) 20.9 Alliance Resolution,
- * (10) 20.10 Decrease World Tension, (11) 20.11 Draw NGs (turns 1/3/5),
- * (12) 20.12 Advance Turn.
- *
- * The returned list is frozen; `resolveEnd` should walk it rather than rely on
- * its own implicit ordering.
+ * Rule 20.0 — the twelve end-phase steps (20.1 … 20.12) in printed order,
+ * frozen: `resolveEnd` should walk this list rather than rely on its own order.
  */
 export const endPhaseOrder = (): readonly EndPhaseStep[] => END_PHASE_STEPS;

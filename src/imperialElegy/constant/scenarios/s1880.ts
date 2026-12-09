@@ -1,18 +1,14 @@
 import type {ScenarioDef} from "./types";
 
 /**
- * Scenario 3 — 1880 (`IE_playbook.pdf` pp. 5-6, "Scenario Length: 4 turns,
- * Turn 4 (1880s) - Turn 7 (1910s)").
+ * Scenario 3 — 1880 (`IE_playbook.pdf` pp. 5-6, "Scenario Length: 4 turns, Turn 4
+ * (1880s) - Turn 7 (1910s)"), transcribed from the printed display in printed
+ * order.  Germany is already unified (its design note: "they have already unified
+ * Germany thus completing their 4 VP NG"), so the German minors carry GE control
+ * markers instead of minor armies; Italy is the unified Kingdom with its units.
  *
- * Transcribed from the printed display in printed order.  Germany is already
- * unified (its design note: "they have already unified Germany thus completing
- * their 4 VP NG"), so `powers.GE.unified` is true and the German minors carry
- * GE control markers instead of separate minor armies.  Italy is the unified
- * Kingdom of Italy with its own units.
- *
- * Printed items that `ScenarioDef` cannot hold yet are kept in `notes`: the RU
- * "Ally markers: Romania, Serbia, Bulgaria" (no field exists) and the IMP
- * markers on Bulgaria and Serbia / the US control of Mexico.
+ * Printed items `ScenarioDef` cannot hold are kept in `notes`: the RU "Ally markers:
+ * Romania, Serbia, Bulgaria" and the IMP markers / US control of Mexico.
  */
 export const S1880_SCENARIO: ScenarioDef = {
   id: "s1880",
@@ -22,8 +18,7 @@ export const S1880_SCENARIO: ScenarioDef = {
   lastTurn: 7,
   wtt: 1,
   powers: {
-    // GE: Stability 4, Industry 4, Manpower 5, Territorial 10, Colonial 0.
-    // "1 turn FR Truce"; already unified Germany.
+    // "1 turn FR Truce"; Germany is already unified.
     GE: {
       stability: 4,
       manpower: 5,
@@ -34,9 +29,8 @@ export const S1880_SCENARIO: ScenarioDef = {
       alliance: "taCommitted",
       mpit: {te: 0, ta: 0, neutral: 1},
     },
-    // UK: Stability 4, Industry 4, Manpower British 3 / Colonial 2,
-    // Territorial 5, Colonial 11.  India's Stability marker is on its stable
-    // side (the `createEmptyPowerState` default).
+    // India's Stability marker is on its stable side (the `createEmptyPowerState`
+    // default).
     UK: {
       stability: 4,
       manpower: 3,
@@ -47,8 +41,7 @@ export const S1880_SCENARIO: ScenarioDef = {
       alliance: "neutral",
       mpit: {te: 0, ta: 0, neutral: 1},
     },
-    // FR: Stability 3, Industry 3, Manpower 3, Territorial 8, Colonial 2,
-    // City of Light 1.  "1 turn GE Truce" (the same GE/FR truce as GE's).
+    // "1 turn GE Truce" (the same GE/FR truce as GE's).
     FR: {
       stability: 3,
       manpower: 3,
@@ -56,18 +49,15 @@ export const S1880_SCENARIO: ScenarioDef = {
       territorialKeys: 8,
       colonialKeys: 2,
       cityOfLight: 1,
-      // The 1880 display does not name the government, but the scenario is
-      // ten years past the Franco-Prussian War and its printed removed-card
-      // list ("Paris Commune", "Reforms of the 1860s") treats those events as
-      // already past, so France is the Third Republic (33.3) here.  The
-      // alternative (Second Empire) would grant the printed +1 GW budget that
-      // 33.3 gives the empire alone.
+      // The display does not name the government, but ten years past the
+      // Franco-Prussian War, with its removed cards treating those events as past,
+      // France is the Third Republic (33.3); the Second Empire would grant its
+      // printed +1 GW budget.
       government: "thirdRepublic",
       alliance: "teCommitted",
       mpit: {te: 0, ta: 0, neutral: 1},
     },
-    // AU: Stability 3, Industry 3, Manpower 3, Citizenship Hungarians,
-    // Territorial 8.  Reserve Armies: 3.
+    // "Reserve Armies: 3"; AU starts with Hungarian citizenship.
     AU: {
       stability: 3,
       manpower: 3,
@@ -77,8 +67,7 @@ export const S1880_SCENARIO: ScenarioDef = {
       alliance: "neutral",
       mpit: {te: 0, ta: 0, neutral: 1},
     },
-    // RU: Stability 4, Industry 2, Manpower 5, Territorial 13; Trans-Siberian
-    // RR incomplete; "1 turn OT Truce"; "+1 card marker".
+    // Trans-Siberian RR incomplete; "1 turn OT Truce"; "+1 card marker".
     RU: {
       stability: 4,
       manpower: 5,
@@ -90,9 +79,8 @@ export const S1880_SCENARIO: ScenarioDef = {
       alliance: "neutral",
       mpit: {te: 0, ta: 0, neutral: 1},
     },
-    // OT: Stability 3, Industry 1 (industry autocomplete marker),
-    // Manpower Turkish 2 / Arab 1, Arab Keys 5, Territorial 6.
-    // "1 turn RU Truce" (the same RU/OT truce as RU's).
+    // Industry 1 carries the autocomplete marker; "1 turn RU Truce" (the same
+    // RU/OT truce as RU's).
     OT: {
       stability: 3,
       manpower: 2,
@@ -160,8 +148,8 @@ export const S1880_SCENARIO: ScenarioDef = {
     // "Georgia: 1 reduced army"
     {owner: "RU", kind: "army", space: "georgia", steps: 1},
     {owner: "RU", kind: "squadron", space: "sevastopol", steps: 2},
-    // "Russian Far East: 1 EF" — the printed list contains this line twice
-    // (before and after the Central Asia / ally-marker lines); see notes.
+    // "Russian Far East: 1 EF" — the printed list gives this line twice (before
+    // and after the Central Asia / ally-marker lines); see notes.
     {owner: "RU", kind: "expeditionary", space: "russian-far-east", steps: 1},
     // "Central Asia: Influence marker, 1 EF, Pac 1"
     {owner: "RU", kind: "expeditionary", space: "central-asia", steps: 1},
@@ -259,14 +247,11 @@ export const S1880_SCENARIO: ScenarioDef = {
     {space: "mexico", control: "United States"},
   ],
   // v1.1 Playbook p.5 prints "Power Projection: UK 8, FR 4, RU 3, OT 0, AU 0,
-  // GE 0" and "UK and FR dominate Power Projection".  The setup stores those
-  // printed markers; France's fourth point is the +1 over the campaign's FR 3
-  // (the printed Indochina control marker adds an Indian Ocean port on top of
-  // North Atlantic 1 and Western Mediterranean 2).
-  // AU is the one printed value the board overrules.  3.3.1 scores Croatia's
-  // port plus AU's starting squadron at 1, so the stored marker is that derived
-  // 1 rather than the printed 0 (a playbook slip), keeping the setup display
-  // and the first end-phase recompute equal.
+  // GE 0" and "UK and FR dominate".  FR's fourth point is the Indochina marker
+  // adding an Indian Ocean port.  AU is the one printed value the board
+  // overrules: 3.3.1 scores Croatia's port plus the starting squadron at 1, so
+  // the derived 1 is stored, keeping setup and the first end-phase recompute
+  // equal.
   powerProjection: {GE: 0, UK: 8, FR: 4, AU: 1, RU: 3, OT: 0},
   removedCards: [
     "Suez Canal",
@@ -284,8 +269,8 @@ export const S1880_SCENARIO: ScenarioDef = {
   ],
   // "End Phase Build Box: Egypt and Bosnia"
   buildBox: ["Egypt", "Bosnia"],
-  // GE "1 turn FR Truce" and FR "1 turn GE Truce" are the same truce; so are
-  // RU's "1 turn OT Truce" and OT's "1 turn RU Truce".
+  // GE "1 turn FR Truce" and FR "1 turn GE Truce" are one truce; so are RU's
+  // "1 turn OT Truce" and OT's "1 turn RU Truce".
   truces: [
     {a: "GE", b: "FR", turns: 1},
     {a: "RU", b: "OT", turns: 1},
@@ -294,7 +279,6 @@ export const S1880_SCENARIO: ScenarioDef = {
   italy: {unified: true},
   // "Bulgaria: 1 Army, IMP marker" and "Serbia: 1 army, IMP marker".
   independentMinors: ["Bulgaria", "Serbia"],
-  // "Bulgaria: 1 Army, IMP marker" and "Serbia: 1 army, IMP marker".
   independentMinorMarkers: [
     {minor: "Bulgaria", space: "bulgaria"},
     {minor: "Serbia", space: "serbia"},

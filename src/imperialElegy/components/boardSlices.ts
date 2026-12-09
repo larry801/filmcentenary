@@ -1,22 +1,9 @@
 /**
- * Layout slices of the board model.
- *
- * The board's value bag is large (every rules helper any panel may want).  The
- * layout only needs grouped views of it: four suites replace `React.useContext`
- * with a stub returning `undefined`, so a deep React context per slice is not an
- * option and plain props are.  Each layout region takes exactly one slice:
- *
- *   core        shell: track strip, map column, what is waiting, reference opening
- *   interaction map selection and targeting
- *   orders      the turn panel's Action tab
- *   hand        the hand tray
- *   war         the turn panel's War tab
- *   reference   the reference drawer
- *
- * `ModelValues` is hand-maintained so slices can pick members by name; the hook
- * spreads the slices over the same object, so a member that is missing (or
- * renamed in the hook) is a compile error rather than an `undefined` at run
- * time.
+ * Layout slices of the board model: the bag is large and four suites stub
+ * `React.useContext` to `undefined`, so slices travel as plain props, one per
+ * region (core shell, interaction, orders, hand, war, reference). `ModelValues` is
+ * hand-maintained, so a member missing from it is a compile error, not a run-time
+ * `undefined`.
  */
 import type {ModelValues} from "./modelValues";
 import type {ieStringsFor} from "./i18n";
@@ -69,8 +56,7 @@ const ORDERS_KEYS = [
   // 11.1: the offer form needs the public hand counts (opponents' hands are
   // hidden) to offer a legal "take" count in a player view.
   "handCounts",
-  // 6.0/9.1: the Deals page offers the way on to the home-card choice once the
-  // seat is done negotiating.
+  // 6.0/9.1: the Deals page leads on to the home-card choice once the seat is done negotiating.
   "homeChoice", "setHomeCardDialogOpen",
   "canActionCard", "pending", "canDecide", "war", "onOpenReference",
   "gwJointNavalAllies", "gwJointNavalUnitIds", "polishReserve", "setPolishReserve",
@@ -78,8 +64,7 @@ const ORDERS_KEYS = [
   "polishReserveDecision", "myOnMapArmies", "myForts", "myMinorAllies", "ownLandInSelected",
   "ownNavalInSelected", "potentialLandTargets", "potentialNavalTargets", "selectedUnitDef",
   "doAction", "confirmActions", "moves", "selected", "selectedUnit", "setSelectedUnit", "battleFrom", "setBattleFrom",
-  // The map's right-click/long-press popover: rows for any space, not just the
-  // selection.
+  // The map's right-click/long-press popover: rows for any space, not just the selection.
   "spaceActionRowsFor",
   "navalFrom", "setNavalFrom", "showNationalActions", "zouaveInPlay", "zouaveReason",
   "auReformValue", "setAuReformTarget", "auReformDecision", "auReformReason", "auCitizenValue",
@@ -114,8 +99,7 @@ const HAND_KEYS = [
   "responseInHand",
   "responseWindow", "chainNonEmpty", "chainSpendable", "chainCap", "chainReady",
   "chainDisabledReason", "cpBudget", "doAction", "moves", "handChoicesHint", "cardFaceMode",
-  // The row draws its operations inline on desktop and folds them into the
-  // inspector on a phone.
+  // The row draws its operations inline on desktop and folds them into the inspector on a phone.
   "isPhone",
   // A bot seat's board is read-only: its rows never offer operations.
   "isBotViewer",
@@ -167,10 +151,8 @@ export interface BoardSlices {
 const EMPTY_SLICES: BoardSlices | null = null;
 
 /**
- * Build the six slices.  `values` is cast to `ModelValues` because the hook
- * assembles its bag at run time; `sliceModel` never reads a member it does not
- * forward, so a missing key surfaces as `undefined` in one region, not as a
- * crash in another.
+ * Build the six slices: only named members are forwarded, so a missing key is
+ * `undefined` in one region rather than a crash in another.
  */
 export const sliceModel = (values: ModelValues): BoardSlices => ({
   core: pick(values, CORE_KEYS),

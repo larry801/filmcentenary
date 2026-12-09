@@ -1,11 +1,8 @@
 /**
- * 22.5(2) Polish reserve decline toggle and the English revealed-goals row.
- *
- * The board's deploy-reserves control deploys the controller's own reserve
- * armies plus (by default) one Polish reserve army.  The printed rule says the
- * Polish army is optional ("may also deploy"), so the control exposes a
- * bilingual checkbox; this suite checks the default-auto state and the
- * `{polishReserve:false}` hand-off to `moves.deployReserves`.
+ * 22.5(2) Polish reserve decline toggle and the English revealed-goals row. The
+ * deploy-reserves control deploys the controller's own reserves plus, by default,
+ * one Polish reserve army; the rule says that one is optional ("may also
+ * deploy"), so the control exposes the bilingual checkbox checked here.
  */
 jest.mock("react", () => {
   const actual = jest.requireActual("react");
@@ -16,24 +13,21 @@ jest.mock("react", () => {
   const useState = (initial: unknown) => {
     const index = call++;
     let value: unknown = initial;
-    // Pick Berlin for the selected space so the deploy panel renders: the
-    // board's first string state is the legacy "board" id, so both the idle
-    // selection (null) and the first string state are pinned here.
+    // Pick Berlin for the selected space so the deploy panel renders: the board's
+    // first string state is the legacy "board" id, the idle selection is null.
     if (index === 0 && initial === null) value = "berlin";
     if (index === 0 && typeof initial === "string") value = "berlin";
     // The only boolean-true hook is the Polish reserve checkbox.
     if (initial === true) value = (globalThis as unknown as {__polishReserveDefault?: boolean}).__polishReserveDefault ?? true;
     const setter = (next: unknown): void => {
-      // A real click on the deploy toggle would re-render through this setter;
-      // the stub cannot re-render, so hand the setter to the test instead.
+      // A real click would re-render through this setter; the stub cannot, so
+      // hand the setter to the test instead.
       (globalThis as unknown as {__polishReserveSetter?: (next: boolean) => void}).__polishReserveSetter = next as (next: boolean) => void;
     };
     return [typeof initial === "function" ? (initial as () => unknown)() : value, setter];
   };
-  // The board's map selection is now one interaction reducer. These suites
-  // render the component function directly, so the reducer is stubbed: its
-  // initial idle state is replaced by Berlin, which is what the old first
-  // useState(null) stub selected for the SpacePanel assertions.
+  // The map selection is one interaction reducer now; these suites render the
+  // component directly, so the reducer is stubbed to Berlin's idle state.
   const useReducer = (reducer: (state: unknown, action: unknown) => unknown, initial: unknown) => {
     const state = initial && typeof initial === "object" && (initial as {kind?: string}).kind === "idle"
       ? {kind: "space", space: "berlin"}
@@ -203,15 +197,13 @@ describe("22.5(2) Polish reserve decline toggle", () => {
   });
 
   test("declining the toggle passes {polishReserve:false}", () => {
-    // The control is a normal controlled checkbox, so declining it is the
-    // click itself: deliver the onChange the browser would send, then press
-    // deploy on a fresh render of the same state.
+    // The toggle is a controlled checkbox, so declining it is the click itself:
+    // set the board-level default, then press deploy on a fresh render (the stub
+    // cannot re-render).
     const G = polishWar();
     const moves = moveBag("deployReserves");
     const model = renderModel(G, "GE", moves) as {polishReserve: boolean};
-    // The checkbox renders from this board-level state; toggling it and pressing
-    // deploy on a fresh render is what the person at the table does.  The stub
-    // cannot re-render, so the state is passed through on the next render.
+    // The checkbox renders from this board-level state.
     expect(model.polishReserve).toBe(true);
     (globalThis as unknown as {__polishReserveDefault?: boolean}).__polishReserveDefault = false;
     const tree = React.createElement(BoardLayout, {model: renderModel(G, "GE", moves)});

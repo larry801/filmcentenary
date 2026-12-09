@@ -1,14 +1,10 @@
 /**
- * Rule 19.4 — "However, after suffering the first two hits the attacker may
- * ignore any remaining hits if they choose to immediately retreat."
- *
- * The choice is offered after a mine roll of three or more hits, before the
- * battle dice and before any loss is applied (19.3 step 1): retreating caps the
- * mines at two and cancels the battle result, while continuing keeps every hit
- * and then rolls the battle dice.  The choice belongs to the attacker even when
- * the attacked-from box holds a hostile fleet; retreating there is then
- * impossible and 19.7 eliminates the stranded force.  `declinePending` takes
- * the "continue" default so unattended play never stalls.
+ * Rule 19.4 — after the first two mine hits the attacker may ignore remaining
+ * hits by retreating immediately.  The choice comes before the battle dice and
+ * any loss (19.3 step 1): retreat caps mines at two and cancels the battle
+ * result, continuing keeps every hit.  From a hostile attacked-from box retreat
+ * is impossible and 19.7 eliminates the force; `declinePending` defaults to
+ * continue so unattended play never stalls.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -107,14 +103,12 @@ describe("19.4 mine retreat option", () => {
   test("three or more mine hits offer the attacker the two-hit retreat", () => {
     const {G, ctx} = fixture();
     beginAndHold(G, ctx);
-    // 19.3 step 1: the four mine dice come first and all hit, so the battle
-    // dice are still unrolled while the choice is open.
+    // 19.3 step 1: the mine dice come first, so the battle dice are still unrolled.
     resolveBattleRoll(G, makeCtx([4, 4, 4, 4, 1, 1], seat("UK")));
     expect(G.battle?.mines).toBe(4);
     expect(G.pending?.kind).toBe("mineRetreat");
     expect(G.pending?.power).toBe("UK");
     expect(G.pending?.options.map((option) => option.id)).toEqual(["continue", "retreat"]);
-    // The losses are not fixed while the choice is open.
     expect(G.pending?.context?.mines).toBe(4);
   });
 
@@ -128,13 +122,10 @@ describe("19.4 mine retreat option", () => {
     const entry = mineLog(G);
     expect(entry?.args?.hits).toBe(MINE_RETREAT_HITS);
     expect(entry?.args?.ignored).toBe(2);
-    // The two hits are taken, then the surviving ships fall back to the box
-    // they attacked from (the battle was in a port).
     expect(navalUnitsIn(G, "brittany").some((unit) => unit.owner === "UK")).toBe(false);
     const survivors = navalUnitsIn(G, "north-atlantic").filter((unit) => unit.owner === "UK");
     expect(survivors.length).toBe(1);
     expect(G.units[uk[0]] ?? G.units[uk[1]]).toBeDefined();
-    // No CRT battle followed: the defender never fought.
     expect(G.log.filter((entry2) => entry2.key === "battleRoll").pop()?.args?.mines).toBeUndefined();
     expect(G.units[navalUnitsIn(G, "brittany")[0].id]?.steps).toBe(2);
   });
@@ -146,14 +137,12 @@ describe("19.4 mine retreat option", () => {
     expect(resolvePending(G, makeCtx([], seat("UK")), "continue")).toBeUndefined();
     expect(mineLog(G)).toBeUndefined();
     expect(G.log.filter((entry) => entry.key === "battleRoll").pop()?.args?.mines).toBe(4);
-    // Four mine hits plus the CRT loss eliminate both UK squadrons.
     expect(navalUnitsIn(G, "north-atlantic").some((unit) => unit.owner === "UK")).toBe(false);
   });
 
   test("exactly two hits leave no retreat choice (nothing to ignore)", () => {
     const {G, ctx} = fixture();
     beginAndHold(G, ctx);
-    // Two mine dice hit, then the battle dice (1/1).
     resolveBattleRoll(G, makeCtx([4, 4, 1, 1, 1, 1], seat("UK")));
     expect(G.log.filter((entry) => entry.key === "battleRoll").pop()?.args?.mines).toBe(2);
     expect(mineLog(G)).toBeUndefined();
@@ -163,8 +152,7 @@ describe("19.4 mine retreat option", () => {
   test("the choice is still offered when the attacked-from box holds a hostile fleet", () => {
     const {G, ctx} = fixture();
     G.spaces.brittany.control = "FR";
-    // A hostile fleet holds the attacked-from box, so "retreat" cannot reach a
-    // legal space; 19.4's choice is still the attacker's to make.
+    // A hostile fleet holds the attacked-from box, but the choice is still 19.4's.
     placeUnit(G, "FR", "squadron", "north-atlantic", 2);
     beginAndHold(G, ctx);
     resolveBattleRoll(G, makeCtx([4, 4, 4, 4, 1, 1], seat("UK")));
@@ -178,8 +166,7 @@ describe("19.4 mine retreat option", () => {
     G.spaces.brittany.control = "FR";
     placeUnit(G, "FR", "squadron", "north-atlantic", 2);
     beginAndHold(G, ctx);
-    // A real port attack leaves the attacking ships in the port; the battle's
-    // origin (the attacked-from box) is now held by the hostile fleet.
+    // A real port attack leaves the ships in port while the origin is hostile-held.
     for (const id of uk) {
       G.spaces["north-atlantic"].units = G.spaces["north-atlantic"].units.filter((entry) => entry !== id);
       G.spaces.brittany.units.push(id);
@@ -191,8 +178,7 @@ describe("19.4 mine retreat option", () => {
     expect(G.battle).toBeNull();
     expect(G.pending).toBeNull();
     expect(mineLog(G)?.args?.hits).toBe(MINE_RETREAT_HITS);
-    // 19.7: "Units that cannot retreat are eliminated", so the two-hit retreat
-    // still costs the stranded force.
+    // 19.7: "Units that cannot retreat are eliminated", so the retreat still costs.
     expect(navalUnitsIn(G, "north-atlantic").some((unit) => unit.owner === "UK")).toBe(false);
     expect(navalUnitsIn(G, "brittany").some((unit) => unit.owner === "UK")).toBe(false);
   });

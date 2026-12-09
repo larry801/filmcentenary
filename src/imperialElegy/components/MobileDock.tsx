@@ -1,26 +1,20 @@
 /**
  * The phone's single bottom sheet.
  *
- * Below 768 px the map and the turn panel / player mat / hand tray stop being
- * three stacked regions and become one sheet with a tab bar: Orders, Hand, Mat,
- * Log (and War while a war or the Great War is running).  The sheet is
- * controlled from outside (`BoardLayout` + `useBoardModel`), so this component
- * owns markup only:
+ * Below 768 px the map and the turn panel / player mat / hand tray become one
+ * sheet with a tab bar: Orders, Hand, Mat, Log (and War while a war runs).  The
+ * sheet is controlled from outside (`BoardLayout` + `useBoardModel`), so this
+ * component owns markup only:
  *
  *   open/expanded   the tray's two positions: peek (closed), half, full
  *   tab/tabs        which body is in front, and which tabs exist
  *   decision        a decision is owed, so the sheet must never pass half
  *
- * The `data-open` / `data-expanded` / `data-tab` / `data-decision` attributes
- * are the contract with the stylesheet: every height and every show/hide below
- * 768 px is CSS, and nothing is unmounted when a tab is not selected (the
- * panels' state and test ids survive a switch).
- *
- * On desktop the dock stays in the DOM but the stylesheet makes the wrapper
- * and the body `display: contents`, so the three panels keep their grid areas
- * and the tab bar is hidden.  The buttons below are therefore not rendered
- * conditionally — a phone/desktop split here would change the DOM between the
- * two layouts.
+ * `data-open` / `data-expanded` / `data-tab` / `data-decision` are the contract
+ * with the stylesheet: every height and show/hide below 768 px is CSS, nothing
+ * is unmounted when a tab is not selected (the panels' state and test ids
+ * survive a switch), and on desktop the wrapper and body are `display: contents`
+ * so the three panels keep their grid areas and the tab bar is hidden.
  */
 import React from "react";
 import {Icon} from "./Icon";
@@ -47,8 +41,8 @@ export interface MobileDockProps {
   decision: boolean;
   /**
    * What the decision line says.  The board names the deciding seat while
-   * another player's decision is open ("France is deciding"); the default
-   * reports a decision without a seat (a battle or the final score).
+   * another player's decision is open; the default reports a decision without a
+   * seat (a battle or the final score).
    */
   decisionLabel?: string;
   locale: "en" | "zh_CN";

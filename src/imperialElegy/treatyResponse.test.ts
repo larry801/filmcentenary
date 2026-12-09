@@ -1,8 +1,7 @@
 /**
- * Coverage for the two documented fallbacks:
- *  - rule 16.2 realignment asks the winner which legal minor to realign;
- *  - response cards work at the start of wartime and GW maneuver impulses,
- *    while respecting their printed `warOnly` / `gwOnly` era restrictions.
+ * Two documented fallbacks: 16.2 realignment asks the winner which legal minor
+ * to realign, and response cards work at the start of wartime/GW maneuver
+ * impulses under their printed `warOnly`/`gwOnly` era restrictions.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -96,9 +95,7 @@ const openTreatyChooser = (G: ImperialElegyState): void => {
   expect(G.pending?.kind).toBe("treatyOption");
 };
 
-// ---------------------------------------------------------------------------
 // Rule 16.2 — realignment minor chooser
-// ---------------------------------------------------------------------------
 
 test("realignment with three legal minors opens a minor chooser and applies the chosen minor", () => {
   const G = fresh();
@@ -172,8 +169,7 @@ test("an invalid minor choice leaves the chooser and the board unchanged", () =>
   expect(resolvePending(G, ctx, "NotAMinor")).toBe(INVALID_MOVE);
   expect(JSON.stringify(G)).toBe(before);
 
-  // A legal id that has become stale is re-validated by applyTreaty and must
-  // not mutate either.
+  // A legal but stale id is re-validated by applyTreaty and mutates nothing.
   G.spaces.saxony.ally = null;
   const stale = JSON.stringify(G);
   expect(resolvePending(G, ctx, "Saxony")).toBe(INVALID_MOVE);
@@ -182,9 +178,7 @@ test("an invalid minor choice leaves the chooser and the board unchanged", () =>
   expect(G.pending?.context?.kind).toBe("minor");
 });
 
-// ---------------------------------------------------------------------------
 // Response timing — wartime and Great War maneuver
-// ---------------------------------------------------------------------------
 
 const minimalGw = (): NonNullable<ImperialElegyState["gw"]> => ({
   active: true,
@@ -236,8 +230,7 @@ test("a response resolves at the start of a GW maneuver impulse", () => {
   G.gw = minimalGw();
   G.powers.GE.flags.gwActionsThisImpulse = 0;
   clearHands(G);
-  // A41/A98 are printed "no effect during the Great War"; this test is about
-  // the generic GW response window, so use another printed impulse response.
+  // A41/A98 print "no effect during the Great War", so use another impulse response.
   G.powers.GE.hand = ["IE-A089"];
   armCossacks(G);
   const ctx = makeCtx("0");
@@ -263,7 +256,6 @@ test("warOnly responses are rejected outside a limited war", () => {
   expect(playResponseCard(action, ctx, "IE-A023")).toBe(INVALID_MOVE);
   expect(JSON.stringify(action)).toBe(actionBefore);
 
-  // Great War maneuver: warOnly is still wrong.
   const gw = fresh();
   gw.phase = "gwManeuver";
   gw.activePower = "GE";
@@ -277,8 +269,7 @@ test("warOnly responses are rejected outside a limited war", () => {
 });
 
 test("gwOnly responses are rejected outside an active Great War", () => {
-  // A41 is printed "no effect during the Great War", so the generic gwOnly
-  // window is exercised through another printed impulse response.
+  // A41 prints "no effect during the Great War", so exercise gwOnly through A089.
   const card = cardById("IE-A089");
   card.gwOnly = true;
   try {
@@ -365,9 +356,7 @@ test("combat-window cards are rejected by the impulse response path", () => {
   expect(JSON.stringify(gw)).toBe(gwBefore);
 });
 
-// ---------------------------------------------------------------------------
 // UI
-// ---------------------------------------------------------------------------
 
 const html = (G: ImperialElegyState, playerID: string | null): string =>
   renderToStaticMarkup(React.createElement(ImperialElegyBoard, {
@@ -407,7 +396,6 @@ test("the response button follows the impulse window and hides from other seats"
   expect(buttonTag(gwMarkup, "ie-response-IE-A089")).toContain("打出响应");
   expect(buttonTag(gwMarkup, "ie-response-IE-A089")).not.toContain("disabled");
 
-  // Action phase: a warOnly card is visible but disabled with a reason.
   const actionGame = fresh();
   actionGame.phase = "action";
   actionGame.activePower = "GE";

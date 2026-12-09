@@ -1,25 +1,15 @@
 /**
  * The printed Crisis Table (rulebook 23.0–23.5).
  *
- * Source of truth: the playbook's back page, "CRISIS TABLE" (playbook.txt
- * ~2825–2865), cross-checked with the rulebook §23.0–23.5.  This module is
- * deliberately *pure*: typed, frozen data for every printed row plus the
- * resolution of one die result into a structured outcome.  The live layer
- * (`engine/greatWar.ts`) owns state mutation, pending decisions and random
- * rolls; keeping the table here means the printed cells can be asserted
- * row-by-row in `crisisTable.test.ts` without a game state.
+ * Source: the playbook's "CRISIS TABLE" back page, cross-checked with §23.0–23.5.
+ * Deliberately pure: frozen rows plus the resolution of one die into a structured
+ * outcome, assertable row-by-row in `crisisTable.test.ts` without a game state;
+ * `engine/greatWar.ts` owns mutation, pending decisions and random rolls.
  *
- * Printed footnotes (playbook, right column):
- *  *  International Conference.  The Great War does not start, reset the WTT
- *     to 4.  Can only happen once per game.  If it happens a second time
- *     reroll the die.
- *  ** Special Crisis: see §23.3.
- *  †  Treat as a 1 if player is allied to AU.
- *     Treat any results >6 as an International Conference*.
- *
- * §23.2: every result except "International Conference" causes the outbreak
- * of the Great War; most cells are purely narrative, and only the `**`
- * results (§23.3) change the game state.
+ * Printed footnotes: * International Conference (the GW does not start, WTT
+ * resets to 4, once per game, a second time rerolls); ** special crisis (§23.3);
+ * † treat as a 1 if the player is allied to AU; results >6 are a conference*.
+ * §23.2: only `**` results change state, the rest are narrative.
  */
 import type {Power} from "../types";
 
@@ -39,8 +29,8 @@ export type CrisisRowId =
   | "fallback";
 
 /**
- * Structured result kinds.  These are the printed cells, not free text: the
- * live layer switches on the kind and the label is only for the log.
+ * Structured result kinds: the printed cells, not free text.  The live layer
+ * switches on the kind; `label` is only for the log.
  */
 export type CrisisResultKind =
   | "internationalConference"
@@ -142,9 +132,8 @@ const firedOnFishingBoats: CrisisCell = Object.freeze({
 const colonialProxyWar: CrisisCell = Object.freeze({kind: "colonialProxyWar" as const, label: "Colonial proxy war"});
 
 /**
- * The printed rows.  `powderKegStep1`/`Step2` are shared by Powder Keg and
- * The Balkan Wars (the playbook prints "Powder Keg/Balkans Wars: Step 1/2");
- * `blackHandStep1/Step2` are The Black Hand's two rolls.
+ * The printed rows.  `powderKegStep1/2` are shared by Powder Keg and The Balkan
+ * Wars; `blackHandStep1/2` are The Black Hand's two rolls.
  */
 export const PRINTED_CRISIS_ROWS: readonly CrisisRowDef[] = Object.freeze([
   row("assassination", "Assassination", "Blame", null, [
@@ -230,10 +219,9 @@ export const PRINTED_CRISIS_ROWS: readonly CrisisRowDef[] = Object.freeze([
 ]);
 
 /**
- * Defensive fallback for an inciting event that has no printed row (an
- * unmatched card, or a caller that has no card at all, as in the engine
- * tests).  Results 1–4 are narrative and 5–6 are the printed conference, which
- * is exactly the shape the old hard-coded `roll >= 5` check implemented.
+ * Defensive fallback for an inciting event with no printed row (unmatched card,
+ * or no card at all as in the engine tests): results 1–4 narrative, 5–6 the
+ * printed conference, the old `roll >= 5` shape.
  */
 export const FALLBACK_CRISIS_ROW: CrisisRowDef = row("fallback", "Unmatched inciting event", "Narrative", null, [
   Object.freeze({kind: "narrative" as const, label: "Narrative result"}),
@@ -286,14 +274,9 @@ export const balkanCellForRoll = (roll: number): BalkanStateCell =>
   BALKAN_STATE_TABLE[Math.max(0, Math.min(BALKAN_STATE_TABLE.length - 1, Math.trunc(roll) - 1))];
 
 /**
- * Resolve one draw on the Balkan States table (§23.2: "If the result is a
- * Balkan state that is not independent, reroll the die until you get a result
- * for one that is").  Pure: the caller supplies the dice it can see and an
- * independence predicate; `consumed` says how many rolls the draw used, so a
- * live caller can feed one die at a time.
- *
- * A "Choice" result consumes exactly one roll and asks the caller for the
- * player's selection (`choice: true`).
+ * One draw on the Balkan States table (§23.2: a non-independent result
+ * rerolls).  Pure: the caller supplies dice and an independence predicate;
+ * `consumed` counts rolls used and "Choice" asks for the player's selection.
  */
 export interface BalkanDraw {
   /** The drawn (independent) minor, or null when no die produced one. */
@@ -366,17 +349,14 @@ const inciting = (
 export const CRISIS_INCITING: Readonly<Record<string, CrisisIncitingDef>> = Object.freeze({
   // A017 Assassination!: "Choose a player..." — the incident is who was blamed.
   "IE-A017": inciting("IE-A017", "Assassination", ["assassination"], "blame"),
-  // A092 Naval Arms Race.
   "IE-A092": inciting("IE-A092", "Naval Arms Race", ["navalArmsRace"], "navalIncident"),
   // A053 Powder Keg and A100 The Balkan Wars share the two printed rows.
-  // NB: the map's current special handlers do not raise the WTT for each
-  // printed branch, so these rows are only incited when the WTT actually
-  // reaches 5 (see the module report).
+  // NB: current handlers do not raise the WTT per printed branch, so these rows
+  // are only incited when the WTT actually reaches 5.
   "IE-A053": inciting("IE-A053", "Powder Keg", ["powderKegStep1", "powderKegStep2"], "balkanState"),
   "IE-A100": inciting("IE-A100", "The Balkan Wars", ["powderKegStep1", "powderKegStep2"], "balkanState"),
   // A101 The Black Hand: step 1 rolls the target, step 2 the terrorism result.
   "IE-A101": inciting("IE-A101", "The Black Hand", ["blackHandStep1", "blackHandStep2"], "blackHandTarget"),
-  // A103 Bosnian Crisis.
   "IE-A103": inciting("IE-A103", "Bosnian Crisis", ["bosnianCrisis"], "annexation"),
   // A102 Moroccan Crisis and A071 'Urabi Revolt share the printed row; the
   // "Losing Power" is the controller of the named map space.
@@ -384,7 +364,6 @@ export const CRISIS_INCITING: Readonly<Record<string, CrisisIncitingDef>> = Obje
   "IE-A071": inciting("IE-A071", "'Urabi Revolt", ["moroccanCrisis"], "annexation", "egypt"),
   // A105 Impulsive Ruler is the printed "Impulsive Leader" row.
   "IE-A105": inciting("IE-A105", "Impulsive Leader", ["impulsiveLeader"], "rashDecision"),
-  // A015 Shifting Alliances and A111 The Alliance System.
   "IE-A015": inciting("IE-A015", "Shifting Alliances", ["allianceSystem"], "incitingIncident"),
   "IE-A111": inciting("IE-A111", "The Alliance System", ["allianceSystem"], "incitingIncident"),
 });
@@ -477,15 +456,10 @@ export interface CrisisRollInput {
 export const isSpecialResult = (cell: CrisisCell): boolean => cell.special === true;
 
 /**
- * Resolve one roll against one printed row.
- *
- * - Total > 6 is an International Conference* (printed footnote).
- * - A `†` cell whose named power is allied to AU is treated as a 1.
- * - A conference cell returns `reroll: true` when the once-per-game conference
- *   has already been used, so the live layer can reroll the die.
- * - Every other cell is an outbreak; §23.2 makes the rest narrative unless the
- *   cell is a `**` special result, and `followUps` says exactly what the table
- *   still requires.
+ * Resolve one roll against one printed row: total > 6 is an International
+ * Conference*; a `†` cell allied to AU counts as a 1; a conference cell reports
+ * `reroll` once the once-per-game conference is used.  Everything else is an
+ * outbreak, narrative unless the cell is a `**` special (§23.2).
  */
 export const resolveCrisisRoll = (input: CrisisRollInput): CrisisResolution => {
   const total = input.roll + (input.drm ?? 0);

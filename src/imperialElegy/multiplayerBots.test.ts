@@ -1,12 +1,9 @@
 /**
- * Imperial Elegy — online multi-human / Rule 34 bot seats.
- *
- * The engine always runs all six printed powers, so a match is always six
- * boardgame.io seats.  "2–6 human players" is the lobby's bot list:
- * `setupData.bots` names the powers the server drives, the engine stores that
- * list in the public `G.bots`, and the lobby's `validateSetupData` refuses a
- * table that would leave fewer than two humans (that entrance is the local
- * solo hotseat, not an online match).
+ * Imperial Elegy — online multi-human / Rule 34 bot seats.  The engine always
+ * runs all six printed powers ("2–6 human players" is the lobby's bot list):
+ * `setupData.bots` names server-driven powers, the engine stores them in public
+ * `G.bots`, and `validateSetupData` refuses fewer than two humans (that entrance
+ * is the local solo hotseat).
  */
 
 import {
@@ -66,8 +63,7 @@ describe("human/bot split", () => {
     expect(botsForHumanCount(6)).toEqual([]);
     expect(botsForHumanCount(5)).toEqual(["OT"]);
     expect(botsForHumanCount(2)).toEqual(["FR", "AU", "RU", "OT"]);
-    // A stale or out-of-range value clamps instead of producing an unseat; the
-    // two-human minimum is the validator's job, tested below.
+    // A stale or out-of-range value clamps; the two-human minimum is validated below.
     expect(botsForHumanCount(1)).toEqual(["UK", "FR", "AU", "RU", "OT"]);
     expect(botsForHumanCount(0)).toEqual([...POWERS]);
     expect(botsForHumanCount(-4)).toEqual([...POWERS]);
@@ -82,8 +78,6 @@ describe("human/bot split", () => {
   test("the first joinable seat is the first human seat", () => {
     expect(firstHumanSeat([])).toBe(0);
     expect(firstHumanSeat(botsForHumanCount(2))).toBe(0);
-    // A future lobby that lets the creator pick seats must still resolve, even
-    // when every seat is a bot (there is then nothing joinable).
     expect(firstHumanSeat(POWERS)).toBe(0);
   });
 });
@@ -91,8 +85,7 @@ describe("human/bot split", () => {
 
 describe("choosing which seats are bots", () => {
   test("any seat can be flipped, not just the tail seats", () => {
-    // The lobby used to derive bots from a human count, so only the last seats
-    // could ever be bots.  A seat toggle must reach the front of the order too.
+    // Bots used to derive from a human count; a toggle must reach the front seats too.
     expect(toggleBotSeat([], "GE")).toEqual(["GE"]);
     expect(toggleBotSeat([], "UK")).toEqual(["UK"]);
     expect(toggleBotSeat(["GE"], "UK")).toEqual(["GE", "UK"]);
@@ -110,13 +103,11 @@ describe("choosing which seats are bots", () => {
   });
 
   test("the lobby keeps at least two humans", () => {
-    // Five bots would leave one human, which is the local solo entrance rather
-    // than an online table; the last legal flip is refused (not applied).
+    // Five bots would leave one human (the local solo entrance): the flip is refused.
     const fourBots = toggleBotSeat(toggleBotSeat(toggleBotSeat(toggleBotSeat([], "FR"), "AU"), "RU"), "OT");
     expect(fourBots).toEqual(["FR", "AU", "RU", "OT"]);
     expect(canToggleBotSeat(fourBots, "UK")).toBe(false);
     expect(canToggleBotSeat(fourBots, "OT")).toBe(true);
-    // A refused flip leaves the roster untouched.
     expect(toggleBotSeat(fourBots, "UK")).toEqual(["FR", "AU", "RU", "OT"]);
   });
 
@@ -186,18 +177,14 @@ describe("setup stores the bot seats", () => {
       expect(G.powers[power]).toBeDefined();
       expect(Array.isArray(G.powers[power].goalDeck)).toBe(true);
     }
-    // Turn 1 dealt to all six seats, bots included: a bot power plays the same
-    // game a human does.
     expect(POWERS.every((power) => G.powers[power].hand.length > 0)).toBe(true);
   });
 
   test("a garbage bot list degrades to no bots instead of throwing", () => {
-    // `parseBotPowers` is the strict read the lobby validates against, so a
-    // malformed list (a "nope" power, a non-string entry) never seats bots.
+    // `parseBotPowers` is the strict lobby read: a malformed list never seats bots.
     expect(fresh({bots: ["nope"]}).bots).toEqual([]);
     expect(fresh({bots: [1, "GE", null]}).bots).toEqual([]);
-    // `botPowersOf` reads a live state leniently, because that list came over
-    // the wire; it drops the unknown entries and keeps the real seat.
+    // `botPowersOf` reads a live state leniently, dropping unknown entries.
     expect(botPowersOf({bots: [1, "GE", null] as unknown as Power[]})).toEqual(["GE"]);
   });
 });

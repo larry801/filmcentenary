@@ -1,10 +1,7 @@
 /**
- * Seeded self-play harness for Imperial Elegy.
- *
- * Runs the *real* boardgame.io reducer (seeded random plugin, phase/turn flow,
- * move validation, playerView) and drives every seat with `botDecision`.
- * Everything except the UI is exercised, so a failure here is an engine or
- * rule-implementation bug.
+ * Seeded self-play harness: the real boardgame.io reducer (seeded random plugin,
+ * phase/turn flow, move validation, playerView) driven by `botDecision` for every
+ * seat, so a failure is an engine or rules bug.
  */
 import {Ctx} from "boardgame.io";
 import {CreateGameReducer, InitializeGame, ProcessGameConfig} from "boardgame.io/internal";
@@ -31,59 +28,27 @@ import {checkAll, formatViolation, formatViolations, type CheckLevel} from "../.
 
 export interface SimOptions {
   seed: string | number;
-  /**
-   * Play one of the printed scenarios (`IE_playbook.pdf` pp. 3-10) instead of
-   * the campaign's own 1850 setup.  The scenario travels in the game
-   * definition's `setup`, the same way the hotseat board and the old
-   * `scenarioPlaythrough` suite carried it.
-   */
+  /** Play a printed scenario (`IE_playbook.pdf` pp. 3-10) instead of the 1850 setup. */
   scenario?: ScenarioId;
-  /**
-   * Start the match in the Great War (25.x) instead of 1850.  The pre-war
-   * decade loop is the same either way; this only moves the start so the GW
-   * half of the engine gets the same coverage.
-   */
+  /** Start the match in the Great War (25.x) instead of 1850. */
   greatWar?: boolean;
-  /**
-   * Aggressive player: when the bot has nothing better to do, advance a unit
-   * toward the nearest enemy instead of passing.  That is what drives contact,
-   * battles, retreats and occupation through the real engine.
-   */
+  /** Advance a unit toward the nearest enemy when the bot would otherwise pass, driving contact/battles/retreats. */
   aggressive?: boolean;
-  /**
-   * Declare a legal limited war during the action phase.  The Rule 34 bot never
-   * does, so without this the entire `wartime` phase is skipped.
-   */
+  /** Declare a legal limited war in the action phase; the Rule 34 bot never does, so `wartime` would be skipped. */
   war?: boolean;
-  /**
-   * Build fleets, sail them and fight naval battles.  The Rule 34 bot only
-   * builds the occasional dreadnought, so 19.1–19.9 had no coverage.
-   */
+  /** Build fleets, sail them and fight naval battles (19.1–19.9, 19.0 contact). */
   navy?: boolean;
-  /**
-   * Stage two armies plus an escort next to an enemy port each action phase so
-   * the 19.10 amphibious assault actually runs.
-   */
+  /** Stage two armies plus an escort next to an enemy port each action phase so 19.10 runs. */
   amphibious?: boolean;
   /** Hard cap on dispatched actions. */
   maxSteps?: number;
-  /**
-   * Stop before the game ends once this holds, for a suite that only needs the
-   * opening of a phase — the GW scenarios prove their first war turn rather
-   * than a whole six-turn war.
-   */
+  /** Stop before the game ends once this holds (the GW scenarios prove only the first war turn). */
   stop?: (G: ImperialElegyState) => boolean;
-  /** Randomised pending choices (chaos exploration) instead of first option. */
+  /** Randomised pending choices instead of the first option; `rng` picks them. */
   chaos?: number;
-  /** RNG for the chaos option picker. */
   rng?: () => number;
-  /** Called on every dispatched action (for tracing). */
   trace?: (step: number, event: SimEvent) => void;
-  /**
-   * Called after every action with the post-state and its event, for probes
-   * that need the state that produced a finding (the invariant census, the
-   * replay tooling).  Never used by a shipped path.
-   */
+  /** Called after every action with the post-state and event (invariant census, replay tooling). */
   observe?: (step: number, G: ImperialElegyState, event: SimEvent) => void;
 }
 
@@ -161,12 +126,9 @@ export function actingSeatFor(G: ImperialElegyState, ctx: Ctx, states: Map<strin
     return ctx.currentPlayer ?? null;
   }
   if (G.phase === "prep" || G.phase === "diplomacy") {
-    // The home-card step follows the engine's own cursor, not boardgame.io's.
-    // A scenario setup can settle a seat's obligation without advancing
-    // `ctx.currentPlayer` (1870 skips GE's home card on turn 1), and naming the
-    // framework's seat then hands the bot a seat with nothing left to do: it
-    // asks to end diplomacy, the engine refuses because other seats still owe a
-    // card, and the phase deadlocks.
+    // The home-card step follows the engine's cursor, not boardgame.io's: a
+    // scenario can settle a seat's obligation without advancing
+    // `ctx.currentPlayer` (1870 skips GE's home card on turn 1).
     if (G.phase === "diplomacy" && G.powers[G.activePower].flags.homeChosen !== true) {
       return String(POWERS.indexOf(G.activePower));
     }
@@ -175,28 +137,15 @@ export function actingSeatFor(G: ImperialElegyState, ctx: Ctx, states: Map<strin
   return String(POWERS.indexOf(G.activePower));
 }
 
-/**
- * The structural invariants that must hold after every action.
- *
- * The catalog itself lives in `src/imperialElegy/testing/invariants/` so the
- * property tests and the per-constraint unit tests use exactly the checks the
- * sweep runs.  This wrapper keeps the harness's historical `string[]` contract
- * for the card sweeps; `level: "full"` adds the checks that recompute the board
- * or serialize the whole state, so the loop only asks for it at a phase
- * boundary and on a step cadence.
- */
+/** Structural invariants from `src/imperialElegy/testing/invariants/`; `level: "full"` adds
+ * board and serialization checks, so the loop asks only at phase boundaries. */
 export function checkInvariants(G: ImperialElegyState, level: CheckLevel = "cheap"): string[] {
   return checkAll(G, {level})
     .filter((violation) => violation.severity === "error")
     .map(formatViolation);
 }
 
-/**
- * A harness-only move that opens the Great War from inside a real move, so the
- * outbreak runs with the engine's seeded random plugin (an out-of-move call has
- * no `ctx.random`).  Boardgame.io resolves moves from the phase stage, so the
- * move is injected there as well.
- */
+/** Harness-only move that opens the Great War inside a real move, so it has `ctx.random`. */
 const simOutbreak = (G: ImperialElegyState, ctx: Ctx): void => {
   for (const p of POWERS) {
     G.powers[p].alliance = p === "GE" || p === "AU" || p === "OT" ? "taCommitted" : "teCommitted";
@@ -206,12 +155,7 @@ const simOutbreak = (G: ImperialElegyState, ctx: Ctx): void => {
   G.phase = "gwPlanning";
 };
 
-/**
- * Harness-only setup move: put two armies and a squadron in a naval box so the
- * 19.10 amphibious assault has something to launch.  The printed game reaches
- * that state through transport/naval movement; this fast-forwards it so the
- * landing path is exercised rather than skipped.
- */
+/** Harness-only setup move: two armies and a squadron in a naval box so 19.10 can launch. */
 const simStageAmphibious = (G: ImperialElegyState, ctx: Ctx): void => {
   if (G.phase !== "action" || G.pending !== null) return;
   const power = G.activePower;
@@ -229,9 +173,8 @@ const simStageAmphibious = (G: ImperialElegyState, ctx: Ctx): void => {
       const target = enemies[0];
       // 19.10 needs the armies *and* an escort in the box (12.3 transport).
       const present = landUnitsIn(G, box).filter((unit) => unit.owner === power && isArmyKind(unit.kind)).length;
-      // Staging is scaffolding, so it must respect 4.2 like a real build: a
-      // fabricated sixth army would make the census report a state the engine
-      // can never reach.
+      // Staging must respect 4.2 like a real build, or the census reports an
+      // unreachable state.
       for (let i = present; i < 2 && hasCounterFor(G, power, "army"); i += 1) placeUnit(G, power, "army", box, 2);
       if (navalUnitsIn(G, box).filter((unit) => unit.owner === power).length === 0 && hasCounterFor(G, power, "squadron")) {
         placeUnit(G, power, "squadron", box, 2);
@@ -243,7 +186,6 @@ const simStageAmphibious = (G: ImperialElegyState, ctx: Ctx): void => {
   void ctx;
 };
 
-/** Record that this impulse already staged a landing (harness bookkeeping). */
 const simMarkAmphibious = (G: ImperialElegyState, _ctx: Ctx, key: string): void => {
   G.flags.simAmphibLastKey = key;
 };
@@ -271,50 +213,31 @@ const gwEnemiesOf = (G: ImperialElegyState, power: Power): Power[] => {
   return rivals.filter((p) => !G.powers[p].eliminated);
 };
 
-/**
- * A legal declaration of war for this seat, if any.  The Rule 34 bot never
- * declares war on its own, which left the whole `wartime` phase (initiative,
- * war budgets, maneuver, battles, victory classification, treaties,
- * demobilisation) untested by the sweep.  The declaration is built through the
- * engine's own `validateWarAim`, so a refusal below is a genuine engine
- * refusal and not an invented target.
- */
+/** A legal declaration of war, built through `validateWarAim` so a refusal is genuine. */
 const aggressiveWarDeclaration = (
   G: ImperialElegyState,
   power: Power,
 ): {move: string; args: unknown[]} | null => {
   if (G.phase !== "action" || G.war !== null || G.wtt >= 3) return null;
-  // Never stack a declaration on an open decision: FR's Napoleon's Legacy and
-  // the minor-war aid search both suspend the declaration on a pending choice,
-  // so a second declaration in the same impulse is correctly refused.
+  // Never stack a declaration on an open decision (Napoleon's Legacy, minor aid).
   if (G.pending !== null) return null;
   // A declaration needs a real budget to spend; `declareWar` charges CP.
   if (G.cpRemaining < 1) return null;
-  // A declaration spends CP from the impulse, so it needs the CP banked.  The
-  // `actionCpSpentThisImpulse` flag is NOT a gate: the bot sets it whenever it
-  // plays a card for CP, which is exactly how the CP got banked in the first
-  // place.
+  // `actionCpSpentThisImpulse` is NOT a gate: the bot sets it when it banks CP.
   if (G.powers[power].eliminated) return null;
-  // Errata 12.17: an ordinary impulse card on the table must be committed
-  // whole (cp === G.impulseCardCp) with nothing spent from it yet; otherwise
-  // any number of CP from the banked/chain budget is legal, so 2 stays the
-  // default.
+  // Errata 12.17: an impulse card must be committed whole with nothing spent;
+  // otherwise banked/chain CP is legal, so 2 stays the default.
   const cp = G.impulseCardCp ?? 2;
   if (G.cpRemaining < cp) return null;
   if (G.impulseCardCp !== null && G.cpRemaining !== G.impulseCardCp) return null;
 
   for (const defender of POWERS) {
     if (defender === power || G.powers[defender].eliminated) continue;
-    // 13.4: a declaration on an allied player power is refused outright, so
-    // the sweep never names one the engine will refuse.
+    // 13.4: a declaration on an allied power is refused outright.
     if (allied(G, power, defender)) continue;
-    // 13.5: a truce blocks a declaration.  Checked here as well as inside
-    // `validateWarAim`'s caller so the sweep never names a declaration the
-    // engine will refuse (a just-settled war leaves a 1-turn truce).
+    // 13.5: a truce blocks a declaration (a just-settled war leaves a 1-turn one).
     if (hasTruce(G, power, defender)) continue;
-    // `controlledBy` (not a raw `control` compare) is what `validateWarAim`
-    // uses, and it accounts for allied minors; comparing `control` directly
-    // picked the attacker's own spaces and produced `same-power` refusals.
+    // `controlledBy` (not raw `control`) is what `validateWarAim` uses.
     const objectives = Object.keys(SPACES).filter(
       (id) => SPACES[id].type === "key" && controlledBy(G, id, defender),
     );
@@ -327,28 +250,18 @@ const aggressiveWarDeclaration = (
   return null;
 };
 
-/**
- * One naval action for a seat, built through the engine's own route planner so
- * a refusal here is a real engine refusal.  Covers the three live naval
- * verbs the Rule 34 bot never uses: `constructFleet`, `navalMove` and
- * `navalBattle` (19.0 contact), which together drive 19.1–19.9.
- */
+/** One naval action (`constructFleet`, `navalMove`, `navalBattle`), driving 19.1–19.9. */
 const navalAction = (
   G: ImperialElegyState,
   power: Power,
 ): {move: string; args: unknown[]} | null => {
   const me = G.powers[power];
   if (me.eliminated) return null;
-  // Only a *live* Great War uses the GW budget; a finished war leaves `G.gw`
-  // behind with `active` false while the phase can still read `gwManeuver`.
+  // Only a *live* GW uses the GW budget; a finished war keeps `active` false.
   const gwManeuver = G.phase === "gwManeuver" && G.gw?.active === true;
-  // 27.1's impulse ledger refuses a second maneuver once the one budget action
-  // is spent (gwActionAllowance: "actionUsed"), which a raw budget check cannot
-  // see — the proposer must consult the same allowance the move uses.
+  // 27.1's ledger refuses a second maneuver once the budget action is spent.
   if (gwManeuver && hasLiveGwImpulse(G) && !gwActionAllowance(G, power, "naval").ok) return null;
-  // The live budget is the impulse CP in the action phase and the war/GW budget
-  // otherwise; `navalMove`/`navalBattle` charge it, so a 0 budget means every
-  // naval action would be refused.
+  // The live budget is impulse CP in the action phase, the war/GW budget otherwise.
   const budget = gwManeuver
     ? me.gwBudget ?? 0
     : G.phase === "wartime" && G.war
@@ -356,16 +269,11 @@ const navalAction = (
       : G.cpRemaining;
   if (budget < 1) return null;
 
-  // Every naval verb below charges the impulse/budget, and the bot may have
-  // spent it on a different action between two calls; re-check before naming a
-  // move so a 0-budget impulse cannot produce a refused action.
+  // The bot may have spent the budget between calls, so re-check.
   if (budget < 1) return null;
 
-  // 1. 19.10 amphibious assault: land up to two armies from a box that already
-  // holds them onto an adjacent enemy port.  Probed with the same check the
-  // move uses, so a refusal here is a real engine refusal.  Only once per
-  // impulse: the staging move keeps refilling the box, and a second landing
-  // would spend CP the impulse no longer has.
+  // 1. 19.10 amphibious assault, probed with the move's own check; once per
+  // impulse, since the staging move refills the box.
   const amphibKey = `${G.turn}:${power}:${G.cpRemaining}`;
   if ((G.phase === "action" || G.phase === "wartime") && G.flags.simAmphibLastKey !== amphibKey) {
     for (const box of Object.keys(G.spaces)) {
@@ -385,13 +293,11 @@ const navalAction = (
   }
 
 
-  // 19.1 only exists while two powers are at war: a peaceful sea move never
-  // opens an interception window, so the sweep would never exercise it.
+  // 19.1 only exists at war: a peaceful sea move never opens an interception window.
   const hostile = POWERS.some((other) => other !== power && atWar(G, power, other));
 
-  // 2. Attack with a fleet that already has a legal target (19.0 contact).
-  // A naval battle needs an *enemy* (at war), so the check is `hostileOwner`:
-  // neutral ships in a shared box are not a legal target.
+  // 2. Attack with a fleet that already has a legal target (19.0); a battle needs
+  // an *enemy*, so the check is `hostileOwner`.
   for (const unit of Object.values(G.units)) {
     if (unit.owner !== power || !unit.naval || !unit.space) continue;
     const from = unit.space;
@@ -405,9 +311,8 @@ const navalAction = (
     }
   }
 
-  // 3. Move a fleet toward the nearest enemy fleet, so contact eventually
-  // happens.  A move that ends in the enemy's box is still `navalMove` (the
-  // contact battle is resolved by the move itself, 19.0).
+  // 3. Move toward the nearest enemy fleet; a move into the enemy's box is still
+  // `navalMove` (19.0).
   const enemyBoxes = new Set<string>();
   for (const [id, space] of Object.entries(G.spaces)) {
     if (!space.units.some((uid) => {
@@ -421,11 +326,8 @@ const navalAction = (
     if (unit.owner !== power || !unit.naval || !unit.space) continue;
     const from = unit.space;
     const step = enemyBoxes.size > 0 ? nextHopToward(G, from, enemyBoxes) : null;
-    // Prefer an EMPTY box: a move straight into enemy ships resolves as a
-    // contact battle and closes the 19.1 reaction window before it can open.
-    // 19.1 needs an empty destination box next to an enemy-held port: a box
-    // with enemy ships resolves as a contact battle instead, which closes the
-    // reaction window before any interception can be attempted.
+    // Prefer an EMPTY box: a move into enemy ships resolves as a contact battle,
+    // closing the 19.1 window (an empty box next to an enemy port).
     const interceptable = neighboursOf(from).filter((id) => {
       if (!isNavalBox(id) || navalUnitsIn(G, id).length > 0) return false;
       return Object.keys(SPACES).some((port) =>
@@ -439,32 +341,22 @@ const navalAction = (
       if (!G.spaces[to]) continue;
       const contact = navalUnitsIn(G, to).some((other) => hostileOwner(G, power, other.owner));
       // 26.x is stricter than 12.3: a GW naval move must end in a naval box or
-      // a friendly port.  Ending in a neutral/enemy port is refused by
-      // `performGwManeuver` even though the action-phase planner allows it.
+      // friendly port.
       if (gwManeuver && !isNavalBox(to) && !friendlySpace(G, to, power)) continue;
-      // 5.5.4: a port holds at most four naval units.  The engine refuses a
-      // move that would end overstacked; naming it just produces a rejected
-      // action, so skip a full port (a contact battle is still allowed).
+      // 5.5.4: a port holds at most four naval units, so skip a full port.
       if (!isNavalBox(to) && !contact && navalUnitsIn(G, to).length >= PORT_NAVAL_LIMIT) continue;
       if (budget < 1) return null;
-      // 32.5: during the GW rebels and non-rebels cannot coexist, and the flow
-      // refuses a naval move into a rebel space.  Ask the same destination gate
-      // the flow uses so the sweep never names that move.
+      // 32.5: rebels and non-rebels cannot coexist, so ask the flow's gate.
       if (gwManeuver && maneuverDestinationProblem(G, power, {kind: "naval", to, unitIds: [unit.id]}) !== null) continue;
-      // Let the planner decide: it refuses an empty enemy/neutral port (that
-      // needs an amphibious assault) and allows a port holding enemy ships
-      // (19.0 contact).  Forcing `allowEnemyDestination` named illegal moves.
+      // Let the planner decide: it refuses an empty enemy/neutral port and allows
+      // one holding enemy ships (19.0).
       const plan = planNavalMove(G, power, from, to, contact ? {allowEnemyDestination: true} : {});
       if (!plan.ok || plan.cost < 1) continue;
       return {move: "navalMove", args: [[unit.id], to]};
     }
   }
 
-  // 4. 19.1 interception.  The engine opens a `navalInterception` pending
-  // decision after a naval move and the sweep answers it with the first
-  // `intercept:<port>` option, so that path is already covered; this
-  // standalone move is only reachable from the board's explicit button, and a
-  // random pending answer may decline it, so it is offered here too.
+  // 4. 19.1 interception: a random answer may decline the board's button.
   for (const port of Object.keys(G.spaces)) {
     if (isNavalBox(port) || !portBoxes(port).length) continue;
     if (!friendlySpace(G, port, power)) continue;
@@ -489,11 +381,7 @@ const navalAction = (
   return null;
 };
 
-/**
- * One aggressive GW maneuver for a seat: deploy/refit/march into contact.
- * Deliberately engine-shaped (it only reads state and names a real move), so
- * a refusal here is a genuine engine refusal rather than a bot heuristic.
- */
+/** One aggressive GW maneuver for a seat: deploy/refit/march into contact. */
 const aggressiveGwMove = (
   G: ImperialElegyState,
   power: Power,
@@ -504,10 +392,9 @@ const aggressiveGwMove = (
   if (me.eliminated) return null;
   const enemies = gwEnemiesOf(G, power);
   if (enemies.length === 0) return null;
-  // Both GW steps spend the same war budget.
+  // Both GW steps spend the same budget.
   if ((me.gwBudget ?? 0) < 1) return null;
-  // 27.1's impulse ledger refuses a second maneuver once the one budget action
-  // is spent; consult the same allowance the move uses.
+  // 27.1's ledger refuses a second maneuver once the budget action is spent.
   if (phase === "gwManeuver" && G.gw?.active === true && hasLiveGwImpulse(G)
     && !gwActionAllowance(G, power, "march").ok) return null;
 
@@ -530,11 +417,9 @@ const aggressiveGwMove = (
       return hostileOwner(G, power, unit.owner);
     })) enemySpaces.add(id);
   }
-  // 26.x: a land battle is declared from an adjacent friendly space; marching
-  // *into* an enemy-held space is illegal (the destination must be friendly).
+  // 26.x: a land battle starts from an adjacent friendly space.
   for (const [id, space] of Object.entries(G.spaces)) {
-    // A naval box holds ships, never a land-battle origin (26.x); naming one
-    // makes `performGwManeuver` refuse with "Land battles need land spaces".
+    // A naval box is never a land-battle origin (26.x).
     if (isNavalBox(id)) continue;
     for (const uid of space.units) {
       const unit = G.units[uid];
@@ -545,8 +430,7 @@ const aggressiveGwMove = (
       }
     }
   }
-  // Otherwise march one hop toward the nearest enemy, but only into a space the
-  // engine will accept: a friendly destination with no hostile army in it.
+  // Otherwise march one hop toward the nearest enemy, into a friendly empty space.
   for (const [id, space] of Object.entries(G.spaces)) {
     for (const uid of space.units) {
       const unit = G.units[uid];
@@ -563,7 +447,7 @@ const aggressiveGwMove = (
       return {move: "gwMarch", args: [unit.id, step]};
     }
   }
-  // Refit a reduced unit rather than wasting the impulse.
+  // Refit a reduced unit.
   const reduced = Object.values(G.units).find(
     (unit) => unit.owner === power && !unit.naval && unit.steps < 2,
   );
@@ -595,11 +479,7 @@ const nextHopToward = (G: ImperialElegyState, from: string, targets: Set<string>
   return null;
 };
 
-/**
- * Probe a GW maneuver on a deep clone with the real flow, so the aggressive
- * driver only ever names a move the engine accepts (a refused move would look
- * like an engine bug but is really a bad heuristic).
- */
+/** Probe a GW maneuver on a deep clone, so the driver never names a refused move. */
 const probeGwManeuver = (
   G: ImperialElegyState,
   power: Power,
@@ -642,8 +522,7 @@ export function runSeededGame(opts: SimOptions): SimResult {
   const rng = opts.rng ?? mulberry32(0x51ed);
   const maxSteps = opts.maxSteps ?? 20000;
 
-  // One authoritative server state.  Per-seat views are derived with the same
-  // `playerView` the online server uses, mirroring the hotseat board.
+  // One authoritative server state; per-seat views come from `playerView`.
   let state: any = InitializeGame({game, numPlayers: 6});
   if (opts.greatWar) {
     state = reducer(state, {type: "MAKE_MOVE", payload: {type: "simOutbreak", args: [], playerID: state.ctx.currentPlayer}});
@@ -656,9 +535,8 @@ export function runSeededGame(opts: SimOptions): SimResult {
   const viewFor = (seat: string | null): ImperialElegyState => {
     const cached = seat === null ? undefined : views.get(seat);
     if (cached !== undefined) return cached;
-    // `redactForView` builds its own deep copy, so `state.G` must not be
-    // cloned again here: one JSON round-trip per step is the harness's largest
-    // avoidable cost (the census pays it 19 200 times).
+    // `redactForView` deep-copies, so don't clone again: a JSON round-trip per
+    // step is the largest cost.
     const G = redactForView(state.G as ImperialElegyState, seat, state.ctx) as ImperialElegyState;
     ensureStateDefaults(G);
     if (seat !== null) views.set(seat, G);
@@ -674,21 +552,18 @@ export function runSeededGame(opts: SimOptions): SimResult {
   let fullChecks = 0;
   let phaseBoundaries = 0;
   let steps = 0;
-  /** Repeated identical rejected decision detector (mirrors the board's escape). */
+
   let repeat = {key: "", count: 0};
   /** (power|target|objective) declarations the engine refused — never retried. */
   let warRefused = false;
-  /** True when this iteration already staged amphibious units (bounds a retry). */
+
   let stagedThisStep = false;
   let navalOverrideBlocked = false;
   const refusedNaval = new Set<string>();
   /** Recruit attempts the engine refused (4.2 ceilings) — never re-proposed. */
   const refusedRecruit = new Set<string>();
-  /** A GW card the engine refused this game — the seat falls back to its exit. */
-  // A GW card move the engine refused is not retried for that power/card/mode,
-  // but the marker must not leak to other seats: a refused GE event play used
-  // to turn every later UK GW action into `gwPass`, deadlocking a UK holding
-  // the mandatory Exhaustion card.
+  // A refused GW card move is not retried for that power/card/mode, and the
+  // marker must not leak to other seats (it would turn their plays into `gwPass`).
   const refusedGwCards = new Set<string>();
 
   for (; steps < maxSteps; steps += 1) {
@@ -702,11 +577,8 @@ export function runSeededGame(opts: SimOptions): SimResult {
       issues.push({kind: "stall", step: steps, turn: G.turn, phase: G.phase, power: null, detail: "no acting seat"});
       break;
     }
-    // 9.1: every surviving seat must close its negotiation segment before any
-    // seat may pile its home card.  The bot returns `finishNegotiation` but
-    // `actingSeatFor` keeps naming the current player, so the harness has to
-    // sweep the strip the way the hotseat driver does.  Without this every
-    // game deadlocks on the first seat's `pileHomeCard` refusal.
+    // 9.1: every surviving seat must close its negotiation segment before any seat
+    // may pile its home card, so sweep the strip like the hotseat driver.
     let forcedNegotiation = false;
     if (!G.pending && G.phase === "diplomacy") {
       const owing = POWERS.find((candidate) =>
@@ -716,8 +588,7 @@ export function runSeededGame(opts: SimOptions): SimResult {
         forcedNegotiation = true;
       }
     }
-    // In sequential phases the bot must be asked for the seat that still owes
-    // an action; the pending owner wins.
+    // Ask the seat that still owes an action; the pending owner wins.
     const view = viewFor(seat);
     const power = POWERS[Number(seat)] ?? (G.pending?.power as Power) ?? null;
 
@@ -729,14 +600,11 @@ export function runSeededGame(opts: SimOptions): SimResult {
         state = staged;
         views.clear();
       }
-      // Restart the iteration with the staged state: `G`/`seat` above were read
-      // before the staging move, and building a decision from them would name
-      // units that no longer exist.  `stagedThisStep` bounds the restart so a
-      // rejected staging move cannot spin.
+      // Restart with the staged state: `G`/`seat` predate the staging move.
       if (!stagedThisStep) {
         stagedThisStep = true;
-        // Re-enter the loop *without* consuming a step: `for` increments after
-        // the body, so compensate once.
+        // Re-enter the loop without consuming a step (the `for` increments after
+        // the body, so compensate once).
         steps -= 1;
         continue;
       }
@@ -755,8 +623,7 @@ export function runSeededGame(opts: SimOptions): SimResult {
           return {move: "resolvePending", args: [pendingView.options[0].id]};
         }
         const botMove = botDecision(view, state.ctx, power as Power);
-        // In wartime the Rule 34 bot only ever passes; a naval sortie is what
-        // opens the 19.1 interception window, so prefer it when available.
+        // In wartime the Rule 34 bot only passes; a naval sortie opens 19.1.
         if (opts.navy && state.ctx.phase === "wartime" && botMove.move === "passWarMove") {
           const naval = navalAction(view, power as Power);
           if (naval !== null && (naval.move === "navalMove" || naval.move === "navalBattle" || naval.move === "amphibiousAssault")) {
@@ -772,12 +639,9 @@ export function runSeededGame(opts: SimOptions): SimResult {
         return {move: "__none__", args: []};
       }
     })();
-    // The staging move above may have replaced `state`, so `G` is stale: any
-    // later read of units/CP must come from the current state or the harness
-    // names a unit id that no longer exists (and the engine rightly refuses).
+    // The staging move may have replaced `state`, so `G` is stale; read the live one.
     const liveG = state.G as ImperialElegyState;
-    // A move the engine already refused is never named again: the sweep's job
-    // is to explore legal states, and repeating a refusal only re-stalls it.
+    // A refused move is never named again; repeating it only re-stalls the sweep.
     if (decision.move === "playGwCardMove") {
       const card = liveG.powers[power as Power]?.gwCard ?? "";
       const mode = String((decision.args ?? [])[0] ?? "");
@@ -795,13 +659,8 @@ export function runSeededGame(opts: SimOptions): SimResult {
         decision.args = exit.args ?? [];
       }
     }
-    // Aggressive mode: declare a legal war when the action phase would
-    // otherwise just bank CP, so the `wartime` phase actually runs.  The
-    // declaration belongs to the *active* power: in the action phase only that
-    // seat may act, and `power` can differ (a stale per-seat view).
-    // A refused declaration is not retried: `warRetry` remembers the exact
-    // (power, target, objective) that the engine refused so the sweep cannot
-    // spin on it the way the real hotseat bot would have.
+    // Aggressive mode: declare a legal war when the action phase would otherwise
+    // just bank CP, so `wartime` runs. It belongs to the *active* power.
     if ((opts.war || opts.navy) && !liveG.pending && liveG.phase === "action"
       && power === liveG.activePower && !warRefused
       && (decision.move === "playCard" || decision.move === "pass" || decision.move === "placeMpit" || decision.move === "buildFort")) {
@@ -811,15 +670,12 @@ export function runSeededGame(opts: SimOptions): SimResult {
         decision.args = declaration.args;
       }
     }
-    // Navy mode: replace a passive naval/CP action with a real naval one.
+
     if (opts.navy && !liveG.pending && (liveG.phase === "action" || liveG.phase === "gwManeuver" || liveG.phase === "wartime")
       && power === liveG.activePower
       && (decision.move === "pass" || decision.move === "placeMpit"
         || decision.move === "buildFort" || decision.move === "gwPass" || decision.move === "playCard")) {
-      // A sortie the engine would refuse (no budget left, or a power that is
-      // not a belligerent) is decided *before* the refusal ledger below, so the
-      // ledger only ever records real engine refusals and the override keeps
-      // the bot's own legal decision otherwise.
+      // Decide affordability before the refusal ledger, so it records only real refusals.
       const naval = navalAction(liveG, liveG.activePower);
       const liveBudgetEarly = liveG.phase === "gwManeuver" && liveG.gw?.active === true
         ? liveG.powers[liveG.activePower].gwBudget ?? 0
@@ -830,9 +686,7 @@ export function runSeededGame(opts: SimOptions): SimResult {
         || liveG.gw?.belligerents.includes(liveG.activePower) === true;
       const proposable = naval !== null && belligerentEarly
         && (naval.move === "navalIntercept" || liveBudgetEarly >= 1);
-      // A refused battle is remembered the same way a refused move is: the
-      // sweep probes with the live engine, so re-naming one it already saw
-      // refused only re-stalls the run.
+      // A refused battle is remembered like a refused move.
       if (proposable && naval !== null && naval.move === "navalBattle") {
         const [from, to] = naval.args as [string, string];
         if (refusedNaval.has(`${from}|${to}`)) {
@@ -845,33 +699,21 @@ export function runSeededGame(opts: SimOptions): SimResult {
       if (proposable && naval !== null && naval.move === "navalMove") {
         const [ids, dest] = naval.args as [string[], string];
         if (refusedNaval.has(`${ids[0]}|${dest}`)) {
-          // Skip a move this sweep already saw refused (a fleet stranded in a
-          // port that stopped being friendly); otherwise it re-sends forever.
-          // The fallback is the *phase's own* exit: this branch runs in the
-          // action phase, a limited war and the Great War, and a hard-coded
-          // 12.0 `pass` is refused outside the action phase (the batch reported
-          // `invalid move: pass` in gwManeuver 192 times for one seed, which
-          // looked like an engine lock but was this sweep rewriting a legal
-          // ghwPass).
-          // The phase's own exit, from the engine that owns the mapping.
+          // Skip a move this sweep already saw refused, falling back to the phase's
+          // own exit (a hard-coded 12.0 `pass` is refused outside the action phase).
           const exit = phaseExitMove(liveG);
           decision.move = exit.move;
           decision.args = exit.args ?? [];
           navalOverrideBlocked = true;
         }
       }
-      // Re-check affordability against the live impulse: the CP may have been
-      // spent between the budget snapshot inside `navalAction` and here.
+      // Re-check affordability: CP may have been spent since `navalAction`'s snapshot.
       const liveBudget = liveG.phase === "gwManeuver" && liveG.gw?.active === true
         ? liveG.powers[liveG.activePower].gwBudget ?? 0
         : liveG.phase === "wartime" && liveG.war
           ? liveG.war.budgets[liveG.activePower] ?? 0
           : liveG.cpRemaining;
-      // A sortie the engine would refuse (no budget left, or a power that is
-      // not a belligerent) is not proposed at all: the sweep keeps the bot's
-      // own, legal decision instead of re-sending a move the engine must
-      // refuse.  Without this the override re-named the same refused sortie
-      // every step and the run stalled on a legal state.
+      // A sortie the engine would refuse is not proposed; keep the bot's own decision.
       const belligerent = liveG.phase !== "gwManeuver"
         || liveG.gw?.belligerents.includes(liveG.activePower) === true
         || liveG.gw?.neutralImpulses !== undefined;
@@ -883,10 +725,7 @@ export function runSeededGame(opts: SimOptions): SimResult {
       }
       navalOverrideBlocked = false;
     }
-    // Aggressive mode: override a passive decision with a real maneuver so the
-    // contact/battle/retreat paths are exercised through the engine.  The move
-    // is probed with the real flow first, so a refusal reported below is always
-    // an engine refusal rather than a heuristic mistake.
+    // Aggressive mode: override a passive decision with a maneuver, probed first.
     if (opts.aggressive && !G.pending && (G.phase === "gwManeuver" || G.phase === "gwPlanning")) {
       const attacking = aggressiveGwMove(view, power as Power, G.phase as "gwPlanning" | "gwManeuver");
       const probed = attacking !== null && probeGwManeuver(G, power as Power, attacking.move, attacking.args);
@@ -927,36 +766,31 @@ export function runSeededGame(opts: SimOptions): SimResult {
       event.status = err.type === "InactivePlayer" ? "invalid" : "invalid";
       event.error = `${err.type}: ${JSON.stringify(err.payload ?? null)}`;
       let reason = "";
-      // Ask the flow itself why a GW maneuver was refused; the reducer only
-      // says "invalid_move", which cannot distinguish a real engine refusal
-      // from a bad heuristic in this harness.
+      // Ask the flow why a GW maneuver was refused; the reducer only says
+      // "invalid_move".
       if (decision.move === "declareWar") warRefused = true;
       if (decision.move === "navalMove") {
         const [ids, dest] = (decision.args ?? []) as [string[], string];
         if (ids?.[0]) refusedNaval.add(`${ids[0]}|${dest}`);
       }
       if (decision.move === "playGwCardMove") {
-        // A GW card the engine refuses (its timing window closed on this seat)
-        // is not proposed again for the same power/card/mode.
+        // A GW card the engine refuses is not proposed again for this seat.
         const card = before.powers[power as Power]?.gwCard ?? "";
         const mode = String((decision.args ?? [])[0] ?? "");
         refusedGwCards.add(`${power}:${card}:${mode}`);
-        // `gwCardProblem` is the whole gate the move and the tray share, so a
-        // refusal here should name the impulse state that closed it.
+        // `gwCardProblem` is the move's gate, so name the impulse state that closed it.
         reason = ` [playGwCardMove power=${String(power)} card=${card} mode=${mode}`
           + ` problem=${String(gwCardProblem(before, power as Power, mode as "event" | "cp"))}`
           + ` neutral=${String(before.gw?.neutralImpulses)} active=${String(before.activePower)}`
           + ` phase=${before.phase} facedown=${facedownGwCombatCards(before).length}]`;
       }
       if (decision.move === "recruit") {
-        // 4.2's British/Indian counter and manpower ceilings refuse this build;
-        // retrying it only re-stalls the run on a legal board.
+        // 4.2's British/Indian counter and manpower ceilings refuse this build.
         const [space, kind] = (decision.args ?? []) as [string, string];
         if (space && kind) refusedRecruit.add(`${space}|${kind}`);
       }
       if (decision.move === "navalBattle") {
-        // A battle the engine refused is not proposed again: the sweep has no
-        // way to make it legal, and re-sending it stalled the run.
+        // A battle the engine refused is not proposed again.
         const [from, to] = (decision.args ?? []) as [string, string];
         if (from && to) refusedNaval.add(`${from}|${to}`);
       }
@@ -1053,34 +887,28 @@ export function runSeededGame(opts: SimOptions): SimResult {
     opts.trace?.(steps, event);
     state = next;
     if (opts.navy && decision.move === "amphibiousAssault" && event.status === "ok") {
-      // Mark this impulse as landed so the staging refill cannot produce a
-      // second attack the impulse can no longer pay for.
+      // Mark this impulse as landed so the staging refill cannot re-attack.
       const marked = reducer(state, {type: "MAKE_MOVE", payload: {type: "simMarkAmphibious", args: [`${(state.G as ImperialElegyState).turn}:${String(power)}:${(state.G as ImperialElegyState).cpRemaining}`], playerID: seat}});
       if (!marked.transients?.error) state = marked;
       views.clear();
     }
     views.clear();
     const after = state.G as ImperialElegyState;
-    // Cheap checks run after every action; the full set recomputes the board
-    // (A07) and walks the whole state (A16), so it is paid for only at a phase
-    // boundary and on a fixed cadence.  A16's JSON round trip is the one piece
-    // that stays at the boundary alone.
+    // Cheap checks run after every action; the full set recomputes the board (A07)
+    // and walks the whole state (A16), so it runs only at a phase boundary and on
+    // a fixed cadence.
     const phaseBoundary = after.phase !== beforePhase;
     const invariantLevel: CheckLevel = phaseBoundary || steps % 25 === 0 ? "full" : "cheap";
     if (invariantLevel === "full") fullChecks += 1;
     if (phaseBoundary) phaseBoundaries += 1;
-    // `C01` only has something to say when the reducer refused the action: a
-    // transient error (a rejected `INVALID_MOVE`) or a returned-unchanged
-    // state is the framework's "nothing happened" answer, and it must be true
-    // byte for byte.  Any other step leaves `refused` undefined, so the check
-    // is skipped.
+    // `C01` only speaks when the reducer refused the action (a rejected
+    // `INVALID_MOVE` or an unchanged state), and must be true byte for byte.
     const refused = event.status === "invalid" || !changed;
     const violations = checkAll(after, {level: invariantLevel, before, phaseBoundary, refused});
     for (const violation of violations) {
       invariantCounts[violation.code] = (invariantCounts[violation.code] ?? 0) + 1;
-      // A warn (a new C-group check, or a known-transient overstack) is
-      // reported in the census's warn table, so its first sample is kept too;
-      // only errors gate, but a reader needs the sample to triage a warn.
+      // A warn is reported in the census's warn table, so keep its first sample;
+      // only errors gate.
       if (invariantSamples[violation.code] === undefined) {
         invariantSamples[violation.code] = violation.path + ": " + violation.msg;
       }
@@ -1088,8 +916,8 @@ export function runSeededGame(opts: SimOptions): SimResult {
     opts.observe?.(steps, after, event);
     const errors = violations.filter((violation) => violation.severity === "error");
     if (errors.length > 0) {
-      // The counts above stay complete; the issue list is capped so a state
-      // that breaks one rule on every step cannot grow the report unboundedly.
+      // Counts stay complete; the issue list is capped so a state that breaks one
+      // rule every step cannot grow the report unboundedly.
       if (invariantIssues < 50) {
         invariantIssues += 1;
         issues.push({
@@ -1100,10 +928,8 @@ export function runSeededGame(opts: SimOptions): SimResult {
         });
       }
     }
-    // A rejected move leaves the state untouched, so an identical decision on
-    // an identical state is the board's "bot is stuck" signal.  Report it once
-    // and escape with a legal move so the rest of the game can be explored
-    // (the hotseat board does the same).
+    // A rejected move leaves the state untouched, so an identical decision means
+    // the bot is stuck: report it once and escape with a legal move.
     if (event.status === "invalid" || !changed) {
       const decisionKey = `${decision.move}|${JSON.stringify(decision.args ?? [])}|${beforeStepSignature}`;
       repeat = repeat.key === decisionKey ? {key: decisionKey, count: repeat.count + 1} : {key: decisionKey, count: 1};
@@ -1147,9 +973,9 @@ export function runSeededGame(opts: SimOptions): SimResult {
       repeat = {key: "", count: 0};
     }
 
-    // Keep the loop bounded but let the game finish naturally.
+    // Let the game finish naturally, but keep the loop bounded.
     if (steps > 0 && steps % 500 === 0) {
-      // Cheap progress guard: a game that never leaves turn 1 is stalled.
+
       if (after.turn === 1 && after.log.length < 10) {
         issues.push({kind: "stall", step: steps, turn: after.turn, phase: after.phase, power, detail: "no progress in 500 steps"});
         break;

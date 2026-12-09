@@ -1,21 +1,13 @@
 /**
  * Whether a naval battle can start, and why not — the same shape as
- * `landBattleStatus.ts`, which the land row already uses.
+ * `landBattleStatus.ts`.  The row, the map rings and the refusal toast read this one
+ * answer instead of three weaker tests (adjacency alone, a local hostility check, a
+ * copy of the GW/CP logic).
  *
- * The engine gate (`beginNavalBattle`) refuses only "no ship of mine can
- * attack"; the rest of the question was asked by the board with a weaker test:
- * the Orders row looked only at "is an enemy fleet adjacent" (it ignored the
- * phase, the turn and CP, so it was clickable at 0 CP and the click then
- * cancelled in silence), the map ringed neighbours with a locally written
- * hostility check, and the refusal toast had a copy of the GW/CP logic.
- *
- * Here the row, the rings and the toast read one answer.  The reachability
- * gates (a strait crossing needs a decision, 3.4.1) are deliberately *not* a
- * blocker: that is a prompt the move raises, not a refusal, and hiding the
- * target would hide a legal battle.
- *
- * Engine unchanged: `beginNavalBattle` still owns the forces, and 19.0's
- * "ending in a space with enemy ships is a battle" is the target test below.
+ * The reachability gates (a strait crossing needs a decision, 3.4.1) are deliberately
+ * *not* a blocker: that is a prompt the move raises, not a refusal, and hiding the
+ * target would hide a legal battle.  `beginNavalBattle` still owns the forces, and
+ * 19.0's "ending in a space with enemy ships is a battle" is the target test below.
  */
 import type {ImperialElegyState, Power, SpaceId} from "../types";
 import {neighboursOf} from "../constant/spaces";
@@ -47,9 +39,8 @@ export type NavalBattleBlocker =
   /** No adjacent space holds an enemy fleet. */
   | {code: "no-enemy-fleet"}
   /**
-   * A foreign fleet stands next door, but the rules do not let this seat attack
-   * it (an undeclared power, 32.3's Great War neutral).  Saying "no enemy
-   * fleet" here contradicted what the player could see on the map.
+   * A foreign fleet stands next door but is not attackable (an undeclared power,
+   * 32.3's Great War neutral); say so, not "no enemy fleet".
    */
   | {code: "foreign-not-belligerent"; space: SpaceId};
 
@@ -91,11 +82,9 @@ const unalliedFleetHere = (G: ImperialElegyState, power: Power, space: SpaceId):
   navalUnitsIn(G, space).some((unit) => !onMySide(G, power, unit.owner, space));
 
 /**
- * The adjacent spaces whose naval battle the engine would accept right now:
- * a neighbour holding a hostile fleet (19.0 makes that a contact battle).
- *
- * Same-box battles are not listed: two hostile fleets in one box are resolved
- * by 15.1 at the start of the maneuver, never by an "attack here" ring.
+ * The adjacent spaces whose naval battle the engine would accept now: a neighbour
+ * holding a hostile fleet (19.0 makes that a contact battle).  Same-box battles are
+ * not listed: 15.1 resolves them at the start of the maneuver.
  */
 export const legalNavalBattleTargets = (
   G: ImperialElegyState,
@@ -107,8 +96,8 @@ export const legalNavalBattleTargets = (
   );
 
 /**
- * The blocker every naval-battle control shares: a pending battle, the phase,
- * the turn and the budget.
+ * The blocker every naval-battle control shares: a pending battle, the phase, the
+ * turn and the budget.
  */
 const sharedBlocker = (
   G: ImperialElegyState,
@@ -143,8 +132,7 @@ export const navalBattleBlocker = (
   if (shared !== null) return shared;
   if (legalNavalBattleTargets(G, power, space).length > 0) return null;
   const targets = neighboursOf(space).filter((id) => G.spaces[id] !== undefined);
-  // Nothing attackable — but is there a fleet the player can see and the rules
-  // forbid?  Name its space rather than claim the sea is empty.
+  // Nothing attackable — but is there a visible fleet the rules forbid?  Name its space.
   const visible = targets.find((id) => unalliedFleetHere(G, power, id));
   return visible === undefined ? {code: "no-enemy-fleet"} : {code: "foreign-not-belligerent", space: visible};
 };

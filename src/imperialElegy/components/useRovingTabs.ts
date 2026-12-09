@@ -1,12 +1,10 @@
 import React from "react";
 
 /**
- * Roving tabindex for a `tablist`.
- *
- * Arrow keys move between tabs, Home/End jump to the first/last, and the tab
- * that receives focus is also selected (the automatic-activation pattern the
- * board uses everywhere, so a keyboard user never has to press Enter twice).
- * Returns the props each tab needs; the caller keeps the selection state.
+ * Roving tabindex for a `tablist`: arrow keys move between tabs, Home/End jump
+ * to the first/last, and the focused tab is selected (automatic activation, so
+ * a keyboard user never presses Enter twice).  The caller keeps the selection
+ * state.
  */
 export interface RovingTabProps {
   ref: (node: HTMLButtonElement | null) => void;
@@ -26,8 +24,7 @@ export const useRovingTabs = (
     const next = (from + delta + keys.length) % keys.length;
     const key = keys[next];
     onSelect(key);
-    // Focus after the re-render that moves `tabIndex`, so the browser can
-    // keep the focus on a tab that is now tabbable.
+    // Focus after the re-render that moves `tabIndex`, so the browser can keep the focus on a tab that is now tabbable.
     window.setTimeout(() => nodes.current.get(key)?.focus(), 0);
   };
 

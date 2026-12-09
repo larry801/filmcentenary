@@ -1,7 +1,7 @@
 /**
- * CardInspector — SSR-rendered with `renderToStaticMarkup`, which also proves
- * the component is safe on the server: no MUI, no DOM access during render,
- * and a closed inspector emits nothing at all.
+ * CardInspector — SSR-rendered with `renderToStaticMarkup`, proving it is safe on
+ * the server (no MUI, no DOM during render) and that a closed inspector renders
+ * nothing.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -72,8 +72,7 @@ describe("CardInspector", () => {
     expect(markup).toContain('data-testid="ie-card-inspector-unavailable"');
     expect(markup).toContain('data-testid="ie-card-inspector-close"');
     expect(markup).toContain("Close");
-    // The scan is one tap away, behind a button; it is not part of the reading
-    // view and nothing is fetched until that button is pressed.
+    // The scan sits one tap behind a button; nothing is fetched until pressed.
     expect(markup).toContain('data-testid="ie-card-inspector-original"');
     expect(markup).toContain("Original card image");
     expect(markup).toContain('aria-pressed="false"');
@@ -84,22 +83,20 @@ describe("CardInspector", () => {
   test("the dialog contract is explicit in static markup", () => {
     const markup = render();
 
-    // The focus trap (and screen readers) need a real modal contract even
-    // before any DOM effect runs: role, modality, a name, and a named close.
+    // The focus trap needs a real modal contract before any DOM effect runs.
     expect(markup).toContain('role="dialog"');
     expect(markup).toContain('aria-modal="true"');
     expect(markup).toContain('aria-label="The Eastern Question"');
     expect(markup).toContain('aria-label="Close"');
     expect(markup).toContain('type="button"');
-    // `useFocusTrap` focuses the first tab stop on open: the close control must
-    // precede the card operations, or keyboard focus lands inside the actions.
+    // `useFocusTrap` focuses the first tab stop, so close must precede actions.
     expect(markup.indexOf('data-testid="ie-card-inspector-close"'))
       .toBeLessThan(markup.indexOf('data-testid="ie-card-inspector-actions"'));
   });
 
   test("print mode preference still opens on the localized face, one language at a time", () => {
-    // A reader who prefers printed faces in the hand must not get the English
-    // scan stacked over the Chinese transcription inside the panel.
+    // A print-preferring reader must not get the English scan stacked over the
+    // Chinese transcription inside the panel.
     const markup = render({mode: "print", locale: "zh_CN"});
 
     expect(markup).toContain('data-face-mode="print"');
@@ -107,8 +104,7 @@ describe("CardInspector", () => {
     expect(markup).toContain("东方问题");
     expect(markup).not.toContain("<img");
     expect(markup).not.toContain("/imperial-elegy/cards/action-001.jpg");
-    // Nothing at all prints the other language: neither the old "事件文本"
-    // panel under the scan nor the face's own "English text" disclosure.
+    // Neither the old "事件文本" panel nor the face's "English text" disclosure.
     expect(markup).not.toContain('data-testid="ie-card-inspector-text"');
     expect(markup).not.toContain("事件文本");
     expect(markup).not.toContain('lang="en"');
@@ -141,8 +137,7 @@ describe("CardInspector", () => {
   test("the original button toggles the body between the face and the scan", () => {
     const source = readFileSync(join(__dirname, "CardInspector.tsx"), "utf8");
 
-    // The scan replaces the face in the body while the toggle is pressed, so
-    // the header, the close control and the operations stay in place.
+    // The scan replaces the face in the body; header, close and operations stay.
     expect(source).toMatch(/showingScan && originalImage !== null \? \(\s*<img/);
     expect(source).toContain("onClick={() => setShowingScan((shown) => !shown)}");
     expect(source).toContain('aria-pressed={showingScan}');
@@ -173,9 +168,9 @@ describe("CardInspector", () => {
   });
 
   // jsdom is not installed (Jest runs with `testEnvironment: "node"`), so the
-  // trap's runtime behaviour cannot be exercised here.  Assert the wiring
-  // statically instead: the dialog's ref is the shared trap's, and the trap is
-  // active exactly while the inspector is open, with Escape routed to close.
+  // trap's runtime behaviour cannot be exercised here; assert the wiring
+  // statically: the ref is the shared trap's, active exactly while open, with
+  // Escape routed to close.
   test("the dialog is wired to the shared focus trap", () => {
     const source = readFileSync(join(__dirname, "CardInspector.tsx"), "utf8");
 

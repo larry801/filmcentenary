@@ -1,37 +1,26 @@
 /**
- * The decline-button audit: every pending kind is accounted for exactly once.
+ * The decline-button audit: every pending kind is accounted for exactly once, so
+ * the panel's generic 拒绝 is honest only where `declinePending` does what the
+ * button says.  Three classes cover `PENDING_KINDS`:
  *
- * The panel's generic 拒绝 button is only honest when the engine's
- * `declinePending` fallback would do what the button says.  Three classes cover
- * every kind in `PENDING_KINDS`:
+ * 1. mandatory (`MANDATORY_PENDING_KINDS`) — the rules require an answer and the
+ *    fallback would auto-pick; no 拒绝 is offered.
+ * 2. self-answering (the map below) — the pending prints the exact option
+ *    `declinePending` picks, so `DECLINE_EQUIVALENT_OPTION_IDS` hides the duplicate.
+ * 3. decline-legal (the set below) — an optional window with no printed no-op.
  *
- * 1. mandatory (`MANDATORY_PENDING_KINDS` in `useBoardModel.ts`) — the rules
- *    require an answer and the engine's fallback would auto-pick; the panel
- *    never offers 拒绝.
- * 2. self-answering (the map below) — the pending always prints the exact
- *    option `declinePending` would pick, so the printed button already is the
- *    decline and `DECLINE_EQUIVALENT_OPTION_IDS` hides the duplicate generic
- *    button.
- * 3. decline-legal (the set below) — an optional window with no printed no-op,
- *    where 拒绝 is a genuine, distinct answer.
- *
- * A new kind added to `PENDING_KINDS` without a class here fails this suite,
- * and so does a self-answering id the dedup set does not know.  The mapping is
- * the verified routing of `declinePendingDecision` in `moves.ts`; each entry
- * names the rule its fallback answers.
+ * A new kind without a class here fails this suite; each entry names its rule.
  */
 import {PENDING_KINDS} from "../types";
 import {DECLINE_EQUIVALENT_OPTION_IDS, pendingDeclinesItself} from "./PendingPanel";
 import {MANDATORY_PENDING_KINDS} from "./useBoardModel";
 
-// The audit imports the real hook module, whose component chain pulls the
-// app stylesheet; the constants under test need none of the rendering.
+// The real hook module's chain pulls the stylesheet; the constants need none.
 jest.mock("./theme", () => ({IEPanel: () => null, IEBadge: () => null, IEChip: () => null}));
 
 /** kind → the printed option id `declinePending` resolves to. */
 const SELF_ANSWERING: Readonly<Record<string, string>> = {
-  // 16.1.4/16.1.5: declining a peace proposal keeps the war going — the same
-  // answer as the printed "Decline — keep fighting".
+  // 16.1.4/16.1.5: the printed "Decline — keep fighting" keeps the war going.
   warPeace: "decline",
   // UK Balance of Power: the card is spent either way; declining draws a card.
   balanceOfPower: "decline",
@@ -51,8 +40,8 @@ const SELF_ANSWERING: Readonly<Record<string, string>> = {
   napoleonsLegacy: "decline",
   // 33.1 Blood and Iron!: declining searches nothing and draws NGs normally.
   bloodAndIron: "draw",
-  // The elite's printed "do not use its bonus" is the only real decline; the
-  // generic fallback would pick the first option and *commit* the elite.
+  // The elite's "do not use its bonus" is the only decline; the fallback would
+  // pick option one and *commit* the elite.
   combatElite: "decline",
   // A091 / 18.4: same shape — the generic fallback would inflict the +1 loss.
   hydraulicRecoil: "decline",
@@ -83,17 +72,15 @@ const SELF_ANSWERING: Readonly<Record<string, string>> = {
 };
 
 /**
- * Kinds where 拒绝 is a genuine distinct answer (an optional window with no
- * printed no-op), plus kinds the engine never opens today — kept here so the
- * audit notices the day one of them starts opening pendings.
+ * Kinds where 拒绝 is a genuine answer, plus kinds the engine never opens today —
+ * kept so the audit notices the day one starts opening pendings.
  */
 const DECLINE_LEGAL: ReadonlySet<string> = new Set([
   // 16.1: the winner may decline any treaty option — a real choice.
   "treatyOption",
   // Demobilization free actions are optional; declining ends the sequence.
   "demobilizationFreeAction",
-  // No pending of this kind is opened by the current engine (the flows answer
-  // elsewhere); if one ever opens, re-audit its decline before shipping it.
+  // Never opened today; if one opens, re-audit its decline before shipping.
   "discardForStability",
   "chooseHomeCard",
   "giveCard",
@@ -123,8 +110,7 @@ describe("the decline audit", () => {
   test("every self-answering kind prints the exact option declinePending picks, and the panel dedups it", () => {
     for (const [kind, id] of Object.entries(SELF_ANSWERING)) {
       expect(DECLINE_EQUIVALENT_OPTION_IDS.has(id)).toBe(true);
-      // The bridge to the UI: a pending of this kind carrying its printed
-      // answer hides the generic 拒绝.
+      // The bridge to the UI: a printed answer hides the generic 拒绝.
       expect(pendingDeclinesItself({options: [{id}]})).toBe(true);
     }
   });

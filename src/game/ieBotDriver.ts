@@ -1,22 +1,10 @@
 /**
  * Imperial Elegy — server-side Rule 34 bot driver for online matches.
- *
- * A match is always created with six boardgame.io seats, because the engine
- * needs all six powers (every power owns a hand, a deck and a national
- * characteristic, and the phase flow walks `POWERS` by name).  The lobby's
- * `setupData.bots` names the seats no human takes; `engine/setup.ts` copies
- * that list into the public `G.bots`, and this module plays them.
- *
- * boardgame.io's Master only accepts moves from active players, and the
- * Socket.IO transport has no `bots` hook (`Local()` is client-side only), so
- * the server drives those seats itself: after every stored state change the
- * driver asks `botDecision` what the bot seat does and dispatches the move
- * through a Master authenticated with that seat's own credentials.
- *
- * The pure half (which seat owes an action, which move it plays, which move
- * unsticks a refused decision) is at the top of the file and is unit tested
- * without a server; `createIEBotDriver` is the storage/transport wiring used by
- * `server.ts`.
+ * Matches always seat all six powers; `setupData.bots` names the seats no human
+ * takes (`engine/setup.ts` copies that list into `G.bots`).  boardgame.io's Master
+ * accepts moves only from active players and the socket transport has no `bots`
+ * hook, so the driver asks `botDecision` after every stored state change and
+ * dispatches through a Master holding that seat's credentials.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -42,20 +30,12 @@ export const BOT_REFUSAL_LIMIT = 3;
 /**
  * The power that owes the next action, or `null` when nobody does.
  *
- * The seat is chosen the way the hotseat board and the self-play harness
- * (`tools/ie-sim/harness.ts`) choose it:
- *
- *  - an open pending decision belongs to its deciding power, whoever that is;
- *  - prep and diplomacy are framework turns, so `ctx.currentPlayer` is the seat
- *    the engine will accept a move from;
- *  - the end phase asks every power once (`flags.endDone`);
- *  - action, wartime and the Great War maneuver step are the engine's
- *    `activePower`.
- *
- * The GW planning step is deliberately `null`: it is one table-wide "start the
- * maneuver" action (`endGwPlanningMove`), not a per-seat obligation, so a bot
- * must not press it while a human still has planning transfers to spend.  When
- * every living seat is a bot there is nobody else to press it, so the bot does.
+ * Chosen as the hotseat board and `tools/ie-sim/harness.ts` choose it: a pending
+ * decision goes to its deciding power, prep/diplomacy use `ctx.currentPlayer`,
+ * the end phase asks each power once (`flags.endDone`), and action/wartime/the
+ * GW maneuver step use `activePower`.  The GW planning step stays `null`:
+ * `endGwPlanningMove` is table-wide, so a bot must not press it while a human
+ * still has transfers — unless every living seat is a bot.
  */
 export const botSeatToAct = (
   G: ImperialElegyState,
@@ -67,10 +47,8 @@ export const botSeatToAct = (
   const phase = String(G.phase);
   if (phase === "prep") return powerOfSeat(ctx.currentPlayer) ?? null;
   if (phase === "diplomacy") {
-    // 9.1: every seat may end its negotiation segment out of turn, so a bot
-    // must not wait behind the framework's current player — that is a human
-    // seat on most tables, and the home-card step is blocked for everyone
-    // until the bots have spoken too.
+    // 9.1: a seat may end its segment out of turn, so a bot must not queue behind
+    // the framework's current player — that would block the home-card step.
     if (!negotiationConcluded(G)) {
       const bots = botPowersOf(G);
       const answering = POWERS.find((power) => bots.includes(power) &&
@@ -79,9 +57,7 @@ export const botSeatToAct = (
       if (answering !== undefined) return answering;
       const negotiating = POWERS.find((power) => bots.includes(power) &&
         G.powers[power]?.eliminated !== true && !negotiationDoneFor(G, power));
-      // A bot that has already finished has nothing to do while the human
-      // seats talk; returning null parks the drain instead of hammering a
-      // home card the engine refuses.
+      // A finished bot parks the drain rather than hammering a refused home card.
       return negotiating ?? null;
     }
     return powerOfSeat(ctx.currentPlayer) ?? null;
@@ -100,15 +76,11 @@ const allSeatsAreBots = (G: ImperialElegyState): boolean => {
 };
 
 /**
- * The move that unsticks a seat whose decision the engine keeps refusing.
- *
- * Mirrors the escape map the hotseat board uses (`useBoardModel.ts`), which was
- * written after a repeated refusal froze a live match: a rejected move leaves
- * the state untouched, so the driver sees the same decision forever unless it
- * takes the phase's own exit.  An open decision is answered with its first
- * option (the same rule the bot applies), never declined blindly, and a
- * diplomacy seat that has not chosen a home card yet chooses one instead of
- * asking to close a phase the engine will refuse.
+ * The move that unsticks a seat whose decision the engine keeps refusing: the
+ * hotseat board's escape map (`useBoardModel.ts`), added after a repeated refusal
+ * froze a live match (a rejected move leaves the state untouched, so the same
+ * decision returns forever).  A pending decision resolves to its first option; a
+ * diplomacy seat with no home card piles one instead of closing a refused phase.
  */
 export const botEscapeMove = (G: ImperialElegyState, phase: string, power?: Power): BotMove | null => {
   if (G.pending !== null && G.pending !== undefined) {
@@ -120,17 +92,14 @@ export const botEscapeMove = (G: ImperialElegyState, phase: string, power?: Powe
     case "wartime": return {move: "passWarMove"};
     case "prep": return {move: "finishPrep"};
     case "diplomacy": {
-      // 9.1: a seat still at the negotiating table closes that segment before
-      // it may pick a home card.
+      // 9.1: a seat still at the table closes that segment before picking a card.
       const seat = power ?? G.activePower;
       if (seat !== undefined && !negotiationDoneFor(G, seat)) return {move: "finishNegotiation"};
-      // `endDiplomacy` refuses until every power has chosen, and the deciding
-      // seat's own choice is the part it can still make.
+      // `endDiplomacy` refuses until every power has chosen.
       const unchosen = POWERS.find((candidate) => (
         !G.powers[candidate]?.eliminated && G.powers[candidate]?.flags.homeChosen !== true && (G.powers[candidate]?.homeCards.length ?? 0) > 0
       ));
-      // 34.2: a bot adds a hidden home card to its pile; it never enters the
-      // human "choose" flow (whose public log would misstate the action).
+      // 34.2: a bot piles a hidden home card; the "choose" flow would log it publicly.
       if (unchosen !== undefined) return {move: "pileHomeCard"};
       return {move: "endDiplomacy"};
     }
@@ -159,10 +128,7 @@ export const botMoveForSeat = (G: ImperialElegyState, ctx: Ctx, power: Power): B
   return botDecision(G, withRandom, power);
 };
 
-/**
- * True when the match still needs a bot.  A hotseat game never reaches a
- * server, and a finished match needs nobody, so both short-circuit the driver.
- */
+/** True when the match still needs a bot (hotseat never reaches a server, a finished match needs nobody). */
 export const stateNeedsBots = (state: any): boolean =>
   Boolean(
     state &&
@@ -175,11 +141,10 @@ export const stateNeedsBots = (state: any): boolean =>
 /**
  * Give every bot seat a name and credentials, and remember that it is a bot.
  *
- * boardgame.io's `join` endpoint refuses a seat that already has a name, so
- * naming the bots is also what keeps humans out of them: the lobby's join links
- * point at the first seat without a name.  The credentials never reach a client
- * (`createClientMatchData` strips them) and let the driver's Master
- * authenticate exactly like a human player.
+ * boardgame.io's `join` refuses an already-named seat, so naming the bots is what
+ * keeps humans out of them (join links point at the first unnamed seat).  The
+ * credentials never reach a client (`createClientMatchData` strips them) and let
+ * the Master authenticate like a human.
  */
 export const seedBotPlayers = (
   metadata: any,
@@ -202,9 +167,7 @@ export const seedBotPlayers = (
   return changed;
 };
 
-// ---------------------------------------------------------------------------
-// Server wiring
-// ---------------------------------------------------------------------------
+// --- Server wiring ----------------------------------------------------------
 
 /** Minimal structural types, so this module does not import server internals. */
 interface StorageLike {
@@ -241,11 +204,7 @@ export interface BotDriver {
   tick: (matchID: string) => Promise<void>;
   /** Queue a drain after the current call stack, collapsing repeat requests. */
   schedule: (matchID: string) => void;
-  /**
-   * Drop every queued drain and the per-match bookkeeping.  The server never
-   * calls this, but a test (or a shutdown hook) must be able to release the
-   * timers instead of leaving them to fire into a closed storage.
-   */
+  /** Drop every queued drain and the per-match bookkeeping; tests and shutdown hooks use it to release timers. */
   stop: () => void;
   /** Number of matches the driver currently tracks (diagnostics). */
   active: () => number;
@@ -277,18 +236,12 @@ export const createIEBotDriver = (options: BotDriverOptions): BotDriver => {
   /** Set by `stop()`; a running drain checks it between decisions. */
   let stopped = false;
 
-  /**
-   * A Master whose only job is to apply the move and broadcast it.  Its
-   * transport mirrors the Socket.IO one's `sendAll`: publish the raw payload on
-   * the match channel, where each connected client applies its own
-   * `playerView` and log redaction.
-   */
+  /** A Master that only applies the move and broadcasts it the way `sendAll` does. */
   const masterFor = (matchID: string, entry: MatchState): any => {
     if (entry.master !== null) return entry.master;
     entry.master = new Master(
       game,
-      // The caller passes the server's real StorageAPI; the structural type
-      // here only names the two methods this module calls directly.
+      // The server passes its real StorageAPI; this type names only the methods used here.
       db as never,
       {
         send: () => undefined,
@@ -334,22 +287,20 @@ export const createIEBotDriver = (options: BotDriverOptions): BotDriver => {
       return;
     }
     if (entry.timer !== null) return;
-    // Defer so a caller inside a storage write never re-enters the Master
-    // before that write has been acknowledged.
+    // Defer so a caller inside a storage write never re-enters the Master.
     entry.timer = setTimeout(() => {
       entry.timer = null;
       void tick(matchID);
     }, 0);
-    // A server process stays alive for its socket, but a test runner (and a
-    // server shutting down) should not wait on a deferred drain.
+    // A test runner (or a server shutting down) must not wait on a deferred drain.
     (entry.timer as unknown as {unref?: () => void}).unref?.();
   };
 
   const tick = async (matchID: string): Promise<void> => {
     const entry = ensure(matchID);
     if (entry.running) {
-      // A drain is already running and will pick this change up; collapsing it
-      // here is also what stops a bot's own writes from stacking up drains.
+      // A running drain picks this up; collapsing also stops a bot's writes from
+      // stacking drains.
       entry.dirty = true;
       return;
     }
@@ -380,8 +331,8 @@ export const createIEBotDriver = (options: BotDriverOptions): BotDriver => {
 
         const after = await fetchState(matchID);
         if (!after.state || after.state._stateID !== before) {
-          // The move landed, or another player moved first: decide again from
-          // the fresh state, and forget the refusal history.
+          // The move landed or another player moved first: decide from the fresh
+          // state, forgetting the refusals.
           entry.failure = null;
           // Only a full pass through the budget means "there may be more".
           hitStepCap = step === maxSteps - 1;
@@ -398,8 +349,7 @@ export const createIEBotDriver = (options: BotDriverOptions): BotDriver => {
           continue;
         }
 
-        // The engine keeps refusing this decision on an unchanged state.  Take
-        // the phase's own exit so the match continues instead of stalling.
+        // Refused on an unchanged state: take the phase's own exit rather than stall.
         const escape = botEscapeMove(G, String(G.phase), power);
         if (escape === null || escape.move === decision.move) {
           log(`giving up on ${matchID} ${power}: ${decision.move} is refused`);
@@ -425,14 +375,11 @@ export const createIEBotDriver = (options: BotDriverOptions): BotDriver => {
       if (stopped) {
         matches.delete(matchID);
       } else if (finished.dirty || hitStepCap) {
-        // `dirty` means a write arrived while this drain ran; `hitStepCap` means
-        // the budgets ran out with a bot still to play.  Either way the match
-        // owes another drain.
+        // A mid-drain write or a spent budget (bot still to play) owes another drain.
         finished.dirty = false;
         schedule(matchID);
       } else {
-        // Drop the bookkeeping (including the cached Master) once the match
-        // needs no bots; a later write re-creates it from storage.
+        // Drop the bookkeeping (cached Master included) once no bots are owed.
         const final = await fetchState(matchID).catch(() => null);
         if (!final || !stateNeedsBots(final.state)) matches.delete(matchID);
       }
@@ -460,10 +407,9 @@ export const createIEBotDriver = (options: BotDriverOptions): BotDriver => {
 /**
  * Wrap a storage API so every write drains that match's bot seats.
  *
- * This is the only hook that sees *every* state change (human moves included),
- * and it is the same delegation the match-data wrapper uses, so the two wraps
- * compose in either order.  `createMatch` additionally seats the bots, which is
- * what makes the human join links skip them.
+ * The only hook that sees *every* state change (human moves included), and the
+ * same delegation the match-data wrapper uses.  `createMatch` also seats the
+ * bots, which is what keeps join links off them.
  */
 export const attachBotDriverToStorage = (
   db: StorageLike,
@@ -474,9 +420,8 @@ export const attachBotDriverToStorage = (
   if (typeof db.createMatch === "function") {
     const originalCreate = db.createMatch.bind(db);
     db.createMatch = async function createMatchWithBots(matchID: string, opts: any) {
-      // Seat the bots before the delegate writes anything, so the metadata that
-      // reaches storage — and the match-data backup's cached copy of it — has
-      // the bot names, which is what keeps humans out of those seats.
+      // Seat bots before the delegate writes, so storage and the match-data backup
+      // cache their names and humans stay out.
       seedBotPlayers(opts?.metadata, opts?.initialState, makeCredentials, botName);
       await originalCreate(matchID, opts);
       if (stateNeedsBots(opts?.initialState)) driver.schedule(matchID);

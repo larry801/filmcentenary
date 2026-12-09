@@ -1,21 +1,14 @@
 /**
- * The 3D table, as a board region.
+ * The 3D table, as a board region: the same board as `IEMap` (same `G`, `selected`,
+ * legal targets and `onSelect` contract) with a camera instead of a viewBox. It owns
+ * the camera, the pointers and the HTML overlay; `scene.ts` owns three.js, and
+ * nothing here knows a rule.
  *
- * It is the same board as `IEMap` — same `G`, same `selected`, same legal
- * targets, same click contract (`onSelect`) — with a camera instead of a
- * viewBox.  The component owns the camera, the pointers and the HTML overlay;
- * `scene.ts` owns three.js.  Nothing here knows a rule.
- *
- * Interaction parity with the SVG map is deliberate:
- *   - click a marker selects its space (nearest marker wins, targets tie-break);
- *   - the arrows walk the legal targets, Enter selects the focused one;
- *   - the map's own controls still zoom, reset, focus the selection and fit the
- *     targets;
- *   - a `MapFrameRequest` (whole map / theatre / capital / atlas sheet) frames
- *     the camera exactly as it re-frames the viewBox.
- *
- * WebGL is not guaranteed: a browser without it calls `onUnavailable` and the
- * host draws the sheet instead, so a match is never blocked by the renderer.
+ * Interaction parity with the SVG map is deliberate: a click selects the space
+ * (nearest marker wins), the arrows walk the legal targets and Enter selects the
+ * focused one, the controls zoom/reset/focus/fit, and a `MapFrameRequest` frames
+ * the camera exactly as it re-frames the viewBox. Without WebGL `onUnavailable`
+ * lets the host draw the sheet instead.
  */
 import React from "react";
 import background from "../../data/map-background.json";
@@ -81,11 +74,7 @@ export interface TableMapProps {
   art: TableArt;
   /** The renderer could not start; the host falls back to the sheet. */
   onUnavailable: () => void;
-  /**
-   * Right-click (or a long-press) on a space: the host opens that space's
-   * action popover.  A right-click used to select; it now asks for the popover
-   * instead, so both presentations open the same list.
-   */
+  /** Right-click or long-press on a space: the host opens that space's action popover, the same list the sheet opens. */
   onContextRequest?: (id: SpaceId, point: {clientX: number; clientY: number}) => void;
   /** The seat reading the table: adds its supply line to the hover card. */
   viewer?: Power | null;
@@ -108,13 +97,9 @@ const DRAG_THRESHOLD = 6;
 const STICK_RADIUS = 34;
 
 /**
- * The touch camera stick.
- *
- * A phone has no WASD: one finger on the table orbits it, so the walk needs a
- * control of its own.  The knob follows the thumb, and its deflection is the
- * speed — half way walks half as fast — which is what a joystick on a game pad
- * does.  It sits in the stage's corner and stops its own pointers, so a thumb
- * on the stick never orbits the table underneath.
+ * The touch camera stick: a phone has no WASD and one finger orbits, so the walk
+ * needs its own control. Deflection is the speed; it stops its own pointers so a
+ * thumb on the stick never orbits the table underneath.
  */
 const CameraStick = ({
   locale, onWalk,
@@ -212,8 +197,7 @@ export const TableMap = ({
   const overlayFrame = React.useRef(0);
   const framedRef = React.useRef(false);
   const coarse = useCoarsePointer();
-  // The camera's walk: a held key and a dragged joystick are separate inputs,
-  // summed, so releasing one never cancels the other.
+  // The camera's walk: a held key and a dragged joystick are separate inputs, summed, so releasing one never cancels the other.
   const keysRef = React.useRef<Set<string>>(new Set());
   const keyWalk = React.useRef<WalkInput>(STILL);
   const stickWalk = React.useRef<WalkInput>(STILL);
@@ -251,9 +235,8 @@ export const TableMap = ({
     return index;
   }, [units, G.spaces]);
 
-  // The overlay is drawn in DOM, so it has to be laid out again whenever the
-  // camera moves.  One rAF-coalesced tick per frame is enough; a pointer drag
-  // fires far more often than the browser paints.
+  // The overlay is DOM, so it must be laid out again whenever the camera moves; one
+  // rAF-coalesced tick per frame is enough since drags outpace paints.
   const overlayTick = React.useCallback(() => {
     if (overlayFrame.current !== 0) return;
     overlayFrame.current = requestAnimationFrame(() => {
@@ -270,10 +253,9 @@ export const TableMap = ({
 
   // ------------------------------------------------------------------- walk
 
-  // A held key is one continuous movement, not one nudge per press: the loop
-  // below walks the look-at point by a screen-relative step every frame, until
-  // neither input asks for anything.  `walkCamera` clamps to the sheet, so a
-  // held key cannot walk the table out of sight.
+  // A held key is one continuous movement, not a nudge per press: the loop walks the
+  // look-at point every frame while either input asks, and `walkCamera` clamps to
+  // the sheet so the table cannot be walked out of sight.
   const startWalking = React.useCallback(() => {
     if (walkingRef.current !== 0) return;
     let last = performance.now();
@@ -325,9 +307,8 @@ export const TableMap = ({
       scene.resize(rect.width, rect.height, window.devicePixelRatio || 1);
       if (!framedRef.current) {
         framedRef.current = true;
-        // The table, not just the sheet: the six player displays and the
-        // influence chart are part of the physical layout, so the opening shot
-        // must show enough of the table for the reader to know they are there.
+        // The table, not just the sheet: the player displays and the influence
+        // chart are part of the physical layout, so the opening shot must show them.
         const start = section ?? TABLE_BOUNDS;
         cameraRef.current = frameBox(cameraRef.current, viewportRef.current, start);
         scene.setCamera(cameraRef.current);
@@ -347,8 +328,7 @@ export const TableMap = ({
       if (walkingRef.current !== 0) cancelAnimationFrame(walkingRef.current);
       walkingRef.current = 0;
     };
-    // The scene is built once for the lifetime of this mount.  Art and state
-    // changes are pushed through their own effects below.
+    // The scene is built once per mount; art and state changes use their own effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -449,10 +429,7 @@ export const TableMap = ({
     return {x: event.clientX - rect.left, y: event.clientY - rect.top};
   };
 
-  /**
-   * The 3D table's long-press, cancelled exactly like the sheet's: a drag past
-   * `DRAG_THRESHOLD`, a second finger, or the finger lifting first.
-   */
+  /** Long-press, cancelled like the sheet's: a drag past `DRAG_THRESHOLD`, a second finger, or the finger lifting first. */
   const longPress = React.useRef<{timer: ReturnType<typeof setTimeout>; x: number; y: number} | null>(null);
   const cancelLongPress = React.useCallback(() => {
     const pending = longPress.current;
@@ -474,8 +451,7 @@ export const TableMap = ({
       dragging: false,
       button: event.button,
     };
-    // A right-click asks for the popover on release (see `endPress`); a finger
-    // has no second button, so it holds instead.
+    // A right-click asks for the popover on release (see `endPress`); a finger has no second button, so it holds instead.
     cancelLongPress();
     if (event.pointerType !== "mouse" && event.button === 0 && onContextRequest !== undefined) {
       const point = localPoint(event);
@@ -558,8 +534,7 @@ export const TableMap = ({
       }
       return;
     }
-    // The right button is the popover: it used to select the space, and the
-    // sheet's right-click means "actions here" too.
+    // The right button is the popover: it used to select the space, and the sheet's right-click means "actions here" too.
     if (press.button === 2 && onContextRequest !== undefined) {
       onContextRequest(id as SpaceId, {clientX: event.clientX, clientY: event.clientY});
       return;
@@ -649,11 +624,9 @@ export const TableMap = ({
     return projected === null ? null : {x: projected.x, y: projected.y};
   }, []);
 
-  // Reported as "地块tooltip 内容太少 只显示有几个单位": the table's hover used to
-  // print the name and `G.spaces[id].units.length`, which counts the minor
-  // powers' counters that `stackSummary` leaves out — so the number it showed
-  // and the stack card that opened beside it could disagree.  The card is the
-  // same one the sheet opens, and both read `spaceFacts`.
+  // The hover card reads `spaceFacts`, the same source the sheet's card uses:
+  // `G.spaces[id].units.length` counts minor-power counters that `stackSummary`
+  // leaves out, so the number and the stack card could disagree.
   const hoverFacts = React.useMemo(
     () => (hovered === null ? null : spaceFacts(G, hovered)),
     [G, hovered],
@@ -673,8 +646,7 @@ export const TableMap = ({
     // `stackOpen` and the overlay tick both re-place the badges.
   }, [stacks, project, stackOpen]);
 
-  // The stack popover is the same card the SVG map opens, anchored to the
-  // space's projected point.
+  // The stack popover is the same card the SVG map opens, anchored to the space's projected point.
   const popoverProjected = stackOpen === null || !SPACES[stackOpen]
     ? null
     : project({x: SPACES[stackOpen].x, y: SPACES[stackOpen].y});
@@ -786,10 +758,8 @@ export const TableMap = ({
       </div>
 
       {hovered !== null && hoverAt !== null && hoverFacts !== null && (
-        // The same card the sheet opens: one vocabulary whichever presentation
-        // the reader is on.  It never takes focus (the pointer is over the
-        // table, not on a control) and it ignores the pointer, or it would
-        // swallow the drag that orbits.
+        // The sheet's own card: one vocabulary across presentations. It never takes
+        // focus and ignores the pointer, or it would swallow the orbit drag.
         <div
           className="ie-table-3d-hover"
           data-testid="ie-table-3d-hover"
@@ -852,10 +822,8 @@ export const TableMap = ({
       )}
 
       {mpitOpen !== null && mpitValues !== null && (
-        // The influence chart's own card: the printed chart is the control, so
-        // a click on a power's ladder offers the three tracks exactly like the
-        // 2D matrix.  Outside the reader's action phase it lists the counters
-        // and says why they cannot be placed.
+        // The influence chart's card: the printed chart is the control, so a ladder
+        // click offers the three tracks as the 2D matrix does; out of phase it says why nothing can be placed.
         <div
           className="ie-table-3d-mpit"
           data-testid="ie-table-3d-mpit"

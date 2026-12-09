@@ -1,11 +1,8 @@
 /**
- * 12.2 / 33.2 — the British, Indian and Commonwealth armies are three
- * different counters with three different build rules.
- *
- * The engine already carried `flags.indian`, `flags.cw` and `flags.firstArmy`.
- * These tests pin the parts that used to collapse them into one "UK army":
- * the build location, the refit target, the printed 5 / 4 / 1 counter pool and
- * the board labels.
+ * 12.2 / 33.2 — the British, Indian and Commonwealth armies are three counters
+ * with three build rules.  The engine already carried `flags.indian`,
+ * `flags.cw` and `flags.firstArmy`; these tests pin the build location, the refit
+ * target, the printed 5 / 4 / 1 counter pool and the board labels.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -117,8 +114,7 @@ describe("UK army families and build locations", () => {
     expect(ukArmyCounterLimit("british")).toBe(5);
     expect(ukArmyCounterLimit("indian")).toBe(4);
     expect(ukArmyCounterLimit("cw")).toBe(1);
-    // The campaign setup places the 1st British Army in London and one Indian
-    // Army in India.
+    // The campaign setup places the 1st British Army in London and one Indian in India.
     expect(ukArmyCounterRemaining(G, "british")).toBe(4);
     expect(ukArmyCounterRemaining(G, "indian")).toBe(3);
     expect(ukArmyCounterRemaining(G, "cw")).toBe(1);

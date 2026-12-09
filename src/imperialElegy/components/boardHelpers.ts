@@ -1,6 +1,4 @@
-/**
- * Pure (non-React) helpers shared across the Imperial Elegy board panels.
- */
+/** Pure (non-React) helpers shared across the Imperial Elegy board panels. */
 import {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {SPACES, spaceLabel} from "../constant/spaces";
 import {POWER_DEFS} from "../constant/powers";
@@ -26,18 +24,7 @@ export const isPowerKey = (value: unknown): value is Power =>
 export const bi = (locale: "en" | "zh_CN", en: string, zh: string): string =>
   locale === "zh_CN" ? zh : en;
 
-/**
- * 12.8 / 15.4 / 26.3: whether `viewer` commands `unit` for an action.
- *
- * The seat always commands its own units, and during a US/Italian Great War
- * impulse it commands that major's units.  An allied minor power's ordinary
- * army/fleet counters join their controller during a war — limited (`wartime`)
- * or the Great War (`gwManeuver`) — but never during peace, and never
- * during a US/Italian impulse (26.3 only moves that major's own units).
- *
- * The Space panel, the Orders rows and the map one-click layer must share this
- * answer: otherwise the picker offers a chip the map then ignores.
- */
+/** 12.8 / 15.4 / 26.3: whether `viewer` commands `unit`; an allied minor's units join only in `wartime`/`gwManeuver`, never at peace or in a US/Italian impulse.  Shared by Space panel, Orders rows and map. */
 export const unitIsCommanded = (
   G: ImperialElegyState,
   viewer: Power | null,
@@ -73,11 +60,7 @@ export const gwImpulseReasonText = (locale: "en" | "zh_CN", reason: GwImpulseRea
   return bi(locale, ...labels[reason]);
 };
 
-/**
- * Pick the selector value: keep the current choice when it is legal, otherwise
- * fall back to the first legal option (or the first choice so its eligibility
- * reason is still visible when nothing is legal).
- */
+/** Keep the current selector value when legal, else the first legal option (or first choice, to show its reason). */
 export const pickActionTarget = (current: string, choices: readonly string[], eligible: readonly string[]): string => {
   if (current !== "" && eligible.includes(current)) return current;
   if (eligible.length > 0) return eligible[0];
@@ -85,12 +68,7 @@ export const pickActionTarget = (current: string, choices: readonly string[], el
   return choices[0] ?? "";
 };
 
-/**
- * Fixed decision prompts: the engine writes one canonical English sentence and
- * the board prints the Chinese here.  A prompt that interpolates state (a power
- * or space name, a count) cannot be looked up and carries its own `promptZh`
- * from the engine instead.
- */
+/** Fixed decision prompts (English from the engine, Chinese here); state-interpolating prompts carry their own `promptZh`. */
 export const PROMPT_ZH: Record<string, string> = {
   "Declare supporting armies or pass": "宣布支援军团或跳过",
   "Declare attacking support or pass": "宣布进攻方支援或跳过",
@@ -264,13 +242,7 @@ export const BATTLE_STAGE: Record<string, {en: string; zh: string}> = {
   done: {en: "Done", zh: "结束"},
 };
 
-/**
- * Why a response card cannot be played, in both languages.
- *
- * The tray needs these strings per reason key (it holds no locale switch of its
- * own), so the table is exported and `responseReasonText` reads it for the
- * places that want one language.
- */
+/** Why a response card cannot be played, both languages; the tray reads this table, `responseReasonText` picks one. */
 export const RESPONSE_REASON_TEXT: Record<ResponseBlockReason, {en: string; zh_CN: string}> = {
   "no-seat": {en: "Only a seated player can respond.", zh_CN: "仅入座玩家可以打出响应。"},
   "pending": {en: "Resolve the pending decision first.", zh_CN: "请先处理待决事项。"},
@@ -424,10 +396,7 @@ export const controlLabel = (
   return powerOrMinorLabel(t, locale, control);
 };
 
-/**
- * Names that are not a player seat but still appear as war defenders or as
- * 16.2.3 war-reparation marker holders.
- */
+/** Non-seat names that still appear as war defenders or 16.2.3 marker holders. */
 export const EXTRA_NON_PLAYER_LABELS: Record<string, {en: string; zh: string}> = {
   IT: {en: "Italy", zh: "意大利"},
   Italy: {en: "Italy", zh: "意大利"},
@@ -438,9 +407,7 @@ export const EXTRA_NON_PLAYER_LABELS: Record<string, {en: string; zh: string}> =
   "German minors": {en: "the German minors", zh: "德意志诸小国"},
 };
 
-/**
- * Display name for a player power or a non-player power.
- */
+/** Display name for a player power or a non-player power. */
 export const powerOrMinorLabel = (
   t: ReturnType<typeof ieT>,
   locale: "en" | "zh_CN",
@@ -457,12 +424,7 @@ export const powerOrMinorLabel = (
   return id;
 };
 
-/**
- * Unit kinds as the pickers print them, one abbreviation per language.
- *
- * The Chinese column is what the Space page, the naval panels and the pending
- * options show; without it a zh_CN board printed "GE army · full" in English.
- */
+/** Unit kinds as the pickers print them, both languages. */
 const UNIT_KIND_LABEL: Record<string, {en: string; zh: string}> = {
   army: {en: "army", zh: "军团"},
   reserveArmy: {en: "R army", zh: "预备军"},
@@ -478,13 +440,7 @@ const UNIT_KIND_LABEL: Record<string, {en: string; zh: string}> = {
   dreadnought: {en: "Dn", zh: "无畏舰"},
 };
 
-/**
- * The UK's three standing-army families, as the board names them.
- *
- * The printed counters say ARMY, IND, CW and 1st ARMY; on a chip or in a log a
- * reader needs the words, because the rule difference (colonial manpower, the
- * unstable-India DRM, the one-army cap) is invisible otherwise.
- */
+/** The UK's standing-army families as displayed; the words carry the rule differences. */
 export const UK_ARMY_VARIANT_LABEL: Record<UkArmyVariant, {en: string; zh: string}> = {
   british: {en: "British army", zh: "英国本土军"},
   indian: {en: "Indian army", zh: "英印军"},
@@ -517,13 +473,7 @@ export const ottomanArmyVariantLabel = (
     : bi(locale, "Turkish reserve army", "土耳其预备军");
 };
 
-/**
- * A unit's chip label: owner code, kind and whether it is at full strength.
- *
- * `locale` defaults to English so the engine-side callers that only need a
- * stable debug string stay unchanged; every board caller passes the UI
- * language.
- */
+/** A unit's chip label: owner, kind, full/reduced; `locale` defaults to English for engine debug strings. */
 export const unitLabel = (u: Unit, t: ReturnType<typeof ieT>, locale: "en" | "zh_CN" = "en"): string => {
   const variant = ukArmyVariantOf(u);
   const ottoman = ottomanArmyVariantOf(u);
@@ -539,6 +489,6 @@ export const unitLabel = (u: Unit, t: ReturnType<typeof ieT>, locale: "en" | "zh
   return `${u.owner} ${base}${strength}`;
 };
 
-// Satisfy the import of ImperialElegyState (used in some re-exports) without
-// actually needing it at runtime — this avoids a lint warning.
+// Keep the `ImperialElegyState` import meaningful (used in re-exports) without
+// needing it at runtime — this avoids a lint warning.
 export type {ImperialElegyState, SpaceId};

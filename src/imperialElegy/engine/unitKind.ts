@@ -1,10 +1,7 @@
 /**
- * Unit kinds in both UI languages.
- *
- * The engine builds certain decision labels itself (a retreat split names each
- * unit's kind next to its destination), so the table lives beside the engine
- * rather than in the board's helpers: both halves then print the same word.
- * `components/boardHelpers.ts` re-exports it for the unit chips.
+ * Unit kinds in both UI languages.  The engine builds some decision labels
+ * itself (a retreat split names each unit's kind), so the table lives beside the
+ * engine; `components/boardHelpers.ts` re-exports it for the unit chips.
  */
 export const UNIT_KIND_LABELS: Readonly<Record<string, {en: string; zh: string}>> = {
   army: {en: "army", zh: "军团"},

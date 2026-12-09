@@ -1,8 +1,8 @@
 /**
  * The engine's refusal reasons are English state; the Chinese UI has to print
- * them in Chinese.  These pin the two reasons the solo QA report caught (the
- * Vienna manpower ceiling and the AU citizenship gate) plus the fallback that
- * keeps an unknown rule citation visible.
+ * them in Chinese.  These pin the two reasons solo QA caught (Vienna's manpower
+ * ceiling, the AU citizenship gate) plus the fallback that keeps an unknown
+ * rule citation visible.
  */
 import {engineReasonText} from "./reasonText";
 
@@ -11,15 +11,15 @@ test("an army/manpower ceiling prints in Chinese with its number", () => {
 });
 
 test("a reserve-army ceiling prints in Chinese with its number", () => {
-  // 7.3: the reserve box holds as many armies as the lower of manpower and
-  // industry.  The engine embeds that number in the reason.
+  // 7.3: the reserve box holds the lower of manpower and industry; the engine
+  // embeds that number in the reason.
   expect(engineReasonText("zh_CN", "Reserve limit 1 reached")).toBe("预备军已满（上限 1）");
   expect(engineReasonText("zh_CN", "Reserve limit 0 reached")).toBe("预备军已满");
 });
 
 test("the Russian colonial-war reason names its three spaces in Chinese", () => {
   // 29.2.1: "RU's alliance checks the following spaces: Central Asia, Qajar
-  // Persia, Manchuria."  The engine embeds the count in the reason.
+  // Persia, Manchuria."  The engine embeds the count.
   expect(engineReasonText("zh_CN", "3 of Central Asia, Qajar Persia and Manchuria are enemy controlled")).toBe(
     "中亚、卡扎尔波斯与满洲中有 3 处被敌方控制",
   );

@@ -1,16 +1,8 @@
 /**
- * The map popover's row builder.
- *
- * The popover opens on a space that is *not* the Orders selection, so its rows
- * must be derived from that space — never from whatever is selected.  These
- * tests pin the two rules that make the row set honest:
- *
- * 1. the unit selection only counts in the space the unit actually stands in;
- * 2. a battle row arms for the popover's own space, not the selection's.
- *
- * The rows themselves come from `spaceActions`, which the Orders drawer also
- * runs, so the DRIFT test at the bottom compares the two entry points for the
- * same space and the same state.
+ * The map popover's row builder: the popover opens on a space that is *not* the
+ * Orders selection, so rows derive from that space — the unit selection only
+ * counts in the unit's own space, and a battle row arms for the popover's space.
+ * `spaceActions` is shared with the drawer, so the drift test compares both.
  */
 import type {Ctx} from "boardgame.io";
 import React from "react";
@@ -78,9 +70,7 @@ describe("spaceActionInputFor: the space, not the selection", () => {
 
     // The unit's own space keeps the selection: its "move" row can exist here.
     expect(spaceActionInputFor(globals, "berlin").selectedUnit).toBe(unit.id);
-    // Another space must not: otherwise its rows would describe a move made
-    // somewhere else, and the destination-only branches are not what this
-    // popover promises.
+    // Another space must not, or its rows would describe a move made elsewhere.
     expect(spaceActionInputFor(globals, "paris").selectedUnit).toBeNull();
   });
 
@@ -90,7 +80,6 @@ describe("spaceActionInputFor: the space, not the selection", () => {
     const globals = globalsFor(G);
     const inBerlin = spaceActionInputFor(globals, "berlin").ownLandInSelected;
     expect(inBerlin.some((u) => u.id === unit.id)).toBe(true);
-    // Paris is French ground: no German army is commanded there.
     const inParis = spaceActionInputFor(globals, "paris").ownLandInSelected;
     expect(inParis.some((u) => u.id === unit.id)).toBe(false);
   });
@@ -126,8 +115,7 @@ describe("spaceActionRowsForSpace", () => {
     const rows = spaceActionRowsForSpace(globals, "berlin");
     const recruit = rows.find((row) => row.id === "recruitArmy");
     expect(recruit).toBeDefined();
-    // Either the row is legal and runs, or the engine refused it and the
-    // refusal is what the popover shows — never a row with no reason.
+    // Legal rows run; refused ones carry the engine's reason, never nothing.
     if (recruit?.enabled === true) {
       recruit.run();
       expect(recruited[0]?.[0]).toBe("berlin");
@@ -143,8 +131,7 @@ describe("spaceActionRowsForSpace", () => {
     const globals = globalsFor(G, {selectedUnit: unit.id, startMoveTargeting: () => { armed += 1; }});
     const row = spaceActionRowsForSpace(globals, "berlin").find((r) => r.id === "move");
     expect(row).toBeDefined();
-    // The drawer hands `spaceActions` a `startMove`; the popover's builder owes
-    // the same bridge, or this row would run nothing at all.
+    // The drawer hands `spaceActions` a `startMove`; the builder owes the same bridge.
     row?.run();
     expect(armed).toBe(1);
   });
@@ -157,13 +144,9 @@ describe("spaceActionRowsForSpace", () => {
 });
 
 /**
- * The drift alarm.
- *
- * The popover and the Orders drawer must agree on a space's rows, or the map
- * quietly offers a different game than the drawer.  Both entry points run
- * `spaceActions`; the drawer builds its input from the selection, the popover
- * from the space.  This renders the drawer's hook for the same selection and
- * compares every row.
+ * The drift alarm: the popover and the Orders drawer must agree on a space's
+ * rows, or the map offers a different game than the drawer. The drawer builds
+ * its input from the selection, the popover from the space.
  */
 const drawerRows = (globals: ReturnType<typeof globalsFor>, space: SpaceId): SpaceAction[] => {
   const input = spaceActionInputFor(globals, space);
@@ -187,7 +170,6 @@ describe("the popover and the drawer agree", () => {
       const shape = (rows: SpaceAction[]) =>
         rows.map((row) => [row.uid ?? row.id, row.enabled, row.reason ?? null]);
       expect(shape(popover)).toEqual(shape(drawer));
-      // Same labels and costs too: those are what the player reads.
       expect(popover.map((row) => [row.label, row.cost])).toEqual(drawer.map((row) => [row.label, row.cost]));
     }
   });

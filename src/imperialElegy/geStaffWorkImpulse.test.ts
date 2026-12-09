@@ -1,11 +1,7 @@
 /**
- * 33.1 Superior Staff Work: "During GE's first impulse of a war or the GW, they
- * may conduct one free deploy reserves action."
- *
- * A Great War turn is not a single impulse: the engine's `gwActionsThisImpulse`
- * resets for every impulse, so the grant must be tied to GE's *first* maneuver
- * impulse of GW turn 0 (latched by `markSuperiorStaffWorkGwImpulse`), not to any
- * later impulse of the same turn.
+ * 33.1 Superior Staff Work: GE may run one free deploy reserves action during
+ * its first impulse of a war or the GW. The grant latches GE's first maneuver
+ * impulse of GW turn 0 (`markSuperiorStaffWorkGwImpulse`), not any later one.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, Power} from "./types";
@@ -90,8 +86,7 @@ describe("33.1 Superior Staff Work — first GW impulse", () => {
     markSuperiorStaffWorkGwImpulse(G);
     expect(superiorStaffWorkGwFreeDeploy(G)).toBe(true);
 
-    // Next impulse in the same GW turn: the budget counter resets, but the
-    // latched first impulse does not move.
+    // Next impulse, same GW turn: the budget resets, the latched first impulse does not.
     G.turnIndex = 1;
     G.powers.GE.flags.gwActionsThisImpulse = 0;
     expect(gwImpulseKey(G)).not.toBe(G.powers.GE.flags.superiorStaffWorkGwFirst);

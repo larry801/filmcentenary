@@ -64,9 +64,7 @@ const atWar = (G: ImperialElegyState): ImperialElegyState => {
   return G;
 };
 
-// ---------------------------------------------------------------------------
-// 5.6.2 detection
-// ---------------------------------------------------------------------------
+// --- 5.6.2 detection ---
 
 describe("5.6.2 broken-LoC detection", () => {
   test("an army that cannot trace to a supply source is broken; a home army is not", () => {
@@ -98,9 +96,7 @@ describe("5.6.2 broken-LoC detection", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 5.6.2 (1) start-of-impulse step loss
-// ---------------------------------------------------------------------------
+// --- 5.6.2 (1) start-of-impulse step loss ---
 
 describe("5.6.2 broken-LoC step losses", () => {
   test("one step total at the start of the owning player's impulse", () => {
@@ -140,9 +136,7 @@ describe("5.6.2 broken-LoC step losses", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 5.6.2 (2) -1 land battle modifier
-// ---------------------------------------------------------------------------
+// --- 5.6.2 (2) -1 land battle modifier ---
 
 describe("5.6.2 broken-LoC battle modifier", () => {
   test("a broken-LoC attacker suffers -1", () => {
@@ -178,9 +172,7 @@ describe("5.6.2 broken-LoC battle modifier", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 5.6.2 (3) no support with a broken LoC
-// ---------------------------------------------------------------------------
+// --- 5.6.2 (3) no support with a broken LoC ---
 
 describe("5.6.2 broken LoCs cannot support", () => {
   test("support candidates from enemy ground with no LoC are removed", () => {
@@ -213,9 +205,7 @@ describe("5.6.2 broken LoCs cannot support", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 5.6.3 peacetime displacement
-// ---------------------------------------------------------------------------
+// --- 5.6.3 peacetime displacement ---
 
 describe("5.6.3 peacetime broken LoCs displace", () => {
   test("a broken-LoC army is displaced to a friendly space with a LoC without losing a step", () => {
@@ -248,9 +238,7 @@ describe("5.6.3 peacetime broken LoCs displace", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 5.6 LoC by sea
-// ---------------------------------------------------------------------------
+// --- 5.6 LoC by sea ---
 
 describe("5.6 sea LoC", () => {
   /** UK at war with FR, with the North Atlantic empty of ships. */
@@ -265,8 +253,7 @@ describe("5.6 sea LoC", () => {
 
   test("a supply source may reach its second home key through a naval box", () => {
     const G = ukWar();
-    // Cut the British Isles' land link: only London and Canada still belong to
-    // the UK, so London's second home key can only be reached by sea.
+    // Only London and Canada remain UK, so London's second home key is reached by sea only.
     for (const [id, state] of Object.entries(G.spaces)) {
       if (state.control === "UK" && id !== "london" && id !== "canada") state.control = "FR";
     }
@@ -283,8 +270,7 @@ describe("5.6 sea LoC", () => {
     expect(hasLoc(G, "UK", "canada")).toBe(true);
 
     placeUnit(G, "FR", "squadron", "north-atlantic", 2);
-    // 5.6: "naval boxes ... can always be traced through, provided they don't
-    // contain enemy units in wartime."
+    // 5.6: naval boxes can always be traced through unless they hold enemy units in wartime.
     expect(hasLoc(G, "UK", "canada")).toBe(false);
     expect(brokenLoc(G, "UK", "canada")).toBe(true);
     expect(brokenLocSpaces(G, "UK")).toContain("canada");

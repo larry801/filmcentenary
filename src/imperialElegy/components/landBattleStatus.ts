@@ -1,21 +1,10 @@
 /**
- * Whether a land battle can start, and why not.
- *
- * The engine's `checkLandBattle` is the only authority on a battle.  The board
- * used to ask a weaker question — "is an adjacent unit owned by a legal
- * target?" — for its rings and its Orders row, so a target could be ringed
- * (or a row enabled) and then be refused with no explanation: a trench battle
- * marker attacked from outside, an army deployed this impulse, a Great War
- * trench without a full-strength army, a neutral non-player never declared on.
- *
- * Everything here is pure and state-only: the Orders row, the War tab's copy,
- * the map rings and the refusal toast all read the same answer, so they cannot
- * disagree with the engine or with each other.  Wording lives in
- * `actionAvailability.ts` (`landBattleBlockerText`), keyed exhaustively by
- * `LandBattleBlocker`, so a new code is a compile error until it is translated.
- *
- * Adjacency is a targeting concern and stays here: the engine gate has no
- * adjacency test on purpose (rule tests start battles between distant spaces).
+ * Whether a land battle can start, and why not. `engine/combat.ts#checkLandBattle` is the only
+ * authority; the board once asked a weaker "is an adjacent unit a legal target?" and could ring
+ * a target the engine then refused (trench marker from outside, unit deployed this impulse, GW
+ * trench without a full-strength army). Everything here is pure, so the Orders row, War tab, map
+ * rings and toast share one answer; wording is `actionAvailability.ts#landBattleBlockerText`,
+ * keyed by `LandBattleBlocker`. Adjacency stays here — the engine gate has no adjacency test.
  */
 import type {ImperialElegyState, Power, SpaceId} from "../types";
 import {neighboursOf} from "../constant/spaces";
@@ -44,11 +33,7 @@ export type LandBattleBlocker =
   | {code: "attacker-deployed"}
   /** No adjacent space holds an enemy land unit or an enemy fort. */
   | {code: "no-enemy"}
-  /**
-   * A foreign army or fort stands next door, but the rules do not let this
-   * seat attack it (32.3's Great War neutral, an undeclared minor).  Saying
-   * "no enemy" here contradicted what the player could see on the map.
-   */
+  /** A foreign army or fort stands next door but 32.3 forbids attacking it; "no enemy" contradicted the map. */
   | {code: "foreign-not-belligerent"; space: SpaceId}
   /** The engine refused the best adjacent target, for this printed reason. */
   | {code: "engine"; problem: LandBattleProblem; space: SpaceId};
@@ -91,13 +76,8 @@ const foreignForceHere = (G: ImperialElegyState, power: Power, space: SpaceId): 
   });
 
 /**
- * A land unit in `space` that belongs to nobody on this seat's side, even when
- * 32.3 makes it untouchable (a Great War neutral, an undeclared minor).
- *
- * `hostileOwner` is the right question for "may I attack it"; this is the
- * right question for "why is the row telling me there is no enemy when I can
- * see one standing next door".  Own units and minors this seat controls are
- * excluded; a friendly player power's army is not "foreign".
+ * A land unit in `space` belonging to nobody on this seat's side, even when 32.3 makes it
+ * untouchable: `hostileOwner` answers "may I attack it", this answers "why no enemy?".
  */
 const unalliedForceHere = (G: ImperialElegyState, power: Power, space: SpaceId): boolean =>
   (G.spaces[space]?.units ?? []).some((id) => {
@@ -112,10 +92,7 @@ const foreignFortHere = (G: ImperialElegyState, power: Power, space: SpaceId): b
   return !onMySide(G, power, fort.power, space);
 };
 
-/**
- * The blocker every land-battle control shares: a pending battle, the phase,
- * the turn, the budget, and the attack force (12.16/15.2.3).
- */
+/** The blocker every land-battle control shares: battle, phase, turn, budget, force (12.16/15.2.3). */
 const sharedBlocker = (
   G: ImperialElegyState,
   power: Power,
@@ -124,8 +101,7 @@ const sharedBlocker = (
   gate: LandBattleGate,
 ): LandBattleBlocker | null => {
   if (G.battle !== null) return {code: "battle-in-progress"};
-  // A pending decision blocks every move the engine would refuse with the same
-  // `busy`; saying "only during your own impulse" there names the wrong rule.
+  // A pending decision blocks every move the engine would refuse with `busy`; naming the impulse rule misleads.
   if (G.pending !== null) return {code: "pending-decision"};
   if (landBattleUnitsHere(G, power, space).length === 0) return {code: "no-commanded-land-unit"};
   if (gate.gw) {
@@ -140,11 +116,8 @@ const sharedBlocker = (
 };
 
 /**
- * The adjacent spaces whose battle the engine would accept right now.
- *
- * Same-space battles (12.16 rebels, 28.1.2 trench markers) are not listed: a
- * self-ring reads as "click here to move", and the Orders row offers those
- * explicitly (`sameSpaceBattle`).
+ * The adjacent spaces whose battle the engine would accept now. Same-space battles (12.16
+ * rebels, 28.1.2 trench markers) are excluded: a self-ring reads as "click here to move".
  */
 export const legalLandBattleTargets = (
   G: ImperialElegyState,
@@ -155,8 +128,7 @@ export const legalLandBattleTargets = (
   const out: SpaceId[] = [];
   for (const id of neighboursOf(from)) {
     if (G.spaces[id] === undefined) continue;
-    // The Great War flow asks this before the battle gate; 32.5 refuses a
-    // rebel-held destination there, so the rings must not offer it either.
+    // GW asks this before the battle gate; 32.5 refuses a rebel-held destination there too.
     if (phase === "gwManeuver" && maneuverDestinationProblem(G, power, {kind: "landBattle", to: id}) !== null) {
       continue;
     }
@@ -187,8 +159,7 @@ const worstTargetBlocker = (
   for (const problem of PROBLEM_PRIORITY) {
     for (const space of targets) {
       if (landBattleProblem(G, power, from, space) !== problem) continue;
-      // 15.2.3 is a fact about the attacker, not the destination: naming the
-      // target would send the player to a space that is not the problem.
+      // 15.2.3 is a fact about the attacker, not the destination: naming the target misleads.
       return problem === "attackers-deployed-this-impulse"
         ? {code: "attacker-deployed"}
         : {code: "engine", problem, space};
@@ -209,16 +180,13 @@ export const landBattleBlocker = (
   if (shared !== null) return shared;
   const targets = neighboursOf(space).filter((id) => G.spaces[id] !== undefined);
   if (legalLandBattleTargets(G, power, space, phase).length > 0) return null;
-  // 15.2.3 outranks the destination: an army deployed this impulse cannot
-  // attack anything, so "there is nothing there" would be misleading.
+  // 15.2.3 outranks the destination: a unit deployed this impulse cannot attack anything.
   const attackers = landBattleUnitsHere(G, power, space).map((id) => G.units[id]);
   if (attackers.length > 0 && attackers.every((unit) => unit.flags?.deployedThisImpulse === true)) {
     return {code: "attacker-deployed"};
   }
   if (!targets.some((id) => foreignForceHere(G, power, id) || foreignFortHere(G, power, id))) {
-    // Nothing attackable — but is there something visible to attack that the
-    // rules forbid?  Name the space rather than claim the map is empty.  A
-    // fort counts too: a neutral-held one is the same 12.16 problem.
+    // Something visible the rules forbid? Name the space; a neutral-held fort is the same 12.16 issue.
     const visible = targets.find((id) => unalliedForceHere(G, power, id) || foreignFortHere(G, power, id));
     return visible === undefined ? {code: "no-enemy"} : {code: "foreign-not-belligerent", space: visible};
   }
@@ -226,9 +194,8 @@ export const landBattleBlocker = (
 };
 
 /**
- * Whether the space's own garrison may attack the stack it shares the space
- * with (12.16 rebels, 28.1.2 trench battle marker).  `present` is false when no
- * hostile land unit stands there, so the row is not printed in every space.
+ * Whether the garrison may attack the stack it shares the space with (12.16 rebels, 28.1.2
+ * trench marker); `present` is false with no hostile land unit, so the row is not printed everywhere.
  */
 export const sameSpaceBattle = (
   G: ImperialElegyState,

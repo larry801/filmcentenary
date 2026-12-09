@@ -1,9 +1,7 @@
 /**
- * The panels that now carry the flashpoint / projection hints.
- *
- * `SpaceDetailPanel` answers "what is this space"; `DashboardPanel` prints the
- * six public displays.  Both were silent about flashpoint membership and the
- * projection track, so the numbers only existed in the reference chart.
+ * The panels that carry the flashpoint / projection hints: `SpaceDetailPanel`
+ * ("what is this space") and `DashboardPanel` (the six public displays). Both
+ * used to be silent, leaving the numbers only in the reference chart.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -15,7 +13,7 @@ import {setupImperialElegy} from "../engine/setup";
 import type {ImperialElegyState} from "../types";
 
 // The panels sit on the themed surface; Jest does not parse the stylesheet, so
-// the surface components are the same plain shells the other node tests use.
+// the surface components are the plain shells the other node tests use.
 jest.mock("./theme", () => {
   const React = require("react");
   const Panel = ({title, children}: {title?: React.ReactNode; children?: React.ReactNode}) =>

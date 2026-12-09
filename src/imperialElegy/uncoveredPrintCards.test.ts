@@ -1,8 +1,7 @@
 /**
- * Direct checks for the last cards that had no per-card regression: A42 The
- * Ruhr, A50 Reforms of the 1860s, A90 The Eiffel Tower, H-OT-12 Jihad and
- * H-RU-9 Russo-Turkish Wars.  These assert the printed clauses rather than a
- * handler name.
+ * Direct checks for the last cards without a per-card regression: A42 The Ruhr,
+ * A50 Reforms of the 1860s, A90 The Eiffel Tower, H-OT-12 Jihad and H-RU-9
+ * Russo-Turkish Wars.  These assert the printed clauses, not handler names.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";

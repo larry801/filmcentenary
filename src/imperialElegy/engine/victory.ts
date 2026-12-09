@@ -28,13 +28,7 @@ const initialControl = (id: SpaceId): string | null => {
   return override ? override.control : SPACES[id].control;
 };
 
-/**
- * A49 South German Confederation: "as long as Austria controls Bavaria,
- * Austria is still treated as allied to the Bavaria minor power for the
- * purpose of National Goals."  The annexation removed the minor itself, so the
- * NG metrics read the annexed space directly; nothing outside the NG metrics
- * sees a synthetic alliance.
- */
+/** A49 South German Confederation: while AU controls Bavaria it still counts as allied to that minor for National Goals. */
 export const ngMinorAlliesOf = (G: ImperialElegyState, power: Power): SpaceId[] => {
   const allies = minorAlliesOf(G, power);
   if (power !== "AU" || G.spaces.bavaria?.control !== "AU") return allies;
@@ -99,10 +93,9 @@ export const italianKeysControlled = (G: ImperialElegyState, power: Power): numb
 
 export const goalMetric = (G: ImperialElegyState, power: Power, goal: GoalDef): number => {
   switch (goal.kind) {
-    // 2.4.2's example counts "keys in Europe" and 3.1.1-3.1.3 define the
-    // continent for NG purposes, so the ranked metric is geographic: the
-    // display's worldwide `territorialKeys` counter would hand UK/FR a phantom
-    // key for Egypt and RU one for the Russian Far East.
+    // 2.4.2's example counts "keys in Europe", so the ranked metric is geographic:
+    // the display's worldwide `territorialKeys` would hand UK/FR a phantom key
+    // for Egypt and RU one for the Russian Far East.
     case "rankedEuropeanKeys": return europeanKeys(G, power);
     case "rankedAfricaKeys": return africaKeys(G, power);
     case "rankedAlliances": return ngMinorAlliesOf(G, power).length;
@@ -141,11 +134,9 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
     }
     case "GE_surrounded": {
       const fr = G.powers.FR.alliance;
-      // Printed (playbook p.36): "(1) FR is either neutral or not in the
-      // opposing alliance, (2) AU and RU are not both in the opposing
-      // alliance. Important: while GE is in the neutral box both alliances
-      // are considered opposing alliances."  With GE neutral the FR clause
-      // can only pass on FR neutral — which is exactly the print.
+      // Printed (playbook p.36): FR must be neutral or not in the opposing
+      // alliance, and AU and RU must not both be in it; while GE is in the
+      // neutral box both alliances count as opposing.
       const frOk = fr === "neutral" || sameAlliance(G, "FR", "GE");
       const au = G.powers.AU.alliance;
       const ru = G.powers.RU.alliance;
@@ -154,9 +145,8 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
     }
     case "GE_germanHome": {
       // "Control all German home spaces.  Unification is not sufficient if you
-      // later lose a German home space."  The minor German states are
-      // unification spaces (33.1.1); once GE has taken one it is a permanent
-      // home space (`homeOverride`), and a unified Germany owns them all.
+      // later lose a German home space."  The minor German states are 33.1.1
+      // unification spaces, permanent homes once GE has taken one (`homeOverride`).
       const homes = Object.values(SPACES).filter(
         (s) =>
           s.home === "GE" ||
@@ -183,10 +173,8 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
       return count >= 8 ? goal.vp : 0;
     }
     case "UK_balanceOfPower": {
-      // "No player controls ≥1 non-home keys in Europe. Gain 2 VPs if no
-      // player controls ≥2 non-home keys in Europe."  The counts are per
-      // player: two different powers each holding one key still pay the 2-VP
-      // partial.
+      // "No player controls >=1 non-home keys in Europe": counts are per player,
+      // so two powers holding one key each still pay the 2-VP partial.
       const counts = new Map<Power, number>();
       for (const s of Object.values(SPACES)) {
         if (s.region !== "europe" || effectiveKeyType(G, s.id) === undefined) continue;
@@ -260,8 +248,8 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
         if (s.region !== "europe" || effectiveKeyType(G, s.id) === undefined) continue;
         if (G.spaces[s.id].control === "RU" && initialControl(s.id) !== "RU") count += 1;
       }
-      // "Alliances with minor powers in the Balkans count as control": only
-      // the Balkan minors count, not every European ally.
+      // "Alliances with minor powers in the Balkans count as control": only the
+      // Balkan minors count, not every European ally.
       count += minorAlliesOf(G, "RU").filter((m) => {
         const home = Object.values(SPACES).find((s) => s.minorHome === m);
         return home?.flashpoints?.includes("balkans") === true;
@@ -278,9 +266,8 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
       for (const s of keys) {
         if (G.spaces[s.id].control !== "OT") lost += 1;
       }
-      // "Egypt starts the game as a 'lost' key."  The sentence adds a baseline
-      // the board does not show, so Egypt counts whether OT still holds it or
-      // not; the card has no un-lose mechanic.
+      // "Egypt starts the game as a 'lost' key": a baseline the board does not
+      // show, so it always counts; the card has no un-lose mechanic.
       lost += 1;
       if (lost < G.turn) return goal.vp;
       if (lost < G.turn + 1) return goal.partialVp ?? 0;
@@ -329,13 +316,9 @@ export const stabilityVp = (G: ImperialElegyState, power: Power): number => {
 };
 
 /**
- * Break every power's score into its printed sources.  The same arithmetic
- * feeds `scoreGame`, so the panel can never disagree with the winner list.
- *
- * A Great War clears the National Goal cards after scoring them (25.5), so
- * their VP lives in `PowerState.vp`.  The outbreak keeps a copy of those lines
- * (`outbreakGoalScores`) purely so the final panel can still name the sources
- * of that banked total.
+ * Break each power's score into its printed sources; the same arithmetic feeds
+ * `scoreGame`.  A Great War clears the NG cards after scoring (25.5), so their VP
+ * lives in `PowerState.vp`; `outbreakGoalScores` keeps the lines explainable.
  */
 export const scoreBreakdowns = (G: ImperialElegyState): Record<Power, ScoreBreakdown> => {
   const details = scoreGoals(G);
@@ -389,10 +372,9 @@ export const checkGermanUnification = (G: ImperialElegyState, ctx?: Ctx): boolea
       G.spaces[s.id].ally = null;
     }
   }
-  // Imperial Germany (GE display): "+1 manpower during the end phase (one
-  // time)".  The bonus is granted by the next end phase (`resolveEnd`) and is
-  // then a permanent +1 on top of the key-manpower track in `recomputeTracks`,
-  // so the per-turn recomputation does not wipe it out.
+  // Imperial Germany: "+1 manpower during the end phase (one time)".  The bonus is
+  // granted by the next end phase and is then permanent on top of the track in
+  // `recomputeTracks`, so the per-turn recomputation does not wipe it out.
   if (G.persistent.imperialGermany !== "granted") G.persistent.imperialGermany = "pending";
   log(G, "GE", "germanUnification", {});
   recomputeTracks(G);
@@ -416,25 +398,16 @@ export const finishGame = (G: ImperialElegyState, reason: string): void => {
 };
 
 /**
- * End the match on the scenario's own terms.
- *
- * Three printed readings, in order:
- *
- *  1. **1850 tutorial** (playbook p. 3): "Do not count VPs at the end of the
- *     tutorial scenario."  Nobody wins; the score line is recorded so the panel
- *     can still explain what happened, and the reason says why.
- *  2. **Scenario 4 "No GW"** (p. 7) once the Great War has started: the
- *     alliance VP totals decide, with the neutral comparison and the tie
- *     readings of `engine/scenario.ts#noGwVictory`.
- *  3. **Every other scenario**: rule 2.2.1's normal end-of-scenario scoring.
+ * End the match on the scenario's terms: the **1850 tutorial** (playbook p. 3) counts
+ * no VPs (nobody wins, score and reason recorded); **Scenario 4 "No GW"** (p. 7) lets
+ * alliance totals decide (`engine/scenario.ts#noGwVictory`); everything else uses 2.2.1.
  */
 export const finishScenario = (G: ImperialElegyState, ctx: Ctx): void => {
   // 34.1: "bots draw all their NGs at the end of the game (if there has been no
   // GW)".  The GW path deals them at the outbreak instead.
   drawBotGoals(G, ctx);
-  // 2.2.1: "At the end of turn 7 (or the end of the scenario)".  The reason
-  // names the scenario's printed final turn, so the campaign still reports
-  // `endOfTurn7` and the shorter scenarios report their own last turn.
+  // 2.2.1: "At the end of turn 7 (or the end of the scenario)".  The reason names
+  // the scenario's printed final turn, so shorter scenarios report their own.
   const reason = `endOfTurn${campaignWindow(G).last}`;
   if (!countsVp(G)) {
     const {scores, breakdown} = scoreGame(G);
@@ -455,14 +428,7 @@ export const finishScenario = (G: ImperialElegyState, ctx: Ctx): void => {
   finishGame(G, reason);
 };
 
-/**
- * The GW side of a power for Scenario 4's tally.
- *
- * Once the war starts the live GW rosters are authoritative (they are what
- * `formAlliances` resolved the Alliance Track into); before it, the track box
- * decides.  A unified Italy and the US are not player powers, so they never
- * appear in the tally.
- */
+/** The GW side for Scenario 4's tally: live rosters once the war starts, else the Alliance Track box; Italy and the US never appear. */
 const gwSideOf = (G: ImperialElegyState, power: Power): "te" | "ta" | null => {
   if (G.gw?.active) {
     if (G.gw.te.includes(power)) return "te";

@@ -1,15 +1,9 @@
 /**
- * The 3D table's camera, as plain arithmetic.
- *
- * The scene builds a `THREE.PerspectiveCamera` from exactly these numbers, and
- * the table's pointer handling, hit testing and HTML overlay all project with
- * the same functions here.  Keeping the projection out of three.js means it can
- * be unit tested in Node, where there is no WebGL: a round trip through
- * `unproject(project(p))` has to return the board point the pointer is over.
- *
- * Coordinates: board units are the SVG map's (x right, y down, 7706 x 5462).
- * World units are board units / `WORLD_SCALE`, with y up, so the table is the
- * y = 0 plane and board (x, y) is world (x / S, 0, y / S).
+ * The 3D table's camera, as plain arithmetic: the scene builds a
+ * `THREE.PerspectiveCamera` from these numbers and the pointer handling, hit testing
+ * and HTML overlay all project with the same functions, so it is unit-testable in Node
+ * without WebGL (`unproject(project(p))` must round-trip). Board units are the SVG
+ * map's (x right, y down, 7706 x 5462); world units divide by `WORLD_SCALE`, y up.
  */
 export interface Vec2 {
   x: number;
@@ -37,15 +31,13 @@ export interface BoardBox {
 export type TableArt = "felt" | "paper";
 
 export interface TableCamera {
-  /** Orbit angle around the table, radians. 0 looks from the south edge. */
+  /** Orbit angle, radians; 0 looks from the south edge. */
   yaw: number;
-  /** Elevation above the table, radians. 0 is grazing, PI/2 dead overhead. */
+  /** Elevation, radians; 0 grazing, PI/2 overhead. */
   pitch: number;
-  /** Distance from the target point, world units. */
   distance: number;
   /** Look-at point on the table, board units. */
   target: Vec2;
-  /** Vertical field of view, degrees (three's convention). */
   fov: number;
 }
 
@@ -53,20 +45,15 @@ export interface TableCamera {
 export const WORLD_SCALE = 1000;
 
 /**
- * The lowest elevation the reader can reach, radians (about 29 degrees).
- *
- * A tabletop seen from lower than this stops being a board: the sheet
- * foreshortens into a sliver, the printed names disappear behind the front
- * counters, and every flat layer (plates, rings, standee faces) squeezes into
- * the same few depth buckets.  Players asked for the floor; a grazing camera
- * was never usable, so this is a limit rather than a preference.
+ * The lowest reachable elevation, radians (~29°): lower, the sheet foreshortens into a
+ * sliver and names hide behind counters. A limit, not a preference.
  */
 export const MIN_PITCH = 0.5;
 export const MAX_PITCH = 1.45;
 export const MIN_DISTANCE = 0.45;
 export const MAX_DISTANCE = 60;
 export const DEFAULT_FOV = 45;
-/** A one-press return to the table's most readable angle. */
+/** One-press return to the most readable angle. */
 export const OVERHEAD_PITCH = 1.13;
 const NEAR = 0.05;
 
@@ -81,7 +68,7 @@ export const defaultCamera = (target: Vec2 = {x: 3853, y: 2731}): TableCamera =>
   fov: DEFAULT_FOV,
 });
 
-/** The camera's eye, in world units. */
+/** The camera's eye in world units. */
 export const cameraPosition = (camera: TableCamera): Vec3 => {
   const cosPitch = Math.cos(camera.pitch);
   return {
@@ -121,8 +108,7 @@ export const cameraBasis = (camera: TableCamera): {forward: Vec3; right: Vec3; u
   const eye = cameraPosition(camera);
   const target = boardToWorld(camera.target);
   const forward = normalise(subtract(target, eye));
-  // The table is never viewed exactly edge-on (pitch is clamped below PI/2),
-  // so world up is always a safe reference.
+  // Pitch is clamped below PI/2, so world up is always a safe reference.
   const right = normalise(cross(forward, {x: 0, y: 1, z: 0}));
   const up = cross(right, forward);
   return {forward, right, up};
@@ -131,11 +117,10 @@ export const cameraBasis = (camera: TableCamera): {forward: Vec3; right: Vec3; u
 export interface ProjectedPoint {
   x: number;
   y: number;
-  /** Camera-space depth; negative means the point is behind the eye. */
   depth: number;
 }
 
-/** Board point -> CSS pixel in a viewport, or null when it is off-camera. */
+/** Board point -> CSS pixel, or null when off-camera. */
 export const projectPoint = (
   point: Vec2,
   camera: TableCamera,
@@ -158,10 +143,8 @@ export const projectPoint = (
 };
 
 /**
- * CSS pixel -> the board point under it on the table plane.
- *
- * The ray is built from the same basis as `projectPoint`, so a drag that starts
- * on a marker and a click that lands on it agree to the pixel.
+ * CSS pixel -> board point on the table plane, from the same basis as `projectPoint`,
+ * so a drag and a click on a marker agree to the pixel.
  */
 export const unprojectPoint = (
   screen: Vec2,
@@ -192,7 +175,7 @@ export const clampCamera = (camera: TableCamera): TableCamera => ({
   yaw: ((camera.yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2),
 });
 
-/** Drag by pixels: horizontal orbits, vertical changes the elevation. */
+/** Drag: horizontal orbits, vertical tilts. */
 export const orbitCamera = (
   camera: TableCamera,
   dxPixels: number,
@@ -203,11 +186,11 @@ export const orbitCamera = (
   pitch: camera.pitch - dyPixels * 0.005,
 });
 
-/** Multiply the distance; `factor` below 1 moves closer. */
+/** Multiply the distance (`factor` < 1 moves closer). */
 export const zoomCamera = (camera: TableCamera, factor: number): TableCamera =>
   clampCamera({...camera, distance: camera.distance * factor});
 
-/** A world unit per CSS pixel at the look-at point, for hit radii and drags. */
+/** World units per CSS pixel at the look-at point. */
 export const worldPerPixel = (camera: TableCamera, viewport: Viewport): number =>
   (2 * camera.distance * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, viewport.height);
 
@@ -224,7 +207,7 @@ export const panCamera = (
 ): TableCamera => {
   const perPixel = worldPerPixel(camera, viewport);
   const {forward, right} = cameraBasis(camera);
-  // "Screen up" flattened onto the table: walking north as the reader drags.
+  // "Screen up" flattened onto the table.
   const flat = normalise({x: forward.x, y: 0, z: forward.z});
   const target = {
     x: camera.target.x + (-right.x * dxPixels + flat.x * dyPixels) * perPixel * WORLD_SCALE,
@@ -233,21 +216,15 @@ export const panCamera = (
   return clampCamera({...camera, target});
 };
 
-/** Keep a look-at point on the sheet, so the table can never be walked away. */
+/** Keep a look-at point on the sheet. */
 export const clampTarget = (point: Vec2, box: BoardBox): Vec2 => ({
   x: clamp(point.x, box.x, box.x + box.width),
   y: clamp(point.y, box.y, box.y + box.height),
 });
 
 /**
- * Walk the look-at point across the table by one step of a held control.
- *
- * `forward` and `right` are in screen pixels, the same unit `panCamera` takes,
- * so the speed of a key or a joystick is expressed the way a drag is: forward
- * walks up the screen (away from the camera), right walks toward the right of
- * the screen, whatever the orbit is.  Unlike a drag — which ends when the
- * pointer lifts — a held key repeats forever, so `bounds` keeps the look-at
- * point on the sheet and a player cannot walk the table out of sight.
+ * Walk the look-at point by one step of a held control, in screen pixels like
+ * `panCamera`; a held key repeats forever, so `bounds` keeps it on the sheet.
  */
 export const walkCamera = (
   camera: TableCamera,
@@ -284,11 +261,8 @@ const boxFits = (camera: TableCamera, viewport: Viewport, corners: Vec2[], inset
   });
 
 /**
- * The distance at which `box` fills the viewport at the camera's current angle.
- *
- * Bisection rather than a closed form: the visible extent of a tilted
- * rectangle depends on both angles, and this has to agree with `projectPoint`
- * exactly, not approximately.
+ * The distance at which `box` fills the viewport: bisection, because the extent of a
+ * tilted rectangle depends on both angles and must match `projectPoint` exactly.
  */
 export const fitDistance = (
   camera: TableCamera,
@@ -297,8 +271,7 @@ export const fitDistance = (
   inset = 24,
 ): number => {
   const corners = boxCorners(box);
-  // The tightest framing is the *closest* distance that still fits: any
-  // further away also fits, but wastes the viewport on the table around it.
+  // The tightest framing is the closest distance that fits; further only wastes view.
   if (boxFits({...camera, distance: MIN_DISTANCE}, viewport, corners, inset)) return MIN_DISTANCE;
   if (!boxFits({...camera, distance: MAX_DISTANCE}, viewport, corners, inset)) return MAX_DISTANCE;
   let near = MIN_DISTANCE;
@@ -326,7 +299,7 @@ export const frameBox = (
 const easeInOut = (t: number): number =>
   t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2;
 
-/** Shortest angular path, so a tween never spins the long way round. */
+/** Shortest angular path, so a tween never spins the long way. */
 export const shortestAngle = (from: number, to: number): number => {
   let delta = (to - from) % (Math.PI * 2);
   if (delta > Math.PI) delta -= Math.PI * 2;
@@ -334,7 +307,7 @@ export const shortestAngle = (from: number, to: number): number => {
   return delta;
 };
 
-/** Sample a camera tween; `t` is 0..1 and is eased here. */
+/** Sample a camera tween; `t` is 0..1, eased here. */
 export const tweenCamera = (from: TableCamera, to: TableCamera, t: number): TableCamera => {
   const eased = easeInOut(clamp(t, 0, 1));
   return {

@@ -1,11 +1,6 @@
 /**
- * The dock's "what now" lines (components/actionHints.ts).
- *
- * The solo Historical Great War stalled because the board named the rule but
- * not the control: "play Exhaustion" never said where the card is, and "spend a
- * war-budget CP" never said an action starts with a map click.  These tests
- * pin the control paths, the live numbers, and the order of priority between an
- * owed decision and an available action.
+ * The dock's "what now" lines (components/actionHints.ts): the control path and
+ * live number behind each hint, and an owed decision outranking an action.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -93,8 +88,8 @@ test("a card bonus that is still owed names the non-land-battle restriction", ()
 
 test("the card bonus names the card that funded it, once the ledger recorded the play", () => {
   const G = gwState();
-  // 27.2: the bonus belongs to the card just played; the dock said only "a card
-  // bonus", which left the reader unable to tell whether the play registered.
+  // 27.2: name the card that funded the bonus; a bare "a card bonus" hid whether
+  // the play had registered.
   G.gw!.impulse = {...G.gw!.impulse!, bonusPending: true, acted: true, cardPlayed: true, cardId: "IE-GW-04"};
   const hints = actionHints(G, "GE", "zh_CN", zh);
   expect(keys(hints)).toEqual(["gwBonus"]);
@@ -149,8 +144,7 @@ test("the campaign action phase adds one opportunity line after the CP line", ()
   G.cpRemaining = 2;
   G.pending = null;
   G.battle = null;
-  // GE holds five German keys at setup; two more leave it one short of the
-  // printed eight.
+  // GE holds five keys at setup; two more leave it one short of the printed eight.
   G.spaces.hanover.control = "GE";
   G.spaces.saxony.control = "GE";
   const hints = actionHints(G, "GE", "zh_CN", zh);
@@ -193,8 +187,7 @@ test("the diplomacy hint follows the step the seat actually owes", () => {
   expect(keys(actionHints(open, "GE", "zh_CN", zh))).toEqual(["diplomacy"]);
   expect(words(actionHints(open, "GE", "zh_CN", zh))).toContain("结束谈判");
 
-  // Once its own negotiation is done but another seat's is not, the seat waits
-  // instead of repeating a button it has already pressed.
+  // Own negotiation done, another seat's not: wait, don't repeat a pressed button.
   const waiting = campaign();
   waiting.powers.GE.flags.negotiationDone = true;
   expect(keys(actionHints(waiting, "GE", "zh_CN", zh))).toEqual(["diplomacyWaiting"]);

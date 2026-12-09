@@ -1,11 +1,8 @@
 /**
  * Rule 13.4.2 — Seeking Aid that finds no ally now creates the 15.4.2 lone
- * non-player war (instead of only recording the declaration).
- *
- * "If no player chooses to aid the non playing power, proceed to the
- * initiative order and war budget step."  The aiding path is unchanged: the
- * volunteer gains the alliance and is the defending primary (13.4 / 14.2).
- * The abandoned path (13.4.1) also ends with the non-player defending alone.
+ * non-player war; the aiding path is unchanged (the volunteer is the defending
+ * primary, 13.4 / 14.2), and 13.4.1 abandonment also ends with the lone
+ * non-player defending.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -69,15 +66,12 @@ const declineAllAid = (G: ImperialElegyState, finalDice: number[] = []): void =>
   expect(G.pending).toBeNull();
 };
 
-// ---------------------------------------------------------------------------
 // No candidate at all
-// ---------------------------------------------------------------------------
 
 describe("13.4.2 no eligible ally", () => {
   test("the declaration becomes a live lone war immediately", () => {
     const G = fresh();
-    // 8.1.2: every table candidate shares the attacker's alliance and cannot
-    // aid (Denmark has no diplomacy marker at setup).
+    // 8.1.2: every candidate shares the attacker's alliance and cannot aid.
     for (const power of POWERS) G.powers[power].alliance = "taAligned";
     beginAction(G, "GE", 3);
     expect(declareWar(G, makeCtx([], seat("GE")), {minor: "Denmark"}, "conquest", ["schleswig-holstein"], 3))
@@ -99,9 +93,7 @@ describe("13.4.2 no eligible ally", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // The printed order declines to the end
-// ---------------------------------------------------------------------------
 
 describe("13.4.2 declines exhaust the printed order", () => {
   test("the last decline opens the lone war instead of only recording the declaration", () => {
@@ -140,7 +132,6 @@ describe("13.4.2 declines exhaust the printed order", () => {
     });
     expect(lastLog(G, "warDeclared")?.args).toMatchObject({target: "Belgium", aim: "conquest"});
     expect(lastLog(G, "minorUnopposed")?.args).toMatchObject({target: "Belgium", war: true});
-    // The declaration was paid for once.
     expect(G.cpRemaining).toBe(2);
   });
 
@@ -155,9 +146,7 @@ describe("13.4.2 declines exhaust the printed order", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // The aiding path is unchanged
-// ---------------------------------------------------------------------------
 
 describe("13.4.2 aid keeps the player-defended war", () => {
   test("aiding creates the ordinary 13.4 war with the ally as defender", () => {
@@ -171,15 +160,12 @@ describe("13.4.2 aid keeps the player-defended war", () => {
     expect(isLoneMinorWar(G.war)).toBe(false);
     expect(G.war?.defenderMinors).toEqual(["Belgium"]);
     expect(G.war?.budgets.UK).toBe(warBudgetFor(G, "UK", 0));
-    // No lone-war ledger entry on the aided path.
     expect(G.minorDeclarations ?? []).toHaveLength(0);
     expect(G.phase).toBe("wartime");
   });
 });
 
-// ---------------------------------------------------------------------------
 // 13.4.1 abandonment ends with the lone defender too
-// ---------------------------------------------------------------------------
 
 describe("13.4.1 abandoned minor defends alone", () => {
   test("abandoning leaves the war live with the non-player as defender", () => {
@@ -208,17 +194,14 @@ describe("13.4.1 abandoned minor defends alone", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Unified Italy
-// ---------------------------------------------------------------------------
 
 describe("13.4.2 unified Italy with no ally", () => {
   test("the lone war uses Italy's control id as the defender and keeps the 8.2 shift", () => {
     const G = fresh();
     unifyItaly(G);
     beginAction(G, "GE", 2);
-    // Roll-off: FR 5, AU 2 (FR first); the final decline's ctx rolls the 8.2
-    // shift die (2 = Triple Entente).
+    // Roll-off FR 5, AU 2; the final decline rolls the 8.2 die (2 = TE).
     expect(declareWar(G, makeCtx([5, 2], seat("GE")), {minor: "Italy"}, "conquest", ["naples"], 2)).toBeUndefined();
     expect(G.war).toBeNull();
     expect(G.pending?.kind).toBe("minorAid");
@@ -230,8 +213,7 @@ describe("13.4.2 unified Italy with no ally", () => {
     expect(G.war!.minorTarget).toEqual({minor: "Italy", ally: null});
     expect(G.war!.defenderMinors).toEqual(["Italy"]);
     expect(G.war!.objectives).toEqual(["naples"]);
-    // 14.2 special / 8.2: Italy's own chit shifted; no deferred defender choice
-    // exists for a non-player.
+    // 14.2 / 8.2: Italy's chit shifted; no deferred choice for a non-player.
     expect(G.persistent.italyAlliance).toBe("teAligned");
     expect(G.war!.defenderShift).toBeUndefined();
     expect(G.minorDeclarations?.[0]).toMatchObject({

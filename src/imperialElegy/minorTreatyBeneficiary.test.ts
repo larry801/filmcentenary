@@ -1,14 +1,10 @@
 /**
- * Rules 16.1.6 / 16.2 — independent-minor treaty beneficiaries.
- *
- * "Spaces and war reparations may be awarded to any of the victorious player's
- * allies, including independent minor powers."  A beneficiary may therefore be
- * a player power (as before) or an independent minor power allied to the
- * imposing side; the choice is typed as `PowerOrMinor`, validated against the
- * live alliance markers and applied to the space or the minor's marker record.
- * Both territorial and colonial cessions are spaces, so both may go to an ally;
- * realignment stays with the primary belligerent (16.2.2), and a minor that is
- * not independent or not allied is rejected without mutating the board.
+ * Rules 16.1.6 / 16.2 — independent-minor treaty beneficiaries: spaces and war
+ * reparations may be awarded to the victor's allies, including independent minor
+ * powers.  The beneficiary is a `PowerOrMinor`, validated against live alliance
+ * markers and applied to the space or the minor's marker record.  Realignment
+ * stays with the primary belligerent (16.2.2); a minor that is not independent
+ * or not allied is rejected without mutating the board.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -50,10 +46,9 @@ const finishSettlement = (G: ImperialElegyState, ctx: Ctx): void => {
 };
 
 /**
- * GE wins a major victory over AU.  Saxony is an independent minor allied to
- * GE, Tuscany is allied to GE but its home is player-controlled (not
- * independent), Bavaria is an independent minor allied to the loser, and FR is
- * a player ally of GE.
+ * GE wins a major victory over AU.  Saxony is an independent GE ally; Tuscany is
+ * allied to GE but not independent; Bavaria is an independent ally of the loser;
+ * FR is a player ally of GE.
  */
 const buildWar = (G: ImperialElegyState): WarState => {
   G.phase = "wartime";
@@ -63,13 +58,10 @@ const buildWar = (G: ImperialElegyState): WarState => {
   G.spaces.bohemia.occupiedBy = "GE";
   G.spaces.vienna.occupiedBy = "GE";
   G.spaces.canada.control = "AU";
-  // Independent minor ally of the winning side.
   G.spaces.saxony.control = "Saxony";
   G.spaces.saxony.ally = "GE";
-  // Allied to GE but not independent (player-controlled home).
   G.spaces.tuscany.control = "AU";
   G.spaces.tuscany.ally = "GE";
-  // Independent minor allied to the loser: never a winner-side beneficiary.
   G.spaces.bavaria.control = "Bavaria";
   G.spaces.bavaria.ally = "AU";
   const war = createWarState(G, "GE", "AU", "conquest", ["bohemia"], 2);
@@ -108,8 +100,6 @@ describe("16.2 independent-minor beneficiary candidates", () => {
     expect(ids).not.toContain("realignment@Saxony");
     expect(ids).toContain("colonialCession");
     expect(ids).toContain("colonialCession@Saxony");
-    // The non-independent Tuscany and the loser's ally Bavaria are never
-    // offered to the winning side.
     expect(ids).not.toContain("territorialCession@Tuscany");
     expect(ids).not.toContain("warReparations@Tuscany");
     expect(ids).not.toContain("territorialCession@Bavaria");
@@ -209,8 +199,7 @@ describe("16.2 applying a minor-power concession", () => {
     expect(result.applied).toBe(true);
     expect(G.powers.AU.cardMarkers).toBe(auBefore - 1);
     expect(G.powers.GE.cardMarkers).toBe(0);
-    // Minors have no hand, so the awarded +1 marker is typed public
-    // bookkeeping instead of being silently dropped.
+    // Minors have no hand, so the awarded +1 marker is typed public bookkeeping.
     expect(G.minorCardMarkers).toEqual({Saxony: 1});
   });
 
@@ -257,14 +246,12 @@ describe("16.2 live minor-beneficiary chooser", () => {
     expect(resolveWar(G, ctx)).toBeUndefined();
     expect(G.pending?.kind).toBe("treatyOption");
     expect(optionIds(G)).toEqual(expect.arrayContaining(["territorialCession@Saxony", "warReparations@Saxony"]));
-    // The non-independent/opposing minors are not offered at all.
     expect(optionIds(G).some((id) => id.endsWith("@Tuscany"))).toBe(false);
     expect(optionIds(G).some((id) => id.endsWith("@Bavaria"))).toBe(false);
 
     expect(resolvePending(G, ctx, "territorialCession@Saxony")).toBeUndefined();
     expect(G.spaces.bohemia.control).toBe("Saxony");
-    // 16.2: the option is spent once per war, so no beneficiary variant
-    // survives into the next pick.
+    // 16.2: the option is spent once per war, so no beneficiary variant survives.
     expect(optionIds(G).some((id) => id.startsWith("territorialCession"))).toBe(false);
 
     expect(resolvePending(G, ctx, "done")).toBeUndefined();

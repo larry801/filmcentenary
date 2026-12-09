@@ -1,15 +1,8 @@
 /**
- * 15.4 / 15.2.5 / 27.5 — the Trans-Siberian Railroad and allied armies.
- *
- * Two printed points are pinned here:
- *   - 15.4: "Minor powers that are allied to a player move as part of their
- *     controlling player's march, rail, and naval movement actions", so the
- *     free 33.5 TSRR allowance can carry a controlled allied minor's army (and
- *     only during wartime — 12.8 limits the player's control of a minor's
- *     units to wartime).
- *   - 15.2.5 + 27.5: the GW rail action uses the wartime rail rule, so the
- *     TSRR connections are open only when the railroad is complete and only to
- *     RU and players allied to RU.
+ * 15.4 / 15.2.5 / 27.5: 15.4 lets a controlled allied minor's army move with its
+ * player's march, rail and naval actions, so 33.5's free TSRR allowance can carry
+ * it (wartime only, 12.8). 15.2.5 + 27.5: the GW rail action uses the wartime
+ * rail rule, so TSRR connections open only when complete and only to RU and allies.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -86,9 +79,7 @@ const wartimeWithSerbianArmy = (): {G: ImperialElegyState; unitId: string} => {
   return {G, unitId: unit.id};
 };
 
-// ---------------------------------------------------------------------------
-// The free 33.5 allowance (15.4)
-// ---------------------------------------------------------------------------
+// --- The free 33.5 allowance (15.4) ----------------------------------------
 
 describe("15.4 the free TSRR rail move can carry a controlled minor's army", () => {
   test("FR (an RU ally) rails its controlled Serbian army and the counter stays Serbian", () => {
@@ -157,9 +148,7 @@ describe("15.4 the free TSRR rail move can carry a controlled minor's army", () 
   });
 });
 
-// ---------------------------------------------------------------------------
-// The GW rail action (27.5 + 15.2.5)
-// ---------------------------------------------------------------------------
+// --- The GW rail action (27.5 + 15.2.5) ------------------------------------
 
 const baseGw = (overrides: Partial<GreatWarState> = {}): ImperialElegyState => {
   const G = setupImperialElegy(makeCtx());
@@ -236,8 +225,7 @@ describe("27.5/15.2.5 GW rail moves and the TSRR", () => {
 
   test("a power not allied to RU may not use the TSRR connections", () => {
     const G = baseGw();
-    // Give GE a friendly corridor along the same route so only the TSRR rule
-    // can stop the move.
+    // Give GE a friendly corridor along the same route so only the TSRR rule can stop it.
     for (const space of ["moscow", "orel", "tsaritsyn", "urals"]) G.spaces[space].control = "GE";
     const {ctx, unitId} = gwActorWithArmy(G, "GE");
     const res = performGwManeuver(G, ctx, {kind: "rail", power: "GE", unitId, to: "urals"});

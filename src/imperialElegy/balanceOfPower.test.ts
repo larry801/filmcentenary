@@ -1,19 +1,9 @@
 /**
- * Rule 14.2.1 / the UK Balance of Power home card.
- *
- * "Gain 1 stability.  If the defender agrees, you become the primary
- * belligerent and you enter the war on the defending side.  Use this card's CP
- * value for your CP war budget.  If you enter the war, draw a card at the end
- * of the war.  One player (your choice) that you invited (and that joined)
- * also draws a card at the end of the war.  Additionally, if intervening to
- * help the Ottomans, take control of an Ottoman naval base in the Eastern
- * Mediterranean as soon as you enter the war.  If the defender does not agree
- * draw a card.  Play when another player declares war; cannot be played in
- * response to Otto von Bismarck."
- *
- * The live intervention path is `moves.playBalanceOfPower`; the printed Option
- * B ("play as an event to gain 1 stability, draw a card") stays on the normal
- * `playCard` path and is pinned at the end.
+ * 14.2.1 / the UK Balance of Power home card: +1 stability; if the defender
+ * agrees the UK becomes primary defender, uses the card's CP for its war budget
+ * (+1 card at war end, plus the Ottoman Eastern Mediterranean base when helping
+ * the Ottomans); if not, the UK draws a card. Cannot answer Otto von Bismarck.
+ * Option B (plain event for +1 stability and a card) stays on `playCard`.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -85,9 +75,7 @@ const acceptBalanceOfPower = (G: ImperialElegyState): void => {
   expect(resolvePending(G, makeCtx([], seat("FR")), "accept")).toBeUndefined();
 };
 
-// ---------------------------------------------------------------------------
-// The offer
-// ---------------------------------------------------------------------------
+// --- The offer ---
 
 describe("playing Balance of Power", () => {
   test("the UK gains 1 stability and the defender receives a private decision", () => {
@@ -153,9 +141,7 @@ describe("playing Balance of Power", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// The defender's answer
-// ---------------------------------------------------------------------------
+// --- The defender's answer ---
 
 describe("the defender's answer", () => {
   test("declining draws the UK a card and leaves the war unchanged", () => {
@@ -217,9 +203,7 @@ describe("the defender's answer", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Settlement invariants
-// ---------------------------------------------------------------------------
+// --- Settlement invariants ---
 
 describe("settlement after the UK becomes the primary defender", () => {
   test("occupying the UK capital ends the war and the UK draws at the end", () => {
@@ -228,8 +212,7 @@ describe("settlement after the UK becomes the primary defender", () => {
     acceptBalanceOfPower(G);
     const ukHand = G.powers.UK.hand.length;
 
-    // 14.1: "occupying the opposing primary belligerent's capital will
-    // immediately end the war" — that capital is now London.
+    // 14.1: occupying the primary belligerent's capital ends the war; that capital is now London.
     G.spaces.london.occupiedBy = "GE";
     expect(resolveWar(G, makeCtx([], seat("GE")), [])).toBeUndefined();
 
@@ -245,8 +228,7 @@ describe("settlement after the UK becomes the primary defender", () => {
     const G = fresh();
     warOnFrance(G);
     acceptBalanceOfPower(G);
-    // GE occupies Paris: the original defender FR is now a secondary ally, so
-    // this is an ally knockout, not a major victory over the primary defender.
+    // GE occupies Paris: FR is now a secondary ally, so this is an ally knockout.
     G.spaces.paris.occupiedBy = "GE";
     const victory = classifyVictory(G, G.war!);
     expect(victory.primary).toBe("whitePeace");
@@ -267,9 +249,7 @@ describe("settlement after the UK becomes the primary defender", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// The Ottoman clause
-// ---------------------------------------------------------------------------
+// --- The Ottoman clause ---
 
 test("intervening to help the Ottomans takes the Eastern Mediterranean base", () => {
   const G = fresh();
@@ -287,9 +267,7 @@ test("intervening to help the Ottomans takes the Eastern Mediterranean base", ()
   expect(lastLog(G, "balanceOfPower")?.args).toMatchObject({result: "accepted", navalBase: "rhodes"});
 });
 
-// ---------------------------------------------------------------------------
-// Maintaining the Status Quo after Balance of Power
-// ---------------------------------------------------------------------------
+// --- Status Quo after Balance of Power ---
 
 test("after Balance of Power the UK may invoke Maintaining the Status Quo", () => {
   const G = fresh();
@@ -310,9 +288,7 @@ test("after Balance of Power the UK may invoke Maintaining the Status Quo", () =
   expect(G.powers.AU.alliance).toBe("teAligned");
 });
 
-// ---------------------------------------------------------------------------
-// Option B — the ordinary event play
-// ---------------------------------------------------------------------------
+// --- Option B: the ordinary event play ---
 
 test("Option B still gains 1 stability and draws a card", () => {
   const G = fresh();

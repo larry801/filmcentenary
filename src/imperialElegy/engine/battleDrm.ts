@@ -1,20 +1,12 @@
 /**
- * Named battle-DRM bookkeeping.
+ * Named battle-DRM bookkeeping: every site that changes a total records the
+ * printed clause it came from (18.2.1 land list, 19.5 naval list, national
+ * characteristics, event flags, combat cards, elite bonus, FP differential).
  *
- * A battle's two DRM totals are the sum of many printed clauses: rule 18.2.1's
- * land list, 19.5's naval list, national characteristics, event flags, combat
- * cards, the committed elite bonus and the force-point differential.  Seeing
- * only `+3 / -1` in the result report told the table nothing about *why*, so
- * every site that changes a total also records the clause it came from here.
- *
- * The stored list is deliberately partial: entries are appended only by the
- * code that knows the clause.  Derived entries (the FP differential and the
- * committed elite bonus) are computed on read by
- * `combat.ts#battleDrmBreakdown`, because support can still change after the
- * battle is created and must not be recorded twice.
- *
- * This module has no engine imports beyond the types, so `combatCards.ts` can
- * record a card's DRM without importing `combat.ts` (which imports *it*).
+ * The list is deliberately partial: the FP differential and committed elite
+ * bonus are computed on read by `combat.ts#battleDrmBreakdown` (support can
+ * change after the battle is created).  Only type imports, so `combatCards.ts`
+ * can record a card's DRM without importing `combat.ts`.
  */
 import type {BattleDrmSource, BattleState} from "../types";
 
@@ -29,12 +21,10 @@ export interface BattleDrmDetail {
 }
 
 /**
- * Add `drm` to one side's total and remember which clause it was.
+ * Add `drm` to one side's total and remember the clause.
  *
- * A zero contribution is not recorded: the printed lists include informational
- * entries (Bewegungskrieg, Endless Space, Jihad availability) whose DRM is 0,
- * and they would only clutter the breakdown.  Callers that want an
- * informational line push it themselves.
+ * A zero contribution is skipped: printed informational entries (Bewegungskrieg,
+ * Endless Space, Jihad availability) would only clutter the breakdown.
  */
 export const recordBattleDrm = (
   battle: BattleState,

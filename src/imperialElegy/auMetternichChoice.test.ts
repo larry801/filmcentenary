@@ -1,11 +1,6 @@
 /**
- * 33.4 Metternich's Legacy: "at the end of the diplomacy phase of turn 1 AU
- * gains an alliance with two minor powers of their choice that do not contain
- * an opponent's diplomacy marker."
- *
- * The live choice is a `metternich` pending decision answered by the AU seat;
- * when the board offers zero or exactly two candidates there is nothing to
- * choose and the deterministic candidate list is applied.
+ * 33.4 Metternich's Legacy: at the end of turn-1 diplomacy AU allies two minors
+ * of its choice with no opponent marker; zero or exactly two candidates skip the choice.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -48,9 +43,8 @@ describe("33.4 Metternich's Legacy", () => {
     const G = fresh();
     runDiplomacy(G);
 
-    // 33.4 resolves "at the end of the diplomacy phase", so the phase stays
-    // diplomacy until the second ally has been applied (the bug report caught
-    // the old order: the phase bar already said Action).
+    // 33.4 resolves at the end of the diplomacy phase, so the phase stays there
+    // until the second ally is applied (the old order already said Action).
     expect(G.phase).toBe("diplomacy");
     expect(G.pending?.kind).toBe("metternich");
     expect(G.pending?.power).toBe("AU");
@@ -60,7 +54,6 @@ describe("33.4 Metternich's Legacy", () => {
     const firstPick = candidates[candidates.length - 1];
     const secondPick = candidates[candidates.length - 2];
 
-    // Only the AU seat may answer.
     expect(resolvePending(G, makeCtx([3], seat("GE")), firstPick)).toBe(INVALID_MOVE);
     expect(resolvePending(G, makeCtx([3], seat("AU")), firstPick)).toBeUndefined();
     expect(G.spaces[firstPick].ally).toBe("AU");
@@ -75,7 +68,6 @@ describe("33.4 Metternich's Legacy", () => {
     expect(G.spaces[secondPick].ally).toBe("AU");
     expect(G.persistent.metternich).toBe(true);
 
-    // No other minor gained an alliance from the deterministic first two.
     const allied = Object.values(SPACES)
       .filter((def) => G.spaces[def.id].ally === "AU" && def.minorHome)
       .map((def) => def.id);

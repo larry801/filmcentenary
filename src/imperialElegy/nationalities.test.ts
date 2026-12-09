@@ -9,9 +9,9 @@ const landSpacesWithNationalities = () =>
   );
 
 /**
- * Rule 3.2.6 and the nationality-driven cards.  `arrayContaining` keeps the
- * checks on the printed names while allowing the extra flag a space may carry
- * (for example Transylvania prints both a Hungarian and a Romanian flag).
+ * Rule 3.2.6 and the nationality-driven cards. `arrayContaining` keeps the checks
+ * on the printed names while allowing the extra flag a space may carry (e.g.
+ * Transylvania prints both a Hungarian and a Romanian flag).
  */
 const REQUIRED_NATIONALITIES: Record<string, readonly string[]> = {
   // Poland and the Polish Revolt.

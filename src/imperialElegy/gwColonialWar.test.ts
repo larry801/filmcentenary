@@ -1,8 +1,7 @@
 /**
  * 29.2 The Colonial War — the printed modifiers (EF, elite unit, elite colonial
  * EF, army on the continent, naval supremacy), the "controls the whole submap"
- * rule, the outcome table (losses and territorial transfer), 29.2.1 stability
- * and the planning-step bonus CP.
+ * rule, the outcome table, 29.2.1 stability and the bonus CP.
  */
 import {Ctx} from "boardgame.io";
 import {GreatWarState, ImperialElegyState, Power} from "./types";
@@ -126,8 +125,7 @@ describe("29.2 colonial submap control", () => {
   test("control ignores neutral and uncontrolled spaces", () => {
     const G = baseGw({te: ["UK"], ta: ["GE"], belligerents: ["UK", "GE"], order: ["UK", "GE"]});
     G.powers.UK.alliance = "teCommitted";
-    // Every player-controlled Africa space is British, so TE controls the
-    // continent; the minor/uncontrolled spaces are neutral and not counted.
+    // Every player-controlled Africa space is British; minor/uncontrolled ones do not count.
     expect(colonialSubmapControl(G, "africa")).toBe("te");
   });
 
@@ -185,8 +183,7 @@ describe("29.2 opposed rolls and outcomes", () => {
   test("controlling the whole submap makes the opposing total count as 0", () => {
     const G = baseGw({te: ["UK"], ta: ["GE"], belligerents: ["UK", "GE"], neutrals: [], order: ["UK", "GE"]});
     G.powers.UK.alliance = "teCommitted";
-    // Give the Central Powers a huge modifier and a high die: the continental
-    // control rule still zeroes its total (the die is rolled for stability).
+    // Huge TA modifier and a high die: control still zeroes the total.
     placeUnit(G, "GE", "eliteColonialEf", "nigeria", 1);
     placeUnit(G, "GE", "eliteColonialEf", "sudan", 1);
     const roll = resolveColonialWar(G, makeCtx(6), "africa");
@@ -215,8 +212,7 @@ describe("29.2 opposed rolls and outcomes", () => {
     placeUnit(G, "FR", "army", "sudan", 2);
     placeUnit(G, "FR", "army", "nigeria", 2);
     placeUnit(G, "GE", "army", "east-africa", 2);
-    // Occupy every other Africa-submap space with a neutral unit so none is a
-    // legal transfer target.
+    // Every other Africa space holds a neutral unit: no legal transfer target.
     const africa = [
       "south-africa", "morocco", "nigeria", "cameroon", "west-congo", "central-congo",
       "east-africa", "somalia", "ethiopia", "sudan", "southwest-africa", "rhodesia", "madagascar",
@@ -242,7 +238,6 @@ describe("29.2.1 colonial-war stability", () => {
     });
     G.powers.UK.alliance = "teCommitted";
     G.powers.FR.alliance = "teCommitted";
-    // Break TE's African continental control and give TA a big modifier.
     G.spaces.nigeria.control = "GE";
     placeUnit(G, "GE", "eliteColonialEf", "east-africa", 1);
     placeUnit(G, "GE", "eliteColonialEf", "somalia", 1);
@@ -290,15 +285,13 @@ describe("29.2.1 colonial bonus CP", () => {
     });
     G.powers.UK.alliance = "teCommitted";
     G.powers.FR.alliance = "teCommitted";
-    // TE controls both counted submaps; FR is not blockaded (no enemy ships).
     expect(colonialSubmapControl(G, "africa")).toBe("te");
     expect(colonialSubmapControl(G, "asia")).toBe("te");
     const res = resolveGwWinter(G, makeCtx(3));
     expect(res.ok).toBe(true);
     if (!res.ok) throw new Error(res.message);
     expect(res.bonusCp).toEqual({UK: 2, FR: 1});
-    // The CP lands in the next planning budgets (industry-based budget + bonus);
-    // `gw.bonusCp` is consumed by that planning pass.
+    // The CP lands in the next planning budgets; `gw.bonusCp` is consumed there.
     expect(G.gw!.bonusCp).toEqual({});
     expect(G.powers.UK.gwBudget).toBe(Math.max(2, G.powers.UK.industry) + 2);
     const frEmpire = G.powers.FR.government === "secondEmpire" ? 1 : 0;
@@ -308,7 +301,6 @@ describe("29.2.1 colonial bonus CP", () => {
   test("controlling one submap gives 1 bonus CP", () => {
     const G = baseGw({te: ["UK"], ta: ["GE"], belligerents: ["UK", "GE"], order: ["UK", "GE"], neutrals: []});
     G.powers.UK.alliance = "teCommitted";
-    // Break Asia control with an enemy-held space.
     G.spaces.india.control = "GE";
     const res = resolveGwWinter(G, makeCtx(3));
     expect(res.ok).toBe(true);

@@ -11,8 +11,8 @@ const CARD_ID = Object.keys(CARD_BY_ID)[0];
 const CARD = CARD_BY_ID[CARD_ID];
 
 /**
- * One realistic entry per engine log key.  Keeping this table local means a
- * new key either gets a sample here or the key-coverage test fails.
+ * One realistic entry per engine log key: a new key needs a sample here or the
+ * key-coverage test fails.
  */
 const SAMPLES: Record<string, LogTextEntry> = {
   campaignStarted: {key: "campaignStarted", args: {}},

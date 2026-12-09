@@ -1,16 +1,9 @@
 /**
- * Legacy-save live flows (round 7 migration).
- *
- * `legacySaveDefaults.test.ts` pins the pure `ensureStateDefaults` behaviour.
- * This file exercises the three live paths an old save (or a partial fixture)
- * actually goes through:
- *
- *  - `playerView` (`redactForView`) — must never throw and must never mutate,
- *    even *before* the migration ran (a resumed boardgame.io match renders the
- *    view before any phase `onBegin` or move);
- *  - `resolveEnd` — the defensive migration call, then the twelve 20.x steps;
- *  - the Great War and limited-war flows (`beginGwTurn`, `startGwManeuver`,
- *    `resolveGwWinter`, `startWarManeuver`) on a migrated old state.
+ * Legacy-save live flows (round 7 migration): the three paths an old save goes
+ * through — `playerView`/`redactForView` (never throws, never mutates, even
+ * before the migration ran), `resolveEnd` (defensive migration then the twelve
+ * 20.x steps), and the GW/limited-war flows on a migrated state. The pure
+ * `ensureStateDefaults` behaviour is pinned by `legacySaveDefaults.test.ts`.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -135,9 +128,7 @@ const stripWarFields = (war: WarState): void => {
   }
 };
 
-// ---------------------------------------------------------------------------
-// playerView tolerance
-// ---------------------------------------------------------------------------
+// --- playerView tolerance ---
 
 describe("playerView on a legacy save", () => {
   test("redacts a pre-migration save without throwing and without mutating it", () => {
@@ -151,7 +142,6 @@ describe("playerView on a legacy save", () => {
     expect(spectator.gwDiscardCount).toBe(0);
     expect(spectator.faceupCombat).toEqual({});
 
-    // Building a view never writes to the authoritative state.
     expect(json(G)).toEqual(before);
   });
 
@@ -198,9 +188,7 @@ describe("playerView on a legacy save", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Game start (prep phase onBegin)
-// ---------------------------------------------------------------------------
+// --- Game start (prep phase onBegin) ---
 
 describe("game start on a legacy save", () => {
   test("the prep phase onBegin migrates the loaded state", () => {
@@ -222,9 +210,7 @@ describe("game start on a legacy save", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// End phase
-// ---------------------------------------------------------------------------
+// --- End phase ---
 
 describe("resolveEnd on a legacy save", () => {
   test("migrates defensively and still walks the printed end phase", () => {
@@ -257,9 +243,7 @@ describe("resolveEnd on a legacy save", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Great War
-// ---------------------------------------------------------------------------
+// --- Great War ---
 
 describe("Great War flows on a migrated old state", () => {
   test("beginGwTurn plans turn 1 on a migrated save", () => {
@@ -345,17 +329,14 @@ describe("Great War flows on a migrated old state", () => {
 
     const winter = resolveGwWinter(G, makeCtx("0", "gwWinter"));
     expect(winter.ok).toBe(true);
-    // The non-interactive path never reads the missing choice lists, so the
-    // old winter keeps running; migrating afterwards materialises them.
+    // The non-interactive path never reads the missing lists; migrating afterwards adds them.
     ensureStateDefaults(G);
     expect(G.gw!.winter!.colonialTransfers).toEqual([]);
     expect(G.gw!.winter!.colonialBonus).toEqual([]);
   });
 });
 
-// ---------------------------------------------------------------------------
-// Limited war
-// ---------------------------------------------------------------------------
+// --- Limited war ---
 
 describe("startWarManeuver on a migrated old war", () => {
   test("applies the declaration shift fallback without the round 4–6 records", () => {

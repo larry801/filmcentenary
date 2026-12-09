@@ -1,13 +1,9 @@
 /**
  * The battle's DRM breakdown names every printed clause that changed a side's
- * roll, so the table can read "why +3 / -1" instead of only the totals.
- *
- * The engine records a source at each site that mutates `attackerDrm` /
- * `defenderDrm` (`engine/battleDrm.ts`) and derives the two contributions that
- * are recomputed from live forces (the committed elite bonus and the
- * force-point edge) in `combat.ts#battleDrmBreakdown`.  These tests pin the
- * arithmetic: the listed entries must add up to the printed total, both while
- * the battle runs and inside the after-battle report.
+ * roll.  Engine sites record a source at each mutation (`engine/battleDrm.ts`);
+ * `combat.ts#battleDrmBreakdown` derives the two live-force contributions (elite
+ * bonus, force-point edge).  Every listed entry must add up to the printed
+ * total, both mid-battle and in the after-battle report.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -145,8 +141,7 @@ describe("the battle DRM breakdown", () => {
     expect(names(breakdown, "attacker")).toContain("stability");
     expect(names(breakdown, "defender")).toContain("stability");
     // Both armies are full strength, so no reduced-only penalty is listed.
-    expect(names(breakdown, "attacker")).not.toContain("reducedOnly");
-  });
+    expect(names(breakdown, "attacker")).not.toContain("reducedOnly");  });
 
   test("each named clause keeps its own signed contribution", () => {
     const G = landFixture();

@@ -1,10 +1,7 @@
 /**
- * Card playability, as data.
- *
- * The hand's face, the tray buttons and the inspector all need the same
- * answer — may this card be played for CP / its event / as a response, may it
- * industrialize, chain or be saved, and why not — so it is computed once, here,
- * with no React in sight.  The tray renders it; the tests pin it.
+ * Card playability, as data: may this card be played for CP / its event / as a
+ * response, industrialize, chain or be saved, and why not — computed once here
+ * without React for the hand face, the tray and the inspector.
  */
 import type {ImperialElegyState, Power} from "../types";
 import {cardById} from "../engine/deck";
@@ -15,11 +12,9 @@ export interface CardAvailability {
   cpAllowed: boolean;
   cpModeOk: boolean;
   /**
-   * Whether the hand draws a CP control for this card.  A mandatory event has
-   * no CP-only mode — 12.0's CP play *is* its event — so the tray folds the two
-   * controls into the single "play mandatory event" button instead of offering
-   * a choice that does the same thing.  A105 (mandatory *response*) keeps its
-   * CP control: "If played for CP the event does not trigger."
+   * Whether the hand draws a CP control. A mandatory event has no CP-only mode
+   * (12.0's CP play *is* its event), so the tray folds both into one button;
+   * A105 (mandatory *response*) keeps its CP control.
    */
   showCp: boolean;
   eventAllowed: boolean;
@@ -51,10 +46,9 @@ export interface CardAvailabilityInput {
   canActionCard: boolean;
   saveList: string[];
   /**
-   * The printed no-pass cards in hand (A047 / GW-10).  The tray uses them to
-   * unfold their row; they grant **no** extra card play, because 12.0's
-   * one-card-per-impulse rule still applies and a used impulse can be handed
-   * over instead.
+   * The printed no-pass cards in hand (A047 / GW-10): the tray unfolds their
+   * row, but they grant no extra play because 12.0's one-card-per-impulse rule
+   * still holds — a used impulse can be handed over instead.
    */
   forcedCardIds: string[];
   industryCard: string | null;
@@ -75,43 +69,34 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   const card = cardById(cardId);
   const isMandatory = card.type === "mandatory" || card.type === "mandatoryResponse";
   const saved = saveList.includes(cardId);
-  // The printed response/combat cards with a standard-event mode ("during your
-  // impulse" / "as a normal event (not as a response)") show their event
-  // control and `eventPlayability` states the printed condition; every other
-  // response/combat card is window-only and has no event to play in an impulse.
+  // Only the response/combat cards with a printed standard-event mode
+  // (`RESPONSE_CARDS_WITH_NORMAL_EVENT`) offer an event; the rest are
+  // window-only and have no event to play in an impulse.
   const eventAllowed = (card.type !== "response" && card.type !== "combat")
     || RESPONSE_CARDS_WITH_NORMAL_EVENT.has(card.id);
   const eventGate = eventAllowed ? eventPlayability(G, power, cardId) : null;
   const eventBlockKey = eventGate !== null && !eventGate.ok ? eventGate.reason : undefined;
   const eventBlockReason = eventBlockKey !== undefined ? playBlock[eventBlockKey] : undefined;
-  // 12.0: every card may be spent for CP, response and combat cards included.
-  // Only a card's own printed CP clause can refuse it (A105's hand-size gate),
-  // so the type is never the reason.  A mandatory event played for CP *is* its
-  // event, so it also answers to that event's own printed gate — the same pair
-  // of checks `playCard` makes.
+  // 12.0: every card may be spent for CP, response and combat cards included;
+  // only its own printed CP clause can refuse it (A105's hand-size gate). A
+  // mandatory event played for CP *is* its event, so `playCard` also applies
+  // that event's printed gate.
   const cpGate = cpPlayability(G, power, cardId);
   const cpAllowed = cpGate.ok && (card.type !== "mandatory" || eventBlockKey === undefined);
-  // 12.0's "All cards except Mandatory Event cards can be played for CP": a
-  // mandatory event still resolves its printed event when played for CP, so
-  // the move accepts both modes but the tray must not offer two buttons that
-  // do the same thing.  Only a mandatory *response* (A105) keeps a real
-  // separate CP mode.
+  // 12.0: a mandatory event played for CP resolves its printed event, so the
+  // tray must not offer two buttons that do the same thing. Only a mandatory
+  // *response* (A105) keeps a separate CP mode.
   const showCp = card.type !== "mandatory";
   const cpBlockKey = cpGate.ok ? eventBlockKey : cpGate.reason;
   const cpBlockReason = cpBlockKey !== undefined ? playBlock[cpBlockKey] : undefined;
-  // 6.1/12.0: a home card is playable while it is **in hand**, which is the only
-  // way the tray can list it.  That is normally just the card chosen in
-  // Diplomacy, but A040 British Trade adds the other one to hand, so hand
-  // membership — not the Diplomacy selection — decides play.  The selection
-  // still decides 12.13's industrialization slot.
+  // 6.1/12.0: a home card is playable while **in hand** — normally the one
+  // chosen in Diplomacy, but A040 British Trade adds the other, so hand
+  // membership decides play and the selection only decides 12.13's slot.
   const homeIndustryOk = card.kind !== "home" || homeCards.includes(cardId);
-  // 12.0: a card opens an impulse.  Once that impulse's card has been played
-  // (or its CP have been spent, even down to zero) the next card waits for a
-  // fresh impulse, so both the CP and the event mode are shut — not merely the
-  // CP mode, which is what let a spent impulse play a second card.  The printed
-  // no-pass cards (`forcedCardIds`) grant no exception: a used impulse can be
-  // handed over, so the card never needs a second slot in the same impulse.
-  // H-FR-6 Aux Armes: the card taken from the discard may be played
+  // 12.0: a card opens an impulse; once its card is played (or its CP spent)
+  // the next card waits for a fresh impulse, so event mode shuts as well as CP
+  // mode. `forcedCardIds` grant no exception — a used impulse can be handed
+  // over. H-FR-6 Aux Armes: the card taken from the discard may be played
   // immediately, once, even though the impulse's home card is already played.
   const auxFreePlay = G.powers[power].flags.auxArmesFreePlay === cardId;
   const impulseSpent = impulseAlreadyUsed(G, power);
@@ -121,9 +106,7 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   const responseEligible = card.type === "response" ? responseCardEligibility(G, power, cardId) : null;
   const responseOk = responseEligible?.ok === true;
   // A67's printed response window is the open crisis decision itself, not the
-  // start of an impulse: the roll is amended while it waits, so every holder
-  // gets the control there (9.1.3: some responses are played on another
-  // player's impulse).  Every other response card keeps its impulse window.
+  // start of an impulse, so every holder gets the control there (9.1.3).
   const crisisWindow = card.id === "IE-A067" && G.pending?.kind === "crisis";
   const showResponse = card.type === "response" && (crisisWindow || (
     phase === "action" ? isActive
@@ -131,27 +114,23 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
         : phase === "gwManeuver" ? isActive
           : false
   ));
-  // 12.13: the selected home card is a legal industrialization card too.
-  // Unselected home cards never reach the hand except through A040 British
-  // Trade, which grants the card for play, not for industrialization.
-  // Mandatory events (and the mandatory response) may industrialize as well;
-  // `isMandatory` still governs CP/event/response/save modes, not this slot.
-  // 33.6 Europeanization / 12.13.1: "The OT player does not industrialize like
-  // the other players; they can only industrialize through the play of their
-  // Modernization home card."  The move refuses every OT card, so the tray must
-  // not offer the slot either — otherwise the button is a guaranteed refusal.
+  // 12.13: unselected home cards never reach the hand except through A040
+  // British Trade, which grants the card for play, not for industrialization;
+  // mandatory cards may industrialize, since `isMandatory` does not govern
+  // this slot. 33.6 Europeanization / 12.13.1: the Ottomans industrialize only
+  // through their Modernization home card, so the tray must not offer the slot
+  // either — the move refuses every OT card.
   const otIndustryBlocked = power === "OT";
   // 12.0 / 12.13 / 12.14: the industry slot and the CP chain are each "1 Card",
-  // the impulse's own card play, so neither is offered once the impulse's card
-  // is on the table.  The printed Aux Armes exception is for playing the card
-  // it took from the discard, never for industrializing or chaining.
+  // so neither is offered once the impulse's card is on the table; the Aux
+  // Armes exception covers only the discarded card, never these two.
   const industOk = canActionCard && industryCard === null && homeIndustryOk && !otIndustryBlocked && !impulseSpent;
   const chainOk = canActionCard && cpChainLength < 2 && !impulseSpent;
   const saveOk = (phase === "action" || phase === "end") && card.kind !== "home" && !isMandatory;
 
-  // A response card is gated by its printed text first (the right seat, or
-  // "no effect during the Great War"), then by whether a window is open; both
-  // belong in the title, the card's own reason first.
+  // A response card is gated by its printed text first (the right seat, or "no
+  // effect during the Great War"), then by whether a window is open, and the
+  // card's own reason leads the title.
   const responseReason = responseEligible !== null && !responseEligible.ok && responseEligible.reason !== undefined
     ? responseBlock[responseEligible.reason]
     : undefined;
@@ -167,9 +146,9 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
     ? [responseReason, responseWindowReason ?? noWindowReason]
     : [cpBlockReason, eventBlockReason]).filter((reason): reason is string => reason !== undefined);
   const reasons: string[] = [];
-  // 12.0: the impulse's card play comes before its CP are spent.  Two wordings
-  // keep the familiar reason while CP are still banked and name the printed
-  // one-card rule once the budget is gone and the impulse is only being closed.
+  // 12.0: the impulse's card play comes before its CP. Two wordings keep the
+  // familiar reason while CP are banked and name the one-card rule once the
+  // budget is gone and the impulse is only being closed.
   const oneCardReason = bi("One card per impulse; finish this impulse first", "每次行动轮只能打出 1 张牌；请先结束本次行动");
   if (!cpModeOk) {
     if (!cpAllowed) reasons.push(cpBlockReason ?? bi("Cannot be played for CP", "不能作为 CP 打出"));

@@ -76,8 +76,7 @@ describe("33.3 Cultural Symbol", () => {
     expect(G.units[garrison.id].steps).toBe(2);
 
     expect(landBattle(G, ctx, "champagne", "paris")).toBeUndefined();
-    // The garrison is beaten: resolve every live battle decision through the
-    // real move, which is the seam that settles the characteristic.
+    // The garrison is beaten: resolve every decision through the real move.
     if (G.battle) G.battle.winner = "attacker";
     let guard = 0;
     while (G.pending !== null && guard < 60) {
@@ -92,9 +91,8 @@ describe("33.3 Cultural Symbol", () => {
     expect(G.spaces.paris.occupiedBy).toBe("GE");
     expect(G.powers.FR.cityOfLight).toBe(3);
 
-    // A second enemy army entering the already-occupied Paris costs nothing.
-    // The city is German-controlled here so the 12.15 peacetime redeploy route
-    // (adjacent Champagne) is legal; the cultural-symbol charge is unchanged.
+    // A second army entering the occupied Paris costs nothing.  Paris is German-
+    // controlled so the 12.15 peacetime redeploy from Champagne is legal.
     G.spaces.paris.control = "GE";
     const extra = placeUnit(G, "GE", "army", "champagne", 2);
     expect(redeploy(G, ctx, extra.id, "paris")).toBeUndefined();
@@ -106,14 +104,12 @@ describe("33.3 Cultural Symbol", () => {
     const G = fresh();
     warAtParis(G);
     G.powers.FR.cityOfLight = 4;
-    // The enemy holds Paris; the marker is stamped by the capture.
     G.spaces.paris.occupiedBy = "GE";
     expect(settleCulturalSymbolLoss(G)).toBe(1);
     expect(G.powers.FR.cityOfLight).toBe(3);
 
-    // 15.3 persistence: the marker stays when the enemy leaves; the episode
-    // closes only when a new occupant/control retakes Paris.  France marches
-    // back in (sole land occupant with FR control) so the marker clears.
+    // 15.3 persistence: the marker stays when the enemy leaves and clears only when
+    // France marches back in as sole land occupant with control.
     G.spaces.paris.control = "FR";
     placeUnit(G, "FR", "army", "paris", 2);
     expect(recordOccupation(G, "paris").cleared).toBe(true);
@@ -145,7 +141,6 @@ describe("33.3 Cultural Symbol", () => {
     G.spaces.paris.occupiedBy = "GE";
     expect(settleCulturalSymbolLoss(G)).toBe(0);
     expect(G.powers.FR.cityOfLight).toBe(0);
-    // The private episode marker is still consumed for this occupation.
     expect(culturalSymbolLoss(G).alreadyLost).toBe(true);
     expect(G.powers.FR.cityOfLight).toBeLessThanOrEqual(6);
   });

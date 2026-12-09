@@ -14,21 +14,17 @@ export type TargetIntent =
   | "gwRail";
 
 /**
- * The board's whole map-click state.
- *
- * `targeting` is the only state that submits a move on the next click; every
- * other state merely changes what the player has selected.  Keeping the source
- * space inside the state means a cancelled action can always be restored.
+ * The board's whole map-click state. `targeting` is the only state that submits a
+ * move on the next click; the source space is kept so a cancel can restore it.
  */
 export type Interaction =
   | {kind: "idle"}
   | {kind: "space"; space: SpaceId}
   /**
-   * A unit selection.  `unit` is the primary unit (the one the rings follow and
-   * the one panels name); `extra` holds the other units of the same space the
-   * player added, so a whole stack can move with one click (12.15 "move all
-   * their land units", 16.1 "all naval units ... may move with one Naval Move
-   * action").  `extra` is always empty for a single-unit selection.
+   * A unit selection: `unit` is primary (rings, panels), `extra` the other units of
+   * the same space, so a whole stack moves with one click (12.15 "move all their
+   * land units", 16.1 "all naval units ... may move with one Naval Move action");
+   * a single-unit selection leaves `extra` empty.
    */
   | {kind: "unit"; space: SpaceId; unit: string; extra?: string[]}
   | {
@@ -38,10 +34,8 @@ export type Interaction =
       sources: string[];
       targets: SpaceId[];
       /**
-       * Soft targeting is entered automatically from a unit selection: a miss
-       * cancels it and selects the clicked space instead of being ignored,
-       * so the map never feels stuck.  Armed targeting (started by an Orders
-       * button) keeps ignoring misses, as it always has.
+       * Soft targeting (entered from a unit selection): a miss cancels it and selects
+       * the clicked space, so the map never feels stuck. Armed targeting ignores misses.
        */
       soft?: boolean;
       /** Which intent each target would submit; two or more opens a chooser. */
@@ -74,12 +68,9 @@ export type TargetingInteraction = Extract<Interaction, {kind: "targeting"}>;
 export const initialInteraction: Interaction = {kind: "idle"};
 
 /**
- * Pure transition function for the map interaction state.
- *
- * The four board-level `useState`s this replaces could disagree with each
- * other (a stale `selected` plus a live `battleFrom`); an explicit machine
- * makes the illegal combinations unrepresentable and, more importantly,
- * ensures a stray click while targeting never submits an action.
+ * Pure transition function for the map interaction state: the four `useState`s it
+ * replaces could disagree (stale `selected` plus live `battleFrom`), and a stray
+ * click while targeting must never submit an action.
  */
 export const interactionReducer = (
   state: Interaction,
@@ -87,8 +78,7 @@ export const interactionReducer = (
 ): Interaction => {
   switch (action.type) {
     case "selectSpace":
-      // A click that lands while an action is targeting is a miss, not a
-      // submission and not an exit: ignore it entirely.
+      // A click that lands while an action is targeting is a miss, not a submission and not an exit: ignore it entirely.
       if (state.kind === "targeting") return state;
       return {kind: "space", space: action.space};
     case "selectUnit":
@@ -97,13 +87,10 @@ export const interactionReducer = (
         ...(action.extra !== undefined && action.extra.length > 0 ? {extra: [...action.extra]} : {}),
       };
     case "toggleUnit": {
-      // Ctrl/Cmd-click semantics: add the unit to the current selection, or drop
-      // it when it is already there.  A toggle in another space starts a new
-      // selection there (a stack is always within one space — both 12.15 and
-      // 16.1 move units that start together).
-      //
-      // The selection is read from `sources` while targeting, because the soft
-      // mode enters targeting as soon as a unit is selected.
+      // Ctrl/Cmd-click: add the unit to the selection or drop it. A toggle in another
+      // space starts a new selection there (a stack is always within one space —
+      // 12.15 and 16.1 both move units that start together). While targeting the
+      // selection is read from `sources`, since soft mode enters targeting on select.
       const current = state.kind === "unit" && state.space === action.space
         ? [state.unit, ...(state.extra ?? [])]
         : state.kind === "targeting" && state.from === action.space
@@ -147,16 +134,10 @@ export const isTargeting = (state: Interaction): state is TargetingInteraction =
   state.kind === "targeting";
 
 /**
- * Every unit of a selection, primary first.
- *
- * The board, the space panel and the move submission all read the selection
- * through this one helper so a multi-unit selection can never be half-applied
- * (a stack that shows three selected units must submit three ids).
- *
- * A targeting interaction carries the same units in `sources`: the soft mode
- * enters targeting as soon as a unit is selected, so a reader that only
- * accepted `kind: "unit"` lost the selection one render later (the rings
- * appeared but `aria-pressed` cleared and the Orders row vanished).
+ * Every unit of a selection, primary first: the board, the space panel and the move
+ * submission share it so a multi-unit selection is never half-applied. Targeting
+ * carries the units in `sources` (soft mode enters targeting on select), so a
+ * reader accepting only `kind: "unit"` would lose the selection one render later.
  */
 export const selectedUnitIds = (state: Interaction): string[] =>
   state.kind === "unit" ? [state.unit, ...(state.extra ?? [])]
@@ -168,10 +149,8 @@ export const intentsAt = (state: TargetingInteraction, space: SpaceId): TargetIn
   state.byTarget?.[space] ?? [state.intent];
 
 /**
- * The intent a click on `space` submits right away, or null when the click
- * must open a chooser first.  This is the only place that decides "one intent
- * spends CP now, several ask first", so the board, the keyboard and the tests
- * share it.
+ * The intent a click on `space` submits now, or null when a chooser must open
+ * first — the one place that decides "one intent spends CP, several ask first".
  */
 export const submitNow = (state: TargetingInteraction, space: SpaceId): TargetIntent | null => {
   if (!state.targets.includes(space)) return null;
@@ -198,7 +177,7 @@ const PROMPTS: Record<TargetIntent, {en: string; zh_CN: string}> = {
 export const interactionPrompt = (intent: TargetIntent, locale: "en" | "zh_CN"): string =>
   PROMPTS[intent][locale];
 
-/** Board hook.  Deliberately trivial so the reducer is testable without a DOM. */
+/** Board hook. Deliberately trivial so the reducer is testable without a DOM. */
 export const useInteraction = (): {
   interaction: Interaction;
   dispatch: Dispatch<InteractionAction>;

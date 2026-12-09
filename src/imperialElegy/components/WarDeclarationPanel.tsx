@@ -1,28 +1,15 @@
 /**
- * The war declaration form, inside the War panel.
+ * The war declaration form, inside the War panel: it asks aim, one or two
+ * targets and the objective spaces, deriving every list from
+ * `engine/declarationTargets.ts`, so no map click is needed and no offered
+ * target can be one `declareWar` refuses.
  *
- * A declaration used to be assembled in two places: a home card's "choose the
- * war target" dialog, and a block in the Orders panel that only appeared once
- * the player had clicked a target's space on the map.  Both steps are gone:
- * this component asks the questions itself — aim, one or two targets, the
- * objective spaces — and derives every list from `engine/declarationTargets.ts`,
- * so no click on the map is needed and no offered target can be one
- * `declareWar` refuses.
+ * Rule 14.1 gets its own rows: the Bismarck and Aux Armes home cards may attack
+ * **two different powers**, the second possibly non-player, so the objectives
+ * are the legal pairs — 13.0's "up to two spaces" with 14.1's defenders.
  *
- * Rule 14.1 gets its own row: the Bismarck and Aux Armes home cards may attack
- * **two different powers**, and the second one may be a non-player power, so
- * the form offers "target 2" beside the first target whenever the card prints
- * the clause.  The objectives are then the legal pairs of spaces held by the
- * named targets, which is exactly rule 13.0's "up to two spaces" with the
- * defenders of 14.1.
- *
- * The choices are deliberately local state.  They are clamped on every render
- * (a target that is no longer legal falls back to the first one, an objective
- * that the current aim refuses falls back to the aim's first space), so a new
- * impulse or a new home card cannot leave a stale selection behind — which is
- * exactly the reset the old block needed a model-level effect for.  The
- * component unmounts when the declaration is made (a war starts and the War
- * panel switches to the war controls), so nothing survives a declaration.
+ * The choices are local state, clamped on every render (target, objective and
+ * second target fall back), so a new impulse cannot leave a stale selection.
  */
 import React from "react";
 import type {ImperialElegyState, Power, SpaceId} from "../types";
@@ -121,10 +108,9 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
   const [chosenSecondTarget, setChosenSecondTarget] = React.useState<string>("");
   const [chosenPrimary, setChosenPrimary] = React.useState<string>("");
   const [forbidPlayers, setForbidPlayers] = React.useState(false);
-  // Rule 13.2.1: the Italian state receiving any land won.  The form only
-  // offers it when the viewer holds a diplomacy/ally marker with one of the
-  // two states; GE/AU may keep their printed German/citizenship unification
-  // by choosing "no Italian beneficiary".
+  // Rule 13.2.1: the Italian state receiving any land won, offered only when the
+  // viewer holds a marker with one of the two states; GE/AU may choose "no
+  // Italian beneficiary" to keep their printed German/citizenship unification.
   const [chosenItalianBeneficiary, setChosenItalianBeneficiary] = React.useState<string>("");
   const italianMarkerChoices = React.useMemo(
     () => ITALIAN_UNIFICATION_STATES.filter((minor) => hasMarkerWithMinor(G, viewer, minor)),
@@ -147,13 +133,11 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
   );
   const declarationBlocked = G.war !== null || G.wtt >= 3 || G.powers[viewer].eliminated;
   // The enumeration checks every space each defender controls against the aim,
-  // which is too much work to repeat while the seat cannot declare at all — the
-  // panel stays mounted even with the Orders body in front.  Declaring is an
+  // too much work to repeat while the seat cannot declare; declaring is an
   // Action-phase act (13.0), so only that phase enumerates.
   const enumerate = canActionCard && !declarationBlocked;
-  // Only defenders with at least one objective the aim accepts are offered: a
-  // power the aim cannot be declared on (no key it controls, or a truce) would
-  // otherwise be a dead row in the dropdown.
+  // Only defenders with an objective the aim accepts are offered; otherwise a
+  // target the aim cannot reach (no key, or a truce) is a dead dropdown row.
   const allDefenders = React.useMemo(
     () => (enumerate ? declarationDefenders(G, viewer, entitlement) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -166,9 +150,9 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [allDefenders, G, viewer, entitlement?.card ?? null, entitlement?.aim ?? null, italianBeneficiary],
   );
-  // One scan in the ordinary case.  A printed aim with no legal objective in
-  // this position (Jihad's liberation before any Balkan rebellion, say) must
-  // not own the initial selection, so the first aim that has a target wins.
+  // One scan in the ordinary case. A printed aim with no legal objective here
+  // (Jihad's liberation before any Balkan rebellion) must not own the initial
+  // selection, so the first aim that has a target wins.
   const {aim, defenders} = React.useMemo(() => {
     if (chosenAim !== null && aims.includes(chosenAim)) {
       return {aim: chosenAim, defenders: defendersForAim(chosenAim)};
@@ -184,11 +168,10 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
   const entry: WarDeclarationDefender | undefined =
     defenders.find((candidate) => warTargetKey(candidate.target) === chosenDefender) ?? defenders[0];
 
-  // Rule 14.1: the second target and the primary defender are only offered when
-  // the live home card prints the two-target clause for the chosen aim.  The
-  // second target may be a power or a non-player power (`declarationSecondTargets`
-  // filters with the same gates `declareWar` runs), and only ones whose own
-  // declaration has an objective survive, so the pair can always be completed.
+  // Rule 14.1: the second target and the primary defender are offered only when
+  // the live home card prints the two-target clause for the chosen aim; the
+  // second may be a non-player power, and only ones with their own legal
+  // objective survive, so the pair can always be completed.
   const twoTargetEligible = entitlement !== null && entry !== undefined
     && warDeclarationAllowsTwoPowers(entitlement.card, aim);
   const secondTargetOptions = React.useMemo(
@@ -228,8 +211,8 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
       ? chosenSecondObjective
       : "";
   // 14.1: "the defending players determine, between the two of them, who the
-  // primary defender is".  Only a player power can be the primary (14.1 uses it
-  // for the capital that ends the war); a minor pair has no primary to choose.
+  // primary defender is". Only a player power can be primary (14.1 uses it for
+  // the capital that ends the war); a minor pair has none to choose.
   const primaryChoices: Power[] = [entry?.target, secondEntry?.target]
     .filter((candidate): candidate is Power => typeof candidate === "string");
   const primary: Power | "" = primaryChoices.includes(chosenPrimary as Power)
@@ -238,9 +221,8 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
 
   const forbidPlayersAllowed = entitlement !== null && warDeclarationMayForbidJoins(entitlement.card);
   // The card funds the declaration with its printed CP; an ordinary one picks
-  // 1–4 and pays it out of the impulse (13.0).
-  // Errata 12.17: an ordinary declaration spends the whole card played this
-  // impulse, so the panel locks the CP value to that card's printed CP.
+  // 1–4 out of the impulse (13.0). Errata 12.17: an ordinary declaration spends
+  // the whole card played this impulse, so the panel locks CP to that card.
   const impulseCp = G.impulseCardCp ?? null;
   const cp = entitlement !== null ? entitlement.cp : impulseCp ?? chosenCp;
   const enoughCp = impulseCp !== null ? cpRemaining === impulseCp : cpRemaining >= cp;
@@ -269,18 +251,17 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
   const options = declaration === null ? undefined : declaration.options;
   const hasOptions = options !== undefined && Object.keys(options).length > 0;
 
-  // Rule 13.4.2: a declaration on a non-player power *without* a player ally
-  // makes that power seek aid — the asked players are the diplomacy-marker
-  // holder, then the 13.4.3 table's 1st/2nd/3rd Choice.  Show who that is, so
-  // picking Denmark is not a blind pick.  `seekingAidSlots` is the same
-  // enumeration `beginSeekingAid` runs, so the hint cannot name a player the
-  // move would never ask (Bismarck's join ban suppresses it entirely).
+  // Rule 13.4.2: a declaration on a non-player power without a player ally
+  // makes it seek aid (diplomacy-marker holder, then the 13.4.3 table's
+  // 1st/2nd/3rd Choice). `seekingAidSlots` is the enumeration `beginSeekingAid`
+  // runs, so the hint cannot name a player the move would never ask (Bismarck's
+  // join ban suppresses it entirely).
   const aidHint = React.useMemo(() => {
     // Only the first target runs the 13.4 chain; a second non-player target is
-    // recorded as a co-defender minor with the war.  Errata 13.4.5 is the
-    // exception: an unaligned first target beside a minor with a player ally
-    // immediately allies that player and never runs the 13.4.2 aid search —
-    // even over the five-ally cap and even when joins are forbidden.
+    // recorded as a co-defender minor. Errata 13.4.5 is the exception: an
+    // unaligned first target beside a minor with a player ally immediately
+    // allies that player and runs no 13.4.2 aid search — past the five-ally cap
+    // and even when joins are forbidden.
     const minor = entry === undefined || typeof entry.target === "string" ? null : entry.target.minor;
     if (minor === null) return null;
     const firstInfo = minorWarInfo(G, viewer, minor);
@@ -295,8 +276,7 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
     const forbidden = forbidPlayersAllowed && forbidPlayers;
     const slots = forbidden ? [] : seekingAidSlots(G, viewer, minor);
     // The aid search only runs while no allied minor is named beside this
-    // target; picking one turns the declaration into 13.4.5, so the hint says
-    // which rows would trigger it before the player picks.
+    // target; picking one turns the declaration into 13.4.5.
     const alliedSeconds = firstInfo.ok && firstInfo.ally === null
       ? secondTargetOptions.filter((candidate) =>
         typeof candidate.target !== "string" && isPower(candidate.defender))
@@ -431,9 +411,7 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
                 </select>
               </label>
               {/* Rule 14.1: the GE and FR home cards may attack two different
-                  powers with one declaration.  Sitting beside the first target
-                  makes the shape of the declaration visible before the spaces
-                  are picked; a non-player power is offered too. */}
+                  powers with one declaration; a non-player power is offered too. */}
               {twoTargetEligible && secondTargetOptions.length > 0 && (
                 <label className="ie-inline">
                   <span className="ie-muted">{bi(locale, "Second target", "第二目标")}</span>
@@ -516,8 +494,7 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
                 </label>
               )}
               {/* Declaring war cannot be undone, so it arms first like every
-                  other irreversible control.  The label carries the CP price so
-                  the confirmation names what the click is about to spend. */}
+                  other irreversible control; the label carries the CP price. */}
               <ConfirmButton
                 className="ie-btn"
                 data-testid="ie-declare-war"

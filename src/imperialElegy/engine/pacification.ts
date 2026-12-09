@@ -1,31 +1,4 @@
-/**
- * 12.11 Pacification — the printed legality and marker lifecycle.
- *
- * The move and the Orders panel used to disagree with the rulebook in four
- * ways, and every one of them was reachable from the hotseat board:
- *
- *  - **the retry was forbidden forever.**  The once-per-attempt guard was a
- *    `pacified_<space>` flag on the power that nothing ever cleared, so one
- *    failed roll locked that space for the rest of the game.  12.11 prints
- *    "Pacification actions can only be taken once per space, per impulse;
- *    meaning if the attempt fails you must wait until a future impulse to roll
- *    again in that space."  The limit is now an impulse-scoped flag, cleared by
- *    `clearPacificationImpulse` when the impulse passes.
- *  - **no land unit was required.**  12.11 prints "Players must have a land
- *    unit in a space to pacify it"; the move only checked the influence marker,
- *    so a seat could pacify a space its armies had never reached.
- *  - **a rebel army did not block the roll.**  12.12.1 prints "If a rebel army
- *    occupies a space with a pacification marker, it must first be eliminated
- *    in a land battle before a pacification roll can be attempted."
- *  - **the marker outlived the last unit.**  12.11 prints "If all a player's
- *    units leave an uncontrolled space with a pacification marker, remove the
- *    pacification marker."  `removeOrphanedPacificationMarkers` runs at the
- *    start of each impulse, so the map never keeps a marker with no force on it.
- *
- * The same helper is read by `moves.ts#pacify` and
- * `components/actionAvailability.ts`, so a disabled row and a refused move can
- * never disagree again.
- */
+/** 12.11 Pacification — printed legality and marker lifecycle: once per space per impulse, a land unit required, a rebel army blocks (12.12.1), and the marker leaves with the last unit.  `moves.ts#pacify` and `actionAvailability.ts` share this. */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, SpaceId} from "../types";
 import {SPACES, isNavalBox} from "../constant/spaces";
@@ -63,11 +36,7 @@ export const notePacificationAttempt = (G: ImperialElegyState, power: Power, spa
   G.powers[power].flags[attemptFlag(space)] = true;
 };
 
-/**
- * Drop every impulse-scoped attempt flag when the impulse passes.  12.11's
- * limit is per impulse, so a failure in one impulse must be retryable in the
- * next; the old permanent flag is what made a bad roll final.
- */
+/** Drop impulse-scoped attempt flags when the impulse passes (12.11), plus the legacy permanent flag so old saves unlock. */
 export const clearPacificationImpulse = (G: ImperialElegyState): void => {
   for (const power of Object.keys(G.powers) as Power[]) {
     const flags = G.powers[power]?.flags;
@@ -85,16 +54,7 @@ export const clearPacificationImpulse = (G: ImperialElegyState): void => {
 const rebelPresent = (G: ImperialElegyState, space: SpaceId): boolean =>
   landUnitsIn(G, space).some((unit) => unit.kind === "rebelArmy" && unit.steps > 0);
 
-/**
- * 12.11 legality for `power`'s pacification action in `space`.
- *
- * The printed order is: the space must be pacifiable at all (land, not
- * independent India), then either the acting power's influence marker (an
- * uncontrolled space) or its control marker (12.11.2's event markers in a
- * player-controlled space) owns the roll, a land unit must stand there, a rebel
- * army blocks the roll until it is beaten, and the action runs once per space
- * per impulse.
- */
+/** 12.11 legality in printed order: pacifiable land (not independent India), influence or controller marker (12.11.2), a land unit, no rebel (12.12.1), once per impulse. */
 export const pacificationProblem = (
   G: ImperialElegyState,
   power: Power,
@@ -105,9 +65,8 @@ export const pacificationProblem = (
   if (isNavalBox(space)) return "naval-box";
   const state = G.spaces[space];
   if (state.control !== null && state.control !== undefined) {
-    // 12.11.2: a marker placed in a player-controlled space ("local tribes
-    // rebelling against colonial rule") is cleared by that controller, not by
-    // an influence marker the controller does not have.
+    // 12.11.2: a marker in a player-controlled space is cleared by that
+    // controller, not by an influence marker the controller does not have.
     if (state.control !== power) return "not-controller";
     if (!hasPacificationMarker(G, space)) return "no-marker";
   } else if (state.influence !== power) {
@@ -123,28 +82,7 @@ export const pacificationProblem = (
   return null;
 };
 
-/**
- * 12.11's marker lifecycle, reconciled once per impulse.
- *
- * Printed:
- *  - "When a land unit is placed in (or moved to) an uncontrolled space, a 0
- *    pacification marker is also placed in that space if it did not already
- *    contain one. Exception: if the space is a naval base, place a 2
- *    pacification marker instead."
- *  - "If all a player's units leave an uncontrolled space with a pacification
- *    marker, remove the pacification marker."
- *
- * Both halves are stated as consequences of movement, and movement reaches the
- * map through many different moves (redeploy, march, rail, naval transport,
- * event placement, combat advance).  Reconciling at the impulse boundary
- * covers every one of them with a single rule instead of a hook on each move:
- * an uncontrolled space holding land units keeps (or gains) its printed entry
- * marker, and one with no land units loses it.
- *
- * Controlled spaces are left alone: 12.11's "certain events will cause
- * pacification markers to be placed in player controlled spaces" is a
- * different marker with a different lifecycle (it reduces the owner's keys).
- */
+/** 12.11's marker lifecycle, reconciled each impulse: a land unit entering an uncontrolled space places its marker (2 in a naval base), and the last unit leaving removes it.  Covers every movement path; controlled spaces keep their event marker. */
 export const reconcilePacificationMarkers = (G: ImperialElegyState): void => {
   for (const [space, state] of Object.entries(G.spaces)) {
     if (!state) continue;
@@ -182,16 +120,7 @@ export const removeOrphanedPacificationMarkers = (G: ImperialElegyState): number
   return removed;
 };
 
-/**
- * 12.11's marker value when a land unit first enters an uncontrolled space:
- * "place a 0 pacification marker … Exception: if the space is a naval base,
- * place a 2 pacification marker instead."
- *
- * The marker lifecycle itself (`reconcilePacificationMarkers`) lives in
- * `rules.ts`, because it has to run from the impulse-upkeep pass that both the
- * move layer and the Great War flow call, and `rules.ts` cannot import this
- * module without an import cycle.
- */
+/** 12.11's entry marker value: 0, or 2 in a naval base.  Lifecycle lives in `rules.ts` (import cycle). */
 export const pacificationEntryValue = (space: SpaceId): number =>
   SPACES[space]?.type === "navalBase" ? 2 : 0;
 
@@ -199,15 +128,7 @@ export const pacificationEntryValue = (space: SpaceId): number =>
 const hasAdjacentNaval = (G: ImperialElegyState, power: Power, space: SpaceId): boolean =>
   (SPACES[space]?.ports ?? []).some((box) => navalUnitsIn(G, box).some((unit) => unit.owner === power));
 
-/**
- * 12.11's printed two-dice pacification roll, shared by the normal action
- * (`moves.ts#pacify`) and card effects such as A25 Divide and Conquer.
- *
- * The caller is responsible for the printed modifiers that happen before the
- * roll (A25 adds 2 to the marker value first); this helper only adds the
- * marker's value, the adjacent-naval +1 and the national-characteristic DRMs,
- * then applies the success (control) or failure (marker +1) result.
- */
+/** 12.11's two-dice roll, shared by `moves.ts#pacify` and A25 Divide and Conquer: adds marker value, adjacent-naval +1 and characteristic DRMs, then control or marker +1. */
 export const attemptPacification = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -240,10 +161,7 @@ export const attemptPacification = (
   }
 };
 
-/**
- * 12.11.2's two special counters raise the printed 10+ target:
- * Graveyard of Empires is pacified on 12+, the Boers on 11+.
- */
+/** 12.11.2's special targets: Graveyard of Empires 12+, the Boers 11+. */
 export const pacificationTarget = (G: ImperialElegyState, space: SpaceId): number => {
   if (G.persistent?.goe === space) return 12;
   if (G.persistent?.boers === space) return 11;

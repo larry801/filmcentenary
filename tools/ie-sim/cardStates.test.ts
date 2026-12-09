@@ -1,15 +1,10 @@
 /**
- * Card effects against deliberately extreme board states.
+ * Card effects against deliberately extreme board states: the pair/triple sweeps
+ * start from a normal setup, so they never reach the states that make an effect's
+ * *arithmetic* fail (an empty hand, a single-card hand, an eliminated power).
  *
- * The pair/triple sweeps answer "do two (or three) cards interact safely?".
- * They start from a normal setup, so they never reach the states that make an
- * effect's *arithmetic* fail: an empty hand where the text says "discard a
- * random card", a power with exactly one card, a hand full of mandatory cards,
- * an eliminated power, a hand that is entirely the industrialization card.
- *
- * Each scenario below builds one such state and plays every action card whose
- * text could touch it, asserting the engine neither throws nor breaks the
- * invariants.  A refusal is fine (the printed gate says so); a crash is not.
+ * Each scenario plays every card that could touch such a state: a refusal is fine
+ * (the printed gate says so), a crash is not.
  */
 import {ImperialElegyState, POWERS, Power} from "../../src/imperialElegy/types";
 import {setupImperialElegy} from "../../src/imperialElegy/engine/setup";
@@ -22,7 +17,7 @@ jest.setTimeout(3600000);
 
 interface Scenario {
   name: string;
-  /** Mutate the fresh state into the extreme case. */
+
   apply: (G: ImperialElegyState, power: Power) => void;
 }
 
@@ -42,8 +37,6 @@ const SCENARIOS: Scenario[] = [
     name: "one-card-hands",
     apply: (G, power) => {
       // Exactly one card everywhere, so `die(1) - 1` is the only legal index.
-      // The cards removed from the hands go back to the deck so the physical
-      // copy still lives in exactly one zone.
       for (const candidate of POWERS) {
         const kept = G.powers[candidate].hand.slice(0, 1);
         const dropped = G.powers[candidate].hand.slice(1);
@@ -56,9 +49,7 @@ const SCENARIOS: Scenario[] = [
   {
     name: "hand-is-mandatory-only",
     apply: (G, power) => {
-      // Every power holds only mandatory cards, but each gets *different* ones:
-      // handing the same card to six players would break the one-copy rule for
-      // a harness reason instead of stressing the engine.
+      // Every power holds only mandatory cards, but each gets *different* ones.
       const mandatory = ACTION_CARDS.filter((card) => card.type === "mandatory").map((card) => card.id);
       for (const cardId of mandatory) {
         for (const zone of [G.deck, G.discard] as string[][]) {
@@ -98,8 +89,7 @@ const SCENARIOS: Scenario[] = [
   {
     name: "stability-at-both-extremes",
     apply: (G) => {
-      // GE cannot fall further, FR cannot rise further: any "lose/gain 1" effect
-      // has to clamp instead of running off the end of the track.
+      // GE cannot fall further, FR cannot rise further: "lose/gain 1" must clamp.
       G.powers.GE.stability = 0;
       G.powers.FR.stability = 6;
       G.powers.AU.stability = 1;
@@ -127,8 +117,7 @@ const SCENARIOS: Scenario[] = [
   {
     name: "industry-card-widely-set",
     apply: (G, power) => {
-      // A027 parks a card as an industry slot; give every power a *different*
-      // card so the "one physical card, one zone" rule is still respected.
+      // A027 parks a card as an industry slot; give every power a different one.
       const pool = ACTION_CARDS.filter((card) => card.type === "event" && !card.warOnly && !card.gwOnly);
       POWERS.forEach((candidate, index) => {
         const card = pool[index % pool.length];

@@ -1,30 +1,17 @@
 /**
  * Solo progress: every state the solo page can reach has an owner that moves.
  *
- * The reported bug was "帝国挽歌 solo 卡住" — the bot's turn simply stopped
- * advancing.  Diagnosis found several distinct stalls on that path, each fixed
- * here and each pinned by one of the scenarios below:
+ * The reported bug was "帝国挽歌 solo 卡住" — the bot's turn stopped advancing.
+ * Stalls fixed here: a skipped eliminated seat (still owning `G.activePower`,
+ * wound down through `gwPass`, 30.0); `engine/bot.ts` mutating immer-frozen state
+ * when choosing an influence target; the bot naming targets the move refused (an
+ * influence-gated `placeDiplomacy`, an unbuildable elite corps), re-sent every
+ * 500 ms; `end` treated as the active seat's turn, re-sending `endPhaseTurn`
+ * forever; and the GW bonus impulse / Ottoman winter join leaving no order slot.
  *
- *  • the client driver skipped an eliminated seat, and the engine accepts a
- *    dead seat's own wrap-up (a seat eliminated mid-impulse still owns
- *    `G.activePower` and winds it down through `gwPass`, 30.0);
- *  • `engine/bot.ts` mutated immer-frozen client state while choosing an
- *    influence target, so the decision threw and the driver silently skipped;
- *  • the bot named targets the move always refused (`placeDiplomacy` chosen
- *    with the *influence* gate, an elite corps in a space it could not build
- *    in), so the seat re-sent the same refusal every 500 ms;
- *  • the `end` phase was treated as "the active seat's turn", re-sending an
- *    idempotent `endPhaseTurn` forever while the seats behind it never closed;
- *  • the Great War bonus-impulse decision kept handing the slot to a member
- *    whose budget was spent, and the tutorial's Ottoman winter join gave OT a
- *    budget but no order slot, so the maneuver step could never reach winter.
- *
- * These tests drive the real reducer the way the solo page does — one seat at a
- * time, each asking from **its own** `redactForView` projection exactly as the
- * six headless `useBotAutoSubmit` drivers do — but without the six-client
- * `Local()` transport, which costs ~20 ms of promise settling per step and is
- * covered by the final end-to-end case.  They are deterministic: fixed seeds,
- * no wall-clock waiting, and every scenario runs to its printed end.
+ * These drive the real reducer as the solo page does — one seat at a time from its
+ * own `redactForView` view — without the six-client `Local()` transport (covered
+ * end to end below).  Fixed seeds, no wall-clock waiting.
  */
 import {Client} from "boardgame.io/client";
 import {Local} from "boardgame.io/multiplayer";
@@ -48,9 +35,7 @@ const playSolo = (seed: string, scenario: ScenarioId, maxSteps = 6000) => {
   } as never);
   const reducer = CreateGameReducer({game, isClient: false});
   let state: any = InitializeGame({game, numPlayers: POWERS.length});
-  // Each seat's redacted view, rebuilt only when the state changes.  The
-  // closure flags (`endDone`/`prepDone`) are private, so a seat must ask from
-  // its own view — exactly the page's contract.
+  // Each seat's view is rebuilt on state change; closure flags are private, so a seat asks from its own view.
   let views = new Map<string, ImperialElegyState>();
   const viewFor = (seat: number): ImperialElegyState => {
     const key = String(seat);
@@ -68,8 +53,7 @@ const playSolo = (seed: string, scenario: ScenarioId, maxSteps = 6000) => {
     const G = state.G as ImperialElegyState;
     if (G.result || state.ctx.gameover !== undefined) break;
 
-    // A pending decision belongs to exactly one seat and must be answered
-    // first, with that decision kind's Rule 34 policy (`botPendingMove`).
+    // A pending decision belongs to exactly one seat: answer it first with `botPendingMove`.
     let seat: number;
     let move: string;
     let args: unknown[];
@@ -95,8 +79,7 @@ const playSolo = (seed: string, scenario: ScenarioId, maxSteps = 6000) => {
     const before = state.G as ImperialElegyState;
     const next = reducer(state, {type: "MAKE_MOVE", payload: {type: move, args, playerID: String(seat)}} as never);
     if (next.transients?.error) {
-      // A refusal is exactly the shape the live driver turns into a re-send, so
-      // the test takes the same one-step escape it would and asserts that lands.
+      // A refusal is what the live driver re-sends, so take the same one-step escape and assert it lands.
       const escape = botEscapeMoveFor(viewFor(seat), POWERS[seat]);
       const escaped = escape === null
         ? null
@@ -133,10 +116,8 @@ describe("solo progress", () => {
 
 /**
  * The same contract through the page's real transport: six `Client`s on one
- * `Local()` master, the way `soloMatch.tsx` wires them.  One scenario is enough
- * here — the reducer cases above cover every phase — and this is the case that
- * would catch a divergence between the reducer's server state and a seat's
- * synced client state.
+ * `Local()` master, as `soloMatch.tsx` wires them.  One scenario suffices, and
+ * would catch a divergence between the reducer's server state and a seat's view.
  */
 describe("solo progress through Local() clients", () => {
   const stateIdOf = (c: {getState: () => any}) => Number(c.getState()?._stateID ?? -1);
@@ -148,9 +129,7 @@ describe("solo progress through Local() clients", () => {
   };
 
   test("solo-tut-1 reaches a result with all six seats on one master", async () => {
-    // The shortest full campaign: every prep → diplomacy → action → end pass,
-    // so the per-view sync is exercised end to end without the ~5 min a
-    // campaign-length seed costs through six clients.
+    // The shortest full campaign, exercising per-view sync end to end without a ~5 min seed.
     const game = {
       ...ImperialElegyGameDef,
       seed: "solo-tut-1",
@@ -239,8 +218,7 @@ describe("a dead seat still winds up its own step", () => {
   test("a dead seat parks in diplomacy until the living seats have finished negotiating", () => {
     const G = deadFixture("FR", "diplomacy");
     for (const power of POWERS) G.powers[power].flags.homeChosen = false;
-    // `negotiationConcluded` ignores a dead seat, so while the living seats are
-    // still talking the dead seat has nothing it may send yet.
+    // `negotiationConcluded` ignores a dead seat: while the living seats talk, it has nothing to send.
     for (const power of POWERS) G.powers[power].flags.negotiationDone = power === "FR";
     expect(botOwedNow(G, "FR").owed).toBe(false);
     for (const power of POWERS) {
@@ -255,7 +233,6 @@ describe("a dead seat still winds up its own step", () => {
     const G = deadFixture("FR", "gwManeuver");
     G.activePower = "GE";
     expect(botOwedNow(G, "GE")).toEqual({owed: true, reason: "active"});
-    // RU is alive and not active: nothing owed.
     expect(botOwedNow(G, "RU").owed).toBe(false);
   });
 });

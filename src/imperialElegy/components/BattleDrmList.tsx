@@ -1,15 +1,7 @@
 /**
- * The named dice modifiers behind a battle's two DRM totals.
- *
- * The board and the after-battle report both print the totals; the table asked
- * to see *where* each one came from ("我看不到 DRM 的来源").  Rule 18.2.1 and
- * 19.5 are long printed lists, and a card, a national characteristic, the
- * committed elite bonus and the force-point edge all feed the same number, so
- * one shared list keeps the live battle panel and the result dialog agreeing.
- *
- * Entries arrive pre-labelled by key from `engine/battleDrm.ts` (recorded) and
- * `engine/combat.ts#battleDrmBreakdown` (derived).  An unknown key still prints
- * its raw name instead of vanishing.
+ * The named dice modifiers behind a battle's two DRM totals (18.2.1, 19.5), shared so
+ * the live panel and the result dialog agree. Entries arrive pre-labelled by key from
+ * `engine/battleDrm.ts` and `engine/combat.ts#battleDrmBreakdown`.
  */
 import React from "react";
 import type {BattleDrmBreakdown, BattleDrmSource} from "../types";
@@ -49,17 +41,14 @@ const SOURCE_LABELS: Record<string, {en: string; zh: string}> = {
 
 const signed = (value: number): string => (value > 0 ? `+${value}` : String(value));
 
-/** A 0-DRM informational line (e.g. Machine Guns) prints a dash, not "+0". */
+/** A 0-DRM line (e.g. Machine Guns) prints a dash, not "+0". */
 const drmText = (value: number): string => (value === 0 ? "—" : signed(value));
 
-/**
- * Fills a label's parenthetical detail in the reader's punctuation: the
- * Chinese board uses full-width brackets, the English one ASCII.
- */
+/** Parenthetical detail in the reader's punctuation: full-width brackets for zh_CN. */
 const withDetail = (label: string, detail: string, locale: Locale): string =>
   locale === "zh_CN" ? `${label}（${detail}）` : `${label} (${detail})`;
 
-/** The clauses this entry names, with its own numbers filled in. */
+/** The clauses this entry names, with its numbers filled in. */
 const sourceLabel = (source: BattleDrmSource, locale: Locale): string => {
   const detail = source.detail ?? {};
   switch (source.key) {
@@ -105,7 +94,7 @@ export interface BattleDrmListProps {
   testId?: string;
 }
 
-/** One side's modifier list, each line naming its clause and its signed DRM. */
+/** One side's modifier list: clause and signed DRM per line. */
 export const BattleDrmList = ({side, breakdown, total, locale, live = false, testId}: BattleDrmListProps) => {
   // A saved battle or a hand-written test state may carry only the totals.
   const sources = breakdown?.[side] ?? [];
@@ -133,8 +122,8 @@ export const BattleDrmList = ({side, breakdown, total, locale, live = false, tes
         </ul>
       )}
       {sources.length > 0 && Math.abs(sum - total) > 0.001 && (
-        // Should never happen once every site records its clause; printing the
-        // difference is better than a list that silently fails to add up.
+        // Should never happen once every site records its clause; print the gap
+        // rather than a list that silently fails to add up.
         <div className="ie-battle-drm-gap">
           {bi(locale, "Unnamed difference", "未列明的差额")}: {signed(total - sum)}
         </div>

@@ -1,13 +1,8 @@
 /**
- * Rule 19.5 — the printed naval BDRM list.  Firepower and the port-count
- * modifiers were already live; this suite covers the remaining entries:
- *
- *   - Stability: -1 or -2 from the power's stability track;
- *   - Only reduced units in battle: -1;
- *   - Manpower exhausted (GW only): -1.
- *
- * It also checks that the 19.5 two-box `portBox` footnote still selects the
- * adjacent box used for the port-count DRMs.
+ * Rule 19.5 — the printed naval BDRM list.  Firepower and port-count modifiers
+ * were already live; this covers stability (-1/-2), "only reduced units" (-1)
+ * and GW manpower exhaustion (-1), plus the two-box `portBox` footnote that
+ * selects the adjacent box for the port-count DRMs.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -208,7 +203,6 @@ describe("19.5 two-box port battle keeps its chosen box", () => {
     });
     if (!battle) throw new Error("naval battle did not start");
     expect(battle.portBox).toBe("north-atlantic");
-    // The chosen box alone supplies the port-count DRM, then stability applies.
     expect(battle.attackerDrm).toBe(north.attackerDrm - 1);
     expect(battle.notes).toContain("attackerPortAdvantageBattle");
     expect(battle.notes).toContain("stabilityAttacker");

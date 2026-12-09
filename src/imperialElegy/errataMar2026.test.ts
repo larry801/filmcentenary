@@ -1,18 +1,15 @@
 /**
- * Errata pass — `IE_ERRATA_-_Mar_20_2026.pdf` (last updated Mar. 13, 2026).
- *
- * Five printed clauses the errata changes, each pinned here:
+ * Errata pass — `IE_ERRATA_-_Mar_20_2026.pdf`. Five printed clauses change:
  *
  *  - 33.6 OT EC limit: "OT is limited to building one EC until the play of the
- *    Young Turks mandatory event."  Rule 12.2 has no per-player EC ceiling, so
- *    every other power is limited only by its printed counter chart (4.2) —
- *    GE four, FR three, UK/AU/RU two.
+ *    Young Turks mandatory event." 12.2 has no per-player EC ceiling, so every
+ *    other power is limited only by its printed counter chart (4.2).
  *  - Cards 23/24 New Rifles / New Artillery: "This modifier is a total of +1,
- *    not +1 per army" and it applies to whichever side the owner fights on.
- *  - 19.1/19.8: units using naval movement in European Waters may continue the
- *    interrupted move only "if they won a decisive victory".
- *  - 3.2.5.2: "Egypt starts the campaign game as a dual home space", so a war
- *    of liberation cannot target it (13.1's dual-home exception).
+ *    not +1 per army", applying to whichever side the owner fights on.
+ *  - 19.1/19.8: naval movement in European Waters continues only "if they won a
+ *    decisive victory".
+ *  - 3.2.5.2: "Egypt starts the campaign game as a dual home space", so a war of
+ *    liberation cannot target it (13.1's dual-home exception).
  *  - Card 96 Empire of the Sun: "Playable after Meiji Restoration and if Japan
  *    is not controlled by another player."
  */
@@ -76,7 +73,6 @@ describe("errata 33.6: the one-EC ceiling is the Ottomans' alone", () => {
       expect(recruit(G, makeCtx([], seat("GE")), "berlin", "eliteCorps")).toBeUndefined();
     }
     expect(ecCount(G, "GE")).toBe(4);
-    // The fifth is refused by the printed counter pool (4.2), not by a rule cap.
     expect(recruit(G, makeCtx([], seat("GE")), "berlin", "eliteCorps")).toBe(INVALID_MOVE);
   });
 
@@ -163,7 +159,6 @@ describe("cards 23/24: the war DRM is a total +1 for its owner's side", () => {
     expect(boostedBattle).not.toBeNull();
     // Two defending armies still add exactly one to the defence total.
     expect(boostedBattle!.defenderDrm).toBe(baselineBattle!.defenderDrm + 1);
-    // The attacker (AU) gets nothing from GE's card.
     expect(boostedBattle!.attackerDrm).toBe(baselineBattle!.attackerDrm);
   });
 
@@ -192,7 +187,6 @@ describe("cards 23/24: the war DRM is a total +1 for its owner's side", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Errata 19.1/19.8 — continuation only after a decisive victory
 // ---------------------------------------------------------------------------
 const clearNaval = (G: ImperialElegyState, space: string): void => {
   for (const unit of [...navalUnitsIn(G, space)]) removeUnit(G, unit.id);
@@ -237,7 +231,6 @@ describe("errata 19.1/19.8: only a decisive victory continues the move", () => {
     expect(G.battle).toBeNull();
     expect(G.log.some((entry) => entry.key === "battleEnded" && entry.args?.winner === "attacker")).toBe(true);
     expect(G.log.some((entry) => entry.key === "battleEnded" && entry.args?.decisive === true)).toBe(false);
-    // 19.8's port move is unconditional, so it may still open.
     if (G.pending?.kind === "navalPortContinuation") {
       expect(resolvePending(G, makeCtx([], seat("UK")), "stay")).toBeUndefined();
     }
@@ -247,7 +240,6 @@ describe("errata 19.1/19.8: only a decisive victory continues the move", () => {
 
   test("a decisive win still offers the continuation", () => {
     const G = contact();
-    // 6 vs 1 is a differential of five: the CRT's decisive battle (18.8).
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
     expect(G.battle).toBeNull();
     expect(G.pending?.kind).toBe("navalPortContinuation");
@@ -283,7 +275,6 @@ describe("errata 3.2.5.2: Egypt is a dual home space from setup", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Card 96 — Japan must not be controlled by another player
 // ---------------------------------------------------------------------------
 describe("card 96 Empire of the Sun: Japan must be free", () => {
   test("blocked while another player controls Japan", () => {
@@ -291,7 +282,6 @@ describe("card 96 Empire of the Sun: Japan must be free", () => {
     G.persistent.meiji = true;
     G.spaces.japan.control = "UK";
     expect(eventPlayability(G, "FR", "IE-A096")).toEqual({ok: false, reason: "japan-controlled"});
-    // The controlling player may still play it.
     expect(eventPlayability(G, "UK", "IE-A096").ok).toBe(true);
   });
 

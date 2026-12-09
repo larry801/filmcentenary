@@ -1,9 +1,8 @@
 /**
- * 33.2 / 33.6 recruitment limits — live `moves.recruit` paths.
- *
- * The pure decisions live in `characteristics.test.ts`; this suite proves the
- * move consults `recruitmentLimits`/`canRecruitIn`, records the typed unit
- * flags, spends no CP on a rejection and logs the printed reason.
+ * 33.2 / 33.6 recruitment limits, live through `moves.recruit`: the move consults
+ * `recruitmentLimits`/`canRecruitIn`, records the typed unit flags, spends no CP
+ * on a rejection and logs the printed reason (the pure decisions live in
+ * `characteristics.test.ts`).
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -76,9 +75,7 @@ const unitCount = (G: ImperialElegyState, power: Power, predicate: (flags: Recor
 
 const lastLog = (G: ImperialElegyState, key: string) => [...G.log].reverse().find((entry) => entry.key === key);
 
-// ---------------------------------------------------------------------------
 // 33.2 UK Professional Army / Indian Army
-// ---------------------------------------------------------------------------
 
 describe("UK Professional Army (33.2)", () => {
   test("reserves are always refused and the rejection is logged", () => {
@@ -113,9 +110,8 @@ describe("UK Professional Army (33.2)", () => {
     activateGw(G);
     startAction(G, "UK", 6);
     const ctx = makeCtx([], seat("UK"));
-    // The manpower track (3) only allows two more British armies alongside the
-    // 1st Army; the third build is refused.  12.2: 1 CP per step, so a new
-    // full-strength counter costs 2 CP.
+    // The manpower track (3) allows two more British armies alongside the 1st;
+    // 12.2's 1 CP per step makes a full-strength counter cost 2 CP.
     expect(recruit(G, ctx, "scotland", "army", 2)).toBeUndefined();
     expect(recruit(G, ctx, "scotland", "army", 2)).toBeUndefined();
     expect(recruit(G, ctx, "scotland", "army", 2)).toBe(INVALID_MOVE);
@@ -153,9 +149,9 @@ describe("UK Professional Army (33.2)", () => {
     const G = fresh();
     startAction(G, "GE", 4);
     expect(recruit(G, makeCtx([], seat("GE")), "saxony", "eliteCorps")).toBe(INVALID_MOVE);
-    // GE already fields the Berlin EC at setup and its chart prints four ECs.
-    // 12.2 has no per-player ceiling; errata 33.6 caps only the Ottomans (one
-    // until The Young Turks, then two), so a second GE EC is legal.
+    // GE already fields the Berlin EC and its chart prints four; 12.2 has no
+    // per-player ceiling and errata 33.6 caps only the Ottomans, so a second GE
+    // EC is legal.
     expect(recruit(G, makeCtx([], seat("GE")), "berlin", "eliteCorps")).toBeUndefined();
     // AU has an army in Vienna and no starting EC, so the attachment is legal.
     startAction(G, "AU", 4);
@@ -174,15 +170,12 @@ describe("UK Professional Army (33.2)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 12.2 refitting a reduced army in place
-// ---------------------------------------------------------------------------
 
 /**
- * The manpower track caps how many army *counters* a power may field, not how
- * many steps those counters have.  Flipping a reduced army back to full adds no
- * counter, so it stays legal at the ceiling — but the ceiling is exactly what
- * blocks it in a fresh campaign, where every power starts at its manpower.
+ * The manpower track caps how many army *counters* a power may field, not the
+ * steps they have. Flipping a reduced army back to full adds no counter, so it
+ * stays legal at the ceiling — which is what blocks a fresh build there.
  */
 describe("12.2 refit a reduced army at the manpower ceiling", () => {
   test("the in-place flip is legal, spends 1 CP and keeps the counter count", () => {
@@ -260,9 +253,7 @@ describe("12.2 refit a reduced army at the manpower ceiling", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 33.6 Ottoman Manpower
-// ---------------------------------------------------------------------------
 
 describe("Ottoman Manpower (33.6)", () => {
   test("Turkish armies are refused in Arab keys and minority-nationality keys", () => {
@@ -347,9 +338,7 @@ describe("Ottoman Manpower (33.6)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 12.14 / card restrictions
-// ---------------------------------------------------------------------------
 
 describe("recruit restrictions from cards", () => {
   test("A Liberal Reforms impulse cannot build armies", () => {

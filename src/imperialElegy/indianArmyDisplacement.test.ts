@@ -1,13 +1,10 @@
 /**
- * 33.2 The Indian Army.
+ * 33.2 The Indian Army: "The UK player can build Indian armies equal to their
+ * colonial manpower.  Indian armies automatically displace to Bengal or India:
+ * (1) at the end of a turn, or (2) the conclusion of a war the UK participated in."
  *
- * "The UK player can build Indian armies equal to their colonial manpower.
- * Indian armies automatically displace to Bengal or India: (1) at the end of a
- * turn, or (2) the conclusion of a war the UK participated in."
- *
- * Covers the pure destination plan, the end-of-turn and war-conclusion
- * hooks, the enemy-destination fallback and the build cap (including the
- * post-independence one-army cap).
+ * Covers the destination plan, the end-of-turn and war-conclusion hooks, the
+ * enemy-destination fallback and the build cap (including post-independence).
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -58,9 +55,7 @@ const setActive = (G: ImperialElegyState, power: Power, cp = 6): void => {
   G.pending = null;
 };
 
-// ---------------------------------------------------------------------------
 // Destination plan
-// ---------------------------------------------------------------------------
 
 describe("planIndianArmyDisplacement (33.2)", () => {
   test("prefers Bengal while the UK controls it, otherwise India", () => {
@@ -103,16 +98,12 @@ describe("planIndianArmyDisplacement (33.2)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // End-of-turn and war-conclusion hooks
-// ---------------------------------------------------------------------------
 
 describe("automatic displacement hooks", () => {
   test("resolveEnd displaces an Indian army at the end of the turn", () => {
     const G = fresh();
-    // The live end phase now applies 20.5.  The campaign starts with one Indian
-    // army (the colonial-manpower limit); remove it so adding the displaced army
-    // keeps the track within its limit and the test observes 33.2 itself.
+    // The end phase applies 20.5 and the setup already has one Indian army: remove it to stay within the limit.
     for (const unit of Object.values(G.units)) {
       if (unit.owner === "UK" && unit.flags?.indian === true) removeUnit(G, unit.id);
     }
@@ -150,37 +141,31 @@ describe("automatic displacement hooks", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Build cap
-// ---------------------------------------------------------------------------
 
 describe("Indian army build limit (33.2)", () => {
   test("colonial manpower caps the builds and the new units carry the Indian flag", () => {
     const G = fresh();
-    // Raise the UK colonial key count so the printed track gives 2 colonial
-    // manpower (the campaign start gives 1).
+    // Raise the UK colonial key count so the printed track gives 2 colonial manpower (start gives 1).
     G.spaces["the-south"].control = "UK";
     G.spaces.mexico.control = "UK";
     recomputeTracks(G);
     expect(G.powers.UK.secondaryManpower).toBe(2);
     setActive(G, "UK");
 
-    // One Indian army already exists from the campaign setup; build the second.
     expect(indianArmiesOf(G)).toHaveLength(1);
     expect(recruit(G, makeCtx([], seat("UK")), "bengal", "army", 1, {indian: true})).toBeUndefined();
     expect(indianArmiesOf(G)).toHaveLength(2);
     for (const unit of indianArmiesOf(G)) expect(unit.flags?.indian).toBe(true);
 
-    // A third counter is over colonial manpower: the cap binds new armies,
-    // so the build is pinned in India, where the setup army stands at full
-    // strength and a step cannot be bought instead.
+    // A third counter exceeds colonial manpower, and the build is pinned in India where
+    // the setup army is full strength, so no step can be bought instead.
     expect(canRecruitIn(G, "UK", "india", "army", {indian: true}).allowed).toBe(false);
     setActive(G, "UK");
     expect(recruit(G, makeCtx([], seat("UK")), "india", "army", 1, {indian: true})).toBe(INVALID_MOVE);
     expect(indianArmiesOf(G)).toHaveLength(2);
 
-    // A step may still be bought onto the reduced Bengal counter: it flips it
-    // in place and adds no army, so the ceiling does not apply.
+    // A step onto the reduced Bengal counter flips it in place: no new army, so the ceiling does not apply.
     setActive(G, "UK");
     expect(recruit(G, makeCtx([], seat("UK")), "bengal", "army", 1, {indian: true})).toBeUndefined();
     expect(indianArmiesOf(G)).toHaveLength(2);

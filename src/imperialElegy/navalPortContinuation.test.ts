@@ -1,13 +1,10 @@
 /**
  * Rule 19.8 — "After the loser retreats, if the active player won the naval
- * battle, the active player may move any of their units that participated in
- * the naval battle (including an accompanying land unit) into an adjacent
- * friendly port space(s)."
- *
- * This is a *port-only* continuation, distinct from 19.1's "finish the
- * interrupted naval movement" (which may also end in a naval box).  When both
- * apply the port choice comes first: moving into a port finishes the action,
- * while staying at sea hands over to the 19.1 continuation.
+ * battle, the active player may move any of their units that participated in the
+ * naval battle (including an accompanying land unit) into an adjacent friendly
+ * port space(s)." This is a *port-only* continuation, distinct from 19.1's
+ * "finish the interrupted naval movement" (which may also end in a naval box).
+ * When both apply the port choice comes first; staying at sea hands over to 19.1.
  */
 
 import type {Ctx} from "boardgame.io";

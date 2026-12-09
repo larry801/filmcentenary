@@ -21,8 +21,7 @@ describe("matchedAuCitizenshipCount", () => {
 
   test("counts three citizenships backed by AU-controlled spaces", () => {
     const G = fresh();
-    // Bohemia prints Czechs, Hungary prints Hungarians and Galicia prints
-    // Poles; all three start under AU control.
+    // Bohemia/Hungary/Galicia print Czechs/Hungarians/Poles under AU control.
     G.powers.AU.citizenship = ["Czechs", "Hungarians", "Poles"];
     expect(matchedAuCitizenshipCount(G)).toBe(3);
   });
@@ -56,11 +55,9 @@ describe("matchedAuCitizenshipCount", () => {
     G.spaces.bohemia.control = "RU";
     expect(matchedAuCitizenshipCount(G)).toBe(3);
 
-    // Croatia falls to the Ottomans too.
     G.spaces.croatia.control = "OT";
     expect(matchedAuCitizenshipCount(G)).toBe(2);
 
-    // Restoring control restores the matches.
     G.spaces.bohemia.control = "AU";
     G.spaces.croatia.control = "AU";
     expect(matchedAuCitizenshipCount(G)).toBe(4);
@@ -68,13 +65,11 @@ describe("matchedAuCitizenshipCount", () => {
 
   test("does not count core-only entries with no matching AU space", () => {
     const G = fresh();
-    // Core flags of other powers: none is an AU citizenship nationality, so
-    // even four entries never satisfy the achievement.
+    // Core flags of other powers are not AU nationalities, so four entries still score 0.
     G.powers.AU.citizenship = ["Germans", "French", "Russians", "British"];
     expect(matchedAuCitizenshipCount(G)).toBe(0);
 
-    // Berlin printing Germans under AU control still does not match: Germans
-    // are not one of the eight AU nationalities.
+    // Germans is not one of the eight AU nationalities, even from AU-held Berlin.
     G.spaces.berlin.control = "AU";
     expect(citizenshipMatchesSpace("AU", "Germans", "berlin")).toBe(false);
     expect(matchedAuCitizenshipCount(G)).toBe(0);

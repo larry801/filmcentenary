@@ -1,17 +1,12 @@
 /**
- * The 3D table itself: a printed map sheet on a felt (or plain) table, the live
- * control plates on top of it, the legal-target rings, and the unit counters
- * standing as cardboard standees.
- *
- * The component owns the camera and the pointer; this class owns three.js.  It
- * keeps no game state: `setState` diffs the pieces that changed (controls,
- * targets, selection, units) and rebuilds only those layers, so a seat that
- * rerenders every log line does not re-upload 145 markers.
- *
- * Everything is drawn from game data.  The raster assets are the published map
- * scan, which is exactly the printed board (7706 x 5462, the same coordinate
- * space as `SPACES`), so a marker sits on its printed counterpart, and the
- * module's own counter faces, which a standee wears instead of a lookalike.
+ * The 3D table: a printed map sheet on a felt (or plain) table, the control plates
+ * on top, the legal-target rings, and unit counters standing as cardboard standees.
+ * The component owns the camera and pointer; this class owns three.js and keeps no
+ * game state — `setState` diffs controls, targets, selection and units and rebuilds
+ * only the changed layers, so a seat rerendering every log line does not re-upload
+ * 145 markers.  The published map scan is exactly the printed board (7706 x 5462,
+ * the same coordinate space as `SPACES`), and standees wear the module's counter
+ * faces rather than lookalikes.
  */
 import * as THREE from "three";
 import background from "../../data/map-background.json";
@@ -99,10 +94,7 @@ interface StandeeGeometry {
   base: THREE.CylinderGeometry;
 }
 
-/**
- * One instance write: which batch, which slot in it, and which standee
- * placement the matrix should come from.
- */
+/** One instance write: which batch, which slot in it, and which placement. */
 interface StandeeSlot {
   mesh: THREE.InstancedMesh;
   index: number;
@@ -116,15 +108,10 @@ const SHEET = {
 };
 
 /**
- * The sheet's cardboard edge, stacked *below* the printed sheet.
- *
- * The edge used to be a box whose top face sat exactly on the sheet's plane
- * with the same footprint, so the two shared every depth bucket: on some
- * frames the plain top face won the depth test and the whole printed map
- * vanished for that frame — the board flashed blank whenever the camera moved,
- * which is exactly the flicker players reported while dragging.  The edge now
- * stops short of the sheet, and the sheet carries a constant depth offset
- * (`SHEET_DEPTH_OFFSET`) so even a distant camera keeps the map in front.
+ * The sheet's cardboard edge, stacked *below* the printed sheet.  It stops short of
+ * the sheet, which carries a constant depth offset (`SHEET_DEPTH_OFFSET`): when the
+ * two shared a plane and footprint, the blank top face could win the depth test and
+ * the printed map flickered away as the camera moved.
  */
 const SHEET_EDGE_TOP = -0.0022;
 /** Above the felt plane (-0.006) so the edge's bottom face never meets it. */
@@ -188,11 +175,8 @@ const disposeMaterial = (material: THREE.Material | THREE.Material[], keep: Set<
 };
 
 /**
- * Release a layer's geometry and materials.
- *
- * Counter and ring textures are cached across rebuilds — a unit that moves must
- * not dispose the face it shares with every identical counter — so the caller
- * passes the textures it is keeping.
+ * Release a layer's geometry and materials.  Counter and ring textures are cached
+ * across rebuilds, so the caller passes the textures it keeps.
  */
 const disposeTree = (root: THREE.Object3D, keep: Set<THREE.Texture> = new Set()): void => {
   root.traverse((node) => {
@@ -307,15 +291,13 @@ export class TableScene {
       powerPreference: "high-performance",
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    // Neutral, not ACES: the printed sheet's paper must stay paper rather than
-    // drift sepia under a warm key light.
+    // Neutral, not ACES: the printed paper must stay paper under a warm key light.
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
-    // PCFSoftShadowMap was removed in three@0.187 (it already fell back to
-    // PCF); use PCFShadowMap explicitly to avoid the warning, no visual change.
-    // info autoReset=false: we reset() explicitly per render and read after
-    // renderer.render completes (onRendered), never reading a reset-0 frame.
+    // PCFSoftShadowMap was removed in three@0.187 (it already fell back to PCF), so
+    // use PCFShadowMap to avoid the warning.  info.autoReset=false because `render`
+    // resets explicitly and reads after renderer.render (onRendered).
     this.renderer.info.autoReset = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     canvas.addEventListener("webglcontextlost", this.handleContextLost);
@@ -327,10 +309,8 @@ export class TableScene {
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0008;
-    // The light follows the camera's look-at point, but the shadow used to be
-    // redrawn every frame even when nothing in the picture moved.  A still
-    // camera now reuses the map; `needsUpdate` is set when the framing or the
-    // counters change (see `render`).
+    // The light follows the camera's look-at point, but a still camera reuses the
+    // shadow map; `needsUpdate` is set when framing or counters change (see `render`).
     this.sun.shadow.autoUpdate = false;
     this.sun.shadow.needsUpdate = true;
     const shadowCamera = this.sun.shadow.camera;
@@ -471,8 +451,7 @@ export class TableScene {
     this.canvas.removeEventListener("webglcontextlost", this.handleContextLost);
     disposeTree(this.scene);
     // The batched layers and the selection ring share one plane and one set of
-    // standee solids for the scene's lifetime, so `disposeTree` skipped them
-    // (`userData.sharedGeometry`); release their GPU buffers explicitly.
+    // standee solids, so `disposeTree` skipped them; release their buffers explicitly.
     this.targetPlane.dispose();
     this.standeeGeometry.body.dispose();
     this.standeeGeometry.front.dispose();
@@ -483,17 +462,15 @@ export class TableScene {
     this.mapTokenTextures.forEach((texture) => texture.dispose());
     this.sheetTexture?.dispose();
     this.renderer.dispose();
-    // A hotseat mounts a board per seat; without this the browser keeps the
-    // context and the 17th seat silently loses WebGL.
+    // A hotseat mounts a board per seat; without this the 17th seat silently loses WebGL.
     this.renderer.forceContextLoss();
   }
 
   // ---------------------------------------------------------------- build
 
   private buildTable(): void {
-    // The table covers the sheet, both display rows and the influence chart,
-    // not a symmetric margin around the sheet: the panels are part of the
-    // physical layout now, and the rim must enclose them.
+    // The table covers the sheet, both display rows and the influence chart, not a
+    // symmetric margin: the panels are part of the layout and the rim must enclose them.
     const bounds = TABLE_BOUNDS;
     const width = bounds.width / SCALE;
     const height = bounds.height / SCALE;
@@ -546,8 +523,7 @@ export class TableScene {
     this.sheetGroup.add(edge);
 
     const sheetPaper = new THREE.MeshStandardMaterial({roughness: 0.92, metalness: 0});
-    // A constant depth offset, not a slope offset: the edge and the sheet are
-    // parallel planes, so only the units term separates them at every distance.
+    // A constant depth offset, not a slope offset: the edge and sheet are parallel planes.
     sheetPaper.polygonOffset = true;
     sheetPaper.polygonOffsetFactor = 0;
     sheetPaper.polygonOffsetUnits = -SHEET_DEPTH_OFFSET;
@@ -579,8 +555,7 @@ export class TableScene {
       },
       undefined,
       () => {
-        // The sheet texture is the only raster asset; without it the table is
-        // still playable (plates, rings and counters carry the game state).
+        // Without the raster sheet the table stays playable (plates, rings and counters).
       },
     );
   }
@@ -600,10 +575,9 @@ export class TableScene {
   }
 
   /**
-   * Build the six display planes and the chart plane once, then load their
-   * scans.  A panel is on the table before the scan decodes: it is painted as
-   * a paper rectangle with the power's name, exactly like a standee's drawn
-   * stand-in, so the table never has an empty hole where a display should be.
+   * Build the six display planes and the chart once, then load their scans.  A panel
+   * is on the table before the scan decodes, painted as paper with the power's name
+   * like a standee's drawn stand-in, so there is never an empty hole.
    */
   private buildPanels(): void {
     const large = this.renderer.capabilities.maxTextureSize >= 4096;
@@ -766,9 +740,7 @@ export class TableScene {
     const G = this.state?.G;
     if (surface === null || G === undefined) return;
     const markers: PaintMarker[] = [];
-    // TE and TA start together on the printed chart; a physical table stacks
-    // the counters, so a shared box fans them a few pixels apart instead of
-    // hiding the lower marker completely.
+    // TE and TA start together on the chart; a physical table fans stacked counters apart.
     const stacked = new Map<string, number>();
     for (const column of CHART_COLUMNS) {
       const values = column.power === "IT"
@@ -858,9 +830,8 @@ export class TableScene {
     this.disposeLayer(this.mapTokenGroup);
     this.mapTokenGroup.clear();
     this.mapTokenCount = tokens.length;
-    // Several powers may share one alliance box; a physical table stacks their
-    // chits, so a token that lands on an occupied square is lifted a hair
-    // instead of z-fighting with the one already there.
+    // Several powers may share one alliance box; a physical table stacks their chits,
+    // so a token on an occupied square is lifted a hair instead of z-fighting.
     const stacked = new Map<string, number>();
     for (const token of tokens) {
       const size = token.size / SCALE;
@@ -888,9 +859,7 @@ export class TableScene {
     this.sun.castShadow = felt;
     // Switching material toggles whether there is a shadow pass at all.
     this.sun.shadow.needsUpdate = true;
-    // three's physical units divide a light by PI inside the Lambert BRDF, so
-    // a sheet lit at ~1.5 units renders at half its printed brightness.  These
-    // values put the printed paper back at the scan's own tone.
+    // three divides a light by PI in the Lambert BRDF; these values restore the scan's tone.
     this.sun.intensity = felt ? 2 : 1.8;
     this.sun.color = new THREE.Color(felt ? palette.lamp : palette.paper);
     this.ambient.intensity = felt ? 1 : 1.2;
@@ -932,9 +901,8 @@ export class TableScene {
   }
 
   private syncControls(state: TableSceneState): void {
-    // Batched markers: one `InstancedMesh` per (shape x edge/face). Any control
-    // change rebuilds the small batch (145 spaces) instead of ~290 separate
-    // meshes; geometry is shared per shape, per-instance scale/color applied.
+    // Batched markers: one `InstancedMesh` per (shape x edge/face), so a control change
+    // rebuilds a small batch (145 spaces) instead of ~290 meshes.
     const signature = SPACE_IDS.map((id) => state.G.spaces[id]?.control ?? "-").join(",");
     if (signature === this.controlsSignature) return;
     this.controlsSignature = signature;
@@ -1004,9 +972,8 @@ export class TableScene {
     }
   }
 
-  // Fresh unit geometry per instanced mesh; shared across its instances and
-  // disposed with the layer. NOT cached across rebuilds because disposeLayer
-  // disposes `mesh.geometry`.
+  // Fresh unit geometry per instanced mesh, shared by its instances and disposed with
+  // the layer, so NOT cached across rebuilds (`disposeLayer` disposes `mesh.geometry`).
   private markerGeometry(kind: "capital" | "subcapital" | "navalBox" | "territory" | "other"): THREE.BufferGeometry {
     if (kind === "capital" || kind === "subcapital") return new THREE.ShapeGeometry(starShape(1), 24);
     if (kind === "navalBox") return new THREE.PlaneGeometry(1, 1);
@@ -1015,10 +982,8 @@ export class TableScene {
   }
 
   private syncTargets(state: TableSceneState): void {
-    // One `InstancedMesh` per ring style: a legal-target layer is at most a few
-    // dozen rings, but they share four textures, so batching them removes one
-    // draw call per ring.  The selection ring lives in `overlayGroup` and is
-    // never touched here.
+    // One `InstancedMesh` per ring style: a few dozen rings share four textures, so
+    // batching removes a draw call per ring.  The selection ring lives in `overlayGroup`.
     const signature = state.targets.map((target) => `${target.id}:${target.style}`).join(",");
     if (signature === this.targetsSignature) return;
     this.targetsSignature = signature;
@@ -1086,8 +1051,7 @@ export class TableScene {
 
   private syncTokens(state: TableSceneState): void {
     const units = Object.values(state.G.units ?? {});
-    // Every field that changes a counter's printed face is in the signature
-    // (see `unitsSignature`): a captured or refitted unit rebuilds its batch.
+    // Every field that changes a counter's printed face is in the signature (see `unitsSignature`).
     const signature = unitsSignature(units);
     if (signature === this.unitsSignature) return;
     this.unitsSignature = signature;
@@ -1126,16 +1090,14 @@ export class TableScene {
       this.standeeYaw = Number.NaN;
       return;
     }
-    // Paper body/back and ink base: identical for every counter, so they are
-    // three draws for the whole table.  The printed face keeps one batch per
-    // face key because each key carries its own texture.
+    // Paper body/back and ink base are identical for every counter: three draws for the
+    // whole table.  The printed face keeps one batch per key because each has its texture.
     const paper = new THREE.MeshStandardMaterial({color: new THREE.Color(this.counterPalette.paper), roughness: 0.95});
     const ink = new THREE.MeshStandardMaterial({color: new THREE.Color(this.counterPalette.ink), roughness: 0.9});
     const body = this.instancedPiece(this.standeeGeometry.body, paper, this.standees.length, "body");
     const back = this.instancedPiece(this.standeeGeometry.back, paper, this.standees.length, "back");
     const base = this.instancedPiece(this.standeeGeometry.base, ink, this.standees.length, "base");
-    // The printed back never cast a shadow (it faces away from the key light
-    // and sits inside the body's own), so it is not a caster here either.
+    // The printed back never cast a shadow (it faces away from the key light), so it is not a caster.
     body.castShadow = true;
     base.castShadow = true;
     for (const mesh of [body, back, base]) {
@@ -1147,9 +1109,7 @@ export class TableScene {
       this.instanceSlots.push({mesh: back, index: placement, placement, piece: "back"});
       this.instanceSlots.push({mesh: base, index: placement, placement, piece: "base"});
     }
-    // One batch per printed face.  The key is the texture cache key, but the
-    // batch keeps the typed entry as well, so the painters are never handed a
-    // string that was split apart again.
+    // One batch per printed face; the batch keeps the typed entry, so painters get no split string.
     const byKey = new Map<string, {entry: StackEntry; placements: number[]}>();
     this.standees.forEach((standee, placement) => {
       const group = byKey.get(standee.key) ?? {entry: standee.entry, placements: []};
@@ -1188,28 +1148,23 @@ export class TableScene {
     const mesh = new THREE.InstancedMesh(geometry, material, count);
     mesh.userData.sharedGeometry = true;
     mesh.userData.piece = piece;
-    // An instance batch spans the whole table, so the whole-scene frustum test
-    // is always true; skipping it avoids recomputing a bounding sphere for
-    // matrices that change with the orbit.
+    // An instance batch spans the whole table, so the frustum test is always true and is skipped.
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     return mesh;
   }
 
   /**
-   * Lay every standee instance out for the current camera yaw.
-   *
-   * The counters face the camera (the printed back is what a player behind the
-   * table sees), so the batch matrices change with the orbit.  Only the yaw is
-   * read: a still camera and a state-only update reuse the last matrices.
+   * Lay every standee instance out for the current camera yaw.  The counters face the
+   * camera (the printed back is what a player behind the table sees), so only the yaw
+   * is read: a still camera and a state-only update reuse the last matrices.
    */
   private layoutStandees(): void {
     if (this.instanceSlots.length === 0) return;
     const yaw = this.view.yaw;
     if (Math.abs(yaw - this.standeeYaw) < 1e-4) return;
     this.standeeYaw = yaw;
-    // The counters themselves turn with the camera, so their shadows did too;
-    // the orbit therefore needs one shadow-map refresh, not one per frame.
+    // The counters turn with the camera, so the orbit needs one shadow refresh, not one per frame.
     this.sun.shadow.needsUpdate = true;
     const matrix = new THREE.Matrix4();
     const rotation = new THREE.Quaternion();
@@ -1245,10 +1200,8 @@ export class TableScene {
   }
 
   /**
-   * Replace the drawn stand-in with the module's own counter face once it
-   * decodes.  The standee is already on the table, so a slow network shows the
-   * paper-and-ink fallback rather than an empty counter, and a face that fails
-   * to decode simply keeps it.
+   * Replace the drawn stand-in with the module's counter face once it decodes, so a
+   * slow network shows the paper-and-ink fallback rather than an empty counter.
    */
   private paintUnitFace(
     key: string,
@@ -1263,8 +1216,8 @@ export class TableScene {
       const face = images[0] ?? null;
       if (face === null) return;
       drawUnitFace(context, COUNTER_TEXTURE_PX, face, images[1] ?? null);
-      // The module has no reduced backs for the UK's Indian/CW/1st counters;
-      // keep their distinct printed face and lay the removal band over it.
+      // The module has no reduced backs for the UK's Indian/CW/1st counters; keep
+      // their distinct printed face and lay the removal band over it.
       if (counter.reduced && !art.reduced) {
         drawReductionBand(context, COUNTER_TEXTURE_PX, counter.dark);
       }
@@ -1295,8 +1248,7 @@ export class TableScene {
     context.beginPath();
     context.arc(centre, centre, radius, 0, Math.PI * 2);
     context.stroke();
-    // The printed key's tick vocabulary: a pip for a move, crosshairs for an
-    // attack, a heavy rail tick, a double ring for a choice.
+    // The printed key's ticks: a pip for a move, crosshairs for an attack, a rail tick, a double ring.
     context.setLineDash([]);
     if (spec.ticks === "pip") {
       context.fillStyle = this.palette.rings[style];
@@ -1375,9 +1327,8 @@ export class TableScene {
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(this.view.target.x / SCALE, 0, this.view.target.y / SCALE);
     this.sun.target.position.set(this.view.target.x / SCALE, 0, this.view.target.y / SCALE);
-    // The key light is fixed in the world, but its shadow camera follows the
-    // look-at point, so a camera walk changes which part of the table the map
-    // covers.  Only then (and when a layer rebuilt) is the shadow redrawn.
+    // The key light is fixed but its shadow camera follows the look-at point, so a camera
+    // walk changes coverage; only then (and after a layer rebuild) is the shadow redrawn.
     if (this.view.target.x !== this.shadowTargetX || this.view.target.y !== this.shadowTargetZ) {
       this.shadowTargetX = this.view.target.x;
       this.shadowTargetZ = this.view.target.y;

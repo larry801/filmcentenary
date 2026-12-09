@@ -10,8 +10,8 @@ const deckEntry = JSON.parse(
 ) as Record<string, string[]>;
 
 /**
- * Deck-entry titles come from the module and use loose spelling
- * (for example "Dreadnaught"), so compare on a normalized title.
+ * Deck-entry titles come from the module and use loose spelling ("Dreadnaught"),
+ * so compare on a normalized title.
  */
 const normalizeTitle = (title: string): string =>
   title

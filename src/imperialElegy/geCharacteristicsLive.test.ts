@@ -1,11 +1,9 @@
 /**
- * 33.1 German characteristics — live coverage.
- *
- * Superior Staff Work (free deploy reserves in GE's first war/GW impulse),
- * German Confederation (annex a German minor after a won unification war,
- * including one gained by the realignment treaty), Zollverein (German
- * unification spaces always count as GE territorial keys) and Blood and Iron!
- * (turn-1 end phase search for the Unification! NG, played faceup).
+ * 33.1 German characteristics, live: Superior Staff Work (a free deploy in GE's
+ * first war/GW impulse), German Confederation (annex a German minor after a won
+ * unification war, including one gained by the realignment treaty), Zollverein
+ * (German unification spaces always count as GE territorial keys) and Blood and
+ * Iron! (turn-1 end phase search for the Unification! NG, played faceup).
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -219,8 +217,8 @@ describe("33.1 German Confederation", () => {
     G.spaces.bavaria.control = "AU";
     const ctx = makeCtx([3], seat("GE"));
     expect(declareWar(G, ctx, "AU", "unification", ["bavaria"], 2)).toBeUndefined();
-    // Bavaria returns to its own control but stays allied to GE: the attacker
-    // now holds the objective and Bavaria is an eligible minor ally.
+    // Bavaria returns to its own control but stays allied to GE: the attacker holds
+    // the objective and Bavaria is an eligible minor ally.
     G.spaces.bavaria.control = "Bavaria";
     G.spaces.bavaria.ally = "GE";
     placeUnit(G, "Bavaria", "army", "bavaria", 2);
@@ -336,9 +334,8 @@ describe("33.1 Zollverein", () => {
     recomputeTracks(G);
     const frBase = G.powers.FR.territorialKeys;
     const geBase = G.powers.GE.territorialKeys;
-    // FR holding Bavaria counts it by 3.2.1's owner rule — the land path to
-    // Paris runs through FR's Alsace-Lorraine — not by Zollverein, which is
-    // GE's alone.
+    // FR holding Bavaria counts it by 3.2.1's owner rule (the land path to Paris
+    // runs through Alsace-Lorraine), not by Zollverein, which is GE's alone.
     G.spaces.bavaria.control = "FR";
     recomputeTracks(G);
     expect(G.powers.FR.territorialKeys).toBe(frBase + 1);

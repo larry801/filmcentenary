@@ -41,8 +41,8 @@ test("Diplomatic Incident offers every minor alliance and removes the chosen one
 
   resolvePending(G, ctx, "qajar-persia");
   expect(G.pending).toBeNull();
-  // 12.9 marker semantics: the alliance marker flips to its diplomacy side,
-  // so the former ally's diplomacy marker remains on the minor.
+  // 12.9 marker semantics: the alliance marker flips to its diplomacy side, so
+  // the former ally's diplomacy marker remains.
   expect(G.spaces["qajar-persia"].ally).toBeNull();
   expect(G.spaces["qajar-persia"].diplomacy).toBe("RU");
   expect(G.spaces.tripoli.ally).toBe("OT");
@@ -81,21 +81,18 @@ test("Decline of the Qing lets the player choose which Qing-controlled space to 
 
 test("The Great Game offers only the great-game spaces that follow normal placement restrictions", () => {
   const G = fresh();
-  // A37 is printed "Playable by UK, Ottomans, France or Russia" and the errata
-  // adds "You must follow normal placement restrictions."
+  // A37 is printed "Playable by UK, Ottomans, France or Russia"; errata adds normal placement.
   const ctx = playEvent(G, "IE-A037", "UK");
 
   expect(G.pending?.kind).toBe("eventTargetSpace");
-  // Qajar Persia is controlled, and Central Asia has no UK LoC in the campaign
-  // setup; Kuwait is the printed uncontrolled great-game key, and Afghanistan
-  // and Balochistan trace through India.
+  // Qajar Persia is controlled and Central Asia has no UK LoC at setup; Kuwait is the
+  // printed uncontrolled key, while Afghanistan and Balochistan trace through India.
   expect(optionIds(G)).toEqual(["kuwait", "balochistan", "afghanistan"]);
 
   resolvePending(G, ctx, "afghanistan");
   expect(G.spaces.afghanistan.influence).toBe("UK");
   expect(unitByOwner(G, "afghanistan", "UK")?.kind).toBe("expeditionary");
-  // The default die is 3: 3 + 3 + 0 = 6, so the printed roll fails and raises
-  // the marker to 1 (it is no longer a flat +1).
+  // The default die is 3: 3 + 3 + 0 = 6, so the printed roll fails and the marker rises.
   expect(G.spaces.afghanistan.pacification).toBe(1);
   expect(G.spaces["qajar-persia"].influence).toBeNull();
 });
@@ -131,9 +128,8 @@ test("Loose Grip takes every Ottoman-named space without a choice", () => {
 });
 
 test("Nationalist Uprising lets the player choose the minority-nationality space", () => {
-  // The campaign data now prints nationalities on many spaces, so isolate the
-  // two spaces under test while the event builds its candidate list.  The
-  // printed data is restored afterwards for the rest of the file.
+  // The campaign data prints nationalities on many spaces, so isolate the two
+  // under test while the event builds its list; the printed data is restored after.
   const saved = new Map<string, string[] | undefined>();
   for (const space of Object.values(SPACES)) {
     saved.set(space.id, space.nationalities);

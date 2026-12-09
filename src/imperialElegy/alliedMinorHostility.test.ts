@@ -1,9 +1,7 @@
 /**
- * 15.4: an allied minor power's units fight for their controller.  A Great War
- * battle must therefore never be opened against a minor unit controlled by the
- * attacker (or by one of the attacker's allies).  The shared `hostileOwner`
- * predicate is what `beginLandBattle`, naval contact and the support helpers
- * all read, so the regression is pinned here as well as through a seeded game.
+ * 15.4: an allied minor power's units fight for their controller, so a Great
+ * War battle must never open against a minor controlled by the attacker or its
+ * ally.  `hostileOwner` is what land battle, naval contact and support read.
  */
 import {Ctx} from "boardgame.io";
 import {setupImperialElegy} from "./engine/setup";

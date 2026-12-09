@@ -1,11 +1,7 @@
 import {createTheme} from "@mui/material/styles";
 import tokens from "../design/tokens.json";
 
-/**
- * The Imperial Elegy palette, read from the single token source
- * (`src/imperialElegy/design/tokens.json`).  There are no hex literals here:
- * the stylesheet generator and the MUI theme both consume the same JSON.
- */
+/** The palette from the single token source (`design/tokens.json`); no hex literals. */
 export const IE_COLORS = {
   table: tokens.color.table,
   table2: tokens.color["table-2"],
@@ -44,10 +40,7 @@ export const IE_COLORS = {
   dangerTextPaper: tokens.color["danger-text-paper"],
 } as const;
 
-/**
- * The custom properties tokenised in the generated stylesheet.  Kept in the
- * theme so TSX and CSS cannot drift apart without the parity test failing.
- */
+/** The custom properties in the generated stylesheet, so TSX and CSS cannot drift. */
 export function ieTokenNames(): string[] {
   const names: string[] = [];
   const add = (name: string) => names.push(`--ie-${name}`);
@@ -85,7 +78,7 @@ export function ieTokenNames(): string[] {
 
 export const IE_THEME_TOKENS = ieTokenNames();
 
-/** MUI theme for the Imperial Elegy board, built from the tokens. */
+/** MUI theme built from the tokens. */
 export const ieTheme = createTheme({
   palette: {
     mode: "light",

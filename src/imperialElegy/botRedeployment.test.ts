@@ -1,18 +1,9 @@
 /**
- * 34.4.5 Free Bot Redeployment (March 2026 errata):
- *
- *   "At the beginning of the maneuver step of a war, or the GW, bots receive a
- *   free redeployment action based on their difficulty:
- *     Easy: redeploy 1 army
- *     Normal: redeploy 1/2 of all their armies
- *     Hard: redeploy all armies
- *   Treat this action as if it were taken during peacetime, in other words the
- *   bot's units can only move through spaces they control."
- *
- * The engine's destination rule is deterministic (34.2 leaves it open): an army
- * moves to a strictly closer controlled land space on the way to the nearest
- * enemy.  These tests pin the per-difficulty counts, the controlled-only path
- * rule, the bot-seat filter, and the per-step stamp.
+ * 34.4.5 Free Bot Redeployment (March 2026 errata): at the start of a war's
+ * maneuver step, or the GW, bots redeploy free — Easy 1 army, Normal half
+ * (rounded up), Hard all — as peacetime movement, through controlled spaces only.
+ * Destination is deterministic (34.2 leaves it open): strictly closer controlled
+ * land en route to the nearest enemy.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -60,9 +51,8 @@ const war = (): WarState => ({
 });
 
 /**
- * A bare board: no units, RU at war with GE, one GE army standing in Poland.
- * From Poland the land distances are Poland 0, Belorussia/Riga/West Ukraine 1,
- * Smolensk/Novgorod/Kiev 2, Moscow/Orel 3.
+ * Bare board: no units, RU at war with GE, one GE army in Poland.  Distances from
+ * Poland: Belorussia/Riga/West Ukraine 1, Smolensk/Novgorod/Kiev 2, Moscow/Orel 3.
  */
 const base = (difficulty: "easy" | "normal" | "hard" = "normal"): ImperialElegyState => {
   const G = setupImperialElegy(makeCtx());
@@ -107,8 +97,7 @@ describe("34.4.5 bot free redeployment", () => {
     const unit = army(G, "moscow");
     const moved = botFreeRedeployment(G, makeCtx(), ["RU"], "war:1:GE:RU");
     expect(moved).toBe(1);
-    // A redeployment has unlimited land range (12.15), so the army may go as far
-    // as the closest controlled space: Belorussia, next to Poland.
+    // Unlimited land range (12.15): the army reaches Belorussia, next to Poland.
     expect(G.units[unit].space).toBe("belorussia");
     expect(G.spaces.moscow.units).not.toContain(unit);
     expect(G.spaces.belorussia.units).toContain(unit);
@@ -179,7 +168,6 @@ describe("34.4.5 bot free redeployment", () => {
   it("skips powers that are not belligerents", () => {
     const G = base("hard");
     const unit = army(G, "moscow");
-    // RU is a bot but not in the passed belligerent list.
     expect(botFreeRedeployment(G, makeCtx(), ["GE"], "war:1:GE:RU")).toBe(0);
     expect(G.units[unit].space).toBe("moscow");
   });

@@ -1,10 +1,7 @@
 /**
- * The join page's human-seat filter.
- *
- * `humanSeatIds` decides which seats the invite links offer and which seat a
- * join URL may take.  Imperial Elegy seats all six powers but may hand four of
- * them to the Rule 34 bot, so the filter is the only thing that keeps an invite
- * from pointing at a bot seat.
+ * The join page's human-seat filter: `humanSeatIds` decides which seats the invite
+ * links offer and which seat a join URL may take.  Imperial Elegy seats all six
+ * powers but may hand four to the Rule 34 bot, so this keeps an invite off a bot.
  */
 
 import {Player} from "../../Game";
@@ -55,8 +52,7 @@ describe("humanSeatIds", () => {
     });
 
     test("a seat already named by a human stays joinable-listed", () => {
-        // `players` names are not part of the decision: the lobby decides who is
-        // a bot, and a human seat keeps its invite even after it is filled.
+        // Names are not part of the decision: a filled human seat keeps its invite.
         const players = seats("P1", "P2", "Bot FR", null, null, null);
         expect([...humanSeatIds("imperialElegy", players, {bots: botsForHumanCount(2)})!]).toEqual(["0", "1"]);
     });

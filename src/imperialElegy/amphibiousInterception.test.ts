@@ -107,9 +107,8 @@ describe("19.10 amphibious assault", () => {
     // One UK ship is not enough.
     placeUnit(G, "UK", "squadron", "north-atlantic", 2);
     expect(amphibiousAssault(G, ctx, "north-atlantic", "brittany", [army])).toBe(INVALID_MOVE);
-    // Two UK ships against one FR ship is enough.  19.10/19.11: the armies
-    // land first and displace the port fleet, which then fights as the
-    // attacker of the follow-up naval battle.
+    // Two UK ships against one is enough. 19.10/19.11: the armies land first and
+    // displace the port fleet, which then fights as the follow-up naval attacker.
     placeUnit(G, "UK", "squadron", "north-atlantic", 2);
     expect(amphibiousAssault(G, ctx, "north-atlantic", "brittany", [army])).toBeUndefined();
     expect(G.units[army].space).toBe("brittany");
@@ -228,11 +227,10 @@ describe("27.5 Great War amphibious assault", () => {
   test("the Historical Great War's UK restriction now applies to a held German port", () => {
     const G = gwUk();
     // p. 7: "The UK cannot amphibiously assault GE home spaces containing a GE
-    // naval unit(s)."  Hanover is a German home port in this scenario.
+    // naval unit(s)." Hanover is a German home port here.
     placeUnit(G, "GE", "squadron", "hanover", 2);
     const id = placeUnit(G, "UK", "army", "north-atlantic", 2).id;
-    // Enough escorts to clear the 19.10 2:1 rule, so only the scenario clause
-    // can refuse the assault.
+    // Enough escorts to clear 19.10's 2:1 rule, so only the scenario clause refuses.
     for (let i = 0; i < 8; i++) placeUnit(G, "UK", "squadron", "north-atlantic", 2);
     const check = amphibiousAssaultCheck(G, "UK", "north-atlantic", "hanover", [id]);
     expect(check.ok).toBe(false);

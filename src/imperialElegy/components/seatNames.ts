@@ -1,12 +1,7 @@
 /**
- * The printed name of a great power, for the panels that print one.
- *
- * A047 The Dual Monarchy turns "The Austrian Empire" into "The
- * Austro-Hungarian Empire" (`cards.data.ts`), and the rulebook abbreviation
- * reads "AU - Austria/Austria-Hungary".  The 1850 opening is therefore the
- * Austrian Empire, not Austria-Hungary: the seat name printed on the strip, the
- * player mat and the solo page has to follow the state (or, before a match
- * exists, the scenario's opening decade).
+ * The printed name of a great power.  A047 The Dual Monarchy changes "The
+ * Austrian Empire" to "The Austro-Hungarian Empire", so the seat name must
+ * follow the state (or the scenario's opening decade before a match exists).
  */
 import type {ImperialElegyState, Power} from "../types";
 import type {ScenarioId} from "../constant/scenarios";
@@ -26,15 +21,13 @@ export const AU_NAMES: AuNames = {
 
 /**
  * True once A047 (or a later decade) has made the Dual Monarchy historical
- * fact.  One predicate for the UI and the Metternich log line.
+ * fact; one predicate for the UI and the Metternich log line.
  */
 export const auFormedForState = (G: ImperialElegyState): boolean => auDualMonarchyFormed(G);
 
 /**
- * The scenario a setup screen is about to deal, for the same question.
- *
- * The two 1850 openings (the campaign's first turn and the 1850 tutorial) are
- * the Austrian Empire; every scenario printed from 1870 onward is
+ * The scenario a setup screen is about to deal.  The two 1850 openings (campaign
+ * first turn, 1850 tutorial) are the Austrian Empire; 1870 onward is
  * Austria-Hungary.  A live match uses `auFormedForState` instead.
  */
 export const auFormedForScenario = (scenario: ScenarioId): boolean =>

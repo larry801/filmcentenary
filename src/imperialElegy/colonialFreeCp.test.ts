@@ -1,15 +1,8 @@
 /**
- * The two printed "free CP" home/event grants, which used to be flags nothing
- * read:
- *
- *   A088 Our Place in the Sun — "Spend a total of 5 CP on naval movement,
- *   construct fleet, expeditionary force and/or pacification actions."
- *
- *   UK-3 Sun Never Sets — "… then spend 2 CP on expeditionary force, pacification
- *   and/or naval movement actions."
- *
- * Both cards only pay for *colonial* actions, so the grant must drain before the
- * ordinary wallet and must not be spendable on anything else.
+ * The printed "free CP" grants A088 Our Place in the Sun (5 CP) and UK-3 Sun
+ * Never Sets (2 CP), which used to be flags nothing read. Both pay only for
+ * colonial actions, so the grant drains before the ordinary wallet and is
+ * unusable elsewhere.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -77,12 +70,10 @@ describe("A088 / UK-3 spendable colonial CP", () => {
     G.powers.UK.flags.freeColonialCp = 4;
     expect(buildEf(G, makeCtx([], seat("UK")), "london")).toBeUndefined();
     expect(freeColonialCp(G, "UK")).toBe(2);
-    // Pacification needs the UK's own influence marker in the space.
     G.spaces.egypt.control = null;
     G.spaces.egypt.influence = "UK";
-    // 12.5's influence marker is not printed on these cards, so give the power
-    // one colony it already influences and let the free CP pay its 1 CP cost.
-    // 12.11 also requires a land unit in the space to pacify it.
+    // 12.5's influence marker is not printed on these cards; use a colony the
+    // power influences, with a land unit for 12.11.
     placeUnit(G, "UK", "army", "egypt", 2);
     expect(pacify(G, makeCtx([], seat("UK")), "egypt")).toBeUndefined();
     expect(freeColonialCp(G, "UK")).toBe(1);
@@ -110,8 +101,7 @@ describe("A088 / UK-3 spendable colonial CP", () => {
   test("a refused colonial action spends nothing", () => {
     const G = uk();
     G.powers.UK.flags.freeColonialCp = 5;
-    // London already has four ships: the port is full, so the build is refused
-    // and the grant is untouched.
+    // London already has four ships: the port is full, so the build is refused.
     for (let i = 0; i < 4; i += 1) placeUnit(G, "UK", "squadron", "london", 2);
     expect(constructFleet(G, makeCtx([], seat("UK")), "london", "squadron")).toBe(INVALID_MOVE);
     expect(freeColonialCp(G, "UK")).toBe(5);
@@ -119,15 +109,10 @@ describe("A088 / UK-3 spendable colonial CP", () => {
 });
 
 /**
- * The reported bug: "帝国挽歌英国打出日不落事件没有花费2cp界面直接结束行动轮了".
- *
- * An event play normally hands the impulse on as soon as it grants no ordinary
- * CP (12.0), and these cards pay their printed CP as a named grant instead
- * (`freeColonialCp` for A088, `freeOperationCp` / `freeIndianCp` for UK-3's two
- * halves).  The impulse tail only asked `cpRemaining`, so Sun Never Sets ended
- * the UK's impulse on the spot after its printed choice was answered and the 2
- * CP it grants could never be spent — the grant then lingered into a later
- * impulse where it bought a free action.
+ * The reported bug (Sun Never Sets ended the UK's impulse without spending its
+ * 2 CP): an event granting no ordinary CP hands the impulse on under 12.0, and
+ * the tail only read `cpRemaining`. The grants are named fields
+ * (`freeColonialCp`, `freeOperationCp`, `freeIndianCp`), so they must hold it open.
  */
 describe("the printed free-CP grant keeps the impulse open (12.0)", () => {
   test("Sun Never Sets does not hand the impulse over before its 2 CP are spent", () => {
@@ -168,8 +153,8 @@ describe("the printed free-CP grant keeps the impulse open (12.0)", () => {
     G.powers.UK.hand.push("IE-H-UK-3");
     expect(playCard(G, ctx, "IE-H-UK-3", "event")).toBeUndefined();
     expect(resolvePending(G, ctx, "naval")).toBeUndefined();
-    // The event's own free build leaves a squadron in London; the grant then
-    // pays for its naval movement, one printed "operation" action.
+    // The event's own free build leaves a squadron in London; the grant pays its
+    // naval movement, one printed "operation" action.
     const ship = navalUnitsIn(G, "london")[0];
     expect(ship).toBeDefined();
     expect(navalMove(G, ctx, [ship.id], "north-atlantic")).toBeUndefined();
@@ -183,8 +168,7 @@ describe("the printed free-CP grant keeps the impulse open (12.0)", () => {
     G.powers.UK.hand.push("IE-H-UK-3");
     expect(playCard(G, ctx, "IE-H-UK-3", "event")).toBeUndefined();
     expect(resolvePending(G, ctx, "naval")).toBeUndefined();
-    // Another seat still holds a card, so the impulse hands over instead of
-    // closing the action phase.
+    // Another seat still holds a card, so the impulse hands over, not the phase.
     G.powers.GE.hand.push("IE-A001");
     expect(pass(G, ctx)).toBeUndefined();
     expect(G.activePower).not.toBe("UK");

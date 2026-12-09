@@ -24,8 +24,7 @@ const OUTBREAK_KINDS = ["outbreakGoal", "nationalWillBoost", "nationalWillEcHost
 
 /**
  * Answer every outbreak choice with the deciding seat's first option until the
- * step closes, so the transition tests below start inside `gwPlanning`.  The
- * choices themselves are covered by `outbreakChoices.test.ts`.
+ * step closes; the choices are covered by `outbreakChoices.test.ts`.
  */
 const drainOutbreak = (G: ReturnType<typeof fresh>): void => {
   let guard = 0;
@@ -67,8 +66,7 @@ test("mandatory Assassination! opens a target power decision", () => {
   expect(G.pending?.kind).toBe("eventTargetPower");
   const target = G.pending!.options.find((o) => o.id === "FR")!;
   resolvePending(G, ctx, target.id);
-  // A17's printed choice belongs to the victim: FR now chooses between losing
-  // stability and discarding a random card.
+  // A17's printed choice belongs to the victim: FR loses stability or discards.
   expect(G.pending?.kind).toBe("eventChoice");
   expect(G.pending?.power).toBe("FR");
   resolvePending(G, makeCtx(String(POWERS.indexOf("FR"))), "discard");
@@ -86,8 +84,7 @@ test("declaring and resolving a limited war", () => {
   expect(G.war?.attacker).toBe("GE");
   expect(G.phase).toBe("wartime");
   G.spaces.bohemia.control = "GE";
-  // [] settles immediately; the interactive treaty chooser is covered by
-  // limitedWarIntegration.test.ts.
+  // [] settles immediately; the treaty chooser is covered by `limitedWarIntegration`.
   resolveWar(G, ctx, []);
   expect(G.war).toBeNull();
   expect(G.phase).toBe("action");
@@ -100,8 +97,7 @@ test("land battle resolves and applies losses", () => {
   const ctx = makeCtx("0");
   G.war = {
     attacker: "GE", defender: "RU", attackerAllies: [], defenderAllies: [], attackerMinors: [],
-    // 12.16/13.4: Saxony is a belligerent of this war, so the Berlin stack has
-    // a legal target there.
+    // 12.16/13.4: Saxony is a belligerent, so the Berlin stack has a legal target.
     defenderMinors: ["Saxony"],
     warAim: "conquest", objectives: ["poland"], status: "maneuver", budgets: {}, initiative: [], treaties: [],
     victor: null, truceTurns: 2, passed: [], startedTurn: 1,
@@ -133,8 +129,7 @@ test("scoring awards ranked goals only to the selecting player and handles ties"
   const G = fresh();
   G.powers.GE.goals.push("NG-01");
   G.powers.FR.goals.push("NG-17");
-  // The metric is geographic (round-5 audit): rank the European territorial
-  // keys actually controlled — GE first on 14, FR second on 13, AU third on 9.
+  // The metric ranks the European territorial keys controlled: GE 14, FR 13, AU 9.
   for (const space of ["istanbul", "izmir", "ankara", "antalya", "syria", "palestine", "mecca", "mosul", "baghdad"] as const) {
     G.spaces[space].control = "GE";
   }
@@ -144,7 +139,6 @@ test("scoring awards ranked goals only to the selecting player and handles ties"
   const scores = scoreGoals(G);
   expect(scores.GE.find((s) => s.goal === "NG-01")!.vp).toBe(3);
   expect(scores.FR.find((s) => s.goal === "NG-17")!.vp).toBe(2);
-  // AU did not select the goal and receives no entry.
   expect(scores.AU.find((s) => s.goal === "NG-01")).toBeUndefined();
 });
 
@@ -280,8 +274,7 @@ test("combat cards are offered in the battle card window", () => {
 
 test("Great War victory produces a result", () => {
   const G = fresh();
-  // 25.5 tops every player up to 3 NGs at the outbreak; this test pins the
-  // alliance-victory path, so leave the NG decks empty and keep the VP at 0.
+  // 25.5 tops every player up to 3 NGs; the decks stay empty for the alliance-victory path.
   for (const power of POWERS) {
     G.powers[power].goals = [];
     G.powers[power].goalDeck = [];
@@ -293,9 +286,8 @@ test("Great War victory produces a result", () => {
   crisisRoll(G, {...makeCtx("0"), random: {Die: () => 1}}, "GE", "test");
   const {endGreatWar} = require("./engine/greatWar");
   G.gw!.victor = "te";
-  // 2.2.2 scores the winning alliance 4 minus the GW turn; turn 4 keeps that
-  // bonus at zero so the comparison with the neutral players stays out of the
-  // way (a fifth turn would score UK/FR at -1 and hand RU/OT the game at 0).
+  // 2.2.2 scores the winning alliance 4 minus the GW turn; turn 4 keeps the bonus
+  // at zero, where a fifth turn would score UK/FR at -1 and hand RU/OT the game.
   G.gw!.turn = 4;
   endGreatWar(G, makeCtx("0"), "turnLimit");
   expect(G.result).not.toBeNull();

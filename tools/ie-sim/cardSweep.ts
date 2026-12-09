@@ -1,12 +1,7 @@
 /**
- * Shared scaffolding for the card-effect sweeps.
- *
- * `cardCombo.test.ts` (ordered pairs), `cardTriple.test.ts` (ordered triples)
- * and `cardComboSituations.test.ts` (pairs under a wartime / Great War board)
- * all need the same four things: a deterministic ctx whose `Die` respects
- * `sides`, a way to put one physical card into a power's hand from wherever the
- * setup deal put it, a settle loop for pending decisions, and the
- * "isolate the failure" reporting shape.
+ * Shared scaffolding for the card-effect sweeps: a deterministic ctx whose `Die`
+ * respects `sides`, a card-into-hand helper, a settle loop for pending decisions,
+ * and the failure report.
  */
 import {Ctx} from "boardgame.io";
 import {ImperialElegyState, Power, POWERS} from "../../src/imperialElegy/types";
@@ -14,11 +9,7 @@ import {ACTION_CARDS} from "../../src/imperialElegy/constant/cards.data";
 import {cardById} from "../../src/imperialElegy/engine/deck";
 import {declinePending, playCard, resolvePending} from "../../src/imperialElegy/moves";
 
-/**
- * `Die` must respect `sides`: the engine also uses it for shuffling (`shuffle`
- * draws `Die(i+1)` per card), so a mock that ignores the argument produces
- * duplicate cards and out-of-range indexes that a real die can never produce.
- */
+/** `Die` must respect `sides`: the engine shuffles with `Die(i+1)` per card. */
 export const makeCtx = (seat = "0", die = 3): Ctx =>
   ({
     playerID: seat,
@@ -74,13 +65,7 @@ export const readyToPlay = (G: ImperialElegyState, power: Power): void => {
   G.resolvingCard = null;
 };
 
-/**
- * Move the single physical copy of `cardId` into `power`'s hand.
- *
- * The setup deal hands a specific card to a specific seat, so pulling only from
- * deck/discard left a second copy in another power's hand and tripped the
- * duplicate-card invariant for a harness reason.
- */
+/** Move the single physical copy of `cardId` into `power`'s hand (the deal gives a card to one seat). */
 export const takeCardIntoHand = (G: ImperialElegyState, power: Power, cardId: string): void => {
   if (G.powers[power].hand.includes(cardId as never)) return;
   for (const zone of [G.deck, G.discard, G.removed] as string[][]) {
@@ -96,13 +81,7 @@ export const takeCardIntoHand = (G: ImperialElegyState, power: Power, cardId: st
 
 export type PlayOutcome = {failure: string | null; refused: boolean};
 
-/**
- * Play one card for its event and settle.
- *
- * A refusal is a printed playability gate and is expected once an earlier card
- * has changed the board (A013 raises the WTT, A070 unifies Italy, …), so it is
- * reported as `refused` and is not a failure.
- */
+/** Play one card for its event and settle; a refusal is a printed playability gate. */
 export const playAndSettle = (G: ImperialElegyState, power: Power, cardId: string): PlayOutcome => {
   const def = cardById(cardId as never);
   if (def === undefined) return {failure: `unknown card ${cardId}`, refused: false};
@@ -120,7 +99,7 @@ export const playAndSettle = (G: ImperialElegyState, power: Power, cardId: strin
   }
 };
 
-/** Format the first few failures for the console, plus the total. */
+/** Format the first few failures. */
 export const report = (
   label: string,
   counters: {runs: number; refused: number; elapsedSeconds: string},

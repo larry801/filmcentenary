@@ -126,8 +126,8 @@ describe("interaction state machine", () => {
 
   /**
    * 12.15 / 16.1: a whole stack moves as one action, so the selection can hold
-   * several units of the same space.  `toggleUnit` is the click that adds or
-   * removes one; `selectedUnitIds` is the single reader every other module uses.
+   * several units of the same space.  `toggleUnit` adds or removes one;
+   * `selectedUnitIds` is the single reader every other module uses.
    */
   test("toggleUnit builds a selection of several units in one space", () => {
     let state = interactionReducer({kind: "space", space: "berlin"}, {type: "toggleUnit", space: "berlin", unit: "u1"});
@@ -135,11 +135,9 @@ describe("interaction state machine", () => {
     state = interactionReducer(state, {type: "toggleUnit", space: "berlin", unit: "u2"});
     expect(state).toMatchObject({kind: "unit", space: "berlin", unit: "u1", extra: ["u2"]});
     expect(selectedUnitIds(state)).toEqual(["u1", "u2"]);
-    // Toggling a member off keeps the rest.
     state = interactionReducer(state, {type: "toggleUnit", space: "berlin", unit: "u1"});
     expect(selectedUnitIds(state)).toEqual(["u2"]);
     expect((state as {extra?: string[]}).extra).toBeUndefined();
-    // Toggling the last one off drops back to a plain space selection.
     state = interactionReducer(state, {type: "toggleUnit", space: "berlin", unit: "u2"});
     expect(state).toEqual({kind: "space", space: "berlin"});
   });
@@ -161,10 +159,9 @@ describe("interaction state machine", () => {
   });
 
   /**
-   * "Select all" must be one dispatch.  Looping `toggleUnit` cannot build a
-   * group: React batches the dispatches and every reducer call still reads the
-   * pre-batch state, so the first unit was dropped and the whole feature
-   * silently did nothing (found in the browser, not in a unit test).
+   * "Select all" must be one dispatch: looping `toggleUnit` cannot build a group,
+   * because React batches the dispatches and each reducer call reads the pre-batch
+   * state, dropping the first unit (found in the browser, not in a test).
    */
   test("selectUnit with `extra` builds the whole group in one action", () => {
     const state = interactionReducer(initialInteraction, {
@@ -182,10 +179,9 @@ describe("interaction state machine", () => {
   });
 
   /**
-   * The selection must survive its own targeting mode.  The soft mode enters
-   * targeting the instant a unit is selected, so a reader that only accepted
-   * `kind: "unit"` dropped the selection one render later — the rings appeared
-   * while `aria-pressed` cleared and the Orders row for the unit vanished.
+   * The selection must survive its own targeting mode: the soft mode enters
+   * targeting on selection, so a reader accepting only `kind: "unit"` dropped the
+   * selection a render later (rings stayed, `aria-pressed` cleared).
    */
   test("selectedUnitIds reads the selection while targeting", () => {
     const targeting = interactionReducer({kind: "unit", space: "berlin", unit: "u1", extra: ["u2"]}, {
@@ -280,7 +276,6 @@ describe("soft targeting and the intent chooser", () => {
     expect(choosing.choosing).toBe("silesia");
     // Still targeting: no commit, no CP.
     expect(choosing.kind).toBe("targeting");
-    // The still-open chooser submits its chosen intent on the next click.
     expect(submitNow(choosing, "silesia")).toBe("gwMarch");
   });
 
@@ -291,14 +286,12 @@ describe("soft targeting and the intent chooser", () => {
 
   test("an armed targeting miss is ignored, a soft miss cancels", () => {
     const armed = begin("landBattle", "berlin", ["vienna"]);
-    // The reducer cannot know about misses (the board decides), but it must
-    // keep the mode intact so the board can ignore the click.
+    // The reducer cannot know about misses (the board decides) but keeps the mode.
     if (!isTargeting(armed)) throw new Error("expected targeting");
     expect(armed.soft).toBeUndefined();
     const state = soft();
     if (!isTargeting(state)) throw new Error("expected targeting");
-    // The board implements the soft miss as cancel + select; the reducer's
-    // cancel returns to the source so the next click selects normally.
+    // The board implements the soft miss as cancel + select.
     const cancelled = interactionReducer(state, {type: "cancel"});
     expect(cancelled).toEqual({kind: "space", space: "berlin"});
   });

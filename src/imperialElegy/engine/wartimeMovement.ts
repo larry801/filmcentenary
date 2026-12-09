@@ -1,25 +1,11 @@
 /**
- * 15.2.4 March and 15.2.5 Rail Movement — the two wartime land moves.
- *
- * The live wartime move used to be the peacetime 12.15 redeployment: unlimited
- * distance along controlled/influenced land, ending in a friendly space.  That
- * is the *action phase* rule.  In a war the printed actions are different:
- *
- *   March: 1 CP.  "The active player can move all land units they control two
- *   spaces, if both spaces have clear connections, or 1 space via difficult or
- *   severe connections.  Players cannot march into spaces containing enemy land
- *   units, an enemy fort, or neutral spaces; but players can march through enemy
- *   spaces that do not contain enemy land units (or fort)."
- *
- *   Rail: 1 CP.  "Players can move armies equal to half their industry (round
- *   up) an unlimited distance by land to friendly controlled (or occupied)
- *   spaces.  Units using rail movement cannot move through enemy or neutral
- *   spaces."
- *
- * Both are pure here so the move layer, the map's target rings and the Rule 34
- * bot can share one answer instead of three approximations.  The module owns the
- * distance, the pass-through rule and the rail budget; the CP charge stays in
- * `moves.ts` with every other action cost.
+ * 15.2.4 March and 15.2.5 Rail Movement — the two wartime land moves, replacing the
+ * peacetime 12.15 redeployment. March: 1 CP for two spaces over clear connections (one
+ * via difficult/severe), never into enemy land, an enemy fort or neutral space, though an
+ * enemy space without those may be marched through. Rail: 1 CP, half the industry (round
+ * up) unlimited by land to friendly spaces, never through enemy or neutral ones. Pure so
+ * the move layer, the map rings and the Rule 34 bot share one answer; the CP charge stays
+ * in `moves.ts`.
  */
 import type {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {ITALY_WARTIME_INDUSTRY} from "./italyMilitary";
@@ -52,10 +38,8 @@ export interface WartimeMovePlan {
 }
 
 /**
- * 15.2.4: a neutral space is one controlled/occupied by a non-player power that
- * is not a belligerent on either side of the running war.  A space with no
- * marker at all is *not* neutral — it is uncontrolled, and the printed clause
- * only bars neutral territory.
+ * 15.2.4: a neutral space is controlled or occupied by a non-player power that is not a
+ * belligerent of the running war. A space with no marker is uncontrolled, not neutral.
  */
 export const isNeutralLandSpace = (G: ImperialElegyState, power: Power, space: SpaceId): boolean => {
   const state = G.spaces[space];
@@ -69,8 +53,7 @@ export const isNeutralLandSpace = (G: ImperialElegyState, power: Power, space: S
       if (atWar(G, power, owner)) continue;
       return true;
     }
-    // A minor's space is neutral for this power unless the minor is its ally or
-    // is controlled by a belligerent.
+    // A minor's space is neutral unless the minor is an ally or controlled by a belligerent.
     const controller = minorController(G, owner);
     if (controller !== null && (controller === power || allied(G, power, controller) || atWar(G, power, controller))) {
       continue;
@@ -85,24 +68,17 @@ export const isNeutralLandSpace = (G: ImperialElegyState, power: Power, space: S
 export const commandsLandUnit = (G: ImperialElegyState, power: Power, unit: Unit | undefined): boolean => {
   if (!unit) return false;
   if (unit.owner === power) return true;
-  // 15.4.1: "Italian units move and attack during the Italian wartime impulse,
-  // which is always last", commanded by their allied player.
+  // 15.4.1: "Italian units move and attack during the Italian wartime impulse, which
+  // is always last", commanded by their allied player.
   if (unit.owner === "IT" && G.flags.italyImpulse === true && power === G.activePower) return true;
   return commandsAlliedMinor(G, power, unit.owner);
 };
 
 /**
- * 15.2.4: can the march *enter* `space`?  An enemy land unit, an enemy fort or
- * neutral territory stops it.  Enemy ships do not ("If players enter a space
- * containing enemy naval units, the naval units immediately displace").
- *
- * "Players cannot march into spaces containing enemy land units, an enemy fort,
- * or neutral spaces; but players can march through enemy spaces that do not
- * contain enemy land units (or fort)."  The pass-through exception is printed
- * for *enemy* spaces only, so a neutral space blocks both hops and `terminal` is
- * not used to relax it.  It stays a parameter because the middle hop of a march
- * never has to satisfy the destination-only checks (none today, but keeping the
- * distinction explicit stops a future edit from silently widening it).
+ * 15.2.4: if the march may *enter* `space`. An enemy land unit, an enemy fort or neutral
+ * territory stops it; enemy ships do not (they displace). The pass-through exception is
+ * printed for *enemy* spaces only, so a neutral space blocks both hops — `terminal` never
+ * relaxes it.
  */
 type EnterProblem = "enemy-units" | "enemy-fort" | "neutral" | "rebel-stop";
 
@@ -114,10 +90,9 @@ const marchEnterProblem = (
 ): EnterProblem | null => {
   const state = G.spaces[space];
   if (!state) return "enemy-units";
-  // 15.2.4: "players can march units into spaces containing enemy rebels, but
-  // units must stop when they enter such a space."  The rebel hostility is the
-  // space-aware `hostileOwner` one, so rebels friendly to this power through a
-  // liberation war are not "enemy rebels" and impose no stop.
+  // 15.2.4: "players can march units into spaces containing enemy rebels, but units must
+  // stop when they enter such a space." Rebel hostility uses the space-aware `hostileOwner`,
+  // so liberation-war rebels friendly to this power impose no stop.
   let enemyRebels = false;
   const enemyLand = state.units.some((id) => {
     const unit = G.units[id];
@@ -153,10 +128,8 @@ const isDifficult = (from: SpaceId, to: SpaceId): boolean => {
 };
 
 /**
- * 15.2.4 march: one space, or two when both hops are clear connections.
- *
- * The first hop may pass *through* an enemy space with no enemy land unit/fort
- * (that is the printed exception), but the unit can never *end* there.
+ * 15.2.4 march: one space, or two when both hops are clear connections. The first hop may
+ * pass *through* an enemy space with no enemy land unit or fort, but never *end* there.
  */
 export const planMarch = (
   G: ImperialElegyState,
@@ -173,8 +146,8 @@ export const planMarch = (
   if (from === null || !G.spaces[from]) return fail("no-origin");
   if (from === to) return fail("same-space");
   if (isNavalBox(to) || !SPACES[to]) return fail("no-connection");
-  // 3.2.8: armies and elite corps can never enter naval bases; EF flavours
-  // may.  A pass-through middle hop is an entry too.
+  // 3.2.8: armies and elite corps can never enter naval bases, EF flavours may; a
+  // pass-through middle hop is an entry too.
   const baseBarred = (space: SpaceId): boolean => armyBarredFromNavalBase(space, unit.kind);
 
   // One-hop march.
@@ -185,8 +158,7 @@ export const planMarch = (
     return {ok: true, kind: "march", path: [from, to]};
   }
 
-  // Two-hop march: both connections must be clear, and the middle space only
-  // has to be *passable* (it may be enemy-held but empty).
+  // Two-hop march: both connections clear, the middle only *passable* (enemy-held but empty).
   let best: SpaceId[] | null = null;
   let stoppedByRebels: SpaceId[] | null = null;
   for (const middle of neighboursOf(from)) {
@@ -199,8 +171,8 @@ export const planMarch = (
     const second = connectionBetween(middle, to);
     if (!second || second.type === "sea" || isDifficult(middle, to)) continue;
     if (marchEnterProblem(G, power, to, true) !== null) continue;
-    // The middle space must be traversable: no enemy land unit and no enemy
-    // fort.  It is only *passed through*, so the neutral bar does not apply.
+    // The middle space needs no enemy land unit or fort; being only passed through, the
+    // neutral bar does not apply.
     const middleProblem = marchEnterProblem(G, power, middle, false);
     if (middleProblem === "rebel-stop" && stoppedByRebels === null) stoppedByRebels = [from, middle, to];
     if (middleProblem !== null) continue;
@@ -208,8 +180,8 @@ export const planMarch = (
     break;
   }
   if (best === null) {
-    // 15.2.4: the unit would have to stop in the rebel-held space, so the
-    // printed refusal is the rebel stop, not a missing route.
+    // 15.2.4: the unit would have to stop in the rebel-held space, so the printed
+    // refusal is the rebel stop, not a missing route.
     if (stoppedByRebels !== null) return fail("rebel-stop", stoppedByRebels);
     return fail("too-far");
   }
@@ -217,9 +189,8 @@ export const planMarch = (
 };
 
 /**
- * 15.2.5: the rail allowance is half the power's industry, rounded up, never
- * less than one.  Italy counts as 1 industry and a controlled minor rails on
- * its controller's allowance (15.4 / 15.2.5).
+ * 15.2.5: half the power's industry, rounded up, never less than one; Italy counts as 1
+ * industry and a controlled minor rails on its controller's allowance (15.4).
  */
 export const railAllowance = (G: ImperialElegyState, power: Power | "IT"): number =>
   Math.max(1, Math.ceil((power === "IT" ? ITALY_WARTIME_INDUSTRY : (G.powers[power]?.industry ?? 1)) / 2));
@@ -229,10 +200,9 @@ export const wartimeRailed = (G: ImperialElegyState, power: Power): number =>
   Number(G.powers[power]?.flags.wartimeRailedThisImpulse ?? 0);
 
 /**
- * 15.2.5 rail: an unlimited land path over friendly controlled (or occupied)
- * spaces.  "Units using rail movement cannot move through enemy or neutral
- * spaces" — so the whole path must be friendly, and the destination must be
- * friendly too.
+ * 15.2.5 rail: an unlimited land path over friendly controlled (or occupied) spaces —
+ * "units using rail movement cannot move through enemy or neutral spaces" — so the whole
+ * path and the destination must be friendly.
  */
 export const planRail = (
   G: ImperialElegyState,
@@ -249,12 +219,11 @@ export const planRail = (
   if (from === null || !G.spaces[from]) return fail("no-origin");
   if (from === to) return fail("same-space");
   if (isNavalBox(to) || !SPACES[to]) return fail("no-connection");
-  // 22.4: an Italian unit rails on Italy's own 1-industry allowance even when
-  // an allied player commands it; a normal unit uses its controller's.
+  // 22.4: an Italian unit rails on Italy's own 1-industry allowance even under an allied
+  // commander; a normal unit uses its controller's.
   const allowance = unit.owner === "IT" ? railAllowance(G, "IT") : railAllowance(G, power);
   if (wartimeRailed(G, power) >= allowance) return fail("rail-allowance");
-  // The railing power may not rail a unit out of an unfriendly start either:
-  // the network is traced from a friendly space.
+  // The network is traced from a friendly space, so an unfriendly start is refused too.
   if (!friendlySpace(G, from, power)) return fail("no-rail-path");
   if (!friendlySpace(G, to, power)) return fail("no-rail-path");
   const path = friendlyRailPath(G, power, from, to);
@@ -263,12 +232,8 @@ export const planRail = (
 };
 
 /** BFS over the friendly land network; `null` when no route exists.
- *
- * 15.2.5: "Players can rail units into friendly spaces containing enemy
- * rebels, but units must stop when they enter such a space."  A space holding
- * rebels hostile to the railing power (the space-aware `hostileOwner` reading —
- * liberation-war rebels are not enemy rebels) can therefore only be the final
- * node of the path, never an intermediate hop.
+ * 15.2.5: a friendly space holding hostile rebels (space-aware `hostileOwner`; liberation
+ * rebels are not) may only be the final node of the path, never an intermediate hop.
  */
 const friendlyRailPath = (
   G: ImperialElegyState,
@@ -295,8 +260,8 @@ const friendlyRailPath = (
     for (const next of neighboursOf(current)) {
       if (previous.has(next) || isNavalBox(next) || !SPACES[next]) continue;
       const connection = connectionBetween(current, next);
-      // 15.2.5: "Units using rail movement cannot move along severe
-      // connections."  March already treats severe as its one-space case.
+      // 15.2.5: "Units using rail movement cannot move along severe connections";
+      // march already treats severe as its one-space case.
       if (!connection || connection.type === "sea" || connection.type === "severe") continue;
       if (!friendlySpace(G, next, power)) continue;
       if (rebelStop(next) && next !== to) continue;
@@ -307,10 +272,7 @@ const friendlyRailPath = (
   return null;
 };
 
-/**
- * The single answer a move layer or a map ring needs: try the printed march
- * first (it is the shorter, cheaper-to-describe action), then rail.
- */
+/** The single answer a move layer or map ring needs: march first (shorter to describe), then rail. */
 export const planWartimeLandMove = (
   G: ImperialElegyState,
   power: Power,
@@ -321,7 +283,6 @@ export const planWartimeLandMove = (
   if (march.ok) return march;
   const rail = planRail(G, power, unitId, to);
   if (rail.ok) return rail;
-  // Report the march reason when neither applies: it is the action the player
-  // was most likely attempting.
+  // With neither legal, report the march reason: the action most likely intended.
   return march;
 };

@@ -1,10 +1,7 @@
 /**
- * Chart 9 — the counter manifest.
- *
- * The published sheet is a spreadsheet of the physical counter mix.  The
- * player rows are the same numbers `engine/counters.ts` enforces (rule 4.2);
- * `referenceCharts.test.ts` pins that agreement, so a transcription that drifts
- * from the engine fails the suite instead of shipping.
+ * Chart 9 — the counter manifest.  The player rows are the same numbers
+ * `engine/counters.ts` enforces (rule 4.2); `referenceCharts.test.ts` pins that
+ * agreement, so a transcription that drifts from the engine fails the suite.
  */
 import {bullets, prose, same, sub, t, table, type ChartText} from "./types";
 

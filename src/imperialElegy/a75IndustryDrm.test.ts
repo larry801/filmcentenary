@@ -3,10 +3,8 @@
  * does not count as the one card spent to industrialize.  Additionally, all
  * other players receive a +2 DRM to their industrialization rolls this turn."
  *
- * The delivered bug applied `industryDrm: 2` to the playing power's own flag
- * bag, so the actor (and only the actor) rolled with +2.  The card now uses
- * `scope: "others"`, and the end-phase industrialization step reads each
- * power's own flag.
+ * The delivered bug gave the +2 DRM to the playing power's own flag bag, so
+ * the actor rolled with it; the card now uses `scope: "others"`.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -38,7 +36,7 @@ const makeCtx = (dice: number[] = [3], playerID: string | null = "0"): Ctx => {
 const seat = (power: Power): string => String(POWERS.indexOf(power));
 const fresh = (): ImperialElegyState => {
   const G = setupImperialElegy(makeCtx());
-  // Isolate A75's +2 from the separate 3.3.1 PP domination +1.
+  // Isolate A75's +2 from the 3.3.1 PP domination +1.
   for (const unit of Object.values(G.units)) if (unit.naval) removeUnit(G, unit.id);
   refreshPowerProjection(G);
   return G;
@@ -58,7 +56,7 @@ const playA75 = (G: ImperialElegyState, by: Power): Ctx => {
 describe("A75 Second Industrial Revolution scope", () => {
   test("the playing power gains +1 industry and does not spend its industry card", () => {
     const G = fresh();
-    // The player already chose a card for industrialization this turn.
+    // UK already spent a card on industrialization this turn.
     G.powers.UK.industryCard = "IE-A070";
     const before = G.powers.UK.industry;
 
@@ -90,8 +88,7 @@ describe("A75 Second Industrial Revolution scope", () => {
       POWERS.map((power) => [power, G.powers[power].industry]),
     ) as Record<Power, number>;
 
-    // A constant die roll of 2: the actor needs 3 with a cp-2 card and fails,
-    // while every other power needs 1 (2 for RU/OT) and succeeds.
+    // Die 2: the actor needs 3 with a cp-2 card and fails; others need 1 (2 for RU/OT).
     resolveEnd(G, makeCtx([2]));
 
     expect(G.powers.UK.industry).toBe(before.UK);

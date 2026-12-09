@@ -1,21 +1,15 @@
 import {ConnectionType} from "../types";
 
 /**
- * Printed connection styles.
- *
- * Taken from the printed board, which draws three kinds of frontier:
- *
- *  - a **solid dark line** across an ordinary land border;
- *  - a **dashed dark line** across a difficult frontier (the Alps, the
- *    Carpathians, the Caucasus);
- *  - a **solid red line** across water, the cue for what a fleet can reach;
- *
- * plus the Trans-Siberian Railroad's dash-dot line.
+ * Printed connection styles: a **solid dark** line across an ordinary land
+ * border, a **dashed dark** line across a difficult frontier (the Alps, the
+ * Carpathians, the Caucasus) and a **solid red** line across water, plus the
+ * Trans-Siberian Railroad's dash-dot line.
  *
  * Sizes are in **board units** (the printed scan's pixels, 1 unit ≈ 0.1 mm).
- * The board is 6693 units wide, so a line that reads like the printed ~1 mm
- * frontier is about 10 units.  `map.tsx` never draws below one screen pixel, so
- * the network stays legible at fit zoom.
+ * The board is 6693 units wide, so the printed ~1 mm frontier is about 10
+ * units.  `map.tsx` never draws below one screen pixel, so the network stays
+ * legible at fit zoom.
  */
 export interface ConnectionStyle {
   stroke: string;
@@ -54,9 +48,9 @@ export interface Segment {
 }
 
 /**
- * Shorten both ends of a frontier line so it starts and stops at the edge of
- * the printed markers instead of running underneath them, the way the board
- * prints it.  `gapA` / `gapB` are the marker radii plus a little clearance.
+ * Shorten both ends of a frontier line so it stops at the edge of the printed
+ * markers instead of running underneath them, the way the board prints it.
+ * `gapA` / `gapB` are the marker radii plus a little clearance.
  */
 export const trimSegment = (
   a: {x: number; y: number},

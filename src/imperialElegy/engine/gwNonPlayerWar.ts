@@ -1,33 +1,18 @@
 /**
- * Rule 32.4 — Attacking neutral non-player powers during the Great War.
+ * Rule 32.4 — Attacking neutral non-player powers during the Great War: a player
+ * may declare at any point in its impulse, the opposing alliance immediately
+ * places an alliance marker in the power's space (a die roll settles it when the
+ * members cannot agree), and a neutral player with an ally or diplomacy marker
+ * there may join the GW with the opposing alliance.
  *
- *   "Players can declare war on non-player powers at any point during their
- *   impulse.  When this happens a player from the opposing alliance immediately
- *   places an alliance marker in the minor power's space.  If the alliance
- *   members cannot agree which receives the minor power as an ally, use a die
- *   roll to resolve it.
- *
- *   If a neutral player is allied to or has a diplomacy marker in the attacked
- *   power's space, that neutral player has the option to immediately join the
- *   GW with the opposing alliance (the opposing alliance in this case is the
- *   alliance that didn't attack the minor power)."
- *
- * The subsystem has three state effects:
- *
- *  1. `G.gw.nonPlayerBelligerents` records the declared power, its alliance,
- *     the marker owner and its home spaces.  `hostileOwner`/`legalLandBattleTarget`
- *     read it, so a neutral non-player is no longer a free target.
- *  2. The opposing alliance's marker is written into the power's home space, so
- *     its units fight for that side through the ordinary 15.4 control path.
- *  3. A neutral player with an ally or diplomacy marker in the space is asked
- *     (`gwNonPlayerJoin`) whether to join the opposing alliance.
- *
- * 30.2 then governs the declared non-player's exit: a minor never "surrenders"
- * but is effectively eliminated from the war once all its troops are gone and
- * its home space(s) are occupied.  Its alliance marker is inherited by a
- * surviving member of the same alliance (the same determinism `rules.ts` uses
- * for an eliminated player under 30.1); a unified Italy still uses the 30.2
- * stability/Rome surrender path.
+ * `G.gw.nonPlayerBelligerents` records the declaration (`hostileOwner` /
+ * `legalLandBattleTarget` read it), the marker goes into the home space so its
+ * units fight through the ordinary 15.4 control path, and the neutral join is
+ * asked as `gwNonPlayerJoin`. 30.2 governs the exit: a minor never "surrenders"
+ * but is effectively eliminated once all its troops are gone and its homes
+ * occupied, and its marker passes to a surviving member of the same alliance
+ * (the deterministic fallback `rules.ts` uses for 30.1); a unified Italy still
+ * uses the 30.2 stability/Rome path.
  */
 import type {Ctx} from "boardgame.io";
 import type {
@@ -235,10 +220,9 @@ const orderedSurvivors = (G: ImperialElegyState, side: GwSide, exclude?: Power):
  * marker ... If the alliance members cannot agree ... use a die roll".
  *
  * The engine has no negotiation channel, so an explicit `preferredAlly` (the
- * table's agreement) wins when it is a living member of the opposing alliance.
- * Otherwise the first member in initiative order places the marker.  With two
- * members the printed disagreement fallback is the die roll, matching 30.1's
- * helper so the two inheritance paths cannot disagree.
+ * table's agreement) wins when it is a living member of the alliance; otherwise
+ * the first in initiative order places it, and two members roll off as printed,
+ * matching 30.1's helper so the two inheritance paths cannot disagree.
  */
 export const chooseOpposingMarkerOwner = (
   G: ImperialElegyState,
@@ -341,7 +325,7 @@ export const declareGwWarOnMinor = (
   };
   (G.gw!.nonPlayerBelligerents ??= []).push(entry);
   // 32.4's neutral-player option reads the *old* ally/diplomacy markers, so
-  // capture it before the opposing alliance's marker overwrites the ally slot.
+  // capture it before the opposing marker overwrites the ally slot.
   const queue = neutralJoinQueue(G, info);
   for (const space of info.spaces) {
     if (G.spaces[space]) G.spaces[space].ally = ally;
@@ -437,14 +421,12 @@ export interface GwNonPlayerElimination {
 }
 
 /**
- * 30.2: "Minor Powers do not surrender during the GW.  However, if all their
+ * 30.2: "Minor Powers do not surrender during the GW. However, if all their
  * troops are eliminated and their home space(s) is occupied, they are
- * effectively eliminated from the war."
- *
- * A declared minor is removed from the belligerent ledger and its alliance
- * marker is inherited by a surviving member of its alliance (the same
- * deterministic 30.1 fallback).  A surrendered US/Italy closes its ledger row
- * too; their own surrender bookkeeping is in `gwMajors.ts`.
+ * effectively eliminated from the war." A declared minor leaves the belligerent
+ * ledger and its marker passes to a surviving member of its alliance (the same
+ * deterministic 30.1 fallback); a surrendered US/Italy closes its row here and
+ * keeps its own bookkeeping in `gwMajors.ts`.
  */
 export const resolveGwNonPlayerEliminations = (
   G: ImperialElegyState,

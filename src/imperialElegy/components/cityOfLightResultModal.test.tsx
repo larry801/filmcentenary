@@ -1,8 +1,7 @@
 /**
- * The City of Light result dialog shows the part the table asked for: the raw
- * die, the CP forgone, the modified result next to the turn it was compared
- * against, and whether the point was gained.  It is a dismissible report, so it
- * has a close control and does not trap the reader like a required decision.
+ * The City of Light result dialog reports the raw die, the CP forgone, the
+ * modified result against the turn, and whether the point was gained. It is a
+ * dismissible report, so it has a close control and does not trap the reader.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";

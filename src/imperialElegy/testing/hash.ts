@@ -1,10 +1,6 @@
 /**
- * Stable state hashing for the simulation suites.
- *
- * `JSON.stringify` output depends on insertion order, which is not something a
- * golden test can rely on across refactors, so keys are sorted.  FNV-1a 32-bit
- * keeps the digest short enough to paste into a golden file while staying
- * stable across Node versions (no crypto dependency, no endianness).
+ * Stable state hashing for the simulation suites: keys sorted (a golden test cannot
+ * rely on `JSON.stringify` order) and FNV-1a 32-bit, short and Node-version stable.
  */
 import type {ImperialElegyState} from "../types";
 
@@ -36,10 +32,7 @@ export const fnv1a = (text: string): string => {
   return hash.toString(16).padStart(8, "0");
 };
 
-/**
- * The fields that make one position in the flow, so a golden entry can be
- * named without storing the whole state.
- */
+/** The fields that name one position in the flow. */
 export interface Position {
   turn: number;
   phase: string;

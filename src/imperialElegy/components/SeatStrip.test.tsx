@@ -1,10 +1,6 @@
 /**
- * Seat strip tests — pure derivation rules plus SSR markup.
- *
- * The strip replaces the MUI Tabs on the local hotseat screen, so the markup
- * contract matters: Playwright locates seats with `getByRole("tab", ...)` and
- * expects `P1` in the accessible name, while the board panel keeps the
- * `data-testid="ie-seat-<POWER>"` ids, which the strip must not reuse.
+ * Seat strip derivation plus SSR markup; Playwright finds seats by role with
+ * `P1` in the name, and the board panel keeps `data-testid="ie-seat-<POWER>"`.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -64,11 +60,10 @@ type TabButton = React.ReactElement<
 >;
 
 /**
- * The seat buttons SeatStrip actually renders, without a DOM: a probe calls
- * the component during server rendering (so its hooks run for real) and keeps
- * the returned element tree, whose `children` are the tab buttons.  That lets
- * the test exercise the exact `onKeyDown`/`onClick`/`tabIndex` props the strip
- * spreads onto each seat.
+ * The seat buttons SeatStrip renders, without a DOM: a probe calls the component
+ * during server rendering (hooks run for real) and keeps the element tree, whose
+ * `children` are the tabs, so the test exercises the exact `onKeyDown`/`onClick`/
+ * `tabIndex` props.
  */
 const probeSeatStrip = (props: React.ComponentProps<typeof SeatStrip>): React.ReactElement => {
   const box: {tree: React.ReactElement | null} = {tree: null};
@@ -115,7 +110,6 @@ describe("deriveSeatStatuses", () => {
     const theirs = deriveSeatStatuses(input({pendingPower: "GE", viewer: "UK"}));
     expect(stateOf(theirs, "GE")).toBe("pending");
     expect(theirs.find((s) => s.power === "GE")!.label).toBe("Deciding");
-    // `current` still tracks the view, not the pending seat.
     expect(theirs.find((s) => s.power === "GE")!.current).toBe(false);
     expect(theirs.find((s) => s.power === "UK")!.current).toBe(true);
   });
@@ -138,8 +132,7 @@ describe("deriveSeatStatuses", () => {
   });
 
   test("localized labels for all six states, zh and en", () => {
-    // pendingPower = GE, viewer = UK gives "pending"; a second input gives
-    // "decide".  Together the two cover every state.
+    // pendingPower = GE, viewer = UK gives "pending"; a second input gives "decide".
     const zh = deriveSeatStatuses(
       input({
         pendingPower: "GE",
@@ -190,15 +183,13 @@ describe("SeatStrip markup", () => {
     expect(html).toContain('data-testid="ie-seat-strip"');
     expect((html.match(/role="tab"/g) ?? []).length).toBe(6);
 
-    // Visible text carries the accessible name — no aria-label on the tab.
-    // The P-number is its own span so a phone (where the row has to hold six
-    // seats) can drop it visually and keep it in the accessible name.
+    // Visible text carries the name; the P-number is its own span so a phone can
+    // drop it visually and keep it in the accessible name.
     expect(html).toContain('<span class="ie-seat-index">P1 · </span>');
     expect(tabTag(html, "GE")).toContain("GE");
     expect(html).toContain("Germany");
     expect(html).toContain("Your decision");
     expect(tabTag(html, "GE")).not.toContain("aria-label");
-    // The board panel owns ie-seat-<POWER>; the strip must not take it.
     expect(html).not.toContain('data-testid="ie-seat-GE"');
   });
 
@@ -253,8 +244,7 @@ describe("SeatStrip roving tabindex", () => {
   const previousWindow = (globalThis as unknown as {window?: unknown}).window;
 
   beforeEach(() => {
-    // useRovingTabs moves focus with window.setTimeout; the node test
-    // environment has no window, so supply the one call it makes.
+    // useRovingTabs moves focus with window.setTimeout; the node environment has none.
     (globalThis as unknown as {window?: unknown}).window = {
       setTimeout: (fn: () => void) => fn(),
     };
@@ -268,7 +258,6 @@ describe("SeatStrip roving tabindex", () => {
     for (const viewer of POWERS) {
       const html = stripFor({viewer});
       expect(tabStops(html)).toEqual([viewer]);
-      // Every tab carries an explicit tabindex, so there is no implicit 0.
       expect((html.match(/tabindex="/g) ?? []).length).toBe(6);
       for (const power of POWERS) {
         const selected = power === viewer;
@@ -292,8 +281,7 @@ describe("SeatStrip roving tabindex", () => {
     expect(buttons).toHaveLength(6);
     expect(buttons.map((button) => button.props.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
 
-    // The handler is the one SeatStrip spreads onto each tab; switching seats
-    // goes through `onSelect`, exactly like a click.
+    // The handler is the one SeatStrip spreads onto each tab; switching goes through `onSelect`.
     expect(press(buttons[0].props.onKeyDown, "ArrowRight")).toHaveBeenCalled();
     expect(onSelect).toHaveBeenLastCalledWith("UK");
     press(buttons[1].props.onKeyDown, "ArrowDown");
@@ -309,7 +297,6 @@ describe("SeatStrip roving tabindex", () => {
     expect(onSelect).toHaveBeenLastCalledWith("OT");
     expect(onSelect).toHaveBeenCalledTimes(6);
 
-    // Unrelated keys neither select nor swallow the event.
     const preventDefault = press(buttons[0].props.onKeyDown, "Tab");
     expect(preventDefault).not.toHaveBeenCalled();
     expect(onSelect).toHaveBeenCalledTimes(6);

@@ -1,18 +1,8 @@
 /**
- * The zh_CN board must not print English prose.
- *
- * The previous audit found four kinds of leak, and this suite pins each of them
- * so it cannot come back:
- *
- *   1. a unit chip ("GE army · full"),
- *   2. a rule badge's hover title ("Rule 19.10"),
- *   3. a rule link's label, which used to be the chart's id ("Influence Track"),
- *   4. a pending prompt the engine assembled from state, which the board's
- *      `PROMPT_ZH` table could not look up because it interpolates a name.
- *
- * The engine half is checked by rendering the board itself: every pending
- * decision of every kind is opened on a zh_CN board and the rendered markup is
- * searched for the English wording the engine wrote.
+ * The zh_CN board must not print English prose: unit chips, rule badge titles,
+ * rule link labels (once chart ids) and engine-built pending prompts all need a
+ * Chinese rendering. The engine half is checked by opening every pending kind on
+ * a zh_CN board and searching the markup for English wording.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";

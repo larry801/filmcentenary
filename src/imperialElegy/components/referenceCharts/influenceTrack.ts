@@ -1,10 +1,8 @@
 /**
- * Chart 7 — the Major Power Influence Track (the "Player Display").
- *
- * The chart itself is a track of boxes 0–10 for the six powers plus Italy: the
- * art carries the flags and the box colours, and this transcription carries
- * the scoring note.  The live track is drawn by `MpitPanel`; this is the
- * printed sheet's own wording.
+ * Chart 7 — the Major Power Influence Track (the "Player Display"): boxes 0–10
+ * for the six powers plus Italy.  The art carries the flags and colours; this
+ * transcription carries the printed scoring wording.  The live track is drawn by
+ * `MpitPanel`.
  */
 import {bullets, prose, same, t, table, type ChartText} from "./types";
 

@@ -1,13 +1,9 @@
 /**
- * A33 Sepoy Mutiny.
- *
- * "The UK player flips the Indian Stability marker to its unstable side. Place
- * 1 Sepoy rebel army and a 0 War of Independence marker in India."
- *
- * 21.1 also prints that a rebel-held space cannot be controlled and the UK
+ * A33 Sepoy Mutiny: "The UK player flips the Indian Stability marker to its
+ * unstable side. Place 1 Sepoy rebel army and a 0 War of Independence marker in
+ * India."  21.1 adds that a rebel-held space cannot be controlled and the UK
  * loses India's keys until the Sepoys are eliminated.  The handler placed the
- * rebel but never recomputed the tracks, so the key penalty only appeared at
- * the next end phase (or not at all in a short game).
+ * rebel but never recomputed tracks, so the penalty waited for the next end phase.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -67,8 +63,7 @@ describe("A33 Sepoy Mutiny", () => {
     const ctx = makeCtx(seat("GE"));
     playCard(G, ctx, "IE-A033", "event");
     const first = G.spaces.india.units.find((id) => G.units[id]?.kind === "rebelArmy")!;
-    // A second copy is not printed, but a stale save can still carry one rebel
-    // in the rebellion record; adding another must keep the record coherent.
+    // A stale save can carry a second rebel; adding one must keep the record coherent.
     placeUnit(G, "REBEL:Sepoy", "rebelArmy", "india", 2);
     removeUnit(G, first);
     expect(G.spaces.india.rebellion).not.toBeNull();

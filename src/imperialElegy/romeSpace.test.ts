@@ -1,10 +1,9 @@
 /**
- * 22.2 / 22.4 / 25.3 / 30.2: the Papal States capital, Rome.
- *
- * The printed map shows Rome as the star-shaped capital of the Papal States
- * between Tuscany and Naples, with the Italian unification symbol.  This suite
- * pins the space data, the unification/Italy integration, the Papal Influence
- * card (A070) and Italy's capital surrender.
+ * 22.2 / 22.4 / 25.3 / 30.2: the Papal States capital, Rome.  The printed map
+ * shows Rome as a star-shaped Papal capital between Tuscany and Naples with the
+ * Italian unification symbol.  This suite pins the space data, the
+ * unification/Italy integration, A070 Papal Influence and Italy's capital
+ * surrender.
  */
 import type {Ctx} from "boardgame.io";
 import type {BattleState, GreatWarState, ImperialElegyState, Power} from "./types";
@@ -141,7 +140,6 @@ describe("Rome space (Papal States)", () => {
     expect(rome.home).toBeNull();
     expect(rome.flashpoints).toContain("italy");
     expect(rome.nationalities).toEqual(["Italians"]);
-    // No printed anchor: Rome is not a port.
     expect(rome.ports ?? []).toEqual([]);
   });
 
@@ -174,7 +172,6 @@ describe("Rome space (Papal States)", () => {
       expect(G.powers[power].colonialKeys).toBe(expected.colonial);
       if (expected.arab !== undefined) expect(G.powers[power].arabKeys).toBe(expected.arab);
     }
-    // Rome is a key but not controlled by a player, so it is not counted.
     expect(SPACES.rome.keyType).toBe("territorial");
   });
 });
@@ -188,8 +185,8 @@ describe("Rome and Italian unification", () => {
 
   test("unification hands Rome (and the other minor homes) to Italy", () => {
     const G = setupImperialElegy(makeCtx(5));
-    // 22.1.3: Sardinia-Piedmont holding three Italian keys rolls for
-    // unification (22.1.5); a 5 die with the +3 minor DRM unifies.
+    // 22.1.3: Sardinia-Piedmont holding three Italian keys rolls for unification
+    // (22.1.5); a 5 die with the +3 minor DRM unifies.
     G.spaces.tuscany.control = "Sardinia-Piedmont";
     G.spaces.rome.control = "Sardinia-Piedmont";
 
@@ -197,7 +194,6 @@ describe("Rome and Italian unification", () => {
     expect(G.persistent.italyUnified).toBe(true);
     expect(G.spaces.rome.control).toBe("IT");
     expect(G.spaces.tuscany.control).toBe("IT");
-    // A player-controlled Italian space keeps its owner.
     expect(G.spaces.lombardy.control).toBe("AU");
     expect(G.spaces.rome.ally).toBeNull();
     expect(G.spaces.rome.diplomacy).toBeNull();
@@ -286,7 +282,6 @@ describe("30.2 Italy's capital surrender", () => {
     expect(G.log.some((entry) => entry.key === "gwItalyCapitalTaken")).toBe(true);
     const surrender = G.log.find((entry) => entry.key === "gwMajorSurrender");
     expect(surrender?.args).toMatchObject({major: "IT", reason: "capital"});
-    // Re-entry is blocked.
     expect(enterGwAlly(G, makeCtx(), "IT", "ta").ok).toBe(false);
   });
 

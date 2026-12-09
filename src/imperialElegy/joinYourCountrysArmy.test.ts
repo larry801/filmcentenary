@@ -1,11 +1,9 @@
 /**
- * 33.2 "Join Your Country's Army!" / 25.6.1.
- *
- * "The UK places all armies gained during the Outbreak Step of the GW in
- * London during the Planning Step of GW turn 1 ... This still happens if the
- * UK is neutral at this point."  The free outbreak armies do not cost manpower
- * (33.2.1), and later GW drafts under the marker bring units in reduced
- * (27.5.2 special).
+ * 33.2 "Join Your Country's Army!" / 25.6.1: "The UK places all armies gained
+ * during the Outbreak Step of the GW in London during the Planning Step of GW
+ * turn 1 ... This still happens if the UK is neutral at this point."  The free
+ * outbreak armies cost no manpower (33.2.1); later drafts under the marker bring
+ * units in reduced (27.5.2 special).
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -93,7 +91,6 @@ describe("Join Your Country's Army! (33.2 / 25.6.1)", () => {
     for (const unit of after.slice(before)) expect(unit!.space).toBe("london");
     // 33.2.1: the free outbreak armies do not cost manpower.
     expect(G.powers.UK.manpower).toBe(manpower);
-    // Reminder counter and pending bookkeeping.
     expect(G.powers.UK.flags.joinYourCountrysArmy).toBe(true);
     expect(G.powers.UK.flags.joinYourCountrysArmyPending).toBeUndefined();
     expect(G.log.some((entry) => entry.key === "joinYourCountrysArmy")).toBe(true);
@@ -146,7 +143,7 @@ describe("Join Your Country's Army! (33.2 / 25.6.1)", () => {
     outbreakUkBelligerent(G);
     startTurn1Planning(G);
     // The 1st Army plus the three free armies fill four of the five British
-    // counters.  Free one so the two-army draft can take the remaining two.
+    // counters; free one so the two-army draft can take the last two.
     const freed = londonArmies(G).find((unit) => unit !== undefined)!;
     removeUnit(G, freed.id);
     const fullStrength = londonArmies(G).filter((unit) => unit!.steps === 2).length;
@@ -158,8 +155,8 @@ describe("Join Your Country's Army! (33.2 / 25.6.1)", () => {
     G.pending = null;
     const ctx = makeCtx([], seat("UK"));
     expect(gwDraft(G, ctx, "scotland")).toBeUndefined();
-    // 27.5.2: "no more than one per space", so the second reduced army asks
-    // for a different controlled home key.
+    // 27.5.2: "no more than one per space", so the second reduced army asks for
+    // a different controlled home key.
     expect(G.pending?.kind).toBe("gwDraft");
     expect(G.pending?.options.map((entry) => entry.id)).not.toContain("scotland");
     const second = G.pending!.options[0].id;
@@ -172,7 +169,6 @@ describe("Join Your Country's Army! (33.2 / 25.6.1)", () => {
     expect(drafted.map((unit) => unit.space).sort()).toEqual(["scotland", second].sort());
     expect(londonArmies(G).filter((unit) => unit!.steps === 2)).toHaveLength(fullStrength);
     expect(G.powers.UK.manpower).toBe(manpowerBefore - 1);
-    // The marker stays on the original free armies.
     expect(G.powers.UK.flags.joinYourCountrysArmy).toBe(true);
   });
 });

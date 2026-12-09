@@ -1,24 +1,18 @@
 /**
  * C group — transition (before/after).
  *
- * Every check here compares the state an action *produced* against the state it
- * ran on.  `CheckContext.before` is that previous state, and a direct
- * `checkAll(G)` call (a fresh eval, a card sweep) passes none, so every check
- * in this module is a silent no-op unless a before state is present.  That is
- * what keeps `invariants.test.ts`'s `checkAll(fresh, {level: "full"})` and the
- * card sweeps working unchanged.
+ * Every check compares the state an action *produced* against the state it ran on
+ * (`CheckContext.before`); a direct `checkAll(G)` call passes none, so each is a silent
+ * no-op unless a before state is present, which keeps `invariants.test.ts` and the card
+ * sweeps working unchanged.
  *
- * All of them read two states and nothing else, so they are `cheap`: the
- * harness pays for them after every dispatched action.  The one deep comparison
- * (`C01`) runs only when the context says the action was refused, and even then
- * a shallow identity/length/signature pass decides before any serialization.
+ * All are `cheap` (two states read, nothing else), so the harness pays for them after
+ * every dispatched action.  `C01`'s deep comparison runs only for a refused action, and
+ * even then a shallow identity/length/signature pass decides before serialization.
  *
- * The group starts as `warn`, per the round's plan: a fresh check's false
- * -positive rate is unknown until it has run a full census, and a `warn` still
- * prints to the census report.  Promote a check to `error` (and let the baseline
- * ratchet hold it) once the census shows it names only real breaks.
- * `E01`–`E06` are the terminal group and ship as `error`: a finished match's
- * result is easy to check and any break in it is unambiguous.
+ * The group starts as `warn`: a fresh check's false-positive rate is unknown until a full
+ * census.  Promote to `error` (the baseline ratchets it) once the census shows only real
+ * breaks; `E01`–`E06` are terminal and ship as `error`.
  */
 import type {ImperialElegyState, Power} from "../../types";
 import {POWERS} from "../../types";
@@ -29,12 +23,9 @@ import type {CheckContext, Invariant, Violation} from "./types";
 const at = violationAt;
 
 /**
- * A cheap "is this the same state" test.
- *
- * `JSON.stringify` of a 200 KB state per step would defeat the point of a
- * cheap check, so the fast fields are compared first and the deep comparison is
- * only paid when they all agree — which is exactly the refused-move case, the
- * only place the answer matters.
+ * A cheap "is this the same state" test: `JSON.stringify` of a 200 KB state per step
+ * would defeat a cheap check, so the fast fields are compared first and the deep
+ * comparison is only paid when they all agree — the refused-move case.
  */
 const sameState = (before: ImperialElegyState, after: ImperialElegyState): boolean => {
   if (after === before) return true;
@@ -53,13 +44,11 @@ const sameState = (before: ImperialElegyState, after: ImperialElegyState): boole
 // ---------------------------------------------------------------------------
 
 /**
- * `INVALID_MOVE` and an unchanged-state dispatch both mean the engine declined
- * the action.  The printed and framework contract for that answer is "nothing
- * happened": no card moved, no CP was spent, no decision opened.  boardgame.io
- * itself guarantees it only for `INVALID_MOVE` (the reducer discards the
- * Immer draft); a move that returns normally but mutates `G` before bailing out
- * is *not* rolled back, so this check is the one that catches a partial write
- * on a refusal path.
+ * `INVALID_MOVE` and an unchanged-state dispatch both mean the engine declined the
+ * action, whose contract is "nothing happened": no card moved, no CP spent, no decision
+ * opened.  boardgame.io guarantees it only for `INVALID_MOVE` (the reducer discards the
+ * Immer draft); a move that mutates `G` before bailing out is *not* rolled back, so this
+ * check catches a partial write on a refusal path.
  */
 export const C01: Invariant = {
   code: "C01",
@@ -120,10 +109,9 @@ export const C02: Invariant = {
     const entries = (G.log ?? []).slice(before.log?.length ?? 0);
     for (const [card, zone] of now) {
       if (was.get(card) !== "removed" || zone === "removed") continue;
-      // 9.x: a removed card is out of the game for good.  The printed
-      // exceptions (A027 Foreign Investment taking its card into an industry
-      // slot, 33.4 Dual Monarchy re-dealing A047) all name the card in their
-      // own log line, so a return with *no* line naming it is the anomaly.
+      // 9.x: a removed card is out of the game for good.  The printed exceptions
+      // (A027 Foreign Investment into an industry slot, 33.4 re-dealing A047) name the
+      // card in their own log line, so a return with *no* line naming it is the anomaly.
       const explained = entries.some((entry) => entry.args?.card === card);
       if (explained) continue;
       out.push(bad(`removed.${card}`, zone, "stays in `removed`", `removed card ${card} reappeared in ${zone} with no log entry naming it`));
@@ -137,12 +125,10 @@ export const C02: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * 12.0/14.3: the wallet grows from the played card's CP, an event's printed
- * bonus, or the CP chain's banked card — and every one of those is a move or a
- * decision this check can see.  A growth with no log entry, no card play and no
- * decision change is an unaccounted grant.  Card effects that add CP through
- * `effects.ts` all log their card's key (`cardPlayed`, `…Home`, `…NoOffer`,
- * &c.), so a bare `cpRemaining += N` with no line is the leak this names.
+ * 12.0/14.3: the wallet grows from the played card's CP, an event's printed bonus, or
+ * the CP chain's banked card — each a move or decision this check sees.  Card effects
+ * that add CP log their card's key (`cardPlayed`, `…Home`, `…NoOffer`), so a bare
+ * `cpRemaining += N` with no line is the leak this names.
  */
 export const C03: Invariant = {
   code: "C03",
@@ -156,10 +142,9 @@ export const C03: Invariant = {
     if (before.phase !== G.phase) return [];
     if (G.cpRemaining <= before.cpRemaining) return [];
     const entries = (G.log ?? []).slice(before.log?.length ?? 0);
-    // A played card, a chained card, or any effect's own log line explains a
-    // grant; so does a change in the open decision (the grant happens inside
-    // a resolution the caller cannot see).  The list is deliberately broad: it
-    // is a `warn`, and a false report is cheap to read.
+    // A played card, a chained card or any effect's own log line explains a grant, as
+    // does a change in the open decision (the grant happens inside a resolution the caller
+    // cannot see).  The list is deliberately broad: it is a `warn`.
     const explained = entries.some((entry) =>
       entry.args?.cp !== undefined
       || entry.key === "cardPlayed"
@@ -181,18 +166,14 @@ export const C03: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * 18.4/18.6: a battle's step losses fall on the armies, ships and elite
- * counters it committed, and every counter so removed is recorded — in the
- * live battle's `casualties` while it runs, and in `G.battleReport.attackerUnits`
- * / `defenderUnits` once it ends.  An army or ship that disappears during a
- * battle, in neither record, is an unaccounted loss.
+ * 18.4/18.6: a battle's step losses fall on the counters it committed, and every one
+ * removed is recorded — in the live battle's `casualties` while it runs, and in
+ * `G.battleReport.attackerUnits`/`defenderUnits` once it ends.  An army or ship that
+ * disappears during a battle, in neither record, is an unaccounted loss.
  *
- * Two removals are legal and are not casualties, so the check excludes them:
- * an attached EC/EF destroyed *with* an eliminated army (18.6.2 — an EC/EF
- * counter is destroyed, not a step taken), and anything removed outside the
- * battle's own forces (a supply or overrun elimination the resolution tail
- * runs elsewhere on the board).  Only the committed main force and support,
- * and only the army/ship counter kinds, are judged.
+ * Two removals are legal and excluded: an attached EC/EF destroyed *with* an eliminated
+ * army (18.6.2 — the counter is destroyed, not a step taken) and anything removed outside
+ * the battle's own forces.  Only the committed main force and support are judged.
  */
 const STEP_LOSS_KINDS = new Set(["army", "squadron", "dreadnought"]);
 
@@ -252,14 +233,12 @@ export const C04: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * True when the action that produced `G` says why it wrote.  Three answers
- * count: a new log entry, a decision that opened/closed/was answered, and (for
- * the end phase only) a printed 20.x step advancing.  The last one is what
- * makes 20.10's silent WTT decrease provable: the step is the explanation.
+ * True when the action that produced `G` says why it wrote: a new log entry, a decision
+ * opened/closed/answered, or (end phase only) a 20.x step advancing — which is what makes
+ * 20.10's silent WTT decrease provable.
  *
- * Deliberately not a per-effect whitelist: the census probe showed a rule-level
- * attribution table would have to name every effect key, and a miss there is a
- * false report, not a finding.
+ * Deliberately not a per-effect whitelist: the census showed a rule-level attribution
+ * table would have to name every effect key, and a miss is a false report.
  */
 const writeExplained = (G: ImperialElegyState, before: ImperialElegyState): boolean => {
   const entries = (G.log ?? []).slice(before.log?.length ?? 0);
@@ -277,25 +256,16 @@ const writeExplained = (G: ImperialElegyState, before: ImperialElegyState): bool
 // ---------------------------------------------------------------------------
 
 /**
- * 7.x: stability, manpower, industry and the three key counts are printed
- * tracks on a player display.  They move from a played event, a unit or
- * marker placed, a war resolution, a prep-phase step — every one of which logs
- * a line.  So a track that changes with *no* new log entry at all is a silent
- * write; that is the half this check can prove, and it is the one a stray
- * `G.powers[p].stability -= 1` produces.
+ * 7.x: stability, manpower, industry and the two secondary manpower/key counts are
+ * printed tracks on a player display; they move from a played event, a placed unit or
+ * marker, a war resolution or a prep step — every one of which logs.  A track that
+ * changes with *no* new log entry is a silent write (a stray `stability -= 1`).
  *
- * Deliberately not asserted: which line explains a change.  The probe over all
- * six census modes (26 silent deltas, all inside an open crisis decision's
- * chain) showed a rule-level attribution table would have to name every
- * effect key, and a miss there is a false report, not a finding.  The key
- * counts are excluded entirely: `recomputeTracks` derives them from the board
- * and may legitimately move them with no line (it is A07's job to check them
- * against the board).
- *
- * A change with no entry is still legal when a decision opens, closes or is
- * answered in the same action: a resolution the caller cannot see is doing the
- * write (the crisis roll's stability losses are the common case), and a log
- * line inside a resolution is not guaranteed.
+ * Not asserted: which line explains a change — the census (26 silent deltas, all inside
+ * an open crisis decision) showed attribution would need a per-effect table.  The key
+ * counts are excluded entirely: `recomputeTracks` derives them from the board, and A07
+ * checks them against it.  A change with no entry is legal when a decision opens, closes
+ * or is answered in the same action: an unseen resolution is writing.
  */
 const DIRECT_TRACKS = ["stability", "manpower", "secondaryManpower", "industry"] as const;
 
@@ -334,18 +304,14 @@ export const C05: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * 3.7 / 13.3 / 20.10: the World Tension Track moves from a played event (+1,
- * or −1 for the cards that calm Europe), 13.3's war of conquest (+1) and the
- * end phase's 20.10 step (−1).  A067 / World's Fair print the one −2.
+ * 3.7 / 13.3 / 20.10: the World Tension Track moves from a played event (+1, or −1 for
+ * the cards that calm Europe), 13.3's war of conquest (+1) and the end phase's 20.10 step
+ * (−1); A067 / World's Fair print the one −2.
  *
- * The four *assignments* are not increments and are out of scope:
- * `outbreakGreatWar` pins 5, and the International Conference and GW setup
- * paths set 4.  A06 bounds the value and E05 owns the terminal shape.
- *
- * The bound is two in either direction because a card whose effect list prints
- * `wtt` twice (Balkan Wars) resolves both, and World's Fair removes two.
- * Deliberately not asserted: that an increase reaching 5 opened a crisis roll.
- * The roll answers the crossing, and the harvester sees the state after it.
+ * The four *assignments* are out of scope: `outbreakGreatWar` pins 5 and the International
+ * Conference and GW setup paths set 4.  A06 bounds the value and E05 owns the terminal
+ * shape.  The bound is two because a card whose effect list prints `wtt` twice (Balkan
+ * Wars) resolves both, and World's Fair removes two.
  */
 const WTT_MAX_STEP = 2;
 
@@ -388,16 +354,14 @@ export const C06: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * 4.7 / 12.11 / 12.12 / 13.x / 15.3 / 30.x: control moves from pacification,
- * a treaty, an area bid, a colonial transfer, a war's resolution or an
- * elimination.  Every one logs; the only silent writes the census found are
- * inside an open crisis decision, which the shared test already accepts.
+ * 4.7 / 12.11 / 12.12 / 13.x / 15.3 / 30.x: control moves from pacification, a treaty, an
+ * area bid, a colonial transfer, a war's resolution or an elimination — all log.  The
+ * only silent writes the census found are inside an open crisis decision, which the
+ * shared test accepts.
  *
- * Not asserted: that the new controller holds the space.  Treaty transfers,
- * area bids and `gwColonialTransfer` all write control with no unit of the new
- * owner present, so that rule would fire on legal play.  The cascade writes
- * (tripoli↔benghazi, the Egypt trio) are reported per space, since one legal
- * write is two or three visible changes.
+ * Not asserted: that the new controller holds the space.  Treaty transfers, area bids and
+ * `gwColonialTransfer` write control with no unit present, so that rule would fire on
+ * legal play.  Cascade writes (tripoli↔benghazi, the Egypt trio) are reported per space.
  */
 export const C07: Invariant = {
   code: "C07",
@@ -432,24 +396,18 @@ export const C07: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * Rule 8.0: "Moving an alliance chit to an adjacent box on the Alliance Track
- * is called a shift."  The printed sources are 8.2 (one box away from an
- * attacker), 8.3 (both chits shifted one box apart) and 8.6 (one box, or two
- * when the resolution differential is 10+).  Two is therefore the largest move
- * the rules allow in a single action.
+ * Rule 8.0: "Moving an alliance chit to an adjacent box on the Alliance Track is called a
+ * shift."  The printed sources are 8.2 (one box away from an attacker), 8.3 (both chits
+ * one box) and 8.6 (one box, or two on a 10+ differential), so two is the largest move the
+ * rules allow in one action.
  *
- * Three engines also *place* a chit rather than shift it: 25.2.2 puts two
- * powers into opposing committed boxes, 29.3/23.x send a joining neutral
- * straight to a committed box, and 30.1 takes an eliminated power's chit off
- * the track.  Every one of those moves exactly two boxes (`neutral` to a
- * committed box, or a committed box back to `neutral`), so the two-box bound
- * holds for placements too — which is why this check does not need a
- * per-effect whitelist, and why it deliberately does *not* require a
- * `steps: 2` entry for a two-box shift.
+ * Three engines *place* a chit instead: 25.2.2 puts two powers in opposing committed
+ * boxes, 29.3/23.x send a joining neutral straight to a committed box, and 30.1 takes an
+ * eliminated power's chit off — each exactly two boxes, so the bound holds for placements
+ * too and no per-effect whitelist is needed.
  *
- * What it cannot see: whether the two boxes were walked legally (8.4's cap,
- * 8.1.3's committed barrier, a blocked step).  Those are the shift helper's
- * and A12's jobs.
+ * What it cannot see: whether the boxes were walked legally (8.4's cap, 8.1.3's committed
+ * barrier, a blocked step) — the shift helper's and A12's jobs.
  */
 const ALLIANCE_TRACK_ORDER = ["taCommitted", "taAligned", "neutral", "teAligned", "teCommitted"] as const;
 
@@ -466,8 +424,8 @@ export const C08: Invariant = {
     const before = ctx.before;
     if (before === undefined) return [];
     if (ctx.refused === true) return []; // C01 owns a refusal's writes
-    // 25.2.2 places chits as the Great War opens.  Those writes are setup, and
-    // the outbreak is where the largest legitimate re-arrangement happens.
+      // 25.2.2 places chits as the Great War opens: setup, and the largest legitimate
+      // re-arrangement of the match.
     if (G.gw?.active === true && before.gw?.active !== true) return [];
     const bad = at(C08);
     const out: Violation[] = [];
@@ -497,13 +455,11 @@ export const C08: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * An action answers at most one question.  A resolution may legitimately open
- * an intermediate decision and then the next one in the same action (a card
- * chain stepping through its stages), so *opening* several is normal; *closing*
- * several is not — each closed decision was a question only its owner could
- * answer, and an action that loses two has resolved or discarded one nobody
- * answered.  The structural checks only prove each remaining decision is
- * well-formed, not that a chain did not drop one.
+ * An action answers at most one question.  A resolution may legitimately open an
+ * intermediate decision and then the next in the same action (a card chain stepping
+ * through stages), so *opening* several is normal; *closing* several is not — an action
+ * that loses two has resolved or discarded one nobody answered.  The structural checks
+ * only prove each remaining decision is well-formed, not that a chain dropped one.
  */
 const decisionIds = (state: ImperialElegyState): Set<string> => {
   const ids = new Set<string>();
@@ -540,10 +496,10 @@ export const C09: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * The converse of C01: if the state really did not change (a legal no-op such
- * as a declined redundant choice), the decision stack is part of "did not
- * change".  A move that rewrites a decision id without touching anything else
- * is a state churn bug that the structural checks would not see.
+ * The converse of C01: if the state really did not change (a legal no-op such as a
+ * declined redundant choice), the decision stack is part of "did not change".  A move
+ * that rewrites a decision id without touching anything else is state churn the
+ * structural checks would not see.
  */
 export const C11: Invariant = {
   code: "C11",
@@ -617,17 +573,16 @@ export const E02: Invariant = {
       if (G.pending?.power === power) {
         out.push(bad("pending.power", power, "a surviving power", `${power} is eliminated but must still answer ${G.pending.kind}`));
       }
-      // 30.1 permits the eliminated power to keep the seat in a *finished*
-      // game (the GW winner's own tally still names it); only a live phase
-      // that would hand it an impulse is a break.
+      // 30.1 permits the eliminated power to keep the seat in a *finished* game (the GW
+      // winner's tally still names it); only a live phase that would hand it an impulse
+      // is a break.
       //
-      // 30.0/30.1 also print one live exception: a seat eliminated while its
-      // GW impulse was open stays `G.activePower` so it can wind that impulse
-      // down with its pass (its position then becomes its alliance's bonus
-      // marker).  That seat is no longer a belligerent and `requireManeuver`
-      // refuses it every real action, so the only move it can make is that
-      // pass.  The exemption is narrow: GW maneuver only, no open decision,
-      // and the seat has already left the belligerents.
+      // 30.0/30.1 also print one live exception: a seat eliminated while its GW impulse
+      // was open stays `G.activePower` so it can wind the impulse down with its pass (its
+      // position then becomes its alliance's bonus marker).  It is no longer a
+      // belligerent and `requireManeuver` refuses it every real action, so the pass is its
+      // only move.  The exemption is narrow: GW maneuver, no open decision, already off
+      // the belligerents.
       const windingDown =
         G.phase === "gwManeuver" &&
         G.pending === null &&
@@ -648,12 +603,11 @@ export const E02: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * The campaign and GW paths both record `result.scores` beside `result.winners`.
- * Two printed exceptions mean the winner is *not* always the top score:
- * 2.2.2's GW win scores bonus VPs and may leave the victor below a neutral, and
- * the alternate GW pages make the winning alliance win regardless of scores.  So
- * this check only asserts what is true of every path: a recorded winner must
- * have a score recorded, and a victory-type result must actually name someone.
+ * The campaign and GW paths both record `result.scores` beside `result.winners`.  Two
+ * printed exceptions mean the winner is not always the top score: 2.2.2's GW win scores
+ * bonus VPs and may leave the victor below a neutral, and the alternate GW pages make the
+ * winning alliance win regardless.  So this only asserts what every path shares: a
+ * recorded winner has a recorded score, and a victory-type result names someone.
  */
 export const E03: Invariant = {
   code: "E03",
@@ -690,17 +644,14 @@ export const E03: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * Once `G.result` is written the match is over; nothing may still be waiting on
- * a seat or a die.  The four paths that write a result all let the live fields
- * settle first (`finishGame` from the end phase, `endGreatWar` from the winter
- * or a battle's close, `finishScenario` from `endPhaseTurn`), and a result with
- * an open decision would leave the board asking a question the match can no
- * longer answer.
+ * Once `G.result` is written the match is over; nothing may still be waiting on a seat or
+ * a die.  The four writing paths all let the live fields settle first (`finishGame`,
+ * `endGreatWar`, `finishScenario`), and a result with an open decision would ask a
+ * question the match can no longer answer.
  *
- * Deliberately not asserted: the Great War cards staying in
- * `powers[].gwCard`.  The census keeps them there at `gameOver` in every mode,
- * they are hidden from non-owners in `playerView`, and returning them is
- * bookkeeping the printed 2.2 does not require — a cleanup target, not a rule.
+ * Not asserted: Great War cards staying in `powers[].gwCard` — the census keeps them at
+ * `gameOver`, they are hidden from non-owners in `playerView`, and 2.2 does not require
+ * returning them.
  */
 export const E04: Invariant = {
   code: "E04",
@@ -734,16 +685,15 @@ export const E04: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * 2.2 lists the four ways a match ends, and the engine names each one in
- * `result.reason`.  Three of them are terminal phases: the campaign's last
- * turn ends in `end` (2.2.1, and the tutorial / Scenario 4 share that path) and
- * the Great War ends in `gameOver` (2.2.2/2.2.3).  A reason that disagrees with
- * the phase means the result was written from a path that does not own it.
+ * 2.2 lists the four ways a match ends and the engine names each in `result.reason`.
+ * Three are terminal phases: the campaign's last turn ends in `end` (2.2.1, shared with
+ * the tutorial and Scenario 4) and the Great War ends in `gameOver` (2.2.2/2.2.3).  A
+ * reason disagreeing with the phase means the result was written from a path that does
+ * not own it.
  *
- * 2.2.4's auto-victory is the exception: `finishImpulse` writes it while the
- * phase is still `action`, so its family is only checked to be a real power.
- * A reason the catalog does not know is not judged here — E01 still requires it
- * to be non-empty, and an unknown family must not fail a census on its wording.
+ * 2.2.4's auto-victory is the exception: `finishImpulse` writes it while the phase is
+ * still `action`.  An unknown reason family is not judged here (E01 still requires it to
+ * be non-empty).
  */
 export const E05: Invariant = {
   code: "E05",
@@ -800,11 +750,10 @@ export const E05: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * `G.scores` is the scoreboard every panel reads; `G.result.scores` is the
- * frozen record of the same scoring.  Both are written together by every path
- * (`scoreGame` once), so a disagreement means one of them was rewritten after
- * the fact — a drift E03 cannot see, because E03 only checks that each winner
- * has *some* number.
+ * `G.scores` is the scoreboard every panel reads; `G.result.scores` is the frozen record
+ * of the same scoring.  Both are written together (`scoreGame` once), so a disagreement
+ * means one was rewritten afterwards — drift E03 cannot see, since it only checks that a
+ * winner has *some* number.
  */
 export const E06: Invariant = {
   code: "E06",
@@ -841,21 +790,16 @@ export const E06: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * 5.x / 12.3 / 12.15 / 15.2 / 27.x: a unit leaves a space or arrives in one
- * from a redeployment, a naval move, a march or rail, a GW maneuver, a
- * displacement, a demobilization or a battle result.  Every one logs, so a
- * space change with no entry, no decision change and no end-phase step is a
+ * 5.x / 12.3 / 12.15 / 15.2 / 27.x: a unit leaves or enters a space from a redeployment, a
+ * naval move, a march or rail, a GW maneuver, a displacement, a demobilization or a battle
+ * result — all log, so a space change with no entry, decision change or end-phase step is a
  * stray write.
  *
- * Not asserted: the distance, network or LoC.  12.15 moves an army an
- * unlimited distance, 12.3 spends an NMP budget, 15.2's rail is
- * industry-limited and 27.x's GW march is adjacent-only — each computes its
- * own legal set, and the census found 33 legal non-adjacent land moves.  A03
- * and A08 hold the placement shape.
- *
- * A reserve counter entering the board (`null -> space`) and a unit passing
- * through `null` are included: the write is still a space change, and the
- * action that does it logs (`deployedReserves`, `demobilizationFreeAction`).
+ * Not asserted: distance, network or LoC.  12.15 moves an army unlimited distance, 12.3
+ * spends an NMP budget, 15.2's rail is industry-limited and 27.x's GW march is
+ * adjacent-only; the census found 33 legal non-adjacent land moves.  A03/A08 hold the
+ * placement shape.  A reserve entering (`null -> space`) counts: the action logs
+ * (`deployedReserves`, `demobilizationFreeAction`).
  */
 export const C10: Invariant = {
   code: "C10",
@@ -867,8 +811,8 @@ export const C10: Invariant = {
     const before = ctx.before;
     if (before === undefined) return [];
     if (ctx.refused === true) return []; // C01 owns a refusal's writes
-    // A unit that did not exist before is a placement, not a move (a new
-    // counter from a card); only units present in both states are compared.
+    // A unit that did not exist before is a placement, not a move; only units present in
+    // both states are compared.
     const bad = at(C10);
     const out: Violation[] = [];
     let explained: boolean | null = null;
@@ -896,14 +840,13 @@ export const C10: Invariant = {
 // ---------------------------------------------------------------------------
 
 /**
- * 2.2 / 25.5 / 33.5: a power's `vp` moves from an event's `vp` effect, A110's
- * provisional −1 and its outbreak refund, 33.5's Second Rome +2, and 25.5's
- * outbreak goal score — every one inside a resolution that logs or opens a
- * decision.  `G.scores` is written only by `finishGame`/`finishScenario`/the
- * GW end, each of which logs `gameOver` or `greatWarEnded` in the same action.
+ * 2.2 / 25.5 / 33.5: a power's `vp` moves from an event's `vp` effect, A110's provisional
+ * −1 and outbreak refund, 33.5's Second Rome +2 and 25.5's outbreak goal score — each
+ * inside a resolution that logs or opens a decision.  `G.scores` is written only by
+ * `finishGame`/`finishScenario`/the GW end, which log `gameOver` or `greatWarEnded`.
  *
- * Not asserted: the arithmetic of `scoreGame` (goal ranks, stability VP).  That
- * is E06's fixture and the score panel's job.
+ * Not asserted: the arithmetic of `scoreGame` (goal ranks, stability VP) — E06's fixture
+ * and the score panel's job.
  */
 export const C12: Invariant = {
   code: "C12",

@@ -29,14 +29,10 @@ const HotseatBoard = (props: React.ComponentProps<typeof ImperialElegyBoard>) =>
   <ImperialElegyBoard {...props} hotseat/>;
 
 /**
- * The hotseat game definition for one scenario.
- *
- * boardgame.io's `Local()` multiplayer creates the match on demand with
- * `setupData: undefined` (the React client has no setup-data prop), so a
- * hotseat match cannot pass its scenario through `setupData` the way an online
- * lobby does.  Handing the client a game definition whose `setup` already
- * carries the scenario is the equivalent, and it keeps `setupImperialElegy`
- * the single setup path for both entrances.
+ * The hotseat game definition for one scenario.  `Local()` creates the match on
+ * demand with `setupData: undefined`, so the scenario must ride in a game definition
+ * whose `setup` already carries it, keeping `setupImperialElegy` the single setup
+ * path for both entrances.
  */
 const hotseatGame = (scenario: ScenarioId, noGw: boolean, botDifficulty: BotDifficulty) => withUndo({
   ...ImperialElegyGameDef,
@@ -45,14 +41,10 @@ const hotseatGame = (scenario: ScenarioId, noGw: boolean, botDifficulty: BotDiff
 });
 
 /**
- * The unconfigured client, used only as the `typeof` for the cache below.
- *
- * The shell re-renders whenever a seat reports its state (for the strip), and
- * every seat must keep the *same* component identity across those renders:
- * a new client component would remount the board and restart a bot's 500 ms
- * auto-submit timer.  `boardClientFor` is what guarantees that (one cached
- * component per configuration), so no `React.memo` wrapper is needed here —
- * the shell passes stable props and the cache returns the same type.
+ * The unconfigured client, used only as the `typeof` for the cache below.  Every seat
+ * must keep the same component identity across re-renders: a new client would remount
+ * the board and restart a bot's 500 ms auto-submit timer, so `boardClientFor` caches
+ * one component per configuration.
  */
 const BoardClient = Client({
   numPlayers: 6,
@@ -91,50 +83,40 @@ const LocalImperialElegy = () => {
   i18n.use();
   const t = ieT();
   const locale = i18n.getLocaleName() === "en" ? "en" : "zh_CN";
-  // One read of the saved setup: a `?fresh=<stamp>` link and the multi-seat
-  // seat setup both land here, and the initial state must describe one
-  // coherent configuration.
+  // One read of the saved setup: a `?fresh=<stamp>` link and the seat setup both land
+  // here, and the initial state must describe one coherent configuration.
   const [initial] = React.useState(() => readLocalSetup(window.location.search));
   const [tab, setTab] = React.useState(initial.tabIndex);
   const seatCount = POWERS.length;
-  // The bot seats of the *running* match.  The setup screen edits a pending copy
-  // below, so backing out of it cannot hand a live seat to a bot without the
-  // engine's own `G.bots` saying so.
+  // The bot seats of the *running* match; the setup screen edits a pending copy, so
+  // backing out cannot hand a live seat to a bot without `G.bots`.
   const [botSeats, setBotSeats] = React.useState<Set<Power>>(initial.botSeats);
   const [setupBotSeats, setSetupBotSeats] = React.useState<Set<Power>>(initial.botSeats);
-  // Plain `/localIE` keeps the historical behaviour: the board is live
-  // immediately.  Only the explicit `?solo=1` seat-setup entrance opens the
-  // setup screen first.
+  // Plain `/localIE` is live immediately; only `?solo=1` opens the seat-setup screen.
   const [showSetup, setShowSetup] = React.useState(initial.showSetup);
-  // Whether a match has already been dealt on this page.  The seat-setup screen
-  // is reachable mid-match through "New game", and there it must be closable:
-  // leaving it without pressing Start match returns to the running game.
+  // Whether a match has been dealt: the setup screen is reachable mid-match via "New
+  // game", and leaving it must return to the running game.
   const [matchStarted, setMatchStarted] = React.useState(!initial.showSetup);
-  // "New game" is confirmed before the setup screen opens, so a stray click on
-  // the header button cannot hide the running board.
+  // "New game" is confirmed first, so a stray click cannot hide the running board.
   const [confirmNewGame, setConfirmNewGame] = React.useState(false);
-  // The printed scenario the hotseat match plays, and Scenario 4's "No GW"
-  // victory-condition modifier.  Both are setup data, so changing either deals
-  // a new match (the nonce below).
+  // The scenario and Scenario 4's "No GW" modifier are setup data, so changing either
+  // deals a new match (the nonce below).
   const [scenario, setScenario] = React.useState<ScenarioId>(initial.scenario);
   const [noGw, setNoGw] = React.useState<boolean>(initial.noGw);
-  // 34.1: the single difficulty saved by the solo page (the hotseat default is
-  // normal).  It travels in the game definition like the scenario does.
+  // 34.1: the difficulty saved by the solo page (hotseat defaults to normal); it
+  // travels in the game definition like the scenario.
   const [botDifficulty] = React.useState<BotDifficulty>(initial.botDifficulty);
   const [setupScenario, setSetupScenario] = React.useState<ScenarioId>(initial.scenario);
   const [setupNoGw, setSetupNoGw] = React.useState<boolean>(initial.noGw);
-  // Bumping the match id discards the running match and deals a new one.  An
-  // explicit `?fresh=<stamp>` link carries its own stamp, so the new match is
-  // dealt on mount.
+  // Bumping the match id discards the running match; an explicit `?fresh=<stamp>`
+  // link carries its own stamp and deals on mount.
   const [matchNonce, setMatchNonce] = React.useState(initial.fresh);
-  // Language switches must re-render: the i18n object is mutable state that
-  // React cannot observe.
+  // Language switches must re-render: the i18n object is mutable state React cannot observe.
   const [, setLocaleTick] = React.useState(0);
   React.useEffect(() => i18n.listen(() => setLocaleTick((n) => n + 1)), []);
 
-  // The seat strip lives above the six mounted boards, so one of the boards
-  // reports the shared public view here.  Only the seat-relevant fields drive
-  // the strip; the snapshot is deliberately not fed back into the boards.
+  // The seat strip lives above the six boards, so one board reports the shared public
+  // view here.  Only seat-relevant fields drive it; the snapshot never feeds back.
   const [snapshot, setSnapshot] = React.useState<ImperialElegyState | null>(null);
   const snapshotKey = React.useRef("");
   const onGameState = React.useCallback((G: ImperialElegyState) => {
@@ -156,8 +138,8 @@ const LocalImperialElegy = () => {
 
   React.useEffect(() => {
     const switchByKey = (event: KeyboardEvent) => {
-      // The setup screen is not a seat: its number keys belong to the form (and
-      // switching seats behind it would surprise the reader who comes back).
+      // The setup screen is not a seat: number keys belong to the form, and switching
+      // seats behind it would surprise the reader who comes back.
       if (showSetup) return;
       if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return;
       if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest(
@@ -176,8 +158,8 @@ const LocalImperialElegy = () => {
   }, [tab, seatCount, switchSeat, showSetup]);
 
   const toggleBot = (power: Power) => {
-    // Pending choice of the setup screen only: it is written to storage by
-    // Start match, never by a checkbox, so Cancel/Back leaves it untouched.
+    // Pending choice of the setup screen only: written to storage by Start match,
+    // never by a checkbox, so Cancel/Back leaves it untouched.
     setSetupBotSeats((prev) => {
       const next = new Set(prev);
       if (next.has(power)) next.delete(power); else next.add(power);
@@ -185,11 +167,9 @@ const LocalImperialElegy = () => {
     });
   };
 
-  // Rule 34 handover while the match runs.  The board sends the engine move
-  // (`setSeatBot`), which is what every client and the server driver read; this
-  // callback mirrors the choice into the saved seat setup so a reload or a new
-  // match remembers it.  The engine is the source of truth, so this only
-  // records the same `bot` value the board just sent.
+  // Rule 34 handover while the match runs.  The board sends `setSeatBot`, which every
+  // client and the server driver read; this mirrors the same value into the saved seat
+  // setup so a reload remembers it.
   const setSeatBot = React.useCallback((power: Power, bot: boolean) => {
     setBotSeats((prev) => {
       if (prev.has(power) === bot) return prev;
@@ -200,8 +180,8 @@ const LocalImperialElegy = () => {
     });
   }, []);
 
-  // `Local()` never forwards setupData, so the scenario travels in the game
-  // definition the client was built with (see `hotseatGame` above).
+  // `Local()` never forwards setupData, so the scenario travels in the game definition
+  // the client was built with (see `hotseatGame`).
   const SeatBoard = React.useMemo(() => boardClientFor(scenario, noGw, botDifficulty), [scenario, noGw, botDifficulty]);
 
   // A one-line summary of the chosen scenario for the setup screen.
@@ -212,8 +192,8 @@ const LocalImperialElegy = () => {
 
   const botContext = React.useMemo(() => ({seats: botSeats, setSeatBot}), [botSeats, setSeatBot]);
 
-  // Which seats have the home-card chooser open.  The seat boards are built on
-  // demand, so this has to live above them for the dialog to survive a switch.
+  // Which seats have the home-card chooser open; the boards are built on demand, so
+  // this lives above them for the dialog to survive a switch.
   const [choiceOpen, setChoiceOpen] = React.useState<Partial<Record<Power, boolean>>>({});
   const markChoiceOpen = React.useCallback((power: Power, open: boolean) => {
     setChoiceOpen((prev) => (prev[power] === open ? prev : {...prev, [power]: open}));
@@ -223,9 +203,8 @@ const LocalImperialElegy = () => {
     () => new Set<Power>(snapshot === null ? [] : POWERS.filter((power) => snapshot.powers[power]?.eliminated === true)),
     [snapshot],
   );
-  // One match id for every seat of this shell: it is the same `Local()` master,
-  // and exposing it on each seat is what lets a test (or the reader) tell a
-  // re-dealt match from the running one without reading localStorage.
+  // One match id for every seat of this shell (the same `Local()` master), letting a
+  // test or the reader tell a re-dealt match from the running one without localStorage.
   const matchID = matchNonce === 0 ? MATCH_ID : `${MATCH_ID}_${matchNonce}`;
   const seats = React.useMemo(
     () => deriveSeatStatuses({
@@ -239,8 +218,8 @@ const LocalImperialElegy = () => {
     [snapshot, botSeats, eliminated, currentSeat, locale],
   );
 
-  // Memoized so `SeatUiContext` value stays referentially stable; it closes
-  // over live `t`, `botDifficulty`, `locale`, and the stable `setConfirmNewGame`.
+  // Memoized so `SeatUiContext` stays referentially stable; it closes over live `t`,
+  // `botDifficulty`, `locale` and the stable `setConfirmNewGame`.
   const shellMenu = React.useMemo(
     () => (
       <>
@@ -275,8 +254,7 @@ const LocalImperialElegy = () => {
       seats,
       shellMenu,
     }),
-    // `shellMenu` is rebuilt every render on purpose: it closes over the live
-    // difficulty and the new-game dialog's setter.
+    // `shellMenu` is rebuilt every render on purpose: it closes over live state.
     [currentSeat, switchSeat, onGameState, choiceOpen, markChoiceOpen, seats, shellMenu],
   );
 
@@ -291,8 +269,7 @@ const LocalImperialElegy = () => {
               className="ie-btn secondary"
               data-testid="ie-back-to-match"
               onClick={() => {
-                // Leaving the setup screen without pressing Start match keeps
-                // the running match untouched: nothing below was saved yet.
+                // Leaving without Start match keeps the running match: nothing below was saved yet.
                 setSetupBotSeats(botSeats);
                 setSetupScenario(scenario);
                 setSetupNoGw(noGw);
@@ -338,9 +315,8 @@ const LocalImperialElegy = () => {
               onChange={(event) => {
                 const next = event.target.value as ScenarioId;
                 setSetupScenario(next);
-                // Scenario 4's modifier is not printed for the tutorials; a
-                // stale tick would otherwise travel into a scenario that has no
-                // Great War to decide.
+                // Scenario 4's modifier is not printed for the tutorials; a stale tick
+                // would travel into a scenario with no Great War to decide.
                 if (!scenarioAllowsNoGw(next)) setSetupNoGw(false);
               }}
             >
@@ -367,8 +343,8 @@ const LocalImperialElegy = () => {
             className="ie-btn primary ie-local-start"
             data-testid="ie-start-match"
             onClick={() => {
-              // A fresh seat or scenario configuration is a fresh match: bump the
-              // nonce so the local master cannot resume the abandoned one.
+              // A fresh seat or scenario configuration is a fresh match: bump the nonce
+              // so the local master cannot resume the abandoned one.
               setScenario(setupScenario);
               setNoGw(setupNoGw);
               setBotSeats(setupBotSeats);
@@ -414,10 +390,9 @@ const LocalImperialElegy = () => {
             className="ie-btn primary"
             data-testid="ie-new-game-confirm"
             onClick={() => {
-              // Only the setup screen opens here; the running match is discarded
-              // when Start match deals the new one.  The setup screen offers a
-              // way back, so this is still reversible.  Its choices start from
-              // the running match's seats and scenario.
+              // Only the setup screen opens here; the running match is discarded when
+              // Start match deals the new one, and the screen offers a way back, so this
+              // stays reversible.  Its choices start from the running match.
               setConfirmNewGame(false);
               setSetupBotSeats(botSeats);
               setSetupScenario(scenario);
@@ -441,8 +416,8 @@ const LocalImperialElegy = () => {
                 data-testid={`ie-seat-${p}`}
               >
                 <SeatBoard
-                  // A seat-setup or scenario change deals a new match, so the old
-                  // one is never silently resumed with a different configuration.
+                  // A seat-setup or scenario change deals a new match, so the old one is
+                  // never resumed with a different configuration.
                   matchID={matchID}
                   playerID={String(index)}
                   debug={false}

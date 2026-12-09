@@ -107,9 +107,7 @@ const stageLand = (
   return battle;
 };
 
-// ---------------------------------------------------------------------------
-// A061 Ironclads: remove and draw another after Dreadnoughts
-// ---------------------------------------------------------------------------
+// --- A061 Ironclads: remove and draw another after Dreadnoughts -------------
 
 describe("A061 post-Dreadnoughts draw special", () => {
   test("is removed from the game and replaced when drawn after Dreadnoughts", () => {
@@ -138,9 +136,7 @@ describe("A061 post-Dreadnoughts draw special", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// A043 At Any Cost: elite corps + discard-pile play
-// ---------------------------------------------------------------------------
+// --- A043 At Any Cost: elite corps + discard-pile play ---------------------
 
 describe("A043 At Any Cost", () => {
   test("requires a German elite corps in the main attack force", () => {
@@ -228,17 +224,14 @@ describe("18.6 loss-step labelling", () => {
     applyLosses(G, ctx, "attacker");
 
     // The attacker's single army is removed automatically; the defender now
-    // chooses from two armies, so the report must no longer say "attacker
-    // losses" while the French player is picking a defender loss.
+    // chooses, so the report must no longer say "attacker losses".
     expect(G.pending?.kind).toBe("combatLosses");
     expect(G.pending?.context?.side).toBe("defender");
     expect(G.battle?.stage).toBe("lossesDefense");
   });
 });
 
-// ---------------------------------------------------------------------------
-// 18.6 losses on supporting armies
-// ---------------------------------------------------------------------------
+// --- 18.6 losses on supporting armies --------------------------------------
 
 describe("18.6 support-army losses", () => {
   test("the first loss is main-force only and later losses may hit a supporting army", () => {
@@ -253,8 +246,7 @@ describe("18.6 support-army losses", () => {
     clearSpace(G, "hanover");
     const support = placeUnit(G, "GE", "army", "hanover", 2);
     battle.supportAttack.push({space: "hanover", units: [support.id], fp: 2});
-    // Cancel the FP edge from the added support so the dice produce two
-    // attacker losses and no defender losses.
+    // Cancel the FP edge from the added support so the dice produce two attacker losses.
     battle.attackerDrm = -10;
     finishSupport(G, ctx);
     G.pending = null;
@@ -280,9 +272,7 @@ describe("18.6 support-army losses", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// GW-06 They Shall Not Pass: face-up reveal and naval no-retreat
-// ---------------------------------------------------------------------------
+// --- GW-06 They Shall Not Pass: face-up reveal and naval no-retreat ---------
 
 describe("GW-06 They Shall Not Pass", () => {
   test("can be marked face up as a Great War combat card", () => {
@@ -402,9 +392,7 @@ describe("GW-06 They Shall Not Pass", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 18.8 decisive-battle follow-up
-// ---------------------------------------------------------------------------
+// --- 18.8 decisive-battle follow-up ----------------------------------------
 
 describe("18.8 decisive-battle follow-up", () => {
   test("offers a free move and moves the advanced unit one more space", () => {
@@ -459,9 +447,7 @@ describe("18.8 decisive-battle follow-up", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// A063 Rapid Mobilization: free deploy + extra reserve army
-// ---------------------------------------------------------------------------
+// --- A063 Rapid Mobilization: free deploy + extra reserve army -------------
 
 describe("A063 Rapid Mobilization deploy clauses", () => {
   const addReserve = (G: ImperialElegyState): Unit => {
@@ -504,8 +490,7 @@ describe("A063 Rapid Mobilization deploy clauses", () => {
     G.powers.GE.industry = 4;
     G.powers.GE.flags.rapidMobilization = true;
     G.powers.GE.flags.rapidFreeDeployUsed = true;
-    // 33.1 Superior Staff Work would also make GE's first deploy free; this
-    // fixture is specifically about a *paid* later deploy.
+    // 33.1 Superior Staff Work would also make GE's first deploy free; this fixture is a paid later deploy.
     G.powers.GE.flags.superiorStaffWorkUsed = true;
     G.powers.GE.reserves = [];
     clearSpace(G, "berlin");

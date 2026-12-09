@@ -1,19 +1,13 @@
 /**
- * A105 Impulsive Ruler — the game's one mandatory response card (9.1.5).
+ * A105 Impulsive Ruler — the game's one mandatory response card (9.1.5): "It must
+ * be played as a response card when its conditions are met. Once its event is
+ * resolved, the player who played it does not get any CP to spend ... but instead
+ * draws another card."  The card adds the response-play WTT increase and the
+ * printed CP gate ("May be played for CP if you have 3 or fewer cards in your
+ * hand ... If played for CP the event does not trigger.").
  *
- * "It must be played as a response card when its conditions are met. Once its
- * event is resolved, the player who played it does not get any CP to spend (as
- * it would with a mandatory event) but instead draws another card."
- *
- * The card text adds the response-play WTT increase and the printed CP gate
- * ("May be played for CP if you have 3 or fewer cards in your hand (including
- * this). If played for CP the event does not trigger.").  Before this pass the
- * handler was a no-op that left the mandatory 2 CP in the wallet and drew
- * nothing, which is exactly the compensation 9.1.5 denies and grants.
- *
- * `card.type` is `mandatoryResponse`, so the hand plays it through `playCard`
- * (the mandatory-event path) rather than the `response` battle-window path;
- * A105's own printed CP gate is the only CP-mode restriction.
+ * `card.type` is `mandatoryResponse`, so the hand plays it through `playCard` (the
+ * mandatory-event path), not the `response` battle-window path.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";

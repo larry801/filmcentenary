@@ -52,7 +52,7 @@ const cardText = (html: string, className: string): string => {
   return match[1].replace(/<!-- -->/g, "");
 };
 
-/** Berlin and Vienna carry different units/forts, so the card cannot pass one off as the other. */
+/** Berlin and Vienna carry different units/forts, so the card cannot confuse them. */
 const twoSpaces = (): ImperialElegyState => {
   const spaces = createSpaceStates();
   spaces.berlin = {...spaces.berlin, units: ["ge-1"], fort: {power: "GE", level: 1}};
@@ -64,10 +64,8 @@ describe("the map panel", () => {
   test("starts expanded with the map and no board tabs", () => {
     const html = renderToStaticMarkup(<MapPanel {...props()} />);
     expect(html).toContain('data-testid="ie-map"');
-    // The panel no longer folds: it is the map column, and the turn panel owns
-    // the interactions.  The stage must still be present.
+    // The panel is the map column now; the stage must still be present.
     expect(html).toContain('class="ie-map-stage"');
-    // Phase 2 dropped the dead Great War JPG tab: one board, one panel.
     expect(html).not.toContain("大战地图");
     expect(html).not.toContain("ie-tabs");
   });
@@ -153,8 +151,7 @@ describe("the map panel", () => {
     expect(withEntry).toContain('aria-controls="ie-dock"');
     expect(withEntry).toContain("打开指令");
 
-    // A phone's bottom dock owns the entry; the layout passes no handler there
-    // and the card must not grow a second one.
+    // A phone's bottom dock owns the entry; the card must not grow a second one.
     const withoutEntry = renderToStaticMarkup(<MapPanel {...props(overrides)} />);
     expect(withoutEntry).not.toContain('data-testid="ie-open-orders"');
   });
@@ -174,8 +171,7 @@ describe("the map panel", () => {
   });
 
   test("opening the actions renders the popover inside the map stage, not the card", () => {
-    // `actionAt` is internal state, so this checks the host contract instead:
-    // `renderActions` receives the space it was asked for and the close hook.
+    // `actionAt` is internal state: this checks the host contract instead.
     const calls: string[] = [];
     const html = renderToStaticMarkup(
       <MapPanel
@@ -236,8 +232,7 @@ describe("the map panel", () => {
 test("the framing bar holds three controls and keeps the rest in the view menu", () => {
   const html = renderToStaticMarkup(<MapPanel {...props()} viewer="GE" />);
   expect(html).toContain('data-testid="ie-map-views"');
-  // The bar itself: view menu, find, full screen.  No projection is passed, so
-  // the full-screen chip is absent — the board is the one that offers it.
+  // View menu, find, full screen (absent: no projection — the board offers it).
   expect(html).toContain('data-testid="ie-map-menu"');
   expect(html).toContain('data-testid="ie-map-find"');
   expect(html).not.toContain('data-testid="ie-map-fullscreen"');
@@ -251,8 +246,6 @@ test("the view menu offers the whole map, the player's capital and every theatre
   expect(html).toContain('data-testid="ie-map-fit"');
   expect(html).toContain("全图");
   expect(html).toContain('data-testid="ie-map-capital"');
-  // The capital chip names the space it will frame, so the player knows where
-  // it goes before pressing it.
   expect(html).toContain('title="柏林"');
   expect(html).toContain('data-testid="ie-map-theatre"');
   // The interactive board links to the 1:1 printed sheet in a new tab.
@@ -286,8 +279,7 @@ test("the theatre list does not repeat the whole-map chip as an option", () => {
   const html = renderToStaticMarkup(<MapPanel {...props()} viewer="GE" />);
   const select = html.slice(html.indexOf('data-testid="ie-map-theatre"'));
   const options = select.slice(0, select.indexOf("</select>"));
-  // "全图" appears once, in the hidden value that keeps the chip and the select
-  // in sync — never as a second visible choice.
+  // "全图" appears once, as the hidden value syncing chip and select.
   expect(options.match(/>全图</g) ?? []).toHaveLength(1);
   expect(options).toContain('value="all" hidden');
 });
@@ -304,13 +296,11 @@ test("the sheet is the default presentation and offers the 3D table", () => {
   expect(html).toContain('data-testid="ie-map-view-sheet"');
   expect(html).toContain('data-testid="ie-map-view-table"');
   expect(html).toContain('data-testid="ie-map"');
-  // The material chips belong to the table, not to the sheet.
   expect(html).not.toContain('data-testid="ie-table-art-felt"');
 });
 
-// The map's stubbed `IEMap` in this suite drops its props, so the hover card
-// itself is covered by `StackPopover.test.tsx` and the e2e specs; here the
-// panel's contract is that the seat and the hint reach the map at all.
+// The stubbed `IEMap` drops its props, so the hover card is covered by
+// `StackPopover.test.tsx`; here only the seat and hint reaching the map matter.
 test("the map is given the seat and the board's hint, for the space tooltip", () => {
   const mapped = jest.requireMock("./map") as {IEMap: (props: any) => React.JSX.Element};
   const seen: any[] = [];
@@ -332,9 +322,8 @@ test("the 3D presentation swaps the map and offers the two materials", () => {
   const html = renderToStaticMarkup(
     <MapPanel {...props({view: "table", art: "felt"})} />,
   );
-  // The renderer arrives through a lazy chunk, so a static render shows the
-  // loading state rather than a canvas — which is exactly what a reader sees
-  // for the first frame.
+  // The renderer is a lazy chunk, so a static render shows the loading state —
+  // what a reader sees for the first frame.
   expect(html).toContain('data-testid="ie-table-3d-suspense"');
   expect(html).not.toContain('data-testid="ie-map"');
   expect(html).toContain('data-testid="ie-table-art-felt"');
@@ -348,8 +337,7 @@ test("the 3D renderer is only reachable through a lazy import", () => {
   const panel = fs.readFileSync(path.join(__dirname, "MapPanel.tsx"), "utf8");
   expect(panel).toContain('React.lazy(() => import("./table3d/TableMap"))');
   expect(panel).not.toContain('from "./table3d/TableMap"');
-  // three.js itself lives behind the table's own module, never behind the
-  // sheet that every player loads by default.
+  // three.js lives behind the table module, never the default sheet.
   const scene = fs.readFileSync(path.join(__dirname, "table3d", "scene.ts"), "utf8");
   expect(scene).toContain('from "three"');
 });

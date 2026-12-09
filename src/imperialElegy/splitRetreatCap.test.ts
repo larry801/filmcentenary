@@ -1,11 +1,8 @@
 /**
- * Rule 18.7 / 19.7 — "Units do not have to retreat to the same space."  The
- * printed choice is one destination per unit, so the live `combatRetreat`
- * decision must offer real force sizes completely.  The old generator stopped
- * after eight split assignments, which truncated a four-ship allied fleet; the
- * deterministic enumerator now covers every assignment up to
- * `SPLIT_RETREAT_OPTION_LIMIT` (512) and falls back to a deterministic
- * single-divergence cover only for pathological combinations.
+ * Rule 18.7 / 19.7 — "Units do not have to retreat to the same space", one
+ * destination per unit: the live `combatRetreat` decision must offer every real
+ * force size, so the deterministic enumerator covers assignments up to
+ * `SPLIT_RETREAT_OPTION_LIMIT` (512) and falls back to a single-divergence cover.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -61,9 +58,8 @@ const clearAllNaval = (G: ImperialElegyState): void => {
 const port = (id: string) => (id === "brittany" || id === "picardy" || id === "aquitaine" || id === "london" || id === "wales");
 
 /**
- * GE attacks two FR and two UK ships in the North Atlantic.  Only three French
- * and two British ports are friendly, and German squadrons block the adjacent
- * boxes, so each ship has 3 or 2 legal retreat spaces (36 assignments).
+ * GE attacks two FR and two UK ships; three French and two British ports are
+ * friendly, so each ship has 3 or 2 legal retreat spaces (36 assignments).
  */
 const splitFixture = (): {G: ImperialElegyState; ctx: Ctx; fr: string[]; uk: string[]} => {
   const G = setupImperialElegy(makeCtx());
@@ -76,9 +72,8 @@ const splitFixture = (): {G: ImperialElegyState; ctx: Ctx; fr: string[]; uk: str
   G.battle = null;
   G.cpRemaining = 6;
   G.war = warState("GE", "FR", ["UK"]);
-  // Co-belligerents on the war roster but not on a shared alliance track:
-  // `allied` reads the alliance boxes, so the UK ports are not friendly to FR
-  // and the two contingents have divergent legal retreat spaces.
+  // Co-belligerents without a shared alliance track: `allied` reads the alliance
+  // boxes, so UK ports are not friendly to FR and the legal spaces diverge.
   G.powers.GE.alliance = "taCommitted";
   G.powers.FR.alliance = "teCommitted";
   G.powers.UK.alliance = "neutral";
@@ -95,8 +90,7 @@ const splitFixture = (): {G: ImperialElegyState; ctx: Ctx; fr: string[]; uk: str
     state.influence = null;
     state.occupiedBy = null;
   }
-  // 4.9.4/18.7 (round-5 audit): a retreat destination must be controlled or
-  // occupied, so the fixture grants control outright.
+  // 4.9.4/18.7: a retreat destination must be controlled or occupied, so grant control.
   const influence = (space: string, power: Power): void => {
     G.spaces[space].control = power;
     G.spaces[space].influence = power;
@@ -172,7 +166,6 @@ describe("retreat split enumerator", () => {
     // Every single-unit divergence is still offered, deterministically.
     expect(ids).toContain("u1@b|u2@a|u3@a|u4@a|u5@a");
     expect(ids).toContain("u1@a|u2@a|u3@a|u4@a|u5@d");
-    // The same call is stable.
     expect(enumerateRetreatSplits(unitIds, options).map(canonical)).toEqual(ids);
   });
 

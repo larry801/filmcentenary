@@ -2,16 +2,12 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 
 /**
- * The strip's ☰ menu, read from the cascade.
- *
- * It follows the map's 视图 menu: a disclosure whose panel stays mounted with
- * `hidden`, closed by an outside press and by `Esc`.  Two rules are easy to get
- * wrong and invisible to the component suites:
- *
- * 1. `hidden` only works if no author `display` rule outranks the UA one —
- *    the map menu needed its own `[hidden] { display: none }` for exactly this.
- * 2. The menu's phone geometry lives in `90-phone.css` inside a max-width
- *    block; a rule that drifted out of that block would cover a desktop board.
+ * The strip's ☰ menu, read from the cascade.  It follows the map's 视图 menu:
+ * a disclosure whose panel stays mounted with `hidden`, closed by an outside
+ * press and by `Esc`.  Two things are easy to get wrong: `hidden` only works if
+ * no author `display` rule outranks the UA one (hence its own `[hidden] {
+ * display: none }`), and the phone geometry must stay inside `90-phone.css`'s
+ * max-width block or it would cover a desktop board.
  */
 
 const stylesDir = join(__dirname, "styles");
@@ -107,9 +103,9 @@ describe("the phone sheet", () => {
   test("it is full width, and its rows are fingertip height", () => {
     const sheet = phoneRules.find((rule) => rule.selector === ".ie-track-menu");
     expect(sheet).toBeDefined();
-    // Full width of the strip, not of the 36 px round-button wrap: the wrap is
-    // unpositioned on a phone, so the strip is the containing block and both
-    // edges can be set.  A panel sized from the button ran past the left edge.
+    // Full width of the strip, not of the 36 px round-button wrap: the
+    // unpositioned wrap leaves the strip as the containing block, so both edges
+    // can be set (a panel sized from the button ran past the left edge).
     expect(phoneRules.find((rule) => rule.selector === ".ie-track-menu-wrap")?.declarations)
       .toContainEqual({property: "position", value: "static"});
     expect(sheet!.declarations).toContainEqual({property: "left", value: "6px"});
@@ -124,8 +120,7 @@ describe("the phone sheet", () => {
 
 describe("nothing is hidden from a phone without a way back to it", () => {
   test("the strip menu prints no `.ie-btn`, so its old phone-hiding rule is gone", () => {
-    // The old rule `.ie-command-menu .ie-btn { display: none }` hid scores,
-    // charts, rules and new game at 390 px — present in the DOM, unreachable.
+    // The old rule hid scores, charts, rules and new game at 390 px.
     for (const css of [phone, base]) {
       expect(css).not.toContain(".ie-command-menu .ie-btn { display: none }");
     }

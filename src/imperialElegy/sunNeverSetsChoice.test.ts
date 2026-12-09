@@ -1,10 +1,8 @@
 /**
- * UK home card #3 "Sun Never Sets".
- *
- * The printed card is a choice between its naval half and its India half.  The
- * handler used to resolve both at once (and always place a London squadron), so
- * the UK could never choose.  These tests pin the two branches, the free ship
- * type choice and the two restricted 2 CP grants.
+ * UK home card #3 "Sun Never Sets": the printed choice between its naval half and
+ * its India half. The handler used to resolve both at once (always placing a
+ * London squadron), so the UK never got to choose; these tests pin the two
+ * branches, the free ship type and the two restricted 2 CP grants.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";

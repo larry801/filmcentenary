@@ -1,12 +1,8 @@
 /**
- * 13.7 Defender plays card.
- *
- * "At this point the defender may play a card to add CP to their war budget
- * [14.3].  Important: the defending player cannot play a mandatory event to add
- * to their war budget."
- *
- * The defender's 14.3 industry budget exists before this optional card, and the
- * card's printed CP is then added to it.
+ * 13.7 Defender plays card: "the defender may play a card to add CP to their war
+ * budget [14.3]", but "cannot play a mandatory event" to do so.  The defender's
+ * 14.3 industry budget exists before this optional card, and the card's printed
+ * CP is added to it.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -45,8 +41,7 @@ const card = (type: string, cp = 2) => {
 describe("13.7 defender war budget card", () => {
   test("a defender starts with its 14.3 industry budget before playing a card", () => {
     const G = begin();
-    // 14.3: card CP + industry.  The card is optional, so an unfunded defender
-    // still holds its industry (plus a national-characteristic bonus).
+    // 14.3: an unfunded defender still holds its industry (plus a characteristic bonus).
     expect(G.war!.budgets.FR).toBe(warBudgetFor(G, "FR", 0));
     expect(G.war!.budgets.FR).toBeGreaterThan(0);
   });

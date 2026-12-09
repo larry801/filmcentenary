@@ -2,15 +2,13 @@
  * The map space-action popover.
  *
  * Right-clicking a space (desktop) or long-pressing it (a finger) opens this
- * card: the space's legal rows, drawn from the same `spaceActions` the Orders
- * drawer uses, so the labels, costs and printed refusal reasons cannot drift
- * between the two entries.  Map-first is the point — the fast half of a turn no
- * longer needs the Orders drawer — while the drawer keeps its full list.
+ * card: the space's legal rows from the same `spaceActions` the Orders drawer
+ * uses, so labels, costs and printed refusal reasons cannot drift between the two
+ * entries.  Map-first is the point; the drawer keeps its full list.
  *
- * It is a non-modal dialog: Escape or an outside press closes it, focus enters
- * on the close button and returns to whatever opened it.  No state lives here
- * and nothing imports the theme or the game hook, so the node-environment static
- * tests can render it without mocks.
+ * It is a non-modal dialog: Escape or an outside press closes it, focus enters on
+ * the close button and returns to whatever opened it.  No state or theme/hook
+ * import lives here, so the node-environment static tests can render it unmocked.
  */
 import React from "react";
 import {SPACES} from "../constant/spaces";
@@ -37,9 +35,9 @@ export interface SpaceActionPopoverProps {
 }
 
 /**
- * How far the card may be pushed into the stage before it is clamped back.
- * The stage clips its children (`overflow: hidden`), so a card anchored near an
- * edge would otherwise lose its last rows unreachably.
+ * How far the card may be pushed into the stage before it is clamped back: the
+ * stage clips its children (`overflow: hidden`), so a card anchored near an edge
+ * would lose its last rows unreachably.
  */
 const EDGE = 8;
 const CARD_WIDTH = 300;
@@ -62,10 +60,9 @@ export const SpaceActionPopover = ({
     const node = closeRef.current;
     const restore = document.activeElement as HTMLElement | null;
     node?.focus({preventScroll: true});
-    // Escape belongs to the card while it is open.  The board's own key
-    // handler is registered earlier and runs on the bubble path, so this one
-    // listens in the capture phase and stops the event before the board can
-    // cancel targeting or drop the selection underneath the card.
+    // Escape belongs to the card while it is open.  The board's own handler is
+    // registered earlier on the bubble path, so this listens in the capture phase
+    // and stops the event before the board cancels targeting underneath.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" && event.key !== "Esc") return;
       event.preventDefault();
@@ -75,8 +72,8 @@ export const SpaceActionPopover = ({
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
-      // Focus returns to the control that opened the card, unless the player has
-      // already moved it somewhere else (a row may have opened a dialog).
+      // Focus returns to the opener unless the player has already moved it (a row
+      // may have opened a dialog).
       if (restore && restore.isConnected && document.activeElement === document.body) {
         restore.focus({preventScroll: true});
       }
@@ -90,10 +87,9 @@ export const SpaceActionPopover = ({
   const refused = React.useMemo(() => rows.filter((row) => !row.enabled), [rows]);
   const title = spaceName(space, locale);
 
-  // Position: the card hangs below-right of the pointer, flipped back inside
-  // the stage when it would clip, and always clamped to the visible box.
-  // (`window` is absent under the node renderer, which renders the card for its
-  // markup only; there the card docks instead.)
+  // The card hangs below-right of the pointer, flipped back inside the stage when
+  // it would clip, and clamped to the visible box.  (`window` is absent under the
+  // node renderer, which renders the markup only; there the card docks.)
   const style: React.CSSProperties | undefined = at === null || typeof window === "undefined" ? undefined : {
     left: Math.max(EDGE, Math.min(at.clientX + 12, window.innerWidth - CARD_WIDTH - EDGE)),
     top: Math.max(EDGE, Math.min(at.clientY + 12, window.innerHeight - CARD_HEIGHT - EDGE)),

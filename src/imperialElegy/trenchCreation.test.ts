@@ -90,9 +90,7 @@ const finishSupportWindows = (G: ImperialElegyState, ctx: Ctx): void => {
   while (G.pending?.kind === "combatSupport" && guard++ < 6) chooseSupport(G, ctx, "done");
 };
 
-// ---------------------------------------------------------------------------
-// 28.1 creation
-// ---------------------------------------------------------------------------
+// --- 28.1 creation ---------------------------------------------------------
 
 describe("28.1 trench creation", () => {
   test("no trenches on GW turn 0", () => {
@@ -110,8 +108,7 @@ describe("28.1 trench creation", () => {
     for (const def of keys) expect(G.spaces[def.id].trenchLine).toBe(true);
     const nonKey = Object.values(SPACES).find((def) => def.type === "territory" || def.type === "navalBase")!;
     expect(G.spaces[nonKey.id].trenchLine).toBeFalsy();
-    // 28.1 terrain is not a 28.1.1 battle marker: no marker exists until an
-    // actual trench battle writes one.
+    // 28.1 terrain is not a 28.1.1 battle marker: no marker until a trench battle writes one.
     expect(G.gw!.trenches.berlin).toBeUndefined();
     expect(G.gw!.trenches.paris).toBeUndefined();
     // The War tab lists 28.1.1 battle markers; terrain alone is not a battle.
@@ -129,9 +126,7 @@ describe("28.1 trench creation", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 28.1 attack requirements and extra loss
-// ---------------------------------------------------------------------------
+// --- 28.1 attack requirements and extra loss -------------------------------
 
 describe("28.1 trench attacks", () => {
   test("only a full-strength army may attack a trench space", () => {
@@ -165,9 +160,7 @@ describe("28.1 trench attacks", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 28.1.1 trench battle marker lifecycle
-// ---------------------------------------------------------------------------
+// --- 28.1.1 trench battle marker lifecycle ---------------------------------
 
 describe("28.1.1 trench battle marker", () => {
   test("a successful attack places an attacker-advantage marker, keeps the defender and advances", () => {
@@ -202,8 +195,7 @@ describe("28.1.1 trench battle marker", () => {
     const {G, ctx} = gw(1);
     clearLand(G, "berlin");
     clearLand(G, "saxony");
-    // 28.1.2: a marker space is only attacked from inside it, so the losing
-    // attacker starts in Saxony with the defender.
+    // 28.1.2: a marker space is only attacked from inside it, so both sides start in Saxony.
     placeUnit(G, "GE", "army", "saxony", 2);
     placeUnit(G, "FR", "army", "saxony", 2);
     G.spaces.saxony.trench = {status: "attacker", turn: 1};
@@ -214,8 +206,7 @@ describe("28.1.1 trench battle marker", () => {
     expect(G.battle).toBeNull();
     // The attack failed and was wiped out; the defender holds the space.
     expect(landUnitsIn(G, "saxony").filter((u) => u.owner === "FR").length).toBeGreaterThan(0);
-    // Only the defender remains in the space, so the marker is lifted (28.1.5)
-    // and the surviving side occupies it.
+    // Only the defender remains, so 28.1.5 lifts the marker; the survivor occupies.
     expect(G.spaces.saxony.trench).toBeFalsy();
     expect(G.spaces.saxony.occupiedBy).toBe("FR");
     expect(G.gw!.trenches.saxony).toBeUndefined();
@@ -237,9 +228,7 @@ describe("28.1.1 trench battle marker", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 28.1.3 support halving only inside a trench battle
-// ---------------------------------------------------------------------------
+// --- 28.1.3 support halving only inside a trench battle --------------------
 
 describe("28.1.3 trench battle support halving", () => {
   test("terrain alone does not halve adjacent support; a trench battle marker does", () => {
@@ -266,9 +255,7 @@ describe("28.1.3 trench battle support halving", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 27.5.2 draft exclusion
-// ---------------------------------------------------------------------------
+// --- 27.5.2 draft exclusion ------------------------------------------------
 
 describe("27.5.2 drafts and trench battle markers", () => {
   const draftFixture = () => {
@@ -298,9 +285,7 @@ describe("27.5.2 drafts and trench battle markers", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 5.5.3/5.6.2 wiring sanity for the GW impulse-start hook
-// ---------------------------------------------------------------------------
+// --- 5.5.3/5.6.2 wiring sanity for the GW impulse-start hook ---------------
 
 test("the GW impulse start runs the shared upkeep", () => {
   const {G, ctx} = gw(1);

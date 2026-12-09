@@ -1,16 +1,12 @@
 /**
  * 6.0 / 9.1: the diplomacy home-card choice is a dialog the seat opens itself.
- *
  * 9.1 puts the negotiation segment first — players show cards (11.0) and agree
  * on random draws (11.1) before anyone chooses a Home card.  The choice used to
- * be raised the instant diplomacy opened, covering the negotiation table and
- * making the talk impossible; it now waits behind the dock button and closes
- * without answering.
+ * pop up the instant diplomacy opened, covering the negotiation table; it now
+ * waits behind the dock button and closes without answering.
  *
  * Jest runs in a Node environment (no jsdom), so this suite renders the board
- * with a stateful `useState` shim and walks the returned element tree, exactly
- * like `gwControls.test.tsx`.  Clicking through real handlers is the only way
- * to observe a dialog that only opens on a click.
+ * with a stateful `useState` shim and walks the returned element tree.
  */
 const mockStateStore: unknown[] = [];
 const mockHookIndex = {value: 0};
@@ -120,9 +116,7 @@ const walk = (node: unknown, visit: (element: React.ReactElement<any>) => void):
   if (!React.isValidElement(node)) return;
   const el = node as React.ReactElement<any>;
   visit(el);
-  // A function component is expanded through its output only: walking its
-  // `children` too would report a dialog's body even when the dialog renders
-  // nothing (a closed modal returns null).
+  // Function components expand through their output only; don't walk `children`.
   if (typeof el.type === "function") {
     try { walk((el.type as (p: any) => unknown)(el.props), visit); } catch {}
     return;
@@ -158,7 +152,6 @@ describe("the diplomacy home-card choice", () => {
     expect(byTestId(tree, "ie-open-home-card")).toBeUndefined();
     expect(byTestId(tree, "ie-finish-negotiation")).toBeTruthy();
     expect(byTestId(tree, "ie-dock-summary")?.props.children).toContain("谈判进行中");
-    // The negotiation table is reachable while the step is running.
     expect(byTestId(tree, "ie-deals")).toBeTruthy();
     expect(byTestId(tree, "ie-deals-negotiation-step")).toBeTruthy();
   });
@@ -178,7 +171,6 @@ describe("the diplomacy home-card choice", () => {
     expect(byTestId(tree, "ie-finish-negotiation")).toBeUndefined();
     expect(byTestId(tree, "ie-dock-summary")?.props.children).toContain("谈判进行中");
     expect(byTestId(tree, "ie-deals-negotiation-waiting")).toBeTruthy();
-    // The panel names who the table is still waiting for.
     expect(byTestId(tree, "ie-deals-still-negotiating")).toBeTruthy();
   });
 
@@ -190,8 +182,7 @@ describe("the diplomacy home-card choice", () => {
     expect(byTestId(opened, "ie-home-card-choice")).toBeTruthy();
     expect(byTestId(opened, "ie-choice-close")).toBeTruthy();
 
-    // Closing only hides the dialog: the engine still owes the choice, so the
-    // dock keeps offering it.
+    // Closing only hides the dialog: the engine still owes the choice.
     click(opened, "ie-choice-close");
     const closed = render(G, "GE", {});
     expect(byTestId(closed, "ie-choice-modal")).toBeUndefined();

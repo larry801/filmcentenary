@@ -1,12 +1,10 @@
 /**
- * Rule 3.4.1(2) — "Units moving between Black Sea and the Eastern
- * Mediterranean Sea Box must pass through the Dardanelles (they must also,
- * therefore, receive permission from the controlling player to do so)."
- *
- * The rule has no allied exception.  The engine used to auto-grant passage when
- * the controller was an ally, which silently skipped the controlling player's
- * decision.  These tests pin the live prompt for an allied controller, the
- * grant/refusal outcomes and the turn scoping of a grant.
+ * Rule 3.4.1(2) — "Units moving between Black Sea and the Eastern Mediterranean
+ * Sea Box must pass through the Dardanelles (they must also therefore receive
+ * permission from the controlling player)". The rule has no allied exception;
+ * the engine used to auto-grant passage for an ally, silently skipping the
+ * controller's decision. These tests pin the live prompt for an allied
+ * controller, the grant/refusal outcomes and the turn scoping of a grant.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -72,8 +70,8 @@ const gwState = (overrides: Partial<GreatWarState> = {}): GreatWarState => ({
 });
 
 /**
- * RU is active and allied to FR, which controls the Dardanelles.  One RU
- * squadron waits in the Black Sea.
+ * RU is active and allied to FR, which controls the Dardanelles; one RU squadron
+ * waits in the Black Sea.
  */
 const alliedFixture = (): {G: ImperialElegyState; ship: string} => {
   const G = setupImperialElegy(makeCtx());

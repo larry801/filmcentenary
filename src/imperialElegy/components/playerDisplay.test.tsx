@@ -1,19 +1,14 @@
 /**
- * The printed player displays.
- *
- * `public/imperial-elegy/displays/` carries the six board images the tracks and
- * printed values are transcribed from, but until now nothing opened them: the
- * mat's "Printed display" pointed at the influence-track chart, which is a
- * different chart (the MPIT alliance matrix).  These tests pin the wiring: the
- * anchor the mat emits, the entry it resolves to, and the published file each
- * power's entry names.
+ * The printed player displays.  `public/imperial-elegy/displays/` carries the
+ * six board images, but nothing opened them (the mat's "Printed display" pointed
+ * at the influence-track chart).  These tests pin the anchor the mat emits, the
+ * entry it resolves to, and the published file each power's entry names.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {Ctx} from "boardgame.io";
 
-// The node test environment cannot parse the stylesheet the drawer's panel tree
-// imports (see `referenceTables.test.tsx`); the wiring under test is not CSS.
+// The node env cannot parse the stylesheet the drawer imports (see `referenceTables.test.tsx`).
 jest.mock("./imperial-elegy.css", () => ({}));
 
 import {PLAYER_DISPLAY_EXT, chartSrc, displayAnchor, displayAnchorPower, playerDisplayChart} from "./ChartLightbox";
@@ -39,8 +34,7 @@ test("the anchor names a power, and nothing else", () => {
 });
 
 test("each display resolves to the published board file the asset check names", () => {
-  // The extension differs per power: the module publishes the UK board as a
-  // PNG and the other five as JPGs (see `manifest.json`).
+  // The extension differs per power: UK is PNG, the other five JPGs (see `manifest.json`).
   expect(PLAYER_DISPLAY_EXT).toEqual({GE: "jpg", UK: "png", FR: "jpg", AU: "jpg", RU: "jpg", OT: "jpg"});
   for (const power of POWERS) {
     const entry = playerDisplayChart(power, "zh_CN");
@@ -56,9 +50,8 @@ test("the display entry is titled in the UI's language", () => {
 });
 
 test("a display anchor resolves to the same entry on every call", () => {
-  // The drawer opens its lightbox from an effect keyed on `resolved.chart`.
-  // `resolveAnchor` used to mint a new entry on every render, so closing the
-  // chart with Esc or ✕ re-opened it on the very next render.
+  // The drawer opens its lightbox from an effect keyed on `resolved.chart`; a fresh
+  // entry per render re-opened the chart after Esc or ✕.
   const first = resolveAnchor("display:OT", "zh_CN").chart;
   expect(resolveAnchor("display:OT", "zh_CN").chart).toBe(first);
   expect(playerDisplayChart("OT", "zh_CN")).toBe(first);
@@ -81,10 +74,8 @@ test("chart anchors keep resolving to the nine published charts", () => {
 });
 
 test("the button, the anchor and the drawer agree on the same board", () => {
-  // The three halves of the wiring: the label the mat prints, the anchor it
-  // emits (`displayAnchor`), and the entry the drawer resolves that anchor to.
-  // A change to any one of them alone would open the wrong image, so they are
-  // asserted together rather than one at a time.
+  // The three halves of the wiring (printed label, `displayAnchor`, resolved entry)
+  // are asserted together: a change to any one alone would open the wrong image.
   for (const power of POWERS) {
     const anchor = displayAnchor(power);
     expect(displayAnchorPower(anchor)).toBe(power);
@@ -95,9 +86,8 @@ test("the button, the anchor and the drawer agree on the same board", () => {
 });
 
 test("the mat reads its display anchor from the one place that owns it", () => {
-  // The component calls `displayAnchor(viewer)`; rendering it proves the import
-  // is live and the module graph has no cycle, which is the failure mode a
-  // hand-written template string would hide.
+  // Calls `displayAnchor(viewer)`; rendering proves the import is live and the module
+  // graph has no cycle, which a hand-written template string would hide.
   const G = setupImperialElegy(testCtx);
   const html = renderToStaticMarkup(
     <PlayerMat G={G} viewer="RU" me={G.powers.RU} active="RU" locale="en" t={ieT()}/>,

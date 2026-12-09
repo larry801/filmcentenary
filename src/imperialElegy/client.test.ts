@@ -7,11 +7,9 @@ import {POWERS} from "./types";
 const stateIdOf = (c: {getState: () => any}) => Number(c.getState()?._stateID ?? -1);
 
 /**
- * Wait until the shared `Local` master has applied a move.
- *
- * All six clients sit on one embedded master, so `_stateID` is the observable
- * "the move landed" signal.  The fixed `setTimeout` this replaced both raced it
- * on a loaded runner and paid the delay on every move.
+ * Wait until the shared `Local` master has applied a move: `_stateID` is the
+ * observable "the move landed" signal (the fixed `setTimeout` this replaced
+ * raced it on a loaded runner and paid the delay on every move).
  */
 const settled = async (client: {getState: () => any}, before: number) => {
   for (let tick = 0; tick < 500; tick += 1) {
@@ -37,8 +35,8 @@ test("prep, diplomacy and the first action-phase card", async () => {
     await settled(clients[0], before);
   }
   expect(clients[0].getState()!.G.phase).toBe("diplomacy");
-  // 9.1: each seat first ends its negotiation segment; the home-card step
-  // opens only after the whole table has done so.
+  // 9.1: each seat first ends its negotiation segment; the home-card step opens
+  // only after the whole table has.
   for (const c of clients) {
     const before = stateIdOf(clients[0]);
     c.moves.finishNegotiation();
@@ -52,12 +50,11 @@ test("prep, diplomacy and the first action-phase card", async () => {
     await settled(clients[0], before);
   }
   // 33.4: the AU player answers Metternich's Legacy before the action phase
-  // opens, so closing diplomacy leaves that decision pending in diplomacy.
+  // opens, so closing diplomacy leaves that decision pending.
   expect(clients[0].getState()!.G.phase).toBe("diplomacy");
   expect(clients[0].getState()!.G.pending?.kind).toBe("metternich");
   const auClient = clients[POWERS.indexOf("AU")];
-  // Only the deciding seat receives the option list (privacy.ts#hideDecision);
-  // the other five views deliberately see an empty one.
+  // Only the deciding seat receives the option list (privacy.ts#hideDecision).
   for (let pick = 0; pick < 3; pick += 1) {
     const pending = auClient.getState()!.G.pending;
     if (pending?.kind !== "metternich") break;
@@ -69,8 +66,6 @@ test("prep, diplomacy and the first action-phase card", async () => {
   const G = clients[0].getState()!.G;
   expect(G.powers.GE.hand.length).toBeGreaterThan(0);
   expect(G.activePower).toBe("GE");
-  // Every seat is mounted; the active power is still Germany, and no legal
-  // impulse has been started yet.
   expect(clients[0].getState()!.G.activePower).toBe("GE");
   expect(clients[0].getState()!.G.cpRemaining).toBe(0);
 });

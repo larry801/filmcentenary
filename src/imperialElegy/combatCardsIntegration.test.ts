@@ -18,9 +18,7 @@ import {
 import {placeUnit, removeUnit} from "./engine/effects";
 import {landUnitsIn, navalUnitsIn} from "./engine/rules";
 
-// ---------------------------------------------------------------------------
 // Fixtures
-// ---------------------------------------------------------------------------
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -123,7 +121,7 @@ const landBattle = (overrides: Partial<BattleState> = {}): BattleState => ({
 
 /**
  * Replace the Berlin/Saxony stacks with equal, known armies so the CRT result
- * is deterministic, then open the land battle and neutralize the printed DRMs.
+ * is deterministic, then open the battle and neutralize the printed DRMs.
  */
 const stageLandBattle = (
   G: ImperialElegyState,
@@ -160,9 +158,7 @@ const cardOptionIds = (G: ImperialElegyState): string[] =>
 const playedCards = (G: ImperialElegyState): string[] =>
   G.log.filter((entry) => entry.key === "combatCardPlayed").map((entry) => String(entry.args?.card));
 
-// ---------------------------------------------------------------------------
 // Action cards
-// ---------------------------------------------------------------------------
 
 describe("action combat cards", () => {
   test("offers an action card by title and applies its printed DRM once", () => {
@@ -277,9 +273,7 @@ describe("action combat cards", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Great War cards
-// ---------------------------------------------------------------------------
 
 describe("Great War combat cards", () => {
   test("offers GW-03 from the GW card slot and applies its +2 and trench cancel", () => {
@@ -337,8 +331,7 @@ describe("Great War combat cards", () => {
     const {battle, attackUnits, defenceUnits} = stageLandBattle(G, ctx, 3);
     finishSupport(G, ctx);
 
-    // GW-06 is printed "after dice", so the pre-dice window skips it and the
-    // roll opens the response window instead.
+    // GW-06 is printed "after dice", so the roll opens the response window instead.
     expect(battle.winner).toBe("attacker");
     expect(battle.attackerRoll).toBe(4);
     expect(battle.defenderRoll).toBe(3);
@@ -366,9 +359,7 @@ describe("Great War combat cards", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Naval mines
-// ---------------------------------------------------------------------------
 
 describe("naval mine deferral", () => {
   const openMinedPortBattle = (
@@ -392,9 +383,8 @@ describe("naval mine deferral", () => {
   };
 
   test("A061 noMines cancels the deferred mine roll before ships are lost", () => {
-    // Keep the defender's card window open so the applied battle stays live
-    // for the DRM/mine assertions; the 19.5 port DRMs and the deferred mine
-    // resolution would otherwise finish the battle immediately.
+    // Keep the defender's card window open so the applied battle stays live for
+    // the DRM/mine assertions; the 19.5 port DRMs and deferred mines would end it.
     const {G, ctx, battle} = openMinedPortBattle(["IE-A061"], ["IE-A061"]);
 
     expect(battle.notes).toContain("minefield");
@@ -431,9 +421,7 @@ describe("naval mine deferral", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Minor defenders
-// ---------------------------------------------------------------------------
 
 describe("minor defenders", () => {
   test("does not open the defender support/card window for the attacker", () => {

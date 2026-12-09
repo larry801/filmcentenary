@@ -1,17 +1,9 @@
 /**
- * The two kinds of Ottoman standing army, in one place.
- *
- * 33.6 Ottoman Manpower: "OT has two different types of armies: Turkish and
- * Arab.  Turkish armies must be built in keys that do not contain a minority
- * nationality, while Arab armies can only be built in keys with Arab
- * nationality (this includes Egypt).  OT tracks Arab and Turkish manpower
- * separately."
- *
- * The printed counter chart gives the Ottomans four Turkish standing armies
- * and two Arab standing armies (plus one Turkish and two Arab reserve
- * counters).  The engine stores the distinction as `flags.arab`; this module
- * names it once so the recruit gate, the counter pool and the display layers
- * cannot disagree about which army a counter is.
+ * The two kinds of Ottoman standing army.  33.6 Ottoman Manpower: Turkish armies
+ * are built only in keys without a minority nationality, Arab armies only in
+ * Arab keys (including Egypt), and the manpower tracks are separate.  The engine
+ * stores the distinction as `flags.arab`; this module names it so the recruit
+ * gate, counter pool and display layers agree.
  */
 import type {Unit} from "../types";
 

@@ -1,10 +1,8 @@
 /**
- * The flashpoint and power-projection hint lines.
- *
- * These are the strings the board prints in the map footer, the space panel,
- * the player mat, the six-power dashboard and the dock.  They must agree with
- * the award at every step, so each case is read back against the engine's own
- * `flashpointController` / `computePowerProjection`.
+ * The flashpoint and power-projection hint lines: the strings the board prints
+ * in the map footer, space panel, player mat, dashboard and dock. Each case is
+ * read back against the engine's `flashpointController` / `computePowerProjection`
+ * so the text cannot drift from the award.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "../types";
@@ -119,8 +117,7 @@ describe("the dock's flashpoint opportunity", () => {
 
   test("the one-key minimum row (Balkans) never fires from zero", () => {
     const G = fresh();
-    // Clear every Balkan space so the max is 0; a one-key row would otherwise
-    // read as "one short" of its own minimum.
+    // Clear every Balkan space: a one-key row must not read as "one short" of zero.
     for (const space of Object.values(SPACES).filter((def) => def.flashpoints?.includes("balkans"))) {
       G.spaces[space.id].control = null;
     }

@@ -1,11 +1,6 @@
 /**
- * H-GE-2 German General Staff.
- *
- * "Gain 1 stability. Take any response or combat card from the discard pile; it
- * cannot be played this impulse. OR gain 1 stability and two elite corps."
- *
- * The handler always took the first eligible discard card and never offered the
- * two-elite-corps option.
+ * H-GE-2 German General Staff: +1 stability and any response/combat card from
+ * the discard (unplayable this impulse), OR +1 stability and two elite corps.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";

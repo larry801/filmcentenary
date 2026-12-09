@@ -1,39 +1,16 @@
 /**
- * D02/D03 — the player's view, checked against the state it was built from.
+ * D02/D03 — the player's view, checked against the state it was built from, every
+ * 10th step of all six census modes on one seed.
  *
- * Two properties every client depends on, checked on real games:
+ * - **D02 (no leak).** A view must not carry a card id from another seat's hand,
+ *   goals, goal deck or GW card, or a deck/discard id; the log is `privacy.test.ts`'s.
+ * - **D03 (view playability).** The card predicates and gates must answer the same
+ *   as on the authoritative state.
  *
- *  - **D02 (no leak).** A seat's view and the spectator view must not contain a
- *    card id from any other seat's hand, goals or goal deck, a GW card held by
- *    another seat, a deck/discard/delayed-band id or a GW-discard id.  The log
- *    is excluded: the log has its own masking rules and its own tests
- *    (`privacy.test.ts`).
- *  - **D03 (view playability).** The gates the board asks — the two card
- *    predicates, the response window, the GW card gate and the phase action
- *    gate — must return the same answer on the owner's own view as on the
- *    authoritative state, after `ensureStateDefaults` fills a save's optional
- *    fields.  If they disagree the board disables or offers an action the
- *    server will refuse.
- *
- * Public by rule, so deliberately *not* treated as leaks: `homeCards` (10.4's
- * permanent two-card pool; the choice is announced by `homeCardChosen`, see
- * 11.2), `selectedHomeCard`, `revealedGoals` (33.1 faceup), `industryCard`
- * (12.13 "played faceup, placed next to the player display"), `cpChain`
- * (12.14 faceup), `gw.impulse.cardId` (27.1/27.2 faceup play) and the
- * `crisisIncitingCard` stamp (23.1: the inciting event is read out, and A67's
- * "cannot be played in response to Impulsive Ruler" must be judgeable by every
- * holder).  An id the spectator's redacted log still names is not a leak
- * either: `privacy.ts` masks every card argument not played in the open, so a
- * state that repeats such an id is repeating something already public.
- * `delayedCards` holds future draw material (10.1: each card names the decade
- * it enters), so its ids are treated like the deck's; every path leaves the
- * container empty today, and the check covers the first one that fills it.
- *
- * Lives under `tools/` because it needs real seeded games: the census's own
- * states are the only place GW cards, open decisions and war records all occur
- * together.  Both checks sample every 10th step of all six census modes
- * (campaign, `war`, `greatWar`, `navy`, `amphibious`, `chaos`) on one fixed
- * seed; the suite fails if any mode contributes no state.
+ * Public by rule: `homeCards`/`selectedHomeCard` (10.4, 11.2), `revealedGoals`
+ * (33.1), `industryCard` (12.13), `cpChain` (12.14), `gw.impulse.cardId`
+ * (27.1/27.2), the `crisisIncitingCard` stamp (23.1) and any id the redacted
+ * spectator log still names; `delayedCards` (10.1) is hidden like the deck.
  */
 import type {ImperialElegyState, Power} from "../../src/imperialElegy/types";
 import {POWERS} from "../../src/imperialElegy/types";
@@ -70,12 +47,7 @@ const gateRows = (G: ImperialElegyState, power: Power): string[] => {
   return rows;
 };
 
-/**
- * The census's own six modes, so the two checks see war records, fleets,
- * amphibious landings and randomized decisions — not only the campaign and the
- * Great War.  `chaos` keeps the harness's own default rng (a fixed sequence),
- * so a failure is reproducible.
- */
+/** The census's six modes; `chaos` keeps the fixed rng, so a failure is reproducible. */
 const modes: {name: string; options: Omit<SimOptions, "seed">}[] = [
   {name: "campaign", options: {}},
   {name: "war", options: {war: true}},
@@ -93,10 +65,9 @@ interface Sampled {
 }
 
 /**
- * One pass over every mode samples both properties from the same redactions:
- * D02 compares the view against the hidden ids, D03 feeds the same view to the
- * gates.  Two separate passes would double the most expensive part (a full
- * redaction of six seats per sampled step).
+ * One pass samples both properties from the same redactions (D02 compares the view
+ * against the hidden ids, D03 feeds it to the gates); redacting six seats per step
+ * is the expensive part.
  */
 const collect = (): Sampled => {
   const leaks: string[] = [];
@@ -118,10 +89,7 @@ const collect = (): Sampled => {
           for (const id of master.powers[power].cpChain ?? []) publicIds.add(id);
         }
         for (const id of master.revealedGoals ?? []) publicIds.add(id as string);
-        // The final result carries the full score breakdown once, including
-        // each power's goals and banked outbreak goals (privacy.ts's own
-        // comment on `outbreakGoalScores`).  A sampled navy game can now end
-        // before the step cap, so the D02 set has to name those ids too.
+        // The final result carries the score breakdown, so the D02 set names those ids.
         if (master.result) {
           for (const power of POWERS) {
             const breakdown = master.result.breakdown?.[power];
@@ -129,36 +97,23 @@ const collect = (): Sampled => {
             for (const line of breakdown?.bankedGoals ?? []) publicIds.add(line.goal);
           }
         }
-        // 27.1/27.2: the card funding the open GW impulse was played faceup
-        // and the log announced it, so `gw.impulse.cardId` is public by design
-        // (see `GwImpulseState.cardId`).  It can name a card that has since
-        // gone to the GW discard, which is why the two are related.
+        // 27.1/27.2: the card funding the open GW impulse was played faceup.
         const impulseCard = master.gw?.impulse?.cardId;
         if (impulseCard) publicIds.add(impulseCard);
-        // 23.1/23.3: the inciting event's text is read out before the crisis
-        // roll, and A67's exception ("cannot be played in response to
-        // Impulsive Ruler") has to be judgeable by every holder, so the shared
-        // stamp stays readable on all views — the same reason `privacy.ts`
-        // treats the `incitingCard` log arg as public.  The card itself can
-        // have gone back to the deck by the time the stamp is read.
+        // 23.1: the inciting event is read out, and A67's exception must be
+        // judgeable by every holder, so the stamp stays readable.
         const incitingCard = master.flags?.crisisIncitingCard;
         if (typeof incitingCard === "string" && incitingCard) publicIds.add(incitingCard);
-        // Each seat's view is redacted once per sampled step and shared by both
-        // checks; redaction is the expensive half of this suite.
+        // Redact each seat once per sampled step; the checks share the views.
         const views = new Map<string | null, ReturnType<typeof redactForView>>();
         for (const seat of SEATS) {
           views.set(seat, redactForView(master, seat, {playerID: seat}));
         }
-        // Every card the game has played faceup is public from then on, and the
-        // state keeps naming it — a battle report's DRM breakdown cites the
-        // combat card it was fought with, even after that card has gone back to
-        // the deck.  The spectator's log is the authority on which ids those
-        // are: `privacy.ts` masks every card arg that was not played in the
-        // open, so an id the spectator's log still names is public by rule.
-        // (The log's own masking is `privacy.test.ts`'s job; this test does not
-        // re-prove it, only refuses to flag ids the log already publishes.)
+        // A card played faceup is public from then on, and the state keeps naming
+        // it. The spectator's log is the authority: `privacy.ts` masks every card
+        // arg not played in the open, so an id it names is public by rule.
         const spectatorLog = JSON.stringify(views.get(null)!.log ?? []);
-        // The ids no view may carry, per seat.
+
         const hiddenByViewer = new Map<Power | null, Set<string>>();
         for (const seat of SEATS) {
           const viewer = powerOfSeat(seat);
@@ -175,10 +130,7 @@ const collect = (): Sampled => {
           }
           for (const id of master.deck ?? []) hidden.add(id);
           for (const id of master.gw?.discard ?? []) hidden.add(id);
-          // 10.1: a delayed band becomes draw material on its printed decade,
-          // so its ids are hidden like the deck's — every path leaves the
-          // container empty today, and this keeps the first path that fills it
-          // from leaking silently.
+          // 10.1: a delayed band becomes draw material, so its ids are hidden.
           for (const cards of Object.values(master.delayedCards ?? {})) {
             for (const id of cards ?? []) hidden.add(id);
           }
@@ -197,20 +149,17 @@ const collect = (): Sampled => {
               break;
             }
           }
-          // The check must be sensitive: a seat always sees its own hand.  Only
-          // ids that are not public by rule can prove the view kept them.
+          // The check must be sensitive: a seat always sees its own hand.
           if (viewer !== null) {
             const own = (master.powers[viewer].hand ?? []).filter((id) => !publicIds.has(id));
             if (own.length > 0 && !own.some((id) => stateOnly.includes(`"${id}"`))) {
               leaks.push(`${mode.name} step ${step} seat ${String(seat)}: own hand is missing from the view`);
             }
           }
-          // D03 — the owner's own view answers the gates as the master does.
-          // The gates may read the log (naval interception, Rapid Mobilization),
-          // so the whole view is used here; only D02 strips it.
+          // D03 — the owner's view answers the gates as the master does (the gates
+          // may read the log, so the whole view is used; only D02 strips it).
           if (viewer === null) continue;
-          // A save's optional fields filled in.  It writes to its argument, but
-          // the view is rebuilt per seat and the master is never passed here.
+          // Fill a save's optional fields; it writes to its argument (a fresh view).
           const enriched = ensureStateDefaults(view as ImperialElegyState);
           const expected = gateRows(master, viewer);
           const actual = gateRows(enriched, viewer);

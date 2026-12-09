@@ -1,8 +1,7 @@
 /**
- * The battle result dialog must show the part the table asked for: both
- * sides' damage, side by side, inside the same popup that announces the
- * winner.  It is a dismissible report, so it has a close control and does not
- * trap the reader like a required decision.
+ * The battle result dialog: both sides' damage side by side in the popup that
+ * announces the winner.  It is a dismissible report, so it has a close control
+ * and traps no one like a required decision.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -121,7 +120,6 @@ describe("the battle result dialog", () => {
     const html = render({drmSources: undefined});
     expect(html).toContain('data-testid="ie-battle-result-drms"');
     expect(html).toContain("没有记录修正来源");
-    // The totals row is untouched.
     expect(html).toContain("DRM");
   });
 

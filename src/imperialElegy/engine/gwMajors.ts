@@ -1,18 +1,10 @@
 /**
- * Rule 30.2 / 32.1 / 32.2 / 29.1.1: stability and surrender of the two
- * non-player major powers (the US and a unified Italy) during the Great War.
- *
- *  - Both start at 3 stability and surrender when it reaches 0.
- *  - US: −1 whenever a US army is eliminated, a US-led force suffers a
- *    decisive defeat, or enemy naval units are in the North Atlantic box at
- *    the winter step.
- *  - Italy: −1 whenever an enemy power occupies an Italian home key or an
- *    Italian-led force suffers a decisive defeat; +1 when a friendly power
- *    retakes an Italian home key.  Italy also surrenders if Rome is taken.
- *  - Surrender is immediate and removes all of that major's units from play.
- *
- * This module only reads and writes `G`; it deliberately does not import the
- * unit helpers in `effects.ts` (which call back into it from `removeUnit`).
+ * 30.2 / 32.1 / 32.2 / 29.1.1: US/Italy GW stability and surrender.  Both start at 3
+ * and surrender at 0; the US loses 1 per eliminated US army, US-led decisive
+ * defeat, or enemy ships in the North Atlantic at winter; Italy loses 1 per
+ * occupied home key or Italian-led defeat, gains 1 on a retake, and also
+ * surrenders if Rome falls.  Surrender removes all their units.  Only reads and
+ * writes `G` (no `effects.ts` import).
  */
 import {Ctx} from "boardgame.io";
 import {ImperialElegyState, Power, SpaceId, Unit} from "../types";
@@ -37,11 +29,7 @@ export const GW_MAJOR_MAX_STABILITY = 3;
 /** 29.1.1 / 32.1: the naval box whose enemy occupation costs the US stability. */
 export const US_BLOCKADE_BOX: SpaceId = "north-atlantic";
 
-/**
- * 30.2: "Italy also surrenders if Rome is taken."  Rome is the star-shaped
- * capital of the Papal States (3.2.2); once Italy unifies it is the Kingdom of
- * Italy's capital as well.
- */
+/** 30.2: "Italy also surrenders if Rome is taken" — Rome is the Papal States' capital (3.2.2) and Italy's once unified. */
 export const ITALIAN_CAPITAL: SpaceId = "rome";
 
 const US_ARMY_KINDS: ReadonlySet<Unit["kind"]> = new Set(["usArmy", "army"]);
@@ -49,10 +37,7 @@ const US_ARMY_KINDS: ReadonlySet<Unit["kind"]> = new Set(["usArmy", "army"]);
 const isKeyType = (type: string | undefined): boolean =>
   type === "key" || type === "capital" || type === "subcapital";
 
-/**
- * 32.2: Italy's home keys — the Italian-flashpoint keys that are not a player
- * power's home (Lombardy stays an AU home key), plus Rome when it exists.
- */
+/** 32.2: Italy's home keys — Italian-flashpoint keys not owned by a player (Lombardy stays AU), plus Rome. */
 export const italianHomeKeys = (): SpaceId[] =>
   Object.values(SPACES)
     .filter(
@@ -74,11 +59,7 @@ const setStability = (G: ImperialElegyState, major: GwMajor, value: number): voi
 export const hasSurrendered = (G: ImperialElegyState, major: GwMajor): boolean =>
   major === "US" ? G.gw?.usSurrendered === true : G.gw?.italySurrendered === true;
 
-/**
- * 25.3 / GW #2: a unified Italy that stayed out of the war can still be
- * brought in.  Shared with `majorEntryCandidates`, which decides the card's
- * real options, so the turn-0 play gate and the resolver cannot drift.
- */
+/** 25.3 / GW #2: a unified Italy that stayed out can still be brought in; shared with `majorEntryCandidates` so the play gate and resolver agree. */
 export const italyEntryAvailable = (G: ImperialElegyState): boolean =>
   G.persistent.italyUnified === true &&
   !G.gw?.italyIn &&
@@ -86,17 +67,7 @@ export const italyEntryAvailable = (G: ImperialElegyState): boolean =>
   !hasSurrendered(G, "IT") &&
   (G.gw?.italyStability ?? 0) > 0;
 
-/**
- * GW #2 Major Power Entry is printed "cannot be played on GW turn 0".  Its one
- * exception is 25.3's Outbreak Step offer: a unified Italy that stayed out of
- * the war can still be drawn in, and the card exists once in the deck so its
- * first play spends the offer.
- *
- * This is `majorEntryOptions(...).includes("IT")`, the move's own re-check.
- * `gwCardProblem` (the tray's two buttons and the bot) reads it too, so the UI
- * can never offer a turn-0 play the reducer refuses — the previous copy of this
- * rule lived in `gwImpulse` and only had to fall one quiet condition behind.
- */
+/** GW #2 is printed "cannot be played on GW turn 0"; 25.3's Outbreak Step offer is its one exception, and the card exists once so its first play spends it.  `gwCardProblem` reads this too, so the tray cannot offer a refused play. */
 export const gw02EventOpen = (G: ImperialElegyState, power: Power): boolean => {
   if (G.gw?.active !== true) return false;
   if (!G.gw.te.includes(power) && !G.gw.ta.includes(power)) return false;
@@ -134,11 +105,7 @@ const friendOfMajor = (G: ImperialElegyState, major: GwMajor, owner: unknown): b
   return false;
 };
 
-/**
- * Change the US/Italian GW stability by `delta`, clamped to 0..3.  Reaching 0
- * surrenders the major immediately (30.2).  Returns the delta actually applied.
- * Inert when the major is not fighting.
- */
+/** 30.2: change US/Italian stability, clamped to 0..3; reaching 0 surrenders at once.  Returns the delta applied; inert when not fighting. */
 export const changeGwMajorStability = (
   G: ImperialElegyState,
   major: GwMajor,
@@ -157,11 +124,7 @@ export const changeGwMajorStability = (
   return after - before;
 };
 
-/**
- * 30.2: the major surrenders.  All its units leave play, it stops taking
- * impulses (its CP budget is emptied and it no longer counts as entered), and
- * it can never re-enter.  The side flag is kept for the log/history.
- */
+/** 30.2: the major surrenders — units leave play, its budget empties, it never re-enters; the side is kept for history. */
 export const surrenderGwMajor = (
   G: ImperialElegyState,
   major: GwMajor,
@@ -180,40 +143,25 @@ export const surrenderGwMajor = (
     G.gw.italyIn = false;
     G.gw.italyBudget = 0;
   }
-  // 30.1: the same unit-removal helper `eliminatePower` uses for player powers.
+  // 30.1: the same unit-removal and marker bookkeeping `eliminatePower` uses for
+  // player powers — Italy's Alliance Track chit and the major's initiative slot become the alliance's bonus impulse.
   const removed = removeAllUnitsOf(G, major);
-  // 30.1: the same marker bookkeeping too — Italy's Alliance Track chit and the
-  // major's initiative slot become the alliance's bonus impulse, and the
-  // one-alliance-marker/compaction rule applies exactly as for a player
-  // elimination.
   removeGwSurrenderMarkers(G, major, side, ctx);
   // 15.6: "when a player ally (or Italy) is knocked out, displace any allied
-  // units in their territory" — the same 5.7 displacement a player elimination
-  // runs, with the side captured before the chit is cleared.
+  // units in their territory" — the same 5.7 displacement a player elimination runs, with the side captured before the chit is cleared.
   displaceAlliedUnitsInTerritory(G, major, side);
-  // 30.1/15.6: the same permanent-minor / orphan-commander sweep a player
-  // elimination runs.  A surrendered US/Italy cannot leave a permanently
-  // eliminated minor's counters on the map merely because the elimination did
-  // not pass through `eliminatePower`.
+  // 30.1/15.6: the same permanent-minor / orphan-commander sweep a player elimination runs, so no eliminated minor's counters are left on the map.
   sweepOrphanedMinorUnits(G, {leaving: major});
   log(G, undefined, "gwMajorSurrender", {major, side, reason, removed});
 };
 
-/**
- * 32.1: called by `removeUnit` before a unit is deleted.  An eliminated US
- * army costs the US 1 stability.  Surrender clean-up deletes units directly,
- * so it never reaches here.
- */
+/** 32.1: called by `removeUnit` before deletion — an eliminated US army costs 1 stability (surrender clean-up deletes directly). */
 export const noteGwUnitEliminated = (G: ImperialElegyState, unit: Unit): void => {
   if (unit.owner !== "US" || !US_ARMY_KINDS.has(unit.kind)) return;
   changeGwMajorStability(G, "US", -1, "usArmyEliminated", undefined, {space: unit.space ?? null});
 };
 
-/**
- * Who led a battle force, from the owners of its main units: a major leads
- * when its units are the majority of the main force; otherwise the player
- * power leads.
- */
+/** Who led a force: a major leads when its units are the majority of the main force. */
 export const forceLeaderFromOwners = (owners: readonly string[]): GwMajor | null => {
   const counts = {US: 0, IT: 0, other: 0};
   for (const owner of owners) {
@@ -231,10 +179,7 @@ export const forceLeader = (G: ImperialElegyState, unitIds: readonly string[]): 
     unitIds.map((id) => G.units[id]?.owner).filter((owner): owner is string => typeof owner === "string"),
   );
 
-/**
- * 32.1 / 32.2: a decisive defeat of a US- or Italian-led force.  The 30.0
- * footnote's size threshold (at least two units) is checked by the caller.
- */
+/** 32.1 / 32.2: a decisive defeat of a US/Italian-led force; the caller checks 30.0's two-unit threshold. */
 export const applyGwMajorDecisiveDefeat = (
   G: ImperialElegyState,
   major: GwMajor,
@@ -243,8 +188,7 @@ export const applyGwMajorDecisiveDefeat = (
 ): number => changeGwMajorStability(G, major, -1, "decisiveDefeat", ctx, {space});
 
 const enemyOccupies = (G: ImperialElegyState, major: GwMajor, spaceId: SpaceId): boolean =>
-  // 15.3 occupation (marker or land unit) through the shared helper so the
-  // major's Rome path and the 30.1 player path agree on what "occupied" means.
+  // 15.3 occupation (marker or land unit) through the shared helper so the major's Rome path and the 30.1 player path agree on what "occupied" means.
   occupyingOwners(G, spaceId).some((owner) => enemyOfMajor(G, major, owner));
 
 const friendRetook = (G: ImperialElegyState, spaceId: SpaceId): boolean => {
@@ -261,14 +205,7 @@ const friendRetook = (G: ImperialElegyState, spaceId: SpaceId): boolean => {
 export const enemyOccupiedItalianKeys = (G: ImperialElegyState): SpaceId[] =>
   italianHomeKeys().filter((id) => enemyOccupies(G, "IT", id));
 
-/**
- * Reconcile Italy's home keys after a capture (32.2 / 30.2):
- *  - each newly enemy-occupied home key costs 1 stability;
- *  - each previously lost key now held by a friendly power gives +1;
- *  - an enemy in Rome makes Italy surrender at once.
- * Lost keys are tracked in `G.gw.italyLostKeys` so a key costs stability once
- * per loss.  Safe to call after any GW move; inert while Italy is not fighting.
- */
+/** 32.2 / 30.2: reconcile Italy's home keys — a newly lost key costs 1, a retaken one gives 1, an enemy in Rome surrenders; `italyLostKeys` charges each loss once. */
 export const syncItalianHomeKeys = (G: ImperialElegyState, ctx?: Ctx): void => {
   if (!G.gw || !gwMajorFighting(G, "IT")) return;
   const lost = new Set(G.gw.italyLostKeys ?? []);
@@ -315,11 +252,7 @@ export const isGwMajor = (owner: unknown): owner is GwMajor => owner === "US" ||
 // 32.1 US armies in North America
 // ---------------------------------------------------------------------------
 
-/**
- * 32.1: "If Mexico and/or Canada are now enemies of the US, the US (or US
- * allies) must first occupy both Mexico and Canada (or one of them if only one
- * is enemy controlled) before US armies can leave the North America submap."
- */
+/** 32.1: "If Mexico and/or Canada are now enemies of the US, the US (or US allies) must first occupy both ... before US armies can leave the North America submap." */
 export interface NorthAmericaExitCheck {
   /** True when no enemy-held space still has to be occupied. */
   allowed: boolean;
@@ -353,8 +286,7 @@ const usEnemyHolds = (G: ImperialElegyState, space: SpaceId): boolean => {
     if (owner === null || owner === undefined) return false;
     if (usSideOwner(G, owner)) return false;
     if (isPower(owner)) {
-      // A player power is an enemy only when it is a belligerent on the other
-      // side; a neutral power is not at war with the US (32.3).
+      // A player power is an enemy only when it is a belligerent on the other side; a neutral power is not at war with the US (32.3).
       return G.gw?.te.includes(owner) === true || G.gw?.ta.includes(owner) === true;
     }
     if (owner === "IT") {
@@ -385,11 +317,7 @@ const usSideOccupies = (G: ImperialElegyState, space: SpaceId): boolean => {
   });
 };
 
-/**
- * 32.1 gate for the US's GW maneuver: the enemy-held gate spaces (Mexico
- * and/or Canada) the US or its allies still have to occupy.  Evaluated live so
- * a gate space that changes hands stops blocking immediately.
- */
+/** 32.1: the enemy-held gate spaces (Mexico/Canada) the US still has to occupy, evaluated live. */
 export const usCanLeaveNorthAmerica = (G: ImperialElegyState): NorthAmericaExitCheck => {
   if (!G.gw?.active || G.gw.usIn !== true || gwMajorSide(G, "US") === null) {
     return {allowed: true, required: [], unoccupied: []};
@@ -399,27 +327,17 @@ export const usCanLeaveNorthAmerica = (G: ImperialElegyState): NorthAmericaExitC
   return {allowed: unoccupied.length === 0, required: [...required], unoccupied};
 };
 
-/**
- * 32.1 for a single unit: only a US army that starts inside the North America
- * submap and would end outside it is restricted.  Fleets, US units already on
- * the main map, and movements inside North America (including into Canada and
- * Mexico) are never blocked.
- */
 /** 32.1: the space the US entry force occupies — only the US may hold units there. */
 export const US_SOUTH_SPACE: SpaceId = "the-south";
 
-/**
- * 32.1: "Only the US can have units in the South space, thus the US can never
- * be invaded."  Returns the printed refusal for a non-US unit entering the
- * South, or null.  Scoped to an active Great War: the ACW's printed supporting
- * squadrons (12.5.3's UK/FR fleet clause) reach the South before the GW starts.
- */
+/** 32.1: "Only the US can have units in the South space"; returns the refusal for a non-US unit.  Scoped to an active GW (the ACW's supporting squadrons, 12.5.3, reach it earlier). */
 export const usSouthEntryRefusal = (G: ImperialElegyState, owner: string, to: SpaceId): string | null => {
   if (to !== US_SOUTH_SPACE || !G.gw?.active) return null;
   if (owner === "US") return null;
   return "Only the US can have units in the South space";
 };
 
+/** 32.1: only a US army leaving North America is restricted; fleets and moves inside North America are not. */
 export const usArmyMayLeaveNorthAmerica = (G: ImperialElegyState, unit: Unit, to: SpaceId): boolean => {
   if (unit.owner !== "US" || !isArmyKind(unit.kind)) return true;
   if (!unit.space) return true;

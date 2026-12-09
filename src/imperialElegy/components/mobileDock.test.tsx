@@ -1,16 +1,9 @@
 /**
- * The phone's one-sheet dock: Orders / Hand / Mat / Log behind a single tab
- * bar, collapsed to a bar or open at half/full height.
- *
- * Like `mobileDecision.test.tsx`, this is a static-markup contract: every
- * show/hide and height is CSS driven by `data-open` / `data-expanded` /
- * `data-tab` / `data-decision`, so the suite asserts the attributes and the
- * DOM presence of the parts that stay mounted, never a computed style.  Node
- * environment, no jsdom, `renderToStaticMarkup` only.
- *
- * SSR cannot click.  The tab strip is a real tablist, so this suite also pins
- * its roving `tabindex` (one tab stop, the selected tab) and the ARIA wiring;
- * the click behaviour itself is covered by the phone Playwright spec.
+ * The phone's one-sheet dock (Orders / Hand / Mat / Log): a static-markup
+ * contract, so show/hide and height are asserted as `data-open` /
+ * `data-expanded` / `data-tab` / `data-decision` attributes, never styles.
+ * It also pins the tablist's roving `tabindex` and ARIA wiring; clicks are
+ * covered by the phone Playwright spec.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -73,7 +66,6 @@ test("a closed dock keeps the body mounted, marks itself closed and selects one 
   expect(html).toContain('data-tab="orders"');
   expect(html).toContain('data-decision="false"');
 
-  // One selected tab and it is Orders; every other tab is explicitly not.
   expect(count(html, 'aria-selected="true"')).toBe(1);
   expect(openTag(html, "ie-mobile-tab-orders")).toContain('aria-selected="true"');
   expect(openTag(html, "ie-mobile-tab-hand")).toContain('aria-selected="false"');
@@ -89,7 +81,6 @@ test("a closed dock keeps the body mounted, marks itself closed and selects one 
   expect(html).toContain('data-testid="ie-orders-body-marker"');
   expect(html).toContain("the orders body");
 
-  // The bar is present with its toggle, and no decision line is owed.
   expect(html).toContain('class="ie-mobile-bar"');
   expect(openTag(html, "ie-mobile-toggle")).toContain('aria-expanded="false"');
   expect(html).not.toContain("ie-mobile-decision-peek");
@@ -129,8 +120,7 @@ test("a decision label names the deciding seat when another player owes it", () 
   expect(open).toContain("ie-mobile-decision-live");
   expect(open).toContain("法国决策中");
 
-  // Without a label the generic line is unchanged, so a battle or the final
-  // score (no seat to name) keeps its old wording.
+  // Without a label the generic line stands, for a battle or the final score.
   expect(markup({decision: true, locale: "zh_CN"})).toContain("有决策待处理");
 });
 
@@ -140,9 +130,7 @@ test("an open dock drops the peek line while still reporting the decision", () =
   expect(html).toContain('data-open="true"');
   expect(html).toContain('data-decision="true"');
   expect(html).not.toContain("ie-mobile-decision-peek");
-  // The open sheet still announces the decision through a visually hidden
-  // live region, so an arriving decision is not silent just because the sheet
-  // is already open.
+  // The open sheet still announces a decision through a hidden live region.
   expect(html).toContain("ie-mobile-decision-live");
   expect(html).toContain("有决策待处理");
   expect(openTag(html, "ie-mobile-toggle")).toContain('aria-expanded="true"');
@@ -162,7 +150,6 @@ test("the tabs prop decides which sections exist and which one is selected", () 
     ],
   });
 
-  // Exactly the four provided tabs, each a real tab button with a panel link.
   expect(count(html, 'role="tab"')).toBe(4);
   for (const key of ["orders", "hand", "mat", "log"]) {
     const tab = openTag(html, `ie-mobile-tab-${key}`);
@@ -176,8 +163,6 @@ test("the tabs prop decides which sections exist and which one is selected", () 
   expect(count(html, 'aria-selected="true"')).toBe(1);
   expect(html).toContain("手牌");
 
-  // A section that is not provided has no button and no body (no War tab
-  // unless the caller asks for it).
   expect(html).not.toContain('data-testid="ie-mobile-tab-war"');
 
   const withWar = markup({tabs: [...tabs(), {key: "war", label: "War", badge: "⚔"}]});

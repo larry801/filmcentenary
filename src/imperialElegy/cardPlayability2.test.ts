@@ -1,13 +1,9 @@
 /**
- * Remaining printed playability gates (round 3, agent 4):
- *  - the "Playable by …" power lists (A34/A36/A37/A75/A78/A79/A88/A110) and
- *    the "(Germany only after unification)" qualifier;
- *  - A70 Papal Influence's FR/AU clause and its "remove from the game if played
- *    for CP and Italy is unified" clause;
- *  - A54 Failed Reforms' "cannot be played after The Young Turks" window.
- *
- * The same `engine/playability.ts` predicate backs the live move and the board
- * event button, so the button tests assert the exact printed reason.
+ * Remaining printed playability gates: the "Playable by …" power lists
+ * (A34/A36/A37/A75/A78/A79/A88/A110) with Germany's unification qualifier;
+ * A70 Papal Influence's FR/AU clause and its remove-from-game CP clause;
+ * A54's "cannot be played after The Young Turks" window. The shared
+ * `engine/playability.ts` predicate backs both the move and the board button.
  */
 jest.mock("./components/theme", () => {
   const React = require("react");
@@ -74,9 +70,7 @@ const playEvent = (G: ImperialElegyState, cardId: string, power: Power, dice: nu
   return playCard(G, makeCtx(dice, seat(power)), cardId, "event");
 };
 
-// ---------------------------------------------------------------------------
-// Power lists
-// ---------------------------------------------------------------------------
+// --- Power lists -----------------------------------------------------------
 describe("printed power lists", () => {
   test("A34/A36 allow UK, FR, RU and a unified GE", () => {
     for (const card of ["IE-A034", "IE-A036"]) {
@@ -154,9 +148,7 @@ describe("printed power lists", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// A70 Papal Influence
-// ---------------------------------------------------------------------------
+// --- A70 Papal Influence ---------------------------------------------------
 describe("A70 Papal Influence", () => {
   test("the event is printed for France and Austria only", () => {
     expect(eventPlayability(fresh(), "FR", "IE-A070")).toEqual({ok: true});
@@ -202,9 +194,7 @@ describe("A70 Papal Influence", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// A54 Failed Reforms / A106 The Young Turks
-// ---------------------------------------------------------------------------
+// --- A54 Failed Reforms / A106 The Young Turks -----------------------------
 describe("A54 Failed Reforms", () => {
   test("the response is legal at the start of the Ottoman impulse", () => {
     const G = fresh();
@@ -248,9 +238,7 @@ describe("A54 Failed Reforms", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Board event button
-// ---------------------------------------------------------------------------
+// --- Board event button ----------------------------------------------------
 describe("board event button follows the printed gate", () => {
   const buttonTag = (markup: string, testId: string): string =>
     markup.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>[\\s\\S]*?</button>`))?.[0] ?? "";

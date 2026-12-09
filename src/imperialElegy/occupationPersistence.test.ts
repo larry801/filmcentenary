@@ -1,13 +1,8 @@
 /**
- * 15.3 "Occupied vs Controlled" — persistence of the occupation marker.
- *
- * "An occupied space does not need to contain a land unit to remain occupied."
- * The marker therefore stays after the occupying land units leave; it only ends
- * when another player solely occupies the space (the new marker replaces it) or
- * when the space becomes control-backed for that sole occupant (the redundant
- * marker is cleared).  Naval units never occupy and never end an occupation.
- *
- * These tests pin the pure helper and the live Great War march path.
+ * 15.3 "Occupied vs Controlled": an occupied space need not contain a land unit,
+ * so the marker survives the units leaving; it ends only when another player
+ * solely occupies the space, or when control makes it redundant. Naval units
+ * neither occupy nor end an occupation. Covers the helper and the live GW march.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -99,9 +94,7 @@ const gwFixture = (): ImperialElegyState => {
   return G;
 };
 
-// ---------------------------------------------------------------------------
-// The pure 15.3 helper
-// ---------------------------------------------------------------------------
+// --- The pure 15.3 helper --------------------------------------------------
 
 describe("15.3 occupation persistence", () => {
   test("an empty occupied space keeps its marker indefinitely", () => {
@@ -179,9 +172,7 @@ describe("15.3 occupation persistence", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Live GW march
-// ---------------------------------------------------------------------------
+// --- Live GW march ---------------------------------------------------------
 
 describe("15.3 live GW march persistence", () => {
   test("a free march into former territory keeps its marker after marching onward", () => {
@@ -192,8 +183,7 @@ describe("15.3 live GW march persistence", () => {
     G.spaces["alsace-lorraine"].control = "FR";
     G.spaces.westphalia.control = "GE";
     G.spaces.hanover.control = "FR";
-    // 30.1: GE is eliminated, so its formal control remains as former territory
-    // that FR may march into (and occupy under 15.3) without a battle.
+    // 30.1: GE is eliminated, so its formal control is former territory FR may enter without a battle.
     G.powers.GE.eliminated = true;
     G.gw!.belligerents = ["FR"];
     G.gw!.ta = [];
@@ -230,8 +220,7 @@ describe("15.3 live GW march persistence", () => {
     resetSpace(G, "berlin");
     G.spaces.saxony.control = "GE";
     G.spaces.berlin.control = "GE";
-    // The FR occupation left behind by an earlier advance (the pure tests cover
-    // how a battle/march writes it; this test drives the clearing live).
+    // The FR occupation left by an earlier advance; this test drives the clearing live.
     G.spaces.saxony.occupiedBy = "FR";
     const army = placeUnit(G, "GE", "army", "berlin", 2).id;
     G.activePower = "GE";

@@ -69,8 +69,8 @@ const navalWar = (): ImperialElegyState => {
     G.powers[power].hand = [];
     G.powers[power].gwCard = null;
   }
-  // Hold the battle at the pre-dice card window so each test can supply its
-  // own dice; without an available card `beginNavalBattle` auto-resolves.
+  // Hold the battle at the pre-dice card window so each test supplies its own
+  // dice; without an available card `beginNavalBattle` auto-resolves.
   G.powers.UK.hand = ["IE-A061"];
   clearAllNaval(G);
   return G;
@@ -88,12 +88,10 @@ describe("19.6 dreadnought-majority losses", () => {
     if (!battle) throw new Error("naval battle did not start");
     G.pending = null;
     // FP: 3 dreadnoughts (9) + squadron (2) vs 4 dread-halved squadrons (4).
-    // Cancel the firepower differential so the dice decide the CRT result.
     battle.attackerDrm = -7;
     battle.defenderDrm = 0;
     resolveBattleRoll(G, makeCtx([1, 4]));
 
-    // Differential -3: the attacker takes two losses, so more than half is 2.
     expect(battle.attackerLosses).toBe(2);
     expect(battle.dreadnoughtRequired).toEqual({attacker: 2, defender: 0});
     expect(G.pending?.kind).toBe("combatLosses");
@@ -102,7 +100,6 @@ describe("19.6 dreadnought-majority losses", () => {
     expect(first.sort()).toEqual([dread1, dread2, dread3].sort());
     expect(first).not.toContain(squadron);
 
-    // One dreadnought step taken; the second loss still must be a dreadnought.
     expect(resolvePending(G, makeCtx([], seat("UK")), dread1)).toBeUndefined();
     const second = G.pending!.options.map((option) => option.id);
     expect(second).toContain(dread1);
@@ -110,7 +107,6 @@ describe("19.6 dreadnought-majority losses", () => {
     expect(second).not.toContain(squadron);
     expect(resolvePending(G, makeCtx([], seat("UK")), dread1)).toBeUndefined();
 
-    // The quota is met; the defender's single loss is now chosen normally.
     expect(G.pending?.kind).toBe("combatLosses");
     expect(G.pending?.power).toBe("FR");
     expect(resolvePending(G, makeCtx([], seat("FR")), G.pending!.options[0].id)).toBeUndefined();
@@ -142,7 +138,6 @@ describe("19.6 dreadnought-majority losses", () => {
     expect(resolvePending(G, makeCtx([], seat("UK")), "continue")).toBeUndefined();
     expect(battle.mines).toBe(3);
     expect(battle.attackerLosses).toBe(3);
-    // More than half of three is two: both dreadnought steps, then the squadron.
     expect(battle.dreadnoughtRequired?.attacker).toBe(2);
     expect(battle.dreadnoughtLosses?.attacker).toBe(2);
     expect(G.units[dread]).toBeUndefined();
@@ -154,27 +149,21 @@ describe("19.6 dreadnought-majority losses", () => {
     const defenderDread1 = placeUnit(G, "FR", "dreadnought", "brittany", 2).id;
     const defenderDread2 = placeUnit(G, "FR", "dreadnought", "brittany", 2).id;
     const frSquadron = placeUnit(G, "FR", "squadron", "brittany", 2).id;
-    // 5.2.1 halves both sides' squadrons while dreadnoughts face each other,
-    // so the attacker brings a dreadnought of its own (three squadrons plus
-    // the dread fills the port's four-ship attack limit) to keep the force
-    // points even and FR's two dreadnoughts in the majority.
+    // 5.2.1 halves both sides' squadrons while dreadnoughts face each other, so
+    // the attacker brings its own dreadnought (three squadrons plus the dread
+    // fill the port's four-ship attack limit), keeping FR's two dreadnoughts in
+    // the majority.
     for (let i = 0; i < 3; i += 1) placeUnit(G, "UK", "squadron", "north-atlantic", 2);
     placeUnit(G, "UK", "dreadnought", "north-atlantic", 2);
     G.spaces.brittany.control = "FR";
     const battle = beginNavalBattle(G, makeCtx(), "UK", "north-atlantic", "brittany");
     if (!battle) throw new Error("naval battle did not start");
     G.pending = null;
-    // 4 squadrons halved to 4 FP plus the dreadnought's 3, against 6 + a
-    // halved squadron: an even FP battle won decisively on the dice.
     battle.attackerDrm = 0;
     battle.defenderDrm = 0;
-    // 19.3 step 1: one mine die (1, a miss) comes before the battle dice (6, 1).
     resolveBattleRoll(G, makeCtx([1, 6, 1]));
     expect(battle.winner).toBe("attacker");
     expect(battle.defenderLosses).toBe(4);
-    // More than half of four is three; the deterministic 18.6 order keeps
-    // taking dreadnought steps (the reduced one is the smallest unit), so all
-    // four losses land on dreadnoughts and the squadron is untouched.
     expect(battle.dreadnoughtRequired?.defender).toBe(3);
     expect(battle.dreadnoughtLosses?.defender).toBe(4);
     expect(G.units[defenderDread1]).toBeUndefined();
@@ -249,7 +238,6 @@ describe("30.0 a dreadnought lost in a GW battle", () => {
     const battle = beginNavalBattle(G, makeCtx(), "UK", "london", "north-atlantic");
     if (!battle) throw new Error("naval battle did not start");
     G.pending = null;
-    // Force a decisive defender win: the lone dreadnought must take the losses.
     battle.attackerDrm = -20;
     battle.defenderDrm = 0;
     resolveBattleRoll(G, makeCtx([1, 6]));

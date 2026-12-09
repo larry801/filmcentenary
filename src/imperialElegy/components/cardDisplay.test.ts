@@ -1,10 +1,8 @@
 /**
- * The letter marks on card names.
- *
- * A mandatory event prints 【M】, a combat card prints 【C】, and everything
- * else (including National Goals, which have no card type) keeps its bare
- * title.  The mark is part of the *display* name, never of the underlying
- * `title` / `titleZh` data, so the engine and the logs keep using ids.
+ * The letter marks on card names: 【M】 for a mandatory event, 【C】 for a combat
+ * card, bare title for everything else (National Goals included). The mark is
+ * part of the *display* name only, never of `title` / `titleZh`, so the engine
+ * and the logs keep using ids.
  */
 import {ALL_CARDS, CARD_BY_ID} from "../engine/deck";
 import {GOALS} from "../constant/goals";
@@ -81,8 +79,7 @@ describe("pinHomeCards", () => {
   });
 
   test("keeps an unknown id where it is instead of guessing", () => {
-    // A card the deck does not know cannot be proven to be a home card, so it
-    // stays in the group it was dealt into.
+    // An id the deck does not know cannot be proven to be a home card, so it stays put.
     expect(pinHomeCards(["IE-NOPE", home[0]])).toEqual([home[0], "IE-NOPE"]);
   });
 });

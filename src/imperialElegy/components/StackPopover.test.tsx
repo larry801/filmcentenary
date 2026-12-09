@@ -1,10 +1,6 @@
 /**
- * The space card ("地块tooltip").
- *
- * Reported as "地块tooltip 内容太少 只显示有几个单位": the card now answers the
- * questions a player asks of a space before clicking it.  These render-only
- * tests pin what it prints — and that the legacy stack list still works for the
- * `+N` marker — in both languages.
+ * The space card ("地块tooltip") answers what a player asks before clicking; the
+ * legacy stack list still serves the `+N` marker. Both languages.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -21,8 +17,7 @@ const state = (over: {
   const units = over.units ?? [];
   spaces.berlin.units = over.berlin ?? units.map((unit) => unit.id);
   spaces.berlin = {...spaces.berlin, ...(over.berlinState ?? {})};
-  // `hasLoc` walks the map and the war ledger, so the card's supply line needs
-  // both: a peacetime position has no war at all.
+  // `hasLoc` reads map and war ledger: a peacetime position has no war.
   return {
     spaces,
     units: Object.fromEntries(units.map((unit) => [unit.id, unit])),

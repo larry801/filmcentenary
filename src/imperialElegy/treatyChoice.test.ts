@@ -42,9 +42,7 @@ const richWar = (G: ReturnType<typeof fresh>) => {
 
 const optionIds = (entries: readonly TreatyOptionEntry[]): string[] => entries.map((entry) => entry.option);
 
-// ---------------------------------------------------------------------------
-// Display helpers (war panel and pending options)
-// ---------------------------------------------------------------------------
+// --- Display helpers (war panel and pending options) ------------------------
 
 test("treaty display helpers localize stored keys and beneficiaries", () => {
   // `war.treaties` stores the bare option key.
@@ -56,9 +54,7 @@ test("treaty display helpers localize stored keys and beneficiaries", () => {
   expect(beneficiaryLabel("GE", "en")).toBe("Germany");
 });
 
-// ---------------------------------------------------------------------------
-// Legal option filtering
-// ---------------------------------------------------------------------------
+// --- Legal option filtering ------------------------------------------------
 
 test("treatyOptionsFor keeps only legal options and labels the winner", () => {
   const G = fresh();
@@ -67,9 +63,8 @@ test("treatyOptionsFor keeps only legal options and labels the winner", () => {
   expect(victory.kind).toBe("normal");
   expect(victory.winner).toBe("GE");
 
-  // Bare setup: cession and reparations (GE occupies Bohemia, an AU home).
-  // Realignment has no allied minor yet, no AU colony is available and
-  // righteous defense is defender-only.
+  // Bare setup: cession and reparations (GE occupies Bohemia, an AU home); no
+  // realignment, colonial or righteous-defense target exists yet.
   const base = treatyOptionsFor(G, war, victory);
   expect(optionIds(base)).toEqual(["territorialCession", "warReparations"]);
   expect(base[0].label).toBe("Territorial Cession");
@@ -82,7 +77,6 @@ test("treatyOptionsFor keeps only legal options and labels the winner", () => {
     beneficiary: "GE",
   });
 
-  // Add a legal target for realignment, reparations and a colonial cession.
   G.spaces.vienna.occupiedBy = "GE";
   G.spaces.bavaria.ally = "AU";
   G.spaces.canada.control = "AU";
@@ -125,9 +119,7 @@ test("treatyOptionsFor returns nothing for a white peace", () => {
   expect(treatyOptionsFor(G, war, victory)).toEqual([]);
 });
 
-// ---------------------------------------------------------------------------
-// Pending decision shape
-// ---------------------------------------------------------------------------
+// --- Pending decision shape ------------------------------------------------
 
 test("buildTreatyPending produces an openable treatyOption decision", () => {
   const G = fresh();
@@ -167,9 +159,7 @@ test("buildTreatyPending produces an openable treatyOption decision", () => {
   expect(pending.promptArgs).toMatchObject({winner: "GE", winnerLabel: "Germany", remaining: 1});
 });
 
-// ---------------------------------------------------------------------------
-// Applying the choice
-// ---------------------------------------------------------------------------
+// --- Applying the choice ---------------------------------------------------
 
 test("applyTreatyChoice applies the chosen treaty", () => {
   const G = fresh();
@@ -205,9 +195,7 @@ test("applyTreatyChoice applies war reparations to the winner", () => {
   expect(war.treaties).toContain("warReparations");
 });
 
-// ---------------------------------------------------------------------------
-// Invalid choices are no-ops
-// ---------------------------------------------------------------------------
+// --- Invalid choices are no-ops --------------------------------------------
 
 test("applyTreatyChoice ignores unknown ids and illegal options without mutating", () => {
   const G = fresh();
@@ -243,8 +231,7 @@ test("applyTreatyChoice ignores unknown ids and illegal options without mutating
   expect(applyTreatyChoice(G, wrongKind, "territorialCession").error).toBe("unsupported-kind");
   expect(snapshot()).toBe(before);
 
-  // The option was legal when the pending was built, but AU no longer controls
-  // the objective: applyTreaty rejects it and leaves the state alone.
+  // The option was legal when built, but AU no longer controls the objective: applyTreaty rejects it.
   G.spaces.bohemia.control = "GE";
   const stale = snapshot();
   const illegal = applyTreatyChoice(G, pending, "territorialCession");
@@ -254,9 +241,7 @@ test("applyTreatyChoice ignores unknown ids and illegal options without mutating
   expect(snapshot()).toBe(stale);
 });
 
-// ---------------------------------------------------------------------------
-// Once-per-option guard
-// ---------------------------------------------------------------------------
+// --- Once-per-option guard -------------------------------------------------
 
 test("a treaty option can be imposed only once per war", () => {
   const G = fresh();
@@ -286,9 +271,7 @@ test("a treaty option can be imposed only once per war", () => {
   expect(optionIds(treatyOptionsFor(G2, war2, victory2))).not.toContain("territorialCession");
 });
 
-// ---------------------------------------------------------------------------
-// Space options
-// ---------------------------------------------------------------------------
+// --- Space options ---------------------------------------------------------
 
 test("treatySpaceOptions lists legal cession targets", () => {
   const G = fresh();
@@ -313,7 +296,6 @@ test("treatySpaceOptions lists legal cession targets", () => {
   // Realignment picks a minor, not a space.
   expect(treatySpaceOptions(G, "realignment")).toEqual([]);
 
-  // A space decision can be applied directly through the same helper.
   const spacePending: PendingDecision = {
     id: "d2",
     createdAt: 2,
@@ -345,7 +327,6 @@ test("righteous defense is offered to a defending winner and frees a home space"
   expect(victory.victor).toBe("defender");
   expect(victory.winner).toBe("AU");
 
-  // Bohemia is an AU home occupied by GE, so righteous defense may free it.
   const entries = treatyOptionsFor(G, war, victory);
   const righteous = entries.find((entry) => entry.option === "righteousDefense")!;
   expect(righteous.winnerLabel).toBe("Austria-Hungary");
@@ -356,8 +337,7 @@ test("righteous defense is offered to a defending winner and frees a home space"
   expect(spaceOptions.map((option) => option.id)).toContain("bohemia");
 
   const pending = buildTreatyPending(G, "AU", entries, {victory});
-  // A major victory now also offers unoccupied foreign keys. Select Bohemia
-  // explicitly instead of relying on it being the first candidate.
+  // A major victory also offers unoccupied foreign keys; select Bohemia explicitly.
   const applied = applyTreatyChoice(G, {
     ...pending,
     kind: "treatySpace",

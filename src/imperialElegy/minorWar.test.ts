@@ -1,13 +1,10 @@
 /**
  * Rules 13.4 / 13.5 / 14.2 — war on a non-player power with a player ally.
- *
- * "Declaring war against a non-player power that has a player ally is treated
- * as declaring war against that player.  Meaning, all normal alliance rules
- * apply, and the defending player will shift away from the attacker on the
- * alliance track [8.2]."  The live `declareWar` accepts the typed minor target,
- * makes the ally the defending primary, records the minor on the defending
- * side, and applies the 14.2 ally-aiding shift instead of the ordinary 8.2
- * defender shift.
+ * "Declaring war against a non-player power that has a player ally is treated as
+ * declaring war against that player", so normal alliance rules apply and the
+ * defending player shifts away on the alliance track [8.2].  The live
+ * `declareWar` makes the ally the defending primary, records the minor on the
+ * defending side, and applies the 14.2 ally-aiding shift instead of 8.2.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -53,9 +50,7 @@ const belgiumAlliedToFrance = (G: ImperialElegyState): void => {
   G.spaces.belgium.ally = "FR";
 };
 
-// ---------------------------------------------------------------------------
 // Target resolution (pure)
-// ---------------------------------------------------------------------------
 
 describe("13.4 non-player target resolution", () => {
   test("the non-player's home space identifies it", () => {
@@ -110,9 +105,7 @@ describe("13.4 non-player target resolution", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Live declaration
-// ---------------------------------------------------------------------------
 
 describe("declareWar on an allied non-player power", () => {
   test("the ally becomes the defending primary and its chit shifts (14.2)", () => {
@@ -122,13 +115,10 @@ describe("declareWar on an allied non-player power", () => {
     const wtt = G.wtt;
 
     expect(declareWar(G, makeCtx([], seat("GE")), {minor: "Belgium"}, "conquest", ["belgium"], 2)).toBeUndefined();
-    // 13.4.1: the player ally first decides whether to fight or abandon; this
-    // test covers the "join" answer (the live abandonment path is in
-    // minorAbandonment.test.ts).
+    // 13.4.1: the ally first decides fight or abandon; this covers "join" (abandonment is in minorAbandonment.test.ts).
     expect(G.pending?.kind).toBe("minorAbandon");
     expect(resolvePending(G, makeCtx([], seat("FR")), "join")).toBeUndefined();
 
-    // Rule 13.4: treated as a declaration on the player ally.
     expect(G.war?.attacker).toBe("GE");
     expect(G.war?.defender).toBe("FR");
     expect(G.war?.minorTarget).toEqual({minor: "Belgium", ally: "FR"});
@@ -136,13 +126,11 @@ describe("declareWar on an allied non-player power", () => {
     expect(G.war?.defenderMinors).toEqual(["Belgium"]);
     // 13.3 conquest penalty still applies.
     expect(G.wtt).toBe(wtt + 1);
-    // The live war phase opened.
     expect(G.phase).toBe("wartime");
     expect(G.activePower).toBe("GE");
 
-    // 14.2: the aiding player shifts away from the attacker.  Both chits are
-    // neutral, so 8.2 gives the direction to the defending power: the war
-    // records the open choice instead of guessing.
+    // 14.2: the aiding player shifts away from the attacker.  Both chits are neutral,
+    // so 8.2 gives the direction to the defender and the war records the open choice.
     expect(G.powers.FR.alliance).toBe("neutral");
     expect(G.war?.defenderShift).toEqual({
       from: "neutral",
@@ -154,7 +142,6 @@ describe("declareWar on an allied non-player power", () => {
     expect(lastLog(G, "allianceShiftChoice")?.power).toBe("FR");
     expect(lastLog(G, "allianceShifted")).toBeUndefined();
 
-    // The defender answers with the printed choice (rule 8.2).
     expect(chooseAllianceShift(G, makeCtx([], seat("FR")), "te")).toBeUndefined();
     expect(G.powers.FR.alliance).toBe("teAligned");
     expect(G.war?.defenderShift).toEqual({
@@ -205,8 +192,7 @@ describe("declareWar on an allied non-player power", () => {
     const G = fresh();
     beginAction(G);
     expect(declareWar(G, makeCtx([], seat("GE")), {minor: "Belgium"}, "conquest", ["belgium"], 2)).toBeUndefined();
-    // The declaration is paid for, no WarState exists yet, and the first
-    // printed aid candidate holds the decision.
+    // Paid, with no WarState yet: the first printed aid candidate holds the decision.
     expect(G.cpRemaining).toBe(2);
     expect(G.war).toBeNull();
     expect(G.pending?.kind).toBe("minorAid");
@@ -223,16 +209,13 @@ describe("declareWar on an allied non-player power", () => {
     const G = fresh();
     belgiumAlliedToFrance(G);
     beginAction(G);
-    // Paris belongs to FR, who is the defender here (13.4 treats the ally as
-    // the defender), so it is legal; Berlin is GE's and is not.
+    // Paris belongs to FR, the defender here (13.4 treats the ally as defender), so it is legal; Berlin is not.
     expect(declareWar(G, makeCtx([], seat("GE")), {minor: "Belgium"}, "conquest", ["berlin"], 2)).toBe(INVALID_MOVE);
     expect(G.cpRemaining).toBe(4);
   });
 });
 
-// ---------------------------------------------------------------------------
 // Existing player-vs-player validation is unchanged
-// ---------------------------------------------------------------------------
 
 test("a player target still uses the ordinary 8.2 defender shift", () => {
   const G = fresh();

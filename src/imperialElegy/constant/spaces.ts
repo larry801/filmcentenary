@@ -45,19 +45,11 @@ const R = (row: Row): SpaceDef => ({
 });
 
 /**
- * The campaign map.
- *
- * Names, colours and positions were transcribed from the module's world-map
- * zones (see data/generated/module.json) and the printed map; connections and
- * terrain were transcribed from the printed connection lines rather than
- * inferred from the coordinates.  Key/territory classification is validated
- * against the starting track totals in `spaces.test.ts`.
- *
- * `nationalities` follows the large flags printed in each space (rule 3.2.6);
- * names are the stable English labels used by the card and characteristic
- * rules (e.g. "Italians", "Czechs", "Serbians", "Poles").  Spaces without a
- * printed flag have no entry, so an empty list means "no minority nationality"
- * rather than "not yet transcribed".
+ * The campaign map: names, colours and positions from the module's world-map zones
+ * (`data/generated/module.json`) and the printed map; connections and terrain from the
+ * printed lines, not from coordinates. Key/territory classification is validated in
+ * `spaces.test.ts`. `nationalities` follows the large printed flags (3.2.6) using the
+ * stable labels the card rules use; no entry means "no minority nationality".
  */
 const ROWS: Row[] = [
   // ---------------------------------------------------------------- naval boxes
@@ -99,9 +91,8 @@ const ROWS: Row[] = [
   // ---------------------------------------------------------------- Low Countries & Germany
   {id: "belgium", name: "Belgium", nameZh: "比利时", type: "key", region: "europe", submap: "main", control: "Belgium", minorHome: "Belgium", ports: ["north-atlantic"], flashpoints: ["lowCountries"], x: 1778, y: 1730},
   {id: "netherlands", name: "Netherlands", nameZh: "荷兰", type: "key", region: "europe", submap: "main", control: "Netherlands", minorHome: "Netherlands", ports: ["north-atlantic"], flashpoints: ["lowCountries"], x: 1972, y: 1552},
-  // 3.2.7: ports are the printed anchors.  Hanover prints a North Sea anchor
-  // just north-west of its counter (the printed GW tutorial places the German
-  // fleet there: "Hanover: 3 dreadnoughts, 1 squadron"), so it is a port.
+  // 3.2.7: ports are the printed anchors. Hanover prints a North Sea anchor
+  // north-west of its counter, so it is a port.
   {id: "hanover", name: "Hanover", nameZh: "汉诺威", type: "key", region: "europe", submap: "main", control: "Hanover", minorHome: "Hanover", ports: ["north-atlantic"], flashpoints: ["germany"], nationalities: ["Germans"], x: 2214, y: 1550},
   {id: "saxony", name: "Saxony", nameZh: "萨克森", type: "key", region: "europe", submap: "main", control: "Saxony", minorHome: "Saxony", flashpoints: ["germany"], nationalities: ["Germans"], x: 2488, y: 1716},
   {id: "westphalia", name: "Westphalia", nameZh: "威斯特法伦", type: "key", region: "europe", submap: "main", control: "GE", home: "GE", keyType: "territorial", flashpoints: ["germany"], nationalities: ["Germans"], x: 2163, y: 1764},
@@ -126,11 +117,9 @@ const ROWS: Row[] = [
   {id: "piedmont", name: "Piedmont", nameZh: "皮埃蒙特", type: "key", region: "europe", submap: "main", control: "Sardinia-Piedmont", minorHome: "Sardinia-Piedmont", ports: ["western-mediterranean"], flashpoints: ["italy"], nationalities: ["Italians"], x: 1981, y: 2484},
   {id: "lombardy", name: "Lombardy", nameZh: "伦巴第", type: "key", region: "europe", submap: "main", control: "AU", home: "AU", keyType: "territorial", flashpoints: ["italy"], nationalities: ["Italians"], x: 2302, y: 2450},
   {id: "tuscany", name: "Tuscany", nameZh: "托斯卡纳", type: "key", region: "europe", submap: "main", control: "Tuscany", minorHome: "Tuscany", ports: ["western-mediterranean"], flashpoints: ["italy"], nationalities: ["Italians"], x: 2211, y: 2695},
-  // Rome is the printed Papal States capital: the star-shaped space between
-  // Tuscany and Naples, carrying the Papal flag and the Italian unification
-  // symbol in its lower-right corner (3.2.2, 3.2.6.1).  Its x/y is the centre
-  // of the printed star; the VASSAL module has no Main Map zone for it, so it
-  // is listed in `SPACES_WITHOUT_ZONE` rather than matched against a zone.
+  // Rome is the printed Papal States capital, the star between Tuscany and Naples
+  // (3.2.2, 3.2.6.1); x/y is the star's centre. The VASSAL module has no main-map
+  // zone for it, so it is listed in `SPACES_WITHOUT_ZONE` instead.
   {id: "rome", name: "Rome", nameZh: "罗马", type: "capital", region: "europe", submap: "main", control: "Papal States", minorHome: "Papal States", keyType: "territorial", flashpoints: ["italy"], nationalities: ["Italians"], x: 2312, y: 2905},
   {id: "naples", name: "Naples", nameZh: "那不勒斯", type: "key", region: "europe", submap: "main", control: "Two Sicilies", minorHome: "Two Sicilies", ports: ["western-mediterranean"], flashpoints: ["italy"], nationalities: ["Italians"], x: 2516, y: 3082},
 
@@ -247,12 +236,7 @@ const ROWS: Row[] = [
 
 export const SPACES: Record<SpaceId, SpaceDef> = Object.fromEntries(ROWS.map((row) => [row.id, R(row)]));
 
-/**
- * 33.5 Trans-Siberian Railroad: the main-map spaces joined by the printed
- * railroad (`connections` with `type: "tsrr"`) plus Siberia, which the line
- * reaches at the edge of the map.  The RU characteristic lets one army rail
- * between these spaces per impulse.
- */
+/** 33.5: the spaces joined by the printed `type: "tsrr"` railroad, plus Siberia. */
 export const TSRR_ROUTE: readonly SpaceId[] = ["moscow", "tsaritsyn", "urals", "siberia"];
 
 export const SPACE_IDS = ROWS.map((r) => r.id);
@@ -261,7 +245,7 @@ export const NAVAL_BOXES = SPACE_IDS.filter((id) => SPACES[id].type === "navalBo
 
 export const isNavalBox = (id: SpaceId): boolean => SPACES[id]?.type === "navalBox";
 
-/** Undirected printed connections.  Default is a clear land connection. */
+/** Undirected printed connections; default is a clear land connection. */
 const CONNECTION_ROWS: [SpaceId, SpaceId, ConnectionType?][] = [
   // British Isles
   ["scotland", "ireland"],
@@ -632,11 +616,7 @@ const CONNECTION_ROWS: [SpaceId, SpaceId, ConnectionType?][] = [
   ["cameroon", "south-atlantic", "sea"],
 ];
 
-/**
- * The printed map carries a few connections that the detection pass could not
- * see because the line is drawn around a label.  They are recorded explicitly
- * here with a source note so they can be reviewed against the map.
- */
+/** Connections drawn around a label and missed by detection, with a source note. */
 const MANUAL_ADDITIONS: [SpaceId, SpaceId, ConnectionType?, string?][] = [
   ["paris", "alsace-lorraine", "clear", "printed line through Champagne/Alsace"],
   ["alsace-lorraine", "westphalia", "difficult", "Rhine frontier; dashed on map"],
@@ -674,10 +654,10 @@ export const neighboursOf = (id: SpaceId): SpaceId[] =>
 export const connectionBetween = (a: SpaceId, b: SpaceId): ConnectionDef | undefined =>
   connectionsOf(a).find((c) => (c.a === a ? c.b : c.a) === b);
 
-/** Ports are the boxes listed on the space; ports defined on boxes too. */
+/** The boxes this space is a port of. */
 export const portBoxes = (id: SpaceId): string[] => SPACES[id]?.ports ?? [];
 
-/** Space display name in the active locale. */
+/** Space name in the active locale. */
 export const spaceLabel = (id: SpaceId, locale: "en" | "zh_CN"): string => {
   const s = SPACES[id];
   if (!s) return id;

@@ -1,20 +1,16 @@
 /**
  * The three kinds of UK standing army, in one place.
  *
- * The printed counter chart gives the UK five British armies (one of them the
- * 1st Army), four Indian armies and one Commonwealth army.  The rules treat
- * them differently at every step:
+ * The printed chart gives the UK five British armies (one the 1st Army), four Indian
+ * armies and one Commonwealth army, and the rules treat them differently at every
+ * step: British armies are built in a home *territorial* key and spend British
+ * manpower; Indian armies in India or Bengal (12.2) spend colonial manpower; the
+ * Commonwealth army is built in Australia/New Zealand or Canada during the Great
+ * War only (33.2.1) and also spends colonial manpower.
  *
- *   - British armies are built in a home *territorial* key and spend British
- *     manpower;
- *   - Indian armies are built in India or Bengal and spend colonial manpower;
- *   - the Commonwealth army is built in Australia/New Zealand or Canada during
- *     the Great War only, and also spends colonial manpower.
- *
- * The engine stores the distinction on the unit as `flags.indian`, `flags.cw`
- * and `flags.firstArmy` (the 1st Army is a British counter).  This module names
- * the distinction once so the recruit gate, the counter pool and the display
- * layers cannot disagree about which army a counter is.
+ * The engine stores the distinction as `flags.indian`, `flags.cw` and
+ * `flags.firstArmy` (the 1st Army is a British counter); naming it once here keeps
+ * the recruit gate, counter pool and display layers in agreement.
  */
 import type {SpaceId, Unit} from "../types";
 

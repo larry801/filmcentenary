@@ -1,14 +1,11 @@
 /**
- * Rule 16.1.6 — Special: Ally Knockout, second half.
- *
- * "If a player lost a war but knocked out the winner's ally before the war
- * ended, the loser chooses their treaty option after the winner."
- *
- * Both sides' knockouts are recorded on `WarState.knockedOut`; the winner's
- * picks (primary outcome plus its own ally-knockout options) come first, then
- * the losing primary is asked for its mandatory option against the winner's
- * knocked-out ally.  Each treaty option can still be chosen only once per war
- * (16.2), so the printed order matters.
+ * Rule 16.1.6 — Special: Ally Knockout, second half: "If a player lost a war but
+ * knocked out the winner's ally before the war ended, the loser chooses their
+ * treaty option after the winner." Both sides' knockouts are recorded on
+ * `WarState.knockedOut`; the winner's picks come first, then the losing primary
+ * is asked for its mandatory option against the winner's knocked-out ally. Each
+ * option can still be chosen only once per war (16.2), so the printed order
+ * matters.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -78,9 +75,7 @@ const finishSettlement = (G: ImperialElegyState, ctx: Ctx): void => {
   }
 };
 
-// ---------------------------------------------------------------------------
 // Classification and validation
-// ---------------------------------------------------------------------------
 
 describe("16.1.6 both sides' knockout options", () => {
   test("each side's knockout option is counted on its own side", () => {
@@ -137,9 +132,7 @@ describe("16.1.6 both sides' knockout options", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Live settlement order
-// ---------------------------------------------------------------------------
 
 describe("16.1.6 the loser chooses after the winner", () => {
   test("the winner picks first and the loser is only asked afterwards", () => {
@@ -158,10 +151,9 @@ describe("16.1.6 the loser chooses after the winner", () => {
     // The winner has a mandatory knockout pick, so it cannot finish yet.
     expect(optionIds(G)).not.toContain("done");
 
-    // Spend the winner's own knockout option on FR's minor ally.  16.2.3
-    // (round 5): GE occupies no home of the losing primary — bohemia was
-    // taken by control, vienna is unoccupied — so no legal primary entry
-    // remains and the winner's stage closes at once.
+    // Spend the winner's own knockout option on FR's minor ally. 16.2.3: GE
+    // occupies no home of the losing primary (bohemia by control, vienna
+    // unoccupied), so no legal primary entry remains and this stage closes.
     expect(resolvePending(G, ctx, "realignment#FR")).toBeUndefined();
     expect(G.spaces.bavaria.ally).toBe("GE");
 

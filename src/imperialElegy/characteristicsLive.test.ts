@@ -1,11 +1,9 @@
 /**
- * 33.3 / 33.4 / 33.5 / 33.6 live characteristics.
- *
- * Covers the moves and engine hooks that were previously display-only:
- * AU A Compromise Needed, Reforms / Expand Citizenship / Incorporate,
- * Unstable Situation's discard-or-marker penalty, Continental Power's
- * pacification cost; FR's lost-war republic and Third Republic CP; RU's
- * Trans-Siberian rail move; OT's Jihad grant/use/discard and Europeanization.
+ * 33.3 / 33.4 / 33.5 / 33.6 live characteristics: the moves and engine hooks that
+ * were previously display-only — AU A Compromise Needed, Reforms / Expand
+ * Citizenship / Incorporate, Unstable Situation, Continental Power's pacification
+ * cost; FR's lost-war republic and Third Republic CP; RU's Trans-Siberian rail
+ * move; OT's Jihad and Europeanization.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -142,10 +140,6 @@ const makeBattle = (overrides: Partial<BattleState> = {}): BattleState => ({
   ...overrides,
 });
 
-// ---------------------------------------------------------------------------
-// 33.4 A Compromise Needed
-// ---------------------------------------------------------------------------
-
 describe("A Compromise Needed (33.4)", () => {
   test("turn-2 prep adds The Dual Monarchy when it was not played on turn 1", () => {
     const G = fresh();
@@ -159,7 +153,6 @@ describe("A Compromise Needed (33.4)", () => {
     expect(G.powers.AU.hand).toEqual([DUAL_MONARCHY_CARD]);
     expect(lastLog(G, "dualMonarchyAdded")?.args).toMatchObject({card: DUAL_MONARCHY_CARD});
 
-    // Running the same window again never duplicates the card.
     applyPrepCharacteristics(G);
     expect(G.powers.AU.hand.filter((id) => id === DUAL_MONARCHY_CARD)).toHaveLength(1);
   });
@@ -196,20 +189,14 @@ describe("A Compromise Needed (33.4)", () => {
 
     expect(resolveEffects(G, ctx, "AU", [{type: "special", handler: "dualMonarchy"}], {})).toBe(true);
     expect(G.powers.AU.citizenship).toContain("Hungarians");
-    // 33.4.1: "a nationality retains the benefits of having rights when it has
-    // full citizenship", so the rights track records it as well.
+    // 33.4.1: full citizenship keeps the benefits of rights, so the track records it.
     expect(G.powers.AU.rights).toContain("Hungarians");
 
-    // Re-applying the card effect cannot duplicate either entry.
     resolveEffects(G, ctx, "AU", [{type: "special", handler: "dualMonarchy"}], {});
     expect(G.powers.AU.citizenship.filter((n) => n === "Hungarians")).toHaveLength(1);
     expect(G.powers.AU.rights.filter((n) => n === "Hungarians")).toHaveLength(1);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 33.4.1 Reforms / Expand Citizenship / Incorporate
-// ---------------------------------------------------------------------------
 
 describe("AU special actions (33.4)", () => {
   test("Reforms grants rights for 3 CP and records the nationality", () => {
@@ -313,20 +300,14 @@ describe("AU special actions (33.4)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 33.4 Unstable Situation
-// ---------------------------------------------------------------------------
-
 describe("Unstable Situation (33.4)", () => {
   test("a failed roll discards a random card", () => {
     const G = fresh();
     G.powers.AU.stability = 3;
     G.powers.AU.rights = [];
     G.powers.AU.hand = ["IE-A018", "IE-A019"];
-    // Die 1: stability roll.  The discard is a separate private choice.
     changeStability(G, "AU", -1, makeCtx([1]));
     expect(G.pending?.kind).toBe("auUnstable");
-    // Die 1: random hand index.
     expect(resolvePending(G, makeCtx([1], "3"), "discard")).toBeUndefined();
     expect(G.powers.AU.stability).toBe(2);
     expect(G.powers.AU.hand).toEqual(["IE-A019"]);
@@ -387,10 +368,6 @@ describe("Unstable Situation (33.4)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 33.1 / 33.4 pacification cost
-// ---------------------------------------------------------------------------
-
 describe("pacification cost (33.1 / 33.4)", () => {
   test("Continental Power charges AU 2 CP", () => {
     const G = fresh();
@@ -421,10 +398,6 @@ describe("pacification cost (33.1 / 33.4)", () => {
     expect(live.cpRemaining).toBe(2);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 33.3 FR lost war / Third Republic
-// ---------------------------------------------------------------------------
 
 describe("FR government (33.3)", () => {
   test("losing a war switches the Second Empire to the Third Republic", () => {
@@ -458,17 +431,14 @@ describe("FR government (33.3)", () => {
   test("33.3: the Third Republic gains 2 free alliance CP at the alliance resolution step", () => {
     const G = fresh();
     G.powers.FR.government = "thirdRepublic";
-    // No war at all: the printed grant is keyed to the 20.9 step, not to a
-    // belligerency, so a peaceful France still receives it.
+    // No war at all: the grant is keyed to the 20.9 step, not a belligerency.
     resolveEnd(G, makeCtx());
     expect(G.flags.frAllianceCp).toBe(2);
     expect(G.flags.frAllianceCpTurn).toBe(1);
     expect(lastLog(G, "thirdRepublicCp")?.args).toMatchObject({cp: 2});
 
-    // The free CP is spendable on the influence track without touching a war
-    // budget.  The spender's window is the granting turn, so the rewind below
-    // only restores the turn that resolveEnd already advanced past (20.12),
-    // with FR active as it is at the alliance step itself.
+    // The free CP is spendable without a war budget, in the granting turn; the
+    // rewind restores the turn resolveEnd advanced past (20.12).
     G.turn = 1;
     G.phase = "end";
     G.activePower = "FR";
@@ -504,10 +474,6 @@ describe("FR government (33.3)", () => {
     expect(lastLog(G, "zouaveRebuildRejected")).toBeDefined();
   });
 });
-
-// ---------------------------------------------------------------------------
-// 33.5 Trans-Siberian Railroad
-// ---------------------------------------------------------------------------
 
 describe("Trans-Siberian Railroad rail move (33.5)", () => {
   const russianArmy = (G: ImperialElegyState): string => {
@@ -568,10 +534,6 @@ describe("Trans-Siberian Railroad rail move (33.5)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 33.6 Jihad
-// ---------------------------------------------------------------------------
-
 describe("Jihad (33.6)", () => {
   test("the Ottomans gain 3 markers at the GW outbreak", () => {
     const G = fresh();
@@ -625,17 +587,12 @@ describe("Jihad (33.6)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 33.6 Europeanization
-// ---------------------------------------------------------------------------
-
 describe("Europeanization (33.6)", () => {
   test("the Ottomans may not play one of their own cards to industrialize", () => {
     const G = fresh();
     G.phase = "action";
     G.activePower = "OT";
     G.cpRemaining = 0;
-    // A printed event card is a legal industrialization card for anyone but OT.
     const card = "IE-A020";
     G.powers.OT.hand = [card, ...G.powers.OT.hand];
     expect(industrialize(G, makeCtx([], seat("OT")), card)).toBe(INVALID_MOVE);
@@ -644,10 +601,6 @@ describe("Europeanization (33.6)", () => {
     expect(lastLog(G, "industrializeRejected")?.args?.reasons).toMatch(/own card/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 33.5 The Second Rome
-// ---------------------------------------------------------------------------
 
 describe("The Second Rome (33.5)", () => {
   test("a won war with Istanbul occupied hands the space to Russia", () => {
@@ -678,8 +631,7 @@ describe("The Second Rome (33.5)", () => {
     const withIstanbul = fresh();
     for (const power of POWERS) {
       withIstanbul.powers[power].goals = [];
-      // 25.5 tops up to 3 NGs at the outbreak; empty decks keep this test's VP
-      // at the printed Second Rome 2.
+      // 25.5 tops up to 3 NGs; empty decks keep the VP at the printed 2.
       withIstanbul.powers[power].goalDeck = [];
       withIstanbul.powers[power].vp = 0;
     }
@@ -688,7 +640,6 @@ describe("The Second Rome (33.5)", () => {
     expect(withIstanbul.powers.RU.vp).toBe(2);
     expect(lastLog(withIstanbul, "secondRomeVp")?.args).toMatchObject({vp: 2});
 
-    // Negative: an Istanbul still under Ottoman control pays nothing.
     const without = fresh();
     for (const power of POWERS) {
       without.powers[power].goals = [];
@@ -701,24 +652,19 @@ describe("The Second Rome (33.5)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 33.6 Local Autonomy
-// ---------------------------------------------------------------------------
-
 describe("Local Autonomy (33.6)", () => {
   test("Egyptian keys count as Arab keys and raise the Arab manpower track", () => {
     const G = fresh();
     // Egypt is an independent minor at setup; OT control makes it an Arab key.
     G.spaces.egypt.control = "OT";
-    // 3.4.4 also transfers the Egyptian companion spaces, providing the land
-    // corridor through Great Sand Sea rather than the Benghazi–Egypt sea edge.
+    // 3.4.4 transfers the companions too, giving a land corridor via Great Sand Sea.
     G.spaces["great-sand-sea"].control = "OT";
     G.spaces.sinai.control = "OT";
     recomputeTracks(G);
     expect(G.powers.OT.arabKeys).toBe(6);
     expect(G.powers.OT.secondaryManpower).toBe(2);
-    // 33.6: with Egypt under OT control the land route Egypt - Great Sand Sea -
-    // Benghazi - Tripoli exists, so Tripoli and Tunisia now count as keys too.
+    // 33.6: Egypt - Great Sand Sea - Benghazi - Tripoli is a land route, so the pair
+    // now counts as keys.
     expect(G.powers.OT.territorialKeys).toBe(10);
   });
 
@@ -727,7 +673,6 @@ describe("Local Autonomy (33.6)", () => {
     G.spaces.tunisia.control = "OT";
     G.spaces.tripoli.control = "OT";
     recomputeTracks(G);
-    // No land LoC from an OT home key reaches either space in this setup.
     expect(G.powers.OT.territorialKeys).toBe(8);
   });
 });

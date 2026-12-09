@@ -13,9 +13,9 @@ describe("the board's error boundary", () => {
   });
 
   test("a caught render error becomes the localized panel, never a stack", () => {
-    // Error boundaries are a client-side mechanism: the server renderer does
-    // not run them, and this suite runs without a DOM.  Drive the boundary the
-    // way React would — its state hook, then its render.
+    // Error boundaries are client-side: the server renderer does not run them,
+    // and this suite has no DOM.  Drive the boundary as React would — state
+    // hook, then render.
     const boundary = new IEBoardBoundary({
       locale: "zh_CN",
       children: <span>棋盘</span>,
@@ -54,8 +54,8 @@ describe("the board's error boundary", () => {
 
   test("the reload button uses the host's callback when one is given", () => {
     const onReload = jest.fn();
-    // `renderToStaticMarkup` does not dispatch events, so the handler is read
-    // from the element the panel built: the contract is a plain button.
+    // `renderToStaticMarkup` does not dispatch events, so read the handler off
+    // the element the panel built: the contract is a plain button.
     const element = IEErrorPanel({locale: "en", onReload});
     expect(React.isValidElement(element)).toBe(true);
     const props = (element as React.ReactElement<{children: React.ReactNode}>).props;

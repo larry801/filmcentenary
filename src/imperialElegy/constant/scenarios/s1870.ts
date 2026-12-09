@@ -1,19 +1,15 @@
 import type {ScenarioDef} from "./types";
 
 /**
- * Scenario 2 — 1870 (`IE_playbook.pdf` p. 4, "Scenario Length: 4 turns,
- * Turn 3 (1870s) - Turn 6 (1900s)").
+ * Scenario 2 — 1870 (`IE_playbook.pdf` p. 4, 4 turns: turn 3 (1870s) – turn 6
+ * (1900s)).
  *
- * Every quantity below is transcribed from the printed display, in the printed
- * order.  `units` has one entry per printed unit (`"1 army"` = two steps,
- * `"1 reduced army"` = one), reserve armies use `space: null`, and the minor
- * powers' own armies keep their printed names as `owner` (rules 12.5.3).
- *
- * Two printed items do not fit `ScenarioDef` yet and are kept in `notes`:
- * the printed "Ally markers" (GE: Bavaria, Saxony; RU: Romania) — a field the
- * type does not have — and Egypt's IMP markers on Great Sand Sea and Sinai
- * (`independentMinors` is a flat list of minor names, so it only records
- * "Egypt").
+ * Every quantity is transcribed from the printed display in printed order: one
+ * `units` entry per printed unit (`"1 army"` = two steps, `"1 reduced army"` =
+ * one), reserve armies use `space: null`, and minor armies keep their printed
+ * names as `owner` (12.5.3). The printed "Ally markers" (GE: Bavaria, Saxony;
+ * RU: Romania) and Egypt's IMP markers do not fit `ScenarioDef`, so they are
+ * kept in `notes`.
  */
 export const S1870_SCENARIO: ScenarioDef = {
   id: "s1870",
@@ -25,7 +21,7 @@ export const S1870_SCENARIO: ScenarioDef = {
   powers: {
     // GE: Stability 4, Industry 3, Manpower 3, Territorial 7, Colonial 0.
     // "Alliance Track: all players start in the neutral space" — the Triple
-    // Alliance / Triple Entente placement is printed only inside the optional
+    // Alliance/Entente placement is printed only in the optional
     // Franco-Prussian-War branch, so the main setup starts every chit neutral.
     GE: {
       stability: 4,
@@ -37,8 +33,7 @@ export const S1870_SCENARIO: ScenarioDef = {
       mpit: {te: 0, ta: 0, neutral: 1},
     },
     // UK: Stability 4, Industry 4, Manpower British 3 / Colonial 2,
-    // Territorial 5, Colonial 9.  India's Stability marker is on its stable
-    // side (the `createEmptyPowerState` default).
+    // Territorial 5, Colonial 9; India's Stability marker starts stable.
     UK: {
       stability: 4,
       manpower: 3,
@@ -50,8 +45,8 @@ export const S1870_SCENARIO: ScenarioDef = {
       mpit: {te: 0, ta: 0, neutral: 1},
     },
     // FR: Stability 3, Industry 3, Manpower 4, Territorial 9, Colonial 1,
-    // City of Light 1.  The 1870 setup is before the Franco-Prussian War, so
-    // France is still the Second Empire (33.3).
+    // City of Light 1. Still the Second Empire before the Franco-Prussian War
+    // (33.3).
     FR: {
       stability: 3,
       manpower: 4,
@@ -245,24 +240,20 @@ export const S1870_SCENARIO: ScenarioDef = {
     {space: "indochina", control: "FR"},
     // RU "Control marker: Manchuria".
     {space: "manchuria", control: "RU"},
-    // "Egypt: 1 army, IMP marker" (also printed on Great Sand Sea and Sinai).
-    // The IMP marker means the Egyptian minor controls the three spaces, the
-    // same expression the campaign setup uses in its controlOverrides.
+    // "Egypt: 1 army, IMP marker" (also on Great Sand Sea and Sinai): the IMP
+    // marker hands the three spaces to the Egyptian minor, as the campaign does.
     {space: "egypt", control: "Egypt"},
     {space: "sinai", control: "Egypt"},
     {space: "great-sand-sea", control: "Egypt"},
     // "Mexico: US control marker".
     {space: "mexico", control: "United States"},
   ],
-  // v1.1 Playbook p.4 prints "Power Projection: UK 8, FR 4, RU 3, OT 0, AU 0,
-  // GE 0" and "UK and FR dominate Power Projection".  The setup stores those
-  // printed markers; France's fourth point is the +1 over the campaign's FR 3
-  // (the printed Indochina control marker adds an Indian Ocean port on top of
-  // North Atlantic 1 and Western Mediterranean 2).
-  // AU is the one printed value the board overrules.  3.3.1 scores Croatia's
-  // port plus AU's starting squadron at 1, so the stored marker is that derived
-  // 1 rather than the printed 0 (a playbook slip), keeping the setup display
-  // and the first end-phase recompute equal.
+  // v1.1 Playbook p.4 prints "UK 8, FR 4, RU 3, OT 0, AU 0, GE 0" and "UK and FR
+  // dominate Power Projection"; FR's fourth point is the +1 from the Indochina
+  // control marker. AU is the one value the board overrules: 3.3.1 derives 1
+  // from Croatia's port plus the starting squadron, so the stored marker is that
+  // 1 rather than the printed 0 (a playbook slip), keeping the display and the
+  // first end-phase recompute equal.
   powerProjection: {GE: 0, UK: 8, FR: 4, AU: 1, RU: 3, OT: 0},
   removedCards: [
     "Suez Canal",
@@ -278,9 +269,8 @@ export const S1870_SCENARIO: ScenarioDef = {
   buildBox: ["Bulgaria", "Serbia", "Bosnia"],
   suezComplete: true,
   italy: {unified: true},
-  // "Egypt: 1 army, IMP marker" (also printed on Great Sand Sea and Sinai).
-  // The IMP marker hands the three spaces to the Egyptian minor through the
-  // controlOverrides above; the marker itself is recorded below.
+  // "Egypt: 1 army, IMP marker": the controlOverrides hand the three spaces to
+  // the Egyptian minor; the marker itself is recorded below.
   independentMinors: ["Egypt"],
   independentMinorMarkers: [
     {minor: "Egypt", space: "egypt"},
@@ -288,8 +278,7 @@ export const S1870_SCENARIO: ScenarioDef = {
     {minor: "Egypt", space: "sinai"},
   ],
   // "AU: the AU player adds the 'Precarious Position' NG to their NG deck, and
-  // they may remove either 'Contain Italy' or 'Contain Prussia' from their NG
-  // deck."
+  // they may remove either 'Contain Italy' or 'Contain Prussia' from it."
   goalDeck: [{power: "AU", add: "NG-31", removeOneOf: ["NG-29", "NG-30"]}],
   special: {
     countVp: true,
@@ -297,9 +286,7 @@ export const S1870_SCENARIO: ScenarioDef = {
     ngDrawTurns: [3, 5],
     // "players draw 3 NGs and pick one. Exception: See GE below." — GE draws 2.
     startingGoalDraw: {GE: 2, UK: 3, FR: 3, AU: 3, RU: 3, OT: 3},
-    // The same reduced GE draw applies in the end phase ("The GE player only
-    // draws 2 NGs at the start of this scenario and during the end phase of
-    // turns 3 and 5" / "4 and 6").
+    // The same reduced GE draw applies in the end phase of turns 3 and 5.
     ngDrawCount: {GE: 2},
     bloodAndIron: false,
     // "The Franco-Prussian War: Prior to the Prep Phase of turn 3, the FR player

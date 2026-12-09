@@ -1,17 +1,8 @@
 /**
- * The public history, rendered once for both places that show it: the turn
- * panel's Log tab (and the phone dock's) and the reference drawer.
- *
- * A log sentence is produced by `logSegments`, which keeps each visible card as
- * its own segment.  This component draws that segment as a chip carrying the
- * card's printed CP — the number a player actually reasons about when reading
- * "GE played ⟨4⟩ Naval Supremacy for CP" — and opens the same `CardInspector`
- * the hand uses, so a card named in the log can be read in full (face, CP,
- * printed text) without going back to the hand or the module.
- *
- * The inspector is owned here rather than by the board: a log line is a read
- * affordance, not an operation, so it opens a copy of the card with no play
- * buttons and no effect on the board's pending state.
+ * The public history, rendered by both the Log tab (and phone dock) and the
+ * reference drawer.  Each visible card comes from `logSegments` as its own chip
+ * carrying the printed CP, and opens the same `CardInspector` the hand uses —
+ * read-only, since a log line is an affordance, not an operation.
  */
 import React from "react";
 import type {LogEntry} from "../types";
@@ -41,8 +32,7 @@ const LogCard = ({id, locale, onOpen}: {
   onOpen: (id: string) => void;
 }) => {
   const card = CARD_BY_ID[id];
-  // `logSegments` only marks cards it could resolve, so this is a guard rather
-  // than a branch that ever renders.
+  // `logSegments` only marks cards it resolved; a guard, not a live branch.
   if (card === undefined) return <>{id}</>;
   const title = cardDisplayName(card, locale);
   return (
@@ -63,13 +53,8 @@ const LogCard = ({id, locale, onOpen}: {
 };
 
 /**
- * The time marker at the head of a line.
- *
- * `entry.turn` is the campaign turn, which stops advancing at the outbreak
- * (27.0): every Great War line used to read `T7` — the same number for the whole
- * war — so the record could not say when anything happened.  A Great War entry
- * carries its own `gwTurn`, and the marker reads `GW n` exactly like the strip's
- * token and the dock's chip.
+ * The time marker at the head of a line.  `entry.turn` stops at the outbreak
+ * (27.0), so a Great War line carries its own `gwTurn` and reads `GW n`.
  */
 const TimeMarker = ({entry}: {entry: LogEntry}) =>
   entry.gwTurn === undefined
@@ -77,9 +62,8 @@ const TimeMarker = ({entry}: {entry: LogEntry}) =>
     : <span className="t" data-gw-turn="true">GW {entry.gwTurn}</span>;
 
 /**
- * One log line.  Memoized on the entry's identity — boardgame.io keeps
- * previous entries by reference, so only the newest line re-renders when the
- * board updates (the old `LogLine` was memoized for the same reason).
+ * One log line, memoized on the entry's identity: boardgame.io keeps previous
+ * entries by reference, so only the newest line re-renders.
  */
 const LogLine = React.memo(({entry, locale, onOpen}: {
   entry: LogEntry;

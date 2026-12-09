@@ -60,9 +60,9 @@ describe("phaseSteps", () => {
   });
 
   test("every step prints the rulebook section it belongs to", () => {
-    // The printed headings: 2.1 (campaign), 12.17.2 (wartime SoP) and 24.1
-    // (GW SoP).  The sequence list shows these numbers, so a sub-rule number
-    // (13.2, 27.3, …) reads as the wrong rule and contradicts the rulebook.
+    // The printed headings: 2.1 (campaign), 12.17.2 (wartime SoP) and 24.1 (GW SoP).
+    // A sub-rule number (13.2, 27.3, …) reads as the wrong rule and contradicts
+    // the rulebook.
     const rules = (steps: readonly {rule?: string}[]): string[] => steps.map((step) => step.rule ?? "");
     expect(rules(phaseSteps({phase: "prep"}))).toEqual(["10.0", "11.0", "12.0", "20.0"]);
     expect(rules(phaseSteps({phase: "wartime", war: {status: "warAim"} as never}))).toEqual(

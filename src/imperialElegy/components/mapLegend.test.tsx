@@ -1,14 +1,9 @@
 /**
- * The map key.
- *
- * The legend follows the printed key: a ring's *shape and colour* say what a
- * click would do, before any text does.  The defect this pins is that "attack"
- * and "rail only" both fell through to the same default brass swatch, so two
- * different targets were drawn identically in the key.
- *
- * The colours themselves live in the stylesheet, so the assertions here are the
- * stable contract: every style carries its own `ie-key-<style>` class (the
- * selector the CSS colours), and no two entries share one.
+ * The map key follows the printed key: a ring's shape and colour say what a
+ * click would do.  The defect this pins is that "attack" and "rail only" fell
+ * through to the same default brass swatch.  Colours live in the stylesheet, so
+ * the contract here is that every style carries its own `ie-key-<style>` class
+ * (the selector the CSS colours) and no two entries share one.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -63,8 +58,7 @@ describe("the map key", () => {
   });
 
   test("hides a style that is not on the map", () => {
-    // Only the styles actually drawn are listed, so the key never promises a
-    // highlight the board does not show.
+    // Only the styles actually drawn are listed, so the key never promises a highlight the board does not show.
     const html = render({attack: 1});
     expect(html).toContain('data-testid="ie-key-attack"');
     expect(html).not.toContain('data-testid="ie-key-rail"');

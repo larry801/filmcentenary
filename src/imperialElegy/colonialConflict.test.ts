@@ -4,9 +4,8 @@
  * Printed eligibility: "a space in Asia, Africa, or North America that is
  * controlled by a player but is not a home space belonging to that player …
  * As each space can only contain a single pacification marker it is possible
- * that there are no eligible spaces."  The old filter accepted minor-controlled
- * spaces and spaces that already had a marker (and then stacked +2 on it for a
- * naval base).
+ * that there are no eligible spaces." The old filter accepted minor-controlled
+ * and already-marked spaces, then stacked +2 on the marker for a naval base.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";

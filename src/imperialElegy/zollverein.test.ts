@@ -1,13 +1,10 @@
 /**
- * 33.1 Zollverein — documentation test.
- *
- * The printed display text is exactly: "Zollverein: German Unification spaces
- * are always considered territorial keys to the GE player."  It grants no
- * home-space, supply-source or recruitment treatment; those come from the
- * separate 33.1 German Confederation ability, which makes a German unification
- * space a permanent home space only once GE has taken control of it.  This
- * suite pins the distinction so a later change cannot silently invent a
- * stronger Zollverein.
+ * 33.1 Zollverein — documentation test. The printed display text is exactly:
+ * "Zollverein: German Unification spaces are always considered territorial keys
+ * to the GE player." It grants no home-space, supply-source or recruitment
+ * treatment; those come from the separate 33.1 German Confederation ability,
+ * which makes a German unification space a permanent home space only once GE has
+ * taken control of it. Pinned so a later change cannot invent a stronger rule.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState} from "./types";

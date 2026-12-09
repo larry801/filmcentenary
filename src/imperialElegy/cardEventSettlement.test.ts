@@ -1,23 +1,14 @@
 /**
- * Three printed home/action events that used to settle nothing.
+ * Three printed home/action events that used to settle nothing:
  *
- * Reported as "帝国挽歌大部分特殊事件效果都没实现 … 干练外交官 俄土战争 现代化
- * 都有效果未结算".  Each case was reproduced by playing the real card and
- * inspecting the state, and each one failed in a different way:
- *
- *  1. A019 Skilled Diplomats — the 4 CP were allocated by a *single* answer, so
- *     all four markers landed on one track of one column even though 12.7 says
- *     a player "can move … MPIT markers belonging to other powers" and is "not
- *     limited to influencing a single power … in any direction".
- *  2. RU-9 / any home-card declaration — the event resolved correctly but left
- *     only an entitlement, and the Rule 34 bot had no declaration row, so its
- *     very next move (`pass`) cleared the entitlement.  In solo play the card
- *     therefore read as "no effect".
- *  3. OT-11 Modernization — only the +1 stability settled.  12.13.1's offer
- *     round (another power gives a card, OT puts it into industrialization, the
- *     giver draws) and the "no player gives you a card → 3 CP" fallback were
- *     missing, and the `modernization` flag the handler wrote was read by
- *     nothing.
+ *  1. A019 Skilled Diplomats — the 4 CP were spent by a *single* answer, though
+ *     12.7 lets a player "move … MPIT markers belonging to other powers" and is
+ *     "not limited to influencing a single power … in any direction".
+ *  2. RU-9 / any home-card declaration — the event left only an entitlement, and
+ *     the Rule 34 bot had no declaration row, so its next `pass` cleared it and
+ *     solo play read the card as "no effect".
+ *  3. OT-11 Modernization — only the +1 stability settled; 12.13.1's offer round
+ *     and the "no player gives you a card → 3 CP" fallback were missing.
  */
 import type {Ctx} from "boardgame.io";
 import {setupImperialElegy} from "./engine/setup";
@@ -79,7 +70,6 @@ describe("A019 Skilled Diplomats — 4 CP on the MPIT", () => {
     expect(G.pending).toBeNull();
     expect(G.powers.GE.mpit).toEqual({te: 0, ta: 2, neutral: 1});
     expect(G.powers.UK.mpit).toEqual({te: 1, ta: 0, neutral: 1});
-    // OT starts with 1 neutral influence; the card added one more.
     expect(G.powers.OT.mpit.neutral).toBe(2);
   });
 
@@ -130,7 +120,7 @@ describe("RU-9 Russo-Turkish Wars — the bot declares the war the card funds", 
     )).toBeUndefined();
     expect(G.war?.attacker).toBe("RU");
     // 13.4 allows a non-player defender, but the Ottomans are a player power
-    // here, so the declaration is a plain player war that RU-9 funds.
+    // here, so this is a plain player war that RU-9 funds.
     expect(G.war?.defender).toBe("OT");
     expect(G.war?.declarationCard).toBe("IE-H-RU-9");
     expect(warDeclarationEntitlement(G, "RU")).toBeNull();
@@ -149,9 +139,8 @@ describe("RU-9 Russo-Turkish Wars — the bot declares the war the card funds", 
       const G = setup(power, card);
       playCard(G, makeCtx(seatOf(power)), card, "event");
       const move = botDecision(G, {...botCtx(G), currentPlayer: seatOf(power)} as Ctx, power);
-      // Jihad needs a legal defender (RU, or a power holding an OT home); on the
-      // campaign board Russia qualifies.  Bismarck needs a German unification
-      // target, which the enumeration only offers once one is legal.
+      // Jihad needs a legal defender (RU, or a power holding an OT home) and
+      // Bismarck a legal German unification target; the campaign board offers both.
       if (warDeclarationEntitlement(G, power) !== null) {
         expect(["declareWar", "pass"]).toContain(move.move);
       }
@@ -211,7 +200,6 @@ describe("OT-11 Modernization — 12.13.1 offer round", () => {
     G.powers.UK.hand = ["IE-A029"];
     for (const power of ["GE", "FR", "AU", "RU"] as Power[]) G.powers[power].hand = [];
     playCard(G, makeCtx(seatOf("OT")), "IE-H-OT-11", "event");
-    // Only the UK can offer, so the chain is offer -> accept.
     expect(G.pending?.power).toBe("UK");
     answer(G, "UK", "offer:IE-A029");
     expect(G.pending?.power).toBe("OT");
@@ -258,15 +246,14 @@ describe("OT-11 Modernization — 12.13.1 offer round", () => {
     for (const power of ["GE", "FR", "AU", "RU"] as Power[]) G.powers[power].hand = [];
     G.wtt = 3;
     playCard(G, makeCtx(seatOf("OT")), "IE-H-OT-11", "event");
-    // The mandatory event is offerable at all — 12.13.1 prints what happens
-    // when one is given.
+    // The mandatory event is offerable at all — 12.13.1 prints what happens if
+    // one is given.
     expect(G.pending?.options.map((o) => o.id)).toContain("offer:IE-A104");
     answer(G, "UK", "offer:IE-A104");
     answer(G, "OT", "accept:IE-A104");
 
     expect(G.wtt).toBe(2);
     expect(G.pending).toBeNull();
-    // The card is industrializing, not played for CP.
     expect(G.cpRemaining).toBe(0);
     expect(G.powers.OT.industryCard).toBe("IE-A104");
     // One physical card, one zone: not also in the discard pile.
@@ -320,7 +307,7 @@ describe("OT-11 Modernization — 12.13.1 offer round", () => {
     for (const offer of offers) {
       const card = offer.id.slice("offer:".length);
       // A home card is the power's own reserved card, never a gift; a mandatory
-      // event is (12.13.1 says OT then conducts it).
+      // event is (12.13.1 has OT conduct it).
       expect(cardById(card as never).kind).not.toBe("home");
     }
   });

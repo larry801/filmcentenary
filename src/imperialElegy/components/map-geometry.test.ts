@@ -82,7 +82,6 @@ describe("map view", () => {
     );
     expect(view.k).toBeGreaterThan(MIN_ZOOM);
     expect(view.k).toBeLessThan(MAX_ZOOM);
-    // Both points stay inside the paper.
     for (const point of [{x: 1500, y: 1500}, {x: 4000, y: 2500}]) {
       const screenX = point.x * view.k + view.x;
       expect(screenX).toBeGreaterThanOrEqual(BOARD.x);
@@ -99,9 +98,7 @@ describe("pointer mapping", () => {
   const rect = {left: 0, top: 0, width: 900, height: 600};
 
   test("the paper corner maps to the paper origin", () => {
-    // Zoom 1 with no pan: the paper's top-left corner is the viewBox origin.
-    // The 900x600 viewport letterboxes the paper vertically, so the corner is
-    // a few pixels below the top of the element.
+    // Zoom 1 with no pan: the corner is the viewBox origin, letterboxed vertically.
     const fit = Math.min(rect.width / BOARD.width, rect.height / BOARD.height);
     const offsetY = (rect.height - BOARD.height * fit) / 2;
     const point = toBoardPoint({x: 0, y: offsetY}, rect, BOARD, {k: 1, x: 0, y: 0});
@@ -116,8 +113,7 @@ describe("pointer mapping", () => {
   });
 
   test("letterboxing is accounted for", () => {
-    // A paper wider than the viewport leaves vertical bars; a click in the bar
-    // must map outside the paper rather than to a shifted point.
+    // A paper wider than the viewport leaves vertical bars; a click there maps outside.
     const wide = {left: 0, top: 0, width: 1200, height: 400};
     const point = toBoardPoint({x: 600, y: 200}, wide, BOARD, {k: 1, x: 0, y: 0});
     expect(point.x).toBeCloseTo(BOARD.x + BOARD.width / 2, -1);
@@ -126,16 +122,12 @@ describe("pointer mapping", () => {
 
   test("panning and zooming are inverted correctly", () => {
     const view = {k: 2.5, x: -1200, y: -800};
-    // The viewBox starts at the paper origin, so board space and viewBox space
-    // differ by that origin only through the translation.
     const rect2 = {left: 40, top: 20, width: 900, height: 600};
     const boardPoint = {x: 3123, y: 2456};
-    // Where does that board point land on screen?
     const fit = Math.min(rect2.width / BOARD.width, rect2.height / BOARD.height);
     const offsetX = (rect2.width - BOARD.width * fit) / 2;
     const offsetY = (rect2.height - BOARD.height * fit) / 2;
-    // The viewBox starts at the paper origin, so the board point becomes a
-    // viewBox position first and a screen position second.
+    // The board point becomes a viewBox position first, then a screen position.
     const boxX = boardPoint.x * view.k + view.x;
     const boxY = boardPoint.y * view.k + view.y;
     const clientX = rect2.left + offsetX + (boxX - BOARD.x) * fit;
@@ -281,9 +273,8 @@ describe("panning after a pinch", () => {
   });
 
   test("a step from the zoom the pinch reached does not undo the pinch", () => {
-    // The finger left on the glass drifts a few pixels after the other one
-    // lifts.  It must pan the zoomed view, not drag it back to the zoom the
-    // whole gesture started at (the old bug: the gesture's stored view).
+    // The finger left on the glass drifts after the other lifts: it must pan the
+    // zoomed view, not drag it back to the zoom the gesture started at.
     const pinched = zoomAt({k: 1, x: 0, y: 0}, 4, {x: 3000, y: 2500}, BOARD);
     const after = panBy(pinched, 8, -6, fit, BOARD);
     expect(after.k).toBeCloseTo(pinched.k, 6);
@@ -318,8 +309,7 @@ describe("marker detail tiers", () => {
   });
 
   test("the same phone zoom is a dot tier while the desktop is not", () => {
-    // A phone at fit zoom and a desktop at fit zoom differ by ~2.6x in pixels
-    // per board unit, which is exactly why the tier is decided in pixels.
+    // A phone and a desktop at fit zoom differ ~2.6x in pixels per board unit.
     const phone = unitsPerPixel({width: 348, height: 541}, BOARD, 1);
     const desktop = unitsPerPixel({width: 1002, height: 591}, BOARD, 1);
     expect(markerTier(74 / phone)).toBe("dot");
@@ -343,9 +333,7 @@ describe("marker shrinking", () => {
   });
 
   test("the squared-distance ranking picks the same radius as a full hypot scan", () => {
-    // The performance fix ranks candidates by squared distance and calls
-    // `hypot` once for the winner.  Squared distance is monotonic, so the
-    // winner must be identical, and the radius must stay bit-identical.
+    // The fix ranks by squared distance and calls `hypot` once: same winner.
     const points = [
       {id: "a", x: 0, y: 0, radius: 74},
       {id: "b", x: 100, y: 0, radius: 74},
@@ -412,8 +400,8 @@ describe("theatres", () => {
   });
 
   test("a theatre view keeps its spaces readable on a phone", () => {
-    // The whole point of the framing: at fit zoom a phone draws two neighbours
-    // eight pixels apart; inside a theatre they must be at least 20.
+    // The framing's point: at fit zoom a phone draws neighbours eight pixels
+    // apart; inside a theatre they must be at least 20.
     for (const theatre of THEATRES) {
       if (theatre.id === "all") continue;
       const view = viewForTheatre(theatre, BOARD, phone);
@@ -449,8 +437,7 @@ describe("theatres", () => {
   });
 
   test("a point on a border picks the tighter of the two theatres", () => {
-    // Berlin sits inside both the central-European and the eastern theatre;
-    // the tighter one is where the fighting around it is legible.
+    // Berlin sits in two theatres; the tighter one keeps its fighting legible.
     expect(theatreOf(SPACES.berlin).id).toBe("centralEurope");
     expect(theatreOf(SPACES.london).id).toBe("westEurope");
     expect(theatreOf(SPACES.istanbul).id).toBe("balkansNearEast");
@@ -481,8 +468,7 @@ describe("theatres", () => {
       expect(own.length).toBeGreaterThan(0);
       for (const id of own) {
         const space = SPACES[id];
-        // The section crops overlap at their edges; the important guarantee is
-        // that the sheet's centre and own spaces are not cropped off.
+        // Sections crop at their edges; centre and own spaces must survive.
         if (section.id === "europeAmerica" && space.region === "northAmerica") {
           expect(space.x).toBeGreaterThanOrEqual(section.box.x);
         }

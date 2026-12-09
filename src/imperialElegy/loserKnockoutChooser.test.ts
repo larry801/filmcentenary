@@ -1,13 +1,10 @@
 /**
- * Rule 16.1.6 — who chooses the losing side's knockout treaty option.
- *
- * "If a player lost a war but knocked out the winner's ally before the war
- * ended, the loser chooses their treaty option after the winner."  The power
- * that actually made the knockout is recorded on `war.knockedOut[].captor`, and
- * the losing side's stage is answered by that power — not automatically by the
- * losing primary.  A knockout made by an ally of the losing primary therefore
- * gives that ally its own mandatory `treatyOption` decision after the winner's
- * picks; the winner keeps the final say over its own side's knockouts (16.2).
+ * Rule 16.1.6 — who chooses the losing side's knockout treaty option: "If a
+ * player lost a war but knocked out the winner's ally before the war ended, the
+ * loser chooses their treaty option after the winner." The power that made the
+ * knockout is `war.knockedOut[].captor`, so the losing side's stage is answered
+ * by that power, not automatically by the losing primary. The winner keeps the
+ * final say over its own side's knockouts (16.2).
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -162,7 +159,6 @@ describe("16.1.6 losing-side chooser", () => {
     resolvePending(G, ge, "realignment#FR");
     expect(G.pending?.power).toBe("FR");
 
-    // The losing primary AU and the winner cannot answer it.
     expect(resolvePending(G, makeCtx(seat("AU")), "warReparations#RU")).toBe(INVALID_MOVE);
     expect(resolvePending(G, makeCtx(seat("GE")), "warReparations#RU")).toBe(INVALID_MOVE);
     expect(G.pending?.power).toBe("FR");
@@ -170,7 +166,6 @@ describe("16.1.6 losing-side chooser", () => {
     const ruBefore = G.powers.RU.cardMarkers;
     expect(resolvePending(G, makeCtx(seat("FR")), "warReparations#RU")).toBeUndefined();
     expect(G.powers.RU.cardMarkers).toBe(ruBefore - 1);
-    // The reparation goes to FR's side primary (AU) by default.
     expect(G.powers.AU.cardMarkers).toBe(1);
     expect(G.war).toBeNull();
     finishSettlement(G, makeCtx(seat("GE")));
@@ -190,7 +185,6 @@ describe("16.1.6 losing-side chooser", () => {
     expect(auView.pending?.power).toBe("FR");
     expect(auView.pending?.options).toEqual([]);
     expect(auView.pending?.context).toEqual({});
-    // The deciding ally keeps them.
     const frView = redactForView(G, seat("FR"));
     expect(frView.pending?.options.map((entry) => entry.id)).toContain("warReparations#RU");
     expect(frView.pending?.context?.stage).toBe("loser");

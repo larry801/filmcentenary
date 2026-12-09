@@ -1,9 +1,8 @@
 /**
- * Rule 3.4.1 — every path that moves units between the Black Sea and the
- * Eastern Mediterranean asks the Dardanelles controller, not only the live
- * wrappers: direct `performGwManeuver` callers (including joint naval
- * operations, where each contingent needs its own grant) and the free
- * demobilization naval move.
+ * Rule 3.4.1 — every path that moves units between the Black Sea and the Eastern
+ * Mediterranean asks the Dardanelles controller, not just the live wrappers:
+ * direct `performGwManeuver` callers (joint naval operations need one grant per
+ * contingent) and the free demobilization naval move.
  */
 
 import type {Ctx} from "boardgame.io";

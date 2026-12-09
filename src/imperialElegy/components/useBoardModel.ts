@@ -1,11 +1,7 @@
 /**
- * Derived state for the Imperial Elegy board.
- *
- * The whole non-presentational body of the board lives here: React state,
- * effects (bot driver, seat reporting, keyboard targeting), rules helpers and
- * every value the layout needs.  BoardLayout never computes game state; it only
- * renders this model, which keeps the rules-facing code testable and the
- * presentation file focused on markup.
+ * Derived state for the Imperial Elegy board: React state, effects (bot driver,
+ * seat reporting, keyboard targeting), rules helpers and every value the layout
+ * needs.  `BoardLayout` never computes game state; it only renders this model.
  */
 import React from "react";
 import {Ctx} from "boardgame.io";
@@ -76,15 +72,9 @@ const EMPTY_SEATS: ReadonlySet<Power> = new Set<Power>();
 
 /**
  * Decisions whose printed benefit is mandatory ("gains", "set manpower", a tied
- * alliance direction, returning an NG).  The panel's generic 拒绝 is only a
- * convenience for optional windows; offering it here would let a player decline
- * a benefit the rules grant — or, worse, silently pick the option the engine's
- * unattended fallback would.  These kinds answer only through their printed
- * options.  The engine's `declinePending` stays available as the unattended
- * fallback for bots and stale clients.
- *
- * Exported for the decline audit (`pendingDeclineAudit.test.ts`), which keeps
- * this set, the panel's decline-equivalent ids, and `PENDING_KINDS` in step.
+ * alliance direction, returning an NG).  The generic 拒绝 is for optional windows
+ * only: offering it would let a player decline a granted benefit, or silently
+ * take the engine's fallback option.  Exported for `pendingDeclineAudit.test.ts`.
  */
 export const MANDATORY_PENDING_KINDS: ReadonlySet<string> = new Set([
   "metternich",
@@ -92,78 +82,61 @@ export const MANDATORY_PENDING_KINDS: ReadonlySet<string> = new Set([
   "manpowerExcess",
   "allianceTie",
   "goalChoice",
-  // 2.4/20.11 ("keep one, return the other two") and the 1870/1880 printed
-  // setup choices: every one of these must be answered, so the generic 拒绝
-  // must not be offered.  Declining them only re-opens the same decision.
+  // 2.4/20.11: keep one NG, return the other two; the 1870/1880 picks are mandatory too.
   "startingGoal",
   "scenarioGoalChoice",
   "francoPrussianConcession",
-  // Alternate-GW setup step 2: every build point must be spent on stability or
-  // industry.  The engine's decline fallback would silently spend it on the
-  // first option (stability +1), so 拒绝 here lies about what it does.
+  // Alternate-GW step 2: every build point must be spent; decline would spend it on stability +1.
   "gwBuildPoint",
-  // 20.12/A026: the Qing stability-or-marker answer is mandatory; decline
-  // auto-picks the first option (declineEndPhasePending).
+  // 20.12/A026: the Qing stability-or-marker answer is mandatory; decline auto-picks option 1.
   "qingPenalty",
   // 5.5.3/5.6.2: which unit loses a step — decline is refused outright.
   "impulseLoss",
-  // The support window self-answers with its printed "done"; the
-  // miscommunication window (supportDeny) has no done and auto-picks a space.
+  // The support window self-answers with its printed "done"; supportDeny auto-picks a space.
   "combatSupport",
   // 28.1.1: retreat is mandatory; decline auto-picks the first legal space.
   "combatRetreat",
   // 19.5: the attacker must name the box a two-box port battle counts as.
   "navalPortBox",
-  // 16.1.6: a two-sided knockout needs the order chosen; decline falls back to
-  // initiative order instead of asking.
+  // 16.1.6: a two-sided knockout needs the order chosen; decline falls back to initiative order.
   "whitePeaceOrder",
-  // The follow-up picker for a treaty option that names a space: declining
-  // would advance the stage and skip the cession the winner already chose.
+  // Treaty option naming a space: declining would skip the cession the winner chose.
   "treatySpace",
-  // Combat answer sheets whose decline the engine refuses outright (or whose
-  // fallback would auto-commit): the printed choice is the only answer.
+  // Combat answer sheets the engine refuses to decline, or whose fallback auto-commits.
   "combatCard",
   "combatDiscard",
   "combatLosses",
   "decisiveBattle",
   // 20.11: the displaced naval unit must return to a nearest friendly port.
   "movementDestination",
-  // 27.5.2: the second drafted reduced army needs its home key; declining
-  // forfeits the army.
+  // 27.5.2: the second drafted reduced army needs its home key; declining forfeits it.
   "gwDraft",
-  // 12.7: MPIT markers are allocated until the printed amount is spent; decline
-  // auto-picks a column shift.
+  // 12.7: MPIT markers are spent to the printed amount; decline auto-picks a column shift.
   "mpitAllocation",
   // 33.4: discard a card or take the -1 marker — no third answer exists.
   "auUnstable",
   // 29.2: the losing alliance must say which unit takes the colonial-war loss.
   "gwColonialLoss",
-  // 23.x: the crisis roll, incident and joined alliance resolve through the
-  // printed choices; decline auto-picks the first one.
+  // 23.x: crisis roll, incident and joined alliance; decline auto-picks the first option.
   "crisis",
   "crisisIncident",
   "crisisAlliance",
-  // 25.5/25.6/25.6.1: the Outbreak Step's goal keep, track boost and UK EC host
-  // are printed mandatory choices; decline auto-picks the first option.
+  // 25.5/25.6/25.6.1: the Outbreak Step's goal keep, track boost and UK EC host are mandatory.
   "outbreakGoal",
   "nationalWillBoost",
   "nationalWillEcHost",
-  // 22.x: Italy's internal war, petition, nationalist wave, naval base and
-  // Ottoman-war choices are all mandatory picks.
+  // 22.x: Italy's internal war, petition, nationalist wave, naval base and Ottoman war.
   "italianInternalWar",
   "italianPetition",
   "italianNationalistWave",
   "italyNavalBase",
   "italyOttomanWar",
-  // 29.3: the free-redeployment destination must be named; decline is refused
-  // outright (the deploy step's own skip covers backing out).
+  // 29.3: the free-redeployment destination must be named; decline is refused.
   "gwNeutralDestination",
   // 29.3: the free-deploy space must be named; decline is refused outright.
   "gwNeutralDeploy",
-  // Card and event choices: decline resolves to the printed "done" when one
-  // exists and silently picks the first option otherwise, so the generic
-  // 拒绝 is never a distinct answer here.  An event that may be skipped
-  // prints its own no-op (pass/done/none), which stays.
+  // Card and event choices: decline resolves to the printed done, else the first option;
+  // an event that may be skipped prints its own pass/done/none.
   "eventTargetSpace",
   "eventTargetPower",
   "eventChoice",
@@ -177,11 +150,7 @@ export interface BoardModelProps {
   hotseat?: boolean;
   /** Rule 34 seat hand-over is offered; the solo page sets this false. */
   allowSeatHandover?: boolean;
-  /**
-   * Force the hand tray open (or shut) instead of the viewport default.  The
-   * board itself never passes this; it exists for embeds and for the rules
-   * suites, which assert on the tray's contents.
-   */
+  /** Force the hand tray open (or shut); used by embeds and the rules suites. */
   handOpen?: boolean;
   /** Draw every hand card's operations inline (tests/embeds). */
   expandHand?: boolean;
@@ -199,12 +168,9 @@ export interface BoardModelProps {
 const PHONE_QUERY = "(max-width: 767px)";
 
 /**
- * Whether the layout is the phone one.
- *
- * SSR and the node test environment have no `window`, and the safe default
- * there is the desktop layout: the phone dock only makes sense once a real
- * viewport exists.  The query is subscribed to so a resize (or a rotate) flips
- * the shell without remounting the board.
+ * Whether the layout is the phone one.  SSR and the node test environment have no
+ * `window`, where desktop is the safe default.  The query is subscribed to, so a
+ * resize or rotate flips the shell without remounting the board.
  */
 export const useIsPhone = (): boolean => {
   const read = (): boolean =>
@@ -217,8 +183,7 @@ export const useIsPhone = (): boolean => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const query = window.matchMedia(PHONE_QUERY);
     const onChange = (event: MediaQueryListEvent) => setIsPhone(event.matches);
-    // The initial value was read before the first paint of an effect; re-read
-    // in case the viewport changed between render and subscribe.
+    // Re-read on subscribe in case the viewport changed between render and effect.
     setIsPhone(query.matches);
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
@@ -233,8 +198,7 @@ export const useBoardModel = ({
 }: BoardModelProps) => {
   i18n.use();
   const t = injectedUi?.i18n ?? ieT();
-  // A suite that stubs the i18n module publishes its locale through
-  // `panelLocale.ts`; production never sets it and the real locale wins.
+  // A suite that stubs i18n publishes its locale via `panelLocale.ts`; production never sets it.
   const actualLocale = resolveLocale(
     injectedUi?.locale !== undefined ? injectedUi : {...injectedUi, locale: panelLocaleView},
     () => i18n.getLocaleName(),
@@ -248,19 +212,9 @@ export const useBoardModel = ({
     : interaction.kind === "targeting" ? interaction.from
       : interaction.space;
   /**
-   * The selected unit(s).
-   *
-   * A targeting interaction carries `sources`, and the soft mode enters
-   * targeting the moment a unit is selected — so reading the selection only
-   * from `kind: "unit"` made it vanish on the very next render.  That is why
-   * `aria-pressed` never lit up and why the Orders rows for a selected unit
-   * could not be found: the selection was real for one frame only.  The
-   * selection now survives its own targeting mode.
-   */
-  /**
-   * A stable key for the selection.  `selectionSources` is rebuilt on every
-   * render, so anything memoised on the array identity (the Orders rows, the
-   * soft-targeting effect) would recompute every frame.
+   * The selected unit(s).  Targeting carries `sources` and soft mode enters
+   * targeting as soon as a unit is picked, so reading only `kind: "unit"` made the
+   * selection vanish on the next render; it must survive its own targeting mode.
    */
   const selectionKey = interaction.kind === "unit"
     ? [interaction.unit, ...(interaction.extra ?? [])].join(",")
@@ -268,7 +222,6 @@ export const useBoardModel = ({
   const selectionSources: string[] = React.useMemo(
     () => selectedUnitIds(interaction),
     // The key is the identity: same units, same array.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [selectionKey],
   );
   const selectedUnit: string | null = selectionSources[0] ?? null;
@@ -277,13 +230,9 @@ export const useBoardModel = ({
   const navalFrom: SpaceId | null = targeting?.intent === "navalBattle" ? targeting.from : null;
   const [board, setBoard] = React.useState<"world" | "greatWar">("world");
   const [railTab, setRailTab] = React.useState("action");
-  // The Orders panel's page.  A view preference: it is not part of `G`, so a
-  // save or a seat switch leaves it behind, and the panel falls back to the
-  // actions page whenever a page stops existing (the naval one is conditional).
+  // The Orders panel's page: a view preference, dropped by a save or seat switch.
   const [ordersTab, setOrdersTab] = React.useState<OrdersTab>("actions");
-  // Phone layout: the context rail folds to its tab strip so the map owns the
-  // screen.  `narrow` is read once on mount (and on resize) rather than per
-  // render; SSR has no window and stays on the desktop column.
+  // Phone layout: the rail folds to its tab strip so the map owns the screen (SSR stays desktop).
   const [railOpen, setRailOpen] = React.useState(false);
   const [narrow, setNarrow] = React.useState(() =>
     typeof window !== "undefined" && window.innerWidth < 768);
@@ -295,9 +244,7 @@ export const useBoardModel = ({
     query.addEventListener("change", sync);
     return () => query.removeEventListener("change", sync);
   }, []);
-  // The declaration form's own choices (defender, aim, objective, CP and the
-  // 14.1 clauses) live inside `WarDeclarationPanel`; the model only reports
-  // whether a declaration is waiting, for the War tab's badge.
+  // The declaration form's choices live in `WarDeclarationPanel`; the model only badges the War tab.
   const [warAlly, setWarAlly] = React.useState<Power>(POWER_KEYS.find((p) => p !== viewer) ?? "UK");
   const [warMinor, setWarMinor] = React.useState<string>("");
   // 11.1: the deals page's own form state (target, counts, promises).
@@ -313,9 +260,8 @@ export const useBoardModel = ({
   const [tsrrUnitId, setTsrrUnitId] = React.useState<string>("");
   const [easternAmbitionsTargetId, setEasternAmbitionsTargetId] = React.useState<string>("");
   const [tsrrTo, setTsrrTo] = React.useState<string>("");
-  // 22.5(2): the Polish reserve army is optional, so it has its own opt-out.
-  // Keep this hook after `tsrrTo`: hook order is observable to the suites that
-  // stub `React.useState` positionally.
+  // 22.5(2): the Polish reserve army is optional, so it has its own opt-out.  Keep
+  // this hook after `tsrrTo`: suites stub `React.useState` positionally.
   const [polishReserve, setPolishReserve] = React.useState(true);
   const [gwTransferTo, setGwTransferTo] = React.useState<string>("");
   const [gwTransferAmount, setGwTransferAmount] = React.useState(1);
@@ -324,31 +270,22 @@ export const useBoardModel = ({
   // 26.2: the US major's one-CP transfer recipient.
   const [gwUsTransferTo, setGwUsTransferTo] = React.useState<string>("");
   const [dockCollapsed, setDockCollapsed] = React.useState(false);
-  // The required card choices are dialogs the player opens, not pop-ups.  The
-  // diplomacy home card used to raise itself the instant the phase began, which
-  // covered the negotiation table (11.0/11.1) before anyone could talk; the
-  // seat now negotiates first and opens the choice when it is done.  A closed
-  // dialog keeps the choice outstanding, so the dock's button brings it back.
-  // The home-card chooser is a dialog the reader opens; the shell keeps the
-  // flag for a hotseat, because a seat's board is built only while it is in
-  // front and would otherwise forget that it had opened the chooser.
+  // The required card choices are dialogs the player opens, not pop-ups: raising the
+  // home card when diplomacy began covered the negotiation table (11.0/11.1).  A
+  // closed dialog leaves the choice owed, so the dock's button brings it back; the
+  // flag lives in the shell because a hotseat board only exists while in front.
   const [localHomeCardDialogOpen, setLocalHomeCardDialogOpen] = React.useState(false);
   // The phone shell is one bottom sheet; `mobileTab` picks the body it shows.
   const isPhone = useIsPhone();
   const [mobileTab, setMobileTab] = React.useState<MobileTab>("orders");
-  // Both shells start with the hand folded to its 44 px bar: the map is the
-  // surface a player reads first, and the bar already carries the card count.
-  // An explicit `handOpen` (tests, embeds) still opens it.
+  // Both shells start with the hand folded to its 44 px bar: the map is read first,
+  // and the bar already carries the count.  An explicit `handOpen` still opens it.
   const [trayOpen, setTrayOpen] = React.useState(() => handOpen ?? false);
   const [trayExpanded, setTrayExpanded] = React.useState(false);
-  // The instruction panel is a drawer on desktop: the map owns the screen until
-  // a decision, a battle or the reader asks for the orders.
+  // The instruction panel is a desktop drawer; the map owns the screen until asked.
   const [panelOpen, setPanelOpen] = React.useState(false);
-  // The full-screen map is a layout mode, not the browser Fullscreen API: the
-  // site bar, the strip, the footer and the desktop hand hide and the map
-  // takes the viewport, with a small HUD over it.  Session-only on purpose
-  // (like `panelOpen`): landing chrome-less after a reload would be
-  // disorienting, and a view preference must not enter a save.
+  // The full-screen map is a layout mode, not the Fullscreen API; session-only like
+  // `panelOpen`, so a view preference never enters a save.
   const [mapFullscreen, setMapFullscreen] = React.useState(false);
   const [cardFaceMode, setCardFaceMode] = useCardFaceMode();
   const [mapView, setMapView] = useMapView();
@@ -360,8 +297,7 @@ export const useBoardModel = ({
   const [transportTo, setTransportTo] = React.useState<string>("");
   const [transportLand, setTransportLand] = React.useState<string>("");
   const [interceptPort, setInterceptPort] = React.useState<string>("");
-  // A test/SSR renderer may mock useContext without a provider; the default
-  // context value is equivalent to this fallback.
+  // A test/SSR renderer may mock useContext without a provider; the default equals this fallback.
   const seatUi = React.useContext(SeatUiContext) ?? injectedUi?.seatUi ?? {currentSeat: null};
   const shellChoiceOpen = viewer !== null && seatUi.choiceOpen !== undefined
     ? seatUi.choiceOpen[viewer] === true
@@ -373,14 +309,11 @@ export const useBoardModel = ({
   }, [viewer, seatUi.setChoiceOpen]);
 
   React.useEffect(() => {
-    // Only the visible seat reports to the shared strip.  Hidden boards keep
-    // their effects running (the bots depend on them) but must not make the
-    // shell re-render on every one of their state syncs.
+    // Only the visible seat reports to the shared strip.  Hidden boards keep their
+    // effects running (the bots need them) but must not re-render the shell.
     if (hotseat && seatUi.currentSeat !== viewer) return;
     seatUi.onGameState?.(G);
-    // The report carries public seat fields only; explicit deps keep the loop
-    // closed (a snapshot update cannot change G or the current seat).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // The report carries public seat fields only; explicit deps close the loop.
   }, [G, hotseat, viewer, seatUi.currentSeat, seatUi.onGameState]);
 
   const me = viewer ? G.powers[viewer] : null;
@@ -388,53 +321,39 @@ export const useBoardModel = ({
   const active = G.activePower;
   const isActive = viewer !== null && viewer === active;
   const eliminated = me?.eliminated === true;
-  // Rule 34: a bot seat is driven by the bot and is read-only for whoever is
-  // looking at it.  Hotseat names its bots in the client-side seat toggles, an
-  // online match names them in the public `G.bots` list that the lobby's
-  // `setupData.bots` produced, so both sources are folded together here.  Every
-  // "may act" flag below folds this in, so no control on a bot seat can be
-  // clicked.
+  // Rule 34: a bot seat is driven by the bot and read-only for whoever looks at it.
+  // Hotseat names its bots in the client-side toggles, an online match in `G.bots`;
+  // every "may act" flag below folds this in, so no control on a bot seat clicks.
   const botContext = React.useContext(BotSeatsContext);
   const contextBotSeats = botContext?.seats ?? injectedUi?.botSeats ?? EMPTY_SEATS;
-  // Rule 34 sources of truth:
-  //  - online matches list their server-driven seats in `G.bots`;
-  //  - a hotseat match's seat setup lives in the shell (the context), and an
-  //    in-match handover writes both that set and the public `G.bots` list, so
-  //    the engine, a saved replay and the server driver all agree.
-  //
-  // The union covers a state-only transition (an online match, or a seat the
-  // server took over); a take-back clears both sides, so a reclaimed seat is
-  // not kept alive by the stale half.
+  // Rule 34 sources of truth: online matches list server-driven seats in `G.bots`; a
+  // hotseat match's setup lives in the shell, and a handover writes both.  The union
+  // covers a state-only transition; a take-back clears both sides.
   const botSeats = React.useMemo<ReadonlySet<Power>>(() => {
     const matchBots = botPowersOf(G);
     if (contextBotSeats.size === 0) return new Set<Power>(matchBots);
     return new Set<Power>([...contextBotSeats, ...matchBots]);
   }, [G, contextBotSeats]);
   const isBotViewer = viewer !== null && botSeats.has(viewer);
-  // The local shells publish a one-step undo; the plugin's filtered view says
-  // whether *this* seat owns the last point and may dispatch the move.  A battle
-  // is a report (the dock stays reachable), so it does not hide the control; an
-  // own decision raises a dialog over the dock, which offers its own undo.  A
-  // finished match offers none: the master refuses every action after gameover.
+  // The local shells publish a one-step undo; the filtered view says whether this
+  // seat owns the last point.  A finished match offers none (the master refuses
+  // every action after gameover); a battle is a report, so the dock stays reachable.
   const canUndo = undoAvailableIn(plugins) && viewer !== null && !eliminated && !isBotViewer && G.result === null;
   const pending = G.pending;
   const canDecide = pending !== null && viewer !== null && pending.power === viewer && !isBotViewer;
   const war = G.war;
   const gw = G.gw;
   const battle = G.battle;
-  // When a war (or the Great War) starts, bring its panel into view once; the
-  // player can still switch back to Action without the tab fighting them.  Both
-  // shells are driven: a desktop turn panel reads `railTab`, and a phone's one
-  // bottom sheet reads `mobileTab`.  Declaring a war used to leave the reader on
-  // Orders, where the declaration appeared to have done nothing.
+  // When a war (or the Great War) starts, bring its panel into view once, without
+  // fighting a later manual switch: a declaration that left the reader on Orders
+  // looked like it had done nothing.
   const warWasActive = React.useRef(war !== null || gw !== null);
   React.useEffect(() => {
     const hasWar = war !== null || gw !== null;
     if (hasWar && !warWasActive.current) {
       setRailTab("war");
-      // The phone's War body only shows while its sheet is open, so the same
-      // edge brings the sheet up at half height (the decision edge does the
-      // same); a reader who collapses it afterwards keeps it collapsed.
+      // The phone's War body only shows while its sheet is open, so the same edge
+      // brings the sheet up at half height; a reader who collapses it stays collapsed.
       setMobileTab("war");
       if (isPhone) {
         setTrayOpen(true);
@@ -444,11 +363,9 @@ export const useBoardModel = ({
     warWasActive.current = hasWar;
   }, [war, gw, isPhone]);
 
-  // A finished bot war leaves the War body in front; the next human impulse
-  // then has no visible Orders tab (action/space/influence/naval), so the seat
-  // that just took the impulse sees no way to act.  Bring Orders back on the
-  // false→true edge of "this viewer holds the action impulse", exactly once, so
-  // a player who deliberately opened War during their own turn stays there.
+  // A finished bot war leaves the War body in front, hiding the Orders tab.  Bring
+  // Orders back once on the false→true edge of "this viewer holds the impulse", so a
+  // deliberate switch during one's own turn stays.
   const viewerHoldsImpulse = viewer !== null && G.activePower === viewer
     && (G.phase === "action" || G.phase === "wartime");
   const viewerHeldImpulse = React.useRef(false);
@@ -460,11 +377,9 @@ export const useBoardModel = ({
     viewerHeldImpulse.current = viewerHoldsImpulse;
   }, [viewerHoldsImpulse]);
 
-  // A decision arriving on a phone brings the one bottom sheet up to half
-  // height on the Orders tab.  It fires on the false→true edge only, so a
-  // player who collapses the sheet while answering keeps it collapsed; when the
-  // decision clears the state is left alone, so the sheet does not jump.
-  // Desktop's tray behaviour is untouched.
+  // A decision arriving on a phone brings the bottom sheet up to half height on
+  // Orders, on the false→true edge only, so a collapsed sheet stays collapsed and
+  // nothing jumps when the decision clears.  Desktop's tray is untouched.
   const decisionOwed = Boolean(pending || battle || G.result);
   const decisionWasOwed = React.useRef(decisionOwed);
   React.useEffect(() => {
@@ -496,24 +411,20 @@ export const useBoardModel = ({
   const forcedPassTitle = bi(actualLocale,
     "A card in hand forbids passing (The Dual Monarchy / Exhaustion). Play it for CP or its event first.",
     "手中有禁止停牌的牌（二元君主国 / 精疲力竭）。请先作为 CP 或事件打出。");
-  // 12.0 has no "end my impulse" action: one button finishes a used impulse and
-  // skips an unused one.  Only the unused case can be illegal — a hand that is
-  // too full, or holds a home card / mandatory event.
+  // 12.0 has no "end my impulse" action: one button finishes a used impulse and skips an
+  // unused one; only the unused case can be illegal (full hand, home card or mandatory event).
   const actedThisImpulse = viewer !== null && hasActedThisImpulse(G, viewer);
   const passBlocked = viewer !== null && phase === "action" && !actedThisImpulse && !canPassNow(G, viewer);
   const passBlockedTitle = bi(actualLocale,
     "Passing needs at most one card in hand (two for the UK), with no home card or mandatory event.",
     "停牌需要手牌不超过 1 张（英国 2 张），且不能持有本国牌或强制事件。");
-  // 27.1/27.3: the Great War's own exit lives in the pinned dock too.  The
-  // War tab keeps its copies, but a seat that only reads the dock (the way
-  // every campaign phase is played) used to have no visible way to end an
-  // impulse, so the maneuver looked stalled after the first action.
+  // 27.1/27.3: the Great War's own exit lives in the pinned dock too, so a dock-only
+  // reader is never left with no visible way to end an impulse.
   const gwImpulseProblem = viewer !== null && phase === "gwManeuver" ? gwFinishImpulseProblem(G, viewer) : null;
   const gwImpulseActed = viewer !== null && phase === "gwManeuver"
     ? currentGwImpulse(G, viewer).acted === true || G.gw?.neutralImpulses !== undefined
     : false;
-  // 27.2: the card that funded the bonus.  The ledger keeps it from the play on,
-  // so the dock can name the card instead of saying only that "a card" did.
+  // 27.2: the card that funded the bonus, so the dock can name it rather than say "a card".
   const gwBonusCard = viewer !== null && phase === "gwManeuver"
     ? (() => {
       const played = currentGwImpulse(G, viewer).cardId;
@@ -530,12 +441,10 @@ export const useBoardModel = ({
             : phase === "gwManeuver" ? isActive && pending === null && battle === null && G.result === null
               : false
   );
-  // The one-step undo (local shells only).  It sits in the pinned dock with the
-  // phase buttons: a misclick often opens a decision or a battle at once, and
-  // the dock is where that is taken back, so the undo does not depend on the
-  // seat still being the active power.  Last in the row, so it is never the
-  // primary-styled button, and deliberately not arm-then-confirm: undo is
-  // itself the recovery from a misclick, and there is no redo to lose.
+  // The one-step undo (local shells only).  It sits in the pinned dock with the phase
+  // buttons, because a misclick often opens a decision or a battle and the dock is
+  // where that is taken back; last in the row so it is never primary-styled, and not
+  // arm-then-confirm because undo is itself the recovery, with no redo to lose.
   const undoAction: PhaseAction[] = canUndo
     ? [{
         key: UNDO_MOVE,
@@ -545,22 +454,19 @@ export const useBoardModel = ({
         onClick: () => doAction(() => moves[UNDO_MOVE](), {label: t.undo}),
       }]
     : [];
-  // 6.0 / 9.1: the diplomacy home-card selection is a step of its own, after the
-  // negotiation segment.  Whether it is still outstanding is the same test
-  // `HandChoices` uses, so the dock button and the dialog can never disagree.
+  // 6.0 / 9.1: the diplomacy home-card selection is its own step after negotiation;
+  // the same test `HandChoices` uses, so dock button and dialog cannot disagree.
   const homeCardChoicePending = phase === "diplomacy" && me !== null &&
     me.homeCards.length > 0 && me.selectedHomeCard === null && me.flags.homeChosen !== true;
-  // 9.1: the negotiation segment runs before the home-card step.  The home card
-  // stays unavailable until every surviving seat has ended its negotiation,
-  // and the seat's own "finish negotiating" button is offered to every seat,
-  // not only the one whose diplomacy turn it is.
+  // 9.1: negotiation runs before the home-card step, so the home card waits until
+  // every surviving seat has ended its negotiation, while "finish negotiating" is
+  // offered to every seat, not only the one whose diplomacy turn it is.
   const negotiationConcludedNow = negotiationConcluded(G);
   const negotiationsOwed = viewer !== null && !negotiationDoneFor(G, viewer);
   const canFinishNegotiation = phase === "diplomacy" && viewer !== null && !eliminated && !isBotViewer &&
     negotiationsOwed && pending === null && battle === null && G.result === null;
-  // Buttons that end or continue the current phase step.  They belong in the
-  // pinned dock with the pending decisions: both answer "what may I do now",
-  // and neither may be pushed below the fold by a tall map or a long hand.
+  // Buttons that end or continue the phase step belong in the pinned dock with the
+  // pending decisions: neither may be pushed below the fold by a tall map or long hand.
   const phaseActions: PhaseAction[] = [
     ...(canFinishNegotiation
       ? [{
@@ -575,10 +481,8 @@ export const useBoardModel = ({
       ? [{key: "finishPrep", label: t.finishPrep, testId: "ie-finish-prep", onClick: () => doAction(() => moves.finishPrep(), {label: t.finishPrep})}]
       : []),
     ...(phase === "diplomacy" && canPhaseAct && homeCardChoicePending && negotiationConcludedNow && pending === null && battle === null && G.result === null
-      // 9.1/11.0: the negotiation segment runs before the home card, so the
-      // choice is opened by the player, never raised over the table.  A decision
-      // or battle already owns the board; the choice waits for it rather than
-      // fighting it for focus.
+      // 9.1/11.0: negotiation runs before the home card, so the player opens the choice
+      // (never raised over the table); a decision or battle already owns the board.
       ? [{key: "chooseHomeCard", label: t.chooseHome, testId: "ie-open-home-card", onClick: () => setHomeCardDialogOpen(true)}]
       : []),
     ...(phase === "diplomacy" && canPhaseAct && me?.selectedHomeCard && negotiationConcludedNow
@@ -588,9 +492,8 @@ export const useBoardModel = ({
     ...(phase === "action" && isActive && !eliminated
       ? [{
           key: "pass",
-          // 12.0: one move, two readings. A seat that has already acted is
-          // handing over a used impulse; a seat that has not is passing, and
-          // the hand restriction decides whether that is legal.
+          // 12.0: one move, two readings — a seat that acted is handing over a used
+          // impulse, one that has not is passing, and the hand restriction decides.
           label: actedThisImpulse ? t.endImpulse : t.pass,
           testId: "ie-pass",
           disabled: passBlocked,
@@ -603,8 +506,7 @@ export const useBoardModel = ({
     ...(phase === "end" && canPhaseAct
       ? [{key: "endPhaseTurn", label: t.continue, testId: "ie-end-phase-turn", confirm: true, onClick: () => doAction(() => moves.endPhaseTurn(), {label: t.continue})}]
       : []),
-    // 26.0/27.0: the GW tutorial opens on the planning step only so the cards
-    // and budgets are dealt; the table moves on to the maneuver.
+    // 26.0/27.0: the GW tutorial opens on planning only so cards and budgets are dealt.
     ...(phase === "gwPlanning" && pending === null && battle === null && G.result === null
       ? [{
           key: "endGwPlanning",
@@ -614,9 +516,8 @@ export const useBoardModel = ({
           onClick: () => doAction(() => moves.endGwPlanningMove(), {label: bi(actualLocale, "Start GW maneuver", "开始大战机动")}),
         }]
       : []),
-    // 27.1: the one impulse exit.  It is refused while the budget action is
-    // still owed (a war budget above 2 may not pass) and while Exhaustion is
-    // in hand; the title carries the printed reason instead of going silent.
+    // 27.1: the one impulse exit; refused while the budget action is owed (a war
+    // budget above 2 may not pass) or Exhaustion is in hand, with the printed reason.
     ...(phase === "gwManeuver" && isActive && pending === null && battle === null && G.result === null
       ? [
           {
@@ -643,8 +544,7 @@ export const useBoardModel = ({
         ]
       : []),
     ] : []),
-    // Last, so it never takes the primary styling, and outside the phase-button
-    // gate: the point may belong to a seat a handover just demoted.
+    // Last, so it never takes primary styling, and outside the gate: the point may belong to a just-demoted seat.
     ...undoAction,
   ];
 
@@ -666,10 +566,8 @@ export const useBoardModel = ({
   const auCitizenDecision = auCitizenValue !== ""
     ? canGrantCitizenship(G, "AU", auCitizenValue, {sacrificeStability: auSacrifice})
     : null;
-  // 33.4: only an allied minor that already has a nationality with full AU
-  // citizenship can be incorporated.  The picker must not offer the others
-  // (the reported bug listed the Netherlands and Hanover while the button was
-  // disabled); it should list only legal targets.
+  // 33.4: only an allied minor already holding a nationality with full AU citizenship
+  // can be incorporated, so the picker lists legal targets only.
   const auIncorporateCandidates = nationalActionPhase && viewer === "AU"
     ? Object.values(SPACES)
         .filter((space) => {
@@ -717,9 +615,8 @@ export const useBoardModel = ({
     : auCitizenDecision.allowed !== true
       ? engineReasonText(actualLocale, auCitizenDecision.reasons.join(" · "))
       : cpBudget() < 3 ? needsCp(3) : undefined;
-  // 33.4: show the citizenship roll the player is paying 3 CP for — the base
-  // 3+, +1 per existing citizen, -2 when the stability sacrifice is ticked —
-  // instead of leaving the number to be recomputed from the eight-item list.
+  // 33.4: show the citizenship roll the 3 CP buys — base 3+, +1 per citizen, -2 with
+  // the stability sacrifice — rather than leaving it to be recomputed.
   const auCitizenRoll = auCitizenDecision === null
     ? null
     : {
@@ -738,8 +635,7 @@ export const useBoardModel = ({
     : tsrrDecision !== null && tsrrDecision.allowed !== true
       ? engineReasonText(actualLocale, tsrrDecision.reasons.join(" · "))
       : undefined;
-  // NG-38 Eastern Ambitions' printed special: RU reveals the goal with 3 CP
-  // and takes control of Manchuria or Korea, once.
+  // NG-38 Eastern Ambitions' printed special: RU reveals the goal with 3 CP and takes Manchuria or Korea, once.
   const easternAmbitionsPhase = viewer === "RU" && !eliminated && isActive &&
     (phase === "action" || phase === "wartime") && pending === null;
   const easternAmbitionsTargets: SpaceId[] = easternAmbitionsPhase ? ["manchuria", "korea"] : [];
@@ -784,8 +680,7 @@ export const useBoardModel = ({
   })();
   const lastNavalMover: Power | null = lastNavalBox !== null && lastLog?.power !== undefined ? lastLog.power : null;
 
-  // 27.5 lists naval movement in the GW, and 19.10's assault is one: the
-  // Historical Great War's own UK restriction (p. 7) needs this control.
+  // 27.5 lists naval movement in the GW, and 19.10's assault is one: the Historical GW's UK restriction (p. 7) needs this control.
   const amphibiousVisible = viewer !== null && !eliminated && (phase === "action" || phase === "wartime" || phase === "gwManeuver") && pending === null;
   const ownLoadedArmyAt = (space: SpaceId): boolean =>
     G.spaces[space]?.units.some((id) => {
@@ -923,10 +818,9 @@ export const useBoardModel = ({
   // --------------------------------------------------- Orders panel page state
   /** A naval flow is on offer: the fourth page exists only while it is. */
   const navalVisible = amphibiousVisible || transportVisible || interceptVisible;
-  // An interception window is short and belongs to the defender, so it pulls
-  // its page to the front when it opens; a window closing under the reader must
-  // not leave the panel on a page that no longer exists (`OrdersPanel` also
-  // falls back on its own, this just keeps the state honest).
+  // An interception window is short and belongs to the defender, so it pulls its page
+  // to the front when it opens; a closing window must not leave the panel on a page
+  // that no longer exists (`OrdersPanel` also falls back; this keeps state honest).
   const interceptWasVisible = React.useRef(interceptVisible);
   React.useEffect(() => {
     if (interceptVisible && !interceptWasVisible.current) setOrdersTab("naval");
@@ -940,15 +834,11 @@ export const useBoardModel = ({
   React.useEffect(() => { dispatch({type: "reset"}); }, [phase]);
 
   // ------------------------------------------------------------------ bot auto-submit (Rule 34)
-  // This board's own seat, when it is a bot and the person in front of it may
-  // only watch.  The hotseat seats that are not in front render no interface at
-  // all (see `board.tsx`); they are driven by the same hook from there, so the
-  // rule, the timing and the refusal fallback exist once, in `botDriver.ts`.
-  //
-  // An online match lists its bot seats in `G.bots` and the server drives them
-  // (`src/game/ieBotDriver.ts`); a client must never send those moves too, so
-  // this driver is gated on `hotseat` alone even though `botSeats` also carries
-  // the online list (the badge and the read-only flags use it either way).
+  // This board's seat, when it is a bot and the reader may only watch.  Hotseat seats
+  // not in front render no interface (see `board.tsx`) and are driven by the same hook,
+  // so rule, timing and refusal fallback live once in `botDriver.ts`.  An online match
+  // lists its bots in `G.bots` and the server drives them (`src/game/ieBotDriver.ts`), so
+  // this is gated on `hotseat`; `botSeats` still feeds the badge and read-only flags.
   useBotAutoSubmit({
     G,
     ctx,
@@ -970,25 +860,21 @@ export const useBoardModel = ({
 
   const enemyLandTargetsFrom = (from: SpaceId | null): SpaceId[] => {
     if (!from || viewer === null) return [];
-    // The engine's own gate, not a neighbour guess: a ring means the click
-    // would start a battle.  `legalLandBattleTarget` alone used to ring a
-    // trench-marker space attacked from outside, an army deployed this
-    // impulse, or a Great War trench without a full-strength army — all of
-    // which the move then refused with no explanation.
+    // The engine's own gate, not a neighbour guess: a ring means the click starts a
+    // battle.  A bare neighbour test rang spaces the move then refused (a trench
+    // attacked from outside, a unit just deployed, a GW trench without a full army).
     return legalLandBattleTargets(G, viewer, from, phase);
   };
   const enemyNavalTargetsFrom = (from: SpaceId | null): SpaceId[] => {
     if (!from || viewer === null) return [];
-    // The shared naval gate, not a neighbour guess: a ring means the click
-    // starts a battle the engine will accept.
+    // The shared naval gate, not a neighbour guess: a ring means the engine accepts the battle.
     return legalNavalBattleTargets(G, viewer, from);
   };
   const potentialLandTargets = enemyLandTargetsFrom(selected);
   const potentialNavalTargets = enemyNavalTargetsFrom(selected);
 
-  // The legal destinations come from the engine's own predicates
-  // (`legalTargets.ts`), not from a neighbour heuristic: a ring means the
-  // engine will accept that move.
+  // The legal destinations come from the engine's predicates (`legalTargets.ts`), not a
+  // neighbour heuristic: a ring means the engine will accept that move.
   const unitIntents: Map<SpaceId, UnitIntent[]> = React.useMemo(() => {
     if (!selectedUnitDef || !selectedUnitDef.space || viewer === null || !commandsSelected(selectedUnitDef)) return new Map();
     return legalUnitTargets({G, power: viewer, unit: selectedUnitDef, phase});
@@ -1013,20 +899,14 @@ export const useBoardModel = ({
   const goalCounts = (G as unknown as {goalCounts?: Partial<Record<Power, number>>}).goalCounts ?? {};
 
   /**
-   * The rejection notice.
-   *
-   * boardgame.io answers a refused move with a bare `INVALID_MOVE` — no reason,
-   * and it still broadcasts the view — but it does not advance `_stateID`.
-   * The board therefore wraps the moves a player starts from a labelled
-   * control, remembers the counter, and probes the latest counter for the
-   * board's budget (400 ms local, 4 s remote).  A move that advanced the
-   * counter happened and says nothing; a move that never moved it was refused,
-   * and the toast names the control plus the reason the UI already computed.
+   * The rejection notice.  boardgame.io answers a refused move with a bare
+   * `INVALID_MOVE` and does not advance `_stateID`, so the board wraps labelled moves,
+   * remembers the counter and probes it (400 ms local, 4 s remote): advanced means it
+   * happened, unmoved means refused, and the toast names the control and reason.
    */
   const latestStateId = React.useRef<number | undefined>(_stateID);
   latestStateId.current = _stateID;
-  // A destructive pending option resolved by clicking the map arms first: the
-  // first click warns, a second click on the same space within ARM_MS resolves.
+  // A destructive map-click option arms first; a second click within ARM_MS resolves.
   const pendingArm = React.useRef<{pending: string; option: string; at: number} | null>(null);
   const feedbackTimers = React.useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   React.useEffect(() => () => {
@@ -1037,8 +917,7 @@ export const useBoardModel = ({
   const dismissToast = React.useCallback(() => setToast(null), []);
 
   const doAction: DoAction = React.useCallback((fn, describe?: MoveDescription) => {
-    // Only the newest control matters: an older probe must not toast after the
-    // player has already moved on to another action.
+    // Only the newest control matters: an older probe must not toast after the player moved on.
     for (const timer of feedbackTimers.current) clearTimeout(timer);
     feedbackTimers.current.clear();
 
@@ -1047,8 +926,7 @@ export const useBoardModel = ({
     try {
       fn();
     } catch (error) {
-      // A move that throws synchronously never reached the engine; the console
-      // keeps the detail and the notice still explains the refusal.
+      // A move that throws synchronously never reached the engine; the notice still explains it.
       console.warn("illegal Imperial Elegy action", error);
       if (describe !== undefined) setToast(refusalNotice(describe, localBi));
       return;
@@ -1066,8 +944,7 @@ export const useBoardModel = ({
         feedbackTimers.current.add(timer);
         return;
       }
-      // The counter never moved: the engine refused the action.  The toast is
-      // polite and self-dismissing, so the map keeps the player's attention.
+      // The counter never moved: refused.  The toast is self-dismissing, keeping attention on the map.
       setToast(refusalNotice(describe, localBi));
     };
     const timer = setTimeout(() => {
@@ -1078,15 +955,12 @@ export const useBoardModel = ({
   }, [hotseat, actualLocale]);
 
   // ------------------------------------------------------------------ Rule 34 handover
-  // A seat can be handed to the bot, or taken back, at any moment.  The engine
-  // move writes the public `G.bots` list, so an online match's server driver
-  // picks the change up on its next tick and every board (hotseat included)
-  // reads it from that same list.  The local shell also records the choice in
-  // its saved seat setup through the context callback.
+  // A seat can be handed to the bot or taken back at any moment: the engine move writes
+  // `G.bots`, so the online server driver and every board read the same list, and the
+  // local shell also records it in its saved seat setup.
   //
-  // The control is hidden while a decision or battle is open: those are answered
-  // through the engine's own gates, and handing a seat over mid-question would
-  // leave the question with a controller that cannot see it.
+  // Hidden while a decision or battle is open: handover mid-question would leave it with
+  // a controller that cannot see it.
   const handoverBlocked = pending !== null || battle !== null;
   const canHandOverSeat = allowSeatHandover && viewer !== null && !handoverBlocked &&
     typeof moves.setSeatBot === "function";
@@ -1104,9 +978,8 @@ export const useBoardModel = ({
     dispatch({type: "beginTargeting", intent, from, sources, targets});
   };
 
-  // The naval panels keep their select-based form (a keyboard fallback), and
-  // add a "pick on the map" path: the same checks decide whether the button is
-  // live, but the destination is a ringed space instead of a select value.
+  // The naval panels keep their select form (a keyboard fallback) and add a "pick on the
+  // map" path: the same checks, but the destination is a ringed space.
   const beginAmphibiousTargeting = React.useCallback(() => {
     if (amphibiousFromValue === "" || amphibiousTargets.length === 0) return;
     beginTargeting.current("amphibious", amphibiousFromValue, amphibiousTargets, amphibiousArmyValue);
@@ -1127,9 +1000,8 @@ export const useBoardModel = ({
   setBattleFrom.current = (id: SpaceId | null) => {
     if (id === null) { dispatch({type: "cancel"}); return; }
     if (viewer === null) return;
-    // A row that was enabled a moment ago can still be refused now (the
-    // impulse passed, CP were spent elsewhere).  Arming an empty targeting
-    // mode left the player with no rings and no explanation; say why instead.
+    // A row enabled a moment ago can still be refused now (the impulse passed, CP spent).
+    // Arming an empty targeting mode would leave no rings and no explanation.
     const blocker = landBattleBlocker(G, viewer, id, phase, {canAct, cp: cpBudget(), gw: phase === "gwManeuver"});
     if (blocker !== null) {
       setToast(refusalNotice(
@@ -1145,8 +1017,7 @@ export const useBoardModel = ({
   setNavalFrom.current = (id: SpaceId | null) => {
     if (id === null) { dispatch({type: "cancel"}); return; }
     if (viewer === null) return;
-    // Same contract as `setBattleFrom`: re-ask at click time and say why,
-    // instead of arming an empty targeting mode with no rings and no words.
+    // Same contract as `setBattleFrom`: re-ask at click time and say why.
     const blocker = navalBattleBlocker(G, viewer, id, phase, {canAct, cp: cpBudget(), gw: phase === "gwManeuver"});
     if (blocker !== null) {
       setToast(refusalNotice(
@@ -1159,10 +1030,9 @@ export const useBoardModel = ({
     beginTargeting.current("navalBattle", id, enemyNavalTargetsFrom(id));
   };
   /**
-   * The Orders row's "Move selected units…": re-arm the rings for the current
-   * selection and hold them open.  Same targets the soft mode computes, but
-   * armed (a miss is ignored rather than moving the selection), because the
-   * player asked for a move explicitly.
+   * The Orders row's "Move selected units…": re-arm the rings for the current selection
+   * and hold them open.  Same targets as soft mode, but armed (a miss is ignored rather
+   * than moving the selection) because the player asked for a move.
    */
   const startMoveTargeting = React.useCallback(() => {
     if (viewer === null || selectedUnitDef === undefined || !selectedUnitDef.space) return;
@@ -1181,7 +1051,6 @@ export const useBoardModel = ({
       byTarget,
     });
     // `commandsSelected` closes over G/phase; the selection is the trigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [G, phase, viewer, selectedUnitDef, selectionSources]);
   const setSelectedUnit = React.useCallback((id: string | null) => {
     if (id === null) {
@@ -1192,9 +1061,8 @@ export const useBoardModel = ({
     if (selected !== null) dispatch({type: "selectUnit", space: selected, unit: id});
   }, [dispatch, interaction, selected]);
   /**
-   * Add/remove one unit from the current selection (the space panel's shift-
-   * style toggle).  Selecting a whole stack is what makes one click a whole
-   * move: 12.15 moves all land units for 1 CP and 16.1 moves the fleet.
+   * Add/remove one unit from the current selection.  Selecting a whole stack is what
+   * makes one click a whole move: 12.15 moves all land units for 1 CP, 16.1 the fleet.
    */
   const toggleUnitSelection = React.useCallback((id: string) => {
     if (selected === null) return;
@@ -1206,9 +1074,8 @@ export const useBoardModel = ({
     dispatch({type: "selectUnit", space: selected, unit: ids[0], extra: ids.slice(1)});
   }, [dispatch, selected]);
   /**
-   * Soft targeting: selecting one of your own units auto-enters targeting when
-   * it has at least one legal destination.  The rings appear without a click,
-   * and — unlike an armed Orders button — a miss falls back to selecting the
+   * Soft targeting: selecting one of your own units auto-enters targeting when it has a
+   * destination.  Rings appear without a click, and a miss falls back to selecting the
    * clicked space (never to a submission), so the map is forgiving.
    */
   const commandedForSoft = React.useMemo(() => {
@@ -1216,8 +1083,7 @@ export const useBoardModel = ({
     const unit = G.units[interaction.unit];
     if (unit === undefined || !commandsSelected(unit)) return null;
     return unit;
-    // commandsSelected closes over the phase/G; the unit id is the trigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // commandsSelected closes over phase/G; the unit id is the trigger.
   }, [G, interaction, viewer, phase]);
   React.useEffect(() => {
     if (commandedForSoft === null || viewer === null) return;
@@ -1230,22 +1096,18 @@ export const useBoardModel = ({
       type: "beginTargeting",
       intent: first[0],
       from: commandedForSoft.space ?? "",
-      // Every selected unit travels together, so the rings and the eventual
-      // submission both describe the stack, not just the clicked unit.
+      // Every selected unit travels together, so rings and submission describe the stack.
       sources: selectionSources,
       targets: [...intents.keys()],
       soft: true,
       byTarget,
     });
-    // Only a new unit selection re-enters soft targeting; a re-render from G
-    // must not fight a cancel.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Only a new unit selection re-enters soft targeting; a G re-render must not fight a cancel.
   }, [selectionKey]);
 
   /**
-   * Submit the pending targeting action.  This is the ONLY path that spends CP
-   * from a map click; every other click just moves the selection.  An
-   * out-of-target click is ignored instead of being treated as a confirmation.
+   * Submit the pending targeting action: the ONLY path that spends CP from a map click.
+   * An out-of-target click is ignored, never a confirmation.
    */
   const submitTargeting = (target: SpaceId, override?: Parameters<typeof interactionPrompt>[0]) => {
     if (interaction.kind !== "targeting") return;
@@ -1253,10 +1115,8 @@ export const useBoardModel = ({
     const {from, sources} = interaction;
     const intent = override ?? (submitNow(interaction, target) ?? interaction.intent);
     const label = (en: string, zh: string) => bi(actualLocale, en, zh);
-    // A battle click can be refused by more than the budget (the allowance, the
-    // attack force, a trench marker…).  Re-ask the engine here — CP may have
-    // moved while targeting was armed — and say which rule refused it instead
-    // of cancelling in silence, which read as a broken map.
+    // A battle click can be refused by more than the budget (allowance, attack force, a
+    // trench).  Re-ask the engine and name the refusing rule instead of cancelling silently.
     if (intent === "landBattle" && viewer !== null) {
       const blocker = landBattleBlocker(G, viewer, from, phase, {
         canAct, cp: cpBudget(), gw: phase === "gwManeuver",
@@ -1271,8 +1131,7 @@ export const useBoardModel = ({
       }
     }
     if (intent === "navalBattle" && viewer !== null) {
-      // Same re-ask as the land branch: the rings and the row both came from
-      // `navalBattleBlocker`, so a refusal here prints exactly what they print.
+      // Same re-ask as the land branch; the rings and row came from `navalBattleBlocker`.
       const blocker = navalBattleBlocker(G, viewer, from, phase, {
         canAct, cp: cpBudget(), gw: phase === "gwManeuver",
       });
@@ -1293,9 +1152,8 @@ export const useBoardModel = ({
         doAction(() => moves.navalBattle(from, target), {label: label("Naval battle", "海战")});
         break;
       case "redeploy": {
-        // The whole selection moves as one action: 12.15 for land units (the
-        // action is paid once per impulse) and 16.1 for a fleet, where "all
-        // naval units ... may move with one Naval Move action".
+        // The whole selection moves as one action: 12.15 for land (paid once per impulse)
+        // and 16.1 for a fleet ("all naval units ... may move with one Naval Move action").
         const units = sources.filter((id) => G.units[id] !== undefined);
         if (units.length === 0) break;
         const naval = G.units[units[0]]?.naval === true;
@@ -1322,8 +1180,7 @@ export const useBoardModel = ({
         if (sources[0]) doAction(() => moves.navalTransport(sources[0], sources.slice(1), target), {label: label("Naval transport", "海上运输")});
         break;
     }
-    // Every action, successful or not, leaves targeting: no stale mode can
-    // swallow the next map click and silently spend CP again.
+    // Every action leaves targeting: no stale mode can swallow the next click and spend CP.
     dispatch({type: "commit", space: target});
   };
 
@@ -1343,8 +1200,7 @@ export const useBoardModel = ({
     if (interaction.kind === "targeting") {
       const isTarget = interaction.targets.includes(id);
       if (!isTarget && interaction.soft === true) {
-        // A soft miss cancels the auto mode and selects what was clicked; a
-        // miss while armed is ignored exactly as before.
+        // A soft miss cancels the auto mode and selects the click; an armed miss is ignored.
         dispatch({type: "cancel"});
         dispatch({type: "selectSpace", space: id});
         return;
@@ -1379,8 +1235,7 @@ export const useBoardModel = ({
     }
     // Any click that does not repeat the armed space disarms it.
     pendingArm.current = null;
-    // A unit stays selected while the space cursor moves, so SpacePanel can
-    // offer the explicit "move here" button; the map click itself never moves.
+    // A unit stays selected while the cursor moves, so SpacePanel can offer "move here".
     if (interaction.kind === "unit") {
       dispatch({type: "selectUnit", space: id, unit: interaction.unit});
       return;
@@ -1389,11 +1244,9 @@ export const useBoardModel = ({
   };
   const onSelect = React.useCallback((id: SpaceId) => onSelectImpl.current(id), []);
 
-  // Esc leaves targeting (or clears the selection); a single legal target can
-  // be confirmed with Enter.  Both keys stand down while a form control has
-  // focus so typing in a space picker never fires a battle.  Ctrl/⌘+Z undoes
-  // the last local action.  The handler reads the live undo state through a
-  // ref, so the effect's dependency list does not churn on every game update.
+  // Esc leaves targeting (or clears the selection); Enter confirms a single legal target.
+  // Both stand down while a form control has focus, so typing never fires a battle.
+  // Ctrl/⌘+Z undoes the last local action, read through a ref to keep deps stable.
   const undoKey = React.useRef({canUndo, onUndo: () => undefined as void});
   undoKey.current = {canUndo, onUndo: () => undoAction[0]?.onClick()};
   React.useEffect(() => {
@@ -1410,9 +1263,8 @@ export const useBoardModel = ({
       }
       if (event.key === "Escape" || event.key === "Esc") {
         pendingArm.current = null;
-        // Ordering matters: the chooser is a targeting sub-mode, so it must be
-        // tested before the generic cancel.  Esc with the chooser open closes
-        // only the chooser (the rings stay up); the next Esc cancels targeting.
+        // Ordering matters: the chooser is a targeting sub-mode, so test it before the
+        // generic cancel; the first Esc closes it, the next cancels targeting.
         if (interaction.kind === "targeting" && interaction.choosing !== undefined) {
           event.preventDefault();
           submitChooserCancel();
@@ -1432,14 +1284,12 @@ export const useBoardModel = ({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   // submitTargeting intentionally closes over the current targeting state.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [interaction, dispatch]);
 
   const pendingKindLabels = t.pendingKind as unknown as Record<string, string>;
   const pendingKind = pending ? pendingKindLabels[pending.kind] ?? t.pendingDecision : null;
-  // A prompt the engine assembled from state carries its own Chinese wording
-  // (`promptZh`); a fixed one comes from the board's table, and anything
-  // unlisted stays as the engine wrote it rather than showing a blank line.
+  // A prompt the engine assembled carries its own `promptZh`; a fixed one comes from the
+  // board's table, and an unlisted one stays as written rather than blank.
   const pendingPrompt = pending === null
     ? ""
     : actualLocale === "zh_CN"
@@ -1457,9 +1307,8 @@ export const useBoardModel = ({
     return null;
   };
   const optionLabel = (o: PendingOption): string => {
-    // `playerView` already clears the options of a decision that is not ours.
-    // The extra mask is a safety net for any caller that renders raw state;
-    // the deciding seat must still read its own face-down bid card.
+    // `playerView` already clears another seat's options; the extra mask is a safety net,
+    // while the deciding seat still reads its own face-down bid card.
     if (o.secret && (viewer === null || pending === null || pending.power !== viewer)) return t.hidden;
     if (actualLocale === "zh_CN" && o.labelZh !== undefined && o.labelZh !== "") return o.labelZh;
     if (o.id === "done") return o.label === "No more support" ? bi(actualLocale, "No more support", "不再支援") : t.skip;
@@ -1488,16 +1337,14 @@ export const useBoardModel = ({
     return actualLocale === "zh_CN" ? OPTION_ZH[o.label] ?? o.label : o.label;
   };
   /**
-   * A pending option that names a card or a National Goal shows its printed
-   * face, so "pick a card" decisions do not degrade to title-only buttons.
-   * A face-down auction bid keeps its face private until the auction reveals.
+   * A pending option naming a card or National Goal shows its printed face; a face-down
+   * auction bid keeps its face private until the reveal.
    */
   const optionFace = (o: PendingOption): CardChoiceFace | null => {
     if (o.secret && (viewer === null || pending === null || pending.power !== viewer)) return null;
     const card = optionCardId(o);
     if (card !== null) return {card: CARD_BY_ID[card]};
-    // An `outbreakGoal` option carries the goal id, so its printed face renders
-    // exactly like a `goalChoice`'s.
+    // An `outbreakGoal` option carries the goal id, so its face renders like `goalChoice`'s.
     const goal = GOALS_BY_ID[o.id];
     return goal ? {goal} : null;
   };
@@ -1511,14 +1358,12 @@ export const useBoardModel = ({
     if (o.id.startsWith("card:")) return bi(actualLocale, "Bid with this card", "以此牌竞价");
     return bi(actualLocale, "Choose", "选择");
   };
-  // A decision that prints its own "decline" option (13.4.2's aid search, most
-  // pending windows) must not also get the generic one: the panel would show
-  // two identical 拒绝 buttons whose only difference is the option id.
+  // A decision that prints its own decline option (13.4.2's aid search, most windows) must
+  // not also get the generic one: two identical 拒绝 buttons differing only by option id.
   const canDecline = canDecide && pending !== null && !pendingDeclinesItself(pending) && !MANDATORY_PENDING_KINDS.has(pending.kind);
 
-  // Only the rungs `WarState.status` actually holds; `shift`, `initiative` and
-  // `demobilization` are printed steps the engine resolves inside the alliance
-  // and victory steps, so they are not war statuses here.
+  // Only the rungs `WarState.status` holds; `shift`, `initiative` and `demobilization`
+  // are printed steps resolved inside the alliance and victory steps.
   const warStatusLabels: Record<string, string> = {
     warAim: t.warAim,
     alliance: t.warAlliance,
@@ -1535,9 +1380,8 @@ export const useBoardModel = ({
   const warAllyValue = callableAllies.includes(warAlly) ? warAlly : callableAllies[0];
   const callableMinors = war && viewer !== null && (viewer === war.attacker || viewer === war.defender)
     ? [
-      // 14.0: "all minor power allies, and a unified Italy, join the war at
-      // the primary belligerent's discretion."  Italy is a non-player major
-      // with no `MINOR_POWER_HOMES` row, so it is offered explicitly.
+      // 14.0: "all minor power allies, and a unified Italy, join the war at the primary
+      // belligerent's discretion."  Italy has no `MINOR_POWER_HOMES` row, so it is explicit.
       ...(G.persistent.italyUnified === true &&
         minorWarAlly(G, "Italy") === viewer &&
         !war.attackerMinors.includes("Italy") &&
@@ -1561,16 +1405,14 @@ export const useBoardModel = ({
     .filter(([, count]) => count !== 0)
     .sort(([a], [b]) => a.localeCompare(b));
 
-  // A home-card event (Bismarck, Aux Armes, Russo-Turkish Wars, Jihad) may
-  // leave a war declaration to be made in this impulse; it funds the
-  // declaration with the card's CP and carries its own aim/target limits.  The
-  // choices themselves live in `WarDeclarationPanel`; the model only needs the
-  // entitlement to badge the War tab and to bring it to the front once.
+  // A home-card event (Bismarck, Aux Armes, Russo-Turkish Wars, Jihad) may leave a war
+  // declaration to be made this impulse, funded with the card's CP and carrying its own
+  // aim/target limits.  The choices live in `WarDeclarationPanel`; the model only needs
+  // the entitlement to badge the War tab and bring it to the front once.
   const warEntitlement = viewer !== null ? warDeclarationEntitlement(G, viewer) : null;
   const declarationWaiting = canActionCard && war === null && warEntitlement !== null;
-  // A card that leaves a declaration open brings the War panel to the front
-  // once, exactly as a war starting does: the declaration is completed there,
-  // so the player should not have to find the tab after playing Bismarck.
+  // A declaration left open by a card brings the War panel to the front once, as a war
+  // starting does, so the player need not find the tab after playing Bismarck.
   const declarationWasWaiting = React.useRef(false);
   React.useEffect(() => {
     if (declarationWaiting && !declarationWasWaiting.current) {
@@ -1608,9 +1450,8 @@ export const useBoardModel = ({
     : italyBox.endsWith("Committed")
       ? bi(actualLocale, "joins automatically at the outbreak (25.3)", "大战爆发时自动参战（25.3）")
       : bi(actualLocale, "roll 4–6 at the outbreak, else back to neutral (25.3)", "爆发时掷 4–6 参战，否则退回中立（25.3）");
-  // 27.5.2: the row must ask the same question the move asks.  A full home
-  // key and an exhausted army-counter pool both used to leave the Draft row
-  // enabled, and the engine then refused it with no visible reason.
+  // 27.5.2: the row must ask what the move asks.  A full home key or an exhausted pool
+  // once left Draft enabled, and the engine refused with no visible reason.
   const gwDraftProblemFor = selected !== null && viewer !== null
     ? gwDraftProblem(G, viewer, selected)
     : null;
@@ -1637,9 +1478,8 @@ export const useBoardModel = ({
     !eliminated && gwTransferToValue !== "" && gwTransferAmountValue <= (me.gwBudget ?? 0) &&
     me.flags.gwCpTransferDone !== true,
   );
-  // 25.7: an alliance may set its own impulse order during GW turn 0 planning,
-  // once, by a member of that alliance.  The draft starts from the alliance's
-  // living members in seat order and is only sent by the submit button.
+  // 25.7: an alliance may set its own impulse order once during GW turn 0 planning.  The
+  // draft starts from its living members in seat order and only the button sends it.
   const gwOrderSide: "te" | "ta" | null = viewer === null || !gw
     ? null
     : gw.te.includes(viewer) ? "te" : gw.ta.includes(viewer) ? "ta" : null;
@@ -1709,14 +1549,11 @@ export const useBoardModel = ({
   );
 
   /**
-   * The action rows for **any** space, for the map's right-click/long-press
-   * popover.  The popover may open on a space that is not the selection, so the
-   * space-scoped inputs are re-derived per space by `spaceActionInputFor`;
-   * the Orders drawer keeps its own `useSpaceActions` rows untouched.
-   *
-   * Stable across renders (the popover's opener is compared by `mapPropsEqual`),
-   * and the rows come from the same `spaceActions` the drawer uses, so a row the
-   * rules refuse is refused with the same printed reason in both places.
+   * The action rows for **any** space, for the map's right-click/long-press popover.  It
+   * may open on a space that is not the selection, so inputs are re-derived per space;
+   * the drawer keeps its own `useSpaceActions` rows.  Stable across renders (compared by
+   * `mapPropsEqual`) and drawn from the same `spaceActions`, so a refused row carries the
+   * same printed reason in both places.
    */
   const spaceActionRowsFor = React.useCallback((space: SpaceId) => {
     if (viewer === null) return [];
@@ -1730,7 +1567,6 @@ export const useBoardModel = ({
     }, space);
     return rows;
     // `cpBudget` closes over G and viewer; G is the trigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [G, viewer, me, phase, canAct, canActionCard, war, deployFree, deployLimit,
     gwJointNavalAllies, gwJointNavalUnitIds, selectedUnit, startMoveTargeting,
     actualLocale, battleFrom, navalFrom, moves, doAction]);
@@ -1741,9 +1577,8 @@ export const useBoardModel = ({
   };
   const saveList = String(me?.flags.savedCards ?? "").split(",").filter(Boolean);
   const ngChoices = String(me?.flags.ngChoices ?? "").split(",").filter(Boolean);
-  // 11.0/11.1: the negotiation table as this seat sees it (already redacted by
-  // `playerView`).  `shownCards` are this seat's own shows, `cardsShownToMe` the
-  // private ones addressed to it, and `deals` the two-sided offers.
+  // 11.0/11.1: the negotiation table as this seat sees it (redacted by `playerView`):
+  // own shows, cards shown to it, and the two-sided offers.
   const deals = G.negotiation ?? {offers: [], history: [], shown: [], nextId: 1};
   const shownCards = deals.shown.filter((entry) => entry.from === viewer).map((entry) => entry.card);
   const cardsShownToMe = viewer === null
@@ -1752,27 +1587,23 @@ export const useBoardModel = ({
   // 11.0/11.1: the deals page exists for a seated power in the diplomacy phase.
   const diplomacyPhase = phase === "diplomacy";
   const dealsVisible = diplomacyPhase && viewer !== null && !eliminated;
-  // 8.0's marker is a 12.1 peacetime action: 15.2 and 27.5 replace the action
-  // list, and the outbreak resolves the Alliance Track into `G.gw`'s rosters,
-  // so the matrix has nothing left to place and nothing left to read.
+  // 8.0's marker is a 12.1 peacetime action: 15.2/27.5 replace the action list and the
+  // outbreak resolves the Alliance Track into `G.gw`'s rosters, leaving nothing to place.
   const influenceVisible = G.gw?.active !== true;
   React.useEffect(() => {
     if (!influenceVisible && ordersTab === "influence") setOrdersTab("actions");
   }, [influenceVisible, ordersTab]);
   const myDealOffers = viewer === null ? [] : deals.offers;
   const pendingDeals = myDealOffers.filter((offer) => offer.status === "proposed" && offer.to === viewer);
-  // An offer addressed to this seat is something to answer, so its page comes
-  // to the front; leaving diplomacy drops it like the naval page does.
+  // An offer addressed to this seat comes to the front; leaving diplomacy drops it.
   const dealWasPending = React.useRef(pendingDeals.length > 0);
   React.useEffect(() => {
     if (pendingDeals.length > 0 && !dealWasPending.current) setOrdersTab("deals");
     else if (!dealsVisible && ordersTab === "deals") setOrdersTab("actions");
     dealWasPending.current = pendingDeals.length > 0;
   }, [pendingDeals.length, dealsVisible, ordersTab]);
-  // 9.1 puts the negotiation segment first, so the diplomacy step brings the
-  // table to the front once — also when the board mounts straight into it (a
-  // resumed save).  Without this the seat landed on the actions page and had to
-  // know the Deals page existed before it could talk.
+  // 9.1 puts negotiation first, so the diplomacy step (and a resumed save mounting into
+  // it) brings the table to the front once.
   const phaseWasDiplomacy = React.useRef(false);
   React.useEffect(() => {
     if (diplomacyPhase && !phaseWasDiplomacy.current && dealsVisible) setOrdersTab("deals");
@@ -1799,9 +1630,8 @@ export const useBoardModel = ({
               : G.cpRemaining > 0 ? bi(actualLocale, "Finish this impulse first; the chain starts a fresh one.", "请先结束本次行动；CP 链需从新的行动开始。")
                 : chainSpendable <= 0 ? bi(actualLocale, "The chained cards have no CP.", "CP 链中的牌没有 CP。")
                   : bi(actualLocale, "Not available now.", "当前不可用。");
-  // A battle selection needs a click on the map. Show that instruction in the
-  // pinned dock too, so the player never has to scroll back to the SpacePanel
-  // to learn that the map is waiting for a target.
+  // A battle selection needs a map click; say so in the pinned dock too, so the reader
+  // need not scroll back to SpacePanel.
   const targetingHint: {title: string; body: string; cancel: () => void} | null = battleFrom !== null
     ? {
         title: bi(actualLocale, "Choose a battle target", "选择战斗目标"),
@@ -1819,17 +1649,13 @@ export const useBoardModel = ({
           cancel: () => dispatch({type: "cancel"}),
         }
       : null;
-  // Card choices that the rules require now (home card, National Goal, the prep
-  // stability discard) join the same pinned dock, so a tall map or a long hand
-  // cannot hide them. HandPanel only shows a pointer.
-  // Rebuilt only when one of the inputs changes.  The object travels through
-  // the core slice and is compared by reference by the layout, so a fresh
-  // object on every render would defeat that comparison for every seat.
+  // Card choices the rules require now (home card, National Goal, the prep discard) join
+  // the pinned dock so they cannot hide; rebuilt only when an input changes, because the
+  // layout compares the object by reference through the core slice.
   const choicesProps = React.useMemo(() => ({
     viewer, me, locale: actualLocale, t, phase, canPhaseAct, hand, ngChoices,
-    // 9.1: the home-card faces are not offered while the table is still
-    // negotiating, so the inline fallback (a decision owns the board) cannot
-    // become a second, premature home-card entry.
+    // 9.1: home-card faces are withheld while the table still negotiates, so the inline
+    // fallback cannot become a second, premature home-card entry.
     homeReady: negotiationConcludedNow,
     doAction, moves,
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1838,8 +1664,7 @@ export const useBoardModel = ({
     () => handChoiceAvailability(choicesProps),
     [choicesProps],
   );
-  // A decision this seat owes opens the panel by itself; the reader can close
-  // it again without dismissing the decision.
+  // A decision this seat owes opens the panel; the reader can close it without dismissing.
   const pendingId = pending?.id ?? null;
   const battleKey = battle === null ? null : `${battle.kind}:${battle.to}:${battle.stage}`;
   React.useEffect(() => {
@@ -1847,27 +1672,21 @@ export const useBoardModel = ({
   }, [pendingId, battleKey]);
 
   const dockChoices = choiceKinds.required || choiceKinds.optional;
-  // The home card is a required choice, but it is no longer a blocker that
-  // covers the table the moment diplomacy opens: 9.1's negotiation segment
-  // comes first, and the seat opens the dialog from the dock when it is done.
-  // `choiceKinds.required` still reports the outstanding choice, so the dock's
-  // summary and the hand tray's pointer stay truthful.  Only the seat whose
-  // diplomacy turn it is may choose (the printed order advances after each
-  // pick), so the dock reports it only there.
+  // The home card is required but no longer a blocker over the table: 9.1's negotiation
+  // comes first and the seat opens the dialog from the dock.  `choiceKinds.required` still
+  // reports it, and only the seat whose diplomacy turn it is may choose (the printed order
+  // advances per pick).
   const homeChoice = phase === "diplomacy" && choiceKinds.required && canPhaseAct && negotiationConcludedNow;
   const goalChoice = phase === "end" && choiceKinds.required;
-  // Choosing the card (or leaving the phase) closes the dialog; the state only
-  // ever means "the reader asked to see the choice".
+  // Choosing the card (or leaving the phase) closes the dialog; the state only means "the reader asked".
   React.useEffect(() => {
     if (!homeChoice) setHomeCardDialogOpen(false);
   }, [homeChoice]);
-  // The dock also carries the phase buttons now, so it must render whenever
-  // there is something to press — not only when a decision is pending.
+  // The dock carries the phase buttons too, so it renders whenever there is something to press.
   const dockVisible = pending !== null || battle !== null || G.result !== null ||
     targetingHint !== null || dockChoices || phaseActions.length > 0;
-  // A088 / UK-3: a printed free-CP grant is still this impulse's budget even
-  // though the wallet (`cpBudgetFor`) reads 0.  The dock says so, and the
-  // impulse stays open until the seat spends the grant or hands it over.
+  // A088 / UK-3: a printed free-CP grant is still this impulse's budget though the wallet
+  // (`cpBudgetFor`) reads 0; the impulse stays open until it is spent or handed over.
   const freeGrantTotal = viewer === null
     ? 0
     : freeGrantCp(G, viewer, "freeColonialCp") + freeGrantCp(G, viewer, "freeOperationCp") + freeGrantCp(G, viewer, "freeIndianCp");
@@ -1882,23 +1701,18 @@ export const useBoardModel = ({
         : targetingHint !== null
           ? targetingHint.title
           : choiceKinds.required && homeChoice
-            // 9.1/11.0: the negotiation segment comes before the home card, so
-            // this reads as the step still owed, not as a dialog covering the
-            // table.
+            // 9.1/11.0: negotiation comes first, so this reads as the step owed, not a dialog.
             ? bi(actualLocale, "Home card not chosen yet", "尚未选择本土牌")
             : phase === "diplomacy" && homeCardChoicePending && !negotiationConcludedNow
-              // 9.1: the home card is not refused to the seat, it is simply
-              // not its step yet — the whole table is still negotiating.
+              // 9.1: the home card is not refused, just not this seat's step yet.
               ? bi(actualLocale, "Negotiations in progress", "谈判进行中")
               : choiceKinds.required && goalChoice
                 ? bi(actualLocale, "Required card choice", "需要选择卡牌")
                 : choiceKinds.optional
                   // An optional action must not read as a blocker.
                   ? bi(actualLocale, "Optional: discard a random card for stability", "可选：随机弃牌换稳定")
-                  // 26.0/27.1: the Great War's own "what now".  A bare "your
-                  // impulse" leaves a player who only reads the dock without
-                  // the printed budget and pass rules, which is what made the
-                  // maneuver feel stalled after one action.
+                  // 26.0/27.1: the Great War's own "what now", so dock-only readers still get the
+                  // printed budget and pass rules that made the maneuver feel stalled without them.
                   : phase === "gwPlanning"
                     ? bi(actualLocale, "GW planning — cards and war budgets are dealt; start the maneuver", "大战计划——大战卡与战争预算已发放；开始机动")
                     : phase === "gwManeuver"
@@ -1928,9 +1742,7 @@ export const useBoardModel = ({
                         `你的行动轮——还有 ${freeGrantTotal} 点事件赠予 CP 可花`)
                       : bi(actualLocale, "Your impulse", "你的行动轮")
                     : bi(actualLocale, "Waiting", "等待");
-  // The summary names the rule; these lines name the control that performs it,
-  // so a player who only reads the board is never left guessing which button
-  // the printed step means (the solo Historical Great War stalled there).
+  // The summary names the rule; these name the control, so a board-only reader can find it.
   const dockNextSteps = actionHints(G, viewer, actualLocale, t);
   const handChoicesHint = phase === "diplomacy" && homeCardChoicePending && !negotiationConcludedNow
     ? bi(actualLocale,
@@ -1952,11 +1764,8 @@ export const useBoardModel = ({
       : navalFrom !== null
         ? bi(actualLocale, "Click a highlighted adjacent sea space to fight there.", "点击高亮的相邻海域发动海战。")
         : selectedUnitDef
-          // The map click only moves the *cursor*: with a unit selected it
-          // selects the destination and SpacePanel offers the explicit move
-          // row.  The old wording said the click itself moved the unit, so a
-          // player who followed it saw nothing happen (reported while playing
-          // the Historical Great War).
+          // The map click only moves the cursor; with a unit selected it picks the destination
+          // and SpacePanel offers the move row.  Saying the click moved the unit confused players.
           ? phase === "gwManeuver"
             ? bi(actualLocale,
               "Click a highlighted space, then press \"March here\" in Orders.",
@@ -1966,9 +1775,8 @@ export const useBoardModel = ({
               "点击高亮空间，再在指令面板点击“移动所选单位…”。")
           : bi(actualLocale, "Click a space; select one of your units to see its legal moves.", "点击空间；选择己方单位以查看合法移动。");
 
-  // The map draws one ring per target with the style that explains it: an
-  // ordered targeting mode owns the map, and the pending decision's spaces
-  // stay visible underneath so a decision can always be answered by clicking.
+  // The map draws one ring per target with the style that explains it; an ordered mode owns
+  // the map, with pending-decision spaces visible underneath so they stay clickable.
   const mapTargets: MapTarget[] = React.useMemo(() => {
     const out: MapTarget[] = [];
     const seen = new Set<SpaceId>();
@@ -1986,8 +1794,7 @@ export const useBoardModel = ({
               : "choice");
       }
     }
-    // Soft targeting from a unit selection: one ring per legal destination,
-    // styled by what a click would try (a chooser point is gold).
+    // Soft targeting: one ring per destination, styled by what a click would try (chooser gold).
     for (const [id, list] of unitIntents) {
       if (targeting === null || targeting.soft !== true) add(id, intentStyle(list));
     }
@@ -2018,12 +1825,10 @@ export const useBoardModel = ({
       onChoose: (id: SpaceId) => submitTargeting(id),
     } : null),
     // `dispatch` is stable (useReducer); `submitTargeting` is a stable callback.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [targeting, actualLocale, t.cancel],
   );
 
-  // The reference drawer is opened from the track strip, the mat and the
-  // menus; one stable callback keeps those regions free of their own state.
+  // The reference drawer opens from the track strip, mat and menus; one stable callback.
   const [refAnchor, setRefAnchor] = React.useState<string | null>(null);
   const onOpenReference = React.useCallback((anchor: string) => setRefAnchor(anchor), []);
 
@@ -2034,8 +1839,7 @@ export const useBoardModel = ({
     mapLegalTargets,
     mapBattleTargets,
     mapTargets,
-    // The ring the map paints brightest: the chooser's destination, else the
-    // keyboard's focus, else nothing.
+    // The ring painted brightest: the chooser's destination, else the keyboard focus.
     mapFocusedTarget: targeting !== null && targeting.choosing !== undefined ? targeting.choosing : null,
     chooser: targeting !== null && targeting.choosing !== undefined
       ? {
@@ -2383,14 +2187,9 @@ export const useBoardModel = ({
     setMapFullscreen,
   };
   const values = raw as unknown as ModelValues;
-  // The hand slice keeps the tray's controlled three-position state under the
-  // names HandTray already uses; `trayOpen`/`trayExpanded` stay in the bag.
-  // The layout reads `locale`, while the hook's own bag only has
-  // `actualLocale`; the slices need the alias too, or a region that forwards
-  // it (the hand tray) silently falls back to English.
-  //
-  // `sliceModel` runs once per render (it used to run twice: once for the
-  // spread and once just to take `hand` back out of it).
+  // The hand slice keeps the tray's three-position state under HandTray's names and
+  // aliases `actualLocale` to `locale` (a region forwarding `locale` would otherwise fall
+  // back to English).  `sliceModel` runs once per render.
   const withTray = {
     ...values,
     locale: values.actualLocale as "en" | "zh_CN",
@@ -2418,7 +2217,7 @@ export type BoardProps = Omit<BoardModelProps, "injectedUi">;
 
 /**
  * The board with its hooks, for hosts that can run effects (local.tsx, online
- * play).  It is `React.memo`ed on the props it reads so a parent re-render (the
+ * play).  It is `React.memo`ed on the props it reads, so a parent re-render (the
  * hotseat shell's snapshot update) cannot restart a bot's auto-submit timer.
  */
 export const HostLayout = React.memo(({injectedUi: _injectedUi, ...props}: BoardModelProps & {injectedUi?: undefined}) => {

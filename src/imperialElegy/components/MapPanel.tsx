@@ -1,11 +1,8 @@
 /**
  * The map south edge: the selected-space card, the zoom/fit buttons and the
- * printed-legend key for the target rings.
- *
- * It replaced the floating parchment overlay and the old board tabs.  The card
- * sits below the map rather than over it, so it never covers a target; the
- * turn panel owns the interactions.  Its one control is "Open orders", which
- * gives a fresh match a visible way into the drawer that starts closed.
+ * printed-legend key for the target rings. The card sits below the map so it never
+ * covers a target; its "Open orders" control gives a fresh match a way into the
+ * drawer that starts closed.
  */
 import React from "react";
 import {ImperialElegyState, Power, SpaceId} from "../types";
@@ -61,15 +58,13 @@ export interface MapPanelProps {
   /** Opens the reference drawer at the flashpoint chart. */
   onOpenReference?: (anchor: string) => void;
   /**
-   * Opens the Orders drawer.  The space card carries the only visible entry to
-   * it on a fresh match (the drawer starts closed), so the card offers one
-   * button; on a phone the bottom dock owns the entry and this is not passed.
+   * Opens the Orders drawer: the space card is the only visible entry on a fresh
+   * match; on a phone the dock owns it and this is not passed.
    */
   onOpenOrders?: () => void;
   /**
-   * The action popover for a space's right-click / long-press / card button.
-   * Omitted when the map is read-only (a spectator or a bot seat): the map then
-   * ignores context requests and the card shows no Actions button.
+   * The space action popover (right-click / long-press / card button), omitted when
+   * the map is read-only (spectator or bot seat).
    */
   renderActions?: (space: SpaceId, close: () => void, point: {clientX: number; clientY: number} | null) => React.ReactNode;
   /** Placement on the 3D table's printed influence chart. */
@@ -79,9 +74,8 @@ export interface MapPanelProps {
   /** Toggles the full-screen map mode; the board owns the state. */
   onToggleFullscreen?: () => void;
   /**
-   * Start with the framing menu open (tests and embeds).  The menu stays
-   * mounted and `hidden` while closed, so its controls are always in the DOM
-   * and only one attribute changes.
+   * Start with the framing menu open (tests and embeds); it stays mounted and
+   * `hidden` while closed, so its controls are always in the DOM.
    */
   menuDefaultOpen?: boolean;
 }
@@ -92,13 +86,11 @@ export const MapPanel = ({
   view = "sheet", art = "felt", onViewChange, onArtChange, onOpenReference, onOpenOrders,
   renderActions, mpit = null, fullscreen = false, onToggleFullscreen, menuDefaultOpen = false,
 }: MapPanelProps) => {
-  // The printed map is 6693 board units wide, which is four pixels per space on
-  // a phone, so the map opens on the player's own capital and every theatre of
-  // the war is one press away instead of starting on an illegible world view.
+  // The printed map is 6693 units wide (four pixels per space on a phone), so it
+  // opens on the seat's capital and every theatre is one press away.
   const capital = (viewer !== null ? POWER_DEFS[viewer]?.capital : undefined) as SpaceId | undefined;
   const [theatre, setTheatre] = React.useState("capital");
-  // The atlas is split into three playable sheets.  `null` is the whole
-  // printed board, which the existing "Whole map" chip still offers.
+  // The atlas is split into three playable sheets. `null` is the whole printed board, which the "Whole map" chip still offers.
   const [section, setSection] = React.useState<MapSectionId | null>(null);
   const sectionBox = section === null ? null : mapSectionById(section)?.box ?? null;
   const [frame, setFrame] = React.useState<MapFrameRequest | null>(null);
@@ -110,8 +102,7 @@ export const MapPanel = ({
   const frameSection = React.useCallback((id: MapSectionId) => {
     setSection(id);
     setTheatre("section");
-    // The frame request is the same "fit" the whole-map chip uses, but the
-    // cropped viewBox makes it fill the panel with this sheet.
+    // The same "fit" the whole-map chip uses; the cropped viewBox makes it fill the panel with this sheet.
     setFrame({kind: "fit", nonce: Date.now()});
   }, []);
   const frameCapital = React.useCallback(() => {
@@ -133,21 +124,15 @@ export const MapPanel = ({
   // space card can name it (the map draws the brighter ring itself).
   const [keyboardFocus, setKeyboardFocus] = React.useState<SpaceId | null>(null);
   /**
-   * The action popover: which space, and where the pointer was (client pixels)
-   * when it was asked for.  One state for both map presentations and the card
-   * button, so there is one popover and one close path.
+   * The action popover: space plus pointer position. One state for both map
+   * presentations and the card button, so there is one close path.
    */
   const [actionAt, setActionAt] = React.useState<{
     space: SpaceId;
     point: {clientX: number; clientY: number} | null;
   } | null>(null);
   const closeActions = React.useCallback(() => setActionAt(null), []);
-  /**
-   * The framing menu: the one home for the map's presentation and framing
-   * controls.  It used to be eleven chips in a row over the map; the row now
-   * holds three controls and everything else lives here.  A click on the map,
-   * a choice, or `Esc` closes it.
-   */
+  /** The framing menu: one home for presentation and framing; a map click, a choice or `Esc` closes it. */
   const [menuOpen, setMenuOpen] = React.useState(menuDefaultOpen);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
   const menuButtonRef = React.useRef<HTMLButtonElement | null>(null);
@@ -158,8 +143,7 @@ export const MapPanel = ({
       const node = event.target as HTMLElement | null;
       if (node === null || typeof node.closest !== "function") return;
       // The menu itself, and its own opener (so pressing the opener toggles
-      // instead of the outside-close winning on `pointerdown` and the click
-      // reopening it).
+      // instead of the outside-close winning on `pointerdown`).
       if (menuRef.current?.contains(node) || node.closest(".ie-map-menu-toggle") !== null) return;
       setMenuOpen(false);
     };
@@ -186,9 +170,8 @@ export const MapPanel = ({
   const onContextRequest = React.useCallback((space: SpaceId, point: {clientX: number; clientY: number}) => {
     setActionAt({space, point});
   }, []);
-  // Outside press closes the card.  A press inside it is stopped by the card;
-  // its own opener is exempt too, so pressing "Actions" twice toggles instead
-  // of the outside-close winning on `pointerdown` and the click reopening it.
+  // Outside press closes the card (a press inside it, or on its own opener, does
+  // not), so pressing "Actions" twice toggles instead of close-then-reopen.
   React.useEffect(() => {
     if (actionAt === null) return;
     const onDown = (event: PointerEvent) => {
@@ -219,17 +202,14 @@ export const MapPanel = ({
   const shownFocus = focusedTarget ?? keyboardFocus;
   // The tag may only claim a ring the map is actually drawing.
   const shownFocusIsTarget = shownFocus !== null && targets.some((target) => target.id === shownFocus);
-  // While a target is focused the card follows the focus, not the targeting
-  // origin: it must never name Berlin while the tag says the focus is Prussia.
-  // When the ring set clears (and the focus is dropped) it reverts to `selected`.
+  // While a target is focused the card follows the focus, never the targeting
+  // origin; when the ring set clears it reverts to `selected`.
   const cardSpace = shownFocus ?? selected;
   const selection = cardSpace ? spaceLabel(cardSpace, locale) : t.selectSpace;
   const spaceDef = cardSpace ? SPACES[cardSpace] : null;
   const spaceState = cardSpace ? G.spaces[cardSpace] : null;
   const counts = targets.reduce((acc, target) => ({...acc, [target.style]: (acc[target.style] ?? 0) + 1}), {} as Record<string, number>);
-  // A ring set that changes invalidates the old keyboard focus; the map's own
-  // `styleOf.has` guard already stops drawing it, and this stops the space card
-  // naming a space that is no longer a target.
+  // A new ring set drops the old keyboard focus so the card cannot name a space that is no longer a target.
   React.useEffect(() => setKeyboardFocus(null), [targetIds.join(",")]);
 
   const togglePicker = () => {
@@ -354,10 +334,9 @@ export const MapPanel = ({
 
         <div className="ie-map-views" data-testid="ie-map-views" role="group"
           aria-label={bi(locale, "Map framing", "地图取景")}>
-          {/* Three controls, not eleven.  Everything else (presentation,
-              materials, the atlas sheets, the theatre list, whole map, capital
-              and the printed-board link) lives in the 视图 popover below; the
-              row used to print all of it over the top-left of the map. */}
+          {/* Three controls, not eleven. Everything else (presentation,
+              materials, atlas sheets, theatre list, whole map, capital, the
+              printed-board link) lives in the 视图 popover below. */}
           <button
             type="button"
             ref={menuButtonRef}
@@ -371,10 +350,10 @@ export const MapPanel = ({
           >
             {bi(locale, "View", "视图")} <Icon name="chevron-down" size={14}/>
           </button>
-          {/* The find control belongs to the framing bar: it was a bare
-              <button> in the stage's flow, so the stage's `overflow: hidden`
-              clipped it at every width and the space picker could not be opened
-              at all.  A phone shows the icon alone (the label is 4 CJK glyphs). */}
+          {/* The find control belongs to the framing bar: as a bare button in
+              the stage's flow, the stage's `overflow: hidden` clipped it at
+              every width. A phone shows the icon alone (the label is 4 CJK
+              glyphs). */}
           <button
             type="button"
             className={`ie-view-chip ie-view-find${showPicker ? " selected" : ""}`}
@@ -406,8 +385,7 @@ export const MapPanel = ({
         </div>
 
         {/* Kept mounted and `hidden` when closed, like the reference drawer and
-            the Orders pages: a static render (and a reader who tabs through)
-            sees the same controls, and it is one attribute, not two trees. */}
+            the Orders pages: a static render sees the same controls. */}
         <div
           className="ie-map-menu"
           id="ie-map-menu-panel"
@@ -471,9 +449,8 @@ export const MapPanel = ({
 
             <div className="ie-map-menu-section">
               <span className="ie-map-menu-title">{bi(locale, "Atlas sheets", "地图分册")}</span>
-              {/* A phone used to hide these three chips below 460 px and leave
-                  them only as options inside the theatre select.  In the menu
-                  each is a full row at every width. */}
+              {/* On a phone these three chips used to hide below 460 px; in the
+                  menu each is a full row at every width. */}
               <div className="ie-map-sections ie-map-menu-row" role="tablist"
                 aria-label={bi(locale, "Atlas sheets", "地图分册")}>
                 {MAP_SECTIONS.map((option) => (
@@ -582,7 +559,7 @@ export const MapPanel = ({
               {(renderActions !== undefined || onOpenOrders !== undefined) && (
                 <span className="ie-space-card-actions">
                   {/* The map-first entry: this space's legal actions without
-                      opening the Orders drawer.  It is here on a phone too —
+                      opening the Orders drawer; present on a phone too, where
                       the dock owns Orders, not the actions. */}
                   {renderActions !== undefined && (
                     <button
@@ -623,11 +600,10 @@ export const MapPanel = ({
           )}
         </div>
 
-        {/* The key, and nothing else: the map draws its own colour legend —
-            the same six powers plus the neutral dot, with the one-line gesture
-            help above them — inside `.ie-map-wrap`.  Repeating it here printed
-            the identical key a second time right under it (and cost a phone
-            29 px of map height). */}
+        {/* The key, and nothing else: the map draws its own colour legend (six
+            powers plus the neutral dot, with the gesture help) inside
+            `.ie-map-wrap`. Repeating it here printed the identical key a second
+            time and cost a phone 29 px of map height. */}
         <MapLegend locale={locale} counts={counts} onOpenReference={onOpenReference}/>
       </footer>
     </section>

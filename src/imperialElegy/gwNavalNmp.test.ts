@@ -1,9 +1,7 @@
 /**
- * Rule 12.3 in the Great War — a GW naval maneuver uses the same Naval Movement
- * Point path as a wartime naval move: one budget point buys unlimited movement
- * through European Waters, gate checks (Suez, Dardanelles, enemy boxes) apply
- * on the whole route, and contact/interception/avoidance still resolve at the
- * destination.
+ * Rule 12.3 in the Great War: a GW naval maneuver uses the wartime NMP path —
+ * one budget point for unlimited movement through European Waters, gate checks
+ * (Suez, Dardanelles, enemy boxes) on the route, contact at the destination.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -96,8 +94,7 @@ describe("GW naval NMP (12.3)", () => {
   test("one GW budget point crosses several European boxes", () => {
     const G = maneuver();
     const ship = placeUnit(G, "GE", "squadron", "pomerania", 2).id;
-    // The same route a wartime naval move would take: Pomerania (port) ->
-    // Baltic -> North Atlantic -> Western Mediterranean (three sea hops).
+    // The wartime route: Pomerania → Baltic → North Atlantic → Western Mediterranean.
     expect(planNavalMove(G, "GE", "pomerania", "western-mediterranean")).toMatchObject({
       ok: true,
       path: ["pomerania", "baltic-sea", "north-atlantic", "western-mediterranean"],
@@ -113,7 +110,6 @@ describe("GW naval NMP (12.3)", () => {
     if (!res.ok) throw new Error(res.message);
     expect(res.cost).toBe(1);
     expect(G.units[ship].space).toBe("western-mediterranean");
-    // One action = one budget point, regardless of the number of boxes crossed.
     expect(G.powers.GE.gwBudget).toBe(5);
     expect(G.log.some((entry) => entry.key === "gwManeuverAction" && entry.args?.kind === "naval")).toBe(true);
   });
@@ -129,8 +125,7 @@ describe("GW naval NMP (12.3)", () => {
   test("a GW joint naval operation moves both contingents over the same NMP route", () => {
     const G = maneuver({te: ["GE", "FR"], ta: ["RU"], belligerents: ["GE", "FR", "RU"]});
     G.powers.GE.alliance = "teCommitted";
-    // 19.1: a joint move is now intercepted at each box it enters, so clear the
-    // Baltic port squadron to keep this test about the NMP route itself.
+    // 19.1 intercepts a joint move at each box, so clear the Baltic squadron for an NMP test.
     clearNaval(G, "st-petersburg");
     const own = placeUnit(G, "GE", "squadron", "pomerania", 2).id;
     const ally = placeUnit(G, "FR", "squadron", "pomerania", 2).id;

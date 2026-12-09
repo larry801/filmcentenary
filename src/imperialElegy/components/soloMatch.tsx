@@ -1,20 +1,8 @@
 /**
- * The dedicated solo match page.
- *
- * Solo play used to hand over to `/localIE`, the six-board hotseat shell, with
- * five bot seats.  That leaked the hotseat interface into single-player: a seat
- * strip let the player switch into a bot's board (and read its private hand),
- * and "change bot seats" could silently deal a different match.  This page is
- * the whole match on its own:
- *
- *   • one visible board, the power the player chose;
- *   • five headless bot clients (`SoloBotSeat`) that never render a seat UI;
- *   • no seat strip and no seat switching;
- *   • "New game" is guarded by a confirmation dialog and then returns to the
- *     solo setup page, where the power and the scenario are chosen again.
- *
- * The match id is unique per page session, so a visit always deals a fresh
- * match instead of resuming the abandoned one.
+ * The dedicated solo match page: one visible board (the player's power), five
+ * headless bot clients (`SoloBotSeat`), no seat strip or seat switching. "New
+ * game" confirms, then returns to the solo setup page. The match id is unique
+ * per page session, so a visit always deals a fresh match, never resumes one.
  */
 import React from "react";
 import {Navigate, useNavigate} from "react-router-dom";
@@ -49,12 +37,9 @@ const SoloPlayerBoard = (props: React.ComponentProps<typeof ImperialElegyBoard>)
   <ImperialElegyBoard {...props} allowSeatHandover={false}/>;
 
 /**
- * One game definition per (scenario, No-GW) pair.
- *
- * boardgame.io's `Local()` master is keyed by the game definition object, and
- * the player and the five bot clients must share that one master.  Rebuilding
- * the definition on every render would give each client a separate match, so
- * the definitions are cached by their setup.
+ * One game definition per (scenario, No-GW) pair, cached by its setup:
+ * boardgame.io's `Local()` master is keyed by the definition object, and the
+ * player and five bot clients must share one master or each gets its own match.
  */
 const soloGames = new Map<string, typeof ImperialElegyGameDef>();
 const soloGameFor = (
@@ -70,10 +55,9 @@ const soloGameFor = (
   const game = withUndo({
     ...ImperialElegyGameDef,
     setup: (ctx: Parameters<typeof setupImperialElegy>[0]) =>
-      // Rule 34: the engine must know which seats are bots.  Without the list
-      // the solo bots are just five more "players" to the engine, so 34.1's
-      // NG counts and 34.4.5's free bot redeployment never apply.  34.1: the
-      // setup page's one difficulty level covers every bot seat.
+      // Rule 34: the engine must know which seats are bots, or 34.1's NG counts
+      // and 34.4.5's free bot redeployment never apply; 34.1 shares the one
+      // difficulty level across every bot seat.
       setupImperialElegy(ctx, soloSetupData(power, scenario, noGw, botDifficulty)),
   });
   soloGames.set(key, game);
@@ -128,17 +112,16 @@ const LocalImperialElegySoloMatch = () => {
   const [, setLocaleTick] = React.useState(0);
   React.useEffect(() => i18n.listen(() => setLocaleTick((n) => n + 1)), []);
 
-  // Read once: the setup page wrote these together, and a match must not
-  // change its power or scenario halfway through.
+  // Read once: the setup page wrote these together, and a match must not change
+  // its power or scenario halfway through.
   const [power] = React.useState<Power | null>(loadSoloPower);
   const [scenario] = React.useState<ScenarioId>(loadScenario);
   const [noGw] = React.useState<boolean>(loadNoGw);
   const [botDifficulty] = React.useState<BotDifficulty>(loadBotDifficulty);
   const [session] = React.useState<number>(() => Date.now());
   const [confirmNewGame, setConfirmNewGame] = React.useState(false);
-  // Set when a bot's own escape move was refused too: the match cannot advance
-  // on its own any more.  Shown as a visible hint (the console is not), and
-  // cleared when the page deals a new match.
+  // Set when a bot's escape move was refused too: the match cannot advance on
+  // its own. Shown as a visible hint, cleared when the page deals a new match.
   const [stuck, setStuck] = React.useState<{power: Power; reason: string; move: string} | null>(null);
   const onBotStuck = React.useCallback((detail: {power: Power; reason: string; move: string}) => {
     setStuck((current) => current ?? detail);
@@ -155,10 +138,8 @@ const LocalImperialElegySoloMatch = () => {
   const {Player, Bot} = soloClientFor(power, scenario, noGw, botDifficulty, [...bots]);
   const summary = scenarioSummary(scenario, noGw, locale, t);
 
-  // "New game" does not silently deal the same setup again: it goes back to the
-  // solo setup page, where the power and the scenario are chosen again.  The
-  // setup page then writes a new setup and the match page mounts with a new
-  // session id, so the abandoned match cannot be resumed.
+  // "New game" returns to the solo setup page (power and scenario chosen again);
+  // it writes a new setup and session id, so the abandoned match cannot resume.
   const startNewGame = () => {
     setConfirmNewGame(false);
     navigate("/localIE/solo");
@@ -196,8 +177,8 @@ const LocalImperialElegySoloMatch = () => {
           {`${t.soloStuck} ${seatPowerName(t, stuck.power, locale, auFormedForScenario(scenario))}. ${t.soloStuckHint}`}
         </p>
       )}
-      {/* One headless client per bot seat.  The board renders nothing; the
-          client exists to give the bot its own credentials and moves. */}
+      {/* One headless client per bot seat: the board renders nothing, the
+          client gives the bot its own credentials and moves. */}
       <SoloStuckContext.Provider value={onBotStuck}>
         <div className="ie-solo-bot-drivers" hidden aria-hidden="true">
           {[...bots].map((bot) => (

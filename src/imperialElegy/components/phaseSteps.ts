@@ -1,14 +1,8 @@
 /**
- * The sequence of play, as the track strip's stepper shows it.
- *
- * The campaign turn is Prep → Diplomacy → Action → End (2.1).  A limited war
- * replaces the Action step with its own `war.status` ladder (13.x), and the
- * Great War replaces the campaign turn with Planning → Maneuver → Winter
- * (27.x).  Each step names the printed reference anchor it opens, so the
- * stepper is also the fastest way into the rulebook.
- *
- * The module is pure: no React, no game state, so the ordering can be tested
- * against the engine's own tables (`endPhaseOrder`).
+ * The sequence of play, as the track strip's stepper shows it: Prep → Diplomacy →
+ * Action → End (2.1), with a limited war's `war.status` ladder in place of Action
+ * (13.x) and Planning → Maneuver → Winter for the Great War (27.x). Each step names
+ * the printed anchor it opens. Pure, so the ordering is testable against `endPhaseOrder`.
  */
 import {endPhaseOrder} from "../engine/economy";
 import type {ImperialElegyState} from "../types";
@@ -19,25 +13,20 @@ export interface PhaseStep {
   /** Stable key: `prep`, `action`, `war:maneuver`, `gw:planning`, `end:20.5`, … */
   key: string;
   kind: PhaseStepKind;
-  /** English label. */
   title: string;
-  /** Chinese label. */
   titleZh: string;
   /** Reference anchor opened by clicking the step (`chart:<id>`, `rules:<x>`). */
   anchor: string;
   /** Rule number printed with the step, when the rules name one. */
   rule?: string;
-  /** True for the step the game is in now. */
   current?: boolean;
   /** A step the board can advance to; absent when it only opens the reference. */
   action?: {testId: string; label: string};
 }
 
 /**
- * The campaign's own four steps (2.1), in printed order.
- *
- * Each rule number is the section the rulebook prints for that phase, not the
- * first sub-rule inside it: 10.0 Prep, 11.0 Diplomacy, 12.0 Action, 20.0 End.
+ * The campaign's four steps (2.1): each rule number is the section printed for the
+ * phase, not its first sub-rule.
  */
 const CAMPAIGN_STEPS: Record<"prep" | "diplomacy" | "action" | "end", {title: string; titleZh: string; rule: string}> = {
   prep: {title: "Prep", titleZh: "准备", rule: "10.0"},
@@ -73,12 +62,7 @@ const warAnchor = (status: string): string => {
   }
 };
 
-/**
- * Every step of the current sequence, with the current one flagged.
- *
- * `G` only needs the fields the sequence depends on, so a test or a story can
- * pass a partial state.
- */
+/** Every step of the current sequence, current one flagged; `G` may be a partial state. */
 export const phaseSteps = (G: Partial<ImperialElegyState>): PhaseStep[] => {
   const phase = G.phase ?? "prep";
   const war = G.war ?? null;
@@ -167,11 +151,7 @@ const gwSteps = (phase: string, gw: ImperialElegyState["gw"] | null): PhaseStep[
   }));
 };
 
-/**
- * The next thing the player may press, as a step the strip can render: the
- * board's own phase button when there is one (pass, ready, continue), the
- * war's next step when a war status has a button, and otherwise nothing.
- */
+/** The next thing the player may press: the board's own phase button, else nothing. */
 export const nextStepAction = (
   G: Partial<ImperialElegyState>,
   phaseActions: readonly {key: string; label: string; testId?: string}[],

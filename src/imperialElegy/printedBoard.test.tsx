@@ -1,7 +1,7 @@
 /**
- * The printed board is a static reference sheet, so these tests are about
- * coverage and self-containment: every space, every chart, and nothing that
- * would make the downloaded SVG depend on the network.
+ * The printed board is a static reference sheet, so these tests cover coverage
+ * and self-containment: every space, every chart, and nothing that would make the
+ * downloaded SVG depend on the network.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";

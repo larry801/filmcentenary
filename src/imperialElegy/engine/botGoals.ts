@@ -1,14 +1,8 @@
 /**
- * Rule 34.1 — bot National Goals.
- *
- * "Bots do not draw NGs when player's draw NGs, instead bots draw all their
- * NGs at the end of the game (if there has been no GW) or the start of the GW.
- * … A bot's difficulty level determines how many NGs they draw:
- * Easy: 3 NGs, Normal: 4 NGs, Hard: 5 NGs."
- *
- * The 20.11 end-phase draw therefore skips bot seats, and the two checkpoints
- * below hand every bot its full difficulty count: `outbreakGreatWar` before
- * 25.5 scores the NGs, and `finishScenario` before the end-of-game scoring.
+ * Rule 34.1 — bot National Goals: Easy 3 NGs, Normal 4, Hard 5, all drawn at
+ * the end of the game (or start of the GW) rather than with the players' 20.11
+ * draw, which skips bot seats. `outbreakGreatWar` hands them out before 25.5
+ * scores them, `finishScenario` before end-of-game scoring.
  */
 import {Ctx} from "boardgame.io";
 import {ImperialElegyState, POWERS} from "../types";
@@ -26,11 +20,9 @@ export const botGoalCount = (G: ImperialElegyState): number => {
 };
 
 /**
- * Give every bot seat its 34.1 NGs, drawn from its NG deck.
- *
- * Bots do not choose: 34.1 fixes the count, and 34.3's "roll a die for a
- * decision the PAC does not lay out" covers the pick.  The deck is shuffled
- * first (2.4/20.11's draw procedure).
+ * Give every bot seat its 34.1 NGs from its NG deck (shuffled per 2.4/20.11).
+ * Bots cannot choose; 34.3's die-roll for a decision the PAC does not lay out
+ * covers the pick.
  */
 export const drawBotGoals = (G: ImperialElegyState, ctx: Ctx): void => {
   const count = botGoalCount(G);

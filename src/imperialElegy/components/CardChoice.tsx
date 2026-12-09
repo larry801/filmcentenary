@@ -32,30 +32,20 @@ export interface CardChoiceProps {
   face: CardChoiceFace;
   /** Stable test id for the wrapper, so the face itself is selectable. */
   testId: string;
-  /**
-   * One button per legal way to use this card.  A card printed with
-   * alternatives (combat modes, auction sides) gets one face and one button
-   * per mode instead of repeating the face.
-   */
+  /** One button per legal way to use the card; printed alternatives get one button per mode. */
   actions: CardChoiceAction[];
 }
 
 /**
- * A required card/Goal choice rendered as the printed face plus buttons.
- *
- * The rules ask the player to pick a specific card (a home card, one of three
- * National Goals, a card to discard, the combat card to play), so the choice
- * shows the face itself instead of only its title.  A one-way choice renders
- * through `ConfirmButton`; everything else stays a plain `<button>` so
- * existing selectors keep working.
+ * A required card/Goal choice: the printed face plus one button per way to use it.
+ * A one-way choice (discard, loss, final pick) uses `ConfirmButton`, else a plain `<button>`.
  */
 export const CardChoice = ({locale, face, testId, actions}: CardChoiceProps) => {
   const selected = actions.some((action) => action.selected === true);
   return (
     <article className={`ie-card ie-choice-card${selected ? " selected" : ""}`} data-testid={testId} data-card-id={face.goal ? face.goal.id : face.card.id}>
-      {/* The face already prints the reader's language.  The extra
-          "English text" disclosure belongs to the inspector, not to a choice:
-          a modal full of cards should not mix languages. */}
+      {/* The face already prints the reader's language; the extra "English
+          text" disclosure belongs to the inspector, not to a choice. */}
       {face.goal
         ? <CardFace goal={face.goal} locale={locale} showTranslation={false}/>
         : <CardFace card={face.card} locale={locale} showTranslation={false}/>}

@@ -1,11 +1,9 @@
 /**
- * GW-10 Exhaustion — impulse boundary (round 5).
- *
- * Printed: "This event takes effect at the end of this impulse and remains
- * active for the remainder of the GW turn. ... Neither event triggers on GW
- * turn 0."  The chosen mode is therefore queued while the GW card resolves and
- * only activated when the playing impulse ends (a pass or a maneuver-turn
- * skip); it is cleared at the winter, as before.
+ * GW-10 Exhaustion — impulse boundary.  Printed: "This event takes effect at
+ * the end of this impulse and remains active for the remainder of the GW turn."
+ * Neither event triggers on GW turn 0.  The chosen mode is queued while the card
+ * resolves and activated only when the playing impulse ends (a pass or a
+ * maneuver-turn skip); it is cleared at the winter.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -88,8 +86,8 @@ const playExhaustion = (G: ImperialElegyState, mode: "stability" | "vp"): void =
 
 /**
  * Run a decisive land battle where the defender loses with two armies, driving
- * the printed 30.0 "defeat in a decisive battle" stability path.  Clears the
- * two spaces first so the helper can run twice in one test.
+ * the 30.0 "defeat in a decisive battle" stability path.  Clears both spaces
+ * first so the helper can run twice in one test.
  */
 const decisiveDefeat = (G: ImperialElegyState, attacker: Power, from: string, to: string, defender: Power): void => {
   const ctx = makeCtx([3]);
@@ -110,9 +108,7 @@ const decisiveDefeat = (G: ImperialElegyState, attacker: Power, from: string, to
   G.pending = null;
 };
 
-// ---------------------------------------------------------------------------
 // Queued, not immediate
-// ---------------------------------------------------------------------------
 
 describe("GW-10 Exhaustion timing", () => {
   test("resolving the card queues the mode instead of activating it", () => {
@@ -120,7 +116,6 @@ describe("GW-10 Exhaustion timing", () => {
     playExhaustion(G, "stability");
     expect(G.persistent.exhaustion).toBeUndefined();
     expect(G.gw?.exhaustionPending).toMatchObject({mode: "stability", power: "GE", turn: 2});
-    // The card itself is already spent: the holder may end the impulse.
     expect(G.powers.GE.gwCard).toBeNull();
   });
 
@@ -157,7 +152,6 @@ describe("GW-10 Exhaustion timing", () => {
     expect(G.persistent.exhaustion).toBe("vp");
     expect(G.powers.GE.vp).toBe(geBefore - 1);
     expect(G.powers.FR.vp).toBe(frBefore - 1);
-    // A neutral player is not "fighting in the GW".
     expect(G.powers.UK.vp).toBe(0);
   });
 
@@ -171,9 +165,7 @@ describe("GW-10 Exhaustion timing", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Guards and the no-pass rule
-// ---------------------------------------------------------------------------
 
 describe("GW-10 Exhaustion guards", () => {
   test("GW turn 0 queues nothing and activates nothing", () => {

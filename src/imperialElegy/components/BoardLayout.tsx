@@ -1,23 +1,10 @@
 /**
- * Presentation-only board layout.
- *
- * Every value comes from `BoardModel`; this file owns markup, CSS classes and
- * test ids so the rules/state logic can be tested without a renderer and the
- * layout can be changed without touching the rules wiring.
- *
- * The layout is split by region.  Each region takes exactly one slice of the
- * model (`boardSlices.ts`) as plain props — never through React context, which
- * four suites stub out:
- *
- *   core        shell: track strip, the map column, and what is mounted
- *   interaction map selection and targeting
- *   orders      the turn panel's Action tab
- *   hand        the hand tray
- *   war         the turn panel's War tab
- *   reference   the reference drawer
- *
- * The board computes every tab's node once, so switching tabs never unmounts a
- * panel the derived state or the bots' effects depend on.
+ * Presentation-only board layout: markup, CSS classes and test ids only, so the
+ * rules/state logic is testable without a renderer. Each region takes one
+ * `boardSlices.ts` slice as plain props — never React context, which four suites
+ * stub out: core (shell), interaction (map selection/targeting), orders, hand,
+ * war, reference. Every tab's node is computed once, so switching tabs never
+ * unmounts a panel the bots' effects depend on.
  */
 import React from "react";
 import {Icon} from "./Icon";
@@ -90,19 +77,10 @@ export const BoardLayout = ({model}: BoardLayoutProps) => (
 );
 
 /**
- * Display preferences, rendered as sections of the track strip's ☰ menu.
- *
- * It used to be a nested `<details>` inside that menu, so the one popover held
- * a second fold: two focus stops for one settings page, and the outer menu's
- * `Esc` could not tell whether the inner one was open.  The controls are
- * unchanged — the card face, the confirm switch and the unavailable-actions
- * switch keep their test ids; only the fold around them is gone.
- *
- * Both switches are stored in `localStorage` (`preferences.ts`) and read by the
- * tray and the phase buttons; the card face is read from this component's own
- * state, so flipping it here re-renders the board.  The `confirmActions` switch
- * is passed down as a prop for the same reason: storage alone only reaches a
- * consumer on its next mount.
+ * Display preferences as sections of the track strip's ☰ menu — one popover, not
+ * a nested `<details>` (one settings page, one focus stop). The switches live in
+ * `localStorage` (`preferences.ts`); `confirmActions` is also a prop, because
+ * storage alone only reaches a consumer on its next mount.
  */
 const DisplayMenu = ({mode, setMode, confirmActions, setConfirmActions, showUnavailable, setShowUnavailable, locale}: {
   mode: "svg" | "print";
@@ -140,8 +118,7 @@ const DisplayMenu = ({mode, setMode, confirmActions, setConfirmActions, showUnav
     </div>
 
     {/* The map's presentation and material live in the map's own 视图 menu:
-        two switches for one setting drift apart, and the map owns the framing
-        question. */}
+        one setting, one switch, and the map owns the framing question. */}
 
     <span className="ie-map-menu-title">{bi(locale, "Confirmation", "确认")}</span>
     <label className="ie-display-toggle">
@@ -184,20 +161,12 @@ const RulesReference = ({locale}: {locale: "en" | "zh_CN"}) => (
   </div>
 );
 
-// ---------------------------------------------------------------------------
 // Turn panel tabs
-// ---------------------------------------------------------------------------
 
 /**
- * The Orders page: five pages behind one segmented control.
- *
- * Before, this was a single column holding the space's facts, its action list,
- * the MPIT matrix, the national characteristics and three naval flows.  Each is
- * a different question ("what may I do *here*", "what *is* here", "who do I
- * influence", "is a naval flow open"), so each has its own page now.
- *
- * The pages stay mounted so an armed confirmation, a half-filled naval form and
- * the bots' effects survive a switch; `hidden` is the only thing that changes.
+ * The Orders page: five pages behind one segmented control (actions, detail,
+ * MPIT, deals, naval), kept mounted so an armed confirmation, a half-filled naval
+ * form and the bots' effects survive a switch; `hidden` is all that changes.
  */
 export const OrdersRegion = (props: OrdersSlice & {
   /** The optional-card-choice line (or a required choice while a decision owns the body). */
@@ -312,7 +281,7 @@ export const OrdersRegion = (props: OrdersSlice & {
             {actionsTopSlot}
             {/* The unit chips come first: choosing a unit is the first click of
                 most actions and arms the map's rings, so it must not cost a page
-                switch.  The Space page prints the same units read-only. */}
+                switch. */}
             <SpaceUnitPicker
               G={G} selected={selected} viewer={viewer} me={me} locale={locale} t={t} phase={phase} canAct={canAct}
               selectedUnit={selectedUnit} setSelectedUnit={setSelectedUnit}
@@ -347,9 +316,8 @@ export const OrdersRegion = (props: OrdersSlice & {
         influence: (
           <>
             <MpitPanel
-              // 8.0's marker is a 12.1 peacetime action: the engine already
-              // refuses it in a war or Great War phase (15.2 / 27.5), so the
-              // matrix must not offer a button that only logs an invalid move.
+              // 8.0's marker is a 12.1 peacetime action: the engine refuses it in a war
+              // or Great War phase (15.2 / 27.5), so the matrix must not log it.
               G={G} canAct={canAct && phase === "action"} viewer={viewer} me={me} cpBudget={cpBudget} canSpend={canSpend}
               locale={locale} t={t} doAction={doAction} moves={moves} confirmActions={confirmActions}
               lockedReason={canAct && phase !== "action"
@@ -433,10 +401,8 @@ export const OrdersRegion = (props: OrdersSlice & {
 /** War tab: the limited war (when there is one) and the Great War (when there is). */
 export const WarRegion = (props: WarSlice & {
   /**
-   * The War tab's own unit-move console (move & battle rows for the selected
-   * space).  The shell builds it from the Orders slice because the movers, the
-   * selection and the CP budget all live there, and renders it inside this tab
-   * so a wartime player does not have to switch to Orders to march or fight.
+   * The War tab's own move console, built from the Orders slice (movers, selection
+   * and CP budget live there) so a wartime player need not switch to Orders.
    */
   moveConsole?: React.ReactNode;
 }) => {
@@ -453,9 +419,8 @@ export const WarRegion = (props: WarSlice & {
     canActionCard, cpBudget, confirmActions, homeCardTitle, moveConsole,
   } = props;
   const viewerCanSeeTrenches = gw !== null && gw !== undefined && gw.active;
-  // Before a war exists the War body is where a declaration is made: defender,
-  // aim, objective and the 14.1 clauses are all picked here, with no map
-  // selection.  During the Great War there is nothing to declare.
+  // Before a war exists the War body is where a declaration is made (defender,
+  // aim, objective, the 14.1 clauses); during the Great War there is none.
   const declaration = !war && !gw && viewer !== null
     ? (
       <WarDeclarationPanel
@@ -471,11 +436,9 @@ export const WarRegion = (props: WarSlice & {
         <TrenchBoard rows={trenchRows} locale={locale} selected={selected} onSelect={onSelect}/>
       )}
       {declaration}
-      {/* The movement half of the Orders page, printed here as well: a unit can
-          be picked, marched, railed or sent into battle without leaving the War
-          tab.  It leads the war report because it is what a wartime player uses
-          most; it appears once a war or the Great War runs (a declaration form
-          has no units to move) and never for a spectator. */}
+      {/* The movement half of the Orders page, printed here as well: it leads
+          the war report, appears once a war or the Great War runs, and never for
+          a spectator. */}
       {viewer !== null && !eliminated && (war !== null || (gw !== null && gw !== undefined)) && moveConsole}
       {war && (
         <WarPanel
@@ -544,12 +507,9 @@ export const ReferenceRegion = (props: ReferenceSlice) => {
   );
 };
 
-/** Hand region: the tray under the map. */
 /**
- * The hand slice carries the tray's own state; the language does not live in
- * it, so the board passes its own `locale`/`t` — otherwise every bilingual
- * string in the tray (the CP-chain button, the give-card hint, the filter
- * labels) silently fell back to English.
+ * Hand region: the tray under the map. The slice lacks the language, so the board
+ * passes its own `locale`/`t` or every bilingual string falls back to English.
  */
 export const HandRegion = (props: HandSlice & {locale: "en" | "zh_CN"; t: T; decisionPeek?: boolean; decisionPeekLabel?: string}) => <HandTray {...props} compact/>;
 
@@ -583,103 +543,65 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   } = core;
   const {spaceActionRowsFor} = orders;
   const {selected, onSelect, modePill, mapTargets, mapFocusedTarget, chooser, targeting} = interaction;
-  // The one definition of "a decision is owed and on screen".  The panel uses
-  // it for its label and badges, the phone layout to show only the decision
-  // body, and the hand sheet to fold itself out of the map's way.
+  // The one definition of "a decision is owed and on screen": the panel's badges,
+  // the phone body and the hand sheet's fold all read it.
   const decisionOwed = Boolean(pending || battle || G.result);
   /**
-   * Whether the hand is the one the reader is looking at.  In the full-screen
-   * mode the desktop tray is a floating sheet over the map (the stylesheet), so
-   * its frame must be hidden while it is folded and the HUD's Hand button has to
-   * say whether it is up.  A decision folds the tray on its own
-   * (`decisionPeek`), so it counts as folded here too.
+   * Whether the hand sheet is up: in full screen the desktop tray is a floating
+   * sheet, and a decision (`decisionPeek`) folds it and counts as folded.
    */
   const handShown = trayOpen && !decisionOwed;
-  // The tab and the root language follow the board's own language and name
-  // (`index.html` hardcodes `lang="en"`, and the title is the shell's).  Only
-  // the visible seat's board mounts this layout, so the hotseat's six clients
-  // do not race over `document.title`.
+  // The tab and root language follow the board's own (`index.html` hardcodes
+  // `lang="en"`); only the visible seat mounts this layout, so six hotseat clients do not race over `document.title`.
   useDocumentLocale(locale, t.title);
-  // A decision on another seat is read-only here (online, or a hotseat board
-  // whose seat is not the one looking).  It is named rather than reported as
-  // "waiting": the reader sees who is deciding and what is being decided.
+  // Another seat's decision is read-only here and named rather than "waiting".
   const pendingElsewhere = pending !== null && pending.power !== viewer;
   const decidingLabel = pendingElsewhere && pending !== null
     ? decidingText(seatPowerName(t, pending.power, locale, auFormedForState(G)), locale)
     : undefined;
 
   /**
-   * The required card choices are dialogs.
-   *
-   * The end-step National Goal pick is a blocker and still raises itself: the
-   * step cannot continue without it, and continuing keeps the first Goal, so
-   * the reader may close it.
-   *
-   * The diplomacy home card is different.  9.1 puts the negotiation segment
-   * first — players talk, show cards (11.0) and agree on random draws (11.1)
-   * before anyone chooses a Home card — so raising the choice as diplomacy
-   * opened covered the negotiation table and made talking impossible.  It is
-   * now opened by the seat, from the `ie-open-home-card` button in the dock,
-   * and it closes with `ie-choice-close` / `ie-choice-continue` without
-   * answering: the choice stays outstanding and the button brings it back.
-   *
-   * A hotseat mounts six boards at once, so both dialogs are limited to the
-   * seat being looked at: `useFocusTrap` focuses into its dialog on mount, and
-   * a hidden seat must never pull the keyboard out of the visible board.
+   * The required card choices are dialogs. The end-step Goal pick raises itself;
+   * the home card is opened from `ie-open-home-card` because 9.1 puts negotiation
+   * (11.0/11.1) first and raising it as diplomacy opened covered the table; it
+   * closes unanswered via `ie-choice-close` / `ie-choice-continue`. Both are limited
+   * to the visible seat: `useFocusTrap` focuses on mount, and a hidden seat must
+   * never steal the keyboard.
    */
   const goalChoiceOpen = goalChoice;
   const choiceReachable = isCurrentSeat;
-  // A Goal pick the reader closed stays closed for that set of Goals; a new
-  // draw (a different set) opens it again.
+  // A closed Goal pick stays closed for that set of Goals; a new draw opens it.
   const [dismissedGoals, setDismissedGoals] = React.useState<string | null>(null);
   const goalSignature = choicesProps.ngChoices.join(",");
   const goalDismissed = dismissedGoals === goalSignature;
-  // While a pending decision, a battle or the result owns the Orders body, a
-  // raised Goal dialog would be a second modal asking to be answered at the
-  // same time: the choice falls back to the inline form on the Actions page.
+  // Over a decision, a battle or the result a raised Goal dialog would be a
+  // second modal, so the choice falls back to the inline form on the Actions page.
   const goalModalOpen = choiceReachable && !decisionOwed && goalChoiceOpen && !goalDismissed;
   const homeModalOpen = choiceReachable && homeChoice && homeCardDialogOpen && !decisionOwed;
   const choiceModalOpen = goalModalOpen || homeModalOpen;
   const choiceModalTitle = goalModalOpen ? t.chooseGoalTitle : t.chooseHomeTitle;
-  // The home card may be closed without answering (the choice stays owed), the
-  // Goal pick closes by keeping the first Goal.
+  // The home card may be closed without answering (the choice stays owed); the Goal pick closes by keeping the first Goal.
   const closeChoice = (): void => {
     if (goalModalOpen) setDismissedGoals(goalSignature);
     else setHomeCardDialogOpen(false);
   };
 
   /**
-   * A decision this seat owes is a dialog too.
-   *
-   * Every decision is a blocker — nothing in the Orders panel may be played
-   * around it — so it is raised over the board instead of taking the Orders
-   * body hostage.  The inline `PendingPanel` stays for the two cases that are
-   * *not* this seat's to answer: another seat's pending decision (a hotseat
-   * shows it read-only) and the battle/result status, which are reports, not
-   * choices.
-   *
-   * Only the seat being looked at raises the dialog, for the same reason the
-   * card choice does: six boards are mounted at once and a hidden one must not
-   * steal the keyboard.
-   *
-   * The dialog may be folded away with its own 收起 button: the decision is
-   * still owed (the engine refuses every other move), but the map is free to
-   * inspect.  The fold is remembered per decision id, so the next decision
-   * re-raises the dialog, and the inline panel in the Orders drawer keeps the
-   * answer buttons plus an 展开 control that brings the dialog back.
+   * A decision this seat owes is a dialog: it is a blocker, and inline it took the
+   * Orders body hostage. The inline `PendingPanel` stays for other seats' decisions
+   * and the battle/result reports. Only the visible seat raises it; 收起 folds it
+   * per decision id (the engine still refuses every other move) and 展开 restores it.
    */
   const [collapsedDecisionId, setCollapsedDecisionId] = React.useState<string | null>(null);
   const decisionModalOpen = decisionOwed && canDecide && isCurrentSeat &&
     !(pending !== null && pending.id === collapsedDecisionId);
   // The inline panel is a report (another seat's decision, a battle, the final
-  // score) whenever this seat is not the one being asked — or when this seat
-  // folded its own dialog away to look at the board.
+  // score) whenever this seat is not being asked — or folded its own dialog away.
   const showInlineDecision = decisionOwed && !decisionModalOpen;
   const collapseDecision = pending !== null ? () => {
     setCollapsedDecisionId(pending.id);
-    // On a phone the sheet stays where it is: the dock's peek and its Orders
-    // tab already surface the decision.  On desktop the drawer must open so
-    // the folded decision is visible beside the map it just uncovered.
+    // A phone's dock peek and Orders tab already surface the decision; on desktop
+    // the drawer opens so the folded decision sits beside the map.
     if (!isPhone) setPanelOpen(true);
   } : undefined;
   const expandDecision = pending !== null && pending.id === collapsedDecisionId
@@ -687,15 +609,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     : undefined;
 
   /**
-   * The finished battle's report is public state, so every client raises the
-   * same dialog even when this seat was not the one answering the loss
-   * decisions.  It is dismissible and remembers only the report id it closed,
-   * which lets the next battle's report open by itself.
-   *
-   * It waits while this seat owes a decision (or a required card choice): two
-   * blockers over one board would fight for the keyboard, and the report can
-   * still be dismissed after the decision is answered.  A live battle hides
-   * the previous report; the new one replaces it when it ends.
+   * The battle report is public state: every client raises the same dialog and
+   * remembers only the id it closed. It waits while this seat owes a decision or
+   * card choice (two blockers would fight for the keyboard); a live battle hides it.
    */
   const battleReport = G.battleReport ?? null;
   const [dismissedBattleReport, setDismissedBattleReport] = React.useState<string | null>(null);
@@ -707,11 +623,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     !choiceModalOpen;
 
   /**
-   * H-FR-5 The City of Light's roll, reported like the battle result: the
-   * report is public state, every seat raises it, and each seat dismisses its
-   * own copy by id.  It waits behind the same blockers as the battle report
-   * and behind the battle report itself, so two dismissible dialogs never
-   * fight for the keyboard; a final score is not covered by a late roll.
+   * H-FR-5 The City of Light's roll, reported like the battle result (public state,
+   * one copy per seat, dismissed by id) and queued behind the same blockers.
    */
   const cityOfLightReport = G.cityOfLightReport ?? null;
   const [dismissedCityOfLightReport, setDismissedCityOfLightReport] = React.useState<string | null>(null);
@@ -725,11 +638,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     !battleReportOpen;
 
   /**
-   * The optional prep discard is a real choice but a skippable one, so it stays
-   * one line at the top of the Actions page instead of becoming a dialog.
-   * `HandChoices` renders the required choice too; while a decision already owns
-   * the Orders body the choice cannot be a dialog (two modals at once), so it
-   * falls back to that same inline slot.
+   * The optional prep discard is skippable, so it stays one line atop the Actions
+   * page; with a decision owning the Orders body it falls back to that slot.
    */
   const actionsTopSlot = choiceKinds.optional
     ? <HandChoices {...choicesProps}/>
@@ -741,10 +651,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     writeShowUnavailable(open);
   };
 
-  // The phone's one bottom sheet: Orders / Hand / Mat / Log / War.  The two
-  // private tabs are for a seated viewer only, so a spectator's dock never
-  // offers a hand or a mat it cannot read.  War is always offered because it
-  // is where a declaration is made, not only where a running war is reported.
+  // The phone's one bottom sheet: Orders / Hand / Mat / Log / War. Hand and Mat are
+  // for a seated viewer; War is always offered since declarations happen there.
   const mobileTabs: MobileDockTab[] = [
     {
       key: "orders",
@@ -766,14 +674,12 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         : war.declarationWaiting ? "!" : undefined,
     },
   ];
-  // A hotseat switch can turn the seat into a spectator, and Hand/Mat are
-  // private.  The sheet must not be left with no body, so the dock falls back
-  // to Orders exactly as the turn panel falls back to its Action tab.
+  // A hotseat switch can turn the seat into a spectator and Hand/Mat are private;
+  // the dock falls back to Orders, as the turn panel falls back to its Action tab.
   const activeMobileTab: MobileTab =
     ((mobileTab === "hand" || mobileTab === "mat") && viewer === null) ? "orders" : mobileTab;
   // The turn panel keeps its own tabs on desktop; on a phone the dock's tab
-  // chooses its body, and Hand/Mat have no counterpart there (their bodies are
-  // the other two panels), so they leave Orders in front.
+  // chooses its body, and Hand/Mat have no counterpart there.
   const phoneTurnTab = turnTabForMobileTab(activeMobileTab);
 
   const displayMenu = (
@@ -789,13 +695,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   );
 
   /**
-   * The full-screen map: a layout mode, not the browser Fullscreen API.
-   *
-   * The body class is what lets the stylesheet hide the site app bar (mounted
-   * above every route in `index.tsx`) without reaching across the router — the
-   * same device the printed board route uses.  It is added here and removed on
-   * cleanup; a hotseat seat switch unmounts this board, which ends the mode for
-   * the seat that had it on.
+   * The full-screen map: a layout mode, not the browser Fullscreen API. The body
+   * class lets the stylesheet hide the site app bar without reaching across the
+   * router; added here, removed on cleanup.
    */
   React.useEffect(() => {
     if (typeof document === "undefined") return;
@@ -815,10 +717,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     });
   }, [setTrayExpanded, setTrayOpen, setPanelOpen]);
 
-  // `Esc` leaves the full screen, but only when nothing else owns the key: the
-  // drawer, the reference, a targeting mode, the intent chooser and the
-  // modals all come first (the modals' focus traps swallow Escape outright).
-  // `f` toggles it, except while typing or while a blocking dialog is up.
+  // `Esc` leaves the full screen only when nothing else owns the key (drawer,
+  // reference, targeting, chooser, modals); `f` toggles it unless typing or blocked.
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -832,10 +732,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         if (choiceModalOpen || decisionModalOpen) return;
         if (panelOpen || refAnchor !== null || chooser !== null) return;
         if (targeting !== null) return;
-        // The Hand sheet is a surface of this mode, so on a desktop it takes the
-        // key before the mode itself: with it up, the first `Esc` folds it (the
-        // order the Orders drawer follows) and a second one leaves the mode.  A
-        // phone's sheet is its dock, whose `Esc` contract is the exit.
+        // The Hand sheet takes the key first: one `Esc` folds it, a second leaves the
+        // mode. A phone's sheet is its dock, whose `Esc` contract is the exit.
         if (!isPhone && trayOpen) {
           event.preventDefault();
           setTrayOpen(false);
@@ -867,11 +765,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     return () => window.removeEventListener("keydown", onKey);
   }, [isPhone, panelOpen, setPanelOpen]);
 
-  // The drawer starts closed (MINIMAL_UI §5), so a reader's first map click
-  // would otherwise name a space with no visible way to act on it.  Open it
-  // once, the first time a space is selected; after that the space card's
-  // "Open orders" button is the entry, and closing the drawer is respected.
-  // The phone's bottom dock owns its own height and its own entries.
+  // The drawer starts closed (MINIMAL_UI §5), so it opens once on the first
+  // selection; the space card's "Open orders" button is the entry after that.
   const openedOrdersOnce = React.useRef(false);
   React.useEffect(() => {
     if (isPhone || mapFullscreen || selected === null || openedOrdersOnce.current) return;
@@ -879,10 +774,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     setPanelOpen(true);
   }, [isPhone, mapFullscreen, selected, setPanelOpen]);
 
-  // `?` opens the reference at the running step's anchor — the same anchor the
-  // strip's `?` button and the step chip use (`phaseAnchor`).  It stands down
-  // while a blocker dialog is up (those own the keyboard) and inside a form
-  // control (typing a `?` in the space picker is not a shortcut).
+  // `?` opens the reference at the running step's anchor (`phaseAnchor`, the same
+  // as the strip's button); it stands down while a blocker dialog is up.
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (choiceModalOpen || decisionModalOpen) return;
@@ -911,19 +804,15 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   );
 
   /**
-   * The hotseat's seat tabs are in the same row, and each tab already names its
-   * power, so a separate "you are France" badge only repeats the tab that is
-   * selected.  Gated on the same two values that decide whether the tabs render
-   * at all: a shell that has seats but no switch callback gets no tabs, and so
-   * keeps its badge.
+   * The seat tabs already name their power, so no extra "you are France" badge;
+   * gated on the same two values that decide whether the tabs render.
    */
   const seatTabsShown = seatUi.seats !== undefined && seatUi.onSwitchSeat !== undefined;
 
   const commandStatus = (
     <div className="ie-status">
-      {/* World Tension is printed once, by the strip's `ie-track-wtt` (label,
-          five pips, count, "3: no war").  The `ie-status-wtt` badge that also
-          printed `n/5` here was the second copy of one number. */}
+      {/* World Tension is printed once, by the strip's `ie-track-wtt`; a badge
+          here would be a second copy of one number. */}
       {battle && <IEBadge tone="warn">{bi(locale, battle.kind === "naval" ? "Naval battle" : "Land battle", battle.kind === "naval" ? "海战" : "陆战")}</IEBadge>}
       {pending && <IEBadge tone="warn">{canDecide ? t.yourDecision : decidingText(seatPowerName(t, pending.power, locale, auFormedForState(G)), locale)}</IEBadge>}
       {responseWindow && <IEBadge tone="warn">{t.responseWindow}</IEBadge>}
@@ -943,8 +832,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       {viewer !== null && botSeats.has(viewer) && (
         <div className="ie-bot-banner" data-testid="ie-bot-banner" role="status" aria-live="polite">
           <Icon name="bot" size={14}/> {seatPowerName(t, viewer, locale, auFormedForState(G))} — {t.botSeatBadge} · {t.botDifficultyLabel} {botDifficultyLabel(botDifficultyOf(G), locale)} · {t.seatBotHint}
-          {/* A local hotseat seat can be taken back; the bot keeps the seat
-              until someone claims it, so the control lives on the banner. */}
+          {/* A local hotseat seat can be taken back; the bot keeps it until
+              someone claims it, so the control lives on the banner. */}
           {canHandOverSeat && (
             <>
               {" "}
@@ -964,10 +853,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     </div>
   );
   /**
-   * The ☰ menu's body: grouped like the map's 视图 menu, and closed by a choice
-   * exactly as that one is.  The three reference rows are the only entries here
-   * that navigate away, so they are the only ones that close the panel; a
-   * preference switch leaves it open, since the reader is comparing faces.
+   * The ☰ menu's body, grouped like the map's 视图 menu: only the three reference
+   * rows navigate away, so only they close the panel.
    */
   const commandMenu = (close: () => void) => (
     <>
@@ -1034,12 +921,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         ) : undefined}
       />
 
-      {/* "Orders open" is the desktop drawer's state.  On a phone the drawer has
-          no box (`90-phone.css` makes `.ie-turn-slot` `display: contents`), yet
-          `panelOpen` is still set true by a pending decision or a battle
-          (`useBoardModel`) and never reset — so the attribute must not claim it
-          there, or the footer reserves the desktop drawer's width on a 390 px
-          screen and squeezes the map to nothing. */}
+      {/* "Orders open" is the desktop drawer's state. On a phone `.ie-turn-slot`
+          is `display: contents` (`90-phone.css`) yet `panelOpen` still holds a
+          pending decision's true and is never reset, so the attribute must not
+          claim it there: the footer would reserve the drawer's width on a 390 px
+          screen and squeeze the map to nothing. */}
       <div className="ie-table" data-orders-open={!isPhone && panelOpen ? "true" : "false"}>
         <div className="ie-map-region">
           <MapPanel
@@ -1059,9 +945,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             onArtChange={setTableArt}
             onOpenReference={(anchor) => setRefAnchor(anchor)}
             onOpenOrders={isPhone ? undefined : () => setPanelOpen(true)}
-            // The 3D table's printed influence chart is a second face of the
-            // same 8.0 control as MpitPanel: same phase gate, same 1 CP, same
-            // confirm preference and refusal toast.
+            // The 3D influence chart is a second face of the same 8.0 control as
+            // MpitPanel: same phase gate, 1 CP, confirm preference and refusal toast.
             mpit={{
               canPlace: canAct && phase === "action",
               canAfford: canSpend(1),
@@ -1072,15 +957,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                 : undefined,
               place: (power, track) => doAction(() => moves.placeMpit(power, track), {label: t.placeMpit}),
             }}
-            // Map-first actions: right-click (desktop), long-press (touch) or
-            // the space card's button opens this space's rows in place.  A
-            // spectator or a bot seat gets no entry, and a blocker (a pending
-            // decision, a battle, the result) owns the board: its modal is
-            // above the map and must not be worked around.
-            //
-            // A seat that may not act yet (prep, another seat's impulse) still
-            // gets the card: it opens read-only, naming the space, which is
-            // more useful than a right-click that silently does nothing.
+            // Map-first actions: right-click (desktop), long-press (touch) or the space
+            // card's button opens this space's rows in place. Spectators and bot seats
+            // get no entry, and a blocker owns the board (its modal must not be worked
+            // around); a seat that may not act yet still gets the card, read-only.
             renderActions={viewer !== null && !isBotViewer && !decisionOwed
               ? (space, close, point) => (
                   <SpaceActionPopover
@@ -1097,9 +977,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             fullscreen={mapFullscreen}
             onToggleFullscreen={toggleMapFullscreen}
           />
-          {/* The full-screen HUD: the things a player still needs when the chrome
-              is gone.  It floats over the map and is not drawn while a blocker
-              dialog is up (its own exit would fight the dialog). */}
+          {/* The full-screen HUD: what a player still needs when the chrome is
+              gone. It floats over the map and is not drawn while a blocker dialog
+              is up (its own exit would fight the dialog). */}
           {mapFullscreen && (
             <MapHud
               locale={locale}
@@ -1115,17 +995,14 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                 pip: pending !== null && viewer !== null && pending.power === viewer,
                 onToggle: () => setPanelOpen(!panelOpen),
               } : undefined}
-              // The desktop tray is the table's second row and the mode collapses
-              // the table to the map, so without this control the hand had no
-              // route at all (reported as "帝国挽歌全屏模式找不到手牌面板").  The
-              // tray is a floating sheet here (`20-shell.css`) and this button
-              // mirrors it.  A phone keeps the dock's Hand tab instead.
+              // The desktop tray is the table's second row, which this mode collapses;
+              // a phone keeps the dock's Hand tab instead.
               hand={!isPhone && viewer !== null ? {
                 label: t.hand,
                 count: hand.hand.length,
                 showCount: !G.gw?.active,
                 open: handShown,
-                // A decision folds the sheet and is answered in its own dialog:
+                // A decision folds the sheet and is answered in its own dialog;
                 // opening the hand underneath it would be a dead click.
                 disabled: decisionOwed,
                 disabledTitle: bi(locale,
@@ -1144,11 +1021,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           )}
         </div>
 
-        {/* One bottom sheet on a phone: the turn panel, the mat and the hand
-            are its three bodies, and the dock's tab bar decides which is in
-            front.  On desktop the wrapper and the body are `display: contents`
-            (stylesheet), so these three keep their grid areas and the bar is
-            hidden; nothing here is conditional on the viewport. */}
+        {/* One bottom sheet on a phone: the turn panel, the mat and the hand are
+            its three bodies and the dock's tab bar decides which is in front. On
+            desktop the wrapper and body are `display: contents` (stylesheet), so
+            these three keep their grid areas and the bar is hidden. */}
         <MobileDock
           open={trayOpen}
           expanded={trayExpanded}
@@ -1159,8 +1035,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           locale={locale}
           onTab={(key) => setMobileTab(key)}
           onToggleOpen={() => {
-            // Closing is just closing.  Reopening always starts at half height,
-            // so a collapsed sheet never comes back covering the whole map.
+            // Closing is just closing; reopening starts at half height, so a
+            // collapsed sheet never comes back covering the whole map.
             if (trayOpen) setTrayOpen(false);
             else {
               setTrayOpen(true);
@@ -1183,7 +1059,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             </button>
           )}
           {/* The campaign clock stops at the outbreak; the war counts its own
-              turns from GW 0, so the chip follows `gw.turn` instead. */}
+              turns from GW 0, so the chip follows `gw.turn`. */}
           <TurnPanel
             locale={locale}
             t={t}
@@ -1196,19 +1072,15 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             summary={core.dockSummary}
             nextSteps={core.dockNextSteps}
             hasDecision={decisionOwed}
-            // The dock owns the phone decision cap; the turn panel itself is
-            // never narrowed by the decision.
+            // The dock owns the phone decision cap; the turn panel itself is never narrowed by the decision.
             decisionOnlyOnPhone={false}
             decisionBadge={pending !== null && viewer !== null && pending.power === viewer}
             confirmActions={confirmActions}
             warBadge={war.war
               ? <Icon name="crossed-sabres" size={14}/>
               : war.declarationWaiting ? "!" : undefined}
-            // A war starting brings its panel to the front once, on both shells:
-            // the desktop turn panel's tab comes from `railTab`, and the phone's
-            // one bottom sheet opens on its War body.  Without this the player
-            // declared a war and stayed on the Orders page, so the declaration
-            // looked like it had done nothing.
+            // A war starting brings its panel to the front once on both shells: the
+            // desktop tab from `railTab`, the phone's sheet on its War body.
             activeTab={isPhone ? phoneTurnTab : resolveTurnTab(railTab)}
             onTabChange={(tab) => {
               const next = tab as TurnTab;
@@ -1219,11 +1091,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
               action: (
                 <>
                   {/* While another seat's decision, a battle or the result owns
-                      this body, a required card choice cannot be a dialog (two
-                      modals at once), so it falls back to the inline form here.
-                      A decision *this* seat owes is itself a dialog: the card
-                      choice waits behind it and opens once the decision is
-                      answered. */}
+                      this body, a required card choice falls back to the inline
+                      form here (two modals would clash). A decision *this* seat
+                      owes is itself a dialog: the card choice waits behind it. */}
                   {showInlineDecision && choiceKinds.required ? <HandChoices {...choicesProps}/> : null}
                   {showInlineDecision && (
                     <PendingPanel
@@ -1288,15 +1158,14 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
               locale={locale}
               t={t}
               forceOpen
-              // The mat's "Printed display" and reserve-box links open the
-              // drawer at the chart they name, like every other reference link.
+              // The mat's "Printed display" and reserve-box links open the drawer
+              // at the chart they name, like every other reference link.
               onOpenReference={(anchor) => setRefAnchor(anchor)}
             />
           )}
-          {/* The Display menu's `confirmActions` switch is live: the tray gets
-              the shell's current value, not the one it read from storage on
-              mount.  On a phone the dock owns the height and the peek, so the
-              tray is mounted open and never expands itself. */}
+          {/* The Display menu's `confirmActions` switch is live: the tray gets the
+              shell's current value, not the one it read from storage on mount. On
+              a phone the dock owns the height, so the tray is mounted open. */}
           <HandRegion
             {...hand}
             locale={locale}
@@ -1324,9 +1193,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         )}
       </div>
 
-      {/* The card choices, as dialogs.  They sit outside the table so they
-          cover the board while answered, and they are never mounted for a seat
-          the reader is not looking at (a hotseat's six boards).  The home card
+      {/* The card choices, as dialogs: outside the table so they cover the board,
+          and never mounted for a seat the reader is not looking at. The home card
           has to be opened from the dock, so the negotiation table is reachable
           first; either may be closed without answering and reopened later. */}
       <CardChoiceModal
@@ -1334,9 +1202,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         dismissible
         locale={locale}
         title={choiceModalTitle}
-        // A dismissible choice keeps whatever the printed rule keeps when it is
-        // closed: the Goal pick keeps the first Goal, and a closed home-card
-        // dialog leaves the choice owed so `ie-open-home-card` brings it back.
+        // A dismissible choice keeps what the printed rule keeps: the Goal pick keeps
+        // the first Goal, a closed home-card dialog leaves the choice owed.
         continueLabel={goalModalOpen
           ? bi(locale, "Continue with the first Goal", "继续（保留第一张目标）")
           : bi(locale, "Close for now — choose later", "暂时关闭——稍后再选")}
@@ -1346,13 +1213,12 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       </CardChoiceModal>
 
       {/* A decision this seat owes, as a dialog for the same reason: it is a
-          blocker, and inline it pushed the action list below the fold.  Another
-          seat's decision (and a battle or the result, which are reports) stays
-          in the Orders body. */}
+          blocker, and inline it pushed the action list below the fold. Another
+          seat's decision (and a battle or the result) stays in the Orders body. */}
       <DecisionModal
         open={decisionModalOpen}
         onCollapse={collapseDecision}
-        // The dialog covers the dock's Undo button.  A misclick is a likely
+        // The dialog covers the dock's Undo button, and a misclick is a likely
         // reason the decision is open at all, so repeat the control here.
         onUndo={canUndo ? () => doAction(() => moves[UNDO_MOVE](), {label: t.undo}) : undefined}
         G={G}
@@ -1376,9 +1242,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         moves={moves}
       />
 
-      {/* The finished battle's public report.  Every seat gets its own copy of
-          this dialog; dismissing one seat's copy leaves the other seats' copies
-          (and a hotseat switch) untouched. */}
+      {/* The finished battle's public report: every seat gets its own copy, so
+          dismissing one leaves the other seats' copies (and a hotseat switch)
+          untouched. */}
       <BattleResultModal
         report={battleReport}
         open={battleReportOpen}
@@ -1402,8 +1268,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       />
 
       {/* A refused move is explained here: the engine answers a bare
-          INVALID_MOVE, so the board says what it tried and why it is not
-          allowed, without stealing focus or blocking the map. */}
+          INVALID_MOVE, so the board says what it tried and why it is not allowed,
+          without stealing focus or blocking the map. */}
       <Toast toast={toast} locale={locale} onDismiss={dismissToast}/>
 
       <ReferenceDrawer
@@ -1431,11 +1297,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
 };
 
 /**
- * The Log tab: the public history, newest first.
- *
- * The lines come from `LogList` rather than a bare list here, so a card the
- * entry names is a chip that opens the inspector — the same read affordance the
- * reference drawer's copy of the log gets.
+ * The Log tab: public history, newest first; a card an entry names is a chip that
+ * opens the inspector, as in the reference drawer's copy of the log.
  */
 const LogRegion = ({G, locale, t, mode}: {
   G: ImperialElegyState;

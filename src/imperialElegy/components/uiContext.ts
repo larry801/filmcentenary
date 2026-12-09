@@ -1,14 +1,13 @@
 import React, {useCallback} from "react";
 
 /**
- * Board-wide UI services that every layout region may call — without
- * threading a dozen callbacks through every slice.
+ * Board-wide UI services every layout region may call, without threading a dozen
+ * callbacks through every slice.
  *
- * The context is deliberately small: it carries *presentation* events only
- * (say something to the player, open the printed reference at an anchor).  No
- * game state crosses it, so a region rendered outside the board (a
- * static-markup test, an isolated component test) still gets a working board
- * through the no-op fallback below, exactly like `seatUiContext`.
+ * The context is deliberately small: *presentation* events only (say something to
+ * the player, open the reference at an anchor).  No game state crosses it, so a
+ * region rendered outside the board still gets a working board through the no-op
+ * fallback, exactly like `seatUiContext`.
  */
 export interface UiServices {
   /** Show a transient, polite status message (the toast). */
@@ -30,7 +29,7 @@ export const useUi = (): UiServices => React.useContext(UiContext) ?? {
 
 /**
  * Build the provider value.  `notify` and `openReference` are expected to be
- * stable (useCallback in the shell); this helper keeps the memo honest.
+ * stable (useCallback in the shell); this keeps the memo honest.
  */
 export const useUiServices = (
   notify: UiServices["notify"],

@@ -12,10 +12,8 @@ export interface PhaseAction {
   onClick: () => void;
   /**
    * The button ends something the rules cannot undo (the impulse, the
-   * diplomacy step, the war).  An online match has no engine undo at all, and
-   * the local shells offer only a one-step undo of the seat's own action, so
-   * the button arms before it fires unless the `confirmActions` preference is
-   * off.
+   * diplomacy step, the war), so it arms before firing unless the
+   * `confirmActions` preference is off.
    */
   confirm?: boolean;
 }
@@ -31,9 +29,8 @@ export interface PhaseActionsProps {
 
 /**
  * The buttons that end or continue the current phase step (ready, pass, end
- * impulse, continue).  They live in the pinned decision dock next to the
- * pending decisions: both are "what you may do right now", and a tall map or a
- * long hand must not push either below the fold.
+ * impulse, continue), in the pinned decision dock so a tall map or long hand
+ * cannot push them below the fold.
  *
  * `data-testid="ie-impulse-actions"` is kept from the old hand-panel header so
  * the board's "only the acting seat gets these" assertions still apply.

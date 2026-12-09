@@ -1,18 +1,12 @@
 /**
  * 4.9.3 / 13.3 — a war of conquest's WTT increase is a *player action*, not a
- * card effect.
- *
- * "Certain events and player actions will increase the WTT.  When the WTT
- * reaches 5 a crisis roll [23.0] is made and the GW may occur."
- *
- * The conquest declaration raises the WTT inside `declareWar` (13.3), so no
- * `wtt` effect and no post-event check ever sees it.  The declaration itself
- * has to open the Crisis Table roll once its penalty lands on 5.  Rule 12.17.1
- * forbids a fresh declaration at WTT 3+, so the reachable case is a declaration
- * that was validated below the gate and finalizes after the tension rose while
- * its 13.4.2 / 33.3 decision was open — exactly the state these tests build.
- * The war is already created when the roll opens, so the declaration is never
- * suspended.
+ * card effect: "when the WTT reaches 5 a crisis roll [23.0] is made". The
+ * declaration raises the WTT inside `declareWar` (13.3), so no `wtt` effect or
+ * post-event check sees it and the declaration itself must open the roll.
+ * 12.17.1 forbids a fresh declaration at WTT 3+, so the reachable case is one
+ * validated below the gate that finalizes after the tension rose while its
+ * 13.4.2 / 33.3 decision was open. The war already exists when the roll opens,
+ * so the declaration is never suspended.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -81,8 +75,8 @@ describe("13.3 conquest declaration and the crisis roll", () => {
     G.wtt = 4;
     expect(resolvePending(G, makeCtx([], seat("FR")), "decline")).toBeUndefined();
 
-    // The declaration completed — the war is live — and 13.3's +1 reached 5, so
-    // 4.9.3/23.0's roll is owed.
+    // The declaration completed (war live) and 13.3's +1 reached 5, so the
+    // 4.9.3/23.0 roll is owed.
     expect(G.war?.attacker).toBe("FR");
     expect(G.war?.warAim).toBe("conquest");
     expect(G.wtt).toBe(5);

@@ -1,11 +1,7 @@
 /**
- * Regression suite for the three card-event limitations recorded in
- * `CARD_EVENTS.md` §6.  Each block covers a mechanism that had to exist before
- * the printed clause could be honoured:
- *
- *   1. the EC / elite-colonial-EF combat bonus (A078, A080, A091 second clause);
- *   2. GW-01's strict neutrality marker;
- *   3. A100's second WTT increase reaching the Macedonia award.
+ * Regression suite for the three card-event limitations in `CARD_EVENTS.md` §6:
+ * the EC / elite-colonial-EF combat bonus (A078/A080/A091), GW-01's strict
+ * neutrality marker, and A100's second WTT increase reaching Macedonia.
  */
 import type {Ctx} from "boardgame.io";
 import {setupImperialElegy} from "./engine/setup";
@@ -41,9 +37,7 @@ const makeCtx = (seat = "0", dice: number[] = []): Ctx => {
 
 const pendingCtx = (G: any): Ctx => makeCtx(seatOf(G.pending.power));
 
-// ---------------------------------------------------------------------------
 // 1. Elite-corps / elite-colonial-EF combat bonus
-// ---------------------------------------------------------------------------
 
 describe("elite combat bonus (A078 / A080 / A091)", () => {
   /** A French attack on a plain Bavarian army, optionally with a French EF. */
@@ -52,8 +46,7 @@ describe("elite combat bonus (A078 / A080 / A091)", () => {
     G.phase = "action";
     G.activePower = "FR";
     G.turn = 3;
-    // 12.16/13.4: a land battle needs a war; this suite only exercises the
-    // elite bonus, so record the declaration that makes Bavaria a target.
+    // 12.16/13.4 need a war for land battle; record it so Bavaria is a target.
     G.war = {
       attacker: "FR", defender: "Bavaria", attackerAllies: [], defenderAllies: [],
       attackerMinors: [], defenderMinors: ["Bavaria"], warAim: "conquest",
@@ -74,7 +67,6 @@ describe("elite combat bonus (A078 / A080 / A091)", () => {
     return {G, battle, elite};
   };
 
-  /** Answer support and card windows until the elite decision appears. */
   const upToElite = (G: any, limit = 20): void => {
     let guard = 0;
     while (G.pending && guard++ < limit) {
@@ -89,7 +81,6 @@ describe("elite combat bonus (A078 / A080 / A091)", () => {
     }
   };
 
-  /** Answer everything that is left so the battle can roll. */
   const drainAll = (G: any, limit = 20): void => {
     let guard = 0;
     while (G.pending && guard++ < limit) {
@@ -115,8 +106,7 @@ describe("elite combat bonus (A078 / A080 / A091)", () => {
     upToElite(G);
     resolvePending(G, pendingCtx(G), "commit");
     drainAll(G);
-    // A second roll would be needed to see `attackerDrm`, so read the totals
-    // the roll records after the commitment is in place.
+    // `attackerDrm` only appears after a roll, so read the recorded totals.
     const baseline = build(false);
     drainAll(baseline.G);
     resolveBattleRoll(baseline.G, makeCtx("0", [3, 3]));
@@ -153,8 +143,7 @@ describe("elite combat bonus (A078 / A080 / A091)", () => {
     resolveBattleRoll(G, makeCtx("0", [6, 1]));
     drainAll(G);
     expect(battle.eliteBonusAttack).toEqual([elite!.id]);
-    // The unit may still fall to ordinary losses; only the printed automatic
-    // destruction must not fire.
+    // The unit may still die to ordinary losses; only the printed auto-destruction must not fire.
     expect((G.log ?? []).some((e: any) => e.key === "eliteBonusDestroyed")).toBe(false);
   });
 
@@ -178,9 +167,7 @@ describe("elite combat bonus (A078 / A080 / A091)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 2. GW-01 strict neutrality marker
-// ---------------------------------------------------------------------------
 
 describe("GW-01 Minor Power Entry", () => {
   const gwGame = () => {
@@ -254,9 +241,7 @@ describe("GW-01 Minor Power Entry", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 3. A100 second WTT increase reaching the Macedonia award
-// ---------------------------------------------------------------------------
 
 describe("A100 The Balkan Wars", () => {
   const play = (startWtt: number, dice: number[]) => {
@@ -275,10 +260,8 @@ describe("A100 The Balkan Wars", () => {
   };
 
   test("both WTT increases apply when a crisis interrupts the first one", () => {
-    // Starting at 4: the first +1 reaches 5 and incites a crisis, which drops
-    // the track; the second printed +1 must still be charged afterwards and can
-    // incite a second crisis.  Two crisis rolls prove both increases landed
-    // (the final track value depends on how each crisis resolves).
+    // From 4: the first +1 reaches 5 and incites a crisis; the second printed +1
+    // must still be charged and can incite a second (two crisis rolls prove both landed).
     const G = play(4, [1]);
     expect(G.pending).toBeNull();
     const crisisRolls = (G.log ?? []).filter((e: any) => e.key === "crisisRoll").length;

@@ -1,15 +1,10 @@
 /**
- * A printed-style unit counter, drawn as SVG for the map's token layer.
+ * Printed-style unit counter drawn as SVG for the map's token layer.
  *
- * Anatomy follows the printed counters: a large square for an army (a bold "R"
- * for a reserve army), a circle for an Elite Corps, a small square for an
- * Expeditionary Force, a ship hull for squadrons and dreadnoughts, and a
- * hexagon for a fort.  The owner's colour fills the counter, a dark ink outline
- * frames it, and a reduced counter carries the printed diagonal band.
- *
- * Everything is positioned with SVG attributes (`x`, `y`, `r`, `points`) in a
- * 20 x 20 unit box that is scaled to `size`, so the component needs no CSS
- * inside the SVG and stays sharp at any zoom.
+ * Shape follows the printed counters (army square, Elite circle, EF small
+ * square, ship hull, fort hexagon), filled with the owner's colour and banded
+ * when reduced.  All positioning is SVG attributes in a 20 x 20 box scaled to
+ * `size`, so no CSS lives inside the SVG and it stays sharp at any zoom.
  */
 import type {JSX} from "react";
 import type {Power, UnitKind} from "../types";
@@ -89,8 +84,7 @@ const ReductionBand = ({r}: {r: number}) => (
 );
 
 export const UnitToken = ({kind, power, reduced, size, locale, variant, ottoman, testId, decorative = false, auFormed = true}: UnitTokenProps): JSX.Element => {
-  // The shape comes from `tokenKindOf` so the map and the token never disagree
-  // about which counter is a square and which is a hull.
+  // Shape comes from `tokenKindOf` so map and token never disagree.
   const shape = tokenKindOf(kind);
   const baseLabel = variant !== undefined
     ? ukArmyVariantLabel(locale, variant)
@@ -112,9 +106,8 @@ export const UnitToken = ({kind, power, reduced, size, locale, variant, ottoman,
     role: "img",
     "aria-label": label,
   } as const;
-  // A counter the popover already names is decorative: it keeps `role="img"`
-  // but is hidden from assistive tech, so a stack is announced once, not
-  // once per counter.
+  // A counter the popover already names goes `aria-hidden`, so a stack is
+  // announced once, not once per counter.
   const {role: _role, "aria-label": _label, ...frame} = common;
   void _role;
   void _label;

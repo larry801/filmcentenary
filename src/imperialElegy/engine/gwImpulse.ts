@@ -6,13 +6,9 @@ import {EXHAUSTION_CARD, superiorStaffWorkGwFreeDeploy} from "./characteristics"
 import {gw02EventOpen} from "./gwMajors";
 
 /**
- * The live 27.1 one-action ledger only exists once `beginGwImpulse` has run for
- * the current impulse. Older saves (and states assembled directly by rule
- * tests) have no ledger yet: keep the pre-27.1 CP-wallet validation until the
- * next activation creates one, so resuming an old save never suddenly rejects
- * its in-flight action. `currentGwImpulse` already reconstructs a conservative
- * ledger from `gwActionsThisImpulse` for such saves; this is the matching gate
- * for the new strictness itself.
+ * The live 27.1 one-action ledger exists only after `beginGwImpulse`.  Older saves and
+ * test-built states have none, so keep the pre-27.1 CP-wallet validation until the next
+ * activation creates one rather than rejecting an in-flight action.
  */
 export const hasLiveGwImpulse = (G: ImperialElegyState): boolean =>
   G.gw?.impulse !== undefined;
@@ -20,8 +16,8 @@ export const hasLiveGwImpulse = (G: ImperialElegyState): boolean =>
 export const currentGwImpulse = (G: ImperialElegyState, power: Power): GwImpulseState => {
   const saved = G.gw?.impulse;
   if (saved?.power === power && saved.turn === G.gw?.turn && saved.index === G.turnIndex) return saved;
-  // Older saves recorded a count, but not an action kind. Conservatively keep
-  // the spent ordinary action; the next activation creates the complete ledger.
+  // Older saves recorded a count but not an action kind; keep the spent ordinary
+  // action, and the next activation creates the complete ledger.
   const acted = Number(G.powers[power].flags.gwActionsThisImpulse ?? 0) > 0;
   return {
     power, turn: G.gw?.turn ?? 0, index: G.turnIndex, serial: G.gw?.impulseSeq ?? 0,
@@ -35,11 +31,7 @@ export const gwImpulseKey = (G: ImperialElegyState): string =>
     ? `${G.gw?.turn ?? 0}:${G.turnIndex}:${G.activePower}`
     : `${G.gw.turn}:impulse${G.gw.impulseSeq}:${G.activePower}`;
 
-/**
- * GW-05 "Capable Commander" may be played as a normal event at the start of a
- * player's GW impulse to flip a facedown GW combat card.  Its battle reroll
- * mode is handled by `combat.ts` and never reaches this gate.
- */
+/** GW-05 "Capable Commander" may be played as a normal event at the start of a GW impulse to flip a facedown card; the reroll mode is `combat.ts`'s. */
 export const canPlayGw05Event = (G: ImperialElegyState, power: Power): boolean => {
   if (G.phase !== "gwManeuver" || G.gw?.active !== true) return false;
   if (G.activePower !== power) return false;
@@ -67,7 +59,7 @@ export type GwActionAllowance = {ok: true; funding: "budget" | "card" | "staff" 
 export const gwActionAllowance = (G: ImperialElegyState, power: Power, kind: GwActionKind): GwActionAllowance => {
   if (!hasLiveGwImpulse(G)) {
     // Pre-27.1 states: one CP per action against the generic wallet, with no
-    // action-identity limit. The free 33.1 staff deploy stays outside it.
+    // action-identity limit.  The free 33.1 staff deploy stays outside it.
     if (G.phase !== "gwManeuver") return {ok: false, reason: "busy"};
     if (kind === "deploy" && gwAllyImpulseFor(G, power) === null && superiorStaffWorkGwFreeDeploy(G)) {
       return {ok: true, funding: "staff", cost: 0};
@@ -107,10 +99,8 @@ export const recordGwAction = (
   allowance: Extract<GwActionAllowance, {ok: true}>,
 ): void => {
   if (allowance.funding === "legacy") {
-    // No ledger to update: charge the wallet and keep the legacy action count,
-    // which `currentGwImpulse` will read if the save is resumed. 27.7's
-    // consecutive-pass reset still applies to an action, so ending such an
-    // impulse is never recorded as a pass.
+    // No ledger: charge the wallet and keep the legacy action count that
+    // `currentGwImpulse` reads.  27.7's consecutive-pass reset still applies.
     spendCpFor(G, power, 1);
     G.powers[power].flags.gwActionsThisImpulse = Number(G.powers[power].flags.gwActionsThisImpulse ?? 0) + 1;
     for (const p of POWERS) G.powers[p].flags.passedGw = false;
@@ -123,11 +113,9 @@ export const recordGwAction = (
   } else if (allowance.funding === "card") {
     impulse.bonusPending = false;
     impulse.bonusAction = kind;
-    // 27.2: a card spent for its bonus funds one immediate action.  That action
-    // settles the `bonusPending` a post-dice response card records, which is
-    // what used to leave the impulse "waiting for the bonus" forever: the pass
-    // guard refused, so a seat whose only legal exit was the pass could not
-    // leave its impulse (found by the 24-seed self-play batch).
+    // 27.2: a card spent for its bonus funds one immediate action, which settles
+    // the `bonusPending` a post-dice response card records — otherwise the pass
+    // guard refused and the seat could not leave its impulse.
     impulse.cardPlayed = true;
     impulse.acted = true;
   } else G.powers.GE.flags.superiorStaffWorkGwUsed = true;
@@ -158,11 +146,10 @@ export const gwFinishImpulseProblem = (G: ImperialElegyState, power: Power): GwI
   // A card action is additional to a budget action, never a substitute for it.
   if (impulse.cardPlayed && cpBudgetFor(G, power) > 0) return "mustAct";
   if (G.gw.order[G.turnIndex] === "bonus") return null;
-  // 27.7: a seat holding more than 2 budget must act — but a seat with no
-  // force left that could act (no land units, no reserves) has nothing to
-  // spend the budget on, and refusing its pass would deadlock the maneuver
-  // step forever (27.7 ends only on all-pass or all-zero budgets).  This is
-  // the same force-less escape the wartime 15.0 pass rule already carries.
+  // 27.7: a seat holding more than 2 budget must act, unless it has no force left
+  // (no land units, no reserves) to spend it on — refusing its pass would deadlock
+  // the maneuver step, which ends only on all-pass or all-zero budgets.  Same
+  // force-less escape as the wartime 15.0 pass rule.
   const canStillAct = G.powers[power].reserves.length > 0
     || Object.values(G.units).some((unit) => unit.owner === power && !unit.naval && unit.steps > 0);
   if (cpBudgetFor(G, power) > 2 && canStillAct) return "mustAct";
@@ -185,8 +172,8 @@ export const gwMilitaryFinished = (G: ImperialElegyState): boolean => {
 };
 
 export const gwCanEndTurn = (G: ImperialElegyState, power: Power): boolean => {
-  // No legacy short-circuit: `gwMilitaryFinished` reads budgets and passes,
-  // not the ledger, so a player may never skip another's remaining impulses.
+  // No legacy short-circuit: `gwMilitaryFinished` reads budgets and passes, not the
+  // ledger, so a player may never skip another's remaining impulses.
   if (gwFinishImpulseProblem(G, power) !== null || G.gw?.neutralImpulses || !gwMilitaryFinished(G)) return false;
   const gw = G.gw!;
   const empty = gw.belligerents.every((p) => G.powers[p].eliminated || (G.powers[p].gwBudget ?? 0) <= 0) &&
@@ -196,17 +183,14 @@ export const gwCanEndTurn = (G: ImperialElegyState, power: Power): boolean => {
 };
 
 /**
- * Normal events follow the ordinary action; card CP funds a separate immediate
- * action.  This is the one gate the GW card's moves and the tray's two buttons
- * share: GW #2's turn-0 window (`gwMajors.ts#gw02EventOpen`), GW #5's facedown
- * window and the empty slot are all answered here, so a button the UI opens is
- * a button the reducer takes.
+ * Normal events follow the ordinary action; card CP funds a separate immediate action.
+ * This is the one gate the GW moves and the tray's two buttons share: GW #2's turn-0
+ * window (`gwMajors.ts#gw02EventOpen`), GW #5's facedown window and the empty slot.
  */
 export const gwCardProblem = (G: ImperialElegyState, power: Power, mode: "event" | "cp"): GwImpulseReason | null => {
   const cardId = G.powers[power].gwCard;
-  // A seat with no GW card has nothing to play; `playGwCardMove` refuses that
-  // outright, and the tray's two buttons must agree (a bot proposed the event
-  // from a neutral impulse on a state whose card had already left the slot).
+  // A seat with no GW card has nothing to play; `playGwCardMove` refuses that, and
+  // the tray's two buttons must agree.
   if (!cardId) return "cardWindow";
   /** Card-specific event windows the move re-checks; keep the UI in step. */
   const eventProblem = (): GwImpulseReason | null => {
@@ -215,8 +199,8 @@ export const gwCardProblem = (G: ImperialElegyState, power: Power, mode: "event"
     return null;
   };
   if (!hasLiveGwImpulse(G)) {
-    // Pre-27.1 validation: a GW card may be played in planning or maneuver,
-    // and only an open pending decision blocks it.
+    // Pre-27.1 validation: a GW card may be played in planning or maneuver, and
+    // only an open pending decision blocks it.
     if (G.phase !== "gwPlanning" && G.phase !== "gwManeuver") return "cardWindow";
     if (G.pending !== null) return "busy";
     return mode === "event" ? eventProblem() : null;
@@ -235,10 +219,10 @@ export const gwCardProblem = (G: ImperialElegyState, power: Power, mode: "event"
   if (mode === "cp" || id === EXHAUSTION_CARD) {
     if (impulse.budgetAction === "legacy") return "cardWindow";
     if (impulse.budgetAction === "landBattle") return "bonusLandBattle";
-    // 27.3: the Exhaustion card must be played at some point during the turn,
-    // with no printed budget precondition — the Play Note ("before your
-    // budget reaches 0") is advice, and a 0-budget holder who cannot play
-    // could neither act nor pass, deadlocking the turn.
+    // 27.3: the Exhaustion card must be played at some point during the turn with
+    // no printed budget precondition — the Play Note ("before your budget reaches
+    // 0") is advice, and a 0-budget holder who could not play could neither act
+    // nor pass, deadlocking the turn.
     if (id === EXHAUSTION_CARD) return null;
     return impulse.budgetAction || cpBudgetFor(G, power) > 0 ? null : "budget";
   }

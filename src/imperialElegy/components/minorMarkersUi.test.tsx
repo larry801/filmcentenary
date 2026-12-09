@@ -1,8 +1,7 @@
 /**
  * Agent 2 round 7 — 16.2.3 war-reparation card markers held by a non-player
- * power.  Players track `cardMarkers` on their power display; a minor has no
- * display of its own, so the bookkeeping in `G.minorCardMarkers` is surfaced
- * in the player-displays panel, bilingual.
+ * power.  A minor has no power display, so `G.minorCardMarkers` is surfaced in
+ * the player-displays panel, bilingual.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -32,8 +31,7 @@ jest.mock("../../constant/i18n", () => ({
 
 import {useBoardModel} from "./useBoardModel";
 import {BoardLayout} from "./BoardLayout";
-// The suites stub the i18n module (locale object), so the sentence table is
-// read from the real module and the panel is told the selected locale.
+// The suites stub i18n's locale object; read the sentence table from the real module.
 import {ieStringsOf, setPanelLocale} from "./panelLocale";
 
 /**
@@ -70,8 +68,7 @@ const html = (G: ImperialElegyState): string => {
     ctx: testCtx,
     moves: {},
     playerID: "0",
-    // The suite stubs the i18n module; the sentence table comes from the real
-    // file and the selected locale is published on every render.
+    // Sentence table from the real module; the selected locale is published on every render.
     injectedUi: {i18n: ieStringsOf(mockLocale as "en" | "zh_CN")},
   }));
 };

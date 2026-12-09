@@ -1,9 +1,7 @@
 /**
- * Revealed National Goals UI (33.1 Blood and Iron!, 33.3 Napoleon's Legacy).
- *
- * `G.revealedGoals` is the public faceup record while each power's `goals` stay
- * private in `playerView`.  The display row must therefore be visible to every
- * seat and to spectators, with the localized goal title and owning power.
+ * Revealed National Goals UI (33.1/33.3): `G.revealedGoals` is public while each
+ * power's `goals` stay private in `playerView`, so every seat and spectator sees
+ * the localized row.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -26,14 +24,12 @@ jest.mock("./map", () => {
 
 import {useBoardModel} from "./useBoardModel";
 import {BoardLayout} from "./BoardLayout";
-// The suites stub the i18n module (locale object), so the sentence table is
-// read from the real module and the panel is told the selected locale.
+// The suites stub i18n, so read the sentence table from the real module.
 import {ieStringsOf, setPanelLocale} from "./panelLocale";
 
 /**
- * Whole-hook board for static markup: the five `useContext` hooks the board
- * reads are not part of React's identity, so calling the hook from a renderer
- * is safe, and the layout regions are the same components the host renders.
+ * Whole-hook board for static markup: the five `useContext` hooks the board reads
+ * are outside React's identity, so calling the hook from a renderer is safe.
  */
 const Board = (props: Parameters<typeof useBoardModel>[0]) =>
   React.createElement(BoardLayout, {model: useBoardModel(props)});
@@ -65,8 +61,7 @@ const html = (G: ImperialElegyState, playerID: string | null): string => {
     ctx: testCtx,
     moves: {},
     playerID,
-    // This suite runs in the zh_CN UI; the sentence table comes from the real
-    // file so it does not depend on the i18n module's state.
+    // zh_CN UI; the sentence table comes from the real module.
     injectedUi: {i18n: ieStringsOf("zh_CN")},
   }));
 };

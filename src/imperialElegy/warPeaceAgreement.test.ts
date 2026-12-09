@@ -1,11 +1,8 @@
 /**
- * Rules 16.1.4 / 16.1.5 — the primaries' agreed peace.
- *
- * "Both primary belligerents agree to end the fighting with one side conceding
- * one treaty option. If players agreed on a specific treaty option to end the
- * fighting, that agreement is binding."  A white peace awards no treaty option.
- * Both end the maneuver step at once (15.5), so the all-passed boundary is not
- * required.
+ * Rules 16.1.4 / 16.1.5 — the primaries' agreed peace: both agree to end the
+ * fighting with one side conceding one treaty option, and a specific agreed
+ * option is binding; a white peace awards no treaty. Both end the maneuver step
+ * at once (15.5), so the all-passed boundary is not required.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -52,13 +49,11 @@ describe("16.1.4 negotiated peace", () => {
     expect(G.pending?.kind).toBe("warPeace");
     expect(G.pending?.power).toBe("AU");
 
-    // The defender declines: the war continues and the proposal closes.
     expect(declinePending(G, makeCtx(seat("AU")))).toBeUndefined();
     expect(G.war).not.toBeNull();
     expect(G.pending).toBeNull();
 
-    // Re-propose; this time the defender accepts.  The attacker (the side that
-    // did not concede) is the victor and chooses one treaty option.
+    // Re-propose and accept: the side that did not concede is the victor and picks one option.
     expect(proposeWarPeace(G, makeCtx(seat("GE")), "negotiated", "defender")).toBeUndefined();
     expect(resolvePending(G, makeCtx(seat("AU")), "accept")).toBeUndefined();
     expect(G.pending?.kind).toBe("treatyOption");
@@ -78,8 +73,7 @@ describe("16.1.4 negotiated peace", () => {
     expect(resolvePending(G, makeCtx(seat("AU")), "accept")).toBeUndefined();
     expect(G.war).toBeNull();
     expect(G.powers.GE.cardMarkers).toBe(geBefore + 1);
-    // AU also takes any 17.1 blockade marker, so the treaty's own -1 is checked
-    // through the applied entry rather than the final total.
+    // AU also takes 17.1's blockade marker, so check the applied entry, not the total.
     expect(
       G.log.some((entry) => entry.key === "treatyApplied" && entry.args?.option === "warReparations"),
     ).toBe(true);
@@ -89,8 +83,7 @@ describe("16.1.4 negotiated peace", () => {
   test("a side cannot agree on its own concession alone", () => {
     const G = fresh();
     maneuver(G);
-    // The attacker is the only actor who can propose; a malformed conceding
-    // side is refused before any pending opens.
+    // Only the attacker proposes; a malformed conceding side is refused before any pending.
     expect(proposeWarPeace(G, makeCtx(seat("GE")), "negotiated")).toBe(INVALID_MOVE);
     expect(G.pending).toBeNull();
   });

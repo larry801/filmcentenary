@@ -1,15 +1,10 @@
 /**
  * 33.2 "Join Your Country's Army!" / 4.2 / 5.5.3.
  *
- * Two printed edges around the free Outbreak-Step armies:
- *  - they are ordinary British standing-army counters, so the 4.2 UK army pool
- *    caps the gain (there is no printed exemption);
- *  - the placement itself is unconditional ("places all armies ... in London"),
- *    so London may end overstacked and the live 5.5.3 impulse-start upkeep
- *    resolves the excess.
- *
- * This suite pins the live path and that the coverage registry no longer
- * records the old gap.
+ * The free Outbreak-Step armies are ordinary British standing-army counters, so
+ * the 4.2 pool caps the gain, while the placement itself is unconditional
+ * ("places all armies ... in London") — London may end overstacked and the live
+ * 5.5.3 impulse-start upkeep resolves the excess.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
