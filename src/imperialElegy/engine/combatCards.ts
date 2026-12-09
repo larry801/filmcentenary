@@ -1,35 +1,9 @@
 /**
- * Imperial Elegy — data-driven combat cards.
- *
- * Every printed action/GW combat card is described once here, and the helpers
- * are pure decision functions over `G`, the acting power and the active
- * `BattleState`.  `combat.ts` uses them for the live card window: attacker
- * then defender before the dice, plus the GW-05/GW-06 post-dice window.
- *
- * Design notes
- * ------------
- * - Nothing here mutates game state.  `applyCombatCardToBattle` and
- *   `applyCombatCardModeToBattle` return a modified *copy*; the caller assigns
- *   it back to `G.battle`.
- * - Cards printed with an alternative store their options in `modes`;
- *   `combatCardModes` exposes those (or one synthesized default), while
- *   `applyCombatCardToBattle` remains the backward-compatible single-mode
- *   wrapper over the card's top-level fields.  IE-A061 exposes its +2 and
- *   no-mines clauses; IE-A066 its no-mines and +1 naval modes.
- * - Action combat cards (`source: "action"`) are only available before the
- *   Great War; GW combat cards (`source: "greatWar"`) are read from the
- *   power's `gwCard`, never from the hand.
- * - `afterDice` is a timing restriction, not an effect.  Cards printed "at the
- *   start of a battle" have `afterDice: false` (they must be played before the
- *   dice), while GW-05/GW-06 have `afterDice: true` and run after the roll.
- * - GW-03/GW-04 always give their printed +2.  Their "cancel all effects of
- *   trenches" clause is gated on GW turn 3+, so it is resolved by
- *   `applyCombatCardToBattle(battle, def, gwTurn)` rather than availability.
- * - Mines are rolled after the pre-dice card window, so a `noMines` mode
- *   cancels them before any ship is lost.
- *
- * Integration points and remaining gaps are listed in the module's final
- * comment block.
+ * Imperial Elegy — data-driven combat cards, described once and applied purely (a
+ * modified copy is returned).  `combat.ts` uses them for the card window.
+ * Alternatives live in `modes` (IE-A061, IE-A066); `source` is `action` or
+ * `greatWar`; `afterDice` is timing; GW-03/GW-04 always give +2 with the trench
+ * clause gated on GW turn 3+.
  */
 
 import type {
@@ -45,9 +19,7 @@ import {allied, isArmyKind, isPower, landUnitsIn} from "./rules";
 import {cardById} from "./deck";
 import {recordBattleDrm} from "./battleDrm";
 
-// ---------------------------------------------------------------------------
-// Definitions
-// ---------------------------------------------------------------------------
+// --- Definitions ---
 
 /** The mechanical family of a combat card. */
 export type CombatCardKind =
@@ -80,11 +52,7 @@ export interface CombatCardConditions {
   nonGwOnly?: boolean;
   /** GW cards: only available while the Great War is active. */
   gwOnly?: boolean;
-  /**
-   * Timing.  `true` = only after the battle dice have been rolled;
-   * `false`/omitted = only before the dice (the printed "start of battle"
-   * wording).
-   */
+  /** Timing: true = after the dice; false/omitted = before them ("start of battle"). */
   afterDice?: boolean;
   /** IE-A061 cannot be used once Dreadnoughts has been played. */
   requiresNoDreadnoughts?: boolean;
@@ -92,32 +60,15 @@ export interface CombatCardConditions {
   requiresEnemyFort?: boolean;
   /** The main defense force must contain an enemy ARMY (A059). */
   requiresEnemyArmy?: boolean;
-  /**
-   * The playing power's main force must contain an elite corps (IE-A043's
-   * "a German elite corps provides an additional +1").  Without one the card
-   * has no printed effect, so it is not offered.
-   */
+  /** The playing power's main force must contain an elite corps (IE-A043) or the card does nothing. */
   requiresEliteCorps?: boolean;
-  /**
-   * There must be at least one land space adjacent to the battle that holds an
-   * army A062 could deny (A062).
-   */
+  /** At least one land space adjacent to the battle holds an army A062 could deny. */
   requiresSupportDenySpace?: boolean;
-  /**
-   * The trench-cancelling clause only applies from this GW turn onwards
-   * (0-based `G.gw.turn`).  The printed DRM applies regardless.
-   */
+  /** The trench-cancelling clause applies from this GW turn onwards (0-based `G.gw.turn`); the DRM always applies. */
   cancelTrenchesFromGwTurn?: number;
 }
 
-/**
- * One printed mode of a combat card.
- *
- * A mode is self-contained: the caller picks one and hands it to
- * `applyCombatCardModeToBattle`.  Cards whose printed text offers a choice
- * list their alternatives in `CombatCardDefinition.modes`; single-mode cards
- * omit `modes` and keep using the top-level `kind`/`drm`/`notes` fields.
- */
+/** One printed mode of a combat card, self-contained for `applyCombatCardModeToBattle`; choice cards list these in `modes`. */
 export interface CombatCardMode {
   /** Stable id, unique within the card (for example `"noMines"`). */
   id: string;
@@ -150,24 +101,14 @@ export interface CombatCardDefinition {
   conditions: CombatCardConditions;
   /** Battle-note flags applied unconditionally when the card resolves. */
   notes?: readonly string[];
-  /**
-   * Printed alternative modes.  Omitted when the card has a single fixed
-   * effect; `combatCardModes` then synthesizes a default mode from the
-   * top-level fields above, so old callers are unaffected.
-   */
+  /** Printed alternative modes; omitted for a single effect, where `combatCardModes` synthesizes one. */
   modes?: readonly CombatCardMode[];
 }
 
 const ACTION: CombatCardSource = "action";
 const GW: CombatCardSource = "greatWar";
 
-/**
- * Every printed combat card, transcribed from `constant/cards.data.ts`.
- *
- * IE-GW-06 is printed as a *response* card in the data but is played from the
- * GW combat-card slot when units are forced to retreat, so it is included here
- * alongside the four cards printed with type "combat".
- */
+/** Every printed combat card from `constant/cards.data.ts`; IE-GW-06 is type "response" but played from the GW combat-card slot. */
 export const COMBAT_CARD_DEFS: readonly CombatCardDefinition[] = [
   {
     id: "IE-A043",
@@ -251,9 +192,7 @@ export const COMBAT_CARD_DEFS: readonly CombatCardDefinition[] = [
       requiresNoDreadnoughts: true,
     },
     notes: ["noMines"],
-    // Both printed clauses apply (this is not a choice), but they are exposed
-    // as two modes so a caller can resolve either clause on its own.  Applying
-    // both modes reproduces the single-mode fields above.
+    // Both clauses apply (not a choice); two modes let a caller resolve either one.
     modes: [
       {
         id: "navalDrm",
@@ -400,15 +339,9 @@ export const combatCardById = (id: CardId): CombatCardDefinition | undefined =>
 export const isCombatCardId = (id: unknown): id is CardId =>
   typeof id === "string" && id in COMBAT_CARD_BY_ID;
 
-// ---------------------------------------------------------------------------
-// Facedown GW combat cards (rule 26.1)
-// ---------------------------------------------------------------------------
+// --- Facedown GW combat cards (rule 26.1) ---
 
-/**
- * GW combat cards currently lying in front of a player.  Both the facedown
- * and the faceup cards live here: facedown means "not usable until a later
- * planning step", not hidden information (26.1 makes them public).
- */
+/** GW combat cards in front of a player; facedown means not usable yet, not hidden (26.1 makes them public). */
 export const gwCombatCardsInFront = (G: ImperialElegyState): GwCombatCardInFront[] =>
   G.gw?.combatCardsInFront ?? [];
 
@@ -427,18 +360,14 @@ export const faceupCombatCardIdsInFront = (
     .filter((entry) => entry.holder === power)
     .map((entry) => entry.cardId);
 
-/**
- * After its battle, a played GW-03/GW-04 is not discarded: it is placed
- * facedown in front of the opponent (26.1).  A player may hold both cards.
- */
+/** After its battle a played GW-03/GW-04 is placed facedown in front of the opponent, not discarded (26.1). */
 export const placeGwCombatCardFaceDown = (
   G: ImperialElegyState,
   holder: Power,
   cardId: CardId,
 ): GwCombatCardInFront => {
   // 26.1: a GW-03/GW-04 played for its event is never discarded.  Defensively
-  // remove any stray copy from either discard pile (older saves/event paths)
-  // before it sits in front of its new holder.
+  // remove any stray copy from either discard pile (older saves) first.
   G.discard = G.discard.filter((id) => id !== cardId);
   if (G.gw) G.gw.discard = (G.gw.discard ?? []).filter((id) => id !== cardId);
   if (!G.gw) return {holder, cardId, faceup: false};
@@ -468,11 +397,7 @@ export const removeGwCombatCardInFront = (
   return true;
 };
 
-/**
- * Flip one facedown in-front card faceup.  `holder`/`cardId` narrow the
- * choice; both are optional so GW-05's event can flip any facedown card and
- * the planning step can flip everything.  Returns the flipped entry.
- */
+/** Flip one facedown in-front card faceup; optional `holder`/`cardId` narrow GW-05's choice. */
 export const flipGwCombatCardFaceup = (
   G: ImperialElegyState,
   holder?: Power,
@@ -495,9 +420,7 @@ export const flipFacedownGwCombatCards = (G: ImperialElegyState): GwCombatCardIn
   return flipped;
 };
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+// --- Helpers ---
 
 /** True once either battle die has been recorded (GW-05/GW-06 timing). */
 export const battleDiceRolled = (battle: BattleState): boolean =>
@@ -513,12 +436,7 @@ export const combatSideOfPower = (
   return null;
 };
 
-/**
- * Land spaces A062 may deny: a neighbour of either battle space that holds at
- * least one army (an empty or naval-only neighbour has nothing to deny).  This
- * is shared with `combat.ts`, which opens the actual decision, so availability
- * and the option list cannot drift apart.
- */
+/** Land spaces A062 may deny: a neighbour of either battle space holding an army; shared with `combat.ts`. */
 export const supportDenySpaces = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -533,10 +451,7 @@ export const supportDenySpaces = (
   return [...out];
 };
 
-/**
- * Availability guard shared by `availableCombatCards` and future validation.
- * Checks side, power, battle kind, GW era, Dreadnoughts and dice timing.
- */
+/** Availability guard: side, power, battle kind, GW era, Dreadnoughts and dice timing. */
 export const combatCardConditionsMet = (
   G: ImperialElegyState,
   power: Power,
@@ -592,18 +507,7 @@ export const combatCardConditionsMet = (
   return true;
 };
 
-/**
- * Combat cards the power may play in this battle:
- *
- * 1. action combat cards in the power's hand, then
- * 2. the power's `gwCard` when that card is a GW combat card, then
- * 3. faceup GW combat cards lying in front of the power (26.1, including a
- *    card just flipped by GW-05's event).
- *
- * Restrictions are applied per definition (side, Germany-only, land/naval,
- * GW/non-GW, Dreadnoughts, before/after dice).  Returns card ids in hand order
- * (GW sources last) so `combat.ts` can keep building `card:` options.
- */
+/** Playable cards: hand action cards, then `gwCard`, then faceup front cards (26.1), in hand order (GW last). */
 export const availableCombatCards = (
   G: ImperialElegyState,
   power: Power,
@@ -642,10 +546,7 @@ export interface AvailableCombatCardMode {
   mode: CombatCardMode;
 }
 
-/**
- * Cards in hand that IE-A043 may discard to play itself from the discard pile:
- * anything except a mandatory event or a home card.
- */
+/** Hand cards IE-A043 may discard to play from the discard pile: not mandatory events or home cards. */
 export const a043DiscardCostCards = (
   G: ImperialElegyState,
   power: Power,
@@ -658,13 +559,7 @@ export const a043DiscardCostCards = (
   });
 };
 
-/**
- * IE-A043 At Any Cost's special: the German player may play it from the
- * discard pile by discarding a card of their choice.  It is available only
- * when the normal printed conditions are already met (GE attacker, land,
- * pre-GW, an elite corps in the main attack force) and there is a legal card
- * to discard.
- */
+/** IE-A043 may be played from the discard pile by discarding a card, if its conditions (GE attacker, land, pre-GW, elite corps) are met. */
 export const canPlayA043FromDiscard = (
   G: ImperialElegyState,
   power: Power,
@@ -677,15 +572,7 @@ export const canPlayA043FromDiscard = (
   return a043DiscardCostCards(G, power).length > 0;
 };
 
-/**
- * Every playable mode of every available combat card.
- *
- * Card-level availability (side, land/naval, era, Dreadnoughts, timing) comes
- * from `availableCombatCards`, so this preserves hand order with the GW card
- * last.  Single-mode cards contribute exactly one synthesized default mode;
- * IE-A066 contributes its two printed alternatives and IE-A061 its two printed
- * clauses.
- */
+/** Every playable mode of every available combat card, in `availableCombatCards` order; single-mode cards get one. */
 export const availableCombatCardModes = (
   G: ImperialElegyState,
   power: Power,
@@ -700,12 +587,7 @@ export const availableCombatCardModes = (
   return available;
 };
 
-/**
- * The printed DRM for the card in this battle.  Battle-kind restrictions are
- * enforced here (Ironclads only gives its +2 at sea); all other restrictions
- * belong to `availableCombatCards`.  GW-03/GW-04 always return +2 — their
- * trench clause is handled by `applyCombatCardToBattle`.
- */
+/** The printed DRM, with battle-kind restrictions enforced; GW-03/GW-04 always +2 (trench clause elsewhere). */
 export const combatCardDrm = (
   def: CombatCardDefinition,
   battle: BattleState,
@@ -729,11 +611,7 @@ const defaultCombatCardMode = (def: CombatCardDefinition): CombatCardMode => ({
   notes: def.notes ?? [],
 });
 
-/**
- * The card's selectable modes.  Cards without a printed choice get one
- * synthesized `"default"` mode built from the top-level fields, so the mode
- * API works for every combat card.
- */
+/** The card's selectable modes; a single-effect card gets one synthesized `"default"` mode. */
 export const combatCardModes = (def: CombatCardDefinition): readonly CombatCardMode[] =>
   def.modes && def.modes.length > 0 ? def.modes : [defaultCombatCardMode(def)];
 
@@ -768,10 +646,7 @@ const combatCardModeDrm = (
   return mode.drm;
 };
 
-/**
- * Condition-driven notes that are not tied to one printed mode: the GW-03/
- * GW-04 trench clause and the "no mines" marker's effect on the battle.
- */
+/** Condition-driven notes: the GW-03/GW-04 trench clause and the no-mines marker. */
 const applyBattleWideModeNotes = (
   next: BattleState,
   battle: BattleState,
@@ -786,22 +661,7 @@ const applyBattleWideModeNotes = (
   if (next.notes.includes("noMines")) next.mines = 0;
 };
 
-/**
- * Pure application of one printed combat-card mode.  Returns a modified copy:
- *
- * - adds `mode.drm` to the playing side (or to the opponent when
- *   `mode.target === "opponent"`), respecting the card's battle-kind
- *   restriction,
- * - appends `mode.notes` without duplicating an existing note,
- * - from GW turn 3, GW-03/GW-04 append `cancelTrenches` and clear
- *   `battle.trench` (a mode inherits its card's conditions),
- * - `noMines` modes clear `battle.mines` (the caller should keep mine losses
- *   out of `attackerLosses`, or undo them, because mines are rolled before the
- *   pre-roll card window today).
- *
- * `gwTurn` is `G.gw?.turn ?? 0`.  The input battle and its arrays are never
- * mutated.
- */
+/** Pure application of one mode (modified copy): adds `mode.drm` to the playing side or opponent, appends notes, applies the GW-03/GW-04 trench clause from GW turn 3, clears mines for `noMines`. */
 export const applyCombatCardModeToBattle = (
   battle: BattleState,
   def: CombatCardDefinition,
@@ -832,69 +692,21 @@ export const applyCombatCardModeToBattle = (
   return next;
 };
 
-/**
- * Backward-compatible single-mode application.  Uses the card's legacy
- * top-level `drm`/`drmTarget`/`notes`, which for IE-A061 is the combined
- * "+2 and no mines" printed effect and for IE-A066 is the primary no-mines
- * mode.  Multi-mode callers should use `applyCombatCardModeToBattle`.
- *
- * `gwTurn` is `G.gw?.turn ?? 0`.  The input battle and its arrays are never
- * mutated.
- */
+/** Single-mode application over the top-level fields (IE-A061 "+2 and no mines"; IE-A066 no-mines); multi-mode callers use `applyCombatCardModeToBattle`. */
 export const applyCombatCardToBattle = (
   battle: BattleState,
   def: CombatCardDefinition,
   gwTurn = 0,
 ): BattleState => applyCombatCardModeToBattle(battle, def, defaultCombatCardMode(def), gwTurn);
 
-// ---------------------------------------------------------------------------
-// Live integration (combat.ts / moves.ts / greatWarFlow.ts)
-// ---------------------------------------------------------------------------
-//
-// The card window is wired end to end:
-//
-// combat.ts
-//   * `openCombatCardWindow` builds one option per
-//     `availableCombatCardModes(G, power, battle)` entry
-//     (`card:<id>:<modeId>`); synthesized single modes keep the historical
-//     `card:<id>` id.
-//   * `playCombatCard` parses the optional `:<modeId>` suffix, validates the
-//     `(cardId, modeId)` pair against the same helper, and resolves it with
-//     `applyCombatCardModeToBattle`.  A bare card id keeps the legacy combined
-//     `applyCombatCardToBattle` effect.
-//   * `resolveBattleRoll` rolls mines only after the pre-dice window, so a
-//     `noMines` mode cancels them; `finishBattle` honours `cancelTrenches` and
-//     `noRetreat`.
-//   * `afterCombatCardWindow` opens the post-dice GW-05/GW-06 window before
-//     losses are applied.
-//   * `moves.ts` forwards the selection unchanged from the `combatCard` pending
-//     decision (it strips only the `card:` prefix).
-//
-//   * `applyPreDiceCardEffects` (combat.ts) resolves A058's fort reduction
-//     (enemy-fort availability is a card condition) and A059's pre-dice step
-//     loss on a main-defense army, winning the battle decisively if the last
-//     step is removed; A062 opens an explicit support-denial decision.  All
-//     three queue one end-of-battle draw in `battle.extraDraws`.
-//   * GW-05 opens a side choice, rerolls that die from the recorded
-//     `attackDrmTotal`/`defenceDrmTotal`, and resumes the loss step once.
-//     Its normal event mode is wired through `effects.gwCapableCommander`,
-//     which offers the facedown cards and flips the chosen one.
-//   * GW-03/GW-04 queue `battle.faceDownCards`; `finishBattle` places them
-//     facedown in front of the opponent via `placeGwCombatCardFaceDown`.
-//
-// greatWarFlow.ts
-//   * `faceupCombatCards` / `revealGwCombatCard` accept the printed combat
-//     cards, including IE-GW-06.  It is type "response" in `cards.data.ts` but
-//     is played from the GW combat-card slot, so it may be marked face-up.
-//   * `beginGwTurn` flips every facedown in-front card faceup; the helpers in
-//     this module (`flipFaceDownGwCombatCard`, `flipFacedownGwCombatCards`,
-//     `placeGwCombatCardFaceDown`, `removeGwCombatCardInFront`) own the 26.1
-//     lifecycle and are re-exported there.
-//
-// Card-text specials:
-//   * A043 requires an elite corps in the German main attack force and may be
-//     played from the discard pile (`combatDiscard` + `resolveCombatDiscard`),
-//     discarding a hand card and skipping its end-of-battle draw.
-//   * A061's post-Dreadnoughts draw replacement lives in `deck.ts#drawOne`.
-//   * GW-05's event flip uses an `eventChoice` pending decision; the board's
-//     generic pending renderer displays its card options without a bespoke UI.
+// --- Live integration (combat.ts / moves.ts / greatWarFlow.ts) ---
+// combat.ts opens one option per available mode (`card:<id>:<modeId>`) and playCombatCard
+// resolves it; mines roll after the pre-dice window (`noMines` cancels them); finishBattle
+// honours `cancelTrenches`/`noRetreat` and places GW-03/GW-04 in front of the opponent;
+// afterCombatCardWindow opens GW-05/GW-06, and `applyPreDiceCardEffects` handles A058's fort
+// reduction, A059's step loss and A062's support denial (each queues an end-of-battle draw).
+// GW-05 rerolls from the recorded DRM totals and its event runs through
+// `effects.gwCapableCommander`; greatWarFlow reveals IE-GW-06 and flips facedown cards on
+// `beginGwTurn` (26.1).  Card-text specials: A043's discard play (`combatDiscard` +
+// `resolveCombatDiscard`), A061's replacement draw in `deck.ts#drawOne`, GW-05's
+// `eventChoice` flip.

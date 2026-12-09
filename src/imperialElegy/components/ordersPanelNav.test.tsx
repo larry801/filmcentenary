@@ -1,16 +1,10 @@
 /**
  * The Orders panel's page navigation.
  *
- * The panel is five pages behind one segmented control, and both the pages and
- * the control have non-obvious rules worth pinning without a browser:
- *
- * 1. every page stays mounted and only the inactive ones are `hidden`, so an
- *    armed confirmation, a half-filled naval form and the bots' effects survive
- *    a switch;
- * 2. the naval page exists only while a naval flow is offered, and a request
- *    for a page that no longer exists falls back to the actions page;
- * 3. the strip is one tab stop with arrow/Home/End movement, like the turn
- *    panel's own strip and the seat strip.
+ * Every page stays mounted (inactive ones `hidden`) so armed confirmations and
+ * half-filled forms survive a switch; the naval page exists only while offered
+ * (a stale request falls back to actions); the strip is one tab stop with
+ * arrow/Home/End movement.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -96,7 +90,6 @@ describe("the rendered panel", () => {
       expect(html).toContain(`id="ie-orders-panel-${key}"`);
       expect(html).toContain(`data-testid="marker-${key}"`);
     }
-    // The selected page is the one without `hidden`.
     expect(html).toMatch(/<div[^>]*data-testid="ie-orders-panel-space"[^>]*>/);
     expect(html.match(/data-testid="ie-orders-panel-space"[^>]*hidden/g)).toBeNull();
     for (const key of ["actions", "influence", "naval"]) {
@@ -109,7 +102,6 @@ describe("the rendered panel", () => {
     // `data-testid` is emitted before the roving props, so tabindex follows it.
     expect(html).toMatch(/data-testid="ie-orders-tab-influence"[^>]*tabindex="0"/);
     expect(html).toMatch(/data-testid="ie-orders-tab-actions"[^>]*tabindex="-1"/);
-    // Exactly one tab stop in the strip.
     expect((html.match(/tabindex="0"/g) ?? []).length).toBe(1);
   });
 

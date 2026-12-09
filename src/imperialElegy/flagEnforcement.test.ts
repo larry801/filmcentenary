@@ -1,10 +1,8 @@
 /**
- * GW flags stored by cards and enforced by the live engine:
- *  - GW-08/09 Political Pressure (must attack this GW turn);
- *  - GW-10 Exhaustion (stability or VP mode, never on GW turn 0);
- *  - GW-07 Submarines (blockade condition, +-2 DRM, printed budget table);
- *  - A093 Nicholas II (God Save the Tsar needs a 3+);
- *  - A106 The Young Turks (permanent +1 manpower, 2 ECs).
+ * GW flags stored by cards and enforced live: GW-08/09 Political Pressure (must
+ * attack this GW turn), GW-10 Exhaustion (stability or VP, never GW turn 0),
+ * GW-07 Submarines (blockade, ±2 DRM, budget table), A093 Nicholas II (3+) and
+ * A106 The Young Turks (+1 manpower, 2 ECs).
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, Power} from "./types";
@@ -95,7 +93,7 @@ const playGwEvent = (G: ImperialElegyState, cardId: string, power: Power = "GE",
 
 /**
  * Run a decisive land battle where the defender loses with two armies, driving
- * the printed 30.0 "defeat in a decisive battle" stability path.
+ * 30.0's printed "defeat in a decisive battle" stability path.
  */
 const decisiveDefeat = (
   G: ImperialElegyState,
@@ -119,9 +117,7 @@ const decisiveDefeat = (
   G.pending = null;
 };
 
-// ---------------------------------------------------------------------------
 // GW-08 / GW-09 Political Pressure
-// ---------------------------------------------------------------------------
 describe("GW-08 Political Pressure", () => {
   const pressureSetup = (): ImperialElegyState => {
     const G = baseGw();
@@ -139,7 +135,6 @@ describe("GW-08 Political Pressure", () => {
     expect(G.pending?.kind).toBe("eventTargetPower");
     const targets = (G.pending?.options ?? []).map((o) => o.id);
     expect(targets).toEqual(["FR"]);
-    // A poor player is not a legal target even when adjacent.
     G.pending = null;
     G.powers.FR.gwBudget = 1;
     playGwEvent(G, "IE-GW-08", "GE", []);
@@ -199,8 +194,7 @@ describe("GW-08 Political Pressure", () => {
     playGwEvent(G, "IE-GW-08");
     resolvePending(G, ctxFor("GE"), "FR");
     // GW-08: "Occupying an empty key controlled or occupied by an enemy also
-    // counts as satisfying the attack condition."  Give FR an empty enemy key
-    // next door and march into it.
+    // counts as satisfying the attack condition."  FR marches into one.
     const target = "alsace-lorraine";
     for (const id of [...G.spaces[target].units]) G.spaces[target].units = G.spaces[target].units.filter((u) => u !== id);
     G.spaces[target].control = "GE";
@@ -226,9 +220,7 @@ describe("GW-08 Political Pressure", () => {
     const G = pressureSetup();
     playGwEvent(G, "IE-GW-08");
     resolvePending(G, ctxFor("GE"), "FR");
-    // A key FR already controls is not an enemy key.  The card reset the flag
-    // to -1 ("an attack before the card does not count"), and it must stay
-    // there: only a later attack or occupation satisfies the pressure.
+    // A controlled key is not an enemy key; the card's -1 reset must stay.
     G.spaces.paris.control = "FR";
     expect(notePoliticalPressureOccupation(G, "FR", "paris")).toBe(false);
     expect(G.powers.FR.flags.landAttackTurn).toBe(-1);
@@ -238,8 +230,7 @@ describe("GW-08 Political Pressure", () => {
     const G = pressureSetup();
     placeUnit(G, "GE", "army", "saxony", 2);
     placeUnit(G, "FR", "army", "bohemia", 2);
-    // FR and GE are both adjacent to an enemy army; each is pressured by a
-    // different copy of the card.
+    // FR and GE are each adjacent to an enemy, pressured by a different copy.
     playGwEvent(G, "IE-GW-08", "GE");
     expect(resolvePending(G, ctxFor("GE"), "FR")).toBeUndefined();
     G.pending = null;
@@ -248,7 +239,6 @@ describe("GW-08 Political Pressure", () => {
     expect(G.persistent.politicalPressure).toBe("FR,GE");
 
     const frBefore = G.powers.FR.stability;
-    // GE attacks: only GE satisfied its Pressure.
     expect(beginLandBattle(G, makeCtx([3]), "GE", "saxony", "bohemia")).not.toBeNull();
     G.pending = null;
     G.battle = null;
@@ -258,8 +248,7 @@ describe("GW-08 Political Pressure", () => {
     if (!res.ok) throw new Error(res.message);
     expect(res.politicalPressureLosses).toEqual(["FR"]);
     expect(G.powers.FR.stability).toBe(frBefore - 1);
-    // GE's own stability may also move with the colonial-war roll, but it is
-    // not in the Pressure list: its attack satisfied the card.
+    // GE's stability may move with the colonial roll but it is not in the list.
     expect(res.politicalPressureLosses).not.toContain("GE");
   });
 
@@ -267,7 +256,6 @@ describe("GW-08 Political Pressure", () => {
     const G = pressureSetup();
     playGwEvent(G, "IE-GW-08");
     resolvePending(G, ctxFor("GE"), "FR");
-    // The French army leaves: no enemy army is adjacent any more.
     for (const id of [...G.spaces.saxony.units]) {
       const unit = G.units[id];
       if (unit?.owner === "FR") {
@@ -284,9 +272,7 @@ describe("GW-08 Political Pressure", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // GW-10 Exhaustion
-// ---------------------------------------------------------------------------
 describe("GW-10 Exhaustion", () => {
   test("does not trigger on GW turn 0", () => {
     const G = baseGw({turn: 0});
@@ -311,8 +297,7 @@ describe("GW-10 Exhaustion", () => {
     const G = baseGw();
     playGwEvent(G, "IE-GW-10");
     expect(resolvePending(G, ctxFor("GE"), "stability")).toBeUndefined();
-    // "This event takes effect at the end of this impulse": the choice is only
-    // queued while the impulse is still running.
+    // "This event takes effect at the end of this impulse": so the choice queues.
     expect(G.persistent.exhaustion).toBeUndefined();
     expect(G.gw?.exhaustionPending).toMatchObject({mode: "stability"});
     expect(activateGwExhaustion(G)).toBe("stability");
@@ -360,9 +345,7 @@ describe("GW-10 Exhaustion", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // GW-07 Submarines
-// ---------------------------------------------------------------------------
 describe("GW-07 Submarines", () => {
   test("a player blockaded now or last turn cannot be chosen", () => {
     const G = baseGw({blockaded: ["AU"], blockadedLastTurn: ["RU"]});
@@ -426,9 +409,7 @@ describe("GW-07 Submarines", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A093 Nicholas II
-// ---------------------------------------------------------------------------
 describe("A093 Nicholas II", () => {
   const godSaveTheTsar = (nicholas: boolean, roll: number): number => {
     const G = fresh();
@@ -443,8 +424,7 @@ describe("A093 Nicholas II", () => {
     G.powers.RU.hand.push("IE-H-RU-10");
     const before = G.powers.RU.stability;
     expect(playCard(G, makeCtx([roll], seat("RU")), "IE-H-RU-10", "event")).toBeUndefined();
-    // The printed halves are a player choice; the A093-gated stability roll
-    // is consumed when the chosen half resolves.
+    // The halves are a player choice; the A093 roll is consumed on resolution.
     resolvePending(G, makeCtx([roll], seat("RU")), "builds");
     return G.powers.RU.stability - before;
   };
@@ -460,9 +440,7 @@ describe("A093 Nicholas II", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A106 The Young Turks
-// ---------------------------------------------------------------------------
 describe("A106 The Young Turks", () => {
   const youngTurks = (): ImperialElegyState => {
     const G = fresh();
@@ -473,7 +451,6 @@ describe("A106 The Young Turks", () => {
     expect(playCard(G, makeCtx([3], seat("OT")), "IE-A106", "event")).toBeUndefined();
     expect(G.powers.OT.manpower).toBe(before + 1);
     recomputeTracks(G);
-    // The permanent +1 survives the track recomputation.
     expect(G.powers.OT.manpower).toBe(before + 1);
     return G;
   };
@@ -504,9 +481,7 @@ describe("A106 The Young Turks", () => {
     G.phase = "action";
     G.activePower = "AU";
     G.cpRemaining = 8;
-    // AU starts with a full army in Vienna and no elite corps.  Rule 12.2 has
-    // no per-player EC ceiling; the printed counter chart (4.2) is the limit,
-    // and it gives AU two ECs (errata 33.6 limits only the Ottomans to one).
+    // 12.2 has no EC ceiling; the chart (4.2) gives AU two (33.6: OT one).
     expect(recruit(G, ctxFor("AU"), "vienna", "eliteCorps")).toBeUndefined();
     expect(recruit(G, ctxFor("AU"), "vienna", "eliteCorps")).toBeUndefined();
     expect(recruit(G, ctxFor("AU"), "vienna", "eliteCorps")).toBe("INVALID_MOVE");

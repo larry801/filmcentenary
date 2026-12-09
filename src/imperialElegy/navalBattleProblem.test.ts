@@ -1,15 +1,9 @@
 /**
- * Every way a naval battle may be refused, as a code.
- *
- * The naval Orders row used to ask only "is an enemy fleet adjacent", ignoring
- * the phase, the turn and CP: it was clickable at 0 CP and the click then
- * cancelled silently.  The map rings and the refusal toast each carried their
- * own copy of the GW/CP logic.  `navalBattleBlocker` is the one answer they all
- * read now, and these tests pin it to the same shape as the land gate.
- *
- * The engine is deliberately untouched: `beginNavalBattle` refuses only "no
- * ship of mine can fight".  Adjacency and 19.0's "a neighbouring enemy fleet is
- * a battle" are the board's question, so they live in `navalBattleStatus.ts`.
+ * Every way a naval battle may be refused, as a code: `navalBattleBlocker` is the
+ * one answer the Orders row, map rings and refusal toast read (they used to
+ * carry duplicate GW/CP logic and cancel silently). 19.0's adjacency and "a
+ * neighbouring enemy fleet is a battle" are the board's question, so the engine
+ * refuses only "no ship of mine can fight" (`navalBattleStatus.ts`).
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, WarState} from "./types";
@@ -194,7 +188,6 @@ describe("legalNavalBattleTargets: only a hostile fleet is a target", () => {
   test("an enemy fleet in the box is listed", () => {
     const G = wartime();
     expect(legalNavalBattleTargets(G, "UK", "london")).toEqual(["north-atlantic"]);
-    // The engine's own attacker filter agrees about the ships available.
     expect(navalBattleUnitsHere(G, "UK", "london").length).toBe(1);
     expect(navalUnitsIn(G, "north-atlantic").map((u) => u.owner)).toEqual(["FR"]);
   });

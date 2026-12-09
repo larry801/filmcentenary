@@ -1,21 +1,8 @@
 /**
- * The War tab's move console.
- *
- * Reported as "帝国挽歌的单位移动ui 在战局标签里面也放一份 战争时不用来回切换":
- * once a war ran the turn panel parked on the War tab, but movement still lived
- * only on the Orders page, so the player had to switch tabs between the war and
- * the units.
- *
- * The console is the Orders page's picker and "Move & battle" rows mounted a
- * second time.  These tests pin what makes that safe:
- *
- * 1. both copies stay mounted at once (inactive bodies are only hidden), so the
- *    War copy must use its own test ids and must not collide with the Orders
- *    page's;
- * 2. it prints only the movement group — the War tab is not a second Orders
- *    page;
- * 3. it drives the board's one selection, so a unit picked in the War tab is
- *    the same unit the map rings and the Orders page shows pressed.
+ * The War tab's move console: the Orders page's picker and "Move & battle" rows
+ * mounted again, so a wartime player need not switch tabs. Both copies stay
+ * mounted, so the War copy uses its own test ids, prints only the movement group
+ * and drives the board's one selection.
  */
 import React from "react";
 import type {Ctx} from "boardgame.io";
@@ -29,9 +16,7 @@ import {MoveConsole, isMovementRow, moveConsoleSpaceLabel} from "./MoveConsole";
 import type {SpaceAction} from "./actionAvailability";
 import type {OrdersSlice} from "./boardSlices";
 
-// The suites in this folder render in a Node environment, so the console is
-// rendered to static markup (it is a pure function of its slice) and the rows
-// are asserted from the markup it emits.
+// Node environment: render the pure slice to static markup and assert its rows.
 jest.mock("./theme", () => {
   const React = require("react");
   return {
@@ -188,7 +173,6 @@ describe("the War tab's move console", () => {
 
     // The picker prints the selected unit pressed, not a second copy of state.
     expect(html).toMatch(new RegExp(`data-testid="ie-war-unit-${army.id}"[^>]*aria-pressed="true"`));
-    // With a unit selected the "pick a unit" hint is gone.
     expect(html).not.toContain('data-testid="ie-war-move-pick-unit"');
     expect(toggleUnitSelection).not.toHaveBeenCalled();
   });
@@ -239,8 +223,7 @@ describe("the War tab's move console", () => {
       selectedUnit: army.id, selectedUnitIds: [army.id], selectedUnitDef: G.units[army.id],
       ownLandInSelected: [G.units[army.id]], potentialLandTargets: ["pomerania"],
     }) as never);
-    // Zero CP: the redeploy row still prints with its printed reason rather than
-    // disappearing, exactly as on the Orders page.
+    // Zero CP: the row still prints with its printed reason, as on the Orders page.
     expect(html).toContain('data-testid="ie-war-action-move"');
     expect(html).toContain('data-enabled="false"');
   });
@@ -250,15 +233,13 @@ describe("the War tab's move console", () => {
     clearSpaces(G, ["berlin"]);
     placeUnit(G, "GE", "army", "berlin", 2);
     const html = await render(slice(G, "GE", moveBag("redeploy")) as never);
-    // The War copy has its own one-line space head; the Orders page's longer
-    // "every action the rules allow" hint stays on the Orders page only.
+    // The War copy has its own one-line head; the Orders hint stays there.
     expect(html).toContain('data-testid="ie-war-move-space"');
     expect(html).not.toContain("此处规则允许的全部行动");
   });
 
   test("a spectator gets no console", () => {
-    // The shell mounts the console only for a seated, non-eliminated viewer;
-    // this pins the slice's own contract, which is what the shell reads.
+    // The shell mounts the console only for a seated viewer; this pins the slice contract.
     const G = fresh();
     const props = slice(G, "GE", moveBag());
     expect(props.viewer).toBe("GE");
@@ -268,20 +249,17 @@ describe("the War tab's move console", () => {
     const G = fresh();
     clearSpaces(G, ["berlin", "saxony", "bohemia"]);
     const army = placeUnit(G, "GE", "army", "berlin", 2);
-    // No adjacent enemy: no land battle row.  Saxony is neutral, so its neutral
-    // minor army is not a legal land target either (12.16).
+    // No adjacent enemy, and a neutral minor is no legal land target (12.16).
     const html = await render(slice(G, "GE", moveBag("redeploy"), {
       selectedUnit: army.id, selectedUnitIds: [army.id], selectedUnitDef: G.units[army.id],
       ownLandInSelected: [G.units[army.id]], potentialLandTargets: [],
     }) as never);
-    // The refused row is still printed with its reason (the Orders contract),
-    // but it is not in the legal strip.
+    // The refused row prints its reason but is not in the legal strip.
     expect(html).toMatch(/data-testid="ie-war-action-landBattle" data-enabled="false"/);
     expect(html).not.toContain('data-testid="ie-war-action-now-landBattle"');
 
-    // A declared war and an adjacent enemy army turns the row on.  Saxony
-    // borders Berlin; Bohemia does not, and the row now asks the engine about
-    // adjacency itself instead of trusting the caller's target list.
+    // A declared war and an adjacent enemy army turn the row on; the row asks the
+    // engine about adjacency instead of trusting the caller's target list.
     G.war = {
       attacker: "GE", defender: "FR", attackerAllies: [], defenderAllies: [], attackerMinors: [], defenderMinors: [],
       warAim: "conquest", objectives: [], status: "maneuver", budgets: {GE: 6, FR: 6}, initiative: ["GE", "FR"],
@@ -315,8 +293,7 @@ describe("the War tab's move console", () => {
       ownNavalInSelected: [G.units[fleet.id]],
     }) as never);
     expect(html).toMatch(/data-testid="ie-war-action-navalBattle" data-enabled="false"/);
-    // The old row ignored CP and said "no adjacent enemy fleet" (or cancelled
-    // silently); the shared gate names the real blocker.
+    // The shared gate names the real blocker: the CP budget, not "no adjacent enemy fleet".
     expect(html).toContain("本行动轮需要 1 CP。");
     expect(html).not.toContain("相邻海域没有敌方舰队");
   });
@@ -325,17 +302,15 @@ describe("the War tab's move console", () => {
     const G = fresh();
     clearSpaces(G, ["berlin", "saxony"]);
     const army = placeUnit(G, "GE", "army", "berlin", 2);
-    // A neutral minor army in Saxony: the target exists, but a peacetime land
-    // battle needs a declaration (12.16).  The old row said "no enemy army is
-    // adjacent", which was wrong and unfixable by reading the board.
+    // A neutral minor army in Saxony: the target exists, but a peacetime land battle
+    // needs a declaration (12.16).
     placeUnit(G, "Saxony", "minorArmy", "saxony", 2);
     const html = await render(slice(G, "GE", moveBag("redeploy"), {
       selectedUnit: army.id, selectedUnitIds: [army.id], selectedUnitDef: G.units[army.id],
       ownLandInSelected: [G.units[army.id]],
     }) as never);
     expect(html).toMatch(/data-testid="ie-war-action-landBattle" data-enabled="false"/);
-    // The seat of the refused target is named (which adjacent neutral comes
-    // first is a board fact, not the test's concern).
+    // The refused target's seat is named; which neutral comes first is a board fact.
     expect(html).toMatch(/不能进攻.+的部队/);
     expect(html).not.toContain("相邻空间没有敌军");
   });

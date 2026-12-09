@@ -1,12 +1,10 @@
 /**
- * Rules 17.0/17.1 — demobilisation.
- *
- * The first block pins the printed war-end steps: the 17.1 blockade check
- * (with its major-victory exception) and 5.7 displacement of units caught in
- * enemy-controlled territory.  The rest pins the live free redeployment/naval
- * prompt: it is optional, never spends CP, cannot start a battle/support, is
- * skipped when a power has no legal move, records the action on the archived
- * war and always hands the action phase back.
+ * Rules 17.0/17.1 — demobilisation.  The first block pins the printed war-end
+ * steps: the 17.1 blockade check (with its major-victory exception) and 5.7
+ * displacement of units caught in enemy territory.  The rest pins the live free
+ * redeployment/naval prompt: optional, never spends CP, cannot start a
+ * battle/support, skipped when a power has no legal move, recorded on the
+ * archived war, and always hands the action phase back.
  */
 
 import {Ctx} from "boardgame.io";
@@ -100,7 +98,6 @@ describe("17.0/17.1 demobilization blockade", () => {
     const G = fresh();
     G.phase = "wartime";
     G.activePower = "GE";
-    // Paris falls: GE wins a major victory over FR.
     G.spaces.paris.occupiedBy = "GE";
     const war = createWarState(G, "GE", "FR", "conquest", ["alsace-lorraine"], 2);
     G.war = war;
@@ -146,10 +143,8 @@ describe("17.0 free demobilization actions", () => {
     expect(G.units[unitId].space).toBe(to);
     expect(G.spaces[from].units).not.toContain(unitId);
     expect(G.spaces[to].units).toContain(unitId);
-    // A free action never spends CP.
     expect(G.cpRemaining).toBe(0);
 
-    // Recorded on the archived war.
     expect(war.freeActionEntitlements).toEqual([
       {power: "GE", side: "attacker", order: 1},
       {power: "AU", side: "defender", order: 2},
@@ -165,10 +160,8 @@ describe("17.0 free demobilization actions", () => {
     });
     expect(G.pending?.kind).toBe("demobilizationFreeAction");
 
-    // Done/decline finishes the chain and resumes the action phase.  17.0 /
-    // 4.3: the winner's free actions come first, but the action phase itself
-    // resumes with the next seat after the attacker, whose impulse the
-    // declaration already spent.
+    // 17.0 / 4.3: Done/decline finishes the chain and resumes the action phase with
+    // the next seat after the attacker, whose impulse the declaration already spent.
     expect(declinePending(G, ctx)).toBeUndefined();
     expect(G.pending).toBeNull();
     expect(G.phase).toBe("action");
@@ -202,8 +195,7 @@ describe("17.0 free demobilization actions", () => {
     G.phase = "action";
     G.activePower = "GE";
     G.pending = null;
-    // UK wins defensively by occupying Berlin: a major victory for the
-    // defender, so the UK (which has squadrons) goes first.
+    // UK wins defensively at Berlin: a major victory for the defender, so the UK (which has squadrons) goes first.
     G.spaces.bohemia.occupiedBy = "GE";
     G.spaces.berlin.occupiedBy = "UK";
     G.war = createWarState(G, "GE", "UK", "conquest", ["malta"], 2);
@@ -240,7 +232,6 @@ describe("17.0 free demobilization actions", () => {
     expect(declinePending(G, ctx)).toBeUndefined();
     expect(G.pending).toBeNull();
     expect(G.phase).toBe("action");
-    // No free actions were recorded.
     expect(G.wars[0].freeActions ?? []).toEqual([]);
     expect(G.log.some((entry) => entry.key === "demobilizationFreeActionsFinished")).toBe(true);
   });
@@ -268,8 +259,7 @@ describe("17.0 free demobilization actions", () => {
   test("a redeployment destination with an enemy unit is never offered", () => {
     const G = fresh();
     const ctx = makeCtx("0");
-    // A French army sits in a GE-controlled space; the free redeploy must not
-    // create a battle by moving the GE army onto it.
+    // A French army sits in a GE-controlled space; the free redeploy must not start a battle.
     const mover = G.spaces.paris.units.find((id) => G.units[id]?.owner === "FR" && G.units[id]?.kind === "army");
     expect(mover).toBeDefined();
     G.spaces.paris.units = G.spaces.paris.units.filter((id) => id !== mover);

@@ -1,16 +1,8 @@
 /**
- * Rules 15.4.2 / 13.4.2 / 16.1.1 — a non-player power defending alone (lone
- * non-player wars).
- *
- * "Minor powers defending alone without the aid of a player will remain in
- * their space and defend themselves, however they will never move or attack.
- * They may retreat following the normal retreat rules."  The attacked
- * non-player that finds no player ally during 13.4.2 Seeking Aid now gets a
- * real `WarState` (`minorTarget.ally === null`): the attacker manoeuvres with
- * its war budget against the minor's defending units, and the war settles
- * through the normal 16.0/16.1 classification, except that 16.1.1 "Major
- * victories cannot be achieved against non-player powers" and a non-player
- * never imposes a treaty option.
+ * 15.4.2 / 13.4.2 / 16.1.1: a non-player power defending alone. An attacked
+ * minor that finds no player ally in 13.4.2 gets a real WarState
+ * (`minorTarget.ally === null`); it never moves or attacks but defends and
+ * retreats normally, and 16.1.1 denies it a major victory or treaty option.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -41,9 +33,7 @@ import {
   surrender,
 } from "./moves";
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
+// --- Fixtures --------------------------------------------------------------
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -77,13 +67,12 @@ const lastLog = (G: ImperialElegyState, key: string) =>
   [...G.log].reverse().find((entry) => entry.key === key);
 
 /**
- * No player can aid Denmark: every other power shares the attacker's alliance
- * (13.4.2 filters them out), so the declaration becomes a lone war straight
- * away.  Denmark controls denmark (squadron) and schleswig-holstein (army).
+ * No player can aid Denmark: every power shares the attacker's alliance
+ * (13.4.2 filters them out), so this is a lone war at once. Denmark controls
+ * denmark (squadron) and schleswig-holstein (army).
  */
 const declareLoneWarOnDenmark = (G: ImperialElegyState, cp = 3): string | void => {
-  // 8.1.2: a player inside the attacker's alliance cannot answer 13.4.2's aid
-  // search, so every table candidate is filtered out of the printed order.
+  // 8.1.2: a player in the attacker's alliance cannot answer 13.4.2's aid search.
   for (const power of POWERS) G.powers[power].alliance = "taAligned";
   beginAction(G, "GE", cp);
   return declareWar(G, makeCtx([], seat("GE")), {minor: "Denmark"}, "conquest", ["schleswig-holstein"], cp);
@@ -97,9 +86,7 @@ const clearHands = (G: ImperialElegyState): void => {
 const loneWar = (attacker: Power, minor: string, objectives: string[]): WarState =>
   createWarState(fresh(), attacker, minor, "conquest", objectives, 2, {minor: {minor, ally: null}});
 
-// ---------------------------------------------------------------------------
-// Typed state
-// ---------------------------------------------------------------------------
+// --- Typed state -----------------------------------------------------------
 
 describe("15.4.2 lone-defender WarState", () => {
   test("createWarState records the non-player defender and gives it no budget", () => {
@@ -132,9 +119,7 @@ describe("15.4.2 lone-defender WarState", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Live declaration: 13.4.2 unaided → lone war
-// ---------------------------------------------------------------------------
+// --- Live declaration: 13.4.2 unaided -> lone war --------------------------
 
 describe("13.4.2 unaided declaration opens a lone war", () => {
   test("the war is live with the non-player as defender, no defender budget and a CP budget for the attacker", () => {
@@ -154,7 +139,6 @@ describe("13.4.2 unaided declaration opens a lone war", () => {
     // 14.3: the attacker's wartime budget is the declaration card + industry.
     expect(war!.budgets.GE).toBe(cp + G.powers.GE.industry);
     expect(war!.budgets.Denmark).toBeUndefined();
-    // The live wartime phase opened for the attacker.
     expect(G.phase).toBe("wartime");
     expect(G.activePower).toBe("GE");
     expect(G.pending).toBeNull();
@@ -183,12 +167,10 @@ describe("13.4.2 unaided declaration opens a lone war", () => {
   test("the live war aim is re-validated against the non-player's spaces", () => {
     const G = fresh();
     declareLoneWarOnDenmark(G);
-    // Schleswig-Holstein is not a GE home space and is not in rebellion, so a
-    // 13.1 liberation aim cannot target it.
+    // Schleswig-Holstein is no GE home space and not in rebellion: no 13.1 liberation aim.
     expect(chooseWarAim(G, makeCtx([], seat("GE")), "liberation")).toBe(INVALID_MOVE);
     expect(G.war!.warAim).toBe("conquest");
     expect(G.war!.status).toBe("warAim");
-    // The declared conquest aim is legal and advances the war.
     expect(chooseWarAim(G, makeCtx([], seat("GE")), "conquest")).toBeUndefined();
     expect(G.war!.status).toBe("alliance");
   });
@@ -197,8 +179,7 @@ describe("13.4.2 unaided declaration opens a lone war", () => {
     const G = fresh();
     // Bavaria is a German-nationality key controlled by the Bavarian minor.
     expect(validateWarAim(G, "GE", "Bavaria", "unification", ["bavaria"]).ok).toBe(true);
-    // Denmark's key has no German nationality, so the aim is rejected even
-    // though the minor controls it.
+    // Denmark's key has no German nationality, so unification is rejected anyway.
     const wrong = validateWarAim(G, "GE", "Bavaria", "unification", ["denmark"]);
     expect(wrong.ok).toBe(false);
     expect(wrong.issues.map((issue) => issue.code)).toContain("unification-not-german");
@@ -216,9 +197,7 @@ describe("13.4.2 unaided declaration opens a lone war", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Maneuver and battle against the lone minor
-// ---------------------------------------------------------------------------
+// --- Maneuver and battle against the lone minor ----------------------------
 
 describe("15.4.2 maneuver and combat", () => {
   test("only the attacker takes impulses; the minor never moves or attacks", () => {
@@ -242,8 +221,7 @@ describe("15.4.2 maneuver and combat", () => {
     expect(G.war).toBeNull();
     expect(G.wars).toHaveLength(1);
     expect(G.wars[0].victor).toBeNull();
-    // 17.0: the attacker's free demobilization actions follow the settlement;
-    // the non-player has no free actions (it is not a player).
+    // 17.0: the attacker's free demobilization follows; the non-player has none.
     expect(G.pending?.kind).toBe("demobilizationFreeAction");
     let guard = 0;
     while (G.pending !== null && guard++ < 6) {
@@ -256,8 +234,7 @@ describe("15.4.2 maneuver and combat", () => {
   test("a player ally may join the attacker's side; the lone defender still never acts", () => {
     const G = fresh();
     declareLoneWarOnDenmark(G);
-    // 14.0: the attacker may call a player ally; the non-player has no seat to
-    // call anyone (13.4.2's aid search is the only way onto its side).
+    // 14.0: the attacker may call a player ally; the non-player has no seat (13.4.2's aid search is the only way onto its side).
     expect(callWarAlly(G, makeCtx([], seat("GE")), "UK")).toBeUndefined();
     expect(G.pending?.kind).toBe("warAllyConsent");
     expect(G.pending?.power).toBe("UK");
@@ -280,7 +257,6 @@ describe("15.4.2 maneuver and combat", () => {
     declareLoneWarOnDenmark(G);
     expect(startWarManeuver(G, makeCtx([], seat("GE")))).toBeUndefined();
 
-    // A German army in Hanover attacks Denmark's army in Schleswig-Holstein.
     placeUnit(G, "GE", "army", "hanover", 2);
     const ctx = makeCtx([6, 1]);
     expect(landBattle(G, ctx, "hanover", "schleswig-holstein")).toBeUndefined();
@@ -288,12 +264,10 @@ describe("15.4.2 maneuver and combat", () => {
     const battle = G.battle as BattleState | null;
     expect(battle).not.toBeNull();
     expect(battle!.attacker).toBe("GE");
-    // No player owns the defence: the engine's lone-minor fallback is used and
-    // the defender support window is never opened to the attacker.
+    // No player owns the defence: the lone-minor fallback is used.
     expect(battle!.notes).toContain("minorDefender");
     expect(battle!.defender).toBe("GE");
-    // Every window the battle opens belongs to the attacker: a lone non-player
-    // defender has no seat to answer a support/card/retreat decision.
+    // Every window belongs to the attacker: a lone non-player has no seat to answer.
     expect(G.pending?.kind).toBe("combatSupport");
     expect(G.pending?.power).toBe("GE");
     let guard = 0;
@@ -304,16 +278,13 @@ describe("15.4.2 maneuver and combat", () => {
       expect(resolvePending(G, ctx, choice)).toBeUndefined();
     }
     expect(guard).toBeLessThan(8);
-    // The victorious attacker advances into the space; the minor's unit either
-    // retreated (15.4.2 allows the normal retreat) or was eliminated.
+    // The victor advances; the minor retreated (15.4.2 allows it) or was eliminated.
     expect(G.spaces["schleswig-holstein"].occupiedBy).toBe("GE");
     expect(unitsIn(G, "schleswig-holstein").every((unit) => unit.owner === "GE")).toBe(true);
   });
 });
 
-// ---------------------------------------------------------------------------
-// Victory and settlement
-// ---------------------------------------------------------------------------
+// --- Victory and settlement ------------------------------------------------
 
 describe("15.4.2 / 16.0 victory and settlement", () => {
   test("classifyVictory: normal victory when the attacker holds every objective", () => {
@@ -330,8 +301,7 @@ describe("15.4.2 / 16.0 victory and settlement", () => {
 
   test("classifyVictory never awards a major victory against a non-player power (16.1.1)", () => {
     const G = fresh();
-    // Unified Italy: Rome is a capital, so the ordinary capital check would
-    // fire; 16.1.1 forbids it against a non-player power.
+    // Unified Italy: Rome is a capital, so the ordinary check would fire; 16.1.1 forbids it.
     G.persistent.italyUnified = true;
     G.flags.italyUnified = true;
     G.spaces.rome.control = "IT";
@@ -386,7 +356,6 @@ describe("15.4.2 / 16.0 victory and settlement", () => {
     clearHands(G);
     declareLoneWarOnDenmark(G);
     expect(startWarManeuver(G, makeCtx([], seat("GE")))).toBeUndefined();
-    // The attacker occupies the objective (as a won battle would leave it).
     G.spaces["schleswig-holstein"].occupiedBy = "GE";
     G.war!.budgets.GE = 2; // 15.0: pass only at budget ≤ 2
 

@@ -1,10 +1,7 @@
 /**
- * Rule 18.2.1 — "Apply the following modifiers to units in the main attack/
- * defense ... Manpower exhausted (GW only): -1".
- *
- * The printed land modifier list carries the same exhaustion penalty as the
- * 19.5 naval list, so an exhausted power suffers it in land battles too.  It is
- * GW-only, applied once per side, and supporting armies never incur it.
+ * 18.2.1 land modifier list carries "Manpower exhausted (GW only): -1", the same
+ * penalty as 19.5's naval list. It is GW-only, charged once per side, and
+ * supporting armies never incur it.
  */
 
 import type {Ctx} from "boardgame.io";

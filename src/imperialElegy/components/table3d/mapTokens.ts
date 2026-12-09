@@ -1,15 +1,10 @@
 /**
- * The markers the printed map board carries besides the units: the campaign
- * turn marker, the Great War turn marker, the World Tension marker, and one
- * alliance chit per power on the Alliance Track.
+ * Markers the printed map board carries besides units: campaign turn, Great War
+ * turn, World Tension, and one alliance chit per power on the Alliance Track.
  *
- * The positions are the printed boxes read off the published scan
- * (`maps/world.jpg`): each track is a row of 136 px boxes on a 180 px pitch,
- * and the Alliance Track's five boxes sit at 2227 + 366·box on y = 4656.  They
- * agree with the vector board (`PrintedBoard.tsx`) within a few board units.
- *
- * These are flat printed counters, so the scene lays them on the sheet like
- * the control plates — one textured quad per marker.
+ * Positions are the printed boxes read off `maps/world.jpg` (136 px boxes on a
+ * 180 px pitch; alliance boxes at 2227 + 366·box, y = 4656) and agree with the
+ * vector board in `PrintedBoard.tsx`.  The scene lays one textured quad each.
  */
 import type {AllianceBox, ImperialElegyState, Power} from "../../types";
 

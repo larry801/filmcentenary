@@ -4,9 +4,8 @@
  * "These bonus CP must be divided up amongst alliance members who are not
  * blockaded … If players cannot come to an agreement on how to allocate bonus
  * CP, all bonus CP are lost."  The live winter opens one private
- * `gwColonialBonusCp` decision per CP for the alliance's deterministic
- * controller; the explicit decline loses the whole pool.  Direct helper/bot
- * calls keep the round-robin deterministic fallback.
+ * `gwColonialBonusCp` decision per CP; the explicit decline loses the whole pool,
+ * and direct helper/bot calls keep the round-robin fallback.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -37,8 +36,8 @@ const seatCtx = (power: Power, dieValue = 3): Ctx => ({
 }) as unknown as Ctx;
 
 /**
- * TE = UK + FR, TA = GE.  The counted Africa and Asia spaces are all
- * British/French, so TE controls both submaps and earns the printed 3 CP.
+ * TE = UK + FR, TA = GE/AU; the counted Africa and Asia spaces are British/French,
+ * so TE controls both submaps and earns the printed 3 CP.
  */
 const baseGw = (): ImperialElegyState => {
   const G = setupImperialElegy(makeCtx());
@@ -115,7 +114,6 @@ describe("29.2.1 live bonus-CP allocation", () => {
     const secondEmpire = G.powers.FR.government === "secondEmpire" ? 1 : 0;
     expect(G.powers.UK.gwBudget).toBe(Math.max(2, G.powers.UK.industry) + 2);
     expect(G.powers.FR.gwBudget).toBe(Math.max(2, G.powers.FR.industry) + 1 + secondEmpire);
-    // The one-shot bonus bag is consumed by planning.
     expect(G.gw!.bonusCp).toEqual({});
     const logged = G.log.find((entry) => entry.key === "gwColonialBonusCp" && entry.args?.lost === false);
     expect(logged?.args?.recipients).toBe("UK,UK,FR");
@@ -170,10 +168,9 @@ describe("29.2.1 live bonus-CP allocation", () => {
 
   test("a single eligible ally receives the whole pool without a decision", () => {
     const G = baseGw();
-    // A dead UK no longer counts as a living alliance member; FR is then the
-    // only eligible ally, so there is nothing to negotiate and the 3 CP are
-    // awarded directly.  AU is dead too so the war stays 1v1 and 31.0's
-    // one-power defeat does not end it before the planning step.
+    // A dead UK is no longer a living alliance member, so FR is the only eligible
+    // ally and the 3 CP are awarded directly.  AU is dead too so the war stays 1v1
+    // and 31.0's one-power defeat does not end it before the planning step.
     G.powers.UK.eliminated = true;
     G.powers.UK.stability = 0;
     G.powers.AU.eliminated = true;

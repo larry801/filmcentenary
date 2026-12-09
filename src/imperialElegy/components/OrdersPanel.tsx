@@ -1,38 +1,20 @@
 /**
- * The Orders body's own navigation.
- *
- * The turn panel's Action tab used to be one long column holding six unrelated
- * things: the space's facts, its action list, the MPIT influence matrix, the
- * national characteristics, three naval flows and the required card choices.  A
- * typical space refused ten of its twelve rows, so the two legal buttons sat
- * below a wall of disabled ones, and MPIT (a once-per-impulse lever) competed
- * for the same first screen.
- *
- * They are five pages now, behind one sticky segmented control:
+ * The Orders body's own navigation: five pages behind one sticky segmented control,
+ * replacing the single Action column where two legal buttons sat below a wall of
+ * disabled rows and MPIT competed for the same first screen.
  *
  *   actions    the space's name, its legal actions, the folded refused rows
  *   space      what the space *is*, and its unit selection
- *   influence  the MPIT matrix and the national characteristics (only before
- *              the Great War: 8.0 is a peacetime action and the outbreak
- *              resolves the track into the GW rosters)
+ *   influence  MPIT matrix and national characteristics, only before the Great War
+ *              (8.0/12.1 are peacetime actions; the outbreak resolves the track
+ *              into the GW rosters via `formAlliances`)
  *   deals      the 11.0/11.1 negotiation table (only during the diplomacy phase)
  *   naval      amphibious / transport / interception (only while offered)
  *
- * Every page stays mounted and inactive pages are `hidden`, the same contract
- * the turn panel's tab strip already had: an armed `ConfirmButton`, a half-filled
- * naval form and the bots' effects must not reset when the reader switches.
- *
- * The naval page is conditional.  It appears with the first offered naval flow,
- * jumps to the front when an interception window opens (the window is short and
- * belongs to the defender), and falls back to the actions page when the window
- * closes under the reader.
- *
- * The deals page is conditional for the same reason (rules 11.0/11.1): the
- * negotiation table only exists during the diplomacy phase, and an offer
- * addressed to the reader pulls it to the front so a deal cannot sit unread.
- * The influence page is conditional too: once the Great War runs the Alliance
- * Track is already resolved and 27.5 has no MPIT placement, so the page would
- * hold one frozen matrix.
+ * Every page stays mounted and inactive pages are `hidden`, so an armed
+ * `ConfirmButton`, a half-filled naval form and the bots' effects survive a switch.
+ * The naval page jumps to the front when an interception window opens, falls back to
+ * actions when it closes, and the deals page jumps to an offer addressed to it.
  */
 import React from "react";
 import {bi} from "./boardHelpers";
@@ -57,8 +39,8 @@ export interface OrdersPanelProps {
   dealsVisible?: boolean;
   /**
    * 8.0: the MPIT matrix is a 12.1 peacetime action, so the page exists only
-   * before the Great War — 15.2 and 27.5 replace the action list and the track
-   * is frozen from the outbreak (`formAlliances` writes the GW rosters).
+   * before the Great War; 15.2/27.5 replace the action list and the track is
+   * frozen from the outbreak (`formAlliances` writes the GW rosters).
    */
   influenceVisible?: boolean;
   /** A deal addressed to the reader just arrived: pull its page to the front. */
@@ -71,11 +53,9 @@ export interface OrdersPanelProps {
 }
 
 /**
- * The page keys, in reading order, restricted to the pages that exist.
- *
- * Exported for the tests and the model: the fallback when a page disappears is
- * "first key", which is what both the turn panel and the phone dock do with
- * their own tab strips.
+ * The page keys in reading order, restricted to the pages that exist.  Exported
+ * for the tests and the model: when a page disappears the fallback is "first
+ * key", as in the turn panel and the phone dock.
  */
 export const ordersTabKeys = (
   navalVisible: boolean,

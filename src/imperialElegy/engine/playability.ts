@@ -1,17 +1,9 @@
 /**
- * Printed "Playable if / after / by" gates for action and home events.
- *
- * The card faces carry hard prerequisites that the engine must enforce before
- * an event can be started: A31 needs a player marker in Afghanistan, A71 needs
- * a minor-controlled Egypt, A108 needs Dreadnought to have been played, and so
- * on.  This module is the single pure predicate for those conditions; it does
- * not replace the response/combat windows, which keep their own gates in
- * `moves.ts#responseCardEligibility` and the combat-card helper.
- *
- * The "Playable by …" power lists and the "Playable after …" turn gates live
- * here too, so a board button and the move layer always agree.  `A54` is a
- * response card, so its printed turn gate is exported as
- * {@link youngTurksBlocksFailedReforms} and called from the response window.
+ * Printed "Playable if / after / by" gates for action and home events (A31 needs an
+ * Afghanistan marker, A71 a minor Egypt, A108 Dreadnought…) and the power/turn
+ * lists, so board and move layer agree. Response/combat windows keep their own
+ * gates in `moves.ts#responseCardEligibility`; A54's gate is
+ * {@link youngTurksBlocksFailedReforms}.
  */
 import {CardId, ImperialElegyState, Power} from "../types";
 import {CARD_BY_ID} from "./deck";
@@ -37,10 +29,7 @@ export type PlayBlockReason =
   | "dreadnought"
   /** A96 Empire of the Sun: Meiji Restoration must have been played. */
   | "meiji"
-  /**
-   * A96 Empire of the Sun (errata): "Playable after Meiji Restoration and if
-   * Japan is not controlled by another player."
-   */
+  /** A96 Empire of the Sun (errata): playable only while no other player controls Japan. */
   | "japan-controlled"
   /** A103 Bosnian Crisis: the Ottomans must not control the Balkans flashpoint. */
   | "balkans-ottoman"
@@ -98,11 +87,7 @@ interface PowerListGate {
   germanyAfterUnification?: boolean;
 }
 
-/**
- * Printed power restrictions, transcribed from `constant/cards.data.ts`.
- * A card absent from the table has no "Playable by / Cannot be played by"
- * clause and stays open to every power.
- */
+/** Printed power restrictions from `constant/cards.data.ts`; absent means open to all. */
 const POWER_LIST_GATES: Partial<Record<CardId, PowerListGate>> = {
   // A34 Decline of the Qing — UK, France, Russia or Germany (after unification).
   "IE-A034": {allowed: ["UK", "FR", "RU", "GE"], germanyAfterUnification: true},
@@ -114,9 +99,8 @@ const POWER_LIST_GATES: Partial<Record<CardId, PowerListGate>> = {
   "IE-A075": {denied: ["OT"]},
   // A78 Crack Colonial Troops — UK, France, Russia or Germany.
   "IE-A078": {allowed: ["UK", "FR", "RU", "GE"]},
-  // A41 Prussian Military Tradition — "Playable at the start of the German
-  // player's impulse"; the card's other mode is a standard event during that
-  // same impulse.
+  // A41 Prussian Military Tradition — Germany; "playable at the start of the
+  // German player's impulse", a standard event during that same impulse.
   "IE-A041": {allowed: ["GE"]},
   // A79 Loose Grip — UK, France or Germany (after unification).
   "IE-A079": {allowed: ["UK", "FR", "GE"], germanyAfterUnification: true},
@@ -139,9 +123,8 @@ const powerListBlock = (G: ImperialElegyState, power: Power, cardId: CardId): Pl
 };
 
 /**
- * A70 Papal Influence is printed "Playable by France and Austria; event cannot
- * be played after Italy unifies."  The unification check comes first so the
- * more specific printed reason wins.
+ * A70 Papal Influence: "Playable by France and Austria; cannot be played after
+ * Italy unifies." The unification check comes first for the specific reason.
  */
 const papalInfluenceBlock = (G: ImperialElegyState, power: Power): PlayBlockReason | null => {
   if (G.persistent.italyUnified === true) return "italy-unified";
@@ -150,11 +133,8 @@ const papalInfluenceBlock = (G: ImperialElegyState, power: Power): PlayBlockReas
 };
 
 /**
- * GW-10 Exhaustion is printed "Neither event triggers on GW turn 0."  The card
- * is a mandatory GW event, so it stays playable (27.3 requires it to be played
- * at some point in the turn and grants its bonus CP); only the trigger is
- * gated.  The live effect consults this predicate and the board shows the
- * printed reason on the card.
+ * GW-10 Exhaustion: "Neither event triggers on GW turn 0." It stays playable (27.3
+ * requires it and grants its CP); only the trigger is gated.
  */
 export const gwExhaustionTurnZero = (G: ImperialElegyState): boolean => (G.gw?.turn ?? 0) === 0;
 
@@ -165,11 +145,8 @@ export const gwEventHint = (G: ImperialElegyState, cardId: CardId): GwEventHint 
   cardId === "IE-GW-10" && gwExhaustionTurnZero(G) ? "gw-turn-0" : null;
 
 /**
- * Whether a played card leaves the game instead of the discard pile.
- *
- * `CardDef.remove` is unconditional; `CardDef.removeFromTurn` is the printed
- * "remove from the game if played during or after turn N" (A069 Concert of
- * Europe), which depends on the campaign turn at the moment of the play.
+ * Whether a played card leaves the game: `CardDef.remove` is unconditional,
+ * `removeFromTurn` is A069's printed turn N and depends on the play's turn.
  */
 export const removesAfterPlay = (G: ImperialElegyState, cardId: CardId): boolean => {
   const card = CARD_BY_ID[cardId];
@@ -178,34 +155,20 @@ export const removesAfterPlay = (G: ImperialElegyState, cardId: CardId): boolean
   return card.removeFromTurn !== undefined && G.turn >= card.removeFromTurn;
 };
 
-/**
- * A54 Failed Reforms is printed "Cannot be played after The Young Turks".
- * A106 is a mandatory card, so once it resolves there is no way back into the
- * earlier window.
- */
+/** A54 Failed Reforms: "Cannot be played after The Young Turks"; mandatory A106 leaves no way back. */
 export const youngTurksBlocksFailedReforms = (G: ImperialElegyState, cardId: CardId): boolean =>
   cardId === "IE-A054" && G.persistent.youngTurks === true;
 
 /**
- * A70 Papal Influence is also printed "Remove from the game if played for CP
- * and Italy is unified."  The CP path is not an event, so the removal is a
- * separate predicate from {@link eventPlayability}.
+ * A70's CP half: "Remove from the game if played for CP and Italy is unified",
+ * separate from {@link eventPlayability} since the CP path is not an event.
  */
 export const removeAfterCpPlay = (G: ImperialElegyState, cardId: CardId): boolean =>
   cardId === "IE-A070" && G.persistent.italyUnified === true;
 
 /**
- * Response/combat cards printed with a second, *normal-event* half:
- *
- * - A41 Prussian Military Tradition — "This can also be played as a standard
- *   event during your impulse."
- * - A65 Indian Ocean Arms Trade — "OR play as a normal event to flip a rebel
- *   army from reduced to full strength. Draw an additional card."
- * - A67 International Conference — "Playable as a normal event (not as a
- *   response) to decrease the WTT by 1."
- *
- * Every other response/combat card is window-only (`battle-window`).  The set
- * is shared with the hand tray and the bot so the three cannot disagree again.
+ * Response/combat cards with a second, normal-event half — A41, A65 (flip a
+ * reduced rebel, draw a card) and A67 (WTT −1). All others are `battle-window`.
  */
 export const RESPONSE_CARDS_WITH_NORMAL_EVENT: ReadonlySet<CardId> = new Set([
   "IE-A041",
@@ -214,10 +177,8 @@ export const RESPONSE_CARDS_WITH_NORMAL_EVENT: ReadonlySet<CardId> = new Set([
 ]);
 
 /**
- * The printed event prerequisites, keyed by card id.  Every card that can be
- * started through `playCard(..., "event")` is covered; cards without a hard
- * condition (only a "Playable by" power list) are checked through
- * {@link POWER_LIST_GATES} and always pass when their list includes the power.
+ * The printed event prerequisites by card id, covering every `playCard(...,
+ * "event")`; power-list-only cards pass through {@link POWER_LIST_GATES}.
  */
 export const eventPlayability = (
   G: ImperialElegyState,
@@ -226,15 +187,14 @@ export const eventPlayability = (
 ): EventPlayability => {
   const card = CARD_BY_ID[cardId];
   if (card === undefined) return deny("unknown-card");
-  // The printed "normal event" exceptions keep their event mode; every other
-  // response/combat card is battle-window only.
+  // Printed "normal event" exceptions keep their event mode; other response or
+  // combat cards are battle-window only.
   if ((card.type === "response" || card.type === "combat") && !RESPONSE_CARDS_WITH_NORMAL_EVENT.has(cardId)) {
     return deny("battle-window");
   }
 
-  // Specific printed conditions (and their more precise reason codes) come
-  // before the power lists: a GE player attempting A70 after unification sees
-  // "Italy is already unified", not the generic power-list reason.
+  // Specific printed conditions come before the power lists, so a GE player
+  // attempting A70 after unification sees "italy-unified", not "power-list".
   if (cardId === "IE-A070") {
     const reason = papalInfluenceBlock(G, power);
     return reason === null ? OK : deny(reason);
@@ -264,8 +224,8 @@ export const eventPlayability = (
       return africanPlayerMarkerSpaces(G).length > 0 ? OK : deny("mahdist-target");
     case "IE-A096": {
       if (!(G.persistent.meiji === true || G.flags.meiji === true)) return deny("meiji");
-      // Errata: the card is playable only while no *other* player controls
-      // Japan.  Japan's own control marker and an uncontrolled Japan both pass.
+      // Errata: playable only while no *other* player controls Japan; Japan's
+      // own marker and an uncontrolled Japan both pass.
       const control = G.spaces.japan?.control ?? null;
       return isPower(control) && control !== power ? deny("japan-controlled") : OK;
     }
@@ -276,19 +236,13 @@ export const eventPlayability = (
     case "IE-A103":
       return flashpointController(G, "balkans").includes("OT") ? deny("balkans-ottoman") : OK;
     case "IE-A067":
-      // Printed "Play when the WTT reaches 5": the whole card — the +2 DRM and
-      // the normal-event WTT decrease alike — is opened by that same trigger.
-      // The response use is offered inside the open crisis decision
-      // (`playResponseCard`); this is the standard-event use, so it also waits
-      // for any pending decision instead of stocking the DRM outside the roll.
+      // Printed "Play when the WTT reaches 5" opens the whole card (+2 DRM and the
+      // WTT decrease); the standard-event use waits for any pending decision.
       if (G.wtt < 5) return deny("wtt-max");
       return G.pending === null ? OK : deny("pending");
     case "IE-A065":
-      // Printed normal-event half: "play as a normal event to flip a rebel army
-      // from reduced to full strength. Draw an additional card."  The marker
-      // half is the pre-roll response offered by `pacify(..., "marker")`, so it
-      // is not part of this gate.  Without a reduced rebel the event has no
-      // legal target and would only burn the card.
+      // Printed normal-event half: flip a reduced rebel to full and draw a card;
+      // the marker half is `pacify(..., "marker")`, not this gate.
       return reducedRebelSpaces(G).length > 0 ? OK : deny("no-reduced-rebel");
     case "IE-A108":
       return G.persistent.dreadnoughts === true ? OK : deny("dreadnought");
@@ -323,61 +277,48 @@ const recentTurn = (G: ImperialElegyState, value: unknown): boolean =>
   Number(value ?? -1) >= G.turn - 1;
 
 /**
- * The live half of a printed response trigger.
- *
- * 9.1.3: "Response card events all have specific conditions which must be met
- * in order to be played."  The impulse window alone is not that condition, so
- * this predicate answers the card's own clause.  `null` means the printed
- * trigger is met (or the card has no live trigger).
+ * The live half of a printed response trigger: 9.1.3's "specific conditions… to
+ * be played" — the impulse window alone is not one. `null` means satisfied.
  */
 export const responseTriggerBlock = (
   G: ImperialElegyState,
   power: Power,
   cardId: CardId,
 ): ResponseTriggerBlock | null => {
-  // The acting seat is part of the printed power lists, not of these triggers;
+  // The acting seat is part of the printed power lists, not these triggers;
   // A44/A89/A109 are played by any holder whose condition is met.
   void power;
   switch (cardId) {
     case "IE-A067": {
-      // Printed "Play when the WTT reaches 5": the crisis the card answers is
-      // the one the climb to 5 incites.  A crisis a card's own `crisis` effect
-      // opened at a lower tension has no such roll, and outside the open crisis
-      // decision the +2 DRM has no roll to amend at all.
+      // Printed "Play when the WTT reaches 5": that climb opens the crisis; a
+      // lower-tension crisis has no roll for the +2 DRM to amend.
       if (G.wtt < 5 || G.pending?.kind !== "crisis") return "crisis-window";
       const inciting = String(G.flags.crisisIncitingCard ?? G.pending.context?.inciting ?? "");
       // "exception: cannot be played in response to Impulsive Ruler."
       return inciting === "IE-A105" ? "impulsive-ruler" : null;
     }
     case "IE-A065":
-      // "Play prior to a pacification roll."  That roll is a move, and the
-      // pacifying player is offered this card as one of its pre-roll options
-      // (`moves.ts#pacify`), so the *response* button is never a generic
-      // impulse response.  The card's other printed half — "play as a normal
-      // event to flip a rebel army" — is the ordinary event play handled by
-      // `eventPlayability`, not this trigger.
+      // "Play prior to a pacification roll": that roll is a move and the card is
+      // a pre-roll option (`moves.ts#pacify`), never a generic impulse response.
       return "pacification-window";
     case "IE-A044": {
-      // "Play during the Victory Step of a war in which France lost or if
-      // French stability decreases."  The engine's response window is the
-      // start of an impulse, which can fall on the next turn after a victory
-      // step, so the present-tense trigger also covers the previous turn.
+      // "Play during the Victory Step… or if French stability decreases." The
+      // window opens at an impulse start, so a past turn still counts.
       const lost = recentTurn(G, G.flags.frLostWarTurn);
       const decreased = recentTurn(G, G.powers.FR?.flags.stabilityDecreasedTurn);
       return lost || decreased ? null : "france-trigger";
     }
     case "IE-A089":
-      // "Play if Russian stability has been decreased."  Past tense: the loss
+      // "Play if Russian stability has been decreased." Past tense, so the loss
       // stays a legal trigger for the rest of the game.
       return G.powers.RU?.flags.stabilityDecreased === true ? null : "russia-trigger";
     case "IE-A109":
-      // "Play if Russian stability decreases."  Present tense, but the impulse
+      // "Play if Russian stability decreases." Present tense, but the impulse
       // window can open just after the turn boundary.
       return recentTurn(G, G.powers.RU?.flags.stabilityDecreasedTurn) ? null : "russia-trigger";
     case "IE-A105":
-      // "MUST be played as a response card if the WTT increases."  Past tense
-      // on the impulse boundary, like A044/A109: an increase late in the turn
-      // stays a live trigger at the holder's next impulse start.
+      // "MUST be played as a response card if the WTT increases." Past tense on
+      // the impulse boundary, like A44/A109.
       return recentTurn(G, G.flags.wttIncreasedTurn) ? null : "wtt-trigger";
     default:
       return null;
@@ -390,10 +331,7 @@ export const canPlayEvent = (G: ImperialElegyState, power: Power, cardId: CardId
 
 /**
  * CP play (12.0): "All cards except Mandatory Event cards can be played for CP".
- * A mandatory event still reaches this move — it simply resolves its printed
- * event first — but a mandatory *response* card (A105 Impulsive Ruler) has its
- * own printed CP clause, and that clause is the only CP gate the printed faces
- * ever add.
+ * A mandatory event resolves first; only A105's clause adds a real CP gate.
  */
 export const cpPlayability = (
   G: ImperialElegyState,
@@ -402,11 +340,10 @@ export const cpPlayability = (
 ): EventPlayability => {
   const card = CARD_BY_ID[cardId];
   if (card === undefined) return deny("unknown-card");
-  // A105 is printed "May be played for CP if you have 3 or fewer cards in your
-  // hand (including this)."  Every other card has no CP-mode clause.
+  // A105 is printed "May be played for CP if you have 3 or fewer cards in hand
+  // (including this)"; no other card has a CP-mode clause.
   if (card.type === "mandatoryResponse" && cardId === "IE-A105") {
-    // "MUST be played as a response card if the WTT increases": while the
-    // printed trigger stands the CP mode is closed.
+    // "MUST be played as a response card if the WTT increases": then CP is shut.
     if (recentTurn(G, G.flags.wttIncreasedTurn)) return deny("impulsive-ruler-response");
     const hand = G.powers[power]?.hand.length ?? 0;
     return hand <= 3 ? OK : deny("impulsive-ruler-hand");

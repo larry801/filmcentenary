@@ -1,23 +1,16 @@
 /**
  * A two-step, arm-then-confirm button.
  *
- * There is no engine undo in an online Imperial Elegy match (hands are hidden,
- * dice are rolled and the client runs with `disableUndo`); the local shells'
- * one-step undo (`engine/undo.ts`) only reaches a seat's own last action, so an
- * irreversible control must still not fire on a single stray click.  The first
- * click arms the button and swaps its
- * label; the second click within the arm window fires it.  Arming ends on blur,
- * on Escape, or after `ARM_MS` with nothing happening — the button never stays
- * loaded in secret.
+ * An online match has no engine undo (hidden hands, rolled dice, `disableUndo`)
+ * and the local shells' undo (`engine/undo.ts`) reaches only a seat's own last
+ * action, so an irreversible control must not fire on one stray click.  The
+ * first click arms and swaps the label; the second within the arm window fires
+ * it.  Arming ends on blur, on Escape, or after `ARM_MS`.
  *
- * Firing after a pointer click releases focus, matching an ordinary button, but
- * a keyboard activation (Enter/Space) keeps focus: blurring here would drop the
- * keyboard user onto `<body>`, which inside a dialog ejects them from it.
- *
- * It is deliberately **not** a modal: it stays inline in whatever bar renders
- *it, so the static-markup suites and assistive technology keep reading the
- * same element.  When `confirm` is false (the preference is off, or the action
- * is harmless) it behaves as a plain button.
+ * A pointer click releases focus, but a keyboard activation keeps it: blurring
+ * would dump the user on `<body>`, ejecting them from an open dialog.  It is
+ * deliberately **not** a modal, so it stays inline and assistive technology
+ * reads the same element.  With `confirm` false it is a plain button.
  */
 import React from "react";
 
@@ -39,10 +32,9 @@ export interface ConfirmButtonProps extends Omit<React.ButtonHTMLAttributes<HTML
 const TEXT_NODE = (node: React.ReactNode): React.ReactNode => (typeof node === "string" ? node : null);
 
 /**
- * Release focus after a mouse/touch activation only.  `detail` is 0 for a
- * keyboard-generated click (Enter/Space), so a keyboard user keeps focus on
- * the control — or, if it unmounts, on whatever the app moves it to — instead
- * of being dumped on `<body>`.
+ * Release focus after a mouse/touch activation only: `detail` is 0 for a
+ * keyboard-generated click, so a keyboard user keeps focus on the control
+ * instead of being dumped on `<body>`.
  */
 const releasePointerFocus = (event: React.MouseEvent<HTMLButtonElement>): void => {
   if (event.detail > 0) event.currentTarget.blur();

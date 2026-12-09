@@ -1,17 +1,11 @@
 /**
- * The Orders list's reading order.
- *
- * `spaceActions` decides *what* the panel offers; this suite pins the two
- * layout rules the panel then applies, because both are invisible to the model
- * tests and both exist for one reason — a typical space refuses ten of its
- * twelve rows, so the two legal ones must not be below the fold:
- *
- * 1. an "available now" strip repeats the legal rows above the grouped list;
- * 2. inside each group, legal rows sort before refused ones.
- *
- * The grouped list itself is unchanged: every row the rules offer is still
- * rendered with its reason (`UI_CHECKLIST.md` §4), and the strip is a shortcut,
- * not a replacement.
+ * The Orders list's reading order: the two layout rules `spaceActions` leaves to
+ * the panel, both invisible to the model tests. (1) An "available now" strip
+ * repeats the legal rows above the grouped list; (2) inside each group, legal
+ * rows sort before refused ones. A typical space refuses ten of its twelve rows,
+ * so the two legal ones must not sit below the fold. The grouped list itself is
+ * unchanged: every offered row still renders with its reason (`UI_CHECKLIST.md`
+ * §4), and the strip is a shortcut, not a replacement.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -131,8 +125,8 @@ describe("the available-now strip", () => {
   test("the grouped list still renders every row, legal or not", () => {
     const G = freshGame(6);
     const html = render(G);
-    // UI_CHECKLIST §4: a disabled row stays visible with its reason, so the
-    // strip must not have replaced the list.
+    // UI_CHECKLIST §4: a disabled row stays visible with its reason, so the strip
+    // must not have replaced the list.
     expect(groupedRowIds(html).length).toBeGreaterThan(stripButtonCount(html));
     expect(html).toContain("ie-action-reason");
   });

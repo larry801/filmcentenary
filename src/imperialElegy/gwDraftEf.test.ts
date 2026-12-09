@@ -1,15 +1,11 @@
 /**
- * 27.5.2 EF substitution in a Great War draft.
+ * 27.5.2 EF substitution in a Great War draft: instead of two reduced armies, a
+ * player may substitute 1 EF for an army, placed in a controlled home key or a
+ * controlled colonial home key with a LoC (neither may hold a trench marker).
+ * Elite Colonial EFs may be rebuilt the same way.
  *
- * "When a player takes a draft action, instead of placing two reduced armies
- * they can substitute 1 EF for an army.  That EF may be placed in a controlled
- * home key or in a controlled colonial home key with a LoC (in both cases the
- * spaces cannot contain a trench marker).  Players can also rebuild Elite
- * Colonial EFs in this manner."
- *
- * The first drafted army is placed by `gwDraft`; the second placement is the
- * `gwDraft` pending whose options are army spaces plus `ef:<space>` /
- * `eliteEf:<space>` substitutions.
+ * `gwDraft` places the first army; the second is the `gwDraft` pending whose
+ * options are army spaces plus `ef:<space>` / `eliteEf:<space>`.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, Power} from "./types";

@@ -1,11 +1,8 @@
 /**
- * Imperial Elegy — decade labels.
- *
- * Pins the widened `Decade` union and the playbook's one-decade-per-turn
- * mapping (turns 1-7 = 1850s … 1910s).  The 1860s and 1910s are label-only
- * bands: no action card is printed there, so turns 2 and 7 add zero cards and
- * no card changed bands when the labels were widened.  The display labels in
- * `components/logText.ts` are checked in both locales.
+ * Imperial Elegy — decade labels: the widened `Decade` union and the playbook's
+ * one-decade-per-turn mapping (turns 1-7 = 1850s … 1910s). 1860s and 1910s are
+ * label-only bands, so turns 2 and 7 add zero cards and widening moved no card;
+ * the display labels in `components/logText.ts` are checked in both locales.
  */
 
 import fs from "fs";
@@ -26,7 +23,6 @@ const ctx: any = {
 
 const CAMPAIGN_TURNS = [1, 2, 3, 4, 5, 6, 7];
 
-/** The full union, in campaign order.  A type-level check follows below. */
 const DECADE_UNION: Decade[] = [
   "1850s",
   "1860s",
@@ -37,8 +33,7 @@ const DECADE_UNION: Decade[] = [
   "1910s",
 ];
 
-/** Campaign labels as printed in the playbook scenario headers. */
-const PLAYBOOK_TURN_DECADES: Decade[] = [
+/** Campaign labels as printed in the playbook scenario headers. */const PLAYBOOK_TURN_DECADES: Decade[] = [
   "1850s",
   "1860s",
   "1870s",
@@ -62,9 +57,7 @@ const COLLAPSED_TURN_DECADES: Decade[] = [
   "1900s",
 ];
 
-// ---------------------------------------------------------------------------
 // Compile-time: `Decade` is exactly the seven campaign labels.
-// ---------------------------------------------------------------------------
 type Assert<T extends true> = T;
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type DecadeUnionIsExact = Assert<
@@ -86,9 +79,7 @@ const cardsReachedBy = (labels: readonly Decade[]): string[] => [
   ...new Set(labels.flatMap((decade) => cardsForDecade(decade))),
 ].sort();
 
-// ---------------------------------------------------------------------------
 // 1. The union
-// ---------------------------------------------------------------------------
 
 test("Decade union enumerates the seven campaign labels, including 1860s/1910s", () => {
   expect(DECADE_UNION).toHaveLength(7);
@@ -103,9 +94,7 @@ test("Decade union enumerates the seven campaign labels, including 1860s/1910s",
   expect(decadeUnionIsExact).toBe(true);
 });
 
-// ---------------------------------------------------------------------------
 // 2. Per-turn labels
-// ---------------------------------------------------------------------------
 
 test("campaign turns 1-7 map one-for-one to 1850s … 1910s", () => {
   expect(CAMPAIGN_TURNS.map(decadeForTurn)).toEqual(PLAYBOOK_TURN_DECADES);
@@ -113,8 +102,6 @@ test("campaign turns 1-7 map one-for-one to 1850s … 1910s", () => {
 
   // Each turn has its own label; no two turns share a decade.
   expect(new Set(CAMPAIGN_TURNS.map(decadeForTurn)).size).toBe(7);
-
-  // Out-of-range turns clamp to the first/last label.
   expect(decadeForTurn(0)).toBe("1850s");
   expect(decadeForTurn(-1)).toBe("1850s");
   expect(decadeForTurn(8)).toBe("1910s");
@@ -123,9 +110,7 @@ test("campaign turns 1-7 map one-for-one to 1850s … 1910s", () => {
   expect(decadeForTurn(7.9)).toBe("1910s");
 });
 
-// ---------------------------------------------------------------------------
 // 3. The new bands are label-only: they select zero cards
-// ---------------------------------------------------------------------------
 
 test("1860s and 1910s are label-only bands with no printed cards", () => {
   expect(cardsForDecade("1860s")).toEqual([]);
@@ -155,9 +140,7 @@ test("prep reports the new labels while turns 2 and 7 enter zero cards", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
 // 4. Widening the labels moved no cards
-// ---------------------------------------------------------------------------
 
 test("per-turn entering counts are unchanged: 58/0/11/10/8/13/0", () => {
   const additions = additionsByTurn(DECADE_UNION);
@@ -180,8 +163,6 @@ test("no card changed band and both mappings reach the same 100 cards", () => {
     "1900s": 13,
   });
 
-  // The old collapsed labels and the widened labels select the same card set,
-  // and it is exactly the printed action deck.
   expect(cardsReachedBy(DECADE_UNION)).toEqual(cardsReachedBy(COLLAPSED_TURN_DECADES));
   expect(cardsReachedBy(DECADE_UNION)).toHaveLength(100);
   expect(cardsReachedBy(DECADE_UNION)).toEqual(ACTION_CARDS.map((card) => card.id).sort());
@@ -195,9 +176,7 @@ test("no card changed band and both mappings reach the same 100 cards", () => {
   expect(Object.keys(deckEntry).sort()).toEqual(["1870s", "1880s", "1890s", "1900s", "greatwar"]);
 });
 
-// ---------------------------------------------------------------------------
 // 5. Display labels (EN / ZH) for every decade, including the new bands
-// ---------------------------------------------------------------------------
 
 const DISPLAY_LABELS: Array<[Decade, string, string]> = [
   ["1850s", "1850s", "1850 年代"],

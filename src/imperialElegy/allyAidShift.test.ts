@@ -1,14 +1,8 @@
 /**
- * Rule 14.2 — the ally-aiding Alliance Track shift.
- *
- * "The defender shifts their alliance chit away from the attacker on the
- * alliance track [8.2].  This includes a player ally that just agreed to aid a
- * minor power."
- *
- * `allyAidShift` owns the direction (the two chits, exactly like an 8.2
- * declaration shift) and the rule 8.4 cap.  It is live through `declareWar` on
- * an allied non-player power (the ally is the defending primary) and through
- * `joinWarAsAlly` when a further player joins the defending side of such a war.
+ * Rule 14.2 — the ally-aiding Alliance Track shift: the defender shifts away
+ * from the attacker (8.2), including a player ally that just agreed to aid a
+ * minor power. `allyAidShift` owns the direction and the 8.4 cap, live through
+ * `declareWar` on an allied non-player power and through `joinWarAsAlly`.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -51,10 +45,9 @@ const lastLog = (G: ImperialElegyState, key: string) =>
   [...G.log].reverse().find((entry) => entry.key === key);
 
 /**
- * GE declares a live war on Belgium (allied to FR) and FR joins (13.4.1).
- *
- * Both chits start neutral, so 8.2 leaves the direction to FR; the helper
- * answers it with the Triple Entente unless `settle` says otherwise.
+ * GE declares on Belgium (allied to FR) and FR joins (13.4.1). Both chits start
+ * neutral, so 8.2 leaves the direction to FR: Triple Entente unless `settle`
+ * says otherwise.
  */
 const declareOnBelgium = (G: ImperialElegyState, settle: "te" | "ta" | null = "te"): void => {
   G.spaces.belgium.ally = "FR";
@@ -104,14 +97,12 @@ describe("the 14.2 shift on the live minor-war path", () => {
     const G = fresh();
     declareOnBelgium(G, null);
     expect(G.war?.defender).toBe("FR");
-    // The chit has not moved yet: 8.2 asks the defending power, and FR is the
-    // player ally that just agreed to aid Belgium.
+    // 8.2 asks the defending power, and FR is the ally that just agreed to aid Belgium.
     expect(G.powers.FR.alliance).toBe("neutral");
     expect(G.war?.defenderShift).toMatchObject({from: "neutral", to: null, steps: 0, choice: true});
     expect(lastLog(G, "allianceShiftChoice")?.power).toBe("FR");
     expect(lastLog(G, "allianceShifted")).toBeUndefined();
 
-    // The defender may not pick the attacker's box, but the two free boxes work.
     expect(chooseAllianceShift(G, makeCtx([], seat("GE")), "te")).toBe(INVALID_MOVE);
     expect(chooseAllianceShift(G, makeCtx([], seat("FR")), "te")).toBeUndefined();
     expect(G.powers.FR.alliance).toBe("teAligned");
@@ -133,7 +124,6 @@ describe("the 14.2 shift on the live minor-war path", () => {
   test("a further defender joining an allied-minor war also shifts", () => {
     const G = fresh();
     declareOnBelgium(G);
-    // FR is now TE-aligned; RU joins the same alliance on the defending side.
     G.powers.RU.alliance = "teAligned";
     G.powers.RU.hand = ["IE-A018"];
     expect(joinWarAsAlly(G, G.war, "FR", "RU", {cardId: "IE-A018"}).applied).toBe(true);
@@ -148,14 +138,12 @@ describe("the 14.2 shift on the live minor-war path", () => {
     const G = fresh();
     beginAction(G);
     expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine", "algeria"], 2)).toBeUndefined();
-    // Both chits were neutral at the declaration, so put FR and RU in the same
-    // alliance before the ordinary 14.0 call.
+    // Both chits were neutral at the declaration; align FR and RU before the 14.0 call.
     G.powers.FR.alliance = "teAligned";
     G.powers.RU.alliance = "teAligned";
     G.powers.RU.hand = ["IE-A018"];
     expect(joinWarAsAlly(G, G.war, "FR", "RU", {cardId: "IE-A018"}).applied).toBe(true);
-    // The 14.2 aid shift would have moved RU to teCommitted; an ordinary 14.0
-    // call carries no shift.
+    // The 14.2 aid shift would move RU to teCommitted; a 14.0 call carries no shift.
     expect(G.powers.RU.alliance).toBe("teAligned");
     expect(G.log.filter((entry) => entry.key === "allianceShifted")).toHaveLength(0);
   });

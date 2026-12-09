@@ -1,11 +1,9 @@
 /**
- * The dock's one-step undo control.
- *
- * The local shells publish `plugins.ieUndo.data.available`; the board reads
- * only that flag, so a board without the plugin (the online definition, every
- * static suite) renders no extra markup.  This suite renders the real hook and
- * layout with React stubbed, the way `boardActions.test.tsx` does, so the
- * button's handler can be clicked against a mocked move bag.
+ * The dock's one-step undo control: shells publish
+ * `plugins.ieUndo.data.available` and the board reads only that flag, so a board
+ * without the plugin (the online definition, every static suite) renders no
+ * extra markup.  React is stubbed as in `boardActions.test.tsx` so the handler
+ * can be clicked against a mocked move bag.
  */
 jest.mock("react", () => {
   const actual = jest.requireActual("react");
@@ -164,8 +162,7 @@ describe("the dock's undo button", () => {
     const moves = moveBag("undoLast", "resolvePending");
     const tree = renderTree({G, plugins: available, moves});
 
-    // The dock keeps its button: undoing is the likely exit from the misclick
-    // that opened the decision.
+    // The dock keeps its button: undoing is the likely exit from the misclick.
     const dockButton = byTestId(tree, "ie-undo");
     expect(dockButton).toBeDefined();
 

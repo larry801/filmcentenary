@@ -1,14 +1,10 @@
 /**
  * ConfirmButton — the static (server-rendered) contract.
  *
- * The button is a two-step control: the first click arms it, the second fires.
- * Jest here runs in the `node` environment (no jsdom, no testing-library), so
- * the click path itself cannot be exercised.  What is worth locking is the
- * markup a real browser — and Playwright — receives before any interaction:
- * it stays a single inline `<button>` (never a modal), it is never armed on
- * first paint, it forwards the caller's attributes, and the armed label is not
- * in the document while disarmed, so a static reader cannot mistake it for the
- * button's name.
+ * Jest runs in the `node` environment (no jsdom), so the click path cannot be
+ * exercised; what is locked is the markup a browser receives before interaction:
+ * one inline `<button>` (never a modal), never armed on first paint, forwarding
+ * the caller's attributes, with the armed label absent while disarmed.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -44,7 +40,6 @@ test("renders one plain button, unarmed, with the plain label", () => {
   const tag = buttonTag(html);
   expect(tag).toContain('type="button"');
   expect(tag).toContain('data-armed="false"');
-  // An unarmed button is not a live region.
   expect(tag).not.toContain("aria-live");
 
   // The button's only child is the plain label, with no "Confirm:" prefix.
@@ -84,7 +79,6 @@ test("confirmLabel is absent while disarmed — SSR cannot arm the button", () =
   const html = render({confirmLabel: "Really play it?"});
   expect(html).not.toContain("Really play it?");
   expect(html).toContain(">Play for 3 CP</button>");
-  // The default armed label ("Confirm: <label>") is not in the document either.
   expect(html).not.toContain("Confirm:");
   expect(buttonTag(html)).toContain('data-armed="false"');
 });

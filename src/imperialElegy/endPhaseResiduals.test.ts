@@ -1,21 +1,12 @@
 /**
- * End-phase residual rules (20.1, 20.4, 20.5, 20.9).
- *
- * Round 1 implemented the twelve-step walk; these tests pin the player-facing
- * residues added in round 2:
- *  - 20.1: the per-player Militarism decision (standing army, reserve army,
- *    fort protection, the level-3 refusal, the no-legal-benefit auto-skip) and
- *    the fact that 20.2 runs after every protection is recorded;
- *  - 20.4: a friendly port that contains enemy units is not a legal return
- *    destination;
- *  - 20.5: the owner eliminates the standing armies over the new manpower
- *    limit, one at a time, including the UK/OT separate manpower tracks;
- *  - 20.9: a tied alliance roll suspends on the deciding player's choice, and
- *    the decline fallback stays deterministic.
- *
- * Every live test goes through `beginEndPhase` + the real `resolvePending` /
- * `declinePending` moves, so the suspension and resume are exercised, not just
- * the pure planners.
+ * End-phase residual rules (20.1, 20.4, 20.5, 20.9): 20.1's Militarism decision
+ * (standing army, reserve army, fort protection, level-3 refusal, no-benefit
+ * auto-skip, and 20.2 running after every protection is recorded); 20.4's
+ * friendly port holding enemy units; 20.5's owner-chosen excess standing armies,
+ * including the UK/OT separate tracks; 20.9's tied alliance roll and its
+ * deterministic decline fallback. Every live test drives `beginEndPhase` plus the
+ * real `resolvePending` / `declinePending`, so suspension and resume are
+ * exercised, not just the pure planners.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -80,9 +71,7 @@ const run = (G: ImperialElegyState, ctx: Ctx, pick: Pick = () => undefined): str
   return settle(G, ctx, pick);
 };
 
-// ---------------------------------------------------------------------------
 // 20.1 — Militarism
-// ---------------------------------------------------------------------------
 
 test("20.1 offers a free standing army step under the 12.2 rules", () => {
   const G = fresh();
@@ -194,9 +183,7 @@ test("20.1 is not auto-picked and a player with no legal benefit is auto-skipped
   settle(G, ctx);
 });
 
-// ---------------------------------------------------------------------------
 // 20.5 — Excess standing armies
-// ---------------------------------------------------------------------------
 
 test("20.5 asks the owner which standing army to eliminate over the new limit", () => {
   const G = fresh();
@@ -266,9 +253,7 @@ test("a forced 20.5 removal (one candidate) is applied without a decision", () =
   expect(over[0].count - over[0].limit).toBe(1);
 });
 
-// ---------------------------------------------------------------------------
 // 20.9 — Tied alliance roll
-// ---------------------------------------------------------------------------
 
 test("20.9 suspends a tied alliance roll for the player's choice without rerolling", () => {
   const G = fresh();
@@ -334,9 +319,7 @@ test("20.9's resolution order still breaks equal influence totals by seat order"
   expect(G.powers.UK.alliance).toBe("neutral");
 });
 
-// ---------------------------------------------------------------------------
 // 20.4 — Enemy-occupied friendly ports
-// ---------------------------------------------------------------------------
 
 test("20.4 treats a friendly port holding enemy units as illegal", () => {
   const G = fresh();

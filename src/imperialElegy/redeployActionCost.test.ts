@@ -1,12 +1,9 @@
 /**
  * 12.15: "1 CP. Enables a player to move **all** their land units an unlimited
- * distance by land."
- *
- * The action is priced per action, not per unit.  This suite pins that price:
- * the first unit moved in an impulse pays the CP and every later unit moved in
- * the same impulse rides the same action for free, while the next impulse pays
- * again.  It also covers the whole-stack form (`redeploy` accepts several unit
- * ids), because moving an army group in one click is the point of the rule.
+ * distance by land." The action is priced per action, not per unit: the first
+ * unit in an impulse pays the CP and later units ride it free, while the next
+ * impulse pays again. The whole-stack form is covered too, since moving an army
+ * group in one click is the point of the rule.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";

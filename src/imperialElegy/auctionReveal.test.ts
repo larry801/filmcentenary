@@ -1,11 +1,8 @@
 /**
- * Public auction reveal (round 3, agent 4).
- *
- * The printed card auctions (A71 Urabi Revolt, A102 Moroccan Crisis) keep the
- * face-down card and the CP it bids secret until every bidder has decided.  Once
- * the auction fully resolves the played cards are no longer secret, so the
- * engine logs their titles publicly (`auctionCardsRevealed`) while the bids
- * themselves stay in redacted per-power flags.
+ * Public auction reveal.  The printed auctions (A71 Urabi Revolt, A102
+ * Moroccan Crisis) keep the face-down card and CP bid secret until every
+ * bidder has decided; once resolved, the engine logs the card titles publicly
+ * (`auctionCardsRevealed`) while the bids stay in redacted per-power flags.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -63,9 +60,7 @@ const viewFor = (G: ImperialElegyState, power: Power): ImperialElegyState =>
 
 const revealEntry = (G: ImperialElegyState) => G.log.find((entry) => entry.key === "auctionCardsRevealed");
 
-// ---------------------------------------------------------------------------
 // A71 Urabi Revolt
-// ---------------------------------------------------------------------------
 describe("A71 Urabi Revolt auction reveal", () => {
   test("the played cards are logged publicly after the last bidder", () => {
     const G = fresh();
@@ -91,7 +86,6 @@ describe("A71 Urabi Revolt auction reveal", () => {
     expect(Object.keys(reveal?.args ?? {}).sort()).toEqual(["auction", "cards"]);
     expect(G.powers.UK.flags.auctionBid).toBeUndefined();
     expect(G.powers.UK.flags.auctionCard).toBeUndefined();
-    // The played card is still discarded; the reveal did not change that.
     expect(G.discard).toContain(ukCard);
   });
 
@@ -107,7 +101,6 @@ describe("A71 Urabi Revolt auction reveal", () => {
     expect(G.pending?.power).toBe("UK");
     expect(revealEntry(viewFor(G, "FR"))).toBeUndefined();
 
-    // The UK bids; the auction moves to France, which must not see the card.
     expect(resolvePending(G, ctxFor("UK", [6, 4, 2]), `card:${ukCard}`)).toBeUndefined();
     expect(G.pending?.power).toBe("FR");
     const frView = viewFor(G, "FR");
@@ -118,7 +111,6 @@ describe("A71 Urabi Revolt auction reveal", () => {
     expect(JSON.stringify(frView.log)).not.toContain(ukCard);
     expect((frView.pending?.options ?? []).map((option) => option.data?.card)).not.toContain(ukCard);
 
-    // France bids too; now that every bid is in, both titles are public.
     expect(resolvePending(G, ctxFor("FR", [1, 5, 3]), `card:${frCard}`)).toBeUndefined();
     expect(G.pending).toBeNull();
     const reveal = revealEntry(G);
@@ -150,7 +142,6 @@ describe("A71 Urabi Revolt auction reveal", () => {
     G.powers.FR.hand = [];
     G.powers.OT.hand = [];
     playEvent(G, "IE-A071", "GE");
-    // With no playable card every bidder auto-passes and the auction resolves.
     expect(G.pending).toBeNull();
     expect(revealEntry(G)).toBeUndefined();
     expect(G.powers.UK.flags.auctionBid).toBeUndefined();
@@ -158,9 +149,7 @@ describe("A71 Urabi Revolt auction reveal", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A102 Moroccan Crisis
-// ---------------------------------------------------------------------------
 describe("A102 Moroccan Crisis auction reveal", () => {
   test("the reveal includes the UK's optional aid card", () => {
     const G = fresh();
@@ -188,7 +177,6 @@ describe("A102 Moroccan Crisis auction reveal", () => {
     expect(reveal?.args?.auction).toBe("morocco");
     expect(reveal?.args?.cards).toBe(`${geCard},${frCard},${ukCard}`);
     expect(Object.values(G.powers).every((power) => power.flags.auctionCard === undefined)).toBe(true);
-    // The UK's private aid bookkeeping is cleared after resolution.
     expect(G.powers.UK.flags.moroccoUkCp).toBeUndefined();
     expect(G.powers.UK.flags.moroccoUkSide).toBeUndefined();
   });

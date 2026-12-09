@@ -206,12 +206,10 @@ export const CAMPAIGN_GOALS: GoalDef[] = GOALS.filter((g) => !g.scenarioOnly);
 /**
  * A power's National Goal pool.
  *
- * Rule 2.4: "AU has 9 NG cards, but one of them is only used in the 1870 and
- * 1880 scenarios."  NG-31 "Precarious Position" is that ninth card, so the
- * campaign pool excludes it and a scenario that prints it opts back in through
- * `ScenarioDef.goalDeck` (which appends it to the deck explicitly).  Passing a
- * scenario id therefore keeps the campaign behaviour and the scenario data in
- * charge of the exception.
+ * Rule 2.4: AU has 9 NG cards, but one only in the 1870 and 1880 scenarios.
+ * NG-31 "Precarious Position" is that ninth card: the campaign excludes it and
+ * a scenario opts back in through `ScenarioDef.goalDeck`, so passing a scenario
+ * id leaves the campaign behaviour and the exception in the scenario data.
  */
 export const goalsForPower = (power: Power, scenario?: ScenarioId): GoalDef[] => {
   const pool = scenario === "s1870" || scenario === "s1880"
@@ -224,7 +222,7 @@ export const ALL_GOAL_IDS = GOALS.map((g) => g.id);
 export const CAMPAIGN_GOAL_IDS = CAMPAIGN_GOALS.map((g) => g.id);
 
 /** The playbook's goal numbering has a deliberate gap: French goal 22 was
- * omitted from the printed module but is restored from the playbook. */
+ * omitted from the printed module but restored from the playbook. */
 export const CORRECTIONS = {
   restoredFrenchGoal: 22,
   reconstructedWilhelm: 82,

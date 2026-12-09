@@ -1,17 +1,8 @@
 /**
- * 12.2 / 12.4 as amended by the March 2026 errata, plus the 12.8 benefit.
- *
- *   "Players may use recruitment actions to build land units for their minor
- *   power allies.  Such units must be built in a home space of the respective
- *   minor power."
- *   "Players may use construct fleet actions to build naval units for their
- *   minor power allies.  Such units must be built in a home space with a port
- *   of the respective minor power."
- *
- * The helper `minorBuildDecision` is the single gate read by the move and the
- * Orders panel.  The 4.2 counter rows remain the cap: Greece prints 2 armies
- * and 2 squadrons, so it can gain its second army through this action, while
- * Bavaria prints 1 and is already at its limit.
+ * 12.2 / 12.4 as amended by the March 2026 errata, plus the 12.8 benefit: land
+ * and naval units may be built for one's minor allies, only in that minor's own
+ * home space (and a port).  `minorBuildDecision` is the single gate; the 4.2
+ * counter rows remain the cap.
  */
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -108,11 +99,9 @@ describe("12.2/12.4 minor-ally builds", () => {
     const G = alliedGame();
     const ctx = ctxFor("GE");
     minorUnits(G, "Greece", "minorArmy")[0].steps = 2;
-    // Greece prints 2 armies and fields 1, so one build is legal.
     expect(minorBuildDecision(G, "GE", "Greece", "army", "greece", 1).allowed).toBe(true);
     expect(buildForMinor(G, ctx, "Greece", "army", "greece", 1)).toBeUndefined();
     expect(minorUnits(G, "Greece", "minorArmy").length).toBe(2);
-    // The second counter exhausts the printed row.
     const third = minorBuildDecision(G, "GE", "Greece", "army", "greece", 1);
     expect(third.allowed).toBe(false);
     expect(third.reasons.some((reason) => reason.includes("counter"))).toBe(true);
@@ -121,13 +110,11 @@ describe("12.2/12.4 minor-ally builds", () => {
 
   test("12.4: a fleet needs the minor's home space with a port", () => {
     const G = alliedGame();
-    // Greece has a port and a printed squadron row of 2.
     const decision = minorBuildDecision(G, "GE", "Greece", "squadron", "greece");
     expect(decision.allowed).toBe(true);
     expect(decision.cost).toBe(2);
     expect(buildForMinor(G, ctxFor("GE"), "Greece", "squadron", "greece")).toBeUndefined();
     expect(minorUnits(G, "Greece", "squadron").length).toBe(1);
-    // A landlocked minor has nowhere to put one.
     G.spaces.bavaria.control = "Bavaria";
     G.spaces.bavaria.ally = "GE";
     expect(minorBuildDecision(G, "GE", "Bavaria", "squadron", "bavaria").allowed).toBe(false);
@@ -135,8 +122,7 @@ describe("12.2/12.4 minor-ally builds", () => {
 
   test("12.4: a minor with no printed dreadnought counter cannot build one", () => {
     const G = alliedGame();
-    // Every printed minor row has 0 dreadnoughts, so the counter mix forbids it
-    // whether or not the Dreadnought event has been played.
+    // Every minor row prints 0 dreadnoughts, with or without the event.
     expect(minorBuildDecision(G, "GE", "Greece", "dreadnought", "greece").allowed).toBe(false);
     G.persistent.dreadnoughts = true;
     expect(minorBuildDecision(G, "GE", "Greece", "dreadnought", "greece").allowed).toBe(false);

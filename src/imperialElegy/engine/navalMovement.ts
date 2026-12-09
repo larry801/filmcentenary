@@ -1,24 +1,17 @@
 /**
  * Imperial Elegy — naval movement points (rule 12.3).
  *
- * A naval movement action costs 1 CP and gives every activated naval unit one
- * Naval Movement Point (NMP).  With that single NMP:
+ * A naval movement action costs 1 CP and gives every activated naval unit one Naval
+ * Movement Point (NMP).  With that single NMP: "units can move an unlimited distance
+ * through European Waters"; entering a non-European box costs one NMP, and so does
+ * entering European Waters from a non-European box; leaving a port to a box costs one
+ * NMP; and entering a naval box lets the unit move to one of its ports for free.
  *
- *  - moving within European Waters is unlimited: "for one NMP, units can move
- *    an unlimited distance through European Waters";
- *  - entering a non-European box costs one NMP, and entering European Waters
- *    from a non-European box costs one NMP;
- *  - leaving a port to a naval box costs one NMP (the unit may keep moving when
- *    it enters a European box);
- *  - entering a naval box lets the unit move to one of that box's ports for
- *    free, so port entry costs nothing.
- *
- * `planNavalMove` is the pure planner used by `moves.ts#navalMove`: it returns
- * the cheapest legal path, its NMP cost and the reason a path was refused.  An
- * enemy-occupied box is never a stepping stone; with
- * `allowEnemyDestination` it may be the final contact destination (the live
- * 19.0/19.1/19.2 decision chain then runs).  The Dardanelles gate (3.4.1)
- * requires the controller's permission recorded on `G.dardanellesPassage`.
+ * `planNavalMove` is the pure planner behind `moves.ts#navalMove`: the cheapest legal
+ * path, its NMP cost and the reason a path was refused.  An enemy-occupied box is
+ * never a stepping stone; with `allowEnemyDestination` it may be the final contact
+ * destination (the live 19.0/19.1/19.2 chain then runs).  The Dardanelles gate
+ * (3.4.1) needs the controller's permission recorded on `G.dardanellesPassage`.
  */
 
 import {Ctx} from "boardgame.io";
@@ -50,9 +43,8 @@ import {
 import {usSouthEntryRefusal} from "./gwMajors";
 import {decision, openDecision, option} from "./pending";
 
-// The Suez / Dardanelles gate helpers live in `rules.ts` so LoC traces can use
-// the same geography without importing the movement planner.  Re-export them
-// for the existing naval-movement callers and tests.
+// The Suez / Dardanelles gate helpers live in `rules.ts` so LoC traces can use the
+// same geography without importing the planner; re-exported for existing callers.
 export {crossesClosedSuez, dardanellesController, hasDardanellesPermission, isDardanellesCrossing} from "./rules";
 
 /** Rule 12.3: one NMP per naval movement action. */
@@ -74,9 +66,8 @@ export const isEuropeanWaterNavalSpace = (space: SpaceId): boolean =>
   isEuropeanWaterBox(space) || portBoxes(space).some((box) => isEuropeanWaterBox(box));
 
 /**
- * 19.2: an avoiding force may not pass the straits of Gibraltar unless that
- * space is friendly controlled.  Returns true when the path crosses the gate
- * while it is not friendly.
+ * 19.2: an avoiding force may not pass the straits of Gibraltar unless that space
+ * is friendly controlled.
  */
 export const crossesHostileGibraltar = (
   G: ImperialElegyState,
@@ -121,24 +112,22 @@ export interface NavalMovePlan {
 
 export interface NavalMoveOptions {
   /**
-   * 19.0: a naval move may end in a space containing enemy naval units; that
+   * 19.0: a naval move may end in a space containing enemy naval units — that
    * contact is a naval battle (with the defender's 19.2 avoid decision), not an
-   * illegal move.  The enemy space is still never used as a stepping stone.
+   * illegal move.  The enemy space is still never a stepping stone.
    */
   allowEnemyDestination?: boolean;
   /**
-   * 3.4.1: plan the route as if the Dardanelles permission had been granted.
-   * Used only to discover which crossing needs the controller's permission
-   * before the live `dardanellesPassage` decision can be raised; the real
-   * legality check always applies the gate.
+   * 3.4.1: plan the route as if the Dardanelles permission had been granted, only to
+   * discover which crossing needs it before the live `dardanellesPassage` decision
+   * can be raised; the real legality check always applies the gate.
    */
   ignoreDardanellesGate?: boolean;
   /**
-   * 28.1.5: "If a port space contains a trench battle marker, players can use
-   * naval movement actions to move a land unit directly into or out of the
-   * space, they do not need to conduct an amphibious assault."  An enemy port
-   * that is a live trench-battle space is therefore a legal destination even
-   * with no enemy fleet there.
+   * 28.1.5: "If a port space contains a trench battle marker, players can use naval
+   * movement actions to move a land unit directly into or out of the space, they do
+   * not need to conduct an amphibious assault."  Such an enemy port is therefore a
+   * legal destination even with no enemy fleet there.
    */
   allowTrenchPort?: boolean;
 }
@@ -178,9 +167,8 @@ const suezGate = (G: ImperialElegyState, power: Power, a: SpaceId, b: SpaceId): 
 
 /**
  * 3.4.2: while Denmark is at war its controller may close the North Atlantic /
- * Baltic Sea strait.  The controller passes freely; everyone else needs a
- * grant recorded for this turn, and a controller at war with the mover denies
- * the crossing outright.
+ * Baltic Sea strait.  The controller passes freely; everyone else needs a grant
+ * recorded for this turn, and a controller at war with the mover denies it outright.
  */
 const denmarkGate = (G: ImperialElegyState, power: Power, a: SpaceId, b: SpaceId): NavalPathReason | null => {
   if (!isDenmarkCrossing(a, b)) return null;
@@ -224,9 +212,8 @@ export interface DardanellesCrossing {
 }
 
 /**
- * 3.4.1 over a whole planned route.  A multi-box NMP move may cross the strait
- * on an intermediate hop, so the live prompt/move validation must inspect the
- * path, not just the origin and destination.
+ * 3.4.1 over a whole planned route: a multi-box NMP move may cross the strait on an
+ * intermediate hop, so validation must inspect the path, not just origin/destination.
  */
 export const dardanellesCrossingsOnPath = (
   G: ImperialElegyState,
@@ -253,12 +240,10 @@ export const firstDardanellesPermissionCrossing = (
   null;
 
 /**
- * 3.4.1: raise the controller's permission decision when a planned route needs
- * it.  Shared by the live wrappers (`moves.ts#navalMove`/`gwJointNaval`), the
- * GW flow's direct `performGwManeuver` callers and the free naval moves, so
- * every path that crosses the strait asks the same question.  Returns true
- * when a decision was opened (the caller must then return without spending an
- * action).
+ * 3.4.1: raise the controller's permission decision when a planned route needs it.
+ * Shared by `moves.ts#navalMove`/`gwJointNaval`, the GW flow's direct
+ * `performGwManeuver` callers and the free naval moves.  Returns true when a decision
+ * was opened (the caller must then return without spending an action).
  */
 const requestDardanellesPassage = (
   G: ImperialElegyState,
@@ -303,10 +288,9 @@ const requestDardanellesPassage = (
 export {requestDardanellesPassage};
 
 /**
- * 3.4.2: the same decision shape as the Dardanelles, asked of Denmark's
- * controller when the straits are closed to the mover.  Returns true when a
- * decision was opened (the caller must then return without spending an
- * action).
+ * 3.4.2: the same decision shape as the Dardanelles, asked of Denmark's controller
+ * when the straits are closed to the mover.  Returns true when a decision was opened
+ * (the caller must then return without spending an action).
  */
 const requestDenmarkPassage = (
   G: ImperialElegyState,
@@ -352,9 +336,9 @@ const requestDenmarkPassage = (
 export {requestDenmarkPassage};
 
 /**
- * The strait-permission wrapper for the live move paths: the Dardanelles is
- * asked first, then the Danish straits.  A route may need both, one decision
- * at a time; the mover retries after each answer.
+ * The strait-permission wrapper for the live move paths: the Dardanelles first, then
+ * the Danish straits.  A route may need both, one decision at a time, and the mover
+ * retries after each answer.
  */
 export const requestStraitPassages = (
   G: ImperialElegyState,
@@ -387,9 +371,9 @@ const outgoingEdges = (
 ): Edge[] => {
   const edges: Edge[] = [];
   if (isNavalBox(space)) {
-    // Entering the box's ports is free — except that docking at an Egyptian
-    // Suez port from the Indian Ocean performs the canal hop, so a closed or
-    // blocked canal denies it (3.2.9 note / 3.4.3(3)).
+    // Entering the box's ports is free — except that docking at an Egyptian Suez
+    // port from the Indian Ocean performs the canal hop, so a closed or blocked
+    // canal denies it (3.2.9 note / 3.4.3(3)).
     for (const def of Object.values(SPACES)) {
       if (def.ports?.includes(space)) {
         edges.push({to: def.id, cost: 0, denied: suezGate(G, power, space, def.id)});
@@ -413,9 +397,8 @@ const outgoingEdges = (
     }
     return edges;
   }
-  // A port: leaving the port for a box costs one NMP only when the box is
-  // outside European Waters; the European cruise itself is part of the action's
-  // single NMP.
+  // A port: leaving for a box costs one NMP only when the box is outside European
+  // Waters; the European cruise is part of the action's single NMP.
   for (const box of portBoxes(space)) {
     if (!isNavalBox(box)) continue;
     const suez = suezGate(G, power, space, box);
@@ -434,9 +417,8 @@ const outgoingEdges = (
 };
 
 /**
- * Plan a naval move under the printed NMP allowance.  Returns the cheapest
- * legal path; the caller applies it to every selected unit and charges the
- * action's 1 CP (not the NMP).
+ * Plan a naval move under the printed NMP allowance: the cheapest legal path.  The
+ * caller applies it to every selected unit and charges the action's 1 CP, not the NMP.
  */
 export const planNavalMove = (
   G: ImperialElegyState,
@@ -465,9 +447,9 @@ export const planNavalMove = (
     }
   }
 
-  // Dijkstra over (space) with 0/1 edge costs; the NMP budget is one, so a node
-  // is only expanded while its best cost is within it.  A hostile space may be
-  // the final destination (a contact battle) but never a stepping stone.
+  // Dijkstra over (space) with 0/1 edges: the NMP budget is one, so a node is only
+  // expanded while its best cost is within it.  A hostile space may be the final
+  // destination (a contact battle) but never a stepping stone.
   const battleNodes = new Set<SpaceId>();
   const best = new Map<SpaceId, number>([[from, 0]]);
   const parent = new Map<SpaceId, SpaceId>();
@@ -477,9 +459,9 @@ export const planNavalMove = (
     // Deterministic: always expand the cheapest node, ties by space id.
     queue.sort((a, b) => (best.get(a) ?? Infinity) - (best.get(b) ?? Infinity) || a.localeCompare(b));
     const current = queue.shift()!;
-    // Entering a port ends the movement: a port is a destination, not a
-    // stepping stone to another box (otherwise Egypt/Dardanelles would bypass
-    // the Suez and Dardanelles gates).  A contact space is equally terminal.
+    // Entering a port ends the movement: a port is a destination, not a stepping
+    // stone to another box (otherwise Egypt/Dardanelles would bypass the Suez and
+    // Dardanelles gates).  A contact space is equally terminal.
     if (current !== from && portBoxes(current).length > 0) continue;
     if (current !== from && battleNodes.has(current)) continue;
     const currentCost = best.get(current) ?? 0;
@@ -527,13 +509,12 @@ export const planNavalMove = (
 /**
  * Why a 12.3 land-unit transport is refused.
  *
- * Rule 12.3: "Each naval movement action allows a player to move all their
- * naval units plus one land unit by sea for 1 CP. The land unit can move
- * through naval boxes as if it was a naval unit (they are considered to be on
- * transports), and they are not required to be escorted by friendly naval
- * units."  19.10 keeps land units out of enemy controlled/occupied ports, so a
- * transport can only disembark at a non-hostile port; an assault stays the
- * separate `amphibiousAssault` action.
+ * Rule 12.3: "Each naval movement action allows a player to move all their naval
+ * units plus one land unit by sea for 1 CP. The land unit can move through naval
+ * boxes as if it was a naval unit (they are considered to be on transports), and
+ * they are not required to be escorted by friendly naval units."  19.10 keeps land
+ * units out of enemy controlled/occupied ports, so a transport may only disembark at
+ * a non-hostile port; an assault stays the separate `amphibiousAssault` action.
  */
 export type NavalTransportReason =
   | "land-unit"
@@ -561,9 +542,9 @@ export interface NavalTransportPlan {
 /**
  * The 12.3 transport plan for one already-commanded land unit and fleet.
  *
- * Ownership is validated by the live move layer (`commandsUnit`, which knows
- * about a US/Italian GW impulse); this pure function owns the geometry, the
- * 19.10 landing restriction and the 5.5.3/5.5.4 capacity checks.
+ * Ownership is validated by the live move layer (`commandsUnit`, which knows about a
+ * US/Italian GW impulse); this pure function owns the geometry, the 19.10 landing
+ * restriction and the 5.5.3/5.5.4 capacity checks.
  */
 export const planNavalTransport = (
   G: ImperialElegyState,
@@ -581,9 +562,9 @@ export const planNavalTransport = (
   if (!isNavalBox(from) && portBoxes(from).length === 0) return fail("origin-not-port", from);
   if (naval.some((unit) => !unit || unit.naval !== true)) return fail("naval-unit", from);
   if (naval.some((unit) => unit!.space !== from)) return fail("different-origin", from);
-  // 28.1.5: a port space holding a trench battle marker may be entered and
-  // left by naval movement without an amphibious assault.  The battle station
-  // is the printed exception to 19.10's hostile-port rule in both directions.
+  // 28.1.5: a port space holding a trench battle marker may be entered and left by
+  // naval movement without an amphibious assault: the printed exception to 19.10's
+  // hostile-port rule in both directions.
   const trenchPort = (space: SpaceId): boolean =>
     G.spaces[space]?.trench != null || G.gw?.trenches?.[space] != null;
   // A port is the loading point; no enemy port may load transports.
@@ -600,9 +581,8 @@ export const planNavalTransport = (
   // 19.10: "Land units cannot move into enemy controlled (or occupied) ports
   // using naval movement."  An amphibious assault is the separate action.
   if (spaceHostileTo(G, power, to) && !trenchPort(to)) return fail("target-hostile", from);
-  // 12.3 (errata): "Land units using naval movement during peacetime must end
-  // the impulse in a port they control."  Wartime and the GW keep 15.2.1 /
-  // 27.5's naval rule instead.
+  // 12.3 (errata): "Land units using naval movement during peacetime must end the
+  // impulse in a port they control."  Wartime and the GW keep 15.2.1 / 27.5 instead.
   if (G.phase === "action" && G.war === null && !G.gw?.active && G.spaces[to].control !== power) {
     return fail("target-not-controlled", from);
   }
@@ -618,12 +598,11 @@ export const planNavalTransport = (
 };
 
 /**
- * 12.15 Special Redeployment: "ECs, Elite colonial EFs, and the Zouaves may
- * move an unlimited distance through naval boxes during redeployment actions
- * if they end their move stacked with a friendly army."  The unit leaves a
- * port/naval box along a legal 12.3 NMP route and lands in a port holding a
- * friendly army; the caller has already checked the destination is friendly and
- * not overstacked.
+ * 12.15 Special Redeployment: "ECs, Elite colonial EFs, and the Zouaves may move an
+ * unlimited distance through naval boxes during redeployment actions if they end their
+ * move stacked with a friendly army."  The unit leaves a port/naval box along a legal
+ * 12.3 NMP route and lands in a port holding a friendly army; the caller has already
+ * checked the destination is friendly and not overstacked.
  */
 export const specialRedeployPath = (
   G: ImperialElegyState,
@@ -646,25 +625,23 @@ export const specialRedeployPath = (
 // ---------------------------------------------------------------------------
 
 /**
- * 15.2.2 / 19.1: every allied power whose contingent took part in an
- * interrupted naval move.  Older saves and the GW single-ally path store only
- * `ally`; a limited-war joint operation keeps the full list in `allies`.
+ * 15.2.2 / 19.1: every allied power whose contingent took part in an interrupted
+ * naval move.  Older saves and the GW single-ally path store only `ally`; a
+ * limited-war joint operation keeps the full list in `allies`.
  */
 export const navalMoveAllies = (state: {ally?: Power; allies?: readonly Power[]}): Power[] =>
   [...new Set([...(state.allies ?? []), ...(state.ally === undefined ? [] : [state.ally])])];
 
 /**
- * 19.1: "The active player will be able to finish their naval movement after
- * the interception attempt and subsequent battle (if one occurs)" and "Units
- * using naval movement in European Waters that were intercepted may continuing
- * moving if they won the battle."
+ * 19.1: "The active player will be able to finish their naval movement after the
+ * interception attempt and subsequent battle (if one occurs)" and units in European
+ * Waters that were intercepted may keep moving if they won the battle.
  *
- * The move already paid its action (CP or GW budget) before the interception
- * window opened, so finishing it never spends again.  The surviving ships are
- * in the interception box; the mover may pick any other legal final
- * destination reachable with the same NMP (including 19.8's adjacent friendly
- * port) or stop.  The caller (`combat.ts#finishBattle`) only offers this after
- * a won battle in a European Waters box.
+ * The move already paid its action (CP or GW budget) before the interception window,
+ * so finishing it never spends again: the survivors in the interception box may pick
+ * any other legal final destination reachable with the same NMP (including 19.8's
+ * adjacent friendly port) or stop.  `combat.ts#finishBattle` offers this only after a
+ * won battle in a European Waters box.
  */
 export const navalContinuationDestinations = (
   G: ImperialElegyState,
@@ -688,9 +665,9 @@ export const navalContinuationDestinations = (
 };
 
 /**
- * 19.1: open the mover's private "finish the naval movement" decision.  One
- * decision per interception: the options are the legal destinations plus
- * "stop"; declining/stopping keeps every ship where the battle left it.
+ * 19.1: open the mover's private "finish the naval movement" decision — one per
+ * interception, with the legal destinations plus "stop"; declining keeps every ship
+ * where the battle left it.
  */
 export const openNavalContinuationDecision = (
   G: ImperialElegyState,

@@ -1,16 +1,9 @@
 /**
- * 22.2 / 22.4 Italian Military.
- *
- * "When Italy unifies an Italian redeployment occurs.  When Italy redeploys, one
- * Italian standing army is placed in Rome and the other two Italian standing
- * armies are placed in spaces that are adjacent to player controlled spaces
- * (usually Piedmont and Lombardy).  If there are two such spaces, place an
- * Italian army in each space.  Italian naval units are always placed in Naples
- * or Piedmont if Naples is not Italian controlled."
- *
- * The old fixed Naples/Piedmont/Tuscany seeding is gone: the redeployment is
- * deterministic, idempotent, and never fields more than the five printed Italian
- * army counters (three standing armies plus the two 22.3.1 reserve armies).
+ * 22.2 / 22.4 Italian Military: on unification Rome gets one standing army, the
+ * other two go to spaces adjacent to player-controlled spaces (usually Piedmont
+ * and Lombardy), one each if two exist; naval units go to Naples, else Piedmont.
+ * The old fixed Naples/Piedmont/Tuscany seeding is gone: redeployment is
+ * deterministic, idempotent and never exceeds the five printed army counters.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Unit} from "./types";
@@ -60,8 +53,7 @@ describe("22.4 the printed redeployment plan", () => {
     const G = fresh();
     unifyItaly(G, makeCtx(), "GE");
 
-    // Lombardy is still an AU home key, so the frontier is Piedmont and
-    // Tuscany (both touch AU-controlled Lombardy); Lombardy is not Italy's.
+    // Lombardy is still AU's, so the frontier is Piedmont and Tuscany.
     expect(italianRedeployPlan(G)).toEqual({rome: "rome", adjacent: ["piedmont", "tuscany"], naval: "naples"});
   });
 
@@ -96,7 +88,6 @@ describe("22.4 Italian redeployment on unification", () => {
     expect(armyIn(G, "rome")).toBe(true);
     expect(armyIn(G, "piedmont")).toBe(true);
     expect(armyIn(G, "tuscany")).toBe(true);
-    // The old fixed seeding put an army in Naples; the redeployment does not.
     expect(armyIn(G, "naples")).toBe(false);
     // 22.2's single naval squadron goes to Italian-controlled Naples.
     expect(navyIn(G, "naples")).toBe(1);
@@ -142,7 +133,6 @@ describe("22.4 Italian redeployment on unification", () => {
 
     expect(G.spaces.rome.control).toBe("FR");
     expect(armyIn(G, "rome")).toBe(false);
-    // The three standing armies still take the field in Italy's own spaces.
     expect(italianArmies(G)).toHaveLength(3);
     expect(italianArmies(G).every((unit) => unit.space !== null && G.spaces[unit.space!].control === "IT")).toBe(true);
   });
@@ -197,8 +187,7 @@ describe("22.4 establishment and idempotency", () => {
     redeployItaly(G, makeCtx());
 
     expect(standingArmies(G)).toHaveLength(3);
-    // Rome and Piedmont already hold their army, so the replacement refills the
-    // empty frontier slot (Tuscany) instead of stacking a second army.
+    // Rome and Piedmont are full, so the replacement refills Tuscany.
     expect(armyIn(G, "tuscany")).toBe(true);
     expect(armyIn(G, "naples")).toBe(false);
   });

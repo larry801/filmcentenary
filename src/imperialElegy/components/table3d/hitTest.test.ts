@@ -1,6 +1,6 @@
 /**
- * Picking on the table: the same "nearest marker wins, a legal target wins a
- * tie" rule the SVG map uses, in board units after the pointer's ray lands.
+ * Picking on the table: "nearest marker wins, a legal target wins a tie", in board
+ * units after the pointer's ray lands.
  */
 import {MAX_HIT_UNITS, MIN_HIT_UNITS} from "../map-geometry";
 import {defaultCamera} from "./camera";

@@ -1,27 +1,8 @@
 /**
- * Imperial Elegy — reusable Great War turn flow.
- *
- * `engine/greatWar.ts` owns the one-off rules (outbreak, crisis, Italy) and the
- * low-level state.  This module owns the repeating GW turn loop:
- *
- *   planning (beginGwTurn) -> maneuver impulses (startGwManeuver /
- *   advanceGwImpulse / performGwManeuver) -> winter (resolveGwWinter) ->
- *   planning of the next turn.
- *
- * Everything here is a *helper*: it validates against the existing typed state
- * and returns a structured result instead of throwing or returning
- * `INVALID_MOVE`.  That keeps the helpers usable from boardgame.io moves, from
- * bots and from tests without duplicating the rules in each caller.
- *
- * Only fields already declared in `types.ts` are written:
- *   - `G.gw.*`, `G.phase`, `G.activePower`, `G.turnIndex`, `G.flags`
- *   - `G.powers[].gwCard/gwBudget/warBudget/manpower/industry/stability/flags`
- *   - `G.spaces[].units` and `G.units[].space/steps`
- *
- * Planned faceup combat cards are tracked in the existing, serializable
- * `PowerState.flags` bag (`gwFaceupCombat`), and CP-transfer / bonus-impulse
- * bookkeeping uses the optional JSON-serializable GW impulse ledger; legacy
- * saves migrate their old action-count marker on first use.
+ * Imperial Elegy — reusable Great War turn flow: planning (`beginGwTurn`) ->
+ * maneuver impulses -> winter (`resolveGwWinter`) -> next planning.  Helpers
+ * validate typed state and return a structured result instead of `INVALID_MOVE`,
+ * so moves, bots and tests share them; `engine/greatWar.ts` owns the one-off rules.
  */
 
 import {Ctx} from "boardgame.io";
@@ -113,8 +94,7 @@ import {beginGwImpulse, gwActionAllowance, gwMilitaryFinished, recordGwAction} f
 import {deployReserveLimit} from "./limitedWar";
 import {blockadedAt, tsrrConnectionUsable} from "./blockade";
 
-// 17.1 / 29.1: keep the historical greatWarFlow exports working for callers
-// (and tests) that import the shared blockade helpers from this module.
+// 17.1 / 29.1: keep the historical greatWarFlow exports working for callers (and tests) that import the shared blockade helpers from this module.
 export {BLOCKADE_ALLOWED_BOXES, BLOCKADE_EXEMPT_BOXES, PACIFIC_BOXES, blockadeTrace, tsrrConnectionUsable} from "./blockade";
 import {
   beginLandBattle,
@@ -180,8 +160,7 @@ import {
 import {italyWartimeCommander} from "./italyMilitary";
 
 // The facedown GW combat-card lifecycle is shared with `combat.ts` (which
-// queues the card after the battle) but lives with the card data helpers to
-// avoid a combat.ts <-> greatWarFlow.ts import cycle.
+// queues the card after the battle) but lives with the card data helpers to avoid a combat.ts <-> greatWarFlow.ts import cycle.
 export {
   facedownGwCombatCards,
   faceupGwCombatCardsInFront,
@@ -221,27 +200,14 @@ export interface GwFailure {
   ok: false;
   error: GwFlowError;
   message: string;
-  /**
-   * A live decision was opened instead of performing the action (3.4.1's
-   * Dardanelles permission).  The move wrapper returns normally: the state
-   * change is the pending, no CP/budget was spent.
-   */
+    /** 3.4.1: a live decision (Dardanelles permission) opened instead of acting; no CP was spent. */
   pending?: boolean;
 }
 
 const fail = (error: GwFlowError, message: string, pending = false): GwFailure =>
   ({ok: false, error, message, ...(pending ? {pending: true} : {})});
 
-/**
- * 26.1: "After GW combat cards are flipped faceup, players may give their GW
- * combat card(s) to another player(s) in their alliance."
- *
- * The transfer window is the planning step, after `beginGwTurn` has flipped
- * every in-front card faceup.  Only faceup cards can move (a card still
- * facedown is not usable this turn, and the printed window opens *after* the
- * flip), the recipient must be on the donor's GW side, and the card keeps its
- * faceup state: it stays usable for the rest of this planning/maneuver turn.
- */
+/** 26.1: after the planning flip, a faceup GW combat card may be given to an ally and stays faceup and usable this turn. */
 export const giftGwCombatCard = (
   G: ImperialElegyState,
   from: Power,
@@ -265,11 +231,7 @@ export const giftGwCombatCard = (
   return {ok: true, from, to, cardId};
 };
 
-/**
- * 27.5's march/rail test, extracted so the board's legal-target model can ask
- * the engine directly.  Pure: it reads `G` and never mutates it, so a UI call
- * cannot change the game.
- */
+/** 27.5's march/rail test, pure, so the board's legal-target model can ask the engine directly. */
 export const gwLandMoveProblem = (
   G: ImperialElegyState,
   power: Power,
@@ -288,8 +250,7 @@ export const gwLandMoveProblem = (
   if (unit.flags?.deployedThisImpulse === true) {
     return fail("invalidTarget", "A unit deployed this impulse cannot move (15.2.3)");
   }
-  // 30.1: a space formally controlled by an eliminated power is not
-  // friendly, but other players may still march into (and out of) it.
+  // 30.1: a formerly controlled space is not friendly, but players may still march into (and out of) it.
   const freeMarchFrom = formerlyControlledMarchAllowed(G, power, unit.space);
   if (!maneuverFriendly(G, unit.space, power) && !freeMarchFrom) {
     return fail("invalidTarget", "The unit starts in an unfriendly space");
@@ -303,8 +264,7 @@ export const gwLandMoveProblem = (
       return fail("invalidTarget", "March destination must be friendly");
     }
   } else if (!friendlyLandPath(G, power, unit.space, to)) {
-    // 30.1: "all spaces formally controlled by the eliminated power must be
-    // occupied ... before players may rail through them."
+    // 30.1: formerly controlled spaces must be occupied before rail may pass.
     if (railReachableIgnoringOccupation(G, power, unit.space, to)) {
       return fail(
         "invalidTarget",
@@ -318,11 +278,7 @@ export const gwLandMoveProblem = (
 
 export type {GwSide};
 
-/**
- * Faceup GW combat cards by holder.  One power may hold BOTH GW-03 and GW-04
- * (26.1), so a holder maps to a single id when it has one card and to an array
- * when it has two.
- */
+/** 26.1: faceup combat cards by holder — one id, or an array when a power holds both GW-03 and GW-04. */
 export type FaceupCombatMap = Partial<Record<Power, CardId | CardId[]>>;
 
 export interface GwTurnBegin {
@@ -437,10 +393,7 @@ export interface GwWinterSuccess {
   result: ImperialElegyState["result"];
   /** GW-08/09: pressured players that failed the attack condition. */
   politicalPressureLosses?: Power[];
-  /**
-   * 29.3: the winter is waiting for the neutral-entry decisions.  No turn
-   * advance or planning reset has happened yet; the pending decision is open.
-   */
+    /** 29.3: the winter waits on neutral-entry decisions; no turn advance or planning reset yet. */
   awaitingNeutrals?: boolean;
   /** 29.3 roll-off order (highest first), for the log/tests. */
   neutralOrder?: Power[];
@@ -450,10 +403,7 @@ export interface GwWinterSuccess {
   usStabilityLoss?: number;
   /** 29.2.1: colonial-war stability changes. */
   colonialStability?: {power: Power; delta: number; reason: string}[];
-  /**
-   * 29.2: the colonial transfers actually applied this winter, from both the
-   * interactive choices and the deterministic fallback.
-   */
+    /** 29.2: colonial transfers applied this winter, from interactive choices and the fallback. */
   colonialTransfers?: {
     region: "africa" | "asia";
     side: GwSide;
@@ -461,10 +411,7 @@ export interface GwWinterSuccess {
     space: SpaceId;
     from: string | null;
   }[];
-  /**
-   * 29.2: the winter stopped after the colonial war to let the winning
-   * alliances choose their spaces / bonus-CP split.  The turn has not advanced.
-   */
+    /** 29.2: the winter stopped after the colonial war for the winners' choices; no turn advance. */
   awaitingColonialChoices?: boolean;
 }
 
@@ -521,11 +468,7 @@ const sideOf = (G: ImperialElegyState, power: Power): GwSide | null => {
   return null;
 };
 
-/**
- * Faceup combat cards are public information.  They live in top-level
- * `G.flags` (the per-power `flags` bag is redacted in `playerView`) as a
- * compact `GE:IE-GW-03,FR:IE-GW-04` string.
- */
+/** Faceup combat cards are public: top-level `G.flags` (the per-power bag is redacted in `playerView`). */
 const FACEUP_COMBAT_FLAG = "gwFaceupCombat";
 
 const parseFaceupCombat = (raw: unknown): Partial<Record<Power, CardId>> => {
@@ -572,11 +515,7 @@ const livingPowers = (G: ImperialElegyState, powers: Power[]): Power[] =>
 
 // ------------------------------------------------------------------ 29.1 blockade
 
-/**
- * The printed maximum industry level: Germany's display has an industry box 7,
- * every other display stops at 6 (`POWER_DEFS[].industryCards` has 8/7
- * entries, indices 0..7/0..6).
- */
+/** The printed maximum industry: Germany 7, everyone else 6 (`POWER_DEFS[].industryCards`). */
 export const printedMaxIndustry = (power: Power): number =>
   Math.max(3, POWER_DEFS[power].industryCards.length - 1);
 
@@ -596,22 +535,13 @@ export const setMaxIndustry = (G: ImperialElegyState, power: Power, value: numbe
   return next;
 };
 
-/**
- * 29.1: the blockaded players.  A player is blockaded when every naval box it
- * can trace to from its capital is a Baltic/Black Sea box (or it can reach
- * none at all).
- */
+/** 29.1: blockaded players — every naval box reachable from the capital is Baltic/Black Sea, or none is. */
 export const blockadePlan = (G: ImperialElegyState): Power[] => {
   if (!G.gw?.active) return [];
   return livingPowers(G, [...G.gw.belligerents]).filter((power) => blockadedAt(G, power));
 };
 
-/**
- * 29.1 cadence: at the end of each GW *year* (the GW turn counter is the year,
- * so turn 0 — the outbreak turn — is excluded) every blockaded player's
- * maximum industry drops by one, never below 3, and its current industry is
- * clamped to the new maximum.
- */
+/** 29.1: at the end of each GW year (turn 0 excluded) a blockaded player's max industry drops one, never below 3. */
 const applyBlockade = (
   G: ImperialElegyState,
   turnBefore: number,
@@ -621,9 +551,7 @@ const applyBlockade = (
   if (!G.gw) return {blockaded, industryLost};
   for (const power of blockadePlan(G)) {
     blockaded.push(power);
-    // GW turn 0 is the outbreak turn, not a year: the set is still recorded (it
-    // is the blockade in force for the next turn, which GW-07 reads) but no
-    // maximum-industry reduction happens.
+    // GW turn 0 is the outbreak turn: the set is still recorded (GW-07 reads it) but no maximum-industry reduction happens.
     if (turnBefore <= 0) continue;
     const before = maxIndustryOf(G, power);
     const after = setMaxIndustry(G, power, before - 1);
@@ -644,11 +572,7 @@ const firstLivingOrderIndex = (G: ImperialElegyState): number => {
   return G.gw.order.findIndex((slot) => isPower(slot) && !G.powers[slot].eliminated);
 };
 
-/**
- * 15.1's "opposing units" battle is fought by the initiative-higher side.  In
- * the GW that is the 30.1 order track, with the bonus/IT/US slots skipped: they
- * name no belligerent of their own.
- */
+/** 15.1: the "opposing units" battle is fought by the higher side on the 30.1 order, skipping bonus/IT/US slots. */
 const gwInitiativeOrder = (G: ImperialElegyState): Power[] =>
   !G.gw ? [] : G.gw.order.filter((slot): slot is Power => isPower(slot));
 
@@ -669,14 +593,7 @@ const pickSidePower = (G: ImperialElegyState, side: GwSide): Power | null => {
   return livingPowers(G, side === "te" ? G.gw.te : G.gw.ta)[0] ?? null;
 };
 
-/**
- * Eligible players for the order's `"bonus"` slot (25.7.1).
- *
- * 30.1 grants the marker to the eliminated power's alliance, which can leave
- * the alliances equal in size; the recorded `bonusImpulseSide` therefore wins
- * over the 25.7.1/29.3 size heuristic.  Older saves/tests without the record
- * keep the historic "outnumbered alliance" behaviour.
- */
+/** 25.7.1: eligible players for the `"bonus"` slot; 30.1's recorded `bonusImpulseSide` wins over the size heuristic. */
 const bonusImpulseCandidates = (G: ImperialElegyState): {powers: Power[]; side: GwSide} | null => {
   if (!G.gw) return null;
   const {te, ta} = orderSideCounts(G);
@@ -687,9 +604,7 @@ const bonusImpulseCandidates = (G: ImperialElegyState): {powers: Power[]; side: 
     .filter((power) => G.gw!.belligerents.includes(power));
   if (sidePowers.length === 0) return null;
   if (sidePowers.every((power) => (G.powers[power].gwBudget ?? 0) <= 0)) return null;
-  // The first player in alliance order submits the alliance's decision, as in
-  // colonial-war choices. Any living member may act, including one that passed
-  // earlier or has no budget and wishes to pass this optional impulse.
+  // The first player in alliance order submits the decision, as in colonial-war choices; any living member may act or pass this optional impulse.
   const ordered = G.gw.order.filter((slot): slot is Power => isPower(slot) && sidePowers.includes(slot));
   return {powers: [...new Set([...ordered, ...sidePowers])], side};
 };
@@ -715,14 +630,11 @@ const activateImpulse = (
   // 15.2.3/29.3: a unit deployed during the previous impulse may act now.
   clearDeployedThisImpulse(G);
   G.flags.gwBonusImpulse = bonus;
-  // 26.3: an "IT"/"US" slot is that major's own impulse, run by a player on
-  // its side with the major's budget and units.
+  // 26.3: an "IT"/"US" slot is that major's own impulse, run by a player on its side with the major's budget and units.
   G.flags.gwAllyImpulse = kind === "ally" && (slot === "IT" || slot === "US") ? slot : "";
   const side = sideOf(G, power);
   log(G, power, "gwImpulse", {kind, index, slot, bonus});
-  // 5.5.3 / 5.6.2: the incoming belligerent's start-of-impulse penalties.
-  // Run upkeep before creating the new 27.1 ledger, so a legacy state (no
-  // ledger yet) is still checked with its pre-26.3 own-stack upkeep rules.
+  // 5.5.3 / 5.6.2: start-of-impulse penalties, run before the new 27.1 ledger so a legacy state is still checked with its pre-26.3 own-stack upkeep.
   delete G.flags.impulseUpkeepStamp;
   if (kind !== "neutral") beginImpulseUpkeep(G, ctx, power);
   beginGwImpulse(G, power);
@@ -787,18 +699,13 @@ const MAJOR_CONTROL: Record<"IT" | "US", readonly string[]> = {
   US: ["US", "United States"],
 };
 
-/**
- * Whether `power` commands `unit` for a GW maneuver: its own units, or the
- * US/Italian units during that major's impulse (26.3).
- */
+/** 26.3: `power` commands its own units, or the US/Italian units during that major's impulse. */
 const commandsUnit = (G: ImperialElegyState, power: Power, unit: Unit | undefined): unit is Unit => {
   if (!unit) return false;
   const major = gwAllyImpulseFor(G, power);
   if (major !== null) return unit.owner === major;
   if (unit.owner === power) return true;
-  // 15.4: a controlled minor contributes ordinary army/fleet counters to its
-  // controller's maneuvers. Elite corps/fleets are not army counters and must
-  // still be rejected (see commandsRailMinorArmy for the rail action).
+  // 15.4: a controlled minor contributes ordinary army/fleet counters to its controller's maneuvers; EC/EF are not army counters and stay rejected.
   if (isPower(unit.owner) || unit.owner === "US" || unit.owner === "IT") return false;
   return (isArmyKind(unit.kind) || isNavalKind(unit.kind)) && minorController(G, unit.owner) === power;
 };
@@ -806,16 +713,7 @@ const commandsUnit = (G: ImperialElegyState, power: Power, unit: Unit | undefine
 /** Unit kinds a controlled allied minor may contribute to a GW rail action (15.4). */
 const GW_MINOR_RAIL_ARMY_KINDS: readonly Unit["kind"][] = ["army", "reserveArmy", "minorArmy"];
 
-/**
- * 15.4 + 27.5: "Minor powers that are allied to a player move as part of their
- * controlling player's march, rail, and naval movement actions."  A GW Rail
- * Move therefore carries a controlled allied minor's army with the same
- * command rules as the free 33.5 TSRR move in `moves.ts#tsrrMinorRailDecision`:
- * the minor must be controlled by the railing power and the counter must be an
- * army (not an EC/EF).  The action still costs the controller exactly 1 CP and
- * obeys the ordinary destination/path rules.  A US/Italian impulse may only
- * move that major's own units (26.3), so it never carries a minor.
- */
+/** 15.4 + 27.5: a controlled allied minor's army may join a GW rail move (not EC/EF), as in 33.5's TSRR move. */
 const commandsRailMinorArmy = (G: ImperialElegyState, power: Power, unit: Unit | undefined): unit is Unit => {
   if (!unit || isPower(unit.owner)) return false;
   if (gwAllyImpulseFor(G, power) !== null) return false;
@@ -835,11 +733,7 @@ const maneuverFriendly = (G: ImperialElegyState, space: SpaceId, power: Power): 
 const landSpace = (G: ImperialElegyState, space: SpaceId): boolean =>
   Boolean(G.spaces[space]) && !isNavalBox(space);
 
-/**
- * 27.5.2: a drafted reduced army goes in a controlled home key with room under
- * 5.5.1 and without a trench battle marker.  `first` is excluded from the
- * second army's choices: "no more than one per space".
- */
+/** 27.5.2: a drafted reduced army goes in a controlled home key with room and no trench marker; one per space. */
 const gwDraftSpaceAllowed = (
   G: ImperialElegyState,
   power: Power,
@@ -850,13 +744,11 @@ const gwDraftSpaceAllowed = (
   const state = G.spaces[space];
   const type = SPACES[space]?.type;
   if (!state || type === undefined || isNavalBox(space)) return false;
-  // "Home key": a printed key space (the German/Italian unification spaces are
-  // key spaces without a printed key type, so `isKey` would wrongly skip them).
+  // "Home key": unification spaces are printed keys without a key type, so this tests the raw type rather than `isKey`.
   if (type !== "key" && type !== "capital" && type !== "subcapital") return false;
   if (!ownsKey(G, space, power) || !isHomeSpace(G, space, power)) return false;
   if (state.trench) return false;
-  // 33.6: a drafted Ottoman army takes the family of the space it appears in,
-  // so a family with no printed counter left cannot accept the draft.
+  // 33.6: a drafted OT army takes the space's family, so a family with no printed counter left cannot accept the draft.
   if (power === "OT" && !hasOttomanArmyCounterFor(G, ottomanArmyTypeFor(space))) return false;
   return armyEndProblem(G, space, 1) === null;
 };
@@ -874,15 +766,7 @@ export interface GwDraftEfChoice {
   kind: "expeditionary" | "eliteColonialEf";
 }
 
-/**
- * 27.5.2: "instead of placing two reduced armies they can substitute 1 EF for
- * an army.  That EF may be placed in a controlled home key or in a controlled
- * colonial home key with a LoC (in both cases the spaces cannot contain a
- * trench marker).  Players can also rebuild Elite Colonial EFs in this manner."
- *
- * The EF is the second placement (the first army is already down), and the
- * printed "no more than one per space" keeps it out of the first space.
- */
+/** 27.5.2: one drafted army may be replaced by an EF in a controlled home/colonial key with a LoC and no trench. */
 export const gwDraftEfChoices = (
   G: ImperialElegyState,
   power: Power,
@@ -903,14 +787,7 @@ export const gwDraftEfChoices = (
   return out;
 };
 
-/**
- * 27.5.2: "Likewise, the FR player can rebuild the Zouaves in this manner" —
- * the eliminated Zouave may replace one of the two drafted armies.  Algeria is
- * the printed rebuild space (33.3), so the placement is fixed: FR only, no
- * trench marker, and the Zouave counter must be out of play.  The draft's
- * "no more than one per space" rule does not bind here because the Zouave is
- * not an army counter, but the stacking limit still has to hold.
- */
+/** 27.5.2: FR may rebuild the Zouaves in Algeria (33.3) instead of a drafted army — FR only, no trench, counter out of play. */
 export const gwDraftZouaveChoice = (
   G: ImperialElegyState,
   power: Power,
@@ -929,15 +806,7 @@ export const gwDraftZouaveChoice = (
   return {space};
 };
 
-/**
- * Everything 27.5.2 needs from the board before a draft may start.
- *
- * The board's action row and the live move must answer the same question, or
- * the panel offers a Draft the engine then refuses with no reason the reader
- * can see (a full home key and an exhausted army-counter pool were both
- * reported that way).  The checks are pure and run before the first army is
- * placed, so the row can call this on every render.
- */
+/** 27.5.2 pre-flight checks, shared by the action row and the move so no refused draft is offered. */
 export interface GwDraftProblem {
   error: GwFlowError;
   message: string;
@@ -958,15 +827,10 @@ export const gwDraftProblem = (
   if (G.powers[power].manpower < 1) {
     return {error: "noManpower", message: "Not enough manpower to draft"};
   }
-  // 4.2: two reduced armies are two army counters (the second is forfeited
-  // when there is nowhere legal to put it, but a full draft needs both).
-  // 27.5.2: an allied minor army or the FR Zouaves may replace the second
-  // army, so one own counter is then enough.
-  // 27.5.2's draft builds British armies (the UK's other standing counters
-  // are Indian/CW), so the UK asks its British pool, not the mixed chart
-  // total.  The Ottomans draw from both printed families: the chosen space's
-  // family is checked by `gwDraftSpaceAllowed`, and this total check keeps a
-  // two-army draft from starting when only one own counter exists.
+  // 4.2/27.5.2: two reduced armies are two army counters, but an allied minor
+  // army or the FR Zouaves may replace the second, so one own counter is then
+  // enough.  The UK asks its British pool (its other standing counters are
+  // Indian/CW); the Ottomans ask both printed families, and the chosen space's family is checked by `gwDraftSpaceAllowed`.
   const remaining = power === "UK"
     ? ukArmyCounterRemaining(G, "british")
     : power === "OT"
@@ -1005,14 +869,7 @@ const gwDraftMinorSpaceAllowed = (
   return armyEndProblem(G, space, 1) === null;
 };
 
-/**
- * 27.5.2: "Players may also substitute an allied minor power army for 1 of
- * their own armies during a draft action.  Allied minor power armies must be
- * built in a home space belonging to that minor power."
- *
- * The substitution is the second placement of the existing draft pending, so
- * the first drafted army still uses a home key of the drafting player.
- */
+/** 27.5.2: an allied minor's army may replace one drafted army, built in that minor's home space. */
 export const gwDraftMinorChoices = (
   G: ImperialElegyState,
   power: Power,
@@ -1058,11 +915,7 @@ const gwDraftEfAllowed = (
   (choice) => choice.space === space && choice.kind === kind,
 );
 
-/**
- * 27.5.2: the second drafted reduced army.  A null `space` forfeits it (the
- * player declined, or there was nowhere legal to put it); the first army and
- * the single CP/manpower cost have already been applied by the draft action.
- */
+/** 27.5.2: the second drafted army; a null choice forfeits it after the first army and the cost are applied. */
 export const resolveGwDraftSecond = (
   G: ImperialElegyState,
   _ctx: Ctx | undefined,
@@ -1151,20 +1004,12 @@ const friendlyLandPath = (
   return false;
 };
 
-/**
- * 30.1: rail is limited to the friendly network, and a space formally
- * controlled by a departed power joins that network only once it is occupied
- * (including by that power's former allies).
- */
+/** 30.1: rail follows the friendly network; a formerly controlled space joins only once occupied. */
 const railPassable = (G: ImperialElegyState, power: Power, space: SpaceId): boolean =>
   maneuverFriendly(G, space, power) ||
   (isFormerlyControlledSpace(G, space) && formerlyControlledRailAllowed(G, power, space));
 
-/**
- * The same search with 30.1's occupation requirement set aside.  It is only
- * used to report that a failed rail path was blocked by an unoccupied formerly
- * controlled space rather than by the ordinary friendly-network rule.
- */
+/** The same search without 30.1's occupation requirement, to report that specific block. */
 const railReachableIgnoringOccupation = (
   G: ImperialElegyState,
   power: Power,
@@ -1225,18 +1070,7 @@ const navalDestinationAllowed = (
 
 // ------------------------------------------------------------------ planning
 
-/**
- * Start (or restart) GW planning for the current `G.gw.turn`.
- *
- * This is deliberately idempotent enough to be called from the phase
- * `onBegin` hook and from `resolveGwWinter`:
- *   - existing held GW cards are kept, missing ones are dealt;
- *   - combat-typed cards are marked faceup for the turn;
- *   - every power's GW budget is recalculated (Second Empire France +1);
- *   - per-turn flags and bonus-impulse records are reset.
- *
- * It does not advance `G.gw.turn`; winter owns the turn advance.
- */
+/** Start (or restart) GW planning: keep/deal cards, mark combat cards faceup, reset budgets and per-turn flags.  Winter owns the turn advance. */
 export const beginGwTurn = (G: ImperialElegyState, ctx: Ctx): GwBeginResult => {
   if (!G.gw?.active) return fail("noGreatWar", "The Great War is not active");
   const gw = G.gw;
@@ -1244,10 +1078,8 @@ export const beginGwTurn = (G: ImperialElegyState, ctx: Ctx): GwBeginResult => {
   const dealt: Partial<Record<Power, CardId>> = {};
   const faceupCombat: FaceupCombatMap = {};
   const budgets: Partial<Record<Power, number>> = {};
-  // The phase onBegin hook may run after `resolveGwWinter` already began this
-  // planning step.  Budgets (and the one-shot bonus CP) are therefore only set
-  // on the first pass for this GW turn; card dealing and trench placement stay
-  // idempotent and always run.
+  // The phase onBegin hook may run after `resolveGwWinter` began this step, so
+  // budgets (and the one-shot bonus CP) are set once per GW turn; dealing and trench placement stay idempotent.
   const firstBudgetPass = gw.budgetTurn !== turn;
 
   gw.bonusImpulses = [];
@@ -1262,8 +1094,7 @@ export const beginGwTurn = (G: ImperialElegyState, ctx: Ctx): GwBeginResult => {
     gw.italyBudget = 2;
   }
   delete G.flags[FACEUP_COMBAT_FLAG];
-  // 26.1: facedown GW combat cards are flipped faceup during planning and may
-  // be used by the player they sit in front of this turn.
+  // 26.1: facedown GW combat cards flip faceup here and are usable by the player they sit in front of this turn.
   flipFacedownGwCombatCards(G);
   for (const power of POWERS) {
     const p = G.powers[power];
@@ -1290,15 +1121,11 @@ export const beginGwTurn = (G: ImperialElegyState, ctx: Ctx): GwBeginResult => {
     delete G.flags.usCpTransferDone;
   }
 
-  // 28.1: "At the start of GW turn 1 all keys automatically contain trenches."
-  // Turn 0 is the outbreak turn and has none.  Idempotent: an existing trench
-  // battle marker/terrain survives a repeated planning begin, so this can be
-  // called from the phase hook as often as boardgame.io likes.
+  // 28.1: "At the start of GW turn 1 all keys automatically contain trenches." Turn 0 has none; idempotent, so a repeated planning begin keeps the terrain.
   if (turn >= 1) {
     let placed = 0;
     for (const def of Object.values(SPACES)) {
-      // A printed key is any key/capital/subcapital, including minor-power
-      // home keys (they have no player `keyType`).
+      // A printed key is any key/capital/subcapital, including minor-power home keys (they have no player `keyType`).
       if (def.type !== "key" && def.type !== "capital" && def.type !== "subcapital") continue;
       const state = G.spaces[def.id];
       if (!state) continue;
@@ -1311,50 +1138,39 @@ export const beginGwTurn = (G: ImperialElegyState, ctx: Ctx): GwBeginResult => {
       const hadLine = state.trenchLine === true;
       state.trenchLine = true;
       if (!hadLine) placed += 1;
-      // 28.1's automatic trench is *terrain*, not a 28.1.1 trench battle
-      // marker.  The War tab reads `gw.trenches` as the marker list, so
-      // seeding a "deadlock" entry for every key made all 107 keys look like
-      // live deadlocked trench battles before a single attack.  Only
-      // `setTrenchBattleMarker` writes this record now.
+      // 28.1's automatic trench is terrain, not a 28.1.1 battle marker: the War
+      // tab reads `gw.trenches` as the marker list, and only `setTrenchBattleMarker` writes that record.
     }
     if (placed > 0) log(G, undefined, "trenchesPlaced", {turn, count: placed});
   }
 
-  // Clean any GW card that leaked into the action discard pile (older saves or
-  // the generic GW-event path) into the GW discard pile.  The action discard
-  // is reshuffled into the ACTION deck, so a GW card must never stay there.
+  // Clean a GW card that leaked into the action discard (older saves or the
+  // generic GW-event path) into the GW discard: the action discard is reshuffled into the ACTION deck, where a GW card must never be.
   const greatWarIds = new Set(CARDS.greatWar.map((card) => card.id));
   const strayGw = G.discard.filter((id) => greatWarIds.has(id));
   if (strayGw.length > 0) {
     gw.discard = [...new Set([...(gw.discard ?? []), ...strayGw])];
     G.discard = G.discard.filter((id) => !greatWarIds.has(id));
   }
-  // 26.0: "At the start of the planning step reshuffle the GW discard pile
-  // into the GW card deck, then deal all players ... one GW card."  The
-  // recycled cards rejoin the pool below; cards in front of a player (26.1)
-  // and cards still held stay out.  Run once per planning step so a re-entrant
-  // phase hook cannot hand out a second card.
+  // 26.0: "At the start of the planning step reshuffle the GW discard pile into
+  // the GW card deck, then deal ... one GW card."  Runs once per planning step so a re-entrant phase hook cannot deal a second card.
   if (firstBudgetPass && (gw.discard?.length ?? 0) > 0) {
     const reshuffled = [...new Set(gw.discard)];
     gw.discard = [];
     log(G, undefined, "deckReshuffled", {deck: reshuffled.length});
   }
-  // The card pool is the printed GW deck minus removed cards and cards still
-  // held by a power.  A card held over from last turn is kept (not redrawn).
+  // The pool is the printed GW deck minus removed and held cards; a card held over from last turn is kept.
   const held = new Set<CardId>();
-  // Cards in front of a player are out of the GW deck until played; never
-  // deal a second copy while one sits on the table (26.1).
+  // Cards in front of a player are out of the deck until played (26.1).
   for (const entry of gwCombatCardsInFront(G)) held.add(entry.cardId);
-  // Cards in either discard pile are not dealt: a GW-05/GW-06 that was just
-  // played must not be dealt straight back to a player.
+  // Neither discard pile is dealt: a just-played GW-05/GW-06 must not come straight back to a player.
   for (const id of gw.discard ?? []) held.add(id);
   for (const id of G.discard) if (greatWarIds.has(id)) held.add(id);
   for (const power of POWERS) {
     const p = G.powers[power];
     const card = p.gwCard;
     if (card === null || card === undefined) continue;
-    // Defensive cleanup for older saves: removed or duplicated cards go back
-    // to the pool instead of being kept faceup forever.
+    // Defensive cleanup for older saves: removed or duplicated cards go back to the pool instead of being kept faceup forever.
     if (G.removed.includes(card) || held.has(card)) {
       p.gwCard = null;
       continue;
@@ -1376,20 +1192,13 @@ export const beginGwTurn = (G: ImperialElegyState, ctx: Ctx): GwBeginResult => {
       dealt[power] = card;
     }
   }
-  // Only cards lying in front of a player are faceup combat cards (26.1).
-  // Held GW cards (including GW-05) are not marked faceup; the planning step
-  // has just flipped the in-front facedown cards above.  A holder may have
-  // both GW-03 and GW-04.
+  // Only cards lying in front of a player are faceup combat cards (26.1).  Held GW cards (including GW-05) are not marked faceup; a holder may have both GW-03 and GW-04.
   Object.assign(faceupCombat, faceupFromInFront(G));
   G.flags[FACEUP_COMBAT_FLAG] = serializeFaceupCombat(faceupCombat);
 
-  // 33.2 Rapid Deployment: a UK that joins the Great War while neutral gets
-  // the grant when the next planning step opens (the outbreak grants it when
-  // the UK starts as a belligerent).
+  // 33.2 Rapid Deployment: a UK that joins while neutral gets the grant when the next planning step opens (the outbreak grants it if the UK starts at war).
   if (gw.belligerents.includes("UK")) grantRapidDeployment(G, "gw");
-  // 33.2 "Join Your Country's Army!": armies gained during the Outbreak Step
-  // are placed in London during the Planning Step of GW turn 1, even if the UK
-  // is neutral at this point.
+  // 33.2 "Join Your Country's Army!": outbreak armies are placed in London in the Planning Step of GW turn 1, even if the UK is neutral here.
   const joinArmies = placeJoinYourCountrysArmy(G);
   if (joinArmies > 0) log(G, "UK", "joinYourCountrysArmy", {armies: joinArmies});
 
@@ -1400,9 +1209,7 @@ export const beginGwTurn = (G: ImperialElegyState, ctx: Ctx): GwBeginResult => {
   const firstPower = firstIndex >= 0 ? (gw.order[firstIndex] as Power) : null;
   if (firstPower) G.activePower = firstPower;
   G.turnIndex = firstIndex >= 0 ? firstIndex : 0;
-  // `beginGwTurn` is re-runnable (the planning phase hook calls it again after
-  // `prepBegin` has already run it), so the history line is written once per
-  // GW turn instead of once per call.
+  // `beginGwTurn` is re-runnable, so the history line is written once per turn.
   if (G.flags.gwPlanningLoggedTurn !== turn) {
     log(G, undefined, "gwPlanning", {turn});
     G.flags.gwPlanningLoggedTurn = turn;
@@ -1421,12 +1228,7 @@ export const beginGwTurn = (G: ImperialElegyState, ctx: Ctx): GwBeginResult => {
   };
 };
 
-/**
- * 33.2 "Join Your Country's Army!" / 25.6.1: at the start of the Planning Step
- * of GW turn 1, place every army the UK gained during the Outbreak Step in
- * London, at full strength and without any manpower cost, and set the printed
- * reminder marker.  Idempotent and neutral-UK safe; returns the number placed.
- */
+/** 33.2 / 25.6.1: at the start of GW turn 1's Planning Step, place the UK's outbreak armies in London free at full strength. */
 export const placeJoinYourCountrysArmy = (G: ImperialElegyState): number => {
   if (!G.gw?.active) return 0;
   if (G.gw.turn < 1) return 0;
@@ -1435,8 +1237,7 @@ export const placeJoinYourCountrysArmy = (G: ImperialElegyState): number => {
   const count = Math.floor(pending);
   delete G.powers.UK.flags.joinYourCountrysArmyPending;
   for (let i = 0; i < count; i += 1) {
-    // Full-strength British armies; 33.2 says the free outbreak armies do not
-    // cost manpower, so no manpower is charged here.
+    // Full-strength British armies: 33.2 says the free outbreak armies cost no manpower.
     placeUnit(G, "UK", "army", "london", 2);
   }
   // The printed reminder counter; it also records that the placement ran.
@@ -1449,9 +1250,8 @@ export const startGwManeuver = (G: ImperialElegyState, ctx: Ctx): GwManeuverBegi
   if (!G.gw?.active) return fail("noGreatWar", "The Great War is not active");
   if (G.phase !== "gwPlanning") return fail("wrongPhase", "Not in the GW planning step");
   if (G.pending !== null) return fail("pending", "A pending decision blocks the maneuver step");
-  // 25.7: the alliance orders chosen during GW turn 0 planning are revealed
-  // when the maneuver begins.  An alliance that did not submit one keeps 4.3
-  // seat order; later GW years never rebuild (30.1 owns the order then).
+  // 25.7: the GW turn 0 alliance orders are revealed when the maneuver begins; an
+  // alliance that did not submit keeps 4.3 seat order, and later years never rebuild (30.1 owns the order then).
   if (G.gw.turn === 0 && G.gw.orderChoice && (G.gw.orderChoice.te !== null || G.gw.orderChoice.ta !== null)) {
     rebuildGwOrder(G);
   }
@@ -1469,12 +1269,9 @@ export const startGwManeuver = (G: ImperialElegyState, ctx: Ctx): GwManeuverBegi
   G.flags.gwAllyImpulse = "";
   beginGwImpulse(G, power);
   log(G, undefined, "gwManeuver", {turn: G.gw.turn});
-  // 34.4.5 (errata): a bot belligerent redeploys for free before the first impulse
-  // of the GW turn.  Run before the upkeep penalties and the 15.1 battles so both
-  // use the redeployed positions.
+  // 34.4.5 (errata): a bot belligerent redeploys for free before the first impulse, before upkeep and the 15.1 battles so both use the new positions.
   botFreeRedeployment(G, ctx, gwBotPowers(G), `gw:${G.gw.turn}`);
-  // 30.1 can replace the first player with a bonus marker. That slot must also
-  // act at the beginning of subsequent years, before the first living player.
+  // 30.1 can replace the first player with a bonus marker. That slot must also act at the beginning of subsequent years, before the first living player.
   if (G.gw.order.slice(0, index).includes("bonus")) {
     G.turnIndex = G.gw.order.length - 1;
     const first = advanceGwImpulse(G, ctx);
@@ -1490,16 +1287,12 @@ export const startGwManeuver = (G: ImperialElegyState, ctx: Ctx): GwManeuverBegi
   delete G.flags.impulseUpkeepStamp;
   beginImpulseUpkeep(G, ctx, power);
   // 15.1: opposing fleets sharing a naval box fight immediately.  A pending
-  // upkeep decision leaves the contacts queued; `resolvePending` drains them
-  // once that decision closes.
+  // upkeep decision leaves the contacts queued; `resolvePending` drains them once that decision closes.
   beginNavalStartBattles(G, ctx, gwInitiativeOrder(G));
   return {ok: true, power, index, order: G.gw.order};
 };
 
-/**
- * CP transfer during planning: one belligerent hands part of its GW budget to
- * an ally.  Once per planning step per donor, and only within the same side.
- */
+/** CP transfer during planning: one belligerent hands budget to an ally, once per step and only within the side. */
 export const transferGwBudget = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -1541,13 +1334,7 @@ export const transferGwBudget = (
   };
 };
 
-/**
- * 26.2's US LoC: the US entry force sits in The South and traces through its
- * own and its allies' spaces (ports and sea boxes) to the recipient's capital.
- * The US has no controller-style minor home outside The South, so the shared
- * `minorHasLoc` path cannot be used directly; this is the same 5.6 sea/land
- * trace read from the major's entry base.
- */
+/** 26.2: the US traces a LoC from The South through friendly spaces (5.6); `minorHasLoc` cannot serve it. */
 const usTransferLoc = (G: ImperialElegyState, target: SpaceId): boolean => {
   if (!G.gw) return false;
   const usSide = allySide(G, "US");
@@ -1592,13 +1379,7 @@ const usTransferLoc = (G: ImperialElegyState, target: SpaceId): boolean => {
   return false;
 };
 
-/**
- * 26.2: "All belligerent players, and the US if it's in the war, can also
- * transfer 1 CP to an ally, but they must be able to trace a LoC to that
- * power."  The US has no seat, so the player running its side performs the
- * major's transfer; the donor budget is `G.gw.usBudget` and the once-per-turn
- * guard is `G.flags.usCpTransferDone` (reset in `beginGwTurn`).
- */
+/** 26.2: belligerents and the US may give 1 CP to an ally with a LoC; the US side performs it (`G.flags.usCpTransferDone`). */
 export const transferGwMajorBudget = (
   G: ImperialElegyState,
   _ctx: Ctx,
@@ -1644,9 +1425,8 @@ export const revealGwCombatCard = (G: ImperialElegyState, power: Power): GwRevea
   if (!p) return fail("invalidTarget", `Unknown power ${power}`);
   const cardId = p.gwCard;
   if (!cardId) return fail("noCard", `${power} has no GW card`);
-  // GW-03/GW-04 have the facedown in-front lifecycle (26.1); GW-06 is printed
-  // as a response but is played as a combat card, so it may also be revealed
-  // faceup.  GW-05's event mode flips another card instead of being revealed.
+  // GW-03/GW-04 have the facedown in-front lifecycle (26.1); GW-06 is printed as
+  // a response but played as a combat card, so it may be revealed too.  GW-05's event mode flips another card instead.
   if (cardId !== "IE-GW-03" && cardId !== "IE-GW-04" && cardId !== "IE-GW-06") {
     return fail("invalidCard", "Only GW combat cards can be faceup");
   }
@@ -1657,18 +1437,10 @@ export const revealGwCombatCard = (G: ImperialElegyState, power: Power): GwRevea
   return {ok: true, power, cardId};
 };
 
-/**
- * Faceup combat cards for the current turn, for display and validation.
- *
- * `syncFlag` is off for `playerView`: the view hook receives the master's game
- * object, which boardgame.io may hand over frozen, and a read-only view must not
- * write into it.  The returned map is the same either way.
- */
+/** Faceup combat cards for this turn; `syncFlag` is off for `playerView`, which may receive frozen state. */
 export const faceupCombatCards = (G: ImperialElegyState, syncFlag = true): FaceupCombatMap => {
-  // `G.gw.combatCardsInFront` is authoritative (26.1): it changes immediately
-  // when a card is placed or flipped, unlike the turn-start flag snapshot.
-  // `playerView` calls this for legacy saves too, where the flag bag can still
-  // be missing; read it through a local so the view hook never throws.
+  // `G.gw.combatCardsInFront` is authoritative (26.1): it changes immediately,
+  // unlike the turn-start flag snapshot.  `playerView` also calls this for legacy saves, where the flag bag can be missing, so read it through a local.
   const flags = G.flags as Record<string, boolean | number | string> | undefined;
   const live = faceupFromInFront(G);
   if (Object.keys(live).length > 0) {
@@ -1694,12 +1466,7 @@ export interface GwCombatFlipSuccess {
 
 export type GwCombatFlipResult = GwCombatFlipSuccess | GwFailure;
 
-/**
- * GW-05 "Capable Commander" may also be played as a normal event/response at
- * the start of an impulse to flip one facedown GW combat card faceup (26.1).
- * `holder`/`cardId` select the card when more than one is facedown; without
- * them the first facedown card is flipped.  The caller owns consuming GW-05.
- */
+/** 26.1: GW-05 may be played to flip one facedown combat card faceup; the caller consumes GW-05. */
 export const flipFaceDownGwCombatCard = (
   G: ImperialElegyState,
   holder?: Power,
@@ -1715,11 +1482,7 @@ export const flipFaceDownGwCombatCard = (
   return {ok: true, holder: entry.holder, cardId: entry.cardId};
 };
 
-/**
- * GW-05's non-battle mode: choose one facedown in-front card and flip it
- * faceup through the shared lifecycle helper.  The caller (the GW event /
- * response handler) owns consuming GW-05 itself.
- */
+/** GW-05's non-battle mode: flip one facedown in-front card; the caller consumes GW-05. */
 export const chooseGw05FlipCard = (
   G: ImperialElegyState,
   cardId?: CardId,
@@ -1760,8 +1523,7 @@ export const resolveGwBonusImpulse = (
 
   G.pending = null;
   if (optionId === "skip") {
-    // The alliance passes the slot; no player starts an impulse or pays upkeep,
-    // and no player's ordinary pass history or budget is changed.
+    // The alliance passes the slot: no impulse, upkeep or budget change.
     G.turnIndex = index;
     log(G, pending.power, "gwBonusImpulseSkipped", {side: candidates.side, index});
     return advanceGwImpulse(G, ctx);
@@ -1772,17 +1534,9 @@ export const resolveGwBonusImpulse = (
 };
 
 /**
- * Advance one impulse slot in `G.gw.order`.
- *
- * The order may contain `"bonus"`, `"IT"`, `"US"` and `null` slots.  A
- * `"bonus"` slot is not a power: it grants an extra impulse to the alliance
- * with fewer living order slots, chosen by that alliance. `"IT"`/`"US"`
- * slots use the major's own budget each cycle. A player's earlier pass does
- * not remove its slot; any action breaks the run of consecutive passes.
- *
- * The cursor is `G.turnIndex` rather than `order.indexOf(G.activePower)`:
- * a bonus impulse gives the SAME power a second consecutive slot, and an
- * index lookup by power name would jump back to its first slot.
+ * Advance one impulse slot: `"bonus"` is the smaller alliance's extra impulse,
+ * `"IT"`/`"US"` use the major's budget, and a pass never removes a slot.  The cursor is
+ * `G.turnIndex` because a bonus impulse repeats the same power's slot.
  */
 export const advanceGwImpulse = (G: ImperialElegyState, ctx: Ctx): GwImpulseResult => {
   if (!G.gw?.active) return fail("noGreatWar", "The Great War is not active");
@@ -1794,15 +1548,10 @@ export const advanceGwImpulse = (G: ImperialElegyState, ctx: Ctx): GwImpulseResu
   }
   const order = G.gw.order;
   if (order.length === 0) return fail("invalidOrder", "The GW order is empty");
-  // 30.0 / 30.1: an eliminated power leaves the belligerents and its position
-  // becomes a bonus slot for its alliance.  A seat that was eliminated while
-  // its impulse was open is still `G.activePower`, so it can reach the advance
-  // while the cursor stands on a slot its alliance now owns.  That slot is not
-  // this seat's to wind down: the alliance answers it (25.7.1, "any alliance
-  // member can act during a bonus impulse, but only one player is allowed to
-  // act ... players are always allowed to pass").  Advancing from the previous
-  // slot lets the bonus activation find the alliance instead of asking the dead
-  // seat forever.
+  // 30.0 / 30.1: an eliminated power's slot becomes a bonus slot for its
+  // alliance.  A seat eliminated while its impulse was open is still
+  // `G.activePower`; advancing from the previous slot lets the bonus activation
+  // find the alliance (25.7.1: any member may act or pass) instead of asking the dead seat forever.
   const deadSeatBonus =
     G.gw.order[G.turnIndex] === "bonus" &&
     !G.gw.belligerents.includes(G.activePower);
@@ -1810,8 +1559,7 @@ export const advanceGwImpulse = (G: ImperialElegyState, ctx: Ctx): GwImpulseResu
   if (!Number.isInteger(start) || start < 0 || start >= order.length) {
     start = order.findIndex((slot) => isPower(slot) && slot === G.activePower);
   }
-  // Finish remaining bonus/major slots before ending on consecutive passes.
-  // Empty budgets need no further military activation at all.
+  // Finish remaining bonus/major slots before ending on consecutive passes; empty budgets need no further military activation.
   const budgetsEmpty = G.gw.belligerents.every((p) => G.powers[p].eliminated || (G.powers[p].gwBudget ?? 0) <= 0) &&
     (!G.gw.usIn || G.gw.usBudget <= 0) && (!G.gw.italyIn || G.gw.italyBudget <= 0);
   if (budgetsEmpty && gwMilitaryFinished(G)) return beginGwNeutralImpulses(G, ctx);
@@ -1883,11 +1631,7 @@ export const beginGwNeutralImpulses = (G: ImperialElegyState, ctx: Ctx): GwImpul
 
 // ------------------------------------------------------------------ maneuver
 
-/**
- * 32.1: refuse a US army move that would leave the North America submap before
- * the enemy-held gate spaces (Mexico and/or Canada) are occupied.  Logs the
- * printed reason so the refusal is visible, then returns the flow failure.
- */
+/** 32.1: refuse a US army leaving North America before Mexico/Canada are occupied; logs the printed reason. */
 const usNorthAmericaExitGuard = (
   G: ImperialElegyState,
   power: Power,
@@ -1910,13 +1654,7 @@ const usNorthAmericaExitGuard = (
   );
 };
 
-/**
- * Validate and resolve one GW maneuver action.  Each action costs exactly one
- * GW budget point and mutates only the units/spaces/budget it touches.
- *
- * `landBattle` delegates to the existing combat entry point, so the normal
- * support/card/loss/retreat prompts are unchanged.
- */
+/** Resolve one GW maneuver action for one budget point; `landBattle` delegates to the normal combat prompts. */
 export const performGwManeuver = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -1934,14 +1672,11 @@ export const performGwManeuver = (
   if (destinationProblem !== null) return fail("invalidTarget", destinationProblem);
   const major = gwAllyImpulseFor(G, power);
   if (major !== null && !["landBattle", "march", "rail", "naval", "refit", "refitFleet"].includes(request.kind)) {
-    // A US/Italian impulse moves, fights and refits that major's own units.
-    // Player recruitment and joint operations cannot use the major's budget.
+    // A US/Italian impulse moves, fights and refits that major's own units. Player recruitment and joint operations cannot use the major's budget.
     return fail("invalidTarget", `Only movement and battles are possible during the ${major} impulse`);
   }
   const finish = (payload: Partial<GwManeuverSuccess> = {}): GwManeuverSuccess => {
-    // 15.3: every live land maneuver re-records occupation at the destination.
-    // The origin keeps its marker (persistence), so the vacated space is not
-    // reconciled here.
+    // 15.3: re-record occupation at the destination; the origin keeps its marker.
     if (request.kind === "march" || request.kind === "rail") {
       if (payload.to !== undefined) recordOccupation(G, payload.to);
       // GW-08/09: occupying an empty enemy key satisfies the attack condition.
@@ -1949,13 +1684,11 @@ export const performGwManeuver = (
     }
     recordGwAction(G, power, request.kind, allowance);
     if (allowance.funding === "staff") log(G, power, "superiorStaffWork", {space: payload.to, count: payload.unitIds?.length ?? 1, scope: "gw"});
-    // 30.1 safety net: a maneuver that leaves an enemy capital occupied (the
-    // normal case is a battle advance through `finishBattle`, but a forced or
-    // scripted occupation also passes here) surrenders its owner at once.
+    // 30.1 safety net: an enemy capital left occupied (normally a battle advance
+    // through `finishBattle`, but also a forced or scripted occupation) surrenders its owner at once.
     resolveCapitalSurrenders(G, ctx);
     log(G, power, "gwManeuverAction", {kind: request.kind, ...payload, cost: allowance.cost});
-    // 19.11: a land maneuver that displaced enemy ships has finished, so its
-    // deferred interception windows and naval battles open now.
+    // 19.11: the maneuver that displaced enemy ships has finished, so its deferred interception windows and naval battles open now.
     resolveDeferredNavalWork(G, ctx);
     return {
       ok: true,
@@ -1976,11 +1709,9 @@ export const performGwManeuver = (
         return fail("invalidTarget", "Deploy reserves must be in a home space or key you control");
       }
       // 15.2.3: "deploy reserve armies equal to half their industry (with a
-      // minimum of 1 and a maximum of 3)".  27.5 lists the 15.2.3 action
-      // unchanged for the GW, so one GW deploy may place the whole allowance.
+      // minimum of 1 and a maximum of 3)"; 27.5 lists the action unchanged, so one GW deploy may place the whole allowance.
       const limit = deployReserveLimit(G, power);
-      // A box resident is deployable whether it is a reserve army or 25.6's
-      // bonus army (both print as "in their reserve armies holding box").
+      // A box resident is deployable whether it is a reserve army or 25.6's bonus army (both live in the reserve box).
       const available = deployableReserveIds(G, power);
       const room = Math.max(
         0,
@@ -2018,8 +1749,7 @@ export const performGwManeuver = (
         p.reserves = p.reserves.filter((id) => id !== unitId);
         const unit = G.units[unitId];
         unit.space = request.space;
-        // 15.2.3: "An army that was placed using the deploy reserves action
-        // cannot attack, support, or move during the impulse it was placed."
+        // 15.2.3: "An army that was placed using the deploy reserves action cannot attack, support, or move during the impulse it was placed."
         unit.flags = {...(unit.flags ?? {}), deployedThisImpulse: true};
         G.spaces[request.space].units.push(unitId);
       }
@@ -2028,9 +1758,7 @@ export const performGwManeuver = (
       return finish({to: request.space, unitIds: [...chosen, ...attached]});
     }
     case "draft": {
-      // 27.5.2: drafted reduced armies "must be placed in controlled home
-      // keys, no more than one per space", without a trench battle marker and
-      // within the 5.5.1 stacking limit.
+      // 27.5.2: drafted reduced armies go in controlled home keys, one per space, without a trench battle marker and within the 5.5.1 stacking limit.
       const draftProblem = gwDraftProblem(G, power, request.space, null);
       if (draftProblem !== null) return fail(draftProblem.error, draftProblem.message);
       p.manpower -= 1;
@@ -2039,9 +1767,7 @@ export const performGwManeuver = (
         first.flags = {...(first.flags ?? {}), arab: true};
       }
       const payload = finish({to: request.space, unitIds: [first.id]});
-      // A capital surrender or another printed decision opened by `finish`
-      // takes precedence; the second army is then forfeited rather than
-      // stacking a second pending decision on top of it.
+      // A capital surrender or another printed decision opened by `finish` takes precedence; the second army is forfeited rather than stacking a pending.
       if (G.pending === null) {
         const secondSpaces = gwDraftSpaces(G, power, request.space);
         const efChoices = gwDraftEfChoices(G, power, request.space);
@@ -2125,8 +1851,7 @@ export const performGwManeuver = (
       }
       if (!hasLoc(G, power, army.space)) return fail("invalidTarget", "An elite corps requires a line of communication");
       if (!hasCounterFor(G, power, "eliteCorps")) return fail("noCounter", "No elite corps counter remains");
-      // 27.5.3 prints no per-player EC ceiling; errata 33.6 limits only the
-      // Ottomans to one EC until A106, which then allows two.
+      // 27.5.3 prints no per-player EC ceiling; errata 33.6 limits only the Ottomans to one EC until A106 allows two.
       const cap = eliteCorpsCap(G, power);
       if (cap !== null && Object.values(G.units).filter((u) => u.owner === power && u.kind === "eliteCorps").length >= cap) {
         return fail("noCounter", "The elite corps limit has been reached");
@@ -2140,8 +1865,7 @@ export const performGwManeuver = (
       if (!landSpace(G, request.from) || !landSpace(G, request.to)) {
         return fail("invalidTarget", "Land battles need land spaces");
       }
-      // 32.1: a US army in the attacking space may not be carried out of
-      // North America by the battle (or by an ally attacking with it).
+      // 32.1: a US army in the attacking space may not be carried out of North America by the battle, even by an ally attacking with it.
       const usAttackers = landUnitsIn(G, request.from).filter((unit) => unit.owner === "US");
       const usBlocked = usNorthAmericaExitGuard(G, power, usAttackers, request.to);
       if (usBlocked) return usBlocked;
@@ -2156,8 +1880,7 @@ export const performGwManeuver = (
         battle: {
           kind: "land",
           attacker: battle.attacker,
-          // 15.4.2/32.4: the log names the non-player that actually defends,
-          // never the attacker fallback (`battle.defender`).
+          // 15.4.2/32.4: the log names the non-player that actually defends, never the attacker fallback (`battle.defender`).
           defender: battle.defenderNonPlayer ?? battle.defender,
           from: battle.from,
           to: battle.to,
@@ -2166,8 +1889,7 @@ export const performGwManeuver = (
     }
     case "rail":
     case "march": {
-      // 15.2.3 / 30.1 / 32.1 live in `gwLandMoveProblem`, so the board can ask
-      // the same question before it rings a destination.
+      // 15.2.3 / 30.1 / 32.1 live in `gwLandMoveProblem`, so the board can ask the same question before it rings a destination.
       const problem = gwLandMoveProblem(G, power, request.unitId, request.to, request.kind);
       if (problem !== null) return problem;
       const unit = G.units[request.unitId];
@@ -2176,8 +1898,7 @@ export const performGwManeuver = (
       }
       const friendlyDestination = maneuverFriendly(G, request.to, power);
       const freeMarchTo = formerlyControlledMarchAllowed(G, power, request.to);
-      // 32.1: the US may not march or rail armies out of North America while
-      // an enemy-held Mexico/Canada gate remains unoccupied.
+      // 32.1: the US may not march or rail armies out of North America while an enemy-held Mexico/Canada gate remains unoccupied.
       const usBlocked = usNorthAmericaExitGuard(G, power, [unit], request.to);
       if (usBlocked) return usBlocked;
       const from = unit.space;
@@ -2189,13 +1910,10 @@ export const performGwManeuver = (
           control: formerlyControlledOwner(G, request.to) ?? "",
         });
       }
-      // 28.1.5: a trench battle marker is removed when a side vacates the
-      // space; the opposing side keeps control/occupation.
+      // 28.1.5: vacating a space removes its trench battle marker; the opposing side keeps control/occupation.
       pruneTrenchBattle(G, from);
       pruneTrenchBattle(G, request.to);
-      // 19.11: entering an enemy port with enemy ships displaces them at once.
-      // The resulting battles/interception attempts wait for the action's end
-      // (the `gwMarch`/`gwRail`/`redeploy` wrappers drain the queue).
+      // 19.11: entering an enemy port with enemy ships displaces them at once; the resulting battles wait for the action's end, when the wrappers drain them.
       queuePortNavalDisplacements(G, power, request.to);
       return finish({from, to: request.to, unitIds: [unit.id]});
     }
@@ -2210,16 +1928,12 @@ export const performGwManeuver = (
       const from = units[0]!.space!;
       if (units.some((unit) => unit!.space !== from)) return fail("invalidUnit", "All naval units must start together");
       if (from === request.to) return fail("invalidTarget", "Naval units are already in that space");
-      // 19.0: a destination containing enemy ships is a contact battle, not an
-      // illegal parking spot.
+      // 19.0: enemy ships at the destination are a contact battle, not an illegal parking spot.
       const contact = navalUnitsIn(G, request.to).some((unit) => hostileOwner(G, power, unit.owner));
-      // 12.3: the naval movement point allows unlimited movement through
-      // European Waters, so the GW maneuver uses the same multi-box planner as
-      // the wartime move (gates, port entry and NMP cost included).
+      // 12.3: unlimited movement through European Waters, so the GW maneuver uses the same multi-box planner as the wartime move (gates, port entry, NMP).
       const plan = planNavalMove(G, power, from, request.to, {allowEnemyDestination: contact});
       if (!plan.ok) {
-        // 3.4.1: a direct `performGwManeuver` caller gets the same permission
-        // prompt as the live wrappers before the budget is spent.
+        // 3.4.1: a direct caller gets the same permission prompt as the live wrappers before the budget is spent.
         if (plan.reason === "dardanellesPermission" || plan.reason === "denmarkPermission") {
           const route = planNavalMove(G, power, from, request.to, {
             allowEnemyDestination: contact,
@@ -2269,8 +1983,7 @@ export const performGwManeuver = (
       const contact = navalUnitsIn(G, request.to).some(
         (unit) => hostileOwner(G, power, unit.owner) || hostileOwner(G, request.ally, unit.owner),
       );
-      // 15.2.2 + 12.3: both contingents trace the same NMP route; each side's
-      // own gates (Suez, Dardanelles, enemy boxes) apply.
+      // 15.2.2 + 12.3: both contingents trace the same NMP route; each side's own gates (Suez, Dardanelles, enemy boxes) apply.
       const planBySide = [power, request.ally].map((side) => ({
         side,
         plan: planNavalMove(G, side, from, request.to, {allowEnemyDestination: contact}),
@@ -2296,9 +2009,7 @@ export const performGwManeuver = (
       }
       // 19.1: a joint naval operation enters every box on its 12.3 route in
       // turn, so an intermediate box connected to an enemy port interrupts the
-      // move exactly like a single-power GW naval maneuver.  Park both
-      // contingents in that box, spend the action once, and hand the mover the
-      // typed transit cursor plus the interception window.
+      // move like a single-power maneuver: park both contingents there, spend the action once, and open the transit cursor plus interception window.
       const transitIndex = firstTransitInterceptHop(G, power, planBySide[0].plan.path);
       if (transitIndex > 0) {
         const hop = planBySide[0].plan.path[transitIndex];
@@ -2332,9 +2043,7 @@ export const performGwManeuver = (
           ...request.allyUnitIds,
         ], {ally: request.ally});
       } else if (isNavalBox(request.to) && navalInterceptCandidates(G, power, request.to).length > 0) {
-        // 19.1: a destination box with enemy ports but no enemy ships in it can
-        // still be intercepted; the 19.2 avoidance chain only exists when there
-        // is a fleet to fight.
+        // 19.1: a destination box with enemy ports but no enemy ships can still be intercepted; the 19.2 avoidance chain needs a fleet to fight.
         openNavalContactDecision(G, ctx, power, from, request.to, [
           ...request.unitIds,
           ...request.allyUnitIds,
@@ -2382,18 +2091,12 @@ const colonialUnitSide = (G: ImperialElegyState, unit: Unit, space: SpaceId): Gw
     return null;
   }
   if (unit.owner === "US" || unit.owner === "IT") return gwMajorSide(G, unit.owner);
-  // A minor power's units count for the alliance whose ally marker holds the
-  // space (they are not the minor's own colonial war).
+  // A minor power's units count for the alliance whose ally marker holds the space (they are not the minor's own colonial war).
   const ally = G.spaces[space]?.ally ?? null;
   return isPower(ally) ? sideOf(G, ally) : null;
 };
 
-/**
- * 29.2: an alliance has naval supremacy when the printed boxes "only contain
- * units from their alliance".  A neutral or enemy ship breaks it, and the
- * alliance must actually be present in *both* boxes (a lone ship in one ocean
- * is not supremacy over the other).
- */
+/** 29.2: naval supremacy needs the printed boxes to hold only that alliance's ships, in both boxes. */
 export const hasColonialNavalSupremacy = (
   G: ImperialElegyState,
   side: GwSide,
@@ -2449,12 +2152,7 @@ export const colonialWarModifiers = (
   return {mod, sources};
 };
 
-/**
- * 29.2: which alliance controls every *counted* space on a colonial submap.
- * Neutral spaces are not counted (29.2.1): spaces controlled by a neutral
- * player, a minor power or nobody are ignored, so a belligerent's colonial
- * empire counts as controlled unless an enemy has taken one of its spaces.
- */
+/** 29.2: the alliance controlling every counted space on a submap; neutral, minor and unowned spaces are ignored. */
 export const colonialSubmapControl = (
   G: ImperialElegyState,
   region: "africa" | "asia",
@@ -2475,12 +2173,7 @@ export const colonialSubmapControl = (
   return counted > 0 ? side : null;
 };
 
-/**
- * 29.2: every unit on the losing side of one colonial submap.  The losing
- * alliance chooses one of these units (or one army step) for each printed
- * loss; the deterministic fallback sorts them so an unattended winter is
- * stable.
- */
+/** 29.2: the losing side's units on a submap, sorted so the fallback loss is stable. */
 export const colonialLossCandidates = (
   G: ImperialElegyState,
   region: "africa" | "asia",
@@ -2500,8 +2193,7 @@ export const colonialLossCandidates = (
         (owner === undefined || entry.unit!.owner === owner) &&
         colonialUnitSide(G, entry.unit!, entry.space) === side,
     )
-    // Deterministic: single-step units are eliminated first, then full armies
-    // take one step each; ties by owner then unit id.
+    // Deterministic: single-step units are eliminated first, then full armies take one step each; ties by owner then unit id.
     .sort(
       (a, b) =>
         (a.unit.steps <= 1 ? 0 : 1) - (b.unit.steps <= 1 ? 0 : 1) ||
@@ -2547,8 +2239,7 @@ const applyColonialLosses = (
   roll: GwColonialWarRoll,
 ): void => {
   for (let i = 0; i < count; i += 1) {
-    // Re-read the candidates after each loss: a reduced unit may have been
-    // eliminated, and a two-step loss can still hit the same full army.
+    // Re-read the candidates after each loss: a reduced unit may have been eliminated, and a two-step loss can still hit the same full army.
     const chosen = colonialLossCandidates(G, region, side)[0];
     if (!chosen) return;
     applyColonialLossToUnit(G, region, side, roll, chosen.id);
@@ -2574,11 +2265,7 @@ export const colonialTransferTaker = (
   return null;
 };
 
-/**
- * 29.2: every unoccupied space on `region` that the winning alliance may take
- * (with a LoC from at least one living ally).  The printed order of the submap
- * is preserved so the deterministic fallback is stable.
- */
+/** 29.2: unoccupied spaces the winning alliance may take with a LoC, in printed order. */
 export const colonialTransferOptions = (
   G: ImperialElegyState,
   region: "africa" | "asia",
@@ -2707,12 +2394,7 @@ const applyColonialStability = (
   return changes;
 };
 
-/**
- * 29.2.1: one bonus CP for controlling all counted spaces on one submap and
- * three for both.  The pool is split deterministically (round-robin in seat
- * order) amongst the alliance's living, non-blockaded members; if none is
- * eligible the bonus is lost and logged.
- */
+/** 29.2.1: 1 bonus CP for one controlled submap, 3 for both, split among living, non-blockaded allies. */
 const awardColonialBonusCp = (
   G: ImperialElegyState,
   winter: GwWinterState,
@@ -2752,28 +2434,13 @@ const awardColonialBonusCp = (
 
 /** 29.2: how `resolveColonialWar` handles the printed loss / reward choices. */
 export interface ColonialWarOptions {
-  /**
-   * Leave the losing alliance's unit choice to the live `gwColonialLoss`
-   * pending decision.  The default (helpers, bots, the one-shot winter) applies
-   * the deterministic loss at once.
-   */
+    /** Leave the losing unit choice to `gwColonialLoss`; the default applies the deterministic loss. */
   deferLosses?: boolean;
-  /**
-   * Leave the transfer to the live `gwColonialTransfer` pending decision.  The
-   * roll still records the losses; the caller applies each chosen space.  The
-   * default (helpers, bots, the one-shot winter) applies the deterministic
-   * first-legal-space transfer at once.
-   */
+    /** Leave the transfer to `gwColonialTransfer`; the default applies the first legal space. */
   deferTransfers?: boolean;
 }
 
-/**
- * 29.2: resolve one opposed colonial-war roll.  Both alliances roll a die and
- * add the printed modifiers; an alliance controlling the whole submap makes the
- * other alliance's total count as 0 (the die is still rolled for the 29.2.1
- * stability effects).  The winning side then takes the printed losses and
- * unoccupied spaces.
- */
+/** 29.2: resolve one opposed colonial-war roll; controlling the submap zeroes the other total, and the winner takes losses and spaces. */
 export const resolveColonialWar = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -2839,12 +2506,7 @@ const colonialControlRegions = (
 ): ("africa" | "asia")[] =>
   (["africa", "asia"] as const).filter((region) => colonialSubmapControl(G, region) === side);
 
-/**
- * 29.2: the printed controller of a winning alliance's decisions.  The rules
- * name a single "winning player"; when the alliance has no live seat the
- * deterministic controller is the first non-blockaded living ally (falling
- * back to the first living ally, then nobody).
- */
+/** 29.2: the winning alliance's controller — first non-blockaded living ally, else first living, else none. */
 export const colonialController = (
   G: ImperialElegyState,
   side: GwSide,
@@ -2856,11 +2518,7 @@ export const colonialController = (
   return living.find((power) => !blockaded.includes(power)) ?? living[0] ?? null;
 };
 
-/**
- * 29.2.1: deterministic pool split used by bots/helpers and when the alliance
- * has only one eligible member.  Round-robin in seat order, exactly as the
- * pre-choice engine did.
- */
+/** 29.2.1: deterministic round-robin pool split for bots/helpers and single-member alliances. */
 const awardColonialBonusPool = (
   winter: GwWinterState,
   pool: number,
@@ -2875,13 +2533,7 @@ const awardColonialBonusPool = (
   return recipients;
 };
 
-/**
- * 29.2.1: build the live bonus-CP choices.  A pool that can only go to one
- * eligible ally is awarded deterministically; an ambiguous pool opens one
- * `gwColonialBonusCp` decision per CP so the players can agree or explicitly
- * lose the bonus.  Called after every territorial transfer has been applied, so
- * "controls all counted spaces" is evaluated on the final map.
- */
+/** 29.2.1: plan the live bonus-CP choices — deterministic for one eligible ally, one decision per CP otherwise. */
 const planColonialBonusChoices = (G: ImperialElegyState, winter: GwWinterState): void => {
   if (!G.gw) return;
   const choices: GwColonialBonusChoice[] = winter.colonialBonus ?? [];
@@ -2926,11 +2578,7 @@ const planColonialBonusChoices = (G: ImperialElegyState, winter: GwWinterState):
   winter.colonialBonus = choices;
 };
 
-/**
- * 29.2: open the losing alliance's unit-loss decision.  The losing player (the
- * deterministic controller when the alliance has several members) chooses
- * which unit takes the step or is eliminated.
- */
+/** 29.2: open the losing alliance's unit-loss decision, run by its controller. */
 const openColonialLossDecision = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -3096,19 +2744,14 @@ const openColonialBonusDecision = (
   return true;
 };
 
-/**
- * 29.2: drive the live colonial choices.  Returns true when a pending decision
- * was opened; false when every transfer and bonus allocation is finished (the
- * caller then continues to 29.3 / closes the winter).
- */
+/** 29.2: drive the live colonial choices; true while a decision is open, false when the winter may continue. */
 export const advanceWinterColonialChoices = (
   G: ImperialElegyState,
   ctx: Ctx,
   winter: GwWinterState,
 ): boolean => {
   for (;;) {
-    // 29.2: the losing alliance takes its losses before the winner chooses the
-    // spaces it will occupy.
+    // 29.2: the losing alliance takes its losses before the winner chooses the spaces it will occupy.
     const loss = (winter.colonialLosses ?? []).find((choice) => !choice.done);
     if (loss) {
       if (openColonialLossDecision(G, ctx, winter, loss)) return true;
@@ -3132,10 +2775,7 @@ export const advanceWinterColonialChoices = (
   }
 };
 
-/**
- * 29.2/29.2.1: answer one live colonial decision.  Returns false for an
- * illegal option so the move layer can return `INVALID_MOVE`.
- */
+/** 29.2/29.2.1: answer one live colonial decision; false means the move is invalid. */
 export const resolveGwColonialChoice = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -3182,8 +2822,7 @@ export const resolveGwColonialChoice = (
     if (!choice || choice.done || choice.by !== pending.power) return false;
     if (optionId === "decline") {
       // "If players cannot come to an agreement, all bonus CP are lost": undo
-      // the portion of this pool that was already assigned, keeping any CP from
-      // another source untouched.
+      // the portion of this pool that was already assigned, keeping any CP from another source untouched.
       for (const [power, amount] of Object.entries(choice.allocation) as [Power, number][]) {
         const left = (winter.bonusCp[power] ?? 0) - (amount ?? 0);
         if (left > 0) winter.bonusCp[power] = left;
@@ -3244,14 +2883,7 @@ export const gwSideCounts = (G: ImperialElegyState): {te: number; ta: number} =>
   ta: G.gw ? livingPowers(G, G.gw.ta).length : 0,
 });
 
-/**
- * 29.3: the alliances a neutral may shift into.  Two printed limits:
- *  - the 8.4 three-player cap.  It counts *living* alliance members: 30.1 says
- *    a player eliminated during the GW no longer counts as being in an
- *    alliance, so elimination can reopen a slot;
- *  - it cannot join an alliance that already contains more players than the
- *    opposing alliance.
- */
+/** 29.3: sides a neutral may join, under the 8.4 living-member cap and not larger than the opposing alliance. */
 export const neutralEntrySides = (G: ImperialElegyState, power: Power): GwSide[] => {
   if (!G.gw) return [];
   if (!G.gw.neutrals.includes(power)) return [];
@@ -3271,8 +2903,7 @@ export const neutralEntrySides = (G: ImperialElegyState, power: Power): GwSide[]
 export const insertNeutralOrderSlot = (G: ImperialElegyState, power: Power): number => {
   if (!G.gw) return -1;
   if (G.gw.order.includes(power)) return G.gw.order.indexOf(power);
-  // 29.3: the lowest-numbered spot not occupied by a player, including a
-  // bonus marker between players. US/Italy keep their slots after the players.
+  // 29.3: the lowest free spot, including a bonus marker between players; US/Italy keep their slots after the players.
   let index = G.gw.order.findIndex((slot) => !isPower(slot) || G.powers[slot].eliminated);
   if (index < 0) index = G.gw.order.length;
   const slot = G.gw.order[index];
@@ -3286,12 +2917,7 @@ export const insertNeutralOrderSlot = (G: ImperialElegyState, power: Power): num
   return index;
 };
 
-/**
- * 29.3 / 25.7.1: keep bonus-impulse slots in step with the alliance
- * sizes. The outnumbered alliance fills missing slots; equal alliances have
- * none.  Called after a neutral joins so the opposing alliance gains its bonus
- * impulse and a bonus the joined alliance no longer needs is removed.
- */
+/** 29.3 / 25.7.1: keep bonus-impulse slots matching alliance sizes after a neutral joins. */
 export const rebalanceBonusImpulse = (G: ImperialElegyState): void => {
   if (!G.gw) return;
   const counts = gwSideCounts(G);
@@ -3306,8 +2932,7 @@ export const rebalanceBonusImpulse = (G: ImperialElegyState): void => {
   const side: GwSide = counts.te < counts.ta ? "te" : "ta";
   const needed = Math.abs(counts.te - counts.ta);
   if (existing === needed) {
-    // 29.3: a neutral may have pushed its alliance past the other side; the
-    // printed marker belongs to whichever alliance is now outnumbered.
+    // 29.3: a joining neutral may have left its alliance still outnumbered; the printed marker belongs to whichever alliance is now smaller.
     G.gw.bonusImpulseSide = side;
     return;
   }
@@ -3327,13 +2952,7 @@ export const rebalanceBonusImpulse = (G: ImperialElegyState): void => {
   });
 };
 
-/**
- * 29.3: move a neutral's chit into `side`'s alliance and join the war.  The
- * printed 8.4/29.3 limits are validated here (not by callers).  The next free
- * order slot, the bonus-impulse rebalance and the alliance change are applied
- * immediately; the free redeployment/deploy-reserves are the caller's
- * follow-up decisions.
- */
+/** 29.3: join `side`, validating the 8.4/29.3 limits; the slot, rebalance and free actions follow. */
 export const joinNeutralAlliance = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -3351,9 +2970,7 @@ export const joinNeutralAlliance = (
   else G.gw.ta.push(power);
   G.gw.belligerents.push(power);
   G.gw.neutrals = G.gw.neutrals.filter((p) => p !== power);
-  // 25.4: "If a player enters the GW at 0 stability that player immediately
-  // gains 1 stability."  Applied after the entry is recorded so 30.0's first
-  // elimination check sees a live entrant, not a dead one.
+  // 25.4: "If a player enters the GW at 0 stability that player immediately gains 1 stability" — applied after entry so 30.0's elimination check sees a live entrant.
   if (G.powers[power].stability <= 0) changeStability(G, power, 1, ctx);
   const slot = insertNeutralOrderSlot(G, power);
   rebalanceBonusImpulse(G);
@@ -3362,11 +2979,7 @@ export const joinNeutralAlliance = (
   return true;
 };
 
-/**
- * 29.3: roll off for the neutral choice order.  Each neutral rolls once; the
- * highest roll chooses first, ties are rerolled among the tied neutrals.  The
- * returned `roll` is the initial face (the one printed on the table).
- */
+/** 29.3: roll off the neutral order — highest first, ties rerolled. */
 export const rollOffNeutralOrder = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -3431,8 +3044,7 @@ const neutralRedeployDestinations = (
     const endsFriendly =
       friendlySpace(G, to, power) || (state.influence === power && state.control === null);
     if (!endsFriendly) continue;
-    // 12.15: a free redeployment still moves by an unlimited-distance land
-    // route through controlled/influence spaces.
+    // 12.15: the free redeploy still moves by an unlimited land route through controlled/influence spaces.
     if (!redeployLandPath(G, power, from, to)) continue;
     const occupied = state.units.some((id) => {
       const other = G.units[id];
@@ -3472,8 +3084,7 @@ export const freeDeployAllowance = (G: ImperialElegyState, power: Power): number
 const neutralDeploySpaces = (G: ImperialElegyState, power: Power): SpaceId[] => {
   const out: SpaceId[] = [];
   for (const def of Object.values(SPACES)) {
-    // 15.2.3: reserve armies deploy to a controlled/occupied space on the main
-    // map.  (The free deploy-reserves action reuses that restriction.)
+    // 15.2.3: reserve armies deploy to a controlled/occupied main-map space; the free deploy-reserves action reuses that restriction.
     if (def.type === "navalBox" || def.submap !== "main") continue;
     const state = G.spaces[def.id];
     if (!state) continue;
@@ -3484,19 +3095,13 @@ const neutralDeploySpaces = (G: ImperialElegyState, power: Power): SpaceId[] => 
   return out;
 };
 
-/**
- * 29.3: can the neutral trace a LoC to `target`'s capital for the bonus CP?
- * The trace is judged from the receiver's side (29.3: "enemy refers to the
- * enemies of the player receiving the CP"), through friendly spaces and naval
- * boxes without the receiver's enemies in them.
- */
+/** 29.3: can the neutral trace a LoC to `target`'s capital, judged from the receiver's side. */
 export const neutralBonusCpLoc = (
   G: ImperialElegyState,
   neutral: Power,
   target: Power,
 ): boolean => {
-  // 29.3 / 33.5: both ends use the live capital, so the Ottoman switch to
-  // Ankara is honoured when a neutral traces to (or from) the Ottomans.
+  // 29.3 / 33.5: both ends use the live capital, so the Ottoman switch to Ankara is honoured.
   const from = capitalOf(G, neutral);
   const to = capitalOf(G, target);
   if (!from || !to || !G.spaces[from] || !G.spaces[to]) return false;
@@ -3584,8 +3189,7 @@ const openGwNeutralActionDecision = (
     data?: Record<string, unknown>;
     secret?: boolean;
   }[] = [];
-  // 12.15 / 29.3: one free redeployment action moves all of the power's land
-  // units, so keep offering it while an unmoved unit has a legal destination.
+  // 12.15 / 29.3: one free redeployment action moves all of the power's land units, so keep offering it while an unmoved unit has a destination.
   if (!entry.usedRedeploy && neutralRedeployCandidates(G, power, entry.redeployedUnits ?? []).length > 0) {
     options.push(option("redeploy", "Free redeployment", undefined, false, "免费重新部署"));
   }
@@ -3618,10 +3222,7 @@ const openGwNeutralActionDecision = (
   });
 };
 
-/**
- * 29.3: advance the neutral-entry sequence.  Opens the next neutral's pending
- * decision when one is waiting; returns the current state.
- */
+/** 29.3: advance the neutral-entry sequence, opening the next decision. */
 const advanceNeutralEntry = (G: ImperialElegyState, ctx: Ctx): void => {
   const gw = G.gw;
   const entry = gw?.neutralEntry;
@@ -3643,8 +3244,7 @@ const advanceNeutralEntry = (G: ImperialElegyState, ctx: Ctx): void => {
     openGwNeutralEntryDecision(G, ctx, next, sides);
     return;
   }
-  // A current neutral without an open decision (e.g. a reload) gets its menu
-  // back instead of stalling the winter.
+  // A current neutral without an open decision (e.g. a reload) gets its menu back instead of stalling the winter.
   const joined = entry.choice === "te" || entry.choice === "ta";
   openGwNeutralActionDecision(G, ctx, entry.current, joined, entry);
 };
@@ -3668,10 +3268,7 @@ const finishCurrentNeutral = (G: ImperialElegyState, ctx: Ctx): void => {
   advanceNeutralEntry(G, ctx);
 };
 
-/**
- * 29.3: resolve one of the neutral-entry pending decisions.  Returns false for
- * an illegal option so the move layer can return `INVALID_MOVE`.
- */
+/** 29.3: answer one neutral-entry decision; false means the move is invalid. */
 export const resolveGwNeutralOption = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -3806,8 +3403,7 @@ export const resolveGwNeutralOption = (
       G.spaces[from].units = G.spaces[from].units.filter((id) => id !== unit.id);
       G.spaces[optionId].units.push(unit.id);
       unit.space = optionId;
-      // 12.15: the one free redeployment action may move every land unit, each
-      // once; keep the action open for the remaining units.
+      // 12.15: one free redeployment action may move every land unit, each once.
       entry.redeployedUnits = [...(entry.redeployedUnits ?? []), unit.id];
       entry.unitId = null;
       log(G, power, "gwNeutralRedeploy", {unit: unit.id, from, to: optionId});
@@ -3826,8 +3422,7 @@ export const resolveGwNeutralOption = (
       }
       if (!joined) return false;
       if (!neutralDeploySpaces(G, power).includes(optionId)) return false;
-      // 12.15's free redeployment moves "land units"; a 25.6 bonus army in the
-      // box is one, an attached EC travels with its host.
+      // 12.15's free redeployment moves "land units": a 25.6 bonus army counts, and an attached EC travels with its host.
       const reserves = deployableReserveIds(G, power);
       const count = Math.min(reserves.length, freeDeployAllowance(G, power));
       const placed: string[] = [];
@@ -3837,9 +3432,7 @@ export const resolveGwNeutralOption = (
         if (!unit) continue;
         G.powers[power].reserves = G.powers[power].reserves.filter((id) => id !== unitId);
         unit.space = optionId;
-        // 15.2.3/29.3: a reserve army placed by the free deploy cannot move in
-        // the impulse it was placed (the typed marker is cleared when the next
-        // impulse starts).
+        // 15.2.3/29.3: a reserve army placed by the free deploy cannot move in the impulse it was placed.
         unit.flags = {...(unit.flags ?? {}), deployedThisImpulse: true};
         G.spaces[optionId].units.push(unitId);
         placed.push(unitId);
@@ -3904,10 +3497,7 @@ const winterAwaitingResult = (
     : {}),
 });
 
-/**
- * Close the winter: pay the pending bonus CP into the next planning step,
- * advance the GW turn, eliminate, check victory and begin the next planning.
- */
+/** Close the winter: pay bonus CP into planning, advance the turn, eliminate, check victory, begin planning. */
 const finishGwWinter = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -3938,8 +3528,7 @@ const finishGwWinter = (
     endGreatWar(G, ctx, "turnLimit");
     return {...base, eliminated: [], ended: true, reason: "turnLimit", result: G.result};
   }
-  // 32.2/30.2 safety net: reconcile Italy's home keys (lost/retaken stability
-  // and an enemy-held Rome) before the winter elimination checks.
+  // 32.2/30.2 safety net: reconcile Italy's home keys before the elimination checks.
   syncItalianHomeKeys(G, ctx);
   const eliminated: Power[] = [];
   for (const power of POWERS) {
@@ -3949,16 +3538,11 @@ const finishGwWinter = (
     eliminatePower(G, power, ctx, "stability");
     eliminated.push(power);
   }
-  // 30.1 safety net: an occupied capital surrenders immediately, but a save
-  // that reached the winter with the occupation already in place (or an
-  // occupation applied by a non-battle path) is caught here.
+  // 30.1 safety net: an occupied capital that reached the winter (or was occupied by a non-battle path) surrenders immediately.
   for (const power of resolveCapitalSurrenders(G, ctx)) {
     if (!eliminated.includes(power)) eliminated.push(power);
   }
-  // 30.1 safety net: sweep permanently eliminated minors and minors whose
-  // commander left play, even when the elimination happened before this winter
-  // (or through a non-GW path).  Idempotent, so the live elimination hooks and
-  // this backstop never double-log a minor.
+  // 30.1 safety net: sweep orphaned minors and commanders, even for eliminations from before this winter; idempotent, so nothing is double-logged.
   sweepOrphanedMinorUnits(G);
   checkGwVictory(G, ctx);
   if (G.result) {
@@ -3969,24 +3553,6 @@ const finishGwWinter = (
   return {...base, eliminated, ended: false, reason: null, result: G.result};
 };
 
-/**
- * Resolve the GW winter step (29.0):
- *   blockade -> colonial war -> neutral entry -> advance turn ->
- *   stability/elimination -> turn-5 limit -> the next planning step.
- *
- * 29.3 is a player decision: when living neutral players exist the winter
- * stops after the colonial war, opens the first neutral-entry pending decision
- * and returns `awaitingNeutrals: true`.  Each choice (join/stay, free
- * redeployment, free deploy reserves, bonus CP) is resolved through
- * `resolveGwNeutralOption`; the last one closes the winter.  With no neutrals
- * the step completes synchronously exactly as before.
- *
- * Turn 5 is the last GW turn: after its winter the turn counter advances to 6
- * and `endGreatWar(..., "turnLimit")` decides the game.  Victory by elimination
- * is delegated to `checkGwVictory`/`endGreatWar` so the existing scoring rules
- * remain authoritative.
- */
-
 /** GW-08/09 Political Pressure: comma-separated pressured powers. */
 export const POLITICAL_PRESSURE_KEY = "politicalPressure";
 /** GW-08/09 Political Pressure: the GW turn the pressure applies to. */
@@ -3996,15 +3562,7 @@ export const EXHAUSTION_KEY = "exhaustion";
 /** Per-power flag: the GW turn in which that power made a land attack. */
 export const LAND_ATTACK_TURN_FLAG = "landAttackTurn";
 
-/**
- * GW-08/09: "Occupying an empty key controlled or occupied by an enemy also
- * counts as satisfying the attack condition."  `recordOccupation` runs on every
- * live land maneuver (march, rail, transport landing, battle advance), so the
- * check is made whenever a pressured power's army comes to hold an enemy key it
- * did not already occupy.  Calling it from the maneuver path (and from the
- * battle advance, which does not go through `performGwManeuver`) satisfies the
- * clause without a separate "did you attack" bookkeeping path.
- */
+/** GW-08/09: occupying an empty enemy key satisfies the attack condition, checked from every land maneuver. */
 export const notePoliticalPressureOccupation = (
   G: ImperialElegyState,
   power: Power,
@@ -4018,8 +3576,7 @@ export const notePoliticalPressureOccupation = (
   const state = G.spaces[space];
   if (!state || !isGwKeySpace(space)) return false;
   if (state.control === power) return false;
-  // "controlled or occupied by an enemy": the key's controller, or its current
-  // occupier, must be a power this one is at war with.
+  // "controlled or occupied by an enemy": the key's holder must be a power this one is at war with.
   const holders = [state.control, state.occupiedBy].filter(
     (owner): owner is NonNullable<typeof owner> => owner !== null && owner !== undefined,
   );
@@ -4041,14 +3598,7 @@ const isGwKeySpace = (space: SpaceId): boolean => {
   return type === "key" || type === "capital" || type === "subcapital";
 };
 
-/**
- * GW-10 Exhaustion (27.3): "This event takes effect at the end of this
- * impulse and remains active for the remainder of the GW turn."
- *
- * The resolved card queues its mode here; `activateGwExhaustion` applies it
- * when the playing impulse ends (a pass or a maneuver-turn skip), so a battle
- * fought earlier in the same impulse is not retroactively affected.
- */
+/** GW-10 (27.3): the resolved card queues its mode here; it activates at impulse end, not retroactively. */
 export const queueGwExhaustion = (
   G: ImperialElegyState,
   power: Power,
@@ -4058,11 +3608,7 @@ export const queueGwExhaustion = (
   G.gw.exhaustionPending = {mode, power, turn: G.gw.turn};
 };
 
-/**
- * Activate the queued GW-10 mode at the end of the playing impulse.  Returns
- * the mode that became active, or null when nothing was queued (or the queue
- * belongs to another GW turn / turn 0, where the event never triggers).
- */
+/** Activate the queued GW-10 mode at impulse end; null when nothing is queued, stale, or turn 0. */
 export const activateGwExhaustion = (G: ImperialElegyState): GwExhaustionMode | null => {
   const pending = G.gw?.exhaustionPending ?? null;
   if (!G.gw || pending === null) return null;
@@ -4101,11 +3647,7 @@ export const addPressuredPower = (G: ImperialElegyState, power: Power): void => 
   G.persistent[POLITICAL_PRESSURE_TURN_KEY] = G.gw?.turn ?? 0;
 };
 
-/**
- * GW-08/09: is `power` adjacent to an enemy army?  "a player not adjacent to
- * any enemy armies can neither be targeted nor affected", so both the card's
- * targeting and the end-of-turn check read this predicate.
- */
+/** GW-08/09: is `power` adjacent to an enemy army?  A non-adjacent player can neither target nor be affected. */
 export const adjacentToEnemyArmies = (G: ImperialElegyState, power: Power): boolean => {
   for (const def of Object.values(SPACES)) {
     if (def.type === "navalBox") continue;
@@ -4130,18 +3672,11 @@ export const adjacentToEnemyArmies = (G: ImperialElegyState, power: Power): bool
 
 /** 29.0 winter options; the live phase hook leaves the choice policy to ctx. */
 export interface GwWinterOptions {
-  /**
-   * Force the interactive winner choices on/off.  When omitted, the live
-   * `gwWinter` phase hook (`ctx.phase === "gwWinter"`) prompts and every direct
-   * helper/bot call keeps the deterministic fallback.
-   */
+    /** Force interactive winner choices; omitted, only the live `gwWinter` phase hook prompts. */
   promptChoices?: boolean;
 }
 
-/**
- * 29.3: run the neutral-entry stage and then close the winter.  Shared by the
- * first winter resolution and by the continuation after the 29.2 choices.
- */
+/** 29.3: run the neutral-entry stage then close the winter. */
 const runNeutralEntry = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -4173,6 +3708,7 @@ const continueWinterAfterColonial = (G: ImperialElegyState, ctx: Ctx, winter: Gw
   runNeutralEntry(G, ctx, winter);
 };
 
+/** Resolve the GW winter (29.0): blockade -> colonial war -> neutral entry -> turn advance/elimination -> turn-5 limit -> planning.  Live neutrals open decisions; with none it completes synchronously. */
 export const resolveGwWinter = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -4186,9 +3722,7 @@ export const resolveGwWinter = (
 
   if (!gw.winter) {
     const turnBefore = gw.turn;
-    // GW-08/09 Political Pressure: at the end of this GW turn a pressured
-    // player that did not make a land attack loses one stability.  The flag is
-    // cleared here so it can never leak into the next turn.
+    // GW-08/09: a pressured player that made no land attack loses one stability. The flag is cleared here so it cannot leak into the next turn.
     const pressureTurn = Number(G.persistent[POLITICAL_PRESSURE_TURN_KEY] ?? -1);
     const pressureLosses: Power[] = [];
     if (pressureTurn === turnBefore) {
@@ -4203,27 +3737,17 @@ export const resolveGwWinter = (
     delete G.persistent[POLITICAL_PRESSURE_KEY];
     delete G.persistent[POLITICAL_PRESSURE_TURN_KEY];
     for (const p of POWERS) delete G.powers[p].flags[LAND_ATTACK_TURN_FLAG];
-    // GW-10 Exhaustion lasts only for the GW turn it was played in.  A queued
-    // mode that never activated (stale save) is dropped with the turn.
+    // GW-10 Exhaustion and every other "for the rest of the turn" card flag end with this GW turn; a queued mode that never activated is dropped with it.
     delete G.persistent[EXHAUSTION_KEY];
     gw.exhaustionPending = null;
-    // Every "for the rest of the turn" card flag also ends with this GW turn.
     clearTurnDurationFlags(G);
-    // GW tutorial (playbook p. 7): "If AU does not launch a land battle against
-    // Serbia on GW turn 0 they lose one stability" and "OT will join the Triple
-    // Alliance during the winter step of GW turn 0".  Both are scenario rules,
-    // so `engine/scenario.ts` owns the guards and this only calls them.
+    // GW tutorial (playbook p. 7): the AU/Serbia and OT winter clauses are scenario rules, so `engine/scenario.ts` owns the guards and this calls them.
     const sawSerbianBattle = (gw.turnZeroBattles ?? []).some(
       (battle) => battle.attacker === "AU" && battle.to === "serbia",
     );
     applyAuSerbiaClause(G, sawSerbianBattle, (state, power, delta) => changeStability(state, power, delta, ctx));
-    // The tutorial's own winter clause adds OT to the Triple Alliance.  That is
-    // the same state change as a printed neutral entry (29.3), so it has to
-    // take the same two follow-up steps: give OT an order slot and rebalance
-    // the bonus markers.  Without them OT was a belligerent with a war budget
-    // but no slot to spend it in: the order ran out, every ordinary seat was on
-    // zero budget, and `advanceGwImpulse` answered "no living, unpassed power
-    // left" — `gwPass` refused, so the maneuver step could never reach winter.
+    // The tutorial's OT clause is a printed neutral entry (29.3), so it needs an
+    // order slot and the bonus rebalance; without them OT had a budget but no slot and the maneuver step could never reach winter.
     if (applyOttomanWinterJoin(G)) {
       insertNeutralOrderSlot(G, "OT");
       rebalanceBonusImpulse(G);
@@ -4231,16 +3755,13 @@ export const resolveGwWinter = (
     // Clear any winter continuation left by an older interrupted save.
     gw.neutralEntry = null;
 
-    // 29.1: blockade (turn 0 is not a year).  The new set applies to the
-    // coming turn; GW-07 reads "currently" and "last turn" from the two sets.
+    // 29.1: blockade (turn 0 is not a year); the new set applies to the coming turn, and GW-07 reads "currently"/"last turn" from the two sets.
     const {blockaded, industryLost} = applyBlockade(G, turnBefore);
     gw.blockadedLastTurn = [...(gw.blockaded ?? [])];
     gw.blockaded = [...blockaded];
     // 29.1.1: enemy ships in the North Atlantic cost the US 1 stability.
     const usStabilityLoss = usNorthAtlanticCheck(G, ctx);
-    // 29.2: the two opposed colonial-war rolls.  The live path defers the
-    // losing alliance's loss choice and the winner's territorial rewards to
-    // pending decisions; every other caller applies them deterministically.
+    // 29.2: the live path defers the losing loss choice and the winner's rewards to pending decisions; every other caller applies them deterministically.
     const africa = resolveColonialWar(G, ctx, "africa", {deferLosses: interactive, deferTransfers: interactive});
     const asia = resolveColonialWar(G, ctx, "asia", {deferLosses: interactive, deferTransfers: interactive});
     gw.lastColonialWar = {africa: africa.winner ?? undefined, asia: asia.winner ?? undefined};
@@ -4257,10 +3778,7 @@ export const resolveGwWinter = (
       politicalPressureLosses: pressureLosses,
     };
     if (interactive) {
-      // 29.2: one loss choice for the losing alliance and one transfer choice
-      // for the winning alliance per colonial roll.  The losing player chooses
-      // the unit; the bonus-CP choices are planned after every transfer has
-      // been applied (control can change with them).
+      // 29.2: one loss choice and one transfer choice per colonial roll; bonus-CP choices are planned after every transfer (control can change with them).
       const losses: GwColonialLossChoice[] = [];
       const choices: GwColonialTransferChoice[] = [];
       for (const region of ["africa", "asia"] as const) {
@@ -4270,8 +3788,7 @@ export const resolveGwWinter = (
         const losingSide: GwSide = roll.winner === "te" ? "ta" : "te";
         const loser = colonialController(G, losingSide);
         if (loser === null || colonialLossCandidates(G, region, losingSide).length === 0) {
-          // No living player can answer (or there is nothing to lose): take
-          // the printed loss deterministically so it is never skipped.
+          // No living player can answer (or there is nothing to lose): take the printed loss deterministically so it is never skipped.
           applyColonialLosses(G, region, losingSide, count, roll);
         } else {
           losses.push({region, side: losingSide, by: loser, remaining: count, done: false});
@@ -4302,12 +3819,7 @@ export const resolveGwWinter = (
 
 // ------------------------------------------------------------------ US / Italy
 
-/**
- * 25.3/26.3: an Italy that joined the war still on its own side — it entered
- * through the Outbreak Step (or the inciting incident) rather than through GW #2
- * "Major Power Entry", which puts it under a player's control.  Its units are
- * then the Kingdom of Italy's own.
- */
+/** 25.3/26.3: an Italy that joined on its own side (Outbreak Step or blamed incident) owns its units. */
 export const isIndependentItaly = (G: ImperialElegyState): boolean =>
   G.gw?.italyIn === true && G.persistent.italyIndependent === true && gwMajorSide(G, "IT") !== null;
 
@@ -4318,17 +3830,14 @@ export const italyCommander = (G: ImperialElegyState): "IT" | Power | null => {
     const side = gwMajorSide(G, "IT");
     return side === null ? null : pickSidePower(G, side);
   }
-  // 22.4 also applies outside the GW: in a limited war Italy is controlled by
-  // the allied player earliest in that war's initiative order.
+  // 22.4 also applies outside the GW: in a limited war Italy is controlled by the allied player earliest in that war's initiative order.
   if (G.war !== null) return italyWartimeCommander(G, G.war);
   return null;
 };
 
 const ITALY_ARMY_KIND: Unit["kind"] = "italianArmy";
 
-// The printed Italian totals and the 22.4 placement order live in rules.ts so
-// the end-phase 20.3 rebuild can read them without an import cycle.  Re-export
-// them here for the existing callers/tests.
+// The printed Italian totals and the 22.4 placement order live in rules.ts so the end-phase 20.3 rebuild can read them without an import cycle.
 export {ITALIAN_ARMY_COUNTER_MAX, ITALIAN_STANDING_ARMIES};
 
 export interface ItalianRedeployResult {
@@ -4340,24 +3849,7 @@ export interface ItalianRedeployResult {
   navalSpace: SpaceId | null;
 }
 
-/**
- * 22.4 Italian Military: the redeployment itself.
- *
- *  - "one Italian standing army is placed in Rome";
- *  - "the other two Italian standing armies are placed in spaces that are
- *    adjacent to player controlled spaces (usually Piedmont and Lombardy)";
- *  - "Italian naval units are always placed in Naples or Piedmont if Naples is
- *    not Italian controlled."
- *
- * The spaces come from the shared 22.4 plan in rules.ts.  The helper is
- * idempotent: it only
- * tops the standing armies back up to the 22.2 total, never double-places in a
- * space that already holds an Italian army, and never exceeds the five printed
- * Italian army counters (three standing plus the reserve armies 22.3.1 can
- * grant).  A granted reserve army stays in the Italian reserve holding box (a
- * unit with `space: null`); anything that cannot be placed goes to the Minor
- * Power Build Box, which 20.3 rebuilds.
- */
+/** 22.4: one standing army in Rome, two next to player-controlled spaces, the squadron in Naples (else Piedmont).  Idempotent, capped at five armies. */
 export const redeployItaly = (G: ImperialElegyState, ctx?: Ctx): ItalianRedeployResult => {
   const result: ItalianRedeployResult = {placed: [], armies: 0, navalSpace: null};
   if (G.persistent.italyUnified !== true) return result;
@@ -4366,20 +3858,17 @@ export const redeployItaly = (G: ImperialElegyState, ctx?: Ctx): ItalianRedeploy
   const hasArmy = (space: SpaceId): boolean => italianArmies().some((unit) => unit.space === space);
   const armiesBefore = italianArmies();
   const standing = armiesBefore.filter((unit) => unit.space !== null && unit.space !== undefined).length;
-  // 22.2/22.3.1/4.2: three standing armies plus any reserve armies the Kingdom
-  // of Italy table has permanently granted, never above the printed row of 5.
+  // 22.2/22.3.1/4.2: three standing armies plus any permanently granted reserves, never above the printed row of 5.
   const target = italianArmyTarget(G);
   let remaining = Math.max(
     0,
     Math.min(
       target - armiesBefore.length,
-      // 4.2: the printed Italian army row is the hard ceiling; the 22.4
-      // redeployment may never place a counter the chart does not have.
+      // 4.2: the printed Italian army row is the hard ceiling for 22.4.
       nonPlayerCounterRemaining(G, "IT", "army") ?? 0,
     ),
   );
-  // 22.4 only places standing armies on the map; a reserve army in the box
-  // stays a reserve counter.
+  // 22.4 places only standing armies on the map; a reserve in the box stays one.
   const mapSlots = Math.max(0, Math.min(ITALIAN_STANDING_ARMIES - standing, remaining));
   const used: SpaceId[] = [];
   const placeArmy = (space: SpaceId): boolean => {
@@ -4390,27 +3879,21 @@ export const redeployItaly = (G: ImperialElegyState, ctx?: Ctx): ItalianRedeploy
     remaining -= 1;
     return true;
   };
-  // 22.4: Rome first, then the frontier spaces, then any other Italian space
-  // (shared with the 20.3 rebuild through `italianArmyDeploySpaces`).
+  // 22.4: Rome first, then the frontier spaces, then any other Italian space (shared with the 20.3 rebuild through `italianArmyDeploySpaces`).
   let placedOnMap = 0;
   for (const space of italianArmyDeploySpaces(G)) {
     if (placedOnMap >= mapSlots) break;
     if (used.includes(space) || hasArmy(space)) continue;
     if (placeArmy(space)) placedOnMap += 1;
   }
-  // Last resort: the Minor Power Build Box ("Place destroyed Italian units in
-  // the Minor Power Build Box space marked Italy", 22.4).  `placeUnit` with a
-  // null space is the engine's off-map reserve counter.
+  // Last resort: the Minor Power Build Box ("Place destroyed Italian units in the Minor Power Build Box space marked Italy", 22.4); a null space is off-map.
   while (remaining > 0) {
     const unit = placeNonPlayerCounter(G, "IT", ITALY_ARMY_KIND, null, 2);
     if (unit === null) break;
     result.placed.push({space: null, unitId: unit.id});
     remaining -= 1;
   }
-  // 22.2's single naval squadron.  Only the first redeployment creates it; the
-  // end phase rebuilds destroyed naval units (20.3), not this helper.  Naples
-  // and Piedmont are the only printed ports, so an occupied Naples falls back
-  // to Piedmont.
+  // 22.2's single naval squadron, created only on the first redeployment; Naples and Piedmont are the only printed ports, so occupied Naples falls back.
   const hasNavy = Object.values(G.units).some((unit) => unit.owner === "IT" && unit.naval === true);
   if (!hasNavy && armiesBefore.length === 0 && nonPlayerHasCounterFor(G, "IT", "squadron")) {
     const navalSpace = italianNavalDeploySpace(G);
@@ -4426,16 +3909,7 @@ export const redeployItaly = (G: ImperialElegyState, ctx?: Ctx): ItalianRedeploy
   return result;
 };
 
-/**
- * Give a unified Italy its forces on the map when it takes the field, through
- * the printed 22.4 redeployment: one standing army in Rome, the other two next
- * to player-controlled spaces, and the naval grant in Naples (else Piedmont).
- * Italy's own control and ally markers clear out of its home keys, which is how
- * `checkGermanUnification` marks a unified nation's territory, and Italian
- * minor-power units give way to Italy's own armies.
- * Idempotent: a second call finds the redeployment already done and adds
- * nothing (and `redeployItaly` never exceeds the printed five army counters).
- */
+/** Give unified Italy its 22.4 forces, clear its markers from its home keys and replace its minor units.  Idempotent. */
 export const establishItalianPresence = (G: ImperialElegyState, ctx?: Ctx): number => {
   if (G.persistent.italyUnified !== true) return 0;
   const homes = italianHomeKeys().filter((id) => {
@@ -4458,8 +3932,7 @@ export const establishItalianPresence = (G: ImperialElegyState, ctx?: Ctx): numb
   const redeploy = redeployItaly(G, ctx);
   if (G.persistent.italyUnifiedAt === undefined) G.persistent.italyUnifiedAt = G.turn;
   if (redeploy.placed.length > 0) {
-    // The old log named the army spaces and the reserve remainder; keep that
-    // shape (the naval grant is part of the redeployment, not an "army" space).
+    // The old log named the army spaces and the reserve remainder; keep that shape (the naval grant is part of the redeployment, not an "army" space).
     const spaces = [
       ...new Set(
         redeploy.placed
@@ -4474,19 +3947,7 @@ export const establishItalianPresence = (G: ImperialElegyState, ctx?: Ctx): numb
   return redeploy.placed.length;
 };
 
-/**
- * Put the US or Italy into the Great War on one side.
- *
- * Their order slots are `"US"`/`"IT"` (not `Power` values) and resolve as a
- * bonus impulse for the first living power on that side.  The side is kept in
- * `G.flags.usSide` / `G.flags.italySide`, which are existing serializable flag
- * slots; no new state shape is introduced.
- *
- * Italy reaches this function from three places: GW #2 (under the playing
- * power), 25.3 at the Outbreak Step, and the blamed-incident exception.  Pass
- * `independent: true` for the last two, so the Kingdom of Italy fights on its
- * own account instead of under a player's control.
- */
+/** Put the US or Italy into the Great War on one side (`"US"`/`"IT"` slots, side in `G.flags`); `independent` makes Italy fight on its own account. */
 export const enterGwAlly = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -4516,17 +3977,13 @@ export const enterGwAlly = (
   } else {
     G.gw.order.push("IT");
     reorderMajorSlots(G);
-    // 25.3 + 26.3: Italy joins with a fresh war budget and, while it is
-    // fighting on its own account, the Kingdom of Italy holds the ground.
+    // 25.3 + 26.3: Italy joins with a fresh war budget and, while it is fighting on its own account, the Kingdom of Italy holds the ground.
     G.gw.italyBudget = 2;
     if (G.persistent.italyIndependent === true) establishItalianPresence(G, ctx);
   }
   if (ally === "US") {
-    // 32.1: three US armies and all four US naval units (two if Dreadnoughts
-    // has not been played) enter in the South; only 1 CP on the entry turn.
-    // 4.2: the printed US row is 3 armies / 2 squadrons / 2 dreadnoughts, so a
-    // counter already in play (or a row that is already full) is logged and
-    // skipped instead of over-placing the entry force.
+    // 32.1: three US armies and all four US naval units (two if Dreadnoughts has
+    // not been played) enter in the South with 1 CP on the entry turn; 4.2's printed row caps the placement.
     for (let i = 0; i < 3; i += 1) placeNonPlayerCounter(G, "US", "usArmy", US_ENTRY_SPACE, 2);
     placeNonPlayerCounter(G, "US", "squadron", US_ENTRY_SPACE, 2);
     placeNonPlayerCounter(G, "US", "squadron", US_ENTRY_SPACE, 2);
@@ -4536,16 +3993,13 @@ export const enterGwAlly = (
     }
     G.gw.usBudget = 1;
   }
-  // 32.2: home keys already in enemy hands at entry are the baseline; only
-  // later losses cost Italy stability.  30.2: Rome is different — if it is
-  // already taken when Italy enters, Italy surrenders immediately.
+  // 32.2/30.2: keys already in enemy hands at entry are the baseline, so only later losses cost stability — but an already-taken Rome surrenders at once.
   if (ally === "IT") G.gw.italyLostKeys = enemyOccupiedItalianKeys(G);
   const orderIndex = G.gw.order.indexOf(ally);
   let budget = ally === "US" ? G.gw.usBudget : G.gw.italyBudget;
   log(G, undefined, "gwAllyEntry", {ally, side});
   if (ally === "IT") {
-    // A pre-entry enemy occupation of Rome surrenders Italy at once (30.2);
-    // the baseline above stops the other lost keys from charging stability.
+    // A pre-entry enemy occupation of Rome surrenders Italy at once (30.2).
     syncItalianHomeKeys(G, ctx);
     if (hasSurrendered(G, "IT")) budget = 0;
   }
@@ -4571,16 +4025,7 @@ export const usAllianceBox = (G: ImperialElegyState): AllianceBox => {
   return isAllianceBox(raw) ? raw : "neutral";
 };
 
-/**
- * 25.3 / 25.7.1: the Outbreak Step leaves Italy where it stands.  It joins now
- * when it is committed to an alliance, joins on a 4+ from an aligned box (and
- * otherwise withdraws to neutral), and stays out from a neutral box — except
- * when the inciting incident is the one it is blamed for, which makes it join
- * at once from any box.  `isBlamedIncident` holds that Crisis Table exception.
- *
- * Must run after `formAlliances` (the player alliances are fixed first) and
- * before the GW turn order is built, so that Italy's slot lands correctly.
- */
+/** 25.3 / 25.7.1: how Italy acts at the Outbreak Step — committed joins, aligned on 4+, neutral stays out, blamed joins at once.  Runs after `formAlliances`. */
 export const resolveItalyAtOutbreak = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -4590,13 +4035,10 @@ export const resolveItalyAtOutbreak = (
   crisis?: {blame?: Power | "IT" | null; label?: string},
 ): ItalyOutbreakPlan => {
   // 25.3: "if Italy is blamed for the inciting incident based on the Crisis
-  // Table Result".  A crisis roll reports the actual blamed power (bordering
-  // nation, target, losing power); only a caller that has no table context
-  // falls back to the printed-card approximation below.
+  // Table Result".  A crisis roll reports the actual blamed power; only a caller with no table context falls back to the printed-card approximation below.
   const blamed = crisis !== undefined ? crisis.blame === "IT" : isBlamedIncident(incident);
   const plan = planItalyOutbreak(G, blamed, blamed ? 0 : die(ctx, 6));
-  // A blamed Italy standing in the neutral box joins the alliance of the power
-  // that played the incident (GE's side when the Crisis Table has no name on it).
+  // A blamed Italy in the neutral box joins the alliance of the power that played the incident (GE's side when the table has no name on it).
   let side = plan.side;
   if (plan.outcome === "blamed" && side === null) {
     side = (actor !== null ? sideOf(G, actor) : null) ?? sideOf(G, "GE") ?? "ta";
@@ -4619,16 +4061,7 @@ export const resolveItalyAtOutbreak = (
   return {...plan, side};
 };
 
-/**
- * Fallback for callers that have no Crisis Table context (the 25.3 tests call
- * `outbreakGreatWar` with a card id, and an older save may not carry a blame).
- * The live crisis path passes the table's real blamed power instead, so this
- * approximation no longer decides an ordinary crisis.
- *
- * Printed "Blame" rows: Assassination! (A017), Powder Keg (A053) and The Black
- * Hand (A101); Moroccan Crisis (A102) sat in the old approximation because its
- * table cell names a "Losing Power".
- */
+/** Fallback blame for callers with no Crisis Table context: A017, A053, A101 and A102. */
 export const BLAMED_INCIDENT_CARDS: readonly CardId[] = ["IE-A017", "IE-A053", "IE-A101", "IE-A102"];
 
 export const isBlamedIncident = (incident: string | null | undefined): boolean =>
@@ -4641,38 +4074,22 @@ export type MajorEntryMode =
   /** Which choices does an already-legal play offer?  The play has spent its flag. */
   | "resolve";
 
-/**
- * GW #2 Major Power Entry: who can still join.
- *
- * A unified Italy that stood out of the war is the card's historical case.  The
- * card is printed "cannot be played on GW turn 0"; 25.3 decides the Outbreak
- * Step itself, and GW #2 is the one way to move an Italy that stayed neutral
- * when the war broke out.  That opening offer is therefore available once: the
- * card exists once in the deck and the outbreak flag is set by its play.
- */
+/** GW #2: who can still join.  Italy's Outbreak-Step offer is available once; the card is otherwise "cannot be played on GW turn 0". */
 export function majorEntryCandidates(G: ImperialElegyState, power: Power, mode: MajorEntryMode = "play"): ("IT" | "US")[] {
   if (!G.gw?.active) return [];
   if (sideOf(G, power) === null) return [];
   const turn = G.gw.turn ?? 0;
   const out: ("IT" | "US")[] = [];
-  // The turn-0 offer is the same predicate `gwCardProblem` gates the card with,
-  // so the tray's button and this option list cannot disagree; `resolve` only
-  // replays a play that was already legal.
+  // The turn-0 offer is the same predicate `gwCardProblem` gates the card with, so the tray and this list cannot disagree; `resolve` replays an already-legal play.
   if (italyEntryAvailable(G) && (mode === "resolve" || gw02EventOpen(G, power))) out.push("IT");
   // "Cannot be played on GW turn 0": the US offer starts on GW turn 1.
-  // 25.2: "do not place the US alliance chit if the CSA won the American Civil
-  // War. Likewise, if the American Civil War is currently ongoing, do not
-  // place the US alliance chit" — no chit on the track means no GW entry.
+  // 25.2: no US alliance chit on the track if the CSA won the ACW or it is still ongoing — no chit means no GW entry.
   const usOnTrack = G.persistent.acw !== true && G.persistent.csaIndependent !== true;
   if (turn > 0 && usOnTrack && !G.gw.usIn && !hasSurrendered(G, "US") && G.gw.usStability > 0) out.push("US");
   return out;
 }
 
-/**
- * GW #2's choices for the playing power.  Kept as the public name the card's
- * effect and the moves use; `mode` separates "may I play this" from "what may
- * I choose now that I have played it".
- */
+/** GW #2's choices for the playing power (`mode` separates legality from resolution). */
 export function majorEntryOptions(G: ImperialElegyState, power: Power): ("IT" | "US")[] {
   return majorEntryCandidates(G, power, "play");
 }
@@ -4688,22 +4105,14 @@ export interface MajorEntryOutcome {
   entered: boolean;
 }
 
-/**
- * Resolve GW #2 for the chosen major, toward the playing power's alliance.
- *  - Italy: roll a die; on 4–6 Italy shifts into the chosen alliance (neutral ->
- *    aligned, aligned -> committed) and joins the GW.  A committed Italy joins
- *    automatically (25.3).
- *  - US: shift the US chit one box toward that alliance; it joins once it
- *    reaches the committed box.
- */
+/** Resolve GW #2: Italy rolls 4-6 to shift and join (25.3); the US shifts one box and joins when committed. */
 export const resolveMajorPowerEntry = (
   G: ImperialElegyState,
   ctx: Ctx,
   power: Power,
   major: "IT" | "US",
 ): MajorEntryOutcome | null => {
-  // The play has already spent the outbreak allowance; resolve the choice it
-  // opened against who can still join, without re-gating the card's timing.
+  // The play already spent the outbreak allowance; resolve against who can still join without re-gating the card's timing.
   if (!majorEntryCandidates(G, power, "resolve").includes(major)) return null;
   const side = sideOf(G, power)!;
   if (major === "IT") {
@@ -4723,11 +4132,7 @@ export const resolveMajorPowerEntry = (
   return {major, side, roll: null, usBox: next, italyBox: null, entered};
 };
 
-/**
- * GW #2's fallback: "remove from the game and draw another card if neither
- * Italy nor the US can join".  Deals the power a random GW card that is not
- * removed, discarded, held, in front of a player or currently resolving.
- */
+/** GW #2's fallback: a random GW card not removed, discarded, held, in front or resolving. */
 export const drawReplacementGwCard = (G: ImperialElegyState, ctx: Ctx, power: Power): CardId | null => {
   if (!G.gw) return null;
   const unavailable = new Set<CardId>([...G.removed, ...(G.gw.discard ?? [])]);
@@ -4744,10 +4149,7 @@ export const drawReplacementGwCard = (G: ImperialElegyState, ctx: Ctx, power: Po
   return card;
 };
 
-/**
- * Map a US/Italy entry slot back to the controlling major power.  Exposed for
- * the UI so it can label whose impulse an `"IT"`/`"US"` slot really is.
- */
+/** Map an `"IT"`/`"US"` slot back to the controlling major power, for UI labels. */
 export const allyImpulseController = (G: ImperialElegyState, ally: "IT" | "US"): Power | null => {
   if (!G.gw) return null;
   const side = allySide(G, ally);

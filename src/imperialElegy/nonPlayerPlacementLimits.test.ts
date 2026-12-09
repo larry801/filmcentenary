@@ -1,13 +1,9 @@
 /**
- * 4.2 / 20.3 / 22.4 / 25.2 — non-player counter-pool enforcement.
- *
- * The non-player telemetry is transcribed in `engine/counters.ts`.  These tests
- * pin the three legacy creation classes the round-5 gap named:
- *   - 20.3 non-player build steps use each minor's printed "Armies" row rather
- *     than a universal one-army ceiling;
- *   - the 25.2 US entry and the 22.4 Italian rebuild may not exceed their rows;
- *   - event/rebel placements (Zulu, Mahdi, Boxer, ...) log and skip an
- *     exhausted placement instead of over-placing.
+ * 4.2 / 20.3 / 22.4 / 25.2 — non-player counter-pool enforcement; the telemetry is
+ * transcribed in `engine/counters.ts`. 20.3 build steps use each minor's printed
+ * "Armies" row rather than a universal one-army ceiling; the 25.2 US entry and
+ * 22.4 Italian rebuild may not exceed their rows; event/rebel placements (Zulu,
+ * Mahdi, Boxer, …) log and skip an exhausted placement instead of over-placing.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, Power} from "./types";
@@ -59,9 +55,7 @@ const seedMinorArmies = (G: ImperialElegyState, minor: string, home: string, cou
   for (let i = 0; i < count; i += 1) placeUnit(G, minor, "minorArmy", home, 2);
 };
 
-// ---------------------------------------------------------------------------
 // 20.3 — automatic builds cannot create a second army
-// ---------------------------------------------------------------------------
 
 describe("20.3 one-army automatic build limit is narrower than the 4.2 pool", () => {
   test.each([
@@ -119,9 +113,7 @@ describe("20.3 one-army automatic build limit is narrower than the 4.2 pool", ()
   });
 });
 
-// ---------------------------------------------------------------------------
 // 25.2 — US entry
-// ---------------------------------------------------------------------------
 
 const baseGw = (overrides: Partial<GreatWarState> = {}): ImperialElegyState => {
   const G = setupImperialElegy(makeCtx());
@@ -191,9 +183,7 @@ describe("25.2 US entry respects the printed US row", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // events / rebels
-// ---------------------------------------------------------------------------
 
 describe("event and rebel placements cannot exceed the printed rebel row", () => {
   test("the Boxer Rebellion stops at the three Boxer army counters", () => {
@@ -230,8 +220,7 @@ describe("event and rebel placements cannot exceed the printed rebel row", () =>
     expect(unitsOf(G, "REBEL:Mahdi")).toHaveLength(1);
     expect(exhaustedLogs(G)).toHaveLength(1);
     // algeria's printed starting marker is already the 0 default, so the
-    // parenthetical reduces it no further; the -1 card marker still lands on
-    // the space's owner.
+    // parenthetical reduces it no further; the -1 card marker still lands.
     expect(G.spaces.algeria.pacification).toBe(0);
     expect(G.powers.FR.cardMarkers).toBeLessThan(fresh().powers.FR.cardMarkers);
   });
@@ -246,9 +235,7 @@ describe("event and rebel placements cannot exceed the printed rebel row", () =>
   });
 });
 
-// ---------------------------------------------------------------------------
 // 22.4 — Italian rebuild
-// ---------------------------------------------------------------------------
 
 describe("22.4 Italian rebuild respects the printed Italian row", () => {
   const italianArmy = (G: ImperialElegyState, space: string, steps: 1 | 2 = 2) =>

@@ -14,10 +14,9 @@ export interface SpaceOverlayProps {
 }
 
 /**
- * A small floating card in the map's bottom-left corner: the selected space's
- * name, control and garrison, so the map can answer "what is this?" without
- * sending the eye to the rail.  The full space dossier (and every action) stays
- * in the Action tab; this card deliberately has no buttons of its own.
+ * A small floating card in the map's bottom-left corner: the selected space's name, control and
+ * garrison, so the map answers "what is this?" without sending the eye to the rail. The full
+ * dossier and actions stay in the Action tab; this card deliberately has no buttons.
  */
 export const SpaceOverlay = ({G, selected, viewer, locale}: SpaceOverlayProps) => {
   const t = ieT();

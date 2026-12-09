@@ -1,10 +1,8 @@
 /**
  * Rule 32.4 — typed access to the non-player belligerents a player brought into
- * the Great War.
- *
- * Kept in its own module with no engine imports so `rules.ts` can read the
- * ledger from `hostileOwner`/`legalLandBattleTarget` without an import cycle.
- * The declaration and 30.2 elimination logic lives in `gwNonPlayerWar.ts`.
+ * the Great War. Own module with no engine imports, so `rules.ts` can read the
+ * ledger from `hostileOwner`/`legalLandBattleTarget` without an import cycle;
+ * declaration and 30.2 elimination live in `gwNonPlayerWar.ts`.
  */
 import type {GwNonPlayerBelligerent, GwSide, ImperialElegyState, Power} from "../types";
 import {POWERS} from "../types";
@@ -29,9 +27,9 @@ export const isGwNonPlayerBelligerent = (G: ImperialElegyState, power: string): 
   gwNonPlayerBelligerent(G, power) !== null;
 
 /**
- * 30.1/30.2: after a player is eliminated, keep the 32.4 ledger's `ally`
- * pointing at whoever now holds the marker.  `rules.ts#reassignMinorAllyMarkers`
- * has already moved the markers; this only refreshes the typed row.
+ * 30.1/30.2: after a player is eliminated, keep the 32.4 ledger's `ally` on
+ * whoever now holds the marker. `rules.ts#reassignMinorAllyMarkers` has already
+ * moved the markers; this only refreshes the typed row.
  */
 export const reconcileGwNonPlayerControllers = (
   G: ImperialElegyState,

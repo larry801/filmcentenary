@@ -1,19 +1,12 @@
 /**
  * 4.8 / 12.5.1 / 12.5.2 / 12.5.3 / 12.8 / 12.9 / 12.6 foreign-affairs markers.
- *
  * The reported bug: the board offered "place diplomacy" on a *player* power's
- * own home space (Berlin, London, Paris …) and the engine then refused it.  The
- * panel tested only `control === null`, so it treated every player-controlled
- * space as a minor power's.
- *
- * These suites pin three things:
- *
- *  1. **The printed restriction**, rule by rule, on the engine's own moves.
- *  2. **No drift:** for every power × every space × every marker action, the
- *     Orders panel's `enabled` flag equals what the move actually does.  Before
- *     the shared gate this scan found 392 rows that were offered and refused.
- *  3. **The wording exists:** every refusal code has an English and Chinese
- *     sentence, so a new code cannot reach the board untranslated.
+ * home space (Berlin, London, Paris …) and the engine then refused it, because
+ * the panel tested only `control === null`.  These suites pin three things:
+ *  1. the printed restriction, rule by rule, on the engine's own moves;
+ *  2. no drift: for every power × space × marker action the Orders panel's
+ *     `enabled` equals what the move does (the shared gate found 392 mismatches);
+ *  3. every refusal code has an English and Chinese sentence.
  */
 import {Ctx} from "boardgame.io";
 import {Power, POWERS} from "./types";
@@ -67,8 +60,6 @@ const allianceAccepted = (power: Power, space: string, arrange?: (G: ImperialEle
 
 describe("12.5.3 diplomacy markers go only in minor power spaces", () => {
   test("player home spaces are refused — the reported bug", () => {
-    // Before the fix these all returned "accepted" to the board while the
-    // engine refused the click.
     expect(diplomacyAccepted("GE", "berlin")).toBe(false);
     expect(diplomacyAccepted("UK", "london")).toBe(false);
     expect(diplomacyAccepted("FR", "paris")).toBe(false);
@@ -98,20 +89,17 @@ describe("12.5.3 diplomacy markers go only in minor power spaces", () => {
     // Egypt controls Egypt; a marker belongs on `egypt`, not on its sisters.
     expect(diplomacyPlacementProblem(game("GE"), "sinai")).toBe("minor-home-space");
     expect(diplomacyPlacementProblem(game("GE"), "great-sand-sea")).toBe("minor-home-space");
-    // Once Egypt loses its namesake, the player chooses.
     const G = game("GE");
     G.spaces.egypt.control = "OT";
     expect(diplomacyPlacementProblem(G, "sinai")).toBeNull();
   });
 
   test("a minor that gains independence in play carries the same rule", () => {
-    // Poland has no `MINOR_POWER_HOMES` row; its namesake is the liberated
-    // space, recorded by the `independentHome` stamp (22.5).
+    // Poland has no `MINOR_POWER_HOMES` row; its namesake is the `independentHome` stamp (22.5).
     const G = game("GE");
     G.spaces.poland.control = "Poland";
     G.spaces.poland.independentHome = {power: "Poland", nationality: "Poles"};
     expect(minorNamesakeSpace(G, "Poland")).toBe("poland");
-    // A second Polish-held space defers to it.
     G.spaces.galicia.control = "Poland";
     expect(diplomacyPlacementProblem(G, "galicia")).toBe("minor-home-space");
     expect(diplomacyPlacementProblem(G, "poland")).toBeNull();
@@ -142,8 +130,6 @@ describe("4.6.2 the US and a unified Italy are major powers, not minor powers", 
   });
 
   test("Italy's four minor powers may be marked before unification", () => {
-    // Piedmont carries a FR setup marker (so "already-marked"); the other three
-    // are free and must accept one.
     expect(diplomacyPlacementProblem(game("FR"), "piedmont")).toBe("already-marked");
     for (const space of ["naples", "tuscany", "rome"]) {
       expect(diplomacyPlacementProblem(game("FR"), space)).toBeNull();
@@ -151,7 +137,6 @@ describe("4.6.2 the US and a unified Italy are major powers, not minor powers", 
   });
 
   test("Egypt is still a minor power even though OT holds its spaces", () => {
-    // The campaign overrides Egypt/Sinai/Great Sand Sea to Egyptian control.
     const G = game("UK");
     expect(G.spaces.egypt.control).toBe("Egypt");
     expect(diplomacyPlacementProblem(G, "egypt")).toBeNull();
@@ -184,20 +169,13 @@ describe("12.5.3 special cases", () => {
 
 describe("5.6 diplomacy needs no LoC, influence does", () => {
   test("a minor space off the supply line still takes a diplomacy marker", () => {
-    // 5.6 requires a LoC for placing *influence* only; 12.5.3 prints none for
-    // diplomacy, which the engine used to demand anyway.
+    // 5.6 requires a LoC for *influence* only; 12.5.3 prints none for diplomacy.
     const G = game("GE");
-    // Morocco is far from a German supply source.  (The German home spaces that
-    // are off the line are player spaces anyway, so this uses the LoC test on
-    // the influence gate below and only asserts diplomacy is not refused for
-    // want of a LoC.)
     expect(diplomacyPlacementProblem(G, "morocco")).toBeNull();
     expect(moves.placeDiplomacy(G, makeCtx("GE"), "morocco")).toBeUndefined();
   });
 
   test("influence keeps its LoC requirement", () => {
-    // Morocco starts controlled by its minor power, so this needs a genuinely
-    // uncontrolled space off the German line: Sudan.
     const G = game("GE");
     expect(influencePlacementProblem(G, "GE", "sudan")).toBe("no-loc");
     expect(moves.placeInfluence(G, makeCtx("GE"), "sudan")).toBe("INVALID_MOVE");
@@ -207,14 +185,10 @@ describe("5.6 diplomacy needs no LoC, influence does", () => {
 describe("12.5.1 influence may trace through allied minor power spaces", () => {
   /**
    * "For the purposes of placing influence, players can trace LoCs through
-   * allied minor power spaces."  This is an allowance printed only for
-   * influence placement; supply and the other LoC checks keep the strict rule
-   * that a peacetime trace passes only through the player's own spaces.
+   * allied minor power spaces."  Only influence placement; other LoC checks stay strict.
    */
   const alliedEgypt = (): ImperialElegyState => {
     const G = game("GE");
-    // Egypt controls Egypt at setup and is the last land hop before Sudan.
-    // Sudan has no other route back to a German supply source.
     expect(G.spaces.egypt.control).toBe("Egypt");
     G.spaces.egypt.ally = "GE";
     return G;
@@ -229,7 +203,6 @@ describe("12.5.1 influence may trace through allied minor power spaces", () => {
 
   test("the alliance opens the route for influence placement only", () => {
     const G = alliedEgypt();
-    // The supply/movement LoC is unchanged by the influence allowance.
     expect(hasLoc(G, "GE", "sudan")).toBe(false);
     expect(hasLoc(G, "GE", "sudan", {throughAlliedMinorSpaces: true})).toBe(true);
     expect(influencePlacementProblem(G, "GE", "sudan")).toBeNull();
@@ -307,8 +280,6 @@ describe("12.9 any player may flip an ally marker, and it keeps its owner", () =
   });
 
   test("the row is offered on someone else's alliance — the other half of the bug", () => {
-    // The panel used to disable the row unless the ally was the viewer, while
-    // the engine allowed anyone: the drift ran in both directions.
     const G = game("GE");
     G.spaces.greece.ally = "UK";
     expect(removeMinorAllianceProblem(G, "greece")).toBeNull();
@@ -381,7 +352,6 @@ describe("12.9.1 Naval Supremacy halves the flip to 3 CP", () => {
 
   test("more own naval units in the adjacent box makes it 3 CP", () => {
     const G = withAlliance("greece", "UK");
-    // One German squadron in the Eastern Mediterranean, no British ships.
     placeUnit(G, "GE", "squadron", "eastern-mediterranean", 2);
     expect(navalSupremacyPort(G, "GE", "greece")).toBe("eastern-mediterranean");
     expect(removeAllianceCost(G, "GE", "greece")).toBe(3);
@@ -392,7 +362,6 @@ describe("12.9.1 Naval Supremacy halves the flip to 3 CP", () => {
   test("the comparison is against the allied player, not the minor", () => {
     const G = withAlliance("greece", "UK");
     placeUnit(G, "GE", "squadron", "eastern-mediterranean", 2);
-    // The UK outnumbers Germany: no supremacy, back to 4 CP.
     placeUnit(G, "UK", "squadron", "eastern-mediterranean", 2);
     placeUnit(G, "UK", "squadron", "eastern-mediterranean", 2);
     expect(navalSupremacyPort(G, "GE", "greece")).toBeNull();
@@ -407,8 +376,7 @@ describe("12.9.1 Naval Supremacy halves the flip to 3 CP", () => {
   });
 
   test("a second, unopposed box also qualifies", () => {
-    // Denmark touches the North Atlantic and the Baltic; Germany only has to
-    // outnumber the ally in one of them.
+    // Denmark touches the North Atlantic and the Baltic; one is enough.
     const G = withAlliance("denmark", "UK");
     placeUnit(G, "GE", "squadron", "baltic-sea", 2);
     expect(navalSupremacyPort(G, "GE", "denmark")).toBe("baltic-sea");
@@ -417,7 +385,6 @@ describe("12.9.1 Naval Supremacy halves the flip to 3 CP", () => {
 
   test("a landlocked minor never qualifies", () => {
     const G = withAlliance("bavaria", "UK");
-    // Even with a dominant fleet somewhere, Bavaria has no port space.
     placeUnit(G, "GE", "squadron", "baltic-sea", 2);
     expect(SPACES.bavaria.ports).toBeUndefined();
     expect(navalSupremacyPort(G, "GE", "bavaria")).toBeNull();
@@ -425,8 +392,7 @@ describe("12.9.1 Naval Supremacy halves the flip to 3 CP", () => {
   });
 
   test("the panel's row quotes the discounted cost", () => {
-    // 3 CP must be affordable when only 3 are left; the same row is disabled at
-    // 4 CP without supremacy.
+    // 3 CP must be affordable with only 3 left; the same row needs 4 without supremacy.
     const G = withAlliance("greece", "UK");
     placeUnit(G, "GE", "squadron", "eastern-mediterranean", 2);
     G.cpRemaining = 3;
@@ -443,7 +409,7 @@ describe("12.9.1 Naval Supremacy halves the flip to 3 CP", () => {
 });
 
 describe("no drift between the Orders panel and the engine", () => {
-  /** The five rows the diplomacy group offers, and the move each runs. */
+  /** The diplomacy group's five rows and the move each runs. */
   const rows = [
     {id: "diplomacy", move: "placeDiplomacy"},
     {id: "influence", move: "placeInfluence"},
@@ -453,8 +419,6 @@ describe("no drift between the Orders panel and the engine", () => {
   ] as const;
 
   test("every power × every space agrees", () => {
-    // The scan that would have caught the original report: 392 rows were
-    // offered and then refused before the shared gate.
     const drift: string[] = [];
     for (const power of POWERS) {
       for (const space of Object.keys(SPACES)) {

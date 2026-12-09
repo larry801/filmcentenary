@@ -3,10 +3,10 @@
  * WCAG 2.1 contrast gate for the Imperial Elegy visual system.
  *
  *   node scripts/check-ie-contrast.mjs          # pass/fail
- *   node scripts/check-ie-contrast.mjs --table  # also print the computed matrix
+ *   node scripts/check-ie-contrast.mjs --table  # also print the matrix
  *
- * Values are computed from src/imperialElegy/design/tokens.json — never typed
- * by hand.  Contract: docs/imperial-elegy/VISUAL_SYSTEM.md §4.5, §14.1.
+ * Values are computed from `design/tokens.json`, never typed by hand.
+ * Contract: docs/imperial-elegy/VISUAL_SYSTEM.md §4.5, §14.1.
  */
 import {readFileSync, readdirSync} from "node:fs";
 import {dirname, join, resolve} from "node:path";
@@ -66,8 +66,7 @@ for (const surface of ["table", "panel", "panel-2", "panel-3"]) {
   }
 }
 
-// Text on paper.  The pairs the document forbids as text are not checked here;
-// they are listed in FORBIDDEN below with their measured value.
+// Text on paper. Pairs the document forbids as text are listed below as notes.
 check("ink on paper", c.ink, c.paper, 4.5);
 check("ink-2 on paper", c["ink-2"], c.paper, 4.5);
 check("ink-2 on paper-2", c["ink-2"], c["paper-2"], 4.5);
@@ -97,8 +96,8 @@ check("move-ink-on-dark on panel", c["move-ink-on-dark"], c.panel, 4.5);
 check("move-ink-on-dark on panel-2", c["move-ink-on-dark"], c["panel-2"], 4.5);
 check("paper on overprint (danger label)", c.paper, c.overprint, 4.5);
 
-// The 3D table's felt: the target rings and the selection ring are drawn on a
-// dark green cloth, so they carry their own light palette (TABLE_3D.md).
+// The 3D table's felt: target and selection rings carry their own light palette
+// (TABLE_3D.md).
 for (const ring of ["felt-move", "felt-attack", "felt-rail", "felt-choice", "felt-pending", "felt-selection"]) {
   check(`${ring} on felt`, c[ring], c.felt, 3);
 }
@@ -115,15 +114,14 @@ for (const [power, values] of Object.entries(tokens.power)) {
   }
 }
 
-// Documented prohibited pairs.  They must stay distinguishable as *states*
-// (the rule is "do not use as text"), and the numbers are printed for review.
+// Prohibited pairs: must stay distinguishable as *states*, numbers printed.
 note("brass text on paper (prohibited)", c.brass, c.paper);
 note("on-dark on brass (prohibited)", c["on-dark"], c.brass);
 note("ink-muted on paper-3 (not text)", c["ink-muted"], c["paper-3"]);
 note("overprint text on paper-3 (not text)", c.overprint, c["paper-3"]);
 
-// Declared prohibited *usages*, checked against the component CSS: brass as
-// text (it is a fill/keyline) and status fills as text (use -text-dark/paper).
+// Prohibited *usages*, checked against the component CSS: brass and status fills
+// as text (use -text-dark/paper).
 const stylesDir = resolve(root, "src/imperialElegy/components/styles");
 const textViolations = [];
 for (const file of readdirSync(stylesDir).filter((name) => name.endsWith(".css"))) {

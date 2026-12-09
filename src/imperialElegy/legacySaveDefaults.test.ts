@@ -1,17 +1,13 @@
 /**
- * Legacy-save defaults (round 7 migration).
- *
- * Rounds 1–6 added typed state records that the engine and the board read
- * directly.  These tests pin `ensureStateDefaults`:
+ * Legacy-save defaults (round 7 migration). Rounds 1–6 added typed state records
+ * the engine and the board read directly; these tests pin `ensureStateDefaults`:
  *
  *  - an old-style save (a real setup with the newer fields removed) is filled
- *    with every documented default;
- *  - existing values are never overwritten, and the migration is idempotent
- *    and JSON-round-trip safe;
- *  - the legacy `persistent` markers (`italy_mpit_*`, `italyAlliance`) are
- *    folded into their typed homes without losing data;
- *  - a fresh `setupImperialElegy` already has the migrated shape;
- *  - partial fixtures (missing seat / space / bags) are rebuilt.
+ *    with every documented default, while existing values are never overwritten
+ *    (the migration is idempotent and JSON-round-trip safe);
+ *  - the legacy `persistent` markers (`italy_mpit_*`, `italyAlliance`) fold into
+ *    their typed homes without losing data, a fresh `setupImperialElegy` already
+ *    has the migrated shape, and partial fixtures are rebuilt.
  *
  * `legacySaveFlows.test.ts` covers the live hooks (playerView, end phase, GW).
  */
@@ -127,7 +123,6 @@ const json = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 describe("ensureStateDefaults — top-level records", () => {
   test("fills every round 1–6 top-level field on an old-style save", () => {
     const G = legacySave();
-    // Precondition: the save really is missing them.
     expect(G.revealedGoals).toBeUndefined();
     expect(G.nonPlayerBuildBox).toBeUndefined();
 
@@ -148,10 +143,9 @@ describe("ensureStateDefaults — top-level records", () => {
       italy: {italianArmy: 0, squadron: 0, dreadnought: 0},
       poland: {reserveArmies: []},
     });
-    // 8.5: a column that never existed stays lazy (unifyItaly seeds the
-    // printed 1 neutral influence); only legacy markers materialise it.
+    // 8.5: a column that never existed stays lazy (unifyItaly seeds the printed
+    // 1 neutral influence); only legacy markers materialise it.
     expect(G.italyMpit).toBeUndefined();
-    // Live cursors and score boards keep their "absent" meaning.
     expect(G.endPhase).toBeUndefined();
     expect(G.scores).toBeUndefined();
     expect(G.version).toBe(CURRENT_STATE_VERSION);
@@ -194,7 +188,6 @@ describe("ensureStateDefaults — top-level records", () => {
     expect(G.spaces.piedmont.pacification).toBe(0);
     expect(G.spaces.naples.rebellion).toBeNull();
     expect(G.spaces.silesia.trench).toBeNull();
-    // The genuinely dynamic encodings stay absent.
     expect(G.spaces.berlin.occupiedBy).toBeUndefined();
     expect(G.spaces.berlin.trenchLine).toBeUndefined();
     expect(G.spaces.berlin.keyTypeOverride).toBeUndefined();
@@ -292,7 +285,6 @@ describe("ensureStateDefaults — top-level records", () => {
       expect(war!.declarationCard).toBeNull();
       expect(war!.postWarDraws).toEqual([]);
       expect(war!.knockedOut).toEqual([]);
-      // The typed non-player marker stays absent: it is not a default.
       expect(war!.minorTarget).toBeUndefined();
     }
   });
@@ -423,7 +415,6 @@ describe("ensureStateDefaults — additive and idempotent", () => {
     ensureStateDefaults(G);
     const once = json(G);
 
-    // Simulate save/load and run it again: nothing may change.
     const loaded = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
     ensureStateDefaults(loaded);
     ensureStateDefaults(loaded);
@@ -458,7 +449,6 @@ describe("ensureStateDefaults — additive and idempotent", () => {
     ensureStateDefaults(G);
 
     expect(G.powers.RU).toBeDefined();
-    // The printed RU starting display.
     expect(G.powers.RU.stability).toBe(3);
     expect(G.powers.RU.industry).toBe(0);
     expect(G.spaces.berlin).toBeDefined();

@@ -1,12 +1,8 @@
 /**
- * 30.2 / 25.2 / 25.3 — US and Italy non-player chit cleanup on surrender.
- *
- * 30.2: "When either of these major powers surrenders, remove all their units
- * from play."  30.1 gives every surrender the same marker bookkeeping, and the
- * two majors are handled symmetrically: Italy's chit returns to the neutral box
- * in both `gw.italyAlliance` and `persistent.italyAlliance`, and the US chit —
- * which only lives in `persistent.usAlliance` and is read back through
- * `usAllianceBox` — is neutralized the same way.  Neither may ever re-enter.
+ * 30.2 / 25.2 / 25.3 — US and Italy non-player chit cleanup on surrender: 30.2
+ * removes all their units, and 30.1 returns each chit to the neutral box in
+ * `gw.italyAlliance`/`persistent.italyAlliance` and the US's
+ * `persistent.usAlliance` alike. Neither may ever re-enter.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState} from "./types";
@@ -85,7 +81,6 @@ describe("30.2 the US alliance chit is neutralized on surrender", () => {
     expect(G.gw!.usBudget).toBe(0);
     expect(G.persistent.usAlliance).toBe("neutral");
     expect(usAllianceBox(G)).toBe("neutral");
-    // The two chits are independent: Italy's chit is untouched.
     expect(G.persistent.italyAlliance).toBe("taCommitted");
   });
 
@@ -136,7 +131,6 @@ describe("30.2 Italy's chit is neutralized symmetrically", () => {
     expect(G.gw!.italyAlliance).toBe("neutral");
     expect(G.persistent.italyAlliance).toBe("neutral");
     expect(italyAllianceBox(G)).toBe("neutral");
-    // The US chit is untouched.
     expect(G.persistent.usAlliance).toBe("teCommitted");
   });
 
@@ -164,8 +158,7 @@ describe("30.2 Italy's chit is neutralized symmetrically", () => {
     G.spaces.rome.control = "IT";
     G.spaces.rome.occupiedBy = "FR";
 
-    // 32.2: an enemy in Rome surrenders Italy at once, through the same
-    // home-key reconciler the live move path calls.
+    // 32.2: an enemy in Rome surrenders Italy at once via the live home-key reconciler.
     syncItalianHomeKeys(G, makeCtx());
 
     expect(G.gw!.italySurrendered).toBe(true);

@@ -1,10 +1,8 @@
 /**
- * 29.2 The Colonial War — the winning alliance's live transfer choice.
- *
- * The winner may take one unoccupied space on the contested submap (two on a
- * differential of 4+) with a LoC to it.  The live winter opens a private
- * `gwColonialTransfer` decision for the alliance's deterministic controller;
- * direct helper/bot calls keep the deterministic first-legal-space fallback.
+ * 29.2 The Colonial War — the winning alliance's live transfer choice: one
+ * unoccupied space on the contested submap (two on a differential of 4+) with a
+ * LoC.  The live winter opens a private `gwColonialTransfer` decision for the
+ * alliance's controller; direct helper/bot calls use the first-legal fallback.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -102,7 +100,6 @@ describe("29.2 live transfer choice", () => {
     expect(G.pending?.promptArgs).toMatchObject({region: "africa", side: "te", remaining: 1});
     const options = G.pending!.options.map((entry) => entry.id);
     expect(options).toContain("skip");
-    // Every offered space is a legal LoC target that is not already TE's.
     for (const id of options.filter((entry) => entry !== "skip")) {
       expect(colonialTransferOptions(G, "africa", "te")).toContain(id);
       expect(colonialTransferTaker(G, "te", id as never)).not.toBeNull();
@@ -113,7 +110,6 @@ describe("29.2 live transfer choice", () => {
     expect(G.spaces[chosen].control).toBe("FR");
     expect(G.spaces[chosen].units).toEqual([]);
     expect(G.pending).toBeNull();
-    // No neutrals: the winter closes and the next planning step begins.
     expect(G.gw!.winter).toBeNull();
     expect(G.gw!.turn).toBe(3);
     expect(G.phase).toBe("gwPlanning");
@@ -157,7 +153,6 @@ describe("29.2 live transfer choice", () => {
     const skipEntry = G.log.find((entry) => entry.key === "gwColonialTransfer" && entry.args?.skip === true);
     expect(skipEntry).toBeTruthy();
     expect(logText(skipEntry!, "en")).toContain("found no unoccupied");
-    // Nothing was taken: the unoccupied Africa spaces keep their old control.
     expect(G.spaces.morocco.control).toBe("Morocco");
   });
 
@@ -247,12 +242,11 @@ describe("29.2 live transfer choice", () => {
   test("30.0 key-loss applies when the taken space is an enemy belligerent key", () => {
     const G = baseGw({te: ["FR"], ta: ["GE", "UK"], belligerents: ["FR", "GE", "UK"]});
     G.powers.UK.alliance = "taCommitted";
-    // South Africa is a UK home key and the only printed UK stability key on
-    // the Africa submap.  Give FR a supply source in Africa (a home-override
-    // colonial key) so the LoC reaches it through the Indian Ocean.
+    // South Africa is a UK home key (the only UK stability key in Africa).  FR
+    // gets a home-override colonial key at Sudan so the LoC reaches it via the
+    // Indian Ocean; the UK colonial EF is cleared so the key can be taken.
     G.spaces.sudan.control = "FR";
     G.spaces.sudan.homeOverride = "FR";
-    // The UK colonial EF starts in South Africa; clear it so the key can be taken.
     for (const id of [...G.spaces["south-africa"].units]) removeUnit(G, id);
     placeUnit(G, "FR", "army", "sudan", 2);
     placeUnit(G, "FR", "army", "cameroon", 2);

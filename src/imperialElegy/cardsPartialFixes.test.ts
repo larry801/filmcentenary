@@ -1,14 +1,12 @@
 /**
- * Fixes from the printed-rule audit of §§9–12 (2026-11-23, round 4).
- *
+ * Printed-rule audit fixes for §§9–12:
  * - 10.3: plus/minus card markers are discarded after all cards are dealt;
- *   A094's Boxer marker is the printed exception and lasts until the last
+ *   A094's Boxer marker is the printed exception, lasting until the last
  *   Boxer army is eliminated.
  * - 10.4: the UK may discard a random card during prep to flip India stable.
  * - 12.2: a newly built EC must be placed with an army that has a LoC.
  * - 12.6: the once-per-impulse removal bar is printed for influence only.
- * - 12.17 (errata): an ordinary declaration must spend the whole card played
- *   this impulse.
+ * - 12.17 (errata): a declaration must spend the whole card played this impulse.
  */
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -60,7 +58,6 @@ describe("10.3 card-marker lifetime", () => {
     G.powers.GE.cardMarkers = 1;
     expect(cardsToDraw(G, "GE")).toBe(base + 1);
     runPrep(G);
-    // The deal happened and 10.3's cleanup discarded the transient marker.
     expect(G.powers.GE.cardMarkers).toBe(0);
   });
 
@@ -81,7 +78,6 @@ describe("10.3 card-marker lifetime", () => {
     const boxers = Object.values(G.units).filter((unit) => unit.owner === "REBEL:Boxer").map((unit) => unit.id);
     expect(boxers.length).toBeGreaterThan(0);
     for (const id of boxers) removeUnit(G, id);
-    // The last elimination removes the persistent marker from every marked power.
     expect(G.powers.GE.persistentCardMarkers ?? 0).toBe(0);
     expect(G.powers.FR.persistentCardMarkers ?? 0).toBe(0);
   });
@@ -99,7 +95,6 @@ describe("10.4 the UK's Indian Stability discard", () => {
     expect(G.powers.UK.indiaStable).toBe(true);
     expect(G.powers.UK.hand.length).toBe(before - 1);
     expect(discardForIndianStability(G, makeCtx([1], seat("UK")))).toBe(INVALID_MOVE);
-    // Another power cannot use the UK's action.
     G.phase = "prep";
     G.powers.UK.indiaStable = false;
     expect(discardForIndianStability(G, makeCtx([1], seat("FR")))).toBe(INVALID_MOVE);
@@ -161,7 +156,6 @@ describe("12.17 errata: the whole card pays for the war", () => {
     expect(G.cpRemaining).toBe(4);
     expect(declare(G, 1)).toBe(INVALID_MOVE);
     expect(G.war).toBeNull();
-    // Spending the whole card is the printed declaration.
     expect(declare(G, 4)).toBeUndefined();
     expect(G.war?.attacker).toBe("GE");
     expect(G.cpRemaining).toBe(0);
@@ -183,7 +177,6 @@ describe("12.8 generic minor EC build", () => {
     expect(ec).toBeDefined();
     expect(ec?.flags?.mp).toBe(true);
     expect(G.cpRemaining).toBe(4);
-    // 12.8: minor powers can only have 1 EC.
     expect(buildForMinor(G, makeCtx([], seat("GE")), "Bavaria", "eliteCorps", "bavaria", 2)).toBe(INVALID_MOVE);
   });
 });
@@ -203,9 +196,7 @@ describe("12.15 Special Redeployment through naval boxes", () => {
     G.spaces.aquitaine.control = "GE";
     G.spaces.aquitaine.occupiedBy = null;
     for (const id of [...G.spaces.aquitaine.units]) removeUnit(G, id);
-    // Aquitaine is a friendly port with no army: refused.
     expect(redeploy(G, makeCtx([], seat("GE")), hostless.id, "aquitaine")).toBe(INVALID_MOVE);
-    // Brittany holds a friendly army: the naval-box route is legal.
     placeUnit(G, "GE", "army", "brittany", 2);
     expect(redeploy(G, makeCtx([], seat("GE")), ec.id, "brittany")).toBeUndefined();
     expect(G.units[ec.id].space).toBe("brittany");
@@ -221,25 +212,22 @@ describe("9.1.4 a discarded mandatory event still triggers", () => {
     G.cpRemaining = 0;
     G.pending = null;
     G.turn = 4;
-    // A094 The Boxer Rebellion is a mandatory event; it is the only card FR
-    // can discard, and its handler places Boxer rebels in Qing China.
+    // A094 The Boxer Rebellion is a mandatory event and the only card FR can
+    // discard.
     G.spaces.shanghai.control = "GE";
     for (const power of POWERS) G.powers[power].hand = [];
     G.powers.FR.hand = ["IE-A094"];
     G.powers.GE.hand = ["IE-A073"];
     expect(playCard(G, makeCtx([], seat("GE")), "IE-A073", "event")).toBeUndefined();
-    // Every uneliminated player is asked, in print order — GE first, even with
-    // an empty hand (its "discard" then converts to the -1 card marker).
+    // Every uneliminated player is asked in print order — GE first, even with an
+    // empty hand (its "discard" converts to the -1 card marker).
     expect(G.pending?.kind).toBe("eventChoice");
     expect(G.pending?.power).toBe("GE");
     const geMarkers = G.powers.GE.cardMarkers;
     expect(resolvePending(G, makeCtx([], seat("GE")), "discard")).toBeUndefined();
-    // GE chose to discard but has no card: the printed -1 card marker.
     expect(G.powers.GE.cardMarkers).toBe(geMarkers - 1);
-    // UK is next (print order), also with an empty hand.
     expect(G.pending?.power).toBe("UK");
     expect(resolvePending(G, makeCtx([], seat("UK")), "discard")).toBeUndefined();
-    // FR is next and still holds A094; AU, RU and OT follow with empty hands.
     expect(G.pending?.power).toBe("FR");
     expect(resolvePending(G, makeCtx([], seat("FR")), "discard")).toBeUndefined();
     for (const power of ["AU", "RU", "OT"] as const) {
@@ -247,7 +235,6 @@ describe("9.1.4 a discarded mandatory event still triggers", () => {
       expect(resolvePending(G, makeCtx([], seat(power)), "discard")).toBeUndefined();
     }
     expect(G.pending).toBeNull();
-    // The discarded mandatory event resolved: the Boxers are on the map.
     expect(G.spaces.shanghai.rebellion).not.toBeNull();
     expect(G.discard).toContain("IE-A094");
     expect(G.resolvingCard).toBeNull();

@@ -12,22 +12,13 @@ import {BattleDrmList} from "./BattleDrmList";
 import {battleDrmBreakdown, battleDrmTotals} from "../engine/combat";
 
 /**
- * A decision that prints its own decline option (13.4.2's aid search, the
- * treaty and war windows) must not also be given the panel's generic one: the
- * seat would see two identical 拒绝 buttons whose only difference is which
- * move they dispatch.
- *
- * The engine's `declinePending` resolves to a printed option for several other
- * kinds too, so an option with one of these ids makes the generic 拒绝 just as
- * redundant: pass/done/skip/stay/stop are the printed no-ops (event windows,
- * demobilization, the winter neutrals, the naval windows), fight/draw/
- * continue/join are the answers `declinePending` picks for navalAvoid,
- * bloodAndIron, mineRetreat and minorAbandon, and decline/refuse are the
- * printed refusals (warPeace, minorAid, combatElite, hydraulicRecoil, …) that
- * `declinePending` routes to the same resolver call — for combatElite and
- * hydraulicRecoil the generic button is worse than redundant: its fallback
- * picks the *first* option, i.e. it commits the elite or inflicts the loss.
- * Hiding the generic button keeps exactly one control per printed answer.
+ * A decision that prints its own decline option (13.4.2's aid search, the treaty
+ * and war windows) must not also get the generic one: two identical 拒绝 buttons.
+ * `declinePending` resolves to a printed option for these ids too — pass/done/skip/
+ * stay/stop (printed no-ops), fight/draw/continue/join (navalAvoid, bloodAndIron,
+ * mineRetreat, minorAbandon) and decline/refuse (warPeace, minorAid, combatElite,
+ * hydraulicRecoil, …). For combatElite/hydraulicRecoil the fallback picks the *first*
+ * option, committing the elite or inflicting the loss.
  */
 export const DECLINE_EQUIVALENT_OPTION_IDS: ReadonlySet<string> = new Set([
   "pass", "done", "skip", "stay", "stop", "fight", "draw", "continue", "join",
@@ -45,11 +36,7 @@ export interface PendingPanelProps {
   pendingKind: string | null;
   pendingPrompt: string;
   optionLabel: (o: PendingOption) => string;
-  /**
-   * Printed face for an option that names a card or a National Goal, so the
-   * decision shows the card itself instead of only its title.  Returns null
-   * for every other option (spaces, powers, units, "continue", hidden bids).
-   */
+  /** Printed face for a card or Goal option; null for the rest (spaces, powers, units, "continue", hidden bids). */
   optionFace?: (o: PendingOption) => CardChoiceFace | null;
   /** Button text for a card/Goal option, shown under its face. */
   optionAction?: (o: PendingOption) => string;
@@ -68,17 +55,9 @@ export interface PendingPanelProps {
   moves: Record<string, (...args: any[]) => void>;
   /** Docked above the board: the panel is pinned in place while the board scrolls. */
   dock?: boolean;
-  /**
-   * Raised as a dialog.  The dialog's backdrop covers the map, so the hint
-   * cannot promise that a highlighted space is clickable: the option buttons
-   * are the way to answer.
-   */
+  /** Raised as a dialog: its backdrop covers the map, so the option buttons are the answer rather than a highlighted space. */
   inModal?: boolean;
-  /**
-   * Re-raise the decision dialog from the inline panel: the dialog was folded
-   * away with its 收起 button and the decision is still owed.  Only the inline
-   * host passes it — the dialog itself has nothing to re-raise.
-   */
+  /** Re-raise the decision dialog after 收起 folded it while the decision is owed; only the inline host passes it. */
   onExpand?: () => void;
 }
 
@@ -99,23 +78,17 @@ export const TargetDock = ({title, body, cancelLabel, onCancel}: {
 );
 
 /**
- * The decision itself, without the panel chrome.
- *
- * Two hosts render it: the Orders panel (another seat's decision, a battle or
- * the result — reports rather than this seat's choice) and `DecisionModal` (the
- * decision *this* seat owes, which is a blocker and therefore a dialog).  The
- * option buttons, their test ids and the confirm wiring therefore cannot drift
- * between the two.
+ * The decision itself, without the panel chrome. Two hosts render it — the Orders
+ * panel (reports) and `DecisionModal` (this seat's decision) — so the buttons, test
+ * ids and confirm wiring cannot drift.
  */
 export const DecisionBody = ({
   G, pending, canDecide, pendingKind, pendingPrompt, optionLabel, optionFace, optionAction, canDecline,
   pendingSpaceTargets, viewer, locale, t, jihadDecision, jihadReason, goalCounts, doAction, moves,
   confirmActions = true, inModal = false,
 }: Omit<PendingPanelProps, "dock">) => {
-  // Card and Goal options show their printed face; everything else (spaces,
-  // powers, units, "continue") stays a button.  A card offered in several
-  // modes (A061/A066, the UK's two auction sides) keeps one face and one
-  // button per mode instead of repeating the face.
+  // Card and Goal options show their printed face; a card offered in several modes
+  // (A061/A066, the UK's two auction sides) keeps one face and one button per mode.
   const groups: {face: CardChoiceFace; options: PendingOption[]}[] = [];
   const rest: PendingOption[] = [];
   for (const o of pending?.options ?? []) {
@@ -130,9 +103,8 @@ export const DecisionBody = ({
     else groups.push({face, options: [o]});
   }
 
-  // Rule 18.2.1/19.5: the live battle's named modifiers and the totals they add
-  // up to, computed once for both side panels.  A hand-written state may leave
-  // `battle` undefined, so the check is truthiness, not `=== null`.
+  // Rule 18.2.1/19.5: the live battle's named modifiers and totals, computed once
+  // for both side panels. A hand-written state may leave `battle` undefined, so the check is truthiness, not `=== null`.
   const liveBattle = G.battle ?? null;
   const battleBreakdown = liveBattle === null ? null : battleDrmBreakdown(G, liveBattle);
   const battleTotals = liveBattle === null ? null : battleDrmTotals(G, liveBattle);
@@ -159,9 +131,8 @@ export const DecisionBody = ({
                         testId={`ie-pending-card-${id}`}
                         actions={options.map((o) => {
                           const safety = pendingOptionSafety(pending, o, locale);
-                          // A card with several printed modes needs the mode
-                          // named on the buttons; a single use of a card keeps
-                          // a short verb under the face.
+                          // Several printed modes need the mode named on each button; a
+                          // single use keeps a short verb under the face.
                           const label = options.length > 1 || optionAction === undefined ? optionLabel(o) : optionAction(o);
                           return {
                             label,
@@ -237,7 +208,7 @@ export const DecisionBody = ({
           <div>{t.seats[G.battle.attacker]} → {(t.seats as Record<string, string>)[G.battle.defenderNonPlayer ?? G.battle.defender] ?? String(G.battle.defenderNonPlayer ?? G.battle.defender)} · {bi(locale, "Step", "阶段")}: {BATTLE_STAGE[G.battle.stage] ? bi(locale, BATTLE_STAGE[G.battle.stage].en, BATTLE_STAGE[G.battle.stage].zh) : G.battle.stage}</div>
           {(G.battle.attackerRoll !== undefined || G.battle.defenderRoll !== undefined) && <div>{bi(locale, "Rolls", "掷骰")}: {G.battle.attackerRoll ?? "—"} / {G.battle.defenderRoll ?? "—"} · {bi(locale, "Diff", "差")} {G.battle.diff ?? "—"}</div>}
           <div>{bi(locale, "Losses", "损失")}: {G.battle.attackerLosses} / {G.battle.defenderLosses}</div>
-          {/* The two totals alone hid which printed clause produced them, so the
+          {/* The totals alone hid which printed clause produced them, so the
               live panel lists every named modifier for both sides. */}
           <div className="ie-battle-drms">
             <BattleDrmList

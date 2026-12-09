@@ -1,7 +1,6 @@
 /**
  * The Imperial Elegy icon set: one inline SVG family, 16 × 16, 1.5 px stroke,
- * square caps, miter joins, `currentColor`.  Icons are always decorative unless
- * a control has no other accessible name (then the control owns the label).
+ * `currentColor`; decorative unless the control has no other accessible name.
  * Contract: docs/imperial-elegy/VISUAL_SYSTEM.md §7.
  */
 import type {JSX} from "react";

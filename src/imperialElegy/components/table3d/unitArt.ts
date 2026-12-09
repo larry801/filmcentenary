@@ -1,12 +1,9 @@
 /**
  * The module's own counter art, for the standees on the 3D table.
- *
- * `scripts/extract-imperial-elegy.py` publishes the printed face of every unit
- * counter, the back the module flips to after a step loss, and the reserve
- * badge, under `public/imperial-elegy/units/`.  This module is the one place
- * that knows which file belongs to which (power, kind, state), so the scene
- * never guesses from a filename, and a counter on the table is the module's
- * token rather than a lookalike drawn from the palette.
+ * `scripts/extract-imperial-elegy.py` publishes every printed face, its reduced
+ * back and the reserve badge under `public/imperial-elegy/units/`; this module
+ * alone maps (power, kind, state) to a file, so the scene never guesses from a
+ * filename and a standee shows the module's token, not a palette lookalike.
  */
 import type {PowerOrMinor, UnitKind} from "../../types";
 import type {OttomanArmyFlavor} from "../../engine/ottomanArmy";
@@ -46,9 +43,9 @@ const FACES: Record<string, Record<string, UnitFaceFiles | undefined>> = {
   },
   UK: {
     army: {front: "UK-army-full.png", back: "UK-army-reduced.png"},
-    // The module prints a distinct face for the 1st Army, the Indian Army and
-    // the Commonwealth Army, but has no separate reduced back for them; the
-    // scene draws the printed reduction band over the front instead.
+    // The module prints distinct 1st/Indian/Commonwealth army faces but no
+    // reduced back for them; the scene draws the printed reduction band over
+    // the front instead.
     armyFirst: {front: "UK-armyFirst-full.png"},
     armyIndian: {front: "UK-armyIndian-full.png"},
     armyCw: {front: "UK-armyCw-full.png"},
@@ -84,8 +81,8 @@ const FACES: Record<string, Record<string, UnitFaceFiles | undefined>> = {
   },
   OT: {
     army: {front: "OT-army-full.png", back: "OT-army-reduced.png"},
-    // The printed Arab Army face; the module gives it no reduced back, so the
-    // scene keeps the front and draws the removal band over it.
+    // The printed Arab Army face has no reduced back, so the scene keeps the
+    // front and draws the removal band over it.
     armyArab: {front: "OT-armyArab-full.png"},
     elite: {front: "OT-elite-full.png"},
     ef: {front: "OT-ef-full.png"},
@@ -112,9 +109,9 @@ const roleOf = (kind: UnitKind): string => {
       return "squadron";
     case "dreadnought":
       return "dreadnought";
-    // A minor, rebel, Italian or US army prints on the same square as an army
-    // of one of the six powers; the stack summary leaves those owners off the
-    // table, so this only ever answers a defensive call.
+    // A minor, rebel, Italian or US army prints on the same square as a power
+    // army; the stack summary leaves those owners off the table, so this only
+    // ever answers a defensive call.
     default:
       return "army";
   }
@@ -174,7 +171,6 @@ const pending = new Map<string, Promise<HTMLImageElement | null>>();
 
 /**
  * Decode a published counter face once, shared by every standee that uses it.
- *
  * A failure resolves to null instead of rejecting: the table keeps the drawn
  * stand-in rather than losing a counter to one broken file.
  */

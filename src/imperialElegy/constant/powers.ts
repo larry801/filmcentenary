@@ -3,18 +3,11 @@ import {Power, PowerState} from "../types";
 export interface StabilityEffect {
   vp?: number;
   bm?: number;
-  /**
-   * An absolute card count that replaces the industry-derived draw.  No printed
-   * display uses it — every box prints a boxed plus/minus marker instead (see
-   * `cardDelta`) — so it exists only for a scenario override that would want to
-   * pin the draw outright.
-   */
+  /** An absolute card count overriding the industry draw; no printed display uses it (see `cardDelta`). */
   cards?: number;
   /**
-   * The boxed plus/minus card marker printed in a box (`-1 card` at 0-1,
-   * `+1 card` at 6).  10.2 adds it to the industry-derived draw and then
-   * applies the printed three-card minimum, so a low-stability power still
-   * draws three.
+   * The boxed plus/minus card marker printed in a box (`-1 card` at 0-1, `+1`
+   * at 6): 10.2 adds it to the industry draw, then applies the three-card floor.
    */
   cardDelta?: number;
   abm?: number;
@@ -59,14 +52,10 @@ export interface PowerDef {
 }
 
 /**
- * The printed stability track every power shares (boxes 0-6).
- *
- * 10.2 deals cards from the industry level and then applies the **plus or
- * minus card markers**, and 10.2's minimum is always three.  The display's
- * boxes 0 and 1 print a boxed `-1` beside the word "card", exactly like box 6's
- * boxed `+1`: both are modifiers, not an absolute hand size.  Reading them as
- * an absolute (the old `cards: 1`) made a power at stability 0-1 draw a single
- * card a turn, below the printed three-card floor.
+ * The printed stability track every power shares (boxes 0-6), read as 10.2's
+ * card *markers*, not absolute hand sizes: boxes 0-1 print a boxed `-1` and box
+ * 6 a `+1`, and 10.2's minimum of three still applies (the old absolute `cards:
+ * 1` made a power at 0-1 draw one card a turn).
  */
 const genericStability: StabilityEffect[] = [
   {vp: -2, bm: -2, cardDelta: -1},
@@ -208,9 +197,8 @@ export const POWER_DEFS: Record<Power, PowerDef> = {
       {cardDelta: 1},
     ],
     industryCards: [3, 3, 3, 4, 4, 4, 5],
-    // Printed key ladder: boxes 10-14 all read MP=5 and box 15 is the first
-    // MP=6 box, so 11 keys still give 5 manpower and 15 gives 6 (the old table
-    // advanced to 5 at box 10 and 6 at box 14).
+    // Printed key ladder: boxes 10-14 read MP=5 and box 15 is the first MP=6
+    // box, so 11 keys give 5 manpower and 15 give 6.
     keyManpower: [2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 6],
     autoVictoryKeys: 20,
     reserveFormula: "manpowerPlusOne",
@@ -283,9 +271,8 @@ export interface FlashpointDef {
   nameZh: string;
   /**
    * How many members dominate it: keys for every chart row printed in keys,
-   * spaces for the Caucasus, whose row alone says "spaces".  The two
-   * "control most keys" rows (Balkans, Africa) carry their printed minimum —
-   * Balkans prints none, so one key is enough to lead.
+   * spaces for the Caucasus ("spaces"). Balkans prints no minimum, so one key
+   * leads; Africa prints "most keys (min. 5)".
    */
   keys: number;
   /** Card markers the chart prints; 0.5 is its "+½ card". */
@@ -295,13 +282,10 @@ export interface FlashpointDef {
 }
 
 /**
- * The printed Flashpoint Summary, transcribed from the map chart.
- *
- * The counts are the chart's, not a house rule: Germany 8 keys, China 3,
- * Italy 4, Africa "most keys (min. 5)", the Low Countries both keys, the Great
- * Game 3, the Balkans "most keys", Central Europe 3 and the Caucasus 5 spaces.
- * Power projection is a track (lead it) and Suez is the canal exception; both
- * are decided in `flashpointController` rather than by a member-key count.
+ * The printed Flashpoint Summary, transcribed from the map chart (Germany 8
+ * keys, China 3, Italy 4, Africa "most keys (min. 5)", Balkans "most keys",
+ * Caucasus 5 spaces…). Power projection is a track and Suez the canal
+ * exception; both are decided in `flashpointController`, not by a key count.
  */
 export const FLASHPOINTS: Record<string, FlashpointDef> = {
   lowCountries: {name: "Low Countries", nameZh: "低地国家", keys: 2, cardBonus: 0.5},

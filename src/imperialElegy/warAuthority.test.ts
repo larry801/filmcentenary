@@ -1,25 +1,14 @@
 /**
- * War-move authority (4.4/4.5, 13.2, 14.3, 15.0).
- *
- * `declareWar` widens boardgame.io's dispatch to every seat (`{all: "play"}`)
- * so the defender can answer 13.7's budget card and 15.5's surrender inside
- * the attacker's move.  That widening used to be all the engine checked: any
- * seat could name the war aim, start the maneuver, spend another belligerent's
- * war budget, pass on its behalf or settle the war early — the buttons were
- * merely hidden in the panel.
- *
- * These tests pin the engine-side answer, so the UI and the move layer cannot
- * drift apart again:
- *
- *  - 13.2 / 14.3 belong to the attacker;
- *  - a maneuver impulse belongs to one belligerent (4.4), so only it may pass
- *    or take a 15.2 action;
- *  - 15.0 settles the war at the all-passed boundary, not on an earlier click;
- *  - a war already recorded as won (15.5) settles through the victory step.
- *
- * The printed steps the alliance-shift and initiative rolls live in are
- * resolved inside `startWarManeuver`, so `WarState.status` has no separate
- * rung for them; the reference ladder in `phaseSteps` is not engine state.
+ * War-move authority (4.4/4.5, 13.2, 14.3, 15.0). `declareWar` widens
+ * boardgame.io's dispatch to every seat (`{all: "play"}`) so the defender can
+ * answer 13.7's budget card and 15.5's surrender inside the attacker's move; that
+ * widening used to be all the engine checked, so any seat could name the aim,
+ * start the maneuver, spend another belligerent's budget, pass for it or settle
+ * early — the buttons were merely hidden. These pin the engine-side answer: 13.2 /
+ * 14.3 belong to the attacker, a maneuver impulse belongs to one belligerent
+ * (4.4), 15.0 settles at the all-passed boundary and a war recorded as won (15.5)
+ * settles through the victory step. The alliance-shift and initiative rolls are
+ * resolved inside `startWarManeuver`, so `WarStatus` has no rung for them.
  */
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -73,9 +62,7 @@ const eventCard = (G: ImperialElegyState, power: Power): string => {
   return id!;
 };
 
-// ---------------------------------------------------------------------------
 // 13.2 — the war aim belongs to the attacker
-// ---------------------------------------------------------------------------
 
 describe("13.2 the war aim belongs to the attacker", () => {
   test("the attacker announces its aim and the war advances", () => {
@@ -100,9 +87,7 @@ describe("13.2 the war aim belongs to the attacker", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 14.3 — the maneuver belongs to the attacker
-// ---------------------------------------------------------------------------
 
 describe("14.3 only the attacker opens the maneuver", () => {
   test("the attacker starts it and the initiative order is recorded", () => {
@@ -133,9 +118,7 @@ describe("14.3 only the attacker opens the maneuver", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 4.4 — one impulse at a time
-// ---------------------------------------------------------------------------
 
 describe("4.4 the maneuver impulse belongs to one belligerent", () => {
   /** A war in maneuver, GE holding the impulse first. */
@@ -154,7 +137,6 @@ describe("4.4 the maneuver impulse belongs to one belligerent", () => {
     expect(holdsWarImpulse(G, "FR")).toBe(false);
     expect(holdsWarImpulse(G, "UK")).toBe(false);
 
-    // A war in another step has no impulse at all.
     G.war!.status = "alliance";
     expect(holdsWarImpulse(G, "GE")).toBe(false);
   });
@@ -168,7 +150,6 @@ describe("4.4 the maneuver impulse belongs to one belligerent", () => {
     expect(passWarMove(G, makeCtx(seat("GE")))).toBeUndefined();
     expect(G.war!.passed).toEqual(["GE"]);
     expect(G.activePower).toBe("FR");
-    // The seat that just passed is out of the maneuver, so it holds nothing.
     expect(holdsWarImpulse(G, "GE")).toBe(false);
     expect(holdsWarImpulse(G, "FR")).toBe(true);
   });
@@ -201,8 +182,7 @@ describe("4.4 the maneuver impulse belongs to one belligerent", () => {
     expect(canPassWarImpulse(G, "FR")).toBe(false);
     expect(canPassWarImpulse(G, "UK")).toBe(false);
 
-    // Once a 15.5 surrender records the result the maneuver is over, so any
-    // belligerent may send the war on to its victory step.
+    // Once a 15.5 surrender records the result, any belligerent may settle it.
     G.war!.status = "victory";
     expect(canPassWarImpulse(G, "GE")).toBe(true);
     expect(canPassWarImpulse(G, "FR")).toBe(true);
@@ -216,14 +196,11 @@ describe("4.4 the maneuver impulse belongs to one belligerent", () => {
     expect(warAllPassed(G.war)).toBe(false);
     G.war!.passed = ["GE", "FR"];
     expect(warAllPassed(G.war)).toBe(true);
-    // A war with no belligerents is not "all passed".
     expect(warAllPassed(null)).toBe(false);
   });
 });
 
-// ---------------------------------------------------------------------------
 // 15.0 — settled at the all-passed boundary
-// ---------------------------------------------------------------------------
 
 describe("15.0 the war is over only when every belligerent has passed", () => {
   const maneuvering = (): ImperialElegyState => {
@@ -244,23 +221,18 @@ describe("15.0 the war is over only when every belligerent has passed", () => {
 
   test("the last pass settles the war", () => {
     const G = maneuvering();
-    // Give FR nothing to fight over: every objective stays in its hands and no
-    // capital fell, which 16.1.2 classifies as a white peace.
+    // Give FR nothing to fight over: 16.1.2 classifies it as a white peace.
     expect(passWarMove(G, makeCtx(seat("GE")))).toBeUndefined();
     expect(passWarMove(G, makeCtx(seat("FR")))).toBeUndefined();
-    // The settlement ran: the war left the table (or is waiting on a treaty).
     expect(G.war === null || G.war.status === "victory").toBe(true);
   });
 });
 
-// ---------------------------------------------------------------------------
 // 15.5 — a recorded result settles through the victory step
-// ---------------------------------------------------------------------------
 
 describe("15.5 a war recorded as won settles through its victory step", () => {
   test("resolveWar on a surrendered war classifies the recorded result", () => {
     const G = declaredWar("maneuver");
-    // 15.5 records the result on the war; the victory step then applies it.
     G.war!.status = "victory";
     G.war!.victor = "defender";
     expect(resolveWar(G, makeCtx(seat("FR")))).toBeUndefined();
@@ -284,14 +256,12 @@ describe("15.5 a war recorded as won settles through its victory step", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // The printed ladder is a reference, not engine state
-// ---------------------------------------------------------------------------
 
 describe("the war status ladder", () => {
   test("every rung the engine writes is a declared status", () => {
-    // A declaration walks warAim → alliance → maneuver → victory → done.  The
-    // type is the contract; this guards against re-adding a dead rung.
+    // A declaration walks warAim → alliance → maneuver → victory → done; the type
+    // is the contract, so this guards against re-adding a dead rung.
     const G = declaredWar("warAim");
     const seen = new Set<string>([G.war!.status]);
     expect(chooseWarAim(G, makeCtx(seat("GE")), "conquest")).toBeUndefined();
@@ -303,9 +273,8 @@ describe("the war status ladder", () => {
 
   test("a war never reaches the printed intermediate rungs", () => {
     // `shift`, `initiative` and `demobilization` are printed steps the engine
-    // resolves inside the alliance and victory steps; they are not statuses a
-    // save can hold.  Passing one in reads as an unknown status, so the war
-    // controls stay shut rather than silently accepting a stale save.
+    // resolves inside other steps: a save holding one reads as an unknown status,
+    // so the controls stay shut rather than accepting a stale save.
     const G = declaredWar("maneuver");
     G.war!.status = "shift" as never;
     expect(holdsWarImpulse(G, "GE")).toBe(false);
@@ -313,19 +282,15 @@ describe("the war status ladder", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 13.6 — the defender's pre-maneuver concession is still open
-// ---------------------------------------------------------------------------
 
 describe("13.6 the defender may concede before the maneuver", () => {
   test("the defender's concession still ends the war from the aim step", () => {
     const G = declaredWar("warAim");
-    // `surrender` is imported lazily to keep the authority list above focused.
     const {surrender} = require("./moves") as typeof import("./moves");
     expect(surrender(G, makeCtx(seat("FR")))).toBeUndefined();
     expect(G.war!.status).toBe("victory");
     expect(G.war!.victor).toBe("attacker");
-    // The victory step applies it: a major victory opens the 16.2 chooser.
     expect(resolveWar(G, makeCtx(seat("GE")))).toBeUndefined();
     expect(G.war!.victor).toBe("attacker");
     expect(G.pending?.kind).toBe("treatyOption");
@@ -341,9 +306,7 @@ describe("13.6 the defender may concede before the maneuver", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Belligerent bookkeeping
-// ---------------------------------------------------------------------------
 
 describe("belligerentsOf is the authority list", () => {
   test("allies on both sides are belligerents and may be passed by", () => {

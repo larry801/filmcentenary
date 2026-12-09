@@ -1,20 +1,10 @@
 /**
- * The board's one dialog primitive.
+ * The board's one dialog primitive: backdrop, frame, title bar, focus trap and
+ * the `data-dismissible` contract the stylesheet and suites read. Callers pass
+ * their own test ids so the `ie-choice-*` anchors keep working.
  *
- * Two things in the game are dialogs rather than panels: a required card
- * choice (the diplomacy home card, the end-step National Goal) and a decision
- * the rules are waiting on (a pending decision, an open battle, the final
- * score).  Both are blockers — nothing else in the Orders panel can be played
- * around them — and both used to be painted inline, where they pushed the
- * space's action list below the fold and read as "one more panel".
- *
- * This component owns the shared shell: the backdrop, the dialog frame, the
- * title bar, the focus trap and the `data-dismissible` contract the stylesheet
- * and the suites read.  Each caller supplies its own test ids so the existing
- * `ie-choice-*` anchors keep working while the decision dialog gets its own.
- *
- * `useFocusTrap` is given no Escape handler for a blocker, which makes the trap
- * *hold* Escape (it does not leak to the board) instead of closing the dialog.
+ * A blocker gets no Escape handler, so `useFocusTrap` holds Escape instead of
+ * closing the dialog.
  */
 import React from "react";
 import {bi} from "./boardHelpers";
@@ -36,9 +26,9 @@ export interface ModalProps {
   /** Shown in the title bar instead of ✕ for a blocker. */
   requiredLabel?: string;
   /**
-   * A blocker may still be folded out of the way without answering: the
-   * collapse button hides the dialog while the decision stays owed.  The host
-   * keeps a reopen affordance; this button only hides the frame.
+   * A blocker may be folded out of the way without answering: the collapse
+   * button hides the frame while the decision stays owed, and the host keeps
+   * the reopen affordance.
    */
   collapseTestId?: string;
   collapseTitle?: string;
@@ -46,10 +36,7 @@ export interface ModalProps {
   onCollapse?: () => void;
   /** Footer content; only rendered for a dismissible dialog. */
   footer?: React.ReactNode;
-  /**
-   * Controls for the title bar beside the required label.  A blocker uses it
-   * for the escape hatch the dock cannot offer while it covers the table.
-   */
+  /** Controls for the title bar beside the required label (the blocker's escape hatch). */
   headerActions?: React.ReactNode;
   /** Extra class on the dialog frame (a wider decision dialog, for example). */
   className?: string;
@@ -63,7 +50,7 @@ export const Modal = ({
   footer, className = "", children,
 }: ModalProps) => {
   // `onEscape` stays undefined for a blocker: `useFocusTrap` then swallows Esc
-  // (it does not fall through to the board) instead of closing the dialog.
+  // instead of closing the dialog.
   const dialogRef = useFocusTrap<HTMLDivElement>({
     active: open,
     onEscape: dismissible ? onClose : undefined,
@@ -76,7 +63,7 @@ export const Modal = ({
       className="ie-choice-backdrop"
       data-testid={backdropTestId}
       // Only a dismissible dialog closes on a backdrop click; a blocker must be
-      // answered, and a stray tap outside it must not read as "cancel".
+      // answered, so a stray tap outside must not read as "cancel".
       onClick={dismissible ? (event) => { if (event.target === event.currentTarget) onClose(); } : undefined}
     >
       <div

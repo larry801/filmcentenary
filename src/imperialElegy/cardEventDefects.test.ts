@@ -1,21 +1,9 @@
 /**
- * Regression suite for the card-event defects recorded in `CARD_EVENTS.md`.
- *
- * Each block pins one printed clause that the engine used to resolve with the
- * wrong sign, the wrong target or a deterministic default:
- *
- *   - §3.1 four cards granted stability twice;
- *   - §3.2 A083 Quagmire applied +1 pacification and -1 stability instead of
- *     -2 pacification and -1 card marker;
- *   - §3.3 A080 Machine Guns floored naval/rebel dice;
- *   - §3.4 A091 Hydraulic Recoil was a no-op;
- *   - §3.5 A069 removed itself on every turn;
- *   - §3.6 A039 omitted the UK discard-to-ignore window;
- *   - §3.7 A072 omitted the naval squadron;
- *   - §3.8 A099 omitted the first-card bonus and A096 crowned Japan's alliance
- *     immediately instead of at the war's end;
- *   - §3.9 A032 only set a flag;
- *   - §3.10 printed "OR" resolved by a deterministic default.
+ * Regression suite for the card-event defects recorded in `CARD_EVENTS.md`: one
+ * printed clause per block that the engine used to resolve with the wrong sign,
+ * target or a deterministic default.  §3.1 stability twice; §3.2 A083 Quagmire;
+ * §3.3 A080 Machine Guns; §3.4 A091 Hydraulic Recoil; §3.5 A069; §3.6 A039;
+ * §3.7 A072; §3.8 A099/A096; §3.9 A032; §3.10 printed "OR".
  */
 import type {Ctx} from "boardgame.io";
 import {setupImperialElegy} from "./engine/setup";
@@ -96,9 +84,7 @@ const answerAll = (G: any, limit = 30): void => {
   }
 };
 
-// ---------------------------------------------------------------------------
 // §3.1 — stability applied once
-// ---------------------------------------------------------------------------
 
 describe("a card's stability effect is applied once", () => {
   const cases: [string, string][] = [
@@ -120,9 +106,7 @@ describe("a card's stability effect is applied once", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // §3.2 — A083 Quagmire
-// ---------------------------------------------------------------------------
 
 describe("A083 Quagmire", () => {
   test("subtracts 2 pacification and 1 card marker, and does not touch stability", () => {
@@ -169,9 +153,7 @@ describe("A083 Quagmire", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // §3.3 — A080 Machine Guns scope
-// ---------------------------------------------------------------------------
 
 describe("A080 Machine Guns applies to land battles against non-rebels only", () => {
   const buildLand = (G: any, defenderIsRebel: boolean) => {
@@ -208,8 +190,8 @@ describe("A080 Machine Guns applies to land battles against non-rebels only", ()
     const battle: any = buildLand(G, true);
     G.battle = battle;
     // 18.5: "Machine guns give non-rebel units a minimum die roll of a 3" —
-    // the floor attaches to the units rolling.  The rebel defender's own die
-    // is raw; the FR attacker's roll (no rebels in its own force) still floors.
+    // the floor attaches to the units rolling.  The rebel defender's own die is
+    // raw; FR's roll (no rebels in its force) still floors.
     expect(machineGunsApplies(G, battle, "defender")).toBe(false);
     expect(machineGunsApplies(G, battle, "attacker")).toBe(true);
     resolveBattleRoll(G, makeCtx([1, 1]));
@@ -238,9 +220,7 @@ describe("A080 Machine Guns applies to land battles against non-rebels only", ()
   });
 });
 
-// ---------------------------------------------------------------------------
 // §3.4 — A091 Hydraulic Recoil
-// ---------------------------------------------------------------------------
 
 describe("A091 Hydraulic Recoil applies the CRT footnotes", () => {
   test("the `**` row adds one loss to both sides without a decision", () => {
@@ -266,9 +246,8 @@ describe("A091 Hydraulic Recoil applies the CRT footnotes", () => {
     const battle: any = beginLandBattle(G, makeCtx(), "FR", "alsace-lorraine", "bavaria");
     G.battle = battle;
     passSupport(G);
-    // differential +2 is the printed `*` row.  The minor defender's fort/DRM
-    // makes the raw dice an unreliable way to hit that row, so drive the roll
-    // with a wide margin instead.
+    // differential +2 is the printed `*` row.  A minor defender's fort/DRM
+    // makes raw dice unreliable there, so drive the roll with a wide margin.
     resolveBattleRoll(G, makeCtx([6, 3]));
     expect(battle.star).toBe(true);
     expect(G.pending?.kind).toBe("hydraulicRecoil");
@@ -307,9 +286,7 @@ describe("A091 Hydraulic Recoil applies the CRT footnotes", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // §3.5 — A069 Concert of Europe
-// ---------------------------------------------------------------------------
 
 describe("A069 Concert of Europe", () => {
   test.each([
@@ -325,9 +302,7 @@ describe("A069 Concert of Europe", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // §3.6 — A039 Uprising in Ireland
-// ---------------------------------------------------------------------------
 
 describe("A039 Uprising in Ireland", () => {
   const withUkCard = (G: any) => {
@@ -419,9 +394,7 @@ describe("A039 Uprising in Ireland", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // §3.7 — A072 Meiji Restoration
-// ---------------------------------------------------------------------------
 
 test("A072 Meiji Restoration places the army and the squadron", () => {
   const G = play("IE-A072", "GE");
@@ -432,9 +405,7 @@ test("A072 Meiji Restoration places the army and the squadron", () => {
   expect(kinds).toEqual(["minorArmy", "squadron"]);
 });
 
-// ---------------------------------------------------------------------------
 // §3.8 — A099 first-card bonus
-// ---------------------------------------------------------------------------
 
 describe("A099 Dreadnought", () => {
   const dreadnoughts = (G: any): number =>
@@ -442,7 +413,6 @@ describe("A099 Dreadnought", () => {
 
   test("grants an extra dreadnought as the first card of the turn", () => {
     const G = play("IE-A099", "GE", 3);
-    // The friendly European port is the player's choice.
     expect(G.pending?.kind).toBe("eventTargetSpace");
     const port = G.pending!.options[0].id;
     resolvePending(G, makeCtx([], "0", 3), port);
@@ -469,25 +439,20 @@ describe("A099 Dreadnought", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // §3.8 — A096 Japan's alliance happens at the end of the war
-// ---------------------------------------------------------------------------
 
 test("A096 Empire of the Sun records the alliance for the war's end", () => {
   const G = setup("GE");
   G.persistent.meiji = true;
   G.powers.GE.hand = ["IE-A096"];
   playCard(G, makeCtx([], "0", 3), "IE-A096", "event");
-  // The card is a chain (Korea/Manchuria, then the defender's discard), so the
-  // claim is recorded only once it resolves.
+  // A chain (Korea/Manchuria, then the defender's discard): record once it resolves.
   answerAll(G);
   expect(G.spaces.japan.ally).toBeNull();
   expect(G.flags.japanAlliancePending).toBe("GE");
 });
 
-// ---------------------------------------------------------------------------
 // §3.9 — A032 American Civil War
-// ---------------------------------------------------------------------------
 
 describe("A032 American Civil War end-phase roll", () => {
   const withAcw = () => {
@@ -521,7 +486,6 @@ describe("A032 American Civil War end-phase roll", () => {
     placeUnit(G, "FR", "squadron", "the-south", 2);
     placeUnit(G, "UK", "army", "the-south", 2);
     const result = resolveAmericanCivilWarEndPhase(G, makeCtx([4]));
-    // 4 + 2 support = 6 → independent.
     expect(result?.drm).toBe(2);
     expect(result?.independent).toBe(true);
     expect(G.powers.UK.cardMarkers).toBe(-1);
@@ -534,9 +498,7 @@ describe("A032 American Civil War end-phase roll", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // §3.10 — printed "OR" is a player choice
-// ---------------------------------------------------------------------------
 
 describe("printed OR clauses are player choices", () => {
   test("A068 The United States offers both printed modes", () => {
@@ -559,9 +521,9 @@ describe("printed OR clauses are player choices", () => {
   test("A073 Economic Panic asks every uneliminated player", () => {
     const G = play("IE-A073", "GE");
     expect(G.pending?.kind).toBe("eventChoice");
-    // The actor has just spent its only card, and the printed choice is still
+    // The actor has just spent its only card; the printed choice is still
     // offered to an empty hand ("chooses to discard a card but cannot do so"
-    // receives the -1 card marker instead).
+    // takes the -1 card marker instead).
     const asked = G.pending!.power;
     expect(asked).toBe("GE");
     expect(G.powers[asked].hand.length).toBe(0);
@@ -618,8 +580,7 @@ describe("printed OR clauses are player choices", () => {
   });
 
   test("GW-01 Minor Power Entry lets the player pick the minor", () => {
-    // No live impulse ledger: `gwCardProblem` then only requires the GW phase
-    // and an open table, which is the pre-27.1 path these unit fixtures use.
+    // No live impulse ledger: `gwCardProblem` only needs the GW phase and an open table.
     const G = setup("GE");
     G.gw = {
       active: true, turn: 2,

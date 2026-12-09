@@ -1,6 +1,5 @@
 /**
- * 30.2 / 32.1 / 32.2 / 29.1.1: US and Italian Great War stability and
- * surrender.
+ * 30.2 / 32.1 / 32.2 / 29.1.1: US and Italian Great War stability and surrender.
  */
 import type {Ctx} from "boardgame.io";
 import type {BattleState, GreatWarState, ImperialElegyState, Power, SpaceId} from "./types";
@@ -84,10 +83,9 @@ const landNeighbour = (space: string, exclude: string[] = []): string =>
   neighboursOf(space).find((id) => SPACES[id]?.type !== "navalBox" && !exclude.includes(id))!;
 
 /**
- * Finish a land battle with a fixed outcome.  The battle state is built the
- * way `beginLandBattle` builds it, but without rolling: `beginLandBattle`
- * resolves on the spot when no support/card window opens, so the dice would
- * otherwise decide the result.
+ * Finish a land battle with a fixed outcome.  Built the way `beginLandBattle`
+ * does but without rolling: that helper resolves on the spot when no support or
+ * card window opens, so the dice would decide the result.
  */
 const resolveBattle = (
   G: ImperialElegyState,
@@ -173,7 +171,6 @@ describe("32.1 US stability", () => {
   test("a decisive defeat of a US-led force costs the US, not its controller", () => {
     const G = gwSetup();
     expect(enterGwAlly(G, makeCtx(), "US", "te").ok).toBe(true);
-    // A GE-held land space next to another land space for the US to attack from.
     const target = Object.values(SPACES).find(
       (def) => def.submap === "main" && def.type !== "navalBox" && neighboursOf(def.id).some((id) => SPACES[id]?.type !== "navalBox"),
     )!.id;
@@ -215,8 +212,7 @@ describe("32.1 US stability", () => {
   test("30.0: a supporting army counts towards the decisive-battle threshold", () => {
     const G = gwSetup();
     expect(enterGwAlly(G, makeCtx(), "US", "te").ok).toBe(true);
-    // Prussia borders both Berlin (the attack space) and Pomerania (the target),
-    // so it can provide the one supporting army.
+    // Prussia borders Berlin (attack) and Pomerania (target): the supporting army.
     const target = "pomerania";
     const from = "berlin";
     const support = "prussia";
@@ -229,8 +225,7 @@ describe("32.1 US stability", () => {
     const supportingArmy = placeUnit(G, "US", "usArmy", support, 2).id;
     G.flags.gwAllyImpulse = "US";
 
-    // One US army in the main force plus one supporting US army is a defeated
-    // force of two armies, so the US loses 1 stability (30.0 footnote).
+    // Main force plus one supporting army is two, so the US loses 1 (30.0 footnote).
     resolveBattle(G, "FR", from, target, "defender", true, [{space: support, unitId: supportingArmy}]);
     expect(G.gw!.usStability).toBe(2);
   });
@@ -293,11 +288,9 @@ describe("32.2 Italian stability", () => {
     expect(G.gw!.italyStability).toBe(2);
     expect(G.gw!.italyLostKeys).toEqual(["naples"]);
 
-    // Re-syncing does not charge the same loss twice.
     syncItalianHomeKeys(G);
     expect(G.gw!.italyStability).toBe(2);
 
-    // FR (Italy's side) drives GE out.
     const frFrom = landNeighbour("naples", [from]) ?? from;
     clearSpace(G, frFrom);
     G.spaces[frFrom].control = "FR";
@@ -330,8 +323,7 @@ describe("32.2 Italian stability", () => {
     placeUnit(G, "GE", "army", from, 2);
     const frStability = G.powers.FR.stability;
 
-    // GE wins decisively; the Italian defenders retreat.  The capture and the
-    // decisive defeat are separate losses.
+    // GE wins decisively; the capture and the decisive defeat are separate losses.
     resolveBattle(G, "GE", from, "tuscany", "attacker", true);
     expect(G.gw!.italyStability).toBe(1);
     expect(G.powers.FR.stability).toBe(frStability);

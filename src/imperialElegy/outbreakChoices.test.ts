@@ -1,17 +1,13 @@
 /**
- * 25.5 / 25.6 / 25.6.1 — the Outbreak Step's printed player choices.
- *
- * The step runs through the live crisis path (`crisisRoll` from a card), which
- * now suspends on each printed choice instead of taking the old deterministic
+ * 25.5 / 25.6 / 25.6.1 — the Outbreak Step's printed choices, via the live crisis
+ * path (`crisisRoll`), which suspends on each instead of taking the deterministic
  * fallback:
  *
- *  - 25.5: a player with fewer than 3 NGs draws 3 and "choose one to keep";
- *  - 25.6: "players can boost any track but cannot boost the same track twice";
- *  - 25.6.1: "A UK EC gained during the national will step is attached to an on
- *    map army of their choice."
+ * - 25.5: fewer than 3 NGs draws 3 and "choose one to keep";
+ * - 25.6: "players can boost any track but cannot boost the same track twice";
+ * - 25.6.1: a UK EC gained at the national will step attaches to an on-map army.
  *
- * Bots and direct `outbreakGreatWar` callers keep the deterministic pick; this
- * suite drives human seats.
+ * Bots and direct `outbreakGreatWar` callers keep the deterministic pick.
  */
 import type {Ctx} from "boardgame.io";
 import type {AllianceBox, ImperialElegyState, Power} from "./types";
@@ -45,8 +41,7 @@ const fresh = (): ImperialElegyState => {
     FR: "teCommitted",
   };
   for (const power of POWERS) G.powers[power].alliance = boxes[power] ?? "neutral";
-  // Empty NG decks everywhere by default: 25.5 only tops up a seat whose deck
-  // has cards, so unrelated seats open no decision.
+  // Empty NG decks by default: 25.5 only tops up a seat whose deck has cards.
   for (const power of POWERS) {
     G.powers[power].goalDeck = [];
     G.powers[power].goals = [];
@@ -89,15 +84,13 @@ describe("25.5 — the NG top-up is the player's choice", () => {
     expect(drawn).toHaveLength(3);
     expect(drawn.sort()).toEqual(["NG-26", "NG-27", "NG-28"]);
 
-    // Keep the second drawn goal, not the highest-VP fallback.
     const keep = drawn[1];
     answer(G, keep);
     expect(G.log.some((entry) => entry.key === "outbreakGoalTopUp" && entry.power === "GE"
       && entry.args?.goal === keep)).toBe(true);
 
     drain(G);
-    // 25.5 repeats the draw until the seat holds three NGs, so the small deck
-    // is fully consumed; the picks were scored and the hand was cleared.
+    // 25.5 repeats until the seat holds three NGs, so the small deck is consumed.
     expect(G.powers.GE.goals).toEqual([]);
     expect(G.powers.GE.outbreakGoalScores).toHaveLength(3);
   });
@@ -107,8 +100,7 @@ describe("25.5 — the NG top-up is the player's choice", () => {
     G.powers.GE.goalDeck = ["NG-26"];
     G.powers.GE.goals = ["NG-27", "NG-28"];
     outbreak(G);
-    // Only GE had a card; it was applied directly, so no breakout decision is
-    // open for GE.
+    // Only GE had a card; it was applied directly, so no decision is open.
     expect(G.pending?.kind ?? "").not.toBe("outbreakGoal");
     drain(G);
     expect(G.powers.GE.outbreakGoalScores?.some((line) => line.goal === "NG-26")).toBe(true);
@@ -125,7 +117,6 @@ describe("25.6 — the track boost is the player's choice", () => {
     const manpower = G.powers.GE.manpower;
     outbreak(G);
 
-    // GE is first in seat order, so its first boost decision is the first one.
     expect(G.pending?.kind).toBe("nationalWillBoost");
     expect(G.pending?.power).toBe("GE");
     expect(G.pending!.options.map((o) => o.id).sort()).toEqual(["industry", "manpower", "stability"]);
@@ -133,15 +124,13 @@ describe("25.6 — the track boost is the player's choice", () => {
     answer(G, "industry");
     expect(G.powers.GE.industry).toBe(industry + 1);
 
-    // Industry is spent; the second boost offers the other two.
     expect(G.pending?.kind).toBe("nationalWillBoost");
     expect(G.pending!.options.map((o) => o.id).sort()).toEqual(["manpower", "stability"]);
 
     answer(G, "manpower");
     expect(G.powers.GE.manpower).toBe(manpower + 1);
 
-    // Only stability is left, so the third boost applies with no decision; the
-    // next decision (if any) belongs to a later seat.
+    // Only stability is left, so the third boost applies with no decision.
     if (G.pending !== null) {
       expect(G.pending.kind === "nationalWillBoost" && G.pending.power === "GE").toBe(false);
     }
@@ -152,7 +141,7 @@ describe("25.6 — the track boost is the player's choice", () => {
     const G = fresh();
     G.powers.GE.vp = 12;
     G.powers.GE.stability = 3;
-    // Max GE's industry so boosting it is the printed "already maxed out" case.
+    // Max GE's industry: the printed "already maxed out" case.
     G.powers.GE.industry = 7;
     const reserves = G.powers.GE.reserves.length;
     outbreak(G);
@@ -161,8 +150,7 @@ describe("25.6 — the track boost is the player's choice", () => {
     answer(G, "industry");
     expect(G.powers.GE.reserves.length).toBe(reserves + 1);
     expect(G.log.some((entry) => entry.key === "boostReserveArmy" && entry.power === "GE")).toBe(true);
-    // 4.2: the counter is a reserve army, so it is charged against the
-    // reserve-army row and never against GE's five standing-army counters.
+    // 4.2: the counter is a reserve army, never one of GE's five standing armies.
     const gained = G.units[G.powers.GE.reserves[G.powers.GE.reserves.length - 1]];
     expect(gained.kind).toBe("reserveArmy");
     drain(G);
@@ -184,7 +172,6 @@ describe("25.6.1 — the UK picks the on-map army for its EC", () => {
     expect(armies.length).toBeGreaterThan(1);
     outbreak(G);
 
-    // GE is silent (0 VP); the UK's EC host choice is the first decision.
     expect(G.pending?.kind).toBe("nationalWillEcHost");
     expect(G.pending?.power).toBe("UK");
     expect(G.pending!.options.map((o) => o.id))

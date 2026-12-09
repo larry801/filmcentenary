@@ -1,6 +1,6 @@
 /**
- * The printed BOT BOX reaches the card list and the vector card face.  Both are
- * SSR-rendered so the assertions cover the server path as well.
+ * The printed BOT BOX reaches the card list and the vector card face; both are
+ * SSR-rendered, so the assertions cover the server path too.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -31,8 +31,7 @@ describe("Imperial Elegy card table · BOT BOX", () => {
 
     it("leaves the flags column empty for a card with no box", () => {
         const html = plain(renderToStaticMarkup(<ImperialElegyCardTable/>));
-        // #77 Indian Nationalism prints no bot box at all, so no row may list
-        // it; the count also pins the transcription to the 32 printed boxes.
+        // #77 prints no bot box at all; the count also pins the 32 printed boxes.
         expect(html).not.toContain("机器人格: 俄国 · 77");
         expect(html.match(/机器人格/g)?.length).toBe(Object.keys(BOT_BOX).length);
     });

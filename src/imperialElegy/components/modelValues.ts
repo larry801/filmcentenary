@@ -1,13 +1,4 @@
-/**
- * Types for the board model's value bag.
- *
- * `useBoardModel` returns this object; `boardSlices.ts` picks grouped views of
- * it for the layout.  Keeping the schema in its own module with type-only
- * imports means a module that needs one of these types (for a prop, a test
- * double or a slice) never pulls the hook, React or the rules into its import
- * graph — a `jest.mock` that replaces the hook can then safely `require` this
- * module inside its factory.
- */
+/** Types for the board model's value bag (`useBoardModel`), grouped by `boardSlices.ts`; type-only imports keep the hook, React and the rules out of a consumer's graph. */
 import type {ImperialElegyState, PendingOption, Power, SpaceId, Unit} from "../types";
 import type {SeatUi} from "./seatUiContext";
 import type {PhaseAction} from "./PhaseActions";
@@ -58,18 +49,11 @@ export interface InjectedUi {
   seatUi?: SeatUi;
   /** The dictionary, for a suite that stubs the i18n module. */
   i18n?: T;
-  /**
-   * A live view of the UI language.  Suites that stub the i18n module pass a
-   * getter, so a test that flips its mocked locale between renders is still
-   * followed; otherwise the board asks the module.
-   */
+    /** A live view of the UI language; suites that stub i18n pass a getter so a mocked locale flip is followed. */
   locale?: {readonly current: "en" | "zh_CN" | null};
 }
 
-/**
- * The UI language in force for this render: the injected one (a suite that
- * stubs the i18n module) or the module's current locale.
- */
+/** The UI language for this render: the injected one (a suite stubbing i18n) or the module's current locale. */
 export const resolveLocale = (
   injected: InjectedUi | undefined,
   fromModule: () => string,
@@ -348,11 +332,7 @@ export interface ModelValues {
   deals: DiplomacyDeals;
   /** The diplomacy deals page exists right now (seated, diplomacy phase). */
   dealsVisible: boolean;
-  /**
-   * The Influence page exists right now: 8.0's MPIT marker is a 12.1 peacetime
-   * action, and the outbreak freezes the track into the GW rosters, so the page
-   * is gone once the Great War runs.
-   */
+    /** 8.0's MPIT marker is a 12.1 peacetime action, so the page is gone once the GW freezes the track. */
   influenceVisible: boolean;
   /** Offers this seat must confirm. */
   pendingDeals: DealOffer[];
@@ -378,11 +358,7 @@ export interface ModelValues {
   targetingHint: {title: string; body: string; cancel: () => void} | null;
   choicesProps: HandChoicesProps;
   choiceKinds: {required: boolean; optional: boolean};
-  /**
-   * 9.1/11.0: the diplomacy home-card choice is outstanding.  It is a required
-   * choice, but the seat opens its dialog from the dock after negotiating
-   * instead of having it raised over the table.
-   */
+    /** 9.1/11.0: the home-card choice is outstanding; it is raised from the dock after negotiating, not over the table. */
   homeChoice: boolean;
   /** The end-step National Goal choice is outstanding (still a raised dialog). */
   goalChoice: boolean;
@@ -400,12 +376,7 @@ export interface ModelValues {
   setBoard: (b: "world" | "greatWar") => void;
   railTab: string;
   setRailTab: (key: string) => void;
-  /**
-   * The Orders panel's page state (actions / space / influence / naval).  Kept
-   * out of `G`: it is a view preference, so it survives neither a save nor a
-   * seat switch, and the panel falls back to the actions page when a page stops
-   * existing.
-   */
+    /** The Orders panel's page state, kept out of `G` (a view preference); it falls back to actions when a page stops existing. */
   ordersTab: OrdersTab;
   setOrdersTab: SetState<OrdersTab>;
   /** A naval flow (amphibious, transport, interception) is offered right now. */

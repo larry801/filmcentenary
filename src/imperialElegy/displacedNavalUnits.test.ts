@@ -1,18 +1,8 @@
 /**
- * 19.11 Displaced naval units during wartime.
- *
- *   "If a player moves land units into an enemy port containing enemy naval
- *   units, those naval units are immediately displaced to an adjacent naval
- *   box.  This displacement may result in a naval battle, if it does the
- *   displaced units are considered the attackers.  This displacement can be
- *   intercepted, and displacing naval units cannot attempt to avoid battle if
- *   moving into a naval box containing enemy naval units.  Finish the active
- *   player's action before resolving any naval interception attempts and/or
- *   naval battles that result from such a displacement."
- *
- * The suite pins all five clauses: the immediate displacement to an adjacent
- * box, the deferred battle (not mid-action), the displaced fleet as attacker,
- * the missing 19.2 avoidance step, and the 19.1 interception window.
+ * 19.11 Displaced naval units during wartime: entering an enemy port displaces its
+ * enemy naval units to an adjacent box, which may cause a naval battle (displaced
+ * units attack), can be intercepted, and cannot attempt to avoid battle (19.2).
+ * The active player finishes their action before any interception or battle resolves.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -72,11 +62,8 @@ const clear = (G: ImperialElegyState, ...spaces: string[]): void => {
   for (const space of spaces) for (const unit of [...unitsIn(G, space)]) removeUnit(G, unit.id);
 };
 
-/**
- * GE vs FR, GE active in the wartime maneuver step.  Brittany is a French key
- * and a north-Atlantic port; Picardy is an adjacent GE-held land space, so GE
- * can march into the port in one hop.
- */
+/** GE vs FR, GE active in the wartime step: Brittany is a French key and
+ * north-Atlantic port, Picardy an adjacent GE-held land space, so GE marches in one hop. */
 const war = (): {G: ImperialElegyState; army: string} => {
   const G = setupImperialElegy(makeCtx());
   G.phase = "wartime";
@@ -86,8 +73,7 @@ const war = (): {G: ImperialElegyState; army: string} => {
   G.battleReport = null;
   G.war = warState("GE", "FR");
   G.war.budgets = {GE: 8, FR: 8};
-  // A clean board around Picardy and Brittany, including the scenario's own
-  // French squadron in the port and every ship in the adjacent box.
+  // A clean board around Picardy and Brittany, including the scenario's French squadron and every ship in the box.
   clear(G, "picardy", "brittany", "north-atlantic");
   for (const space of ["picardy", "brittany"]) {
     G.spaces[space].fort = null;
@@ -103,12 +89,7 @@ const war = (): {G: ImperialElegyState; army: string} => {
   return {G, army};
 };
 
-/**
- * The battle a drained displacement produced: either the live battle (when a
- * combat card window is open) or the report of the one that already resolved.
- * Combat cards in the scenario hands are removed by `cleanHands`, so the battle
- * normally auto-resolves; both shapes are covered.
- */
+/** The battle a drained displacement produced: the live battle, or the report of one already resolved. */
 const battleShape = (G: ImperialElegyState): {attacker: Power; mainAttack: string[]; mainDefense: string[]} => {
   if (G.battle !== null) {
     return {attacker: G.battle.attacker, mainAttack: [...G.battle.mainAttack], mainDefense: [...G.battle.mainDefense]};
@@ -130,9 +111,7 @@ const cleanHands = (G: ImperialElegyState): void => {
   }
 };
 
-// ---------------------------------------------------------------------------
 // The immediate displacement
-// ---------------------------------------------------------------------------
 
 describe("19.11 the ships leave the port at once", () => {
   test("entering an enemy port displaces its enemy ships to an adjacent box", () => {
@@ -167,8 +146,7 @@ describe("19.11 the ships leave the port at once", () => {
 
   test("an allied fleet in a friendly port is not displaced", () => {
     const {G, army} = war();
-    // FR fights on GE's side of this war and shares its alliance box, so
-    // Brittany is a friendly port: 19.11 only speaks of *enemy* ports.
+    // FR is on GE's side and shares its alliance box, so Brittany is friendly: 19.11 speaks only of *enemy* ports.
     G.war = warState("GE", "RU");
     G.war.attackerAllies = ["FR"];
     G.war.budgets = {GE: 8, RU: 8};
@@ -182,9 +160,7 @@ describe("19.11 the ships leave the port at once", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Deferral: the action finishes first
-// ---------------------------------------------------------------------------
 
 describe("19.11 resolves after the action, not during the move", () => {
   test("the ships are displaced during the move and the battle resolves afterward", () => {
@@ -194,18 +170,15 @@ describe("19.11 resolves after the action, not during the move", () => {
     const french = placeUnit(G, "FR", "squadron", "brittany", 2);
 
     expect(redeploy(G, makeCtx([], seat("GE")), army, "brittany")).toBeUndefined();
-    // 19.11's displacement is immediate: the squadron leaves the port for the
-    // box before anything else about the move is settled.
+    // 19.11's displacement is immediate: the squadron leaves before the rest of the move settles.
     expect(G.units[french.id].space).toBe("north-atlantic");
-    // The full action has already closed by the time the battle runs: the CP
-    // charge and the 15.3 occupation are recorded first, and the deferred tail
-    // then runs the battle in the box.
+    // The action has closed by the time the battle runs: CP charge and 15.3
+    // occupation are recorded first, then the deferred tail fights in the box.
     expect(G.powers.GE.flags.redeployActionThisImpulse).toBe(true);
     expect(G.spaces.brittany.occupiedBy).toBe("GE");
     expect(G.log.some((entry) => entry.key === "portNavalBattle")).toBe(true);
     expect(G.battleReport).toMatchObject({kind: "naval", attacker: "FR", defender: "GE"});
-    // The battle was fought in the box the ships displaced into, not in the
-    // port the land units entered.
+    // The battle is fought in the box the ships displaced into, not the port the land units entered.
     expect(G.battleReport!.to).toBe("north-atlantic");
     expect(G.units[german.id].naval).toBe(true);
   });
@@ -227,9 +200,7 @@ describe("19.11 resolves after the action, not during the move", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // The battle: displaced ships attack, and cannot avoid
-// ---------------------------------------------------------------------------
 
 describe("19.11 the displaced fleet is the attacker", () => {
   test("the displaced ships form the attacking main force", () => {
@@ -256,9 +227,8 @@ describe("19.11 the displaced fleet is the attacker", () => {
     queuePortNavalDisplacements(G, "GE", "brittany");
 
     expect(resolveDeferredNavalWork(G, makeCtx())).toBe(true);
-    // The printed "cannot attempt to avoid battle" clause: no `navalAvoid`
-    // decision is ever offered, and the battle opens straight into its own
-    // combat-card window (or resolves outright with no cards in hand).
+    // The printed "cannot attempt to avoid battle": no `navalAvoid` decision is offered;
+    // the battle opens into its combat-card window or resolves outright.
     expect(G.pending?.kind).not.toBe("navalAvoid");
     expect(G.log.some((entry) => entry.key === "portNavalBattle")).toBe(true);
   });
@@ -278,9 +248,7 @@ describe("19.11 the displaced fleet is the attacker", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 19.1 interception of the displacement
-// ---------------------------------------------------------------------------
 
 describe("19.11 the displacement can be intercepted", () => {
   const intercepted = (): {G: ImperialElegyState; uk: string; french: string} => {
@@ -302,7 +270,6 @@ describe("19.11 the displacement can be intercepted", () => {
     expect(G.pending?.power).toBe("UK");
     expect(G.pending?.context?.displaced).toBe(true);
     expect(G.battle).toBeNull();
-    // The intercepting ships have not moved yet: the window is the choice.
     expect(G.units[uk].space).toBe("gibraltar");
   });
 
@@ -315,8 +282,7 @@ describe("19.11 the displacement can be intercepted", () => {
     expect(resolvePending(G, makeCtx([6], seat("UK")), "intercept:gibraltar")).toBeUndefined();
     expect(G.units[uk].space).toBe("north-atlantic");
     const shape = battleShape(G);
-    // 19.11 made the displaced fleet the attacker, so the intercepting ships
-    // are the defenders even though they just moved into the box.
+    // 19.11 makes the displaced fleet the attacker, so the intercepting ships are defenders despite just arriving.
     expect(shape.attacker).toBe("FR");
     expect(shape.mainAttack).toEqual([french]);
     if (G.battle !== null) expect(G.battle.mainDefense).toContain(uk);
@@ -336,9 +302,7 @@ describe("19.11 the displacement can be intercepted", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // The 18.x land-advance path shares the same tail
-// ---------------------------------------------------------------------------
 
 describe("19.11 a land advance into the port also displaces", () => {
   test("an attacker advancing after a battle displaces the port's ships", () => {
@@ -374,9 +338,7 @@ describe("19.11 a land advance into the port also displaces", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Guards
-// ---------------------------------------------------------------------------
 
 describe("19.11 preconditions", () => {
   test("a non-port space is never a displacement source", () => {
@@ -403,8 +365,7 @@ describe("19.11 preconditions", () => {
   test("only the entered port is swept, never another port", () => {
     const {G, army} = war();
     cleanHands(G);
-    // A squadron in a *different* enemy port must stay put: 19.11 speaks only of
-    // the port the land units entered.
+    // A squadron in a *different* enemy port must stay put: 19.11 covers only the port entered.
     clear(G, "aquitaine");
     G.spaces.aquitaine.control = "FR";
     const other = placeUnit(G, "FR", "squadron", "aquitaine", 2);

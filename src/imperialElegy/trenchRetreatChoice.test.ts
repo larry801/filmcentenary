@@ -1,8 +1,7 @@
 /**
  * Rule 28.1.1 / 18.7 / 28.1.5 — an intra-space trench battle pushes the losing
- * side out.  When more than one legal retreat space exists the losing player
- * chooses it through the live `combatRetreat` decision; only a single legal
- * space stays deterministic.
+ * side out; with more than one legal retreat space the loser chooses through the
+ * live `combatRetreat` decision, and only a single space stays deterministic.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -82,9 +81,8 @@ const trenchFixture = (): {G: ImperialElegyState; ctx: Ctx} => {
 };
 
 /**
- * A resolved same-space trench battle with two GE armies losing to two FR
- * armies.  Built directly so the dice/support/card windows cannot auto-resolve
- * it before the retreat step (the pending itself is what this suite tests).
+ * A resolved same-space trench battle with two GE armies losing to two FR armies,
+ * built directly so dice/support/card windows cannot auto-resolve before retreat.
  */
 const losingAttackerBattle = (): {G: ImperialElegyState; ctx: Ctx; battleId: string} => {
   const {G, ctx} = trenchFixture();
@@ -128,7 +126,6 @@ describe("28.1.1 intra-space trench retreat choice", () => {
     const ids = G.pending!.options.map((option) => option.id);
     expect(ids).toEqual(expect.arrayContaining(["berlin", "silesia"]));
 
-    // Stale or foreign answers are refused and the decision stays open.
     expect(resolvePending(G, makeCtx([], "1"), "berlin")).toBe(INVALID_MOVE);
     expect(resolvePending(G, makeCtx([], "0"), "bavaria")).toBe(INVALID_MOVE);
     expect(G.pending?.kind).toBe("combatRetreat");
@@ -146,9 +143,8 @@ describe("28.1.1 intra-space trench retreat choice", () => {
 
   test("a single legal retreat space stays deterministic and opens no decision", () => {
     const {G, ctx} = losingAttackerBattle();
-    // Only Berlin remains friendly for GE around Saxony.  Berlin must stay
-    // GE-controlled: making the capital enemy-held would trigger 30.1's
-    // capital-occupation surrender and remove the retreating force entirely.
+    // Only Berlin stays friendly for GE around Saxony, and Berlin must remain GE-held:
+    // an enemy-held capital would trigger 30.1's surrender and remove the retreating force.
     for (const space of ["bavaria", "silesia", "bohemia", "westphalia"]) {
       G.spaces[space].control = "FR";
       G.spaces[space].occupiedBy = "FR";

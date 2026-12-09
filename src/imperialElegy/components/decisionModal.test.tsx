@@ -1,11 +1,7 @@
 /**
- * A decision this seat owes, as a dialog.
- *
- * Every decision is a blocker, so it is raised over the board instead of taking
- * the Orders body hostage.  Two things make that more than markup: it must not
- * be dismissible (the step cannot continue without an answer), and it must not
- * mount for a seat the reader is not looking at — a hotseat mounts six boards at
- * once, and a hidden dialog would steal the keyboard.
+ * A decision the seat owes, as a dialog: it blocks the board but not the Orders
+ * body, cannot be dismissed (the step cannot continue), and does not mount for a
+ * seat the reader is not looking at (a hotseat mounts six boards at once).
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -62,8 +58,7 @@ describe("the decision dialog", () => {
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
     expect(html).toContain("你的决策");
-    // The body is the shared decision body: the same test ids the inline panel
-    // rendered, so the suites and the e2e helpers keep their anchors.
+    // The body is the shared decision body with the inline panel's test ids, so suites keep their anchors.
     expect(html).toContain('data-testid="ie-pending"');
     expect(html).toContain('data-testid="ie-pending-option-berlin"');
   });
@@ -85,8 +80,7 @@ describe("the decision dialog", () => {
     const html = render({}, true, () => undefined);
     expect(html).toContain('data-testid="ie-decision-collapse"');
     expect(html).toContain("收起");
-    // Folding hides the frame, it never closes the decision: no ✕, no
-    // continue button, still not dismissible.
+    // Folding hides the frame, never closes the decision: no ✕, no continue.
     expect(html).not.toContain('data-testid="ie-choice-close"');
     expect(html).toContain('data-dismissible="false"');
     expect(html).toContain("此项决策为必选。");

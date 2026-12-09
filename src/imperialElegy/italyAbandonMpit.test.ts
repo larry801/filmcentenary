@@ -1,12 +1,8 @@
 /**
- * Rules 8.5 / 8.6 / 13.4.1 — Italy's own typed MPIT column.
- *
- * "If Italy is attacked and a player refuses to join the war Italy gains 10
- * neutral influence on the MPIT per player that refused to join."  Italy is not
- * a player power, so its three counters live in `G.italyMpit` (typed) instead
- * of `PowerState.mpit`.  The column is read by the live 20.9 alliance
- * resolution step (8.6): an influence-only roll shifts the Italian chit and
- * resets the column to the matching box (8.5); a tie is rerolled (8.6).
+ * Rules 8.5 / 8.6 / 13.4.1 — Italy's own typed MPIT column (`G.italyMpit`):
+ * 10 neutral influence per refusal.  The live 20.9 step (8.6) shifts the
+ * Italian chit on an influence-only roll and resets the column to the matching
+ * box (8.5); a tie is rerolled.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -63,9 +59,7 @@ const unifiedItaly = (G: ImperialElegyState, ally: Power | null = null): void =>
   G.spaces.rome.ally = ally;
 };
 
-// ---------------------------------------------------------------------------
 // Typed column
-// ---------------------------------------------------------------------------
 
 describe("8.5 Italy's typed MPIT column", () => {
   test("a missing column reads as zeroes; writes create the typed column", () => {
@@ -94,9 +88,7 @@ describe("8.5 Italy's typed MPIT column", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 13.4.1 live refusal paths
-// ---------------------------------------------------------------------------
 
 describe("13.4.1 Italy gains 10 neutral influence per refusal", () => {
   test("a player abandoning Italy writes +10 to Italy's MPIT and logs it", () => {
@@ -139,13 +131,11 @@ describe("13.4.1 Italy gains 10 neutral influence per refusal", () => {
       declined.push(candidate);
       expect(resolvePending(G, makeCtx([], seat(candidate)), "decline")).toBeUndefined();
     }
-    // The printed Italy row is FR/AU (roll-off), Germany, then the UK; the
-    // attacker (GE) is never asked to aid its own target.
+    // The printed Italy row is FR/AU, GE, UK; GE never aids its own target.
     expect(declined).toEqual(["FR", "AU", "UK"]);
     expect(G.italyMpit).toEqual({te: 0, ta: 0, neutral: 30});
     expect(G.log.filter((entry) => entry.key === "italyMpitGained")).toHaveLength(3);
     expect(lastLog(G, "italyMpitGained")?.args).toMatchObject({amount: 10, total: 30, reason: "aidDeclined"});
-    // No player chose to aid Italy, so the declaration proceeds unopposed.
     expect(G.minorDeclarations?.[0]).toMatchObject({attacker: "GE", minor: "Italy"});
   });
 
@@ -175,9 +165,7 @@ describe("13.4.1 Italy gains 10 neutral influence per refusal", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 8.6 pure resolution
-// ---------------------------------------------------------------------------
 
 describe("8.6 Italy's own alliance resolution", () => {
   const italy = (mpit: {te: number; ta: number; neutral: number}): ImperialElegyState => {
@@ -204,7 +192,6 @@ describe("8.6 Italy's own alliance resolution", () => {
     const G = italy({te: 1, ta: 1, neutral: 0});
     const dice = [1, 1, 2, 1];
     const roll = rollItalyAllianceResolution(G, () => dice.shift() ?? 1);
-    // First roll ties 2-2; the reroll is 3-2 for the Triple Entente.
     expect(roll?.rolls).toEqual({te: 3, ta: 2, neutral: 0});
     expect(roll?.direction).toBe("te");
     expect(roll?.steps).toBe(1);
@@ -214,7 +201,6 @@ describe("8.6 Italy's own alliance resolution", () => {
     const G = italy({te: 6, ta: 0, neutral: 1});
     const dice = [6, 1];
     const roll = rollItalyAllianceResolution(G, () => dice.shift() ?? 1);
-    // te = 12, neutral = 2, ta = 0 -> differential 10 -> two boxes.
     expect(roll?.rolls).toEqual({te: 12, ta: 0, neutral: 2});
     expect(roll?.steps).toBe(2);
     expect(roll?.direction).toBe("te");
@@ -240,9 +226,7 @@ describe("8.6 Italy's own alliance resolution", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 22.1 Italian Minor Power Table source
-// ---------------------------------------------------------------------------
 
 describe("22.1 the Italian table writes the same typed column", () => {
   test("the 2-result gains 2 neutral influence on Italy's typed MPIT", () => {
@@ -255,9 +239,7 @@ describe("22.1 the Italian table writes the same typed column", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 20.9 live step
-// ---------------------------------------------------------------------------
 
 const defaultPick = (G: ImperialElegyState): string =>
   G.pending!.options.find((candidate) => candidate.id === "skip")?.id ??

@@ -1,13 +1,8 @@
 import React from "react";
 
 /**
- * The printed anchor mark.
- *
- * The board does not draw a line for every port-to-box route; it prints an
- * anchor beside each port and lets the naval-box plates carry the rest.  Drawing
- * all 120 sea routes at once turned the sea into a red web, so the map follows
- * the print: an anchor marks a port, and the routes themselves appear when a
- * space or a box is selected.
+ * The printed anchor mark: the map does not draw all 120 port-to-box sea routes
+ * (a red web), it prints an anchor per port and shows routes on selection.
  */
 export const Anchor = ({size, color = "#2f6b7c"}: {size: number; color?: string}) => (
   <g fill="none" stroke={color} strokeWidth={size * 0.16} strokeLinecap="round">

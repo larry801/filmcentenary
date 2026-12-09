@@ -1,17 +1,7 @@
 /**
- * The text of the nine printed reference charts, in both UI languages.
- *
- * The published charts are PNG art (see `docs/imperial-elegy/ASSETS.md`), so a
- * zh_CN reader used to have no way to read them: the drawer and the lightbox
- * could only show the printed English sheets.  Each chart is transcribed here
- * as structured, bilingual data — one section per printed panel, in printed
- * order — and `ChartText` renders it as markup.  The art stays authoritative:
- * this is a transcription, not a replacement for the printed chart, and the
- * lightbox keeps the PNG one click away.
- *
- * The shape is deliberately small: prose, bullets, a table, a sub-heading and
- * a footnote.  That covers every panel on the nine sheets without turning the
- * module into a layout language.
+ * The text of the nine printed reference charts, in both UI languages: each chart
+ * (PNG art, see `docs/imperial-elegy/ASSETS.md`) is transcribed as structured
+ * bilingual data and rendered by `ChartText`, with the art still authoritative.
  */
 
 /** One bilingual string; neither language is a fallback for the other. */

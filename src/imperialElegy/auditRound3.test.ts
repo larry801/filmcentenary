@@ -1,16 +1,8 @@
 /**
- * Fixes from the printed-rule audit round 3 (2026-11-26):
- *
- * - A051 Polish Revolt: the armies are placed once, in two spaces the victim
- *   controls that the actor picks (the print names no nationality for them).
- * - A049 South German Confederation: an AU-controlled Bavaria still counts as
- *   an Austrian minor ally for the National Goals metrics.
- * - A110 Extreme Militarism: the -1 VP is provisional and the GW outbreak
- *   refunds every recorded play.
- * - A081 Conquest of Central Asia: the peacetime sweep eliminates an off-Asia
- *   reserve army and demobilization leaves one on-Asia army on the map.
- * - A105 Impulsive Ruler: the mandatory-response window opens when the WTT
- *   increases and the CP mode closes while that trigger stands.
+ * Fixes from the printed-rule audit round 3: A051 places its two rebel armies
+ * once, A049 keeps annexed Bavaria in the AU National Goals metric, A110's
+ * -1 VP is refunded at the GW outbreak, A081's Asia reserve is eliminated
+ * off-map, and A105 makes its response window mandatory.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -54,9 +46,7 @@ const rebelSteps = (G: ImperialElegyState, space: string): number =>
     0,
   );
 
-// ---------------------------------------------------------------------------
 // A051 Polish Revolt
-// ---------------------------------------------------------------------------
 
 describe("A051 Polish Revolt", () => {
   test("the actor places both armies in victim-controlled spaces and places them once", () => {
@@ -70,8 +60,7 @@ describe("A051 Polish Revolt", () => {
     expect(playCard(G, ctx, "IE-A051", "event")).toBeUndefined();
     expect(G.pending?.kind).toBe("eventTargetPower");
     resolvePending(G, ctx, "RU");
-    // Step 2: the actor picks the first space among every space the victim
-    // controls — no Polish-nationality restriction.
+    // Step 2: the actor picks among every space the victim controls — no Polish restriction.
     expect(G.pending?.kind).toBe("eventTargetSpace");
     const candidates = G.pending!.options.map((option: {id: string}) => option.id);
     expect(candidates).toContain("poland");
@@ -79,8 +68,7 @@ describe("A051 Polish Revolt", () => {
     resolvePending(G, ctx, "poland");
     expect(G.pending?.kind).toBe("eventTargetSpace");
     resolvePending(G, ctx, "moscow");
-    // Step 4: the victim's stability-or-discard choice opens after the armies;
-    // the victim answers from its own seat.
+    // Step 4: the victim's stability-or-discard choice opens after the armies, from its own seat.
     expect(G.pending?.kind).toBe("eventChoice");
     resolvePending(G, makeCtx([], seat("RU")), "stability");
     expect(G.pending).toBeNull();
@@ -117,9 +105,7 @@ describe("A051 Polish Revolt", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A049 South German Confederation
-// ---------------------------------------------------------------------------
 
 describe("A049 South German Confederation", () => {
   const lookToVienna = GOALS.find((goal) => goal.power === "AU" && goal.kind === "rankedAlliances")!;
@@ -140,16 +126,13 @@ describe("A049 South German Confederation", () => {
     expect(G.spaces.bavaria.homeOverride).toBe("AU");
     // The Bavaria minor's units are gone with the minor itself.
     expect(Object.values(G.units).some((unit) => unit.owner === "Bavaria")).toBe(false);
-    // The Special keeps the National Goal metric where the pre-annexation
-    // ally marker put it ("still treated as allied"); without the fix the
-    // metric would lose Bavaria the moment the minor ceased to exist.
+    // The Special keeps the metric where the pre-annexation ally marker put it;
+    // without the fix, annexation drops Bavaria the moment the minor ceases to exist.
     expect(goalMetric(G, "AU", lookToVienna)).toBe(before);
   });
 });
 
-// ---------------------------------------------------------------------------
 // A110 Extreme Militarism
-// ---------------------------------------------------------------------------
 
 describe("A110 Extreme Militarism", () => {
   test("the -1 VP is provisional and the outbreak refunds it", () => {
@@ -177,8 +160,7 @@ describe("A110 Extreme Militarism", () => {
     const G = fresh();
     outbreakGreatWar(G, makeCtx([], seat("GE")), "GE", "test");
     const before = G.powers.GE.vp;
-    // The card is gone from every hand at outbreak; simulate the engine state
-    // the handler sees on a post-outbreak play.
+    // The card is gone from every hand at outbreak; simulate the state the handler sees.
     G.resolvingCard = "IE-A110";
     G.phase = "gwPlanning";
     expect(G.gw?.active).toBe(true);
@@ -188,9 +170,7 @@ describe("A110 Extreme Militarism", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A081 Conquest of Central Asia
-// ---------------------------------------------------------------------------
 
 describe("A081 Conquest of Central Asia", () => {
   const playCentralAsia = (G: ImperialElegyState): void => {
@@ -233,8 +213,7 @@ describe("A081 Conquest of Central Asia", () => {
     const reserve = Object.values(G.units).find(
       (unit) => unit.owner === "RU" && unit.kind === "reserveArmy" && unit.space === "central-asia",
     )!;
-    // A wartime redeploy took it off the Asia submap; the next peacetime end
-    // phase sweeps it.
+    // A wartime redeploy took it off the Asia submap; the next peacetime end phase sweeps it.
     G.spaces["moscow"].units.push(reserve.id);
     G.spaces["central-asia"].units = G.spaces["central-asia"].units.filter((id) => id !== reserve.id);
     reserve.space = "moscow";
@@ -255,9 +234,7 @@ describe("A081 Conquest of Central Asia", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A105 Impulsive Ruler
-// ---------------------------------------------------------------------------
 
 describe("A105 Impulsive Ruler", () => {
   test("the response window opens once the WTT has increased", () => {

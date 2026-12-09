@@ -1,10 +1,7 @@
 /**
- * The printed player-display data: the stability track's card markers and the
- * Russian key→manpower ladder.
- *
- * Both were read off the published displays (`public/imperial-elegy/displays/`)
- * in a solo-Russia audit, because the campaign is played straight off those
- * boards.
+ * The printed player-display data — the stability track's card markers and the
+ * Russian key→manpower ladder — read off the published displays
+ * (`public/imperial-elegy/displays/`), since the campaign is played off them.
  */
 import {POWER_DEFS} from "./constant/powers";
 import {POWERS} from "./types";

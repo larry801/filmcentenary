@@ -1,10 +1,9 @@
 /**
  * Display names for a non-player power (a minor) inside engine-built text.
- *
- * A minor is stored by its own name ("Qing China", "Bavaria", …), and several
- * decisions and log lines quote it.  The home space of a minor carries the
- * bilingual name, so the engine can name it in either language without the
- * board's helper module (the engine must not import from `components/`).
+ * A minor is stored by its own name ("Qing China", …) and quoted by decisions and
+ * log lines; its home space carries the bilingual name, read from
+ * `constant/spaces` rather than the board's helper (the engine must not import
+ * `components/`).
  */
 import {SPACES, spaceLabel} from "../constant/spaces";
 import {MINOR_POWER_HOMES} from "../constant/setup";

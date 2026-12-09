@@ -1,14 +1,11 @@
 /**
- * A17 Assassination!, A18 Socialist Musings and A56 Nationalism:
- *
- * "Choose a player.  That player must either decrease their stability by 1 or
- * discard a random card (they must decrease their stability if they cannot
- * discard a card)."
- *
- * The actor chooses the target and the victim makes the stability/discard
- * choice; A56 additionally restricts the target to a player controlling a
- * minority-nationality space, gives the actor +1 stability, and A18 rolls a
- * backfire die (on 1 the actor suffers the same effect).
+ * A17 Assassination!, A18 Socialist Musings and A56 Nationalism: "Choose a
+ * player. That player must either decrease their stability by 1 or discard a
+ * random card (they must decrease their stability if they cannot discard a
+ * card)." The actor chooses the target and the victim makes the choice; A56 also
+ * restricts the target to a player controlling a minority-nationality space and
+ * gives the actor +1 stability, and A18 rolls a backfire die (on 1 the actor
+ * suffers the same effect).
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";

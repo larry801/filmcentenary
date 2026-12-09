@@ -1,15 +1,9 @@
 /**
- * Rule 16.1.6 — chooser order for a white peace with a knockout on each side.
- *
- * "If a player lost a war but knocked out the winner's ally before the war
- * ended, the loser chooses their treaty option after the winner."  A white
- * peace with knockouts on both sides has no winner and no primary loser, and
- * the rulebook prints no order for the two mandatory knockout options.  The
- * live settlement negotiates it: the attacker proposes, the defender accepts or
- * counters, and the attacker accepts or lets the initiative order decide.
- * Declining the decision uses the initiative-order fallback so an unattended
- * war cannot stall.  Explicit `settleLimitedWar` callers keep the deterministic
- * attacker-first order.
+ * Rule 16.1.6 — chooser order for a white peace with a knockout on each side:
+ * the rulebook prints no order, so the settlement negotiates it (attacker
+ * proposes, defender accepts or counters, attacker accepts or lets initiative
+ * decide). Declining falls back to initiative so an unattended war cannot stall;
+ * `settleLimitedWar` keeps the attacker-first order.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -87,8 +81,7 @@ describe("16.1.6 white-peace chooser order", () => {
     expect(G.flags.whitePeace).toBe(true);
 
     expect(resolvePending(G, ge, "defender")).toBeUndefined();
-    // The defender must accept the proposed order; it is not the attacker's
-    // unilateral choice.
+    // The defender must accept the order; it is not the attacker's unilateral choice.
     expect(G.pending?.kind).toBe("whitePeaceOrder");
     expect(G.pending?.power).toBe("AU");
     expect(G.pending?.context?.stage).toBe("respond");
@@ -124,8 +117,7 @@ describe("16.1.6 white-peace chooser order", () => {
   test("the defender may counter, and the attacker then accepts or lets initiative decide", () => {
     const G = fresh();
     const war = buildTwoSidedKnockouts(G);
-    // Give the defender the initiative so the unresolved fallback is not the
-    // attacker by accident.
+    // Defender holds initiative, so the fallback is not the attacker by accident.
     war.initiative = ["AU", "GE"];
     const ge = makeCtx(seat("GE"));
     G.flags.whitePeace = true;
@@ -133,15 +125,13 @@ describe("16.1.6 white-peace chooser order", () => {
     resolveWar(G, ge);
     expect(G.pending?.context?.stage).toBe("propose");
     expect(resolvePending(G, ge, "attacker")).toBeUndefined();
-    // The defender rejects the attacker-first proposal and counters.
     expect(G.pending?.power).toBe("AU");
     expect(resolvePending(G, makeCtx(seat("AU")), "counter")).toBeUndefined();
     expect(G.pending?.power).toBe("GE");
     expect(G.pending?.context?.stage).toBe("confirm");
     expect(G.pending?.context?.proposed).toBe("defender");
 
-    // Rejecting the counter falls back to initiative order (AU/defender first)
-    // rather than letting either player impose the order.
+    // Rejecting the counter falls back to initiative order (AU first), not a forced order.
     expect(resolvePending(G, ge, "decline")).toBeUndefined();
     expect(G.pending?.kind).toBe("treatyOption");
     expect(G.pending?.power).toBe("AU");
@@ -266,8 +256,7 @@ describe("16.1.6 white-peace chooser order", () => {
     const war = buildTwoSidedKnockouts(G);
     const victory = classifyVictory(G, war, {whitePeace: true});
     expect(firstTreatySide(victory)).toBe("attacker");
-    // The caller lists the defender's choice first; the engine still applies
-    // the attacker's first so the once-per-option rule is honoured.
+    // The caller lists the defender first; the engine still applies the attacker's first.
     const settlement = settleLimitedWar(G, victory, [
       {option: "warReparations", target: "RU"},
       {option: "realignment", minor: "Bavaria", target: "FR"},

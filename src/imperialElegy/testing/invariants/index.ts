@@ -1,10 +1,8 @@
 /**
- * The invariant registry and the one entry point the harness and the tests use.
- *
- * `checkAll(G, {level})` runs every registered check at or below `level`.
- * Cheap work runs after every action; full work also recomputes the board
- * derivations, so the harness only pays for it at phase boundaries and on a
- * step cadence.
+ * The invariant registry and the one entry point the harness and tests use.
+ * `checkAll(G, {level})` runs every registered check at or below `level`; cheap
+ * work runs after every action, full work also recomputes board derivations, so
+ * the harness pays for it only at phase boundaries and on a step cadence.
  */
 import type {ImperialElegyState} from "../../types";
 import {PRINTED} from "./printed";
@@ -21,8 +19,8 @@ export interface CheckOptions {
   refused?: boolean;
   /**
    * Whether this pass follows a phase change.  Defaults to `true` so a direct
-   * `checkAll(G, {level: "full"})` keeps the whole-state round trip; the
-   * harness passes the real answer and the cadence steps skip it.
+   * `checkAll(G, {level: "full"})` keeps the whole-state round trip; the harness
+   * passes the real answer and cadence steps skip it.
    */
   phaseBoundary?: boolean;
 }

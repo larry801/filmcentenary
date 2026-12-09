@@ -1,11 +1,7 @@
 /**
- * The inline intent chooser.
- *
- * A click on a destination that offers two intents (a Great War land unit can
- * both march and rail to the same space, a redeploy can be a land or a naval
- * move) must not guess: it asks.  The chooser is a small, anchored popover that
- * submits through the same `submitTargeting` path as any other click, so the CP
- * invariant — only a submission spends CP — is untouched.
+ * The inline intent chooser. A destination offering two intents (a GW land unit marching or
+ * railing, a land vs naval redeploy) must not be guessed: it asks. It submits through the same
+ * `submitTargeting` path, so the CP invariant — only a submission spends CP — is untouched.
  */
 import React from "react";
 import {bi} from "./boardHelpers";

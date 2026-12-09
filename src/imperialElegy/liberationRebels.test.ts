@@ -1,17 +1,9 @@
 /**
- * 13.1.1 / 21.2 / 21.4 — rebels and wars of liberation.
- *
- * Three printed clauses the engine used to miss:
- *   21.4  "When attacking such spaces, players must first attack the units
- *          belonging to enemy powers." — rebels standing next to enemy units
- *          used to defend (and take losses) in that first battle.
- *   13.1.1 "Rebels in a war of liberation are friendly to ... the attacking
- *          player if that player's war aim is to liberate them." — the
- *          attacker could (and effectively had to) fight the very rebels the
- *          war liberates.
- *   21.2  "rebel units are considered to occupy spaces for the attacker if
- *          that space solely contains rebel units" — so a rebel-held objective
- *          wins a liberation war and supplies the attacker without garrison.
+ * 13.1.1 / 21.2 / 21.4 — rebels and wars of liberation, three printed clauses
+ * the engine used to miss: 21.4's enemy units defend first (rebels used to take
+ * losses there), 13.1.1 makes rebels friendly to a liberating attacker, and
+ * 21.2 lets a solely rebel-held space count as occupied for the attacker — a
+ * rebel-held objective wins the war and supplies without garrison.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, WarState} from "./types";
@@ -152,8 +144,7 @@ describe("21.2 rebels occupy liberation objectives for the attacker", () => {
     placeRebellion(G, "bulgaria", "Bulgars");
     G.spaces.serbia.control = "AU";
     placeUnit(G, "AU", "army", "bulgaria", 2);
-    // 21.4's friendly-rebel exception: the stack occupying the space beside
-    // the rebels it is liberating takes the occupation marker.
+    // 21.4's friendly-rebel exception: the stack beside the rebels takes the marker.
     recordOccupation(G, "bulgaria");
     expect(G.spaces.bulgaria.occupiedBy).toBe("AU");
     expect(locFriendlySpace(G, "bulgaria", "AU")).toBe(true);

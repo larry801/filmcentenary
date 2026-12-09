@@ -1,13 +1,8 @@
 /**
- * Rule 14.2 special — post-unification Italy.
- *
- * "Special: After unification, if a neutral Italy is attacked and a player
- * chooses to aid Italy [13.4.2], both Italy and the aiding player will shift
- * away from the attacker on the alliance track."
- *
- * Italy's chit lives outside the six player MPIT columns
- * (`engine/italyEntry.ts#shiftItalyToward`) and is exempt from rule 8.4, so an
- * aided Italy shifts even when the aiding player's own shift is capped.
+ * Rule 14.2 special — after unification, if a neutral Italy is attacked and a
+ * player aids it [13.4.2], both Italy and the aider shift away from the
+ * attacker.  Italy's chit lives outside the six MPIT columns and is exempt from
+ * 8.4, so it shifts even when the aider's own shift is capped.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -60,9 +55,7 @@ const beginAction = (G: ImperialElegyState, active: Power = "GE", cp = 4): void 
 const lastLog = (G: ImperialElegyState, key: string) =>
   [...G.log].reverse().find((entry) => entry.key === key);
 
-// ---------------------------------------------------------------------------
 // Pure helper
-// ---------------------------------------------------------------------------
 
 describe("14.2 Italy aid shift helper", () => {
   test("a neutral unified Italy shifts toward the given side", () => {
@@ -98,16 +91,13 @@ describe("14.2 Italy aid shift helper", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Live: the aid of a unified Italy
-// ---------------------------------------------------------------------------
 
 describe("13.4.2 / 14.2 aiding a unified Italy", () => {
   test("the Italy/IT Minor table row asks France/Austria first, then Germany, then the UK", () => {
     const G = fresh();
     unifyItaly(G);
-    // The 2nd Choice is Germany itself, which cannot ally with Italy against
-    // itself (13.4.2), so the live list jumps to the UK as the 3rd Choice.
+    // The 2nd Choice is GE itself, which cannot aid against itself (13.4.2).
     expect(seekingAidSlots(G, "GE", "Italy")).toEqual([
       {step: 2, diplomacy: false, candidates: ["FR", "AU"], rollOff: true},
       {step: 4, diplomacy: false, candidates: ["UK"], rollOff: false},
@@ -157,8 +147,7 @@ describe("13.4.2 / 14.2 aiding a unified Italy", () => {
     const G = fresh();
     unifyItaly(G);
     G.powers.GE.alliance = "taAligned";
-    // The Entente already has its three player powers, so a neutral Austria's
-    // voluntary aid shift is blocked by rule 8.4.
+    // The Entente holds three powers, so Austria's aid shift is blocked (8.4).
     for (const power of ["UK", "FR", "RU"] as const) G.powers[power].alliance = "teAligned";
     beginAction(G);
     expect(declareWar(G, makeCtx([1, 2], seat("GE")), {minor: "Italy"}, "conquest", ["naples"], 2)).toBeUndefined();

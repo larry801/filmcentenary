@@ -1,12 +1,9 @@
 /**
- * H-FR-6 Aux Armes, Citoyens!
- *
- * The card is a printed OR: the war half — 2 reserve army steps, then the
- * CP-valued war declaration — or the retrieval half — French Intervention or
- * Papal Influence from the discard pile, playable immediately.  With nothing
- * retrievable only the war half remains, and the war half's 2 steps arrive as
- * two 1-step reserve counters, the same reading 20.1's militarism step gives
- * its one army step.
+ * H-FR-6 Aux Armes, Citoyens! — a printed OR: the war half (2 reserve army
+ * steps, then the CP-valued declaration) or the retrieval half (French
+ * Intervention / Papal Influence from the discard, playable immediately).  With
+ * nothing retrievable only the war half remains, its 2 steps as two 1-step
+ * counters, the reading 20.1 gives its one army step.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -69,11 +66,9 @@ describe("H-FR-6 Aux Armes", () => {
     expect(resolvePending(G, ctx, "retrieve")).toBeUndefined();
     expect(resolvePending(G, ctx, "take:IE-A046")).toBeUndefined();
 
-    // The home card is already this impulse's card; Aux Armes grants the
-    // printed immediate play for the taken card only.
+    // Aux Armes grants the printed immediate play to the taken card only.
     expect(playCard(G, makeCtx(seat("FR")), "IE-A046", "event")).toBeUndefined();
     expect(G.powers.FR.flags.auxArmesFreePlay).toBeUndefined();
-    // French Intervention opened its own target-space decision.
     expect(G.pending?.kind).toBe("eventTargetSpace");
 
     // Without the marker, a second play is refused again.

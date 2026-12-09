@@ -2,9 +2,9 @@
  * The map's legal-move rings (components/legalTargets).
  *
  * The module mirrors the engine's own predicates instead of guessing at "a
- * friendly neighbour", so the tests pin the contract it promises: the origin is
- * never offered, every offered id is a real board space of the right kind, and
- * the intents/style the map draws agree with the rules the engine applies.
+ * friendly neighbour", so the tests pin its contract: the origin is never
+ * offered, every offered id is a real board space of the right kind, and the
+ * intents/style the map draws agree with the rules the engine applies.
  */
 import type {Ctx} from "boardgame.io";
 
@@ -61,7 +61,6 @@ describe("legalUnitTargets", () => {
     const unit = berlinArmy(G);
     const targets = landMap(G);
 
-    // The army is not boxed in: the whole Reich is a redeployment away.
     expect(targets.size).toBeGreaterThan(0);
     expect(targets.has(unit.space as SpaceId)).toBe(false);
 
@@ -71,14 +70,12 @@ describe("legalUnitTargets", () => {
       expect(isNavalBox(id)).toBe(false);
     }
 
-    // 12.15: a redeployment must end in a space the player holds — controlled,
-    // or uncontrolled with the player's influence.
+    // 12.15: a redeployment must end in a space the player holds or influences.
     for (const id of targets.keys()) {
       const state = G.spaces[id];
       expect(state.control === "GE" || (state.control === null && state.influence === "GE")).toBe(true);
     }
 
-    // Concrete neighbours, so the filter is not just "everything on the map".
     expect(targets.has("prussia")).toBe(true);
     expect(targets.has("paris")).toBe(false);
   });
@@ -111,9 +108,8 @@ describe("legalUnitTargets", () => {
       expect(destinationIsFriendly(G, id, "GE")).toBe(friendlySpace(G, id, "GE"));
     }
 
-    // Every redeployment destination is friendly by construction (12.15), and
-    // the wrapper agrees on spaces outside the map too: Berlin is German-held,
-    // Paris is not.
+    // Every redeployment destination is friendly by construction (12.15); the
+    // wrapper also agrees outside the map: Berlin is German-held, Paris is not.
     for (const id of targets.keys()) expect(destinationIsFriendly(G, id, "GE")).toBe(true);
     expect(destinationIsFriendly(G, "berlin", "GE")).toBe(true);
     expect(destinationIsFriendly(G, "paris", "GE")).toBe(false);
@@ -135,7 +131,6 @@ describe("legalUnitTargets", () => {
       expect(intentStyle(intents)).toBe("move");
     }
 
-    // The fleet reaches open water but cannot sail to an inland key.
     expect([...targets.keys()].some((id) => isNavalBox(id))).toBe(true);
     expect(targets.has("berlin")).toBe(false);
     expect(targets.has("london")).toBe(false);

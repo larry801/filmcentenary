@@ -1,21 +1,18 @@
 /**
- * Fixes from the printed-rule audit round 5 (2026-11-27):
+ * Fixes from the printed-rule audit round 5:
  *
- * - 13.3.1: a war of conquest cannot name a declared subcapital (AU's
- *   Hungary) as an objective even where the map types the space as a key.
- * - 3.2.8: armies can never enter naval bases; the march path refuses.
- * - 19.10: both armies must begin the impulse in the same naval box.
- * - 3.4.1(4): an Eastern Mediterranean landing must take the Dardanelles
- *   before Istanbul.
+ * - 13.3.1: a war of conquest cannot name a declared subcapital (AU's Hungary) as
+ *   an objective, even where the map types it as a key.
+ * - 3.2.8 armies never enter naval bases; 19.10 both armies must begin in the same
+ *   naval box; 3.4.1(4) an Eastern Mediterranean landing needs the Dardanelles first.
  * - 3.2.9 note: the Egyptian port hop to the Indian Ocean is a Suez crossing.
- * - 3.4.4: the Egyptian trio and Tripoli-Benghazi cascade on every control
- *   write, and the Suez domination follows the Egypt minor's ally.
- * - NG scoring: ranked European Keys is geographic, RU 41 counts only Balkan
- *   minor allies, OT 49 counts Egypt as a lost key from the start.
- * - NG-38: RU spends 3 CP to reveal Eastern Ambitions and take control of
- *   Manchuria or Korea.
- * - 19.6.1(2): ships arriving in a box whose only enemy presence is
- *   unescorted land units eliminate them.
+ * - 3.4.4: the Egyptian trio and Tripoli-Benghazi cascade on every control write,
+ *   and Suez domination follows the Egypt minor's ally.
+ * - NG scoring: ranked European Keys is geographic, RU 41 counts only Balkan minor
+ *   allies, OT 49 counts Egypt as a lost key; NG-38 lets RU spend 3 CP to reveal
+ *   Eastern Ambitions and take Manchuria or Korea.
+ * - 19.6.1(2): ships arriving where the only enemy presence is unescorted land
+ *   units eliminate them.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, SpaceId} from "./types";

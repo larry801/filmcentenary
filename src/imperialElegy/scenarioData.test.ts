@@ -65,9 +65,7 @@ const keepStartingGoals = (G: ImperialElegyState): void => {
   }
 };
 
-// ---------------------------------------------------------------------------
 // Every printed scenario exists and is self-consistent
-// ---------------------------------------------------------------------------
 
 test.each(SCENARIO_IDS)("%s is registered with a complete printed definition", (id) => {
   const def = SCENARIOS[id];
@@ -76,7 +74,6 @@ test.each(SCENARIO_IDS)("%s is registered with a complete printed definition", (
   expect(def.nameZh.length).toBeGreaterThan(0);
   expect(def.firstTurn).toBeGreaterThanOrEqual(1);
   expect(def.lastTurn).toBeGreaterThanOrEqual(def.firstTurn);
-  // Every power prints a start on every scenario page.
   for (const power of POWERS) {
     expect(def.powers[power]).toBeDefined();
     expect(def.powers[power].stability).toBeGreaterThanOrEqual(0);
@@ -110,8 +107,7 @@ test.each(SCENARIO_IDS)("%s only removes cards that really exist", (id) => {
   const missing = def.removedCards.filter(
     (title) => !CARDS.actions.some((card) => card.title === title),
   );
-  // Every printed removal must name a real action card; a typo would silently
-  // leave the card in the deck instead of removing it.
+  // A typo would silently leave the card in the deck.
   expect(missing).toEqual([]);
 });
 
@@ -121,10 +117,8 @@ test.each(SCENARIO_IDS)("%s sets up through the live game entry point", (id) => 
   const def = SCENARIOS[id];
   expect(G.turn).toBe(def.firstTurn);
   expect(G.wtt).toBe(def.wtt);
-  // The printed unit inventory is on the board (plus any unit a scenario's
-  // setup procedure adds later, so `>=`).
+  // Printed inventory on board, plus units added later, so `>=`.
   expect(Object.keys(G.units).length).toBeGreaterThanOrEqual(def.units.length);
-  // The printed removals are out of the game.
   for (const title of def.removedCards) {
     const card = CARDS.actions.find((entry) => entry.title === title);
     if (card) expect(G.removed).toContain(card.id);
@@ -133,9 +127,7 @@ test.each(SCENARIO_IDS)("%s sets up through the live game entry point", (id) => 
   expect(G.nonPlayerBuildBox?.minors).toEqual(def.buildBox);
 });
 
-// ---------------------------------------------------------------------------
 // The scenario window replaces the hard-coded turn 7
-// ---------------------------------------------------------------------------
 
 test.each(["s1870", "s1880"] as const)("%s opens with its whole card pool, not just the first band", (id) => {
   const G = setupScenario(id);
@@ -171,9 +163,7 @@ test("the campaign plays seven turns and the two shorter scenarios four and two"
   expect(scenarioLength(setupScenario("s1880"))).toBe(4);
 });
 
-// ---------------------------------------------------------------------------
 // National Goal draws
-// ---------------------------------------------------------------------------
 
 test("the campaign draws NGs on turns 1, 3 and 5 and starts with none", () => {
   const G = setupScenario("campaign");
@@ -199,9 +189,7 @@ test("the 1870 scenario draws on turns 3 and 5 and starts with one NG", () => {
   G.turn = 5;
   expect(drawsNgsThisTurn(G)).toBe(true);
   expect(hasBloodAndIron(G)).toBe(false);
-  // "players start with 1 NG in the 1870 and 1880 scenarios": the opening
-  // draw 3 keeps the cards pending until each seat answers, then exactly one
-  // is kept and the other two return to the NG deck (2.4 / 20.11).
+  // Opening draw stays pending until answered; one is kept (2.4 / 20.11).
   for (const power of POWERS) {
     expect(G.powers[power].goals).toHaveLength(0);
     expect(String(G.powers[power].flags.startingGoalChoices ?? "").split(",").filter(Boolean)).toHaveLength(
@@ -219,8 +207,7 @@ test("the 1870 scenario draws on turns 3 and 5 and starts with one NG", () => {
 
 test("the 1880 scenario draws on turns 4 and 6 and deals OT an extra card", () => {
   const G = setupScenario("s1880");
-  // The scenario's first turn is 4, which is one of its draw turns ("Additional
-  // NGs are drawn during the End Phase of turns 4 and 6").
+  // First turn 4 is a draw turn ("...End Phase of turns 4 and 6").
   expect(G.turn).toBe(4);
   expect(drawsNgsThisTurn(G)).toBe(true);
   G.turn = 5;
@@ -243,13 +230,10 @@ test("the 1850 tutorial counts no VPs and draws no NGs", () => {
   expect(G.powers.GE.goals).toHaveLength(0);
 });
 
-// ---------------------------------------------------------------------------
 // Printed goal-deck edits
-// ---------------------------------------------------------------------------
 
 test.each(["s1870", "s1880"])("%s adds Precarious Position to AU's deck and offers the removal", (id) => {
   const G = setupScenario(id);
-  // The scenario pool includes the ninth Austrian goal.
   expect(goalsForPower("AU", id as never).map((goal) => goal.id)).toContain("NG-31");
   expect(G.powers.AU.goalDeck).toContain("NG-31");
   // "they may remove either 'Contain Italy' or 'Contain Prussia'"
@@ -267,15 +251,13 @@ test("the campaign pool excludes the scenario-only Austrian goal", () => {
 
 test("the printed goal removal removes the chosen goal, not the other one", () => {
   const G = setupScenario("s1870");
-  // Put both printed candidates back into the deck so the choice is exercised
-  // even when the opening draw happened to hold one of them.
+  // Reset both candidates so the choice is exercised whatever was drawn.
   G.powers.AU.goalDeck = ["NG-29", "NG-30", "NG-31"];
   G.flags["goalChoice:AU"] = "NG-29,NG-30";
   expect(resolveGoalChoice(G, "AU", "NG-29")).toBe(true);
   expect(G.powers.AU.goalDeck).not.toContain("NG-29");
   expect(G.powers.AU.goalDeck).toContain("NG-30");
   expect(pendingGoalChoice(G)).toEqual([]);
-  // The log names the goal that actually left the deck.
   const removed = G.log.filter((entry) => entry.key === "goalRemoved").pop();
   expect(removed?.args?.goal).toBe("NG-29");
   expect(removed?.args?.mode).toBe("deckEdit");
@@ -291,17 +273,14 @@ test("the printed goal removal offers keep-both and never removes a held goal", 
   expect(G.powers.AU.goalDeck).toEqual(["NG-29", "NG-30"]);
   expect(pendingGoalChoice(G)).toEqual([]);
 
-  // A candidate the opening draw already took into the hand is not in the
-  // deck, so it cannot be removed from the deck.
+  // A candidate drawn into the hand is not in the deck, so it cannot be removed.
   const H = setupScenario("s1870");
   H.powers.AU.goalDeck = ["NG-30"];
   H.flags["goalChoice:AU"] = "NG-29,NG-30";
   expect(resolveGoalChoice(H, "AU", "NG-29")).toBe(false);
 });
 
-// ---------------------------------------------------------------------------
 // Scenario 4 — No GW
-// ---------------------------------------------------------------------------
 
 test("Scenario 4 is a setup flag, not a scenario of its own", () => {
   const normal = setupScenario("campaign");
@@ -317,9 +296,7 @@ test("a No-GW state keeps the printed scenario window", () => {
   expect(campaignWindow(G)).toEqual({first: 4, last: 7});
 });
 
-// ---------------------------------------------------------------------------
 // 1870 — The Franco-Prussian War
-// ---------------------------------------------------------------------------
 
 test("the 1870 Franco-Prussian concession applies all six printed steps", () => {
   const G = setupScenario("s1870");
@@ -382,9 +359,7 @@ test("only the 1870 scenario offers the Franco-Prussian concession", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
 // Printed truces and IMP markers
-// ---------------------------------------------------------------------------
 
 test("the 1880 scenario's printed truces bind their two pairs", () => {
   const G = setupScenario("s1880");
@@ -392,7 +367,6 @@ test("the 1880 scenario's printed truces bind their two pairs", () => {
   expect(truceRivals(G, "FR")).toContain("GE");
   expect(truceRivals(G, "RU")).toContain("OT");
   expect(truceRivals(G, "OT")).toContain("RU");
-  // Unrelated pairs hold no truce.
   expect(truceRivals(G, "GE")).not.toContain("OT");
 });
 
@@ -409,9 +383,7 @@ test.each(["s1870", "s1880"])("%s records its printed IMP markers", (id) => {
   }
 });
 
-// ---------------------------------------------------------------------------
 // Alternate Great War build points
-// ---------------------------------------------------------------------------
 
 test.each(["altGw1", "altGw2", "altGw3"])("%s grants its printed build points", (id) => {
   const def = SCENARIOS[id];
@@ -444,9 +416,7 @@ test("a power cannot overspend its build points", () => {
   expect(G.powers.AU.industry).toBe(SCENARIOS.altGw1.powers.AU.industry + total);
 });
 
-// ---------------------------------------------------------------------------
 // Great War scenarios open inside the war
-// ---------------------------------------------------------------------------
 
 test("the Great War tutorial opens at GW turn 0 with the printed order", () => {
   const G = setupScenario("gwTutorial");
@@ -483,7 +453,6 @@ test.each(["altGw1", "altGw2", "altGw3"])("%s opens inside the Great War", (id) 
   expect(G.gw?.te.sort()).toEqual([...def.special.altGw!.te].sort());
   expect(G.gw?.ta.sort()).toEqual([...def.special.altGw!.ta].sort());
   expect(G.gw?.neutrals.sort()).toEqual([...def.special.altGw!.neutrals].sort());
-  // Every printed unit inventory is on the board.
   for (const power of POWERS) {
     const inventory = def.special.altGw?.units?.[power] ?? [];
     const printed = inventory.reduce((sum, entry) => sum + entry.count, 0);
@@ -500,9 +469,7 @@ test("a pre-war scenario starts at GW turn zero of nothing", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
 // Unknown input is not fatal
-// ---------------------------------------------------------------------------
 
 test("an unknown scenario id reads as the campaign", () => {
   const ctx = ctxOf();
@@ -521,9 +488,7 @@ test.each(SCENARIO_IDS)("%s is JSON-serializable", (id) => {
   expect(JSON.parse(JSON.stringify(def))).toEqual(def);
 });
 
-// ---------------------------------------------------------------------------
 // The GW tutorial's three printed special rules
-// ---------------------------------------------------------------------------
 
 test("the GW tutorial's AU/Serbia clause charges one stability when no battle was fought", () => {
   const G = setupScenario("gwTutorial");
@@ -588,19 +553,15 @@ test("the UK amphibious restriction covers GE home ports holding GE naval units"
 
 test("the UK amphibious restriction only exists in the scenario that prints it", () => {
   const G = setupScenario("campaign");
-  // The clause itself is scenario data: the campaign prints no such rule, so the
-  // live amphibious check never consults the port test (see `moves.ts`).
+  // The clause is scenario data; the live check is gated at the call site.
   expect(ukNoAmphibiousGermanPorts(G)).toBe(false);
-  // The *predicate* still describes the situation correctly; it is the scenario
-  // gate at the call site that keeps it out of a campaign match.
+  // The predicate is still correct; the gate keeps it out of campaigns.
   placeUnit(G, "GE", "squadron", "pomerania", 2);
   expect(blocksUkAmphibiousPort(G, "UK", "pomerania")).toBe(true);
   expect(ukNoAmphibiousGermanPorts(G)).toBe(false);
 });
 
-// ---------------------------------------------------------------------------
 // Board controls for the scenario setup decisions
-// ---------------------------------------------------------------------------
 
 test.each(["startingGoal", "francoPrussianConcession", "scenarioGoalChoice", "gwBuildPoint"] as const)(
   "%s is a declared pending kind with a bilingual label",
@@ -611,7 +572,6 @@ test.each(["startingGoal", "francoPrussianConcession", "scenarioGoalChoice", "gw
 
 test("the printed setup decisions are offered in printed order", () => {
   const G = setupScenario("s1870");
-  // The opening NG draw runs first: every seat answers "keep one".
   let made = openSetupDecisions(G, ctxOf());
   expect(made).toBe(true);
   expect(G.pending?.kind).toBe("startingGoal");
@@ -620,13 +580,11 @@ test("the printed setup decisions are offered in printed order", () => {
   expect(G.pending?.options).toHaveLength(2);
   keepStartingGoals(G);
   G.pending = null;
-  // Then the Franco-Prussian War: step 1 of the printed "prior to the Prep
-  // Phase" procedure.
+  // Step 1 of the printed "prior to the Prep Phase" procedure.
   made = openSetupDecisions(G, ctxOf());
   expect(made).toBe(true);
   expect(G.pending?.kind).toBe("francoPrussianConcession");
   expect(G.pending?.power).toBe("FR");
-  // Options follow the printed two-way choice.
   expect(G.pending?.options.map((option) => option.id).sort()).toEqual(["concede", "fight"]);
 });
 
@@ -636,15 +594,12 @@ test("the campaign has no printed setup decisions", () => {
   expect(G.pending).toBeNull();
 });
 
-// ---------------------------------------------------------------------------
 // Alternate-GW printed counters keep their printed markers
-// ---------------------------------------------------------------------------
 
 test.each(["altGw1", "altGw2", "altGw3"])("%s keeps the UK's Indian and OT's Arab counters", (id) => {
   const def = SCENARIOS[id];
   const G = setupScenario(id);
-  // The print distinguishes "1 British, N Indian" armies; every Indian counter
-  // carries the 33.2.1 marker the engine reads.
+  // Every Indian counter carries the 33.2.1 marker the engine reads.
   const printedIndian = (def.special.altGw?.units?.UK ?? [])
     .filter((entry) => entry.flags?.indian === true)
     .reduce((sum, entry) => sum + entry.count, 0);
@@ -657,7 +612,6 @@ test.each(["altGw1", "altGw2", "altGw3"])("%s keeps the UK's Indian and OT's Ara
 });
 
 test("the unified Italy's alternate-GW inventory is placed", () => {
-  // altGw2 and altGw3 print a unified Italy with its own counters.
   for (const id of ["altGw2", "altGw3"] as const) {
     const def = SCENARIOS[id];
     expect(def.italy?.unified).toBe(true);
@@ -666,10 +620,8 @@ test("the unified Italy's alternate-GW inventory is placed", () => {
     const G = setupScenario(id);
     const italian = Object.values(G.units).filter((unit) => unit.owner === "IT");
     expect(italian.length).toBeGreaterThanOrEqual(printed);
-    // Italy's own armies are the Italian counter, not a generic army.
     expect(italian.filter((unit) => unit.kind === "italianArmy").length).toBe(3);
-    // The counters stand on Italian soil (22.4: Rome/frontier armies, the
-    // fleet in Naples/Piedmont), never in an uncontrolled foreign space.
+    // 22.4: Rome/frontier armies and the Naples fleet, never foreign soil.
     const italianSpaces = new Set(["rome", "piedmont", "lombardy", "tuscany", "naples"]);
     for (const unit of italian) {
       if (unit.space === null || unit.space === undefined) continue;
@@ -679,18 +631,14 @@ test("the unified Italy's alternate-GW inventory is placed", () => {
   }
 });
 
-// ---------------------------------------------------------------------------
 // Scenario + Rule 34 seats (the online path)
-// ---------------------------------------------------------------------------
 
 test.each(SCENARIO_IDS)("%s accepts bot seats alongside its setup data", (id) => {
-  // An online match always has six boardgame.io seats; `setupData` carries both
-  // the scenario and the bot list, and both must survive into the state.
+  // Six boardgame.io seats; `setupData` carries scenario and bots into state.
   const G = setupImperialElegy(ctxOf(), {scenario: id, bots: ["UK", "OT"], botDifficulty: "hard"});
   expect(G.scenario).toBe(id);
   expect(G.bots).toEqual(["UK", "OT"]);
   expect(G.botDifficulty).toBe("hard");
-  // The scenario's own opening position is still the printed one.
   expect(G.turn).toBe(SCENARIOS[id].firstTurn);
   expect(G.nonPlayerBuildBox?.minors).toEqual(SCENARIOS[id].buildBox);
 });
@@ -702,17 +650,14 @@ test("a scenario match with no bot seats keeps the field empty and the difficult
 });
 
 test("a local match can carry a difficulty without a setupData bot list", () => {
-  // The solo/hotseat shell keeps its bot seats on the client, so it names only
-  // the difficulty; Rule 34.1's level must still reach the state (34.4.5's free
-  // redeployment reads it).
+  // The shell names only the difficulty; 34.1's level must reach state (34.4.5).
   const G = setupImperialElegy(ctxOf(), {scenario: "campaign", botDifficulty: "hard"});
   expect(G.bots).toEqual([]);
   expect(G.botDifficulty).toBe("hard");
 });
 
 test("an unknown scenario token does not block an online match", () => {
-  // A stale client or a hand-written fixture must still be able to open a match:
-  // the unknown id reads as the campaign, exactly like an absent one.
+  // A stale client or hand-written fixture must still open a campaign match.
   const G = setupImperialElegy(ctxOf(), {scenario: "s9999", bots: ["GE"]});
   expect(G.scenario).toBe("campaign");
   expect(G.bots).toEqual(["GE"]);
@@ -720,8 +665,7 @@ test("an unknown scenario token does not block an online match", () => {
 });
 
 test("the lobby advertises every printed scenario", () => {
-  // The picker is built from `IE_SCENARIOS`; it must list all eight in printed
-  // order and no more.
+  // The picker lists all eight printed scenarios, in printed order.
   expect(IE_SCENARIOS.map((entry) => entry.id)).toEqual([
     "campaign",
     "tutorial1850",
@@ -739,8 +683,7 @@ test("the lobby advertises every printed scenario", () => {
 });
 
 test("Scenario 4's modifier is validated separately from the scenario id", () => {
-  // Only a real `true` turns the modifier on; every other value reads as a
-  // normal scenario, so a typo cannot silently change how a Great War scores.
+  // Only a real `true` enables it; a typo cannot change how a GW scores.
   expect(parseNoGw({noGw: true})).toBe(true);
   expect(parseNoGw({noGw: "true"})).toBe(false);
   expect(parseNoGw({noGw: 1})).toBe(false);

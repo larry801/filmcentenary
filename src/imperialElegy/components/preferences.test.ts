@@ -1,7 +1,7 @@
 /**
- * Card-face preference storage.  Runs in the node test environment, which is
- * exactly the situation the module has to survive: no `window`, no
- * `localStorage`, and a storage mock that can throw at any time.
+ * Card-face preference storage, run in the node test environment — exactly the
+ * situation the module must survive: no `window`, no `localStorage`, and a
+ * storage mock that can throw at any time.
  */
 import {
   CARD_FACE_KEY,
@@ -115,10 +115,6 @@ describe("cardImageSrc", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// The Orders panel's "unavailable" fold
-// ---------------------------------------------------------------------------
-
 const unavailableStorage = (initial: string | null): PreferenceStorage & {value: string | null} => {
   const box = {
     value: initial,
@@ -167,10 +163,6 @@ describe("writeShowUnavailable", () => {
     expect(() => writeShowUnavailable(true, throwingStorage())).not.toThrow();
   });
 });
-
-// ---------------------------------------------------------------------------
-// The map's presentation
-// ---------------------------------------------------------------------------
 
 const mapStorage = (entries: Record<string, string | null>): PreferenceStorage & {written: Record<string, string>} => {
   const written: Record<string, string> = {};

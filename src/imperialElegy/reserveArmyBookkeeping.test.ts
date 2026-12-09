@@ -1,8 +1,7 @@
 /**
- * 4.2 — a reserve army is listed twice: in `G.units` and in its owner's reserve
- * box.  The two listings have to move together, or the board ends up with a
- * reserve id that resolves to nothing (A03) and every later invariant pass
- * reports it.
+ * 4.2: a reserve army is listed in both `G.units` and its owner's reserve box.
+ * The two must move together or the board keeps a reserve id that resolves to
+ * nothing (A03).
  */
 import {setupImperialElegy} from "./engine/setup";
 import {addReserve, removeUnit} from "./engine/effects";

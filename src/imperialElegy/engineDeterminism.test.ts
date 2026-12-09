@@ -1,21 +1,15 @@
 /**
  * D04 — random-call accounting: the engine draws only from the seeded plugin.
  *
- * `tools/ie-sim/determinism.test.ts` proves a seeded match *is* a function of
- * its seed.  It can only prove that for the paths it happens to reach.  This
- * guard is the complement: a static scan of every module the reducer runs
- * refuses an ambient source of randomness, so a new `Math.random()` in an
- * effect, a hidden `Date.now()` in a tie-break or a `crypto.randomUUID()` in an
- * id cannot wait for a census to wander into it.
- *
- * The rule is mechanical: the engine may only roll through `ctx.random` (or the
- * hotseat stand-in in `engine/botRandom.ts`, which is itself state-keyed).  A
- * wall clock is legitimate in the UI — `components/` is not scanned — and in
- * tests, which are skipped by path.
- *
- * `new Date(x)` with an argument is *parsing*, not reading the clock, so only
- * the no-argument form is refused.  `String(Date.now())` is not a roll either,
- * but it is the same hazard to a saved match, so it is refused too.
+ * `tools/ie-sim/determinism.test.ts` proves a seeded match *is* a function of its
+ * seed, but only for the paths it reaches; this guard is the complement, a static
+ * scan of every reducer-reachable module that refuses an ambient source of
+ * randomness — a `Math.random()` in an effect, a hidden `Date.now()` in a
+ * tie-break, a `crypto.randomUUID()` id. The rule is mechanical: roll only
+ * through `ctx.random` (or the state-keyed hotseat stand-in in
+ * `engine/botRandom.ts`). A wall clock is legitimate in `components/` (not
+ * scanned) and in tests (skipped by path); `new Date(x)` is parsing, so only the
+ * no-argument form is refused, and `String(Date.now())` is refused too.
  */
 import {readdirSync, readFileSync, statSync} from "node:fs";
 import {join, relative} from "node:path";
@@ -63,13 +57,10 @@ const stripComments = (source: string): string =>
 
 describe("D04 — the engine reads no ambient randomness or clock", () => {
   test("every reducer-reachable module uses only the seeded plugin", () => {
-    // A missing module is a failure, not a silently skipped scan.
     for (const entry of SCANNED) expect(statSync(entry).isDirectory() || statSync(entry).isFile()).toBe(true);
     const files = SCANNED.flatMap((entry) => walk(entry)).filter(
       (path) => !path.endsWith(".test.ts") && !path.endsWith(".test.tsx"),
     );
-    // The scan must be looking at something real, not an empty list: 49 engine
-    // modules plus the four extracted ones.
     expect(files.length).toBeGreaterThan(45);
     const offenders: string[] = [];
     for (const path of files) {

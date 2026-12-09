@@ -1,12 +1,7 @@
 /**
- * 15.4 / 27.5 — a GW Rail Move may carry a controlled allied minor's army.
- *
- * "Minor powers that are allied to a player move as part of their controlling
- * player's march, rail, and naval movement actions."  The rail action still
- * costs exactly 1 CP, uses the ordinary friendly-network path/destination
- * rules, and only carries an army counter (not an EC/EF).  The free 33.5 TSRR
- * move already uses the same command rule
- * (`moves.ts#tsrrMinorRailDecision`); this suite pins the GW rail path.
+ * 15.4 / 27.5: a GW Rail Move may carry a controlled allied minor's army; it costs
+ * 1 CP, uses the ordinary friendly-network rules and carries only an army (not
+ * EC/EF). 33.5's free TSRR move shares the command rule; this pins the rail path.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState} from "./types";

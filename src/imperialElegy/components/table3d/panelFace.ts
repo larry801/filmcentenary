@@ -1,14 +1,9 @@
 /**
- * Painting a player display (and the influence chart) onto a canvas.
- *
- * The display is the published printed board, so the canvas is first filled
- * with the decoded scan.  The live markers are then drawn at their printed box
- * centres — the arithmetic lives in `panelLayout.ts`, not here — and a few
- * fixed boxes carry a small count (war budget, CP chain, reserve armies).
- *
- * Coordinates are always the scan's own pixels (2470 x 3169 for a display,
- * 1854 x 2746 for the chart); `width` is the actual canvas width, so one
- * painter serves the desktop and phone texture tiers.
+ * Painting a player display (and the influence chart) onto a canvas: the
+ * decoded scan, then live markers at their printed box centres (the arithmetic
+ * lives in `panelLayout.ts`) and a few fixed count boxes.  Coordinates are the
+ * scan's own pixels (2470 x 3169 display, 1854 x 2746 chart); `width` is the
+ * canvas width, so one painter serves the desktop and phone texture tiers.
  */
 import {PANEL_IMAGE, PANEL_MARKER_SIZE} from "./panelLayout";
 

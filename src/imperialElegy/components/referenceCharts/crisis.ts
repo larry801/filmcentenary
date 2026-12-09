@@ -1,10 +1,8 @@
 /**
- * Chart 3 — the Crisis Table.
- *
- * The ten rows and the Balkan States table are transcribed from
- * `engine/crisisTable.ts` (`PRINTED_CRISIS_ROWS` / `BALKAN_STATE_TABLE`), which
- * already owns them for the engine.  The footnotes are the printed right-column
- * text the engine records in that module's header comment.
+ * Chart 3 — the Crisis Table.  The ten rows and the Balkan States table are
+ * transcribed from `engine/crisisTable.ts` (`PRINTED_CRISIS_ROWS` /
+ * `BALKAN_STATE_TABLE`), which already owns them for the engine; the footnotes
+ * are the printed right-column text recorded in that module's header.
  */
 import {bullets, prose, same, t, table, type ChartText} from "./types";
 

@@ -1,10 +1,7 @@
 /**
- * 32.5 Rebels in the GW.
- *
- * "At the start of the GW if a space contains rebels and player units, the
- * player units immediately displace.  Unlike rebels prior to the GW, rebel and
- * non-rebel units cannot coexist in the same space during the GW.  ...
- * Rebel spaces never contain trenches."
+ * 32.5 Rebels in the GW: at the outbreak player units displace out of rebel
+ * spaces, rebels and non-rebels cannot coexist, and rebel spaces never get
+ * trenches.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, Power} from "./types";

@@ -1,11 +1,7 @@
 /**
- * Limited-war integration tests.
- *
- * These exercise the live `moves.ts` war entry points and the `game.ts` phase
- * hooks.  The pure rules helpers are covered by `limitedWar.test.ts` and
- * `treatyChoice.test.ts`; this file checks that production moves actually use
- * them (declaration validation, initiative, alliance calls, victory
- * classification, treaty decisions, demobilisation and truce bookkeeping).
+ * Limited-war integration: the live `moves.ts` war entry points and the `game.ts`
+ * phase hooks.  The pure helpers live in `limitedWar.test.ts` /
+ * `treatyChoice.test.ts`; here the production moves must use them.
  */
 
 import {Ctx} from "boardgame.io";
@@ -61,18 +57,13 @@ const declare = (G: ImperialElegyState, ctx: Ctx, aim: "conquest" | "liberation"
   expect(declareWar(G, ctx, "AU", aim, ["bohemia"], 2)).toBeUndefined();
 };
 
-// ---------------------------------------------------------------------------
-// Declaration
-// ---------------------------------------------------------------------------
-
 describe("declareWar uses the limited-war validation and state builders", () => {
   test("an illegal aim is rejected before CP is spent", () => {
     const G = fresh();
     beginAction(G);
     const ctx = makeCtx("0");
 
-    // Vienna is a capital and Bohemia has no German nationality: both are
-    // invalid under rule 13.0 and must not spend the 2 CP.
+    // Vienna is a capital, Bohemia has no German nationality: both fail 13.0.
     expect(declareWar(G, ctx, "AU", "conquest", ["vienna"], 2)).toBe(INVALID_MOVE);
     expect(G.cpRemaining).toBe(4);
     expect(G.war).toBeNull();
@@ -117,7 +108,6 @@ describe("declareWar uses the limited-war validation and state builders", () => 
     const ctx = makeCtx("0");
     declare(G, ctx);
 
-    // GE cannot run a war of unification over Czech Bohemia.
     expect(chooseWarAim(G, ctx, "unification")).toBe(INVALID_MOVE);
     expect(G.war!.warAim).toBe("conquest");
     expect(G.war!.status).toBe("warAim");
@@ -127,10 +117,6 @@ describe("declareWar uses the limited-war validation and state builders", () => 
     expect(G.war!.status).toBe("alliance");
   });
 });
-
-// ---------------------------------------------------------------------------
-// Initiative
-// ---------------------------------------------------------------------------
 
 describe("startWarManeuver uses initiativeOrder", () => {
   test("GE only breaks a card-CP tie; higher card CP goes first", () => {
@@ -156,10 +142,6 @@ describe("startWarManeuver uses initiativeOrder", () => {
     expect(G.activePower).toBe("AU");
   });
 });
-
-// ---------------------------------------------------------------------------
-// Alliance calls
-// ---------------------------------------------------------------------------
 
 describe("callWarAlly opens the rule 14.0 consent decision", () => {
   test("a same-alliance event card joins after the ally accepts and funds them", () => {
@@ -217,10 +199,6 @@ describe("callWarAlly opens the rule 14.0 consent decision", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Victory paths
-// ---------------------------------------------------------------------------
-
 describe("resolveWar classifies victory and demobilizes", () => {
   test("major victory applies capital fall, stability and a two-turn truce", () => {
     const G = fresh();
@@ -233,13 +211,11 @@ describe("resolveWar classifies victory and demobilizes", () => {
     expect(G.war).toBeNull();
     expect(G.wars).toHaveLength(1);
     expect(G.wars[0]).toMatchObject({victor: "attacker", truceTurns: 2, status: "done"});
-    // The conquest declaration cost GE 1 stability; the major victory restores
-    // it, while AU still loses the major-victory point.
+    // The declaration cost GE 1 stability, the major victory restores it.
     expect(G.powers.GE.stability).toBe(3);
     expect(G.powers.AU.stability).toBe(2);
     expect(G.phase).toBe("action");
-    // 17.0 / 4.3: an attacker victory resumes with the next seat after the
-    // attacker, whose impulse the declaration already spent.
+    // 17.0 / 4.3: resume with the next seat after the attacker, whose impulse went.
     expect(G.activePower).toBe("UK");
     expect(G.wars[0].treaties).toEqual([]);
   });
@@ -253,8 +229,7 @@ describe("resolveWar classifies victory and demobilizes", () => {
 
     expect(resolveWar(G, ctx, [])).toBeUndefined();
     expect(G.wars[0]).toMatchObject({victor: "attacker", truceTurns: 2});
-    // Only the conquest declaration penalty applies; a normal victory has no
-    // major-victory stability swing.
+    // Only the declaration penalty applies; a normal victory has no stability swing.
     expect(G.powers.GE.stability).toBe(2);
     expect(G.powers.AU.stability).toBe(3);
     expect(G.phase).toBe("action");
@@ -266,8 +241,7 @@ describe("resolveWar classifies victory and demobilizes", () => {
     const phaseCalls: string[] = [];
     const ctx = makeCtx("0", phaseCalls);
     declare(G, ctx);
-    // Silesia was in the attacker-controlled snapshot; the defender now holds
-    // it while the objectives remain in AU hands.
+    // Silesia was in the attacker's snapshot; the defender holds it now.
     G.spaces.silesia.occupiedBy = "AU";
 
     expect(resolveWar(G, ctx, [])).toBeUndefined();
@@ -277,7 +251,6 @@ describe("resolveWar classifies victory and demobilizes", () => {
     expect(phaseCalls).toContain("action");
     expect(G.flags.postWarWinner).toBe("AU");
 
-    // boardgame.io runs actionBegin after the move; it must not reset to GE.
     onBegin("action")(G, ctx);
     expect(G.activePower).toBe("AU");
     expect(G.flags.postWarWinner).toBeUndefined();
@@ -329,10 +302,6 @@ describe("resolveWar classifies victory and demobilizes", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Interactive treaty chooser
-// ---------------------------------------------------------------------------
-
 describe("treaty decisions", () => {
   test("resolveWar opens a treatyOption pending and demobilizes after the choice", () => {
     const G = fresh();
@@ -340,8 +309,7 @@ describe("treaty decisions", () => {
     const phaseCalls: string[] = [];
     const ctx = makeCtx("0", phaseCalls);
     declare(G, ctx);
-    // A normal victory with Bohemia occupied but still AU-controlled, plus an
-    // occupied AU home, leaves cession and reparations legal.
+    // A normal victory with an occupied AU home leaves cession and reparations legal.
     G.spaces.bohemia.occupiedBy = "GE";
     G.spaces.vienna.occupiedBy = "GE";
 
@@ -355,11 +323,9 @@ describe("treaty decisions", () => {
     );
 
     expect(resolvePending(G, ctx, "territorialCession")).toBeUndefined();
-    // A major victory has two treaty options, so the chooser offers the second.
     expect(G.pending?.kind).toBe("treatyOption");
     expect(resolvePending(G, ctx, "done")).toBeUndefined();
-    // Rule 17.0 free actions are offered after the settlement; declining
-    // skips the remaining entitled powers and hands back the action phase.
+    // 17.0 free actions follow the settlement; declining hands back the action phase.
     expect(G.pending?.kind).toBe("demobilizationFreeAction");
     expect(declinePending(G, ctx)).toBeUndefined();
     expect(G.pending).toBeNull();
@@ -417,10 +383,6 @@ describe("treaty decisions", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Truces and phase hooks
-// ---------------------------------------------------------------------------
-
 describe("end phase and wartime/action hooks", () => {
   test("G.wars[].truceTurns counts down and expires at zero", () => {
     const G = fresh();
@@ -451,7 +413,6 @@ describe("end phase and wartime/action hooks", () => {
     expect(G.activePower).toBe("AU");
     expect(G.phase).toBe("wartime");
 
-    // A genuinely new war still receives its attacker's initiative.
     G.war.status = "warAim";
     G.activePower = "AU";
     onBegin("wartime")(G, ctx);
@@ -489,30 +450,25 @@ describe("end phase and wartime/action hooks", () => {
     expect(startWarManeuver(G, ctx)).toBeUndefined();
     const war = G.war!;
     const au = makeCtx("3");
-    // Start with AU so GE (the only power with a reserve army in the setup) can
-    // take the second impulse.
+    // Start with AU so GE (the only power with a reserve army) takes the 2nd impulse.
     war.initiative = ["AU", "GE"];
     G.activePower = "AU";
     war.budgets.AU = 2; // 15.0: pass only at war budget ≤ 2
 
-    // AU passes; GE now holds the impulse.
     expect(passWarMove(G, au)).toBeUndefined();
     expect(war.passed).toEqual(["AU"]);
     expect(G.activePower).toBe("GE");
 
-    // GE deploys reserves: a wartime action, not a pass, so the earlier pass no
-    // longer forms part of a consecutive run.
+    // GE deploys reserves: an action, not a pass, so the earlier pass breaks the run.
     expect(deployReserves(G, ctx, "berlin", 1)).toBeUndefined();
     expect(war.passed).toEqual([]);
 
-    // GE passes next.  AU has not passed since the action, so the war goes on.
     war.budgets.GE = 2; // 15.0: the deploy left it above the pass cap
     expect(passWarMove(G, ctx)).toBeUndefined();
     expect(G.war).toBe(war);
     expect(war.passed).toEqual(["GE"]);
     expect(G.activePower).toBe("AU");
 
-    // AU's pass now completes a genuine consecutive run.
     expect(passWarMove(G, au)).toBeUndefined();
     expect(G.phase).not.toBe("wartime");
   });

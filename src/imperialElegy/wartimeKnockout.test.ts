@@ -1,14 +1,12 @@
 /**
  * 15.6 Knocking Out Wartime Allies / 16.1.6 Special - Ally Knockout.
  *
- * "Occupying the capital of a player who is not a primary belligerent
- * immediately knocks that player out of the war and grants the occupying player
- * a special treaty option during the victory step (see 16.1.6)."  The knockout
- * is recorded the moment it happens, so retaking the capital during the same
- * war cannot retroactively erase the treaty option ("Regardless of the war's
- * outcome, an ally knockout still occurs").  Minor powers are never knocked out
- * of a war, and a primary belligerent's capital is a victory condition, not a
- * knockout.
+ * "Occupying the capital of a player who is not a primary belligerent immediately
+ * knocks that player out of the war and grants the occupying player a special
+ * treaty option during the victory step."  The knockout is recorded at the
+ * capture, so retaking the capital cannot erase it ("Regardless of the war's
+ * outcome, an ally knockout still occurs").  Minor powers are never knocked out,
+ * and a primary belligerent's capital is a victory condition, not a knockout.
  */
 import type {Ctx} from "boardgame.io";
 import type {BattleState, ImperialElegyState, Power, WarState} from "./types";

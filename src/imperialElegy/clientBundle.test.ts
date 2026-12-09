@@ -1,22 +1,10 @@
 /**
  * The hotseat (`/localIE`) and solo shells run the engine **in the browser**:
- * `Local()` creates the match client-side, so `setup`, every move and every
- * hook execute as the bundled ES module.  A CommonJS `require(...)` there is
- * not defined at runtime, and it fails at the moment the code runs — after the
- * bundle was built and the tests passed, because Jest runs CommonJS where
- * `require` exists.
- *
- * Two live cases were found this way:
- *
- *  - `engine/setup.ts` loaded `beginScenarioGw` through `require`, so *every*
- *    Great War scenario (the historical tutorial and Alternate GW 1-3) died on
- *    "connecting" in a hotseat or solo match while the campaign worked.
- *  - `virginQueen/moves.ts` re-required `MINOR_REGULAR_LIMITS`, which it had
- *    already imported, so recruiting a regular in an allied minor's home threw.
- *
- * This guard is deliberately mechanical: it reads the source of every module
- * the browser can reach and refuses a bare `require(` call.  `x.require(` is
- * allowed (the accessor forms in `src/game/*Storage` are server-only helpers).
+ * `Local()` runs setup, every move and every hook as the bundled ES module,
+ * where a CommonJS `require(` is not defined at runtime. Jest runs CommonJS,
+ * so such a call only breaks the real match; this guard reads the source of
+ * every browser-reachable module and refuses a bare `require(` call.
+ * `x.require(` is allowed (the `game/*Storage` accessors are server-only).
  */
 import {readdirSync, readFileSync, statSync} from "node:fs";
 import {join, relative} from "node:path";
@@ -52,8 +40,7 @@ for (const path of walk(SRC)) {
     if (SERVER_ONLY.has(rel)) continue;
     const source = readFileSync(path, "utf8");
     for (const [index, line] of source.split("\n").entries()) {
-        // Comments may name the call (this guard's own explanation does), and a
-        // line whose code was already stripped is not a call site.
+        // Comments may name the call (this file does); a stripped line is not a call site.
         const code = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "");
         if (code.trimStart().startsWith("*")) continue;
         if (!bareRequire.test(code)) continue;

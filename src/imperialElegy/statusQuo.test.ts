@@ -1,11 +1,8 @@
 /**
- * 33.2 UK characteristics — Maintaining the Status Quo.
- *
- * "If the UK is the primary belligerent and the defender in a war (including
- * after playing Balance of Power), it can ask allied players **and neutral
- * players** to join the war during the alliance step."  Rule 8.1.1's exception
- * is what makes the neutral invitation legal; rule 8.4 still caps the alliance
- * the joining neutral enters, and rule 8.2 gives it a legal alliance box.
+ * 33.2 UK characteristics — Maintaining the Status Quo: a UK primary defender
+ * may ask allied **and neutral** players to join during the alliance step.
+ * 8.1.1 makes the neutral invitation legal, 8.4 still caps the alliance entered,
+ * and 8.2 gives the joiner a legal box.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -65,9 +62,7 @@ const warOnUkWithTaAttacker = (G: ImperialElegyState): void => {
   expect(G.powers.UK.alliance).toBe("teAligned");
 };
 
-// ---------------------------------------------------------------------------
 // The neutral invitation
-// ---------------------------------------------------------------------------
 
 describe("the UK defender may invite neutral players", () => {
   test("a neutral accepts and joins on the UK's side with a legal alliance box", () => {
@@ -79,8 +74,7 @@ describe("the UK defender may invite neutral players", () => {
     expect(callWarAlly(G, makeCtx([], seat("UK")), "FR")).toBeUndefined();
     expect(G.pending?.kind).toBe("warAllyConsent");
     expect(G.pending?.power).toBe("FR");
-    // Rule 8.2's direction away from the attacker is determined here, so there
-    // is exactly one accept option.
+    // 8.2's direction is determined here, so there is exactly one accept option.
     expect(G.pending?.options.map((entry) => entry.id)).toEqual(["accept", "refuse"]);
     expect(lastLog(G, "allyCalledToWar")?.args).toMatchObject({ally: "FR", statusQuo: true});
 
@@ -91,7 +85,6 @@ describe("the UK defender may invite neutral players", () => {
     expect(G.war?.budgets.FR).toBe(cardCp + G.powers.FR.industry + 1); // +1 Second French Empire
     expect(G.powers.FR.hand).not.toContain(EVENT_CARD);
     expect(G.discard).toContain(EVENT_CARD);
-    // The joining neutral receives a legal alliance-box membership via 8.2.
     expect(G.powers.FR.alliance).toBe("teAligned");
     expect(allianceMembers(G, "te")).toEqual(expect.arrayContaining(["UK", "FR"]));
     expect(lastLog(G, "allianceShifted")?.args).toMatchObject({to: "teAligned", statusQuo: true});
@@ -125,7 +118,6 @@ describe("the UK defender may invite neutral players", () => {
     expect(G.powers.FR.alliance).toBe("neutral");
     // A neutral box has no printed refusal penalty.
     expect(lastLog(G, "allyRefusedWar")?.args).toMatchObject({neutralInfluence: 0, stability: 0});
-    // Asked once only.
     expect(callWarAlly(G, makeCtx([], seat("UK")), "FR")).toBe(INVALID_MOVE);
   });
 
@@ -139,15 +131,12 @@ describe("the UK defender may invite neutral players", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Rule 8.4 cap
-// ---------------------------------------------------------------------------
 
 describe("the three-player maximum still applies to an invited neutral", () => {
   test("a full alliance refuses the neutral invitation", () => {
     const G = fresh();
     warOnUkWithTaAttacker(G);
-    // The UK's Entente now holds three player powers.
     G.powers.FR.alliance = "teAligned";
     G.powers.RU.alliance = "teAligned";
     expect(allianceMembers(G, "te")).toHaveLength(3);
@@ -169,9 +158,7 @@ describe("the three-player maximum still applies to an invited neutral", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Rejections
-// ---------------------------------------------------------------------------
 
 describe("Maintaining the Status Quo is a UK-defender-only exception", () => {
   test("a non-UK defender cannot invite a neutral", () => {
@@ -228,8 +215,7 @@ describe("Maintaining the Status Quo is a UK-defender-only exception", () => {
     G.war = createWarState(G, "GE", "UK", "conquest", ["scotland"], 2);
     G.war.status = "alliance";
     G.powers.FR.hand = [EVENT_CARD];
-    // The UK is the defender and the alliance step is live, so the neutral
-    // invitation is legal even without a `declareWar` shift record.
+    // The alliance step is live, so the invitation is legal without a shift record.
     expect(callWarAlly(G, makeCtx([], seat("UK")), "FR")).toBeUndefined();
     expect(G.pending?.power).toBe("FR");
   });

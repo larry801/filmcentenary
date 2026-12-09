@@ -10,7 +10,7 @@ const fresh = () => setupImperialElegy(ctx);
 
 /**
  * The official Austro-Prussian War example (18.3.2): GE declares a war of
- * unification on AU, and Bavaria, Saxony and Hanover fight on AU's side.  12.16
+ * unification on AU, and Bavaria, Saxony and Hanover fight on AU's side; 12.16
  * makes that declaration the precondition for a land battle against them.
  */
 const warWithAUAndGermanMinors = (G: any): void => {

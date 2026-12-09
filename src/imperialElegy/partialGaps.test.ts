@@ -1,12 +1,10 @@
 /**
- * Regression coverage for the IMPLEMENTATION_STATUS "partial" items closed in
- * the 2026-11-12 follow-up:
- *  - 13.5 truces block declarations and ally calls;
- *  - 14.3 initiative roll-off for remaining ties;
- *  - 7.3 / A110 manual reserve recruiting uses the shared allowance;
- *  - GE Imperial Germany +1 manpower survives the end-phase recomputation;
- *  - 30.0 GW key loss / recapture stability (RU Scorched Earth reachable);
- *  - GW #2 Major Power Entry, US entry and the US impulse (26.3 / 32.1).
+ * Regression coverage for IMPLEMENTATION_STATUS "partial" items now closed:
+ * 13.5 truces block declarations and ally calls; 14.3 initiative roll-off; 7.3 /
+ * A110 manual reserve recruiting (shared allowance); GE Imperial Germany +1
+ * manpower across recomputation; 30.0 GW key loss/recapture stability (RU
+ * Scorched Earth reachable); GW #2 Major Power Entry, US entry and impulse
+ * (26.3 / 32.1).
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -99,9 +97,7 @@ const clearSpace = (G: ImperialElegyState, space: string): void => {
   for (const unit of [...landUnitsIn(G, space), ...navalUnitsIn(G, space)]) removeUnit(G, unit.id);
 };
 
-// ---------------------------------------------------------------------------
 // 13.5 Truces
-// ---------------------------------------------------------------------------
 
 describe("13.5 truces are enforced", () => {
   test("truceRivals lists the other side of a settled war until it counts down", () => {
@@ -172,19 +168,15 @@ describe("13.5 truces are enforced", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 14.3 initiative roll-off
-// ---------------------------------------------------------------------------
 
 describe("14.3 initiative roll-off", () => {
   test("the comparator rerolls tied dice and is stable", () => {
     const rolls = [3, 3, 5, 2];
     let i = 0;
     const cmp = initiativeRollOff(() => rolls[i++]);
-    // Dice are drawn b-then-a: UK rolls 3 then 5, FR rolls 3 then 2, so the
-    // tied first roll is rerolled and UK wins.
+    // Dice are drawn b-then-a: UK 3 then 5, FR 3 then 2: UK wins the reroll.
     expect(cmp("FR", "UK")).toBeGreaterThan(0);
-    // Memoised: the reverse comparison uses the same rolls, no new dice.
     expect(cmp("UK", "FR")).toBeLessThan(0);
     expect(i).toBe(4);
   });
@@ -227,9 +219,7 @@ describe("14.3 initiative roll-off", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 7.3 / A110 manual reserve recruiting
-// ---------------------------------------------------------------------------
 
 describe("recruit uses the shared reserve allowance", () => {
   test("A110 Extreme Militarism's bonus lets the recruit move exceed the base limit", () => {
@@ -269,9 +259,7 @@ describe("recruit uses the shared reserve allowance", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // GE Imperial Germany
-// ---------------------------------------------------------------------------
 
 describe("Imperial Germany +1 manpower", () => {
   test("is granted at the next end phase and survives later recomputation", () => {
@@ -297,9 +285,7 @@ describe("Imperial Germany +1 manpower", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 30.0 GW key loss / recapture
-// ---------------------------------------------------------------------------
 
 const gwCapture = (G: ImperialElegyState, attacker: Power, from: string, to: string): void => {
   const ctx = makeCtx([3]);
@@ -362,9 +348,7 @@ describe("30.0 GW key loss and recapture", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // GW #2 Major Power Entry / US in the GW
-// ---------------------------------------------------------------------------
 
 describe("GW #2 Major Power Entry and the US impulse", () => {
   const gwSetup = (): ImperialElegyState => {
@@ -403,7 +387,6 @@ describe("GW #2 Major Power Entry and the US impulse", () => {
     expect(usAllianceBox(G)).toBe("teAligned");
     expect(G.gw!.usIn).toBe(false);
 
-    // Second play (card back in hand for the test).
     G.gw!.discard = [];
     G.powers.FR.gwCard = "IE-GW-02";
     expect(playGwCardMove(G, ctx, "event")).toBeUndefined();
@@ -461,11 +444,8 @@ describe("GW #2 Major Power Entry and the US impulse", () => {
     expect(G.gw!.usBudget).toBe(1);
     expect(G.powers.FR.gwBudget).toBe(frBudget);
 
-    // FR's own units are not part of the US impulse's draft/refit actions.
     expect(gwPass(G, ctx)).toBeUndefined();
-    // 27.7: the US action cleared the earlier passes, so GE/FR still have
-    // budget and the maneuver step continues with the next player impulse
-    // rather than ending on this pass. The US slot is no longer active.
+    // 27.7: the US action cleared the passes, so the next impulse follows.
     expect(G.phase).toBe("gwManeuver");
     expect(G.flags.gwAllyImpulse).toBe("");
   });
@@ -474,7 +454,6 @@ describe("GW #2 Major Power Entry and the US impulse", () => {
     const G = gwSetup();
     const ctx = makeCtx([3], seat("GE"));
     expect(enterGwAlly(G, ctx, "US", "te").ok).toBe(true);
-    // Any land space with land neighbours will do: put a US army there.
     const target = Object.values(SPACES).find(
       (def) => def.submap === "main" && def.type !== "navalBox" && neighboursOf(def.id).filter((id) => SPACES[id]?.type !== "navalBox").length >= 2,
     )!.id;

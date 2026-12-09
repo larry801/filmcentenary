@@ -1,15 +1,9 @@
 /**
- * The full-screen HUD.
- *
- * The mode hides the site app bar, the track strip, the space card and the
- * desktop hand tray, so this bar is what a player still has.  It used to carry
- * seat, CP, Orders and exit only, which left the hand unreachable on a desktop
- * (reported as "帝国挽歌全屏模式找不到手牌面板"); the Hand button is the fix.
- *
- * A static render is enough here: the board's own `mapFullscreen` state is
- * session-only, so the browser suite (`e2e/ie-map-actions.spec.ts`) drives the
- * toggle, while this suite pins the bar's own contract — which controls exist at
- * each width and what each one says.
+ * The full-screen HUD: with the app bar, track strip, space card and desktop
+ * hand tray hidden, this bar is all a player has; its Hand button keeps the
+ * hand reachable (a desktop report had it missing).  Static render suffices:
+ * `mapFullscreen` is session-only (the browser suite drives the toggle), so
+ * this suite pins which controls exist at each width and what each says.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -62,7 +56,6 @@ describe("the HUD's controls", () => {
     const closed = button(render(), "ie-map-hud-hand");
     expect(closed).toContain("手牌");
     expect(closed).toContain('aria-expanded="false"');
-    // The tray's own section, so the button addresses the sheet it opens.
     expect(closed).toContain('aria-controls="ie-hand-tray"');
     expect(closed).toContain("展开手牌");
 
@@ -73,8 +66,7 @@ describe("the HUD's controls", () => {
 
   test("the Hand button carries the hand count, and drops it in the Great War", () => {
     expect(button(render(), "ie-map-hud-hand")).toContain('data-testid="ie-map-hud-hand-count"');
-    // 25.1 discards every action card at the outbreak: a "0" beside the label
-    // would read as an empty hand rather than as a rule.
+    // 25.1 discards every action card at the outbreak: a "0" would read as an empty hand, not a rule.
     const war = button(render({hand: hand({count: 0, showCount: false})}), "ie-map-hud-hand");
     expect(war).not.toContain('data-testid="ie-map-hud-hand-count"');
     expect(war).toContain("手牌");
@@ -87,8 +79,7 @@ describe("the HUD's controls", () => {
     const buttonTag = button(html, "ie-map-hud-hand");
     expect(buttonTag).toContain("disabled");
     expect(buttonTag).toContain("请先作答决策");
-    // The control is still drawn: the reader learns the hand exists and why it
-    // is shut, rather than the button vanishing and the panel "going missing".
+    // Still drawn, so the reader learns the hand exists and why it is shut.
     expect(buttonTag).toContain("手牌");
   });
 

@@ -1,7 +1,6 @@
 /**
- * 5.6.1 Italian Exception — after Italy is unified, Italian units use the same
- * LoC rules as a player power.  A supply source is any Italian controlled home
- * key with a LoC to another Italian controlled home key.
+ * 5.6.1 Italian Exception — a unified Italy uses the player LoC rules: a supply
+ * source is any Italian home key with a LoC to another Italian home key.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState} from "./types";
@@ -75,8 +74,7 @@ describe("5.6.1 Italian Exception", () => {
   test("a cut-off Italian army is out of supply and cannot support", () => {
     const G = unifiedItaly();
     placeUnit(G, "IT", "italianArmy", "piedmont", 2);
-    // Cut every other Italian home key, so Piedmont has no second key to trace
-    // to and no Italian force can draw supply from it.
+    // Cut every other Italian home key, so Piedmont has no second key to trace to.
     for (const space of ["lombardy", "tuscany", "rome", "naples"]) G.spaces[space].control = "AU";
     expect(italianControlledHomeKeys(G)).toEqual(["piedmont"]);
     expect(italianHasLoc(G, "piedmont")).toBe(false);
@@ -87,8 +85,8 @@ describe("5.6.1 Italian Exception", () => {
     const G = unifiedItaly();
     placeUnit(G, "IT", "italianArmy", "tuscany", 2);
     const battle = beginLandBattle(G, makeCtx(), "FR", "piedmont", "tuscany");
-    // No battle starts because Tuscany is friendly to Italy and FR is allied
-    // with Italy; this asserts the helper does not crash on IT units.
+    // No battle: Tuscany is friendly to Italy and FR is allied with Italy; this
+    // asserts the helper does not crash on IT units.
     expect(battle).toBeNull();
     expect(italianBrokenLoc(G, "tuscany")).toBe(false);
   });

@@ -1,16 +1,9 @@
 /**
- * Rule 32.4 — Attacking neutral non-player powers in the Great War.
- *
- * "Players can declare war on non-player powers at any point during their
- * impulse.  When this happens a player from the opposing alliance immediately
- * places an alliance marker in the minor power's space. ... If a neutral player
- * is allied to or has a diplomacy marker in the attacked power's space, that
- * neutral player has the option to immediately join the GW with the opposing
- * alliance."
- *
- * 30.2 then makes a minor "effectively eliminated from the war" when all its
- * troops are gone and its home space(s) are occupied; this suite also pins the
- * inheritance of its alliance marker by a surviving alliance member.
+ * Rule 32.4 — attacking neutral non-player powers in the Great War: a player
+ * may declare at any point in its impulse, the opposing alliance places a
+ * marker in the minor's space, and a neutral allied to or holding a diplomacy
+ * marker there may immediately join with the opposing alliance. 30.2 makes a
+ * stripped minor "effectively eliminated", its marker passing to an heir.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, Power} from "./types";
@@ -108,8 +101,7 @@ describe("32.4 — the neutral non-player is not a free target", () => {
 
   test("the declaration places an opposing-alliance marker and makes the minor a belligerent", () => {
     const G = gwManeuver();
-    // TE's two living members (UK, FR) roll off because they cannot be assumed
-    // to agree; the higher roll receives the marker.
+    // TE's two living members roll off; the higher roll receives the marker.
     declare(G, "Belgium", [6, 1]);
 
     expect(G.spaces.belgium.ally).toBe("UK");
@@ -129,8 +121,7 @@ describe("32.4 — the neutral non-player is not a free target", () => {
     expect(battle).not.toBeNull();
     expect(battle!.attacker).toBe("GE");
     expect(battle!.defender).toBe("UK");
-    // The record also keeps the non-player identity: the log names Belgium,
-    // not the attacker and not a fictitious civil war.
+    // The record keeps the non-player identity: the log names Belgium, not the attacker.
     expect(battle!.defenderNonPlayer).toBe("Belgium");
   });
 
@@ -146,8 +137,7 @@ describe("32.4 — the neutral non-player is not a free target", () => {
     placeUnit(G, "GE", "army", "hanover", 2);
     const battle = beginLandBattle(G, makeCtx([6, 1]), "GE", "hanover", "schleswig-holstein");
     expect(battle).not.toBeNull();
-    // The fallback still gives the loss/retreat helpers a power, but the real
-    // defender is preserved for the log and the result dialog.
+    // The fallback gives the loss/retreat helpers a power; the real defender is preserved.
     expect(battle!.defender).toBe("GE");
     expect(battle!.defenderNonPlayer).toBe("Denmark");
   });

@@ -1,11 +1,8 @@
 /**
- * A97 Diplomatic Recognition.
- *
- * The old handler picked the first 0 WoI marker on the board, flipped it to
- * +1 and wrote the minor's control marker there.  It never asked the active
- * player which marker to flip and skipped 20.8's printed independence
- * sequence: displace every non-minor unit [5.7] and make the player who lost
- * the space lose 1 stability.
+ * A97 Diplomatic Recognition. The old handler picked the first 0 WoI marker,
+ * flipped it to +1 and wrote the minor's control marker there: it never asked
+ * the active player which marker to flip and skipped 20.8's printed independence
+ * sequence — displace every non-minor unit [5.7] and cost the loser 1 stability.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";

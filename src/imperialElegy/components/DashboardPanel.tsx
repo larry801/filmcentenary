@@ -27,8 +27,7 @@ export const DashboardPanel = ({G, active, viewer, locale, t, handCounts, goalCo
       {POWER_KEYS.map((p) => {
         const def = POWER_DEFS[p];
         const state = G.powers[p];
-        // 3.3.1: projection is public, and the flashpoint summary awards its
-        // domination; the table needs the six values side by side.
+        // 3.3.1: projection is public (the flashpoint summary awards domination).
         const projection = powerProjectionHint(G, p, locale);
         return (
           <div key={p} className={`ie-power ${p === active ? "active" : ""} ${state.eliminated ? "eliminated" : ""}`} data-testid={`ie-power-${p}`}>
@@ -55,13 +54,11 @@ export const DashboardPanel = ({G, active, viewer, locale, t, handCounts, goalCo
               {state.arabKeys !== undefined && <span>{t.arabKeys} {state.arabKeys}</span>}
               <span>{t.vp} {state.vp}</span>
               <span>{t.reserves} {state.reserves.length}</span>
-              {/* 25.1 discards every action card at the outbreak, so the hand
-                  size (and, below, 12.14's chain chip) has nothing to print
-                  from the Great War on. */}
+              {/* 25.1 discards every action card at the outbreak, so hand size
+                  (and the 12.14 chain chip) stops printing in the Great War. */}
               {!G.gw?.active && <span data-testid={`ie-dash-hand-${p}`}>{t.hand} {handCounts[p] ?? state.hand.length}</span>}
               <span>{t.goals} {goalCounts[p] ?? state.goals.length}</span>
-              {/* 8.0's track is frozen from the outbreak into `G.gw`'s rosters,
-                  so its three counts say nothing the Great War panel does not. */}
+              {/* 8.0's track freezes into `G.gw`'s rosters at the outbreak. */}
               {!G.gw?.active && (
                 <span data-testid={`ie-dash-mpit-${p}`}>{t.mpit} {state.mpit.te}/{state.mpit.ta}/{state.mpit.neutral}</span>
               )}

@@ -1,11 +1,9 @@
 /**
- * 33.2.2 India.
- *
- * Covers the printed independence sequence: the marker flip, the
+ * 33.2.2 India: the printed independence sequence — the marker flip, the
  * already-unstable trigger from Indian Nationalism, the GW displacement
- * exemption, the Indian Fort and one-army limit, and the permanent
- * "India cannot be controlled by any player" guard on every live path that
- * could place a control/influence/ally marker or count India as a key.
+ * exemption, the Indian Fort and one-army limit, and the permanent "India cannot
+ * be controlled by any player" guard on every live path that could place a
+ * control/influence/ally marker or count India as a key.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -83,9 +81,7 @@ const indianArmiesOf = (G: ImperialElegyState) =>
 const makeIndianArmy = (G: ImperialElegyState, space: string) =>
   placeUnit(G, "UK", "army", space, 2, {flags: {indian: true}});
 
-// ---------------------------------------------------------------------------
 // Pure plan
-// ---------------------------------------------------------------------------
 
 describe("planIndiaIndependence (33.2.2)", () => {
   test("plans displacement, the one-army limit and the fort removal", () => {
@@ -129,9 +125,7 @@ describe("planIndiaIndependence (33.2.2)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // The Indian Nationalism trigger
-// ---------------------------------------------------------------------------
 
 describe("Indian Nationalism (A077) trigger", () => {
   test("a stable marker simply flips to unstable", () => {
@@ -222,9 +216,7 @@ describe("Indian Nationalism (A077) trigger", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Live guards after independence
-// ---------------------------------------------------------------------------
 
 describe("independent India is uncontrolled (33.2.2)", () => {
   const independent = (): ImperialElegyState => {
@@ -283,19 +275,15 @@ describe("independent India is uncontrolled (33.2.2)", () => {
     expect(G.spaces.bengal.control).toBe("UK");
     expect(G.spaces.bengal.fort).not.toBeNull();
     expect(G.units[army.id].space).toBe("bengal");
-    // 12.2 makes every army built in Bengal an Indian army; Bengal's separate
-    // status keeps it controlled and garrisonable, but there is no British
-    // build path there.  The kept Indian army already fills the post-
-    // independence limit of one.
+    // 12.2 makes every army built in Bengal an Indian army; Bengal keeps its
+    // control and garrison, but the kept Indian army already fills the cap of one.
     const bengalBuild = canRecruitIn(G, "UK", "bengal", "army");
     expect(bengalBuild.allowed).toBe(false);
     expect(bengalBuild.reasons.join(" ")).toMatch(/India is independent|Indian army cap/);
   });
 });
 
-// ---------------------------------------------------------------------------
 // War conclusion shares the same flags but not the displacement test above
-// ---------------------------------------------------------------------------
 
 describe("applyWarEndCharacteristics keeps India untouched", () => {
   test("a non-UK war does not move Indian armies", () => {

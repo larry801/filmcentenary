@@ -1,11 +1,10 @@
 /**
  * Per-power score breakdown.
  *
- * The engine's `scoreGame` owns the arithmetic; this panel only prints the
- * lines it returns.  During play an opponent's National Goals are private, so
- * the panel shows the known subtotal and marks the missing goals instead of
- * guessing.  Once `G.result` exists its stored breakdown is public and every
- * source is printed, including goals scored at the Great War outbreak.
+ * The engine's `scoreGame` owns the arithmetic; this panel prints the lines it
+ * returns.  During play an opponent's National Goals are private, so the panel
+ * shows the known subtotal and marks the missing goals; once `G.result` exists
+ * its stored breakdown is public and every source is printed.
  */
 import React from "react";
 import {ImperialElegyState, POWERS, Power, ScoreLine} from "../types";
@@ -40,8 +39,8 @@ const goalLine = (line: ScoreLine, locale: "en" | "zh_CN", testId: string) => (
 export const ScorePanel = ({G, locale, viewer, goalCounts}: ScorePanelProps) => {
   const t = ieStringsFor(locale);
   const final = G.result != null;
-  // A result saved before the breakdown existed still gets a panel: the live
-  // numbers are the fallback, and the stored numbers win when present.
+  // A result saved before the breakdown existed still gets a panel: the stored
+  // numbers win, the live ones are the fallback.
   const live = scoreBreakdowns(G);
   const rows = POWERS.map((power) => ({
     power,

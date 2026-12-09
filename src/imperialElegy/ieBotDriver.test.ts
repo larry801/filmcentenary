@@ -1,10 +1,7 @@
 /**
- * Imperial Elegy — the online Rule 34 bot driver.
- *
- * `multiplayerBots.test.ts` covers the lobby/setup half of online multi-human
- * play.  This suite covers the server half: which seat owes an action, that a
- * human seat is never touched, and that the driver really advances a match by
- * dispatching bot moves through a Master with that seat's credentials.
+ * The online Rule 34 bot driver: which seat owes an action, that a human seat
+ * is never touched, and that the driver advances a match by dispatching bot
+ * moves through a Master with that seat's credentials.
  */
 
 import {CreateGameReducer, InitializeGame, ProcessGameConfig, createMatch} from "boardgame.io/internal";
@@ -119,8 +116,7 @@ describe("botEscapeMove", () => {
     expect(botEscapeMove(G, "action")).toEqual({move: "pass"});
     expect(botEscapeMove(G, "wartime")).toEqual({move: "passWarMove"});
     expect(botEscapeMove(G, "prep")).toEqual({move: "finishPrep"});
-    // Diplomacy refuses to close until every power has chosen, so the escape is
-    // the seat's own choice first.
+    // Diplomacy refuses to close until every power has chosen; the seat's own choice comes first.
     const diplomacy = botEscapeMove(G, "diplomacy");
     // 34.2: a bot adds a hidden home card to its pile instead of choosing one.
     expect(["pileHomeCard", "endDiplomacy"]).toContain(diplomacy!.move);
@@ -220,8 +216,7 @@ describe("the driver advances a match through its bot seats", () => {
     });
     attachBotDriverToStorage(db, driver, () => "bot-cred");
 
-    // GE (seat 0) is a human seat and owes prep first, so a drain must leave
-    // the state (and the broadcast channel) untouched.
+    // GE (seat 0) is human and owes prep first, so a drain leaves state and broadcast untouched.
     const match = createMatch({game, numPlayers: 6, setupData: {bots: botsForHumanCount(2)}, unlisted: false} as any);
     const metadata = match.metadata as any;
     metadata.players[0].name = "human-ge";
@@ -258,9 +253,7 @@ describe("the driver advances a match through its bot seats", () => {
     metadata.players[1].credentials = "h1";
     await db.createMatch("match-5", {metadata, initialState: match.initialState});
 
-    // The two human seats play their prep and diplomacy steps with the real
-    // reducer (exactly what a human move looks like on the wire), and the
-    // driver fills in the four bot seats in between.
+    // The humans play prep/diplomacy through the real reducer; the driver fills the bots in.
     const reducer = CreateGameReducer({game, isClient: false});
     let live = match.initialState;
     const play = async (seat: string, type: string, args: unknown[] = []) => {
@@ -271,8 +264,8 @@ describe("the driver advances a match through its bot seats", () => {
     await driver.tick("match-5");
     live = state.get("match-5");
     expect((live.G as ImperialElegyState).phase).toBe("diplomacy");
-    // 9.1: the two humans close their negotiation segments first; the next
-    // drain lets the four bots do the same before any home card is chosen.
+    // 9.1: the humans close their negotiation segments first; the next drain
+    // does the same for the bots.
     for (const seat of ["0", "1"]) await play(seat, "finishNegotiation");
     await driver.tick("match-5");
     live = state.get("match-5");
@@ -286,15 +279,12 @@ describe("the driver advances a match through its bot seats", () => {
     expect((live.G as ImperialElegyState).phase).toBe("action");
     expect((live.G as ImperialElegyState).activePower).toBe("GE");
 
-    // GE is a human and holds the first impulse, so a drain changes nothing.
     const beforeHuman = live._stateID;
     await driver.tick("match-5");
     expect(state.get("match-5")._stateID).toBe(beforeHuman);
 
-    // Both humans take a spare card for CP and then end their impulse, which is
-    // the only way to hand the impulse on (`pass` refuses a power that has not
-    // acted while it still holds cards).  The deal is random, so plant one
-    // always-spendable card per human seat first; it lands on FR, a bot seat.
+    // Humans take a spare card for CP then end their impulse (`pass` refuses a
+    // power that has not acted while it holds cards); plant a spendable card first.
     const SPENDABLE = "IE-A037";
     const stored = state.get("match-5");
     const setup = JSON.parse(JSON.stringify(stored));
@@ -317,7 +307,6 @@ describe("the driver advances a match through its bot seats", () => {
     expect(after._stateID).toBeGreaterThan(live._stateID);
     expect(G.result ?? null).toBeNull();
     expect(["prep", "diplomacy", "action", "wartime", "end", "gwPlanning", "gwWinter"]).toContain(G.phase);
-    // No seat got stuck on a decision the engine refuses.
     expect(logs.filter((line) => line.includes("giving up"))).toEqual([]);
     expect(published.length).toBeGreaterThan(0);
     driver.stop();
@@ -370,15 +359,12 @@ describe("the driver advances a match through its bot seats", () => {
     live = reducer(live, {type: "MAKE_MOVE", payload: {type: "finishPrep", args: [], playerID: "1"}});
     await db.setState("match-6", live);
 
-    // A single drain can only make two moves, so four bots need two drains.
     await driver.tick("match-6");
     const afterOne = state.get("match-6");
     expect(afterOne._stateID).toBe(live._stateID + 2);
     expect(afterOne.G.powers.OT.flags.prepDone).toBe(false);
 
-    // The capped drain queued the next one, and the chain runs to completion
-    // without another human write.  Each bot now has two steps: prep, then its
-    // 9.1 negotiation close, so the four bots need four drains.
+    // The capped drain queues the next; each bot has two steps, so four drains.
     const deadline = Date.now() + 15000;
     const botsDone = () => botsForHumanCount(2).every((power) =>
       (state.get("match-6").G as ImperialElegyState).powers[power].flags.negotiationDone === true);
@@ -421,22 +407,19 @@ describe("the driver advances a match through its bot seats", () => {
       pubSub: {publish: (_channel, payload) => published.push(payload)},
       log: () => undefined,
     });
-    // The server attaches the wrapper before serving, so match creation itself
-    // is what seats the bots (exactly like server.ts).
+    // The server attaches the wrapper before serving, so match creation seats the bots (as server.ts does).
     attachBotDriverToStorage(db, driver, () => "bot-cred");
 
     const match = createMatch({game, numPlayers: 6, setupData, unlisted: false} as any);
     const metadata = match.metadata as any;
-    // Two humans: GE (0) and UK (1); FR/AU/RU/OT are bots and were seated above.
     metadata.players[0].name = "human-ge";
     metadata.players[0].credentials = "h0";
     metadata.players[1].name = "human-uk";
     metadata.players[1].credentials = "h1";
     await db.createMatch("match-2", {metadata, initialState: match.initialState});
 
-    // The two humans take their prep step through the real reducer, which is
-    // what keeps the engine's `activePower` and the framework's `currentPlayer`
-    // in step — the same thing the online Master does for a human move.
+    // The humans take their prep step through the real reducer, keeping the
+    // engine's `activePower` and framework's `currentPlayer` in step.
     const reducer = CreateGameReducer({game, isClient: false});
     let live = match.initialState;
     for (const seat of ["0", "1"]) {
@@ -450,15 +433,11 @@ describe("the driver advances a match through its bot seats", () => {
     driver.stop();
     const after = state.get("match-2");
     const G = after.G as ImperialElegyState;
-    // All four bot seats finished prep; the humans' steps stay as they were.
     for (const power of botsForHumanCount(2)) expect(G.powers[power].flags.prepDone).toBe(true);
     expect(G.powers.GE.flags.prepDone).toBe(true);
     expect(G.powers.UK.flags.prepDone).toBe(true);
-    // The engine moved on to diplomacy once every power had prepped, and the
-    // same drain also closed the four bots' 9.1 negotiation segments.  The
-    // home-card turn now belongs to a human (GE), so no bot owes a move.
+    // Diplomacy follows once all prepped; the home-card turn belongs to a human.
     expect(botSeatToAct(G, after.ctx)).toBe(null);
-    // Every dispatch was broadcast for the clients to pick up.
     expect(published.length).toBeGreaterThanOrEqual(4);
     expect(published.every((payload) => payload.type === "update" || payload.type === "patch")).toBe(true);
     // The seated metadata kept the bots out of the human join links.

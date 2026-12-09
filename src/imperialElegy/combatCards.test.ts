@@ -14,9 +14,7 @@ import {
 } from "./engine/combatCards";
 import type {CombatCardKind, CombatCardSide} from "./engine/combatCards";
 
-// ---------------------------------------------------------------------------
 // Fixtures
-// ---------------------------------------------------------------------------
 
 const makeCtx = (): Ctx =>
   ({
@@ -34,9 +32,8 @@ const makeCtx = (): Ctx =>
 
 const fresh = (): ImperialElegyState => {
   const G = setupImperialElegy(makeCtx());
-  // A058 needs an enemy fort in the battle space; Saxony's starting garrison
-  // is the standard land-battle fixture.  The fixture battle below also names
-  // one enemy army so A059's `requiresEnemyArmy` condition sees a real unit.
+  // A058 needs an enemy fort in the battle space and A059 needs an enemy army;
+  // Saxony's starting garrison and `fr-army-1` are the standard fixture.
   G.spaces.saxony.fort = {power: "FR", level: 1};
   G.units["fr-army-1"] = {
     id: "fr-army-1",
@@ -124,9 +121,7 @@ const setHand = (G: ImperialElegyState, power: Power, hand: CardId[]): void => {
   G.powers[power].hand = [...hand];
 };
 
-// ---------------------------------------------------------------------------
 // Definition table
-// ---------------------------------------------------------------------------
 
 interface ExpectedDef {
   title: string;
@@ -216,9 +211,7 @@ describe("combat card definitions", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Availability
-// ---------------------------------------------------------------------------
 
 describe("availableCombatCards", () => {
   test("offers action combat cards from the hand, filtered by battle kind", () => {
@@ -237,11 +230,9 @@ describe("availableCombatCards", () => {
 
   test("applies attacker-only and power restrictions", () => {
     const G = fresh();
-    // FR is the defender and holds every action combat card.  A043 is
-    // Germany-only and A059 is attacker-only; the rest are defender-legal.
+    // FR defends: A043 is Germany-only, A059 attacker-only, and A058 needs an
+    // enemy fort (the one in the battle space is FR's own).
     setHand(G, "FR", ACTION_IDS);
-    // A058 is unavailable to the defender: the fort in the battle space is
-    // FR's own, and Siege Guns only targets an enemy fort.
     expect(availableCombatCards(G, "FR", landBattle({cardSide: "defender"}))).toEqual([
       "IE-A060",
       "IE-A062",
@@ -350,9 +341,7 @@ describe("availableCombatCards", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // DRM
-// ---------------------------------------------------------------------------
 
 describe("combatCardDrm", () => {
   test.each(
@@ -370,9 +359,7 @@ describe("combatCardDrm", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Applying a card
-// ---------------------------------------------------------------------------
 
 interface ExpectedApply {
   attackerDrm: number;

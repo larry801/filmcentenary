@@ -1,11 +1,8 @@
 /**
- * Rule 15.2.2 — Joint Naval Operations (1 CP).
- *
- * A player spends 1 CP and places a marker on naval units.  When an allied
- * player takes the same action in a later impulse, every marked ally removes
- * its marker and the contingents conduct one naval movement together; the
- * markers are consumed and the CP is not refunded.  Markers left at the end of
- * the war are removed and their CP lost.
+ * Rule 15.2.2 — Joint Naval Operations (1 CP): a player spends 1 CP and marks
+ * naval units; when an ally takes the same action in a later impulse, every
+ * marked ally removes its marker and the contingents move together, consuming
+ * the markers without refund.  Markers left at war's end are removed, CP lost.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -130,9 +127,7 @@ describe("15.2.2 limited-war joint naval operations", () => {
 });
 
 
-// ---------------------------------------------------------------------------
 // 19.1 transit interception on a joint 15.2.2 move
-// ---------------------------------------------------------------------------
 
 /** A joint force at North Atlantic heading for South Atlantic passes through
  *  the Western Mediterranean; a GE squadron in Croatia makes that box a 19.1

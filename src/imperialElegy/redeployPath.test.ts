@@ -1,8 +1,7 @@
 /**
- * 12.15 Redeployment is an unlimited-distance move, not a teleport: the path
- * must run by land through spaces the player controls (or uncontrolled spaces
- * where the player has influence) and must end in such a space.  This pins the
- * shared path helper and the live `redeploy` move.
+ * 12.15 Redeployment is an unlimited-distance move, not a teleport: the path runs
+ * by land through spaces the player controls (or uncontrolled spaces with
+ * influence) and must end in one.  Pins the shared path helper and live `redeploy`.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -91,7 +90,6 @@ describe("12.15 redeployment land path", () => {
     const ctx = makeCtx(seat("GE"));
     expect(redeploy(G, ctx, army.id, "pomerania")).toBe("INVALID_MOVE");
     expect(G.units[army.id].space).toBe("berlin");
-    // The same move is legal once the destination is held.
     G.spaces.pomerania.control = "GE";
     expect(redeploy(G, ctx, army.id, "pomerania")).toBeUndefined();
     expect(G.units[army.id].space).toBe("pomerania");

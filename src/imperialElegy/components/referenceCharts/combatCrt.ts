@@ -1,10 +1,8 @@
 /**
  * Chart 5 — Combat Results Table, land/naval modifiers and the support summary.
- *
- * The CRT rows are printed here as text as well as computed by `referenceTables`
- * (which reads them from `crt()`), because the printed chart also carries the
- * footnotes the engine does not print anywhere: Hydraulic Recoil, the naval
- * loss doubling, and the Great War fort/trench clauses.
+ * The rows are printed as text as well as computed by `referenceTables` because
+ * the printed chart carries footnotes the engine does not: Hydraulic Recoil, the
+ * naval loss doubling, and the GW fort/trench clauses.
  */
 import {bullets, prose, same, sub, t, table, type ChartText} from "./types";
 

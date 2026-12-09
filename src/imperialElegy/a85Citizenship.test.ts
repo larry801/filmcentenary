@@ -1,11 +1,8 @@
 /**
  * A85 Hungarian Obstinacy — "Austria-Hungary cannot grant citizenship or
- * rights for the rest of the turn."
- *
- * The delivered bug was a scope mismatch: the generic `flag` effect wrote the
- * playing power's `flags.auNoCitizenship`, while every reader checked the
- * global `G.flags` slot.  A85 now carries `scope: "global"`, so the card, the
- * AU special actions and the AU card handlers all read the same typed slot.
+ * rights for the rest of the turn." Bug fixed: the `flag` effect wrote the
+ * playing power's `flags.auNoCitizenship` while readers checked the global
+ * `G.flags` slot; A85 now carries `scope: "global"`.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -87,8 +84,7 @@ describe("A85 Hungarian Obstinacy flag scope", () => {
     expect(G.powers.AU.rights).toEqual([]);
     expect(G.cpRemaining).toBe(6);
 
-    // Expand Citizenship needs rights first; give AU the right directly so the
-    // only remaining blocker is A85 itself.
+    // Expand Citizenship needs a right first; grant one so A85 is the only blocker.
     G.powers.AU.rights = ["Czechs"];
     const expand = canGrantCitizenship(G, "AU", "Czechs");
     expect(expand.allowed).toBe(false);

@@ -1,7 +1,7 @@
 /**
- * Rule 34's printed bot decisions that were still deterministic/rolled:
- * 34.3.2 auto-pacification, 34.4.1's declaration-strength guard, 34.4.7's EC
- * differential, 34.4.8's self-only treaty options and 34.5's Impulsive Ruler.
+ * Rule 34's printed bot decisions: 34.3.2 auto-pacification, 34.4.1's
+ * declaration-strength guard, 34.4.7's EC differential, 34.4.8's self-only
+ * treaty options and 34.5's Impulsive Ruler.
  */
 import type {Ctx} from "boardgame.io";
 import type {BattleState, ImperialElegyState, Power} from "./types";
@@ -168,8 +168,7 @@ describe("34.4.2 closest/two-space war aims", () => {
     const two = botDecision(rich, makeCtx([1], seat("GE")), "GE");
     expect(two.move).toBe("declareWar");
     // The campaign's German targets usually control one qualifying space each,
-    // so the printed "two" cap is only reached when the closest target controls
-    // two objectives; it is never more than two.
+    // so the printed two-space cap is only reached by a target holding two.
     expect((two.args?.[2] as unknown[]).length).toBeGreaterThanOrEqual(1);
     expect((two.args?.[2] as unknown[]).length).toBeLessThanOrEqual(2);
 

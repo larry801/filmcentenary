@@ -1,8 +1,7 @@
 /**
- * The CP wallet is chosen once in engine/rules.ts; the UI, moves, legality
- * checks and the bot all read and charge the same one.  These tests pin that
- * choice down, especially the 26.3 US/Italian ally impulses where the major's
- * own budget must be spent instead of the controlling player's.
+ * One CP wallet is chosen in `engine/rules.ts` and read by the UI, moves, legality
+ * and bot, including 26.3's US/Italian ally impulses, where the major's own budget
+ * must be spent instead of the controlling player's.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, WarState} from "./types";

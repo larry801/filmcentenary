@@ -1,11 +1,9 @@
 /**
- * 12.14 CP Chain — the spending side.
- *
- * "Players may spend the CP in their CP Chain when they play a card for CP on a
- * future impulse."  The errata adds that the two-card limit "does not include
- * the card played to expend CP in the chain".  The engine used to start a
- * card-less impulse from the chain alone, and then allowed its CP to fund any
- * number of actions in that impulse.
+ * 12.14 CP Chain — the spending side: "Players may spend the CP in their CP
+ * Chain when they play a card for CP on a future impulse." The errata adds that
+ * the two-card limit "does not include the card played to expend CP in the
+ * chain." The engine used to start a card-less impulse from the chain alone,
+ * then let its CP fund any number of actions in that impulse.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";

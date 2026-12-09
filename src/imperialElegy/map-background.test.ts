@@ -39,9 +39,8 @@ test("the vector background belongs to the shipped scan", () => {
 
 test("the background is small enough to be worth replacing the scan", () => {
   const bytes = fs.statSync(BACKGROUND).size;
-  // The scan is ~15 MB.  The traced paths are saved at a detail level that
-  // keeps the coastlines honest (~120 KB); a regression here means a trace
-  // parameter was loosened far past what the board needs.
+  // The scan is ~15 MB; the traced paths are saved at a detail level that keeps
+  // the coastlines honest (~120 KB), so a regression means a loosened trace.
   expect(bytes).toBeLessThan(400_000);
 });
 

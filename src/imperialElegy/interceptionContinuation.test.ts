@@ -1,12 +1,8 @@
 /**
- * Rule 19.1 — "Interception rolls interrupt naval movement actions... The
- * active player will be able to finish their naval movement after the
- * interception attempt and subsequent battle (if one occurs)" and "Units using
- * naval movement in European Waters that were intercepted may continuing
- * moving if they won the battle."
- *
- * The move already paid its action when the interception window opened, so the
- * `navalContinuation` decision finishes the move without spending CP again.
+ * Rule 19.1 — "Interception rolls interrupt naval movement actions... The active
+ * player will be able to finish their naval movement after the interception
+ * attempt and subsequent battle", and a European-Waters unit that won may keep
+ * moving. The move already paid, so the continuation spends no CP again.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -61,8 +57,8 @@ const clearNaval = (G: ImperialElegyState, space: string): void => {
 };
 
 /**
- * UK (seat 1) vs FR (seat 2), UK active.  All hands and GW combat slots are
- * emptied so the interception battle auto-resolves with the supplied dice.
+ * UK (seat 1) vs FR (seat 2), UK active; hands and GW slots are emptied so the
+ * interception battle auto-resolves with the supplied dice.
  */
 const navalWar = (): ImperialElegyState => {
   const G = fresh();
@@ -84,8 +80,7 @@ const navalWar = (): ImperialElegyState => {
   return G;
 };
 
-/** UK moves one ship into the North Atlantic where FR ships wait, with a FR
- *  port (Brittany) able to attempt a 19.1 interception. */
+/** UK moves one ship into the North Atlantic, with FR's Brittany port able to intercept. */
 const contact = (frInBox = 1): {G: ImperialElegyState; ship: string} => {
   const G = navalWar();
   for (let i = 0; i < frInBox; i += 1) placeUnit(G, "FR", "squadron", "north-atlantic", 2);
@@ -107,7 +102,6 @@ describe("19.1 finishing the interrupted naval movement", () => {
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(G.pending?.power).toBe("UK");
     expect(G.pending?.options.map((option) => option.id)).not.toContain("western-mediterranean");
-    // Staying at sea leaves the separate 19.1 continuation available.
     expect(resolvePending(G, makeCtx([], seat("UK")), "stay")).toBeUndefined();
     expect(G.pending?.kind).toBe("navalContinuation");
     expect(G.pending?.power).toBe("UK");
@@ -127,8 +121,7 @@ describe("19.1 finishing the interrupted naval movement", () => {
 
   test("a failed interception followed by a won battle still lets the mover finish", () => {
     const {G, ship} = contact();
-    // Interception roll 1 fails; the contacted FR fleet chooses to fight and
-    // loses (attacker 6 vs defender 1).
+    // Interception roll 1 fails; the contacted FR fleet fights and loses 6 vs 1.
     expect(resolvePending(G, makeCtx([1], seat("FR")), "intercept:brittany")).toBeUndefined();
     expect(G.pending?.kind).toBe("navalAvoid");
     expect(resolvePending(G, makeCtx([6, 1], seat("FR")), "fight")).toBeUndefined();
@@ -149,7 +142,6 @@ describe("19.1 finishing the interrupted naval movement", () => {
 
   test("losing the interception battle offers no continuation", () => {
     const {G} = contact();
-    // Interception roll 5 succeeds; the battle dice go the defender's way.
     expect(resolvePending(G, makeCtx([5, 1, 6], seat("FR")), "intercept:brittany")).toBeUndefined();
     expect(G.battle).toBeNull();
     expect(G.pending?.kind).not.toBe("navalContinuation");
@@ -180,9 +172,8 @@ describe("19.1 finishing the interrupted naval movement", () => {
 
   test("a non-European interception battle offers no continuation (19.1 European Waters)", () => {
     const G = navalWar();
-    // A direct South Atlantic contact: FR ships in the box and a FR port
-    // (Morocco) adjacent to it.  Starting in the Western Mediterranean keeps
-    // the only entered box non-European, so 19.1's continuation does not apply.
+    // A direct South Atlantic contact from the Western Mediterranean: the only
+    // entered box is non-European, so 19.1's continuation does not apply.
     for (const space of ["south-atlantic", "morocco"]) clearNaval(G, space);
     G.spaces.morocco.control = "FR";
     placeUnit(G, "FR", "squadron", "south-atlantic", 2);
@@ -193,8 +184,7 @@ describe("19.1 finishing the interrupted naval movement", () => {
     expect(G.pending?.context?.to).toBe("south-atlantic");
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:morocco")).toBeUndefined();
     expect(G.battle).toBeNull();
-    // Confirm the mover actually won (otherwise the absence of a continuation
-    // would be explained by the loss, not by the European-Waters restriction).
+    // Confirm the mover won, so the missing continuation is the European-Waters rule.
     expect(G.log.some((entry) => entry.key === "battleEnded" && entry.args?.winner === "attacker")).toBe(true);
     expect(G.pending?.kind).not.toBe("navalContinuation");
     expect(G.navalContinuation).toBeNull();
@@ -211,8 +201,7 @@ describe("19.1 finishing the interrupted naval movement", () => {
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
     expect(G.battle).toBeNull();
     expect(G.pending?.kind).toBe("navalPortContinuation");
-    // A split that sends exactly one ship into a port and leaves the other at
-    // sea: 19.8 allows "any of their units", 19.1 still owes the rest a move.
+    // One ship into a port, one left at sea: 19.8 takes any units, 19.1 owes the rest a move.
     const split = G.pending!.options.find((entry) => {
       const raw = entry.data?.assignments;
       if (!Array.isArray(raw)) return false;
@@ -225,8 +214,7 @@ describe("19.1 finishing the interrupted naval movement", () => {
     expect(resolvePending(G, makeCtx([], seat("UK")), split!.id)).toBeUndefined();
     expect(G.units[movedId].space).not.toBe("north-atlantic");
     expect(G.units[stayedId].space).toBe("north-atlantic");
-    // 19.1: "The active player will be able to finish their naval movement."
-    // The port move consumed only the units that left the sea.
+    // 19.1: the mover finishes; the port move consumed only the units that left the sea.
     expect(G.navalContinuation).not.toBeNull();
     expect(G.pending?.kind).toBe("navalContinuation");
     expect(G.pending?.context?.unitIds).toEqual([stayedId]);

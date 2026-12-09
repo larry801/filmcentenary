@@ -7,10 +7,9 @@ import {cardDrawModifier} from "./characteristics";
 import {canPlayForCp, removesAfterPlay} from "./playability";
 
 /**
- * The campaign turn -> printed card band mapping lives in `engine/economy.ts`.
- * Re-exporting it keeps a single source of truth (rules 10.1/10.2); the
- * module cycle is safe because economy only calls these bindings lazily from
- * functions.
+ * The campaign turn -> printed card band mapping lives in `engine/economy.ts`;
+ * re-exporting it keeps a single source of truth (10.1/10.2).  The module cycle is
+ * safe because economy calls these bindings lazily.
  */
 export {decadeForTurn} from "./economy";
 
@@ -37,12 +36,10 @@ const DECADE_ORDER: readonly Decade[] = [
 /**
  * Every action card printed in `decade` or an earlier band.
  *
- * A scenario that opens mid-campaign (1870/1880) starts with all cards that
- * entered before its first turn, not just the cards printed for that one
- * decade.  Rule 10.1 makes the bands cumulative: a card marked 1850s is in the
- * deck from the 1850s on.  Selecting only the opening band leaves the 1870
- * deck with 11 cards, so the opening deal exhausts it and later powers receive
- * no hand at all.
+ * 10.1 makes the bands cumulative: a card marked 1850s is in the deck from the
+ * 1850s on, and a scenario opening in 1870 starts with every earlier card.  Taking
+ * only the opening band leaves the 1870 deck with 11 cards, so the opening deal
+ * exhausts it and later powers receive no hand at all.
  */
 export const cardsThroughDecade = (decade: Decade): CardId[] => {
   const through = DECADE_ORDER.indexOf(decade);
@@ -77,12 +74,11 @@ export const shuffle = <T>(ctx: Ctx, values: T[]): T[] => {
 /**
  * Add the current decade's cards, then reshuffle the discard into the deck.
  *
- * `entering` should come from `beginTurnDecade(G, turn).entering`, which knows
- * about every zone a card can already be in (hand, home slot, CP chain,
- * industry slot, deck, discard, removed).  Callers that still pass only a
- * decade get the old deck/discard/removed-only fallback; production prep uses
- * the explicit list, so a saved card can never be duplicated when a later
- * decade enters (including the empty 1860s/1910s label bands).
+ * `entering` should come from `beginTurnDecade(G, turn).entering`, which knows every
+ * zone a card can already be in (hand, home slot, CP chain, industry slot, deck,
+ * discard, removed), so a saved card is never duplicated when a later decade
+ * enters (including the empty 1860s/1910s bands).  A bare `decade` gets the old
+ * deck/discard/removed-only fallback; production prep uses the explicit list.
  */
 export const prepareDeck = (
   G: ImperialElegyState,
@@ -101,10 +97,9 @@ export const prepareDeck = (
 };
 
 export const drawOne = (G: ImperialElegyState, ctx: Ctx): CardId | null => {
-  // IE-A061 Ironclads has a draw-time special: once Dreadnoughts has been
-  // played the card is removed from the game and another card is drawn.
-  // Resolve it here so every draw path (prep deal, event draws, end-of-battle
-  // draws, replacements) honours the printed clause.
+  // IE-A061 Ironclads has a draw-time special: once Dreadnoughts has been played
+  // the card is removed and another is drawn.  Resolved here so every draw path
+  // (prep deal, event draws, end-of-battle draws, replacements) honours it.
   for (let guard = 0; guard < 512; guard += 1) {
     if (G.deck.length === 0) {
       if (G.discard.length === 0) return null;
@@ -167,9 +162,9 @@ export const removeCard = (G: ImperialElegyState, card: CardId): void => {
     G.powers[p].hand = G.powers[p].hand.filter((c) => c !== card);
     G.powers[p].homeCards = G.powers[p].homeCards.filter((c) => c !== card);
     G.powers[p].cpChain = G.powers[p].cpChain.filter((c) => c !== card);
-    // A card that leaves the game cannot stay this turn's home-card
-    // selection: the seat would be unable to play it and, because a home card
-    // in hand forbids passing, unable to do anything else in its impulse.
+    // A card that leaves the game cannot stay this turn's home-card selection: the
+    // seat could not play it and, since a home card in hand forbids passing, could
+    // do nothing else in its impulse.
     if (G.powers[p].selectedHomeCard === card) G.powers[p].selectedHomeCard = null;
   }
   if (!G.removed.includes(card)) G.removed.push(card);
@@ -181,9 +176,8 @@ export const discardHandAtEndOfTurn = (G: ImperialElegyState, power: Power): voi
   const p = G.powers[power];
   const saved = new Set<CardId>();
   const keep = cardDrawModifier(G, power).banking.saveLimit;
-  // The player may keep up to `keep` non-home, non-mandatory cards (12.0).
-  // The boardgame.io client chooses them with `saveCard`; anything marked is
-  // in flags.savedCards.
+  // The player may keep up to `keep` non-home, non-mandatory cards (12.0); the
+  // client marks them with `saveCard`, so they arrive in flags.savedCards.
   const savedCards = String(p.flags.savedCards ?? "").split(",").filter(Boolean);
   for (const card of savedCards.slice(0, keep)) {
     if (p.hand.includes(card) && cardById(card).kind !== "home" && cardById(card).type !== "mandatory") saved.add(card);
@@ -228,8 +222,8 @@ export const sortByTurnOrder = (powers: Power[]): Power[] => [...powers].sort(po
 /**
  * Remaining cards in hand that can be played for CP right now.
  *
- * 12.0: every card is a CP card, so only the card's own printed clause can
- * exclude it (A105's hand-size gate) — never its printed type.
+ * 12.0: every card is a CP card, so only the card's own printed clause can exclude
+ * it (A105's hand-size gate) — never its printed type.
  */
 export const playableCards = (G: ImperialElegyState, power: Power): CardId[] =>
   G.powers[power].hand.filter((id) => canPlayForCp(G, power, id));

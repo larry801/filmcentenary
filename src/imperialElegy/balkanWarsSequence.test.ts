@@ -17,8 +17,7 @@ const OUTBREAK_KINDS = ["outbreakGoal", "nationalWillBoost", "nationalWillEcHost
 
 /**
  * Answer every outbreak choice with the deciding seat's first option until the
- * step closes.  The choices themselves are covered by `outbreakChoices.test.ts`;
- * these cases only care whether the outbreak finished and what survived it.
+ * step closes; the choices themselves live in `outbreakChoices.test.ts`.
  */
 const drainOutbreak = (G: ReturnType<typeof setupImperialElegy>, ctx: Ctx): void => {
   let guard = 0;
@@ -145,8 +144,7 @@ test("no Ottoman Balkan target preserves Ottoman allies and rolls no independenc
 
 test("army DRMs include Istanbul and independent minors outside Ottoman target spaces", () => {
   const G = fresh(0);
-  // Greece's existing army and an additional independent Greek army give +2;
-  // the two OT armies (Istanbul/Macedonia) give -2, so a 5 succeeds.
+  // Greece's army plus an independent Greek army give +2, the two OT armies give −2: a 5 succeeds.
   placeUnit(G, "Greece", "minorArmy", "greece", 2);
   playCard(G, scripted([5]).ctx, "IE-A100", "event");
   expect(G.pending?.kind).toBe("eventTargetSpace");
@@ -157,7 +155,7 @@ test("a legacy independence pending does not lose its award or charge WTT twice"
   const G = fresh(0);
   const {ctx} = scripted([6]);
   playCard(G, ctx, "IE-A100", "event");
-  // Old saves charged both increases before opening independence and had no
+  // Old saves charged both increases before opening independence and have no
   // explicit WTT/award continuation in the pending context.
   G.wtt = 2;
   G.pending!.context!.resume = [];

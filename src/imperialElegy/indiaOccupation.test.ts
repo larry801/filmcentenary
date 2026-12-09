@@ -1,13 +1,11 @@
 /**
- * 33.2.2 errata (March 2026): the Indian Stability marker.
+ * 33.2.2 errata (March 2026): the Indian Stability marker.  "It is also flipped
+ * to its unstable side if either India or Bengal are occupied by enemy forces
+ * during wartime, including the GW.  Additionally, if both spaces are occupied
+ * India immediately gains independence."
  *
- * "It is also flipped to its unstable side if either India or Bengal are
- * occupied by enemy forces during wartime, including the GW.  Additionally, if
- * both spaces are occupied India immediately gains independence."
- *
- * Every land move path funnels through `recordOccupation`, which now applies
- * `settleIndiaOccupation`; `finishBattle` calls it at its tail because the
- * victorious advance writes `occupiedBy` directly.
+ * `recordOccupation` applies `settleIndiaOccupation`; `finishBattle` calls it at
+ * its tail because the victorious advance writes `occupiedBy` directly.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, Power} from "./types";
@@ -213,8 +211,7 @@ describe("33.2.2 India/Bengal enemy occupation", () => {
     activateGw(G, 1);
     clearLand(G, "india");
     clearLand(G, "bengal");
-    // Two attackers: one advances into Bengal, one holds India, so the advance
-    // itself leaves both spaces occupied.
+    // Two attackers: one advances into Bengal, one holds India, so the advance leaves both occupied.
     placeUnit(G, "GE", "army", "india", 2);
     placeUnit(G, "GE", "army", "india", 2);
     placeUnit(G, "UK", "army", "bengal", 2);
@@ -222,8 +219,7 @@ describe("33.2.2 India/Bengal enemy occupation", () => {
 
     const battle = beginLandBattle(G, ctx, "GE", "india", "bengal");
     if (battle === null) throw new Error("the land battle did not start");
-    // The attacker wins and advances into Bengal; the direct `occupiedBy`
-    // write in `finishBattle` is what the tail settle has to catch.
+    // The attacker advances into Bengal; `finishBattle`'s direct `occupiedBy` write is what the tail settle must catch.
     G.pending = null;
     battle.winner = "attacker";
     battle.attackerLosses = 0;

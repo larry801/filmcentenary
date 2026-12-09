@@ -3,23 +3,13 @@ import {bi} from "./boardHelpers";
 import {chartById, displayAnchorPower, playerDisplayChart} from "./ChartLightbox";
 
 /**
- * The printed rule that a panel or a section is about.
- *
- * Two shapes share this file:
- *
- * - `RuleRef` (`<sup>`) is the static typographic badge a title prints next to
- *   its own text ("Amphibious assault ¹⁹·¹⁰").  It is not interactive.
- * - `RuleLink` is the interactive one: a circled "?" plus the rule number that
- *   opens the reference drawer at a resolved anchor.  It is a real button, so
- *   it stops the click it gets inside a foldable panel's title bar and cannot
- *   grow bigger than the bar around it.
- *
- * Both are stateless.
+ * The printed rule a panel or section is about: `RuleRef` (`<sup>`) is the static typographic
+ * badge; `RuleLink` is the interactive circled "?" plus number that opens the drawer at an
+ * anchor. Both are stateless.
  */
 
-/** A printed rule number.  It is a typographic superscript, not body text, so it
- * may sit below 12 px; the title carries the full reference for hover/AT.
- * `locale` only changes the word before the number ("Rule 19.10"). */
+/** A printed rule number — a typographic superscript that may sit below 12 px; the title
+ * carries the full reference, and `locale` changes the word before it ("Rule 19.10"). */
 export const RuleRef = ({n, title, locale = "en"}: {n: string; title?: string; locale?: "en" | "zh_CN"}) => (
   <sup className="ie-rule-ref" title={title ?? bi(locale, `Rule ${n}`, `规则 ${n}`)}>{n}</sup>
 );
@@ -49,11 +39,8 @@ export const ruleRefLabel = (anchor: string): string => {
 };
 
 /**
- * The printed name of an inline drawer section, in the UI language.
- *
- * A chart anchor borrows the chart catalogue's own bilingual title, so the
- * link and the chart it opens never disagree.  The two inline sections that can
- * be linked to (the CRT and the costs) are named here.
+ * The printed name of an inline drawer section. Chart anchors borrow the catalogue's bilingual
+ * title so link and chart agree; the linkable inline sections (CRT, costs) are named here.
  */
 const SECTION_LABEL: Record<string, {en: string; zh: string}> = {
   costs: {en: "Action costs", zh: "行动花费"},
@@ -86,10 +73,8 @@ export const ruleRefTestId = (anchor: string): string =>
   `ie-rule-ref-${anchor.replace(/[^a-zA-Z0-9-]+/g, "-").replace(/^-+|-+$/g, "")}`;
 
 /**
- * The interactive reference link: `? 12.3`, opening the drawer at `anchor`.
- *
- * It is a button rather than an anchor because it opens a panel, not a page;
- * the accessible name spells the whole action out, so the "?" is decoration.
+ * The interactive reference link: `? 12.3`, opening the drawer at `anchor`. A button (it opens
+ * a panel) whose accessible name spells the action out, so the "?" is decoration.
  */
 export const RuleLink = ({anchor, locale, label, onOpenReference, testId}: RuleRefProps) => {
   const rule = label ?? ruleRefDisplayLabel(anchor, locale);
@@ -106,8 +91,7 @@ export const RuleLink = ({anchor, locale, label, onOpenReference, testId}: RuleR
         ? bi(locale, `Open the rule reference: ${rule}`, `打开规则参考：${rule}`)
         : bi(locale, "The reference drawer is closed here.", "此处无法打开参考面板。")}
       onClick={(event) => {
-        // The link usually sits inside a foldable panel's title bar: the bar
-        // must not fold when the link opens the drawer.
+        // The link sits in a foldable title bar, which must not fold when it opens.
         event.stopPropagation();
         onOpenReference?.(anchor);
       }}

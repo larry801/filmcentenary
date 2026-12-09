@@ -1,10 +1,10 @@
 /**
- * Two small rule-surfacing fixes found by hotseat play:
+ * Two rule-surfacing fixes from hotseat play:
  *
- *  - 12.1's pacification is not a flat 1 CP (GE pays 2 CP until it unifies and
- *    AU always pays 2), so the Orders row must quote the price the move charges;
- *  - a decision that prints its own decline option must not also get the
- *    panel's generic one, or the seat sees the same 拒绝 twice.
+ * - 12.1's pacification is not a flat 1 CP (GE pays 2 until it unifies, AU
+ *   always 2), so the Orders row must quote the price the move charges;
+ * - a decision that prints its own decline option must not also get the panel's
+ *   generic one, or the seat sees 拒绝 twice.
  */
 jest.mock("./components/imperial-elegy.css", () => ({}));
 

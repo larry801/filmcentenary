@@ -1,15 +1,8 @@
 /**
- * The action-cost table against the engine itself.
- *
- * `spaceActions` promises a cost per row and an enable flag.  Two things must
- * stay true as the rules evolve:
- *
- * 1. **No drift:** a row's `cost` equals the CP the corresponding move
- *    actually spends.  The drift test below drives the real moves on a real
- *    setup and compares the wallet delta with `ACTION_COSTS`.
- * 2. **No lies:** a row the list disables is a row the engine refuses, and a
- *    row it enables is one the engine accepts (or the UI would either hide a
- *    legal action or offer an illegal one).
+ * The action-cost table against the engine itself: `spaceActions` promises a cost
+ * per row and an enable flag.  A row's `cost` must equal the CP its move spends
+ * (**no drift**: the drift test compares the wallet delta), and a disabled row
+ * must be one the engine refuses while an enabled row is one it accepts.
  */
 import {Ctx} from "boardgame.io";
 import {POWERS, Power, SpaceId, Unit} from "../types";
@@ -126,7 +119,6 @@ describe("spaceActions: no drift against the engine", () => {
     const rows = spaceActions(input({G, viewer: power, space: "berlin"}));
     const army = row(rows, "recruitArmy");
     expect(army?.cost).toBe(ACTION_COSTS.recruitArmy);
-    // Drive the engine's own move: the wallet must drop by exactly the cost.
     const before = G.cpRemaining;
     moves.recruit(G, ctx, "berlin", "army", 1, {ottoman: undefined, indian: undefined, cw: undefined});
     // A refused move spends nothing; that is the one legal "0" answer.
@@ -148,8 +140,7 @@ describe("spaceActions: no drift against the engine", () => {
       const before = G.cpRemaining;
       if (id === "influence") moves.placeInfluence(G, ctx, space);
       else moves.placeDiplomacy(G, ctx, space);
-      // The move may be refused for a rule this test does not model; when it
-      // runs, it must spend exactly the table's cost.
+      // If not refused for a rule this test omits, the move must spend the table's cost.
       if (G.cpRemaining !== before) {
         expect(before - G.cpRemaining).toBe(rowBefore?.cost);
         expect(rowBefore?.cost).toBe(ACTION_COSTS[id]);
@@ -167,7 +158,6 @@ describe("spaceActions: no drift against the engine", () => {
       moves.constructFleet(G, ctx, "london", "squadron", false);
       if (G.cpRemaining !== before) expect(before - G.cpRemaining).toBe(squadron.cost);
     } else {
-      // Still pinned to the printed table even when the row is disabled here.
       expect(squadron?.cost ?? ACTION_COSTS.buildSquadron).toBe(ACTION_COSTS.buildSquadron);
     }
   });
@@ -186,14 +176,8 @@ describe("spaceActions: no drift against the engine", () => {
 });
 
 describe("spaceActions: enabled means the engine says yes", () => {
-  /**
-   * The missing half of the contract.  The suite only ever asserted
-   * "disabled ⇒ the engine refuses"; nothing asserted the converse, which is
-   * how a player power's own home space came to offer a legal-looking "place
-   * diplomacy" row that the engine then refused (392 rows at campaign start).
-   * `foreignAffairs.test.ts` runs the full power × space scan; this keeps the
-   * cheap check next to the cost table.
-   */
+  /** The missing half: nothing asserted "enabled ⇒ the engine accepts", so a home
+   * space offered a "place diplomacy" row the engine refused (392 rows at start). */
   test("a player power's own home space offers no diplomacy marker", () => {
     for (const [power, space] of [["GE", "berlin"], ["UK", "london"], ["FR", "paris"]] as const) {
       const G = game(power);
@@ -309,13 +293,11 @@ describe("spaceActions: disabled means the engine says no", () => {
   test("a selected unit's own space offers the move row, not the destination", () => {
     const G = game("GE", 4);
     const unit = placeUnit(G, "GE", "army", "berlin", 2);
-    // 12.15/16.1: the row belongs to the space the stack is standing in.  It
-    // arms the map rings; the destination is the next click, never a guess.
+    // 12.15/16.1: the row belongs to the space the stack stands in; the destination is the next click.
     G.spaces.saxony.control = "GE";
     const atOrigin = row(spaceActions(input({G, viewer: "GE", space: "berlin", selectedUnit: unit.id})), "move");
     expect(atOrigin?.cost).toBe(ACTION_COSTS.move);
     expect(atOrigin?.label).toContain("Move selected");
-    // The destination space no longer offers a "move here" row.
     const atTarget = row(spaceActions(input({G, viewer: "GE", space: "saxony", selectedUnit: unit.id})), "move");
     expect(atTarget).toBeUndefined();
   });
@@ -334,8 +316,7 @@ describe("land battle: the row explains every refusal", () => {
 
   test("a neutral neighbour is named as undeclared on, not as absent", () => {
     const G = game("GE");
-    // The campaign puts minor armies around Berlin; clear them so the reason
-    // names the space this test means.
+    // Clear the minor armies around Berlin so the reason names the space this test means.
     for (const space of ["hanover", "pomerania", "prussia", "schleswig-holstein"]) {
       for (const id of [...G.spaces[space].units]) removeUnit(G, id);
     }
@@ -356,7 +337,6 @@ describe("land battle: the row explains every refusal", () => {
     expect(landBattleBlockerText(land, "zh_CN")).toContain("部队");
     expect(navalBattleBlockerText(sea, "en")).toContain("North Atlantic");
     expect(navalBattleBlockerText(sea, "zh_CN")).toContain("北大西洋");
-    // The two rows must not print the same sentence: an army is not a fleet.
     expect(navalBattleBlockerText(sea, "zh_CN")).toContain("舰队");
     expect(landBattleBlockerText(land, "zh_CN")).not.toContain("舰队");
     expect(navalBattleBlockerText(sea, "en")).toContain("fleet");
@@ -414,8 +394,7 @@ describe("naval battle: the row asks the same gate as the map", () => {
     const naval = spaceActions(input({
       G, viewer: "UK", space: "london", phase: "wartime", cp: 0,
       selectedUnit: fleet.id, ownNavalInSelected: [G.units[fleet.id]],
-      // Deliberately claims a target the real board does not offer: the row
-      // must read the live state, not the fixture's guess.
+      // Deliberately claims a target the board does not offer: the row must read live state, not the fixture.
       potentialNavalTargets: ["north-atlantic"],
     })).find((candidate) => candidate.id === "navalBattle");
     expect(naval?.enabled).toBe(false);
@@ -425,12 +404,10 @@ describe("naval battle: the row asks the same gate as the map", () => {
 
 describe("spaceActions: every row has its own render key", () => {
   /**
-   * The panel keys a row on `uid ?? id` and derives the row's `data-testid` from
-   * the same value, so a repeated `id` would give React duplicate keys and two
-   * elements one test id.  The Great War does exactly that: "Joint naval with
-   * <ally>" is one row per allied contingent, all of them the `gwNaval` action,
-   * next to the ordinary naval row.  `uid` exists for that case and must be
-   * unique across the whole list.
+   * The panel keys a row on `uid ?? id` and derives its `data-testid` from the
+   * same value, so a repeated id would give duplicate React keys and one test id
+   * twice.  The Great War makes one `gwNaval` row per allied contingent; `uid`
+   * keeps them unique.
    */
   const keys = (rows: SpaceAction[]): string[] => rows.map((candidate) => candidate.uid ?? candidate.id);
 
@@ -446,7 +423,6 @@ describe("spaceActions: every row has its own render key", () => {
       gwJointNavalUnitIds: () => [],
     }));
     const naval = rows.filter((candidate) => candidate.id === "gwNaval");
-    // The ordinary naval row plus one per joint contingent.
     expect(naval.length).toBe(3);
     expect(keys(rows)).toHaveLength(new Set(keys(rows)).size);
   });
@@ -461,13 +437,10 @@ describe("spaceActions: every row has its own render key", () => {
 });
 
 /**
- * 27.1–27.3: a refused Great War row must name the real blocker.
- *
- * Reported as "历史大战模式 法国1CP部署完预备军之后就不能行动了": France played
- * its 1-CP GW card and deployed reserves with the bonus action, which leaves the
- * ordinary budget action still owed, and every GW row printed "Only during your
- * Great War impulse" — the board told an active seat it was not its impulse, so
- * the only enabled control was gone and the game looked frozen.
+ * 27.1–27.3: a refused Great War row must name the real blocker.  Reported as
+ * "历史大战模式 法国1CP部署完预备军之后就不能行动了": France played its 1-CP
+ * card and deployed reserves, the ordinary budget action was still owed, and
+ * every row printed "Only during your Great War impulse" — the game looked frozen.
  */
 describe("Great War refusals name the impulse's real blocker", () => {
   const gwGame = (impulse: Record<string, unknown>): ImperialElegyState => {
@@ -538,13 +511,10 @@ describe("Great War refusals name the impulse's real blocker", () => {
 });
 
 /**
- * 27.5.2 / 15.2.3: a Great War row is enabled only when the live move would
- * accept it.
- *
- * Found while playing the solo Historical Great War: the Draft row was offered
- * on a key at its stacking limit and for a power with no army counter left,
- * and the Rail row for a reserve army deployed this very impulse.  Every click
- * was refused by the engine with no reason on screen.
+ * 27.5.2 / 15.2.3: a Great War row is enabled only when the live move would accept
+ * it.  Found in the solo Historical Great War: Draft was offered at a stacking
+ * limit and with no army counter left, and Rail for a reserve deployed that same
+ * impulse — every click was refused with no reason on screen.
  */
 describe("Great War rows ask the engine's own question", () => {
   const gwState = (power: Power, impulse: Record<string, unknown> = {}): ImperialElegyState => {

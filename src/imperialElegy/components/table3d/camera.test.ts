@@ -1,7 +1,7 @@
 /**
  * The table camera is arithmetic, so it is tested as arithmetic: no canvas, no
- * WebGL, no React.  The one contract the rest of the feature leans on is that
- * a pointer's pixel and the board point under it agree — `unprojectPoint` must
+ * WebGL, no React. The contract the rest of the feature leans on is that a
+ * pointer's pixel and the board point under it agree — `unprojectPoint` must
  * invert `projectPoint` exactly.
  */
 import {
@@ -60,9 +60,9 @@ test.each([
 });
 
 test("a pointer aimed above the horizon has no table point", () => {
-  // The reader cannot reach this camera any more — the elevation floor is
-  // higher — but the projection still has to refuse a ray that never meets the
-  // table, because a framing tween can pass through any intermediate camera.
+  // The reader cannot reach this camera any more (the elevation floor is
+  // higher), but the projection still has to refuse a ray that never meets the
+  // table: a framing tween can pass through any intermediate camera.
   const view = camera({pitch: 0.3, distance: 9});
   expect(unprojectPoint({x: 600, y: 10}, view, viewport)).toBeNull();
 });

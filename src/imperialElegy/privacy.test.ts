@@ -1,9 +1,7 @@
 /**
- * Privacy tests for `redactForView`.
- *
- * Every test that reproduces a leak first checks the authoritative state still
- * contains the secret, then checks the owner's view still sees it and every
- * other seat/spectator view does not.
+ * Privacy tests for `redactForView`: each leak-reproduction first checks the
+ * authoritative state still holds the secret, then that the owner's view sees it
+ * and every other seat/spectator view does not.
  */
 
 import {setupImperialElegy} from "./engine/setup";
@@ -67,7 +65,6 @@ test("redactForView is pure and returns a JSON-serializable state", () => {
   expect(view.powers.GE).not.toBe(G.powers.GE);
   expect(view.log).not.toBe(G.log);
 
-  // Round-tripping must not lose or change anything.
   expect(JSON.parse(JSON.stringify(view))).toEqual(view);
 });
 
@@ -79,7 +76,6 @@ test("each seat sees only its own hand, goals, GW card and private flags", () =>
     const own = POWERS[i];
     const view = asView(G, String(i));
 
-    // Own private zones are intact.
     expect(view.powers[own].hand).toEqual(G.powers[own].hand);
     expect(view.powers[own].goalDeck).toEqual(G.powers[own].goalDeck);
     expect(view.powers[own].goals).toEqual([`GOAL-${own}`]);
@@ -88,7 +84,6 @@ test("each seat sees only its own hand, goals, GW card and private flags", () =>
     expect(view.handCounts[own]).toBe(G.powers[own].hand.length);
     expect(view.goalCounts[own]).toBe(1);
 
-    // Every other seat is fully redacted, while counts stay public.
     for (let j = 0; j < POWERS.length; j += 1) {
       if (j === i) continue;
       const other = POWERS[j];
@@ -104,7 +99,6 @@ test("each seat sees only its own hand, goals, GW card and private flags", () =>
       expect(view.goalCounts[other]).toBe(1);
     }
 
-    // No other seat's private identifiers survive anywhere in the payload.
     const serialized = JSON.stringify(view);
     for (let j = 0; j < POWERS.length; j += 1) {
       if (j === i) continue;
@@ -167,7 +161,6 @@ test("deck, discard and removed order cannot be reconstructed from any view", ()
     expect(view.removedCount).toBe(G.removed.length);
   }
 
-  // Two states that differ only in the hidden ordering produce identical views.
   expect(asView(G, "0")).toEqual(asView(reordered, "0"));
   expect(asView(G, null)).toEqual(asView(reordered, null));
 });
@@ -175,9 +168,8 @@ test("deck, discard and removed order cannot be reconstructed from any view", ()
 test("10.1 delayed-card bands expose only their sizes, to every viewer", () => {
   const G = fresh();
   G.deck = ["IE-A061"];
-  // A band holds cards that enter on a later decade, so it is future draw
-  // material: its size is public, its ids are not — even for a seat that owns
-  // one of the cards in another zone.
+  // A band holds cards that enter on a later decade, so it is future draw material:
+  // its size is public, its ids are not (even for a seat owning one elsewhere).
   G.delayedCards = {"1880s": ["IE-A017", "IE-A018"], "1890s": ["IE-A019"]};
 
   for (const playerID of [...SEATS, null]) {
@@ -234,7 +226,6 @@ test("pending decision exposes options and context only to its owner", () => {
     expect(view.pending!.prompt).toBe(G.pending!.prompt);
   }
 
-  // Redaction must not mutate the authoritative state.
   expect(G.pending!.options.length).toBeGreaterThan(0);
 });
 
@@ -245,7 +236,6 @@ test("KNOWN LEAK FIXED: an open decision hides resolvingCard, impulseCard and pe
   expect(G.flags.pendingCard).toBe("IE-A017");
   expect(G.flags.pendingMandatory).toBe(true);
 
-  // The deciding seat keeps the real values.
   const ownerView = asView(G, "0");
   expect(ownerView.resolvingCard).toBe("IE-A017");
   expect(ownerView.impulseCard).toBe("IE-A017");
@@ -253,8 +243,7 @@ test("KNOWN LEAK FIXED: an open decision hides resolvingCard, impulseCard and pe
   expect(ownerView.flags.pendingMandatory).toBe(true);
 
   // Everybody else sees neither the fields nor the card id in the decision
-  // bookkeeping.  (The event play itself is faceup on the table, so the log's
-  // `cardPlayed` line is public; see the faceup-play test below.)
+  // bookkeeping (the faceup play's own `cardPlayed` line stays public, below).
   for (const playerID of NON_GE) {
     const view = asView(G, playerID);
     expect(view.resolvingCard).toBeNull();
@@ -265,7 +254,6 @@ test("KNOWN LEAK FIXED: an open decision hides resolvingCard, impulseCard and pe
     expect(JSON.stringify(view.flags)).not.toContain("IE-A017");
   }
 
-  // Authoritative state is untouched.
   expect(G.flags.pendingCard).toBe("IE-A017");
 });
 
@@ -300,7 +288,6 @@ test("KNOWN LEAK FIXED: pendingStack decisions are redacted for non-owners", () 
   expect(frView.pendingStack[0].context).toEqual(suspended.context);
   expect(frView.pendingStack[0].promptArgs).toEqual(suspended.promptArgs);
 
-  // A spectator owns neither.
   const spectatorView = asView(G, null);
   expect(spectatorView.pending!.options).toEqual([]);
   expect(spectatorView.pendingStack[0].options).toEqual([]);
@@ -308,7 +295,6 @@ test("KNOWN LEAK FIXED: pendingStack decisions are redacted for non-owners", () 
   expect(spectatorView.pendingStack[0].promptArgs).toEqual({});
   expect(JSON.stringify(spectatorView)).not.toContain("FR-SECRET");
 
-  // Metadata stays public and the source is not mutated.
   expect(spectatorView.pendingStack[0].kind).toBe("giveCard");
   expect(spectatorView.pendingStack[0].power).toBe("FR");
   expect(G.pendingStack[0]).toEqual(suspended);
@@ -330,8 +316,7 @@ test("a card removed without a faceup play stays hidden from non-owners", () => 
   // These entries carry no power attribution, so the fallback owner applies.
   expect(removals.every((entry) => entry.power === undefined)).toBe(true);
 
-  // GE's own view keeps it; every other seat's log masks it.  (A seat that
-  // happens to hold the same card in its own hand still sees its own hand.)
+  // GE's own view keeps it; every other seat's log masks it (own hands stay visible).
   expect(
     asView(G, "0").log.filter((entry) => entry.key === "cardRemoved").map((entry) => entry.args?.card),
   ).toContain("IE-A061");
@@ -357,8 +342,7 @@ test("a faceup event play names its card to every seat", () => {
   const played = G.log.find((entry) => entry.key === "cardPlayed")!;
   expect(played.args).toMatchObject({card: "IE-A017", mode: "event"});
 
-  // The event is announced on the table, so every seat and the spectator read
-  // its title instead of "a hidden card".
+  // The event is faceup on the table, so every seat and the spectator read its title.
   for (const playerID of [...SEATS, null]) {
     const view = asView(G, playerID);
     const entry = view.log.find((e) => e.id === played.id)!;
@@ -381,9 +365,8 @@ test("a card spent for CP is announced to every seat", () => {
   expect(played.args).toMatchObject({card: "IE-A021", mode: "cp"});
   expect(asView(G, "0").log.find((e) => e.id === played.id)!.args?.card).toBe("IE-A021");
 
-  // 12.0: the CP play is made openly, so the log names the card for opponents
-  // and spectators instead of reading "played a hidden card for CP".  Only the
-  // hidden zones (hand, deck, discard order) stay redacted.
+  // 12.0: the CP play is open, so the log names the card for opponents and
+  // spectators; only the hidden zones (hand, deck, discard order) stay redacted.
   for (const playerID of [...NON_GE, null]) {
     const view = asView(G, playerID);
     expect(view.log.find((e) => e.id === played.id)!.args?.card).toBe("IE-A021");
@@ -400,9 +383,8 @@ test("a mid-turn reshuffle re-masks private entries about an already played card
   G.powers.GE.hand.push("IE-A021");
   playCard(G, makeCtx("0"), "IE-A021", "cp");
 
-  // The CP play is public, but the card goes back into the deck at a reshuffle
-  // and can reach another hand.  A later private entry naming it (here FR's
-  // random discard) must not inherit that public identity.
+  // The CP play is public, but a reshuffle returns the card to the deck and it can
+  // reach another hand; a later private entry naming it must not inherit that.
   G.log.push({id: 9000, turn: G.turn, phase: G.phase, key: "deckReshuffled", args: {deck: 20}});
   G.log.push({id: 9001, turn: G.turn, phase: G.phase, power: "FR", key: "eventDiscard", args: {card: "IE-A021"}});
 
@@ -436,8 +418,7 @@ test("an incitingCard note follows the public play of that card but nothing else
     expect(entry.key).toBe("wttMax");
   }
 
-  // A random discard names a card through the same `card` key but was never
-  // revealed, so only `incitingCard` is exempt from the mask.
+  // A random discard's `card` was never revealed, so only `incitingCard` is exempt.
   const randomDiscard = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
   randomDiscard.log = [
     {id: 900, turn: randomDiscard.turn, phase: randomDiscard.phase, power: "FR", key: "eventDiscard", args: {card: "IE-A098"}},
@@ -481,8 +462,7 @@ test("12.13.1 an accepted Modernization gift is faceup; the offer itself names o
 
   for (const playerID of [...SEATS, null]) {
     const view = asView(G, playerID);
-    // The card sits faceup in the Ottoman industrialization slot with a chit on
-    // it, exactly like `industrializeCard`, so every seat may read its name.
+    // The card sits faceup in the Ottoman industrialization slot, so all may read it.
     expect(view.log.find((e) => e.id === accepted.id)!.args?.card).toBe("IE-A029");
     // "They tell the OT player the CP value" — the CP is public, the card the
     // UK was still holding is not.

@@ -1,16 +1,10 @@
 /**
- * Every printed scenario must actually be playable.
+ * Every printed scenario must actually be playable: `fullGame.test.ts` proves the
+ * campaign and `invariants.test.ts` the mode matrix, both from 1850, so this is the
+ * only place the rest of `IE_playbook.pdf` pp. 3-10 runs. Each setup must be legal,
+ * reach its printed last turn and end decisively; GW scenarios open at turn 0.
  *
- * `fullGame.test.ts` proves the campaign and `invariants.test.ts` the mode
- * matrix, but both start from the campaign's own 1850 setup.  This suite is the
- * only place the rest of `IE_playbook.pdf` pp. 3-10 runs: each scenario's setup
- * has to produce a legal position, the phase flow has to reach that scenario's
- * printed last turn, and the ending has to be a decisive result rather than a
- * stuck state.  The Great War scenarios open at GW turn 0, so they are proven
- * to enter the war's own sequence of play and to survive its first turn.
- *
- * It lives under `tools/` (outside `yarn test`) because one scenario is
- * hundreds of real impulses.  Run it with:
+ * Under `tools/`. Run it with:
  *
  *   npx jest --testPathPatterns "tools/ie-sim/scenarios" \
  *     --testPathIgnorePatterns "/node_modules/" --runInBand
@@ -63,8 +57,7 @@ describe.each(GW_SCENARIOS)("GW scenario autoplay — %s", (id) => {
       stop: (G) => G.gw?.active === true && G.gw.turn >= 1,
     });
     const gw = result.finalState.gw;
-    // The opening planning step really began the war: the GW turn-0 budgets
-    // were set, the GW cards dealt and the printed order is standing.
+    // The opening planning step began the war: budgets set, cards dealt, order standing.
     expect(result.events[0]?.phase).toBe("gwPlanning");
     expect(gw?.active).toBe(true);
     expect(gw?.outbreakDone).toBe(true);

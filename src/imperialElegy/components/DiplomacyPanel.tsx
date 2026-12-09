@@ -1,23 +1,8 @@
 /**
- * Rules 11.0 / 11.1 — the diplomacy phase's negotiation table.
- *
- * 11.0 makes the diplomacy phase a conversation: players may show each other
- * their action cards, and every deal is non-binding.  11.1 is the one binding
- * clause, and it is narrow: a **formal agreement between both players** to
- * exchange a **number** of randomly drawn action cards, settled at the **end of
- * the diplomacy phase**, announced "in full view of all players".
- *
- * This panel is that table, in four blocks:
- *
- *   Shown      what this seat has shown (and what was shown to it)
- *   Offer      build a deal: target, how many cards each way, non-binding promises
- *   Inbox      the offers addressed to this seat: accept / refuse / counter
- *   Settled    this turn's draws — public by rule
- *
- * Every count is a count.  A card is never named: 11.1 forbids it, and the
- * engine draws from `ctx.random` at settlement, so the panel cannot leak a
- * hand.  The engine owns legality (`engine/negotiation.ts#dealProblem`); the
- * panel only mirrors it into a disabled state and a reason line.
+ * 11.0 / 11.1 — the diplomacy phase's negotiation table (shown, offer, inbox, settled). 11.0
+ * talk is non-binding; 11.1 alone binds: a formal both-sides agreement to exchange randomly
+ * drawn action cards, settled at phase end in the open. It never names a card (the engine draws
+ * from `ctx.random`); legality is `engine/negotiation.ts#dealProblem`, mirrored into disabled state.
  */
 import React from "react";
 import {DealOffer, Power, POWERS} from "../types";
@@ -47,9 +32,8 @@ export interface DiplomacyPanelProps extends Pick<
   "handCounts" | "homeChoice"
 > {
   /**
-   * 6.0/9.1: open the home-card choice.  The negotiation segment comes first,
-   * so the choice is a dialog the seat opens when it is done talking rather
-   * than a pop-up that covers this table.
+   * 6.0/9.1: open the home-card choice — negotiation runs first, so the choice is a dialog the
+   * seat opens when done talking.
    */
   onOpenHomeChoice?: () => void;
 }
@@ -72,8 +56,7 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
   const name = powerName(locale, auFormedForState(G));
 
   if (viewer === null) return null;
-  // 9.1: negotiation is the phase's first segment and the home-card step is
-  // the second.  `negotiationDoneFor` treats a legacy save as already done.
+  // 9.1: negotiation runs first, home-card second; `negotiationDoneFor` treats a legacy save as done.
   const concluded = negotiationConcluded(G);
   const negotiating = negotiatingPowers(G);
   const selfDone = negotiationDoneFor(G, viewer);
@@ -81,13 +64,9 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
     (G.powers[power]?.hand ?? []).filter((id) => cardById(id).kind !== "home").length;
   const targets = POWERS.filter((power) => power !== viewer && G.powers[power]?.eliminated !== true);
   const target = targets.includes(dealTarget) ? dealTarget : targets[0];
-  // 11.1 deals are usually one-way in practice, so the form offers one
-  // direction at a time: a give/receive switch plus a count.  The engine still
-  // models `give` and `take`; the inactive half is simply zero.
+  // 11.1 deals are usually one-way, so one direction at a time; the engine still models give/take.
   const giveMax = eligible(viewer);
-  // An opponent's hand is hidden in a player view, so the public count is the
-  // only honest upper bound for "how many may I take".  During the negotiation
-  // segment no home card sits in a hand yet, so the count is the dealable one.
+  // An opponent's hand is hidden, so the public count bounds "how many may I take".
   const takeMax = target === undefined ? 0 : (handCounts?.[target] ?? eligible(target));
   const direction: "give" | "take" = clampCount(dealTake, takeMax) > 0 ? "take" : "give";
   const directionMax = direction === "give" ? giveMax : takeMax;
@@ -150,8 +129,7 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
   const send = (): void => {
     const promises = readPromises(dealPromises.split("\n").map((text) => ({text})), viewer);
     if (countering !== undefined) {
-      // 11.1 counter-offer: the form's counts are the countering side's own, so
-      // the directions flip and the previous offer leaves the table.
+      // 11.1 counter: the counts are the countering side's own, so directions flip.
       doAction(
         () => moves.counterDeal(countering.id, give, take, promises),
         {label: bi(locale, "Counter the deal", "提出还价"), reason: reasonText(problem)},
@@ -182,10 +160,9 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
         </p>
       </div>
 
-      {/* 9.1: negotiation is the first segment of the phase, and the home-card
-          step is the second.  A seat must not choose its card while anybody is
-          still at the table, so the panel shows the finish step first; the
-          home-card dialog opens only once every seat has pressed it. */}
+      {/* 9.1: negotiation runs first, the home-card step second. A seat must not
+          choose while anyone is still at the table, so the finish step shows
+          first and the dialog opens only once every seat has pressed it. */}
       {!concluded && (
         <div className="ie-deals-block" data-testid="ie-deals-negotiation-step">
           <div className="ie-section-title">{bi(locale, "Finish negotiating", "结束谈判")}</div>

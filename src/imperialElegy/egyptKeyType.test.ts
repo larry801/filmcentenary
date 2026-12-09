@@ -3,9 +3,8 @@
  *
  * "If the UK or France wins, all Egyptian spaces become colonial home spaces."
  * The home-space half is `homeOverride`; the key-counting half is the typed
- * `keyTypeOverride`, which must move Egypt from the territorial track to the
- * winner's colonial track (and back to nothing when the Ottomans win, because
- * the Ottomans never track colonial keys).
+ * `keyTypeOverride`, moving Egypt to the winner's colonial track (and to nothing
+ * when the Ottomans win — they never track colonial keys).
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -92,13 +91,11 @@ describe("Egypt key type — A71 live resolution", () => {
       expect(G.spaces[id].control).toBe("UK");
       expect(G.spaces[id].homeOverride).toBe("UK");
     }
-    // Only Egypt is a key; Sinai and the Great Sand Sea stay territories.
     expect(G.spaces.egypt.keyTypeOverride).toBe("colonial");
     expect(G.spaces.sinai.keyTypeOverride).toBeUndefined();
     expect(G.spaces["great-sand-sea"].keyTypeOverride).toBeUndefined();
     expect(effectiveKeyType(G, "egypt")).toBe("colonial");
 
-    // The live track recompute moved one key from territorial to colonial.
     expect(G.powers.UK.territorialKeys).toBe(5);
     expect(G.powers.UK.colonialKeys).toBe(8);
     expect(G.powers.OT.territorialKeys).toBe(8);
@@ -115,7 +112,6 @@ describe("Egypt key type — A71 live resolution", () => {
     G.powers.OT.hand = [];
 
     playUrabi(G, [1]);
-    // The UK has no bid card, so France is the first (and only) bidder.
     expect(G.pending?.power).toBe("FR");
     expect(resolvePending(G, makeCtx([1], seat("FR")), `card:${frCard}`)).toBeUndefined();
     expect(G.pending).toBeNull();
@@ -133,7 +129,6 @@ describe("Egypt key type — A71 live resolution", () => {
 
   test("an Ottoman win keeps the printed territorial key and does not set an override", () => {
     const G = fresh();
-    // All three bidders pass; the Ottoman diplomacy marker gives the +2.
     G.powers.UK.hand = [];
     G.powers.FR.hand = [];
     G.powers.OT.hand = [];
@@ -210,9 +205,7 @@ describe("Egypt key type — engine-wide readers", () => {
     ukEgypt(G);
     expect(effectiveKeyType(G, "egypt")).toBe("colonial");
 
-    // Egypt has ports and is a UK home key, but it is no longer territorial.
     expect(constructFleet(G, makeCtx([], seat("UK")), "egypt", "squadron")).toBe(INVALID_MOVE);
-    // The same seat can still build in a printed territorial home key.
     expect(constructFleet(G, makeCtx([], seat("UK")), "london", "squadron")).toBeUndefined();
   });
 
@@ -229,15 +222,13 @@ describe("Egypt key type — engine-wide readers", () => {
     G.activePower = "UK";
     G.cpRemaining = 0;
     ukEgypt(G);
-    // Leave Egypt as the only UK-controlled colonial key.
     for (const def of Object.values(SPACES)) {
       if (def.id !== "egypt" && effectiveKeyType(G, def.id) === "colonial") G.spaces[def.id].control = "OT";
     }
     G.powers.UK.hand = ["IE-A078"];
     const ctx = makeCtx([], seat("UK"));
     expect(playCard(G, ctx, "IE-A078", "event")).toBeUndefined();
-    // The printed text gives the choice to the player; Egypt is the only
-    // colonial key left under UK control.
+    // Egypt is the only UK-controlled colonial key left.
     expect(G.pending?.kind).toBe("eventTargetSpace");
     resolvePending(G, ctx, "egypt");
     const elite = Object.values(G.units).find((unit) => unit.kind === "eliteColonialEf");

@@ -1,25 +1,9 @@
 /**
- * One Rule 34 bot driver, shared by every shell that gives a bot its own client.
- *
- * Three boards need it and they must behave identically:
- *
- *   • the hotseat shell's board, when the seat in front of the reader is a bot
- *     (the person may only watch it);
- *   • the hotseat shell's five seats that are *not* in front: they render no
- *     interface at all, but their bot must keep playing;
- *   • the solo page's five headless bot seats.
- *
- * The timing and the failure policy live here, once: wait half a second so the
- * human can follow the log, and after three refused decisions on an unchanged
- * state take the phase's legal escape move instead of re-sending the same
- * illegal move forever (boardgame.io re-syncs the view even when a move is
- * rejected, so a naive retry flooded the console and froze the match).
- *
- * *Who* owes a move and *what* move they owe is `engine/botSeat.ts`, shared with
- * the server driver, so a dead seat's own wrap-up and the diplomacy escape can
- * no longer drift between the two.  That module is also the only source of the
- * escape move itself: this one used to keep its own phase→move table, which has
- * been removed rather than left to fall out of step.
+ * One Rule 34 bot driver, shared by the hotseat board (the bot in front and the
+ * five headless seats behind) and the solo page's five bot seats. Timing and
+ * failure policy live here once: wait 500 ms so the human can follow the log.
+ * *Who* owes a move and *what* move they owe is `engine/botSeat.ts` (shared with
+ * the server driver), including the escape move; this module keeps no table.
  */
 import React from "react";
 import {Ctx} from "boardgame.io";
@@ -38,9 +22,8 @@ export interface BotDriverOptions {
   /** Console prefix for the repeated-refusal path, e.g. "[IE bot]". */
   label?: string;
   /**
-   * Called once the match can no longer be advanced automatically: the escape
-   * move was refused too.  The solo page renders a visible hint from this
-   * instead of leaving the board silently frozen.
+   * Called once the match can no longer advance automatically: the escape move
+   * was refused too. The solo page shows a hint instead of a silent freeze.
    */
   onStuck?: (detail: {reason: string; move: string}) => void;
 }
@@ -58,10 +41,7 @@ export interface BotFailure {
   count: number;
   /** The escape move was already taken once for this decision and state. */
   escaped: boolean;
-  /**
-   * The escape move was refused too (or there was none / it was the same move):
-   * nothing more can be tried on this state until it changes.
-   */
+  /** The escape move was refused too (or none / the same move): nothing more until the state changes. */
   stuck: boolean;
 }
 
@@ -72,18 +52,10 @@ export type BotStep =
 
 /**
  * Decide what to do with one bot decision, given what was refused before.
- *
- * boardgame.io re-syncs the view even when a move is rejected, so a driver that
- * simply re-sends the same decision floods the console and freezes the match.
- * The policy is, in order:
- *
- *  1. the same decision on the same state up to 3 times, then
- *  2. take the phase's legal escape move (`botEscapeMoveFor`) once, and
- *  3. if that escape is refused too — or is the very move being refused, or
- *     there is none — report `stuck` so the page can say so instead of
- *     spinning silently at 500 ms intervals forever.
- *
- * Pure, so the escalation contract is testable without a React tree.
+ * boardgame.io re-syncs the view even on a rejected move, so a naive re-send
+ * floods the console and freezes the match. In order: the same decision on the
+ * same state up to 3 times, one legal escape (`botEscapeMoveFor`), then `stuck`.
+ * Pure, so the escalation is testable without a React tree.
  */
 export const botSubmissionStep = (
   decision: {move: string; args?: unknown[]},
@@ -129,11 +101,9 @@ export const botSubmissionStep = (
 
 /**
  * Submit this seat's bot decision whenever it is the bot's turn to act.
- *
- * `botOwedNow` decides when; `botResponseFor` decides what.  An eliminated seat
- * is *not* skipped: the engine accepts its own wrap-up (a dead seat still
- * holding the Great War slot passes through `gwPass`, 30.0), and skipping it
- * froze solo matches whose active GW seat was eliminated.
+ * `botOwedNow` decides when; `botResponseFor` decides what. An eliminated seat
+ * is *not* skipped: its own wrap-up is accepted (a dead seat holding the Great
+ * War slot passes through `gwPass`, 30.0), or solo matches froze.
  */
 export const useBotAutoSubmit = ({G, ctx, moves, viewer, enabled, label = "[IE bot]", onStuck}: BotDriverOptions) => {
   const phase = G.phase;
@@ -146,7 +116,7 @@ export const useBotAutoSubmit = ({G, ctx, moves, viewer, enabled, label = "[IE b
     const owed = botOwedNow(G, viewer);
     if (!owed.owed) return;
     // A seat already reported stuck on this exact state must not keep re-sending
-    // the refused escape every 500 ms; a state change clears it below.
+    // the refused escape every 500 ms; a state change clears it.
     const stuckStateKey = `${G.turn}|${phase}|${G.activePower}|${G.cpRemaining}|${G.log.length}|${pending?.id ?? "-"}`;
     if (failureRef.current?.stuck === true && failureRef.current.state === stuckStateKey) return;
 

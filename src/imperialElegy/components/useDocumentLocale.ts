@@ -1,27 +1,17 @@
 /**
- * The page's language and title follow the board's language.
+ * The page's language and title follow the board's (UI_CHECKLIST §10: `index.html`
+ * hardcodes `lang="en"` and the shell app's title). Only the visible board mounts
+ * `BoardLayout`, so hotseat clients do not fight over `document.title`.
  *
- * `index.html` hardcodes `<html lang="en">` and the document title is the shell
- * app's ("Film Centenary"), so a zh_CN board told a screen reader it was
- * English and every tab read as the wrong game.  UI_CHECKLIST §10 recorded the
- * root `lang` as a settled defect; this hook fixes it for as long as an
- * Imperial Elegy board is mounted.
- *
- * Only the visible board mounts `BoardLayout` (a hotseat's hidden seats render
- * nothing), so six mounted clients do not fight over `document.title`.
- *
- * `document` is touched through a guard and every access is wrapped: the module
- * is imported by Node tests and the server bundle, neither of which has a
- * document at module scope.  The previous values are captured once on mount and
- * restored when the board unmounts, so the other games keep their own `lang`
- * and title.
+ * `document` is guarded because Node tests and the server bundle import this module
+ * without one; the replaced values are captured on mount and restored on unmount.
  */
 
 import React from "react";
 
 export type DocumentLocale = "en" | "zh_CN";
 
-/** What the root `<html>` and the tab should say for a board language. */
+/** The `lang` and title for a board language. */
 export const documentLocaleFor = (locale: DocumentLocale, title: string): {lang: string; title: string} => ({
   lang: locale === "zh_CN" ? "zh-CN" : "en",
   title,
@@ -59,7 +49,7 @@ export const applyDocumentLocale = (
     }
     doc.title = next.title;
   } catch {
-    // A locked-down context can refuse a write; the board must still render.
+    // A locked-down context may refuse a write; the board must still render.
   }
   return previous;
 };
@@ -80,15 +70,11 @@ export const restoreDocumentLocale = (
   }
 };
 
-/**
- * Bind the document's language and title to the board's for as long as it is
- * mounted.  `title` is the localized game name (`t.title`).
- */
+/** Bind the document's language and title to the board's while mounted. */
 export const useDocumentLocale = (locale: DocumentLocale, title: string): void => {
-  // The previous values belong to whatever was rendered before this board: the
-  // shell app, or another game's page.  They are captured on the first render
-  // only; a language switch re-applies but must not record the board's own
-  // values as "previous", or leaving the board would leave its title behind.
+  // The previous values belong to the shell app or another game, so they are captured
+  // on the first render only: a language switch must not record the board's own values,
+  // or leaving the board would leave its title behind.
   const previous = React.useRef<{lang: string; title: string} | null | undefined>(undefined);
   React.useEffect(() => {
     const replaced = applyDocumentLocale(locale, title);

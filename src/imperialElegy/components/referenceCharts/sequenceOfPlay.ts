@@ -2,9 +2,9 @@
  * Chart 1 — Sequence of Play, the action list and the alliance-resolution step.
  *
  * The inline `referenceTables` section prints the sequence *of the live game*
- * from `phaseSteps`; this file is the printed player aid's own copy, including
- * the manuscript notes ("no hard passing", the stacking limits, the alliance
- * step's reroll) that the live stepper has no place for.
+ * from `phaseSteps`; this is the printed player aid's own copy, including the
+ * manuscript notes ("no hard passing", the stacking limits, the alliance step's
+ * reroll) the live stepper has no place for.
  */
 import {bullets, prose, same, sub, sublist, t, table, type ChartText} from "./types";
 

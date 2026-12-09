@@ -1,13 +1,11 @@
 /**
  * Rule 13.4.1 — Abandoning a Non-Player Power Ally.
  *
- * "Players are not required to fight with their minor power allies if the
- * latter is attacked.  A player ally can decline to enter a war after the
- * attacker announces their war aim thus abandoning the minor power."  The
- * abandoning player loses 1 stability and shifts away from the attacker, and
- * the declaration then proceeds without the player ally.  The decision is a
- * private `minorAbandon` pending owned by the player ally (the generic
- * pending panel renders it).
+ * "Players are not required to fight with their minor power allies if the latter
+ * is attacked.  A player ally can decline to enter a war after the attacker
+ * announces their war aim thus abandoning the minor power."  The abandoning
+ * player loses 1 stability and shifts away from the attacker; the declaration
+ * then proceeds without them, via a private `minorAbandon` pending they own.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -55,18 +53,13 @@ const declareOnAlliedBelgium = (G: ImperialElegyState): void => {
   expect(declareWar(G, makeCtx([], seat("GE")), {minor: "Belgium"}, "conquest", ["belgium"], 2)).toBeUndefined();
 };
 
-// ---------------------------------------------------------------------------
-// The live abandonment option
-// ---------------------------------------------------------------------------
-
 describe("13.4.1 abandoning a non-player power ally", () => {
   test("the player ally is asked whether to fight or abandon before the war exists", () => {
     const G = fresh();
     declareOnAlliedBelgium(G);
 
-    // The declaration is paid for and validated, but the war waits for the
-    // ally's answer: "a player ally can decline ... after the attacker
-    // announces their war aim".
+    // The declaration is paid for and validated, but the war waits for the ally's
+    // answer: "a player ally can decline ... after the attacker announces their war aim".
     expect(G.pending?.kind).toBe("minorAbandon");
     expect(G.pending?.power).toBe("FR");
     expect(G.pending?.options.map((entry) => entry.id).sort()).toEqual(["abandon", "join"]);
@@ -102,7 +95,6 @@ describe("13.4.1 abandoning a non-player power ally", () => {
 
     expect(resolvePending(G, makeCtx([], seat("FR")), "abandon")).toBeUndefined();
 
-    // The three printed consequences of 13.4.1.
     expect(G.powers.FR.stability).toBe(stability - 1);
     expect(G.powers.FR.alliance).toBe("teAligned");
     expect(lastLog(G, "minorAbandoned")?.args).toMatchObject({
@@ -111,8 +103,7 @@ describe("13.4.1 abandoning a non-player power ally", () => {
       from: "neutral",
       to: "teAligned",
     });
-    // "proceed without the player ally": the non-player defends alone (15.4.2)
-    // in a live war, and the declaration ledger still records it.
+    // "proceed without the player ally": the non-player defends alone (15.4.2).
     expect(G.war).not.toBeNull();
     expect(G.war?.defender).toBe("Belgium");
     expect(G.war?.minorTarget).toEqual({minor: "Belgium", ally: null});
@@ -120,7 +111,6 @@ describe("13.4.1 abandoning a non-player power ally", () => {
     expect(G.pending).toBeNull();
     expect(G.minorDeclarations).toHaveLength(1);
     expect(G.minorDeclarations?.[0]).toMatchObject({attacker: "GE", minor: "Belgium", aim: "conquest"});
-    // The conquest declaration penalty still applies.
     expect(G.wtt).toBe(1);
   });
 
@@ -142,10 +132,8 @@ describe("13.4.1 abandoning a non-player power ally", () => {
     declareOnAlliedBelgium(G);
     const before = JSON.stringify(G);
 
-    // Wrong seat (the attacker and an unrelated power) cannot answer.
     expect(resolvePending(G, makeCtx([], seat("GE")), "abandon")).toBe(INVALID_MOVE);
     expect(resolvePending(G, makeCtx([], seat("AU")), "abandon")).toBe(INVALID_MOVE);
-    // Only join/abandon exist.
     expect(resolvePending(G, makeCtx([], seat("FR")), "attack")).toBe(INVALID_MOVE);
     expect(JSON.stringify(G)).toBe(before);
   });
@@ -166,7 +154,6 @@ describe("13.4.1 abandoning a non-player power ally", () => {
     expect(other.pending?.power).toBe("FR");
     expect(other.pending?.options).toEqual([]);
     expect(other.pending?.context).toEqual({});
-    // The deciding seat keeps the options and context.
     const owner = redactForView(G, seat("FR"));
     expect(owner.pending?.options.map((entry) => entry.id).sort()).toEqual(["abandon", "join"]);
     expect(owner.pending?.context?.minor).toBe("Belgium");

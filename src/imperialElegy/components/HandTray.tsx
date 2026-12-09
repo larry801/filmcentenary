@@ -24,8 +24,8 @@ export interface HandTrayProps {
   confirmActions?: boolean;
   /**
    * The desktop card strip: one line per card, its two printed plays in place,
-   * everything else in the inspector.  Off for the static suites, which want
-   * the whole operation list on the row.
+   * everything else in the inspector. Off for the static suites, which want the
+   * whole operation list on the row.
    */
   compact?: boolean;
   G: ImperialElegyState;
@@ -62,9 +62,8 @@ export interface HandTrayProps {
   open: boolean;
   onToggleOpen: () => void;
   /**
-   * True below 768 px.  On a phone the row stays one line and its operations
-   * stay in the CardInspector; a desktop row draws them inline, because a
-   * mouse reader expects the buttons in place rather than behind a dialog.
+   * True below 768 px: the row stays one line and its operations stay in the
+   * CardInspector; a desktop row draws them inline.
    */
   isPhone?: boolean;
   /**
@@ -73,21 +72,18 @@ export interface HandTrayProps {
    */
   isBotViewer?: boolean;
   /**
-   * A decision is owed on screen (phone redesign): the sheet shows a compact
-   * peek line instead of the hand, so the map target it asks about stays
-   * visible.  The controls stay in the DOM; tapping the toggle still opens it.
+   * A decision is owed (phone redesign): the sheet shows a compact peek line
+   * instead of the hand so the map target it asks about stays visible.
    */
   decisionPeek?: boolean;
   /**
-   * The peek line's text.  The board names the deciding seat while another
+   * The peek line's text: the board names the deciding seat while another
    * player's decision is open; the default asks the reader to answer it.
    */
   decisionPeekLabel?: string;
   /**
-   * Draw every card's operations inline.  The board never sets this: a tap on
-   * a row opens the CardInspector, which is the one place the operations live.
-   * It exists for embeds and for the rules-level suites, which assert on a
-   * card's buttons without driving a click through a static render.
+   * Draw every card's operations inline. The board never sets this: a tap on a
+   * row opens the CardInspector. It exists for embeds and rules-level suites.
    */
   expandAll?: boolean;
   /** Mobile third drawer position: peek (closed), half (open), full (expanded). */
@@ -97,16 +93,11 @@ export interface HandTrayProps {
 }
 
 /**
- * The bottom hand tray.
- *
- * A card is one row: CP value, name, type and whether it can be played now.
- * On a desktop the row also draws every operation inline (play for CP, the
- * event, a response, industrialization, the CP chain and Save), so the common
- * play never needs a dialog; tapping the name still opens the CardInspector
- * with the full face and the aggregated "why not" reasons.  On a phone the row
- * stays one line and the operations stay in the inspector — a fingertip row
- * cannot carry six buttons.  `expandAll` (embeds, rules-level suites) draws the
- * operations inline everywhere for a static render.
+ * The bottom hand tray. A card is one row: CP value, name, type and whether it
+ * can be played now; a desktop row also draws every operation inline (play for
+ * CP, event, response, industrialization, CP chain, Save) while a phone row
+ * keeps them in the inspector one tap away. `expandAll` (embeds, rules-level
+ * suites) draws the operations inline everywhere.
  */
 export const HandTray = (props: HandTrayProps) => {
   const {
@@ -120,43 +111,30 @@ export const HandTray = (props: HandTrayProps) => {
   } = props;
   const [inspector, setInspector] = React.useState<{face: CardChoiceFace; key: string} | null>(null);
   const [chainCard, setChainCard] = React.useState<string>("");
-  /**
-   * 11.0: the card whose "show to others" target picker is open.  11.0 lets a
-   * seat show an action card to the table or privately to one power, so the
-   * row's one button asks whom before it sends the move.
-   */
+  /** 11.0: the card whose "show to others" target picker is open (table or one power). */
   const [showPickerFor, setShowPickerFor] = React.useState<string | null>(null);
-  // Reads the saved preference when the tray mounts; `Preferences` in the
-  // command menu writes it, and the tray picks the new value up on remount.
-  // The board passes the live preference so the Display menu can flip it; a
-  // caller that renders the tray alone still gets the stored value.
+  // Reads the saved preference on mount; the board passes the live one so the
+  // Display menu can flip it, and a lone tray still gets the stored value.
   const storedConfirm = React.useMemo(() => readConfirmActions(), []);
   const confirmActions = props.confirmActions ?? storedConfirm;
   /**
-   * 25.1 discards every action card (and every home card) at the outbreak, so
-   * from the Great War on there is no hand to count and no CP chain to spend:
-   * 12.14's chain lives in the action phase, which the war never returns to.
-   * The tray still carries the seat's Great War card and its goals.
+   * 25.1 discards every action and home card at the outbreak, so from the Great
+   * War on there is no hand to count and no 12.14 chain (the action phase never
+   * returns); the tray still carries the seat's Great War card and its goals.
    */
   const gwActive = G.gw?.active === true;
   /**
-   * 26.0/27.2: a seat's Great War card is played from its own slot
-   * (`me.gwCard`), never from the hand, so the hand's ordinary operations all
-   * belong to moves that look the card up in `hand` and refuse it.  The tray
-   * block and the card's inspector both draw the GW controls instead, and this
-   * predicate is the one test they share.
+   * 26.0/27.2: the Great War card is played from its own slot (`me.gwCard`),
+   * never the hand, so the hand's ordinary operations would refuse it; the tray
+   * block and the inspector share this test and draw the GW controls instead.
    */
   const isGwSlotCard = (id: string): boolean =>
     G.gw?.active === true &&
     (phase === "gwPlanning" || phase === "gwManeuver") &&
     me?.gwCard === id;
-  // An inspector is a read view of a face that is still somewhere on screen:
-  // a hand card lives in `hand` (playing it removes it), the Great War card
-  // lives in its own slot (`me.gwCard`, drawn only while its block is up and
-  // emptied when played), and a National Goal lives on the mat and never
-  // leaves.  Hand membership alone cannot be the test — the GW card is never
-  // in the hand, so a hand-only guard closed its dialog in the same commit
-  // that opened it.
+  // An inspector is a read view of a face still on screen: a hand card lives in
+  // `hand`, the Great War card in `me.gwCard`, a National Goal on the mat. Hand
+  // membership alone would close the GW dialog in the commit that opened it.
   React.useEffect(() => {
     if (inspector === null || !("card" in inspector.face)) return;
     if (!hand.includes(inspector.key) && !isGwSlotCard(inspector.key)) setInspector(null);
@@ -170,10 +148,9 @@ export const HandTray = (props: HandTrayProps) => {
 
   if (!viewer || !me) return null;
 
-  // 11.0: every show this seat made this phase, with whom it was shared.
+  // 11.0: every show this seat made this phase, one row per card listing every
+  // recipient — the same card may go to several seats, so keys must group them.
   const ownShows = (G.negotiation?.shown ?? []).filter((entry) => entry.from === viewer);
-  // One row per card, listing every recipient: the same card may be shown to
-  // several seats, and a duplicate key/test id would make "Hide" ambiguous.
   const shownGroups: {card: string; targets: (Power | null)[]}[] = [];
   for (const entry of ownShows) {
     let group = shownGroups.find((candidate) => candidate.card === entry.card);
@@ -224,8 +201,8 @@ export const HandTray = (props: HandTrayProps) => {
       .map(([key, text]) => [key, bi(locale, text.en, text.zh_CN)])),
     bi: (en, zh) => bi(locale, en, zh),
   });
-  // 12.14: the chain is spent by playing a card for CP, so the UI must name
-  // that card instead of silently starting a card-less impulse.
+  // 12.14: the chain is spent by playing a card for CP, so the UI must name the
+  // card instead of silently starting a card-less impulse.
   const chainCardChoices = hand.filter((id) => {
     const card = cardById(id);
     if (card.kind === "home" || card.type === "mandatory" || card.type === "mandatoryResponse") return false;
@@ -237,21 +214,19 @@ export const HandTray = (props: HandTrayProps) => {
     : undefined);
 
   /**
-   * Whether a card has any operation to offer at all — legal right now, or
-   * merely blocked.  A disabled button carrying its reason is how a player
-   * learns why a card is stuck, so it is still worth drawing; only a card with
-   * no such dimension (a combat card outside a battle) has nothing to say.
+   * Whether a card has any operation to offer — legal now or merely blocked. A
+   * disabled button carrying its reason is how a player learns why a card is
+   * stuck, so it is still drawn; only a card with no such dimension (a combat
+   * card outside a battle) has nothing to say.
    */
   const hasOperation = (id: string): boolean => {
     const a = availability(id);
     return (a.showCp && a.cpAllowed) || a.eventAllowed || a.showResponse;
   };
 
-  // A desktop row draws every operation in place, like the inspector does; a
-  // phone row keeps them behind the tap (a fingertip row cannot hold six
-  // buttons), and `expandAll` keeps the inline body for the static suites.  A
-  // bot seat's board is a read-only view, so it never offers a row operation —
-  // Save in particular is legal outside the seat's own impulse.
+  // A desktop row draws every operation in place; a phone row keeps them behind
+  // the tap, and a bot seat's read-only board never offers a row operation
+  // (Save is legal outside the seat's own impulse).
   const showRowActions = (!isPhone || expandAll) && !isBotViewer;
 
   const actionButtons = (id: string, where: "row" | "inline" | "inspector"): React.ReactNode => {
@@ -262,18 +237,16 @@ export const HandTray = (props: HandTrayProps) => {
     const mandatoryTitle = a.isMandatory ? bi(locale, "Mandatory card: play its event", "强制牌：需打出其事件") : undefined;
     const cpDisabled = !a.cpModeOk;
     // 12.0's one-card rule and the printed gates both land in `reasons`, so a
-    // disabled event button always has a title even when the card's own text is
-    // fine (`eventBlockReason` only covers those printed gates).
+    // disabled event button always has a title.
     const eventDisabledTitle = a.eventBlockReason ?? a.reasons[0];
-    // A mandatory event is never "an event" on the table: the printed card type
-    // is what the button must say, or the player reads "打出事件" for a card the
-    // rules call 强制事件.  A mandatory *response* keeps its own printed type.
+    // A mandatory event is never "an event" on the table: the button says its
+    // printed type, or the player reads 打出事件 for a 强制事件. A mandatory
+    // *response* keeps its own printed type.
     const mandatoryResponse = cardById(id).type === "mandatoryResponse";
-    // One accent per surface (MINIMAL_UI §6).  A card's play is filled only
-    // when the rules leave no choice: a mandatory card's event, or the CP play
-    // of the card an event forces (`forcedCardIds`, A047 / GW-10).  Two
-    // predicates, not one — A105 is a mandatory *response* that keeps a real
-    // CP mode, so `isMandatory` alone would fill both of its buttons.
+    // One accent per surface (MINIMAL_UI §6): a card's play is filled only when
+    // the rules leave no choice — a mandatory card's event, or the CP play of a
+    // card an event forces (`forcedCardIds`, A047 / GW-10). Two predicates, not
+    // one: A105 is a mandatory *response* with a real CP mode.
     const mandatoryEvent = a.isMandatory;
     const forcedCp = forcedCardIds.includes(id);
     const eventLabel = !a.isMandatory
@@ -289,11 +262,9 @@ export const HandTray = (props: HandTrayProps) => {
     return (
       <>
         {a.showCp && (all || a.cpAllowed) && (
-          // Playing a card for CP commits the impulse's CP: a second click
-          // confirms it, unless the player has turned confirmations off.
-          // A mandatory event has no CP-only mode (`showCp` is false): its CP
-          // play resolves the printed event, so the event button below is the
-          // one control, not a second identical choice.
+          // Playing a card for CP commits the impulse's CP, so a second click
+          // confirms it unless confirmations are off. A mandatory event has no
+          // CP-only mode, so the event button below is the one control.
           <ConfirmButton
             key="cp"
             className={forcedCp ? "ie-card-primary" : undefined}
@@ -346,8 +317,7 @@ export const HandTray = (props: HandTrayProps) => {
         )}
         {all && <button key="industry" data-testid={`ie-industrialize-${id}`} disabled={!a.industOk} title={!a.industOk ? a.firstReason : undefined} onClick={() => doAction(() => moves.industrialize(id), {label: t.industrialize, reason: a.firstReason})}>{t.industrialize}</button>}
         {/* 11.0: "Players are allowed to show other players their action cards."
-            The button asks whom: the whole table or one power.  A card already
-            faceup to the table has nothing left to show. */}
+            The button asks whom: the whole table or one power. */}
         {all && phase === "diplomacy" && !shownPublicly(id) && (
           <button
             key="show"
@@ -367,21 +337,16 @@ export const HandTray = (props: HandTrayProps) => {
   };
 
   /**
-   * 27.2/27.3: the seat's Great War card is played from its own slot — its
-   * bonus action (`playGwCardMove("cp")`) and its event — and both are gated
-   * by `gwCardProblem`, not by the action phase's `cardAvailability`.  The tray
-   * block and the card's inspector share this list so a tap on the card face
-   * can no longer show the hand's CP/event/industrialize controls, which the
-   * moves behind them (`playCard`, `industrialize`) refuse because the card is
-   * not in `hand`.
+   * 27.2/27.3: the Great War card's bonus action (`playGwCardMove("cp")`) and
+   * its event are gated by `gwCardProblem`, not by the action phase's
+   * `cardAvailability`; tray block and inspector share this list so a tap on the
+   * card face cannot show hand controls the moves behind them refuse.
    */
   const gwActionButtons = (id: string, where: "tray" | "inspector"): React.ReactNode => {
     const card = cardById(id);
     const mandatory = card.type === "mandatory" || card.type === "mandatoryResponse";
-    // 27.3's Exhaustion is the GW deck's mandatory event: like a hand's
-    // mandatory event, its CP play *is* its event (`playGwCardMove` resolves
-    // the text in both modes), so the tray offers one control, not two that do
-    // the same thing.
+    // 27.3's Exhaustion is the GW deck's mandatory event: its CP play *is* its
+    // event, so the tray offers one control, not two that do the same thing.
     const showBonus = card.type !== "mandatory";
     const eventLabel = mandatory
       ? bi(locale,
@@ -391,10 +356,9 @@ export const HandTray = (props: HandTrayProps) => {
     const cpProblem = gwCardProblem(G, viewer, "cp");
     const eventProblem = gwCardProblem(G, viewer, "event");
     const canCard = !eliminated && isActive && pending === null;
-    // 27.2: an open bonus button carried no tooltip at all, so the two printed
-    // restrictions (no repeat of the impulse's budget action, no land battle in
-    // an impulse using the card bonus) only surfaced once a move was refused.
-    // A refusal, when there is one, still leads the line.
+    // 27.2: the bonus tooltip names both printed restrictions (no repeat of the
+    // impulse's budget action, no land battle this impulse), with a refusal first
+    // when there is one.
     const bonusRule = bi(locale,
       "Bonus action: skip the event and take one extra action now, paid by this card; it cannot repeat this impulse's budget action, and no land battle may be fought this impulse.",
       "奖励行动：不结算事件，立刻用本牌额外执行一次行动；不能重复本轮预算行动，本轮不能发动陆战。");
@@ -435,12 +399,10 @@ export const HandTray = (props: HandTrayProps) => {
 
   const openInspector = (face: CardChoiceFace, key: string) => setInspector({face, key});
   /**
-   * 27.2/27.3: the seat's Great War card is not an action card, so the action
-   * phase's reasons ("only during your Action-phase impulse") are wrong for
-   * it — the card is played in planning or the maneuver.  The footer names the
-   * reason for each printed mode that is shut (the hand's inspector lists the
-   * same per-mode reasons), so a touch reader gets the "battle window" line
-   * that a mouse reader only sees in the button's tooltip.
+   * 27.2/27.3: the Great War card is not an action card, so the action phase's
+   * reasons are wrong for it. The footer names the reason for each printed mode
+   * that is shut, giving a touch reader the line a mouse reader sees in a
+   * tooltip.
    */
   const gwInspectorReasons = (id: string): string[] | null => {
     if (!isGwSlotCard(id)) return null;
@@ -450,9 +412,8 @@ export const HandTray = (props: HandTrayProps) => {
     return [...new Set(reasons)];
   };
   const inspectorCard = inspector?.face.card;
-  // While a decision is owed the sheet starts folded: it must not cover the
-  // map target the decision points at.  The toggle stays live, so a reader can
-  // still open the hand deliberately.
+  // While a decision is owed the sheet starts folded so it cannot cover the map
+  // target; the toggle stays live, so a reader can still open the hand.
   const shownOpen = open && !decisionPeek;
 
   return (
@@ -510,12 +471,9 @@ export const HandTray = (props: HandTrayProps) => {
       {shownOpen && (
         <div className="ie-tray-body" id="ie-tray-body">
           <div className="ie-tray-scroll">
-            {/* 27.1/27.2: a seat's Great War card is the one card that is not in
-                the hand.  It used to be drawn as a 126×118 thumbnail of a
-                300×380 face, which put the printed text on screen at 5 px and
-                read as a blur.  It is a ledger row now — CP, title and the
-                printed line — with its two plays at the end of that row; the
-                face itself is one tap away in the inspector. */}
+            {/* 27.1/27.2: the Great War card is the one card not in the hand,
+                drawn as a ledger row (CP, title, printed line) with its two
+                plays at the end; the face itself is one tap away. */}
             {G.gw?.active && me.gwCard && (phase === "gwPlanning" || phase === "gwManeuver") && (() => {
               const gwId = me.gwCard!;
               const gwCard = cardById(gwId);
@@ -577,12 +535,10 @@ export const HandTray = (props: HandTrayProps) => {
                 const card = cardById(id);
                 const a = availability(id);
                 const playable = a.cpModeOk || a.eventModeOk || a.responseOk;
-                // `expandAll` is the static-suite body: the face and the
-                // buttons inline.  A desktop row draws the same operations
-                // directly under the name; a phone row keeps them in the
-                // inspector the tap opens.  The face carries no translation
-                // either: the printed original is one button away, inside the
-                // inspector, so the hand never shows two languages at once.
+                // `expandAll` is the static-suite body: face and buttons
+                // inline; a desktop row draws the operations under the name and a
+                // phone row keeps them in the inspector. The face carries no
+                // translation, so the hand never shows two languages at once.
                 const rowOpen = expandAll;
                 return (
                   <article
@@ -606,8 +562,7 @@ export const HandTray = (props: HandTrayProps) => {
                       <span className="ie-card-cp" data-testid={`ie-card-cp-${id}`}>{card.cp}</span>
                       <span className="ie-card-name">{cardDisplayName(card, locale)}</span>
                       {/* Every card may be played for CP (12.0), so a playable
-                          row carries no badge at all.  Only a card that is stuck
-                          right now still says why, in the one line it has. */}
+                          row carries no badge; only a stuck card says why. */}
                       {!playable && a.firstReason !== undefined && (
                         <span className="ie-card-status" data-testid={`ie-card-status-${id}`} data-playable="false">
                           {a.firstReason}
@@ -615,10 +570,9 @@ export const HandTray = (props: HandTrayProps) => {
                       )}
                     </button>
                     {showRowActions && !rowOpen && (
-                      // The operations sit on the row itself, so a desktop play
-                      // is one click on a visible button rather than a tap, a
-                      // dialog and another click.  Blocked buttons carry their
-                      // reason as a title, exactly as they do in the inspector.
+                      // The operations sit on the row itself so a desktop play is
+                      // one click rather than a tap, a dialog and another click;
+                      // blocked buttons carry their reason as a title.
                       <div className="ie-card-actions ie-card-row-actions" data-testid={`ie-card-row-actions-${id}`}>
                         {actionButtons(id, compact ? "row" : "inline")}
                       </div>
@@ -677,9 +631,8 @@ export const HandTray = (props: HandTrayProps) => {
 
               {phase === "diplomacy" && shownGroups.length > 0 && (
                 <div className="ie-tray-shown" data-testid="ie-shown-cards">
-                  {/* 11.0: a card shown this phase stays faceup at the table
-                      until the phase closes; the owner may take it back.  One
-                      row per card lists every recipient it was shown to. */}
+                  {/* 11.0: a card shown this phase stays faceup until the phase
+                      closes; one row per card lists every recipient. */}
                   <div className="ie-section-title">
                     {bi(locale, "Shown this phase", "本阶段已展示")}
                   </div>
@@ -747,9 +700,8 @@ export const HandTray = (props: HandTrayProps) => {
         />
       )}
 
-      {/* 11.0: "show other players their action cards" — the table or exactly
-          one power.  A target already holding this show is disabled rather than
-          hidden, so the reader can see whom they have already told. */}
+      {/* 11.0: the table or exactly one power; a target already holding this
+          show is disabled, so the reader sees whom they have told. */}
       {showPickerFor !== null && hand.includes(showPickerFor) && (
         <Modal
           open

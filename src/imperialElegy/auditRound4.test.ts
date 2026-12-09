@@ -1,29 +1,22 @@
 /**
- * Fixes from the printed-rule audit round 4 (2026-11-27):
+ * Fixes from the printed-rule audit round 4:
  *
- * - Printed map retypes: the four Balkan spaces are keys (squares on the
- *   printed board), Erzurum/Van/Kayseri/Arabia/Cyprus are territories, the
- *   Ottoman Arab keys are Syria/Mecca/Baghdad/Mosul/Palestine, and Kuwait is
- *   an uncontrolled key.  Cross-validated against the printed scan's icon
- *   shapes, the campaign display markers, the 1870/1880 setups and the Ottoman
- *   manpower table.
- * - 3.2.1: the printed keys that carry no track type are classified by their
- *   owner — RU/AU/OT territorial, UK/FR/GE by the land path to their capital —
- *   and only for key/capital/subcapital spaces.
- * - 22.1.3: the Sardinia-Piedmont / Two Sicilies shortcut rolls for Italian
- *   Unification instead of unifying outright, once per turn, and the check
- *   runs when an action impulse ends.
- * - 15.2.4/15.2.5: enemy rebels stop a march or rail path passing through;
- *   entering such a space is allowed, and liberation-war rebels are not enemy
- *   rebels.
- * - H-FR-6 Aux Armes: the printed OR is a mode decision (war half vs the
- *   retrieval half), the war half grants 2 reserve army steps (1-step
- *   counters), and with nothing retrievable only the war half remains.
- * - A046 French Intervention: "an eligible uncontrolled space" includes
- *   Europe; the EF is placed or moved and the pacification roll follows.
- * - Scenarios: "Italy Status: Unified" applies the unified-Italy setup half,
- *   and the 1870/1880 control overrides carry the A71-style home/key-type
- *   halves for the Egyptian spaces.
+ * - Printed map retypes: the four Balkan spaces are keys, Erzurum/Van/Kayseri/
+ *   Arabia/Cyprus are territories, the Ottoman Arab keys are Syria/Mecca/Baghdad/
+ *   Mosul/Palestine, and Kuwait is an uncontrolled key.
+ * - 3.2.1: untyped keys are classified by owner — RU/AU/OT territorial, UK/FR/GE
+ *   by the land path to their capital — and only for key/capital/subcapital spaces.
+ * - 22.1.3: Sardinia-Piedmont / Two Sicilies roll for Italian Unification instead
+ *   of unifying outright, once per turn, when an action impulse ends.
+ * - 15.2.4/15.2.5: enemy rebels stop a march or rail path passing through; entering
+ *   such a space is allowed, and liberation-war rebels are not enemy rebels.
+ * - H-FR-6 Aux Armes: the printed OR is a mode decision; the war half grants 2
+ *   reserve army steps (1-step counters), and with nothing retrievable only the
+ *   war half remains.
+ * - A046 French Intervention: "an eligible uncontrolled space" includes Europe;
+ *   the EF is placed or moved and the pacification roll follows.
+ * - Scenarios: "Italy Status: Unified" applies the unified-Italy setup half, and the
+ *   1870/1880 overrides carry the A71-style home/key-type halves for Egyptian spaces.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, WarState} from "./types";
@@ -96,9 +89,7 @@ const beginAction = (G: ImperialElegyState, power: Power): void => {
 const lastLog = (G: ImperialElegyState, key: string) =>
   [...(G.log ?? [])].reverse().find((entry: {key?: string}) => entry.key === key);
 
-// ---------------------------------------------------------------------------
 // Printed map retypes
-// ---------------------------------------------------------------------------
 
 describe("printed map retypes", () => {
   test("the Balkan four are keys and the Anatolian/Arabian spaces are territories", () => {
@@ -132,8 +123,7 @@ describe("printed map retypes", () => {
     // UK holds Shanghai with no land path home: a colonial key.
     G.spaces.shanghai.control = "UK";
     expect(keyTypeForPower(G, "shanghai", "UK")).toBe("colonial");
-    // Belgium sits on GE's contiguous controlled land network once the Dutch
-    // and Hanoverian links are GE-controlled too: territorial.
+    // Belgium joins GE's contiguous land network once the Dutch and Hanoverian links are GE-held.
     G.spaces.belgium.control = "GE";
     G.spaces.netherlands.control = "GE";
     G.spaces.hanover.control = "GE";
@@ -144,9 +134,7 @@ describe("printed map retypes", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 22.1.3 Italian unification
-// ---------------------------------------------------------------------------
 
 describe("22.1.3 Italian unification", () => {
   /** Campaign setup holds Piedmont (SP) and Naples (Two Sicilies): add Tuscany and Rome to SP for 3. */
@@ -158,8 +146,7 @@ describe("22.1.3 Italian unification", () => {
   test("three Italian keys under Sardinia-Piedmont roll for unification", () => {
     const G = fresh();
     threeItalianKeys(G);
-    // AU holds Lombardy, so the no-player-control bonus does not apply, and
-    // the roll bonus counts SP's own three keys: roll = 4 + 3 = 7.
+    // AU holds Lombardy (no no-player-control bonus), and the roll bonus counts SP's three keys: 4 + 3 = 7.
     expect(checkItalianUnification(G, makeCtx([4]), "GE")).toBe(true);
     expect(G.persistent.italyUnified).toBe(true);
     expect(G.persistent.italyUnifiedAt).toBe(G.turn);
@@ -181,17 +168,14 @@ describe("22.1.3 Italian unification", () => {
     const G = fresh();
     threeItalianKeys(G);
     beginAction(G, "GE");
-    // Banked CP mark the impulse as used, so the hand-limited pass rules do
-    // not apply and the impulse hands straight over.
+    // Banked CP mark the impulse used, so the hand-limited pass rules do not apply.
     G.cpRemaining = 1;
     expect(pass(G, makeCtx([4], seat("GE")))).toBeUndefined();
     expect(G.persistent.italyUnified).toBe(true);
   });
 });
 
-// ---------------------------------------------------------------------------
 // 15.2.4 / 15.2.5 rebel stops
-// ---------------------------------------------------------------------------
 
 describe("rebel march and rail stops", () => {
   /** A GE army in Westphalia; Belgium sits between it and Picardy. */
@@ -251,9 +235,7 @@ describe("rebel march and rail stops", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // H-FR-6 Aux Armes
-// ---------------------------------------------------------------------------
 
 describe("H-FR-6 Aux Armes", () => {
   const begin = (discard: string[] = []): {G: ImperialElegyState; ctx: Ctx} => {
@@ -291,9 +273,7 @@ describe("H-FR-6 Aux Armes", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A046 French Intervention
-// ---------------------------------------------------------------------------
 
 describe("A046 French Intervention", () => {
   test("an uncontrolled European space is a legal target and the EF lands there", () => {
@@ -328,9 +308,7 @@ describe("A046 French Intervention", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Scenario setup halves
-// ---------------------------------------------------------------------------
 
 describe("scenario setup", () => {
   test("the 1870 setup prints a unified Italy and the IMP-held Egyptian spaces", () => {

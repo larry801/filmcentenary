@@ -1,11 +1,8 @@
 /**
- * Privacy split for per-power flags.
- *
- * Rule 8.0's player displays, the printed power-projection and plus-card
- * tracks, and resolved public events are public information; a player's hand,
- * National Goal draw, saved card, CP chain and open-decision bookkeeping are
- * not.  `redactForView` copies only the documented `PUBLIC_POWER_FLAGS` to
- * opponents and spectators and keeps every other flag private.
+ * Privacy split for per-power flags: 8.0 displays, the projection and plus-card
+ * tracks and resolved public events are public; hand, National Goal draw, saved
+ * card, CP chain and open-decision bookkeeping are not.  `redactForView` copies
+ * only `PUBLIC_POWER_FLAGS` to opponents and spectators.
  */
 
 import {ImperialElegyState, Power, POWERS} from "./types";
@@ -164,7 +161,6 @@ test("a secret saved-card identity in a private flag never reaches another seat"
     expect(serialized).not.toContain("SAVED-UK-SECRET");
     expect(serialized).not.toContain("NG-UK-SECRET");
     expect(view.powers.UK.flags.savedCards).toBeUndefined();
-    // The hidden hand is empty for everybody but its owner.
     expect(view.powers.UK.hand).toEqual([]);
   }
 });
@@ -189,7 +185,6 @@ test("the existing hand, goal and pending leak guarantees are unchanged", () => 
   expect(opponent.powers.GE.goals).toEqual([]);
   expect(opponent.pending?.options).toEqual([]);
   expect(opponent.pending?.context).toEqual({});
-  // The opponent's hand and private flags never expose the card identity.
   expect(opponent.powers.GE.flags.savedCards).toBeUndefined();
   expect(opponent.powers.GE.flags.pendingCard).toBeUndefined();
   expect(JSON.stringify(opponent.powers.GE)).not.toContain("IE-A017");

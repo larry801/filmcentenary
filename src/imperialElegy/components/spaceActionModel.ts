@@ -1,14 +1,8 @@
 /**
- * The selected space's action rows, computed once per render for the two pages
- * that need them.
- *
- * `spaceActions` runs every engine gate (`canRecruitIn`, `influencePlacementProblem`,
- * `gwActionAllowance`, …) for ~15 rows, so the Orders panel's Action page and its
- * Space page must not each compute their own copy: the same hook feeds both, and
- * the memo keys are the inputs that can flip a row.
- *
- * The rows themselves stay a pure description — the pages only group, sort and
- * render them, exactly as `SpacePanel` did before the split.
+ * The selected space's action rows, computed once per render for both pages:
+ * `spaceActions` runs ~15 engine gates (`canRecruitIn`,
+ * `influencePlacementProblem`, `gwActionAllowance`…), so Orders' Action and Space
+ * pages share one hook. The rows stay a pure description.
  */
 import React from "react";
 import type {ImperialElegyState, Power, SpaceId, Unit} from "../types";
@@ -67,10 +61,7 @@ export interface UseSpaceActionsInput {
   navalFrom: SpaceId | null;
 }
 
-/**
- * The global half of a space's action inputs: everything that does not depend
- * on *which* space the rows are for.
- */
+/** The global half of a space's action inputs: independent of *which* space. */
 interface SpaceGlobals {
   G: ImperialElegyState;
   viewer: Power | null;
@@ -97,15 +88,10 @@ interface SpaceGlobals {
 }
 
 /**
- * `spaceActions`' inputs for **any** space, derived from the global state.
- *
- * The Orders list is built for the *selected* space, and most of its inputs are
- * derived from that selection (`ownLandInSelected`, `canDeployHere`,
- * `canGwDraft`, `polishArmyDecision`, …).  A map popover can open on a space
- * that is not selected, so it must not reuse those; this builder re-derives
- * every space-scoped input from `space` and only carries the unit selection
- * when that unit actually stands in `space` — otherwise the destination-only
- * rows ("move from here", a battle at the origin) would describe another space.
+ * `spaceActions`' inputs for **any** space, derived from the global state: a map
+ * popover can open on a space that is not selected, so every space-scoped input
+ * is re-derived from `space`. The unit selection counts only when that unit
+ * stands in `space`, or origin rows would describe another space.
  */
 export const spaceActionInputFor = (globals: SpaceGlobals, space: SpaceId): UseSpaceActionsInput => {
   const {G, viewer, phase, me} = globals;
@@ -114,8 +100,7 @@ export const spaceActionInputFor = (globals: SpaceGlobals, space: SpaceId): UseS
   const ownUnits = (state?.units ?? [])
     .map((id) => G.units[id])
     .filter((u): u is Unit => u !== undefined && viewer !== null && commanded(u));
-  // The selection counts only where the unit is: the row set is "actions in
-  // this space", never "move a unit from somewhere else to here".
+  // The selection counts only where the unit is: "actions in this space".
   const selectedUnitId = globals.selectedUnit !== null && G.units[globals.selectedUnit]?.space === space
     ? globals.selectedUnit
     : null;
@@ -123,8 +108,7 @@ export const spaceActionInputFor = (globals: SpaceGlobals, space: SpaceId): UseS
   const polishOwner = viewer === null ? null : polishController(G);
   const gwAllowed = (kind: Parameters<typeof gwActionAllowance>[2]) =>
     viewer === null ? {ok: false, reason: "busy"} : gwActionAllowance(G, viewer, kind);
-  // Both deploy gates ask the same question of the same space: how many armies
-  // may still stack here.
+  // Both deploy gates ask the same space: how many armies may still stack here.
   const deployRoom = Math.max(0,
     landStackingLimit(space) - landUnitsIn(G, space).filter((u) => isArmyKind(u.kind)).length);
   return {
@@ -140,8 +124,7 @@ export const spaceActionInputFor = (globals: SpaceGlobals, space: SpaceId): UseS
     me,
     moves: globals.moves,
     doAction: globals.doAction,
-    // The rows keep these for the panels that build the input by hand; the
-    // battle rows read the gates below, not these lists.
+    // Kept for panels that build the input by hand; battle rows read the gates below.
     myOnMapArmies: viewer === null ? 0 : Object.values(G.units).filter((u) => u.owner === viewer && isArmyKind(u.kind) && u.space).length,
     myForts: viewer === null ? 0 : Object.values(G.spaces).filter((s) => s.fort?.power === viewer).length,
     myMinorAllies: viewer === null ? 0 : Object.values(G.spaces).filter((s) => s.ally === viewer).length,
@@ -189,12 +172,9 @@ export const spaceActionInputFor = (globals: SpaceGlobals, space: SpaceId): UseS
 };
 
 /**
- * Every row for `space`, ready to render.
- *
- * The single entry the map popover uses: builds the space-scoped inputs and
- * runs the same `spaceActions` the Orders drawer runs, with the row's own label
- * and reason handed to `doAction` so a refusal is explained in the words the
- * player is already reading.
+ * Every row for `space`: builds the space-scoped inputs, runs the same
+ * `spaceActions` as the Orders drawer, and hands each row's label/reason to
+ * `doAction`.
  */
 export const spaceActionRowsForSpace = (globals: SpaceGlobals, space: SpaceId): SpaceAction[] => {
   if (globals.viewer === null || globals.me === null) return [];
@@ -211,11 +191,8 @@ export const spaceActionRowsForSpace = (globals: SpaceGlobals, space: SpaceId): 
 };
 
 /**
- * The rows for the selection, in the player aid's order.
- *
- * Memoised on the inputs above (the setters and helpers are stable), because a
- * clock tick, a hover or a selection change inside the same space must not re-run
- * fifteen engine gates.
+ * The rows for the selection, memoised on the inputs that can flip one, so a clock
+ * tick or hover does not re-run fifteen gates.
  */
 export const useSpaceActions = (input: UseSpaceActionsInput): SpaceAction[] => {
   const {
@@ -262,8 +239,8 @@ export const useSpaceActions = (input: UseSpaceActionsInput): SpaceAction[] => {
     startNavalBattle,
     describeRow: (row) => ({label: row.label, reason: row.reason}),
     locale,
-  // `doAction`, `moves`, `spaceActions`' own helpers and the setters are stable
-  // (useCallback / module scope), so the state that can flip a row is listed.
+  // `doAction`, `moves`, `spaceActions`' helpers and setters are stable, so only
+  // the state that can flip a row is listed.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   })), [
     G, viewer, phase, selected, selectedUnit, cp, canAct, canActionCard, war,

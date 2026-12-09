@@ -1,9 +1,6 @@
 /**
- * The scenario ids printed in `IE_playbook.pdf` pp. 3-10.
- *
- * This module deliberately has no imports so `types.ts` can widen
- * `ImperialElegyState.scenario` without creating a module cycle through the
- * scenario data (which imports `Power`, `AllianceBox`, … from `types.ts`).
+ * The scenario ids printed in `IE_playbook.pdf` pp. 3-10. No imports on purpose: `types.ts`
+ * widens `ImperialElegyState.scenario` without a module cycle through the scenario data.
  */
 export const SCENARIO_IDS = [
   /** Playbook p. 3 — Scenario 1, seven-turn campaign 1850s-1910s. */
@@ -27,10 +24,9 @@ export const SCENARIO_IDS = [
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
 /**
- * Scenario 4 ("No GW", playbook p. 7) is a *modifier* on whichever scenario is
- * played, not a third setup: "Set up whichever scenario you wish to play and
- * modify the victory conditions as follows."  It therefore lives in
- * `setupData.noGw` next to the scenario id instead of in `SCENARIO_IDS`.
+ * Scenario 4 ("No GW", playbook p. 7) is a *modifier* on whichever scenario is played ("modify
+ * the victory conditions as follows"), not a setup, so it lives in `setupData.noGw` beside
+ * the scenario id rather than in `SCENARIO_IDS`.
  */
 export const NO_GW_SETUP_KEY = "noGw" as const;
 

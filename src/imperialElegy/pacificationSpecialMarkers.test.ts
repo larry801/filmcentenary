@@ -1,12 +1,10 @@
 /**
  * 12.11.2 — pacification markers in controlled spaces and the two special
- * counters (Graveyard of Empires 12+, Boers 11+).
- *
- * The live gate only accepted an influence marker, so an event marker placed in
- * a player-controlled space (A13/A14 Colonial Conflict, A86 Boer Wars) could
- * never be removed: the controller has control, not influence.  A86 also added
- * +2 to the normal 10+ marker, making the Boers easier than the printed 11+,
- * and neither special counter's raised target was read.
+ * counters (Graveyard of Empires 12+, Boers 11+). The live gate only accepted an
+ * influence marker, so an event marker in a player-controlled space (A13/A14
+ * Colonial Conflict, A86 Boer Wars) could never be removed. A86 also added +2 to
+ * the normal 10+ marker, making the Boers easier than the printed 11+, and
+ * neither special counter's raised target was read.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";

@@ -1,12 +1,9 @@
 /**
- * A79 Loose Grip (round 4, agent 5).
- *
- * "Take control of the two spaces in Libya (Tripoli and Benghazi) if they are
- * Ottoman controlled. Take control of Tunisia if it is Ottoman controlled.
- * Remove from the game if Tunisia and Libya are no longer Ottoman controlled."
- *
- * The event applies every still-Ottoman named space deterministically (it is
- * not a choice) and removes itself once nothing is left to take.
+ * A79 Loose Grip: "Take control of the two spaces in Libya (Tripoli and Benghazi)
+ * if they are Ottoman controlled. Take control of Tunisia if it is Ottoman
+ * controlled. Remove from the game if Tunisia and Libya are no longer Ottoman
+ * controlled." The event applies every still-Ottoman named space
+ * deterministically (it is not a choice) and removes itself once nothing is left.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";

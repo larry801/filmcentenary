@@ -1,18 +1,8 @@
 /**
- * Fixes from the printed-rule audit of §§9–12 and §§13–17 (2026-11-23).
- *
- * Four printed clauses were unwired or over-permissive:
- *
- *  - 15.2 / 27.5: "players cannot perform recruitment or refit actions in
- *    wartime" — `recruit` did not read the shared phase gate every other 12.1
- *    action uses.
- *  - 12.16: battles against rebels "can be conducted from adjacent spaces or
- *    from the same space" — a same-space battle was refused unless a 28.1.2
- *    trench marker was present.
- *  - 12.17.1: "Players can never declare war on the US or the CSA" — the US is
- *    in the minor-home map because it owns The South and could be attacked.
- *  - 12.3 (errata): "Land units using naval movement during peacetime must end
- *    the impulse in a port they control" — any non-hostile port was accepted.
+ * Fixes from the printed-rule audit of §§9–12 / §§13–17: four clauses were
+ * unwired or over-permissive — 15.2/27.5 (wartime recruitment), 12.16
+ * (same-space rebel battles), 12.17.1 (the US/CSA are never war targets) and
+ * the 12.3 errata (peacetime transports end in a port they control).
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";

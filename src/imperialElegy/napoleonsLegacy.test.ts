@@ -1,10 +1,8 @@
 /**
- * 33.3 FR Napoleon's Legacy — reveal coverage.
- *
- * The printed goal may be revealed when France launches a war of conquest; while
- * revealed, the conquest declaration's stability loss is reduced by 2 (the WTT
- * still rises by 1).  The reveal is offered as a live pending choice inside the
- * real `declareWar` move.
+ * 33.3 FR Napoleon's Legacy — reveal coverage.  The printed goal may be revealed
+ * when France launches a war of conquest; while revealed, the declaration's
+ * stability loss is reduced by 2 (WTT still +1).  The reveal is a live pending
+ * choice inside the real `declareWar` move.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -150,8 +148,8 @@ describe("33.3 Napoleon's Legacy reveal", () => {
     startAction(G, "FR");
     G.powers.FR.goals = ["NG-24"];
     declareConquest(G);
-    // The board cannot normally change while the decision blocks everything,
-    // but a hand-built/tainted state must not create an illegal war.
+    // The board cannot change while the decision blocks everything, but a
+    // hand-built or tainted state must not create an illegal war.
     G.spaces.bohemia.control = "FR";
     const ctx = makeCtx(seat("FR"));
     expect(resolvePending(G, ctx, "reveal")).toBe(INVALID_MOVE);

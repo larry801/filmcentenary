@@ -1,13 +1,10 @@
 /**
- * 33.2 Rapid Deployment.
+ * 33.2 Rapid Deployment: "When the UK enters a war (including the GW) they may
+ * immediately conduct one free naval movement action. Land units using this
+ * movement must end their movement in a friendly port."
  *
- * "When the UK enters a war (including the GW) they may immediately conduct one
- * free naval movement action. Land units using this movement must end their
- * movement in a friendly port."
- *
- * Covers the grant on entry (declaration, ally join, GW outbreak), the free
- * naval move that spends no CP/GW budget, the decline path, the once-per-war
- * limit and the printed destination restrictions.
+ * Covers the grant on entry, the free move (no CP/GW budget), the decline path,
+ * the once-per-war limit and the destination restrictions.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -122,7 +119,6 @@ describe("the free naval movement action", () => {
     expect(G.cpRemaining).toBe(0);
     expect(G.powers.UK.rapidDeployment).toMatchObject({scope: "limited", spent: true});
     expect(G.log.some((entry) => entry.key === "rapidDeployment")).toBe(true);
-    // Once per war: a second attempt is refused.
     expect(rapidDeploy(G, makeCtx([], seat("UK")), [squadron.id], "north-atlantic")).toBe(INVALID_MOVE);
     expect(canUseRapidDeployment(G, "UK")).toBe(false);
   });
@@ -150,14 +146,11 @@ describe("the free naval movement action", () => {
 
     // Land units are not carried by this path (no generic transport move).
     expect(rapidDeploy(G, makeCtx([], seat("UK")), [ukArmy(G).id], "north-atlantic")).toBe(INVALID_MOVE);
-    // An enemy port is not a legal free-naval destination.
     expect(rapidDeploy(G, makeCtx([], seat("UK")), [squadron.id], "paris")).toBe(INVALID_MOVE);
-    // Only the UK may use it.
     expect(rapidDeploy(G, makeCtx([], seat("FR")), [squadron.id], "north-atlantic")).toBe(INVALID_MOVE);
     // Wrong phase.
     G.phase = "action";
     expect(rapidDeploy(G, makeCtx([], seat("UK")), [squadron.id], "north-atlantic")).toBe(INVALID_MOVE);
-    // Nothing was spent by any rejected attempt.
     expect(G.powers.UK.rapidDeployment).toMatchObject({spent: false});
     expect(G.units[squadron.id].space).toBe("london");
   });

@@ -2,13 +2,9 @@
  * The turn panel's body choice, shared by the desktop turn panel and the phone's
  * one bottom sheet.
  *
- * Two bugs are pinned here.  The first: `useBoardModel` brought the War tab to
- * the front when a war started (`setRailTab("war")`), but the desktop turn
- * panel was never given that value — it fell back to its own internal state and
- * stayed on Orders, so a declaration looked like it had done nothing.  The
- * second: the War body only existed while a war ran, which is why declarations
- * were pushed back into the Orders panel and onto the map.  The body now always
- * exists, because that is where a war is declared.
+ * Two bugs: `useBoardModel` set `railTab("war")` on a war's rising edge but the
+ * desktop panel never received it, and the War body existed only while a war
+ * ran.  That body now always exists, because it is where a war is declared.
  */
 import {
   mobileTabForTurnTab,
@@ -49,15 +45,13 @@ test("the two shells round-trip a war and a log selection", () => {
 });
 
 /**
- * The regression itself: the model wrote `railTab` but the desktop panel was
- * never handed it.  Static markup cannot run an effect, so this pins the two
+ * The regression itself: static markup cannot run an effect, so this pins the
  * wiring lines that make the hand-off real, plus the declaration edge that
- * used to open a separate chooser dialog instead.
+ * used to open a separate chooser dialog.
  */
 test("the shell feeds the model's railTab to the desktop turn panel", () => {
   const shell = readFileSync(join(__dirname, "BoardLayout.tsx"), "utf8");
   expect(shell).toContain("activeTab={isPhone ? phoneTurnTab : resolveTurnTab(railTab)}");
-  // The reader's own tab choice goes back to the same model value.
   expect(shell).toContain("else setRailTab(next);");
   // The War body carries the declaration form, not only a running war's report.
   expect(shell).toContain("<WarDeclarationPanel");
@@ -66,6 +60,5 @@ test("the shell feeds the model's railTab to the desktop turn panel", () => {
   // Both shells move on the war's rising edge; the phone sheet also opens.
   expect(model).toContain('setRailTab("war");');
   expect(model).toContain('setMobileTab("war");');
-  // A live home-card entitlement brings the same body to the front.
   expect(model).toContain("if (declarationWaiting && !declarationWasWaiting.current) {");
 });

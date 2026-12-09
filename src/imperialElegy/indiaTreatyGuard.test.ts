@@ -1,16 +1,9 @@
 /**
- * 33.2.2 India independence — treaty/event control guard.
- *
- * "India cannot be controlled by any player for the rest of the game."  The
- * move-layer markers (`placeInfluence`/`pacify`/`minorAlliance`) and the key
- * counters already ignore India; this suite covers the remaining treaty and
- * event paths that could write a control/influence/ally marker:
- *
- *  - treaty cession/realignment/liberation space lists never offer India;
- *  - a stale/forged `treatyChoice` naming India is rejected;
- *  - card/event `controlSpace`, `placeInfluence` and `minorAlliance` effects
- *    skip the write and log `indiaMarkerRejected`;
- *  - Bengal is a separate space and stays writable.
+ * 33.2.2 India independence — treaty/event control guard: "India cannot be
+ * controlled by any player for the rest of the game." Treaty space lists never
+ * offer India, a forged `treatyChoice` is rejected, and card/event
+ * `controlSpace`/`placeInfluence`/`minorAlliance` writes are skipped and logged
+ * `indiaMarkerRejected`; Bengal stays writable.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState} from "./types";
@@ -40,9 +33,9 @@ const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
 const fresh = (): ImperialElegyState => setupImperialElegy(makeCtx());
 
 /**
- * An independent India plus a legacy/forged UK control marker and a GE
- * occupation of the war objective.  Without the guard the treaty validator
- * would see the (illegal) control marker and consider a cession legal.
+ * Independent India plus a legacy UK control marker and GE's occupation of the
+ * objective: without the guard the validator would see the marker and treat the
+ * cession as legal.
  */
 const independentIndiaWar = (): {G: ImperialElegyState; war: WarState} => {
   const G = fresh();
@@ -67,8 +60,7 @@ describe("33.2.2 independent India is never a treaty target", () => {
     expect(entries.some((entry) => entry.option === "territorialCession")).toBe(false);
     for (const entry of entries) expect(entry.spaces).not.toContain("india");
     expect(treatySpaceOptions(G, "territorialCession")).toEqual([]);
-    // India is a printed colonial key, so the colonial-cession candidate list
-    // would otherwise include it.
+    // India is a printed colonial key, so colonial cession would otherwise offer it.
     expect(treatySpaceOptions(G, "colonialCession").map((option) => option.id)).not.toContain("india");
   });
 

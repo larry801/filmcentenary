@@ -1,7 +1,7 @@
 /**
- * Rule 19.0/19.1/19.2 in the Great War — a GW naval maneuver may end in an
- * enemy-occupied box or port as a *contact*, opening interception then
- * avoidance instead of silently parking in the enemy's space.
+ * Rule 19.0/19.1/19.2 in the Great War: a GW naval maneuver may end in an
+ * enemy-occupied box or port as a *contact*, opening interception then avoidance
+ * instead of silently parking in the enemy's space.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -104,8 +104,7 @@ describe("GW naval contact (19.0)", () => {
     expect(G.powers.GE.gwBudget).toBe(5);
 
     expect(resolvePending(G, makeCtx([], "2"), "fight")).toBeUndefined();
-    // No combat cards are available, so the battle auto-resolves; the log still
-    // records the naval battle starting and ending.
+    // No combat cards are available, so the battle auto-resolves.
     expect(G.pending?.kind).not.toBe("navalAvoid");
     expect(G.log.some((entry) => entry.key === "battleEnded" && entry.args?.to === "baltic-sea")).toBe(true);
     expect(G.powers.GE.gwBudget).toBe(5);

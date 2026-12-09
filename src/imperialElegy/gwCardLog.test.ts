@@ -1,9 +1,7 @@
 /**
- * 27.1/27.2: a Great War card is played from its own slot, and the play is
- * announced at the table like any other card (12.0/12.1, and RULES_COVERAGE's
- * "response, combat and Great War cards are played openly").  Reported as
- * "大战卡牌打出记录里面没有显示": the log showed the action a card-funded bonus
- * paid for but never the card, so the seat's GW slot emptied silently.
+ * 27.1/27.2: a Great War card is played from its own slot, announced at the
+ * table like any other card (12.0/12.1).  Reported as "大战卡牌打出记录里面没有
+ * 显示": the log showed the card-funded bonus action but never the card.
  */
 import {Ctx} from "boardgame.io";
 import {ImperialElegyState, Power, POWERS} from "./types";
@@ -66,8 +64,7 @@ test("a card played for its bonus action is announced, with its turn and actor",
 test("a card played as its event is announced as an event", () => {
   const G = game();
   const army = placeUnit(G, "GE", "army", "berlin", 1);
-  // 27.1: an event needs the impulse's budget action first, so take it, then
-  // play the card (the printed order).
+  // 27.1: an event needs the impulse's budget action first (the printed order).
   expect(gwRefit(G, ctx("GE"), army.id)).toBeUndefined();
   G.powers.GE.gwCard = "IE-GW-01";
   expect(playGwCardMove(G, ctx("GE"), "event")).toBeUndefined();

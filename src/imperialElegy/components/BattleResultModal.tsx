@@ -1,12 +1,7 @@
 /**
- * The after-battle report, raised for every seat.
- *
- * A battle used to end with only a log line and the loss panel disappearing at
- * once, so the table could miss who won, by how much, and what both sides paid.
- * The engine now keeps `G.battleReport`; this dialog reads it from shared state,
- * so an online opponent and a hotseat's other seats see the same result even
- * though only one seat answered the loss decisions.  It is a report, not a
- * blocker: the reader closes it with the ✕, the footer button or Escape.
+ * The after-battle report, raised for every seat from shared `G.battleReport`,
+ * so online and hotseat seats see who won and what both sides paid even though
+ * only one seat answered the loss decisions. It is a report, not a blocker.
  */
 import React from "react";
 import type {BattleLossRecord, BattleReport} from "../types";

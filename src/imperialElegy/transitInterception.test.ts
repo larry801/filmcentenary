@@ -1,15 +1,10 @@
 /**
- * Rule 19.1 — "During naval movement, when the active player's units move into
- * a naval box that is connected to a port containing enemy naval units, those
- * enemy naval units may attempt to intercept them.  Interception rolls
- * interrupt naval movement actions ...  The active player will be able to
- * finish their naval movement after the interception attempt and subsequent
- * battle."
- *
- * A multi-box 12.3 move therefore pauses at the first intermediate box whose
- * adjacent enemy port can intercept, not only at the final contact.  When the
- * window ends without a battle the move resumes; a won interception battle
- * hands the mover the normal 19.1 continuation.
+ * Rule 19.1 — a naval move into a box connected to a port with enemy naval units
+ * lets those units intercept; the movement is interrupted and the active player
+ * finishes it after the attempt and battle. A multi-box 12.3 move pauses at the
+ * first such box, not only at the final contact; when the window ends without a
+ * battle the move resumes, and a won interception battle hands over 19.1's
+ * continuation.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -100,7 +95,6 @@ describe("19.1 interception on a transit box", () => {
     expect(G.pending?.options.map((option) => option.id)).toEqual(
       expect.arrayContaining(["intercept:brittany", "skip"]),
     );
-    // The move is parked in the transit box, not at its destination yet.
     expect(G.units[ship].space).toBe("north-atlantic");
     expect(G.navalTransit?.index).toBe(1);
     // The action's one CP was already paid by `navalMove`.
@@ -116,7 +110,6 @@ describe("19.1 interception on a transit box", () => {
     expect(G.pending).toBeNull();
     expect(G.units[ship].space).toBe("western-mediterranean");
     expect(G.navalTransit).toBeNull();
-    // No second charge for finishing the same naval movement action.
     expect(G.cpRemaining).toBe(5);
   });
 
@@ -186,8 +179,7 @@ describe("19.1 finishing a transit-intercepted move", () => {
     // Interception roll 5 (success), then a decisive attacker win (6 vs 1).
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
     expect(G.battle).toBeNull();
-    // 19.8's port-only choice is offered first; staying at sea hands over to the
-    // separate 19.1 "finish the movement" continuation.
+    // 19.8's port-only choice comes first; staying at sea exposes the 19.1 continuation.
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(resolvePending(G, makeCtx([], seat("UK")), "stay")).toBeUndefined();
     expect(G.pending?.kind).toBe("navalContinuation");
@@ -230,9 +222,7 @@ describe("19.1 destination-box interception", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 19.1 transit interception in the Great War maneuver step
-// ---------------------------------------------------------------------------
 
 const gwState = (): GreatWarState => ({
   active: true,
@@ -283,7 +273,6 @@ describe("19.1 transit interception in a GW naval maneuver", () => {
     expect(G.pending?.power).toBe("FR");
     expect(G.pending?.context?.to).toBe("north-atlantic");
     expect(G.units[mover].space).toBe("north-atlantic");
-    // One GW budget point for the whole maneuver, even though it is split.
     expect(G.powers.GE.gwBudget).toBe(5);
     expect(resolvePending(G, makeCtx([], seat("FR")), "skip")).toBeUndefined();
     expect(G.pending).toBeNull();

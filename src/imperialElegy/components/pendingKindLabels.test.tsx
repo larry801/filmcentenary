@@ -1,8 +1,7 @@
 /**
- * Agent 2 round 7 — every `PendingKind` in `types.ts` must have its own
- * bilingual label in the generic pending-decision panel.  The kinds are read
- * from the runtime `PENDING_KINDS` list that `PendingKind` is derived from, so
- * a new kind without a label fails the coverage test below.
+ * Every `PendingKind` in `types.ts` needs its own bilingual label in the generic
+ * pending-decision panel. Kinds are read from the runtime `PENDING_KINDS` list,
+ * so a new kind without a label fails the coverage test below.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -36,9 +35,9 @@ import {ieStringsFor} from "./i18n";
 import {PENDING_KINDS, type ImperialElegyState, type PendingKind} from "../types";
 
 /**
- * Runtime source of truth: `PendingKind` is derived from `PENDING_KINDS` in
- * `types.ts`, so a new kind that is missing a label fails these tests without
- * a hand-maintained list here (this test file is outside the `tsc` program).
+ * Runtime source of truth: `PendingKind` derives from `PENDING_KINDS`, so a new
+ * kind missing a label fails here with no hand-maintained list (this file is
+ * outside the `tsc` program).
  */
 const KINDS: readonly PendingKind[] = PENDING_KINDS;
 

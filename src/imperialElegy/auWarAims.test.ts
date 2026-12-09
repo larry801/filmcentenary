@@ -1,11 +1,10 @@
 /**
  * 33.4 Austrian war aims — live and pure coverage.
  *
- * Incorporate's unification wars may target spaces containing a nationality
- * with full AU citizenship (only the eight printed nationalities of 33.4.1 can
- * hold it), and Arbiter of Italy lets AU declare a war of liberation on
- * Italian-nationality spaces before Italy unifies.  Neither exception may
- * widen the normal validation for another power.
+ * Incorporate's unification wars may target spaces holding a nationality with
+ * full AU citizenship (only 33.4.1's eight printed nationalities can hold it),
+ * and Arbiter of Italy lets AU declare liberation on Italian-nationality spaces
+ * before Italy unifies. Neither exception widens validation for another power.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";

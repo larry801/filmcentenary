@@ -69,7 +69,6 @@ describe("AU Bind Them Together", () => {
     G.spaces.bohemia.control = "RU";
     expect(achievementReached(G, "AU", goal)).toBe(goal.partialVp ?? 0);
 
-    // Galicia follows, leaving only two matched citizenships.
     G.spaces.galicia.control = "RU";
     expect(achievementReached(G, "AU", goal)).toBe(0);
   });
@@ -160,8 +159,7 @@ describe("Indian Ocean Arms Trade (IE-A065)", () => {
   test("indianOceanArms lets the player choose the marker and still draws a card", () => {
     const G = fresh();
     const ctx = makeCtx();
-    // dagestan carries the printed +1 pacification marker at setup and is the
-    // only candidate above 0.
+    // Dagestan carries the printed +1 pacification marker and is the only candidate.
     expect(G.spaces.dagestan.pacification).toBe(1);
     const handBefore = G.powers.GE.hand.length;
 

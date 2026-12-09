@@ -12,9 +12,7 @@ import {
 } from "./engine/combatCards";
 import type {CombatCardMode} from "./engine/combatCards";
 
-// ---------------------------------------------------------------------------
 // Fixtures
-// ---------------------------------------------------------------------------
 
 const makeCtx = (): Ctx =>
   ({
@@ -99,9 +97,7 @@ const modeById = (defId: CardId, modeId: string): CombatCardMode => {
   return mode;
 };
 
-// ---------------------------------------------------------------------------
 // Mode tables
-// ---------------------------------------------------------------------------
 
 describe("combatCardModes", () => {
   test("IE-A066 prints a no-mines mode and a +1 naval DRM mode", () => {
@@ -114,7 +110,6 @@ describe("combatCardModes", () => {
     expect(modes[0].notes).toContain("noMines");
     expect(modes[1]).toMatchObject({kind: "drm", drm: 1, target: "self"});
     expect(modes[1].notes).toEqual([]);
-    // Both printed options carry labels in both languages.
     for (const mode of modes) {
       expect(mode.label.length).toBeGreaterThan(0);
       expect(mode.labelZh.length).toBeGreaterThan(0);
@@ -149,9 +144,7 @@ describe("combatCardModes", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Availability
-// ---------------------------------------------------------------------------
 
 describe("availableCombatCardModes", () => {
   test("offers both Damn the Torpedoes modes in a naval battle", () => {
@@ -208,9 +201,7 @@ describe("availableCombatCardModes", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Applying a mode
-// ---------------------------------------------------------------------------
 
 describe("applyCombatCardModeToBattle", () => {
   test("the no-mines mode clears mines without adding DRM", () => {
@@ -291,9 +282,7 @@ describe("applyCombatCardModeToBattle", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Backward compatibility
-// ---------------------------------------------------------------------------
 
 describe("legacy single-mode API", () => {
   test("availableCombatCards still returns plain card ids", () => {

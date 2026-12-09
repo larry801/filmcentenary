@@ -1,11 +1,10 @@
 /**
- * Rule 19.1 — a multi-box naval move is intercepted at each box it enters,
- * not only at its final destination.  A GW joint naval operation moves two
- * powers' contingents on one 12.3 route, so it must run the same transit
- * interception chain as a single-power GW naval maneuver: park at the first
- * intermediate box adjacent to an enemy port, open the window, and finish the
- * move without spending a second budget point.  A destination box with enemy
- * ports but no enemy ships must also open the window.
+ * Rule 19.1 — a multi-box naval move is intercepted at each box it enters, not
+ * only at its destination.  A GW joint operation moves two powers on one 12.3
+ * route, so it runs the same transit interception chain: park at the first
+ * intermediate box next to an enemy port, open the window, finish without a
+ * second budget point.  A destination box with enemy ports but no ships also
+ * opens the window.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -105,7 +104,6 @@ describe("19.1 joint naval transit interception", () => {
       [au],
       "western-mediterranean",
     )).toBeUndefined();
-    // Parked in the North Atlantic: the Brittany squadron may intercept there.
     expect(G.units[ge].space).toBe("north-atlantic");
     expect(G.units[au].space).toBe("north-atlantic");
     expect(G.pending?.kind).toBe("navalInterception");
@@ -114,7 +112,6 @@ describe("19.1 joint naval transit interception", () => {
     expect(G.pending?.options.map((option) => option.id)).toContain("intercept:brittany");
     expect(G.navalTransit?.index).toBeGreaterThan(0);
     expect(G.navalTransit?.ally).toBe("AU");
-    // One GW budget point for the whole joint maneuver, split or not.
     expect(G.powers.GE.gwBudget).toBe(5);
 
     expect(resolvePending(G, makeCtx([], seat("FR")), "skip")).toBeUndefined();
@@ -164,11 +161,10 @@ describe("19.1 joint naval transit interception", () => {
       [au],
       "western-mediterranean",
     )).toBeUndefined();
-    // Interception roll 5 (success), then the battle dice: GE wins.
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
     expect(G.battle).toBeNull();
-    // 19.8's port-only move comes first and then hands over to the separate
-    // 19.1 continuation; the joint ally is carried in both.
+    // 19.8's port-only move comes first, then the separate 19.1 continuation;
+    // the joint ally is carried in both.
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(resolvePending(G, makeCtx([], seat("GE")), "stay")).toBeUndefined();
     expect(G.pending?.kind).toBe("navalContinuation");
@@ -183,8 +179,8 @@ describe("19.1 joint naval transit interception", () => {
   test("a joint operation crosses several sea connections when nothing intercepts it", () => {
     const {G, ge, au} = jointFixture();
     // Brittany was the only enemy port on the route; make it friendly and empty
-    // so the 12.3 move can run its full Pomerania -> Baltic -> North Atlantic ->
-    // Western Mediterranean path in one joint action.
+    // so the 12.3 path runs Pomerania -> Baltic -> North Atlantic -> Western
+    // Mediterranean in one joint action.
     clearNaval(G, "brittany");
     G.spaces.brittany.control = "GE";
     expect(gwJointNaval(G, makeCtx([], seat("GE")), "AU", [ge], [au], "western-mediterranean")).toBeUndefined();
@@ -192,7 +188,6 @@ describe("19.1 joint naval transit interception", () => {
     expect(G.units[au].space).toBe("western-mediterranean");
     expect(G.navalTransit ?? null).toBeNull();
     expect(G.pending ?? null).toBeNull();
-    // One action point for the whole multi-connection route.
     expect(G.powers.GE.gwBudget).toBe(5);
   });
 });

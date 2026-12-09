@@ -1,10 +1,8 @@
 /**
- * Rule 19.5 — the printed naval battle BDRM list contains the port-count
- * modifiers ("No friendly ports adjacent to embattled area: -2", ">= 2 more
- * ports than your opponent adjacent to embattled area: +1"), with the footnote
- * that a port battle is treated as taking place in an adjacent naval box (the
- * attacker chooses when the port touches two).  These are *battle* DRMs; the
- * 19.2 avoid roll keeps its own printed +1/-1 list.
+ * Rule 19.5 — the printed naval BDRM list's port-count modifiers ("No friendly
+ * ports adjacent ...: -2", ">= 2 more ports than your opponent ...: +1"), with the
+ * footnote that a port battle takes place in an adjacent box (attacker chooses
+ * when two).  These are *battle* DRMs; the 19.2 avoid roll keeps its own list.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -82,8 +80,7 @@ describe("19.5 port-count battle DRMs", () => {
   test("a naval-box battle counts the box's adjacent ports for each side", () => {
     const G = navalWar();
     const mods = navalPortBattleModifiers(G, "UK", "FR", "north-atlantic");
-    // The UK holds most North Atlantic ports; France holds Brittany (and the
-    // other French Atlantic coast ports).
+    // The UK holds most North Atlantic ports; France holds Brittany and the other Atlantic coast ports.
     expect(mods.notes).toContain("attackerPortAdvantageBattle");
     expect(mods.attackerDrm).toBe(1);
     expect(mods.notes).not.toContain("attackerNoPortsBattle");
@@ -94,7 +91,6 @@ describe("19.5 port-count battle DRMs", () => {
     const mods = navalPortBattleModifiers(G, "GE", "UK", "north-atlantic");
     expect(mods.notes).toContain("attackerNoPortsBattle");
     expect(mods.attackerDrm).toBe(-2);
-    // The UK's port lead also gives the defender its own +1.
     expect(mods.notes).toContain("defenderPortAdvantageBattle");
     expect(mods.defenderDrm).toBe(1);
   });
@@ -106,7 +102,6 @@ describe("19.5 port-count battle DRMs", () => {
     const west = navalPortBattleModifiers(G, "UK", "FR", "gibraltar", "western-mediterranean");
     expect(north.notes).toContain("attackerPortAdvantageBattle");
     expect(west.notes).not.toContain("attackerPortAdvantageBattle");
-    // Only the Western Mediterranean makes France the port leader.
     expect(west.notes).toContain("defenderPortAdvantageBattle");
     expect(north.attackerDrm).not.toBe(west.attackerDrm);
   });

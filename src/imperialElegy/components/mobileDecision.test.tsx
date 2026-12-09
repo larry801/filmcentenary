@@ -1,19 +1,14 @@
 /**
  * The phone decision contract: while a decision is owed the turn panel shows
- * only the decision body and the hand tray folds itself to a one-line peek, so
- * the map target the decision points at stays visible.
- *
- * Both are static-markup contracts: the hiding is CSS-only (the tab strip and
- * every body stay mounted so their state and test ids survive), so the tests
- * assert the data attributes and the DOM presence of the hidden parts, never a
- * computed style.  Node environment, no jsdom.
+ * only the decision body and the hand tray folds to a one-line peek. Both are
+ * static-markup contracts (the hiding is CSS-only, parts stay mounted), so the
+ * tests assert data attributes and DOM presence, never computed style.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {Ctx} from "boardgame.io";
 
-// `theme` pulls in MUI and the app stylesheet; the tray only needs the chip
-// primitives, and `HandTray.test.tsx` stubs them the same way.
+// `theme` pulls in MUI and the stylesheet; the tray only needs the chip primitives (as HandTray.test.tsx stubs them).
 jest.mock("./theme", () => {
   const React = require("react");
   return {
@@ -81,15 +76,13 @@ test("decisionOnlyOnPhone keeps the tab strip and bodies mounted but marks the p
   );
 
   expect(html).toContain('data-testid="ie-dock"');
-  // The space card's "Open orders" button points at this id.  One panel, one
-  // id: a duplicate would send `aria-controls` at the wrong element.  The
-  // leading space keeps `data-testid="ie-dock"` out of the count.
+  // The space card's "Open orders" button points at this id; a duplicate would
+  // send `aria-controls` at the wrong element (the leading space excludes the testid).
   expect(html.match(/\sid="ie-dock"/g) ?? []).toHaveLength(1);
   expect(html).toContain('data-decision-only="true"');
   expect(html).toContain("ie-turn-panel-decision");
 
-  // The tab strip is still in the DOM: on a phone the stylesheet hides it, it
-  // is never unmounted (so its state survives).  We assert presence, not CSS.
+  // The tab strip stays in the DOM: the phone stylesheet hides it, never unmounts it.
   expect(html).toContain('class="ie-turn-tabs"');
   expect(html).toContain('role="tablist"');
   expect(html).toContain('data-testid="ie-turn-tab-action"');
@@ -99,7 +92,6 @@ test("decisionOnlyOnPhone keeps the tab strip and bodies mounted but marks the p
   expect(html).toContain('data-testid="ie-turn-panel-action"');
   expect(html).toContain('data-testid="ie-action-body-marker"');
 
-  // The action tab is the one selected, and it is labelled as the decision.
   expect(html).toContain('id="ie-turn-tab-action"');
   expect(html).toMatch(/<button[^>]*id="ie-turn-tab-action"[^>]*aria-selected="true"/);
   expect(html).toContain("Decision");
@@ -112,8 +104,7 @@ test("decisionOnlyOnPhone={false} renders the normal, fully readable panel", () 
 
   expect(html).toContain('data-decision-only="false"');
   expect(html).not.toContain("ie-turn-panel-decision");
-  // The flag is the phone contract alone: a decision without it (desktop) still
-  // renders the panel normally with its tab strip and action body.
+  // The flag is the phone contract alone; desktop without it renders normally.
   expect(html).toContain('class="ie-turn-tabs"');
   expect(html).toContain('data-testid="ie-action-body-marker"');
 
@@ -159,7 +150,6 @@ test("decisionPeek folds the tray to a one-line peek even when the reader had it
   const html = renderToStaticMarkup(<HandTray {...trayProps(game(), true)} decisionPeek/>);
 
   expect(html).toContain('data-testid="ie-hand-tray"');
-  // The reader asked for it open, but the decision wins: `shownOpen` is false.
   expect(html).toContain('data-open="false"');
   expect(html).toContain('aria-expanded="false"');
   expect(html).toContain('data-decision-peek="true"');
@@ -173,8 +163,7 @@ test("decisionPeek folds the tray to a one-line peek even when the reader had it
   expect(html).not.toContain('class="ie-hand"');
   expect(html).toContain("手牌 · 德国");
 
-  // Without the peek the same "open" prop really does open the tray, so the
-  // fold above comes from the decision flag and nothing else.
+  // Without the peek the same "open" prop really opens the tray, so the fold comes from the decision flag alone.
   const plain = renderToStaticMarkup(<HandTray {...trayProps(game(), true)}/>);
   expect(plain).toContain('data-decision-peek="false"');
   expect(plain).toContain('data-open="true"');
@@ -183,9 +172,7 @@ test("decisionPeek folds the tray to a one-line peek even when the reader had it
 });
 
 test("a decision the reader folded away keeps the phone panel decision-only and offers 展开", () => {
-  // The collapsed dock body is what the phone shows after 收起: the decision
-  // is still owed (the panel stays decision-only) and the dock keeps the
-  // expand affordance so the dialog can come back without the drawer.
+  // The collapsed dock body after 收起: the decision stays owed and 展开 brings the dialog back.
   const html = renderToStaticMarkup(
     <TurnPanel {...turnProps({
       decisionOnlyOnPhone: true,

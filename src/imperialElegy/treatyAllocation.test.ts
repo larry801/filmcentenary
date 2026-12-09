@@ -1,11 +1,7 @@
 /**
- * Rules 16.1.6 / 16.2 — multi-ally treaty allocation and ally-knockout target.
- *
- * Rule 16.2: "If multiple players are on the winning side, the primary
- * belligerent has the final say on who gets what during the victory step.
- * Spaces and war reparations may be awarded to any of the victorious player's
- * allies".  Rule 16.1.6: an ally-knockout treaty option "can only be imposed
- * upon the power that was knocked out of the war".
+ * 16.1.6 / 16.2: the primary belligerent decides who gets what — spaces and
+ * reparations may go to any victorious ally — while an ally-knockout option may
+ * only be imposed on the power knocked out of the war.
  */
 
 import {Ctx} from "boardgame.io";
@@ -80,8 +76,8 @@ describe("16.2 multi-ally treaty allocation", () => {
     expect(ids).toContain("territorialCession@FR");
     expect(ids).toContain("warReparations");
     expect(ids).toContain("warReparations@FR");
-    // Rule 16.2: spaces (territorial and colonial) and reparations may go to
-    // allies; only realignment must stay with the imposing primary ("your own").
+    // Rule 16.2: spaces (territorial and colonial) and reparations may go to allies;
+    // only realignment must stay with the imposing primary ("your own").
     expect(ids).toContain("realignment");
     expect(ids).not.toContain("realignment@FR");
     expect(ids).toContain("colonialCession@FR");
@@ -109,8 +105,7 @@ describe("16.2 multi-ally treaty allocation", () => {
     expect(G.spaces.bohemia.occupiedBy).toBeNull();
     expect(G.war!.treaties).toContain("territorialCession");
 
-    // Rule 16.2: the option is used once per war, so no beneficiary variant
-    // survives into the second pick.
+    // Rule 16.2: the option is used once per war, so no beneficiary variant survives.
     expect(G.pending?.kind).toBe("treatyOption");
     expect(optionIds(G).some((id) => id.startsWith("territorialCession"))).toBe(false);
 
@@ -140,7 +135,6 @@ describe("16.2 multi-ally treaty allocation", () => {
     const war = buildWar(G, {major: true});
     war.attackerAllies = ["FR"];
     war.budgets.FR = 3;
-    // A colonial key controlled by the loser is a legal cession target.
     G.spaces.canada.control = "AU";
     const victory = classifyVictory(G, war);
 
@@ -270,8 +264,7 @@ describe("16.1.6 ally-knockout target chooser", () => {
     expect(G.powers.FR.cardMarkers).toBe(frBefore - 1);
     expect(G.powers.GE.cardMarkers).toBe(1);
     expect(G.war!.treaties).toEqual(["warReparations"]);
-    // The reparations option is spent for every target, but the RU knockout
-    // pick is still outstanding.
+    // The reparations option is spent for every target; the RU knockout pick is outstanding.
     expect(optionIds(G).some((id) => id.startsWith("warReparations"))).toBe(false);
     expect(optionIds(G)).not.toContain("done");
     expect(G.pending?.context?.remainingKnockout).toBe(1);
@@ -329,7 +322,6 @@ describe("16.1.6 ally-knockout target chooser", () => {
     expect(entry.data).toMatchObject({pick: "knockout", target: "FR"});
 
     expect(resolvePending(G, ctx, "warReparations")).toBeUndefined();
-    // The only knockout pick was spent, so the settlement demobilized.
     expect(G.wars[0].treaties).toContain("warReparations");
     expect(G.powers.FR.cardMarkers).toBe(-1);
     finishSettlement(G, ctx);

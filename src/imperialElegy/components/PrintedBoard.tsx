@@ -1,15 +1,8 @@
 /**
- * The printed board, rebuilt as one vector sheet.
- *
- * This is not the interactive map: it is the physical board a player would lay
- * on the table, drawn in the same 7706 x 5462 coordinate space as the scan and
- * the space catalogue.  Terrain comes from the traced coastline data, while
- * every counter, nameplate, flag, chart and track is drawn from the game data
- * in `constant/spaces.ts` and the printed values beside it.
- *
- * The sheet is deliberately static.  It is the reference for "what does the
- * board actually say?", and the download button serialises this exact SVG, so
- * the exported file has no external font, image or stylesheet dependency.
+ * The printed board as one vector sheet: the physical board, not the interactive map,
+ * in the scan's 7706 x 5462 space. Terrain is traced coastline data; counters and charts
+ * come from `constant/spaces.ts`. Static by design, and the download button serialises
+ * this exact SVG, so the export needs no external font, image or stylesheet.
  */
 import React from "react";
 import background from "../data/map-background.json";
@@ -65,7 +58,7 @@ const SpaceMarker = ({space}: {space: SpaceDef}) => {
   return (
     <g transform={`translate(${space.x} ${space.y})`} data-printed-space={space.id}>
       {/* Counter body: a light paper edge under a coloured plate, so the
-          marker reads as a printed counter rather than a flat UI blob. */}
+          marker reads as a printed counter, not a flat UI blob. */}
       {isCapital ? (
         <g>
           <polygon points={capitalStar(r + 10)} fill="#f8f1df" stroke={dark} strokeWidth={7} strokeLinejoin="round"/>
@@ -110,7 +103,7 @@ const SpaceMarker = ({space}: {space: SpaceDef}) => {
       )}
 
       {/* The printed anchor mark: one badge for the first port, a small "+" for
-          any others, rather than a separate red line for every sea route. */}
+          the rest, rather than a red line per sea route. */}
       {space.ports && space.ports.length > 0 && (
         <g transform={`translate(${-r * 1.02} ${-r * 1.02})`}>
           <circle r={22} fill="#f7f1e0" stroke={isMajor(space.control) ? POWER_DARK(space.control) : "#4f396e"}
@@ -134,9 +127,7 @@ const SpaceMarker = ({space}: {space: SpaceDef}) => {
   );
 };
 
-/* ------------------------------------------------------------------------- */
-/* Panels, charts and tracks                                                  */
-/* ------------------------------------------------------------------------- */
+/* Panels, charts and tracks */
 
 const Panel = ({
   x, y, w, h, children, rotate = 0,
@@ -459,9 +450,7 @@ const TitleCartouche = () => (
   </g>
 );
 
-/* ------------------------------------------------------------------------- */
-/* Printed place names and decorations                                        */
-/* ------------------------------------------------------------------------- */
+/* Printed place names and decorations */
 
 const CONTINENT_LABELS = [
   {text: "EUROPE", x: 2470, y: 2390, size: 180, rotate: -7},
@@ -513,7 +502,7 @@ const NavalBox = ({id}: {id: SpaceId}) => {
   const name = space.name.toUpperCase();
   const color = id === "north-atlantic" ? "#b8a34c" : "#3d6d8a";
   // Wide, short plates print the title on two lines and put the anchor in the
-  // body; the tall Atlantic and Pacific plates stack the title over the anchor.
+  // body; tall Atlantic and Pacific plates stack title over anchor.
   const compact = w > h * 1.4;
   const bare = name.replace(/ BOX$/, "");
   const titleSize = compact
@@ -594,17 +583,14 @@ const Grid = () => (
   </g>
 );
 
-/* ------------------------------------------------------------------------- */
-/* The board                                                                  */
-/* ------------------------------------------------------------------------- */
+/* The board */
 
 export interface PrintedBoardProps {
   /** Extra class for the sheet (the page uses it for print/layout). */
   className?: string;
   /**
-   * The toolbar's language.  The sheet itself stays the printed English art it
-   * reproduces; only the chrome around it (title, zoom, export) follows the UI,
-   * and it defaults to English so the exported artefact is language-stable.
+   * Toolbar language only: the sheet stays the printed English art, and defaults
+   * to English so the exported artefact is language-stable.
    */
   locale?: "en" | "zh_CN";
 }

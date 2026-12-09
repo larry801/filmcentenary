@@ -1,11 +1,7 @@
 /**
- * 33.4 A New Way Forward: "AU receives +1 manpower when 4 nationalities have
- * citizenship ... AU gains this manpower during the end phase, this is a one
- * time bonus."
- *
- * The grant is latched by the live end phase (20.5 Set manpower) and the
- * latched value is kept by every later `recomputeTracks`, even if AU loses a
- * matched nationality or its space.
+ * 33.4 A New Way Forward: +1 AU manpower once 4 nationalities have citizenship,
+ * granted during the end phase (20.5) as a one-time bonus. The latched value
+ * survives every later `recomputeTracks`, even if AU loses the nationalities.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, PendingDecision, Power} from "./types";
@@ -64,8 +60,7 @@ describe("33.4 A New Way Forward", () => {
     const baseline = G.powers.AU.manpower;
     G.phase = "action";
 
-    // Before the end phase nothing has been granted.
-    G.powers.AU.citizenship = [...FOUR];
+        G.powers.AU.citizenship = [...FOUR];
     recomputeTracks(G);
     expect(G.powers.AU.manpower).toBe(baseline);
     expect(auNewWayForwardGranted(G)).toBe(false);
@@ -92,8 +87,7 @@ describe("33.4 A New Way Forward", () => {
 
   test("negative: four citizenships without matching AU spaces do not count", () => {
     const G = fresh();
-    // "Germans" is not one of the eight AU nationalities and no German space
-    // prints the others under AU control at setup.
+    // "Germans" is not an AU nationality and no German space prints the others (setup).
     G.powers.AU.citizenship = ["Germans", "Scots", "Welsh", "Irish"];
     expect(grantAuNewWayForward(G)).toBe(false);
   });

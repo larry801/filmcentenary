@@ -1,11 +1,9 @@
 /**
- * Printed card timing/window gates (round 4, agent 5):
- *  - A41 Prussian Military Tradition / A98 Dreyfus Affair / A54 Failed
- *    Reforms are only playable in the printed power's impulse window;
- *  - A41 and A98 have "no effect during the Great War";
- *  - A41's second, printed normal-event mode still works;
- *  - A59 Flank Attack stays attacker-only in the live battle window;
- *  - GW-10 Exhaustion never triggers on GW turn 0 (and stays playable, 27.3).
+ * Printed card timing/window gates: A41 Prussian Military Tradition / A98
+ * Dreyfus Affair / A54 Failed Reforms are playable only in the printed power's
+ * impulse window; A41 and A98 have "no effect during the Great War"; A41's
+ * normal-event mode still works; A59 Flank Attack stays attacker-only in the
+ * live battle window; GW-10 Exhaustion never triggers on GW turn 0 (27.3).
  */
 jest.mock("./components/theme", () => {
   const React = require("react");
@@ -119,9 +117,7 @@ const gwState = (overrides: Partial<GreatWarState> = {}): ImperialElegyState => 
   return G;
 };
 
-// ---------------------------------------------------------------------------
 // A41 Prussian Military Tradition
-// ---------------------------------------------------------------------------
 describe("A41 Prussian Military Tradition", () => {
   test("Germany may play it as a response at the start of its own action impulse", () => {
     const G = fresh();
@@ -223,9 +219,7 @@ describe("A41 Prussian Military Tradition", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A98 Dreyfus Affair
-// ---------------------------------------------------------------------------
 describe("A98 Dreyfus Affair", () => {
   test("France may play it at the start of the French impulse", () => {
     const G = fresh();
@@ -271,9 +265,7 @@ describe("A98 Dreyfus Affair", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A54 Failed Reforms
-// ---------------------------------------------------------------------------
 describe("A54 Failed Reforms", () => {
   test("only the Ottoman impulse window is open", () => {
     const G = fresh();
@@ -295,19 +287,15 @@ describe("A54 Failed Reforms", () => {
     setAction(G, "OT");
     G.powers.GE.hand = ["IE-A054"];
 
-    // The card names its own power first; the shut window rides along.
     expect(responseCardEligibility(G, "GE", "IE-A054"))
       .toEqual({ok: false, reason: "printed-power", window: "not-active"});
-    // At the GE seat's own window the printed-power gate is what refuses it.
     setAction(G, "GE");
     G.powers.GE.hand = ["IE-A054"];
     expect(responseCardEligibility(G, "GE", "IE-A054")).toEqual({ok: false, reason: "printed-power"});
   });
 });
 
-// ---------------------------------------------------------------------------
 // A59 Flank Attack
-// ---------------------------------------------------------------------------
 describe("A59 Flank Attack", () => {
   test("the live battle window offers it only to the attacker", () => {
     const G = fresh();
@@ -339,9 +327,7 @@ describe("A59 Flank Attack", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // GW-10 Exhaustion
-// ---------------------------------------------------------------------------
 describe("GW-10 Exhaustion", () => {
   test("playing it as an event on GW turn 0 triggers neither effect", () => {
     const G = gwState({turn: 0});
@@ -389,9 +375,7 @@ describe("GW-10 Exhaustion", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Board reasons (bilingual)
-// ---------------------------------------------------------------------------
 describe("board response reasons", () => {
   const buttonTag = (markup: string, testId: string): string =>
     markup.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>[\\s\\S]*?</button>`))?.[0] ?? "";

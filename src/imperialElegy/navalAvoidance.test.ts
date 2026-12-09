@@ -1,11 +1,9 @@
 /**
- * Rule 19.2 — avoiding naval battle.
- *
- * A naval move that ends in a space containing enemy naval units opens the
- * defender's avoid/fight decision before any battle.  These tests cover the
- * printed DRMs, the destination restrictions, the one-roll split across ports,
- * the cross-seat decision, failure's -1 battle modifier, and the fact that
- * intercepted/intercepting units never get an avoid offer.
+ * Rule 19.2 — avoiding naval battle: a naval move ending in a space containing
+ * enemy naval units opens the defender's avoid/fight decision before any
+ * battle.  Covers the printed DRMs, the destination restrictions, the one-roll
+ * split across ports, the cross-seat decision, failure's -1 battle modifier, and
+ * the fact that intercepted/intercepting units never get an avoid offer.
  */
 
 import type {Ctx} from "boardgame.io";
@@ -65,7 +63,7 @@ const clearNaval = (G: ImperialElegyState, space: string): void => {
 
 /**
  * UK (seat 1) vs FR (seat 2) at war.  The North Atlantic, Brittany and the
- * Western Mediterranean are empty so destination planning is predictable.
+ * Western Mediterranean are empty, so destination planning is predictable.
  */
 const navalWar = (): ImperialElegyState => {
   const G = fresh();
@@ -116,8 +114,7 @@ describe("19.2 avoidance DRMs", () => {
 
   test("an attacker with two more adjacent ports takes -1", () => {
     const G = fresh();
-    // UK holds London, Scotland, Ireland and Gibraltar on the North Atlantic;
-    // FR holds Brittany.
+    // UK holds London, Scotland, Ireland, Gibraltar; FR holds only Brittany.
     const mods = navalAvoidanceModifiers(G, "UK", "FR", "north-atlantic");
     expect(mods.notes).toContain("attackerPortAdvantage");
     expect(mods.drm).toBe(0);
@@ -174,7 +171,6 @@ describe("19.2 live avoid/fight decision", () => {
     expect(ids).toContain("fight");
     expect(ids.some((id) => id.startsWith("avoid:"))).toBe(true);
 
-    // The attacker's seat cannot answer the defender's decision.
     expect(resolvePending(G, makeCtx([6], seat("UK")), "fight")).toBe(INVALID_MOVE);
     expect(G.pending?.kind).toBe("navalAvoid");
   });

@@ -74,8 +74,7 @@ describe("pendingOptionSafety", () => {
   });
 
   test("declining arms the control in both locales", () => {
-    // The engine marks a decline as a final answer, so the button must ask
-    // twice whether the UI is reading the English label or the Chinese one.
+    // The engine marks a decline as final, so both locales must arm the button.
     const decline = {id: "decline", label: "Decline", labelZh: "拒绝"};
     for (const locale of ["en", "zh_CN"] as const) {
       expect(pendingOptionSafety(pending("eventChoice"), decline, locale)).toEqual({

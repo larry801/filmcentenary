@@ -1,16 +1,8 @@
 /**
- * What the player may do in a space, and what it costs.
- *
- * `spaceActions` is a pure description of the Actions tab: one row per action
- * the printed display offers, with its cost, whether it is legal right now,
- * the UI's best one-line reason when it is not, and the click that runs it.
- * The panel renders this list; nothing in the panel decides legality on its
- * own, and the drift test pins every cost here to the engine's own CP spend.
- *
- * The engine is the only authority on a move: a row that says `enabled` can
- * still be refused (a rule the UI did not model), which is what the rejection
- * toast exists for.  The reverse is not allowed: a disabled row must be one
- * the engine would refuse.
+ * What the player may do in a space, and what it costs: `spaceActions` describes the
+ * Actions tab as one row per printed action. The engine stays the only authority —
+ * an enabled row may still be refused (the rejection toast), but a disabled row must
+ * be one it would refuse. The drift test pins every cost to the engine's CP spend.
  */
 import type {GwActionKind, ImperialElegyState, Power, SpaceId} from "../types";
 // Engine refusal reasons are English state; this is the shared display table.
@@ -68,8 +60,8 @@ export type ActionId =
   | "deployReserves" | "landBattle" | "navalBattle" | "jointNaval" | "gwDraft" | "gwDeploy" | "gwElite";
 
 /**
- * The player aid's cost list, in the order it prints them.  `rebuildZouave`
- * and `placeMpit` live in their own panels but use the same table.
+ * The player aid's cost list, in the order it prints them; `rebuildZouave` and
+ * `placeMpit` live in their own panels but use the same table.
  */
 export const ACTION_COSTS: Record<ActionId | "rebuildZouave" | "placeMpit", number> = {
   recruitArmy: 1,
@@ -170,27 +162,11 @@ const LABELS: Record<ActionId | "rebuildZouave" | "placeMpit", {en: string; zh: 
 export const actionCostLabel = (id: ActionId | "rebuildZouave" | "placeMpit", locale: "en" | "zh_CN"): string =>
   locale === "zh_CN" ? LABELS[id].zh : LABELS[id].en;
 
-/**
- * The wording for every refusal code `engine/foreignAffairs` can return.
- *
- * The tables are typed with `Record<Problem, …>`, so adding a code in the engine
- * without translating it here is a compile error.  That is the point: the panel
- * and the move read the same gate, and a new printed restriction cannot reach
- * the engine while the Orders list still offers the row.
- */
 /** Every refusal code the foreign-affairs gates can return. */
 export type ForeignAffairsProblem =
   | DiplomacyProblem | InfluenceProblem | MinorAllianceProblem | RemoveMarkerProblem | RemoveAllianceProblem;
 
-/**
- * The wording for every refusal code, in one exhaustive table.
- *
- * Typing it as `Record<ForeignAffairsProblem, …>` means adding a code in
- * `engine/foreignAffairs` without wording here is a compile error.  That is the
- * point of the shared module: the panel and the move read the same gate, so a
- * new printed restriction cannot reach the engine while the Orders list still
- * offers the row.
- */
+/** The wording for every refusal code, typed so a new one fails to compile untranslated. */
 const FOREIGN_AFFAIRS_TEXT: Record<ForeignAffairsProblem, [string, string]> = {
   "unknown-space": ["That is not a space on the map.", "地图上没有这个空间。"],
   "independent-india": ["India is independent and cannot be marked.", "印度已独立，不能放置标记。"],
@@ -258,23 +234,15 @@ export const pacificationText = (problem: PacificationProblem, locale: "en" | "z
   return locale === "zh_CN" ? entry[1] : entry[0];
 };
 
-/**
- * The two refusals land and naval battles share, so the two exhaustive tables
- * cannot drift apart on them.
- */
+/** The two refusals land and naval battles share, so the tables cannot drift. */
 const battleInProgressText = (locale: "en" | "zh_CN"): string =>
   bi(locale, "Resolve the battle in progress first.", "请先结算当前战斗。");
 const pendingDecisionText = (locale: "en" | "zh_CN"): string =>
   bi(locale, "Resolve the pending decision first.", "请先处理待决事项。");
 
-/** The wording for every reason a land battle cannot start.
- *
- * Typed as a switch on the exhaustive `LandBattleBlocker` union: adding a code
- * in `landBattleStatus` without wording here is a compile error.  That is the
- * point — the row, the War tab's copy and the refusal toast all print this one
- * sentence, so the map and the Orders list cannot explain a refusal
- * differently (and the old "no adjacent enemy" catch-all cannot come back for
- * a trench marker or a deployed army).
+/**
+ * The wording for every reason a land battle cannot start: an exhaustive switch on
+ * `LandBattleBlocker`, shared by row, War tab and toast.
  */
 export const landBattleBlockerText = (
   blocker: LandBattleBlocker,
@@ -306,8 +274,8 @@ export const landBattleBlockerText = (
     case "no-enemy":
       return bi(locale, "No adjacent space holds an enemy army or fort.", "相邻空间没有敌军，也没有敌方要塞。");
     case "foreign-not-belligerent":
-      // Deliberately no "go and declare war": a Great War neutral *player* has
-      // no declaration path at all, so that advice would be unactionable.
+      // Deliberately no "go and declare war": a Great War neutral player has no
+      // declaration path, so that advice would be unactionable.
       return bi(
         locale,
         `The forces in ${space(blocker.space)} are not belligerents, so you cannot attack them yet; make them belligerents first (12.16/13.4/32.3).`,
@@ -351,11 +319,7 @@ export const landBattleBlockerText = (
   }
 };
 
-/**
- * The wording for every reason a naval battle cannot start — same exhaustive
- * switch as the land table, so the two controls explain themselves alike and a
- * new `NavalBattleBlocker` code cannot ship untranslated.
- */
+/** The naval counterpart of `landBattleBlockerText`, same exhaustive switch. */
 export const navalBattleBlockerText = (
   blocker: NavalBattleBlocker,
   locale: "en" | "zh_CN",
@@ -393,10 +357,8 @@ export const navalBattleBlockerText = (
 };
 
 /**
- * The 12.1 action family of each Orders row, so 15.2 / 27.5 can gate the whole
- * list once.  Rows not listed here are printed on the war/GW lists themselves
- * (march, rail, land battle, deploy, draft, refit, joint naval) and need no
- * gate.
+ * The 12.1 family of each Orders row, so 15.2 / 27.5 gate the list once. Unlisted
+ * rows are printed on the war/GW lists themselves (march, rail, battle, deploy, …).
  */
 const ACTION_PHASE_FAMILY: Partial<Record<ActionId, ActionFamily>> = {
   recruitArmy: "recruit",
@@ -442,27 +404,17 @@ export const ACTION_GROUP_ORDER: readonly ActionGroupId[] = ["recruit", "build",
 
 export interface SpaceAction {
   id: ActionId;
-  /**
-   * A render-unique key, because one `id` can occur more than once in a space.
-   * The Great War lists "Joint naval with <ally>" once per allied contingent
-   * next to the ordinary naval row, so keying on `id` gave React duplicate keys
-   * and two elements the same `data-testid`.  Defaults to `id`.
-   */
+  /** Render-unique key: one `id` can occur twice ("Joint naval with <ally>"); defaults to `id`. */
   uid?: string;
   group: ActionGroupId;
   label: string;
-  /** CP the row costs; `0` for the free ones (Rapid Deployment, staff deploy). */
+  /** CP cost; `0` for Rapid Deployment and staff deploy. */
   cost: number;
-  /**
-   * A second, non-CP cost printed beside the CP price.  27.5.2's draft is the
-   * only one: it costs "1 CP and 1 Manpower", and a reader who sees only the CP
-   * spends manpower they cannot get back (27.6).
-   */
+  /** A second printed cost beside CP: 27.5.2's draft is "1 CP and 1 Manpower" (27.6). */
   extra?: string;
   enabled: boolean;
-  /** Why the row is disabled; cleared when it is enabled. */
+  /** Why the row is disabled (cleared when enabled). */
   reason?: string;
-  /** The engine call. */
   run: () => void;
 }
 
@@ -470,10 +422,9 @@ export interface SpaceActionsInput {
   G: ImperialElegyState;
   viewer: Power;
   phase: string;
-  /** The selected space (never null here; the panel shows "click a space"). */
+  /** The selected space. */
   space: SpaceId;
   selectedUnit: string | null;
-  /** CP left for this impulse. */
   cp: number;
   canAct: boolean;
   canActionCard: boolean;
@@ -482,24 +433,14 @@ export interface SpaceActionsInput {
   moves: Record<string, (...args: any[]) => void>;
   /** Runs a move; `describe` lets the board explain a refusal. */
   doAction: (fn: () => void, describe?: {label: string; reason?: string}) => void;
-  /** Counts the panel already derives. */
   myOnMapArmies: number;
   myForts: number;
   myMinorAllies: number;
   ownLandInSelected: import("../types").Unit[];
   ownNavalInSelected: import("../types").Unit[];
-  /**
-   * The map's land-battle rings.  Kept for the board's callers and the panel
-   * suites; the land-battle row no longer trusts it — it asks the engine's own
-   * `landBattleBlocker` instead, so a target list that disagrees with the
-   * engine cannot turn a refused row on.
-   */
+  /** The map's land-battle rings; the row asks `landBattleBlocker` instead of trusting them. */
   potentialLandTargets: SpaceId[];
-  /**
-   * The map's naval-battle rings.  Same contract as `potentialLandTargets`: the
-   * naval row asks `navalBattleBlocker` and ignores the list, which stays only
-   * because the panel suites construct the input by hand.
-   */
+  /** Same contract as `potentialLandTargets`: the naval row asks `navalBattleBlocker`. */
   potentialNavalTargets: SpaceId[];
   deployLimit: number;
   deployFree: boolean;
@@ -512,19 +453,14 @@ export interface SpaceActionsInput {
   polishReserve: boolean;
   gwJointNavalAllies: Power[];
   gwJointNavalUnitIds: (ally: Power) => string[];
-  /** Targeting entry points. */
   startBattle: () => void;
   startNavalBattle: () => void;
   /**
-   * Arm the map's move rings for the current selection (the 12.15/16.1 row).
-   * The panel never moves a unit to a guessed destination; the player clicks
-   * one of the highlighted spaces, which is also where the CP is spent.
+   * Arm the map's move rings (12.15/16.1 row); the player clicks the destination and
+   * the panel never guesses one.
    */
   startMove?: () => void;
-  /**
-   * The row's own label and reason are handed to `doAction`, so a refusal the
-   * engine reports can be explained in words the player is already reading.
-   */
+  /** Hands the row's label and reason to `doAction` so a refusal echoes the row. */
   describeRow: (row: {id: string; label: string; reason?: string}) => {label: string; reason?: string};
   locale: "en" | "zh_CN";
 }
@@ -550,12 +486,7 @@ const recruitReasonText = (locale: "en" | "zh_CN", reason: string): string =>
   // (manpower ceilings, AU nationalities, the stacking gates, …).
   engineReasonText(locale, reason);
 
-/**
- * Every action row for the selected space, grouped.  Rows that are structurally
- * irrelevant here (a fleet in a landlocked space, the Great War ladder before
- * the Great War) are omitted; rows that exist but are illegal are returned
- * disabled with a reason, so the player sees what the printed display offers.
- */
+/** Every action row for the space, grouped; illegal rows come back disabled with a reason. */
 export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
   const {
     G, viewer, phase, space, selectedUnit, canAct, war, me, moves, doAction,
@@ -571,7 +502,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
   const spendReason = (cost: number): string => !canAct ? REASON.notYourTurn(locale) : REASON.cp(locale, cost);
   // A088/UK-3: the free CP grants pay for their printed actions before the
   // ordinary wallet, so a row that spends one must not be disabled for want of
-  // ordinary CP.  The three grants have different scopes:
+  // CP. The grants have different scopes:
   //   freeColonialCp — naval movement, construct fleet, EF, pacification (A088)
   //   freeOperationCp — EF, pacification, naval movement (UK-3 naval option)
   //   freeIndianCp — Indian army steps or an EF in India/Bengal (UK-3 India)
@@ -599,14 +530,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
   const selectedIsOther = selected !== undefined && !unitSelected;
   const spaceDef = SPACES[space];
   const gwAllowed = (kind: GwActionKind): GwActionAllowance => gwActionAllowance(G, viewer, kind);
-  /**
-   * The GW allowance's own refusal, in both languages.
-   *
-   * Every GW row used to print "Only during your Great War impulse" for *any*
-   * refusal, so a seat whose budget action was already spent (or whose card
-   * bonus had used that action) read the greyed row as "the game thinks it is
-   * not my impulse" and could not tell what was still allowed (27.1–27.3).
-   */
+  /** The GW allowance's own refusal; "not your impulse" hid a spent budget action (27.1–27.3). */
   const gwRefusal = (allowance: GwActionAllowance): string =>
     allowance.ok
       ? ""
@@ -620,25 +544,21 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       ...row,
       cost,
       label,
-      // Every row's move goes through the board's rejection notice with the
-      // label and reason the player is already reading on this row.
+      // Every row's move goes through the board's rejection notice with this row's text.
       run: () => doAction(() => row.run(), describeRow({id: row.uid ?? row.id, label, reason: row.reason})),
     });
   };
 
   // ---------------------------------------------------------------- recruit
-  // The Great War ladder has its own actions; the campaign's recruitment stays
-  // available (27.5's draft is what replaces it only where the GW prints it).
+  // The GW ladder has its own actions; campaign recruitment stays (27.5's draft
+  // replaces it only where the GW prints it).
   {
-    // 33.6: the build is Turkish or Arab by the key it happens in, and the two
-    // pools have separate ceilings.  `moves.recruit` infers the same type from
-    // the space, so the panel must ask `canRecruitIn` the same question or it
-    // reports the Turkish rule in an Arab key and hides a legal Arab build.
+    // 33.6: Turkish or Arab by the key, separate ceilings — the panel must ask
+    // `canRecruitIn` what `moves.recruit` asks or it hides a legal Arab build.
     const ottoman = viewer === "OT" ? ottomanArmyTypeFor(space) : undefined;
     const army = canRecruitIn(G, viewer, space, "army", {ottoman});
     const armyCost = ACTION_COSTS.recruitArmy;
-    // 33.2: a UK army built in India/Bengal is an Indian army, so the Sun
-    // Never Sets India grant can pay for that step.
+    // 33.2: a UK army built in India/Bengal is Indian, so the India grant may pay.
     const armyEnabled = army.allowed && (viewer === "UK" && indianSpace
       ? canSpendIndianArmy(armyCost)
       : canSpend(armyCost));
@@ -669,7 +589,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       });
     }
     const reserve = canRecruitIn(G, viewer, space, "reserveArmy");
-    // 7.3 / 33.5: the box holds the lower of manpower and industry, plus the
+    // 7.3 / 33.5: the box holds the lower of manpower and industry plus the
     // printed national bonuses — the same helper the move and the bots read.
     const reserveRoom = reserveRemaining(G, viewer);
     const reserveCounter = hasCounterFor(G, viewer, "reserveArmy");
@@ -708,9 +628,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
         run: () => doAction(() => moves.polishRecruit("reserveArmy", null, 2)),
       });
     }
-    // 12.2 / 12.4 (errata) + 12.8: build for an allied minor in its home space.
-    // Only the minor whose home this space is gets a row, so the list stays as
-    // short as the printed action list.
+    // 12.2 / 12.4 (errata) + 12.8: only the minor whose home this is gets a row.
     const homeMinor = spaceDef?.minorHome ?? null;
     if (
       homeMinor !== null && homeMinor !== undefined &&
@@ -765,9 +683,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     const homeReason = !isHomeSpace(G, space, viewer)
       ? bi(locale, "Must be your own home space.", "必须是本国核心领土。")
       : !ownsKey(G, space, viewer) ? bi(locale, "You must control a key in this space.", "必须控制此空间的关键区。") : null;
-    // 12.4: "Newly built fleets must be placed in a controlled, territorial
-    // home key on the main map with a port."  A colonial home key on a submap
-    // (Canada, India, South Africa, Australia) has a port but is not eligible.
+    // 12.4: "a controlled, territorial home key on the main map with a port" — no submap.
     const fleetHomeReason = homeReason ?? (SPACES[space]?.submap !== "main" || !isTerritorialKeyForPower(G, space, viewer)
       ? bi(locale, "New fleets need a territorial home key on the main map.", "新建舰队需位于主地图的本国领土关键区。")
       : null);
@@ -789,23 +705,18 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       });
     }
     void homeKey;
-    // 12.1's fort action: 1–2 CP for a new fort (its level is the CP spent), a
-    // 1 CP upgrade of your own fort (never to level 3), and the printed
-    // placement — a main-map space you control or occupy with a land unit.
-    // Every row reads the same gate `buildFort` enforces.
+    // 12.1's fort action: 1–2 CP for a new fort (level = CP), 1 CP to upgrade your own
+    // (never to level 3), in a main-map space you control or occupy.
     const existingFort = G.spaces[space]?.fort ?? null;
     const fortMobile = landUnitsIn(G, space).some((unit) => unit.owner === viewer);
     const fortPlaceable = G.spaces[space]?.control === viewer || fortMobile;
-    // A space id the map does not know has no region: treat it as a plain
-    // refusal rather than crashing the whole Orders list.
+    // An unknown space id is a plain refusal, not a crash of the Orders list.
     const fortPlaceReason = spaceDef === undefined ? bi(locale, "Fortresses can only be built on the map.", "只能在地图上的空间建造要塞。")
       : spaceDef.submap !== "main" ? bi(locale, "Forts can only be built on the main map.", "要塞只能在主地图建造。")
         : !fortPlaceable ? bi(locale, "A new fort needs a space you control or occupy with a land unit.", "新建要塞需位于你控制、或驻有你陆军单位的空间。")
           : null;
     const fortOwn = existingFort !== null && existingFort.power === viewer;
-    // The fort action is the European one.  The Indian Fort is the UK's own
-    // printed counter and is upgraded by its home card ("place/upgrade the
-    // Indian fort"), so it must not offer an action `buildFort` would refuse.
+    // The Indian Fort is upgraded by its home card, so no row offers `buildFort` here.
     const indianFortHere = existingFort?.indian === true;
     const fortActionOnMap = spaceDef !== undefined && spaceDef.submap === "main" && !indianFortHere;
     const fortUpgradable = fortOwn && existingFort.level < 2 && fortActionOnMap;
@@ -848,9 +759,8 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
                 : bi(locale, "A fort cannot be upgraded past level 2.", "要塞最高只能到 2 级。"),
       run: () => doAction(() => moves.buildFort(space, 1)),
     });
-    // 12.10: the EF teleports, but only into a printed destination.  The row
-    // reads the same predicate the move does, so it never offers a drop the
-    // engine would refuse.
+    // 12.10: the EF teleports only into a printed destination, via the move's own
+    // predicate.
     const efReason = efDestinationAllowed(G, space, viewer)
       ? null
       : bi(locale, "An EF needs a friendly controlled or home space, or your influence marker.", "远征军需置于友方控制区、本国核心领土，或有你影响标记的空间。");
@@ -873,10 +783,8 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
   // -------------------------------------------------------------- diplomacy
   {
     const influenced = me.flags.alreadyInfluenced === true;
-    // Both placement gates come from `engine/foreignAffairs`, the same module
-    // `placeInfluence`/`placeDiplomacy` consult, so a row can never offer a
-    // marker the move would refuse (12.5.1 / 12.5.3).  The panel supplies only
-    // the wording; the codes themselves are the engine's.
+    // Both gates come from `engine/foreignAffairs`, the module the moves consult, so a
+    // row never offers a refused marker (12.5.1 / 12.5.3).
     const influenceProblem = influencePlacementProblem(G, viewer, space);
     const influenceReason = influenced ? bi(locale, "You already influenced this impulse.", "本行动轮已使用影响。")
       : influenceProblem === null ? null
@@ -915,10 +823,9 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       reason: removeInfluenceEnabled ? undefined : removeInfluenceReason ?? spendReason(ACTION_COSTS.removeInfluence),
       run: () => doAction(() => moves.removeInfluence(space)),
     });
-    // 12.9: "Flip any one ally marker on a minor power to its diplomacy side."
-    // Any player may do it, so this row is not limited to the alliance's owner.
-    // 12.9.1: a port space next to a naval box where the viewer outnumbers the
-    // allied player pays 3 CP instead of the printed 4.
+    // 12.9: any player may flip an ally marker back to diplomacy, so the row is not
+    // limited to the alliance's owner. 12.9.1: 3 CP instead of 4 when the viewer
+    // outnumbers the ally across an adjacent naval box.
     const breakProblem = removeMinorAllianceProblem(G, space);
     const breakCost = removeAllianceCost(G, viewer, space);
     const breakReason = breakProblem === null ? null : foreignAffairsText(breakProblem, locale);
@@ -929,26 +836,20 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       run: () => doAction(() => moves.removeMinorAlliance(space)),
     });
     const pacifyCost = pacificationCost(G, viewer).cost;
-    // 12.11 / 12.12.1: the row reads the same gate `pacify` enforces (own
-    // influence marker, a land unit in the space, no rebel army, and once per
-    // space per impulse).  The old copy only checked the influence marker and
-    // a permanent "pacified" flag, so it offered — and the move then refused —
-    // a pacification the rules forbid, and it forbade the retry the rules allow.
+    // 12.11 / 12.12.1: the row reads the gate `pacify` enforces (own marker, a land unit,
+    // no rebel army, once per space per impulse).
     const pacifyProblem = pacificationProblem(G, viewer, space);
     const pacifyReason = pacifyProblem === null ? null : pacificationText(pacifyProblem, locale);
     const pacifyEnabled = pacifyReason === null
       && phaseActionProblem(G, "pacify") === null
       && canSpendOperation(pacifyCost);
     push({
-      // 12.1's pacification cost is not flat: GE pays 2 CP until it unifies and
-      // AU always pays 2 CP, so the row quotes the same figure the move charges.
+      // 12.1's cost is not flat (GE 2 CP until unified, AU always 2), so quote the move's.
       id: "pacify", group: "diplomacy", enabled: pacifyEnabled, cost: pacifyCost,
       reason: pacifyEnabled ? undefined : pacifyReason ?? colonialSpendReason(pacifyCost),
       run: () => doAction(() => moves.pacify(space)),
     });
-    // A65's marker half is printed "Play prior to a pacification roll".  It
-    // stays a row here because the roll is a move, not a card window; the
-    // card's rebel half is an ordinary event played from the hand.
+    // A65's marker half is "Play prior to a pacification roll"; the roll is a move.
     if (pacifyEnabled && me.hand.includes("IE-A065")) {
       push({
         id: "pacifyA065Marker", group: "diplomacy", enabled: true, cost: pacifyCost,
@@ -959,12 +860,8 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
 
   // ----------------------------------------------------------- move & battle
   /**
-   * 12.15 / 16.1: the move row lives in the unit's **own** space, not in the
-   * destination.  It used to appear only after selecting a unit, then clicking
-   * the destination and scrolling back to the Orders list there — three steps
-   * for one move, and the row named a space the player was no longer looking at.
-   * Now the space holding the selected stack offers "Move selected unit(s)…",
-   * which arms the map's rings; the destination is the next map click.
+   * 12.15 / 16.1: the move row lives in the unit's **own** space, not the destination,
+   * so a move is one click plus a destination click.
    */
   const unitElsewhere = selectedUnit !== null && selected !== undefined && selected.space !== space;
   if (!gw && selectedUnit !== null && selected !== undefined && selected.space === space
@@ -980,8 +877,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     });
   }
   if (gw && unitElsewhere && selectedIsOther) {
-    // A non-commanded unit selected in this arena: the rail case for a minor
-    // army (23.x TSRR-style rail allowances) is the board's own business.
+    // Another power's unit: the rail allowance is that power's business (23.x).
     push({id: "gwRail", group: "move", enabled: false, reason: bi(locale, "That unit is not yours to move.", "该单位不归你指挥。"), run: () => undefined});
   }
   if (gw && unitElsewhere && selected !== undefined) {
@@ -1006,11 +902,8 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
         }
       }
     } else {
-      // 15.2.3/30.1/32.1: `gwLandMoveProblem` is the engine's own question for
-      // a march or rail destination, and the row must ask it too.  Checking
-      // only the impulse allowance offered a Rail for a reserve army deployed
-      // this impulse, which the move then refused (15.2.3) with no reason on
-      // screen.
+      // 15.2.3/30.1/32.1: `gwLandMoveProblem` is the engine's question for a march or rail
+      // destination; without it the row offers a Rail the move refuses.
       const march = gwAllowed("march");
       const marchProblem = gwLandMoveProblem(G, viewer, selected.id, space, "march");
       push({
@@ -1072,12 +965,8 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       run: () => doAction(() => moves.deployReserves(space, deployLimit, {polishReserve: polishReserveDeployer(G) === viewer && polishReserve})),
     });
   }
-  // The row asks the engine's own gate (`landBattleBlocker`), so "enabled" and
-  // the printed reason cannot drift from what a click would actually do.  The
-  // old row ignored CP entirely — it was clickable at 0 CP and the click then
-  // cancelled silently — and collapsed every rule into one sentence.  This is
-  // the documented exception to "every row reads its cost gate": the battle
-  // gate also owns the phase and the attack force, so it replaces canSpend.
+  // The row asks `landBattleBlocker`, so enable and reason cannot drift from the click.
+  // Documented exception to "every row reads its cost gate": it replaces canSpend.
   if (ownLandInSelected.length > 0) {
     const gate = {canAct, cp: input.cp, gw};
     const blocker = landBattleBlocker(G, viewer, space, phase, gate);
@@ -1088,9 +977,8 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       run: startBattle,
     });
   }
-  // 12.16 / 28.1.2: the same-space battle (rebels, or a trench battle marker).
-  // No map ring can express "attack here", so it gets its own row, printed only
-  // when a hostile stack actually shares the space.
+  // 12.16 / 28.1.2: the same-space battle (rebels or a trench marker) needs its own
+  // row, since no map ring can express "attack here".
   {
     const same = sameSpaceBattle(G, viewer, space, phase, {canAct, cp: input.cp, gw});
     if (same.present && ownLandInSelected.length > 0) {
@@ -1104,9 +992,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     }
   }
   if (ownNavalInSelected.length > 0) {
-    // Same shape as the land row below: one shared gate decides the enable and
-    // the printed reason, so CP / phase / turn are no longer ignored and the
-    // row cannot be clicked into a silent cancel.
+    // Same shape as the land row: one shared gate decides enable and reason.
     const blocker = navalBattleBlocker(G, viewer, space, phase, {canAct, cp: input.cp, gw});
     push({
       id: "navalBattle", group: "move", enabled: blocker === null,
@@ -1114,9 +1000,8 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       run: startNavalBattle,
     });
   }
-  // 15.2.2: a limited-war joint naval operation.  On the unit's own space the
-  // row spends 1 CP to mark the selected fleet; on a destination space it
-  // removes every same-side marker and moves the marked contingents together.
+  // 15.2.2: joint naval — 1 CP to mark the fleet on its own space; a destination clears
+  // the markers and moves the contingents together.
   if (!gw && phase === "wartime" && selectedUnit !== null && selected !== undefined
     && selected.naval && selected.owner === viewer) {
     if (selected.space === space) {
@@ -1141,14 +1026,11 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
   // -------------------------------------------------------------- great war
   if (gw) {
     const draft = gwAllowed("draft");
-    // 27.5.2: the space and the counter pool decide a draft as much as the
-    // impulse allowance does.  The row used to be enabled on a full home key
-    // or with no army counter left, and the engine refused the click without
-    // saying which of the printed conditions failed.
+    // 27.5.2: the space and counter pool decide a draft too, so the row asks
+    // `gwDraftProblem` and names the condition that failed.
     const draftProblem = gwDraftProblem(G, viewer, space);
-    // The model's `canGwDraft` already folds this in, but the row keeps the
-    // engine check beside the reason it prints: a caller that forgets the
-    // model must still not offer a draft the move refuses.
+    // `canGwDraft` folds this in, but the engine check stays beside the reason: a caller
+    // that forgets the model must still not offer a draft the move refuses.
     const draftEnabled = canGwDraft && draftProblem === null;
     push({
       id: "gwDraft", group: "greatWar", cost: draft.ok ? draft.cost : ACTION_COSTS.gwDraft,
@@ -1170,8 +1052,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     }
     const deploy = gwAllowed("deploy");
     push({
-      // 33.1 Superior Staff Work funds GE's first GW deploy: the row must not
-      // charge the reader a CP the engine never takes.
+      // 33.1 Superior Staff Work funds GE's first GW deploy: charge no CP the engine skips.
       id: "gwDeploy", group: "greatWar", cost: deploy.ok ? deploy.cost : ACTION_COSTS.gwDeploy,
       enabled: canGwDeployHere,
       reason: canGwDeployHere ? undefined
@@ -1192,10 +1073,8 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
   void selectedIsOther;
   void input.canActionCard;
 
-  // 15.2 / 27.5: one phase gate over the whole list.  A limited war replaces
-  // 12.1's peacetime actions with its own list, and the Great War prints a
-  // third, so a row the phase forbids is shown disabled with the printed reason
-  // instead of being offered and then refused by the move.
+  // 15.2 / 27.5: one phase gate over the whole list, so a forbidden row shows disabled
+  // with the printed reason rather than being refused on click.
   for (const row of rows) {
     const family = ACTION_PHASE_FAMILY[row.id];
     if (family === undefined) continue;

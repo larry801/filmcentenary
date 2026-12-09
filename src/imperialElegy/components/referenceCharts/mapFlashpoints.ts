@@ -1,9 +1,7 @@
 /**
- * Chart 2 — the flashpoint map's printed panels.
- *
- * The map itself is the published PNG; what is transcribed is the chart's
- * text: the nine flashpoints, the naval-movement rule, the power-projection
- * ladder and the flashpoint summary (which awards the printed card bonuses).
+ * Chart 2 — the flashpoint map's printed panels. The map itself is the published
+ * PNG; transcribed here is its text: the nine flashpoints, the naval-movement
+ * rule, the power-projection ladder and the summary that awards the card bonuses.
  */
 import {bullets, prose, same, sub, t, table, type ChartText} from "./types";
 

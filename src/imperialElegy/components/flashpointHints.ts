@@ -1,17 +1,9 @@
 /**
- * The board's flashpoint and power-projection hints.
- *
- * Both mechanics were correct in the engine but invisible on the board: the
- * map hatches its flashpoint theatres with no key, and the power-projection
- * track never appeared outside the reference chart.  A player who only read
- * the UI could not tell which theatre a space belonged to, who was close to
- * dominating it, or why a port did not raise their projection.
- *
- * These helpers are presentation-only and pure.  They read the same engine
- * helpers the award uses (`flashpointCounts`, `flashpointController`,
- * `flashpointMemberCount`, `powerProjectionParts`), so a line can never claim a
- * threshold or a bonus the rules do not apply.  The printed numbers come from
- * `FLASHPOINTS`, which is the map chart's own Flashpoint Summary.
+ * The board's flashpoint and power-projection hints, presentation-only and
+ * pure. They read the same engine helpers the award uses (`flashpointCounts`,
+ * `flashpointController`, `flashpointMemberCount`, `powerProjectionParts`), so a
+ * line can never claim a threshold or bonus the rules do not apply; printed
+ * numbers come from `FLASHPOINTS`, the map chart's own Flashpoint Summary.
  */
 import {ImperialElegyState, Power, POWERS, SpaceId} from "../types";
 import {SPACES} from "../constant/spaces";
@@ -53,11 +45,9 @@ const unitLabel = (id: string, locale: IELocale): string =>
   FLASHPOINTS[id]?.unit === "spaces" ? bi(locale, "space", "空间") : bi(locale, "key", "关键区");
 
 /**
- * The flashpoint rows for one space: what the space belongs to, where its
- * theatre stands, and what domination pays.
- *
- * A space can be in two theatres (Silesia is Germany and Central Europe), so
- * the panel prints one row per theatre rather than picking a favourite.
+ * The flashpoint rows for one space: what it belongs to, where its theatre
+ * stands, and what domination pays. A space can be in two theatres (Silesia is
+ * Germany and Central Europe), so each gets its own row.
  */
 export const spaceFlashpointLines = (
   G: ImperialElegyState,
@@ -117,11 +107,9 @@ export const spaceFlashpointNames = (spaceId: SpaceId, locale: IELocale): string
 
 /**
  * The dock's one opportunity line: a flashpoint the seat is one member short
- * of dominating.
- *
- * A one-short hint is only honest when the theatre can actually reach its
- * threshold.  A region whose printed threshold exceeds its member count could
- * never be dominated, so it is skipped instead of promising an impossible move.
+ * of dominating. The hint is only honest when the theatre can reach its
+ * threshold — a region whose printed threshold exceeds its member count is
+ * skipped rather than promising an impossible move.
  */
 export const flashpointOpportunity = (
   G: ImperialElegyState,
@@ -214,10 +202,9 @@ export const powerProjectionHint = (
 
 /**
  * The dock's second opportunity: one point of projection from a two-way tie
- * for the lead, which the printed chart treats as domination for both.
- *
- * A tie of three or more dominates nobody, so a seat one behind a *shared*
- * lead is not one point away from the bonus and gets no line.
+ * for the lead, which the printed chart treats as domination for both. A tie
+ * of three or more dominates nobody, so a seat one behind a *shared* lead is
+ * not one point away and gets no line.
  */
 export const powerProjectionOpportunity = (
   G: ImperialElegyState,

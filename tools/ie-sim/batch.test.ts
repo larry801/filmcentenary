@@ -1,25 +1,15 @@
 /**
- * Batch statistics over many seeds.
+ * Batch statistics over many seeds: how many games finish and why the rest stop,
+ * which failure signatures repeat (deduplicated), and which moves and phases never
+ * happen.
  *
- * The single-seed sweep tests answer "did *this* game break?".  This answers the
- * questions a release decision needs:
- *
- *  - what fraction of games finish, and why do the rest stop?
- *  - which failure signatures repeat (deduplicated, so one noisy seed counts
- *    once per signature rather than once per step)?
- *  - which moves and phases never happen at all across the whole batch?
- *
- * A large batch takes a while (a campaign game is ~700 steps and ~2s), so the
- * run is shardable: `IE_BATCH_SHARD=<i>/<n>` runs every n-th seed block, and
- * `IE_BATCH_DUMP=<file>` writes the raw per-game results as JSON so shards can
- * be merged and analysed afterwards.
+ * Shardable: `IE_BATCH_SHARD=<i>/<n>` runs every n-th seed block, `IE_BATCH_DUMP=<file>` dumps JSON.
  *
  *   IE_BATCH=50 IE_BATCH_SHARD=0/4 IE_BATCH_DUMP=/tmp/ie-0.json \
  *     npx jest --testPathPatterns "tools/ie-sim/batch" \
  *     --testPathIgnorePatterns "/node_modules/" --runInBand
  *
- * Deterministic: seeds are `IE-BATCH-<n>-<mode>`, so a reported signature can be
- * reproduced with `IE_SEEDS=IE-BATCH-<n>-<mode>` on the matching suite.
+ * Deterministic seeds `IE-BATCH-<n>-<mode>`; reproduce with `IE_SEEDS=...`.
  */
 import {writeFileSync} from "fs";
 import {runSeededGame, SimIssue, SimResult} from "./harness";
@@ -27,14 +17,12 @@ import {runSeededGame, SimIssue, SimResult} from "./harness";
 jest.setTimeout(3600000);
 
 const COUNT = Number(process.env.IE_BATCH ?? 12);
-/** Optional `i/n` shard over the seed blocks. */
 const SHARD = (() => {
   const raw = process.env.IE_BATCH_SHARD;
   if (!raw) return {index: 0, of: 1};
   const [index, of] = raw.split("/").map(Number);
   return Number.isFinite(index) && Number.isFinite(of) && of > 0 ? {index, of} : {index: 0, of: 1};
 })();
-/** Optional file to dump raw per-game results into. */
 const DUMP = process.env.IE_BATCH_DUMP;
 /** Round-robin the modes so one mode cannot dominate the statistics. */
 const MODES: {name: string; opts: Parameters<typeof runSeededGame>[0] extends infer O ? Partial<O> : never}[] = [
@@ -77,8 +65,7 @@ test("batch statistics", () => {
   const finished = results.filter((result) => result.finished);
   const unfinished = results.filter((result) => !result.finished);
 
-  // Raw dump for merging shards.  `events` is dropped: it dominates the size
-  // (~1k entries per game) and the analysis below only needs counts.
+  // Raw dump for merging shards; `events` is dropped (the analysis needs counts).
   if (DUMP) {
     const slim = results.map(({events, result: outcome, ...rest}) => ({
       ...rest,
@@ -160,8 +147,7 @@ test("batch statistics", () => {
   console.log("\nphases:", JSON.stringify(phases));
   console.log("moves:", JSON.stringify(moves));
 
-  // Every move the game def exposes should be reachable by *some* mode; report
-  // the ones the batch never touched so dead paths are visible.
+  // Every exposed move should be reachable by *some* mode; report the untouched.
   const {ImperialElegyGameDef} = require("../../src/imperialElegy/game");
   const declared = Object.keys(ImperialElegyGameDef.moves ?? {});
   const never = declared.filter((name) => moves[name] === undefined);

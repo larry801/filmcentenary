@@ -33,9 +33,7 @@ import {placeUnit, removeUnit, resolveEffects} from "./engine/effects";
 import {resolvePending} from "./moves";
 import {landUnitsIn} from "./engine/rules";
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
+// --- Fixtures --------------------------------------------------------------
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -122,8 +120,8 @@ const unitOwners = (G: ImperialElegyState, candidate: {units: string[]}): string
   candidate.units.map((id) => String(G.units[id]?.owner));
 
 /**
- * A normal three-army-vs-three-army land battle with both sides' printed DRM
- * flags neutralised so dice comparisons stay deterministic.
+ * Three armies a side, printed DRM flags zeroed so dice comparisons stay
+ * deterministic.
  */
 const stageEvenBattle = (
   G: ImperialElegyState,
@@ -142,9 +140,7 @@ const stageEvenBattle = (
   return {battle, attackIds, defenceIds};
 };
 
-// ---------------------------------------------------------------------------
-// 1. Minor-defender support
-// ---------------------------------------------------------------------------
+// --- 1. Minor-defender support ---------------------------------------------
 
 describe("minor-defender support", () => {
   test("auto-commits independent minor support and never offers a defender window to the attacker", () => {
@@ -153,16 +149,14 @@ describe("minor-defender support", () => {
     G.war = {...warState("GE", "Saxony" as unknown as Power), defenderMinors: ["Saxony"]};
     clearHands(G);
     G.powers.GE.hand = ["IE-A060"];
-    // A German army adjacent to Saxony must never appear in the defender's
-    // support candidates: the minor is defending, not the attacker.
+    // The minor is defending, not the attacker, so GE units are never support.
     placeUnit(G, "GE", "army", "hanover", 2);
     const ctx = makeCtx([3, 3]);
 
     const battle = beginLandBattle(G, ctx, "GE", "berlin", "saxony");
     expect(battle).not.toBeNull();
     expect(battle?.notes).toContain("minorDefender");
-    // The existing fallback remains: no player defender, so the battle state
-    // still carries a power for the loss/retreat helpers.
+    // No player defender; the battle still carries a power for loss/retreat.
     expect(battle?.defender).toBe("GE");
 
     const defenderSupport = supportCandidates(G, "GE", battle!, "defender");
@@ -170,9 +164,7 @@ describe("minor-defender support", () => {
       expect(unitOwners(G, candidate)).not.toContain("GE");
     }
 
-    // The attacker's support window is real; after it closes the minor's
-    // legal support is committed automatically and the next window is the
-    // attacker's card window, not a defender decision.
+    // Then the minor's support auto-commits; next is GE's card window, not a defender decision.
     expect(G.pending?.kind).toBe("combatSupport");
     expect(G.pending?.power).toBe("GE");
     chooseSupport(G, ctx, "done");
@@ -194,22 +186,18 @@ describe("minor-defender support", () => {
     G.powers.FR.hand = ["IE-A060"];
     clearLandUnits(G, "bavaria");
     placeUnit(G, "FR", "army", "bavaria", 2);
-    // A German unit in an adjacent space must not leak into defender support.
     placeUnit(G, "GE", "army", "hanover", 2);
     const ctx = makeCtx([3, 3]);
 
     const battle = beginLandBattle(G, ctx, "GE", "berlin", "saxony");
     expect(battle).not.toBeNull();
     expect(battle?.defender).toBe("FR");
-    // The note still records that a minor was attacked; the actual decision
-    // power now comes from the controlling ally.
+    // The note keeps the minor defender; the decision power is the controlling ally.
     expect(battle?.notes).toContain("minorDefender");
 
     const defenderSupport = supportCandidates(G, "FR", battle!, "defender");
     expect(defenderSupport.map((entry) => entry.space)).toContain("bavaria");
-    // Hanover holds a German army, but also an independent Hanoverian minor
-    // army: only the attacker's own units are excluded, other minors may
-    // support (halved).
+    // Other minors may support (halved); only the attacker's own units are excluded.
     for (const candidate of defenderSupport) {
       expect(unitOwners(G, candidate)).not.toContain("GE");
     }
@@ -229,9 +217,7 @@ describe("minor-defender support", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 2. A058 Siege Guns
-// ---------------------------------------------------------------------------
+// --- 2. A058 Siege Guns ----------------------------------------------------
 
 describe("A058 Siege Guns", () => {
   test("reduces the battle-space fort by two levels and queues an end-of-battle draw", () => {
@@ -256,7 +242,6 @@ describe("A058 Siege Guns", () => {
     // Played before the dice: level 3 -> level 1.
     expect(G.spaces.saxony.fort?.level).toBe(1);
     expect(G.battle?.notes).toContain("siegeGunsApplied");
-    // The defender's response window keeps the battle live.
     expect(G.battle).not.toBeNull();
     expect(G.battle?.extraDraws).toEqual(["GE"]);
     const handAfterPlay = G.powers.GE.hand.length;
@@ -327,9 +312,7 @@ describe("A058 Siege Guns", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 3. A059 Flank Attack
-// ---------------------------------------------------------------------------
+// --- 3. A059 Flank Attack --------------------------------------------------
 
 describe("A059 Flank Attack", () => {
   test("inflicts a pre-dice step loss, wins decisively on the last step, and queues a draw", () => {
@@ -349,8 +332,7 @@ describe("A059 Flank Attack", () => {
 
     playCombatCard(G, ctx, "IE-A059");
 
-    // The last step in the space is gone: the battle ends immediately as an
-    // attacker decisive victory, without touching the war-level result.
+    // Last step gone: decisive attacker win, with no war-level result.
     expect(G.units[loneDefender.id]).toBeUndefined();
     expect(landUnitsIn(G, "saxony").filter((unit) => unit.owner === "FR")).toHaveLength(0);
     expect(G.battle).toBeNull();
@@ -402,9 +384,7 @@ describe("A059 Flank Attack", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 4. A062 Miscommunication
-// ---------------------------------------------------------------------------
+// --- 4. A062 Miscommunication ----------------------------------------------
 
 describe("A062 Miscommunication", () => {
   test("prompts for a denied space, removes its support and queues a draw", () => {
@@ -424,15 +404,13 @@ describe("A062 Miscommunication", () => {
 
     playCombatCard(G, ctx, "IE-A062");
 
-    // The card opens an explicit space decision, not a silent note.  The
-    // applied card lives on a fresh battle object, so read G.battle.
+    // An explicit space decision, not a silent note; the card lives on a fresh G.battle.
     const battle = G.battle!;
     expect(G.pending?.kind).toBe("combatSupport");
     expect(G.pending?.context?.supportDeny).toBe(true);
     expect(G.pending?.options.map((entry) => entry.id)).toContain("bavaria");
     expect(battle.pendingSupportDeny).toBe(true);
-    // Pretend support from Bavaria was already committed; denying it must
-    // remove the support from this battle.
+    // A pre-committed Bavarian support must disappear when denied.
     battle.supportAttack.push({space: "bavaria", units: [], fp: 2});
     const handAfterPlay = G.powers.GE.hand.length;
 
@@ -446,7 +424,6 @@ describe("A062 Miscommunication", () => {
       expect(candidates.map((entry) => entry.space)).not.toContain("bavaria");
     }
     expect(battle.extraDraws).toEqual(["GE"]);
-    // The defender's response window is next; the battle continues.
     expect(G.pending?.kind).toBe("combatCard");
     expect(G.battle).not.toBeNull();
 
@@ -455,9 +432,7 @@ describe("A062 Miscommunication", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 5. GW-05 Capable Commander
-// ---------------------------------------------------------------------------
+// --- 5. GW-05 Capable Commander --------------------------------------------
 
 describe("GW-05 Capable Commander", () => {
   test("offers a side choice, rerolls that die and recomputes the CRT result once", () => {
@@ -470,8 +445,7 @@ describe("GW-05 Capable Commander", () => {
     const ctx = makeCtx([4, 3, 1]);
     const {battle} = stageEvenBattle(G, ctx);
     finishSupportWindows(G, ctx);
-    // GW-05 is after-dice, so it is not in the pre-dice window: the roll
-    // happens, then the post-dice window appears.
+    // GW-05 is after-dice: the roll happens, then the post-dice window opens.
     expect(G.pending?.kind).toBe("combatCard");
     expect(G.pending?.power).toBe("GE");
     expect(cardOptions(G)).toEqual(["card:IE-GW-05"]);
@@ -507,9 +481,7 @@ describe("GW-05 Capable Commander", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 5b. GW-05 must not double the 19.4 mine hits
-// ---------------------------------------------------------------------------
+// --- 5b. GW-05 must not double the 19.4 mine hits --------------------------
 
 test("a GW-05 reroll keeps mine hits outside the decisive doubling", () => {
   const G = fresh();
@@ -523,9 +495,7 @@ test("a GW-05 reroll keeps mine hits outside the decisive doubling", () => {
   playCombatCard(G, ctx, "IE-GW-05");
   expect(G.battle?.rerollPending).toBe(true);
 
-  // Force the rerolled differential to -5 (a decisive defender win) and give
-  // the port three mine hits: 2 CRT losses doubled + 3 mine hits = 7, never
-  // (2 + 3) doubled = 10.
+  // Diff -5 (decisive defender win) plus 3 mines: 2 CRT losses doubled + 3 = 7, not 10.
   const current = G.battle!;
   current.kind = "naval";
   current.mines = 3;
@@ -537,16 +507,13 @@ test("a GW-05 reroll keeps mine hits outside the decisive doubling", () => {
 
   chooseGwReroll(G, makeCtx([6]), "defender");
 
-  // `afterCombatCardWindow` may finish the battle and clear `G.battle`; the
-  // recorded result on the same object is what matters for the doubling rule.
+  // The battle may be finished and G.battle cleared; this object carries the result.
   expect(current.diff).toBe(-5);
   expect(current.attackerLosses).toBe(7);
   expect(current.defenderLosses).toBe(0);
 });
 
-// ---------------------------------------------------------------------------
-// 6. GW-03/GW-04 face-down lifecycle
-// ---------------------------------------------------------------------------
+// --- 6. GW-03/GW-04 face-down lifecycle ------------------------------------
 
 describe("GW combat card face-down lifecycle", () => {
   test("GW-03 is placed facedown in front of the opponent after the battle and can be flipped faceup", () => {
@@ -562,8 +529,7 @@ describe("GW combat card face-down lifecycle", () => {
     expect(cardOptions(G)).toEqual(["card:IE-GW-03"]);
 
     playCombatCard(G, ctx, "IE-GW-03");
-    // The defender's window keeps the battle live; the card waits for the end
-    // of the battle rather than going to the discard pile.
+    // The battle stays live; GW-03 waits for battle end, not the discard.
     expect(G.battle).not.toBeNull();
     expect(G.discard).not.toContain("IE-GW-03");
 
@@ -580,8 +546,7 @@ describe("GW combat card face-down lifecycle", () => {
     expect(facedownGwCombatCards(G)).toHaveLength(0);
     expect(faceupCombatCardIdsInFront(G, "FR")).toContain("IE-GW-03");
 
-    // The card is now offered from the in-front faceup state on a later turn
-    // (GW-03 is attacker-only, so only when FR is the attacker).
+    // Now offered from the in-front faceup state (GW-03 is attacker-only).
     const frAttack = {...battle, attacker: "FR" as Power, defender: "GE" as Power};
     expect(availableCombatCards(G, "FR", frAttack)).toContain("IE-GW-03");
   });
@@ -594,8 +559,7 @@ describe("GW combat card face-down lifecycle", () => {
       {holder: "FR", cardId: "IE-GW-03", faceup: false},
       {holder: "GE", cardId: "IE-GW-04", faceup: false},
     ];
-    // `beginGwTurn` is exercised indirectly: flipping is the same helper the
-    // planning step uses, and no card may be used while facedown.
+    // Same helper the planning step uses; no card is usable while facedown.
     const {flipFacedownGwCombatCards} = require("./engine/combatCards");
     expect(facedownGwCombatCards(G)).toHaveLength(2);
     flipFacedownGwCombatCards(G);
@@ -605,9 +569,7 @@ describe("GW combat card face-down lifecycle", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Audit corrections
-// ---------------------------------------------------------------------------
+// --- Audit corrections -----------------------------------------------------
 
 describe("support halving for a minor-led defense", () => {
   const minorBattle = (): {G: ImperialElegyState; battle: BattleState; ctx: Ctx} => {
@@ -651,13 +613,12 @@ describe("GW-03 trench cancellation support recompute", () => {
     clearHands(G);
     G.powers.GE.gwCard = "IE-GW-03";
     G.powers.FR.hand = ["IE-A060"];
-    // 28.1.2: an adjacent attack cannot enter a space with a trench battle
-    // *marker*, but the printed trench terrain still makes this a trench battle.
+    // 28.1.2: an adjacent attack cannot enter a trench battle *marker*, but the
+    // printed trench terrain still makes this a trench battle.
     G.spaces.saxony.trenchLine = true;
     // 28.1.3 halves support from a space that is itself in a trench battle.
     G.spaces.hanover.trench = {status: "defender", turn: 3};
-    // One GE army in Hanover, adjacent to both Berlin and Saxony.  Only the
-    // trench condition halves its support before GW-03.
+    // One GE army in Hanover; only the trench condition halves its support before GW-03.
     clearLandUnits(G, "hanover");
     placeUnit(G, "GE", "army", "hanover", 2);
     const ctx = makeCtx([3, 3]);
@@ -773,9 +734,7 @@ describe("GW-05 event effect", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Audit corrections: support caps, A059/A062 availability, GW discard/advance
-// ---------------------------------------------------------------------------
+// --- Audit corrections: support caps, A059/A062 availability, GW discard/advance
 
 describe("support space limits and connection rules", () => {
   test("commits at most two spaces per side and never duplicates a space", () => {
@@ -833,8 +792,7 @@ describe("support space limits and connection rules", () => {
     };
     expect(supportCandidates(G, "GE", severeBattle, "attacker").map((e) => e.space)).not.toContain("sudan");
 
-    // Bavaria is linked to Bohemia via a difficult connection and to Saxony via
-    // a clear one: 18.3.2's clarification says that is NOT halved.
+    // Bavaria links to Bohemia (difficult) and Saxony (clear): 18.3.2 says that is NOT halved.
     clearLandUnits(G, "bavaria");
     placeUnit(G, "GE", "army", "bavaria", 2);
     const mixedBattle = {...severeBattle, from: "bohemia", to: "saxony", notes: []};
@@ -900,15 +858,12 @@ describe("GW discard and face-up resync", () => {
     expect(G.discard).not.toContain("IE-GW-05");
     expect(G.gw?.discard).toContain("IE-GW-05");
 
-    // 26.0: "At the start of the planning step reshuffle the GW discard pile
-    // into the GW card deck."  The played GW-05 leaves the discard and rejoins
-    // the dealable pool; it must never leak into the action discard.
+    // 26.0 reshuffles the GW discard at planning: GW-05 rejoins the deck, never the discard.
     for (const power of POWERS) G.powers[power].gwCard = null;
     beginGwTurn(G, makeCtx([2]));
     expect(G.gw?.discard).toEqual([]);
     expect(G.discard).not.toContain("IE-GW-05");
-    // The reshuffle is logged and the card is dealable again (it may or may
-    // not be the card the deterministic die hands out this planning step).
+    // The reshuffle is logged and the card is dealable again.
     expect(G.log.some((entry) => entry.key === "deckReshuffled")).toBe(true);
   });
 

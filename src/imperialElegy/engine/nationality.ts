@@ -1,16 +1,12 @@
 /**
- * Imperial Elegy — core and minority nationalities.
+ * Imperial Elegy — core and minority nationalities.  The map prints a flag for every
+ * space with a distinct nationality (rule 3.2.6); a nationality is *minority* only
+ * relative to the power controlling the space ("Germans" in Berlin are core, "Poles"
+ * in Russian Poland a minority).  Centralising that comparison keeps card handlers
+ * from treating any printed flag as a minority.
  *
- * The map prints a flag for every space that contains a distinct nationality
- * (rule 3.2.6).  A nationality is *minority* only in relation to the power
- * that controls the space: "Germans" in Berlin are the German core, while
- * "Poles" in Russian Poland are a minority.  This module centralises that
- * comparison so card handlers can ask a single question instead of treating
- * any printed flag as a minority.
- *
- * Everything here is pure: the helpers read `SPACES` / `G.spaces` and return
- * values without touching game state.  The caller remains responsible for
- * applying the effects (rebellions, stability loss, card discards, ...).
+ * Everything here is pure: helpers read `SPACES` / `G.spaces`; the caller applies
+ * the effects.
  */
 
 import {ImperialElegyState, Power, PowerOrMinor, POWERS, SpaceId} from "../types";
@@ -18,14 +14,11 @@ import {SPACES, isNavalBox} from "../constant/spaces";
 import {AU_NATIONALITIES} from "./characteristics";
 
 /**
- * The nationalities each player power treats as its own people.
- *
- * These are the flags that do *not* make a space a minority-nationality
- * target for that power.  The UK is deliberately limited to the British /
- * English / Scots core of Great Britain: the Irish and Welsh flags are
- * minority nationalities for Nationalist Uprising purposes.  Austria-Hungary
- * counts both Austrians and Hungarians as core (the Dual Monarchy); the other
- * rule-33.4.1 nationalities remain minorities.
+ * The nationalities each player power treats as its own people: flags that do *not*
+ * make a space a minority target for it.  The UK is deliberately the British /
+ * English / Scots core (Irish and Welsh are minorities for Nationalist Uprising);
+ * AU counts Austrians and Hungarians (the Dual Monarchy), the other rule-33.4.1
+ * nationalities staying minorities.
  */
 export const CORE_NATIONALITIES: Record<Power, string[]> = {
   GE: ["Germans"],
@@ -54,11 +47,9 @@ export const isCoreNationality = (power: Power, nationality: string): boolean =>
   CORE_NATIONALITIES[power]?.includes(nationality) ?? false;
 
 /**
- * Nationalities printed in `spaceId` that are not core to `controller`.
- *
- * A minor power, an independent space (`null`) or an unknown controller owns
- * no core nationalities in this model, so every printed nationality is
- * returned for them.  Spaces without a printed flag return an empty array.
+ * Nationalities printed in `spaceId` that are not core to `controller`.  A minor, an
+ * independent space (`null`) or an unknown controller has no core nationalities, so
+ * every printed one is returned; no printed flag means an empty array.
  */
 export const minorityNationalities = (
   spaceId: SpaceId,
@@ -77,12 +68,10 @@ export const isMinorityNationalitySpace = (
 ): boolean => minorityNationalities(spaceId, controller).length > 0;
 
 /**
- * 33.4.1 / 3.2.6: "a nationality with full citizenship is no longer considered
- * a minority nationality to the AU player", and cards do not affect an
- * AU-controlled space with a minority nationality when that nationality has
- * full citizenship.  A space is protected only when every minority nationality
- * printed there is an AU citizen: one remaining minority flag keeps it a
- * minority-nationality space.
+ * 33.4.1 / 3.2.6: a nationality with full citizenship "is no longer considered a
+ * minority nationality to the AU player", and cards do not affect an AU-controlled
+ * space whose minority nationality has citizenship.  Protection needs every printed
+ * minority to be an AU citizen; one remaining flag keeps it a minority space.
  */
 export const auCitizenshipProtectsSpace = (G: ImperialElegyState, spaceId: SpaceId): boolean => {
   if (G.spaces[spaceId]?.control !== "AU") return false;
@@ -92,9 +81,8 @@ export const auCitizenshipProtectsSpace = (G: ImperialElegyState, spaceId: Space
 };
 
 /**
- * Minority nationalities of `controller` after the AU full-citizenship
- * exemption.  This is the list card targeting must use; the plain
- * `minorityNationalities` stays controller-only for callers that have no state.
+ * Minority nationalities of `controller` after the AU full-citizenship exemption —
+ * the list card targeting must use.  `minorityNationalities` stays controller-only.
  */
 export const minorityNationalitiesFor = (
   G: ImperialElegyState,
@@ -147,14 +135,11 @@ export const liberationNationalities = (G: ImperialElegyState, space: SpaceId, t
   });
 
 /**
- * Spaces that Nationalist Uprising may target: land spaces directly controlled
- * by a player power and containing a minority nationality of that controller.
- * Naval boxes are never eligible, even if a nationality were printed on one.
- *
- * Minor-power allies are excluded on purpose: the card requires a space
- * "controlled by a player", and a minor ally's home is not player control.
- * AU spaces whose minority nationalities all hold full citizenship are
- * protected by 3.2.6 / 33.4.1 and are not offered.
+ * Spaces Nationalist Uprising may target: land spaces directly controlled by a player
+ * power with a minority nationality of that controller.  Naval boxes are never
+ * eligible; minor-power allies are excluded on purpose (the card requires a space
+ * "controlled by a player").  AU spaces whose minorities all hold citizenship are
+ * protected by 3.2.6 / 33.4.1.
  */
 export const eligibleNationalistUprisingSpaces = (G: ImperialElegyState): SpaceId[] =>
   Object.values(SPACES)
@@ -167,15 +152,10 @@ export const eligibleNationalistUprisingSpaces = (G: ImperialElegyState): SpaceI
     .map((space) => space.id);
 
 /**
- * Whether `spaceId` can support `nationality` for a power's citizenship
- * achievements (AU "Bind Them Together" and "A New Way Forward").
- *
- * The space must print the nationality, and the nationality must be one the
- * power can naturalise: a core nationality, or — for Austria-Hungary — one of
- * the eight nationalities of rule 33.4.1.  Hungarians therefore match through
- * the core list; Czechs, Poles, Croats, etc. match through the AU list; and
- * Germans match neither, so a German space cannot count for an Austrian
- * citizenship goal.  Control of the space is checked by the caller.
+ * Whether `spaceId` can support `nationality` for a power's citizenship achievements
+ * (AU "Bind Them Together" and "A New Way Forward").  The space must print it, and it
+ * must be naturalisable: a core nationality, or — for AU — one of rule 33.4.1's eight.
+ * Control of the space is the caller's job.
  */
 export const citizenshipMatchesSpace = (
   power: Power,
@@ -188,11 +168,8 @@ export const citizenshipMatchesSpace = (
 };
 
 /**
- * Unique AU citizenships backed by at least one AU-controlled space.
- *
- * A citizenship entry alone is not enough: the nationality must also have a
- * matching AU-controlled space (rule 33.4.1 / Bind Them Together and "A New
- * Way Forward").  Duplicate entries in `G.powers.AU.citizenship` count once.
+ * Unique AU citizenships backed by at least one AU-controlled space: an entry alone is
+ * not enough (rule 33.4.1 / Bind Them Together and "A New Way Forward").
  */
 export const matchedAuCitizenshipCount = (G: ImperialElegyState): number =>
   new Set(
@@ -209,11 +186,10 @@ export const matchedAuCitizenshipCount = (G: ImperialElegyState): number =>
 export const AU_NEW_WAY_FORWARD = "auNewWayForward";
 
 /**
- * 33.4 "A New Way Forward": "+1 manpower when 4 nationalities have citizenship
- * ... AU gains this manpower during the end phase, this is a one time bonus."
- * The grant is latched the first time the end phase sees four matched
- * citizenships; later recomputations keep the +1 even if AU later loses a
- * nationality or its matching space.
+ * 33.4 "A New Way Forward": "+1 manpower when 4 nationalities have citizenship ...
+ * AU gains this manpower during the end phase, this is a one time bonus."  The grant
+ * latches at the first end phase seeing four matched citizenships and is kept even if
+ * AU later loses a nationality or its space.
  */
 export const grantAuNewWayForward = (G: ImperialElegyState): boolean => {
   if (G.persistent[AU_NEW_WAY_FORWARD] === "granted") return false;

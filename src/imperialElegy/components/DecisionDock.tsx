@@ -8,9 +8,8 @@ export interface DecisionDockProps {
   onToggleCollapsed: () => void;
   locale: "en" | "zh_CN";
   /**
-   * Compact always-visible buttons (ready, pass, end impulse, continue).
-   * They stay in the bar even when the body is collapsed: ending an impulse
-   * must not cost an extra click to expand the panel first.
+   * Compact always-visible buttons (ready, pass, end impulse, continue); they
+   * stay in the bar when collapsed so ending an impulse costs no extra click.
    */
   actions?: React.ReactNode;
   /** The bulky part: card choices, pending decisions, targeting instructions. */
@@ -18,16 +17,9 @@ export interface DecisionDockProps {
 }
 
 /**
- * The pinned decision dock.
- *
- * Everything the rules require right now lives here — the pending decision,
- * the required card choices and the buttons that end or continue the step.
- * It is sticky under the app bar so a tall map or a long hand cannot push it
- * out of view, and it collapses to a single bar so it stops covering the map
- * once the player has seen it.
- *
- * The phase buttons stay in the bar while collapsed, so "pass" and "end
- * impulse" are always one click away.
+ * The pinned decision dock: everything the rules require right now (pending
+ * decision, required card choices, phase buttons), sticky under the app bar so
+ * a tall map cannot push it out of view and collapsible to a single bar.
  */
 export const DecisionDock = ({
   summary, collapsed, onToggleCollapsed, locale, actions, children,

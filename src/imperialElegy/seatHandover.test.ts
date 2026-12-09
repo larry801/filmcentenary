@@ -1,15 +1,7 @@
 /**
- * Rule 34 — handing a seat to the bot, or taking it back, mid-match.
- *
- * The lobby fills the seats nobody took when a match is created.  These tests
- * cover the other half: a player who steps out during play (or comes back).
- * The engine writes the public `G.bots` list, which every board redraws from
- * and the server driver reads, so the handover must be:
- *
- *  - any seat, not only the tail seats a lobby would have filled;
- *  - callable by that seat's own client only;
- *  - reversible without restarting the match;
- *  - logged so the table can see who is playing the seat.
+ * Rule 34 — handing a seat to the bot, or taking it back, mid-match: `G.bots` is
+ * public, so the handover must work on any seat, be callable only by that seat's
+ * client, be reversible without a restart, and be logged.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -39,8 +31,7 @@ const makeCtx = (power: Power | null): Ctx => ({
 
 const fresh = (bots: Power[] = []): ImperialElegyState => {
   const G = setupImperialElegy(makeCtx(null), bots.length > 0 ? {bots} : undefined);
-  // The handover is legal in any phase; a running action phase is the realistic
-  // case (a player stepping out mid-turn).
+  // Legal in any phase; a running action phase is the realistic case.
   G.phase = "action";
   G.activePower = "GE";
   return G;
@@ -119,8 +110,7 @@ describe("taking a seat back", () => {
 
   test("the flip is idempotent", () => {
     const G = fresh(["FR"]);
-    // Already a bot: handing over again is a no-op, not an error (a double click
-    // or a retried move must not be refused).
+    // Already a bot: a double click or retried move must be a no-op, not an error.
     expect(setSeatBot(G, makeCtx("FR"), true)).toBeUndefined();
     expect(botPowersOf(G)).toEqual(["FR"]);
     expect(G.log.filter((line) => line.key === "botSeatChanged")).toEqual([]);
@@ -130,9 +120,7 @@ describe("taking a seat back", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Through the real boardgame.io master
-// ---------------------------------------------------------------------------
 
 describe("a handover from a non-acting seat reaches the engine", () => {
   const clientsFor = () => ["0", "1", "2", "3", "4", "5"].map((playerID) =>
@@ -152,9 +140,8 @@ describe("a handover from a non-acting seat reaches the engine", () => {
   };
 
   test("in prep, a seat that is not the current player can still hand over", async () => {
-    // `prep` is a framework turn (GE is current), so this is exactly the case a
-    // move gated on `IsPlayerActive` would refuse.  The phase hook widens the
-    // active seats so the move reaches the engine's own seat check instead.
+    // `prep` is a framework turn (GE is current), the case a move gated on
+    // `IsPlayerActive` would refuse; the phase hook widens the active seats.
     const clients = clientsFor();
     clients.forEach((client) => (client as unknown as {start?: () => void}).start?.());
     await startAll(clients);

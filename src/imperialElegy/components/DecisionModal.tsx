@@ -1,23 +1,9 @@
 /**
- * A decision the rules are waiting on, raised as a modal.
- *
- * Every decision the board asks a seat to answer is a blocker: nothing else in
- * the Orders panel can be played around it, and painted inline it pushed the
- * space's action list below the fold and read as "one more panel".  So it is a
- * dialog now, over the board, with the same body (`DecisionBody`) the inline
- * panel used: the option buttons, the card faces and their test ids are the
- * ones the Orders body rendered.
- *
- * A decision cannot be dismissed — the step cannot continue without an answer —
- * so there is no ✕, no backdrop click and Escape does not close it.  It *can*
- * be collapsed: the 收起 button hides the dialog so the reader can study the
- * board before answering, and the decision stays owed (the inline panel in the
- * Orders drawer keeps the option buttons, and the next decision re-raises the
- * dialog on its own).
- *
- * Only the seat being looked at raises the dialog: a hotseat mounts six boards
- * at once, and `useFocusTrap` focuses into its dialog on mount, so a hidden
- * seat must never pull the keyboard out of the visible board.
+ * A decision the rules are waiting on, raised as a modal over the same
+ * `DecisionBody` the Orders panel renders. It cannot be dismissed (no ✕, no
+ * backdrop click, Escape held) but can be collapsed while the decision stays
+ * owed; only the seat being looked at raises it, because a hotseat mounts six
+ * boards at once and `useFocusTrap` would steal the keyboard of the visible one.
  */
 import React from "react";
 import {bi} from "./boardHelpers";
@@ -30,11 +16,7 @@ export interface DecisionModalProps extends Omit<PendingPanelProps, "dock" | "in
   open: boolean;
   /** Fold the dialog out of the way; the decision stays owed. */
   onCollapse?: () => void;
-  /**
-   * A misclick often opens the decision it caused.  The dialog covers the
-   * dock's Undo button, so when the local shells offer one it is repeated in
-   * the title bar; undo closes the decision and restores the board.
-   */
+  /** Repeats the dock's Undo in the title bar, which the dialog covers. */
   onUndo?: () => void;
 }
 

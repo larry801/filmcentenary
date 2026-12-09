@@ -1,13 +1,9 @@
 /**
  * 32.1 US in the GW: "If Mexico and/or Canada are now enemies of the US, the US
- * (or US allies) must first occupy both Mexico and Canada (or one of them if
- * only one is enemy controlled) before US armies can leave the North America
- * submap."
- *
- * Before this round the only live US army move was march/rail, and the printed
- * map has no land route out of the North America inset — so the restriction was
- * unreachable.  12.3 naval transport (one land unit with the fleet) is now the
- * legal route, and it enforces the same gate.
+ * (or US allies) must first occupy both Mexico and Canada ... before US armies
+ * can leave the North America submap."  The printed map has no land route out of
+ * the inset, so the restriction was unreachable until 12.3 naval transport (one
+ * land unit with the fleet) became the legal route and enforced the same gate.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -158,8 +154,8 @@ describe("32.1 live US army route out of North America", () => {
     placeUnit(G, "US", "usArmy", "canada", 2);
     expect(usCanLeaveNorthAmerica(G).allowed).toBe(true);
     expect(navalTransport(G, makeCtx(), army.id, [fleet.id], "brittany")).toBeUndefined();
-    // 12.3: the transport crosses the North Atlantic, so the enemy UK may
-    // attempt the printed 19.1 interception before the landing.
+    // 12.3: the transport crosses the North Atlantic, so enemy UK may attempt
+    // the printed 19.1 interception before the landing.
     expect(G.pending?.kind).toBe("navalInterception");
     expect(resolveNavalInterception(G, makeCtx(), G.pending!, "skip")).toBe(true);
     expect(G.units[army.id].space).toBe("brittany");

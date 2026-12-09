@@ -1,22 +1,16 @@
 /**
- * Independent reference expectations for the Imperial Elegy map and tracks.
+ * Independent reference expectations for the map and tracks, each read from a
+ * source other than `constant/spaces.ts`:
  *
- * Every number here was read from a source other than `constant/spaces.ts`:
+ *  - `PLAYBOOK_START_KEYS` from the saved campaign-setup markers
+ *    (`data/generated/campaign-setup.json`, authoritative — the UK colonial marker
+ *    is on box 7) and the circled spaces on the printed displays.
+ *  - `TRACK_LENGTHS` and the printed-value tables from the six display images in
+ *    `public/imperial-elegy/displays/`; an array is indexed by track box.
+ *  - `ZONE_ALIASES`, `NON_SPACE_ZONES`, `SPACES_WITHOUT_ZONE` from the VASSAL
+ *    `Main Map` zone metadata (`data/generated/module.json`).
  *
- *  - `PLAYBOOK_START_KEYS` comes from the campaign-setup markers in the
- *    module's saved game (`data/generated/campaign-setup.json`) and the
- *    circled spaces on the printed player displays.  The saved markers are
- *    authoritative: for example the UK colonial-keys marker is on box 7.
- *  - `TRACK_LENGTHS` and the printed-value tables come from the six player
- *    display images in `public/imperial-elegy/displays/`.  A track's array is
- *    indexed by the track box, so a display whose last box is 6 needs seven
- *    entries.
- *  - `ZONE_ALIASES`, `NON_SPACE_ZONES` and `SPACES_WITHOUT_ZONE` describe the
- *    VASSAL `Main Map` zone metadata (`data/generated/module.json`), including
- *    the handful of zone names that carry a printed typo or a region suffix.
- *
- * Keep this file limited to reference data.  The assertions live in
- * `mapValidation.test.ts`.
+ * Reference data only; the assertions live in `mapValidation.test.ts`.
  */
 import {Power} from "../types";
 
@@ -29,9 +23,8 @@ export interface KeyStart {
 /** Campaign setup key totals, read from the playbook display markers. */
 export const PLAYBOOK_START_KEYS: Record<Power, KeyStart> = {
   GE: {territorial: 5, colonial: 0},
-  // The saved campaign marker is on Colonial Key-7, not 9.  India counts twice
-  // (Crown Jewel), so the seven boxes are Canada, South Africa, India (x2),
-  // Bengal, Singapore and Australia/New Zealand.
+  // The saved marker is on Colonial Key-7, not 9. India counts twice (Crown Jewel),
+  // so the seven boxes are Canada, South Africa, India (x2), Bengal, Singapore and Australia/New Zealand.
   UK: {territorial: 5, colonial: 7},
   FR: {territorial: 9, colonial: 0},
   AU: {territorial: 9, colonial: 0},
@@ -39,10 +32,7 @@ export const PLAYBOOK_START_KEYS: Record<Power, KeyStart> = {
   OT: {territorial: 8, colonial: 0, arab: 5},
 };
 
-/**
- * Manpower printed in each key-track box, transcribed from the player
- * displays.  The array is indexed by the number of keys controlled.
- */
+/** Manpower per key-track box, transcribed from the displays; indexed by keys held. */
 export const KEY_MANPOWER_EXPECTED: Record<Power, number[]> = {
   GE: [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5],
   UK: [1, 1, 1, 2, 2, 3],
@@ -60,10 +50,8 @@ export interface TrackLengths {
 }
 
 /**
- * Number of printed boxes on each player display.  Manpower arrays are indexed
- * by the key box.  A final box that prints only "AUTO VICTORY" is omitted
- * (GE/FR/AU box 15, RU box 20, OT box 14); a final box that also prints a
- * manpower value is included (UK Colonial Keys 17+ prints MP=4).
+ * Printed boxes per display. A final box printing only "AUTO VICTORY" is omitted
+ * (GE/FR/AU 15, RU 20, OT 14); one that also prints manpower is kept (UK 17+).
  */
 export const TRACK_LENGTHS: Record<Power, TrackLengths> = {
   GE: {stability: 7, industryCards: 8, keyManpower: 15},
@@ -75,10 +63,8 @@ export const TRACK_LENGTHS: Record<Power, TrackLengths> = {
 };
 
 /**
- * Printed UK Colonial Keys track values at the boxes that carry an explicit
- * label: box 4 = MP 1, box 8 = MP 2, box 12 = MP 3 and box 17+ = MP 4.  Box 14
- * also prints "+1 card", which is a card bonus rather than a manpower step and
- * is therefore not asserted here.
+ * Printed UK Colonial Keys manpower: box 4 = 1, box 8 = 2, box 12 = 3, 17+ = 4.
+ * Box 14 prints "+1 card", a card bonus, so it is not asserted here.
  */
 export const UK_SECONDARY_KEY_MANPOWER_EXPECTED: {index: number; value: number}[] = [
   {index: 7, value: 1},
@@ -95,9 +81,8 @@ export const UK_SECONDARY_KEY_MANPOWER_EXPECTED: {index: number; value: number}[
 ];
 
 /**
- * The rulebook's Arab key spaces for the Ottoman Empire (33.6).  This set is
- * duplicated here intentionally so a change in the engine constant cannot make
- * the validation agree with itself.
+ * 33.6's Arab key spaces for the Ottomans, duplicated intentionally so a change in
+ * the engine constant cannot make the validation agree with itself.
  */
 export const OT_ARAB_KEY_SPACES: string[] = ["syria", "mecca", "baghdad", "mosul", "palestine"];
 
@@ -110,11 +95,9 @@ export const NON_SPACE_ZONES: string[] = [
 ];
 
 /**
- * Spaces whose printed position is not present in the generated `Main Map`
- * zones: the North America inset (The South, Mexico), the Africa inset, and
- * Rome.  The VASSAL module has no zone for the Papal States capital even though
- * the printed map shows the star-shaped Rome space, so its coordinates are
- * reviewed against the map image rather than a zone bounding box.
+ * Spaces absent from the generated `Main Map` zones: the North America inset, the
+ * Africa inset and Rome. VASSAL has no zone for the Papal capital, so Rome's
+ * coordinates are reviewed against the map image rather than a bounding box.
  */
 export const SPACES_WITHOUT_ZONE: string[] = [
   "the-south",

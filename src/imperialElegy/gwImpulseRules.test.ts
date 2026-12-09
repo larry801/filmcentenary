@@ -60,8 +60,7 @@ test("a card funds one immediate different action, cannot be banked or used for 
   expect(gwMarch(G, ctx("GE"), army.id, "pomerania")).toBeUndefined();
   expect(G.powers.GE.gwBudget).toBe(4);
   expect(gwActionAllowance(G, "GE", "rail")).toMatchObject({ok: false, reason: "actionUsed"});
-  // 27.1/27.2: the card is faceup at the table once played, and the log
-  // announces it (`gwCardPlayed`), so the ledger may name it from then on.  A
+  // 27.1/27.2: the played card is faceup and logged, so the ledger may name it; a
   // card still in hand is private because `cardId` is only written at the play.
   const seen = redactForView(G, "2").gw!.impulse!;
   expect(seen.cardPlayed).toBe(true);
@@ -145,8 +144,7 @@ test("a neutral impulse cannot open GW #2 on GW turn 0, and GW #5 needs a facedo
   G.powers.GE.gwBudget = G.powers.FR.gwBudget = 0;
   expect(gwPass(G, ctx("GE"))).toBeUndefined();
   expect(G.gw!.neutralImpulses).toMatchObject({order: ["UK", "AU", "RU", "OT"], index: 0});
-  // GW #2 is printed "cannot be played on GW turn 0": without a side there is
-  // no major to bring in, and without a unified Italy there is no offer.
+  // GW #2 is printed "cannot be played on GW turn 0": no side means no major to bring in.
   G.powers.UK.gwCard = "IE-GW-02";
   expect(gwCardProblem(G, "UK", "event")).toBe("cardWindow");
   expect(playGwCardMove(G, ctx("UK"), "event")).toBe(INVALID_MOVE);
@@ -154,8 +152,7 @@ test("a neutral impulse cannot open GW #2 on GW turn 0, and GW #5 needs a facedo
   G.activePower = "OT";
   G.powers.OT.gwCard = "IE-GW-02";
   expect(gwCardProblem(G, "OT", "event")).toBe("cardWindow");
-  // GW #5's normal event flips a facedown card; with none the UI and the
-  // engine must both refuse it.
+  // GW #5's normal event flips a facedown card; with none both UI and engine refuse.
   G.powers.OT.gwCard = "IE-GW-05";
   G.gw!.combatCardsInFront = [];
   expect(gwCardProblem(G, "OT", "event")).toBe("cardWindow");
@@ -163,12 +160,10 @@ test("a neutral impulse cannot open GW #2 on GW turn 0, and GW #5 needs a facedo
 });
 
 test("the tray's GW card gate is the move's: GW #2's turn-0 offer is one rule", () => {
-  // `HandTray` draws its two GW buttons from `gwCardProblem` alone, so anything
-  // the move refuses must be a problem here.  GW #2 was the case that drifted:
-  // its "cannot be played on GW turn 0" exception lived as a hand-written copy
-  // of `majorEntryOptions` in `gwImpulse`, and the tray therefore offered a
-  // turn-0 event the reducer rejected.  The offer is now one predicate, read by
-  // both, and every branch below asserts the two answers together.
+  // `HandTray` draws its two GW buttons from `gwCardProblem` alone, so anything the
+  // move refuses must be a problem here. GW #2 was the drift: a hand-written copy of
+  // `majorEntryOptions` offered a turn-0 event the reducer rejected; both now read
+  // one predicate, and every branch asserts the two answers together.
   const armed = (): ImperialElegyState => {
     const G = game();
     G.gw!.turn = 0;
@@ -182,8 +177,7 @@ test("the tray's GW card gate is the move's: GW #2's turn-0 offer is one rule", 
     G.activePower = "GE";
     G.powers.GE.gwCard = "IE-GW-02";
     beginGwImpulse(G, "GE");
-    // A normal event follows the ordinary action (27.2), so the impulse must
-    // already have spent its budget CP.
+    // A normal event follows the ordinary action (27.2), so the impulse has spent its budget CP.
     G.gw!.impulse = {...G.gw!.impulse!, budgetAction: "refit"};
     return G;
   };
@@ -206,8 +200,7 @@ test("the tray's GW card gate is the move's: GW #2's turn-0 offer is one rule", 
   expect(tray(spent)).toBe("cardWindow");
   expect(move(spent)).toBe(INVALID_MOVE);
 
-  // From GW turn 1 on the printed card is playable with anyone still able to
-  // join, and its own fallback removes it when nobody can.
+  // From GW turn 1 on the card is playable while anyone can join; its fallback removes it.
   const later = armed();
   later.gw!.turn = 1;
   later.flags.gwMajorEntryOutbreak = true;
@@ -216,7 +209,6 @@ test("the tray's GW card gate is the move's: GW #2's turn-0 offer is one rule", 
   expect(tray(later)).toBeNull();
   expect(move(later)).toBeUndefined();
 
-  // A seat with no GW card has no button to press and no move to send.
   const empty = armed();
   empty.powers.GE.gwCard = null;
   expect(tray(empty)).toBe("cardWindow");

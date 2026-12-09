@@ -21,12 +21,9 @@ export const seatPower = (seat: string | number | null | undefined): Power | und
 export const powerSeat = (power: Power): string => String(IE_SEATS.indexOf(power));
 
 /**
- * The printed scenarios the lobby may start (`IE_playbook.pdf` pp. 3-10).
- *
- * Scenario 4 "No GW" is a victory-condition modifier rather than a setup of its
- * own ("Set up whichever scenario you wish to play and modify the victory
- * conditions as follows"), so it is offered as a toggle next to the picker
- * (`IE_NO_GW_LABEL`) and travels in `setupData.noGw`.
+ * The printed scenarios the lobby may start (`IE_playbook.pdf` pp. 3-10).  Scenario
+ * 4 "No GW" is a victory-condition modifier, not a setup of its own, so it is a
+ * toggle next to the picker (`IE_NO_GW_LABEL`) carried in `setupData.noGw`.
  */
 export const IE_SCENARIOS = SCENARIO_OPTIONS;
 
@@ -44,13 +41,10 @@ export const IE_NO_GW_SETUP_KEY = NO_GW_SETUP_KEY;
 // ---------------------------------------------------------------------------
 
 /**
- * The engine always runs all six printed seats: every power owns a hand, a
- * deck and a national characteristic, and the phase flow walks `POWERS` by
- * name.  A human-vs-human match is therefore "six seats, some of them played
- * by the Rule 34 bot": the match is still created with six boardgame.io
- * players, and `setupData.bots` names the powers the server drives.
- *
- * The lobby offers 2–6 human seats; the remaining seats are bots.
+ * The engine always runs all six printed seats (every power owns a hand, deck and
+ * characteristic, and the phase flow walks `POWERS` by name), so a match is "six
+ * seats, some played by the Rule 34 bot": six boardgame.io players, with
+ * `setupData.bots` naming the bot powers.  The lobby offers 2–6 humans.
  */
 export const IE_MIN_HUMANS = 2;
 export const IE_MAX_HUMANS = IE_SEATS.length;
@@ -81,11 +75,9 @@ export interface IESetupData {
 }
 
 /**
- * Read and validate the scenario of a `setupData` bag.
- *
- * An absent or unknown id reads as the campaign instead of refusing the match:
- * the scenario only changes the opening position and a few printed rules, and a
- * bad token (an old client, a hand-written fixture) should not block a table.
+ * Read and validate the scenario of a `setupData` bag.  An absent or unknown id
+ * reads as the campaign rather than refusing the match: a bad token (an old client,
+ * a hand-written fixture) should not block a table.
  */
 export const parseScenarioId = (setupData: unknown): ScenarioId => {
   if (setupData === null || typeof setupData !== "object" || Array.isArray(setupData)) return "campaign";
@@ -93,10 +85,8 @@ export const parseScenarioId = (setupData: unknown): ScenarioId => {
 };
 
 /**
- * Read Scenario 4's "No GW" modifier.
- *
- * Only a real `true` turns it on; every other value reads as a normal scenario,
- * so a stale save or a typo cannot silently change how a Great War is scored.
+ * Read Scenario 4's "No GW" modifier; only a real `true` turns it on, so a stale
+ * save or typo cannot change how a Great War is scored.
  */
 export const parseNoGw = (setupData: unknown): boolean => {
   if (setupData === null || typeof setupData !== "object" || Array.isArray(setupData)) return false;
@@ -111,11 +101,8 @@ const isPower = (value: unknown): value is Power =>
   typeof value === "string" && (POWERS as readonly string[]).includes(value);
 
 /**
- * Read and validate the bot list of a `setupData` bag.
- *
- * Returns `undefined` when the bag names something that is not a subset of the
- * six printed powers.  An absent list is an empty list: a six-human match and a
- * six-bot match are the two ends of the same scale.
+ * Read and validate the bot list of a `setupData` bag; `undefined` when it names
+ * anything outside the six printed powers.  An absent list is an empty list.
  */
 export const parseBotPowers = (setupData: unknown): Power[] | undefined => {
   if (setupData === undefined || setupData === null) return [];
@@ -133,13 +120,10 @@ export const parseBotPowers = (setupData: unknown): Power[] | undefined => {
 };
 
 /**
- * Read and validate the bot difficulty of a `setupData` bag.
- *
- * Rule 34.1 sets the level once per match ("in theory, players can set
- * difficulty level for each bot, but this may be hard to keep track of"), so a
- * single value covers every bot seat.  An absent or unknown value reads as the
- * default instead of refusing the match: difficulty only changes bot play, and
- * a bad token should not be able to block a table.
+ * Read and validate the bot difficulty of a `setupData` bag.  Rule 34.1 sets the
+ * level once per match ("in theory, players can set difficulty level for each bot,
+ * but this may be hard to keep track of"); an absent or unknown value reads as the
+ * default, since difficulty only changes bot play.
  */
 export const parseBotDifficulty = (setupData: unknown): BotDifficulty => {
   if (setupData === null || typeof setupData !== "object" || Array.isArray(setupData)) {
@@ -167,13 +151,9 @@ export const humanPowers = (bots: readonly Power[]): Power[] =>
   IE_SEATS.filter((power) => !bots.includes(power));
 
 /**
- * Flip one seat between human and bot for the lobby's seat picker, keeping the
- * six-seat roster and returning it in printed order.
- *
- * The lobby's human minimum (`IE_MIN_HUMANS`) is enforced here because it is a
- * rule for *creating* a match: a bot list that would leave fewer humans is not
- * offered.  A live handover is not bound by it — the seat keeps playing either
- * way — so the in-match move does not use this helper.
+ * Flip one seat between human and bot for the lobby picker, keeping the roster in
+ * printed order.  `IE_MIN_HUMANS` is enforced here for *creating* a match; a live
+ * handover is not bound by it, so the in-match move does not use this helper.
  */
 export const toggleBotSeat = (bots: readonly Power[], power: Power): Power[] => {
   const next = new Set(bots);
@@ -187,11 +167,9 @@ export const canToggleBotSeat = (bots: readonly Power[], power: Power): boolean 
   bots.includes(power) || IE_SEATS.length - botPowersOf({bots: [...bots, power]}).length >= IE_MIN_HUMANS;
 
 /**
- * Read the bot seats of a live game state.
- *
- * `G.bots` is the public list `engine/setup.ts` copies from `setupData`; a
- * hotseat match has no list at all.  Unknown or duplicate entries are dropped
- * instead of trusted, because the field travels over the wire.
+ * Read the bot seats of a live state (`G.bots`, the public list `engine/setup.ts`
+ * copies from `setupData`; a hotseat match has none).  Unknown or duplicate entries
+ * are dropped rather than trusted: the field travels over the wire.
  */
 export const botPowersOf = (G: {bots?: unknown} | null | undefined): Power[] => {
   const bots = G?.bots;
@@ -208,17 +186,12 @@ export const isBotPower = (G: {bots?: unknown} | null | undefined, power: Power)
   botPowersOf(G).includes(power);
 
 /**
- * Rule 34 — hand a seat over to the bot, or take it back, during a match.
- *
- * Any seat can do this, not just the tail seats a lobby filled in: a player may
- * step out at any phase (misclick, lost connection, "play it out"), and a bot
- * seat can be reclaimed by a returning player.  The seat's own controllers learn
- * the new answer from `G.bots`, and the server driver reads the same list on its
- * next tick, so a handover is immediate and needs no restart.
- *
- * Only the seat's own client may call it: `playerID` must name the seat, which
- * is how a local hotseat board (one client per seat) and an online seat pass
- * their own id.  Nobody can force a bot onto an opponent.
+ * Rule 34 — hand a seat over to the bot, or take it back, during a match.  Any seat
+ * can do this, not just the tail seats a lobby filled in: a player may step out at
+ * any phase (misclick, lost connection, "play it out") and a bot seat can be
+ * reclaimed.  Controllers and the server driver read `G.bots`, so a handover needs
+ * no restart; only the seat's own client may call it (`playerID` must name the
+ * seat), so nobody can force a bot onto an opponent.
  */
 export const handOverSeat = (
   G: {bots?: unknown},
@@ -235,11 +208,9 @@ export const handOverSeat = (
 };
 
 /**
- * The lobby's "humans + bots" split: the last `6 - humanCount` seats are bots.
- *
- * A count outside 0–6 is clamped to that range, but the *minimum* of two humans
- * is not enforced here — that is `validateIESetupData`'s job, so a table the
- * lobby must not create is refused instead of silently becoming a legal one.
+ * The lobby's "humans + bots" split: the last `6 - humanCount` seats are bots.  A
+ * count outside 0–6 is clamped, but the two-human minimum is left to
+ * `validateIESetupData` so an illegal table is refused.
  */
 export const botsForHumanCount = (humanCount: number): Power[] => {
   const humans = Number.isFinite(humanCount) ? Math.trunc(humanCount) : 0;
@@ -252,13 +223,10 @@ export const firstHumanSeat = (bots: readonly Power[]): number =>
   Math.max(0, IE_SEATS.findIndex((power) => !bots.includes(power)));
 
 /**
- * The lobby's `validateSetupData` for Imperial Elegy.
- *
- * boardgame.io calls this before creating the match.  The engine needs all six
- * seats, so `numPlayers` must be six even when fewer humans play; the human
- * count is `6 - bots.length` and must leave room for at least two humans (a
- * table of one human and five bots is the hotseat solo entrance, not an online
- * match).
+ * The lobby's `validateSetupData` for Imperial Elegy.  The engine needs all six
+ * seats, so `numPlayers` must be six even with fewer humans; the human count is
+ * `6 - bots.length` and must leave at least two (one human and five bots is the
+ * hotseat solo entrance).
  */
 export const validateIESetupData = (setupData: unknown, numPlayers: number): string | undefined => {
   if (numPlayers !== IE_SEATS.length) {

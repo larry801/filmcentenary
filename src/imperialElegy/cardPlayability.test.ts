@@ -1,10 +1,7 @@
 /**
- * Printed "Playable if / after" event gates (12.x card play).
- *
- * The predicate is engine-wide and the board renders the same decision, so a
- * disabled event button and a rejected `playCard(..., "event")` always agree.
- * CP play is deliberately untouched: a card may still be spent for CP unless
- * its own printed text says otherwise.
+ * Printed "Playable if / after" event gates (12.x card play).  The predicate is
+ * engine-wide, so a disabled event button and a rejected `playCard(..., "event")`
+ * agree; CP play stays untouched unless the card's own text says otherwise.
  */
 jest.mock("./components/theme", () => {
   const React = require("react");
@@ -118,8 +115,7 @@ const CASES: GateCase[] = [
     reason: "italy-unified",
     block: (G) => { G.persistent.italyUnified = true; },
     allow: () => undefined,
-    // A70 is printed "Playable by France and Austria"; use a legal power so the
-    // specific Italy-unified reason is what this case pins.
+    // A70 is printed "Playable by France and Austria"; FR isolates the Italy-unified reason.
     power: "FR",
   },
   {
@@ -282,7 +278,6 @@ describe("printed event playability — board gate", () => {
     ctx: makeCtx([], "0"),
     moves: {},
     playerID: "0",
-    // The card buttons under test live in the hand tray.
     handOpen: true,
       expandHand: true,
   }));

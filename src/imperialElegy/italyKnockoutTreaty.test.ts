@@ -1,15 +1,13 @@
 /**
- * Rules 15.6 / 16.1.6 — a unified Italy knocked out of a limited war.
- *
- * "Occupying the capital of a player who is not a primary belligerent
- * immediately knocks that player out of the war and grants the occupying player
- * a special treaty option during the victory step (see 16.1.6).  Italy can be
- * knocked out of a war if Rome is occupied, but minor powers are never knocked
- * out of a war."  Italy is a non-player major, so it never appears in
- * `war.knockedOut`; the captor still chooses one ordinary 16.2 option, which
- * can only be imposed on Italy.  These tests pin the live chooser and the
- * option restrictions that replace the former automatic "Rome goes to the
- * occupier" settlement.
+ * Rules 15.6 / 16.1.6 — a unified Italy knocked out of a limited war:
+ * "Occupying the capital of a player who is not a primary belligerent immediately
+ * knocks that player out of the war and grants the occupying player a special
+ * treaty option during the victory step (see 16.1.6) ... but minor powers are
+ * never knocked out of a war." Italy is a non-player major, so it never appears
+ * in `war.knockedOut`; the captor still chooses one ordinary 16.2 option, which
+ * can only be imposed on Italy. These tests pin the live chooser and the option
+ * restrictions that replace the former automatic "Rome goes to the occupier"
+ * settlement.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, WarState} from "./types";
@@ -56,7 +54,7 @@ const italyState = (): ImperialElegyState => {
 
 /**
  * GE attacks UK; Italy is the defender's non-player major ally and GE occupies
- * Rome, so the knockout is made by the attacking side (captor GE).
+ * Rome, so the attacking side (captor GE) makes the knockout.
  */
 const geAttacksUkWithItaly = (G: ImperialElegyState): WarState => {
   G.spaces.rome.occupiedBy = "GE";

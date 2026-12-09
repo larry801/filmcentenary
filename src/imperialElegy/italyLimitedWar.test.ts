@@ -1,11 +1,8 @@
 /**
- * Rule 15.4.1 / 14.0 — a unified Italy in a limited war.
- *
- * "Italy is controlled by their player ally who is the primary belligerent.
- * Italian units move and attack during the Italian wartime impulse, which is
- * always last.  They use the Italian budget, which always starts at 2."  Rule
- * 14.0 also lets "all minor power allies, and a unified Italy, join the war at
- * the primary belligerent's discretion."
+ * Rule 15.4.1 / 14.0 — a unified Italy in a limited war: Italy is controlled by
+ * its player ally as primary belligerent, Italian units move last on the
+ * Italian budget (always starts at 2), and 14.0 lets "all minor power allies,
+ * and a unified Italy, join the war at the primary belligerent's discretion."
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, WarState} from "./types";
@@ -121,21 +118,18 @@ describe("15.6 Rome knocks Italy out of the war", () => {
     expect(G.log.some((entry) => entry.key === "italyKnockedOut")).toBe(true);
 
     const victory = classifyVictory(G, war);
-    // 15.6 treats Italy as a knockout target: one 16.1.6 option, chosen by the
-    // power that took Rome (GE, the defender here) — not auto-ceded.
+    // 15.6 treats Italy as a knockout target: one 16.1.6 option, chosen by the power that took Rome (GE) — not auto-ceded.
     expect(victory.italyKnockout).toMatchObject({power: "Italy", by: "defender", captor: "GE"});
     expect(victory.totalTreatyOptions).toBe(1);
     expect(G.spaces.rome.control).toBe("IT");
 
-    // All player belligerents have passed, so the war settles through the live
-    // chooser instead of the removed deterministic cession.
+    // All player belligerents have passed, so the war settles through the live chooser.
     war.passed = ["UK", "FR", "GE"];
     const ctx = makeCtx(seat("GE"));
     expect(resolveWar(G, ctx)).toBeUndefined();
     expect(G.pending?.kind).toBe("treatyOption");
     expect(G.pending?.power).toBe("GE");
-    // UK won the primary; Italy was knocked out by the losing side (GE), so
-    // 16.1.6 gives GE its mandatory Italy pick after the winner.
+    // UK won the primary; Italy was knocked out by the loser (GE), so 16.1.6 gives GE its mandatory Italy pick after the winner.
     expect(G.pending?.context?.stage).toBe("loser");
     expect((G.pending?.options ?? []).map((option) => option.id)).toContain("territorialCession#Italy");
     // Nothing is ceded until the captor answers.

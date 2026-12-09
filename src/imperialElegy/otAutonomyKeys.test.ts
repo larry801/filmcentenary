@@ -1,11 +1,11 @@
 /**
- * 33.6 Local Autonomy: "Keys with Arab or Egyptian nationality only count
- * towards OT's total Arab keys.  Tunisia and Tripoli neither count as keys nor
- * for power projection unless OT can trace a Loc to the keys by land."
+ * 33.6 Local Autonomy: "Keys with Arab or Egyptian nationality only count towards
+ * OT's total Arab keys.  Tunisia and Tripoli neither count as keys nor for power
+ * projection unless OT can trace a Loc to the keys by land."
  *
- * Tripoli and Tunisia print no `keyType`, so the clause used to be a no-op.
- * They now carry the typed `otLandLocKeyType` ("territorial") that only the
- * Ottomans see, and `recomputeTracks` applies the land-LoC test.
+ * Tripoli and Tunisia print no `keyType`, so the clause was a no-op; they now
+ * carry `otLandLocKeyType` ("territorial") seen only by the Ottomans, and
+ * `recomputeTracks` applies the land-LoC test.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState} from "./types";
@@ -56,11 +56,9 @@ describe("33.6 Local Autonomy — conditional keys", () => {
 
   test("a land LoC to another OT key makes them count", () => {
     const G = fresh();
-    // Egypt under OT control creates the land route Egypt - Great Sand Sea -
-    // Benghazi - Tripoli - Tunisia.
+    // Egypt under OT control creates the land route via Great Sand Sea and Benghazi.
     G.spaces.egypt.control = "OT";
-    // Benghazi–Egypt is a SEA edge, not the named land route. The intervening
-    // Great Sand Sea must be controlled too (5.6 / 33.6).
+    // Benghazi–Egypt is a SEA edge, so Great Sand Sea must be controlled (5.6/33.6).
     expect(hasOtAutonomyLandLoc(G, "tripoli")).toBe(false);
     G.spaces["great-sand-sea"].control = "OT";
     recomputeTracks(G);

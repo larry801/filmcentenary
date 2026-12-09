@@ -3,9 +3,9 @@
  *
  * Jest here is the static-markup environment (no jsdom), so these tests pin the
  * markup a browser receives: every visible card in a log line is its own
- * `<button>` carrying the printed CP and the title, and the sentence around it
- * still reads exactly as `logText` says.  The click itself (opening the
- * inspector) is covered by the controls e2e suite.
+ * `<button>` carrying the printed CP and title, and the sentence around it still
+ * reads as `logText` says.  The click (opening the inspector) is covered by the
+ * controls e2e suite.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";

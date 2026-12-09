@@ -1,12 +1,7 @@
 /**
- * Rule 25.7 — the alliance-set Great War turn order.
- *
- * "Each alliance sets their turn order secretly ... The alliance with the GE
- * player always goes first (although GE does not have to get the first
- * impulse)."  `chooseGwOrder` lets one member of each alliance submit its
- * permutation during GW turn 0 planning; `rebuildGwOrder` folds the chosen
- * orders into the printed alternating track (25.7.1 bonus slots kept), and an
- * alliance that never submits one keeps its 4.3 seat order.
+ * 25.7: each alliance secretly sets its GW turn order; GE's alliance always goes
+ * first (GE need not take the first impulse). `chooseGwOrder` takes one permutation
+ * per alliance in GW turn 0 planning; a silent alliance keeps its 4.3 seat order.
  */
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -52,8 +47,7 @@ describe("25.7 the alliance sets its Great War impulse order", () => {
     expect(G.phase).toBe("gwPlanning");
     expect(G.gw!.order).toEqual(["GE", "UK", "AU", "FR", "RU", "bonus"]);
     expect(G.gw!.bonusImpulseSide).toBe("te");
-    // GE's alliance leads, but nothing has forced GE to take the first impulse
-    // once an order is chosen.
+    // GE's alliance leads, but nothing forces GE to take the first impulse.
     expect(G.gw!.orderChoice).toEqual({te: null, ta: null});
   });
 
@@ -65,7 +59,6 @@ describe("25.7 the alliance sets its Great War impulse order", () => {
     quietManeuverStart(G);
     expect(startGwManeuver(G, ctxFor("AU")).ok).toBe(true);
     expect(G.phase).toBe("gwManeuver");
-    // The first impulse of GE's alliance is now AU, not GE.
     expect(G.activePower).toBe("AU");
   });
 
@@ -89,10 +82,8 @@ describe("25.7 the alliance sets its Great War impulse order", () => {
     // A valid submission lands once.
     expect(chooseGwOrder(G, ctxFor("GE"), "ta", ["AU", "GE", "RU"])).toBeUndefined();
     expect(chooseGwOrder(G, ctxFor("RU"), "ta", ["GE", "RU", "AU"])).toBe(INVALID_MOVE);
-    // The other alliance may also submit its first choice.
     expect(chooseGwOrder(G, ctxFor("FR"), "te", ["FR", "UK"])).toBeUndefined();
     expect(chooseGwOrder(G, ctxFor("UK"), "te", ["FR", "UK"])).toBe(INVALID_MOVE);
-    // Outside planning the choice is closed.
     G.phase = "gwManeuver";
     expect(chooseGwOrder(G, ctxFor("FR"), "te", ["UK", "FR"])).toBe(INVALID_MOVE);
   });

@@ -1,16 +1,9 @@
 /**
- * 12.1 Construct Fort — placement, level and the 1 CP upgrade.
- *
- * The action printed on the player aid is "Construct Fort: 1–2 CP; fort level =
- * CP spent, max 3 forts per player, a fort can be upgraded for 1 CP (not to
- * level 3)".  This suite pins the three clauses the engine used to miss:
- *
- *  - a fort is built only where the power controls the space or stands in it,
- *    so a great power cannot drop one into another power's capital;
- *  - a new fort may be level 1 (1 CP) or level 2 (2 CP);
- *  - an existing fort of your own is upgraded one level for 1 CP, never to 3.
- *
- * Plus 20.1's Militarism benefit, which protects a fort — the player's own.
+ * 12.1 Construct Fort: 1–2 CP, fort level = CP spent, max 3 per player, an own
+ * fort upgrades for 1 CP (never to level 3). Pins the three clauses the engine
+ * used to miss: build only where the power controls or stands (not another
+ * power's capital), a new fort is level 1 or 2, and an upgrade is one level for
+ * 1 CP. Plus 20.1's Militarism benefit, which protects the player's own fort.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";

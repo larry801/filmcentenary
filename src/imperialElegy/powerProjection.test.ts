@@ -1,13 +1,8 @@
 /**
- * 3.3.1 Power Projection / 33.6 Local Autonomy — the cached `flags.powerProjection`
- * track.
- *
- * Power projection is derived from port control and naval units, and players
- * can dominate the flashpoint at any point in a turn, so the engine stores a
- * cached value that must be refreshed whenever the board changes.  These tests
- * pin the derivation (including the Ottoman Tunisia/Tripoli land-LoC clause)
- * and the three live refresh points: the shared key recompute, a fleet build
- * and a mid-turn control change.
+ * 3.3.1 Power Projection / 33.6 Local Autonomy — the cached
+ * `flags.powerProjection` track, derived from port control and naval units and
+ * refreshed whenever the board changes.  Pins the derivation (including the
+ * Ottoman Tunisia/Tripoli land-LoC clause) and the three live refresh points.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, Unit} from "./types";
@@ -56,11 +51,8 @@ describe("3.3.1 power projection is a derived, cached track", () => {
     const G = fresh();
     expect(Object.fromEntries(POWERS.map((power) => [power, computePowerProjection(G, power)])))
       .toEqual(CAMPAIGN_SETUP.powerProjection);
-    // France's three points are North Atlantic, the Western Mediterranean port
-    // at Provence and the printed naval-base station at Algeria (3.3.1's
-    // port+base pairing); the printed FR 3 and the rule formula agree, so the
-    // setup display and the first end-phase recompute cannot disagree (and RU
-    // stays level with FR instead of dominating alone).
+    // France's three points: North Atlantic, the Provence port and the naval base at
+    // Algeria (3.3.1's port+base pairing), so setup and first recompute agree.
     expect(CAMPAIGN_SETUP.powerProjection.FR).toBe(3);
     expect(SPACES["hong-kong"].type).toBe("navalBase");
   });
@@ -74,7 +66,6 @@ describe("3.3.1 power projection is a derived, cached track", () => {
     refreshPowerProjection(G);
     expect(G.powers.OT.flags.powerProjection).toBe(computed);
 
-    // Idempotent: a second refresh cannot drift.
     refreshPowerProjection(G);
     expect(G.powers.OT.flags.powerProjection).toBe(computed);
   });
@@ -181,9 +172,8 @@ describe("3.3.1 printed port formula and rewards", () => {
     expect(G.powers.FR.cardMarkers).toBe(1);
     expect(G.powers.GE.cardMarkers).toBe(0);
     G.spaces.india.control = null; // UK 1, FR 1: UK no longer doubles FR.
-    // 12.0 allows one card per impulse, so the second resolution needs a fresh
-    // impulse: clear the spent-impulse flag rather than pretending a seat can
-    // play two cards back to back.
+    // 12.0 allows one card per impulse, so the second resolution needs a fresh impulse:
+    // clear the spent flag rather than pretending a seat can play two cards back to back.
     G.cpRemaining = 0;
     delete G.powers.GE.flags.actionCpSpentThisImpulse;
     G.powers.GE.hand = ["IE-A028"];
@@ -197,8 +187,7 @@ describe("33.6 Local Autonomy: Tunisia and Tripoli and power projection", () => 
   test("their ports do not count without a land line of communication", () => {
     const G = fresh();
     otFleet(G);
-    // Eastern Mediterranean 2 (ordinary ports + Rhodes), Black Sea 1, Indian Ocean 1, Western
-    // Mediterranean 1 (Benghazi only: Tunisia/Tripoli are excluded).
+    // East Med 2 (ports + Rhodes), Black Sea 1, Indian Ocean 1, West Med 1 (Benghazi only: Tunisia/Tripoli excluded).
     expect(computePowerProjection(G, "OT")).toBe(5);
 
     // Ceding the two autonomous keys changes nothing while there is no land LoC.
@@ -210,10 +199,8 @@ describe("33.6 Local Autonomy: Tunisia and Tripoli and power projection", () => 
   test("they count once linked by land, without stacking ordinary ports in the same box", () => {
     const G = fresh();
     otFleet(G);
-    // Egypt under Ottoman control is the printed land route (33.6).  Egypt's
-    // own Western Mediterranean port would mask the two keys inside the
-    // per-box cap, so narrow that port for this test only: the Ottomans then
-    // reach the box through Benghazi, Tripoli and Tunisia.
+    // Egypt under Ottoman control is the 33.6 land route; its own West Med port would mask
+    // the keys in the per-box cap, so narrow that port: Benghazi, Tripoli and Tunisia remain.
     G.spaces.egypt.control = "OT";
     G.spaces["great-sand-sea"].control = "OT";
     const egypt = SPACES.egypt;
@@ -221,8 +208,7 @@ describe("33.6 Local Autonomy: Tunisia and Tripoli and power projection", () => 
     try {
       egypt.ports = ["indian-ocean"];
       expect(hasOtAutonomyLandLoc(G, "tripoli")).toBe(true);
-      // East 2 + Black Sea 1 + West 1 + Indian 1. Extra ordinary ports
-      // cannot raise West to 2 without a naval base (3.3.1).
+      // East 2 + Black Sea 1 + West 1 + Indian 1; extra ordinary ports cannot raise West without a naval base (3.3.1).
       expect(computePowerProjection(G, "OT")).toBe(5);
 
       G.spaces.tripoli.control = "Egypt";
@@ -268,11 +254,9 @@ describe("live refresh points", () => {
 });
 
 /**
- * The 1870 and 1880 scenarios print their own power-projection line, so the
- * setup display must show it: the scenarios used to claim the print listed none
- * and started every power at 0, then jumped to the board's totals at the first
- * end phase.  France's printed 4 is the "+1" over the campaign's FR 3 that the
- * display used to miss.
+ * The 1870 and 1880 scenarios print their own power-projection line, so the setup
+ * display must show it: it used to start every power at 0 and jump to the board's
+ * totals at the first end phase.  France's printed 4 is the "+1" over FR 3.
  */
 describe("1870/1880 printed power-projection display", () => {
   const setupScenario = (id: "s1870" | "s1880"): ImperialElegyState =>
@@ -285,9 +269,8 @@ describe("1870/1880 printed power-projection display", () => {
     expect(pp.RU).toBe(3);
     expect(pp.OT).toBe(0);
     expect(pp.GE).toBe(0);
-    // The print's own "AU 0" disagrees with its map: Croatia is a port and AU
-    // starts with a squadron there, so 3.3.1 yields 1.  Storing the derived 1
-    // keeps the display equal to the first end-phase recompute.
+    // The print's "AU 0" disagrees with its map: Croatia is a port with an AU squadron, so
+    // 3.3.1 yields 1; storing it keeps the display equal to the first recompute.
     expect(pp.AU).toBe(1);
     expect(pp.AU).toBe(computePowerProjection(setupScenario(id), "AU"));
   });
@@ -298,8 +281,7 @@ describe("1870/1880 printed power-projection display", () => {
       expect(G.powers[power].flags.powerProjection).toBe(SCENARIOS[id].powerProjection[power]);
       expect(G.powers[power].flags.powerProjection).toBe(computePowerProjection(G, power));
     }
-    // Printed domination line: "UK 8, FR 4" means UK and FR dominate (a tie for
-    // second would dominate nobody, so FR's extra point is what earns the slot).
+    // Printed "UK 8, FR 4": both dominate (a tie for second would dominate nobody).
     expect(flashpointController(G, "powerProjection")).toEqual(["UK", "FR"]);
     // The same display after a full recompute pass: nothing moves.
     recomputeTracks(G);

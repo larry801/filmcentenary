@@ -19,9 +19,8 @@ export interface SpacePickerProps {
   /** Centre the map on a space without selecting it. */
   onFocus: (id: SpaceId) => void;
   /**
-   * Open on the search field.  The map's find control mounts the picker to be
-   * used straight away, so a phone does not have to press through a second
-   * disclosure to reach the search box.
+   * Open straight on the search field: the map's find control mounts the picker
+   * for immediate use, so a phone skips a second disclosure.
    */
   defaultOpen?: boolean;
 }
@@ -37,12 +36,8 @@ const REGION_LABEL: Record<string, {en: string; zh: string}> = {
 };
 
 /**
- * Searchable space chooser.
- *
- * The printed board has 145 spaces.  A 145-entry `<select>` is unreadable on a
- * phone and painful on a desktop, so this picker narrows by typed text — both
- * printed languages are searched, so "柏林" and "berlin" both find Berlin — and
- * puts the spaces that are legal right now at the top.
+ * Searchable space chooser for the printed board's 145 spaces: narrows by
+ * either printed language ("柏林" or "berlin") and lists legal targets first.
  */
 export const SpacePicker = ({
   G, locale, t, selected, targets, search, setSearch, onChoose, onFocus, defaultOpen = false,
@@ -117,10 +112,9 @@ export const SpacePicker = ({
               </button>
             ))}
           </div>
-          {/* A plain list of buttons: two independent controls per row, so a
-              listbox/option model would be invalid ARIA and would promise
-              arrow-key navigation this control does not implement.  Tabbing
-              reaches every button; `aria-current` marks the chosen space. */}
+          {/* Plain buttons: two independent controls per row, so a
+              listbox/option model would be invalid ARIA and promise arrow-key
+              navigation this control lacks.  `aria-current` marks the choice. */}
           <ul
             className="ie-picker-list"
             data-testid="ie-picker-list"

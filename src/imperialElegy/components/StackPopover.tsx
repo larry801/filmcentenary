@@ -1,27 +1,22 @@
 /**
  * The space card: what a space on the map actually is.
  *
- * Reported as "地块tooltip 内容太少 只显示有几个单位": the table's hover named
- * the space and counted its counters, and the sheet showed nothing at all until
- * a stack overflowed.  This card is the one place both presentations answer the
- * questions a player asks of a space before clicking it:
+ * One card that both map presentations open, so a player can read the space before
+ * clicking it:
  *
  *   who controls it       control, wartime occupation, key type, allies/influence
  *   what defends it       fort, pacification, rebellion, trench line, flashpoint
  *   how it connects       ports, adjacent spaces
- *   can an army stay here the seat's own supply (5.6)
+ *   can an army stay here the seat's own supply line (5.6)
  *   what stands on it     every counter group by power, kind and step state
  *
- * It keeps the name `StackPopover` and the `entries` prop because the map's
- * `+N` marker and the table both open it that way; given `G` and `space` it
- * renders the full card, and without them it falls back to the stack list it
- * always printed.
+ * It keeps the name `StackPopover` and the `entries` prop because the map's `+N`
+ * marker and the table both open it that way; given `G` and `space` it renders the
+ * full card, otherwise the stack list it always printed.
  *
- * It is a non-modal `role="dialog"`: Escape or the close button dismisses it.
- * The parent owns the open state, so nothing renders while `open` is false.
- * A card opened by *hover* must not take focus — the pointer crossing the board
- * would otherwise steal focus from whatever the player was typing in — so focus
- * moves onto the close button only when `focusOnOpen` says a press opened it.
+ * Non-modal `role="dialog"`: Escape or the close button dismisses it, the parent
+ * owns the open state, and focus moves onto the close button only when a press
+ * opened it — a card opened by *hover* must not steal focus.
  */
 import React from "react";
 import type {ImperialElegyState, Power, PowerOrMinor, SpaceId, UnitKind} from "../types";
@@ -155,18 +150,15 @@ const UnitRows = ({
 );
 
 /**
- * The card's static labels, in the reader's language.
- *
- * They are the words the Orders drawer's space page uses, but taken from
- * `bi(locale)` rather than `ieT()`: `ieT()` follows the *document* locale,
- * which in a hotseat is not necessarily the locale this card is drawn in, and
- * an English card came out half Chinese.
+ * The card's static labels, in the reader's language.  They are the words the
+ * Orders drawer's space page uses, but taken from `bi(locale)` rather than
+ * `ieT()`: `ieT()` follows the *document* locale, which in a hotseat need not be
+ * this card's, so an English card came out half Chinese.
  */
 const cardLabels = (locale: "en" | "zh_CN") => ({
   /**
-   * The shape `controlLabel` takes.  Only `seats` is read (`powerOrMinorLabel`
-   * asks it nothing else), and it is filled from the card's own locale rather
-   * than the document's.
+   * The shape `controlLabel` takes: only `seats` is read, filled from the card's
+   * own locale rather than the document's.
    */
   seats: {
     GE: bi(locale, "Germany", "德国"),
@@ -222,9 +214,8 @@ const SpaceCardBody = ({
   const keyType = effectiveKeyType(G, space);
   const flashpoints = spaceFlashpointNames(space, locale);
   const ports = (def.ports ?? []).map((id) => spaceLabel(id as SpaceId, locale));
-  // Adjacency is printed information: a player choosing a move wants the
-  // neighbours without tracing the sea routes by eye.  A frontier can have a
-  // dozen entries, so the list is capped and the rest is counted.
+  // Adjacency is printed information, and a frontier can have a dozen entries, so
+  // the list is capped and the rest is counted.
   const NEIGHBOURS_SHOWN = 6;
   const neighbours = neighboursOf(space).map((id) => spaceLabel(id, locale));
   const trench = trenchName(locale, state.trench ?? null, state.trenchLine);
@@ -319,8 +310,8 @@ export const StackPopover = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
-  // Move focus onto the close button so Escape and Tab stay inside a card the
-  // player opened by pressing something.  A hover-opened card stays unfocused.
+  // Move focus onto the close button so Escape and Tab stay inside a card opened
+  // by a press; a hover-opened card stays unfocused.
   React.useEffect(() => {
     if (open && focusOnOpen) closeRef.current?.focus({preventScroll: true});
   }, [open, focusOnOpen]);

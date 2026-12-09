@@ -88,10 +88,9 @@ const BOT_CELL_EMPTY = "#eae7d4";
 const BOT_GRID = [["GE", "UK"], ["FR", "AU"], ["RU", "OT"]] as const;
 
 /**
- * The printed BOT BOX (9.1 / 9.2): a 2×3 grid under the CP value.  A lit cell
- * names a power whose Rule 34 bot always plays this card for its event; the
- * rest read "—".  The data only carries the lit powers, so every other cell is
- * drawn in the blank parchment and the geometry matches the card.
+ * The printed BOT BOX (9.1 / 9.2): a 2×3 grid under the CP value. A lit cell names
+ * a power whose Rule 34 bot always plays this card for its event; the rest read
+ * "—", drawn as blank parchment at card-matching geometry.
  */
 const BotBoxGrid = ({y, powers, label}: {y: number; powers: readonly string[]; label: string}) => {
   const x = INSET;
@@ -146,8 +145,8 @@ export type CardFaceProps = {
 export const CardFace = React.memo((props: CardFaceProps) => {
   const {locale, card, goal, showTranslation = true} = props;
   const data = goal ?? card!;
-  // A caller that already holds the dictionary passes it in; this keeps a
-  // stubbed i18n module (several suites) from emptying every card face.
+  // A caller that already holds the dictionary passes it in, so a stubbed i18n
+  // module (several suites) does not empty every card face.
   const t: IEStrings = props.t ?? ieStringsFor(locale);
   const uid = React.useId();
   const kind = goal ? "goal" : card!.kind;
@@ -159,10 +158,8 @@ export const CardFace = React.memo((props: CardFaceProps) => {
   const bodyLines = wrapText(text, BODY_SIZE, TEXT_WIDTH);
   const titleBottom = 112 + titleLines.length * 28;
   const bodyY = titleBottom + 28;
-  // Rule 9.2 / 34.3.4: the printed BOT BOX sits under the CP value.  It is the
-  // 2×3 grid GE/UK, FR/AU, RU/OT; a lit cell names a power whose bot always
-  // plays that card for its event.  Drawn above the footer rule, and the card
-  // grows to hold it, so no printed marker is ever hidden.
+  // Rule 9.2 / 34.3.4: the BOT BOX sits under the CP value above the footer rule,
+  // and the card grows to hold it so no printed marker is hidden.
   const botBox = goal ? undefined : card!.botBox;
   const BOT_CELL_W = 34;
   const BOT_CELL_H = 13;

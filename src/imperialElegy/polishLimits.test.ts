@@ -17,13 +17,11 @@ import {createWarState, demobilizeWar} from "./engine/limitedWar";
 import {deployReserves, resolveEnd} from "./moves";
 
 /**
- * Rule 22.5 — Poland.
- *
- * The five printed Polish army counters are three standing armies plus the 4th
- * and 5th reserve armies held in the Polish reserve armies holding box (3.8).
- * An independent Poland builds two army steps in the end phase (20.3), may
- * build Polish spaces controlled + 1 armies, and its controlling player may
- * deploy one Polish reserve army with a wartime deploy-reserves action.
+ * Rule 22.5 — Poland. The five printed Polish army counters are three standing
+ * armies plus the 4th and 5th reserve armies held in the Polish reserve armies
+ * holding box (3.8). An independent Poland builds two army steps in the end phase
+ * (20.3), may build Polish spaces controlled + 1 armies, and its controlling
+ * player may deploy one Polish reserve army with a wartime deploy-reserves action.
  */
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
@@ -66,9 +64,7 @@ const prepareWartime = (G: ImperialElegyState, power: Power): void => {
   G.war.budgets[power] = 9;
 };
 
-// ---------------------------------------------------------------------------
 // 22.5(1) build limit and the Polish holding box
-// ---------------------------------------------------------------------------
 
 describe("22.5(1) Polish build limit", () => {
   test("Poland is independent only while it controls a Polish space", () => {
@@ -91,8 +87,7 @@ describe("22.5(1) Polish build limit", () => {
     G.spaces["west-ukraine"].control = "Poland";
     expect(polishArmyCap(G)).toBe(4);
     G.spaces.belorussia.control = "Poland";
-    // Four Polish spaces exist on the map, so the +1 allowance hits the
-    // five-counter ceiling exactly.
+    // Four Polish spaces exist on the map, so the +1 allowance hits the ceiling of five.
     expect(polishArmyCap(G)).toBe(5);
   });
 
@@ -101,8 +96,8 @@ describe("22.5(1) Polish build limit", () => {
     makeIndependent(G);
     G.spaces.galicia.control = "Poland";
     G.spaces["west-ukraine"].control = "Poland";
-    // The spaces + 1 allowance is 4, but only three standing army counters
-    // exist; the 4th/5th are reserve counters deployed by 22.5(2).
+    // The spaces + 1 allowance is 4, but only three standing army counters exist;
+    // the 4th/5th are reserve counters deployed by 22.5(2).
     expect(polishArmyCap(G)).toBe(4);
     expect(polishMapArmyCap(G)).toBe(3);
     prepareWartime(G, "GE");
@@ -116,8 +111,8 @@ describe("22.5(1) Polish build limit", () => {
     expect(registerPolishIndependence(G)).toBe(true);
     const box = G.nonPlayerBuildBox!;
     expect(box.minors).toContain("Poland");
-    // 22.5(1) counts map + box against "Polish spaces + 1": the 4th/5th
-    // counters are built by the 20.3/12.8 paths, not handed out at independence.
+    // 22.5(1) counts map + box against "Polish spaces + 1": the 4th/5th counters
+    // are built by the 20.3/12.8 paths, not handed out at independence.
     expect(box.poland?.reserveArmies).toHaveLength(0);
     expect(polishReserveIds(G)).toHaveLength(0);
     expect(polishArmyTotal(G)).toBe(0);
@@ -128,9 +123,7 @@ describe("22.5(1) Polish build limit", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 22.5(3) the two-step end-phase build
-// ---------------------------------------------------------------------------
 
 describe("22.5(3) independent Poland builds two army steps", () => {
   test("the build plan gives Poland two steps and is gated on independence", () => {
@@ -160,8 +153,8 @@ describe("22.5(3) independent Poland builds two army steps", () => {
     G.spaces["west-ukraine"].control = "Poland";
     G.nonPlayerBuildBox = buildBox();
     for (let i = 0; i < 3; i += 1) placeUnit(G, "Poland", "army", "poland", 2);
-    // Three spaces -> cap 4.  Three standing counters are on the map, so the
-    // only way to use the fourth step is the 4th/5th reserve counter in the box.
+    // Three spaces -> cap 4. Three standing counters are on the map, so the only
+    // way to use the fourth step is the 4th/5th reserve counter in the box.
     expect(polishArmyCap(G)).toBe(4);
     expect(polishMapArmyCap(G)).toBe(3);
     expect(nonPlayerBuildPlan(G)).toEqual([
@@ -177,8 +170,8 @@ describe("22.5(3) independent Poland builds two army steps", () => {
     G.nonPlayerBuildBox = buildBox();
     for (let i = 0; i < 3; i += 1) placeUnit(G, "Poland", "army", "poland", 2);
     prepareWartime(G, "GE");
-    // The 4th and 5th armies are reserve counters; the build step puts them in
-    // the holding box, and only 22.5(2) moves them to the map.
+    // The 4th and 5th armies are reserve counters; the build step puts them in the
+    // holding box, and only 22.5(2) moves them to the map.
     const plan = nonPlayerBuildPlan(G);
     expect(plan).toEqual([
       {minor: "Poland", home: "poland", action: "placeReserve", unitId: null, space: null},
@@ -189,9 +182,7 @@ describe("22.5(3) independent Poland builds two army steps", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 22.5(2) deploying a Polish reserve army with deploy reserves
-// ---------------------------------------------------------------------------
 
 describe("22.5(2) deploy one Polish reserve army", () => {
   const seedPolishReserves = (G: ImperialElegyState): void => {

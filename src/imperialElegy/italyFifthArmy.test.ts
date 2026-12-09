@@ -1,13 +1,9 @@
 /**
- * 22.3.1 Kingdom of Italy Table, result 5–6:
- * "Italy permanently gains an additional reserve army and an additional naval
- * unit."
- *
- * The printed Italian non-player counter row has five armies (three standing
- * from 22.2 plus two reserve counters) and three squadrons (one from 22.2 plus
- * two from repeated 5–6 results), so the grants are capped there.  A reserve
- * army is a `space: null` counter in Italy's reserve armies holding box (3.8 /
- * 5.1.2), never a fourth or fifth standing army on the map.
+ * 22.3.1 Kingdom of Italy Table, result 5–6: "Italy permanently gains an
+ * additional reserve army and an additional naval unit."  The printed row has
+ * five armies (three standing from 22.2 plus two reserve) and three squadrons,
+ * so grants are capped there.  A reserve army is a `space: null` counter in
+ * Italy's reserve box (3.8 / 5.1.2), never another standing army on the map.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Unit} from "./types";

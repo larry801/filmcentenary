@@ -1,8 +1,7 @@
 /**
  * Rule 29.3 / 15.2.3 — a neutral's free deploy-reserves action places reserve
- * armies with the typed "deployed this impulse" marker; the marker is cleared
- * when the next impulse starts, so the army cannot move in the impulse it was
- * placed.
+ * armies with the typed "deployed this impulse" marker, cleared when the next
+ * impulse starts so the army cannot move in the impulse it was placed.
  */
 
 import type {Ctx} from "boardgame.io";

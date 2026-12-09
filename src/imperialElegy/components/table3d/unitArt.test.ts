@@ -1,7 +1,7 @@
 /**
  * Unit faces: every counter a stack can produce must resolve to a file the
- * extraction script actually published, a two-step counter must flip to its
- * printed back, and the reserve army must carry the module's badge.
+ * extraction script published, a two-step counter must flip to its printed back,
+ * and the reserve army must carry the module's badge.
  */
 import {existsSync} from "fs";
 import {join} from "path";

@@ -43,9 +43,7 @@ const newWar = (
   return war;
 };
 
-// ---------------------------------------------------------------------------
 // War aim validation
-// ---------------------------------------------------------------------------
 
 test("war aim validation: liberation requires a home space or rebellion", () => {
   const G = fresh();
@@ -129,9 +127,7 @@ test("war declaration helpers expose the conquest penalty and base budget", () =
   expect(war.startedTurn).toBe(G.turn);
 });
 
-// ---------------------------------------------------------------------------
 // Alliance calls
-// ---------------------------------------------------------------------------
 
 test("call-ally eligibility grants the joining side and a card + industry budget", () => {
   const G = fresh();
@@ -189,9 +185,7 @@ test("minor allies join their caller's side for free", () => {
   expect(joinWarAsMinor(G, war, "GE", "Bavaria").reason).toBe("already-belligerent");
 });
 
-// ---------------------------------------------------------------------------
 // Initiative
-// ---------------------------------------------------------------------------
 
 test("initiative order uses card CP, Bewegungskrieg ties and industry", () => {
   const G = fresh();
@@ -224,9 +218,7 @@ test("initiative order uses card CP, Bewegungskrieg ties and industry", () => {
   expect(initiativeOrder(G2, war2, {cardCp: {AU: 4, FR: 4}})).toEqual(["FR", "AU"]);
 });
 
-// ---------------------------------------------------------------------------
 // Victory classification
-// ---------------------------------------------------------------------------
 
 test("victory classification: major, normal, defensive, negotiated and white peace", () => {
   const G = fresh();
@@ -330,9 +322,7 @@ test("victory outcome applies major stability and truce hooks", () => {
   expect(war2.truceTurns).toBe(1);
 });
 
-// ---------------------------------------------------------------------------
 // Treaty options
-// ---------------------------------------------------------------------------
 
 test("treaty: territorial cession moves objectives and is once-per-option", () => {
   const G = fresh();
@@ -424,9 +414,7 @@ test("treaty: righteous defense and colonial cession", () => {
   expect(canada.issues.some((issue) => issue.code === "colonial-home-not-occupied")).toBe(true);
 });
 
-// ---------------------------------------------------------------------------
 // Demobilization and the full sequence
-// ---------------------------------------------------------------------------
 
 test("demobilization returns reserves, clears the war and hands back the action phase", () => {
   const G = fresh();
@@ -451,8 +439,7 @@ test("demobilization returns reserves, clears the war and hands back the action 
   expect(G.wars).toContain(war);
   expect(war.status).toBe("done");
   expect(G.phase).toBe("action");
-  // The fixture war is a white peace: no winning side, so play resumes with the
-  // next seat after the attacker (GE -> UK) rather than replaying GE.
+  // A white peace has no winning side, so play resumes with the next seat after the attacker (GE -> UK).
   expect(G.activePower).toBe("UK");
   expect(G.passed).toEqual([]);
   expect(ctx.events.setPhase).toHaveBeenCalledWith("action");
@@ -502,8 +489,7 @@ test("full limited war: declaration, major victory, treaty and demobilization", 
   expect(G.powers.GE.stability).toBe(4);
   expect(G.powers.AU.stability).toBe(2);
   expect(G.phase).toBe("action");
-  // 17.0 / 4.3: the declaration spent the attacker's impulse, so a war it won
-  // resumes the action phase with the next seat in impulse order.
+  // 17.0 / 4.3: the declaration spent the attacker's impulse, so a won war resumes with the next seat.
   expect(G.activePower).toBe("UK");
   expect(G.units[reserveId].space).toBeNull();
   expect(G.powers.GE.reserves).toContain(reserveId);

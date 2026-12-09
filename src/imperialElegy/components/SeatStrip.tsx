@@ -1,12 +1,7 @@
 /**
- * The hotseat seat strip: one row, 40px tall, that replaces the MUI Tabs the
- * local screen used to draw.  Every seat gets a `role="tab"` button so the
- * Playwright helpers (`getByRole("tab", {name: /P1/})`) keep working, and the
- * derivation below is a pure function so the board can test the rules without
- * mounting anything.
- *
- * This component owns no game state: the caller decides who is pending,
- * active, a bot or eliminated and passes the resulting `SeatStatus[]` in.
+ * The hotseat seat strip: one 40px row replacing MUI Tabs. Each seat keeps a `role="tab"` so
+ * the Playwright helpers (`getByRole("tab", {name: /P1/})`) work, and the derivation is pure
+ * so the rules are testable without mounting. No game state: the caller passes `SeatStatus[]`.
  */
 import React from "react";
 import {POWERS, type Power} from "../types";
@@ -37,8 +32,8 @@ const LABELS: Record<SeatState, Record<IELocale, string>> = {
 };
 
 /**
- * The dot is a redundant, colour-independent cue next to the label:
- * ● this seat acts / must decide, ○ passive, bot and eliminated use icons.
+ * The dot is a redundant, colour-independent cue beside the label: ● acts/must decide, ○
+ * passive; bot and eliminated use icons.
  */
 const DOTS: Record<SeatState, string | null> = {
   decide: "●",
@@ -58,20 +53,14 @@ const stateDot = (state: SeatState) => {
 export const seatStateLabel = (state: SeatState, locale: IELocale): string => LABELS[state][locale];
 
 /**
- * Derive one status per power, in rulebook seat order.
- *
- * Priority, highest first — each rule shadows every rule below it:
- *   1. `eliminated`            -> "eliminated"  (a knocked-out power never acts,
- *                                                 even if a stale pending names it)
- *   2. `pendingPower === power` -> "decide" when that power is the viewer,
- *                                 otherwise "pending"
- *   3. `botSeats.has(power)`    -> "bot"        (a bot seat acts by itself; the
- *                                                 viewer cannot take its decision)
- *   4. `power === activePower`  -> "active"
- *   5. otherwise               -> "waiting"
- *
- * `current` is independent of the state: it marks the seat whose panel the
- * person at the keyboard is looking at.
+ * Derive one status per power, in rulebook seat order. Priority, highest first —
+ * each shadows everything below it:
+ *   1. eliminated            -> "eliminated" (never acts, even if a stale pending names it)
+ *   2. pendingPower === power -> "decide" for the viewer, else "pending"
+ *   3. botSeats.has(power)    -> "bot" (acts by itself; viewer cannot decide for it)
+ *   4. power === activePower  -> "active"
+ *   5. otherwise              -> "waiting"
+ * `current` is independent: it marks the seat whose panel the keyboard user is looking at.
  */
 export const deriveSeatStatuses = (input: {
   pendingPower: Power | null;
@@ -102,19 +91,14 @@ export interface SeatStripProps {
 }
 
 /**
- * The strip itself.  The visible text ("P1 · GE Germany ● Your decision") is
- * also the accessible name, so no `aria-label` is needed.
- *
- * Keyboard: the strip is one tab stop with a roving tabindex.  ArrowRight/Down,
- * ArrowLeft/Up, Home and End move to the next/previous/first/last seat and
- * select it (automatic activation), so `onSelect` fires for the seat that just
- * received focus — a keyboard user never presses Enter to switch seats.
+ * The strip itself. Its visible text ("P1 · GE Germany ● Your decision") is the accessible
+ * name. Keyboard: one tab stop with a roving tabindex; Arrow/Home/End select as they move
+ * (automatic activation), so `onSelect` follows focus.
  */
 export const SeatStrip: React.FC<SeatStripProps> = ({seats, onSelect, locale, auFormed = false}) => {
   const t = ieStringsFor(locale);
   const seatKeys = seats.map((seat) => seat.power);
-  // Fall back to the first seat so the strip always has exactly one tab stop,
-  // even if the caller passes no `current` seat.
+  // Fall back to the first seat so the strip always has exactly one tab stop.
   const currentKey = seats.find((seat) => seat.current)?.power ?? seats[0]?.power ?? "";
   const roving = useRovingTabs(seatKeys, currentKey, (key) => {
     const seat = seats.find((candidate) => candidate.power === key);
@@ -159,10 +143,8 @@ export interface SeatAlertProps {
 }
 
 /**
- * Banner for a decision waiting on a seat that is not the one shown.  It names
- * the deciding seat ("France is deciding: Choose a space") so a reader never
- * mistakes someone else's decision for their own, and offers a jump when the
- * host can switch seats (hotseat).
+ * Banner for a decision waiting on another seat: it names the deciding seat ("France is
+ * deciding: Choose a space") and offers a jump where the host can switch seats.
  */
 export const SeatAlert: React.FC<SeatAlertProps> = ({pendingPower, pendingKind, locale, onGo}) => {
   const t = ieStringsFor(locale);

@@ -1,15 +1,12 @@
 /**
- * Standee placement maths for the 3D table (pure, no three.js).
+ * Standee placement maths for the 3D table (pure, no three.js): each counter is
+ * four instanced pieces (paper body, printed face, printed back, ink base), so
+ * the per-piece transform is computed here rather than through a parent `Group`.
+ * Pure so a suite can check the layout without a WebGL context.
  *
- * The scene paints a counter as four pieces: a paper body, the printed face,
- * the printed back and the ink base.  Batching them into `InstancedMesh`es
- * means the per-piece transform has to be computed here, once, instead of
- * being expressed as a parent `Group` with child meshes.  Keeping the maths
- * pure is what lets a suite check the layout without a WebGL context.
- *
- * Conventions (same as the scene): board units / 1000, y up.  A standee stands
- * on the table at `(x, 0, z)`, its body centred at `height / 2`, and the whole
- * counter turns about y with the camera so its printed face reads upright.
+ * Conventions (same as the scene): board units / 1000, y up. A standee stands
+ * at `(x, 0, z)`, its body centred at `height / 2`, and the whole counter turns
+ * about y with the camera so its printed face reads upright.
  */
 
 import type {StackEntry} from "../stackSummary";
@@ -51,11 +48,10 @@ const BASE_HEIGHT = 0.03;
 /**
  * One piece's world transform for a standee seen at `yaw`.
  *
- * `yaw` is the camera's orbit; the counter turns with it (plus its own jitter),
- * so the printed face always looks at the camera and the printed back looks
- * away.  The back is the same plane turned a half turn further, but its depth
- * offset stays measured along the *counter's* heading — exactly what
- * `back.rotation.y = PI` on a child mesh used to produce.
+ * `yaw` is the camera's orbit; the counter turns with it (plus its jitter), so
+ * the printed face always looks at the camera. The back is the same plane
+ * turned a half turn further, its depth offset still measured along the
+ * *counter's* heading — what `back.rotation.y = PI` on a child mesh produced.
  */
 export const standeeTransform = (
   placement: StandeePlacement,
@@ -90,17 +86,15 @@ export const standeeTransform = (
     scaleZ = 1;
   } else {
     // The unit cylinder already carries the base's proportions (radius .26/.3,
-    // height .03); the instance scales it uniformly, exactly like the old
-    // `CylinderGeometry(size * .26, size * .3, size * .03)`.
+    // height .03), so the instance scales it uniformly.
     localY = (size * BASE_HEIGHT) / 2;
     localZ = 0;
     scaleX = size;
     scaleY = size;
     scaleZ = size;
   }
-  // A point `localZ` in front of the counter, rotated by the counter's heading:
-  // the same arithmetic as a child mesh at (0, localY, localZ) under a group
-  // with `rotation.y = heading`.
+  // A point `localZ` in front of the counter, rotated by its heading — a child
+  // mesh at (0, localY, localZ) under a group with `rotation.y = heading`.
   return {
     position: {
       x: placement.x + Math.sin(heading) * localZ,

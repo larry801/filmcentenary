@@ -6,8 +6,8 @@
  *   choice   gold double ring with a pip  rail   teal ring with a rail tick
  *   pending  gold double ring (a decision waits on that space)
  *
- * The counts come from the marks the map is actually drawing, so the legend
- * never promises a highlight the board does not show.
+ * Counts come from the marks the map actually draws, so the legend never
+ * promises a highlight the board does not show.
  */
 import React from "react";
 import {bi} from "./boardHelpers";
@@ -30,10 +30,9 @@ const ENTRIES: readonly {style: MapTarget["style"]; en: string; zh: string}[] = 
 ];
 
 /**
- * The hatch key.  The board shades its flashpoint theatres, and the shading is
- * the only cue that a space scores a flashpoint at all; without this entry the
- * reader sees a texture with no explanation.  It is a button because the chart
- * is one click away and a phone has no hover to read a title.
+ * The hatch key.  The shading is the only cue that a space scores a flashpoint at
+ * all, so without this entry the reader sees a texture with no explanation.  It
+ * is a button because the chart is one click away and a phone has no hover.
  */
 const FlashpointKey = ({locale, onOpenReference}: Pick<MapLegendProps, "locale" | "onOpenReference">) => {
   const label = bi(locale, "Flashpoint theatre", "热点地区");

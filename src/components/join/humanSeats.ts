@@ -1,14 +1,8 @@
 /**
- * Which seats of a match a human can take.
- *
- * This module is deliberately free of React/MUI imports so it can be unit
- * tested in the node environment (the join page itself pulls in the whole board
- * tree).  It is the rule behind two behaviours on the join page: the invite
- * links only list human seats, and a join URL pointing at a bot seat is refused
- * with an explanation instead of a 409 from the server.
- *
- * Any game other than Imperial Elegy seats exactly its players, so `null`
- * ("no filtering") is the answer there.
+ * Which seats of a match a human can take; kept free of React/MUI so it can be
+ * unit tested in node.  Invite links list only human seats, and a join URL aimed at
+ * a bot seat is refused with an explanation instead of a server 409.  Other games
+ * seat exactly their players, so `null` ("no filtering") is the answer there.
  */
 
 import {Player} from "../../Game";
@@ -28,11 +22,9 @@ const botPowersIn = (setupData?: Record<string, unknown>): Set<Power> => {
 /**
  * The joinable seats of a match, or `null` when every seat is joinable.
  *
- * Imperial Elegy always creates all six seats; the ones the lobby gave to the
- * Rule 34 bot are already named in the metadata (the server seats them at
- * creation), and `setupData.bots` names them even before it does.  A seat is
- * therefore human when it is a real seat and not one of the bot powers; the
- * `spectate` pseudo-player is never a seat.
+ * Imperial Elegy seats all six powers; the Rule 34 bot's seats are named in the
+ * metadata (seated at creation) and in `setupData.bots`, so a seat is human when it
+ * is a real seat and not a bot power.  `Player.SPECTATE` is never a seat.
  */
 export const humanSeatIds = (
     gameName: string,

@@ -1,14 +1,10 @@
 /**
- * A25 Divide and Conquer.
- *
- * Found while playing the hotseat: the card opened only a two-option "OR"
- * choice, then the engine added 2 to the *first* legal pacification space (or
- * removed the *first* rebel army on the whole map).  It never asked which
- * space, never rolled the printed pacification attempt, never placed or moved
- * the EF, and the errata's Egyptian special was not reachable at all.
- *
- * These cases drive the real `playCard` / `resolvePending` path with the printed
- * space choices and the printed two-dice roll.
+ * A25 Divide and Conquer.  Found while playing hotseat: the card opened only a
+ * two-option "OR" choice, then added 2 to the *first* legal pacification space
+ * (or removed the *first* rebel army on the map), never asked which space, never
+ * rolled the printed attempt, never placed the EF, and the errata's Egyptian
+ * special was unreachable.  These cases drive the real `playCard` /
+ * `resolvePending` path with the printed choices and two-dice roll.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -70,13 +66,11 @@ describe("A25 Divide and Conquer", () => {
     playCard(G, ctx, "IE-A025", "event");
     expect(G.pending?.kind).toBe("eventChoice");
     expect(options(G)).toContain("pacify:saxony");
-    // Nothing happens until the player picks the space.
     expect(G.spaces.saxony.control).toBeNull();
     expect(G.spaces.saxony.pacification).toBe(0);
 
     answer(G, ctx, "pacify:saxony");
-    // 2 (card) + 12 (dice) = 14, so the printed 10+ success replaces the
-    // influence marker with control and clears the marker.
+    // 2 (card) + 12 (dice) = 14: the printed 10+ success replaces the influence marker with control.
     expect(G.spaces.saxony.control).toBe("GE");
     expect(G.spaces.saxony.pacification).toBe(0);
     expect(G.log.some((entry) => entry.key === "pacified" && entry.args?.space === "saxony")).toBe(true);
@@ -110,7 +104,6 @@ describe("A25 Divide and Conquer", () => {
     playCard(G, ctx, "IE-A025", "event");
     expect(options(G)).toContain("rebel:west-africa");
     answer(G, ctx, "rebel:west-africa");
-    // The rebel is gone and the EF choice is open; nothing is auto-moved.
     expect(G.units[rebel.id]).toBeUndefined();
     expect(G.units[ef.id].space).toBe("algeria");
     expect(G.pending?.kind).toBe("eventChoice");
@@ -123,8 +116,7 @@ describe("A25 Divide and Conquer", () => {
 
   test("the Egyptian special needs an independent Egypt and a diplomacy marker", () => {
     const G = begin("FR");
-    // Campaign starts with Egypt independent, but not with a FR diplomacy
-    // marker.  Without the marker the special is not offered.
+    // Egypt starts independent but without a FR diplomacy marker, so the special is not offered.
     expect(G.spaces.egypt.control).toBe("Egypt");
     const ctx = makeCtx([3, 3], seat("FR"));
     playCard(G, ctx, "IE-A025", "event");
@@ -166,8 +158,7 @@ describe("A37 The Great Game", () => {
     playCard(G, ctx, "IE-A037", "event");
     expect(G.pending?.kind).toBe("eventTargetSpace");
     answer(G, ctx, "afghanistan");
-    // 12 + 0 marker = 12: the roll succeeds and takes control.  The old
-    // handler only added +1 to the marker and never rolled.
+    // 12 + 0 marker = 12: the roll succeeds and takes control; the old handler only added +1 and never rolled.
     expect(G.spaces.afghanistan.control).toBe("UK");
     expect(G.spaces.afghanistan.pacification).toBe(0);
     expect(placeUnitCount(G, "UK", "expeditionary", "afghanistan")).toBe(1);

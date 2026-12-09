@@ -1,28 +1,16 @@
 /**
  * 5.1.3 / 5.1.5 / 5.1.6 — a counter left alone is eliminated.
  *
- * 5.1.3 prints: "They can move on their own but must always begin and end their
- * movement stacked with (attached to) an army. ... If an EC is ever alone in a
- * space at the end of a combat or at the end of a movement, it is eliminated."
- * 5.1.5's elite colonial EFs and 5.1.6's Zouaves add the same clause, and
- * `isEliteKind` already treats all three as ECs for elimination purposes.
+ * 5.1.3: an EC "must always begin and end their movement stacked with ... an
+ * army ... If an EC is ever alone in a space at the end of a combat or at the end
+ * of a movement, it is eliminated." 5.1.5's elite colonial EFs and 5.1.6's
+ * Zouaves add the same clause (`isEliteKind` covers all three).
  *
- * The clause was not implemented: an EC could sit in a space on its own — left
- * behind by a battle in which its army was eliminated, or by a redeployment of
- * that army — and stay on the board indefinitely.  It now runs wherever the
- * printed moment is observable:
- *
- *  - at the end of a battle (`combat.ts#finishBattle`, after retreat/advance);
- *  - right after any resolved pending decision (`moves.ts#resolvePending`);
- *  - at the impulse boundary (`rules.ts#beginImpulseUpkeep`), the end of the
- *    movement that produced the split;
- *
- * and 5.1.4's ordinary EFs / 5.1.2's reserve armies are deliberately left
- * alone: they print the weaker "must end a move with a standing army" form.
- *
- * The campaign setup's own lone counters (the FR Zouave in Algeria, the UK
- * elite colonial EF at Suez) carry `SETUP_PLACEMENT_FLAG`, so a printed 1850
- * position is never swept before the game has moved on.
+ * The sweep runs at every printed moment: end of battle (`finishBattle`), after a
+ * resolved pending (`resolvePending`) and at the impulse boundary
+ * (`beginImpulseUpkeep`). 5.1.4 EFs and 5.1.2 reserve armies print only the
+ * weaker form, so they are left alone; setup's lone counters carry
+ * `SETUP_PLACEMENT_FLAG`, so a printed 1850 position is never swept early.
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, WarState} from "./types";
@@ -129,7 +117,6 @@ describe("5.1.3 — a counter alone in a space is eliminated", () => {
 
     expect(eliminateAloneEliteUnits(G)).toHaveLength(1);
     expect(G.units[ec.id]).toBeUndefined();
-    // A second pass over the settled board changes nothing.
     expect(eliminateAloneEliteUnits(G)).toHaveLength(0);
   });
 
@@ -148,10 +135,8 @@ describe("5.1.3 — a counter alone in a space is eliminated", () => {
     const placed = setupImperialElegy(makeCtx());
     const zouave = Object.values(placed.units).find((unit) => unit.kind === "zouave" && unit.owner === "FR");
     expect(zouave?.space).toBe("algeria");
-    // While its own start turn is the live turn the printed placement stands.
     expect(eliminateAloneEliteUnits(placed, {space: "algeria"})).toHaveLength(0);
     expect(placed.units[zouave!.id]).toBeDefined();
-    // Once the game has moved past that turn, the bare counter is eliminated.
     placed.turn += 1;
     expect(eliminateAloneEliteUnits(placed, {space: "algeria"})).toHaveLength(1);
     expect(placed.units[zouave!.id]).toBeUndefined();
@@ -166,8 +151,8 @@ describe("5.1.3 — a counter alone in a space is eliminated", () => {
     const army = placeUnit(G, "GE", "army", "berlin", 2);
     const ec = placeUnit(G, "GE", "eliteCorps", "berlin", 1);
 
-    // The army leaves without its EC (a redeployment path that is legal in the
-    // engine), then the impulse ends.
+    // The army leaves without its EC (a redeployment path the engine allows),
+    // then the impulse ends.
     G.spaces.berlin.units = G.spaces.berlin.units.filter((id) => id !== army.id);
     G.spaces.bavaria.units.push(army.id);
     army.space = "bavaria";
@@ -190,7 +175,6 @@ describe("5.1.3 — a counter alone in a space is eliminated", () => {
     G.powers.GE.flags.homeChosen = true;
 
     expect(redeploy(G, makeCtx([], seat("GE")), army.id, "saxony")).toBeUndefined();
-    // The EC stayed behind: the move alone does not sweep it.
     expect(G.units[ec.id]).toBeDefined();
     expect(unitsInSpace(G, "berlin")).toEqual(["eliteCorps"]);
 
@@ -225,8 +209,7 @@ describe("5.1.3 — a counter alone in a space is eliminated", () => {
     battle!.defenderDrm = 0;
     resolveBattleRoll(G, ctx);
 
-    // The defending army was eliminated by the decisive result; its EC cannot
-    // be left standing in the battle space.
+    // The decisive result eliminated the defending army; its EC cannot stand alone.
     expect(G.units[defender.id]).toBeUndefined();
     expect(G.units[ec.id]).toBeUndefined();
   });

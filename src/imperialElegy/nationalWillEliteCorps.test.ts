@@ -1,15 +1,12 @@
 /**
- * 25.6 / 25.6.1 — the National Will Step.
- *
- * Two rule details the engine used to miss:
+ * 25.6 / 25.6.1 — the National Will Step. Two rule details the engine used to
+ * miss:
  *  - the EC "is attached to (and likewise deployed with) reserve armies in
- *    players' reserve armies holding box" (25.6).  A box EC must not be a
- *    deployable box resident of its own (it is not a reserve army), and when
- *    its host deploys it must travel along;
+ *    players' reserve armies holding box" (25.6): a box EC is not a deployable
+ *    box resident of its own, and it travels when its host deploys;
  *  - the bands key on the VP total, which 25.5 says "can be modified by their
- *    current stability".  The threshold therefore reads the stability-adjusted
- *    total without banking the stability VP (7.1: the penalty applies at
- *    scoring only).
+ *    current stability", so the threshold reads the stability-adjusted total
+ *    without banking the stability VP (7.1: the penalty applies at scoring).
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
@@ -65,7 +62,6 @@ describe("25.6 — the band reads the stability-adjusted VP total", () => {
     const G = fresh();
     const before = geEliteCorps(G).length;
     outbreakWithVp(G, 3, 1);
-    // genericStability[1] prints -1 VP, so 3 + (-1) = 2 is below the 3 band.
     expect(geEliteCorps(G)).toHaveLength(before);
     // The VP itself is not re-banked: 7.1 applies the penalty at scoring.
     expect(G.powers.GE.vp).toBe(3);
@@ -101,9 +97,7 @@ describe("25.6 — the EC attaches to a reserve army in the box", () => {
     const gained = geEliteCorps(G).filter((unit) => unit.space === null || unit.space === undefined);
     expect(gained).toHaveLength(1);
     expect(gained[0].attachedTo).toBe(reserve);
-    // The EC is a dependent counter, never a reserve-army box entry.
     expect(G.powers.GE.reserves).not.toContain(gained[0].id);
-    // And it is not offered as a deploy choice of its own.
     expect(deployableReserveIds(G, "GE")).not.toContain(gained[0].id);
   });
 

@@ -1,18 +1,11 @@
 /**
  * The printed Major Power Influence Track (MPIT), as arithmetic.
  *
- * The chart image (`public/imperial-elegy/charts/influence-track.png`, 1854 x
- * 2746) prints one ladder per major power.  Each column's box centres and the
- * row pitch are fixed; they were read off the published chart and pinned to
- * the setup markers in `campaign-setup.json`:
- *
- *   - columns: GE 215, UK 448, FR 684, AU 916, RU 1151, OT 1389, IT 1630 px;
- *   - box 0's centre at y = 613, then a box every 170 px (11 boxes).
- *
- * The table lays the chart beside the map sheet.  A click on the table is
- * unprojected to board units, converted into the chart's own pixels, and this
- * module says which power's ladder it landed on.  Italy's column is printed
- * here but is not one of the six seats, so it is read from `G.italyMpit`.
+ * `influence-track.png` (1854 x 2746) prints one ladder per power: column
+ * centres (GE 215 … IT 1630 px) and the 170 px row pitch were read off the
+ * published chart and pinned to `campaign-setup.json`.  A click is unprojected
+ * to board units and converted into chart pixels to name the ladder; Italy is
+ * printed but not a seat, so it reads `G.italyMpit`.
  */
 import type {Power} from "../../types";
 import type {BoardBox, Vec2} from "./camera";
@@ -21,10 +14,8 @@ export type ChartPower = Power | "IT";
 export type MpitTrack = "te" | "ta" | "neutral";
 
 /**
- * The chart's placement controls, threaded from the board to the table.
- *
- * Kept beside the chart geometry rather than in `TableMap` so the sheet's
- * `MapPanel` can name the prop without importing the lazy three.js chunk.
+ * The chart's placement controls, threaded from the board to the table.  Kept
+ * here so `MapPanel` can name the prop without importing the three.js chunk.
  */
 export interface TableMpitControl {
   /** The seat may place a marker now (its own action phase). */

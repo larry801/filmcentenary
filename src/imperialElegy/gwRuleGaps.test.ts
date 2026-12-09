@@ -200,7 +200,6 @@ describe("27.5.2 allied minor power draft substitution", () => {
     );
     expect(after.length).toBeGreaterThan(0);
     expect(Object.values(G.units).filter((unit) => unit.owner === minor && unit.kind === "minorArmy")).toHaveLength(before + 1);
-    // The first army is still GE's own drafted reduced army.
     expect(Object.values(G.units).filter(
       (unit) => unit.owner === "GE" && unit.kind === "army" && unit.space === "berlin" && unit.steps === 1,
     )).toHaveLength(1);
@@ -255,9 +254,9 @@ describe("22.1 Italian Minor Power Table", () => {
     for (const space of italianUnificationSpaces()) G.spaces[space].control = "GE";
     const ctx = makeCtx(6);
     expect(italianUnificationRoll(G, ctx, "GE")).toBe(false);
-    // 22.1.5's printed DRMs are the +2 no-player-control and the +1 per key
-    // of the strongest Italian minor; the +1 unification box is the winner's
-    // card (playbook p.16), never a roll DRM.
+    // 22.1.5's printed DRMs are the +2 no-player-control and the +1 per key of
+    // the strongest Italian minor; the +1 unification box is the winner's card
+    // (playbook p.16), never a roll DRM.
     G.spaces[italianUnificationSpaces()[0]].control = "Two Sicilies";
     expect(italianUnificationRoll(G, makeCtx(6), "GE")).toBe(true);
   });
@@ -308,10 +307,8 @@ describe("22.1 Italian Minor Power Table", () => {
     const pair = G.pending!.options.find((entry) => entry.id === "rome|naples");
     expect(resolvePending(G, makeCtx(1, seat("GE")), pair!.id)).toBeUndefined();
     expect(G.flags.italianNationalistWaveApplied).toBe(true);
-    // The wave's own unification roll may offer a fresh decision, but answering
-    // it must close it: a state that predates the wave cannot re-open a pair
-    // choice whose keys the wave already took (the seed IE-SIM-2 lock: the same
-    // decision answered 40 000 times, no progress).
+    // Answering must close it: a state that predates the wave cannot re-open a
+    // pair choice whose keys the wave already took (the IE-SIM-2 live-lock).
     let pending = G.pending;
     for (let guard = 0; pending?.kind === "italianNationalistWave" && guard < 3; guard += 1) {
       const stage = pending.context?.stage;
@@ -322,7 +319,6 @@ describe("22.1 Italian Minor Power Table", () => {
       expect(G.pending).toBeNull();
       pending = G.pending;
     }
-    // The wave's keys are still the ones it granted.
     expect(G.spaces.rome.control).toBe(ITALIAN_INTERNAL_WAR_POWERS[0]);
     expect(G.spaces.naples.control).toBe(ITALIAN_INTERNAL_WAR_POWERS[0]);
   });
@@ -342,8 +338,7 @@ describe("22.1 Italian Minor Power Table", () => {
           : G.pending.options[0].id;
         expect(resolvePending(G, makeCtx(1, seat("GE")), answer)).toBeUndefined();
       }
-      // Every answer closes the decision instead of re-opening it forever.
-      expect(G.pending).toBeNull();
+        expect(G.pending).toBeNull();
     }
   });
 
@@ -461,12 +456,11 @@ describe("30.0 / 30.1 — an eliminated seat still holding the impulse", () => {
     G.turnIndex = 3;
     G.powers.GE.eliminated = true;
     // The seed's exact state: the seat is dead, the cursor stands on its
-    // alliance's bonus slot, and nothing else owns the board.
+    // alliance's bonus slot and nothing else owns the board. The call returns
+    // instead of refusing the only slot the dead seat can still reach; precise
+    // forward progress is pinned by the seeded sweep (`IE_SEEDS=IE-BATCH-8-war`).
     const before = JSON.stringify(G.gw);
     expect(gwPass(G, makeCtx([], seat("GE")))).toBeUndefined();
-    // The call returned instead of refusing the dead seat the only slot it can
-    // still reach.  The precise forward progress is pinned by the seeded sweep
-    // (`IE_SEEDS=IE-BATCH-8-war`), which only finishes with this tolerance.
     void before;
   });
 });
@@ -480,7 +474,6 @@ describe("one exit per phase", () => {
     expect(actionPhaseExitForPhase(G, {move: "pass"})).toEqual({move: "passWarMove"});
     G.phase = "action";
     expect(actionPhaseExitForPhase(G, {move: "pass"})).toEqual({move: "pass"});
-    // A decision that is not a pass is left alone.
     expect(actionPhaseExitForPhase(G, {move: "gwMarch", args: ["u1", "berlin"]}))
       .toEqual({move: "gwMarch", args: ["u1", "berlin"]});
     expect(phaseExitMove(G)).toEqual({move: "pass"});

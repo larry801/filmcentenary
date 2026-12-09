@@ -2,16 +2,13 @@
  * Where the player displays, the influence chart and the printed-track tokens
  * lie on the 3D table, and where each live marker sits on a display.
  *
- * The six published display images (`public/imperial-elegy/displays/`) are
- * 2470 x 3169 scans of the physical player boards.  Their track boxes are
- * printed at a fixed grid, so a marker's box is arithmetic: the origin of each
- * ladder and its pitch were read off the images, and every origin is pinned to
- * a marker in `data/generated/campaign-setup.json` by `panelLayout.test.ts`.
- * A display is therefore drawn as its own printed art with the live markers
- * painted on top — never a re-drawn panel.
+ * The six display scans (`public/imperial-elegy/displays/`) are 2470 x 3169 and
+ * their track boxes are a fixed printed grid, so a marker's box is arithmetic:
+ * the origins were read off the images and every one is pinned to a setup
+ * marker in `data/generated/campaign-setup.json` by `panelLayout.test.ts`.
+ * A display is drawn as its printed art with live markers painted on top.
  *
- * Board units are the map's (7706 x 5462); display pixels are the scan's.  The
- * same numbers drive the canvas painter at any texture size.
+ * Board units are the map's (7706 x 5462); display pixels are the scan's.
  */
 import type {ImperialElegyState, Power, PowerState} from "../../types";
 import type {BoardBox} from "./camera";
@@ -65,13 +62,10 @@ export type PanelTrackKey =
   | "arabKeys";
 
 /**
- * One printed ladder.
- *
- * `x0`/`y0` are the centre of box 0 in scan pixels; `rowPitch` is the gap to
- * the box below when a ladder wraps (the key ladders print two rows);
- * `perRow` is how many boxes the top row carries.  `rows` bounds the ladder so
- * a value past the printed board stays on its last box instead of floating in
- * the margin.
+ * One printed ladder: `x0`/`y0` is the centre of box 0 in scan pixels,
+ * `rowPitch` the gap to the box below when a ladder wraps, `perRow` how many
+ * boxes the top row holds. `rows` keeps a value past the printed board on its
+ * last box instead of floating in the margin.
  */
 export interface TrackGrid {
   x0: number;
@@ -236,12 +230,9 @@ export interface PanelTrackMarker {
 }
 
 /**
- * The live markers of one display, in scan pixels.
- *
- * Every ladder the power prints is drawn even at its start box (the physical
- * display starts with its markers on the board); a ladder the power does not
- * have is omitted.  Fixed boxes (war budget, CP chain) are drawn by the scene
- * because they carry a count as well as a marker.
+ * The live markers of one display, in scan pixels. Every printed ladder is
+ * drawn even at its start box; fixed boxes (war budget, CP chain) are drawn by
+ * the scene because they carry a count as well as a marker.
  */
 export const panelTrackMarkers = (
   power: Power,

@@ -1,10 +1,7 @@
 /**
- * Hunt for engine exceptions across a wide seed sweep.
- *
- * The batch report deduplicates by message; this keeps the *first stack frame
- * inside src/imperialElegy* so a failure points at the exact line.  Everything
- * that is not an exception (refused moves, stalls) is ignored here — those have
- * their own suites.
+ * Hunt for engine exceptions across a wide seed sweep, keeping the *first stack
+ * frame inside src/imperialElegy* so a failure points at the exact line; refused
+ * moves and stalls have their own suites.
  */
 import {runSeededGame, SimResult} from "./harness";
 
@@ -21,7 +18,7 @@ const MODES: {name: string; opts: Parameters<typeof runSeededGame>[0]}[] = [
   {name: "chaos", opts: {maxSteps: 20000, war: true, chaos: 0.5, rng: () => Math.random()} as never},
 ];
 
-/** First stack frame that lives in the engine, so the report names a real line. */
+/** First stack frame in the engine, so the report names a real line. */
 const engineFrame = (detail: string): string => {
   const lines = detail.split("\n");
   const frame = lines.find((line) => line.includes("src/imperialElegy"));

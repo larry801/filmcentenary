@@ -1,14 +1,10 @@
 /**
- * Amphibious sweep (19.10).
+ * Amphibious sweep (19.10): each action phase stages two armies plus an escort in
+ * a naval box next to an enemy port, then plays the real landing — an unopposed
+ * occupation, or a land battle with the printed -1 amphibious DRM.
  *
- * Each action phase stages two armies plus an escort in a naval box next to an
- * enemy port, then plays the real landing: an unopposed occupation, or a land
- * battle with the printed -1 amphibious DRM when the port is held.
- *
- * The assertion is deliberately about *deadlocks*: the harness may name a naval
- * move whose port stopped being friendly between choosing it and dispatching
- * it (a legal engine refusal, recorded once and never retried), but it must
- * never spin, never break an invariant, and always finish the game.
+ * The assertion is about *deadlocks*: a legal engine refusal is recorded once and
+ * never retried, but the run must never spin, break an invariant or go unfinished.
  */
 import {runSeededGame, SimResult} from "./harness";
 

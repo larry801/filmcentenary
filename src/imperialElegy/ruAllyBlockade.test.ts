@@ -1,14 +1,10 @@
 /**
- * 29.1 Blockade — the RU Pacific gate applies to RU's allies.
- *
- * "Exception: for the purposes of this rule, the RU player can only trace a LOC
- * to the Pacific Ocean if the TSRR is completed."  15.2.5 grants the same TSRR
- * route to "players allied to RU", and the GW rail helper already reads
- * eligibility through `tsrrConnectionUsable`.  The blockade trace therefore
- * lets RU and its allies reach the Pacific boxes / TSRR land connections only
- * while the railroad is complete; a power not allied to RU keeps the ordinary
- * sea route.  The Baltic/Black Sea exemption and the enemy-box rule are
- * unchanged.
+ * 29.1 Blockade — the RU Pacific gate applies to RU's allies.  "Exception: ...
+ * the RU player can only trace a LOC to the Pacific Ocean if the TSRR is
+ * completed."  15.2.5 grants the same TSRR route to "players allied to RU", read
+ * through `tsrrConnectionUsable`.  RU and its allies reach the Pacific boxes or
+ * TSRR land connections only while the railroad is complete; a non-ally keeps
+ * the ordinary sea route.  The Baltic/Black Sea exemption is unchanged.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState} from "./types";
@@ -101,8 +97,8 @@ describe("29.1 RU allies and the Pacific gate", () => {
     cutTheSeas(G);
     openFrToMoscow(G);
 
-    // Incomplete: the TSRR land links are closed and the Pacific is not
-    // reachable, so the only boxes are the exempt Baltic/Black Seas.
+    // Incomplete: the TSRR land links are closed and the Pacific is unreachable,
+    // so only the exempt Baltic/Black Seas remain.
     expect(blockadeTrace(G, "FR").filter((box) => box === "pacific-ocean" || box === "south-central-pacific")).toEqual([]);
     expect(blockadePlan(G)).toContain("FR");
 
@@ -115,7 +111,6 @@ describe("29.1 RU allies and the Pacific gate", () => {
   test("an RU ally without the TSRR cannot reach the Pacific even by its own sea route", () => {
     const G = baseGw({te: ["UK", "RU"], ta: ["GE"], belligerents: ["UK", "RU", "GE"]});
     G.powers.UK.alliance = "teCommitted";
-    // The Indian Ocean is open and UK's Asian ports touch the Pacific.
     expect(blockadeTrace(G, "UK")).toContain("indian-ocean");
     expect(blockadeTrace(G, "UK")).not.toContain("pacific-ocean");
 
@@ -127,7 +122,6 @@ describe("29.1 RU allies and the Pacific gate", () => {
     const G = baseGw({te: ["RU"], ta: ["UK", "GE"], belligerents: ["RU", "UK", "GE"]});
     G.powers.UK.alliance = "taCommitted";
     G.powers.RU.tsrr = false;
-    // UK is at war with RU, so the RU ally gate does not apply.
     expect(blockadeTrace(G, "UK")).toContain("pacific-ocean");
   });
 

@@ -36,8 +36,7 @@ describe("15.5 capital capture ends the maneuver step", () => {
     const G = fresh();
     const state = war(G);
     placeUnit(G, "GE", "army", "paris", 2);
-    // Occupation is the engine's wartime marker (15.3), set by a capture hook
-    // in a real battle; the test sets it beside the occupying unit.
+    // 15.3's occupation marker, normally set by a capture hook; set it beside the unit.
     G.spaces.paris.occupiedBy = "GE";
     expect(warCapitalFallen(G, state)).toBe(true);
     expect(resolveWar(G, makeCtx(seat("GE")), [])).toBeUndefined();
@@ -58,8 +57,7 @@ describe("16.1.3(2) blockading defensive victory", () => {
   test("a blockaded attacker that failed its aims gives the defender a defensive victory", () => {
     const G = fresh();
     war(G);
-    // Close every non-exempt box GE can reach with the defender's fleet; the
-    // attacker is then blockaded per 17.1.
+    // Close every non-exempt box GE can reach; the attacker is blockaded per 17.1.
     for (const box of blockadeTrace(G, "GE")) {
       if (box === "baltic-sea" || box === "black-sea") continue;
       placeUnit(G, "FR", "squadron", box, 1);

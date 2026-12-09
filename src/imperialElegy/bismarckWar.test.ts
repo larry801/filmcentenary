@@ -1,15 +1,13 @@
 /**
- * GE home card #1 "Otto von Bismarck" — the printed event:
+ * GE home card #1 "Otto von Bismarck" — the printed event: "Gain 1 stability.
+ * Declare a war of unification using this card's CP value.  You may target two
+ * different powers with this declaration. …"
  *
- * "Gain 1 stability.  Declare a war of unification using this card's CP value.
- *  You may target two different powers with this declaration. …"
- *
- * The event used to set a dead `warDeclaration` flag and end the impulse, so
- * the German player could never launch the war the card prints (reported as
- * "事件俾斯麦无法发动统一战争").  The event now leaves a declaration
- * entitlement: `declareWar` spends the card's printed CP (errata 12.17) and
- * only accepts a war of unification, and the impulse stays open until the seat
- * declares or hands it over.
+ * The event used to set a dead `warDeclaration` flag and end the impulse
+ * (reported as "事件俾斯麦无法发动统一战争").  It now leaves a declaration
+ * entitlement: `declareWar` spends the card's printed CP (errata 12.17), accepts
+ * only a war of unification, and the impulse stays open until the seat declares
+ * or hands it over.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -62,7 +60,6 @@ describe("Otto von Bismarck's war of unification", () => {
     const G = bismarckImpulse();
     const stabilityBefore = G.powers.GE.stability;
     playBismarck(G);
-    // The card's own printed "+1 stability" is applied exactly once.
     expect(G.powers.GE.stability).toBe(stabilityBefore + 1);
     expect(G.phase).toBe("action");
     expect(G.activePower).toBe("GE");
@@ -78,8 +75,7 @@ describe("Otto von Bismarck's war of unification", () => {
   test("the card's printed CP funds a war of unification", () => {
     const G = bismarckImpulse();
     playBismarck(G);
-    // Alsace-Lorraine: French-controlled, German nationality — a legal
-    // unification objective against a player power.
+    // Alsace-Lorraine: French-controlled, German nationality — a legal unification objective against a player power.
     expect(declareWar(G, makeCtx([], seat("GE")), "FR", "unification", ["alsace-lorraine"], 3))
       .toBeUndefined();
     expect(G.war).not.toBeNull();
@@ -87,11 +83,9 @@ describe("Otto von Bismarck's war of unification", () => {
     expect(G.war!.defender).toBe("FR");
     expect(G.war!.warAim).toBe("unification");
     expect(G.war!.objectives).toEqual(["alsace-lorraine"]);
-    // 14.3: the budget is the card CP plus the power's industry, so read
-    // the card CP back out of it (3), not the raw budget (4).
+    // 14.3: the budget is card CP plus industry, so read the card CP (3) back out, not the budget (4).
     expect(warCardCp(G, G.war!, "GE")).toBe(3);
-    // The entitlement is spent, and the declaration carries the card so the
-    // UK's Balance of Power cannot answer it (14.2.1).
+    // The entitlement is spent, and the carried card stops UK's Balance of Power answering it (14.2.1).
     expect(G.powers.GE.flags.warDeclaration).toBeUndefined();
     expect(G.powers.GE.flags.warDeclarationCard).toBeUndefined();
     expect(G.war!.declarationCard).toBe(BISMARCK_CARD);
@@ -101,8 +95,7 @@ describe("Otto von Bismarck's war of unification", () => {
   test("a war of unification can be declared on a minor power", () => {
     const G = bismarckImpulse();
     playBismarck(G);
-    // Schleswig-Holstein is Danish-controlled and contains Germans; the
-    // declaration opens the 13.4.2 aid search against Denmark.
+    // Schleswig-Holstein is Danish-held with Germans; the declaration opens the 13.4.2 aid search.
     expect(declareWar(G, makeCtx([2, 1], seat("GE")), {minor: "Denmark"}, "unification", ["schleswig-holstein"], 3))
       .toBeUndefined();
     expect(G.powers.GE.flags.warDeclaration).toBeUndefined();
@@ -142,7 +135,6 @@ describe("Otto von Bismarck's war of unification", () => {
   test("the card may name two different powers in one declaration", () => {
     const G = bismarckImpulse();
     playBismarck(G);
-    // FR is the first target; AU is the second power of the same declaration.
     expect(declareWar(G, makeCtx([], seat("GE")), "FR", "unification", ["alsace-lorraine"], 3, {
       secondTarget: "AU",
     })).toBeUndefined();
@@ -184,20 +176,17 @@ describe("Otto von Bismarck's war of unification", () => {
     // Hanover is allied to AU; Denmark is unaligned.
     G.spaces.hanover.ally = "AU";
     G.spaces.hanover.diplomacy = null;
-    // "Germany attacks Denmark and Hanover.  Hanover is allied to Austria, so
-    // that attack counts as one on Austria; Denmark has no ally, so it does not
-    // use the alliance table — it immediately allies Austria."
+    // "Germany attacks Denmark and Hanover.  Hanover is allied to Austria, so that
+    // attack counts as one on Austria; Denmark has no ally, so it immediately allies Austria."
     expect(declareWar(G, makeCtx([], seat("GE")), {minor: "Denmark"}, "unification",
       ["schleswig-holstein", "hanover"], 3, {
         secondTarget: {minor: "Hanover"},
         forbidPlayers: true,
       })).toBeUndefined();
-    // The errata's alliance is immediate: no 13.4.2 aid search and no 13.4.1
-    // fight-or-abandon choice for the minor it just allied.
+    // Immediate alliance: no 13.4.2 aid search and no 13.4.1 fight-or-abandon choice.
     expect(G.pending).toBeNull();
     expect(G.spaces.denmark.ally).toBe("AU");
-    // The alliance belongs to the minor power, so every Danish space carries
-    // the marker (the 13.4.2 aid path writes it the same way).
+    // The alliance belongs to the minor, so every Danish space carries the marker, as the 13.4.2 path writes it.
     expect(G.spaces["schleswig-holstein"].ally).toBe("AU");
     expect(G.war).not.toBeNull();
     expect(G.war!.defender).toBe("AU");
@@ -212,7 +201,6 @@ describe("Otto von Bismarck's war of unification", () => {
     playBismarck(G);
     G.spaces.hanover.ally = "AU";
     G.spaces.hanover.diplomacy = null;
-    // The allied minor first, the unaligned one second: the same pair.
     expect(declareWar(G, makeCtx([], seat("GE")), {minor: "Hanover"}, "unification",
       ["hanover", "schleswig-holstein"], 3, {
         secondTarget: {minor: "Denmark"},
@@ -228,8 +216,7 @@ describe("Otto von Bismarck's war of unification", () => {
   test("errata 13.4.5 allies the unaligned minor over the five-ally cap", () => {
     const G = bismarckImpulse();
     playBismarck(G);
-    // AU already holds the printed maximum of five minor power allies,
-    // Hanover among them.
+    // AU already holds the printed maximum of five minor allies, Hanover among them.
     for (const key of ["hanover", "bavaria", "saxony", "netherlands", "belgium"]) {
       G.spaces[key].ally = "AU";
       G.spaces[key].diplomacy = null;
@@ -250,8 +237,7 @@ describe("Otto von Bismarck's war of unification", () => {
     playBismarck(G);
     G.spaces.hanover.ally = "AU";
     G.spaces.hanover.diplomacy = null;
-    // France is named directly; no minor power is the second target, so the
-    // errata does not hand Denmark to Austria — it runs the 13.4.2 search.
+    // France is named directly; the errata does not hand Denmark to Austria — the 13.4.2 search runs.
     expect(declareWar(G, makeCtx([2, 1], seat("GE")), {minor: "Denmark"}, "unification",
       ["schleswig-holstein"], 3, {
         secondTarget: "FR",
@@ -265,8 +251,7 @@ describe("Otto von Bismarck's war of unification", () => {
     playBismarck(G);
     G.spaces.hanover.ally = "AU";
     G.spaces.hanover.diplomacy = null;
-    // Paris is not a German space and belongs to neither named defender, so
-    // the aim validation refuses the declaration after the pair was recognized.
+    // Paris is not German and belongs to neither defender, so aim validation refuses after the pair is recognized.
     expect(declareWar(G, makeCtx([], seat("GE")), {minor: "Denmark"}, "unification",
       ["paris"], 3, {
         secondTarget: {minor: "Hanover"},
@@ -278,10 +263,9 @@ describe("Otto von Bismarck's war of unification", () => {
   test("the join ban also stops the 13.4.2 aid search on a minor", () => {
     const G = bismarckImpulse();
     playBismarck(G);
-    // Schleswig-Holstein is Danish-controlled and has no player ally, so the
-    // ordinary declaration would immediately let Denmark seek aid (13.4.2).
-    // Bismarck's clause forbids other players from joining, so no seat may be
-    // invited and the minor must defend alone (15.4.2).
+    // Schleswig-Holstein is Danish-held with no player ally, so an ordinary declaration
+    // would let Denmark seek aid (13.4.2); Bismarck's clause forbids joiners, so it
+    // defends alone (15.4.2).
     expect(declareWar(G, makeCtx([2, 1], seat("GE")), {minor: "Denmark"}, "unification", ["schleswig-holstein"], 3, {
       forbidPlayers: true,
     })).toBeUndefined();
@@ -294,9 +278,8 @@ describe("Otto von Bismarck's war of unification", () => {
   test("the aid decision cannot join once the ban is recorded", () => {
     const G = bismarckImpulse();
     playBismarck(G);
-    // The ban normally skips the aid search entirely.  Simulate a decision
-    // opened before the ban (e.g. from a save): answering "aid" must be
-    // refused, so a queued seat cannot bypass the clause.
+    // The ban skips the aid search; a decision opened before it (e.g. from a save)
+    // must still refuse "aid", so a queued seat cannot bypass the clause.
     expect(declareWar(G, makeCtx([2, 1], seat("GE")), {minor: "Denmark"}, "unification", ["schleswig-holstein"], 3))
       .toBeUndefined();
     expect(G.pending?.kind).toBe("minorAid");
@@ -306,9 +289,8 @@ describe("Otto von Bismarck's war of unification", () => {
 
   test("the ban does not stop an existing minor ally from fighting for it", () => {
     const G = bismarckImpulse();
-    // The card's Clarification: declaring war on a minor power with a player
-    // ally still counts as declaring war on that player, and that defender may
-    // still aid its minor power ally (13.4.1).
+    // The card's Clarification: war on a minor with a player ally counts as war on
+    // that player, who may still aid its minor ally (13.4.1).
     G.spaces["schleswig-holstein"].ally = "FR";
     playBismarck(G);
     expect(declareWar(G, makeCtx([2, 1], seat("GE")), {minor: "Denmark"}, "unification", ["schleswig-holstein"], 3, {
@@ -333,7 +315,6 @@ describe("Otto von Bismarck's war of unification", () => {
   test("handing the impulse over drops the declaration", () => {
     const G = bismarckImpulse();
     playBismarck(G);
-    // `pass` with a used impulse hands over to the next seat and clears it.
     expect(pass(G, makeCtx([], seat("GE")))).toBeUndefined();
     expect(G.powers.GE.flags.warDeclaration).toBeUndefined();
     expect(warDeclarationEntitlement(G, "GE")).toBeNull();
@@ -341,10 +322,8 @@ describe("Otto von Bismarck's war of unification", () => {
   });
 
   test("a unification war GE won resumes the action phase with the next seat, not GE", () => {
-    // Reported as "帝国挽歌 事件俾斯麦之后不应该还能在同一行动轮还能打出其他牌".
-    // Bismarck's impulse funded the declaration, so a war GE wins must not hand
-    // the action phase back to GE: 4.3 continues with the next seat, and GE's
-    // next card waits for the next action phase.
+    // Reported as "帝国挽歌 事件俾斯麦之后不应该还能在同一行动轮还能打出其他牌":
+    // the declaration spent GE's impulse, so 4.3 resumes with the next seat.
     const G = bismarckImpulse();
     G.powers.GE.hand = [BISMARCK_HOME_CARD, OTHER_CARD];
     playBismarck(G);
@@ -376,10 +355,8 @@ describe("Otto von Bismarck's war of unification", () => {
   });
 
   test("a white peace after Bismarck resumed the action phase with the next seat, not GE", () => {
-    // Reported as "德国bot在事件俾斯麦之后打出了另一张牌": the white-peace
-    // settlement handed the action phase back to the attacker, so the GE bot
-    // could immediately play a second card (South German Confederation) in the
-    // same turn before the UK ever acted.
+    // Reported as "德国bot在事件俾斯麦之后打出了另一张牌": white peace handed the
+    // action phase back to the attacker, so GE could play a second card before the UK acted.
     const G = bismarckImpulse();
     playBismarck(G);
     expect(declareWar(G, makeCtx([], seat("GE")), "FR", "unification", ["alsace-lorraine"], 3)).toBeUndefined();
@@ -398,8 +375,7 @@ describe("Otto von Bismarck's war of unification", () => {
     }
     expect(G.pending).toBeNull();
     expect(G.phase).toBe("action");
-    // 4.3: the attacker's impulse was spent on the declaration, so play resumes
-    // with the next seat in printed order (UK), never the attacker again.
+    // 4.3: the attacker's impulse was spent on the declaration, so play resumes with the next seat (UK).
     expect(G.activePower).toBe("UK");
   });
 });

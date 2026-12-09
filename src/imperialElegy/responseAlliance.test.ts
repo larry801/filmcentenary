@@ -1,10 +1,9 @@
 /**
- * Response-window coverage for the limited-war alliance step.
- *
- * A064 Secret Treaty is printed for the alliance step, and A063 Rapid
- * Mobilization is printed for the start of the Maneuver Step but is also legal
- * at the alliance-to-maneuver transition.  A023/A024 stay maneuver-only, and
- * only the active belligerent may use the maneuver window.
+ * Response-window coverage for the limited-war alliance step.  A064 Secret
+ * Treaty is printed for the alliance step; A063 Rapid Mobilization is printed
+ * for the maneuver start but is also legal at the alliance-to-maneuver
+ * transition.  A023/A024 stay maneuver-only, and only the active belligerent may
+ * use the maneuver window.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -69,9 +68,7 @@ const allianceWar = (G: ImperialElegyState, withAlly = false): WarState => {
   return G.war;
 };
 
-// ---------------------------------------------------------------------------
 // Eligibility
-// ---------------------------------------------------------------------------
 
 test("A064 and A063 are legal at the alliance step for every belligerent", () => {
   const G = fresh();
@@ -83,11 +80,9 @@ test("A064 and A063 are legal at the alliance step for every belligerent", () =>
     expect(responseCardEligibility(G, power, "IE-A063")).toEqual({ok: true});
   }
 
-  // The alliance window does not open the maneuver-only cards.
   expect(responseCardEligibility(G, "GE", "IE-A023")).toEqual({ok: false, reason: "war-status"});
   expect(responseCardEligibility(G, "GE", "IE-A024")).toEqual({ok: false, reason: "war-status"});
 
-  // A non-belligerent is not the active power and has no alliance voice.
   expect(responseWindowFor(G, "UK")).toEqual({ok: false, reason: "not-active"});
   expect(responseCardEligibility(G, "UK", "IE-A064")).toEqual({ok: false, reason: "not-active"});
   expect(responseCardEligibility(G, "UK", "IE-A063")).toEqual({ok: false, reason: "not-active"});
@@ -103,8 +98,7 @@ test("A064 resolves at the alliance step for the attacker and for an ally", () =
   const attackerCtx = makeCtx("0");
   expect(playResponseCard(attacker, attackerCtx, "IE-A064")).toBeUndefined();
   expect(attacker.powers.GE.hand).not.toContain("IE-A064");
-  // The printed choice is the player's; hanover is the only enemy-allied
-  // minor in this setup.
+  // The printed choice is the player's; hanover is the only enemy-allied minor.
   resolvePending(attacker, attackerCtx, "hanover");
   expect(attacker.spaces.hanover.ally).toBe("GE");
 
@@ -132,7 +126,6 @@ test("the maneuver step keeps A063 for the active belligerent and rejects A064",
   expect(responseCardEligibility(G, "GE", "IE-A023")).toEqual({ok: true});
   expect(responseCardEligibility(G, "GE", "IE-A024")).toEqual({ok: true});
 
-  // The ally is participating but does not hold the maneuver impulse.
   expect(responseWindowFor(G, "RU")).toEqual({ok: false, reason: "not-active"});
   expect(responseCardEligibility(G, "RU", "IE-A063")).toEqual({ok: false, reason: "not-active"});
 });
@@ -146,9 +139,7 @@ test("a battle blocks the alliance response window", () => {
   expect(responseCardEligibility(G, "GE", "IE-A064")).toEqual({ok: false, reason: "battle"});
 });
 
-// ---------------------------------------------------------------------------
 // Rapid Mobilization initiative
-// ---------------------------------------------------------------------------
 
 test("startWarManeuver puts the A063 player first, ahead of the initiative order", () => {
   const G = fresh();
@@ -189,9 +180,7 @@ test("war settlement cleanup clears the recorded A063 belligerent", () => {
   expect(G.powers.GE.flags.rapidMobilization).toBeUndefined();
 });
 
-// ---------------------------------------------------------------------------
 // UI
-// ---------------------------------------------------------------------------
 
 const html = (G: ImperialElegyState, playerID: string | null): string =>
   renderToStaticMarkup(React.createElement(ImperialElegyBoard, {
@@ -221,20 +210,16 @@ test("the alliance step renders A063/A064 response controls for belligerents onl
   expect(buttonTag(attacker, "ie-response-IE-A064")).toContain("打出响应");
   expect(buttonTag(attacker, "ie-response-IE-A064")).not.toContain("disabled");
 
-  // A participating ally is not the active power but still gets the window.
   const ally = html(G, "4");
   expect(buttonTag(ally, "ie-response-IE-A064")).toContain("打出响应");
   expect(buttonTag(ally, "ie-response-IE-A064")).not.toContain("disabled");
 
-  // A non-belligerent sees its card but no response control.
   const outsider = html(G, "1");
   expect(outsider).toContain("ie-card-IE-A064");
   expect(outsider).not.toContain("ie-response-IE-A064");
 
-  // Spectators never receive private hand controls.
   expect(html(G, null)).not.toContain("ie-response-IE-A064");
 
-  // Once the maneuver step starts, only the active belligerent gets a control.
   war.status = "maneuver";
   const maneuver = html(G, "0");
   expect(buttonTag(maneuver, "ie-response-IE-A064")).toContain("disabled");

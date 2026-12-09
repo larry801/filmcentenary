@@ -1,12 +1,8 @@
 /**
- * B group — printed-rule state.
- *
- * These are the printed rules that a *single state* can adjudicate: a pool it
- * names, a budget it holds, a war it describes, a marker only one power may
- * carry.  Anything that needs the previous state (a deal, a transfer, a
- * resolution) belongs to the `C` group, and anything a card effect may legally
- * override is documented as a known limit in `docs/imperial-elegy/INVARIANTS.md`
- * rather than shipped as an error.
+ * B group — printed-rule state: the printed rules a *single state* can adjudicate (a pool,
+ * a budget, a war, a marker only one power may carry). Anything needing the previous state
+ * is in the `C` group; card-legal overrides are known limits in
+ * `docs/imperial-elegy/INVARIANTS.md`.
  */
 import type {ImperialElegyState, Power, SpaceId, WarState} from "../../types";
 import {POWERS} from "../../types";
@@ -19,9 +15,7 @@ import type {Invariant, Violation} from "./types";
 
 const at = violationAt;
 
-// ---------------------------------------------------------------------------
 // B02 — home-card pools
-// ---------------------------------------------------------------------------
 
 export const B02: Invariant = {
   code: "B02",
@@ -57,9 +51,7 @@ export const B02: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // B04 — war and Great War budgets
-// ---------------------------------------------------------------------------
 
 export const B04: Invariant = {
   code: "B04",
@@ -87,15 +79,12 @@ export const B04: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // B07 — a war describes two legal, disjoint sides
-// ---------------------------------------------------------------------------
 
 const warViolations = (G: ImperialElegyState, war: WarState, path: string, out: Violation[]): void => {
   const bad = at(B07);
   const isPower = (value: string): value is Power => (POWERS as readonly string[]).includes(value);
-  // 15.4.2: `defender` may be a non-player control id ("Serbia", "IT"), so only
-  // its allies are checked against the player list.
+  // 15.4.2: `defender` may be a non-player control id, so only its allies are checked.
   for (const side of ["attackerAllies", "defenderAllies"] as const) {
     const seen = new Set<string>();
     (war[side] ?? []).forEach((power, index) => {
@@ -139,9 +128,7 @@ export const B07: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // B10 — the end phase walks its printed steps once
-// ---------------------------------------------------------------------------
 
 export const B10: Invariant = {
   code: "B10",
@@ -183,9 +170,7 @@ export const B10: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // B18 — 29.1 blockade caps industry
-// ---------------------------------------------------------------------------
 
 export const B18: Invariant = {
   code: "B18",
@@ -199,9 +184,8 @@ export const B18: Invariant = {
     for (const p of POWERS) {
       const ps = G.powers[p];
       const printed = printedMaxIndustry(p);
-      // `maxIndustryOf` clamps the stored value (29.1's floor of 3 and the
-      // printed display maximum), so a bad stored maximum has to be read
-      // directly; the clamped value is what industry is compared against.
+      // `maxIndustryOf` clamps the stored value (29.1's floor and the printed maximum),
+      // so a bad stored maximum is read directly; industry is compared against the clamp.
       const stored = ps.maxIndustry;
       if (stored !== undefined) {
         if (!Number.isInteger(stored) || stored < 3) {
@@ -219,9 +203,7 @@ export const B18: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // B22 — national characteristic markers stay with their power
-// ---------------------------------------------------------------------------
 
 const CHARACTERISTIC_MARKERS: {field: string; power: Power; numeric?: boolean}[] = [
   {field: "unified", power: "GE"},
@@ -257,15 +239,11 @@ export const B22: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // The war ledger shared by B23–B26: the live war plus every archived one
-// ---------------------------------------------------------------------------
 
 /**
- * Every war the state holds, with the path a report should name.  `G.war` is
- * the one being fought; `G.wars` is history (a settled war, kept for its truce
- * and its 17.0 free-action record).  The B04/B07 checks keep their own loops so
- * their existing reports read unchanged.
+ * Every war the state holds with its report path: `G.war` is being fought, `G.wars` is
+ * history (kept for its truce and 17.0 free-action record). B04/B07 keep their own loops.
  */
 const eachWar = (G: ImperialElegyState): [string, WarState][] => {
   const out: [string, WarState][] = [];
@@ -276,17 +254,12 @@ const eachWar = (G: ImperialElegyState): [string, WarState][] => {
 
 const WAR_STATUSES = ["warAim", "alliance", "maneuver", "victory", "done"] as const;
 
-// ---------------------------------------------------------------------------
 // B23 — a war's status is one of the printed rungs, and history is settled
-// ---------------------------------------------------------------------------
 
 /**
- * `WarState.status` is only ever written with a literal from the printed
- * ladder: `createWarState` starts at `"warAim"`, `startWarManeuver` writes
- * `"maneuver"`, the aim step `"alliance"`, the victory/surrender paths
- * `"victory"`, and `demobilizeWar` writes `"done"` *before* it archives the war
- * into `G.wars`.  So an archived war that is not `"done"` is a war that left
- * the board without being settled.
+ * `WarState.status` is only written from the printed ladder (`warAim` → `alliance` →
+ * `maneuver` → `victory` → `done`), and `demobilizeWar` writes `"done"` before archiving, so
+ * a non-`"done"` archived war left the board unsettled.
  */
 export const B23: Invariant = {
   code: "B23",
@@ -313,16 +286,11 @@ export const B23: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // B24 — a truce is a whole number of turns from 0 to 2
-// ---------------------------------------------------------------------------
 
 /**
- * `truceTurns` is written in exactly three places: `createWarState` (2),
- * `applyVictoryOutcome` (1 for a white peace, 2 otherwise — 16.3/17.0), and
- * 20.7's `Math.max(0, … - 1)` decrement.  There is no other writer, so a value
- * outside 0..2 is a stray write, and a fractional one could never come from a
- * countdown.
+ * `truceTurns` is written only by `createWarState` (2), `applyVictoryOutcome` (1 for a white
+ * peace, else 2 — 16.3/17.0) and 20.7's decrement, so a value outside 0..2 is a stray write.
  */
 export const B24: Invariant = {
   code: "B24",
@@ -343,9 +311,7 @@ export const B24: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // B25 — a war's classified outcome is one of the printed values
-// ---------------------------------------------------------------------------
 
 const VICTORY_PRIMARY_KINDS = ["major", "normal", "defensive", "negotiated", "whitePeace"] as const;
 const WAR_SIDES = ["attacker", "defender"] as const;
@@ -363,10 +329,8 @@ export const B25: Invariant = {
       if (war.victor !== null && !(WAR_SIDES as readonly unknown[]).includes(war.victor)) {
         out.push(bad(`${path}.victor`, war.victor, "attacker, defender or null", `${path}.victor is ${String(war.victor)}`));
       }
-      // Optional: absent on wars created before the field existed, and on a
-      // war that has not been classified yet.  Present, it must be a printed
-      // `PrimaryVictoryKind` — `applyVictoryOutcome` copies the classification
-      // straight into it.
+      // Optional (absent on old or unclassified wars); when present it must be a printed
+      // `PrimaryVictoryKind`, which `applyVictoryOutcome` copies in directly.
       if (war.victoryPrimary !== undefined && !(VICTORY_PRIMARY_KINDS as readonly unknown[]).includes(war.victoryPrimary)) {
         out.push(bad(`${path}.victoryPrimary`, war.victoryPrimary, VICTORY_PRIMARY_KINDS.join(" / "), `${path}.victoryPrimary is ${String(war.victoryPrimary)}`));
       }
@@ -375,16 +339,11 @@ export const B25: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // B26 — treaty options are printed options, each chosen at most once
-// ---------------------------------------------------------------------------
 
 /**
- * 16.2: the five printed treaty options, each usable at most once per war.
- * `canApplyTreaty` rejects an option already in `war.treaties` before
- * `applyTreaty` appends to both `treaties` and `treatyTargets`, so a repeat is
- * provably impossible through the engine; a save or a card path that wrote one
- * directly is what this catches.
+ * 16.2: the five printed treaty options, each at most once per war. `canApplyTreaty` rejects
+ * a repeat before `applyTreaty` writes, so this catches a save or card path writing directly.
  */
 export const B26: Invariant = {
   code: "B26",
@@ -421,17 +380,12 @@ export const B26: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // B27 — the Great War's two alliances partition the belligerents
-// ---------------------------------------------------------------------------
 
 /**
- * 25.2 forms the alliances, 29.3 lets a neutral join one, and 30.1 removes an
- * eliminated power from both the alliance and the belligerent list in the same
- * write.  So the two alliance lists stay disjoint, both stay inside the
- * belligerents, and neither holds a power still listed as neutral.  (A15
- * already checks that each list is made of player powers and that no power is
- * both belligerent and neutral; this check asserts the partition itself.)
+ * 25.2 forms the alliances, 29.3 lets a neutral join, 30.1 removes an eliminated power from
+ * both lists at once, so the alliances stay disjoint, inside the belligerents and never
+ * neutral. A15 checks membership; this asserts the partition.
  */
 export const B27: Invariant = {
   code: "B27",
@@ -461,16 +415,12 @@ export const B27: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // B28 — 26.1's in-front combat cards are one copy each, in front of a player
-// ---------------------------------------------------------------------------
 
 /**
- * 26.1: a played GW-03/GW-04 sits in front of a player (facedown, or faceup
- * after the next planning step's flip).  `placeGwCombatCardFaceDown` keys the
- * list by `cardId` — it reuses the existing entry rather than adding a second
- * copy — and the gift path only moves an entry's holder, so a duplicate card id
- * or a non-combat-card id cannot come from the engine.
+ * 26.1: a played GW-03/GW-04 sits in front of a player. `placeGwCombatCardFaceDown` keys by
+ * `cardId` and the gift path only moves a holder, so a duplicate or non-combat id cannot
+ * come from the engine.
  */
 export const B28: Invariant = {
   code: "B28",
@@ -503,17 +453,13 @@ export const B28: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // B29 — 27.4's neutral impulses and 27.6's exhaustion queue
-// ---------------------------------------------------------------------------
 
 /**
- * 27.4 walks the neutral players one event-only impulse each, in a list built
- * from `POWERS.filter(...)` with a cursor that only advances through it; 27.6
- * queues at most one exhaustion mode on the power that played the card.
- * Neither is pruned when a neutral is later eliminated (the cursor simply skips
- * it), so the check asserts distinct player powers and a cursor inside the
- * list, not membership in `neutrals`.
+ * 27.4 walks the neutral players one event-only impulse each with a cursor that only
+ * advances; 27.6 queues at most one exhaustion mode on the card's player. Neither is pruned
+ * on elimination (the cursor skips it), so this checks distinct powers and a cursor inside
+ * the list, not membership in `neutrals`.
  */
 export const B29: Invariant = {
   code: "B29",
@@ -558,19 +504,12 @@ export const B29: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // B30 — 21.x rebellion records name their own live rebel armies
-// ---------------------------------------------------------------------------
 
 /**
- * 21.0/21.1: a rebellion record carries the WoI step and the rebel armies
- * placed under it, and `removeUnit` drops a destroyed rebel from the list (and
- * clears the record when the last one goes).  The one-way claim is what is
- * provable: **a listed id must be a distinct, live `rebelArmy`**.  The reverse
- * is not — campaign setup places a rebel army with no record at all, and an
- * exhausted non-player counter pool can leave a record with no army — and the
- * record's `minor` does not always name the unit's owner (`"Italian Rebels"`
- * vs `REBEL:Italian`), so neither is asserted.
+ * 21.0/21.1: a rebellion record carries the WoI step and its rebel armies, and `removeUnit`
+ * drops a destroyed rebel. Only one direction is provable — **a listed id is a distinct,
+ * live `rebelArmy`**; setup places rebels with no record, and `minor` need not name the owner.
  */
 export const B30: Invariant = {
   code: "B30",
@@ -608,16 +547,11 @@ export const B30: Invariant = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // B31 — a listed rebel still stands in the space that lists it
-// ---------------------------------------------------------------------------
 
 /**
- * The space half of B30's claim is a `warn`: every creation site places the
- * army in the space it records, and the paths that remove a rebel army go
- * through `removeUnit`, which also unlists it — but a future path that *moves*
- * one (a displacement, a forced retreat) would not rewrite the record, and the
- * census is where that has to be learned rather than guessed.
+ * The space half of B30 is a `warn`: creation and `removeUnit` keep the record in step, but
+ * a path that *moves* a rebel (displacement, forced retreat) would not rewrite it.
  */
 export const B31: Invariant = {
   code: "B31",

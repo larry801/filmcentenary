@@ -1,7 +1,6 @@
 /**
- * The walk controls are arithmetic: a key set and a stick offset turn into one
- * axis pair, and the camera step they drive is `walkCamera`'s.  Testing the
- * mapping here keeps the component's animation loop a loop.
+ * The walk controls are arithmetic: keys and a stick offset become one axis
+ * pair for `walkCamera`, kept out of the component's animation loop.
  */
 import {STILL, WALK_PIXELS_PER_SECOND, keysWalk, stickAxis, stickOffset, sumWalk} from "./walk";
 
@@ -47,8 +46,7 @@ test("a key and a stick push together, but never past full speed", () => {
 });
 
 test("a full second of walking is a whole second's speed", () => {
-  // The loop multiplies by the frame's seconds; one second at full deflection
-  // has to cover exactly the documented distance.
+  // One second at full deflection must cover exactly the documented distance.
   expect(WALK_PIXELS_PER_SECOND * 1).toBe(620);
   expect(WALK_PIXELS_PER_SECOND).toBeGreaterThan(0);
 });

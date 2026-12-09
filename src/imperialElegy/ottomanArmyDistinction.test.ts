@@ -1,10 +1,9 @@
 /**
  * 33.6 — the Turkish and Arab standing armies are separate counters.
  *
- * The engine already carried `flags.arab` and separate Turkish/Arab manpower.
- * These tests pin the parts that used to collapse them into one "OT army":
- * the refit target, the printed 4 / 2 standing counter pool, and the board
- * labels.
+ * The engine already carried `flags.arab` and separate Turkish/Arab manpower;
+ * these tests pin the parts that used to collapse them into one "OT army": the
+ * refit target, the printed 4 / 2 standing counter pool, and the board labels.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";

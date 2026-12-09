@@ -1,13 +1,8 @@
 /**
- * Printed card choices instead of auto-picks (IMPLEMENTATION_STATUS "Card
- * targets"):
- *  - A38 Second Opium War: the UK then France each choose;
- *  - A36 Rebellions in China: the active player, then another player, choose;
- *  - A74 Berlin Conference: printed placement order, Belgium, Africa limit;
- *  - A71 Urabi Revolt and A102 Moroccan Crisis: the printed card auctions;
- *  - A92 Naval Arms Race and A108 High Seas Fleet: explicit targets;
- *  - A96 Empire of the Sun: Korea or Manchuria, defender losses;
- *  - A100 The Balkan Wars: the printed roll and the Macedonia award.
+ * Printed card choices instead of auto-picks: A38/A36 choose players and spaces,
+ * A74 places in printed order (Belgium, Africa limit), A71/A102 run printed
+ * auctions, A92/A108 take explicit targets, A96 offers Korea or Manchuria, and
+ * A100 rolls the Balkan Wars table and awards Macedonia.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -81,9 +76,7 @@ const africanSpaces = Object.values(SPACES)
   .filter((s) => s.submap === "africa")
   .map((s) => s.id);
 
-// ---------------------------------------------------------------------------
 // A38 Second Opium War
-// ---------------------------------------------------------------------------
 describe("A38 Second Opium War", () => {
   test("the UK chooses first, then France, and no space is auto-picked", () => {
     const G = fresh();
@@ -98,7 +91,6 @@ describe("A38 Second Opium War", () => {
     expect(resolvePending(G, ctxFor("UK"), "shanghai")).toBeUndefined();
     expect(G.spaces.shanghai.control).toBe("UK");
     expect(G.pending?.power).toBe("FR");
-    // France may not pick the space the UK just took.
     expect(optionIds(G)).not.toContain("shanghai");
 
     expect(resolvePending(G, ctxFor("FR"), "manchuria")).toBeUndefined();
@@ -153,15 +145,12 @@ describe("A38 Second Opium War", () => {
       },
     } as unknown as Ctx;
     expect(playCard(G, ctx, "IE-A038", "event")).toBeUndefined();
-    // The UK decides while GE is the active power; every seat must be
-    // dispatchable or the decision could never be answered.
+    // UK decides while GE is the active power; every seat must be dispatchable.
     expect(calls).toContainEqual({all: "play"});
   });
 });
 
-// ---------------------------------------------------------------------------
 // A36 Rebellions in China
-// ---------------------------------------------------------------------------
 describe("A36 Rebellions in China", () => {
   test("the active player places, then chooses another player who places", () => {
     const G = fresh();
@@ -184,7 +173,7 @@ describe("A36 Rebellions in China", () => {
     expect(G.pending?.kind).toBe("eventTargetSpace");
     expect(G.pending?.power).toBe("FR");
     // "does not allow players to place control markers in spaces that already
-    // contain control markers" - Shanghai now has one.
+    // contain control markers" — Shanghai now has one.
     expect(optionIds(G)).not.toContain("shanghai");
 
     expect(resolvePending(G, ctxFor("FR"), "manchuria")).toBeUndefined();
@@ -193,11 +182,9 @@ describe("A36 Rebellions in China", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A74 Berlin Conference
-// ---------------------------------------------------------------------------
 describe("A74 Berlin Conference", () => {
-  /** Pre-fill every uncontrolled African space but `keep`, so the errata's
+  /** Pre-fill all but `keep` uncontrolled African spaces, so the errata's
    * "until all uncontrolled spaces … contain a player marker" loop is short. */
   const fillAfricaExcept = (G: ReturnType<typeof fresh>, keep: number): void => {
     const open = africanSpaces.filter((id) => G.spaces[id].control === null && G.spaces[id].influence === null);
@@ -224,8 +211,7 @@ describe("A74 Berlin Conference", () => {
       placed.push({power: pending.power, space});
       expect(G.spaces[space].influence).toBe(pending.power);
     }
-    // Round one is GE, UK, FR; the errata repeats the seat order while
-    // uncontrolled African spaces remain, so GE opens round two.
+    // Round one is GE, UK, FR; the errata repeats the order, so GE opens round two.
     expect(seen).toEqual(["GE", "UK", "FR", "GE"]);
     // The Belgian ally places the Belgian control marker once (optional).
     expect(G.pending?.kind).toBe("eventTargetSpace");
@@ -286,17 +272,13 @@ describe("A74 Berlin Conference", () => {
       seen.push(pending.power);
       resolvePending(G, ctxFor(pending.power), optionIds(G)[0]);
     }
-    // GE (actor), UK, FR, then Italy's marker placed by its ally FR: four
-    // placements fill the four open spaces, so the loop ends and no further
-    // seat is asked.
+    // GE, UK, FR, then Italy via its ally FR: four placements fill four spaces.
     expect(seen).toEqual(["GE", "UK", "FR", "FR"]);
     expect(G.pending).toBeNull();
   });
 });
 
-// ---------------------------------------------------------------------------
 // A71 Urabi Revolt
-// ---------------------------------------------------------------------------
 describe("A71 Urabi Revolt", () => {
   test("the UK, France and the Ottomans bid cards and the highest total wins", () => {
     const G = fresh();
@@ -306,7 +288,6 @@ describe("A71 Urabi Revolt", () => {
     G.powers.OT.hand = [];
 
     playEvent(G, "IE-A071", "GE");
-    // Egypt's minor army was eliminated before the auction.
     expect(G.spaces.egypt.units.some((id) => G.units[id].owner === "Egypt")).toBe(false);
 
     expect(G.pending?.kind).toBe("eventChoice");
@@ -327,7 +308,6 @@ describe("A71 Urabi Revolt", () => {
       expect(G.spaces[id].homeOverride).toBe("UK");
     }
     expect(G.persistent.egyptColonialHome).toBe("UK");
-    // Only one player played a card: the WTT does not rise.
     expect(G.wtt).toBe(wttBefore);
   });
 
@@ -366,7 +346,6 @@ describe("A71 Urabi Revolt", () => {
     expect(frSeat.pending?.options).toEqual([]);
     expect(frSeat.pending?.power).toBe("UK");
 
-    // An option that is not offered is rejected.
     expect(resolvePending(G, ctxFor("FR"), "card:IE-A001")).toBe(INVALID_MOVE);
   });
 
@@ -397,9 +376,7 @@ describe("A71 Urabi Revolt", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A102 Moroccan Crisis
-// ---------------------------------------------------------------------------
 describe("A102 Moroccan Crisis", () => {
   test("the controller and the UK aid decide who takes Morocco", () => {
     const G = fresh();
@@ -432,9 +409,7 @@ describe("A102 Moroccan Crisis", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A92 Naval Arms Race
-// ---------------------------------------------------------------------------
 describe("A92 Naval Arms Race", () => {
   test("only a non-allied UK or shared-naval-box player can be chosen", () => {
     const G = fresh();
@@ -466,8 +441,7 @@ describe("A92 Naval Arms Race", () => {
     expect(G.powers.GE.flags.navalDiscountThrough).toBe(G.turn + 1);
     expect(G.persistent.navalLimitRaised).toBe("GE");
     expect(G.wtt).toBe(Math.min(5, wttBefore + 1));
-    // Both neutral: the shifts are random but they must move in opposite
-    // directions, away from each other.
+    // Both neutral: the shifts are random but must move in opposite directions.
     expect(G.powers.GE.alliance).not.toBe(G.powers.RU.alliance);
 
     // The discount is live in the build cost for this turn.
@@ -484,9 +458,7 @@ describe("A92 Naval Arms Race", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A108 High Seas Fleet
-// ---------------------------------------------------------------------------
 describe("A108 High Seas Fleet", () => {
   test("the chosen non-British player gets a dreadnought in a legal port", () => {
     const G = fresh();
@@ -514,9 +486,7 @@ describe("A108 High Seas Fleet", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A96 Empire of the Sun
-// ---------------------------------------------------------------------------
 describe("A96 Empire of the Sun", () => {
   test("the active player chooses Korea or Manchuria", () => {
     const G = fresh();
@@ -528,10 +498,9 @@ describe("A96 Empire of the Sun", () => {
     expect(optionIds(G)).toEqual(["korea", "manchuria"]);
 
     expect(resolvePending(G, ctxFor("GE"), "manchuria")).toBeUndefined();
-    // Uncontrolled by a player: Japan simply takes it.
     expect(G.spaces.manchuria.control).toBe("Japan");
     // "At the end of the war the active player becomes the ally of Japan": the
-    // claim is recorded now and applied when the war ends, not immediately.
+    // claim is recorded now and applied when the war ends.
     expect(G.spaces.japan.ally).toBeNull();
     expect(G.flags.japanAlliancePending).toBe("GE");
     expect(G.spaces.korea.control).toBe("Korea");
@@ -572,9 +541,7 @@ describe("A96 Empire of the Sun", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A100 The Balkan Wars
-// ---------------------------------------------------------------------------
 describe("A100 The Balkan Wars", () => {
   test("a 5+ roll gives two Ottoman spaces independence, then Macedonia is awarded", () => {
     const G = fresh();
@@ -598,7 +565,6 @@ describe("A100 The Balkan Wars", () => {
     expect(resolvePending(G, ctxFor("GE"), "bulgaria")).toBeUndefined();
     expect(G.spaces.bulgaria.control).toBe("Bulgaria");
 
-    // The Macedonia award offers the independent minors plus the Ottomans.
     expect(G.pending?.kind).toBe("eventChoice");
     expect(optionIds(G)).toContain("OT");
     expect(optionIds(G)).toContain("greece");
@@ -618,7 +584,6 @@ describe("A100 The Balkan Wars", () => {
     expect(G.units[greek.id].steps).toBe(1);
     expect(G.spaces.serbia.control).toBe("OT");
 
-    // The award still happens.
     expect(G.pending?.kind).toBe("eventChoice");
     expect(resolvePending(G, ctxFor("GE"), "OT")).toBeUndefined();
     expect(G.spaces.macedonia.control).toBe("OT");
@@ -637,9 +602,7 @@ describe("A100 The Balkan Wars", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Regression: no auto-pick anywhere in the listed cards
-// ---------------------------------------------------------------------------
 describe("no auto-pick remains", () => {
   test.each([
     ["IE-A038", "eventTargetSpace"],
@@ -665,7 +628,7 @@ describe("no auto-pick remains", () => {
   });
 
   test("A92 still validates a manual land battle target after the chain", () => {
-    // Guard: the land-battle entry point used by the tests above is untouched.
+    // Guard: the land-battle entry point used above is untouched.
     const G = fresh();
     // 12.16/13.4: a land battle needs a live war with the target's side.
     G.war = {

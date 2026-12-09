@@ -1,9 +1,6 @@
 /**
- * Printed-board primitives shared by the reference sheet and the live map.
- *
- * Keeping the flags, star geometry and nameplates here means the interactive
- * board cannot drift from the printed sheet: both draw the same counter, from
- * the same data, at the same scale.
+ * Printed-board primitives shared by the reference sheet and the live map, so
+ * both draw the same counter, from the same data, at the same scale.
  */
 import React from "react";
 import {Power, SpaceDef} from "../types";
@@ -35,9 +32,8 @@ const flag = (layout: FlagLayout, colors: string[], symbol?: FlagSpec["symbol"],
   ({layout, colors, symbol, accent});
 
 /**
- * The flags printed beside the counters.  Where a nationality has a
- * conventional tricolour the colours are the historical ones; the small
- * emblems are simplified to what a 40 px flag can actually show.
+ * The flags printed beside the counters: historical tricolours, with emblems
+ * simplified to what a 40 px flag can show.
  */
 const FLAGS: Record<string, FlagSpec> = {
   Germany: flag("horizontal", ["#1d1d1b", "#f2eee1", "#a5232a"]),
@@ -134,9 +130,8 @@ const starPoints = (cx: number, cy: number, outer: number, inner: number, points
   }).join(" ");
 
 /**
- * One printed flag at `w` x `h`, anchored at its top-left.  The little fold at
- * the hoist and the slight rotation are the printed artwork's cues; they also
- * stop a block of flags from reading as a row of rectangles.
+ * One printed flag at `w` x `h` anchored top-left; the hoist fold and slight
+ * rotation are the printed artwork's cues, and stop flags reading as rectangles.
  */
 export const Flag = ({
   name, x, y, w = 86, h = 54, rotate = -5,
@@ -290,8 +285,8 @@ export const PrintedNameplate = ({
   );
 };
 
-/** Nationality -> the power whose own flag it is.  A German in Germany does
- * not print a second flag on the counter; a German in Alsace-Lorraine does. */
+/** Nationality -> the power whose own flag it is: a German in Germany prints no
+ * second flag, a German in Alsace-Lorraine does. */
 const NATIONALITY_POWER: Record<string, string> = {
   Germans: "GE", French: "FR", Russians: "RU", Austrians: "AU", British: "UK",
 };

@@ -1,14 +1,9 @@
 /**
- * Printed-rule completion coverage for the two clauses closed in this change:
- *
- *  - 22.3.1 (p. 44): "If Italy and OT are allied, shift Italy into the neutral
- *    box and end this procedure."
- *  - 12.10 (p. 26, as amended by the March 2026 errata): the EF action sends an
- *    EF to a friendly controlled space, a friendly home space, or a space with
- *    the player's influence or control marker; no LoC is traced.
- *
- * The rulebook authority is `/Users/larryw/tools/ie-assets/IE_rule.pdf` plus
- * `IE_ERRATA_-_Mar_20_2026.pdf` in the repository root.
+ * Printed-rule completion coverage for two clauses: 22.3.1 (p. 44) "If Italy and
+ * OT are allied, shift Italy into the neutral box and end this procedure"; and
+ * 12.10 (p. 26, March 2026 errata) the EF action sends an EF to a friendly
+ * controlled/home space or a space with the player's influence or control
+ * marker, with no LoC traced.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -52,9 +47,7 @@ const beginAction = (G: ImperialElegyState, active: Power, cp = 12): void => {
   G.war = null;
 };
 
-// ---------------------------------------------------------------------------
 // 22.3.1 — the Ottoman alliance clause
-// ---------------------------------------------------------------------------
 
 describe("22.3.1 Kingdom of Italy table: Italy and OT allied", () => {
   const lastOttomanLog = (G: ImperialElegyState) =>
@@ -110,9 +103,7 @@ describe("22.3.1 Kingdom of Italy table: Italy and OT allied", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // 12.10 — EF destination
-// ---------------------------------------------------------------------------
 
 describe("12.10 EF destinations", () => {
   test("the shared predicate accepts home, own control and own influence", () => {
@@ -135,7 +126,6 @@ describe("12.10 EF destinations", () => {
     const ctx = makeCtx(3, seat("FR"));
     expect(buildEf(G, ctx, "north-atlantic")).toBe(INVALID_MOVE);
     expect(buildEf(G, ctx, "berlin")).toBe(INVALID_MOVE);
-    // Nothing was spent on either refusal.
     expect(G.cpRemaining).toBe(12);
   });
 
@@ -156,30 +146,25 @@ describe("12.10 EF destinations", () => {
     expect(buildEf(G, ctx, "paris")).toBeUndefined();
     const ef = Object.values(G.units).find((unit) => unit.owner === "FR" && unit.kind === "expeditionary")!;
 
-    // A legal move (own colonial home / control) costs 1 CP.
     G.spaces.algeria.control = "FR";
     expect(buildEf(G, ctx, "algeria", ef.id)).toBeUndefined();
     expect(G.units[ef.id].space).toBe("algeria");
     expect(G.cpRemaining).toBe(9);
 
-    // An illegal destination is refused and the EF stays put.
     expect(buildEf(G, ctx, "moscow", ef.id)).toBe(INVALID_MOVE);
     expect(G.units[ef.id].space).toBe("algeria");
     expect(G.cpRemaining).toBe(9);
   });
 });
 
-// ---------------------------------------------------------------------------
 // 13.4.4 — attacking China (March 2026 errata)
-// ---------------------------------------------------------------------------
 
 describe("13.4.4 attacking China in a war of conquest", () => {
   test("the Qing army is placed at full strength in the targeted key", () => {
     const G = fresh();
     beginAction(G, "GE");
     expect(declareWar(G, makeCtx([1, 1], seat("GE")), {minor: "Qing China"}, "conquest", ["shanghai"], 2)).toBeUndefined();
-    // 13.4.2 opens the aid search first; decline every candidate so the lone
-    // war is created and the declaration finalizes.
+    // 13.4.2 opens the aid search first; decline every candidate so the lone war is created.
     let guard = 0;
     while (G.pending !== null && guard++ < 10) {
       const power = G.pending.power as Power;

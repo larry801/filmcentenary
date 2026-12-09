@@ -1,10 +1,8 @@
 /**
- * Rules 11.0 / 11.1 — the deals page rendered statically.
- *
- * The panel is the only place a player can open a formal deal (11.1), answer
- * one, counter it, or read what was shown and settled (11.0).  These assertions
- * pin what a reader sees, not how it looks: the target/counts form, a refusal
- * reason, the inbox actions and the public settlement.
+ * Rules 11.0 / 11.1 — the deals page rendered statically: the only place a
+ * player can open a formal deal (11.1), answer or counter it, or read what was
+ * shown and settled (11.0). These assertions pin what a reader sees: the
+ * target/counts form, a refusal reason, the inbox actions and the settlement.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -100,7 +98,7 @@ describe("11.1 the offer form", () => {
   test("choosing take flips the direction and the count is a dropdown of what the target holds", () => {
     const G = diplomacy();
     // In a real player view the opponent's hand is hidden, so the form reads
-    // the public count.  FR holds two dealable cards; the form is receiving.
+    // the public count: FR holds two dealable cards, so the form is receiving.
     G.powers.FR.hand = [];
     const markup = html(G, {dealGive: 0, dealTake: 2, handCounts: {FR: 2}});
     const form = formOf(markup);
