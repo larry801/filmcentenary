@@ -36,6 +36,8 @@ next visit.
 | `W A S D` | walk the look-at point up / left / down / right, screen-relative |
 | the corner stick (touch) | the same walk, with the knob's deflection as the speed |
 | click a marker | select the space (`onSelect`, same as the sheet) |
+| click the influence chart | open that power's TE / TA / neutral card (place a marker in your action phase) |
+| `⌂` | frame the whole table, player displays included |
 | arrows / Home / End | walk the legal targets |
 | Enter / Space | select the focused target |
 | `+ / − / ⟲ / ◎ / ⌃` | zoom, reset, fit targets, overhead 65° |
@@ -84,9 +86,12 @@ has no table point.
 
 | Layer | Source |
 | --- | --- |
-| table | felt plane + wooden rim, or the paper ground |
+| table | felt plane + wooden rim, or the paper ground; sized to `TABLE_BOUNDS` |
 | sheet | the published map scan (`maps/world-table.jpg`), 1:1 with the space coordinates |
 | sheet edge | the sheet's cardboard thickness, stacked strictly *below* the sheet (see below) |
+| player displays | the six published display scans (`panels/{POWER}.jpg`), three above and three below the sheet, with the live track markers painted over their printed boxes |
+| influence chart | `panels/influence-track.jpg` beside the sheet, with each power's TE / TA / neutral markers |
+| map tokens | the printed campaign turn, Great War turn, World Tension and alliance chits on the map's own tracks |
 | control plates | `G.spaces[id].control`, printed shape per space type, edge in ink |
 | target rings | `MapTarget.style`, the printed key's vocabulary (pip / crosshair / rail / double) |
 | selection ring | the lamp-toned ring, plus a hairline outer ring |
@@ -124,6 +129,44 @@ Colours never appear as literals in the scene: `palette.ts` reads the
 3:1 on the cloth. That palette now dresses the fallback and the rings; a counter
 face carries the module's own colours.
 
+### The player displays and the influence chart
+
+A physical copy lays the six player displays around the map, each carrying its
+nation's stability, manpower, industry and key ladders. The table does the
+same: `table3d/panelLayout.ts` gives each display a 1700 × 2181 board-unit
+footprint — the scan's own 2470 × 3169 aspect — three in a row above the sheet
+(y = −2481) and three below (y = 5762), with the influence chart (1620 × 2400)
+at x = 8026, y = 1531. `TABLE_BOUNDS` is the union of all of it, and the felt
+plane and its rim are built from that box rather than a symmetric margin.
+
+The display image is the published scan, not a re-drawn panel. The live markers
+are painted onto the same canvas the scan fills, at the printed box centres:
+`panelLayout.ts` holds one ladder per track — origin, 150 px pitch (147.5 px on
+the UK's narrower ladders), and the two-row wrap of the key ladders — and every
+origin is pinned to the setup marker in `data/generated/campaign-setup.json` by
+`panelLayout.test.ts`. A marker at value *v* is `x0 + (v mod perRow)·pitch`,
+`y0 + floor(v / perRow)·162`, so it sits on the printed box at any texture
+size. Fixed boxes carry the war budget, CP chain, reserve armies and (when a
+war's `truceTurns` is running) the truce counter, with a small `WB`/`CP`/`R`
+label.
+
+`table3d/influenceChart.ts` holds the chart's grid: seven columns at 215 / 448 /
+684 / 916 / 1151 / 1389 / 1630 px and eleven rows from y = 613 every 170 px.
+Clicking a column during the reader's own action phase opens a DOM card with
+TE / TA / neutral, wired to the same `placeMpit` move, `canSpend(1)` check and
+`confirmActions` preference as the 2D `MpitPanel`; outside the phase (or for
+Italy's engine-owned column) it lists the counters read-only. Because the
+printed chart is a texture, the hit test unprojects the pointer onto the table
+and converts board units into chart pixels (`chartHitFromBoard`); it never uses
+`Raycaster`.
+
+The map's own tracks are flat printed counters at y = 0.009: the campaign turn
+marker at `5915 + 180·(turn−1)`, the Great War turn at `5917 + 180·gw.turn`, the
+World Tension marker at `5921 + 180·wtt` (all on their printed rows), and one
+alliance chit per power on the Alliance Track at `2227 + 366·box`. They come
+from `table3d/mapTokens.ts`, which agrees with `PrintedBoard.tsx` within a few
+board units.
+
 ## 5. Assets and performance
 
 `scripts/generate-ie-table-textures.py` derives two textures from the published
@@ -135,11 +178,18 @@ scan and records their checksums in `data/generated/table-textures.json`;
 | --- | --- | --- | --- |
 | `maps/world-table.jpg` | 4096 × 2903 | 2.9 MB | `maxTextureSize >= 4096` |
 | `maps/world-table-small.jpg` | 1024 × 726 | 0.2 MB | small GPUs, phones |
+| `panels/{POWER}.jpg` | 1000 × 1282–1283 | ~0.2 MB each | the six player displays, `maxTextureSize >= 4096` |
+| `panels/{POWER}-small.jpg` | 560 × 718 | ~0.06 MB each | small GPUs, phones |
+| `panels/influence-track.jpg` | 900 × 1333 | 0.24 MB | the MPIT chart (480 × 711 on phones) |
 | `units/*` | 141 × 141 (army, elite, EF) or 200 × 120 (squadron, dreadnought) | ~10–30 KB each | one face per standee, decoded once and shared |
 
 Budget, measured on the 1440 × 900 desktop target: first frame under 1.5 s on a
 warm cache, and the opening table draws 145 markers and ~34 standees over 16
-distinct faces. The renderer is created with
+distinct faces. The displays and the chart add seven draws (one textured plane
+each) and the map's nine printed counters one each — about sixteen draws in
+all, which keeps the scene under the e2e ceiling of 80. A display repaints only
+when one of its own values changes (or a marker counter decodes): the canvas is
+reused, so a move never re-uploads a scan. The renderer is created with
 `powerPreference: "high-performance"`, `pixelRatio` capped at 2, and soft
 shadows only in the felt material — paper switches them off.
 
@@ -166,10 +216,16 @@ down to 1 → the small texture. None of these changes what the board says.
   resolves to a face that exists on disk, a two-step counter flips to its
   printed back, only a reserve army carries the badge, and a naval face keeps
   200 × 120. `walk.test.ts` pins the keys→axis and stick→axis mapping.
+  `panelLayout.test.ts` re-reads the setup and asserts every ladder origin
+  lands on its printed start marker; `influenceChart.test.ts` pins the chart
+  columns/rows and the board-to-chart mapping; `mapTokens.test.ts` pins the
+  printed turn / tension / alliance boxes.
 - `components/MapPanel.test.tsx` — the chips, the lazy boundary, the fallback.
 - `e2e/table3d.spec.ts` — against real SwiftShader WebGL in CI: the scan loads,
   145 markers and counters are drawn (`data-faces` proves they wear the
-  module's faces), a click selects a space, a drag repaints, the printed sheet
+  module's faces), the six displays and the chart are laid out
+  (`data-panels`/`data-chart`), a chart column opens the MPIT card, a click
+  selects a space, a drag repaints, the printed sheet
   keeps drawing in every frame of an orbit (the coplanar edge used to blank it,
   and a blank map compresses well under two thirds of a printed one), WASD walks
   and settles on release, and a phone gets the stick — which walks without the

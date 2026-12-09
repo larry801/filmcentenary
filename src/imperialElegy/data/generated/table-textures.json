@@ -17,6 +17,132 @@
       "checksum": "61269ab8fbfd38b334068ce2a92efab911ee9d1a4ae855380b7ae7cc62e3b122",
       "source": "maps/world.jpg",
       "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/GE.jpg",
+      "width": 1000,
+      "height": 1282,
+      "bytes": 188139,
+      "checksum": "b321928a4f830530b9ab997dc673defebf818bc03d360d58d9723155690f829c",
+      "source": "displays/GE.jpg",
+      "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/GE-small.jpg",
+      "width": 560,
+      "height": 718,
+      "bytes": 61986,
+      "checksum": "04a355ecdfda20efc7b7a14479b2d0439a0a5d4d5b01a6ca48987f843621c32d",
+      "source": "displays/GE.jpg",
+      "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/UK.jpg",
+      "width": 1000,
+      "height": 1283,
+      "bytes": 187095,
+      "checksum": "453c218f80a527e4ff184b9e9887395063f93a91f710c674a50754e9ca2302d1",
+      "source": "displays/UK.png",
+      "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/UK-small.jpg",
+      "width": 560,
+      "height": 718,
+      "bytes": 61550,
+      "checksum": "152166a0f1bfcef7f3befdf272994dee2649a5239014b95891c001d48faa3e22",
+      "source": "displays/UK.png",
+      "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/FR.jpg",
+      "width": 1000,
+      "height": 1283,
+      "bytes": 192568,
+      "checksum": "570a523ef83260695ef5b18480e5266a099c65f8afd254d33394f8f869fda725",
+      "source": "displays/FR.jpg",
+      "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/FR-small.jpg",
+      "width": 560,
+      "height": 718,
+      "bytes": 62764,
+      "checksum": "3f543f6b7d970a5f96e82650093432fa3c6ab4ee17234be5e0c16cde3ca40fbb",
+      "source": "displays/FR.jpg",
+      "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/AU.jpg",
+      "width": 1000,
+      "height": 1283,
+      "bytes": 205882,
+      "checksum": "c8ecbaeb1ae0ccfe1465f05d01330552b335eb7485c041eef00beb955a5c3103",
+      "source": "displays/AU.jpg",
+      "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/AU-small.jpg",
+      "width": 560,
+      "height": 718,
+      "bytes": 65432,
+      "checksum": "183942956016620e08aaf852739ee8998463ac3302cdb8135de9f2f5aa12a73d",
+      "source": "displays/AU.jpg",
+      "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/RU.jpg",
+      "width": 1000,
+      "height": 1283,
+      "bytes": 172196,
+      "checksum": "feb75c906a13685ef6c880ac106e212956f70a5cd3010e05551ae532d97ae3ae",
+      "source": "displays/RU.jpg",
+      "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/RU-small.jpg",
+      "width": 560,
+      "height": 718,
+      "bytes": 54765,
+      "checksum": "beacfd915cb255ffbea1d122dc3daa6eafbc2e2dd871a5d526bdb47903c99376",
+      "source": "displays/RU.jpg",
+      "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/OT.jpg",
+      "width": 1000,
+      "height": 1283,
+      "bytes": 200163,
+      "checksum": "45ceb4c3e4f492fe2979248be307603ba16fb4326f7e66f74ca02e2a55500bdc",
+      "source": "displays/OT.jpg",
+      "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/OT-small.jpg",
+      "width": 560,
+      "height": 718,
+      "bytes": 64822,
+      "checksum": "372a863543ed3ba77f1a30b57d0b9f1dcc1d5d75d46bf9e290b9b9ced8bd20f9",
+      "source": "displays/OT.jpg",
+      "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/influence-track.jpg",
+      "width": 900,
+      "height": 1333,
+      "bytes": 237599,
+      "checksum": "6441b546f42407045c565ea2abaf1e59fc2f2e2ef3961536b5322425708144fa",
+      "source": "charts/influence-track.png",
+      "generator": "scripts/generate-ie-table-textures.py"
+    },
+    {
+      "published": "panels/influence-track-small.jpg",
+      "width": 480,
+      "height": 711,
+      "bytes": 70194,
+      "checksum": "ad3d2080de0a7d65b4b1b858df6b7217867176e892745be01ef128215c2a5bd5",
+      "source": "charts/influence-track.png",
+      "generator": "scripts/generate-ie-table-textures.py"
     }
   ]
 }
