@@ -151,6 +151,27 @@ describe("full-screen map: the body class carries the mode", () => {
     expect(zIndex).toBeLessThan(30);
   });
 
+  test("the open desktop sheet spans the map, never a shrink-to-fit strip", () => {
+    // The tray is a grid item of `.ie-table`.  A grid item with both insets
+    // stretches (so `left` + `right` alone size the sheet), but the moment it is
+    // `display: flex` it is a shrink-to-fit flex container with nothing to
+    // shrink to — the head wraps and the body is `overflow: hidden` — and the
+    // sheet dropped beside the HUD as one unclickable strip ("指令手牌缩到右下角
+    // 一小条点不到").  The width floor is what makes it a sheet again whatever
+    // the display, the insets or the grid item's `justify-self` say.
+    const sheet = ruleFor(shell, 'body.ie-map-fullscreen .ie-hand-tray[data-open="true"]');
+    const floor = sheet.filter((entry) => entry.property === "min-width");
+    expect(floor.length).toBeGreaterThan(0);
+    const width = floor[floor.length - 1].value;
+    // A definite floor (`auto`, `0` or a fit-content keyword would re-collapse).
+    expect(width).toMatch(/\d+px/);
+    // `min(…, calc(100% - 16px))`: on any width below the floor the sheet still
+    // insets 8 px on each side instead of overflowing the map.
+    expect(width).toContain("100% - 16px");
+    expect(sheet).toContainEqual({property: "left", value: "8px"});
+    expect(sheet).toContainEqual({property: "right", value: "8px"});
+  });
+
   test("the table collapses to the map alone", () => {
     expect(ruleFor(shell, "body.ie-map-fullscreen .ie-table"))
       .toContainEqual({property: "grid-template-areas", value: '"map"'});
