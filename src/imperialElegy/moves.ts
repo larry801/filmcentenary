@@ -762,7 +762,14 @@ export const playCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId, mode: 
     }
     return undefined;
   }
-  const done = resolveCard(G, ctx, power, card);
+  // A card with a printed normal-event half but an OR chooser elsewhere (A65)
+  // resolves only that half here: the marker half is the pre-roll response and
+  // belongs to `pacify`, not to an impulse event play.  Keep the override out
+  // of the other callers so their option choosers still open.
+  const eventEffects = cardId === "IE-A065" && mode === "event"
+    ? [{type: "special" as const, handler: "flipReducedRebelToFull"}]
+    : undefined;
+  const done = resolveCard(G, ctx, power, card, eventEffects);
   if (!done) {
     G.flags.pendingCard = cardId;
     G.flags.pendingMandatory = card.type === "mandatory" || card.type === "mandatoryResponse";
@@ -2599,30 +2606,17 @@ export const pacify = (
   G: ImperialElegyState,
   ctx: Ctx,
   space: SpaceId,
-  a065?: "marker" | "rebel",
+  a065?: "marker",
 ): string | void => {
   const playerID = ctx.playerID ?? null;
   const power = requireActive(G, ctx, playerID);
   if (power === INVALID_MOVE) return INVALID_MOVE;
   if (requireActionFamily(G, "pacify") === INVALID_MOVE) return INVALID_MOVE;
   // A65 prints two different things: "Decrease the value of a pacification
-  // marker by 1 … Play prior to a pacification roll" (the marker mode, which
-  // is part of a pacification) and "OR play as a normal event to flip a rebel
-  // army from reduced to full strength" (the rebel mode, which is *not* a
-  // pacification and therefore makes no roll and needs none of 12.11's
-  // preconditions).  Splitting them keeps 12.12.1 from blocking the printed
-  // event.
-  if (a065 === "rebel") {
-    if (!G.powers[power].hand.includes("IE-A065")) return INVALID_MOVE;
-    const rebel = landUnitsIn(G, space).find((unit) => unit.kind === "rebelArmy" && unit.steps === 1);
-    if (!rebel) return INVALID_MOVE;
-    G.powers[power].hand = G.powers[power].hand.filter((id) => id !== "IE-A065");
-    discardCard(G, power, "IE-A065");
-    rebel.steps = 2;
-    drawCards(G, ctx, power, 1);
-    log(G, power, "responsePlayed", {card: "IE-A065"});
-    return undefined;
-  }
+  // marker by 1 … Play prior to a pacification roll" (the marker half offered
+  // here) and "OR play as a normal event to flip a rebel army from reduced to
+  // full strength" (the normal-event half, resolved by `playCard(..., "event")`
+  // — it is *not* a pacification and makes no roll, so it must not live here).
   // 12.11 / 12.12.1: one shared gate for independent India, the land unit, a
   // rebel army in the space and the once-per-impulse limit.  The Orders panel
   // reads the same predicate, so a disabled row and a refused move agree.
@@ -2639,8 +2633,9 @@ export const pacify = (
   if (paid === INVALID_MOVE) return INVALID_MOVE;
   // 9.1.3 / A65: "Play prior to a pacification roll."  The roll is immediate,
   // so the printed window is this move's optional `a065` argument (the board
-  // offers one row per printed effect).  A65 is never a generic impulse
-  // response; see `responseTriggerBlock`.
+  // offers the marker row).  A65's response face is never a generic impulse
+  // response; see `responseTriggerBlock`.  Its rebel half is the ordinary event
+  // play in `playCard`.
   if (a065 === "marker") {
     const p = G.powers[power];
     p.hand = p.hand.filter((id) => id !== "IE-A065");
@@ -9894,7 +9889,7 @@ export type ResponseBlockReason =
   | "france-trigger"
   /** A89/A109: Russian stability must have been decreased. */
   | "russia-trigger"
-  /** A65: "Play prior to a pacification roll." */
+  /** A65's marker half: "Play prior to a pacification roll." */
   | "pacification-window"
   /** A105: "MUST be played as a response card if the WTT increases." */
   | "wtt-trigger";

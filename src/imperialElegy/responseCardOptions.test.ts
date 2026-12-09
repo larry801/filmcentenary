@@ -187,11 +187,12 @@ test("Indian Ocean Arms Trade prints two distinct, non-empty options", () => {
 });
 
 /**
- * A65 is printed "Play prior to a pacification roll", so it no longer resolves
- * from the generic impulse window: `pacify`'s printed `a065` mode offers it at
- * the roll itself.
+ * A65's white box is printed "Play prior to a pacification roll", so it is
+ * offered by `pacify`'s printed `a065` argument at the roll itself.  Its grey
+ * box ("play as a normal event to flip a rebel army") is the ordinary impulse
+ * event and is exercised separately below.
  */
-const startPacifyWithArmsTrade = (mode: "marker" | "rebel", dice: number[] = [3, 3]) => {
+const startPacifyWithArmsTrade = (dice: number[] = [3, 3]) => {
   const G = fresh();
   G.phase = "action";
   G.activePower = "GE";
@@ -206,11 +207,11 @@ const startPacifyWithArmsTrade = (mode: "marker" | "rebel", dice: number[] = [3,
   placeUnit(G, "GE", "army", "dagestan", 2);
   const ctx = makeCtxWith(dice);
 
-  expect(pacify(G, ctx, "dagestan", mode)).toBeUndefined();
+  expect(pacify(G, ctx, "dagestan", "marker")).toBeUndefined();
   return {G, ctx};
 };
 
-test("Indian Ocean Arms Trade is only offered in the pacification window", () => {
+test("the response face is only offered in the pacification window", () => {
   const G = fresh();
   G.phase = "action";
   G.activePower = "GE";
@@ -227,7 +228,7 @@ test("Indian Ocean Arms Trade is only offered in the pacification window", () =>
 test("the marker mode decreases the marker before the roll and draws a card", () => {
   // 5 + 5 + the reduced marker (2) = 12: the roll only reaches 10+ if the
   // card's -1 was applied before it.
-  const {G} = startPacifyWithArmsTrade("marker", [5, 5]);
+  const {G} = startPacifyWithArmsTrade([5, 5]);
 
   expect(G.powers.GE.hand).not.toContain("IE-A065");
   expect(G.powers.GE.hand).toHaveLength(1);
@@ -238,24 +239,60 @@ test("the marker mode decreases the marker before the roll and draws a card", ()
   expect(G.pending).toBeNull();
 });
 
-test("the rebel mode flips a reduced rebel to full strength and draws", () => {
+/**
+ * A65's grey box: "Play as a normal event to flip a rebel army from reduced to
+ * full strength. Draw an additional card."  The normal-event play resolves only
+ * this half — never the pre-roll marker decrease.
+ */
+const startArmsTradeEvent = (spaces: {owner: string; space: string}[]) => {
   const G = fresh();
   G.phase = "action";
   G.activePower = "GE";
-  G.cpRemaining = 5;
+  G.cpRemaining = 0;
   clearHands(G);
   G.powers.GE.hand = ["IE-A065"];
-  for (const space of Object.values(G.spaces)) space.pacification = 0;
-  G.spaces.dagestan.control = null;
-  G.spaces.dagestan.influence = "GE";
-  const reduced = placeUnit(G, "REBEL:Poland", "rebelArmy", "dagestan", 1);
+  const rebels = spaces.map(({owner, space}) => placeUnit(G, owner, "rebelArmy", space, 1));
+  return {G, rebels, ctx: makeCtx("0")};
+};
 
-  expect(pacify(G, makeCtxWith([3, 3]), "dagestan", "rebel")).toBeUndefined();
+test("the normal event flips the chosen reduced rebel and draws a card", () => {
+  const {G, rebels, ctx} = startArmsTradeEvent([
+    {owner: "REBEL:Poland", space: "poland"},
+    {owner: "REBEL:Ireland", space: "ireland"},
+  ]);
+  // A pacification marker in the flipped space must not be touched: that is
+  // the white box's effect, not this one.
+  G.spaces.ireland.pacification = 2;
+  const handBefore = G.powers.GE.hand.length;
 
-  expect(G.units[reduced.id].steps).toBe(2);
-  expect(G.powers.GE.hand).toHaveLength(1);
+  expect(eventPlayability(G, "GE", "IE-A065")).toEqual({ok: true});
+  expect(playCard(G, ctx, "IE-A065", "event")).toBeUndefined();
+  // The printed OR chooser must not open; instead the player chooses which
+  // reduced rebel army to flip.
+  expect(G.pending?.kind).toBe("eventTargetSpace");
+  expect(G.pending?.options.map((option) => option.id).sort()).toEqual(["ireland", "poland"]);
+
+  expect(resolvePending(G, ctx, "ireland")).toBeUndefined();
+
+  expect(G.units[rebels[1].id].steps).toBe(2);
+  expect(G.units[rebels[0].id].steps).toBe(1);
+  expect(G.spaces.ireland.pacification).toBe(2);
+  expect(G.powers.GE.hand).toHaveLength(handBefore);
   expect(G.discard.filter((id) => id === "IE-A065")).toHaveLength(1);
   expect(G.pending).toBeNull();
+});
+
+test("the normal event is refused with a printed reason when no rebel is reduced", () => {
+  const G = fresh();
+  G.phase = "action";
+  G.activePower = "GE";
+  G.cpRemaining = 0;
+  clearHands(G);
+  G.powers.GE.hand = ["IE-A065"];
+
+  expect(eventPlayability(G, "GE", "IE-A065")).toEqual({ok: false, reason: "no-reduced-rebel"});
+  expect(playCard(G, makeCtx("0"), "IE-A065", "event")).toBe(INVALID_MOVE);
+  expect(G.powers.GE.hand).toContain("IE-A065");
 });
 
 test("declining the card rolls the pacification as printed", () => {

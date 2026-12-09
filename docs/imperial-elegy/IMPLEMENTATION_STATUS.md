@@ -21,6 +21,48 @@ warns, recorded forced shift excuses the fourth, a fifth still warns).  Local:
 `tsc --noEmit` clean, `invariants.test` 172/172, and the A12 warn is gone from
 the `IE-SIM-3 amphibious` reproducer.  GitHub Actions is the authority.
 
+## Fixed: Indian Ocean Arms Trade's rebel half is a normal event (2026-12-10)
+
+Branch `fix/ie-a065-normal-event`.  Reported as "帝国挽歌 印度洋军火贸易应该也可以做普通
+事件打出".
+
+- **The printed grey box was unreachable.**  A65's face has two blocks: the white
+  "Decrease the value of a pacification marker by 1 … Play prior to a pacification
+  roll" and the grey "Play as a normal event to flip a rebel army from reduced to
+  full strength. Draw an additional card."  The engine routed both through
+  `pacify(..., "marker" | "rebel")`, and `eventPlayability` refused every response
+  card except A41/A67 with `battle-window`, so the hand never offered the normal
+  event.  `cardAvailability` hid the control for the same reason.
+- **The `rebel` pacify row could never succeed.**  It was pushed only when
+  `pacifyEnabled` was true, which requires `pacificationProblem === null`, and
+  that returns `rebel-present` whenever a rebel army sits in the space — exactly
+  the condition the row needed.  Its branch also returned before spending CP and
+  never marked the impulse used, so calling it directly was a free second card in
+  the same impulse (12.0).
+- **The normal event now plays as printed.**  `RESPONSE_CARDS_WITH_NORMAL_EVENT`
+  (A41, A65, A67) is the single shared exception list for `eventPlayability`,
+  `cardAvailability` and the bot.  `eventPlayability` adds A065, gated by
+  `no-reduced-rebel` when no rebel army is at one step.  `playCard(..., "event")`
+  passes an effects override to `resolveCard`, so the card resolves only
+  `flipReducedRebelToFull`: no OR chooser, no marker decrease, the usual one-card
+  impulse and finish logic.  The flip now asks which reduced rebel army to
+  restore (`eventTargetSpace` over `reducedRebelSpaces`, shared with the gate),
+  then draws the printed additional card.
+- **The dead pacify path is gone.**  `pacify`'s `a065` argument is now
+  `"marker"` only, and the `pacifyA065Rebel` row/ActionId/cost/label/family are
+  removed.  The card's response reason now says the marker half is the pre-roll
+  use and the rebel half is a normal event, and a new `playBlock` entry
+  (`no-reduced-rebel`) states the event's missing target.
+
+**Coverage:** `responseCardOptions.test.ts` (the no-target gate, the normal event
+flipping the chosen rebel and drawing, and the marker staying untouched),
+`nationalityIntegration.test.ts` (the handler's target choice), and
+`components/cardAvailability.test.ts` + `components/HandTray.test.tsx` (the
+button's enabled/disabled states and the printed reason).  Local: `tsc --noEmit`
+clean, the 5 directly affected suites (99 tests), and a broader 11-suite card/bot/
+pending sweep (870 tests).  Remote GitHub Actions remains the authority
+(AGENTS.md §7/§10).
+
 ## Fixed: the full-screen map keeps the hand reachable (2026-12-09)
 
 Branch `fix/ie-fullscreen-hand`.  Reported as "帝国挽歌全屏模式找不到手牌面板": in the

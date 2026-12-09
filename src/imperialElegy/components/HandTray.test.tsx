@@ -31,6 +31,7 @@ jest.mock("./ConfirmButton", () => {
 import {HandTray} from "./HandTray";
 import {ImperialElegyState} from "../types";
 import {setupImperialElegy} from "../engine/setup";
+import {placeUnit} from "../engine/effects";
 import {ieT} from "./i18n";
 
 const testCtx = {
@@ -289,6 +290,26 @@ test("International Conference draws its printed event control at WTT 5", () => 
   expect(topButton).not.toBe("");
   expect(topButton).not.toContain("disabled");
   expect(topButton).toContain(">打出事件<");
+});
+
+test("Indian Ocean Arms Trade draws its normal-event control once a rebel is reduced", () => {
+  // A65's grey box is an ordinary event, so the row must offer it; with no
+  // reduced rebel the button states the printed reason instead of vanishing.
+  const G = game();
+  G.powers.GE.hand = ["IE-A065"];
+  const empty = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
+  const blocked = empty.match(/<button[^>]*data-testid="ie-play-event-IE-A065"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
+  expect(blocked).not.toBe("");
+  expect(blocked).toContain("disabled");
+  expect(blocked).toContain('data-blocked="no-reduced-rebel"');
+  expect(blocked).toContain("没有减员的叛军可翻为满编。");
+
+  placeUnit(G, "REBEL:Poland", "rebelArmy", "poland", 1);
+  const open = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
+  const button = open.match(/<button[^>]*data-testid="ie-play-event-IE-A065"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
+  expect(button).not.toBe("");
+  expect(button).not.toContain("disabled");
+  expect(button).toContain(">打出事件<");
 });
 
 test("svg is the zero-image default and print mode uses the stored card scan", () => {

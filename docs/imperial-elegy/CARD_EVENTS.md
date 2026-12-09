@@ -753,8 +753,11 @@ A096 三种控制状态）。
   A44/A89/A109；A67 印有“Play when the WTT reaches 5”，两种用法都以该触发为准：
   作为响应只能在已打开的 `crisis` 决策内（世界紧张为 5）加 +2 DRM 并保留掷骰，
   作为普通事件则只能在自己行动轮、世界紧张为 5 时打出并把世界紧张 −1（低于 5
-  时按钮显示卡面理由）；拒绝 A105 引发的危机。A65 由 `pacify` 的 `a065` 模式提供
-  （标记 −1 / 叛军恢复满编，卡牌在掷骰前结算），不再从行动轮开始时的通用响应窗口打出。
+  时按钮显示卡面理由）；拒绝 A105 引发的危机。A65 的白块（“Decrease … Play
+  prior to a pacification roll”）由 `pacify` 的 `a065` 参数提供；灰块（“Play as a
+  normal event to flip a rebel army … Draw an additional card”）是普通行动轮事件，
+  由 `playCard(..., "event")` 结算，只翻叛军、不碰绥靖标记。没有减员叛军时
+  `eventPlayability` 以 `no-reduced-rebel` 关闭事件按钮。
 - **Combat cards** — 7 张动作战斗牌 + GW-03–06 全部数据驱动；实测 A058 攻城炮
   在骰前削减要塞 2 级、A059 侧翼攻击造成 1 步损失且末尾触发“决定性胜利”、
   A062 通讯失误打开支援否定的强制选择（拒绝会重新打开）。
@@ -896,7 +899,7 @@ H-RU-9 也补上了直接测试，因此不再有零信号牌。
 | `IE-A062` | Miscommunication | combat | 2 | `miscommunication` | auto | yes |
 | `IE-A063` | Rapid Mobilization | response | 1 | `rapidMobilization` | — | yes |
 | `IE-A064` | Secret Treaty | response | 3 | `secretTreaty` | auto | yes |
-| `IE-A065` | Indian Ocean Arms Trade | response | 1 | **Decrease a pacification marker by 1/Flip a reduced rebel army to full strength** → `indianOceanArms`; `pacify(..., "marker" | "rebel")` | choice | yes |
+| `IE-A065` | Indian Ocean Arms Trade | response | 1 | **Decrease a pacification marker by 1（掷骰前响应）→ `indianOceanArms`, `pacify(..., "marker")` / Flip a reduced rebel army to full strength as a normal event → `flipReducedRebelToFull`, `playCard(..., "event")`** | choice | yes |
 | `IE-A066` | Damn the Torpedoes | combat | 2 | `noMines` | — | yes |
 | `IE-A067` | International Conference | response | 4 | **Apply +2 DRM to the open crisis roll/Decrease the WTT by 1 as a normal event** → `internationalConference` | auto | yes |
 | `IE-A068` | The United States | event | 4 | `theUnitedStates` | choice | yes |

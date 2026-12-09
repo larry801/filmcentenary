@@ -8,7 +8,7 @@
  */
 import type {ImperialElegyState, Power} from "../types";
 import {cardById} from "../engine/deck";
-import {cpPlayability, eventPlayability} from "../engine/playability";
+import {RESPONSE_CARDS_WITH_NORMAL_EVENT, cpPlayability, eventPlayability} from "../engine/playability";
 import {impulseAlreadyUsed, responseCardEligibility} from "../moves";
 
 export interface CardAvailability {
@@ -75,13 +75,12 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   const card = cardById(cardId);
   const isMandatory = card.type === "mandatory" || card.type === "mandatoryResponse";
   const saved = saveList.includes(cardId);
-  // A41 and A67 are printed with a standard-event mode ("during your impulse" /
-  // "as a normal event (not as a response)"), so the tray shows their event
+  // The printed response/combat cards with a standard-event mode ("during your
+  // impulse" / "as a normal event (not as a response)") show their event
   // control and `eventPlayability` states the printed condition; every other
   // response/combat card is window-only and has no event to play in an impulse.
   const eventAllowed = (card.type !== "response" && card.type !== "combat")
-    || card.id === "IE-A041"
-    || card.id === "IE-A067";
+    || RESPONSE_CARDS_WITH_NORMAL_EVENT.has(card.id);
   const eventGate = eventAllowed ? eventPlayability(G, power, cardId) : null;
   const eventBlockKey = eventGate !== null && !eventGate.ok ? eventGate.reason : undefined;
   const eventBlockReason = eventBlockKey !== undefined ? playBlock[eventBlockKey] : undefined;

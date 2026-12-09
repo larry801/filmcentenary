@@ -22,7 +22,7 @@ import {
 import {cardById} from "./deck";
 import {dealsOf, negotiationDoneFor} from "./negotiation";
 import {powerOfSeat, seatOf} from "./pending";
-import {cpPlayability, eventPlayability, type PlayBlockReason} from "./playability";
+import {RESPONSE_CARDS_WITH_NORMAL_EVENT, cpPlayability, eventPlayability, type PlayBlockReason} from "./playability";
 import {SPACES, isKey, isNavalBox, neighboursOf} from "../constant/spaces";
 import {
   controlledBy,
@@ -362,8 +362,9 @@ const worthPlayingForEvent = (
  * plays that card for its event on reveal.  A card is only returned here when
  * the engine would accept the event play right now (`eventPlayability`, plus
  * the battle-window rule that keeps response/combat cards out of a normal
- * impulse — A41 and A67 are the printed exceptions).  Returning an event the
- * move would refuse would leave the bot re-sending it every impulse.
+ * impulse — only the cards with a printed normal-event half are exceptions).
+ * Returning an event the move would refuse would leave the bot re-sending it
+ * every impulse.
  */
 const botBoxEvent = (G: ImperialElegyState, power: Power): BotMove | null => {
   if (impulseAlreadyUsed(G, power)) return null; // 12.0: one card opens the impulse
@@ -371,7 +372,7 @@ const botBoxEvent = (G: ImperialElegyState, power: Power): BotMove | null => {
     const def = cardById(cardId);
     if (def.botBox?.includes(power) !== true) continue;
     if (def.kind !== "action") continue;
-    if ((def.type === "response" || def.type === "combat") && cardId !== "IE-A041" && cardId !== "IE-A067") continue;
+    if ((def.type === "response" || def.type === "combat") && !RESPONSE_CARDS_WITH_NORMAL_EVENT.has(cardId)) continue;
     if (!eventPlayability(G, power, cardId).ok) continue;
     return {move: "playCard", args: [cardId, "event"]};
   }
@@ -1091,7 +1092,7 @@ const priorityTwo = (
   // 5-6 — play a card for its event.  `playCard` accepts an event only as the
   // impulse's single card play (12.0), so this tier is skipped once the impulse
   // is used; `botDecision` then spends the CP and reaches this tier on a later
-  // impulse.  Combat cards have no event outside a battle, and
+  // impulse.  Window-only cards have no event outside their window, and
   // `eventPlayability` is the engine's own gate, so a card it refuses is never
   // named here.
   if (roll >= 5 && roll <= 6 && !impulseAlreadyUsed(G, power)) {

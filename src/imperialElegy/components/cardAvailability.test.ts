@@ -16,6 +16,7 @@ import {ALL_CARDS, cardById} from "../engine/deck";
 import {CARDS} from "../constant/cards.data";
 import type {CardType} from "../constant/cards";
 import {setupImperialElegy} from "../engine/setup";
+import {placeUnit} from "../engine/effects";
 import {openCrisisDecision} from "../engine/greatWar";
 import type {ImperialElegyState} from "../types";
 
@@ -176,11 +177,13 @@ describe("cardAvailability", () => {
     // Active German impulse, nothing spent yet: the window is open.
     expect(open.responseOk).toBe(true);
 
-    // A41 is the one printed response that is also a standard event ("during
-    // your impulse"); every other response card has no event mode at all.
+    // A41, A65 and A67 are the printed responses with a standard-event mode
+    // ("during your impulse" / "as a normal event"); every other response card
+    // has no event mode at all.
     expect(open.eventAllowed).toBe(true);
     expect(open.eventModeOk).toBe(true);
-    const battleOnly = actionCardsOfType("response").find((candidate) => candidate !== id) as string;
+    const battleOnly = actionCardsOfType("response")
+      .find((candidate) => candidate !== id && candidate !== "IE-A065" && candidate !== "IE-A067") as string;
     const plain = cardAvailability(input(G, battleOnly));
     expect(plain.cpAllowed).toBe(true);
     expect(plain.eventAllowed).toBe(false);
@@ -256,6 +259,28 @@ describe("cardAvailability", () => {
     expect(a.eventModeOk).toBe(false);
     expect(a.eventBlockKey).toBe("pending");
     expect(a.reasons).toContain("Resolve the pending decision first.");
+  });
+
+  test("Indian Ocean Arms Trade's normal event needs a reduced rebel", () => {
+    // A65's grey box is a standard impulse event, so the tray must expose it;
+    // without a reduced rebel army the event has no legal target and states why.
+    const G = game(0);
+    const card = "IE-A065";
+    G.powers.GE.hand = [card];
+    const playBlock = {"no-reduced-rebel": "No reduced rebel army to flip."};
+
+    const blocked = cardAvailability(input(G, card, {playBlock}));
+    expect(blocked.eventAllowed).toBe(true);
+    expect(blocked.eventModeOk).toBe(false);
+    expect(blocked.eventBlockKey).toBe("no-reduced-rebel");
+    expect(blocked.eventBlockReason).toBe("No reduced rebel army to flip.");
+    expect(blocked.reasons).toContain("No reduced rebel army to flip.");
+
+    placeUnit(G, "REBEL:Poland", "rebelArmy", "poland", 1);
+    const open = cardAvailability(input(G, card, {playBlock}));
+    expect(open.eventAllowed).toBe(true);
+    expect(open.eventModeOk).toBe(true);
+    expect(open.eventBlockKey).toBeUndefined();
   });
 
   test("a closed card window blocks every mode", () => {
