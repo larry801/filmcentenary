@@ -66,13 +66,24 @@ body.ie-map-fullscreen .ie-map-footer { display: none; }
   /* Open it is a sheet over the map, and it stops short of the HUD's row
      (`right: 8px; bottom: 8px`, ~40 px tall) so the Hand button that opened it
      is never covered: the sheet sits above the HUD's 12, under the Orders drawer
-     (30). */
+     (30).
+
+     The tray is a grid item of `.ie-table`, and a grid item with a definite
+     inset stretches (its `justify-self` behaves as `stretch`), so `left` and
+     `right` alone are enough to give the sheet the map's width.  It was drawn
+     `display: flex` here instead: a flex box shrinks to fit, and this one has
+     nothing left to shrink to — the head wraps and the body is `overflow:
+     hidden` — so the sheet collapsed beside the HUD into one unclickable strip
+     (reported as "帝国挽歌全屏模式 指令手牌缩到右下角一小条点不到").  A width
+     floor that does not depend on the layout mode keeps that from coming back. */
   body.ie-map-fullscreen .ie-hand-tray[data-open="true"] {
     position: absolute;
     left: 8px;
     right: 8px;
     bottom: 52px;
     display: flex;
+    width: auto;
+    min-width: min(560px, calc(100% - 16px));
     max-height: min(220px, calc(100% - 112px));
     border: 1px solid var(--ie-rule-strong);
     border-radius: var(--ie-radius-md);
