@@ -620,7 +620,20 @@ export const E02: Invariant = {
       // 30.1 permits the eliminated power to keep the seat in a *finished*
       // game (the GW winner's own tally still names it); only a live phase
       // that would hand it an impulse is a break.
-      if (G.result === null || G.result === undefined) {
+      //
+      // 30.0/30.1 also print one live exception: a seat eliminated while its
+      // GW impulse was open stays `G.activePower` so it can wind that impulse
+      // down with its pass (its position then becomes its alliance's bonus
+      // marker).  That seat is no longer a belligerent and `requireManeuver`
+      // refuses it every real action, so the only move it can make is that
+      // pass.  The exemption is narrow: GW maneuver only, no open decision,
+      // and the seat has already left the belligerents.
+      const windingDown =
+        G.phase === "gwManeuver" &&
+        G.pending === null &&
+        G.gw?.active === true &&
+        G.gw.belligerents?.includes(power) !== true;
+      if ((G.result === null || G.result === undefined) && !windingDown) {
         if (G.activePower === power) {
           out.push(bad("activePower", power, "a surviving power", `${power} is eliminated but is the active power in ${G.phase}`));
         }

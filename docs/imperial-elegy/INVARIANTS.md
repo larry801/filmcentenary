@@ -428,8 +428,12 @@ group's scope — A05 and E02.  A05 (RU holds 6 army counters against a pool of
 5, IE-SIM-4 navy and IE-SIM-5 war/amphibious) was a real engine bug: 25.6's
 bonus reserve army was created as a standing `army` counter, so it consumed a
 standing-army slot; it is now a `reserveArmy`.  E02 (an eliminated GE is the
-active power in `gwManeuver`, IE-SIM-4 war) is still open — it is not
-baselined, and the default `IE-SIM-1..3` CI run does not reach it.
+active power in `gwManeuver`, IE-SIM-4 war) was a check bug, not an engine bug:
+30.0/30.1 print one exception where a seat killed mid-impulse keeps
+`G.activePower` so its pass can wind the slot down (git `af7faa5c`), and E02
+flagged that deliberate window.  E02 now exempts exactly that state — GW
+maneuver, no open decision, seat already out of the belligerents — and still
+reports every other eliminated active power.
 
 ## D group — protocol (implemented subset: determinism, validator agreement)
 
@@ -542,7 +546,7 @@ baseline entry was needed.
 | id | rule | asserts |
 | --- | --- | --- |
 | E01 | 2.2 / 2.3 | a result names only player powers and carries a non-empty reason |
-| E02 | 30.1 | an eliminated power holds no deciding seat and, in a live match, is never the active power |
+| E02 | 30.1 | an eliminated power holds no deciding seat and, in a live match, is never the active power — except the one printed window where a seat killed mid-impulse keeps `activePower` to wind its GW slot down with a pass (no open decision, already out of the belligerents) |
 | E03 | 2.2.1 / 2.2.2 | every recorded winner has a recorded score (the tutorial's no-winner result is exempt). The winner is *not* compared to the top score: 2.2.2's GW bonus and the alternate GW pages both allow a winner below a neutral |
 | E04 | 2.2 / 2.3 / 12.0 | a finished match keeps no open decision, no suspended decision, no open battle and no unspent CP. Deliberately silent on the Great War cards: the census leaves them in `powers[].gwCard` at `gameOver` in every mode, they are hidden from non-owners, and 2.2 does not require their return — a cleanup target, not a rule |
 | E05 | 2.2.1–2.2.4 | the phase a result was written in matches the family its reason names: `endOfTurn<N>` and the tutorial's no-VP ending require `end` and `N` equal to the scenario's last turn; `noGw:*` requires `end`; `greatWar:*`/`gwTurnLimit:*` require `gameOver`; `tutorialNoVp` also names no winner. `autoVictory:*` makes no phase claim (2.2.4 is written from `finishImpulse` while the phase is still `action`), and an unclassified reason is left to E01 |

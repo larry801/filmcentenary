@@ -1386,6 +1386,42 @@ describe("E02 — an eliminated power never acts", () => {
     G.pending = {id: "d1", kind: "confirm", power: "FR", prompt: "p", options: [], createdAt: 1} as never;
     expect(codes(G)).not.toContain("E02");
   });
+
+  test("a dead seat winding its GW slot down is not reported", () => {
+    const G = fresh();
+    G.phase = "gwManeuver";
+    G.gw = {
+      active: true, turn: 3, order: ["UK", "OT", "FR", "bonus", "AU", "RU"],
+      belligerents: ["UK", "FR", "AU", "OT", "RU"], neutrals: [],
+      te: ["UK", "FR", "AU"], ta: ["OT", "RU"],
+      usIn: false, italyIn: false, usStability: 3, usManpower: 3, usBudget: 4,
+      italyStability: 3, italyManpower: 3, italyBudget: 2, trenches: {},
+      lastColonialWar: null, victor: null, outbreakDone: true, nationalWillDone: true,
+      bonusImpulses: [], combatCardsInFront: [],
+    } as never;
+    G.turnIndex = 3;
+    G.powers.GE.eliminated = true;
+    G.activePower = "GE";
+    G.pending = null;
+    expect(codes(G)).not.toContain("E02");
+  });
+
+  test("an eliminated active power outside the maneuver step is still reported", () => {
+    const G = fresh();
+    G.phase = "action";
+    G.powers.FR.eliminated = true;
+    G.activePower = "FR";
+    expect(codes(G)).toContain("E02");
+  });
+
+  test("an eliminated belligerent active in the maneuver step is still reported", () => {
+    const G = fresh();
+    G.phase = "gwManeuver";
+    G.gw = {active: true, turn: 3, belligerents: ["FR"], order: ["FR"], neutrals: []} as never;
+    G.powers.FR.eliminated = true;
+    G.activePower = "FR";
+    expect(codes(G)).toContain("E02");
+  });
 });
 
 describe("E03 — every winner has a recorded score", () => {
