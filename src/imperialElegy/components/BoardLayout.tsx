@@ -576,7 +576,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     board, setBoard, choiceKinds, choicesProps, pendingSpaceTargets,
     homeChoice, goalChoice, homeCardDialogOpen, setHomeCardDialogOpen,
     optionLabel, optionFace, optionAction, canDecline, jihadDecision, jihadReason, doAction,
-    moves, mapHint, cpBudget, canDecide, refAnchor, setRefAnchor, toast, dismissToast, goalCounts,
+    moves, mapHint, cpBudget, canSpend, canDecide, refAnchor, setRefAnchor, toast, dismissToast, goalCounts,
     isPhone, mobileTab, setMobileTab, trayOpen, setTrayOpen, trayExpanded, setTrayExpanded, isCurrentSeat,
     panelOpen, setPanelOpen, isBotViewer, canAct,
     railTab, setRailTab,
@@ -1059,6 +1059,19 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             onArtChange={setTableArt}
             onOpenReference={(anchor) => setRefAnchor(anchor)}
             onOpenOrders={isPhone ? undefined : () => setPanelOpen(true)}
+            // The 3D table's printed influence chart is a second face of the
+            // same 8.0 control as MpitPanel: same phase gate, same 1 CP, same
+            // confirm preference and refusal toast.
+            mpit={{
+              canPlace: canAct && phase === "action",
+              canAfford: canSpend(1),
+              reason: canAct && phase !== "action"
+                ? bi(locale,
+                  "Influence markers are placed in the action phase only (8.0); wartime and Great War impulses use their own action lists.",
+                  "影响力标记只能在行动阶段放置（8.0）；战时与大战行动轮使用各自的行动列表。")
+                : undefined,
+              place: (power, track) => doAction(() => moves.placeMpit(power, track), {label: t.placeMpit}),
+            }}
             // Map-first actions: right-click (desktop), long-press (touch) or
             // the space card's button opens this space's rows in place.  A
             // spectator or a bot seat gets no entry, and a blocker (a pending

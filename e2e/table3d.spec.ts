@@ -39,6 +39,11 @@ test("the 3D table draws the board and picks a space", async ({page}) => {
     // Every printed space has its live control plate, and the opening setup
     // puts counters on the table.
     await expect(stage).toHaveAttribute("data-markers", "145");
+    // The six printed player displays and the influence chart are laid out
+    // around the sheet, and the map's own track markers are on the board.
+    await expect(stage).toHaveAttribute("data-panels", "6");
+    await expect(stage).toHaveAttribute("data-chart", "1");
+    expect(Number(await stage.getAttribute("data-map-tokens"))).toBeGreaterThanOrEqual(8);
     expect(Number(await stage.getAttribute("data-tokens"))).toBeGreaterThan(0);
     // The standees wear the module's own counter faces; the drawn stand-in is
     // only the fallback until those images decode.
@@ -72,6 +77,25 @@ test("the 3D table draws the board and picks a space", async ({page}) => {
     await page.waitForTimeout(700);
     const after = await stage.screenshot();
     expect(Buffer.compare(before, after)).not.toBe(0);
+});
+
+test("the printed influence chart opens the MPIT controls", async ({page}) => {
+    const stage = await openTable(page);
+    // A screen reader (and this test) gets one address per printed column.
+    await page.getByTestId("ie-table-3d-mpit-open-GE").dispatchEvent("click");
+    await expect(page.getByTestId("ie-table-3d-mpit")).toBeVisible();
+    await expect(page.getByTestId("ie-table-3d-mpit-values")).toBeVisible();
+    // The opening setup may or may not be GE's action phase; either the three
+    // placement buttons or the phase's own explanation must be there.
+    const place = page.getByTestId("ie-table-3d-mpit-place-GE-te");
+    if (await place.count() > 0 && await place.isVisible()) {
+        await expect(place).toBeEnabled();
+    } else {
+        await expect(page.getByTestId("ie-table-3d-mpit-locked")).toBeVisible();
+    }
+    // The whole-table button frames the panels as well as the sheet.
+    await page.getByTestId("ie-table-3d-whole").click();
+    await expect(stage).toHaveAttribute("data-panels", "6");
 });
 
 test("hovering the table shows the space card, not just a unit count", async ({page}) => {

@@ -21,6 +21,7 @@ import {spaceFlashpointNames} from "./flashpointHints";
 import {MAP_SECTIONS, MapSectionId, THEATRES, mapSectionById} from "./map-geometry";
 import type {MapViewMode} from "./preferences";
 import type {TableArt} from "./table3d/camera";
+import type {TableMpitControl} from "./table3d/influenceChart";
 
 // three.js only ever loads with the 3D table: the sheet path, the Jest suites
 // and an SSR render never touch the renderer's 600 KB.
@@ -71,6 +72,8 @@ export interface MapPanelProps {
    * ignores context requests and the card shows no Actions button.
    */
   renderActions?: (space: SpaceId, close: () => void, point: {clientX: number; clientY: number} | null) => React.ReactNode;
+  /** Placement on the 3D table's printed influence chart. */
+  mpit?: TableMpitControl | null;
   /** Whether the full-screen map mode is on (the bar's chip reflects it). */
   fullscreen?: boolean;
   /** Toggles the full-screen map mode; the board owns the state. */
@@ -87,7 +90,7 @@ export const MapPanel = ({
   G, selected, onSelect, targets, focusedTarget = null, locale, t, mapHint, modePill = null,
   focus = null, onFindSpace, viewer = null,
   view = "sheet", art = "felt", onViewChange, onArtChange, onOpenReference, onOpenOrders,
-  renderActions, fullscreen = false, onToggleFullscreen, menuDefaultOpen = false,
+  renderActions, mpit = null, fullscreen = false, onToggleFullscreen, menuDefaultOpen = false,
 }: MapPanelProps) => {
   // The printed map is 6693 board units wide, which is four pixels per space on
   // a phone, so the map opens on the player's own capital and every theatre of
@@ -304,6 +307,7 @@ export const MapPanel = ({
               onContextRequest={renderActions !== undefined ? onContextRequest : undefined}
               viewer={viewer}
               mapHint={mapHint}
+              mpit={mpit}
             />
           </React.Suspense>
         ) : (

@@ -53,6 +53,16 @@ import {
 } from "./camera";
 import {TableScene} from "./scene";
 import {type WalkInput, STILL, WALK_PIXELS_PER_SECOND, keysWalk, stickAxis, stickOffset, sumWalk} from "./walk";
+import {TABLE_BOUNDS} from "./panelLayout";
+import {
+  CHART_COLUMNS,
+  chartHitFromBoard,
+  type ChartPower,
+  type MpitTrack,
+  type TableMpitControl,
+} from "./influenceChart";
+import {ConfirmButton} from "../ConfirmButton";
+import {readConfirmActions} from "../preferences";
 
 export interface TableMapProps {
   G: ImperialElegyState;
@@ -81,6 +91,8 @@ export interface TableMapProps {
   viewer?: Power | null;
   /** The board's own one-line hint ("click to select"), printed on the card. */
   mapHint?: string | null;
+  /** Placement on the printed influence chart; omitted when the map is read-only. */
+  mpit?: TableMpitControl | null;
 }
 
 const PAPER: BoardBox = {
@@ -173,10 +185,12 @@ const theatreBox = (id: string | undefined): BoardBox => {
 
 type TableStats = {
   markers: number; tokens: number; faces: number; texture: "pending" | "loaded";
+  panels: number; chart: number; mapTokens: number;
   drawCalls: number; triangles: number; shadowsEnabled: boolean; pixelRatio: number;
 };
 function statsEqual(a: TableStats, b: TableStats): boolean {
   return a.markers === b.markers && a.tokens === b.tokens && a.faces === b.faces && a.texture === b.texture
+    && a.panels === b.panels && a.chart === b.chart && a.mapTokens === b.mapTokens
     && a.drawCalls === b.drawCalls && a.triangles === b.triangles
     && a.shadowsEnabled === b.shadowsEnabled && a.pixelRatio === b.pixelRatio;
 }
@@ -184,7 +198,7 @@ function statsEqual(a: TableStats, b: TableStats): boolean {
 export const TableMap = ({
   G, selected, onSelect, targets, locale, t, focusedTarget = null, onFocusTarget,
   frame = null, focus = null, homeCapital = null, section = null, art, onUnavailable,
-  onContextRequest = undefined, viewer = null, mapHint = null,
+  onContextRequest = undefined, viewer = null, mapHint = null, mpit = null,
 }: TableMapProps) => {
   const holder = React.useRef<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -211,6 +225,9 @@ export const TableMap = ({
     tokens: 0,
     faces: 0,
     texture: "pending" as "pending" | "loaded",
+    panels: 0,
+    chart: 0,
+    mapTokens: 0,
     drawCalls: 0,
     triangles: 0,
     shadowsEnabled: false,
@@ -219,7 +236,9 @@ export const TableMap = ({
   const [hovered, setHovered] = React.useState<SpaceId | null>(null);
   const [hoverAt, setHoverAt] = React.useState<Vec2 | null>(null);
   const [stackOpen, setStackOpen] = React.useState<SpaceId | null>(null);
+  const [mpitOpen, setMpitOpen] = React.useState<{power: ChartPower; at: Vec2} | null>(null);
   const [, setOverlayTick] = React.useState(0);
+  const confirmStored = React.useMemo(() => readConfirmActions(), []);
 
   const units = React.useMemo(() => Object.values(G.units ?? {}) as Unit[], [G.units]);
   const stacks = React.useMemo(() => {
@@ -267,7 +286,7 @@ export const TableMap = ({
         return;
       }
       const pixels = WALK_PIXELS_PER_SECOND * seconds;
-      applyCamera(walkCamera(cameraRef.current, forward * pixels, right * pixels, viewportRef.current, PAPER));
+      applyCamera(walkCamera(cameraRef.current, forward * pixels, right * pixels, viewportRef.current, TABLE_BOUNDS));
       walkingRef.current = requestAnimationFrame(step);
     };
     walkingRef.current = requestAnimationFrame(step);
@@ -306,8 +325,10 @@ export const TableMap = ({
       scene.resize(rect.width, rect.height, window.devicePixelRatio || 1);
       if (!framedRef.current) {
         framedRef.current = true;
-        const viewerCapital = homeCapital !== null ? SPACES[homeCapital] : undefined;
-        const start = viewerCapital ? theatreBox(theatreOf(viewerCapital).id) : (section ?? PAPER);
+        // The table, not just the sheet: the six player displays and the
+        // influence chart are part of the physical layout, so the opening shot
+        // must show enough of the table for the reader to know they are there.
+        const start = section ?? TABLE_BOUNDS;
         cameraRef.current = frameBox(cameraRef.current, viewportRef.current, start);
         scene.setCamera(cameraRef.current);
         overlayTick();
@@ -443,6 +464,7 @@ export const TableMap = ({
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 && event.button !== 2) return;
+    setMpitOpen(null);
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     pinchRef.current.set(event.pointerId, {x: event.clientX, y: event.clientY});
     pointedRef.current = {
@@ -526,7 +548,16 @@ export const TableMap = ({
     if (press === null || press.id !== event.pointerId || press.dragging) return;
     const local = localPoint(event);
     const id = sceneRef.current?.pick(local, coarse) ?? null;
-    if (id === null) return;
+    if (id === null) {
+      // Nothing selectable under the pointer: a left click that lands on the
+      // printed influence chart opens its placement popover instead.
+      if (press.button === 0) {
+        const board = sceneRef.current?.boardPointAt(local) ?? null;
+        const hit = board === null ? null : chartHitFromBoard(board);
+        if (hit !== null) setMpitOpen({power: hit.power, at: local});
+      }
+      return;
+    }
     // The right button is the popover: it used to select the space, and the
     // sheet's right-click means "actions here" too.
     if (press.button === 2 && onContextRequest !== undefined) {
@@ -648,6 +679,15 @@ export const TableMap = ({
     ? null
     : project({x: SPACES[stackOpen].x, y: SPACES[stackOpen].y});
 
+  // The chart popover reads the same three counters the 2D MpitPanel shows.
+  const mpitValues = mpitOpen === null
+    ? null
+    : mpitOpen.power === "IT"
+      ? (G.italyMpit ?? {te: 0, ta: 0, neutral: 0})
+      : (G.powers[mpitOpen.power]?.mpit ?? {te: 0, ta: 0, neutral: 0});
+  const trackLabel = (track: MpitTrack): string =>
+    track === "te" ? t.mpitTe : track === "ta" ? t.mpitTa : t.mpitNeutral;
+
   return (
     <div
       ref={holder}
@@ -660,6 +700,9 @@ export const TableMap = ({
       data-tokens={stats.tokens}
       data-faces={stats.faces}
       data-sheet-texture={stats.texture}
+      data-panels={stats.panels}
+      data-chart={stats.chart}
+      data-map-tokens={stats.mapTokens}
       data-draw-calls={stats.drawCalls}
       data-triangles={stats.triangles}
       data-shadows={stats.shadowsEnabled ? "on" : "off"}
@@ -729,6 +772,17 @@ export const TableMap = ({
           data-testid="ie-table-3d-overhead"
           onClick={() => tweenTo({...cameraRef.current, pitch: OVERHEAD_PITCH})}
         >⌃</button>
+        <button
+          type="button"
+          aria-label={bi(locale, "Whole table", "整桌")}
+          title={bi(locale, "Whole table, panels included", "整桌（含玩家面板）")}
+          data-testid="ie-table-3d-whole"
+          onClick={() => tweenTo(frameBox(
+            {...cameraRef.current, pitch: OVERHEAD_PITCH},
+            viewportRef.current,
+            TABLE_BOUNDS,
+          ))}
+        >⌂</button>
       </div>
 
       {hovered !== null && hoverAt !== null && hoverFacts !== null && (
@@ -797,6 +851,64 @@ export const TableMap = ({
         </div>
       )}
 
+      {mpitOpen !== null && mpitValues !== null && (
+        // The influence chart's own card: the printed chart is the control, so
+        // a click on a power's ladder offers the three tracks exactly like the
+        // 2D matrix.  Outside the reader's action phase it lists the counters
+        // and says why they cannot be placed.
+        <div
+          className="ie-table-3d-mpit"
+          data-testid="ie-table-3d-mpit"
+          role="dialog"
+          aria-label={bi(locale, "Major Power Influence Track", "大国影响力轨")}
+          style={{left: Math.max(8, mpitOpen.at.x + 14), top: Math.max(8, mpitOpen.at.y + 14)}}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <div className="ie-table-3d-mpit-head">
+            <b>{mpitOpen.power === "IT" ? bi(locale, "Italy", "意大利") : t.seats[mpitOpen.power]}</b>
+            <span>{bi(locale, "Influence track", "影响力轨")}</span>
+          </div>
+          <div className="ie-table-3d-mpit-values" data-testid="ie-table-3d-mpit-values">
+            {(["te", "ta", "neutral"] as MpitTrack[]).map((track) => (
+              <span key={track}>{trackLabel(track)} {mpitValues[track]}</span>
+            ))}
+          </div>
+          {mpit !== null && mpit.canPlace && mpitOpen.power !== "IT" ? (
+            <div className="ie-table-3d-mpit-actions">
+              {(["te", "ta", "neutral"] as MpitTrack[]).map((track) => {
+                const label = trackLabel(track);
+                return (
+                  <ConfirmButton
+                    key={track}
+                    type="button"
+                    data-testid={`ie-table-3d-mpit-place-${mpitOpen.power}-${track}`}
+                    disabled={!mpit.canAfford}
+                    confirm={confirmStored}
+                    confirmLabel={`${bi(locale, "Confirm", "确认")} ${label}`}
+                    onConfirm={() => {
+                      mpit.place(mpitOpen.power as Power, track);
+                      setMpitOpen(null);
+                    }}
+                    title={`${t.placeMpit} · ${label}`}
+                    aria-label={`${t.placeMpit} · ${label}`}
+                  >
+                    {label}
+                  </ConfirmButton>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="ie-muted" data-testid="ie-table-3d-mpit-locked">
+              {mpit !== null && mpit.reason !== undefined
+                ? mpit.reason
+                : mpitOpen.power === "IT"
+                  ? bi(locale, "Italy's column is printed here; its markers are placed by the engine.", "意大利列仅在此显示，其标记由引擎放置。")
+                  : bi(locale, "Available during your own action phase.", "仅在你的行动阶段可用。")}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="ie-map-legend" id="ie-table-3d-legend">
         <span data-testid="ie-table-3d-gestures">{
           coarse
@@ -824,6 +936,22 @@ export const TableMap = ({
             onClick={() => onSelect(target.id)}
           >
             {spaceLabel(target.id, locale)}
+          </button>
+        ))}
+        {/* The chart is a visual surface; these give a screen reader (and the
+            e2e suite) one address per column without 7 tab stops on the map. */}
+        {CHART_COLUMNS.map((column) => (
+          <button
+            key={column.power}
+            type="button"
+            tabIndex={-1}
+            data-testid={`ie-table-3d-mpit-open-${column.power}`}
+            onClick={() => setMpitOpen({
+              power: column.power,
+              at: {x: viewportRef.current.width / 2, y: viewportRef.current.height / 2},
+            })}
+          >
+            {column.power === "IT" ? bi(locale, "Italy influence", "意大利影响力") : `${t.seats[column.power]} MPIT`}
           </button>
         ))}
       </div>

@@ -91,6 +91,55 @@
 
 .ie-table-3d-hover .ie-stack-popover { min-width: 220px; }
 
+/* The printed influence chart is the control: a click on a power's ladder
+   opens this small card with the three counters and, in the reader's action
+   phase, the same TE / TA / neutral buttons as the 2D matrix. */
+.ie-table-3d-mpit {
+  position: absolute;
+  z-index: 8;
+  min-width: 190px;
+  max-width: min(260px, calc(100vw - 24px));
+  padding: 8px 10px;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel);
+  color: var(--ie-on-dark-2);
+  box-shadow: var(--ie-shadow);
+  font-size: var(--ie-font-sm);
+}
+
+.ie-table-3d-mpit-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.ie-table-3d-mpit-head span { color: var(--ie-muted); font-size: var(--ie-font-xs); }
+
+.ie-table-3d-mpit-values {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: var(--ie-font-xs);
+  color: var(--ie-muted);
+}
+
+.ie-table-3d-mpit-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.ie-table-3d-mpit-actions button {
+  padding: 3px 8px;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-paper);
+  color: var(--ie-ink);
+  font-size: var(--ie-font-xs);
+  cursor: pointer;
+}
+
+.ie-table-3d-mpit-actions button:disabled { opacity: 0.55; cursor: default; }
+
 /* The "+N" counter the sheet prints at the corner of a big stack. */
 .ie-table-3d-more {
   position: absolute;

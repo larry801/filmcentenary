@@ -43,6 +43,32 @@ import {type UnitFaceArt, loadCounterImage, unitFaceArt} from "./unitArt";
 import {pickSpace, pickRadius} from "./hitTest";
 import {standeeTransform, type StandeePiece, type StandeePlacement} from "./standee";
 import {unitsSignature} from "./unitsSignature";
+import {
+  PANEL_FIXED,
+  PANEL_FIXED_ART,
+  PANEL_HEIGHT,
+  PANEL_IMAGE,
+  PANEL_ORDER,
+  PANEL_SLOTS,
+  PANEL_WIDTH,
+  RESERVE_ART,
+  TABLE_BOUNDS,
+  TRUCE_ART,
+  panelTrackMarkers,
+  truceActive,
+  type PanelTrackMarker,
+} from "./panelLayout";
+import {
+  CHART_COLUMNS,
+  CHART_IMAGE,
+  INFLUENCE_CHART,
+  chartMarkerArt,
+  chartPosition,
+  type ChartPower,
+  type MpitTrack,
+} from "./influenceChart";
+import {mapTokens, type MapToken} from "./mapTokens";
+import {paintChart, paintPanel, type PaintLabel, type PaintMarker} from "./panelFace";
 
 export interface TableSceneState {
   G: ImperialElegyState;
@@ -119,6 +145,24 @@ const TEXTURE_URLS = {
   small: "/imperial-elegy/maps/world-table-small.jpg",
 };
 
+/** The display/chart derivatives published by `generate-ie-table-textures.py`. */
+const PANEL_URL = (power: string, large: boolean): string =>
+  `/imperial-elegy/panels/${power}${large ? "" : "-small"}.jpg`;
+const CHART_URL = (large: boolean): string =>
+  `/imperial-elegy/panels/influence-track${large ? "" : "-small"}.jpg`;
+const COUNTER_URL = (art: string): string => `/imperial-elegy/counters/${art}`;
+
+/** The desktop and phone texture widths for a panel and the chart. */
+const PANEL_TEXTURE_WIDTH = {large: 1000, small: 560};
+const CHART_TEXTURE_WIDTH = {large: 900, small: 480};
+
+interface PanelSurface {
+  canvas: HTMLCanvasElement;
+  context: CanvasRenderingContext2D;
+  texture: THREE.CanvasTexture;
+  mesh: THREE.Mesh | null;
+}
+
 const starShape = (outer: number): THREE.Shape => {
   const shape = new THREE.Shape();
   const inner = outer * 0.45;
@@ -175,6 +219,10 @@ export class TableScene {
   private readonly tableGroup = new THREE.Group();
   private readonly sheetGroup = new THREE.Group();
   private readonly markerGroup = new THREE.Group();
+  /** The six printed player displays and the influence chart. */
+  private readonly panelGroup = new THREE.Group();
+  /** The flat printed markers on the map's own turn / tension / alliance tracks. */
+  private readonly mapTokenGroup = new THREE.Group();
   private readonly tokenGroup = new THREE.Group();
   /** The legal-target rings, batched per ring style (never holds the selection). */
   private readonly targetGroup = new THREE.Group();
@@ -189,6 +237,23 @@ export class TableScene {
   /** The token keys whose face came from the module rather than the palette. */
   private readonly moduleFaces = new Set<string>();
   private readonly ringTextures = new Map<string, THREE.CanvasTexture>();
+  /** One canvas surface per display, keyed by power. */
+  private readonly panels = new Map<string, PanelSurface>();
+  private chartSurface: PanelSurface | null = null;
+  /** The decoded display scans and marker counters, shared across repaints. */
+  private readonly panelImages = new Map<string, HTMLImageElement>();
+  private chartImage: HTMLImageElement | null = null;
+  private readonly markerImages = new Map<string, HTMLImageElement | "failed">();
+  private readonly markerPending = new Set<string>();
+  private readonly panelSignatures = new Map<string, string>();
+  private chartSignature = "";
+  private readonly panelDirty = new Set<string>();
+  private panelPaintFrame = 0;
+  /** Flat map-token textures, cached per printed counter. */
+  private readonly mapTokenTextures = new Map<string, THREE.Texture>();
+  private mapTokenSignature = "";
+  private mapTokenCount = 0;
+  private chartDirty = false;
   private readonly materialCache = new Map<string, THREE.Material>();
   /** The batched standee layers: one instanced mesh per printed face. */
   private tokenMeshes: THREE.InstancedMesh[] = [];
@@ -277,11 +342,13 @@ export class TableScene {
     shadowCamera.far = 40;
     shadowCamera.updateProjectionMatrix();
     this.scene.add(this.ambient, this.fill, this.sun, this.sun.target);
-    this.scene.add(this.tableGroup, this.sheetGroup, this.markerGroup, this.tokenGroup, this.targetGroup, this.overlayGroup);
+    this.scene.add(this.tableGroup, this.sheetGroup, this.panelGroup, this.mapTokenGroup,
+      this.markerGroup, this.tokenGroup, this.targetGroup, this.overlayGroup);
     this.standeeGeometry = buildStandeeGeometry();
 
     this.buildTable();
     this.loadSheetTexture();
+    this.buildPanels();
     this.applyArt(this.art);
   }
 
@@ -332,12 +399,15 @@ export class TableScene {
     this.syncTargets(state);
     this.syncSelection(state);
     this.syncTokens(state);
+    this.syncPanels(state);
+    this.syncMapTokens(state);
     this.requestRender();
   }
 
   /** What the table actually drew, for the host's diagnostics and its tests. */
   stats(): {
     markers: number; tokens: number; faces: number; texture: "pending" | "loaded";
+    panels: number; chart: number; mapTokens: number;
     drawCalls: number; triangles: number; shadowsEnabled: boolean; pixelRatio: number;
   } {
     // `renderer.info` reflects the last rendered frame (main + shadow pass).
@@ -347,6 +417,9 @@ export class TableScene {
       tokens: this.standees.length,
       faces: this.moduleFaces.size,
       texture: this.sheetTexture === null ? "pending" : "loaded",
+      panels: this.panels.size,
+      chart: this.chartSurface === null ? 0 : 1,
+      mapTokens: this.mapTokenCount,
       drawCalls: info.render.calls,
       triangles: info.render.triangles,
       shadowsEnabled: this.renderer.shadowMap.enabled,
@@ -360,6 +433,11 @@ export class TableScene {
     return projected === null ? null : {x: projected.x, y: projected.y};
   }
 
+  /** CSS pixel inside the canvas -> the board point under it on the table. */
+  boardPointAt(local: Vec2): Vec2 | null {
+    return unprojectPoint(local, this.view, this.viewport);
+  }
+
   /** Canvas-local CSS pixel -> the space it is over. */
   pick(local: Vec2, coarse: boolean): string | null {
     const point = unprojectPoint(local, this.view, this.viewport);
@@ -370,7 +448,11 @@ export class TableScene {
 
   /** Release one layer without touching the textures other layers share. */
   private disposeLayer(root: THREE.Object3D): void {
-    disposeTree(root, new Set<THREE.Texture>([...this.tokenTextures.values(), ...this.ringTextures.values()]));
+    disposeTree(root, new Set<THREE.Texture>([
+      ...this.tokenTextures.values(),
+      ...this.ringTextures.values(),
+      ...this.mapTokenTextures.values(),
+    ]));
   }
 
   requestRender(): void {
@@ -385,6 +467,7 @@ export class TableScene {
     if (this.disposed) return;
     this.disposed = true;
     if (this.frame !== 0) cancelAnimationFrame(this.frame);
+    if (this.panelPaintFrame !== 0) cancelAnimationFrame(this.panelPaintFrame);
     this.canvas.removeEventListener("webglcontextlost", this.handleContextLost);
     disposeTree(this.scene);
     // The batched layers and the selection ring share one plane and one set of
@@ -397,6 +480,7 @@ export class TableScene {
     this.standeeGeometry.base.dispose();
     this.tokenTextures.forEach((texture) => texture.dispose());
     this.ringTextures.forEach((texture) => texture.dispose());
+    this.mapTokenTextures.forEach((texture) => texture.dispose());
     this.sheetTexture?.dispose();
     this.renderer.dispose();
     // A hotseat mounts a board per seat; without this the browser keeps the
@@ -407,15 +491,20 @@ export class TableScene {
   // ---------------------------------------------------------------- build
 
   private buildTable(): void {
-    const margin = 1.4;
-    const width = SHEET.width + margin * 2;
-    const height = SHEET.height + margin * 2;
+    // The table covers the sheet, both display rows and the influence chart,
+    // not a symmetric margin around the sheet: the panels are part of the
+    // physical layout now, and the rim must enclose them.
+    const bounds = TABLE_BOUNDS;
+    const width = bounds.width / SCALE;
+    const height = bounds.height / SCALE;
+    const centreX = (bounds.x + bounds.width / 2) / SCALE;
+    const centreZ = (bounds.y + bounds.height / 2) / SCALE;
     const plane = new THREE.Mesh(
       new THREE.PlaneGeometry(width, height),
       this.material("table", () => new THREE.MeshStandardMaterial({roughness: 0.96, metalness: 0})),
     );
     plane.rotation.x = -Math.PI / 2;
-    plane.position.set(SHEET.width / 2, -0.006, SHEET.height / 2);
+    plane.position.set(centreX, -0.006, centreZ);
     plane.receiveShadow = true;
     plane.name = "table";
     this.tableGroup.add(plane);
@@ -434,10 +523,14 @@ export class TableScene {
       this.tableGroup.add(mesh);
       return mesh;
     };
-    rim(width, rimWidth, SHEET.width / 2, -margin + rimWidth / 2, "north");
-    rim(width, rimWidth, SHEET.width / 2, SHEET.height + margin - rimWidth / 2, "south");
-    rim(rimWidth, height, -margin + rimWidth / 2, SHEET.height / 2, "west");
-    rim(rimWidth, height, SHEET.width + margin - rimWidth / 2, SHEET.height / 2, "east");
+    const west = bounds.x / SCALE;
+    const east = (bounds.x + bounds.width) / SCALE;
+    const north = bounds.y / SCALE;
+    const south = (bounds.y + bounds.height) / SCALE;
+    rim(width, rimWidth, centreX, north + rimWidth / 2, "north");
+    rim(width, rimWidth, centreX, south - rimWidth / 2, "south");
+    rim(rimWidth, height, west + rimWidth / 2, centreZ, "west");
+    rim(rimWidth, height, east - rimWidth / 2, centreZ, "east");
   }
 
   private loadSheetTexture(): void {
@@ -490,6 +583,301 @@ export class TableScene {
         // still playable (plates, rings and counters carry the game state).
       },
     );
+  }
+
+  // ---------------------------------------------------------------- panels
+
+  private panelSurface(width: number, height: number): PanelSurface {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (context === null) throw new Error("2D canvas unavailable for a player display");
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    return {canvas, context, texture, mesh: null};
+  }
+
+  /**
+   * Build the six display planes and the chart plane once, then load their
+   * scans.  A panel is on the table before the scan decodes: it is painted as
+   * a paper rectangle with the power's name, exactly like a standee's drawn
+   * stand-in, so the table never has an empty hole where a display should be.
+   */
+  private buildPanels(): void {
+    const large = this.renderer.capabilities.maxTextureSize >= 4096;
+    const width = large ? PANEL_TEXTURE_WIDTH.large : PANEL_TEXTURE_WIDTH.small;
+    const height = Math.round((width * PANEL_IMAGE.height) / PANEL_IMAGE.width);
+    for (const power of PANEL_ORDER) {
+      const surface = this.panelSurface(width, height);
+      const slot = PANEL_SLOTS[power];
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(PANEL_WIDTH / SCALE, PANEL_HEIGHT / SCALE),
+        new THREE.MeshStandardMaterial({map: surface.texture, roughness: 0.92, metalness: 0}),
+      );
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set((slot.x + slot.width / 2) / SCALE, 0.001, (slot.y + slot.height / 2) / SCALE);
+      mesh.receiveShadow = true;
+      mesh.name = `panel-${power}`;
+      this.panelGroup.add(mesh);
+      surface.mesh = mesh;
+      this.panels.set(power, surface);
+      void loadCounterImage(PANEL_URL(power, large)).then((image) => {
+        if (this.disposed || image === null) return;
+        this.panelImages.set(power, image);
+        this.queuePanelPaint(power);
+      });
+    }
+
+    const chartWidth = large ? CHART_TEXTURE_WIDTH.large : CHART_TEXTURE_WIDTH.small;
+    const chartHeight = Math.round((chartWidth * CHART_IMAGE.height) / CHART_IMAGE.width);
+    const surface = this.panelSurface(chartWidth, chartHeight);
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(INFLUENCE_CHART.width / SCALE, INFLUENCE_CHART.height / SCALE),
+      new THREE.MeshStandardMaterial({map: surface.texture, roughness: 0.92, metalness: 0}),
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(
+      (INFLUENCE_CHART.x + INFLUENCE_CHART.width / 2) / SCALE,
+      0.001,
+      (INFLUENCE_CHART.y + INFLUENCE_CHART.height / 2) / SCALE,
+    );
+    mesh.receiveShadow = true;
+    mesh.name = "influence-chart";
+    this.panelGroup.add(mesh);
+    surface.mesh = mesh;
+    this.chartSurface = surface;
+    void loadCounterImage(CHART_URL(large)).then((image) => {
+      if (this.disposed || image === null) return;
+      this.chartImage = image;
+      this.queueChartPaint();
+    });
+  }
+
+  /** Marker counters decode once and are shared across every repaint. */
+  private markerImage(art: string): HTMLImageElement | null {
+    const cached = this.markerImages.get(art);
+    if (cached !== undefined) return cached === "failed" ? null : cached;
+    if (!this.markerPending.has(art)) {
+      this.markerPending.add(art);
+      void loadCounterImage(COUNTER_URL(art)).then((image) => {
+        this.markerPending.delete(art);
+        if (this.disposed) return;
+        if (image === null) {
+          this.markerImages.set(art, "failed");
+          return;
+        }
+        this.markerImages.set(art, image);
+        this.repaintAllPanels();
+      });
+    }
+    return null;
+  }
+
+  private queuePanelPaint(power: string): void {
+    this.panelDirty.add(power);
+    this.schedulePanelPaint();
+  }
+
+  private queueChartPaint(): void {
+    this.chartDirty = true;
+    this.schedulePanelPaint();
+  }
+
+  private schedulePanelPaint(): void {
+    if (this.panelPaintFrame !== 0) return;
+    this.panelPaintFrame = requestAnimationFrame(() => {
+      this.panelPaintFrame = 0;
+      const dirty = [...this.panelDirty];
+      this.panelDirty.clear();
+      for (const power of dirty) this.paintPanelFace(power);
+      if (this.chartDirty) {
+        this.chartDirty = false;
+        this.paintChartFace();
+      }
+      this.requestRender();
+    });
+  }
+
+  private repaintAllPanels(): void {
+    for (const power of PANEL_ORDER) this.panelDirty.add(power);
+    this.chartDirty = true;
+    this.schedulePanelPaint();
+  }
+
+  private paintPanelFace(power: string): void {
+    const surface = this.panels.get(power);
+    const G = this.state?.G;
+    const me = G?.powers[power as keyof typeof G.powers];
+    if (surface === undefined || G === undefined || me === undefined) return;
+    const markers: PaintMarker[] = panelTrackMarkers(power as (typeof PANEL_ORDER)[number], me).map((marker: PanelTrackMarker) => ({
+      image: this.markerImage(marker.art),
+      x: marker.x,
+      y: marker.y,
+    }));
+    markers.push({
+      image: this.markerImage(PANEL_FIXED_ART.warBudget(power as (typeof PANEL_ORDER)[number])),
+      x: PANEL_FIXED.warBudget.x,
+      y: PANEL_FIXED.warBudget.y,
+    });
+    markers.push({
+      image: this.markerImage(PANEL_FIXED_ART.cpChain(power as (typeof PANEL_ORDER)[number])),
+      x: PANEL_FIXED.cpChain.x,
+      y: PANEL_FIXED.cpChain.y,
+    });
+    if (truceActive(G, power as (typeof PANEL_ORDER)[number])) {
+      markers.push({
+        image: this.markerImage(TRUCE_ART[power as (typeof PANEL_ORDER)[number]]),
+        x: PANEL_FIXED.truce.x,
+        y: PANEL_FIXED.truce.y,
+      });
+    }
+    const reserveArt = this.markerImage(RESERVE_ART[power as (typeof PANEL_ORDER)[number]]);
+    const shown = Math.min(3, me.reserves.length);
+    for (let index = 0; index < shown; index += 1) {
+      markers.push({
+        image: reserveArt,
+        x: PANEL_FIXED.reserves.x + (index - (shown - 1) / 2) * 34,
+        y: PANEL_FIXED.reserves.y,
+        size: 82,
+      });
+    }
+    const labels: PaintLabel[] = [
+      {x: PANEL_FIXED.warBudget.x, y: PANEL_FIXED.warBudget.y + 76, text: `WB ${me.warBudget ?? 0}`, size: 26},
+      {x: PANEL_FIXED.cpChain.x, y: PANEL_FIXED.cpChain.y + 76, text: `CP ${me.cpChain.length}`, size: 26},
+      {x: PANEL_FIXED.reserves.x, y: PANEL_FIXED.reserves.y + 84, text: `R ${me.reserves.length}`, size: 26},
+    ];
+    paintPanel(
+      surface.context,
+      surface.canvas.width,
+      surface.canvas.height,
+      {paper: this.counterPalette.paper, ink: this.counterPalette.ink},
+      power,
+      this.panelImages.get(power) ?? null,
+      markers,
+      labels,
+    );
+    surface.texture.needsUpdate = true;
+  }
+
+  private paintChartFace(): void {
+    const surface = this.chartSurface;
+    const G = this.state?.G;
+    if (surface === null || G === undefined) return;
+    const markers: PaintMarker[] = [];
+    // TE and TA start together on the printed chart; a physical table stacks
+    // the counters, so a shared box fans them a few pixels apart instead of
+    // hiding the lower marker completely.
+    const stacked = new Map<string, number>();
+    for (const column of CHART_COLUMNS) {
+      const values = column.power === "IT"
+        ? (G.italyMpit ?? {te: 0, ta: 0, neutral: 0})
+        : G.powers[column.power]?.mpit;
+      if (values === undefined) continue;
+      for (const track of ["te", "ta", "neutral"] as MpitTrack[]) {
+        const at = chartPosition(column.power as ChartPower, values[track]);
+        const key = `${at.x},${at.y}`;
+        const depth = stacked.get(key) ?? 0;
+        stacked.set(key, depth + 1);
+        markers.push({
+          image: this.markerImage(chartMarkerArt(column.power, track)),
+          x: at.x + depth * 10,
+          y: at.y - depth * 10,
+          size: 132,
+        });
+      }
+    }
+    paintChart(
+      surface.context,
+      surface.canvas.width,
+      surface.canvas.height,
+      {paper: this.counterPalette.paper, ink: this.counterPalette.ink},
+      CHART_IMAGE.width,
+      this.chartImage,
+      markers,
+    );
+    surface.texture.needsUpdate = true;
+  }
+
+  private chartSignatureOf(G: ImperialElegyState): string {
+    const parts = (["GE", "UK", "FR", "AU", "RU", "OT"] as const)
+      .map((power) => {
+        const mpit = G.powers[power]?.mpit;
+        return mpit === undefined ? "-" : `${mpit.te},${mpit.ta},${mpit.neutral}`;
+      });
+    const italy = G.italyMpit ?? {te: 0, ta: 0, neutral: 0};
+    parts.push(`${italy.te},${italy.ta},${italy.neutral}`);
+    return parts.join("|");
+  }
+
+  private syncPanels(state: TableSceneState): void {
+    for (const power of PANEL_ORDER) {
+      const me = state.G.powers[power];
+      if (me === undefined) continue;
+      const signature = [
+        me.stability, me.manpower, me.secondaryManpower ?? "-", me.industry,
+        me.territorialKeys, me.colonialKeys, me.arabKeys ?? "-",
+        me.reserves.length, me.warBudget ?? "-", me.cpChain.length,
+        truceActive(state.G, power) ? "truce" : "-",
+      ].join(",");
+      if (signature === (this.panelSignatures.get(power) ?? "")) continue;
+      this.panelSignatures.set(power, signature);
+      this.queuePanelPaint(power);
+    }
+    const chart = this.chartSignatureOf(state.G);
+    if (chart !== this.chartSignature) {
+      this.chartSignature = chart;
+      this.queueChartPaint();
+    }
+  }
+
+  // ------------------------------------------------------------ map tokens
+
+  private mapTokenTexture(art: string): THREE.Texture {
+    const cached = this.mapTokenTextures.get(art);
+    if (cached !== undefined) return cached;
+    const texture = new THREE.TextureLoader().load(COUNTER_URL(art), () => {
+      if (this.disposed) {
+        texture.dispose();
+        return;
+      }
+      this.requestRender();
+    });
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    this.mapTokenTextures.set(art, texture);
+    return texture;
+  }
+
+  private syncMapTokens(state: TableSceneState): void {
+    const tokens: MapToken[] = mapTokens(state.G);
+    const signature = tokens.map((token) => `${token.key}:${token.x}:${token.y}`).join(",");
+    if (signature === this.mapTokenSignature) return;
+    this.mapTokenSignature = signature;
+    this.disposeLayer(this.mapTokenGroup);
+    this.mapTokenGroup.clear();
+    this.mapTokenCount = tokens.length;
+    // Several powers may share one alliance box; a physical table stacks their
+    // chits, so a token that lands on an occupied square is lifted a hair
+    // instead of z-fighting with the one already there.
+    const stacked = new Map<string, number>();
+    for (const token of tokens) {
+      const size = token.size / SCALE;
+      const at = `${token.x},${token.y}`;
+      const depth = stacked.get(at) ?? 0;
+      stacked.set(at, depth + 1);
+      const mesh = new THREE.Mesh(
+        this.targetPlane,
+        new THREE.MeshBasicMaterial({map: this.mapTokenTexture(token.art), transparent: true, depthWrite: false}),
+      );
+      mesh.userData.sharedGeometry = true;
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.scale.set(size, size, 1);
+      mesh.position.set(token.x / SCALE, 0.009 + depth * 0.0004, token.y / SCALE);
+      mesh.renderOrder = 1;
+      this.mapTokenGroup.add(mesh);
+    }
   }
 
   private applyArt(art: TableArt): void {
