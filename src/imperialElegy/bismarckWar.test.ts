@@ -144,6 +144,26 @@ describe("Otto von Bismarck's war of unification", () => {
     expect(G.war!.defenderAllies).toContain("AU");
     expect(G.war!.budgets.AU).toBe(warBudgetFor(G, "AU", 0));
     expect(G.war!.declarationCard).toBe(BISMARCK_CARD);
+    // 8.2 applies to each attacked power, so the co-defender's shift is recorded too.
+    expect(G.war!.coDefenderShift).toMatchObject({power: "AU", choice: false});
+  });
+
+  test("8.4's forced join is recorded for a co-defender, not only the primary", () => {
+    const G = bismarckImpulse();
+    // Three players already fill the Entente; GE attacks from the Triple Alliance, so
+    // both neutral defenders are forced to shift into a full alliance.
+    G.powers.GE.alliance = "taCommitted";
+    for (const power of ["UK", "RU", "OT"] as const) G.powers[power].alliance = "teCommitted";
+    G.powers.FR.alliance = "neutral";
+    G.powers.AU.alliance = "neutral";
+    playBismarck(G);
+    expect(declareWar(G, makeCtx([], seat("GE")), "FR", "unification", ["alsace-lorraine"], 3, {
+      secondTarget: "AU",
+    })).toBeUndefined();
+    expect(G.war!.defenderShift).toMatchObject({to: "teAligned", forced: true});
+    expect(G.war!.coDefenderShift).toMatchObject({power: "AU", to: "teAligned", forced: true});
+    // Both records are needed to explain a five-player alliance (A12).
+    expect(["FR", "AU"].every((power) => G.powers[power as Power].alliance === "teAligned")).toBe(true);
   });
 
   test("the defenders' chosen primary may be the second power", () => {

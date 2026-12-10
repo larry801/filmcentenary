@@ -9,8 +9,8 @@ import {INVALID_MOVE} from "boardgame.io/core";
 import type {BattleState, GreatWarState, ImperialElegyState, WarState} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {placeUnit} from "./engine/effects";
-import {outbreakGreatWar} from "./engine/greatWar";
+import {placeUnit, removeUnit} from "./engine/effects";
+import {displaceUnitsFromRebelSpaces, outbreakGreatWar} from "./engine/greatWar";
 import {activateGwExhaustion} from "./engine/greatWarFlow";
 import {playCard, playGwCardMove, recruit, resolvePending} from "./moves";
 import {INVARIANTS, PRINTED, STRUCTURAL, TERMINAL, TRANSITION, checkAll} from "./testing/invariants";
@@ -190,30 +190,64 @@ describe("A11 — 4.2.1 minor allies", () => {
 });
 
 describe("A12 — 8.4 alliance cap", () => {
-  test("a fourth player in one alliance is reported as a warning", () => {
+  test("a fourth player in one alliance with no forced shift is reported", () => {
     const G = fresh();
     for (const power of ["GE", "UK", "FR", "RU"] as const) G.powers[power].alliance = "teAligned";
     const reported = checkAll(G, {level: "cheap"}).filter((violation) => violation.code === "A12");
     expect(reported.length).toBe(1);
-    // A fourth member with no recorded forced declaration is unexplained, but
-    // every printed cause is a shift, so this can only warn.
-    expect(reported[0].severity).toBe("warn");
+    // Every printed cause is a forced declaration shift, so an unrecorded fourth is a break.
+    expect(reported[0].severity).toBe("error");
   });
 
   test("a recorded forced declaration shift explains the fourth member", () => {
     const G = fresh();
     for (const power of ["GE", "UK", "FR", "RU"] as const) G.powers[power].alliance = "teAligned";
     // 8.4's printed exception: the defender forced into a full alliance.
-    G.wars = [{...({} as never), defenderShift: {from: "neutral", to: "teAligned", steps: 1, forced: true, choice: false}}];
+    G.wars = [{...({} as never), defender: "RU", defenderShift: {from: "neutral", to: "teAligned", steps: 1, forced: true, choice: false}}];
     const reported = checkAll(G, {level: "cheap"}).filter((violation) => violation.code === "A12");
     expect(reported).toHaveLength(0);
   });
 
-  test("a fifth player is still reported even with a forced shift", () => {
+  test("a forced shift no longer excuses a member who left the alliance", () => {
     const G = fresh();
     for (const power of ["GE", "UK", "FR", "RU", "OT"] as const) G.powers[power].alliance = "teAligned";
-    G.wars = [{...({} as never), defenderShift: {from: "neutral", to: "teAligned", steps: 1, forced: true, choice: false}}];
+    // The record stayed in the archive, but 30.1 moved the defender back to neutral,
+    // so the four who remain are not explained by the exception.
+    G.powers.RU.alliance = "neutral";
+    G.wars = [{...({} as never), defender: "RU", defenderShift: {from: "neutral", to: "teAligned", steps: 1, forced: true, choice: false}}];
     expect(checkAll(G, {level: "cheap"}).some((violation) => violation.code === "A12")).toBe(true);
+  });
+
+  test("a fifth player with one forced shift is reported", () => {
+    const G = fresh();
+    for (const power of ["GE", "UK", "FR", "RU", "OT"] as const) G.powers[power].alliance = "teAligned";
+    G.wars = [{...({} as never), defender: "RU", defenderShift: {from: "neutral", to: "teAligned", steps: 1, forced: true, choice: false}}];
+    expect(checkAll(G, {level: "cheap"}).some((violation) => violation.code === "A12")).toBe(true);
+  });
+
+  test("two forced shifts explain a fifth member", () => {
+    const G = fresh();
+    for (const power of ["GE", "UK", "FR", "RU", "OT"] as const) G.powers[power].alliance = "teAligned";
+    // `declarationShift` waives the cap whenever the destination is full, so a second
+    // forced declaration legally adds a second member beyond the three.
+    const forced = {from: "neutral" as const, to: "teAligned" as const, steps: 1, forced: true, choice: false};
+    G.wars = [
+      {...({} as never), defender: "RU", defenderShift: forced},
+      {...({} as never), defender: "OT", defenderShift: forced},
+    ];
+    expect(checkAll(G, {level: "cheap"}).some((violation) => violation.code === "A12")).toBe(false);
+  });
+
+  test("a forced co-defender shift explains its member", () => {
+    const G = fresh();
+    for (const power of ["GE", "UK", "FR", "RU"] as const) G.powers[power].alliance = "teAligned";
+    // A two-power declaration straightens both attacked chits, and 8.4's exception
+    // applies to the co-defender as well; its shift is recorded on the war.
+    G.wars = [{
+      ...({} as never),
+      coDefenderShift: {power: "RU", from: "neutral", to: "teAligned", steps: 1, forced: true, choice: false},
+    }];
+    expect(checkAll(G, {level: "cheap"}).some((violation) => violation.code === "A12")).toBe(false);
   });
 });
 
@@ -734,13 +768,37 @@ describe("B30 — a rebellion's listed rebels exist", () => {
 });
 
 describe("B31 — a listed rebel stands where it is listed", () => {
-  test("a rebel that moved away is warned about", () => {
+  test("a rebel that moved away is reported", () => {
     const G = fresh();
     const rebel = placeUnit(G, "REBEL:Serbians", "rebelArmy", "berlin", 2);
     G.spaces.serbia.rebellion = {minor: "Serbians", step: 0, rebels: [rebel.id]};
     const reported = checkAll(G, {level: "cheap"}).filter((violation) => violation.code === "B31");
     expect(reported.length).toBe(1);
-    expect(reported[0].severity).toBe("warn");
+    expect(reported[0].severity).toBe("error");
+  });
+
+  test("eliminating the last listed rebel clears the record", () => {
+    const G = fresh();
+    const rebel = placeUnit(G, "REBEL:Serbians", "rebelArmy", "serbia", 2);
+    G.spaces.serbia.rebellion = {minor: "Serbians", step: 0, rebels: [rebel.id]};
+    removeUnit(G, rebel.id);
+    expect(G.spaces.serbia.rebellion).toBeNull();
+    expect(codes(G)).not.toContain("B30");
+    expect(codes(G)).not.toContain("B31");
+  });
+
+  test("32.5's displacement moves the player unit, never the rebel", () => {
+    const G = fresh();
+    const rebel = placeUnit(G, "REBEL:Serbians", "rebelArmy", "serbia", 2);
+    G.spaces.serbia.rebellion = {minor: "Serbians", step: 0, rebels: [rebel.id]};
+    const army = placeUnit(G, "GE", "army", "serbia", 2);
+    displaceUnitsFromRebelSpaces(G);
+    // The displaced army either reached a friendly LoC or was eliminated; either way
+    // the rebel stayed put and its record still names it.
+    expect(G.units[army.id]?.space).not.toBe("serbia");
+    expect(G.units[rebel.id]?.space).toBe("serbia");
+    expect(G.spaces.serbia.rebellion?.rebels).toEqual([rebel.id]);
+    expect(codes(G)).not.toContain("B31");
   });
 });
 

@@ -3313,6 +3313,18 @@ const finalizeWarDeclaration = (
       const derived = declarationShiftDirection(G.powers[power].alliance, G.powers[coPower].alliance);
       const side: AllianceSide = derived ?? (canJoinAlliance(G, coPower, "te") ? "te" : "ta");
       const result = declarationShift(G, power, coPower, side);
+      // The co-defender's shift is as real as the primary's, including 8.4's forced
+      // join; A12 needs the record to count the exception.
+      if (G.war !== null) {
+        G.war.coDefenderShift = {
+          power: coPower,
+          from: result.from,
+          to: result.to,
+          steps: result.steps,
+          forced: result.forced,
+          choice: false,
+        };
+      }
       log(G, coPower, "allianceShifted", {
         from: result.from,
         to: result.to,

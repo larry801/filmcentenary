@@ -550,14 +550,23 @@ export const B30: Invariant = {
 // B31 — a listed rebel still stands in the space that lists it
 
 /**
- * The space half of B30 is a `warn`: creation and `removeUnit` keep the record in step, but
- * a path that *moves* a rebel (displacement, forced retreat) would not rewrite it.
+ * 21.0: a WoI marker's rebel list is part of the space, so a listed army must stand
+ * there. The record is written at placement (`placeNonPlayerCounter` then the caller's
+ * push, always the same space) and cleared by `removeUnit`, which also nulls the marker
+ * with its last rebel; combat retreats rebels through that same `removeUnit`
+ * (`combat.ts#applyRetreatAssignments`) and 32.5's start-of-GW displacement skips
+ * `REBEL:` owners. No path moves a rebel without removing it, so a stale record is a
+ * break rather than a known subset.
+ *
+ * Population: 14 003 rebel-unit sightings and 2 928 rebellion states across three seeds ×
+ * three modes (war, Great War, chaos), including 22 rebel eliminations, with 0 rebel
+ * space changes and 0 stale records.
  */
 export const B31: Invariant = {
   code: "B31",
   rule: "21.0",
   level: "cheap",
-  severity: "warn",
+  severity: "error",
   title: "a rebellion's listed rebels stand in that very space",
   check: (G) => {
     const bad = at(B31);

@@ -466,6 +466,16 @@ export interface DefenderDeclarationShift {
 }
 
 /**
+ * Rule 8.2 applies to each attacked power: a two-power declaration straightens both
+ * chits, and the co-defender can be forced into a full alliance just like the primary.
+ * Kept beside `defenderShift` so the 8.4 exception stays countable (A12).
+ */
+export interface CoDefenderDeclarationShift extends DefenderDeclarationShift {
+  /** The attacked co-defender whose chit moved. */
+  power: Power;
+}
+
+/**
  * Rule 15.6 / 16.1.6: a player ally knocked out of a limited war because its capital
  * was occupied.  Recorded at the moment it happens, so a later recapture cannot erase
  * the treaty option the occupier earned ("Regardless of the war's outcome, an ally
@@ -531,6 +541,12 @@ export interface WarSide {
    * for wars not declared with a live `declareWar` move (and for older saves).
    */
   defenderShift?: DefenderDeclarationShift | null;
+  /**
+   * Rule 8.2 / 14.1: the second attacked power's shift in a two-power declaration.
+   * The primary's both-neutral choice uses `defenderShift`; the co-defender's
+   * deterministic fallback is recorded here, with the same 8.4 `forced` flag.
+   */
+  coDefenderShift?: CoDefenderDeclarationShift | null;
   /**
    * The card that caused this declaration, when one did: Balance of Power "cannot be
    * played in response to Otto von Bismarck", so the UK's declaration-response move

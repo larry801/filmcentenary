@@ -76,7 +76,7 @@ Every check holds after *every* action in every phase.
 | A09 | 12.12 | cheap | error | fort level 1..3 and forts only on the main map (the Indian fort of 33.2.3 is exempt). The three-fort cap is **not** asserted |
 | A10 | 12.14 | cheap | error | a CP chain holds at most two cards and never the industry card |
 | A11 | 4.2.1 | cheap | **warn** | at most five distinct minor allies per player. Errata 13.4.5 (Bismarck) allies past the cap and the state does not record the path |
-| A12 | 8.4 | cheap | warn | at most three player powers per alliance; Italy and the US are exempt by the rule. A recorded `defenderShift.forced` excuses the fourth member; an unexplained fourth still warns |
+| A12 | 8.4 | cheap | error | at most three player powers per alliance; Italy and the US are exempt by the rule. Each recorded `defenderShift.forced` or `coDefenderShift.forced` explains one member while that defender still sits in the alliance; an unexplained fourth is a break, and a fifth needs two records |
 | A13 | pending.ts | cheap | error | every decision has a player owner, a known kind, and non-empty options with unique ids |
 | A14 | 2.1 / 24.1 | cheap | error | phase in the enum, turn 1..8, GW turn 0..6, `activePower` a power, `turnIndex` a non-negative integer, `passed` duplicate-free |
 | A15 | 15 / 24 / 25 | cheap | error | a live battle names existing spaces, a player attacker and a known stage (15.4.2 lets `defender` hold a non-player control id); a live Great War's lists hold only powers, and no power is belligerent and neutral at once |
@@ -94,9 +94,10 @@ Every check holds after *every* action in every phase.
 - **A09** does not assert 12.12's three-fort cap: the cap bounds `buildFort`, while a
   card effect may also place a fort (`effects.ts`), so a state count cannot tell a
   legal fourth fort from an illegal one.
-- **A11**/**A12** stay `warn` because no field says whether a sixth minor ally came
-  from errata 13.4.5 or from a path that skipped `canGainMinorAlly`; A12 accepts one
-  extra member per recorded `defenderShift.forced` and still warns on a fifth.
+- **A11** stays `warn` because no field says whether a sixth minor ally came from
+  errata 13.4.5 (`applyMinorAidAlliance` deliberately skips the cap) or from a path
+  that skipped `canGainMinorAlly`. A12 no longer shares that limit: 8.2's primary and
+  co-defender shifts each record the player they moved, so the exception is countable.
 - **A15** does not yet assert `war`/`battle`/`gw` mutual exclusion.
 
 ## B — printed-rule state (implemented subset)
@@ -121,7 +122,7 @@ below rather than an error.
 | B28 | 26.1 | cheap | error | a card in `gw.combatCardsInFront` is a real GW combat card, sits in front of a player power, has a boolean `faceup`, and no card id appears twice |
 | B29 | 27.4 / 27.6 | cheap | error | 27.4's neutral-impulse order holds distinct player powers with a cursor inside `0..order.length`; 27.6's queue has mode `stability`/`vp`, a player power and a whole GW turn |
 | B30 | 21.0 / 21.1 | cheap | error | a rebellion's `step` is 0 or 1, it names a nationality, and every id in `rebels` is a distinct live `rebelArmy` (one-way half only) |
-| B31 | 21.0 | cheap | warn | a rebel army listed by a space still stands in that space; a path that moves one without rewriting the record would trip this |
+| B31 | 21.0 | cheap | error | a rebel army listed by a space still stands in that space. Placement writes the record in the same space, `removeUnit` clears it (combat retreats rebels through `removeUnit`), and 32.5's displacement skips `REBEL:` owners |
 
 ### Known limits of the B group
 
@@ -147,9 +148,11 @@ below rather than an error.
   save can hold a belligerent in neither alliance.
 - **B29** does not require the order to be a subset of `neutrals`:
   `joinNeutralAlliance` filters an entering neutral out while the list stays as it was.
-- **B30/B31** are split because only one direction is provable: setup places a rebel
-  army with no rebellion record, an exhausted pool can leave a record with no army,
-  and the record's `minor` does not always name the unit's owner.
+- **B30** keeps the existence half a one-way subset: setup places a rebel army with
+  no rebellion record, an exhausted pool can leave a record with no army, and the
+  record's `minor` does not always name the unit's owner. **B31** can be an error
+  because no path moves a rebel: creation writes the record where the unit stands,
+  elimination clears it, and displacement skips rebels.
 
 ## C group — transition (implemented subset)
 
@@ -247,7 +250,15 @@ refusals and 0 removed-card returns, so the in-game count is 0 by construction:
 those paths exist for human input, not for the bots. `C11` stays `warn`: its
 decision-stack comparison used to be unreachable (`sameState` skips any id change);
 it now runs on `sameExceptDecisions`, but no engine action produces silent decision
-churn, so it has fixture evidence only. It
+churn, so it has fixture evidence only. B31 earned `error` on a three-seed × three-mode
+probe: 14 003 rebel-unit sightings and 2 928 rebellion states, with 22 rebel
+eliminations, 0 rebel space changes and 0 stale records, and an audit of every movement
+path (retreats and 32.5's displacement remove or skip rebels). A12 earned it on 5 189
+states with the cap live (three members, no forced shift in these seeds) plus
+`declarationShift` fixtures that drive the forced exception; its old one-per-side
+allowance would have hidden a fifth, so it now counts the defenders each record still
+explains, and `declareWar` records the co-defender's shift beside the primary's so the
+8.4 exception stays countable for both attacked powers. It
 also surfaced two pre-existing breaks: A05 (25.6's bonus reserve army was a standing
 `army` counter, now a `reserveArmy`) and E02 (30.0/30.1 let a seat killed mid-impulse
 keep `G.activePower`, git `af7faa5c`; the check now exempts exactly that state).
