@@ -5328,6 +5328,10 @@ export const resolveCardDecision = (
           G.powers[power].hand = G.powers[power].hand.filter((id) => id !== card);
           G.powers[power].cpChain = G.powers[power].cpChain.filter((id) => id !== card);
         }
+        // A027 is the printed exception to 9.x: a card taken out of `removed` (or
+        // the discard) comes back as the recipient's industrialization card, so the
+        // action names it — C02 reads the entry's `args.card`.
+        log(G, target, "industrializeCard", {card});
       }
     } else {
       const then = (context.then as Effect[] | undefined) ?? [];

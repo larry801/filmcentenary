@@ -159,8 +159,8 @@ Every check compares the state an action produced against the state it ran on
 
 | id | rule | severity | asserts |
 | --- | --- | --- | --- |
-| C01 | move dispatch | warn | a refused action — an `INVALID_MOVE`, or a dispatch that returned its input unchanged — leaves the state byte-identical. Read only when the harness says the action was refused |
-| C02 | 9.x | warn | a card in `removed` does not reappear in a live zone unless the action logs a line naming it (A027 Foreign Investment, 33.4 Dual Monarchy) |
+| C01 | move dispatch | error | a refused action — an `INVALID_MOVE`, or a dispatch that returned its input unchanged — leaves the state byte-identical. Read only when the harness says the action was refused |
+| C02 | 9.x | error | a card in `removed` does not reappear in a live zone unless the action logs a line naming it (A027 Foreign Investment, 33.4 Dual Monarchy) |
 | C03 | 12.0 / 14.3 | error | the CP wallet grows only in the same action as a logged grant, a card play, or a change in the open decision; a cross-phase comparison is skipped |
 | C04 | 18.4 / 18.6 | error | a committed main-force army/ship that leaves the board during a battle appears in the battle's `casualties` (live) or `G.battleReport` (ended). An attached EC/EF destroyed with its army (18.6.2) is out of scope |
 | C05 | 7.x | error | stability, manpower, secondary manpower and industry move only in an action that adds a log entry or opens/closes/answers a decision. Key counts are excluded (`A07` checks them) |
@@ -230,17 +230,24 @@ crisis decision's chain.
   fires `simOutbreak` before it observes, so the 25.5 write is invisible there;
   campaign games cover it only when they reach the outbreak.
 
-**Promotion.** `C03`–`C10` and `C12` are `error`; `C01`, `C02` and `C11` stay `warn`,
-promoted per check on its own measured population: the coverage probe (two seeds, six
-modes, 12 772 steps, plus a three-seed C01/C02 sweep of 18 074 steps) saw 1146
-same-phase CP increases with no C03 hit, 41 committed counters removed in battle with
-C04 recording every one, and 376 display-track changes with no silent C05 write — while
-`C01`/`C02` saw zero population. C12 earned it with 34 in-loop plus 41 setup-replay
-`vp` changes, all explained, and direct fixtures for 33.5 Second Rome, A110's
-provisional −1/refund and GW-10's exhaustion mode. C09 earned it on 5438 closed
-decisions in 21 201 actions (six seeds × four modes), none closing two. A wider sweep
-of the same shape also found C01 and C11 empty — 0 refusals, 0 unchanged states — and
-C02 empty (no card left `removed` for a live zone), so they stay `warn`. It
+**Promotion.** Every C check is `error` except `C11`. Promotion is per check on its
+own measured population: the coverage probe (two seeds, six modes, 12 772 steps, plus
+a three-seed C01/C02 sweep of 18 074 steps) saw 1146 same-phase CP increases with no
+C03 hit, 41 committed counters removed in battle with C04 recording every one, and 376
+display-track changes with no silent C05 write. C12 earned it with 34 in-loop plus 41
+setup-replay `vp` changes, all explained, and direct fixtures for 33.5 Second Rome,
+A110's provisional −1/refund and GW-10's exhaustion mode. C09 earned it on 5438
+closed decisions in 21 201 actions (six seeds × four modes), none closing two. C01
+earned it on three real refusal paths (`resolvePending`, `playCard`, `recruit`)
+dispatched through the reducer, each leaving `G` byte-identical. C02 earned it when
+the A027 fixture exposed the one engine path that pulls a card out of `removed` with
+no naming line — `foreignInvestment` now logs `industrializeCard`, and the fixture
+drives the exception. A sweep over all six modes (29 443 actions) still saw 0
+refusals and 0 removed-card returns, so the in-game count is 0 by construction:
+those paths exist for human input, not for the bots. `C11` stays `warn`: its
+decision-stack comparison used to be unreachable (`sameState` skips any id change);
+it now runs on `sameExceptDecisions`, but no engine action produces silent decision
+churn, so it has fixture evidence only. It
 also surfaced two pre-existing breaks: A05 (25.6's bonus reserve army was a standing
 `army` counter, now a `reserveArmy`) and E02 (30.0/30.1 let a seat killed mid-impulse
 keep `G.activePower`, git `af7faa5c`; the check now exempts exactly that state).
