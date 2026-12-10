@@ -31,12 +31,14 @@ import {
   loadNoGw,
   loadScenario,
   loadSoloPower,
+  loadTabletop,
   readLocalSetup,
   saveSoloSetup,
   scenarioAllowsNoGw,
   scenarioSummary,
   soloBotSeats,
   soloMatchPath,
+  soloSetupData,
   wantsSeatSetup,
 } from "./localSetup";
 
@@ -77,6 +79,7 @@ describe("solo seat setup", () => {
     expect(loadSoloPower()).toBe<Power>("FR");
     expect(loadScenario()).toBe("s1870");
     expect(loadNoGw()).toBe(true);
+    expect(loadTabletop()).toBe(false);
     expect(loadBotDifficulty()).toBe("normal");
   });
 
@@ -117,6 +120,16 @@ describe("the hand-over to the solo match page", () => {
 });
 
 describe("reading the whole local setup", () => {
+  test("the tabletop flag travels in the solo setup bag", () => {
+    saveSoloSetup("OT", "campaign", false, "hard", true);
+    expect(loadTabletop()).toBe(true);
+    expect(soloSetupData("OT", "campaign", false, "hard", true)).toMatchObject({
+      tabletop: true,
+      botDifficulty: "hard",
+    });
+    expect(soloSetupData("OT", "campaign", false, "hard", false).tabletop).toBeUndefined();
+  });
+
   test("a saved solo setup still reads coherently for a hotseat visit", () => {
     saveSoloSetup("RU", "s1880", false);
     const setup = readLocalSetup("?fresh=42");
@@ -196,6 +209,7 @@ describe("the solo page", () => {
     expect(html).toContain('data-testid="ie-solo-start"');
     expect(html).toContain('data-testid="ie-solo-summary"');
     expect(html).toContain('data-testid="ie-solo-scenario"');
+    expect(html).toContain('data-testid="ie-solo-tabletop"');
     // Solo has its own match page; the setup page must not offer the hotseat entrance.
     expect(html).not.toContain('data-testid="ie-solo-hotseat"');
     expect(html).not.toContain("/localIE?solo=1");

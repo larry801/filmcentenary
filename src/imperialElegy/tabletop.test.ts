@@ -32,6 +32,7 @@ import {
   tabletopUnitSteps,
 } from "./moves";
 import {ImperialElegyState} from "./types";
+import {soloSetupData} from "./components/localSetup";
 
 const ctx = (playerID: string | null = "0"): Ctx => ({
   playerID,
@@ -76,6 +77,13 @@ describe("tabletop mode configuration", () => {
     expect(G.tabletopHost).toBe("GE");
     expect(tabletopOf(G)).toBe(true);
     expect(tabletopHostOf(G)).toBe("GE");
+  });
+
+  test("a solo setup bag pins the chosen power as host, so the player may correct", () => {
+    const G = setupImperialElegy(ctx(), soloSetupData("OT", "campaign", false, "normal", true));
+    expect(G.tabletop).toBe(true);
+    expect(tabletopHostOf(G)).toBe("OT");
+    expect(tabletopPower(G, ctx("5"), "OT", "stability", 4)).toBeUndefined();
   });
 
   test("an ordinary match never gets the mode or the host", () => {

@@ -115,16 +115,19 @@ powers nobody can move. The lobby chooses the number of **humans** (2–6); the 
   driver's escape. `server.ts` wires the driver to the storage wrapper and the per-match pub-sub
   channel.
 
-### Tabletop corrections (online only)
+### Tabletop corrections (online and solo)
 
-A group playing on a physical board can create an online match with the lobby's
-**桌游修正 / Tabletop corrections** switch. The engine keeps resolving every rule automatically;
-the switch only adds an escape hatch for the **host seat** (the first human seat, which is where the
-lobby sends the creator) so the table can record what it actually did:
+An online match can be created with the lobby's **桌游修正 / Tabletop corrections** switch, and the
+solo setup page offers the same switch (the engine still runs the five bot seats). The engine keeps
+resolving every rule automatically; the switch only adds an escape hatch for the **host seat** (the
+first human seat in an online match, the player's own power in solo) so the table can record what it
+actually did:
 
-- `setupData.tabletop: true` is stored as `G.tabletop` and pins `G.tabletopHost`. Local hotseat and
-  solo never pass it, so the mode does not exist there.
-- The board menu grows a host-only **桌游修正** dialog (`components/TabletopPanel.tsx`): powers
+- `setupData.tabletop: true` is stored as `G.tabletop` and pins `G.tabletopHost`. Local hotseat does
+  not pass it, so the mode does not exist there; solo stores the flag in `localStorage` and hands it
+  to its own match page.
+- The board menu grows a host-only **桌游修正** dialog (`components/TabletopPanel.tsx`; in solo the
+  one human seat is the host): powers
   (stability/industry/VP/alliance/MPIT), spaces (control/occupation/influence/diplomacy/ally/trench,
   forts, pacification, key type and home overrides), units (place/remove/move/steps/owner, including
   reserve boxes and attached elites), cards (the host's own hand ↔ deck/discard/removed) and a
