@@ -167,7 +167,7 @@ Every check compares the state an action produced against the state it ran on
 | C06 | 3.7 / 13.3 / 20.10 | error | world tension moves only with a log entry, a decision change or an end-phase step, and by at most two steps. The outbreak's assignment to 5 is skipped |
 | C07 | 4.7 / 12.11 / 12.12 / 13.x / 15.3 / 30.x | error | a space's control changes only with a log entry, a decision change or an end-phase step. Not asserted: that the new controller holds the space |
 | C08 | 8.0 / 8.2 / 8.6 | error | an alliance chit moves at most two boxes in one action (8.6's double shift is the printed maximum). The check does not judge whether the boxes were walked legally |
-| C09 | pending | warn | an action closes at most one decision. Opening several is normal; losing two means one was resolved or dropped without its owner's answer |
+| C09 | pending | error | an action closes at most one decision. Opening several is normal; losing two means one was resolved or dropped without its owner's answer |
 | C10 | 5.x / 12.3 / 12.15 / 15.2 / 27.x | error | a unit present in both states changes space only with a log entry, a decision change or an end-phase step. Distance and network are not judged |
 | C11 | pending | warn | a state that did not change keeps every decision id |
 | C12 | 2.2 / 25.5 / 33.5 | error | `powers[*].vp` moves only with a log entry, a decision change or an end-phase step, and `G.scores` only appears in an explained action |
@@ -230,14 +230,17 @@ crisis decision's chain.
   fires `simOutbreak` before it observes, so the 25.5 write is invisible there;
   campaign games cover it only when they reach the outbreak.
 
-**Promotion.** `C03`–`C08`, `C10` and `C12` are `error`; `C01` and `C02` stay `warn`,
+**Promotion.** `C03`–`C10` and `C12` are `error`; `C01`, `C02` and `C11` stay `warn`,
 promoted per check on its own measured population: the coverage probe (two seeds, six
 modes, 12 772 steps, plus a three-seed C01/C02 sweep of 18 074 steps) saw 1146
 same-phase CP increases with no C03 hit, 41 committed counters removed in battle with
 C04 recording every one, and 376 display-track changes with no silent C05 write — while
 `C01`/`C02` saw zero population. C12 earned it with 34 in-loop plus 41 setup-replay
 `vp` changes, all explained, and direct fixtures for 33.5 Second Rome, A110's
-provisional −1/refund and GW-10's exhaustion mode. It
+provisional −1/refund and GW-10's exhaustion mode. C09 earned it on 5438 closed
+decisions in 21 201 actions (six seeds × four modes), none closing two. A wider sweep
+of the same shape also found C01 and C11 empty — 0 refusals, 0 unchanged states — and
+C02 empty (no card left `removed` for a live zone), so they stay `warn`. It
 also surfaced two pre-existing breaks: A05 (25.6's bonus reserve army was a standing
 `army` counter, now a `reserveArmy`) and E02 (30.0/30.1 let a seat killed mid-impulse
 keep `G.activePower`, git `af7faa5c`; the check now exempts exactly that state).
