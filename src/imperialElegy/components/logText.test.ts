@@ -302,6 +302,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   cpChained: {key: "cpChained", power: "GE", args: {card: CARD_ID}},
   cpChainUsed: {key: "cpChainUsed", power: "GE", args: {card: CARD_ID, cp: 4}},
   eliteCorpsGained: {key: "eliteCorpsGained", power: "GE", args: {space: "berlin", count: 2}},
+  eliteColonialEfRebuilt: {key: "eliteColonialEfRebuilt", power: "GE", args: {space: "berlin"}},
   cardTaken: {key: "cardTaken", power: "FR", args: {card: CARD_ID, from: "discard"}},
   warBudgetCard: {key: "warBudgetCard", power: "FR", args: {card: CARD_ID, cp: 2, budget: 4}},
   minorJoinedWar: {key: "minorJoinedWar", power: "GE", args: {minor: "Saxony", side: "attacker"}},

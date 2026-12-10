@@ -2081,6 +2081,16 @@ const FORMATTERS: Record<string, Formatter> = {
     );
   },
 
+  eliteColonialEfRebuilt: (entry, locale) => {
+    const where = spaceName(str(entry.args?.space), locale);
+    return withActor(
+      entry,
+      locale,
+      `rebuilt the elite colonial EF in ${where} for 1 CP.`,
+      `花费 1 CP 在${where}重建精锐殖民远征军。`,
+    );
+  },
+
   cpChainUsed: (entry, locale) => {
     const card = cardLabel(entry.args?.card, locale);
     return withActor(

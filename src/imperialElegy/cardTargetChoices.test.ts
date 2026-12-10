@@ -194,7 +194,7 @@ describe("A74 Berlin Conference", () => {
   test("places influence in printed order, repeating the seat order until Africa is full", () => {
     const G = fresh();
     G.spaces.belgium.ally = "OT";
-    fillAfricaExcept(G, 4);
+    fillAfricaExcept(G, 5);
     playEvent(G, "IE-A074", "GE");
 
     const placed: {power: Power; space: string}[] = [];
@@ -211,8 +211,9 @@ describe("A74 Berlin Conference", () => {
       placed.push({power: pending.power, space});
       expect(G.spaces[space].influence).toBe(pending.power);
     }
-    // Round one is GE, UK, FR; the errata repeats the order, so GE opens round two.
-    expect(seen).toEqual(["GE", "UK", "FR", "GE"]);
+    // The active player's opening placement is extra; the normal cycle is still
+    // UK, FR, GE.  Round two opens with UK, not the active player again.
+    expect(seen).toEqual(["GE", "UK", "FR", "GE", "UK"]);
     // The Belgian ally places the Belgian control marker once (optional).
     expect(G.pending?.kind).toBe("eventTargetSpace");
     expect(G.pending?.power).toBe("OT");
@@ -224,7 +225,7 @@ describe("A74 Berlin Conference", () => {
     expect(G.pending).toBeNull();
 
     expect(G.persistent.berlinConference).toBe(true);
-    expect(placed).toHaveLength(4);
+    expect(placed).toHaveLength(5);
   });
 
   test("lifts the one-influence limit in Africa and blocks removing it", () => {
@@ -262,7 +263,7 @@ describe("A74 Berlin Conference", () => {
     G.persistent.italyUnified = true;
     G.spaces.tuscany.control = "Italy";
     G.spaces.tuscany.ally = "FR";
-    fillAfricaExcept(G, 4);
+    fillAfricaExcept(G, 5);
     playEvent(G, "IE-A074", "GE");
 
     const seen: Power[] = [];
@@ -272,8 +273,8 @@ describe("A74 Berlin Conference", () => {
       seen.push(pending.power);
       resolvePending(G, ctxFor(pending.power), optionIds(G)[0]);
     }
-    // GE, UK, FR, then Italy via its ally FR: four placements fill four spaces.
-    expect(seen).toEqual(["GE", "UK", "FR", "FR"]);
+    // Opening GE, then the UK/FR/GE cycle, then Italy via its ally FR.
+    expect(seen).toEqual(["GE", "UK", "FR", "GE", "FR"]);
     expect(G.pending).toBeNull();
   });
 });

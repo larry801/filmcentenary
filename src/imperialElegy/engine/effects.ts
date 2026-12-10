@@ -216,6 +216,12 @@ export const removeUnit = (G: ImperialElegyState, unitId: string): void => {
     }
   }
   delete G.units[unitId];
+  // A078: "If destroyed it can be rebuilt for 1 CP."  Record one rebuild debt
+  // for each destroyed elite colonial EF; `rebuildEliteColonialEf` spends it.
+  if (unit.kind === "eliteColonialEf" && isPower(unit.owner) && unit.flags?.a078 === true) {
+    G.powers[unit.owner].flags.eliteColonialEfRebuild =
+      Number(G.powers[unit.owner].flags.eliteColonialEfRebuild ?? 0) + 1;
+  }
   // 4.2: a reserve army is listed twice (in `G.units` and the reserve box), and
   // a counter destroyed in the box must leave it or invariants read a dead id.
   const box = (G.powers as Record<string, {reserves?: string[]} | undefined>)[String(unit.owner)];
@@ -233,6 +239,18 @@ export const removeUnit = (G: ImperialElegyState, unitId: string): void => {
         if (G.persistent[`boxerCardMarker_${power}`] !== 1) continue;
         delete G.persistent[`boxerCardMarker_${power}`];
         G.powers[power].persistentCardMarkers = (G.powers[power].persistentCardMarkers ?? 0) + 1;
+      }
+    }
+    // "When a Boxer army is eliminated, displace any units belonging to players
+    // that do not control the space."  Do this only outside an unresolved
+    // battle: during combat the CRT/retreat step owns the space and the
+    // attacker's units must not be pulled out before the battle settles.
+    if (space && G.battle === null) {
+      const controller = G.spaces[space].control;
+      for (const otherId of [...G.spaces[space].units]) {
+        const other = G.units[otherId];
+        if (!other || !isPower(other.owner) || other.owner === controller) continue;
+        displaceUnitToFriendlyLoc(G, otherId);
       }
     }
   }
@@ -1740,10 +1758,22 @@ const openRebellionsInChinaPlacement = (
  * A074 The Berlin Conference (March 2026 errata): active player, then UK/FR/GE and
  * unified Italy place influence in Africa until all uncontrolled spaces carry one.
  */
-const berlinConferenceOrder = (G: ImperialElegyState, actor: Power): {seat: Power; label: string}[] => {
-  const order: {seat: Power; label: string}[] = [{seat: actor, label: POWER_DEFS[actor].name}];
+const berlinConferenceOrder = (
+  G: ImperialElegyState,
+  actor: Power,
+  firstRound = false,
+): {seat: Power; label: string}[] => {
+  // Printed: "First, the active player places one influence marker… Then
+  // proceeding in the following order, the UK, FR, GE and a unified Italy take
+  // turns…"  Only the opening placement is outside the UK/FR/GE/IT rotation;
+  // later rounds must not put the active player back at the front.
+  const order: {seat: Power; label: string}[] = firstRound
+    ? [{seat: actor, label: POWER_DEFS[actor].name}]
+    : [];
+  // The active player's opening placement is extra: the normal UK/FR/GE cycle
+  // still includes them when they are one of those three, then repeats.
   for (const p of ["UK", "FR", "GE"] as Power[]) {
-    if (p !== actor) order.push({seat: p, label: POWER_DEFS[p].name});
+    order.push({seat: p, label: POWER_DEFS[p].name});
   }
   if (G.persistent.italyUnified === true) {
     // "A player allied with Italy places Italy's markers; if Italy has no ally
@@ -2015,7 +2045,9 @@ const resolveEmpireOfTheSun = (
   const defender = G.spaces[target].control;
   if (!isPower(defender)) {
     placeControlMarker(G, target, "Japan");
-    G.spaces[target].ally = owner;
+    // "At the end of the war the active player becomes the ally of Japan" — the
+    // target space is not itself an alliance marker.  Keep only the pending
+    // claim; `demobilizeWar` puts the marker on Japan.
     crownJapanAlliance();
     return;
   }
@@ -2036,7 +2068,6 @@ const resolveEmpireOfTheSun = (
   const roll = die(ctx, 6) - defendingNavy.length - (discard ? 1 : 0);
   const won = roll >= 3;
   if (won) placeControlMarker(G, target, "Japan");
-  if (won) G.spaces[target].ally = owner;
   changeStability(G, defender, -1, ctx);
   // "The defending player decreases stability by 1 and eliminates all their
   // naval units in or adjacent to the Pacific Ocean" (win or lose).
@@ -2358,7 +2389,8 @@ const resolveCardChain = (
       return;
     }
     case "revolution1905": {
-      // Russia answered the shared stability-or-card choice.
+      // Russia answered the shared stability-or-card choice; the printed
+      // additional draw comes after that answer.
       if (optionId === "discard") {
         const hand = G.powers.RU.hand;
         if (hand.length > 0) discardRandomHandCardTriggering(G, "RU", "revolution1905", ctx);
@@ -2366,6 +2398,7 @@ const resolveCardChain = (
       } else {
         changeStability(G, "RU", -1, ctx);
       }
+      drawCards(G, ctx, owner, 1);
       finishCardChain(G, ctx, pending);
       return;
     }
@@ -3071,10 +3104,15 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     }
     case "boxerRebellion": {
       for (const id of ["shandong-peninsula", "shanghai", "guangzhou"]) {
-        if (G.spaces[id].control !== null) {
-          G.spaces[id].rebellion = {minor: "Boxer", step: 0, rebels: []};
-          const rebel = placeNonPlayerCounter(G, "REBEL:Boxer", "rebelArmy", id, 2);
-          if (rebel) G.spaces[id].rebellion.rebels.push(rebel.id);
+        // Printed: "…if they contain a player control marker."  A Qing China
+        // marker is a minor's, not a player's, so the Boxers do not appear in
+        // the three spaces until one of the powers has taken control.
+        if (isPower(G.spaces[id].control)) {
+          // "Place a reduced Boxer army": a rebel counter with one step.
+          const rebel = placeNonPlayerCounter(G, "REBEL:Boxer", "rebelArmy", id, 1);
+          if (rebel) {
+            G.spaces[id].rebellion = {minor: "Boxer", step: 0, rebels: [rebel.id]};
+          }
         }
       }
       // "All players with control markers in Qing China gain a -1 card marker
@@ -3095,7 +3133,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // "The limit of one influence marker in Africa is lifted for the rest of
       // the game"; `placeInfluence`/`removeInfluence` read this (12.5.2 / 12.6).
       G.persistent.berlinConference = true;
-      return openBerlinConferenceStep(G, ctx, resume, berlinConferenceOrder(G, actor), actor);
+      return openBerlinConferenceStep(G, ctx, resume, berlinConferenceOrder(G, actor, true), actor);
     }
     case "quagmire": {
       // "Give a -1 card marker to any player that is pacifying a space.
@@ -3762,8 +3800,16 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // "Place an Ottoman elite corps with an Ottoman army. Permanent: (1) Turkish
       // manpower +1, (2) 2 ECs instead of one." A54 records the turn gate for
       // `playability.ts#youngTurksBlocksFailedReforms`.
-      const army = Object.values(G.units).find((u) => u.owner === "OT" && u.kind === "army");
-      placeUnit(G, "OT", "eliteCorps", army?.space ?? "istanbul", 1);
+      const army = Object.values(G.units).find(
+        (u) => u.owner === "OT" && u.kind === "army" && u.space !== null && u.space !== undefined,
+      );
+      if (army?.space) {
+        // 5.1.3: an EC must stack with an army; never create a lone EC in
+        // Istanbul when every Ottoman army is gone.
+        if (hasCounterFor(G, "OT", "eliteCorps")) placeUnit(G, "OT", "eliteCorps", army.space, 1);
+      } else {
+        log(G, "OT", "noLegalTarget", {card: G.resolvingCard});
+      }
       G.powers.OT.manpower += 1;
       G.persistent.otTwoElite = true;
       G.persistent.otManpowerBonus = 1;
@@ -3793,12 +3839,14 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     }
     case "revolution1905": {
       // "The Russian player must either decrease their stability by 1 or discard a
-      // random card (if they cannot discard). Draw an additional card."
-      drawCards(G, ctx, actor, 1);
+      // random card (if they cannot discard). Draw an additional card."  The
+      // choice is made before the draw: a hand that was empty must take the
+      // stability loss and cannot hide behind the card drawn by the event.
       const hasCards = G.powers.RU.hand.length > 0;
       if (!hasCards) {
         changeStability(G, "RU", -1, ctx);
         log(G, "RU", "stabilityOrCard", {choice: "stability", forced: true});
+        drawCards(G, ctx, actor, 1);
         return true;
       }
       // The choice belongs to Russia, so the decision is owned by that seat.
@@ -5292,7 +5340,10 @@ export const resolveCardDecision = (
     } else if (special === "crackColonialTroops") {
       // The elite colonial EF arrives alone, so it carries 5.1.3's placement
       // exemption (SETUP_PLACEMENT_FLAG) until the game has moved on.
-      placeUnit(G, actor, "eliteColonialEf", space, 1, {elite: true, flags: {[SETUP_PLACEMENT_FLAG]: G.turn}});
+      placeUnit(G, actor, "eliteColonialEf", space, 1, {
+        elite: true,
+        flags: {[SETUP_PLACEMENT_FLAG]: G.turn, a078: true},
+      });
     } else {
       const then = (context.then as Effect[] | undefined) ?? [];
       if (then.length > 0) resolveEffects(G, ctx, actor, then, data);

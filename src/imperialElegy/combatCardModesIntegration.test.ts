@@ -138,7 +138,7 @@ const modeOf = (cardId: CardId, modeId: string): CombatCardMode => {
 // --- Mode selection in the card window ---
 
 describe("combat-card mode options", () => {
-  test("A066 offers its no-mines and +1 naval modes", () => {
+  test("A066 offers its no-mines and +1 naval modes for either side", () => {
     const {G, battle} = openMinedPortBattle(["IE-A066"]);
 
     expect(G.pending?.kind).toBe("combatCard");
@@ -146,10 +146,12 @@ describe("combat-card mode options", () => {
     expect(cardOptionIds(G)).toEqual([
       "card:IE-A066:noMines",
       "card:IE-A066:navalDrm",
+      "card:IE-A066:drmOpponent",
     ]);
     expect(availableCombatCardModes(G, "UK", battle).map((entry) => entry.mode.id)).toEqual([
       "noMines",
       "navalDrm",
+      "drmOpponent",
     ]);
     expect(optionLabel(G, "card:IE-A066:noMines")).toBe(
       expectedLabel(modeOf("IE-A066", "noMines")),
@@ -157,21 +159,16 @@ describe("combat-card mode options", () => {
     expect(optionLabel(G, "card:IE-A066:navalDrm")).toBe(
       expectedLabel(modeOf("IE-A066", "navalDrm")),
     );
+    expect(optionLabel(G, "card:IE-A066:drmOpponent")).toBe(
+      expectedLabel(modeOf("IE-A066", "drmOpponent")),
+    );
   });
 
-  test("A061 still offers its +2 and no-mines modes", () => {
+  test("A061 offers its two printed clauses as one combined mode", () => {
     const {G} = openMinedPortBattle(["IE-A061"]);
 
-    expect(cardOptionIds(G)).toEqual([
-      "card:IE-A061:navalDrm",
-      "card:IE-A061:noMines",
-    ]);
-    expect(optionLabel(G, "card:IE-A061:navalDrm")).toBe(
-      expectedLabel(modeOf("IE-A061", "navalDrm")),
-    );
-    expect(optionLabel(G, "card:IE-A061:noMines")).toBe(
-      expectedLabel(modeOf("IE-A061", "noMines")),
-    );
+    expect(cardOptionIds(G)).toEqual(["card:IE-A061"]);
+    expect(optionLabel(G, "card:IE-A061")).toBe("Play Ironclads");
   });
 
   test("single-mode cards keep the plain card option id and title", () => {
@@ -225,25 +222,39 @@ describe("combat-card mode resolution", () => {
     expect(G.pending?.power).toBe("GE");
   });
 
-  test("A061 +2 mode resolves only its own printed clause", () => {
-    const {G, ctx, battle} = openMinedPortBattle(["IE-A061"], ["IE-A066"]);
+  test("A066 can give the opposing side the +1 naval modifier", () => {
+    const {G, ctx, battle} = openMinedPortBattle(["IE-A066"], ["IE-A066"]);
     const beforeAttacker = battle.attackerDrm;
+    const beforeDefender = battle.defenderDrm;
 
-    expect(playCombatCard(G, ctx, "IE-A061:navalDrm")).toBeUndefined();
+    expect(playCombatCard(G, ctx, "IE-A066:drmOpponent")).toBeUndefined();
     const applied = G.battle;
-    expect(applied).not.toBeNull();
-    expect(applied?.attackerDrm).toBe(beforeAttacker + 2);
-    expect(applied?.notes).not.toContain("noMines");
-    expect(applied?.mines).toBe(0);
+    expect(applied?.attackerDrm).toBe(beforeAttacker);
+    expect(applied?.defenderDrm).toBe(beforeDefender + 1);
   });
 
-  test("a bare card id still applies the legacy combined effect", () => {
+  test("A060, A061 and A066 queue their printed end-of-battle draw", () => {
+    const cases: {hand: CardId[]; selection: string}[] = [
+      {hand: ["IE-A060"], selection: "IE-A060"},
+      {hand: ["IE-A061"], selection: "IE-A061"},
+      {hand: ["IE-A066"], selection: "IE-A066:noMines"},
+    ];
+    for (const entry of cases) {
+      const {G, ctx} = entry.hand[0] === "IE-A060"
+        ? openLandCardWindow(entry.hand, ["IE-A066"])
+        : openMinedPortBattle(entry.hand, ["IE-A066"]);
+      expect(playCombatCard(G, ctx, entry.selection)).toBeUndefined();
+      expect(G.battle?.extraDraws).toContain(entry.hand[0] === "IE-A060" ? "GE" : "UK");
+    }
+  });
+
+  test("A061 applies its +2 and no-mines clauses together", () => {
     const {G, ctx, battle} = openMinedPortBattle(["IE-A061"], ["IE-A066"]);
     const beforeAttacker = battle.attackerDrm;
 
-    // Existing callers and response-window code pass the plain card id.
     expect(playCombatCard(G, ctx, "IE-A061")).toBeUndefined();
     const applied = G.battle;
+    expect(applied).not.toBeNull();
     expect(applied?.attackerDrm).toBe(beforeAttacker + 2);
     expect(applied?.notes).toContain("noMines");
     expect(applied?.mines).toBe(0);

@@ -1508,10 +1508,19 @@ export const playCombatCard = (G: ImperialElegyState, ctx: Ctx, selection: strin
       : battle.attacker;
     next.faceDownCards = [...(next.faceDownCards ?? []), {cardId, holder: opponent}];
   }
-  // The A058/A059/A062 and A043 "draw an additional card at the end of the battle"
-  // clause is queued once, when the card resolves; A043's discard-pile play does
-  // NOT draw (handled in `resolveCombatDiscard`).
-  if (cardId === "IE-A043" || cardId === "IE-A058" || cardId === "IE-A059" || cardId === "IE-A062") {
+  // The printed "draw an additional card at the end of the battle" clause is
+  // queued once, when the card resolves; A043's discard-pile play does NOT draw
+  // (handled in `resolveCombatDiscard`).  A060, A061 and A066 print the same
+  // clause as A043/A058/A059/A062, so they share this queue.
+  if (
+    cardId === "IE-A043"
+    || cardId === "IE-A058"
+    || cardId === "IE-A059"
+    || cardId === "IE-A060"
+    || cardId === "IE-A061"
+    || cardId === "IE-A062"
+    || cardId === "IE-A066"
+  ) {
     next.extraDraws = [...(next.extraDraws ?? []), power];
   }
   G.battle = next;
@@ -3511,7 +3520,7 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   log(G, battle.attacker, "battleEnded", {to: battle.to, winner, decisive: battle.decisive});
   // 28.1.5: a trench battle ends when one side no longer holds the space.
   if (battle.kind === "land") pruneTrenchBattle(G, battle.to);
-  // A043/A058/A059/A062's "draw an additional card at the end of this battle".
+  // A043/A058/A059/A060/A061/A062/A066's "draw an additional card at the end of this battle".
   for (const power of battle.extraDraws ?? []) {
     if (G.powers[power]) drawCards(G, ctx, power, 1);
   }

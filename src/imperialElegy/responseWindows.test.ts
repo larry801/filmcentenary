@@ -201,10 +201,9 @@ test("naval battle combat-card window plays a naval card exactly once", () => {
 
   expect(G.pending?.kind).toBe("combatCard");
   expect(G.pending?.power).toBe("UK");
-  expect(G.pending?.options.some((o) => o.id === "card:IE-A061:navalDrm")).toBe(true);
-  expect(G.pending?.options.some((o) => o.id === "card:IE-A061:noMines")).toBe(true);
+  expect(G.pending?.options.some((o) => o.id === "card:IE-A061")).toBe(true);
 
-  resolvePending(G, ctx, "card:IE-A061:navalDrm");
+  resolvePending(G, ctx, "card:IE-A061");
 
   expect(G.powers.UK.hand).not.toContain("IE-A061");
   expect(G.discard.filter((id) => id === "IE-A061")).toHaveLength(1);

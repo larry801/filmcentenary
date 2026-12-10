@@ -153,7 +153,7 @@ describe("19.3 naval battle sequence", () => {
     expect(G.pending?.kind).toBe("combatCard");
     // A061: the window resolves straight into the roll, so both dice are battle
     // dice.
-    expect(resolvePending(G, makeCtx([5, 2], seat("UK")), "card:IE-A061:noMines")).toBeUndefined();
+    expect(resolvePending(G, makeCtx([5, 2], seat("UK")), "card:IE-A061")).toBeUndefined();
     const roll = battleRollLog(G);
     expect(roll?.args?.mines).toBe(0);
     expect(roll?.args?.attackerRoll).toBe(5);
