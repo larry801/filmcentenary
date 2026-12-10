@@ -85,7 +85,7 @@ Every check holds after *every* action in every phase.
 | A12 | 8.4 | cheap | error | at most three player powers per alliance; Italy and the US are exempt by the rule. Each recorded `defenderShift.forced` or `coDefenderShift.forced` explains one member while that defender still sits in the alliance; an unexplained fourth is a break, and a fifth needs two records |
 | A13 | pending.ts | cheap | error | every decision has a player owner, a known kind, and non-empty options with unique ids |
 | A14 | 2.1 / 24.1 | cheap | error | phase in the enum, turn 1..8, GW turn 0..6, `activePower` a power, `turnIndex` a non-negative integer, `passed` duplicate-free |
-| A15 | 15 / 24 / 25 | cheap | error | a live battle names existing spaces, a player attacker and a known stage (15.4.2 lets `defender` hold a non-player control id); a live Great War's lists hold only powers, and no power is belligerent and neutral at once |
+| A15 | 15 / 19 / 24 / 25 | cheap | error | a live battle names existing spaces, a player attacker, a known kind and stage, and a non-empty main attack; a land battle never targets a naval box and a naval battle is fought in boxes or ports (15.4.2 lets `defender` hold a non-player control id); a live Great War's lists hold only powers, and no power is belligerent and neutral at once |
 | A16 | sync | full | error | no `NaN`, `Infinity`, function, `Map`/`Set` or class instance; no `undefined` array entry. One structural walk plus `JSON.parse(JSON.stringify(G))` at phase boundaries, which catches a `toJSON` or a cycle. A property explicitly set to `undefined` is *not* a break |
 
 ### Known limits of the A group
@@ -104,7 +104,13 @@ Every check holds after *every* action in every phase.
   errata 13.4.5 (`applyMinorAidAlliance` deliberately skips the cap) or from a path
   that skipped `canGainMinorAlly`. A12 no longer shares that limit: 8.2's primary and
   co-defender shifts each record the player they moved, so the exception is countable.
-- **A15** does not yet assert `war`/`battle`/`gw` mutual exclusion.
+- **A15** does not assert `war`/`battle`/`gw` mutual exclusion: a battle against a
+  lone non-player minor is legal in the action phase without `G.war`, and a GW battle
+  has `G.gw` but no `G.war` (and a WTT-5 crisis can open the GW while a war is live).
+  It also does not require battle unit ids to be live: losses remove counters from
+  `G.units` while the battle is still open, and three sampled eliminations were not in
+  `battle.casualties`. Only a land battle's target is checked against naval boxes —
+  an amphibious attacker may start in one.
 
 ## B — printed-rule state (implemented subset)
 

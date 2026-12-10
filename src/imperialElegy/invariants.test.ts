@@ -301,6 +301,102 @@ describe("A15 — battle and Great War coherence", () => {
     expect(codes(G)).toContain("A15");
   });
 
+  test("a battle with no main attack force is reported", () => {
+    const G = fresh();
+    G.battle = {
+      kind: "land",
+      attacker: "GE",
+      defender: "AU",
+      from: "berlin",
+      to: "silesia",
+      mainAttack: [],
+      mainDefense: [],
+      supportAttack: [],
+      supportDefense: [],
+      stage: "support",
+      supportSide: "attacker",
+      attackerDrm: 0,
+      defenderDrm: 0,
+    } as unknown as BattleState;
+    expect(codes(G)).toContain("A15");
+  });
+
+  test("a land battle targeting a naval box is reported", () => {
+    const G = fresh();
+    G.battle = {
+      kind: "land",
+      attacker: "GE",
+      defender: "AU",
+      from: "berlin",
+      to: "north-atlantic",
+      mainAttack: ["u1"],
+      mainDefense: [],
+      supportAttack: [],
+      supportDefense: [],
+      stage: "support",
+      supportSide: "attacker",
+      attackerDrm: 0,
+      defenderDrm: 0,
+    } as unknown as BattleState;
+    expect(codes(G)).toContain("A15");
+  });
+
+  test("a naval battle outside a box or port is reported", () => {
+    const G = fresh();
+    G.battle = {
+      kind: "naval",
+      attacker: "GE",
+      defender: "UK",
+      from: "north-atlantic",
+      to: "berlin",
+      mainAttack: ["u1"],
+      mainDefense: ["u2"],
+      supportAttack: [],
+      supportDefense: [],
+      stage: "roll",
+      supportSide: "attacker",
+      attackerDrm: 0,
+      defenderDrm: 0,
+    } as unknown as BattleState;
+    expect(codes(G)).toContain("A15");
+  });
+
+  test("a land assault from a box and a naval battle out of a port are accepted", () => {
+    const G = fresh();
+    G.battle = {
+      kind: "land",
+      attacker: "GE",
+      defender: "AU",
+      from: "north-atlantic",
+      to: "london",
+      mainAttack: ["u1"],
+      mainDefense: [],
+      supportAttack: [],
+      supportDefense: [],
+      stage: "support",
+      supportSide: "attacker",
+      attackerDrm: 0,
+      defenderDrm: 0,
+    } as unknown as BattleState;
+    expect(codes(G)).not.toContain("A15");
+    G.battle = {
+      kind: "naval",
+      attacker: "GE",
+      defender: "UK",
+      from: "london",
+      to: "north-atlantic",
+      mainAttack: ["u1"],
+      mainDefense: ["u2"],
+      supportAttack: [],
+      supportDefense: [],
+      stage: "roll",
+      supportSide: "attacker",
+      attackerDrm: 0,
+      defenderDrm: 0,
+    } as unknown as BattleState;
+    expect(codes(G)).not.toContain("A15");
+  });
+
   test("a Great War turn outside 0..5 and a non-power belligerent are reported", () => {
     const G = fresh();
     G.gw = {

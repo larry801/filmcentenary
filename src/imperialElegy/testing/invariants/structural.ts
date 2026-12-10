@@ -19,6 +19,7 @@ import {
   isArmyKind,
   isEliteKind,
   isNavalKind,
+  isPort,
   isPower,
   landStackingLimit,
   minorAlliesOf,
@@ -611,9 +612,20 @@ export const A14: Invariant = {
 
 // A15 — battle / Great War coherence (partial, see INVARIANTS.md)
 
+/**
+ * The battle envelope, measured over 248 live battles in three seeds × six modes
+ * (235 land, 13 naval): every battle has a non-empty attacking force; a land battle's
+ * target is never a naval box (the attacker itself may sit in one for an amphibious
+ * assault), and a naval battle is fought in a naval box or out of/against a port.
+ * Both battle constructors enforce these by returning null without an attacker and by
+ * taking `to` from a land-space or naval-contact path, so the census saw no exception.
+ * The defenders' unit ids are deliberately not checked for liveness: losses remove
+ * them from `G.units` while the battle is still open, and three sampled eliminations
+ * were not in `battle.casualties` either, so an id may legally be gone.
+ */
 export const A15: Invariant = {
   code: "A15",
-  rule: "15 / 24 / 25",
+  rule: "15 / 19 / 24 / 25",
   level: "cheap",
   severity: "error",
   title: "a battle names real spaces and powers; a Great War is in range",
@@ -634,6 +646,26 @@ export const A15: Invariant = {
       }
       if (!(BATTLE_STAGES as readonly string[]).includes(battle.stage)) {
         out.push(bad("battle.stage", battle.stage, "a battle stage", `battle stage ${String(battle.stage)} is unknown`));
+      }
+      if (battle.kind !== "land" && battle.kind !== "naval") {
+        out.push(bad("battle.kind", battle.kind, "land or naval", `battle kind ${String(battle.kind)} is unknown`));
+      }
+      // Both constructors refuse to start without an attacking force.
+      if (!Array.isArray(battle.mainAttack) || battle.mainAttack.length === 0) {
+        out.push(bad("battle.mainAttack", battle.mainAttack, "at least one attacking unit", "battle has no main attack force"));
+      }
+      if (battle.kind === "land") {
+        // An amphibious assault may start at sea, so only the target is constrained.
+        if (G.spaces[battle.to] && isNavalBox(battle.to)) {
+          out.push(bad("battle.to", battle.to, "a land space", `land battle targets naval box ${String(battle.to)}`));
+        }
+      } else if (battle.kind === "naval") {
+        for (const field of ["from", "to"] as const) {
+          const space = battle[field];
+          if (G.spaces[space] && !isNavalBox(space) && !isPort(space)) {
+            out.push(bad(`battle.${field}`, space, "a naval box or port", `naval battle ${field} ${String(space)} is neither`));
+          }
+        }
       }
     }
     if (G.gw && G.gw.active) {
