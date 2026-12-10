@@ -170,7 +170,7 @@ Every check compares the state an action produced against the state it ran on
 | C09 | pending | warn | an action closes at most one decision. Opening several is normal; losing two means one was resolved or dropped without its owner's answer |
 | C10 | 5.x / 12.3 / 12.15 / 15.2 / 27.x | error | a unit present in both states changes space only with a log entry, a decision change or an end-phase step. Distance and network are not judged |
 | C11 | pending | warn | a state that did not change keeps every decision id |
-| C12 | 2.2 / 25.5 / 33.5 | warn | `powers[*].vp` moves only with a log entry, a decision change or an end-phase step, and `G.scores` only appears in an explained action |
+| C12 | 2.2 / 25.5 / 33.5 | error | `powers[*].vp` moves only with a log entry, a decision change or an end-phase step, and `G.scores` only appears in an explained action |
 
 **Known limits of C.** C01 cannot see a refusal that returned normally and mutated
 `G` (boardgame.io rolls back only `INVALID_MOVE`, which is why the check exists).
@@ -222,18 +222,22 @@ crisis decision's chain.
   `nationalWillEc*`, `gwNeutralEntry`, `minorAlliance`, `cardRemoved` and `crisisRoll`,
   all explained, plus 41 `vp` changes in an eight-seed replay of the setup outbreak
   action (six seats scoring at once); 4 `G.scores` writes, all with `gameOver`. The
-  greatWar census fires `simOutbreak` before it observes, so the 25.5 write is
-  invisible there; campaign games cover it only when they reach the outbreak.
+  writers the sweep never reached — A110's provisional −1/refund, 33.5's Second Rome
+  +2 and GW-10's exhaustion vp mode — are driven directly in `invariants.test.ts`
+  (each logs `cardPlayed`, `extremeMilitarismRefund`, `secondRomeVp` or
+  `gwExhaustionActivated` in the same action, C12 silent); no card uses the generic
+  `vp` effect, so that path cannot write in a real game today. The greatWar census
+  fires `simOutbreak` before it observes, so the 25.5 write is invisible there;
+  campaign games cover it only when they reach the outbreak.
 
-**Promotion.** `C03`–`C08` and `C10` are `error`; `C01`, `C02` and `C12` stay `warn`,
+**Promotion.** `C03`–`C08`, `C10` and `C12` are `error`; `C01` and `C02` stay `warn`,
 promoted per check on its own measured population: the coverage probe (two seeds, six
 modes, 12 772 steps, plus a three-seed C01/C02 sweep of 18 074 steps) saw 1146
 same-phase CP increases with no C03 hit, 41 committed counters removed in battle with
 C04 recording every one, and 376 display-track changes with no silent C05 write — while
-`C01`/`C02` saw zero population, and C12 stays `warn` despite its measured 34 in-loop
-plus 41 setup-replay changes because 33.5 Second Rome, A110's provisional −1/refund
-and GW-10's exhaustion mode had zero population in that sweep (unit fixtures cover
-them). It
+`C01`/`C02` saw zero population. C12 earned it with 34 in-loop plus 41 setup-replay
+`vp` changes, all explained, and direct fixtures for 33.5 Second Rome, A110's
+provisional −1/refund and GW-10's exhaustion mode. It
 also surfaced two pre-existing breaks: A05 (25.6's bonus reserve army was a standing
 `army` counter, now a `reserveArmy`) and E02 (30.0/30.1 let a seat killed mid-impulse
 keep `G.activePower`, git `af7faa5c`; the check now exempts exactly that state).
