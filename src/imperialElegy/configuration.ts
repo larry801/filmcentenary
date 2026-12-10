@@ -36,6 +36,19 @@ export const IE_SCENARIO_SETUP_KEY = "scenario" as const;
 /** `setupData` key carrying Scenario 4's "No GW" modifier. */
 export const IE_NO_GW_SETUP_KEY = NO_GW_SETUP_KEY;
 
+/**
+ * `setupData` key carrying the tabletop correction mode.  Online matches only:
+ * the lobby writes it, and the engine then exposes the `tabletop*` correction
+ * moves to the host seat.  Local shells never pass it.
+ */
+export const IE_TABLETOP_SETUP_KEY = "tabletop" as const;
+
+/** The lobby switch's label. */
+export const IE_TABLETOP_LABEL = {
+  en: "Tabletop corrections (online)",
+  zh_CN: "桌游修正（线上）",
+} as const;
+
 // ---------------------------------------------------------------------------
 // Online multi-human / bot seats
 // ---------------------------------------------------------------------------
@@ -96,6 +109,37 @@ export const parseNoGw = (setupData: unknown): boolean => {
 /** The scenario a live state plays (older saves have no field => campaign). */
 export const scenarioOfState = (G: {scenario?: unknown} | null | undefined): ScenarioId =>
   scenarioFromSetupData(G?.scenario);
+
+/**
+ * Read the tabletop correction mode.  Only a real `true` turns it on, so a
+ * stale save, a typo or a local setup bag cannot silently expose the correction
+ * moves.
+ */
+export const parseTabletop = (setupData: unknown): boolean => {
+  if (setupData === null || typeof setupData !== "object" || Array.isArray(setupData)) return false;
+  return (setupData as Record<string, unknown>)[IE_TABLETOP_SETUP_KEY] === true;
+};
+
+/** True when this live state was created in tabletop correction mode. */
+export const tabletopOf = (G: {tabletop?: unknown} | null | undefined): boolean =>
+  G?.tabletop === true;
+
+/**
+ * The one seat allowed to use the correction moves: the host pinned at setup.
+ * An old/hand-written tabletop state without the field falls back to the first
+ * human seat, which is where the lobby sends the match's creator.  A host seat
+ * that is now a bot keeps the right on paper but the move gate refuses, so
+ * handing the seat over does not pass corrections to someone else.
+ */
+export const tabletopHostOf = (
+  G: {tabletop?: unknown; tabletopHost?: unknown; bots?: unknown} | null | undefined,
+): Power | null => {
+  if (!tabletopOf(G)) return null;
+  const pinned = G?.tabletopHost;
+  if (isPower(pinned)) return pinned;
+  const bots = botPowersOf(G);
+  return IE_SEATS.find((power) => !bots.includes(power)) ?? null;
+};
 
 const isPower = (value: unknown): value is Power =>
   typeof value === "string" && (POWERS as readonly string[]).includes(value);
@@ -245,6 +289,12 @@ export const validateIESetupData = (setupData: unknown, numPlayers: number): str
     const raw = (setupData as Record<string, unknown>)[IE_SCENARIO_SETUP_KEY];
     if (raw !== undefined && !isScenarioId(raw)) {
       return `Unknown scenario: expected one of ${SCENARIO_IDS.join(", ")}.`;
+    }
+    // Tabletop correction mode is a switch, not a string: a typo must not
+    // silently enable or disable the correction moves.
+    const tabletop = (setupData as Record<string, unknown>)[IE_TABLETOP_SETUP_KEY];
+    if (tabletop !== undefined && typeof tabletop !== "boolean") {
+      return "Invalid tabletop option: expected true or false.";
     }
   }
   return undefined;

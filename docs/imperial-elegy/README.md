@@ -115,6 +115,29 @@ powers nobody can move. The lobby chooses the number of **humans** (2–6); the 
   driver's escape. `server.ts` wires the driver to the storage wrapper and the per-match pub-sub
   channel.
 
+### Tabletop corrections (online only)
+
+A group playing on a physical board can create an online match with the lobby's
+**桌游修正 / Tabletop corrections** switch. The engine keeps resolving every rule automatically;
+the switch only adds an escape hatch for the **host seat** (the first human seat, which is where the
+lobby sends the creator) so the table can record what it actually did:
+
+- `setupData.tabletop: true` is stored as `G.tabletop` and pins `G.tabletopHost`. Local hotseat and
+  solo never pass it, so the mode does not exist there.
+- The board menu grows a host-only **桌游修正** dialog (`components/TabletopPanel.tsx`): powers
+  (stability/industry/VP/alliance/MPIT), spaces (control/occupation/influence/diplomacy/ally/trench,
+  forts, pacification, key type and home overrides), units (place/remove/move/steps/owner, including
+  reserve boxes and attached elites), cards (the host's own hand ↔ deck/discard/removed) and a
+  whitelist of once-per-game persistent markers.
+- Every correction is an auditable public log line (`tabletopAdjusted` with before/after). It does
+  not consume CP, advance a phase, roll dice or trigger a rules-side elimination; derived tracks
+  (keys, manpower, power projection) recalculate from the corrected map. A correction is refused
+  outside the mode, from another seat, from a bot seat, after the match ended, or while a live
+  battle owns the board. A pending decision does not block it — recording the state a decision was
+  waiting on is one of the mode's uses.
+- Other seats' hands are never touched, and the corrected card's identity is masked in their logs by
+  the existing privacy layer.
+
 ### SVG card faces
 
 `components/CardFace.tsx` renders all 100 action cards, 12 home cards, 10 Great War cards and 49
