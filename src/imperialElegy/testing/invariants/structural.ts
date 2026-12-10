@@ -19,6 +19,7 @@ import {
   isArmyKind,
   isEliteKind,
   isNavalKind,
+  isPower,
   landStackingLimit,
   minorAlliesOf,
   navalUnitsIn,
@@ -475,32 +476,47 @@ export const A11: Invariant = {
 
 // A12 — 8.4 alliance cap
 
+/**
+ * 8.4: "Only three player powers can ever be in an alliance. Exception: when a defender
+ * is forced to shift after a declaration of war, [it] can shift into an alliance that
+ * already has three players." `declarationShift` waives the cap whenever the destination
+ * is already full and records the defender in `war.defenderShift.forced`; each such
+ * record explains exactly the one defender it moved in, so two forced declarations can
+ * legally reach five. A member the records do not explain is a break. Every other path
+ * into an alliance (8.6's double shift, event shifts, 29.3's GW entry) goes through
+ * `canJoinAlliance`, so it cannot add a fourth without a record.
+ *
+ * Population: a three-seed probe never recorded a forced shift (each side peaked at
+ * three members in war, Great War and chaos runs), so the exception is exercised by the
+ * `declarationShift` fixtures and `defenderShift.test.ts`; the cap itself is live in
+ * 5189 observed states.
+ */
 export const A12: Invariant = {
   code: "A12",
   rule: "8.4",
   level: "cheap",
-  severity: "warn",
+  severity: "error",
   title: "an alliance holds at most three player powers",
   check: (G) => {
     const bad = at(A12);
     const out: Violation[] = [];
-    // 8.4: "Only three player powers can ever be in an alliance. Exception: when a defender is
-    // forced to shift after a declaration of war, [it] can shift into an alliance that already
-    // has three players." Recorded as `defenderShift.forced` (8.2, `alliance.ts#declarationShift`).
-    const forcedSides = new Set<AllianceSide>();
+    // One explanation per recorded forced shift, but only while that defender still sits
+    // in the alliance (30.1 sets a power leaving the GW neutral). The same defender in two
+    // archived wars is still one member.
+    const explained: Record<AllianceSide, Set<Power>> = {te: new Set(), ta: new Set()};
     for (const war of [...(G.wars ?? []), ...(G.war ? [G.war] : [])]) {
       const shift = war?.defenderShift;
       if (shift?.forced !== true || shift.to === null) continue;
       const side = sideOfAllianceBox(shift.to);
-      if (side !== null) forcedSides.add(side);
+      const defender = war?.defender;
+      if (side === null || !isPower(defender)) continue;
+      if (sideOfAllianceBox(G.powers[defender].alliance) === side) explained[side].add(defender);
     }
     for (const side of ["te", "ta"] as const) {
       const members = allianceMembers(G, side);
       const over = members.length - ALLIANCE_MAX_PLAYERS;
       if (over <= 0) continue;
-      // A forced declaration shift allows exactly one extra member; a fifth is still a break.
-      const allowance = forcedSides.has(side) ? 1 : 0;
-      if (over <= allowance) continue;
+      if (over <= explained[side].size) continue;
       out.push(bad(`alliance.${side}`, members, `<= ${ALLIANCE_MAX_PLAYERS}`, `${side} holds ${members.length} players (${members.join(", ")}), 8.4 allows ${ALLIANCE_MAX_PLAYERS}`));
     }
     return out;
