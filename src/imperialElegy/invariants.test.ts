@@ -12,6 +12,9 @@ import type {BattleState, GreatWarState, ImperialElegyState, WarState} from "./t
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
+import {outbreakGreatWar} from "./engine/greatWar";
+import {activateGwExhaustion} from "./engine/greatWarFlow";
+import {playCard, playGwCardMove, resolvePending} from "./moves";
 import {INVARIANTS, PRINTED, STRUCTURAL, TERMINAL, TRANSITION, checkAll} from "./testing/invariants";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
@@ -1222,6 +1225,56 @@ describe("C12 — victory points need an explanation", () => {
     const before = previous(G);
     G.powers.GE.vp += 2;
     expect(transitionCodes(before, G, true)).not.toContain("C12");
+  });
+
+  // The three writers the game sweep never reached (the bots never play A110
+  // pre-war, never hold Istanbul at an outbreak, and never resolve GW-10's vp
+  // mode).  Exercised directly so promotion rests on a measured population.
+  test("A110's provisional -1 and its outbreak refund are explained", () => {
+    const G = fresh();
+    G.phase = "action";
+    G.activePower = "GE";
+    G.powers.GE.hand = ["IE-A110"];
+    const chargeBefore = previous(G);
+    expect(playCard(G, makeCtx([], "0"), "IE-A110", "event")).toBeUndefined();
+    expect(G.powers.GE.vp).toBe(chargeBefore.powers.GE.vp - 1);
+    expect(transitionCodes(chargeBefore, G)).not.toContain("C12");
+    const refundBefore = previous(G);
+    outbreakGreatWar(G, makeCtx([], "0"), "GE", "test");
+    expect(G.powers.GE.vp).toBe(refundBefore.powers.GE.vp + 1);
+    expect(transitionCodes(refundBefore, G)).not.toContain("C12");
+  });
+
+  test("33.5 Second Rome's +2 at the outbreak is explained", () => {
+    const G = fresh();
+    for (const power of POWERS) {
+      G.powers[power].goals = [];
+      G.powers[power].goalDeck = [];
+      G.powers[power].vp = 0;
+    }
+    G.spaces.istanbul.control = "RU";
+    const before = previous(G);
+    outbreakGreatWar(G, makeCtx([3]), "GE", "incident");
+    expect(G.powers.RU.vp).toBe(2);
+    expect(transitionCodes(before, G)).not.toContain("C12");
+  });
+
+  test("GW-10's exhaustion vp mode is explained", () => {
+    const G = fresh();
+    G.gw = gwFixture({turn: 2, neutrals: ["UK"], belligerents: ["GE", "FR"]});
+    G.powers.GE.alliance = "taCommitted";
+    G.powers.FR.alliance = "teCommitted";
+    G.phase = "gwManeuver";
+    G.activePower = "GE";
+    G.turnIndex = 0;
+    G.powers.GE.gwCard = "IE-GW-10";
+    expect(playGwCardMove(G, makeCtx([], "0"), "event")).toBeUndefined();
+    expect(resolvePending(G, makeCtx([], "0"), "vp")).toBeUndefined();
+    const before = previous(G);
+    expect(activateGwExhaustion(G)).toBe("vp");
+    expect(G.powers.GE.vp).toBe(before.powers.GE.vp - 1);
+    expect(G.powers.FR.vp).toBe(before.powers.FR.vp - 1);
+    expect(transitionCodes(before, G)).not.toContain("C12");
   });
 });
 

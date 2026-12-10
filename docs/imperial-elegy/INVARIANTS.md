@@ -207,14 +207,16 @@ sweeps unchanged, and all run at the `cheap` level (they read two states and no
 board derivation).
 
 `C01`, `C02`, `C09` and `C11` ship as `warn`.  `C03`, `C04`, `C05`, `C06`,
-`C07`, `C08` and `C10` are `error`.  The first four were promoted after a
-coverage probe measured the write population each judges with no hit: 1146 CP
+`C07`, `C08`, `C10` and `C12` are `error`.  The first four were promoted after
+a coverage probe measured the write population each judges with no hit: 1146 CP
 increases (C03), 160 battle steps of which 41 removed a committed army/ship —
 all 41 recorded (C04), 376 display-track changes (C05).  `C06`–`C08`/`C10`
 came from the six-seed census (36 runs, 38 362 steps).  `C01`/`C02` stay warn
 because the census gives them *no* population to earn promotion: the bots never
 get an action refused, and no card ever leaves `removed` and returns.  `C12`
-stays a warn too — the same census observed only 11 `vp` changes.
+was promoted after its own sweep: 34 in-loop `vp` changes plus a 41-change
+replay of the setup outbreak action, all explained, and direct fixtures for
+the three writers the bots never reach (A110, 33.5, GW-10).
 
 | id | rule | asserts |
 | --- | --- | --- |
@@ -417,7 +419,12 @@ found 34 in-loop `vp` changes, 0 silent, 0 `C12` hits.  Keys:
 `minorAlliance`, `cardRemoved`, `crisisRoll`.  Every one of the 34 was the
 outbreak scoring or a card-resolution write.  The probe also replayed the
 harness's *setup* `simOutbreak` action (see Risk) for eight seeds: 41 `vp`
-changes, all six seats scoring at once, 390 log entries, 0 silent.
+changes, all six seats scoring at once, 390 log entries, 0 silent.  The three
+writers the sweep never reached — A110's provisional −1/refund, 33.5's Second
+Rome +2 and GW-10's exhaustion vp mode — were then driven directly: each logs
+(`cardPlayed`, `extremeMilitarismRefund`, `secondRomeVp`, `gwExhaustionActivated`)
+in the same action and reports no `C12`; those cases are permanent tests in
+`invariants.test.ts`.
 
 **Risk.** The outbreak scores every seat inside one action, so five or six
 seats' `vp` move together under one long entry list; the check reports each seat
@@ -442,15 +449,15 @@ every one recorded, C05 saw 376 display-track changes with no silent write.
 `C01` and `C02` saw zero population — the bots never had an action refused and
 no card ever returned from `removed` — so a quiet run proves nothing about
 them.  `C06`–`C08`/`C10` came from the six-seed census (85 WTT moves, 106
-control moves, 133 alliance moves, 1266 unit moves).  `C12` remains `warn`:
-the 25.5 outbreak score and every card `vp` effect now have measured
-population (34 in-loop changes plus the 41-change setup replay, all explained,
-0 silent), but three writers — 33.5 Second Rome's +2, A110's provisional −1
-and its refund, and GW-10's exhaustion `vp` mode — had *zero* population in
-that sweep.  A quiet run proves nothing about them, exactly as for `C01`/`C02`;
-those paths are covered by unit fixtures, not by the census.  Promotion is per
-check, on its own measured population; the shared explanation test is
-irrelevant to that decision.
+control moves, 133 alliance moves, 1266 unit moves).  `C12` is `error`: the
+25.5 outbreak score and every card `vp` effect have real-game population (34
+in-loop changes plus the 41-change setup replay, all explained, 0 silent), and
+the three writers the bots never reach — 33.5 Second Rome's +2, A110's
+provisional −1 and its refund, and GW-10's exhaustion `vp` mode — are exercised
+directly in `invariants.test.ts` (each logs in the same action, C12 silent).
+No card in `cards.data.ts` uses the generic `vp` effect, so that path cannot
+write in a real game today.  Promotion is per check, on its own measured
+population; the shared explanation test is irrelevant to that decision.
 
 The wide census also surfaced two *pre-existing* `error` breaks outside this
 group's scope — A05 and E02.  A05 (RU holds 6 army counters against a pool of

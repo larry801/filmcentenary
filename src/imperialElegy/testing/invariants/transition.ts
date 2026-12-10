@@ -902,6 +902,13 @@ export const C10: Invariant = {
  * decision.  `G.scores` is written only by `finishGame`/`finishScenario`/the
  * GW end, each of which logs `gameOver` or `greatWarEnded` in the same action.
  *
+ * Population: the game sweep measured the 25.5 outbreak score (34 in-loop
+ * changes plus 41 in a replay of the setup action, all six seats at once, 0
+ * silent) and card-resolution writes.  The three writers the bots never reach
+ * — A110's provisional −1/refund, 33.5's +2, GW-10's exhaustion vp mode — are
+ * exercised directly in `invariants.test.ts`; no card in the data uses the
+ * generic `vp` effect, so that path cannot write in a real game today.
+ *
  * Not asserted: the arithmetic of `scoreGame` (goal ranks, stability VP).  That
  * is E06's fixture and the score panel's job.
  */
@@ -909,7 +916,7 @@ export const C12: Invariant = {
   code: "C12",
   rule: "2.2 / 25.5 / 33.5",
   level: "cheap",
-  severity: "warn",
+  severity: "error",
   title: "a victory point and the score line move only alongside a log entry or a decision",
   check: (G, ctx: CheckContext) => {
     const before = ctx.before;
