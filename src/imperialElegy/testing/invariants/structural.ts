@@ -619,9 +619,12 @@ export const A14: Invariant = {
  * assault), and a naval battle is fought in a naval box or out of/against a port.
  * Both battle constructors enforce these by returning null without an attacker and by
  * taking `to` from a land-space or naval-contact path, so the census saw no exception.
- * The defenders' unit ids are deliberately not checked for liveness: losses remove
- * them from `G.units` while the battle is still open, and three sampled eliminations
- * were not in `battle.casualties` either, so an id may legally be gone.
+ * The same states also always had a pending decision, a force snapshot as long as each
+ * main list, well-formed support groups, and live referenced units whose naval flag
+ * matched the battle kind. The defenders' unit ids are deliberately not checked for
+ * liveness: losses remove them from `G.units` while the battle is still open, and three
+ * sampled eliminations were not in `battle.casualties` either, so an id may legally be
+ * gone (the naval-flag check skips an absent id).
  */
 export const A15: Invariant = {
   code: "A15",
@@ -653,6 +656,58 @@ export const A15: Invariant = {
       // Both constructors refuse to start without an attacking force.
       if (!Array.isArray(battle.mainAttack) || battle.mainAttack.length === 0) {
         out.push(bad("battle.mainAttack", battle.mainAttack, "at least one attacking unit", "battle has no main attack force"));
+      }
+      // Every battle window is a decision and the engine refuses to open another kind
+      // while `G.battle` is live; a battle without one is a stuck state.
+      if (G.pending === null) {
+        out.push(bad("battle.pending", G.pending, "a decision while a battle is live", "a live battle has no pending decision"));
+      }
+      // 15.4.2/32.4: `defenderNonPlayer` is only written when no player unit commands the
+      // defence, so it can never be a player power.
+      if (battle.defenderNonPlayer !== undefined && isPower(battle.defenderNonPlayer)) {
+        out.push(bad("battle.defenderNonPlayer", battle.defenderNonPlayer, "a non-player defender", `battle defenderNonPlayer ${String(battle.defenderNonPlayer)} is a player power`));
+      }
+      // `forceOwners` is the creation snapshot, so each side must stay as long as the
+      // main list it annotates (old saves may omit it entirely).
+      if (battle.forceOwners !== undefined) {
+        for (const side of ["attacker", "defender"] as const) {
+          const owners = battle.forceOwners[side];
+          const main = side === "attacker" ? battle.mainAttack : battle.mainDefense;
+          if (!Array.isArray(owners) || owners.length !== main.length) {
+            out.push(bad(`battle.forceOwners.${side}`, owners, `${main.length} owners`, `battle forceOwners.${side} does not match its main force`));
+          }
+        }
+      }
+      // A support group is a real space that supplies at least one unit for a whole,
+      // non-negative force-point total.
+      for (const side of ["supportAttack", "supportDefense"] as const) {
+        for (const [index, entry] of (battle[side] ?? []).entries()) {
+          const path = `battle.${side}[${index}]`;
+          if (!G.spaces[entry.space]) {
+            out.push(bad(`${path}.space`, entry.space, "an existing space", `support space ${String(entry.space)} does not exist`));
+          }
+          if (!Array.isArray(entry.units) || entry.units.length === 0) {
+            out.push(bad(`${path}.units`, entry.units, "at least one unit", "support group has no units"));
+          }
+          if (!Number.isInteger(entry.fp) || entry.fp < 0) {
+            out.push(bad(`${path}.fp`, entry.fp, "a non-negative whole force point total", `support fp ${String(entry.fp)} is invalid`));
+          }
+        }
+      }
+      // Land battles use land units and naval battles use ships; a counter's flag never
+      // changes, and an id that has left the board is a loss, not a mismatch.
+      const navalBattle = battle.kind === "naval";
+      const referenced = [
+        ...battle.mainAttack,
+        ...battle.mainDefense,
+        ...(battle.supportAttack ?? []).flatMap((entry) => entry.units),
+        ...(battle.supportDefense ?? []).flatMap((entry) => entry.units),
+      ];
+      for (const id of referenced) {
+        const unit = G.units[id];
+        if (unit !== undefined && Boolean(unit.naval) !== navalBattle) {
+          out.push(bad("battle.units", id, `${navalBattle ? "a naval" : "a land"} unit`, `${id} is a ${unit.naval ? "naval" : "land"} unit in a ${battle.kind} battle`));
+        }
       }
       if (battle.kind === "land") {
         // An amphibious assault may start at sea, so only the target is constrained.

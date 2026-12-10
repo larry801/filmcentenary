@@ -281,6 +281,10 @@ describe("A14 — flow fields", () => {
 });
 
 describe("A15 — battle and Great War coherence", () => {
+  const pendingBattle = (G: ImperialElegyState): void => {
+    G.pending = {id: "battle", kind: "combatSupport", power: "GE", prompt: "p", options: [{id: "done", label: "Continue"}], createdAt: 0};
+  };
+
   test("a battle naming a space that does not exist is reported", () => {
     const G = fresh();
     G.battle = {
@@ -329,7 +333,7 @@ describe("A15 — battle and Great War coherence", () => {
       defender: "AU",
       from: "berlin",
       to: "north-atlantic",
-      mainAttack: ["u1"],
+      mainAttack: ["a15-a"],
       mainDefense: [],
       supportAttack: [],
       supportDefense: [],
@@ -349,8 +353,8 @@ describe("A15 — battle and Great War coherence", () => {
       defender: "UK",
       from: "north-atlantic",
       to: "berlin",
-      mainAttack: ["u1"],
-      mainDefense: ["u2"],
+      mainAttack: ["a15-a"],
+      mainDefense: ["a15-b"],
       supportAttack: [],
       supportDefense: [],
       stage: "roll",
@@ -363,14 +367,16 @@ describe("A15 — battle and Great War coherence", () => {
 
   test("a land assault from a box and a naval battle out of a port are accepted", () => {
     const G = fresh();
+    pendingBattle(G);
     G.battle = {
       kind: "land",
       attacker: "GE",
       defender: "AU",
       from: "north-atlantic",
       to: "london",
-      mainAttack: ["u1"],
+      mainAttack: ["a15-a"],
       mainDefense: [],
+      forceOwners: {attacker: ["GE"], defender: []},
       supportAttack: [],
       supportDefense: [],
       stage: "support",
@@ -385,8 +391,9 @@ describe("A15 — battle and Great War coherence", () => {
       defender: "UK",
       from: "london",
       to: "north-atlantic",
-      mainAttack: ["u1"],
-      mainDefense: ["u2"],
+      mainAttack: ["a15-a"],
+      mainDefense: ["a15-b"],
+      forceOwners: {attacker: ["GE"], defender: ["UK"]},
       supportAttack: [],
       supportDefense: [],
       stage: "roll",
@@ -395,6 +402,117 @@ describe("A15 — battle and Great War coherence", () => {
       defenderDrm: 0,
     } as unknown as BattleState;
     expect(codes(G)).not.toContain("A15");
+  });
+
+  test("a live battle without a pending decision is reported", () => {
+    const G = fresh();
+    G.battle = {
+      kind: "land",
+      attacker: "GE",
+      defender: "AU",
+      from: "berlin",
+      to: "silesia",
+      mainAttack: ["a15-a"],
+      mainDefense: [],
+      forceOwners: {attacker: ["GE"], defender: []},
+      supportAttack: [],
+      supportDefense: [],
+      stage: "support",
+      supportSide: "attacker",
+      attackerDrm: 0,
+      defenderDrm: 0,
+    } as unknown as BattleState;
+    expect(codes(G)).toContain("A15");
+  });
+
+  test("a force snapshot that disagrees with its main force is reported", () => {
+    const G = fresh();
+    pendingBattle(G);
+    G.battle = {
+      kind: "land",
+      attacker: "GE",
+      defender: "AU",
+      from: "berlin",
+      to: "silesia",
+      mainAttack: ["a15-a"],
+      mainDefense: [],
+      forceOwners: {attacker: [], defender: []},
+      supportAttack: [],
+      supportDefense: [],
+      stage: "support",
+      supportSide: "attacker",
+      attackerDrm: 0,
+      defenderDrm: 0,
+    } as unknown as BattleState;
+    expect(codes(G)).toContain("A15");
+  });
+
+  test("a support group with no space, units or valid force points is reported", () => {
+    const G = fresh();
+    pendingBattle(G);
+    G.battle = {
+      kind: "land",
+      attacker: "GE",
+      defender: "AU",
+      from: "berlin",
+      to: "silesia",
+      mainAttack: ["a15-a"],
+      mainDefense: [],
+      forceOwners: {attacker: ["GE"], defender: []},
+      supportAttack: [{space: "nowhere", units: [], fp: -1}],
+      supportDefense: [],
+      stage: "support",
+      supportSide: "attacker",
+      attackerDrm: 0,
+      defenderDrm: 0,
+    } as unknown as BattleState;
+    expect(codes(G)).toContain("A15");
+  });
+
+  test("a naval unit in a land battle is reported", () => {
+    const G = fresh();
+    pendingBattle(G);
+    G.units["a15-a"] = {id: "a15-a", kind: "dreadnought", owner: "UK", steps: 2, naval: true, space: "north-atlantic"};
+    G.battle = {
+      kind: "land",
+      attacker: "GE",
+      defender: "AU",
+      from: "berlin",
+      to: "silesia",
+      mainAttack: ["a15-a"],
+      mainDefense: [],
+      forceOwners: {attacker: ["UK"], defender: []},
+      supportAttack: [],
+      supportDefense: [],
+      stage: "support",
+      supportSide: "attacker",
+      attackerDrm: 0,
+      defenderDrm: 0,
+    } as unknown as BattleState;
+    expect(codes(G)).toContain("A15");
+  });
+
+  test("a player power recorded as the non-player defender is reported", () => {
+    const G = fresh();
+    pendingBattle(G);
+    G.battle = {
+      kind: "land",
+      attacker: "GE",
+      defender: "AU",
+      defenderNonPlayer: "FR",
+      from: "berlin",
+      to: "silesia",
+      mainAttack: ["a15-a"],
+      mainDefense: [],
+      forceOwners: {attacker: ["GE"], defender: []},
+      supportAttack: [],
+      supportDefense: [],
+      stage: "support",
+      supportSide: "attacker",
+      attackerDrm: 0,
+      defenderDrm: 0,
+    } as unknown as BattleState;
+    expect(codes(G)).toContain("A15");
   });
 
   test("a Great War turn outside 0..5 and a non-power belligerent are reported", () => {
