@@ -76,7 +76,7 @@ Every check holds after *every* action in every phase.
 | A09 | 12.12 | cheap | error | fort level 1..3 and forts only on the main map (the Indian fort of 33.2.3 is exempt). The three-fort cap is **not** asserted |
 | A10 | 12.14 | cheap | error | a CP chain holds at most two cards and never the industry card |
 | A11 | 4.2.1 | cheap | **warn** | at most five distinct minor allies per player. Errata 13.4.5 (Bismarck) allies past the cap and the state does not record the path |
-| A12 | 8.4 | cheap | error | at most three player powers per alliance; Italy and the US are exempt by the rule. Each recorded `defenderShift.forced` explains one member while that defender still sits in the alliance; an unexplained fourth, or a fifth with only one record, is a break |
+| A12 | 8.4 | cheap | error | at most three player powers per alliance; Italy and the US are exempt by the rule. Each recorded `defenderShift.forced` or `coDefenderShift.forced` explains one member while that defender still sits in the alliance; an unexplained fourth is a break, and a fifth needs two records |
 | A13 | pending.ts | cheap | error | every decision has a player owner, a known kind, and non-empty options with unique ids |
 | A14 | 2.1 / 24.1 | cheap | error | phase in the enum, turn 1..8, GW turn 0..6, `activePower` a power, `turnIndex` a non-negative integer, `passed` duplicate-free |
 | A15 | 15 / 24 / 25 | cheap | error | a live battle names existing spaces, a player attacker and a known stage (15.4.2 lets `defender` hold a non-player control id); a live Great War's lists hold only powers, and no power is belligerent and neutral at once |
@@ -96,8 +96,8 @@ Every check holds after *every* action in every phase.
   legal fourth fort from an illegal one.
 - **A11** stays `warn` because no field says whether a sixth minor ally came from
   errata 13.4.5 (`applyMinorAidAlliance` deliberately skips the cap) or from a path
-  that skipped `canGainMinorAlly`. A12 no longer shares that limit: each forced
-  declaration shift records the defender it moved, so the exception is countable.
+  that skipped `canGainMinorAlly`. A12 no longer shares that limit: 8.2's primary and
+  co-defender shifts each record the player they moved, so the exception is countable.
 - **A15** does not yet assert `war`/`battle`/`gw` mutual exclusion.
 
 ## B — printed-rule state (implemented subset)
@@ -257,7 +257,8 @@ path (retreats and 32.5's displacement remove or skip rebels). A12 earned it on 
 states with the cap live (three members, no forced shift in these seeds) plus
 `declarationShift` fixtures that drive the forced exception; its old one-per-side
 allowance would have hidden a fifth, so it now counts the defenders each record still
-explains. It
+explains, and `declareWar` records the co-defender's shift beside the primary's so the
+8.4 exception stays countable for both attacked powers. It
 also surfaced two pre-existing breaks: A05 (25.6's bonus reserve army was a standing
 `army` counter, now a `reserveArmy`) and E02 (30.0/30.1 let a seat killed mid-impulse
 keep `G.activePower`, git `af7faa5c`; the check now exempts exactly that state).

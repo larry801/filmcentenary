@@ -237,6 +237,18 @@ describe("A12 — 8.4 alliance cap", () => {
     ];
     expect(checkAll(G, {level: "cheap"}).some((violation) => violation.code === "A12")).toBe(false);
   });
+
+  test("a forced co-defender shift explains its member", () => {
+    const G = fresh();
+    for (const power of ["GE", "UK", "FR", "RU"] as const) G.powers[power].alliance = "teAligned";
+    // A two-power declaration straightens both attacked chits, and 8.4's exception
+    // applies to the co-defender as well; its shift is recorded on the war.
+    G.wars = [{
+      ...({} as never),
+      coDefenderShift: {power: "RU", from: "neutral", to: "teAligned", steps: 1, forced: true, choice: false},
+    }];
+    expect(checkAll(G, {level: "cheap"}).some((violation) => violation.code === "A12")).toBe(false);
+  });
 });
 
 describe("A13 — pending decisions are answerable", () => {
