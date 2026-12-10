@@ -336,6 +336,13 @@ export const ensureStateDefaults = (G: ImperialElegyState): ImperialElegyState =
   if (G.botDifficulty !== undefined && botDifficultyOf(G) !== G.botDifficulty) {
     G.botDifficulty = botDifficultyOf(G);
   }
+  // Tabletop correction mode: only a real boolean turns it on, so a stale or
+  // hand-edited value reads as "off".  The pinned host must be a printed power;
+  // otherwise the fallback (first human seat) decides who may correct.
+  if (G.tabletop !== undefined && typeof G.tabletop !== "boolean") G.tabletop = false;
+  if (G.tabletopHost !== undefined && !(POWERS as readonly string[]).includes(String(G.tabletopHost))) {
+    delete G.tabletopHost;
+  }
   // 13.4/8.2: the live declaration ledger for non-player powers.
   G.minorDeclarations ??= [];
   // 16.2: card markers awarded to independent minor powers.

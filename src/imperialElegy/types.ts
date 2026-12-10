@@ -1366,6 +1366,22 @@ export interface ImperialElegyState {
    */
   noGw?: boolean;
   /**
+   * Tabletop correction mode (online matches and solo, chosen at setup).  The
+   * engine still resolves everything automatically; the host seat may then use
+   * the `tabletop*` moves to record what the physical table actually did when
+   * the automatic result could not know it.  Optional so older saves and local
+   * hotseat matches read as "off"; the moves refuse unless this is exactly
+   * `true`.
+   */
+  tabletop?: boolean;
+  /**
+   * The host seat of a tabletop match: the first human seat at creation (the
+   * lobby sends the creator there).  Only this seat may use the correction
+   * moves.  Pinned in state so handing the seat to a bot does not silently pass
+   * correction rights to another player.
+   */
+  tabletopHost?: Power;
+  /**
    * The alternate-GW build-point ledger (playbook p. 8 step 2).  Absent for
    * every non-alternate scenario.
    */

@@ -28,6 +28,9 @@ export const SOLO_POWER_KEY = "ie_local_solo_power";
 /** Storage key for Rule 34.1's single difficulty level for this match's bots. */
 export const BOT_DIFFICULTY_KEY = "ie_local_bot_difficulty";
 
+/** Storage key for the solo page's tabletop correction mode. */
+export const TABLETOP_KEY = "ie_local_tabletop";
+
 export const loadScenario = (): ScenarioId => {
   try {
     return scenarioFromSetupData(localStorage.getItem(SCENARIO_KEY));
@@ -47,6 +50,14 @@ export const loadBotDifficulty = (): BotDifficulty => {
 export const loadNoGw = (): boolean => {
   try {
     return localStorage.getItem(NO_GW_KEY) === "1";
+  } catch {/* ignore */}
+  return false;
+};
+
+/** The solo page's tabletop correction mode (off by default, like online). */
+export const loadTabletop = (): boolean => {
+  try {
+    return localStorage.getItem(TABLETOP_KEY) === "1";
   } catch {/* ignore */}
   return false;
 };
@@ -98,11 +109,13 @@ export const soloSetupData = (
   scenario: ScenarioId,
   noGw: boolean,
   botDifficulty: BotDifficulty,
-): {scenario: ScenarioId; noGw?: true; botDifficulty: BotDifficulty; bots: Power[]} => ({
+  tabletop = false,
+): {scenario: ScenarioId; noGw?: true; botDifficulty: BotDifficulty; bots: Power[]; tabletop?: true} => ({
   scenario,
   ...(noGw ? {noGw: true as const} : {}),
   botDifficulty,
   bots: [...soloBotSeats(power)],
+  ...(tabletop ? {tabletop: true as const} : {}),
 });
 
 /**
@@ -115,6 +128,7 @@ export const saveSoloSetup = (
   scenario: ScenarioId,
   noGw: boolean,
   difficulty: BotDifficulty = DEFAULT_BOT_DIFFICULTY,
+  tabletop = false,
 ): void => {
   saveBotSeats(soloBotSeats(power));
   try {
@@ -122,6 +136,7 @@ export const saveSoloSetup = (
     localStorage.setItem(SCENARIO_KEY, scenario);
     localStorage.setItem(NO_GW_KEY, noGw ? "1" : "0");
     localStorage.setItem(BOT_DIFFICULTY_KEY, difficulty);
+    localStorage.setItem(TABLETOP_KEY, tabletop ? "1" : "0");
   } catch {/* ignore */}
 };
 

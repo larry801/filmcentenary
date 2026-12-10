@@ -423,6 +423,91 @@ const discardText = (reasonEn: string, reasonZh: string): Formatter => (entry, l
   return withActor(entry, locale, `discarded ${card}${reasonEn}.`, `弃置了 ${card}${reasonZh}。`);
 };
 
+/** Tabletop correction: the printed name of the figure being corrected. */
+const TABLETOP_FIELDS: Record<string, {en: string; zh: string}> = {
+  stability: {en: "stability", zh: "稳定"},
+  industry: {en: "industry", zh: "工业"},
+  vp: {en: "VP", zh: "VP"},
+  alliance: {en: "alliance box", zh: "同盟轨"},
+  mpitTe: {en: "MPIT TE", zh: "MPIT 协约"},
+  mpitTa: {en: "MPIT TA", zh: "MPIT 同盟"},
+  mpitNeutral: {en: "MPIT neutral", zh: "MPIT 中立"},
+  control: {en: "control", zh: "控制"},
+  occupiedBy: {en: "occupation", zh: "占领"},
+  influence: {en: "influence", zh: "影响"},
+  diplomacy: {en: "diplomacy", zh: "外交"},
+  ally: {en: "alliance", zh: "联盟"},
+  trenchLine: {en: "trench line", zh: "堑壕线"},
+  strictNeutrality: {en: "strict neutrality", zh: "严格中立"},
+  keyTypeOverride: {en: "key type", zh: "关键区类型"},
+  homeOverride: {en: "home power", zh: "本土归属"},
+  fort: {en: "fort", zh: "要塞"},
+  pacification: {en: "pacification", zh: "绥靖"},
+};
+
+const TABLETOP_MARKERS: Record<string, {en: string; zh: string}> = {
+  suezCanal: {en: "Suez Canal", zh: "苏伊士运河"},
+  kielCanal: {en: "Kiel Canal", zh: "基尔运河"},
+  machineGuns: {en: "machine guns", zh: "机枪"},
+  hydraulicRecoil: {en: "hydraulic recoil", zh: "液压后座"},
+  conferenceUsed: {en: "International Conference used", zh: "国际会议已用"},
+  italyUnified: {en: "Italy unified", zh: "意大利统一"},
+  italyIndependent: {en: "Italy independent", zh: "意大利独立"},
+  otTwoElite: {en: "Ottoman second elite corps", zh: "奥斯曼第二精锐军"},
+  dualMonarchy: {en: "Dual Monarchy", zh: "二元君主国"},
+  dreadnoughts: {en: "dreadnoughts available", zh: "无畏舰可用"},
+  suezBlockedBy: {en: "Suez blocked by", zh: "苏伊士封锁者"},
+  usAlliance: {en: "US alliance chit", zh: "美国同盟标记"},
+  italyAlliance: {en: "Italy alliance chit", zh: "意大利同盟标记"},
+  goe: {en: "Graveyard of Empires", zh: "帝国坟场"},
+  boers: {en: "Boers", zh: "布尔人"},
+};
+
+const TABLETOP_ALLIANCE_BOXES: Record<string, {en: string; zh: string}> = {
+  neutral: {en: "neutral", zh: "中立"},
+  teAligned: {en: "TE aligned", zh: "协约倾向"},
+  teCommitted: {en: "TE committed", zh: "协约承诺"},
+  taAligned: {en: "TA aligned", zh: "同盟倾向"},
+  taCommitted: {en: "TA committed", zh: "同盟承诺"},
+};
+
+const tabletopField = (value: unknown, locale: LogLocale): string => {
+  const key = str(value);
+  const entry = TABLETOP_FIELDS[key];
+  if (entry !== undefined) return locale === "zh_CN" ? entry.zh : entry.en;
+  const generic = BUTTON_LABELS[key];
+  if (generic !== undefined) return locale === "zh_CN" ? generic.zh : generic.en;
+  return key;
+};
+
+/** A correction's before/after value in words (numbers stay numbers). */
+const tabletopValue = (value: unknown, locale: LogLocale): string => {
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "boolean") return value ? text(locale, "on", "开") : text(locale, "off", "关");
+  if (typeof value === "number") return String(value);
+  const id = String(value);
+  const box = TABLETOP_ALLIANCE_BOXES[id];
+  if (box !== undefined) return locale === "zh_CN" ? box.zh : box.en;
+  if (id === "territorial") return text(locale, "territorial key", "领土关键区");
+  if (id === "colonial") return text(locale, "colonial key", "殖民地关键区");
+  const power = (POWER_DEFS as Record<string, {name?: string; nameZh?: string} | undefined>)[id];
+  if (power !== undefined) return powerLabel(id, locale);
+  const extra = EXTRA_POWER_LABELS[id];
+  if (extra !== undefined) return locale === "zh_CN" ? extra.zh : extra.en;
+  const space = SPACES[id];
+  if (space !== undefined) return spaceLabel(id, locale);
+  return id;
+};
+
+/** How a tabletop correction names an operation in the log. */
+const BUTTON_LABELS: Record<string, {en: string; zh: string}> = {
+  add: {en: "placed", zh: "放置"},
+  remove: {en: "removed", zh: "移除"},
+  move: {en: "moved", zh: "移动"},
+  steps: {en: "steps", zh: "步骤"},
+  owner: {en: "owner", zh: "归属"},
+};
+
 const FORMATTERS: Record<string, Formatter> = {
   // ------------------------------------------------------------------ setup / deck
   campaignStarted: (_entry, locale) =>
@@ -442,6 +527,115 @@ const FORMATTERS: Record<string, Formatter> = {
       bot ? "handed its seat over to the bot." : "took its seat back from the bot.",
       bot ? "将席位交给机器人托管。" : "从机器人手中收回了席位。",
     );
+  },
+
+  tabletopAdjusted: (entry, locale) => {
+    const args = entry.args ?? {};
+    const scope = str(args.scope);
+    const field = tabletopField(args.field, locale);
+    const from = tabletopValue(args.from, locale);
+    const to = tabletopValue(args.to, locale);
+    const arrow = ` ${from} → ${to}`;
+    if (scope === "power") {
+      const power = powerLabel(args.power, locale);
+      return withActor(
+        entry,
+        locale,
+        `corrected ${power}: ${field}${arrow}.`,
+        `修正了${power}：${field}${arrow}。`,
+      );
+    }
+    if (scope === "space") {
+      const space = spaceName(args.space, locale);
+      return withActor(entry, locale, `corrected ${space}: ${field}${arrow}.`, `修正了${space}：${field}${arrow}。`);
+    }
+    if (scope === "fort") {
+      const space = spaceName(args.space, locale);
+      const owner = args.power === null || args.power === undefined ? null : powerLabel(args.power, locale);
+      const level = (value: unknown): string => {
+        const n = num(value);
+        return n === 0 ? text(locale, "none", "无") : `${n}`;
+      };
+      return withActor(
+        entry,
+        locale,
+        `corrected the fort at ${space}${owner === null ? "" : ` (${owner})`}: level ${level(args.from)} → ${level(args.to)}.`,
+        `修正了${space}要塞${owner === null ? "" : `（${owner}）`}：等级 ${level(args.from)} → ${level(args.to)}。`,
+      );
+    }
+    if (scope === "pacification") {
+      const space = spaceName(args.space, locale);
+      const marker = bool(args.marker);
+      return withActor(
+        entry,
+        locale,
+        `corrected pacification at ${space}: ${from} → ${to}${marker ? " (marker)" : " (no marker)"}.`,
+        `修正了${space}绥靖：${from} → ${to}${marker ? "（有标记）" : "（无标记）"}。`,
+      );
+    }
+    if (scope === "card") {
+      const card = cardName(args.card, locale);
+      return withActor(
+        entry,
+        locale,
+        `corrected ${card}: ${from} → ${to}.`,
+        `修正了${card}：${from} → ${to}。`,
+      );
+    }
+    if (scope === "marker") {
+      const key = str(args.marker);
+      const label = TABLETOP_MARKERS[key];
+      const marker = label === undefined ? key : locale === "zh_CN" ? label.zh : label.en;
+      return withActor(
+        entry,
+        locale,
+        `corrected the ${marker} marker: ${from} → ${to}.`,
+        `修正了${marker}标记：${from} → ${to}。`,
+      );
+    }
+    if (scope === "unit") {
+      const kind = unitKind(args.kind, locale);
+      const owner = powerLabel(args.owner, locale);
+      const space = args.space === null || args.space === undefined
+        ? text(locale, "the holding box", "待命区")
+        : spaceName(args.space, locale);
+      const action = str(args.action);
+      if (action === "add") {
+        const steps = num(args.steps);
+        return withActor(
+          entry,
+          locale,
+          `placed ${kind} (${owner}) at ${space} with ${steps} step${steps === 1 ? "" : "s"}.`,
+          `在${space}放置了${kind}（${owner}），${steps} 步骤。`,
+        );
+      }
+      if (action === "remove") {
+        return withActor(entry, locale, `removed ${kind} (${owner}) from ${space}.`, `移除了${space}的${kind}（${owner}）。`);
+      }
+      if (action === "move") {
+        return withActor(
+          entry,
+          locale,
+          `moved ${kind} (${owner}): ${tabletopValue(args.from, locale)} → ${tabletopValue(args.to, locale)}.`,
+          `移动了${kind}（${owner}）：${tabletopValue(args.from, locale)} → ${tabletopValue(args.to, locale)}。`,
+        );
+      }
+      if (action === "steps") {
+        return withActor(
+          entry,
+          locale,
+          `corrected ${kind} (${owner}) at ${space}: ${from} → ${to} steps.`,
+          `修正了${space}的${kind}（${owner}）：${from} → ${to} 步骤。`,
+        );
+      }
+      return withActor(
+        entry,
+        locale,
+        `corrected ${kind} at ${space}: owner ${from} → ${to}.`,
+        `修正了${space}的${kind}归属：${from} → ${to}。`,
+      );
+    }
+    return withActor(entry, locale, "recorded a tabletop correction.", "记录了一次桌游修正。");
   },
 
   deckPrepared: (entry, locale) => {
