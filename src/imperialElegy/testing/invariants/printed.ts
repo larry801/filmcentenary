@@ -6,9 +6,11 @@
  */
 import type {ImperialElegyState, Power, SpaceId, WarState} from "../../types";
 import {POWERS} from "../../types";
+import {MINOR_POWER_HOMES} from "../../constant/setup";
 import {endPhaseOrder} from "../../engine/economy";
 import {maxIndustryOf, printedMaxIndustry} from "../../engine/greatWarFlow";
 import {isCombatCardId} from "../../engine/combatCards";
+import {nonPlayerControlId} from "../../engine/limitedWar";
 import {isTreatyOption} from "../../engine/treatyChoice";
 import {violationAt} from "./types";
 import type {Invariant, Violation} from "./types";
@@ -84,6 +86,25 @@ export const B04: Invariant = {
 const warViolations = (G: ImperialElegyState, war: WarState, path: string, out: Violation[]): void => {
   const bad = at(B07);
   const isPower = (value: string): value is Power => (POWERS as readonly string[]).includes(value);
+  // 13.4/15.4.2: the attacker is always a player; a lone non-player defender has no
+  // seat and stores its control id ("Serbia", "IT", "Japan").
+  if (!isPower(war.attacker)) {
+    out.push(bad(`${path}.attacker`, war.attacker, "a player power", `${path} is attacked by ${String(war.attacker)}`));
+  }
+  const isNonPlayerControl =
+    typeof war.defender === "string"
+    && (war.defender === "IT" || MINOR_POWER_HOMES[war.defender] !== undefined);
+  if (!isPower(war.defender) && !isNonPlayerControl) {
+    out.push(bad(`${path}.defender`, war.defender, "a player power or a non-player control id", `${path} defends as ${String(war.defender)}`));
+  }
+  if (war.minorTarget !== undefined) {
+    // 13.4/15.4.2: the defender is the player ally if one answered the call, else the
+    // non-player's own control id ("IT" for Italy); `isLoneMinorWar` reads the same pair.
+    const expected = war.minorTarget.ally ?? nonPlayerControlId(war.minorTarget.minor);
+    if (war.defender !== expected) {
+      out.push(bad(`${path}.defender`, war.defender, expected, `${path} attacks ${war.minorTarget.minor}, so the defender is ${expected}`));
+    }
+  }
   // 15.4.2: `defender` may be a non-player control id, so only its allies are checked.
   for (const side of ["attackerAllies", "defenderAllies"] as const) {
     const seen = new Set<string>();

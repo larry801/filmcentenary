@@ -457,6 +457,32 @@ describe("B07 — a war describes two legal, disjoint sides", () => {
     } as unknown as WarState;
     expect(codes(G)).toContain("B07");
   });
+
+  test("a lone non-player defender stores its control id", () => {
+    const G = fresh();
+    G.war = warFixture({defender: "Serbia" as never});
+    expect(codes(G)).not.toContain("B07");
+  });
+
+  test("an attacker that is not a player power is reported", () => {
+    const G = fresh();
+    G.war = warFixture({attacker: "Serbia" as never});
+    expect(codes(G)).toContain("B07");
+  });
+
+  test("an unknown defender id is reported", () => {
+    const G = fresh();
+    G.war = warFixture({defender: "Atlantis" as never});
+    expect(codes(G)).toContain("B07");
+  });
+
+  test("a lone minor war's defender is its target's control id", () => {
+    const G = fresh();
+    G.war = warFixture({defender: "IT" as never, minorTarget: {minor: "Italy", ally: null}});
+    expect(codes(G)).not.toContain("B07");
+    G.war = warFixture({defender: "FR" as never, minorTarget: {minor: "Serbia", ally: null}});
+    expect(codes(G)).toContain("B07");
+  });
 });
 
 describe("B10 — end-phase progress", () => {

@@ -116,7 +116,7 @@ below rather than an error.
 | --- | --- | --- | --- | --- |
 | B02 | 10.4 / 11.1 / 11.2 | cheap | error | each home card belongs to one seat's pool, no pool lists a card twice, and a selected home card is one of its own seat's |
 | B04 | 12.1 / 14.3 / 26.2 | cheap | error | war and Great War budgets — live and archived — are whole, non-negative CP |
-| B07 | 13.x / 14.x | cheap | error | a war's allies are player powers listed once, the two sides are disjoint, its objectives exist and are unique, and its aim is liberation/unification/conquest or unchosen |
+| B07 | 13.x / 14.x | cheap | error | the attacker is a player, the defender is a player or the non-player control id `minorTarget` implies (`IT` for Italy), a war's allies are player powers listed once, the two sides are disjoint, its objectives exist and are unique, and its aim is liberation/unification/conquest or unchosen |
 | B10 | 20.1–20.12 | cheap | error | end-phase progress exists only in the end phase, its cursor is inside the twelve printed steps, 20.1's settlement list holds each power once, and the 20.9/20.11 cursors are inside their orders |
 | B18 | 29.1 | cheap | error | industry never exceeds its blockade maximum; a stored maximum is a whole number, at least 3, and no higher than the printed display maximum |
 | B22 | 33.x | cheap | error | characteristic markers sit only on the owning power: GE `unified`; RU `tsrr`/`scorchedEarth`; OT `jihad`; UK `indiaStable`/`indiaIndependent`; FR `cityOfLight`/`government` |
@@ -136,8 +136,8 @@ below rather than an error.
   *change*, so they belong with `C`. **B05** (standing armies vs manpower, reserve
   ceilings) and **B06** (the WTT declaration gates) bound an *action*, enforced in
   `canRecruitIn`/`recruit` and the declaration validators, so they land with `D01`.
-- **B07** does not check `defender` against the player list (15.4.2 stores a
-  non-player control id there), nor that the objective count matches the aim.
+- **B07** accepts a non-player control id for `defender` (15.4.2) and ties it to
+  `minorTarget`, but does not check that the objective count matches the aim.
 - **B18** reads the stored `maxIndustry` directly: `maxIndustryOf` clamps, so the
   helper cannot report a bad stored value. `addReserve` models a step grant as whole
   2-step counters, so how many steps Aux Armes grants is a rule-modelling question; the
