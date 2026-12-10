@@ -5,13 +5,14 @@
  * also trip).
  */
 import type {Ctx} from "boardgame.io";
+import {INVALID_MOVE} from "boardgame.io/core";
 import type {BattleState, GreatWarState, ImperialElegyState, WarState} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
 import {outbreakGreatWar} from "./engine/greatWar";
 import {activateGwExhaustion} from "./engine/greatWarFlow";
-import {playCard, playGwCardMove, resolvePending} from "./moves";
+import {playCard, playGwCardMove, recruit, resolvePending} from "./moves";
 import {INVARIANTS, PRINTED, STRUCTURAL, TERMINAL, TRANSITION, checkAll} from "./testing/invariants";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
@@ -770,6 +771,24 @@ describe("C01 — a refused action changes nothing", () => {
     G.cpRemaining += 1;
     expect(transitionCodes(before, G, false)).not.toContain("C01");
   });
+
+  // Population: the engine's own refusal paths.  A move that returns
+  // INVALID_MOVE after a partial write is the bug C01 exists for; these three
+  // move families refuse in the prep phase and must leave G byte-identical.
+  test("real engine refusals leave the state byte-identical", () => {
+    const refusals: {name: string; run: (G: ImperialElegyState) => string | void}[] = [
+      {name: "resolvePending", run: (G) => resolvePending(G, makeCtx([], "0"), "no-such-decision")},
+      {name: "playCard", run: (G) => playCard(G, makeCtx([], "0"), "IE-A001", "event")},
+      {name: "recruit", run: (G) => recruit(G, makeCtx([], "0"), "berlin" as never, "army")},
+    ];
+    for (const refusal of refusals) {
+      const G = fresh();
+      const before = previous(G);
+      expect(refusal.run(G)).toBe(INVALID_MOVE);
+      expect(G).toEqual(before);
+      expect(transitionCodes(before, G, true)).not.toContain("C01");
+    }
+  });
 });
 
 describe("C03 — CP growth needs a printed grant", () => {
@@ -824,6 +843,24 @@ describe("C02 — a removed card does not silently return", () => {
     G.deck.push(card);
     G.removed = G.removed.filter((id) => id !== card);
     G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, key: "dualMonarchyAdded", args: {card}});
+    expect(transitionCodes(before, G)).not.toContain("C02");
+  });
+
+  // Population: A027 Foreign Investment is the one engine path that takes a
+  // card out of `removed` (for a card the setup left there).  The printed
+  // exception must name the card in the action that moves it.
+  test("A027 returns a removed card as the industrialization card, with a line", () => {
+    const G = fresh();
+    G.phase = "action";
+    G.activePower = "GE";
+    G.powers.GE.hand = ["IE-A027"];
+    expect(playCard(G, makeCtx([], "0"), "IE-A027", "event")).toBeUndefined();
+    G.discard = G.discard.filter((card) => card !== "IE-A027");
+    G.removed.push("IE-A027");
+    const before = previous(G);
+    expect(resolvePending(G, makeCtx([], "0"), "OT")).toBeUndefined();
+    expect(G.powers.OT.industryCard).toBe("IE-A027");
+    expect(G.removed).not.toContain("IE-A027");
     expect(transitionCodes(before, G)).not.toContain("C02");
   });
 });
@@ -1392,12 +1429,41 @@ describe("C09 — one action closes at most one decision", () => {
 });
 
 describe("C11 — an unchanged state keeps its decision ids", () => {
+  const openDecision = (id: string) => ({
+    id, kind: "confirm" as const, power: "GE" as const, prompt: "p", options: [], createdAt: 1,
+  });
+
   test("a changed state is not judged", () => {
     const G = fresh();
     const before = previous(G);
     G.cpRemaining += 1;
-    G.pending = {id: "d9", kind: "confirm", power: "GE", prompt: "p", options: [], createdAt: 1} as never;
+    G.pending = openDecision("d9") as never;
     expect(transitionCodes(before, G)).not.toContain("C11");
+  });
+
+  test("an unchanged state with the same ids reports nothing", () => {
+    const G = fresh();
+    G.pending = openDecision("d1") as never;
+    const before = previous(G);
+    expect(transitionCodes(before, previous(G))).not.toContain("C11");
+  });
+
+  // The population C11 exists for: an action whose only effect is rewriting a
+  // decision id.  `sameState` would call that a change and skip the check, so
+  // the helper blanks the decision stack before comparing the rest.
+  test("a silent decision-id rewrite is reported", () => {
+    const G = fresh();
+    const before = previous(G);
+    G.pending = openDecision("d1") as never;
+    expect(transitionCodes(before, G)).toContain("C11");
+  });
+
+  test("a silent stack reorder is reported", () => {
+    const G = fresh();
+    G.pendingStack = [openDecision("d1"), openDecision("d2")] as never;
+    const before = previous(G);
+    G.pendingStack = [openDecision("d2"), openDecision("d1")] as never;
+    expect(transitionCodes(before, G)).toContain("C11");
   });
 });
 

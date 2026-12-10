@@ -39,6 +39,25 @@ const sameState = (before: ImperialElegyState, after: ImperialElegyState): boole
   return JSON.stringify(before) === JSON.stringify(after);
 };
 
+/**
+ * `sameState` minus the decision stack.  C11 asks whether the action touched
+ * *anything else*: if the cheap fields and the deep body agree once `pending` and
+ * `pendingStack` are blanked, any id difference is churn.  `sameState` cannot answer
+ * that — it returns false the moment a decision id changes, which made C11 unreachable.
+ */
+const sameExceptDecisions = (before: ImperialElegyState, after: ImperialElegyState): boolean => {
+  if (after === before) return true;
+  if (before.nextLogId !== after.nextLogId) return false;
+  if (before.cpRemaining !== after.cpRemaining) return false;
+  if (before.turn !== after.turn) return false;
+  if (before.phase !== after.phase) return false;
+  if (before.activePower !== after.activePower) return false;
+  if ((before.log?.length ?? 0) !== (after.log?.length ?? 0)) return false;
+  const was = JSON.stringify({...before, pending: null, pendingStack: []});
+  const now = JSON.stringify({...after, pending: null, pendingStack: []});
+  return was === now;
+};
+
 // ---------------------------------------------------------------------------
 // C01 — a refused action leaves the state byte-identical
 // ---------------------------------------------------------------------------
@@ -49,12 +68,16 @@ const sameState = (before: ImperialElegyState, after: ImperialElegyState): boole
  * opened.  boardgame.io guarantees it only for `INVALID_MOVE` (the reducer discards the
  * Immer draft); a move that mutates `G` before bailing out is *not* rolled back, so this
  * check catches a partial write on a refusal path.
+ *
+ * Population: three engine refusal paths (`resolvePending`, `playCard`, `recruit`)
+ * dispatched through the real reducer leave `G` byte-identical, so the contract is
+ * measured; the census bots never propose an illegal move, so the in-game count is 0.
  */
 export const C01: Invariant = {
   code: "C01",
   rule: "move dispatch",
   level: "cheap",
-  severity: "warn",
+  severity: "error",
   title: "a refused action leaves the state byte-identical",
   check: (G, ctx: CheckContext) => {
     if (ctx.before === undefined || ctx.refused !== true) return [];
@@ -93,11 +116,18 @@ const cardZoneIndex = (G: ImperialElegyState): Map<string, string> => {
   return index;
 };
 
+/**
+ * 9.x: a removed card is out of the game for good.  Population: A027 Foreign
+ * Investment is the one engine path that takes a card out of `removed` (it splices
+ * every pile before installing the card as the recipient's industrialization card);
+ * that action now logs `industrializeCard` naming the card, and the fixture drives it.
+ * The census bots never return a removed card, so the in-game count is 0.
+ */
 export const C02: Invariant = {
   code: "C02",
   rule: "9.x / 10.x",
   level: "cheap",
-  severity: "warn",
+  severity: "error",
   title: "a card leaves the removed pile only when the action says so",
   check: (G, ctx: CheckContext) => {
     const before = ctx.before;
@@ -502,7 +532,9 @@ export const C09: Invariant = {
  * The converse of C01: if the state really did not change (a legal no-op such as a
  * declined redundant choice), the decision stack is part of "did not change".  A move
  * that rewrites a decision id without touching anything else is state churn the
- * structural checks would not see.
+ * structural checks would not see.  `sameExceptDecisions` blanks `pending` and
+ * `pendingStack` before the deep compare: `sameState` returns false the moment an id
+ * changes, which would skip the one case this check exists for.
  */
 export const C11: Invariant = {
   code: "C11",
@@ -513,7 +545,7 @@ export const C11: Invariant = {
   check: (G, ctx: CheckContext) => {
     const before = ctx.before;
     if (before === undefined) return [];
-    if (!sameState(before, G)) return [];
+    if (!sameExceptDecisions(before, G)) return [];
     const ids = (state: ImperialElegyState): string[] => [
       state.pending?.id ?? "-",
       ...(state.pendingStack ?? []).map((decision) => decision.id),
