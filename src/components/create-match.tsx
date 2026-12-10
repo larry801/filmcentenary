@@ -24,7 +24,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import {LobbyClient} from 'boardgame.io/client';
 import {filmCentenaryName, imperialElegyName, songJinnName, virginQueenName} from "../constant/multi-games";
-import {IE_SEAT_LABELS, IE_MIN_HUMANS, IE_SEATS, IE_SCENARIOS, IE_NO_GW_LABEL, botsForHumanCount, canToggleBotSeat, firstHumanSeat, humanPowers, toggleBotSeat} from "../imperialElegy/configuration";
+import {IE_SEAT_LABELS, IE_MIN_HUMANS, IE_SEATS, IE_SCENARIOS, IE_NO_GW_LABEL, IE_TABLETOP_LABEL, botsForHumanCount, canToggleBotSeat, firstHumanSeat, humanPowers, toggleBotSeat} from "../imperialElegy/configuration";
 import type {Power} from "../imperialElegy/types";
 import {ScenarioID} from "../virginQueen/constant/general";
 import {SCENARIO_OPTIONS, scenarioOptionLabel, seatLabels} from "../virginQueen/configuration";
@@ -185,6 +185,10 @@ const MUICreateMatch = ({serverURL, gameName}: CreateMatchProps) => {
     // Scenario 4's "No GW" victory-condition modifier.
     const [ieScenario, setIeScenario] = useState<string>("campaign");
     const [ieNoGw, setIeNoGw] = useState(false);
+    // Tabletop correction mode: engine resolves everything automatically, and
+    // the host seat can record what the physical table actually did.  Online
+    // matches only; the local shells never offer it.
+    const [ieTabletop, setIeTabletop] = useState(false);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -221,7 +225,7 @@ const MUICreateMatch = ({serverURL, gameName}: CreateMatchProps) => {
         // humans becomes `setupData.bots`, which `engine/setup.ts` stores as the
         // public `G.bots` list the server drives (see game/ieBotDriver.ts).
         const setupData = gameName === imperialElegyName
-            ? {bots: botPowers, scenario: ieScenario, ...(ieNoGw ? {noGw: true} : {})}
+            ? {bots: botPowers, scenario: ieScenario, ...(ieNoGw ? {noGw: true} : {}), ...(ieTabletop ? {tabletop: true} : {})}
             : gameName === virginQueenName ? {scenario: vqScenario} : undefined;
         createMatch(serverURL, gameName, isPublic ? Visibility.PUBLIC : Visibility.PRIVATE, numPlayers, setupData)
             .then((id) => setMatchID(id))
@@ -507,6 +511,17 @@ const MUICreateMatch = ({serverURL, gameName}: CreateMatchProps) => {
                                 <Typography>{vqLocale === "en" ? IE_NO_GW_LABEL.en : IE_NO_GW_LABEL.zh_CN}</Typography>
                                 <Switch checked={ieNoGw} onChange={(e) => setIeNoGw(e.target.checked)}
                                         slotProps={{input: {"aria-label": IE_NO_GW_LABEL.en}}}/>
+                            </Grid>
+                        )}
+                        {gameName === imperialElegyName && (
+                            <Grid container spacing={1} sx={{alignItems: 'center', mt: 1}}>
+                                <Typography>{vqLocale === "en" ? IE_TABLETOP_LABEL.en : IE_TABLETOP_LABEL.zh_CN}</Typography>
+                                <Switch
+                                    checked={ieTabletop}
+                                    onChange={(e) => setIeTabletop(e.target.checked)}
+                                    data-testid="ie-lobby-tabletop"
+                                    slotProps={{input: {"aria-label": IE_TABLETOP_LABEL.en}}}
+                                />
                             </Grid>
                         )}
                         <Grid container spacing={1} sx={{alignItems: 'center', mt: 1}}>

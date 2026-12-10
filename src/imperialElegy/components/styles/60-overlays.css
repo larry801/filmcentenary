@@ -869,3 +869,124 @@
 }
 
 .ie-board-error-actions .ie-btn { text-decoration: none; }
+
+/* ---------------------------------------------------------------------------
+   Tabletop correction console (online host only)
+   A compact form dialog: one section per correction scope, each row a label
+   and its field.  It reuses the board's buttons, inputs and modal frame.
+   ------------------------------------------------------------------------- */
+.ie-tabletop-modal .ie-choice-body {
+  max-width: 720px;
+}
+
+.ie-tabletop-intro {
+  margin: 0 0 var(--ie-space-2);
+}
+
+.ie-tabletop-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ie-space-1);
+  margin-bottom: var(--ie-space-2);
+}
+
+.ie-tabletop-tabs .ie-btn[aria-selected="true"] {
+  border-color: var(--ie-brass);
+  color: var(--ie-brass-soft);
+}
+
+.ie-tabletop-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ie-space-1);
+}
+
+.ie-tabletop-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 38%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--ie-space-2);
+}
+
+.ie-tabletop-label {
+  color: var(--ie-on-dark-2);
+  font-size: var(--ie-font-sm);
+}
+
+.ie-tabletop-body .ie-input,
+.ie-tabletop-body .ie-select {
+  width: 100%;
+}
+
+.ie-tabletop-body > .ie-btn,
+.ie-tabletop-body > .ie-choice-armed {
+  align-self: flex-start;
+}
+
+.ie-tabletop-subhead {
+  margin: var(--ie-space-2) 0 0;
+  color: var(--ie-brass-soft);
+  font-size: var(--ie-font-sm);
+}
+
+.ie-tabletop-hint {
+  margin: var(--ie-space-1) 0 0;
+  font-size: var(--ie-font-xs);
+}
+
+.ie-tabletop-units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ie-space-1);
+  max-height: 190px;
+  overflow: auto;
+  padding: var(--ie-space-1);
+  border: 1px solid var(--ie-rule);
+  border-radius: var(--ie-radius-sm);
+}
+
+.ie-tabletop-unit[aria-pressed="true"] {
+  border-color: var(--ie-brass);
+  color: var(--ie-brass-soft);
+}
+
+.ie-tabletop-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ie-space-1);
+  margin-top: var(--ie-space-2);
+  padding: var(--ie-space-2);
+  border: 1px solid var(--ie-rule);
+  border-radius: var(--ie-radius-sm);
+}
+
+.ie-tabletop-selected {
+  margin: 0;
+  color: var(--ie-brass-soft);
+  font-size: var(--ie-font-sm);
+}
+
+.ie-tabletop-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ie-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 190px;
+  overflow: auto;
+}
+
+.ie-tabletop-cards li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ie-space-1);
+  padding: var(--ie-space-1) 0;
+  border-bottom: 1px solid var(--ie-rule);
+}
+
+.ie-tabletop-cards li span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
