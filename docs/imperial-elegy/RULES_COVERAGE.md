@@ -468,7 +468,8 @@ paths and suites (15.0's pass cap, 15.5's capital ending, 16.1.3(2)'s blockade v
   free-deploy/extra-reserve clauses run through deploy-reserves.
 - **Combat-card window:** after support declarations, attacker then defender, before dice;
   a post-dice window handles GW-05/GW-06. Data-driven: all seven printed action combat cards
-  plus GW-03–GW-06; A061/A066 expose their modes.
+  plus GW-03–GW-06; A061 applies its +2 and no-mines clauses together, A066 chooses no-mines
+  or a +1 to either side.
 - **A058 Siege Guns:** enemy fort only; reduces it two levels before dice and queues the
   end-of-battle draw; if the fort was the only defender the battle ends before dice and the
   attacker advances.
@@ -477,8 +478,9 @@ paths and suites (15.0's pass cap, 15.5's capital ending, 16.1.3(2)'s blockade v
   victory**, not a war-level major victory (`G.war.victor` unset).
 - **A062 Miscommunication:** explicit choice of a space that cannot support; denies it for
   the battle, strips committed support, recomputes BDRM; a decline reopens the choice;
-  queues the extra draw. **Extra draws:** A058/A059/A062 queue `battle.extraDraws`, drawn by
-  `finishBattle` even pre-dice.
+  queues the extra draw. **Extra draws:** A060/A061/A058/A059/A062/A066 queue
+  `battle.extraDraws` (A043 too, except its discard-pile play), drawn by `finishBattle`
+  even pre-dice.
 - **GW-05** both modes: post-dice side choice, one reroll per battle, recomputed
   differential/losses; its event mode flips one facedown in-front card (once per
   impulse). Typed `response`; consumed into `G.gw.discard`. **GW-03/GW-04:** placed face

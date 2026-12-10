@@ -53,7 +53,7 @@ export type ActionId =
   | "recruitArmy" | "recruitCw" | "recruitReserve" | "recruitEc" | "polishArmy" | "polishReserve"
   | "minorArmy" | "minorSquadron" | "minorDreadnought" | "minorEliteCorps"
   | "buildSquadron" | "buildDreadnought" | "refitFleet" | "buildFort" | "buildFort2" | "upgradeFort"
-  | "buildEf" | "moveEf"
+  | "buildEf" | "moveEf" | "rebuildEliteEf"
   | "influence" | "diplomacy" | "minorAlliance" | "removeInfluence" | "breakAlliance" | "pacify"
   | "pacifyA065Marker"
   | "move" | "gwNaval" | "gwMarch" | "gwRail" | "refit" | "rapidDeploy"
@@ -82,6 +82,7 @@ export const ACTION_COSTS: Record<ActionId | "rebuildZouave" | "placeMpit", numb
   upgradeFort: 1,
   buildEf: 2,
   moveEf: 1,
+  rebuildEliteEf: 1,
   influence: 1,
   diplomacy: 1,
   minorAlliance: 3,
@@ -110,7 +111,7 @@ export const ACTION_COSTS: Record<ActionId | "rebuildZouave" | "placeMpit", numb
 export const ACTION_COST_ORDER: readonly ActionId[] = [
   "recruitArmy", "recruitReserve", "recruitEc", "recruitCw", "polishArmy", "polishReserve",
   "minorArmy", "minorSquadron", "minorDreadnought", "minorEliteCorps",
-  "buildSquadron", "buildDreadnought", "refitFleet", "buildFort", "buildFort2", "upgradeFort", "buildEf", "moveEf",
+  "buildSquadron", "buildDreadnought", "refitFleet", "buildFort", "buildFort2", "upgradeFort", "buildEf", "moveEf", "rebuildEliteEf",
   "influence", "diplomacy", "pacify", "removeInfluence", "minorAlliance", "breakAlliance",
   "move", "deployReserves", "landBattle", "navalBattle", "gwDraft", "gwDeploy", "gwElite",
   "refit", "gwMarch", "gwRail", "gwNaval", "rapidDeploy",
@@ -135,6 +136,7 @@ const LABELS: Record<ActionId | "rebuildZouave" | "placeMpit", {en: string; zh: 
   upgradeFort: {en: "Upgrade fort", zh: "升级要塞"},
   buildEf: {en: "Build expeditionary force", zh: "建造远征军"},
   moveEf: {en: "Move expeditionary force here", zh: "远征军移至此处"},
+  rebuildEliteEf: {en: "Rebuild elite colonial EF", zh: "重建精锐殖民远征军"},
   influence: {en: "Place influence", zh: "放置影响标记"},
   diplomacy: {en: "Place diplomacy", zh: "放置外交标记"},
   minorAlliance: {en: "Minor alliance", zh: "小国联盟"},
@@ -379,6 +381,7 @@ const ACTION_PHASE_FAMILY: Partial<Record<ActionId, ActionFamily>> = {
   upgradeFort: "buildFort",
   buildEf: "buildEf",
   moveEf: "buildEf",
+  rebuildEliteEf: "buildEf",
   influence: "placeInfluence",
   diplomacy: "placeDiplomacy",
   minorAlliance: "minorAlliance",
@@ -776,6 +779,17 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
         id: "moveEf", group: "build", enabled: moveEnabled,
         reason: moveEnabled ? undefined : efReason ?? spendReason(ACTION_COSTS.moveEf),
         run: () => doAction(() => moves.buildEf(space, selectedUnit)),
+      });
+    }
+    // A078: "If destroyed it can be rebuilt for 1 CP."  `removeUnit` records
+    // one rebuild debt for each destroyed elite colonial EF; the counter check
+    // keeps the row off the board while the EF is still alive.
+    if (Number(me.flags.eliteColonialEfRebuild ?? 0) > 0 && hasCounterFor(G, viewer, "expeditionary")) {
+      const rebuildEnabled = efReason === null && canSpend(ACTION_COSTS.rebuildEliteEf);
+      push({
+        id: "rebuildEliteEf", group: "build", enabled: rebuildEnabled,
+        reason: rebuildEnabled ? undefined : efReason ?? spendReason(ACTION_COSTS.rebuildEliteEf),
+        run: () => doAction(() => moves.rebuildEliteColonialEf(space)),
       });
     }
   }

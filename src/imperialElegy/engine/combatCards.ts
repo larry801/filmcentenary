@@ -192,27 +192,8 @@ export const COMBAT_CARD_DEFS: readonly CombatCardDefinition[] = [
       requiresNoDreadnoughts: true,
     },
     notes: ["noMines"],
-    // Both clauses apply (not a choice); two modes let a caller resolve either one.
-    modes: [
-      {
-        id: "navalDrm",
-        label: "Ironclads: +2 naval battle modifier",
-        labelZh: "铁甲舰：+2 海战修正",
-        kind: "drm",
-        drm: 2,
-        target: "self",
-        notes: [],
-      },
-      {
-        id: "noMines",
-        label: "Ironclads: the defender does not roll for mines",
-        labelZh: "铁甲舰：防守方不掷水雷",
-        kind: "noMines",
-        drm: 0,
-        target: "self",
-        notes: ["noMines"],
-      },
-    ],
+    // The printed card grants both clauses together: +2 and no mines.  Do not
+    // expose them as alternative modes; a single default mode keeps the pair.
   },
   {
     id: "IE-A062",
@@ -257,11 +238,20 @@ export const COMBAT_CARD_DEFS: readonly CombatCardDefinition[] = [
       },
       {
         id: "navalDrm",
-        label: "Give one side a +1 naval battle modifier",
-        labelZh: "给一方 +1 海战修正",
+        label: "Give your side a +1 naval battle modifier",
+        labelZh: "给你方 +1 海战修正",
         kind: "drm",
         drm: 1,
         target: "self",
+        notes: [],
+      },
+      {
+        id: "drmOpponent",
+        label: "Give the opposing side a +1 naval battle modifier",
+        labelZh: "给对方 +1 海战修正",
+        kind: "drm",
+        drm: 1,
+        target: "opponent",
         notes: [],
       },
     ],

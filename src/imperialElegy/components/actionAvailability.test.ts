@@ -173,6 +173,17 @@ describe("spaceActions: no drift against the engine", () => {
       if (G.cpRemaining !== before) expect(before - G.cpRemaining).toBe(ACTION_COSTS.buildEf);
     }
   });
+
+  test("A078's destroyed elite colonial EF offers a 1 CP rebuild row", () => {
+    const G = game("GE", 2);
+    G.powers.GE.flags.eliteColonialEfRebuild = 1;
+    const rebuild = row(spaceActions(input({G, viewer: "GE", space: "berlin"})), "rebuildEliteEf");
+    expect(rebuild?.cost).toBe(1);
+    expect(rebuild?.enabled).toBe(true);
+
+    delete G.powers.GE.flags.eliteColonialEfRebuild;
+    expect(row(spaceActions(input({G, viewer: "GE", space: "berlin"})), "rebuildEliteEf")).toBeUndefined();
+  });
 });
 
 describe("spaceActions: enabled means the engine says yes", () => {

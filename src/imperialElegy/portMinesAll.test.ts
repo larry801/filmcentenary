@@ -127,7 +127,7 @@ describe("19.4 every port key has mines", () => {
     const battle = beginNavalBattle(G, ctx, "UK", "north-atlantic", "brittany");
     if (!battle) throw new Error("naval battle did not start");
     expect(battle.notes).toContain("minefield");
-    expect(resolvePending(G, makeCtx([], seat("UK")), "card:IE-A061:noMines")).toBeUndefined();
+    expect(resolvePending(G, makeCtx([], seat("UK")), "card:IE-A061")).toBeUndefined();
     // The mode is applied and the battle then resolves without any mine dice.
     expect(G.log.filter((entry) => entry.key === "battleRoll").pop()?.args?.mines).toBe(0);
   });

@@ -219,16 +219,17 @@ describe("action combat cards", () => {
     const navalBattle = beginNavalBattle(naval, makeCtx(), "UK", "london", "north-atlantic");
     expect(navalBattle).not.toBeNull();
 
-    // Multi-mode cards offer one mode-qualified option per printed alternative.
+    // A061's two clauses are one combined card; A066's +1 may go to either side.
     expect(cardOptionIds(naval)).toEqual([
-      "card:IE-A061:navalDrm",
-      "card:IE-A061:noMines",
+      "card:IE-A061",
       "card:IE-A066:noMines",
       "card:IE-A066:navalDrm",
+      "card:IE-A066:drmOpponent",
     ]);
     expect(cardOptionIds(naval).filter((id) => id.startsWith("card:IE-A066:"))).toEqual([
       "card:IE-A066:noMines",
       "card:IE-A066:navalDrm",
+      "card:IE-A066:drmOpponent",
     ]);
   });
 
@@ -391,7 +392,7 @@ describe("naval mine deferral", () => {
     // The roll is deferred until after the card window.
     expect(battle.mines).toBe(0);
     expect(G.pending?.kind).toBe("combatCard");
-    expect(cardOptionIds(G)).toEqual(["card:IE-A061:navalDrm", "card:IE-A061:noMines"]);
+    expect(cardOptionIds(G)).toEqual(["card:IE-A061"]);
 
     playCombatCard(G, ctx, "IE-A061");
     const applied = G.battle;

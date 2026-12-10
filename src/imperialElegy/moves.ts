@@ -2058,6 +2058,25 @@ export const buildEf = (G: ImperialElegyState, ctx: Ctx, space: SpaceId, existin
   return undefined;
 };
 
+/** A078: an elite colonial EF destroyed in battle can be rebuilt for 1 CP. */
+export const rebuildEliteColonialEf = (G: ImperialElegyState, ctx: Ctx, space: SpaceId): string | void => {
+  const playerID = ctx.playerID ?? null;
+  const power = requireActive(G, ctx, playerID);
+  if (power === INVALID_MOVE) return INVALID_MOVE;
+  const debt = Number(G.powers[power].flags.eliteColonialEfRebuild ?? 0);
+  if (debt <= 0) return INVALID_MOVE;
+  if (requireActionFamily(G, "buildEf") === INVALID_MOVE) return INVALID_MOVE;
+  if (!efDestinationAllowed(G, space, power)) return INVALID_MOVE;
+  // The printed cost is 1 CP; a destroyed counter must be back in the pool.
+  if (!hasCounterFor(G, power, "expeditionary")) return INVALID_MOVE;
+  if (requireCp(G, ctx, playerID, 1) === INVALID_MOVE) return INVALID_MOVE;
+  if (debt === 1) delete G.powers[power].flags.eliteColonialEfRebuild;
+  else G.powers[power].flags.eliteColonialEfRebuild = debt - 1;
+  placeUnit(G, power, "eliteColonialEf", space, 1, {elite: true, flags: {a078: true}});
+  log(G, power, "eliteColonialEfRebuilt", {space});
+  return undefined;
+};
+
 export const placeInfluence = (G: ImperialElegyState, ctx: Ctx, space: SpaceId): string | void => {
   const playerID = ctx.playerID ?? null;
   // 15.2 / 27.5: the phase gate runs before the wallet.

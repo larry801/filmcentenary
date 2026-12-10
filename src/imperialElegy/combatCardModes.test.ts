@@ -100,31 +100,31 @@ const modeById = (defId: CardId, modeId: string): CombatCardMode => {
 // Mode tables
 
 describe("combatCardModes", () => {
-  test("IE-A066 prints a no-mines mode and a +1 naval DRM mode", () => {
+  test("IE-A066 prints a no-mines mode and +1 modes for either side", () => {
     const def = COMBAT_CARD_BY_ID["IE-A066"];
     const modes = combatCardModes(def);
 
-    expect(modes).toHaveLength(2);
-    expect(modes.map((mode) => mode.id)).toEqual(["noMines", "navalDrm"]);
+    expect(modes).toHaveLength(3);
+    expect(modes.map((mode) => mode.id)).toEqual(["noMines", "navalDrm", "drmOpponent"]);
     expect(modes[0]).toMatchObject({kind: "noMines", drm: 0, target: "self"});
     expect(modes[0].notes).toContain("noMines");
     expect(modes[1]).toMatchObject({kind: "drm", drm: 1, target: "self"});
     expect(modes[1].notes).toEqual([]);
+    expect(modes[2]).toMatchObject({kind: "drm", drm: 1, target: "opponent"});
+    expect(modes[2].notes).toEqual([]);
     for (const mode of modes) {
       expect(mode.label.length).toBeGreaterThan(0);
       expect(mode.labelZh.length).toBeGreaterThan(0);
     }
   });
 
-  test("IE-A061 exposes its two printed clauses as modes", () => {
+  test("IE-A061 keeps its two printed clauses together in one mode", () => {
     const def = COMBAT_CARD_BY_ID["IE-A061"];
     const modes = combatCardModes(def);
 
-    expect(modes).toHaveLength(2);
-    expect(modes.map((mode) => mode.id)).toEqual(["navalDrm", "noMines"]);
-    expect(modes[0]).toMatchObject({kind: "drm", drm: 2, target: "self"});
-    expect(modes[1]).toMatchObject({kind: "noMines", drm: 0, target: "self"});
-    expect(modes[1].notes).toContain("noMines");
+    expect(modes).toHaveLength(1);
+    expect(modes[0]).toMatchObject({id: "default", kind: "drm", drm: 2, target: "self"});
+    expect(modes[0].notes).toContain("noMines");
   });
 
   test("single-mode cards synthesize a default mode from the legacy fields", () => {
@@ -152,10 +152,10 @@ describe("availableCombatCardModes", () => {
     setHand(G, "GE", ["IE-A066"]);
 
     const entries = availableCombatCardModes(G, "GE", navalBattle());
-    expect(entries).toHaveLength(2);
-    expect(entries.map((entry) => entry.cardId)).toEqual(["IE-A066", "IE-A066"]);
-    expect(entries.map((entry) => entry.mode.id)).toEqual(["noMines", "navalDrm"]);
-    expect(entries.map((entry) => entry.mode.kind)).toEqual(["noMines", "drm"]);
+    expect(entries).toHaveLength(3);
+    expect(entries.map((entry) => entry.cardId)).toEqual(["IE-A066", "IE-A066", "IE-A066"]);
+    expect(entries.map((entry) => entry.mode.id)).toEqual(["noMines", "navalDrm", "drmOpponent"]);
+    expect(entries.map((entry) => entry.mode.kind)).toEqual(["noMines", "drm", "drm"]);
   });
 
   test("offers neither Damn the Torpedoes mode in a land battle", () => {
@@ -174,17 +174,17 @@ describe("availableCombatCardModes", () => {
       "FR",
       navalBattle({cardSide: "defender"}),
     );
-    expect(entries).toHaveLength(2);
+    expect(entries).toHaveLength(3);
     expect(entries.every((entry) => entry.cardId === "IE-A066")).toBe(true);
   });
 
-  test("offers both Ironclads modes at sea and none on land", () => {
+  test("offers Ironclads as one combined mode at sea and none on land", () => {
     const G = fresh();
     setHand(G, "GE", ["IE-A061"]);
 
     expect(
       availableCombatCardModes(G, "GE", navalBattle()).map((entry) => entry.mode.id),
-    ).toEqual(["navalDrm", "noMines"]);
+    ).toEqual(["default"]);
     expect(availableCombatCardModes(G, "GE", landBattle())).toEqual([]);
   });
 
@@ -256,29 +256,14 @@ describe("applyCombatCardModeToBattle", () => {
     expect(after.defenderDrm).toBe(0);
   });
 
-  test("Ironclads modes resolve the +2 and the no-mines clause separately", () => {
+  test("Ironclads applies its +2 and no-mines clauses together", () => {
     const def = COMBAT_CARD_BY_ID["IE-A061"];
     const battle = navalBattle({cardSide: "attacker", mines: 2});
 
-    const drmOnly = applyCombatCardModeToBattle(battle, def, modeById("IE-A061", "navalDrm"));
-    expect(drmOnly.attackerDrm).toBe(2);
-    expect(drmOnly.mines).toBe(2);
-    expect(drmOnly.notes).toEqual([]);
-
-    const minesOnly = applyCombatCardModeToBattle(battle, def, modeById("IE-A061", "noMines"));
-    expect(minesOnly.attackerDrm).toBe(0);
-    expect(minesOnly.mines).toBe(0);
-    expect(minesOnly.notes).toContain("noMines");
-
-    // Applying both clauses reproduces the printed combined effect.
-    const both = applyCombatCardModeToBattle(
-      drmOnly,
-      def,
-      modeById("IE-A061", "noMines"),
-    );
-    expect(both.attackerDrm).toBe(2);
-    expect(both.mines).toBe(0);
-    expect(both.notes).toEqual(["noMines"]);
+    const applied = applyCombatCardToBattle(battle, def);
+    expect(applied.attackerDrm).toBe(2);
+    expect(applied.mines).toBe(0);
+    expect(applied.notes).toContain("noMines");
   });
 });
 
