@@ -10,6 +10,12 @@ The self-play harness already proved the engine does not crash, does not deadloc
 does not refuse its own legal moves; this catalog covers the other half, that the states
 it produces are ones the printed rules allow. It replaces six ad-hoc `harness.ts` checks.
 
+**Scope exception.** The online **tabletop correction mode** (`G.tabletop`, the host-only
+`tabletop*` moves) deliberately lets a host record a state the printed rules may not have
+produced: the table is the authority there. The catalog therefore describes engine-driven
+play only; a census never dispatches a correction move, and a corrected match is expected
+to be judged by its own table, not by these invariants.
+
 ## Commands
 
 ```sh

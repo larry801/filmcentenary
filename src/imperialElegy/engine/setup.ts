@@ -31,10 +31,12 @@ import {italyMpitOf} from "./italyEntry";
 import {
   botPowersOf,
   declaresBotDifficulty,
+  firstHumanSeat,
   parseBotDifficulty,
   parseBotPowers,
   parseNoGw,
   parseScenarioId,
+  parseTabletop,
 } from "../configuration";
 import {initialNonPlayerBuildBox} from "./endPhase";
 import {
@@ -88,10 +90,17 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   const scenarioId = parseScenarioId(setupData);
   const def: ScenarioDef = scenarioById(scenarioId);
   const noGw = parseNoGw(setupData);
+  // Tabletop correction mode is online-only: the lobby writes the flag, the
+  // local shells never do.  The host is the first human seat, which is exactly
+  // the seat the lobby sends the creator to; pinning it here keeps correction
+  // rights with that seat even after a later handover.
+  const tabletop = parseTabletop(setupData);
+  const tabletopHost = tabletop ? POWERS[firstHumanSeat(bots)] ?? "GE" : undefined;
   const buildPoints = initialBuildPoints(def);
   const G: ImperialElegyState = {
     scenario: scenarioId,
     ...(noGw ? {noGw: true} : {}),
+    ...(tabletop ? {tabletop: true, tabletopHost} : {}),
     ...(buildPoints === undefined ? {} : {buildPoints}),
     turn: def.firstTurn,
     decade: decadeForScenarioTurn(def.firstTurn),

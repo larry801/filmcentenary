@@ -101,6 +101,17 @@ import {
   showCard,
   startWarManeuver,
   surrender,
+  tabletopCard,
+  tabletopFlag,
+  tabletopFort,
+  tabletopPacification,
+  tabletopPower,
+  tabletopSpace,
+  tabletopUnitAdd,
+  tabletopUnitMove,
+  tabletopUnitOwner,
+  tabletopUnitRemove,
+  tabletopUnitSteps,
   tsrrRailMove,
   useCpChain,
   useJihad,
@@ -212,11 +223,22 @@ const ALL_MOVES = {
   gwEndTurn,
   endTurn,
   revealEasternAmbitions,
+  tabletopCard,
+  tabletopFlag,
+  tabletopFort,
+  tabletopPacification,
+  tabletopPower,
+  tabletopSpace,
+  tabletopUnitAdd,
+  tabletopUnitMove,
+  tabletopUnitOwner,
+  tabletopUnitRemove,
+  tabletopUnitSteps,
 };
 // 11.0/11.1: these moves read a hand and both sides' offers, and settlement draws from
 // `ctx.random`; `redact` keeps arguments out of other seats' logs. They stay
 // `client: true` because a hotseat reducer runs them locally.
-const SENSITIVE_MOVES = new Set(["playCard", "playGwCardMove", "playResponseCard", "chooseHomeCard", "chooseGoal", "chooseWarAim", "resolvePending", "declinePending", "industrialize", "cpChain", "useCpChain", "saveCard", "showCard", "hideCard", "proposeDeal", "respondDeal", "counterDeal", "withdrawDeal"]);
+const SENSITIVE_MOVES = new Set(["playCard", "playGwCardMove", "playResponseCard", "chooseHomeCard", "chooseGoal", "chooseWarAim", "resolvePending", "declinePending", "industrialize", "cpChain", "useCpChain", "saveCard", "showCard", "hideCard", "proposeDeal", "respondDeal", "counterDeal", "withdrawDeal", "tabletopCard"]);
 const MOVES = Object.fromEntries(Object.entries(ALL_MOVES).map(([name, move]) => [
   name,
   SENSITIVE_MOVES.has(name) ? {move, redact: true as const} : move,

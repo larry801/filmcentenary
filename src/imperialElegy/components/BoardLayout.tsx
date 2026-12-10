@@ -44,6 +44,7 @@ import {DecisionModal} from "./DecisionModal";
 import {BattleResultModal} from "./BattleResultModal";
 import {CityOfLightResultModal} from "./CityOfLightResultModal";
 import {Toast} from "./Toast";
+import {TabletopPanel} from "./TabletopPanel";
 import {readShowUnavailable, writeShowUnavailable} from "./preferences";
 import {MobileDock, type MobileDockTab} from "./MobileDock";
 import {MapHud} from "./MapHud";
@@ -53,7 +54,7 @@ import {phaseAnchor} from "./phaseSteps";
 import {useDocumentLocale} from "./useDocumentLocale";
 import {mobileTabForTurnTab, resolveTurnTab, turnTabForMobileTab, type TurnTab} from "./turnPanelTab";
 import {botDifficultyLabel} from "./localSetup";
-import {botDifficultyOf} from "../configuration";
+import {botDifficultyOf, tabletopHostOf} from "../configuration";
 import {UNDO_MOVE} from "../engine/undo";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import type {BoardModel} from "./useBoardModel";
@@ -646,6 +647,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     : null;
 
   const [showUnavailableMenu, setShowUnavailableMenu] = React.useState<boolean>(() => readShowUnavailable());
+  // Tabletop correction console (online host only; the moves refuse in every
+  // other mode/seat, so this is purely the entry point).
+  const [tabletopOpen, setTabletopOpen] = React.useState(false);
   const setUnavailablePreference = (open: boolean) => {
     setShowUnavailableMenu(open);
     writeShowUnavailable(open);
@@ -870,6 +874,22 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             onClick={() => { close(); setRefAnchor("rules:crt"); }}>{t.rulesCoverage}</button>
         </div>
       </div>
+      {G.tabletop === true && viewer !== null && tabletopHostOf(G) === viewer && !isBotViewer && (
+        <div className="ie-map-menu-section">
+          <span className="ie-map-menu-title">{bi(locale, "Tabletop", "桌游")}</span>
+          <div className="ie-map-menu-row ie-command-menu">
+            <button
+              type="button"
+              className="ie-view-chip"
+              data-testid="ie-tabletop-open"
+              title={bi(locale, "Record what the physical table actually did", "记录实体桌面实际发生的结果")}
+              onClick={() => { close(); setTabletopOpen(true); }}
+            >
+              {bi(locale, "Tabletop corrections", "桌游修正")}
+            </button>
+          </div>
+        </div>
+      )}
       {seatUi.shellMenu !== undefined && (
         <div className="ie-map-menu-section">
           <span className="ie-map-menu-title">{bi(locale, "This game", "本局")}</span>
@@ -1270,6 +1290,17 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       {/* A refused move is explained here: the engine answers a bare
           INVALID_MOVE, so the board says what it tried and why it is not allowed,
           without stealing focus or blocking the map. */}
+      <TabletopPanel
+        G={G}
+        moves={moves}
+        viewer={viewer}
+        locale={locale}
+        open={tabletopOpen}
+        onClose={() => setTabletopOpen(false)}
+        doAction={doAction}
+        confirmActions={confirmActions}
+      />
+
       <Toast toast={toast} locale={locale} onDismiss={dismissToast}/>
 
       <ReferenceDrawer
