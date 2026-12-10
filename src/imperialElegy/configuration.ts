@@ -37,9 +37,9 @@ export const IE_SCENARIO_SETUP_KEY = "scenario" as const;
 export const IE_NO_GW_SETUP_KEY = NO_GW_SETUP_KEY;
 
 /**
- * `setupData` key carrying the tabletop correction mode.  Online matches only:
- * the lobby writes it, and the engine then exposes the `tabletop*` correction
- * moves to the host seat.  Local shells never pass it.
+ * `setupData` key carrying the tabletop correction mode.  The online lobby and
+ * the solo setup page write it; the engine then exposes the `tabletop*`
+ * correction moves to the host seat.  Local hotseat never passes it.
  */
 export const IE_TABLETOP_SETUP_KEY = "tabletop" as const;
 

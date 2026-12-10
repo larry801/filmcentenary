@@ -26,6 +26,7 @@ import {
   loadNoGw,
   loadScenario,
   loadSoloPower,
+  loadTabletop,
   scenarioSummary,
   soloBotSeats,
   soloSetupData,
@@ -48,8 +49,9 @@ const soloGameFor = (
   noGw: boolean,
   botDifficulty: BotDifficulty,
   bots: readonly Power[],
+  tabletop: boolean,
 ): typeof ImperialElegyGameDef => {
-  const key = `${power}:${scenario}:${noGw ? "noGw" : "normal"}:${botDifficulty}`;
+  const key = `${power}:${scenario}:${noGw ? "noGw" : "normal"}:${botDifficulty}:${tabletop ? "tabletop" : "normal"}`;
   const cached = soloGames.get(key);
   if (cached !== undefined) return cached;
   const game = withUndo({
@@ -58,7 +60,7 @@ const soloGameFor = (
       // Rule 34: the engine must know which seats are bots, or 34.1's NG counts
       // and 34.4.5's free bot redeployment never apply; 34.1 shares the one
       // difficulty level across every bot seat.
-      setupImperialElegy(ctx, soloSetupData(power, scenario, noGw, botDifficulty)),
+      setupImperialElegy(ctx, soloSetupData(power, scenario, noGw, botDifficulty, tabletop)),
   });
   soloGames.set(key, game);
   return game;
@@ -77,11 +79,12 @@ const soloClientFor = (
   noGw: boolean,
   botDifficulty: BotDifficulty,
   bots: readonly Power[],
+  tabletop: boolean,
 ): SoloClients => {
-  const key = `${power}:${scenario}:${noGw ? "noGw" : "normal"}:${botDifficulty}`;
+  const key = `${power}:${scenario}:${noGw ? "noGw" : "normal"}:${botDifficulty}:${tabletop ? "tabletop" : "normal"}`;
   const cached = soloClients.get(key);
   if (cached !== undefined) return cached;
-  const game = soloGameFor(power, scenario, noGw, botDifficulty, bots);
+  const game = soloGameFor(power, scenario, noGw, botDifficulty, bots, tabletop);
   const created: SoloClients = {
     Player: Client({
       numPlayers: POWERS.length,
@@ -118,6 +121,7 @@ const LocalImperialElegySoloMatch = () => {
   const [scenario] = React.useState<ScenarioId>(loadScenario);
   const [noGw] = React.useState<boolean>(loadNoGw);
   const [botDifficulty] = React.useState<BotDifficulty>(loadBotDifficulty);
+  const [tabletop] = React.useState<boolean>(loadTabletop);
   const [session] = React.useState<number>(() => Date.now());
   const [confirmNewGame, setConfirmNewGame] = React.useState(false);
   // Set when a bot's escape move was refused too: the match cannot advance on
@@ -135,7 +139,7 @@ const LocalImperialElegySoloMatch = () => {
   const bots = soloBotSeats(power);
   const index = POWERS.indexOf(power);
   const matchID = `ie_solo_${power}_${session}`;
-  const {Player, Bot} = soloClientFor(power, scenario, noGw, botDifficulty, [...bots]);
+  const {Player, Bot} = soloClientFor(power, scenario, noGw, botDifficulty, [...bots], tabletop);
   const summary = scenarioSummary(scenario, noGw, locale, t);
 
   // "New game" returns to the solo setup page (power and scenario chosen again);
@@ -158,6 +162,11 @@ const LocalImperialElegySoloMatch = () => {
         <span className="ie-muted ie-solo-match-difficulty" data-testid="ie-solo-match-difficulty">
           {t.botDifficultyLabel}: {botDifficultyLabel(botDifficulty, locale)}
         </span>
+        {tabletop && (
+          <span className="ie-chip" data-testid="ie-solo-match-tabletop">
+            {locale === "en" ? "Tabletop corrections" : "桌游修正"}
+          </span>
+        )}
         <button
           type="button"
           className="ie-btn secondary ie-btn-xs"
