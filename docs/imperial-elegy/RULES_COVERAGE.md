@@ -195,6 +195,10 @@ submarine gate, 25.4's outbreak stability grant and 27.3's 0-budget Exhaustion.
   continuation (`NavalTransitState` / `NavalContinuationState.allies`;
   `navalMoveAllies` keeps the singular `ally` for GW saves). Coverage:
   `jointNaval.test.ts` (7, three transit cases), `jointTransitInterception.test.ts`.
+  A GW joint operation may also start its two contingents in different boxes: each
+  traces its own 12.3 route to the shared destination (`performGwManeuver`'s
+  `splitStart`), with a transit interception still requiring them to move together
+  first. Coverage: `jointTransitInterception.test.ts` (split-start case).
 
 ## Partial-section audit (2026-11-23, second pass)
 
@@ -217,7 +221,7 @@ against the book and the March 2026 errata. §8, §9–12, §20, §24–32 and �
   discarded-mandatory trigger (`effects.ts`'s `discardRandomHandCardTriggering`/
   `queueMandatoryDiscardTrigger`/`drainMandatoryDiscardQueue`, A073/A109), 12.8's generic
   minor EC (`minorBuildDecision`/`buildForMinor`) and 12.15's `specialRedeployPath` (10).
-  9.1.3 timing and 12.14 chain granularity remain interpretation notes.
+  9.1.3's triggered response moments (`responseTriggers.test.ts`) and 12.14's one-action granularity (`cpChainRules.test.ts`) are closed.
 - **§13–17:** Denmark's 3rd Choice is Austria (13.4.3) and 13.4.4's Qing army sits in the
   **targeted key** (`seekingAid.test.ts`, `rulesCompletion.test.ts`); 15.5 ends the maneuver
   step on a primary capital loss and 16.1.3(2) computes the 17.1 blockade at settlement
@@ -505,7 +509,8 @@ paths and suites (15.0's pass cap, 15.5's capital ending, 16.1.3(2)'s blockade v
   card for CP** (`useCpChain(cardId)`), its CP joining the chain, the single action capped
   at 4 CP; the funding card is not one of the two (errata); cards stay face-up and are
   discarded at phase end, CP not carried over. `spendCpFor`/`requireColonialCp` mark the
-  one funded action; chained cards cannot industrialize.
+  one funded action, which may itself cost more than one CP (up to the printed 4); a
+  second action is refused (`cpChainRules.test.ts`). Chained cards cannot industrialize.
 - **Industrialisation:** card + end-phase roll (`d6 + CP + DRM` vs 5; RU/OT 6),
   `autoIndustry` carrying a failure; the home card may serve as the industry card and returns
   to the home slot after the roll; `resolveEnd` uses `industryTarget`/`industryRollNeeded`. A
@@ -836,8 +841,9 @@ paths and suites (15.0's pass cap, 15.5's capital ending, 16.1.3(2)'s blockade v
     its alliance, minor ally markers reassigned. **22.4** places one army in Rome, two on the
     frontier, the squadron in Naples/Piedmont; **15.6** records an ally knockout on capital
     loss. **28.1** trenches are live (`beginGwTurn` at GW turn 1; attacks need a full-strength
-    army and cost the extra step; support halved); the old
-    `greatWar.ts#beginGwPlanning` helper is gone.
+    army and cost the extra step; support halved; GW-06's no-retreat clause keeps a
+    losing same-space attacker in place so the marker can shift to defender advantage,
+    `trenchCreation.test.ts`); the old `greatWar.ts#beginGwPlanning` helper is gone.
   - **29.1 blockade** tracks the set from capital→naval-box LoC (Baltic/Black Sea endings; RU
     Pacific needs the TSRR; hops respect a closed Suez and a refused Dardanelles), cuts each
     maximum industry by 1 per GW year (floor 3); the US North Atlantic check is part of the

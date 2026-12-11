@@ -16,7 +16,7 @@ import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {BISMARCK_HOME_CARD, minorAlliesOf, warDeclarationEntitlement} from "./engine/rules";
 import {allyCallEligibility, warBudgetFor, warCardCp} from "./engine/limitedWar";
-import {BISMARCK_CARD, declareWar, declinePending, pass, passWarMove, playCard, resolvePending, startWarManeuver, surrender} from "./moves";
+import {BISMARCK_CARD, chooseWarPrimary, declareWar, declinePending, pass, passWarMove, playCard, resolvePending, startWarManeuver, surrender} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -176,6 +176,29 @@ describe("Otto von Bismarck's war of unification", () => {
     expect(G.war!.defender).toBe("AU");
     expect(G.war!.coDefenders).toEqual(["FR"]);
     expect(G.war!.budgets.FR).toBe(warBudgetFor(G, "FR", 0));
+  });
+
+  test("the current primary may concede to the co-defender (14.1)", () => {
+    const G = bismarckImpulse();
+    playBismarck(G);
+    expect(declareWar(G, makeCtx([], seat("GE")), "FR", "unification", ["alsace-lorraine"], 3, {
+      secondTarget: "AU",
+    })).toBeUndefined();
+    expect(G.war!.defender).toBe("FR");
+    // Only the current primary can concede; the co-defender cannot seize primacy.
+    expect(chooseWarPrimary(G, makeCtx([], seat("AU")), "AU")).toBe(INVALID_MOVE);
+    const frBudget = G.war!.budgets.FR;
+    const auBudget = G.war!.budgets.AU;
+    expect(chooseWarPrimary(G, makeCtx([], seat("FR")), "AU")).toBeUndefined();
+    expect(G.war!.defender).toBe("AU");
+    expect(G.war!.coDefenders).toEqual(["FR"]);
+    expect(G.war!.defenderAllies).toContain("FR");
+    expect(G.war!.defenderAllies).not.toContain("AU");
+    expect(G.war!.budgets.AU).toBe(frBudget);
+    expect(G.war!.budgets.FR).toBe(auBudget);
+    expect(G.war!.primarySettled).toBe(true);
+    // Settled once; the other direction is not a second negotiation.
+    expect(chooseWarPrimary(G, makeCtx([], seat("AU")), "FR")).toBe(INVALID_MOVE);
   });
 
   test("the attacker may forbid other players from joining the war", () => {

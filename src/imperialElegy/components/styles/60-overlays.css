@@ -990,3 +990,33 @@
   flex: 1 1 auto;
   min-width: 0;
 }
+
+/* 22.1/22.3.1 — the Italy-table result.  Same one-dialog language as the City of
+   Light report; the narrative rows get a public visual instead of only a log line. */
+.ie-italy-table-modal { width: min(560px, 100%); max-height: min(88dvh, 560px); }
+
+.ie-italy-table-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--ie-space-2);
+  border-bottom: 1px solid var(--ie-rule);
+}
+
+.ie-italy-table-seat { color: var(--ie-brass-soft); font-size: var(--ie-font-sm); }
+
+.ie-italy-table-result { color: var(--ie-on-dark-2); font-size: var(--ie-font-lg); font-weight: var(--ie-font-lg-weight); line-height: var(--ie-font-lg-line); }
+
+.ie-italy-table-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ie-space-2) var(--ie-space-4);
+  margin: var(--ie-space-3) 0 0;
+  padding: 0;
+}
+
+.ie-italy-table-facts div { display: flex; flex-direction: column; gap: 1px; }
+
+.ie-italy-table-facts dt { color: var(--ie-on-dark-2); font-size: var(--ie-font-xs); }
+
+.ie-italy-table-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }

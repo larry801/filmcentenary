@@ -220,10 +220,12 @@ Per 14.1 the defenders settle who is primary, else the attacker decides.
 | 2026-11-22 | `DeclareWarOptions.secondTarget`/`primary` became `WarTarget` ("minor + player", "minor + minor" in one move); 13.4's order kept (first target through 13.4.1/13.4.2, the rest as `coDefenderMinors`), only players as `primary`, `warTargetKey`/`warTargetFromKey` encoding a target as a string so it crosses the Napoleon-legacy and 13.4.1/13.4.2 decisions; UI `ie-war-second-power` fed by `declarationSecondTargets`, space list the union of `declarationObjectives`/`declarationSecondObjectives` (13.0's two-space cap), new `ie-war-nonplayer-aid` (diplomacy holder → 13.4.3's 1/2/3, `(*)` a die contest, read from `seekingAidSlots`; "defends alone (15.4.2)" under forbid-join). Tests: `declarationTargets.test.ts` (6), `components/warDeclarationPanel.test.tsx` (4), one e2e case. |
 | 2026-11-24 | 13.4.5: an unallied minor paired with an allied one allies *immediately* past the five-ally cap — `applyMinorAidAlliance` marks all its spaces (4.2.1's cap ignored, no marker after a refusal), the ally is primary defender regardless of order, and neither 13.4.1 nor 13.4.2 opens even under forbid-join; `declarationSecondTargets` shows allied minors as `Hanover (Austria)`. Per-target aims: the box needs its own legal objective (`declarationObjectives(G, power, entitlement, candidate, aim)`) instead of the union, leaving France (Alsace-Lorraine), Bavaria, Denmark, Hanover, Saxony — Austria only when it holds a German space or is allied to a minor that does; `ie-war-nonplayer-aid` states the five-ally point, `ie-war-nonplayer-pair-preview` warns before choosing. Tests: `bismarckWar.test.ts` (example, order independence, cap, player second target, refusal), `declarationTargets.test.ts`, `components/warDeclarationPanel.test.tsx`, `e2e/imperial-elegy-controls.spec.ts`. |
 
-**建模边界（仍是近似）:** at most two targets (14.1), `coDefenders` one element beyond that; `primary` is
-attacker-chosen (14.1's fallback, no defender negotiation); the second defender shares treaties but losing
-its capital follows 15.6's ally knockout, not a primary's war-ending; a non-player second target also
-triggers 13.4.2, hinted but not rehearsed (the 13.4.5 pairing skips aid).
+**建模边界（仍是近似）:** at most two targets (14.1), `coDefenders` one element beyond that. The
+attacker's `primary` is the printed fallback; the defending side settles it by the current primary's
+concession to a co-defender (`moves.ts#chooseWarPrimary`, UI `ie-war-primary-choice`) during the
+war-aim/alliance step, and a refusal leaves the attacker's designation. The second defender shares
+treaties but losing its capital follows 15.6's ally knockout, not a primary's war-ending; a non-player
+second target also triggers 13.4.2, hinted but not rehearsed (the 13.4.5 pairing skips aid).
 
 ### 3.15 RU-9 巴尔干结盟与获胜稳定度 / RU-9 alliance and win stability
 

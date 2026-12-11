@@ -162,6 +162,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   warPeaceProposed: {key: "warPeaceProposed", power: "GE", args: {kind: "negotiated", conceding: "defender"}},
   warPeaceAccepted: {key: "warPeaceAccepted", power: "AU", args: {kind: "white"}},
   warPeaceRefused: {key: "warPeaceRefused", power: "AU", args: {kind: "negotiated"}},
+  warPrimaryChanged: {key: "warPrimaryChanged", power: "FR", args: {from: "FR", to: "AU"}},
   gwFortDegraded: {key: "gwFortDegraded", args: {space: "paris", level: 1}},
   gwFortCancelsRetreat: {key: "gwFortCancelsRetreat", power: "FR", args: {space: "paris"}},
   italyPetition: {key: "italyPetition", power: "GE", args: {minor: "Two Sicilies", removed: 1}},
