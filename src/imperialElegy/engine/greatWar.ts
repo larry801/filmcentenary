@@ -573,6 +573,7 @@ export const italyTable = (
   // automatic: a lower roll either removes the card (A Lost Dream, which keeps
   // Italy split) or leaves it standing.
   const drm = dominatedFlashpoints(G, actor).includes("italy") ? -2 : 0;
+  if (drm === -2) log(G, actor, "engineDefault", {rule: "22.1", kind: "italy-drm"});
   const roll = raw + drm;
   if (roll <= 0) {
     // 22.1: "A Lost Dream" — remove the Italy card from the game.
@@ -1340,6 +1341,7 @@ const advanceOutbreak = (G: ImperialElegyState, ctx: Ctx, run: OutbreakRun): "pe
         ));
         return "pending";
       }
+      if (drawn.length > 1) log(G, power, "engineDefault", {rule: "25.5", kind: "outbreak-goal"});
       applyGoalKeep(G, power, drawn, highestVpGoal(drawn));
       continue;
     }
@@ -1423,6 +1425,7 @@ const advanceOutbreak = (G: ImperialElegyState, ctx: Ctx, run: OutbreakRun): "pe
         return "pending";
       }
       // The last remaining track (and every unattended seat) applies directly.
+      if (available.length > 1) log(G, power, "engineDefault", {rule: "25.6", kind: "outbreak-boost"});
       run.ukOutbreakArmies += applyBoost(G, power, available[0], ctx);
       run.usedTracks.push(available[0]);
       run.bandsLeft -= 1;
@@ -1754,6 +1757,7 @@ const drawLiveBalkan = (G: ImperialElegyState, ctx: Ctx): {minor: BalkanMinor | 
   }
   const fallback = independentBalkanStates(G)[0] ?? null;
   log(G, undefined, "noLegalTarget", {card: G.resolvingCard ?? ""});
+  log(G, undefined, "engineDefault", {rule: "23.2", kind: "crisis-balkan"});
   return {minor: fallback, choice: false};
 };
 
@@ -1980,6 +1984,7 @@ const joinAlliance = (G: ImperialElegyState, power: Power, side: "te" | "ta"): v
 
 /** §23.5: multiple neutrals are allocated randomly. */
 const assignRandomSides = (G: ImperialElegyState, ctx: Ctx, drawn: Power[]): void => {
+  if (drawn.length > 1) log(G, undefined, "engineDefault", {rule: "23.5", kind: "crisis-neutrals"});
   for (const power of [...drawn].sort((a, b) => POWERS.indexOf(a) - POWERS.indexOf(b))) {
     const legal = legalAllianceSides(G);
     if (legal.length === 0) {
@@ -2118,6 +2123,7 @@ const rollRespondent = (G: ImperialElegyState, ctx: Ctx, run: CrisisRun): void =
     // A step-2 conference leaves no respondent, but the first roll already
     // decided the outbreak, so the Great War still occurs.
     log(G, undefined, "crisisRoll", {roll, inciting: G.resolvingCard ?? "", step: 2, result: "International Conference"});
+    log(G, undefined, "engineDefault", {rule: "23.0", kind: "crisis-conference"});
     return;
   }
   run.respondentFallback = res.result.fallback ?? null;
@@ -2130,6 +2136,9 @@ const rollRespondent = (G: ImperialElegyState, ctx: Ctx, run: CrisisRun): void =
     result: res.result.label,
     respondent: run.respondent ?? "",
   });
+  if (alliedToThreatened === null && run.respondent !== null) {
+    log(G, undefined, "engineDefault", {rule: "23.3", kind: "crisis-respondent"});
+  }
 };
 
 /** §23.3: roll the Balkan Table once/twice, then the step 2 respondent. */
@@ -2175,11 +2184,13 @@ const chooseBorderingNation = (G: ImperialElegyState, ctx: Ctx, actor: Power, ru
     const opposing = opposingSideOf(G, target);
     run.blame = opposing !== null ? playersOnSide(G, opposing)[0] ?? null : null;
     log(G, actor, "noLegalTarget", {card: G.resolvingCard ?? ""});
+    log(G, actor, "engineDefault", {rule: "23.4", kind: "crisis-blame"});
     return completeCrisis(G, ctx, actor, run);
   }
   if (candidates.length === 1 && candidates[0].kind === "italy") {
     // "A unified Italy can only be chosen if there are no other options."
     run.border = candidates[0];
+    log(G, actor, "engineDefault", {rule: "23.3", kind: "crisis-italy"});
     return completeCrisis(G, ctx, actor, run);
   }
   openCrisisIncident(
@@ -2266,6 +2277,7 @@ export const crisisRoll = (
       // Safety valve: a constant die would reroll forever. 23.5 says the war is
       // unavoidable, so fall through to a narrative outbreak.
       resolution = resolveCrisisRoll({rowId: "fallback", roll: 4});
+      log(G, actor, "engineDefault", {rule: "23.0", kind: "crisis-reroll"});
       break;
     }
     rerolls += 1;
@@ -2334,6 +2346,7 @@ export const crisisRoll = (
     // Defensive fallback (§23.2): an inciting card with no printed row.
     fallback: def.cardId === null,
   });
+  if (def.cardId === null) log(G, actor, "engineDefault", {rule: "23.2", kind: "crisis-fallback-row"});
   return continueCrisis(G, ctx, actor, run);
 };
 

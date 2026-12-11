@@ -508,6 +508,28 @@ const BUTTON_LABELS: Record<string, {en: string; zh: string}> = {
   owner: {en: "owner", zh: "归属"},
 };
 
+/**
+ * The defaults an "Automatic fallback" takes, in both UI languages.  The engine
+ * records one `engineDefault` line wherever the printed rule offered a choice
+ * the engine had to settle itself (SETTLEMENT.md's C class), so the table can
+ * see what the engine decided and why.
+ */
+const ENGINE_DEFAULT_NOTES: Readonly<Record<string, {en: string; zh: string}>> = {
+  "crisis-neutrals": {en: "the drawn neutral powers were assigned sides randomly", zh: "被卷入的中立国由引擎随机分配了阵营"},
+  "crisis-conference": {en: "a step-2 conference left the crisis with no respondent", zh: "第二步会议没有产生应战国"},
+  "crisis-respondent": {en: "the printed respondent fallback was used", zh: "采用了印刷的应战国默认值"},
+  "crisis-blame": {en: "no bordering nation was legal, so the first opposing player was blamed", zh: "没有合法的接壤国，改由反对阵营的首位玩家承担责任"},
+  "crisis-italy": {en: "unified Italy was the only legal bordering power", zh: "统一意大利是唯一合法的接壤国"},
+  "crisis-balkan": {en: "the first independent Balkan state was used after repeated rerolls", zh: "反复重掷后采用了首个独立的巴尔干国家"},
+  "crisis-reroll": {en: "repeated conference rerolls were stopped and the Great War forced", zh: "多次会议重掷后改为强制爆发大战"},
+  "crisis-fallback-row": {en: "the fallback Crisis Table row answered", zh: "危机表采用了兜底行"},
+  "italy-drm": {en: "the Italy Flashpoint dominator's −2 DRM was applied automatically", zh: "意大利热点支配方的 −2 DRM 已自动应用"},
+  "outbreak-goal": {en: "the highest printed-VP National Goal was kept", zh: "保留了印刷 VP 最高的国家目标"},
+  "outbreak-boost": {en: "the track boosts were taken in engine order", zh: "轨道提升按引擎顺序选择"},
+  "outbreak-alliance": {en: "the alliance order was taken in engine order", zh: "同盟顺序按引擎顺序确定"},
+  "concession-affected": {en: "the affected armies were picked in space and id order", zh: "受影响的部队按空间与编号顺序选定"},
+};
+
 const FORMATTERS: Record<string, Formatter> = {
   // ------------------------------------------------------------------ setup / deck
   campaignStarted: (_entry, locale) =>
@@ -1576,6 +1598,25 @@ const FORMATTERS: Record<string, Formatter> = {
       locale,
       `rolled ${roll} on the Crisis Table${incited}.`,
       `在危机表上掷出 ${roll}${incited}。`,
+    );
+  },
+
+  engineDefault: (entry, locale) => {
+    const rule = str(entry.args?.rule);
+    const note = ENGINE_DEFAULT_NOTES[str(entry.args?.kind)];
+    const detail = note === undefined
+      ? text(
+          locale,
+          str(entry.args?.detailEn) || "a printed choice was resolved automatically",
+          str(entry.args?.detailZh) || "一项印刷选择由引擎自动结算",
+        )
+      : text(locale, note.en, note.zh);
+    const ruleText = rule === "" ? "" : text(locale, ` (rule ${rule})`, `（规则 ${rule}）`);
+    return withActor(
+      entry,
+      locale,
+      `Engine default${ruleText}: ${detail}.`,
+      `引擎默认${ruleText}：${detail}。`,
     );
   },
 

@@ -218,6 +218,7 @@ describe("23.2/23.3 special results", () => {
     const outbreak = lastLog(G, "greatWarOutbreak");
     expect(outbreak?.args?.blame).toBe("AU");
     expect(G.log.some((entry) => entry.key === "noLegalTarget")).toBe(true);
+    expect(G.log.some((entry) => entry.key === "engineDefault" && entry.args?.kind === "crisis-blame")).toBe(true);
     expect(G.spaces.bavaria.ally).toBe("FR");
   });
 

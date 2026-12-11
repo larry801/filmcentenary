@@ -51,6 +51,17 @@ describe("the Italy-table result dialog", () => {
     expect(html).toMatch(/ie-italy-table-turn[^>]*>T3</);
   });
 
+  test("marks the dominator's automatic −2 DRM as an engine default", () => {
+    const html = render({roll: 1, drm: -2, total: -1});
+    expect(html).toContain('data-testid="ie-italy-table-engine-default"');
+    expect(html).toContain("引擎默认");
+    expect(html).toContain("22.1");
+  });
+
+  test("does not mark a normal DRM as an engine default", () => {
+    expect(render({drm: 0})).not.toContain("ie-italy-table-engine-default");
+  });
+
   test("names the Kingdom table and its row", () => {
     const html = render({table: "kingdom", resultZh: "国王犹豫不决 —— 意大利在 MPIT 上获得 2 点中立影响力"});
     expect(html).toContain("意大利王国表");
