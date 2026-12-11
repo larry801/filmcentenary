@@ -1,7 +1,10 @@
 /**
- * The full-screen map's HUD: with the chrome hidden, this bar carries the seat,
- * the CP left, the Orders drawer, the Hand drawer (its only desktop route) and
- * the way out. A phone keeps its bottom dock, so Orders/Hand are desktop-only.
+ * The map's floating bar, a vertical column at the map's bottom-left like the
+ * map's own zoom stack: the seat, the Orders drawer, the Hand drawer and (in
+ * full screen) the way out. Outside full screen it replaces the status row's
+ * two drawer buttons, so the map stays reachable after they are gone. A phone
+ * keeps its bottom dock, so Orders/Hand are desktop-only there. The bar carries
+ * no readouts of its own: CP stays in the status row and the turn panel.
  */
 import type {JSX} from "react";
 import {Icon} from "./Icon";
@@ -36,30 +39,25 @@ export interface MapHudProps {
   locale: "en" | "zh_CN";
   /** The visible seat's printed name, or the spectator word. */
   seat: string;
-  /** The CP readout's short label ("剩余" / "CP left"). */
-  cpLabel: string;
-  /** The CP readout's tooltip ("本行动轮剩余 CP" / "CP left this impulse"). */
-  cpTitle: string;
-  cp: number;
   orders?: MapHudOrders;
   hand?: MapHudHand;
-  onExit: () => void;
+  /** The way out of full screen; omitted outside the mode, which has no exit. */
+  onExit?: () => void;
+  /** The toolbar's accessible name; the full-screen reading by default. */
+  label?: string;
 }
 
 export const MapHud = ({
-  locale, seat, cpLabel, cpTitle, cp, orders, hand, onExit,
+  locale, seat, orders, hand, onExit, label,
 }: MapHudProps): JSX.Element => (
   <div
     className="ie-map-hud"
     data-testid="ie-map-hud"
     role="toolbar"
-    aria-label={bi(locale, "Full-screen map", "全屏地图")}
+    aria-orientation="vertical"
+    aria-label={label ?? bi(locale, "Full-screen map", "全屏地图")}
   >
     <span className="ie-map-hud-seat" data-testid="ie-map-hud-seat">{seat}</span>
-    <span className="ie-map-hud-cp" data-testid="ie-map-hud-cp" title={cpTitle}>
-      <span className="ie-map-hud-cp-label">{cpLabel}</span>
-      <b>{cp}</b>
-    </span>
     {orders !== undefined && (
       <button
         type="button"
@@ -96,15 +94,17 @@ export const MapHud = ({
         )}
       </button>
     )}
-    <button
-      type="button"
-      className="ie-btn secondary ie-mini"
-      data-testid="ie-map-fullscreen-exit"
-      title={bi(locale, "Exit full screen (Esc)", "退出全屏（Esc）")}
-      onClick={onExit}
-    >
-      <Icon name="minimize" size={16}/>
-      <span className="ie-map-hud-exit-label">{bi(locale, "Exit full screen", "退出全屏")}</span>
-    </button>
+    {onExit !== undefined && (
+      <button
+        type="button"
+        className="ie-btn secondary ie-mini"
+        data-testid="ie-map-fullscreen-exit"
+        aria-label={bi(locale, "Exit full screen", "退出全屏")}
+        title={bi(locale, "Exit full screen (Esc)", "退出全屏（Esc）")}
+        onClick={onExit}
+      >
+        <Icon name="minimize" size={16}/>
+      </button>
+    )}
   </div>
 );

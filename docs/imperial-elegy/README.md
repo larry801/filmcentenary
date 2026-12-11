@@ -141,6 +141,14 @@ actually did:
 - Other seats' hands are never touched, and the corrected card's identity is masked in their logs by
   the existing privacy layer.
 
+### Settlement and correction model
+
+[`SETTLEMENT.md`](SETTLEMENT.md) explains why the answer to "manual settlement or full automation" is
+layered rather than either one: the engine stays authoritative, printed choices become pending
+decisions, and ambiguous or not-yet-tested rules take a marked engine default that the player may
+correct. It defines the correction record, the solo-first permission boundary and a P0–P4 roadmap;
+it does not change the rules or the tabletop mode described above.
+
 ### SVG card faces
 
 `components/CardFace.tsx` renders all 100 action cards, 12 home cards, 10 Great War cards and 49
@@ -274,12 +282,12 @@ that open on demand (see [`MINIMAL_UI.md`](MINIMAL_UI.md) §5):
 
 ```
 +--------------------------------------------------------------+
-| status row (44 px): turn · step · seats · figures · CP ·      |
-|                     Orders · Hand · menu                     |
+| status row (44 px): turn · step · seats · figures · CP · menu|
 +--------------------------------------------------------------+
 | [ orders / hand drawer ]                                     |
 | [ 348 px, left edge    ]   map (full width underneath)       |
 | [ only while open      ]                                     |
+| [ floating bar: seat · Orders · Hand, bottom-left, vertical ]|
 +--------------------------------------------------------------+
 ```
 
@@ -288,8 +296,7 @@ that open on demand (see [`MINIMAL_UI.md`](MINIMAL_UI.md) §5):
   opens that step's reference; it replaced the four-button stepper), the hotseat's seat tabs
   (`SeatUiContext.seats`), the viewer's four figures (VP, stability, manpower, industry), World
   Tension pips with the "3: no war" warning, the five alliance boxes (cTA / aTA / N / aTE / cTE), the
-  current limited war, the phone CP chip, the Orders drawer toggle, the hand drawer toggle, `?` and the
-  menu. World Tension
+  current limited war, the phone CP chip, `?` and the menu. World Tension
   and the viewer's seat print once (the repeated `n/5` badge is gone). From the Great War's outbreak
   the clock stops and the Alliance Track is resolved, so the cluster shows `GW n` in place of the
   campaign turn and drops the tension pips and alliance boxes; the war's rosters live in the Great
@@ -297,13 +304,19 @@ that open on demand (see [`MINIMAL_UI.md`](MINIMAL_UI.md) §5):
   `SeatUiContext.shellMenu`, so no second header row.
 - **Map** — `components/MapPanel.tsx` (`map.tsx` draws spaces and units) owns the width the mat column
   used to take: 1392 px at 1440×900 with the hand folded.
+- **Floating bar** — `components/MapHud.tsx`, absolute in the map stage's bottom-left: the seat, the CP
+  left, `指令 / Orders` (reading `决策 / Decision` with its pip while this seat owes one) and `手牌 / Hand`
+  with the card count. It is the desktop's permanent route to both left drawers (the status row no
+  longer carries them), and in full screen it adds `退出全屏 / Exit full screen`. An open left drawer
+  slides it right of the drawer, and the map's bottom legend indents its content past the bar, so the
+  legend's ⓘ button and help text stay clear.
 - **Player display** — the status row prints VP, stability, manpower and industry from `core.me`; the
   full printed display (`components/PlayerMat.tsx`) is the reference drawer's first section
   (`ie-ref-mat`) and the dock's Mat tab, reproduced item for item (tracks, key boxes, Reserve Armies
   and Box Limit, per-turn draw, VP, Industry Card and CP Chain slots, National Goals,
   characteristics). Every number comes from `POWER_DEFS` and the engine helpers (`cardsToDraw`,
   `reserveAllowance`, `industryTarget`).
-- **Orders drawer** — 348 px over the **left** of the map, closed until asked for. The status row's
+- **Orders drawer** — 348 px over the **left** of the map, closed until asked for. The floating bar's
   `指令 / Orders` button opens it (it reads `决策 / Decision` with a red dot while this seat owes a
   decision), a pending decision or battle opens it by itself, and `Esc` or its × closes it; while
   closed it is `inert`. Opening the hand closes it (the two drawers share the edge). Its War tab is
@@ -314,8 +327,8 @@ that open on demand (see [`MINIMAL_UI.md`](MINIMAL_UI.md) §5):
   the same node is the dock's body for the Orders, Log and War tabs (`.ie-turn-slot` is
   `display: contents`).
 - **Hand** — `components/HandTray.tsx`, the second **left** drawer (same 348 px, full table height),
-  closed until the status row's `手牌 / Hand` button (or the full-screen HUD's Hand) opens it; its own
-  header folds it again and opening Orders closes it. The card body scrolls inside the drawer. Each
+  closed until the floating bar's `手牌 / Hand` button opens it; its own header folds it again and
+  opening Orders closes it. The card body scrolls inside the drawer. Each
   card is one line — CP value, name, its two printed plays (for CP, the event) with every blocked
   button carrying its reason as a title; industrialise, show, the CP chain and Save live in the
   `CardInspector` the name opens, and a stuck card prints its first blocking reason. No filter, no
@@ -410,7 +423,8 @@ rule-by-rule matrix, exact card inventory, known fallbacks and test/build eviden
 [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md); the rule map is
 [`RULES_COVERAGE.md`](RULES_COVERAGE.md); the per-card record — what each of the 122 printed card
 events runs, whether its printed “OR” became a real player choice, and which cards have no test — is
-[`CARD_EVENTS.md`](CARD_EVENTS.md). At a glance, the live game covers:
+[`CARD_EVENTS.md`](CARD_EVENTS.md); the automation/manual split and its correction model is
+[`SETTLEMENT.md`](SETTLEMENT.md). At a glance, the live game covers:
 
 | Area | Live behaviour |
 | --- | --- |

@@ -272,6 +272,7 @@ describe("22.1 Italian Minor Power Table", () => {
     expect(italyTable(G, makeCtx(1), "GE")).toBe(true);
     expect(G.removed).toContain(ITALY_TABLE_CARD);
     expect(G.deck).not.toContain(ITALY_TABLE_CARD);
+    expect(G.log.some((entry) => entry.key === "engineDefault" && entry.args?.kind === "italy-drm")).toBe(true);
   });
 
   test("Uprising unifies immediately when no Italian space is player-controlled", () => {

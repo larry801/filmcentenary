@@ -290,7 +290,9 @@ test.describe("the map's framing menu", () => {
         await expect(page.getByTestId("ie-track-strip")).toBeHidden();
         await expect(page.locator(".ie-map-footer")).toBeHidden();
         await expect(page.getByTestId("ie-map-hud")).toBeVisible();
-        await expect(page.getByTestId("ie-map-hud-cp")).toBeVisible();
+        await expect(page.getByTestId("ie-map-hud-seat")).toBeVisible();
+        // The bar is controls only: CP would be a second readout in the mode.
+        await expect(page.getByTestId("ie-map-hud-cp")).toHaveCount(0);
 
         const board = await page.locator(".ie-board").boundingBox();
         const viewport = page.viewportSize()!;
@@ -370,7 +372,7 @@ test.describe("the map's framing menu", () => {
         expect(sheet.width).toBeGreaterThanOrEqual(240);
         expect(sheet.width).toBeLessThanOrEqual(349);
         expect(sheet.y + sheet.height).toBeGreaterThanOrEqual(table.y + table.height - 2);
-        // The HUD stays clear of it on the right.
+        // The bar slides clear of the open drawer, so its Hand button stays pressable.
         expect(hud.x).toBeGreaterThanOrEqual(sheet.x + sheet.width - 1);
 
         // The map kept its height: the drawer is drawn over it, not in its grid.
@@ -393,7 +395,7 @@ test.describe("the map's framing menu", () => {
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
 
-    test("the status row's Orders and Hand buttons open exclusive left drawers", async ({page}) => {
+    test("the floating bar's Orders and Hand buttons open exclusive left drawers", async ({page}) => {
         await page.goto("/localIE");
         const orders = page.locator(".ie-turn-slot");
         const hand = page.getByTestId("ie-hand-tray");
@@ -401,9 +403,16 @@ test.describe("the map's framing menu", () => {
         const table = (await page.locator(".ie-table").boundingBox())!;
         await expect(orders).toBeHidden();
         await expect(hand).toBeHidden();
+        // The status row's text toggles are gone; the bar owns both routes.
+        await expect(page.getByTestId("ie-panel-toggle")).toHaveCount(0);
+        await expect(page.getByTestId("ie-hand-toggle")).toHaveCount(0);
+        // It is a column, not a row: the seat sits above the controls.
+        const seatBox = (await page.getByTestId("ie-map-hud-seat").boundingBox())!;
+        const ordersButton = (await page.getByTestId("ie-map-hud-orders").boundingBox())!;
+        expect(ordersButton.y).toBeGreaterThanOrEqual(seatBox.y + seatBox.height - 1);
 
         // Orders: flush left, and the space card steps aside on the left.
-        await page.getByTestId("ie-panel-toggle").click();
+        await page.getByTestId("ie-map-hud-orders").click();
         await expect(orders).toBeVisible();
         await expect(orders).toHaveAttribute("data-open", "true");
         const ordersBox = (await orders.boundingBox())!;
@@ -413,7 +422,7 @@ test.describe("the map's framing menu", () => {
         expect(await footer.evaluate((node) => getComputedStyle(node).paddingLeft)).toBe("358px");
 
         // Hand: opening it closes Orders, and the gutter follows it.
-        await page.getByTestId("ie-hand-toggle").click();
+        await page.getByTestId("ie-map-hud-hand").click();
         await expect(hand).toBeVisible();
         await expect(hand).toHaveAttribute("data-open", "true");
         await expect(orders).toBeHidden();
@@ -430,7 +439,7 @@ test.describe("the map's framing menu", () => {
         expect(await footer.evaluate((node) => getComputedStyle(node).paddingLeft)).toBe("0px");
 
         // Opening Orders again is one press; the two never sit side by side.
-        await page.getByTestId("ie-panel-toggle").click();
+        await page.getByTestId("ie-map-hud-orders").click();
         await expect(orders).toBeVisible();
         await expect(hand).toBeHidden();
     });

@@ -16,6 +16,7 @@ const CARD = CARD_BY_ID[CARD_ID];
  */
 const SAMPLES: Record<string, LogTextEntry> = {
   campaignStarted: {key: "campaignStarted", args: {}},
+  engineDefault: {key: "engineDefault", power: "GE", args: {rule: "25.5", kind: "outbreak-goal"}},
   tabletopAdjusted: {key: "tabletopAdjusted", power: "GE", args: {scope: "power", power: "GE", field: "stability", from: 3, to: 4}},
   scenarioStarted: {key: "scenarioStarted", args: {scenario: "s1870", name: "1870 Scenario", firstTurn: 3, lastTurn: 6}},
   goalDeckAdded: {key: "goalDeckAdded", power: "AU", args: {goal: "NG-31"}},

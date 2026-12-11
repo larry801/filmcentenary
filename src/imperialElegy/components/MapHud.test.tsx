@@ -1,9 +1,10 @@
 /**
- * The full-screen HUD: with the app bar, track strip, space card and desktop
- * hand tray hidden, this bar is all a player has; its Hand button keeps the
- * hand reachable (a desktop report had it missing).  Static render suffices:
- * `mapFullscreen` is session-only (the browser suite drives the toggle), so
- * this suite pins which controls exist at each width and what each says.
+ * The floating bar: on desktop it is the permanent route to the two left
+ * drawers (the status row no longer carries them), and in full screen — with
+ * the app bar, track strip, space card and footer hidden — it is all a player
+ * has, adding the exit.  Static render suffices: `mapFullscreen` is
+ * session-only (the browser suite drives the toggle), so this suite pins which
+ * controls exist in each mode and at each width, and what each says.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -30,9 +31,6 @@ const render = (props: Partial<React.ComponentProps<typeof MapHud>> = {}): strin
   renderToStaticMarkup(<MapHud
     locale="zh_CN"
     seat="德国"
-    cpLabel="剩余"
-    cpTitle="本行动轮剩余 CP"
-    cp={3}
     orders={orders()}
     hand={hand()}
     onExit={() => undefined}
@@ -43,10 +41,12 @@ const button = (html: string, testId: string): string =>
   html.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>[\\s\\S]*?</button>`))?.[0] ?? "";
 
 describe("the HUD's controls", () => {
-  test("the desktop bar carries seat, CP, Orders, Hand and exit", () => {
+  test("the desktop bar carries seat, Orders, Hand and exit, with no CP readout", () => {
     const html = render();
     expect(html).toContain('data-testid="ie-map-hud-seat"');
-    expect(html).toContain('data-testid="ie-map-hud-cp"');
+    // CP is printed once, in the status row / turn panel; the bar is controls.
+    expect(html).not.toContain('data-testid="ie-map-hud-cp"');
+    expect(html).toContain('aria-orientation="vertical"');
     expect(button(html, "ie-map-hud-orders")).not.toBe("");
     expect(button(html, "ie-map-hud-hand")).not.toBe("");
     expect(button(html, "ie-map-fullscreen-exit")).not.toBe("");
@@ -83,11 +83,21 @@ describe("the HUD's controls", () => {
     expect(buttonTag).toContain("手牌");
   });
 
+  test("outside full screen the bar has no exit, only the two drawers", () => {
+    // The status row no longer carries Orders/Hand, so this bar is the desktop
+    // route in normal mode; "Exit full screen" would be nonsense there.
+    const html = render({onExit: undefined, label: "地图操作"});
+    expect(button(html, "ie-map-fullscreen-exit")).toBe("");
+    expect(button(html, "ie-map-hud-orders")).not.toBe("");
+    expect(button(html, "ie-map-hud-hand")).not.toBe("");
+    expect(html).toContain('aria-label="地图操作"');
+  });
+
   test("a phone keeps its dock, so the HUD offers neither Orders nor Hand", () => {
     const html = render({orders: undefined, hand: undefined});
     expect(button(html, "ie-map-hud-orders")).toBe("");
     expect(button(html, "ie-map-hud-hand")).toBe("");
-    // The two readouts and the way out stay.
+    // The seat and the way out stay.
     expect(html).toContain('data-testid="ie-map-hud-seat"');
     expect(button(html, "ie-map-fullscreen-exit")).not.toBe("");
   });
@@ -103,13 +113,15 @@ describe("the HUD's controls", () => {
 
   test("English is the other half of every label", () => {
     const html = render({
-      locale: "en", seat: "Germany", cpLabel: "CP left", cpTitle: "CP left this impulse",
+      locale: "en", seat: "Germany",
       hand: hand({label: "Hand"}),
     });
     const handButton = button(html, "ie-map-hud-hand");
     expect(handButton).toContain("Hand");
     expect(handButton).toContain("Open the hand");
     expect(button(html, "ie-map-hud-orders")).toContain("Orders");
-    expect(button(html, "ie-map-fullscreen-exit")).toContain("Exit full screen");
+    // The exit is icon-only in the vertical bar, so the accessible name must be
+    // on the button itself.
+    expect(button(html, "ie-map-fullscreen-exit")).toContain('aria-label="Exit full screen"');
   });
 });

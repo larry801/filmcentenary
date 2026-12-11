@@ -959,6 +959,45 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     </>
   );
 
+  // The floating bar replaces the status row's two drawer buttons, so it is
+  // always on a desktop; in full screen it also carries the seat and the way
+  // out. It reads no figures of its own — CP stays in the status row and the
+  // turn panel. A phone keeps its dock outside the mode, where the bar would
+  // only repeat it.
+  const hud = (!isPhone || mapFullscreen) ? (
+    <MapHud
+      locale={locale}
+      label={mapFullscreen
+        ? bi(locale, "Full-screen map", "全屏地图")
+        : bi(locale, "Map controls", "地图操作")}
+      seat={viewer !== null
+        ? seatPowerName(t, viewer, locale, auFormedForState(G))
+        : t.spectators}
+      orders={!isPhone ? {
+        open: panelOpen,
+        decision: decisionOwed,
+        pip: pending !== null && viewer !== null && pending.power === viewer,
+        onToggle: toggleOrders,
+      } : undefined}
+      // The Hand button opens the same left drawer the status row used to; a
+      // phone keeps the dock's Hand tab instead.
+      hand={!isPhone && viewer !== null ? {
+        label: t.hand,
+        count: hand.hand.length,
+        showCount: !G.gw?.active,
+        open: handShown,
+        // A decision folds the drawer and is answered in its own dialog;
+        // opening the hand underneath it would be a dead click.
+        disabled: decisionOwed,
+        disabledTitle: bi(locale,
+          "Answer the decision first — the hand opens afterwards",
+          "请先作答决策——之后即可展开手牌"),
+        onToggle: toggleHand,
+      } : undefined}
+      onExit={mapFullscreen ? toggleMapFullscreen : undefined}
+    />
+  ) : undefined;
+
   return (
     <>
       <TrackStrip
@@ -976,25 +1015,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         status={commandStatus}
         onOpenReference={(anchor) => setRefAnchor(anchor)}
         stats={commandStats}
-        panel={isPhone ? undefined : {
-          open: panelOpen,
-          onToggle: toggleOrders,
-          label: decisionOwed ? bi(locale, "Decision", "决策") : bi(locale, "Orders", "指令"),
-          badge: pending !== null && viewer !== null && pending.power === viewer,
-        }}
-        // The hand has its own left drawer now, and its status-row entry is the
-        // desktop route to it (the tray's own head is only the way out). A
-        // decision owns the board, so the button says so and stays off.
-        hand={isPhone || viewer === null ? undefined : {
-          open: handShown,
-          onToggle: toggleHand,
-          label: t.hand,
-          count: hand.hand.length,
-          disabled: decisionOwed,
-          disabledTitle: bi(locale,
-            "Answer the decision first — the hand opens afterwards",
-            "请先作答决策——之后即可展开手牌"),
-        }}
         fullscreen={{on: mapFullscreen, onToggle: toggleMapFullscreen}}
         seats={seatUi.seats !== undefined && seatUi.onSwitchSeat !== undefined ? (
           <SeatStrip
@@ -1073,43 +1093,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
               : undefined}
             fullscreen={mapFullscreen}
             onToggleFullscreen={toggleMapFullscreen}
+            hud={hud}
           />
-          {/* The full-screen HUD: what a player still needs when the chrome is
-              gone. It floats over the map and is not drawn while a blocker dialog
-              is up (its own exit would fight the dialog). */}
-          {mapFullscreen && (
-            <MapHud
-              locale={locale}
-              seat={viewer !== null
-                ? seatPowerName(t, viewer, locale, auFormedForState(G))
-                : t.spectators}
-              cpLabel={t.cp.replace(/\s*CP\s*$/, "")}
-              cpTitle={bi(locale, "CP left this impulse", "本行动轮剩余 CP")}
-              cp={viewer ? cpBudget() : G.cpRemaining}
-              orders={!isPhone ? {
-                open: panelOpen,
-                decision: decisionOwed,
-                pip: pending !== null && viewer !== null && pending.power === viewer,
-                onToggle: toggleOrders,
-              } : undefined}
-              // In full screen the Hand button opens the same left drawer as the
-              // status row does; a phone keeps the dock's Hand tab instead.
-              hand={!isPhone && viewer !== null ? {
-                label: t.hand,
-                count: hand.hand.length,
-                showCount: !G.gw?.active,
-                open: handShown,
-                // A decision folds the drawer and is answered in its own dialog;
-                // opening the hand underneath it would be a dead click.
-                disabled: decisionOwed,
-                disabledTitle: bi(locale,
-                  "Answer the decision first — the hand opens afterwards",
-                  "请先作答决策——之后即可展开手牌"),
-                onToggle: toggleHand,
-              } : undefined}
-              onExit={toggleMapFullscreen}
-            />
-          )}
         </div>
 
         {/* One bottom sheet on a phone: the turn panel, the mat and the hand are
@@ -1258,7 +1243,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
               shell's current value, not the one it read from storage on mount. On
               a phone the dock owns the height, so the tray is mounted open; on
               desktop it is the second left drawer, off-canvas and inert until the
-              status row's Hand button opens it. */}
+              floating bar's Hand button opens it. */}
           <HandRegion
             {...hand}
             locale={locale}

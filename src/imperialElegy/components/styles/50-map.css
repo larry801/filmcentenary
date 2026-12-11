@@ -377,6 +377,12 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 
 .ie-map-wrap > .ie-map-legend { flex: 0 0 auto; }
 
+/* The floating bar shares the map's bottom edge with this legend.  It is a
+   narrow vertical column, so the row only reserves as much as its widest chip
+   (the seat's printed name, or the Hand button with its count); the ⓘ button
+   and the help text then flow to its right instead of under it. */
+.ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend { padding-left: 140px; }
+
 .ie-map-views {
   flex: 0 0 auto;
   display: flex;

@@ -111,6 +111,17 @@ test("25.5 tops every player up to 3 NGs at the outbreak", () => {
     expect(G.powers[power].outbreakGoalScores ?? []).toHaveLength(3);
   }
   expect(G.log.some((entry) => entry.key === "outbreakGoalTopUp")).toBe(true);
+  expect(G.log.some((entry) => entry.key === "engineDefault" && entry.args?.kind === "outbreak-goal")).toBe(true);
+});
+
+test("25.6's unattended track boosts are marked as engine defaults", () => {
+  const G = setupImperialElegy(makeCtx(), {scenario: "s1870"});
+  keepStartingGoals(G);
+  G.pending = null;
+  G.powers.AU.vp = 12; // three National Will bands
+  G.powers.AU.stability = 3;
+  outbreakGreatWar(G, makeCtx(4), "GE", "IE-A001");
+  expect(G.log.some((entry) => entry.key === "engineDefault" && entry.args?.rule === "25.6")).toBe(true);
 });
 
 test("25.5 keeps the highest printed VP goal on the top-up draw", () => {

@@ -74,6 +74,12 @@ export interface MapPanelProps {
   /** Toggles the full-screen map mode; the board owns the state. */
   onToggleFullscreen?: () => void;
   /**
+   * The floating bar over the map's bottom-left (seat, CP, Orders, Hand, and the
+   * exit in full screen). It lives inside the stage, not under the footer, so it
+   * never covers the space card.
+   */
+  hud?: React.ReactNode;
+  /**
    * Start with the framing menu open (tests and embeds); it stays mounted and
    * `hidden` while closed, so its controls are always in the DOM.
    */
@@ -84,7 +90,7 @@ export const MapPanel = ({
   G, selected, onSelect, targets, focusedTarget = null, locale, t, mapHint, modePill = null,
   focus = null, onFindSpace, viewer = null,
   view = "sheet", art = "felt", onViewChange, onArtChange, onOpenReference, onOpenOrders,
-  renderActions, mpit = null, fullscreen = false, onToggleFullscreen, menuDefaultOpen = false,
+  renderActions, mpit = null, fullscreen = false, onToggleFullscreen, hud, menuDefaultOpen = false,
 }: MapPanelProps) => {
   // The printed map is 6693 units wide (four pixels per space on a phone), so it
   // opens on the seat's capital and every theatre is one press away.
@@ -221,7 +227,7 @@ export const MapPanel = ({
 
   return (
     <section className="ie-map-panel" data-testid="ie-map-panel" aria-label={t.map}>
-      <div className="ie-map-stage">
+      <div className="ie-map-stage" data-hud={hud !== undefined ? "true" : "false"}>
         {modePill !== null && (
           <div className="ie-mode-pill" role="status" aria-live="polite" data-testid="ie-mode-pill">
             <span className="ie-mode-pill-label">{modePill.label}</span>
@@ -529,6 +535,8 @@ export const MapPanel = ({
               </a>
             </div>
         </div>
+
+        {hud}
       </div>
 
       <footer className="ie-map-footer">

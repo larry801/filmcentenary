@@ -119,6 +119,11 @@ test("switching back to the sheet keeps the selection", async ({page}) => {
     const card = page.getByTestId("ie-space-card");
     const selected = await card.innerText();
 
+    // The first selection opens the Orders drawer over the map's top-left, which
+    // covers the framing bar; close it to reach the view menu (the same step the
+    // info-button case takes).
+    await page.getByTestId("ie-panel-close").click();
+
     await openMapMenu(page);
     await page.getByTestId("ie-map-view-sheet").click();
     await expect(page.getByTestId("ie-map")).toBeVisible();

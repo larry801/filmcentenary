@@ -247,6 +247,9 @@ export const applyFrancoPrussianConcession = (
     noHomeCard: "GE",
     frMinusOne: true,
   });
+  // The printed steps name effects, not counters: which army takes the step
+  // loss and which armies/EC are removed is the engine's deterministic pick.
+  log(G, "FR", "engineDefault", {rule: "1870", kind: "concession-affected"});
   return true;
 };
 
