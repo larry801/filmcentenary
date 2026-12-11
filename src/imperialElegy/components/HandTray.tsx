@@ -90,14 +90,20 @@ export interface HandTrayProps {
   expanded?: boolean;
   onToggleExpanded?: () => void;
   onOpenReference?: (anchor: string) => void;
+  /**
+   * Desktop closed drawer: hidden and off-canvas, so take it out of the tab
+   * order and the accessibility tree too. A phone's dock is always live.
+   */
+  inert?: boolean;
 }
 
 /**
- * The bottom hand tray. A card is one row: CP value, name, type and whether it
- * can be played now; a desktop row also draws every operation inline (play for
- * CP, event, response, industrialization, CP chain, Save) while a phone row
- * keeps them in the inspector one tap away. `expandAll` (embeds, rules-level
- * suites) draws the operations inline everywhere.
+ * The hand tray: on desktop the second left drawer, on a phone the dock's Hand
+ * body.  A card is one row: CP value, name, type and whether it can be played
+ * now; a desktop row also draws every operation inline (play for CP, event,
+ * response, industrialization, CP chain, Save) while a phone row keeps them in
+ * the inspector one tap away. `expandAll` (embeds, rules-level suites) draws the
+ * operations inline everywhere.
  */
 export const HandTray = (props: HandTrayProps) => {
   const {
@@ -108,6 +114,7 @@ export const HandTray = (props: HandTrayProps) => {
     cardFaceMode, open, onToggleOpen, expanded = false, onToggleExpanded, decisionPeek = false,
     decisionPeekLabel,
     onOpenReference, expandAll = false, isPhone = false, isBotViewer = false, compact = false,
+    inert = false,
   } = props;
   const [inspector, setInspector] = React.useState<{face: CardChoiceFace; key: string} | null>(null);
   const [chainCard, setChainCard] = React.useState<string>("");
@@ -424,6 +431,7 @@ export const HandTray = (props: HandTrayProps) => {
       data-open={shownOpen ? "true" : "false"}
       data-expanded={expanded ? "true" : "false"}
       data-decision-peek={decisionPeek ? "true" : "false"}
+      inert={inert === true ? true : undefined}
     >
       <header className="ie-tray-head">
         <button

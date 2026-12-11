@@ -278,8 +278,9 @@ export const useBoardModel = ({
   // The phone shell is one bottom sheet; `mobileTab` picks the body it shows.
   const isPhone = useIsPhone();
   const [mobileTab, setMobileTab] = React.useState<MobileTab>("orders");
-  // Both shells start with the hand folded to its 44 px bar: the map is read first,
-  // and the bar already carries the count.  An explicit `handOpen` still opens it.
+  // Both shells start with the hand closed: on desktop it is the second left
+  // drawer, on a phone the dock's 44 px peek; the map is read first.  An
+  // explicit `handOpen` still opens it.
   const [trayOpen, setTrayOpen] = React.useState(() => handOpen ?? false);
   const [trayExpanded, setTrayExpanded] = React.useState(false);
   // The instruction panel is a desktop drawer; the map owns the screen until asked.

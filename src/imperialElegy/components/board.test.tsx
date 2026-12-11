@@ -639,6 +639,37 @@ describe("Imperial Elegy board controls", () => {
     expect(spectator).not.toContain("data-testid=\"ie-mpit-controls\"");
   });
 
+  test("the status row carries the hand drawer's toggle, and the drawer starts inert", () => {
+    // The suite's `html` opens the hand for the tray's content; the board's own
+    // default (no `handOpen` prop) is the folded, inert drawer.
+    const markup = renderToStaticMarkup(React.createElement(Board, {
+      G: freshGame(),
+      ctx: testCtx,
+      moves: {},
+      playerID: "0",
+    }));
+    const toggle = buttonTag(markup, "ie-hand-toggle");
+    expect(toggle).toContain('data-open="false"');
+    expect(toggle).toContain('aria-expanded="false"');
+    expect(toggle).toContain('aria-controls="ie-hand-tray"');
+    expect(toggle).toContain("手牌");
+
+    // The drawer is off-canvas, hidden and out of the tab order until opened.
+    const tray = markup.match(/<section[^>]*data-testid="ie-hand-tray"[^>]*>/)?.[0] ?? "";
+    expect(tray).toContain('data-open="false"');
+    expect(tray).toContain("inert");
+
+    // Neither left drawer reserves the space-card gutter at rest.
+    expect(markup).toContain('data-hand-open="false"');
+    expect(markup).toContain('data-orders-open="false"');
+  });
+
+  test("a spectator gets no hand drawer toggle", () => {
+    const spectator = html(freshGame(), null);
+    expect(spectator).not.toContain('data-testid="ie-hand-toggle"');
+    expect(spectator).toContain('data-testid="ie-private-info"');
+  });
+
   test("the phase buttons render in the dock bar, not the hand panel header", () => {
     const G = freshGame();
     G.phase = "action";

@@ -62,7 +62,7 @@ const props = (G: ImperialElegyState, open: boolean) => {
   };
 };
 
-test("the desktop tray defaults to its 220 px hand row and can fold to a header", () => {
+test("the desktop tray opens to its hand rows and folds to a header", () => {
   const open = renderToStaticMarkup(<HandTray {...props(game(), true)}/>);
   expect(open).toContain('data-testid="ie-hand-tray"');
   expect(open).toContain('data-open="true"');
@@ -76,6 +76,14 @@ test("the desktop tray defaults to its 220 px hand row and can fold to a header"
   expect(folded).toContain('aria-expanded="false"');
   expect(folded).not.toContain('class="ie-hand"');
   expect(folded).toContain("手牌 · 德国");
+});
+
+test("a desktop closed drawer can be made inert, and an open one is not", () => {
+  const closed = renderToStaticMarkup(<HandTray {...props(game(), false)} inert/>);
+  expect(closed).toContain("inert");
+  // The board only asks while the drawer is closed.
+  const open = renderToStaticMarkup(<HandTray {...props(game(), true)}/>);
+  expect(open).not.toContain("inert");
 });
 
 test("a card row is its CP value and name, with its operations on the row", () => {
