@@ -25,6 +25,24 @@
   overflow: clip;
 }
 
+/* ------------------------------------------------------------- one header
+   The site app bar and the board's status row were two stacked headers doing
+   the same job. While a live board is mounted (`BoardLayout` adds the body
+   class) the bar steps aside; the strip's ☰ menu carries the same navigation
+   drawer, home link and language switch, and the board takes back the 48 px
+   the bar reserved. */
+body.ie-chrome-merged .MuiAppBar-root { display: none; }
+
+body.ie-chrome-merged .ie-board,
+body.ie-chrome-merged .ie-local { height: 100dvh; }
+
+body.ie-chrome-merged .ie-local-setup { min-height: 100dvh; }
+
+@media (max-height: 699px) and (min-width: 768px) {
+  body.ie-chrome-merged .ie-board,
+  body.ie-chrome-merged .ie-local { min-height: 100dvh; }
+}
+
 /* ------------------------------------------------------- full-screen map
    The map takes the whole browser viewport: the site app bar (mounted above
    every route in `index.tsx`), the track strip, the space-card footer and the

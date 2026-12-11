@@ -220,6 +220,24 @@ describe("full-screen map: the phone", () => {
   });
 });
 
+describe("one header while a board is mounted", () => {
+  test("the site app bar steps aside for the board's status row", () => {
+    expect(ruleFor(shell, "body.ie-chrome-merged .MuiAppBar-root"))
+      .toContainEqual({property: "display", value: "none"});
+  });
+
+  test("the board and the hotseat shell take back the bar's 48 px", () => {
+    const grown = rules(shell).find((entry) =>
+      entry.selector.includes("body.ie-chrome-merged") &&
+      entry.selector.includes(".ie-board") &&
+      entry.selector.includes(".ie-local"));
+    expect(grown).toBeDefined();
+    expect(grown!.declarations).toContainEqual({property: "height", value: "100dvh"});
+    expect(ruleFor(shell, "body.ie-chrome-merged .ie-local-setup"))
+      .toContainEqual({property: "min-height", value: "100dvh"});
+  });
+});
+
 describe("the framing bar stays three controls", () => {
   test("the menu row and the full-screen chip are styled as bar controls", () => {
     expect(ruleFor(map, ".ie-map-menu-row")).toContainEqual({property: "display", value: "flex"});

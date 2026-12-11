@@ -35,7 +35,7 @@ import {negotiationConcluded, negotiationDoneFor} from "../engine/negotiation";
 import {useBotAutoSubmit} from "./botDriver";
 import {SeatUiContext} from "./seatUiContext";
 import {useInteraction, interactionPrompt} from "./useInteraction";
-import {useCardFaceMode, useConfirmActions, useMapView, useTableArt} from "./preferences";
+import {useCardFaceMode, useConfirmActions, useMapView, useTableArt, useTableTokens} from "./preferences";
 import {sliceModel, type BoardSlices} from "./boardSlices";
 import {resolveLocale} from "./modelValues";
 import type {OrdersTab} from "./OrdersPanel";
@@ -291,6 +291,7 @@ export const useBoardModel = ({
   const [cardFaceMode, setCardFaceMode] = useCardFaceMode();
   const [mapView, setMapView] = useMapView();
   const [tableArt, setTableArt] = useTableArt();
+  const [tableCounters, setTableCounters] = useTableTokens();
   const [amphibiousFrom, setAmphibiousFrom] = React.useState<string>("");
   const [amphibiousTo, setAmphibiousTo] = React.useState<string>("");
   const [amphibiousUnitIds, setAmphibiousUnitIds] = React.useState<string[]>([]);
@@ -2163,6 +2164,8 @@ export const useBoardModel = ({
     setMapView,
     tableArt,
     setTableArt,
+    tableCounters,
+    setTableCounters,
     expandHand,
     amphibiousFrom,
     setAmphibiousFrom,

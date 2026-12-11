@@ -328,7 +328,20 @@ test("the 3D presentation swaps the map and offers the two materials", () => {
   expect(html).not.toContain('data-testid="ie-map"');
   expect(html).toContain('data-testid="ie-table-art-felt"');
   expect(html).toContain('data-testid="ie-table-art-paper"');
+  // The counters are the table's own presentation: standees by default, flat as a chit.
+  expect(html).toContain('data-testid="ie-table-counters-standee"');
+  expect(html).toContain('data-testid="ie-table-counters-flat"');
+  expect(html).toMatch(/data-testid="ie-table-counters-standee"[^>]*aria-pressed="true"/);
   expect(html).toContain('aria-pressed="true"');
+});
+
+test("the counter choice follows the reader's stored preference", () => {
+  const flat = renderToStaticMarkup(
+    <MapPanel {...props({view: "table", counters: "flat"})} />,
+  );
+  expect(flat).toMatch(/data-testid="ie-table-counters-flat"[^>]*aria-pressed="true"/);
+  const sheet = renderToStaticMarkup(<MapPanel {...props()} />);
+  expect(sheet).not.toContain('data-testid="ie-table-counters-standee"');
 });
 
 test("the 3D renderer is only reachable through a lazy import", () => {

@@ -31,7 +31,7 @@ const CORE_KEYS = [
   "panelOpen", "setPanelOpen", "mapFullscreen", "setMapFullscreen",
   "otherSeatPending", "seatUi", "pendingPrompt", "pendingKind", "responseWindow", "handChoicesHint",
   "cardFaceMode", "setCardFaceMode", "confirmActions", "setConfirmActions", "board", "setBoard", "railTab", "setRailTab", "choiceKinds",
-  "mapView", "setMapView", "tableArt", "setTableArt",
+  "mapView", "setMapView", "tableArt", "setTableArt", "tableCounters", "setTableCounters",
   "choicesProps", "targetingHint", "handCounts", "goalCounts", "minorMarkerRows", "homeCardTitle",
   "homeChoice", "goalChoice", "homeCardDialogOpen", "setHomeCardDialogOpen",
   "doAction", "mapHint", "pendingSpaceTargets", "optionLabel", "optionFace", "optionAction", "canDecline",

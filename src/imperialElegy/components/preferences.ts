@@ -6,6 +6,7 @@
  */
 import {useCallback, useState} from "react";
 import type {TableArt} from "./table3d/camera";
+import type {TableTokenStyle} from "./table3d/standee";
 
 export type CardFaceMode = "svg" | "print";
 
@@ -170,6 +171,7 @@ export type MapViewMode = "sheet" | "table";
 
 export const MAP_VIEW_KEY = "ie_map_view";
 export const TABLE_ART_KEY = "ie_table_art";
+export const TABLE_TOKENS_KEY = "ie_table_tokens";
 
 /**
  * The map is a sheet by default — the interface every player knows — with the 3D
@@ -178,6 +180,11 @@ export const TABLE_ART_KEY = "ie_table_art";
 export const DEFAULT_MAP_VIEW: MapViewMode = "sheet";
 /** The physical table is the 3D view's default material. */
 export const DEFAULT_TABLE_ART: TableArt = "felt";
+/**
+ * Counters stand as cardboard standees by default, the table's original reading;
+ * `flat` lays the printed face on the sheet like a physical counter.
+ */
+export const DEFAULT_TABLE_TOKENS: TableTokenStyle = "standee";
 
 export const readMapView = (
   storage: PreferenceStorage | null = defaultPreferenceStorage(),
@@ -237,4 +244,34 @@ export const useTableArt = (): [TableArt, (art: TableArt) => void] => {
     setArt(next);
   }, []);
   return [art, choose];
+};
+
+export const readTableTokens = (
+  storage: PreferenceStorage | null = defaultPreferenceStorage(),
+): TableTokenStyle => {
+  try {
+    return storage?.getItem(TABLE_TOKENS_KEY) === "flat" ? "flat" : DEFAULT_TABLE_TOKENS;
+  } catch {
+    return DEFAULT_TABLE_TOKENS;
+  }
+};
+
+export const writeTableTokens = (
+  style: TableTokenStyle,
+  storage: PreferenceStorage | null = defaultPreferenceStorage(),
+): void => {
+  try {
+    storage?.setItem(TABLE_TOKENS_KEY, style);
+  } catch {
+    // Cosmetic: a failed write must never stop play.
+  }
+};
+
+export const useTableTokens = (): [TableTokenStyle, (style: TableTokenStyle) => void] => {
+  const [style, setStyle] = useState<TableTokenStyle>(() => readTableTokens(defaultPreferenceStorage()));
+  const choose = useCallback((next: TableTokenStyle) => {
+    writeTableTokens(next, defaultPreferenceStorage());
+    setStyle(next);
+  }, []);
+  return [style, choose];
 };
