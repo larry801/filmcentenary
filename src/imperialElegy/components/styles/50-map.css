@@ -377,6 +377,13 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 
 .ie-map-wrap > .ie-map-legend { flex: 0 0 auto; }
 
+/* The floating bar shares the map's bottom edge with this legend.  Reserve the
+   bar's width at the start of the row, so the ⓘ button and the help text flow
+   to its right instead of under it.  The bar is wider in full screen (it adds
+   the exit), so the mode reserves more. */
+.ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend { padding-left: 320px; }
+body.ie-map-fullscreen .ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend { padding-left: 460px; }
+
 .ie-map-views {
   flex: 0 0 auto;
   display: flex;

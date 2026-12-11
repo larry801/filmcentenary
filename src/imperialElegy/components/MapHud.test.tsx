@@ -1,9 +1,10 @@
 /**
- * The full-screen HUD: with the app bar, track strip, space card and desktop
- * hand tray hidden, this bar is all a player has; its Hand button keeps the
- * hand reachable (a desktop report had it missing).  Static render suffices:
- * `mapFullscreen` is session-only (the browser suite drives the toggle), so
- * this suite pins which controls exist at each width and what each says.
+ * The floating bar: on desktop it is the permanent route to the two left
+ * drawers (the status row no longer carries them), and in full screen — with
+ * the app bar, track strip, space card and footer hidden — it is all a player
+ * has, adding the exit.  Static render suffices: `mapFullscreen` is
+ * session-only (the browser suite drives the toggle), so this suite pins which
+ * controls exist in each mode and at each width, and what each says.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -81,6 +82,16 @@ describe("the HUD's controls", () => {
     expect(buttonTag).toContain("请先作答决策");
     // Still drawn, so the reader learns the hand exists and why it is shut.
     expect(buttonTag).toContain("手牌");
+  });
+
+  test("outside full screen the bar has no exit, only the two drawers", () => {
+    // The status row no longer carries Orders/Hand, so this bar is the desktop
+    // route in normal mode; "Exit full screen" would be nonsense there.
+    const html = render({onExit: undefined, label: "地图操作"});
+    expect(button(html, "ie-map-fullscreen-exit")).toBe("");
+    expect(button(html, "ie-map-hud-orders")).not.toBe("");
+    expect(button(html, "ie-map-hud-hand")).not.toBe("");
+    expect(html).toContain('aria-label="地图操作"');
   });
 
   test("a phone keeps its dock, so the HUD offers neither Orders nor Hand", () => {
