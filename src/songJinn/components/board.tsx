@@ -20,10 +20,10 @@ import {FlowState, startMarch, startMove} from "../ui/flow";
 import {decisionFor} from "../ui/decision";
 import {useCombatAuto} from "../ui/useCombatAuto";
 import {SjButton, SjDialog, SjDrawer, SjSurface} from "../ui/primitives";
-import "../../styles/sj-tokens.css";
-import "../../styles/sj-shell.css";
-import "../../styles/sj-panels.css";
-import "../../styles/sj-map.css";
+import "../styles/sj-tokens.css";
+import "../styles/sj-shell.css";
+import "../styles/sj-panels.css";
+import "../styles/sj-map.css";
 
 const GeoMapPanel = React.lazy(() =>
   import("./geo").then((module) => ({default: module.GeoMapPanel})));

@@ -6,8 +6,8 @@ import {SJPlayer, SongJinnGame} from "../constant/general";
 import {SongJinnGameDef} from "../game";
 import {SongJinnBoard} from "./board";
 import {SeatTab} from "./shell/StatusStrip";
-import "../../styles/sj-tokens.css";
-import "../../styles/sj-shell.css";
+import "../styles/sj-tokens.css";
+import "../styles/sj-shell.css";
 
 const SEATS: SeatTab[] = [
   {pid: String(SJPlayer.P1), label: "宋"},
