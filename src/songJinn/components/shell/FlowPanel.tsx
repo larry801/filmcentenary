@@ -113,20 +113,35 @@ const STEPS: Record<string, string[]> = {
   loseProvince: ["路", "归属"],
 };
 
+const STEP_LABELS: Record<string, string> = {
+  "march:units": "部队",
+  "march:generals": "将领",
+  "march:target": "目标",
+  "move:units": "部队",
+  "move:generals": "将领",
+  "move:province": "路",
+  "move:region": "区域",
+  "dispatch:general": "将领",
+  "dispatch:target": "目标",
+  "tieJun:city": "城市",
+  "tieJun:units": "部队",
+  "heYi:city": "城市",
+  "letter:nation": "国家",
+  "deploy:city": "城市",
+  "deploy:units": "部队",
+  "recruit:units": "部队",
+  "generalDeploy:city": "城市",
+  "generalDeploy:general": "将领",
+  "loseCity:city": "城市",
+  "loseCity:opponent": "归属",
+  "loseProvince:province": "路",
+  "loseProvince:opponent": "归属",
+};
+
 const stepIndex = (flow: FlowState): number => {
   const steps = STEPS[flow.kind] ?? [];
-  const map: Record<string, number> = {
-    units: 0,
-    generals: 1,
-    target: 2,
-    province: 0,
-    region: 1,
-    city: 0,
-    general: 1,
-    nation: 0,
-    opponent: 1,
-  };
-  return Math.max(0, map[flow.step] ?? 0);
+  const index = steps.indexOf(STEP_LABELS[`${flow.kind}:${flow.step}`] ?? "");
+  return Math.max(0, index);
 };
 
 export const FlowPanel = ({
