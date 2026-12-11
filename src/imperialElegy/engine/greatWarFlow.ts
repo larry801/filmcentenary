@@ -1252,8 +1252,12 @@ export const startGwManeuver = (G: ImperialElegyState, ctx: Ctx): GwManeuverBegi
   if (G.pending !== null) return fail("pending", "A pending decision blocks the maneuver step");
   // 25.7: the GW turn 0 alliance orders are revealed when the maneuver begins; an
   // alliance that did not submit keeps 4.3 seat order, and later years never rebuild (30.1 owns the order then).
-  if (G.gw.turn === 0 && G.gw.orderChoice && (G.gw.orderChoice.te !== null || G.gw.orderChoice.ta !== null)) {
-    rebuildGwOrder(G);
+  if (G.gw.turn === 0 && G.gw.orderChoice) {
+    if (G.gw.orderChoice.te !== null || G.gw.orderChoice.ta !== null) {
+      rebuildGwOrder(G);
+    } else {
+      log(G, undefined, "engineDefault", {rule: "25.7", kind: "outbreak-alliance"});
+    }
   }
   const index = firstLivingOrderIndex(G);
   const power = index >= 0 ? (G.gw.order[index] as Power) : null;

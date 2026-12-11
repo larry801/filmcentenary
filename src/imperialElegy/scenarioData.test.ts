@@ -311,6 +311,7 @@ test("the 1870 Franco-Prussian concession applies all six printed steps", () => 
   // … eliminates both GE ECs.
   expect(Object.values(G.units).filter((u) => u.owner === "GE" && u.kind === "eliteCorps")).toHaveLength(0);
   expect(geEcBefore).toBe(2);
+  expect(G.log.some((entry) => entry.key === "engineDefault" && entry.args?.kind === "concession-affected")).toBe(true);
   // 2. FR loses 2 armies and 1 EC.
   expect(Object.values(G.units).filter((u) => u.owner === "FR" && u.kind === "army")).toHaveLength(frArmiesBefore - 2);
   expect(Object.values(G.units).filter((u) => u.owner === "FR" && u.kind === "eliteCorps")).toHaveLength(0);

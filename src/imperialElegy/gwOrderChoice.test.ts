@@ -49,6 +49,11 @@ describe("25.7 the alliance sets its Great War impulse order", () => {
     expect(G.gw!.bonusImpulseSide).toBe("te");
     // GE's alliance leads, but nothing forces GE to take the first impulse.
     expect(G.gw!.orderChoice).toEqual({te: null, ta: null});
+    // No alliance submitted, so the maneuver keeps the engine's seat order and
+    // says so in the log.
+    quietManeuverStart(G);
+    expect(startGwManeuver(G, ctxFor("GE")).ok).toBe(true);
+    expect(G.log.some((entry) => entry.key === "engineDefault" && entry.args?.kind === "outbreak-alliance")).toBe(true);
   });
 
   test("one alliance may choose any member first while the other keeps seat order", () => {
