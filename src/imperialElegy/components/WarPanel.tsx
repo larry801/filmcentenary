@@ -144,6 +144,24 @@ export const WarPanel = (props: WarPanelProps) => {
                 ))}
               </div>
             )}
+            {/* 14.1: the defenders determine the primary; the current primary may
+                concede to a co-defender before the maneuver step. */}
+            {viewer === war.defender && war.primarySettled !== true
+              && (war.coDefenders?.length ?? 0) > 0
+              && (war.status === "warAim" || war.status === "alliance") && (
+              <div className="ie-inline" data-testid="ie-war-primary-choice">
+                <span className="ie-muted">{bi(locale, "Primary defender (14.1)", "主防御者（14.1）")}:</span>
+                {(war.coDefenders ?? []).map((co) => (
+                  <button
+                    key={co}
+                    type="button"
+                    className="ie-btn secondary"
+                    data-testid={`ie-war-primary-${co}`}
+                    onClick={() => doAction(() => moves.chooseWarPrimary(co), {label: bi(locale, "Settle the primary defender", "确定主防御者")})}
+                  >{bi(locale, `Make ${t.seats[co]} primary`, `让${t.seats[co]}成为主防御者`)}</button>
+                ))}
+              </div>
+            )}
             {war.status === "warAim" && viewer === war.attacker && (
               <div className="ie-inline">
                 <span className="ie-muted">{t.chooseAim}:</span>

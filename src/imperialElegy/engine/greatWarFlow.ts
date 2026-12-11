@@ -1975,18 +1975,34 @@ export const performGwManeuver = (
       if (allies.some((unit) => !unit || unit.owner !== request.ally || !unit.naval || !unit.space)) {
         return fail("invalidUnit", "Joint naval operation has an invalid allied unit");
       }
-      const from = own[0]!.space!;
-      if ([...own, ...allies].some((unit) => unit!.space !== from)) {
-        return fail("invalidUnit", "All joint naval units must start in the same box or port");
+      const ownFrom = own[0]!.space!;
+      const allyFrom = allies[0]!.space!;
+      // 15.2.2: each contingent starts in one box or port.  The two contingents
+      // may start in different boxes (the printed operation joins two powers, not
+      // a single stack); they then trace their own 12.3 routes to the same
+      // destination.  Every unit of a contingent must still share its start.
+      if (own.some((unit) => unit!.space !== ownFrom)) {
+        return fail("invalidUnit", "Your joint naval units must start in one box or port");
       }
-      if (from === request.to) return fail("invalidTarget", "Joint naval units are already in that space");
+      if (allies.some((unit) => unit!.space !== allyFrom)) {
+        return fail("invalidUnit", "The allied contingent must start in one box or port");
+      }
+      const from = ownFrom;
+      if (ownFrom === request.to && allyFrom === request.to) {
+        return fail("invalidTarget", "Joint naval units are already in that space");
+      }
       const contact = navalUnitsIn(G, request.to).some(
         (unit) => hostileOwner(G, power, unit.owner) || hostileOwner(G, request.ally, unit.owner),
       );
-      // 15.2.2 + 12.3: both contingents trace the same NMP route; each side's own gates (Suez, Dardanelles, enemy boxes) apply.
-      const planBySide = [power, request.ally].map((side) => ({
+      // 15.2.2 + 12.3: each contingent traces its own NMP route; each side's own
+      // gates (Suez, Dardanelles, enemy boxes) apply.
+      const planBySide = [
+        {side: power, start: ownFrom},
+        {side: request.ally, start: allyFrom},
+      ].map(({side, start}) => ({
         side,
-        plan: planNavalMove(G, side, from, request.to, {allowEnemyDestination: contact}),
+        start,
+        plan: planNavalMove(G, side, start, request.to, {allowEnemyDestination: contact}),
       }));
       const blocked = planBySide.find((entry) => !entry.plan.ok);
       if (blocked) {
@@ -2010,7 +2026,14 @@ export const performGwManeuver = (
       // 19.1: a joint naval operation enters every box on its 12.3 route in
       // turn, so an intermediate box connected to an enemy port interrupts the
       // move like a single-power maneuver: park both contingents there, spend the action once, and open the transit cursor plus interception window.
-      const transitIndex = firstTransitInterceptHop(G, power, planBySide[0].plan.path);
+      // Two separate routes would need two transit cursors; the destination
+      // chain still resolves, so the split-start form is only offered when
+      // neither contingent is intercepted in transit.
+      const splitStart = ownFrom !== allyFrom;
+      if (splitStart && planBySide.some((entry) => firstTransitInterceptHop(G, entry.side, entry.plan.path) > 0)) {
+        return fail("invalidTarget", "A split-start joint operation cannot be intercepted in transit; move the contingents together first");
+      }
+      const transitIndex = splitStart ? 0 : firstTransitInterceptHop(G, power, planBySide[0].plan.path);
       if (transitIndex > 0) {
         const hop = planBySide[0].plan.path[transitIndex];
         for (const unit of [...own, ...allies]) moveUnit(G, unit!, hop);

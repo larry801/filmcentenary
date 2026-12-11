@@ -60,8 +60,8 @@ MEDIUM batch from the eight audit reports under `~/.capy/work/ie-r5` (branch
   assaults and naval entries refused (ACW squadrons untouched).
 
 **Cards (A95/A112).** Both open the printed OR as a decision — full citizenship for a
-nationality that already has rights, or rights for one. A single legal half resolves
-directly; the auto-pick keeps the first eligible.
+nationality that already has rights, or rights for one. Each half then asks which
+nationality receives it; a single legal candidate resolves directly (`auGrantChoice.test.ts`).
 
 **Also on the branch:** map retypes and key classification, the Italian unification
 shortcut roll, rebel path stops, the Aux Armes OR, the Third Republic's 20.9 CP, the
@@ -195,6 +195,10 @@ submarine gate, 25.4's outbreak stability grant and 27.3's 0-budget Exhaustion.
   continuation (`NavalTransitState` / `NavalContinuationState.allies`;
   `navalMoveAllies` keeps the singular `ally` for GW saves). Coverage:
   `jointNaval.test.ts` (7, three transit cases), `jointTransitInterception.test.ts`.
+  A GW joint operation may also start its two contingents in different boxes: each
+  traces its own 12.3 route to the shared destination (`performGwManeuver`'s
+  `splitStart`), with a transit interception still requiring them to move together
+  first. Coverage: `jointTransitInterception.test.ts` (split-start case).
 
 ## Partial-section audit (2026-11-23, second pass)
 
@@ -217,7 +221,7 @@ against the book and the March 2026 errata. §8, §9–12, §20, §24–32 and �
   discarded-mandatory trigger (`effects.ts`'s `discardRandomHandCardTriggering`/
   `queueMandatoryDiscardTrigger`/`drainMandatoryDiscardQueue`, A073/A109), 12.8's generic
   minor EC (`minorBuildDecision`/`buildForMinor`) and 12.15's `specialRedeployPath` (10).
-  9.1.3 timing and 12.14 chain granularity remain interpretation notes.
+  9.1.3's triggered response moments (`responseTriggers.test.ts`) and 12.14's one-action granularity (`cpChainRules.test.ts`) are closed.
 - **§13–17:** Denmark's 3rd Choice is Austria (13.4.3) and 13.4.4's Qing army sits in the
   **targeted key** (`seekingAid.test.ts`, `rulesCompletion.test.ts`); 15.5 ends the maneuver
   step on a primary capital loss and 16.1.3(2) computes the 17.1 blockade at settlement
@@ -327,9 +331,9 @@ paths and suites (15.0's pass cap, 15.5's capital ending, 16.1.3(2)'s blockade v
   (`combat.ts#eliminateCoupledEfs`), recorded in `BattleReport.efCouplings`, with the
   per-unit fallback kept; 5.1.5/5.1.6 units count as ECs for elimination.
   `efLossCoupling.test.ts` (9).
-- **33.2.2's port clause** is transitive: the grant is one free naval movement that
-  embarks no land unit, and every path out (`freeNavalDestinations`, the 5.5.4/movement-end
-  checks, 12.3's transport) is already friendly-port gated (`ukRapidDeployment.test.ts`).
+- **33.2.2's port clause** is live on the grant: Rapid Deployment is a full free 12.3
+  naval movement, including one army transport, and `planNavalTransport` enforces the
+  friendly-port ending, stacking and trench rules (`ukRapidDeployment.test.ts`).
 - **Supply audit:** `isSupplySource` requires a controlled **home key** (a wartime second
   source may be an allied minor's, `alliedMinorController`), so an occupied foreign key such
   as Shanghai no longer supplies its garrison; 5.6.3's displacement is immediate via
@@ -505,7 +509,8 @@ paths and suites (15.0's pass cap, 15.5's capital ending, 16.1.3(2)'s blockade v
   card for CP** (`useCpChain(cardId)`), its CP joining the chain, the single action capped
   at 4 CP; the funding card is not one of the two (errata); cards stay face-up and are
   discarded at phase end, CP not carried over. `spendCpFor`/`requireColonialCp` mark the
-  one funded action; chained cards cannot industrialize.
+  one funded action, which may itself cost more than one CP (up to the printed 4); a
+  second action is refused (`cpChainRules.test.ts`). Chained cards cannot industrialize.
 - **Industrialisation:** card + end-phase roll (`d6 + CP + DRM` vs 5; RU/OT 6),
   `autoIndustry` carrying a failure; the home card may serve as the industry card and returns
   to the home slot after the roll; `resolveEnd` uses `industryTarget`/`industryRollNeeded`. A
@@ -529,8 +534,10 @@ paths and suites (15.0's pass cap, 15.5's capital ending, 16.1.3(2)'s blockade v
   "OR" cards (A045 A048 A051 A052 A068 A073 A107 A109, GW-01, AU-7) open real choices
   (A073/A107 sequentially); A039 offers the UK's 3/4-CP discard-to-ignore, A069's removal
   is turn-conditional (`removeFromTurn`), A072 places the squadron, A099 grants its
-  first-card dreadnought. Detail: [`CARD_EVENTS.md`](CARD_EVENTS.md); boundaries:
-  `IMPLEMENTATION_STATUS.md`.
+  first-card dreadnought; A48/A95/A112 ask which nationality receives rights or citizenship
+  (A48's 4+ attempt offers rights-holders only). A27 Foreign Investment returns a replaced
+  industry card to its discard pile or home slot (`foreignInvestment.test.ts`). Detail:
+  [`CARD_EVENTS.md`](CARD_EVENTS.md); boundaries: `IMPLEMENTATION_STATUS.md`.
 - **Card audit rounds (2026-11-26, `auditRound3.test.ts`, 12):** A051 Polish Revolt places
   its armies **once**, in two victim-controlled spaces the actor picks (a lost-rebel record is
   reset); A049 keeps AU's pre-annexation National-Goal count for Bavaria
@@ -775,9 +782,10 @@ paths and suites (15.0's pass cap, 15.5's capital ending, 16.1.3(2)'s blockade v
 - Crisis: **the printed 23.0–23.5 table is implemented** (`engine/crisisTable.ts`, live
   `crisisRoll`): every row/column, the Balkan States table, the `*`/`**`/`†`/`>6` footnotes,
   23.3/23.4 results, 23.5 neutral joins with the three-player limit, conference once/reroll,
-  the blamed incident driving 25.3 Italy, A067's +2 DRM. **Remaining:** minor powers drawn
-  into the GW are ally markers (no minor-belligerent list); Powder Keg/Balkan Wars apply
-  their handler before the crisis opens; some rows need the inciting card to raise the WTT.
+  the blamed incident driving 25.3 Italy, A067's +2 DRM. Minor powers drawn into the GW
+  are recorded as belligerents (`gwMinorBelligerents`) as well as ally markers. **Remaining:**
+  a step-2 conference on the Powder Keg/Balkan Wars rows is treated as "no respondent";
+  some rows need the inciting card to raise the WTT.
 
 ## 24–32 The Great War — **Implemented**
 
@@ -833,8 +841,9 @@ paths and suites (15.0's pass cap, 15.5's capital ending, 16.1.3(2)'s blockade v
     its alliance, minor ally markers reassigned. **22.4** places one army in Rome, two on the
     frontier, the squadron in Naples/Piedmont; **15.6** records an ally knockout on capital
     loss. **28.1** trenches are live (`beginGwTurn` at GW turn 1; attacks need a full-strength
-    army and cost the extra step; support halved); the old
-    `greatWar.ts#beginGwPlanning` helper is gone.
+    army and cost the extra step; support halved; GW-06's no-retreat clause keeps a
+    losing same-space attacker in place so the marker can shift to defender advantage,
+    `trenchCreation.test.ts`); the old `greatWar.ts#beginGwPlanning` helper is gone.
   - **29.1 blockade** tracks the set from capital→naval-box LoC (Baltic/Black Sea endings; RU
     Pacific needs the TSRR; hops respect a closed Suez and a refused Dardanelles), cuts each
     maximum industry by 1 per GW year (floor 3); the US North Atlantic check is part of the

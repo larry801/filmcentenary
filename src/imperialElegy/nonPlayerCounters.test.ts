@@ -15,6 +15,8 @@ import {
   NON_PLAYER_COUNTER_CHART,
   counterPool,
   counterPoolFor,
+  NON_PLAYER_CHARTLESS_OWNERS,
+  nonPlayerCounterCapKnown,
   nonPlayerCounterPool,
   nonPlayerCounterRemaining,
   nonPlayerHasCounterFor,
@@ -88,8 +90,9 @@ describe("4.2 non-player counter chart", () => {
   });
 
   test("a row with no printed counter mix stays null (no invented cap)", () => {
-    for (const owner of ["Tuscany", "Papal States", "Egypt", "Morocco", "Korea", "Mexico"]) {
+    for (const owner of NON_PLAYER_CHARTLESS_OWNERS) {
       expect(nonPlayerCounterPool(owner)).toBeNull();
+      expect(nonPlayerCounterCapKnown(owner)).toBe(false);
       expect(nonPlayerCounterRemaining(fresh(), owner, "army")).toBeNull();
       // A null pool means "no printed numeric cap", never a fabricated zero.
       expect(nonPlayerHasCounterFor(fresh(), owner, "army")).toBe(true);

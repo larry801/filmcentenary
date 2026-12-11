@@ -3456,7 +3456,10 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   } else {
     // Land attacker loses; no retreat (18.7).  A trench marker shifts on the defender's
     // successful attack (28.1.1), and a beaten attacker must leave a same-space battle.
-    if (intraSpace) {
+    if (intraSpace && !noRetreat) {
+      // GW-06 "They Shall Not Pass" keeps the losing units in the space; without
+      // the guard even a no-retreat attacker was pushed out, so 28.1.1 could never
+      // place a defender-advantage marker in a live same-space battle.
       const losers = battle.mainAttack
         .map((id) => G.units[id])
         .filter((unit): unit is Unit => Boolean(unit) && unit!.space === battle.to && !unit!.naval);

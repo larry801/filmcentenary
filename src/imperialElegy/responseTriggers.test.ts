@@ -139,3 +139,50 @@ describe("A44 — Paris Commune triggers", () => {
     expect(responseCardEligibility(G, "GE", "IE-A044")).toEqual({ok: true});
   });
 });
+
+// 9.1.3's printed moments, not only the holder's impulse start.
+
+describe("9.1.3 — a satisfied trigger opens its own window", () => {
+  const otherImpulse = (G: ImperialElegyState, active: Power, holder: Power, cardId: string): void => {
+    G.phase = "action";
+    G.activePower = active;
+    G.cpRemaining = 2;
+    G.pending = null;
+    G.battle = null;
+    G.powers[active].flags.actionCpSpentThisImpulse = true;
+    for (const p of POWERS) G.powers[p].hand = [];
+    G.powers[holder].hand = [cardId];
+  };
+
+  test("A44 may be played during another power's impulse after French stability falls", () => {
+    const G = fresh();
+    changeStability(G, "FR", -1, makeCtx());
+    otherImpulse(G, "GE", "FR", "IE-A044");
+    expect(responseCardEligibility(G, "FR", "IE-A044")).toEqual({ok: true});
+    expect(playResponseCard(G, makeCtx([], seat("FR")), "IE-A044")).toBeUndefined();
+  });
+
+  test("A89 and A109 are playable at the Russian trigger, not only at a Russian impulse", () => {
+    const G = fresh();
+    changeStability(G, "RU", -1, makeCtx());
+    otherImpulse(G, "GE", "RU", "IE-A089");
+    G.powers.RU.hand.push("IE-A109");
+    expect(responseCardEligibility(G, "RU", "IE-A089")).toEqual({ok: true});
+    expect(responseCardEligibility(G, "RU", "IE-A109")).toEqual({ok: true});
+  });
+
+  test("A105 is playable when the WTT rises, even after the active power spent CP", () => {
+    const G = fresh();
+    G.flags.wttIncreasedTurn = G.turn;
+    otherImpulse(G, "GE", "OT", "IE-A105");
+    expect(responseCardEligibility(G, "OT", "IE-A105")).toEqual({ok: true});
+  });
+
+  test("without its trigger a response is still tied to the impulse window", () => {
+    const G = fresh();
+    otherImpulse(G, "GE", "FR", "IE-A044");
+    expect(responseCardEligibility(G, "FR", "IE-A044")).toMatchObject({ok: false, reason: "france-trigger"});
+    otherImpulse(G, "FR", "GE", "IE-A041");
+    expect(responseCardEligibility(G, "GE", "IE-A041")).toMatchObject({ok: false, reason: "not-active"});
+  });
+});

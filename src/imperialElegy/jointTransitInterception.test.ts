@@ -122,6 +122,18 @@ describe("19.1 joint naval transit interception", () => {
     expect(G.powers.GE.gwBudget).toBe(5);
   });
 
+  test("the contingents may start in different boxes and meet at the destination", () => {
+    const {G, ge} = jointFixture();
+    // GE starts in Pomerania, AU in the Baltic box: two separate 12.3 routes to
+    // the same North Atlantic destination, one joint action and one budget point.
+    const au = placeUnit(G, "AU", "squadron", "baltic-sea", 2).id;
+    expect(gwJointNaval(G, makeCtx([], seat("GE")), "AU", [ge], [au], "north-atlantic")).toBeUndefined();
+    expect(G.units[ge].space).toBe("north-atlantic");
+    expect(G.units[au].space).toBe("north-atlantic");
+    expect(G.powers.GE.gwBudget).toBe(5);
+    expect(G.navalTransit ?? null).toBeNull();
+  });
+
   test("a joint destination box with enemy ports but no ships still opens interception", () => {
     const {G, ge, au} = jointFixture();
     expect(gwJointNaval(G, makeCtx([], seat("GE")), "AU", [ge], [au], "north-atlantic")).toBeUndefined();

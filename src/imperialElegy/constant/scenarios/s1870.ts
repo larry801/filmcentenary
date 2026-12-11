@@ -7,9 +7,8 @@ import type {ScenarioDef} from "./types";
  * Every quantity is transcribed from the printed display in printed order: one
  * `units` entry per printed unit (`"1 army"` = two steps, `"1 reduced army"` =
  * one), reserve armies use `space: null`, and minor armies keep their printed
- * names as `owner` (12.5.3). The printed "Ally markers" (GE: Bavaria, Saxony;
- * RU: Romania) and Egypt's IMP markers do not fit `ScenarioDef`, so they are
- * kept in `notes`.
+ * names as `owner` (12.5.3). The printed "Ally markers" are data (`allyMarkers`);
+ * Egypt's IMP markers are also recorded below.
  */
 export const S1870_SCENARIO: ScenarioDef = {
   id: "s1870",
@@ -299,7 +298,7 @@ export const S1870_SCENARIO: ScenarioDef = {
     "WTT starts at 1. Suez Canal Status: Complete.",
     "Alliance Track (main setup): all players start in the neutral space, so every power's `alliance` is neutral. The Franco-Prussian-War branch places GE in the Triple Alliance (uncommitted) box and FR in the committed Triple Entente box; that state is applied by `engine/scenarioSetup.ts#applyFrancoPrussianConcession`, not by the scenario data, because FR decides it after setup.",
     "Italy Status: Unified (Lombardy, Piedmont, Tuscany and Naples carry Italian units). The display prints no control markers for those spaces, so no controlOverrides are recorded for them.",
-    "TODO(ally markers): GE — Bavaria, Saxony; RU — Romania. The printed 'Ally marker' entries have no field on ScenarioDef; only the printed control markers are in controlOverrides.",
+    "Alliance markers: GE — Bavaria, Saxony; RU — Romania (`allyMarkers`).",
     "Egypt is an independent minor power (IMP marker): `independentMinors: [\"Egypt\"]`; the print also places the IMP marker on Great Sand Sea and Sinai, and the three spaces are handed to the Egyptian minor through controlOverrides, exactly as the campaign setup does.",
     "IMP markers on the map: Egypt, Great Sand Sea, Sinai.",
     "The 1870 display prints the three IMP markers, so the Egyptian minor controls Egypt, Sinai and Great Sand Sea through controlOverrides (the campaign's expression).",

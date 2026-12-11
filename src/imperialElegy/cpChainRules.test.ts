@@ -3,7 +3,9 @@
  * Chain when they play a card for CP on a future impulse." The errata adds that
  * the two-card limit "does not include the card played to expend CP in the
  * chain." The engine used to start a card-less impulse from the chain alone,
- * then let its CP fund any number of actions in that impulse.
+ * then let its CP fund any number of actions in that impulse.  The chain now
+ * funds exactly one action, which may itself cost several CP (up to the printed
+ * 4); a second action is refused.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -103,6 +105,16 @@ describe("12.14 spending the CP chain", () => {
     const {fund} = seedChain(G);
     expect(useCpChain(G, makeCtx(), fund)).toBeUndefined();
     expect(spendCpFor(G, "GE", 1)).toBe(true);
+    expect(G.flags.cpChainActionUsed).toBe(true);
+    expect(spendCpFor(G, "GE", 1)).toBe(false);
+  });
+
+  test("that single action may cost more than one CP", () => {
+    const G = fresh();
+    const {fund} = seedChain(G);
+    expect(useCpChain(G, makeCtx(), fund)).toBeUndefined();
+    // A 2-CP action (construct fort, elite corps, …) is one action, not two.
+    expect(spendCpFor(G, "GE", 2)).toBe(true);
     expect(G.flags.cpChainActionUsed).toBe(true);
     expect(spendCpFor(G, "GE", 1)).toBe(false);
   });

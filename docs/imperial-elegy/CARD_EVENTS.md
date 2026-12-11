@@ -126,7 +126,9 @@ choice** [`minors[0]`, only on 5+]; `IE-H-AU-7` **choose** a European minor [fir
 per-seat chains (`economicPanic`/`worldsFair` in `CARD_CHAIN_SPECIALS`); `A109` reuses A017/A018/A056's
 `choosePlayerStabilityOrCard` (Russian seat); `A052`/`A051`/`A045`/`H-AU-7` pick a space or player; `A048`
 offers (1)/(2) once the Dual Monarchy is out, keeping the 4+ roll; `GW-01` picks the minor before rolling,
-plus its printed strict-neutrality branch (`SpaceState.strictNeutrality`, §6).
+plus its printed strict-neutrality branch (`SpaceState.strictNeutrality`, §6). **2026-12-11:** the AU grant
+cards now ask which nationality receives the chosen right or citizenship; A48 offers only rights-holders
+for its 4+ attempt, and A48/A95/A112 omit a half with no legal target (`auGrantChoice.test.ts`).
 
 ### 3.11 A073/A109 与 A017/A018/A056 的一致性
 
@@ -218,10 +220,12 @@ Per 14.1 the defenders settle who is primary, else the attacker decides.
 | 2026-11-22 | `DeclareWarOptions.secondTarget`/`primary` became `WarTarget` ("minor + player", "minor + minor" in one move); 13.4's order kept (first target through 13.4.1/13.4.2, the rest as `coDefenderMinors`), only players as `primary`, `warTargetKey`/`warTargetFromKey` encoding a target as a string so it crosses the Napoleon-legacy and 13.4.1/13.4.2 decisions; UI `ie-war-second-power` fed by `declarationSecondTargets`, space list the union of `declarationObjectives`/`declarationSecondObjectives` (13.0's two-space cap), new `ie-war-nonplayer-aid` (diplomacy holder → 13.4.3's 1/2/3, `(*)` a die contest, read from `seekingAidSlots`; "defends alone (15.4.2)" under forbid-join). Tests: `declarationTargets.test.ts` (6), `components/warDeclarationPanel.test.tsx` (4), one e2e case. |
 | 2026-11-24 | 13.4.5: an unallied minor paired with an allied one allies *immediately* past the five-ally cap — `applyMinorAidAlliance` marks all its spaces (4.2.1's cap ignored, no marker after a refusal), the ally is primary defender regardless of order, and neither 13.4.1 nor 13.4.2 opens even under forbid-join; `declarationSecondTargets` shows allied minors as `Hanover (Austria)`. Per-target aims: the box needs its own legal objective (`declarationObjectives(G, power, entitlement, candidate, aim)`) instead of the union, leaving France (Alsace-Lorraine), Bavaria, Denmark, Hanover, Saxony — Austria only when it holds a German space or is allied to a minor that does; `ie-war-nonplayer-aid` states the five-ally point, `ie-war-nonplayer-pair-preview` warns before choosing. Tests: `bismarckWar.test.ts` (example, order independence, cap, player second target, refusal), `declarationTargets.test.ts`, `components/warDeclarationPanel.test.tsx`, `e2e/imperial-elegy-controls.spec.ts`. |
 
-**建模边界（仍是近似）:** at most two targets (14.1), `coDefenders` one element beyond that; `primary` is
-attacker-chosen (14.1's fallback, no defender negotiation); the second defender shares treaties but losing
-its capital follows 15.6's ally knockout, not a primary's war-ending; a non-player second target also
-triggers 13.4.2, hinted but not rehearsed (the 13.4.5 pairing skips aid).
+**建模边界（仍是近似）:** at most two targets (14.1), `coDefenders` one element beyond that. The
+attacker's `primary` is the printed fallback; the defending side settles it by the current primary's
+concession to a co-defender (`moves.ts#chooseWarPrimary`, UI `ie-war-primary-choice`) during the
+war-aim/alliance step, and a refusal leaves the attacker's designation. The second defender shares
+treaties but losing its capital follows 15.6's ally knockout, not a primary's war-ending; a non-player
+second target also triggers 13.4.2, hinted but not rehearsed (the 13.4.5 pairing skips aid).
 
 ### 3.15 RU-9 巴尔干结盟与获胜稳定度 / RU-9 alliance and win stability
 
@@ -418,7 +422,7 @@ test, `handler` handler-level only, `no` zero signal.
 | `IE-A092` | Naval Arms Race | event | 2 | `navalArmsRace` | choice | yes |
 | `IE-A093` | Nicholas II | event | 2 | `nicholasII` | — | yes |
 | `IE-A094` | The Boxer Rebellion | mandatory | 2 | `boxerRebellion` | auto | yes |
-| `IE-A095` | Death of Franz Joseph | mandatory | 2 | `grantRightsOrCitizenship` | auto | yes |
+| `IE-A095` | Death of Franz Joseph | mandatory | 2 | `grantRightsOrCitizenship` | choice | yes |
 | `IE-A096` | Empire of the Sun | event | 1 | `empireOfTheSun` | choice | yes |
 | `IE-A097` | Diplomatic Recognition | event | 1 | `diplomaticRecognition` | choice | yes |
 | `IE-A098` | Dreyfus Affair | response | 1 | `frLandDrm` + `drawReplacement` | — | yes |
@@ -435,7 +439,7 @@ test, `handler` handler-level only, `no` zero signal.
 | `IE-A109` | Revolution of 1905 | response | 2 | `revolution1905` | choice | yes |
 | `IE-A110` | Extreme Militarism | event | 2 | `reserve` + `reserveLimitBonus` + `extremeMilitarism` | auto | yes |
 | `IE-A111` | The Alliance System | mandatory | 2 | `shiftingAlliances` + `allianceResolution` + `allianceSystemTension` | mixed | yes |
-| `IE-A112` | Franz Ferdinand | event | 1 | `grantRightsOrCitizenship` | auto | yes |
+| `IE-A112` | Franz Ferdinand | event | 1 | `grantRightsOrCitizenship` | choice | yes |
 
 #### 本国牌 Home cards (12)
 

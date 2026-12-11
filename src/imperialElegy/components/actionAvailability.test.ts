@@ -10,6 +10,7 @@ import type {ImperialElegyState} from "../types";
 import {setupImperialElegy} from "../engine/setup";
 import {placeUnit, removeUnit} from "../engine/effects";
 import {landUnitsIn} from "../engine/rules";
+import {createWarState} from "../engine/limitedWar";
 import * as moves from "../moves";
 import {ACTION_COSTS, ACTION_COST_ORDER, spaceActions, landBattleBlockerText, navalBattleBlockerText, type SpaceAction, type SpaceActionsInput} from "./actionAvailability";
 
@@ -89,7 +90,6 @@ describe("ACTION_COSTS", () => {
       expect(ACTION_COSTS[id]).toBeGreaterThanOrEqual(0);
     }
   });
-
   test("matches the player aid's list", () => {
     expect(ACTION_COSTS.recruitArmy).toBe(1);
     expect(ACTION_COSTS.recruitReserve).toBe(1);
@@ -108,6 +108,32 @@ describe("ACTION_COSTS", () => {
     expect(ACTION_COSTS.landBattle).toBe(1);
     expect(ACTION_COSTS.navalBattle).toBe(1);
     expect(ACTION_COSTS.rapidDeploy).toBe(0);
+  });
+});
+
+describe("Rapid Deployment rows", () => {
+  test("a UK army in a port with a fleet gets the free transport row", () => {
+    const G = game("UK", 0);
+    G.phase = "wartime";
+    G.war = createWarState(G, "GE", "UK", "conquest", ["scotland"], 2);
+    G.war.status = "maneuver";
+    G.powers.UK.rapidDeployment = {scope: "limited", turn: 1, spent: false};
+    G.spaces.brittany.control = "UK";
+    G.spaces.brittany.occupiedBy = null;
+    const army = landUnitsIn(G, "london").find((unit) => unit.owner === "UK");
+    expect(army).toBeDefined();
+
+    const rows = spaceActions(input({
+      G,
+      viewer: "UK",
+      space: "brittany",
+      phase: "wartime",
+      selectedUnit: army?.id ?? null,
+      war: G.war,
+    }));
+    const rapid = rows.find((candidate) => candidate.id === "rapidDeploy");
+    expect(rapid?.enabled).toBe(true);
+    expect(rapid?.label).toMatch(/transport/);
   });
 });
 

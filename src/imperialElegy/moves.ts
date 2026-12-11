@@ -2111,12 +2111,13 @@ export const navalTransport = (
   return undefined;
 };
 
-/** 33.2 Rapid Deployment: the UK's free naval movement action on entering a war (including the GW); it spends no CP and carries no land units (documented simplification — 12.3 `navalTransport` is the 1 CP move). Declined by `declineRapidDeployment`. */
+/** 33.2 Rapid Deployment: the UK's free naval movement action on entering a war (including the GW); it spends no CP. A 12.3 transport may carry one land unit (`landUnitId`). Declined by `declineRapidDeployment`. */
 export const rapidDeploy = (
   G: ImperialElegyState,
   ctx: Ctx,
   unitIds: string[],
   to: SpaceId,
+  landUnitId?: string,
 ): string | void => {
   const playerID = ctx.playerID ?? null;
   const power = actor(G, playerID);
@@ -2139,6 +2140,49 @@ export const rapidDeploy = (
   if (units.length !== unitIds.length) return INVALID_MOVE;
   const from = units[0].space;
   if (!from || units.some((unit) => unit.space !== from)) return INVALID_MOVE;
+  // 12.3 transport: the same free action may carry one army. `planNavalTransport`
+  // owns the NMP path, friendly-port, capacity and trench rules.
+  if (landUnitId !== undefined) {
+    const land = G.units[landUnitId];
+    if (!land || land.owner !== "UK" || land.naval === true) return INVALID_MOVE;
+    const plan = planNavalTransport(G, power, land, units, to);
+    if (!plan.ok) return INVALID_MOVE;
+    const path = plan.path ?? [];
+    const carried: Unit[] = [land, ...units];
+    const transitIndex = firstTransitInterceptHop(G, power, path);
+    G.powers.UK.rapidDeployment = {...grant, spent: true};
+    if (G.phase === "wartime") noteWartimeAction(G);
+    if (transitIndex > 0) {
+      const hop = path[transitIndex];
+      for (const unit of carried) moveUnitToSpace(G, unit, hop);
+      G.navalTransit = {
+        power,
+        unitIds: carried.map((unit) => unit.id),
+        path: [...path],
+        index: transitIndex,
+      };
+      log(G, power, "rapidDeployment", {
+        from,
+        to: hop,
+        count: carried.length,
+        scope: grant.scope,
+        land: land.id,
+        transit: true,
+      });
+      openNavalTransitInterception(G, ctx);
+      return undefined;
+    }
+    for (const unit of carried) moveUnitToSpace(G, unit, to);
+    recordOccupation(G, to);
+    log(G, power, "rapidDeployment", {
+      from,
+      to,
+      count: carried.length,
+      scope: grant.scope,
+      land: land.id,
+    });
+    return undefined;
+  }
   // Reuse the 12.3 free-naval rules: NMP path, friendly port, no enemy units or fort.
   const destinations = freeNavalDestinations(G, power, units[0]);
   if (!destinations.includes(to)) {
@@ -4169,6 +4213,67 @@ export const declareWar = (
   return finalizeWarDeclaration(
     G, ctx, power, playerDefender, aim, objectives, cp, legacy.discount, null, coDefenders,
   );
+};
+
+/**
+ * Rule 14.1: "The defending players determine, between the two of them, who the
+ * primary defender is."  A two-power declaration is created with the attacker's
+ * designation (the printed fallback when the defenders cannot agree); the current
+ * primary may concede primacy to a co-defender before the maneuver step.  That is
+ * the live defender-side settlement, with no second pending decision to deadlock
+ * a hotseat or bot table.
+ */
+export const chooseWarPrimary = (G: ImperialElegyState, ctx: Ctx, primary: WarTarget): string | void => {
+  const power = actor(G, ctx.playerID ?? null);
+  const war = G.war;
+  if (power === null || war === null || G.gw?.active) return INVALID_MOVE;
+  if (war.status !== "warAim" && war.status !== "alliance") return INVALID_MOVE;
+  if (G.pending !== null || G.battle !== null) return INVALID_MOVE;
+  if (war.primarySettled === true) return INVALID_MOVE;
+  if (!isPower(primary) || !isPower(war.defender)) return INVALID_MOVE;
+  // Only the current primary can concede; a co-defender cannot seize primacy.
+  if (power !== war.defender) return INVALID_MOVE;
+  const co = (war.coDefenders ?? []).find((candidate) => candidate === primary);
+  if (co === undefined || !war.defenderAllies.includes(co)) return INVALID_MOVE;
+
+  const oldPrimary = war.defender;
+  const oldBudget = war.budgets[oldPrimary];
+  const coBudget = war.budgets[co];
+  war.defender = co;
+  war.coDefenders = [oldPrimary];
+  // The conceded power joins the ordinary defending allies; the new primary leaves it.
+  war.defenderAllies = [
+    ...war.defenderAllies.filter((other) => other !== co),
+    oldPrimary,
+  ];
+  war.budgets[oldPrimary] = coBudget ?? warBudgetFor(G, oldPrimary, 0);
+  war.budgets[co] = oldBudget ?? warBudgetFor(G, co, 0);
+
+  // 8.2's two shift records travel with the primacy they describe.
+  const primaryShift = war.defenderShift ?? null;
+  const coShift = war.coDefenderShift ?? null;
+  war.defenderShift = coShift === null
+    ? primaryShift
+    : {
+        from: coShift.from,
+        to: coShift.to,
+        steps: coShift.steps,
+        forced: coShift.forced,
+        choice: coShift.choice,
+      };
+  war.coDefenderShift = primaryShift === null
+    ? null
+    : {
+        power: oldPrimary,
+        from: primaryShift.from,
+        to: primaryShift.to,
+        steps: primaryShift.steps,
+        forced: primaryShift.forced,
+        choice: primaryShift.choice,
+      };
+  war.primarySettled = true;
+  log(G, power, "warPrimaryChanged", {from: oldPrimary, to: co});
+  return undefined;
 };
 
 /** 13.7: a defending seat may play one card, while the war is still in its war-aim/alliance steps, to add its printed CP directly to `war.budgets`, never to the ordinary action wallet. */
@@ -8500,6 +8605,25 @@ const eligible = (): ResponseEligibility => ({ok: true});
 const blocked = (reason: ResponseBlockReason, window?: ResponseBlockReason): ResponseEligibility =>
   ({ok: false, reason, ...(window !== undefined ? {window} : {})});
 
+/**
+ * 9.1.3's printed triggers are not impulse starts: A44 (a lost war or a drop in
+ * French stability), A89/A109 (a drop in Russian stability) and A105 (a rise in
+ * the WTT) are played when the condition happens, during anyone's impulse.  The
+ * impulse window stays the ordinary route; this is the narrow second route, and
+ * it never overrides an open decision or a live battle.
+ */
+const IMMEDIATE_TRIGGER_RESPONSES: ReadonlySet<CardId> = new Set([
+  "IE-A044",
+  "IE-A089",
+  "IE-A109",
+  "IE-A105",
+]);
+
+export const triggeredResponseWindowOpen = (G: ImperialElegyState): boolean =>
+  G.pending === null &&
+  G.battle === null &&
+  (G.phase === "action" || G.phase === "wartime" || G.phase === "gwManeuver");
+
 /** Is `power` at the start of an impulse in one of the response windows? Action phase: no CP spent this impulse (recorded explicitly, since `cpRemaining` is not enough after the last CP). Wartime alliance: every belligerent. Wartime maneuver: only the active belligerent before any war budget is spent. Great War maneuver: only before the first GW action of the impulse. */
 export const responseWindowFor = (
   G: ImperialElegyState,
@@ -8567,9 +8691,13 @@ export const responseCardEligibility = (
   // The card's own printed gates are asked first, because the generic "responses are played at the start of an impulse" is true of every response card and would hide why this one is unusable. The window is still enforced below.
   const window = responseWindowFor(G, power);
   // 9.1.3: a response must also meet its own printed trigger; A67's window is the open crisis decision, and A105's is "MUST be played as a response card if the WTT increases".
+  let triggeredWindow = false;
   if (isCardId(cardId) && (cardById(cardId).type === "response" || cardId === "IE-A105") && power !== null) {
     const trigger = responseTriggerBlock(G, power, cardId);
     if (trigger !== null) return blocked(trigger, window.ok ? undefined : window.reason);
+    // A satisfied printed trigger is itself a legal window (A44/A89/A109/A105),
+    // even during another player's impulse or after CP were spent.
+    triggeredWindow = IMMEDIATE_TRIGGER_RESPONSES.has(cardId) && triggeredResponseWindowOpen(G);
     if (cardId === "IE-A067") return eligible();
   }
   const ownGate = (): ResponseEligibility | null => {
@@ -8586,7 +8714,7 @@ export const responseCardEligibility = (
   };
   const own = ownGate();
   if (own !== null) return own;
-  if (!window.ok) return window;
+  if (!window.ok && !triggeredWindow) return window;
   if (!isCardId(cardId)) return blocked("not-a-card");
   const card = cardById(cardId);
   // A105 Impulsive Ruler is printed as a mandatory response card; its trigger above decides the window.
