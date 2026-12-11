@@ -344,6 +344,20 @@ jobs:
           done
           page=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:25664/ || true)
           stats=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:25664/api/match-stats || true)
+          # Creating a match runs the game's `setup`, so this is the only place
+          # the real server artifact proves every game can start a room.  It
+          # caught the Imperial Elegy create failure its mocked lobby tests hid.
+          create() {
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:25664/games/$1/create" \
+              -H 'Content-Type: application/json' -d "$2" || true)
+            echo "POST /games/$1/create -> $code"
+            test "$code" = "200"
+          }
+          create film '{"numPlayers":2,"unlisted":false}'
+          create songJinn '{"numPlayers":2,"unlisted":false}'
+          create virginQueen '{"numPlayers":6,"unlisted":false,"setupData":{"scenario":"campaign"}}'
+          create imperialElegy '{"numPlayers":6,"unlisted":false,"setupData":{"bots":[],"scenario":"campaign"}}'
+          create imperialElegy '{"numPlayers":6,"unlisted":false,"setupData":{"bots":["RU","OT","AU","FR"],"scenario":"campaign"}}'
           pkill -f 'node build/server.js' || true
           echo "bundle: $(du -h build/server.js | cut -f1), GET / -> $page, GET /api/match-stats -> $stats on :25664"
           echo "node_modules present: $(test -d node_modules && echo yes || echo no)"
