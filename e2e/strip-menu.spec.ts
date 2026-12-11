@@ -18,6 +18,22 @@ const openMenu = async (page: Page) => {
 };
 
 test.describe("the strip menu", () => {
+    test("the mounted board is the only header, and the menu carries the site chrome", async ({page}) => {
+        await page.goto("/localIE");
+        await expect(page.getByTestId("ie-track-strip")).toBeVisible();
+        // The site app bar steps aside for the live board; its controls live here.
+        await expect(page.locator("body")).toHaveClass(/ie-chrome-merged/);
+        await expect(page.locator(".MuiAppBar-root")).toBeHidden();
+
+        await menuToggle(page).click();
+        for (const id of ["ie-site-menu", "ie-site-home", "ie-site-locale"]) {
+            await expect(page.getByTestId(id)).toBeAttached();
+        }
+        // The navigation drawer the app bar's ☰ opened still opens from here.
+        await page.getByTestId("ie-site-menu").click();
+        await expect(page.locator(".MuiDrawer-paper")).toBeVisible();
+    });
+
     test("the step chip is a label and World Tension is printed once", async ({page}) => {
         await page.goto("/localIE");
         await expect(page.getByTestId("ie-track-strip")).toBeVisible();

@@ -58,6 +58,7 @@ import {botDifficultyLabel} from "./localSetup";
 import {botDifficultyOf, tabletopHostOf} from "../configuration";
 import {UNDO_MOVE} from "../engine/undo";
 import {auFormedForState, seatPowerName} from "./seatNames";
+import i18n from "../../constant/i18n";
 import type {BoardModel} from "./useBoardModel";
 import type {CoreSlice, HandSlice, InteractionSlice, OrdersSlice, ReferenceSlice, WarSlice, T} from "./boardSlices";
 
@@ -535,6 +536,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     canHandOverSeat, setSeatBot, hotseat,
     otherSeatPending, seatUi, pendingPrompt, pendingKind, responseWindow, cardFaceMode,
     setCardFaceMode, confirmActions, setConfirmActions, mapView, setMapView, tableArt, setTableArt,
+    tableCounters, setTableCounters,
     mapFullscreen, setMapFullscreen,
     board, setBoard, choiceKinds, choicesProps, pendingSpaceTargets,
     homeChoice, goalChoice, homeCardDialogOpen, setHomeCardDialogOpen,
@@ -546,6 +548,18 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   } = core;
   const {spaceActionRowsFor} = orders;
   const {selected, onSelect, modePill, mapTargets, mapFocusedTarget, chooser, targeting} = interaction;
+  /**
+   * One header, not two. While a live board is mounted the site's app bar steps
+   * aside and this status row owns the top of the page; the bar's navigation and
+   * language controls live in the strip's ☰ menu (the site drawer listens for
+   * `ie-open-site-drawer`). The class also hands the board the 48 px the bar
+   * reserved; the cleanup puts the bar back when the board unmounts.
+   */
+  React.useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.body.classList.add("ie-chrome-merged");
+    return () => document.body.classList.remove("ie-chrome-merged");
+  }, []);
   // The one definition of "a decision is owed and on screen": the panel's badges,
   // the phone body and the hand drawer's fold all read it.
   const decisionOwed = Boolean(pending || battle || G.result);
@@ -922,6 +936,42 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
    */
   const commandMenu = (close: () => void) => (
     <>
+      {/* The site chrome the app bar used to carry: the same navigation drawer,
+          the way home and the language switch, one row at the top of the menu
+          (the menu scrolls, and these are the controls that used to be always
+          visible). */}
+      <div className="ie-map-menu-section">
+        <span className="ie-map-menu-title">{bi(locale, "Site", "站内")}</span>
+        <div className="ie-map-menu-row">
+          <button
+            type="button"
+            className="ie-view-chip"
+            data-testid="ie-site-menu"
+            title={bi(locale, "Open the site navigation drawer", "打开站内导航")}
+            onClick={() => {
+              close();
+              window.dispatchEvent(new Event("ie:open-site-drawer"));
+            }}
+          >
+            {bi(locale, "Navigation", "主菜单")}
+          </button>
+          <a className="ie-view-chip" data-testid="ie-site-home" href="/">
+            {bi(locale, "Lobby", "大厅")}
+          </a>
+          <button
+            type="button"
+            className="ie-view-chip"
+            data-testid="ie-site-locale"
+            title={bi(locale, "Switch the interface language", "切换界面语言")}
+            onClick={() => {
+              close();
+              void i18n.locale(locale === "zh_CN" ? "en" : "zh_CN");
+            }}
+          >
+            {locale === "zh_CN" ? "English" : "中文"}
+          </button>
+        </div>
+      </div>
       {displayMenu}
       <div className="ie-map-menu-section">
         <span className="ie-map-menu-title">{bi(locale, "Reference", "参考")}</span>
@@ -1058,8 +1108,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             viewer={viewer}
             view={mapView}
             art={tableArt}
+            counters={tableCounters}
             onViewChange={setMapView}
             onArtChange={setTableArt}
+            onCountersChange={setTableCounters}
             onOpenReference={(anchor) => setRefAnchor(anchor)}
             onOpenOrders={isPhone ? undefined : openOrders}
             // The 3D influence chart is a second face of the same 8.0 control as

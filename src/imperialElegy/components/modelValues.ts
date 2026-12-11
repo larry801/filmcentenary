@@ -11,6 +11,7 @@ import type {DoAction} from "./moveFeedback";
 import type {ieStringsFor} from "./i18n";
 import type {MapViewMode} from "./preferences";
 import type {TableArt} from "./table3d/camera";
+import type {TableTokenStyle} from "./table3d/standee";
 
 export type T = ReturnType<typeof ieStringsFor>;
 export type Decision = {allowed: boolean; reasons: string[]} | null;
@@ -438,6 +439,9 @@ export interface ModelValues {
   /** The 3D table's material. */
   tableArt: TableArt;
   setTableArt: (art: TableArt) => void;
+  /** The 3D table's counters: standing standees (default) or flat printed chits. */
+  tableCounters: TableTokenStyle;
+  setTableCounters: (style: TableTokenStyle) => void;
   setCardFaceMode: (m: "svg" | "print") => void;
   amphibiousFrom: string;
   setAmphibiousFrom: (s: string) => void;

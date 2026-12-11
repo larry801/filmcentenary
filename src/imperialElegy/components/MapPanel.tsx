@@ -18,6 +18,7 @@ import {spaceFlashpointNames} from "./flashpointHints";
 import {MAP_SECTIONS, MapSectionId, THEATRES, mapSectionById} from "./map-geometry";
 import type {MapViewMode} from "./preferences";
 import type {TableArt} from "./table3d/camera";
+import type {TableTokenStyle} from "./table3d/standee";
 import type {TableMpitControl} from "./table3d/influenceChart";
 
 // three.js only ever loads with the 3D table: the sheet path, the Jest suites
@@ -53,8 +54,11 @@ export interface MapPanelProps {
   view?: MapViewMode;
   /** The table's material. */
   art?: TableArt;
+  /** The table's counters: standees (default) or printed faces lying flat. */
+  counters?: TableTokenStyle;
   onViewChange?: (view: MapViewMode) => void;
   onArtChange?: (art: TableArt) => void;
+  onCountersChange?: (counters: TableTokenStyle) => void;
   /** Opens the reference drawer at the flashpoint chart. */
   onOpenReference?: (anchor: string) => void;
   /**
@@ -89,7 +93,8 @@ export interface MapPanelProps {
 export const MapPanel = ({
   G, selected, onSelect, targets, focusedTarget = null, locale, t, mapHint, modePill = null,
   focus = null, onFindSpace, viewer = null,
-  view = "sheet", art = "felt", onViewChange, onArtChange, onOpenReference, onOpenOrders,
+  view = "sheet", art = "felt", counters = "standee", onViewChange, onArtChange, onCountersChange,
+  onOpenReference, onOpenOrders,
   renderActions, mpit = null, fullscreen = false, onToggleFullscreen, hud, menuDefaultOpen = false,
 }: MapPanelProps) => {
   // The printed map is 6693 units wide (four pixels per space on a phone), so it
@@ -289,6 +294,7 @@ export const MapPanel = ({
               homeCapital={capital ?? null}
               section={sectionBox}
               art={art}
+              counters={counters}
               onUnavailable={() => setRendererUnavailable(true)}
               onContextRequest={renderActions !== undefined ? onContextRequest : undefined}
               viewer={viewer}
@@ -447,6 +453,26 @@ export const MapPanel = ({
                       onClick={chooseAndClose(() => onArtChange?.("paper"))}
                     >
                       {bi(locale, "Paper", "纸面")}
+                    </button>
+                    <button
+                      type="button"
+                      className={`ie-view-chip${counters === "standee" ? " selected" : ""}`}
+                      data-testid="ie-table-counters-standee"
+                      aria-pressed={counters === "standee"}
+                      title={bi(locale, "Counters stand on the table as cardboard standees", "计数器立成纸板立牌")}
+                      onClick={chooseAndClose(() => onCountersChange?.("standee"))}
+                    >
+                      {bi(locale, "Standees", "立牌")}
+                    </button>
+                    <button
+                      type="button"
+                      className={`ie-view-chip${counters === "flat" ? " selected" : ""}`}
+                      data-testid="ie-table-counters-flat"
+                      aria-pressed={counters === "flat"}
+                      title={bi(locale, "Counters lie flat on the sheet, like printed chits", "计数器平放在图面上，如印刷token")}
+                      onClick={chooseAndClose(() => onCountersChange?.("flat"))}
+                    >
+                      {bi(locale, "Flat", "平放")}
                     </button>
                   </>
                 )}

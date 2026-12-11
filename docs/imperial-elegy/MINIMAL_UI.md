@@ -103,8 +103,11 @@ Layout at 1440×900:
 - **Status row** — `components/TrackStrip.tsx` (class `ie-track-strip`). The hotseat's seat tabs render inside it through `SeatUiContext.seats`; the
   shell's own controls (new game, help, difficulty) live in its menu (`SeatUiContext.shellMenu`). One row, one turn readout. The step chip is a label —
   the `?` button opens the same reference — and each fact is printed once: World Tension only as pips, the viewer's name only in the seat tabs.
+  While a board is mounted the row is the **only** header: `BoardLayout` puts `ie-chrome-merged` on `document.body`, the site app bar steps aside and
+  the board takes its 48 px. The app bar's navigation drawer, home link and language switch are then the ☰ menu's 站内 / **Site** group
+  (`ie-site-menu`, `ie-site-home`, `ie-site-locale`); the board page never shows two stacked bars.
 - **☰ menu** — one disclosure on the map's 视图-menu contract: mounted and `hidden`, closed by an outside press, a choice and `Esc` (focus back on `☰`),
-  and grouped 卡面 / 确认 / 指令面板 / 参考 / 本局. On a phone it is a full-width sheet with 44 px rows and nothing inside it is hidden.
+  and grouped 站内 / 卡面 / 确认 / 指令面板 / 参考 / 本局. On a phone it is a full-width sheet with 44 px rows and nothing inside it is hidden.
 - **Figures** — VP, stability, manpower and industry, from `core.me`. The printed display (all tracks and boxes) is the reference drawer's first section
   (`ie-ref-mat`), rendered from the same `PlayerMat` the phone's dock tab shows.
 - **Floating bar** — `components/MapHud.tsx` (`ie-map-hud`), a vertical column at the map stage's bottom-left, shaped like the map's own zoom stack:
@@ -120,9 +123,9 @@ Layout at 1440×900:
   `手牌 / Hand` button opens it, and its own header folds it again. The card body scrolls inside it. A card row is
   CP · name · its two printed plays (CP and event); industrialise, show, the CP chain and Save live in the card inspector the name opens.
 - **Map framing bar** — one 44 px row over the map's top-left, three controls: the `视图 / View` menu (`ie-map-menu`), the find control (`ie-map-find`)
-  and the full-screen chip (`ie-map-fullscreen`). The menu is the one home for the map's presentation (sheet / 3D, felt / paper), the three atlas
-  sheets, the framing chips (whole map, capital, theatre) and the printed-board link; a choice, a map press or `Esc` closes it. On a phone it opens as a
-  full-width sheet under the bar.
+  and the full-screen chip (`ie-map-fullscreen`). The menu is the one home for the map's presentation (sheet / 3D, felt / paper, and — on the table —
+  standing `立牌` or flat `平放` counters), the three atlas sheets, the framing chips (whole map, capital, theatre) and the printed-board link; a choice,
+  a map press or `Esc` closes it. On a phone it opens as a full-width sheet under the bar.
 - **Full-screen map** — `ie-map-fullscreen` on `document.body` hides the site app bar, the track strip and the space-card footer, gives the board the
   whole viewport (`100dvh`) and keeps the floating bar `ie-map-hud` (seat, Orders, Hand, icon-only exit) at the map's bottom-left. The table collapses to its
   one `map` row; Orders and Hand remain the same two left drawers, so the mode has no geometry of its own for them. Entered from either `⛶` or `f`, left by

@@ -36,7 +36,13 @@ import {
 } from "./counterFace";
 import {type UnitFaceArt, loadCounterImage, unitFaceArt} from "./unitArt";
 import {pickSpace, pickRadius} from "./hitTest";
-import {standeeTransform, type StandeePiece, type StandeePlacement} from "./standee";
+import {
+  flatCounterTransform,
+  standeeTransform,
+  type StandeePiece,
+  type StandeePlacement,
+  type TableTokenStyle,
+} from "./standee";
 import {unitsSignature} from "./unitsSignature";
 import {
   PANEL_FIXED,
@@ -73,6 +79,8 @@ export interface TableSceneState {
 
 export interface TableSceneOptions {
   art: TableArt;
+  /** Standees (the default) or printed faces lying flat on the sheet. */
+  counters?: TableTokenStyle;
   /** Called when the browser takes the WebGL context away. */
   onContextLost?: () => void;
   /** Called once the published map scan has decoded and is on the sheet. */
@@ -257,6 +265,7 @@ export class TableScene {
   private readonly options: TableSceneOptions;
 
   private art: TableArt;
+  private counters: TableTokenStyle;
   private palette: TablePalette;
   private view: TableCamera;
   private state: TableSceneState | null = null;
@@ -275,6 +284,7 @@ export class TableScene {
     this.canvas = canvas;
     this.options = options;
     this.art = options.art;
+    this.counters = options.counters ?? "standee";
     this.palette = readTablePalette(options.art);
     this.counterPalette = this.palette.counters;
     this.view = {
@@ -369,6 +379,19 @@ export class TableScene {
     this.targetsSignature = "";
     this.controlsSignature = "";
     this.selectionSignature = null;
+    if (this.state) this.setState(this.state);
+    this.requestRender();
+  }
+
+  /**
+   * Standees or flat printed counters. The unit signature alone does not change,
+   * so clear it: the token layer is rebuilt in the new style on the next sync.
+   */
+  setCounters(style: TableTokenStyle): void {
+    if (style === this.counters) return;
+    this.counters = style;
+    this.unitsSignature = "";
+    this.standeeYaw = Number.NaN;
     if (this.state) this.setState(this.state);
     this.requestRender();
   }
@@ -1061,6 +1084,7 @@ export class TableScene {
     this.tokenMeshes.length = 0;
     this.instanceSlots.length = 0;
     this.standees = [];
+    const flat = this.counters === "flat";
     for (const id of SPACE_IDS) {
       const space = SPACES[id];
       if (!space) continue;
@@ -1072,11 +1096,19 @@ export class TableScene {
       const origin = naval
         ? {x: -radius * 0.55, z: 0}
         : {x: -radius * 0.72, z: radius * 0.72};
-      stack.slice(0, VISIBLE_TOKENS).forEach((entry, slot) => {
+      const visible = stack.slice(0, VISIBLE_TOKENS);
+      visible.forEach((entry, slot) => {
         const art = unitFaceArt(entry.power, entry.kind, entry.reduced, entry.variant ?? entry.ottoman ?? null);
+        // A flat stack is a centred row of printed chits; a standee row leans
+        // back to the lower left, out of the space's own marker.
+        const centred = slot - (visible.length - 1) / 2;
         this.standees.push({
-          x: space.x / SCALE + origin.x - slot * size * 0.85,
-          z: space.y / SCALE + origin.z + slot * size * 0.85,
+          x: flat
+            ? space.x / SCALE + centred * size * 1.02
+            : space.x / SCALE + origin.x - slot * size * 0.85,
+          z: flat
+            ? space.y / SCALE + origin.z * 0.5
+            : space.y / SCALE + origin.z + slot * size * 0.85,
           entry,
           key: `${entry.power}|${entry.kind}|${entry.reduced ? "r" : "f"}|${entry.variant ?? ""}|${entry.ottoman ?? ""}`,
           size,
@@ -1090,24 +1122,26 @@ export class TableScene {
       this.standeeYaw = Number.NaN;
       return;
     }
-    // Paper body/back and ink base are identical for every counter: three draws for the
-    // whole table.  The printed face keeps one batch per key because each has its texture.
-    const paper = new THREE.MeshStandardMaterial({color: new THREE.Color(this.counterPalette.paper), roughness: 0.95});
-    const ink = new THREE.MeshStandardMaterial({color: new THREE.Color(this.counterPalette.ink), roughness: 0.9});
-    const body = this.instancedPiece(this.standeeGeometry.body, paper, this.standees.length, "body");
-    const back = this.instancedPiece(this.standeeGeometry.back, paper, this.standees.length, "back");
-    const base = this.instancedPiece(this.standeeGeometry.base, ink, this.standees.length, "base");
-    // The printed back never cast a shadow (it faces away from the key light), so it is not a caster.
-    body.castShadow = true;
-    base.castShadow = true;
-    for (const mesh of [body, back, base]) {
-      this.tokenGroup.add(mesh);
-      this.tokenMeshes.push(mesh);
-    }
-    for (let placement = 0; placement < this.standees.length; placement += 1) {
-      this.instanceSlots.push({mesh: body, index: placement, placement, piece: "body"});
-      this.instanceSlots.push({mesh: back, index: placement, placement, piece: "back"});
-      this.instanceSlots.push({mesh: base, index: placement, placement, piece: "base"});
+    if (!flat) {
+      // Paper body/back and ink base are identical for every counter: three draws for the
+      // whole table.  The printed face keeps one batch per key because each has its texture.
+      const paper = new THREE.MeshStandardMaterial({color: new THREE.Color(this.counterPalette.paper), roughness: 0.95});
+      const ink = new THREE.MeshStandardMaterial({color: new THREE.Color(this.counterPalette.ink), roughness: 0.9});
+      const body = this.instancedPiece(this.standeeGeometry.body, paper, this.standees.length, "body");
+      const back = this.instancedPiece(this.standeeGeometry.back, paper, this.standees.length, "back");
+      const base = this.instancedPiece(this.standeeGeometry.base, ink, this.standees.length, "base");
+      // The printed back never cast a shadow (it faces away from the key light), so it is not a caster.
+      body.castShadow = true;
+      base.castShadow = true;
+      for (const mesh of [body, back, base]) {
+        this.tokenGroup.add(mesh);
+        this.tokenMeshes.push(mesh);
+      }
+      for (let placement = 0; placement < this.standees.length; placement += 1) {
+        this.instanceSlots.push({mesh: body, index: placement, placement, piece: "body"});
+        this.instanceSlots.push({mesh: back, index: placement, placement, piece: "back"});
+        this.instanceSlots.push({mesh: base, index: placement, placement, piece: "base"});
+      }
     }
     // One batch per printed face; the batch keeps the typed entry, so painters get no split string.
     const byKey = new Map<string, {entry: StackEntry; placements: number[]}>();
@@ -1127,9 +1161,15 @@ export class TableScene {
         roughness: 0.8,
         metalness: 0,
         side: THREE.FrontSide,
+        // A flat chit lies on the printed sheet, which is drawn with a constant
+        // depth pull toward the camera; skipping the depth write keeps the face
+        // above it at every distance.
+        depthWrite: !flat,
       });
       const mesh = this.instancedPiece(this.standeeGeometry.front, material, placements.length, "front");
-      mesh.castShadow = true;
+      // A face lying on the sheet has no silhouette to cast; a standee does.
+      mesh.castShadow = !flat;
+      if (flat) mesh.renderOrder = 2;
       this.tokenGroup.add(mesh);
       this.tokenMeshes.push(mesh);
       placements.forEach((placement, index) => {
@@ -1161,21 +1201,40 @@ export class TableScene {
    */
   private layoutStandees(): void {
     if (this.instanceSlots.length === 0) return;
+    const flat = this.counters === "flat";
     const yaw = this.view.yaw;
-    if (Math.abs(yaw - this.standeeYaw) < 1e-4) return;
-    this.standeeYaw = yaw;
-    // The counters turn with the camera, so the orbit needs one shadow refresh, not one per frame.
+    if (flat) {
+      // Flat chits keep the map's own heading, so the camera yaw changes nothing;
+      // one write per rebuilt layer is enough (`NaN` marks a fresh layer).
+      if (!Number.isNaN(this.standeeYaw)) return;
+      this.standeeYaw = 0;
+    } else {
+      if (Math.abs(yaw - this.standeeYaw) < 1e-4) return;
+      this.standeeYaw = yaw;
+    }
+    // A standee turns with the camera and a flat chit's lift is fixed, so either
+    // rebuild needs one shadow refresh, not one per frame.
     this.sun.shadow.needsUpdate = true;
     const matrix = new THREE.Matrix4();
     const rotation = new THREE.Quaternion();
+    const euler = new THREE.Euler();
     const position = new THREE.Vector3();
     const scale = new THREE.Vector3();
     const axisY = new THREE.Vector3(0, 1, 0);
     for (const slot of this.instanceSlots) {
-      const transform = standeeTransform(this.standees[slot.placement], slot.piece, yaw);
-      rotation.setFromAxisAngle(axisY, transform.rotationY);
-      position.set(transform.position.x, transform.position.y, transform.position.z);
-      scale.set(transform.scale.x, transform.scale.y, transform.scale.z);
+      const placement = this.standees[slot.placement];
+      if (flat) {
+        const transform = flatCounterTransform(placement, slot.placement * 0.00025);
+        euler.set(transform.rotationX, transform.rotationY, 0, "XYZ");
+        rotation.setFromEuler(euler);
+        position.set(transform.position.x, transform.position.y, transform.position.z);
+        scale.set(transform.scale.x, transform.scale.y, transform.scale.z);
+      } else {
+        const transform = standeeTransform(placement, slot.piece, yaw);
+        rotation.setFromAxisAngle(axisY, transform.rotationY);
+        position.set(transform.position.x, transform.position.y, transform.position.z);
+        scale.set(transform.scale.x, transform.scale.y, transform.scale.z);
+      }
       matrix.compose(position, rotation, scale);
       slot.mesh.setMatrixAt(slot.index, matrix);
     }

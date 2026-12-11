@@ -7,19 +7,23 @@ import {
   CARD_FACE_KEY,
   DEFAULT_MAP_VIEW,
   DEFAULT_TABLE_ART,
+  DEFAULT_TABLE_TOKENS,
   MAP_VIEW_KEY,
   SHOW_UNAVAILABLE_KEY,
   TABLE_ART_KEY,
+  TABLE_TOKENS_KEY,
   cardImageSrc,
   defaultPreferenceStorage,
   readCardFace,
   readMapView,
   readShowUnavailable,
   readTableArt,
+  readTableTokens,
   writeCardFace,
   writeMapView,
   writeShowUnavailable,
   writeTableArt,
+  writeTableTokens,
 } from "./preferences";
 import type {PreferenceStorage} from "./preferences";
 
@@ -205,7 +209,27 @@ describe("map presentation", () => {
     const storage = throwingStorage();
     expect(readMapView(storage)).toBe("sheet");
     expect(readTableArt(storage)).toBe("felt");
+    expect(readTableTokens(storage)).toBe("standee");
     expect(() => writeMapView("table", storage)).not.toThrow();
     expect(() => writeTableArt("paper", storage)).not.toThrow();
+    expect(() => writeTableTokens("flat", storage)).not.toThrow();
+  });
+});
+
+describe("table counters", () => {
+  test("standees are the default, with no storage", () => {
+    expect(DEFAULT_TABLE_TOKENS).toBe("standee");
+    expect(readTableTokens(null)).toBe("standee");
+    expect(readTableTokens()).toBe("standee");
+    expect(readTableTokens(mapStorage({[TABLE_TOKENS_KEY]: "velvet"}))).toBe("standee");
+  });
+
+  test("the reader's flat choice is read back and written under its own key", () => {
+    expect(readTableTokens(mapStorage({[TABLE_TOKENS_KEY]: "flat"}))).toBe("flat");
+    const storage = mapStorage({});
+    writeTableTokens("flat", storage);
+    expect(storage.written[TABLE_TOKENS_KEY]).toBe("flat");
+    writeTableTokens("standee", storage);
+    expect(storage.written[TABLE_TOKENS_KEY]).toBe("standee");
   });
 });

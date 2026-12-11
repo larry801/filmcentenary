@@ -45,6 +45,7 @@ import {
   zoomCamera,
 } from "./camera";
 import {TableScene} from "./scene";
+import type {TableTokenStyle} from "./standee";
 import {type WalkInput, STILL, WALK_PIXELS_PER_SECOND, keysWalk, stickAxis, stickOffset, sumWalk} from "./walk";
 import {TABLE_BOUNDS} from "./panelLayout";
 import {
@@ -72,6 +73,8 @@ export interface TableMapProps {
   /** An atlas sheet's crop, when one is selected. */
   section?: BoardRect | null;
   art: TableArt;
+  /** Unit counters: standing standees (default) or printed faces lying flat. */
+  counters?: TableTokenStyle;
   /** The renderer could not start; the host falls back to the sheet. */
   onUnavailable: () => void;
   /** Right-click or long-press on a space: the host opens that space's action popover, the same list the sheet opens. */
@@ -182,7 +185,7 @@ function statsEqual(a: TableStats, b: TableStats): boolean {
 
 export const TableMap = ({
   G, selected, onSelect, targets, locale, t, focusedTarget = null, onFocusTarget,
-  frame = null, focus = null, homeCapital = null, section = null, art, onUnavailable,
+  frame = null, focus = null, homeCapital = null, section = null, art, counters = "standee", onUnavailable,
   onContextRequest = undefined, viewer = null, mapHint = null, mpit = null,
 }: TableMapProps) => {
   const holder = React.useRef<HTMLDivElement | null>(null);
@@ -289,6 +292,7 @@ export const TableMap = ({
     try {
       scene = new TableScene(canvas, {
         art,
+        counters,
         onContextLost: () => onUnavailable(),
         onSheetLoaded: () => setStats(prev => { const next = sceneRef.current?.stats() ?? prev; return statsEqual(prev, next) ? prev : next; }),
         onFacePainted: () => setStats(prev => { const next = sceneRef.current?.stats() ?? prev; return statsEqual(prev, next) ? prev : next; }),
@@ -335,6 +339,10 @@ export const TableMap = ({
   React.useEffect(() => {
     sceneRef.current?.setArt(art);
   }, [art]);
+
+  React.useEffect(() => {
+    sceneRef.current?.setCounters(counters);
+  }, [counters]);
 
   React.useEffect(() => {
     const scene = sceneRef.current;

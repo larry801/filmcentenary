@@ -2,7 +2,12 @@
  * Standee layout maths against the old per-counter `Group` geometry; pure
  * functions, no WebGL, so CI runs them.
  */
-import {standeeTransform, type StandeePlacement} from "./standee";
+import {
+  FLAT_COUNTER_HEIGHT,
+  flatCounterTransform,
+  standeeTransform,
+  type StandeePlacement,
+} from "./standee";
 
 const placement: StandeePlacement = {
   x: 1.25,
@@ -79,5 +84,32 @@ describe("standeeTransform", () => {
     const hull: StandeePlacement = {...placement, key: "UK|squadron|f", height: 0.2 / (200 / 120)};
     expect(standeeTransform(hull, "front", 0).scale.y).toBeCloseTo(0.12, 9);
     expect(standeeTransform(hull, "front", 0).scale.x).toBeCloseTo(0.2, 9);
+  });
+});
+
+describe("flatCounterTransform", () => {
+  test("the printed face lies face up on the sheet, board-aligned", () => {
+    const flat = flatCounterTransform(placement);
+    expect(flat.position).toEqual({x: placement.x, y: FLAT_COUNTER_HEIGHT, z: placement.z});
+    // A quarter turn about x takes the plane's normal from +z to +y.
+    expect(flat.rotationX).toBeCloseTo(-Math.PI / 2, 12);
+    // The camera's orbit must not turn a chit lying on the sheet.
+    expect(flat.rotationY).toBe(0);
+    expect(flat.scale).toEqual({x: 0.2, y: 0.2, z: 1});
+  });
+
+  test("the footprint keeps the counter's printed width and height", () => {
+    const hull: StandeePlacement = {...placement, key: "UK|squadron|f", height: 0.2 / (200 / 120)};
+    expect(flatCounterTransform(hull).scale).toEqual({x: 0.2, y: 0.12, z: 1});
+  });
+
+  test("a lift stacks counters without leaving the sheet", () => {
+    expect(flatCounterTransform(placement, 0.0005).position.y)
+      .toBeCloseTo(FLAT_COUNTER_HEIGHT + 0.0005, 9);
+  });
+
+  test("the chit clears the printed sheet and its track markers", () => {
+    // The map's own flat counters sit at 0.009; a unit chit must read above them.
+    expect(FLAT_COUNTER_HEIGHT).toBeGreaterThan(0.009);
   });
 });

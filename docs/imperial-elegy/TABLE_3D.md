@@ -15,6 +15,11 @@ The same board, read as the physical game: the printed map sheet lying on a tabl
 
 The reader switches with the map's own chip (`平面图 / 3D`) or from Display → Map. The choice is stored (`ie_map_view`, `ie_table_art`) and read back on the next visit.
 
+The counters themselves have a second reading: **立牌 / Standees** (the default, the cardboard stand-ups the table was built around) and
+**平放 / Flat**, which lays the printed face on the sheet like a physical chit. The setting lives in the map's 视图 menu, Presentation section
+(`ie-table-counters-standee` / `ie-table-counters-flat`), is stored under `ie_table_tokens`, and changes nothing about the counters' data, only
+their presentation. A flat counter keeps the map's own heading, lies just above the printed sheet and its track chits, and casts no shadow.
+
 ## 2. Controls
 
 | Gesture | Effect |
@@ -56,7 +61,7 @@ Board units are the SVG map's (`x` right, `y` down, 7706 × 5462). World units a
 | control plates | `G.spaces[id].control`, printed shape per space type, edge in ink |
 | target rings | `MapTarget.style`, the printed key's vocabulary (pip / crosshair / rail / double) |
 | selection ring | the lamp-toned ring, plus a hairline outer ring |
-| counters | `stackSummary` → one standee per (power, kind, reduced), top three + `+N`, wearing the module's printed counter face |
+| counters | `stackSummary` → one standee per (power, kind, reduced), top three + `+N`, wearing the module's printed counter face; in flat mode the same batches are one printed face lying on the sheet |
 | names and spaces | the hover card (`spaceFacts`), the same card the sheet opens |
 
 The sheet and its edge are two parallel planes, separated in both height (`SHEET_EDGE_TOP`) and depth (`SHEET_DEPTH_OFFSET`, a constant `polygonOffsetUnits` pull toward the camera): a coplanar pair makes the depth test a coin toss and the printed map flashed blank under a drag. The constant offset, rather than a slope offset, keeps the sheet in front at every camera distance.

@@ -74,6 +74,14 @@ const DrawerAppBar = () => {
     const [nameEdited, setNameEdited] = React.useState(false);
     const handleOpen = () => setOpen(true);
     const handleClose = () => setOpen(false);
+    // The Imperial Elegy board folds this bar into its own status row: while a
+    // board is mounted the bar is hidden and the strip's ☰ menu opens the same
+    // navigation drawer through this event.
+    React.useEffect(() => {
+        const openFromBoard = () => setOpen(true);
+        window.addEventListener("ie:open-site-drawer", openFromBoard);
+        return () => window.removeEventListener("ie:open-site-drawer", openFromBoard);
+    }, []);
     const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         if(event.target.checked){
             i18n.locale("en").then(()=>{});

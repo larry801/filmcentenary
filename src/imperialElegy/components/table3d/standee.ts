@@ -14,6 +14,13 @@ import type {StackEntry} from "../stackSummary";
 /** Which part of a standee a transform is for. */
 export type StandeePiece = "body" | "front" | "back" | "base";
 
+/**
+ * How a counter is presented on the 3D table: `standee` is the cardboard stand-up
+ * the table was built around; `flat` lays the printed face on the sheet, the way a
+ * physical counter lies on the map.
+ */
+export type TableTokenStyle = "standee" | "flat";
+
 export interface StandeePlacement {
   x: number;
   z: number;
@@ -105,3 +112,31 @@ export const standeeTransform = (
     scale: {x: scaleX, y: scaleY, z: scaleZ},
   };
 };
+
+/**
+ * A flat counter's printed face, lying face-up on the sheet. The plane is turned
+ * a quarter about x and keeps the map's own heading (`rotationY = 0`), so the
+ * counter reads like a printed chit rather than turning with the camera; the
+ * sheet's own flat markers sit at 0.009, so the counter clears them by a hair.
+ */
+export interface FlatCounterTransform {
+  position: {x: number; y: number; z: number};
+  rotationX: number;
+  rotationY: number;
+  scale: {x: number; y: number; z: number};
+}
+
+/** Above the sheet and the printed track chits (0.009). */
+export const FLAT_COUNTER_HEIGHT = 0.012;
+
+/**
+ * The whole flat counter is its printed face: no paper body, back or base. A
+ * `lift` stacks counters drawn on the same placement (a fanned stack) without
+ * z-fighting; the scene passes the placement index.
+ */
+export const flatCounterTransform = (placement: StandeePlacement, lift = 0): FlatCounterTransform => ({
+  position: {x: placement.x, y: FLAT_COUNTER_HEIGHT + lift, z: placement.z},
+  rotationX: -Math.PI / 2,
+  rotationY: 0,
+  scale: {x: placement.size, y: placement.height, z: 1},
+});
