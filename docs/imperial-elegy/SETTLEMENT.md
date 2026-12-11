@@ -59,7 +59,7 @@
 代表例子（只列位置，不复制整张表）：
 
 - Crisis Table 的 conference / respondent 边界（23.x；`IMPLEMENTATION_STATUS.md` “Crisis table”）；
-- 1914 开战选择 25.5 / 25.6 / 25.7（`SCENARIOS.md` “仍然存在”）；
+- 大战爆发（GW）的选择 25.5 / 25.6 / 25.7（`SCENARIOS.md` “仍然存在”）；
 - 1870 法普赔款的部分步骤（`docs/qa/ie-solo-au-1870-2026-11-23/`）；
 - 32.4 中立非玩家宣战缺失（`docs/qa/ie-full-game-2026-11-23/REPORT.md`）；
 - 16.2 条约受益人排除任意中立小国（`README.md` “Known implementation boundaries”）。
@@ -99,8 +99,9 @@ C 类规则的目标不是“永远可改”，而是“在引擎拿不准时，
 - **派生量重算**：沿用 `recomputeTracks` / `refreshPowerProjection`，不手改派生数。
 - **不触发规则副作用**：与 `tabletop.ts` 一致，纠错只落结果，不重新跑整条规则链。
 - **隐私不变**：涉及手牌/目标的记录继续走 `engine/privacy.ts` 的遮蔽。
-- **与 `tabletopAdjusted` 并存**：前者记录“state 字段前后值”，后者记录“结算判定前后值”；
-  P2 可复用同一条日志通道，只增加新的 key，不推翻现有实现。
+- **与 `tabletopAdjusted` 并存**：`tabletopAdjusted` 记录 state 字段的前后值，
+  `settlementAdjusted` 记录结算判定的前后值；P2 可复用同一条日志通道，
+  只增加新的 key，不推翻现有实现。
 
 ## 5. 权限边界（solo 优先）
 
