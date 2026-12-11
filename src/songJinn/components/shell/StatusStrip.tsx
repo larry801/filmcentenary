@@ -40,6 +40,7 @@ export const StatusStrip = ({
   const qi = G.qi.length;
   const phase = phaseName(ctx.phase);
   const current = pid2ctr(ctx.currentPlayer);
+  const currentSeat = seats?.find((seat) => seat.pid === String(ctx.currentPlayer));
   return (
     <header className="sj-status" data-testid="sj-status">
       {seats !== undefined && seats.length > 1 && (
@@ -64,6 +65,11 @@ export const StatusStrip = ({
           {decision !== null ? decision.title : phase}
         </span>
         <span className="sj-status-item">当前 <strong>{current}</strong></span>
+        {currentSeat !== undefined && pid !== null && String(ctx.currentPlayer) !== String(pid) && (
+          <span className="sj-status-item sj-status-hint">
+            轮到{currentSeat.label}，切换到{currentSeat.label}标签页
+          </span>
+        )}
         {ctx.phase === "action" && <span className="sj-status-item">行动点 <strong>{G.op}</strong></span>}
         <span className="sj-status-item">宋 <strong>{getSongPower(G)}</strong></span>
         <span className="sj-status-item">金 <strong>{getJinnPower(G)}</strong></span>

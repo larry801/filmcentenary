@@ -75,6 +75,8 @@
   font-variant-numeric: tabular-nums;
 }
 
+.sj-status-hint { color: var(--sj-accent); font-weight: 600; }
+
 .sj-status-turn {
   font-size: var(--sj-fs-md);
   font-weight: 600;
