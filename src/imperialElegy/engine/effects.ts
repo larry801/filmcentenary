@@ -136,9 +136,103 @@ export interface EffectContext {
 const powerOf = (G: ImperialElegyState, actor: Power, target?: "self" | Power): Power =>
   target === undefined || target === "self" ? actor : target;
 
-/** First of the eight AU nationalities that has not been assigned yet. */
-const nextAuNationality = (assigned: readonly string[]): string | undefined =>
-  AU_NATIONALITIES.find((nationality) => !assigned.includes(nationality));
+/** The two printed halves of A95/A112 and A48. */
+type AuGrantMode = "rights" | "citizenship";
+
+/** Nationalities that may receive rights (A95/A112's second half, A48's first). */
+const auRightsCandidates = (G: ImperialElegyState): string[] =>
+  AU_NATIONALITIES.filter((nationality) => auRightsDecision(G, nationality).allowed);
+
+/** A95/A112 grant citizenship outright: every rights-holder without it is legal. */
+const auCitizenshipCandidates = (G: ImperialElegyState): string[] =>
+  AU_NATIONALITIES.filter((nationality) => canGrantCitizenship(G, "AU", nationality).allowed);
+
+/** A48 prints its own flat 4+ attempt, so only the rights prerequisite applies. */
+const auCitizenshipAttemptCandidates = (G: ImperialElegyState): string[] =>
+  AU_NATIONALITIES.filter(
+    (nationality) =>
+      G.powers.AU.rights.includes(nationality) && !G.powers.AU.citizenship.includes(nationality),
+  );
+
+const auGrantCandidates = (
+  G: ImperialElegyState,
+  mode: AuGrantMode,
+  automaticCitizenship: boolean,
+): string[] =>
+  mode === "rights"
+    ? auRightsCandidates(G)
+    : automaticCitizenship
+      ? auCitizenshipCandidates(G)
+      : auCitizenshipAttemptCandidates(G);
+
+const auNationalityOptions = (candidates: readonly string[]): PendingOption[] =>
+  candidates.map((nationality) =>
+    option(nationality, nationality, undefined, false, nationalityLabel(nationality, "zh_CN")),
+  );
+
+/** Open the second step (which nationality) of an AU grant card. */
+const openAuNationalityChoice = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  special: string,
+  mode: AuGrantMode,
+  candidates: readonly string[],
+  resume: Effect[],
+): boolean => {
+  if (candidates.length === 0) return false;
+  openDecision(G, ctx, decision(
+    "eventChoice",
+    "AU",
+    mode === "rights"
+      ? "Austria-Hungary: choose the nationality to grant rights"
+      : "Austria-Hungary: choose the nationality for full citizenship",
+    auNationalityOptions(candidates),
+    {resume, special, stage: "nationality", mode, required: true},
+    undefined,
+    mode === "rights" ? "奥匈：选择给予权利的民族" : "奥匈：选择授予完整公民权的民族",
+  ));
+  return true;
+};
+
+/** Apply a chosen rights/citizenship grant; A48 rolls its printed 4+ itself. */
+const applyAuGrant = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  mode: AuGrantMode,
+  nationality: string,
+  automaticCitizenship: boolean,
+): void => {
+  if (mode === "rights") {
+    if (!auRightsDecision(G, nationality).allowed) {
+      log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
+      return;
+    }
+    G.powers.AU.rights.push(nationality);
+    log(G, "AU", "auRightsGranted", {nationality});
+    return;
+  }
+  if (automaticCitizenship) {
+    if (!canGrantCitizenship(G, "AU", nationality).allowed) {
+      log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
+      return;
+    }
+    grantAuCitizenship(G, nationality);
+    log(G, "AU", "auCitizenshipGranted", {nationality});
+    return;
+  }
+  if (
+    !G.powers.AU.rights.includes(nationality) ||
+    G.powers.AU.citizenship.includes(nationality)
+  ) {
+    log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
+    return;
+  }
+  // A48: "this attempt succeeds on a roll of 4 or more on one die."
+  const roll = die(ctx, 6);
+  const success = roll >= 4;
+  if (success) grantAuCitizenship(G, nationality);
+  log(G, "AU", "auCitizenshipRoll", {nationality, roll, needed: 4, success});
+};
 
 /** The powers a card flag applies to; `"others"` is A75's "all other players". */
 const flagRecipients = (actor: Power, scope: "self" | "others"): readonly Power[] =>
@@ -3360,6 +3454,25 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
         log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
         return true;
       }
+      const rights = auGrantCandidates(G, "rights", false);
+      const citizenship = auGrantCandidates(G, "citizenship", false);
+      const modes: AuGrantMode[] = [];
+      if (rights.length > 0) modes.push("rights");
+      if (citizenship.length > 0) modes.push("citizenship");
+      if (modes.length === 0) {
+        log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
+        return true;
+      }
+      if (modes.length === 1) {
+        const mode = modes[0];
+        const candidates = mode === "rights" ? rights : citizenship;
+        if (candidates.length === 1) {
+          applyAuGrant(G, ctx, mode, candidates[0], false);
+          return true;
+        }
+        openAuNationalityChoice(G, ctx, handler, mode, candidates, resume);
+        return false;
+      }
       openDecision(G, ctx, decision(
         "eventChoice",
         "AU",
@@ -3368,7 +3481,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
           option("rights", "Grant rights to one nationality", undefined, false, "给予一个民族权利"),
           option("citizenship", "Attempt citizenship (roll 4+ on one die)", undefined, false, "尝试完整公民权（掷 4+）"),
         ],
-        {resume, special: handler, owner: actor, required: true},
+        {resume, special: handler, owner: actor, stage: "mode", required: true},
+        undefined,
+        "多元帝国：给予一个民族权利，或尝试授予完整公民权",
       ));
       return false;
     }
@@ -3879,27 +3994,40 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       if (G.resolvingCard === "IE-A095") G.persistent.franzJosephDead = true;
       if (auCitizenshipBlocked(G)) return true;
       // Printed OR: full citizenship for a nationality with rights, or rights for
-      // a nationality. Both legal opens the choice; one resolves directly.
-      const citizenshipCandidate = AU_NATIONALITIES.find(
-        (nationality) => G.powers.AU.rights.includes(nationality) && !G.powers.AU.citizenship.includes(nationality),
-      );
-      const rightsCandidate = nextAuNationality(G.powers.AU.rights);
-      if (citizenshipCandidate !== undefined && rightsCandidate !== undefined) {
-        openDecision(G, ctx, decision(
-          "eventChoice",
-          actor,
-          "AU grant: full citizenship for a nationality with rights, or rights for a nationality",
-          [
-            option("citizenship", "Grant full citizenship", undefined, false, "授予完整公民权"),
-            option("rights", "Grant rights", undefined, false, "授予权利"),
-          ],
-          {resume, special: handler, stage: "mode"},
-        ));
+      // a nationality. Both legal opens the mode choice; each half then asks which
+      // nationality, as the printed "a nationality" leaves the choice to Austria.
+      const rights = auGrantCandidates(G, "rights", true);
+      const citizenship = auGrantCandidates(G, "citizenship", true);
+      const modes: AuGrantMode[] = [];
+      if (rights.length > 0) modes.push("rights");
+      if (citizenship.length > 0) modes.push("citizenship");
+      if (modes.length === 0) {
+        log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
+        return true;
+      }
+      if (modes.length === 1) {
+        const mode = modes[0];
+        const candidates = mode === "rights" ? rights : citizenship;
+        if (candidates.length === 1) {
+          applyAuGrant(G, ctx, mode, candidates[0], true);
+          return true;
+        }
+        openAuNationalityChoice(G, ctx, handler, mode, candidates, resume);
         return false;
       }
-      if (citizenshipCandidate !== undefined) grantAuCitizenship(G, citizenshipCandidate);
-      else if (rightsCandidate !== undefined) G.powers.AU.rights.push(rightsCandidate);
-      return true;
+      openDecision(G, ctx, decision(
+        "eventChoice",
+        "AU",
+        "AU grant: full citizenship for a nationality with rights, or rights for a nationality",
+        [
+          option("citizenship", "Grant full citizenship", undefined, false, "授予完整公民权"),
+          option("rights", "Grant rights", undefined, false, "授予权利"),
+        ],
+        {resume, special: handler, owner: "AU", stage: "mode", required: true},
+        undefined,
+        "奥匈：授予完整公民权，或给予一个民族权利",
+      ));
+      return false;
     }
     case "germanGeneralStaff": {
       changeStability(G, "GE", 1, ctx);
@@ -4817,17 +4945,27 @@ export const resolveCardDecision = (
     resumeEffects(G, ctx, pending, data);
     return;
   }
-  if (special === "grantRightsOrCitizenship" && context.stage === "mode") {
-    // A95/A112's printed OR: each half targets its first eligible nationality —
-    // citizenship a rights-holder, rights the next without rights.
-    if (optionId === "citizenship") {
-      const candidate = AU_NATIONALITIES.find(
-        (nationality) => G.powers.AU.rights.includes(nationality) && !G.powers.AU.citizenship.includes(nationality),
-      );
-      if (candidate !== undefined) grantAuCitizenship(G, candidate);
-    } else if (optionId === "rights") {
-      const candidate = nextAuNationality(G.powers.AU.rights);
-      if (candidate !== undefined) G.powers.AU.rights.push(candidate);
+  if (
+    (special === "grantRightsOrCitizenship" || special === "multiculturalEmpire") &&
+    (context.stage === "mode" || context.stage === "nationality")
+  ) {
+    const automaticCitizenship = special === "grantRightsOrCitizenship";
+    if (context.stage === "nationality") {
+      const mode: AuGrantMode = context.mode === "citizenship" ? "citizenship" : "rights";
+      applyAuGrant(G, ctx, mode, optionId, automaticCitizenship);
+      closeDecision(G, ctx);
+      resumeEffects(G, ctx, pending, data);
+      return;
+    }
+    const mode: AuGrantMode = optionId === "citizenship" ? "citizenship" : "rights";
+    const candidates = auGrantCandidates(G, mode, automaticCitizenship);
+    if (candidates.length === 0) {
+      log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
+    } else if (candidates.length === 1) {
+      applyAuGrant(G, ctx, mode, candidates[0], automaticCitizenship);
+    } else {
+      openAuNationalityChoice(G, ctx, special, mode, candidates, resume);
+      return;
     }
     closeDecision(G, ctx);
     resumeEffects(G, ctx, pending, data);
@@ -5368,6 +5506,16 @@ export const resolveCardDecision = (
       // automatically industrializes in the end phase.
       const card = G.resolvingCard;
       if (card) {
+        const previous = G.powers[target].industryCard;
+        if (previous !== null && previous !== card) {
+          // 12.13 has one slot; replacing it must not destroy the parked card.
+          if (cardById(previous).kind === "home") {
+            G.discard = G.discard.filter((id) => id !== previous);
+            if (!G.powers[target].homeCards.includes(previous)) G.powers[target].homeCards.push(previous);
+          } else if (!G.discard.includes(previous)) {
+            G.discard.push(previous);
+          }
+        }
         G.powers[target].industryCard = card;
         G.powers[target].autoIndustry = true;
         // The event play already pushed the card into the discard; a card lives in
@@ -5409,22 +5557,6 @@ export const resolveCardDecision = (
       } else {
         const rebels = Object.values(G.units).filter((u) => u.kind === "rebelArmy");
         if (rebels.length > 0) removeUnit(G, rebels[0].id);
-      }
-    } else if (special === "multiculturalEmpire") {
-      if (optionId === "rights") {
-        const nationality = nextAuNationality(G.powers.AU.rights) ?? AU_NATIONALITIES[0];
-        G.powers.AU.rights.push(nationality);
-        log(G, "AU", "rightsGranted", {nationality});
-      } else {
-        // "this attempt succeeds on a roll of 4 or more on one die."
-        const citizenship = nextAuNationality(G.powers.AU.citizenship);
-        const roll = die(ctx, 6);
-        if (roll >= 4 && citizenship) {
-          grantAuCitizenship(G, citizenship);
-          log(G, "AU", "citizenshipGranted", {nationality: citizenship, roll});
-        } else {
-          log(G, "AU", "citizenshipFailed", {roll, nationality: citizenship ?? null});
-        }
       }
     } else if (special === "theUnitedStates") {
       if (optionId === "trade") {

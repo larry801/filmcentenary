@@ -2111,12 +2111,13 @@ export const navalTransport = (
   return undefined;
 };
 
-/** 33.2 Rapid Deployment: the UK's free naval movement action on entering a war (including the GW); it spends no CP and carries no land units (documented simplification — 12.3 `navalTransport` is the 1 CP move). Declined by `declineRapidDeployment`. */
+/** 33.2 Rapid Deployment: the UK's free naval movement action on entering a war (including the GW); it spends no CP. A 12.3 transport may carry one land unit (`landUnitId`). Declined by `declineRapidDeployment`. */
 export const rapidDeploy = (
   G: ImperialElegyState,
   ctx: Ctx,
   unitIds: string[],
   to: SpaceId,
+  landUnitId?: string,
 ): string | void => {
   const playerID = ctx.playerID ?? null;
   const power = actor(G, playerID);
@@ -2139,6 +2140,49 @@ export const rapidDeploy = (
   if (units.length !== unitIds.length) return INVALID_MOVE;
   const from = units[0].space;
   if (!from || units.some((unit) => unit.space !== from)) return INVALID_MOVE;
+  // 12.3 transport: the same free action may carry one army. `planNavalTransport`
+  // owns the NMP path, friendly-port, capacity and trench rules.
+  if (landUnitId !== undefined) {
+    const land = G.units[landUnitId];
+    if (!land || land.owner !== "UK" || land.naval === true) return INVALID_MOVE;
+    const plan = planNavalTransport(G, power, land, units, to);
+    if (!plan.ok) return INVALID_MOVE;
+    const path = plan.path ?? [];
+    const carried: Unit[] = [land, ...units];
+    const transitIndex = firstTransitInterceptHop(G, power, path);
+    G.powers.UK.rapidDeployment = {...grant, spent: true};
+    if (G.phase === "wartime") noteWartimeAction(G);
+    if (transitIndex > 0) {
+      const hop = path[transitIndex];
+      for (const unit of carried) moveUnitToSpace(G, unit, hop);
+      G.navalTransit = {
+        power,
+        unitIds: carried.map((unit) => unit.id),
+        path: [...path],
+        index: transitIndex,
+      };
+      log(G, power, "rapidDeployment", {
+        from,
+        to: hop,
+        count: carried.length,
+        scope: grant.scope,
+        land: land.id,
+        transit: true,
+      });
+      openNavalTransitInterception(G, ctx);
+      return undefined;
+    }
+    for (const unit of carried) moveUnitToSpace(G, unit, to);
+    recordOccupation(G, to);
+    log(G, power, "rapidDeployment", {
+      from,
+      to,
+      count: carried.length,
+      scope: grant.scope,
+      land: land.id,
+    });
+    return undefined;
+  }
   // Reuse the 12.3 free-naval rules: NMP path, friendly port, no enemy units or fort.
   const destinations = freeNavalDestinations(G, power, units[0]);
   if (!destinations.includes(to)) {

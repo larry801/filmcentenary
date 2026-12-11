@@ -17,7 +17,7 @@ import {
   auRightsDecision,
   canGrantCitizenship,
 } from "./engine/characteristics";
-import {auAction, playCard, resolveEnd} from "./moves";
+import {auAction, playCard, resolveEnd, resolvePending} from "./moves";
 
 const makeCtx = (playerID: string | null = "0"): Ctx =>
   ({
@@ -164,13 +164,18 @@ describe("A85 blocks the AU card handlers that grant rights/citizenship", () => 
     expect(G.powers.AU.rights).not.toContain("Bosnians");
   });
 
-  test("negative: without A85 the same A95 handler grants rights", () => {
+  test("negative: without A85 the same A95 handler asks which nationality then grants rights", () => {
     const G = fresh();
     const ctx = makeCtx(seat("AU"));
 
-    expect(resolveCard(G, ctx, "AU", cardById("IE-A095"))).toBe(true);
+    expect(resolveCard(G, ctx, "AU", cardById("IE-A095"))).toBe(false);
+    // Only the rights half is legal (no nationality has rights yet), so the
+    // first decision already asks which nationality receives them.
+    expect(G.pending?.options.map((entry) => entry.id)).toContain("Czechs");
+    expect(resolvePending(G, ctx, "Czechs")).toBeUndefined();
 
     expect(G.persistent.franzJosephDead).toBe(true);
-    expect(G.powers.AU.rights.length + G.powers.AU.citizenship.length).toBe(1);
+    expect(G.powers.AU.rights).toContain("Czechs");
+    expect(G.powers.AU.citizenship).toEqual([]);
   });
 });

@@ -610,6 +610,8 @@ describe("printed OR clauses are player choices", () => {
   test("A048 Multicultural Empire offers rights or citizenship once the Dual Monarchy is played", () => {
     const G = setup("AU");
     G.persistent.dualMonarchyPlayed = true;
+    // One rights-holder makes both halves legal, so the first decision is the mode.
+    G.powers.AU.rights = ["Czechs"];
     G.powers.AU.hand = ["IE-A048"];
     playCard(G, makeCtx([], seatOf("AU"), 3), "IE-A048", "event");
     expect(G.pending?.kind).toBe("eventChoice");

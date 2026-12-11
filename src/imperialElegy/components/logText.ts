@@ -900,23 +900,6 @@ const FORMATTERS: Record<string, Formatter> = {
     return withActor(entry, locale, `resolved World's Fair: ${discarded} player(s) discarded.`, `结算世界博览会：${discarded} 名玩家弃牌。`);
   },
 
-  rightsGranted: (entry, locale) => {
-    const nationality = nationalityLabel(str(entry.args?.nationality), locale);
-    return withActor(entry, locale, `granted rights to ${nationality}.`, `给予${nationality}权利。`);
-  },
-
-  citizenshipGranted: (entry, locale) => {
-    const nationality = nationalityLabel(str(entry.args?.nationality), locale);
-    const roll = num(entry.args?.roll);
-    return withActor(entry, locale, `granted ${nationality} full citizenship (rolled ${roll}).`, `授予${nationality}完整公民权（掷出 ${roll}）。`);
-  },
-
-  citizenshipFailed: (entry, locale) => {
-    const nationality = nationalityLabel(str(entry.args?.nationality), locale);
-    const roll = num(entry.args?.roll);
-    return withActor(entry, locale, `failed to grant ${nationality} citizenship (rolled ${roll}).`, `未能授予${nationality}完整公民权（掷出 ${roll}）。`);
-  },
-
   cityOfLightRoll: (entry, locale) => {
     const roll = num(entry.args?.roll);
     const drm = num(entry.args?.drm);
@@ -3404,6 +3387,16 @@ const FORMATTERS: Record<string, Formatter> = {
       locale,
       `granted rights to the ${nationality}.`,
       `授予${nationality}权利。`,
+    );
+  },
+
+  auCitizenshipGranted: (entry, locale) => {
+    const nationality = nationalityLabel(str(entry.args?.nationality), locale === "zh_CN" ? "zh_CN" : "en");
+    return withActor(
+      entry,
+      locale,
+      `granted the ${nationality} full citizenship.`,
+      `授予${nationality}完整公民权。`,
     );
   },
 
