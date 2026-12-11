@@ -612,6 +612,13 @@ export interface WarSide {
    */
   coDefenders?: Power[];
   /**
+   * Rule 14.1: the defending players have settled the primary.  A two-power
+   * declaration starts with the attacker's designation (the printed fallback);
+   * the current primary may concede to a co-defender once, which is the live
+   * "defenders determine, between the two of them" step.
+   */
+  primarySettled?: boolean;
+  /**
    * A non-player power named by the same declaration.  It sits in `defenderMinors`;
    * a player ally of it is a co-defender instead (13.4 resolves to that player).
    */
@@ -1459,6 +1466,11 @@ export interface ImperialElegyState {
    * dialog; a newer roll replaces it and each client dismisses its copy by id.
    */
   cityOfLightReport?: CityOfLightReport | null;
+  /**
+   * The last 22.1/22.3.1 Italy-table roll, public so the narrative result has a
+   * board visual for every seat (not only the log line).  A newer roll replaces it.
+   */
+  italyTableReport?: ItalyTableReport | null;
   /** Pending decision that blocks the active action. */
   pending: PendingDecision | null;
   /** Stack of suspended decisions (nested responses). */
@@ -1802,6 +1814,32 @@ export interface CityOfLightReport {
   pointsBefore: number;
   /** The counter after the roll, capped at the printed six. */
   points: number;
+}
+
+/**
+ * 22.1 / 22.3.1 — one Italy-table roll, kept after resolution so every seat raises
+ * the same narrative result, including the results that otherwise only wrote a log
+ * line (A Lost Dream, Uprising, Internal War, Nationalist Wave, the Kingdom rows).
+ */
+export interface ItalyTableReport {
+  /** Stable per-roll id; a client dismisses the dialog by this id. */
+  id: string;
+  /** The power that rolled. */
+  power: Power;
+  /** 22.1's minor table or 22.3.1's Kingdom of Italy table. */
+  table: "minor" | "kingdom";
+  /** The raw die. */
+  roll: number;
+  /** The printed DRM (the Italy-flashpoint -2, or the Kingdom turn-5 +1). */
+  drm: number;
+  /** The modified result. */
+  total: number;
+  /** English result text as printed. */
+  resultEn: string;
+  /** Chinese result text as printed. */
+  resultZh: string;
+  /** The campaign turn of the roll. */
+  turn: number;
 }
 
 export interface MoveContext {

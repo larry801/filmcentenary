@@ -114,6 +114,13 @@ export const COUNTER_COUNT: ChartText = {
           "Italy, the US and the minor powers are outside rule 4.2's player pools; the sheet also prints a Non Player Total of 82.",
           "意大利、美国与小国不在规则 4.2 的玩家棋子池之内；表格另印制非玩家合计 82。",
         ),
+        sub("Rows not printed on the sheet", "原表未印制的行"),
+        bullets(
+          t(
+            "Tuscany, the Papal States, Egypt, Morocco, Korea and Mexico appear in play but have no printed counter row. The engine keeps their pool open (no invented numeric cap) instead of reading the missing row as zero.",
+            "托斯卡纳、教皇国、埃及、摩洛哥、朝鲜和墨西哥会出现在游戏中，但原表没有它们的棋子行。引擎保持其棋子池为开放状态（不虚构数字上限），而不是把缺失的行读作零。",
+          ),
+        ),
       ],
     },
   ],

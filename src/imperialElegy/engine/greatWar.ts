@@ -468,6 +468,29 @@ export interface ItalyTableOptions {
   interactive?: boolean;
 }
 
+/** Keep the 22.1/22.3.1 roll for the public result dialog (every narrative row included). */
+const recordItalyTableRoll = (
+  G: ImperialElegyState,
+  power: Power,
+  table: "minor" | "kingdom",
+  roll: number,
+  drm: number,
+  resultEn: string,
+  resultZh: string,
+): void => {
+  G.italyTableReport = {
+    id: `${table}:${G.turn}:${G.nextLogId}:${G.log.length}`,
+    power,
+    table,
+    roll,
+    drm,
+    total: roll + drm,
+    resultEn,
+    resultZh,
+    turn: G.turn,
+  };
+};
+
 const grantItalianReinforcement = (G: ImperialElegyState): void => {
   const grants = (G.italyReinforcements ??= {armies: 0, squadrons: 0});
   // 22.3.1: "Italy permanently gains an additional reserve army", kept in the
@@ -492,11 +515,19 @@ export const italyTable = (
   options: ItalyTableOptions = {},
 ): boolean => {
   if (G.persistent.italyUnified) {
-    const roll = die(ctx, 6) + (G.turn >= 5 ? 1 : 0);
+    const raw = die(ctx, 6);
+    const drm = G.turn >= 5 ? 1 : 0;
+    const roll = raw + drm;
     if (roll <= 2) {
       // Italy gains 2 neutral influence on the MPIT.
+      recordItalyTableRoll(G, actor, "kingdom", raw, drm,
+        "The King Vacillates — Italy gains 2 neutral influence on the MPIT",
+        "国王犹豫不决 —— 意大利在 MPIT 上获得 2 点中立影响力");
       addItalyMpit(G, "neutral", 2);
     } else if (roll <= 4) {
+      recordItalyTableRoll(G, actor, "kingdom", raw, drm,
+        "Place an Italian control marker in an uncontrolled naval base",
+        "在一个无控制的海军基地放置意大利控制标记");
       const bases = uncontrolledNavalBases(G);
       if (options.interactive === true && bases.length > 0) {
         openDecision(
@@ -522,27 +553,40 @@ export const italyTable = (
       }
       if (bases.length > 0) setSpaceControl(G, bases[0], "IT");
     } else if (roll <= 6) {
+      recordItalyTableRoll(G, actor, "kingdom", raw, drm,
+        "Italy permanently gains an additional reserve army and an additional naval unit",
+        "意大利永久获得 1 个额外预备军和 1 个额外海军单位");
       grantItalianReinforcement(G);
     } else {
+      recordItalyTableRoll(G, actor, "kingdom", raw, drm,
+        "Italy declares war on the Ottomans for an Eastern Mediterranean naval base and Tunisia or Libya",
+        "意大利对奥斯曼宣战，以夺取一个东地中海海军基地以及突尼斯或利比亚");
       // 22.3.1: Italy declares war on the Ottomans for an Eastern Mediterranean
       // base and Tunisia or Libya; a missing target or truce is "treat as 5".
       return resolveItalyOttomanWar(G, ctx, actor, options.interactive === true);
     }
     return true;
   }
-  let roll = die(ctx, 6);
+  const raw = die(ctx, 6);
   // 22.1: "DRMs: The player who dominates the Italy Flashpoint may apply a -2
   // DRM" — read live, since the flag was written nowhere. The dominator's may is
   // automatic: a lower roll either removes the card (A Lost Dream, which keeps
   // Italy split) or leaves it standing.
-  if (dominatedFlashpoints(G, actor).includes("italy")) roll -= 2;
+  const drm = dominatedFlashpoints(G, actor).includes("italy") ? -2 : 0;
+  const roll = raw + drm;
   if (roll <= 0) {
     // 22.1: "A Lost Dream" — remove the Italy card from the game.
+    recordItalyTableRoll(G, actor, "minor", raw, drm,
+      "A Lost Dream — remove the Italy card from the game",
+      "失落的梦想 —— 将意大利牌移出游戏");
     removeCard(G, ITALY_TABLE_CARD);
     log(G, actor, "italyLostDream", {card: ITALY_TABLE_CARD});
     return true;
   }
   if (roll === 1) {
+    recordItalyTableRoll(G, actor, "minor", raw, drm,
+      "Uprising — Italian Rebels rise, or Italy unifies when no player holds an Italian space",
+      "起义 —— 意大利叛军起事；若没有玩家控制意大利空间则意大利统一");
     // 22.1.1: with no player-controlled Italian space, Uprising unifies Italy
     // immediately; otherwise the Italian Rebels rise in an Italian space.
     if (italianPlayerControlledSpaces(G).length === 0) {
@@ -558,6 +602,9 @@ export const italyTable = (
     return true;
   }
   if (roll <= 3) {
+    recordItalyTableRoll(G, actor, "minor", raw, drm,
+      "Italian state petitions a foreign power for aid",
+      "意大利国家向外国求援");
     // 22.1.2 Petition for aid: eligible only for a Sardinia-Piedmont / Two
     // Sicilies ally whose controller holds an Italian unification space; the +1
     // box marker applies even when no ally marker can be removed.
@@ -589,6 +636,9 @@ export const italyTable = (
     return true;
   }
   if (roll <= 5) {
+    recordItalyTableRoll(G, actor, "minor", raw, drm,
+      "Internal Italian War — the chosen Italian state gains 1 army, 1 squadron and a free neighbouring key",
+      "意大利内战 —— 被选中的意大利国家获得 1 个军团、1 个分舰队及一个自由邻接关键区");
     // 22.1.3 Internal Italian War: when both minors border a free key the active
     // player chooses; the printed-order fallback stays for the one-shot path.
     const choices = italianInternalWarChoices(G);
@@ -617,6 +667,9 @@ export const italyTable = (
     applyInternalItalianWar(G);
     return true;
   }
+  recordItalyTableRoll(G, actor, "minor", raw, drm,
+    "Nationalist Wave! — the chosen Italian state takes 2 uncontrolled Italian keys, then roll for unification",
+    "民族主义浪潮！—— 被选中的意大利国家取得 2 个无玩家控制的意大利关键区，随后进行统一掷骰");
   // 22.1.4 Nationalist Wave: choose the minor and the two uncontrolled Italian
   // keys it gains, then roll the unification die. It happens once — a failed roll
   // must not re-offer a pair choice that can only re-open itself.

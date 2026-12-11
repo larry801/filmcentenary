@@ -258,9 +258,26 @@ export const nonPlayerCounterKindFor = (kind: UnitKind): NonPlayerCounterKind | 
   return null;
 };
 
+/**
+ * In-game non-player owners with no printed row on `counter-count.png`.  The
+ * reference chart lists them as "not printed" rather than inventing a cap.
+ */
+export const NON_PLAYER_CHARTLESS_OWNERS: readonly string[] = [
+  "Tuscany",
+  "Papal States",
+  "Egypt",
+  "Morocco",
+  "Korea",
+  "Mexico",
+];
+
 /** The printed non-player row for an owner, or `null`. */
 export const nonPlayerCounterPool = (owner: PowerOrMinor): NonPlayerCounterChart | null =>
   NON_PLAYER_COUNTER_CHART[owner] ?? null;
+
+/** True when the chart prints a numeric cap for this owner; false keeps the pool `null`. */
+export const nonPlayerCounterCapKnown = (owner: PowerOrMinor): boolean =>
+  nonPlayerCounterPool(owner) !== null;
 
 /** Unit kinds that consume a non-player "Armies" counter (Poland, minors, Italy, US, rebels). */
 const NON_PLAYER_ARMY_KINDS: readonly UnitKind[] = [

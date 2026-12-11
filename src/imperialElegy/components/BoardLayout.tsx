@@ -43,6 +43,7 @@ import {CardChoiceModal} from "./CardChoiceModal";
 import {DecisionModal} from "./DecisionModal";
 import {BattleResultModal} from "./BattleResultModal";
 import {CityOfLightResultModal} from "./CityOfLightResultModal";
+import {ItalyTableResultModal} from "./ItalyTableResultModal";
 import {Toast} from "./Toast";
 import {TabletopPanel} from "./TabletopPanel";
 import {readShowUnavailable, writeShowUnavailable} from "./preferences";
@@ -637,6 +638,19 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     !decisionModalOpen &&
     !choiceModalOpen &&
     !battleReportOpen;
+
+  /** 22.1/22.3.1: the Italy table's narrative result, queued behind the other reports. */
+  const italyTableReport = G.italyTableReport ?? null;
+  const [dismissedItalyTableReport, setDismissedItalyTableReport] = React.useState<string | null>(null);
+  const italyTableReportOpen = italyTableReport !== null &&
+    italyTableReport.id !== dismissedItalyTableReport &&
+    isCurrentSeat &&
+    G.battle === null &&
+    G.result === null &&
+    !decisionModalOpen &&
+    !choiceModalOpen &&
+    !battleReportOpen &&
+    !cityOfLightReportOpen;
 
   /**
    * The optional prep discard is skippable, so it stays one line atop the Actions
@@ -1284,6 +1298,17 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         t={t}
         onClose={() => {
           if (cityOfLightReport !== null) setDismissedCityOfLightReport(cityOfLightReport.id);
+        }}
+      />
+
+      {/* 22.1/22.3.1: the Italy table's public, dismissible result. */}
+      <ItalyTableResultModal
+        report={italyTableReport}
+        open={italyTableReportOpen}
+        locale={locale}
+        t={t}
+        onClose={() => {
+          if (italyTableReport !== null) setDismissedItalyTableReport(italyTableReport.id);
         }}
       />
 

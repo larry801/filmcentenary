@@ -191,6 +191,29 @@ describe("28.1.1 trench battle marker", () => {
     expect(nextTrenchStatus("deadlock", "defender")).toBe("defender");
   });
 
+  test("a no-retreat defender win shifts deadlock to defender advantage in a live battle", () => {
+    const {G, ctx} = gw(1);
+    clearLand(G, "saxony");
+    clearLand(G, "bavaria");
+    placeUnit(G, "GE", "army", "saxony", 2);
+    placeUnit(G, "GE", "army", "saxony", 2);
+    placeUnit(G, "FR", "army", "saxony", 2);
+    placeUnit(G, "FR", "army", "bavaria", 2);
+    G.spaces.saxony.trench = {status: "deadlock", turn: 1};
+    G.gw!.trenches.saxony = "deadlock";
+    const battleCtx = makeCtx([1, 6]);
+    const battle = beginLandBattle(G, battleCtx, "GE", "saxony", "saxony");
+    expect(battle).not.toBeNull();
+    expect(G.pending?.kind).toBe("combatSupport");
+    // GW-06's no-retreat clause keeps the beaten attacker in the space, so the
+    // marker's defender win is observable after the battle.
+    G.battle!.notes.push("noRetreat");
+    finishSupportWindows(G, battleCtx);
+    expect(G.battle).toBeNull();
+    expect(G.spaces.saxony.trench?.status).toBe("defender");
+    expect(G.gw!.trenches.saxony).toBe("defender");
+  });
+
   test("28.1.5 a side vacating the space removes the marker and the other side occupies", () => {
     const {G, ctx} = gw(1);
     clearLand(G, "berlin");

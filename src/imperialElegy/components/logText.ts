@@ -1481,6 +1481,16 @@ const FORMATTERS: Record<string, Formatter> = {
       "拒绝和平提议；战争继续。",
     ),
 
+  warPrimaryChanged: (entry, locale) => {
+    const from = powerLabel(entry.args?.from, locale);
+    const to = powerLabel(entry.args?.to, locale);
+    return text(
+      locale,
+      `the defenders settle the primary: ${to} becomes primary, ${from} a co-defender (14.1).`,
+      `防守方确定主防御者：${to} 为主防御者，${from} 为共同防御方（14.1）。`,
+    );
+  },
+
   italyLostDream: (_entry, locale) =>
     text(locale, "Italy's imperial dream fades; no effect.", "意大利的帝国梦想破灭；本次无效。"),
 
