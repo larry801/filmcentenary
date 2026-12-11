@@ -25,8 +25,10 @@ test.describe("Song-Jinn one sheet", () => {
         const decision = page.getByTestId("sj-decision");
         await decision.getByRole("button", {name: "确定先手"}).click();
 
-        await expect(page.getByTestId("sj-decision").getByRole("heading", {name: "选择作战计划"}))
-            .toBeVisible();
+        // Either plan selection opens, or the drawn plans are all unplayable
+        // and the engine advances to showing plans; both leave the opening
+        // decision behind.
+        await expect(decision).not.toContainText("选择先手玩家");
     });
 
     test("opens and closes the orders, info and log drawers", async ({page}) => {
@@ -56,7 +58,9 @@ test.describe("Song-Jinn one sheet", () => {
         await page.goto("/local");
 
         await expect(page.getByTestId("sj-map")).toBeVisible();
-        await page.locator(".sj-region-path").first().click();
+        // The zoomed atlas can put a region's centre outside the viewport;
+        // dispatch the click instead of relying on hit testing.
+        await page.locator(".sj-region-path").first().dispatchEvent("click");
         const card = page.getByTestId("sj-place-card");
         await expect(card).toBeVisible();
         await expect(card).toContainText("地形");
