@@ -110,7 +110,7 @@ Layout at 1440×900:
 - **Floating bar** — `components/MapHud.tsx` (`ie-map-hud`), absolute in the map stage's bottom-left: the seat, the CP left, `指令 / Orders` (with the
   `决策 / Decision` reading and pip while one is owed) and `手牌 / Hand` with the card count. On desktop it is the only permanent route to the two left
   drawers now that the status row carries no Orders/Hand buttons; in full screen it adds `退出全屏 / Exit full screen`. While a left drawer is open the bar
-  slides right of it, so its buttons stay pressable.
+  slides right of it, and the map's own bottom legend insets its content past the bar, so the legend's ⓘ button and help text stay clear.
 - **Orders drawer** — `TurnPanel` inside `.ie-turn-slot`. A **left** full-height drawer, closed by default, opened by the floating bar's `指令 / Orders`
   button, by a pending decision or a battle, and closed by `Esc` or its ×. It is `inert` while closed. Opening the hand closes it (the two share the edge).
   The War and Log tabs stay inside it.

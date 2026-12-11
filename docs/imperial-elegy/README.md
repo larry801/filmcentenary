@@ -300,7 +300,8 @@ that open on demand (see [`MINIMAL_UI.md`](MINIMAL_UI.md) §5):
   left, `指令 / Orders` (reading `决策 / Decision` with its pip while this seat owes one) and `手牌 / Hand`
   with the card count. It is the desktop's permanent route to both left drawers (the status row no
   longer carries them), and in full screen it adds `退出全屏 / Exit full screen`. An open left drawer
-  slides it right of the drawer, so its buttons stay pressable.
+  slides it right of the drawer, and the map's bottom legend indents its content past the bar, so the
+  legend's ⓘ button and help text stay clear.
 - **Player display** — the status row prints VP, stability, manpower and industry from `core.me`; the
   full printed display (`components/PlayerMat.tsx`) is the reference drawer's first section
   (`ie-ref-mat`) and the dock's Mat tab, reproduced item for item (tracks, key boxes, Reserve Armies

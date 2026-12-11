@@ -227,7 +227,7 @@ export const MapPanel = ({
 
   return (
     <section className="ie-map-panel" data-testid="ie-map-panel" aria-label={t.map}>
-      <div className="ie-map-stage">
+      <div className="ie-map-stage" data-hud={hud !== undefined ? "true" : "false"}>
         {modePill !== null && (
           <div className="ie-mode-pill" role="status" aria-live="polite" data-testid="ie-mode-pill">
             <span className="ie-mode-pill-label">{modePill.label}</span>

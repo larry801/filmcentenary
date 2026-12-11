@@ -140,6 +140,17 @@ describe("full-screen map: the body class carries the mode", () => {
       property: "left", value: "calc(var(--ie-orders-drawer) + 8px)",
     });
   });
+
+  test("the map's legend reserves the bar's width", () => {
+    // The bar and the legend share the map's bottom edge; without the inset the
+    // bar covers the legend's ⓘ button (the click test caught it).
+    const normal = ruleFor(map, '.ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend');
+    expect(normal).toContainEqual({property: "padding-left", value: "320px"});
+    // Full screen adds the exit button, so the mode reserves more.
+    const mode = ruleFor(map,
+      'body.ie-map-fullscreen .ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend');
+    expect(mode).toContainEqual({property: "padding-left", value: "460px"});
+  });
 });
 
 describe("full-screen map: the table always fills the viewport", () => {
@@ -182,6 +193,13 @@ describe("full-screen map: the phone", () => {
     expect(hud.find((entry) => entry.property === "bottom")?.value).toBe("8px");
     expect(hud.find((entry) => entry.property === "left")?.value).toBe("6px");
     expect(Number.parseInt(hud.find((entry) => entry.property === "z-index")?.value ?? "", 10)).toBeLessThan(9);
+  });
+
+  test("the scrollable legend reserves the bar's width", () => {
+    const padded = rules(phone).filter((entry) =>
+      entry.selector.includes("data-hud") && entry.selector.includes(".ie-map-legend"));
+    expect(padded).toHaveLength(1);
+    expect(padded[0].declarations).toContainEqual({property: "padding-left", value: "220px"});
   });
 
   test("the menu is a sheet under the framing bar", () => {

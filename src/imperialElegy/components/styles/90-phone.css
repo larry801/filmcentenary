@@ -44,6 +44,13 @@
   }
   .ie-map-legend::-webkit-scrollbar { display: none; }
   .ie-map-legend > span { white-space: nowrap; }
+  /* Full screen is the only place the bar shows on a phone, and there it is the
+     seat, the CP and the icon-only exit: reserve that much of the scroll row so
+     the ⓘ button still starts in view. */
+  .ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend,
+  body.ie-map-fullscreen .ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend {
+    padding-left: 220px;
+  }
   .ie-tray-head { flex-basis: 48px; }
   /* The hand is a vertical list at every width now, so a phone gets slightly
      taller rows (a fingertip) rather than narrower fixed-width cards. */
