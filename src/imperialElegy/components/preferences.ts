@@ -246,6 +246,50 @@ export const useTableArt = (): [TableArt, (art: TableArt) => void] => {
   return [art, choose];
 };
 
+// ---------------------------------------------------------------------------
+// Direct token movement: click one of your counters, then its destination
+// ---------------------------------------------------------------------------
+
+export const DIRECT_MOVE_KEY = "ie_direct_move";
+
+/**
+ * Off by default: the printed map's "select the space, then the unit" flow is
+ * the interface every player knows, and the direct mode is an opt-in shortcut
+ * for readers who would rather touch the counters themselves.
+ */
+export const DEFAULT_DIRECT_MOVE = false;
+
+export const readDirectMove = (
+  storage: PreferenceStorage | null = defaultPreferenceStorage(),
+): boolean => {
+  try {
+    return storage?.getItem(DIRECT_MOVE_KEY) === "on";
+  } catch {
+    return DEFAULT_DIRECT_MOVE;
+  }
+};
+
+export const writeDirectMove = (
+  enabled: boolean,
+  storage: PreferenceStorage | null = defaultPreferenceStorage(),
+): void => {
+  try {
+    storage?.setItem(DIRECT_MOVE_KEY, enabled ? "on" : "off");
+  } catch {
+    // Cosmetic: a failed write must never stop play.
+  }
+};
+
+/** React state bound to the persisted direct-movement preference. */
+export const useDirectMove = (): [boolean, (enabled: boolean) => void] => {
+  const [enabled, setEnabled] = useState<boolean>(() => readDirectMove(defaultPreferenceStorage()));
+  const choose = useCallback((next: boolean) => {
+    writeDirectMove(next, defaultPreferenceStorage());
+    setEnabled(next);
+  }, []);
+  return [enabled, choose];
+};
+
 export const readTableTokens = (
   storage: PreferenceStorage | null = defaultPreferenceStorage(),
 ): TableTokenStyle => {

@@ -1,4 +1,4 @@
-import {stackSummary, tokenKindOf} from "./stackSummary";
+import {stackSummary, tokenKindOf, unitsOfEntry} from "./stackSummary";
 import type {Unit} from "../types";
 
 const unit = (id: string, over: Partial<Unit>): Unit => ({
@@ -102,5 +102,36 @@ describe("stackSummary", () => {
     expect(tokenKindOf("expeditionary")).toBe("ef");
     expect(tokenKindOf("squadron")).toBe("ship");
     expect(tokenKindOf("dreadnought")).toBe("ship");
+  });
+
+  test("a counter group resolves to exactly its units", () => {
+    const units: Unit[] = [
+      unit("a2", {kind: "army", owner: "GE", steps: 2}),
+      unit("a1", {kind: "army", owner: "GE", steps: 2}),
+      unit("a3", {kind: "army", owner: "GE", steps: 1}),
+      unit("b1", {kind: "army", owner: "GE", steps: 2, space: "vienna"}),
+      unit("c1", {kind: "army", owner: "FR", steps: 2}),
+      unit("i1", {kind: "army", owner: "UK", steps: 2, flags: {indian: true}}),
+      unit("u1", {kind: "army", owner: "UK", steps: 2, flags: {}}),
+    ];
+    const summary = stackSummary(units, "berlin");
+    const full = summary.find((entry) => entry.power === "GE" && entry.kind === "army" && !entry.reduced);
+    expect(full?.count).toBe(2);
+    expect(unitsOfEntry(units, "berlin", full!)).toEqual(["a1", "a2"]);
+
+    const reduced = summary.find((entry) => entry.power === "GE" && entry.reduced);
+    expect(unitsOfEntry(units, "berlin", reduced!)).toEqual(["a3"]);
+
+    const indian = summary.find((entry) => entry.variant === "indian");
+    expect(unitsOfEntry(units, "berlin", indian!)).toEqual(["i1"]);
+    const british = summary.find((entry) => entry.variant === "british");
+    expect(unitsOfEntry(units, "berlin", british!)).toEqual(["u1"]);
+  });
+
+  test("a one-step group stays unreduced when resolved", () => {
+    const units = [unit("e1", {kind: "eliteCorps", steps: 1})];
+    const [entry] = stackSummary(units, "berlin");
+    expect(entry.reduced).toBe(false);
+    expect(unitsOfEntry(units, "berlin", entry)).toEqual(["e1"]);
   });
 });

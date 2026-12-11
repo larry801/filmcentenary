@@ -35,12 +35,12 @@ import {negotiationConcluded, negotiationDoneFor} from "../engine/negotiation";
 import {useBotAutoSubmit} from "./botDriver";
 import {SeatUiContext} from "./seatUiContext";
 import {useInteraction, interactionPrompt} from "./useInteraction";
-import {useCardFaceMode, useConfirmActions, useMapView, useTableArt, useTableTokens} from "./preferences";
+import {useCardFaceMode, useConfirmActions, useDirectMove, useMapView, useTableArt, useTableTokens} from "./preferences";
 import {sliceModel, type BoardSlices} from "./boardSlices";
 import {resolveLocale} from "./modelValues";
 import type {OrdersTab} from "./OrdersPanel";
-import type {MapTarget} from "./map";
-import {intentStyle, legalUnitTargets, type UnitIntent} from "./legalTargets";
+import type {DirectMoveControl, MapTarget} from "./map";
+import {addCombatTargets, intentStyle, legalUnitTargets, type DirectIntent} from "./legalTargets";
 import {trenchRows} from "./trenchRows";
 import {intentsAt, selectedUnitIds, submitNow} from "./useInteraction";
 import {
@@ -292,6 +292,7 @@ export const useBoardModel = ({
   const [mapView, setMapView] = useMapView();
   const [tableArt, setTableArt] = useTableArt();
   const [tableCounters, setTableCounters] = useTableTokens();
+  const [directMove, setDirectMove] = useDirectMove();
   const [amphibiousFrom, setAmphibiousFrom] = React.useState<string>("");
   const [amphibiousTo, setAmphibiousTo] = React.useState<string>("");
   const [amphibiousUnitIds, setAmphibiousUnitIds] = React.useState<string[]>([]);
@@ -875,13 +876,56 @@ export const useBoardModel = ({
   const potentialLandTargets = enemyLandTargetsFrom(selected);
   const potentialNavalTargets = enemyNavalTargetsFrom(selected);
 
+  /**
+   * Every unit a direct counter click selects: the commands test is the board's own
+   * (`unitIsCommanded`), so a controlled minor or a Great War ally's counters follow the
+   * same rule as the panel's unit buttons.
+   */
+  const selectToken = React.useCallback((space: SpaceId, unitIds: string[]) => {
+    if (viewer === null) return;
+    const allowed = unitIds.filter((id) => {
+      const unit = G.units[id];
+      return unit !== undefined && unit.space === space && unitIsCommanded(G, viewer, unit, phase);
+    });
+    if (allowed.length === 0) return;
+    dispatch({type: "selectUnit", space, unit: allowed[0], extra: allowed.slice(1)});
+  }, [G, viewer, phase, dispatch]);
+
+  /** The direct-mode control the map receives; null while the seat may not act. */
+  const directMoveControl: DirectMoveControl | null = React.useMemo(() => (
+    directMove && canAct && viewer !== null && !eliminated && !isBotViewer &&
+      pending === null && battle === null && G.result === null
+      ? {power: commandedOwner, onPick: selectToken}
+      : null
+  ), [directMove, canAct, viewer, eliminated, isBotViewer, pending, battle, G.result, commandedOwner, selectToken]);
+
+  /**
+   * The legal destinations of one unit. With direct movement on, the same click also
+   * offers battles — but only past the row's own blocker, so an unaffordable or
+   * off-phase battle never paints a ring the move would refuse.
+   */
+  const directIntentsFor = (unit: Unit, direct: boolean): Map<SpaceId, DirectIntent[]> => {
+    if (viewer === null) return new Map();
+    const out = legalUnitTargets({G, power: viewer, unit, phase}) as Map<SpaceId, DirectIntent[]>;
+    if (!direct || !unit.space) return out;
+    const gate = {canAct, cp: cpBudget(), gw: phase === "gwManeuver"};
+    if (unit.naval) {
+      if (navalBattleBlocker(G, viewer, unit.space, phase, gate) === null) {
+        addCombatTargets(out, "navalBattle", legalNavalBattleTargets(G, viewer, unit.space));
+      }
+    } else if (landBattleBlocker(G, viewer, unit.space, phase, gate) === null) {
+      addCombatTargets(out, "landBattle", legalLandBattleTargets(G, viewer, unit.space, phase));
+    }
+    return out;
+  };
+
   // The legal destinations come from the engine's predicates (`legalTargets.ts`), not a
   // neighbour heuristic: a ring means the engine will accept that move.
-  const unitIntents: Map<SpaceId, UnitIntent[]> = React.useMemo(() => {
+  const unitIntents: Map<SpaceId, DirectIntent[]> = React.useMemo(() => {
     if (!selectedUnitDef || !selectedUnitDef.space || viewer === null || !commandsSelected(selectedUnitDef)) return new Map();
-    return legalUnitTargets({G, power: viewer, unit: selectedUnitDef, phase});
+    return directIntentsFor(selectedUnitDef, directMove);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [G, phase, viewer, selectedUnitDef]);
+  }, [G, phase, viewer, selectedUnitDef, directMove, canAct]);
   const unitMoveTargets: SpaceId[] = React.useMemo(() => [...unitIntents.keys()], [unitIntents]);
 
   const pendingSpaceTargets: SpaceId[] = React.useMemo(
@@ -1089,7 +1133,7 @@ export const useBoardModel = ({
   }, [G, interaction, viewer, phase]);
   React.useEffect(() => {
     if (commandedForSoft === null || viewer === null) return;
-    const intents = legalUnitTargets({G, power: viewer, unit: commandedForSoft, phase});
+    const intents = directIntentsFor(commandedForSoft, directMove);
     if (intents.size === 0) return;
     const byTarget: Record<SpaceId, Parameters<typeof interactionPrompt>[0][]> = {};
     for (const [id, list] of intents) byTarget[id] = list;
@@ -1104,8 +1148,9 @@ export const useBoardModel = ({
       soft: true,
       byTarget,
     });
-    // Only a new unit selection re-enters soft targeting; a G re-render must not fight a cancel.
-  }, [selectionKey]);
+    // Only a new unit selection (or switching the direct mode) re-enters soft targeting;
+    // a G re-render must not fight a cancel.
+  }, [selectionKey, directMove]);
 
   /**
    * Submit the pending targeting action: the ONLY path that spends CP from a map click.
@@ -1768,14 +1813,22 @@ export const useBoardModel = ({
         : selectedUnitDef
           // The map click only moves the cursor; with a unit selected it picks the destination
           // and SpacePanel offers the move row.  Saying the click moved the unit confused players.
-          ? phase === "gwManeuver"
+          ? directMove
             ? bi(actualLocale,
-              "Click a highlighted space, then press \"March here\" in Orders.",
-              "点击高亮空间，再在指令面板点击“行军至此”。")
-            : bi(actualLocale,
-              "Click a highlighted space, then press \"Move selected units…\" in Orders.",
-              "点击高亮空间，再在指令面板点击“移动所选单位…”。")
-          : bi(actualLocale, "Click a space; select one of your units to see its legal moves.", "点击空间；选择己方单位以查看合法移动。");
+              "Click a highlighted space to move there; an enemy ring starts a battle.",
+              "点击高亮目的地移动；高亮敌军环会开战。")
+            : phase === "gwManeuver"
+              ? bi(actualLocale,
+                "Click a highlighted space, then press \"March here\" in Orders.",
+                "点击高亮空间，再在指令面板点击“行军至此”。")
+              : bi(actualLocale,
+                "Click a highlighted space, then press \"Move selected units…\" in Orders.",
+                "点击高亮空间，再在指令面板点击“移动所选单位…”。")
+          : directMove
+            ? bi(actualLocale,
+              "Click one of your counters, then a highlighted destination.",
+              "点击己方棋子，再点高亮目的地。")
+            : bi(actualLocale, "Click a space; select one of your units to see its legal moves.", "点击空间；选择己方单位以查看合法移动。");
 
   // The map draws one ring per target with the style that explains it; an ordered mode owns
   // the map, with pending-decision spaces visible underneath so they stay clickable.
@@ -1787,13 +1840,23 @@ export const useBoardModel = ({
       seen.add(id);
       out.push({id, style});
     };
+    /**
+     * One target's ring. A battle is the overprint attack ring, a rail-only move the
+     * brass ring, several intents the gold chooser ring; an armed redeploy / amphibious /
+     * transport / intercept keeps the printed "choose this space" gold ring that the
+     * existing armed modes painted, and a soft move keeps its blue move ring below.
+     */
+    const ringStyle = (list: readonly string[]): MapTarget["style"] => {
+      if (list.length > 1) return "choice";
+      const only = list[0];
+      return only === "landBattle" || only === "navalBattle" ? "attack"
+        : only === "gwRail" ? "rail"
+          : only === "gwMarch" ? "move"
+            : "choice";
+    };
     if (targeting !== null) {
       for (const target of targeting.targets) {
-        add(target, targeting.intent === "landBattle" || targeting.intent === "navalBattle"
-          ? "attack"
-          : targeting.intent === "gwRail" ? "rail"
-            : targeting.intent === "gwMarch" ? "move"
-              : "choice");
+        add(target, ringStyle(targeting.byTarget?.[target] ?? [targeting.intent]));
       }
     }
     // Soft targeting: one ring per destination, styled by what a click would try (chooser gold).
@@ -1818,7 +1881,11 @@ export const useBoardModel = ({
     pending.power !== viewer && seatUi.onSwitchSeat !== undefined;
   const modePill = React.useMemo(
     () => (targeting !== null ? {
-      label: interactionPrompt(targeting.intent, actualLocale),
+      // A direct token click offers moves and battles at once, so no single intent's
+      // prompt is honest; name the gesture instead.
+      label: directMove && targeting.byTarget !== undefined
+        ? bi(actualLocale, "Choose a destination or target", "选择目的地或目标")
+        : interactionPrompt(targeting.intent, actualLocale),
       from: spaceLabel(targeting.from, actualLocale),
       count: targeting.targets.length,
       cancelLabel: t.cancel,
@@ -1827,7 +1894,7 @@ export const useBoardModel = ({
       onChoose: (id: SpaceId) => submitTargeting(id),
     } : null),
     // `dispatch` is stable (useReducer); `submitTargeting` is a stable callback.
-    [targeting, actualLocale, t.cancel],
+    [targeting, actualLocale, t.cancel, directMove],
   );
 
   // The reference drawer opens from the track strip, mat and menus; one stable callback.
@@ -2166,6 +2233,9 @@ export const useBoardModel = ({
     setTableArt,
     tableCounters,
     setTableCounters,
+    directMove,
+    setDirectMove,
+    directMoveControl,
     expandHand,
     amphibiousFrom,
     setAmphibiousFrom,

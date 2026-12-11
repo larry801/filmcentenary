@@ -30,6 +30,12 @@ export interface LegalTargetsInput {
 /** The eight board intents, as the interaction state names them. */
 export type UnitIntent = "redeploy" | "gwMarch" | "gwRail";
 
+/** The battle intents a direct token click may also ring. */
+export type CombatIntent = "landBattle" | "navalBattle";
+
+/** Everything a direct token click can offer at one destination. */
+export type DirectIntent = UnitIntent | CombatIntent;
+
 const landTargets = (input: LegalTargetsInput, kind: LandMoveKind): SpaceId[] => {
   const {G, power, unit} = input;
   const from = unit.space;
@@ -100,11 +106,31 @@ export const legalUnitTargets = (input: LegalTargetsInput): Map<SpaceId, UnitInt
   return out;
 };
 
-/** The ring a target earns: attack-capable as attack, rail-only as rail, else move. */
-export const intentStyle = (intents: UnitIntent[]): "move" | "rail" | "choice" => {
+/** The ring a target earns: a battle as attack, rail-only as rail, several as choice, else move. */
+export const intentStyle = (intents: readonly DirectIntent[]): "move" | "rail" | "attack" | "choice" => {
   if (intents.length > 1) return "choice";
   if (intents[0] === "gwRail") return "rail";
+  if (intents[0] === "landBattle" || intents[0] === "navalBattle") return "attack";
   return "move";
+};
+
+/**
+ * Add battle destinations to a unit's move-ring set.  A direct token click offers
+ * both kinds at once; a destination that already offers a move becomes the
+ * chooser's two-intent case rather than losing its move.  Mutates and returns
+ * `targets`, which callers build fresh per selection.
+ */
+export const addCombatTargets = (
+  targets: Map<SpaceId, DirectIntent[]>,
+  intent: CombatIntent,
+  combatTargets: readonly SpaceId[],
+): Map<SpaceId, DirectIntent[]> => {
+  for (const id of combatTargets) {
+    const list = targets.get(id);
+    if (list === undefined) targets.set(id, [intent]);
+    else if (!list.includes(intent)) list.push(intent);
+  }
+  return targets;
 };
 
 /** A destination's friendly status, for the map's "would this be a move" tie-break. */

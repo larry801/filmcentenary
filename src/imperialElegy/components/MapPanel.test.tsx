@@ -22,6 +22,8 @@ jest.mock("./map", () => {
     IEMap: (props: any) => React.createElement("svg", {
       "data-testid": "ie-map",
       "data-targets": (props.targets ?? []).map((target: {id: string}) => target.id).join(","),
+      "data-direct": props.directMove === null || props.directMove === undefined
+        ? "" : String(props.directMove.power ?? ""),
     }),
   };
 });
@@ -342,6 +344,26 @@ test("the counter choice follows the reader's stored preference", () => {
   expect(flat).toMatch(/data-testid="ie-table-counters-flat"[^>]*aria-pressed="true"/);
   const sheet = renderToStaticMarkup(<MapPanel {...props()} />);
   expect(sheet).not.toContain('data-testid="ie-table-counters-standee"');
+});
+
+test("the view menu offers direct counter picking", () => {
+  const html = renderToStaticMarkup(
+    <MapPanel {...props({
+      menuDefaultOpen: true,
+      directMoveEnabled: true,
+      directMove: {power: "GE", onPick: () => undefined},
+    })} />,
+  );
+  expect(html).toContain('data-testid="ie-direct-move"');
+  expect(html).toMatch(/data-testid="ie-direct-move"[^>]*checked/);
+  expect(html).toContain('data-direct="GE"');
+});
+
+test("direct picking is off, and the map stays decorative, until the board enables it", () => {
+  const html = renderToStaticMarkup(<MapPanel {...props({menuDefaultOpen: true})} />);
+  expect(html).toContain('data-testid="ie-direct-move"');
+  expect(html).not.toMatch(/data-testid="ie-direct-move"[^>]*checked/);
+  expect(html).toContain('data-direct=""');
 });
 
 test("the 3D renderer is only reachable through a lazy import", () => {

@@ -5,9 +5,11 @@
  */
 import {
   CARD_FACE_KEY,
+  DEFAULT_DIRECT_MOVE,
   DEFAULT_MAP_VIEW,
   DEFAULT_TABLE_ART,
   DEFAULT_TABLE_TOKENS,
+  DIRECT_MOVE_KEY,
   MAP_VIEW_KEY,
   SHOW_UNAVAILABLE_KEY,
   TABLE_ART_KEY,
@@ -15,11 +17,13 @@ import {
   cardImageSrc,
   defaultPreferenceStorage,
   readCardFace,
+  readDirectMove,
   readMapView,
   readShowUnavailable,
   readTableArt,
   readTableTokens,
   writeCardFace,
+  writeDirectMove,
   writeMapView,
   writeShowUnavailable,
   writeTableArt,
@@ -231,5 +235,27 @@ describe("table counters", () => {
     expect(storage.written[TABLE_TOKENS_KEY]).toBe("flat");
     writeTableTokens("standee", storage);
     expect(storage.written[TABLE_TOKENS_KEY]).toBe("standee");
+  });
+});
+
+describe("direct token movement", () => {
+  test("is off unless the reader turned it on", () => {
+    expect(DEFAULT_DIRECT_MOVE).toBe(false);
+    expect(readDirectMove(null)).toBe(false);
+    expect(readDirectMove()).toBe(false);
+    expect(readDirectMove(mapStorage({[DIRECT_MOVE_KEY]: "off"}))).toBe(false);
+    expect(readDirectMove(mapStorage({[DIRECT_MOVE_KEY]: "on"}))).toBe(true);
+  });
+
+  test("writes its own key and survives blocked storage", () => {
+    const storage = mapStorage({});
+    writeDirectMove(true, storage);
+    expect(storage.written[DIRECT_MOVE_KEY]).toBe("on");
+    writeDirectMove(false, storage);
+    expect(storage.written[DIRECT_MOVE_KEY]).toBe("off");
+
+    const broken = throwingStorage();
+    expect(readDirectMove(broken)).toBe(false);
+    expect(() => writeDirectMove(true, broken)).not.toThrow();
   });
 });
