@@ -1,0 +1,84 @@
+/*
+ * Song-Jinn "One Sheet" design tokens.
+ *
+ * Scoped to .sj-surface so the redesigned board never leaks into the app shell
+ * or the shared card tables. Song orange and Jin teal are faction marks only;
+ * small text uses the darker ink variants. The single interaction accent is a
+ * deep ochre that keeps the warm historical palette without a fourth hue.
+ */
+:where(.sj-surface) {
+  /* Ground and surfaces */
+  --sj-ground: #F4F2EC;
+  --sj-panel: #FFFFFF;
+  --sj-panel-2: #F8F6F1;
+  --sj-panel-3: #F0EDE6;
+  --sj-rule: #E3DFD4;
+  --sj-rule-strong: #8F8A7C;
+
+  /* Text */
+  --sj-ink: #1A1B1D;
+  --sj-ink-2: #4C4E53;
+  --sj-ink-muted: #64676C;
+  --sj-on-accent: #FFFFFF;
+
+  /* One interaction accent: primary action, focus, selection */
+  --sj-accent: #8F4A14;
+  --sj-accent-strong: #7A3E10;
+  --sj-accent-soft: #F3E6D8;
+  --sj-owed: #A3372A;
+  --sj-owed-soft: #F6E3DF;
+
+  /* Faction marks */
+  --sj-song: #B96420;
+  --sj-song-ink: #8F4A14;
+  --sj-song-soft: #F7E9DD;
+  --sj-jin: #2C4A52;
+  --sj-jin-ink: #2C4A52;
+  --sj-jin-soft: #E2EAEC;
+
+  /* Semantic text */
+  --sj-ok: #4F7A3A;
+  --sj-warn: #8A4A12;
+  --sj-danger: #8F2F1F;
+
+  /* Type */
+  --sj-font: system-ui, -apple-system, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --sj-fs-xs: 12px;
+  --sj-fs-sm: 13px;
+  --sj-fs-md: 14px;
+  --sj-fs-lg: 18px;
+  --sj-fs-xl: 22px;
+  --sj-fs-2xl: 26px;
+  --sj-lh-xs: 16px;
+  --sj-lh-sm: 18px;
+  --sj-lh-md: 20px;
+  --sj-lh-lg: 24px;
+  --sj-lh-xl: 28px;
+  --sj-lh-2xl: 32px;
+
+  /* Space */
+  --sj-space-1: 4px;
+  --sj-space-2: 8px;
+  --sj-space-3: 12px;
+  --sj-space-4: 16px;
+  --sj-space-5: 20px;
+  --sj-space-6: 24px;
+  --sj-space-8: 32px;
+
+  /* Shape */
+  --sj-radius-1: 2px;
+  --sj-radius-2: 3px;
+
+  /* Layout */
+  --sj-status-h: 44px;
+  --sj-drawer: 360px;
+  --sj-drawer-narrow: 320px;
+  --sj-hand-peek: 44px;
+  --sj-hand-h: 220px;
+
+  /* Motion */
+  --sj-press: 100ms;
+  --sj-popover: 160ms;
+  --sj-drawer-motion: 180ms;
+}

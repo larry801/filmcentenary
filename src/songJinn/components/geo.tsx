@@ -1,282 +1,266 @@
 /* eslint-disable react/jsx-handler-names */
-import React, {useState} from 'react';
-import {CustomProjection} from '@visx/geo';
-import {geoMercator} from '@visx/vendor/d3-geo';
-import {Zoom} from '@visx/zoom';
+import React, {useState} from "react";
+import {CustomProjection} from "@visx/geo";
+import {geoMercator} from "@visx/vendor/d3-geo";
+import {Zoom} from "@visx/zoom";
 import {MapData} from "../constant/map";
 import {Text} from "@visx/text";
 import {ParentSize} from "@visx/responsive";
 import {getRegionById} from "../constant/regions";
 import {RegionID, SongJinnGame, TerrainType} from "../constant/general";
-import {green, orange, red, blue, purple} from "@mui/material/colors";
 import {
-    centroid, getJinnTroopByPlace, getSimpleTroopText,
-    getSongTroopByPlace,
-    getTroopText, placeToStr,
+  centroid,
+  getJinnTroopByPlace,
+  getSimpleTroopText,
+  getSongTroopByPlace,
+  getTroopText,
+  placeToStr,
 } from "../util";
-import {Fab} from "@mui/material";
-
 
 export type GeoCustomProps = {
-    G: SongJinnGame,
-    moves: Record<string, (...args: any[]) => void>,
-    width: number;
-    height: number;
-    region?: RegionID;
+  G: SongJinnGame;
+  width: number;
+  height: number;
+  selected?: RegionID | null;
+  onSelectRegion?: (region: RegionID) => void;
+  /** Region id -> target kind ("march", "move", "siege", ...). */
+  targets?: Partial<Record<RegionID, string>>;
 };
 
 interface FeatureShape {
-    type: 'Feature';
-    id: number;
-    geometry: { coordinates: [number, number][][]; type: 'Polygon' };
-    properties: { name: string };
+  type: "Feature";
+  id: number;
+  geometry: {coordinates: [number, number][][]; type: "Polygon"};
+  properties: {name: string};
 }
-
 
 const world = MapData as {
-    type: 'FeatureCollection';
-    features: FeatureShape[];
+  type: "FeatureCollection";
+  features: FeatureShape[];
 };
 
-export function GeoMap({width, height, G}: GeoCustomProps) {
-    const [detail, setDetail] = useState(false);
-    const initialScale = 2000;
-    const moveStep = 50;
+const TERRAIN_FILL: Record<string, string> = {
+  [TerrainType.FLATLAND]: "var(--sj-art-flat)",
+  [TerrainType.HILLS]: "var(--sj-art-hills)",
+  [TerrainType.MOUNTAINS]: "var(--sj-art-mountain)",
+  [TerrainType.SWAMP]: "var(--sj-art-swamp)",
+  [TerrainType.RAMPART]: "var(--sj-art-rampart)",
+};
 
-    return width < 10 ? null : (
-        <>
-            <Zoom<SVGSVGElement>
-                width={width}
-                height={height}
-                scaleXMin={1400}
-                scaleXMax={7000}
-                scaleYMin={1400}
-                scaleYMax={7000}
+const MARCH_SONG = "var(--sj-art-song-march)";
+const MARCH_JINN = "var(--sj-art-jin-march)";
 
-                initialTransformMatrix={{
-                    scaleX: initialScale,
-                    scaleY: initialScale,
-                    translateX: -3850,
-                    translateY: 1500,
-                    skewX: 0,
-                    skewY: 0,
-                }}
-            >
-                {(zoom) => (
-                    <div className="container">
-                        <svg
-                            width={width}
-                            height={height}
-                        >
-                            <rect x={0} y={0} width={width} height={height} fill={'#fff'} rx={14}/>
-                            <CustomProjection<FeatureShape>
-                                key={'project-song-jinn'}
-                                projection={geoMercator}
-                                data={world.features}
-                                scale={zoom.transformMatrix.scaleX}
-                                translate={[zoom.transformMatrix.translateX, zoom.transformMatrix.translateY]}
-                            >
-                                {(customProjection) => (
-                                    <g key={`g-projection`}>
-                                        {customProjection.features.map(({feature, path}, i) => {
-                                            const projection = geoMercator();
+export function GeoMap({
+  width,
+  height,
+  G,
+  selected = null,
+  onSelectRegion,
+  targets,
+}: GeoCustomProps) {
+  const [detail, setDetail] = useState(false);
+  const initialScale = 2000;
+  const moveStep = 50;
 
-                                            const regionCenter = centroid(feature.geometry.coordinates);
-                                            const projected = projection
-                                                .scale(zoom.transformMatrix.scaleX)
-                                                .translate([zoom.transformMatrix.translateX,
-                                                    zoom.transformMatrix.translateY])
-                                                (regionCenter);
+  return width < 10 ? null : (
+    <div className="sj-map" data-testid="sj-map">
+      <Zoom<SVGSVGElement>
+        width={width}
+        height={height}
+        scaleXMin={1400}
+        scaleXMax={7000}
+        scaleYMin={1400}
+        scaleYMax={7000}
+        initialTransformMatrix={{
+          scaleX: initialScale,
+          scaleY: initialScale,
+          translateX: -3850,
+          translateY: 1500,
+          skewX: 0,
+          skewY: 0,
+        }}
+      >
+        {(zoom) => (
+          <>
+            <svg width={width} height={height} className="sj-map-surface">
+              <rect x={0} y={0} width={width} height={height} fill="var(--sj-panel)" />
+              <CustomProjection<FeatureShape>
+                key="project-song-jinn"
+                projection={geoMercator}
+                data={world.features}
+                scale={zoom.transformMatrix.scaleX}
+                translate={[zoom.transformMatrix.translateX, zoom.transformMatrix.translateY]}
+              >
+                {(customProjection) => (
+                  <g key="g-projection">
+                    {customProjection.features.map(({feature, path}, i) => {
+                      const projection = geoMercator();
+                      const regionCenter = centroid(feature.geometry.coordinates);
+                      const projected = projection
+                        .scale(zoom.transformMatrix.scaleX)
+                        .translate([zoom.transformMatrix.translateX, zoom.transformMatrix.translateY])
+                        (regionCenter);
+                      const region = getRegionById(feature.id - 1);
+                      if (region === undefined || region === null) return null;
 
-                                            const region = getRegionById(feature.id - 1);
+                      let songTroop = getSongTroopByPlace(G, region.id);
+                      if (songTroop === null && region.city !== null) {
+                        songTroop = getSongTroopByPlace(G, region.city);
+                      }
+                      let jinnTroop = getJinnTroopByPlace(G, region.id);
+                      if (jinnTroop === null && region.city !== null) {
+                        jinnTroop = getJinnTroopByPlace(G, region.city);
+                      }
 
-                                            let songTroop = getSongTroopByPlace(G, region.id);
-                                            if (songTroop === null && region.city !== null) {
-                                                songTroop = getSongTroopByPlace(G, region.city);
-                                            }
-                                            let jinnTroop = getJinnTroopByPlace(G, region.id);
-                                            if (jinnTroop === null && region.city !== null) {
-                                                jinnTroop = getJinnTroopByPlace(G, region.city);
-                                            }
-                                            let stroke = '#fff';
-                                            if (jinnTroop === null && songTroop !== null) {
-                                                stroke = '#fff000'
-                                            }
-                                            if (songTroop === null && jinnTroop !== null) {
-                                                stroke = red.A400
-                                            }
-                                            let color = '#fff000';
-                                            switch (region.terrain) {
-                                                case TerrainType.FLATLAND:
-                                                    color = green.A700;
-                                                    break;
-                                                case TerrainType.HILLS:
-                                                    color = '#9c7d44';
-                                                    break;
-                                                case TerrainType.MOUNTAINS:
-                                                    color = orange.A700
-                                                    break;
-                                                case TerrainType.SWAMP:
-                                                    color = purple.A700
-                                                    break;
-                                                case TerrainType.RAMPART:
-                                                    color = red.A100
-                                                    break;
-                                            }
-                                            return (
-                                                <g key={`map-div-${i}`}>
-                                                    <path
-                                                        key={`map-feature-${i}`}
-                                                        d={path || ''}
-                                                        fill={color}
-                                                        stroke={stroke}
-                                                        strokeOpacity={stroke === '#fff' ? 0.2 : 0.5}
-                                                        fillOpacity={0.4}
-                                                        strokeWidth={stroke === '#fff' ? 3 : 5}
-                                                        onClick={() => {
-                                                            console.log(`Clicked: ${feature.properties.name} (${feature.id})`);
-                                                        }}
-                                                    />
-                                                    {projected !== null && <Text
-                                                        key={`map-text-${i}`}
-                                                        x={projected[0]}
-                                                        y={projected[1]}
-                                                        fontSize={8}
-                                                        textAnchor={'middle'}
-                                                        width={8}
-                                                    >
-                                                        {(region.city !== null ? (region.city + placeToStr(region.id)) : region.name)}
-                                                    </Text>}
-                                                    {projected !== null && songTroop !== null &&
-                                                        <Text
-                                                            key={`map-text-troop-${i}`}
-                                                            x={projected[0]}
-                                                            y={projected[1]}
-                                                            dy={10}
-                                                            fill={red.A200}
-                                                            fontSize={9}
-                                                            textAnchor={'middle'}
-                                                            width={8}
-                                                        >
-                                                            {detail ? getTroopText(G, songTroop) : getSimpleTroopText(G, songTroop)}
-                                                        </Text>}
-                                                    {projected !== null && jinnTroop !== null &&
-                                                        <Text
-                                                            key={`map-text-troop-${i}`}
-                                                            x={projected[0]}
-                                                            y={projected[1]}
-                                                            dy={songTroop !== null ? 24 : 10}
-                                                            fill={blue.A400}
-                                                            fontSize={9}
-                                                            textAnchor={'middle'}
-                                                            width={8}
-                                                        >
-                                                            {detail ? getTroopText(G, jinnTroop) : getSimpleTroopText(G, jinnTroop)}
-                                                        </Text>}
-                                                </g>
-                                            )
-                                        })}
-                                    </g>
-                                )}
-                            </CustomProjection>
+                      let stroke = "var(--sj-panel)";
+                      if (jinnTroop === null && songTroop !== null) stroke = MARCH_SONG;
+                      if (songTroop === null && jinnTroop !== null) stroke = MARCH_JINN;
 
-                            <circle cx="50" cy="550" r="40" fill="#e0e0e0" stroke="#000" strokeWidth="2"/>
-                            <circle cx="50" cy="520" r="12" fill="#007BFF" onClick={() => {
-                                zoom.setTranslate({
-                                    translateX: zoom.transformMatrix.translateX,
-                                    translateY: zoom.transformMatrix.translateY + moveStep
-                                });
+                      return (
+                        <g key={`map-div-${i}`}>
+                          <path
+                            className="sj-region-path"
+                            d={path || ""}
+                            fill={TERRAIN_FILL[region.terrain] ?? "var(--sj-art-flat)"}
+                            stroke={stroke}
+                            strokeOpacity={stroke === MARCH_SONG || stroke === MARCH_JINN ? 0.5 : 0.2}
+                            fillOpacity={0.4}
+                            strokeWidth={stroke === MARCH_SONG || stroke === MARCH_JINN ? 5 : 3}
+                            data-region={region.id}
+                            data-selected={selected === region.id ? "true" : "false"}
+                            data-target={targets?.[region.id]}
+                            data-combat={G.combat.ongoing && (G.combat.region === region.id ||
+                              (G.combat.city !== null && G.combat.city === region.city)) ? "true" : undefined}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onSelectRegion?.(region.id);
                             }}
-                                    style={{cursor: 'pointer'}}/>
-                            <circle cx="50" cy="580" r="12" fill="#007BFF" onClick={() =>
-                                zoom.setTranslate({
-                                    translateX: zoom.transformMatrix.translateX,
-                                    translateY: zoom.transformMatrix.translateY - moveStep
-                                })}
-                                    style={{cursor: 'pointer'}}/>
-                            <circle cx="20" cy="550" r="12" fill="#007BFF" onClick={() =>
-                                zoom.setTranslate({
-                                    translateX: zoom.transformMatrix.translateX + moveStep,
-                                    translateY: zoom.transformMatrix.translateY
-                                })}
-                                    style={{cursor: 'pointer'}}/>
-                            <circle cx="80" cy="550" r="12" fill="#007BFF" onClick={() =>
-                                zoom.setTranslate({
-                                    translateX: zoom.transformMatrix.translateX - moveStep,
-                                    translateY: zoom.transformMatrix.translateY
-                                })}
-                                    style={{cursor: 'pointer'}}/>
-                        </svg>
-                        <div className="controls">
-                            <button
-                                className="btn btn-zoom"
-                                onClick={() => {
-                                    zoom.scale({scaleX: 1.2, scaleY: 1.2});
-                                    console.log(JSON.stringify(zoom.transformMatrix))
-                                }}
+                          >
+                            <title>{region.name}</title>
+                          </path>
+                          {projected !== null && (
+                            <Text
+                              className="sj-map-label"
+                              x={projected[0]}
+                              y={projected[1]}
+                              fontSize={8}
+                              textAnchor="middle"
+                              width={8}
                             >
-                                +
-                            </button>
-                            <button
-                                className="btn btn-zoom btn-bottom"
-                                onClick={() => zoom.scale({scaleX: 0.8, scaleY: 0.8})}
+                              {region.city !== null ? `${region.city}${placeToStr(region.id)}` : region.name}
+                            </Text>
+                          )}
+                          {projected !== null && songTroop !== null && (
+                            <Text
+                              className="sj-map-troop-label"
+                              x={projected[0]}
+                              y={projected[1]}
+                              dy={10}
+                              fill="var(--sj-song-ink)"
+                              fontSize={9}
+                              textAnchor="middle"
+                              width={8}
                             >
-                                -
-                            </button>
-                            <Fab className="btn btn-lg" onClick={() => {
-                                setDetail(!detail)
-                            }}>
-                                {detail ? "简化" : "详细"}
-                            </Fab>
-                        </div>
-                    </div>
+                              {detail ? getTroopText(G, songTroop) : getSimpleTroopText(G, songTroop)}
+                            </Text>
+                          )}
+                          {projected !== null && jinnTroop !== null && (
+                            <Text
+                              className="sj-map-troop-label"
+                              x={projected[0]}
+                              y={projected[1]}
+                              dy={songTroop !== null ? 24 : 10}
+                              fill="var(--sj-jin)"
+                              fontSize={9}
+                              textAnchor="middle"
+                              width={8}
+                            >
+                              {detail ? getTroopText(G, jinnTroop) : getSimpleTroopText(G, jinnTroop)}
+                            </Text>
+                          )}
+                        </g>
+                      );
+                    })}
+                  </g>
                 )}
-            </Zoom>
-            <style>{`
-        .container {
-          position: relative;
-        }
-        .btn {
-          margin: 0;
-          text-align: center;
-          border: none;
-          background: #dde1fe;
-          color: #222;
-          padding: 0 4px;
-          border-top: 1px solid #8993f9;
-        }
-        .btn-lg {
-          font-size: 12px;
-          line-height: 1;
-          padding: 4px;
-        }
-        .btn-zoom {
-          width: 26px;
-          font-size: 22px;
-        }
-        .btn-bottom {
-          margin-bottom: 1rem;
-        }
-        .controls {
-          position: absolute;
-          bottom: 20px;
-          right: 15px;
-          display: flex;
-          flex-direction: column;
-          align-items: flex-end;
-        }
-        label {
-          font-size: 12px;
-        }
-      `}</style>
-        </>
-    );
+              </CustomProjection>
+            </svg>
+
+            <div className="sj-map-controls">
+              <div className="sj-map-pad">
+                <button
+                  type="button"
+                  className="sj-map-btn"
+                  data-cell="up"
+                  aria-label="上移地图"
+                  onClick={() => zoom.setTranslate({
+                    translateX: zoom.transformMatrix.translateX,
+                    translateY: zoom.transformMatrix.translateY + moveStep,
+                  })}
+                >↑</button>
+                <button
+                  type="button"
+                  className="sj-map-btn"
+                  data-cell="left"
+                  aria-label="左移地图"
+                  onClick={() => zoom.setTranslate({
+                    translateX: zoom.transformMatrix.translateX + moveStep,
+                    translateY: zoom.transformMatrix.translateY,
+                  })}
+                >←</button>
+                <button
+                  type="button"
+                  className="sj-map-btn"
+                  data-cell="right"
+                  aria-label="右移地图"
+                  onClick={() => zoom.setTranslate({
+                    translateX: zoom.transformMatrix.translateX - moveStep,
+                    translateY: zoom.transformMatrix.translateY,
+                  })}
+                >→</button>
+                <button
+                  type="button"
+                  className="sj-map-btn"
+                  data-cell="down"
+                  aria-label="下移地图"
+                  onClick={() => zoom.setTranslate({
+                    translateX: zoom.transformMatrix.translateX,
+                    translateY: zoom.transformMatrix.translateY - moveStep,
+                  })}
+                >↓</button>
+              </div>
+              <button type="button" className="sj-map-btn" aria-label="放大" onClick={() => zoom.scale({scaleX: 1.2, scaleY: 1.2})}>+</button>
+              <button type="button" className="sj-map-btn" aria-label="缩小" onClick={() => zoom.scale({scaleX: 0.8, scaleY: 0.8})}>−</button>
+              <button type="button" className="sj-map-btn" onClick={() => setDetail(!detail)}>
+                {detail ? "简化" : "详细"}
+              </button>
+            </div>
+          </>
+        )}
+      </Zoom>
+    </div>
+  );
 }
 
-export const GeoMapPanel = ({G, moves, height = 640}: Omit<GeoCustomProps, 'width' | 'height'> & {height?: number}) => (
-    <ParentSize>
-        {parent => <GeoMap G={G} moves={moves} height={height} width={parent.width}/>}
-    </ParentSize>
-);
+export default GeoMap;
 
-export default GeoMapPanel;
+export const GeoMapPanel = ({
+  G,
+  height,
+  selected,
+  onSelectRegion,
+  targets,
+}: Omit<GeoCustomProps, "width" | "height"> & {height?: number}) => (
+  <ParentSize>
+    {(parent) => (
+      <GeoMap
+        G={G}
+        height={height ?? parent.height}
+        width={parent.width}
+        selected={selected}
+        onSelectRegion={onSelectRegion}
+        targets={targets}
+      />
+    )}
+  </ParentSize>
+);

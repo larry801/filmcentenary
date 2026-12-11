@@ -449,6 +449,7 @@ jobs:
               e2e/diplomacy.spec.ts e2e/lobby.spec.ts e2e/hotseat.spec.ts
               e2e/local-smoke.spec.ts e2e/tutorial.spec.ts e2e/map.spec.ts
               e2e/ie-map-actions.spec.ts e2e/strip-menu.spec.ts
+              e2e/songjinn.spec.ts
     name: e2e-app (${{ matrix.shard }})
     container:
       image: ${{ needs.playwright-image.outputs.image }}:${{ needs.playwright-image.outputs.tag }}
