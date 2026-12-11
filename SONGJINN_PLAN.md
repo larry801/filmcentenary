@@ -34,7 +34,7 @@
 - `moves.ts` 新增 `chooseProvince`（淮南两路 / 荆湖两路，写入 `pending.province`）与
   `chooseGeneralCity`（该路的 capital / other 城市，`moveGeneralByPid` 放岳飞，清 pending、`endStage`）。
 - `util.ts` S19 的 `event` 补上 `changePlayerStage(..., 'chooseProvince', 宋国玩家)`。
-- `components/operation.tsx` 新增两个选择框，用 `actualStage(G, ctx) === 'chooseProvince' / 'chooseCity'` 控制显示。
+- 界面：`ui/decision.ts` 将 `chooseProvince` / `chooseCity` stage 映射为决策区（`components/shell/DecisionDock.tsx`），按 `ctx.activePlayers[playerID]` 显示。
 
 ### 第 5 步：确定性缺陷 ✅
 
@@ -52,12 +52,13 @@
 
 ### 第 7 步：客户端按 stage 显示 ✅
 
-原先这几个奖励选择框永远显示（`show={isActive}`），玩家在任何阶段点了都会失败。现在都按
-`actualStage(G, ctx) === '<stage>'` 控制：
+原先这几个奖励选择框永远显示（`show={isActive}`），玩家在任何阶段点了都会失败。现在都由
+`ui/decision.ts` 按 `ctx.activePlayers[playerID]` 派生到唯一决策区（`components/shell/DecisionDock.tsx`）：
 
-- `components/adjust.tsx`：`removeNation`（J18）、`adjustNation`（J04/J13）、
-  `removeCompletedPlan`（J17）；其中 J17 的候选列表从「双方已完成计划」收紧为「自己的」。
-- `components/troops.tsx`：`removeGeneral`（J16，只列在场将领）、`removeUnit`（J06）。
+- `removeNation`（J18）、`adjustNation`（J04/J13）、`removeCompletedPlan`（J17）；其中 J17 的候选列表从
+  「双方已完成计划」收紧为「自己的」。
+- `removeGeneral`（J16，只列在场将领）、`removeUnit`（J06）。
+- 裁定类手动入口仍收在指令抽屉的「更多」标签（`components/shell/OrdersPanel.tsx`）。
 
 ---
 
@@ -102,7 +103,7 @@
 - **不受殖民能力限制**（目标城市不筛 `colonizeLevel`，与补充阶段不同）；
 - 没有征募许可的兵种不能贴军 —— 新增 `canRecruitUnitType`（签军需要【大起】类事件解锁）；
 - 城市要换算成所在区域再放置，否则会新建一个「驻扎在城市上」的军团而无法与已有军团合并；
-- UI：金国手牌里的「贴军」按钮接上 选城市 → 选预备部队 两步对话框（`player-hand.tsx`）。
+- UI：金国手牌里的「贴军」按钮接上 选城市 → 选预备部队 两步流程（`components/shell/HandTray.tsx` + `ui/flow.ts` + `components/shell/FlowPanel.tsx`）。
 
 ### 第 9 步：派遣（规则 7.5）✅
 
@@ -113,7 +114,7 @@
 - 新增 `getDispatchableGenerals`（在场 + 未被围困）、`generalIsBesieged`、`getDispatchDsts`、`placeIsBesieged`；
 - **修掉一个真 bug**：move 的函数名是 `paiQian`，但 `config.ts` 里从未注册、UI 调的是 `moves.paiQIan`，
   两边对不上 → 客户端拿到的 `moves.paiQIan` 是 undefined，按钮点了完全没反应。现已统一为 `paiQIan` 并注册；
-- UI：`player-hand.tsx` 接上 选将领 → 选目标区域 两步对话框。
+- UI：`components/shell/HandTray.tsx` 接上 选将领 → 选目标区域 两步流程（`ui/flow.ts` + `components/shell/FlowPanel.tsx`）。
 
 ### 第 10 步：modifyGameState 静默失效 ✅
 

@@ -1,0 +1,110 @@
+/*
+ * The printed atlas. Terrain colours are art constants copied verbatim from
+ * the old inline map (MUI palette values); they are not UI tokens.
+ */
+.sj-map {
+  --sj-art-flat: #2E7D32;
+  --sj-art-hills: #9c7d44;
+  --sj-art-mountain: #F57C00;
+  --sj-art-swamp: #7B1FA2;
+  --sj-art-rampart: #FF8A80;
+  --sj-art-song-march: #fff000;
+  --sj-art-jin-march: #FF1744;
+  position: absolute;
+  inset: 0;
+  background: var(--sj-panel);
+  overflow: hidden;
+}
+
+.sj-map svg { display: block; }
+.sj-map .sj-map-surface { cursor: pointer; }
+.sj-map .sj-map-surface:focus { outline: none; }
+
+.sj-map .sj-region-path {
+  transition: fill-opacity var(--sj-press) ease, stroke-width var(--sj-press) ease;
+}
+.sj-map .sj-region-path[data-selected="true"] {
+  stroke: var(--sj-accent) !important;
+  stroke-width: 2.5 !important;
+  stroke-opacity: 1 !important;
+  fill-opacity: 0.58;
+}
+.sj-map .sj-region-path[data-target="march"],
+.sj-map .sj-region-path[data-target="move"],
+.sj-map .sj-region-path[data-target="deploy"] {
+  stroke: var(--sj-accent) !important;
+  stroke-width: 2 !important;
+  stroke-dasharray: 4 3;
+  stroke-opacity: 0.9 !important;
+  fill-opacity: 0.5;
+}
+.sj-map .sj-region-path[data-target="siege"],
+.sj-map .sj-region-path[data-target="breakout"],
+.sj-map .sj-region-path[data-combat="true"] {
+  stroke: var(--sj-owed) !important;
+  stroke-width: 2.5 !important;
+  stroke-opacity: 0.95 !important;
+}
+
+.sj-map .sj-map-label { fill: var(--sj-ink); pointer-events: none; }
+.sj-map .sj-map-troop-label { pointer-events: none; font-weight: 600; }
+
+.sj-map-controls {
+  position: absolute;
+  right: var(--sj-space-3);
+  bottom: calc(var(--sj-space-3) + 4px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sj-space-1);
+  z-index: 5;
+}
+.sj-map-controls .sj-map-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--sj-rule-strong);
+  border-radius: var(--sj-radius-1);
+  background: var(--sj-panel);
+  color: var(--sj-ink);
+  font-size: var(--sj-fs-xs);
+}
+.sj-map-controls .sj-map-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 34px);
+  grid-template-rows: repeat(3, 34px);
+  gap: 2px;
+}
+.sj-map-controls .sj-map-pad button { min-width: 34px; }
+.sj-map-controls .sj-map-pad [data-cell="up"] { grid-area: 1 / 2; }
+.sj-map-controls .sj-map-pad [data-cell="left"] { grid-area: 2 / 1; }
+.sj-map-controls .sj-map-pad [data-cell="right"] { grid-area: 2 / 3; }
+.sj-map-controls .sj-map-pad [data-cell="down"] { grid-area: 3 / 2; }
+
+.sj-map-legend {
+  position: absolute;
+  left: var(--sj-space-3);
+  top: var(--sj-space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  max-width: 50%;
+  padding: 6px 8px;
+  border: 1px solid var(--sj-rule);
+  border-radius: var(--sj-radius-1);
+  background: rgba(255, 255, 255, 0.9);
+  font-size: var(--sj-fs-xs);
+  color: var(--sj-ink-2);
+  z-index: 5;
+}
+.sj-map-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.sj-map-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--sj-radius-1);
+  background: var(--sj-art-flat);
+  display: inline-block;
+}
