@@ -126,7 +126,9 @@ choice** [`minors[0]`, only on 5+]; `IE-H-AU-7` **choose** a European minor [fir
 per-seat chains (`economicPanic`/`worldsFair` in `CARD_CHAIN_SPECIALS`); `A109` reuses A017/A018/A056's
 `choosePlayerStabilityOrCard` (Russian seat); `A052`/`A051`/`A045`/`H-AU-7` pick a space or player; `A048`
 offers (1)/(2) once the Dual Monarchy is out, keeping the 4+ roll; `GW-01` picks the minor before rolling,
-plus its printed strict-neutrality branch (`SpaceState.strictNeutrality`, §6).
+plus its printed strict-neutrality branch (`SpaceState.strictNeutrality`, §6). **2026-12-11:** the AU grant
+cards now ask which nationality receives the chosen right or citizenship; A48 offers only rights-holders
+for its 4+ attempt, and A48/A95/A112 omit a half with no legal target (`auGrantChoice.test.ts`).
 
 ### 3.11 A073/A109 与 A017/A018/A056 的一致性
 
@@ -418,7 +420,7 @@ test, `handler` handler-level only, `no` zero signal.
 | `IE-A092` | Naval Arms Race | event | 2 | `navalArmsRace` | choice | yes |
 | `IE-A093` | Nicholas II | event | 2 | `nicholasII` | — | yes |
 | `IE-A094` | The Boxer Rebellion | mandatory | 2 | `boxerRebellion` | auto | yes |
-| `IE-A095` | Death of Franz Joseph | mandatory | 2 | `grantRightsOrCitizenship` | auto | yes |
+| `IE-A095` | Death of Franz Joseph | mandatory | 2 | `grantRightsOrCitizenship` | choice | yes |
 | `IE-A096` | Empire of the Sun | event | 1 | `empireOfTheSun` | choice | yes |
 | `IE-A097` | Diplomatic Recognition | event | 1 | `diplomaticRecognition` | choice | yes |
 | `IE-A098` | Dreyfus Affair | response | 1 | `frLandDrm` + `drawReplacement` | — | yes |
@@ -435,7 +437,7 @@ test, `handler` handler-level only, `no` zero signal.
 | `IE-A109` | Revolution of 1905 | response | 2 | `revolution1905` | choice | yes |
 | `IE-A110` | Extreme Militarism | event | 2 | `reserve` + `reserveLimitBonus` + `extremeMilitarism` | auto | yes |
 | `IE-A111` | The Alliance System | mandatory | 2 | `shiftingAlliances` + `allianceResolution` + `allianceSystemTension` | mixed | yes |
-| `IE-A112` | Franz Ferdinand | event | 1 | `grantRightsOrCitizenship` | auto | yes |
+| `IE-A112` | Franz Ferdinand | event | 1 | `grantRightsOrCitizenship` | choice | yes |
 
 #### 本国牌 Home cards (12)
 

@@ -7,8 +7,8 @@ import type {ScenarioDef} from "./types";
  * Germany thus completing their 4 VP NG"), so the German minors carry GE control
  * markers instead of minor armies; Italy is the unified Kingdom with its units.
  *
- * Printed items `ScenarioDef` cannot hold are kept in `notes`: the RU "Ally markers:
- * Romania, Serbia, Bulgaria" and the IMP markers / US control of Mexico.
+ * Printed items `ScenarioDef` cannot hold are kept in `notes`: the IMP markers /
+ * US control of Mexico.
  */
 export const S1880_SCENARIO: ScenarioDef = {
   id: "s1880",
@@ -313,7 +313,7 @@ export const S1880_SCENARIO: ScenarioDef = {
     "Alliance Track: GE in the committed box of the Triple Alliance and FR in the committed box of the Triple Entente; all other players (and Italy) are in the neutral box.",
     "Italy Status: Unified (Lombardy, Piedmont, Tuscany and Naples carry Italian units). The display prints no control markers for those spaces, so no controlOverrides are recorded for them.",
     "GE is already unified Germany (printed design note: 'they have already unified Germany thus completing their 4 VP NG'); powers.GE.unified is true.",
-    "TODO(ally markers): RU — Romania, Serbia, Bulgaria. The printed 'Ally markers' entries have no field on ScenarioDef; only the printed control markers are in controlOverrides.",
+    "Alliance markers: RU — Romania, Serbia, Bulgaria (`allyMarkers`); Bulgaria and Serbia also print the IMP marker.",
     "Bulgaria and Serbia are independent minor powers (IMP markers): `independentMinors: [\"Bulgaria\", \"Serbia\"]`.",
     "Mexico is under United States control (printed 'Mexico: US control marker').",
     "UK's Egypt, Sinai and Great Sand Sea control markers make all three British colonial home spaces; in the campaign those spaces start Egyptian.",

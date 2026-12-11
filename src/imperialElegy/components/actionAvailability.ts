@@ -11,7 +11,7 @@ import {gwDraftProblem, gwLandMoveProblem} from "../engine/greatWarFlow";
 import {SPACES, portBoxes, spaceLabel} from "../constant/spaces";
 import {
   efDestinationAllowed, friendlyPort, gwAllyImpulseFor, isArmyKind, isHomeSpace, isPower,
-  isTerritorialKeyForPower, landUnitsIn, ownsKey,
+  isTerritorialKeyForPower, landUnitsIn, ownsKey, unitsIn,
 } from "../engine/rules";
 import {
   diplomacyPlacementProblem,
@@ -27,6 +27,7 @@ import {
   type RemoveMarkerProblem,
 } from "../engine/foreignAffairs";
 import {gwActionAllowance, type GwActionAllowance} from "../engine/gwImpulse";
+import {planNavalTransport} from "../engine/navalMovement";
 import {reserveRemaining} from "../engine/economy";
 import {
   buildableMinorAllies,
@@ -46,7 +47,7 @@ import {polishReserveDeployer} from "../engine/poland";
 import {legalUnitTargets} from "./legalTargets";
 import {landBattleBlocker, sameSpaceBattle, type LandBattleBlocker} from "./landBattleStatus";
 import {navalBattleBlocker, type NavalBattleBlocker} from "./navalBattleStatus";
-import {gwImpulseReasonText, unitIsCommanded} from "./boardHelpers";
+import {gwImpulseReasonText, transportReasonText, unitIsCommanded} from "./boardHelpers";
 import type {RecruitDecision} from "../engine/characteristics";
 
 export type ActionId =
@@ -958,7 +959,11 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       run: () => doAction(() => moves.refitNavalUnit(selected.id)),
     });
   }
-  if (viewer === "UK" && me.rapidDeployment && !me.rapidDeployment.spent && selectedIsOther === false
+  const rapidGrant = me.rapidDeployment;
+  const rapidGrantActive = rapidGrant != null && !rapidGrant.spent
+    && ((phase === "wartime" && rapidGrant.scope === "limited")
+      || (phase === "gwManeuver" && rapidGrant.scope === "gw"));
+  if (viewer === "UK" && rapidGrantActive && selectedIsOther === false
     && selected !== undefined && selected.owner === "UK" && selected.naval && selected.space !== space
     && (phase === "wartime" || gw)) {
     rows.push({
@@ -967,6 +972,24 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       enabled: true,
       run: () => doAction(() => moves.rapidDeploy([selected.id], space)),
     });
+  }
+  if (viewer === "UK" && rapidGrantActive && selectedIsOther === false
+    && selected !== undefined && selected.owner === "UK" && !selected.naval
+    && selected.space !== undefined && selected.space !== null && selected.space !== space
+    && (phase === "wartime" || gw)) {
+    const fleet = unitsIn(G, selected.space).filter((unit) => unit.owner === "UK" && unit.naval);
+    if (fleet.length > 0) {
+      const plan = planNavalTransport(G, "UK", selected, fleet, space);
+      push({
+        id: "rapidDeploy", group: "move", cost: 0,
+        label: bi(locale, "Rapid Deployment (free transport)", "快速部署（免费海运）"),
+        enabled: plan.ok,
+        reason: plan.ok
+          ? undefined
+          : transportReasonText(locale, plan.reason === "ok" ? undefined : plan.reason),
+        run: () => doAction(() => moves.rapidDeploy(fleet.map((unit) => unit.id), space, selected.id)),
+      });
+    }
   }
   if (phase === "wartime" && me.reserves.length > 0) {
     push({

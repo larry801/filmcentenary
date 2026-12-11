@@ -194,6 +194,27 @@ describe("land units and the printed port restriction", () => {
     expect(G.units[army.id].space).toBe("london");
   });
 
+  test("a 12.3 transport carries one army to a friendly port for free", () => {
+    const G = fresh();
+    warOnUk(G);
+    G.spaces.brittany.control = "UK";
+    G.spaces.brittany.occupiedBy = null;
+    const army = ukArmy(G);
+    const squadron = londonSquadron(G);
+    G.phase = "wartime";
+    G.activePower = "UK";
+    G.cpRemaining = 0;
+    G.pending = null;
+
+    expect(rapidDeploy(G, makeCtx([], seat("UK")), [squadron.id], "brittany", army.id)).toBeUndefined();
+
+    expect(G.units[army.id].space).toBe("brittany");
+    expect(G.units[squadron.id].space).toBe("brittany");
+    expect(G.cpRemaining).toBe(0);
+    expect(G.powers.UK.rapidDeployment).toMatchObject({scope: "limited", spent: true});
+    expect(G.log.some((entry) => entry.key === "rapidDeployment" && entry.args?.land === army.id)).toBe(true);
+  });
+
   test("a naval stack of the UK moves together for free", () => {
     const G = fresh();
     warOnUk(G);
