@@ -287,7 +287,7 @@ that open on demand (see [`MINIMAL_UI.md`](MINIMAL_UI.md) §5):
 | [ orders / hand drawer ]                                     |
 | [ 348 px, left edge    ]   map (full width underneath)       |
 | [ only while open      ]                                     |
-| [ floating bar: seat · CP · Orders · Hand, bottom-left ]     |
+| [ floating bar: seat · Orders · Hand, bottom-left, vertical ]|
 +--------------------------------------------------------------+
 ```
 

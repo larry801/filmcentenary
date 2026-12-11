@@ -117,10 +117,13 @@ describe("full-screen map: the body class carries the mode", () => {
       .toContainEqual({property: "grid-template-areas", value: '"map"'});
   });
 
-  test("the floating bar sits over the map's bottom-left, under the drawers", () => {
+  test("the floating bar is a vertical column over the map's bottom-left, under the drawers", () => {
     const hud = ruleFor(shell, ".ie-map-hud");
     expect(hud).toContainEqual({property: "position", value: "absolute"});
     expect(hud).toContainEqual({property: "left", value: "8px"});
+    // Stacked like the map's own controls, not a horizontal bar.
+    expect(hud).toContainEqual({property: "flex-direction", value: "column"});
+    expect(hud).toContainEqual({property: "gap", value: "4px"});
     // One anchor only: a bar with both `left` and `right` would stretch.
     expect(hud.some((entry) => entry.property === "right")).toBe(false);
     // Above the map's own controls (6-9), below the Orders drawer (30).
@@ -141,15 +144,16 @@ describe("full-screen map: the body class carries the mode", () => {
     });
   });
 
-  test("the map's legend reserves the bar's width", () => {
+  test("the map's legend reserves the vertical column's width", () => {
     // The bar and the legend share the map's bottom edge; without the inset the
-    // bar covers the legend's ⓘ button (the click test caught it).
+    // bar covers the legend's ⓘ button (the click test caught it). The column
+    // is only as wide as its widest chip in either mode (the exit is a symbol),
+    // so one inset serves both.
     const normal = ruleFor(map, '.ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend');
-    expect(normal).toContainEqual({property: "padding-left", value: "320px"});
-    // Full screen adds the exit button, so the mode reserves more.
-    const mode = ruleFor(map,
-      'body.ie-map-fullscreen .ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend');
-    expect(mode).toContainEqual({property: "padding-left", value: "460px"});
+    expect(normal).toContainEqual({property: "padding-left", value: "140px"});
+    expect(rules(map).filter((entry) =>
+      entry.selector.includes("body.ie-map-fullscreen") &&
+      entry.selector.includes(".ie-map-legend"))).toEqual([]);
   });
 });
 
@@ -199,7 +203,7 @@ describe("full-screen map: the phone", () => {
     const padded = rules(phone).filter((entry) =>
       entry.selector.includes("data-hud") && entry.selector.includes(".ie-map-legend"));
     expect(padded).toHaveLength(1);
-    expect(padded[0].declarations).toContainEqual({property: "padding-left", value: "220px"});
+    expect(padded[0].declarations).toContainEqual({property: "padding-left", value: "140px"});
   });
 
   test("the menu is a sheet under the framing bar", () => {

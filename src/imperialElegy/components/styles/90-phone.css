@@ -45,11 +45,11 @@
   .ie-map-legend::-webkit-scrollbar { display: none; }
   .ie-map-legend > span { white-space: nowrap; }
   /* Full screen is the only place the bar shows on a phone, and there it is the
-     seat, the CP and the icon-only exit: reserve that much of the scroll row so
-     the ⓘ button still starts in view. */
+     seat over the icon-only exit: reserve that much of the scroll row so the ⓘ
+     button still starts in view. */
   .ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend,
   body.ie-map-fullscreen .ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend {
-    padding-left: 220px;
+    padding-left: 140px;
   }
   .ie-tray-head { flex-basis: 48px; }
   /* The hand is a vertical list at every width now, so a phone gets slightly
@@ -684,10 +684,7 @@
     left: 6px;
     bottom: 8px;
     z-index: 8;
-    gap: 4px;
-    padding: 3px 4px;
   }
-  .ie-map-hud-exit-label { display: none; }
 }
 
 /* Full screen is the one mode where the viewport height is the board's, so the

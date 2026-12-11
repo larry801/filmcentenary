@@ -290,7 +290,9 @@ test.describe("the map's framing menu", () => {
         await expect(page.getByTestId("ie-track-strip")).toBeHidden();
         await expect(page.locator(".ie-map-footer")).toBeHidden();
         await expect(page.getByTestId("ie-map-hud")).toBeVisible();
-        await expect(page.getByTestId("ie-map-hud-cp")).toBeVisible();
+        await expect(page.getByTestId("ie-map-hud-seat")).toBeVisible();
+        // The bar is controls only: CP would be a second readout in the mode.
+        await expect(page.getByTestId("ie-map-hud-cp")).toHaveCount(0);
 
         const board = await page.locator(".ie-board").boundingBox();
         const viewport = page.viewportSize()!;
@@ -404,6 +406,10 @@ test.describe("the map's framing menu", () => {
         // The status row's text toggles are gone; the bar owns both routes.
         await expect(page.getByTestId("ie-panel-toggle")).toHaveCount(0);
         await expect(page.getByTestId("ie-hand-toggle")).toHaveCount(0);
+        // It is a column, not a row: the seat sits above the controls.
+        const seatBox = (await page.getByTestId("ie-map-hud-seat").boundingBox())!;
+        const ordersButton = (await page.getByTestId("ie-map-hud-orders").boundingBox())!;
+        expect(ordersButton.y).toBeGreaterThanOrEqual(seatBox.y + seatBox.height - 1);
 
         // Orders: flush left, and the space card steps aside on the left.
         await page.getByTestId("ie-map-hud-orders").click();

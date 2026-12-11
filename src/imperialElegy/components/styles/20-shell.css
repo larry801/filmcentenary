@@ -61,9 +61,11 @@ body.ie-map-fullscreen .ie-private-info { display: none; }
 
 body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 
-/* The floating bar: seat, CP, Orders and Hand (plus the exit in full screen).
-   It sits in the map stage's bottom-left, above the map's zoom stack (6) and
-   the framing bar (6), below the Orders drawer (30) and the reference drawer
+/* The floating bar: a vertical column like the map's own zoom stack, carrying
+   the seat, Orders and Hand (plus the exit in full screen).  Each item is an
+   individual panel chip, so no second container floats over the map.  It sits
+   in the map stage's bottom-left, above the map's zoom stack (6) and the
+   framing bar (6), below the Orders drawer (30) and the reference drawer
    (1300). */
 .ie-map-hud {
   position: absolute;
@@ -71,16 +73,14 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   bottom: 8px;
   z-index: 12;
   display: flex;
-  align-items: center;
-  gap: var(--ie-space-2);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: max-content;
   max-width: calc(100% - 16px);
-  padding: 4px 6px;
-  border: 1px solid var(--ie-rule-strong);
-  border-radius: var(--ie-radius-md);
-  background: var(--ie-panel);
   color: var(--ie-on-dark);
-  box-shadow: var(--ie-shadow-2);
   font-size: var(--ie-font-xs);
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 /* An open left drawer would cover the bar, so it slides clear of the drawer and
@@ -93,22 +93,43 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   }
 }
 
-.ie-map-hud-seat { font-weight: 600; white-space: nowrap; }
-
-.ie-map-hud-cp {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  padding: 1px 7px;
-  border: 1px solid var(--ie-brass);
+/* The seat is a caption, but on the same panel chip as the controls: over the
+   map's paper its light type would otherwise be unreadable. */
+.ie-map-hud-seat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--ie-rule-strong);
   border-radius: var(--ie-radius-sm);
-  background: var(--ie-panel-3);
+  background: var(--ie-panel);
+  font-weight: 600;
   white-space: nowrap;
 }
 
-.ie-map-hud-cp b { color: var(--ie-brass-soft); font-variant-numeric: tabular-nums; }
+/* The buttons take the map-control stack's shape: panel fill, hairline, one
+   square-ish size; a text label may make one wider, never taller. */
+.ie-map-hud .ie-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel);
+  color: var(--ie-on-dark);
+  font-weight: 600;
+  white-space: nowrap;
+}
 
-.ie-map-hud .ie-btn { display: inline-flex; align-items: center; gap: 4px; }
+.ie-map-hud .ie-btn:hover:not(:disabled) {
+  background: var(--ie-panel-3);
+  border-color: var(--ie-brass-deep);
+}
 
 /* The Hand button's count reads like the tray's own badge, not a second title. */
 .ie-map-hud-hand-count {

@@ -96,7 +96,7 @@ Layout at 1440×900:
 │ │ left edge, only while open  │  map (full width underneath)  │
 │ │ (the two are exclusive)     │                              │
 │ └─────────────────────────────┘                              │
-│ [ floating bar: seat · CP · 指令 · 手牌 ]  (map's bottom-left) │
+│ [ floating bar: seat · 指令 · 手牌 ]  (bottom-left, vertical) │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -107,10 +107,12 @@ Layout at 1440×900:
   and grouped 卡面 / 确认 / 指令面板 / 参考 / 本局. On a phone it is a full-width sheet with 44 px rows and nothing inside it is hidden.
 - **Figures** — VP, stability, manpower and industry, from `core.me`. The printed display (all tracks and boxes) is the reference drawer's first section
   (`ie-ref-mat`), rendered from the same `PlayerMat` the phone's dock tab shows.
-- **Floating bar** — `components/MapHud.tsx` (`ie-map-hud`), absolute in the map stage's bottom-left: the seat, the CP left, `指令 / Orders` (with the
-  `决策 / Decision` reading and pip while one is owed) and `手牌 / Hand` with the card count. On desktop it is the only permanent route to the two left
-  drawers now that the status row carries no Orders/Hand buttons; in full screen it adds `退出全屏 / Exit full screen`. While a left drawer is open the bar
-  slides right of it, and the map's own bottom legend insets its content past the bar, so the legend's ⓘ button and help text stay clear.
+- **Floating bar** — `components/MapHud.tsx` (`ie-map-hud`), a vertical column at the map stage's bottom-left, shaped like the map's own zoom stack:
+  the seat, `指令 / Orders` (with the `决策 / Decision` reading and pip while one is owed) and `手牌 / Hand` with the card count. It reads no figures of
+  its own — CP stays in the status row and the turn panel. On desktop it is the only permanent route to the two left drawers now that the status row
+  carries no Orders/Hand buttons; in full screen it adds `退出全屏 / Exit full screen` as an icon (the word lives in its title and accessible name).
+  While a left drawer is open the bar slides right of it, and the map's own bottom legend insets its content past the column, so the legend's ⓘ button
+  and help text stay clear.
 - **Orders drawer** — `TurnPanel` inside `.ie-turn-slot`. A **left** full-height drawer, closed by default, opened by the floating bar's `指令 / Orders`
   button, by a pending decision or a battle, and closed by `Esc` or its ×. It is `inert` while closed. Opening the hand closes it (the two share the edge).
   The War and Log tabs stay inside it.
@@ -122,7 +124,7 @@ Layout at 1440×900:
   sheets, the framing chips (whole map, capital, theatre) and the printed-board link; a choice, a map press or `Esc` closes it. On a phone it opens as a
   full-width sheet under the bar.
 - **Full-screen map** — `ie-map-fullscreen` on `document.body` hides the site app bar, the track strip and the space-card footer, gives the board the
-  whole viewport (`100dvh`) and keeps the floating bar `ie-map-hud` (seat, CP, Orders, Hand, exit) at the map's bottom-left. The table collapses to its
+  whole viewport (`100dvh`) and keeps the floating bar `ie-map-hud` (seat, Orders, Hand, icon-only exit) at the map's bottom-left. The table collapses to its
   one `map` row; Orders and Hand remain the same two left drawers, so the mode has no geometry of its own for them. Entered from either `⛶` or `f`, left by
   the bar's exit, either `⛶`, `f` or `Esc` (when no drawer, targeting mode or modal owns the key). On a phone the bottom dock stays (its Hand tab is the
   hand's route there) and the bar sits just above its peek. The mode is the full viewport at **every** size: the short-desktop (`max-height: 699px`) scrolling board and the phone's
