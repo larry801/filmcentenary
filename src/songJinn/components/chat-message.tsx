@@ -8,11 +8,10 @@ interface IChatMessageProps {
     sendChatMessage: (c: string) => void;
     chatMessages: Msg[];
     getPlayerName: (p: PlayerID) => string;
-    moves: Record<string, (...args: any[]) => void>;
 }
 
 
-export const ChatMessage = ({sendChatMessage, chatMessages, getPlayerName, moves}: IChatMessageProps) => {
+export const ChatMessage = ({sendChatMessage, chatMessages, getPlayerName}: IChatMessageProps) => {
     const [message, setMessage] = useState('');
 
     const messages = chatMessages.map((m) => `${getPlayerName(m.sender)}:${JSON.stringify(m.payload)}`)
@@ -53,16 +52,6 @@ export const ChatMessage = ({sendChatMessage, chatMessages, getPlayerName, moves
                     setMessage('');
                 }}
             >发送</Button>
-        </Grid>
-
-        <Grid size={2}>
-            <Button
-                variant={"contained"}
-                onClick={() => {
-                    moves.modifyGameState(JSON.parse(message));
-                    setMessage('');
-                }}
-            >debug</Button>
         </Grid>
     </Grid>
 }

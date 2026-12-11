@@ -82,7 +82,8 @@
 
 - 规则书 8.4.3/8.4.5 要求「受创结算完毕后立刻结算**岳飞、战斗牌【劝降】和【岳家军】的征募效果**」，
   代码里 `SongBaseCardID.S36`（岳家军）的 `pre` 恒为 false、`event` 是空实现，这条还没做。
-- `constant/{setup,combat,plan}.ts`、`components/opponent-troop.tsx` 是空文件（无引用），可删可留。
+- `constant/{setup,combat,plan}.ts` 仍是空文件（无引用），可删可留。
+- 已删除未引用的 `components/combat-info.tsx`、`march.tsx`、`transfer.tsx`、`opponent-troop.tsx`，并移除聊天框里的 `modifyGameState` 调试按钮。
 - `util.ts` 里其余 TODO：`getSupplyAdj` 的递归补给检查、`getMarchDst` 的周行特例、
   `getTerrainTypeByPlace` 对外国地形的耐久（140 行）。
 

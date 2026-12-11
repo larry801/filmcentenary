@@ -141,7 +141,6 @@ export const SongJinnBoard = ({
 
                 <Grid size={{xs: 12, sm: 6}}>
                     <ChatMessage
-                        moves={moves}
                         sendChatMessage={sendChatMessage}
                         chatMessages={chatMessages}
                         getPlayerName={sjPlayerName}/>
