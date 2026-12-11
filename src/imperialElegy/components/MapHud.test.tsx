@@ -31,9 +31,6 @@ const render = (props: Partial<React.ComponentProps<typeof MapHud>> = {}): strin
   renderToStaticMarkup(<MapHud
     locale="zh_CN"
     seat="德国"
-    cpLabel="剩余"
-    cpTitle="本行动轮剩余 CP"
-    cp={3}
     orders={orders()}
     hand={hand()}
     onExit={() => undefined}
@@ -44,10 +41,12 @@ const button = (html: string, testId: string): string =>
   html.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>[\\s\\S]*?</button>`))?.[0] ?? "";
 
 describe("the HUD's controls", () => {
-  test("the desktop bar carries seat, CP, Orders, Hand and exit", () => {
+  test("the desktop bar carries seat, Orders, Hand and exit, with no CP readout", () => {
     const html = render();
     expect(html).toContain('data-testid="ie-map-hud-seat"');
-    expect(html).toContain('data-testid="ie-map-hud-cp"');
+    // CP is printed once, in the status row / turn panel; the bar is controls.
+    expect(html).not.toContain('data-testid="ie-map-hud-cp"');
+    expect(html).toContain('aria-orientation="vertical"');
     expect(button(html, "ie-map-hud-orders")).not.toBe("");
     expect(button(html, "ie-map-hud-hand")).not.toBe("");
     expect(button(html, "ie-map-fullscreen-exit")).not.toBe("");
@@ -98,7 +97,7 @@ describe("the HUD's controls", () => {
     const html = render({orders: undefined, hand: undefined});
     expect(button(html, "ie-map-hud-orders")).toBe("");
     expect(button(html, "ie-map-hud-hand")).toBe("");
-    // The two readouts and the way out stay.
+    // The seat and the way out stay.
     expect(html).toContain('data-testid="ie-map-hud-seat"');
     expect(button(html, "ie-map-fullscreen-exit")).not.toBe("");
   });
@@ -114,13 +113,15 @@ describe("the HUD's controls", () => {
 
   test("English is the other half of every label", () => {
     const html = render({
-      locale: "en", seat: "Germany", cpLabel: "CP left", cpTitle: "CP left this impulse",
+      locale: "en", seat: "Germany",
       hand: hand({label: "Hand"}),
     });
     const handButton = button(html, "ie-map-hud-hand");
     expect(handButton).toContain("Hand");
     expect(handButton).toContain("Open the hand");
     expect(button(html, "ie-map-hud-orders")).toContain("Orders");
-    expect(button(html, "ie-map-fullscreen-exit")).toContain("Exit full screen");
+    // The exit is icon-only in the vertical bar, so the accessible name must be
+    // on the button itself.
+    expect(button(html, "ie-map-fullscreen-exit")).toContain('aria-label="Exit full screen"');
   });
 });

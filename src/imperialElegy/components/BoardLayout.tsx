@@ -960,8 +960,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   );
 
   // The floating bar replaces the status row's two drawer buttons, so it is
-  // always on a desktop; in full screen it also carries the seat, the CP and
-  // the way out. A phone keeps its dock outside the mode, where the bar would
+  // always on a desktop; in full screen it also carries the seat and the way
+  // out. It reads no figures of its own — CP stays in the status row and the
+  // turn panel. A phone keeps its dock outside the mode, where the bar would
   // only repeat it.
   const hud = (!isPhone || mapFullscreen) ? (
     <MapHud
@@ -972,9 +973,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       seat={viewer !== null
         ? seatPowerName(t, viewer, locale, auFormedForState(G))
         : t.spectators}
-      cpLabel={t.cp.replace(/\s*CP\s*$/, "")}
-      cpTitle={bi(locale, "CP left this impulse", "本行动轮剩余 CP")}
-      cp={viewer ? cpBudget() : G.cpRemaining}
       orders={!isPhone ? {
         open: panelOpen,
         decision: decisionOwed,
