@@ -6,11 +6,10 @@
     "isolatedModules": false,
     "target": "es6",
     "rootDir": ".",
-    // tsconfig.json 用 bundler 解析；tsc-bundle 打包时强制 module=amd + outFile，
-    // 与 bundler 不兼容（TS5095），amd 与 outFile 在 TS6 也需显式忽略弃用告警。
-    "module": "amd",
-    "moduleResolution": "node10",
-    "ignoreDeprecations": "6.0"
+    // tsconfig.json 用 bundler 解析；服务端输出给 Node 直接运行，所以用 Node 的
+    // CommonJS 解析（模块循环按 CommonJS 的活导出对象语义工作）。
+    "module": "node16",
+    "moduleResolution": "node16"
   },
   "include": [
     "server.ts"

@@ -101,18 +101,44 @@ jobs:
         run: |
           docker run -d --name smoke -p 3000:3000 \
             -e PORT=3000 -e DB_DIR=/data "${{ env.IMAGE_NAMESPACE }}/film-centenary:latest"
+          ready=""
           for i in $(seq 1 60); do
             if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ || true)" = "200" ]; then
-              echo "server responded with 200"
-              docker rm -f smoke
-              exit 0
+              ready=1
+              break
             fi
             sleep 1
           done
-          echo "::error::app image did not answer on :3000"
-          docker logs smoke
+          if [ -z "$ready" ]; then
+            echo "::error::app image did not answer on :3000"
+            docker logs smoke
+            docker rm -f smoke
+            exit 1
+          fi
+          echo "server responded with 200"
+          # A booting image still fails in production when a game's `setup`
+          # throws, and the mocked lobby tests never reach the real server.
+          # Create one room per game before this image is published: Imperial
+          # Elegy used to 500 here while the other games created fine.
+          failed=""
+          create() {
+            code=$(curl -s -o /tmp/create.json -w '%{http_code}' -X POST "http://127.0.0.1:3000/games/$1/create" \
+              -H 'Content-Type: application/json' -d "$2" || true)
+            echo "POST /games/$1/create -> $code $(cat /tmp/create.json)"
+            if [ "$code" != "200" ]; then failed="$1"; fi
+          }
+          create film '{"numPlayers":2,"unlisted":false}'
+          create songJinn '{"numPlayers":2,"unlisted":false}'
+          create virginQueen '{"numPlayers":6,"unlisted":false,"setupData":{"scenario":"campaign"}}'
+          create imperialElegy '{"numPlayers":6,"unlisted":false,"setupData":{"bots":[],"scenario":"campaign"}}'
+          create imperialElegy '{"numPlayers":6,"unlisted":false,"setupData":{"bots":["RU","OT","AU","FR"],"scenario":"campaign"}}'
+          if [ -n "$failed" ]; then
+            echo "::error::app image could not create a $failed match"
+            docker logs smoke
+            docker rm -f smoke
+            exit 1
+          fi
           docker rm -f smoke
-          exit 1
       - name: Push app image
         run: |
           docker push "${{ env.IMAGE_NAMESPACE }}/film-centenary:latest"

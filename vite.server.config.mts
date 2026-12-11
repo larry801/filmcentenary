@@ -1,11 +1,13 @@
 /**
- * Builds the dependency-free single-file server the Nodaroo deployment uploads.
+ * Builds the dependency-free single-file server both deployments run: the
+ * Nodaroo panel uploads it, and the Docker images copy it to `/app/build` and
+ * start it with plain `node`.
  *
- * `tsc-bundle` (used by the Docker images) inlines only the repository's own
- * modules and leaves every npm package as a runtime `require`, so that artifact
- * needs `node_modules` next to it. This config bundles the packages in as well,
- * which is what "no dependencies" means here: the output is one file that runs
- * under plain `node` in an empty directory.
+ * Bundling the packages in is what "no dependencies" means here: the output is
+ * one file that runs under plain `node` in an empty directory.  Rollup's CommonJS
+ * output also keeps circular imports working through live exports, which the
+ * old `tsc-bundle` AMD loader did not — Imperial Elegy's engine imports form
+ * cycles, and its match creation 500'd only in the Docker image.
  *
  * `pg-native` stays external because `pg` loads it optionally and it is a native
  * binding that cannot be bundled; the FlatFile store the panel uses never
