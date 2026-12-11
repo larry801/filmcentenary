@@ -148,7 +148,7 @@
   .ie-track-stats { display: none; }
   /* The phone's orders live in the bottom dock, not in a drawer. */
   .ie-turn-slot { display: contents; }
-  .ie-panel-close, .ie-panel-toggle { display: none; }
+  .ie-panel-close { display: none; }
   .ie-track-cp {
     display: inline-flex;
     align-items: baseline;
@@ -669,13 +669,13 @@
   .ie-map-menu-row > .ie-view-board { min-height: 40px; }
   .ie-map-menu .ie-view-chip { position: relative; }
   .ie-map-menu .ie-view-chip::before { content: ""; position: absolute; inset: -2px; }
-  /* The bottom dock is the phone's Orders route, so the HUD sits just above
-     its peek bar — 56 px when a decision is owed, 44 px otherwise; 60 clears
-     both — and never covers a tab.  Its stacking stays under the dock (9), so
-     an open sheet covers the HUD instead of the HUD floating over the sheet. */
+  /* The bar sits in the map stage, which already ends above the phone's bottom
+     dock, so its bottom edge needs no dock-height offset.  Its stacking stays
+     under the dock (9), so an open sheet covers the bar instead of the bar
+     floating over the sheet. */
   .ie-map-hud {
-    right: 6px;
-    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+    left: 6px;
+    bottom: 8px;
     z-index: 8;
     gap: 4px;
     padding: 3px 4px;

@@ -644,8 +644,8 @@ img.ie-card-face { background: var(--ie-paper-2); }
    two rows stay in the grid (`"map" "hand"`): the drawer is absolute, so the
    hand row collapses to the table's 4 px row gap for a seated viewer, while a
    spectator's `.ie-private-info` still lands in it.  Closed it is off-canvas and
-   hidden (and `inert`, set by `BoardLayout`); the status row's Hand button — or
-   the full-screen HUD — opens it.  It shares the Orders drawer's edge and width,
+   hidden (and `inert`, set by `BoardLayout`); the floating bar's Hand button
+   opens it.  It shares the Orders drawer's edge and width,
    so the two are mutually exclusive at the interaction layer. */
 @media (min-width: 768px) {
   .ie-table .ie-hand-tray {

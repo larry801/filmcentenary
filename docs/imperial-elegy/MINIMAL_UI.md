@@ -90,12 +90,13 @@ Layout at 1440×900:
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ 44 px  status row: turn · step · seats · VP/stab/MP/ind · WTT │
-│        alliance pips · CP · Orders · Hand · ? · ⛶ · menu      │
+│        alliance pips · CP · ? · ⛶ · menu                      │
 ├──────────────────────────────────────────────────────────────┤
 │ ┌ orders / hand drawer 348 px ┐                              │
 │ │ left edge, only while open  │  map (full width underneath)  │
 │ │ (the two are exclusive)     │                              │
 │ └─────────────────────────────┘                              │
+│ [ floating bar: seat · CP · 指令 · 手牌 ]  (map's bottom-left) │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -106,21 +107,25 @@ Layout at 1440×900:
   and grouped 卡面 / 确认 / 指令面板 / 参考 / 本局. On a phone it is a full-width sheet with 44 px rows and nothing inside it is hidden.
 - **Figures** — VP, stability, manpower and industry, from `core.me`. The printed display (all tracks and boxes) is the reference drawer's first section
   (`ie-ref-mat`), rendered from the same `PlayerMat` the phone's dock tab shows.
-- **Orders drawer** — `TurnPanel` inside `.ie-turn-slot`. A **left** full-height drawer, closed by default, opened by the status row's `指令 / Orders` button,
-  by a pending decision or a battle, and closed by `Esc` or its ×. It is `inert` while closed. Opening the hand closes it (the two share the edge).
+- **Floating bar** — `components/MapHud.tsx` (`ie-map-hud`), absolute in the map stage's bottom-left: the seat, the CP left, `指令 / Orders` (with the
+  `决策 / Decision` reading and pip while one is owed) and `手牌 / Hand` with the card count. On desktop it is the only permanent route to the two left
+  drawers now that the status row carries no Orders/Hand buttons; in full screen it adds `退出全屏 / Exit full screen`. While a left drawer is open the bar
+  slides right of it, so its buttons stay pressable.
+- **Orders drawer** — `TurnPanel` inside `.ie-turn-slot`. A **left** full-height drawer, closed by default, opened by the floating bar's `指令 / Orders`
+  button, by a pending decision or a battle, and closed by `Esc` or its ×. It is `inert` while closed. Opening the hand closes it (the two share the edge).
   The War and Log tabs stay inside it.
-- **Hand drawer** — `HandTray` inside `.ie-table`. A **left** full-height drawer at the same width as Orders, closed by default; its status-row
-  `手牌 / Hand` button (and, in full screen, the HUD's `Hand`) opens it, and its own header folds it again. The card body scrolls inside it. A card row is
+- **Hand drawer** — `HandTray` inside `.ie-table`. A **left** full-height drawer at the same width as Orders, closed by default; the floating bar's
+  `手牌 / Hand` button opens it, and its own header folds it again. The card body scrolls inside it. A card row is
   CP · name · its two printed plays (CP and event); industrialise, show, the CP chain and Save live in the card inspector the name opens.
 - **Map framing bar** — one 44 px row over the map's top-left, three controls: the `视图 / View` menu (`ie-map-menu`), the find control (`ie-map-find`)
   and the full-screen chip (`ie-map-fullscreen`). The menu is the one home for the map's presentation (sheet / 3D, felt / paper), the three atlas
   sheets, the framing chips (whole map, capital, theatre) and the printed-board link; a choice, a map press or `Esc` closes it. On a phone it opens as a
   full-width sheet under the bar.
 - **Full-screen map** — `ie-map-fullscreen` on `document.body` hides the site app bar, the track strip and the space-card footer, gives the board the
-  whole viewport (`100dvh`) and floats the HUD `ie-map-hud` (seat, CP, Orders, Hand, exit) bottom-right. The table collapses to its one `map` row; Orders
-  and Hand remain the same two left drawers, so the mode has no geometry of its own for them. Entered from either `⛶` or `f`, left by the HUD, either
-  `⛶`, `f` or `Esc` (when no drawer, targeting mode or modal owns the key). On a phone the bottom dock stays (its Hand tab is the hand's route there) and
-  the HUD sits above its peek. The mode is the full viewport at **every** size: the short-desktop (`max-height: 699px`) scrolling board and the phone's
+  whole viewport (`100dvh`) and keeps the floating bar `ie-map-hud` (seat, CP, Orders, Hand, exit) at the map's bottom-left. The table collapses to its
+  one `map` row; Orders and Hand remain the same two left drawers, so the mode has no geometry of its own for them. Entered from either `⛶` or `f`, left by
+  the bar's exit, either `⛶`, `f` or `Esc` (when no drawer, targeting mode or modal owns the key). On a phone the bottom dock stays (its Hand tab is the
+  hand's route there) and the bar sits just above its peek. The mode is the full viewport at **every** size: the short-desktop (`max-height: 699px`) scrolling board and the phone's
   column-flex table are both replaced by the one-row grid, so the map (and, on a phone, the dock) reach the bottom edge instead of leaving the lower half
   of the window empty. Session-only: no stored preference.
 - **Space card** — `components/MapPanel.tsx`, `.ie-space-card` under the map: a printed slip naming the selected (or keyboard-focused) space, its units,
@@ -128,7 +133,7 @@ Layout at 1440×900:
   the first time a space is selected on desktop, so the first click leads somewhere; after that the card's button is the entry (the phone's bottom dock
   owns it there and the card drops the button). While either left drawer is open the card keeps a left inset of the drawer's width.
 - **Phone** — unchanged in shape: one bottom dock whose tabs are Orders, Hand, Mat, Log and War. `.ie-turn-slot` is `display: contents` there, so the
-  dock still owns the height; neither left drawer nor its status-row toggle is visible.
+  dock still owns the height; neither left drawer nor the floating bar is visible outside full screen.
 - **Reference drawer** — right-hand drawer (`60-overlays.css`), opened by `?` (the key itself, not only the strip button) or a rule link; it now also
   carries the player's own display.
 

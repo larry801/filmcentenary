@@ -639,7 +639,7 @@ describe("Imperial Elegy board controls", () => {
     expect(spectator).not.toContain("data-testid=\"ie-mpit-controls\"");
   });
 
-  test("the status row carries the hand drawer's toggle, and the drawer starts inert", () => {
+  test("the floating bar carries the hand drawer's toggle, and the drawer starts inert", () => {
     // The suite's `html` opens the hand for the tray's content; the board's own
     // default (no `handOpen` prop) is the folded, inert drawer.
     const markup = renderToStaticMarkup(React.createElement(Board, {
@@ -648,8 +648,11 @@ describe("Imperial Elegy board controls", () => {
       moves: {},
       playerID: "0",
     }));
-    const toggle = buttonTag(markup, "ie-hand-toggle");
-    expect(toggle).toContain('data-open="false"');
+    // The status row's two text toggles are gone; the map's floating bar owns
+    // both drawers now.
+    expect(markup).not.toContain('data-testid="ie-hand-toggle"');
+    expect(markup).not.toContain('data-testid="ie-panel-toggle"');
+    const toggle = buttonTag(markup, "ie-map-hud-hand");
     expect(toggle).toContain('aria-expanded="false"');
     expect(toggle).toContain('aria-controls="ie-hand-tray"');
     expect(toggle).toContain("手牌");
@@ -666,7 +669,9 @@ describe("Imperial Elegy board controls", () => {
 
   test("a spectator gets no hand drawer toggle", () => {
     const spectator = html(freshGame(), null);
-    expect(spectator).not.toContain('data-testid="ie-hand-toggle"');
+    expect(spectator).not.toContain('data-testid="ie-map-hud-hand"');
+    // Orders still explains the board to a spectator.
+    expect(spectator).toContain('data-testid="ie-map-hud-orders"');
     expect(spectator).toContain('data-testid="ie-private-info"');
   });
 

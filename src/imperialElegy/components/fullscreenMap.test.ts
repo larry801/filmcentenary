@@ -117,13 +117,28 @@ describe("full-screen map: the body class carries the mode", () => {
       .toContainEqual({property: "grid-template-areas", value: '"map"'});
   });
 
-  test("the HUD floats over the map, under the drawers", () => {
+  test("the floating bar sits over the map's bottom-left, under the drawers", () => {
     const hud = ruleFor(shell, ".ie-map-hud");
     expect(hud).toContainEqual({property: "position", value: "absolute"});
+    expect(hud).toContainEqual({property: "left", value: "8px"});
+    // One anchor only: a bar with both `left` and `right` would stretch.
+    expect(hud.some((entry) => entry.property === "right")).toBe(false);
     // Above the map's own controls (6-9), below the Orders drawer (30).
     const zIndex = Number.parseInt(hud.find((entry) => entry.property === "z-index")?.value ?? "", 10);
     expect(zIndex).toBeGreaterThan(9);
     expect(zIndex).toBeLessThan(30);
+  });
+
+  test("an open left drawer slides the bar clear of it", () => {
+    const shifted = rules(shell).filter((entry) =>
+      entry.selector.includes(".ie-map-hud") &&
+      (entry.selector.includes("data-orders-open") || entry.selector.includes("data-hand-open")));
+    expect(shifted).toHaveLength(1);
+    // Desktop only: the drawer and the gutter are a >=768 px geometry.
+    expect(shifted[0].ancestors.join(" ")).toContain("min-width: 768px");
+    expect(shifted[0].declarations).toContainEqual({
+      property: "left", value: "calc(var(--ie-orders-drawer) + 8px)",
+    });
   });
 });
 
@@ -160,10 +175,12 @@ describe("full-screen map: the table always fills the viewport", () => {
 });
 
 describe("full-screen map: the phone", () => {
-  test("the HUD clears the dock's peek bar and stays under the dock", () => {
+  test("the bar sits at the map's bottom-left, under the dock's stacking", () => {
     const hud = ruleFor(phone, ".ie-map-hud");
-    // 60 px = the dock's tallest closed bar (56 px with a decision owed) + 4.
-    expect(hud.find((entry) => entry.property === "bottom")?.value).toContain("60px");
+    // The bar is inside the stage, which already ends above the dock, so it
+    // needs no dock-height offset.
+    expect(hud.find((entry) => entry.property === "bottom")?.value).toBe("8px");
+    expect(hud.find((entry) => entry.property === "left")?.value).toBe("6px");
     expect(Number.parseInt(hud.find((entry) => entry.property === "z-index")?.value ?? "", 10)).toBeLessThan(9);
   });
 
