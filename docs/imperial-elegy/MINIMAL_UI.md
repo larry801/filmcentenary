@@ -145,6 +145,9 @@ Layout at 1440×900:
 ## 6. Interaction
 - A move is one gesture: select the unit or space, click the highlighted target. Irreversible decisions (declare war, play an event, pass) keep the
   arm-then-confirm control, and the Display menu can turn confirmations off.
+- **Direct counters (opt-in).** The map's View menu (`ie-direct-move`) stores `ie_direct_move` and lets a reader click one of their own counters and then
+  a highlighted destination, without the space/unit panel step. Battles are offered as attack rings through the same engine gates and refusal rules.
+  Off by default; the printed sheet and the 3D table both honour it, and a pan that merely passes over a counter never selects it.
 - Every surface shows at most one accent-filled button: the next thing to do. In the Orders panel's available-now strip that is the cheapest legal row
   and no other; refused rows are always outlined. A hand card's play is filled only when the rules leave no choice — a mandatory card's event, or the CP
   play of the card an event forces — so an ordinary hand has no fill at all until one card is the only move.

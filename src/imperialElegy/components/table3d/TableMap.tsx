@@ -17,14 +17,14 @@ import type {BoardRect} from "../map-geometry";
 import {LONG_PRESS_MS, THEATRES, theatreById, theatreOf} from "../map-geometry";
 import {StackPopover} from "../StackPopover";
 import {auFormedForState} from "../seatNames";
-import {stackSummary} from "../stackSummary";
+import {stackSummary, unitsOfEntry} from "../stackSummary";
 import {spaceFacts} from "../spaceFacts";
 import {POWER_KEYS, bi} from "../boardHelpers";
 import {Icon} from "../Icon";
 import {useCoarsePointer} from "../useCoarsePointer";
 import {ieT} from "../i18n";
 import type {ImperialElegyState, Power, SpaceId, Unit} from "../../types";
-import type {MapFrameRequest, MapTarget} from "../map";
+import type {DirectMoveControl, MapFrameRequest, MapTarget} from "../map";
 import {
   type BoardBox,
   type TableArt,
@@ -62,6 +62,8 @@ export interface TableMapProps {
   G: ImperialElegyState;
   selected: SpaceId | null;
   onSelect: (id: SpaceId) => void;
+  /** Direct counter picking; null/omitted keeps the counters decorative. */
+  directMove?: DirectMoveControl | null;
   targets: readonly MapTarget[];
   locale: "en" | "zh_CN";
   t: ReturnType<typeof ieT>;
@@ -184,7 +186,7 @@ function statsEqual(a: TableStats, b: TableStats): boolean {
 }
 
 export const TableMap = ({
-  G, selected, onSelect, targets, locale, t, focusedTarget = null, onFocusTarget,
+  G, selected, onSelect, directMove = null, targets, locale, t, focusedTarget = null, onFocusTarget,
   frame = null, focus = null, homeCapital = null, section = null, art, counters = "standee", onUnavailable,
   onContextRequest = undefined, viewer = null, mapHint = null, mpit = null,
 }: TableMapProps) => {
@@ -531,6 +533,19 @@ export const TableMap = ({
     pointedRef.current = null;
     if (press === null || press.id !== event.pointerId || press.dragging) return;
     const local = localPoint(event);
+    // Direct picking: a left click on one of this seat's counters selects that
+    // counter's units, not merely the space under it.  A click on any other
+    // counter falls through to the ordinary space selection.
+    if (press.button === 0 && directMove !== null && directMove.power !== null) {
+      const token = sceneRef.current?.pickToken(local) ?? null;
+      if (token !== null && token.entry.power === directMove.power) {
+        const units = unitsOfEntry(Object.values(G.units ?? {}) as Unit[], token.space, token.entry);
+        if (units.length > 0) {
+          directMove.onPick(token.space, units);
+          return;
+        }
+      }
+    }
     const id = sceneRef.current?.pick(local, coarse) ?? null;
     if (id === null) {
       // Nothing selectable under the pointer: a left click that lands on the

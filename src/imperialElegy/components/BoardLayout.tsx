@@ -537,6 +537,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     otherSeatPending, seatUi, pendingPrompt, pendingKind, responseWindow, cardFaceMode,
     setCardFaceMode, confirmActions, setConfirmActions, mapView, setMapView, tableArt, setTableArt,
     tableCounters, setTableCounters,
+    directMove, setDirectMove, directMoveControl,
     mapFullscreen, setMapFullscreen,
     board, setBoard, choiceKinds, choicesProps, pendingSpaceTargets,
     homeChoice, goalChoice, homeCardDialogOpen, setHomeCardDialogOpen,
@@ -1112,6 +1113,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             onViewChange={setMapView}
             onArtChange={setTableArt}
             onCountersChange={setTableCounters}
+            directMoveEnabled={directMove}
+            onDirectMoveChange={setDirectMove}
+            directMove={directMoveControl}
             onOpenReference={(anchor) => setRefAnchor(anchor)}
             onOpenOrders={isPhone ? undefined : openOrders}
             // The 3D influence chart is a second face of the same 8.0 control as

@@ -13,9 +13,11 @@ import {friendlySpace} from "../engine/rules";
 import {setupImperialElegy} from "../engine/setup";
 import type {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {
+  addCombatTargets,
   destinationIsFriendly,
   intentStyle,
   legalUnitTargets,
+  type DirectIntent,
   type UnitIntent,
 } from "./legalTargets";
 
@@ -98,6 +100,20 @@ describe("legalUnitTargets", () => {
     expect(intentStyle(["gwMarch", "gwRail"])).toBe("choice");
     expect(intentStyle(["gwRail", "gwMarch"])).toBe("choice");
     expect(intentStyle([])).toBe("move");
+    // Direct token clicks add battles to the same ring set.
+    expect(intentStyle(["landBattle"])).toBe("attack");
+    expect(intentStyle(["navalBattle"])).toBe("attack");
+    expect(intentStyle(["redeploy", "landBattle"])).toBe("choice");
+  });
+
+  test("combat targets merge with the move rings without replacing an intent", () => {
+    const moves = new Map<SpaceId, DirectIntent[]>([["saxony", ["redeploy"]]]);
+    const merged = addCombatTargets(moves, "landBattle", ["saxony", "bohemia"]);
+    expect(merged.get("saxony")).toEqual(["redeploy", "landBattle"]);
+    expect(merged.get("bohemia")).toEqual(["landBattle"]);
+    // A repeat cannot duplicate the same intent at one destination.
+    addCombatTargets(merged, "landBattle", ["bohemia"]);
+    expect(merged.get("bohemia")).toEqual(["landBattle"]);
   });
 
   test("destinationIsFriendly is the engine's own friendlySpace for the same inputs", () => {

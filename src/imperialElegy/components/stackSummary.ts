@@ -121,3 +121,23 @@ export const stackSummary = (units: Unit[], space: SpaceId): StackEntry[] => {
     ottomanRank(a.ottoman) - ottomanRank(b.ottoman) ||
     Number(a.reduced) - Number(b.reduced));
 };
+
+/**
+ * The unit ids behind one painted counter group.  The map shows aggregate
+ * counters, but a move takes concrete units, so a direct click on a counter
+ * must recover exactly the units `stackSummary` counted there — same owner,
+ * kind, step, UK/Ottoman family, same space.
+ */
+export const unitsOfEntry = (units: Unit[], space: SpaceId, entry: StackEntry): string[] => {
+  const reducedOf = (unit: Unit): boolean => (isOneStep(unit.kind) ? false : unit.steps <= 1);
+  return units
+    .filter((unit) =>
+      unit.space === space &&
+      unit.owner === entry.power &&
+      unit.kind === entry.kind &&
+      reducedOf(unit) === entry.reduced &&
+      (ukArmyVariantOf(unit) ?? undefined) === entry.variant &&
+      (ottomanArmyVariantOf(unit) ?? undefined) === entry.ottoman)
+    .map((unit) => unit.id)
+    .sort();
+};

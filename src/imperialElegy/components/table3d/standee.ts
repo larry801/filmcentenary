@@ -9,6 +9,7 @@
  * about y with the camera so its printed face reads upright.
  */
 
+import type {SpaceId} from "../../types";
 import type {StackEntry} from "../stackSummary";
 
 /** Which part of a standee a transform is for. */
@@ -24,6 +25,8 @@ export type TableTokenStyle = "standee" | "flat";
 export interface StandeePlacement {
   x: number;
   z: number;
+  /** The space the counter stands in; direct picking maps a hit back to it. */
+  space?: SpaceId;
   /** The printed face key (`power|kind|reduced`); the scene groups faces by it. */
   key: string;
   /** The stack group this counter stands for (its face, owner, kind, step). */

@@ -8,7 +8,7 @@ import React from "react";
 import {ImperialElegyState, Power, SpaceId} from "../types";
 import {SPACES, spaceLabel} from "../constant/spaces";
 import {POWER_DEFS} from "../constant/powers";
-import {IEMap, type MapFrameRequest, type MapTarget} from "./map";
+import {IEMap, type DirectMoveControl, type MapFrameRequest, type MapTarget} from "./map";
 import {SpacePicker} from "./SpacePicker";
 import {ieT} from "./i18n";
 import {bi} from "./boardHelpers";
@@ -59,6 +59,11 @@ export interface MapPanelProps {
   onViewChange?: (view: MapViewMode) => void;
   onArtChange?: (art: TableArt) => void;
   onCountersChange?: (counters: TableTokenStyle) => void;
+  /** The opt-in direct-pick switch, shown in the View menu. */
+  directMoveEnabled?: boolean;
+  onDirectMoveChange?: (enabled: boolean) => void;
+  /** The map's direct-pick input; null while off or the seat may not act. */
+  directMove?: DirectMoveControl | null;
   /** Opens the reference drawer at the flashpoint chart. */
   onOpenReference?: (anchor: string) => void;
   /**
@@ -94,6 +99,7 @@ export const MapPanel = ({
   G, selected, onSelect, targets, focusedTarget = null, locale, t, mapHint, modePill = null,
   focus = null, onFindSpace, viewer = null,
   view = "sheet", art = "felt", counters = "standee", onViewChange, onArtChange, onCountersChange,
+  directMoveEnabled = false, onDirectMoveChange, directMove = null,
   onOpenReference, onOpenOrders,
   renderActions, mpit = null, fullscreen = false, onToggleFullscreen, hud, menuDefaultOpen = false,
 }: MapPanelProps) => {
@@ -284,6 +290,7 @@ export const MapPanel = ({
               G={G}
               selected={selected}
               onSelect={onSelect}
+              directMove={directMove}
               targets={targets}
               locale={locale}
               t={t}
@@ -307,6 +314,7 @@ export const MapPanel = ({
             G={G}
             selected={selected}
             onSelect={onSelect}
+            directMove={directMove}
             locale={locale}
             targets={targets}
             emphasis={focusedTarget}
@@ -476,6 +484,24 @@ export const MapPanel = ({
                     </button>
                   </>
                 )}
+              </div>
+            </div>
+
+            <div className="ie-map-menu-section">
+              <span className="ie-map-menu-title">{bi(locale, "Movement", "移动方式")}</span>
+              <label className="ie-display-toggle">
+                <input
+                  type="checkbox"
+                  data-testid="ie-direct-move"
+                  checked={directMoveEnabled}
+                  onChange={(event) => onDirectMoveChange?.(event.target.checked)}
+                />
+                <span>{bi(locale, "Click a counter, then its destination", "点击棋子，再点目的地")}</span>
+              </label>
+              <div className="ie-display-note">
+                {bi(locale,
+                  "Your counters answer a click directly: legal moves ring, and an enemy ring starts a battle. Turned off, the map keeps its space-first flow.",
+                  "己方棋子可直接点选：合法目的地会亮环，敌军环会开战。关闭时保留“先点空间”的原有流程。")}
               </div>
             </div>
 

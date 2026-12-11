@@ -442,6 +442,11 @@ export interface ModelValues {
   /** The 3D table's counters: standing standees (default) or flat printed chits. */
   tableCounters: TableTokenStyle;
   setTableCounters: (style: TableTokenStyle) => void;
+  /** The opt-in "click one of your counters, then its destination" map mode. */
+  directMove: boolean;
+  setDirectMove: (enabled: boolean) => void;
+  /** The map's direct-pick input: null while the mode is off or the seat may not act. */
+  directMoveControl: import("./map").DirectMoveControl | null;
   setCardFaceMode: (m: "svg" | "print") => void;
   amphibiousFrom: string;
   setAmphibiousFrom: (s: string) => void;

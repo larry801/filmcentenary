@@ -13,8 +13,8 @@ import {UnitToken} from "./UnitToken";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import {mapHelp, useCoarsePointer} from "./useCoarsePointer";
 import {StackPopover} from "./StackPopover";
-import {type StackEntry, stackSummary} from "./stackSummary";
-import {bi} from "./boardHelpers";
+import {type StackEntry, stackSummary, unitsOfEntry} from "./stackSummary";
+import {bi, unitLabel} from "./boardHelpers";
 import {
   DRAG_THRESHOLD_PX,
   LONG_PRESS_MS,
@@ -204,10 +204,23 @@ export interface MapFrameRequest {
   nonce: number;
 }
 
+/**
+ * The opt-in direct-pick mode: counters of `power` answer a click themselves.
+ * `onPick` selects the units under the counter; the board then rings their legal
+ * moves and battles exactly as its soft-targeting path does.
+ */
+export interface DirectMoveControl {
+  /** A major power, or the GW ally impulse's US/IT major; null disables picking. */
+  power: Power | "IT" | "US" | null;
+  onPick: (space: SpaceId, unitIds: string[]) => void;
+}
+
 export interface IEMapProps {
   G: ImperialElegyState;
   selected: SpaceId | null;
   onSelect: (id: SpaceId) => void;
+  /** Direct counter picking; null/omitted keeps the counters decorative. */
+  directMove?: DirectMoveControl | null;
   /** Every legal target with the ring that explains it. */
   targets?: MapTarget[];
   locale: "en" | "zh_CN";
@@ -256,6 +269,7 @@ export const mapPropsEqual = (prev: IEMapProps, next: IEMapProps): boolean =>
   prev.G.persistent === next.G.persistent &&
   prev.selected === next.selected &&
   prev.onSelect === next.onSelect &&
+  prev.directMove === next.directMove &&
   prev.targets === next.targets &&
   prev.locale === next.locale &&
   prev.focus === next.focus &&
@@ -301,7 +315,7 @@ const coveredRight = (svg: SVGSVGElement, rect: DOMRect): number => {
  * player aimed at rather than whatever is painted on top.
  */
 export const IEMap = React.memo(
-  ({G, selected, onSelect, targets = [], locale, focus = null, emphasis = null, onFocusTarget = undefined,
+  ({G, selected, onSelect, directMove = null, targets = [], locale, focus = null, emphasis = null, onFocusTarget = undefined,
     frame = null, homeCapital = null, section = null, onContextRequest = undefined,
     viewer = null, mapHint = null}: IEMapProps) => {
     const t = ieT();
@@ -355,15 +369,18 @@ export const IEMap = React.memo(
     /** The pointer's last client point, so a dismissal can anchor to it. */
     const lastPointRef = React.useRef<{x: number; y: number} | null>(null);
 
+    /** Every unit once, so a direct counter click can recover the ids behind it. */
+    const allUnits = React.useMemo(() => Object.values(G.units ?? {}) as Unit[], [G.units]);
+    /** The power whose counters answer a click, or null when direct picking is off. */
+    const directPower = directMove?.power ?? null;
     const unitIndex = React.useMemo(() => {
       const index = new Map<SpaceId, StackEntry[]>();
-      const all = Object.values(G.units ?? {}) as Unit[];
       for (const id of SPACE_IDS) {
-        const stack = stackSummary(all, id);
+        const stack = stackSummary(allUnits, id);
         if (stack.length > 0) index.set(id, stack);
       }
       return index;
-    }, [G.units]);
+    }, [allUnits]);
 
     const stackTotal = React.useCallback(
       (id: SpaceId) => (unitIndex.get(id) ?? []).reduce((sum, entry) => sum + entry.count, 0),
@@ -1170,7 +1187,8 @@ export const IEMap = React.memo(
                   )}
                   {detail === "full" && state.fort && <text y={r + unitsPerPx * 22} textAnchor="middle" fontSize={unitsPerPx * 14} fill="#4a3a22">▲{state.fort.level}</text>}
                   {detail === "full" && state.trench && <text x={-r} y={-r - unitsPerPx * 6} fontSize={unitsPerPx * 13} fill="#8a6a2a">▦</text>}
-                  {(detail === "full" || isSelected || isHighlighted) && tokenStack && (
+                  {(detail === "full" || isSelected || isHighlighted ||
+                    (directPower !== null && tokenEntries.some((entry) => entry.power === directPower))) && tokenStack && (
                     // Counter layer: the top of the stack as printed tokens, a "+N"
                     // marker for the rest, and a hover ring on the group.  A click is
                     // the space's own click (the SVG hit test), so the tokens need no
@@ -1189,9 +1207,41 @@ export const IEMap = React.memo(
                       {tokenStack.visible.map((entry, slot) => {
                         const box = unitsPerPx * tokenPx;
                         const step = box * 0.9;
+                        // Direct mode: this counter's own units.  The printed token stays
+                        // decorative; a transparent hit box on the group makes the whole
+                        // counter clickable without changing the shared token/CSS semantics.
+                        const entryUnits = directPower !== null && entry.power === directPower
+                          ? unitsOfEntry(allUnits, id, entry)
+                          : [];
+                        const first = entryUnits.length > 0 ? G.units[entryUnits[0]] : undefined;
+                        const spoken = first !== undefined ? unitLabel(first, t, locale) : entry.kind;
+                        const tokenHit = entryUnits.length === 0 ? {} : {
+                          role: "button" as const,
+                          tabIndex: 0,
+                          "data-unit-ids": entryUnits.join(","),
+                          "aria-label": bi(locale, `Select ${spoken}`, `选择${spoken}`),
+                          onClick: (event: React.MouseEvent<SVGGElement>) => {
+                            // A pan that happened to start on the counter is not a pick.
+                            event.stopPropagation();
+                            if (press.current?.moved) return;
+                            press.current = null;
+                            directMove?.onPick(id, entryUnits);
+                          },
+                          onKeyDown: (event: React.KeyboardEvent<SVGGElement>) => {
+                            if (event.key !== "Enter" && event.key !== " ") return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            directMove?.onPick(id, entryUnits);
+                          },
+                        };
                         return (
                           <g key={`${entry.power}-${entry.kind}-${entry.reduced ? "r" : "f"}-${entry.variant ?? ""}-${entry.ottoman ?? ""}`}
-                            transform={`translate(${origin.x - slot * step} ${origin.y - slot * step})`}>
+                            transform={`translate(${origin.x - slot * step} ${origin.y - slot * step})`}
+                            {...tokenHit}>
+                            {entryUnits.length > 0 && (
+                              <rect className="ie-map-token-hit" width={box} height={box}
+                                fill="transparent" pointerEvents="all"/>
+                            )}
                             <UnitToken kind={entry.kind} power={entry.power} reduced={entry.reduced}
                               variant={entry.variant}
                               ottoman={entry.ottoman}

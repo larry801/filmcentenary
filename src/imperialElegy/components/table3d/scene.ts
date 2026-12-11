@@ -208,6 +208,8 @@ export class TableScene {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(45, 1, 0.05, 400);
+  /** One reusable ray for direct counter picking. */
+  private readonly raycaster = new THREE.Raycaster();
   private readonly tableGroup = new THREE.Group();
   private readonly sheetGroup = new THREE.Group();
   private readonly markerGroup = new THREE.Group();
@@ -447,6 +449,31 @@ export class TableScene {
     if (point === null) return null;
     const targets = new Set<string>(this.state?.targets.map((target) => target.id) ?? []);
     return pickSpace(point, pickRadius(this.view, this.viewport, coarse), this.pickables, targets);
+  }
+
+  /**
+   * Canvas-local CSS pixel -> the counter group it is over, for direct picking.
+   * The table's space pick is a flat nearest-marker test; a counter stands or lies
+   * on the sheet, so the ray is the only honest test.  `instanceId` maps back
+   * through the batch's placement list to the `stackSummary` group the click meant.
+   */
+  pickToken(local: Vec2): {space: SpaceId; entry: StackEntry} | null {
+    if (this.tokenMeshes.length === 0) return null;
+    this.camera.updateMatrixWorld();
+    const ndc = new THREE.Vector2(
+      (local.x / this.viewport.width) * 2 - 1,
+      -(local.y / this.viewport.height) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(ndc, this.camera);
+    for (const hit of this.raycaster.intersectObjects(this.tokenMeshes, false)) {
+      const placements = hit.object.userData.placements as number[] | undefined;
+      const placement = placements === undefined ? undefined : placements[hit.instanceId ?? -1];
+      const standee = placement === undefined ? undefined : this.standees[placement];
+      if (standee !== undefined && standee.space !== undefined) {
+        return {space: standee.space, entry: standee.entry};
+      }
+    }
+    return null;
   }
 
   /** Release one layer without touching the textures other layers share. */
@@ -1109,6 +1136,7 @@ export class TableScene {
           z: flat
             ? space.y / SCALE + origin.z * 0.5
             : space.y / SCALE + origin.z + slot * size * 0.85,
+          space: id as SpaceId,
           entry,
           key: `${entry.power}|${entry.kind}|${entry.reduced ? "r" : "f"}|${entry.variant ?? ""}|${entry.ottoman ?? ""}`,
           size,
@@ -1133,7 +1161,10 @@ export class TableScene {
       // The printed back never cast a shadow (it faces away from the key light), so it is not a caster.
       body.castShadow = true;
       base.castShadow = true;
+      // Instance `i` of these batches is standee `i` (see the slot loop below).
+      const allPlacements = Array.from({length: this.standees.length}, (_, index) => index);
       for (const mesh of [body, back, base]) {
+        mesh.userData.placements = allPlacements;
         this.tokenGroup.add(mesh);
         this.tokenMeshes.push(mesh);
       }
@@ -1167,6 +1198,8 @@ export class TableScene {
         depthWrite: !flat,
       });
       const mesh = this.instancedPiece(this.standeeGeometry.front, material, placements.length, "front");
+      // Instance `i` of this face batch is `placements[i]` in `this.standees`.
+      mesh.userData.placements = placements;
       // A face lying on the sheet has no silhouette to cast; a standee does.
       mesh.castShadow = !flat;
       if (flat) mesh.renderOrder = 2;

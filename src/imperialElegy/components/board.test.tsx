@@ -20,6 +20,8 @@ jest.mock("./map", () => {
       "data-move": (props.moveTargets ?? []).join(","),
       "data-battle": (props.battleTargets ?? []).join(","),
       "data-legal": (props.targets ?? []).map((target: {id: string}) => target.id).join(","),
+      "data-direct": props.directMove === null || props.directMove === undefined
+        ? "" : String(props.directMove.power ?? ""),
     }),
   };
 });
@@ -1075,6 +1077,42 @@ describe("Imperial Elegy board controls", () => {
   test("every move the board calls is registered on the game definition", () => {
     // A missing ALL_MOVES entry makes the deploy-reserves button throw at runtime.
     expect(typeof (ImperialElegyGameDef.moves as unknown as Record<string, unknown>).deployReserves).toBe("function");
+  });
+});
+
+describe("direct token movement", () => {
+  /** Run `render` with the direct-move preference stored, then restore storage. */
+  const withPreference = (run: () => void) => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    const written = new Map<string, string>([["ie_direct_move", "on"]]);
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => written.get(key) ?? null,
+        setItem: (key: string, value: string) => { written.set(key, value); },
+      },
+    });
+    try {
+      run();
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, "localStorage", descriptor);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
+  };
+
+  test("the acting seat's counters become directly pickable", () => {
+    withPreference(() => {
+      // playerID "0" is Germany, the active power in `freshGame`.
+      expect(html(freshGame(), "0")).toContain('data-direct="GE"');
+    });
+  });
+
+  test("the mode stays off, and off-turn seats never get it", () => {
+    expect(html(freshGame(), "0")).toContain('data-direct=""');
+    withPreference(() => {
+      // Seat 1 is not the active power, so `canAct` is false and the map gets no control.
+      expect(html(freshGame(), "1")).toContain('data-direct=""');
+    });
   });
 });
 
