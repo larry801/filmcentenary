@@ -1151,45 +1151,6 @@
 
 .ie-panel-close:hover { background: var(--ie-panel-3); color: var(--ie-on-dark); }
 
-.ie-panel-toggle {
-  flex: 0 0 auto;
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--ie-radius-sm);
-  background: transparent;
-  color: var(--ie-on-dark-2);
-  font-size: var(--ie-font-xs);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.ie-panel-toggle:hover { background: var(--ie-panel-3); color: var(--ie-on-dark); }
-
-.ie-panel-toggle[data-open="true"] { background: var(--ie-panel-3); color: var(--ie-on-dark); }
-
-.ie-panel-toggle:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.ie-panel-toggle:disabled:hover { background: transparent; color: var(--ie-on-dark-2); }
-
-/* The hand's card count, drawn inside its status-row button. */
-.ie-panel-count {
-  min-width: 16px;
-  padding: 0 4px;
-  border-radius: var(--ie-radius-sm);
-  background: var(--ie-panel-3);
-  color: var(--ie-brass-soft);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
 .ie-panel-pip {
   width: 6px;
   height: 6px;

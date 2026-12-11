@@ -61,12 +61,13 @@ body.ie-map-fullscreen .ie-private-info { display: none; }
 
 body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 
-/* The HUD: seat, CP, Orders and exit.  Bottom-right, above the map's zoom
-   stack (6) and the framing bar (6), below the Orders drawer (30) and the
-   reference drawer (1300). */
+/* The floating bar: seat, CP, Orders and Hand (plus the exit in full screen).
+   It sits in the map stage's bottom-left, above the map's zoom stack (6) and
+   the framing bar (6), below the Orders drawer (30) and the reference drawer
+   (1300). */
 .ie-map-hud {
   position: absolute;
-  right: 8px;
+  left: 8px;
   bottom: 8px;
   z-index: 12;
   display: flex;
@@ -80,6 +81,16 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   color: var(--ie-on-dark);
   box-shadow: var(--ie-shadow-2);
   font-size: var(--ie-font-xs);
+}
+
+/* An open left drawer would cover the bar, so it slides clear of the drawer and
+   its two toggles stay pressable. */
+@media (min-width: 768px) {
+  .ie-table[data-orders-open="true"] .ie-map-hud,
+  .ie-table[data-hand-open="true"] .ie-map-hud {
+    left: calc(var(--ie-orders-drawer) + 8px);
+    max-width: calc(100% - var(--ie-orders-drawer) - 16px);
+  }
 }
 
 .ie-map-hud-seat { font-weight: 600; white-space: nowrap; }
