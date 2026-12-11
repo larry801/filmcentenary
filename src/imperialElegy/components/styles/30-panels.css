@@ -1071,45 +1071,63 @@
 
 .ie-turn-panel { grid-area: turn; }
 
-/* Desktop: the orders are a drawer over the map, opened by the status line's
-   Orders button and closed again with Esc or its ×.  The phone keeps the dock,
-   where the slot has no box of its own. */
-.ie-turn-slot {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  /* One width for the drawer and for the gutter the space card keeps clear of
-     it.  It narrows with the viewport (see `.ie-table`'s custom property):
-     348 px is the ceiling, not a constant, because a fixed 348 px drawer over a
-     768 px table left the map under half the screen. */
-  width: var(--ie-orders-drawer, 348px);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--ie-table);
-  border-left: 1px solid var(--ie-rule);
-  transform: translateX(100%);
-  transition: transform var(--ie-motion-sheet) var(--ie-motion-easing-sheet);
-  z-index: 30;
+/* Desktop: the orders are a left drawer over the map, opened by the status
+   line's Orders button and closed again with Esc or its ×.  The phone keeps the
+   dock, where the slot has no box of its own.  The hand drawer shares this edge
+   (`40-cards.css`), so only one of the two is ever open. */
+@media (min-width: 768px) {
+  .ie-turn-slot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    /* One width for the drawer and for the gutter the space card keeps clear of
+       it.  It narrows with the viewport (see `.ie-table`'s custom property):
+       348 px is the ceiling, not a constant, because a fixed 348 px drawer over
+       a 768 px table left the map under half the screen. */
+    width: var(--ie-orders-drawer, 348px);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--ie-table);
+    border-right: 1px solid var(--ie-rule);
+    transform: translateX(-100%);
+    /* Hidden, not merely off-canvas: a closed drawer must leave the tab order,
+       the hit test and Playwright's visibility check (`toBeHidden`).  The
+       visibility change waits for the slide-out, so the closing transition is
+       seen; `[data-open="true"]` removes the delay. */
+    visibility: hidden;
+    transition: transform var(--ie-motion-sheet) var(--ie-motion-easing-sheet), visibility 0s linear var(--ie-motion-sheet);
+    z-index: 30;
+  }
+
+  .ie-turn-slot[data-open="true"] {
+    transform: none;
+    visibility: visible;
+    transition-delay: 0s;
+  }
 }
 
-.ie-turn-slot[data-open="true"] { transform: none; }
-
-/* The drawer floats over the map's right edge, and the space card runs the full
-   width underneath it — so with the drawer open the card's trailing buttons sat
+/* The drawer floats over the map's left edge, and the space card runs the full
+   width underneath it — so with the drawer open the card's leading controls sat
    under the drawer and could not be clicked (the drawer's body got the press).
-   Reserve the drawer's width on the card only while it is open.
+   Reserve the drawer's width on the card only while one is open.  The two
+   drawers are exclusive, but both attributes are handled so a frame in between
+   never drops the gutter.
 
    Desktop only: a phone has no drawer (`.ie-turn-slot` is `display: contents`
    below 768 px), but `data-orders-open` can still be true — a pending decision
    or a battle sets it and never clears it.  Unscoped, this reserved 358 px of a
    390 px screen, the footer wrapped one glyph per line and the map collapsed to
-   nothing.  `BoardLayout` also keeps the attribute false on a phone; this is
+   nothing.  `BoardLayout` also keeps the attributes false on a phone; this is
    the cascade's own guard. */
 @media (min-width: 768px) {
   .ie-table[data-orders-open="true"] .ie-map-footer {
-    padding-right: calc(var(--ie-orders-drawer) + 10px);
+    padding-left: calc(var(--ie-orders-drawer) + 10px);
+  }
+
+  .ie-table[data-hand-open="true"] .ie-map-footer {
+    padding-left: calc(var(--ie-orders-drawer) + 10px);
   }
 }
 
@@ -1153,6 +1171,24 @@
 .ie-panel-toggle:hover { background: var(--ie-panel-3); color: var(--ie-on-dark); }
 
 .ie-panel-toggle[data-open="true"] { background: var(--ie-panel-3); color: var(--ie-on-dark); }
+
+.ie-panel-toggle:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ie-panel-toggle:disabled:hover { background: transparent; color: var(--ie-on-dark-2); }
+
+/* The hand's card count, drawn inside its status-row button. */
+.ie-panel-count {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-3);
+  color: var(--ie-brass-soft);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
 
 .ie-panel-pip {
   width: 6px;

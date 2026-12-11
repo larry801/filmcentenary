@@ -18,8 +18,8 @@ What changed from the Field Atlas:
 | Panel gradients, inset highlights, drop shadows | 1 px hairlines |
 | Seat strip row + track strip row | one 44 px status row |
 | 148 px player-mat column | four figures in the status row; the full printed display in the reference drawer |
-| 212 px hand tray always open | folded 44 px bar by default; 152 px card strip when opened |
-| 348 px permanent turn panel | an orders drawer over the map, closed until asked for |
+| 212 px hand tray always open | a closed left hand drawer; the phone dock keeps its peek |
+| 348 px permanent turn panel | an orders drawer over the map's left edge, closed until asked for |
 | Four-button sequence stepper | one step label (the `?` button opens the reference) |
 
 The rules engine, the printed map, the card faces, both UI languages and every `data-testid` that names a control are unchanged.
@@ -90,13 +90,12 @@ Layout at 1440×900:
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ 44 px  status row: turn · step · seats · VP/stab/MP/ind · WTT │
-│        alliance pips · CP · Orders · ? · ⛶ · menu              │
+│        alliance pips · CP · Orders · Hand · ? · ⛶ · menu      │
 ├──────────────────────────────────────────────────────────────┤
-│                                                              │
-│  map (full width, ~1390 × 730)      ┌ orders drawer 348 px ┐ │
-│                                     │ only while open      │ │
-├─────────────────────────────────────┴──────────────────────┤ │
-│ 44 px  hand bar (folded)  /  152 px card strip when opened   │ │
+│ ┌ orders / hand drawer 348 px ┐                              │
+│ │ left edge, only while open  │  map (full width underneath)  │
+│ │ (the two are exclusive)     │                              │
+│ └─────────────────────────────┘                              │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -107,28 +106,29 @@ Layout at 1440×900:
   and grouped 卡面 / 确认 / 指令面板 / 参考 / 本局. On a phone it is a full-width sheet with 44 px rows and nothing inside it is hidden.
 - **Figures** — VP, stability, manpower and industry, from `core.me`. The printed display (all tracks and boxes) is the reference drawer's first section
   (`ie-ref-mat`), rendered from the same `PlayerMat` the phone's dock tab shows.
-- **Orders drawer** — `TurnPanel` inside `.ie-turn-slot`. Closed by default, opened by the status row's `指令 / Orders` button, by a pending decision or a
-  battle, and closed by `Esc` or its ×. It is `inert` while closed. The War and Log tabs stay inside it.
+- **Orders drawer** — `TurnPanel` inside `.ie-turn-slot`. A **left** full-height drawer, closed by default, opened by the status row's `指令 / Orders` button,
+  by a pending decision or a battle, and closed by `Esc` or its ×. It is `inert` while closed. Opening the hand closes it (the two share the edge).
+  The War and Log tabs stay inside it.
+- **Hand drawer** — `HandTray` inside `.ie-table`. A **left** full-height drawer at the same width as Orders, closed by default; its status-row
+  `手牌 / Hand` button (and, in full screen, the HUD's `Hand`) opens it, and its own header folds it again. The card body scrolls inside it. A card row is
+  CP · name · its two printed plays (CP and event); industrialise, show, the CP chain and Save live in the card inspector the name opens.
 - **Map framing bar** — one 44 px row over the map's top-left, three controls: the `视图 / View` menu (`ie-map-menu`), the find control (`ie-map-find`)
   and the full-screen chip (`ie-map-fullscreen`). The menu is the one home for the map's presentation (sheet / 3D, felt / paper), the three atlas
   sheets, the framing chips (whole map, capital, theatre) and the printed-board link; a choice, a map press or `Esc` closes it. On a phone it opens as a
   full-width sheet under the bar.
 - **Full-screen map** — `ie-map-fullscreen` on `document.body` hides the site app bar, the track strip and the space-card footer, gives the board the
-  whole viewport (`100dvh`) and floats the HUD `ie-map-hud` (seat, CP, Orders, Hand, exit) bottom-right. The table collapses to its one `map` row, so
-  the hand tray — normally that table's second row — is a floating sheet over the map, opened and folded from the HUD's `ie-map-hud-hand`
-  (`ie-hand-tray[data-open="true"]` in `20-shell.css`); it is clear of the HUD's pixel corners and scrolls inside its own body. Entered from either `⛶`
-  or `f`, left by the HUD, either `⛶`, `f` or `Esc` (when no drawer, targeting mode or modal owns the key). On a phone the bottom dock stays (its Hand
-  tab is the hand's route there) and the HUD sits above its peek. The mode is the full viewport at **every** size: the short-desktop
-  (`max-height: 699px`) scrolling board and the phone's column-flex table are both replaced by the one-row grid, so the map (and, on a phone, the dock)
-  reach the bottom edge instead of leaving the lower half of the window empty. Session-only: no stored preference.
+  whole viewport (`100dvh`) and floats the HUD `ie-map-hud` (seat, CP, Orders, Hand, exit) bottom-right. The table collapses to its one `map` row; Orders
+  and Hand remain the same two left drawers, so the mode has no geometry of its own for them. Entered from either `⛶` or `f`, left by the HUD, either
+  `⛶`, `f` or `Esc` (when no drawer, targeting mode or modal owns the key). On a phone the bottom dock stays (its Hand tab is the hand's route there) and
+  the HUD sits above its peek. The mode is the full viewport at **every** size: the short-desktop (`max-height: 699px`) scrolling board and the phone's
+  column-flex table are both replaced by the one-row grid, so the map (and, on a phone, the dock) reach the bottom edge instead of leaving the lower half
+  of the window empty. Session-only: no stored preference.
 - **Space card** — `components/MapPanel.tsx`, `.ie-space-card` under the map: a printed slip naming the selected (or keyboard-focused) space, its units,
   fort, pacification and flashpoint, with the `打开指令 / Open orders` button (`ie-open-orders`) that opens the Orders drawer. The drawer also opens itself
   the first time a space is selected on desktop, so the first click leads somewhere; after that the card's button is the entry (the phone's bottom dock
-  owns it there and the card drops the button).
-- **Hand** — `HandTray` folded to a 44 px bar by default. Opened, a card row is CP · name · its two printed plays (CP and event); industrialise, show,
-  the CP chain and Save live in the card inspector the name opens. The CP-chain strip stays in the row.
+  owns it there and the card drops the button). While either left drawer is open the card keeps a left inset of the drawer's width.
 - **Phone** — unchanged in shape: one bottom dock whose tabs are Orders, Hand, Mat, Log and War. `.ie-turn-slot` is `display: contents` there, so the
-  dock still owns the height.
+  dock still owns the height; neither left drawer nor its status-row toggle is visible.
 - **Reference drawer** — right-hand drawer (`60-overlays.css`), opened by `?` (the key itself, not only the strip button) or a rule link; it now also
   carries the player's own display.
 

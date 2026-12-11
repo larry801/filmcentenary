@@ -141,6 +141,9 @@ test("hovering a space opens a card with its control, key type and units", async
 test("the map's info button opens the card for the selected space", async ({page}) => {
     await page.goto("/localIE");
     await selectBerlin(page);
+    // The first selection opens the Orders drawer over the map's top-left, which
+    // covers the framing bar's info button; closing it restores the bar.
+    await page.getByTestId("ie-panel-close").click();
 
     const button = page.getByTestId("ie-map-space-info");
     await expect(button).toBeVisible();
@@ -343,11 +346,11 @@ test.describe("the map's framing menu", () => {
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
 
-    test("the HUD's Hand button opens the tray as a sheet over the map", async ({page}) => {
+    test("the HUD's Hand button opens the same left drawer as the status row", async ({page}) => {
         await page.goto("/localIE");
         await page.getByTestId("ie-map-fullscreen").click();
-        // The mode collapses the table to the map, so the tray's row is gone: without
-        // this HUD button the hand had no route ("帝国挽歌全屏模式找不到手牌面板").
+        // The mode hides the status row, so this HUD button is the hand's only
+        // route there ("帝国挽歌全屏模式找不到手牌面板").
         const tray = page.getByTestId("ie-hand-tray");
         await expect(tray).toBeHidden();
         const button = page.getByTestId("ie-map-hud-hand");
@@ -357,24 +360,30 @@ test.describe("the map's framing menu", () => {
         await expect(tray).toHaveAttribute("data-open", "true");
         await expect(button).toHaveAttribute("aria-expanded", "true");
 
-        // The sheet floats over the map, clear of the HUD and the viewport's bottom edge.
+        // It is the table's left-edge drawer: flush left, its own width, and as
+        // tall as the table — not the old bottom sheet.
+        const table = (await page.locator(".ie-table").boundingBox())!;
         const sheet = (await tray.boundingBox())!;
         const hud = (await page.getByTestId("ie-map-hud").boundingBox())!;
-        expect(sheet.y + sheet.height).toBeLessThanOrEqual(hud.y + 1);
-        expect(sheet.x).toBeGreaterThanOrEqual(0);
-        expect(sheet.x + sheet.width).toBeLessThanOrEqual(1440 - 1);
+        expect(sheet.x).toBeLessThanOrEqual(1);
+        expect(sheet.y).toBeGreaterThanOrEqual(table.y - 1);
+        expect(sheet.width).toBeGreaterThanOrEqual(240);
+        expect(sheet.width).toBeLessThanOrEqual(349);
+        expect(sheet.y + sheet.height).toBeGreaterThanOrEqual(table.y + table.height - 2);
+        // The HUD stays clear of it on the right.
+        expect(hud.x).toBeGreaterThanOrEqual(sheet.x + sheet.width - 1);
 
-        // The map kept its height: the sheet is drawn over it, not in its grid.
+        // The map kept its height: the drawer is drawn over it, not in its grid.
         const board = await page.locator(".ie-board").boundingBox();
         expect(board!.height).toBeGreaterThan(900 - 4);
 
-        // It folds again from the same button, and the mode survives.
+        // It closes again from the same button, and the mode survives.
         await button.click();
         await expect(tray).toBeHidden();
         await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
         await expect(button).toHaveAttribute("aria-expanded", "false");
 
-        // The sheet owns `Esc` first, like the Orders drawer: fold, then leave the mode.
+        // The drawer owns `Esc` first, like the Orders drawer: close, then leave.
         await button.click();
         await expect(tray).toBeVisible();
         await page.keyboard.press("Escape");
@@ -382,6 +391,48 @@ test.describe("the map's framing menu", () => {
         await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
         await page.keyboard.press("Escape");
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
+    });
+
+    test("the status row's Orders and Hand buttons open exclusive left drawers", async ({page}) => {
+        await page.goto("/localIE");
+        const orders = page.locator(".ie-turn-slot");
+        const hand = page.getByTestId("ie-hand-tray");
+        const footer = page.locator(".ie-map-footer");
+        const table = (await page.locator(".ie-table").boundingBox())!;
+        await expect(orders).toBeHidden();
+        await expect(hand).toBeHidden();
+
+        // Orders: flush left, and the space card steps aside on the left.
+        await page.getByTestId("ie-panel-toggle").click();
+        await expect(orders).toBeVisible();
+        await expect(orders).toHaveAttribute("data-open", "true");
+        const ordersBox = (await orders.boundingBox())!;
+        expect(ordersBox.x).toBeLessThanOrEqual(table.x + 1);
+        expect(ordersBox.width).toBeGreaterThanOrEqual(240);
+        expect(ordersBox.width).toBeLessThanOrEqual(349);
+        expect(await footer.evaluate((node) => getComputedStyle(node).paddingLeft)).toBe("358px");
+
+        // Hand: opening it closes Orders, and the gutter follows it.
+        await page.getByTestId("ie-hand-toggle").click();
+        await expect(hand).toBeVisible();
+        await expect(hand).toHaveAttribute("data-open", "true");
+        await expect(orders).toBeHidden();
+        await expect(orders).toHaveAttribute("data-open", "false");
+        const handBox = (await hand.boundingBox())!;
+        expect(handBox.x).toBeLessThanOrEqual(table.x + 1);
+        expect(handBox.width).toBeGreaterThanOrEqual(240);
+        expect(handBox.width).toBeLessThanOrEqual(349);
+        expect(await footer.evaluate((node) => getComputedStyle(node).paddingLeft)).toBe("358px");
+
+        // Esc closes it, and the gutter returns with it.
+        await page.keyboard.press("Escape");
+        await expect(hand).toBeHidden();
+        expect(await footer.evaluate((node) => getComputedStyle(node).paddingLeft)).toBe("0px");
+
+        // Opening Orders again is one press; the two never sit side by side.
+        await page.getByTestId("ie-panel-toggle").click();
+        await expect(orders).toBeVisible();
+        await expect(hand).toBeHidden();
     });
 });
 

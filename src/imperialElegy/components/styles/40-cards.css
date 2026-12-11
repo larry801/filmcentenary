@@ -640,6 +640,58 @@ img.ie-card-face { background: var(--ie-paper-2); }
 
 .ie-table .ie-tray-body { min-height: 0; }
 
+/* Desktop: the hand is the second left drawer, not the table's bottom row.  The
+   two rows stay in the grid (`"map" "hand"`): the drawer is absolute, so the
+   hand row collapses to the table's 4 px row gap for a seated viewer, while a
+   spectator's `.ie-private-info` still lands in it.  Closed it is off-canvas and
+   hidden (and `inert`, set by `BoardLayout`); the status row's Hand button — or
+   the full-screen HUD — opens it.  It shares the Orders drawer's edge and width,
+   so the two are mutually exclusive at the interaction layer. */
+@media (min-width: 768px) {
+  .ie-table .ie-hand-tray {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: auto;
+    bottom: 0;
+    /* `grid-area: hand` (the phone row) would make the collapsed second row its
+       containing block, so the drawer resolved to 0 px at the table's bottom.
+       `auto` makes the grid container's padding box the containing block, which
+       is the full table the top/bottom insets expect. */
+    grid-area: auto;
+    width: var(--ie-orders-drawer, 348px);
+    height: auto;
+    max-height: none;
+    border: 0;
+    border-right: 1px solid var(--ie-rule);
+    border-radius: 0;
+    box-shadow: var(--ie-shadow-3);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform var(--ie-motion-sheet) var(--ie-motion-easing-sheet), visibility 0s linear var(--ie-motion-sheet);
+    z-index: 25;
+  }
+
+  /* Override the old folded 44 px bar: this drawer is full height or gone. */
+  .ie-table .ie-hand-tray[data-open="false"] {
+    height: auto;
+  }
+
+  .ie-table .ie-hand-tray[data-open="true"] {
+    transform: none;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  /* At the drawer's narrowest (240 px) the head's count and CP-chain chip must
+     wrap rather than be clipped by the drawer's `overflow: hidden`. */
+  .ie-table .ie-tray-head {
+    flex: 0 0 auto;
+    min-height: 36px;
+    flex-wrap: wrap;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ie-seat-tab-decide, .ie-inspector { animation: none; }
   .ie-track-strip *, .ie-turn-panel *, .ie-mat *, .ie-hand-tray * { transition: none !important; }

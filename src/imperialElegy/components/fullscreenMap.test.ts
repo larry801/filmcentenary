@@ -102,54 +102,14 @@ describe("full-screen map: the body class carries the mode", () => {
     expect(rule!.declarations).toContainEqual({property: "height", value: "100dvh"});
   });
 
-  test("the desktop hand tray is a floating sheet, not a second row", () => {
-    // The tray no longer owns map height: it is a sheet over the map — folded
-    // hidden (the HUD's Hand button is the route), open floating clear of the HUD.
-    const hidden = rules(shell).filter((entry) =>
-      entry.selector.includes("body.ie-map-fullscreen .ie-hand-tray") &&
-      !entry.selector.includes("data-open"));
-    expect(hidden.length).toBeGreaterThan(0);
-    for (const rule of hidden) {
-      expect(rule.declarations).toContainEqual({property: "display", value: "none"});
-      expect(rule.ancestors.join(" ")).toContain("min-width: 768px");
-    }
-
-    // `[data-open="true"]` is the hand's own attribute, so a folded tray stays clear.
-    const sheet = rules(shell).filter((entry) =>
-      entry.selector.includes("body.ie-map-fullscreen .ie-hand-tray[data-open=\"true\"]") &&
-      !entry.selector.includes(".ie-tray-body"));
-    expect(sheet.length).toBeGreaterThan(0);
-    for (const rule of sheet) {
-      expect(rule.declarations).toContainEqual({property: "display", value: "flex"});
-      expect(rule.declarations).toContainEqual({property: "position", value: "absolute"});
-      expect(rule.ancestors.join(" ")).toContain("min-width: 768px");
-    }
-    // Clear of the HUD (right/bottom 8 px) so its Hand button is never covered.
-    const huddle = sheet.find((rule) => rule.declarations.some((entry) => entry.property === "bottom"));
-    expect(huddle).toBeDefined();
-    expect(Number.parseInt(huddle!.declarations.find((entry) => entry.property === "bottom")?.value ?? "", 10))
-      .toBeGreaterThanOrEqual(48);
-    // Above the HUD, below the Orders drawer.
-    const zIndex = Number.parseInt(
-      huddle!.declarations.find((entry) => entry.property === "z-index")?.value ?? "", 10);
-    expect(zIndex).toBeGreaterThan(12);
-    expect(zIndex).toBeLessThan(30);
-  });
-
-  test("the open desktop sheet spans the map, never a shrink-to-fit strip", () => {
-    // A `.ie-table` grid item with both insets stretches, but `display: flex` made
-    // it shrink-to-fit and it collapsed to an unclickable strip
-    // ("指令手牌缩到右下角一小条点不到").  The width floor keeps it a sheet.
-    const sheet = ruleFor(shell, 'body.ie-map-fullscreen .ie-hand-tray[data-open="true"]');
-    const floor = sheet.filter((entry) => entry.property === "min-width");
-    expect(floor.length).toBeGreaterThan(0);
-    const width = floor[floor.length - 1].value;
-    // A definite floor (`auto`, `0` or a fit-content keyword would re-collapse).
-    expect(width).toMatch(/\d+px/);
-    // `min(…, calc(100% - 16px))`: below the floor it still insets 8 px per side.
-    expect(width).toContain("100% - 16px");
-    expect(sheet).toContainEqual({property: "left", value: "8px"});
-    expect(sheet).toContainEqual({property: "right", value: "8px"});
+  test("the desktop hand is the same left drawer in the mode", () => {
+    // The hand's geometry lives once, in `40-cards.css`, as a table-anchored
+    // left drawer; the mode adds no hand rule of its own, and the old bottom
+    // sheet (display: none closed, absolute sheet open) is gone.
+    expect(rules(shell).filter((entry) => entry.selector.includes(".ie-hand-tray"))).toEqual([]);
+    // Only the spectator row needs the mode to step aside.
+    expect(ruleFor(shell, "body.ie-map-fullscreen .ie-private-info"))
+      .toContainEqual({property: "display", value: "none"});
   });
 
   test("the table collapses to the map alone", () => {

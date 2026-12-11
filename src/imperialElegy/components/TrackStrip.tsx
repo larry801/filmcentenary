@@ -42,6 +42,15 @@ export interface TrackStripProps {
   stats?: React.ReactNode;
   /** The instruction drawer's toggle (desktop). */
   panel?: {open: boolean; onToggle: () => void; label: string; badge?: boolean};
+  /** The hand drawer's toggle (desktop): a second left drawer, opened from here. */
+  hand?: {
+    open: boolean;
+    onToggle: () => void;
+    label: string;
+    count?: number;
+    disabled?: boolean;
+    disabledTitle?: string;
+  };
   /** The full-screen map mode's state and toggle (a round ⛶ beside ? / ☰). */
   fullscreen?: {on: boolean; onToggle: () => void};
   /** Opens the reference drawer at an anchor. */
@@ -69,7 +78,7 @@ const ALLIANCE_MARKERS: readonly {box: string; short: string; title: string; tit
 
 export const TrackStrip = ({
   G, viewer, active, phase, war, gw, cp, cpBudget, locale, t,
-  menu, status, notice, seats, stats, panel, fullscreen, onOpenReference,
+  menu, status, notice, seats, stats, panel, hand, fullscreen, onOpenReference,
 }: TrackStripProps) => {
   const [menuOpen, setMenuOpen] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
@@ -237,11 +246,33 @@ export const TrackStrip = ({
           data-testid="ie-panel-toggle"
           data-open={panel.open ? "true" : "false"}
           aria-expanded={panel.open}
+          aria-controls="ie-dock"
           title={panel.label}
           onClick={panel.onToggle}
         >
           {panel.label}
           {panel.badge === true && <i className="ie-panel-pip" aria-hidden="true"/>}
+        </button>
+      )}
+
+      {hand !== undefined && (
+        <button
+          type="button"
+          className="ie-panel-toggle"
+          data-testid="ie-hand-toggle"
+          data-open={hand.open ? "true" : "false"}
+          aria-expanded={hand.open}
+          aria-controls="ie-hand-tray"
+          title={hand.disabled === true && hand.disabledTitle !== undefined
+            ? hand.disabledTitle
+            : hand.label}
+          disabled={hand.disabled === true}
+          onClick={hand.onToggle}
+        >
+          {hand.label}
+          {hand.count !== undefined && hand.count > 0 && (
+            <span className="ie-panel-count">{hand.count}</span>
+          )}
         </button>
       )}
 

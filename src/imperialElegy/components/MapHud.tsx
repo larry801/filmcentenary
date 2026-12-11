@@ -1,6 +1,6 @@
 /**
  * The full-screen map's HUD: with the chrome hidden, this bar carries the seat,
- * the CP left, the Orders drawer, the Hand sheet (its only desktop route) and
+ * the CP left, the Orders drawer, the Hand drawer (its only desktop route) and
  * the way out. A phone keeps its bottom dock, so Orders/Hand are desktop-only.
  */
 import type {JSX} from "react";
