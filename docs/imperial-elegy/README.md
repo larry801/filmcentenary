@@ -141,6 +141,14 @@ actually did:
 - Other seats' hands are never touched, and the corrected card's identity is masked in their logs by
   the existing privacy layer.
 
+### Settlement and correction model
+
+[`SETTLEMENT.md`](SETTLEMENT.md) explains why the answer to "manual settlement or full automation" is
+layered rather than either one: the engine stays authoritative, printed choices become pending
+decisions, and ambiguous or not-yet-tested rules take a marked engine default that the player may
+correct. It defines the correction record, the solo-first permission boundary and a P0–P4 roadmap;
+it does not change the rules or the tabletop mode described above.
+
 ### SVG card faces
 
 `components/CardFace.tsx` renders all 100 action cards, 12 home cards, 10 Great War cards and 49
@@ -415,7 +423,8 @@ rule-by-rule matrix, exact card inventory, known fallbacks and test/build eviden
 [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md); the rule map is
 [`RULES_COVERAGE.md`](RULES_COVERAGE.md); the per-card record — what each of the 122 printed card
 events runs, whether its printed “OR” became a real player choice, and which cards have no test — is
-[`CARD_EVENTS.md`](CARD_EVENTS.md). At a glance, the live game covers:
+[`CARD_EVENTS.md`](CARD_EVENTS.md); the automation/manual split and its correction model is
+[`SETTLEMENT.md`](SETTLEMENT.md). At a glance, the live game covers:
 
 | Area | Live behaviour |
 | --- | --- |
