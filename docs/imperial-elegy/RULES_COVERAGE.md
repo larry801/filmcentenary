@@ -14,6 +14,9 @@ part of the printed rule, or is simplified; **Automatic fallback** — a printed
 choice is resolved by a deterministic engine default instead of a prompt; **Not
 implemented** — no live path.
 
+The automation/manual split behind these labels, and the correction model for
+**Automatic fallback** entries, is in [`SETTLEMENT.md`](SETTLEMENT.md).
+
 Module wiring lives once in [`README.md`](README.md)'s engine map;
 `engine/characteristics.ts` is also imported by `rules.ts`, `combat.ts`, `deck.ts`,
 `effects.ts` and `moves.ts` (recruitment ceilings via
