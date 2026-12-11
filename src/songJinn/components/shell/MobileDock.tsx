@@ -9,6 +9,8 @@ const TITLES: Record<Exclude<MobilePanel, null>, string> = {
   log: "记录",
 };
 
+const PANELS = ["orders", "info", "log"] as const;
+
 export const MobileDock = ({
   panel,
   onChange,
@@ -24,6 +26,15 @@ export const MobileDock = ({
     title={panel === null ? "" : TITLES[panel]}
     onClose={() => onChange(null)}
     testId="sj-mobile-dock"
+    tabs={PANELS.map((value) => (
+      <button
+        key={value}
+        type="button"
+        role="tab"
+        aria-selected={panel === value}
+        onClick={() => onChange(value)}
+      >{TITLES[value]}</button>
+    ))}
   >
     {children}
   </SjSheet>

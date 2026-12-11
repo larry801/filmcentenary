@@ -590,7 +590,6 @@
 }
 
 @media (max-width: 767px) {
-  .sj-board { height: calc(100dvh - 56px); }
   .sj-status { padding-inline: var(--sj-space-2); }
   .sj-status-actions .sj-btn { padding-inline: 6px; }
   .sj-drawer { display: none; }
@@ -609,6 +608,12 @@
   .sj-map-stage { left: 0; right: 0; bottom: var(--sj-hand-peek); }
   .sj-hand[data-open="true"] { height: 55dvh; }
   .sj-stage[data-hand="open"] .sj-map-stage { bottom: 55dvh; }
+  .sj-stage[data-hand="open"] .sj-decision { bottom: calc(55dvh + var(--sj-space-2)); }
+}
+
+@media (max-width: 599px) {
+  /* The app bar's Toolbar drops from 64px to 56px below the sm breakpoint. */
+  .sj-board { height: calc(100dvh - 56px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

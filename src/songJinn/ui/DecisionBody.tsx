@@ -106,7 +106,9 @@ export const DecisionBody = ({
     const firstTroop = decision.troops !== undefined && decision.troops.length > 0 ? decision.troops[0] : null;
     setReady(firstTroop === null ? [] : zeros(firstTroop.max));
     setStandby(firstTroop === null ? [] : zeros(firstTroop.max));
-    setSecond(decision.troops !== undefined && decision.troops.length > 0 ? decision.troops[0].key : null);
+    setSecond(decision.kind === "rescue" || decision.troops === undefined || decision.troops.length === 0
+      ? null
+      : decision.troops[0].key);
   }, [decision.id]);
 
   const troop = decision.troops?.find((t) => t.key === troopKey) ?? null;
