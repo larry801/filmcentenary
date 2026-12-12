@@ -37,6 +37,12 @@ IE_SEEDS=IE-SIM-1,IE-SIM-2 npx jest --testPathPatterns "tools/ie-sim" \
 - `fullGame.test.ts` — one fixed-seed match from campaign turn 1 through a real
   Great War outbreak and GW turns 0–5, all six seats human-controlled (no
   `G.bots`), asserting printed milestones and no refused move (~35 s).
+- `soloProgress.test.ts` — the solo page's progress contract: five seeded full
+  games driven one seat at a time from its own redacted view, plus the six
+  `Local()` clients the page actually wires. A campaign seed pays the engine's
+  per-move draft and freeze over the whole state, so the file takes minutes (own
+  CI job); the fixture-only dead-seat checks stay in
+  `src/…/soloProgress.test.ts`.
 - `determinism.test.ts` — D-group protocol gate: one seed through the real
   reducer hashes identically at every sampled step, with a negative control
   (~2 min, own CI job).
