@@ -390,11 +390,21 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 
 .ie-map-wrap > .ie-map-legend { flex: 0 0 auto; }
 
-/* The floating bar shares the map's bottom edge with this legend.  It is a
-   narrow vertical column, so the row only reserves as much as its widest chip
-   (the seat's printed name, or the Hand button with its count); the ⓘ button
-   and the help text then flow to its right instead of under it. */
-.ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend { padding-left: 140px; }
+/* The floating bar shares the map's bottom edge with this legend and the map's
+   framing bar at the top shares the stage with it too. Both read one width
+   (`--ie-hud-inset`, set in `20-shell.css`): the docks down the top-left corner
+   and the cards above the bottom-left one are one column, and the legend and
+   the framing bar step clear of it instead of running under it. */
+.ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend { padding-left: var(--ie-hud-inset); }
+
+/* A bar on the bottom-left edge (the mode without a drawer) forces the framing
+   bar and its popovers to its right. */
+.ie-map-stage[data-hud-side="bottom"] .ie-map-views { left: calc(var(--ie-map-inset) + var(--ie-hud-inset)); }
+
+.ie-map-stage[data-hud-side="bottom"] .ie-map-menu,
+.ie-map-stage[data-hud-side="bottom"] .ie-map-picker-slot {
+  left: calc(var(--ie-map-inset) + var(--ie-hud-inset));
+}
 
 .ie-map-views {
   flex: 0 0 auto;

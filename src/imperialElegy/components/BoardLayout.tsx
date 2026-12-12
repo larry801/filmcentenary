@@ -14,6 +14,9 @@ import {IEBadge, IESurface} from "./theme";
 import {bi, PHASE_LABEL} from "./boardHelpers";
 import {LogList} from "./LogList";
 import type {CardFaceMode} from "./preferences";
+import {cardChipLabel, cardDisplayName, pinHomeCards} from "./cardDisplay";
+import {cardById} from "../engine/deck";
+import type {OrdersTab} from "./OrdersPanel";
 import {MapPanel} from "./MapPanel";
 import {SpaceActionPopover} from "./SpaceActionPopover";
 import {SpaceActionsPanel, SpaceDetailPanel, SpaceUnitPicker} from "./SpacePanel";
@@ -48,7 +51,7 @@ import {Toast} from "./Toast";
 import {TabletopPanel} from "./TabletopPanel";
 import {readShowUnavailable, writeShowUnavailable} from "./preferences";
 import {MobileDock, type MobileDockTab} from "./MobileDock";
-import {MapHud} from "./MapHud";
+import {MapHud, type MapHudCardDock, type MapHudDock} from "./MapHud";
 import type {MobileTab} from "./modelValues";
 import {isReferenceShortcut} from "./referenceShortcut";
 import {phaseAnchor} from "./phaseSteps";
@@ -163,6 +166,103 @@ const RulesReference = ({locale}: {locale: "en" | "zh_CN"}) => (
     <p>{locale === "zh_CN" ? "资产来自 VASSAL 模块 1.1.0-beta.4；卡牌文字以卡面为准，OCR 仅作辅助。威廉二世 #82 与法国目标 #22 为文本重建，详见 docs/imperial-elegy/CORRECTIONS.md。" : "Assets come from VASSAL module 1.1.0-beta.4; card text follows the printed faces and OCR was advisory only. Wilhelm II #82 and French goal #22 are text reconstructions; see docs/imperial-elegy/CORRECTIONS.md."}</p>
   </div>
 );
+
+/** What the floating bar's 空间 and 海军 docks print. */
+export interface SpaceDockProps extends OrdersSlice {
+  /** The `ie_show_unavailable` preference, live from the Display menu / the fold itself. */
+  showUnavailable?: boolean;
+  setShowUnavailable?: (open: boolean) => void;
+}
+
+/**
+ * The floating bar's 空间 dock: the selected space's legal rows, built by the same
+ * `useSpaceActions` and printed by the same `SpaceActionsPanel` as the drawer's
+ * Actions page, so labels, costs and printed refusals cannot drift.
+ */
+export const SpaceDock = (props: SpaceDockProps) => {
+  const {
+    G, viewer, me, locale, t, phase, canAct, cpBudget, canActionCard, pending, war,
+    gwJointNavalAllies, gwJointNavalUnitIds,
+    polishReserve, setPolishReserve, deployLimit, deployFree, canDeployHere, canGwDraft, canGwDeployHere,
+    polishArmyDecision, polishReserveDecision, myOnMapArmies, myForts, myMinorAllies, ownLandInSelected,
+    ownNavalInSelected, potentialLandTargets, potentialNavalTargets, doAction, moves,
+    selected, selectedUnit, setSelectedUnit, selectedUnitDef,
+    startMoveTargeting, battleFrom, setBattleFrom, navalFrom, setNavalFrom,
+    onOpenReference, showUnavailable, setShowUnavailable,
+  } = props;
+  const rows = useSpaceActions({
+    G, viewer, phase, selected, selectedUnit,
+    cp: cpBudget(), canAct, canActionCard, war, me, moves, doAction,
+    myOnMapArmies, myForts, myMinorAllies, ownLandInSelected, ownNavalInSelected,
+    potentialLandTargets, potentialNavalTargets, deployLimit, deployFree, canDeployHere,
+    canGwDraft, canGwDeployHere, polishArmyDecision, polishReserveDecision, polishReserve,
+    gwJointNavalAllies, gwJointNavalUnitIds, startMoveTargeting,
+    startBattle: () => battleFrom !== selected && setBattleFrom.current(selected),
+    startNavalBattle: () => navalFrom !== selected && setNavalFrom.current(selected),
+    locale, battleFrom, navalFrom,
+  });
+  return (
+    <SpaceActionsPanel
+      G={G} selected={selected} viewer={viewer} me={me} locale={locale} t={t} phase={phase} canAct={canAct}
+      onOpenReference={onOpenReference}
+      rows={rows}
+      cpRemaining={cpBudget()}
+      polishReserve={polishReserve} setPolishReserve={setPolishReserve}
+      selectedUnitDef={selectedUnitDef} setSelectedUnit={setSelectedUnit}
+      battleFrom={battleFrom} setBattleFrom={(id) => setBattleFrom.current(id)}
+      navalFrom={navalFrom} setNavalFrom={(id) => setNavalFrom.current(id)}
+      showUnavailable={showUnavailable} setShowUnavailable={setShowUnavailable}
+    />
+  );
+};
+
+/**
+ * The floating bar's 海军 dock: the three naval flows the drawer's 海军 page
+ * holds (amphibious, transport, interception), from the same slice.
+ */
+export const NavalDock = (props: OrdersSlice) => {
+  const {
+    G, viewer, locale, t,
+    amphibiousVisible, amphibiousOrigins, amphibiousFromValue, setAmphibiousFrom, amphibiousTargets,
+    amphibiousToValue, setAmphibiousTo, amphibiousArmies, amphibiousArmyValue, toggleAmphibiousArmy,
+    amphibiousCanGo, amphibiousReason, amphibiousCheck, transportVisible, transportOrigins,
+    transportFromValue, setTransportFrom, transportLands, transportLandValue, setTransportLand,
+    transportTargets, transportToValue, setTransportTo, transportFleet, transportCanGo, transportReason,
+    interceptVisible, lastNavalBox, lastNavalMover, interceptPorts, interceptPortValue, setInterceptPort,
+    interceptCheck, interceptReason, beginAmphibiousTargeting, beginNavalTransportTargeting,
+    beginNavalInterceptTargeting, doAction, moves,
+  } = props;
+  if (!amphibiousVisible && !transportVisible && !interceptVisible) {
+    return <div className="ie-muted">{bi(locale, "No naval action is offered right now.", "当前没有可执行的海军行动。")}</div>;
+  }
+  return (
+    <>
+      {amphibiousVisible && viewer !== null && (
+        <AmphibiousPanel show G={G} viewer={viewer} locale={locale} t={t}
+          amphibiousOrigins={amphibiousOrigins} amphibiousFromValue={amphibiousFromValue} setAmphibiousFrom={setAmphibiousFrom}
+          amphibiousTargets={amphibiousTargets} amphibiousToValue={amphibiousToValue} setAmphibiousTo={setAmphibiousTo}
+          amphibiousArmies={amphibiousArmies} amphibiousArmyValue={amphibiousArmyValue} toggleAmphibiousArmy={toggleAmphibiousArmy}
+          amphibiousCanGo={amphibiousCanGo} amphibiousReason={amphibiousReason} amphibiousCheck={amphibiousCheck as never}
+          onPickMap={beginAmphibiousTargeting} doAction={doAction} moves={moves}/>
+      )}
+      {transportVisible && viewer !== null && (
+        <NavalTransportPanel show G={G} viewer={viewer} locale={locale} t={t}
+          transportOrigins={transportOrigins} transportFromValue={transportFromValue} setTransportFrom={setTransportFrom}
+          transportLands={transportLands} transportLandValue={transportLandValue} setTransportLand={setTransportLand}
+          transportTargets={transportTargets} transportToValue={transportToValue} setTransportTo={setTransportTo}
+          transportFleet={transportFleet} transportCanGo={transportCanGo} transportReason={transportReason}
+          onPickMap={beginNavalTransportTargeting} doAction={doAction} moves={moves}/>
+      )}
+      {interceptVisible && (
+        <NavalInterceptPanel show lastNavalBox={lastNavalBox as SpaceId} lastNavalMover={lastNavalMover}
+          viewer={viewer} locale={locale} t={t}
+          interceptPorts={interceptPorts} interceptPortValue={interceptPortValue} setInterceptPort={setInterceptPort}
+          interceptCheck={interceptCheck as never} interceptReason={interceptReason}
+          onPickMap={beginNavalInterceptTargeting} doAction={doAction} moves={moves}/>
+      )}
+    </>
+  );
+};
 
 // Turn panel tabs
 
@@ -515,7 +615,15 @@ export const ReferenceRegion = (props: ReferenceSlice) => {
  * language, so the board passes its own `locale`/`t` or every bilingual string
  * falls back to English.
  */
-export const HandRegion = (props: HandSlice & {locale: "en" | "zh_CN"; t: T; decisionPeek?: boolean; decisionPeekLabel?: string; inert?: boolean}) => <HandTray {...props} compact/>;
+export const HandRegion = (props: HandSlice & {
+  locale: "en" | "zh_CN";
+  t: T;
+  decisionPeek?: boolean;
+  decisionPeekLabel?: string;
+  inert?: boolean;
+  /** The drawer prints the hand's rows only (the floating bar's card dock). */
+  handOnly?: boolean;
+}) => <HandTray {...props} compact/>;
 
 // ---------------------------------------------------------------------------
 // Shell
@@ -547,6 +655,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     panelOpen, setPanelOpen, isBotViewer, canAct,
     railTab, setRailTab,
   } = core;
+  const {navalVisible, setOrdersTab} = orders;
+  const [dockOrdersTab, setDockOrdersTab] = React.useState<OrdersTab>("actions");
   const {spaceActionRowsFor} = orders;
   const {selected, onSelect, modePill, mapTargets, mapFocusedTarget, chooser, targeting} = interaction;
   /**
@@ -657,6 +767,35 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const expandDecision = pending !== null && pending.id === collapsedDecisionId
     ? () => setCollapsedDecisionId(null)
     : undefined;
+
+  /**
+   * The floating bar's card dock: the hand drawer shows the hand's rows instead
+   * of its header (cards, operations and the inspector), so the full-screen bar
+   * carries the cards themselves. A bot seat's board and a decision already owed
+   * keep the ordinary drawer (and the card chips are drawn disabled).
+   */
+  // `core.handOnly` asks for the whole drawer instead of the bar's card dock:
+  // the board flips it for a bot seat or an owed decision, the rules suites set
+  // it to read the drawer's own controls.
+  // `core.handOnly` asks for the whole drawer instead of the bar's card dock:
+  // the board flips it for a bot seat or an owed decision, the rules suites set
+  // it to read the drawer's own controls.
+  const showCards = core.handOnly === undefined ? !isBotViewer && !decisionOwed : !core.handOnly;
+  /** Open the left drawer on the hand, or on one card of it (the bar's card chip). */
+  const openHandAt = (cardId: string | null): void => {
+    setPanelOpen(false);
+    setTrayOpen(true);
+    setTrayExpanded(false);
+    setHandFocus(cardId);
+  };
+  const [handFocus, setHandFocus] = React.useState<string | null>(null);
+  // The drawer opens on the card its chip named; once the card is out of the hand
+  // the drawer falls back to the whole hand, and a hand opened any other way
+  // (the 指令 drawer, Esc, the bar's 更多 chip) starts on the rows.
+  const focusedHandCard = handFocus !== null && hand.hand.includes(handFocus) ? handFocus : null;
+  React.useEffect(() => {
+    if (focusedHandCard !== null) setHandFocus(null);
+  }, [focusedHandCard]);
 
   /**
    * The battle report is public state: every client raises the same dialog and
@@ -1010,41 +1149,138 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     </>
   );
 
-  // The floating bar replaces the status row's two drawer buttons, so it is
-  // always on a desktop; in full screen it also carries the seat and the way
-  // out. It reads no figures of its own — CP stays in the status row and the
-  // turn panel. A phone keeps its dock outside the mode, where the bar would
-  // only repeat it.
+  /**
+   * The left drawer's docks, as the floating bar prints them: 战局 / 记录 open the
+   * drawer at that tab (the same bodies the tab strip shows), 行动 at the Orders
+   * tab's Actions page and 海军 at its Naval page. The chip that was last opened
+   * stays lit while the drawer is up, so the bar reads as a tab strip too.
+   */
+  const openDrawerDock = (tab: TurnTab, orders?: OrdersTab) => () => {
+    if (panelOpen && railTab === tab && dockOrdersTab === (orders ?? "actions")) {
+      setPanelOpen(false);
+      return;
+    }
+    setTrayOpen(false);
+    setTrayExpanded(false);
+    setRailTab(tab);
+    if (orders !== undefined) setOrdersTab(orders);
+    setPanelOpen(true);
+  };
+  const drawerDockLit = (tab: TurnTab, orders?: OrdersTab): boolean =>
+    !isPhone && panelOpen && railTab === tab && dockOrdersTab === (orders ?? "actions");
+  /** A dock (not the whole drawer) is in front: the drawer prints that body alone. */
+  const dockOpen = drawerDockLit("war") || drawerDockLit("log") ||
+    drawerDockLit("action", "actions") || drawerDockLit("action", "space") ||
+    (navalVisible && drawerDockLit("action", "naval"));
+  const hudDocks: MapHudDock[] = isPhone ? [] : [
+    {
+      key: bi(locale, "War", "战局"),
+      label: bi(locale, "War", "战局"),
+      title: bi(locale, "War: the limited war and the Great War", "战局：有限战争与大战"),
+      selected: drawerDockLit("war"),
+      onOpen: openDrawerDock("war"),
+    },
+    {
+      key: bi(locale, "Log", "记录"),
+      label: bi(locale, "Log", "记录"),
+      title: bi(locale, "Log: the public history", "记录：公开战报"),
+      selected: drawerDockLit("log"),
+      onOpen: openDrawerDock("log"),
+    },
+    {
+      key: bi(locale, "Actions", "行动"),
+      label: bi(locale, "Actions", "行动"),
+      title: bi(locale, "Actions: every action this space allows", "行动：此空间可执行的全部行动"),
+      selected: drawerDockLit("action", "actions"),
+      onOpen: openDrawerDock("action", "actions"),
+    },
+    // The naval page only exists while a naval flow is offered (unlike the War
+    // tab, which also holds declarations), so the dock follows the page.
+    ...(navalVisible ? [{
+      key: bi(locale, "Naval", "海军"),
+      label: bi(locale, "Naval", "海军"),
+      title: bi(locale, "Naval: amphibious assault, sea transport and interception", "海军：两栖登陆、海上运输与拦截"),
+      selected: drawerDockLit("action", "naval"),
+      onOpen: openDrawerDock("action", "naval"),
+    }] : []),
+    {
+      key: bi(locale, "Space", "空间"),
+      label: bi(locale, "Space", "空间"),
+      title: bi(locale, "Space: this space's details and actions", "空间：此空间详情与行动"),
+      selected: drawerDockLit("action", "space"),
+      onOpen: openDrawerDock("action", "space"),
+    },
+  ];
+  // One chip per card: a card is one press from the map. A card adds nothing to
+  // a decision already owed (the engine refuses it) or to a bot seat's read-only
+  // board, so it is disabled with its reason instead of opening a dead drawer.
+  const hudCards: MapHudCardDock[] | undefined = isPhone || viewer === null || !showCards ? undefined
+    : pinHomeCards(hand.hand).map((id) => {
+      const card = cardById(id);
+      const label = cardChipLabel(card, locale);
+      return {
+        key: id,
+        label,
+        cp: card.cp,
+        title: bi(locale,
+          `${cardDisplayName(card, locale)} · ${card.cp} CP: open the hand on this card`,
+          `${cardDisplayName(card, locale)} · ${card.cp} CP：在手中打开此牌`),
+        selected: false,
+        disabledTitle: decisionOwed
+          ? bi(locale, "Answer the decision first — the hand opens afterwards", "请先作答待答决策——之后即可展开手牌")
+          : isBotViewer
+            ? bi(locale, "A bot seat's board is read-only", "机器人座位仅供观看")
+            : undefined,
+        onOpen: () => openHandAt(id),
+      };
+    });
+  // The hand's other contents (goals, the chain, cards shown) stay one chip: the
+  // rows are the cards themselves.
+  const hudMore: MapHudDock | undefined = hudCards !== undefined && hudCards.length > 0
+    ? {
+      key: "more",
+      label: bi(locale, "More", "更多"),
+      title: bi(locale, "Goals, the CP chain and cards shown this phase", "国家目标、CP 链与本阶段已展示的牌"),
+      onOpen: () => openHandAt(null),
+    }
+    : undefined;
+  const hudDrawer: MapHudDock | undefined = !isPhone
+    ? {
+      key: bi(locale, "Orders", "指令"),
+      label: bi(locale, "Orders", "指令"),
+      title: bi(locale, "The Orders drawer: the turn panel, the mat and the hand", "指令抽屉：回合面板、面板与手牌"),
+      selected: panelOpen && !decisionOwed,
+      onOpen: () => { if (panelOpen) setPanelOpen(false); else openOrders(); },
+    }
+    : undefined;
+  const hudDecision: MapHudDock | undefined = !isPhone && decisionOwed
+    ? {
+      key: "decision",
+      label: decidingLabel ?? bi(locale, "Decision", "决策"),
+      title: bi(locale, "Answer the decision: this panel is the answer sheet", "作答决策：此面板即答题处"),
+      onOpen: () => openOrders(),
+    }
+    : undefined;
+  // A phone's dock is its own route to every body, so its bar keeps the way out.
+  // The docks and the card chips follow the drawer they open, which is desktop-only.
   const hud = (!isPhone || mapFullscreen) ? (
     <MapHud
       locale={locale}
       label={mapFullscreen
         ? bi(locale, "Full-screen map", "全屏地图")
         : bi(locale, "Map controls", "地图操作")}
-      seat={viewer !== null
-        ? seatPowerName(t, viewer, locale, auFormedForState(G))
-        : t.spectators}
-      orders={!isPhone ? {
-        open: panelOpen,
-        decision: decisionOwed,
-        pip: pending !== null && viewer !== null && pending.power === viewer,
-        onToggle: toggleOrders,
-      } : undefined}
-      // The Hand button opens the same left drawer the status row used to; a
-      // phone keeps the dock's Hand tab instead.
-      hand={!isPhone && viewer !== null ? {
-        label: t.hand,
-        count: hand.hand.length,
-        showCount: !G.gw?.active,
-        open: handShown,
-        // A decision folds the drawer and is answered in its own dialog;
-        // opening the hand underneath it would be a dead click.
-        disabled: decisionOwed,
-        disabledTitle: bi(locale,
-          "Answer the decision first — the hand opens afterwards",
-          "请先作答决策——之后即可展开手牌"),
-        onToggle: toggleHand,
-      } : undefined}
+      exitOnly={isPhone}
+      docks={isPhone ? [] : hudDocks}
+      // In full screen the drawer is off, so the docks climb to the top-left and
+      // the cards close the column above the corner; with the drawer up the
+      // column ducked out of its way (it would sit under the drawer anyway).
+      // The column ducks under the hand drawer too: the drawer covers it, and the
+      // bar's own cards would otherwise open behind it.
+      stack={mapFullscreen && !panelOpen && !handShown ? "top" : "bottom"}
+      cards={hudCards}
+      more={hudMore}
+      drawer={hudDrawer}
+      decision={hudDecision}
       onExit={mapFullscreen ? toggleMapFullscreen : undefined}
     />
   ) : undefined;
@@ -1150,6 +1386,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             fullscreen={mapFullscreen}
             onToggleFullscreen={toggleMapFullscreen}
             hud={hud}
+            hudSide={mapFullscreen && !panelOpen && !handShown ? "top" : "bottom"}
           />
         </div>
 
@@ -1177,7 +1414,14 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           }}
           onToggleExpanded={() => setTrayExpanded((value) => !value)}
         >
-          <div className="ie-turn-slot" data-open={panelOpen ? "true" : "false"} inert={!isPhone && !panelOpen}>
+          <div
+            className="ie-turn-slot"
+            data-open={panelOpen ? "true" : "false"}
+            // The bar opened one of the five docks: the drawer prints that body
+            // alone (its own head, tabs and close button step aside).
+            data-dock={dockOpen ? "true" : "false"}
+            inert={!isPhone && !panelOpen}
+          >
           {!isPhone && panelOpen && (
             <button
               type="button"
@@ -1185,7 +1429,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
               data-testid="ie-panel-close"
               aria-label={bi(locale, "Close the orders", "关闭指令")}
               title={bi(locale, "Close (Esc)", "关闭（Esc）")}
-              onClick={() => setPanelOpen(false)}
+              onClick={() => { setPanelOpen(false); setRailTab("action"); }}
             >
               <Icon name="close" size={16}/>
             </button>
@@ -1220,7 +1464,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
               else setRailTab(next);
             }}
             tabs={{
-              action: (
+              action: dockOrdersTab === "space" && viewer !== null && !decisionOwed ? (
+                <SpaceDock {...orders}/>
+              ) : dockOrdersTab === "naval" && navalVisible && viewer !== null && !decisionOwed ? (
+                <NavalDock {...orders}/>
+              ) : (
                 <>
                   {/* While another seat's decision, a battle or the result owns
                       this body, a required card choice falls back to the inline
@@ -1310,6 +1558,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             decisionPeekLabel={decidingLabel}
             confirmActions={confirmActions}
             inert={!isPhone && !handShown}
+            handOnly={!isPhone && showCards}
           />
         </MobileDock>
         {chooser !== null && (
@@ -1351,7 +1600,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           blocker, and inline it pushed the action list below the fold. Another
           seat's decision (and a battle or the result) stays in the Orders body. */}
       <DecisionModal
-        open={decisionModalOpen}
+        open={decisionModalOpen && !(mapFullscreen && !isPhone)}
         onCollapse={collapseDecision}
         // The dialog covers the dock's Undo button, and a misclick is a likely
         // reason the decision is open at all, so repeat the control here.

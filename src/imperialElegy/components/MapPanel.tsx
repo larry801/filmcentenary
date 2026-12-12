@@ -79,6 +79,8 @@ export interface MapPanelProps {
   renderActions?: (space: SpaceId, close: () => void, point: {clientX: number; clientY: number} | null) => React.ReactNode;
   /** Placement on the 3D table's printed influence chart. */
   mpit?: TableMpitControl | null;
+  /** Which corner of the stage the floating bar (`hud`) occupies. */
+  hudSide?: "bottom" | "top";
   /** Whether the full-screen map mode is on (the bar's chip reflects it). */
   fullscreen?: boolean;
   /** Toggles the full-screen map mode; the board owns the state. */
@@ -102,7 +104,8 @@ export const MapPanel = ({
   view = "sheet", art = "felt", counters = "standee", onViewChange, onArtChange, onCountersChange,
   directMoveEnabled = false, onDirectMoveChange, directMove = null,
   onOpenReference, onOpenOrders,
-  renderActions, mpit = null, fullscreen = false, onToggleFullscreen, hud, menuDefaultOpen = false,
+  renderActions, mpit = null, fullscreen = false, onToggleFullscreen, hud, hudSide = "bottom",
+  menuDefaultOpen = false,
 }: MapPanelProps) => {
   // The printed map is 6693 units wide (four pixels per space on a phone), so it
   // opens on the seat's capital and every theatre is one press away.
@@ -365,7 +368,10 @@ export const MapPanel = ({
           </div>
         )}
 
-        <div className="ie-map-views" data-testid="ie-map-views" role="group"
+        {/* The floating bar's panel of docks sits above this stage's top-left
+            corner; the bar's `data-side` says which edge it took, so the
+            framing bar and the legend step clear of it (`50-map.css`). */}
+        <div className="ie-map-views" data-testid="ie-map-views" data-hud-side={hudSide} role="group"
           aria-label={bi(locale, "Map framing", "地图取景")}>
           {/* Three controls, not eleven. Everything else (presentation,
               materials, atlas sheets, theatre list, whole map, capital, the

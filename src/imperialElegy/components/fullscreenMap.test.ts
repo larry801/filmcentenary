@@ -117,7 +117,7 @@ describe("full-screen map: the body class carries the mode", () => {
       .toContainEqual({property: "grid-template-areas", value: '"map"'});
   });
 
-  test("the floating bar is a vertical column over the map's bottom-left, under the drawers", () => {
+  test("the floating bar is a column down the map's left edge, under the drawers", () => {
     const hud = ruleFor(shell, ".ie-map-hud");
     expect(hud).toContainEqual({property: "position", value: "absolute"});
     expect(hud).toContainEqual({property: "left", value: "8px"});
@@ -132,25 +132,52 @@ describe("full-screen map: the body class carries the mode", () => {
     expect(zIndex).toBeLessThan(30);
   });
 
-  test("an open left drawer slides the bar clear of it", () => {
-    const shifted = rules(shell).filter((entry) =>
-      entry.selector.includes(".ie-map-hud") &&
-      (entry.selector.includes("data-orders-open") || entry.selector.includes("data-hand-open")));
-    expect(shifted).toHaveLength(1);
-    // Desktop only: the drawer and the gutter are a >=768 px geometry.
-    expect(shifted[0].ancestors.join(" ")).toContain("min-width: 768px");
-    expect(shifted[0].declarations).toContainEqual({
-      property: "left", value: "calc(var(--ie-orders-drawer) + 8px)",
-    });
+  test("the bar hangs from the top corner in full screen and from the bottom otherwise", () => {
+    // The five docks take the left edge from the top in the mode; with a drawer
+    // up (or outside the mode) the column keeps the bottom-left corner, above
+    // the legend, so it never sits under the drawer.
+    expect(ruleFor(shell, '.ie-map-hud[data-stack="top"]'))
+      .toContainEqual({property: "top", value: "8px"});
+    expect(ruleFor(shell, '.ie-map-hud[data-stack="top"]'))
+      .toContainEqual({property: "bottom", value: "auto"});
+    expect(ruleFor(shell, '.ie-map-hud[data-stack="bottom"]'))
+      .toContainEqual({property: "bottom", value: "8px"});
+    // The cards are a two-column grid: twelve cards stay a block, not a column.
+    const cards = ruleFor(shell, ".ie-map-hud-hand");
+    expect(cards).toContainEqual({property: "display", value: "grid"});
+    expect(cards).toContainEqual({property: "grid-template-columns", value: "repeat(2, minmax(0, 1fr))"});
   });
 
-  test("the map's legend reserves the vertical column's width", () => {
+  test("one width variable is shared by the bar, the framing bar and the legend", () => {
+    // The docks and the cards are one column of chips: everything the map draws
+    // in that column's row reads `--ie-hud-inset` from the shell.
+    expect(ruleFor(shell, ":root")).toContainEqual({property: "--ie-hud-inset", value: "156px"});
+    expect(ruleFor(phone, ":root")).toContainEqual({property: "--ie-hud-inset", value: "52px"});
+    expect(ruleFor(map, '.ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend'))
+      .toContainEqual({property: "padding-left", value: "var(--ie-hud-inset)"});
+    expect(ruleFor(map, '.ie-map-stage[data-hud-side="bottom"] .ie-map-views'))
+      .toContainEqual({property: "left", value: "calc(var(--ie-map-inset) + var(--ie-hud-inset))"});
+  });
+
+  test("a dock opened from the bar prints its body alone in the drawer", () => {
+    // The drawer's chrome (the summary bar, the tab strip, the tabs) steps aside
+    // for a dock; the bar's lit chip is the way back.
+    // The sheet groups selectors one per line, and the suite collapses whitespace.
+    const chrome = rules(shell).filter((entry) =>
+      entry.selector.includes('.ie-turn-slot[data-dock="true"]') &&
+      entry.declarations.some((declaration) => declaration.property === "display" && declaration.value === "none"));
+    expect(chrome).toHaveLength(1);
+    for (const part of [".ie-dock-bar", ".ie-turn-tabs"]) {
+      expect(chrome[0].selector).toContain(part);
+    }
+  });
+
+  test("the map's legend reserves the column's width", () => {
     // The bar and the legend share the map's bottom edge; without the inset the
-    // bar covers the legend's ⓘ button (the click test caught it). The column
-    // is only as wide as its widest chip in either mode (the exit is a symbol),
-    // so one inset serves both.
+    // bar covers the legend's ⓘ button (the click test caught it). One variable
+    // serves the column in both modes.
     const normal = ruleFor(map, '.ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend');
-    expect(normal).toContainEqual({property: "padding-left", value: "140px"});
+    expect(normal).toContainEqual({property: "padding-left", value: "var(--ie-hud-inset)"});
     expect(rules(map).filter((entry) =>
       entry.selector.includes("body.ie-map-fullscreen") &&
       entry.selector.includes(".ie-map-legend"))).toEqual([]);
@@ -201,9 +228,12 @@ describe("full-screen map: the phone", () => {
 
   test("the scrollable legend reserves the bar's width", () => {
     const padded = rules(phone).filter((entry) =>
-      entry.selector.includes("data-hud") && entry.selector.includes(".ie-map-legend"));
-    expect(padded).toHaveLength(1);
-    expect(padded[0].declarations).toContainEqual({property: "padding-left", value: "140px"});
+      entry.selector.includes("data-hud") && entry.selector.includes(".ie-map-legend") &&
+      entry.declarations.some((declaration) => declaration.property === "padding-left"));
+    expect(padded.length).toBeGreaterThanOrEqual(1);
+    for (const entry of padded) {
+      expect(entry.declarations).toContainEqual({property: "padding-left", value: "var(--ie-hud-inset)"});
+    }
   });
 
   test("the menu is a sheet under the framing bar", () => {

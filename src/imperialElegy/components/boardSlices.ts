@@ -28,7 +28,7 @@ const CORE_KEYS = [
   "mapLegalTargets",
   "canSpend", "dockVisible", "dockSummary", "dockNextSteps", "dockCollapsed", "setDockCollapsed", "isCurrentSeat",
   "isPhone", "mobileTab", "setMobileTab", "trayOpen", "setTrayOpen", "trayExpanded", "setTrayExpanded",
-  "panelOpen", "setPanelOpen", "mapFullscreen", "setMapFullscreen",
+  "panelOpen", "setPanelOpen", "mapFullscreen", "setMapFullscreen", "handOnly",
   "otherSeatPending", "seatUi", "pendingPrompt", "pendingKind", "responseWindow", "handChoicesHint",
   "cardFaceMode", "setCardFaceMode", "confirmActions", "setConfirmActions", "board", "setBoard", "railTab", "setRailTab", "choiceKinds",
   "mapView", "setMapView", "tableArt", "setTableArt", "tableCounters", "setTableCounters",

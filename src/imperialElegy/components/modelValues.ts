@@ -423,6 +423,8 @@ export interface ModelValues {
   onToggleExpanded: () => void;
   trayOpen: boolean;
   panelOpen: boolean;
+  /** The rules suites' seam: keep the whole hand drawer instead of the bar's card dock. */
+  handOnly: boolean;
   setPanelOpen: (open: boolean) => void;
   /** The map owns the whole browser viewport (site bar, strip and footer hidden). */
   mapFullscreen: boolean;

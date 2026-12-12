@@ -1,6 +1,8 @@
 /* Every max-width: 767px rule and the mobile dock. Loaded last. */
 
 @media (max-width: 767px) {
+  /* The bar is the exit alone on a phone, so the map controls reserve a square. */
+  :root { --ie-hud-inset: 52px; }
   .ie-surface { padding: 6px; }
   .ie-board {
     height: calc(100dvh - 48px);
@@ -51,11 +53,11 @@
   .ie-map-legend::-webkit-scrollbar { display: none; }
   .ie-map-legend > span { white-space: nowrap; }
   /* Full screen is the only place the bar shows on a phone, and there it is the
-     seat over the icon-only exit: reserve that much of the scroll row so the ⓘ
-     button still starts in view. */
+     icon-only exit: reserve that much of the scroll row so the ⓘ button still
+     starts in view. */
   .ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend,
   body.ie-map-fullscreen .ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend {
-    padding-left: 140px;
+    padding-left: var(--ie-hud-inset);
   }
   .ie-tray-head { flex-basis: 48px; }
   /* The hand is a vertical list at every width now, so a phone gets slightly
@@ -691,6 +693,7 @@
     bottom: 8px;
     z-index: 8;
   }
+
 }
 
 /* Full screen is the one mode where the viewport height is the board's, so the

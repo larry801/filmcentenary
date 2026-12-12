@@ -101,14 +101,25 @@ const greatWarState = (
   combatCardsInFront,
 });
 
-const html = (G: ImperialElegyState, playerID: string | null): string =>
+/**
+ * The board as static markup. The floating bar's card dock makes the desktop
+ * drawer print the hand's rows only (no head, chain or extras); `drawer: true`
+ * asks for the whole drawer for the rules tests that read its own controls,
+ * and `closed: true` leaves the board's default (a folded hand).
+ */
+const html = (
+  G: ImperialElegyState,
+  playerID: string | null,
+  {drawer = false, closed = false}: {drawer?: boolean; closed?: boolean} = {},
+): string =>
   renderToStaticMarkup(React.createElement(Board, {
     G,
     ctx: testCtx,
     moves: {},
     playerID,
-    handOpen: true,
-      expandHand: true,
+    ...(closed ? {} : {handOpen: true}),
+    expandHand: true,
+    handOnly: drawer,
   }));
 
 const buttonTag = (markup: string, testId: string): string =>
@@ -337,7 +348,7 @@ describe("Imperial Elegy board controls", () => {
 
   test("the Great War drops the settled World Tension and Alliance Track from the strip", () => {
     const G = freshGame();
-    const peace = html(G, "0");
+    const peace = html(G, "0", {drawer: true});
     expect(peace).toContain('data-testid="ie-track-wtt"');
     expect(peace).toContain('data-testid="ie-track-alliance"');
     expect(peace).not.toContain('data-testid="ie-status-wtt"');
@@ -370,7 +381,7 @@ describe("Imperial Elegy board controls", () => {
     G.powers.GE.hand = [first.id];
     G.powers.GE.cpChain = [second.id];
 
-    const peace = html(G, "0");
+    const peace = html(G, "0", {drawer: true});
     expect(peace).toContain('data-testid="ie-hand-count"');
     expect(peace).toContain('data-testid="ie-cp-chain"');
     expect(peace).toContain('data-testid="ie-dash-hand-');
@@ -481,7 +492,9 @@ describe("Imperial Elegy board controls", () => {
     G.powers.GE.cpChain = [first.id, second.id];
     G.cpRemaining = 0;
 
-    const ready = html(G, "0");
+    // The bar opens the drawer on the hand's rows; the CP chain (and the tray's
+    // head) live in the drawer itself, so this suite renders it as the drawer.
+    const ready = html(G, "0", {drawer: true});
     const readyButton = buttonTag(ready, "ie-use-cp-chain");
     expect(readyButton).toContain("使用 CP 链");
     expect(readyButton).not.toContain("disabled");
@@ -492,20 +505,20 @@ describe("Imperial Elegy board controls", () => {
 
     // A half-spent impulse cannot start a chain-funded action.
     G.cpRemaining = 2;
-    const halfSpent = html(G, "0");
+    const halfSpent = html(G, "0", {drawer: true});
     expect(buttonTag(halfSpent, "ie-use-cp-chain")).toContain("disabled");
     expect(halfSpent).toContain("请先结束本次行动");
 
     // Once used, the chain stays disabled for the phase; faceup cards stay visible.
     G.cpRemaining = 0;
     G.flags.cpChainSpent = true;
-    const used = html(G, "0");
+    const used = html(G, "0", {drawer: true});
     expect(buttonTag(used, "ie-use-cp-chain")).toContain("disabled");
     expect(used).toContain("本行动阶段已使用");
     expect(used).toContain(first.titleZh);
 
     G.flags.cpChainSpent = false;
-    const inactive = html(G, "1");
+    const inactive = html(G, "1", {drawer: true});
     expect(inactive).toContain("data-testid=\"ie-cp-chain\"");
     expect(buttonTag(inactive, "ie-use-cp-chain")).toContain("disabled");
   });
@@ -641,26 +654,27 @@ describe("Imperial Elegy board controls", () => {
     expect(spectator).not.toContain("data-testid=\"ie-mpit-controls\"");
   });
 
-  test("the floating bar carries the hand drawer's toggle, and the drawer starts inert", () => {
-    // The suite's `html` opens the hand for the tray's content; the board's own
-    // default (no `handOpen` prop) is the folded, inert drawer.
-    const markup = renderToStaticMarkup(React.createElement(Board, {
-      G: freshGame(),
-      ctx: testCtx,
-      moves: {},
-      playerID: "0",
-    }));
+  test("the floating bar carries one chip per card, and the drawer starts inert", () => {
+    // No `handOpen` prop: the board's own default is the folded, inert drawer.
+    // `drawer` asks for the whole drawer, as the rules suites read it.
+    const G = freshGame();
+    // `drawer` asks for the whole drawer, as the rules suites read it.
+    const markup = html(G, "0", {drawer: true, closed: true});
     // The status row's two text toggles are gone; the map's floating bar owns
-    // both drawers now.
+    // both drawers now, and each card in the hand is its own chip.
     expect(markup).not.toContain('data-testid="ie-hand-toggle"');
     expect(markup).not.toContain('data-testid="ie-panel-toggle"');
-    const toggle = buttonTag(markup, "ie-map-hud-hand");
-    expect(toggle).toContain('aria-expanded="false"');
-    expect(toggle).toContain('aria-controls="ie-hand-tray"');
-    expect(toggle).toContain("手牌");
+    // Every game dock is a chip of its own; 海军 waits for a naval flow.
+    for (const dock of ["战局", "记录", "行动", "空间"]) {
+      expect(buttonTag(markup, `ie-map-hud-dock-${dock}`)).toContain(dock);
+    }
+    // The seat's name is not printed on the bar: the tiles and the strip name it.
+    expect(markup).not.toContain('data-testid="ie-map-hud-seat"');
 
     // The drawer is off-canvas, hidden and out of the tab order until opened.
-    const tray = markup.match(/<section[^>]*data-testid="ie-hand-tray"[^>]*>/)?.[0] ?? "";
+    // (The bar's card dock prints its rows instead of its head; `drawer` asks
+    // for the whole drawer, which is what carries `data-open` and `inert`.)
+    const tray = markup.match(/<section[^>]*class="ie-hand-tray[^"]*"[^>]*>/)?.[0] ?? "";
     expect(tray).toContain('data-open="false"');
     expect(tray).toContain("inert");
 
@@ -669,11 +683,30 @@ describe("Imperial Elegy board controls", () => {
     expect(markup).toContain('data-orders-open="false"');
   });
 
-  test("a spectator gets no hand drawer toggle", () => {
+  test("the floating bar prints one chip per card, and opening one opens the hand", () => {
+    const G = freshGame();
+    // The board's own default (no `handOnly`): the drawer prints the bar's rows.
+    const markup = html(G, "0", {closed: true});
+    const chips = [...markup.matchAll(/data-testid="ie-map-hud-card-([A-Za-z]+-[A-Za-z0-9]+)"/g)]
+      .map((match) => match[1]);
+    // `pinHomeCards` order: the whole hand, card for card.
+    expect(chips).toEqual(G.powers.GE.hand);
+    const first = buttonTag(markup, `ie-map-hud-card-${chips[0]}`);
+    expect(first).toContain(`data-dock="${chips[0]}"`);
+    expect(first).toContain("ie-map-hud-chip-cp");
+    // The hand's other contents stay one chip behind the cards.
+    expect(buttonTag(markup, "ie-map-hud-more")).toContain("更多");
+    // And the drawer the bar opens prints the rows, not its own chrome.
+    expect(markup).toContain("ie-hand-tray-light");
+  });
+
+  test("a spectator gets no card chips", () => {
     const spectator = html(freshGame(), null);
-    expect(spectator).not.toContain('data-testid="ie-map-hud-hand"');
-    // Orders still explains the board to a spectator.
-    expect(spectator).toContain('data-testid="ie-map-hud-orders"');
+    // The hand is the seat's private property: a spectator's bar prints no cards.
+    expect(spectator).not.toContain('data-testid="ie-map-hud-card-');
+    expect(spectator).not.toContain('data-testid="ie-map-hud-cards"');
+    // The docks still explain the board to a spectator, and so does the drawer.
+    expect(spectator).toContain('data-testid="ie-map-hud-dock-战局"');
     expect(spectator).toContain('data-testid="ie-private-info"');
   });
 

@@ -1,110 +1,152 @@
 /**
- * The map's floating bar, a vertical column at the map's bottom-left like the
- * map's own zoom stack: the seat, the Orders drawer, the Hand drawer and (in
- * full screen) the way out. Outside full screen it replaces the status row's
- * two drawer buttons, so the map stays reachable after they are gone. A phone
- * keeps its bottom dock, so Orders/Hand are desktop-only there. The bar carries
- * no readouts of its own: CP stays in the status row and the turn panel.
+ * The map's floating bar, a panel of chips at the map's bottom-left:
+ *
+ *  - the game docks, one chip each — 战局 (War), 记录 (Log), 行动 (Actions; it
+ *    reads 决策 and carries a pip while a decision is owed), 海军 (Naval; present
+ *    only while a naval flow is offered) and 空间 (Space, this space's legal
+ *    actions) — each opening the same left drawer the Orders tab does at that
+ *    tab, and the chip that was last opened highlighted while the drawer is up;
+ *  - one chip per card in the hand, each opening the left drawer's 手牌 tab, so a
+ *    card is one press away without opening the hand first;
+ *  - outside full screen, a 指令 chip for the drawer itself; in full screen, the
+ *    way out.
+ *
+ * A decision or a battle turns the bar into the answer sheet: it lists the
+ * choices inline (`decision`) and the docks step aside, because the engine
+ * refuses every other control while one is owed. The bar carries no readout of
+ * its own and no seat name: CP stays in the status row and the turn panel, and
+ * the seat is named by the hotseat tabs and the strip.
  */
 import type {JSX} from "react";
 import {Icon} from "./Icon";
 import {bi} from "./boardHelpers";
 
-export interface MapHudOrders {
-  /** Whether the Orders drawer is open (the button reflects it). */
-  open: boolean;
-  /** A decision or battle is owed: the button says so and carries its pip. */
-  decision: boolean;
-  /** A decision *this* seat owes, drawn as the drawer's pip. */
-  pip: boolean;
-  onToggle: () => void;
+/**
+ * One game dock on the bar. Its label says which dock it is; the chip opens the
+ * left drawer at that tab (modelled on the map's view chips: always pressable,
+ * the one in front highlighted).
+ */
+export interface MapHudDock {
+  /** A stable key: the dock's name in each language, or a card id for a hand chip. */
+  key: string;
+  label: string;
+  /** The dock's tooltip: what opening it shows. */
+  title: string;
+  /** The dock last opened from the bar (it stays lit while the drawer is up). */
+  selected?: boolean;
+  /** An explanation for a chip that cannot be used right now (read-only seats). */
+  disabledTitle?: string;
+  onOpen: () => void;
 }
 
-export interface MapHudHand {
-  /** Cards in the seat's hand (not drawn with the Great War on: it has none). */
-  count: number;
-  /** Whether the count is drawn; false once the Great War discards the hand. */
-  showCount: boolean;
-  /** Whether the tray sheet is up (the button reflects it). */
-  open: boolean;
-  /** The tray's own title, so the button reads "手牌" / "Hand". */
-  label: string;
-  /** A decision owns the board (its dialog is up), so the sheet stays shut: the button is drawn but off, with the reason as tooltip. */
-  disabled?: boolean;
-  disabledTitle?: string;
-  onToggle: () => void;
+/** A hand card's chip: the card's name, opening the drawer on it. */
+export interface MapHudCardDock extends MapHudDock {
+  /** The printed CP value, drawn as the card's own badge. */
+  cp: number;
 }
 
 export interface MapHudProps {
   locale: "en" | "zh_CN";
-  /** The visible seat's printed name, or the spectator word. */
-  seat: string;
-  orders?: MapHudOrders;
-  hand?: MapHudHand;
+  /** 战局 / 记录 / 行动 / 海军 / 空间; a dock that cannot work is left out. */
+  docks?: readonly MapHudDock[];
+  /**
+   * The seat's hand, one chip per card in hand order. The Cards are the seat's
+   * private property: a spectator gets none.
+   */
+  cards?: readonly MapHudCardDock[];
+  /** The seat's goals and every other hand-tray extra behind one chip. */
+  more?: MapHudDock;
+  /** 指令: the left drawer itself (outside full screen the docks live in it too). */
+  drawer?: MapHudDock;
+  /**
+   * A decision this seat owes: the bar becomes the answer sheet, drawn from the
+   * same panel the drawer's 行动 tab prints (other seats' decisions are read-only
+   * there and keep the docks).
+   */
+  decision?: MapHudDock;
   /** The way out of full screen; omitted outside the mode, which has no exit. */
   onExit?: () => void;
+  /** A phone's dock is its own route to every body, so the bar keeps only the exit. */
+  exitOnly?: boolean;
+  /**
+   * Which edge of the stage the column hangs from. `top` is the full-screen map
+   * without a drawer: the five docks read down the top-left and the cards and
+   * the way out close the column above the corner, so the map's own framing bar
+   * (top) and legend (bottom) step clear of the bar's width.
+   */
+  stack?: "top" | "bottom";
   /** The toolbar's accessible name; the full-screen reading by default. */
   label?: string;
 }
 
-export const MapHud = ({
-  locale, seat, orders, hand, onExit, label,
-}: MapHudProps): JSX.Element => (
-  <div
-    className="ie-map-hud"
-    data-testid="ie-map-hud"
-    role="toolbar"
-    aria-orientation="vertical"
-    aria-label={label ?? bi(locale, "Full-screen map", "全屏地图")}
+const Chip = ({chip, testId, cp}: {chip: MapHudDock; testId: string; cp?: number}) => (
+  <button
+    type="button"
+    className={`ie-view-chip ie-map-hud-chip${chip.selected === true ? " selected" : ""}`}
+    data-testid={testId}
+    data-dock={chip.key}
+    aria-pressed={chip.selected === true}
+    title={chip.disabledTitle ?? chip.title}
+    onClick={chip.onOpen}
   >
-    <span className="ie-map-hud-seat" data-testid="ie-map-hud-seat">{seat}</span>
-    {orders !== undefined && (
-      <button
-        type="button"
-        className="ie-btn secondary ie-mini"
-        data-testid="ie-map-hud-orders"
-        aria-expanded={orders.open}
-        aria-controls="ie-dock"
-        onClick={orders.onToggle}
-      >
-        {orders.decision ? bi(locale, "Decision", "决策") : bi(locale, "Orders", "指令")}
-        {orders.pip && <i className="ie-panel-pip" aria-hidden="true"/>}
-      </button>
-    )}
-    {hand !== undefined && (
-      <button
-        type="button"
-        className="ie-btn secondary ie-mini"
-        data-testid="ie-map-hud-hand"
-        aria-expanded={hand.open}
-        aria-controls="ie-hand-tray"
-        disabled={hand.disabled === true}
-        title={hand.disabled === true
-          ? hand.disabledTitle
-          : hand.open
-            ? bi(locale, "Fold the hand", "收起手牌")
-            : bi(locale, "Open the hand", "展开手牌")}
-        onClick={hand.onToggle}
-      >
-        <span>{hand.label}</span>
-        {hand.showCount && (
-          <span className="ie-map-hud-hand-count" data-testid="ie-map-hud-hand-count">
-            {hand.count}
-          </span>
-        )}
-      </button>
-    )}
-    {onExit !== undefined && (
-      <button
-        type="button"
-        className="ie-btn secondary ie-mini"
-        data-testid="ie-map-fullscreen-exit"
-        aria-label={bi(locale, "Exit full screen", "退出全屏")}
-        title={bi(locale, "Exit full screen (Esc)", "退出全屏（Esc）")}
-        onClick={onExit}
-      >
-        <Icon name="minimize" size={16}/>
-      </button>
-    )}
-  </div>
+    <span className="ie-map-hud-chip-label">{chip.label}</span>
+    {cp !== undefined && <b className="ie-map-hud-chip-cp" aria-hidden="true">{cp}</b>}
+  </button>
 );
+
+export const MapHud = ({
+  locale, docks, cards, more, drawer, decision, onExit, exitOnly = false, stack = "bottom", label,
+}: MapHudProps): JSX.Element => {
+  const showsBar = exitOnly !== true;
+  return (
+    <div
+      className="ie-map-hud"
+      data-testid="ie-map-hud"
+      data-stack={stack}
+      role="toolbar"
+      aria-orientation="vertical"
+      aria-label={label ?? bi(locale, "Full-screen map", "全屏地图")}
+    >
+      {showsBar && decision !== undefined && (
+        <div className="ie-map-hud-decision" data-testid="ie-map-hud-decision" role="group"
+          aria-label={decision.label}>
+          <Chip chip={decision} testId="ie-map-hud-decision-chip"/>
+        </div>
+      )}
+      {showsBar && decision === undefined && (
+        <>
+          {drawer !== undefined && <Chip chip={drawer} testId="ie-map-hud-drawer"/>}
+          {docks !== undefined && docks.length > 0 && (
+            <div className="ie-map-hud-docks" data-testid="ie-map-hud-docks" role="group"
+              aria-label={bi(locale, "Panels", "面板")}>
+              {docks.map((dock) => (
+                <Chip key={dock.key} chip={dock} testId={`ie-map-hud-dock-${dock.key}`}/>
+              ))}
+            </div>
+          )}
+          {cards !== undefined && (
+            <div className="ie-map-hud-hand" data-testid="ie-map-hud-cards" role="group"
+              aria-label={bi(locale, "Hand", "手牌")}>
+              {cards.map((card) => (
+                <Chip key={card.key} chip={card} cp={card.cp} testId={`ie-map-hud-card-${card.key}`}/>
+              ))}
+              {more !== undefined && <Chip chip={more} testId="ie-map-hud-more"/>}
+            </div>
+          )}
+        </>
+      )}
+      {onExit !== undefined && (
+        <button
+          type="button"
+          className="ie-btn secondary ie-mini"
+          data-testid="ie-map-fullscreen-exit"
+          aria-label={bi(locale, "Exit full screen", "退出全屏")}
+          title={bi(locale, "Exit full screen (Esc)", "退出全屏（Esc）")}
+          onClick={onExit}
+        >
+          <Icon name="minimize" size={16}/>
+        </button>
+      )}
+    </div>
+  );
+};

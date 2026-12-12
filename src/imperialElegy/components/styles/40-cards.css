@@ -692,6 +692,33 @@ img.ie-card-face { background: var(--ie-paper-2); }
   }
 }
 
+@media (min-width: 768px) {
+  /* ------------------------------------------------------- the light hand dock
+     The floating bar prints one chip per card; opening one opens this drawer,
+     which then prints the hand's rows alone (no head, no chain, no extras), so
+     the cards on the bar and the drawer cannot disagree. */
+  .ie-table .ie-hand-tray-light {
+    border-radius: 0;
+    z-index: 26;
+  }
+
+  .ie-table .ie-hand-tray-light .ie-tray-body-light {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px 8px;
+  }
+
+  .ie-hand-tray-light .ie-hand { gap: 4px; }
+
+  .ie-hand-tray-light .ie-hand-hint {
+    display: block;
+    margin: 0 0 4px;
+    font-size: var(--ie-font-xs);
+    color: var(--ie-brass-soft);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ie-seat-tab-decide, .ie-inspector { animation: none; }
   .ie-track-strip *, .ie-turn-panel *, .ie-mat *, .ie-hand-tray * { transition: none !important; }

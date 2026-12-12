@@ -354,7 +354,13 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
   const deployLegal = enabledRows.some((item) => item.id === "deployReserves");
 
   return (
-    <section className="ie-space-actions" data-testid={`${testIdPrefix}space-actions`}>
+    <section
+      className="ie-space-actions"
+      data-testid={`${testIdPrefix}space-actions`}
+      // A floating surface (the full-screen bar's 空间 dock) is small: the legal
+      // rows lead and the folded refusals stay folded until asked for.
+      data-compact={showHead ? "false" : "true"}
+    >
       {showHead && <ActionsHeading G={G} selected={selected} locale={locale} t={t} testIdPrefix={testIdPrefix}/>}
 
       {canAct && (

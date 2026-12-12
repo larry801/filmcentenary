@@ -41,3 +41,11 @@ export const pinHomeCards = (hand: readonly string[]): string[] => {
   }
   return [...home, ...rest];
 };
+
+/**
+ * A card's chip label: the same name the row prints, without the printed-type
+ * mark (the chip already carries the CP value) and without a leading article,
+ * so "【M】殖民冲突" reads "殖民冲突" on the bar.
+ */
+export const cardChipLabel = (card: CardDef, locale: CardNameLocale): string =>
+  cardDisplayName(card, locale).replace(/^【[MC]】\s*/, "").replace(/^(The|A|An)\s+/i, "");

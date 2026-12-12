@@ -95,6 +95,12 @@ export interface HandTrayProps {
    * order and the accessibility tree too. A phone's dock is always live.
    */
   inert?: boolean;
+  /**
+   * Print only the hand rows (the full-screen bar's card dock): no tray chrome,
+   * no header, no extras. The rows keep their operations, so a card is still
+   * two presses. Omitted means the tray itself.
+   */
+  handOnly?: boolean;
 }
 
 /**
@@ -114,7 +120,7 @@ export const HandTray = (props: HandTrayProps) => {
     cardFaceMode, open, onToggleOpen, expanded = false, onToggleExpanded, decisionPeek = false,
     decisionPeekLabel,
     onOpenReference, expandAll = false, isPhone = false, isBotViewer = false, compact = false,
-    inert = false,
+    inert = false, handOnly = false,
   } = props;
   const [inspector, setInspector] = React.useState<{face: CardChoiceFace; key: string} | null>(null);
   const [chainCard, setChainCard] = React.useState<string>("");
@@ -422,6 +428,165 @@ export const HandTray = (props: HandTrayProps) => {
   // While a decision is owed the sheet starts folded so it cannot cover the map
   // target; the toggle stays live, so a reader can still open the hand.
   const shownOpen = open && !decisionPeek;
+  /**
+   * The hand's rows, shared by the tray body and the full-screen bar's card dock
+   * (`handOnly`): the same cards, the same operations, the same inspector.
+   */
+  const handRows = (
+    <div className="ie-hand">
+        {pinHomeCards(hand).map((id) => {
+          const card = cardById(id);
+          const a = availability(id);
+          const playable = a.cpModeOk || a.eventModeOk || a.responseOk;
+          // `expandAll` is the static-suite body: face and buttons
+          // inline; a desktop row draws the operations under the name and a
+          // phone row keeps them in the inspector. The face carries no
+          // translation, so the hand never shows two languages at once.
+          const rowOpen = expandAll;
+          return (
+            <article
+              key={id}
+              className={`ie-card${playable ? " playable" : ""}${a.saved ? " saved" : ""}${rowOpen ? " expanded" : ""}`}
+              data-expanded={rowOpen ? "true" : "false"}
+              data-testid={`ie-card-${id}`}
+              data-card-kind={card.kind}
+              data-playable={playable ? "true" : "false"}
+              data-card-type={cardTypeIcon(card.kind, card.type)}
+              data-row-actions={showRowActions && !rowOpen ? "true" : "false"}
+            >
+              <button
+                type="button"
+                className="ie-card-open"
+                data-testid={`ie-open-card-${id}`}
+                aria-haspopup="dialog"
+                aria-label={`${bi(locale, "Card", "卡牌")}: ${cardDisplayName(card, locale)}`}
+                onClick={() => openInspector({card}, id)}
+              >
+                <span className="ie-card-cp" data-testid={`ie-card-cp-${id}`}>{card.cp}</span>
+                <span className="ie-card-name">{cardDisplayName(card, locale)}</span>
+                {/* Every card may be played for CP (12.0), so a playable
+                    row carries no badge; only a stuck card says why. */}
+                {!playable && a.firstReason !== undefined && (
+                  <span className="ie-card-status" data-testid={`ie-card-status-${id}`} data-playable="false">
+                    {a.firstReason}
+                  </span>
+                )}
+              </button>
+              {showRowActions && !rowOpen && (
+                // The operations sit on the row itself so a desktop play is
+                // one click rather than a tap, a dialog and another click;
+                // blocked buttons carry their reason as a title.
+                <div className="ie-card-actions ie-card-row-actions" data-testid={`ie-card-row-actions-${id}`}>
+                  {actionButtons(id, compact ? "row" : "inline")}
+                </div>
+              )}
+              {rowOpen && (
+                <div className="ie-card-body" id={`ie-card-body-${id}`}>
+                  <div className="ie-card-face-holder" data-testid={`ie-card-face-${id}`}>
+                    {cardFace(card)}
+                  </div>
+                  <div className="ie-card-body-actions">
+                    {hasOperation(id) ? (
+                      <div className="ie-card-actions">{actionButtons(id, "inline")}</div>
+                    ) : (
+                      <div className="ie-card-why" data-testid={`ie-card-why-${id}`}>
+                        <span>{bi(locale, "No operation available right now.", "当前没有可执行的操作。")}</span>
+                        {a.reasons.slice(0, 2).map((reason) => (
+                          <span key={reason} className="ie-card-why-line">{reason}</span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </article>
+          );
+        })}
+      {hand.length === 0 && !gwActive && <div className="ie-muted">{t.hand}: 0 {t.cards}</div>}
+    </div>
+  );
+
+  /**
+   * The bar's card dock: the hand's rows alone (no header, no chain, no extras),
+   * so the full-screen bar prints the hand itself instead of a button to it.
+   */
+  if (handOnly) {
+    return (
+      <section
+        className="ie-hand-tray ie-hand-tray-light"
+        data-testid="ie-hand-light"
+        aria-label={t.hand}
+      >
+        <div className="ie-tray-body ie-tray-body-light">
+          {handChoicesHint !== null && (
+            <span className="ie-hand-hint" data-testid="ie-hand-choices-hint">{handChoicesHint}</span>
+          )}
+          {handRows}
+        </div>
+        {inspector !== null && (
+          <CardInspector
+            open
+            onClose={() => setInspector(null)}
+            locale={locale}
+            face={inspector.face}
+            mode={cardFaceMode}
+            actions={inspectorCard
+              ? (isGwSlotCard(inspectorCard.id)
+                ? gwActionButtons(inspectorCard.id, "inspector")
+                : actionButtons(inspectorCard.id, "inspector"))
+              : null}
+            unavailable={inspectorCard
+              ? gwInspectorReasons(inspectorCard.id) ?? availability(inspectorCard.id).reasons
+              : [bi(locale, "National Goals have no card operation - they score at game end.", "国家目标没有卡牌操作——在游戏结束时计分。")]}
+          />
+        )}
+        {showPickerFor !== null && hand.includes(showPickerFor) && (
+          <Modal
+            open
+            dismissible
+            locale={locale}
+            title={bi(locale,
+              `Show ${cardDisplayName(cardById(showPickerFor), locale)} to…`,
+              `向谁展示 ${cardDisplayName(cardById(showPickerFor), locale)}？`)}
+            onClose={() => setShowPickerFor(null)}
+            testId="ie-show-target-picker"
+            backdropTestId="ie-show-target-backdrop"
+            closeTestId="ie-show-target-close"
+            footer={(
+              <button type="button" className="ie-btn" data-testid="ie-show-target-cancel" onClick={() => setShowPickerFor(null)}>
+                {bi(locale, "Cancel", "取消")}
+              </button>
+            )}
+          >
+            <div className="ie-inline" data-testid="ie-show-target-options">
+              <button
+                type="button"
+                className="ie-btn primary"
+                data-testid="ie-show-target-table"
+                disabled={shownPublicly(showPickerFor)}
+                onClick={() => showCard(showPickerFor, null)}
+              >
+                {bi(locale, "The table (public)", "全桌（公开）")}
+              </button>
+              {showTargets.map((power) => (
+                <button
+                  key={power}
+                  type="button"
+                  className="ie-btn secondary"
+                  data-testid={`ie-show-target-${power}`}
+                  disabled={alreadyShownTo(showPickerFor, power)}
+                  onClick={() => showCard(showPickerFor, power)}
+                >
+                  {t.seats[power]}
+                </button>
+              ))}
+            </div>
+          </Modal>
+        )}
+      </section>
+    );
+  }
+
 
   return (
     <section
@@ -538,77 +703,7 @@ export const HandTray = (props: HandTrayProps) => {
               </div>
             )}
 
-            <div className="ie-hand">
-              {pinHomeCards(hand).map((id) => {
-                const card = cardById(id);
-                const a = availability(id);
-                const playable = a.cpModeOk || a.eventModeOk || a.responseOk;
-                // `expandAll` is the static-suite body: face and buttons
-                // inline; a desktop row draws the operations under the name and a
-                // phone row keeps them in the inspector. The face carries no
-                // translation, so the hand never shows two languages at once.
-                const rowOpen = expandAll;
-                return (
-                  <article
-                    key={id}
-                    className={`ie-card${playable ? " playable" : ""}${a.saved ? " saved" : ""}${rowOpen ? " expanded" : ""}`}
-                    data-expanded={rowOpen ? "true" : "false"}
-                    data-testid={`ie-card-${id}`}
-                    data-card-kind={card.kind}
-                    data-playable={playable ? "true" : "false"}
-                    data-card-type={cardTypeIcon(card.kind, card.type)}
-                    data-row-actions={showRowActions && !rowOpen ? "true" : "false"}
-                  >
-                    <button
-                      type="button"
-                      className="ie-card-open"
-                      data-testid={`ie-open-card-${id}`}
-                      aria-haspopup="dialog"
-                      aria-label={`${bi(locale, "Card", "卡牌")}: ${cardDisplayName(card, locale)}`}
-                      onClick={() => openInspector({card}, id)}
-                    >
-                      <span className="ie-card-cp" data-testid={`ie-card-cp-${id}`}>{card.cp}</span>
-                      <span className="ie-card-name">{cardDisplayName(card, locale)}</span>
-                      {/* Every card may be played for CP (12.0), so a playable
-                          row carries no badge; only a stuck card says why. */}
-                      {!playable && a.firstReason !== undefined && (
-                        <span className="ie-card-status" data-testid={`ie-card-status-${id}`} data-playable="false">
-                          {a.firstReason}
-                        </span>
-                      )}
-                    </button>
-                    {showRowActions && !rowOpen && (
-                      // The operations sit on the row itself so a desktop play is
-                      // one click rather than a tap, a dialog and another click;
-                      // blocked buttons carry their reason as a title.
-                      <div className="ie-card-actions ie-card-row-actions" data-testid={`ie-card-row-actions-${id}`}>
-                        {actionButtons(id, compact ? "row" : "inline")}
-                      </div>
-                    )}
-                    {rowOpen && (
-                      <div className="ie-card-body" id={`ie-card-body-${id}`}>
-                        <div className="ie-card-face-holder" data-testid={`ie-card-face-${id}`}>
-                          {cardFace(card)}
-                        </div>
-                        <div className="ie-card-body-actions">
-                          {hasOperation(id) ? (
-                            <div className="ie-card-actions">{actionButtons(id, "inline")}</div>
-                          ) : (
-                            <div className="ie-card-why" data-testid={`ie-card-why-${id}`}>
-                              <span>{bi(locale, "No operation available right now.", "当前没有可执行的操作。")}</span>
-                              {a.reasons.slice(0, 2).map((reason) => (
-                                <span key={reason} className="ie-card-why-line">{reason}</span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-              {hand.length === 0 && !gwActive && <div className="ie-muted">{t.hand}: 0 {t.cards}</div>}
-            </div>
+            {handRows}
 
             <div className="ie-tray-extras">
               {responseWindow && <div className="ie-hint ie-response-hint">{bi(locale, "Response window: you may play a response card instead of an impulse.", "响应窗口：你可以打出响应牌代替本次行动。")}</div>}

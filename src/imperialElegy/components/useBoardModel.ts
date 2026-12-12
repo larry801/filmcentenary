@@ -154,6 +154,12 @@ export interface BoardModelProps {
   handOpen?: boolean;
   /** Draw every hand card's operations inline (tests/embeds). */
   expandHand?: boolean;
+  /**
+   * Ignore the floating bar's card dock and print the whole hand drawer (head,
+   * CP chain and extras). The board never sets it: the rules suites read the
+   * drawer's own controls, which the dock folds away.
+   */
+  handOnly?: boolean;
   /** Published plugin data; the local shells' one-step undo reads its flag. */
   plugins?: {[name: string]: {data?: unknown}};
   /** boardgame.io state counter; a rejected move leaves it untouched. */
@@ -194,7 +200,7 @@ export const useIsPhone = (): boolean => {
 
 export const useBoardModel = ({
   G, ctx, moves, playerID, hotseat = false, allowSeatHandover = true,
-  handOpen, expandHand = false, _stateID, isConnected = true, plugins, injectedUi,
+  handOpen, expandHand = false, handOnly, _stateID, isConnected = true, plugins, injectedUi,
 }: BoardModelProps) => {
   i18n.use();
   const t = injectedUi?.i18n ?? ieT();
@@ -2260,6 +2266,7 @@ export const useBoardModel = ({
     setPanelOpen,
     mapFullscreen,
     setMapFullscreen,
+    handOnly,
   };
   const values = raw as unknown as ModelValues;
   // The hand slice keeps the tray's three-position state under HandTray's names and

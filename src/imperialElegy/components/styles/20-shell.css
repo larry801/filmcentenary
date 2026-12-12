@@ -79,16 +79,16 @@ body.ie-map-fullscreen .ie-private-info { display: none; }
 
 body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 
-/* The floating bar: a vertical column like the map's own zoom stack, carrying
-   the seat, Orders and Hand (plus the exit in full screen).  Each item is an
-   individual panel chip, so no second container floats over the map.  It sits
-   in the map stage's bottom-left, above the map's zoom stack (6) and the
-   framing bar (6), below the Orders drawer (30) and the reference drawer
-   (1300). */
+/* The floating bar: one column of chips down the map stage's left edge. It
+   carries the game docks (战局 记录 行动 海军 空间), one chip per hand card, the
+   drawer switch, the answer sheet over a decision, and the way out of full
+   screen. The framing bar (`--ie-hud-inset`) and the legend read its width, so
+   the map's own controls step clear of it. */
+:root { --ie-hud-inset: 156px; }
+
 .ie-map-hud {
   position: absolute;
   left: 8px;
-  bottom: 8px;
   z-index: 12;
   display: flex;
   flex-direction: column;
@@ -101,33 +101,88 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* An open left drawer would cover the bar, so it slides clear of the drawer and
-   its two toggles stay pressable. */
-@media (min-width: 768px) {
-  .ie-table[data-orders-open="true"] .ie-map-hud,
-  .ie-table[data-hand-open="true"] .ie-map-hud {
-    left: calc(var(--ie-orders-drawer) + 8px);
-    max-width: calc(100% - var(--ie-orders-drawer) - 16px);
-  }
+/* At rest the bar sits above the map's bottom-left corner. */
+.ie-map-hud[data-stack="bottom"] { bottom: 8px; top: auto; }
+
+/* The docks are the map's panels: they take the left edge from the top down,
+   above the cards and the way out. The stack starts under nothing, so the top
+   dock is the framing bar's peer: the bar is outside that row (it is placed
+   after it in the stage, so its `top: 8px` wins on the shared edge). */
+.ie-map-hud[data-stack="top"] { top: 8px; bottom: auto; }
+
+/* The cards are written left-to-right in two columns: twelve cards stay a
+   readable block above the corner instead of a column of twelve. */
+.ie-map-hud-hand {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: min(calc(100vw - 40px), 320px);
 }
 
-/* The seat is a caption, but on the same panel chip as the controls: over the
-   map's paper its light type would otherwise be unreadable. */
-.ie-map-hud-seat {
+.ie-map-hud-docks,
+.ie-map-hud-decision {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: min(calc(100vw - 40px), 320px);
+}
+
+/* A dock chip is a map-view chip on the panel fill: over the map's paper the
+   strip's own chip colour would be unreadable. */
+.ie-map-hud .ie-map-hud-chip {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
   min-height: 30px;
-  padding: 0 8px;
+  padding: 0 9px;
   border: 1px solid var(--ie-rule-strong);
   border-radius: var(--ie-radius-sm);
   background: var(--ie-panel);
+  color: var(--ie-on-dark);
   font-weight: 600;
   white-space: nowrap;
+  cursor: pointer;
 }
 
-/* The buttons take the map-control stack's shape: panel fill, hairline, one
-   square-ish size; a text label may make one wider, never taller. */
+.ie-map-hud .ie-map-hud-chip:hover {
+  background: var(--ie-panel-3);
+  border-color: var(--ie-brass-deep);
+}
+
+.ie-map-hud .ie-map-hud-chip.selected {
+  background: var(--ie-panel-3);
+  border-color: var(--ie-brass);
+  box-shadow: inset 0 -2px 0 var(--ie-brass);
+  color: var(--ie-on-dark);
+}
+
+/* A card chip is its row reduced to the CP value and the name, so a full hand
+   reads as a grid of cards rather than a wall of text. */
+.ie-map-hud-hand .ie-map-hud-chip {
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.ie-map-hud .ie-map-hud-chip-cp {
+  flex: 0 0 auto;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-3);
+  color: var(--ie-brass-soft);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.ie-map-hud-hand .ie-map-hud-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* The way out keeps the map-control stack's shape: panel fill, hairline, one
+   square-ish size. */
 .ie-map-hud .ie-btn {
   display: inline-flex;
   align-items: center;
@@ -149,16 +204,24 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   border-color: var(--ie-brass-deep);
 }
 
-/* The Hand button's count reads like the tray's own badge, not a second title. */
-.ie-map-hud-hand-count {
-  min-width: 16px;
-  padding: 0 4px;
-  border-radius: var(--ie-radius-sm);
-  background: var(--ie-panel-3);
-  color: var(--ie-brass-soft);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
+/* The five docks are the drawer's own bodies, opened in place: the drawer
+   widens and prints the chosen body flush (no head, no close button of its
+   own — the bar's lit chip closes it). */
+.ie-turn-slot[data-dock="true"] .ie-turn-panel > .ie-dock-bar,
+.ie-turn-slot[data-dock="true"] .ie-turn-panel > .ie-turn-head,
+.ie-turn-slot[data-dock="true"] .ie-turn-panel > .ie-next-step,
+.ie-turn-slot[data-dock="true"] .ie-turn-panel > .ie-turn-tabs {
+  display: none;
 }
+
+.ie-turn-slot[data-dock="true"] .ie-turn-panel > .ie-turn-body {
+  padding: 8px;
+  overflow-y: auto;
+}
+
+/* The action list inside the drawer's narrow column: the groups stack, and the
+   cheapest legal row keeps the accent. */
+.ie-turn-slot[data-dock="true"] .ie-space-actions { padding: 0; }
 
 /* ---------------------------------------------------------------- header */
 .ie-header {

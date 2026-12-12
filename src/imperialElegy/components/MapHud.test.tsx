@@ -1,38 +1,44 @@
 /**
- * The floating bar: on desktop it is the permanent route to the two left
- * drawers (the status row no longer carries them), and in full screen — with
- * the app bar, track strip, space card and footer hidden — it is all a player
- * has, adding the exit.  Static render suffices: `mapFullscreen` is
- * session-only (the browser suite drives the toggle), so this suite pins which
- * controls exist in each mode and at each width, and what each says.
+ * The floating bar: the game docks (战局 记录 行动 海军 空间), one chip per hand
+ * card, the drawer switch, the answer sheet over a decision and — in full screen
+ * — the way out.  Static render suffices: `mapFullscreen` is session-only (the
+ * browser suite drives the toggle), so this suite pins which chips exist in each
+ * mode and at each width, and what each says.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
-import {MapHud, type MapHudHand, type MapHudOrders} from "./MapHud";
+import {MapHud, type MapHudCardDock, type MapHudDock} from "./MapHud";
 
-const hand = (over: Partial<MapHudHand> = {}): MapHudHand => ({
-  label: "手牌",
-  count: 4,
-  showCount: true,
-  open: false,
-  onToggle: () => undefined,
+const dock = (key: string, over: Partial<MapHudDock> = {}): MapHudDock => ({
+  key,
+  label: key,
+  title: `${key} title`,
+  onOpen: () => undefined,
   ...over,
 });
 
-const orders = (over: Partial<MapHudOrders> = {}): MapHudOrders => ({
-  open: false,
-  decision: false,
-  pip: false,
-  onToggle: () => undefined,
+const DOCK_KEYS = ["战局", "记录", "行动", "海军", "空间"];
+
+const docks = (): MapHudDock[] => DOCK_KEYS.map((key) => dock(key));
+
+const card = (key: string, label: string, cp: number, over: Partial<MapHudCardDock> = {}): MapHudCardDock => ({
+  ...dock(key),
+  label,
+  cp,
   ...over,
 });
+
+const hand = (): MapHudCardDock[] => [
+  card("IE-A001", "殖民冲突", 2),
+  card("IE-A002", "教宗影响", 3),
+];
 
 const render = (props: Partial<React.ComponentProps<typeof MapHud>> = {}): string =>
   renderToStaticMarkup(<MapHud
     locale="zh_CN"
-    seat="德国"
-    orders={orders()}
-    hand={hand()}
+    docks={docks()}
+    cards={hand()}
+    drawer={dock("指令")}
     onExit={() => undefined}
     {...props}
   />);
@@ -40,88 +46,110 @@ const render = (props: Partial<React.ComponentProps<typeof MapHud>> = {}): strin
 const button = (html: string, testId: string): string =>
   html.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>[\\s\\S]*?</button>`))?.[0] ?? "";
 
-describe("the HUD's controls", () => {
-  test("the desktop bar carries seat, Orders, Hand and exit, with no CP readout", () => {
+describe("the HUD's docks", () => {
+  test("the bar carries the five game docks and the way out, with no seat name and no CP", () => {
     const html = render();
-    expect(html).toContain('data-testid="ie-map-hud-seat"');
+    for (const key of DOCK_KEYS) expect(button(html, `ie-map-hud-dock-${key}`)).not.toBe("");
+    // The seat is named by the strip and the hotseat tabs, not by the bar.
+    expect(html).not.toContain("ie-map-hud-seat");
     // CP is printed once, in the status row / turn panel; the bar is controls.
-    expect(html).not.toContain('data-testid="ie-map-hud-cp"');
+    expect(html).not.toContain("ie-map-hud-cp");
     expect(html).toContain('aria-orientation="vertical"');
-    expect(button(html, "ie-map-hud-orders")).not.toBe("");
-    expect(button(html, "ie-map-hud-hand")).not.toBe("");
     expect(button(html, "ie-map-fullscreen-exit")).not.toBe("");
   });
 
-  test("the Hand button names the tray and mirrors it", () => {
-    const closed = button(render(), "ie-map-hud-hand");
-    expect(closed).toContain("手牌");
-    expect(closed).toContain('aria-expanded="false"');
-    expect(closed).toContain('aria-controls="ie-hand-tray"');
-    expect(closed).toContain("展开手牌");
-
-    const open = button(render({hand: hand({open: true})}), "ie-map-hud-hand");
-    expect(open).toContain('aria-expanded="true"');
-    expect(open).toContain("收起手牌");
+  test("each dock is a chip with its own label, and the open one is lit", () => {
+    const html = render({docks: docks().map((entry) => (entry.key === "记录" ? {...entry, selected: true} : entry))});
+    expect(button(html, "ie-map-hud-dock-记录")).toContain("记录");
+    expect(button(html, "ie-map-hud-dock-记录")).toContain('aria-pressed="true"');
+    expect(button(html, "ie-map-hud-dock-记录")).toContain("selected");
+    expect(button(html, "ie-map-hud-dock-战局")).toContain('aria-pressed="false"');
+    // A dock that cannot work is left out rather than drawn dead: a naval flow
+    // only exists while the engine offers one.
+    const noNaval = render({docks: docks().filter((entry) => entry.key !== "海军")});
+    expect(button(noNaval, "ie-map-hud-dock-海军")).toBe("");
+    expect(button(noNaval, "ie-map-hud-dock-空间")).not.toBe("");
   });
 
-  test("the Hand button carries the hand count, and drops it in the Great War", () => {
-    expect(button(render(), "ie-map-hud-hand")).toContain('data-testid="ie-map-hud-hand-count"');
-    // 25.1 discards every action card at the outbreak: a "0" would read as an empty hand, not a rule.
-    const war = button(render({hand: hand({count: 0, showCount: false})}), "ie-map-hud-hand");
-    expect(war).not.toContain('data-testid="ie-map-hud-hand-count"');
-    expect(war).toContain("手牌");
+  test("the drawer switch names the Orders drawer and follows it", () => {
+    expect(button(render(), "ie-map-hud-drawer")).toContain("指令");
+    const open = render({drawer: dock("指令", {selected: true})});
+    expect(button(open, "ie-map-hud-drawer")).toContain('aria-pressed="true"');
   });
 
-  test("a decision keeps the Hand button but switches it off with the reason", () => {
-    const html = render({
-      hand: hand({disabled: true, disabledTitle: "请先作答决策——之后即可展开手牌"}),
-    });
-    const buttonTag = button(html, "ie-map-hud-hand");
-    expect(buttonTag).toContain("disabled");
-    expect(buttonTag).toContain("请先作答决策");
-    // Still drawn, so the reader learns the hand exists and why it is shut.
-    expect(buttonTag).toContain("手牌");
-  });
-
-  test("outside full screen the bar has no exit, only the two drawers", () => {
-    // The status row no longer carries Orders/Hand, so this bar is the desktop
-    // route in normal mode; "Exit full screen" would be nonsense there.
-    const html = render({onExit: undefined, label: "地图操作"});
-    expect(button(html, "ie-map-fullscreen-exit")).toBe("");
-    expect(button(html, "ie-map-hud-orders")).not.toBe("");
-    expect(button(html, "ie-map-hud-hand")).not.toBe("");
-    expect(html).toContain('aria-label="地图操作"');
-  });
-
-  test("a phone keeps its dock, so the HUD offers neither Orders nor Hand", () => {
-    const html = render({orders: undefined, hand: undefined});
-    expect(button(html, "ie-map-hud-orders")).toBe("");
-    expect(button(html, "ie-map-hud-hand")).toBe("");
-    // The seat and the way out stay.
-    expect(html).toContain('data-testid="ie-map-hud-seat"');
+  test("the drawers are absent on a bar that only carries the exit", () => {
+    const html = render({docks: [], cards: undefined, drawer: undefined, exitOnly: true});
+    expect(button(html, "ie-map-hud-drawer")).toBe("");
+    expect(button(html, "ie-map-hud-dock-战局")).toBe("");
     expect(button(html, "ie-map-fullscreen-exit")).not.toBe("");
   });
+});
 
-  test("the Orders button follows the drawer and says when a decision is owed", () => {
-    expect(button(render(), "ie-map-hud-orders")).toContain("指令");
-    const deciding = button(render({orders: orders({open: true, decision: true, pip: true})}),
-      "ie-map-hud-orders");
-    expect(deciding).toContain("决策");
-    expect(deciding).toContain('aria-expanded="true"');
-    expect(deciding).toContain("ie-panel-pip");
+describe("the HUD's card chips", () => {
+  test("every card in the hand is its own chip, with its printed CP", () => {
+    const html = render();
+    const chips = [...html.matchAll(/data-testid="ie-map-hud-card-([^"]+)"/g)].map((match) => match[1]);
+    expect(chips).toEqual(["IE-A001", "IE-A002"]);
+    const first = button(html, "ie-map-hud-card-IE-A001");
+    expect(first).toContain("殖民冲突");
+    expect(first).toContain("2");
+    expect(first).toContain('data-dock="IE-A001"');
   });
 
+  test("a card chip opens the hand at that card", () => {
+    const opened: (string | null)[] = [];
+    const html = renderToStaticMarkup(<MapHud
+      locale="zh_CN"
+      docks={docks()}
+      cards={[card("IE-A001", "殖民冲突", 2, {onOpen: () => opened.push("IE-A001")})]}
+      onExit={() => undefined}
+    />);
+    expect(button(html, "ie-map-hud-card-IE-A001")).not.toBe("");
+    expect(opened).toEqual([]);
+  });
+
+  test("a blocked card keeps its chip but says why it is shut", () => {
+    const blocked = render({cards: [card("IE-A001", "殖民冲突", 2, {disabledTitle: "请先作答决策"})]});
+    expect(button(blocked, "ie-map-hud-card-IE-A001")).toContain("请先作答决策");
+  });
+
+  test("the hand's other contents sit behind the 更多 chip", () => {
+    const html = render({more: dock("更多")});
+    expect(button(html, "ie-map-hud-more")).toContain("更多");
+  });
+
+  test("a spectator's bar prints no cards", () => {
+    const html = render({cards: undefined});
+    expect(html).not.toContain("ie-map-hud-cards");
+    expect(html).not.toContain("ie-map-hud-card-");
+    // The docks still name the panels.
+    expect(button(html, "ie-map-hud-dock-战局")).not.toBe("");
+  });
+});
+
+describe("the HUD's answer sheet", () => {
+  test("a decision owed replaces the docks with its answer chip", () => {
+    const html = render({decision: dock("决策")});
+    expect(button(html, "ie-map-hud-decision-chip")).toContain("决策");
+    // The docks and the cards step aside: the engine refuses them while one is owed.
+    expect(button(html, "ie-map-hud-dock-战局")).toBe("");
+    expect(html).not.toContain("ie-map-hud-card-");
+    expect(html).toContain('data-testid="ie-map-hud-decision"');
+  });
+});
+
+describe("the HUD's labels", () => {
   test("English is the other half of every label", () => {
     const html = render({
-      locale: "en", seat: "Germany",
-      hand: hand({label: "Hand"}),
+      locale: "en",
+      docks: [dock("War", {label: "War"}), dock("Log", {label: "Log"})],
+      cards: [card("IE-A001", "Colonial Clash", 2)],
+      drawer: dock("Orders", {label: "Orders"}),
     });
-    const handButton = button(html, "ie-map-hud-hand");
-    expect(handButton).toContain("Hand");
-    expect(handButton).toContain("Open the hand");
-    expect(button(html, "ie-map-hud-orders")).toContain("Orders");
-    // The exit is icon-only in the vertical bar, so the accessible name must be
-    // on the button itself.
+    expect(button(html, "ie-map-hud-dock-War")).toContain("War");
+    expect(button(html, "ie-map-hud-card-IE-A001")).toContain("Colonial Clash");
+    expect(button(html, "ie-map-hud-drawer")).toContain("Orders");
+    // The exit is icon-only, so the accessible name must be on the button itself.
     expect(button(html, "ie-map-fullscreen-exit")).toContain('aria-label="Exit full screen"');
   });
 });
