@@ -153,10 +153,6 @@ describe("full-screen map: the body class carries the mode", () => {
 });
 
 describe("full-screen map: the table always fills the viewport", () => {
-  // The chrome shell no longer clamps the map at any height, so the stage
-  // takes the board's remainder outside full screen too; the phone's flex
-  // table is still undone in `90-phone.css`, the last-imported sheet, so it
-  // wins by source order as well as by specificity.
   const fullscreenShell = rules(phone).filter((rule) =>
     rule.selector.includes("body.ie-map-fullscreen"));
 
@@ -182,18 +178,12 @@ describe("full-screen map: the table always fills the viewport", () => {
     expect(clamped).toEqual([]);
   });
 
-  test("a phone keeps the table a grid, so the dock stays in the viewport", () => {
-    const table = fullscreenShell.find((rule) =>
-      rule.selector === "body.ie-map-fullscreen .ie-table" &&
-      rule.ancestors.join(" ").includes("max-width: 767px"));
-    expect(table).toBeDefined();
-    expect(table!.declarations).toContainEqual({property: "display", value: "grid"});
-    expect(table!.declarations).toContainEqual({
-      property: "grid-template-areas", value: '"map" "hand"',
+  test("a phone uses the same map and dock column in both modes", () => {
+    expect(ruleFor(phone, ".ie-table")).toContainEqual({property: "flex-direction", value: "column"});
+    expect(fullscreenShell.filter((rule) => /\.ie-table|\.ie-mobile-dock/.test(rule.selector))).toEqual([]);
+    expect(ruleFor(phone, '.ie-mobile-dock[data-open="true"]')).toContainEqual({
+      property: "max-height", value: "max(var(--ie-mobile-peek-height), 100% - 160px)",
     });
-    const dock = fullscreenShell.find((rule) => rule.selector === "body.ie-map-fullscreen .ie-mobile-dock");
-    expect(dock).toBeDefined();
-    expect(dock!.declarations).toContainEqual({property: "grid-area", value: "hand"});
   });
 });
 

@@ -287,6 +287,32 @@ jobs:
           --testPathPatterns "tools/vq-sim/sweep"
           --testPathIgnorePatterns "/node_modules/"
 
+  ie-mobile-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: yarn
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+      - name: Install Chromium
+        run: yarn playwright install --with-deps chromium
+      - name: Check the Imperial Elegy phone dock
+        run: yarn test:e2e e2e/ie-mobile-dock.spec.ts
+      - name: Upload Playwright results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ie-mobile-browser-results
+          path: |
+            playwright-report/
+            test-results/
+
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

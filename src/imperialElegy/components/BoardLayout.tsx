@@ -634,10 +634,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const showInlineDecision = decisionOwed && !decisionModalOpen;
   const collapseDecision = pending !== null ? () => {
     setCollapsedDecisionId(pending.id);
-    // A phone's dock peek and Orders tab already surface the decision; on desktop
-    // the drawer opens (and the hand closes) so the folded decision sits beside
-    // the map.
-    if (!isPhone) openOrders();
+    if (isPhone) {
+      setMobileTab("orders");
+      setTrayOpen(true);
+      setTrayExpanded(false);
+    } else openOrders();
   } : undefined;
   const expandDecision = pending !== null && pending.id === collapsedDecisionId
     ? () => setCollapsedDecisionId(null)
@@ -1204,13 +1205,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           locale={locale}
           onTab={(key) => setMobileTab(key)}
           onToggleOpen={() => {
-            // Closing is just closing; reopening starts at half height, so a
-            // collapsed sheet never comes back covering the whole map.
-            if (trayOpen) setTrayOpen(false);
-            else {
-              setTrayOpen(true);
-              setTrayExpanded(false);
-            }
+            setTrayOpen(!trayOpen);
+            setTrayExpanded(false);
           }}
           onToggleExpanded={() => setTrayExpanded((value) => !value)}
         >
