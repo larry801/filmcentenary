@@ -1323,6 +1323,7 @@ export const useBoardModel = ({
         }
         return;
       }
+      if (target?.closest?.("button, a[href], summary, [role='button']")) return;
       if ((event.key === "Enter" || event.key === "Return") && interaction.kind === "targeting" && interaction.targets.length === 1) {
         event.preventDefault();
         submitTargeting(interaction.targets[0]);
