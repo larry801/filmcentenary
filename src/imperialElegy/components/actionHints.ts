@@ -7,17 +7,23 @@
  * exactly like the engine's own allowance helpers.
  */
 import {ImperialElegyState, Power} from "../types";
-import {cpBudgetFor} from "../engine/rules";
+import {cpBudgetFor, freeGrantCp} from "../engine/rules";
+import {hasActedThisImpulse} from "../moves";
 import {CARD_BY_ID} from "../engine/deck";
 import {currentGwImpulse, gwFinishImpulseProblem} from "../engine/gwImpulse";
 import {negotiatingPowers, negotiationConcluded, negotiationDoneFor} from "../engine/negotiation";
 import {opportunityHint} from "./flashpointHints";
 import {cardDisplayName} from "./cardDisplay";
 import {bi} from "./boardHelpers";
+import {auFormedForState, seatPowerName} from "./seatNames";
 import type {ieT} from "./i18n";
 
 export type IELocale = "en" | "zh_CN";
 export type Strings = ReturnType<typeof ieT>;
+
+export const eventCp = (G: ImperialElegyState, power: Power): number =>
+  freeGrantCp(G, power, "freeColonialCp") + freeGrantCp(G, power, "freeOperationCp") +
+  freeGrantCp(G, power, "freeIndianCp") + freeGrantCp(G, power, "freeBuildCp");
 
 /** One line of the "what now" block. `key` is stable for tests and CSS. */
 export interface ActionHint {
@@ -61,13 +67,13 @@ export const actionHints = (
   const budget = cpBudgetFor(G, viewer);
 
   if (G.phase === "gwManeuver" && G.gw) {
+    if (!active) return [];
     if (G.gw.neutralImpulses) {
       push("gwNeutral",
         "Neutral impulse: play your Great War card's event from the hand tray, or keep it.",
         "中立行动轮：在手牌区把大战卡作为事件打出，或保留卡牌。");
       return out;
     }
-    if (!active) return [];
     const problem = gwFinishImpulseProblem(G, viewer);
     const acted = currentGwImpulse(G, viewer).acted === true;
     if (problem === "exhaustion") {
@@ -128,14 +134,22 @@ export const actionHints = (
   }
 
   if (G.phase === "action" && active) {
-    if (G.cpRemaining <= 0) {
+    const grant = eventCp(G, viewer);
+    if (grant > 0) {
+      push("actionEventCp",
+        `Choose an eligible action in Orders to use ${grant} event CP. Regular CP left: ${budget}.`,
+        `在指令面板选择符合条件的行动，使用 ${grant} 点事件赠予 CP。普通 CP 剩余 ${budget} 点。`);
+    } else if (budget <= 0 && hasActedThisImpulse(G, viewer)) {
+      push("actionEnd", "No CP left. Press “End impulse” to hand over.", "CP 已用尽，点「结束行动轮」交给下一位。");
+      return out;
+    } else if (budget <= 0) {
       push("actionPlayCard",
         "Play a card from the hand tray for its CP (or event) to open this impulse.",
         "从手牌区打出一张牌换取 CP（或打出事件）开始本次行动。");
     } else {
       push("actionSpendCp",
-        `Spend the ${G.cpRemaining} CP left: pick a space on the map, then an action in Orders.`,
-        `使用剩余 ${G.cpRemaining} 点 CP：在地图上点选空间，再在指令面板选择行动。`);
+        `Spend the ${budget} CP left: pick a space on the map, then an action in Orders.`,
+        `使用剩余 ${budget} 点 CP：在地图上点选空间，再在指令面板选择行动。`);
     }
     const opportunity = opportunityHint(G, viewer, locale);
     if (opportunity !== null) out.push(opportunity);
@@ -159,6 +173,11 @@ export const actionHints = (
         `还有 ${owed} 个席位未结束谈判——全部结束后才开放本土牌选择。`);
       return out;
     }
+    if (!active) {
+      const actor = seatPowerName(t, G.activePower, locale, auFormedForState(G));
+      push("diplomacyTurn", `Negotiations are over. Waiting for ${actor}.`, `谈判已结束，等待${actor}完成外交。`);
+      return out;
+    }
     const me = G.powers[viewer];
     const homeCardOwed = me.homeCards.length > 0 && me.selectedHomeCard === null && me.flags?.homeChosen !== true;
     if (homeCardOwed) {
@@ -168,8 +187,8 @@ export const actionHints = (
       return out;
     }
     push("diplomacyDone",
-      "Your home card is chosen. The action phase opens once the other seats have chosen theirs.",
-      "你的本土牌已选好。其余席位选完后进入行动阶段。");
+      `Your home card is chosen. Press “${t.endDiplomacy}” to continue.`,
+      `你的本土牌已选好，点「${t.endDiplomacy}」继续。`);
     return out;
   }
 

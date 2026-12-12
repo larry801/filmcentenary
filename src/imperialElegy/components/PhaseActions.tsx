@@ -49,6 +49,7 @@ export const PhaseActions = ({title, actions, locale, confirmActions: liveConfir
             key={action.key}
             className={index === 0 ? "ie-btn" : "ie-btn secondary"}
             data-testid={action.testId}
+            data-phase-action={action.key}
             disabled={action.disabled}
             title={action.title}
             confirm={action.confirm === true && confirmActions}

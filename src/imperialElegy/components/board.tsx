@@ -13,6 +13,7 @@ export interface IEBoardProps {
   ctx: Ctx;
   moves: Record<string, (...args: any[]) => void>;
   playerID: string | null;
+  isConnected?: boolean | null;
   matchID?: string;
   hotseat?: boolean;
   /** Whether Rule 34's seat hand-over control is offered (default true; the solo page turns it off). */

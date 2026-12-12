@@ -5,7 +5,7 @@
  */
 import React from "react";
 import {POWERS, type Power} from "../types";
-import {decidingText, ieStringsFor, type IELocale} from "./i18n";
+import {ieStringsFor, type IELocale} from "./i18n";
 import {Icon} from "./Icon";
 import {useRovingTabs} from "./useRovingTabs";
 import {seatPowerName} from "./seatNames";
@@ -130,41 +130,6 @@ export const SeatStrip: React.FC<SeatStripProps> = ({seats, onSelect, locale, au
           <span className="ie-seat-state">{seat.label}</span>
         </button>
       ))}
-    </div>
-  );
-};
-
-export interface SeatAlertProps {
-  pendingPower: Power;
-  pendingKind?: string | null;
-  locale: IELocale;
-  /** Omitted when the reader cannot switch to that seat (an online table). */
-  onGo?: () => void;
-}
-
-/**
- * Banner for a decision waiting on another seat: it names the deciding seat ("France is
- * deciding: Choose a space") and offers a jump where the host can switch seats.
- */
-export const SeatAlert: React.FC<SeatAlertProps> = ({pendingPower, pendingKind, locale, onGo}) => {
-  const t = ieStringsFor(locale);
-  const seat = t.seats[pendingPower];
-  const head = decidingText(seat, locale);
-  const kind = pendingKind ?? null;
-  const text = kind === null || kind === ""
-    ? head
-    : `${head}${locale === "en" ? ": " : "："}${kind}`;
-  return (
-    <div className="ie-seat-alert" role="status" aria-live="polite" data-testid="ie-seat-alert">
-      <span className="ie-seat-alert-text">{text}</span>
-      {onGo !== undefined && (
-        <>
-          {" "}
-          <button type="button" data-testid="ie-seat-alert-go" onClick={onGo}>
-            {locale === "en" ? "Go to seat" : "前往"}
-          </button>
-        </>
-      )}
     </div>
   );
 };

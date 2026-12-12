@@ -624,8 +624,9 @@ describe("Imperial Elegy board controls", () => {
     expect(markup).toContain("等待");
     // The reader is told who is deciding; an online table cannot switch seats.
     expect(markup).toContain("法国决策中");
-    expect(markup).toContain('data-testid="ie-seat-alert"');
-    expect(markup).not.toContain('data-testid="ie-seat-alert-go"');
+    expect(markup).not.toContain('data-testid="ie-seat-alert"');
+    expect(markup).toContain('data-testid="ie-next-bar"><div role="status" aria-live="polite"');
+    expect(markup).not.toContain('data-testid="ie-next-shortcut"');
   });
 
   test("the dock is the control bar for the active seat and is absent for a spectator", () => {

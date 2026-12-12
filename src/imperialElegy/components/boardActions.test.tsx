@@ -22,7 +22,8 @@ jest.mock("react", () => {
   const useCallback = (fn: unknown) => fn;
   const useRef = (initial: unknown) => ({current: initial});
   const useContext = (ctx: {defaultValue?: unknown}) => ctx?.defaultValue;
-  return {...actual, useState, useReducer, useEffect: () => undefined, useMemo, useCallback, useRef, useContext};
+  return {...actual, useState, useReducer, useEffect: () => undefined, useLayoutEffect: () => undefined,
+    useId: () => "test-id", useMemo, useCallback, useRef, useContext};
 });
 
 jest.mock("./theme", () => {
@@ -53,6 +54,9 @@ import {setupImperialElegy} from "../engine/setup";
 import {placeUnit, removeUnit} from "../engine/effects";
 import {useBoardModel} from "./useBoardModel";
 import {BoardLayout} from "./BoardLayout";
+import {nextStep} from "./nextStep";
+import {beginGwImpulse} from "../engine/gwImpulse";
+import {EXHAUSTION_CARD} from "../engine/characteristics";
 
 const testCtx = {
   random: {Die: () => 1, Number: () => 1, Shuffle: (a: unknown[]) => a},
@@ -147,6 +151,130 @@ const isDisabled = (tree: React.ReactElement, testId: string): boolean => {
 };
 
 const titleOf = (tree: React.ReactElement, testId: string): string | undefined => byTestId(tree, testId)?.props?.title;
+
+describe("next step", () => {
+  const modelFor = (G: ImperialElegyState, viewer: Power | null = "GE") => useBoardModel({
+    G, ctx: testCtx, moves: moveBag("pass", "finishNegotiation", "decide", "gwPass"),
+    playerID: viewer === null ? null : seat(viewer),
+  });
+  const stepFor = (model: ReturnType<typeof modelFor>) => nextStep(model.core, model.interaction, model.war);
+
+  test("an unused impulse can pass only when the phase control allows it", () => {
+    const game = fresh("GE", 0);
+    game.powers.GE.hand = ["IE-H-GE-1"];
+    expect(stepFor(modelFor(game)).shortcut?.to).toBe("hand");
+    game.powers.GE.hand = [];
+    expect(stepFor(modelFor(game)).shortcut?.to).toEqual({phase: "pass"});
+    game.powers.GE.flags.actionCpSpentThisImpulse = true;
+    const used = modelFor(game);
+    expect(stepFor(used).text).toContain("End impulse");
+    expect(used.core.dockNextSteps[0].key).toBe("actionEnd");
+    game.powers.GE.flags.freeOperationCp = 2;
+    expect(stepFor(modelFor(game)).text).toContain("2 event CP");
+    expect(stepFor(modelFor(game)).shortcut?.to).toBe("orders");
+  });
+
+  test("negotiation is simultaneous but home cards are sequential", () => {
+    const game = fresh("FR");
+    game.phase = "diplomacy";
+    for (const power of POWERS) game.powers[power].flags.negotiationDone = false;
+    game.powers.GE.homeCards = ["IE-H-GE-1"];
+    expect(stepFor(modelFor(game)).shortcut?.to).toBe("deals");
+    game.powers.GE.flags.negotiationDone = true;
+    expect(stepFor(modelFor(game))).toEqual({text: "5 seats are still negotiating."});
+    for (const power of POWERS) game.powers[power].flags.negotiationDone = true;
+    const waiting = modelFor(game);
+    expect(stepFor(waiting)).toEqual({text: expect.stringContaining("France")});
+    expect(waiting.core.dockNextSteps[0].key).toBe("diplomacyTurn");
+    game.activePower = "GE";
+    expect(stepFor(modelFor(game)).shortcut?.to).toBe("home");
+  });
+
+  test("only a local human can switch to a human decision owner", () => {
+    const game = fresh("GE");
+    game.battle = battleState();
+    game.pending = {id: "test", kind: "eventTargetSpace", power: "FR", prompt: "private", options: [], createdAt: 1};
+    const model = modelFor(game);
+    expect(stepFor(model)).toEqual({text: "France is deciding"});
+    expect(stepFor(modelFor(game, "FR")).shortcut?.to).toBe("decision");
+    const onSwitchSeat = jest.fn();
+    model.core.hotseat = true;
+    model.core.seatUi = {currentSeat: "GE", onSwitchSeat};
+    click(<BoardLayout model={model}/>, "ie-next-shortcut");
+    expect(onSwitchSeat).toHaveBeenCalledWith("FR");
+    expect(model.core.moves.decide).not.toHaveBeenCalled();
+    model.core.botSeats = new Set(["FR"]);
+    expect(stepFor(model).shortcut).toBeUndefined();
+    model.core.connected = false;
+    expect(stepFor(model)).toEqual({text: expect.stringContaining("Disconnected")});
+    model.core.phase = "gameOver";
+    expect(stepFor(model)).toEqual({text: model.core.t.gameOver});
+  });
+
+  test("read-only viewers never receive private budget or navigation", () => {
+    const game = fresh("GE", 6);
+    const bot = modelFor(game);
+    bot.core.isBotViewer = true;
+    const eliminated = modelFor(game);
+    eliminated.core.eliminated = true;
+    for (const model of [bot, eliminated, modelFor(game, null)]) {
+      expect(stepFor(model).shortcut).toBeUndefined();
+      expect(stepFor(model).text).not.toContain("CP");
+    }
+  });
+
+  test("the end phase points to the last unfinished seat instead of repeating Continue", () => {
+    const game = fresh("GE");
+    game.phase = "end";
+    for (const power of POWERS) game.powers[power].flags.endDone = power !== "FR";
+    expect(stepFor(modelFor(game))).toEqual({text: expect.stringContaining("France")});
+    expect(stepFor(modelFor(game, "FR")).shortcut?.to).toEqual({phase: "endPhaseTurn"});
+  });
+
+  test("GW uses the live allowance and keeps mandatory cards private", () => {
+    const game = setupImperialElegy(testCtx, {scenario: "gwTutorial"});
+    game.phase = "gwManeuver";
+    game.activePower = "GE";
+    game.gw!.belligerents = ["GE", "FR"];
+    game.gw!.order = ["GE", "FR"];
+    game.turnIndex = 0;
+    beginGwImpulse(game, "GE");
+    game.powers.GE.gwBudget = 7;
+    game.powers.GE.gwCard = null;
+    expect(stepFor(modelFor(game)).shortcut?.to).toBe("orders");
+    game.powers.GE.gwCard = EXHAUSTION_CARD;
+    expect(stepFor(modelFor(game)).text).toContain("Exhaustion");
+    expect(stepFor(modelFor(game, null)).text).not.toContain("Exhaustion");
+    game.gw!.impulse!.bonusPending = true;
+    expect(stepFor(modelFor(game)).text).toContain("Card bonus");
+    game.gw!.impulse!.bonusPending = false;
+    game.powers.GE.gwCard = null;
+    game.powers.GE.gwBudget = 1;
+    expect(stepFor(modelFor(game)).shortcut?.to).toEqual({phase: "gwPass"});
+    game.phase = "gwWinter";
+    expect(stepFor(modelFor(game)).text).toContain("automatically");
+  });
+
+  test.each([true, false])("phone shortcut opens half-height without submitting, confirm=%s", (confirm) => {
+    const game = fresh("GE", 0);
+    game.powers.GE.flags.actionCpSpentThisImpulse = true;
+    const model = modelFor(game);
+    const {core} = model;
+    core.isPhone = true;
+    core.confirmActions = confirm;
+    core.setMobileTab = jest.fn();
+    core.setTrayOpen = jest.fn();
+    core.setTrayExpanded = jest.fn();
+    const tree = <BoardLayout model={model}/>;
+    click(tree, "ie-next-shortcut");
+    expect(core.setMobileTab).toHaveBeenCalledWith("orders");
+    expect(core.setTrayOpen).toHaveBeenCalledWith(true);
+    expect(core.setTrayExpanded).toHaveBeenCalledWith(false);
+    expect(core.moves.pass).not.toHaveBeenCalled();
+    byTestId(tree, "ie-pass")!.props.onClick({currentTarget: {disabled: false}, detail: 0});
+    expect(core.moves.pass).toHaveBeenCalledTimes(confirm ? 0 : 1);
+  });
+});
 
 describe("33.3 French Zouaves", () => {
   test("the rebuild button is enabled, costs 1 CP and calls rebuildZouave", () => {

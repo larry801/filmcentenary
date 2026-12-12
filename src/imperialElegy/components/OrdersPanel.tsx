@@ -127,6 +127,7 @@ export const OrdersPanel = ({
         <div
           key={key}
           id={`ie-orders-panel-${key}`}
+          tabIndex={-1}
           role="tabpanel"
           aria-labelledby={`ie-orders-tab-${key}`}
           className={`ie-orders-pane ie-orders-pane-${key}`}
