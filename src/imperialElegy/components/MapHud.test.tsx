@@ -30,7 +30,6 @@ const orders = (over: Partial<MapHudOrders> = {}): MapHudOrders => ({
 const render = (props: Partial<React.ComponentProps<typeof MapHud>> = {}): string =>
   renderToStaticMarkup(<MapHud
     locale="zh_CN"
-    seat="德国"
     orders={orders()}
     hand={hand()}
     onExit={() => undefined}
@@ -41,9 +40,10 @@ const button = (html: string, testId: string): string =>
   html.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>[\\s\\S]*?</button>`))?.[0] ?? "";
 
 describe("the HUD's controls", () => {
-  test("the desktop bar carries seat, Orders, Hand and exit, with no CP readout", () => {
+  test("the desktop bar carries Orders, Hand and exit, with no seat and no CP readout", () => {
     const html = render();
-    expect(html).toContain('data-testid="ie-map-hud-seat"');
+    // The bar is controls only: the power's name lives in the status row.
+    expect(html).not.toContain('data-testid="ie-map-hud-seat"');
     // CP is printed once, in the status row / turn panel; the bar is controls.
     expect(html).not.toContain('data-testid="ie-map-hud-cp"');
     expect(html).toContain('aria-orientation="vertical"');
@@ -97,8 +97,8 @@ describe("the HUD's controls", () => {
     const html = render({orders: undefined, hand: undefined});
     expect(button(html, "ie-map-hud-orders")).toBe("");
     expect(button(html, "ie-map-hud-hand")).toBe("");
-    // The seat and the way out stay.
-    expect(html).toContain('data-testid="ie-map-hud-seat"');
+    // Only the way out stays; the seat is not printed on the bar.
+    expect(html).not.toContain('data-testid="ie-map-hud-seat"');
     expect(button(html, "ie-map-fullscreen-exit")).not.toBe("");
   });
 
@@ -113,7 +113,7 @@ describe("the HUD's controls", () => {
 
   test("English is the other half of every label", () => {
     const html = render({
-      locale: "en", seat: "Germany",
+      locale: "en",
       hand: hand({label: "Hand"}),
     });
     const handButton = button(html, "ie-map-hud-hand");

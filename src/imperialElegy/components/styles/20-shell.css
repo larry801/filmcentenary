@@ -80,7 +80,7 @@ body.ie-map-fullscreen .ie-private-info { display: none; }
 body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 
 /* The floating bar: a vertical column like the map's own zoom stack, carrying
-   the seat, Orders and Hand (plus the exit in full screen).  Each item is an
+   Orders and Hand (plus the exit in full screen).  Each item is an
    individual panel chip, so no second container floats over the map.  It sits
    in the map stage's bottom-left, above the map's zoom stack (6) and the
    framing bar (6), below the Orders drawer (30) and the reference drawer
@@ -152,21 +152,6 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   .ie-table-phase { right: 8px; }
   .ie-table-phase .ie-dock-choice { padding: 8px; }
   .ie-table-phase .ie-btn { flex: 1; white-space: normal; }
-}
-
-/* The seat is a caption, but on the same panel chip as the controls: over the
-   map's paper its light type would otherwise be unreadable. */
-.ie-map-hud-seat {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--ie-rule-strong);
-  border-radius: var(--ie-radius-sm);
-  background: var(--ie-panel);
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 /* The buttons take the map-control stack's shape: panel fill, hairline, one
