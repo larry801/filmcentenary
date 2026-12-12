@@ -44,7 +44,7 @@ import {
   walkCamera,
   zoomCamera,
 } from "./camera";
-import {TableScene} from "./scene";
+import {TableScene, type SheetTextureState} from "./scene";
 import type {TableTokenStyle} from "./standee";
 import {type WalkInput, STILL, WALK_PIXELS_PER_SECOND, keysWalk, stickAxis, stickOffset, sumWalk} from "./walk";
 import {TABLE_BOUNDS} from "./panelLayout";
@@ -174,12 +174,13 @@ const theatreBox = (id: string | undefined): BoardBox => {
 
 
 type TableStats = {
-  markers: number; tokens: number; faces: number; texture: "pending" | "loaded";
+  markers: number; tokens: number; faces: number; texture: SheetTextureState; resolution: number;
   panels: number; chart: number; mapTokens: number;
   drawCalls: number; triangles: number; shadowsEnabled: boolean; pixelRatio: number;
 };
 function statsEqual(a: TableStats, b: TableStats): boolean {
   return a.markers === b.markers && a.tokens === b.tokens && a.faces === b.faces && a.texture === b.texture
+    && a.resolution === b.resolution
     && a.panels === b.panels && a.chart === b.chart && a.mapTokens === b.mapTokens
     && a.drawCalls === b.drawCalls && a.triangles === b.triangles
     && a.shadowsEnabled === b.shadowsEnabled && a.pixelRatio === b.pixelRatio;
@@ -213,7 +214,8 @@ export const TableMap = ({
     markers: 0,
     tokens: 0,
     faces: 0,
-    texture: "pending" as "pending" | "loaded",
+    texture: "pending" as SheetTextureState,
+    resolution: 0,
     panels: 0,
     chart: 0,
     mapTokens: 0,
@@ -295,6 +297,7 @@ export const TableMap = ({
       scene = new TableScene(canvas, {
         art,
         counters,
+        sheetTitle: bi(locale, "IMPERIAL ELEGY", "帝国挽歌"),
         onContextLost: () => onUnavailable(),
         onSheetLoaded: () => setStats(prev => { const next = sceneRef.current?.stats() ?? prev; return statsEqual(prev, next) ? prev : next; }),
         onFacePainted: () => setStats(prev => { const next = sceneRef.current?.stats() ?? prev; return statsEqual(prev, next) ? prev : next; }),
@@ -695,6 +698,7 @@ export const TableMap = ({
       data-tokens={stats.tokens}
       data-faces={stats.faces}
       data-sheet-texture={stats.texture}
+      data-sheet-resolution={stats.resolution}
       data-panels={stats.panels}
       data-chart={stats.chart}
       data-map-tokens={stats.mapTokens}
@@ -732,9 +736,14 @@ export const TableMap = ({
           }}
         />
       )}
-      {!ready && (
+      {(!ready || stats.texture === "pending" || stats.texture === "failed") && (
+        // The paper stand-in is already on the sheet; this only says what is
+        // happening, and it leaves once a scan (preview or full) is drawn.
         <div className="ie-table-3d-note" role="status" data-testid="ie-table-3d-loading">
-          {bi(locale, "Laying the table…", "正在铺开桌面…")}
+          {stats.texture === "failed"
+            ? bi(locale, "The printed map could not be loaded; the table is still playable.",
+              "印刷地图未能加载，桌面仍可操作。")
+            : bi(locale, "Laying the table…", "正在铺开桌面…")}
         </div>
       )}
 

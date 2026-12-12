@@ -91,12 +91,24 @@ The map's own tracks are flat printed counters at y = 0.009: the campaign turn m
 | `panels/influence-track.jpg` | 900 × 1333 | 0.24 MB | the MPIT chart (480 × 711 on phones) |
 | `units/*` | 141 × 141 (army, elite, EF) or 200 × 120 (squadron, dreadnought) | ~10–30 KB each | one face per standee, decoded once and shared |
 
+The sheet loads in two steps. The 1024 px derivative is applied as soon as it
+decodes (on a desktop the table shows it while the 4096 px scan downloads), and
+the full scan replaces it on decode; a renderer whose `maxTextureSize` cannot
+hold 4096 only ever requests the small one. Until either arrives the sheet is a
+drawn paper-and-title stand-in, so the table never opens on an untextured white
+plane. `data-sheet-texture` reports `pending` / `preview` / `loaded` / `failed`;
+`data-sheet-resolution` reports the width actually on the sheet (0 / 1024 /
+4096). The map panel also starts the preview and the lazy table chunk when the
+reader reaches for the 3D chip, and the server caches `/imperial-elegy/` assets,
+so a remount or a repeat visit does not fetch the scans again.
+
 Budget, measured on the 1440 × 900 desktop target: first frame under 1.5 s on a warm cache, and the opening table draws 145 markers and ~34 standees over 16 distinct faces. The displays and the chart add seven draws (one textured plane each) and the map's nine printed counters one each — about sixteen draws in all, under the e2e ceiling of 80. A display repaints only when one of its own values changes (or a marker counter decodes): the canvas is reused, so a move never re-uploads a scan. The renderer is created with `powerPreference: "high-performance"`, `pixelRatio` capped at 2, and soft shadows only in the felt material. Order of degradation when a device cannot keep up: shadows off → pixel ratio down to 1 → the small texture. None of these changes what the board says.
 
 ## 6. Failure and lifecycle
 
 - **No WebGL, or a lost context:** the host renders the sheet and says so (`ie-table-3d-fallback`). A renderer problem never blocks a turn.
-- **Lazy chunk:** three.js is imported only by `TableMap`, which `MapPanel` loads with `React.lazy`. The sheet path, SSR and the unit suites never load it; a source-level test keeps it that way.
+- **A sheet scan fails:** the table keeps the preview when it has one, otherwise the drawn stand-in, reports `data-sheet-texture="failed"`, and stays playable.
+- **Lazy chunk:** three.js is imported only by `TableMap`, which `MapPanel` loads with `React.lazy`. The sheet path, SSR and the unit suites never load it; a source-level test keeps it that way. Reaching for the 3D chip warms the chunk and the preview without mounting either.
 - **Hotseat:** only the seat in front mounts a board, so there is one context at a time; `dispose()` releases the context explicitly, because a browser caps how many a page may hold.
 
 ## 7. Verification
