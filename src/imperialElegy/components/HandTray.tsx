@@ -659,7 +659,7 @@ export const HandTray = (props: HandTrayProps) => {
                 return (
                   <article
                     key={id}
-                    style={fan ? {transform: `rotate(${Math.max(-5, Math.min(5, (index - (hand.length - 1) / 2) * 1.8))}deg)`} : undefined}
+                    style={fan ? {rotate: `${Math.max(-5, Math.min(5, (index - (hand.length - 1) / 2) * 1.8))}deg`} : undefined}
                     className={`ie-card${playable ? " playable" : ""}${a.saved ? " saved" : ""}${rowOpen ? " expanded" : ""}`}
                     data-expanded={rowOpen ? "true" : "false"}
                     data-testid={`ie-card-${id}`}

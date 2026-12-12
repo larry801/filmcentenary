@@ -712,7 +712,7 @@ img.ie-card-face { background: var(--ie-paper-2); }
   }
   [data-fan="true"] .ie-hand .ie-card:is(:hover, :focus-within) {
     z-index: 2;
-    transform: translateY(-6px) !important;
+    transform: translateY(-6px);
     border-color: var(--ie-felt-rail);
   }
   [data-fan="true"] .ie-hand .ie-card .ie-card-open {

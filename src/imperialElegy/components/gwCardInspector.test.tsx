@@ -20,10 +20,11 @@ jest.mock("react", () => {
     return [
       mockHookState[index],
       (value: unknown) => {
+        const previous = mockHookState[index];
         mockHookState[index] = typeof value === "function"
           ? (value as (prev: unknown) => unknown)(mockHookState[index])
           : value;
-        mockStateChanged.value = true;
+        if (!Object.is(previous, mockHookState[index])) mockStateChanged.value = true;
       },
     ];
   };
@@ -33,7 +34,9 @@ jest.mock("react", () => {
   const useEffect = (fn: () => void) => {
     mockPendingEffects.push(fn);
   };
-  return {...actual, useState, useMemo, useEffect};
+  const useRef = (current: unknown) => useState({current})[0];
+  const useCallback = (callback: unknown) => callback;
+  return {...actual, useState, useMemo, useEffect, useLayoutEffect: useEffect, useRef, useCallback};
 });
 
 jest.mock("./theme", () => {
