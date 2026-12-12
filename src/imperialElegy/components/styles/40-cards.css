@@ -640,39 +640,31 @@ img.ie-card-face { background: var(--ie-paper-2); }
 
 .ie-table .ie-tray-body { min-height: 0; }
 
-/* Desktop: the hand is the second left drawer, not the table's bottom row.  The
-   two rows stay in the grid (`"map" "hand"`): the drawer is absolute, so the
-   hand row collapses to the table's 4 px row gap for a seated viewer, while a
-   spectator's `.ie-private-info` still lands in it.  Closed it is off-canvas and
-   hidden (and `inert`, set by `BoardLayout`); the floating bar's Hand button
-   opens it.  It shares the Orders drawer's edge and width,
-   so the two are mutually exclusive at the interaction layer. */
 @media (min-width: 768px) {
   .ie-table .ie-hand-tray {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: auto;
+    top: auto;
+    left: var(--ie-wing);
+    right: var(--ie-wing);
     bottom: 0;
     /* `grid-area: hand` (the phone row) would make the collapsed second row its
        containing block, so the drawer resolved to 0 px at the table's bottom.
        `auto` makes the grid container's padding box the containing block, which
        is the full table the top/bottom insets expect. */
     grid-area: auto;
-    width: var(--ie-orders-drawer, 348px);
-    height: auto;
-    max-height: none;
-    border: 0;
-    border-right: 1px solid var(--ie-rule);
-    border-radius: 0;
+    width: auto;
+    height: 150px;
+    max-height: 65%;
+    border: 1px solid var(--ie-rule-strong);
+    border-radius: var(--ie-radius-md) var(--ie-radius-md) 0 0;
     box-shadow: var(--ie-shadow-3);
-    transform: translateX(-100%);
+    transform: translateY(100%);
     visibility: hidden;
     transition: transform var(--ie-motion-sheet) var(--ie-motion-easing-sheet), visibility 0s linear var(--ie-motion-sheet);
     z-index: 25;
   }
 
-  /* Override the old folded 44 px bar: this drawer is full height or gone. */
+  .ie-table .ie-hand-tray[data-expanded="true"] { height: 55%; z-index: 32; }
   .ie-table .ie-hand-tray[data-open="false"] {
     height: auto;
   }
@@ -688,6 +680,108 @@ img.ie-card-face { background: var(--ie-paper-2); }
   .ie-table .ie-tray-head {
     flex: 0 0 auto;
     min-height: 36px;
+    flex-wrap: nowrap;
+  }
+  .ie-table [data-fan="true"] .ie-tray-scroll {
+    flex-direction: row;
+    overflow: hidden;
+    padding: 0;
+  }
+  [data-fan="true"] :is(.ie-cp-chain, .ie-tray-extras, .ie-card-row-actions, .ie-card-status) { display: none; }
+  [data-fan="true"] .ie-hand {
+    flex: 1;
+    min-width: 0;
+    flex-direction: row;
+    justify-content: safe center;
+    gap: 2px;
+    padding: 9px 10px 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+  }
+  [data-fan="true"] .ie-hand .ie-card {
+    flex: 0 0 122px;
+    height: 152px;
+    border: 1px solid var(--ie-paper-rule);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--ie-paper);
+    box-shadow: var(--ie-shadow-2);
+    transition: transform 140ms ease;
+    transform-origin: center bottom;
+  }
+  [data-fan="true"] .ie-hand .ie-card:is(:hover, :focus-within) {
+    z-index: 2;
+    transform: translateY(-6px);
+    border-color: var(--ie-felt-rail);
+  }
+  [data-fan="true"] .ie-hand .ie-card .ie-card-open {
+    position: relative;
+    align-self: stretch;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 38px 20px 1fr;
+    gap: 2px 4px;
+    padding: 4px;
+    width: 100%;
+    cursor: grab;
+    color: var(--ie-ink);
+    background: transparent;
+    user-select: none;
+  }
+  [data-fan="true"] .ie-card-name { white-space: normal; max-height: 36px; line-height: 17px; }
+  .ie-fan-type { grid-column: span 2; font-size: var(--ie-font-xs); color: var(--ie-ink-2); }
+  .ie-fan-face { position: absolute; inset: 67px 0 auto; pointer-events: none; }
+  .ie-tray-gw .ie-fan-face { position: static; flex: 0 0 60px; }
+  .ie-card-floating, .ie-piece-ghost {
+    position: fixed;
+    z-index: 1600;
+    pointer-events: none;
+    font: 600 14px/1.4 var(--ie-font-ui);
+  }
+  .ie-card-floating { inset: 0; }
+  .ie-card-floating-face {
+    position: absolute;
+    width: 114px;
+    transform: translate(-50%, -50%) rotate(-5deg);
+    filter: drop-shadow(0 12px 12px var(--ie-wood-2));
+  }
+  .ie-card-floating-face:only-child { transform: translateX(-50%); }
+  .ie-card-floating-face .ie-card-face { max-height: 60vh; }
+  .ie-play-zones {
+    position: absolute;
+    bottom: 195px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 14px;
+  }
+  .ie-play-zones > div, .ie-piece-ghost {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ie-paper);
+    background: var(--ie-felt);
+    border: 2px solid var(--ie-felt-rail);
+    border-radius: 10px;
+    box-shadow: var(--ie-shadow-3);
+    padding: 10px;
+  }
+  .ie-play-zones > div {
+    width: 136px;
+    height: 148px;
+    justify-content: center;
+    border-style: dashed;
+    pointer-events: auto;
+  }
+  .ie-play-zones [data-hover="true"] { background: var(--ie-felt-rail); color: var(--ie-ink); }
+  .ie-piece-ghost { transform: translate(-28px, -110%); max-width: 300px; }
+  .ie-piece-ghost svg { flex-shrink: 0; }
+  .ie-table:has(.ie-choice-backdrop, .ie-inspector) .ie-hand-tray[data-open="true"] { z-index: 50; }
+  .ie-hand-tray[data-open="true"] { overflow: visible; }
+  .ie-table .ie-hand-tray[data-open="true"] .ie-tray-head { max-height: 38px; }
+  .ie-table .ie-hand-tray[data-expanded="true"] .ie-cp-chain {
+    max-width: none;
     flex-wrap: wrap;
   }
 }

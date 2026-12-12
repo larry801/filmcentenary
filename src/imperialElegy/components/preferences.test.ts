@@ -184,10 +184,12 @@ const mapStorage = (entries: Record<string, string | null>): PreferenceStorage &
 };
 
 describe("map presentation", () => {
-  test("defaults to the printed sheet and the felt table", () => {
-    expect(DEFAULT_MAP_VIEW).toBe("sheet");
+  test("defaults to the felt table on desktop and the sheet on phones", () => {
+    expect(DEFAULT_MAP_VIEW).toBe("table");
     expect(DEFAULT_TABLE_ART).toBe("felt");
-    expect(readMapView(null)).toBe("sheet");
+    expect(readMapView(null)).toBe("table");
+    expect(readMapView(null, "sheet")).toBe("sheet");
+    expect(readMapView(mapStorage({[MAP_VIEW_KEY]: "sheet"}))).toBe("sheet");
     expect(readTableArt(null)).toBe("felt");
   });
 
@@ -197,7 +199,7 @@ describe("map presentation", () => {
   });
 
   test("an unknown or damaged value falls back to the default", () => {
-    expect(readMapView(mapStorage({[MAP_VIEW_KEY]: "hologram"}))).toBe("sheet");
+    expect(readMapView(mapStorage({[MAP_VIEW_KEY]: "hologram"}))).toBe("table");
     expect(readTableArt(mapStorage({[TABLE_ART_KEY]: "velvet"}))).toBe("felt");
   });
 
@@ -211,7 +213,7 @@ describe("map presentation", () => {
 
   test("storage that throws never breaks the map", () => {
     const storage = throwingStorage();
-    expect(readMapView(storage)).toBe("sheet");
+    expect(readMapView(storage)).toBe("table");
     expect(readTableArt(storage)).toBe("felt");
     expect(readTableTokens(storage)).toBe("standee");
     expect(() => writeMapView("table", storage)).not.toThrow();
@@ -239,10 +241,10 @@ describe("table counters", () => {
 });
 
 describe("direct token movement", () => {
-  test("is off unless the reader turned it on", () => {
-    expect(DEFAULT_DIRECT_MOVE).toBe(false);
-    expect(readDirectMove(null)).toBe(false);
-    expect(readDirectMove()).toBe(false);
+  test("is on unless the reader turned it off", () => {
+    expect(DEFAULT_DIRECT_MOVE).toBe(true);
+    expect(readDirectMove(null)).toBe(true);
+    expect(readDirectMove()).toBe(true);
     expect(readDirectMove(mapStorage({[DIRECT_MOVE_KEY]: "off"}))).toBe(false);
     expect(readDirectMove(mapStorage({[DIRECT_MOVE_KEY]: "on"}))).toBe(true);
   });
@@ -255,7 +257,7 @@ describe("direct token movement", () => {
     expect(storage.written[DIRECT_MOVE_KEY]).toBe("off");
 
     const broken = throwingStorage();
-    expect(readDirectMove(broken)).toBe(false);
+    expect(readDirectMove(broken)).toBe(true);
     expect(() => writeDirectMove(true, broken)).not.toThrow();
   });
 });

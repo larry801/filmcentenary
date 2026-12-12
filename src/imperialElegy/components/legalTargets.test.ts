@@ -17,6 +17,7 @@ import {
   destinationIsFriendly,
   intentStyle,
   legalUnitTargets,
+  legalStackTargets,
   type DirectIntent,
   type UnitIntent,
 } from "./legalTargets";
@@ -58,6 +59,33 @@ const landMap = (G: ImperialElegyState, power: Power = "GE"): Map<SpaceId, UnitI
   legalUnitTargets({G, power, unit: berlinArmy(G), phase: G.phase});
 
 describe("legalUnitTargets", () => {
+  test("a stack checks every member, remaining room and the shared payment", () => {
+    const state = game();
+    const army = berlinArmy(state);
+    const stack = [army.id];
+    const canMove = () => legalStackTargets(state, "GE", "berlin", stack).has("prussia");
+    expect(canMove()).toBe(true);
+    state.cpRemaining = 0;
+    expect(canMove()).toBe(false);
+    state.powers.GE.flags.redeployActionThisImpulse = true;
+    expect(canMove()).toBe(true);
+    stack.push("missing");
+    expect(canMove()).toBe(false);
+    stack.pop();
+    for (let index = 0; index < 8; index++) {
+      const id = `extra-${index}`;
+      state.units[id] = {...army, id};
+      state.spaces.berlin.units.push(id);
+      stack.push(id);
+    }
+    expect(canMove()).toBe(false);
+    stack.splice(2);
+    state.units[stack[1]].flags = {deployedThisImpulse: true};
+    expect(canMove()).toBe(false);
+    state.units[stack[1]].flags = {};
+    state.phase = "gwManeuver";
+    expect(legalStackTargets(state, "GE", "berlin", stack).size).toBe(0);
+  });
   test("a campaign land unit is offered real, non-naval spaces, never its own origin", () => {
     const G = game();
     const unit = berlinArmy(G);

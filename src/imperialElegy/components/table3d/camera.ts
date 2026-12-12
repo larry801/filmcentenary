@@ -191,6 +191,17 @@ export const zoomCamera = (camera: TableCamera, factor: number): TableCamera =>
   clampCamera({...camera, distance: camera.distance * factor});
 
 /** World units per CSS pixel at the look-at point. */
+export const zoomAt = (camera: TableCamera, factor: number, pixel: Vec2, viewport: Viewport): TableCamera => {
+  const before = unprojectPoint(pixel, camera, viewport);
+  const zoomed = zoomCamera(camera, factor);
+  const after = unprojectPoint(pixel, zoomed, viewport);
+  if (!before || !after) return zoomed;
+  return {...zoomed, target: {
+    x: zoomed.target.x + before.x - after.x,
+    y: zoomed.target.y + before.y - after.y,
+  }};
+};
+
 export const worldPerPixel = (camera: TableCamera, viewport: Viewport): number =>
   (2 * camera.distance * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, viewport.height);
 

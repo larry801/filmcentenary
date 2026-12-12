@@ -173,11 +173,7 @@ export const MAP_VIEW_KEY = "ie_map_view";
 export const TABLE_ART_KEY = "ie_table_art";
 export const TABLE_TOKENS_KEY = "ie_table_tokens";
 
-/**
- * The map is a sheet by default — the interface every player knows — with the 3D
- * table as the fuller experience the reader opts into.
- */
-export const DEFAULT_MAP_VIEW: MapViewMode = "sheet";
+export const DEFAULT_MAP_VIEW: MapViewMode = "table";
 /** The physical table is the 3D view's default material. */
 export const DEFAULT_TABLE_ART: TableArt = "felt";
 /**
@@ -188,11 +184,13 @@ export const DEFAULT_TABLE_TOKENS: TableTokenStyle = "standee";
 
 export const readMapView = (
   storage: PreferenceStorage | null = defaultPreferenceStorage(),
+  fallback: MapViewMode = DEFAULT_MAP_VIEW,
 ): MapViewMode => {
   try {
-    return storage?.getItem(MAP_VIEW_KEY) === "table" ? "table" : DEFAULT_MAP_VIEW;
+    const saved = storage?.getItem(MAP_VIEW_KEY);
+    return saved === "sheet" || saved === "table" ? saved : fallback;
   } catch {
-    return DEFAULT_MAP_VIEW;
+    return fallback;
   }
 };
 
@@ -207,8 +205,9 @@ export const writeMapView = (
   }
 };
 
-export const useMapView = (): [MapViewMode, (view: MapViewMode) => void] => {
-  const [view, setView] = useState<MapViewMode>(() => readMapView(defaultPreferenceStorage()));
+export const useMapView = (phone = false): [MapViewMode, (view: MapViewMode) => void] => {
+  const [view, setView] = useState<MapViewMode>(() => readMapView(defaultPreferenceStorage(),
+    phone || typeof window === "undefined" ? "sheet" : DEFAULT_MAP_VIEW));
   const choose = useCallback((next: MapViewMode) => {
     writeMapView(next, defaultPreferenceStorage());
     setView(next);
@@ -252,18 +251,13 @@ export const useTableArt = (): [TableArt, (art: TableArt) => void] => {
 
 export const DIRECT_MOVE_KEY = "ie_direct_move";
 
-/**
- * Off by default: the printed map's "select the space, then the unit" flow is
- * the interface every player knows, and the direct mode is an opt-in shortcut
- * for readers who would rather touch the counters themselves.
- */
-export const DEFAULT_DIRECT_MOVE = false;
+export const DEFAULT_DIRECT_MOVE = true;
 
 export const readDirectMove = (
   storage: PreferenceStorage | null = defaultPreferenceStorage(),
 ): boolean => {
   try {
-    return storage?.getItem(DIRECT_MOVE_KEY) === "on";
+    return storage?.getItem(DIRECT_MOVE_KEY) !== "off";
   } catch {
     return DEFAULT_DIRECT_MOVE;
   }

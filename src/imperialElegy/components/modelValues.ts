@@ -112,7 +112,7 @@ export interface ModelValues {
   selectUnitGroup: (ids: string[]) => void;
   /** Arm the move rings for the current selection (the Orders "move" row). */
   startMoveTargeting: () => void;
-  targeting: InteractionLike | null;
+  targeting: import("./useInteraction").TargetingInteraction | null;
   battleFrom: SpaceId | null;
   navalFrom: SpaceId | null;
   seatUi: SeatUi;
@@ -414,6 +414,7 @@ export interface ModelValues {
   setDockCollapsed: SetState<boolean>;
   /** True below 768 px; the shell renders the phone bottom sheet. */
   isPhone: boolean;
+  connected: boolean;
   /** The phone dock's open tab. */
   mobileTab: MobileTab;
   setMobileTab: SetState<MobileTab>;

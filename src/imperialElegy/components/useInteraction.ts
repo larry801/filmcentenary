@@ -42,6 +42,7 @@ export type Interaction =
       byTarget?: Record<SpaceId, TargetIntent[]>;
       /** The destination whose intents are being chosen between. */
       choosing?: SpaceId;
+      dragging?: boolean;
     };
 
 export type InteractionAction =
@@ -54,6 +55,7 @@ export type InteractionAction =
       intent: TargetIntent;
       from: SpaceId;
       sources?: string[];
+      dragging?: boolean;
       targets: SpaceId[];
       soft?: boolean;
       byTarget?: Record<SpaceId, TargetIntent[]>;
@@ -64,6 +66,9 @@ export type InteractionAction =
   | {type: "reset"};
 
 export type TargetingInteraction = Extract<Interaction, {kind: "targeting"}>;
+
+export const needsIntentChoice = (intents: readonly TargetIntent[], confirm: boolean): boolean =>
+  intents.length > 1 || (confirm && intents.some(intent => intent === "landBattle" || intent === "navalBattle"));
 
 export const initialInteraction: Interaction = {kind: "idle"};
 
@@ -112,12 +117,13 @@ export const interactionReducer = (
         sources: action.sources ? [...action.sources] : [],
         targets: [...action.targets],
         ...(action.soft === true ? {soft: true} : {}),
+        ...(action.dragging ? {dragging: true} : {}),
         ...(action.byTarget !== undefined ? {byTarget: {...action.byTarget}} : {}),
       };
     case "choose":
       // Asking which intent to use costs nothing and keeps the rings up.
       return state.kind === "targeting" && state.targets.includes(action.space)
-        ? {...state, choosing: action.space}
+        ? {...state, choosing: action.space, ...(state.dragging ? {dragging: false} : {})}
         : state;
     case "cancel":
       return state.kind === "targeting" ? {kind: "space", space: state.from} : {kind: "idle"};

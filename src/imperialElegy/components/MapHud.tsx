@@ -41,6 +41,7 @@ export interface MapHudProps {
   seat: string;
   orders?: MapHudOrders;
   hand?: MapHudHand;
+  tools?: {clear: () => void; mat?: () => void; rules: () => void; log: () => void};
   /** The way out of full screen; omitted outside the mode, which has no exit. */
   onExit?: () => void;
   /** The toolbar's accessible name; the full-screen reading by default. */
@@ -48,7 +49,7 @@ export interface MapHudProps {
 }
 
 export const MapHud = ({
-  locale, seat, orders, hand, onExit, label,
+  locale, seat, orders, hand, onExit, label, tools,
 }: MapHudProps): JSX.Element => (
   <div
     className="ie-map-hud"
@@ -58,6 +59,9 @@ export const MapHud = ({
     aria-label={label ?? bi(locale, "Full-screen map", "全屏地图")}
   >
     <span className="ie-map-hud-seat" data-testid="ie-map-hud-seat">{seat}</span>
+    {tools && <button type="button" className="ie-btn secondary ie-mini" onClick={tools.clear}>
+      {bi(locale, "Select", "选择")}
+    </button>}
     {orders !== undefined && (
       <button
         type="button"
@@ -94,6 +98,11 @@ export const MapHud = ({
         )}
       </button>
     )}
+    {tools && <>
+      {tools.mat && <button type="button" className="ie-btn secondary ie-mini" onClick={tools.mat}>{bi(locale, "Mat", "国家面板")}</button>}
+      <button type="button" className="ie-btn secondary ie-mini" onClick={tools.rules}>{bi(locale, "Rules", "规则")}</button>
+      <button type="button" className="ie-btn secondary ie-mini" onClick={tools.log}>{bi(locale, "Log", "记录")}</button>
+    </>}
     {onExit !== undefined && (
       <button
         type="button"

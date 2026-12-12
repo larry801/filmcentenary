@@ -44,7 +44,7 @@ import {
   type PacificationProblem,
 } from "../engine/pacification";
 import {polishReserveDeployer} from "../engine/poland";
-import {legalUnitTargets} from "./legalTargets";
+import {directCost, legalStackTargets} from "./legalTargets";
 import {landBattleBlocker, sameSpaceBattle, type LandBattleBlocker} from "./landBattleStatus";
 import {navalBattleBlocker, type NavalBattleBlocker} from "./navalBattleStatus";
 import {gwImpulseReasonText, transportReasonText, unitIsCommanded} from "./boardHelpers";
@@ -429,6 +429,7 @@ export interface SpaceActionsInput {
   /** The selected space. */
   space: SpaceId;
   selectedUnit: string | null;
+  selectedUnitIds?: readonly string[];
   cp: number;
   canAct: boolean;
   canActionCard: boolean;
@@ -881,12 +882,13 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
   const unitElsewhere = selectedUnit !== null && selected !== undefined && selected.space !== space;
   if (!gw && selectedUnit !== null && selected !== undefined && selected.space === space
     && selected.owner === viewer && !selected.naval) {
-    const targets = legalUnitTargets({G, power: viewer, unit: selected, phase});
-    const moveEnabled = canSpend(ACTION_COSTS.move) && targets.size > 0;
+    const cost = directCost(G, viewer, false, "redeploy");
+    const targets = legalStackTargets(G, viewer, space, input.selectedUnitIds?.length ? input.selectedUnitIds : [selected.id]);
+    const moveEnabled = canAct && cost !== null && targets.size > 0;
     push({
-      id: "move", group: "move", enabled: moveEnabled,
+      id: "move", group: "move", enabled: moveEnabled, cost: cost ?? ACTION_COSTS.move,
       reason: moveEnabled ? undefined
-        : targets.size === 0 ? bi(locale, "No legal destination from here.", "此处没有合法的移动目的地。")
+        : cost !== null && targets.size === 0 ? bi(locale, "No legal destination from here.", "此处没有合法的移动目的地。")
           : spendReason(ACTION_COSTS.move),
       run: () => doAction(() => input.startMove?.()),
     });

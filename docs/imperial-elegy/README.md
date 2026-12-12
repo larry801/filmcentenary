@@ -284,10 +284,9 @@ that open on demand (see [`MINIMAL_UI.md`](MINIMAL_UI.md) §5):
 +--------------------------------------------------------------+
 | status row (44 px): turn · step · seats · figures · CP · menu|
 +--------------------------------------------------------------+
-| [ orders / hand drawer ]                                     |
-| [ 348 px, left edge    ]   map (full width underneath)       |
-| [ only while open      ]                                     |
-| [ floating bar: seat · Orders · Hand, bottom-left, vertical ]|
+| [tools]               3D table                [Orders]       |
+| [seat]                or sheet                [units]        |
+| [log]                [card fan]              [phase actions] |
 +--------------------------------------------------------------+
 ```
 
@@ -304,36 +303,28 @@ that open on demand (see [`MINIMAL_UI.md`](MINIMAL_UI.md) §5):
   `SeatUiContext.shellMenu`, so no second header row.
 - **Map** — `components/MapPanel.tsx` (`map.tsx` draws spaces and units) owns the width the mat column
   used to take: 1392 px at 1440×900 with the hand folded.
-- **Floating bar** — `components/MapHud.tsx`, absolute in the map stage's bottom-left: the seat, the CP
-  left, `指令 / Orders` (reading `决策 / Decision` with its pip while this seat owes one) and `手牌 / Hand`
-  with the card count. It is the desktop's permanent route to both left drawers (the status row no
-  longer carries them), and in full screen it adds `退出全屏 / Exit full screen`. An open left drawer
-  slides it right of the drawer, and the map's bottom legend indents its content past the bar, so the
-  legend's ⓘ button and help text stay clear.
+- **Floating bar** — `components/MapHud.tsx` keeps the seat, selection, Orders, Hand, display,
+  rules and log controls on the left. Recent actions and phase controls flank the hand. See
+  [table controls and acceptance checklist](TABLE_3D.md#2-controls).
 - **Player display** — the status row prints VP, stability, manpower and industry from `core.me`; the
   full printed display (`components/PlayerMat.tsx`) is the reference drawer's first section
   (`ie-ref-mat`) and the dock's Mat tab, reproduced item for item (tracks, key boxes, Reserve Armies
   and Box Limit, per-turn draw, VP, Industry Card and CP Chain slots, National Goals,
   characteristics). Every number comes from `POWER_DEFS` and the engine helpers (`cardsToDraw`,
   `reserveAllowance`, `industryTarget`).
-- **Orders drawer** — 348 px over the **left** of the map, closed until asked for. The floating bar's
+- **Orders panel** — up to 348 px on the **right**, opened by selecting units. The floating bar's
   `指令 / Orders` button opens it (it reads `决策 / Decision` with a red dot while this seat owes a
   decision), a pending decision or battle opens it by itself, and `Esc` or its × closes it; while
-  closed it is `inert`. Opening the hand closes it (the two drawers share the edge). Its War tab is
+  closed it is `inert`. The hand opens independently. Its War tab is
   always present and is the single home of war operations:
   `components/WarDeclarationPanel.tsx` declares a war before one exists (defender, aim, objective and
   the 14.1 clauses picked in the panel, no map selection), `components/WarPanel.tsx` runs it once it
   does, and the Great War's `components/TrenchBoard.tsx` rows mount there while active. On a phone
   the same node is the dock's body for the Orders, Log and War tabs (`.ie-turn-slot` is
   `display: contents`).
-- **Hand** — `components/HandTray.tsx`, the second **left** drawer (same 348 px, full table height),
-  closed until the floating bar's `手牌 / Hand` button opens it; its own header folds it again and
-  opening Orders closes it. The card body scrolls inside the drawer. Each
-  card is one line — CP value, name, its two printed plays (for CP, the event) with every blocked
-  button carrying its reason as a title; industrialise, show, the CP chain and Save live in the
-  `CardInspector` the name opens, and a stuck card prints its first blocking reason. No filter, no
-  sort select (always printed order), no type icon; every card may be played for CP (12.0), so a
-  playable row carries no badge.
+- **Hand** — `components/HandTray.tsx` shows a scrollable fan along the bottom. Hover for a
+  larger face, drag to a legal play zone or click for the complete inspector. Expand the tray
+  to review goals, shown cards and CP chains. Each hotseat player must reveal their own hand.
 - **Reference drawer** — `components/ReferenceDrawer.tsx` opens from the right at an anchor (the
   row's `?`, the hand's rule links) and closes on Esc: the viewer's printed display (`ie-ref-mat`),
   the engine's tables — CRT from `crt()`, action costs from `ACTION_COSTS`, sequence of play from

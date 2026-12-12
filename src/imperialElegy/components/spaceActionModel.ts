@@ -14,7 +14,6 @@ import {gwDraftProblem} from "../engine/greatWarFlow";
 import {gwActionAllowance} from "../engine/gwImpulse";
 import {polishController, polishRecruitDecision} from "../engine/poland";
 import {spaceActions, type SpaceAction} from "./actionAvailability";
-import {legalUnitTargets} from "./legalTargets";
 import {legalLandBattleTargets} from "./landBattleStatus";
 import {legalNavalBattleTargets} from "./navalBattleStatus";
 import {unitIsCommanded} from "./boardHelpers";
@@ -26,6 +25,7 @@ export interface UseSpaceActionsInput {
   /** The space in the map selection; `null` means "nothing selected". */
   selected: SpaceId | null;
   selectedUnit: string | null;
+  selectedUnitIds?: readonly string[];
   cp: number;
   canAct: boolean;
   canActionCard: boolean;
@@ -79,6 +79,7 @@ interface SpaceGlobals {
   gwJointNavalUnitIds: (ally: Power) => string[];
   /** The board's current unit selection; used only in the unit's own space. */
   selectedUnit: string | null;
+  selectedUnitIds?: readonly string[];
   startMoveTargeting?: () => void;
   setBattleFrom: (id: SpaceId | null) => void;
   setNavalFrom: (id: SpaceId | null) => void;
@@ -117,6 +118,7 @@ export const spaceActionInputFor = (globals: SpaceGlobals, space: SpaceId): UseS
     phase,
     selected: space,
     selectedUnit: selectedUnitId,
+    selectedUnitIds: globals.selectedUnitIds,
     cp: globals.cp,
     canAct: globals.canAct,
     canActionCard: globals.canActionCard,
@@ -210,6 +212,7 @@ export const useSpaceActions = (input: UseSpaceActionsInput): SpaceAction[] => {
     phase,
     space: selected,
     selectedUnit,
+    selectedUnitIds: input.selectedUnitIds,
     cp,
     canAct,
     canActionCard,
@@ -243,7 +246,7 @@ export const useSpaceActions = (input: UseSpaceActionsInput): SpaceAction[] => {
   // the state that can flip a row is listed.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   })), [
-    G, viewer, phase, selected, selectedUnit, cp, canAct, canActionCard, war,
+    G, viewer, phase, selected, selectedUnit, input.selectedUnitIds, cp, canAct, canActionCard, war,
     myOnMapArmies, myForts, myMinorAllies, ownLandInSelected, ownNavalInSelected,
     potentialLandTargets, potentialNavalTargets, deployLimit, deployFree, canDeployHere,
     canGwDraft, canGwDeployHere, polishArmyDecision, polishReserveDecision, polishReserve,

@@ -156,6 +156,8 @@ export const SpaceUnitPicker = (props: SpaceUnitPickerProps) => {
 
   return (
     <div className="ie-unit-picker" data-testid={tid("unit-picker")}>
+      {phase === "gwManeuver" && selectedUnitIds.length > 1 && selectedUnitIds.some(id => !G.units[id]?.naval) &&
+        <div role="status">{bi(locale, "Split the stack. March or rail one army at a time.", "请拆分部队，大战每次只能移动一支陆军。")}</div>}
       <div className="ie-space-units">
         <strong>{t.units}:</strong>
         {selectedState.units.map((id) => {
@@ -532,6 +534,7 @@ export const SpacePanel = (props: SpacePanelProps) => {
 
   const computedRows = useSpaceActions({
     G, viewer, phase, selected, selectedUnit: selectedUnit ?? null,
+    selectedUnitIds: props.selectedUnitIds,
     cp: cpRemaining ?? 0,
     canAct, canActionCard: canActionCard ?? false, war: war ?? null, me, moves, doAction,
     myOnMapArmies: props.myOnMapArmies ?? 0,

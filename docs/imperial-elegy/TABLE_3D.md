@@ -1,7 +1,6 @@
 # Imperial Elegy — the 3D table
 
-**Status:** implemented; opt-in. The printed sheet remains the default map.
-**Revision:** 1.0 — 2026-11-25
+Desktop opens on the 3D table. Phones and browsers without WebGL start on the printed sheet. A saved view takes precedence when supported.
 **Related:** [`MINIMAL_UI.md`](MINIMAL_UI.md) (the sheet it coexists with), [`README.md`](README.md) (layout and behaviour), [`ASSETS.md`](ASSETS.md) (where the map scan comes from).
 
 ## 1. Intent
@@ -24,17 +23,32 @@ their presentation. A flat counter keeps the map's own heading, lies just above 
 
 | Gesture | Effect |
 | --- | --- |
-| drag | orbit (yaw + elevation, floored at 29° — see below) |
-| wheel / pinch | dolly toward the look-at point |
-| right-drag / shift-drag | pan the look-at point across the table |
+| left drag on the table | pan |
+| right drag / one finger | orbit (yaw and elevation, floored at 29°) |
+| wheel / pinch | zoom at the pointer / zoom toward the look-at point |
+| right click / long press | open the local action menu |
+| click / drag an active counter | select the entire group / lift after 6 px and release on a legal destination |
+| double click / Space | focus a space / restore the overhead view |
+| Alt while hovering | enlarge the stack or hand preview |
+| Escape | cancel the drag or close the active selection or layer |
 | `W A S D` | walk the look-at point up / left / down / right, screen-relative |
 | the corner stick (touch) | the same walk, with the knob's deflection as the speed |
 | click a marker | select the space (`onSelect`, same as the sheet) |
 | click the influence chart | open that power's TE / TA / neutral card (place a marker in your action phase) |
 | `⌂` | frame the whole table, player displays included |
 | arrows / Home / End | walk the legal targets |
-| Enter / Space | select the focused target |
+| Enter | select the focused target |
 | `+ / − / ⟲ / ◎ / ⌃` | zoom, reset, fit targets, overhead 65° |
+
+Direct picking defaults on and follows `ie_direct_move`. Pick a counter to toggle individual units in Orders. Both maps use `legalStackTargets` for the entire selection. Blue rings indicate movement, red combat, gold rail and a double ring multiple options. Great War land maneuvers require a single unit. The preview stays local until release. Changes to the game snapshot or loss of the acting seat cancel an unfinished drag.
+
+### Manual acceptance checklist
+
+- At 1440×900 and 1366×768 check the fan, right panel, log, phase actions and map controls together without page scrolling.
+- At 390×844 select a counter, play a card through the inspector and finish an impulse. Check pinch and long press.
+- Switch views with a selection, check cursor zoom and rotate without committing. Cancel moves outside the map, with Escape, on disconnect and on a new decision. Verify CP and every unit position.
+- Try a full destination, an exhausted rail allowance, a mixed stack and a newly deployed unit. Check single-unit splitting and the battle confirmation preference.
+- Try CP, event, response and Great War drops. Check disabled modes, returning cards to the hand, hotseat changes, spectator privacy and reduced motion.
 
 Walking is a *held* movement, not one nudge per press: a key or a deflected stick moves the camera every frame at `WALK_PIXELS_PER_SECOND` (620 px/s of the stage, so it feels the same at any zoom), and the look-at point is clamped to the sheet, so a held key can never walk the table out of sight. A drag is unbounded on purpose — it ends when the pointer lifts. The walk is pure arithmetic in `table3d/walk.ts` (keys → axis, stick → axis, the two summed), and `walkCamera` in `camera.ts` turns an axis pair into the same pan a drag performs.
 
@@ -115,5 +129,5 @@ Budget, measured on the 1440 × 900 desktop target: first frame under 1.5 s on a
 
 - `components/table3d/*.test.ts` — camera round-trip and clamps (including the elevation floor), the walk (direction, screen-relativity, distance scaling, sheet clamp), fit framing, pick radius and tie-breaks, counter-face coverage for every power × kind, and `unitArt.test.ts` (every face exists on disk, a two-step counter flips to its printed back, only a reserve army carries the badge, a naval face keeps 200 × 120). `walk.test.ts` pins keys→axis and stick→axis; `panelLayout.test.ts` re-reads the setup and asserts every ladder origin lands on its printed start marker; `influenceChart.test.ts` pins the columns/rows and the board-to-chart mapping; `mapTokens.test.ts` pins the printed turn / tension / alliance boxes.
 - `components/MapPanel.test.tsx` — the chips, the lazy boundary, the fallback.
-- `e2e/table3d.spec.ts` — against real SwiftShader WebGL in CI: the scan loads, 145 markers and counters are drawn (`data-faces` proves they wear the module's faces), the six displays and the chart are laid out (`data-panels`/`data-chart`), a chart column opens the MPIT card, a click selects a space, a drag repaints, the printed sheet keeps drawing in every frame of an orbit, WASD walks and settles on release, a phone gets the stick (walking without the stage claiming the pointer), the sheet round-trip keeps the selection, and both materials differ. It has its own config (`playwright.table3d.config.ts`, `yarn test:e2e:table3d`) and its own CI runner: software-rasterising a table scene beside the VQ boards starved their ten-second waits, so the two never share a machine, and `yarn test:e2e` stays the sheet-and-rules suite.
+- Browser and WebGL coverage is outside the current CI workflow. Use the manual checklist above when reviewing table interactions.
 - `yarn ie:table:check`, `yarn ie:tokens:check`, `yarn ie:contrast`.

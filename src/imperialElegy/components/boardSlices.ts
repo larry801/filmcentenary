@@ -101,7 +101,7 @@ const HAND_KEYS = [
   "responseWindow", "chainNonEmpty", "chainSpendable", "chainCap", "chainReady",
   "chainDisabledReason", "cpBudget", "doAction", "moves", "handChoicesHint", "cardFaceMode",
   // The row draws its operations inline on desktop and folds them into the inspector on a phone.
-  "isPhone",
+  "isPhone", "connected",
   // A bot seat's board is read-only: its rows never offer operations.
   "isBotViewer",
   "trayOpen", "setTrayOpen", "trayExpanded", "setTrayExpanded",
