@@ -781,8 +781,16 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // the board flips it for a bot seat or an owed decision, the rules suites set
   // it to read the drawer's own controls.
   const showCards = core.handOnly === undefined ? !isBotViewer && !decisionOwed : !core.handOnly;
-  /** Open the left drawer on the hand, or on one card of it (the bar's card chip). */
+  /**
+   * The bar's card chip: open the left drawer on that card, or close the drawer
+   * it is already showing. The chip is the hand's own switch (the light drawer
+   * has no head to hold one), so a second press must fold it again.
+   */
   const openHandAt = (cardId: string | null): void => {
+    if (handShown) {
+      setTrayOpen(false);
+      return;
+    }
     setPanelOpen(false);
     setTrayOpen(true);
     setTrayExpanded(false);

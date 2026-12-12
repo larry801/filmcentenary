@@ -155,8 +155,17 @@ describe("full-screen map: the body class carries the mode", () => {
     expect(ruleFor(phone, ":root")).toContainEqual({property: "--ie-hud-inset", value: "52px"});
     expect(ruleFor(map, '.ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend'))
       .toContainEqual({property: "padding-left", value: "var(--ie-hud-inset)"});
-    expect(ruleFor(map, '.ie-map-stage[data-hud-side="bottom"] .ie-map-views'))
+    // With the bar in the stage, the framing row starts to its right, and so do
+    // its popovers (a drawer's own width is already in `--ie-map-inset`).
+    expect(ruleFor(map, ".ie-map-stage[data-hud] .ie-map-views"))
       .toContainEqual({property: "left", value: "calc(var(--ie-map-inset) + var(--ie-hud-inset))"});
+    for (const part of [".ie-map-menu", ".ie-map-picker-slot"]) {
+      const clear = rules(map).find((entry) =>
+        entry.selector.startsWith(".ie-map-stage[data-hud]") && entry.selector.includes(part));
+      expect(clear?.declarations).toContainEqual({
+        property: "left", value: "calc(var(--ie-map-inset) + var(--ie-hud-inset))",
+      });
+    }
   });
 
   test("a dock opened from the bar prints its body alone in the drawer", () => {

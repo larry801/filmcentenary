@@ -514,7 +514,13 @@ export const HandTray = (props: HandTrayProps) => {
     return (
       <section
         className="ie-hand-tray ie-hand-tray-light"
-        data-testid="ie-hand-light"
+        // The drawer keeps its own address: the bar only changes what it prints.
+        data-testid="ie-hand-tray"
+        data-light="true"
+        // The bar's dock prints the rows alone, so this drawer has no fold of its
+        // own: it is open exactly while the drawer is up (`data-open` is what the
+        // drawer's own suite and the stylesheet read).
+        data-open={open ? "true" : "false"}
         aria-label={t.hand}
       >
         <div className="ie-tray-body ie-tray-body-light">

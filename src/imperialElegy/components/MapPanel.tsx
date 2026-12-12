@@ -253,7 +253,7 @@ export const MapPanel = ({
 
   return (
     <section className="ie-map-panel" data-testid="ie-map-panel" aria-label={t.map}>
-      <div className="ie-map-stage" data-hud={hud !== undefined ? "true" : "false"}>
+      <div className="ie-map-stage" data-hud={hud !== undefined ? "true" : "false"} data-hud-side={hudSide}>
         {modePill !== null && (
           <div className="ie-mode-pill" role="status" aria-live="polite" data-testid="ie-mode-pill">
             <span className="ie-mode-pill-label">{modePill.label}</span>
@@ -368,10 +368,10 @@ export const MapPanel = ({
           </div>
         )}
 
-        {/* The floating bar's panel of docks sits above this stage's top-left
-            corner; the bar's `data-side` says which edge it took, so the
-            framing bar and the legend step clear of it (`50-map.css`). */}
-        <div className="ie-map-views" data-testid="ie-map-views" data-hud-side={hudSide} role="group"
+        {/* The floating bar's column takes the stage's left edge; the stage's
+            `data-hud-side` says which corner it hangs from, so the framing bar
+            and its popovers step clear of it (`50-map.css`). */}
+        <div className="ie-map-views" data-testid="ie-map-views" role="group"
           aria-label={bi(locale, "Map framing", "地图取景")}>
           {/* Three controls, not eleven. Everything else (presentation,
               materials, atlas sheets, theatre list, whole map, capital, the

@@ -59,6 +59,8 @@
   body.ie-map-fullscreen .ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend {
     padding-left: var(--ie-hud-inset);
   }
+  /* The bar is the exit alone here, so the framing row keeps its own edge. */
+  .ie-map-stage[data-hud-side="bottom"] .ie-map-views { left: calc(var(--ie-map-inset) + 6px); }
   .ie-tray-head { flex-basis: 48px; }
   /* The hand is a vertical list at every width now, so a phone gets slightly
      taller rows (a fingertip) rather than narrower fixed-width cards. */
@@ -692,6 +694,15 @@
     left: 6px;
     bottom: 8px;
     z-index: 8;
+  }
+
+  /* In the mode the bar is the exit alone: it hangs under the framing row's
+     own icons, so the two do not sit on each other. */
+  body.ie-map-fullscreen .ie-map-hud[data-stack="top"] {
+    top: 58px;
+    bottom: auto;
+    max-height: none;
+    overflow: visible;
   }
 
 }

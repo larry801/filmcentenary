@@ -683,6 +683,15 @@ img.ie-card-face { background: var(--ie-paper-2); }
     transition-delay: 0s;
   }
 
+  /* The bar's card dock prints the hand's rows and no head, so it carries no
+     fold state of its own: its drawer is open exactly while the table says the
+     hand is (`data-hand-open`). */
+  .ie-table[data-hand-open="true"] .ie-hand-tray-light {
+    transform: none;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
   /* At the drawer's narrowest (240 px) the head's count and CP-chain chip must
      wrap rather than be clipped by the drawer's `overflow: hidden`. */
   .ie-table .ie-tray-head {
@@ -702,6 +711,12 @@ img.ie-card-face { background: var(--ie-paper-2); }
     z-index: 26;
   }
 
+  .ie-table[data-hand-open="false"] .ie-hand-tray-light {
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition-delay: 0s;
+  }
+
   .ie-table .ie-hand-tray-light .ie-tray-body-light {
     flex: 1 1 auto;
     min-height: 0;
@@ -717,6 +732,13 @@ img.ie-card-face { background: var(--ie-paper-2); }
     font-size: var(--ie-font-xs);
     color: var(--ie-brass-soft);
   }
+}
+
+/* An open hand drawer is the row the bar sits in: it starts to the right of the
+   bar's column (`--ie-hud-inset`, the shell's), so the cards on the bar stay
+   visible beside it. */
+@media (min-width: 768px) {
+  .ie-table[data-hand-open="true"] .ie-tray-head { padding-left: calc(var(--ie-hud-inset) + 8px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

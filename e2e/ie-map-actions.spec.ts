@@ -283,7 +283,7 @@ test.describe("map space search", () => {
         // The bar's card dock: a card's chip opens the hand drawer on that card.
         const cardChip = page.locator('[data-testid^="ie-map-hud-card-"]').first();
         await cardChip.click();
-        const hand = page.getByTestId("ie-hand-light");
+        const hand = page.getByTestId("ie-hand-tray");
         await expect(hand).toBeVisible();
         await page.getByTestId("ie-map-menu").click();
         const menu = page.getByTestId("ie-map-menu-panel");
@@ -428,10 +428,11 @@ test.describe("the map's framing menu", () => {
         await button.click();
         await expect(tray).toBeVisible();
         await expect(tray).toHaveAttribute("data-open", "true");
-        // The drawer prints the hand's rows themselves (no head, no chain).
+        // The drawer prints the hand's rows themselves (no head, no chain): its
+        // own address stays `ie-hand-tray`, with `data-light` saying what it shows.
+        await expect(tray).toHaveAttribute("data-light", "true");
         const cardId = (await button.getAttribute("data-dock"))!;
-        await expect(tray).toContainText(await page.locator(`[data-testid="ie-card-${cardId}"] .ie-card-name`).innerText());
-        await expect(page.getByTestId("ie-hand-light")).toBeVisible();
+        await expect(tray.locator(`[data-testid="ie-card-${cardId}"]`)).toBeVisible();
 
         // It is the table's left-edge drawer: flush left, its own width, and as
         // tall as the table — not the old bottom sheet.

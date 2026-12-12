@@ -80,10 +80,9 @@ body.ie-map-fullscreen .ie-private-info { display: none; }
 body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 
 /* The floating bar: one column of chips down the map stage's left edge. It
-   carries the game docks (战局 记录 行动 海军 空间), one chip per hand card, the
-   drawer switch, the answer sheet over a decision, and the way out of full
-   screen. The framing bar (`--ie-hud-inset`) and the legend read its width, so
-   the map's own controls step clear of it. */
+   carries the game docks (战局 记录 行动 海军 空间), one chip per card in hand,
+   the drawer switch, the answer sheet over a decision, and the way out of full
+   screen. A drawer's row reads its width from the bar and steps clear of it. */
 :root { --ie-hud-inset: 156px; }
 
 .ie-map-hud {
@@ -92,7 +91,7 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   z-index: 12;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: flex-start;
   gap: 4px;
   width: max-content;
   max-width: calc(100% - 16px);
@@ -101,17 +100,58 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* At rest the bar sits above the map's bottom-left corner. */
+/* The mode's column hangs from the top-left corner: the docks read down the
+   edge and the cards and the way out close the column. Outside the mode the bar
+   keeps the map's bottom-left corner, beside its own zoom stack. */
+.ie-map-hud[data-stack="top"] {
+  top: 8px;
+  bottom: auto;
+  max-height: calc(100% - 52px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.ie-map-hud[data-stack="top"]::-webkit-scrollbar { display: none; }
+
 .ie-map-hud[data-stack="bottom"] { bottom: 8px; top: auto; }
 
-/* The docks are the map's panels: they take the left edge from the top down,
-   above the cards and the way out. The stack starts under nothing, so the top
-   dock is the framing bar's peer: the bar is outside that row (it is placed
-   after it in the stage, so its `top: 8px` wins on the shared edge). */
-.ie-map-hud[data-stack="top"] { top: 8px; bottom: auto; }
+/* A drawer covers the bar's column while it is up, so the bar leaves the corner
+   it would be hidden in: it returns to the map's bottom-right, above the map's
+   own zoom stack, where its cards still close the drawer. */
+@media (min-width: 768px) {
+  .ie-table[data-hand-open="true"] .ie-map-hud,
+  .ie-table[data-orders-open="true"] .ie-map-hud {
+    right: 56px;
+    left: auto;
+    /* Against the bar's own row-level `left` rule (`50-map.css`). */
+    inset-inline-start: auto;
+    align-items: flex-end;
+  }
 
-/* The cards are written left-to-right in two columns: twelve cards stay a
-   readable block above the corner instead of a column of twelve. */
+  .ie-table[data-hand-open="true"] .ie-map-hud .ie-map-hud-docks,
+  .ie-table[data-orders-open="true"] .ie-map-hud .ie-map-hud-docks {
+    align-items: flex-end;
+  }
+}
+
+/* The docks are a run down the left edge, top to bottom. Every chip is in the
+   stack's own flow: a stack anchored to both edges would overflow at its top
+   and the bar would cover the legend under the map. */
+.ie-map-hud-docks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: max-content;
+  max-width: 100%;
+}
+
+/* The mode's column reads top to bottom: the cards close the column under the
+   docks, so it is anchored at the top and the docks are its first rows. */
+
+/* The cards are written left-to-right in two columns under the docks: twelve
+   cards stay a readable block instead of a column of twelve. */
 .ie-map-hud-hand {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -119,13 +159,37 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   width: min(calc(100vw - 40px), 320px);
 }
 
-.ie-map-hud-docks,
+/* In the mode the docks own the top edge and the cards the bottom: the column
+   fills the height it is given (the stage's, clear of the legend and the
+   framing row), the docks gather under the top edge and the rest closes above
+   the corner instead of trailing under the docks. */
+.ie-map-hud[data-docked="true"] {
+  top: 8px;
+  bottom: 12px;
+  max-height: none;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.ie-map-hud[data-docked="true"] .ie-map-hud-docks {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.ie-map-hud[data-docked="true"] .ie-map-hud-docks::-webkit-scrollbar { display: none; }
+
+/* A decision's answer chip is the one thing on the bar then: it keeps the top. */
+.ie-map-hud[data-docked="true"] .ie-map-hud-decision { flex: 0 0 auto; }
+
 .ie-map-hud-decision {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  width: min(calc(100vw - 40px), 320px);
+  max-width: 100%;
 }
+
 
 /* A dock chip is a map-view chip on the panel fill: over the map's paper the
    strip's own chip colour would be unreadable. */

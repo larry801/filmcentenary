@@ -103,6 +103,10 @@ export const MapHud = ({
       className="ie-map-hud"
       data-testid="ie-map-hud"
       data-stack={stack}
+      // Both corners of the stack are the bar's: the docks read down it from the
+      // top and the cards close it above the bottom, so a chip never sits on the
+      // map's own zoom stack in the other corner.
+      data-docked={stack === "top" ? "true" : undefined}
       role="toolbar"
       aria-orientation="vertical"
       aria-label={label ?? bi(locale, "Full-screen map", "全屏地图")}

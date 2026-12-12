@@ -397,26 +397,17 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
    the framing bar step clear of it instead of running under it. */
 .ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend { padding-left: var(--ie-hud-inset); }
 
-/* A bar on the bottom-left edge (the mode without a drawer) forces the framing
-   bar and its popovers to its right. */
-.ie-map-stage[data-hud-side="bottom"] .ie-map-views { left: calc(var(--ie-map-inset) + var(--ie-hud-inset)); }
+/* The bar's column owns the stage's left edge, top and bottom: the framing row
+   starts to its right and the legend's own row (padded above) does the same,
+   so the map's controls never start under the bar's chips. A drawer's row
+   reserves the drawer's own width in `--ie-map-inset`, so the sum covers both
+   when one is open. */
+.ie-map-stage[data-hud] .ie-map-views { left: calc(var(--ie-map-inset) + var(--ie-hud-inset)); }
 
-.ie-map-stage[data-hud-side="bottom"] .ie-map-menu,
-.ie-map-stage[data-hud-side="bottom"] .ie-map-picker-slot {
+.ie-map-stage[data-hud] .ie-map-menu,
+.ie-map-stage[data-hud] .ie-map-picker-slot {
   left: calc(var(--ie-map-inset) + var(--ie-hud-inset));
 }
-
-.ie-map-views {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 0 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.ie-map-views::-webkit-scrollbar { display: none; }
 
 /* "Which space did I tap?" — the two counters under one fingertip. */
 .ie-map-pick {

@@ -1133,6 +1133,14 @@
 
 .ie-turn-slot > .ie-turn-panel { flex: 1 1 auto; min-height: 0; }
 
+/* An open Orders drawer is the row the bar sits in too: its summary bar and its
+   tab strip start to the right of the bar's column, so the bar's docks stay
+   visible and pressable beside the drawer. */
+.ie-table[data-orders-open="true"] .ie-dock-bar,
+.ie-table[data-orders-open="true"] .ie-turn-tabs {
+  padding-left: calc(var(--ie-hud-inset) + 6px);
+}
+
 .ie-panel-close {
   position: absolute;
   top: 6px;
