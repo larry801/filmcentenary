@@ -20,6 +20,7 @@ import type {MapViewMode} from "./preferences";
 import type {TableArt} from "./table3d/camera";
 import type {TableTokenStyle} from "./table3d/standee";
 import type {TableMpitControl} from "./table3d/influenceChart";
+import {warmSheetPreview} from "./table3d/textures";
 
 // three.js only ever loads with the 3D table: the sheet path, the Jest suites
 // and an SSR render never touch the renderer's 600 KB.
@@ -182,6 +183,12 @@ export const MapPanel = ({
     run();
     setMenuOpen(false);
   };
+  // Reaching for the 3D chip is the intent: start the lazy table chunk and the
+  // preview sheet then, instead of after the click and the renderer's setup.
+  const warmTable = React.useCallback(() => {
+    void import("./table3d/TableMap");
+    warmSheetPreview();
+  }, []);
   // Stable identity: `IEMap`/`TableMap` compare their props, and a fresh closure
   // per render would re-render the whole memoised sheet in a six-seat hotseat.
   const onContextRequest = React.useCallback((space: SpaceId, point: {clientX: number; clientY: number}) => {
@@ -436,6 +443,9 @@ export const MapPanel = ({
                   data-testid="ie-map-view-table"
                   aria-pressed={showTable}
                   title={bi(locale, "The board as a 3D table with counters standing on it", "把棋盘当作 3D 桌面，计数器立在桌上")}
+                  onPointerEnter={warmTable}
+                  onPointerDown={warmTable}
+                  onFocus={warmTable}
                   onClick={chooseAndClose(() => onViewChange?.("table"))}
                 >
                   3D

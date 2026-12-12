@@ -227,8 +227,13 @@ app.use(async (ctx: Koa.Context, next: Koa.Next) => {
 const FRONTEND_PATH = path.join(__dirname);
 app.use(
     serve(FRONTEND_PATH, {
-        setHeaders: (res) => {
+        setHeaders: (res, filePath) => {
             res.setHeader('Access-Control-Allow-Origin', '*');
+            // The published Imperial Elegy scans are large and change only when the
+            // generator reruns, so let repeat visits and table remounts reuse them.
+            if (filePath.replace(/\\/g, '/').includes('/imperial-elegy/')) {
+                res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+            }
         },
     })
 );

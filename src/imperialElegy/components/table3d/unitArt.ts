@@ -166,24 +166,3 @@ export const unitFaceArt = (
     reduced: hasReducedBack,
   };
 };
-
-const pending = new Map<string, Promise<HTMLImageElement | null>>();
-
-/**
- * Decode a published counter face once, shared by every standee that uses it.
- * A failure resolves to null instead of rejecting: the table keeps the drawn
- * stand-in rather than losing a counter to one broken file.
- */
-export const loadCounterImage = (url: string): Promise<HTMLImageElement | null> => {
-  const cached = pending.get(url);
-  if (cached !== undefined) return cached;
-  const request = new Promise<HTMLImageElement | null>((resolve) => {
-    const image = new Image();
-    image.decoding = "async";
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = url;
-  });
-  pending.set(url, request);
-  return request;
-};

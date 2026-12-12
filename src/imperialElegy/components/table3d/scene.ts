@@ -34,7 +34,10 @@ import {
   drawReductionBand,
   drawUnitFace,
 } from "./counterFace";
-import {type UnitFaceArt, loadCounterImage, unitFaceArt} from "./unitArt";
+import {type UnitFaceArt, unitFaceArt} from "./unitArt";
+import {loadPublishedImage} from "./publishedImage";
+import {SHEET_RESOLUTION, type SheetTier, loadSheetImage, sheetTier} from "./textures";
+import {SHEET_STANDIN_WIDTH, paintSheetStandIn} from "./sheetFace";
 import {pickSpace, pickRadius} from "./hitTest";
 import {
   flatCounterTransform,
@@ -83,12 +86,23 @@ export interface TableSceneOptions {
   counters?: TableTokenStyle;
   /** Called when the browser takes the WebGL context away. */
   onContextLost?: () => void;
-  /** Called once the published map scan has decoded and is on the sheet. */
+  /**
+   * Called whenever the sheet's state changes: the preview scan is on it, the
+   * full scan has replaced it, or both tiers failed.
+   */
   onSheetLoaded?: () => void;
+  /** The module's name painted on the paper before its scan decodes. */
+  sheetTitle?: string;
   /** Called when a standee's module counter face has been painted. */
   onFacePainted?: () => void;
   onRendered?: () => void;
 }
+
+/**
+ * What the sheet is showing: no scan yet (the paper stand-in), the small
+ * preview while the full derivative downloads, the full scan, or neither scan.
+ */
+export type SheetTextureState = "pending" | "preview" | "loaded" | "failed";
 
 /** How many counters a space paints before the "+N" badge takes over. */
 const VISIBLE_TOKENS = 3;
@@ -133,11 +147,6 @@ const RING_STYLE: Record<MapTargetStyle, {width: number; dash: [number, number];
   rail: {width: 9, dash: [22, 14], ticks: "rail", double: false},
   choice: {width: 9, dash: [22, 14], ticks: "pip", double: true},
   pending: {width: 7, dash: [12, 12], ticks: null, double: true},
-};
-
-const TEXTURE_URLS = {
-  large: "/imperial-elegy/maps/world-table.jpg",
-  small: "/imperial-elegy/maps/world-table-small.jpg",
 };
 
 /** The display/chart derivatives published by `generate-ie-table-textures.py`. */
@@ -280,7 +289,11 @@ export class TableScene {
   private selectionSignature: string | null = null;
   private markerCount = 0;
   private disposed = false;
+  /** The scan on the sheet, once one is; the stand-in is tracked separately. */
   private sheetTexture: THREE.Texture | null = null;
+  private sheetStandInTexture: THREE.CanvasTexture | null = null;
+  private sheetState: SheetTextureState = "pending";
+  private sheetResolution = 0;
 
   constructor(canvas: HTMLCanvasElement, options: TableSceneOptions) {
     this.canvas = canvas;
@@ -411,7 +424,7 @@ export class TableScene {
 
   /** What the table actually drew, for the host's diagnostics and its tests. */
   stats(): {
-    markers: number; tokens: number; faces: number; texture: "pending" | "loaded";
+    markers: number; tokens: number; faces: number; texture: SheetTextureState; resolution: number;
     panels: number; chart: number; mapTokens: number;
     drawCalls: number; triangles: number; shadowsEnabled: boolean; pixelRatio: number;
   } {
@@ -421,7 +434,8 @@ export class TableScene {
       markers: this.markerCount,
       tokens: this.standees.length,
       faces: this.moduleFaces.size,
-      texture: this.sheetTexture === null ? "pending" : "loaded",
+      texture: this.sheetState,
+      resolution: this.sheetResolution,
       panels: this.panels.size,
       chart: this.chartSurface === null ? 0 : 1,
       mapTokens: this.mapTokenCount,
@@ -511,6 +525,7 @@ export class TableScene {
     this.ringTextures.forEach((texture) => texture.dispose());
     this.mapTokenTextures.forEach((texture) => texture.dispose());
     this.sheetTexture?.dispose();
+    this.sheetStandInTexture?.dispose();
     this.renderer.dispose();
     // A hotseat mounts a board per seat; without this the 17th seat silently loses WebGL.
     this.renderer.forceContextLoss();
@@ -561,8 +576,6 @@ export class TableScene {
   }
 
   private loadSheetTexture(): void {
-    const max = this.renderer.capabilities.maxTextureSize;
-    const url = max >= 4096 ? TEXTURE_URLS.large : TEXTURE_URLS.small;
     const edgeHeight = SHEET_EDGE_TOP - SHEET_EDGE_BOTTOM;
     const edge = new THREE.Mesh(
       new THREE.BoxGeometry(SHEET.width, edgeHeight, SHEET.height),
@@ -587,27 +600,105 @@ export class TableScene {
     sheet.name = "sheet";
     this.sheetGroup.add(sheet);
 
-    new THREE.TextureLoader().load(
-      url,
-      (texture) => {
-        if (this.disposed) {
-          texture.dispose();
-          return;
-        }
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-        this.sheetTexture = texture;
-        const material = sheet.material as THREE.MeshStandardMaterial;
-        material.map = texture;
-        material.needsUpdate = true;
-        this.requestRender();
-        this.options.onSheetLoaded?.();
-      },
-      undefined,
-      () => {
-        // Without the raster sheet the table stays playable (plates, rings and counters).
-      },
-    );
+    // Paper first: the scan is at least a round trip away, and an untextured
+    // material is a white slab on the felt.  The scan then lands in two steps.
+    this.paintSheetPlaceholder(sheet);
+    this.loadSheetScan(sheet);
+  }
+
+  /**
+   * The sheet before any derivative decodes: the printed paper, its trim and the
+   * module's name, the same drawn fallback a display and a standee already use.
+   */
+  private paintSheetPlaceholder(sheet: THREE.Mesh): void {
+    const width = SHEET_STANDIN_WIDTH;
+    const height = Math.round((width * SHEET.height) / SHEET.width);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (context === null) return;
+    paintSheetStandIn(context, width, height, this.counterPalette,
+      this.options.sheetTitle ?? "IMPERIAL ELEGY");
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    this.sheetStandInTexture = texture;
+    const material = sheet.material as THREE.MeshStandardMaterial;
+    material.map = texture;
+    material.needsUpdate = true;
+    this.applySheetColour(material);
+  }
+
+  /**
+   * The small derivative decodes in a fraction of the full scan's time, so it
+   * goes on the sheet first and the full one replaces it on decode.  A small-tier
+   * renderer only has the small derivative.  A failed request keeps whatever map
+   * is already showing (the preview or the paper stand-in), never the board.
+   */
+  private loadSheetScan(sheet: THREE.Mesh): void {
+    const tier = sheetTier(this.renderer.capabilities.maxTextureSize);
+    void loadSheetImage("small").then((image) => {
+      if (this.disposed) return;
+      if (image !== null) {
+        this.applySheetScan(image, sheet, "small", tier === "small" ? "loaded" : "preview");
+      } else if (tier === "small") {
+        this.failSheet();
+        return;
+      }
+      if (tier === "small") return;
+      void loadSheetImage("large").then((large) => {
+        if (this.disposed) return;
+        if (large !== null) this.applySheetScan(large, sheet, "large", "loaded");
+        // A preview is still a readable sheet; only a table with no scan at all failed.
+        else if (this.sheetState === "pending") this.failSheet();
+      });
+    });
+  }
+
+  private applySheetScan(
+    image: HTMLImageElement,
+    sheet: THREE.Mesh,
+    tier: SheetTier,
+    state: SheetTextureState,
+  ): void {
+    const texture = new THREE.Texture(image);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    texture.needsUpdate = true;
+    const material = sheet.material as THREE.MeshStandardMaterial;
+    const previous = this.sheetTexture;
+    material.map = texture;
+    material.needsUpdate = true;
+    this.sheetTexture = texture;
+    this.sheetState = state;
+    this.sheetResolution = SHEET_RESOLUTION[tier];
+    // The scan is the sheet now; the stand-in has done its job.
+    this.sheetStandInTexture?.dispose();
+    this.sheetStandInTexture = null;
+    previous?.dispose();
+    this.applySheetColour(material);
+    this.requestRender();
+    this.options.onSheetLoaded?.();
+  }
+
+  private failSheet(): void {
+    this.sheetState = "failed";
+    this.options.onSheetLoaded?.();
+    this.requestRender();
+  }
+
+  /**
+   * The scan is printed paper and is drawn as-is on the felt; the paper art tints
+   * it to the sheet palette.  The stand-in already carries the paper colour, so
+   * it is never tinted twice.
+   */
+  private applySheetColour(material?: THREE.MeshStandardMaterial): void {
+    const sheet = this.sheetGroup.getObjectByName("sheet") as THREE.Mesh | undefined;
+    const target = material ?? (sheet?.material as THREE.MeshStandardMaterial | undefined);
+    if (target === undefined) return;
+    const standIn = this.sheetStandInTexture !== null && target.map === this.sheetStandInTexture;
+    target.color = new THREE.Color(standIn || this.art === "felt" ? "#ffffff" : this.palette.paper);
   }
 
   // ---------------------------------------------------------------- panels
@@ -647,7 +738,7 @@ export class TableScene {
       this.panelGroup.add(mesh);
       surface.mesh = mesh;
       this.panels.set(power, surface);
-      void loadCounterImage(PANEL_URL(power, large)).then((image) => {
+      void loadPublishedImage(PANEL_URL(power, large)).then((image) => {
         if (this.disposed || image === null) return;
         this.panelImages.set(power, image);
         this.queuePanelPaint(power);
@@ -672,7 +763,7 @@ export class TableScene {
     this.panelGroup.add(mesh);
     surface.mesh = mesh;
     this.chartSurface = surface;
-    void loadCounterImage(CHART_URL(large)).then((image) => {
+    void loadPublishedImage(CHART_URL(large)).then((image) => {
       if (this.disposed || image === null) return;
       this.chartImage = image;
       this.queueChartPaint();
@@ -685,7 +776,7 @@ export class TableScene {
     if (cached !== undefined) return cached === "failed" ? null : cached;
     if (!this.markerPending.has(art)) {
       this.markerPending.add(art);
-      void loadCounterImage(COUNTER_URL(art)).then((image) => {
+      void loadPublishedImage(COUNTER_URL(art)).then((image) => {
         this.markerPending.delete(art);
         if (this.disposed) return;
         if (image === null) {
@@ -925,11 +1016,7 @@ export class TableScene {
     }
     const edge = this.sheetGroup.children[0] as THREE.Mesh | undefined;
     if (edge) (edge.material as THREE.MeshStandardMaterial).color = new THREE.Color(palette.paper);
-    const sheet = this.sheetGroup.children[1] as THREE.Mesh | undefined;
-    if (sheet) {
-      const material = sheet.material as THREE.MeshStandardMaterial;
-      material.color = new THREE.Color(felt ? "#ffffff" : palette.paper);
-    }
+    this.applySheetColour();
   }
 
   /** One material per layer name; recolouring it keeps the geometry reusable. */
@@ -1303,7 +1390,7 @@ export class TableScene {
     counter: CounterFace,
   ): void {
     const urls = art.badge === undefined ? [art.url] : [art.url, art.badge];
-    void Promise.all(urls.map(loadCounterImage)).then((images) => {
+    void Promise.all(urls.map(loadPublishedImage)).then((images) => {
       if (this.disposed) return;
       const face = images[0] ?? null;
       if (face === null) return;

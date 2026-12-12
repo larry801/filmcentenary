@@ -17,17 +17,36 @@ const openMapMenu = async (page: Page) => {
     await expect(page.getByTestId("ie-map-menu-panel")).toBeVisible();
 };
 
-const openTable = async (page: Page) => {
+const openTable = async (page: Page, sheetState: "preview" | "loaded" = "loaded") => {
     await page.goto("/localIE");
     await expect(page.getByTestId("ie-map")).toBeVisible();
     await openMapMenu(page);
     await page.getByTestId("ie-map-view-table").click();
     const stage = page.locator(".ie-table-3d");
     await expect(stage).toBeVisible();
-    // The renderer draws only after the published scan has decoded.
-    await expect(stage).toHaveAttribute("data-sheet-texture", "loaded", {timeout: 30000});
+    // The small sheet derivative is applied first; `loaded` waits for the full scan.
+    await expect(stage).toHaveAttribute("data-sheet-texture", sheetState, {timeout: 30000});
     return stage;
 };
+
+test("the sheet shows a readable preview while the full scan loads", async ({page}) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    // Hold only the 4096 scan: the 1024 preview must land and draw on its own.
+    await page.route("**/imperial-elegy/maps/world-table.jpg", async (route) => {
+        await gate;
+        await route.continue();
+    });
+
+    const stage = await openTable(page, "preview");
+    await expect(stage).toHaveAttribute("data-sheet-resolution", "1024");
+    // A map is on the sheet, so the "laying the table" card has gone.
+    await expect(page.getByTestId("ie-table-3d-loading")).toHaveCount(0);
+
+    release();
+    await expect(stage).toHaveAttribute("data-sheet-texture", "loaded", {timeout: 30000});
+    await expect(stage).toHaveAttribute("data-sheet-resolution", "4096");
+});
 
 test("the 3D table draws the board and picks a space", async ({page}) => {
     const stage = await openTable(page);
