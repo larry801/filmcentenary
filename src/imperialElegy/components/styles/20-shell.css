@@ -434,18 +434,14 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   .ie-command-meta { max-width: none; }
 }
 
-@media (max-height: 699px) and (min-width: 768px) {
-  .ie-board {
-    height: auto;
-    min-height: calc(100dvh - 48px);
-    display: block;
-    overflow: auto;
-  }
-  .ie-local { height: auto; min-height: calc(100dvh - 48px); overflow: auto; }
-  .ie-map-stage { min-height: 320px; height: 52dvh; }
-  .ie-seat { height: auto; }
-  .ie-local .ie-board { height: auto; }
-}
+/* A short desktop (height < 700 px) keeps the same one-row grid as any other
+   height.  This breakpoint used to turn the board into a scrolling
+   `display: block` and pin the stage to `52dvh`, which left the map in the
+   upper half of the window with the rest empty — the same override full screen
+   has always undone in `90-phone.css`.  The base rules already fit: the board
+   is `auto minmax(0, 1fr)` and the stage is the flex child that takes the
+   remainder, so the map fills the viewport at every height outside full
+   screen too. */
 
 /* Header content moved into the 56 px command bar: the map gets the space. */
 .ie-command-status {

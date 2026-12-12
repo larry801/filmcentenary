@@ -374,12 +374,30 @@ test.describe("the map's framing menu", () => {
     });
 
     test.describe("on a short laptop screen", () => {
-        // 1000x690 is a 13" laptop at 125 % scaling, under the board's
-        // `max-height: 699px` breakpoint (chrome is a scrolling block).  Full screen
-        // must own the whole viewport, not its upper half.
+        // 1000x690 is a 13" laptop at 125 % scaling, under the old
+        // `max-height: 699px` breakpoint.  Both modes must fill the viewport:
+        // that breakpoint used to scroll the chrome board and pin the stage to
+        // `52dvh`, leaving the map's lower half empty.
         test.use({viewport: {width: 1000, height: 690}});
 
-        test("the map fills the height, with no empty half below it", async ({page}) => {
+        test("the map fills the height without entering full screen", async ({page}) => {
+            await page.goto("/localIE");
+            await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
+
+            const board = (await page.locator(".ie-board").boundingBox())!;
+            const region = (await page.locator(".ie-map-region").boundingBox())!;
+            const stage = (await page.getByTestId("ie-map").filter({visible: true}).first().boundingBox())!;
+            // The board keeps the viewport, and the stage is most of that — not
+            // the `52dvh` strip the old short-desktop rule left behind.
+            expect(board.height).toBeGreaterThan(690 - 2);
+            expect(stage.height).toBeGreaterThan(690 * 0.7);
+            expect(region.height).toBeGreaterThan(stage.height);
+            // The board does not scroll: everything was laid out where it is.
+            expect(await page.evaluate(() => document.documentElement.scrollHeight))
+                .toBeLessThanOrEqual(690);
+        });
+
+        test("the full-screen map fills the height, with no empty half below it", async ({page}) => {
             await page.goto("/localIE");
             await page.getByTestId("ie-map-fullscreen").click();
             await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);

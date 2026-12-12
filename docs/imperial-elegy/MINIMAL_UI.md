@@ -130,9 +130,10 @@ Layout at 1440×900:
   whole viewport (`100dvh`) and keeps the floating bar `ie-map-hud` (seat, Orders, Hand, icon-only exit) at the map's bottom-left. The table collapses to its
   one `map` row; Orders and Hand remain the same two left drawers, so the mode has no geometry of its own for them. Entered from either `⛶` or `f`, left by
   the bar's exit, either `⛶`, `f` or `Esc` (when no drawer, targeting mode or modal owns the key). On a phone the bottom dock stays (its Hand tab is the
-  hand's route there) and the bar sits just above its peek. The mode is the full viewport at **every** size: the short-desktop (`max-height: 699px`) scrolling board and the phone's
-  column-flex table are both replaced by the one-row grid, so the map (and, on a phone, the dock) reach the bottom edge instead of leaving the lower half
-  of the window empty. Session-only: no stored preference.
+  hand's route there) and the bar sits just above its peek. The mode is the full viewport at **every** size: the phone's column-flex table is replaced by
+  the one-row grid, so the map (and, on a phone, the dock) reach the bottom edge. Outside the mode the board keeps the same `auto minmax(0, 1fr)` grid at
+  every height — the old short-desktop (`max-height: 699px`) `display: block` board and its `52dvh` stage are gone — so a short window fills with the map
+  rather than leaving the lower half empty. Session-only: no stored preference.
 - **Space card** — `components/MapPanel.tsx`, `.ie-space-card` under the map: a printed slip naming the selected (or keyboard-focused) space, its units,
   fort, pacification and flashpoint, with the `打开指令 / Open orders` button (`ie-open-orders`) that opens the Orders drawer. The drawer also opens itself
   the first time a space is selected on desktop, so the first click leads somewhere; after that the card's button is the entry (the phone's bottom dock
