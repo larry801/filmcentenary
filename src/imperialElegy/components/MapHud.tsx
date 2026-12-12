@@ -1,8 +1,8 @@
 /**
  * The map's floating bar, a vertical column at the map's bottom-left like the
- * map's own zoom stack: the seat, the Orders drawer, the Hand drawer and (in
- * full screen) the way out. Outside full screen it replaces the status row's
- * two drawer buttons, so the map stays reachable after they are gone. A phone
+ * map's own zoom stack: the Orders drawer, the Hand drawer and (in full screen)
+ * the way out. Outside full screen it replaces the status row's two drawer
+ * buttons, so the map stays reachable after they are gone. A phone
  * keeps its bottom dock, so Orders/Hand are desktop-only there. The bar carries
  * no readouts of its own: CP stays in the status row and the turn panel.
  */
@@ -37,8 +37,6 @@ export interface MapHudHand {
 
 export interface MapHudProps {
   locale: "en" | "zh_CN";
-  /** The visible seat's printed name, or the spectator word. */
-  seat: string;
   orders?: MapHudOrders;
   hand?: MapHudHand;
   tools?: {clear: () => void; mat?: () => void; rules: () => void; log: () => void};
@@ -49,7 +47,7 @@ export interface MapHudProps {
 }
 
 export const MapHud = ({
-  locale, seat, orders, hand, onExit, label, tools,
+  locale, orders, hand, onExit, label, tools,
 }: MapHudProps): JSX.Element => (
   <div
     className="ie-map-hud"
@@ -58,7 +56,6 @@ export const MapHud = ({
     aria-orientation="vertical"
     aria-label={label ?? bi(locale, "Full-screen map", "全屏地图")}
   >
-    <span className="ie-map-hud-seat" data-testid="ie-map-hud-seat">{seat}</span>
     {tools && <button type="button" className="ie-btn secondary ie-mini" onClick={tools.clear}>
       {bi(locale, "Select", "选择")}
     </button>}

@@ -1010,9 +1010,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       label={mapFullscreen
         ? bi(locale, "Full-screen map", "全屏地图")
         : bi(locale, "Map controls", "地图操作")}
-      seat={viewer !== null
-        ? seatPowerName(t, viewer, locale, auFormedForState(G))
-        : t.spectators}
       orders={!isPhone ? {
         open: panelOpen,
         decision: decisionOwed,
