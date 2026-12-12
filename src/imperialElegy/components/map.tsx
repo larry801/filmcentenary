@@ -12,6 +12,8 @@ import {BOARD_FONT, capitalStar, Flag, largeFlagName, PrintedNameplate, smallFla
 import {UnitToken} from "./UnitToken";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import {mapHelp, useCoarsePointer} from "./useCoarsePointer";
+import {usePieceDrag} from "./usePieceDrag";
+import {MoveTrail, useMoveTrail} from "./MoveTrail";
 import {StackPopover} from "./StackPopover";
 import {type StackEntry, stackSummary, unitsOfEntry} from "./stackSummary";
 import {bi, unitLabel} from "./boardHelpers";
@@ -213,6 +215,10 @@ export interface DirectMoveControl {
   /** A major power, or the GW ally impulse's US/IT major; null disables picking. */
   power: Power | "IT" | "US" | null;
   onPick: (space: SpaceId, unitIds: string[]) => void;
+  lift?: (space: SpaceId, ids: string[]) => {
+    describe: (to: SpaceId | null) => string;
+    drop: (to: SpaceId | null) => void;
+  } | null;
 }
 
 export interface IEMapProps {
@@ -373,6 +379,8 @@ export const IEMap = React.memo(
     const allUnits = React.useMemo(() => Object.values(G.units ?? {}) as Unit[], [G.units]);
     /** The power whose counters answer a click, or null when direct picking is off. */
     const directPower = directMove?.power ?? null;
+    const piece = usePieceDrag(G, directMove, locale);
+    const trail = useMoveTrail(G);
     const unitIndex = React.useMemo(() => {
       const index = new Map<SpaceId, StackEntry[]>();
       for (const id of SPACE_IDS) {
@@ -943,6 +951,7 @@ export const IEMap = React.memo(
           setHoverAt(null);
           setStackOpen(false);
         }}>
+        {piece.ghost}
         <div className="ie-map-controls">
           <button aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoom(1.3)}>+</button>
           <button aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoom(1 / 1.3)}>−</button>
@@ -1219,6 +1228,11 @@ export const IEMap = React.memo(
                           role: "button" as const,
                           tabIndex: 0,
                           "data-unit-ids": entryUnits.join(","),
+                          onPointerDown: (event: React.PointerEvent<SVGGElement>) => {
+                            if (svgRef.current && piece.press(event, id, entryUnits, svgRef.current, (left, top) => hitSpaceAtRef.current(left, top))) {
+                              press.current = {x: event.clientX, y: event.clientY, moved: true};
+                            }
+                          },
                           "aria-label": bi(locale, `Select ${spoken}`, `选择${spoken}`),
                           onClick: (event: React.MouseEvent<SVGGElement>) => {
                             // A pan that happened to start on the counter is not a pick.
@@ -1303,6 +1317,7 @@ export const IEMap = React.memo(
                 );
               })}
             </g>
+            {trail && <MoveTrail {...trail} scale={unitsPerPx}/>}
           </g>
         </svg>
         {cardSpace !== null && (

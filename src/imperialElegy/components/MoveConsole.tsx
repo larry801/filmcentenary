@@ -50,7 +50,7 @@ export const MoveConsole = (props: MoveConsoleProps) => {
   // The same hook and engine gates as the Orders page, so a row refused there is
   // refused here with the same printed reason.
   const rows = useSpaceActions({
-    G, viewer, phase, selected, selectedUnit,
+    G, viewer, phase, selected, selectedUnit, selectedUnitIds,
     cp: cpBudget(), canAct, canActionCard, war, me, moves, doAction,
     myOnMapArmies, myForts, myMinorAllies, ownLandInSelected, ownNavalInSelected,
     potentialLandTargets, potentialNavalTargets, deployLimit, deployFree, canDeployHere,

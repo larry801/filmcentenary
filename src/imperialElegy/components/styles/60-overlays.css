@@ -252,10 +252,13 @@
 
 /* Intent chooser: anchored between the map and the turn panel's Actions tab. */
 .ie-intent-chooser {
-  grid-area: turn;
-  align-self: start;
-  margin-top: 56px;
-  z-index: 25;
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(410px, 94%);
+  z-index: 40;
   padding: var(--ie-space-2);
   border: 1px solid var(--ie-brass);
   border-radius: var(--ie-radius-md);

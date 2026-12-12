@@ -10,10 +10,12 @@
 import type {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {SPACES, isNavalBox} from "../constant/spaces";
 import {
-  friendlySpace, isArmyKind, maneuverDestinationProblem, movementEndProblem, redeployLandPath,
+  armyBarredFromNavalBase, cpBudgetFor, freeGrantCp, friendlySpace, isArmyKind, maneuverDestinationProblem, movementEndProblem, redeployLandPath,
 } from "../engine/rules";
 import {planNavalMove, specialRedeployPath} from "../engine/navalMovement";
-import {planWartimeLandMove} from "../engine/wartimeMovement";
+import {planWartimeLandMove, railAllowance, wartimeRailed} from "../engine/wartimeMovement";
+import {gwActionAllowance} from "../engine/gwImpulse";
+import {unitIsCommanded} from "./boardHelpers";
 import {gwLandMoveProblem} from "../engine/greatWarFlow";
 
 export type LandMoveKind = "redeploy" | "march" | "rail";
@@ -46,7 +48,9 @@ const landTargets = (input: LegalTargetsInput, kind: LandMoveKind): SpaceId[] =>
     if (kind === "redeploy") {
       // 15.2.4/15.2.5: a wartime land move is a march or rail, so the ring must
       // come from the same planner the move uses, not the 12.15 route.
-      if (G.phase === "wartime" && G.war !== null) return planWartimeLandMove(G, power, unit.id, to).ok;
+      if (G.phase === "wartime" && G.war?.status === "maneuver") return planWartimeLandMove(G, power, unit.id, to).ok;
+      if (armyBarredFromNavalBase(to, unit.kind)) return false;
+      if (!friendlySpace(G, to, power) && !(G.spaces[to].control === null && G.spaces[to].influence === power)) return false;
       // 12.15: a land/rail path through owned or influenced spaces; stacking
       // still applies. Special Redeployment may trace a naval-box route instead.
       if (!redeployLandPath(G, power, from, to) && !specialRedeployPath(G, power, unit, to)) return false;
@@ -88,7 +92,8 @@ export const legalUnitTargets = (input: LegalTargetsInput): Map<SpaceId, UnitInt
   const gwLadder = phase === "gwManeuver";
   // Outside the Great War, 12.15/16.1 move the seat's own counters only; a
   // 15.4 controlled minor has no move rings the engine would accept.
-  if (!gwLadder && unit.owner !== input.power) return out;
+  if (!unitIsCommanded(input.G, input.power, unit, phase) || unit.flags?.deployedThisImpulse) return out;
+  if (!gwLadder && unit.owner !== input.power && (unit.naval || input.G.war?.status !== "maneuver")) return out;
   if (unit.naval) {
     for (const id of navalTargets(input)) add(id, "redeploy");
     return out;
@@ -97,13 +102,60 @@ export const legalUnitTargets = (input: LegalTargetsInput): Map<SpaceId, UnitInt
     && unit.kind !== "zouave" && unit.kind !== "eliteCorps") {
     return out;
   }
-  if (gwLadder && unit.owner !== "US" && unit.owner !== "IT") {
+  if (gwLadder) {
     for (const id of landTargets(input, "march")) add(id, "gwMarch");
     for (const id of landTargets(input, "rail")) add(id, "gwRail");
     return out;
   }
   for (const id of landTargets(input, "redeploy")) add(id, "redeploy");
   return out;
+};
+
+export const directCost = (game: ImperialElegyState, power: Power, naval: boolean, intent: DirectIntent): number | null => {
+  if (game.phase === "gwManeuver") {
+    const action = naval ? "naval" : intent === "landBattle" ? "landBattle" : intent === "gwRail" ? "rail" : "march";
+    const allowance = gwActionAllowance(game, power, action);
+    return allowance.ok ? allowance.cost : null;
+  }
+  if (game.phase !== "action" && game.phase !== "wartime") return null;
+  if (intent === "redeploy" && !naval && game.powers[power].flags.redeployActionThisImpulse === true) return 0;
+  if (game.flags.cpChainActive && game.flags.cpChainActionUsed) return null;
+  if (naval && intent === "redeploy" && (freeGrantCp(game, power, "freeColonialCp") > 0 || freeGrantCp(game, power, "freeOperationCp") > 0)) return 0;
+  return cpBudgetFor(game, power) >= 1 ? 1 : null;
+};
+
+export const commandedStack = (game: ImperialElegyState, power: Power, from: SpaceId, ids: readonly string[]): Unit[] => {
+  const units = ids.map(id => game.units[id]);
+  if (!from || !units.length || ids.length !== new Set(ids).size || units.some(unit => !unit ||
+    unit.space !== from || !game.spaces[from]?.units.includes(unit.id) || Boolean(unit.naval) !== Boolean(units[0].naval) ||
+    unit.flags?.deployedThisImpulse || !unitIsCommanded(game, power, unit, game.phase))) return [];
+  return units;
+};
+
+export const legalStackTargets = (game: ImperialElegyState, power: Power, from: SpaceId, ids: readonly string[]): Map<SpaceId, UnitIntent[]> => {
+  const units = commandedStack(game, power, from, ids);
+  const first = units[0];
+  if (!first || (game.phase === "gwManeuver" && !first.naval && units.length > 1)) return new Map();
+  const routes = units.map(unit => legalUnitTargets({G: game, power, unit, phase: game.phase}));
+  const result = new Map<SpaceId, UnitIntent[]>();
+  for (const [to, intents] of routes[0]) {
+    if (movementEndProblem(game, to, units)) continue;
+    if (first.naval && maneuverDestinationProblem(game, power, {kind: "naval", unitIds: [...ids], to})) continue;
+    if (!first.naval && game.phase === "wartime" && game.war?.status === "maneuver") {
+      let used = wartimeRailed(game, power);
+      const exceedsRail = units.some(unit => {
+        if (planWartimeLandMove(game, power, unit.id, to).kind !== "rail") return false;
+        if (used >= railAllowance(game, unit.owner === "IT" ? "IT" : power)) return true;
+        if (!unit.attachedTo || !ids.includes(unit.attachedTo)) used++;
+        return false;
+      });
+      if (exceedsRail) continue;
+    }
+    const allowed = intents.filter(intent => directCost(game, power, Boolean(first.naval), intent) !== null &&
+      routes.every(route => route.get(to)?.includes(intent)));
+    if (allowed.length) result.set(to, allowed);
+  }
+  return result;
 };
 
 /** The ring a target earns: a battle as attack, rail-only as rail, several as choice, else move. */

@@ -132,16 +132,11 @@ describe("full-screen map: the body class carries the mode", () => {
     expect(zIndex).toBeLessThan(30);
   });
 
-  test("an open left drawer slides the bar clear of it", () => {
+  test("the toolbar stays put when either independent panel opens", () => {
     const shifted = rules(shell).filter((entry) =>
       entry.selector.includes(".ie-map-hud") &&
       (entry.selector.includes("data-orders-open") || entry.selector.includes("data-hand-open")));
-    expect(shifted).toHaveLength(1);
-    // Desktop only: the drawer and the gutter are a >=768 px geometry.
-    expect(shifted[0].ancestors.join(" ")).toContain("min-width: 768px");
-    expect(shifted[0].declarations).toContainEqual({
-      property: "left", value: "calc(var(--ie-orders-drawer) + 8px)",
-    });
+    expect(shifted).toHaveLength(0);
   });
 
   test("the map's legend reserves the vertical column's width", () => {

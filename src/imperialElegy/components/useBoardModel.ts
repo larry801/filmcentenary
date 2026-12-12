@@ -40,9 +40,11 @@ import {sliceModel, type BoardSlices} from "./boardSlices";
 import {resolveLocale} from "./modelValues";
 import type {OrdersTab} from "./OrdersPanel";
 import type {DirectMoveControl, MapTarget} from "./map";
-import {addCombatTargets, intentStyle, legalUnitTargets, type DirectIntent} from "./legalTargets";
+import {addCombatTargets, commandedStack, directCost, intentStyle, legalStackTargets, type DirectIntent} from "./legalTargets";
+import {intentLabel} from "./IntentChooser";
+import {planWartimeLandMove} from "../engine/wartimeMovement";
 import {trenchRows} from "./trenchRows";
-import {intentsAt, selectedUnitIds, submitNow} from "./useInteraction";
+import {intentsAt, needsIntentChoice, selectedUnitIds, type TargetingInteraction} from "./useInteraction";
 import {
   canProbeRefusal,
   feedbackTimeoutMs,
@@ -278,10 +280,7 @@ export const useBoardModel = ({
   // The phone shell is one bottom sheet; `mobileTab` picks the body it shows.
   const isPhone = useIsPhone();
   const [mobileTab, setMobileTab] = React.useState<MobileTab>("orders");
-  // Both shells start with the hand closed: on desktop it is the second left
-  // drawer, on a phone the dock's 44 px peek; the map is read first.  An
-  // explicit `handOpen` still opens it.
-  const [trayOpen, setTrayOpen] = React.useState(() => handOpen ?? false);
+  const [trayOpen, setTrayOpen] = React.useState(() => handOpen ?? (!hotseat && !isPhone && viewer !== null));
   const [trayExpanded, setTrayExpanded] = React.useState(false);
   // The instruction panel is a desktop drawer; the map owns the screen until asked.
   const [panelOpen, setPanelOpen] = React.useState(false);
@@ -289,7 +288,7 @@ export const useBoardModel = ({
   // `panelOpen`, so a view preference never enters a save.
   const [mapFullscreen, setMapFullscreen] = React.useState(false);
   const [cardFaceMode, setCardFaceMode] = useCardFaceMode();
-  const [mapView, setMapView] = useMapView();
+  const [mapView, setMapView] = useMapView(isPhone);
   const [tableArt, setTableArt] = useTableArt();
   const [tableCounters, setTableCounters] = useTableTokens();
   const [directMove, setDirectMove] = useDirectMove();
@@ -401,7 +400,7 @@ export const useBoardModel = ({
   const isBelligerent = viewer !== null && warBelligerents.includes(viewer);
 
   const cpBudget = (): number => viewer === null ? 0 : cpBudgetFor(G, viewer);
-  const canAct = viewer !== null && !eliminated && !isBotViewer && isActive && pending === null &&
+  const canAct = isConnected !== false && viewer !== null && !eliminated && !isBotViewer && isActive && pending === null &&
     (phase === "action" || phase === "wartime" || (phase === "gwManeuver" && !gw?.neutralImpulses));
   const canSpend = (cost: number): boolean => canAct && cpBudget() >= cost;
   const canActionCard = viewer !== null && !eliminated && !isBotViewer && isActive && phase === "action" && pending === null;
@@ -883,31 +882,25 @@ export const useBoardModel = ({
    */
   const selectToken = React.useCallback((space: SpaceId, unitIds: string[]) => {
     if (viewer === null) return;
-    const allowed = unitIds.filter((id) => {
-      const unit = G.units[id];
-      return unit !== undefined && unit.space === space && unitIsCommanded(G, viewer, unit, phase);
-    });
-    if (allowed.length === 0) return;
-    dispatch({type: "selectUnit", space, unit: allowed[0], extra: allowed.slice(1)});
+    if (!commandedStack(G, viewer, space, unitIds).length) return;
+    dispatch({type: "selectUnit", space, unit: unitIds[0], extra: unitIds.slice(1)});
   }, [G, viewer, phase, dispatch]);
 
-  /** The direct-mode control the map receives; null while the seat may not act. */
-  const directMoveControl: DirectMoveControl | null = React.useMemo(() => (
-    directMove && canAct && viewer !== null && !eliminated && !isBotViewer &&
-      pending === null && battle === null && G.result === null
-      ? {power: commandedOwner, onPick: selectToken}
-      : null
-  ), [directMove, canAct, viewer, eliminated, isBotViewer, pending, battle, G.result, commandedOwner, selectToken]);
+  React.useEffect(() => {
+    dispatch({type: "reset"});
+  }, [viewer, phase, active, isConnected, pending?.id, Boolean(battle), directMove]);
 
   /**
    * The legal destinations of one unit. With direct movement on, the same click also
    * offers battles — but only past the row's own blocker, so an unaffordable or
    * off-phase battle never paints a ring the move would refuse.
    */
-  const directIntentsFor = (unit: Unit, direct: boolean): Map<SpaceId, DirectIntent[]> => {
-    if (viewer === null) return new Map();
-    const out = legalUnitTargets({G, power: viewer, unit, phase}) as Map<SpaceId, DirectIntent[]>;
+  const directIntentsFor = (unit: Unit, direct: boolean, ids = selectionSources): Map<SpaceId, DirectIntent[]> => {
+    if (!canAct || viewer === null || !unit.space || !commandedStack(G, viewer, unit.space, ids).length) return new Map();
+    if (phase === "gwManeuver" && !unit.naval && ids.length > 1) return new Map();
+    const out = legalStackTargets(G, viewer, unit.space, ids) as Map<SpaceId, DirectIntent[]>;
     if (!direct || !unit.space) return out;
+    if (directCost(G, viewer, Boolean(unit.naval), unit.naval ? "navalBattle" : "landBattle") === null) return out;
     const gate = {canAct, cp: cpBudget(), gw: phase === "gwManeuver"};
     if (unit.naval) {
       if (navalBattleBlocker(G, viewer, unit.space, phase, gate) === null) {
@@ -925,7 +918,7 @@ export const useBoardModel = ({
     if (!selectedUnitDef || !selectedUnitDef.space || viewer === null || !commandsSelected(selectedUnitDef)) return new Map();
     return directIntentsFor(selectedUnitDef, directMove);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [G, phase, viewer, selectedUnitDef, directMove, canAct]);
+  }, [G, phase, viewer, selectedUnitDef, selectionSources, directMove, canAct]);
   const unitMoveTargets: SpaceId[] = React.useMemo(() => [...unitIntents.keys()], [unitIntents]);
 
   const pendingSpaceTargets: SpaceId[] = React.useMemo(
@@ -1083,7 +1076,7 @@ export const useBoardModel = ({
   const startMoveTargeting = React.useCallback(() => {
     if (viewer === null || selectedUnitDef === undefined || !selectedUnitDef.space) return;
     if (!commandsSelected(selectedUnitDef)) return;
-    const intents = legalUnitTargets({G, power: viewer, unit: selectedUnitDef, phase});
+    const intents = legalStackTargets(G, viewer, selectedUnitDef.space, selectionSources);
     if (intents.size === 0) return;
     const byTarget: Record<SpaceId, Parameters<typeof interactionPrompt>[0][]> = {};
     for (const [id, list] of intents) byTarget[id] = list;
@@ -1133,7 +1126,7 @@ export const useBoardModel = ({
   }, [G, interaction, viewer, phase]);
   React.useEffect(() => {
     if (commandedForSoft === null || viewer === null) return;
-    const intents = directIntentsFor(commandedForSoft, directMove);
+    const intents = unitIntents;
     if (intents.size === 0) return;
     const byTarget: Record<SpaceId, Parameters<typeof interactionPrompt>[0][]> = {};
     for (const [id, list] of intents) byTarget[id] = list;
@@ -1156,15 +1149,28 @@ export const useBoardModel = ({
    * Submit the pending targeting action: the ONLY path that spends CP from a map click.
    * An out-of-target click is ignored, never a confirmation.
    */
-  const submitTargeting = (target: SpaceId, override?: Parameters<typeof interactionPrompt>[0]) => {
-    if (interaction.kind !== "targeting") return;
-    if (!interaction.targets.includes(target)) return;
-    const {from, sources} = interaction;
-    const intent = override ?? (submitNow(interaction, target) ?? interaction.intent);
+  const submitTargeting = (target: SpaceId, override?: Parameters<typeof interactionPrompt>[0], state = targeting) => {
+    if (!state || !canAct || !viewer || battle || G.result || !state.targets.includes(target)) return;
+    const {from, sources} = state;
+    const options = intentsAt(state, target);
+    if (override === undefined && needsIntentChoice(options, confirmActions)) {
+      dispatch({type: "choose", space: target});
+      return;
+    }
+    const intent = override ?? options[0];
+    if (!options.includes(intent)) return;
+    if (state.byTarget) {
+      const first = commandedStack(G, viewer, from, sources)[0];
+      if (!first || !directIntentsFor(first, true, sources).get(target)?.includes(intent as DirectIntent)) {
+        dispatch({type: "cancel"});
+        return;
+      }
+    }
     const label = (en: string, zh: string) => bi(actualLocale, en, zh);
     // A battle click can be refused by more than the budget (allowance, attack force, a
     // trench).  Re-ask the engine and name the refusing rule instead of cancelling silently.
     if (intent === "landBattle" && viewer !== null) {
+      if (!enemyLandTargetsFrom(from).includes(target)) return;
       const blocker = landBattleBlocker(G, viewer, from, phase, {
         canAct, cp: cpBudget(), gw: phase === "gwManeuver",
       });
@@ -1178,6 +1184,7 @@ export const useBoardModel = ({
       }
     }
     if (intent === "navalBattle" && viewer !== null) {
+      if (!enemyNavalTargetsFrom(from).includes(target)) return;
       // Same re-ask as the land branch; the rings and row came from `navalBattleBlocker`.
       const blocker = navalBattleBlocker(G, viewer, from, phase, {
         canAct, cp: cpBudget(), gw: phase === "gwManeuver",
@@ -1201,7 +1208,7 @@ export const useBoardModel = ({
       case "redeploy": {
         // The whole selection moves as one action: 12.15 for land (paid once per impulse)
         // and 16.1 for a fleet ("all naval units ... may move with one Naval Move action").
-        const units = sources.filter((id) => G.units[id] !== undefined);
+        const units = sources;
         if (units.length === 0) break;
         const naval = G.units[units[0]]?.naval === true;
         const count = units.length;
@@ -1212,10 +1219,10 @@ export const useBoardModel = ({
         break;
       }
       case "gwMarch":
-        if (sources[0]) doAction(() => moves.gwMarch(sources[0], target), {label: label("Great War march", "大战行军")});
+        if (sources.length === 1) doAction(() => moves.gwMarch(sources[0], target), {label: label("Great War march", "大战行军")});
         break;
       case "gwRail":
-        if (sources[0]) doAction(() => moves.gwRail(sources[0], target), {label: label("Great War rail", "大战铁路")});
+        if (sources.length === 1) doAction(() => moves.gwRail(sources[0], target), {label: label("Great War rail", "大战铁路")});
         break;
       case "amphibious":
         doAction(() => moves.amphibiousAssault(from, target, sources), {label: label("Amphibious assault", "两栖突击")});
@@ -1252,11 +1259,6 @@ export const useBoardModel = ({
         dispatch({type: "selectSpace", space: id});
         return;
       }
-      if (isTarget && submitNow(interaction, id) === null && interaction.choosing !== id) {
-        // Two intents at this destination: ask which one, and spend nothing.
-        dispatch({type: "choose", space: id});
-        return;
-      }
       submitTargeting(id);
       return;
     }
@@ -1291,6 +1293,42 @@ export const useBoardModel = ({
   };
   const onSelect = React.useCallback((id: SpaceId) => onSelectImpl.current(id), []);
 
+  const lift: DirectMoveControl["lift"] = (from, ids) => {
+    if (!viewer || !canAct) return null;
+    const unit = commandedStack(G, viewer, from, ids)[0];
+    if (!unit) return null;
+    const routes = directIntentsFor(unit, true, ids);
+    const state: TargetingInteraction = {
+      kind: "targeting", intent: "redeploy", from, sources: ids, soft: true,
+      targets: [...routes.keys()], byTarget: Object.fromEntries(routes),
+    };
+    dispatch({type: "beginTargeting", intent: state.intent, from, sources: ids, soft: true, dragging: true,
+      targets: state.targets, byTarget: state.byTarget});
+    const split = phase === "gwManeuver" && !unit.naval && ids.length > 1;
+    const describe = (to: SpaceId | null) => {
+      const intents = to && routes.get(to);
+      if (to && intents) return `${spaceLabel(to, actualLocale)} · ` + intents.map(intent => {
+        const rail = intent === "redeploy" && !unit.naval && phase === "wartime" && G.war?.status === "maneuver" &&
+          planWartimeLandMove(G, viewer, unit.id, to).kind === "rail";
+        return `${intentLabel(rail ? "gwRail" : intent, actualLocale)} · ${directCost(G, viewer, Boolean(unit.naval), intent)} CP`;
+      }).join(" / ");
+      if (split) return bi(actualLocale, "⦸ Split the stack. March or rail one army at a time.", "⦸ 请拆分部队，大战每次只能移动一支陆军。");
+      if (!routes.size && directCost(G, viewer, Boolean(unit.naval), "redeploy") === null) {
+        return bi(actualLocale, "⦸ No CP or maneuver allowance", "⦸ CP 或机动额度不足");
+      }
+      return bi(actualLocale, "⦸ No legal route or room for this stack", "⦸ 整组无法到达或超出堆叠上限");
+    };
+    return {describe, drop: to => {
+      if (!to || !routes.has(to)) {
+        dispatch({type: "cancel"});
+        return;
+      }
+      submitTargeting(to, undefined, state);
+    }};
+  };
+  const directMoveControl: DirectMoveControl | null = directMove && canAct && viewer && !battle && !G.result
+    ? {power: commandedOwner, onPick: selectToken, lift} : null;
+
   // Esc leaves targeting (or clears the selection); Enter confirms a single legal target.
   // Both stand down while a form control has focus, so typing never fires a battle.
   // Ctrl/⌘+Z undoes the last local action, read through a ref to keep deps stable.
@@ -1298,10 +1336,10 @@ export const useBoardModel = ({
   undoKey.current = {canUndo, onUndo: () => undoAction[0]?.onClick()};
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || targeting?.dragging) return;
       const target = event.target as HTMLElement | null;
       if (target && typeof target.closest === "function" &&
-        target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])") !== null) return;
+        target.closest("input, textarea, select, [role='dialog'], [contenteditable]:not([contenteditable='false'])") !== null) return;
       if (isUndoShortcut(event)) {
         if (!undoKey.current.canUndo) return;
         event.preventDefault();
@@ -1332,7 +1370,7 @@ export const useBoardModel = ({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   // submitTargeting intentionally closes over the current targeting state.
-  }, [interaction, dispatch]);
+  }, [interaction, dispatch, G, canAct, viewer, confirmActions]);
 
   const pendingKindLabels = t.pendingKind as unknown as Record<string, string>;
   const pendingKind = pending ? pendingKindLabels[pending.kind] ?? t.pendingDecision : null;
@@ -1608,7 +1646,7 @@ export const useBoardModel = ({
     const rows = spaceActionRowsForSpace({
       G, viewer, phase, cp: cpBudget(), canAct, canActionCard, war, me, moves, doAction,
       deployFree, deployLimit, gwJointNavalAllies, gwJointNavalUnitIds,
-      selectedUnit, startMoveTargeting,
+      selectedUnit, selectedUnitIds: selectionSources, startMoveTargeting,
       setBattleFrom: (id) => setBattleFrom.current(id),
       setNavalFrom: (id) => setNavalFrom.current(id),
       locale: actualLocale, battleFrom, navalFrom,
@@ -1852,22 +1890,25 @@ export const useBoardModel = ({
       const only = list[0];
       return only === "landBattle" || only === "navalBattle" ? "attack"
         : only === "gwRail" ? "rail"
-          : only === "gwMarch" ? "move"
+          : only === "gwMarch" || only === "redeploy" ? "move"
             : "choice";
     };
     if (targeting !== null) {
       for (const target of targeting.targets) {
-        add(target, ringStyle(targeting.byTarget?.[target] ?? [targeting.intent]));
+        const style = ringStyle(targeting.byTarget?.[target] ?? [targeting.intent]);
+        const rail = style === "move" && phase === "wartime" && G.war?.status === "maneuver" && viewer &&
+          selectedUnitDef && !selectedUnitDef.naval && planWartimeLandMove(G, viewer, selectedUnitDef.id, target).kind === "rail";
+        add(target, rail ? "rail" : style);
       }
     }
     // Soft targeting: one ring per destination, styled by what a click would try (chooser gold).
     for (const [id, list] of unitIntents) {
-      if (targeting === null || targeting.soft !== true) add(id, intentStyle(list));
+      if (targeting === null) add(id, intentStyle(list));
     }
     for (const target of pendingSpaceTargets) add(target, "pending");
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targeting, unitIntents, pendingSpaceTargets]);
+  }, [targeting, unitIntents, pendingSpaceTargets, G, viewer, selectedUnitDef, phase]);
 
   const mapLegalTargets = React.useMemo(
     () => mapTargets.filter((target) => target.style === "pending").map((target) => target.id),
@@ -1895,7 +1936,7 @@ export const useBoardModel = ({
       onChoose: (id: SpaceId) => submitTargeting(id),
     } : null),
     // `dispatch` is stable (useReducer); `submitTargeting` is a stable callback.
-    [targeting, actualLocale, t.cancel, directMove],
+    [targeting, actualLocale, t.cancel, directMove, G, canAct, viewer, confirmActions],
   );
 
   // The reference drawer opens from the track strip, mat and menus; one stable callback.
@@ -2220,6 +2261,7 @@ export const useBoardModel = ({
     dockCollapsed,
     setDockCollapsed,
     isPhone,
+    connected: isConnected !== false,
     mobileTab,
     setMobileTab,
     trayOpen,

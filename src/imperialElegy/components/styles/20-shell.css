@@ -101,14 +101,57 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* An open left drawer would cover the bar, so it slides clear of the drawer and
-   its two toggles stay pressable. */
 @media (min-width: 768px) {
-  .ie-table[data-orders-open="true"] .ie-map-hud,
-  .ie-table[data-hand-open="true"] .ie-map-hud {
-    left: calc(var(--ie-orders-drawer) + 8px);
-    max-width: calc(100% - var(--ie-orders-drawer) - 16px);
+  .ie-board {
+    --ie-table: var(--ie-wood-2);
+    --ie-table-2: var(--ie-wood-2);
+    --ie-panel: color-mix(in srgb, var(--ie-felt) 95%, transparent);
+    --ie-panel-2: var(--ie-felt);
+    --ie-panel-3: var(--ie-felt-2);
+    --ie-rule: color-mix(in srgb, var(--ie-felt-selection) 28%, transparent);
+    --ie-rule-strong: var(--ie-paper-rule);
+    --ie-on-dark: var(--ie-paper);
+    --ie-on-dark-2: var(--ie-felt-choice);
+    --ie-on-dark-muted: var(--ie-paper-3);
+    --ie-brass: var(--ie-felt-rail);
+    --ie-brass-soft: var(--ie-felt-selection);
+    --ie-focus-dark: var(--ie-felt-selection);
+    --ie-warn-text-dark: var(--ie-felt-rail);
+    --ie-danger-text-dark: var(--ie-felt-attack);
+    --ie-ok-text-dark: var(--ie-felt-move);
+    --ie-overprint-text-dark: var(--ie-felt-attack);
+    background: linear-gradient(105deg, var(--ie-wood-2), var(--ie-wood), var(--ie-wood-2));
+    color-scheme: dark;
   }
+  .ie-map-hud {
+    top: 56px;
+    bottom: auto;
+    max-height: calc(100% - 220px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 5px;
+    background: color-mix(in srgb, var(--ie-table) 86%, transparent);
+    border: 1px solid var(--ie-rule);
+    border-radius: var(--ie-radius-md);
+  }
+  .ie-map-hud .ie-btn[aria-expanded="true"] { border-color: var(--ie-brass); color: var(--ie-brass-soft); }
+  .ie-table-history, .ie-table-phase {
+    position: absolute;
+    bottom: 8px;
+    z-index: 14;
+    width: calc(var(--ie-wing) - 16px);
+    max-height: 138px;
+    overflow: auto;
+    color: var(--ie-on-dark);
+    background: color-mix(in srgb, var(--ie-table) 90%, transparent);
+    border-radius: var(--ie-radius-md);
+    box-shadow: var(--ie-shadow-3);
+  }
+  .ie-table-history { left: 8px; }
+  .ie-table-history .ie-log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ie-table-phase { right: 8px; }
+  .ie-table-phase .ie-dock-choice { padding: 8px; }
+  .ie-table-phase .ie-btn { flex: 1; white-space: normal; }
 }
 
 /* The seat is a caption, but on the same panel chip as the controls: over the

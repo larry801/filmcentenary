@@ -641,10 +641,9 @@ describe("Imperial Elegy board controls", () => {
     expect(spectator).not.toContain("data-testid=\"ie-mpit-controls\"");
   });
 
-  test("the floating bar carries the hand drawer's toggle, and the drawer starts inert", () => {
-    // The suite's `html` opens the hand for the tray's content; the board's own
-    // default (no `handOpen` prop) is the folded, inert drawer.
+  test("a hotseat hand starts folded and inert until its owner reveals it", () => {
     const markup = renderToStaticMarkup(React.createElement(Board, {
+      hotseat: true,
       G: freshGame(),
       ctx: testCtx,
       moves: {},
@@ -1107,8 +1106,8 @@ describe("direct token movement", () => {
     });
   });
 
-  test("the mode stays off, and off-turn seats never get it", () => {
-    expect(html(freshGame(), "0")).toContain('data-direct=""');
+  test("direct picking defaults on only for the acting seat", () => {
+    expect(html(freshGame(), "0")).toContain('data-direct="GE"');
     withPreference(() => {
       // Seat 1 is not the active power, so `canAct` is false and the map gets no control.
       expect(html(freshGame(), "1")).toContain('data-direct=""');

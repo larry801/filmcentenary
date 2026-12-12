@@ -1,18 +1,6 @@
 import {readFileSync} from "node:fs";
 import {join} from "node:path";
 
-/**
- * The two left drawers' geometry, read from the cascade.  Orders and the hand
- * share the table's left edge and one width variable; a phone (<768 px) has
- * neither drawer (`.ie-turn-slot` becomes `display: contents` and the hand lives
- * in the dock), yet `panelOpen` is still set by a pending decision or battle, so
- * the stylesheet must scope the desktop gutter and drawer rules.
- *
- * Rules are parsed by brace depth, so moving one out of its `@media` still fails.
- * Where a desktop rule overrides an earlier phone rule with the same selector,
- * the assertions read the last declaration, the one that wins.
- */
-
 const stylesDir = join(__dirname, "styles");
 const readStyle = (file: string) => readFileSync(join(stylesDir, file), "utf8");
 
@@ -82,84 +70,23 @@ const desktopOnly = (found: Declaration[]): void => {
   }
 };
 
-describe("the left drawers share one width", () => {
+describe("independent desktop controls", () => {
   const panels = readStyle("30-panels.css");
   const cards = readStyle("40-cards.css");
 
-  it("sizes Orders and the hand from one property, so both drawers and the gutter agree", () => {
-    // Defined on the table with `clamp(`, so a narrow desktop is never covered.
-    const definition = rule(panels, ".ie-table", "--ie-orders-drawer");
-    expect(definition).toHaveLength(1);
-    expect(definition[0].value).toContain("clamp(");
-
-    const orders = finalRule(panels, ".ie-turn-slot", "width");
-    expect(orders?.value).toContain("var(--ie-orders-drawer");
-
-    const hand = finalRule(cards, ".ie-table .ie-hand-tray", "width");
-    expect(hand?.value).toContain("var(--ie-orders-drawer");
-  });
-});
-
-describe("the orders drawer sits on the left", () => {
-  const panels = readStyle("30-panels.css");
-
-  it("anchors to the left edge with its rule on the right", () => {
-    expect(finalRule(panels, ".ie-turn-slot", "left")?.value).toBe("0");
-    expect(finalRule(panels, ".ie-turn-slot", "border-right")).toBeDefined();
-    // No right anchor or left rule: the drawer grew from the right before.
-    expect(rule(panels, ".ie-turn-slot", "right")).toHaveLength(0);
-    expect(rule(panels, ".ie-turn-slot", "border-left")).toHaveLength(0);
-  });
-
-  it("slides out to the left and is truly hidden when closed", () => {
-    expect(finalRule(panels, ".ie-turn-slot", "transform")?.value).toContain("translateX(-100%)");
+  it("keeps orders on the right above the bottom hand", () => {
+    expect(finalRule(panels, ".ie-turn-slot", "right")?.value).toBe("8px");
     expect(finalRule(panels, ".ie-turn-slot", "visibility")?.value).toBe("hidden");
-    // The visibility change waits for the slide, so the close is seen.
-    const transition = declarationsIn(panels).filter((entry) =>
-      entry.selector === ".ie-turn-slot" &&
-      (entry.property === "transition" || entry.property === "transition-delay"));
-    expect(transition.length).toBeGreaterThan(0);
-  });
-
-  it("shows the drawer at its open state without a transition delay", () => {
-    const open = '.ie-turn-slot[data-open="true"]';
-    expect(finalRule(panels, open, "transform")?.value).toBe("none");
-    expect(finalRule(panels, open, "visibility")?.value).toBe("visible");
-    expect(rule(panels, open, "transition-delay").some((entry) => entry.value === "0s")).toBe(true);
-  });
-});
-
-describe("the hand drawer is the same left drawer", () => {
-  const cards = readStyle("40-cards.css");
-
-  it("anchors to the table's left edge at full height", () => {
-    const base = ".ie-table .ie-hand-tray";
-    expect(finalRule(cards, base, "position")?.value).toBe("absolute");
-    expect(finalRule(cards, base, "top")?.value).toBe("0");
-    expect(finalRule(cards, base, "bottom")?.value).toBe("0");
-    expect(finalRule(cards, base, "left")?.value).toBe("0");
-    expect(finalRule(cards, base, "right")?.value).toBe("auto");
-    // The absolute drawer's containing block must be the table, not the
-    // collapsed `hand` grid row it used to occupy (0 px tall at the bottom).
-    expect(finalRule(cards, base, "grid-area")?.value).toBe("auto");
-    expect(finalRule(cards, base, "height")?.value).toBe("auto");
-    expect(finalRule(cards, base, "max-height")?.value).toBe("none");
-    expect(finalRule(cards, base, "border-right")).toBeDefined();
-  });
-
-  it("slides out to the left and is truly hidden when closed", () => {
-    const base = ".ie-table .ie-hand-tray";
-    expect(finalRule(cards, base, "transform")?.value).toContain("translateX(-100%)");
-    expect(finalRule(cards, base, "visibility")?.value).toBe("hidden");
-    // The old folded bar (44 px) must not shorten the absolute drawer.
-    expect(finalRule(cards, '.ie-table .ie-hand-tray[data-open="false"]', "height")?.value).toBe("auto");
-  });
-
-  it("shows the drawer at its open state without a transition delay", () => {
-    const open = '.ie-table .ie-hand-tray[data-open="true"]';
-    expect(finalRule(cards, open, "transform")?.value).toBe("none");
-    expect(finalRule(cards, open, "visibility")?.value).toBe("visible");
-    expect(rule(cards, open, "transition-delay").some((entry) => entry.value === "0s")).toBe(true);
+    expect(finalRule(panels, '.ie-turn-slot[data-open="true"]', "visibility")?.value).toBe("visible");
+    const tray = ".ie-table .ie-hand-tray";
+    expect(finalRule(cards, tray, "bottom")?.value).toBe("0");
+    expect(finalRule(cards, tray, "left")?.value).toBe("var(--ie-wing)");
+    expect(finalRule(cards, tray, "right")?.value).toBe("var(--ie-wing)");
+    expect(finalRule(cards, tray, "visibility")?.value).toBe("hidden");
+    expect(finalRule(cards, tray + '[data-open="true"]', "visibility")?.value).toBe("visible");
+    expect(within(panels, ".ie-map-footer", "padding-left")).toHaveLength(0);
+    expect(Number.parseInt(finalRule(panels, ".ie-turn-slot", "bottom")!.value, 10))
+      .toBeGreaterThan(Number.parseInt(finalRule(cards, tray, "height")!.value, 10));
   });
 });
 
@@ -175,27 +102,5 @@ describe("the drawers' rules are desktop-only", () => {
     desktopOnly(effective(declarationsIn(cards).filter((entry) =>
       entry.selector.includes(".ie-table .ie-hand-tray") ||
       entry.selector.includes(".ie-table .ie-tray-head"))));
-  });
-});
-
-describe("the space-card gutter", () => {
-  const panels = readStyle("30-panels.css");
-  const gutters = within(panels, ".ie-map-footer", "padding-left");
-
-  it("declares the gutter for both drawers", () => {
-    expect(gutters).toHaveLength(2);
-    expect(gutters.some((entry) => entry.selector.includes('[data-orders-open="true"]'))).toBe(true);
-    expect(gutters.some((entry) => entry.selector.includes('[data-hand-open="true"]'))).toBe(true);
-  });
-
-  it("reserves the drawer width from the left, never the right", () => {
-    for (const gutter of gutters) {
-      expect(gutter.value).toContain("var(--ie-orders-drawer");
-    }
-    expect(within(panels, ".ie-map-footer", "padding-right")).toHaveLength(0);
-  });
-
-  it("declares it only inside a min-width (desktop) block", () => {
-    desktopOnly(gutters);
   });
 });

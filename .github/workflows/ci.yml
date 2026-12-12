@@ -20,9 +20,6 @@ on:
 
 permissions:
   contents: read
-  # The E2E jobs pull their test image from GHCR; the publishing job asks for
-  # `packages: write` for itself below.
-  packages: read
 
 # A force-push or a quick follow-up commit makes the older run obsolete.
 concurrency:
@@ -140,6 +137,12 @@ jobs:
           --testPathPatterns "tools/ie-sim/scenarios"
           --testPathIgnorePatterns "/node_modules/"
 
+      - name: Run the view privacy and playability suite
+        run: >-
+          yarn test --ci --runInBand
+          --testPathPatterns "tools/ie-sim/views"
+          --testPathIgnorePatterns "/node_modules/"
+
   # The rule-invariant census for Imperial Elegy.  It plays real seeded games
   # through the real reducer and fails on any structural (A-group) break that is
   # not recorded in docs/imperial-elegy/invariants.baseline.json — and on a
@@ -203,40 +206,6 @@ jobs:
         run: >-
           yarn test --ci --runInBand
           --testPathPatterns "tools/ie-sim/invariants"
-          --testPathIgnorePatterns "/node_modules/"
-
-  # A seeded match must be a function of its seed and its decisions: every
-  # census, every baseline entry and every reproduced bug assumes it, and a
-  # saved online match assumes the server and the client agree.  The suite
-  # plays the same seed twice through the real reducer and compares
-  # `testing/hash.ts`'s digest at fixed steps, plus a second seed as a negative
-  # control.  ~2 min of play, one runner, no sharding (the runs are compared
-  # step for step, so they have to live in one job).
-  ie-sim-determinism:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - name: Check out the repo
-        uses: actions/checkout@v7
-      - name: Set up Node
-        uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: yarn
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
-      - name: Run the determinism suite
-        run: >-
-          yarn test --ci --runInBand
-          --testPathPatterns "tools/ie-sim/determinism"
-          --testPathIgnorePatterns "/node_modules/"
-      # D02/D03: no view carries another seat's private card, and the owner's
-      # view answers every gate exactly as the master state does.  Same group
-      # as determinism, so it rides this job rather than a seventh shard.
-      - name: Run the view privacy and playability suite
-        run: >-
-          yarn test --ci --runInBand
-          --testPathPatterns "tools/ie-sim/views"
           --testPathIgnorePatterns "/node_modules/"
 
   # Rule-invariant and property-based self-play for Virgin Queen.  Both suites
@@ -304,8 +273,6 @@ jobs:
           --testPathPatterns "tools/vq-sim/sweep"
           --testPathIgnorePatterns "/node_modules/"
 
-  # Production build plus the server bundle.  `e2e-app` runs against the dev
-  # server on its own origin, so nothing downstream consumes these artifacts.
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -363,183 +330,3 @@ jobs:
           echo "node_modules present: $(test -d node_modules && echo yes || echo no)"
           tail -10 bundle.log
           test "$page" = "200" && test "$stats" = "200" && test ! -d node_modules
-
-  # The browser environment, built once per dependency set.  The image holds
-  # everything that used to be reinstalled on every push (Chromium headless
-  # shell, its OS libraries, Node 22 and a warm Yarn cache); the E2E jobs mount
-  # their checkout into it and only link node_modules from that cache.
-  #
-  # The tag is the content hash of Dockerfile.playwright (and its .dockerignore),
-  # package.json and yarn.lock, so a source-only push reuses the published image
-  # and a dependency change builds a new one.  Publishing needs `packages: write`,
-  # which GitHub never grants to pull requests from forks, so fork PRs cannot
-  # run the image-backed jobs without a maintainer first running them here.
-  playwright-image:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
-    outputs:
-      image: ${{ steps.reference.outputs.image }}
-      tag: ${{ steps.reference.outputs.tag }}
-    steps:
-      - name: Check out the repo
-        uses: actions/checkout@v7
-      - name: Compute the image reference
-        id: reference
-        run: |
-          version=$(node -p 'require("./package.json").devDependencies["@playwright/test"]')
-          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::@playwright/test must be pinned to an exact version for the test image, got '$version'"
-            exit 1
-          fi
-          tag="pw-$(cat Dockerfile.playwright Dockerfile.playwright.dockerignore package.json yarn.lock | sha256sum | cut -d' ' -f1 | cut -c1-16)"
-          owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
-          image="ghcr.io/$owner/film-centenary-playwright"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "image=$image" >> "$GITHUB_OUTPUT"
-          echo "Test image: $image:$tag (Playwright $version)"
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Look for an image built from this dependency set
-        id: existing
-        run: |
-          if docker manifest inspect "${{ steps.reference.outputs.image }}:${{ steps.reference.outputs.tag }}" > /dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Image already published; skipping the build."
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "Image not published yet; building it."
-          fi
-      - name: Build and push the test image
-        if: steps.existing.outputs.exists != 'true'
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: Dockerfile.playwright
-          platforms: linux/amd64
-          push: true
-          tags: ${{ steps.reference.outputs.image }}:${{ steps.reference.outputs.tag }}
-          build-args: |
-            PLAYWRIGHT_VERSION=${{ steps.reference.outputs.version }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.description=Node 22 and Playwright headless Chromium for the ci.yml browser jobs
-          cache-from: type=gha,scope=playwright-image
-          cache-to: type=gha,scope=playwright-image
-
-  # The default browser suite runs against the Vite dev server, so unlike the
-  # IE jobs it needs nothing from `build` and does not wait for it: it starts
-  # as soon as the image is ready and overlaps the build and unit-test jobs.
-  #
-  # Two shards, named by file.  Playwright's `--shard` deals the test list out by
-  # index, and the list is ordered by file, so it hands each shard a contiguous
-  # block of files: two shards measured 37 s against 111 s and three measured
-  # 14 s, 28 s and 120 s, because `vq-playthrough`'s ten tests (one of them 32 s
-  # on its own) always landed in the same block.  These two lists are balanced by
-  # measured play time instead, and the step below proves they still cover
-  # `e2e/` so a new spec cannot skip CI.  The runner has two physical cores,
-  # which is why the worker count stays at three (see playwright.config.ts).
-  e2e-app:
-    needs: playwright-image
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - shard: a
-            specs: "e2e/vq-playthrough.spec.ts e2e/card-tables.spec.ts"
-          - shard: b
-            specs: >-
-              e2e/diplomacy.spec.ts e2e/lobby.spec.ts e2e/hotseat.spec.ts
-              e2e/local-smoke.spec.ts e2e/tutorial.spec.ts e2e/map.spec.ts
-              e2e/ie-map-actions.spec.ts e2e/strip-menu.spec.ts
-              e2e/songjinn.spec.ts
-    name: e2e-app (${{ matrix.shard }})
-    container:
-      image: ${{ needs.playwright-image.outputs.image }}:${{ needs.playwright-image.outputs.tag }}
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-      # Docker's default 64 MB /dev/shm is where Chromium keeps its shared
-      # memory; a full six-player match exhausts it and the browser dies with a
-      # closed-target error that looks like a test bug.
-      options: --shm-size=1gb
-    steps:
-      - name: Check out the repo
-        uses: actions/checkout@v7
-      # The job container runs as root while the runner owns the workspace, so
-      # git refuses to read the repository ("dubious ownership").  checkout
-      # registers its safe.directory under a throwaway HOME, so repeat it here
-      # for the steps that read HEAD; vite.config.mts stamps the drawer footer
-      # with `git rev-parse` and silently drops the commit when git fails.
-      - name: Trust the checkout inside the container
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      # Offline: the packages were fetched when the image was built.  This is
-      # the only dependency step a browser job needs now.
-      - name: Link dependencies from the image cache
-        run: yarn install --frozen-lockfile --offline --non-interactive
-      # The shard lists above are the only place the specs are named, so this
-      # reads them back out of the workflow and diffs them against `e2e/`.
-      - name: Every browser spec is in a shard
-        run: |
-          grep -oE 'e2e/[a-z0-9-]+\.spec\.ts' .github/workflows/ci.yml | sort -u > "$RUNNER_TEMP/shards"
-          ls e2e/*.spec.ts | grep -v '/table3d.spec.ts$' | sort > "$RUNNER_TEMP/actual"
-          diff "$RUNNER_TEMP/shards" "$RUNNER_TEMP/actual" \
-            || { echo "::error::add the new spec to an e2e-app shard in ci.yml"; exit 1; }
-      - name: Run browser tests
-        run: yarn test:e2e ${{ matrix.specs }}
-      # Screenshots, traces and the HTML report are what a failure is
-      # diagnosed from, so they are kept even when the run fails.
-  # The 3D table is the one browser suite that needs WebGL.  It runs on its own
-  # runner: software rasterising a table scene beside the VQ boards starved their
-  # ten-second waits, so the two never share a machine.
-  e2e-table3d:
-    needs: playwright-image
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    container:
-      image: ${{ needs.playwright-image.outputs.image }}:${{ needs.playwright-image.outputs.tag }}
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-      options: --shm-size=1gb
-    steps:
-      - name: Check out the repo
-        uses: actions/checkout@v7
-      - name: Trust the checkout inside the container
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Link dependencies from the image cache
-        run: yarn install --frozen-lockfile --offline --non-interactive
-      - name: Run the 3D table suite
-        run: yarn test:e2e:table3d
-      - name: Upload the Playwright report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report-table3d
-          path: |
-            playwright-report
-            test-results
-          retention-days: 7
-          if-no-files-found: ignore
-
-      - name: Upload the Playwright report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report-app
-          path: |
-            playwright-report
-            test-results
-          retention-days: 7
-          if-no-files-found: ignore

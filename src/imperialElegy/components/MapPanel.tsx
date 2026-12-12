@@ -416,6 +416,10 @@ export const MapPanel = ({
               <span className="ie-view-label">{bi(locale, "Full screen", "全屏")}</span>
             </button>
           )}
+          {onViewChange && <button type="button" className="ie-view-chip" data-testid="ie-switch-view"
+            onClick={() => onViewChange(showTable ? "sheet" : "table")}>
+            {showTable ? bi(locale, "Sheet", "平面图") : "3D"}
+          </button>}
         </div>
 
         {/* Kept mounted and `hidden` when closed, like the reference drawer and
@@ -517,8 +521,8 @@ export const MapPanel = ({
               </label>
               <div className="ie-display-note">
                 {bi(locale,
-                  "Your counters answer a click directly: legal moves ring, and an enemy ring starts a battle. Turned off, the map keeps its space-first flow.",
-                  "己方棋子可直接点选：合法目的地会亮环，敌军环会开战。关闭时保留“先点空间”的原有流程。")}
+                  "Drag your stack to a ring, or click it to split units. Blue moves, red attacks, gold uses rail. Escape cancels.",
+                  "拖动己方棋子到光圈，或点选后拆分。蓝色移动，红色战斗，金色铁路。按 Esc 取消。")}
               </div>
             </div>
 

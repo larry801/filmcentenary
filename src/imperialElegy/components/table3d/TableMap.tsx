@@ -22,6 +22,8 @@ import {spaceFacts} from "../spaceFacts";
 import {POWER_KEYS, bi} from "../boardHelpers";
 import {Icon} from "../Icon";
 import {useCoarsePointer} from "../useCoarsePointer";
+import {usePieceDrag} from "../usePieceDrag";
+import {MoveTrail, useMoveTrail} from "../MoveTrail";
 import {ieT} from "../i18n";
 import type {ImperialElegyState, Power, SpaceId, Unit} from "../../types";
 import type {DirectMoveControl, MapFrameRequest, MapTarget} from "../map";
@@ -43,6 +45,7 @@ import {
   tweenCamera,
   walkCamera,
   zoomCamera,
+  zoomAt,
 } from "./camera";
 import {TableScene, type SheetTextureState} from "./scene";
 import type {TableTokenStyle} from "./standee";
@@ -203,6 +206,9 @@ export const TableMap = ({
   const overlayFrame = React.useRef(0);
   const framedRef = React.useRef(false);
   const coarse = useCoarsePointer();
+  const piece = usePieceDrag(G, directMove, locale);
+  const trail = useMoveTrail(G);
+  const [magnify, setMagnify] = React.useState(false);
   // The camera's walk: a held key and a dragged joystick are separate inputs, summed, so releasing one never cancels the other.
   const keysRef = React.useRef<Set<string>>(new Set());
   const keyWalk = React.useRef<WalkInput>(STILL);
@@ -316,9 +322,7 @@ export const TableMap = ({
       scene.resize(rect.width, rect.height, window.devicePixelRatio || 1);
       if (!framedRef.current) {
         framedRef.current = true;
-        // The table, not just the sheet: the player displays and the influence
-        // chart are part of the physical layout, so the opening shot must show them.
-        const start = section ?? TABLE_BOUNDS;
+        const start = section ?? PAPER;
         cameraRef.current = frameBox(cameraRef.current, viewportRef.current, start);
         scene.setCamera(cameraRef.current);
         overlayTick();
@@ -406,7 +410,7 @@ export const TableMap = ({
   }, [applyCamera]);
 
   const resetCamera = React.useCallback(() => {
-    tweenTo(frameBox({...cameraRef.current, pitch: OVERHEAD_PITCH}, viewportRef.current, section ?? PAPER));
+    tweenTo(frameBox(defaultCamera(), viewportRef.current, section ?? PAPER));
   }, [section, tweenTo]);
 
   const focusSelected = React.useCallback(() => {
@@ -454,7 +458,22 @@ export const TableMap = ({
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 && event.button !== 2) return;
+    if ((event.target as Element).closest("button, input, select, [role=dialog], .ie-map-legend")) return;
+    event.currentTarget.focus({preventScroll: true});
+    setHovered(null);
     setMpitOpen(null);
+    if (directMove && event.button === 0 && event.pointerType === "mouse") {
+      const token = sceneRef.current?.pickToken(localPoint(event));
+      if (token && token.entry.power === directMove.power) {
+        const ids = unitsOfEntry(units, token.space, token.entry);
+        const surface = event.currentTarget;
+        if (piece.press(event, token.space, ids, surface, (left, top) => {
+          const rect = surface.getBoundingClientRect();
+          const local = {x: left - rect.left, y: top - rect.top};
+          return sceneRef.current?.pickToken(local)?.space ?? sceneRef.current?.pick(local, false) ?? null;
+        })) return;
+      }
+    }
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     pinchRef.current.set(event.pointerId, {x: event.clientX, y: event.clientY});
     pointedRef.current = {
@@ -466,6 +485,7 @@ export const TableMap = ({
     };
     // A right-click asks for the popover on release (see `endPress`); a finger has no second button, so it holds instead.
     cancelLongPress();
+    if (pinchRef.current.size > 1) { pointedRef.current.dragging = true; return; }
     if (event.pointerType !== "mouse" && event.button === 0 && onContextRequest !== undefined) {
       const point = localPoint(event);
       const x = event.clientX;
@@ -511,7 +531,8 @@ export const TableMap = ({
     const press = pointedRef.current;
     if (press === null || press.id !== event.pointerId) {
       // Hover: name the space under the pointer and remember where to draw it.
-      const id = sceneRef.current?.pick(local, coarse) ?? null;
+      setMagnify(event.altKey);
+      const id = sceneRef.current?.pickToken(local)?.space ?? sceneRef.current?.pick(local, coarse) ?? null;
       if (id !== hovered) setHovered(id as SpaceId | null);
       setHoverAt(id === null ? null : local);
       return;
@@ -522,7 +543,7 @@ export const TableMap = ({
     if (!press.dragging &&
       Math.hypot(event.clientX - press.start.x, event.clientY - press.start.y) < DRAG_THRESHOLD) return;
     press.dragging = true;
-    const pan = press.button === 2 || event.shiftKey;
+    const pan = event.pointerType === "mouse" ? press.button === 0 : event.shiftKey;
     applyCamera(pan
       ? panCamera(cameraRef.current, dx, dy, viewportRef.current)
       : orbitCamera(cameraRef.current, dx, dy));
@@ -534,7 +555,7 @@ export const TableMap = ({
     if (pinchRef.current.size < 2) pinchDistanceRef.current = null;
     const press = pointedRef.current;
     pointedRef.current = null;
-    if (press === null || press.id !== event.pointerId || press.dragging) return;
+    if (event.type !== "pointerup" || press === null || press.id !== event.pointerId || press.dragging) return;
     const local = localPoint(event);
     // Direct picking: a left click on one of this seat's counters selects that
     // counter's units, not merely the space under it.  A click on any other
@@ -549,7 +570,7 @@ export const TableMap = ({
         }
       }
     }
-    const id = sceneRef.current?.pick(local, coarse) ?? null;
+    const id = sceneRef.current?.pickToken(local)?.space ?? sceneRef.current?.pick(local, coarse) ?? null;
     if (id === null) {
       // Nothing selectable under the pointer: a left click that lands on the
       // printed influence chart opens its placement popover instead.
@@ -561,8 +582,8 @@ export const TableMap = ({
       return;
     }
     // The right button is the popover: it used to select the space, and the sheet's right-click means "actions here" too.
-    if (press.button === 2 && onContextRequest !== undefined) {
-      onContextRequest(id as SpaceId, {clientX: event.clientX, clientY: event.clientY});
+    if (press.button === 2) {
+      onContextRequest?.(id as SpaceId, {clientX: event.clientX, clientY: event.clientY});
       return;
     }
     onSelect(id as SpaceId);
@@ -575,13 +596,17 @@ export const TableMap = ({
     if (node === null) return;
     const onWheel = (event: WheelEvent): void => {
       event.preventDefault();
-      applyCamera(zoomCamera(cameraRef.current, Math.exp(event.deltaY * 0.0016)));
+      const rect = node.getBoundingClientRect();
+      applyCamera(zoomAt(cameraRef.current, Math.exp(event.deltaY * 0.0016),
+        {x: event.clientX - rect.left, y: event.clientY - rect.top}, viewportRef.current));
     };
     node.addEventListener("wheel", onWheel, {passive: false});
     return () => node.removeEventListener("wheel", onWheel);
   }, [applyCamera]);
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget || event.isDefaultPrevented() || event.nativeEvent.isComposing) return;
+    if (event.key === " ") { event.preventDefault(); resetCamera(); return; }
     // WASD walks the camera whatever the move in progress is: the board is
     // always navigable, so these keys come before the target ring's handling.
     const key = event.key.toLowerCase();
@@ -624,7 +649,6 @@ export const TableMap = ({
         move(0, ids.length - 1);
         return;
       case "Enter":
-      case " ":
         if (focusedTarget !== null) {
           event.preventDefault();
           onSelect(focusedTarget);
@@ -717,6 +741,13 @@ export const TableMap = ({
       onPointerMove={onPointerMove}
       onPointerUp={endPress}
       onPointerCancel={endPress}
+      onDoubleClick={event => {
+        if ((event.target as Element).closest("button, .ie-map-legend")) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const local = {x: event.clientX - rect.left, y: event.clientY - rect.top};
+        const id = sceneRef.current?.pickToken(local)?.space ?? sceneRef.current?.pick(local, coarse);
+        if (id && SPACES[id]) tweenTo({...cameraRef.current, target: {x: SPACES[id].x, y: SPACES[id].y}, distance: Math.min(2.6, cameraRef.current.distance)});
+      }}
       onPointerLeave={(event) => {
         if (pointedRef.current === null) {
           setHovered(null);
@@ -727,6 +758,10 @@ export const TableMap = ({
       onContextMenu={(event) => event.preventDefault()}
     >
       <canvas ref={canvasRef} className="ie-table-3d-canvas" aria-hidden="true"/>
+      {trail && <svg className="ie-trail-layer" width="100%" height="100%">
+        <MoveTrail start={sceneRef.current?.project(trail.start)} end={sceneRef.current?.project(trail.end)}/>
+      </svg>}
+      {piece.ghost}
       {coarse && (
         <CameraStick
           locale={locale}
@@ -795,7 +830,7 @@ export const TableMap = ({
         <div
           className="ie-table-3d-hover"
           data-testid="ie-table-3d-hover"
-          style={{left: hoverAt.x + 14, top: hoverAt.y + 14}}
+          style={{left: hoverAt.x + 14, top: hoverAt.y + 14, transformOrigin: "top left", scale: magnify ? 1.35 : 1}}
         >
           <StackPopover
             entries={hoverFacts.majorGroups}
@@ -913,8 +948,8 @@ export const TableMap = ({
         <span data-testid="ie-table-3d-gestures">{
           coarse
             ? bi(locale, "Drag to orbit · pinch to zoom · stick to walk", "拖动旋转 · 双指缩放 · 摇杆移动")
-            : bi(locale, "Drag to orbit · wheel to zoom · right-drag to pan · WASD to walk",
-              "拖拽旋转 · 滚轮缩放 · 右键拖拽平移 · WASD 移动")
+            : bi(locale, "Drag to pan · right-drag to orbit · wheel to zoom · WASD to walk · Space to reset",
+              "拖拽平移 · 右键拖拽旋转 · 滚轮缩放 · WASD 移动 · 空格复位")
         }</span>
         {(POWER_KEYS as Power[]).map((power) => (
           <span key={power}><i className={`ie-map-legend-dot ie-map-legend-dot-${power.toLowerCase()}`}/>{t.seats[power]}</span>

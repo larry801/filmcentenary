@@ -13,6 +13,7 @@ import {SPACES} from "../constant/spaces";
 import {IEBadge, IESurface} from "./theme";
 import {bi, PHASE_LABEL} from "./boardHelpers";
 import {LogList} from "./LogList";
+import {PhaseActions} from "./PhaseActions";
 import type {CardFaceMode} from "./preferences";
 import {MapPanel} from "./MapPanel";
 import {SpaceActionPopover} from "./SpaceActionPopover";
@@ -210,7 +211,7 @@ export const OrdersRegion = (props: OrdersSlice & {
 
   // The space's rows, computed once for the two pages that read them.
   const rows = useSpaceActions({
-    G, viewer, phase, selected, selectedUnit,
+    G, viewer, phase, selected, selectedUnit, selectedUnitIds,
     cp: cpBudget(), canAct, canActionCard, war, me, moves, doAction,
     myOnMapArmies, myForts, myMinorAllies, ownLandInSelected, ownNavalInSelected,
     potentialLandTargets, potentialNavalTargets, deployLimit, deployFree, canDeployHere,
@@ -564,21 +565,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // The one definition of "a decision is owed and on screen": the panel's badges,
   // the phone body and the hand drawer's fold all read it.
   const decisionOwed = Boolean(pending || battle || G.result);
-  /**
-   * Whether the hand drawer is up. The Orders drawer and the hand share the
-   * table's left edge and only one is open at a time, so an open Orders drawer
-   * counts as the hand being folded; a decision (`decisionPeek`) folds it too.
-   */
-  const handShown = trayOpen && !decisionOwed && !panelOpen;
-  /**
-   * The two left drawers are exclusive: opening one closes the other. The
-   * callbacks keep a single interaction from leaving both open for a frame; the
-   * effect below is the fallback for state written elsewhere.
-   */
+  const handShown = trayOpen && !decisionOwed && isCurrentSeat;
   const openOrders = React.useCallback(() => {
-    setTrayOpen(false);
     setPanelOpen(true);
-  }, [setPanelOpen, setTrayOpen]);
+  }, [setPanelOpen]);
   const toggleOrders = React.useCallback(() => {
     if (panelOpen) {
       setPanelOpen(false);
@@ -591,15 +581,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       setTrayOpen(false);
       return;
     }
-    setPanelOpen(false);
     setTrayOpen(true);
     setTrayExpanded(false);
-  }, [handShown, setPanelOpen, setTrayOpen, setTrayExpanded]);
-  // `useBoardModel` raises the Orders drawer on a pending decision or battle; a
-  // hand drawer left open would cover it.
-  React.useEffect(() => {
-    if (!isPhone && panelOpen && trayOpen) setTrayOpen(false);
-  }, [isPhone, panelOpen, trayOpen, setTrayOpen]);
+  }, [handShown, setTrayOpen, setTrayExpanded]);
   // The tab and root language follow the board's own (`index.html` hardcodes
   // `lang="en"`); only the visible seat mounts this layout, so six hotseat clients do not race over `document.title`.
   useDocumentLocale(locale, t.title);
@@ -844,14 +828,12 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     choiceModalOpen, decisionModalOpen, refAnchor, chooser, targeting,
   ]);
 
-  // The drawer starts closed (MINIMAL_UI §5), so it opens once on the first
-  // selection; the space card's "Open orders" button is the entry after that.
-  const openedOrdersOnce = React.useRef(false);
   React.useEffect(() => {
-    if (isPhone || mapFullscreen || selected === null || openedOrdersOnce.current) return;
-    openedOrdersOnce.current = true;
+    if (isPhone || mapFullscreen || !interaction.selectedUnit || targeting?.dragging) return;
+    setRailTab("action");
+    orders.setOrdersTab("actions");
     openOrders();
-  }, [isPhone, mapFullscreen, selected, openOrders]);
+  }, [isPhone, mapFullscreen, interaction.selectedUnit, targeting?.dragging, openOrders]);
 
   // `?` opens the reference at the running step's anchor (`phaseAnchor`, the same
   // as the strip's button); it stands down while a blocker dialog is up.
@@ -1015,9 +997,16 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // out. It reads no figures of its own — CP stays in the status row and the
   // turn panel. A phone keeps its dock outside the mode, where the bar would
   // only repeat it.
+  const openLog = () => { setRailTab("log"); openOrders(); };
   const hud = (!isPhone || mapFullscreen) ? (
     <MapHud
       locale={locale}
+      tools={!isPhone ? {
+        clear: () => interaction.dispatch({type: "reset"}),
+        mat: viewer ? () => setRefAnchor("mat") : undefined,
+        rules: () => setRefAnchor(phaseAnchor(G)),
+        log: openLog,
+      } : undefined}
       label={mapFullscreen
         ? bi(locale, "Full-screen map", "全屏地图")
         : bi(locale, "Map controls", "地图操作")}
@@ -1030,8 +1019,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         pip: pending !== null && viewer !== null && pending.power === viewer,
         onToggle: toggleOrders,
       } : undefined}
-      // The Hand button opens the same left drawer the status row used to; a
-      // phone keeps the dock's Hand tab instead.
       hand={!isPhone && viewer !== null ? {
         label: t.hand,
         count: hand.hand.length,
@@ -1092,6 +1079,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           screen and squeeze the map to nothing. */}
       <div
         className="ie-table"
+        data-lifting={targeting?.dragging || undefined}
         data-orders-open={!isPhone && panelOpen ? "true" : "false"}
         data-hand-open={!isPhone && viewer !== null && handShown ? "true" : "false"}
       >
@@ -1143,7 +1131,16 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                     at={point}
                     canAct={canAct}
                     onClose={close}
-                    onOpenOrders={() => { close(); if (!isPhone) openOrders(); }}
+                    onOpenOrders={() => {
+                      close();
+                      if (space !== selected) {
+                        interaction.dispatch({type: "reset"});
+                        interaction.dispatch({type: "selectSpace", space});
+                      }
+                      setRailTab("action");
+                      if (!isPhone) openOrders();
+                      else { setMobileTab("orders"); setTrayOpen(true); }
+                    }}
                   />
                 )
               : undefined}
@@ -1152,6 +1149,16 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             hud={hud}
           />
         </div>
+
+        {!isPhone && <>
+          <aside className="ie-table-history">
+            <button type="button" className="ie-view-chip" onClick={openLog}>{t.log} ›</button>
+            <LogList entries={G.log.slice(-3).reverse()} locale={locale} mode={cardFaceMode} testId="ie-recent-log"/>
+          </aside>
+          <div className="ie-table-phase">
+            <PhaseActions title={t.yourTurnActions} locale={locale} actions={phaseActions} confirmActions={confirmActions}/>
+          </div>
+        </>}
 
         {/* One bottom sheet on a phone: the turn panel, the mat and the hand are
             its three bodies and the dock's tab bar decides which is in front. On
@@ -1196,7 +1203,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             locale={locale}
             t={t}
             cp={viewer ? cpBudget() : G.cpRemaining}
-            phaseActions={phaseActions}
+            phaseActions={isPhone ? phaseActions : []}
             phaseLabel={PHASE_LABEL(t, phase)}
             activeLabel={`${t.active}: ${seatPowerName(t, active, locale, auFormedForState(G))}`}
             turn={G.turn}
@@ -1295,12 +1302,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
               onOpenReference={(anchor) => setRefAnchor(anchor)}
             />
           )}
-          {/* The Display menu's `confirmActions` switch is live: the tray gets the
-              shell's current value, not the one it read from storage on mount. On
-              a phone the dock owns the height, so the tray is mounted open; on
-              desktop it is the second left drawer, off-canvas and inert until the
-              floating bar's Hand button opens it. */}
           <HandRegion
+            key={viewer}
             {...hand}
             locale={locale}
             t={t}
