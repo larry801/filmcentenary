@@ -34,8 +34,6 @@ export interface TrackStripProps {
    */
   menu?: (close: () => void) => React.ReactNode;
   status?: React.ReactNode;
-  /** A decision waiting on another seat (hotseat). */
-  notice?: React.ReactNode;
   /** The hotseat's seat tabs, rendered inline so the board has one top row. */
   seats?: React.ReactNode;
   /** The viewer's four printed figures (VP, stability, manpower, industry). */
@@ -67,7 +65,7 @@ const ALLIANCE_MARKERS: readonly {box: string; short: string; title: string; tit
 
 export const TrackStrip = ({
   G, viewer, active, phase, war, gw, cp, cpBudget, locale, t,
-  menu, status, notice, seats, stats, fullscreen, onOpenReference,
+  menu, status, seats, stats, fullscreen, onOpenReference,
 }: TrackStripProps) => {
   const [menuOpen, setMenuOpen] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
@@ -287,7 +285,6 @@ export const TrackStrip = ({
         </div>
       </div>
 
-      {notice !== undefined && <div className="ie-command-notice">{notice}</div>}
       <span className="ie-sr-only" data-testid="ie-command-phase">{PHASE_LABEL(t, phase)}</span>
       <span className="ie-sr-only" data-testid="ie-command-active">{t.active}: {t.seats[active]}</span>
       {viewer === null && <span className="ie-sr-only">{t.spectators}</span>}

@@ -8,7 +8,7 @@ import {Ctx} from "boardgame.io";
 import {ImperialElegyState, PendingOption, Power, SpaceId, Unit} from "../types";
 import {SPACES, TSRR_ROUTE, isNavalBox, portBoxes, spaceLabel} from "../constant/spaces";
 import {MINOR_POWER_HOMES} from "../constant/setup";
-import {cpBudgetFor, freeGrantCp, friendlySpace, gwAllyImpulseFor, hasLoc, isArmyKind, isHomeSpace, landStackingLimit, landUnitsIn, minorAlliesOf, navalUnitsIn, ownsKey, warDeclarationEntitlement} from "../engine/rules";
+import {cpBudgetFor, friendlySpace, gwAllyImpulseFor, hasLoc, isArmyKind, isHomeSpace, landStackingLimit, landUnitsIn, minorAlliesOf, navalUnitsIn, ownsKey, warDeclarationEntitlement} from "../engine/rules";
 import {CARD_BY_ID, cardById, decadeLabel} from "../engine/deck";
 import {Decade} from "../constant/cards";
 import {cpChainResolution} from "../engine/economy";
@@ -62,7 +62,7 @@ import {legalNavalBattleTargets, navalBattleBlocker} from "./navalBattleStatus";
 import {landBattleBlockerText, navalBattleBlockerText} from "./actionAvailability";
 import {spaceActionRowsForSpace} from "./spaceActionModel";
 import {ARM_MS} from "./ConfirmButton";
-import {actionHints} from "./actionHints";
+import {actionHints, eventCp} from "./actionHints";
 import type {InjectedUi, MobileTab, ModelValues} from "./modelValues";
 import {panelLocaleView} from "./panelLocale";
 import {auFormedForState, seatPowerName} from "./seatNames";
@@ -342,7 +342,7 @@ export const useBoardModel = ({
   // every action after gameover); a battle is a report, so the dock stays reachable.
   const canUndo = undoAvailableIn(plugins) && viewer !== null && !eliminated && !isBotViewer && G.result === null;
   const pending = G.pending;
-  const canDecide = pending !== null && viewer !== null && pending.power === viewer && !isBotViewer;
+  const canDecide = pending !== null && viewer !== null && pending.power === viewer && !isBotViewer && !eliminated && isConnected !== false && !G.result;
   const war = G.war;
   const gw = G.gw;
   const battle = G.battle;
@@ -424,7 +424,7 @@ export const useBoardModel = ({
   // reader is never left with no visible way to end an impulse.
   const gwImpulseProblem = viewer !== null && phase === "gwManeuver" ? gwFinishImpulseProblem(G, viewer) : null;
   const gwImpulseActed = viewer !== null && phase === "gwManeuver"
-    ? currentGwImpulse(G, viewer).acted === true || G.gw?.neutralImpulses !== undefined
+    ? currentGwImpulse(G, viewer).acted === true || Boolean(G.gw?.neutralImpulses)
     : false;
   // 27.2: the card that funded the bonus, so the dock can name it rather than say "a card".
   const gwBonusCard = viewer !== null && phase === "gwManeuver"
@@ -499,7 +499,7 @@ export const useBoardModel = ({
           label: actedThisImpulse ? t.endImpulse : t.pass,
           testId: "ie-pass",
           disabled: passBlocked,
-          title: forcedPass ? forcedPassTitle : passBlocked ? passBlockedTitle : undefined,
+          title: passBlocked ? forcedPass ? forcedPassTitle : passBlockedTitle : undefined,
           // 12.0: ending the impulse hands the turn over; undo does not exist.
           confirm: true,
           onClick: () => doAction(() => moves.pass(), {label: actedThisImpulse ? t.endImpulse : t.pass, reason: passBlocked ? passBlockedTitle : undefined}),
@@ -1762,8 +1762,8 @@ export const useBoardModel = ({
   // comes first and the seat opens the dialog from the dock.  `choiceKinds.required` still
   // reports it, and only the seat whose diplomacy turn it is may choose (the printed order
   // advances per pick).
-  const homeChoice = phase === "diplomacy" && choiceKinds.required && canPhaseAct && negotiationConcludedNow;
-  const goalChoice = phase === "end" && choiceKinds.required;
+  const homeChoice = phaseActions.some((action) => action.key === "chooseHomeCard");
+  const goalChoice = phase === "end" && choiceKinds.required && canPhaseAct;
   // Choosing the card (or leaving the phase) closes the dialog; the state only means "the reader asked".
   React.useEffect(() => {
     if (!homeChoice) setHomeCardDialogOpen(false);
@@ -1773,9 +1773,7 @@ export const useBoardModel = ({
     targetingHint !== null || dockChoices || phaseActions.length > 0;
   // A088 / UK-3: a printed free-CP grant is still this impulse's budget though the wallet
   // (`cpBudgetFor`) reads 0; the impulse stays open until it is spent or handed over.
-  const freeGrantTotal = viewer === null
-    ? 0
-    : freeGrantCp(G, viewer, "freeColonialCp") + freeGrantCp(G, viewer, "freeOperationCp") + freeGrantCp(G, viewer, "freeIndianCp");
+  const freeGrantTotal = viewer === null ? 0 : eventCp(G, viewer);
   const dockSummary = pending !== null
     ? canDecide
       ? t.yourDecision
@@ -1829,7 +1827,7 @@ export const useBoardModel = ({
                       : bi(actualLocale, "Your impulse", "你的行动轮")
                     : bi(actualLocale, "Waiting", "等待");
   // The summary names the rule; these name the control, so a board-only reader can find it.
-  const dockNextSteps = actionHints(G, viewer, actualLocale, t);
+  const dockNextSteps = eliminated || isBotViewer || isConnected === false ? [] : actionHints(G, viewer, actualLocale, t);
   const handChoicesHint = phase === "diplomacy" && homeCardChoicePending && !negotiationConcludedNow
     ? bi(actualLocale,
       "Finish negotiating first: every seat must press \"Finish negotiating\", then the home-card choice opens.",
@@ -1919,8 +1917,6 @@ export const useBoardModel = ({
     [mapTargets],
   );
   const isCurrentSeat = !hotseat || seatUi.currentSeat === viewer;
-  const otherSeatPending = hotseat && isCurrentSeat && pending !== null && viewer !== null &&
-    pending.power !== viewer && seatUi.onSwitchSeat !== undefined;
   const modePill = React.useMemo(
     () => (targeting !== null ? {
       // A direct token click offers moves and battles at once, so no single intent's
@@ -1963,7 +1959,9 @@ export const useBoardModel = ({
         }
       : null,
     isCurrentSeat,
-    otherSeatPending,
+    gwImpulseProblem,
+    gwImpulseActed,
+    freeGrantTotal,
     G,
     ctx,
     moves,

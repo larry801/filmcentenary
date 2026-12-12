@@ -5,7 +5,6 @@
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {
-  SeatAlert,
   SeatStrip,
   deriveSeatStatuses,
   type SeatState,
@@ -309,35 +308,5 @@ describe("SeatStrip roving tabindex", () => {
     buttons[2].props.onClick?.();
     expect(onSelect).toHaveBeenCalledWith("FR");
     expect(onSelect).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("SeatAlert", () => {
-  test("names the seat and kind and offers a jump button (en)", () => {
-    const html = render(
-      <SeatAlert pendingPower="GE" pendingKind="Peace deal" locale="en" onGo={() => undefined} />,
-    );
-    expect(html).toContain('role="status"');
-    expect(html).toContain('aria-live="polite"');
-    expect(html).toContain('data-testid="ie-seat-alert"');
-    expect(html).toContain("Germany is deciding: Peace deal");
-    expect(html).toContain('data-testid="ie-seat-alert-go"');
-    expect(html).toContain("Go to seat");
-  });
-
-  test("falls back to a generic kind and speaks Chinese", () => {
-    const html = render(
-      <SeatAlert pendingPower="OT" pendingKind={null} locale="zh_CN" onGo={() => undefined} />,
-    );
-    expect(html).toContain("奥斯曼帝国决策中");
-    expect(html).toContain("前往");
-  });
-
-  test("an online reader gets the deciding seat without a seat-switch button", () => {
-    const html = render(
-      <SeatAlert pendingPower="FR" locale="zh_CN" />,
-    );
-    expect(html).toContain("法国决策中");
-    expect(html).not.toContain('data-testid="ie-seat-alert-go"');
   });
 });

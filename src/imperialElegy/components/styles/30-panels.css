@@ -143,31 +143,6 @@
 
 .ie-seat-tab-waiting { color: var(--ie-on-dark-muted); }
 
-.ie-seat-alert {
-  display: flex;
-  align-items: center;
-  gap: var(--ie-space-2);
-  padding: 4px 10px;
-  border: 1px solid var(--ie-warn);
-  border-left-width: 4px;
-  border-radius: var(--ie-radius-md);
-  background: var(--ie-panel-2);
-  color: var(--ie-warn-text-dark);
-  font-size: var(--ie-font-xs);
-}
-
-.ie-seat-alert button {
-  margin-left: auto;
-  background: var(--ie-brass);
-  color: var(--ie-table-2);
-  border: 0;
-  border-radius: var(--ie-radius-sm);
-  padding: 3px 10px;
-  font-size: var(--ie-font-xs);
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .ie-command-bar .ie-dock {
   flex: 1 1 auto;
   min-width: 0;

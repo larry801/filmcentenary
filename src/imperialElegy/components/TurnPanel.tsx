@@ -125,6 +125,7 @@ export const TurnPanel = ({
         <div
           key={key}
           id={`ie-turn-panel-${key}`}
+          tabIndex={-1}
           role="tabpanel"
           aria-labelledby={`ie-turn-tab-${key}`}
           className={key === "action" ? "ie-turn-body ie-turn-body-action" : `ie-turn-body ie-turn-body-${key}`}

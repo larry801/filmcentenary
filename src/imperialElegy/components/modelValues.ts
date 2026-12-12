@@ -90,7 +90,9 @@ export interface ModelValues {
     onCancel: () => void;
   } | null;
   isCurrentSeat: boolean;
-  otherSeatPending: boolean;
+  gwImpulseProblem: import("../engine/gwImpulse").GwImpulseReason | null;
+  gwImpulseActed: boolean;
+  freeGrantTotal: number;
   G: ImperialElegyState;
   ctx: unknown;
   moves: Record<string, (...args: any[]) => void>;

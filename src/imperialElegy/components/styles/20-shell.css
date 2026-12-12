@@ -17,7 +17,8 @@
   height: calc(100dvh - 48px);
   min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   /* `clip`, not `hidden`: `hidden` makes this element a scroll container, and
      the decision dock hangs below the bar as an absolutely positioned panel, so
@@ -62,6 +63,8 @@ body.ie-map-fullscreen .ie-local {
 }
 
 body.ie-map-fullscreen .ie-track-strip { display: none; }
+
+body.ie-map-fullscreen .ie-board { grid-template-rows: auto minmax(0, 1fr); }
 
 body.ie-map-fullscreen .ie-table {
   grid-template-rows: minmax(0, 1fr);
@@ -291,17 +294,22 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   border-radius: var(--ie-radius-sm);
 }
 
-.ie-command-notice {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  z-index: 55;
-  padding-top: 4px;
-  pointer-events: none;
+.ie-next-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ie-space-2);
+  padding: 3px 10px;
+  min-height: 36px;
+  background: var(--ie-panel-2);
+  border-left: 3px solid var(--ie-brass);
+  border-radius: var(--ie-radius-sm);
+  overflow-wrap: anywhere;
 }
 
-.ie-command-notice > * { pointer-events: auto; }
+.ie-next-bar strong { color: var(--ie-brass-soft); margin-right: var(--ie-space-2); }
+.ie-next-bar .ie-btn { flex: none; white-space: normal; max-width: 40%; }
 
 /* ---------------------------------------------------------------- command bar */
 .ie-command-bar {

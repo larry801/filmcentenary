@@ -35,7 +35,8 @@ import {WarPanel} from "./WarPanel";
 import {WarDeclarationPanel} from "./WarDeclarationPanel";
 import {MoveConsole} from "./MoveConsole";
 import {GreatWarPanel} from "./GreatWarPanel";
-import {SeatAlert, SeatStrip} from "./SeatStrip";
+import {SeatStrip} from "./SeatStrip";
+import {nextStep, type Destination} from "./nextStep";
 import {decidingText} from "./i18n";
 import {IntentChooser} from "./IntentChooser";
 import {TrenchBoard} from "./TrenchBoard";
@@ -534,8 +535,8 @@ interface ShellProps {
 const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellProps) => {
   const {
     G, t, locale, viewer, phase, active, botSeats, pending, battle, phaseActions, canUndo,
-    canHandOverSeat, setSeatBot, hotseat,
-    otherSeatPending, seatUi, pendingPrompt, pendingKind, responseWindow, cardFaceMode,
+    canHandOverSeat, setSeatBot,
+    seatUi, pendingPrompt, pendingKind, responseWindow, cardFaceMode,
     setCardFaceMode, confirmActions, setConfirmActions, mapView, setMapView, tableArt, setTableArt,
     tableCounters, setTableCounters,
     directMove, setDirectMove, directMoveControl,
@@ -602,7 +603,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
    * never steal the keyboard.
    */
   const goalChoiceOpen = goalChoice;
-  const choiceReachable = isCurrentSeat;
+  const choiceReachable = isCurrentSeat && core.connected;
   // A closed Goal pick stays closed for that set of Goals; a new draw opens it.
   const [dismissedGoals, setDismissedGoals] = React.useState<string | null>(null);
   const goalSignature = choicesProps.ngChoices.join(",");
@@ -641,6 +642,35 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const expandDecision = pending !== null && pending.id === collapsedDecisionId
     ? () => setCollapsedDecisionId(null)
     : undefined;
+
+  const {text: nextText, shortcut} = nextStep(core, interaction, war);
+  const navigate = (to: Destination) => {
+    if (typeof to === "object" && "seat" in to) return seatUi.onSwitchSeat?.(to.seat);
+    if (to === "decision") return expandDecision?.();
+    if (to === "home") return setHomeCardDialogOpen(true);
+    if (to === "goal") return setDismissedGoals(null);
+    const tab = to === "hand" ? "hand" : to === "war" ? "war" : "orders";
+    if (isPhone) {
+      setMobileTab(tab);
+      setTrayOpen(true);
+      setTrayExpanded(false);
+    } else if (tab === "hand") {
+      setTrayOpen(true);
+    } else if (typeof to === "string") {
+      setRailTab(tab === "war" ? "war" : "action");
+      openOrders();
+    }
+    if (to === "orders" || to === "deals") orders.setOrdersTab(to === "orders" ? "actions" : "deals");
+    const selector = typeof to === "object" ? `[data-phase-action="${to.phase}"]`
+      : to === "hand" ? "#ie-hand-tray"
+      : to === "deals" ? "#ie-orders-panel-deals"
+      : to === "war" ? "#ie-turn-panel-war" : "#ie-turn-panel-action";
+    if (typeof document !== "undefined") requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(selector);
+      target?.focus({preventScroll: true});
+      target?.scrollIntoView({block: "nearest", inline: "nearest"});
+    });
+  };
 
   /**
    * The battle report is public state: every client raises the same dialog and
@@ -1059,15 +1089,19 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             auFormed={auFormedForState(G)}
           />
         ) : undefined}
-        notice={pending !== null && pendingElsewhere && (!hotseat || otherSeatPending) ? (
-          <SeatAlert
-            pendingPower={pending.power}
-            pendingKind={pendingPrompt !== "" ? pendingPrompt : pendingKind ?? ""}
-            locale={locale}
-            onGo={otherSeatPending && seatUi.onSwitchSeat ? () => seatUi.onSwitchSeat!(pending.power) : undefined}
-          />
-        ) : undefined}
       />
+
+      <div className="ie-next-bar" data-testid="ie-next-bar">
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <strong>{bi(locale, "Next step", "下一步")}</strong>{" "}{nextText}
+        </div>
+        {shortcut && (
+          <button type="button" className="ie-btn secondary" data-testid="ie-next-shortcut"
+            onClick={() => navigate(shortcut.to)}>
+            {shortcut.label}
+          </button>
+        )}
+      </div>
 
       {/* "Orders open" is the desktop drawer's state. On a phone `.ie-turn-slot`
           is `display: contents` (`90-phone.css`) yet `panelOpen` still holds a
@@ -1167,7 +1201,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           tab={activeMobileTab}
           tabs={mobileTabs}
           decision={decisionOwed}
-          decisionLabel={decidingLabel}
           locale={locale}
           onTab={(key) => setMobileTab(key)}
           onToggleOpen={() => {

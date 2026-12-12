@@ -88,51 +88,30 @@ test("a closed dock keeps the body mounted, marks itself closed and selects one 
 
 /* ------------------------- a decision is owed ---------------------------- */
 
-test("a decision owed while closed shows the peek line and stays on orders", () => {
+test("a closed sheet keeps the decision tab without repeating the board status", () => {
   const html = markup({decision: true, locale: "zh_CN"});
 
   expect(html).toContain('data-decision="true"');
   expect(html).toContain('data-open="false"');
   expect(html).toContain('data-tab="orders"');
 
-  const peek = openTag(html, "ie-mobile-decision-peek");
-  expect(peek).toContain('role="status"');
-  expect(html).toContain("有决策待处理");
+  expect(html).not.toContain("ie-mobile-decision-peek");
+  expect(html).not.toContain('role="status"');
   expect(openTag(html, "ie-mobile-tab-orders")).toContain('aria-selected="true"');
 
-  // The line is a bar affordance: showing it never unmounts the sheet body.
   expect(html).toContain('data-testid="ie-mobile-body"');
   expect(html).toContain('role="tabpanel"');
   expect(html).toContain('aria-labelledby="ie-mobile-tab-orders"');
   expect(html).toContain('data-testid="ie-orders-body-marker"');
-
-  // The same line is bilingual, not a hard-coded Chinese string.
-  expect(markup({decision: true})).toContain("A decision is waiting");
 });
 
-test("a decision label names the deciding seat when another player owes it", () => {
-  const html = markup({decision: true, locale: "zh_CN", decisionLabel: "法国决策中"});
-  expect(openTag(html, "ie-mobile-decision-peek")).toContain('role="status"');
-  expect(html).toContain("法国决策中");
-  expect(html).not.toContain("有决策待处理");
-
-  const open = markup({decision: true, open: true, locale: "zh_CN", decisionLabel: "法国决策中"});
-  expect(open).toContain("ie-mobile-decision-live");
-  expect(open).toContain("法国决策中");
-
-  // Without a label the generic line stands, for a battle or the final score.
-  expect(markup({decision: true, locale: "zh_CN"})).toContain("有决策待处理");
-});
-
-test("an open dock drops the peek line while still reporting the decision", () => {
+test("an open dock leaves the decision announcement to the board", () => {
   const html = markup({decision: true, open: true, locale: "zh_CN"});
 
   expect(html).toContain('data-open="true"');
   expect(html).toContain('data-decision="true"');
   expect(html).not.toContain("ie-mobile-decision-peek");
-  // The open sheet still announces a decision through a hidden live region.
-  expect(html).toContain("ie-mobile-decision-live");
-  expect(html).toContain("有决策待处理");
+  expect(html).not.toContain("ie-mobile-decision-live");
   expect(openTag(html, "ie-mobile-toggle")).toContain('aria-expanded="true"');
 });
 

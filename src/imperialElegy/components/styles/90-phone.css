@@ -152,7 +152,8 @@
 
 /* ---------------------------------------------------------------- phones (<=767) */
 @media (max-width: 767px) {
-  .ie-board { grid-template-rows: auto minmax(0, 1fr); gap: 4px; }
+  .ie-next-bar { padding: 2px 6px; }
+  .ie-next-bar .ie-btn { min-height: 44px; }
   .ie-track-strip { height: 44px; padding: 0 4px; gap: 4px; }
   .ie-track-decade { padding: 1px 5px; }
   .ie-track-decade-label { display: none; }
@@ -296,10 +297,6 @@
     height: calc(100dvh - 140px);
     max-height: 100%;
   }
-  /* A decision+closed sheet is a 56 px peek (the bar plus the one-line
-     decision); open it is capped at half the screen so the map target the
-     decision points at stays visible, and expanded cannot beat that cap. */
-  .ie-mobile-dock[data-decision="true"][data-open="false"] { height: 56px; }
   .ie-mobile-dock[data-decision="true"][data-open="true"] { max-height: 50dvh; }
   .ie-mobile-dock[data-decision="true"][data-open="true"][data-expanded="true"] {
     height: 50dvh;
@@ -323,17 +320,6 @@
     overflow: hidden;
   }
   .ie-mobile-dock[data-open="false"] .ie-mobile-bar { border-bottom: 0; }
-  /* With a decision owed and the sheet closed the peek gets its own 12 px line
-     under the 44 px controls: 44 + 12 = the 56 px closed decision height. */
-  .ie-mobile-dock[data-decision="true"][data-open="false"] .ie-mobile-bar {
-    flex-wrap: wrap;
-    align-content: center;
-    row-gap: 0;
-    height: 56px;
-    min-height: 56px;
-    padding-bottom: 2px;
-    border-bottom: 0;
-  }
   .ie-mobile-toggle,
   .ie-mobile-expand {
     position: relative;
@@ -409,34 +395,6 @@
     font-size: 12px;
     font-weight: 700;
     line-height: 1;
-  }
-  /* The one-line decision peek: the dock bar owns it, so it truncates rather
-     than wrapping and never grows the peek past 56 px. */
-  /* Announced while the sheet is open; the visible line above is the closed
-     peek.  Visually hidden, but still a live region. */
-  .ie-mobile-decision-live {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
-  }
-  .ie-mobile-decision-peek {
-    flex: 1 1 100%;
-    order: 10;
-    min-width: 0;
-    height: 12px;
-    line-height: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: var(--ie-font-xs);
-    font-weight: 600;
-    color: var(--ie-brass-soft);
   }
 
   /* Body: exactly one panel, and nothing overflows the sheet itself. */
