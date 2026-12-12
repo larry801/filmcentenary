@@ -18,6 +18,7 @@
 }
 
 .ie-map-stage {
+  --ie-map-inset: 0px;
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
@@ -26,15 +27,21 @@
   border-radius: var(--ie-radius-sm);
 }
 
+@media (min-width: 768px) {
+  .ie-table:is([data-orders-open="true"], [data-hand-open="true"]) .ie-map-stage {
+    --ie-map-inset: var(--ie-orders-drawer);
+  }
+}
+
 .ie-map-views {
   position: absolute;
   top: 8px;
-  left: 8px;
+  left: calc(var(--ie-map-inset) + 8px);
   z-index: 6;
   display: flex;
   align-items: center;
   gap: 4px;
-  max-width: calc(100% - 16px);
+  max-width: calc(100% - var(--ie-map-inset) - 16px);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -53,11 +60,14 @@
    stage (a flow child was clipped with the find button). */
 .ie-map-picker-slot {
   position: absolute;
-  top: 56px;
-  left: 8px;
+  top: 44px;
+  left: calc(var(--ie-map-inset) + 8px);
   right: 8px;
-  z-index: 8;
+  z-index: 14;
   max-width: 420px;
+  max-height: calc(100% - 52px);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .ie-map-sections { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
@@ -79,14 +89,14 @@
 .ie-map-menu {
   position: absolute;
   top: 44px;
-  left: 8px;
-  z-index: 9;
+  left: calc(var(--ie-map-inset) + 8px);
+  z-index: 14;
   display: flex;
   flex-direction: column;
   gap: var(--ie-space-2);
   width: max-content;
-  max-width: calc(100% - 16px);
-  max-height: min(70dvh, 420px);
+  max-width: calc(100% - var(--ie-map-inset) - 16px);
+  max-height: min(70dvh, 420px, 100% - 52px);
   overflow: auto;
   padding: var(--ie-space-2) var(--ie-space-3);
   border: 1px solid var(--ie-rule-strong);
@@ -249,14 +259,17 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 /* Mode pill: the only persistent banner while a map target is expected. */
 .ie-mode-pill {
   position: absolute;
-  top: var(--ie-space-2);
-  left: 50%;
+  top: 48px;
+  left: calc((100% + var(--ie-map-inset)) / 2);
   transform: translateX(-50%);
   z-index: 8;
   display: flex;
   align-items: center;
   gap: var(--ie-space-2);
-  max-width: calc(100% - 24px);
+  width: max-content;
+  max-width: calc(100% - var(--ie-map-inset) - 24px);
+  flex-wrap: wrap;
+  justify-content: center;
   padding: 5px 6px 5px 12px;
   border: 1px solid var(--ie-brass);
   border-radius: var(--ie-radius-sm);
@@ -266,7 +279,7 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
   box-shadow: var(--ie-shadow-2);
 }
 
-.ie-mode-pill-label { font-weight: 700; color: var(--ie-brass-soft); white-space: nowrap; }
+.ie-mode-pill-label { font-weight: 700; color: var(--ie-brass-soft); overflow-wrap: anywhere; }
 
 .ie-mode-pill-from { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

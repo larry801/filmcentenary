@@ -239,6 +239,64 @@ const barControls = async (page: Page) => page.evaluate(() => {
     };
 });
 
+test.describe("map space search", () => {
+    test("search keeps the drawer and selection, and respects composition and keyboard focus", async ({page}) => {
+        await page.goto("/localIE");
+        const find = page.getByTestId("ie-map-find");
+        const search = page.getByTestId("ie-picker-search");
+        await find.click();
+        await expect(search).toBeFocused();
+        await search.fill("柏林");
+        await search.dispatchEvent("keydown", {key: "Enter", isComposing: true, bubbles: true});
+        await expect(search).toBeFocused();
+        await search.press("Enter");
+        await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
+        await expect(find).toHaveAttribute("aria-expanded", "false");
+        await expect(page.getByTestId("ie-dock")).toBeVisible();
+
+        await find.click();
+        await expect(search).toHaveValue("");
+        const rows = page.getByTestId("ie-picker-list").locator(".ie-picker-item");
+        await search.press("Enter");
+        await expect(rows.first()).toBeFocused();
+        await page.keyboard.press("ArrowDown");
+        await expect(rows.nth(1)).toBeFocused();
+        await page.keyboard.press("End");
+        await expect(rows.last()).toBeFocused();
+        await page.keyboard.press("Escape");
+        await expect(find).toBeFocused();
+        await expect(page.getByTestId("ie-dock")).toBeVisible();
+        await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
+
+        await find.click();
+        await search.fill("paris");
+        await search.press("ArrowDown");
+        await page.keyboard.press("Tab");
+        await expect(page.getByTestId("ie-picker-locate-paris")).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(search).toBeHidden();
+        await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
+    });
+
+    test("view and find stay usable alongside the hand and dismiss on outside press", async ({page}) => {
+        await page.goto("/localIE");
+        await page.getByTestId("ie-map-hud-hand").click();
+        const hand = page.getByTestId("ie-hand-tray");
+        await expect(hand).toBeVisible();
+        await page.getByTestId("ie-map-menu").click();
+        const menu = page.getByTestId("ie-map-menu-panel");
+        await expect(menu).toBeVisible();
+        await page.getByTestId("ie-map-find").click();
+        await expect(menu).toBeHidden();
+        const panel = page.getByTestId("ie-picker-panel");
+        await expect(panel).toBeVisible();
+        const drawer = (await hand.boundingBox())!;
+        expect((await panel.boundingBox())!.x).toBeGreaterThanOrEqual(drawer.x + drawer.width);
+        await page.getByTestId("ie-map-hud-hand").click();
+        await expect(panel).toBeHidden();
+    });
+});
+
 test.describe("the map's framing menu", () => {
     test("the bar is view, find and full screen, and the menu holds the rest", async ({page}) => {
         await page.goto("/localIE");
@@ -447,6 +505,28 @@ test.describe("the map's framing menu", () => {
 
 test.describe("the framing menu and full screen on a phone", () => {
     test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+
+    test("space search resets empty results and keeps both row actions reachable", async ({page}) => {
+        await page.goto("/localIE");
+        await page.getByTestId("ie-map-find").tap();
+        const search = page.getByTestId("ie-picker-search");
+        await search.fill("zzzzzz");
+        await page.getByTestId("ie-picker-reset").tap();
+        await expect(search).toHaveValue("");
+        await expect(search).toBeFocused();
+        const slot = page.locator(".ie-map-picker-slot");
+        expect(await slot.evaluate((node) => node.scrollWidth <= node.clientWidth &&
+            node.getBoundingClientRect().bottom <= node.closest(".ie-map-stage")!.getBoundingClientRect().bottom)).toBe(true);
+        await search.fill("Berlin");
+        for (const id of ["ie-picker-item-berlin", "ie-picker-locate-berlin", "ie-picker-close"]) {
+            const box = (await page.getByTestId(id).boundingBox())!;
+            expect(box.width).toBeGreaterThanOrEqual(44);
+            expect(box.height).toBeGreaterThanOrEqual(44);
+        }
+        await page.getByTestId("ie-picker-item-berlin").tap();
+        await expect(slot).toBeHidden();
+        await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
+    });
 
     test("three controls fit the row and the menu opens as a sheet", async ({page}) => {
         await page.goto("/localIE");

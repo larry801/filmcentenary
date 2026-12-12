@@ -29,11 +29,17 @@
   /* The framing bar shows the find control as its icon alone: four CJK glyphs
      do not fit beside the theatre list, and the icon keeps its 44 px hit area
      from `.ie-view-chip`. */
+  .ie-map-views .ie-view-chip { min-width: 44px; justify-content: center; }
   .ie-view-find { padding: 0 6px; }
   .ie-view-find-label { display: none; }
   /* The picker overlay sits under the 44 px framing bar, clear of its own
      toggle row's shadow, and never wider than the map. */
-  .ie-map-picker-slot { top: 54px; left: 6px; right: 6px; max-width: none; z-index: 9; }
+  .ie-map-picker-slot { top: 56px; left: 6px; right: 6px; max-width: none; max-height: calc(100% - 62px); }
+  .ie-picker .ie-picker-search { min-height: 44px; font-size: 16px; }
+  .ie-picker-close, .ie-picker-locate, .ie-picker-item { min-width: 44px; min-height: 44px; }
+  .ie-picker-regions .ie-chip { min-height: 36px; min-width: 44px; }
+  .ie-picker-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 4px; }
+  .ie-picker-meta { grid-column: 1 / -1; margin-left: 0; white-space: normal; }
   /* One line on a handset: the legend is a hint, not a chart.  The footer now
      carries the space card and the target keys too, so it must stay compact. */
   .ie-map-legend {
@@ -60,7 +66,8 @@
      gets the same fingertip-sized opener and plays the hand's rows do. */
   .ie-tray-gw .ie-card-open { min-height: 40px; }
   .ie-tray-gw .ie-card-actions button { min-height: 34px; }
-  .ie-mode-pill { max-width: calc(100% - 12px); gap: 4px; padding: 4px 5px 4px 8px; }
+  .ie-mode-pill { top: 56px; max-width: calc(100% - 12px); gap: 4px; padding: 4px 5px 4px 8px; }
+  .ie-mode-pill-targets, .ie-mode-pill-cancel { min-height: 36px; }
   .ie-mode-pill-from { max-width: 70px; }
   .ie-space-overlay { max-width: 200px; }
   .ie-inspector { width: 100%; border-left: 0; padding: 10px; }
@@ -669,8 +676,7 @@
     right: 6px;
     width: auto;
     max-width: none;
-    max-height: min(60dvh, 320px);
-    z-index: 9;
+    max-height: min(60dvh, 320px, 100% - 62px);
   }
   .ie-map-menu-row > .ie-view-chip,
   .ie-map-menu-row > .ie-view-board { min-height: 40px; }

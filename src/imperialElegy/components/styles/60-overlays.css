@@ -15,9 +15,9 @@
 
 .ie-reference > .ie-panel { border: 0; box-shadow: none; }
 
-.ie-picker { position: relative; margin-bottom: 8px; flex: 0 0 auto; }
+.ie-picker { position: relative; flex: 0 0 auto; }
 
-.ie-picker-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ie-picker-row { display: flex; align-items: center; gap: 8px; }
 
 .ie-picker-current {
   flex: 1 1 220px;
@@ -43,11 +43,6 @@
 .ie-picker-caret { color: var(--ie-on-dark-2); font-size: var(--ie-font-xs); }
 
 .ie-picker-panel {
-  position: absolute;
-  z-index: 40;
-  left: 0;
-  right: 0;
-  top: calc(100% + 4px);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -58,31 +53,49 @@
   box-shadow: var(--ie-shadow-2);
 }
 
-.ie-picker-search { width: 100%; font-size: var(--ie-font-xs); padding: 5px 8px; }
+.ie-picker-search { flex: 1; min-width: 0; font-size: var(--ie-font-md); padding: 7px 8px; }
+
+.ie-picker-close, .ie-picker-locate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 34px;
+  min-height: 34px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--ie-radius-sm);
+  color: var(--ie-brass-ink);
+  font-size: var(--ie-font-xs);
+  cursor: pointer;
+}
+
+.ie-picker :is(button, input):focus-visible { outline: 2px solid var(--ie-focus-dark); outline-offset: -2px; }
 
 .ie-picker-regions { display: flex; flex-wrap: wrap; gap: 4px; }
 
-.ie-picker-regions .ie-chip { cursor: pointer; background: var(--ie-panel); border: 1px solid var(--ie-rule-strong); color: var(--ie-on-dark-2); }
+.ie-picker-regions .ie-chip { cursor: pointer; min-height: 28px; background: var(--ie-panel); border: 1px solid var(--ie-rule-strong); color: var(--ie-on-dark-2); }
 
 .ie-picker-regions .ie-chip[aria-pressed="true"] { background: var(--ie-brass); color: var(--ie-paper); border-color: var(--ie-brass); }
 
-/* Eight rows before it scrolls (keeps the map on screen). */
-.ie-picker-list { list-style: none; margin: 0; padding: 0; overflow: auto; max-height: calc(8 * 2.1em); }
+.ie-picker-list { list-style: none; margin: 0; padding: 0; overflow: auto; max-height: min(36dvh, 280px); background: var(--ie-panel); }
 
 .ie-picker-list li { display: flex; align-items: stretch; gap: 2px; }
+
+.ie-picker-list li + li { border-top: 1px solid var(--ie-rule); }
 
 .ie-picker-item {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   padding: 4px 8px;
   background: transparent;
   border: 0;
   border-radius: var(--ie-radius-sm);
   color: var(--ie-on-dark-2);
-  font-size: var(--ie-font-xs);
+  font-size: var(--ie-font-md);
   text-align: left;
   cursor: pointer;
 }
@@ -95,17 +108,17 @@
 
 .ie-picker-item.selected { background: var(--ie-rule); color: var(--ie-on-dark); }
 
-.ie-picker-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ie-picker-name { overflow-wrap: anywhere; }
 
 .ie-picker-flag { font-size: var(--ie-font-xs); letter-spacing: 0; color: var(--ie-focus-dark); border: 1px solid var(--ie-paper-rule); border-radius: var(--ie-radius-sm); padding: 0 5px; }
 
 .ie-picker-meta { margin-left: auto; color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); white-space: nowrap; }
 
-.ie-picker-locate { flex: 0 0 auto; width: 28px; background: transparent; border: 1px solid transparent; border-radius: var(--ie-radius-sm); color: var(--ie-on-dark-2); cursor: pointer; }
+.ie-picker-locate { flex: 0 0 auto; }
 
-.ie-picker-locate:hover { border-color: var(--ie-rule-strong); background: var(--ie-panel-3); }
+.ie-picker-close:hover, .ie-picker-locate:hover { border-color: var(--ie-rule-strong); background: var(--ie-panel-3); }
 
-.ie-picker-empty { color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); padding: 6px 8px; }
+.ie-picker-list .ie-picker-empty { align-items: center; justify-content: space-between; color: var(--ie-on-dark-muted); font-size: var(--ie-font-sm); padding: 6px 8px; }
 
 .ie-picker-count { font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); }
 

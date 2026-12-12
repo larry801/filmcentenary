@@ -127,7 +127,6 @@ export const MapPanel = ({
     setTheatre("capital");
     setFrame({kind: "capital", space: capital, nonce: Date.now()});
   }, [capital]);
-  const [showPicker, setShowPicker] = React.useState(false);
   // A browser without WebGL gets the sheet, with a note, instead of a blank
   // map: a renderer must never cost a player their turn.
   const [rendererUnavailable, setRendererUnavailable] = React.useState(false);
@@ -150,37 +149,50 @@ export const MapPanel = ({
   } | null>(null);
   const closeActions = React.useCallback(() => setActionAt(null), []);
   /** The framing menu: one home for presentation and framing; a map click, a choice or `Esc` closes it. */
-  const [menuOpen, setMenuOpen] = React.useState(menuDefaultOpen);
+  const [tool, setTool] = React.useState<"menu" | "find" | null>(menuDefaultOpen ? "menu" : null);
+  const menuOpen = tool === "menu";
+  const showPicker = tool === "find";
   const menuRef = React.useRef<HTMLDivElement | null>(null);
   const menuButtonRef = React.useRef<HTMLButtonElement | null>(null);
-  const closeMenu = React.useCallback(() => setMenuOpen(false), []);
+  const pickerRef = React.useRef<HTMLDivElement | null>(null);
+  const findButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const changeTool = React.useCallback((next: typeof tool) => {
+    setTool(next);
+    if (showPicker !== (next === "find")) onFindSpace?.(next === "find");
+    if (next === "find") setSearch("");
+  }, [showPicker, onFindSpace]);
+  const dismissTool = React.useCallback(() => {
+    changeTool(null);
+    (showPicker ? findButtonRef : menuButtonRef).current?.focus({preventScroll: true});
+  }, [changeTool, showPicker]);
   React.useEffect(() => {
-    if (!menuOpen) return;
+    if (tool === null) return;
     const onDown = (event: PointerEvent) => {
-      const node = event.target as HTMLElement | null;
-      if (node === null || typeof node.closest !== "function") return;
-      // The menu itself, and its own opener (so pressing the opener toggles
-      // instead of the outside-close winning on `pointerdown`).
-      if (menuRef.current?.contains(node) || node.closest(".ie-map-menu-toggle") !== null) return;
-      setMenuOpen(false);
+      if (!(event.target instanceof Node)) return;
+      const panel = showPicker ? pickerRef : menuRef;
+      const trigger = showPicker ? findButtonRef : menuButtonRef;
+      if (panel.current?.contains(event.target) || trigger.current?.contains(event.target)) return;
+      changeTool(null);
     };
     const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       if (event.key !== "Escape" && event.key !== "Esc") return;
-      setMenuOpen(false);
-      menuButtonRef.current?.focus({preventScroll: true});
+      if (event.target instanceof Element && event.target.closest('[aria-modal="true"]')) return;
+      event.preventDefault();
+      dismissTool();
     };
     window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
     };
-  }, [menuOpen]);
+  }, [tool, showPicker, changeTool, dismissTool]);
   // Choosing anything in the menu closes it: the reader asked for that view,
   // and a popover left open would cover the map it just re-framed.
   const chooseAndClose = (run: () => void) => () => {
     run();
-    setMenuOpen(false);
+    changeTool(null);
   };
   // Stable identity: `IEMap`/`TableMap` compare their props, and a fresh closure
   // per render would re-render the whole memoised sheet in a six-seat hotseat.
@@ -228,13 +240,6 @@ export const MapPanel = ({
   const counts = targets.reduce((acc, target) => ({...acc, [target.style]: (acc[target.style] ?? 0) + 1}), {} as Record<string, number>);
   // A new ring set drops the old keyboard focus so the card cannot name a space that is no longer a target.
   React.useEffect(() => setKeyboardFocus(null), [targetIds.join(",")]);
-
-  const togglePicker = () => {
-    setShowPicker((open) => {
-      onFindSpace?.(!open);
-      return !open;
-    });
-  };
 
   return (
     <section className="ie-map-panel" data-testid="ie-map-panel" aria-label={t.map}>
@@ -336,7 +341,7 @@ export const MapPanel = ({
         )}
 
         {showPicker && (
-          <div className="ie-map-picker-slot">
+          <div className="ie-map-picker-slot" ref={pickerRef}>
             <SpacePicker
               G={G}
               locale={locale}
@@ -347,6 +352,7 @@ export const MapPanel = ({
               setSearch={setSearch}
               onChoose={choose}
               onFocus={focusSpace}
+              onClose={dismissTool}
               defaultOpen
             />
           </div>
@@ -366,7 +372,7 @@ export const MapPanel = ({
             aria-controls="ie-map-menu-panel"
             aria-haspopup="true"
             title={bi(locale, "Map view and framing", "地图视图与取景")}
-            onClick={() => setMenuOpen((open) => !open)}
+            onClick={() => changeTool(menuOpen ? null : "menu")}
           >
             {bi(locale, "View", "视图")} <Icon name="chevron-down" size={14}/>
           </button>
@@ -377,12 +383,13 @@ export const MapPanel = ({
           <button
             type="button"
             className={`ie-view-chip ie-view-find${showPicker ? " selected" : ""}`}
+            ref={findButtonRef}
             data-testid="ie-map-find"
             aria-label={bi(locale, "Find space", "查找空间")}
             aria-expanded={showPicker ? "true" : "false"}
             aria-controls="ie-picker-panel"
             title={bi(locale, "Find a space by name", "按名称查找地点")}
-            onClick={togglePicker}
+            onClick={() => changeTool(showPicker ? null : "find")}
           >
             <Icon name="search" size={16}/>
             <span className="ie-view-find-label">{bi(locale, "Find space", "查找空间")}</span>
@@ -557,7 +564,7 @@ export const MapPanel = ({
                   value={theatre}
                   onChange={(event) => {
                     frameTheatre(event.target.value);
-                    setMenuOpen(false);
+                    changeTool(null);
                   }}
                 >
                   {/* "Whole map" and "Capital" are the two buttons beside this
