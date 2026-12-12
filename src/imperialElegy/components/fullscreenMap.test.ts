@@ -153,9 +153,10 @@ describe("full-screen map: the body class carries the mode", () => {
 });
 
 describe("full-screen map: the table always fills the viewport", () => {
-  // Two *chrome* overrides would shrink the map in the mode (a short desktop's
-  // `display: block` board, a phone's flex table); both are undone in
-  // `90-phone.css`, the last-imported sheet, so they win by source order too.
+  // The chrome shell no longer clamps the map at any height, so the stage
+  // takes the board's remainder outside full screen too; the phone's flex
+  // table is still undone in `90-phone.css`, the last-imported sheet, so it
+  // wins by source order as well as by specificity.
   const fullscreenShell = rules(phone).filter((rule) =>
     rule.selector.includes("body.ie-map-fullscreen"));
 
@@ -167,6 +168,18 @@ describe("full-screen map: the table always fills the viewport", () => {
     expect(short!.declarations).toContainEqual({property: "display", value: "grid"});
     expect(short!.declarations).toContainEqual({property: "height", value: "100dvh"});
     expect(short!.declarations).toContainEqual({property: "overflow", value: "clip"});
+  });
+
+  test("no breakpoint clamps the stage to a viewport fraction", () => {
+    // The stage flexes inside the map region.  A `dvh` height here (the old
+    // `52dvh` short-desktop rule) is what left the map in the window's upper
+    // half outside full screen.
+    const clamped = [shell, map, phone].flatMap((css) =>
+      rules(css).filter((rule) =>
+        rule.selector.includes(".ie-map-stage") &&
+        rule.declarations.some((entry) =>
+          entry.property === "height" && entry.value.includes("dvh"))));
+    expect(clamped).toEqual([]);
   });
 
   test("a phone keeps the table a grid, so the dock stays in the viewport", () => {
