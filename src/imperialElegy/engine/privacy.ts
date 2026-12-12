@@ -289,7 +289,7 @@ const redactLog = (G: ImperialElegyState, entries: LogEntry[], seat: string | nu
  * while one is open; card-naming log arguments are masked for non-owners unless the
  * rules play that card in the open (see `isPublicCardArg`).
  */
-export const redactForView = (
+const buildRedactedView = (
   G: ImperialElegyState,
   viewerSeat: string | null,
   ctx?: RedactContext,
@@ -389,13 +389,38 @@ export const redactForView = (
     deals.shown = (deals.shown ?? []).filter((entry) =>
       entry.to === null || (viewerPower !== null && (entry.from === viewerPower || entry.to === viewerPower)));
   }
-  // Reuse references from the previous projection for this seat when nothing
-  // changed: same `JSON.stringify(view)`, no hidden information added or removed, no
-  // mutation — memoized React children can then bail out across repeated syncs.
-  return stableViewCache.stabilize(seat === null ? "__spectator__" : `seat:${seat}`, view);
+  return view;
 };
 
 // Per-seat reference-stabilization cache for `redactForView`.
 const stableViewCache = new StableProjectionCache();
+
+/**
+ * The view without the reference-stabilization pass. `stabilize` exists so React
+ * memoized children keep their identities across syncs; engine, bot and seeded
+ * self-play callers never render the view, so for them the pass is a deep
+ * comparison of the whole (log-bearing) state on every call and buys nothing.
+ */
+export const redactForViewUnstabilized = (
+  G: ImperialElegyState,
+  viewerSeat: string | null,
+  ctx?: RedactContext,
+): RedactedView => buildRedactedView(G, viewerSeat, ctx);
+
+/**
+ * Reuse references from the previous projection for this seat when nothing
+ * changed: same `JSON.stringify(view)`, no hidden information added or removed, no
+ * mutation — memoized React children can then bail out across repeated syncs.
+ */
+export const redactForView = (
+  G: ImperialElegyState,
+  viewerSeat: string | null,
+  ctx?: RedactContext,
+): RedactedView => {
+  const view = buildRedactedView(G, viewerSeat, ctx);
+  const requestedSeat = viewerSeat as string | null | undefined;
+  const seat = requestedSeat === undefined ? ctx?.playerID ?? null : requestedSeat;
+  return stableViewCache.stabilize(seat === null ? "__spectator__" : `seat:${seat}`, view);
+};
 
 export default redactForView;
