@@ -461,8 +461,8 @@ describe("Virgin Queen board", () => {
         const html = renderToStaticMarkup(<VirginQueenBoard {...{
             G, ctx: {phase: "action", currentPlayer: "0"}, moves: {}, playerID: "0", isActive: true,
         } as any}/>);
-        expect(html).toContain("新教地区 18 / 51");
-        expect(html).toContain("超过 50 个时立即取得新教宗教胜利");
+        expect(html).toContain("新教地区 18 / 50");
+        expect(html).toContain("达到 50 个即获新教宗教胜利");
         expect(html).toContain("天主教宗教胜利：新教地区 ≤ 9");
         expect(html).toContain("地图未绘制 9 个");
     });
@@ -500,7 +500,7 @@ describe("Virgin Queen board", () => {
             moves: {}, playerID: "0", isActive: true,
         } as any}/>);
         expect(html).toContain("对局结束 · 胜者：P6 新教联盟");
-        expect(html).toContain("新教宗教胜利：新教影响超过 50 个地区");
+        expect(html).toContain("新教宗教胜利：新教地区达到 50 个");
     });
 
     it("shows a Catholic Rebellion victory in the Action Phase without an extra Winter", () => {

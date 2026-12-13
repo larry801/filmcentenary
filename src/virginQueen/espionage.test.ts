@@ -7,7 +7,7 @@ import {assassinationResult, catholicRebellionResult} from "./data/espionage";
 import {assassinationTargets, beginEspionageEvent, canPlayEspionageEvent, canPlayNorthernRising, chooseEspionage, massacreConversionTargets, doubleAgentTargets, espionageDice, espionageOptions, northernConversionTargets, northernUnrestTargets, refreshJesuits} from "./espionage";
 import {assassinate, endImpulse, englishCatholicRebellion, gainIntelligence, plantInformant, playCard} from "./moves";
 import {ownerOf} from "./ownership";
-import {arriveLeaders, atWar, checkImmediateVictory, dealYear, drawCount, resolveConversions, setWar, setupGame, winter} from "./util";
+import {arriveLeaders, atWar, checkImmediateVictory, dealYear, drawCount, protestantSpaceCount, resolveConversions, setWar, setupGame, winter} from "./util";
 import {VirginQueenGameDef} from "./game";
 import {LAND_NEIGHBORS, SPACE_BY_ID, SPACES} from "./mapData";
 
@@ -638,6 +638,23 @@ describe("#97 St. Bartholomew's Day Massacre", () => {
     };
     const fr = (values: number[] = []) => context("france", values);
     const chooseFr = (G: VQGame, choice: string, values: number[] = []) => choose(G, choice, fr(values));
+
+    it("finishes the event before deciding which Catholic power wins (25.1)", () => {
+        const state = massacre();
+        const endIf = VirginQueenGameDef.endIf as (state: VQGame, ctx: Ctx) => unknown;
+        state.protestantOffMapConverted = {...state.protestantOffMapInitial!};
+        for (const id of PROTESTANT.slice(5)) state.spaces[id].religion = "catholic";
+        expect(protestantSpaceCount(state)).toBe(10);
+        expect(playCard(state, fr(), {cardId: "vq-097", asEvent: true})).toBeUndefined();
+        expect(chooseFr(state, "mconvert:laRochelle")).toBeUndefined();
+        expect(protestantSpaceCount(state)).toBe(9);
+        expect(endIf(state, fr())).toBeUndefined();
+        for (const id of ["orleans", "bourges", "lyon"]) expect(chooseFr(state, `mconvert:${id}`)).toBeUndefined();
+        expect(state.pendingEspionage?.step).toBe("massacreAssassinate");
+        expect(endIf(state, fr())).toBeUndefined();
+        expect(chooseFr(state, "massacreSkip")).toBeUndefined();
+        expect(endIf(state, fr())).toEqual({winner: "3", power: "france", reason: "catholicReligious"});
+    });
 
     it("removes Protestant mercs in France only, gives +1 card, then converts up to 5 French-controlled spaces", () => {
         const G = massacre();

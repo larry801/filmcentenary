@@ -94,7 +94,7 @@ import {WORLD_HAZARDS, WORLD_SEA_ZONE_BY_ID, WORLD_SETTLEMENT_BY_ID} from "./dat
 import {validateSetupData} from "./configuration";
 import {canActivateMajor, isActivatedMajor, ownerOf, participatingPowers, playerCount, samePlayer} from "./ownership";
 import {TUTORIAL_FORTRESSES, TUTORIAL_KEYS, TUTORIAL_POWER_CARDS, tutorialFortressVp, tutorialSpaceAllowed} from "./tutorial";
-import {moveError} from "./movePolicy";
+import {moveError, pendingActionBlock} from "./movePolicy";
 
 export {SPACE_BY_ID, KEY_SPACES, DUTCH_KEYS, initialControl, initialReligion, initialLandFor, initialNavalFor};
 
@@ -1122,12 +1122,6 @@ export const dealYear = (G: VQGame, ctx: Ctx): void => {
         ps.cp = 0;
         ps.cardPlayed = false;
         ps.treasurePlayed = false;
-        // The first Card Draw Phase preserves the scenario's printed alliances
-        // and influence.  Later years keep the existing simplified reset.
-        if (G.dealtYear !== 0 && !G.playerPowers) {
-            ps.influence = {};
-            ps.allies = [];
-        }
     }
     for (const p of POWERS) G.powers[p].marriageCardModifier = 0;
     // Rule 6.2: "Once the card total has been updated, remove all +1/–1 Card
@@ -2395,34 +2389,31 @@ export const protestantOffMapInArea = (G: VQGame, area: ReligionArea): number =>
 export const protestantSpacesInArea = (G: VQGame, area: ReligionArea): number =>
     SPACES.filter((s) => s.area === area && G.spaces[s.id].religion === "protestant" && !G.spaces[s.id].unrest).length;
 
+const religiousVpRow = (state: VQGame): number =>
+    Math.max(0, Math.min(7, Math.floor((protestantSpaceCount(state) - 10) / 5)));
+
 export const hreReligiousVp = (G: VQGame): number => {
     if (!hreReligiousPreferenceEnabled(G) || G.hreReligiousPreference === undefined) return 0;
-    const row = Math.max(0, Math.min(7, Math.floor((protestantSpaceCount(G) - 10) / 5)));
     const vp = {
         protestant: [0, 0, 0, 0, 1, 3, 5, 7],
         balanced: [0, 0, 2, 4, 4, 2, 0, 0],
         catholic: [7, 5, 3, 1, 0, 0, 0, 0],
     };
-    return vp[G.hreReligiousPreference][row];
+    return vp[G.hreReligiousPreference][religiousVpRow(G)];
 };
 
 export const religiousSpecialVp = (G: VQGame, p: Power): number => {
     if (G.scenario === "tutorial") return 0;
-    const n = protestantSpaceCount(G);
-    // Protestant Spaces Card, "Special VP by Power".  Rows cover 5-space bands
-    // starting at 10; above 50 the Protestant religious victory already ended
-    // the game, so the last band is used as a clamp.
-    const row = Math.max(0, Math.min(8, Math.floor((n - 10) / 5)));
     const table = {
-        spain: [7, 6, 5, 4, 3, 2, 1, 0, 0],
-        england: [0, 0, 1, 1, 2, 2, 3, 3, 3],
-        protestant: [0, 1, 2, 3, 4, 5, 6, 7, 7],
+        spain: [7, 6, 5, 4, 3, 2, 1, 0],
+        england: [0, 0, 1, 1, 2, 2, 3, 3],
+        protestant: [0, 1, 2, 3, 4, 5, 6, 7],
     };
     switch (p) {
         case "spain":
         case "england":
         case "protestant":
-            return table[p][row];
+            return table[p][religiousVpRow(G)];
         case "hre":
             return G.hreReligiousPreferenceRevealed ? hreReligiousVp(G) : 0;
         default:
@@ -6642,6 +6633,7 @@ export const winter = (G: VQGame, ctx: Ctx): void => {
             delete s.siege;
         }
     }
+    checkCatholicLeague(G, ctx);
     // Rule 7 phase 6 order: resolve marriages (21.1) first, then award Virgin
     // Queen VP (21.2), then age royals (21.3).  Both the VP check and the
     // aging roll read the `married` flag, so they must run after the wedding.
@@ -6688,7 +6680,6 @@ export const winter = (G: VQGame, ctx: Ctx): void => {
     resolvePatronage(G, ctx);
     awardAnnualLocationVp(G);
     settleActivatedMajorVp(G);
-    checkCatholicLeague(G, ctx);
     G.year += 1;
     G.checkVictory = true;
     if (hreReligiousPreferenceEnabled(G) && !G.hreReligiousPreferenceRevealed && hreReligiousVp(G) > 0) {
@@ -6718,7 +6709,7 @@ export const automaticVictoryCandidates = (G: VQGame): { winner: Power; reason: 
     const candidates: { winner: Power; reason: VictoryReason }[] = [];
     if (G.espionage?.catholicRebellionVictory) candidates.push({winner: "spain", reason: "catholicRebellion"});
     const n = protestantSpaceCount(G);
-    if (n > 50) {
+    if (n >= 50) {
         candidates.push({winner: "protestant", reason: "protestantReligious"});
     }
     if (n <= 9) {
@@ -6741,6 +6732,7 @@ export const checkImmediateVictory = (G: VQGame, phase?: string): { winner: Powe
     // gained during Diplomacy does not end the game unless it is still held
     // when the Action Phase begins.
     if (phase !== undefined && phase !== "action") return undefined;
+    if (pendingActionBlock(G) !== undefined) return undefined;
     const candidates = automaticVictoryCandidates(G);
     const winners = [...new Set(candidates.map((c) => c.winner))];
     if (winners.length <= 1) return candidates[0];
@@ -6817,14 +6809,14 @@ export const vpTieBreak = (G: VQGame, tied: Power[], fromYear: number): VpTieBre
 export const breakVpTie = (G: VQGame, tied: Power[], fromYear: number): Power =>
     vpTieBreak(G, tied, fromYear).winner;
 
-export const checkVictory = (G: VQGame, includeSecretHreVp = false, phase?: string): { winner: Power; reason: string } | undefined => {
-    const immediate = checkImmediateVictory(G, phase);
-    if (immediate !== undefined) {
-        return immediate;
-    }
+export const checkVictory = (
+    G: VQGame, includeSecretHreVp = false, phase: string | null = G.checkVictory ? null : "action",
+): { winner: Power; reason: string } | undefined => {
+    if (phase === "action") return checkImmediateVictory(G, phase);
+    if (phase !== null || !G.checkVictory) return undefined;
     if (G.scenario === "tutorial") {
-        if (G.checkVictory && powerVp(G, "ottoman") >= 20) return {winner: "ottoman", reason: "standard"};
-        if (G.year > 3) return {winner: "spain", reason: "timeLimit"};
+        if (powerVp(G, "ottoman") >= 20) return {winner: "ottoman", reason: "standard"};
+        if (G.year > G.endTurn) return {winner: "spain", reason: "timeLimit"};
         return undefined;
     }
     const standings = victoryStandings(G, includeSecretHreVp);
@@ -6834,12 +6826,6 @@ export const checkVictory = (G: VQGame, includeSecretHreVp = false, phase?: stri
     // just completed is G.year - 1 and the "previous turn" is G.year - 2.
     const tiedWinner = (): Power =>
         breakVpTie(G, standings.filter((s) => s.vp === top.vp).map((s) => s.power), G.year - 2);
-    if (!G.checkVictory) {
-        // Standard and Domination victories are only awarded in the Victory
-        // Determination Phase; the time limit still applies if the phase was
-        // somehow skipped.
-        return G.year > G.endTurn ? {winner: tiedWinner(), reason: "timeLimit"} : undefined;
-    }
     // Rule 25.3 order: check Standard, then Domination, and only then ask
     // whether the final turn has passed.  A power that reaches 25 VP through
     // Winter bonuses in Turn 7 wins a Standard Victory, not a Time Limit one.
