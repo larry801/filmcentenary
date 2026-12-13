@@ -120,6 +120,8 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
                 const rail = page.getByTestId("ie-desktop-nav");
                 const actions = rail.getByTestId("ie-orders-tab-actions");
                 if (await actions.getAttribute("aria-selected") !== "true") await actions.click();
+                await expect(page.getByTestId("ie-track-wtt")).toBeInViewport({ratio: 1});
+                await expect(page.getByTestId("ie-command-cp")).toBeInViewport({ratio: 1});
                 await expectReadable(actions);
                 await expectReadable(tabs("hand"));
                 await expect(rail.getByTestId("ie-nav-rules")).toBeInViewport({ratio: 1});
