@@ -302,8 +302,8 @@ jobs:
         run: yarn install --frozen-lockfile
       - name: Install Chromium
         run: yarn playwright install --with-deps chromium
-      - name: Check the Imperial Elegy phone dock
-        run: yarn test:e2e e2e/ie-mobile-dock.spec.ts
+      - name: Check the Imperial Elegy phone dock and text contrast
+        run: yarn test:e2e e2e/ie-mobile-dock.spec.ts e2e/ie-contrast.spec.ts
       - name: Upload Playwright results on failure
         if: failure()
         uses: actions/upload-artifact@v7

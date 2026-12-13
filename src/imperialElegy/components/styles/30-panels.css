@@ -123,7 +123,7 @@
 
 .ie-seat-tab-bot .ie-seat-dot { color: var(--ie-power-fr-on-dark); }
 
-.ie-seat-tab-eliminated { opacity: .55; text-decoration: line-through; }
+.ie-seat-tab-eliminated { color: var(--ie-on-dark-muted); text-decoration: line-through; }
 
 .ie-seat-tab-decide .ie-seat-dot { color: var(--ie-ok-text-dark); }
 
@@ -298,7 +298,7 @@
 
 .ie-pending h4 { margin: 0 0 4px; color: var(--ie-brass-soft); font-size: var(--ie-font-md); }
 
-.ie-pending button { margin: 2px; background: var(--ie-panel); border: 1px solid var(--ie-rule-strong); color: var(--ie-ink); border-radius: var(--ie-radius-sm); padding: 4px 8px; cursor: pointer; font-size: var(--ie-font-xs); }
+.ie-pending button { margin: 2px; background: var(--ie-panel); border: 1px solid var(--ie-rule-strong); color: var(--ie-on-dark); border-radius: var(--ie-radius-sm); padding: 4px 8px; cursor: pointer; font-size: var(--ie-font-xs); }
 
 .ie-pending button:hover { background: var(--ie-panel-3); }
 
@@ -307,8 +307,6 @@
 .ie-pending-prompt { font-size: var(--ie-font-sm); line-height: 1.4; color: var(--ie-on-dark); }
 
 .ie-pending-options { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; max-height: min(32vh, 240px); overflow: auto; padding-right: 2px; }
-
-.ie-pending-options button:disabled { opacity: .42; cursor: not-allowed; }
 
 .ie-pending.urgent { border-color: var(--ie-warn); background: var(--ie-panel-3); border-left-width: 4px; }
 
@@ -427,9 +425,7 @@
 
 .ie-action > .ie-btn { max-width: 100%; text-align: left; }
 
-.ie-action-cost { color: var(--ie-on-dark-muted); font-variant-numeric: tabular-nums; letter-spacing: 0; }
-
-.ie-action[data-enabled="false"] > .ie-btn { border: 1px dashed var(--ie-rule-strong); }
+.ie-action-cost { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
 .ie-action-reason {
   font-size: var(--ie-font-xs);
@@ -533,6 +529,11 @@
 
 .ie-orders-tab.urgent { color: var(--ie-warn-text-dark); }
 
+.ie-orders-tab-badge, .ie-turn-tab-badge, .ie-mobile-tab-badge {
+  background: var(--ie-warn-text-dark);
+  color: var(--ie-table);
+}
+
 .ie-orders-tab-badge {
   display: inline-grid;
   place-items: center;
@@ -540,8 +541,6 @@
   height: 15px;
   padding: 0 3px;
   border-radius: var(--ie-radius-sm);
-  background: var(--ie-warn);
-  color: var(--ie-ink);
   font-size: var(--ie-font-xs);
   font-weight: 700;
   line-height: 1;
@@ -699,8 +698,6 @@
 
 .ie-mpit-track:focus-visible { outline: 2px solid var(--ie-brass-soft); outline-offset: 1px; }
 
-.ie-mpit-track:disabled { opacity: .4; cursor: not-allowed; filter: grayscale(.5); }
-
 .ie-mpit-track[data-armed="true"] { background: var(--ie-brass); border-color: var(--ie-brass); color: var(--ie-table-2); }
 
 .ie-mpit-track > b { font-weight: 600; }
@@ -800,7 +797,7 @@
 
 .ie-power-chips { margin-top: 3px; }
 
-.ie-power.eliminated { opacity: .55; filter: grayscale(.5); }
+.ie-power.eliminated { filter: grayscale(1); border-style: dashed; }
 
 /* ---------------------------------------------------------------- more actions */
 .ie-more-actions { border: 1px dashed var(--ie-rule-strong); border-radius: var(--ie-radius-sm); }
@@ -842,7 +839,7 @@
   border: 1px solid var(--ie-brass);
   border-radius: var(--ie-radius-sm);
   background: var(--ie-ink);
-  color: var(--ie-brass-soft);
+  color: var(--ie-felt-selection);
   font-size: var(--ie-font-xs);
   white-space: nowrap;
 }
@@ -949,17 +946,17 @@
   vertical-align: middle;
 }
 
-.ie-power-pip-ge { background: var(--ie-power-ge); }
+.ie-power-pip-ge { background: var(--ie-power-ge); color: var(--ie-power-ge-on-fill); }
 
-.ie-power-pip-uk { background: var(--ie-power-uk); }
+.ie-power-pip-uk { background: var(--ie-power-uk); color: var(--ie-power-uk-on-fill); }
 
-.ie-power-pip-fr { background: var(--ie-power-fr); }
+.ie-power-pip-fr { background: var(--ie-power-fr); color: var(--ie-power-fr-on-fill); }
 
-.ie-power-pip-au { background: var(--ie-power-au); }
+.ie-power-pip-au { background: var(--ie-power-au); color: var(--ie-power-au-on-fill); }
 
-.ie-power-pip-ru { background: var(--ie-power-ru); }
+.ie-power-pip-ru { background: var(--ie-power-ru); color: var(--ie-power-ru-on-fill); }
 
-.ie-power-pip-ot { background: var(--ie-power-ot); }
+.ie-power-pip-ot { background: var(--ie-power-ot); color: var(--ie-power-ot-on-fill); }
 
 .ie-power-pip-it { background: var(--ie-power-it); }
 
@@ -1171,13 +1168,13 @@
   background: var(--ie-panel);
   font-size: var(--ie-font-xs);
   line-height: 1.35;
-  color: var(--ie-ink-2);
+  color: var(--ie-on-dark-2);
 }
 
 .ie-next-step-line::before {
   content: "›";
   margin-inline-end: 4px;
-  color: var(--ie-brass-deep);
+  color: var(--ie-brass-soft);
 }
 
 
@@ -1210,7 +1207,7 @@
 
 .ie-turn-tab[aria-selected="true"] { background: var(--ie-paper); border-color: var(--ie-rule-strong); border-bottom-color: var(--ie-paper); color: var(--ie-ink); }
 
-.ie-turn-tab.urgent { color: var(--ie-warn-text-dark); }
+.ie-turn-tab.urgent:not([aria-selected="true"]) { color: var(--ie-warn-text-dark); }
 
 .ie-turn-tab-badge {
   display: inline-grid;
@@ -1219,8 +1216,6 @@
   height: 16px;
   padding: 0 4px;
   border-radius: var(--ie-radius-sm);
-  background: var(--ie-warn);
-  color: var(--ie-table-2);
   font-size: 12px;
   font-weight: 700;
 }
@@ -1567,19 +1562,6 @@
 .ie-trench-power { font-weight: 700; color: var(--ie-on-dark); }
 
 .ie-trench-hint { margin: 0; font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); }
-
-/* Power tints on the side labels, shared with the token legend. */
-.ie-trench-side.ie-power-pip-ge .ie-trench-power { color: var(--ie-power-ge); }
-
-.ie-trench-side.ie-power-pip-uk .ie-trench-power { color: var(--ie-power-uk); }
-
-.ie-trench-side.ie-power-pip-fr .ie-trench-power { color: var(--ie-power-fr); }
-
-.ie-trench-side.ie-power-pip-au .ie-trench-power { color: var(--ie-power-au); }
-
-.ie-trench-side.ie-power-pip-ru .ie-trench-power { color: var(--ie-power-ru); }
-
-.ie-trench-side.ie-power-pip-ot .ie-trench-power { color: var(--ie-power-ot); }
 
 /* 33.4.1: the eight AU nationalities and their rights / citizenship state. */
 .ie-mat-nationalities { gap: 3px; }

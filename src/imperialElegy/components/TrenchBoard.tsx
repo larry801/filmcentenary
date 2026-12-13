@@ -78,10 +78,11 @@ export const TrenchBoard = ({rows, locale, selected = null, onSelect}: TrenchBoa
                   {row.sides.map((side) => (
                     <span
                       key={side.power}
-                      className={`ie-trench-side ie-power-pip-${side.power.toLowerCase()}`}
+                      className="ie-trench-side"
                       data-power={side.power}
                       data-belligerent={side.belligerent ? "true" : "false"}
                     >
+                      <i className={`ie-power-pip ie-power-pip-${side.power.toLowerCase()}`} aria-hidden="true"/>
                       <span className="ie-trench-power">{side.power}</span> {sideLine(side, locale)}
                     </span>
                   ))}

@@ -259,7 +259,7 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 
 .ie-unit-token-deck { fill: var(--ie-ink); stroke: none; }
 
-.ie-unit-token-mark { fill: var(--ie-paper); paint-order: stroke; stroke: var(--ie-ink); stroke-width: .5; }
+.ie-unit-token-mark { fill: currentColor; }
 
 .ie-unit-token-reduced { stroke: var(--ie-ink); stroke-linecap: butt; opacity: .85; }
 
@@ -270,7 +270,7 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 /* The "+N" marker: ink disc with parchment type, like the printed count chip. */
 .ie-token-more { cursor: pointer; outline: none; }
 
-.ie-token-more circle { fill: var(--ie-table); stroke: var(--ie-on-dark); }
+.ie-token-more circle { fill: var(--ie-ink); stroke: var(--ie-paper); }
 
 .ie-token-more text { fill: var(--ie-paper); font-weight: 700; }
 
@@ -349,7 +349,7 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
   line-height: 1.45;
 }
 
-.ie-space-overlay-title { font-size: var(--ie-font-md); font-weight: 700; color: var(--ie-panel-3); display: flex; gap: 6px; align-items: baseline; }
+.ie-space-overlay-title { font-size: var(--ie-font-md); font-weight: 700; display: flex; gap: 6px; align-items: baseline; }
 
 .ie-space-overlay-star { color: var(--ie-brass-ink); }
 
@@ -463,7 +463,7 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
   border: 1px solid var(--ie-rule-strong);
   border-radius: var(--ie-radius-sm);
   background: var(--ie-panel);
-  color: var(--ie-ink);
+  color: var(--ie-on-dark);
   font-size: var(--ie-font-sm);
   text-align: left;
   cursor: pointer;
@@ -580,7 +580,7 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
   cursor: pointer;
 }
 
-.ie-space-card-actions .ie-btn:hover { background: var(--ie-brass); color: var(--ie-paper); }
+.ie-space-card-actions .ie-btn:hover:not(:disabled) { background: var(--ie-brass); color: var(--ie-table); }
 
 .ie-space-card-actions .ie-btn:focus-visible {
   outline: 2px solid var(--ie-focus-paper);
