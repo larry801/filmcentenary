@@ -1026,13 +1026,13 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const actorName = seatPowerName(t, pending?.power ?? active, locale, auFormedForState(G));
   const prefix = `${actorName} · `;
   const instruction = nextText.startsWith(prefix) ? nextText.slice(prefix.length) : nextText;
-  const ordersVisible = (isPhone ? trayOpen : panelOpen) && activeMobileTab === "orders" && orders.ordersTab === "actions";
+  const desktopOrdersVisible = !isPhone && panelOpen && activeMobileTab === "orders" && orders.ordersTab === "actions";
   const nextBar = (
       <div className="ie-next-bar" data-testid="ie-next-bar">
         <div role="status" aria-live="polite" aria-atomic="true">
           <strong>{actorName} · {bi(locale, "Next step", "下一步")}</strong>{" "}{instruction}
         </div>
-        {shortcut && !(shortcut.to === "orders" && ordersVisible) && (
+        {shortcut && !(shortcut.to === "orders" && desktopOrdersVisible) && (
           <button type="button" className="ie-btn secondary" data-testid="ie-next-shortcut"
             onClick={() => navigate(shortcut.to)}>
             {shortcut.label}
