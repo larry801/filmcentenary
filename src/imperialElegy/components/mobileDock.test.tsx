@@ -179,6 +179,18 @@ test("the expanded flag marks the full-height position on the root and its contr
   expect(markup()).toContain('data-expanded="false"');
 });
 
+test.each([
+  {open: false, decision: false},
+  {open: true, decision: true},
+])("a saved expansion is ignored when open=$open and decision=$decision", (state) => {
+  const html = markup({...state, expanded: true});
+
+  expect(openTag(html, "ie-mobile-dock")).toContain('data-expanded="false"');
+  const control = openTag(html, "ie-mobile-expand");
+  expect(control).toContain('disabled=""');
+  expect(control).toContain('aria-pressed="false"');
+});
+
 /* ------------------------------- roving tabs ------------------------------ */
 
 test("the tab strip is a roving tablist with one tab stop", () => {

@@ -211,6 +211,25 @@ describe("next step", () => {
     expect(stepFor(model)).toEqual({text: model.core.t.gameOver});
   });
 
+  test("folding a decision on a phone opens its half-height Orders tab without answering", () => {
+    const game = fresh("GE");
+    game.pending = {id: "test", kind: "eventTargetSpace", power: "GE", prompt: "Choose a space", options: [], createdAt: 1};
+    const model = modelFor(game);
+    const {core} = model;
+    core.isPhone = true;
+    core.mobileTab = "hand";
+    core.setMobileTab = jest.fn();
+    core.setTrayOpen = jest.fn();
+    core.setTrayExpanded = jest.fn();
+
+    click(<BoardLayout model={model}/>, "ie-decision-collapse");
+
+    expect(core.setMobileTab).toHaveBeenCalledWith("orders");
+    expect(core.setTrayOpen).toHaveBeenCalledWith(true);
+    expect(core.setTrayExpanded).toHaveBeenCalledWith(false);
+    expect(core.moves.decide).not.toHaveBeenCalled();
+  });
+
   test("read-only viewers never receive private budget or navigation", () => {
     const game = fresh("GE", 6);
     const bot = modelFor(game);

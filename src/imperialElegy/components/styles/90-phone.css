@@ -8,6 +8,7 @@
     flex-direction: column;
     gap: 4px;
   }
+  body.ie-chrome-merged .ie-local .ie-board { height: 100%; }
   .ie-sub { display: none; }
   .ie-status { gap: 4px; }
   .ie-status .ie-badge { display: none; }
@@ -223,9 +224,8 @@
   .ie-map-region { order: 1; flex: 1 1 auto; min-height: 0; }
   .ie-private-info { display: none; }
 
-  /* The cap lives on the dock (`[data-decision="true"][data-open="true"]`,
-     mobile-dock section at the end of this file), which is the only surface
-     the phone raises.  `BoardLayout` no longer marks the panel decision-only on
+  /* The dock is the only surface the phone raises.
+     `BoardLayout` no longer marks the panel decision-only on
      a phone, so the rules below are inert there; they stay because
      `TurnPanel`'s `decisionOnlyOnPhone` contract is the component's, and a
      caller that still uses it must keep a readable panel: the head is pinned,
@@ -269,6 +269,7 @@
 /* ---- phone: the dock is the only sheet ---- */
 @media (max-width: 767px) {
   .ie-mobile-dock {
+    --ie-mobile-peek-height: calc(48px + env(safe-area-inset-bottom, 0px));
     order: 2;
     flex: 0 0 auto;
     position: relative;
@@ -276,56 +277,32 @@
     display: flex;
     flex-direction: column;
     width: 100%;
-    height: 44px;
+    height: var(--ie-mobile-peek-height);
     min-height: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     overflow: hidden;
     border: 1px solid var(--ie-rule);
     border-radius: var(--ie-radius-sm);
     background: var(--ie-panel);
     box-shadow: var(--ie-shadow-3);
-    transition: height var(--ie-motion-sheet) var(--ie-motion-easing-sheet),
-      max-height var(--ie-motion-sheet) var(--ie-motion-easing-sheet);
+    transition: height var(--ie-motion-sheet) var(--ie-motion-easing-sheet);
   }
-  /* Closed (44 px), half (40 dvh) and full (`100dvh - 140px`: the 44 px strip,
-     the local head and the board gaps stay on screen).  The expanded rule also
-     requires `[data-open="true"]`, so a stale `data-expanded` cannot keep a
-     closed sheet open.  `max-height` stops the full height from exceeding the
-     space the board actually has, so the sheet can never scroll the page. */
-  .ie-mobile-dock[data-open="false"] { height: 44px; }
-  .ie-mobile-dock[data-open="true"] { height: 40dvh; }
-  .ie-mobile-dock[data-open="true"][data-expanded="true"] {
-    height: calc(100dvh - 140px);
-    max-height: 100%;
+  .ie-mobile-dock[data-open="true"] {
+    height: 40dvh;
+    max-height: max(var(--ie-mobile-peek-height), 100% - 160px);
   }
-  .ie-mobile-dock[data-decision="true"][data-open="true"] { max-height: 50dvh; }
-  .ie-mobile-dock[data-decision="true"][data-open="true"][data-expanded="true"] {
-    height: 50dvh;
-    max-height: 50dvh;
-  }
+  .ie-mobile-dock[data-open="true"][data-expanded="true"] { height: 100%; }
 
-  /* Bar: toggle 36 px, scrolling tab strip, expand 36 px.  44 px is the whole
-     bar box (the 2 px gilt top edge and the 1 px seam are inside it), so the
-     closed sheet is exactly 44 px tall. */
   .ie-mobile-bar {
+    order: 1;
     flex: 0 0 auto;
     display: flex;
-    align-items: center;
-    gap: 4px;
-    height: 44px;
-    min-height: 44px;
-    padding: 0 4px;
+    min-height: 46px;
     border-top: 2px solid var(--ie-brass);
-    border-bottom: 1px solid var(--ie-rule);
-    background: transparent;
-    overflow: hidden;
   }
-  .ie-mobile-dock[data-open="false"] .ie-mobile-bar { border-bottom: 0; }
   .ie-mobile-toggle,
   .ie-mobile-expand {
-    position: relative;
-    flex: 0 0 auto;
-    width: 36px;
-    height: 36px;
+    flex: 0 0 44px;
     display: grid;
     place-items: center;
     padding: 0;
@@ -343,25 +320,16 @@
   .ie-mobile-expand[aria-pressed="true"] { border-color: var(--ie-brass); background: var(--ie-panel-3); color: var(--ie-on-dark); }
   .ie-mobile-expand:disabled { opacity: .35; cursor: not-allowed; }
   .ie-mobile-tabs {
-    flex: 1 1 auto;
-    min-width: 0;
+    flex: 1 1 0;
     display: flex;
-    align-items: center;
-    gap: 8px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
   }
-  .ie-mobile-tabs::-webkit-scrollbar { display: none; }
   .ie-mobile-tab {
     position: relative;
-    flex: 0 0 auto;
+    flex: 1 1 auto;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    min-height: 30px;
-    padding: 2px 8px;
+    justify-content: center;
+    padding: 0 3px;
     border: 1px solid transparent;
     border-radius: var(--ie-radius-sm);
     background: transparent;
@@ -381,9 +349,13 @@
     font-weight: 600;
   }
   .ie-mobile-tab.urgent:not([aria-selected="true"]) { color: var(--ie-warn-text-dark); }
+  .ie-board .ie-mobile-bar button:focus-visible { outline-offset: -3px; }
   /* The "!" of an owed decision and the "⚔" of a running war ride in the tab
      the same way they do on the TurnPanel's own strip. */
   .ie-mobile-tab-badge {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: 3px;
     display: inline-grid;
     place-items: center;
     min-width: 15px;
@@ -575,17 +547,7 @@
 }
 
 @media (max-height: 699px) and (max-width: 767px) {
-  .ie-map-stage { min-height: 120px; height: 100%; }
   .ie-mobile-dock[data-open="true"] { height: 44dvh; }
-  .ie-mobile-dock[data-open="true"][data-expanded="true"] {
-    height: calc(100dvh - 120px);
-    max-height: 100%;
-  }
-  .ie-mobile-dock[data-decision="true"][data-open="true"] { max-height: 46dvh; }
-  .ie-mobile-dock[data-decision="true"][data-open="true"][data-expanded="true"] {
-    height: 46dvh;
-    max-height: 46dvh;
-  }
 }
 
 /* The sheet animates its height; reduced motion turns that off with the rest. */
@@ -604,20 +566,6 @@
   .ie-printed-stage { padding: 6px; }
 }
 
-/* Visual 30-36 px, hit 44 px; the pseudo-element extends to the bar's own
-   44 px so the touch target is the row height. */
-@media (max-width: 767px) {
-  .ie-mobile-toggle::before, .ie-mobile-expand::before {
-    content: "";
-    position: absolute;
-    inset: -4px;
-  }
-  .ie-mobile-tab::before {
-    content: "";
-    position: absolute;
-    inset: -7px -2px;
-  }
-}
 @media (max-width: 767px) {
   /* One row, three controls: 视图 / 查找 / 全屏.  The full-screen chip drops its
      label the way the find chip does; the row still fits at 390 px because the
@@ -651,61 +599,12 @@
   }
 }
 
-/* Full screen is the one mode where the viewport height is the board's, so the
-   shell is always the grid of exactly one row — whatever the viewport.  Two
-   cascade overrides that were written for the *chrome* layout (and so stayed
-   off a full-screen surface) are put back here, in this last-imported file, so
-   they win over the media queries below and in `30-panels.css` by source order
-   as well as by specificity.
-
-   1. A short desktop (height < 700 px) turns `.ie-board` into a scrolling
-      `display: block` with `height: auto`, so `.ie-table` — a grid child — lost
-      its height and sized to its content: the map sat in the upper half of the
-      viewport with the rest of the window empty.  Full screen has no header
-      row to scroll to, so it keeps the grid.
-   2. A phone (`max-width: 767px`) turns `.ie-table` into a column flex.  With
-      the strip gone, the board has one row and it went to the map; the phone's
-      bottom dock (`ie-mobile-dock`, the only route to Orders / Hand / Mat)
-      grew below the fold — off screen, and outside the dock's own sheet
-      rules.  The grid keeps the dock in the single row under the map. */
-
 @media (max-height: 699px) and (min-width: 768px) {
   body.ie-map-fullscreen .ie-board {
     height: 100dvh;
     min-height: 0;
     display: grid;
     overflow: clip;
-  }
-}
-
-@media (max-width: 767px) {
-  body.ie-map-fullscreen .ie-table {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-areas: "map" "hand";
-    gap: 0;
-  }
-
-  /* The dock is the table's `hand` row in the mode: its peek bar stays at the
-     bottom edge (plus the home indicator), and an opened sheet may take the
-     viewport above it.  The phone sheets are written for a table row that was
-     `1fr` and capped in `dvh`; with the map now flexing around them they cap
-     at the board's own height, and their `dvh` cap stops counting the site
-     app bar that full screen hides — 44dvh of 844 px is 371 px, not 350. */
-  body.ie-map-fullscreen .ie-mobile-dock {
-    grid-area: hand;
-    flex: 0 0 auto;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-
-  body.ie-map-fullscreen .ie-mobile-dock[data-open="true"],
-  body.ie-map-fullscreen .ie-mobile-dock[data-decision="true"][data-open="true"] {
-    max-height: 100%;
-  }
-
-  body.ie-map-fullscreen .ie-mobile-dock[data-open="true"][data-expanded="true"] {
-    height: min(calc(100dvh - 120px), calc(100% - 120px));
   }
 }
 

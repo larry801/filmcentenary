@@ -46,7 +46,9 @@ export interface MobileDockProps {
 export const MobileDock = ({
   open, expanded, tab, tabs, onTab, onToggleOpen, onToggleExpanded, decision, locale, children,
 }: MobileDockProps) => {
-  const chevron = open ? <Icon name="chevron-down" size={16}/> : <Icon name="chevron-right" size={16}/>;
+  const canExpand = open && !decision;
+  const isExpanded = canExpand && expanded;
+  const chevron = <Icon name={open ? "chevron-down" : "chevron-up"} size={16}/>;
   const choose = (key: MobileTab) => {
     onTab(key);
     // Choosing a body while the sheet is folded brings it back to half height
@@ -59,7 +61,7 @@ export const MobileDock = ({
   // The expand control only means anything while the sheet is open, and a
   // decision caps the sheet at half height, so both cases ignore the click.
   const expand = () => {
-    if (!open || decision) return;
+    if (!canExpand) return;
     onToggleExpanded();
   };
 
@@ -68,7 +70,7 @@ export const MobileDock = ({
       className="ie-mobile-dock"
       data-testid="ie-mobile-dock"
       data-open={open ? "true" : "false"}
-      data-expanded={expanded ? "true" : "false"}
+      data-expanded={isExpanded ? "true" : "false"}
       data-tab={tab}
       data-decision={decision ? "true" : "false"}
     >
@@ -110,14 +112,13 @@ export const MobileDock = ({
           type="button"
           className="ie-mobile-expand"
           data-testid="ie-mobile-expand"
-          disabled={!open || decision}
-          aria-disabled={!open || decision}
-          aria-pressed={expanded}
-          aria-label={expanded ? bi(locale, "Half-height panel", "半屏面板") : bi(locale, "Full-height panel", "全屏面板")}
-          title={expanded ? bi(locale, "Half-height panel", "半屏面板") : bi(locale, "Full-height panel", "全屏面板")}
+          disabled={!canExpand}
+          aria-pressed={isExpanded}
+          aria-label={isExpanded ? bi(locale, "Half-height panel", "半屏面板") : bi(locale, "Full-height panel", "全屏面板")}
+          title={isExpanded ? bi(locale, "Half-height panel", "半屏面板") : bi(locale, "Full-height panel", "全屏面板")}
           onClick={expand}
         >
-          <span aria-hidden="true">{expanded ? <Icon name="chevron-down" size={16}/> : <Icon name="chevron-up" size={16}/>}</span>
+          <span aria-hidden="true"><Icon name={isExpanded ? "chevron-down" : "chevron-up"} size={16}/></span>
         </button>
 
       </header>
