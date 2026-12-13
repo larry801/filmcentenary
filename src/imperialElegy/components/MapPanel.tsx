@@ -367,9 +367,16 @@ export const MapPanel = ({
 
         <div className="ie-map-views" data-testid="ie-map-views" role="group"
           aria-label={bi(locale, "Map framing", "地图取景")}>
-          {/* Three controls, not eleven. Everything else (presentation,
-              materials, atlas sheets, theatre list, whole map, capital, the
-              printed-board link) lives in the 视图 popover below. */}
+          <div className="ie-atlas-shortcuts">
+            {MAP_SECTIONS.map((option) => (
+              <button type="button" className="ie-view-chip" key={option.id}
+                aria-pressed={section === option.id} onClick={chooseAndClose(() => frameSection(option.id))}>
+                {locale === "zh_CN" ? option.labelZh : option.labelEn}
+              </button>
+            ))}
+            <button type="button" className="ie-view-chip" aria-pressed={theatre === "all"}
+              onClick={chooseAndClose(() => frameTheatre("all"))}>{bi(locale, "World", "全局")}</button>
+          </div>
           <button
             type="button"
             ref={menuButtonRef}

@@ -88,7 +88,18 @@ export const LogList = ({entries, locale, mode = "svg", testId, className}: LogL
   return (
     <>
       <div className={className ?? "ie-log"} data-testid={testId ?? "ie-log"}>
-        {entries.map((entry) => <LogLine key={entry.id} entry={entry} locale={locale} onOpen={open}/>)}
+        {entries.map((entry, index) => {
+          const previous = entries[index - 1];
+          const newTurn = !previous || previous.turn !== entry.turn || previous.gwTurn !== entry.gwTurn;
+          return (
+            <React.Fragment key={entry.id}>
+              {newTurn && <h4 className="ie-log-turn">{entry.gwTurn == null
+                ? bi(locale, `Turn ${entry.turn}`, `第 ${entry.turn} 回合`)
+                : bi(locale, `Great War · ${entry.gwTurn}`, `大战 · 第 ${entry.gwTurn} 回合`)}</h4>}
+              <LogLine entry={entry} locale={locale} onOpen={open}/>
+            </React.Fragment>
+          );
+        })}
       </div>
       {card !== undefined && (
         <CardInspector

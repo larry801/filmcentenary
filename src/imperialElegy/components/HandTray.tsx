@@ -1,5 +1,4 @@
 import React from "react";
-import {createPortal} from "react-dom";
 import {Icon} from "./Icon";
 import {ImperialElegyState, Power, POWERS} from "../types";
 import {CardDef} from "../constant/cards";
@@ -119,41 +118,12 @@ export const HandTray = (props: HandTrayProps) => {
     inert = false,
   } = props;
   const [inspector, setInspector] = React.useState<{face: CardChoiceFace; key: string} | null>(null);
-  const [chainCard, setChainCard] = React.useState<string>("");
-  const fan = compact && !isPhone && !expandAll && !expanded && open && !decisionPeek;
-  type Play = "cp" | "event" | "response";
-  const [hover, setHover] = React.useState<{id: string; left: number; large: boolean} | null>(null);
-  const [drag, setDrag] = React.useState<{id: string; left: number; top: number; mode?: Play} | null>(null);
-  const [confirmPlay, setConfirmPlay] = React.useState<{id: string; mode: Play} | null>(null);
-  const press = React.useRef<{id: string; pointer: number; left: number; top: number; lifted: boolean} | null>(null);
-  const swallowClick = React.useRef(false);
-  const zones = React.useRef<HTMLDivElement>(null);
-  const clearGesture = React.useCallback(() => {
-    if (press.current) swallowClick.current = true;
-    press.current = null;
-    setDrag(null);
-    setHover(null);
-    setConfirmPlay(null);
-  }, []);
-  React.useLayoutEffect(() => {
-    clearGesture();
-    if (!open || pending || decisionPeek) setInspector(null);
-  }, [G, viewer, phase, fan, props.connected, isBotViewer, open, decisionPeek, pending, clearGesture]);
+  const [openedCard, setOpenedCard] = React.useState<string | null>(null);
   React.useEffect(() => {
-    if (!fan) return;
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !press.current) return;
-      event.preventDefault();
-      event.stopPropagation();
-      clearGesture();
-    };
-    window.addEventListener("keydown", cancel, true);
-    window.addEventListener("blur", clearGesture);
-    return () => {
-      window.removeEventListener("keydown", cancel, true);
-      window.removeEventListener("blur", clearGesture);
-    };
-  }, [fan, clearGesture]);
+    if (!open || pending || decisionPeek || G.result || G.battle) setInspector(null);
+    if (openedCard && !hand.includes(openedCard)) setOpenedCard(null);
+  }, [open, pending, decisionPeek, G.result, G.battle, openedCard, hand]);
+  const [chainCard, setChainCard] = React.useState<string>("");
   /** 11.0: the card whose "show to others" target picker is open (table or one power). */
   const [showPickerFor, setShowPickerFor] = React.useState<string | null>(null);
   // Reads the saved preference on mount; the board passes the live one so the
@@ -270,13 +240,13 @@ export const HandTray = (props: HandTrayProps) => {
   // A desktop row draws every operation in place; a phone row keeps them behind
   // the tap, and a bot seat's read-only board never offers a row operation
   // (Save is legal outside the seat's own impulse).
-  const showRowActions = (!isPhone || expandAll) && !isBotViewer;
+  const showRowActions = !compact && (!isPhone || expandAll) && !isBotViewer;
 
   const actionButtons = (id: string, where: "row" | "inline" | "inspector"): React.ReactNode => {
     const a = availability(id);
     // The inspector is the full list; a strip row keeps the two printed plays
     // (CP and event) in place and sends the rest to the inspector.
-    const all = where === "inspector" || (where === "inline" && showRowActions);
+    const all = where === "inspector" || (where === "inline" && !isBotViewer);
     const mandatoryTitle = a.isMandatory ? bi(locale, "Mandatory card: play its event", "强制牌：需打出其事件") : undefined;
     const cpDisabled = !a.cpModeOk;
     // 12.0's one-card rule and the printed gates both land in `reasons`, so a
@@ -441,76 +411,6 @@ export const HandTray = (props: HandTrayProps) => {
   };
 
   const openInspector = (face: CardChoiceFace, key: string) => setInspector({face, key});
-  const modesFor = (id: string): Play[] => {
-    if (!fan || isBotViewer || eliminated || props.connected === false || pending || G.battle || G.result) return [];
-    const modes: Play[] = [];
-    if (isGwSlotCard(id)) {
-      if (!isActive) return [];
-      if (cardById(id).type !== "mandatory" && !gwCardProblem(G, viewer, "cp")) modes.push("cp");
-      if (!gwCardProblem(G, viewer, "event")) modes.push("event");
-    } else if (!gwActive && hand.includes(id)) {
-      const legal = availability(id);
-      if (legal.showCp && legal.cpModeOk) modes.push("cp");
-      if (legal.eventModeOk) modes.push("event");
-      if (legal.showResponse && legal.responseOk) modes.push("response");
-    }
-    return modes;
-  };
-  const playLabel = (id: string, mode: Play) => mode === "response" ? t.playResponse
-    : mode === "event" ? t.eventMode : isGwSlotCard(id) ? bi(locale, "Bonus action", "奖励行动")
-      : `${t.cpMode} · +${cardById(id).cp} CP`;
-  const play = (id: string, mode: Play) => {
-    clearGesture();
-    if (!modesFor(id).includes(mode)) return;
-    doAction(() => isGwSlotCard(id) ? moves.playGwCardMove(mode)
-      : mode === "response" ? moves.playResponseCard(id) : moves.playCard(id, mode),
-    {label: `${homeCardTitle(id)} · ${playLabel(id, mode)}`});
-  };
-  const zoneAt = (event: React.PointerEvent) => {
-    const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-play-mode]");
-    return hit && zones.current?.contains(hit) ? hit.dataset.playMode as Play : undefined;
-  };
-  const gestures = (id: string): React.ButtonHTMLAttributes<HTMLButtonElement> => !fan ? {} : {
-    onDragStart: event => event.preventDefault(),
-    onPointerLeave: () => setHover(null),
-    onPointerDown: event => {
-      if (event.button !== 0 || event.pointerType !== "mouse") return;
-      swallowClick.current = false;
-      setHover(null);
-      press.current = {id, pointer: event.pointerId, left: event.clientX, top: event.clientY, lifted: false};
-      event.currentTarget.setPointerCapture(event.pointerId);
-    },
-    onPointerMove: event => {
-      if (event.pointerType !== "mouse") return;
-      const held = press.current;
-      if (!held) {
-        if (!event.buttons) setHover({id, left: event.clientX, large: event.altKey});
-        return;
-      }
-      if (held.pointer !== event.pointerId || held.id !== id) return;
-      if (!held.lifted && Math.hypot(event.clientX - held.left, event.clientY - held.top) <= 6) return;
-      held.lifted = true;
-      swallowClick.current = true;
-      setDrag({id, left: event.clientX, top: event.clientY, mode: zoneAt(event)});
-    },
-    onPointerCancel: clearGesture,
-    onLostPointerCapture: () => { if (press.current) clearGesture(); },
-    onPointerUp: event => {
-      const held = press.current;
-      if (!held || held.pointer !== event.pointerId) return;
-      press.current = null;
-      setDrag(null);
-      if (!held.lifted) return;
-      const mode = zoneAt(event);
-      if (!mode || !modesFor(id).includes(mode)) return;
-      if (confirmActions) setConfirmPlay({id, mode});
-      else play(id, mode);
-    },
-    onClickCapture: event => {
-      setHover(null);
-      if (event.detail && swallowClick.current) event.stopPropagation();
-    },
-  };
   /**
    * 27.2/27.3: the Great War card is not an action card, so the action phase's
    * reasons are wrong for it. The footer names the reason for each printed mode
@@ -537,7 +437,6 @@ export const HandTray = (props: HandTrayProps) => {
       data-testid="ie-hand-tray"
       data-open={shownOpen ? "true" : "false"}
       data-expanded={expanded ? "true" : "false"}
-      data-fan={fan ? "true" : "false"}
       data-decision-peek={decisionPeek ? "true" : "false"}
       inert={inert === true ? true : undefined}
     >
@@ -604,8 +503,7 @@ export const HandTray = (props: HandTrayProps) => {
                       aria-haspopup="dialog"
                       aria-label={`${bi(locale, "Great War card", "大战卡")}: ${gwTitle}`}
                       title={bi(locale, `Read ${gwTitle}`, `查看 ${gwTitle}`)}
-                      {...gestures(gwId)} onClick={() => openInspector({card: gwCard}, gwId)}>
-                      {fan && <span className="ie-fan-face">{cardFace(gwCard)}</span>}
+                      onClick={() => openInspector({card: gwCard}, gwId)}>
                       <span className="ie-gw-head">
                         <span className="ie-card-cp">{gwCard.cp}</span>
                         <span className="ie-card-name">{gwTitle}</span>
@@ -648,19 +546,14 @@ export const HandTray = (props: HandTrayProps) => {
             )}
 
             <div className="ie-hand">
-              {pinHomeCards(hand).map((id, index) => {
+              {pinHomeCards(hand).map((id) => {
                 const card = cardById(id);
                 const a = availability(id);
                 const playable = a.cpModeOk || a.eventModeOk || a.responseOk;
-                // `expandAll` is the static-suite body: face and buttons
-                // inline; a desktop row draws the operations under the name and a
-                // phone row keeps them in the inspector. The face carries no
-                // translation, so the hand never shows two languages at once.
-                const rowOpen = expandAll;
+                const rowOpen = expandAll || openedCard === id;
                 return (
                   <article
                     key={id}
-                    style={fan ? {rotate: `${Math.max(-5, Math.min(5, (index - (hand.length - 1) / 2) * 1.8))}deg`} : undefined}
                     className={`ie-card${playable ? " playable" : ""}${a.saved ? " saved" : ""}${rowOpen ? " expanded" : ""}`}
                     data-expanded={rowOpen ? "true" : "false"}
                     data-testid={`ie-card-${id}`}
@@ -673,15 +566,12 @@ export const HandTray = (props: HandTrayProps) => {
                       type="button"
                       className="ie-card-open"
                       data-testid={`ie-open-card-${id}`}
-                      aria-haspopup="dialog"
-                      aria-label={`${bi(locale, "Card", "卡牌")}: ${cardDisplayName(card, locale)}`}
-                      {...gestures(id)}
-                      onClick={() => openInspector({card}, id)}
+                      aria-expanded={rowOpen}
+                      aria-controls={rowOpen ? `ie-card-body-${id}` : undefined}
+                      onClick={() => expandAll ? openInspector({card}, id) : setOpenedCard(rowOpen ? null : id)}
                     >
-                      {fan && <span className="ie-fan-face">{cardFace(card)}</span>}
                       <span className="ie-card-cp" data-testid={`ie-card-cp-${id}`}>{card.cp}</span>
                       <span className="ie-card-name">{cardDisplayName(card, locale)}</span>
-                      {fan && <span className="ie-fan-type">{t.cardType[card.type]}</span>}
                       {/* Every card may be played for CP (12.0), so a playable
                           row carries no badge; only a stuck card says why. */}
                       {!playable && a.firstReason !== undefined && (
@@ -701,10 +591,13 @@ export const HandTray = (props: HandTrayProps) => {
                     {rowOpen && (
                       <div className="ie-card-body" id={`ie-card-body-${id}`}>
                         <div className="ie-card-face-holder" data-testid={`ie-card-face-${id}`}>
-                          {cardFace(card)}
+                          <button type="button" className="ie-card-zoom" aria-haspopup="dialog"
+                            aria-label={bi(locale, "Enlarge card", "放大卡牌")} onClick={() => openInspector({card}, id)}>
+                            {cardFace(card)}
+                          </button>
                         </div>
                         <div className="ie-card-body-actions">
-                          {hasOperation(id) ? (
+                          {hasOperation(id) || (!isBotViewer && (phase === "diplomacy" || a.saveOk || a.industOk || a.chainOk)) ? (
                             <div className="ie-card-actions">{actionButtons(id, "inline")}</div>
                           ) : (
                             <div className="ie-card-why" data-testid={`ie-card-why-${id}`}>
@@ -803,24 +696,6 @@ export const HandTray = (props: HandTrayProps) => {
         </div>
       )}
 
-      {fan && (drag || hover) && createPortal(<div className="ie-card-floating">
-        {drag ? <>
-          <div className="ie-play-zones" ref={zones}>
-            {modesFor(drag.id).map(mode => <div key={mode} data-play-mode={mode} data-hover={drag.mode === mode}>
-              {playLabel(drag.id, mode)}
-            </div>)}
-          </div>
-          <div className="ie-card-floating-face" style={{left: drag.left, top: drag.top}}>{cardFace(cardById(drag.id))}</div>
-        </> : hover && <div className="ie-card-floating-face" style={{
-          left: Math.min(window.innerWidth - 170, Math.max(170, hover.left)), bottom: 132, width: hover.large ? 300 : 202,
-        }}>{cardFace(cardById(hover.id))}</div>}
-      </div>, document.body)}
-      {fan && confirmPlay && <Modal open dismissible onClose={clearGesture} locale={locale}
-        title={homeCardTitle(confirmPlay.id)} testId="ie-drop-confirm">
-        <button type="button" className="ie-btn" onClick={() => play(confirmPlay.id, confirmPlay.mode)}>
-          {bi(locale, "Confirm", "确认")} · {playLabel(confirmPlay.id, confirmPlay.mode)}
-        </button>
-      </Modal>}
       {inspector !== null && (
         <CardInspector
           open

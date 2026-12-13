@@ -1018,67 +1018,6 @@
   text-align: left;
 }
 
-/* ---------------------------------------------------------------- table grid */
-.ie-table {
-  display: grid;
-  /* The map owns the whole width the mat used to take: the player's figures
-     are five numbers in the status line and the printed display is a drawer
-     section, so the table is two columns and two rows. */
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "map"
-    "hand";
-  position: relative;
-  /* The orders drawer (`.ie-turn-slot`) and the gutter the space card keeps
-     clear of it — one value for both.  It is 40 % of the viewport capped at
-     348 px, so a laptop (768–870 px) gives the map 60 % instead of the 348 px
-     drawer covering all but 55 px of it; a wide desktop keeps the printed
-     348 px. */
-  --ie-orders-drawer: clamp(240px, 40vw, 348px);
-  --ie-wing: clamp(160px, 18vw, 250px);
-  gap: var(--ie-space-1) var(--ie-space-2);
-  min-height: 0;
-  overflow: hidden;
-}
-
-.ie-turn-panel { grid-area: turn; }
-
-@media (min-width: 768px) {
-  .ie-turn-slot {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    bottom: 158px;
-    /* One width for the drawer and for the gutter the space card keeps clear of
-       it.  It narrows with the viewport (see `.ie-table`'s custom property):
-       348 px is the ceiling, not a constant, because a fixed 348 px drawer over
-       a 768 px table left the map under half the screen. */
-    width: var(--ie-orders-drawer, 348px);
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    background: color-mix(in srgb, var(--ie-table) 94%, transparent);
-    border: 1px solid var(--ie-rule);
-    border-radius: var(--ie-radius-md);
-    box-shadow: var(--ie-shadow-3);
-    transform: translateX(105%);
-    /* Hidden, not merely off-canvas: a closed drawer must leave the tab order,
-       the hit test and Playwright's visibility check (`toBeHidden`).  The
-       visibility change waits for the slide-out, so the closing transition is
-       seen; `[data-open="true"]` removes the delay. */
-    visibility: hidden;
-    transition: transform var(--ie-motion-sheet) var(--ie-motion-easing-sheet), visibility 0s linear var(--ie-motion-sheet);
-    z-index: 30;
-  }
-
-  .ie-turn-slot[data-open="true"] {
-    transform: none;
-    visibility: visible;
-    transition-delay: 0s;
-  }
-}
-
 .ie-turn-slot > .ie-turn-panel { flex: 1 1 auto; min-height: 0; }
 
 .ie-panel-close {
@@ -1481,7 +1420,6 @@
 
 /* ---------------------------------------------------------------- responsive: 900-1099 */
 @media (max-width: 1099px) {
-  .ie-table { grid-template-columns: minmax(0, 1fr); grid-template-areas: "map" "hand"; }
   .ie-mat-grid, .ie-mat-slots, .ie-mat-characteristics, .ie-mat-display { display: none; }
   .ie-mat-toggle { display: grid; }
   .ie-mat::before {

@@ -652,30 +652,17 @@ describe("Imperial Elegy board controls", () => {
       moves: {},
       playerID: "0",
     }));
-    // The status row's two text toggles are gone; the map's floating bar owns
-    // both drawers now.
-    expect(markup).not.toContain('data-testid="ie-hand-toggle"');
-    expect(markup).not.toContain('data-testid="ie-panel-toggle"');
-    const toggle = buttonTag(markup, "ie-map-hud-hand");
-    expect(toggle).toContain('aria-expanded="false"');
-    expect(toggle).toContain('aria-controls="ie-hand-tray"');
-    expect(toggle).toContain("手牌");
-
-    // The drawer is off-canvas, hidden and out of the tab order until opened.
-    const tray = markup.match(/<section[^>]*data-testid="ie-hand-tray"[^>]*>/)?.[0] ?? "";
-    expect(tray).toContain('data-open="false"');
-    expect(tray).toContain("inert");
-
-    // Neither left drawer reserves the space-card gutter at rest.
-    expect(markup).toContain('data-hand-open="false"');
-    expect(markup).toContain('data-orders-open="false"');
+    expect(buttonTag(markup, "ie-turn-tab-hand")).toContain('aria-selected="false"');
+    expect(markup).toMatch(/<div[^>]*id="ie-turn-panel-hand"[^>]*hidden/);
+    expect(markup).toContain('data-orders-open="true"');
   });
 
-  test("a spectator gets no hand drawer toggle", () => {
+  test("a spectator has public seats and orders without hand content", () => {
     const spectator = html(freshGame(), null);
-    expect(spectator).not.toContain('data-testid="ie-map-hud-hand"');
-    // Orders still explains the board to a spectator.
-    expect(spectator).toContain('data-testid="ie-map-hud-orders"');
+    expect(spectator).not.toContain('data-testid="ie-turn-tab-hand"');
+    expect(spectator).not.toContain('data-testid="ie-hand-tray"');
+    expect(spectator).toContain('data-testid="ie-seat-strip"');
+    expect(spectator).toContain('data-testid="ie-turn-tab-action"');
     expect(spectator).toContain('data-testid="ie-private-info"');
   });
 

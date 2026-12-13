@@ -69,9 +69,40 @@ for (const width of [390, 1440]) {
         await expectReadable(close);
         await close.click();
 
-        await board.getByTestId(width < 768 ? "ie-mobile-tab-hand" : "ie-map-hud-hand").click();
+        await board.getByTestId(width < 768 ? "ie-mobile-tab-hand" : "ie-turn-tab-hand").click();
         await board.locator(".ie-hand .ie-card-open").first().press("Enter");
+        await board.locator(".ie-hand .ie-card-zoom").first().press("Enter");
         await expectReadable(board.getByTestId("ie-card-inspector-close"));
         await expectReadable(board.locator(".ie-card-inspector-actions button:disabled").first());
+    });
+}
+
+for (const [width, height] of [[1440, 900], [1280, 720], [390, 844], [320, 568]]) {
+    test(`bilingual archive fits ${width} × ${height} and preserves the map`, async ({page}) => {
+        await page.setViewportSize({width, height});
+        await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
+        await page.goto("/localIE");
+        const phone = width < 768;
+        const map = page.locator(".ie-map-region");
+        const tabs = (name: string) => page.getByTestId(`ie-${phone ? "mobile" : "turn"}-tab-${name}`);
+        await expect(map).toBeVisible();
+        for (const locale of ["zh_CN", "en"]) {
+            if (locale === "en") {
+                await page.getByTestId("ie-menu-toggle").click();
+                await page.getByTestId("ie-site-locale").click();
+                await expect(tabs("hand")).toHaveText("Hand");
+            }
+            await tabs(phone ? "orders" : "action").click();
+            const before = await map.boundingBox();
+            await tabs("hand").press("Enter");
+            await expect(page.getByTestId("ie-hand-tray")).toBeVisible();
+            await tabs("hand").press("ArrowRight");
+            await expect(tabs(phone ? "mat" : "war")).toHaveAttribute("aria-selected", "true");
+            expect(await map.boundingBox()).toEqual(before);
+            await expect(page.getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
+            await expectReadable(page.getByTestId("ie-finish-prep"));
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+                document.documentElement.scrollHeight <= innerHeight)).toBe(true);
+        }
     });
 }

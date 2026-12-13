@@ -7,9 +7,8 @@ import React from "react";
 import {ieT} from "./i18n";
 import {bi} from "./boardHelpers";
 import type {PhaseAction} from "./PhaseActions";
-import {PhaseActions} from "./PhaseActions";
 import {useRovingTabs} from "./useRovingTabs";
-import {resolveTurnTab, turnTabKeys} from "./turnPanelTab";
+
 import type {ActionHint} from "./actionHints";
 
 export interface TurnPanelProps {
@@ -34,6 +33,8 @@ export interface TurnPanelProps {
   decisionBadge?: boolean;
   warBadge?: React.ReactNode;
   tabs: {
+    hand?: React.ReactNode;
+    mat?: React.ReactNode;
     action: React.ReactNode;
     war: React.ReactNode;
     log: React.ReactNode;
@@ -56,13 +57,14 @@ export const TurnPanel = ({
     if (onTabChange) onTabChange(key);
     else setInternal(key);
   };
-  // The shared `turnPanelTab` contract, so `railTab` and the panel agree on keys.
-  const keys = turnTabKeys();
-  const selected = resolveTurnTab(active);
+  const keys = ["action", ...(tabs.hand ? ["hand"] : []), "war", "log", ...(tabs.mat ? ["mat"] : [])];
+  const selected = keys.includes(active) ? active : "action";
   const roving = useRovingTabs(keys, selected, choose);
 
   const labels: Record<string, string> = {
     action: hasDecision ? bi(locale, "Decision", "决策") : bi(locale, "Orders", "指令"),
+    hand: bi(locale, "Hand", "手牌"),
+    mat: bi(locale, "Mat", "面板"),
     war: bi(locale, "War", "战局"),
     log: bi(locale, "Log", "记录"),
   };
@@ -82,20 +84,6 @@ export const TurnPanel = ({
         <span className="ie-command-turn" data-testid="ie-command-turn">{turnLabel ?? `${t.turn} ${turn}`}</span>
         <span className="ie-command-active">{activeLabel}</span>
       </div>
-
-      <div className="ie-turn-head">
-        <span className="ie-command-cp" data-testid="ie-command-cp" title={bi(locale, "CP left this impulse", "本行动轮剩余 CP")}>
-          <span className="ie-command-cp-label">{t.cp}</span> <b>{cp}</b>
-        </span>
-        {/* The one exit of an impulse (12.0) sits next to the CP readout. */}
-        <PhaseActions title={t.yourTurnActions} locale={locale} actions={phaseActions} confirmActions={confirmActions}/>
-      </div>
-
-      {nextSteps !== undefined && nextSteps.length > 0 && (
-        <div className="ie-next-step" data-testid="ie-next-step">
-          {nextSteps.map((hint) => <div key={hint.key} className="ie-next-step-line">{hint.text}</div>)}
-        </div>
-      )}
 
       <div className="ie-turn-tabs" role="tablist" aria-label={bi(locale, "Turn panel sections", "回合面板分页")}>
         {keys.map((key) => {
@@ -133,7 +121,13 @@ export const TurnPanel = ({
           // Inactive bodies stay mounted (hidden) so bot effects ignore the tab.
           hidden={key !== selected}
         >
-          {tabs[key as "action" | "war" | "log"]}
+          {key === "action" && nextSteps && nextSteps.length > 0 && (
+            <details className="ie-next-step" data-testid="ie-next-step">
+              <summary>{summary}</summary>
+              {nextSteps.map((hint) => <div key={hint.key} className="ie-next-step-line">{hint.text}</div>)}
+            </details>
+          )}
+          {tabs[key as keyof typeof tabs]}
         </div>
       ))}
     </aside>

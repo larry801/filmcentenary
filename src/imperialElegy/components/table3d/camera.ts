@@ -54,7 +54,7 @@ export const MIN_DISTANCE = 0.45;
 export const MAX_DISTANCE = 60;
 export const DEFAULT_FOV = 45;
 /** One-press return to the most readable angle. */
-export const OVERHEAD_PITCH = 1.13;
+export const OVERHEAD_PITCH = 1.32;
 const NEAR = 0.05;
 
 const clamp = (value: number, low: number, high: number): number =>

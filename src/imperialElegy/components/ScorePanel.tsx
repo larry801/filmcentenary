@@ -10,6 +10,7 @@ import React from "react";
 import {ImperialElegyState, POWERS, Power, ScoreLine} from "../types";
 import {GOALS_BY_ID} from "../constant/goals";
 import {scoreBreakdowns} from "../engine/victory";
+import {reasonLabel} from "./logText";
 import {bi} from "./boardHelpers";
 import {ieStringsFor} from "./i18n";
 
@@ -44,11 +45,22 @@ export const ScorePanel = ({G, locale, viewer, goalCounts}: ScorePanelProps) => 
   const live = scoreBreakdowns(G);
   const rows = POWERS.map((power) => ({
     power,
+    score: G.result?.scores?.[power] ?? G.result?.breakdown?.[power]?.total ?? live[power].total,
     breakdown: G.result?.breakdown?.[power] ?? live[power],
   }));
+  if (final) rows.sort((first, second) => second.score - first.score);
 
   return (
     <div className="ie-score-panel" data-testid="ie-score-panel">
+      {G.result && <header className="ie-verdict" data-testid="ie-verdict">
+        <strong>{G.result.winners.map((power) => t.seats[power]).join(" · ") || t.gameOver}</strong>
+        <span>{reasonLabel(G.result.reason, locale)}</span>
+        <ol>{rows.map(({power, score}) => (
+          <li key={power} value={1 + rows.findIndex((row) => row.score === score)}>
+            {t.seats[power]} <b>{score} VP</b>
+          </li>
+        ))}</ol>
+      </header>}
       <h4>{t.scoreBreakdown}</h4>
       <p className="ie-muted">
         {final

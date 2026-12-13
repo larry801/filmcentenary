@@ -154,7 +154,27 @@
 @media (max-width: 767px) {
   .ie-next-bar { padding: 2px 6px; }
   .ie-next-bar .ie-btn { min-height: 44px; }
-  .ie-track-strip { height: 44px; padding: 0 4px; gap: 4px; }
+  .ie-board .ie-track-strip { height: calc(48px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 4px 0; gap: 4px; }
+  .ie-track-step button:not([aria-current]), .ie-track-strip .ie-round-btn[aria-pressed], .ie-atlas-shortcuts { display: none; }
+  .ie-track-step button[aria-current] { padding: 0; min-width: 44px; font-size: 13px; }
+  .ie-track-step button::before { display: none; }
+  .ie-track-strip .ie-round-btn { height: 44px; width: 44px; }
+  .ie-track-decade b { font: 600 13px var(--ie-font-display); }
+  .ie-track-decade-turn { display: none; }
+  .ie-track-strip .ie-track-cp { font-size: 12px; gap: 2px; padding: 0 3px; }
+  .ie-track-strip .ie-track-cp b { font-size: 14px; }
+  .ie-track-menu .ie-seat-strip { display: grid; grid-template-columns: 1fr 1fr; height: auto; }
+  .ie-track-menu .ie-seat-tab { min-height: 44px; padding: 3px; white-space: normal; }
+  .ie-track-menu :is(.ie-seat-index, .ie-seat-state, .ie-seat-figures) { display: none; }
+  .ie-board .ie-next-bar { font-size: 14px; line-height: 19px; max-height: 18dvh; overflow: auto; }
+  .ie-table .ie-archive-footer { order: 1; padding: 3px 6px; flex: none; }
+  .ie-mobile-body .ie-turn-panel { flex: 1 1 auto; }
+  .ie-table .ie-mobile-bar .ie-mobile-tab { min-width: 44px; min-height: 44px; padding: 0 1px; font-size: 12px; }
+  .ie-table .ie-mobile-body .ie-turn-body { scrollbar-gutter: auto; }
+  .ie-board :is(.ie-turn-body, .ie-choice-modal, .ie-map-menu, .ie-map-views, .ie-map-picker-slot, .ie-map-footer) :is(button, select, summary, .ie-view-chip) { min-width: 44px; min-height: 44px; }
+  .ie-board .ie-map-stage .ie-map-controls { bottom: 6px; left: 6px; max-width: calc(100% - 12px); }
+  .ie-board .ie-map-stage[data-hud="true"] .ie-map-controls { left: 58px; max-width: calc(100% - 64px); }
+  .ie-table .ie-map-footer { position: static; flex: none; max-height: 54px; overflow: auto; }
   .ie-track-decade { padding: 1px 5px; }
   .ie-track-decade-label { display: none; }
   .ie-track-status .ie-track-wtt { padding: 1px 6px; }
@@ -288,7 +308,7 @@
   }
   .ie-mobile-dock[data-open="true"] {
     height: 40dvh;
-    max-height: max(var(--ie-mobile-peek-height), 100% - 160px);
+    max-height: max(var(--ie-mobile-peek-height), 100% - 212px);
   }
   .ie-mobile-dock[data-open="true"][data-expanded="true"] { height: 100%; }
 
@@ -397,52 +417,6 @@
   }
   /* The head is the fixed part of the pane: it must not shrink as the body
      grows, or the phase buttons would collapse instead of the body scrolling. */
-  .ie-mobile-dock .ie-turn-panel > .ie-dock-bar,
-  .ie-mobile-dock .ie-turn-panel > .ie-turn-head { flex: 0 0 auto; }
-
-  /* Inside the sheet a panel is a pane, not a card: the sheet owns the frame,
-     the border radius, the shadow and the position. */
-  .ie-mobile-dock .ie-turn-panel,
-  .ie-mobile-dock .ie-mat,
-  .ie-mobile-dock .ie-hand-tray {
-    display: none;
-    order: 0;
-    position: relative;
-    flex: 1 1 auto;
-    min-width: 0;
-    min-height: 0;
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    z-index: auto;
-  }
-  .ie-mobile-dock[data-tab="orders"] .ie-turn-panel,
-  .ie-mobile-dock[data-tab="war"] .ie-turn-panel,
-  .ie-mobile-dock[data-tab="log"] .ie-turn-panel {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    max-height: none;
-    width: 100%;
-    overflow: hidden;
-  }
-  .ie-mobile-dock[data-tab="hand"] .ie-hand-tray,
-  .ie-mobile-dock[data-tab="hand"] .ie-hand-tray[data-open="true"],
-  .ie-mobile-dock[data-tab="hand"] .ie-hand-tray[data-open="false"],
-  .ie-mobile-dock[data-tab="hand"] .ie-hand-tray[data-expanded="true"],
-  .ie-mobile-dock[data-tab="hand"] .ie-hand-tray[data-open="true"][data-expanded="true"],
-  .ie-mobile-dock[data-tab="hand"] .ie-hand-tray[data-decision-peek="true"] {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    max-height: none;
-    width: 100%;
-  }
   .ie-mobile-dock[data-tab="mat"] .ie-mat {
     display: flex;
     flex-direction: column;

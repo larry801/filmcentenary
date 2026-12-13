@@ -67,6 +67,7 @@ import type {InjectedUi, MobileTab, ModelValues} from "./modelValues";
 import {panelLocaleView} from "./panelLocale";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import {BoardLayout} from "./BoardLayout";
+import {redactForView} from "../engine/privacy";
 import {botPowersOf} from "../configuration";
 import {undoAvailableIn, UNDO_MOVE} from "../engine/undo";
 
@@ -195,7 +196,7 @@ export const useIsPhone = (): boolean => {
 };
 
 export const useBoardModel = ({
-  G, ctx, moves, playerID, hotseat = false, allowSeatHandover = true,
+  G: seatState, ctx, moves, playerID, hotseat = false, allowSeatHandover = true,
   handOpen, expandHand = false, _stateID, isConnected = true, plugins, injectedUi,
 }: BoardModelProps) => {
   i18n.use();
@@ -205,8 +206,20 @@ export const useBoardModel = ({
     injectedUi?.locale !== undefined ? injectedUi : {...injectedUi, locale: panelLocaleView},
     () => i18n.getLocaleName(),
   );
-  const decade = decadeLabel(G.decade as Decade);
   const viewer = playerID === null || playerID === undefined ? null : POWER_KEYS[Number(playerID)] ?? null;
+  const botContext = React.useContext(BotSeatsContext);
+  const contextBotSeats = botContext?.seats ?? injectedUi?.botSeats ?? EMPTY_SEATS;
+  // Rule 34 sources of truth: online matches list server-driven seats in `G.bots`; a
+  // hotseat match's setup lives in the shell, and a handover writes both.  The union
+  // covers a state-only transition; a take-back clears both sides.
+  const botSeats = React.useMemo<ReadonlySet<Power>>(() => {
+    const matchBots = botPowersOf(seatState);
+    if (contextBotSeats.size === 0) return new Set<Power>(matchBots);
+    return new Set<Power>([...contextBotSeats, ...matchBots]);
+  }, [seatState, contextBotSeats]);
+  const isBotViewer = viewer !== null && botSeats.has(viewer);
+  const G = React.useMemo(() => isBotViewer ? redactForView(seatState, null) : seatState, [seatState, isBotViewer]);
+  const decade = decadeLabel(G.decade as Decade);
 
   const [confirmActions, setConfirmActions] = useConfirmActions();
   const {interaction, dispatch} = useInteraction();
@@ -231,7 +244,6 @@ export const useBoardModel = ({
   const battleFrom: SpaceId | null = targeting?.intent === "landBattle" ? targeting.from : null;
   const navalFrom: SpaceId | null = targeting?.intent === "navalBattle" ? targeting.from : null;
   const [board, setBoard] = React.useState<"world" | "greatWar">("world");
-  const [railTab, setRailTab] = React.useState("action");
   // The Orders panel's page: a view preference, dropped by a save or seat switch.
   const [ordersTab, setOrdersTab] = React.useState<OrdersTab>("actions");
   // Phone layout: the rail folds to its tab strip so the map owns the screen (SSR stays desktop).
@@ -279,11 +291,11 @@ export const useBoardModel = ({
   const [localHomeCardDialogOpen, setLocalHomeCardDialogOpen] = React.useState(false);
   // The phone shell is one bottom sheet; `mobileTab` picks the body it shows.
   const isPhone = useIsPhone();
-  const [mobileTab, setMobileTab] = React.useState<MobileTab>("orders");
-  const [trayOpen, setTrayOpen] = React.useState(() => handOpen ?? (!hotseat && !isPhone && viewer !== null));
+  const [mobileTab, setMobileTab] = React.useState<MobileTab>(handOpen && viewer ? "hand" : G.war || G.gw?.active ? "war" : "orders");
+  const [trayOpen, setTrayOpen] = React.useState(() => handOpen ?? false);
   const [trayExpanded, setTrayExpanded] = React.useState(false);
   // The instruction panel is a desktop drawer; the map owns the screen until asked.
-  const [panelOpen, setPanelOpen] = React.useState(false);
+  const [panelOpen, setPanelOpen] = React.useState(true);
   // The full-screen map is a layout mode, not the Fullscreen API; session-only like
   // `panelOpen`, so a view preference never enters a save.
   const [mapFullscreen, setMapFullscreen] = React.useState(false);
@@ -323,20 +335,6 @@ export const useBoardModel = ({
   const active = G.activePower;
   const isActive = viewer !== null && viewer === active;
   const eliminated = me?.eliminated === true;
-  // Rule 34: a bot seat is driven by the bot and read-only for whoever looks at it.
-  // Hotseat names its bots in the client-side toggles, an online match in `G.bots`;
-  // every "may act" flag below folds this in, so no control on a bot seat clicks.
-  const botContext = React.useContext(BotSeatsContext);
-  const contextBotSeats = botContext?.seats ?? injectedUi?.botSeats ?? EMPTY_SEATS;
-  // Rule 34 sources of truth: online matches list server-driven seats in `G.bots`; a
-  // hotseat match's setup lives in the shell, and a handover writes both.  The union
-  // covers a state-only transition; a take-back clears both sides.
-  const botSeats = React.useMemo<ReadonlySet<Power>>(() => {
-    const matchBots = botPowersOf(G);
-    if (contextBotSeats.size === 0) return new Set<Power>(matchBots);
-    return new Set<Power>([...contextBotSeats, ...matchBots]);
-  }, [G, contextBotSeats]);
-  const isBotViewer = viewer !== null && botSeats.has(viewer);
   // The local shells publish a one-step undo; the filtered view says whether this
   // seat owns the last point.  A finished match offers none (the master refuses
   // every action after gameover); a battle is a report, so the dock stays reachable.
@@ -353,7 +351,6 @@ export const useBoardModel = ({
   React.useEffect(() => {
     const hasWar = war !== null || gw !== null;
     if (hasWar && !warWasActive.current) {
-      setRailTab("war");
       // The phone's War body only shows while its sheet is open, so the same edge
       // brings the sheet up at half height; a reader who collapses it stays collapsed.
       setMobileTab("war");
@@ -372,12 +369,11 @@ export const useBoardModel = ({
     && (G.phase === "action" || G.phase === "wartime");
   const viewerHeldImpulse = React.useRef(false);
   React.useEffect(() => {
-    if (viewerHoldsImpulse && !viewerHeldImpulse.current) {
-      setRailTab("action");
+    if (viewerHoldsImpulse && !viewerHeldImpulse.current && !war && !gw) {
       setMobileTab("orders");
     }
     viewerHeldImpulse.current = viewerHoldsImpulse;
-  }, [viewerHoldsImpulse]);
+  }, [viewerHoldsImpulse, war, gw]);
 
   // A decision arriving on a phone brings the bottom sheet up to half height on
   // Orders, on the false→true edge only, so a collapsed sheet stays collapsed and
@@ -385,7 +381,7 @@ export const useBoardModel = ({
   const decisionOwed = Boolean(pending || battle || G.result);
   const decisionWasOwed = React.useRef(decisionOwed);
   React.useEffect(() => {
-    if (isPhone && decisionOwed && !decisionWasOwed.current) {
+    if (decisionOwed && !decisionWasOwed.current) {
       setTrayOpen(true);
       setTrayExpanded(false);
       setMobileTab("orders");
@@ -842,7 +838,7 @@ export const useBoardModel = ({
   // lists its bots in `G.bots` and the server drives them (`src/game/ieBotDriver.ts`), so
   // this is gated on `hotseat`; `botSeats` still feeds the badge and read-only flags.
   useBotAutoSubmit({
-    G,
+    G: seatState,
     ctx,
     moves,
     viewer,
@@ -934,6 +930,13 @@ export const useBoardModel = ({
   const myMinorAllies = viewer === null ? 0 : Object.values(G.spaces).filter((s) => s.ally === viewer).length;
 
   const hand = viewer ? G.powers[viewer].hand : [];
+  const previousHand = React.useRef(hand);
+  React.useEffect(() => {
+    if (mobileTab === "hand" && previousHand.current.some((card) => !hand.includes(card))) {
+      setMobileTab(!pending && !battle && !G.result && (war || gw?.active) ? "war" : "orders");
+    }
+    previousHand.current = hand;
+  }, [hand, mobileTab, pending, battle, G.result, war, gw]);
   const handCounts = (G as unknown as {handCounts?: Partial<Record<Power, number>>}).handCounts ?? {};
   const goalCounts = (G as unknown as {goalCounts?: Partial<Record<Power, number>>}).goalCounts ?? {};
 
@@ -1504,7 +1507,6 @@ export const useBoardModel = ({
   const declarationWasWaiting = React.useRef(false);
   React.useEffect(() => {
     if (declarationWaiting && !declarationWasWaiting.current) {
-      setRailTab("war");
       setMobileTab("war");
       if (isPhone) {
         setTrayOpen(true);
@@ -1674,7 +1676,7 @@ export const useBoardModel = ({
     : deals.shown.filter((entry) => entry.to === viewer).map((entry) => ({card: entry.card, from: entry.from}));
   // 11.0/11.1: the deals page exists for a seated power in the diplomacy phase.
   const diplomacyPhase = phase === "diplomacy";
-  const dealsVisible = diplomacyPhase && viewer !== null && !eliminated;
+  const dealsVisible = diplomacyPhase && viewer !== null && !eliminated && !isBotViewer;
   // 8.0's marker is a 12.1 peacetime action: 15.2/27.5 replace the action list and the
   // outbreak resolves the Alliance Track into `G.gw`'s rosters, leaving nothing to place.
   const influenceVisible = G.gw?.active !== true;
@@ -1694,7 +1696,11 @@ export const useBoardModel = ({
   // it) brings the table to the front once.
   const phaseWasDiplomacy = React.useRef(false);
   React.useEffect(() => {
-    if (diplomacyPhase && !phaseWasDiplomacy.current && dealsVisible) setOrdersTab("deals");
+    if (diplomacyPhase && !phaseWasDiplomacy.current && dealsVisible) {
+      setOrdersTab("deals");
+      setMobileTab("orders");
+      if (isPhone) setTrayOpen(true);
+    }
     phaseWasDiplomacy.current = diplomacyPhase;
   }, [diplomacyPhase, dealsVisible]);
 
@@ -1918,7 +1924,7 @@ export const useBoardModel = ({
     () => mapTargets.filter((target) => target.style === "attack").map((target) => target.id),
     [mapTargets],
   );
-  const isCurrentSeat = !hotseat || seatUi.currentSeat === viewer;
+  const isCurrentSeat = !hotseat || seatUi.currentSeat === null || seatUi.currentSeat === viewer;
   const modePill = React.useMemo(
     () => (targeting !== null ? {
       // A direct token click offers moves and battles at once, so no single intent's
@@ -2222,8 +2228,6 @@ export const useBoardModel = ({
     mapHint,
     board,
     setBoard,
-    railTab,
-    setRailTab,
     ordersTab,
     setOrdersTab,
     navalVisible,

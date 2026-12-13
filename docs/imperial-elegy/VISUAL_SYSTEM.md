@@ -1,27 +1,7 @@
-# Imperial Elegy — Visual System (superseded)
+# Imperial Elegy — Diplomatic Archive
 
-**Status:** Superseded on 2026-11-25 by [`MINIMAL_UI.md`](MINIMAL_UI.md).
-**Revision:** 2.0 — 2026-11-25
+The playing surface uses deep green felt (`#142F29`), ivory paper (`#F3EBD8`), ink (`#29271F`), brass ornament (`#B99A5C`) and vermilion decision seals (`#99392E`). Titles use a classical serif or Song face. Controls use the platform sans with tabular figures. Brass decoration uses `--ie-gilt`. The legacy `--ie-brass` action fill is dark green for contrast on paper.
 
-Revision 1.1 of this document specified **The Imperial Field Atlas**: a dark
-oilcloth shell, a printed atlas sheet, brass instruments, EB Garamond and Libre
-Franklin, textures and ornament. That direction was replaced wholesale by the
-minimal "One Sheet" language:
+Edit `src/imperialElegy/design/tokens.json`, run `yarn ie:tokens` and verify `yarn ie:tokens:check` and `yarn ie:contrast`. The Three.js palette reads the same custom properties. `70-archive.css` defines the shared board and desktop archive, followed by `90-phone.css` below 768 px.
 
-- one paper ground (`#F4F2EC`), white panels and hairlines instead of a dark
-  table with gradients and grain;
-- one ink-blue accent (`#1F5A78`) instead of brass;
-- one platform sans instead of two self-hosted webfonts;
-- one 44 px status row, a full-width map, an orders drawer and a folded card
-  strip instead of a seat row, a track row, a mat column and a permanent panel.
-
-Colour, typography, surfaces, structure, interaction and the verification
-method now live in [`MINIMAL_UI.md`](MINIMAL_UI.md). Behaviour and the rules
-contract are unchanged and remain in [`README.md`](README.md) and
-[`UI_CHECKLIST.md`](UI_CHECKLIST.md); the region diagram in `README.md` is the
-authoritative layout.
-
-The migration tables in revision 1.1 (§11.2 token map, §15 phase sequencing,
-§14 probes) are obsolete: the token names survived, their values and meaning
-did not. `yarn ie:tokens:check` and `yarn ie:contrast` remain the gates, and
-both read `src/imperialElegy/design/tokens.json`.
+The timeline is 56 px high, the seat row 48 px. The archive reserves `clamp(320px, 27vw, 420px)` until collapsed. `mobileTab` is the shared page state. Page changes leave the map mounted. Each page retains its own scroll container. Hidden hotseat clients continue driving bots without rendering private pages. See [UI acceptance](UI_CHECKLIST.md) for the release checks.

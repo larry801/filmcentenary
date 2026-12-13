@@ -280,7 +280,7 @@ test.describe("map space search", () => {
 
     test("view and find stay usable alongside the hand and dismiss on outside press", async ({page}) => {
         await page.goto("/localIE");
-        await page.getByTestId("ie-map-hud-hand").click();
+        await page.getByTestId("ie-turn-tab-hand").click();
         const hand = page.getByTestId("ie-hand-tray");
         await expect(hand).toBeVisible();
         await page.getByTestId("ie-map-menu").click();
@@ -291,8 +291,9 @@ test.describe("map space search", () => {
         const panel = page.getByTestId("ie-picker-panel");
         await expect(panel).toBeVisible();
         const drawer = (await hand.boundingBox())!;
-        expect((await panel.boundingBox())!.x).toBeGreaterThanOrEqual(drawer.x + drawer.width);
-        await page.getByTestId("ie-map-hud-hand").click();
+        const bounds = (await panel.boundingBox())!;
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(drawer.x);
+        await page.getByTestId("ie-turn-tab-action").click();
         await expect(panel).toBeHidden();
     });
 });
@@ -424,45 +425,12 @@ test.describe("the map's framing menu", () => {
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
 
-    test("the HUD's Hand button opens the same left drawer as the status row", async ({page}) => {
+    test("the full-screen hand opens the archive and Escape restores the panorama", async ({page}) => {
         await page.goto("/localIE");
         await page.getByTestId("ie-map-fullscreen").click();
-        // The mode hides the status row, so this HUD button is the hand's only
-        // route there ("帝国挽歌全屏模式找不到手牌面板").
         const tray = page.getByTestId("ie-hand-tray");
         await expect(tray).toBeHidden();
-        const button = page.getByTestId("ie-map-hud-hand");
-        await expect(button).toHaveAttribute("aria-expanded", "false");
-        await button.click();
-        await expect(tray).toBeVisible();
-        await expect(tray).toHaveAttribute("data-open", "true");
-        await expect(button).toHaveAttribute("aria-expanded", "true");
-
-        // It is the table's left-edge drawer: flush left, its own width, and as
-        // tall as the table — not the old bottom sheet.
-        const table = (await page.locator(".ie-table").boundingBox())!;
-        const sheet = (await tray.boundingBox())!;
-        const hud = (await page.getByTestId("ie-map-hud").boundingBox())!;
-        expect(sheet.x).toBeLessThanOrEqual(1);
-        expect(sheet.y).toBeGreaterThanOrEqual(table.y - 1);
-        expect(sheet.width).toBeGreaterThanOrEqual(240);
-        expect(sheet.width).toBeLessThanOrEqual(349);
-        expect(sheet.y + sheet.height).toBeGreaterThanOrEqual(table.y + table.height - 2);
-        // The bar slides clear of the open drawer, so its Hand button stays pressable.
-        expect(hud.x).toBeGreaterThanOrEqual(sheet.x + sheet.width - 1);
-
-        // The map kept its height: the drawer is drawn over it, not in its grid.
-        const board = await page.locator(".ie-board").boundingBox();
-        expect(board!.height).toBeGreaterThan(900 - 4);
-
-        // It closes again from the same button, and the mode survives.
-        await button.click();
-        await expect(tray).toBeHidden();
-        await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
-        await expect(button).toHaveAttribute("aria-expanded", "false");
-
-        // The drawer owns `Esc` first, like the Orders drawer: close, then leave.
-        await button.click();
+        await page.getByTestId("ie-map-hud-hand").click();
         await expect(tray).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(tray).toBeHidden();
@@ -471,53 +439,14 @@ test.describe("the map's framing menu", () => {
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
 
-    test("the floating bar's Orders and Hand buttons open exclusive left drawers", async ({page}) => {
+    test("collapsing the archive gives the map the entire width", async ({page}) => {
         await page.goto("/localIE");
-        const orders = page.locator(".ie-turn-slot");
-        const hand = page.getByTestId("ie-hand-tray");
-        const footer = page.locator(".ie-map-footer");
-        const table = (await page.locator(".ie-table").boundingBox())!;
-        await expect(orders).toBeHidden();
-        await expect(hand).toBeHidden();
-        // The status row's text toggles are gone; the bar owns both routes.
-        await expect(page.getByTestId("ie-panel-toggle")).toHaveCount(0);
-        await expect(page.getByTestId("ie-hand-toggle")).toHaveCount(0);
-        // It is a column, not a row: Orders sits above Hand.
-        const ordersButton = (await page.getByTestId("ie-map-hud-orders").boundingBox())!;
-        const handButton = (await page.getByTestId("ie-map-hud-hand").boundingBox())!;
-        expect(handButton.y).toBeGreaterThanOrEqual(ordersButton.y + ordersButton.height - 1);
-
-        // Orders: flush left, and the space card steps aside on the left.
+        await expect(page.getByTestId("ie-dock")).toBeVisible();
+        await page.getByTestId("ie-panel-close").click();
+        await expect(page.getByTestId("ie-dock")).toBeHidden();
+        expect((await page.locator(".ie-map-region").boundingBox())!.width).toBeCloseTo((await page.locator(".ie-table").boundingBox())!.width, 0);
         await page.getByTestId("ie-map-hud-orders").click();
-        await expect(orders).toBeVisible();
-        await expect(orders).toHaveAttribute("data-open", "true");
-        const ordersBox = (await orders.boundingBox())!;
-        expect(ordersBox.x).toBeLessThanOrEqual(table.x + 1);
-        expect(ordersBox.width).toBeGreaterThanOrEqual(240);
-        expect(ordersBox.width).toBeLessThanOrEqual(349);
-        expect(await footer.evaluate((node) => getComputedStyle(node).paddingLeft)).toBe("358px");
-
-        // Hand: opening it closes Orders, and the gutter follows it.
-        await page.getByTestId("ie-map-hud-hand").click();
-        await expect(hand).toBeVisible();
-        await expect(hand).toHaveAttribute("data-open", "true");
-        await expect(orders).toBeHidden();
-        await expect(orders).toHaveAttribute("data-open", "false");
-        const handBox = (await hand.boundingBox())!;
-        expect(handBox.x).toBeLessThanOrEqual(table.x + 1);
-        expect(handBox.width).toBeGreaterThanOrEqual(240);
-        expect(handBox.width).toBeLessThanOrEqual(349);
-        expect(await footer.evaluate((node) => getComputedStyle(node).paddingLeft)).toBe("358px");
-
-        // Esc closes it, and the gutter returns with it.
-        await page.keyboard.press("Escape");
-        await expect(hand).toBeHidden();
-        expect(await footer.evaluate((node) => getComputedStyle(node).paddingLeft)).toBe("0px");
-
-        // Opening Orders again is one press; the two never sit side by side.
-        await page.getByTestId("ie-map-hud-orders").click();
-        await expect(orders).toBeVisible();
-        await expect(hand).toBeHidden();
+        await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
     });
 });
 
