@@ -1072,8 +1072,12 @@ export const IEMap = React.memo(
                   </g>
                 ))}
                 {/* Printed continent names: they orient the eye far faster than
-                    the coastlines alone at fit zoom. */}
-                <g pointerEvents="none" fill="#a5926f" opacity={0.64}
+                    the coastlines alone at fit zoom. They are paper text, so they
+                    take `--ie-ink-muted` (5.30:1 on paper) — the old #a5926f at
+                    0.64 alpha composited to 1.65:1 on the land fill and was
+                    unreadable (MINIMAL_UI §4.5, rule 4). The lettering stays
+                    decorative: no opacity, since any alpha rides the contrast down. */}
+                <g pointerEvents="none" fill="var(--ie-ink-muted)"
                   fontFamily="Georgia, 'Times New Roman', serif" fontStyle="italic" letterSpacing="0.35em">
                   {CONTINENTS.map((continent) => (
                     <text key={continent.name} x={continent.x} y={continent.y}
