@@ -255,6 +255,9 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 
 .ie-unit-token { display: block; overflow: visible; pointer-events: none; }
 
+.ie-unit-token.ie-power-pip-neutral { color: var(--ie-power-neutral-on-fill); }
+
+.ie-unit-token.ie-power-pip-neutral > :is(rect, circle):not(.ie-unit-token-deck),
 .ie-unit-token > polygon { fill: var(--ie-power-neutral); stroke: var(--ie-paper); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 
 .ie-unit-token-deck { fill: var(--ie-ink); stroke: none; }

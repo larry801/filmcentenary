@@ -109,9 +109,6 @@ const roleOf = (kind: UnitKind): string => {
       return "squadron";
     case "dreadnought":
       return "dreadnought";
-    // A minor, rebel, Italian or US army prints on the same square as a power
-    // army; the stack summary leaves those owners off the table, so this only
-    // ever answers a defensive call.
     default:
       return "army";
   }

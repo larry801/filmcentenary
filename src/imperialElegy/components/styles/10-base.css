@@ -136,9 +136,8 @@
 
 .ie-local-boards { position: relative; flex: 1 1 0; min-height: 0; }
 
-.ie-local-boards > .ie-seat > * { height: 100%; min-height: 0; }
-
-.ie-local .ie-board { height: 100%; }
+.ie-local-boards > .ie-seat > *,
+.ie-local-boards > .ie-seat .ie-board { height: 100%; min-height: 0; }
 
 .ie-local-setup { height: auto; min-height: calc(100dvh - 48px); overflow: auto; }
 

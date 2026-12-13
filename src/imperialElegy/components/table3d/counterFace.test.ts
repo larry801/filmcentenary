@@ -62,3 +62,11 @@ test("a power the palette does not name falls back to the neutral counter", () =
   const face = counterFace("XX", "army", false, palette);
   expect(face.fill).toBe(palette.neutral.fill);
 });
+
+test("minor counters carry their owner's mark on the neutral face", () => {
+  expect(counterFace("Bavaria", "minorArmy", true, palette)).toMatchObject({
+    ...palette.neutral, shape: "army", mark: "BAV", reduced: true,
+  });
+  expect(counterFace("Denmark", "squadron", false, palette)).toMatchObject({shape: "ship", mark: "DEN"});
+  expect(counterFace("Two Sicilies", "minorArmy", false, palette).mark).toBe("TS");
+});

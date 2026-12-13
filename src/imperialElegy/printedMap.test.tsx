@@ -28,6 +28,18 @@ test("the live map prints flags on every controlled counter", () => {
   expect((html.match(/data-flag="/g) ?? []).length).toBeGreaterThan(100);
 });
 
+test.each([
+  ["belgium", "Belgium", "minorArmy", "false", "BEL"],
+  ["saxony", "Saxony", "minorArmy", "true", "SAX"],
+  ["denmark", "Denmark", "squadron", "true", "DEN"],
+] as const)("the campaign shows the minor counter in %s", (space, owner, kind, reduced, mark) => {
+  const token = render("zh_CN", space).match(new RegExp(`<svg [^>]*data-testid="ie-token-${space}-0".*?</svg>`))?.[0];
+  expect(token).toContain(`data-power="${owner}"`);
+  expect(token).toContain(`data-kind="${kind}"`);
+  expect(token).toContain(`data-reduced="${reduced}"`);
+  expect(token).toContain(`>${mark}</text>`);
+});
+
 test("the live map uses printed nameplates instead of free-floating labels", () => {
   const html = render("zh_CN", "malta");
   expect((html.match(/data-testid="ie-printed-nameplate"/g) ?? []).length).toBeGreaterThan(8);

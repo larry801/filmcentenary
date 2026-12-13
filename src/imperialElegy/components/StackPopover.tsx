@@ -19,10 +19,10 @@
  * opened it — a card opened by *hover* must not steal focus.
  */
 import React from "react";
-import type {ImperialElegyState, Power, PowerOrMinor, SpaceId, UnitKind} from "../types";
+import type {ImperialElegyState, Power, SpaceId, UnitKind} from "../types";
 import {SPACES, neighboursOf, spaceLabel} from "../constant/spaces";
 import {effectiveKeyType, hasLoc} from "../engine/rules";
-import {AU_NAMES} from "./seatNames";
+import {counterOwnerName} from "./UnitToken";
 import {bi, controlLabel, ottomanArmyVariantLabel, ukArmyVariantLabel} from "./boardHelpers";
 import {spaceFlashpointNames} from "./flashpointHints";
 import type {ieT} from "./i18n";
@@ -30,7 +30,6 @@ import {spaceFacts, type SpaceFacts} from "./spaceFacts";
 import type {StackEntry} from "./stackSummary";
 
 export interface StackPopoverProps {
-  /** The major-power stack groups; the fallback list, and the card's own map tokens. */
   entries: StackEntry[];
   locale: "en" | "zh_CN";
   open: boolean;
@@ -58,27 +57,13 @@ export interface StackPopoverProps {
 const kindName = (locale: "en" | "zh_CN", kind: UnitKind): string => {
   switch (kind) {
     case "army": return bi(locale, "Army", "军团");
+    case "minorArmy": return bi(locale, "Minor army", "小国军团");
     case "reserveArmy": return bi(locale, "Reserve army", "预备军");
     case "eliteCorps": return bi(locale, "Elite Corps", "精锐军");
     case "expeditionary": return bi(locale, "Expeditionary force", "远征军");
     case "squadron": return bi(locale, "Squadron", "舰队");
     case "dreadnought": return bi(locale, "Dreadnought", "无畏舰");
     default: return bi(locale, "Unit", "单位");
-  }
-};
-
-const powerName = (locale: "en" | "zh_CN", power: PowerOrMinor, auFormed: boolean): string => {
-  switch (power) {
-    case "GE": return bi(locale, "Germany", "德国");
-    case "UK": return bi(locale, "Britain", "英国");
-    case "FR": return bi(locale, "France", "法国");
-    case "AU": return (auFormed ? AU_NAMES.formed : AU_NAMES.empire)[locale === "en" ? "en" : "zh_CN"];
-    case "RU": return bi(locale, "Russia", "俄国");
-    case "OT": return bi(locale, "Ottoman Empire", "奥斯曼");
-    case "US": return bi(locale, "United States", "美国");
-    case "IT": return bi(locale, "Italy", "意大利");
-    // A rebel's owner is "REBEL:<name>"; the name itself is the readable half.
-    default: return String(power).replace(/^REBEL:/, "");
   }
 };
 
@@ -139,7 +124,7 @@ const UnitRows = ({
               ? ottomanArmyVariantLabel(locale, entry.ottoman, entry.kind === "reserveArmy")
               : kindName(locale, entry.kind)}
         </span>
-        <span className="ie-stack-popover-power">{powerName(locale, entry.power, auFormed)}</span>
+        <span className="ie-stack-popover-power">{counterOwnerName(locale, entry.power, auFormed)}</span>
         <span className="ie-stack-popover-count">×{entry.count}</span>
         {entry.reduced && (
           <span className="ie-stack-popover-reduced">{bi(locale, "reduced", "受损")}</span>
@@ -345,16 +330,7 @@ export const StackPopover = ({
       {full ? (
         <SpaceCardBody G={G as ImperialElegyState} space={space as SpaceId} locale={locale}
           auFormed={auFormed} viewer={viewer} testId={testId}/>
-      ) : entries.length > 0 && <UnitRows groups={
-        entries.map((entry) => ({
-          power: entry.power,
-          kind: entry.kind,
-          count: entry.count,
-          reduced: entry.reduced,
-          ...(entry.variant === undefined ? {} : {variant: entry.variant}),
-          ...(entry.ottoman === undefined ? {} : {ottoman: entry.ottoman}),
-        }))
-      } locale={locale} auFormed={auFormed} testId={testId}/>}
+      ) : entries.length > 0 && <UnitRows groups={entries} locale={locale} auFormed={auFormed} testId={testId}/>}
 
       {mapHint !== null && mapHint !== undefined && mapHint !== "" && (
         <p className="ie-space-tooltip-hint" data-testid="ie-space-tooltip-hint">{mapHint}</p>

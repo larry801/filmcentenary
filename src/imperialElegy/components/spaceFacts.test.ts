@@ -45,8 +45,7 @@ describe("spaceUnitGroups", () => {
     ]);
   });
 
-  test("lists the counters the map's tokens leave out", () => {
-    // `stackSummary` keeps the six majors only; the card also lists a minor's army and a rebel.
+  test("lists the whole stack including rebels", () => {
     const units = [
       unit("m1", {owner: "Serbia"}),
       unit("r1", {owner: "REBEL:Bulgaria"}),
@@ -123,14 +122,14 @@ describe("spaceFacts", () => {
     expect(facts.majorGroups).toEqual([{power: "GE", kind: "army", count: 2, reduced: false}]);
   });
 
-  test("majorGroups is exactly stackSummary, so the card and the tokens agree", () => {
+  test("the card and the tokens agree on major and minor counters", () => {
     const units = [
       unit("a", {owner: "RU", kind: "army", steps: 1}),
       unit("b", {owner: "RU", kind: "army", steps: 2}),
       unit("c", {owner: "OT", kind: "squadron", naval: true}),
-      unit("d", {owner: "Japan"}),
+      unit("d", {owner: "Japan", kind: "minorArmy"}),
     ];
     const facts = spaceFacts(state(units), "berlin");
-    expect(facts.majorGroups).toEqual(stackSummary(units, "berlin"));
+    expect(facts.groups).toEqual(stackSummary(units, "berlin"));
   });
 });
