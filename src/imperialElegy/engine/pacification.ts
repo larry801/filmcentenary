@@ -140,26 +140,38 @@ export const attemptPacification = (
   if (!state) return;
   const value = state.pacification ?? 0;
   const modifier = pacificationModifier(G, power, space);
-  const roll =
-    die(ctx, 6) + die(ctx, 6) + value + (hasAdjacentNaval(G, power, space) ? 1 : 0) + modifier.drm;
+  const dice: [number, number] = [die(ctx, 6), die(ctx, 6)];
+  const navalBonus = hasAdjacentNaval(G, power, space) ? 1 : 0;
+  const roll = dice[0] + dice[1] + value + navalBonus + modifier.drm;
   const target = pacificationTarget(G, space);
+  const success = roll >= target;
+  const gainedControl = success && state.control !== power;
+  const tracks = ["territorialKeys", "colonialKeys", "arabKeys"] as const;
+  const keysBefore = tracks.map(track => ({track, before: G.powers[power][track] ?? 0}));
   notePacificationAttempt(G, power, space);
-  if (roll >= target) {
+  if (success) {
     // An uncontrolled space becomes controlled; an event marker in a space the
     // power already controls simply goes away (12.11.2).
-    if (state.control !== power) setSpaceControl(G, space, power, {clearInfluence: true});
+    if (gainedControl) setSpaceControl(G, space, power, {clearInfluence: true});
     state.pacification = 0;
     state.pacificationMarker = false;
     // 12.11.2: "Remove the counter once the space is pacified."
     if (G.persistent?.goe === space) delete G.persistent.goe;
     if (G.persistent?.boers === space) delete G.persistent.boers;
     recomputeTracks(G);
-    log(G, power, "pacified", {space, roll, cost, target});
   } else {
     state.pacification = value + 1;
     state.pacificationMarker = true;
-    log(G, power, "pacificationFailed", {space, roll, cost, target});
   }
+  G.pacificationReport = {
+    id: `pacification-${G.turn}-${G.nextLogId}`,
+    power, space, cost, dice, markerBefore: value, navalBonus, unitReasons: modifier.reasons,
+    total: roll, target, success, gainedControl,
+    markerAfter: state.pacificationMarker ? state.pacification : null,
+    keyChanges: keysBefore.map(({track, before}) => ({track, before, after: G.powers[power][track] ?? 0}))
+      .filter(({before, after}) => before !== after),
+  };
+  log(G, power, success ? "pacified" : "pacificationFailed", {space, roll, cost, target});
 };
 
 /** 12.11.2's special targets: Graveyard of Empires 12+, the Boers 11+. */

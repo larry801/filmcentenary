@@ -1457,6 +1457,7 @@ export interface ImperialElegyState {
    * board visual for every seat (not only the log line).  A newer roll replaces it.
    */
   italyTableReport?: ItalyTableReport | null;
+  pacificationReport?: PacificationReport | null;
   /** Pending decision that blocks the active action. */
   pending: PendingDecision | null;
   /** Stack of suspended decisions (nested responses). */
@@ -1801,6 +1802,23 @@ export interface CityOfLightReport {
   pointsBefore: number;
   /** The counter after the roll, capped at the printed six. */
   points: number;
+}
+
+export interface PacificationReport {
+  id: string;
+  power: Power;
+  space: SpaceId;
+  cost: number;
+  dice: [number, number];
+  markerBefore: number;
+  navalBonus: number;
+  unitReasons: string[];
+  total: number;
+  target: number;
+  success: boolean;
+  gainedControl: boolean;
+  markerAfter: number | null;
+  keyChanges: {track: "territorialKeys" | "colonialKeys" | "arabKeys"; before: number; after: number}[];
 }
 
 /**
