@@ -348,6 +348,8 @@ describe("19.7 ordinary naval retreat choice", () => {
     }
     placeUnit(G, "GE", "squadron", "baltic-sea", 2);
     finishBattle(G, makeCtx([], seat("FR")));
+    expect(G.battleReport?.defenderUnits).toContainEqual(expect.objectContaining({unitId: fr, steps: 2, eliminated: true}));
+    expect(G.battleReport?.defenderLosses).toBe(0);
     confirmReview(G, makeCtx());
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(resolvePending(G, makeCtx([], seat("GE")), "stay")).toBeUndefined();

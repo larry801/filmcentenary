@@ -9,14 +9,14 @@ import {ImperialElegyGameDef} from "../../src/imperialElegy/game";
 import {redactForView} from "../../src/imperialElegy/engine/privacy";
 import {setupImperialElegy} from "../../src/imperialElegy/engine/setup";
 import type {ScenarioId} from "../../src/imperialElegy/constant/scenarios";
-import {botDecision, phaseExitMove} from "../../src/imperialElegy/engine/bot";
+import {botDecision, phaseExitMove, type PacificationPolicy} from "../../src/imperialElegy/engine/bot";
 import {ImperialElegyState, POWERS, Power} from "../../src/imperialElegy/types";
 import {ensureStateDefaults} from "../../src/imperialElegy/engine/migrations";
 import {SPACES, isNavalBox, neighboursOf, portBoxes} from "../../src/imperialElegy/constant/spaces";
 import {planNavalMove} from "../../src/imperialElegy/engine/navalMovement";
 import {amphibiousAssaultCheck, navalInterceptCheck} from "../../src/imperialElegy/moves";
 import {isArmyKind, landUnitsIn, allied, movementEndProblem, warDeclarationEntitlement} from "../../src/imperialElegy/engine/rules";
-import {hasCounterFor} from "../../src/imperialElegy/engine/counters";
+import {hasCounterFor, hasOttomanArmyCounterFor, hasUkArmyCounterFor} from "../../src/imperialElegy/engine/counters";
 import {placeUnit} from "../../src/imperialElegy/engine/effects";
 import {atWar, commandsAlliedMinor, controlledBy, maneuverDestinationProblem, friendlySpace, hostileOwner, navalUnitsIn, ownsKey, PORT_NAVAL_LIMIT} from "../../src/imperialElegy/engine/rules";
 import {performGwManeuver} from "../../src/imperialElegy/engine/greatWarFlow";
@@ -35,6 +35,7 @@ export interface SimOptions {
   /** Advance a unit toward the nearest enemy when the bot would otherwise pass, driving contact/battles/retreats. */
   aggressive?: boolean;
   declineColonialTransfers?: boolean;
+  shouldPacify?: PacificationPolicy;
   /** Declare a legal limited war in the action phase; the Rule 34 bot never does, so `wartime` would be skipped. */
   war?: boolean;
   /** Build fleets, sail them and fight naval battles (19.1–19.9, 19.0 contact). */
@@ -176,7 +177,11 @@ const simStageAmphibious = (G: ImperialElegyState, ctx: Ctx): void => {
       const present = landUnitsIn(G, box).filter((unit) => unit.owner === power && isArmyKind(unit.kind)).length;
       // Staging must respect 4.2 like a real build, or the census reports an
       // unreachable state.
-      for (let i = present; i < 2 && hasCounterFor(G, power, "army"); i += 1) placeUnit(G, power, "army", box, 2);
+      for (let count = present; count < 2 && hasCounterFor(G, power, "army"); count += 1) {
+        if (power === "OT" && !hasOttomanArmyCounterFor(G, "turkish")) break;
+        if (power === "UK" && !hasUkArmyCounterFor(G, "british")) break;
+        placeUnit(G, power, "army", box, 2);
+      }
       if (navalUnitsIn(G, box).filter((unit) => unit.owner === power).length === 0 && hasCounterFor(G, power, "squadron")) {
         placeUnit(G, power, "squadron", box, 2);
       }
@@ -635,7 +640,7 @@ export function runSeededGame(opts: SimOptions): SimResult {
           if (!pendingView.options || pendingView.options.length === 0) return {move: "declinePending", args: []};
           return {move: "resolvePending", args: [pendingView.options[0].id]};
         }
-        const botMove = botDecision(view, state.ctx, power as Power);
+        const botMove = botDecision(view, state.ctx, power as Power, opts.shouldPacify);
         // In wartime the Rule 34 bot only passes; a naval sortie opens 19.1.
         if (opts.navy && state.ctx.phase === "wartime" && botMove.move === "passWarMove") {
           const naval = navalAction(view, power as Power);

@@ -3,7 +3,7 @@ import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, SpaceId} from "../types";
 import {SPACES, isNavalBox} from "../constant/spaces";
 import {isIndependentIndia, pacificationModifier} from "./characteristics";
-import {die, hasPacificationMarker, isArmyKind, isPower, landUnitsIn, log, navalUnitsIn, setSpaceControl} from "./rules";
+import {die, hasPacificationMarker, isPower, landUnitsIn, log, navalUnitsIn, setSpaceControl} from "./rules";
 
 /** Why 12.11's pacification action cannot be taken here, or null when it can. */
 export type PacificationProblem =
@@ -74,7 +74,7 @@ export const pacificationProblem = (
   }
   // 12.11: a land unit must be in the space.  Any of the actor's own land
   // units counts; an allied minor's army does not pacify on its own.
-  if (!landUnitsIn(G, space).some((unit) => unit.owner === power && isArmyKind(unit.kind))) {
+  if (!landUnitsIn(G, space).some((unit) => unit.owner === power)) {
     return "no-land-unit";
   }
   if (rebelPresent(G, space)) return "rebel-present";
