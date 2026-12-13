@@ -65,7 +65,7 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--ie-radius-sm);
-  color: var(--ie-brass-ink);
+  color: var(--ie-brass-soft);
   font-size: var(--ie-font-xs);
   cursor: pointer;
 }
@@ -76,7 +76,7 @@
 
 .ie-picker-regions .ie-chip { cursor: pointer; min-height: 28px; background: var(--ie-panel); border: 1px solid var(--ie-rule-strong); color: var(--ie-on-dark-2); }
 
-.ie-picker-regions .ie-chip[aria-pressed="true"] { background: var(--ie-brass); color: var(--ie-paper); border-color: var(--ie-brass); }
+.ie-picker-regions .ie-chip[aria-pressed="true"] { background: var(--ie-brass); color: var(--ie-table); border-color: var(--ie-brass); }
 
 .ie-picker-list { list-style: none; margin: 0; padding: 0; overflow: auto; max-height: min(36dvh, 280px); background: var(--ie-panel); }
 
@@ -106,7 +106,7 @@
 
 .ie-picker-item.target .ie-picker-name::before { content: "◆ "; color: var(--ie-focus-dark); }
 
-.ie-picker-item.selected { background: var(--ie-rule); color: var(--ie-on-dark); }
+.ie-picker-item.selected { background: var(--ie-panel-3); color: var(--ie-on-dark); box-shadow: inset 3px 0 var(--ie-brass); }
 
 .ie-picker-name { overflow-wrap: anywhere; }
 
@@ -200,7 +200,9 @@
 
 .ie-lightbox-bar { display: flex; align-items: center; gap: var(--ie-space-2); padding: 8px 12px; }
 
-.ie-lightbox-title { margin: 0; font-size: var(--ie-font-md); color: var(--ie-brass-soft); }
+.ie-lightbox-title { margin: 0; font-size: var(--ie-font-md); color: var(--ie-brass-ink); }
+
+.ie-lightbox-bar .ie-muted { color: var(--ie-ink-2); }
 
 .ie-lightbox-stage { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; padding: var(--ie-space-2); overflow: auto; }
 
@@ -312,7 +314,7 @@
 
 .ie-stack-popover-title { font-weight: 700; color: var(--ie-ink-2); }
 
-.ie-stack-popover-total { margin-left: auto; color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); }
+.ie-stack-popover-total { margin-left: auto; color: var(--ie-ink-muted); font-size: var(--ie-font-xs); }
 
 .ie-stack-popover-close {
   flex: 0 0 auto;
@@ -330,7 +332,7 @@
   cursor: pointer;
 }
 
-.ie-stack-popover-close:hover { background: var(--ie-panel-3); }
+.ie-stack-popover-close:hover { background: var(--ie-paper-3); }
 
 .ie-stack-popover-close:focus-visible { outline: 2px solid var(--ie-brass); outline-offset: 1px; }
 
@@ -362,7 +364,7 @@
 
 .ie-stack-popover-kind { font-weight: 600; }
 
-.ie-stack-popover-power { color: var(--ie-on-dark-muted); }
+.ie-stack-popover-power { color: var(--ie-ink-muted); }
 
 .ie-stack-popover-count { margin-left: auto; font-weight: 700; }
 
@@ -377,7 +379,7 @@
 
 .ie-space-tooltip-name { font-weight: 700; font-size: var(--ie-font-sm); }
 
-.ie-space-tooltip-type { color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); }
+.ie-space-tooltip-type { color: var(--ie-ink-muted); font-size: var(--ie-font-xs); }
 
 .ie-stack-popover-heading {
   flex: 1 1 100%;
@@ -391,7 +393,7 @@
 .ie-space-tooltip-row,
 .ie-space-tooltip-units { display: flex; align-items: baseline; justify-content: flex-start; gap: var(--ie-space-1); }
 
-.ie-space-tooltip-k { flex: 0 0 auto; color: var(--ie-on-dark-muted); }
+.ie-space-tooltip-k { flex: 0 0 auto; color: var(--ie-ink-muted); }
 
 /* A wrapped value (a long frontier list) keeps its second line under the first:
    the row's default centring put it under the middle of the card. */
@@ -399,13 +401,13 @@
 
 .ie-space-tooltip-units { margin-top: 2px; font-weight: 600; }
 
-.ie-space-tooltip-note { margin: 0; color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); }
+.ie-space-tooltip-note { margin: 0; color: var(--ie-ink-muted); font-size: var(--ie-font-xs); }
 
-.ie-space-tooltip-hint { margin: 2px 0 0; color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); }
+.ie-space-tooltip-hint { margin: 2px 0 0; color: var(--ie-ink-muted); font-size: var(--ie-font-xs); }
 
 .ie-space-tooltip-act { border-top: 1px solid var(--ie-rule); padding-top: 3px; }
 
-.ie-space-tooltip-empty { margin: 0; color: var(--ie-on-dark-muted); }
+.ie-space-tooltip-empty { margin: 0; color: var(--ie-ink-muted); }
 
 /* The card's own list shares the stack popover's rows, but a space can hold
    several owners' counters, so it scrolls before it grows past the map. */

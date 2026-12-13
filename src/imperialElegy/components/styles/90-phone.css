@@ -362,8 +362,6 @@
     height: 15px;
     padding: 0 3px;
     border-radius: var(--ie-radius-sm);
-    background: var(--ie-warn);
-    color: var(--ie-table-2);
     font-size: 12px;
     font-weight: 700;
     line-height: 1;

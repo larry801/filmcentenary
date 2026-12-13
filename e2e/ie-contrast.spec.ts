@@ -1,0 +1,60 @@
+import {expect, test, type Locator} from "@playwright/test";
+
+async function expectReadable(label: Locator) {
+    await expect(label).toBeVisible();
+    const ratio = await label.evaluate(element => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext("2d")!;
+        const luminance = () => {
+            const channels = Array.from(context.getImageData(0, 0, 1, 1).data, value => {
+                const channel = value / 255;
+                return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+        };
+        const paint = (color: string) => {
+            context.fillStyle = color;
+            context.fillRect(0, 0, 1, 1);
+        };
+        const layers = [];
+        for (let node: Element | null = element; node; node = node.parentElement) {
+            layers.unshift(getComputedStyle(node).backgroundColor);
+        }
+        paint("white");
+        layers.forEach(paint);
+        const background = luminance();
+        context.globalAlpha = Number(getComputedStyle(element).opacity);
+        paint(getComputedStyle(element).color);
+        const text = luminance();
+        return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
+    });
+    expect(ratio, label.toString()).toBeGreaterThanOrEqual(4.5);
+}
+
+for (const width of [390, 1440]) {
+    test(`map search, paper details and hand controls keep readable text at ${width}px`, async ({page}) => {
+        await page.setViewportSize({width, height: 900});
+        await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
+        await page.goto("/localIE");
+        const board = page.locator('.ie-seat[data-active="true"] .ie-board');
+        await board.getByTestId("ie-map-find").click();
+        await expectReadable(board.locator('.ie-picker-regions [aria-pressed="true"]').first());
+        await board.getByTestId("ie-picker-search").fill("柏林");
+        await expectReadable(board.getByTestId("ie-picker-locate-berlin"));
+        await board.getByTestId("ie-picker-item-berlin").click();
+        await board.getByTestId("ie-map-space-info").press("Enter");
+        const details = board.getByTestId("ie-stack-popover-berlin");
+        await expectReadable(details.locator(".ie-space-tooltip-type"));
+        await expectReadable(details.locator(".ie-space-tooltip-k").first());
+        const close = details.locator(".ie-stack-popover-close");
+        await close.hover();
+        await expectReadable(close);
+        await close.click();
+
+        await board.getByTestId(width < 768 ? "ie-mobile-tab-hand" : "ie-map-hud-hand").click();
+        await board.locator(".ie-hand .ie-card-open").first().press("Enter");
+        await expectReadable(board.getByTestId("ie-card-inspector-close"));
+        await expectReadable(board.locator(".ie-card-inspector-actions button:disabled").first());
+    });
+}

@@ -7,7 +7,7 @@
   outline: 2px solid var(--ie-focus-dark);
   outline-offset: 2px;
 }
-.ie-surface ::selection { background: var(--ie-brass-soft); color: var(--ie-paper); }
+.ie-surface ::selection { background: var(--ie-brass-soft); color: var(--ie-table); }
 
 .ie-surface, .ie-surface * { box-sizing: border-box; }
 
@@ -49,13 +49,19 @@
 
 .ie-btn.secondary:hover:not(:disabled) { background: var(--ie-panel-3); }
 
-.ie-btn:disabled { opacity: .4; cursor: not-allowed; filter: grayscale(.5); }
-
 .ie-btn.selected, .ie-btn.secondary.selected { outline: 2px solid var(--ie-brass-soft); outline-offset: 1px; }
 
 .ie-btn.danger { background: var(--ie-overprint); color: var(--ie-paper); border-color: var(--ie-overprint-border-dark); }
 
 .ie-btn.danger:hover:not(:disabled) { background: var(--ie-overprint); border-color: var(--ie-overprint-text-dark); }
+
+.ie-surface :is(.ie-btn, .ie-mpit-track, .ie-pending-options button, .ie-card-actions button,
+  .ie-card-more-actions button, .ie-card-inspector-actions button, .ie-inspector-actions button):disabled {
+  background: var(--ie-panel-2);
+  color: var(--ie-on-dark-muted);
+  border: 1px dashed var(--ie-rule-strong);
+  cursor: not-allowed;
+}
 
 .ie-mini { font-size: var(--ie-font-xs); padding: 3px 7px; min-height: 30px; }
 
@@ -75,6 +81,8 @@
 }
 
 .ie-select:focus, .ie-input:focus { outline: 1px solid var(--ie-brass); }
+
+.ie-input::placeholder { color: var(--ie-on-dark-muted); opacity: 1; }
 
 /* ---------------------------------------------------------------- misc */
 .ie-link { color: var(--ie-brass-soft); }

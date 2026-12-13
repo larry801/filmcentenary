@@ -277,7 +277,7 @@
   border: 1px solid var(--ie-rule-strong);
   border-radius: 2px;
   background: var(--ie-panel);
-  color: var(--ie-ink);
+  color: var(--ie-on-dark);
   cursor: pointer;
   list-style: none;
   font-size: var(--ie-font-sm);
@@ -315,7 +315,7 @@
   border: 1px solid var(--ie-rule-strong);
   border-radius: 2px;
   background: var(--ie-panel);
-  color: var(--ie-ink);
+  color: var(--ie-on-dark);
   cursor: pointer;
 }
 
@@ -330,9 +330,6 @@
 .ie-hand .ie-card-more-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 44vh; overflow: auto; }
 
 .ie-card-more-actions button:hover:not(:disabled) { background: var(--ie-panel-3); }
-
-.ie-card-more-actions button:disabled { opacity: .45; cursor: not-allowed; }
-
 
 .ie-tray-extras { display: flex; gap: var(--ie-space-2); align-items: flex-start; flex: 0 0 auto; height: 100%; overflow: hidden; }
 
@@ -451,7 +448,7 @@ img.ie-card-face { background: var(--ie-paper-2); }
   min-height: 34px;
   border: 1px solid var(--ie-rule-strong);
   background: var(--ie-panel);
-  color: var(--ie-ink);
+  color: var(--ie-on-dark);
   border-radius: var(--ie-radius-sm);
   cursor: pointer;
   white-space: normal;
@@ -460,9 +457,7 @@ img.ie-card-face { background: var(--ie-paper-2); }
 
 .ie-card-actions button:hover:not(:disabled) { background: var(--ie-panel-3); }
 
-.ie-card-actions button:disabled { opacity: .42; cursor: not-allowed; background: var(--ie-panel-2); border-color: var(--ie-rule-strong); }
-
-.ie-card-actions button.ie-card-primary { background: var(--ie-brass-soft); border-color: var(--ie-brass-ink); color: var(--ie-paper); font-weight: 600; }
+.ie-card-actions button.ie-card-primary:not(:disabled) { background: var(--ie-brass-soft); border-color: var(--ie-brass-ink); color: var(--ie-table); font-weight: 600; }
 
 .ie-card-actions button.ie-card-primary:hover:not(:disabled) { background: var(--ie-brass); }
 
@@ -537,7 +532,7 @@ img.ie-card-face { background: var(--ie-paper-2); }
   border: 1px solid var(--ie-brass);
   border-radius: var(--ie-radius-sm);
   background: var(--ie-brass);
-  color: var(--ie-paper);
+  color: var(--ie-table);
   font-size: var(--ie-font-md);
   cursor: pointer;
 }
@@ -572,13 +567,11 @@ img.ie-card-face { background: var(--ie-paper-2); }
   border: 1px solid var(--ie-rule-strong);
   border-radius: var(--ie-radius-sm);
   background: var(--ie-panel);
-  color: var(--ie-ink);
+  color: var(--ie-on-dark);
   font-size: var(--ie-font-xs);
   font-weight: 600;
   cursor: pointer;
 }
-
-.ie-card-inspector-actions button:disabled, .ie-inspector-actions button:disabled { opacity: .42; cursor: not-allowed; }
 
 .ie-card-inspector-unavailable, .ie-inspector-unavailable {
   border-top: 1px dashed var(--ie-rule-strong);

@@ -57,7 +57,7 @@
 .ie-printed-notice {
   max-width: 1700px;
   margin: 0 auto 12px;
-  color: var(--ie-paper-3);
+  color: var(--ie-on-dark-2);
   font-size: 13px;
 }
 
