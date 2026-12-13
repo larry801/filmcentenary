@@ -43,16 +43,19 @@ import {CardDetail} from "./board/panels/CardDetail";
 import {SpaceDetail} from "./board/panels/SpaceDetail";
 import {IntelPanel} from "./board/panels/IntelPanel";
 import {StatusOverlay} from "./board/StatusOverlay";
+import {SettlementPanel} from "./SettlementPanel";
 export * from "./board/helpers";
 
 export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
     const board = useBoardState(props);
+    const review = props.G.settlementReviews?.[0];
     const {setMode, G, ctx, log, moves, playerID, matchID, vqLocale, militaryGoal, selected, isDesktop, mobileView, setMobileView, handExpanded, setHandExpanded, selectedCard, setSelectedCard, actionRef, sidebarRef, panelID, mode, from, setFrom, movingUnits, movingLeaders, setTransportZones, actionNotice, setActionNotice, openCard, gregorianTarget, setGregorianTarget, setSelectedActionResponder, selectedAbjurationPower, setSelectedAbjurationPower, confirmAction, setConfirmAction, formationSheetOpen, setFormationSheetOpen, setViewPower, owned, piracyResponder, actionResponders, myActionChoices, actionResponder, responsePower, me, myTurn, switchToTab, phase, ps, cp, hand, canAct, vqCombatRetrieve, mapHighlights, stepInfo, stackPicker, formationSummary, onSelect, space, spaceDef, selectedSea, pendingPower, hasResponse, winterChoiceRequired, needsAction, winterChoiceLabel, winterReturnHint, panelProps} = board;
     // Rule 13.1/16.1/10.6: the first click of a move (or of Spring Deployment)
     // picks the origin, so those highlights are starting points, not targets.
     const originStep = mapHighlights !== undefined && from === null &&
         (mode === "moveLand" || mode === "moveNaval" || mode === "navalTransport" || mode === "spring");
     const actionPanel = () => {
+        if (review) return <VqText>{vqLocale === "en" ? "Review the settlement before continuing." : "请先核对结算，再继续游戏。"}</VqText>;
         if (G.pendingPolishElection) {
             const bidder = G.pendingPolishElection.remaining[0];
             return <PendingPolishElectionPanel G={G} playerID={playerID}
@@ -137,17 +140,19 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
             document.getElementById(`${panelID}-action`)?.focus();
         }}>{i18n.chain.vq.shell.skipToActions}</a>
         <StatusOverlay/>
-        {hasResponse && <div className="vq-response" role="status" aria-live="polite">
+        {review && <SettlementPanel key={`${review.id}-${review.revision}`} review={review} locale={vqLocale}
+            playerID={playerID} moves={moves} onSwitchSeat={props.onSwitchSeat}/>}
+        {!review && hasResponse && <div className="vq-response" role="status" aria-live="polite">
             <span>{i18n.chain.vq.shell.responseNeeded} · {powerName(pendingPower, vqLocale)}{ownerOf(G, pendingPower) === playerID ? ` · ${i18n.chain.vq.shell.yourTurn}` : ` · ${i18n.chain.vq.shell.waiting}`}{switchToTab(pendingPower) !== undefined ? ` · ${switchToTab(pendingPower)}` : ""}</span>
             {!isDesktop && <VqButton small variant="primary" onClick={() => setMobileView("action")}>{i18n.chain.vq.shell.viewResponse}</VqButton>}
         </div>}
-        {!hasResponse && winterChoiceRequired && <div className="vq-response" role="status" aria-live="polite">
+        {!review && !hasResponse && winterChoiceRequired && <div className="vq-response" role="status" aria-live="polite">
             <span>{winterChoiceLabel}{me !== undefined ? ` · ${powerName(me, vqLocale)}` : ""}</span>
             {!isDesktop && <VqButton small variant="primary" onClick={() => setMobileView("action")}>{i18n.chain.vq.shell.viewResponse}</VqButton>}
         </div>}
         {/* Winter return revisions are optional: the automatic move already
             stands, so this only points at the extra choices in Card Draw. */}
-        {!hasResponse && winterReturnHint && <div className="vq-response" role="status" aria-live="polite">
+        {!review && !hasResponse && winterReturnHint && <div className="vq-response" role="status" aria-live="polite">
             <span>{winterChoiceLabel}{me !== undefined ? ` · ${powerName(me, vqLocale)}` : ""}</span>
             {!isDesktop && <VqButton small variant="primary" onClick={() => setMobileView("action")}>{i18n.chain.vq.shell.viewResponse}</VqButton>}
         </div>}

@@ -28,6 +28,13 @@ const setup = (ctx: Ctx) => {
 
 const game = () => ProcessGameConfig({...VirginQueenGameDef, seed: "vq-037-deactivate", setup} as never);
 
+const reviewDeactivation = (reducer: ReturnType<typeof CreateGameReducer>, initial: any) => {
+    let state = initial;
+    const review = state.G.settlementReviews[0];
+    for (const playerID of review.seats) state = reducer(state, {type: "MAKE_MOVE", payload: {type: "confirmSettlement", args: [review.id, review.revision], playerID}});
+    return state;
+};
+
 /** Drive to the Action Phase, confirming every national phase turn. */
 const driveToAction = (reducer: ReturnType<typeof CreateGameReducer>, initial: any) => {
     let state = initial;
@@ -55,6 +62,7 @@ describe("#37 Sublime Porte deactivating the acting major", () => {
         expect(state.G.activePower).toBe("ottoman");
         // Rule 11 restrictions must be gone with the hand.
         expect(passBlockReasons(state.G, "ottoman")).toEqual([]);
+        state = reviewDeactivation(reducer, state);
 
         const next = reducer(state, {type: "MAKE_MOVE", payload: {type: "pass", args: [], playerID: actingSeat}});
         expect(next.transients?.error).toBeUndefined();
@@ -72,6 +80,7 @@ describe("#37 Sublime Porte deactivating the acting major", () => {
         state = reducer(state, {type: "MAKE_MOVE", payload: {type: "playCard", args: [{cardId: "vq-037", asEvent: true}], playerID: actingSeat}});
         // Even if the deactivated power's seat never acts, the next turn order
         // must skip it rather than stall on it.
+        state = reviewDeactivation(reducer, state);
         const next = reducer(state, {type: "MAKE_MOVE", payload: {type: "endImpulse", args: [], playerID: actingSeat}});
         const owner = ownerOf(next.G, next.G.activePower);
         expect(owner).toBeDefined();

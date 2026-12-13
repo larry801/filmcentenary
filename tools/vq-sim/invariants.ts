@@ -701,6 +701,11 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
 
 export const checkPendingWindows = (G: VQGame): string[] => {
     const problems: string[] = [];
+    const review = G.settlementReviews?.[0];
+    if (review && (review.seats.length <= review.confirmed.length || new Set(review.seats).size !== review.seats.length ||
+        new Set(review.confirmed).size !== review.confirmed.length || review.confirmed.some(seat => !review.seats.includes(seat)))) {
+        note(problems, "pending.review", "7", "A", `invalid settlement seats for ${review.id}`);
+    }
     const decider = pendingDecider(G);
     if (decider !== undefined && ownerOf(G, decider) === undefined) {
         note(problems, "pending.owner", "7", "A", `pending decision for ${decider}, which has no controlling seat`);

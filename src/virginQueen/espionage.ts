@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {deferStep, involve} from "./settlementSteps";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
 import {Controller, NavalStack, Power, POWERS, ReligionArea, VQGame, isPower, navalCount, spaceHomes} from "./constant/general";
@@ -105,10 +106,16 @@ const stage = (G: VQGame, ctx: Ctx, responding: Power): void => {
 };
 const finish = (G: VQGame, ctx: Ctx): void => {
     const p = G.pendingEspionage!;
+    involve(ctx, p.power, p.targetPower);
     // #81 was played as a nested response; restore the interrupted action and
     // finish the neutralization it was responding to before ending the stage.
     if (p.walsinghamReturn !== undefined) {
         const outer = p.walsinghamReturn;
+        if (deferStep(ctx, {kind: "espionageReturn", outer})) {
+            delete G.pendingEspionage;
+            eventsOf(ctx).endStage();
+            return;
+        }
         const choice = outer.walsinghamChoice!;
         const step = outer.walsinghamStep!;
         delete p.walsinghamReturn;
@@ -122,7 +129,7 @@ const finish = (G: VQGame, ctx: Ctx): void => {
     // A card event which launched this Espionage action (for example #80 The
     // Black Queen) resolves its remaining printed effect only now, so a nested
     // #81 response cannot lose or duplicate it.
-    if (deferred !== undefined) {
+    if (deferred !== undefined && !deferStep(ctx, {kind: "deferredDraw", ...deferred})) {
         if (deferred.draw !== undefined) drawCards(G, ctx, deferred.power, deferred.draw);
         if (deferred.log !== undefined) pushLog(G, deferred.log);
     }
@@ -667,7 +674,7 @@ const beginWalsinghamResponse = (G: VQGame, ctx: Ctx, outer: PendingEspionage): 
 };
 
 /** Resume the interrupted action after Walsingham's nested sequence finishes. */
-const resumeWalsinghamOuter = (G: VQGame, ctx: Ctx, outer: PendingEspionage,
+export const resumeWalsinghamOuter = (G: VQGame, ctx: Ctx, outer: PendingEspionage,
     choice: string, step: NonNullable<PendingEspionage["walsinghamStep"]>): void => {
     G.pendingEspionage = outer;
     if (step === "event") {

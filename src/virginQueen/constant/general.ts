@@ -809,6 +809,14 @@ export interface SetupLogCode {
 }
 
 export interface VQGame {
+    settlementReviews?: import("../settlement").SettlementReview[];
+    settlementSequence?: number;
+    settlementNext?: import("../settlementSteps").SettlementStep[];
+    settlementWindow?: {stages: Record<string, string>; endTurn?: boolean};
+    settlementVictory?: "annual" | "automatic";
+    victoryBasis?: import("../settlement").ReviewField[];
+    winterComplete?: boolean;
+    colonyCheckDue?: boolean;
     espionage?: import("../espionageTypes").EspionageState;
     pendingEspionage?: import("../espionageTypes").PendingEspionage;
     playerPowers?: Record<string, Power[]>;

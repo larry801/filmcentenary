@@ -104,6 +104,31 @@
     font-weight: 600;
 }
 .vq-response .vq-btn { flex-shrink: 0; }
+.vq-review {
+    position: absolute; z-index: 45; inset: 12px 12px auto auto;
+    width: min(490px, calc(100% - 24px)); max-height: calc(100% - 24px);
+    display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
+    color: var(--vq-ink); background: var(--vq-paper); border: 1px solid var(--vq-rule-2);
+    border-top: 4px solid var(--vq-owed); border-radius: var(--vq-radius); box-shadow: var(--vq-shadow-3);
+    font-size: var(--vq-text-sm); line-height: 1.45; overflow-wrap: anywhere;
+}
+.vq-review header, .vq-review footer, .vq-review-field {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-bottom: 1px solid var(--vq-rule-2);
+}
+.vq-review h2, .vq-review h3, .vq-review p { margin: 4px 0; }
+.vq-review h2 { font-size: 18px; }
+.vq-review h3 { margin-top: 14px; font-size: 15px; }
+.vq-review-body { padding: 12px 14px; overflow-y: auto; overscroll-behavior: contain; }
+.vq-review-field { padding-inline: 0; }
+.vq-review-field span { flex: 1 1 135px; }
+.vq-review footer { justify-content: flex-end; border-top: 1px solid var(--vq-rule-2); background: var(--vq-paper-2); }
+.vq-review input, .vq-review select {
+    box-sizing: border-box; max-width: 100%; min-height: 42px; font-size: 16px; padding: 4px;
+    color: var(--vq-ink); background: var(--vq-paper); border: 1px solid var(--vq-rule-2); border-radius: var(--vq-radius-sm);
+}
+.vq-review input[type=number] { width: 80px; }
+.vq-review input:not([type]) { width: 100%; }
 
 /* Status row.  Collapsed it is still a 44 px row, never a floating card. */
 .vq-status {

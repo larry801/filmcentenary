@@ -27,8 +27,11 @@ const CONFIGS: Config[] = seeds.flatMap((seed) => [
     {label: "campaign-6", seed: `${seed}-c6`, numPlayers: 6, chaos: 0},
     {label: "campaign-6-chaos", seed: `${seed}-c6x`, numPlayers: 6, chaos: 0.35},
     {label: "campaign-2", seed: `${seed}-c2`, numPlayers: 2, chaos: 0.35},
+    {label: "campaign-3", seed: `${seed}-c3`, numPlayers: 3, chaos: 0.35},
+    {label: "campaign-5", seed: `${seed}-c5`, numPlayers: 5, chaos: 0.35},
     {label: "campaign-4", seed: `${seed}-c4`, numPlayers: 4, chaos: 0.35},
     {label: "tournament-6", seed: `${seed}-t6`, scenario: "tournament", numPlayers: 6, chaos: 0.35},
+    ...[2, 3, 4, 5].map(numPlayers => ({label: `tournament-${numPlayers}`, seed: `${seed}-t${numPlayers}`, scenario: "tournament" as const, numPlayers, chaos: 0.35})),
     {label: "tutorial-2", seed: `${seed}-tut`, scenario: "tutorial", numPlayers: 2, chaos: 0.35},
 ]);
 

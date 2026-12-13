@@ -1,6 +1,7 @@
 import {Ctx, Game, PlayerID} from "boardgame.io";
 import {TurnOrder} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
+import {reviewedMoves, reviewedStages, reviewMoves, reviewTurnStart, settlementGuard} from "./settlementFlow";
 import {POWERS, Power, ScenarioID, VQGame} from "./constant/general";
 import {ownerOf, participatingPowers} from "./ownership";
 import {validateSetupData} from "./configuration";
@@ -112,7 +113,9 @@ import {
 import {counterDeal, proposeDeal, respondDeal, withdrawDeal} from "./negotiationMoves";
 import {expireOpenOffer, negotiationState} from "./negotiation";
 
-const turnBegin = (G: VQGame, ctx: Ctx): void => {
+const turnBegin = (G: VQGame, ctx: Ctx): void => reviewTurnStart(G, ctx, beginPowerTurn);
+
+const beginPowerTurn = (G: VQGame, ctx: Ctx): void => {
     // Safety net: an abandoned #18 allocation is completed with the automatic
     // unit order before the next turn begins.
     if (G.pendingCityRebels !== undefined) autoResolveCityRebelsLosses(G);
@@ -234,7 +237,7 @@ const powerOrder = {
 
 const conversionChoiceMoves = {chooseConversionNullify, chooseScienceTreasureBonus};
 
-const choiceStages = {
+const choiceStages = reviewedStages({
     espionageChoice: {moves: {...conversionChoiceMoves, chooseEspionage}},
     cardEvent: {moves: {...conversionChoiceMoves, chooseCardEvent}},
     activateMajor: {moves: {...conversionChoiceMoves, chooseMajorActivation}},
@@ -303,10 +306,12 @@ const choiceStages = {
         respondDeal: {move: respondDeal, client: false, redact: true},
         counterDeal: {move: counterDeal, client: false, redact: true},
     }},
-};
+});
 
 export const VirginQueenGameDef: Game<VQGame> = {
     name: "virginQueen",
+    plugins: [settlementGuard],
+    events: {endTurn: false, endStage: false, endGame: false, pass: false, setStage: false, setActivePlayers: false, endPhase: false, setPhase: false},
     setup: (ctx: Ctx, setupData?: {scenario?: ScenarioID}) => setupGame(ctx, setupData),
     validateSetupData,
     minPlayers: 2,
@@ -319,6 +324,9 @@ export const VirginQueenGameDef: Game<VQGame> = {
             treasurePoolCount?: number;
             handCounts?: Partial<Record<Power, number>>;
         };
+        delete r.settlementNext;
+        delete r.settlementWindow;
+        delete r.victoryBasis;
         r.deckCount = G.deck.length;
         r.futureDeckCount = G.futureDeck.length;
         r.discardCount = G.discard.length;
@@ -375,7 +383,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
                 // return to the force pool during the Card Draw Phase.
                 G.navalLost = {};
                 if (G.dealtYear !== G.year) {
-                    dealYear(G, ctx);
+                    dealYear(G, ctx, !!ctx.events);
                 }
             },
             turn: {order: powerOrder, onBegin: turnBegin, onEnd: turnEnd, stages: choiceStages},
@@ -445,22 +453,12 @@ export const VirginQueenGameDef: Game<VQGame> = {
                 G.consecutivePasses = 0;
             },
             turn: {order: powerOrder, onBegin: turnBegin, onEnd: turnEnd, stages: choiceStages},
-            endIf: (G: VQGame) => G.consecutivePasses >= participatingPowers(G).length,
-            onEnd: (G: VQGame, ctx: Ctx) => {
-                // boardgame.io runs the phase's onEnd hook even when the game
-                // ends during the Action Phase.  An automatic victory (military,
-                // religious or Catholic Rebellion) must end the game immediately,
-                // so do not let that hook resolve Winter and advance the year.
-                if (checkImmediateVictory(G, "action") !== undefined) return;
-                // Winter resolution happens after the last action impulse; give
-                // its log lines their own group instead of the previous action.
-                G.logMarks = [...(G.logMarks ?? []), {at: G.log.length, turn: ctx.turn, phase: "winter", year: G.year}];
-                winter(G, ctx);
-            },
+            endIf: (G: VQGame) => !!G.winterComplete && !G.settlementReviews?.length,
+            onEnd: (G: VQGame) => {delete G.winterComplete;},
             next: "cardDraw",
         },
     },
-    moves: {
+    moves: {...reviewMoves, ...reviewedMoves({
         playCard,
         playTreasure,
         pass,
@@ -549,9 +547,10 @@ export const VirginQueenGameDef: Game<VQGame> = {
         suppress,
         rebellion,
         piracy,
-    },
+    })},
     endIf: (G: VQGame, ctx) => {
-        const v = checkVictory(G, false, ctx.phase);
+        if (G.settlementReviews?.length || G.settlementNext?.length || !G.settlementVictory) return;
+        const v = checkVictory(G, false, G.settlementVictory === "annual" ? null : "action");
         if (v !== undefined) {
             return {winner: ownerOf(G, v.winner), power: v.winner, reason: v.reason};
         }

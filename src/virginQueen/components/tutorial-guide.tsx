@@ -13,6 +13,13 @@ export const TutorialGuide = ({G, ctx, playerID}: Pick<BoardProps<VQGame>, "G" |
     const [expanded, setExpanded] = React.useState(false);
     const contentID = React.useId();
     if (G.scenario !== "tutorial") return null;
+    const review = G.settlementReviews?.[0];
+    if (review) {
+        const next = Number(review.seats.find(seat => !review.confirmed.includes(seat))) + 1;
+        return <div className="vq-guide">{vqLocale === "en"
+            ? `Current action: P${next} · Check the dice and board changes. Propose corrections or confirm. Every affected seat must agree on the same revision.`
+            : `当前操作：P${next} · 对照骰点和棋面，提出修正或确认。所有当事席位确认同一版本后继续。`}</div>;
+    }
     const lesson = tutorialLesson(G, ctx.phase ?? "");
     const owner = lesson && ownerOf(G, lesson.power);
     const finished = ctx.gameover !== undefined;

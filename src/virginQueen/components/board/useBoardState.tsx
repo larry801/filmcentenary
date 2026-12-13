@@ -147,7 +147,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         viewPower && owned.includes(viewPower) ? viewPower : owned[0]);
     const legalEspionageTargets = POWERS.filter((p) => p !== me && !isActivatedMajor(G, p));
     const espionageTarget = legalEspionageTargets.includes(espionageTargetSelection) ? espionageTargetSelection : legalEspionageTargets[0];
-    const myTurn = ctx.gameover === undefined && me !== undefined && ctx.currentPlayer === playerID && me === G.activePower;
+    const myTurn = !G.settlementReviews?.length && ctx.gameover === undefined && me !== undefined && ctx.currentPlayer === playerID && me === G.activePower;
     const diploTargetValue = legalDiplomacyTarget(me, diploTarget);
     const switchToTab = (power: Power | undefined): string | undefined => {
         if (!hotseat || power === undefined) return undefined;
@@ -537,7 +537,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
 
     const onSelect = (id: string): void => {
         setSelected(id);
-        doSpaceAction(id);
+        if (!G.settlementReviews?.length) doSpaceAction(id);
     };
 
     const space = selected !== undefined ? G.spaces[selected] : undefined;
@@ -590,7 +590,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
     // Card Draw, so it belongs in the same mandatory-choice cue.
     const winterMoriscoChoice = me !== undefined && G.pendingMoriscoUnrest?.power === me;
     const winterChoiceRequired = phase === "cardDraw" && (winterLandChoice || winterNavalChoice || winterMoriscoChoice);
-    const needsAction = hasResponse || winterChoiceRequired;
+    const needsAction = !!G.settlementReviews?.length || hasResponse || winterChoiceRequired;
     const winterChoiceLabel = [winterLandChoice ? i18n.chain.vq.cardDraw.winterLosses : undefined,
         winterNavalChoice ? i18n.chain.vq.cardDraw.winterNavalLosses : undefined,
         winterMoriscoChoice ? i18n.chain.vq.cardDraw.moriscoUnrest : undefined]

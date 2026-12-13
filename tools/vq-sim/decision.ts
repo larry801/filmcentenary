@@ -104,6 +104,8 @@ const pickAccepted = (
 export const decide = (
     G: VQGame, ctx: Ctx, seat: string, power: Power | undefined, chaos: number, rng: () => number,
 ): Decision => {
+    const review = G.settlementReviews?.[0];
+    if (review) return {move: "confirmSettlement", args: [review.id, review.revision]};
     if (power === undefined) return {move: "endPhaseTurn", args: []};
     const stage = (ctx.activePlayers as Record<string, string> | undefined)?.[seat];
     if (stage !== undefined) {

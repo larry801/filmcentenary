@@ -172,6 +172,7 @@ export const privacyProblems = (G: VQGame, ctx: Ctx, viewer: string | null): str
         homeCardSetAsideCounts?: Partial<Record<Power, number>>;
     };
     const view = playerView(G, ctx, viewer);
+    if (view.settlementNext || view.settlementWindow || view.victoryBasis) problems.push("private settlement continuation exposed");
     for (const power of POWERS) {
         const mine = viewer !== null && ownerOf(G, power) === viewer;
         const publicView = view.powers[power];

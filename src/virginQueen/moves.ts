@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {deferStep, involve, SettlementStep, traceOf} from "./settlementSteps";
 import {beginEspionageEvent, beginInformantCut, beginMassacre, beginNorthernRising, canPlayEspionageEvent, canPlayInformantCut, canPlayMassacre, canPlayNorthernRising, isEspionageEvent, plantOperative, startEspionage, espionageState} from "./espionage";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
@@ -37,7 +38,7 @@ import {actingPower, ownerOf, samePlayer} from "./ownership";
 import {moveError} from "./movePolicy";
 import {canYieldSpace} from "./negotiation";
 import {formationIssue, landMoveIssue, transportMoveIssue} from "./movement";
-import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, discardTreasure, navigationCheck, resolveMajorDiplomacy, landForceCountController, springSeaCrossingBlocked} from "./util";
+import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, resolveMajorDiplomacy, landForceCountController, springSeaCrossingBlocked} from "./util";
 import {canPlayBattleCard, playBattleCard, startBattle} from "./combat";
 import {beginTutorialEvent, canPlayTutorialEvent} from "./tutorialEvents";
 import {canPlayHolyLeague, holyLeagueTracks} from "./holyLeague";
@@ -358,6 +359,8 @@ export const respondAction = (G: VQGame, ctx: Ctx, args: {choice: string; respon
     eventsOf(ctx).endStage();
     if (responders.length > 1) eventsOf(ctx).setActivePlayers({value: {}});
     if (args.choice === "storms") {
+        involve(ctx, responder, pending.power);
+        pushLog(G, `${powerLabel(responder)} plays Storms. ${powerLabel(pending.power)} loses 1 CP.`);
         removeCardFromHand(G, responder, "vq-015");
         // Rule 6.2: a card played as a Response cannot be retrieved this turn.
         discardCard(G, responder, "vq-015", true);
@@ -367,6 +370,7 @@ export const respondAction = (G: VQGame, ctx: Ctx, args: {choice: string; respon
         return;
     }
     if (args.choice === "harem") {
+        involve(ctx, responder, pending.power);
         removeCardFromHand(G, responder, "vq-016");
         discardCard(G, responder, "vq-016", true);
         G.skipImpulse = [...(G.skipImpulse ?? []), "ottoman"];
@@ -375,6 +379,11 @@ export const respondAction = (G: VQGame, ctx: Ctx, args: {choice: string; respon
     }
     // An impulse-start window has no interrupted action to resume.
     if (pending.move === "impulse") return;
+    if (args.choice !== "continue" && deferStep(ctx, {kind: "response", action: pending})) return;
+    resumeInterruptedAction(G, ctx, pending);
+};
+
+export const resumeInterruptedAction = (G: VQGame, ctx: Ctx, pending: NonNullable<VQGame["pendingAction"]>): void => {
     G.resumeAction = true;
     const activeCtx = {...ctx, playerID: ownerOf(G, pending.power)};
     if (pending.move === "moveLand") moveLand(G, activeCtx, pending.args as Parameters<typeof moveLand>[2]);
@@ -794,6 +803,12 @@ const resolveVirginQueenEvent = (G: VQGame, ctx: Ctx, p: Power, target?: string)
     G.discard.splice(index, 1);
     G.powers[p].cards.push(card);
     pushLog(G, `England takes ${def.name} from the discard pile.`);
+    if (deferStep(ctx, {kind: "retrieve", power: p, card, index, target: eventTarget})) return;
+    resumeRetrievedCard(G, ctx, p, card, index, eventTarget);
+};
+
+export const resumeRetrievedCard = (G: VQGame, ctx: Ctx, p: Power, card: string, index: number, eventTarget?: string): void => {
+    const def = cardById(card);
     // Delegate to the normal event play so the card's own timing/target rules
     // apply.  cardPlayed is already true from the Virgin Queen card itself;
     // clear it temporarily so playCard accepts the immediate event play.
@@ -837,6 +852,7 @@ const resolveTreasureFleet = (G: VQGame, ctx: Ctx): void => {
         const captain = seaCaptainById(id);
         if (captain === undefined) continue;
         const attackDice = (expedition.damaged ? 1 : 2) + captain.piracy;
+        involve(ctx, "spain", expedition.power);
         const defenseDice = 1 + escortsLeft;
         const attackHits = hits(roll(ctx, attackDice));
         const defenseHits = hits(roll(ctx, defenseDice));
@@ -968,12 +984,12 @@ const resolveSirEdwardStafford = (G: VQGame, ctx: Ctx, target?: string): void =>
         }
     }
     if (treasures.length >= cards.length) {
-        const index = Math.min(treasures.length - 1, Math.max(0, die(ctx, treasures.length) - 1));
+        const index = Math.min(treasures.length - 1, Math.max(0, randomSelection(ctx, treasures.length) - 1));
         const [value] = treasures.splice(index, 1);
         discardTreasure(G, value);
         pushLog(G, `Sir Edward Stafford discards ${typeof value === "number" ? `a ${value} CP treasure` : `the ${treasureName(value, "en")} treasure`} from ${powerLabel(targetPower)}.`);
     } else {
-        const card = cards[Math.min(cards.length - 1, Math.max(0, die(ctx, cards.length) - 1))];
+        const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
         G.powers[targetPower].cards = G.powers[targetPower].cards.filter((id) => id !== card);
         discardCard(G, targetPower, card, false);
         pushLog(G, `Sir Edward Stafford discards ${cardById(card).name} from ${powerLabel(targetPower)}.`);
@@ -1035,13 +1051,13 @@ const resolveOttomanTribute = (G: VQGame, ctx: Ctx, p: Power, target?: string): 
 const resolveOttomanTributeChoice = (G: VQGame, ctx: Ctx, power: Power, choice: string): void => {
     if (choice === "pay_treasure") {
         const treasures = G.powers[power].treasures;
-        const value = treasures.splice(Math.max(0, die(ctx, treasures.length) - 1), 1)[0];
+        const value = treasures.splice(Math.max(0, randomSelection(ctx, treasures.length) - 1), 1)[0];
         G.powers.ottoman.treasures.push(value);
         pushLog(G, `${powerLabel(power)} pays tribute: the Ottoman takes a treasure.`);
         drawCards(G, ctx, "ottoman", 1);
     } else if (choice === "pay_card") {
         const {cards} = tributeAssets(G, power);
-        const card = cards[Math.max(0, die(ctx, cards.length) - 1)];
+        const card = cards[Math.max(0, randomSelection(ctx, cards.length) - 1)];
         G.powers[power].cards = G.powers[power].cards.filter((id) => id !== card);
         G.powers.ottoman.cards.push(card);
         pushLog(G, `${powerLabel(power)} pays tribute: the Ottoman takes a card.`);
@@ -1491,7 +1507,7 @@ const resolveKnightsOfStJohn = (G: VQGame, ctx: Ctx, p: Power, target?: string):
         // Default (and explicit "cards"): draw one random card from the Ottoman.
         const cards = G.powers.ottoman.cards.filter((id) => cardById(id).kind !== "home");
         if (cards.length === 0) return;
-        const card = cards[Math.min(cards.length - 1, Math.max(0, die(ctx, cards.length) - 1))];
+        const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
         G.powers.ottoman.cards = G.powers.ottoman.cards.filter((id) => id !== card);
         G.powers[p].cards.push(card);
         pushLog(G, `Knights of St. John take ${cardById(card).name} from the Ottoman.`);
@@ -2099,7 +2115,7 @@ const resolveRulerFallsIll = (G: VQGame, ctx: Ctx, p: Power, target?: string): v
         cardById(id).kind !== "home" && cardById(id).officialKind !== "mandatory");
     if (cards.length === 0) return;
     const chosen = mode === "discard" && extra !== undefined && cards.includes(extra) ? extra : undefined;
-    const card = chosen ?? cards[Math.min(cards.length - 1, Math.max(0, die(ctx, cards.length) - 1))];
+    const card = chosen ?? cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
     G.powers[targetPower].cards = G.powers[targetPower].cards.filter((id) => id !== card);
     discardCard(G, targetPower, card, false);
     pushLog(G, `Ruler Falls Ill discards ${cardById(card).name} from ${powerLabel(targetPower)}.`);
@@ -2158,7 +2174,7 @@ const resolveBorderReivers = (G: VQGame, ctx: Ctx, p: Power, target?: string): v
     if (target !== undefined && isPower(target) && target !== p && border(p) && border(target)) {
         const cards = G.powers[target].cards.filter((id) => cardById(id).kind !== "home");
         if (cards.length > 0) {
-            const card = cards[Math.min(cards.length - 1, Math.max(0, die(ctx, cards.length) - 1))];
+            const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
             G.powers[target].cards = G.powers[target].cards.filter((id) => id !== card);
             G.powers[p].cards.push(card);
             pushLog(G, `Border Reivers take ${cardById(card).name} from ${powerLabel(target)}.`);
@@ -2537,7 +2553,7 @@ const resolveBlackQueen = (G: VQGame, ctx: Ctx, p: Power, target?: string): void
     }
     const cards = G.powers[targetPower].cards.filter((id) => cardById(id).kind !== "home");
     if (cards.length > 0) {
-        const card = cards[Math.min(cards.length - 1, Math.max(0, die(ctx, cards.length) - 1))];
+        const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
         G.powers[targetPower].cards = G.powers[targetPower].cards.filter((id) => id !== card);
         G.powers[p].cards.push(card);
         pushLog(G, `The Black Queen takes ${cardById(card).name} from ${powerLabel(targetPower)}.`);
@@ -2565,7 +2581,7 @@ const resolveSultanaSafiye = (G: VQGame, ctx: Ctx, p: Power, target?: string): v
     if (give === undefined || take.length === 0) return;
     const received = chosen !== undefined && take.includes(chosen)
         ? chosen
-        : take[Math.min(take.length - 1, Math.max(0, die(ctx, take.length) - 1))];
+        : take[Math.min(take.length - 1, Math.max(0, randomSelection(ctx, take.length) - 1))];
     G.powers.ottoman.cards = G.powers.ottoman.cards.filter((id) => id !== give);
     G.powers[targetPower].cards = G.powers[targetPower].cards.filter((id) => id !== received);
     G.powers[targetPower].cards.push(give);
@@ -2613,7 +2629,7 @@ const resolveTenthPenny = (G: VQGame, ctx: Ctx, p: Power): void => {
     if (p === "spain") {
         const cards = G.powers.protestant.cards.filter((id) => cardById(id).kind !== "home");
         if (cards.length > 0) {
-            const card = cards[Math.min(cards.length - 1, Math.max(0, die(ctx, cards.length) - 1))];
+            const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
             G.powers.protestant.cards = G.powers.protestant.cards.filter((id) => id !== card);
             G.powers.spain.cards.push(card);
             G.lockedCards = {...(G.lockedCards ?? {}), spain: [...(G.lockedCards?.spain ?? []), card]};
@@ -2647,13 +2663,13 @@ const resolveBlackMagic = (G: VQGame, ctx: Ctx, p: Power, target?: string): void
     if (mode === "discard") {
         const card = chosen !== undefined && cards.includes(chosen)
             ? chosen
-            : cards[Math.min(cards.length - 1, Math.max(0, die(ctx, cards.length) - 1))];
+            : cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
         G.powers[targetPower].cards = G.powers[targetPower].cards.filter((id) => id !== card);
         discardCard(G, targetPower, card, true);
         pushLog(G, `Black Magic discards ${cardById(card).name} from ${powerLabel(targetPower)}.`);
         return;
     }
-    const card = cards[Math.min(cards.length - 1, Math.max(0, die(ctx, cards.length) - 1))];
+    const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
     G.powers[targetPower].cards = G.powers[targetPower].cards.filter((id) => id !== card);
     G.powers[p].cards.push(card);
     pushLog(G, `Black Magic takes ${cardById(card).name} from ${powerLabel(targetPower)}.`);
@@ -2706,7 +2722,7 @@ const resolveConventionOfEstates = (G: VQGame): void => {
 const resolvePuritans = (G: VQGame, ctx: Ctx, p: Power, target?: string): void => {
     const cards = G.powers.england.cards.filter((id) => cardById(id).kind !== "home");
     if (cards.length > 0 && target !== "unrest") {
-        const card = cards[Math.min(cards.length - 1, Math.max(0, die(ctx, cards.length) - 1))];
+        const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
         G.powers.england.cards = G.powers.england.cards.filter((id) => id !== card);
         if (target === "discard") {
             discardCard(G, "england", card, true);
@@ -2907,7 +2923,7 @@ const resolvePatronOfArts = (G: VQGame, ctx: Ctx, target?: string): void => {
         }
         const card = chosen !== undefined && candidates.includes(chosen)
             ? chosen
-            : candidates[Math.min(candidates.length - 1, Math.max(0, die(ctx, candidates.length) - 1))];
+            : candidates[Math.min(candidates.length - 1, Math.max(0, randomSelection(ctx, candidates.length) - 1))];
         G.powers.hre.cards = G.powers.hre.cards.filter((id) => id !== card);
         G.powers[targetPower].cards.push(card);
         pushLog(G, `Patron of Arts draws two cards and gives ${cardById(card).name} to ${powerLabel(targetPower)}.`);
@@ -2979,7 +2995,7 @@ const resolveSpanishFury = (G: VQGame, ctx: Ctx, target?: string): void => {
         pushLog(G, "Spanish Fury: the defender has no cards to seize.");
         return;
     }
-    const card = cards[Math.min(cards.length - 1, Math.max(0, die(ctx, cards.length) - 1))];
+    const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
     G.powers[target].cards = G.powers[target].cards.filter((id) => id !== card);
     G.powers[attacker].cards.push(card);
     drawCards(G, ctx, attacker, 1);
@@ -4351,7 +4367,7 @@ export const giveRandomCard = (G: VQGame, ctx: Ctx, args: {target: Power}): void
     if (entry.cards >= 2 || reciprocalGift(G, p, args.target, "cards")) return INVALID_MOVE;
     const candidates = G.powers[p].cards.filter((id) => cardById(id).kind !== "home");
     if (candidates.length === 0) return INVALID_MOVE;
-    const card = candidates[Math.min(candidates.length - 1, Math.max(0, die(ctx, candidates.length) - 1))];
+    const card = candidates[Math.min(candidates.length - 1, Math.max(0, randomSelection(ctx, candidates.length) - 1))];
     G.powers[p].cards = G.powers[p].cards.filter((id) => id !== card);
     G.powers[args.target].cards.push(card);
     entry.cards += 1;
@@ -4403,7 +4419,7 @@ export const giveTreasure = (G: VQGame, ctx: Ctx, args: {target: Power; index?: 
     const treasures = G.powers[p].treasures;
     if (treasures.length === 0) return INVALID_MOVE;
     // Rule 9.1: the treasure is drawn at random, never chosen.
-    const value = treasures.splice(Math.min(treasures.length - 1, Math.max(0, die(ctx, treasures.length) - 1)), 1)[0];
+    const value = treasures.splice(Math.min(treasures.length - 1, Math.max(0, randomSelection(ctx, treasures.length) - 1)), 1)[0];
     G.powers[args.target].treasures.push(value);
     entry.treasures += 1;
     pushLog(G, `${powerLabel(p)} gives a treasure to ${powerLabel(args.target)}.`);
@@ -5214,7 +5230,7 @@ export const worldPiracy = (G: VQGame, ctx: Ctx, args: {captain: string; target?
                 const pool = row
                     .map((value, index) => ({value, index}))
                     .filter((entry) => entry.value !== withholdSpanishTreasure);
-                const pick = pool[Math.min(pool.length - 1, Math.max(0, die(ctx, pool.length) - 1))];
+                const pick = pool[Math.min(pool.length - 1, Math.max(0, randomSelection(ctx, pool.length) - 1))];
                 const [treasure] = row.splice(pick.index, 1);
                 if (expedition.treasureValues === undefined) expedition.treasureValues = [];
                 if (expedition.treasureValues.length < capacity) {
@@ -5785,10 +5801,21 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
     }
 
     if (offerInterception(G, ctx, "field", from, to, p, [unitPower])) return;
+    const arrival = {kind: "landArrival" as const, power: p, from, to, intercepted, unitPower, stack, leaders, avoided: false};
+    if (traceOf(ctx)?.dice.length && deferStep(ctx, arrival)) return;
+    resumeLandArrival(G, ctx, arrival);
+};
+
+export const resumeLandArrival = (G: VQGame, ctx: Ctx, arrival: Extract<SettlementStep, {kind: "landArrival"}>): void => {
+    const {power: p, from, to, unitPower, leaders, stack, intercepted} = arrival;
+    if (!landCount(G.spaces[to].land[unitPower])) return;
     // Rule 13.3: defenders may attempt to avoid battle before it is fought.
     // An interception only bars the intercepting power's own units from
     // avoiding, so allied co-defenders in the space still get their attempt.
-    if (!friendlyControlled(G, p, to)) attemptLandAvoidBattle(G, ctx, p, to, from);
+    if (!arrival.avoided && !friendlyControlled(G, p, to)) {
+        attemptLandAvoidBattle(G, ctx, p, to, from);
+        if (traceOf(ctx)?.dice.length && deferStep(ctx, {...arrival, avoided: true})) return;
+    }
     const hostile = ownersWithLand(G, to)
         .filter((c) => !friendlyController(G, p, c))
         .filter((c) => isPower(c) ? atWar(G, p, c) : true);
@@ -5866,10 +5893,13 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
  * kept in G.pendingBeacon / G.pendingInterceptionOrder and this helper is
  * re-entered afterwards.
  */
-const resolveNavalArrival = (G: VQGame, ctx: Ctx, p: Power, to: string, hit: boolean): void => {
-    if (!hit) {
+export const resolveNavalArrival = (G: VQGame, ctx: Ctx, p: Power, to: string, hit: boolean, avoidDone = false): void => {
+    if (!avoidDone && traceOf(ctx)?.dice.length && deferStep(ctx, {kind: "navalArrival", power: p, to, intercepted: hit})) return;
+    if (!countAtLocation(G, to, p)) return;
+    if (!hit && !avoidDone) {
         // Avoid battle is resolved before choosing the order of multiple enemies.
         attemptNavalAvoidBattle(G, ctx, p, to);
+        if (traceOf(ctx)?.dice.length && deferStep(ctx, {kind: "navalBattle", power: p, to, intercepted: hit})) return;
     }
     const enemies = navalEnemies(G, to, p);
     if (enemies.length > 1) {
@@ -5904,6 +5934,12 @@ const finishNavalMove = (
 export const resolveNavalMoves = (G: VQGame, ctx: Ctx): void => {
     const pending = G.pendingNavalMoves;
     if (pending === undefined) return;
+    const trace = traceOf(ctx);
+    if (trace && (trace.next.length || trace.dice.length || G.pendingNavalOrder)) return;
+    if (trace && pending.arrivals.length && (ctx.activePlayers && Object.keys(ctx.activePlayers).length)) {
+        deferStep(ctx, {kind: "arrivals"});
+        return;
+    }
     while (pending.arrivals.length > 0) {
         if (G.pendingBattle || G.pendingIntercept || G.pendingBeacon || G.pendingInterceptionOrder || G.pendingNavalOrder) return;
         const {from, to, destinationHadEnemy, destinationHadFriendly} = pending.arrivals.shift()!;
@@ -5916,6 +5952,7 @@ export const resolveNavalMoves = (G: VQGame, ctx: Ctx): void => {
         } else {
             finishNavalMove(G, ctx, p, from, to, destinationHadEnemy, false, undefined, undefined, destinationHadFriendly === true);
         }
+        if (trace && (trace.next.length || trace.dice.length)) return;
     }
     delete G.pendingNavalMoves;
 };
@@ -6134,6 +6171,14 @@ export const chooseNavalOrder = (G: VQGame, ctx: Ctx, args: {enemy: Power}): voi
     if (pending === undefined || power(G, ctx) !== pending.attacker || !pending.enemies.includes(args.enemy)) return INVALID_MOVE;
     resolveNavalCombatEnemy(G, ctx, pending.location, pending.attacker, args.enemy);
     pending.enemies = pending.enemies.filter((enemy) => enemy !== args.enemy);
+    if (deferStep(ctx, {kind: "navalOrder"})) return;
+    resumeNavalOrder(G, ctx);
+};
+
+export const resumeNavalOrder = (G: VQGame, ctx: Ctx): void => {
+    const pending = G.pendingNavalOrder;
+    if (!pending) return;
+    pending.enemies = pending.enemies.filter((enemy) => navalEnemies(G, pending.location, pending.attacker).includes(enemy));
     if (pending.enemies.length === 0 || countAtLocation(G, pending.location, pending.attacker) === 0 || !isSeaZone(pending.location)) {
         delete G.pendingNavalOrder;
         resolveNavalMoves(G, ctx);

@@ -1,4 +1,5 @@
 import {expect, test, type Page} from "@playwright/test";
+import {confirmReviews} from "./vq-reviews";
 
 const tabs = (page: Page) => page.getByRole("tablist", {name: "本地玩家面板"});
 
@@ -43,6 +44,10 @@ test.describe("VQ hotseat diplomacy", () => {
 
         // Rule 9.2 forbids the alliance only; the war itself is legal.
         await page.getByRole("button", {name: /^宣战/}).click();
+        await page.getByRole("button", {name: "收起看地图"}).click();
+        await page.getByRole("button", {name: "打开报告"}).click();
+        expect(await confirmReviews(page)).toBe(2);
+        await tabs(page).getByRole("tab", {name: /P2 西班牙/}).click();
         await expect(page.getByRole("button", {name: "议和"})).toBeEnabled();
         expect(errors).toEqual([]);
     });
@@ -59,6 +64,8 @@ test.describe("VQ hotseat diplomacy", () => {
 
         await page.locator('[aria-labelledby="vq-diplo"]:visible').selectOption({label: "英格兰"});
         await page.getByRole("button", {name: /^宣战/}).click();
+        expect(await confirmReviews(page)).toBe(2);
+        await tabs(page).getByRole("tab", {name: /P2 西班牙/}).click();
 
         await expect(page.getByRole("button", {name: "议和"})).toBeDisabled();
         await expect(page.getByRole("button", {name: "结盟"})).toBeDisabled();

@@ -1,3 +1,4 @@
+import {confirmReviews} from "./reviewTestSupport";
 import {Ctx} from "boardgame.io";
 import {Client} from "boardgame.io/client";
 import {Local} from "boardgame.io/multiplayer";
@@ -281,6 +282,7 @@ function stopClients(clients: any[]) {
  */
 function passToEndAction(clients: any[]) {
     for (let guard = 0; guard < 80; guard++) {
+        confirmReviews(clients);
         const state = clients[0].getState();
         if (state.ctx.phase !== "action" || state.G.consecutivePasses >= 6) {
             return;
@@ -329,6 +331,7 @@ function passToEndAction(clients: any[]) {
             const target = def.officialEffect?.kind === "manual" && def.officialEffect.handler === "untimelyDeath"
                 ? (untimelyDeathTargets(localG)[0] ?? "none") : undefined;
             clients[idx].moves.playCard({cardId: mandatory, asEvent: true, ...(target !== undefined ? {target} : {})});
+            confirmReviews(clients);
             clients[idx].moves.endImpulse();
         } else if (blocked === "home") {
             // Rule 11: play the Home card before passing.

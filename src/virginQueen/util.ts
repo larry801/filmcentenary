@@ -2,6 +2,7 @@ import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf, randomOf} from "../pluginApi";
 import {refreshJesuits} from "./espionage";
+import {deferStep, involve, traceOf, WinterStep, winterSteps} from "./settlementSteps";
 import {
     AREA_NAMES,
     CardDef,
@@ -107,8 +108,14 @@ export const shuffle = <T>(ctx: Ctx, arr: T[]): T[] =>
 
 // No boardgame.io stream (headless helper): fall back to the process RNG.
 // `rngPurity.test.ts` pins this as the engine's only Math.random() call.
-export const die = (ctx: Ctx, sides = 6): number =>
+export const randomSelection = (ctx: Ctx, sides: number): number =>
     (randomOf(ctx)?.Die(sides) as number | undefined) ?? 1 + Math.floor(Math.random() * sides);
+
+export const die = (ctx: Ctx, sides = 6): number => {
+    const value = randomSelection(ctx, sides);
+    traceOf(ctx)?.dice.push(value);
+    return value;
+};
 
 export const roll = (ctx: Ctx, n: number): number[] =>
     Array.from({length: Math.max(0, n)}, () => die(ctx, 6));
@@ -252,7 +259,7 @@ export const drawTreasure = (G: VQGame, ctx: Ctx): Treasure | undefined => {
     ensureTreasurePool(G);
     const pool = G.treasurePool!;
     if (pool.length === 0) return undefined;
-    const index = Math.max(0, Math.min(pool.length - 1, die(ctx, pool.length) - 1));
+    const index = Math.max(0, Math.min(pool.length - 1, randomSelection(ctx, pool.length) - 1));
     return pool.splice(index, 1)[0];
 };
 
@@ -381,7 +388,7 @@ export const setupGame = (ctx: Ctx, setupData?: ScenarioSetupData): VQGame => {
         powers[p].seaCaptains = [...card.seaCaptains];
         mercenariesForHire += card.mercenariesForHire;
         for (let i = 0; i < card.treasures; i++) {
-            const index = Math.max(0, Math.min(treasurePool.length - 1, die(ctx, treasurePool.length) - 1));
+            const index = Math.max(0, Math.min(treasurePool.length - 1, randomSelection(ctx, treasurePool.length) - 1));
             const [treasure] = treasurePool.splice(index, 1);
             powers[p].treasures.push(treasure);
         }
@@ -390,6 +397,7 @@ export const setupGame = (ctx: Ctx, setupData?: ScenarioSetupData): VQGame => {
     const leaders = scenarioLeaders(scenario, spaces);
 
     const G: VQGame = {
+        settlementReviews: [],
         ...(scenarioId === "tutorial" ? {tutorialEffects: {nextDraw: {}, skip: [], piracyVp: 0}} : {}),
         ...(numPlayers === 2 || numPlayers === 3 || numPlayers === 4 || numPlayers === 5 ? {
             // 2-player: Spain/France vs England/Protestant.  3-player: Spain,
@@ -903,6 +911,7 @@ export const resolveColonies = (G: VQGame, ctx: Ctx): void => {
     G.colonyRolls = [];
     for (const [settlement, power] of Object.entries(G.worldColonies)) {
         if (power === undefined) continue;
+        involve(ctx, power);
         const plantation = G.powers[power].scienceBonuses.includes("plantation") ? 1 : 0;
         const fort = G.worldFortresses?.[settlement] === power ? 1 : 0;
         const dice = roll(ctx, 2);
@@ -992,7 +1001,7 @@ export const awardPortugueseTreasures = (G: VQGame, ctx: Ctx): void => {
     if (G.portugalEntered !== true || (G.portugueseTreasures?.length ?? 0) === 0) return;
     const controller = G.spaces.lisbon.control;
     if (isPower(controller) && G.portugueseTreasures !== undefined) {
-        const index = die(ctx, G.portugueseTreasures.length) - 1;
+        const index = randomSelection(ctx, G.portugueseTreasures.length) - 1;
         const [treasure] = G.portugueseTreasures.splice(index, 1);
         G.powers[controller].treasures.push(treasure);
         pushLog(G, `${powerLabel(controller)} takes a Portuguese treasure.`);
@@ -1065,7 +1074,7 @@ export const applyPendingCardDraws = (G: VQGame): Partial<Record<Power, number>>
     return bonuses;
 };
 
-export const dealYear = (G: VQGame, ctx: Ctx): void => {
+export const dealYear = (G: VQGame, ctx: Ctx, deferColonies = false): void => {
     returnSeaCaptains(G);
     arriveSeaCaptains(G);
     rebuildArmada(G);
@@ -1148,7 +1157,8 @@ export const dealYear = (G: VQGame, ctx: Ctx): void => {
         refreshTreasureRow(G, ctx, G.philippinesSpanish === true ? 5 : 4, "spanish");
         refreshPortugueseTreasures(G, ctx);
     }
-    resolveColonies(G, ctx);
+    if (deferColonies && Object.keys(G.worldColonies).length) G.colonyCheckDue = true;
+    else resolveColonies(G, ctx);
 };
 
 /**
@@ -1371,6 +1381,7 @@ export const resolveMinorDiplomacy = (
         G.minorDiplomacyResolved.push(minor);
         return undefined;
     }
+    involve(ctx, minor, ...candidates);
     const scotlandCatholic = minor === "scotland" &&
         SPACES.filter((s) => spaceHomes(s).includes("scotland") && G.spaces[s.id].religion === "catholic").length >= 3;
     const scotlandProtestant = minor === "scotland" &&
@@ -2152,6 +2163,7 @@ export const resolveMajorDiplomacy = (G: VQGame, ctx: Ctx, target: Power, aggres
         !deactivators.includes(power) &&
         G.majorInfluence![target]![power] !== undefined &&
         (ownerOf(G, power) !== undefined || (G.scenario === "tutorial" && power === "ottoman")));
+    involve(ctx, target, ...candidates);
     const results = candidates.map((power) => ({power, result: die(ctx) + (G.majorInfluence![target]![power] ?? 0)}))
         .sort((first, second) => second.result - first.result || POWERS.indexOf(first.power) - POWERS.indexOf(second.power));
     if (!results.length) return;
@@ -2785,7 +2797,7 @@ export const removeLandLosses = (G: VQGame, space: string, owners: Controller[],
     const order = [...live];
     if (ctx !== undefined) {
         for (let i = order.length - 1; i > 0; i--) {
-            const j = Math.floor(die(ctx, i + 1)) % (i + 1);
+            const j = Math.floor(randomSelection(ctx, i + 1)) % (i + 1);
             [order[i], order[j]] = [order[j], order[i]];
         }
     }
@@ -3947,6 +3959,7 @@ export const fieldBattle = (
     attackerFormationCap?: number,
 ): BattleResult => {
     const attackers = attackerOwners.length > 0 ? attackerOwners : [attacker];
+    involve(ctx, attacker, ...attackers, ...defenderOwners);
     const attackerUnits = totalLand(G, space, attackers);
     const defenderUnits = totalLand(G, space, defenderOwners);
     const attackerDiceUnits = attackerFormationCap === undefined ? attackerUnits : Math.min(attackerUnits, attackerFormationCap);
@@ -4292,6 +4305,7 @@ export const attemptLandAvoidBattle = (
         const telescope = G.powers[major].scienceBonuses.includes("telescope") ? 1 : 0;
         const modifier = bestBattle(G, space, [owner], "army") + ottomanCavalry + enemyCavalry + telescope;
         const label = controllerLabel(owner);
+        involve(ctx, active, owner);
         if (!coveredByLostBattle) {
             const dice = roll(ctx, 2);
             const total = dice[0] + dice[1] + modifier;
@@ -4383,6 +4397,7 @@ export const attemptLandInterception = (
             remaining -= n;
         }
         if (landCount(moving) === 0) continue;
+        involve(ctx, active, candidate.power);
         const ottomanCavalry = candidate.power === "ottoman" && moving.cav > 0 ? 1 : 0;
         // Rule 13.2: the penalty applies when intercepting the Ottoman stack
         // that is moving, not Ottoman cavalry already sitting at the destination.
@@ -4450,6 +4465,7 @@ export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): bool
     // besiegers, not every non-besieger stack (allied second besiegers and
     // third-party passers-by do not inflate defender dice).
     const defendersList = defenderOwners(G, space).filter((c) => c !== p);
+    involve(ctx, p, s.control, ...defendersList, ...besiegerOwners(G, space));
     const defendersUnits = totalLand(G, space, defendersList);
     // Rule 15.1: only a single formation may assault, even when more friendly
     // units are present in the space.
@@ -6499,7 +6515,7 @@ export const returnWorldCaptains = (G: VQGame, ctx?: Ctx): void => {
     }
 };
 
-export const winter = (G: VQGame, ctx: Ctx): void => {
+const winterCleanup = (G: VQGame): void => {
     // The attached-marriage window opened by #95 closes with the turn.
     delete G.louiseAttachment;
     if (G.scenario === "tutorial" && G.year === 2 && G.powers.ottoman.ruler === "suleiman") {
@@ -6535,14 +6551,18 @@ export const winter = (G: VQGame, ctx: Ctx): void => {
     if (neutralized > 0) pushLog(G, `${neutralized} neutralized informant(s) returned to their owners.`);
     // Captains finish their annual expedition in place; a colony already placed remains on the map.
     returnLoanedNaval(G);
-    winterReturnNaval(G);
+};
+
+const winterQuarters = (G: VQGame): void => {
     // Rule 23.6: a designated capital whose space fell to another major power
     // returns its marker to the Turn Track before the return-home procedure
     // runs, so no unit is sent to a lost capital.
     maintainProtestantCapitals(G);
+    for (const power of POWERS) winterReturnLand(G, power);
+};
+
+const winterReplacements = (G: VQGame): void => {
     for (const p of POWERS) {
-        winterReturnLand(G, p);
-        G.powers[p].allies = [];
         // Replacements at each controlled capital (rule 20.6).
         if (ownerOf(G, p) !== undefined && p === "hre") {
             const cap = capitalSpacesFor(G, "hre")[0];
@@ -6577,6 +6597,9 @@ export const winter = (G: VQGame, ctx: Ctx): void => {
         G.powers[p].cardPlayed = false;
         G.powers[p].passed = false;
     }
+};
+
+const winterInfluence = (G: VQGame): void => {
     // Rule 20.9: "All influence markers in a 'Resolved this turn' box on the
     // Diplomatic Influence Table are reset to their default values."  Only the
     // tracks that were actually resolved this turn reset; influence bought and
@@ -6598,15 +6621,6 @@ export const winter = (G: VQGame, ctx: Ctx): void => {
         }
         G.powers[p].influence = influence;
     }
-    // Rule 20.2 (discard unused treasures) precedes rule 20.4, so the treasures
-    // brought home by returning sea captains are added after the hand reset and
-    // survive into the next turn.
-    returnWorldCaptains(G, ctx);
-    // Rule 20.7: remaining Spanish row treasures enter the hand.
-    G.powers.spain.treasures.push(...(G.spanishTreasureRow ?? []));
-    G.spanishTreasureRow = [];
-    if (G.espionage) {delete G.espionage.walsingham; delete G.espionage.maryBonusTurn; G.espionage.inspections = [];}
-    awardPortugueseTreasures(G, ctx);
     G.minorDiplomacyResolved = [];
     G.piracyUsed = {};
     G.piracyActions = {};
@@ -6633,11 +6647,17 @@ export const winter = (G: VQGame, ctx: Ctx): void => {
             delete s.siege;
         }
     }
-    checkCatholicLeague(G, ctx);
-    // Rule 7 phase 6 order: resolve marriages (21.1) first, then award Virgin
-    // Queen VP (21.2), then age royals (21.3).  Both the VP check and the
-    // aging roll read the `married` flag, so they must run after the wedding.
-    resolveMarriages(G, ctx);
+};
+
+const winterVoyages = (G: VQGame, ctx: Ctx): void => {
+    returnWorldCaptains(G, ctx);
+    G.powers.spain.treasures.push(...(G.spanishTreasureRow ?? []));
+    G.spanishTreasureRow = [];
+    if (G.espionage) {delete G.espionage.walsingham; delete G.espionage.maryBonusTurn; G.espionage.inspections = [];}
+    awardPortugueseTreasures(G, ctx);
+};
+
+const winterAging = (G: VQGame, ctx: Ctx): void => {
     // The Virgin Queen bonus: up to 5 VP for years Elizabeth remains unmarried (21.2).
     const elizabeth = G.royals.find((r) => r.id === "elizabeth");
     const virginQueenVp = G.virginQueenVpAwarded ?? 0;
@@ -6677,11 +6697,21 @@ export const winter = (G: VQGame, ctx: Ctx): void => {
     // Philip II's prearranged Turn 1 marriage is checked in this phase, before
     // the next year's card draw consumes the penalty marker (21.1).
     settlePrearrangedValoisMarriage(G);
-    resolvePatronage(G, ctx);
+};
+
+const winterScoring = (G: VQGame): void => {
     awardAnnualLocationVp(G);
     settleActivatedMajorVp(G);
+};
+
+const winterVictory = (G: VQGame): void => {
     G.year += 1;
     G.checkVictory = true;
+    updateAnnualStandings(G);
+    pushLog(G, G.year <= G.endTurn ? `Winter ends. Turn ${G.year} begins.` : `Winter ends. Scenario turn ${G.endTurn} is complete.`);
+};
+
+export const updateAnnualStandings = (G: VQGame): void => {
     if (hreReligiousPreferenceEnabled(G) && !G.hreReligiousPreferenceRevealed && hreReligiousVp(G) > 0) {
         const publicVictory = checkVictory(G);
         const secretVictory = checkVictory(G, true);
@@ -6693,7 +6723,18 @@ export const winter = (G: VQGame, ctx: Ctx): void => {
         }
     }
     G.vpHistory[String(G.year - 1)] = Object.fromEntries(POWERS.map((p) => [p, powerVp(G, p)]));
-    pushLog(G, G.year <= G.endTurn ? `Winter ends. Turn ${G.year} begins.` : `Winter ends. Scenario turn ${G.endTurn} is complete.`);
+};
+
+export const winterRules: Record<WinterStep, (state: VQGame, ctx: Ctx) => void> = {
+    cleanup: winterCleanup, ports: winterReturnNaval, quarters: winterQuarters,
+    alliances: (state) => {for (const power of POWERS) state.powers[power].allies = [];},
+    replacements: winterReplacements, voyages: winterVoyages, influence: winterInfluence,
+    league: checkCatholicLeague, marriages: resolveMarriages, aging: winterAging, patronage: resolvePatronage,
+    scoring: winterScoring, annual: winterVictory,
+};
+
+export const winter = (G: VQGame, ctx: Ctx): void => {
+    for (const step of winterSteps) winterRules[step](G, ctx);
 };
 
 /**
@@ -6850,8 +6891,9 @@ export const resolveEvent = (G: VQGame, ctx: Ctx, p: Power, effect: CardDef["eff
         return;
     }
     const effects = Array.isArray(effect) ? effect : [effect];
-    for (const e of effects) {
-        resolveOneEvent(G, ctx, p, e);
+    for (const [index, event] of effects.entries()) {
+        if (index > 0 && deferStep(ctx, {kind: "event", power: p, effect: event})) continue;
+        resolveOneEvent(G, ctx, p, event);
     }
 };
 
