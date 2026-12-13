@@ -516,6 +516,7 @@ const BUTTON_LABELS: Record<string, {en: string; zh: string}> = {
  * see what the engine decided and why.
  */
 const ENGINE_DEFAULT_NOTES: Readonly<Record<string, {en: string; zh: string}>> = {
+  "outbreak-target": {en: "the opposing alliance had no members, so the engine rolled for the neutral target", zh: "对方阵营没有成员，引擎已掷骰选定中立目标"},
   "defender-shift": {en: "the defending power used the default alliance shift", zh: "防守方按默认顺序移动了同盟标记"},
   "crisis-neutrals": {en: "the drawn neutral powers were assigned sides randomly", zh: "被卷入的中立国由引擎随机分配了阵营"},
   "crisis-conference": {en: "a step-2 conference left the crisis with no respondent", zh: "第二步会议没有产生应战国"},

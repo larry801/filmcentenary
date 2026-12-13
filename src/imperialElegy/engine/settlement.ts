@@ -74,6 +74,8 @@ const queueReview = (G: ImperialElegyState, parties: Power[], start: BoardSnapsh
     for (const [target, figures] of Object.entries(start[group])) {
       const values = (current[group] as Record<string, Figures>)[target];
       for (const [field, before] of Object.entries(figures)) {
+        if (field === "alliance" && before === values[field] && source.kind !== "outbreak-target") continue;
+        if (source.kind === "outbreak-target" && field !== "alliance") continue;
         fields.push({scope, target, field, before, original: values[field]});
       }
     }

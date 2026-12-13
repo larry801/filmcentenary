@@ -2,6 +2,7 @@ import {Ctx, Game, PlayerID} from "boardgame.io";
 import {INVALID_MOVE, TurnOrder} from "boardgame.io/core";
 import {adjustSettlement, confirmSettlement, resetSettlementAdjustment} from "./engine/settlement";
 import {resumeBattle} from "./engine/combat";
+import {refreshOutbreakAlliances} from "./engine/greatWar";
 import {eventsOf} from "../pluginApi";
 import {GamePhase, ImperialElegyState, POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
@@ -228,6 +229,7 @@ export const reviewMoves = {
   confirmSettlement: (G: ImperialElegyState, ctx: Ctx, id: string, revision: number) => {
     const completed = confirmSettlement(G, ctx, id, revision);
     if (completed === INVALID_MOVE) return INVALID_MOVE;
+    if (completed?.fields.some(field => field.field === "alliance" && field.draft !== undefined)) refreshOutbreakAlliances(G);
     if (completed?.continuation) {
       G.battleReport = null;
       resumeBattle(G, ctx, completed.continuation);

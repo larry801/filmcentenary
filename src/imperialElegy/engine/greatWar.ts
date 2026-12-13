@@ -926,9 +926,11 @@ const formAlliances = (G: ImperialElegyState, ctx: Ctx): void => {
     // seat-order-first pick.
     const neutrals = POWERS.filter((p) => G.powers[p].alliance === "neutral");
     if (neutrals.length > 0) {
+      const start = snapshotBoard(G, neutrals, []);
       const target = neutrals[die(ctx, neutrals.length) - 1];
       G.powers[target].alliance = te.length === 0 ? "teCommitted" : "taCommitted";
       log(G, undefined, "gwAllianceTarget", {target, side: te.length === 0 ? "te" : "ta"});
+      if (neutrals.length > 1) reviewDefault(G, undefined, "25.2.2", "outbreak-target", target, start);
     }
   }
 };
@@ -1142,6 +1144,27 @@ export const outbreakRunOf = (pending: PendingDecision): OutbreakRun | null => {
   if (raw === null || typeof raw !== "object") return null;
   const run = raw as unknown as OutbreakRun;
   return typeof run.stage === "string" && Array.isArray(run.usedTracks) ? run : null;
+};
+
+export const refreshOutbreakAlliances = (G: ImperialElegyState): void => {
+  const gw = G.gw;
+  if (!gw?.active || gw.turn !== 0) return;
+  const living = POWERS.filter(power => !G.powers[power].eliminated);
+  gw.te = living.filter(power => allianceOf(G.powers[power].alliance) === "te");
+  gw.ta = living.filter(power => allianceOf(G.powers[power].alliance) === "ta");
+  gw.neutrals = living.filter(power => G.powers[power].alliance === "neutral");
+  gw.belligerents = [...gw.te, ...gw.ta];
+  const run = G.pending && outbreakRunOf(G.pending);
+  if (run) Object.assign(run, {te: [...gw.te], ta: [...gw.ta], neutrals: [...gw.neutrals]});
+  if (gw.outbreakDone && G.phase === "gwPlanning") {
+    rebuildGwOrder(G);
+    const index = gw.order.findIndex(isPower);
+    const first = gw.order[index];
+    if (isPower(first)) {
+      G.activePower = first;
+      G.turnIndex = index;
+    }
+  }
 };
 
 /** 25.5's deterministic pick for an unattended seat: the highest printed VP. */
