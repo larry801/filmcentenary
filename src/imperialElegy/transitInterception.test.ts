@@ -7,6 +7,7 @@
  * continuation.
  */
 
+import {confirmReview} from "./testing/confirmReview";
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import type {GreatWarState, ImperialElegyState, Power, WarState} from "./types";
@@ -179,6 +180,7 @@ describe("19.1 finishing a transit-intercepted move", () => {
     // Interception roll 5 (success), then a decisive attacker win (6 vs 1).
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
     expect(G.battle).toBeNull();
+    confirmReview(G, makeCtx());
     // 19.8's port-only choice comes first; staying at sea exposes the 19.1 continuation.
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(resolvePending(G, makeCtx([], seat("UK")), "stay")).toBeUndefined();

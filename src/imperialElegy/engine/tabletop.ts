@@ -1,26 +1,3 @@
-/**
- * Tabletop correction mode — the state-correction primitives.
- *
- * This mode does **not** turn off any rule: the engine still rolls, resolves
- * battles, crisis tables, winters and every other automatic procedure.  What it
- * adds is an escape hatch for the host of an online match: a physical table may
- * have resolved something the engine could not know (or the engine may have
- * recorded a mis-clicked action), and the host can then record the real state.
- *
- * The primitives below are deliberately narrow and auditable:
- *  - every write is appended to the public `G.log` with the `tabletopAdjusted`
- *    key, carrying scope, target, field and the before/after values;
- *  - derived tracks stay derived: control changes recalculate keys and manpower
- *    through `recomputeTracks`, and naval changes refresh power projection;
- *  - hidden information is never touched: card corrections only move cards
- *    between the host's own hand and the public piles, and the card identity is
- *    masked in other seats' logs by `engine/privacy.ts`;
- *  - rules side effects are not triggered (a corrected removal does not cost GW
- *    stability, a corrected placement does not consume a counter from the box).
- *
- * The move wrappers (host / mode gate, `INVALID_MOVE`) live in `moves.ts`; the
- * functions here are pure state edits returning `true` when applied.
- */
 import {
   AllianceBox,
   ImperialElegyState,
@@ -32,34 +9,12 @@ import {
   UnitKind,
 } from "../types";
 import {POWER_DEFS} from "../constant/powers";
-import {isBotPower, tabletopHostOf, tabletopOf} from "../configuration";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {SPACES} from "../constant/spaces";
 import {cardById, isCardId} from "./deck";
 import {placeUnit} from "./effects";
 import {isAllianceBox} from "./italyEntry";
 import {isPower, log, recomputeTracks, refreshPowerProjection, setSpaceControl} from "./rules";
-
-/**
- * The active-seat map for one impulse.
- *
- * Normally the action phase activates exactly the power holding the impulse.
- * A tabletop match keeps the host dispatchable in every impulse so the
- * correction moves remain usable when it is not the host's turn; every rules
- * move still answers to `G.activePower` through `requireActive`.
- */
-export const tabletopActiveValue = (
-  G: ImperialElegyState,
-  seats: readonly Power[],
-): Record<string, "play"> => {
-  const value: Record<string, "play"> = {};
-  for (const seat of seats) value[String(POWERS.indexOf(seat))] = "play";
-  if (tabletopOf(G)) {
-    const host = tabletopHostOf(G);
-    if (host !== null && !isBotPower(G, host)) value[String(POWERS.indexOf(host))] = "play";
-  }
-  return value;
-};
 
 /** The counter kinds a correction may place. */
 export const TABLETOP_UNIT_KINDS: readonly UnitKind[] = [
@@ -78,7 +33,7 @@ export const TABLETOP_UNIT_KINDS: readonly UnitKind[] = [
 ];
 
 /** Unit kinds whose printed counter is single-step. */
-const SINGLE_STEP_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>([
+export const SINGLE_STEP_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>([
   "eliteCorps",
   "expeditionary",
   "eliteColonialEf",

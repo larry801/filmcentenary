@@ -47,7 +47,7 @@ import {BattleResultModal} from "./BattleResultModal";
 import {CityOfLightResultModal} from "./CityOfLightResultModal";
 import {ItalyTableResultModal} from "./ItalyTableResultModal";
 import {Toast} from "./Toast";
-import {TabletopPanel} from "./TabletopPanel";
+import {SettlementPanel} from "./SettlementPanel";
 import {readShowUnavailable, writeShowUnavailable} from "./preferences";
 import {MobileDock, type MobileDockTab} from "./MobileDock";
 import {MapHud} from "./MapHud";
@@ -57,7 +57,7 @@ import {phaseAnchor} from "./phaseSteps";
 import {useDocumentLocale} from "./useDocumentLocale";
 import {mobileTabForTurnTab, resolveTurnTab, turnTabForMobileTab, type TurnTab} from "./turnPanelTab";
 import {botDifficultyLabel} from "./localSetup";
-import {botDifficultyOf, tabletopHostOf} from "../configuration";
+import {botDifficultyOf} from "../configuration";
 import {UNDO_MOVE} from "../engine/undo";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import i18n from "../../constant/i18n";
@@ -565,7 +565,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   }, []);
   // The one definition of "a decision is owed and on screen": the panel's badges,
   // the phone body and the hand drawer's fold all read it.
-  const decisionOwed = Boolean(pending || battle || G.result);
+  const review = G.settlementReviews?.[0];
+  const decisionOwed = Boolean(review || pending || battle || G.result);
   const handShown = trayOpen && !decisionOwed && isCurrentSeat;
   const openOrders = React.useCallback(() => {
     setPanelOpen(true);
@@ -631,7 +632,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     !(pending !== null && pending.id === collapsedDecisionId);
   // The inline panel is a report (another seat's decision, a battle, the final
   // score) whenever this seat is not being asked — or folded its own dialog away.
-  const showInlineDecision = decisionOwed && !decisionModalOpen;
+  const showInlineDecision = !review && decisionOwed && !decisionModalOpen;
   const collapseDecision = pending !== null ? () => {
     setCollapsedDecisionId(pending.id);
     if (isPhone) {
@@ -680,7 +681,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
    */
   const battleReport = G.battleReport ?? null;
   const [dismissedBattleReport, setDismissedBattleReport] = React.useState<string | null>(null);
-  const battleReportOpen = battleReport !== null &&
+  const battleReportOpen = !review && battleReport !== null &&
     battleReport.id !== dismissedBattleReport &&
     isCurrentSeat &&
     G.battle === null &&
@@ -693,7 +694,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
    */
   const cityOfLightReport = G.cityOfLightReport ?? null;
   const [dismissedCityOfLightReport, setDismissedCityOfLightReport] = React.useState<string | null>(null);
-  const cityOfLightReportOpen = cityOfLightReport !== null &&
+  const cityOfLightReportOpen = !review && cityOfLightReport !== null &&
     cityOfLightReport.id !== dismissedCityOfLightReport &&
     isCurrentSeat &&
     G.battle === null &&
@@ -705,7 +706,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   /** 22.1/22.3.1: the Italy table's narrative result, queued behind the other reports. */
   const italyTableReport = G.italyTableReport ?? null;
   const [dismissedItalyTableReport, setDismissedItalyTableReport] = React.useState<string | null>(null);
-  const italyTableReportOpen = italyTableReport !== null &&
+  const italyTableReportOpen = !review && italyTableReport !== null &&
     italyTableReport.id !== dismissedItalyTableReport &&
     isCurrentSeat &&
     G.battle === null &&
@@ -724,9 +725,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     : null;
 
   const [showUnavailableMenu, setShowUnavailableMenu] = React.useState<boolean>(() => readShowUnavailable());
-  // Tabletop correction console (online host only; the moves refuse in every
-  // other mode/seat, so this is purely the entry point).
-  const [tabletopOpen, setTabletopOpen] = React.useState(false);
   const setUnavailablePreference = (open: boolean) => {
     setShowUnavailableMenu(open);
     writeShowUnavailable(open);
@@ -998,22 +996,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             onClick={() => { close(); setRefAnchor("rules:crt"); }}>{t.rulesCoverage}</button>
         </div>
       </div>
-      {G.tabletop === true && viewer !== null && tabletopHostOf(G) === viewer && !isBotViewer && (
-        <div className="ie-map-menu-section">
-          <span className="ie-map-menu-title">{bi(locale, "Tabletop", "桌游")}</span>
-          <div className="ie-map-menu-row ie-command-menu">
-            <button
-              type="button"
-              className="ie-view-chip"
-              data-testid="ie-tabletop-open"
-              title={bi(locale, "Record what the physical table actually did", "记录实体桌面实际发生的结果")}
-              onClick={() => { close(); setTabletopOpen(true); }}
-            >
-              {bi(locale, "Tabletop corrections", "桌游修正")}
-            </button>
-          </div>
-        </div>
-      )}
       {seatUi.shellMenu !== undefined && (
         <div className="ie-map-menu-section">
           <span className="ie-map-menu-title">{bi(locale, "This game", "本局")}</span>
@@ -1409,6 +1391,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       {/* The finished battle's public report: every seat gets its own copy, so
           dismissing one leaves the other seats' copies (and a hotseat switch)
           untouched. */}
+      {review && isCurrentSeat && <SettlementPanel key={review.id} review={review} locale={locale} viewer={viewer}
+        moves={moves} t={t} auFormed={auFormedForState(G)} switchSeat={seatUi.onSwitchSeat}/>}
       <BattleResultModal
         report={battleReport}
         open={battleReportOpen}
@@ -1445,17 +1429,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       {/* A refused move is explained here: the engine answers a bare
           INVALID_MOVE, so the board says what it tried and why it is not allowed,
           without stealing focus or blocking the map. */}
-      <TabletopPanel
-        G={G}
-        moves={moves}
-        viewer={viewer}
-        locale={locale}
-        open={tabletopOpen}
-        onClose={() => setTabletopOpen(false)}
-        doAction={doAction}
-        confirmActions={confirmActions}
-      />
-
       <Toast toast={toast} locale={locale} onDismiss={dismissToast}/>
 
       <ReferenceDrawer

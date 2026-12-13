@@ -471,7 +471,7 @@ const TABLETOP_ALLIANCE_BOXES: Record<string, {en: string; zh: string}> = {
   taCommitted: {en: "TA committed", zh: "同盟承诺"},
 };
 
-const tabletopField = (value: unknown, locale: LogLocale): string => {
+export const tabletopField = (value: unknown, locale: LogLocale): string => {
   const key = str(value);
   const entry = TABLETOP_FIELDS[key];
   if (entry !== undefined) return locale === "zh_CN" ? entry.zh : entry.en;
@@ -481,7 +481,7 @@ const tabletopField = (value: unknown, locale: LogLocale): string => {
 };
 
 /** A correction's before/after value in words (numbers stay numbers). */
-const tabletopValue = (value: unknown, locale: LogLocale): string => {
+export const tabletopValue = (value: unknown, locale: LogLocale): string => {
   if (value === null || value === undefined) return "—";
   if (typeof value === "boolean") return value ? text(locale, "on", "开") : text(locale, "off", "关");
   if (typeof value === "number") return String(value);
@@ -501,6 +501,7 @@ const tabletopValue = (value: unknown, locale: LogLocale): string => {
 
 /** How a tabletop correction names an operation in the log. */
 const BUTTON_LABELS: Record<string, {en: string; zh: string}> = {
+  space: {en: "position", zh: "位置"},
   add: {en: "placed", zh: "放置"},
   remove: {en: "removed", zh: "移除"},
   move: {en: "moved", zh: "移动"},
@@ -515,6 +516,7 @@ const BUTTON_LABELS: Record<string, {en: string; zh: string}> = {
  * see what the engine decided and why.
  */
 const ENGINE_DEFAULT_NOTES: Readonly<Record<string, {en: string; zh: string}>> = {
+  "defender-shift": {en: "the defending power used the default alliance shift", zh: "防守方按默认顺序移动了同盟标记"},
   "crisis-neutrals": {en: "the drawn neutral powers were assigned sides randomly", zh: "被卷入的中立国由引擎随机分配了阵营"},
   "crisis-conference": {en: "a step-2 conference left the crisis with no respondent", zh: "第二步会议没有产生应战国"},
   "crisis-respondent": {en: "the printed respondent fallback was used", zh: "采用了印刷的应战国默认值"},
@@ -531,6 +533,12 @@ const ENGINE_DEFAULT_NOTES: Readonly<Record<string, {en: string; zh: string}>> =
 };
 
 const FORMATTERS: Record<string, Formatter> = {
+  settlementConfirmed: (entry, locale) => withActor(entry, locale, `confirmed rule ${entry.args?.rule}.`, `确认了规则 ${entry.args?.rule} 的结算。`),
+  settlementAdjusted: (entry, locale) => {
+    const args = entry.args ?? {};
+    const change = `${tabletopValue(args.target, locale)} · ${tabletopField(args.field, locale)} ${tabletopValue(args.from, locale)} → ${tabletopValue(args.to, locale)}${args.reason ? ` (${args.reason})` : ""}`;
+    return withActor(entry, locale, `adjusted rule ${args.rule} · ${change}`, `修正了规则 ${args.rule} · ${change}`);
+  },
   // ------------------------------------------------------------------ setup / deck
   campaignStarted: (_entry, locale) =>
     text(locale, "Campaign begins in 1850 with six powers.", "战役开始：1850 年，六强并立。"),

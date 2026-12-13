@@ -115,39 +115,11 @@ powers nobody can move. The lobby chooses the number of **humans** (2–6); the 
   driver's escape. `server.ts` wires the driver to the storage wrapper and the per-match pub-sub
   channel.
 
-### Tabletop corrections (online and solo)
+### Settlement review
 
-An online match can be created with the lobby's **桌游修正 / Tabletop corrections** switch, and the
-solo setup page offers the same switch (the engine still runs the five bot seats). The engine keeps
-resolving every rule automatically; the switch only adds an escape hatch for the **host seat** (the
-first human seat in an online match, the player's own power in solo) so the table can record what it
-actually did:
-
-- `setupData.tabletop: true` is stored as `G.tabletop` and pins `G.tabletopHost`. Local hotseat does
-  not pass it, so the mode does not exist there; solo stores the flag in `localStorage` and hands it
-  to its own match page.
-- The board menu grows a host-only **桌游修正** dialog (`components/TabletopPanel.tsx`; in solo the
-  one human seat is the host): powers
-  (stability/industry/VP/alliance/MPIT), spaces (control/occupation/influence/diplomacy/ally/trench,
-  forts, pacification, key type and home overrides), units (place/remove/move/steps/owner, including
-  reserve boxes and attached elites), cards (the host's own hand ↔ deck/discard/removed) and a
-  whitelist of once-per-game persistent markers.
-- Every correction is an auditable public log line (`tabletopAdjusted` with before/after). It does
-  not consume CP, advance a phase, roll dice or trigger a rules-side elimination; derived tracks
-  (keys, manpower, power projection) recalculate from the corrected map. A correction is refused
-  outside the mode, from another seat, from a bot seat, after the match ended, or while a live
-  battle owns the board. A pending decision does not block it — recording the state a decision was
-  waiting on is one of the mode's uses.
-- Other seats' hands are never touched, and the corrected card's identity is masked in their logs by
-  the existing privacy layer.
-
-### Settlement and correction model
-
-[`SETTLEMENT.md`](SETTLEMENT.md) explains why the answer to "manual settlement or full automation" is
-layered rather than either one: the engine stays authoritative, printed choices become pending
-decisions, and ambiguous or not-yet-tested rules take a marked engine default that the player may
-correct. It defines the correction record, the solo-first permission boundary and a P0–P4 roadmap;
-it does not change the rules or the tabletop mode described above.
+Solo, hotseat and online games automatically pause for review after battles and marked engine
+choices. See [SETTLEMENT.md](SETTLEMENT.md) for who confirms, how to propose a correction and
+what happens to follow-up decisions. No setup switch is required.
 
 ### SVG card faces
 

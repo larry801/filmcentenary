@@ -1,38 +1,9 @@
-/**
- * Tabletop correction mode: the host-only state-correction moves.
- *
- * The mode deliberately leaves every rule automatic, so these tests pin the
- * contract of the escape hatch: the gate (mode + host + no live battle), the
- * validation of each field, the public audit line, derived-track recalculation,
- * and the privacy boundary around cards.
- */
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {setupImperialElegy} from "./engine/setup";
-import {
-  parseNoGw,
-  parseTabletop,
-  tabletopHostOf,
-  tabletopOf,
-  validateIESetupData,
-} from "./configuration";
 import {redactForView} from "./engine/privacy";
-import {tabletopActiveValue} from "./engine/tabletop";
-import {
-  tabletopCard,
-  tabletopFlag,
-  tabletopFort,
-  tabletopPacification,
-  tabletopPower,
-  tabletopSpace,
-  tabletopUnitAdd,
-  tabletopUnitMove,
-  tabletopUnitOwner,
-  tabletopUnitRemove,
-  tabletopUnitSteps,
-} from "./moves";
+import * as corrections from "./engine/tabletop";
 import {ImperialElegyState} from "./types";
-import {soloSetupData} from "./components/localSetup";
 
 const ctx = (playerID: string | null = "0"): Ctx => ({
   playerID,
@@ -47,7 +18,7 @@ const ctx = (playerID: string | null = "0"): Ctx => ({
   phase: "action",
 }) as unknown as Ctx;
 
-const fresh = (setupData: unknown = {tabletop: true, bots: ["OT"]}): ImperialElegyState => {
+const fresh = (setupData: unknown = {bots: ["OT"]}): ImperialElegyState => {
   const G = setupImperialElegy(ctx(), setupData);
   G.phase = "action";
   G.activePower = "GE";
@@ -61,71 +32,20 @@ const handCard = (G: ImperialElegyState): string => {
   if (card === undefined) throw new Error("the test needs a card in GE's hand");
   return card;
 };
-
-describe("tabletop mode configuration", () => {
-  test("only a real true enables the mode", () => {
-    expect(parseTabletop({tabletop: true})).toBe(true);
-    expect(parseTabletop({tabletop: "true"})).toBe(false);
-    expect(parseTabletop({})).toBe(false);
-    expect(parseTabletop(undefined)).toBe(false);
-    expect(parseNoGw({tabletop: true})).toBe(false);
-  });
-
-  test("setup stores the flag and pins the first human seat as host", () => {
-    const G = fresh({tabletop: true, bots: ["UK", "OT"]});
-    expect(G.tabletop).toBe(true);
-    expect(G.tabletopHost).toBe("GE");
-    expect(tabletopOf(G)).toBe(true);
-    expect(tabletopHostOf(G)).toBe("GE");
-  });
-
-  test("a solo setup bag pins the chosen power as host, so the player may correct", () => {
-    const G = setupImperialElegy(ctx(), soloSetupData("OT", "campaign", false, "normal", true));
-    expect(G.tabletop).toBe(true);
-    expect(tabletopHostOf(G)).toBe("OT");
-    expect(tabletopPower(G, ctx("5"), "OT", "stability", 4)).toBeUndefined();
-  });
-
-  test("an ordinary match never gets the mode or the host", () => {
-    const G = fresh({bots: ["OT"]});
-    expect(G.tabletop).toBeUndefined();
-    expect(tabletopOf(G)).toBe(false);
-    expect(tabletopHostOf(G)).toBeNull();
-  });
-
-  test("the lobby validator refuses a non-boolean tabletop value", () => {
-    expect(validateIESetupData({tabletop: "yes"}, 6)).toMatch(/tabletop/i);
-    expect(validateIESetupData({tabletop: true}, 6)).toBeUndefined();
-  });
-});
-
-describe("the correction gate", () => {
-  test("all correction moves are refused outside tabletop mode", () => {
-    const G = fresh({bots: ["OT"]});
-    expect(tabletopPower(G, ctx(), "GE", "stability", 4)).toBe(INVALID_MOVE);
-    expect(tabletopSpace(G, ctx(), "paris", "control", "FR")).toBe(INVALID_MOVE);
-    expect(tabletopFlag(G, ctx(), "suezCanal", true)).toBe(INVALID_MOVE);
-  });
-
-  test("only the pinned host may correct", () => {
-    const G = fresh();
-    expect(tabletopPower(G, ctx("1"), "GE", "stability", 4)).toBe(INVALID_MOVE);
-    expect(tabletopPower(G, ctx("0"), "GE", "stability", 4)).toBeUndefined();
-  });
-
-  test("a live battle blocks corrections", () => {
-    const G = fresh();
-    // The battle only needs to exist for the gate; no battle move is dispatched.
-    G.battle = {kind: "land"} as unknown as ImperialElegyState["battle"];
-    expect(tabletopPower(G, ctx(), "GE", "stability", 4)).toBe(INVALID_MOVE);
-  });
-
-  test("a finished match blocks corrections", () => {
-    const G = fresh();
-    G.result = {winners: ["GE"], reason: "test", scores: {}};
-    expect(tabletopPower(G, ctx(), "GE", "stability", 4)).toBe(INVALID_MOVE);
-  });
-});
+function correction<Args extends unknown[]>(apply: (state: ImperialElegyState, actor: "GE", ...args: Args) => boolean) {
+  return (state: ImperialElegyState, _ctx: Ctx, ...args: Args) => apply(state, "GE", ...args) ? undefined : INVALID_MOVE;
+}
+const tabletopCard = correction(corrections.applyTabletopCard);
+const tabletopFlag = correction(corrections.applyTabletopMarker);
+const tabletopFort = correction(corrections.applyTabletopFort);
+const tabletopPacification = correction(corrections.applyTabletopPacification);
+const tabletopPower = correction(corrections.applyTabletopPower);
+const tabletopSpace = correction(corrections.applyTabletopSpace);
+const tabletopUnitAdd = correction(corrections.applyTabletopUnitAdd);
+const tabletopUnitMove = correction(corrections.applyTabletopUnitMove);
+const tabletopUnitOwner = correction(corrections.applyTabletopUnitOwner);
+const tabletopUnitRemove = correction(corrections.applyTabletopUnitRemove);
+const tabletopUnitSteps = correction(corrections.applyTabletopUnitSteps);
 
 describe("power-display corrections", () => {
   test("stability, industry, VP and MPIT are recorded and logged", () => {
@@ -358,21 +278,6 @@ describe("persistent markers", () => {
     expect(tabletopFlag(G, ctx(), "pendingMandatory", true)).toBe(INVALID_MOVE);
     expect(tabletopFlag(G, ctx(), "suezCanal", "on")).toBe(INVALID_MOVE);
     expect(tabletopFlag(G, ctx(), "suezBlockedBy", "Denmark")).toBe(INVALID_MOVE);
-  });
-});
-
-describe("dispatch window", () => {
-  test("the host stays dispatchable when another seat holds the impulse", () => {
-    const G = fresh();
-    expect(tabletopActiveValue(G, ["FR"])).toEqual({"0": "play", "2": "play"});
-    const ordinary = fresh({bots: ["OT"]});
-    expect(tabletopActiveValue(ordinary, ["FR"])).toEqual({"2": "play"});
-  });
-
-  test("a host seat handed to a bot does not stay dispatchable", () => {
-    const G = fresh();
-    G.bots = ["GE"];
-    expect(tabletopActiveValue(G, ["FR"])).toEqual({"2": "play"});
   });
 });
 

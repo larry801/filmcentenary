@@ -5,6 +5,7 @@
  * `SPLIT_RETREAT_OPTION_LIMIT` (512) and falls back to a single-divergence cover.
  */
 
+import {confirmReview} from "./testing/confirmReview";
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, WarState} from "./types";
 import {POWERS} from "./types";
@@ -204,6 +205,7 @@ describe("19.7 four-ship allied retreat choice", () => {
     expect(G.units[fr[1]].space).toBe("picardy");
     expect(G.units[uk[0]].space).toBe("london");
     expect(G.units[uk[1]].space).toBe("wales");
+    confirmReview(G, makeCtx());
     // 19.8 then offers GE the port-only follow-up; stay at sea to finish.
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(resolvePending(G, makeCtx([], seat("GE")), "stay")).toBeUndefined();

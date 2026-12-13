@@ -7,6 +7,7 @@
  * opens the window.
  */
 
+import {confirmReview} from "./testing/confirmReview";
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
@@ -175,6 +176,7 @@ describe("19.1 joint naval transit interception", () => {
     )).toBeUndefined();
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
     expect(G.battle).toBeNull();
+    confirmReview(G, makeCtx());
     // 19.8's port-only move comes first, then the separate 19.1 continuation;
     // the joint ally is carried in both.
     expect(G.pending?.kind).toBe("navalPortContinuation");

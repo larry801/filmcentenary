@@ -13,6 +13,7 @@
  *  - Card 96 Empire of the Sun: "Playable after Meiji Restoration and if Japan
  *    is not controlled by another player."
  */
+import {confirmReview} from "./testing/confirmReview";
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, Power, WarState} from "./types";
@@ -229,6 +230,7 @@ describe("errata 19.1/19.8: only a decisive victory continues the move", () => {
     expect(G.pending?.kind).toBe("navalAvoid");
     expect(resolvePending(G, makeCtx([2, 1], seat("FR")), "fight")).toBeUndefined();
     expect(G.battle).toBeNull();
+    confirmReview(G, makeCtx());
     expect(G.log.some((entry) => entry.key === "battleEnded" && entry.args?.winner === "attacker")).toBe(true);
     expect(G.log.some((entry) => entry.key === "battleEnded" && entry.args?.decisive === true)).toBe(false);
     if (G.pending?.kind === "navalPortContinuation") {
@@ -241,6 +243,7 @@ describe("errata 19.1/19.8: only a decisive victory continues the move", () => {
   test("a decisive win still offers the continuation", () => {
     const G = contact();
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
+    confirmReview(G, makeCtx());
     expect(G.battle).toBeNull();
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(resolvePending(G, makeCtx([], seat("UK")), "stay")).toBeUndefined();

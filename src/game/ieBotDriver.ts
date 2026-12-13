@@ -41,7 +41,7 @@ export const botSeatToAct = (
   G: ImperialElegyState,
   ctx: Pick<Ctx, "currentPlayer" | "gameover">,
 ): Power | null => {
-  if (G.result) return null;
+  if (G.result || G.settlementReviews?.length) return null;
   if (ctx.gameover !== undefined) return null;
   if (G.pending !== null && G.pending !== undefined) return G.pending.power;
   const phase = String(G.phase);

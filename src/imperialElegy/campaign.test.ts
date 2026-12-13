@@ -46,6 +46,12 @@ test("campaign auto-play reaches a result", async () => {
   for (let step = 0; step < 900; step++) {
     const G = cs[0].getState()!.G as ImperialElegyState;
     const seatState = (p: string) => cs[POWERS.indexOf(p as any)].getState()!.G as ImperialElegyState;
+    const review = G.settlementReviews?.[0];
+    if (review) {
+      const power = review.required.find(candidate => !review.confirmed.includes(candidate))!;
+      await act(() => cs[POWERS.indexOf(power)].moves.confirmSettlement(review.id, review.revision));
+      continue;
+    }
     if (G.result) { break; }
     if (G.phase !== lastPhase) { phases.push(`${G.turn}:${G.phase}`); lastPhase = G.phase; }
     // Any phase can suspend on a pending decision (GW draft second space,

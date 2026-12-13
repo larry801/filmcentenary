@@ -1,5 +1,7 @@
 import {Ctx, Game, PlayerID} from "boardgame.io";
-import {TurnOrder} from "boardgame.io/core";
+import {INVALID_MOVE, TurnOrder} from "boardgame.io/core";
+import {adjustSettlement, confirmSettlement, resetSettlementAdjustment} from "./engine/settlement";
+import {resumeBattle} from "./engine/combat";
 import {eventsOf} from "../pluginApi";
 import {GamePhase, ImperialElegyState, POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
@@ -102,17 +104,6 @@ import {
   showCard,
   startWarManeuver,
   surrender,
-  tabletopCard,
-  tabletopFlag,
-  tabletopFort,
-  tabletopPacification,
-  tabletopPower,
-  tabletopSpace,
-  tabletopUnitAdd,
-  tabletopUnitMove,
-  tabletopUnitOwner,
-  tabletopUnitRemove,
-  tabletopUnitSteps,
   tsrrRailMove,
   useCpChain,
   useJihad,
@@ -226,26 +217,36 @@ const ALL_MOVES = {
   gwEndTurn,
   endTurn,
   revealEasternAmbitions,
-  tabletopCard,
-  tabletopFlag,
-  tabletopFort,
-  tabletopPacification,
-  tabletopPower,
-  tabletopSpace,
-  tabletopUnitAdd,
-  tabletopUnitMove,
-  tabletopUnitOwner,
-  tabletopUnitRemove,
-  tabletopUnitSteps,
 };
 // 11.0/11.1: these moves read a hand and both sides' offers, and settlement draws from
 // `ctx.random`; `redact` keeps arguments out of other seats' logs. They stay
 // `client: true` because a hotseat reducer runs them locally.
-const SENSITIVE_MOVES = new Set(["playCard", "playGwCardMove", "playResponseCard", "chooseHomeCard", "chooseGoal", "chooseWarAim", "resolvePending", "declinePending", "industrialize", "cpChain", "useCpChain", "saveCard", "showCard", "hideCard", "proposeDeal", "respondDeal", "counterDeal", "withdrawDeal", "tabletopCard"]);
-const MOVES = Object.fromEntries(Object.entries(ALL_MOVES).map(([name, move]) => [
-  name,
-  SENSITIVE_MOVES.has(name) ? {move, redact: true as const} : move,
-])) as typeof ALL_MOVES;
+const SENSITIVE_MOVES = new Set(["playCard", "playGwCardMove", "playResponseCard", "chooseHomeCard", "chooseGoal", "chooseWarAim", "resolvePending", "declinePending", "industrialize", "cpChain", "useCpChain", "saveCard", "showCard", "hideCard", "proposeDeal", "respondDeal", "counterDeal", "withdrawDeal"]);
+export const reviewMoves = {
+  adjustSettlement,
+  resetSettlementAdjustment,
+  confirmSettlement: (G: ImperialElegyState, ctx: Ctx, id: string, revision: number) => {
+    const completed = confirmSettlement(G, ctx, id, revision);
+    if (completed === INVALID_MOVE) return INVALID_MOVE;
+    if (completed?.continuation) {
+      G.battleReport = null;
+      resumeBattle(G, ctx, completed.continuation);
+    }
+  },
+};
+
+const MOVES = {
+  ...Object.fromEntries(Object.entries(ALL_MOVES).map(([name, action]) => {
+    const move = (G: ImperialElegyState, ctx: Ctx, ...args: unknown[]) => {
+      if (G.settlementReviews?.length) return INVALID_MOVE;
+      const result = Reflect.apply(action, undefined, [G, ctx, ...args]);
+      if (result !== INVALID_MOVE && G.settlementReviews?.length) eventsOf(ctx).setActivePlayers({all: "play"});
+      return result;
+    };
+    return [name, SENSITIVE_MOVES.has(name) ? {move, redact: true as const} : move];
+  })),
+  ...reviewMoves,
+};
 
 const seatOfPower = (G: ImperialElegyState): string => String(POWERS.indexOf(G.activePower));
 

@@ -5,6 +5,7 @@
  * Ankara for every lookup; outside the GW a taken capital is a major victory or
  * ally knockout, never an elimination.
  */
+import {confirmReview} from "./testing/confirmReview";
 import type {Ctx} from "boardgame.io";
 import type {BattleState, GreatWarState, ImperialElegyState, Power, WarState} from "./types";
 import {setupImperialElegy} from "./engine/setup";
@@ -326,6 +327,7 @@ describe("30.1 live occupation", () => {
     placeUnit(G, "AU", "army", "vienna", 2);
 
     resolveBattle(G, "FR", "hungary", "vienna", "attacker");
+    confirmReview(G, makeCtx());
 
     expect(G.powers.AU.eliminated).toBe(true);
     expect(G.gw!.ta).toEqual(["GE"]);

@@ -5,7 +5,7 @@
  */
 import React from "react";
 import {Ctx} from "boardgame.io";
-import {ImperialElegyState, PendingOption, Power, SpaceId, Unit} from "../types";
+import {ImperialElegyState, PendingOption, Power, POWERS, SpaceId, Unit} from "../types";
 import {SPACES, TSRR_ROUTE, isNavalBox, portBoxes, spaceLabel} from "../constant/spaces";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {cpBudgetFor, friendlySpace, gwAllyImpulseFor, hasLoc, isArmyKind, isHomeSpace, landStackingLimit, landUnitsIn, minorAlliesOf, navalUnitsIn, ownsKey, warDeclarationEntitlement} from "../engine/rules";
@@ -340,9 +340,9 @@ export const useBoardModel = ({
   // The local shells publish a one-step undo; the filtered view says whether this
   // seat owns the last point.  A finished match offers none (the master refuses
   // every action after gameover); a battle is a report, so the dock stays reachable.
-  const canUndo = undoAvailableIn(plugins) && viewer !== null && !eliminated && !isBotViewer && G.result === null;
+  const canUndo = !G.settlementReviews?.length && undoAvailableIn(plugins) && viewer !== null && !eliminated && !isBotViewer && G.result === null;
   const pending = G.pending;
-  const canDecide = pending !== null && viewer !== null && pending.power === viewer && !isBotViewer && !eliminated && isConnected !== false && !G.result;
+  const canDecide = !G.settlementReviews?.length && pending !== null && viewer !== null && pending.power === viewer && !isBotViewer && !eliminated && isConnected !== false && !G.result;
   const war = G.war;
   const gw = G.gw;
   const battle = G.battle;
@@ -400,10 +400,10 @@ export const useBoardModel = ({
   const isBelligerent = viewer !== null && warBelligerents.includes(viewer);
 
   const cpBudget = (): number => viewer === null ? 0 : cpBudgetFor(G, viewer);
-  const canAct = isConnected !== false && viewer !== null && !eliminated && !isBotViewer && isActive && pending === null &&
+  const canAct = !G.settlementReviews?.length && isConnected !== false && viewer !== null && !eliminated && !isBotViewer && isActive && pending === null &&
     (phase === "action" || phase === "wartime" || (phase === "gwManeuver" && !gw?.neutralImpulses));
   const canSpend = (cost: number): boolean => canAct && cpBudget() >= cost;
-  const canActionCard = viewer !== null && !eliminated && !isBotViewer && isActive && phase === "action" && pending === null;
+  const canActionCard = !G.settlementReviews?.length && viewer !== null && !eliminated && !isBotViewer && isActive && phase === "action" && pending === null;
   const canPhaseAct = viewer !== null && !eliminated && !isBotViewer && (phase === "end" || phase === "gwPlanning" ? true : isActive);
   const forcedPass = viewer !== null ? passRestriction(G, viewer).forced : false;
   const forcedCardIds = viewer !== null ? passRestriction(G, viewer).cards.map((c) => c.card) : [];
@@ -435,7 +435,7 @@ export const useBoardModel = ({
     })()
     : null;
   const canGwEndTurnNow = viewer !== null && phase === "gwManeuver" && gwCanEndTurn(G, viewer);
-  const hasPhaseButtons = viewer !== null && !eliminated && (
+  const hasPhaseButtons = !G.settlementReviews?.length && viewer !== null && !eliminated && (
     (phase === "prep" || phase === "diplomacy") ? canPhaseAct
       : phase === "action" ? isActive
         : phase === "end" ? canPhaseAct
@@ -1000,7 +1000,7 @@ export const useBoardModel = ({
   //
   // Hidden while a decision or battle is open: handover mid-question would leave it with
   // a controller that cannot see it.
-  const handoverBlocked = pending !== null || battle !== null;
+  const handoverBlocked = Boolean(G.settlementReviews?.length) || pending !== null || battle !== null || (!isBotViewer && botSeats.size >= POWERS.length - 1);
   const canHandOverSeat = allowSeatHandover && viewer !== null && !handoverBlocked &&
     typeof moves.setSeatBot === "function";
   const setSeatBot = React.useCallback((bot: boolean) => {
