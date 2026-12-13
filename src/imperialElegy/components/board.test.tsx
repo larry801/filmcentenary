@@ -337,11 +337,15 @@ describe("Imperial Elegy board controls", () => {
     expect(spectator).not.toContain("data-testid=\"ie-gw-draft\"");
   });
 
-  test("the Great War drops the settled World Tension and Alliance Track from the strip", () => {
+  test("the strip carries no Alliance Track: the map prints it; the Great War drops the World Tension", () => {
     const G = freshGame();
     const peace = html(G, "0");
     expect(peace).toContain('data-testid="ie-track-wtt"');
-    expect(peace).toContain('data-testid="ie-track-alliance"');
+    // The Alliance Track lives on the printed board only.
+    expect(peace).not.toContain('data-testid="ie-track-alliance"');
+    expect(peace).not.toContain('data-testid="ie-track-box-');
+    expect(peace).not.toContain('ie-track-alliance');
+    expect(peace).not.toContain('ie-track-box-');
     expect(peace).not.toContain('data-testid="ie-status-wtt"');
     expect(peace).toMatch(/data-testid="ie-track-turn">T\d+</);
     expect(peace).toContain('data-testid="ie-orders-tab-influence"');

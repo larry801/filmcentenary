@@ -65,7 +65,7 @@ body.ie-chrome-merged .ie-board {
 .ie-track-strip .ie-track-status { flex: 0 0 auto; }
 .ie-track-strip .ie-track-cp { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .ie-track-strip .ie-track-cp b { font-size: 18px; }
-.ie-track-strip .ie-track-wtt, .ie-track-strip .ie-track-box { background: var(--ie-paper); color: var(--ie-ink); }
+.ie-track-strip .ie-track-wtt { background: var(--ie-paper); color: var(--ie-ink); }
 .ie-track-round .ie-round-btn { width: 36px; height: 36px; }
 .ie-track-menu { color: var(--ie-ink); }
 .ie-track-menu .ie-status { padding: 8px; }
@@ -268,7 +268,7 @@ body.ie-map-fullscreen .ie-board > .ie-seat-strip { display: none; }
   .ie-table .ie-map-hud { top: 62px; bottom: auto; }
 }
 @media (max-width: 1240px) {
-  .ie-track-strip .ie-track-alliance, .ie-board > .ie-seat-strip .ie-seat-state { display: none; }
+  .ie-board > .ie-seat-strip .ie-seat-state { display: none; }
   .ie-board > .ie-seat-strip .ie-seat-tab { padding: 2px 6px; }
 }
 @media (max-width: 1020px) {

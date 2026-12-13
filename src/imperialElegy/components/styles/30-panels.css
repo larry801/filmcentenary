@@ -914,29 +914,6 @@
 
 .ie-track-wtt-note { color: var(--ie-brass-soft); font-size: var(--ie-font-xs); }
 
-.ie-track-alliance { flex: 0 1 auto; display: inline-flex; gap: 3px; min-width: 0; overflow: hidden; }
-
-.ie-track-box {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 0 2px;
-  border: 1px solid var(--ie-rule);
-  border-radius: var(--ie-radius-sm);
-  background: var(--ie-panel);
-  white-space: nowrap;
-}
-
-.ie-track-box.neutral { border-style: dashed; }
-
-.ie-track-box.held { border-color: var(--ie-rule-strong); background: var(--ie-panel-3); }
-
-.ie-track-box-name { font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); letter-spacing: .02em; }
-
-.ie-track-box-pips { display: inline-flex; gap: 2px; }
-
-.ie-track-box-empty { color: var(--ie-on-dark-muted); }
-
 .ie-power-pip {
   display: inline-block;
   width: 10px;
