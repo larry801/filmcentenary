@@ -8,15 +8,18 @@
  *   npx jest --testPathPatterns "tools/ie-sim/fullGame" \
  *     --testPathIgnorePatterns "/node_modules/" --runInBand
  */
-import {runSeededGame, SimResult} from "./harness";
+import {isArmyKind, landUnitsIn} from "../../src/imperialElegy/engine/rules";
+import {runSeededGame, type SimOptions, type SimResult} from "./harness";
 
 jest.setTimeout(1800000);
 
-const campaign = {
+const campaign: SimOptions = {
   seed: "IE-FULL-3",
   maxSteps: 30000,
   war: true,
   aggressive: true,
+  shouldPacify: (state, power, space) =>
+    landUnitsIn(state, space).some((unit) => unit.owner === power && isArmyKind(unit.kind)),
 };
 
 let game: SimResult;

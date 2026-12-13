@@ -179,6 +179,7 @@ const spacesInBditRegion = (region: BditRegion): SpaceId[] => {
 
 /** A bot move as expected by boardgame.io's ai.enumerate. */
 export type BotMove = {move: string; args?: unknown[]};
+export type PacificationPolicy = (state: ImperialElegyState, power: Power, space: SpaceId) => boolean;
 
 // Helpers
 
@@ -802,6 +803,7 @@ const priorityTwo = (
   power: Power,
   roll: number,
   bdtDie: number,
+  shouldPacify?: PacificationPolicy,
 ): BotMove | null => {
   const p = G.powers[power];
   const region = BDIT[power][bdtDie] ?? "africa";
@@ -811,11 +813,8 @@ const priorityTwo = (
   if (roll >= 1 && roll <= 4 && G.cpRemaining >= 1) {
     for (const [id, state] of Object.entries(G.spaces)) {
       if (!state.pacificationMarker && (state.pacification ?? 0) <= 0) continue;
-      const hasLandUnit = landUnitsIn(G, id).some(
-        (unit) => unit.owner === power || commandsAlliedMinor(G, power, unit.owner),
-      );
-      if (!hasLandUnit) continue;
       if (pacificationProblem(G, power, id) !== null) continue;
+      if (shouldPacify && !shouldPacify(G, power, id)) continue;
       return {move: "pacify", args: [id]};
     }
   }
@@ -1220,8 +1219,9 @@ export const botDecision = (
   G: ImperialElegyState,
   ctx: Ctx,
   power: Power,
+  shouldPacify?: PacificationPolicy,
 ): BotMove => {
-  return actionPhaseExitForPhase(G, botDecisionInPhase(G, ctx, power));
+  return actionPhaseExitForPhase(G, botDecisionInPhase(G, ctx, power, shouldPacify));
 };
 
 /**
@@ -1238,7 +1238,7 @@ export const actionPhaseExitForPhase = (G: ImperialElegyState, decision: BotMove
 /** The phase's own exit, for callers that need to name it directly. */
 export const phaseExitMove = (G: ImperialElegyState): BotMove => actionPhaseExitForPhase(G, {move: "pass"});
 
-const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power): BotMove => {
+const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power, shouldPacify?: PacificationPolicy): BotMove => {
   // Handle any open pending decision first.
   const pendingMove = botPendingMove(G, power, ctx);
   if (pendingMove !== null) return pendingMove;
@@ -1338,7 +1338,7 @@ const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power): BotM
     // 3-4 = armies, 5-6 = event); a constant would collapse the table onto 3-4. The
     // constant stays as the documented fallback for direct/test callers.
     if (G.cpRemaining > 0) {
-      const p2 = priorityTwo(G, power, roll2d6(ctx), roll2d6(ctx));
+      const p2 = priorityTwo(G, power, roll2d6(ctx), roll2d6(ctx), shouldPacify);
       if (p2 !== null) return p2;
 
       // Excess CP: build armies, then BMPIT.

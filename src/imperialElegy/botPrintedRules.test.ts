@@ -48,6 +48,13 @@ const actionImpulse = (G: ImperialElegyState, power: Power): void => {
 };
 
 describe("34.3.2 automatic bot pacification", () => {
+  test("France can automatically pacify Algeria with just the starting Zouaves", () => {
+    const state = fresh();
+    actionImpulse(state, "FR");
+    state.cpRemaining = 1;
+    expect(botDecision(state, makeCtx([2], seat("FR")), "FR")).toEqual({move: "pacify", args: ["algeria"]});
+  });
+
   test("a priority-2 roll of 1–4 spends 1 CP to pacify first", () => {
     const G = fresh();
     actionImpulse(G, "AU");
