@@ -33,7 +33,7 @@ test("the HRE winter replacement and Catholic League do not decide", () => {
     let state: VQGame | undefined;
     runSeededGame({
         seed: "VQ-PENDING-1", numPlayers: 2, chaos: 0.35, maxSteps: 400, stopAfterTurn: 1,
-        onState: (G) => { state = clone(G); },
+        onState: (G) => {if (!G.settlementReviews?.length && !moveError(G, PROBE)) state = clone(G);},
     });
     if (state === undefined) throw new Error("no state captured");
     state.pendingHreReplacement = {canRegular: true, canMercs: true, canMarker: false};
@@ -48,7 +48,7 @@ test("a conversion / science-bonus window does decide", () => {
     let state: VQGame | undefined;
     runSeededGame({
         seed: "VQ-PENDING-2", numPlayers: 6, chaos: 0, maxSteps: 300,
-        onState: (G) => { state = clone(G); },
+        onState: (G) => {if (!G.settlementReviews?.length && !moveError(G, PROBE)) state = clone(G);},
     });
     if (state === undefined) throw new Error("no state captured");
     state.pendingConversion = {power: "protestant", side: "protestant", area: "france",
@@ -71,6 +71,12 @@ test("every state of a short match keeps the two lists in step", () => {
     runSeededGame({
         seed: "VQ-PENDING-3", numPlayers: 4, chaos: 0.5, maxSteps: 500,
         onState: (G: VQGame, ctx: Ctx) => {
+            const review = G.settlementReviews?.[0];
+            if (review) {
+                expect(moveError(G, PROBE)).toBeDefined();
+                expect(Object.keys(ctx.activePlayers ?? {})).toEqual(review.seats);
+                return;
+            }
             const decider = pendingDecider(G);
             if (decider === undefined) return;
             const blocked = moveError(G, PROBE) !== undefined;

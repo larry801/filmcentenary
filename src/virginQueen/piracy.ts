@@ -142,7 +142,7 @@ export const choosePiracy = (G: VQGame, ctx: Ctx, args: {choice: string}): void 
         if (drawn?.kind === "card") {
             removeCardFromHand(G, pending.target, drawn.cardId);
             G.powers[pending.power].cards.push(drawn.cardId);
-            pushLog(G, `${powerLabel(pending.power)} takes ${cardById(drawn.cardId).name} from the hand.`);
+            pushLog(G, `${powerLabel(pending.power)} takes a card from the hand.`);
         } else if (drawn?.kind === "treasure") {
             G.powers[pending.power].treasures.push(drawn.value);
             pushLog(G, `${powerLabel(pending.power)} takes a treasure from the hand.`);

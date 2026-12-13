@@ -250,7 +250,7 @@ const choiceStages = reviewedStages({
     tributeChoice: {moves: {...conversionChoiceMoves, chooseTribute}},
     rebelMoveChoice: {moves: {...conversionChoiceMoves, chooseRebelMove}},
     mutinyChoice: {moves: {...conversionChoiceMoves, chooseMutinyDiscard}},
-    polishElectionBid: {moves: {...conversionChoiceMoves, choosePolishBid}},
+    polishElectionBid: {moves: {...conversionChoiceMoves, choosePolishBid: {move: choosePolishBid, redact: true}}},
     // #18 losses: each hit is a separate unit-type choice, with "auto"
     // assigning the rest in the printed fallback order.
     cityRebelsLossChoice: {moves: {...conversionChoiceMoves, chooseCityRebelsLoss}},
@@ -327,6 +327,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
         delete r.settlementNext;
         delete r.settlementWindow;
         delete r.victoryBasis;
+        if (r.pendingPolishElection) r.pendingPolishElection.bids = {};
         r.deckCount = G.deck.length;
         r.futureDeckCount = G.futureDeck.length;
         r.discardCount = G.discard.length;
@@ -350,6 +351,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
             if (playerID === null || ownerOf(G, p) !== playerID) {
                 r.powers[p].cards = [];
                 r.powers[p].treasures = [];
+                if (r.lockedCards) delete r.lockedCards[p];
                 // The Spring Home card choice is secret; only its count is public.
                 r.powers[p].homeCardSetAside = [];
             }

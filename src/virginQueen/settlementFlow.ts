@@ -50,7 +50,7 @@ const finishWindow = (state: VQGame, ctx: Ctx, window: Window) => {
     if (state.winterComplete || state.settlementVictory) return;
     if (window.endTurn) eventsOf(ctx).endTurn();
     else if (JSON.stringify(ctx.activePlayers ?? {}) !== JSON.stringify(window.stages)) {
-        eventsOf(ctx).setActivePlayers({value: window.stages});
+        eventsOf(ctx).setActivePlayers({value: {...window.stages}});
     }
 };
 
@@ -78,8 +78,14 @@ const classify = (before: VQGame, state: VQGame, name: string, trace: StepTrace,
     if (spy) trace.involved.push(spy.power, spy.targetPower);
     const piracy = before.pendingPiracy ?? state.pendingPiracy;
     if (piracy) trace.involved.push(piracy.power, piracy.target);
+    if (before.pendingCardEvent) trace.involved.push(before.pendingCardEvent.responding);
+    if (before.pendingWithdraw) trace.involved.push(before.pendingWithdraw.defender);
+    if (before.pendingIntercept) trace.involved.push(before.pendingIntercept.defender);
+    if (before.pendingTutorialEvent) trace.involved.push(before.pendingTutorialEvent.responding);
+    if (name === "choosePolishBid" && state.pendingPolishElection) return;
     if (name === "playCard") {
         if (!args.asEvent || state.pendingCardEvent?.kind === "cancelEvent") return;
+        if (before.gregorianResponse) trace.involved.push(before.gregorianResponse.responder, before.gregorianResponse.after);
         if (args.cardId && cardById(args.cardId).officialKind === "mandatory") return "event";
         if (!trace.dice.length && lines.length <= 1 && (state.pendingTutorialEvent || state.pendingEspionage || state.pendingCardEvent)) return;
         return "event";
@@ -100,7 +106,8 @@ const classify = (before: VQGame, state: VQGame, name: string, trace: StepTrace,
         return;
     }
     if ((name === "endImpulse" || name === "pass") && before.pendingForeignWar && !state.pendingForeignWar) return "foreign";
-    if (name === "respondDeal" && !trace.dice.length && !lines.some(line => /war|peace|alliance|control|betroth|marriage/i.test(line))) return;
+    if (name === "respondDeal" && !trace.dice.length && !before.negotiation?.offer?.terms.some(term =>
+        ["war", "peace", "alliance", "yieldSpace", "betrothal", "returnLeader", "navalLoan"].includes(term.kind))) return;
     if (name === "assault" && (state.pendingAction || state.pendingBattle)) return;
     if (name === "patronize" && trace.dice.length) return "patronage";
     if (name === "event" || name === "retrieve" || name === "espionageReturn") return "event";

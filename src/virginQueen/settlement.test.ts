@@ -1,5 +1,6 @@
 import {Ctx, LongFormMove} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
+import {produce} from "immer";
 import {POWERS, VQGame} from "./constant/general";
 import {VirginQueenGameDef} from "./game";
 import {adjustSettlement, openReview, resetSettlementAdjustment, settlementRules, SettlementKind} from "./settlement";
@@ -23,6 +24,17 @@ const approve = (state: VQGame) => {
     const review = state.settlementReviews![0];
     for (const seat of review.seats) expect(confirmSettlement(state, context(seat), review.id, review.revision)).toBeUndefined();
 };
+
+test("stage restoration remains readable after the confirmation draft is released", () => {
+    const state = setupGame(context("0"));
+    state.settlementWindow = {stages: {"1": "battleChoice"}};
+    const review = report(state);
+    review.confirmed = ["3"];
+    const setActivePlayers = jest.fn();
+    const ctx = {...context("1"), events: {setActivePlayers}} as unknown as Ctx;
+    produce(state, draft => {confirmSettlement(draft, ctx, review.id, 0);});
+    expect(setActivePlayers.mock.calls[0][0].value).toEqual({"1": "battleChoice"});
+});
 
 test("only affected seats can sign or change the current revision, including after a JSON restore", () => {
     const state = setupGame(context("0"));

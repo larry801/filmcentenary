@@ -1510,7 +1510,7 @@ const resolveKnightsOfStJohn = (G: VQGame, ctx: Ctx, p: Power, target?: string):
         const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
         G.powers.ottoman.cards = G.powers.ottoman.cards.filter((id) => id !== card);
         G.powers[p].cards.push(card);
-        pushLog(G, `Knights of St. John take ${cardById(card).name} from the Ottoman.`);
+        pushLog(G, `Knights of St. John take a card from the Ottoman.`);
         return;
     }
     if (G.spaces.malta?.control === "spain" && G.spaces.malta.siege === undefined) {
@@ -2177,7 +2177,7 @@ const resolveBorderReivers = (G: VQGame, ctx: Ctx, p: Power, target?: string): v
             const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
             G.powers[target].cards = G.powers[target].cards.filter((id) => id !== card);
             G.powers[p].cards.push(card);
-            pushLog(G, `Border Reivers take ${cardById(card).name} from ${powerLabel(target)}.`);
+            pushLog(G, `Border Reivers take a card from ${powerLabel(target)}.`);
         }
         return;
     }
@@ -2556,7 +2556,7 @@ const resolveBlackQueen = (G: VQGame, ctx: Ctx, p: Power, target?: string): void
         const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
         G.powers[targetPower].cards = G.powers[targetPower].cards.filter((id) => id !== card);
         G.powers[p].cards.push(card);
-        pushLog(G, `The Black Queen takes ${cardById(card).name} from ${powerLabel(targetPower)}.`);
+        pushLog(G, `The Black Queen takes a card from ${powerLabel(targetPower)}.`);
         return;
     }
     drawCards(G, ctx, p, 2);
@@ -2633,7 +2633,7 @@ const resolveTenthPenny = (G: VQGame, ctx: Ctx, p: Power): void => {
             G.powers.protestant.cards = G.powers.protestant.cards.filter((id) => id !== card);
             G.powers.spain.cards.push(card);
             G.lockedCards = {...(G.lockedCards ?? {}), spain: [...(G.lockedCards?.spain ?? []), card]};
-            pushLog(G, `Tenth Penny: Spain takes ${cardById(card).name} from the Protestant; it cannot be played this impulse.`);
+            pushLog(G, `Tenth Penny: Spain takes a card from the Protestant; it cannot be played this impulse.`);
         }
     }
 };
@@ -2644,7 +2644,7 @@ const resolveTaxis = (G: VQGame, ctx: Ctx, p: Power, target?: string): void => {
         if (card !== undefined) {
             G.powers[p].cards = G.powers[p].cards.filter((id) => id !== card);
             G.powers[target].cards.push(card);
-            pushLog(G, `Taxis Family Courier gives ${cardById(card).name} to ${powerLabel(target)}.`);
+            pushLog(G, `Taxis Family Courier gives a card to ${powerLabel(target)}.`);
         }
     }
     const drawn = drawCards(G, ctx, p, 1);
@@ -2672,7 +2672,7 @@ const resolveBlackMagic = (G: VQGame, ctx: Ctx, p: Power, target?: string): void
     const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
     G.powers[targetPower].cards = G.powers[targetPower].cards.filter((id) => id !== card);
     G.powers[p].cards.push(card);
-    pushLog(G, `Black Magic takes ${cardById(card).name} from ${powerLabel(targetPower)}.`);
+    pushLog(G, `Black Magic takes a card from ${powerLabel(targetPower)}.`);
 };
 
 /** #104 Armada Pardon: CP for the Armada. */
@@ -2729,7 +2729,7 @@ const resolvePuritans = (G: VQGame, ctx: Ctx, p: Power, target?: string): void =
             pushLog(G, `Puritans draw ${cardById(card).name} from England; England discards it.`);
         } else {
             G.powers.protestant.cards.push(card);
-            pushLog(G, `Puritans draw ${cardById(card).name} from England; England gives it to ${powerLabel("protestant")}.`);
+            pushLog(G, `Puritans draw a card from England; England gives it to ${powerLabel("protestant")}.`);
         }
         return;
     }
@@ -2804,7 +2804,7 @@ const resolveNostradamus = (G: VQGame, ctx: Ctx, p: Power): void => {
         G.deck.push(card);
     }
     G.deck = shuffle(ctx, G.deck);
-    pushLog(G, `Nostradamus' Prophecies: ${powerLabel(p)} keeps ${cardById(best).name} and returns the rest.`);
+    pushLog(G, `Nostradamus' Prophecies: ${powerLabel(p)} keeps a card and returns the rest.`);
 };
 
 const resolveJohnKnox = (G: VQGame, p: Power, target?: string): void => {
@@ -2926,7 +2926,7 @@ const resolvePatronOfArts = (G: VQGame, ctx: Ctx, target?: string): void => {
             : candidates[Math.min(candidates.length - 1, Math.max(0, randomSelection(ctx, candidates.length) - 1))];
         G.powers.hre.cards = G.powers.hre.cards.filter((id) => id !== card);
         G.powers[targetPower].cards.push(card);
-        pushLog(G, `Patron of Arts draws two cards and gives ${cardById(card).name} to ${powerLabel(targetPower)}.`);
+        pushLog(G, `Patron of Arts draws two cards and gives a card to ${powerLabel(targetPower)}.`);
         return;
     }
     const patron = patronById(G, target);
@@ -3000,7 +3000,7 @@ const resolveSpanishFury = (G: VQGame, ctx: Ctx, target?: string): void => {
     G.powers[attacker].cards.push(card);
     drawCards(G, ctx, attacker, 1);
     G.powers[target].marriageCardModifier = (G.powers[target].marriageCardModifier ?? 0) + 1;
-    pushLog(G, `Spanish Fury seizes ${cardById(card).name} from ${powerLabel(target)}; ${powerLabel(attacker)} draws a card and the defender gains +1 Card.`);
+    pushLog(G, `Spanish Fury seizes a card from ${powerLabel(target)}; ${powerLabel(attacker)} draws a card and the defender gains +1 Card.`);
 };
 
 const resolveScurvy = (G: VQGame, target?: string): void => {
@@ -3687,7 +3687,7 @@ export const playTreasure = (G: VQGame, ctx: Ctx, args: {index: number}): void |
     if (treasure === "drawCard") {
         const drawn = drawCards(G, ctx, p, 1);
         discardTreasure(G, treasure);
-        pushLog(G, `${powerLabel(p)} uses a Draw Card treasure${drawn.length > 0 ? ` and draws ${cardName(drawn[0])}` : " but the deck is empty"}.`);
+        pushLog(G, `${powerLabel(p)} uses a Draw Card treasure${drawn.length > 0 ? ` and draws a card` : " but the deck is empty"}.`);
         return;
     }
     if (treasure === "vp") {
