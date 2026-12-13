@@ -79,7 +79,7 @@ const renderTables = (
   mat?: React.ReactNode,
 ): string =>
   renderToStaticMarkup(
-    <ReferenceTables {...referenceSlice(G, locale, over)} open anchor={anchor} mat={mat} onSelect={() => {}}/>,
+    <ReferenceTables {...referenceSlice(G, locale, over)} open anchor={anchor} mat={mat} onTab={() => {}}/>,
   );
 
 /** The markup from a section's `data-testid` up to the next `<section>`. */

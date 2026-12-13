@@ -110,7 +110,7 @@ export const ReferenceDrawer = ({core, reference, open, anchor = null, onOpen, o
           mat={mat}
           open={open}
           anchor={section}
-          onSelect={(key) => onOpen(key === "mat" ? key : `rules:${key}`)}
+          onTab={(key) => onOpen(key === "mat" ? key : `rules:${key}`)}
           cardFaceMode={core.cardFaceMode}
           onOpenChart={setLightbox}
         />

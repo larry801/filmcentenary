@@ -17,7 +17,7 @@ export const CRT_ROWS: readonly number[] = [4, 3, 2, 1, 0, -1, -2, -3, -4];
 export interface ReferenceTablesProps extends ReferenceSlice {
   open: boolean;
   mat?: React.ReactNode;
-  onSelect: (key: string) => void;
+  onTab: (key: string) => void;
   anchor?: string | null;
   onOpenChart?: (chart: ChartEntry) => void;
   /** Card face preference, passed through to the log's card inspector. */
@@ -27,7 +27,7 @@ export interface ReferenceTablesProps extends ReferenceSlice {
 export const ReferenceTables = (props: ReferenceTablesProps) => {
   const {
     G, locale, t, viewer, active, war, gw, pending, handCounts, goalCounts, minorMarkerRows,
-    homeCardTitle, open, mat, anchor, onSelect, onOpenChart, cardFaceMode = "svg",
+    homeCardTitle, open, mat, anchor, onTab, onOpenChart, cardFaceMode = "svg",
   } = props;
   const labels = {
     sequence: bi(locale, "Steps", "流程"),
@@ -42,7 +42,7 @@ export const ReferenceTables = (props: ReferenceTablesProps) => {
   type Section = keyof typeof labels;
   const keys = (Object.keys(labels) as Section[]).filter((key) => key !== "mat" || mat != null);
   const selected = keys.find((key) => key === anchor) ?? "sequence";
-  const roving = useRovingTabs(keys, selected, onSelect);
+  const roving = useRovingTabs(keys, selected, onTab);
   const tabs = React.useRef<HTMLDivElement>(null);
   const body = React.useRef<HTMLDivElement>(null);
   const panel = (key: Section) => ({
@@ -74,7 +74,7 @@ export const ReferenceTables = (props: ReferenceTablesProps) => {
           aria-selected={key === selected}
           className={key === selected ? "ie-btn" : "ie-btn secondary"}
           {...roving(key)}
-          onClick={() => onSelect(key)}
+          onClick={() => onTab(key)}
         >
           {labels[key]}
         </button>
