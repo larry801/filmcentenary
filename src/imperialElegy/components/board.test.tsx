@@ -663,7 +663,8 @@ describe("Imperial Elegy board controls", () => {
     expect(spectator).not.toContain('data-testid="ie-turn-tab-hand"');
     expect(spectator).not.toContain('data-testid="ie-hand-tray"');
     expect(spectator).toContain('data-testid="ie-seat-strip"');
-    expect(spectator).toContain('data-testid="ie-turn-tab-action"');
+    expect(spectator).not.toContain('data-testid="ie-nav-mat"');
+    expect(spectator).toContain('data-testid="ie-orders-tab-actions"');
     expect(spectator).toContain('data-testid="ie-private-info"');
   });
 
@@ -749,7 +750,8 @@ describe("Imperial Elegy board controls", () => {
     expect(collapsed).not.toContain("data-testid=\"ie-dock-child\"");
   });
 
-  test("a pending decision keeps its options in the turn panel", () => {    const G = freshGame();
+  test("a pending decision highlights the deciding seat's rail entry and keeps its options", () => {
+    const G = freshGame();
     G.pending = {
       id: "d-expanded",
       kind: "eventTargetSpace",
@@ -758,10 +760,17 @@ describe("Imperial Elegy board controls", () => {
       options: [{id: "berlin", label: "Berlin"}],
       createdAt: 1,
     };
-    const markup = html(G, "0");
+    const markup = renderToStaticMarkup(<Board G={G} ctx={testCtx} moves={{}} playerID="0"/>);
     expect(markup).toContain("data-testid=\"ie-dock\"");
     expect(markup).toContain("data-testid=\"ie-pending-option-berlin\"");
-    expect(markup).toContain("data-testid=\"ie-turn-tab-action\"");
+    const decision = buttonTag(markup, "ie-turn-tab-action");
+    expect(decision).toContain('aria-controls="ie-turn-panel-action"');
+    expect(decision).toContain('class="ie-nav-alert"');
+    expect(decision).toContain('aria-selected="true"');
+    expect(markup).not.toContain('data-testid="ie-orders-tab-actions"');
+    const waiting = buttonTag(html(G, "1"), "ie-turn-tab-action");
+    expect(waiting).toContain('data-group="decision"');
+    expect(waiting).not.toContain('class="ie-nav-alert"');
   });
 
   test("the target instruction strip renders the prompt and a cancel button", () => {

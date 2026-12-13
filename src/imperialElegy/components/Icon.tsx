@@ -8,7 +8,7 @@ import type {JSX} from "react";
 export type IconName =
   | "chevron-down" | "chevron-up" | "chevron-left" | "chevron-right"
   | "close" | "menu" | "check" | "plus" | "minus" | "search"
-  | "book-reference" | "chart" | "printer" | "download" | "crosshair"
+  | "book-reference" | "chart" | "printer" | "download" | "crosshair" | "cards" | "log" | "deals"
   | "anchor" | "crossed-sabres" | "seal-decision" | "star" | "laurel-goal"
   | "fort" | "trench" | "rail" | "arrow-right" | "bot" | "lock"
   | "warning-triangle" | "info-circle" | "maximize" | "minimize";
@@ -31,6 +31,9 @@ const paths: Record<IconName, JSX.Element> = {
   check: <polyline points="3,8.5 6.5,12 13,4.5" />,
   plus: <><line x1="8" y1="3" x2="8" y2="13" /><line x1="3" y1="8" x2="13" y2="8" /></>,
   minus: <line x1="3" y1="8" x2="13" y2="8" />,
+  cards: <><rect x="6" y="4" width="8" height="10" rx="1"/><path d="M3.5 12 1.5 3 9 1.5"/><path d="m10 7-1.5 2 1.5 2 1.5-2z"/></>,
+  log: <><path d="M3 1.5h10v13H3z"/><path d="M6 5h4M6 8h4M6 11h2"/></>,
+  deals: <path d="M2 5h11l-3-3M14 11H3l3 3"/>,
   search: <><circle cx="7" cy="7" r="4.2" /><line x1="10.2" y1="10.2" x2="13.5" y2="13.5" /></>,
   "book-reference": <><path d="M2.5 3.5h4a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 0-1.5-1.5h-4z" /><path d="M13.5 3.5h-4A1.5 1.5 0 0 0 8 5v8a1.5 1.5 0 0 1 1.5-1.5h4z" /></>,
   chart: <><line x1="3" y1="13" x2="3" y2="8" /><line x1="8" y1="13" x2="8" y2="4" /><line x1="13" y1="13" x2="13" y2="6" /><line x1="2" y1="13" x2="14" y2="13" /></>,

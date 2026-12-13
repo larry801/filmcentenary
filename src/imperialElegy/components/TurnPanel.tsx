@@ -12,6 +12,7 @@ import {useRovingTabs} from "./useRovingTabs";
 import type {ActionHint} from "./actionHints";
 
 export interface TurnPanelProps {
+  externalNav?: boolean;
   locale: "en" | "zh_CN";
   t: ReturnType<typeof ieT>;
   /** CP left this impulse (the head readout, `ie-command-cp`). */
@@ -49,7 +50,7 @@ export interface TurnPanelProps {
 export const TurnPanel = ({
   locale, t, cp, phaseActions, phaseLabel, activeLabel, turn, turnLabel, summary, nextSteps, hasDecision,
   decisionOnlyOnPhone = false, decisionBadge = false, warBadge, tabs, activeTab, onTabChange,
-  confirmActions,
+  confirmActions, externalNav = false,
 }: TurnPanelProps) => {
   const [internal, setInternal] = React.useState("action");
   const active = activeTab ?? internal;
@@ -85,7 +86,7 @@ export const TurnPanel = ({
         <span className="ie-command-active">{activeLabel}</span>
       </div>
 
-      <div className="ie-turn-tabs" role="tablist" aria-label={bi(locale, "Turn panel sections", "回合面板分页")}>
+      {!externalNav && <div className="ie-turn-tabs" role="tablist" aria-label={bi(locale, "Turn panel sections", "回合面板分页")}>
         {keys.map((key) => {
           const isSelected = key === selected;
           return (
@@ -107,15 +108,15 @@ export const TurnPanel = ({
             </button>
           );
         })}
-      </div>
+      </div>}
 
       {keys.map((key) => (
         <div
           key={key}
           id={`ie-turn-panel-${key}`}
           tabIndex={-1}
-          role="tabpanel"
-          aria-labelledby={`ie-turn-tab-${key}`}
+          role={externalNav && key === "action" && !hasDecision ? undefined : "tabpanel"}
+          aria-labelledby={externalNav && key === "action" && !hasDecision ? undefined : `ie-turn-tab-${key}`}
           className={key === "action" ? "ie-turn-body ie-turn-body-action" : `ie-turn-body ie-turn-body-${key}`}
           data-testid={`ie-turn-panel-${key}`}
           // Inactive bodies stay mounted (hidden) so bot effects ignore the tab.
