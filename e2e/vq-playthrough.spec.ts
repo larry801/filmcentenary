@@ -1,4 +1,5 @@
 import {expect, test, type Page} from "@playwright/test";
+import {confirmReviews} from "./vq-reviews";
 
 const actions = (page: Page) => page.locator(".vq-actions:visible");
 const seat = (page: Page, number: number) => page.getByRole("tab", {name: new RegExp(`^P${number} `)}).click();
@@ -92,7 +93,9 @@ test("hotseat tutorial reaches winter and its turn-three victory", async ({page}
     page.on("console", (message) => {if (message.text().includes("invalid move")) errors.push(message.text());});
     await startTutorial(page);
     const years = new Set<string>();
+    let confirmations = 0;
     for (let step = 0; step < 180; step++) {
+        confirmations += await confirmReviews(page);
         if (await actions(page).getByRole("heading", {name: "Game over", exact: true}).count()) break;
         const guide = await page.locator(".vq-guide:visible").innerText();
         if (guide.includes("Tutorial over: review this game")) break;
@@ -132,6 +135,7 @@ test("hotseat tutorial reaches winter and its turn-three victory", async ({page}
         if (await cp.isEnabled()) await cp.click();
         else await page.getByRole("button", {name: "As event", exact: true}).click();
     }
+    expect(confirmations).toBeGreaterThanOrEqual(12);
     expect([...years]).toEqual(["1", "2", "3"]);
     await expect(actions(page)).toContainText("Winner: P2 Spain");
     await expect(actions(page)).toContainText("Spain wins after turn 3 if the Ottoman Empire has not won");
@@ -168,7 +172,9 @@ test("naval battle handoffs retain localized dice and casualty information", asy
     await declineResponses(page);
     await expect(actions(page)).toContainText("Battle: Aegean Sea");
     let sawRolls = false;
-    for (let step = 0; step < 25 && await page.locator(".vq-response:visible").count(); step++) {
+    for (let step = 0; step < 40; step++) {
+        await confirmReviews(page);
+        if (!await page.locator(".vq-response:visible").count()) break;
         const guide = await page.locator(".vq-guide:visible").innerText();
         const actor = guide.match(/Current action: P(\d)/);
         expect(actor).not.toBeNull();

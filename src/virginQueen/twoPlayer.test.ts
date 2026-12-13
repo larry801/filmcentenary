@@ -1,3 +1,4 @@
+import {confirmReviews} from "./reviewTestSupport";
 import {Ctx} from "boardgame.io";
 import {Client} from "boardgame.io/client";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -201,12 +202,14 @@ describe("national turns through the client reducer", () => {
             setup: (ctx: Ctx) => setupGame(ctx, {scenario: "tutorial"})}, numPlayers: 2});
         client.start();
         const years = new Set<number>();
-        for (let step = 0; step < 150 && !client.getState()!.ctx.gameover; step++) {
+        for (let step = 0; step < 320 && !client.getState()!.ctx.gameover; step++) {
             const turn = client.getState()!.ctx;
-            client.updatePlayerID(turn.activePlayers ? Object.keys(turn.activePlayers)[0] : turn.currentPlayer);
+            const review = client.getState()!.G.settlementReviews?.[0];
+            client.updatePlayerID(review?.seats.find(seat => !review.confirmed.includes(seat)) ?? (turn.activePlayers ? Object.keys(turn.activePlayers)[0] : turn.currentPlayer));
             const {G, ctx, _stateID} = client.getState()!;
             years.add(G.year);
-            if (G.pendingAction) {
+            if (review) client.moves.confirmSettlement(review.id, review.revision);
+            else if (G.pendingAction) {
                 client.moves.respondAction({choice: "continue"});
             } else if (G.pendingActivation) {
                 client.moves.chooseMajorActivation({});
@@ -324,6 +327,7 @@ describe("two-client tutorial and spectator", () => {
             clients[0].moves.moveLand({from: "istanbul", to: "edirne", units: {regular: 1}, leaders: []});
             expect(clients[1].getState()!.ctx.activePlayers).toEqual({"1": "actionResponse"});
             clients[1].moves.respondAction({choice: "storms"});
+            confirmReviews(clients);
             expect(clients[0].getState()!.G.pendingAction).toBeUndefined();
             expect(clients[0].getState()!.G.powers.ottoman.cp).toBe(4);
             expect(clients[0].getState()!.ctx.activePlayers).toBeNull();

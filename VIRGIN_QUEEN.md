@@ -4,10 +4,18 @@
 规则依据用户提供的 `vq_rules_final_lo-res.pdf`（GMT 规则书）。
 
 - 在线入口：`/virginQueen`
-- 本地热座（五种组合）：`/localVQ`
+- 本地热座（战役和锦标赛各 2–6 人，教学 2 人）：`/localVQ`
 - 双人教学快捷入口：`/localVQ/tutorial`（无需服务器；P1 奥斯曼，P2 西班牙）
 - 本地热座与教程快捷键：数字 `1–6` 切换对应玩家面板（双人局为 `1–2`），`[` / `]` 循环切换上一个 / 下一个；输入框和菜单操作时不触发。
 - 游戏名（API / 路由）：`virginQueen`
+
+## 结算核对 / Settlement review
+
+线上和热座（包括教学）默认使用共同核对。旧存档从下一次重要判定开始。核对窗按步骤列出规则、公开骰点、原判定和变化。点击“收起看地图”可对照棋面，待核对提示可重新打开报告。普通移动、主动招募、用牌换 CP 和抽牌沿用原操作。
+
+当事人按实际席位去重，热座可直接切到下一席。年度计分和胜利须全员确认。可编辑项仅限该步骤提供的公开结果，输入修正后可附上公开理由。修正和恢复原判定都会清空签认。提案在最后一席确认前不写入棋面。冬季返港、返营与损耗在当步改选，返营数字依次为正规军、雇佣军、骑兵。断线后重连同一席位继续。确认前不能撤销、结束回合或跳过阶段。
+
+Each affected seat checks the same revision. Collapse the report to inspect the map. Propose a change or restore the ruling to restart confirmation. Reasons are public. Winter returns and losses are reviewed before next year's deal. Score columns show keys, base VP, religious VP, bonus VP, scenario VP and total VP. The engine checks victory again after confirmation.
 - 菜单：左上角抽屉 → “Virgin Queen 处女女王”
 - 对局结束后，在线房间的结束面板提供“导出完整日志”按钮。服务端路由 `GET /games/virginQueen/:id/log` 只对已结束的对局返回未删减日志（未结束返回 403），因此对局中 `redact` 隐藏的选择不会提前泄露。本地热座也会显示该按钮：本地对局不存储在服务器上，点击后改为导出浏览器当前持有的日志，并在按钮下方提示这是本机日志（其他玩家 `redact` 隐藏的选项不会出现在文件里）。如果服务器返回的不是 JSON（例如静态托管把未知路径回退到 `index.html`），同样会走这条本地导出路径，而不是抛出 JSON 解析错误。
 

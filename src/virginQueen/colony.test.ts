@@ -37,6 +37,8 @@ describe("Colony Table at Card Draw (rule 8.4)", () => {
         expect(endIf(state, {...draw, phase: "diplomacy"})).toBeUndefined();
         expect(endIf(state, {...draw, phase: "spring"})).toBeUndefined();
         winter(state, draw);
+        expect(endIf(state, betweenPhases)).toBeUndefined();
+        state.settlementVictory = "annual";
         expect(endIf(state, betweenPhases)).toEqual({winner: "1", power: "spain", reason: "standard"});
     });
 

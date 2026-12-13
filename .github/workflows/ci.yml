@@ -287,6 +287,26 @@ jobs:
           --testPathPatterns "tools/vq-sim/sweep"
           --testPathIgnorePatterns "/node_modules/"
 
+  vq-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn playwright install --with-deps chromium
+      - run: yarn test:e2e e2e/vq-playthrough.spec.ts e2e/diplomacy.spec.ts
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: vq-browser-results
+          path: |
+            playwright-report/
+            test-results/
+
   ie-mobile-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

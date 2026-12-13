@@ -107,6 +107,8 @@ export function mulberry32(seed: number): () => number {
  * impulse) uses `ctx.currentPlayer`.
  */
 export const actingSeat = (G: VQGame, ctx: Ctx): string | null => {
+    const review = G.settlementReviews?.[0];
+    if (review) return review.seats.find(seat => !review.confirmed.includes(seat) && ctx.activePlayers?.[seat] === "settlementReview") ?? null;
     const value = ctx.activePlayers ?? {};
     const seats = Object.keys(value).filter((seat) => (value as Record<string, unknown>)[seat] !== undefined);
     if (seats.length > 0) {

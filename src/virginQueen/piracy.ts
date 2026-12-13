@@ -1,6 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
+import {deferStep, involve} from "./settlementSteps";
 import {POWERS, Power, SeaZoneID, VQGame, isPower, navalCount} from "./constant/general";
 import {SEA_ZONE_BY_ID, SEA_ZONES, SPACE_BY_ID, mapName} from "./mapData";
 import {ownerOf} from "./ownership";
@@ -56,7 +57,7 @@ export const piracyOptions = (G: VQGame): {id: string; label: string}[] => {
     return result.filter((entry) => (pending.rewards[entry.reward] ?? 0) === minimum);
 };
 
-const rollPiracy = (G: VQGame, ctx: Ctx): void => {
+export const rollPiracy = (G: VQGame, ctx: Ctx): void => {
     const pending = G.pendingPiracy!;
     const stack = G.seaZones[pending.zone].naval[pending.power];
     if (!stack || navalCount(stack) === 0 || (!atWar(G, pending.power, pending.target) && stack.corsair === 0)) {finish(G, ctx); return;}
@@ -73,6 +74,7 @@ const rollPiracy = (G: VQGame, ctx: Ctx): void => {
 };
 
 export const startPiracy = (G: VQGame, ctx: Ctx, power: Power, target: Power, zone: SeaZoneID): void => {
+    involve(ctx, power, target);
     // Rule 16.4: one shared budget for all piracy actions, sea and ocean
     // zones alike.  `piracyActions`/`piracyZones` are the single ledger.
     G.piracyActions = {...(G.piracyActions ?? {}), [power]: (G.piracyActions?.[power] ?? 0) + 1};
@@ -121,7 +123,7 @@ export const startPiracy = (G: VQGame, ctx: Ctx, power: Power, target: Power, zo
     G.pendingPiracy = {power, target, zone, step: "losses", remaining, rewards: {}};
     pushLog(G, `Piracy defense [${defense.join(",")}] = ${hits(defense)} hits.`);
     if (remaining > 0 && piracyOptions(G).length) prompt(G, ctx);
-    else rollPiracy(G, ctx);
+    else if (!defense.length || !deferStep(ctx, {kind: "piracyAttack", power})) rollPiracy(G, ctx);
 };
 
 export const choosePiracy = (G: VQGame, ctx: Ctx, args: {choice: string}): void | typeof INVALID_MOVE => {
@@ -132,7 +134,8 @@ export const choosePiracy = (G: VQGame, ctx: Ctx, args: {choice: string}): void 
         G.seaZones[pending.zone].naval[pending.power]![location as "galley"] -= 1;
         recordNavalLoss(G, pending.power, location as "galley");
         pending.remaining = Math.max(0, pending.remaining - 2);
-        if (pending.remaining === 0 || piracyOptions(G).length === 0) rollPiracy(G, ctx);
+        if ((pending.remaining === 0 || piracyOptions(G).length === 0) &&
+            !deferStep(ctx, {kind: "piracyAttack", power: pending.power})) rollPiracy(G, ctx);
         return;
     }
     if (action === "ship") stacks(G, location)[pending.target]![kind as "galley"] -= 1;
@@ -142,7 +145,7 @@ export const choosePiracy = (G: VQGame, ctx: Ctx, args: {choice: string}): void 
         if (drawn?.kind === "card") {
             removeCardFromHand(G, pending.target, drawn.cardId);
             G.powers[pending.power].cards.push(drawn.cardId);
-            pushLog(G, `${powerLabel(pending.power)} takes ${cardById(drawn.cardId).name} from the hand.`);
+            pushLog(G, `${powerLabel(pending.power)} takes a card from the hand.`);
         } else if (drawn?.kind === "treasure") {
             G.powers[pending.power].treasures.push(drawn.value);
             pushLog(G, `${powerLabel(pending.power)} takes a treasure from the hand.`);

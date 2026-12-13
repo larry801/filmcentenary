@@ -62,6 +62,7 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
 };
 
 export const moveError = (G: VQGame, move: string, args?: unknown): string | undefined => {
+    if (G.settlementReviews?.length) return "请先完成结算核对。";
     const block = pendingActionBlock(G, move);
     if (block !== undefined) return block;
     if (G.navalLeaderArrivals?.some((entry) => entry.power === G.activePower) &&

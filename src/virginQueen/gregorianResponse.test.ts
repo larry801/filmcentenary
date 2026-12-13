@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {confirmReviews} from "./reviewTestSupport";
 import {Client} from "boardgame.io/client";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {Local} from "boardgame.io/multiplayer";
@@ -180,6 +181,8 @@ describe("Gregorian Calendar after-turn response (card #101)", () => {
 
             (clients[3].moves as unknown as {playCard: (a: {cardId: string; asEvent: boolean; target: string}) => void})
                 .playCard({cardId: "vq-101", asEvent: true, target: "hre"});
+            expect(clients[0].getState().G.activePower).toBe("spain");
+            confirmReviews(clients);
             const resolved = clients[0].getState();
             expect(resolved.G.activePower).toBe("hre");
             expect(resolved.ctx.currentPlayer).toBe("4");

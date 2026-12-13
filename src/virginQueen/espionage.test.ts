@@ -293,8 +293,8 @@ describe("English Catholic Rebellion results and continuation", () => {
         (VirginQueenGameDef.phases!.action!.onEnd as (G: VQGame, ctx: Ctx) => void)(G, context());
         expect(G.year).toBe(year);
         expect(G.log.some((line) => line.includes("Winter ends"))).toBe(false);
-        expect((VirginQueenGameDef.endIf as (G: VQGame, ctx: Ctx) => unknown)(G, context()))
-            .toEqual({winner: "1", power: "spain", reason: "catholicRebellion"});
+        expect(VirginQueenGameDef.endIf!(G, context())).toBeUndefined();
+        expect(checkImmediateVictory(G, "action")).toEqual({winner: "spain", reason: "catholicRebellion"});
     });
     it.each([[1, 0, "spain", "england"], [0, 1, "england", "spain"]] as const)("reveals only to the correct viewer (%s,%s)", (a,d,viewer,target) => {
         const G = game(); G.powers.england.cards = ["vq-020"]; G.powers.spain.cards = ["vq-021"];
@@ -653,7 +653,8 @@ describe("#97 St. Bartholomew's Day Massacre", () => {
         expect(state.pendingEspionage?.step).toBe("massacreAssassinate");
         expect(endIf(state, fr())).toBeUndefined();
         expect(chooseFr(state, "massacreSkip")).toBeUndefined();
-        expect(endIf(state, fr())).toEqual({winner: "3", power: "france", reason: "catholicReligious"});
+        expect(endIf(state, fr())).toBeUndefined();
+        expect(checkImmediateVictory(state, "action")).toEqual({winner: "france", reason: "catholicReligious"});
     });
 
     it("removes Protestant mercs in France only, gives +1 card, then converts up to 5 French-controlled spaces", () => {

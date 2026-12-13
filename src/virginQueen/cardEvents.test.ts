@@ -1,3 +1,4 @@
+import {confirmReviews} from "./reviewTestSupport";
 import {Ctx} from "boardgame.io";
 import {Client} from "boardgame.io/client";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -275,8 +276,12 @@ describe("Grand Vizier through multiplayer clients", () => {
             client.moves.playCard({cardId: "vq-001", asEvent: true});
             expect(client.getState()!.ctx.activePlayers).toEqual({"0": "cardEvent"});
             client.moves.chooseCardEvent({choice: effect});
+            confirmReviews([client]);
             if (effect === "recruit") {
-                for (let count = 0; count < 4; count++) client.moves.chooseCardEvent({choice: "regular:edirne"});
+                for (let count = 0; count < 4; count++) {
+                    client.moves.chooseCardEvent({choice: "regular:edirne"});
+                    confirmReviews([client]);
+                }
                 expect(client.getState()!.G.spaces.edirne.land.ottoman!.regular).toBe(before + 4);
             } else expect(client.getState()!.G.lastRolls).toContain("Suez Canal attempt");
             expect(client.getState()!.G.pendingCardEvent).toBeUndefined();
@@ -310,6 +315,7 @@ describe("Grand Vizier through multiplayer clients", () => {
             clients[1].moves.playCard({cardId: "vq-021", asEvent: true});
             expect(clients[0].getState()!.ctx.activePlayers).toEqual({"0": "cardEvent"});
             clients[0].moves.chooseCardEvent({choice: response});
+            confirmReviews(clients);
             for (const client of clients) {
                 const state = client.getState()!;
                 expect(state.G.pendingCardEvent).toBeUndefined();

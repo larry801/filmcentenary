@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {involve, recordBattle} from "./settlementSteps";
 import {eventsOf} from "../pluginApi";
 import i18n from "../constant/i18n";
 import {Controller, POWER_INDEX, Power, VQGame, isPower, landCount, navalCount} from "./constant/general";
@@ -247,6 +248,7 @@ export const attemptNavalAvoidBattle = (G: VQGame, ctx: Ctx, active: Power, loca
             ((stack !== undefined && stack.galleon + stack.racebuilt > 0) || armadaHere) ? -1 : 0;
         const telescope = G.powers[enemy].scienceBonuses.includes("telescope") ? 1 : 0;
         const modifier = bestBattle(G, location, [enemy], "naval") + galleonPenalty + telescope;
+        involve(ctx, enemy);
         const dice = roll(ctx, 2);
         const total = dice[0] + dice[1] + modifier;
         pushLog(G, `${powerLabel(enemy)} naval avoid battle at ${location}: [${dice.join(",")}] + ${modifier} = ${total}.`);
@@ -430,6 +432,7 @@ export const attemptNavalInterception = (
             (armadaHere || (source !== undefined && source.galleon + source.racebuilt > 0)) ? -1 : 0;
         const telescope = G.powers[candidate.power].scienceBonuses.includes("telescope") ? 1 : 0;
         const modifier = bestBattle(G, candidate.location, [candidate.power], "naval") + galleonPenalty + telescope;
+        involve(ctx, candidate.power);
         const dice = roll(ctx, 2);
         const total = dice[0] + dice[1] + modifier;
         pushLog(G, `${powerLabel(candidate.power)} naval interception from ${SPACE_BY_ID[candidate.location]?.name ?? candidate.location}: [${dice.join(",")}] + ${modifier} = ${total}.`);
@@ -458,6 +461,7 @@ export const resolveNavalCombatEnemy = (G: VQGame, ctx: Ctx, location: string, a
     if (countAt(G, location, [enemy]) === 0 && !(enemy === "spain" && G.armada?.location === location)) return;
     const port = !isSeaZone(location);
     const aDice = navalCombatDice(G, location, [attacker], false);
+    recordBattle(ctx, "navalBattle", attacker, enemy);
     const dDice = navalCombatDice(G, location, [enemy], true);
     const aRolls = roll(ctx, aDice);
     const dRolls = roll(ctx, dDice);

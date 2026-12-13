@@ -1,3 +1,4 @@
+import {confirmReviews} from "./reviewTestSupport";
 import {Ctx} from "boardgame.io";
 import {Client} from "boardgame.io/client";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -316,6 +317,7 @@ describe("tutorial event responses through two clients", () => {
                 clients[Number(ctx.currentPlayer)].moves.endPhaseTurn();
             }
             clients[0].moves.playCard({cardId: "vq-002", asEvent: true, target: "spain"});
+            confirmReviews(clients);
             const opened = clients[1].getState()!;
             // Spain — the target from the drawer — is asked, not the Ottoman.
             expect(opened.G.pendingTutorialEvent?.step).toBe("tribute");
@@ -325,10 +327,12 @@ describe("tutorial event responses through two clients", () => {
             expect(tutorialEventOptions(opened.G).map((entry) => entry.id)).not.toContain("war:hre");
 
             clients[1].moves.chooseTutorialEvent({choice: "offer"});
+            confirmReviews(clients);
             expect(clients[0].getState()!.G.pendingTutorialEvent?.step).toBe("acceptTribute");
             // The Ottoman now decides, and accepting takes the card.
             expect(clients[0].getState()!.ctx.activePlayers).toEqual({"0": "tutorialEvent"});
             clients[0].moves.chooseTutorialEvent({choice: "accept"});
+            confirmReviews(clients);
             for (const client of clients) {
                 const state = client.getState()!;
                 expect(state.G.pendingTutorialEvent).toBeUndefined();
@@ -357,7 +361,9 @@ describe("tutorial event responses through two clients", () => {
             }
             const cp = clients[0].getState()!.G.powers.ottoman.cp;
             clients[0].moves.playCard({cardId: "vq-002", asEvent: true, target: "spain"});
+            confirmReviews(clients);
             clients[1].moves.chooseTutorialEvent({choice: "refuse"});
+            confirmReviews(clients);
             const state = clients[0].getState()!;
             expect(state.G.pendingTutorialEvent).toBeUndefined();
             expect(state.G.powers.ottoman.cp).toBe(cp + 2);
@@ -383,14 +389,18 @@ describe("tutorial event responses through two clients", () => {
                 clients[Number(ctx.currentPlayer)].moves.endPhaseTurn();
             }
             clients[0].moves.playCard({cardId: "vq-018", asEvent: true});
+            confirmReviews(clients);
             expect(clients[1].getState()!.ctx.activePlayers).toEqual({"0": "tutorialEvent"});
             clients[0].moves.chooseTutorialEvent({choice: "space:tunis"});
+            confirmReviews(clients);
             expect(clients[1].getState()!.ctx.activePlayers).toEqual({"1": "tutorialEvent"});
             expect(clients[1].getState()!.G.pendingTutorialEvent?.step).toBe("rebelLosses");
             clients[1].moves.chooseTutorialEvent({choice: "loss:naval:spain:galley"});
+            confirmReviews(clients);
             expect(clients[0].getState()!.G.pendingTutorialEvent?.step).toBe("rebelRegular");
             expect(clients[0].getState()!.ctx.activePlayers).toEqual({"0": "tutorialEvent"});
             clients[0].moves.chooseTutorialEvent({choice: "regular"});
+            confirmReviews(clients);
             for (const client of clients) {
                 expect(client.getState()!.G.pendingTutorialEvent).toBeUndefined();
                 expect(client.getState()!.ctx.activePlayers).toBeNull();
@@ -423,9 +433,13 @@ describe("tutorial event responses through two clients", () => {
             const milan = clients[1].getState()!.G.spaces.milan.land.spain!.regular;
             const genoa = clients[1].getState()!.G.spaces.genoa.land.spain?.regular ?? 0;
             clients[1].moves.playCard({cardId: "vq-003", asEvent: true});
+            confirmReviews(clients);
             clients[1].moves.chooseTutorialEvent({choice: "none"});
+            confirmReviews(clients);
             clients[1].moves.chooseTutorialEvent({choice: "add:spain:regular"});
+            confirmReviews(clients);
             clients[1].moves.chooseTutorialEvent({choice: "deploy:genoa"});
+            confirmReviews(clients);
             for (const client of clients) {
                 const {G, ctx} = client.getState()!;
                 expect(G.pendingTutorialEvent).toBeUndefined();

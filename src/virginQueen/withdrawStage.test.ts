@@ -1,3 +1,4 @@
+import {confirmReviews} from "./reviewTestSupport";
 import {Ctx} from "boardgame.io";
 import {Client} from "boardgame.io/client";
 import {Local} from "boardgame.io/multiplayer";
@@ -52,6 +53,7 @@ describe("fortification withdrawal between hotseat clients", () => {
             const defender = all[2];
             attacker.moves.playCard({cardId: "vq-021"});
             attacker.moves.moveLand({from: "paris", to: "orleans", leaders: []});
+            confirmReviews(all);
             expect(attacker.getState()!.G.pendingWithdraw).toMatchObject({active: "france", defender: "england"});
             expect(defender.getState()!.ctx.currentPlayer).toBe("3");
             expect(defender.getState()!.ctx.activePlayers).toEqual({"2": "withdrawChoice"});
@@ -59,6 +61,7 @@ describe("fortification withdrawal between hotseat clients", () => {
             expect(attacker.getState()!.isActive).toBe(false);
 
             defender.moves.chooseWithdraw({withdraw: choice !== "fight"});
+            confirmReviews(all);
             expect(attacker.getState()!.G.pendingWithdraw).toBeUndefined();
             expect(attacker.getState()!.ctx.activePlayers).toBeNull();
             expect(attacker.getState()!.isActive).toBe(true);

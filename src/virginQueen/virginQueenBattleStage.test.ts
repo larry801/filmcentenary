@@ -1,3 +1,4 @@
+import {confirmReviews} from "./reviewTestSupport";
 import {Ctx} from "boardgame.io";
 import {Client} from "boardgame.io/client";
 import {Local} from "boardgame.io/multiplayer";
@@ -86,6 +87,7 @@ describe("Virgin Queen (#36) from a normal battle stage", () => {
             const G = openBattle(all);
 
             all[2].moves.playVirginQueenCombat({target: "retrieve:vq-008:play"});
+            confirmReviews(all);
 
             const state = all[2].getState()!;
             expect(state.G.pendingBattle!.cards.england).toEqual(["vq-008"]);
@@ -127,6 +129,7 @@ describe("Virgin Queen (#36) from a normal battle stage", () => {
             expect(opened.ctx.activePlayers).toEqual({"1": "battleChoice", "2": "battleChoice"});
 
             all[2].moves.playVirginQueenCombat({target: "retrieve:vq-008:play"});
+            confirmReviews(all);
 
             const after = all[2].getState()!;
             expect(after.G.pendingBattle!.cards.england).toEqual(["vq-008"]);
@@ -148,6 +151,7 @@ describe("Virgin Queen (#36) from a normal battle stage", () => {
 
             // Fire Ships (#9) is a naval card; this is a field battle.
             all[2].moves.playVirginQueenCombat({target: "retrieve:vq-009:play"});
+            confirmReviews(all);
 
             const state = all[2].getState()!;
             expect(state.G.pendingBattle!.cards).toEqual({});

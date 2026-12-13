@@ -19,7 +19,7 @@ import {
     capitalSpacesFor,
     catholicLeagueDealsBlocked,
     clearWar,
-    die,
+    randomSelection,
     displaceNonFriendlyUnits,
     landAdjacent,
     landPoolRoom,
@@ -462,7 +462,7 @@ export const formalConfirmer = (from: Power, to: Power): Power =>
 
 const drawRandom = <T>(ctx: Ctx, values: T[]): T | undefined => {
     if (values.length === 0) return undefined;
-    return values.splice(Math.min(values.length - 1, Math.max(0, die(ctx, values.length) - 1)), 1)[0];
+    return values.splice(Math.min(values.length - 1, Math.max(0, randomSelection(ctx, values.length) - 1)), 1)[0];
 };
 
 const removeMercenaries = (G: VQGame, power: Power, count: number): void => {

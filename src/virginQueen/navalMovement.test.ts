@@ -1,3 +1,4 @@
+import {confirmReviews} from "./reviewTestSupport";
 import {Ctx} from "boardgame.io";
 import {Client} from "boardgame.io/client";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -99,6 +100,7 @@ describe("Naval Move actions (16.1)", () => {
             clients[0].moves.moveNaval({fleets: [{from: "istanbul", to: "aegean"}, {from: "algiers", to: "barbaryCoast"}]});
             const locations = new Set<string>();
             for (let i = 0; i < 50; i++) {
+                confirmReviews(clients);
                 const {G} = clients[0].getState()!;
                 if (!G.pendingBattle && !G.pendingIntercept && !G.pendingNavalMoves) break;
                 expect(G.powers.ottoman.cp).toBe(remainingCp);
