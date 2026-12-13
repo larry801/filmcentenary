@@ -34,6 +34,7 @@ export interface SimOptions {
   greatWar?: boolean;
   /** Advance a unit toward the nearest enemy when the bot would otherwise pass, driving contact/battles/retreats. */
   aggressive?: boolean;
+  declineColonialTransfers?: boolean;
   /** Declare a legal limited war in the action phase; the Rule 34 bot never does, so `wartime` would be skipped. */
   war?: boolean;
   /** Build fleets, sail them and fight naval battles (19.1–19.9, 19.0 contact). */
@@ -615,6 +616,10 @@ export function runSeededGame(opts: SimOptions): SimResult {
         if (forcedNegotiation) return {move: "finishNegotiation", args: []};
         if (G.pending) {
           const pendingView = view.pending ?? G.pending;
+          if (opts.declineColonialTransfers && pendingView.kind === "gwColonialTransfer" &&
+            pendingView.options.some((option) => option.id === "skip")) {
+            return {move: "resolvePending", args: ["skip"]};
+          }
           if (opts.chaos && opts.chaos > 0 && rng() < opts.chaos && pendingView.options.length > 1) {
             const pick = pendingView.options[Math.floor(rng() * pendingView.options.length)];
             return {move: "resolvePending", args: [pick.id]};

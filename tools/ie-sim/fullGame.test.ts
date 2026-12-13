@@ -12,25 +12,33 @@ import {runSeededGame, SimResult} from "./harness";
 
 jest.setTimeout(1800000);
 
-/** A seed that reaches a real outbreak inside the campaign and plays GW 0–5. */
-const SEED = "IE-FULL-3";
+const campaign = {
+  seed: "IE-FULL-3",
+  maxSteps: 30000,
+  war: true,
+  aggressive: true,
+};
 
 let game: SimResult;
 
 beforeAll(() => {
-  game = runSeededGame({
-    seed: SEED,
-    maxSteps: 30000,
-    // The Rule 34 bot never declares war, so `war` is needed to reach the Great War.
-    war: true,
-    aggressive: true,
-  });
+  game = runSeededGame({...campaign, declineColonialTransfers: true});
 });
 
 const logKeys = (result: SimResult): Set<string> =>
   new Set(result.finalState.log.map((entry) => entry.key));
 
-test("the fixed-seed hotseat game reaches the Great War turn limit without a refused move", () => {
+test("taking colonial transfers gives the UK an immediate win in the Great War", () => {
+  const conquest = runSeededGame(campaign);
+  expect(conquest.issues).toEqual([]);
+  expect(conquest.events.filter((event) => event.status !== "ok")).toEqual([]);
+  expect(conquest.finished).toBe(true);
+  expect(conquest.gw).toBe(true);
+  expect(conquest.finalState.powers.UK.colonialKeys).toBeGreaterThanOrEqual(17);
+  expect(conquest.result).toMatchObject({reason: "autoVictory:UK", winners: ["UK"]});
+});
+
+test("declining colonial transfers reaches the Great War turn limit without a refused move", () => {
   // All six seats are human-controlled, so every decision came from a seat's own view.
   expect(game.finalState.bots ?? []).toEqual([]);
   expect(game.issues).toEqual([]);
