@@ -8,7 +8,6 @@
     flex-direction: column;
     gap: 4px;
   }
-  body.ie-chrome-merged .ie-local .ie-board { height: 100%; }
   .ie-sub { display: none; }
   .ie-status { gap: 4px; }
   .ie-status .ie-badge { display: none; }
