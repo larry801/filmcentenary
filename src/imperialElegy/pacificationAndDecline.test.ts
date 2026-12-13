@@ -84,6 +84,20 @@ const input = (G: ImperialElegyState, viewer: Power, space: string): SpaceAction
 } as never);
 
 describe("12.1 pacification cost", () => {
+  test("France can spend 1 CP to pacify Algeria with the starting Zouaves alone in 1850", () => {
+    const state = fresh();
+    beginAction(state, "FR", 1);
+    const algeria = state.spaces.algeria;
+    expect(algeria.units.map((id) => state.units[id].kind)).toEqual(["zouave"]);
+    expect(algeria).toMatchObject({control: "FR", pacification: 0, pacificationMarker: true});
+
+    const row = spaceActions(input(state, "FR", "algeria")).find((entry) => entry.id === "pacify");
+    expect(row).toMatchObject({enabled: true, cost: 1});
+    expect(pacify(state, makeCtx([4, 5], seat("FR")), "algeria")).toBeUndefined();
+    expect(state.cpRemaining).toBe(0);
+    expect(algeria).toMatchObject({control: "FR", pacificationMarker: false});
+  });
+
   test("AU's row quotes 2 CP and the move charges 2 CP", () => {
     const G = fresh();
     beginAction(G, "AU", 4);
