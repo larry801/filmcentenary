@@ -124,6 +124,10 @@ export interface CpChainResolution {
   cpNextTurn: 0;
 }
 
+export const cpChainSpent = (G: ImperialElegyState, power: Power): boolean =>
+  G.powers[power].flags.cpChainSpent === true ||
+  (G.flags.cpChainSpent === true && (G.flags.cpChainPower ?? G.activePower) === power);
+
 /**
  * Rule 12.14 — CP Chain: at most 2 cards; the spent CP funds a single action
  * capped at 4 CP; chained cards cannot industrialize; mandatory events still
@@ -131,10 +135,6 @@ export interface CpChainResolution {
  * of the action phase.  The chain therefore grants CP within the current action
  * phase only: nothing returns to hand and no CP survives to the next turn.
  */
-export const cpChainSpent = (G: ImperialElegyState, power: Power): boolean =>
-  G.powers[power].flags.cpChainSpent === true ||
-  (G.flags.cpChainSpent === true && (G.flags.cpChainPower ?? G.activePower) === power);
-
 export const cpChainResolution = (G: ImperialElegyState, power: Power): CpChainResolution => {
   const cards = [...G.powers[power].cpChain];
   const cpGranted = cards.reduce((sum, id) => sum + cardById(id).cp, 0);

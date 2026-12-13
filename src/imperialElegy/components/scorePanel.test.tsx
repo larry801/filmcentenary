@@ -3,6 +3,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 import {setupImperialElegy} from "../engine/setup";
 import {redactForView} from "../engine/privacy";
 import {scoreGame} from "../engine/victory";
+import {endGreatWar, outbreakGreatWar} from "../engine/greatWar";
 import {GOALS_BY_ID} from "../constant/goals";
 import {ScorePanel} from "./ScorePanel";
 
@@ -21,6 +22,17 @@ const game = () => {
   G.powers.FR.goals = ["NG-22"];
   return G;
 };
+
+test.each([[1, "+3"], [5, "-1"]])("the final panel shows the signed alliance award on GW turn %i", (turn, signed) => {
+  const state = game();
+  outbreakGreatWar(state, ctx, "GE", "score panel");
+  Object.assign(state.gw!, {turn, te: ["FR", "UK"], ta: [], neutrals: ["OT"]});
+  endGreatWar(state, ctx, "elimination");
+  const html = renderToStaticMarkup(<ScorePanel G={state} locale="en" viewer="FR" goalCounts={{}}/>);
+  expect(html).toContain('data-testid="ie-score-FR-gw-bonus"');
+  expect(html).toContain(`>${signed}</span>`);
+  expect(html).not.toContain('data-testid="ie-score-OT-gw-bonus"');
+});
 
 test("the live panel prints the viewer's goals and marks hidden ones", () => {
   const full = game();

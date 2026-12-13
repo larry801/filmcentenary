@@ -4,7 +4,7 @@ import {POWERS, Power} from "./types";
 import {CARDS} from "./constant/cards.data";
 import {setupImperialElegy} from "./engine/setup";
 import {endGreatWar, italyTable, outbreakGreatWar} from "./engine/greatWar";
-import {applyTreaty, canApplyTreaty, classifyVictory, createWarState, joinWarAsAlly, minorTruceRivals} from "./engine/limitedWar";
+import {applyTreaty, canApplyTreaty, classifyVictory, createWarState, joinWarAsAlly, minorTruceRivals, recordItalyKnockout} from "./engine/limitedWar";
 import {ensureStateDefaults} from "./engine/migrations";
 import {recomputeTracks, setSpaceControl} from "./engine/rules";
 import {finishScenario, gameOutcome, resolveAutoVictory, scoreGame} from "./engine/victory";
@@ -52,6 +52,26 @@ test("tutorial has no winner in either game outcome", () => {
   finishScenario(state, ctx());
   expect(gameOutcome(state)).toEqual({reason: "tutorialNoVp", winners: []});
   expect(ImperialElegyGameDef.endIf!(state, ctx())).toEqual(gameOutcome(state));
+});
+
+test("No GW equal alliance totals leave the framework winner absent", () => {
+  const state = fresh();
+  outbreakGreatWar(state, ctx(), "GE", "audit");
+  state.noGw = true;
+  Object.assign(state.gw!, {te: ["FR", "UK"], ta: ["GE", "AU"], neutrals: ["RU", "OT"]});
+  for (const power of POWERS) Object.assign(state.powers[power], {vp: 0, goals: [], stability: 4});
+  finishScenario(state, ctx());
+  expect(gameOutcome(state)).toEqual({reason: "noGw:tie", winners: []});
+});
+
+test("a pass cannot reset manpower from the board while checking victory", () => {
+  const state = fresh();
+  state.powers.GE.hand = [];
+  state.powers.OT.manpower = 3;
+  state.powers.UK.secondaryManpower = 2;
+  expect(pass(state, ctx())).toBeUndefined();
+  expect(state.powers.OT.manpower).toBe(3);
+  expect(state.powers.UK.secondaryManpower).toBe(2);
 });
 
 test.each([
@@ -106,6 +126,18 @@ test.each(["cp", "chain", "industry"])("12.0 %s card play reopens a passed seat"
   const last = ctx();
   expect(pass(state, last)).toBeUndefined();
   expect(last.events!.setPhase).toHaveBeenCalledWith("end");
+});
+
+test("12.14 / 25.1 outbreak discards the parked chain and clears both spending windows", () => {
+  const state = fresh();
+  state.powers.GE.cpChain = ["IE-A043"];
+  state.powers.GE.flags.cpChainSpent = true;
+  state.flags.cpChainActive = true;
+  outbreakGreatWar(state, ctx(), "GE", "audit");
+  expect(state.powers.GE.cpChain).toEqual([]);
+  expect(state.discard).toContain("IE-A043");
+  expect(state.flags.cpChainActive).toBeUndefined();
+  expect(state.powers.GE.flags.cpChainSpent).toBeUndefined();
 });
 
 test("12.0 response and combat cards count against both pass limits", () => {
@@ -176,6 +208,9 @@ test("16.3 / 22.3.1 Italian participation and the Kingdom table share the same t
   state.wars = [old];
   expect(callWarMinor(state, ctx(), "Italy")).toBe(INVALID_MOVE);
   expect(minorTruceRivals(state, "OT")).toContain("Italy");
+  recordItalyKnockout(state, old, "defender", "OT");
+  expect(old.attackerMinors).toEqual([]);
+  expect(minorTruceRivals(state, "OT")).toContain("Italy");
   state.turn = 5;
   italyTable(state, ctx(), "GE");
   expect(state.log.some((entry) => entry.args?.reason === "truce")).toBe(true);
@@ -193,6 +228,17 @@ test("16.2 a non-primary opponent can receive only one ordinary option", () => {
   expect(applyTreaty(state, war, victory, {option: "warReparations", target: "RU"}).applied).toBe(true);
   expect(canApplyTreaty(state, war, victory, {option: "realignment", target: "RU", minor: "Bavaria"}).issues)
     .toContainEqual(expect.objectContaining({code: "non-primary-cap"}));
+});
+
+test("16.1.4 an explicit treaty cannot settle a negotiated ally concession without consent", () => {
+  const state = warState();
+  const war = state.war!;
+  war.status = "maneuver";
+  war.peace = {kind: "negotiated", conceding: "defender"};
+  expect(resolveWar(state, ctx(), [{option: "warReparations", target: "RU"}])).toBe(INVALID_MOVE);
+  expect(state.war).toBe(war);
+  expect(war.treaties).toEqual([]);
+  expect(state.wars).toHaveLength(0);
 });
 
 test.each(["accept", "decline"])("16.1.4 a negotiated ally concession waits for the ally to %s", (answer) => {

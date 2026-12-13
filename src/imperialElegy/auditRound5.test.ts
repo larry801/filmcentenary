@@ -230,6 +230,24 @@ describe("15.6 the immediate limited-war knockout", () => {
     for (const state of Object.values(G.spaces)) state.units = [];
   };
 
+  test("even empty homes are unavailable under enemy control or occupation", () => {
+    const G = fresh();
+    emptyBoard(G);
+    const war = createWarState(G, "GE", "AU", "conquest", ["bohemia"], 2);
+    G.war = war;
+    war.defenderAllies = ["RU"];
+    war.status = "maneuver";
+    G.spaces.astrakhan.occupiedBy = "GE";
+    G.spaces.moscow.control = "FR";
+    const army = placeUnit(G, "RU", "army", "kiev", 2);
+    placeUnit(G, "GE", "army", "st-petersburg", 2);
+    expect(recordWarKnockoutCapture(G, "st-petersburg", "GE")?.power).toBe("RU");
+    expect(army.space).not.toBe("astrakhan");
+    expect(army.space).not.toBe("moscow");
+    expect(G.spaces[army.space!].control).toBe("RU");
+    expect(G.spaces[army.space!].occupiedBy).toBeFalsy();
+  });
+
   test("a captured capital drops the ally, displaces its armies and bars its impulse", () => {
     const G = fresh();
     emptyBoard(G);

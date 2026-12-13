@@ -653,6 +653,7 @@ const activateBonusSlot = (
   if (!bonus) return null;
   const power = bonus.powers[0];
   if (bonus.powers.length > 1) {
+    if (G.powers[G.activePower].eliminated) G.activePower = power;
     openDecision(G, ctx, {
       kind: "gwBonusImpulse",
       power,

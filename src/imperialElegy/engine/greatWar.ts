@@ -8,7 +8,7 @@ import {SPACES, connectionsOf, neighboursOf, spaceLabel} from "../constant/space
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import type {ScenarioDef} from "../constant/scenarios/types";
 import type {Effect} from "../constant/cards";
-import {discardCard, removeCard, shuffle} from "./deck";
+import {discardCard, discardCpChainsAtActionEnd, removeCard, shuffle} from "./deck";
 import {GOALS_BY_ID} from "../constant/goals";
 import {
   allianceOf,
@@ -1010,6 +1010,7 @@ export const outbreakGreatWar = (
   const italyChit = italyAllianceBox(G);
   G.wtt = 5;
   // 25.1 discard all action cards (including home cards).
+  discardCpChainsAtActionEnd(G);
   for (const p of POWERS) {
     for (const card of [...G.powers[p].hand]) discardCard(G, p, card, "gwOutbreakDiscard");
     G.powers[p].homeCards.forEach((id) => {

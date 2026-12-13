@@ -408,8 +408,10 @@ export const finishGame = (G: ImperialElegyState, reason: string, automatic?: Po
 export const resolveAutoVictory = (G: ImperialElegyState): boolean => {
   if (G.result) return true;
   if (G.pending || G.battle || G.war) return false;
-  delete G.flags.controlChanged;
-  recomputeTracks(G);
+  if (G.flags.controlChanged) {
+    delete G.flags.controlChanged;
+    recomputeTracks(G);
+  }
   const winner = checkAutoVictory(G);
   if (winner === null) return false;
   finishGame(G, `autoVictory:${winner}`, winner);

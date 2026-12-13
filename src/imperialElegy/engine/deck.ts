@@ -155,6 +155,17 @@ export const discardCard = (G: ImperialElegyState, power: Power, card: CardId, r
   log(G, power, reason, {card});
 };
 
+export const discardCpChainsAtActionEnd = (G: ImperialElegyState): void => {
+  for (const power of POWERS) {
+    for (const card of [...G.powers[power].cpChain]) discardCard(G, power, card);
+    delete G.powers[power].flags.cpChainSpent;
+  }
+  delete G.flags.cpChainActive;
+  delete G.flags.cpChainActionUsed;
+  delete G.flags.cpChainSpent;
+  delete G.flags.cpChainPower;
+};
+
 export const removeCard = (G: ImperialElegyState, card: CardId): void => {
   G.deck = G.deck.filter((c) => c !== card);
   G.discard = G.discard.filter((c) => c !== card);

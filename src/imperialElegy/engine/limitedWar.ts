@@ -1476,17 +1476,22 @@ export interface InitiativeOptions {
   tieBreak?: (a: Power, b: Power) => number;
 }
 
-/** Player belligerents in side order: attacker, defender, then allies. */
+const truceSide = (war: WarState, side: WarSideName): Power[] => [
+  ...sidePowers(war, side),
+  ...(war.knockedOut ?? []).filter((record) => record.by !== side).map((record) => record.power),
+];
+
 /** Rules 13.5 / 16.3: powers `power` holds a truce with in a settled war; no attacking or joining against them. */
 /** 16.3: non-player truce rows (Italy), keyed by the name `minorWarInfo` matches; `truceRivals` covers player truces, `truceTurns` drives both. */
 export const minorTruceRivals = (G: ImperialElegyState, power: Power): string[] => {
   const rivals = new Set<string>();
   for (const war of G.wars ?? []) {
     if (war === G.war || !(war.truceTurns > 0)) continue;
-    const italyOnAttackerSide = war.attackerMinors.includes("Italy") || String(war.attacker) === "IT";
-    const italyOnDefenderSide = war.minorTarget?.minor === "Italy" || war.defenderMinors.includes("Italy") || String(war.defender) === "IT";
-    if (italyOnAttackerSide && sidePowers(war, "defender").includes(power)) rivals.add("Italy");
-    if (italyOnDefenderSide && sidePowers(war, "attacker").includes(power)) rivals.add("Italy");
+    const italyOnAttackerSide = war.attackerMinors.includes("Italy") || String(war.attacker) === "IT" || war.italyKnockedOut?.by === "defender";
+    const italyOnDefenderSide = war.minorTarget?.minor === "Italy" || war.defenderMinors.includes("Italy") ||
+      String(war.defender) === "IT" || war.italyKnockedOut?.by === "attacker";
+    if (italyOnAttackerSide && truceSide(war, "defender").includes(power)) rivals.add("Italy");
+    if (italyOnDefenderSide && truceSide(war, "attacker").includes(power)) rivals.add("Italy");
   }
   return [...rivals];
 };
@@ -1495,8 +1500,8 @@ export const truceRivals = (G: ImperialElegyState, power: Power): Power[] => {
   const rivals = new Set<Power>();
   for (const war of G.wars ?? []) {
     if (war === G.war || !(war.truceTurns > 0)) continue;
-    const attackers = sidePowers(war, "attacker");
-    const defenders = sidePowers(war, "defender");
+    const attackers = truceSide(war, "attacker");
+    const defenders = truceSide(war, "defender");
     if (attackers.includes(power)) defenders.forEach((rival) => rivals.add(rival));
     if (defenders.includes(power)) attackers.forEach((rival) => rivals.add(rival));
   }

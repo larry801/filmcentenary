@@ -22,7 +22,7 @@ import type {Effect} from "./constant/cards";
 import {CAMPAIGN_SETUP, MINOR_POWER_HOMES} from "./constant/setup";
 import {GOALS_BY_ID} from "./constant/goals";
 import {botPowersOf, handOverSeat, isBotPower, tabletopHostOf, tabletopOf} from "./configuration";
-import {cardById, discardCard, drawCards, drawOne, handWithoutSpecials, isCardId, removeCard, shuffle} from "./engine/deck";
+import {cardById, discardCard, discardCpChainsAtActionEnd, drawCards, drawOne, handWithoutSpecials, isCardId, removeCard, shuffle} from "./engine/deck";
 import {
   dealProblem,
   expireOffers,
@@ -359,6 +359,7 @@ import {
   applyVictoryOutcome,
   belligerentsOf,
   canAidMinor,
+  canApplyTreaty,
   canSurrender,
   classifyVictory,
   conquestDeclarationPenalty,
@@ -391,7 +392,6 @@ import {
   rollOffAidOrder,
   seekingAidSlots,
   settleLimitedWar,
-  sidePowers,
   joinBreaksTruce,
   validateWarAim,
   warBudgetFor,
@@ -514,24 +514,6 @@ const clearWarImpulseSpend = (G: ImperialElegyState): void => {
 };
 
 const addLog = log;
-
-const clearCpChainPhaseFlags = (G: ImperialElegyState): void => {
-  for (const power of POWERS) delete G.powers[power].flags.cpChainSpent;
-  delete G.flags.cpChainActive;
-  delete G.flags.cpChainActionUsed;
-  delete G.flags.cpChainSpent;
-  delete G.flags.cpChainPower;
-};
-
-/** 12.14: CP-chain cards are discarded at the end of the action phase, left faceup while it runs. */
-const discardCpChainsAtActionEnd = (G: ImperialElegyState): void => {
-  for (const power of POWERS) {
-    for (const cardId of [...G.powers[power].cpChain]) {
-      discardCard(G, power, cardId, "discard");
-    }
-  }
-  clearCpChainPhaseFlags(G);
-};
 
 const endActionPhase = (G: ImperialElegyState, ctx: Ctx): void => {
   clearActionImpulseSpend(G);
@@ -4574,9 +4556,20 @@ const resolveWarPeaceAnswer = (
   if (pending.context?.kind === "treatyConsent") {
     const original = pending.context.original as PendingDecision;
     const optionId = String(pending.context.optionId);
+    if (!original || !["treatyOption", "treatySpace"].includes(original.kind)) return INVALID_MOVE;
     if (!accept) {
       G.pending = null;
-      openDecision(G, ctx, {...original, options: original.options.filter((entry) => entry.id !== optionId)});
+      const options = original.options.filter((entry) => entry.id !== optionId);
+      if (options.length === 0) {
+        const victory = victoryFromTreatyPending(original);
+        if (!victory) return INVALID_MOVE;
+        if (!openNextTreatyStage(G, ctx, victory, treatyAppliedFromPending(original), treatySkippedSides(original))) {
+          return finishWarSettlement(G, ctx, treatyAppliedFromPending(original));
+        }
+      } else {
+        const {id, createdAt, ...decision} = original;
+        openDecision(G, ctx, {...decision, options});
+      }
       return undefined;
     }
     return resolveWarTreatyPending(G, ctx, original, optionId, pending.power);
@@ -5315,6 +5308,9 @@ const settleWarImmediately = (
 ): string | void => {
   const war = G.war;
   if (!war) return INVALID_MOVE;
+  if (victory.primary === "negotiated" && choices.some((choice) =>
+    canApplyTreaty(G, war, victory, choice).issues.some((issue) => issue.code === "consent-required"),
+  )) return INVALID_MOVE;
   // 16.2.1: an explicit settlement cannot decline the mandatory cession; reject before any side effect so it can be settled again.
   if (mandatoryCessionPending(war, victory, choices)) {
     log(G, undefined, "warSettlementIssues", {issues: "mandatory-cession-missing"});
@@ -5443,8 +5439,8 @@ const resolveWarTreatyPending = (
       G.pending = null;
       openDecision(G, ctx, {
         kind: "warPeace", power: target, blocking: true,
-        prompt: `Accept the negotiated treaty? ${chosen.label}`,
-        promptZh: `同意这项和约条款吗？${chosen.labelZh ?? chosen.label}`,
+        prompt: `Accept the negotiated treaty? ${pending.prompt} — ${chosen.label}`,
+        promptZh: `同意这项和约条款吗？${pending.promptZh ?? "和约"} — ${chosen.labelZh ?? chosen.label}`,
         options: [{id: "accept", label: "Accept", labelZh: "同意"}, {id: "decline", label: "Decline", labelZh: "拒绝"}],
         context: {kind: "treatyConsent", original: pending, optionId},
       });
@@ -5721,6 +5717,7 @@ const beginDemobilizationFreeActions = (
   ctx: Ctx,
   freeActions: readonly {power: Power; side: DemobilizationSide; order: 1 | 2}[],
 ): boolean => {
+  if (resolveAutoVictory(G)) return false;
   const queue: DemobilizationQueueEntry[] = [];
   for (const entry of freeActions) {
     if (G.powers[entry.power]?.eliminated === true) {

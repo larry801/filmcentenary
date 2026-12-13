@@ -299,8 +299,10 @@ describe("Imperial Elegy board controls", () => {
     const belligerent = html(G, "0");
     expect(belligerent).toContain("data-testid=\"ie-war\"");
     expect(belligerent).toContain("开始机动");
-    expect(belligerent).toContain("召唤盟友");
+    expect(belligerent).not.toContain("召唤盟友");
     expect(belligerent).toContain("设定战争目标");
+    G.war.status = "alliance";
+    expect(html(G, "0")).toContain("召唤盟友");
     // 13.6: only the defender may concede before maneuver; 15.5 opens the
     // attacker's offer at a wartime impulse boundary.
     expect(buttonTag(belligerent, "ie-surrender")).toBe("");

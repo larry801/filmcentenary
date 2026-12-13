@@ -11,7 +11,7 @@ import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {allyAidShift, allianceMembers} from "./engine/alliance";
 import {joinWarAsAlly} from "./engine/limitedWar";
-import {chooseAllianceShift, declareWar, resolvePending} from "./moves";
+import {chooseAllianceShift, chooseWarAim, declareWar, resolvePending} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -124,6 +124,7 @@ describe("the 14.2 shift on the live minor-war path", () => {
   test("a further defender joining an allied-minor war also shifts", () => {
     const G = fresh();
     declareOnBelgium(G);
+    expect(chooseWarAim(G, makeCtx(), "conquest")).toBeUndefined();
     G.powers.RU.alliance = "teAligned";
     G.powers.RU.hand = ["IE-A018"];
     expect(joinWarAsAlly(G, G.war, "FR", "RU", {cardId: "IE-A018"}).applied).toBe(true);
@@ -138,6 +139,7 @@ describe("the 14.2 shift on the live minor-war path", () => {
     const G = fresh();
     beginAction(G);
     expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine", "algeria"], 2)).toBeUndefined();
+    expect(chooseWarAim(G, makeCtx(), "conquest")).toBeUndefined();
     // Both chits were neutral at the declaration; align FR and RU before the 14.0 call.
     G.powers.FR.alliance = "teAligned";
     G.powers.RU.alliance = "teAligned";
