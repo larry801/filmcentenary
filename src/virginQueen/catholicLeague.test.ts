@@ -175,6 +175,9 @@ describe("Catholic League formation (rule 20.10)", () => {
         expect(G.catholicLeagueFormed).toBe(true);
         expect(G.year).toBe(5);
         expect(G.catholicLeagueNoDealsUntil).toBe(5);
+        const formation = G.log.findIndex((line) => line.includes("The Catholic League has formed"));
+        expect(formation).toBeGreaterThanOrEqual(0);
+        expect(G.log.findIndex((line) => line.includes("Virgin Queen VP"))).toBeGreaterThan(formation);
 
         const diplomacy = {...context(), phase: "diplomacy", currentPlayer: "1"} as Ctx;
         expect(makePeace(G, diplomacy, {target: "france"})).toBe(INVALID_MOVE);

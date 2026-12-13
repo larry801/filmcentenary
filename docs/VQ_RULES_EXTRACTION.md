@@ -1060,12 +1060,14 @@ All steps may be done simultaneously.
 
 ### 25.1 Automatic Victories (Immediate, during Action Phase)
 
+Finish the current action or event before checking victory. If several powers qualify, compare their current VP and use the Standard Victory tie-breaker if needed.
+
 **Military Victory:**
 - Power controls enough keys that Auto Win space on power card is uncovered (no Unrest)
 - Not if revealed during Diplomacy Phase and then covered before Action Phase
 
 **Religious Victory:**
-- **Protestant Religious Victory**: Protestant influence over **50 spaces** (none in unrest)
+- **Protestant Religious Victory**: **50 or more** Protestant spaces, excluding unrest (2024 PAC3, Protestant Spaces track)
 - **Catholic Religious Victory**: Protestant spaces drop to **9 or fewer**
   - If ≤3 Protestant spaces in France and Scotland combined → **France wins**
   - Otherwise → **Spain wins**

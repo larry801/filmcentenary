@@ -3,7 +3,7 @@ import {isActivatedMajor} from "./ownership";
 import {tutorialActionError} from "./tutorial";
 import {LEADER_BY_ID} from "./constant/leaders";
 
-export const moveError = (G: VQGame, move: string, args?: unknown): string | undefined => {
+export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => {
     if ((G.pendingNavalMoves || G.pendingNavalOrder) && !["chooseBattle", "playVirginQueenCombat", "playCard", "chooseInterception", "respondBeaconFires", "chooseInterceptionOrder", "autoInterceptionOrder", "chooseNavalOrder"].includes(move)) {
         return "请先完成当前海军行动的拦截与战斗。";
     }
@@ -35,6 +35,8 @@ export const moveError = (G: VQGame, move: string, args?: unknown): string | und
     }
     if (G.pendingAbjuration && move !== "chooseAbjuration") return "请先完成誓绝法案的提议选择。";
     if (G.pendingTribute && move !== "chooseTribute") return "请先完成奥斯曼贡金的纳贡选择。";
+    if (G.pendingMutiny && move !== "chooseMutinyDiscard") return "请先完成兵变弃牌。";
+    if (G.pendingPolishElection && move !== "choosePolishBid") return "请先完成波兰选举竞标。";
     if (G.pendingCityRebels && move !== "chooseCityRebelsLoss") return "请先完成城邦起义的损失选择。";
     if (G.pendingScienceTreasure !== undefined && move !== "chooseScienceTreasureBonus") {
         return "请先选择科学奖励宝藏带来的科学奖励。";
@@ -56,6 +58,12 @@ export const moveError = (G: VQGame, move: string, args?: unknown): string | und
     const battleMoves = ["chooseBattle", "chooseTutorialEvent", "chooseMajorActivation", "choosePiracy", "respondAction", "chooseInterception"];
     if ((G.pendingBattle !== undefined && move !== "playCard" && !battleMoves.includes(move)) ||
         ((G.pendingTutorialEvent || G.pendingActivation || G.pendingPiracy || G.pendingAction || G.pendingIntercept) && !battleMoves.includes(move))) return "请先完成当前响应。";
+    return undefined;
+};
+
+export const moveError = (G: VQGame, move: string, args?: unknown): string | undefined => {
+    const block = pendingActionBlock(G, move);
+    if (block !== undefined) return block;
     if (G.navalLeaderArrivals?.some((entry) => entry.power === G.activePower) &&
         !["chooseNavalLeaderPort", "chooseHomeCard", "chooseHreReligiousPreference", "endPhaseTurn"].includes(move)) {
         return "请先选择返回海军将领的本土港口。";

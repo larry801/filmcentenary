@@ -104,6 +104,16 @@ describe("HRE secret religious preference", () => {
         expect(checkVictory(G)).toEqual({winner: "hre", reason: "standard"});
     });
 
+    it("evaluates secret VP even when a religious threshold is reached during Winter", () => {
+        const state = scoringGame();
+        state.protestantSpacesStart = 9;
+        setScore(state, "hre", 19);
+        winter(state, context());
+        expect(state.hreReligiousPreferenceRevealed).toBe(true);
+        expect(state.vpHistory["4"].hre).toBe(26);
+        expect(checkVictory(state)).toEqual({winner: "hre", reason: "standard"});
+    });
+
     it("reveals to prevent domination and includes public VP in this and later years", () => {
         const G = scoringGame();
         setScore(G, "spain", 23);
