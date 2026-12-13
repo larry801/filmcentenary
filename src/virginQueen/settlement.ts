@@ -167,6 +167,10 @@ export const publicChanges = (before: VQGame, state: VQGame, kind: SettlementKin
         change(`bonusVp.${power}`, prev.bonusVp, current.bonusVp, [power], undefined, [-50, 100], global && ownerOf(state, power) !== undefined);
         change(`ruler.${power}`, prev.ruler, current.ruler, [power]);
         change(`cardModifier.${power}`, prev.cardModifier, current.cardModifier, [power], undefined, [-10, 10]);
+        change(`marriageCardModifier.${power}`, prev.marriageCardModifier ?? 0, current.marriageCardModifier ?? 0, [power], undefined, [-10, 10]);
+        if (kind === "event" || kind === "espionage" || kind === "piracy") {
+            change(`handCount.${power}`, prev.cards.length, current.cards.length, [power]);
+        }
         change(`treasures.${power}`, prev.treasures.length, current.treasures.length, [power]);
         for (const target of POWERS) {
             const oldValue = before.majorInfluence?.[target]?.[power], value = state.majorInfluence?.[target]?.[power];
@@ -183,7 +187,8 @@ export const publicChanges = (before: VQGame, state: VQGame, kind: SettlementKin
             change(`war.${power}.${minor}`, prev.warsMinors.includes(minor), current.warsMinors.includes(minor), [power, minor], [true, false]);
         }
         const oldWar = before.foreignWars[power], war = state.foreignWars[power];
-        change(`enemyUnits.${power}`, oldWar?.enemyUnits ?? 0, war?.enemyUnits ?? 0, [power], undefined, war ? [0, 20] : undefined);
+        change(`enemyUnits.${power}`, oldWar?.enemyUnits ?? 0, war?.enemyUnits ?? 0, [power], undefined,
+            war && oldWar ? [0, Math.max(oldWar.enemyUnits, war.enemyUnits)] : undefined);
         for (const unit of landKinds) change(`foreign.${power}.${unit}`, oldWar?.units[unit] ?? 0, war?.units[unit] ?? 0, [power], undefined,
             war ? [0, Math.max(oldWar?.units[unit] ?? 0, war.units[unit])] : undefined);
     }
@@ -224,6 +229,7 @@ export const publicChanges = (before: VQGame, state: VQGame, kind: SettlementKin
         const owner = (prev ?? captain).power;
         change(`expedition.${id}`, prev?.location ?? "—", captain?.location ?? "—", [owner], prev && captain ? [prev.location, captain.location] : undefined);
         change(`damaged.${id}`, !!prev?.damaged, !!captain?.damaged, [owner], captain ? [true, false] : undefined);
+        change(`cargo.${id}`, prev?.treasureValues?.length ?? 0, captain?.treasureValues?.length ?? 0, [owner]);
     }
     for (const royal of state.royals) {
         const prev = before.royals.find(entry => entry.id === royal.id);
@@ -345,7 +351,7 @@ const applyField = (state: VQGame, field: ReviewField, value: SettlementValue): 
             if (!state.majorInfluence?.[power]) return false;
             state.majorInfluence[power]![other] = Number(value);
             break;
-        case "bonusVp": case "cardModifier": state.powers[power][group] = Number(value); break;
+        case "bonusVp": case "cardModifier": case "marriageCardModifier": state.powers[power][group] = Number(value); break;
         case "relation":
             for (const [side, partner] of [[power, other], [other, power]]) {
                 const current = state.powers[side];

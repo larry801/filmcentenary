@@ -830,12 +830,13 @@ export const navigationCheck = (G: VQGame, ctx: Ctx, captainId: string): boolean
     const expedition = G.worldCaptains[captainId];
     const captain = seaCaptainById(captainId);
     if (expedition === undefined || captain === undefined) return false;
+    involve(ctx, expedition.power);
     const mapProjection = G.powers[expedition.power].scienceBonuses.includes("mapProjection") ? 1 : 0;
     const dice = roll(ctx, 2);
     const navigation = (expedition.navigationBonus ?? captain.navigation) - (expedition.navigationPenalty ?? 0);
     delete expedition.navigationPenalty;
     const total = dice[0] + dice[1] + navigation + mapProjection;
-    G.lastRolls = `Navigation (${captain.nameEn}): [${dice.join(",")}] + ${captain.navigation}` +
+    G.lastRolls = `Navigation (${captain.nameEn}): [${dice.join(",")}] + ${navigation}` +
         `${mapProjection ? ` + ${mapProjection} Map Projection` : ""} = ${total}`;
     pushLog(G, G.lastRolls);
     if (total <= 6) {
@@ -3800,6 +3801,7 @@ export const resolveConversions = (
     unrestOnOnes = false,
 ): string => {
     const adjusted = rollConversionDice(ctx, attempts, autoSix, rollOptions);
+    involve(ctx, p);
     enqueueConversion(G, ctx, {power: p, side, area, dice: adjusted, extraUnrest, unrestOnOnes});
     return G.lastRolls;
 };
@@ -4949,6 +4951,7 @@ export const resolveMarriage = (G: VQGame, ctx: Ctx, betrothal: { male: string; 
         G.prearrangedValoisMarriage.honoured = true;
     }
     const involved = [...new Set([male.power, female.power])];
+    involve(ctx, ...involved);
     const grantVp = (amount: number): void => {
         for (const p of involved) addVp(G, p, amount);
     };
@@ -5233,6 +5236,7 @@ export const resolvePatronage = (G: VQGame, ctx: Ctx): void => {
             continue;
         }
         const cpBonus = attempt.cp - 2;
+        involve(ctx, attempt.power);
         const observatoryBonus = patron.kind === "scientist" && G.powers[attempt.power].scienceBonuses.includes("observatory") ? 2 : 0;
         const pragueBonus = G.pragueCulturalCenter === patron.id ? 2 : 0;
         const modifier = cpBonus + G.powers[attempt.power].patronageModifier + observatoryBonus + pragueBonus;
@@ -6156,6 +6160,7 @@ export const checkCatholicLeague = (G: VQGame, ctx: Ctx): boolean => {
         return false;
     }
     const keys = frenchKeySpaces().filter((id) => G.spaces[id].control === "protestant").length;
+    involve(ctx, "france", "protestant", "spain");
     const homes = frenchHomeSpaces().filter((id) => G.spaces[id].control === "protestant").length;
     let formed = false;
     if (keys >= 3) {
@@ -6684,6 +6689,7 @@ const winterAging = (G: VQGame, ctx: Ctx): void => {
             continue;
         }
         let next = r.eligibility ?? 0;
+        involve(ctx, r.power);
         if (r.gender === "female" || die(ctx) <= 4) {
             next = Math.max(0, next - 1);
         }

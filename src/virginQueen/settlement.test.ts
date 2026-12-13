@@ -8,6 +8,7 @@ import {confirmSettlement, reviewedMoves} from "./settlementFlow";
 import {deferStep} from "./settlementSteps";
 import {captureLeaders, checkVictory, die, powerVp, randomSelection, resolveEvent, setupGame, winterRules} from "./util";
 import {startPiracy} from "./piracy";
+import {fightForeignWar} from "./moves";
 import {TUTORIAL_KEYS} from "./tutorial";
 
 const context = (playerID: string, numPlayers = 6): Ctx => ({
@@ -91,6 +92,21 @@ test("public dice exclude random hand selection and pending private continuation
     expect(move.move(state, context("0"))).toBe(INVALID_MOVE);
 });
 
+test("only the owner sees face-down cargo and an unplayed cancellation card during review", () => {
+    const state = setupGame(context("0"));
+    state.pendingCardEvent = {kind: "cancelEvent", cardId: "vq-033", responding: "england", power: "france", responseCard: "vq-042"};
+    state.worldCaptains.drake = {power: "england", location: "northAtlantic", damaged: false, colony: false, treasureValues: [3, 4]};
+    state.spanishTreasureRow = [5, 2];
+    report(state);
+    for (const seat of [null, "0", "1", "2", "3"]) {
+        const view = VirginQueenGameDef.playerView!(state, context("0"), seat) as VQGame;
+        expect(view.pendingCardEvent?.kind === "cancelEvent" && view.pendingCardEvent.responseCard).toBe(seat === "2" ? "vq-042" : undefined);
+        expect(view.worldCaptains.drake.treasureValues).toEqual(seat === "2" ? [3, 4] : undefined);
+        expect(view.spanishTreasureRow).toEqual(seat === "1" ? [5, 2] : undefined);
+        expect(JSON.stringify(view.settlementReviews)).not.toContain("vq-042");
+    }
+});
+
 test("rechecking an adjusted annual result can cancel victory and updates history", () => {
     const state = setupGame(context("0"));
     const before = copy(state);
@@ -124,6 +140,34 @@ test("piracy rolls the attack only after defense approval and records a single a
     expect(restored.piracyActions?.ottoman).toBe(1);
     approve(restored);
     expect(restored.settlementReviews).toEqual([]);
+});
+
+test("foreign war losses can avert a premature return without replaying the attack", () => {
+    const state = setupGame(context("0"));
+    state.foreignWars.ottoman = {power: "ottoman", cardId: "vq-073", enemy: "Persia", enemyUnits: 1,
+        units: {regular: 3, merc: 0, cav: 0}, winnerVp: true, status: "active"};
+    state.powers.ottoman.cp = 1;
+    const move = reviewedMoves({fightForeignWar}).fightForeignWar as LongFormMove<VQGame>;
+    const roll = jest.fn(() => 6);
+    move.move(state, {...context("0"), activePlayers: null, random: {Die: roll}} as unknown as Ctx);
+    const review = state.settlementReviews![0];
+    expect(review).toMatchObject({kind: "foreign", next: "foreignReturn", dice: [6, 6, 6, 6]});
+    expect(adjustSettlement(state, context("0"), review.id, 0, {"enemyUnits.ottoman": 2})).toBe(INVALID_MOVE);
+    expect(adjustSettlement(state, context("0"), review.id, 0, {"enemyUnits.ottoman": 1})).toBeUndefined();
+    approve(state);
+    expect(state.foreignWars.ottoman?.enemyUnits).toBe(1);
+    expect(state.powers.ottoman.cp).toBe(0);
+    expect(roll).toHaveBeenCalledTimes(4);
+    expect(state.settlementReviews).toEqual([]);
+});
+
+test("a patronage miss still goes to the sponsor rather than the last acting power", () => {
+    const state = setupGame(context("0"));
+    state.pendingPatronage = [{power: "france", patronId: "leTestu", cp: 2}];
+    state.settlementNext = [{kind: "patronage"}];
+    report(state);
+    approve(state);
+    expect(state.settlementReviews![0]).toMatchObject({kind: "patronage", seats: ["3"]});
 });
 
 test("a restored event chain consumes the confirmed first result exactly once", () => {

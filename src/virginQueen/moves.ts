@@ -828,6 +828,7 @@ export const resumeRetrievedCard = (G: VQGame, ctx: Ctx, p: Power, card: string,
 /** Spanish Armada home card: place it and grant CP, or grant CP if already placed. */
 /** Treasure Fleet mandatory event (23.2). */
 const resolveTreasureFleet = (G: VQGame, ctx: Ctx): void => {
+    involve(ctx, "spain");
     // Rule 23.2 step 1: "Draw an additional treasure from the pool and add it
     // to the row of Spanish treasures (even if that row is already full)."
     const extra = drawTreasure(G, ctx);
@@ -2334,6 +2335,7 @@ const resolvePolishElection = (G: VQGame, ctx: Ctx, target?: string): void => {
 
 const finishPolishElection = (G: VQGame, ctx: Ctx, manualBids: Map<string, string>): void => {
     const order: Power[] = ["france", "hre", "spain"];
+    involve(ctx, ...order);
     const scores: {power: Power; score: number}[] = [];
     for (const power of order) {
         const card = G.powers[power].cards
@@ -5372,7 +5374,7 @@ const loseForeignWarUnits = (units: LandStack, losses: number): number => {
     return losses - remaining;
 };
 
-const endForeignWar = (G: VQGame, p: "ottoman" | "hre"): void => {
+export const endForeignWar = (G: VQGame, p: "ottoman" | "hre"): void => {
     const war = G.foreignWars[p];
     if (war === undefined) return;
     const destination = capitalOf(G, p);
@@ -5412,7 +5414,7 @@ export const fightForeignWar = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE
     G.lastRolls = `Foreign war: ${p} ${attackDice} dice [${attackRolls.join(", ")}] = ${attackHits}; ${war.enemy} ${enemyRolls.length} dice [${enemyRolls.join(", ")}] = ${enemyHits}`;
     pushLog(G, G.lastRolls);
     pushLog(G, `${p} loses ${unitLosses} unit(s); ${war.enemy} loses ${enemyLosses}.`);
-    if (war.enemyUnits === 0) endForeignWar(G, p);
+    if (!deferStep(ctx, {kind: "foreignReturn", power: p}) && war.enemyUnits === 0) endForeignWar(G, p);
 };
 
 export const reinforceForeignWar = (

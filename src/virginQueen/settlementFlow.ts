@@ -5,7 +5,7 @@ import {eventsOf} from "../pluginApi";
 import {Power, VQGame} from "./constant/general";
 import {cardById} from "./constant/cards";
 import {ownerOf, participatingPowers} from "./ownership";
-import {resolveNavalArrival, resolveNavalMoves, resumeInterruptedAction, resumeLandArrival, resumeNavalOrder, resumeRetrievedCard} from "./moves";
+import {endForeignWar, resolveNavalArrival, resolveNavalMoves, resumeInterruptedAction, resumeLandArrival, resumeNavalOrder, resumeRetrievedCard} from "./moves";
 import {resumeWalsinghamOuter} from "./espionage";
 import {rollPiracy} from "./piracy";
 import {casualties} from "./combat";
@@ -57,7 +57,7 @@ const finishWindow = (state: VQGame, ctx: Ctx, window: Window) => {
 };
 
 const categories: Record<string, SettlementKind> = {
-    assault: "assault", chooseNavalOrder: "navalBattle", fightForeignWar: "foreign", commitForeignWarForce: "foreign",
+    assault: "assault", chooseNavalOrder: "navalBattle", fightForeignWar: "foreign", commitForeignWarForce: "foreign", foreignReturn: "foreign",
     chooseInterception: "military", chooseInterceptionOrder: "military", autoInterceptionOrder: "military",
     chooseWithdraw: "military", chooseReliefSplit: "field", respondBeaconFires: "military",
     declareWar: "diplomacy", declareWarMinor: "diplomacy", makePeace: "diplomacy", formAlliance: "diplomacy",
@@ -147,6 +147,9 @@ const executeStep = (step: SettlementStep, state: VQGame, ctx: Ctx) => {
         case "arrivals": return resolveNavalMoves(state, ctx);
         case "navalOrder": return resumeNavalOrder(state, ctx);
         case "piracyAttack": return rollPiracy(state, ctx);
+        case "foreignReturn":
+            if (state.foreignWars[step.power]?.enemyUnits === 0) endForeignWar(state, step.power);
+            return;
         case "casualties": return casualties(state, ctx);
         case "navalArrival": case "navalBattle": return resolveNavalArrival(state, ctx, step.power, step.to, step.intercepted, step.kind === "navalBattle");
         case "landArrival": return resumeLandArrival(state, ctx, step);
@@ -182,9 +185,11 @@ const advance = (state: VQGame, ctx: Ctx, window: Window) => {
             } else break;
         }
         const step = state.settlementNext[0];
+        if (step.kind === "arrivals" && Object.keys(window.stages).length) break;
         if (step.kind === "event" && (state.pendingEspionage || state.pendingCardEvent || state.pendingConversion || state.pendingTutorialEvent)) break;
         state.settlementNext.shift();
-        const power = "power" in step ? step.power : step.kind === "response" ? step.action.power : undefined;
+        const power = "power" in step ? step.power : step.kind === "response" ? step.action.power :
+            step.kind === "arrivals" || step.kind === "navalOrder" ? state.pendingNavalMoves?.power : undefined;
         const stepCtx = {...ctx, activePlayers: Object.keys(window.stages).length ? window.stages : null,
             playerID: power ? ownerOf(state, power) : undefined};
         const name = step.kind === "response" ? step.action.move : step.kind;

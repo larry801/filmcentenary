@@ -351,6 +351,10 @@ export const VirginQueenGameDef: Game<VQGame> = {
         // discard pile stays public.
         r.treasurePoolCount = G.treasurePool?.length ?? 0;
         delete r.treasurePool;
+        if (ownerOf(G, "spain") !== playerID) delete r.spanishTreasureRow;
+        for (const expedition of Object.values(r.worldCaptains)) {
+            if (ownerOf(G, expedition.power) !== playerID) delete expedition.treasureValues;
+        }
         for (const p of POWERS) {
             r.handCounts[p] = G.powers[p].cards.length;
             r.treasureCounts[p] = G.powers[p].treasures.length;

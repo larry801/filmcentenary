@@ -8,6 +8,7 @@ export type SettlementStep =
     | {kind: WinterStep | "automatic" | "colonies" | "arrivals" | "navalOrder"}
     | {kind: "navalArrival" | "navalBattle"; power: Power; to: string; intercepted: boolean}
     | {kind: "piracyAttack" | "casualties"; power: Power}
+    | {kind: "foreignReturn"; power: "ottoman" | "hre"}
     | {kind: "landArrival"; power: Power; from: string; to: string; intercepted: boolean; unitPower: Controller;
         stack: LandStack; leaders: string[]; avoided: boolean; transported?: boolean}
     | {kind: "event"; power: Power; effect: EventEffect}
