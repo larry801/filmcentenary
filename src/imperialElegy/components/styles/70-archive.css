@@ -147,6 +147,10 @@ body.ie-chrome-merged .ie-board {
 .ie-board .ie-choice-modal { background: var(--ie-paper); border: 1px solid var(--ie-gilt); box-shadow: var(--ie-shadow-3); }
 .ie-board .ie-choice-head { border-top: 4px solid var(--ie-overprint); background: var(--ie-panel-2); flex-wrap: wrap; }
 .ie-board .ie-choice-title { font-size: 19px; }
+.ie-option-warning { display: block; font-size: 12px; font-weight: 400; }
+.ie-turn-slot .ie-archive-heading .ie-stat b, .ie-verdict b, .ie-budget b { font-variant-numeric: tabular-nums; }
+.ie-turn-slot .ie-orders-nav { flex-wrap: wrap; }
+.ie-board .ie-track-menu .ie-solo-match-menu { width: 100%; white-space: normal; }
 .ie-board .ie-battle-result-winner { color: var(--ie-overprint); font: 700 18px var(--ie-font-display); }
 .ie-board .ie-battle-result-side.is-winner { border: 2px solid var(--ie-gilt); background: var(--ie-panel); }
 .ie-board .ie-gw-sides { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 10px; border-block: 1px solid var(--ie-rule-strong); }

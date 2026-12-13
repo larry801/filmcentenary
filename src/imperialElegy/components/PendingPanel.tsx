@@ -133,7 +133,7 @@ export const DecisionBody = ({
                           const safety = pendingOptionSafety(pending, o, locale);
                           // Several printed modes need the mode named on each button; a
                           // single use keeps a short verb under the face.
-                          const label = options.length > 1 || optionAction === undefined ? optionLabel(o) : optionAction(o);
+                          const label = options.length > 1 || optionAction === undefined || safety.confirm ? optionLabel(o) : optionAction(o);
                           return {
                             label,
                             testId: `ie-pending-option-${o.id}`,
@@ -163,11 +163,13 @@ export const DecisionBody = ({
                           confirmLabel={bi(locale, `Confirm: ${label}`, `确认：${label}`)}
                           onConfirm={() => doAction(() => moves.resolvePending(o.id), {label})}
                         >
-                          {label}
+                          {label}{safety.reason && <small className="ie-option-warning">{safety.reason}</small>}
                         </ConfirmButton>
                       );
                     }
-                    return <button key={o.id} data-testid={`ie-pending-option-${o.id}`} onClick={() => doAction(() => moves.resolvePending(o.id), {label})}>{label}</button>;
+                    return <button key={o.id} data-testid={`ie-pending-option-${o.id}`} onClick={() => doAction(() => moves.resolvePending(o.id), {label})}>
+                      {label}{safety.reason && <small className="ie-option-warning">{safety.reason}</small>}
+                    </button>;
                   })}
                   {canDecline && (() => {
                     const safety = pendingOptionSafety(pending, {id: "decline", label: t.decline}, locale);

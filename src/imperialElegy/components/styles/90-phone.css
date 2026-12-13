@@ -528,7 +528,7 @@
 }
 
 @media (max-height: 699px) and (max-width: 767px) {
-  .ie-mobile-dock[data-open="true"] { height: min(34dvh, 100% - 238px); }
+  .ie-mobile-dock[data-open="true"] { height: clamp(var(--ie-mobile-peek-height), 34dvh, 100% - 238px); }
 }
 
 /* The sheet animates its height; reduced motion turns that off with the rest. */

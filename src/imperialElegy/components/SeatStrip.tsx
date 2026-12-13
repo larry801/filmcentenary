@@ -133,7 +133,7 @@ export const SeatStrip: React.FC<SeatStripProps> = ({seats, onSelect, locale, au
           <span className="ie-seat-name">{seatPowerName(t, seat.power, locale, auFormed)}</span>{" "}
           <span className="ie-seat-dot" aria-hidden="true">{stateDot(seat.state)}</span>{" "}
           <span className="ie-seat-state">{seat.label}</span>
-          {bots?.has(seat.power) && <Icon name="bot" size={16}/>}
+          {seat.state !== "bot" && bots?.has(seat.power) && <Icon name="bot" size={16}/>}
           {figures && <span className="ie-seat-figures">VP {figures[seat.power].vp} · {locale === "en" ? "Stab." : "稳定"} {figures[seat.power].stability}</span>}
         </button>
       ))}

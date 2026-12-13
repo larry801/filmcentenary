@@ -530,7 +530,8 @@ describe("Imperial Elegy board controls", () => {
     const markup = html(G, "0");
     const option = buttonTag(markup, "ie-pending-option-territorialCession@UK#AU");
     const label = option.slice(option.indexOf(">") + 1, option.lastIndexOf("<"));
-    expect(label).toBe("领土割让（德国）— 奥匈帝国");
+    expect(label.split("<")[0]).toBe("领土割让（德国）— 奥匈帝国");
+    expect(label).toContain("此操作不可撤销。");
     expect(label).not.toContain("territorialCession");
     expect(label).not.toContain("Territorial Cession");
   });

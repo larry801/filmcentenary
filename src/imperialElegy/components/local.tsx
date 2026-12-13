@@ -193,13 +193,6 @@ const LocalImperialElegy = () => {
 
   const botContext = React.useMemo(() => ({seats: botSeats, setSeatBot}), [botSeats, setSeatBot]);
 
-  // Which seats have the home-card chooser open; the boards are built on demand, so
-  // this lives above them for the dialog to survive a switch.
-  const [choiceOpen, setChoiceOpen] = React.useState<Partial<Record<Power, boolean>>>({});
-  const markChoiceOpen = React.useCallback((power: Power, open: boolean) => {
-    setChoiceOpen((prev) => (prev[power] === open ? prev : {...prev, [power]: open}));
-  }, []);
-
   const eliminated = React.useMemo(
     () => new Set<Power>(snapshot === null ? [] : POWERS.filter((power) => snapshot.powers[power]?.eliminated === true)),
     [snapshot],
@@ -250,13 +243,11 @@ const LocalImperialElegy = () => {
       currentSeat,
       onSwitchSeat: switchSeat,
       onGameState,
-      choiceOpen,
-      setChoiceOpen: markChoiceOpen,
       seats,
       shellMenu,
     }),
     // `shellMenu` is rebuilt every render on purpose: it closes over live state.
-    [currentSeat, switchSeat, onGameState, choiceOpen, markChoiceOpen, seats, shellMenu],
+    [currentSeat, switchSeat, onGameState, seats, shellMenu],
   );
 
   if (showSetup) {

@@ -284,17 +284,11 @@ export const useBoardModel = ({
   // 26.2: the US major's one-CP transfer recipient.
   const [gwUsTransferTo, setGwUsTransferTo] = React.useState<string>("");
   const [dockCollapsed, setDockCollapsed] = React.useState(false);
-  // The required card choices are dialogs the player opens, not pop-ups: raising the
-  // home card when diplomacy began covered the negotiation table (11.0/11.1).  A
-  // closed dialog leaves the choice owed, so the dock's button brings it back; the
-  // flag lives in the shell because a hotseat board only exists while in front.
-  const [localHomeCardDialogOpen, setLocalHomeCardDialogOpen] = React.useState(false);
-  // The phone shell is one bottom sheet; `mobileTab` picks the body it shows.
+  const [homeCardDialogOpen, setHomeCardDialogOpen] = React.useState(false);
   const isPhone = useIsPhone();
   const [mobileTab, setMobileTab] = React.useState<MobileTab>(handOpen && viewer ? "hand" : G.war || G.gw?.active ? "war" : "orders");
   const [trayOpen, setTrayOpen] = React.useState(() => handOpen ?? false);
   const [trayExpanded, setTrayExpanded] = React.useState(false);
-  // The instruction panel is a desktop drawer; the map owns the screen until asked.
   const [panelOpen, setPanelOpen] = React.useState(true);
   // The full-screen map is a layout mode, not the Fullscreen API; session-only like
   // `panelOpen`, so a view preference never enters a save.
@@ -313,15 +307,6 @@ export const useBoardModel = ({
   const [interceptPort, setInterceptPort] = React.useState<string>("");
   // A test/SSR renderer may mock useContext without a provider; the default equals this fallback.
   const seatUi = React.useContext(SeatUiContext) ?? injectedUi?.seatUi ?? {currentSeat: null};
-  const shellChoiceOpen = viewer !== null && seatUi.choiceOpen !== undefined
-    ? seatUi.choiceOpen[viewer] === true
-    : undefined;
-  const homeCardDialogOpen = shellChoiceOpen ?? localHomeCardDialogOpen;
-  const setHomeCardDialogOpen = React.useCallback((open: boolean) => {
-    if (viewer !== null && seatUi.setChoiceOpen !== undefined) seatUi.setChoiceOpen(viewer, open);
-    else setLocalHomeCardDialogOpen(open);
-  }, [viewer, seatUi.setChoiceOpen]);
-
   React.useEffect(() => {
     // Only the visible seat reports to the shared strip.  Hidden boards keep their
     // effects running (the bots need them) but must not re-render the shell.

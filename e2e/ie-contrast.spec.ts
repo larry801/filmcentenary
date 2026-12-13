@@ -32,7 +32,7 @@ async function expectReadable(label: Locator) {
     expect(ratio, label.toString()).toBeGreaterThanOrEqual(4.5);
 }
 
-test("the solo phase button stays fully visible and clickable below the map", async ({page}) => {
+test("the solo phase button stays visible and clickable in panorama", async ({page}) => {
     await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
     await page.goto("/localIE/solo");
     await page.getByTestId("ie-solo-start").click();
@@ -47,6 +47,21 @@ test("the solo phase button stays fully visible and clickable below the map", as
     await expect(ready).toBeInViewport({ratio: 1});
     await ready.click();
     await expect(ready).toBeHidden();
+});
+
+test("hotseat changes clear the private card and return to orders", async ({page}) => {
+    await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
+    await page.goto("/localIE");
+    await page.getByTestId("ie-turn-tab-hand").click();
+    await page.locator(".ie-hand .ie-card-open").first().click();
+    await expect(page.locator(".ie-hand .ie-card-zoom")).toBeVisible();
+    for (const power of ["UK", "GE"]) {
+        await page.getByTestId(`ie-seat-status-${power}`).click();
+        await expect(page.getByTestId(`ie-seat-status-${power}`)).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
+        await expect(page.getByTestId("ie-hand-tray")).toBeHidden();
+        await expect(page.locator(".ie-hand .ie-card-zoom")).toHaveCount(0);
+    }
 });
 
 for (const width of [390, 1440]) {

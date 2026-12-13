@@ -173,7 +173,7 @@ export const HandChoices = (props: HandChoicesProps) => {
               simply press Ready / continue. */}
           <div className="ie-hint" data-testid="ie-stability-discard-hint">
             {bi(locale,
-              "Optional: the card is drawn at random from your hand (mandatory events and home cards stay). You may skip this and keep every card — press Ready (准备完毕) to continue.",
+              "Mandatory events and home cards stay in your hand. To skip the discard and keep every card, press Ready.",
               "可选：从手牌中随机弃 1 张（强制事件与本土牌不会被弃）。也可跳过并保留全部手牌——直接点“准备完毕”继续即可。")}
           </div>
         </div>

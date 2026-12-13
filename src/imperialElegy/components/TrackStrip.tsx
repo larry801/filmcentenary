@@ -13,7 +13,6 @@ import {ieT} from "./i18n";
 import {bi, controlLabel, PHASE_LABEL} from "./boardHelpers";
 import {Icon} from "./Icon";
 import {phaseSteps, type PhaseStep} from "./phaseSteps";
-import type {PhaseAction} from "./PhaseActions";
 
 export interface TrackStripProps {
   G: ImperialElegyState;
@@ -107,6 +106,10 @@ export const TrackStrip = ({
     endPhase: G.endPhase,
   }), [phase, war, gw, G.endPhase]);
   const currentStep = steps.find((step) => step.current);
+  const currentButton = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    currentButton.current?.scrollIntoView({block: "nearest", inline: "nearest"});
+  }, [currentStep?.key, locale]);
 
   const openRef = (anchor: string) => (event: React.MouseEvent) => {
     event.preventDefault();
@@ -143,6 +146,7 @@ export const TrackStrip = ({
       <nav className="ie-track-step" data-testid="ie-track-step" aria-label={bi(locale, "Phase rules", "阶段规则")}>
         {steps.map((step) => (
           <button key={step.key} type="button" aria-current={step.current ? "step" : undefined}
+            ref={step.current ? currentButton : undefined}
             data-testid={`ie-step-${step.key}`} title={`${stepLabel(step)} · ${step.rule ?? ""}`}
             onClick={openRef(step.anchor)}>
             {stepLabel(step)}
@@ -238,7 +242,7 @@ export const TrackStrip = ({
           title={bi(locale, "Reference (?)", "规则参考（?）")}
           onClick={openRef(currentStep?.anchor ?? "chart:sequence-of-play")}
         >
-          ?
+          <Icon name="book-reference" size={20}/>
         </button>
         <div className="ie-track-menu-wrap">
           <button
@@ -252,7 +256,7 @@ export const TrackStrip = ({
             title={bi(locale, "Menu", "菜单")}
             onClick={() => setMenuOpen((open) => !open)}
           >
-            ☰
+            <Icon name="menu" size={20}/>
           </button>
           {menu !== undefined && (
             <div
