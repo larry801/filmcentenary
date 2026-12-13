@@ -2,6 +2,27 @@ import {expect, test} from "@playwright/test";
 
 test.use({isMobile: true, hasTouch: true, viewport: {width: 320, height: 568}});
 
+test("the reference shows one page at a time and reopens on the current step", async ({page}) => {
+    await page.goto("/localIE");
+    const drawer = page.getByTestId("ie-reference-drawer");
+    const open = page.getByTestId("ie-open-reference");
+    await open.tap();
+    await expect(drawer.getByTestId("ie-ref-sequence")).toBeVisible();
+    await expect(drawer.getByTestId("ie-ref-tab-mat")).toHaveCount(0);
+    for (const key of ["costs", "crt", "charts", "dashboard", "scores", "log"]) {
+        const tab = drawer.getByTestId(`ie-ref-tab-${key}`);
+        await expect(tab).toBeInViewport({ratio: 1});
+        await tab.tap();
+        await expect(tab).toHaveAttribute("aria-selected", "true");
+        await expect(drawer.getByRole("tabpanel")).toHaveCount(1);
+        await expect(drawer.getByTestId(`ie-ref-${key}`)).toBeVisible();
+    }
+    await drawer.getByTestId("ie-reference-close").tap();
+    await open.tap();
+    await expect(drawer.getByTestId("ie-ref-sequence")).toBeVisible();
+    await expect(drawer.getByTestId("ie-ref-log")).toBeHidden();
+});
+
 test("all five dock tabs fit in both languages and can be tapped without scrolling", async ({page}) => {
     await page.goto("/localIE");
     const dock = page.getByTestId("ie-mobile-dock");
