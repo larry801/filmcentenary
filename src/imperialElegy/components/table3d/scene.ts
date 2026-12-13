@@ -40,6 +40,7 @@ import {SHEET_RESOLUTION, type SheetTier, loadSheetImage, sheetTier} from "./tex
 import {SHEET_STANDIN_WIDTH, paintSheetStandIn} from "./sheetFace";
 import {pickSpace, pickRadius} from "./hitTest";
 import {
+  BASE_HEIGHT,
   flatCounterTransform,
   standeeTransform,
   type StandeePiece,
@@ -209,7 +210,7 @@ const buildStandeeGeometry = (): StandeeGeometry => ({
   /** y = 0..1 above the table, the counter's own proportions in x/z. */
   front: new THREE.PlaneGeometry(1, 1),
   back: new THREE.PlaneGeometry(1, 1),
-  base: new THREE.CylinderGeometry(0.26, 0.3, 0.03, 16),
+  base: new THREE.CylinderGeometry(0.27, 0.34, BASE_HEIGHT, 32),
 });
 
 export class TableScene {
@@ -266,6 +267,7 @@ export class TableScene {
   private instanceSlots: StandeeSlot[] = [];
   /** The camera yaw the standee instances were last laid out at. */
   private standeeYaw = Number.NaN;
+  private standeePitch = Number.NaN;
   /** The four unit solids every standee is instanced from (scene lifetime). */
   private readonly standeeGeometry: StandeeGeometry;
   /** The shadow's look-at point at the last shadow-map update. */
@@ -334,6 +336,8 @@ export class TableScene {
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.radius = 2.4;
+    this.sun.shadow.normalBias = 0.001;
     // The light follows the camera's look-at point, but a still camera reuses the
     // shadow map; `needsUpdate` is set when framing or counters change (see `render`).
     this.sun.shadow.autoUpdate = false;
@@ -551,12 +555,12 @@ export class TableScene {
     plane.name = "table";
     this.tableGroup.add(plane);
 
-    const rimHeight = 0.05;
-    const rimWidth = 0.32;
+    const rimHeight = 0.09;
+    const rimWidth = 0.24;
     const rim = (w: number, h: number, x: number, z: number, name: string): THREE.Mesh => {
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(w, rimHeight, h),
-        this.material(`rim-${name}`, () => new THREE.MeshStandardMaterial({roughness: 0.62, metalness: 0.08})),
+        this.material(`rim-${name}`, () => new THREE.MeshStandardMaterial({roughness: 0.4, metalness: 0.12})),
       );
       mesh.position.set(x, -0.02, z);
       mesh.castShadow = true;
@@ -1001,10 +1005,10 @@ export class TableScene {
     // Switching material toggles whether there is a shadow pass at all.
     this.sun.shadow.needsUpdate = true;
     // three divides a light by PI in the Lambert BRDF; these values restore the scan's tone.
-    this.sun.intensity = felt ? 2 : 1.8;
+    this.sun.intensity = felt ? 2.25 : 1.8;
     this.sun.color = new THREE.Color(felt ? palette.lamp : palette.paper);
-    this.ambient.intensity = felt ? 1 : 1.2;
-    this.fill.intensity = felt ? 1.1 : 1.2;
+    this.ambient.intensity = felt ? 0.85 : 1.2;
+    this.fill.intensity = felt ? 1.05 : 1.2;
     (this.fill as THREE.HemisphereLight).groundColor = new THREE.Color(felt ? palette.woodShade : palette.paper);
 
     this.tableGroup.visible = true;
@@ -1241,7 +1245,7 @@ export class TableScene {
       // Paper body/back and ink base are identical for every counter: three draws for the
       // whole table.  The printed face keeps one batch per key because each has its texture.
       const paper = new THREE.MeshStandardMaterial({color: new THREE.Color(this.counterPalette.paper), roughness: 0.95});
-      const ink = new THREE.MeshStandardMaterial({color: new THREE.Color(this.counterPalette.ink), roughness: 0.9});
+      const ink = new THREE.MeshStandardMaterial({color: new THREE.Color(this.counterPalette.ink).lerp(new THREE.Color(this.palette.wood), 0.45), roughness: 0.48, metalness: 0.26});
       const body = this.instancedPiece(this.standeeGeometry.body, paper, this.standees.length, "body");
       const back = this.instancedPiece(this.standeeGeometry.back, paper, this.standees.length, "back");
       const base = this.instancedPiece(this.standeeGeometry.base, ink, this.standees.length, "base");
@@ -1314,24 +1318,14 @@ export class TableScene {
     return mesh;
   }
 
-  /**
-   * Lay every standee instance out for the current camera yaw.  The counters face the
-   * camera (the printed back is what a player behind the table sees), so only the yaw
-   * is read: a still camera and a state-only update reuse the last matrices.
-   */
   private layoutStandees(): void {
     if (this.instanceSlots.length === 0) return;
     const flat = this.counters === "flat";
-    const yaw = this.view.yaw;
-    if (flat) {
-      // Flat chits keep the map's own heading, so the camera yaw changes nothing;
-      // one write per rebuilt layer is enough (`NaN` marks a fresh layer).
-      if (!Number.isNaN(this.standeeYaw)) return;
-      this.standeeYaw = 0;
-    } else {
-      if (Math.abs(yaw - this.standeeYaw) < 1e-4) return;
-      this.standeeYaw = yaw;
-    }
+    const yaw = flat ? 0 : this.view.yaw;
+    const pitch = flat ? 0 : this.view.pitch;
+    if (Math.abs(yaw - this.standeeYaw) < 1e-4 && Math.abs(pitch - this.standeePitch) < 1e-4) return;
+    this.standeeYaw = yaw;
+    this.standeePitch = pitch;
     // A standee turns with the camera and a flat chit's lift is fixed, so either
     // rebuild needs one shadow refresh, not one per frame.
     this.sun.shadow.needsUpdate = true;
@@ -1340,21 +1334,15 @@ export class TableScene {
     const euler = new THREE.Euler();
     const position = new THREE.Vector3();
     const scale = new THREE.Vector3();
-    const axisY = new THREE.Vector3(0, 1, 0);
     for (const slot of this.instanceSlots) {
       const placement = this.standees[slot.placement];
-      if (flat) {
-        const transform = flatCounterTransform(placement, slot.placement * 0.00025);
-        euler.set(transform.rotationX, transform.rotationY, 0, "XYZ");
-        rotation.setFromEuler(euler);
-        position.set(transform.position.x, transform.position.y, transform.position.z);
-        scale.set(transform.scale.x, transform.scale.y, transform.scale.z);
-      } else {
-        const transform = standeeTransform(placement, slot.piece, yaw);
-        rotation.setFromAxisAngle(axisY, transform.rotationY);
-        position.set(transform.position.x, transform.position.y, transform.position.z);
-        scale.set(transform.scale.x, transform.scale.y, transform.scale.z);
-      }
+      const transform = flat
+        ? flatCounterTransform(placement, slot.placement * 0.00025)
+        : standeeTransform(placement, slot.piece, yaw, pitch);
+      euler.set(transform.rotationX, transform.rotationY, 0, "YXZ");
+      rotation.setFromEuler(euler);
+      position.set(transform.position.x, transform.position.y, transform.position.z);
+      scale.set(transform.scale.x, transform.scale.y, transform.scale.z);
       matrix.compose(position, rotation, scale);
       slot.mesh.setMatrixAt(slot.index, matrix);
     }
@@ -1425,7 +1413,20 @@ export class TableScene {
     context.lineWidth = spec.width;
     context.setLineDash(spec.dash);
     context.beginPath();
-    context.arc(centre, centre, radius, 0, Math.PI * 2);
+    if (spec.ticks === "crosshair") {
+      context.moveTo(centre, centre - radius);
+      context.lineTo(centre + radius, centre);
+      context.lineTo(centre, centre + radius);
+      context.lineTo(centre - radius, centre);
+      context.closePath();
+    } else if (spec.ticks === "rail") {
+      context.rect(centre - radius, centre - radius, radius * 2, radius * 2);
+    } else context.arc(centre, centre, radius, 0, Math.PI * 2);
+    context.strokeStyle = this.palette.ink;
+    context.lineWidth = spec.width + 4;
+    context.stroke();
+    context.strokeStyle = this.palette.rings[style];
+    context.lineWidth = spec.width;
     context.stroke();
     // The printed key's ticks: a pip for a move, crosshairs for an attack, a rail tick, a double ring.
     context.setLineDash([]);

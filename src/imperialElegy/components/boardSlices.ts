@@ -31,7 +31,7 @@ const CORE_KEYS = [
   "panelOpen", "setPanelOpen", "mapFullscreen", "setMapFullscreen",
   "connected", "actedThisImpulse", "freeGrantTotal", "gwImpulseProblem", "gwImpulseActed",
   "seatUi", "pendingPrompt", "pendingKind", "responseWindow", "handChoicesHint",
-  "cardFaceMode", "setCardFaceMode", "confirmActions", "setConfirmActions", "board", "setBoard", "railTab", "setRailTab", "choiceKinds",
+  "cardFaceMode", "setCardFaceMode", "confirmActions", "setConfirmActions", "board", "setBoard", "choiceKinds",
   "mapView", "setMapView", "tableArt", "setTableArt", "tableCounters", "setTableCounters",
   "directMove", "setDirectMove", "directMoveControl",
   "choicesProps", "targetingHint", "handCounts", "goalCounts", "minorMarkerRows", "homeCardTitle",

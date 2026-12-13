@@ -74,6 +74,7 @@ import {isArmyKind} from "../engine/rules";
 import {placeUnit} from "../engine/effects";
 import {useBoardModel} from "./useBoardModel";
 import {BoardLayout} from "./BoardLayout";
+import {MapPanel} from "./MapPanel";
 
 const testCtx = {
   playerID: "0",
@@ -170,7 +171,7 @@ const click = (tree: React.ReactElement, testId: string): void => {
 const mapSelect = (tree: React.ReactElement, space: string): void => {
   let onSelect: ((id: string) => void) | undefined;
   walk(tree, (element) => {
-    if (typeof element.props?.onSelect === "function") onSelect = element.props.onSelect;
+    if (element.type === MapPanel) onSelect = element.props.onSelect;
   });
   if (onSelect === undefined) throw new Error("no map onSelect");
   onSelect(space);

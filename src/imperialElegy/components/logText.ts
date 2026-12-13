@@ -263,10 +263,12 @@ const REASON_LABELS: Record<string, {en: string; zh: string}> = {
   "greatWar:ta": {en: "Great War: TA victory", zh: "大战：TA 胜利"},
 };
 
-const reasonLabel = (value: unknown, locale: LogLocale): string => {
+export const reasonLabel = (value: unknown, locale: LogLocale): string => {
   const reason = str(value);
   const entry = REASON_LABELS[reason];
   if (entry !== undefined) return locale === "zh_CN" ? entry.zh : entry.en;
+  if (/^endOfTurn\d+$/.test(reason)) return text(locale, "Turn limit reached", "达到回合上限");
+  if (reason === "tutorialNoVp") return text(locale, "Tutorial · no scoring", "教学局 · 不计分");
   if (reason.startsWith("autoVictory:")) {
     const power = reason.slice("autoVictory:".length);
     return text(locale, `auto-victory: ${powerLabel(power, locale)}`, `自动胜利：${powerLabel(power, locale)}`);

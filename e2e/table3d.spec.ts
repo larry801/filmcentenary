@@ -18,6 +18,7 @@ const openMapMenu = async (page: Page) => {
 };
 
 const openTable = async (page: Page, sheetState: "preview" | "loaded" = "loaded") => {
+    await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
     await page.goto("/localIE");
     await expect(page.getByTestId("ie-map")).toBeVisible();
     await openMapMenu(page);
@@ -28,6 +29,29 @@ const openTable = async (page: Page, sheetState: "preview" | "loaded" = "loaded"
     await expect(stage).toHaveAttribute("data-sheet-texture", sheetState, {timeout: 30000});
     return stage;
 };
+
+test("the diplomatic archive keeps the 3D camera and its layers", async ({page}, testInfo) => {
+    await page.goto("/localIE");
+    const stage = page.getByTestId("ie-map-3d");
+    await expect(stage).toHaveAttribute("data-sheet-texture", "loaded", {timeout: 30000});
+    await expect(stage).toHaveAttribute("data-faces", /^[1-9]\d*$/);
+    const label = stage.locator(".ie-table-name").first();
+    await expect(label).toBeVisible();
+    await page.screenshot({path: testInfo.outputPath("archive-table.png")});
+    await page.getByTestId("ie-map-layers").click();
+    await expect(label).toBeHidden();
+    await page.getByTestId("ie-map-layers").click();
+    const initial = await label.boundingBox();
+    await stage.locator(".ie-map-controls button").first().click();
+    await expect.poll(() => label.boundingBox()).not.toEqual(initial);
+    const zoomed = await label.boundingBox();
+    const canvas = await stage.locator("canvas").elementHandle();
+    await page.getByTestId("ie-turn-tab-hand").click();
+    await expect(page.getByTestId("ie-hand-tray")).toBeVisible();
+    await page.getByTestId("ie-turn-tab-action").click();
+    expect(await canvas.evaluate((node) => node.isConnected)).toBe(true);
+    expect(await label.boundingBox()).toEqual(zoomed);
+});
 
 test("the sheet shows a readable preview while the full scan loads", async ({page}) => {
     let release!: () => void;

@@ -41,6 +41,7 @@ export interface StandeePlacement {
 
 export interface StandeeTransform {
   position: {x: number; y: number; z: number};
+  rotationX: number;
   /** Rotation about y, radians. */
   rotationY: number;
   scale: {x: number; y: number; z: number};
@@ -52,8 +53,7 @@ const BODY_DEPTH = 0.045;
 const FACE_OFFSET = 0.0004;
 /** The printed back's plane, measured from the counter's own front face. */
 const BACK_DEPTH = 0.0451;
-/** The base is a squat cylinder, `0.03 * size` tall. */
-const BASE_HEIGHT = 0.03;
+export const BASE_HEIGHT = 0.042;
 
 /**
  * One piece's world transform for a standee seen at `yaw`.
@@ -67,6 +67,7 @@ export const standeeTransform = (
   placement: StandeePlacement,
   piece: StandeePiece,
   yaw: number,
+  pitch = 0,
 ): StandeeTransform => {
   const heading = yaw + placement.jitter;
   const {size, height} = placement;
@@ -95,22 +96,21 @@ export const standeeTransform = (
     scaleY = height;
     scaleZ = 1;
   } else {
-    // The unit cylinder already carries the base's proportions (radius .26/.3,
-    // height .03), so the instance scales it uniformly.
     localY = (size * BASE_HEIGHT) / 2;
     localZ = 0;
     scaleX = size;
     scaleY = size;
     scaleZ = size;
   }
-  // A point `localZ` in front of the counter, rotated by its heading — a child
-  // mesh at (0, localY, localZ) under a group with `rotation.y = heading`.
+  const tilt = piece === "base" ? 0 : Math.max(0, pitch - Math.PI / 6);
+  const depth = localZ * Math.cos(tilt) - localY * Math.sin(tilt);
   return {
     position: {
-      x: placement.x + Math.sin(heading) * localZ,
-      y: localY,
-      z: placement.z + Math.cos(heading) * localZ,
+      x: placement.x + Math.sin(heading) * depth,
+      y: localY * Math.cos(tilt) + (localZ + size * BACK_DEPTH) * Math.sin(tilt),
+      z: placement.z + Math.cos(heading) * depth,
     },
+    rotationX: piece === "back" ? tilt : -tilt,
     rotationY: heading + (piece === "back" ? Math.PI : 0),
     scale: {x: scaleX, y: scaleY, z: scaleZ},
   };
@@ -122,12 +122,7 @@ export const standeeTransform = (
  * counter reads like a printed chit rather than turning with the camera; the
  * sheet's own flat markers sit at 0.009, so the counter clears them by a hair.
  */
-export interface FlatCounterTransform {
-  position: {x: number; y: number; z: number};
-  rotationX: number;
-  rotationY: number;
-  scale: {x: number; y: number; z: number};
-}
+export type FlatCounterTransform = StandeeTransform;
 
 /** Above the sheet and the printed track chits (0.009). */
 export const FLAT_COUNTER_HEIGHT = 0.012;

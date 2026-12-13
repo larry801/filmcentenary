@@ -13,7 +13,6 @@ import {ieT} from "./i18n";
 import {bi, controlLabel, PHASE_LABEL} from "./boardHelpers";
 import {Icon} from "./Icon";
 import {phaseSteps, type PhaseStep} from "./phaseSteps";
-import type {PhaseAction} from "./PhaseActions";
 
 export interface TrackStripProps {
   G: ImperialElegyState;
@@ -34,10 +33,6 @@ export interface TrackStripProps {
    */
   menu?: (close: () => void) => React.ReactNode;
   status?: React.ReactNode;
-  /** The hotseat's seat tabs, rendered inline so the board has one top row. */
-  seats?: React.ReactNode;
-  /** The viewer's four printed figures (VP, stability, manpower, industry). */
-  stats?: React.ReactNode;
   /** The full-screen map mode's state and toggle (a round ⛶ beside ? / ☰). */
   fullscreen?: {on: boolean; onToggle: () => void};
   /** Opens the reference drawer at an anchor. */
@@ -65,7 +60,7 @@ const ALLIANCE_MARKERS: readonly {box: string; short: string; title: string; tit
 
 export const TrackStrip = ({
   G, viewer, active, phase, war, gw, cp, cpBudget, locale, t,
-  menu, status, seats, stats, fullscreen, onOpenReference,
+  menu, status, fullscreen, onOpenReference,
 }: TrackStripProps) => {
   const [menuOpen, setMenuOpen] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
@@ -111,6 +106,10 @@ export const TrackStrip = ({
     endPhase: G.endPhase,
   }), [phase, war, gw, G.endPhase]);
   const currentStep = steps.find((step) => step.current);
+  const currentButton = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    currentButton.current?.scrollIntoView({block: "nearest", inline: "nearest"});
+  }, [currentStep?.key, locale]);
 
   const openRef = (anchor: string) => (event: React.MouseEvent) => {
     event.preventDefault();
@@ -122,6 +121,7 @@ export const TrackStrip = ({
 
   return (
     <header className="ie-track-strip" data-testid="ie-track-strip">
+      <strong className="ie-masthead">{t.title}</strong>
       <div
         className="ie-track-decade"
         data-testid="ie-track-decade"
@@ -129,6 +129,7 @@ export const TrackStrip = ({
           ? bi(locale, "Great War turn and decade", "大战回合与年代")
           : bi(locale, "Campaign turn and decade", "战役回合与年代")}
       >
+        <b>{locale === "zh_CN" ? decade.zh : decade.en}</b>
         <span className="ie-track-decade-turn" data-testid="ie-track-turn">
           {gwActive && gw !== null ? `GW ${gw.turn}` : `T${G.turn}`}
         </span>
@@ -142,27 +143,17 @@ export const TrackStrip = ({
         </span>
       </div>
 
-      {seats !== undefined && <div className="ie-statusline-seats">{seats}</div>}
-
-      {/*
-        The step chip names the current step and acting power.  It is a label,
-        not a control: the `?` button opens the same reference, and it replaced
-        the four-button stepper.  It is the only place the desktop row names the
-        step, since the turn panel's `ie-command-phase` lives in the drawer.
-      */}
-      <span
-        className="ie-track-step"
-        data-testid="ie-track-step"
-        title={bi(locale, "Current step and acting power", "当前步骤与行动方")}
-      >
-        <span className="ie-track-step-name">
-          {currentStep !== undefined ? stepLabel(currentStep) : PHASE_LABEL(t, phase)}
-        </span>
-        <span className="ie-track-step-power">
-          <i className={`ie-power-pip ie-power-pip-${active.toLowerCase()}`} aria-hidden="true"/>
-          {active}
-        </span>
-      </span>
+      <nav className="ie-track-step" data-testid="ie-track-step" aria-label={bi(locale, "Phase rules", "阶段规则")}>
+        {steps.map((step) => (
+          <button key={step.key} type="button" aria-current={step.current ? "step" : undefined}
+            ref={step.current ? currentButton : undefined}
+            data-testid={`ie-step-${step.key}`} title={`${stepLabel(step)} · ${step.rule ?? ""}`}
+            onClick={openRef(step.anchor)}>
+            {stepLabel(step)}
+          </button>
+        ))}
+      </nav>
+      <span className="ie-track-step-power" title={t.seats[active]}>{active}</span>
 
       <div className="ie-track-status">
         {/* 3.7 / 13.0 and the 8.0 Alliance Track are both settled by the
@@ -217,11 +208,10 @@ export const TrackStrip = ({
         )}
       </div>
 
-      {stats !== undefined && <div className="ie-track-stats">{stats}</div>}
 
       <div className="ie-track-cp" data-testid="ie-command-cp" title={bi(locale, "CP left this impulse", "本行动轮剩余 CP")}>
-        <span className="ie-track-cp-label">{t.cp.replace(/\s*CP\s*$/, "")}</span>
-        <b>{cp}</b>
+        <span>{war || gwActive ? bi(locale, "Budget", "预算") : "CP"}</span>
+        <b>{gwActive ? G.powers[active].gwBudget ?? 0 : war?.budgets[active] ?? cp}</b>
       </div>
 
       {status !== undefined && <div className="ie-track-badges">{status}</div>}
@@ -252,7 +242,7 @@ export const TrackStrip = ({
           title={bi(locale, "Reference (?)", "规则参考（?）")}
           onClick={openRef(currentStep?.anchor ?? "chart:sequence-of-play")}
         >
-          ?
+          <Icon name="book-reference" size={20}/>
         </button>
         <div className="ie-track-menu-wrap">
           <button
@@ -266,7 +256,7 @@ export const TrackStrip = ({
             title={bi(locale, "Menu", "菜单")}
             onClick={() => setMenuOpen((open) => !open)}
           >
-            ☰
+            <Icon name="menu" size={20}/>
           </button>
           {menu !== undefined && (
             <div

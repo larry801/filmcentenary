@@ -14,7 +14,7 @@ import React from "react";
 import background from "../../data/map-background.json";
 import {SPACES, SPACE_IDS, spaceLabel} from "../../constant/spaces";
 import type {BoardRect} from "../map-geometry";
-import {LONG_PRESS_MS, THEATRES, theatreById, theatreOf} from "../map-geometry";
+import {LONG_PRESS_MS, MAP_SECTIONS, THEATRES, theatreById, theatreOf} from "../map-geometry";
 import {StackPopover} from "../StackPopover";
 import {auFormedForState} from "../seatNames";
 import {stackSummary, unitsOfEntry} from "../stackSummary";
@@ -64,6 +64,7 @@ export interface TableMapProps {
   G: ImperialElegyState;
   selected: SpaceId | null;
   onSelect: (id: SpaceId) => void;
+  layerToggle?: React.ReactNode;
   /** Direct counter picking; null/omitted keeps the counters decorative. */
   directMove?: DirectMoveControl | null;
   targets: readonly MapTarget[];
@@ -189,7 +190,7 @@ function statsEqual(a: TableStats, b: TableStats): boolean {
 }
 
 export const TableMap = ({
-  G, selected, onSelect, directMove = null, targets, locale, t, focusedTarget = null, onFocusTarget,
+  G, selected, onSelect, layerToggle, directMove = null, targets, locale, t, focusedTarget = null, onFocusTarget,
   frame = null, focus = null, homeCapital = null, section = null, art, counters = "standee", onUnavailable,
   onContextRequest = undefined, viewer = null, mapHint = null, mpit = null,
 }: TableMapProps) => {
@@ -233,7 +234,7 @@ export const TableMap = ({
   const [hoverAt, setHoverAt] = React.useState<Vec2 | null>(null);
   const [stackOpen, setStackOpen] = React.useState<SpaceId | null>(null);
   const [mpitOpen, setMpitOpen] = React.useState<{power: ChartPower; at: Vec2} | null>(null);
-  const [, setOverlayTick] = React.useState(0);
+  const [projectionVersion, setOverlayTick] = React.useState(0);
   const confirmStored = React.useMemo(() => readConfirmActions(), []);
 
   const units = React.useMemo(() => Object.values(G.units ?? {}) as Unit[], [G.units]);
@@ -321,7 +322,7 @@ export const TableMap = ({
       scene.resize(rect.width, rect.height, window.devicePixelRatio || 1);
       if (!framedRef.current) {
         framedRef.current = true;
-        const start = section ?? PAPER;
+        const start = section ?? MAP_SECTIONS[0].box;
         cameraRef.current = frameBox(cameraRef.current, viewportRef.current, start);
         scene.setCamera(cameraRef.current);
         overlayTick();
@@ -685,7 +686,27 @@ export const TableMap = ({
     }
     return badges.slice(0, 48);
     // `stackOpen` and the overlay tick both re-place the badges.
-  }, [stacks, project, stackOpen]);
+  }, [stacks, project, stackOpen, projectionVersion]);
+
+  const names = React.useMemo(() => {
+    const close = cameraRef.current.distance < 3.4;
+    const visible: {id: SpaceId; at: Vec2; label: string; width: number}[] = [];
+    const priority = SPACE_IDS.filter((id) => SPACES[id].type === "capital" || id === selected);
+    const candidates = close ? [...new Set([...priority, ...stacks.keys(), ...SPACE_IDS])] : priority;
+    for (const id of candidates) {
+      const at = project(SPACES[id]);
+      if (!at || at.y < 36 || at.y > viewportRef.current.height - 40) continue;
+      const count = stacks.get(id)?.reduce((total, entry) => total + entry.count, 0);
+      const owner = G.spaces[id]?.occupiedBy ?? G.spaces[id]?.control;
+      const label = [spaceLabel(id, locale), close ? owner : null, count].filter(Boolean).join(" · ");
+      const width = label.length * (locale === "en" ? 7 : 12) + 12;
+      if (at.x < width / 2 || at.x > viewportRef.current.width - width / 2) continue;
+      if (id !== selected && visible.some((other) => Math.abs(other.at.y - at.y) < 24 &&
+        Math.abs(other.at.x - at.x) < (other.width + width) / 2)) continue;
+      visible.push({id, at, label, width});
+    }
+    return visible;
+  }, [projectionVersion, G.spaces, stacks, selected, project, locale]);
 
   // The stack popover is the same card the SVG map opens, anchored to the space's projected point.
   const popoverProjected = stackOpen === null || !SPACES[stackOpen]
@@ -749,6 +770,8 @@ export const TableMap = ({
       onContextMenu={(event) => event.preventDefault()}
     >
       <canvas ref={canvasRef} className="ie-table-3d-canvas" aria-hidden="true"/>
+      {names.map(({id, at, label}) => <span key={id} aria-hidden="true" className="ie-table-name"
+        data-selected={id === selected} style={{left: at.x, top: at.y}}>{label}</span>)}
       {trail && <svg className="ie-trail-layer" width="100%" height="100%">
         <MoveTrail start={sceneRef.current?.project(trail.start)} end={sceneRef.current?.project(trail.end)}/>
       </svg>}
@@ -777,6 +800,7 @@ export const TableMap = ({
         <button type="button" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoomBy(1 / 1.3)}>+</button>
         <button type="button" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomBy(1.3)}>−</button>
         <button type="button" aria-label={t.resetZoom} title={t.resetZoom} onClick={resetCamera}>⟲</button>
+          {layerToggle}
         {targets.length > 0 && (
           <button
             type="button"

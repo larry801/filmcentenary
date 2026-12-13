@@ -1,5 +1,9 @@
 import {expect, test, type Page} from "@playwright/test";
 
+test.beforeEach(async ({page}) => {
+    await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
+});
+
 /**
  * The map's own action entry: right-click, long-press, or the space card's Actions
  * button, with the popover titled by its own space.  The rows are
@@ -141,9 +145,7 @@ test("hovering a space opens a card with its control, key type and units", async
 test("the map's info button opens the card for the selected space", async ({page}) => {
     await page.goto("/localIE");
     await selectBerlin(page);
-    // The first selection opens the Orders drawer over the map's top-left, which
-    // covers the framing bar's info button; closing it restores the bar.
-    await page.getByTestId("ie-panel-close").click();
+    await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
 
     const button = page.getByTestId("ie-map-space-info");
     await expect(button).toBeVisible();
@@ -200,7 +202,7 @@ test.describe("on a phone", () => {
      * and the footer's 358 px padding wrapped the legend one glyph per line and
      * squeezed the stage to zero.  Hence: open the drawer at 1440 px first.
      */
-    test("a drawer opened at desktop width leaves the map its height on a phone", async ({page}) => {
+    test("the desktop archive leaves the map its height on a phone", async ({page}) => {
         await page.setViewportSize({width: 1440, height: 900});
         await page.goto("/localIE");
         await selectBerlin(page);
@@ -219,12 +221,6 @@ test.describe("on a phone", () => {
     });
 });
 
-/**
- * The map's framing bar: three controls and a menu, down from eleven chips (the
- * presentation, atlas sheets, theatre list and printed-board link moved into the
- * 视图 popover).  `barControls` reads the bar's children and last right edge — the
- * row is absolutely positioned, so "fits" means that edge, not the scroll width.
- */
 const barControls = async (page: Page) => page.evaluate(() => {
     const bar = document.querySelector('[data-testid="ie-map-views"]');
     if (bar === null) return null;
@@ -280,7 +276,7 @@ test.describe("map space search", () => {
 
     test("view and find stay usable alongside the hand and dismiss on outside press", async ({page}) => {
         await page.goto("/localIE");
-        await page.getByTestId("ie-map-hud-hand").click();
+        await page.getByTestId("ie-turn-tab-hand").click();
         const hand = page.getByTestId("ie-hand-tray");
         await expect(hand).toBeVisible();
         await page.getByTestId("ie-map-menu").click();
@@ -291,19 +287,21 @@ test.describe("map space search", () => {
         const panel = page.getByTestId("ie-picker-panel");
         await expect(panel).toBeVisible();
         const drawer = (await hand.boundingBox())!;
-        expect((await panel.boundingBox())!.x).toBeGreaterThanOrEqual(drawer.x + drawer.width);
-        await page.getByTestId("ie-map-hud-hand").click();
+        const bounds = (await panel.boundingBox())!;
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(drawer.x);
+        await page.getByTestId("ie-turn-tab-action").click();
         await expect(panel).toBeHidden();
     });
 });
 
 test.describe("the map's framing menu", () => {
-    test("the bar is view, find and full screen, and the menu holds the rest", async ({page}) => {
+    test("atlas shortcuts and the four view controls fit the map", async ({page}) => {
         await page.goto("/localIE");
         await expect(page.getByTestId("ie-map-views")).toBeVisible();
         const bar = await barControls(page);
         expect(bar).not.toBeNull();
-        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen"]);
+        await expect(page.locator(".ie-atlas-shortcuts button:visible")).toHaveCount(4);
+        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen", "ie-switch-view"]);
         expect(bar!.lastRight).toBeLessThanOrEqual(bar!.stageRight!);
 
         const panel = page.getByTestId("ie-map-menu-panel");
@@ -424,45 +422,12 @@ test.describe("the map's framing menu", () => {
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
 
-    test("the HUD's Hand button opens the same left drawer as the status row", async ({page}) => {
+    test("the full-screen hand opens the archive and Escape restores the panorama", async ({page}) => {
         await page.goto("/localIE");
         await page.getByTestId("ie-map-fullscreen").click();
-        // The mode hides the status row, so this HUD button is the hand's only
-        // route there ("帝国挽歌全屏模式找不到手牌面板").
         const tray = page.getByTestId("ie-hand-tray");
         await expect(tray).toBeHidden();
-        const button = page.getByTestId("ie-map-hud-hand");
-        await expect(button).toHaveAttribute("aria-expanded", "false");
-        await button.click();
-        await expect(tray).toBeVisible();
-        await expect(tray).toHaveAttribute("data-open", "true");
-        await expect(button).toHaveAttribute("aria-expanded", "true");
-
-        // It is the table's left-edge drawer: flush left, its own width, and as
-        // tall as the table — not the old bottom sheet.
-        const table = (await page.locator(".ie-table").boundingBox())!;
-        const sheet = (await tray.boundingBox())!;
-        const hud = (await page.getByTestId("ie-map-hud").boundingBox())!;
-        expect(sheet.x).toBeLessThanOrEqual(1);
-        expect(sheet.y).toBeGreaterThanOrEqual(table.y - 1);
-        expect(sheet.width).toBeGreaterThanOrEqual(240);
-        expect(sheet.width).toBeLessThanOrEqual(349);
-        expect(sheet.y + sheet.height).toBeGreaterThanOrEqual(table.y + table.height - 2);
-        // The bar slides clear of the open drawer, so its Hand button stays pressable.
-        expect(hud.x).toBeGreaterThanOrEqual(sheet.x + sheet.width - 1);
-
-        // The map kept its height: the drawer is drawn over it, not in its grid.
-        const board = await page.locator(".ie-board").boundingBox();
-        expect(board!.height).toBeGreaterThan(900 - 4);
-
-        // It closes again from the same button, and the mode survives.
-        await button.click();
-        await expect(tray).toBeHidden();
-        await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
-        await expect(button).toHaveAttribute("aria-expanded", "false");
-
-        // The drawer owns `Esc` first, like the Orders drawer: close, then leave.
-        await button.click();
+        await page.getByTestId("ie-map-hud-hand").click();
         await expect(tray).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(tray).toBeHidden();
@@ -471,53 +436,14 @@ test.describe("the map's framing menu", () => {
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
 
-    test("the floating bar's Orders and Hand buttons open exclusive left drawers", async ({page}) => {
+    test("collapsing the archive gives the map the entire width", async ({page}) => {
         await page.goto("/localIE");
-        const orders = page.locator(".ie-turn-slot");
-        const hand = page.getByTestId("ie-hand-tray");
-        const footer = page.locator(".ie-map-footer");
-        const table = (await page.locator(".ie-table").boundingBox())!;
-        await expect(orders).toBeHidden();
-        await expect(hand).toBeHidden();
-        // The status row's text toggles are gone; the bar owns both routes.
-        await expect(page.getByTestId("ie-panel-toggle")).toHaveCount(0);
-        await expect(page.getByTestId("ie-hand-toggle")).toHaveCount(0);
-        // It is a column, not a row: Orders sits above Hand.
-        const ordersButton = (await page.getByTestId("ie-map-hud-orders").boundingBox())!;
-        const handButton = (await page.getByTestId("ie-map-hud-hand").boundingBox())!;
-        expect(handButton.y).toBeGreaterThanOrEqual(ordersButton.y + ordersButton.height - 1);
-
-        // Orders: flush left, and the space card steps aside on the left.
+        await expect(page.getByTestId("ie-dock")).toBeVisible();
+        await page.getByTestId("ie-panel-close").click();
+        await expect(page.getByTestId("ie-dock")).toBeHidden();
+        expect((await page.locator(".ie-map-region").boundingBox())!.width).toBeCloseTo((await page.locator(".ie-table").boundingBox())!.width, 0);
         await page.getByTestId("ie-map-hud-orders").click();
-        await expect(orders).toBeVisible();
-        await expect(orders).toHaveAttribute("data-open", "true");
-        const ordersBox = (await orders.boundingBox())!;
-        expect(ordersBox.x).toBeLessThanOrEqual(table.x + 1);
-        expect(ordersBox.width).toBeGreaterThanOrEqual(240);
-        expect(ordersBox.width).toBeLessThanOrEqual(349);
-        expect(await footer.evaluate((node) => getComputedStyle(node).paddingLeft)).toBe("358px");
-
-        // Hand: opening it closes Orders, and the gutter follows it.
-        await page.getByTestId("ie-map-hud-hand").click();
-        await expect(hand).toBeVisible();
-        await expect(hand).toHaveAttribute("data-open", "true");
-        await expect(orders).toBeHidden();
-        await expect(orders).toHaveAttribute("data-open", "false");
-        const handBox = (await hand.boundingBox())!;
-        expect(handBox.x).toBeLessThanOrEqual(table.x + 1);
-        expect(handBox.width).toBeGreaterThanOrEqual(240);
-        expect(handBox.width).toBeLessThanOrEqual(349);
-        expect(await footer.evaluate((node) => getComputedStyle(node).paddingLeft)).toBe("358px");
-
-        // Esc closes it, and the gutter returns with it.
-        await page.keyboard.press("Escape");
-        await expect(hand).toBeHidden();
-        expect(await footer.evaluate((node) => getComputedStyle(node).paddingLeft)).toBe("0px");
-
-        // Opening Orders again is one press; the two never sit side by side.
-        await page.getByTestId("ie-map-hud-orders").click();
-        await expect(orders).toBeVisible();
-        await expect(hand).toBeHidden();
+        await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
     });
 });
 
@@ -546,13 +472,13 @@ test.describe("the framing menu and full screen on a phone", () => {
         await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
     });
 
-    test("three controls fit the row and the menu opens as a sheet", async ({page}) => {
+    test("four controls fit the row and the menu opens as a sheet", async ({page}) => {
         await page.goto("/localIE");
         // The board mounts its map after its first measurement; wait for the bar.
         await expect(page.getByTestId("ie-map-views")).toBeVisible();
         const bar = await barControls(page);
         expect(bar).not.toBeNull();
-        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen"]);
+        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen", "ie-switch-view"]);
         // The row must not run past the map at 390 px, which the old chip row got
         // from `display: none`; the 1-2 px scroll overshoot is hit-area insets.
         expect(bar!.lastRight).toBeLessThanOrEqual(bar!.stageRight!);
@@ -569,7 +495,7 @@ test.describe("the framing menu and full screen on a phone", () => {
         }
         // A fingertip row, not a 28 px desktop chip.
         const chip = await page.getByTestId("ie-map-section-africa").boundingBox();
-        expect(chip!.height).toBeGreaterThanOrEqual(40);
+        expect(chip!.height).toBeGreaterThanOrEqual(44);
     });
 
     test("full screen keeps the dock and the HUD above it", async ({page}) => {

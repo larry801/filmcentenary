@@ -377,8 +377,6 @@ export interface ModelValues {
   mapHint: string;
   board: "world" | "greatWar";
   setBoard: (b: "world" | "greatWar") => void;
-  railTab: string;
-  setRailTab: (key: string) => void;
     /** The Orders panel's page state, kept out of `G` (a view preference); it falls back to actions when a page stops existing. */
   ordersTab: OrdersTab;
   setOrdersTab: SetState<OrdersTab>;

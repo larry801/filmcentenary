@@ -322,8 +322,18 @@ jobs:
         run: yarn install --frozen-lockfile
       - name: Install Chromium
         run: yarn playwright install --with-deps chromium
-      - name: Check the Imperial Elegy phone dock and text contrast
-        run: yarn test:e2e e2e/ie-mobile-dock.spec.ts e2e/ie-contrast.spec.ts
+      - name: Check the Imperial Elegy archive, map and phone controls
+        run: yarn test:e2e e2e/ie-mobile-dock.spec.ts e2e/ie-contrast.spec.ts e2e/ie-map-actions.spec.ts
+      - name: Check the Imperial Elegy archive in WebGL
+        run: yarn playwright test --config playwright.table3d.config.ts --grep 'the diplomatic archive' --output table-results
+      - name: Save archive screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ie-archive-screenshots
+          path: |
+            test-results/**/archive-*.png
+            table-results/**/archive-*.png
       - name: Upload Playwright results on failure
         if: failure()
         uses: actions/upload-artifact@v7
@@ -332,6 +342,7 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            table-results/
 
   build:
     runs-on: ubuntu-24.04

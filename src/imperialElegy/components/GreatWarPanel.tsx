@@ -110,17 +110,19 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
         <div className="ie-rule-ref-row">
           <RuleLink anchor="chart:colonial-great-wars" locale={locale} onOpenReference={onOpenReference}/>
         </div>
+        <h3>{bi(locale, "Belligerents", "参战阵营")}</h3>
         <div className="ie-gw-sides">
           <div><strong>TE:</strong> {gw.te.map((p) => t.seats[p]).join(", ") || "—"}</div>
           <div><strong>TA:</strong> {gw.ta.map((p) => t.seats[p]).join(", ") || "—"}</div>
           <div><strong>{t.neutral}:</strong> {gw.neutrals.map((p) => t.seats[p]).join(", ") || "—"}</div>
         </div>
         <div className="ie-gw-order">
-          <span className="ie-muted">{bi(locale, "Order", "顺序")}:</span>
+          <strong>{bi(locale, "Maneuver order", "机动顺序")}</strong>
           {gw.order.map((slot, index) => (
             <span key={`${index}-${String(slot)}`} className={`ie-gw-slot${slot === active ? " active" : ""}${slot === "bonus" ? " bonus" : ""}`}>{gwSlotLabel(slot)}</span>
           ))}
         </div>
+        <h3>{bi(locale, "War budgets · CP", "战争预算 · CP")}</h3>
         <div className="ie-budget-grid">
           {gwBudgetOrder.map((p) => (
             <div key={p} className={`ie-budget${p === viewer ? " mine" : ""}${p === active ? " active" : ""}`}>

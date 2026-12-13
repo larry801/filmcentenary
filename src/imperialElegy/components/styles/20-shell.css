@@ -17,7 +17,7 @@
   height: calc(100dvh - 48px);
   min-height: 0;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: 56px minmax(0, 1fr) 48px;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   /* `clip`, not `hidden`: `hidden` makes this element a scroll container, and
@@ -64,20 +64,16 @@ body.ie-map-fullscreen .ie-local {
 
 body.ie-map-fullscreen .ie-track-strip { display: none; }
 
-body.ie-map-fullscreen .ie-board { grid-template-rows: auto minmax(0, 1fr); }
+body.ie-map-fullscreen .ie-board { grid-template-rows: minmax(0, 1fr); }
 
 body.ie-map-fullscreen .ie-table {
   grid-template-rows: minmax(0, 1fr);
-  grid-template-areas: "map";
+
   gap: 0;
 }
 
 body.ie-map-fullscreen .ie-map-footer { display: none; }
 
-/* The desktop hand is a left drawer now (`40-cards.css`), anchored to the table
-   rather than a grid row, so the mode needs no hand rule: the table losing its
-   `hand` row does not affect it.  A spectator's private-info row is gone with
-   the rest of the chrome. */
 body.ie-map-fullscreen .ie-private-info { display: none; }
 
 body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
@@ -104,62 +100,6 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-@media (min-width: 768px) {
-  .ie-board {
-    --ie-table: var(--ie-wood-2);
-    --ie-table-2: var(--ie-wood-2);
-    --ie-panel: color-mix(in srgb, var(--ie-felt) 95%, transparent);
-    --ie-panel-2: var(--ie-felt);
-    --ie-panel-3: var(--ie-felt-2);
-    --ie-rule: color-mix(in srgb, var(--ie-felt-selection) 28%, transparent);
-    --ie-rule-strong: var(--ie-paper-rule);
-    --ie-on-dark: var(--ie-paper);
-    --ie-on-dark-2: var(--ie-felt-choice);
-    --ie-on-dark-muted: var(--ie-paper-3);
-    --ie-brass: var(--ie-felt-rail);
-    --ie-brass-soft: var(--ie-felt-selection);
-    --ie-focus-dark: var(--ie-felt-selection);
-    --ie-warn-text-dark: var(--ie-felt-rail);
-    --ie-danger-text-dark: var(--ie-felt-pending);
-    --ie-ok-text-dark: color-mix(in srgb, var(--ie-felt-move) 80%, var(--ie-paper));
-    --ie-overprint-text-dark: var(--ie-felt-pending);
-    --ie-power-ge-on-dark: var(--ie-on-dark);
-    --ie-power-uk-on-dark: var(--ie-felt-pending);
-    --ie-power-fr-on-dark: var(--ie-ok-text-dark);
-    --ie-power-ot-on-dark: var(--ie-on-dark-2);
-    background: linear-gradient(105deg, var(--ie-wood-2), var(--ie-wood), var(--ie-wood-2));
-    color-scheme: dark;
-  }
-  .ie-map-hud {
-    top: 56px;
-    bottom: auto;
-    max-height: calc(100% - 220px);
-    overflow-y: auto;
-    scrollbar-width: thin;
-    padding: 5px;
-    background: color-mix(in srgb, var(--ie-table) 86%, transparent);
-    border: 1px solid var(--ie-rule);
-    border-radius: var(--ie-radius-md);
-  }
-  .ie-map-hud .ie-btn[aria-expanded="true"] { border-color: var(--ie-brass); color: var(--ie-brass-soft); }
-  .ie-table-history, .ie-table-phase {
-    position: absolute;
-    bottom: 8px;
-    z-index: 14;
-    width: calc(var(--ie-wing) - 16px);
-    max-height: 138px;
-    overflow: auto;
-    color: var(--ie-on-dark);
-    background: color-mix(in srgb, var(--ie-table) 90%, transparent);
-    border-radius: var(--ie-radius-md);
-    box-shadow: var(--ie-shadow-3);
-  }
-  .ie-table-history { left: 8px; }
-  .ie-table-history .ie-log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ie-table-phase { right: 8px; }
-  .ie-table-phase .ie-dock-choice { padding: 8px; }
-  .ie-table-phase .ie-btn { flex: 1; white-space: normal; }
-}
 
 /* The buttons take the map-control stack's shape: panel fill, hairline, one
    square-ish size; a text label may make one wider, never taller. */
@@ -493,31 +433,6 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   text-underline-offset: 1px;
 }
 
-/* The step chip: a label naming the current step and the acting power at every
-   width.  It is not a control — the `?` round button beside it opens the same
-   reference at the same anchor — so it has no hover, no cursor and no focus
-   ring.  It replaced the four-button stepper. */
-.ie-track-step {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  max-width: 170px;
-  height: 30px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--ie-radius-sm);
-  color: var(--ie-on-dark);
-  font-size: var(--ie-font-xs);
-  font-weight: 700;
-  line-height: var(--ie-font-xs-line);
-  white-space: nowrap;
-}
-
-/* The viewer's four printed figures, inline in the one top row. */
-.ie-track-stats { flex: 0 0 auto; display: inline-flex; min-width: 0; overflow: hidden; }
-
 .ie-stats-row { display: inline-flex; gap: 10px; }
 
 .ie-stat {
@@ -530,66 +445,6 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 }
 
 .ie-stat b { color: var(--ie-on-dark); font-weight: 600; font-variant-numeric: tabular-nums; }
-
-/* The hotseat's seat tabs sit in the one top row, not on a header of their own. */
-.ie-statusline-seats { flex: 0 1 auto; min-width: 0; display: flex; overflow-x: auto; scrollbar-width: none; }
-
-.ie-statusline-seats::-webkit-scrollbar { display: none; }
-
-.ie-statusline-seats .ie-seat-strip {
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.ie-statusline-seats .ie-seat-strip::-webkit-scrollbar { display: none; }
-
-.ie-statusline-seats .ie-seat-tab {
-  height: 43px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ie-on-dark-muted);
-}
-
-.ie-statusline-seats .ie-seat-tab:hover { background: var(--ie-panel-3); color: var(--ie-on-dark); }
-
-.ie-statusline-seats .ie-seat-tab[aria-selected="true"] {
-  background: transparent;
-  box-shadow: inset 0 -2px 0 var(--ie-brass);
-  color: var(--ie-on-dark);
-}
-
-/* The code is the label in this row; the printed name and the state word stay
-   in the accessible name and in the button's tooltip. */
-.ie-statusline-seats .ie-seat-index,
-.ie-statusline-seats .ie-seat-name,
-.ie-statusline-seats .ie-seat-state {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.ie-track-step-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-
-.ie-track-step-power {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--ie-on-dark-2);
-  font-weight: 600;
-}
 
 .ie-round-btn {
   width: 44px;

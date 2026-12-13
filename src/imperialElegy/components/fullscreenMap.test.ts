@@ -102,10 +102,7 @@ describe("full-screen map: the body class carries the mode", () => {
     expect(rule!.declarations).toContainEqual({property: "height", value: "100dvh"});
   });
 
-  test("the desktop hand is the same left drawer in the mode", () => {
-    // The hand's geometry lives once, in `40-cards.css`, as a table-anchored
-    // left drawer; the mode adds no hand rule of its own, and the old bottom
-    // sheet (display: none closed, absolute sheet open) is gone.
+  test("the hand keeps its place in the archive in full screen", () => {
     expect(rules(shell).filter((entry) => entry.selector.includes(".ie-hand-tray"))).toEqual([]);
     // Only the spectator row needs the mode to step aside.
     expect(ruleFor(shell, "body.ie-map-fullscreen .ie-private-info"))
@@ -114,7 +111,7 @@ describe("full-screen map: the body class carries the mode", () => {
 
   test("the table collapses to the map alone", () => {
     expect(ruleFor(shell, "body.ie-map-fullscreen .ie-table"))
-      .toContainEqual({property: "grid-template-areas", value: '"map"'});
+      .toContainEqual({property: "grid-template-rows", value: "minmax(0, 1fr)"});
   });
 
   test("the floating bar is a vertical column over the map's bottom-left, under the drawers", () => {
@@ -182,7 +179,7 @@ describe("full-screen map: the table always fills the viewport", () => {
     expect(ruleFor(phone, ".ie-table")).toContainEqual({property: "flex-direction", value: "column"});
     expect(fullscreenShell.filter((rule) => /\.ie-table|\.ie-mobile-dock/.test(rule.selector))).toEqual([]);
     expect(ruleFor(phone, '.ie-mobile-dock[data-open="true"]')).toContainEqual({
-      property: "max-height", value: "max(var(--ie-mobile-peek-height), 100% - 160px)",
+      property: "max-height", value: "max(var(--ie-mobile-peek-height), 100% - 212px)",
     });
   });
 });

@@ -32,7 +32,7 @@ async function expectReadable(label: Locator) {
     expect(ratio, label.toString()).toBeGreaterThanOrEqual(4.5);
 }
 
-test("the solo phase button stays fully visible and clickable below the map", async ({page}) => {
+test("the solo phase button stays visible and clickable in panorama", async ({page}) => {
     await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
     await page.goto("/localIE/solo");
     await page.getByTestId("ie-solo-start").click();
@@ -47,6 +47,21 @@ test("the solo phase button stays fully visible and clickable below the map", as
     await expect(ready).toBeInViewport({ratio: 1});
     await ready.click();
     await expect(ready).toBeHidden();
+});
+
+test("hotseat changes clear the private card and return to orders", async ({page}) => {
+    await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
+    await page.goto("/localIE");
+    await page.getByTestId("ie-turn-tab-hand").click();
+    await page.locator(".ie-hand .ie-card-open").first().click();
+    await expect(page.locator(".ie-hand .ie-card-zoom")).toBeVisible();
+    for (const power of ["UK", "GE"]) {
+        await page.getByTestId(`ie-seat-status-${power}`).click();
+        await expect(page.getByTestId(`ie-seat-status-${power}`)).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
+        await expect(page.getByTestId("ie-hand-tray")).toBeHidden();
+        await expect(page.locator(".ie-hand .ie-card-zoom")).toHaveCount(0);
+    }
 });
 
 for (const width of [390, 1440]) {
@@ -69,9 +84,49 @@ for (const width of [390, 1440]) {
         await expectReadable(close);
         await close.click();
 
-        await board.getByTestId(width < 768 ? "ie-mobile-tab-hand" : "ie-map-hud-hand").click();
+        await board.getByTestId(width < 768 ? "ie-mobile-tab-hand" : "ie-turn-tab-hand").click();
         await board.locator(".ie-hand .ie-card-open").first().press("Enter");
+        await board.locator(".ie-hand .ie-card-zoom").first().press("Enter");
         await expectReadable(board.getByTestId("ie-card-inspector-close"));
         await expectReadable(board.locator(".ie-card-inspector-actions button:disabled").first());
+    });
+}
+
+for (const [width, height] of [[1440, 900], [1280, 720], [390, 844], [320, 568]]) {
+    test(`bilingual archive fits ${width} × ${height} and preserves the map`, async ({page}, testInfo) => {
+        await page.setViewportSize({width, height});
+        await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
+        await page.goto("/localIE");
+        const phone = width < 768;
+        const map = page.locator(".ie-map-region");
+        const tabs = (name: string) => page.getByTestId(`ie-${phone ? "mobile" : "turn"}-tab-${name}`);
+        await expect(map).toBeVisible();
+        for (const locale of ["zh_CN", "en"]) {
+            if (locale === "en") {
+                await page.getByTestId("ie-menu-toggle").click();
+                await page.getByTestId("ie-site-locale").click();
+                await expect(tabs("hand")).toHaveText("Hand");
+            }
+            await tabs(phone ? "orders" : "action").click();
+            if (phone) {
+                const targets = page.locator(".ie-map-controls button, .ie-mobile-bar button, .ie-archive-footer button");
+                await expect(targets.first()).toBeVisible();
+                expect(await targets.evaluateAll(nodes => nodes.every(node => {
+                    const box = node.getBoundingClientRect();
+                    return box.width >= 44 && box.height >= 44;
+                }))).toBe(true);
+            }
+            await page.screenshot({path: testInfo.outputPath(`archive-${width}-${locale}.png`)});
+            const before = await map.boundingBox();
+            await tabs("hand").press("Enter");
+            await expect(page.getByTestId("ie-hand-tray")).toBeVisible();
+            await tabs("hand").press("ArrowRight");
+            await expect(tabs(phone ? "mat" : "war")).toHaveAttribute("aria-selected", "true");
+            expect(await map.boundingBox()).toEqual(before);
+            await expect(page.getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
+            await expectReadable(page.getByTestId("ie-finish-prep"));
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+                document.documentElement.scrollHeight <= innerHeight)).toBe(true);
+        }
     });
 }

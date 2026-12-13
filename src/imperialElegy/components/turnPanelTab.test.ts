@@ -49,16 +49,15 @@ test("the two shells round-trip a war and a log selection", () => {
  * wiring lines that make the hand-off real, plus the declaration edge that
  * used to open a separate chooser dialog.
  */
-test("the shell feeds the model's railTab to the desktop turn panel", () => {
+test("the archive uses the same page on both layouts", () => {
   const shell = readFileSync(join(__dirname, "BoardLayout.tsx"), "utf8");
-  expect(shell).toContain("activeTab={isPhone ? phoneTurnTab : resolveTurnTab(railTab)}");
-  expect(shell).toContain("else setRailTab(next);");
+  expect(shell).toContain('activeTab={activeMobileTab === "orders" ? "action" : activeMobileTab}');
+  expect(shell).not.toContain("setRailTab");
   // The War body carries the declaration form, not only a running war's report.
   expect(shell).toContain("<WarDeclarationPanel");
 
   const model = readFileSync(join(__dirname, "useBoardModel.ts"), "utf8");
   // Both shells move on the war's rising edge; the phone sheet also opens.
-  expect(model).toContain('setRailTab("war");');
   expect(model).toContain('setMobileTab("war");');
   expect(model).toContain("if (declarationWaiting && !declarationWasWaiting.current) {");
 });

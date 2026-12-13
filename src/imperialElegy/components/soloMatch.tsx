@@ -1,3 +1,4 @@
+import {SeatUiContext} from "./seatUiContext";
 /**
  * The dedicated solo match page: one visible board (the player's power), five
  * headless bot clients (`SoloBotSeat`), no seat strip or seat switching. "New
@@ -145,9 +146,8 @@ const LocalImperialElegySoloMatch = () => {
     navigate("/localIE/solo");
   };
 
-  return (
-    <IESurface className="ie-local ie-solo-match">
-      <div className="ie-local-top ie-solo-match-top">
+  const shellMenu = (
+      <div className="ie-solo-match-menu">
         <h1 className="ie-local-title">{t.soloTitle}</h1>
         <span className="ie-muted ie-solo-match-power" data-testid="ie-solo-match-power">
           {`${t.soloYouPlay} ${seatPowerName(t, power, locale, auFormedForScenario(scenario))}`}
@@ -167,9 +167,15 @@ const LocalImperialElegySoloMatch = () => {
           {t.newGame}
         </button>
       </div>
+  );
+
+  return (
+    <IESurface className="ie-local ie-solo-match">
       <div className="ie-local-boards ie-solo-boards">
         <section className="ie-seat" data-active="true" data-match-id={matchID} data-testid={`ie-seat-${power}`}>
-          <Player key={matchID} matchID={matchID} playerID={String(index)} debug={false}/>
+          <SeatUiContext.Provider value={{currentSeat: power, shellMenu}}>
+            <Player key={matchID} matchID={matchID} playerID={String(index)} debug={false}/>
+          </SeatUiContext.Provider>
         </section>
       </div>
       {stuck !== null && (

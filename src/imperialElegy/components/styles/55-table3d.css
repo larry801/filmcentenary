@@ -217,3 +217,16 @@
   .ie-table-3d { cursor: default; }
   .ie-table-3d-more { min-width: 30px; height: 30px; line-height: 28px; }
 }
+.ie-table-name {
+  position: absolute;
+  transform: translate(-50%, 14px);
+  pointer-events: none;
+  white-space: nowrap;
+  font: 600 12px/18px var(--ie-font-ui);
+  padding: 0 5px;
+  color: var(--ie-paper);
+  background: var(--ie-felt);
+  border: 1px solid var(--ie-gilt);
+  box-shadow: var(--ie-shadow-1);
+}
+.ie-table-name[data-selected="true"] { background: var(--ie-overprint); z-index: 2; }

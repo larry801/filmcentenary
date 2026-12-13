@@ -84,6 +84,9 @@ export const deriveSeatStatuses = (input: {
 
 export interface SeatStripProps {
   seats: SeatStatus[];
+  figures?: Record<Power, {vp: number; stability: number}>;
+  acting?: Power;
+  bots?: ReadonlySet<Power>;
   onSelect: (power: Power) => void;
   locale: IELocale;
   /** A047: print "Austrian Empire" until the Dual Monarchy is formed. */
@@ -95,7 +98,7 @@ export interface SeatStripProps {
  * name. Keyboard: one tab stop with a roving tabindex; Arrow/Home/End select as they move
  * (automatic activation), so `onSelect` follows focus.
  */
-export const SeatStrip: React.FC<SeatStripProps> = ({seats, onSelect, locale, auFormed = false}) => {
+export const SeatStrip: React.FC<SeatStripProps> = ({seats, onSelect, locale, auFormed = false, figures, acting, bots}) => {
   const t = ieStringsFor(locale);
   const seatKeys = seats.map((seat) => seat.power);
   // Fall back to the first seat so the strip always has exactly one tab stop.
@@ -119,6 +122,8 @@ export const SeatStrip: React.FC<SeatStripProps> = ({seats, onSelect, locale, au
           aria-selected={seat.current}
           data-testid={`ie-seat-status-${seat.power}`}
           data-state={seat.state}
+          data-acting={seat.power === acting}
+          style={{"--seat-color": `var(--ie-power-${seat.power.toLowerCase()})`} as React.CSSProperties}
           title={`P${seat.index + 1} · ${seatPowerName(t, seat.power, locale, auFormed)} — ${seat.label}`}
           className={`ie-seat-tab ie-seat-tab-${seat.state}`}
           {...roving(seat.power)}
@@ -128,6 +133,8 @@ export const SeatStrip: React.FC<SeatStripProps> = ({seats, onSelect, locale, au
           <span className="ie-seat-name">{seatPowerName(t, seat.power, locale, auFormed)}</span>{" "}
           <span className="ie-seat-dot" aria-hidden="true">{stateDot(seat.state)}</span>{" "}
           <span className="ie-seat-state">{seat.label}</span>
+          {seat.state !== "bot" && bots?.has(seat.power) && <Icon name="bot" size={16}/>}
+          {figures && <span className="ie-seat-figures">VP {figures[seat.power].vp} · {locale === "en" ? "Stab." : "稳定"} {figures[seat.power].stability}</span>}
         </button>
       ))}
     </div>

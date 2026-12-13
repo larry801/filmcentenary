@@ -101,9 +101,7 @@ test("a card row is its CP value and name, with its operations on the row", () =
   expect(rowHtml).not.toContain("ie-card-type");
   expect(rowHtml).toContain('data-card-type="');
   expect(rowHtml).toContain('data-expanded="false"');
-  // The name still opens the dialog, so the face and reasons stay one click away.
-  expect(rowHtml).toContain('aria-haspopup="dialog"');
-  expect(rowHtml).not.toContain("aria-expanded");
+  expect(rowHtml).toContain('aria-expanded="false"');
   // Desktop row: CP, event, industrialization, CP chain and Save all sit on the row.
   expect(rowHtml).toContain('data-row-actions="true"');
   expect(rowHtml).toContain(`data-testid="ie-card-row-actions-${id}"`);
@@ -112,7 +110,6 @@ test("a card row is its CP value and name, with its operations on the row", () =
   expect(rowHtml).toContain(`data-testid="ie-industrialize-${id}"`);
   expect(rowHtml).toContain(`data-testid="ie-cp-chain-add-${id}"`);
   expect(rowHtml).toContain(`data-testid="ie-save-${id}"`);
-  // The row is not an in-place disclosure: no face and no translation.
   expect(rowHtml).not.toContain(`data-testid="ie-card-face-${id}"`);
   expect(rowHtml).not.toContain("ie-card-face");
   expect(rowHtml).not.toContain("ie-card-translation");

@@ -225,6 +225,7 @@ export interface IEMapProps {
   G: ImperialElegyState;
   selected: SpaceId | null;
   onSelect: (id: SpaceId) => void;
+  layerToggle?: React.ReactNode;
   /** Direct counter picking; null/omitted keeps the counters decorative. */
   directMove?: DirectMoveControl | null;
   /** Every legal target with the ring that explains it. */
@@ -321,7 +322,7 @@ const coveredRight = (svg: SVGSVGElement, rect: DOMRect): number => {
  * player aimed at rather than whatever is painted on top.
  */
 export const IEMap = React.memo(
-  ({G, selected, onSelect, directMove = null, targets = [], locale, focus = null, emphasis = null, onFocusTarget = undefined,
+  ({G, selected, onSelect, layerToggle, directMove = null, targets = [], locale, focus = null, emphasis = null, onFocusTarget = undefined,
     frame = null, homeCapital = null, section = null, onContextRequest = undefined,
     viewer = null, mapHint = null}: IEMapProps) => {
     const t = ieT();
@@ -957,6 +958,7 @@ export const IEMap = React.memo(
           <button aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoom(1 / 1.3)}>−</button>
           <button aria-label={t.resetZoom} title={t.resetZoom}
             onClick={() => setView({k: MIN_ZOOM, x: 0, y: 0})}>⟲</button>
+          {layerToggle}
           {highlight.size > 0 && (
             <button
               aria-label={t.mapTargets}
@@ -1313,7 +1315,7 @@ export const IEMap = React.memo(
                 const isSelected = selected === id;
                 const isHighlighted = highlight.has(id);
                 return (
-                  <g key={id} data-testid="ie-printed-nameplate"
+                  <g key={id} className="ie-printed-nameplate" data-testid="ie-printed-nameplate"
                     transform={`translate(${space.x} ${space.y + radiusOf(id) + labelSize * 1.45})`}>
                     <PrintedNameplate name={label(id)} y={0} fontSize={labelSize}
                       maxWidth={Math.max(labelSize * 9, 150)} selected={isSelected || isHighlighted}/>
