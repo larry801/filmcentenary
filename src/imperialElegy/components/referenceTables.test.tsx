@@ -16,6 +16,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 jest.mock("./imperial-elegy.css", () => ({}));
 
 import {CRT_ROWS, ReferenceTables} from "./referenceTables";
+import {resolveAnchor} from "./ReferenceDrawer";
 import {crt} from "../engine/combat";
 import {setupImperialElegy} from "../engine/setup";
 import type {ImperialElegyState} from "../types";
@@ -75,8 +76,11 @@ const renderTables = (
   locale: Locale = "zh_CN",
   over: Partial<ReferenceSlice> = {},
   anchor: string | null = null,
+  mat?: React.ReactNode,
 ): string =>
-  renderToStaticMarkup(<ReferenceTables {...referenceSlice(G, locale, over)} anchor={anchor} />);
+  renderToStaticMarkup(
+    <ReferenceTables {...referenceSlice(G, locale, over)} open anchor={anchor} mat={mat} onTab={() => {}}/>,
+  );
 
 /** The markup from a section's `data-testid` up to the next `<section>`. */
 const sectionOf = (html: string, testId: string): string => {
@@ -306,13 +310,23 @@ describe("the panel as a whole", () => {
     }
   });
 
-  test("highlights the section an anchor names, and only that one", () => {
-    expect(renderTables(game(), "zh_CN")).not.toContain('data-highlighted="true"');
+  test.each(["sequence", "costs", "crt", "charts", "mat", "dashboard", "scores", "log"])("opens only the %s page", (key) => {
+    const anchor = resolveAnchor(key === "mat" ? "mat" : `rules:${key}`).section;
+    const html = renderTables(game(), "zh_CN", {}, anchor, <div/>);
+    const tabs = html.match(/<button[^>]*role="tab"[^>]*>/g) ?? [];
+    const panels = html.match(/<section[^>]*role="tabpanel"[^>]*>/g) ?? [];
+    expect(tabs).toHaveLength(8);
+    expect(panels).toHaveLength(8);
+    const tab = elementOf(html, `ie-ref-tab-${key}`, "button");
+    expect(tab).toContain(`aria-controls="ie-ref-panel-${key}"`);
+    expect(tab).toContain('aria-selected="true"');
+    expect(tabs.filter((entry) => entry.includes('tabindex="0"'))).toEqual([expect.stringContaining(`id="ie-ref-tab-${key}"`)]);
+    expect(panels.filter((entry) => !entry.includes(" hidden"))).toEqual([expect.stringContaining(`id="ie-ref-panel-${key}"`)]);
+  });
 
-    const anchored = renderTables(game(), "zh_CN", {}, "costs");
-    expect(anchored).toContain('data-highlighted="true"');
-    expect([...anchored.matchAll(/data-highlighted="true"/g)].length).toBe(1);
-    expect(sectionOf(anchored, "ie-ref-costs")).toContain('data-highlighted="true"');
-    expect(sectionOf(anchored, "ie-ref-crt")).toContain('data-highlighted="false"');
+  test.each(["rules:action", "mat", "rules:unknown"])("%s opens the sequence when there is no separate mat", (anchor) => {
+    const html = renderTables(game(), "en", {}, resolveAnchor(anchor).section);
+    expect(html).not.toContain("ie-ref-tab-mat");
+    expect(elementOf(html, "ie-ref-tab-sequence", "button")).toContain('aria-selected="true"');
   });
 });

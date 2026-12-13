@@ -1035,7 +1035,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       tools={!isPhone ? {
         clear: () => interaction.dispatch({type: "reset"}),
         mat: viewer ? () => setRefAnchor("mat") : undefined,
-        rules: () => setRefAnchor(phaseAnchor(G)),
+        rules: () => setRefAnchor("rules:sequence"),
         log: openLog,
       } : undefined}
       label={mapFullscreen
@@ -1461,7 +1461,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       <ReferenceDrawer
         core={core}
         reference={reference}
-        mat={isPhone ? undefined : (
+        mat={isPhone || !viewer || !core.me ? undefined : (
           <PlayerMat
             G={G}
             viewer={viewer}

@@ -153,13 +153,19 @@
 
 .ie-ref-body { flex: 1 1 auto; overflow: auto; padding: var(--ie-space-2) var(--ie-space-3) var(--ie-space-4); }
 
-.ie-ref-tables { display: flex; flex-direction: column; gap: var(--ie-space-3); }
+.ie-ref-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ie-space-1);
+  padding: var(--ie-space-2) var(--ie-space-3);
+  border-bottom: 1px solid var(--ie-rule);
+}
 
-.ie-ref-section { scroll-margin-top: 8px; }
+.ie-ref-tabs .ie-btn { min-height: 44px; padding: 4px 2px; overflow-wrap: anywhere; }
+
+.ie-ref-body > [hidden] { display: none; }
 
 .ie-ref-section h3 { margin: 0 0 3px; font-size: var(--ie-font-sm); color: var(--ie-on-dark); }
-
-.ie-ref-section[data-highlighted="true"] { outline: 2px solid var(--ie-brass); outline-offset: 4px; border-radius: var(--ie-radius-sm); }
 
 .ie-ref-table { width: 100%; border-collapse: collapse; font-size: var(--ie-font-xs); }
 
