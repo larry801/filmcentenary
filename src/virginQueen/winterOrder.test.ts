@@ -1,7 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
 import {moveLand} from "./moves";
-import {setWar, setupGame, winter} from "./util";
+import {dealYear, setWar, setupGame, winter} from "./util";
 
 const context = (values: number[] = [6], playerID = "3"): Ctx => ({
     currentPlayer: playerID,
@@ -131,6 +131,19 @@ describe("winter resolves marriages before Virgin Queen VP (rules 21.1–21.3)",
 });
 
 describe("only the resolved diplomatic track resets in winter (rule 20.9)", () => {
+    it("preserves unspent influence and restored defaults through the next six-player deal", () => {
+        const state = game();
+        dealYear(state, context());
+        state.powers.england.influence.scotland = 4;
+        state.powers.spain.influence.venice = 8;
+        state.minorDiplomacyResolved = ["venice"];
+        winter(state, context());
+        dealYear(state, context());
+        expect(state.powers.england.influence.scotland).toBe(4);
+        expect(state.powers.spain.influence.venice).toBe(state.minorInfluenceDefaults.spain.venice);
+        expect(state.minorDiplomacyResolved).toEqual([]);
+    });
+
     it("keeps influence bought in a minor that was not resolved", () => {
         const G = game();
         G.powers.england.influence.scotland = 4;

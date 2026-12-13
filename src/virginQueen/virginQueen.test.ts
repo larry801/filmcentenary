@@ -710,16 +710,22 @@ describe("Virgin Queen victory", () => {
         expect(v?.reason).toBe("standard");
     });
 
-    it("detects a Protestant religious victory only above 50 spaces", () => {
+    it("awards religious victory at the printed 50 space, excluding unrest (2024 PAC3)", () => {
         const G = newGame();
-        const need = 51 - protestantSpaceCount(G);
+        const need = 50 - protestantSpaceCount(G);
         const catholic = SPACES.filter((space) => space.area !== undefined &&
             G.spaces[space.id].religion === "catholic" && !G.spaces[space.id].unrest);
-        expect(catholic.length).toBeGreaterThanOrEqual(need);
-        for (const space of catholic.slice(0, need - 1)) G.spaces[space.id].religion = "protestant";
-        expect(protestantSpaceCount(G)).toBe(50);
+        expect(catholic.length).toBeGreaterThan(need);
+        for (const space of catholic.slice(0, need)) G.spaces[space.id].religion = "protestant";
+        const last = G.spaces[catholic[need - 1].id];
+        last.unrest = true;
+        expect(protestantSpaceCount(G)).toBe(49);
         expect(checkVictory(G)).toBeUndefined();
-        G.spaces[catholic[need - 1].id].religion = "protestant";
+        last.unrest = false;
+        expect(protestantSpaceCount(G)).toBe(50);
+        expect(checkVictory(G, false, "spring")).toBeUndefined();
+        expect(checkVictory(G, false, "action")).toEqual({winner: "protestant", reason: "protestantReligious"});
+        G.spaces[catholic[need].id].religion = "protestant";
         expect(protestantSpaceCount(G)).toBe(51);
         expect(checkVictory(G)).toEqual({winner: "protestant", reason: "protestantReligious"});
     });

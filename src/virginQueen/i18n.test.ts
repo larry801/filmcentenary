@@ -41,8 +41,8 @@ describe("VQ bilingual helpers (zh_CN default, en on request)", () => {
         expect(rulerName("suleiman", "en")).toBe("Suleiman the Magnificent");
         expect(victoryText("standard")).toBe("标准胜利：达到 25 分");
         expect(victoryText("standard", "en")).toBe("Standard victory: reach 25 VP");
-        expect(victoryText("protestantReligious")).toBe("新教宗教胜利：新教影响超过 50 个地区");
-        expect(victoryText("protestantReligious", "en")).toBe("Protestant religious victory: Protestant influence over 50 spaces");
+        expect(victoryText("protestantReligious")).toBe("新教宗教胜利：新教地区达到 50 个");
+        expect(victoryText("protestantReligious", "en")).toBe("Protestant religious victory: at least 50 Protestant spaces");
         expect(victoryText("catholicReligious", "en")).toBe("Catholic religious victory: Protestant spaces reduced to 9 or fewer");
     });
     it("card, scenario, captain, patron, science names flip", () => {

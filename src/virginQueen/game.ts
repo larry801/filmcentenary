@@ -168,6 +168,7 @@ const turnBegin = (G: VQGame, ctx: Ctx): void => {
 };
 
 const phaseBegin = (G: VQGame, ctx?: Ctx): void => {
+    G.checkVictory = false;
     // A skipped 24.2 step 2 queue or intervention window cannot cross a phase
     // boundary: every wavering power declines, and the winner intervenes.
     if (ctx !== undefined) {
@@ -440,7 +441,6 @@ export const VirginQueenGameDef: Game<VQGame> = {
         action: {
             onBegin: (G: VQGame, ctx: Ctx) => {
                 phaseBegin(G, ctx);
-                G.checkVictory = false;
                 G.turnsCompleted = 0;
                 G.consecutivePasses = 0;
             },

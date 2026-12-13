@@ -1,7 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
 import {VirginQueenGameDef} from "./game";
-import {resolveColonies, setupGame} from "./util";
+import {powerVp, resolveColonies, setupGame, winter} from "./util";
 
 const context = (values: number[]): Ctx => ({
     currentPlayer: "0",
@@ -21,6 +21,25 @@ const withFlorida = (): VQGame => {
 };
 
 describe("Colony Table at Card Draw (rule 8.4)", () => {
+    it("waits until the next Victory Determination when Virginia Dare brings Spain to 25 VP", () => {
+        const state = withFlorida();
+        const onBegin = VirginQueenGameDef.phases!.cardDraw!.onBegin as (state: VQGame, ctx: Ctx) => void;
+        const endIf = VirginQueenGameDef.endIf as (state: VQGame, ctx: Ctx) => unknown;
+        const draw = context([]);
+        const betweenPhases = {...draw, phase: null} as unknown as Ctx;
+        winter(state, draw);
+        state.powers.spain.bonusVp += 24 - powerVp(state, "spain");
+        expect(endIf(state, betweenPhases)).toBeUndefined();
+        onBegin(state, draw);
+        expect(powerVp(state, "spain")).toBe(25);
+        expect(endIf(state, draw)).toBeUndefined();
+        expect(endIf(state, betweenPhases)).toBeUndefined();
+        expect(endIf(state, {...draw, phase: "diplomacy"})).toBeUndefined();
+        expect(endIf(state, {...draw, phase: "spring"})).toBeUndefined();
+        winter(state, draw);
+        expect(endIf(state, betweenPhases)).toEqual({winner: "1", power: "spain", reason: "standard"});
+    });
+
     it("eliminates a colony on 2-4", () => {
         const G = withFlorida();
         resolveColonies(G, context([1, 2]));
