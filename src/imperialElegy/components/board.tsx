@@ -22,6 +22,8 @@ export interface IEBoardProps {
   handOpen?: boolean;
   /** Draw every hand card's operations inline, for rules-level tests and embedders. */
   expandHand?: boolean;
+  /** Open the player panel from the first render (embeds and static-markup suites). */
+  playerPanelOpen?: boolean;
   /** Published plugin data read only for the one-step undo; the snapshot never leaves the authoritative side. */
   plugins?: {[name: string]: {data?: unknown}};
 }

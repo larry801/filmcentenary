@@ -15,7 +15,7 @@ import {MobileDock, MobileDockProps, MobileDockTab} from "./MobileDock";
 const tabs = (): MobileDockTab[] => [
   {key: "orders", label: "Orders"},
   {key: "hand", label: "Hand"},
-  {key: "mat", label: "Mat"},
+  {key: "panel", label: "Panel"},
   {key: "log", label: "Log"},
 ];
 
@@ -69,7 +69,7 @@ test("a closed dock keeps the body mounted, marks itself closed and selects one 
   expect(count(html, 'aria-selected="true"')).toBe(1);
   expect(openTag(html, "ie-mobile-tab-orders")).toContain('aria-selected="true"');
   expect(openTag(html, "ie-mobile-tab-hand")).toContain('aria-selected="false"');
-  expect(openTag(html, "ie-mobile-tab-mat")).toContain('aria-selected="false"');
+  expect(openTag(html, "ie-mobile-tab-panel")).toContain('aria-selected="false"');
   expect(openTag(html, "ie-mobile-tab-log")).toContain('aria-selected="false"');
 
   // Closing is CSS: the body and the caller's children stay in the DOM.
@@ -124,20 +124,20 @@ test("the tabs prop decides which sections exist and which one is selected", () 
     tabs: [
       {key: "orders", label: "指令"},
       {key: "hand", label: "手牌"},
-      {key: "mat", label: "面板"},
+      {key: "panel", label: "面板"},
       {key: "log", label: "记录"},
     ],
   });
 
   expect(count(html, 'role="tab"')).toBe(4);
-  for (const key of ["orders", "hand", "mat", "log"]) {
+  for (const key of ["orders", "hand", "panel", "log"]) {
     const tab = openTag(html, `ie-mobile-tab-${key}`);
     expect(tab).toContain('role="tab"');
     expect(tab).toContain('aria-controls="ie-mobile-body"');
   }
   expect(openTag(html, "ie-mobile-tab-hand")).toContain('aria-selected="true"');
   expect(openTag(html, "ie-mobile-tab-orders")).toContain('aria-selected="false"');
-  expect(openTag(html, "ie-mobile-tab-mat")).toContain('aria-selected="false"');
+  expect(openTag(html, "ie-mobile-tab-panel")).toContain('aria-selected="false"');
   expect(openTag(html, "ie-mobile-tab-log")).toContain('aria-selected="false"');
   expect(count(html, 'aria-selected="true"')).toBe(1);
   expect(html).toContain("手牌");

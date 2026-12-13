@@ -38,6 +38,7 @@ const CORE_KEYS = [
   "homeChoice", "goalChoice", "homeCardDialogOpen", "setHomeCardDialogOpen",
   "doAction", "mapHint", "pendingSpaceTargets", "optionLabel", "optionFace", "optionAction", "canDecline",
   "jihadDecision", "jihadReason", "onOpenReference", "refAnchor", "setRefAnchor",
+  "playerPanelOpen", "setPlayerPanelOpen", "playerPanelTab", "setPlayerPanelTab",
   "toast", "dismissToast",
 ] as const;
 

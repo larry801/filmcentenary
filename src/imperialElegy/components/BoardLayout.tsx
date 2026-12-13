@@ -28,7 +28,10 @@ import {TrackStrip} from "./TrackStrip";
 import {TurnPanel} from "./TurnPanel";
 import {PlayerMat} from "./PlayerMat";
 import {ReferenceDrawer} from "./ReferenceDrawer";
-import {CHARTS} from "./ChartLightbox";
+import {
+  PlayerPanelBody, PlayerPanelTabStrip, playerPanelChart, playerPanelTabs, resolvePlayerPanelTab, type PlayerPanelTabId,
+} from "./PlayerPanel";
+import {CHARTS, ChartLightbox, type ChartEntry} from "./ChartLightbox";
 import {NationalActionsPanel} from "./NationalActionsPanel";
 import {AmphibiousPanel, NavalTransportPanel, NavalInterceptPanel} from "./NavalPanel";
 import {WarPanel} from "./WarPanel";
@@ -545,6 +548,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     homeChoice, goalChoice, homeCardDialogOpen, setHomeCardDialogOpen,
     optionLabel, optionFace, optionAction, canDecline, jihadDecision, jihadReason, doAction,
     moves, mapHint, cpBudget, canSpend, canDecide, refAnchor, setRefAnchor, toast, dismissToast, goalCounts,
+    playerPanelOpen, setPlayerPanelOpen, playerPanelTab, setPlayerPanelTab, handCounts, minorMarkerRows, homeCardTitle,
     isPhone, mobileTab, setMobileTab, trayOpen, setTrayOpen, trayExpanded, setTrayExpanded, isCurrentSeat,
     panelOpen, setPanelOpen, isBotViewer, canAct,
     railTab, setRailTab,
@@ -723,6 +727,34 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     ? <HandChoices {...choicesProps}/>
     : null;
 
+  /**
+   * The player panel's lightbox: the mat's printed display and the reserve /
+   * projection links open here, over the panel, so closing one returns the reader
+   * to exactly the scroll position they left.
+   */
+  const [playerLightbox, setPlayerLightbox] = React.useState<ChartEntry | null>(null);
+  /**
+   * A fixed overlay opened from the panel makes the browser drop the panel body's
+   * scroll position (no scroll event, no DOM change — Chromium resets the
+   * overlaid scroller). The reader's place is the point, so it is captured the
+   * moment a chart is asked for and put back when the lightbox shuts.
+   */
+  const playerScroll = React.useRef<number | null>(null);
+  const playerBodyEl = React.useCallback(
+    () => (typeof document === "undefined" ? null : document.querySelector<HTMLElement>("#ie-player-body")),
+    [],
+  );
+  const closePlayerLightbox = React.useCallback(() => {
+    setPlayerLightbox(null);
+    const body = playerBodyEl();
+    const saved = playerScroll.current;
+    if (body !== null && saved !== null) {
+      // After the overlay's own layout pass, so the restore is the last word.
+      requestAnimationFrame(() => requestAnimationFrame(() => { body.scrollTop = saved; }));
+    }
+    playerScroll.current = null;
+  }, [playerBodyEl]);
+
   const [showUnavailableMenu, setShowUnavailableMenu] = React.useState<boolean>(() => readShowUnavailable());
   // Tabletop correction console (online host only; the moves refuse in every
   // other mode/seat, so this is purely the entry point).
@@ -741,11 +773,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       badge: pending !== null && viewer !== null && pending.power === viewer ? "!" : undefined,
     },
     ...(viewer !== null
-      ? [
-          {key: "hand" as MobileTab, label: bi(locale, "Hand", "手牌")},
-          {key: "mat" as MobileTab, label: bi(locale, "Mat", "面板")},
-        ]
+      ? [{key: "hand" as MobileTab, label: bi(locale, "Hand", "手牌")}]
       : []),
+    {key: "panel" as MobileTab, label: bi(locale, "Panel", "面板")},
     {key: "log", label: bi(locale, "Log", "记录")},
     {
       key: "war" as MobileTab,
@@ -755,13 +785,75 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         : war.declarationWaiting ? "!" : undefined,
     },
   ];
-  // A hotseat switch can turn the seat into a spectator and Hand/Mat are private;
+  // A hotseat switch can turn the seat into a spectator and the hand is private;
   // the dock falls back to Orders, as the turn panel falls back to its Action tab.
-  const activeMobileTab: MobileTab =
-    ((mobileTab === "hand" || mobileTab === "mat") && viewer === null) ? "orders" : mobileTab;
+  // The player panel stays open for a spectator, showing the public overview only.
+  const activeMobileTab: MobileTab = mobileTab === "hand" && viewer === null ? "orders" : mobileTab;
   // The turn panel keeps its own tabs on desktop; on a phone the dock's tab
   // chooses its body, and Hand/Mat have no counterpart there.
   const phoneTurnTab = turnTabForMobileTab(activeMobileTab);
+
+  /**
+   * The player panel in both shells: the desktop column beside the map and the
+   * phone dock's "panel" body.  Both read the same model state, so the HUD button,
+   * the phone tab and Esc all agree, and the reference drawer — the other half of
+   * that pair — never stacks on top of it.
+   */
+  const playerPanelTabResolved: PlayerPanelTabId = resolvePlayerPanelTab(playerPanelTab, viewer);
+  const playerPanelOpenView = (open: boolean) => {
+    setPlayerPanelOpen(open);
+    if (!open) setPlayerLightbox(null);
+  };
+  const closePlayerPanel = () => playerPanelOpenView(false);
+  const togglePlayerPanel = () => {
+    if (playerPanelOpen) closePlayerPanel();
+    else setPlayerPanelOpen(true);
+  };
+  const openPlayerChart = React.useCallback((anchor: string) => {
+    const chart = playerPanelChart(anchor, locale);
+    if (chart !== null) {
+      playerScroll.current = playerBodyEl()?.scrollTop ?? null;
+      setPlayerLightbox(chart);
+    } else setRefAnchor(anchor);
+  }, [locale, setRefAnchor, playerBodyEl]);
+  // The mat is the viewer's own display; a spectator has none.
+  const playerMat = viewer !== null && core.me !== null ? (
+    <PlayerMat
+      G={G}
+      viewer={viewer}
+      me={core.me}
+      active={active}
+      locale={locale}
+      t={t}
+      forceOpen
+      // Every printed chart a mat names opens over the panel, not in the drawer.
+      onOpenChart={openPlayerChart}
+      onOpenDisplay={() => openPlayerChart(`display:${viewer}`)}
+    />
+  ) : undefined;
+  const playerPanelBody = (
+    <PlayerPanelBody
+      G={G}
+      viewer={viewer}
+      active={active}
+      locale={locale}
+      t={t}
+      mat={playerMat}
+      handCounts={handCounts}
+      goalCounts={goalCounts}
+      homeCardTitle={homeCardTitle}
+      minorMarkerRows={minorMarkerRows}
+      tab={playerPanelTabResolved}
+    />
+  );
+  const playerPanelSwitch = (
+    <PlayerPanelTabStrip
+      tabs={playerPanelTabs(viewer, locale)}
+      selected={playerPanelTabResolved}
+      onSelect={setPlayerPanelTab}
+      locale={locale}
+    />
+  );
 
   const displayMenu = (
     <DisplayMenu
@@ -857,6 +949,26 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   }, [
     isPhone, panelOpen, trayOpen, setPanelOpen, setTrayOpen,
     choiceModalOpen, decisionModalOpen, refAnchor, chooser, targeting,
+  ]);
+
+  /**
+   * Esc closes the player panel, after the lightbox it opened: the lightbox owns
+   * the key while it is up (its own trap shuts it), so this only runs once it is
+   * gone.  A blocker dialog, a chooser or a targeting flow takes the key first.
+   */
+  React.useEffect(() => {
+    if (!playerPanelOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== "Escape") return;
+      if (choiceModalOpen || decisionModalOpen || playerLightbox !== null) return;
+      if (refAnchor !== null || chooser !== null || targeting !== null) return;
+      event.preventDefault();
+      playerPanelOpenView(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [
+    playerPanelOpen, playerLightbox, choiceModalOpen, decisionModalOpen, refAnchor, chooser, targeting,
   ]);
 
   React.useEffect(() => {
@@ -1032,9 +1144,14 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const hud = (!isPhone || mapFullscreen) ? (
     <MapHud
       locale={locale}
+      // The panel is offered to a seat and to a spectator (whose copy is the
+      // public overview); the reference drawer keeps the rules.
+      panel={!isPhone ? {
+        open: playerPanelOpen,
+        onToggle: togglePlayerPanel,
+      } : undefined}
       tools={!isPhone ? {
         clear: () => interaction.dispatch({type: "reset"}),
-        mat: viewer ? () => setRefAnchor("mat") : undefined,
         rules: () => setRefAnchor("rules:sequence"),
         log: openLog,
       } : undefined}
@@ -1114,6 +1231,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         data-lifting={targeting?.dragging || undefined}
         data-orders-open={!isPhone && panelOpen ? "true" : "false"}
         data-hand-open={!isPhone && viewer !== null && handShown ? "true" : "false"}
+        data-player-panel={!isPhone && playerPanelOpen ? "true" : "false"}
       >
         <div className="ie-map-region">
           <MapPanel
@@ -1191,6 +1309,44 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             <PhaseActions title={t.yourTurnActions} locale={locale} actions={phaseActions} confirmActions={confirmActions}/>
           </div>
         </>}
+
+        {/* The desktop's player panel: a third column the map gives up only while
+            it is open, so the map keeps the whole table the rest of the time. */}
+        {!isPhone && playerPanelOpen && (
+          <aside
+            className="ie-player-panel"
+            data-testid="ie-player-panel"
+            data-open="true"
+            data-tab={playerPanelTabResolved}
+            aria-label={bi(locale, "Player panel", "玩家面板")}
+          >
+            <header className="ie-player-head">
+              <h2>{bi(locale, "Player panel", "玩家面板")}</h2>
+              <button
+                type="button"
+                className="ie-btn secondary"
+                data-testid="ie-player-panel-close"
+                onClick={closePlayerPanel}
+                aria-label={bi(locale, "Close the player panel", "关闭玩家面板")}
+                title={bi(locale, "Close (Esc)", "关闭（Esc）")}
+              >
+                <Icon name="close" size={16}/>
+              </button>
+            </header>
+            <PlayerPanelTabStrip
+              tabs={playerPanelTabs(viewer, locale)}
+              selected={playerPanelTabResolved}
+              onSelect={setPlayerPanelTab}
+              locale={locale}
+            />
+            {viewer === null && (
+              <p className="ie-player-spectator" data-testid="ie-player-spectator">
+                {bi(locale, "Spectating: the public overview of all six powers only.", "观战：仅显示六国公开总览。")}
+              </p>
+            )}
+            {playerPanelBody}
+          </aside>
+        )}
 
         {/* One bottom sheet on a phone: the turn panel, the mat and the hand are
             its three bodies and the dock's tab bar decides which is in front. On
@@ -1314,20 +1470,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             }}
           />
           </div>
-          {isPhone && (
-            <PlayerMat
-              G={G}
-              viewer={viewer}
-              me={core.me}
-              active={active}
-              locale={locale}
-              t={t}
-              forceOpen
-              // The mat's "Printed display" and reserve-box links open the drawer
-              // at the chart they name, like every other reference link.
-              onOpenReference={(anchor) => setRefAnchor(anchor)}
-            />
-          )}
+          {/* The player panel's two bodies, switched by its own strip in the sheet. */}
+          {isPhone && activeMobileTab === "panel" && playerPanelSwitch}
+          {isPhone && playerPanelBody}
           <HandRegion
             key={viewer}
             {...hand}
@@ -1461,23 +1606,17 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       <ReferenceDrawer
         core={core}
         reference={reference}
-        mat={isPhone || !viewer || !core.me ? undefined : (
-          <PlayerMat
-            G={G}
-            viewer={viewer}
-            me={core.me}
-            active={active}
-            locale={locale}
-            t={t}
-            forceOpen
-            onOpenReference={(anchor) => setRefAnchor(anchor)}
-          />
-        )}
         open={refAnchor !== null}
         anchor={refAnchor}
         onOpen={(anchor) => setRefAnchor(anchor)}
         onClose={() => setRefAnchor(null)}
       />
+
+      {/* A chart opened from the player panel: over everything, shut by Esc, and
+          closing it leaves the panel and its scroll exactly where they were. */}
+      {playerLightbox !== null && (
+        <ChartLightbox chart={playerLightbox} locale={locale} onClose={closePlayerLightbox}/>
+      )}
     </>
   );
 };

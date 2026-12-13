@@ -306,12 +306,14 @@ that open on demand (see [`MINIMAL_UI.md`](MINIMAL_UI.md) §5):
 - **Floating bar** — `components/MapHud.tsx` keeps the seat, selection, Orders, Hand, display,
   rules and log controls on the left. Recent actions and phase controls flank the hand. See
   [table controls and acceptance checklist](TABLE_3D.md#2-controls).
-- **Player display** — the status row prints VP, stability, manpower and industry from `core.me`; the
-  full printed display (`components/PlayerMat.tsx`) is the reference drawer's first section
-  (`ie-ref-mat`) and the dock's Mat tab, reproduced item for item (tracks, key boxes, Reserve Armies
-  and Box Limit, per-turn draw, VP, Industry Card and CP Chain slots, National Goals,
-  characteristics). Every number comes from `POWER_DEFS` and the engine helpers (`cardsToDraw`,
-  `reserveAllowance`, `industryTarget`).
+- **Player panel** — `components/PlayerPanel.tsx` (`ie-player-panel`): 我的面板 / 各国总览, the seat's
+  own display and the six public ones, opened from the floating bar and closed by the button, its ✕ or
+  `Esc`. Its body is `components/PlayerMat.tsx` (ordered 国家标题 → 国家特色 → 国家概况 → 详细轨道 →
+  个人信息) and `components/DashboardPanel.tsx` (one card per power, its national characteristics
+  first). The national characteristics come from `engine/nationalFeatures.ts`, which reads the same
+  engine helpers the moves do (`cardDrawModifier`, `recruitmentLimits`, `pacificationCost`,
+  `governmentBenefits`, `industryRoll`, `reserveAllowance`, …), so the panel's figures and the
+  settlement's cannot disagree. A spectator gets the public overview only.
 - **Orders panel** — up to 348 px on the **right**, opened by selecting units. The floating bar's
   `指令 / Orders` button opens it (it reads `决策 / Decision` with a red dot while this seat owes a
   decision), a pending decision or battle opens it by itself, and `Esc` or its × closes it; while
@@ -326,13 +328,14 @@ that open on demand (see [`MINIMAL_UI.md`](MINIMAL_UI.md) §5):
   larger face, drag to a legal play zone or click for the complete inspector. Expand the tray
   to review goals, shown cards and CP chains. Each hotseat player must reveal their own hand.
 - **Reference drawer** — `components/ReferenceDrawer.tsx` opens from the right at an anchor (the
-  row's `?`, the hand's rule links) and closes on Esc: the viewer's printed display (`ie-ref-mat`),
-  the engine's tables — CRT from `crt()`, action costs from `ACTION_COSTS`, sequence of play from
-  `phaseSteps` (`components/referenceTables.tsx`) — the other powers' dashboards, then the nine
-  printed PNG charts (a chart opens `components/ChartLightbox.tsx` full screen). No rail or
-  board-wide Reference tab, no always-open chart grid. Anchors are `chart:<id>`, `rules:<key>` or
-  `display:<POWER>` — the power's board under `public/imperial-elegy/displays/`, opened by the mat's
-  "Printed display" button (`displayAnchor` / `playerDisplayChart` in `ChartLightbox.tsx`). Each
+  row's `?`, the hand's rule links) and closes on Esc: the engine's tables — CRT from `crt()`,
+  action costs from `ACTION_COSTS`, sequence of play from `phaseSteps`
+  (`components/referenceTables.tsx`) — the scores and the log, then the nine printed PNG charts (a
+  chart opens `components/ChartLightbox.tsx` full screen). The player panel's pages never live here;
+  opening one closes the other. Anchors are `chart:<id>` and `rules:<key>`; a `display:<POWER>`
+  anchor — the power's board under `public/imperial-elegy/displays/`, opened by the mat's "Printed
+  display" button (`displayAnchor` / `playerDisplayChart` in `ChartLightbox.tsx`) — opens in the
+  lightbox over whatever asked for it, and closing it returns to that panel. Each
   display keeps its own extension (UK board PNG, five JPGs) and an explicit `src`. The MPIT matrix is
   **not** here: `components/MpitPanel.tsx` is an action on the Orders Influence page (`ie-mpit`,
   `ie-mpit-controls`).
@@ -386,8 +389,8 @@ Short phones (≤ 699 px tall): 44 dvh half, `calc(100dvh - 120px)` full, 46 dvh
   Orders body.
 - **Hand** — the card row with its per-card operations (on the row on desktop, in the inspector on a
   phone).
-- **Mat** — the player mat, reachable on a phone now (the old layout hid it at this width); the same
-  figures appear in the reference drawer's dashboards.
+- **Panel** — the player panel (`ie-mobile-tab-panel`), with its own 我的面板 / 各国总览 switch; the
+  same two bodies the desktop's floating bar opens.
 - **Log** — public history, newest first.
 - **War** — only during a limited war or the Great War (as on desktop).
 

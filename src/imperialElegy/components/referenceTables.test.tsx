@@ -310,13 +310,15 @@ describe("the panel as a whole", () => {
     }
   });
 
-  test.each(["sequence", "costs", "crt", "charts", "mat", "dashboard", "scores", "log"])("opens only the %s page", (key) => {
-    const anchor = resolveAnchor(key === "mat" ? "mat" : `rules:${key}`).section;
+  // The mat and the six-power overview live in their own `PlayerPanel`, so the
+  // drawer is six reference pages and nothing else.
+  test.each(["sequence", "costs", "crt", "charts", "scores", "log"])("opens only the %s page", (key) => {
+    const anchor = resolveAnchor(`rules:${key}`).section;
     const html = renderTables(game(), "zh_CN", {}, anchor, <div/>);
     const tabs = html.match(/<button[^>]*role="tab"[^>]*>/g) ?? [];
     const panels = html.match(/<section[^>]*role="tabpanel"[^>]*>/g) ?? [];
-    expect(tabs).toHaveLength(8);
-    expect(panels).toHaveLength(8);
+    expect(tabs).toHaveLength(6);
+    expect(panels).toHaveLength(6);
     const tab = elementOf(html, `ie-ref-tab-${key}`, "button");
     expect(tab).toContain(`aria-controls="ie-ref-panel-${key}"`);
     expect(tab).toContain('aria-selected="true"');
@@ -324,9 +326,12 @@ describe("the panel as a whole", () => {
     expect(panels.filter((entry) => !entry.includes(" hidden"))).toEqual([expect.stringContaining(`id="ie-ref-panel-${key}"`)]);
   });
 
-  test.each(["rules:action", "mat", "rules:unknown"])("%s opens the sequence when there is no separate mat", (anchor) => {
+  test.each(["rules:action", "mat", "display:GE", "rules:unknown"])("%s opens the sequence", (anchor) => {
     const html = renderTables(game(), "en", {}, resolveAnchor(anchor).section);
+    // The mat and the six-power overview are the player panel's; the drawer has
+    // no page for either.
     expect(html).not.toContain("ie-ref-tab-mat");
+    expect(html).not.toContain("ie-ref-tab-dashboard");
     expect(elementOf(html, "ie-ref-tab-sequence", "button")).toContain('aria-selected="true"');
   });
 });

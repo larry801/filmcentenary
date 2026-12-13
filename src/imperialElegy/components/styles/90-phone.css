@@ -446,36 +446,51 @@
     max-height: none;
     width: 100%;
   }
-  .ie-mobile-dock[data-tab="mat"] .ie-mat {
+  /* The Panel body: the docked player panel, a pane that owns its scroll. The
+     strip in the sheet selects "my panel" or "the six powers"; each body is a
+     page the sheet scrolls, so neither squashes. */
+  .ie-mobile-dock[data-tab="panel"] .ie-player-panel,
+  .ie-mobile-dock[data-tab="panel"] .ie-player-body,
+  .ie-mobile-dock[data-tab="panel"] .ie-mobile-subtabs {
     display: flex;
     flex-direction: column;
-    height: 100%;
-    max-height: none;
     width: 100%;
-    overflow: auto;
-    -webkit-overflow-scrolling: touch;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
-  /* The mat is collapsed by default at phone width and the ≤1099 rules hide its
-     figures; the mat tab is the one place they are the content. */
-  /* The Mat tab is the one place the figures are the content, and the sheet
-     scrolls (`.ie-mat` owns `overflow: auto` there).  A flex child defaults to
-     `min-height: 0` and shrinks to the sheet's height, which left the tracks
-     visible but overlapping outside their own box; `min-height: auto` +
-     `flex: 0 0 auto` lets the grid take its real height. */
-  .ie-mobile-dock[data-tab="mat"] .ie-mat[data-collapsed] .ie-mat-grid {
-    display: grid;
-    overflow: visible;
+  /* One scroller per sheet: `.ie-mobile-body` already scrolls (and carries the
+     touch overscroll rules), so the panel's own body must not nest a second
+     one — two nested scroll ports made the pane feel stuck to a fingertip. */
+  .ie-mobile-dock[data-tab="panel"] .ie-player-body {
     flex: 0 0 auto;
-    min-height: auto;
+    overflow: visible;
   }
-  .ie-mobile-dock[data-tab="mat"] .ie-mat[data-collapsed] .ie-mat-slots { display: flex; }
-  .ie-mobile-dock[data-tab="mat"] .ie-mat[data-collapsed] .ie-mat-characteristics { display: block; }
-  .ie-mobile-dock[data-tab="mat"] .ie-mat[data-collapsed] .ie-mat-display {
-    display: inline-flex;
-    align-items: center;
+  .ie-mobile-dock[data-tab="panel"] .ie-mobile-subtabs { flex: 0 0 auto; padding-top: 0; }
+  /* The ≤1099 rule draws the mat as a collapsed chip strip; on the phone's Panel
+     body it is the content, so the figure sheet is shown in full. */
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat,
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat .ie-mat {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    max-height: none;
+    overflow: visible;
   }
-  .ie-mobile-dock[data-tab="mat"] .ie-mat[data-collapsed] .ie-mat-chips { display: none; }
-  .ie-mobile-dock[data-tab="mat"] .ie-mat .ie-mat-popover { display: none; }
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat .ie-mat-grid,
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat .ie-mat-slots,
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat .ie-mat-display { display: flex; }
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat .ie-feature-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat .ie-mat-chips { display: none; }
+  /* The sheet is already the only frame on a phone: no second border inside it. */
+  .ie-mobile-dock .ie-player-tabsrow { border-bottom: 0; padding: 0; }
 
   /* The bar owns these controls now: the TurnPanel's own tab strip, the hand
      sheet's toggle/expand and its duplicate decision line are all hidden (the

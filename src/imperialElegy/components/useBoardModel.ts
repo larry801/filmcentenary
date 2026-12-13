@@ -37,6 +37,7 @@ import {SeatUiContext} from "./seatUiContext";
 import {useInteraction, interactionPrompt} from "./useInteraction";
 import {useCardFaceMode, useConfirmActions, useDirectMove, useMapView, useTableArt, useTableTokens} from "./preferences";
 import {sliceModel, type BoardSlices} from "./boardSlices";
+import type {PlayerPanelTabId} from "./PlayerPanel";
 import {resolveLocale} from "./modelValues";
 import type {OrdersTab} from "./OrdersPanel";
 import type {DirectMoveControl, MapTarget} from "./map";
@@ -156,6 +157,12 @@ export interface BoardModelProps {
   handOpen?: boolean;
   /** Draw every hand card's operations inline (tests/embeds). */
   expandHand?: boolean;
+  /**
+   * Start with the player panel open. It is closed by default so the map keeps the
+   * whole table; a hook-only host (the rules suites render the board through
+   * static markup and can press nothing) passes true to read its body.
+   */
+  playerPanelOpen?: boolean;
   /** Published plugin data; the local shells' one-step undo reads its flag. */
   plugins?: {[name: string]: {data?: unknown}};
   /** boardgame.io state counter; a rejected move leaves it untouched. */
@@ -196,7 +203,7 @@ export const useIsPhone = (): boolean => {
 
 export const useBoardModel = ({
   G, ctx, moves, playerID, hotseat = false, allowSeatHandover = true,
-  handOpen, expandHand = false, _stateID, isConnected = true, plugins, injectedUi,
+  handOpen, expandHand = false, _stateID, isConnected = true, plugins, injectedUi, playerPanelOpen: playerPanelStartsOpen = false,
 }: BoardModelProps) => {
   i18n.use();
   const t = injectedUi?.i18n ?? ieT();
@@ -1935,8 +1942,19 @@ export const useBoardModel = ({
     [targeting, actualLocale, t.cancel, directMove, G, canAct, viewer, confirmActions],
   );
 
-  // The reference drawer opens from the track strip, mat and menus; one stable callback.
-  const [refAnchor, setRefAnchor] = React.useState<string | null>(null);
+  // The reference drawer and the player panel are mutually exclusive views of the
+  // board: opening one closes the other, so the drawer never stacks on the panel.
+  const [refAnchor, setRefAnchorState] = React.useState<string | null>(null);
+  const [playerPanelOpen, setPlayerPanelOpenState] = React.useState(playerPanelStartsOpen);
+  const [playerPanelTab, setPlayerPanelTab] = React.useState<PlayerPanelTabId>("mat");
+  const setRefAnchor = React.useCallback((anchor: string | null) => {
+    if (anchor !== null) setPlayerPanelOpenState(false);
+    setRefAnchorState(anchor);
+  }, []);
+  const setPlayerPanelOpen = React.useCallback((open: boolean) => {
+    if (open) setRefAnchorState(null);
+    setPlayerPanelOpenState(open);
+  }, []);
   const onOpenReference = React.useCallback((anchor: string) => setRefAnchor(anchor), []);
 
   const raw = {
@@ -2296,6 +2314,10 @@ export const useBoardModel = ({
     dispatch,
     refAnchor,
     setRefAnchor,
+    playerPanelOpen,
+    setPlayerPanelOpen,
+    playerPanelTab,
+    setPlayerPanelTab,
     panelOpen,
     setPanelOpen,
     mapFullscreen,

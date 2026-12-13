@@ -17,7 +17,7 @@ What changed from the Field Atlas:
 | Brass fills and keylines | one ink-blue accent `#1F5A78` |
 | Panel gradients, inset highlights, drop shadows | 1 px hairlines |
 | Seat strip row + track strip row | one 44 px status row |
-| 148 px player-mat column | four figures in the status row; the full printed display in the reference drawer |
+| 148 px player-mat column | four figures in the status row; the full printed display and the six-power overview in the player panel (`components/PlayerPanel.tsx`), opened from the map's floating bar |
 | 212 px hand tray always open | a closed left hand drawer; the phone dock keeps its peek |
 | 348 px permanent turn panel | an orders drawer over the map's left edge, closed until asked for |
 | Four-button sequence stepper | one step label (the `?` button opens the reference) |
@@ -108,8 +108,10 @@ Layout at 1440×900:
   (`ie-site-menu`, `ie-site-home`, `ie-site-locale`); the board page never shows two stacked bars.
 - **☰ menu** — one disclosure on the map's 视图-menu contract: mounted and `hidden`, closed by an outside press, a choice and `Esc` (focus back on `☰`),
   and grouped 站内 / 卡面 / 确认 / 指令面板 / 参考 / 本局. On a phone it is a full-width sheet with 44 px rows and nothing inside it is hidden.
-- **Figures** — VP, stability, manpower and industry, from `core.me`. The printed display (all tracks and boxes) is the reference drawer's first section
-  (`ie-ref-mat`), rendered from the same `PlayerMat` the phone's dock tab shows.
+- **Figures** — VP, stability, manpower and industry, from `core.me`. The printed display (all tracks and boxes) and the six-power overview
+  live in the **player panel** (`ie-player-panel`, `components/PlayerPanel.tsx`), which replaces the reference drawer's My-mat and Powers
+  pages: the drawer is reference material (steps, costs, combat, charts, scores, history) only. The phone's dock tab 面板 opens the same panel,
+  its own 我的面板 / 各国总览 strip switching the two bodies.
 - **Floating bar** — `components/MapHud.tsx` (`ie-map-hud`), a vertical column at the map stage's bottom-left, shaped like the map's own zoom stack:
   the seat, `指令 / Orders` (with the `决策 / Decision` reading and pip while one is owed) and `手牌 / Hand` with the card count. It reads no figures of
   its own — CP stays in the status row and the turn panel. On desktop it is the only permanent route to the two left drawers now that the status row

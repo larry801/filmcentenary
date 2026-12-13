@@ -184,7 +184,10 @@ test("the key track prints an MP under each box and stops at AUTO VICTORY", () =
   ]);
   expect(html).toContain("0–2: MP 1");
   expect(html).toContain("MP＝人力");
-  expect(html).toContain("自动胜利 15");
+  // The panel prints the auto-victory threshold as a figure ("5/15"), not only as
+  // the AUTO VICTORY box on the track.
+  expect(html).toContain('data-testid="ie-mat-autowin-keys"');
+  expect(html).toContain(`自动胜利门槛 领土关键区 ${G.powers.GE.territorialKeys}/15`);
 });
 
 test("the UK prints its Colonial Keys track with the open-ended 17+ box", () => {

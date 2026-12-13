@@ -116,7 +116,11 @@ const polishWar = (): ImperialElegyState => {
 
 const renderModel = (G: ImperialElegyState, power: Power, moves: MoveBag): unknown => {
   (globalThis as unknown as {__resetBoardHooks: () => void}).__resetBoardHooks();
-  return (useBoardModel as unknown as (p: unknown) => unknown)({G, ctx: testCtx, moves, playerID: seat(power)});
+  // Static markup cannot press the map's panel button, so the panel starts open:
+  // the revealed-goals row it prints is the one this suite reads.
+  return (useBoardModel as unknown as (p: unknown) => unknown)({
+    G, ctx: testCtx, moves, playerID: seat(power), playerPanelOpen: true,
+  });
 };
 
 const renderTree = (G: ImperialElegyState, power: Power, moves: MoveBag): React.ReactElement =>

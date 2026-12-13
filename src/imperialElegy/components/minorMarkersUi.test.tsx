@@ -70,6 +70,8 @@ const html = (G: ImperialElegyState): string => {
     playerID: "0",
     // Sentence table from the real module; the selected locale is published on every render.
     injectedUi: {i18n: ieStringsOf(mockLocale as "en" | "zh_CN")},
+    // Static markup cannot press the map's panel button.
+    playerPanelOpen: true,
   }));
 };
 

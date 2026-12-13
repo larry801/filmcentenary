@@ -29,6 +29,7 @@ import {AU_NATIONALITIES} from "../engine/characteristics";
 import {nationalityLabel} from "../engine/nationality";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import {powerProjectionHint} from "./flashpointHints";
+import {NationalFeatureBanner} from "./NationalFeatures";
 
 export interface PlayerMatProps {
   G: ImperialElegyState;
@@ -39,6 +40,17 @@ export interface PlayerMatProps {
   t: ReturnType<typeof ieT>;
   /** Opens the reference drawer at the printed display. */
   onOpenReference?: (anchor: string) => void;
+  /**
+   * Opens the printed display as a lightbox over the current panel, so closing it
+   * returns the reader to the panel they were in. Falls back to the reference
+   * drawer when the host has no lightbox.
+   */
+  onOpenDisplay?: () => void;
+  /**
+   * Opens one of the printed charts as a lightbox over the panel; without it the
+   * reserve and projection links fall back to the reference drawer.
+   */
+  onOpenChart?: (anchor: string) => void;
   /**
    * The phone dock shows the mat as a tab body, so the figures must be in the DOM
    * whether or not the chip row's toggle was pressed; on desktop this is unset and
@@ -111,7 +123,7 @@ const rangeLabel = (range: TrackRange<unknown>, last: number, openEnded: boolean
   return `${range.from}–${openEnded && range.to === last ? `${range.to}+` : range.to}`;
 };
 
-export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, forceOpen = false}: PlayerMatProps) => {
+export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, onOpenDisplay, onOpenChart, forceOpen = false}: PlayerMatProps) => {
   // Phones collapse the mat to its chip row; desktop shows the numbers.
   const [open, setOpen] = React.useState(() => typeof window === "undefined" || window.innerWidth >= 768);
   if (!viewer || !me) return null;
@@ -236,7 +248,18 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
     {key: "projection", label: bi(locale, "Power projection", "力量投射"), value: projection.value, title: projection.detail},
     {key: "vp", label: t.vp, value: me.vp, title: bi(locale, "Victory points", "胜利点")},
     {key: "draw", label: bi(locale, "Draw", "抽牌"), value: cardsLabel(draw), title: bi(locale, "10.2: cards drawn each turn", "10.2：每回合抽牌数")},
+    {key: "reserves", label: t.reserves, value: `${reserves}/${reserveCap}`, title: reserveFormulaNote},
   ];
+
+  /**
+   * 3. 国家概况: stability, manpower, industry, draw, reserves and power projection,
+   * in the order the brief names them.  The chip row and the popover keep the full
+   * `figures` list; the band is the short read.
+   */
+  const OVERVIEW_KEYS = ["stability", "manpower", "industry", "draw", "reserves", "projection"] as const;
+  const overview: Figure[] = OVERVIEW_KEYS
+    .map((key) => figures.find((figure) => figure.key === key))
+    .filter((figure): figure is Figure => figure !== undefined);
 
   /**
    * The printed boxes of one track, with the marker's box highlighted: the number
@@ -310,6 +333,14 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
         </button>
       </header>
 
+      {/* 1. 国家特色: the live state of this seat's own rules, before any track. */}
+      <NationalFeatureBanner
+        G={G}
+        power={viewer}
+        locale={locale}
+        onOpenDisplay={onOpenDisplay}
+      />
+
       {/* 900-1099 px: the figures collapse to this one chip row. */}
       <div className="ie-mat-chips" data-testid="ie-mat-chips">
         {figures.map((figure) => (
@@ -317,6 +348,19 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
         ))}
       </div>
 
+      {/* 3. 国家概况: stability, manpower, industry, draw, reserves, projection. */}
+      <h4 className="ie-mat-section" data-testid="ie-mat-overview-heading">{t.overviewHeading}</h4>
+      <dl className="ie-mat-overview" data-testid="ie-mat-overview">
+        {overview.map((figure) => (
+          <React.Fragment key={figure.key}>
+            <dt title={figure.title}>{figure.label}</dt>
+            <dd>{figure.value}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
+
+      {/* 4. 详细轨道: the printed tracks, their printed values and the AUTO VICTORY box. */}
+      <h4 className="ie-mat-section" data-testid="ie-mat-tracks-heading">{t.tracksHeading}</h4>
       <div className="ie-mat-grid" data-testid="ie-mat-figures">
         <div className="ie-mat-tracks">
           {/* --- Stability: the printed VP / BM / card effect of each box. */}
@@ -370,8 +414,17 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
             {renderRanges(keyRanges, def.keyManpower.length - 1, false, me.territorialKeys, (mp) => `MP ${mp}`, "ie-mat-keys-ranges")}
             <span className="ie-mat-hintnote">
               {bi(locale, "MP = manpower", "MP＝人力")}
-              {def.autoVictoryKeys !== undefined && <> · {t.autoVictory} {def.autoVictoryKeys}</>}
             </span>
+            {def.autoVictoryKeys !== undefined && (
+              <span
+                className="ie-mat-autowin"
+                data-testid="ie-mat-autowin-keys"
+                data-reached={me.territorialKeys >= def.autoVictoryKeys ? "true" : "false"}
+                title={`${t.autoVictoryThreshold}: ${t.territorialKeys} ${def.autoVictoryKeys}`}
+              >
+                {t.autoVictoryThreshold} {t.territorialKeys} {me.territorialKeys}/{def.autoVictoryKeys}
+              </span>
+            )}
           </div>
 
           {/* --- Colonial (UK) or Arab (OT) keys: their own printed MP ladder. */}
@@ -382,7 +435,14 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
               {renderBoxes(secondaryBoxes, "ie-mat-secondary-boxes")}
               {renderRanges(secondaryRanges, secondary.length - 1, secondaryOpenEnded, secondaryCurrent, (mp) => `${viewer === "OT" ? "AMP" : "MP"} ${mp}`, "ie-mat-secondary-ranges")}
               {viewer === "UK" && def.autoVictoryColonialKeys !== undefined && (
-                <span className="ie-mat-hintnote">{t.autoVictory} {def.autoVictoryColonialKeys}</span>
+                <span
+                  className="ie-mat-autowin"
+                  data-testid="ie-mat-autowin-colonial"
+                  data-reached={secondaryCurrent >= def.autoVictoryColonialKeys ? "true" : "false"}
+                  title={`${t.autoVictoryThreshold}: ${t.colonialKeys} ${def.autoVictoryColonialKeys}`}
+                >
+                  {t.autoVictoryThreshold} {t.colonialKeys} {secondaryCurrent}/{def.autoVictoryColonialKeys}
+                </span>
               )}
             </div>
           ) : (
@@ -398,7 +458,7 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
             type="button"
             className="ie-mat-figure ie-mat-link"
             data-testid="ie-mat-projection"
-            onClick={() => onOpenReference?.("chart:map-flashpoints")}
+            onClick={() => (onOpenChart ?? onOpenReference)?.("chart:map-flashpoints")}
             title={bi(locale,
               "3.3.1: ports and naval bases next to a naval box, capped by naval units × 2",
               "3.3.1：海军区旁的港口与海军基地，上限为海军单位数 × 2")}
@@ -414,7 +474,7 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
             type="button"
             className="ie-mat-figure ie-mat-link"
             data-testid="ie-mat-reserves"
-            onClick={() => onOpenReference?.("chart:counter-count")}
+            onClick={() => (onOpenChart ?? onOpenReference)?.("chart:counter-count")}
             title={bi(locale, "Reserve armies held off map", "场外的预备军")}
           >
             <span className="ie-mat-figure-label">{t.reserves}</span>
@@ -473,6 +533,8 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
         </div>
       </div>
 
+      {/* 5. 个人信息: industry card, CP chain, Goals, and the printed display. */}
+      <h4 className="ie-mat-section" data-testid="ie-mat-personal-heading">{t.personalHeading}</h4>
       <div className="ie-mat-slots">
         <div className="ie-mat-slot" data-testid="ie-mat-industry-card">
           <span className="ie-mat-slot-label">{t.industryCard}</span>
@@ -524,7 +586,7 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, fo
         type="button"
         className="ie-mat-display"
         data-testid="ie-mat-display"
-        onClick={() => onOpenReference?.(displayAnchor(viewer))}
+        onClick={() => (onOpenDisplay ? onOpenDisplay() : onOpenReference?.(displayAnchor(viewer)))}
         title={bi(locale, "Open the printed player display", "打开印刷版玩家面板")}
       >
         {bi(locale, "Printed display", "印刷面板")} <Icon name="arrow-right" size={14}/>

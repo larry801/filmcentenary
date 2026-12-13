@@ -1246,13 +1246,6 @@
 .ie-turn-body .ie-log { height: auto; max-height: none; }
 
 /* ---------------------------------------------------------------- player mat */
-/* In the drawer the mat is a page-wide figure sheet, not a column. */
-.ie-ref-mat .ie-mat { height: auto; max-height: none; }
-.ie-ref-mat .ie-mat-grid, .ie-ref-mat .ie-mat-slots, .ie-ref-mat .ie-mat-characteristics,
-.ie-ref-mat .ie-mat-display { display: flex; }
-.ie-ref-mat .ie-mat-chips { display: none; }
-.ie-ref-mat-title { margin: 0 0 4px; font-size: var(--ie-font-xs); font-weight: 600; color: var(--ie-on-dark-2); }
-
 .ie-mat {
   position: relative;
   display: flex;

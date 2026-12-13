@@ -35,11 +35,19 @@ export interface MapHudHand {
   onToggle: () => void;
 }
 
+export interface MapHudPanel {
+  /** Whether the player panel is up (the button reflects it). */
+  open: boolean;
+  onToggle: () => void;
+}
+
 export interface MapHudProps {
   locale: "en" | "zh_CN";
   orders?: MapHudOrders;
   hand?: MapHudHand;
-  tools?: {clear: () => void; mat?: () => void; rules: () => void; log: () => void};
+  /** The independent player panel: my display and the six-power overview. */
+  panel?: MapHudPanel;
+  tools?: {clear: () => void; rules: () => void; log: () => void};
   /** The way out of full screen; omitted outside the mode, which has no exit. */
   onExit?: () => void;
   /** The toolbar's accessible name; the full-screen reading by default. */
@@ -47,7 +55,7 @@ export interface MapHudProps {
 }
 
 export const MapHud = ({
-  locale, orders, hand, onExit, label, tools,
+  locale, orders, hand, panel, onExit, label, tools,
 }: MapHudProps): JSX.Element => (
   <div
     className="ie-map-hud"
@@ -59,6 +67,21 @@ export const MapHud = ({
     {tools && <button type="button" className="ie-btn secondary ie-mini" onClick={tools.clear}>
       {bi(locale, "Select", "选择")}
     </button>}
+    {panel !== undefined && (
+      <button
+        type="button"
+        className="ie-btn secondary ie-mini"
+        data-testid="ie-map-hud-panel"
+        aria-expanded={panel.open}
+        aria-controls="ie-player-panel"
+        title={panel.open
+          ? bi(locale, "Close the player panel", "关闭玩家面板")
+          : bi(locale, "My display and the six powers", "我的面板与各国总览")}
+        onClick={panel.onToggle}
+      >
+        {bi(locale, "Player panel", "玩家面板")}
+      </button>
+    )}
     {orders !== undefined && (
       <button
         type="button"
@@ -96,7 +119,6 @@ export const MapHud = ({
       </button>
     )}
     {tools && <>
-      {tools.mat && <button type="button" className="ie-btn secondary ie-mini" onClick={tools.mat}>{bi(locale, "Mat", "国家面板")}</button>}
       <button type="button" className="ie-btn secondary ie-mini" onClick={tools.rules}>{bi(locale, "Rules", "规则")}</button>
       <button type="button" className="ie-btn secondary ie-mini" onClick={tools.log}>{bi(locale, "Log", "记录")}</button>
     </>}
