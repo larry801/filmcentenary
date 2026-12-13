@@ -139,6 +139,21 @@ const powerLabel = (value: unknown, locale: LogLocale): string => {
   return id;
 };
 
+export const industrializationText = (entry: LogTextEntry, locale: LogLocale) => {
+  const {cp, roll, drm, target, success, before, after} = entry.args ?? {};
+  const automatic = roll === null;
+  const outcome = automatic ? text(locale, "Automatic success", "自动成功")
+    : bool(success) ? text(locale, "Success", "成功") : text(locale, "Failure", "失败");
+  const note = !bool(success) ? text(locale, "Next attempt succeeds automatically", "下次投入工业化牌时自动成功")
+    : before === after ? text(locale, "Already at the limit", "已达上限") : "";
+  const change = `${text(locale, "Industry", "工业")} ${before} → ${after}`;
+  const modifier = `${num(drm) < 0 ? "−" : "+"} ${Math.abs(num(drm))} DRM`;
+  const total = num(roll) + num(cp) + num(drm);
+  const calculation = automatic ? text(locale, `${cp} CP · No roll`, `${cp} CP · 免掷骰`)
+    : `${text(locale, "Die", "骰点")} ${roll} + ${cp} CP ${modifier} = ${total} ${bool(success) ? "≥" : "<"} ${target}`;
+  return {power: powerLabel(entry.power, locale), card: cardName(entry.args?.card, locale), outcome, note, change, calculation};
+};
+
 const spaceName = (value: unknown, locale: LogLocale): string => {
   const id = str(value);
   if (id === "") return text(locale, "an unknown space", "未知地区");
@@ -2281,7 +2296,16 @@ const FORMATTERS: Record<string, Formatter> = {
 
   industrializeCard: (entry, locale) => {
     const card = cardLabel(entry.args?.card, locale);
-    return withActor(entry, locale, `industrialized ${card}.`, `将 ${card} 工业化。`);
+    return withActor(entry, locale, `committed ${card} to industrialization.`, `将 ${card} 投入工业化。`);
+  },
+
+  industrializationResolved: (entry, locale) => {
+    const card = cardLabel(entry.args?.card, locale);
+    const {outcome, note, change, calculation} = industrializationText(entry, locale);
+    return withActor(entry, locale,
+      `resolved industrialization with ${card} — ${outcome}. ${calculation}. ${change}.${note ? ` ${note}.` : ""}`,
+      `工业化${outcome}（${card}）。${calculation}。${change}。${note ? `${note}。` : ""}`,
+    );
   },
 
   cpChained: (entry, locale) => {

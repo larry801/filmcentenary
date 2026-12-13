@@ -91,6 +91,10 @@ describe("A75 Second Industrial Revolution scope", () => {
     // Die 2: the actor needs 3 with a cp-2 card and fails; others need 1 (2 for RU/OT).
     resolveEnd(G, makeCtx([2]));
 
+    const results = G.log.filter(entry => entry.key === "industrializationResolved");
+    expect(results).toHaveLength(POWERS.length);
+    expect(results.find(entry => entry.power === "UK")?.args).toMatchObject({roll: 2, drm: 0, success: false});
+    expect(results.find(entry => entry.power === "RU")?.args).toMatchObject({roll: 2, drm: 2, target: 6, success: true});
     expect(G.powers.UK.industry).toBe(before.UK);
     for (const power of POWERS) {
       if (power === "UK") continue;
