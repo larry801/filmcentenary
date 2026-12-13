@@ -148,6 +148,7 @@ export const attemptPacification = (
   const gainedControl = success && state.control !== power;
   const tracks = ["territorialKeys", "colonialKeys", "arabKeys"] as const;
   const keysBefore = tracks.map(track => ({track, before: G.powers[power][track] ?? 0}));
+  const reportId = `pacification-${G.turn}-${G.nextLogId}`;
   notePacificationAttempt(G, power, space);
   if (success) {
     // An uncontrolled space becomes controlled; an event marker in a space the
@@ -159,19 +160,20 @@ export const attemptPacification = (
     if (G.persistent?.goe === space) delete G.persistent.goe;
     if (G.persistent?.boers === space) delete G.persistent.boers;
     recomputeTracks(G);
+    log(G, power, "pacified", {space, roll, cost, target});
   } else {
     state.pacification = value + 1;
     state.pacificationMarker = true;
+    log(G, power, "pacificationFailed", {space, roll, cost, target});
   }
   G.pacificationReport = {
-    id: `pacification-${G.turn}-${G.nextLogId}`,
+    id: reportId,
     power, space, cost, dice, markerBefore: value, navalBonus, unitReasons: modifier.reasons,
     total: roll, target, success, gainedControl,
     markerAfter: state.pacificationMarker ? state.pacification : null,
     keyChanges: keysBefore.map(({track, before}) => ({track, before, after: G.powers[power][track] ?? 0}))
       .filter(({before, after}) => before !== after),
   };
-  log(G, power, success ? "pacified" : "pacificationFailed", {space, roll, cost, target});
 };
 
 /** 12.11.2's special targets: Graveyard of Empires 12+, the Boers 11+. */
