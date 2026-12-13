@@ -846,6 +846,27 @@
 
 .ie-city-of-light-cap { margin: var(--ie-space-2) 0 0; color: var(--ie-warn-text-dark); font-size: var(--ie-font-xs); }
 
+.ie-industrialization-modal { width: min(560px, 100%); }
+
+.ie-industry-result {
+  display: grid;
+  gap: var(--ie-space-1);
+  overflow-wrap: anywhere;
+  font-size: var(--ie-font-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.ie-industry-result + .ie-industry-result {
+  margin-top: var(--ie-space-2);
+  padding-top: var(--ie-space-2);
+  border-top: 1px solid var(--ie-rule);
+}
+
+.ie-industry-result header { display: flex; flex-wrap: wrap; gap: var(--ie-space-2); font-size: var(--ie-font-md); }
+.ie-industry-result header span { margin-left: auto; }
+.ie-industry-result .is-hit { color: var(--ie-ok-text-dark); }
+.ie-industry-result .is-miss, .ie-industry-note { color: var(--ie-warn-text-dark); }
+
 .ie-choice-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--ie-space-3); }
 
 .ie-choice-foot {

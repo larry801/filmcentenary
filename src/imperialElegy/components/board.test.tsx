@@ -48,10 +48,11 @@ import {HandChoices} from "./HandChoices";
 import {ieT} from "./i18n";
 import {ImperialElegyGameDef} from "../game";
 import {setupImperialElegy} from "../engine/setup";
+import {redactForView} from "../engine/privacy";
 import {CARDS} from "../constant/cards.data";
 import {CARD_BY_ID} from "../engine/deck";
 import {createWarState} from "../engine/limitedWar";
-import {resolveWar, surrender} from "../moves";
+import {chooseGoal, resolveEnd, resolveWar, surrender} from "../moves";
 import {advanceGwImpulse} from "../engine/greatWarFlow";
 import {scoreGame} from "../engine/victory";
 import {resolveAnchor} from "./ReferenceDrawer";
@@ -1269,6 +1270,59 @@ describe("the public battle result dialog", () => {
       notes: [],
     } as never;
     expect(html(G, "0")).not.toContain('data-testid="ie-battle-result-modal"');
+  });
+});
+
+describe("the industrialization result dialog", () => {
+  test("shows every investment to another seat after the turn advances, then leaves the results in the log", () => {
+    const G = freshGame();
+    const turn = G.turn;
+    G.phase = "end";
+    G.powers.GE.industry = 1;
+    G.powers.GE.industryCard = "IE-A027";
+    G.powers.GE.autoIndustry = true;
+    G.powers.RU.industryCard = "IE-A070";
+    resolveEnd(G, testCtx);
+
+    expect(G.turn).toBe(turn + 1);
+    const goalChoice = html(redactForView(G, "1"), "1");
+    expect(goalChoice).toContain('data-testid="ie-choice-modal"');
+    expect(goalChoice).not.toContain('data-testid="ie-industrialization-modal"');
+    const goal = String(G.powers.UK.flags.ngChoices).split(",")[0];
+    expect(chooseGoal(G, {...testCtx, playerID: "1"}, goal)).toBeUndefined();
+    const view = redactForView(G, "1");
+    const results = view.log.filter(entry => entry.key === "industrializationResolved");
+    expect(results).toMatchObject([
+      {turn, power: "GE", args: {card: "IE-A027", roll: null, success: true, before: 1, after: 2}},
+      {turn, power: "RU", args: {card: "IE-A070", cp: 2, roll: 1, target: 6, success: false}},
+    ]);
+    const markup = html(view, "1");
+    expect(markup).toContain(`第 ${turn} 回合 · 工业化结算`);
+    expect(markup).toContain('data-testid="ie-industrialization-dismiss"');
+    expect(markup).toMatch(/ie-industrialization-GE[^]*自动成功[^]*工业 1 → 2[^]*免掷骰/);
+    expect(markup).toMatch(/ie-industrialization-RU[^]*失败[^]*骰点 1 \+ 2 CP[^]*&lt; 6[^]*下次投入工业化牌时自动成功/);
+    expect(markup).not.toContain('data-testid="ie-industrialization-UK"');
+
+    resolveEnd(G, testCtx);
+    expect(html(G, null)).not.toContain('data-testid="ie-industrialization-modal"');
+    expect(G.log.filter(entry => entry.key === "industrializationResolved")).toHaveLength(2);
+  });
+
+  test("waits for a required decision while the end phase is suspended after 20.6", () => {
+    const G = freshGame();
+    G.phase = "end";
+    G.endPhase = {step: 8};
+    G.log.push({
+      id: G.nextLogId++, turn: G.turn, phase: "end", key: "industrializationResolved", power: "GE",
+      args: {card: "IE-A070", cp: 2, roll: 2, drm: 1, target: 5, success: true, before: 7, after: 7},
+    });
+    G.pending = {
+      id: "d-1", createdAt: 1, kind: "allianceTie", power: "GE", prompt: "Choose the shift",
+      options: [{id: "TE", label: "TE"}, {id: "TA", label: "TA"}],
+    };
+    expect(html(G, "0")).not.toContain('data-testid="ie-industrialization-modal"');
+    G.pending = null;
+    expect(html(G, "0")).toMatch(/ie-industrialization-GE[^]*成功[^]*工业 7 → 7[^]*骰点 2 \+ 2 CP \+ 1 DRM = 5 ≥ 5[^]*已达上限/);
   });
 });
 

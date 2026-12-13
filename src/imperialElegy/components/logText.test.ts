@@ -301,6 +301,9 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   joinYourCountrysArmy: {key: "joinYourCountrysArmy", power: "UK", args: {armies: 2}},
   joinYourCountrysArmyLimited: {key: "joinYourCountrysArmyLimited", power: "UK", args: {gained: 3, placeable: 1}},
   industrializeCard: {key: "industrializeCard", power: "GE", args: {card: CARD_ID}},
+  industrializationResolved: {key: "industrializationResolved", power: "RU", args: {
+    card: CARD_ID, cp: 1, roll: 3, drm: 1, target: 6, success: false, before: 2, after: 2,
+  }},
   cpChained: {key: "cpChained", power: "GE", args: {card: CARD_ID}},
   cpChainUsed: {key: "cpChainUsed", power: "GE", args: {card: CARD_ID, cp: 4}},
   eliteCorpsGained: {key: "eliteCorpsGained", power: "GE", args: {space: "berlin", count: 2}},

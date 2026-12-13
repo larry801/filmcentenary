@@ -48,6 +48,7 @@ import {DecisionModal} from "./DecisionModal";
 import {BattleResultModal} from "./BattleResultModal";
 import {CityOfLightResultModal} from "./CityOfLightResultModal";
 import {ItalyTableResultModal} from "./ItalyTableResultModal";
+import {IndustrializationResultModal} from "./IndustrializationResultModal";
 import {Toast} from "./Toast";
 import {SettlementPanel} from "./SettlementPanel";
 import {readShowUnavailable, writeShowUnavailable} from "./preferences";
@@ -664,27 +665,23 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
    */
   const cityOfLightReport = G.cityOfLightReport ?? null;
   const [dismissedCityOfLightReport, setDismissedCityOfLightReport] = React.useState<string | null>(null);
-  const cityOfLightReportOpen = !review && cityOfLightReport !== null &&
-    cityOfLightReport.id !== dismissedCityOfLightReport &&
-    isCurrentSeat &&
-    G.battle === null &&
-    G.result === null &&
-    !decisionModalOpen &&
-    !choiceModalOpen &&
-    !battleReportOpen;
+  const canShowRollReport = !review && isCurrentSeat && G.battle === null && G.result === null &&
+    !decisionModalOpen && !choiceModalOpen && !battleReportOpen;
+  const cityOfLightReportOpen = canShowRollReport && cityOfLightReport !== null &&
+    cityOfLightReport.id !== dismissedCityOfLightReport;
 
   /** 22.1/22.3.1: the Italy table's narrative result, queued behind the other reports. */
   const italyTableReport = G.italyTableReport ?? null;
   const [dismissedItalyTableReport, setDismissedItalyTableReport] = React.useState<string | null>(null);
-  const italyTableReportOpen = !review && italyTableReport !== null &&
-    italyTableReport.id !== dismissedItalyTableReport &&
-    isCurrentSeat &&
-    G.battle === null &&
-    G.result === null &&
-    !decisionModalOpen &&
-    !choiceModalOpen &&
-    !battleReportOpen &&
-    !cityOfLightReportOpen;
+  const italyTableReportOpen = canShowRollReport && !cityOfLightReportOpen && italyTableReport !== null &&
+    italyTableReport.id !== dismissedItalyTableReport;
+
+  const [dismissedIndustryTurn, setDismissedIndustryTurn] = React.useState<number | null>(null);
+  const endingTurn = G.endPhase ? G.turn : Number(G.flags.turnEnded);
+  const industryResults = G.phase === "end" && endingTurn !== dismissedIndustryTurn &&
+    canShowRollReport && !cityOfLightReportOpen && !italyTableReportOpen && !publicPower
+    ? G.log.filter(entry => entry.turn === endingTurn && entry.key === "industrializationResolved")
+    : [];
 
   /**
    * The optional prep discard is skippable, so it stays one line atop the Actions
@@ -1378,6 +1375,14 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           if (italyTableReport !== null) setDismissedItalyTableReport(italyTableReport.id);
         }}
       />
+
+      {industryResults.length > 0 && (
+        <IndustrializationResultModal
+          entries={industryResults}
+          locale={locale}
+          onClose={() => setDismissedIndustryTurn(endingTurn)}
+        />
+      )}
 
       {/* A refused move is explained here: the engine answers a bare
           INVALID_MOVE, so the board says what it tried and why it is not allowed,

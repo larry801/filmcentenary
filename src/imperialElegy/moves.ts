@@ -32,14 +32,12 @@ import {
   settleDeals,
 } from "./engine/negotiation";
 import {
-  autoIndustrySuccess,
   cpChainResolution,
   cpChainSpent,
   CP_CHAIN_MAX_CARDS,
   CP_CHAIN_SINGLE_ACTION_CAP,
   decadeForTurn,
   endPhaseOrder,
-  industryRollNeeded,
   reserveRemaining,
 } from "./engine/economy";
 import {
@@ -7187,17 +7185,19 @@ const endPhaseIndustrialization = (G: ImperialElegyState, ctx: Ctx): void => {
   for (const power of POWERS) {
     const p = G.powers[power];
     if (p.industryCard) {
-      const cp = cardById(p.industryCard).cp;
-      const needed = industryRollNeeded(G, power, cp);
+      const {cp, kind} = cardById(p.industryCard);
+      const {autoSuccess, target, drm, rollNeeded} = industryRoll(G, power, cp);
+      const before = p.industry;
       // 12.13: a card of any CP value succeeds automatically on the auto side.
-      if (autoIndustrySuccess(G, power) || die(ctx, 6) >= needed) {
-        p.industry = Math.min(maxIndustryOf(G, power), p.industry + 1);
-        p.autoIndustry = false;
-      } else {
-        p.autoIndustry = true;
-      }
+      const roll = autoSuccess ? null : die(ctx, 6);
+      const success = roll === null || roll >= rollNeeded;
+      if (success) p.industry = Math.min(maxIndustryOf(G, power), before + 1);
+      p.autoIndustry = !success;
+      log(G, power, "industrializationResolved", {
+        card: p.industryCard, cp, roll, drm, target, success, before, after: p.industry,
+      });
       // A home card belongs to its home slot: industrialization returns it there instead of discarding it.
-      if (cardById(p.industryCard).kind !== "home") G.discard.push(p.industryCard);
+      if (kind !== "home") G.discard.push(p.industryCard);
       p.industryCard = null;
     }
     p.flags.industryDrm = 0;
