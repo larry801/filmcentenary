@@ -275,6 +275,7 @@ export interface ScoreBreakdown {
   stabilityVp: number;
   /** End-of-game half of rule 33.5 (2 VP while Russia holds Istanbul). */
   secondRomeVp: number;
+  gwVictoryBonus: number;
   total: number;
 }
 

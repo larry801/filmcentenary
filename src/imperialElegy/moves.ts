@@ -34,6 +34,7 @@ import {
 import {
   autoIndustrySuccess,
   cpChainResolution,
+  cpChainSpent,
   CP_CHAIN_MAX_CARDS,
   CP_CHAIN_SINGLE_ACTION_CAP,
   decadeForTurn,
@@ -266,7 +267,7 @@ import {
   pacificationProblem,
 } from "./engine/pacification";
 import {phaseActionProblem, type ActionFamily} from "./engine/phaseActions";
-import {checkGermanUnification, checkAutoVictory, finishGame, finishScenario, scoreGame} from "./engine/victory";
+import {checkGermanUnification, resolveAutoVictory, gameOutcome, finishScenario, scoreGame} from "./engine/victory";
 import {
   blocksUkAmphibiousPort,
   buildPointsRemaining,
@@ -391,7 +392,7 @@ import {
   seekingAidSlots,
   settleLimitedWar,
   sidePowers,
-  truceRivals,
+  joinBreaksTruce,
   validateWarAim,
   warBudgetFor,
   warDeclaredDefenders,
@@ -515,6 +516,7 @@ const clearWarImpulseSpend = (G: ImperialElegyState): void => {
 const addLog = log;
 
 const clearCpChainPhaseFlags = (G: ImperialElegyState): void => {
+  for (const power of POWERS) delete G.powers[power].flags.cpChainSpent;
   delete G.flags.cpChainActive;
   delete G.flags.cpChainActionUsed;
   delete G.flags.cpChainSpent;
@@ -562,11 +564,7 @@ const finishImpulse = (G: ImperialElegyState, ctx: Ctx): void => {
     G.cpRemaining = 0;
     checkGermanUnification(G, ctx);
     checkItalianUnification(G, ctx, G.activePower);
-    const auto = checkAutoVictory(G);
-    if (auto !== null) {
-      finishGame(G, `autoVictory:${auto}`);
-      return;
-    }
+    if (resolveAutoVictory(G)) return;
     const withCards = POWERS.filter((p) => G.powers[p].hand.length > 0 && !G.passed.includes(p));
     if (G.passed.length >= POWERS.length || withCards.length === 0) {
       endActionPhase(G, ctx);
@@ -628,7 +626,10 @@ export const playCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId, mode: 
   G.powers[power].hand = G.powers[power].hand.filter((id) => id !== cardId);
   if (auxFreePlay) delete G.powers[power].flags.auxArmesFreePlay;
   if (G.powers[power].selectedHomeCard === cardId) G.powers[power].selectedHomeCard = null;
-  if (G.phase === "action") G.powers[power].flags.actionCpSpentThisImpulse = true;
+  if (G.phase === "action") {
+    G.passed = [];
+    G.powers[power].flags.actionCpSpentThisImpulse = true;
+  }
   // A099 Dreadnought: "if this is the first card you play this turn" — `firstCardPlayTurn` records the last play.
   G.flags.firstCardThisTurn = G.flags.firstCardPlayTurn !== G.turn;
   G.flags.firstCardPlayTurn = G.turn;
@@ -717,9 +718,8 @@ export const playCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId, mode: 
 export const canPassNow = (G: ImperialElegyState, power: Power): boolean => {
   const p = G.powers[power];
   const limit = power === "UK" ? 2 : 1;
-  const onlyReactive = p.hand.length > 0 && p.hand.every((id) => ["response", "combat"].includes(cardById(id).type));
   if (passRestriction(G, power).forced) return false;
-  if (p.hand.length > limit && !onlyReactive) return false;
+  if (p.hand.length > limit) return false;
   return !p.hand.some((id) => {
     const card = cardById(id);
     return card.kind === "home" || card.type === "mandatory" || card.type === "mandatoryResponse" || (power === "AU" && id === "IE-A047");
@@ -2447,6 +2447,7 @@ export const industrialize = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): 
     return INVALID_MOVE;
   }
   p.hand = p.hand.filter((id) => id !== cardId);
+  G.passed = [];
   p.industryCard = cardId;
   if (p.selectedHomeCard === cardId) p.selectedHomeCard = null;
   log(G, power, "industrializeCard", {card: cardId});
@@ -2675,6 +2676,7 @@ export const cpChain = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): string
   const card = cardById(cardId);
   p.hand = p.hand.filter((id) => id !== cardId);
   p.cpChain.push(cardId);
+  G.passed = [];
   log(G, power, "cpChained", {card: cardId});
   // 12.14: a mandatory event played into the chain still triggers now (the rule text is "played into the CP chain").
   if (card.type === "mandatory" || card.type === "mandatoryResponse") {
@@ -2699,7 +2701,7 @@ export const useCpChain = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): str
   if (G.phase !== "action" || G.pending !== null) return INVALID_MOVE;
   // 12.14: the chain-funded action starts with no CP in hand; the funding card comes from hand (errata), not from the chain.
   if (G.cpRemaining > 0) return INVALID_MOVE;
-  if (G.flags.cpChainSpent === true) return INVALID_MOVE;
+  if (cpChainSpent(G, power)) return INVALID_MOVE;
   const p = G.powers[power];
   if (p.cpChain.length === 0) return INVALID_MOVE;
   if (!p.hand.includes(cardId)) return INVALID_MOVE;
@@ -2716,8 +2718,7 @@ export const useCpChain = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): str
   // One action cannot exceed 4 CP: the card's CP plus the chain's share are one budget.
   G.cpRemaining = Math.min(G.cpRemaining + resolved.cpSpendable, CP_CHAIN_SINGLE_ACTION_CAP);
   G.flags.cpChainActive = true;
-  G.flags.cpChainSpent = true;
-  G.flags.cpChainPower = power;
+  p.flags.cpChainSpent = true;
   G.flags.cpChainActionUsed = false;
   log(G, power, "cpChainUsed", {card: cardId, cp: G.cpRemaining});
   return undefined;
@@ -4570,6 +4571,16 @@ const resolveWarPeaceAnswer = (
 ): string | void => {
   const war = G.war;
   if (!war || pending.kind !== "warPeace") return INVALID_MOVE;
+  if (pending.context?.kind === "treatyConsent") {
+    const original = pending.context.original as PendingDecision;
+    const optionId = String(pending.context.optionId);
+    if (!accept) {
+      G.pending = null;
+      openDecision(G, ctx, {...original, options: original.options.filter((entry) => entry.id !== optionId)});
+      return undefined;
+    }
+    return resolveWarTreatyPending(G, ctx, original, optionId, pending.power);
+  }
   const proposer = pending.context?.proposer;
   const kind = pending.context?.kind;
   if (!isPower(proposer) || (kind !== "negotiated" && kind !== "white")) return INVALID_MOVE;
@@ -5396,6 +5407,7 @@ const resolveWarTreatyPending = (
   ctx: Ctx,
   pending: PendingDecision,
   optionId: string,
+  consent?: Power,
 ): string | void => {
   const war = G.war;
   const victory = victoryFromTreatyPending(pending);
@@ -5424,8 +5436,20 @@ const resolveWarTreatyPending = (
     // No legal follow-up space: fall through to the entry's validated default.
   }
 
-  const result = applyTreatyChoice(G, pending, optionId);
+  const result = applyTreatyChoice(G, pending, optionId, {consent});
   if (!result.ok) {
+    const target = result.result?.target;
+    if (isPower(target) && result.result?.issues.length === 1 && result.result.issues[0].code === "consent-required") {
+      G.pending = null;
+      openDecision(G, ctx, {
+        kind: "warPeace", power: target, blocking: true,
+        prompt: `Accept the negotiated treaty? ${chosen.label}`,
+        promptZh: `同意这项和约条款吗？${chosen.labelZh ?? chosen.label}`,
+        options: [{id: "accept", label: "Accept", labelZh: "同意"}, {id: "decline", label: "Decline", labelZh: "拒绝"}],
+        context: {kind: "treatyConsent", original: pending, optionId},
+      });
+      return undefined;
+    }
     // 33.2.2: a stale or forged cession into independent India is rejected and logged; the decision stays open for another choice.
     if (result.issues.includes("independent-india")) {
       log(G, pending.power, "indiaMarkerRejected", {space: "india", marker: "control"});
@@ -6992,7 +7016,7 @@ export const endPhaseTurn = (G: ImperialElegyState, ctx: Ctx): string | void => 
     // 2.2.1: "at the end of turn 7 (or the end of the scenario)"; the scenario window replaces the hard-coded turn 7.
     if (Number(G.flags.turnEnded ?? 0) >= campaignWindow(G).last) {
       finishScenario(G, ctx);
-      eventsOf(ctx).endGame({winner: G.result?.winners[0] ?? "GE"});
+      eventsOf(ctx).endGame(gameOutcome(G));
     } else {
       G.phase = "prep";
       applyPrepCharacteristics(G);
@@ -7954,7 +7978,7 @@ const resolveWarAllyConsent = (
   const ally = pending.context?.ally;
   if (!isPower(caller) || !isPower(ally)) return INVALID_MOVE;
   const war = G.war;
-  if (!war) return INVALID_MOVE;
+  if (!war || G.phase !== "wartime" || war.status !== "alliance" || G.battle) return INVALID_MOVE;
 
   if (accept) {
     const cardId =
@@ -7980,8 +8004,7 @@ const resolveWarAllyConsent = (
         ? "defender"
         : null;
   // Rule 14.0 exception: a refusal forced by a truce carries no penalty.
-  const opposing = side === null ? [] : sidePowers(war, side === "attacker" ? "defender" : "attacker");
-  const exemptForTruce = truceRivals(G, ally).some((rival) => opposing.includes(rival));
+  const exemptForTruce = side !== null && joinBreaksTruce(G, war, ally, side);
   applyAllyRefusal(G, war, caller, ally, {exemptForTruce}, ctx);
   const refused = war.refusedAllies ?? (war.refusedAllies = []);
   if (!refused.includes(ally)) refused.push(ally);
@@ -8002,7 +8025,6 @@ export const callWarAlly = (G: ImperialElegyState, ctx: Ctx, ally: Power): strin
     power === "UK" && G.war.defender === "UK" && G.war.status === "alliance";
   // Rule 14.0: only a primary belligerent may call an ally, the ally must be in the same alliance box (or neutral under 33.2), and its joining card must be playable.
   const call = allyCallEligibility(G, G.war, power, ally, {
-    truceWith: truceRivals(G, ally),
     statusQuo,
   });
   if (!call.ok) return INVALID_MOVE;
@@ -8123,7 +8145,7 @@ export const playBalanceOfPower = (G: ImperialElegyState, ctx: Ctx): string | vo
   // 15.4.2: an unaided non-player defender has no player to accept, so no decision opens (13.4.2 is the only route to a defending player).
   if (!isPower(war.defender)) return INVALID_MOVE;
   // Rule 13.5: the UK cannot enter a war against a power it holds a truce with.
-  if (hasTruce(G, "UK", war.attacker)) return INVALID_MOVE;
+  if (joinBreaksTruce(G, war, "UK", "defender")) return INVALID_MOVE;
   // 8.1.2: a power inside an alliance box cannot join the other side.
   const ukSide = sideOfAllianceBox(G.powers.UK.alliance);
   if (ukSide !== null && ukSide === sideOfAllianceBox(G.powers[war.attacker].alliance)) {
@@ -8171,6 +8193,7 @@ const resolveBalanceOfPower = (
     return undefined;
   }
   // 14.1: the UK becomes the defending primary if the defender accepts; the original defender stays as an ally, so the settlement helpers keep their invariants.
+  if (joinBreaksTruce(G, war, "UK", "defender")) return INVALID_MOVE;
   war.defenderAllies = [defender, ...war.defenderAllies.filter((power) => power !== defender)];
   war.defender = "UK";
   war.budgets.UK = warBudgetFor(G, "UK", cardById(BALANCE_OF_POWER_CARD).cp);

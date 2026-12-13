@@ -11,7 +11,7 @@ import {MINOR_POWER_HOMES} from "../constant/setup";
 import {cpBudgetFor, friendlySpace, gwAllyImpulseFor, hasLoc, isArmyKind, isHomeSpace, landStackingLimit, landUnitsIn, minorAlliesOf, navalUnitsIn, ownsKey, warDeclarationEntitlement} from "../engine/rules";
 import {CARD_BY_ID, cardById, decadeLabel} from "../engine/deck";
 import {Decade} from "../constant/cards";
-import {cpChainResolution} from "../engine/economy";
+import {cpChainResolution, cpChainSpent} from "../engine/economy";
 import {GOALS_BY_ID} from "../constant/goals";
 import {decidingText, ieT} from "./i18n";
 import {cardDisplayName} from "./cardDisplay";
@@ -21,7 +21,7 @@ import {planNavalTransport} from "../engine/navalMovement";
 import {AU_NATIONALITIES, auIncorporateDecision, auRightsDecision, canGrantCitizenship, jihadUse, passRestriction, superiorStaffWorkFreeDeploy, TSRR_RAIL_ARMY_KINDS, tsrrRail} from "../engine/characteristics";
 import {easternAmbitionsDecision as easternAmbitionsDecisionFn} from "../moves";
 import {polishController, polishRecruitDecision} from "../engine/poland";
-import {deployReserveLimit, loneMinorDefender, minorWarAlly, rapidMobilizationFreeDeploy} from "../engine/limitedWar";
+import {deployReserveLimit, joinBreaksTruce, loneMinorDefender, minorTruceRivals, minorWarAlly, rapidMobilizationFreeDeploy, sidePowers} from "../engine/limitedWar";
 import {italyAllianceBox, italyAllianceSide} from "../engine/italyEntry";
 import {gwDraftProblem, isIndependentItaly} from "../engine/greatWarFlow";
 import {currentGwImpulse, gwActionAllowance, gwCanEndTurn, gwFinishImpulseProblem} from "../engine/gwImpulse";
@@ -1460,16 +1460,18 @@ export const useBoardModel = ({
   const warStatusLabel = war ? warStatusLabels[war.status] ?? war.status : "";
   const warAimLabel = (aim: string | null): string =>
     aim === "conquest" ? t.conquest : aim === "liberation" ? t.liberation : aim === "unification" ? t.unification : "—";
-  const callableAllies = war && viewer !== null && war.forbidPlayerJoins !== true
-    ? POWER_KEYS.filter((p) => p !== viewer && !warBelligerents.includes(p) && (handCounts[p] ?? G.powers[p].hand.length) > 0)
+  const callableAllies = war?.status === "alliance" && viewer !== null && war.forbidPlayerJoins !== true
+    ? POWER_KEYS.filter((p) => p !== viewer && !warBelligerents.includes(p) && (handCounts[p] ?? G.powers[p].hand.length) > 0 &&
+      !joinBreaksTruce(G, war, p, viewer === war.attacker ? "attacker" : "defender"))
     : [];
   const warAllyValue = callableAllies.includes(warAlly) ? warAlly : callableAllies[0];
-  const callableMinors = war && viewer !== null && (viewer === war.attacker || viewer === war.defender)
+  const callableMinors = war?.status === "alliance" && viewer !== null && (viewer === war.attacker || viewer === war.defender)
     ? [
       // 14.0: "all minor power allies, and a unified Italy, join the war at the primary
       // belligerent's discretion."  Italy has no `MINOR_POWER_HOMES` row, so it is explicit.
       ...(G.persistent.italyUnified === true &&
         minorWarAlly(G, "Italy") === viewer &&
+        !sidePowers(war, viewer === war.attacker ? "defender" : "attacker").some((enemy) => minorTruceRivals(G, enemy).includes("Italy")) &&
         !war.attackerMinors.includes("Italy") &&
         !war.defenderMinors.includes("Italy")
         ? ["Italy"]
@@ -1701,7 +1703,7 @@ export const useBoardModel = ({
     hand.some((id) => cardById(id).type === "response" && responseCardEligibility(G, viewer, id).ok);
 
   const chainInfo = viewer !== null && me !== null ? cpChainResolution(G, viewer) : null;
-  const chainUsed = G.flags.cpChainSpent === true;
+  const chainUsed = viewer !== null && cpChainSpent(G, viewer);
   const chainNonEmpty = me !== null && me.cpChain.length > 0;
   const chainReady = viewer !== null && me !== null && !eliminated && isActive && phase === "action" &&
     pending === null && G.cpRemaining === 0 && chainNonEmpty && !chainUsed && (chainInfo?.cpSpendable ?? 0) > 0;

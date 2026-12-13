@@ -121,6 +121,20 @@ const landFixture = (spaces: LandSpaces): {
 };
 
 describe("18.7 ordinary land retreat choice", () => {
+  test("occupation overrides control in both directions", () => {
+    const {G, ctx} = landFixture({bavaria: "FR", silesia: "GE", bohemia: "GE"});
+    G.spaces.bavaria.occupiedBy = "GE";
+    G.spaces.silesia.occupiedBy = "UK";
+    G.spaces.bohemia.occupiedBy = "FR";
+    G.spaces.berlin.occupiedBy = "FR";
+    finishBattle(G, ctx);
+    const ids = G.pending!.options.map((entry) => entry.id);
+    expect(ids.join()).toContain("silesia");
+    expect(ids.join()).toContain("bohemia");
+    expect(ids.join()).not.toContain("bavaria");
+    expect(resolvePending(G, ctx, "bavaria")).toBe(INVALID_MOVE);
+  });
+
   test("units with different legal spaces get one split decision", () => {
     const {G, ctx, fr, uk} = landFixture({bavaria: "FR", silesia: "UK", bohemia: "FR"});
     finishBattle(G, ctx);

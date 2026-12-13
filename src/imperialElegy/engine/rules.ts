@@ -2578,6 +2578,8 @@ export const setSpaceControl = (
   if (!state) return false;
   const changed = state.control !== control;
   state.control = control;
+  if (changed && isPower(control)) G.flags.controlChanged = true;
+  if (space === "istanbul") setSpaceControl(G, "dardanelles", control, options);
   // A control write supersedes any 15.3 occupation even when the value is unchanged
   // (a treaty freeing a home space that still carried an enemy marker).
   if (control !== null && control !== undefined && options.preserveOccupation !== true) {

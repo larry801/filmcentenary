@@ -63,6 +63,8 @@ describe("14.0 unified Italy joins at the primary's discretion", () => {
     const G = italyState();
     const war = warWithItaly(G);
     war.attackerMinors = [];
+    expect(joinWarAsMinor(G, war, "UK", "Italy").reason).toBe("wrong-step");
+    war.status = "alliance";
     const joined = joinWarAsMinor(G, war, "UK", "Italy");
     expect(joined.applied).toBe(true);
     expect(war.attackerMinors).toContain("Italy");

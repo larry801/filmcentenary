@@ -108,6 +108,12 @@ export const ScorePanel = ({G, locale, viewer, goalCounts}: ScorePanelProps) => 
                   <span className="ie-score-label">{bi(locale, "Stability", "稳定度")}</span>
                   <span className="ie-score-value">+{breakdown.stabilityVp}</span>
                 </li>
+                {!!breakdown.gwVictoryBonus && (
+                  <li data-testid={`ie-score-${power}-gw-bonus`}>
+                    <span className="ie-score-label">{bi(locale, "Great War victory", "大战胜利")}</span>
+                    <span className="ie-score-value">{breakdown.gwVictoryBonus > 0 ? "+" : ""}{breakdown.gwVictoryBonus}</span>
+                  </li>
+                )}
                 {breakdown.secondRomeVp > 0 && (
                   <li data-testid={`ie-score-${power}-second-rome`}>
                     <span className="ie-score-label">{bi(locale, "Second Rome (Istanbul)", "第二罗马（伊斯坦布尔）")}</span>

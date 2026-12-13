@@ -131,6 +131,10 @@ export interface CpChainResolution {
  * of the action phase.  The chain therefore grants CP within the current action
  * phase only: nothing returns to hand and no CP survives to the next turn.
  */
+export const cpChainSpent = (G: ImperialElegyState, power: Power): boolean =>
+  G.powers[power].flags.cpChainSpent === true ||
+  (G.flags.cpChainSpent === true && (G.flags.cpChainPower ?? G.activePower) === power);
+
 export const cpChainResolution = (G: ImperialElegyState, power: Power): CpChainResolution => {
   const cards = [...G.powers[power].cpChain];
   const cpGranted = cards.reduce((sum, id) => sum + cardById(id).cp, 0);

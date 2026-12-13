@@ -498,13 +498,13 @@ describe("Imperial Elegy board controls", () => {
 
     // Once used, the chain stays disabled for the phase; faceup cards stay visible.
     G.cpRemaining = 0;
-    G.flags.cpChainSpent = true;
+    G.powers.GE.flags.cpChainSpent = true;
     const used = html(G, "0");
     expect(buttonTag(used, "ie-use-cp-chain")).toContain("disabled");
     expect(used).toContain("本行动阶段已使用");
     expect(used).toContain(first.titleZh);
 
-    G.flags.cpChainSpent = false;
+    G.powers.GE.flags.cpChainSpent = false;
     const inactive = html(G, "1");
     expect(inactive).toContain("data-testid=\"ie-cp-chain\"");
     expect(buttonTag(inactive, "ie-use-cp-chain")).toContain("disabled");

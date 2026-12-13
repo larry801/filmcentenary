@@ -132,6 +132,8 @@ test("war declaration helpers expose the conquest penalty and base budget", () =
 test("call-ally eligibility grants the joining side and a card + industry budget", () => {
   const G = fresh();
   const war = newWar(G);
+  G.phase = "wartime";
+  war.status = "alliance";
   G.powers.GE.alliance = "taCommitted";
   G.powers.RU.alliance = "taCommitted";
 
@@ -169,6 +171,8 @@ test("ally refusal penalties and truce exemption", () => {
   G.powers.GE.alliance = "taCommitted";
   G.powers.RU.alliance = "taCommitted";
   const war = newWar(G);
+  G.phase = "wartime";
+  war.status = "alliance";
   const truce = allyCallEligibility(G, war, "GE", "RU", {truceWith: ["AU"]});
   expect(truce.reason).toBe("truce");
   expect(truce.refusal).toEqual({stability: 0, neutralInfluence: 0, exemptForTruce: true});
@@ -177,6 +181,8 @@ test("ally refusal penalties and truce exemption", () => {
 test("minor allies join their caller's side for free", () => {
   const G = fresh();
   const war = newWar(G);
+  G.phase = "wartime";
+  war.status = "alliance";
   G.spaces.bavaria.ally = "GE";
   const joined = joinWarAsMinor(G, war, "GE", "Bavaria");
   expect(joined).toMatchObject({ok: true, side: "attacker", applied: true});
@@ -370,8 +376,9 @@ test("treaty: realignment and war reparations", () => {
   G.spaces.hanover.ally = "AU";
   G.spaces.bohemia.occupiedBy = "GE";
   G.spaces.tyrol.occupiedBy = "GE";
+  war.victor = "attacker";
   const victory = classifyVictory(G, war);
-  expect(victory.kind).toBe("normal");
+  expect(victory.kind).toBe("major");
 
   const realignment = applyTreaty(G, war, victory, {option: "realignment", minor: "Hanover"});
   expect(realignment.applied).toBe(true);

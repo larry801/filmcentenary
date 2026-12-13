@@ -298,7 +298,7 @@ test("two chained cards fund one action of at most 4 CP and are discarded at act
   expect(useCpChain(G, ctx, fund)).toBeUndefined();
   expect(G.cpRemaining).toBe(4);
   expect(G.flags.cpChainActive).toBe(true);
-  expect(G.flags.cpChainSpent).toBe(true);
+  expect(G.powers.GE.flags.cpChainSpent).toBe(true);
   // The physical cards stay faceup until the action phase ends.
   expect(G.powers.GE.cpChain).toEqual([four, two]);
 
@@ -311,7 +311,7 @@ test("two chained cards fund one action of at most 4 CP and are discarded at act
   expect(G.powers.GE.cpChain).toEqual([]);
   expect(G.discard).toEqual(expect.arrayContaining([four, two]));
   expect(G.flags.cpChainActive).toBeUndefined();
-  expect(G.flags.cpChainSpent).toBeUndefined();
+  expect(G.powers.GE.flags.cpChainSpent).toBeUndefined();
 
   beginAction(G);
   expect(G.cpRemaining).toBe(0);

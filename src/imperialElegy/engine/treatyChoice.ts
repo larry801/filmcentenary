@@ -31,7 +31,7 @@ import {
   TreatyResult,
   VictoryClassification,
   applyTreaty,
-  canApplyTreaty,
+  canApplyTreaty as validateTreaty,
   classifyVictory,
   firstTreatySide,
   warRequiresMandatoryCession,
@@ -240,6 +240,9 @@ const entryExtras = (meta: EntryMeta): Pick<
   winnerLabel: beneficiaryLabel(meta.beneficiary),
 });
 
+const canOfferTreaty = (G: ImperialElegyState, war: WarState, victory: VictoryClassification, choice: TreatyChoice) =>
+  validateTreaty(G, war, victory, choice, isPower(choice.target) ? choice.target : undefined);
+
 const entryForTerritorialCession = (
   G: ImperialElegyState,
   war: WarState,
@@ -253,7 +256,7 @@ const entryForTerritorialCession = (
     ? italyKnockoutCessionSpaces(G, war, meta.imposingSide)
     : [...new Set(war.objectives)]).filter((space) => !isIndependentIndia(G, space));
   for (const spaces of nonEmptySubsets(objectives)) {
-    const validation = canApplyTreaty(G, war, victory, {
+    const validation = canOfferTreaty(G, war, victory, {
       option: "territorialCession",
       spaces,
       beneficiary: meta.beneficiary,
@@ -292,7 +295,7 @@ const entryForRealignment = (
     ...Object.values(G.spaces).flatMap((state) => state.independentHome ? [state.independentHome.power] : []),
   ]);
   for (const minor of minorNames) {
-    const validation = canApplyTreaty(G, war, victory, {
+    const validation = canOfferTreaty(G, war, victory, {
       option: "realignment",
       minor,
       beneficiary: meta.beneficiary,
@@ -308,7 +311,7 @@ const entryForRealignment = (
   // The GE unification special case realigns every German minor of the loser
   // without naming a minor (limitedWar.applyTreaty handles it).
   if (choice === null) {
-    const validation = canApplyTreaty(G, war, victory, {
+    const validation = canOfferTreaty(G, war, victory, {
       option: "realignment",
       beneficiary: meta.beneficiary,
       ...choiceTarget(meta),
@@ -337,7 +340,7 @@ const entryForWarReparations = (
   victory: VictoryClassification,
   meta: EntryMeta,
 ): TreatyOptionEntry | null => {
-  const validation = canApplyTreaty(G, war, victory, {
+  const validation = canOfferTreaty(G, war, victory, {
     option: "warReparations",
     beneficiary: meta.beneficiary,
     ...choiceTarget(meta),
@@ -371,7 +374,7 @@ const entryForSpaceOption = (
   let choice: TreatyChoice | null = null;
 
   for (const space of candidates) {
-    const validation = canApplyTreaty(G, war, victory, {
+    const validation = canOfferTreaty(G, war, victory, {
       option,
       space,
       beneficiary: meta.beneficiary,
@@ -415,7 +418,7 @@ const entriesForLiberation = (
         option: "righteousDefense", righteousMode: "liberate", nationality, space,
         beneficiary: meta.primaryBeneficiary, ...choiceTarget(meta),
       };
-      if (!canApplyTreaty(G, war, victory, choice).ok) continue;
+      if (!canOfferTreaty(G, war, victory, choice).ok) continue;
       entries.push({
         ...entryExtras(meta), id: `${entryId("righteousDefense", meta)}:liberate:${space}:${nationality}`,
         option: "righteousDefense", label: `Righteous Defense — liberate ${nationality} in ${spaceLabel(space, "en")}`,
@@ -649,13 +652,10 @@ export const treatyOptionsFor = (
   }
   const pickPlans: PickPlan[] = [];
   if (primaryTarget !== null && primaryEnabled) {
-    pickPlans.push({
-      target: primaryTarget,
-      pick: "primary",
-      imposingSide: firstSide,
-      chooser: firstPrimary,
-      knockoutTargets: firstTargets,
-    });
+    for (const target of new Set([primaryTarget, ...sidePowers(war, secondSide)])) {
+      if (victory.allyKnockouts.some((entry) => entry.power === target)) continue;
+      pickPlans.push({target, pick: "primary", imposingSide: firstSide, chooser: firstPrimary, knockoutTargets: firstTargets});
+    }
   }
   if (knockoutAllowed) {
     for (const knockout of firstEntries) {
@@ -810,7 +810,7 @@ const treatyTargetLabel = (target: EntryMeta["target"], locale: "en" | "zh_CN" =
 
 const pendingOptionFor = (entry: TreatyOptionEntry): PendingOption => {
   const label = entry.winnerLabel ? `${entry.label} (${entry.winnerLabel})` : entry.label;
-  const knockout = entry.pick === "knockout" || entry.pick === "loserKnockout";
+  const knockout = entry.choice.target !== undefined;
   const knockedOut = treatyTargetLabel(entry.target);
 
   // Same text in Chinese, built from the engine's own option/beneficiary
@@ -895,6 +895,7 @@ export const buildTreatyPending = (
 
 /** Resume context; overrides only needed for tests or unusual settlements. */
 export interface TreatyResumeContext {
+  consent?: Power;
   war?: WarState | null;
   victory?: VictoryClassification;
 }
@@ -1031,7 +1032,7 @@ export const applyTreatyChoice = (
     return {ok: false, error: "invalid-treaty", issues: ["independent-india"]};
   }
 
-  const result = applyTreaty(G, war, victory, choice);
+  const result = applyTreaty(G, war, victory, choice, ctx.consent);
   if (!result.applied) {
     const issues = result.notes.length > 0 ? result.notes : result.issues.map((issue) => issue.message);
     return {ok: false, error: "invalid-treaty", result, issues};
@@ -1117,7 +1118,7 @@ export const treatySpaceOptions = (
               ...(beneficiary === null ? {} : {beneficiary}),
               ...(target === null ? {} : {target}),
             };
-      if (!canApplyTreaty(G, war, resolution, choice).ok) continue;
+      if (!canOfferTreaty(G, war, resolution, choice).ok) continue;
     } else if (kind === "territorialCession") {
       if (target !== null && !(isPower(target) ? controlledBy(G, space, target) : G.spaces[space]?.control === target)) continue;
     } else if (kind === "colonialCession") {

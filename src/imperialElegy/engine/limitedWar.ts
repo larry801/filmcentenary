@@ -1052,6 +1052,7 @@ export const conquestDeclarationPenalty = (
 
 export type AllyBlockReason =
   | "no-war"
+  | "wrong-step"
   | "not-primary"
   | "not-allied"
   | "already-belligerent"
@@ -1179,8 +1180,13 @@ const sideOf = (war: WarState, power: Power): WarSideName | null => {
   return null;
 };
 
-const opposingPrimary = (war: WarState, side: WarSideName): Power =>
-  side === "attacker" ? war.defender : war.attacker;
+export const joinBreaksTruce = (G: ImperialElegyState, war: WarState, power: Power, side: WarSideName): boolean => {
+  const enemy = side === "attacker" ? "defender" : "attacker";
+  const italy = enemy === "attacker" ? war.attackerMinors.includes("Italy")
+    : war.defenderMinors.includes("Italy") || war.minorTarget?.minor === "Italy";
+  return sidePowers(war, enemy).some((rival) => hasTruce(G, power, rival)) ||
+    (italy && minorTruceRivals(G, power).includes("Italy"));
+};
 
 /** Rule 14.0: starting with the attacker, a primary belligerent may call player allies. */
 export const allyCallEligibility = (
@@ -1197,8 +1203,7 @@ export const allyCallEligibility = (
   const opposing = war !== null && side !== null
     ? sidePowers(war, side === "attacker" ? "defender" : "attacker")
     : [];
-  const truce = options.truceWith?.includes(caller) === true ||
-    (war !== null && side !== null && options.truceWith?.includes(opposingPrimary(war, side)) === true) ||
+  const truce = (war !== null && side !== null && joinBreaksTruce(G, war, ally, side)) ||
     opposing.some((power) => options.truceWith?.includes(power) === true);
   const penalty = allyRefusalPenalty(G, ally, truce);
   const block = (reason: AllyBlockReason, cardId: CardId | null = null, budget = 0): AllyCallValidation => ({
@@ -1216,6 +1221,7 @@ export const allyCallEligibility = (
 
   if (!war) return block("no-war");
   if (war.forbidPlayerJoins === true) return block("forbid-join");
+  if (G.phase !== "wartime" || war.status !== "alliance" || G.battle || G.gw?.active) return block("wrong-step");
   if (!callerIsPrimary || side === null) return block("not-primary");
   if (ally === caller) return block("not-allied");
   if (G.powers[ally]?.eliminated) return block("eliminated");
@@ -1356,8 +1362,7 @@ export const neutralJoinEligibility = (
   if (G.powers[power]?.eliminated) return block("eliminated");
   if (sideOf(war, power) !== null) return block("already-belligerent");
   if (allianceOf(G.powers[power]?.alliance ?? "neutral") !== null) return block("not-neutral");
-  const attackers = sidePowers(war, "attacker");
-  if (attackers.some((attacker) => hasTruce(G, power, attacker))) return block("truce");
+  if (joinBreaksTruce(G, war, power, "defender")) return block("truce");
   const cardId = options.cardId ?? warBudgetCardId(G, power);
   if (cardId === null || !G.powers[power].hand.includes(cardId)) return block("no-valid-card", cardId);
   if (!isCardId(cardId)) return block("no-valid-card");
@@ -1419,7 +1424,7 @@ export interface MinorJoinResult {
   caller: Power;
   minor: string;
   side: WarSideName | null;
-  reason?: "no-war" | "not-primary" | "unknown-minor" | "not-allied" | "already-belligerent";
+  reason?: "no-war" | "wrong-step" | "truce" | "not-primary" | "unknown-minor" | "not-allied" | "already-belligerent";
   applied: boolean;
 }
 
@@ -1432,11 +1437,18 @@ export const joinWarAsMinor = (
 ): MinorJoinResult => {
   const side = war ? sideOf(war, caller) : null;
   if (!war) return {ok: false, caller, minor, side, reason: "no-war", applied: false};
+  if (G.phase !== "wartime" || war.status !== "alliance" || G.pending || G.battle || G.gw?.active) {
+    return {ok: false, caller, minor, side, reason: "wrong-step", applied: false};
+  }
   if (side === null || (caller !== war.attacker && caller !== war.defender)) {
     return {ok: false, caller, minor, side, reason: "not-primary", applied: false};
   }
   // 14.0: minor allies and unified Italy join at the primary's discretion; Italy resolves through Rome.
   const isItaly = minor === "Italy";
+  if (isItaly && sidePowers(war, side === "attacker" ? "defender" : "attacker")
+    .some((enemy) => minorTruceRivals(G, enemy).includes("Italy"))) {
+    return {ok: false, caller, minor, side, reason: "truce", applied: false};
+  }
   if (isItaly && G.persistent.italyUnified !== true) {
     return {ok: false, caller, minor, side, reason: "unknown-minor", applied: false};
   }
@@ -1471,8 +1483,8 @@ export const minorTruceRivals = (G: ImperialElegyState, power: Power): string[] 
   const rivals = new Set<string>();
   for (const war of G.wars ?? []) {
     if (war === G.war || !(war.truceTurns > 0)) continue;
-    const italyOnAttackerSide = war.attackerMinors.includes("Italy");
-    const italyOnDefenderSide = war.minorTarget?.minor === "Italy" || war.defenderMinors.includes("Italy");
+    const italyOnAttackerSide = war.attackerMinors.includes("Italy") || String(war.attacker) === "IT";
+    const italyOnDefenderSide = war.minorTarget?.minor === "Italy" || war.defenderMinors.includes("Italy") || String(war.defender) === "IT";
     if (italyOnAttackerSide && sidePowers(war, "defender").includes(power)) rivals.add("Italy");
     if (italyOnDefenderSide && sidePowers(war, "attacker").includes(power)) rivals.add("Italy");
   }
@@ -1835,10 +1847,11 @@ const recordWarKnockout = (
 /** 15.6: knocked-out armies displace to an unoccupied home space and overstack there; with none, the captor's choice is not wired, so they hold and the prompt is logged (5.7 still covers them). */
 const displaceKnockedOutArmies = (G: ImperialElegyState, war: WarState, power: Power, captor: Power): void => {
   const homes = Object.values(SPACES)
-    .filter((def) => def.home === power || G.spaces[def.id]?.homeOverride === power)
+    .filter((def) => isHomeSpace(G, def.id, power) && G.spaces[def.id]?.control === power && !G.spaces[def.id].occupiedBy)
     .map((def) => def.id)
     .sort();
-  const target = homes.find((id) => G.spaces[id] !== undefined && G.spaces[id].units.length === 0);
+  const target = homes.find((id) => G.spaces[id].units.length === 0) ??
+    homes.find((id) => G.spaces[id].units.every((unit) => G.units[unit]?.owner === power));
   const armies = Object.values(G.units).filter(
     (unit) => unit.owner === power && unit.naval !== true && unit.space !== null && unit.space !== undefined,
   );
@@ -2374,6 +2387,7 @@ export const canApplyTreaty = (
   war: WarState,
   victory: VictoryClassification,
   choice: TreatyChoice,
+  consent?: Power,
 ): TreatyValidation => {
   const issues: TreatyIssue[] = [];
   const add = (code: string, message: string) => issues.push({code, message});
@@ -2399,10 +2413,18 @@ export const canApplyTreaty = (
     add("no-target", "no losing power is available for this treaty option");
   }
 
-  // A treaty option may target the primary loser, a player ally knocked out of the
-  // war (16.1.6), or a unified Italy knocked out when Rome fell (15.6).
   if (target !== null && target !== victory.loser && targetKnockout === undefined && italyKnockout === undefined) {
-    add("not-a-target", `${target} is neither the losing primary nor a knocked-out ally`);
+    const enemy = victory.victor === "attacker" ? "defender" : "attacker";
+    if (!victory.victor || !isPower(target) || !sidePowers(war, enemy).includes(target)) {
+      add("not-a-target", `${target} is not an enemy player`);
+    } else if (victory.primary === "negotiated" && consent !== target) {
+      add("consent-required", `${target} must consent to this negotiated treaty`);
+    }
+  }
+  if (!targetKnockout && !italyKnockout) {
+    const spent = (war.treatyTargets ?? []).filter((entry) =>
+      !victory.allyKnockouts.some((knockout) => knockout.power === entry.target) && entry.target !== "Italy");
+    if (spent.length >= victory.treatyOptions) add("no-primary-picks", "no ordinary treaty options remain");
   }
   // 16.2 (errata): "the victorious player cannot impose more than one treaty
   // option on a player who is not a primary belligerent."  Primaries are exempt.
@@ -2542,7 +2564,7 @@ export const canApplyTreaty = (
           (targetControls(space) || state.occupiedBy === target);
         const returnedHome = beneficiary !== null && treatyHomeOf(G, space, beneficiary) && enemyControlled;
         const occupiedByDefender = state.occupiedBy !== null && state.occupiedBy !== undefined && defenderPowers.includes(state.occupiedBy as Power);
-        const majorDefense = victory.primary === "major" && victory.victor === "defender" && target === war.attacker;
+        const majorDefense = victory.primary === "major" && victory.victor === "defender" && !targetKnockout && !italyKnockout;
         const mode = choice.righteousMode ?? (returnedHome ? "returnHome" : "take");
         if (mode === "liberate") {
           if (allyBeneficiary) add("beneficiary-must-be-primary", "the defender gains the liberated power's alliance");
@@ -2658,8 +2680,9 @@ export const applyTreaty = (
   war: WarState,
   victory: VictoryClassification,
   choice: TreatyChoice,
+  consent?: Power,
 ): TreatyResult => {
-  const validation = canApplyTreaty(G, war, victory, choice);
+  const validation = canApplyTreaty(G, war, victory, choice, consent);
   if (!validation.ok) return {...validation, applied: false, affectedSpaces: [], notes: validation.issues.map((issue) => issue.message)};
 
   const primary = validation.imposingSide === "defender" ? war.defender : war.attacker;
