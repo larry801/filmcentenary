@@ -7,6 +7,19 @@
  * vector board in `PrintedBoard.tsx`.  The scene lays one textured quad each.
  */
 import type {AllianceBox, ImperialElegyState, Power} from "../../types";
+import {SPACES, SPACE_IDS} from "../../constant/spaces";
+import {shrinkMarkers} from "../map-geometry";
+import {markerRadius} from "../printedStyle";
+import {type PlacedCounter, spaceCounters} from "../spaceCounters";
+
+const radii = shrinkMarkers(SPACE_IDS.map((id) => ({
+  id, x: SPACES[id].x, y: SPACES[id].y, radius: markerRadius(SPACES[id]),
+})));
+
+export const tableSpaceCounters = (game: ImperialElegyState): PlacedCounter[] =>
+  SPACE_IDS.flatMap((id) => game.spaces[id]
+    ? spaceCounters(SPACES[id], game.spaces[id], radii.get(id) ?? markerRadius(SPACES[id]))
+    : []);
 
 export interface MapToken {
   key: string;

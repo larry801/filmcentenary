@@ -1,6 +1,10 @@
 /** The printed tracks on the map: positions, art and the alliance box order. */
-import type {ImperialElegyState, Power, PowerState} from "../../types";
-import {ALLIANCE_ART, ALLIANCE_INDEX, mapTokens} from "./mapTokens";
+import {readdirSync} from "fs";
+import {join} from "path";
+import {createSpaceStates, SPACES} from "../../constant/spaces";
+import {POWERS, type ImperialElegyState, type Power, type PowerState} from "../../types";
+import {counterAt, spaceCounters} from "../spaceCounters";
+import {ALLIANCE_ART, ALLIANCE_INDEX, mapTokens, tableSpaceCounters} from "./mapTokens";
 
 const power = (alliance: PowerState["alliance"]): PowerState =>
   ({alliance} as PowerState);
@@ -21,6 +25,48 @@ const game = (overrides: Partial<ImperialElegyState> = {}): ImperialElegyState =
 } as unknown as ImperialElegyState);
 
 describe("map tokens", () => {
+  it("places clickable space chits above the unit row and clears them with the live state", () => {
+    const spaces = createSpaceStates();
+    spaces.belgium.ally = "UK";
+    spaces.belgium.occupiedBy = "GE";
+    const counters = tableSpaceCounters(game({spaces}));
+    const belgium = counters.filter((counter) => counter.space === "belgium");
+    expect(belgium.map(({kind, owner}) => [kind, owner])).toEqual([
+      ["control", "Belgium"], ["ally", "UK"], ["occupied", "GE"],
+    ]);
+    for (const counter of belgium) {
+      expect(counterAt(counter, counters)).toBe("belgium");
+      expect(counter.y + counter.size / 2).toBeLessThan(SPACES.belgium.y);
+      expect(counterAt(counter, belgium.filter((other) => other !== counter))).toBeUndefined();
+    }
+    expect(counters.filter(({space}) => space === "west-africa")).toMatchObject([{kind: "influence", owner: "FR"}]);
+    spaces["west-africa"].influence = null;
+    spaces["west-africa"].control = "UK";
+    expect(tableSpaceCounters(game({spaces})).filter(({space}) => space === "west-africa"))
+      .toMatchObject([{kind: "control", art: "Flag-UK.jpg"}]);
+  });
+
+  it("keeps a zero pacification marker distinct from no marker and skips naval boxes", () => {
+    const state = {control: null, units: [], pacification: 0};
+    expect(spaceCounters(SPACES.algeria, state, 60)).toEqual([]);
+    expect(spaceCounters(SPACES.algeria, {...state, pacificationMarker: true}, 60))
+      .toMatchObject([{kind: "pacification", mark: "0"}]);
+    expect(spaceCounters(SPACES["north-atlantic"], {...state, control: "UK"}, 60)).toEqual([]);
+    expect(spaceCounters(SPACES.denmark, {...state, control: "Denmark"}, 60))
+      .toMatchObject([{kind: "control", mark: "DEN", art: null}]);
+  });
+
+  it("uses published counter faces with the exact case for every power", () => {
+    const files = new Set(readdirSync(join(__dirname, "../../../../public/imperial-elegy/counters")));
+    for (const owner of POWERS) {
+      const counters = spaceCounters(SPACES.romania, {
+        control: owner, influence: owner, diplomacy: owner, occupiedBy: owner, ally: owner, units: [],
+        strictNeutrality: true, fort: {level: 2, power: owner},
+      }, 66);
+      for (const counter of counters) expect(files.has(counter.art ?? "")).toBe(true);
+    }
+  });
+
   it("puts the turn, tension and alliance markers on their printed boxes", () => {
     const tokens = mapTokens(game());
     const byKey = new Map(tokens.map((token) => [token.key, token]));

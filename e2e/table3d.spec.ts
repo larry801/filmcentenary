@@ -31,10 +31,14 @@ const openTable = async (page: Page, sheetState: "preview" | "loaded" = "loaded"
 };
 
 test("the diplomatic archive keeps the 3D camera and its layers", async ({page}, testInfo) => {
+    const counterFaces = ["FR-Influence.png", "Belgium-Control-Copy.png"].map(face =>
+        page.waitForResponse(response => response.url().endsWith(`/counters/${face}`) && response.ok()));
     await page.goto("/localIE");
     const stage = page.getByTestId("ie-map-3d");
     await expect(stage).toHaveAttribute("data-sheet-texture", "loaded", {timeout: 30000});
     await expect(stage).toHaveAttribute("data-faces", /^[1-9]\d*$/);
+    expect(Number(await stage.getAttribute("data-map-tokens"))).toBeGreaterThan(100);
+    await Promise.all(counterFaces);
     const label = stage.locator(".ie-table-name").first();
     await expect(label).toBeVisible();
     await page.screenshot({path: testInfo.outputPath("archive-table.png")});

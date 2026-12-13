@@ -9,7 +9,8 @@ import {CONNECTION_STYLE, connectionDash, connectionWidth, trimSegment} from "./
 import {flashpointHulls} from "./flashpoints";
 import {Anchor} from "./Anchor";
 import {BOARD_FONT, capitalStar, Flag, largeFlagName, PrintedNameplate, smallFlagName} from "./printedStyle";
-import {UnitToken} from "./UnitToken";
+import {counterOwnerName, UnitToken} from "./UnitToken";
+import {COUNTER_NAMES, counterAt, counterStyle, type PlacedCounter, spaceCounters} from "./spaceCounters";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import {mapHelp, useCoarsePointer} from "./useCoarsePointer";
 import {usePieceDrag} from "./usePieceDrag";
@@ -62,6 +63,26 @@ const TOKEN_VISIBLE = 3;
 
 /** Label text size, in *screen* pixels at any zoom (scaled back to board units). */
 const LABEL_PX = 12;
+
+const SpaceChit = ({counter, locale, formed}: {counter: PlacedCounter; locale: "en" | "zh_CN"; formed: boolean}) => {
+  const {space, kind, owner, art, mark, caption, size, x, y} = counter;
+  const style = counterStyle(counter);
+  const label = [COUNTER_NAMES[kind][locale === "en" ? 0 : 1], owner && counterOwnerName(locale, owner, formed),
+    kind === "fort" || kind === "pacification" ? mark : null].filter(Boolean).join(" · ");
+  return (
+    <g data-testid={`ie-counter-${space}-${kind}`} data-owner={owner} role="img" aria-label={label}
+      transform={`translate(${x - SPACES[space].x - size / 2} ${y - SPACES[space].y - size / 2}) scale(${size / 100})`}
+      textAnchor="middle" fontFamily={BOARD_FONT} fontWeight="bold" fill={style.ink}>
+      <rect x={2} y={5} width={98} height={98} rx={6} fill="#342b20" opacity={0.55}/>
+      <rect x={1.5} y={1.5} width={97} height={97} rx={5} fill={style.paper} stroke="#2b241a" strokeWidth={3}/>
+      {art && <image href={`/imperial-elegy/counters/${art}`} x={2} y={2} width={96} height={style.imageHeight}
+        preserveAspectRatio="none"/>}
+      {style.showMark && <text x={50} y={54} stroke={style.paper} strokeWidth={5} paintOrder="stroke"
+        fontSize={mark && mark.length > 2 ? 36 : 52}>{mark}</text>}
+      {caption && <text x={50} y={91} fontSize={style.fontSize} textLength={85} lengthAdjust="spacingAndGlyphs">{caption}</text>}
+    </g>
+  );
+};
 
 const colorFor = (control: string | null): string => {
   if (control === null) return "#8b8b8b";
@@ -532,6 +553,24 @@ export const IEMap = React.memo(
       (id: SpaceId) => markerRadii.get(id) ?? markerRadius(id),
       [markerRadii],
     );
+    const styleOf = React.useMemo(() => {
+      const map = new Map<SpaceId, NonNullable<MapTargetStyle>>();
+      for (const target of targets) map.set(target.id, target.style);
+      return map;
+    }, [targets]);
+    const highlight = styleOf;
+    const unitsPerPx = unitsPerPixel(size, board, view.k);
+    const detail = markerTier(74 / unitsPerPx);
+    const counterIndex = React.useMemo(() => {
+      const index = new Map<SpaceId, PlacedCounter[]>();
+      for (const id of SPACE_IDS) {
+        if (!G.spaces[id] || (detail === "dot" && selected !== id && !highlight.has(id))) continue;
+        const counters = spaceCounters(SPACES[id], G.spaces[id], radiusOf(id));
+        if (counters.length) index.set(id, counters);
+      }
+      return index;
+    }, [G.spaces, detail, selected, highlight, radiusOf]);
+    const mapCounters = React.useMemo(() => [...counterIndex.values()].flat(), [counterIndex]);
 
     // The first frame waits for a *real* measurement: the panel is the 960x600
     // guess until the observer reports, and framing against it centres the capital
@@ -577,13 +616,6 @@ export const IEMap = React.memo(
       [locale],
     );
 
-    const styleOf = React.useMemo(() => {
-      const map = new Map<SpaceId, NonNullable<MapTargetStyle>>();
-      for (const target of targets) map.set(target.id, target.style);
-      return map;
-    }, [targets]);
-    const highlight = styleOf;
-
     // Zoom with the wheel.  React attaches wheel listeners passively at the root,
     // so `preventDefault` there is ignored and the page scrolls instead.
     React.useEffect(() => {
@@ -609,6 +641,8 @@ export const IEMap = React.memo(
       const rect = svgRef.current?.getBoundingClientRect();
       if (!rect) return null;
       const point = toBoardPoint({x: clientX, y: clientY}, rect, board, view);
+      const counterSpace = counterAt(point, mapCounters);
+      if (counterSpace !== undefined) return counterSpace;
       const radius = hitRadiusUnits(size, board, view.k, coarse.current);
       const candidates = SPACE_IDS.filter((id) => G.spaces[id]).map((id) => ({
         id,
@@ -835,12 +869,10 @@ export const IEMap = React.memo(
       }
     };
 
-    const unitsPerPx = unitsPerPixel(size, board, view.k);
     const labelSize = LABEL_PX * unitsPerPx;
     // The board's detail level, from a typical land marker.  It must be decided in
     // *screen pixels*: the same zoom is comfortable on a desktop and four pixels
     // wide on a phone, where outline, token and anchor are indistinguishable noise.
-    const detail = markerTier(74 / unitsPerPx);
     const showNetwork = detail === "full";
 
     // Printed regional shading: the board hatches its flashpoint theatres and
@@ -885,11 +917,14 @@ export const IEMap = React.memo(
         const r = radiusOf(id) * 0.85;
         return [{id, x: space.x - r, y: space.y - r, width: r * 2, height: r * 2}];
       });
+      for (const {space, x, y, size} of mapCounters) {
+        obstacles.push({id: space, x: x - size / 2, y: y - size / 2, width: size, height: size});
+      }
       // Cap the number of names by zoom: every label at fit zoom is a wall of
       // text, while at 3x the board reads like the printed map.
       const limit = Math.round(14 * Math.pow(view.k, 1.6));
       return new Set(placeLabels(requests, labelSize, {always, limit, obstacles}));
-    }, [G.spaces, selected, highlight, label, labelSize, view.k, detail]);
+    }, [G.spaces, selected, highlight, label, labelSize, view.k, detail, mapCounters, radiusOf]);
 
     // The whole printed network is drawn, not only the selected space's links:
     // reading the frontiers is how a player plans a move, and the dashed red sea
@@ -1200,7 +1235,9 @@ export const IEMap = React.memo(
                       <Anchor size={unitsPerPx * 8}/>
                     </g>
                   )}
-                  {detail === "full" && state.fort && <text y={r + unitsPerPx * 22} textAnchor="middle" fontSize={unitsPerPx * 14} fill="#4a3a22">▲{state.fort.level}</text>}
+                  {counterIndex.get(id)?.map((counter) => (
+                    <SpaceChit key={counter.kind} counter={counter} locale={locale} formed={auFormedForState(G)}/>
+                  ))}
                   {detail === "full" && state.trench && <text x={-r} y={-r - unitsPerPx * 6} fontSize={unitsPerPx * 13} fill="#8a6a2a">▦</text>}
                   {(detail === "full" || isSelected || isHighlighted ||
                     (directPower !== null && tokenEntries.some((entry) => entry.power === directPower))) && tokenStack && (
