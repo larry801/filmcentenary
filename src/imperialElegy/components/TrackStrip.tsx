@@ -1,13 +1,14 @@
 /**
  * The 52 px track strip: the row above the table, reading like the printed
  * display — decade, sequence of play (each step opens its reference), World
- * Tension with the "3: no war" warning, the alliance markers, the Great War
- * turn, then the round controls.  It replaces the old command bar, so it also
+ * Tension with the "3: no war" warning, the Great War turn, then the round
+ * controls.  (The Alliance Track is printed on the map itself, so the strip
+ * does not repeat it.)  It replaces the old command bar, so it also
  * carries the CP readout (`ie-command-cp`) and the phase buttons.  Presentation
  * only: every value and action comes from the board model.
  */
 import React from "react";
-import {ImperialElegyState, Power, POWERS} from "../types";
+import {ImperialElegyState, Power} from "../types";
 import {IEBadge} from "./theme";
 import {ieT} from "./i18n";
 import {bi, controlLabel, PHASE_LABEL} from "./boardHelpers";
@@ -48,15 +49,6 @@ const DECADE_LABEL: Record<string, {en: string; zh: string}> = {
   "1900s": {en: "1900s", zh: "1900年代"},
   "1910s": {en: "1910s", zh: "1910年代"},
 };
-
-/** The alliance box an MPIT marker sits in, as the printed track names them. */
-const ALLIANCE_MARKERS: readonly {box: string; short: string; title: string; titleZh: string}[] = [
-  {box: "teCommitted", short: "cTA", title: "TE committed", titleZh: "协约承诺"},
-  {box: "teAligned", short: "aTA", title: "TE aligned", titleZh: "协约倾向"},
-  {box: "neutral", short: "N", title: "Neutral", titleZh: "中立"},
-  {box: "taAligned", short: "aTE", title: "TA aligned", titleZh: "同盟倾向"},
-  {box: "taCommitted", short: "cTE", title: "TA committed", titleZh: "同盟承诺"},
-];
 
 export const TrackStrip = ({
   G, viewer, active, phase, war, gw, cp, cpBudget, locale, t,
@@ -156,9 +148,8 @@ export const TrackStrip = ({
       <span className="ie-track-step-power" title={t.seats[active]}>{active}</span>
 
       <div className="ie-track-status">
-        {/* 3.7 / 13.0 and the 8.0 Alliance Track are both settled by the
-            outbreak (`G.wtt` pins at 5, `formAlliances` writes the rosters the
-            Great War panel prints), so neither is shown once the war runs. */}
+        {/* 3.7 / 13.0's World Tension is settled by the outbreak (`G.wtt` pins
+            at 5), so it is not shown once the war runs. */}
         {!gwActive && (
           <>
             <span
@@ -176,28 +167,6 @@ export const TrackStrip = ({
               <span className="ie-track-wtt-note">{bi(locale, "3: no war", "3：禁战")}</span>
             </span>
 
-            <span className="ie-track-alliance" data-testid="ie-track-alliance" title={bi(locale, "Alliance track markers by power", "各国同盟轨标记")}>
-              {ALLIANCE_MARKERS.map((marker) => {
-                const holders = POWERS.filter((power) => G.powers[power]?.alliance === marker.box && G.powers[power]?.eliminated !== true);
-                return (
-                  <span
-                    key={marker.box}
-                    className={`ie-track-box${marker.box === "neutral" ? " neutral" : ""}${holders.length > 0 ? " held" : ""}`}
-                    data-testid={`ie-track-box-${marker.box}`}
-                    title={`${locale === "zh_CN" ? marker.titleZh : marker.title}: ${holders.length === 0 ? "—" : holders.map((p) => t.seats[p]).join(", ")}`}
-                  >
-                    <span className="ie-track-box-name" aria-hidden="true">{marker.short}</span>
-                    <span className="ie-track-box-pips">
-                      {holders.length === 0
-                        ? <span className="ie-track-box-empty" aria-hidden="true">·</span>
-                        : holders.map((power) => (
-                          <i key={power} className={`ie-power-pip ie-power-pip-${power.toLowerCase()}`} title={t.seats[power]}/>
-                        ))}
-                    </span>
-                  </span>
-                );
-              })}
-            </span>
           </>
         )}
 

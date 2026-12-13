@@ -189,7 +189,7 @@
   .ie-track-decade-label { display: none; }
   .ie-track-status .ie-track-wtt { padding: 1px 6px; }
   .ie-track-wtt-label, .ie-track-wtt-note { display: none; }
-  .ie-track-alliance, .ie-track-war { display: none; }
+  .ie-track-war { display: none; }
   .ie-track-stats { display: none; }
   /* The phone's orders live in the bottom dock, not in a drawer. */
   .ie-turn-slot { display: contents; }
