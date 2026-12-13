@@ -11,7 +11,7 @@ import {Icon} from "./Icon";
 import {ImperialElegyState, Power, POWERS, SpaceId} from "../types";
 import {SPACES} from "../constant/spaces";
 import {IEBadge, IESurface} from "./theme";
-import {bi, PHASE_LABEL} from "./boardHelpers";
+import {bi} from "./boardHelpers";
 import {LogList} from "./LogList";
 import {PhaseActions} from "./PhaseActions";
 import type {CardFaceMode} from "./preferences";
@@ -38,7 +38,7 @@ import {MoveConsole} from "./MoveConsole";
 import {GreatWarPanel} from "./GreatWarPanel";
 import {Modal} from "./Modal";
 import {SeatStrip, deriveSeatStatuses} from "./SeatStrip";
-import {nextStep, type Destination} from "./nextStep";
+import {nextStep, type Destination, type NextStep} from "./nextStep";
 import {decidingText} from "./i18n";
 import {IntentChooser} from "./IntentChooser";
 import {TrenchBoard} from "./TrenchBoard";
@@ -192,7 +192,7 @@ export const OrdersRegion = (props: OrdersSlice & {
     selected, selectedUnit, setSelectedUnit, selectedUnitIds, toggleUnitSelection, selectUnitGroup,
     startMoveTargeting, battleFrom, setBattleFrom, navalFrom, setNavalFrom,
     ordersTab, setOrdersTab, navalVisible, influenceVisible, deals, dealsVisible, pendingDeals, myDealOffers,
-    homeChoice, setHomeCardDialogOpen,
+    homeChoice,
     dealTarget, setDealTarget, dealGive, setDealGive, dealTake, setDealTake, dealPromises, setDealPromises,
     handCounts,
     showNationalActions, zouaveInPlay, zouaveReason, auReformValue, setAuReformTarget, auReformDecision,
@@ -383,7 +383,6 @@ export const OrdersRegion = (props: OrdersSlice & {
             dealPromises={dealPromises} setDealPromises={setDealPromises}
             handCounts={handCounts}
             homeChoice={homeChoice}
-            onOpenHomeChoice={setHomeCardDialogOpen !== undefined ? () => setHomeCardDialogOpen(true) : undefined}
           />
         ),
         naval: (
@@ -530,9 +529,78 @@ interface ShellProps {
   reference: ReferenceSlice;
 }
 
+const TurnGuide = ({core, step, targetOpen, navigate}: {
+  core: CoreSlice;
+  step: NextStep;
+  targetOpen: boolean;
+  navigate: (to: Destination) => void;
+}) => {
+  const {G, t, locale, phaseActions, isPhone, confirmActions} = core;
+  const [expanded, setExpanded] = React.useState(false);
+  const close = React.useCallback(() => setExpanded(false), []);
+  const detailsId = `ie-next-details-${core.viewer ?? "observer"}`;
+  const say = (en: string, zh: string) => bi(locale, en, zh);
+  const {actor, status, text} = step;
+  const [icon, label] = ({
+    acting: ["arrow-right", say("Your turn", "轮到你了")],
+    waiting: ["lock", say("Waiting", "等待中")],
+    decision: ["seal-decision", say("Decision", "强制决策")],
+    automatic: ["chart", say("Resolving", "自动结算")],
+    finished: ["check", say("Complete", "已结束")],
+  } as const)[status];
+  const shortcut = targetOpen ? undefined : step.shortcut;
+  const actions = phaseActions.filter(action => !(targetOpen && action.key === "chooseHomeCard"));
+  const primary = step.primary ?? (targetOpen ? actions.find(action =>
+    action.key === "finishNegotiation" || action.key === "endGwPlanning") : undefined);
+  const blocked = actions.find(action => action.disabled && action.title);
+  const details = (
+    <div className="ie-next-details" id={detailsId} data-testid="ie-next-details">
+      {blocked && <p className="ie-next-reason">{blocked.title}</p>}
+      {step.details.map(line => <p key={line}>{line}</p>)}
+    </div>
+  );
+  const more = blocked ? say(`Why is “${blocked.label}” unavailable?`, `为何不能${blocked.label}？`) : say("View details", "查看说明");
+  const link = shortcut && (
+    <button type="button" className={primary ? "ie-btn secondary" : "ie-btn"} data-testid="ie-next-shortcut"
+      onClick={() => navigate(shortcut.to)}>{shortcut.label}</button>
+  );
+  return (
+    <section className="ie-next-bar" data-testid="ie-next-bar" data-status={status} data-actor={actor ?? undefined}
+      aria-label={say("Next step", "下一步")}>
+      <div className="ie-next-copy">
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <strong><Icon name={icon} size={16}/>{actor && status !== "waiting" &&
+            `${seatPowerName(t, actor, locale, auFormedForState(G))} · `}{label}</strong>{" "}
+          <span data-testid="ie-dock-summary">{text}</span>
+        </div>
+        {(blocked || step.details.length > 0) && (
+          <button className="ie-next-more" type="button" data-testid="ie-next-more" aria-expanded={expanded}
+            aria-controls={expanded ? detailsId : undefined} aria-haspopup={isPhone ? "dialog" : undefined}
+            onClick={() => setExpanded(!expanded)}>
+            <Icon name={expanded ? "chevron-up" : "chevron-down"} size={14}/>
+            {expanded ? say("Hide details", "收起说明") : more}
+          </button>
+        )}
+      </div>
+      {(shortcut || actions.length > 0) && (
+        <div className="ie-next-controls">
+          {!primary && link}
+          <PhaseActions title={t.yourTurnActions} locale={locale} actions={actions} primaryKey={primary?.key ?? null}
+            confirmActions={confirmActions}/>
+          {primary && link}
+        </div>
+      )}
+      {isPhone ? (
+        <Modal open={expanded} dismissible locale={locale} title={more} onClose={close}
+          testId="ie-next-dialog" closeTestId="ie-next-close">{details}</Modal>
+      ) : expanded && details}
+    </section>
+  );
+};
+
 const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellProps) => {
   const {
-    G, t, locale, viewer, phase, active, botSeats, pending, battle, phaseActions, canUndo,
+    G, t, locale, viewer, phase, active, botSeats, pending, battle, canUndo,
     canHandOverSeat, setSeatBot,
     seatUi, pendingPrompt, pendingKind, responseWindow, cardFaceMode,
     setCardFaceMode, confirmActions, setConfirmActions, mapView, setMapView, tableArt, setTableArt,
@@ -624,24 +692,21 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     ? () => setCollapsedDecisionId(null)
     : undefined;
 
-  const {text: nextText, shortcut} = nextStep(core, interaction, war);
+  const step = nextStep(core, interaction, war);
   const navigate = (to: Destination) => {
     if (typeof to === "object" && "seat" in to) return seatUi.onSwitchSeat?.(to.seat);
     if (to === "decision") return expandDecision?.();
-    if (to === "home") return setHomeCardDialogOpen(true);
     if (to === "goal") return setDismissedGoals(null);
     const tab = to === "hand" ? "hand" : to === "war" ? "war" : "orders";
     openPage(tab);
     if (isPhone) setTrayExpanded(false);
     if (to === "orders" || to === "deals") orders.setOrdersTab(to === "orders" ? "actions" : "deals");
-    const selector = typeof to === "object" ? `[data-phase-action="${to.phase}"]`
-      : to === "hand" ? "#ie-hand-tray"
+    const selector = to === "hand" ? "#ie-hand-tray"
       : to === "deals" ? "#ie-orders-panel-deals"
       : to === "war" ? "#ie-turn-panel-war" : "#ie-turn-panel-action";
     if (typeof document !== "undefined") requestAnimationFrame(() => {
       const target = document.querySelector<HTMLElement>(selector);
       target?.focus({preventScroll: true});
-      target?.scrollIntoView({block: "nearest", inline: "nearest"});
     });
   };
 
@@ -1007,28 +1072,17 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     />
   ) : undefined;
 
-  const actorName = seatPowerName(t, pending?.power ?? active, locale, auFormedForState(G));
-  const prefix = `${actorName} · `;
-  const instruction = nextText.startsWith(prefix) ? nextText.slice(prefix.length) : nextText;
-  const desktopOrdersVisible = !isPhone && panelOpen && activeMobileTab === "orders" && orders.ordersTab === "actions";
-  const nextBar = (
-      <div className="ie-next-bar" data-testid="ie-next-bar">
-        <div role="status" aria-live="polite" aria-atomic="true">
-          <strong>{actorName} · {bi(locale, "Next step", "下一步")}</strong>{" "}{instruction}
-        </div>
-        {shortcut && !(shortcut.to === "orders" && desktopOrdersVisible) && (
-          <button type="button" className="ie-btn secondary" data-testid="ie-next-shortcut"
-            onClick={() => navigate(shortcut.to)}>
-            {shortcut.label}
-          </button>
-        )}
-      </div>
-  );
-  const phaseFooter = phaseActions.length > 0 && (
-    <footer className="ie-archive-footer">
-      <PhaseActions title={t.yourTurnActions} locale={locale} actions={phaseActions} confirmActions={confirmActions}/>
-    </footer>
-  );
+  const destination = step.shortcut?.to;
+  const pageVisible = isPhone ? trayOpen : panelOpen;
+  const targetOpen = choiceModalOpen || decisionModalOpen || (pageVisible && (
+    destination === "hand" && activeMobileTab === "hand" ||
+    destination === "war" && activeMobileTab === "war" ||
+    activeMobileTab === "orders" && (destination === "report" ||
+      destination === "orders" && orders.ordersTab === "actions" ||
+      destination === "deals" && orders.ordersTab === "deals")
+  ));
+  const nextBar = <TurnGuide key={`${viewer}-${G.turn}-${phase}-${step.status}-${pending?.id}-${step.actor}`}
+    core={core} step={step} navigate={navigate} targetOpen={targetOpen}/>;
   return (
     <>
       <TrackStrip
@@ -1163,25 +1217,15 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                   <Icon name="chevron-right" size={16}/>
                 </button>
               </div>
-              {nextBar}
+              {panelOpen && nextBar}
             </>}
           <TurnPanel
             externalNav={!isPhone}
             locale={locale}
-            t={t}
-            cp={viewer ? cpBudget() : G.cpRemaining}
-            phaseActions={isPhone ? phaseActions : []}
-            phaseLabel={PHASE_LABEL(t, phase)}
-            activeLabel={`${t.active}: ${seatPowerName(t, active, locale, auFormedForState(G))}`}
-            turn={G.turn}
-            turnLabel={G.gw?.active === true ? `${t.greatWar} · GW ${G.gw.turn}` : undefined}
-            summary={core.dockSummary}
-            nextSteps={isPhone || (!decisionOwed && orders.ordersTab === "actions") ? core.dockNextSteps : undefined}
             hasDecision={decisionOwed}
             // The dock owns the phone decision cap; the turn panel itself is never narrowed by the decision.
             decisionOnlyOnPhone={false}
             decisionBadge={pending !== null && viewer !== null && pending.power === viewer}
-            confirmActions={confirmActions}
             warBadge={war.war
               ? <Icon name="crossed-sabres" size={14}/>
               : war.declarationWaiting ? "!" : undefined}
@@ -1224,7 +1268,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                       doAction={doAction}
                       confirmActions={confirmActions}
                       moves={moves}
-                      onExpand={expandDecision}
                       dock
                     />
                   )}
@@ -1259,7 +1302,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           />
           </div>
         </MobileDock>
-        {phaseFooter}
+        {!isPhone && !panelOpen && nextBar}
         {chooser !== null && (
           <IntentChooser
             locale={locale}

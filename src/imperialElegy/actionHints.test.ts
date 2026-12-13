@@ -202,7 +202,7 @@ test("the diplomacy hint follows the step the seat actually owes", () => {
   homeCard.powers.GE.homeCards = ["IE-H-GE-1"];
   const owed = actionHints(homeCard, "GE", "zh_CN", zh);
   expect(keys(owed)).toEqual(["diplomacyHomeCard"]);
-  expect(words(owed)).toContain("选择本土牌");
+  expect(words(owed)).toContain("本国牌");
   expect(words(owed)).not.toContain("结束谈判");
 
   // A seat that has chosen is only waiting for the rest of the table.

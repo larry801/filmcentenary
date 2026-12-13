@@ -8,7 +8,7 @@ import {IEBadge, IEPanel} from "./theme";
 import {ieT} from "./i18n";
 import {PHASE_LABEL, bi, gwImpulseReasonText} from "./boardHelpers";
 import {cardDisplayName} from "./cardDisplay";
-import {currentGwImpulse, gwCanEndTurn, gwFinishImpulseProblem} from "../engine/gwImpulse";
+import {gwFinishImpulseProblem} from "../engine/gwImpulse";
 import {RuleLink} from "./RuleRef";
 import {ConfirmButton} from "./ConfirmButton";
 import {gwNonPlayerWarTargets, type GwNonPlayerTargetInfo} from "../engine/gwNonPlayerWar";
@@ -200,7 +200,6 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
         {phase === "gwPlanning" && viewer !== null && !eliminated && (
           <div className="ie-hint">
             {bi(locale, "All powers pick their GW card in planning; the table then starts maneuver.", "所有国家在计划阶段选择大战卡，然后进入机动。")}
-            <button className="ie-btn" data-testid="ie-gw-start" onClick={() => doAction(() => moves.endGwPlanningMove(), {label: t.gwStart})}>{t.gwStart}</button>
             {canGwTransfer && (
               <span className="ie-inline" data-testid="ie-gw-transfer">
                 <select className="ie-select" data-testid="ie-gw-transfer-to" value={gwTransferToValue} onChange={(e) => setGwTransferTo(e.target.value)} title={bi(locale, "Allied recipient", "受援盟友")}>
@@ -295,12 +294,6 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
             {!G.gw?.impulse?.bonusPending && impulseProblem !== null && (
               <span className="ie-hint" data-testid="ie-gw-impulse-hint">{gwImpulseReasonText(locale, impulseProblem)}</span>
             )}
-            <button className="ie-btn secondary" data-testid="ie-gw-pass" disabled={viewer === null || impulseProblem !== null}
-              title={viewer === null ? undefined : gwImpulseReasonText(locale, impulseProblem)}
-              onClick={() => doAction(() => moves.gwPass(), {label: viewer !== null && (currentGwImpulse(G, viewer).acted || G.gw?.neutralImpulses) ? bi(locale, "End impulse", "结束行动轮") : t.gwPass})}>{viewer !== null && (currentGwImpulse(G, viewer).acted || G.gw?.neutralImpulses) ? bi(locale, "End impulse", "结束行动轮") : t.gwPass}</button>
-            <button className="ie-btn secondary" data-testid="ie-gw-end" disabled={viewer === null || !gwCanEndTurn(G, viewer)}
-              title={bi(locale, "End the whole GW maneuver turn and go to winter.", "结束整个大战机动回合并进入冬季。")}
-              onClick={() => doAction(() => moves.gwEndTurn(), {label: t.gwEnd})}>{t.gwEnd}</button>
           </div>
         )}
         {phase === "gwManeuver" && isActive && !selected && <div className="ie-hint">{bi(locale, "Select a space on the map, then draft there.", "先在地图上选择空间，然后在此征召。")}</div>}

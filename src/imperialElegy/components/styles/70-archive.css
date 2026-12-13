@@ -95,7 +95,7 @@ body.ie-chrome-merged .ie-board {
 .ie-board .ie-map-panel > .ie-panel-body { padding: 0; }
 .ie-board .ie-map-panel > .ie-panel-head { display: none; }
 .ie-private-info { position: absolute; left: 0; bottom: 0; background: var(--ie-paper); pointer-events: none; }
-.ie-turn-slot, .ie-archive-footer, .ie-mobile-dock {
+.ie-turn-slot, .ie-mobile-dock {
   background-color: var(--ie-paper);
   background-image: repeating-linear-gradient(112deg, transparent 0 4px, color-mix(in srgb, var(--ie-paper-rule) 3%, transparent) 4px 5px);
 }
@@ -118,10 +118,7 @@ body.ie-chrome-merged .ie-board {
 .ie-country-summary .ie-stat { font-size: 14px; }
 .ie-country-summary .ie-stat b { font-size: 16px; }
 .ie-archive-heading .ie-panel-close { width: 32px; height: 32px; top: 9px; right: 12px; }
-.ie-turn-slot .ie-next-bar { min-height: 72px; max-height: 23dvh; padding: 12px; overflow: auto; border-left-color: var(--ie-overprint); }
-.ie-turn-slot .ie-next-bar strong { display: block; font-family: var(--ie-font-display); color: var(--ie-overprint); font-size: 16px; }
 .ie-turn-slot .ie-turn-panel { border: none; background: transparent; box-shadow: none; }
-.ie-turn-slot .ie-dock-bar { display: none; }
 .ie-turn-slot .ie-turn-tabs { flex: none; padding: 0; gap: 0; border-bottom: 1px solid var(--ie-rule-strong); background: var(--ie-paper-2); }
 .ie-turn-tabs .ie-turn-tab[aria-selected="true"] { background: var(--ie-felt); color: var(--ie-paper); font-weight: 700; border-color: transparent; }
 .ie-turn-body { scrollbar-gutter: stable; overscroll-behavior: contain; overflow-wrap: anywhere; }
@@ -157,11 +154,6 @@ body.ie-chrome-merged .ie-board {
 .ie-board .ie-budget-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
 .ie-board .ie-budget.active { border: 2px solid var(--ie-overprint); }
 .ie-turn-body .ie-score-grid { grid-template-columns: 1fr; }
-.ie-turn-body .ie-next-step { line-height: 1.45; cursor: pointer; }
-.ie-archive-footer { flex: none; padding: 10px; border-top: 1px solid var(--ie-rule-strong); max-height: 24dvh; overflow: auto; }
-.ie-archive-footer .ie-dock-choice { padding: 0; margin: 0; background: transparent; border: 0; }
-.ie-archive-footer .ie-section-title { display: none; }
-.ie-archive-footer .ie-btn { min-height: 44px; flex: 1 1 auto; font-size: 15px; font-weight: 600; white-space: normal; }
 .ie-public-figures { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .ie-board > .ie-seat-strip {
   display: grid;
@@ -198,7 +190,7 @@ body.ie-map-fullscreen .ie-board > .ie-seat-strip { display: none; }
   .ie-board .ie-table[data-orders-open] {
     --ie-nav-width: 72px;
     display: grid;
-    grid-template: minmax(0, 1fr) auto / var(--ie-nav-width) minmax(0, 1fr) clamp(320px, 27vw, 420px);
+    grid-template: minmax(0, 1fr) / var(--ie-nav-width) minmax(0, 1fr) clamp(320px, 27vw, 420px);
   }
   .ie-desktop-nav {
     grid-area: 1 / 1 / -1;
@@ -259,10 +251,18 @@ body.ie-map-fullscreen .ie-board > .ie-seat-strip { display: none; }
     .ie-atlas-shortcuts { display: none; }
   }
   .ie-turn-slot { grid-area: 1 / 3; display: flex; flex-direction: column; border-left: 1px solid var(--ie-gilt); }
-  .ie-table[data-orders-open="true"] > .ie-archive-footer { grid-area: 2 / 3; border-left: 1px solid var(--ie-gilt); }
   .ie-board .ie-table[data-orders-open="false"] { grid-template-columns: var(--ie-nav-width) minmax(0, 1fr); }
   .ie-turn-slot[data-open="false"] { display: none; }
-  .ie-table[data-orders-open="false"] > .ie-archive-footer { position: absolute; bottom: 6px; right: 8px; max-width: 360px; z-index: 10; }
+  .ie-table > .ie-next-bar {
+    position: absolute;
+    bottom: 48px;
+    right: 10px;
+    width: 320px;
+    padding: 8px;
+    border-radius: var(--ie-radius-md);
+    box-shadow: var(--ie-shadow-2);
+    z-index: 10;
+  }
   body.ie-map-fullscreen .ie-table[data-orders-open="false"] { --ie-nav-width: 0px; }
   body.ie-map-fullscreen .ie-table[data-orders-open="false"] .ie-desktop-nav { display: none; }
   .ie-table .ie-map-hud { top: 62px; bottom: auto; }

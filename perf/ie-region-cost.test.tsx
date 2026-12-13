@@ -130,11 +130,9 @@ maybe("per-region committed cost of one board update", async () => {
             onViewChange: m.setMapView, onArtChange: m.setTableArt, onOpenReference: m.onOpenReference,
         })],
         ["TurnPanel", (m) => React.createElement(TurnPanel, {
-            locale: m.locale, t: m.t, cp: m.cpBudget(), phaseActions: m.phaseActions,
-            phaseLabel: m.t.phaseLabel ?? "", activeLabel: m.t.active ?? "",
-            turn: m.G.turn, summary: m.dockSummary, nextSteps: m.dockNextSteps,
+            locale: m.locale,
             hasDecision: false, decisionOnlyOnPhone: false, decisionBadge: false,
-            confirmActions: m.confirmActions, tabs: {action: null, war: null, log: null},
+            tabs: {action: null, war: null, log: null},
         })],
         ["PlayerMat", (m) => React.createElement(PlayerMat, m.core)],
         ["TrackStrip", (m) => React.createElement(TrackStrip, m.core)],

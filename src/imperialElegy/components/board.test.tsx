@@ -329,7 +329,8 @@ describe("Imperial Elegy board controls", () => {
     const markup = html(G, "0");
     expect(markup).toContain("data-testid=\"ie-gw\"");
     expect(markup).toContain("data-testid=\"ie-gw-draft\"");
-    expect(markup).toContain("data-testid=\"ie-gw-pass\"");
+    expect(markup).toContain('data-testid="ie-gw-pass-dock"');
+    expect(markup).not.toContain('data-testid="ie-gw-pass"');
     expect(markup).toContain("data-testid=\"ie-gw-winter\"");
     expect(markup).toContain("TE:");
     expect(markup).toContain("TA:");
@@ -360,7 +361,7 @@ describe("Imperial Elegy board controls", () => {
     G.gw = greatWarState();
     const gw = html(G, "0");
     expect(gw).toMatch(/data-testid="ie-track-turn">GW 2</);
-    expect(gw).toContain("大战 · GW 2");
+    expect(gw).not.toContain('data-testid="ie-command-turn"');
     expect(gw).not.toContain('data-testid="ie-track-wtt"');
     expect(gw).not.toContain('data-testid="ie-track-alliance"');
     expect(gw).not.toContain('data-testid="ie-track-box-');
@@ -633,7 +634,8 @@ describe("Imperial Elegy board controls", () => {
     // The reader is told who is deciding; an online table cannot switch seats.
     expect(markup).toContain("法国决策中");
     expect(markup).not.toContain('data-testid="ie-seat-alert"');
-    expect(markup).toContain('data-testid="ie-next-bar"><div role="status" aria-live="polite"');
+    expect(markup).toContain('data-testid="ie-next-bar" data-status="waiting" data-actor="FR"');
+    expect(markup).toContain('role="status" aria-live="polite" aria-atomic="true"');
     expect(markup).not.toContain('data-testid="ie-next-shortcut"');
   });
 
@@ -714,9 +716,9 @@ describe("Imperial Elegy board controls", () => {
     G.powers.UK.flags.actionCpSpentThisImpulse = true;
     G.powers.UK.flags.freeOperationCp = 2;
     const seat = String(POWERS.indexOf("UK"));
-    expect(html(G, seat)).toContain("你的行动轮——还有 2 点事件赠予 CP 可花");
+    expect(html(G, seat)).toContain("0 CP + 2 事件 CP");
     delete G.powers.UK.flags.freeOperationCp;
-    expect(html(G, seat)).toContain("你的行动轮");
+    expect(html(G, seat)).toContain("本次行动已完成");
   });
 
   test("a collapsed DecisionDock keeps the summary and phase buttons but hides the body", () => {
@@ -804,7 +806,7 @@ describe("Imperial Elegy board controls", () => {
     // The seat's own next step is to end its negotiation; the dock says the
     // step is running and the tray points at it.
     expect(markup).toContain("data-testid=\"ie-finish-negotiation\"");
-    expect(markup).toContain("谈判进行中");
+    expect(markup).toContain("6 个国家正在谈判");
     expect(markup).toContain("data-testid=\"ie-hand-choices-hint\"");
     expect(markup).toContain("先结束谈判");
     expect(markup).toContain("data-testid=\"ie-deals-negotiation-step\"");
@@ -818,10 +820,10 @@ describe("Imperial Elegy board controls", () => {
     for (const power of POWERS) G.powers[power].flags.negotiationDone = true;
     const markup = html(G, "0");
     expect(markup).not.toContain("data-testid=\"ie-choice-modal\"");
-    expect(markup).toContain("尚未选择本土牌");
+    expect(markup).toContain("请选择本回合本国牌");
     expect(markup).toContain("data-testid=\"ie-open-home-card\"");
     expect(markup).toContain("data-testid=\"ie-deals-home-step\"");
-    expect(markup).toContain("data-testid=\"ie-open-home-card-from-deals\"");
+    expect(markup).not.toContain("data-testid=\"ie-open-home-card-from-deals\"");
     expect(markup).not.toContain("data-testid=\"ie-finish-negotiation\"");
   });
 
@@ -1018,7 +1020,7 @@ describe("Imperial Elegy board controls", () => {
     );
     expect(hint).toContain("也可跳过");
     expect(hint).toContain("准备完毕");
-    expect(markup).toContain("可选：随机弃牌换稳定");
+    expect(markup).toContain("可弃牌换取稳定度");
     expect(markup).not.toContain("需要选择卡牌");
     expect(buttonTag(markup, "ie-finish-prep")).toContain("准备完毕");
   });
@@ -1029,7 +1031,7 @@ describe("Imperial Elegy board controls", () => {
     home.activePower = "GE";
     const homeMarkup = html(home, "0");
     // 9.1: the home card is still required; the dock reports the owed step, not a dialog.
-    expect(homeMarkup).toContain("尚未选择本土牌");
+    expect(homeMarkup).toContain("请选择本回合本国牌");
     expect(homeMarkup).not.toContain("ie-dock-choice-optional");
     expect(homeMarkup).not.toContain(`data-testid="ie-stability-discard-optional"`);
 
@@ -1037,7 +1039,7 @@ describe("Imperial Elegy board controls", () => {
     goal.phase = "end";
     goal.powers.GE.flags.ngChoices = goal.powers.GE.goalDeck.slice(0, 3).join(",");
     const goalMarkup = html(goal, "0");
-    expect(goalMarkup).toContain("需要选择卡牌");
+    expect(goalMarkup).toContain("保留一张国家目标");
     expect(goalMarkup).not.toContain("ie-dock-choice-optional");
   });
 

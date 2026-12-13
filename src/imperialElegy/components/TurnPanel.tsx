@@ -1,32 +1,14 @@
 /**
- * The turn panel right of the map: CP readout and phase buttons (the one exit of
- * an impulse, 12.0) plus the Orders/War/Log tabs. A decision or battle replaces
+ * The turn panel holds the Orders/War/Log tabs. A decision or battle replaces
  * the Orders body. Historic `ie-dock*` ids stay as test anchors.
  */
 import React from "react";
-import {ieT} from "./i18n";
 import {bi} from "./boardHelpers";
-import type {PhaseAction} from "./PhaseActions";
 import {useRovingTabs} from "./useRovingTabs";
-
-import type {ActionHint} from "./actionHints";
 
 export interface TurnPanelProps {
   externalNav?: boolean;
   locale: "en" | "zh_CN";
-  t: ReturnType<typeof ieT>;
-  /** CP left this impulse (the head readout, `ie-command-cp`). */
-  cp: number;
-  phaseActions: PhaseAction[];
-  phaseLabel: string;
-  activeLabel: string;
-  turn: number;
-  /** The frozen GW clock ("大战 · GW 2"); `G.turn` stops at the outbreak. */
-  turnLabel?: string;
-  /** One-line "what now". */
-  summary: string;
-  /** The concrete next click under the summary (summary = rule, these = control). */
-  nextSteps?: ActionHint[];
   /** A decision or battle is open, so Orders shows it instead of actions. */
   hasDecision: boolean;
   /** Phone redesign: CSS hides the tab strip and bodies (never unmounts them). */
@@ -40,17 +22,15 @@ export interface TurnPanelProps {
     war: React.ReactNode;
     log: React.ReactNode;
   };
-  /** The live `confirmActions` preference, forwarded to the phase buttons. */
-  confirmActions?: boolean;
   /** Tab driven from the board (the track strip's references, testing). */
   activeTab?: string;
   onTabChange?: (tab: string) => void;
 }
 
 export const TurnPanel = ({
-  locale, t, cp, phaseActions, phaseLabel, activeLabel, turn, turnLabel, summary, nextSteps, hasDecision,
+  locale, hasDecision,
   decisionOnlyOnPhone = false, decisionBadge = false, warBadge, tabs, activeTab, onTabChange,
-  confirmActions, externalNav = false,
+  externalNav = false,
 }: TurnPanelProps) => {
   const [internal, setInternal] = React.useState("action");
   const active = activeTab ?? internal;
@@ -79,13 +59,6 @@ export const TurnPanel = ({
       data-decision-only={decisionOnlyOnPhone ? "true" : "false"}
       aria-label={bi(locale, "Turn panel", "回合面板")}
     >
-      <div className="ie-dock-bar">
-        <span className="ie-dock-bar-summary" data-testid="ie-dock-summary" title={summary}>{summary}</span>
-        <span className="ie-command-phase" data-testid="ie-tp-phase">{phaseLabel}</span>
-        <span className="ie-command-turn" data-testid="ie-command-turn">{turnLabel ?? `${t.turn} ${turn}`}</span>
-        <span className="ie-command-active">{activeLabel}</span>
-      </div>
-
       {!externalNav && <div className="ie-turn-tabs" role="tablist" aria-label={bi(locale, "Turn panel sections", "回合面板分页")}>
         {keys.map((key) => {
           const isSelected = key === selected;
@@ -122,12 +95,6 @@ export const TurnPanel = ({
           // Inactive bodies stay mounted (hidden) so bot effects ignore the tab.
           hidden={key !== selected}
         >
-          {key === "action" && nextSteps && nextSteps.length > 0 && (
-            <details className="ie-next-step" data-testid="ie-next-step">
-              <summary>{summary}</summary>
-              {nextSteps.map((hint) => <div key={hint.key} className="ie-next-step-line">{hint.text}</div>)}
-            </details>
-          )}
           {tabs[key as keyof typeof tabs]}
         </div>
       ))}

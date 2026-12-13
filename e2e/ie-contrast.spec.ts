@@ -42,6 +42,10 @@ test("the solo phase button stays visible and clickable in panorama", async ({pa
 
     await page.setViewportSize({width: 1024, height: 640});
     await expect(ready).toBeInViewport({ratio: 1});
+    await page.getByTestId("ie-panel-close").click();
+    await expect(page.locator(".ie-table > .ie-next-bar").getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
+    await page.getByTestId("ie-turn-tab-hand").click();
+    await expect(page.locator(".ie-turn-slot .ie-next-bar").getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
     await page.getByTestId("ie-map-fullscreen").click();
     await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
     await expect(ready).toBeInViewport({ratio: 1});
@@ -99,6 +103,8 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
         await page.goto("/localIE");
         const phone = width < 768;
         const map = page.locator(".ie-map-region");
+        const guide = page.getByTestId("ie-next-bar");
+        const ready = guide.getByTestId("ie-finish-prep");
         const tabs = (name: string) => page.getByTestId(`ie-${phone ? "mobile" : "turn"}-tab-${name}`);
         await expect(map).toBeVisible();
         for (const locale of ["zh_CN", "en"]) {
@@ -110,7 +116,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
             if (phone) {
                 await expect(page.getByTestId("ie-desktop-nav")).toHaveCount(0);
                 await tabs("orders").click();
-                const targets = page.locator(".ie-map-controls button, .ie-mobile-bar button, .ie-archive-footer button");
+                const targets = page.locator(".ie-map-controls button, .ie-mobile-bar button, .ie-next-bar button");
                 await expect(targets.first()).toBeVisible();
                 expect(await targets.evaluateAll(nodes => nodes.every(node => {
                     const box = node.getBoundingClientRect();
@@ -134,15 +140,23 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
                 expect(center.height).toEqual(navigation.height);
                 expect(center.x + center.width).toBeCloseTo(archive.x, 0);
             }
+            await expect(guide).toHaveCount(1);
+            await expect(guide).toHaveAttribute("data-actor", "GE");
+            await expect(ready).toHaveText(locale === "en" ? "Ready" : "准备完毕");
+            await expect(guide.getByTestId("ie-next-shortcut")).toHaveCount(0);
+            await expect(page.locator(".ie-archive-footer")).toHaveCount(0);
+            await expect(guide).toBeInViewport({ratio: 1});
+            await expectReadable(guide.getByTestId("ie-dock-summary"));
             await page.screenshot({path: testInfo.outputPath(`archive-${width}-${locale}.png`)});
             const before = await map.boundingBox();
             await tabs("hand").press("Enter");
             await expect(page.getByTestId("ie-hand-tray")).toBeVisible();
+            await expect(ready).toBeInViewport({ratio: 1});
             await tabs("hand").press("ArrowRight");
             await expect(tabs(phone ? "mat" : "war")).toHaveAttribute("aria-selected", "true");
             expect(await map.boundingBox()).toEqual(before);
-            await expect(page.getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
-            await expectReadable(page.getByTestId("ie-finish-prep"));
+            await expect(ready).toBeInViewport({ratio: 1});
+            await expectReadable(ready);
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
                 document.documentElement.scrollHeight <= innerHeight)).toBe(true);
         }

@@ -4,7 +4,6 @@ import type {SeatUi} from "./seatUiContext";
 import type {PhaseAction} from "./PhaseActions";
 import type {CardChoiceFace} from "./CardChoice";
 import type {HandChoicesProps} from "./HandChoices";
-import type {ActionHint} from "./actionHints";
 import type {OrdersTab} from "./OrdersPanel";
 import type {DealOffer, DiplomacyDeals} from "../types";
 import type {DoAction} from "./moveFeedback";
@@ -370,9 +369,6 @@ export interface ModelValues {
   setHomeCardDialogOpen: (open: boolean) => void;
   dockChoices: boolean;
   dockVisible: boolean;
-  dockSummary: string;
-  /** The dock's "what now" lines: the concrete next click (see `actionHints`). */
-  dockNextSteps: ActionHint[];
   handChoicesHint: string | null;
   mapHint: string;
   board: "world" | "greatWar";
