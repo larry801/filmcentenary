@@ -327,6 +327,13 @@ export const VirginQueenGameDef: Game<VQGame> = {
         delete r.settlementNext;
         delete r.settlementWindow;
         delete r.victoryBasis;
+        if (r.pendingCardEvent?.kind === "cancelEvent" && ownerOf(G, r.pendingCardEvent.responding) !== playerID) {
+            delete r.pendingCardEvent.responseCard;
+        }
+        if (r.pendingEspionage) {
+            delete r.pendingEspionage.walsinghamReturn;
+            delete r.pendingEspionage.walsinghamChoice;
+        }
         if (r.pendingPolishElection) r.pendingPolishElection.bids = {};
         r.deckCount = G.deck.length;
         r.futureDeckCount = G.futureDeck.length;

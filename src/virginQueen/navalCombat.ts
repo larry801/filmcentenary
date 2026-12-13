@@ -1,5 +1,5 @@
 import {Ctx} from "boardgame.io";
-import {involve} from "./settlementSteps";
+import {involve, recordBattle} from "./settlementSteps";
 import {eventsOf} from "../pluginApi";
 import i18n from "../constant/i18n";
 import {Controller, POWER_INDEX, Power, VQGame, isPower, landCount, navalCount} from "./constant/general";
@@ -461,7 +461,7 @@ export const resolveNavalCombatEnemy = (G: VQGame, ctx: Ctx, location: string, a
     if (countAt(G, location, [enemy]) === 0 && !(enemy === "spain" && G.armada?.location === location)) return;
     const port = !isSeaZone(location);
     const aDice = navalCombatDice(G, location, [attacker], false);
-    involve(ctx, attacker, enemy);
+    recordBattle(ctx, "navalBattle", attacker, enemy);
     const dDice = navalCombatDice(G, location, [enemy], true);
     const aRolls = roll(ctx, aDice);
     const dRolls = roll(ctx, dDice);

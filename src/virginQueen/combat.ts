@@ -1,6 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
+import {deferStep} from "./settlementSteps";
 import {Controller, MinorPower, POWERS, Power, VQGame, isPower, landCount, navalCount, spaceHomes, controllerName} from "./constant/general";
 import {cardById, cardName} from "./constant/cards";
 import i18n from "../constant/i18n";
@@ -286,7 +287,7 @@ const finishCasualties = (G: VQGame, ctx: Ctx): void => {
     endBattle(G, ctx);
 };
 
-const casualties = (G: VQGame, ctx: Ctx): void => {
+export const casualties = (G: VQGame, ctx: Ctx): void => {
     const battle = G.pendingBattle!;
     if (battle.losses!.attacker > 0 && sideUnits(G, battle, true) > 0) {
         prompt(G, ctx, "attackerLosses", battle.attacker);
@@ -468,6 +469,7 @@ export const chooseBattle = (G: VQGame, ctx: Ctx, args: {choice: string}): void 
         discardCard(G, battle.responding, id, true);
         battle.cards[battle.responding] ??= [];
         battle.cards[battle.responding]!.push(id);
+        pushLog(G, `${powerLabel(battle.responding)} plays ${cardById(id).name} for the ${battle.phase} battle.`);
         if (id === "vq-013") {
             if (battle.responding === "ottoman") {
                 let remaining = 2;
@@ -560,7 +562,7 @@ export const chooseBattle = (G: VQGame, ctx: Ctx, args: {choice: string}): void 
             stack[kind as keyof typeof stack] -= 1;
         }
         battle.losses![attacker ? "attacker" : "defender"] = Math.max(0, battle.losses![attacker ? "attacker" : "defender"] - (battle.phase === "naval" && kind !== "corsair" ? 2 : 1));
-        casualties(G, ctx);
+        if (!deferStep(ctx, {kind: "casualties", power: battle.responding})) casualties(G, ctx);
         return;
     }
     moveSide(G, battle, battle.loser === battle.attacker, choice.slice(8));

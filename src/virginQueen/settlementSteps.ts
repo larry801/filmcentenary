@@ -7,8 +7,9 @@ export type WinterStep = typeof winterSteps[number];
 export type SettlementStep =
     | {kind: WinterStep | "automatic" | "colonies" | "arrivals" | "navalOrder"}
     | {kind: "navalArrival" | "navalBattle"; power: Power; to: string; intercepted: boolean}
+    | {kind: "piracyAttack" | "casualties"; power: Power}
     | {kind: "landArrival"; power: Power; from: string; to: string; intercepted: boolean; unitPower: Controller;
-        stack: LandStack; leaders: string[]; avoided: boolean}
+        stack: LandStack; leaders: string[]; avoided: boolean; transported?: boolean}
     | {kind: "event"; power: Power; effect: EventEffect}
     | {kind: "retrieve"; power: Power; card: string; index: number; target?: string}
     | {kind: "response"; action: NonNullable<VQGame["pendingAction"]>}
@@ -16,6 +17,7 @@ export type SettlementStep =
     | {kind: "deferredDraw"; power: Power; draw?: number; log?: string};
 
 export interface StepTrace {
+    battle?: "field" | "assault" | "navalBattle";
     dice: number[];
     involved: Controller[];
     next: SettlementStep[];
@@ -32,4 +34,10 @@ export const deferStep = (ctx: Ctx, step: SettlementStep): boolean => {
 
 export const involve = (ctx: Ctx, ...powers: Controller[]): void => {
     traceOf(ctx)?.involved.push(...powers);
+};
+
+export const recordBattle = (ctx: Ctx, battle: StepTrace["battle"], ...powers: Controller[]): void => {
+    const trace = traceOf(ctx);
+    if (trace) trace.battle = battle;
+    involve(ctx, ...powers);
 };

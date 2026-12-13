@@ -2,7 +2,7 @@ import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf, randomOf} from "../pluginApi";
 import {refreshJesuits} from "./espionage";
-import {deferStep, involve, traceOf, WinterStep, winterSteps} from "./settlementSteps";
+import {deferStep, involve, recordBattle, traceOf, WinterStep, winterSteps} from "./settlementSteps";
 import {
     AREA_NAMES,
     CardDef,
@@ -3959,7 +3959,7 @@ export const fieldBattle = (
     attackerFormationCap?: number,
 ): BattleResult => {
     const attackers = attackerOwners.length > 0 ? attackerOwners : [attacker];
-    involve(ctx, attacker, ...attackers, ...defenderOwners);
+    recordBattle(ctx, "field", attacker, ...attackers, ...defenderOwners);
     const attackerUnits = totalLand(G, space, attackers);
     const defenderUnits = totalLand(G, space, defenderOwners);
     const attackerDiceUnits = attackerFormationCap === undefined ? attackerUnits : Math.min(attackerUnits, attackerFormationCap);
@@ -4177,6 +4177,7 @@ export const reliefBattle = (
     // the field battle" — allied stacks do not add dice on the relief side.
     const attackers = ownersWithLand(G, space).filter((c) => c === p);
     const defenders = ownersWithLand(G, space).filter((c) => besiegers.includes(c as Power) || !friendlyController(G, p, c));
+    recordBattle(ctx, "field", p, ...defenders);
     const attackerUnits = totalLand(G, space, attackers);
     const defenderUnits = totalLand(G, space, defenders);
     const aDice = attackerUnits + bestBattle(G, space, attackers, "army");
@@ -4465,7 +4466,7 @@ export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): bool
     // besiegers, not every non-besieger stack (allied second besiegers and
     // third-party passers-by do not inflate defender dice).
     const defendersList = defenderOwners(G, space).filter((c) => c !== p);
-    involve(ctx, p, s.control, ...defendersList, ...besiegerOwners(G, space));
+    recordBattle(ctx, "assault", p, s.control, ...defendersList, ...besiegerOwners(G, space));
     const defendersUnits = totalLand(G, space, defendersList);
     // Rule 15.1: only a single formation may assault, even when more friendly
     // units are present in the space.

@@ -16,6 +16,8 @@ const titles: Record<SettlementKind, [string, string]> = {
     scoring: ["Annual scoring", "年度计分"], annual: ["Victory determination", "年度与剧本胜利判定"], automatic: ["Automatic victory", "自动胜利判定"],
 };
 const labels: Record<string, string> = {
+    armada: "无敌舰队", location: "位置", strength: "战力", offMap: "图外宗教转换", majorInfluence: "大国影响力", informants: "活跃线人",
+    morisco: "摩尔人动荡", winterLeader: "冬季将领去向", captured: "被俘",
     control: "控制权", religion: "宗教", unrest: "动荡", fortress: "要塞", siege: "围城", land: "陆军", naval: "海军", leader: "将领", capturedBy: "俘获方",
     regular: "正规军", merc: "雇佣军", cav: "骑兵", galley: "桨帆船", galleon: "大帆船", racebuilt: "快帆船", corsair: "海盗船",
     bonusVp: "奖励分", cardModifier: "抽牌修正", ruler: "统治者", ally: "控制国", treasures: "珍宝数", relation: "外交关系", influence: "影响力",
@@ -48,6 +50,10 @@ export const SettlementPanel = ({review, locale, playerID, moves, onSwitchSeat}:
     const involved = playerID !== null && seats.includes(playerID);
     const waiting = seats.filter(seat => !confirmed.includes(seat));
     const dirty = Object.entries(draft).some(([key, value]) => value !== (proposal[key] ?? review.fields.find(field => field.id === key)?.original));
+    const invalid = review.fields.some(field => {
+        const value = draft[field.id];
+        return value !== undefined && field.min !== undefined && (typeof value !== "number" || !Number.isInteger(value) || value < field.min || value > field.max!);
+    });
     const title = titles[kind][english ? 0 : 1];
     const status = `${title} · ${confirmed.length}/${seats.length}`;
     if (!expanded) return <div className="vq-response" role="status">
@@ -67,14 +73,15 @@ export const SettlementPanel = ({review, locale, playerID, moves, onSwitchSeat}:
             {review.original.map((line, index) => <p key={index}>{report(line)}</p>)}
             {review.fields.map(field => {
                 const value = draft[field.id] ?? proposal[field.id] ?? field.original;
+                const display = (item: SettlementValue) => field.id.startsWith("religion.") && item === "protestant" ? text("Protestant", "新教") : translate(item);
                 const edit = (next: SettlementValue) => setDraft({...draft, [field.id]: next});
                 return <label key={field.id} className="vq-review-field">
                     <span>{field.id.split(".").map(translate).join(" · ")}<br/>
-                        {translate(field.before)} → {translate(field.original)}
-                        {proposal[field.id] !== undefined && <strong> · {text("Proposed", "修正为")} {translate(proposal[field.id])}</strong>}</span>
+                        {display(field.before)} → {display(field.original)}
+                        {proposal[field.id] !== undefined && <strong> · {text("Proposed", "修正为")} {display(proposal[field.id])}</strong>}</span>
                     {involved && field.choices && field.choices.length > 1 && <select value={field.choices.indexOf(value)}
                         onChange={event => edit(field.choices![Number(event.target.value)])}>
-                        {field.choices.map((choice, index) => <option key={index} value={index}>{translate(choice)}</option>)}
+                        {field.choices.map((choice, index) => <option key={index} value={index}>{display(choice)}</option>)}
                     </select>}
                     {involved && field.min !== undefined && <input type="number" step={1} min={field.min} max={field.max} value={String(value)}
                         onChange={event => edit(event.target.value === "" ? "" : Number(event.target.value))}/>}
@@ -84,10 +91,12 @@ export const SettlementPanel = ({review, locale, playerID, moves, onSwitchSeat}:
             {review.preview && <><h3>{text("Recalculated", "重算结果")}</h3>{review.preview.map(line => <p key={line}>{report(line)}</p>)}</>}
             {involved && dirty && <label>{text("Public reason (optional)", "公开理由（可选）")}
                 <input value={reason} maxLength={240} onChange={event => setReason(event.target.value)}/></label>}
+            {invalid && <p role="alert">{text("Enter whole numbers within the allowed range.", "请输入允许范围内的整数。")}</p>}
             <p>{involved ? text("Changes and resets clear all confirmations.", "修正或恢复后，所有当事席位均需重新确认。") : text("Read only", "仅供查看")}</p>
         </div>
         <footer>
-            {involved && dirty && <VqButton onClick={() => moves.adjustSettlement(id, revision, draft, reason)}>{text("Propose changes", "提出修正")}</VqButton>}
+            {involved && dirty && <VqButton disabled={invalid} onClick={() => moves.adjustSettlement(id, revision, draft, reason)}>{text("Propose changes", "提出修正")}</VqButton>}
+            {involved && dirty && <VqButton onClick={() => {setDraft({}); setReason("");}}>{text("Discard edits", "放弃编辑")}</VqButton>}
             {involved && !!Object.keys(proposal).length && <VqButton onClick={() => moves.resetSettlementAdjustment(id, revision)}>{text("Restore ruling", "恢复原判定")}</VqButton>}
             {involved && waiting.includes(playerID) && <VqButton variant="primary" data-testid="vq-confirm-settlement" disabled={dirty}
                 onClick={() => moves.confirmSettlement(id, revision)}>{text("Confirm settlement", "确认结算")}</VqButton>}

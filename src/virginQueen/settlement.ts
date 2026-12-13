@@ -1,11 +1,11 @@
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
-import {Controller, isPower, LandStack, landCount, MinorPower, MINOR_POWERS, NavalStack, navalCount, Power, POWERS, SeaZoneID, VQGame} from "./constant/general";
+import {Controller, isPower, LandStack, landCount, MinorPower, MINOR_POWERS, NavalStack, navalCount, Power, POWERS, ReligionArea, SeaZoneID, SiegeState, VQGame} from "./constant/general";
 import {LEADER_BY_ID} from "./constant/leaders";
 import {ownerOf, playerCount} from "./ownership";
-import {applyWinterLandReturnChoice, applyWinterNavalReturnChoice, besiegerOwners, checkVictory, defenderLandCount,
+import {applyMoriscoUnrestChoice, applyWinterLandReturnChoice, applyWinterNavalReturnChoice, besiegerOwners, checkVictory, defenderLandCount,
     isFortifiedSpace, landForceCountController, landPoolLimit, legalWinterLandReturnOptions, legalWinterLandReturnUnits,
-    minorAlly, navalPoolLimit, navalPoolUsed, pushLog, recordNavalLoss, restoreRetainedNavalUnit, totalLand, vpBreakdown} from "./util";
+    minorAlly, moriscoUnrestOptions, moveLeaders, navalPoolLimit, navalPoolUsed, pushLog, recordNavalLoss, restoreRetainedNavalUnit, totalLand, vpBreakdown} from "./util";
 import type {SettlementStep, StepTrace} from "./settlementSteps";
 
 export const settlementRules = {
@@ -24,6 +24,8 @@ export interface ReviewField {
     choices?: SettlementValue[];
     min?: number;
     max?: number;
+    previousSiege?: SiegeState;
+    previousCaptive?: Power;
 }
 export interface SettlementReview {
     id: string;
@@ -53,15 +55,25 @@ const seatFor = (state: VQGame, controller: Controller) => {
     return power && ownerOf(state, power);
 };
 
-export const standings = (state: VQGame, annual: boolean): string[] => {
-    const result = checkVictory(state, false, annual ? null : "action");
-    return [...POWERS.filter(power => ownerOf(state, power) !== undefined).map(power => {
+const standings = (state: VQGame, kind: SettlementKind): string[] => {
+    const rows = POWERS.filter(power => ownerOf(state, power) !== undefined).map(power => {
         const score = vpBreakdown(state, power);
         return `${power} · ${score.keyCount} keys · ${score.baseVp} + ${score.religiousVp} + ${score.bonusVp} + ${score.fortressVp + score.cyprusVp} = ${score.total} VP`;
-    }), result ? `${result.winner} · ${result.reason}` : "No victory"];
+    });
+    if (kind === "scoring") return rows;
+    const result = checkVictory(state, false, kind === "annual" ? null : "action");
+    return [...rows, result ? `${result.winner} · ${result.reason}` : "No victory"];
 };
 
 const winterFields = (state: VQGame, kind: SettlementKind, fields: ReviewField[], affected: Set<Controller>) => {
+    if (kind === "cleanup" && state.pendingMoriscoUnrest) {
+        const pending = state.pendingMoriscoUnrest;
+        affected.add(pending.power);
+        const options = unique([...pending.auto, ...moriscoUnrestOptions(state, pending.origin)]);
+        const choices = pending.count === 1 ? options : options.flatMap((first, index) =>
+            options.slice(index + 1).map(second => `${first} ${second}`));
+        fields.push({id: "morisco.ottoman", before: pending.origin, original: pending.auto.join(" "), choices});
+    }
     if (kind === "quarters") {
         for (const record of state.winterReturnChoices ?? []) {
             affected.add(record.power);
@@ -84,7 +96,13 @@ const winterFields = (state: VQGame, kind: SettlementKind, fields: ReviewField[]
         }
         for (const loss of state.winterNavalLossChoices ?? []) {
             affected.add(loss.power);
-            fields.push({id: `fleetLoss.${loss.power}.${loss.zone}`, before: loss.amount, original: 0});
+            fields.push({id: `fleetLoss.${loss.power}.${loss.zone}`, before: loss.amount, original: "auto",
+                choices: ["auto", ...shipKinds.filter(unit => loss.removed[unit] > 0)]});
+        }
+        if (state.pendingDonJohnReturn) {
+            affected.add("spain");
+            fields.push({id: "winterLeader.donJohn", before: state.pendingDonJohnReturn.zone, original: "auto",
+                choices: ["auto", ...state.pendingDonJohnReturn.capitals]});
         }
     }
 };
@@ -105,10 +123,12 @@ export const publicChanges = (before: VQGame, state: VQGame, kind: SettlementKin
         const owners = unique([prev.control, space.control]);
         change(`control.${location}`, prev.control, space.control, owners, owners);
         change(`religion.${location}`, prev.religion, space.religion, owners, ["catholic", "protestant"]);
-        change(`unrest.${location}`, prev.unrest, space.unrest, owners, [true, false]);
+        const moriscoPlacement = kind === "cleanup" && state.pendingMoriscoUnrest?.auto.includes(location);
+        change(`unrest.${location}`, prev.unrest, space.unrest, owners, moriscoPlacement ? undefined : [true, false]);
         change(`fortress.${location}`, prev.fortress, space.fortress, owners, [true, false]);
         const siege = unique([prev.siege?.by ?? "—", space.siege?.by ?? "—"]);
         change(`siege.${location}`, siege[0], space.siege?.by ?? "—", [...owners, ...siege.filter(isPower)], siege);
+        if (prev.siege && siege.length > 1) fields[fields.length - 1].previousSiege = prev.siege;
         for (const owner of union<Controller>(prev.land, space.land)) {
             for (const unit of landKinds) {
                 const prior = prev.land[owner]?.[unit] ?? 0;
@@ -136,15 +156,22 @@ export const publicChanges = (before: VQGame, state: VQGame, kind: SettlementKin
         if (prev === leader) continue;
         const owners = [LEADER_BY_ID[id]?.power, prev?.capturedBy, leader?.capturedBy].filter((power): power is Power => !!power);
         const origin = prev?.location ?? "—", to = leader?.location ?? "—";
-        change(`leader.${id}`, origin, to, owners, !winterReturn && prev && leader && state.spaces[origin] && state.spaces[to] ? [origin, to] : undefined);
+        const onBoard = (location: string) => state.spaces[location] || state.seaZones[location as SeaZoneID];
+        const reversible = !winterReturn && (onBoard(origin) || prev?.capturedBy) && (onBoard(to) || leader?.capturedBy);
+        change(`leader.${id}`, origin, to, owners, reversible ? [origin, to] : undefined);
+        if (origin !== to && prev?.capturedBy) fields[fields.length - 1].previousCaptive = prev.capturedBy;
         change(`capturedBy.${id}`, prev?.capturedBy ?? "—", leader?.capturedBy ?? "—", owners);
     }
     for (const power of POWERS) {
         const prev = before.powers[power], current = state.powers[power];
-        change(`bonusVp.${power}`, prev.bonusVp, current.bonusVp, [power], undefined, [-50, 100], global);
+        change(`bonusVp.${power}`, prev.bonusVp, current.bonusVp, [power], undefined, [-50, 100], global && ownerOf(state, power) !== undefined);
         change(`ruler.${power}`, prev.ruler, current.ruler, [power]);
         change(`cardModifier.${power}`, prev.cardModifier, current.cardModifier, [power], undefined, [-10, 10]);
         change(`treasures.${power}`, prev.treasures.length, current.treasures.length, [power]);
+        for (const target of POWERS) {
+            const oldValue = before.majorInfluence?.[target]?.[power], value = state.majorInfluence?.[target]?.[power];
+            change(`majorInfluence.${target}.${power}`, oldValue ?? 0, value ?? 0, [power, target], undefined, value !== undefined ? [0, 9] : undefined);
+        }
         change(`ally.${power}`, before.activatedMajors?.[power]?.ally ?? "—", state.activatedMajors?.[power]?.ally ?? "—",
             [power, ...[before.activatedMajors?.[power]?.ally, state.activatedMajors?.[power]?.ally].filter((ally): ally is Power => !!ally)]);
         for (const other of POWERS.slice(POWERS.indexOf(power) + 1)) {
@@ -159,6 +186,21 @@ export const publicChanges = (before: VQGame, state: VQGame, kind: SettlementKin
         change(`enemyUnits.${power}`, oldWar?.enemyUnits ?? 0, war?.enemyUnits ?? 0, [power], undefined, war ? [0, 20] : undefined);
         for (const unit of landKinds) change(`foreign.${power}.${unit}`, oldWar?.units[unit] ?? 0, war?.units[unit] ?? 0, [power], undefined,
             war ? [0, Math.max(oldWar?.units[unit] ?? 0, war.units[unit])] : undefined);
+    }
+    for (const area of union<ReligionArea>(before.protestantOffMapConverted ?? {}, state.protestantOffMapConverted ?? {})) {
+        const owner = area === "netherlands" ? "spain" : area;
+        change(`offMap.${area}`, before.protestantOffMapConverted?.[area] ?? 0, state.protestantOffMapConverted?.[area] ?? 0,
+            [owner, "protestant"], undefined, [0, state.protestantOffMapInitial?.[area] ?? 0]);
+    }
+    const armada = state.armada, oldArmada = before.armada;
+    change("armada.strength", oldArmada?.strength ?? 0, armada?.strength ?? 0, ["spain"],
+        armada && oldArmada ? [armada.strength, oldArmada.strength] : undefined);
+    change("armada.location", oldArmada?.location ?? "—", armada?.location ?? "—", ["spain"],
+        armada && oldArmada ? [armada.location, oldArmada.location] : undefined);
+    for (const key of unique([...before.informants, ...state.informants].map(marker => `${marker.owner}.${marker.target}`))) {
+        const [owner, target] = key.split(".") as Power[];
+        const count = (board: VQGame) => board.informants.filter(marker => marker.owner === owner && marker.target === target && !marker.neutralized).length;
+        change(`informants.${key}`, count(before), count(state), [owner, target]);
     }
     for (const minor of MINOR_POWERS) {
         const prev = minorAlly(before, minor) ?? "—", current = minorAlly(state, minor) ?? "—";
@@ -197,6 +239,9 @@ export const openReview = (before: VQGame, state: VQGame, ctx: Ctx, kind: Settle
     const global = ["annual", "automatic", "scoring"].includes(kind);
     const affected = new Set(trace.involved);
     const fields = publicChanges(before, state, kind, affected);
+    if (kind === "automatic") {
+        for (const field of state.victoryBasis ?? []) if (!fields.some(entry => entry.id === field.id)) fields.push(field);
+    }
     if (!forced && !global && !fields.length && !trace.dice.length && !lines.length) return false;
     if (initiator) affected.add(initiator);
     if (global) POWERS.forEach(power => affected.add(power));
@@ -206,7 +251,7 @@ export const openReview = (before: VQGame, state: VQGame, ctx: Ctx, kind: Settle
     if (!required.length) required.push(ctx.playerID && seats.includes(ctx.playerID) ? ctx.playerID : seats[0]);
     const sequence = state.settlementSequence = (state.settlementSequence ?? 0) + 1;
     const id = `review-${sequence}`;
-    const original = global ? [...lines, ...standings(state, kind !== "automatic")] : lines;
+    const original = global ? [...lines, ...standings(state, kind)] : lines;
     const review: SettlementReview = {id, revision: 0, kind, rule: settlementRules[kind], powers, seats: required,
         confirmed: [], dice: trace.dice, original, fields, proposal: {}, reasons: [], next: state.settlementNext?.[0]?.kind};
     (state.settlementReviews ??= []).push(review);
@@ -223,11 +268,24 @@ const applyField = (state: VQGame, field: ReviewField, value: SettlementValue): 
     const power = key as Power, other = target as Power, owner = target as Controller, minor = target as MinorPower;
     const space = state.spaces[key];
     switch (group) {
+        case "morisco": return applyMoriscoUnrestChoice(state, power, String(value).split(" "));
+        case "winterLeader": {
+            if (!state.pendingDonJohnReturn?.capitals.includes(String(value)) || !state.leaders.donJohn) return false;
+            moveLeaders(state, state.leaders.donJohn.location, String(value), ["donJohn"]);
+            delete state.pendingDonJohnReturn;
+            break;
+        }
         case "return": {
             const [to, regular, merc, cav] = String(value).split(" ");
             return applyWinterLandReturnChoice(state, other, Number(key), to, {regular: +regular, merc: +merc, cav: +cav});
         }
         case "port": return applyWinterNavalReturnChoice(state, other, Number(key), String(value));
+        case "fleetLoss": {
+            const loss = state.winterNavalLossChoices?.find(entry => entry.power === power && entry.zone === target);
+            if (!loss || !loss.removed[value as keyof NavalStack]) return false;
+            pushLog(state, `${power} records ${loss.removed[value as keyof NavalStack]} ${value} lost in ${target} with no winter port.`);
+            break;
+        }
         case "loss": {
             const loss = state.winterLossChoices?.[Number(key)];
             const stack = state.spaces[unit].land[other];
@@ -236,12 +294,16 @@ const applyField = (state: VQGame, field: ReviewField, value: SettlementValue): 
             stack[value as keyof LandStack] -= loss.amount;
             break;
         }
-        case "control": space.control = value as Controller; break;
+        case "control":
+            space.control = value as Controller;
+            if (state.lastCapture?.space === key && state.lastCapture.attacker !== value) delete state.lastCapture;
+            break;
         case "religion": space.religion = value as typeof space.religion; break;
         case "unrest": case "fortress": space[group] = Boolean(value); break;
         case "siege":
             if (value === "—") delete space.siege;
-            else space.siege = {by: value as Power, sinceImpulse: state.impulse};
+            else if (field.previousSiege?.by === value) space.siege = {...field.previousSiege};
+            else return false;
             break;
         case "land": {
             const stack = space.land[owner] ??= {regular: 0, merc: 0, cav: 0};
@@ -257,12 +319,32 @@ const applyField = (state: VQGame, field: ReviewField, value: SettlementValue): 
             break;
         }
         case "leader": {
-            const old = state.spaces[state.leaders[key].location];
-            old.leaders = old.leaders.filter(id => id !== key);
-            state.leaders[key].location = String(value);
-            state.spaces[String(value)].leaders.push(key);
+            const leader = state.leaders[key];
+            const old = state.spaces[leader.location] ?? state.seaZones[leader.location as SeaZoneID];
+            if (old) old.leaders = old.leaders.filter(id => id !== key);
+            leader.location = String(value);
+            if (value === "captured" && field.previousCaptive) leader.capturedBy = field.previousCaptive;
+            else {
+                const destination = state.spaces[String(value)] ?? state.seaZones[value as SeaZoneID];
+                if (!destination) return false;
+                delete leader.capturedBy;
+                destination.leaders.push(key);
+            }
             break;
         }
+        case "armada":
+            if (!state.armada) return false;
+            if (key === "strength") state.armada.strength = value as 2 | 4 | 6 | 8;
+            else state.armada.location = String(value);
+            break;
+        case "offMap":
+            if (!state.protestantOffMapConverted) return false;
+            state.protestantOffMapConverted[key as ReligionArea] = Number(value);
+            break;
+        case "majorInfluence":
+            if (!state.majorInfluence?.[power]) return false;
+            state.majorInfluence[power]![other] = Number(value);
+            break;
         case "bonusVp": case "cardModifier": state.powers[power][group] = Number(value); break;
         case "relation":
             for (const [side, partner] of [[power, other], [other, power]]) {
@@ -360,11 +442,11 @@ export const activeReview = (state: VQGame, ctx: Ctx, id: string, revision: numb
 
 const revise = (state: VQGame, review: SettlementReview, seat: string, proposal: SettlementReview["proposal"], reason: string) => {
     const preview = JSON.parse(JSON.stringify(state)) as VQGame;
-    if (!applyProposal(preview, {...review, proposal})) return INVALID_MOVE;
+    if (Object.keys(proposal).length && !applyProposal(preview, {...review, proposal})) return INVALID_MOVE;
     review.revision++;
     review.confirmed = [];
     review.proposal = proposal;
-    review.preview = ["annual", "automatic", "scoring"].includes(review.kind) ? standings(preview, review.kind !== "automatic") : undefined;
+    review.preview = ["annual", "automatic", "scoring"].includes(review.kind) ? standings(preview, review.kind) : undefined;
     const adjustment = Object.entries(proposal).map(([id, value]) => `${id}=${value}`).join(", ") || "reset";
     const text = `P${Number(seat) + 1} v${review.revision} ${adjustment}${reason ? ` · ${reason}` : ""}`;
     review.reasons.push(text);

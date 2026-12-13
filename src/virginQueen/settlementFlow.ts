@@ -7,7 +7,9 @@ import {cardById} from "./constant/cards";
 import {ownerOf, participatingPowers} from "./ownership";
 import {resolveNavalArrival, resolveNavalMoves, resumeInterruptedAction, resumeLandArrival, resumeNavalOrder, resumeRetrievedCard} from "./moves";
 import {resumeWalsinghamOuter} from "./espionage";
-import {autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices,
+import {rollPiracy} from "./piracy";
+import {casualties} from "./combat";
+import {autoResolveMoriscoUnrest, autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices,
     checkImmediateVictory, checkVictory, drawCards, pushLog, resolveColonies, resolveEvent, updateAnnualStandings, winterRules} from "./util";
 import {activeReview, adjustSettlement, applyProposal, openReview, resetSettlementAdjustment, SettlementKind} from "./settlement";
 import {SettlementStep, StepTrace, winterSteps} from "./settlementSteps";
@@ -63,7 +65,8 @@ const categories: Record<string, SettlementKind> = {
     respondDeal: "diplomacy", yieldSpace: "diplomacy", returnCapturedLeader: "diplomacy", ransom: "diplomacy",
     preach: "religion", suppress: "religion", rebellion: "religion", chooseConversionNullify: "religion",
     gainIntelligence: "espionage", assassinate: "espionage", englishCatholicRebellion: "espionage", chooseEspionage: "espionage",
-    piracy: "piracy", worldPiracy: "piracy", choosePiracy: "piracy", moveExpedition: "voyage", settleColony: "voyage",
+    piracy: "piracy", piracyAttack: "piracy", worldPiracy: "piracy", choosePiracy: "piracy", moveExpedition: "voyage", settleColony: "voyage",
+    controlSpace: "military", loanNaval: "diplomacy", plantInformant: "espionage",
     scurvyNavigation: "voyage", stormNavigation: "voyage", chooseCatholicLeagueSpace: "league", chooseHreReplacement: "replacements",
     acceptBetroth: "marriages", chooseScienceTreasureBonus: "patronage", chooseMoriscoUnrest: "cleanup", chooseDonJohnReturn: "ports",
     chooseTutorialEvent: "event", chooseAbjuration: "event", chooseCardEvent: "event", chooseCityRebelsLoss: "event",
@@ -78,10 +81,19 @@ const classify = (before: VQGame, state: VQGame, name: string, trace: StepTrace,
     if (spy) trace.involved.push(spy.power, spy.targetPower);
     const piracy = before.pendingPiracy ?? state.pendingPiracy;
     if (piracy) trace.involved.push(piracy.power, piracy.target);
-    if (before.pendingCardEvent) trace.involved.push(before.pendingCardEvent.responding);
+    if (before.pendingCardEvent) {
+        trace.involved.push(before.pendingCardEvent.responding);
+        if (before.pendingCardEvent.kind === "cancelEvent") trace.involved.push(before.pendingCardEvent.power);
+    }
+    if (before.pendingBetrothal) trace.involved.push(before.pendingBetrothal.proposer, before.pendingBetrothal.target);
     if (before.pendingWithdraw) trace.involved.push(before.pendingWithdraw.defender);
     if (before.pendingIntercept) trace.involved.push(before.pendingIntercept.defender);
     if (before.pendingTutorialEvent) trace.involved.push(before.pendingTutorialEvent.responding);
+    if (name === "chooseTutorialEvent" && state.pendingTutorialEvent && !trace.dice.length &&
+        before.pendingTutorialEvent?.remaining === state.pendingTutorialEvent.remaining &&
+        before.pendingTutorialEvent?.step !== state.pendingTutorialEvent.step && lines.length === 1) lines.length = 0;
+    if (name === "springDeploy" && (!("units" in args) || !("leaders" in args))) return "military";
+    if (trace.battle) return trace.battle;
     if (name === "choosePolishBid" && state.pendingPolishElection) return;
     if (name === "playCard") {
         if (!args.asEvent || state.pendingCardEvent?.kind === "cancelEvent") return;
@@ -90,18 +102,15 @@ const classify = (before: VQGame, state: VQGame, name: string, trace: StepTrace,
         if (!trace.dice.length && lines.length <= 1 && (state.pendingTutorialEvent || state.pendingEspionage || state.pendingCardEvent)) return;
         return "event";
     }
-    if (name === "chooseBattle" && battle) {
+    if ((name === "chooseBattle" || name === "casualties") && battle) {
+        if (args.choice?.startsWith("card:")) return "event";
         if (!trace.dice.length && !lines.length && state.pendingBattle && !args.choice?.startsWith("loss:") && !args.choice?.startsWith("retreat:")) return;
         return battle.phase === "naval" ? "navalBattle" : battle.phase;
     }
     if (name === "respondAction" && args.choice !== "continue") return "event";
-    if (name === "respondAction" || name === "response") name = before.pendingAction?.move ?? "moveLand";
+    if (name === "respondAction") name = before.pendingAction?.move ?? "moveLand";
     if (["moveLand", "moveNaval", "navalTransport", "landArrival", "navalArrival", "arrivals", "navalBattle", "continueMove", "armadaTransport", "chooseWithdraw", "chooseInterceptionOrder", "autoInterceptionOrder", "respondBeaconFires"].includes(name)) {
-        if (state.lastRolls !== before.lastRolls || trace.dice.length) {
-            if (lines.some(line => line.startsWith("Naval battle"))) return "navalBattle";
-            if (lines.some(line => /^(Field|Relief) battle/.test(line))) return "field";
-            return "military";
-        }
+        if (state.lastRolls !== before.lastRolls || trace.dice.length || trace.involved.length) return "military";
         if (lines.some(line => /siege|withdraw|capture|caught alone|retreat|intercept|formation returns|declares war/i.test(line))) return "military";
         return;
     }
@@ -127,11 +136,8 @@ const run = (state: VQGame, ctx: Ctx, window: Window, name: string, execute: Run
     if (after.lastRolls && after.lastRolls !== before.lastRolls && !lines.some(line => line.includes(after.lastRolls))) lines.push(after.lastRolls);
     const kind = classify(before, after, name, trace, args, lines);
     if (!kind) return;
-    const forced = kind === "event" && !after.pendingTutorialEvent && !after.pendingEspionage && !after.pendingCardEvent;
-    if (openReview(before, state, ctx, kind, trace, lines, forced, initiator) && name === "automatic") {
-        const review = state.settlementReviews![0];
-        for (const field of state.victoryBasis ?? []) if (!review.fields.some(entry => entry.id === field.id)) review.fields.push(field);
-    }
+    const forced = kind === "event" && name === "playCard" && !after.pendingTutorialEvent && !after.pendingEspionage && !after.pendingCardEvent;
+    openReview(before, state, ctx, kind, trace, lines, forced, initiator);
 };
 
 const executeStep = (step: SettlementStep, state: VQGame, ctx: Ctx) => {
@@ -140,6 +146,8 @@ const executeStep = (step: SettlementStep, state: VQGame, ctx: Ctx) => {
         case "colonies": return resolveColonies(state, ctx);
         case "arrivals": return resolveNavalMoves(state, ctx);
         case "navalOrder": return resumeNavalOrder(state, ctx);
+        case "piracyAttack": return rollPiracy(state, ctx);
+        case "casualties": return casualties(state, ctx);
         case "navalArrival": case "navalBattle": return resolveNavalArrival(state, ctx, step.power, step.to, step.intercepted, step.kind === "navalBattle");
         case "landArrival": return resumeLandArrival(state, ctx, step);
         case "response": return resumeInterruptedAction(state, ctx, step.action);
@@ -179,7 +187,8 @@ const advance = (state: VQGame, ctx: Ctx, window: Window) => {
         const power = "power" in step ? step.power : step.kind === "response" ? step.action.power : undefined;
         const stepCtx = {...ctx, activePlayers: Object.keys(window.stages).length ? window.stages : null,
             playerID: power ? ownerOf(state, power) : undefined};
-        run(state, stepCtx, window, step.kind, (board, context) => executeStep(step, board, context), {}, power);
+        const name = step.kind === "response" ? step.action.move : step.kind;
+        run(state, stepCtx, window, name, (board, context) => executeStep(step, board, context), {}, power);
     }
     finishWindow(state, ctx, window);
 };
@@ -193,6 +202,7 @@ export const confirmSettlement = (state: VQGame, ctx: Ctx, id: string, revision:
     if (review.confirmed.length !== review.seats.length) return;
     if (Object.keys(review.proposal).length && !applyProposal(state, review)) return INVALID_MOVE;
     state.settlementReviews!.shift();
+    if (review.kind === "cleanup") autoResolveMoriscoUnrest(state);
     if (["ports", "quarters", "cleanup"].includes(review.kind)) {
         autoResolveWinterLossChoices(state);
         autoResolveWinterNavalLossChoices(state);
@@ -206,7 +216,7 @@ export const confirmSettlement = (state: VQGame, ctx: Ctx, id: string, revision:
         delete state.victoryBasis;
         if (checkImmediateVictory(state, "action")) state.settlementVictory = "automatic";
     } else if (ctx.phase === "action" && !state.settlementNext?.length && checkImmediateVictory(state, "action")) {
-        state.victoryBasis = review.fields.filter(field => /^(control|religion|unrest)\./.test(field.id)).map(field =>
+        state.victoryBasis = review.fields.filter(field => /^(control|religion|unrest|offMap)\./.test(field.id)).map(field =>
             ({...field, original: review.proposal[field.id] ?? field.original}));
     }
     advance(state, ctx, state.settlementWindow ?? {stages: {}});
@@ -224,7 +234,8 @@ export const reviewedMoves = (moves: MoveMap<VQGame>): MoveMap<VQGame> => Object
         if (result === INVALID_MOVE) return result;
         advance(state, ctx, window);
     };
-    return [name, {...options, move, client: false, undoable: (state: VQGame) => !state.settlementReviews?.length}];
+    const redact = options.redact ?? ["playCard", "chooseCardEvent", "chooseEspionage", "chooseMutinyDiscard", "respondAction"].includes(name);
+    return [name, {...options, move, redact, client: false, undoable: (state: VQGame) => !state.settlementReviews?.length}];
 }));
 
 export const reviewedStages = (stages: StageMap<VQGame>): StageMap<VQGame> => ({

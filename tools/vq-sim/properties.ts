@@ -173,6 +173,9 @@ export const privacyProblems = (G: VQGame, ctx: Ctx, viewer: string | null): str
     };
     const view = playerView(G, ctx, viewer);
     if (view.settlementNext || view.settlementWindow || view.victoryBasis) problems.push("private settlement continuation exposed");
+    if (view.pendingCardEvent?.kind === "cancelEvent" && view.pendingCardEvent.responseCard &&
+        ownerOf(G, view.pendingCardEvent.responding) !== viewer) problems.push("unplayed response card exposed");
+    if (view.pendingEspionage?.walsinghamReturn || view.pendingEspionage?.walsinghamChoice) problems.push("private espionage continuation exposed");
     for (const power of POWERS) {
         const mine = viewer !== null && ownerOf(G, power) === viewer;
         const publicView = view.powers[power];

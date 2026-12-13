@@ -6,7 +6,9 @@ import {VirginQueenGameDef} from "./game";
 import {adjustSettlement, openReview, resetSettlementAdjustment, settlementRules, SettlementKind} from "./settlement";
 import {confirmSettlement, reviewedMoves} from "./settlementFlow";
 import {deferStep} from "./settlementSteps";
-import {checkVictory, die, powerVp, randomSelection, setupGame, winterRules} from "./util";
+import {captureLeaders, checkVictory, die, powerVp, randomSelection, resolveEvent, setupGame, winterRules} from "./util";
+import {startPiracy} from "./piracy";
+import {TUTORIAL_KEYS} from "./tutorial";
 
 const context = (playerID: string, numPlayers = 6): Ctx => ({
     playerID, currentPlayer: "0", phase: "action", numPlayers, turn: 1,
@@ -103,6 +105,103 @@ test("rechecking an adjusted annual result can cancel victory and updates histor
     expect(state.vpHistory[String(state.year - 1)].spain).toBe(powerVp(state, "spain"));
     expect(checkVictory(state)).toBeUndefined();
     expect(VirginQueenGameDef.endIf!(state, context("0"))).toBeUndefined();
+});
+
+test("piracy rolls the attack only after defense approval and records a single action", () => {
+    const state = setupGame(context("0"));
+    state.seaZones.aegean.naval = {
+        ottoman: {galley: 0, galleon: 0, racebuilt: 0, corsair: 2},
+        spain: {galley: 1, galleon: 0, racebuilt: 0, corsair: 0},
+    };
+    const move = reviewedMoves({piracy: (board, ctx) => startPiracy(board, ctx, "ottoman", "spain", "aegean")}).piracy as LongFormMove<VQGame>;
+    move.move(state, {...context("0"), activePlayers: null});
+    expect(state.settlementReviews![0]).toMatchObject({kind: "piracy", seats: ["0", "1"], next: "piracyAttack"});
+    expect(state.pendingPiracy?.step).toBe("losses");
+    const restored = copy(state);
+    approve(restored);
+    expect(restored.pendingPiracy).toBeUndefined();
+    expect(restored.settlementReviews![0].original.join(" ")).toContain("Piracy [");
+    expect(restored.piracyActions?.ottoman).toBe(1);
+    approve(restored);
+    expect(restored.settlementReviews).toEqual([]);
+});
+
+test("a restored event chain consumes the confirmed first result exactly once", () => {
+    const state = setupGame(context("0"));
+    const original = state.powers.ottoman.bonusVp;
+    const move = reviewedMoves({event: (board, ctx) => resolveEvent(board, ctx, "ottoman", [
+        {kind: "vp", amount: 1}, {kind: "vp", amount: 2},
+    ])}).event as LongFormMove<VQGame>;
+    move.move(state, {...context("0"), activePlayers: null});
+    const first = state.settlementReviews![0];
+    expect(first.next).toBe("event");
+    expect(state.powers.ottoman.bonusVp).toBe(original + 1);
+    expect(adjustSettlement(state, context("0"), first.id, 0, {"bonusVp.ottoman": original})).toBeUndefined();
+    const restored = copy(state);
+    approve(restored);
+    expect(restored.settlementReviews![0].id).not.toBe(first.id);
+    expect(restored.powers.ottoman.bonusVp).toBe(original + 2);
+    approve(restored);
+    expect(restored.powers.ottoman.bonusVp).toBe(original + 2);
+    expect(restored.settlementNext).toBeUndefined();
+});
+
+test("a capture correction restores the map index and cannot move the leader elsewhere", () => {
+    const state = setupGame(context("0"));
+    const leader = Object.values(state.leaders).find(entry => state.spaces[entry.location])!;
+    const origin = leader.location;
+    const before = copy(state);
+    captureLeaders(state, origin, [...POWERS], "spain");
+    openReview(before, state, context("0"), "field", {dice: [], involved: [], next: []}, [], false);
+    const review = state.settlementReviews![0];
+    const field = `leader.${leader.id}`;
+    expect(adjustSettlement(state, context("1"), review.id, 0, {[field]: "offMap"})).toBe(INVALID_MOVE);
+    expect(adjustSettlement(state, context("1"), review.id, 0, {[field]: origin})).toBeUndefined();
+    approve(state);
+    expect(state.leaders[leader.id].capturedBy).toBeUndefined();
+    expect(state.spaces[origin].leaders).toContain(leader.id);
+});
+
+test("correcting a decisive key on the unanimous automatic review cancels the win", () => {
+    const state = setupGame(context("0", 2), {scenario: "tutorial"});
+    TUTORIAL_KEYS.forEach((space, index) => {
+        state.spaces[space].control = index < 9 ? "ottoman" : "spain";
+        state.spaces[space].unrest = false;
+    });
+    const key = TUTORIAL_KEYS[9];
+    const move = reviewedMoves({controlSpace: board => {board.spaces[key].control = "ottoman";}}).controlSpace as LongFormMove<VQGame>;
+    move.move(state, {...context("0", 2), activePlayers: null});
+    approve(state);
+    const review = state.settlementReviews![0];
+    expect(review).toMatchObject({kind: "automatic", seats: ["0", "1"]});
+    expect(VirginQueenGameDef.endIf!(state, context("0", 2))).toBeUndefined();
+    expect(adjustSettlement(state, context("1", 2), review.id, 0, {[`control.${key}`]: "spain"})).toBeUndefined();
+    expect(review.preview).toContain("No victory");
+    approve(state);
+    expect(state.settlementVictory).toBeUndefined();
+    expect(state.settlementReviews).toEqual([]);
+    expect(checkVictory(state)).toBeUndefined();
+});
+
+test("winter runs the scoring and annual steps in order, never dealing during review", () => {
+    const state = setupGame(context("0"));
+    const year = state.year;
+    const move = reviewedMoves({pass: board => {board.consecutivePasses = 6;}}).pass as LongFormMove<VQGame>;
+    move.move(state, {...context("0"), activePlayers: null});
+    const steps: string[] = [];
+    while (state.settlementReviews?.length && steps.length < 14) {
+        const review = state.settlementReviews[0];
+        steps.push(review.kind);
+        expect(state.winterComplete).toBeFalsy();
+        expect(state.year).toBe(review.kind === "annual" ? year + 1 : year);
+        if (review.kind === "scoring") expect(review.original).not.toContain("No victory");
+        approve(state);
+    }
+    expect(steps.slice(-2)).toEqual(["scoring", "annual"]);
+    expect(state.winterComplete).toBe(true);
+    expect(state.dealtYear).not.toBe(year + 1);
+    expect(state.winterReturnChoices ?? []).toHaveLength(0);
+    expect(state.winterNavalLossChoices ?? []).toHaveLength(0);
 });
 
 test.each(Object.keys(settlementRules) as SettlementKind[])("%s retains a public rule and original result", kind => {
