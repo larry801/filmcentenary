@@ -64,7 +64,7 @@ const giveBalanceOfPower = (G: ImperialElegyState): void => {
 /** GE declares a legal conquest war on FR and the alliance step opens. */
 const warOnFrance = (G: ImperialElegyState, announceAim = true): void => {
   beginAction(G);
-  expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine", "algeria"], 2)).toBeUndefined();
+  expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine"], 2)).toBeUndefined();
   if (announceAim) expect(chooseWarAim(G, makeCtx([], seat("GE")), "conquest")).toBeUndefined();
   giveBalanceOfPower(G);
 };

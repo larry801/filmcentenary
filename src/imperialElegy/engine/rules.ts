@@ -1976,6 +1976,9 @@ export const recomputeTracks = (
     if (!isPower(owner)) continue;
     const keyType = keyTypeForPower(G, def.id, owner);
     if (keyType === undefined) continue;
+    const crownJewel = owner === "UK" && def.id === "india" && keyType === "colonial";
+    const keys = (crownJewel ? 2 : 1) - Number(hasPacificationMarker(G, def.id));
+    if (keys === 0) continue;
     if (def.id === "tripoli" || def.id === "tunisia") {
       // 33.6 Local Autonomy: only the Ottomans count them, and only with a land LoC to another OT key.
       if (owner === "OT" && !hasOtAutonomyLandLoc(G, def.id)) continue;
@@ -1987,8 +1990,7 @@ export const recomputeTracks = (
     }
     const p = G.powers[owner];
     if (keyType === "colonial") {
-      if (owner === "UK" && def.id === "india") p.colonialKeys += 2;
-      else p.colonialKeys += 1;
+      p.colonialKeys += keys;
       trace?.colonial.get(owner)?.push(def.id);
     } else {
       p.territorialKeys += 1;
@@ -1997,21 +1999,6 @@ export const recomputeTracks = (
   }
   // TSRR adds +2 Russian keys.
   if (G.powers.RU.tsrr) G.powers.RU.territorialKeys += 2;
-  // Pacification in a controlled space reduces that player's keys by one. A 0-value
-  // marker (12.11/12.11.2) is still a marker, so presence comes from
-  // `hasPacificationMarker`, not from the number.
-  for (const def of Object.values(SPACES)) {
-    const state = G.spaces[def.id];
-    if (!state) continue;
-    if (!hasPacificationMarker(G, def.id)) continue;
-    if (isPower(state.control)) {
-      const keyType = keyTypeForPower(G, def.id, state.control);
-      if (keyType === undefined) continue;
-      const p = G.powers[state.control];
-      if (keyType === "colonial") p.colonialKeys = Math.max(0, p.colonialKeys - 1);
-      else p.territorialKeys = Math.max(0, p.territorialKeys - 1);
-    }
-  }
   ot.arabKeys = otArab;
   // A07 diagnosis: stamp the refresh so the invariant can tell a stale track from a divergent one.
   G.flags.lastRecomputeTurn = G.turn;
@@ -2148,7 +2135,7 @@ export const flashpointCounts = (G: ImperialElegyState, flashpoint: string): Map
     const state = G.spaces[def.id];
     if (!state) continue;
     if (state.rebellion?.rebels.length) continue;
-    if (unit === "keys" && !isKeySpace(G, def.id)) continue;
+    if (unit === "keys" && (!isKeySpace(G, def.id) || hasPacificationMarker(G, def.id))) continue;
     for (const power of POWERS) {
       if (controlledBy(G, def.id, power)) counts.set(power, (counts.get(power) ?? 0) + 1);
     }

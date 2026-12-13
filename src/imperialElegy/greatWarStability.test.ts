@@ -114,7 +114,7 @@ describe("applyKeyLoss", () => {
 
     expect(applyKeyLoss(G, "XX" as Power, "st-petersburg", ctx)).toBe(0);
     expect(applyKeyLoss(G, "RU", "does-not-exist", ctx)).toBe(0);
-    expect(applyKeyLoss(G, "RU", "algeria", ctx)).toBe(0);
+    expect(applyKeyLoss(G, "RU", "aden", ctx)).toBe(0);
 
     // The key was retaken (still controlled by RU), so there is no loss.
     G.spaces["st-petersburg"].control = "RU";

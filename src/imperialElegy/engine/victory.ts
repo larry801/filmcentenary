@@ -10,6 +10,7 @@ import {
   dominatedFlashpoints,
   effectiveKeyType,
   flashpointController,
+  hasPacificationMarker,
   isHomeSpace,
   isPower,
   keyTypeForPower,
@@ -45,16 +46,11 @@ export const europeanKeys = (G: ImperialElegyState, power: Power): number =>
       G.spaces[s.id].control === power,
   ).length;
 
-export const africaKeys = (G: ImperialElegyState, power: Power): number => {
-  let count = Object.values(SPACES).filter((s) => s.region === "africa" && effectiveKeyType(G, s.id) !== undefined && G.spaces[s.id].control === power).length;
-  // Minor allies in Africa count for the Africa goals.
-  for (const space of Object.values(SPACES)) {
-    if (space.region !== "africa" || effectiveKeyType(G, space.id) === undefined) continue;
-    const state = G.spaces[space.id];
-    if (state.control !== null && !isPower(state.control) && state.ally === power) count += 1;
-  }
-  return count;
-};
+export const africaKeys = (G: ImperialElegyState, power: Power): number =>
+  Object.values(SPACES).filter((space) =>
+    space.region === "africa" && effectiveKeyType(G, space.id) !== undefined &&
+    controlledBy(G, space.id, power) && !hasPacificationMarker(G, space.id),
+  ).length;
 
 export const colonialKeys = (G: ImperialElegyState, power: Power, mexicoDouble = false): number => {
   let count = Object.values(SPACES).filter(
@@ -63,9 +59,10 @@ export const colonialKeys = (G: ImperialElegyState, power: Power, mexicoDouble =
     (s) =>
       effectiveKeyType(G, s.id) === "colonial" &&
       !(s.id === "india" && G.powers.UK.indiaIndependent === true) &&
+      !hasPacificationMarker(G, s.id) &&
       G.spaces[s.id].control === power,
   ).length;
-  if (mexicoDouble && G.spaces.mexico.control === power) count += 1;
+  if (mexicoDouble && G.spaces.mexico.control === power && !hasPacificationMarker(G, "mexico")) count += 1;
   return count;
 };
 

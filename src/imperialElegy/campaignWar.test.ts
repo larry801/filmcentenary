@@ -39,6 +39,7 @@ const fresh = (): ImperialElegyState => setupImperialElegy(makeCtx());
 
 /** Put a power into a clean action impulse with the given CP. */
 const beginAction = (G: ImperialElegyState, active: Power = "GE", cp = 4): void => {
+  G.spaces.aden.control = "FR";
   G.phase = "action";
   G.activePower = active;
   G.cpRemaining = cp;
@@ -52,8 +53,8 @@ const actionBegin = (): PhaseOnBegin =>
 
 const seat = (power: Power): string => String(POWERS.indexOf(power));
 
-/** Two legal conquest objectives for GE vs FR, both French-controlled at setup. */
-const OBJECTIVES: SpaceId[] = ["alsace-lorraine", "algeria"];
+/** Two legal conquest objectives for GE vs FR, one key and one territory. */
+const OBJECTIVES: SpaceId[] = ["alsace-lorraine", "aden"];
 
 /** Move the off-map reserve army onto a friendly space, so demobilisation has one. */
 const putReserveOnMap = (G: ImperialElegyState, power: Power, space: SpaceId): string => {
@@ -130,7 +131,7 @@ describe("campaign limited war", () => {
     const snapshot = String(G.flags.limitedWarAttackerStart).split(",").filter(Boolean);
     expect(snapshot).toEqual(expect.arrayContaining(["berlin", "silesia"]));
     expect(snapshot).not.toContain("alsace-lorraine");
-    expect(snapshot).not.toContain("algeria");
+    expect(snapshot).not.toContain("aden");
 
     // Rule 14.3: the card CP decides initiative (GE 2 vs FR 0); starting the
     // maneuver must not charge the declaration CP again.
@@ -143,7 +144,7 @@ describe("campaign limited war", () => {
     // Both objectives held by occupation (control stays French so cession stays
     // legal), and Paris has fallen: major victory, two treaty picks.
     G.spaces["alsace-lorraine"].occupiedBy = "GE";
-    G.spaces.algeria.occupiedBy = "GE";
+    G.spaces.aden.occupiedBy = "GE";
     G.spaces.paris.occupiedBy = "GE";
 
     G.war!.budgets.GE = 2; // 15.0: pass only at war budget ≤ 2
@@ -169,7 +170,7 @@ describe("campaign limited war", () => {
     expect(resolvePending(G, ctx, "territorialCession")).toBeUndefined();
     expect(G.pending?.kind).toBe("treatySpace");
     expect(optionIds(G)).toEqual(
-      expect.arrayContaining(["alsace-lorraine", "algeria"]),
+      expect.arrayContaining(OBJECTIVES),
     );
 
     expect(resolvePending(G, ctx, "alsace-lorraine")).toBeUndefined();
@@ -230,7 +231,7 @@ describe("campaign limited war", () => {
     // Every objective holds, but the French capital is untouched: 16.1.2 gives
     // the attacker a normal victory with one treaty pick.
     G.spaces["alsace-lorraine"].occupiedBy = "GE";
-    G.spaces.algeria.occupiedBy = "GE";
+    G.spaces.aden.occupiedBy = "GE";
     passAllBelligerents(G);
 
     expect(G.pending?.kind).toBe("treatyOption");
@@ -241,7 +242,7 @@ describe("campaign limited war", () => {
 
     expect(resolvePending(G, ctx, "territorialCession")).toBeUndefined();
     expect(G.pending?.kind).toBe("treatySpace");
-    expect(resolvePending(G, ctx, "algeria")).toBeUndefined();
+    expect(resolvePending(G, ctx, "aden")).toBeUndefined();
 
     // With one pick there is no follow-up chooser: the space decision finishes
     // the settlement and the free-action prompt follows.
@@ -253,8 +254,8 @@ describe("campaign limited war", () => {
     expect(G.wars).toHaveLength(1);
     expect(G.wars[0]).toMatchObject({victor: "attacker", status: "done", truceTurns: 2});
     expect(G.wars[0].treaties).toEqual(["territorialCession"]);
-    expect(G.spaces.algeria.control).toBe("GE");
-    expect(G.spaces.algeria.occupiedBy).toBeNull();
+    expect(G.spaces.aden.control).toBe("GE");
+    expect(G.spaces.aden.occupiedBy).toBeNull();
     expect(G.phase).toBe("action");
     // 17.0 / 4.3: an attacker victory hands the action phase to the next seat.
     expect(G.activePower).toBe("UK");
@@ -273,7 +274,7 @@ describe("campaign limited war", () => {
 
     // No objective held, no capital taken: a white peace.
     expect(G.spaces["alsace-lorraine"].occupiedBy ?? null).toBeNull();
-    expect(G.spaces.algeria.occupiedBy ?? null).toBeNull();
+    expect(G.spaces.aden.occupiedBy ?? null).toBeNull();
     passAllBelligerents(G);
 
     expect(G.pending?.kind).toBe("demobilizationFreeAction");
@@ -375,6 +376,7 @@ describe("campaign limited war", () => {
     expect(G.flags.limitedWarAttackerStart).toBeUndefined();
     expect(G.powers.GE.stability).toBe(stabilityBefore);
 
+    expect(declareWar(G, ctx, "FR", "conquest", ["alsace-lorraine", "algeria"], 2)).toBe(INVALID_MOVE);
     expect(declareWar(G, makeCtx(seat("AU")), "FR", "conquest", OBJECTIVES, 2)).toBe(INVALID_MOVE);
     expect(G.cpRemaining).toBe(4);
     expect(G.war).toBeNull();

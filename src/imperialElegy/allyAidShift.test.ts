@@ -138,7 +138,7 @@ describe("the 14.2 shift on the live minor-war path", () => {
   test("a defender joining a player war does not take the 14.2 shift", () => {
     const G = fresh();
     beginAction(G);
-    expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine", "algeria"], 2)).toBeUndefined();
+    expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine"], 2)).toBeUndefined();
     expect(chooseWarAim(G, makeCtx(), "conquest")).toBeUndefined();
     // Both chits were neutral at the declaration; align FR and RU before the 14.0 call.
     G.powers.FR.alliance = "teAligned";

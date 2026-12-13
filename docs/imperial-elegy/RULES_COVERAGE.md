@@ -525,7 +525,9 @@ paths and suites (15.0's pass cap, 15.5's capital ending, 16.1.3(2)'s blockade v
   (`playCard(..., "event")`, no roll). `rules.ts#reconcilePacificationMarkers` runs at
   impulse start: a land unit entering an uncontrolled space places the printed 0 marker (2
   in a naval base), removed with the last land unit; `SpaceState.pacificationMarker` records
-  presence separately, so a controlled 0 marker costs its key. Special counters: Graveyard
+  presence separately, so a controlled 0 marker costs its key. France starts with no
+  colonial keys in 1850. Clearing Algeria's Pac 0 and converting influence in West Africa
+  to control each restore one key immediately, in either order. Special counters: Graveyard
   of Empires 12+, Boers 11+ (`pacificationTarget`).
 - **15.2 / 27.5's action lists are enforced** by `engine/phaseActions.ts`: 12.1's peacetime
   actions are refused once a limited war's maneuver step or the GW replaces the list, and the

@@ -164,7 +164,7 @@ describe("Maintaining the Status Quo is a UK-defender-only exception", () => {
   test("a non-UK defender cannot invite a neutral", () => {
     const G = fresh();
     beginAction(G);
-    expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine", "algeria"], 2)).toBeUndefined();
+    expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine"], 2)).toBeUndefined();
     expect(chooseWarAim(G, makeCtx([], seat("GE")), "conquest")).toBeUndefined();
     G.powers.OT.hand = [EVENT_CARD];
 
