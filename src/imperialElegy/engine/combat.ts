@@ -1845,6 +1845,23 @@ const markFirstLoss = (battle: BattleState, side: "attacker" | "defender"): void
   else battle.firstLossDefense = true;
 };
 
+const recordCasualty = (
+  battle: BattleState,
+  side: "attacker" | "defender",
+  target: Unit,
+  eliminated: boolean,
+  steps = 1,
+): void => {
+  const casualties = battle.casualties ?? (battle.casualties = {attacker: [], defender: []});
+  const existing = casualties[side].find((entry) => entry.unitId === target.id);
+  if (existing) {
+    existing.steps += steps;
+    existing.eliminated = eliminated;
+    return;
+  }
+  casualties[side].push({unitId: target.id, owner: String(target.owner), kind: target.kind, steps, eliminated});
+};
+
 const applyOneLoss = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -1870,22 +1887,6 @@ const applyOneLoss = (
   markFirstLoss(battle, side);
   const taken = battle.lossesTaken ?? (battle.lossesTaken = {attacker: 0, defender: 0});
   taken[side] += 1;
-  const recordCasualty = (eliminated: boolean): void => {
-    const casualties = battle.casualties ?? (battle.casualties = {attacker: [], defender: []});
-    const existing = casualties[side].find((entry) => entry.unitId === target.id);
-    if (existing) {
-      existing.steps += 1;
-      existing.eliminated = eliminated;
-      return;
-    }
-    casualties[side].push({
-      unitId: target.id,
-      owner: String(target.owner),
-      kind: target.kind,
-      steps: 1,
-      eliminated,
-    });
-  };
   if (battle.kind === "naval" && target.kind === "dreadnought") {
     const counts = battle.dreadnoughtLosses ?? {attacker: 0, defender: 0};
     counts[side] += 1;
@@ -1893,7 +1894,7 @@ const applyOneLoss = (
   }
   if (target.kind === "eliteCorps" || target.kind === "expeditionary" || target.kind === "eliteColonialEf" || target.kind === "zouave") {
     removeUnit(G, target.id);
-    recordCasualty(true);
+    recordCasualty(battle, side, target, true);
     return;
   }
   damageUnit(G, target.id, 1);
@@ -1901,11 +1902,11 @@ const applyOneLoss = (
   // non-rebel army that is at full strength" but "cannot eliminate" it, so the loss
   // is recorded and the army stays on the board.
   if (options.skipElimination === true) {
-    recordCasualty(false);
+    recordCasualty(battle, side, target, false);
     return;
   }
   const eliminate = !G.units[target.id];
-  recordCasualty(eliminate);
+  recordCasualty(battle, side, target, eliminate);
   if (eliminate) {
     // 30.0: a dreadnought eliminated in battle costs its owner 1 stability.  Record
     // the owner here (the unit is gone) and charge it when effects resolve.
@@ -3333,6 +3334,7 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
               ? navalRetreatTarget(G, power, battle.to, battle.from)
               : null);
           if (retreat === null || retreat === undefined) {
+            recordCasualty(battle, "defender", unit, true, unit.steps);
             removeUnit(G, unit.id);
             continue;
           }
@@ -3384,6 +3386,7 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
             if (G.spaces[battle.from] && !enemyNavalIn(G, battle.from, battle.attacker)) {
               moveUnitTo(G, unit, battle.from);
             } else {
+              recordCasualty(battle, "attacker", unit, true, unit.steps);
               removeUnit(G, unit.id);
             }
           }
