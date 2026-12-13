@@ -82,7 +82,16 @@ describe("StackPopover as the space card", () => {
     const rows = html.match(/data-testid="ie-space-tooltip-row-/g) ?? [];
     expect(rows).toHaveLength(2);
     expect(html).toContain("德国");
-    expect(html).toContain("Serbia");
+    expect(html).toContain("塞尔维亚");
+  });
+
+  test("names a minor army by its owner even when its home has another name", () => {
+    const units: Unit[] = [{...army("minor", "Two Sicilies"), kind: "minorArmy"}];
+    const card = {G: state({units}), space: "berlin"};
+    const html = render(card);
+    expect(html).toContain("小国军团");
+    expect(html).toContain("两西西里");
+    expect(render({...card, locale: "en"})).toContain(">Two Sicilies</span>");
   });
 
   test("marks a reduced counter", () => {

@@ -62,7 +62,7 @@ export const usePieceDrag = (game: ImperialElegyState, control: DirectMoveContro
   const unit = preview && game.units[preview.ids[0]];
   const ghost = preview && unit && control?.power ? createPortal(
     <div className="ie-piece-ghost" data-testid="ie-piece-ghost" style={{left: preview.left, top: preview.top}}>
-      <UnitToken power={unit.owner as import("../types").Power} kind={unit.kind} reduced={unit.steps < 2} locale={locale} size={44}/>
+      <UnitToken power={unit.owner} kind={unit.kind} reduced={unit.steps < 2} locale={locale} size={44}/>
       <strong>×{preview.ids.length}</strong><span>{preview.text}</span>
     </div>, document.body) : null;
   return {press, ghost};

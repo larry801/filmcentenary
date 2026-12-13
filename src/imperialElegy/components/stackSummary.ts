@@ -3,14 +3,15 @@
  * kind, reduced) groups, so a stack always paints in the same order and identical counters
  * collapse into one entry with a count. The map draws the top few plus a `+N` marker.
  */
-import type {Power, SpaceId, Unit, UnitKind} from "../types";
+import type {PowerOrMinor, SpaceId, Unit, UnitKind} from "../types";
 import {type OttomanArmyFlavor, ottomanArmyVariantOf} from "../engine/ottomanArmy";
+import {isMinorPowerOwner} from "../engine/rules";
 import {type UkArmyVariant, ukArmyVariantOf} from "../engine/ukArmy";
-import {POWER_KEYS} from "./boardHelpers";
+import {isPowerKey, POWER_KEYS} from "./boardHelpers";
 
 /** One counter group standing on a space: same owner, kind, state and UK family. */
 export interface StackEntry {
-  power: Power;
+  power: PowerOrMinor;
   kind: UnitKind;
   /** How many units of this (power, kind, reduced, variant) are in the stack. */
   count: number;
@@ -31,6 +32,7 @@ export type TokenShape = "army" | "elite" | "ef" | "ship" | "fort";
  */
 const KIND_ORDER: UnitKind[] = [
   "army",
+  "minorArmy",
   "reserveArmy",
   "eliteCorps",
   "expeditionary",
@@ -81,16 +83,20 @@ export const tokenKindOf = (kind: UnitKind): TokenShape => {
 export const isOneStep = (kind: UnitKind): boolean =>
   kind === "eliteCorps" || kind === "expeditionary";
 
-/**
- * Group the units on `space` by (power, kind, reduced) in `POWER_KEYS`, kind, variant and
- * full-before-reduced order; nothing is capped — the map decides. Minor, rebel and US/Italian
- * counters have no token colour, so the space overlay shows them.
- */
-export const stackSummary = (units: Unit[], space: SpaceId): StackEntry[] => {
+export const minorCounterMark = (owner: PowerOrMinor): string | null => {
+  if (!isMinorPowerOwner(owner)) return null;
+  if (owner === "Japan") return "JPN";
+  const words = owner.split(/[\s-]+/);
+  const label = words.length > 1 ? words.map((word) => word[0]).join("") : owner;
+  return label.slice(0, 3).toUpperCase();
+};
+
+const powerRank = (power: PowerOrMinor): number =>
+  isPowerKey(power) ? POWER_KEYS.indexOf(power) : POWER_KEYS.length;
+
+export const groupUnits = (units: Unit[]): StackEntry[] => {
   const groups = new Map<string, StackEntry>();
   for (const unit of units) {
-    if (unit.space !== space) continue;
-    if (!(POWER_KEYS as string[]).includes(unit.owner)) continue;
     const reduced = isOneStep(unit.kind) ? false : unit.steps <= 1;
     const variant = ukArmyVariantOf(unit) ?? undefined;
     const ottoman = ottomanArmyVariantOf(unit) ?? undefined;
@@ -100,7 +106,7 @@ export const stackSummary = (units: Unit[], space: SpaceId): StackEntry[] => {
       existing.count += 1;
     } else {
       groups.set(key, {
-        power: unit.owner as Power,
+        power: unit.owner,
         kind: unit.kind,
         count: 1,
         reduced,
@@ -110,17 +116,18 @@ export const stackSummary = (units: Unit[], space: SpaceId): StackEntry[] => {
     }
   }
 
-  const powerRank = (power: Power): number => {
-    const index = POWER_KEYS.indexOf(power);
-    return index < 0 ? POWER_KEYS.length : index;
-  };
   return [...groups.values()].sort((a, b) =>
     powerRank(a.power) - powerRank(b.power) ||
+    a.power.localeCompare(b.power) ||
     kindRank(a.kind) - kindRank(b.kind) ||
     variantRank(a.variant) - variantRank(b.variant) ||
     ottomanRank(a.ottoman) - ottomanRank(b.ottoman) ||
     Number(a.reduced) - Number(b.reduced));
 };
+
+export const stackSummary = (units: Unit[], space: SpaceId): StackEntry[] =>
+  groupUnits(units.filter((unit) => unit.space === space &&
+    (isPowerKey(unit.owner) || isMinorPowerOwner(unit.owner))));
 
 /**
  * The unit ids behind one painted counter group.  The map shows aggregate
