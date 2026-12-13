@@ -48,7 +48,7 @@ test("the diplomatic archive keeps the 3D camera and its layers", async ({page},
     const canvas = await stage.locator("canvas").elementHandle();
     await page.getByTestId("ie-turn-tab-hand").click();
     await expect(page.getByTestId("ie-hand-tray")).toBeVisible();
-    await page.getByTestId("ie-turn-tab-action").click();
+    await page.getByTestId("ie-orders-tab-actions").click();
     expect(await canvas.evaluate((node) => node.isConnected)).toBe(true);
     expect(await label.boundingBox()).toEqual(zoomed);
 });

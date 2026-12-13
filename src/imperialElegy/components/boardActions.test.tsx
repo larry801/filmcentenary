@@ -211,6 +211,29 @@ describe("next step", () => {
     expect(stepFor(model)).toEqual({text: model.core.t.gameOver});
   });
 
+  test("the desktop rail can reopen a folded decision without answering it", () => {
+    const game = fresh("GE");
+    game.pending = {id: "test", kind: "eventTargetSpace", power: "GE", prompt: "Choose a space", options: [], createdAt: 1};
+    const model = modelFor(game);
+    const {core} = model;
+    core.setMobileTab = jest.fn();
+    core.setPanelOpen = jest.fn();
+    core.setTrayOpen = jest.fn();
+    click(<BoardLayout model={model}/>, "ie-decision-collapse");
+    expect(core.setMobileTab).toHaveBeenCalledWith("orders");
+    expect(core.setPanelOpen).toHaveBeenCalledWith(true);
+
+    core.mobileTab = "orders";
+    core.panelOpen = true;
+    click(<BoardLayout model={model}/>, "ie-turn-tab-action");
+    expect(core.setPanelOpen).toHaveBeenLastCalledWith(false);
+    core.panelOpen = false;
+    click(<BoardLayout model={model}/>, "ie-turn-tab-action");
+    expect(core.setPanelOpen).toHaveBeenLastCalledWith(true);
+    expect(core.setTrayOpen).not.toHaveBeenCalled();
+    expect(core.moves.decide).not.toHaveBeenCalled();
+  });
+
   test("folding a decision on a phone opens its half-height Orders tab without answering", () => {
     const game = fresh("GE");
     game.pending = {id: "test", kind: "eventTargetSpace", power: "GE", prompt: "Choose a space", options: [], createdAt: 1};

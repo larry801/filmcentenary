@@ -19,7 +19,8 @@ import {MapPanel} from "./MapPanel";
 import {SpaceActionPopover} from "./SpaceActionPopover";
 import {SpaceActionsPanel, SpaceDetailPanel, SpaceUnitPicker} from "./SpacePanel";
 import {useSpaceActions} from "./spaceActionModel";
-import {OrdersPanel} from "./OrdersPanel";
+import {OrdersPanel, ordersLabels} from "./OrdersPanel";
+import {DesktopNav} from "./DesktopNav";
 import {DiplomacyPanel} from "./DiplomacyPanel";
 import {PendingPanel} from "./PendingPanel";
 import {HandChoices} from "./HandChoices";
@@ -169,11 +170,12 @@ const RulesReference = ({locale}: {locale: "en" | "zh_CN"}) => (
 // Turn panel tabs
 
 /**
- * The Orders page: five pages behind one segmented control (actions, detail,
+ * The Orders page: five pages (actions, detail,
  * MPIT, deals, naval), kept mounted so an armed confirmation, a half-filled naval
  * form and the bots' effects survive a switch; `hidden` is all that changes.
  */
 export const OrdersRegion = (props: OrdersSlice & {
+  externalNav?: boolean;
   /** The optional-card-choice line (or a required choice while a decision owns the body). */
   actionsTopSlot?: React.ReactNode;
   /** The `ie_show_unavailable` preference, live from the Display menu / the fold itself. */
@@ -265,13 +267,8 @@ export const OrdersRegion = (props: OrdersSlice & {
   return (
     <OrdersPanel
       locale={locale}
-      labels={{
-        actions: t.ordersActions,
-        space: t.ordersSpace,
-        influence: t.ordersInfluence,
-        deals: t.ordersDeals,
-        naval: t.ordersNaval,
-      }}
+      labels={ordersLabels(t)}
+      externalNav={props.externalNav}
       active={ordersTab}
       onTab={setOrdersTab}
       navalVisible={navalVisible}
@@ -279,7 +276,7 @@ export const OrdersRegion = (props: OrdersSlice & {
       dealsVisible={dealsVisible}
       influenceVisible={influenceVisible}
       dealUrgent={pendingDeals.length > 0}
-      heading={heading}
+      heading={!props.externalNav || ordersTab === "actions" || ordersTab === "space" ? heading : undefined}
       tabs={{
         actions: (
           <>
@@ -729,9 +726,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // A hotseat switch can turn the seat into a spectator and Hand/Mat are private;
   // the dock falls back to Orders, as the turn panel falls back to its Action tab.
   const activeMobileTab: MobileTab =
-    ((mobileTab === "hand" || mobileTab === "mat") && !privateSeat) ? "orders" : mobileTab;
-  // The turn panel keeps its own tabs on desktop; on a phone the dock's tab
-  // chooses its body, and Hand/Mat have no counterpart there.
+    (mobileTab === "hand" && !privateSeat) || (mobileTab === "mat" && (!privateSeat || !isPhone)) ? "orders" : mobileTab;
 
   const displayMenu = (
     <DisplayMenu
@@ -976,11 +971,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     </>
   );
 
-  // The floating bar replaces the status row's two drawer buttons, so it is
-  // always on a desktop; in full screen it also carries the seat and the way
-  // out. It reads no figures of its own — CP stays in the status row and the
-  // turn panel. A phone keeps its dock outside the mode, where the bar would
-  // only repeat it.
   const seats = seatUi.seats ?? deriveSeatStatuses({
     pendingPower: pending?.power ?? null, activePower: active, botSeats, viewer, locale,
     eliminated: new Set(POWERS.filter((power) => G.powers[power].eliminated)),
@@ -988,7 +978,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const seatStrip = <SeatStrip seats={seats} onSelect={seatUi.onSwitchSeat ?? setPublicPower}
     locale={locale} auFormed={auFormedForState(G)} figures={G.powers} acting={active} bots={botSeats}/>;
   const openLog = () => openPage("log");
-  const hud = (!panelOpen && !isPhone || mapFullscreen) ? (
+  const hud = mapFullscreen && (isPhone || !panelOpen) ? (
     <MapHud
       locale={locale}
       tools={!isPhone ? {
@@ -997,20 +987,17 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         rules: () => setRefAnchor("rules:sequence"),
         log: openLog,
       } : undefined}
-      label={mapFullscreen
-        ? bi(locale, "Full-screen map", "全屏地图")
-        : bi(locale, "Map controls", "地图操作")}
       orders={!isPhone ? {
-        open: panelOpen,
+        open: false,
         decision: decisionOwed,
         pip: pending !== null && viewer !== null && pending.power === viewer,
-        onToggle: panelOpen ? () => setPanelOpen(false) : openOrders,
+        onToggle: openOrders,
       } : undefined}
       hand={!isPhone && privateSeat ? {
         label: t.hand,
         count: hand.hand.length,
         showCount: !G.gw?.active,
-        open: panelOpen && activeMobileTab === "hand",
+        open: false,
         // A decision folds the drawer and is answered in its own dialog;
         // opening the hand underneath it would be a dead click.
         disabled: decisionOwed,
@@ -1019,7 +1006,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           "请先作答决策——之后即可展开手牌"),
         onToggle: () => openPage("hand"),
       } : undefined}
-      onExit={mapFullscreen ? toggleMapFullscreen : undefined}
+      onExit={toggleMapFullscreen}
     />
   ) : undefined;
 
@@ -1065,6 +1052,20 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       {isPhone && nextBar}
       <div className="ie-table" data-lifting={targeting?.dragging || undefined}
         data-orders-open={panelOpen && !isPhone}>
+        {!isPhone && <DesktopNav
+          orders={orders}
+          page={activeMobileTab}
+          open={panelOpen}
+          decision={decisionOwed}
+          ownDecision={pending !== null && viewer !== null && pending.power === viewer}
+          privateSeat={privateSeat}
+          handCount={G.gw?.active ? undefined : hand.hand.length}
+          declarationWaiting={war.declarationWaiting}
+          onOpen={openPage}
+          onCollapse={() => setPanelOpen(false)}
+          onClear={() => interaction.dispatch({type: "reset"})}
+          onReference={setRefAnchor}
+        />}
         <div className="ie-map-region">
           <MapPanel
             G={G}
@@ -1168,6 +1169,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
               {nextBar}
             </>}
           <TurnPanel
+            externalNav={!isPhone}
             locale={locale}
             t={t}
             cp={viewer ? cpBudget() : G.cpRemaining}
@@ -1177,7 +1179,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             turn={G.turn}
             turnLabel={G.gw?.active === true ? `${t.greatWar} · GW ${G.gw.turn}` : undefined}
             summary={core.dockSummary}
-            nextSteps={core.dockNextSteps}
+            nextSteps={isPhone || (!decisionOwed && orders.ordersTab === "actions") ? core.dockNextSteps : undefined}
             hasDecision={decisionOwed}
             // The dock owns the phone decision cap; the turn panel itself is never narrowed by the decision.
             decisionOnlyOnPhone={false}
@@ -1232,6 +1234,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                   {!showInlineDecision ? (
                     <OrdersRegion
                       {...orders}
+                      externalNav={!isPhone}
                       actionsTopSlot={actionsTopSlot}
                       showUnavailable={showUnavailableMenu}
                       setShowUnavailable={setUnavailablePreference}
@@ -1257,10 +1260,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
               log: <LogRegion key={`log-${locale}`} G={G} locale={locale} t={t} mode={cardFaceMode}/>,
             }}
           />
-            {!isPhone && panelOpen && phaseFooter}
           </div>
         </MobileDock>
-        {(isPhone || !panelOpen) && phaseFooter}
+        {phaseFooter}
         {chooser !== null && (
           <IntentChooser
             locale={locale}

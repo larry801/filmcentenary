@@ -289,7 +289,7 @@ test.describe("map space search", () => {
         const drawer = (await hand.boundingBox())!;
         const bounds = (await panel.boundingBox())!;
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(drawer.x);
-        await page.getByTestId("ie-turn-tab-action").click();
+        await page.getByTestId("ie-orders-tab-actions").click();
         await expect(panel).toBeHidden();
     });
 });
@@ -436,14 +436,53 @@ test.describe("the map's framing menu", () => {
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
 
-    test("collapsing the archive gives the map the entire width", async ({page}) => {
+    test("the rail switches pages in one press and gives the archive width back to the map", async ({page}) => {
         await page.goto("/localIE");
-        await expect(page.getByTestId("ie-dock")).toBeVisible();
+        const rail = page.getByTestId("ie-desktop-nav");
+        const map = page.locator(".ie-map-region");
+        const dock = page.getByTestId("ie-dock");
+        const space = rail.getByTestId("ie-orders-tab-space");
+        await expect(dock).toBeVisible();
+        await expect(rail.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
+        await expect(dock.getByRole("tablist")).toHaveCount(0);
+        const before = await map.boundingBox();
+        await rail.getByTestId("ie-turn-tab-log").click();
+        await expect(page.getByTestId("ie-turn-panel-log")).toBeVisible();
+        await space.click();
+        await expect(page.getByTestId("ie-orders-panel-space")).toBeVisible();
+        await expect(page.getByTestId("ie-orders-panel-actions")).toBeHidden();
+        expect(await map.boundingBox()).toEqual(before);
+        await space.click();
+        await expect(dock).toBeHidden();
+        await expect(space).toHaveAttribute("aria-expanded", "false");
+        await expect(page.getByTestId("ie-map-hud")).toHaveCount(0);
+        expect((await map.boundingBox())!.width).toBeCloseTo((await page.locator(".ie-table").boundingBox())!.width - 72, 0);
+        await space.press("Enter");
+        await expect(page.getByTestId("ie-orders-panel-space")).toBeVisible();
+        await space.press("ArrowDown");
+        await expect(page.getByTestId("ie-orders-panel-influence")).toBeVisible();
         await page.getByTestId("ie-panel-close").click();
-        await expect(page.getByTestId("ie-dock")).toBeHidden();
-        expect((await page.locator(".ie-map-region").boundingBox())!.width).toBeCloseTo((await page.locator(".ie-table").boundingBox())!.width, 0);
-        await page.getByTestId("ie-map-hud-orders").click();
-        await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
+        await expect(dock).toBeHidden();
+        await rail.getByTestId("ie-orders-tab-actions").click();
+        await expect(page.getByTestId("ie-orders-panel-actions")).toBeVisible();
+        expect(await map.boundingBox()).toEqual(before);
+    });
+
+    test("switching pages and folding the archive preserves the opened card", async ({page}) => {
+        await page.goto("/localIE");
+        const hand = page.getByTestId("ie-turn-tab-hand");
+        await hand.click();
+        await page.locator(".ie-hand .ie-card-open").first().click();
+        const card = page.locator(".ie-hand .ie-card-zoom").first();
+        await expect(card).toBeVisible();
+        await page.getByTestId("ie-orders-tab-space").click();
+        await expect(card).toBeHidden();
+        await hand.click();
+        await expect(card).toBeVisible();
+        await hand.click();
+        await expect(card).toBeHidden();
+        await hand.click();
+        await expect(card).toBeVisible();
     });
 });
 

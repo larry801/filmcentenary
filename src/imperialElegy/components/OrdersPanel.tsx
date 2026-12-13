@@ -1,7 +1,5 @@
 /**
- * The Orders body's own navigation: five pages behind one sticky segmented control,
- * replacing the single Action column where two legal buttons sat below a wall of
- * disabled rows and MPIT competed for the same first screen.
+ * Orders pages, selected from the desktop rail or the phone's segmented control.
  *
  *   actions    the space's name, its legal actions, the folded refused rows
  *   space      what the space *is*, and its unit selection
@@ -18,19 +16,23 @@
  */
 import React from "react";
 import {bi} from "./boardHelpers";
+import type {T} from "./boardSlices";
 import {useRovingTabs} from "./useRovingTabs";
 
 export type OrdersTab = "actions" | "space" | "influence" | "deals" | "naval";
 
+export const ordersLabels = (strings: T): Record<OrdersTab, string> => ({
+  actions: strings.ordersActions,
+  space: strings.ordersSpace,
+  influence: strings.ordersInfluence,
+  deals: strings.ordersDeals,
+  naval: strings.ordersNaval,
+});
+
 export interface OrdersPanelProps {
   locale: "en" | "zh_CN";
-  labels: {
-    actions: string;
-    space: string;
-    influence: string;
-    deals: string;
-    naval: string;
-  };
+  labels: Record<OrdersTab, string>;
+  externalNav?: boolean;
   active: OrdersTab;
   onTab: (tab: OrdersTab) => void;
   /** The naval page has something to offer this render. */
@@ -79,7 +81,7 @@ export const resolveOrdersTab = (
   ordersTabKeys(navalVisible, dealsVisible, influenceVisible).includes(requested) ? requested : "actions";
 
 export const OrdersPanel = ({
-  locale, labels, active, onTab, navalVisible, navalUrgent = false,
+  locale, labels, active, onTab, navalVisible, navalUrgent = false, externalNav = false,
   dealsVisible = false, influenceVisible = true, dealUrgent = false, heading, tabs,
 }: OrdersPanelProps) => {
   const keys = ordersTabKeys(navalVisible, dealsVisible, influenceVisible);
@@ -90,7 +92,7 @@ export const OrdersPanel = ({
     <div className="ie-orders" data-testid="ie-orders">
       {heading !== undefined && <div className="ie-orders-heading" data-testid="ie-orders-heading">{heading}</div>}
 
-      <div
+      {!externalNav && <div
         className="ie-orders-nav"
         data-testid="ie-orders-nav"
         role="tablist"
@@ -121,7 +123,7 @@ export const OrdersPanel = ({
             </button>
           );
         })}
-      </div>
+      </div>}
 
       {keys.map((key) => (
         <div

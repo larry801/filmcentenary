@@ -92,7 +92,7 @@ for (const width of [390, 1440]) {
     });
 }
 
-for (const [width, height] of [[1440, 900], [1280, 720], [390, 844], [320, 568]]) {
+for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 640], [768, 640], [390, 844], [320, 568]]) {
     test(`bilingual archive fits ${width} × ${height} and preserves the map`, async ({page}, testInfo) => {
         await page.setViewportSize({width, height});
         await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
@@ -105,16 +105,34 @@ for (const [width, height] of [[1440, 900], [1280, 720], [390, 844], [320, 568]]
             if (locale === "en") {
                 await page.getByTestId("ie-menu-toggle").click();
                 await page.getByTestId("ie-site-locale").click();
-                await expect(tabs("hand")).toHaveText("Hand");
+                await expect(tabs("hand")).toContainText("Hand");
             }
-            await tabs(phone ? "orders" : "action").click();
             if (phone) {
+                await expect(page.getByTestId("ie-desktop-nav")).toHaveCount(0);
+                await tabs("orders").click();
                 const targets = page.locator(".ie-map-controls button, .ie-mobile-bar button, .ie-archive-footer button");
                 await expect(targets.first()).toBeVisible();
                 expect(await targets.evaluateAll(nodes => nodes.every(node => {
                     const box = node.getBoundingClientRect();
                     return box.width >= 44 && box.height >= 44;
                 }))).toBe(true);
+            } else {
+                const rail = page.getByTestId("ie-desktop-nav");
+                const actions = rail.getByTestId("ie-orders-tab-actions");
+                if (await actions.getAttribute("aria-selected") !== "true") await actions.click();
+                await expect(page.getByTestId("ie-track-wtt")).toBeInViewport({ratio: 1});
+                await expect(page.getByTestId("ie-command-cp")).toBeInViewport({ratio: 1});
+                await expectReadable(actions);
+                await expectReadable(tabs("hand"));
+                await expect(rail.getByTestId("ie-nav-rules")).toBeInViewport({ratio: 1});
+                const navigation = (await rail.boundingBox())!;
+                const center = (await map.boundingBox())!;
+                const archive = (await page.locator(".ie-turn-slot").boundingBox())!;
+                expect(navigation.width).toBe(72);
+                expect(center.x).toBe(navigation.x + navigation.width);
+                expect(center.width).toBeCloseTo(width - navigation.width - archive.width, 0);
+                expect(center.height).toEqual(navigation.height);
+                expect(center.x + center.width).toBeCloseTo(archive.x, 0);
             }
             await page.screenshot({path: testInfo.outputPath(`archive-${width}-${locale}.png`)});
             const before = await map.boundingBox();

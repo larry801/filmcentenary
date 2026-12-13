@@ -174,14 +174,14 @@ empty optional section is never rendered.
 
 ### The turn panel
 
-The 348 px turn panel in the right-hand column (`components/TurnPanel.tsx`) replaced the deleted
-`components/CommandBar.tsx` and `components/RailTabs.tsx`; on a phone the four-tab dock presents its
-bodies one at a time ([Phones](#phones)) and its tab strip is hidden. The head carries the desktop CP
-readout (`ie-command-cp`) and the step buttons (准备完毕, 停牌, 继续); the track strip's phone chip
-reuses the id (`ie-track-cp`, `display: none` from 768 px up), so exactly one is visible at 1440×900.
-Three tabs:
+From 768 px up, the 72 px left rail (`components/DesktopNav.tsx`) opens each available page
+directly in the right column (`components/TurnPanel.tsx`). The map fills the space between them.
+Select the current page again or press the column's close button to give its width back to the map.
+The country summary and next step sit above the page, with phase actions pinned below. In full screen
+with the column closed, the compact map controls leave the whole width available. [Phones](#phones)
+keep the bottom dock and the Orders page selector.
 
-- **Orders** — five pages behind one segmented control (`components/OrdersPanel.tsx`):
+- **Orders** — up to five direct entries (`components/OrdersPanel.tsx`)
   - **Actions** (`ie-orders-tab-actions`) — space name and control, the legal rows (cheapest first,
     each printed **once**), and the refused rows folded into one `ie-unavailable` section keeping
     every printed reason; the fold is remembered (`ie_show_unavailable`, also in the Display menu).
@@ -202,8 +202,8 @@ Three tabs:
   Pages stay mounted (inactive ones `hidden`), so an armed confirmation, a half-filled naval form
   and the bots' effects survive a switch; all share one `spaceActions` computation
   (`useSpaceActions`). A pending decision, battle or result replaces the Orders body (`PendingPanel`).
-- **War** — only during a limited war or the Great War: trench board, war panel and Great War panel,
-  whose controls live in the Orders drawer's War tab.
+- **Hand** — the viewer's cards and their operations, available only to the seated player.
+- **War** — declarations, trench board, limited war and Great War panels.
 - **Log** — public history, newest first.
 
 Both required card choices are dialogs (`components/CardChoiceModal.tsx`). The **home card** opens
@@ -224,7 +224,8 @@ strip's pending label, panel heading, dock summary, status badge and track-strip
 (`ie-seat-alert`, which adds the kind); only the hotseat's notice carries `前往` / "Go to seat".
 
 Home cards are pinned to the front of the hand (`pinHomeCards` in `components/cardDisplay.ts`). The
-tab bar is a roving `tablist`; on a phone the dock bar owns selection and `ie-turn-tabs` is hidden.
+desktop rail is a vertical `tablist` with arrow, Home and End navigation. On phones the dock bar
+owns selection and `ie-turn-tabs` is hidden.
 The panel keeps the historic `ie-dock` / `ie-dock-summary` / `ie-pending` / `ie-command-cp` ids for
 the Control and static-markup suites.
 

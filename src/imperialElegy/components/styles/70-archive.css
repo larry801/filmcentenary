@@ -195,14 +195,76 @@ body.ie-chrome-merged .ie-board {
 .ie-board > .ie-seat-strip :is(.ie-seat-tab-pending, .ie-seat-tab-decide) .ie-seat-state { background: var(--ie-overprint); padding: 2px 4px; }
 body.ie-map-fullscreen .ie-board > .ie-seat-strip { display: none; }
 @media (min-width: 768px) {
-  .ie-board .ie-table { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(320px, 27vw, 420px); }
+  .ie-board .ie-table[data-orders-open] {
+    --ie-nav-width: 72px;
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / var(--ie-nav-width) minmax(0, 1fr) clamp(320px, 27vw, 420px);
+  }
+  .ie-desktop-nav {
+    grid-area: 1 / 1 / -1;
+    display: flex;
+    flex-direction: column;
+    background: var(--ie-felt);
+    border-right: 1px solid var(--ie-gilt);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .ie-desktop-nav button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 100%;
+    min-height: clamp(44px, 7dvh, 60px);
+    padding: 3px 0;
+    font: 500 13px/16px var(--ie-font-ui);
+    cursor: pointer;
+    color: var(--ie-paper);
+    background: transparent;
+    border: 0;
+  }
+  .ie-desktop-nav button:hover { background: var(--ie-felt-2); }
+  .ie-desktop-nav button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+  .ie-desktop-nav button[aria-selected="true"] {
+    background: var(--ie-paper);
+    color: var(--ie-felt);
+    font-weight: 700;
+    box-shadow: inset 4px 0 var(--ie-gilt);
+  }
+  .ie-desktop-nav button[data-group="decision"] { background: var(--ie-overprint); color: var(--ie-panel); }
+  .ie-desktop-nav :not([data-group="turn"]) + [data-group="turn"],
+  .ie-nav-tools { border-top: 1px solid var(--ie-gilt); }
+  .ie-nav-tools { margin-top: auto; }
+  .ie-nav-tools button { min-height: clamp(44px, 6dvh, 54px); }
+  .ie-nav-count, .ie-nav-alert {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    min-width: 16px;
+    padding: 0 3px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ie-felt);
+    background: var(--ie-lamp);
+  }
+  .ie-nav-alert { background: var(--ie-overprint); color: var(--ie-panel); outline: 1px solid var(--ie-paper); }
   .ie-table .ie-map-views { padding: 4px; border-radius: var(--ie-radius-lg); background: var(--ie-paper); box-shadow: var(--ie-shadow-1); }
   .ie-table .ie-map-menu { top: 56px; }
-  .ie-table .ie-map-region { grid-area: 1 / 1; }
-  .ie-turn-slot { grid-area: 1 / 2; display: flex; flex-direction: column; border-left: 1px solid var(--ie-gilt); }
-  .ie-board .ie-table[data-orders-open="false"] { grid-template-columns: minmax(0, 1fr); }
+  .ie-table .ie-map-region { grid-area: 1 / 2 / -1; position: relative; container-type: inline-size; }
+  @container (max-width: 660px) {
+    .ie-atlas-shortcuts { display: none; }
+  }
+  .ie-turn-slot { grid-area: 1 / 3; display: flex; flex-direction: column; border-left: 1px solid var(--ie-gilt); }
+  .ie-table[data-orders-open="true"] > .ie-archive-footer { grid-area: 2 / 3; border-left: 1px solid var(--ie-gilt); }
+  .ie-board .ie-table[data-orders-open="false"] { grid-template-columns: var(--ie-nav-width) minmax(0, 1fr); }
   .ie-turn-slot[data-open="false"] { display: none; }
-  .ie-table > .ie-archive-footer { position: absolute; bottom: 6px; right: 8px; max-width: 360px; z-index: 10; }
+  .ie-table[data-orders-open="false"] > .ie-archive-footer { position: absolute; bottom: 6px; right: 8px; max-width: 360px; z-index: 10; }
+  body.ie-map-fullscreen .ie-table[data-orders-open="false"] { --ie-nav-width: 0px; }
+  body.ie-map-fullscreen .ie-table[data-orders-open="false"] .ie-desktop-nav { display: none; }
   .ie-table .ie-map-hud { top: 62px; bottom: auto; }
 }
 @media (max-width: 1240px) {
@@ -210,5 +272,8 @@ body.ie-map-fullscreen .ie-board > .ie-seat-strip { display: none; }
   .ie-board > .ie-seat-strip .ie-seat-tab { padding: 2px 6px; }
 }
 @media (max-width: 1020px) {
-  .ie-track-strip .ie-track-status, .ie-masthead { display: none; }
+  .ie-track-strip .ie-track-wtt-pips, .ie-track-strip .ie-track-war, .ie-masthead { display: none; }
+}
+@media (max-width: 767px) {
+  .ie-track-strip .ie-track-status { display: none; }
 }
