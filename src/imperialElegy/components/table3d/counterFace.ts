@@ -2,10 +2,10 @@
  * The face of a counter on the 3D table: plain data painted onto a canvas (an `<img>`
  * of the map SVG would lose every colour).  Printed design, colours from the tokens.
  */
-import type {Power, UnitKind} from "../../types";
+import type {PowerOrMinor, UnitKind} from "../../types";
 import type {OttomanArmyFlavor} from "../../engine/ottomanArmy";
 import type {UkArmyVariant} from "../../engine/ukArmy";
-import {type TokenShape, tokenKindOf} from "../stackSummary";
+import {minorCounterMark, type TokenShape, tokenKindOf} from "../stackSummary";
 
 export interface CounterColours {
   fill: string;
@@ -46,7 +46,7 @@ const ukArmyMark = (variant: UkArmyVariant | null): string | null => {
 };
 
 export const counterFace = (
-  power: Power | string,
+  power: PowerOrMinor,
   kind: UnitKind,
   reduced: boolean,
   palette: CounterPalette,
@@ -60,7 +60,7 @@ export const counterFace = (
     ink: colours.ink,
     mark: kind === "reserveArmy"
       ? "R"
-      : variant === "arab" ? "AR" : ukArmyMark(variant as UkArmyVariant | null),
+      : variant === "arab" ? "AR" : ukArmyMark(variant as UkArmyVariant | null) ?? minorCounterMark(power),
     reduced,
   };
 };
@@ -125,11 +125,12 @@ export const drawCounterFace = (
   if (face.mark !== null) {
     context.fillStyle = face.ink;
     // A three-letter UK mark (IND / CW / 1st) must fit the square; "R" keeps the larger size.
-    const scale = face.mark.length >= 3 ? 0.24 : face.mark.length === 2 ? 0.32 : 0.44;
+    const scale = face.shape === "ship" ? 0.18 : face.shape === "ef" ? 0.14
+      : face.mark.length >= 3 ? 0.24 : face.mark.length === 2 ? 0.32 : 0.44;
     context.font = `700 ${Math.round(size * scale)}px system-ui, sans-serif`;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(face.mark, centre, centre + size * 0.02);
+    context.fillText(face.mark, centre, centre + size * (face.shape === "ship" ? 0.11 : 0.02));
   }
 };
 

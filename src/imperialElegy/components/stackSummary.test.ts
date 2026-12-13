@@ -79,11 +79,31 @@ describe("stackSummary", () => {
     ]);
   });
 
-  test("owners without a counter colour are left to the space overlay", () => {
+  test("minor counters follow the seats, grouped by owner and strength", () => {
+    const units = [
+      unit("s1", {owner: "Serbia", kind: "minorArmy"}),
+      unit("b2", {owner: "Bavaria", kind: "minorArmy"}),
+      unit("b3", {owner: "Bavaria", kind: "minorArmy", steps: 1}),
+      unit("b1", {owner: "Bavaria", kind: "minorArmy"}),
+      unit("off", {owner: "Bavaria", kind: "minorArmy", space: null}),
+      unit("g1", {owner: "GE"}),
+    ];
+    const entries = stackSummary(units, "berlin");
+    expect(entries).toEqual([
+      {power: "GE", kind: "army", count: 1, reduced: false},
+      {power: "Bavaria", kind: "minorArmy", count: 2, reduced: false},
+      {power: "Bavaria", kind: "minorArmy", count: 1, reduced: true},
+      {power: "Serbia", kind: "minorArmy", count: 1, reduced: false},
+    ]);
+    expect(unitsOfEntry(units, "berlin", entries[1])).toEqual(["b1", "b2"]);
+  });
+
+  test("rebels and non-player majors are left to the space overlay", () => {
     expect(stackSummary([
-      unit("a", {owner: "REBEL:bavaria" as never}),
+      unit("a", {owner: "REBEL:bavaria"}),
       unit("b", {owner: "IT"}),
       unit("c", {owner: "GE"}),
+      unit("d", {owner: "US"}),
     ], "berlin").map((entry) => entry.power)).toEqual(["GE"]);
   });
 

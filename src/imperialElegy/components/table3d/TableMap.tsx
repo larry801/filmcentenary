@@ -18,7 +18,6 @@ import {LONG_PRESS_MS, THEATRES, theatreById, theatreOf} from "../map-geometry";
 import {StackPopover} from "../StackPopover";
 import {auFormedForState} from "../seatNames";
 import {stackSummary, unitsOfEntry} from "../stackSummary";
-import {spaceFacts} from "../spaceFacts";
 import {POWER_KEYS, bi} from "../boardHelpers";
 import {Icon} from "../Icon";
 import {useCoarsePointer} from "../useCoarsePointer";
@@ -674,14 +673,6 @@ export const TableMap = ({
     return projected === null ? null : {x: projected.x, y: projected.y};
   }, []);
 
-  // The hover card reads `spaceFacts`, the same source the sheet's card uses:
-  // `G.spaces[id].units.length` counts minor-power counters that `stackSummary`
-  // leaves out, so the number and the stack card could disagree.
-  const hoverFacts = React.useMemo(
-    () => (hovered === null ? null : spaceFacts(G, hovered)),
-    [G, hovered],
-  );
-
   const openStacks = React.useMemo(() => {
     const badges: {id: SpaceId; at: Vec2; extra: number}[] = [];
     for (const [id, stack] of stacks) {
@@ -824,7 +815,7 @@ export const TableMap = ({
         >⌂</button>
       </div>
 
-      {hovered !== null && hoverAt !== null && hoverFacts !== null && (
+      {hovered !== null && hoverAt !== null && (
         // The sheet's own card: one vocabulary across presentations. It never takes
         // focus and ignores the pointer, or it would swallow the orbit drag.
         <div
@@ -833,7 +824,7 @@ export const TableMap = ({
           style={{left: hoverAt.x + 14, top: hoverAt.y + 14, transformOrigin: "top left", scale: magnify ? 1.35 : 1}}
         >
           <StackPopover
-            entries={hoverFacts.majorGroups}
+            entries={stacks.get(hovered) ?? []}
             locale={locale}
             auFormed={auFormedForState(G)}
             open
