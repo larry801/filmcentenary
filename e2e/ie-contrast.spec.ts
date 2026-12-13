@@ -32,6 +32,23 @@ async function expectReadable(label: Locator) {
     expect(ratio, label.toString()).toBeGreaterThanOrEqual(4.5);
 }
 
+test("the solo phase button stays fully visible and clickable below the map", async ({page}) => {
+    await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
+    await page.goto("/localIE/solo");
+    await page.getByTestId("ie-solo-start").click();
+    const ready = page.getByTestId("ie-phase-actions").getByTestId("ie-finish-prep");
+    await expect(ready).toBeInViewport({ratio: 1});
+    await expectReadable(ready);
+
+    await page.setViewportSize({width: 1024, height: 640});
+    await expect(ready).toBeInViewport({ratio: 1});
+    await page.getByTestId("ie-map-fullscreen").click();
+    await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
+    await expect(ready).toBeInViewport({ratio: 1});
+    await ready.click();
+    await expect(ready).toBeHidden();
+});
+
 for (const width of [390, 1440]) {
     test(`map search, paper details and hand controls keep readable text at ${width}px`, async ({page}) => {
         await page.setViewportSize({width, height: 900});

@@ -35,8 +35,6 @@ const isPlayerPower = (value: unknown): value is Power =>
 const printedNationalities = (spaceId: SpaceId): readonly string[] =>
   SPACES[spaceId]?.nationalities ?? [];
 
-const AU_CITIZENSHIP_NATIONALITIES = AU_NATIONALITIES as readonly string[];
-
 /** Core nationalities of a player power (a copy, so callers cannot mutate the table). */
 export const coreNationalitiesOf = (power: Power): string[] => [
   ...(CORE_NATIONALITIES[power] ?? []),
@@ -164,7 +162,7 @@ export const citizenshipMatchesSpace = (
 ): boolean => {
   if (!printedNationalities(spaceId).includes(nationality)) return false;
   if (isCoreNationality(power, nationality)) return true;
-  return power === "AU" && AU_CITIZENSHIP_NATIONALITIES.includes(nationality);
+  return power === "AU" && (AU_NATIONALITIES as readonly string[]).includes(nationality);
 };
 
 /**
