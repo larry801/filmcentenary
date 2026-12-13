@@ -220,7 +220,7 @@ describe("declareWar on an allied non-player power", () => {
 test("a player target still uses the ordinary 8.2 defender shift", () => {
   const G = fresh();
   beginAction(G);
-  expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine", "algeria"], 2)).toBeUndefined();
+  expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine"], 2)).toBeUndefined();
   expect(G.war?.minorTarget).toBeUndefined();
   expect(G.war?.defenderMinors).toEqual([]);
   // Both chits are neutral, so the defender keeps the printed 8.2 choice open.

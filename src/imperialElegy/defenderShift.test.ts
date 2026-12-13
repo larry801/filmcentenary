@@ -50,10 +50,10 @@ const beginAction = (G: ImperialElegyState, active: Power = "GE", cp = 4): void 
 const lastLog = (G: ImperialElegyState, key: string) =>
   [...G.log].reverse().find((entry) => entry.key === key);
 
-/** GE declares a legal conquest war on FR (Alsace-Lorraine + Algeria). */
+/** GE declares a legal conquest war on FR (Alsace-Lorraine). */
 const declareOnFrance = (G: ImperialElegyState): void => {
   beginAction(G);
-  expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine", "algeria"], 2)).toBeUndefined();
+  expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine"], 2)).toBeUndefined();
 };
 
 // Direction helper
@@ -100,7 +100,7 @@ describe("declareWar applies the printed 8.2 defender shift", () => {
     G.powers.GE.alliance = "taAligned";
     G.powers.FR.alliance = "teAligned";
     beginAction(G);
-    expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine", "algeria"], 2)).toBeUndefined();
+    expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine"], 2)).toBeUndefined();
     expect(G.powers.FR.alliance).toBe("teCommitted");
     expect(G.war?.defenderShift).toMatchObject({from: "teAligned", to: "teCommitted", steps: 1});
   });
@@ -110,7 +110,7 @@ describe("declareWar applies the printed 8.2 defender shift", () => {
     G.powers.GE.alliance = "taCommitted";
     G.powers.FR.alliance = "teCommitted";
     beginAction(G);
-    expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine", "algeria"], 2)).toBeUndefined();
+    expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine"], 2)).toBeUndefined();
     expect(G.powers.FR.alliance).toBe("teCommitted");
     expect(G.war?.defenderShift).toMatchObject({from: "teCommitted", to: "teCommitted", steps: 0});
   });

@@ -119,7 +119,7 @@ const countKeysFromMap = (): Record<Power, KeyCounts> => {
   } as Record<Power, KeyCounts>;
 
   for (const space of Object.values(SPACES)) {
-    if (!space.keyType) continue;
+    if (!space.keyType || CAMPAIGN_SETUP.pacification.some((marker) => marker.space === space.id)) continue;
     const owner = effectiveControl(space.id);
     if (!isPower(owner)) continue;
     if (owner === "OT") {

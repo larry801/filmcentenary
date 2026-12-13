@@ -3,7 +3,7 @@ import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, SpaceId} from "../types";
 import {SPACES, isNavalBox} from "../constant/spaces";
 import {isIndependentIndia, pacificationModifier} from "./characteristics";
-import {die, hasPacificationMarker, isPower, landUnitsIn, log, navalUnitsIn, setSpaceControl} from "./rules";
+import {die, hasPacificationMarker, isPower, landUnitsIn, log, navalUnitsIn, recomputeTracks, setSpaceControl} from "./rules";
 
 /** Why 12.11's pacification action cannot be taken here, or null when it can. */
 export type PacificationProblem =
@@ -153,6 +153,7 @@ export const attemptPacification = (
     // 12.11.2: "Remove the counter once the space is pacified."
     if (G.persistent?.goe === space) delete G.persistent.goe;
     if (G.persistent?.boers === space) delete G.persistent.boers;
+    recomputeTracks(G);
     log(G, power, "pacified", {space, roll, cost, target});
   } else {
     state.pacification = value + 1;

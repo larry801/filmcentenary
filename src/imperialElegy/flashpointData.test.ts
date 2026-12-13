@@ -111,15 +111,15 @@ describe("the Caucasus is the chart's spaces-based region", () => {
   });
 });
 
-describe("key-based rows ignore non-key spaces", () => {
-  test("Africa counts its fifteen keys, not the two territories", () => {
+describe("key-based rows require pacified control", () => {
+  test("Africa includes Algeria and West Africa once pacified", () => {
     const G = fresh();
-    expect(flashpointMemberCount(G, "africa")).toBe(15);
-    const territories = ["algeria", "west-africa"];
-    give(G, "GE", territories);
-    expect(flashpointCounts(G, "africa").get("GE")).toBe(0);
-    give(G, "GE", ["egypt"]);
-    expect(flashpointCounts(G, "africa").get("GE")).toBe(1);
+    expect(flashpointMemberCount(G, "africa")).toBe(17);
+    expect(flashpointCounts(G, "africa").get("FR")).toBe(0);
+    G.spaces.algeria.pacificationMarker = false;
+    expect(flashpointCounts(G, "africa").get("FR")).toBe(1);
+    give(G, "FR", ["west-africa"]);
+    expect(flashpointCounts(G, "africa").get("FR")).toBe(2);
   });
 });
 

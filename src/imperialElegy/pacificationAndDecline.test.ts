@@ -14,6 +14,8 @@ import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
 import {pacificationCost} from "./engine/characteristics";
+import {recomputeTracks} from "./engine/rules";
+import {africaKeys, colonialKeys} from "./engine/victory";
 import {declareWar, pacify} from "./moves";
 import * as moves from "./moves";
 import {spaceActions, type SpaceActionsInput} from "./components/actionAvailability";
@@ -90,12 +92,54 @@ describe("12.1 pacification cost", () => {
     const algeria = state.spaces.algeria;
     expect(algeria.units.map((id) => state.units[id].kind)).toEqual(["zouave"]);
     expect(algeria).toMatchObject({control: "FR", pacification: 0, pacificationMarker: true});
+    recomputeTracks(state);
+    expect(state.powers.FR.colonialKeys).toBe(0);
+    expect(colonialKeys(state, "FR")).toBe(0);
+    expect(africaKeys(state, "FR")).toBe(0);
 
     const row = spaceActions(input(state, "FR", "algeria")).find((entry) => entry.id === "pacify");
     expect(row).toMatchObject({enabled: true, cost: 1});
     expect(pacify(state, makeCtx([4, 5], seat("FR")), "algeria")).toBeUndefined();
     expect(state.cpRemaining).toBe(0);
     expect(algeria).toMatchObject({control: "FR", pacificationMarker: false});
+    expect(state.powers.FR).toMatchObject({colonialKeys: 1, territorialKeys: 9});
+    expect(colonialKeys(state, "FR")).toBe(1);
+    expect(africaKeys(state, "FR")).toBe(1);
+  });
+
+  test("France gains one colonial key per pacified space, even when West Africa is first", () => {
+    const state = fresh();
+    beginAction(state, "FR", 2);
+    placeUnit(state, "FR", "expeditionary", "west-africa", 1);
+    const ctx = makeCtx([5, 5, 4, 5], seat("FR"));
+
+    expect(pacify(state, ctx, "west-africa")).toBeUndefined();
+    expect(state.spaces["west-africa"]).toMatchObject({control: "FR", influence: null});
+    expect(state.powers.FR.colonialKeys).toBe(1);
+    expect(pacify(state, ctx, "algeria")).toBeUndefined();
+    expect(state.powers.FR.colonialKeys).toBe(2);
+    recomputeTracks(state);
+    expect(state.powers.FR).toMatchObject({colonialKeys: 2, territorialKeys: 9});
+    expect(colonialKeys(state, "FR")).toBe(2);
+    expect(africaKeys(state, "FR")).toBe(2);
+  });
+
+  test("an unsuccessful Algerian pacification keeps the colonial key suppressed", () => {
+    const state = fresh();
+    beginAction(state, "FR", 1);
+    expect(pacify(state, makeCtx([1, 1], seat("FR")), "algeria")).toBeUndefined();
+    expect(state.spaces.algeria).toMatchObject({control: "FR", pacificationMarker: true, pacification: 1});
+    recomputeTracks(state);
+    expect(state.powers.FR.colonialKeys).toBe(0);
+  });
+
+  test("rebels in unpacified Algeria do not cancel the key gained in West Africa", () => {
+    const state = fresh();
+    beginAction(state, "FR", 1);
+    placeUnit(state, "REBEL:Mahdi", "rebelArmy", "algeria", 1);
+    placeUnit(state, "FR", "expeditionary", "west-africa", 1);
+    expect(pacify(state, makeCtx([5, 5], seat("FR")), "west-africa")).toBeUndefined();
+    expect(state.powers.FR.colonialKeys).toBe(1);
   });
 
   test("AU's row quotes 2 CP and the move charges 2 CP", () => {

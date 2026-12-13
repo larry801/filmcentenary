@@ -109,7 +109,7 @@ const declaredWarState = (): ImperialElegyState => {
   G.cpRemaining = 4;
   G.pending = null;
   G.war = null;
-  expect(declareWar(G, makeCtx("0"), "FR", "conquest", ["alsace-lorraine", "algeria"], 2)).toBeUndefined();
+  expect(declareWar(G, makeCtx("0"), "FR", "conquest", ["alsace-lorraine"], 2)).toBeUndefined();
   expect(G.war).not.toBeNull();
   return G;
 };
