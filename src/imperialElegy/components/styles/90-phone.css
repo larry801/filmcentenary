@@ -174,7 +174,17 @@
   .ie-board :is(.ie-turn-body, .ie-choice-modal, .ie-map-menu, .ie-map-views, .ie-map-picker-slot, .ie-map-footer) :is(button, select, summary, .ie-view-chip) { min-width: 44px; min-height: 44px; }
   .ie-board .ie-map-stage .ie-map-controls { bottom: 6px; left: 6px; max-width: calc(100% - 12px); }
   .ie-board .ie-map-stage[data-hud="true"] .ie-map-controls { left: 58px; max-width: calc(100% - 64px); }
-  .ie-table .ie-map-footer { position: static; flex: none; max-height: 54px; overflow: auto; }
+  .ie-table .ie-map-footer { position: static; flex: none; max-height: 54px; overflow: auto; background: var(--ie-paper); }
+  .ie-table .ie-map-footer:not(:has(.ie-space-card-title)), .ie-table .ie-map-footer .ie-map-key { display: none; }
+  .ie-board .ie-map-legend { display: none; }
+  .ie-board .ie-map-wrap > .ie-map-legend:has(.ie-map-legend-info) { display: block; position: absolute; top: 6px; right: 6px; background: transparent; border: 0; padding: 0; z-index: 7; }
+  .ie-board .ie-map-legend > span { display: none; }
+  .ie-board .ie-map-legend-info { width: 44px; height: 44px; }
+  .ie-board .ie-map-views { max-width: calc(100% - 64px); }
+  .ie-table .ie-map-stage { container-type: size; }
+  @container (max-height: 140px) {
+    .ie-map-stage .ie-map-controls { visibility: hidden; }
+  }
   .ie-track-decade { padding: 1px 5px; }
   .ie-track-decade-label { display: none; }
   .ie-track-status .ie-track-wtt { padding: 1px 6px; }
@@ -518,7 +528,7 @@
 }
 
 @media (max-height: 699px) and (max-width: 767px) {
-  .ie-mobile-dock[data-open="true"] { height: 44dvh; }
+  .ie-mobile-dock[data-open="true"] { height: min(34dvh, 100% - 238px); }
 }
 
 /* The sheet animates its height; reduced motion turns that off with the rest. */

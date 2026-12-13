@@ -107,6 +107,10 @@ export const MapPanel = ({
   // The printed map is 6693 units wide (four pixels per space on a phone), so it
   // opens on the seat's capital and every theatre is one press away.
   const capital = (viewer !== null ? POWER_DEFS[viewer]?.capital : undefined) as SpaceId | undefined;
+  const [labels, setLabels] = React.useState(true);
+  const layerToggle = <button type="button" className="ie-layer-toggle" data-testid="ie-map-layers"
+    aria-pressed={labels} title={bi(locale, "Toggle place names", "切换地名图层")}
+    onClick={() => setLabels((visible) => !visible)}>{bi(locale, "Labels", "地名图层")}</button>;
   const [theatre, setTheatre] = React.useState("capital");
   // The atlas is split into three playable sheets. `null` is the whole printed board, which the "Whole map" chip still offers.
   const [section, setSection] = React.useState<MapSectionId | null>(null);
@@ -250,7 +254,7 @@ export const MapPanel = ({
 
   return (
     <section className="ie-map-panel" data-testid="ie-map-panel" aria-label={t.map}>
-      <div className="ie-map-stage" data-hud={hud !== undefined ? "true" : "false"}>
+      <div className="ie-map-stage" data-labels={labels} data-hud={hud !== undefined ? "true" : "false"}>
         {modePill !== null && (
           <div className="ie-mode-pill" role="status" aria-live="polite" data-testid="ie-mode-pill">
             <span className="ie-mode-pill-label">{modePill.label}</span>
@@ -302,6 +306,7 @@ export const MapPanel = ({
               G={G}
               selected={selected}
               onSelect={onSelect}
+              layerToggle={layerToggle}
               directMove={directMove}
               targets={targets}
               locale={locale}
@@ -326,6 +331,7 @@ export const MapPanel = ({
             G={G}
             selected={selected}
             onSelect={onSelect}
+            layerToggle={layerToggle}
             directMove={directMove}
             locale={locale}
             targets={targets}

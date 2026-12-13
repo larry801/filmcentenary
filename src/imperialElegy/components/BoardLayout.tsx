@@ -1253,7 +1253,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
               log: <LogRegion key={`log-${locale}`} G={G} locale={locale} t={t} mode={cardFaceMode}/>,
             }}
           />
-            {!isPhone && phaseFooter}
+            {!isPhone && panelOpen && phaseFooter}
           </div>
         </MobileDock>
         {(isPhone || !panelOpen) && phaseFooter}

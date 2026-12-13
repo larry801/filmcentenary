@@ -317,6 +317,9 @@ describe("the Great War card's inspector", () => {
     const props = trayProps(G);
     const before = render(props);
     openButton(before, `ie-open-card-${id}`).props.onClick();
+    const expanded = render(props);
+    expect(inspector(expanded)).toBeUndefined();
+    find(expanded, (element) => element.props.className === "ie-card-zoom")!.props.onClick();
     expect(inspector(render(props))).toBeTruthy();
 
     G.powers.GE.hand = G.powers.GE.hand.filter((card) => card !== id);

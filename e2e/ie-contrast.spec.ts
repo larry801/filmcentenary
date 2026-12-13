@@ -78,7 +78,7 @@ for (const width of [390, 1440]) {
 }
 
 for (const [width, height] of [[1440, 900], [1280, 720], [390, 844], [320, 568]]) {
-    test(`bilingual archive fits ${width} × ${height} and preserves the map`, async ({page}) => {
+    test(`bilingual archive fits ${width} × ${height} and preserves the map`, async ({page}, testInfo) => {
         await page.setViewportSize({width, height});
         await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
         await page.goto("/localIE");
@@ -93,6 +93,7 @@ for (const [width, height] of [[1440, 900], [1280, 720], [390, 844], [320, 568]]
                 await expect(tabs("hand")).toHaveText("Hand");
             }
             await tabs(phone ? "orders" : "action").click();
+            await page.screenshot({path: testInfo.outputPath(`archive-${width}-${locale}.png`)});
             const before = await map.boundingBox();
             await tabs("hand").press("Enter");
             await expect(page.getByTestId("ie-hand-tray")).toBeVisible();

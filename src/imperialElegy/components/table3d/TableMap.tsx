@@ -64,6 +64,7 @@ export interface TableMapProps {
   G: ImperialElegyState;
   selected: SpaceId | null;
   onSelect: (id: SpaceId) => void;
+  layerToggle?: React.ReactNode;
   /** Direct counter picking; null/omitted keeps the counters decorative. */
   directMove?: DirectMoveControl | null;
   targets: readonly MapTarget[];
@@ -189,7 +190,7 @@ function statsEqual(a: TableStats, b: TableStats): boolean {
 }
 
 export const TableMap = ({
-  G, selected, onSelect, directMove = null, targets, locale, t, focusedTarget = null, onFocusTarget,
+  G, selected, onSelect, layerToggle, directMove = null, targets, locale, t, focusedTarget = null, onFocusTarget,
   frame = null, focus = null, homeCapital = null, section = null, art, counters = "standee", onUnavailable,
   onContextRequest = undefined, viewer = null, mapHint = null, mpit = null,
 }: TableMapProps) => {
@@ -799,6 +800,7 @@ export const TableMap = ({
         <button type="button" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoomBy(1 / 1.3)}>+</button>
         <button type="button" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomBy(1.3)}>−</button>
         <button type="button" aria-label={t.resetZoom} title={t.resetZoom} onClick={resetCamera}>⟲</button>
+          {layerToggle}
         {targets.length > 0 && (
           <button
             type="button"
