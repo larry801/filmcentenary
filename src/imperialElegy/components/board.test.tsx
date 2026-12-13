@@ -48,11 +48,12 @@ import {HandChoices} from "./HandChoices";
 import {ieT} from "./i18n";
 import {ImperialElegyGameDef} from "../game";
 import {setupImperialElegy} from "../engine/setup";
+import {placeUnit} from "../engine/effects";
 import {redactForView} from "../engine/privacy";
 import {CARDS} from "../constant/cards.data";
 import {CARD_BY_ID} from "../engine/deck";
 import {createWarState} from "../engine/limitedWar";
-import {chooseGoal, resolveEnd, resolveWar, surrender} from "../moves";
+import {chooseGoal, pacify, resolveEnd, resolveWar, surrender} from "../moves";
 import {advanceGwImpulse} from "../engine/greatWarFlow";
 import {scoreGame} from "../engine/victory";
 import {resolveAnchor} from "./ReferenceDrawer";
@@ -1272,6 +1273,39 @@ describe("the public battle result dialog", () => {
       notes: [],
     } as never;
     expect(html(G, "0")).not.toContain('data-testid="ie-battle-result-modal"');
+  });
+});
+
+describe("the pacification result dialog", () => {
+  test("shows both dice, bonuses and the restored colonial key to each seat", () => {
+    const G = freshGame();
+    G.activePower = "FR";
+    placeUnit(G, "FR", "squadron", "western-mediterranean", 1);
+    const dice = [3, 5];
+    const ctx = {...testCtx, playerID: "2", random: {...testCtx.random, Die: () => dice.shift()!}};
+    expect(pacify(G, ctx, "algeria")).toBeUndefined();
+    for (const playerID of ["2", "0"]) {
+      const markup = html(redactForView(G, playerID), playerID);
+      expect(markup).toContain('data-testid="ie-pacification-modal" data-dismissible="true"');
+      expect(markup).toContain("绥靖结果 · 阿尔及利亚");
+      expect(markup).toMatch(/法国 · 1 CP[^]*绥靖成功[^]*掷骰 3 \+ 5 · 目标值 10\+/);
+      expect(markup).toMatch(/绥靖标记 \+0 · 邻接海军 \+1[^]*祖阿夫：绥靖 \+1 DRM[^]*8 \+ 2 = 10 ≥ 10/);
+      expect(markup).toMatch(/绥靖标记 0 → 移除 · 保持控制权[^]*殖民地关键区 0 → 1/);
+    }
+  });
+
+  test("waits for a decision and keeps the failed roll's marker value", () => {
+    const G = freshGame();
+    G.activePower = "FR";
+    expect(pacify(G, {...testCtx, playerID: "2"}, "algeria")).toBeUndefined();
+    G.pending = {
+      id: "d-1", createdAt: 1, kind: "allianceTie", power: "FR", prompt: "Choose the shift",
+      options: [{id: "TE", label: "TE"}, {id: "TA", label: "TA"}],
+    };
+    expect(html(G, "2")).not.toContain('data-testid="ie-pacification-modal"');
+    G.pending = null;
+    G.spaces.algeria.pacification = 3;
+    expect(html(G, "2")).toMatch(/绥靖失败[^]*2 \+ 1 = 3 &lt; 10[^]*绥靖标记 0 → 1/);
   });
 });
 

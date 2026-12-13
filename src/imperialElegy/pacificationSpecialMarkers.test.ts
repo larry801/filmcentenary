@@ -121,6 +121,8 @@ describe("12.11.2 special counters", () => {
     expect(pacify(G, ctx, "south-africa")).toBeUndefined();
     expect(G.persistent.boers).toBe("south-africa");
     expect(G.spaces["south-africa"].pacification).toBe(1);
+    expect(G.pacificationReport).toMatchObject({target: 11, total: 10, success: false, markerAfter: 1});
+    const firstId = G.pacificationReport?.id;
 
     // A fresh impulse can retry; 6 + 5 = 11 succeeds against the special 11+.
     delete G.powers.UK.flags["pacifiedThisImpulse:south-africa"];
@@ -129,6 +131,8 @@ describe("12.11.2 special counters", () => {
     expect(pacify(G, retry, "south-africa")).toBeUndefined();
     expect(G.persistent.boers).toBeUndefined();
     expect(G.spaces["south-africa"].pacification).toBe(0);
+    expect(G.pacificationReport?.id).not.toBe(firstId);
+    expect(G.pacificationReport).toMatchObject({target: 11, markerBefore: 1, total: 12, success: true, markerAfter: null});
   });
 
   test("Graveyard of Empires needs 12+: an 11 fails and a 12 clears it", () => {
@@ -150,5 +154,6 @@ describe("12.11.2 special counters", () => {
     expect(pacify(G, retry, "afghanistan")).toBeUndefined();
     expect(G.persistent.goe).toBeUndefined();
     expect(G.spaces.afghanistan.control).toBe("UK");
+    expect(G.pacificationReport).toMatchObject({target: 12, success: true, gainedControl: true});
   });
 });

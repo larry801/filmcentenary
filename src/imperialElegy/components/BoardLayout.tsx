@@ -48,6 +48,7 @@ import {DecisionModal} from "./DecisionModal";
 import {BattleResultModal} from "./BattleResultModal";
 import {CityOfLightResultModal} from "./CityOfLightResultModal";
 import {ItalyTableResultModal} from "./ItalyTableResultModal";
+import {PacificationResultModal} from "./PacificationResultModal";
 import {IndustrializationResultModal} from "./IndustrializationResultModal";
 import {Toast} from "./Toast";
 import {SettlementPanel} from "./SettlementPanel";
@@ -741,10 +742,15 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const italyTableReportOpen = canShowRollReport && !cityOfLightReportOpen && italyTableReport !== null &&
     italyTableReport.id !== dismissedItalyTableReport;
 
+  const canShowNextReport = canShowRollReport && !cityOfLightReportOpen && !italyTableReportOpen && !publicPower;
+  const [dismissedPacification, setDismissedPacification] = React.useState<string | null>(null);
+  const pacificationReport = canShowNextReport && G.pacificationReport?.id !== dismissedPacification
+    ? G.pacificationReport : null;
+
   const [dismissedIndustryTurn, setDismissedIndustryTurn] = React.useState<number | null>(null);
   const endingTurn = G.endPhase ? G.turn : Number(G.flags.turnEnded);
   const industryResults = G.phase === "end" && endingTurn !== dismissedIndustryTurn &&
-    canShowRollReport && !cityOfLightReportOpen && !italyTableReportOpen && !publicPower
+    canShowNextReport && !pacificationReport
     ? G.log.filter(entry => entry.turn === endingTurn && entry.key === "industrializationResolved")
     : [];
 
@@ -1418,6 +1424,16 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           if (italyTableReport !== null) setDismissedItalyTableReport(italyTableReport.id);
         }}
       />
+
+      {pacificationReport && (
+        <PacificationResultModal
+          report={pacificationReport}
+          locale={locale}
+          t={t}
+          auFormed={auFormedForState(G)}
+          onClose={() => setDismissedPacification(pacificationReport.id)}
+        />
+      )}
 
       {industryResults.length > 0 && (
         <IndustrializationResultModal

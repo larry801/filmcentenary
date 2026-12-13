@@ -74,6 +74,9 @@ describe("A25 Divide and Conquer", () => {
     expect(G.spaces.saxony.control).toBe("GE");
     expect(G.spaces.saxony.pacification).toBe(0);
     expect(G.log.some((entry) => entry.key === "pacified" && entry.args?.space === "saxony")).toBe(true);
+    expect(G.pacificationReport).toMatchObject({
+      power: "GE", space: "saxony", cost: 0, dice: [6, 6], markerBefore: 2, total: 14, gainedControl: true,
+    });
     expect(G.log.some((entry) => entry.key === "divideAndConquer" && entry.args?.mode === "pacify")).toBe(true);
   });
 

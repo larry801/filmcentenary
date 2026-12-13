@@ -834,7 +834,8 @@
 
 .ie-city-of-light-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.ie-city-of-light-compare {
+.ie-city-of-light-compare,
+.ie-pacification-total {
   margin: var(--ie-space-3) 0 0;
   padding: var(--ie-space-2) var(--ie-space-3);
   border: 1px solid var(--ie-rule);
@@ -846,8 +847,10 @@
 
 .ie-city-of-light-cap { margin: var(--ie-space-2) 0 0; color: var(--ie-warn-text-dark); font-size: var(--ie-font-xs); }
 
+.ie-pacification-modal,
 .ie-industrialization-modal { width: min(560px, 100%); }
 
+.ie-pacification-result,
 .ie-industry-result {
   display: grid;
   gap: var(--ie-space-1);
@@ -862,9 +865,14 @@
   border-top: 1px solid var(--ie-rule);
 }
 
+.ie-pacification-result header,
 .ie-industry-result header { display: flex; flex-wrap: wrap; gap: var(--ie-space-2); font-size: var(--ie-font-md); }
+.ie-pacification-result header { justify-content: space-between; margin-bottom: var(--ie-space-2); }
+.ie-pacification-total { display: flex; flex-wrap: wrap; justify-content: space-between; margin: var(--ie-space-2) 0; }
 .ie-industry-result header span { margin-left: auto; }
+.ie-pacification-result .is-hit,
 .ie-industry-result .is-hit { color: var(--ie-ok-text-dark); }
+.ie-pacification-result .is-miss,
 .ie-industry-result .is-miss, .ie-industry-note { color: var(--ie-warn-text-dark); }
 
 .ie-choice-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--ie-space-3); }
