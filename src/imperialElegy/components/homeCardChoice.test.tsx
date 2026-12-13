@@ -144,6 +144,21 @@ beforeEach(() => {
 });
 
 describe("the diplomacy home-card choice", () => {
+  afterEach(() => { jest.useRealTimers(); });
+
+  test("the guide confirms the end of diplomacy on the second click", () => {
+    jest.useFakeTimers();
+    const game = concludeNegotiation(diplomacy());
+    game.powers.GE.selectedHomeCard = game.powers.GE.homeCards[0];
+    const moves = {endDiplomacy: jest.fn()};
+    const board = () => render(game, "GE", moves);
+    click(board(), "ie-end-diplomacy");
+    expect(moves.endDiplomacy).not.toHaveBeenCalled();
+    expect(byTestId(board(), "ie-end-diplomacy")?.props["data-armed"]).toBe("true");
+    click(board(), "ie-end-diplomacy");
+    expect(moves.endDiplomacy).toHaveBeenCalledTimes(1);
+  });
+
   test("negotiation comes first: no home-card entry until every seat is done", () => {
     const tree = render(diplomacy(), "GE", {});
     expect(byTestId(tree, "ie-choice-modal")).toBeUndefined();
@@ -151,7 +166,8 @@ describe("the diplomacy home-card choice", () => {
     // 9.1: the seat's own step is to end its negotiation segment.
     expect(byTestId(tree, "ie-open-home-card")).toBeUndefined();
     expect(byTestId(tree, "ie-finish-negotiation")).toBeTruthy();
-    expect(byTestId(tree, "ie-dock-summary")?.props.children).toContain("谈判进行中");
+    expect(byTestId(tree, "ie-dock-summary")?.props.children).toContain("6 个国家正在谈判");
+    expect(byTestId(tree, "ie-next-bar")?.props["data-actor"]).toBeUndefined();
     expect(byTestId(tree, "ie-deals")).toBeTruthy();
     expect(byTestId(tree, "ie-deals-negotiation-step")).toBeTruthy();
   });
@@ -169,7 +185,7 @@ describe("the diplomacy home-card choice", () => {
     const tree = render(G, "GE", {});
     expect(byTestId(tree, "ie-open-home-card")).toBeUndefined();
     expect(byTestId(tree, "ie-finish-negotiation")).toBeUndefined();
-    expect(byTestId(tree, "ie-dock-summary")?.props.children).toContain("谈判进行中");
+    expect(byTestId(tree, "ie-dock-summary")?.props.children).toContain("5 个国家正在谈判");
     expect(byTestId(tree, "ie-deals-negotiation-waiting")).toBeTruthy();
     expect(byTestId(tree, "ie-deals-still-negotiating")).toBeTruthy();
   });
@@ -189,11 +205,12 @@ describe("the diplomacy home-card choice", () => {
     expect(byTestId(closed, "ie-open-home-card")).toBeTruthy();
   });
 
-  test("the deals page carries the same next step after negotiation", () => {
+  test("the deals page leaves opening the dialog to the turn guide", () => {
     const G = concludeNegotiation(diplomacy());
     const tree = render(G, "GE", {});
     expect(byTestId(tree, "ie-deals-home-step")).toBeTruthy();
-    click(tree, "ie-open-home-card-from-deals");
+    expect(byTestId(tree, "ie-open-home-card-from-deals")).toBeUndefined();
+    click(tree, "ie-open-home-card");
     expect(byTestId(render(G, "GE", {}), "ie-choice-modal")).toBeTruthy();
   });
 

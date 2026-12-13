@@ -240,21 +240,57 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 }
 
 .ie-next-bar {
-  display: flex;
+  --ie-status: var(--ie-brass);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: none;
   align-items: center;
-  justify-content: space-between;
   gap: var(--ie-space-2);
-  padding: 3px 10px;
-  min-height: 36px;
+  padding: 10px 12px;
+  max-height: 32dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
   background: var(--ie-panel-2);
-  border-left: 3px solid var(--ie-brass);
-  border-radius: var(--ie-radius-sm);
+  border-inline-start: 4px solid var(--ie-status);
+  border-bottom: 1px solid var(--ie-gilt);
   overflow-wrap: anywhere;
 }
 
-.ie-next-bar strong { color: var(--ie-brass-soft); margin-right: var(--ie-space-2); }
-.ie-next-bar .ie-btn { flex: none; white-space: normal; max-width: 40%; }
+.ie-next-bar[data-status="waiting"] { --ie-status: var(--ie-ink-muted); }
+.ie-next-bar[data-status="decision"] { --ie-status: var(--ie-overprint); }
+.ie-next-bar[data-status="automatic"] { --ie-status: var(--ie-move-ink); }
+.ie-next-copy { display: flex; align-items: start; justify-content: space-between; gap: 6px; }
+.ie-next-copy strong, .ie-next-more { display: flex; align-items: center; gap: 4px; color: var(--ie-status); }
+.ie-next-copy strong { font: 700 16px/1.35 var(--ie-font-display); }
+.ie-next-copy svg { flex: none; }
+.ie-next-more {
+  background: none;
+  border: 0;
+  padding: 2px;
+  min-width: 44px;
+  max-width: 40%;
+  flex-shrink: 0;
+  font: 600 14px/1.35 var(--ie-font-ui);
+  text-align: start;
+  cursor: pointer;
+}
+.ie-next-more:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ie-next-controls { display: flex; flex-wrap: wrap; gap: 5px; }
+.ie-next-controls .ie-dock-choice, .ie-next-controls .ie-inline { display: contents; }
+.ie-next-controls .ie-section-title { display: none; }
+.ie-next-controls .ie-btn {
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ie-next-details { border-top: 1px solid var(--ie-rule); line-height: 1.5; }
+.ie-next-details p { margin: 6px 0; }
+.ie-next-reason { font-weight: 600; color: var(--ie-overprint); }
 
 /* ---------------------------------------------------------------- command bar */
 .ie-command-bar {

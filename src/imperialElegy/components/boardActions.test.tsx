@@ -56,6 +56,7 @@ import {useBoardModel} from "./useBoardModel";
 import {BoardLayout} from "./BoardLayout";
 import {nextStep} from "./nextStep";
 import {beginGwImpulse} from "../engine/gwImpulse";
+import {createWarState} from "../engine/limitedWar";
 import {EXHAUSTION_CARD} from "../engine/characteristics";
 
 const testCtx = {
@@ -153,8 +154,10 @@ const isDisabled = (tree: React.ReactElement, testId: string): boolean => {
 const titleOf = (tree: React.ReactElement, testId: string): string | undefined => byTestId(tree, testId)?.props?.title;
 
 describe("next step", () => {
+  afterEach(() => { jest.useRealTimers(); });
+
   const modelFor = (G: ImperialElegyState, viewer: Power | null = "GE") => useBoardModel({
-    G, ctx: testCtx, moves: moveBag("pass", "finishNegotiation", "decide", "gwPass"),
+    G, ctx: testCtx, moves: moveBag("pass", "finishPrep", "finishNegotiation", "decide", "gwPass", "endPhaseTurn"),
     playerID: viewer === null ? null : seat(viewer),
   });
   const stepFor = (model: ReturnType<typeof modelFor>) => nextStep(model.core, model.interaction, model.war);
@@ -164,11 +167,11 @@ describe("next step", () => {
     game.powers.GE.hand = ["IE-H-GE-1"];
     expect(stepFor(modelFor(game)).shortcut?.to).toBe("hand");
     game.powers.GE.hand = [];
-    expect(stepFor(modelFor(game)).shortcut?.to).toEqual({phase: "pass"});
+    expect(stepFor(modelFor(game)).primary?.key).toBe("pass");
     game.powers.GE.flags.actionCpSpentThisImpulse = true;
     const used = modelFor(game);
-    expect(stepFor(used).text).toContain("End impulse");
-    expect(used.core.dockNextSteps[0].key).toBe("actionEnd");
+    expect(stepFor(used).primary?.label).toBe("End impulse");
+    expect(stepFor(used).details[0]).toContain("No CP left");
     game.powers.GE.flags.freeOperationCp = 2;
     expect(stepFor(modelFor(game)).text).toContain("2 event CP");
     expect(stepFor(modelFor(game)).shortcut?.to).toBe("orders");
@@ -181,13 +184,12 @@ describe("next step", () => {
     game.powers.GE.homeCards = ["IE-H-GE-1"];
     expect(stepFor(modelFor(game)).shortcut?.to).toBe("deals");
     game.powers.GE.flags.negotiationDone = true;
-    expect(stepFor(modelFor(game))).toEqual({text: "5 seats are still negotiating."});
+    expect(stepFor(modelFor(game))).toMatchObject({actor: null, status: "waiting", text: "5 powers are still negotiating"});
     for (const power of POWERS) game.powers[power].flags.negotiationDone = true;
     const waiting = modelFor(game);
-    expect(stepFor(waiting)).toEqual({text: expect.stringContaining("France")});
-    expect(waiting.core.dockNextSteps[0].key).toBe("diplomacyTurn");
+    expect(stepFor(waiting)).toMatchObject({actor: "FR", status: "waiting", text: expect.stringContaining("France")});
     game.activePower = "GE";
-    expect(stepFor(modelFor(game)).shortcut?.to).toBe("home");
+    expect(stepFor(modelFor(game)).primary?.key).toBe("chooseHomeCard");
   });
 
   test("only a local human can switch to a human decision owner", () => {
@@ -195,7 +197,8 @@ describe("next step", () => {
     game.battle = battleState();
     game.pending = {id: "test", kind: "eventTargetSpace", power: "FR", prompt: "private", options: [], createdAt: 1};
     const model = modelFor(game);
-    expect(stepFor(model)).toEqual({text: "France is deciding"});
+    expect(stepFor(model)).toMatchObject({actor: "FR", status: "waiting", text: "France is deciding", details: []});
+    expect(model.core.phaseActions).toEqual([]);
     expect(stepFor(modelFor(game, "FR")).shortcut?.to).toBe("decision");
     const onSwitchSeat = jest.fn();
     model.core.hotseat = true;
@@ -206,9 +209,9 @@ describe("next step", () => {
     model.core.botSeats = new Set(["FR"]);
     expect(stepFor(model).shortcut).toBeUndefined();
     model.core.connected = false;
-    expect(stepFor(model)).toEqual({text: expect.stringContaining("Disconnected")});
+    expect(stepFor(model).text).toContain("Disconnected");
     model.core.phase = "gameOver";
-    expect(stepFor(model)).toEqual({text: model.core.t.gameOver});
+    expect(stepFor(model)).toMatchObject({status: "finished", text: model.core.t.gameOver});
   });
 
   test("the desktop rail can reopen a folded decision without answering it", () => {
@@ -261,16 +264,41 @@ describe("next step", () => {
     eliminated.core.eliminated = true;
     for (const model of [bot, eliminated, modelFor(game, null)]) {
       expect(stepFor(model).shortcut).toBeUndefined();
+      expect(stepFor(model).primary).toBeUndefined();
+      expect(stepFor(model).details).toEqual([]);
       expect(stepFor(model).text).not.toContain("CP");
     }
+  });
+
+  test("only a connected human at the active seat may submit Ready", () => {
+    const game = fresh("GE");
+    game.phase = "prep";
+    const moves = moveBag("finishPrep");
+    const props = {G: game, ctx: testCtx, moves, playerID: seat("GE")};
+    for (const model of [
+      useBoardModel({...props, playerID: null}),
+      useBoardModel({...props, isConnected: false}),
+      useBoardModel({...props, injectedUi: {botSeats: new Set(["GE"])}}),
+      useBoardModel({...props, hotseat: true, injectedUi: {seatUi: {currentSeat: "FR"}}}),
+    ]) {
+      expect(model.core.phaseActions).toEqual([]);
+      expect(stepFor(model).primary).toBeUndefined();
+    }
+    const model = useBoardModel(props);
+    expect(stepFor(model).primary?.key).toBe("finishPrep");
+    model.core.panelOpen = false;
+    const ready = byTestId(<BoardLayout model={model}/>, "ie-finish-prep")!;
+    ready.props.onClick({currentTarget: {disabled: false}, detail: 0});
+    expect(moves.finishPrep).toHaveBeenCalledTimes(1);
   });
 
   test("the end phase points to the last unfinished seat instead of repeating Continue", () => {
     const game = fresh("GE");
     game.phase = "end";
     for (const power of POWERS) game.powers[power].flags.endDone = power !== "FR";
-    expect(stepFor(modelFor(game))).toEqual({text: expect.stringContaining("France")});
-    expect(stepFor(modelFor(game, "FR")).shortcut?.to).toEqual({phase: "endPhaseTurn"});
+    expect(stepFor(modelFor(game))).toMatchObject({actor: "FR", status: "waiting", text: expect.stringContaining("France")});
+    expect(modelFor(game).core.phaseActions).toEqual([]);
+    expect(stepFor(modelFor(game, "FR")).primary?.key).toBe("endPhaseTurn");
   });
 
   test("GW uses the live allowance and keeps mandatory cards private", () => {
@@ -292,28 +320,58 @@ describe("next step", () => {
     game.gw!.impulse!.bonusPending = false;
     game.powers.GE.gwCard = null;
     game.powers.GE.gwBudget = 1;
-    expect(stepFor(modelFor(game)).shortcut?.to).toEqual({phase: "gwPass"});
+    expect(stepFor(modelFor(game)).primary?.key).toBe("gwPass");
     game.phase = "gwWinter";
     expect(stepFor(modelFor(game)).text).toContain("automatically");
   });
 
-  test.each([true, false])("phone shortcut opens half-height without submitting, confirm=%s", (confirm) => {
+  test("war guidance reads the belligerent's war budget and hides a redundant link", () => {
+    const game = fresh("GE", 6);
+    game.phase = "wartime";
+    game.war = createWarState(game, "GE", "FR", "conquest", ["alsace-lorraine"], 2);
+    game.war.status = "maneuver";
+    game.war.budgets.GE = 2;
+    const model = modelFor(game);
+    expect(stepFor(model)).toMatchObject({actor: "GE", text: "2 war CP left", shortcut: {to: "war"}});
+    model.core.mobileTab = "war";
+    expect(byTestId(<BoardLayout model={model}/>, "ie-next-shortcut")).toBeUndefined();
+    expect(stepFor(modelFor(game, "FR"))).toMatchObject({status: "waiting", actor: "GE"});
+  });
+
+  test("phone CP guidance opens half-height Orders once and keeps the move untouched", () => {
+    const model = modelFor(fresh("GE", 3));
+    const {core} = model;
+    core.isPhone = true;
+    core.setMobileTab = jest.fn();
+    core.setTrayOpen = jest.fn();
+    core.setTrayExpanded = jest.fn();
+    expect(stepFor(model)).toMatchObject({actor: "GE", text: "3 CP left. Choose an action"});
+    click(<BoardLayout model={model}/>, "ie-next-shortcut");
+    expect(core.setMobileTab).toHaveBeenCalledWith("orders");
+    expect(core.setTrayOpen).toHaveBeenCalledWith(true);
+    expect(core.setTrayExpanded).toHaveBeenCalledWith(false);
+    expect(core.moves.pass).not.toHaveBeenCalled();
+    core.trayOpen = true;
+    core.mobileTab = "orders";
+    expect(byTestId(<BoardLayout model={model}/>, "ie-next-shortcut")).toBeUndefined();
+  });
+
+  test.each([true, false])("phone phase control submits directly once or arms, confirm=%s", (confirm) => {
+    jest.useFakeTimers();
     const game = fresh("GE", 0);
     game.powers.GE.flags.actionCpSpentThisImpulse = true;
     const model = modelFor(game);
     const {core} = model;
     core.isPhone = true;
     core.confirmActions = confirm;
-    core.setMobileTab = jest.fn();
     core.setTrayOpen = jest.fn();
-    core.setTrayExpanded = jest.fn();
     const tree = <BoardLayout model={model}/>;
-    click(tree, "ie-next-shortcut");
-    expect(core.setMobileTab).toHaveBeenCalledWith("orders");
-    expect(core.setTrayOpen).toHaveBeenCalledWith(true);
-    expect(core.setTrayExpanded).toHaveBeenCalledWith(false);
-    expect(core.moves.pass).not.toHaveBeenCalled();
-    byTestId(tree, "ie-pass")!.props.onClick({currentTarget: {disabled: false}, detail: 0});
+    expect(byTestId(tree, "ie-next-shortcut")).toBeUndefined();
+    const pass = byTestId(tree, "ie-pass")!;
+    expect(pass.props.className).toBe("ie-btn");
+    pass.props.onClick({currentTarget: {disabled: false}, detail: 0});
+    if (!confirm) pass.props.onClick({currentTarget: {disabled: false}, detail: 0});
+    expect(core.setTrayOpen).not.toHaveBeenCalled();
     expect(core.moves.pass).toHaveBeenCalledTimes(confirm ? 0 : 1);
   });
 });

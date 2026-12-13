@@ -373,7 +373,8 @@ describe("Great War impulse exit states", () => {
 
   test("after a card-funded deploy the panel explains the budget action still owed", () => {
     const tree = render(fr({cardPlayed: true, bonusAction: "deploy"}), "FR", moveBag(...GW_MOVES));
-    expect(byTestId(tree, "ie-gw-pass")?.props.disabled).toBe(true);
+    expect(byTestId(tree, "ie-gw-pass-dock")?.props.disabled).toBe(true);
+    expect(byTestId(tree, "ie-gw-pass")).toBeUndefined();
     const hint = byTestId(tree, "ie-gw-impulse-hint");
     expect(hint).toBeTruthy();
     expect(hint!.props.children).toContain("war-budget CP");
@@ -382,7 +383,7 @@ describe("Great War impulse exit states", () => {
 
   test("after the ordinary budget action the impulse can be ended", () => {
     const tree = render(fr({budgetAction: "deploy"}), "FR", moveBag(...GW_MOVES));
-    expect(byTestId(tree, "ie-gw-pass")?.props.disabled).toBe(false);
+    expect(byTestId(tree, "ie-gw-pass-dock")?.props.disabled).toBe(false);
     expect(byTestId(tree, "ie-gw-impulse-hint")).toBeUndefined();
   });
 });
@@ -411,7 +412,7 @@ describe("Great War exit in the pinned dock", () => {
     expect(pass).toBeTruthy();
     expect(pass?.props.disabled).toBeFalsy();
     expect(pass?.props.children).toBe("End impulse");
-    expect(summary(tree)).toBe("Action done — end your impulse");
+    expect(summary(tree)).toBe("Action complete");
   });
 
   test("an impulse that still owes its budget action keeps the exit disabled with the reason", () => {
@@ -419,7 +420,8 @@ describe("Great War exit in the pinned dock", () => {
     const pass = byTestId(tree, "ie-gw-pass-dock");
     expect(pass?.props.disabled).toBe(true);
     expect(pass?.props.title).toContain("war-budget CP");
-    expect(summary(tree)).toContain("you may pass only at 2 or less");
+    expect(summary(tree)).toContain("Spend 1 CP");
+    expect(byTestId(tree, "ie-next-more")).toBeTruthy();
   });
 
   test("the planning step can start the maneuver from the dock", () => {

@@ -152,8 +152,19 @@
 
 /* ---------------------------------------------------------------- phones (<=767) */
 @media (max-width: 767px) {
-  .ie-next-bar { padding: 2px 6px; }
-  .ie-next-bar .ie-btn { min-height: 44px; }
+  .ie-board .ie-next-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 3px 6px;
+    font-size: 14px;
+    line-height: 19px;
+    max-height: max(106px, 20dvh);
+  }
+  .ie-next-copy { flex-direction: column; gap: 0; }
+  .ie-next-bar:has(.ie-next-more) .ie-next-copy { min-height: 92px; }
+  .ie-next-copy strong { font-size: 14px; }
+  .ie-next-more { max-width: 100%; min-height: 44px; }
+  .ie-next-controls { width: clamp(108px, 36vw, 172px); gap: 4px; }
+  .ie-next-controls .ie-btn { font-size: 14px; padding: 3px 6px; }
   .ie-board .ie-track-strip { height: calc(48px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 4px 0; gap: 4px; }
   .ie-track-step button:not([aria-current]), .ie-track-strip .ie-round-btn[aria-pressed], .ie-atlas-shortcuts { display: none; }
   .ie-track-step button[aria-current] { padding: 0; min-width: 44px; font-size: 13px; }
@@ -166,8 +177,6 @@
   .ie-track-menu .ie-seat-strip { display: grid; grid-template-columns: 1fr 1fr; height: auto; }
   .ie-track-menu .ie-seat-tab { min-height: 44px; padding: 3px; white-space: normal; }
   .ie-track-menu :is(.ie-seat-index, .ie-seat-state, .ie-seat-figures) { display: none; }
-  .ie-board .ie-next-bar { font-size: 14px; line-height: 19px; max-height: 18dvh; overflow: auto; }
-  .ie-table .ie-archive-footer { order: 1; padding: 3px 6px; flex: none; }
   .ie-mobile-body .ie-turn-panel { flex: 1 1 auto; }
   .ie-table .ie-mobile-bar .ie-mobile-tab { min-width: 44px; min-height: 44px; padding: 0 1px; font-size: 12px; }
   .ie-table .ie-mobile-body .ie-turn-body { scrollbar-gutter: auto; }

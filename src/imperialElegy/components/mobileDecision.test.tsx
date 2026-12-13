@@ -54,13 +54,6 @@ const pendingBody: Omit<Parameters<typeof PendingPanel>[0], "dock"> = {
 
 const turnProps = (overrides: Partial<TurnPanelProps> = {}): TurnPanelProps => ({
   locale: "en",
-  t: ieT(),
-  cp: 3,
-  phaseActions: [{key: "pass", label: "Pass", onClick: () => undefined}],
-  phaseLabel: "Action",
-  activeLabel: "Germany",
-  turn: 1,
-  summary: "Choose an action",
   hasDecision: false,
   tabs: {
     action: <p data-testid="ie-action-body-marker">the decision body</p>,

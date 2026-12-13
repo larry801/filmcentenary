@@ -264,17 +264,15 @@ describe("the reader's own hand size", () => {
 });
 
 describe("6.0/9.1 the home-card step follows the table", () => {
-  test("an outstanding home card offers the next step, with a button", () => {
-    const markup = html(diplomacy(), {homeChoice: true, onOpenHomeChoice: () => undefined});
+  test("an outstanding home card explains the next step without duplicating the guide", () => {
+    const markup = html(diplomacy(), {homeChoice: true});
     expect(markup).toContain('data-testid="ie-deals-home-step"');
-    expect(markup).toContain('data-testid="ie-open-home-card-from-deals"');
+    expect(markup).not.toContain('data-testid="ie-open-home-card-from-deals"');
     expect(markup).toContain("下一步：选择本土牌");
   });
 
-  test("a chosen home card (or no handler) shows no next step", () => {
-    expect(html(diplomacy(), {homeChoice: false, onOpenHomeChoice: () => undefined}))
-      .not.toContain('data-testid="ie-deals-home-step"');
-    expect(html(diplomacy(), {homeChoice: true}))
+  test("a chosen home card shows no next step", () => {
+    expect(html(diplomacy(), {homeChoice: false}))
       .not.toContain('data-testid="ie-deals-home-step"');
   });
 });
@@ -290,9 +288,9 @@ describe("9.1 negotiation finishes before any home card is chosen", () => {
 
   test("while the table is negotiating the finish step replaces the home step", () => {
     const G = negotiating();
-    const markup = html(G, {homeChoice: false, onOpenHomeChoice: () => undefined});
+    const markup = html(G, {homeChoice: false});
     expect(markup).toContain('data-testid="ie-deals-negotiation-step"');
-    expect(markup).toContain('data-testid="ie-finish-negotiation-from-deals"');
+    expect(markup).not.toContain('data-testid="ie-finish-negotiation-from-deals"');
     expect(markup).toContain('data-testid="ie-deals-still-negotiating"');
     expect(markup).not.toContain('data-testid="ie-deals-home-step"');
   });
@@ -300,7 +298,7 @@ describe("9.1 negotiation finishes before any home card is chosen", () => {
   test("a seat that has finished waits for the rest of the table", () => {
     const G = negotiating();
     G.powers.GE.flags.negotiationDone = true;
-    const markup = html(G, {homeChoice: true, onOpenHomeChoice: () => undefined});
+    const markup = html(G, {homeChoice: true});
     expect(markup).toContain('data-testid="ie-deals-negotiation-waiting"');
     expect(markup).not.toContain('data-testid="ie-finish-negotiation-from-deals"');
     expect(markup).toContain("英国");
@@ -312,7 +310,7 @@ describe("9.1 negotiation finishes before any home card is chosen", () => {
     for (const power of ["GE", "UK", "FR", "AU", "RU", "OT"] as const) {
       G.powers[power].flags.negotiationDone = true;
     }
-    const markup = html(G, {homeChoice: true, onOpenHomeChoice: () => undefined});
+    const markup = html(G, {homeChoice: true});
     expect(markup).toContain('data-testid="ie-deals-home-step"');
     expect(markup).not.toContain('data-testid="ie-deals-negotiation-step"');
   });

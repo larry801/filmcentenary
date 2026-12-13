@@ -1,5 +1,5 @@
 /**
- * The dock's "what now" lines. `dockSummary` names the rule; each hint names
+ * The turn guide's expanded instructions. Each hint names
  * the control path in the order the player walks it (map space, Orders page,
  * button) and carries the live number that makes the step checkable.
  *
@@ -182,8 +182,8 @@ export const actionHints = (
     const homeCardOwed = me.homeCards.length > 0 && me.selectedHomeCard === null && me.flags?.homeChosen !== true;
     if (homeCardOwed) {
       push("diplomacyHomeCard",
-        "Negotiation is closed. Choose this turn's home card with “Select home card” in the dock (or on the Deals page).",
-        "谈判已结束。点下方「选择本土牌」（或在「谈判」页）选择本回合的本土牌。");
+        "Negotiation is closed. Choose a home card for this turn. You can close the dialog and return later.",
+        "谈判已结束。选择本回合的本国牌，也可以暂时关闭对话框，稍后再选。");
       return out;
     }
     push("diplomacyDone",

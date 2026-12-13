@@ -26,7 +26,7 @@ const CORE_KEYS = [
   "phase", "active", "isActive", "eliminated", "botSeats", "isBotViewer", "canHandOverSeat", "setSeatBot", "pending", "war", "gw",
   "battle", "hasPhaseButtons", "canUndo", "phaseActions", "canDecide", "canAct", "canActionCard", "cpBudget",
   "mapLegalTargets",
-  "canSpend", "dockVisible", "dockSummary", "dockNextSteps", "dockCollapsed", "setDockCollapsed", "isCurrentSeat",
+  "canSpend", "dockVisible", "dockCollapsed", "setDockCollapsed", "isCurrentSeat",
   "isPhone", "mobileTab", "setMobileTab", "trayOpen", "setTrayOpen", "trayExpanded", "setTrayExpanded",
   "panelOpen", "setPanelOpen", "mapFullscreen", "setMapFullscreen",
   "connected", "actedThisImpulse", "freeGrantTotal", "gwImpulseProblem", "gwImpulseActed",
@@ -59,7 +59,7 @@ const ORDERS_KEYS = [
   // hidden) to offer a legal "take" count in a player view.
   "handCounts",
   // 6.0/9.1: the Deals page leads on to the home-card choice once the seat is done negotiating.
-  "homeChoice", "setHomeCardDialogOpen",
+  "homeChoice",
   "canActionCard", "pending", "canDecide", "war", "onOpenReference",
   "gwJointNavalAllies", "gwJointNavalUnitIds", "polishReserve", "setPolishReserve",
   "deployLimit", "deployFree", "canDeployHere", "canGwDraft", "canGwDeployHere", "polishArmyDecision",

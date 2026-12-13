@@ -13,7 +13,7 @@ import {CARD_BY_ID, cardById, decadeLabel} from "../engine/deck";
 import {Decade} from "../constant/cards";
 import {cpChainResolution, cpChainSpent} from "../engine/economy";
 import {GOALS_BY_ID} from "../constant/goals";
-import {decidingText, ieT} from "./i18n";
+import {ieT} from "./i18n";
 import {cardDisplayName} from "./cardDisplay";
 import i18n from "../../constant/i18n";
 import {amphibiousAssaultCheck, canPassNow, hasActedThisImpulse, navalInterceptCheck, navalTransportCheck, responseCardEligibility} from "../moves";
@@ -62,10 +62,9 @@ import {legalNavalBattleTargets, navalBattleBlocker} from "./navalBattleStatus";
 import {landBattleBlockerText, navalBattleBlockerText} from "./actionAvailability";
 import {spaceActionRowsForSpace} from "./spaceActionModel";
 import {ARM_MS} from "./ConfirmButton";
-import {actionHints, eventCp} from "./actionHints";
+import {eventCp} from "./actionHints";
 import type {InjectedUi, MobileTab, ModelValues} from "./modelValues";
 import {panelLocaleView} from "./panelLocale";
-import {auFormedForState, seatPowerName} from "./seatNames";
 import {BoardLayout} from "./BoardLayout";
 import {redactForView} from "../engine/privacy";
 import {botPowersOf} from "../configuration";
@@ -407,21 +406,16 @@ export const useBoardModel = ({
   const gwImpulseActed = viewer !== null && phase === "gwManeuver"
     ? currentGwImpulse(G, viewer).acted === true || Boolean(G.gw?.neutralImpulses)
     : false;
-  // 27.2: the card that funded the bonus, so the dock can name it rather than say "a card".
-  const gwBonusCard = viewer !== null && phase === "gwManeuver"
-    ? (() => {
-      const played = currentGwImpulse(G, viewer).cardId;
-      const card = played === undefined ? undefined : CARD_BY_ID[played];
-      return card === undefined ? null : cardDisplayName(card, actualLocale);
-    })()
-    : null;
   const canGwEndTurnNow = viewer !== null && phase === "gwManeuver" && gwCanEndTurn(G, viewer);
-  const hasPhaseButtons = !G.settlementReviews?.length && viewer !== null && !eliminated && (
+  const isCurrentSeat = !hotseat || seatUi.currentSeat === null || seatUi.currentSeat === viewer;
+  const phaseReady = isCurrentSeat && isConnected !== false && !isBotViewer && !G.settlementReviews?.length &&
+    viewer !== null && !eliminated && pending === null && battle === null && G.result === null;
+  const hasPhaseButtons = phaseReady && (
     (phase === "prep" || phase === "diplomacy") ? canPhaseAct
       : phase === "action" ? isActive
-        : phase === "end" ? canPhaseAct
-          : phase === "gwPlanning" ? pending === null && battle === null && G.result === null
-            : phase === "gwManeuver" ? isActive && pending === null && battle === null && G.result === null
+        : phase === "end" ? !me?.flags.endDone
+          : phase === "gwPlanning" ? true
+            : phase === "gwManeuver" ? isActive
               : false
   );
   // The one-step undo (local shells only).  It sits in the pinned dock with the phase
@@ -446,8 +440,7 @@ export const useBoardModel = ({
   // offered to every seat, not only the one whose diplomacy turn it is.
   const negotiationConcludedNow = negotiationConcluded(G);
   const negotiationsOwed = viewer !== null && !negotiationDoneFor(G, viewer);
-  const canFinishNegotiation = phase === "diplomacy" && viewer !== null && !eliminated && !isBotViewer &&
-    negotiationsOwed && pending === null && battle === null && G.result === null;
+  const canFinishNegotiation = phaseReady && phase === "diplomacy" && negotiationsOwed;
   // Buttons that end or continue the phase step belong in the pinned dock with the
   // pending decisions: neither may be pushed below the fold by a tall map or long hand.
   const phaseActions: PhaseAction[] = [
@@ -466,7 +459,7 @@ export const useBoardModel = ({
     ...(phase === "diplomacy" && canPhaseAct && homeCardChoicePending && negotiationConcludedNow && pending === null && battle === null && G.result === null
       // 9.1/11.0: negotiation runs before the home card, so the player opens the choice
       // (never raised over the table); a decision or battle already owns the board.
-      ? [{key: "chooseHomeCard", label: t.chooseHome, testId: "ie-open-home-card", onClick: () => setHomeCardDialogOpen(true)}]
+      ? [{key: "chooseHomeCard", label: bi(actualLocale, "Choose home card", "选择本国牌"), testId: "ie-open-home-card", onClick: () => setHomeCardDialogOpen(true)}]
       : []),
     ...(phase === "diplomacy" && canPhaseAct && me?.selectedHomeCard && negotiationConcludedNow
       // 6.0: once diplomacy ends there is no way back, so it confirms.
@@ -528,7 +521,7 @@ export const useBoardModel = ({
       : []),
     ] : []),
     // Last, so it never takes primary styling, and outside the gate: the point may belong to a just-demoted seat.
-    ...undoAction,
+    ...(isCurrentSeat && isConnected !== false ? undoAction : []),
   ];
 
   // ------------------------------------------------------------- 33.x national actions
@@ -1756,7 +1749,7 @@ export const useBoardModel = ({
   // reports it, and only the seat whose diplomacy turn it is may choose (the printed order
   // advances per pick).
   const homeChoice = phaseActions.some((action) => action.key === "chooseHomeCard");
-  const goalChoice = phase === "end" && choiceKinds.required && canPhaseAct;
+  const goalChoice = phase === "end" && choiceKinds.required && canPhaseAct && !me?.flags.endDone;
   // Choosing the card (or leaving the phase) closes the dialog; the state only means "the reader asked".
   React.useEffect(() => {
     if (!homeChoice) setHomeCardDialogOpen(false);
@@ -1767,68 +1760,14 @@ export const useBoardModel = ({
   // A088 / UK-3: a printed free-CP grant is still this impulse's budget though the wallet
   // (`cpBudgetFor`) reads 0; the impulse stays open until it is spent or handed over.
   const freeGrantTotal = viewer === null ? 0 : eventCp(G, viewer);
-  const dockSummary = pending !== null
-    ? canDecide
-      ? t.yourDecision
-      : decidingText(seatPowerName(t, pending.power, actualLocale, auFormedForState(G)), actualLocale)
-    : battle !== null
-      ? bi(actualLocale, battle.kind === "naval" ? "Naval battle" : "Land battle", battle.kind === "naval" ? "海战" : "陆战")
-      : G.result !== null
-        ? t.gameOver
-        : targetingHint !== null
-          ? targetingHint.title
-          : choiceKinds.required && homeChoice
-            // 9.1/11.0: negotiation comes first, so this reads as the step owed, not a dialog.
-            ? bi(actualLocale, "Home card not chosen yet", "尚未选择本土牌")
-            : phase === "diplomacy" && homeCardChoicePending && !negotiationConcludedNow
-              // 9.1: the home card is not refused, just not this seat's step yet.
-              ? bi(actualLocale, "Negotiations in progress", "谈判进行中")
-              : choiceKinds.required && goalChoice
-                ? bi(actualLocale, "Required card choice", "需要选择卡牌")
-                : choiceKinds.optional
-                  // An optional action must not read as a blocker.
-                  ? bi(actualLocale, "Optional: discard a random card for stability", "可选：随机弃牌换稳定")
-                  // 26.0/27.1: the Great War's own "what now", so dock-only readers still get the
-                  // printed budget and pass rules that made the maneuver feel stalled without them.
-                  : phase === "gwPlanning"
-                    ? bi(actualLocale, "GW planning — cards and war budgets are dealt; start the maneuver", "大战计划——大战卡与战争预算已发放；开始机动")
-                    : phase === "gwManeuver"
-                      ? !isActive
-                        ? bi(actualLocale, "Waiting", "等待")
-                        : gwImpulseProblem === "mustAct"
-                          ? bi(actualLocale,
-                            `Your impulse — spend 1 war-budget CP on an action (budget ${viewer !== null ? cpBudget() : 0}); you may pass only at 2 or less`,
-                            `你的行动轮——需用 1 点战争预算执行行动（余额 ${viewer !== null ? cpBudget() : 0}）；预算 ≤2 才能停牌`)
-                          : gwImpulseProblem === "exhaustion"
-                            ? bi(actualLocale, "Play Exhaustion before passing", "停牌前必须打出“精疲力竭”")
-                            : gwImpulseProblem === "bonusPending"
-                              ? bi(actualLocale,
-                                `GW card bonus${gwBonusCard === null ? "" : ` (${gwBonusCard})`} — take one immediate non-land-battle action`,
-                                `大战卡奖励${gwBonusCard === null ? "" : `（${gwBonusCard}）`}——立刻执行一次非陆战行动`)
-                            : gwImpulseActed
-                              ? bi(actualLocale, "Action done — end your impulse", "行动已完成——结束行动轮")
-                              : bi(actualLocale,
-                                `Your impulse — click a space, then an action (1 CP of a ${viewer !== null ? cpBudget() : 0} budget)`,
-                                `你的行动轮——点击空间再选行动（战争预算 ${viewer !== null ? cpBudget() : 0}，每次 1 CP）`)
-                      : phase === "gwWinter"
-                        ? bi(actualLocale, "Winter resolves automatically", "冬季自动结算")
-                        : canAct
-                    ? freeGrantTotal > 0
-                      ? bi(actualLocale,
-                        `Your impulse — ${freeGrantTotal} event CP still to spend`,
-                        `你的行动轮——还有 ${freeGrantTotal} 点事件赠予 CP 可花`)
-                      : bi(actualLocale, "Your impulse", "你的行动轮")
-                    : bi(actualLocale, "Waiting", "等待");
-  // The summary names the rule; these name the control, so a board-only reader can find it.
-  const dockNextSteps = eliminated || isBotViewer || isConnected === false ? [] : actionHints(G, viewer, actualLocale, t);
   const handChoicesHint = phase === "diplomacy" && homeCardChoicePending && !negotiationConcludedNow
     ? bi(actualLocale,
       "Finish negotiating first: every seat must press \"Finish negotiating\", then the home-card choice opens.",
       "先结束谈判：所有席位都点击“结束谈判”后，才会开放本土牌选择。")
     : homeChoice
       ? bi(actualLocale,
-        "Negotiations are over — open the home-card choice from the Orders dock or the Deals page.",
-        "谈判已结束——从指令区按钮或谈判桌打开本土牌选择。")
+        "Choose this turn’s home card in the turn guide.",
+        "请在回合提示区选择本回合的本国牌。")
       : goalChoice
         ? bi(actualLocale, "The National Goal choice is in the dialog over the board.", "国家目标选择在覆盖面板的对话框中。")
         : choiceKinds.optional
@@ -1909,7 +1848,6 @@ export const useBoardModel = ({
     () => mapTargets.filter((target) => target.style === "attack").map((target) => target.id),
     [mapTargets],
   );
-  const isCurrentSeat = !hotseat || seatUi.currentSeat === null || seatUi.currentSeat === viewer;
   const modePill = React.useMemo(
     () => (targeting !== null ? {
       // A direct token click offers moves and battles at once, so no single intent's
@@ -2207,8 +2145,6 @@ export const useBoardModel = ({
     setHomeCardDialogOpen,
     dockChoices,
     dockVisible,
-    dockSummary,
-    dockNextSteps,
     handChoicesHint,
     mapHint,
     board,

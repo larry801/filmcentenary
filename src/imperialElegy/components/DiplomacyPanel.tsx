@@ -24,19 +24,13 @@ import {RuleLink} from "./RuleRef";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import type {OrdersSlice} from "./boardSlices";
 
-export interface DiplomacyPanelProps extends Pick<
+export type DiplomacyPanelProps = Pick<
   OrdersSlice,
   "G" | "locale" | "viewer" | "me" | "phase" | "eliminated" | "doAction" | "moves" |
   "deals" | "pendingDeals" | "myDealOffers" | "dealTarget" | "setDealTarget" |
   "dealGive" | "setDealGive" | "dealTake" | "setDealTake" | "dealPromises" | "setDealPromises" |
   "handCounts" | "homeChoice"
-> {
-  /**
-   * 6.0/9.1: open the home-card choice — negotiation runs first, so the choice is a dialog the
-   * seat opens when done talking.
-   */
-  onOpenHomeChoice?: () => void;
-}
+>;
 
 /** Seat names through the shared AU-aware helper (A047 renames Austria). */
 const powerName = (locale: "en" | "zh_CN", auFormed: boolean): ((power: Power) => string) =>
@@ -51,7 +45,7 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
     G, locale, viewer, me, phase, eliminated, doAction, moves,
     deals, pendingDeals, myDealOffers,
     dealTarget, setDealTarget, dealGive, setDealGive, dealTake, setDealTake, dealPromises, setDealPromises,
-    handCounts, homeChoice, onOpenHomeChoice,
+    handCounts, homeChoice,
   } = props;
   const name = powerName(locale, auFormedForState(G));
 
@@ -168,8 +162,8 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
           <div className="ie-section-title">{bi(locale, "Finish negotiating", "结束谈判")}</div>
           <p className="ie-hint">
             {bi(locale,
-              "Choose a home card only after every seat has finished negotiating. When you are done talking, press the button below; the table waits for the other seats.",
-              "谈判全部结束后才选择本土牌。谈完后点击下面的按钮；桌子会等待其他席位。")}
+              "Choose a home card once all powers have finished negotiating.",
+              "所有国家结束谈判后才可选择本国牌。")}
           </p>
           {negotiating.length > 0 && (
             <p className="ie-hint" data-testid="ie-deals-still-negotiating">
@@ -178,20 +172,7 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
                 `仍在谈判：${negotiating.map(name).join("、")}。`)}
             </p>
           )}
-          {!selfDone && !eliminated ? (
-            <div className="ie-inline">
-              <button
-                type="button"
-                className="ie-btn primary"
-                data-testid="ie-finish-negotiation-from-deals"
-                onClick={() => doAction(() => moves.finishNegotiation(), {
-                  label: bi(locale, "Finish negotiating", "结束谈判"),
-                })}
-              >
-                {bi(locale, "Finish negotiating", "结束谈判")}
-              </button>
-            </div>
-          ) : (
+          {(selfDone || eliminated) && (
             <p className="ie-hint" data-testid="ie-deals-negotiation-waiting">
               {bi(locale,
                 "You have finished negotiating. The home-card step opens when every seat is done.",
@@ -201,7 +182,7 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
         </div>
       )}
 
-      {concluded && homeChoice && onOpenHomeChoice !== undefined && (
+      {concluded && homeChoice && (
         <div className="ie-deals-block" data-testid="ie-deals-home-step">
           <div className="ie-section-title">{bi(locale, "Next: choose your home card", "下一步：选择本土牌")}</div>
           <p className="ie-hint">
@@ -209,16 +190,6 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
               "Negotiation is over for the table. Choose the Home card you keep for this turn. The choice opens in a dialog and can be closed again without answering.",
               "全桌谈判已结束。选择本回合保留的本土牌。选择会在对话框中打开，也可关闭后稍再返回。")}
           </p>
-          <div className="ie-inline">
-            <button
-              type="button"
-              className="ie-btn primary"
-              data-testid="ie-open-home-card-from-deals"
-              onClick={onOpenHomeChoice}
-            >
-              {bi(locale, "Choose home card", "选择本土牌")}
-            </button>
-          </div>
         </div>
       )}
 

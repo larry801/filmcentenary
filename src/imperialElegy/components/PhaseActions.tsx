@@ -22,6 +22,7 @@ export interface PhaseActionsProps {
   /** Section heading, e.g. "Your impulse". */
   title: string;
   actions: PhaseAction[];
+  primaryKey?: string | null;
   locale: "en" | "zh_CN";
   /** The live `confirmActions` preference; omitted means "read the stored one". */
   confirmActions?: boolean;
@@ -35,26 +36,33 @@ export interface PhaseActionsProps {
  * `data-testid="ie-impulse-actions"` is kept from the old hand-panel header so
  * the board's "only the acting seat gets these" assertions still apply.
  */
-export const PhaseActions = ({title, actions, locale, confirmActions: liveConfirm}: PhaseActionsProps) => {
+export const PhaseActions = ({title, actions, primaryKey = actions[0]?.key, locale, confirmActions: liveConfirm}: PhaseActionsProps) => {
   // One read per mount: the preference is display-only and cheap to re-read.
   const storedConfirm = React.useMemo(() => readConfirmActions(), []);
   const confirmActions = liveConfirm ?? storedConfirm;
+  const submitted = React.useRef<{key: string; time: number} | null>(null);
+  const submit = (action: PhaseAction) => {
+    const time = Date.now();
+    if (submitted.current?.key === action.key && time - submitted.current.time < 500) return;
+    submitted.current = {key: action.key, time};
+    action.onClick();
+  };
   if (actions.length === 0) return null;
   return (
     <div className="ie-dock-choice" data-testid="ie-phase-actions">
       <div className="ie-section-title">{title}</div>
-      <div className="ie-inline" data-testid="ie-impulse-actions">
-        {actions.map((action, index) => (
+      <div className="ie-inline" data-testid="ie-impulse-actions" role="group" aria-label={title}>
+        {actions.map(action => (
           <ConfirmButton
             key={action.key}
-            className={index === 0 ? "ie-btn" : "ie-btn secondary"}
+            className={action.key === primaryKey ? "ie-btn" : "ie-btn secondary"}
             data-testid={action.testId}
             data-phase-action={action.key}
             disabled={action.disabled}
             title={action.title}
             confirm={action.confirm === true && confirmActions}
             confirmLabel={`${locale === "zh_CN" ? "确认" : "Confirm"}: ${action.label}`}
-            onConfirm={action.onClick}
+            onConfirm={() => submit(action)}
           >
             {action.label}
           </ConfirmButton>

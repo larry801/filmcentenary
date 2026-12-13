@@ -2,6 +2,30 @@ import {expect, test} from "@playwright/test";
 
 test.use({isMobile: true, hasTouch: true, viewport: {width: 320, height: 568}});
 
+test("the turn guide explains prep without moving the map or submitting Ready", async ({page}) => {
+    await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
+    await page.goto("/localIE");
+    const guide = page.getByTestId("ie-next-bar");
+    const more = guide.getByTestId("ie-next-more");
+    const map = page.getByTestId("ie-map");
+    await expect(more).toBeInViewport({ratio: 1});
+    await page.locator(".ie-map-controls").getByRole("button", {name: "放大", exact: true}).tap();
+    const zoom = await map.getAttribute("data-k");
+    const before = await map.boundingBox();
+    await more.press("Enter");
+    await expect(guide.getByRole("dialog")).toContainText("稳定度");
+    expect(await map.boundingBox()).toEqual(before);
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+    await more.tap();
+    await guide.getByTestId("ie-next-close").tap();
+    await guide.getByTestId("ie-next-shortcut").tap();
+    await expect(page.getByTestId("ie-mobile-dock")).toHaveAttribute("data-open", "true");
+    await expect(guide.getByTestId("ie-next-shortcut")).toHaveCount(0);
+    await expect(guide.getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
+    expect(await map.getAttribute("data-k")).toEqual(zoom);
+});
+
 test("the reference shows one page at a time and reopens on the current step", async ({page}) => {
     await page.goto("/localIE");
     const drawer = page.getByTestId("ie-reference-drawer");
