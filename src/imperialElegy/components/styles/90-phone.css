@@ -137,9 +137,9 @@
   .ie-local-top > .ie-btn { flex: 0 0 auto; }
 }
 
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 767px) {
   .ie-map-controls button { width: 44px; height: 44px; }
-  .ie-map-pick-list button { min-height: 40px; }
+  .ie-map-pick-list button { min-height: 44px; }
 }
 
 @media (max-width: 767px) {

@@ -40,6 +40,7 @@ import {SHEET_RESOLUTION, type SheetTier, loadSheetImage, sheetTier} from "./tex
 import {SHEET_STANDIN_WIDTH, paintSheetStandIn} from "./sheetFace";
 import {pickSpace, pickRadius} from "./hitTest";
 import {
+  BASE_HEIGHT,
   flatCounterTransform,
   standeeTransform,
   type StandeePiece,
@@ -209,7 +210,7 @@ const buildStandeeGeometry = (): StandeeGeometry => ({
   /** y = 0..1 above the table, the counter's own proportions in x/z. */
   front: new THREE.PlaneGeometry(1, 1),
   back: new THREE.PlaneGeometry(1, 1),
-  base: new THREE.CylinderGeometry(0.27, 0.34, 0.042, 32),
+  base: new THREE.CylinderGeometry(0.27, 0.34, BASE_HEIGHT, 32),
 });
 
 export class TableScene {
@@ -266,6 +267,7 @@ export class TableScene {
   private instanceSlots: StandeeSlot[] = [];
   /** The camera yaw the standee instances were last laid out at. */
   private standeeYaw = Number.NaN;
+  private standeePitch = Number.NaN;
   /** The four unit solids every standee is instanced from (scene lifetime). */
   private readonly standeeGeometry: StandeeGeometry;
   /** The shadow's look-at point at the last shadow-map update. */
@@ -1316,24 +1318,14 @@ export class TableScene {
     return mesh;
   }
 
-  /**
-   * Lay every standee instance out for the current camera yaw.  The counters face the
-   * camera (the printed back is what a player behind the table sees), so only the yaw
-   * is read: a still camera and a state-only update reuse the last matrices.
-   */
   private layoutStandees(): void {
     if (this.instanceSlots.length === 0) return;
     const flat = this.counters === "flat";
-    const yaw = this.view.yaw;
-    if (flat) {
-      // Flat chits keep the map's own heading, so the camera yaw changes nothing;
-      // one write per rebuilt layer is enough (`NaN` marks a fresh layer).
-      if (!Number.isNaN(this.standeeYaw)) return;
-      this.standeeYaw = 0;
-    } else {
-      if (Math.abs(yaw - this.standeeYaw) < 1e-4) return;
-      this.standeeYaw = yaw;
-    }
+    const yaw = flat ? 0 : this.view.yaw;
+    const pitch = flat ? 0 : this.view.pitch;
+    if (Math.abs(yaw - this.standeeYaw) < 1e-4 && Math.abs(pitch - this.standeePitch) < 1e-4) return;
+    this.standeeYaw = yaw;
+    this.standeePitch = pitch;
     // A standee turns with the camera and a flat chit's lift is fixed, so either
     // rebuild needs one shadow refresh, not one per frame.
     this.sun.shadow.needsUpdate = true;
@@ -1342,21 +1334,15 @@ export class TableScene {
     const euler = new THREE.Euler();
     const position = new THREE.Vector3();
     const scale = new THREE.Vector3();
-    const axisY = new THREE.Vector3(0, 1, 0);
     for (const slot of this.instanceSlots) {
       const placement = this.standees[slot.placement];
-      if (flat) {
-        const transform = flatCounterTransform(placement, slot.placement * 0.00025);
-        euler.set(transform.rotationX, transform.rotationY, 0, "XYZ");
-        rotation.setFromEuler(euler);
-        position.set(transform.position.x, transform.position.y, transform.position.z);
-        scale.set(transform.scale.x, transform.scale.y, transform.scale.z);
-      } else {
-        const transform = standeeTransform(placement, slot.piece, yaw);
-        rotation.setFromAxisAngle(axisY, transform.rotationY);
-        position.set(transform.position.x, transform.position.y, transform.position.z);
-        scale.set(transform.scale.x, transform.scale.y, transform.scale.z);
-      }
+      const transform = flat
+        ? flatCounterTransform(placement, slot.placement * 0.00025)
+        : standeeTransform(placement, slot.piece, yaw, pitch);
+      euler.set(transform.rotationX, transform.rotationY, 0, "YXZ");
+      rotation.setFromEuler(euler);
+      position.set(transform.position.x, transform.position.y, transform.position.z);
+      scale.set(transform.scale.x, transform.scale.y, transform.scale.z);
       matrix.compose(position, rotation, scale);
       slot.mesh.setMatrixAt(slot.index, matrix);
     }

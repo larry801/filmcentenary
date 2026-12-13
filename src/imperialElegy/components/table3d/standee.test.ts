@@ -56,10 +56,19 @@ describe("standeeTransform", () => {
 
   test("the base is a squat cylinder under the paper", () => {
     const base = standeeTransform(placement, "base", 0);
-    expect(base.position.y).toBeCloseTo((0.2 * 0.03) / 2, 9);
+    expect(base.position.y).toBeCloseTo((0.2 * 0.042) / 2, 9);
     // The cylinder has the base's proportions; the instance carries the uniform scale.
     expect(base.scale).toEqual({x: 0.2, y: 0.2, z: 0.2});
     expect(base.rotationY).toBeCloseTo(placement.jitter, 9);
+  });
+
+  test.each([0.5, 1.32, 1.45])("the face stays readable at pitch %f with the base planted", (pitch) => {
+    const front = standeeTransform(placement, "front", 0.9, pitch);
+    const back = standeeTransform(placement, "back", 0.9, pitch);
+    expect(Math.cos(pitch + front.rotationX)).toBeGreaterThan(0.86);
+    expect(back.rotationX).toBeCloseTo(-front.rotationX);
+    expect(back.position.y - placement.height / 2 * Math.cos(back.rotationX)).toBeCloseTo(0, 9);
+    expect(standeeTransform(placement, "base", 0.9, pitch)).toEqual(standeeTransform(placement, "base", 0.9));
   });
 
   test("the whole counter turns with the camera", () => {

@@ -1,5 +1,9 @@
 import {expect, test, type Page} from "@playwright/test";
 
+test.beforeEach(async ({page}) => {
+    await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
+});
+
 /**
  * The map's own action entry: right-click, long-press, or the space card's Actions
  * button, with the popover titled by its own space.  The rows are
@@ -141,9 +145,7 @@ test("hovering a space opens a card with its control, key type and units", async
 test("the map's info button opens the card for the selected space", async ({page}) => {
     await page.goto("/localIE");
     await selectBerlin(page);
-    // The first selection opens the Orders drawer over the map's top-left, which
-    // covers the framing bar's info button; closing it restores the bar.
-    await page.getByTestId("ie-panel-close").click();
+    await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
 
     const button = page.getByTestId("ie-map-space-info");
     await expect(button).toBeVisible();
@@ -200,7 +202,7 @@ test.describe("on a phone", () => {
      * and the footer's 358 px padding wrapped the legend one glyph per line and
      * squeezed the stage to zero.  Hence: open the drawer at 1440 px first.
      */
-    test("a drawer opened at desktop width leaves the map its height on a phone", async ({page}) => {
+    test("the desktop archive leaves the map its height on a phone", async ({page}) => {
         await page.setViewportSize({width: 1440, height: 900});
         await page.goto("/localIE");
         await selectBerlin(page);
@@ -219,12 +221,6 @@ test.describe("on a phone", () => {
     });
 });
 
-/**
- * The map's framing bar: three controls and a menu, down from eleven chips (the
- * presentation, atlas sheets, theatre list and printed-board link moved into the
- * 视图 popover).  `barControls` reads the bar's children and last right edge — the
- * row is absolutely positioned, so "fits" means that edge, not the scroll width.
- */
 const barControls = async (page: Page) => page.evaluate(() => {
     const bar = document.querySelector('[data-testid="ie-map-views"]');
     if (bar === null) return null;
@@ -299,12 +295,13 @@ test.describe("map space search", () => {
 });
 
 test.describe("the map's framing menu", () => {
-    test("the bar is view, find and full screen, and the menu holds the rest", async ({page}) => {
+    test("atlas shortcuts and the four view controls fit the map", async ({page}) => {
         await page.goto("/localIE");
         await expect(page.getByTestId("ie-map-views")).toBeVisible();
         const bar = await barControls(page);
         expect(bar).not.toBeNull();
-        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen"]);
+        await expect(page.locator(".ie-atlas-shortcuts button:visible")).toHaveCount(4);
+        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen", "ie-switch-view"]);
         expect(bar!.lastRight).toBeLessThanOrEqual(bar!.stageRight!);
 
         const panel = page.getByTestId("ie-map-menu-panel");
@@ -475,13 +472,13 @@ test.describe("the framing menu and full screen on a phone", () => {
         await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
     });
 
-    test("three controls fit the row and the menu opens as a sheet", async ({page}) => {
+    test("four controls fit the row and the menu opens as a sheet", async ({page}) => {
         await page.goto("/localIE");
         // The board mounts its map after its first measurement; wait for the bar.
         await expect(page.getByTestId("ie-map-views")).toBeVisible();
         const bar = await barControls(page);
         expect(bar).not.toBeNull();
-        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen"]);
+        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen", "ie-switch-view"]);
         // The row must not run past the map at 390 px, which the old chip row got
         // from `display: none`; the 1-2 px scroll overshoot is hit-area insets.
         expect(bar!.lastRight).toBeLessThanOrEqual(bar!.stageRight!);
@@ -498,7 +495,7 @@ test.describe("the framing menu and full screen on a phone", () => {
         }
         // A fingertip row, not a 28 px desktop chip.
         const chip = await page.getByTestId("ie-map-section-africa").boundingBox();
-        expect(chip!.height).toBeGreaterThanOrEqual(40);
+        expect(chip!.height).toBeGreaterThanOrEqual(44);
     });
 
     test("full screen keeps the dock and the HUD above it", async ({page}) => {

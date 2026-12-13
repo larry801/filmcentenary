@@ -108,6 +108,14 @@ for (const [width, height] of [[1440, 900], [1280, 720], [390, 844], [320, 568]]
                 await expect(tabs("hand")).toHaveText("Hand");
             }
             await tabs(phone ? "orders" : "action").click();
+            if (phone) {
+                const targets = page.locator(".ie-map-controls button, .ie-mobile-bar button, .ie-archive-footer button");
+                await expect(targets.first()).toBeVisible();
+                expect(await targets.evaluateAll(nodes => nodes.every(node => {
+                    const box = node.getBoundingClientRect();
+                    return box.width >= 44 && box.height >= 44;
+                }))).toBe(true);
+            }
             await page.screenshot({path: testInfo.outputPath(`archive-${width}-${locale}.png`)});
             const before = await map.boundingBox();
             await tabs("hand").press("Enter");
