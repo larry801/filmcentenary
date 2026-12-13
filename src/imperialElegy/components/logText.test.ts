@@ -15,6 +15,8 @@ const CARD = CARD_BY_ID[CARD_ID];
  * key-coverage test fails.
  */
 const SAMPLES: Record<string, LogTextEntry> = {
+  settlementConfirmed: {key: "settlementConfirmed", power: "GE", args: {rule: "18", revision: 0}},
+  settlementAdjusted: {key: "settlementAdjusted", power: "FR", args: {rule: "18", target: "paris", field: "control", from: "GE", to: "FR"}},
   campaignStarted: {key: "campaignStarted", args: {}},
   engineDefault: {key: "engineDefault", power: "GE", args: {rule: "25.5", kind: "outbreak-goal"}},
   tabletopAdjusted: {key: "tabletopAdjusted", power: "GE", args: {scope: "power", power: "GE", field: "stability", from: 3, to: 4}},

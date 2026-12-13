@@ -5,6 +5,7 @@
  * decision: common spaces stay group options, divergent units split per unit.
  */
 
+import {confirmReview} from "./testing/confirmReview";
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, Power, WarState} from "./types";
@@ -313,6 +314,7 @@ describe("19.7 ordinary naval retreat choice", () => {
     });
     expect(combined).toBeDefined();
     expect(resolvePending(G, makeCtx([], seat("FR")), combined!.id)).toBeUndefined();
+    confirmReview(G, makeCtx());
     // 19.8 then offers the winning attacker a port-only move; this test is
     // about the retreat itself, so the attacker stays at sea.
     expect(G.pending?.kind).toBe("navalPortContinuation");
@@ -326,6 +328,7 @@ describe("19.7 ordinary naval retreat choice", () => {
   test("a single-power fleet keeps the deterministic first port", () => {
     const {G, fr} = navalFixture(false);
     finishBattle(G, makeCtx([], seat("FR")));
+    confirmReview(G, makeCtx());
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(resolvePending(G, makeCtx([], seat("GE")), "stay")).toBeUndefined();
     expect(G.pending).toBeNull();
@@ -345,6 +348,7 @@ describe("19.7 ordinary naval retreat choice", () => {
     }
     placeUnit(G, "GE", "squadron", "baltic-sea", 2);
     finishBattle(G, makeCtx([], seat("FR")));
+    confirmReview(G, makeCtx());
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(resolvePending(G, makeCtx([], seat("GE")), "stay")).toBeUndefined();
     expect(G.pending).toBeNull();

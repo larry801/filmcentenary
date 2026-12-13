@@ -8,6 +8,7 @@ import type {ImperialElegyState} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {outbreakGreatWar} from "./engine/greatWar";
+import {reviewMoves} from "./game";
 
 const makeCtx = (die: number): Ctx =>
   ({
@@ -55,4 +56,15 @@ test("25.2.2 one empty alliance picks a neutral target by die, not by seat order
   expect(te).toHaveLength(1);
   expect(te[0]).not.toBe("GE");
   expect(G.log.some((entry) => entry.key === "gwAllianceTarget")).toBe(true);
+  const review = G.settlementReviews![0];
+  expect(review.rule).toBe("25.2.2");
+  const original = review.fields.findIndex(field => field.target === te[0]);
+  const replacement = review.fields.findIndex(field => field.target === "UK");
+  expect(reviewMoves.adjustSettlement(G, makeCtx(6), review.id, 0, original, "neutral")).toBeUndefined();
+  expect(reviewMoves.adjustSettlement(G, makeCtx(6), review.id, 1, replacement, "teCommitted")).toBeUndefined();
+  expect(reviewMoves.confirmSettlement(G, makeCtx(6), review.id, 2)).toBeUndefined();
+  expect(G.gw!.te).toEqual(["UK"]);
+  expect(G.gw!.neutrals).toContain(te[0]);
+  expect(G.gw!.order).toContain("UK");
+  expect(G.gw!.order).not.toContain(te[0]);
 });

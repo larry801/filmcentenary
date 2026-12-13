@@ -7,6 +7,7 @@
  * When both apply the port choice comes first; staying at sea hands over to 19.1.
  */
 
+import {confirmReview} from "./testing/confirmReview";
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, Power, WarState} from "./types";
@@ -92,6 +93,7 @@ const winBattle = (G: ImperialElegyState, ctx: Ctx, winner: "attacker" | "defend
   battle.attackerLosses = 0;
   battle.defenderLosses = 0;
   finishBattle(G, ctx);
+  confirmReview(G, makeCtx());
   return battle;
 };
 
@@ -178,6 +180,7 @@ describe("19.8 port-only continuation", () => {
     battle.attackerLosses = 0;
     battle.defenderLosses = 0;
     finishBattle(G, ctx);
+    confirmReview(G, makeCtx());
     // 19.9: the victors displace back to the box they attacked from, and 19.8
     // is the post-battle move of a naval-box fight (not a second displacement).
     expect(navalUnitsIn(G, "north-atlantic").some((unit) => unit.owner === "UK")).toBe(true);
@@ -207,6 +210,7 @@ describe("19.8 port-only continuation", () => {
     expect(navalMove(G, makeCtx([], seat("UK")), [ship], "north-atlantic")).toBeUndefined();
     expect(G.pending?.kind).toBe("navalInterception");
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
+    confirmReview(G, makeCtx());
     expect(G.battle).toBeNull();
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(G.pending?.context?.continuation).toBe(true);

@@ -176,6 +176,13 @@ describe("4 — resolving the winter opens no stage event from onBegin", () => {
     };
     for (let step = 0; step < 40 && !sawError && phaseOf() !== "gwWinter"; step += 1) {
       const G = state.G as ImperialElegyState;
+      const review = G.settlementReviews?.[0];
+      if (review) {
+        const power = review.required.find(candidate => !review.confirmed.includes(candidate))!;
+        state = reducer(state, {type: "MAKE_MOVE", payload: {type: "confirmSettlement", args: [review.id, review.revision], playerID: String(POWERS.indexOf(power))}});
+        sawError = state.transients?.error ?? null;
+        continue;
+      }
       const seat = G.pending !== null
         ? String(POWERS.indexOf(G.pending.power))
         : String(POWERS.indexOf(G.activePower));

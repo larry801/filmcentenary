@@ -6,6 +6,7 @@
  */
 
 import type {Ctx} from "boardgame.io";
+import {confirmReview} from "./testing/confirmReview";
 import type {GreatWarState, ImperialElegyState, Power} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit, removeUnit} from "./engine/effects";
@@ -156,6 +157,9 @@ describe("15.1 start-of-maneuver naval battles", () => {
     expect(G.flags.navalStartQueue).toBe("western-mediterranean:GE:RU");
 
     expect(resolvePending(G, makeCtx([], seat("FR")), "fight")).toBeUndefined();
+    expect(G.pending).toBeNull();
+    expect(G.flags.navalStartQueue).toBe("western-mediterranean:GE:RU");
+    confirmReview(G, makeCtx());
     expect(G.pending?.kind).toBe("navalAvoid");
     expect(G.pending?.power).toBe("RU");
     expect(G.flags.navalStartQueue).toBe("");
@@ -195,6 +199,7 @@ describe("15.1 start-of-maneuver naval battles", () => {
 
     removeUnit(G, ru.id);
     expect(resolvePending(G, makeCtx([], seat("FR")), "fight")).toBeUndefined();
+    confirmReview(G, makeCtx());
     expect(G.pending).toBeNull();
     expect(G.flags.navalStartQueue).toBe("");
   });

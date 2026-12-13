@@ -4,14 +4,13 @@ import {IESurface} from "./theme";
 import {ieT} from "./i18n";
 import i18n from "../../constant/i18n";
 import {POWERS, Power} from "../types";
-import {BotDifficulty, IE_NO_GW_LABEL, IE_SCENARIOS, IE_TABLETOP_LABEL} from "../configuration";
+import {BotDifficulty, IE_NO_GW_LABEL, IE_SCENARIOS} from "../configuration";
 import {ScenarioId} from "../constant/scenarios";
 import {
   botDifficultyLabel,
   loadBotDifficulty,
   loadNoGw,
   loadScenario,
-  loadTabletop,
   loadSoloPower,
   saveSoloSetup,
   scenarioAllowsNoGw,
@@ -36,9 +35,6 @@ const LocalImperialElegySolo = () => {
   const [power, setPower] = React.useState<Power>(() => loadSoloPower() ?? POWERS[0]);
   const [scenario, setScenario] = React.useState<ScenarioId>(loadScenario);
   const [noGw, setNoGw] = React.useState<boolean>(loadNoGw);
-  // Tabletop correction mode: the engine still resolves automatically; the
-  // player (the only human seat) can record what the physical table did.
-  const [tabletop, setTabletop] = React.useState<boolean>(loadTabletop);
   // 34.1: one difficulty level for every bot seat.
   const [difficulty, setDifficulty] = React.useState<BotDifficulty>(loadBotDifficulty);
 
@@ -149,15 +145,6 @@ const LocalImperialElegySolo = () => {
           />
           <span>{locale === "en" ? IE_NO_GW_LABEL.en : IE_NO_GW_LABEL.zh_CN}</span>
         </label>
-        <label className="ie-local-no-gw">
-          <input
-            type="checkbox"
-            data-testid="ie-solo-tabletop"
-            checked={tabletop}
-            onChange={(event) => setTabletop(event.target.checked)}
-          />
-          <span>{locale === "en" ? IE_TABLETOP_LABEL.en : IE_TABLETOP_LABEL.zh_CN}</span>
-        </label>
         <p className="ie-muted" data-testid="ie-solo-scenario-summary">{summary}</p>
 
         <div className="ie-solo-actions">
@@ -167,7 +154,7 @@ const LocalImperialElegySolo = () => {
             data-testid="ie-solo-start"
             onClick={() => {
               // Persist the choice, then the solo match page deals a fresh match.
-              saveSoloSetup(power, scenario, noGw, difficulty, tabletop);
+              saveSoloSetup(power, scenario, noGw, difficulty);
               navigate(soloMatchPath());
             }}
           >

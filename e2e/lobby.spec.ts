@@ -166,7 +166,7 @@ test("Imperial Elegy offers 2-6 humans and shows the bot seats", async ({page}) 
     expect(body).toMatchObject({numPlayers: 6, setupData: {bots: ["GE", "FR", "AU", "RU"]}});
 });
 
-test("Imperial Elegy's tabletop correction switch travels in setupData", async ({page}) => {
+test("Imperial Elegy's settlement review needs no setup switch", async ({page}) => {
     let body: any = null;
     await page.route("**/games/imperialElegy/create", async (route) => {
         body = route.request().postDataJSON();
@@ -174,15 +174,11 @@ test("Imperial Elegy's tabletop correction switch travels in setupData", async (
     });
     await page.goto("/imperialElegy");
 
-    const tabletop = page.getByTestId("ie-lobby-tabletop").locator("input[type=checkbox]");
-    await expect(tabletop).toBeVisible();
-    await expect(tabletop).not.toBeChecked();
-    await tabletop.check();
-    await expect(tabletop).toBeChecked();
+    await expect(page.getByTestId("ie-lobby-tabletop")).toHaveCount(0);
 
     await page.getByRole("button", {name: "创建游戏"}).click();
     await expect(page).toHaveURL(/\/join\/imperialElegy\/e2e-created-ie-tabletop-match\/0$/);
-    expect(body).toMatchObject({numPlayers: 6, setupData: {tabletop: true}});
+    expect(body).not.toHaveProperty("setupData.tabletop");
 });
 
 test("film and Song Jinn keep the start-player choice", async ({page}) => {

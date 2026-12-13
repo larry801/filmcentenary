@@ -406,6 +406,7 @@ export const finishGame = (G: ImperialElegyState, reason: string, automatic?: Po
 };
 
 export const resolveAutoVictory = (G: ImperialElegyState): boolean => {
+  if (G.settlementReviews?.length) return false;
   if (G.result) return true;
   if (G.pending || G.battle || G.war) return false;
   if (G.flags.controlChanged) {
@@ -420,6 +421,7 @@ export const resolveAutoVictory = (G: ImperialElegyState): boolean => {
 };
 
 export const gameOutcome = (G: ImperialElegyState) => {
+  if (G.settlementReviews?.length) return undefined;
   if (!G.result) return undefined;
   const {winners, reason} = G.result;
   return {winners, reason, ...(winners.length ? {winner: String(POWERS.indexOf(winners[0]))} : {})};

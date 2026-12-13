@@ -158,7 +158,9 @@ const ieUndoPlugin: Plugin<IeUndoApi, IeUndoData, ImperialElegyState> = {
     // A staged snapshot means this action ran and is now the last one; `pre === null`
     // marks a refused move and `undefined` a skipped one (a bot seat), so both keep the
     // point.
-    const nextData: IeUndoData = api.pre != null
+    const nextData: IeUndoData = state.G.settlementReviews?.length || api.pre?.G.settlementReviews?.length
+      ? {point: null, tracked: true}
+      : api.pre != null
       ? {point: api.pre, tracked: true}
       : {point: data?.point ?? null, tracked: true};
     api.pre = undefined;
@@ -198,6 +200,7 @@ const ieUndoPlugin: Plugin<IeUndoApi, IeUndoData, ImperialElegyState> = {
  * the wholesale restore; the master's update is authoritative.
  */
 const undoLastMove = (G: ImperialElegyState, ctx: Ctx): string | void => {
+  if (G.settlementReviews?.length) return INVALID_MOVE;
   const api = undoApi(ctx);
   if (!api) return INVALID_MOVE;
   const seat = ctx.playerID;

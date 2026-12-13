@@ -5,6 +5,7 @@
  * moving. The move already paid, so the continuation spends no CP again.
  */
 
+import {confirmReview} from "./testing/confirmReview";
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, Power, WarState} from "./types";
@@ -97,6 +98,7 @@ describe("19.1 finishing the interrupted naval movement", () => {
     const {G, ship} = contact();
     // Interception roll 5 (success), then the battle dice: 6 vs 1 (attacker wins).
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
+    confirmReview(G, makeCtx());
     expect(G.battle).toBeNull();
     // 19.8's port-only move comes first; it never offers a naval box.
     expect(G.pending?.kind).toBe("navalPortContinuation");
@@ -125,6 +127,7 @@ describe("19.1 finishing the interrupted naval movement", () => {
     expect(resolvePending(G, makeCtx([1], seat("FR")), "intercept:brittany")).toBeUndefined();
     expect(G.pending?.kind).toBe("navalAvoid");
     expect(resolvePending(G, makeCtx([6, 1], seat("FR")), "fight")).toBeUndefined();
+    confirmReview(G, makeCtx());
     expect(G.battle).toBeNull();
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(resolvePending(G, makeCtx([], seat("UK")), "stay")).toBeUndefined();
@@ -143,6 +146,7 @@ describe("19.1 finishing the interrupted naval movement", () => {
   test("losing the interception battle offers no continuation", () => {
     const {G} = contact();
     expect(resolvePending(G, makeCtx([5, 1, 6], seat("FR")), "intercept:brittany")).toBeUndefined();
+    confirmReview(G, makeCtx());
     expect(G.battle).toBeNull();
     expect(G.pending?.kind).not.toBe("navalContinuation");
     expect(G.navalContinuation).toBeNull();
@@ -162,6 +166,7 @@ describe("19.1 finishing the interrupted naval movement", () => {
   test("only the mover may answer the continuation decision", () => {
     const {G} = contact();
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
+    confirmReview(G, makeCtx());
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(resolvePending(G, makeCtx([], seat("FR")), "stay")).toBe(INVALID_MOVE);
     expect(resolvePending(G, makeCtx([], seat("UK")), "stay")).toBeUndefined();
@@ -183,6 +188,7 @@ describe("19.1 finishing the interrupted naval movement", () => {
     expect(G.pending?.kind).toBe("navalInterception");
     expect(G.pending?.context?.to).toBe("south-atlantic");
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:morocco")).toBeUndefined();
+    confirmReview(G, makeCtx());
     expect(G.battle).toBeNull();
     // Confirm the mover won, so the missing continuation is the European-Waters rule.
     expect(G.log.some((entry) => entry.key === "battleEnded" && entry.args?.winner === "attacker")).toBe(true);
@@ -199,6 +205,7 @@ describe("19.1 finishing the interrupted naval movement", () => {
     expect(navalMove(G, makeCtx([], seat("UK")), [first, second], "north-atlantic")).toBeUndefined();
     expect(G.pending?.kind).toBe("navalInterception");
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
+    confirmReview(G, makeCtx());
     expect(G.battle).toBeNull();
     expect(G.pending?.kind).toBe("navalPortContinuation");
     // One ship into a port, one left at sea: 19.8 takes any units, 19.1 owes the rest a move.
@@ -233,6 +240,7 @@ describe("19.1 finishing the interrupted naval movement", () => {
     const second = placeUnit(G, "UK", "squadron", "london", 2).id;
     expect(navalMove(G, makeCtx([], seat("UK")), [first, second], "north-atlantic")).toBeUndefined();
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
+    confirmReview(G, makeCtx());
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(resolvePending(G, makeCtx([], seat("UK")), "london")).toBeUndefined();
     expect(G.pending).toBeNull();

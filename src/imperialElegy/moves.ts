@@ -21,7 +21,7 @@ import {FLASHPOINTS, POWER_DEFS} from "./constant/powers";
 import type {Effect} from "./constant/cards";
 import {CAMPAIGN_SETUP, MINOR_POWER_HOMES} from "./constant/setup";
 import {GOALS_BY_ID} from "./constant/goals";
-import {botPowersOf, handOverSeat, isBotPower, tabletopHostOf, tabletopOf} from "./configuration";
+import {botPowersOf, handOverSeat, isBotPower} from "./configuration";
 import {cardById, discardCard, discardCpChainsAtActionEnd, drawCards, drawOne, handWithoutSpecials, isCardId, removeCard, shuffle} from "./engine/deck";
 import {
   dealProblem,
@@ -158,20 +158,7 @@ import {
   youngTurksBlocksFailedReforms,
 } from "./engine/playability";
 import {ensureStateDefaults} from "./engine/migrations";
-import {
-  applyTabletopCard,
-  applyTabletopFort,
-  applyTabletopMarker,
-  applyTabletopPacification,
-  applyTabletopPower,
-  applyTabletopSpace,
-  applyTabletopUnitAdd,
-  applyTabletopUnitMove,
-  applyTabletopUnitOwner,
-  applyTabletopUnitRemove,
-  applyTabletopUnitSteps,
-  tabletopActiveValue,
-} from "./engine/tabletop";
+import {reviewDefault, snapshotBoard} from "./engine/settlement";
 import {botFreeRedeployment, warBotPowers} from "./engine/botRedeployment";
 import {planWartimeLandMove, wartimeRailed} from "./engine/wartimeMovement";
 
@@ -557,7 +544,7 @@ const finishImpulse = (G: ImperialElegyState, ctx: Ctx): void => {
       const next = POWERS[(index + i) % POWERS.length];
       if (!G.passed.includes(next) && G.powers[next].hand.length > 0) {
         G.activePower = next;
-        eventsOf(ctx).setActivePlayers({value: tabletopActiveValue(G, [next])});
+        eventsOf(ctx).setActivePlayers({value: {[String(POWERS.indexOf(next))]: "play"}});
         // 5.5.3 / 5.6.2: the incoming player's start-of-impulse penalties.
         beginImpulseUpkeep(G, ctx, next);
         return;
@@ -812,141 +799,11 @@ export const setSeatBot = (G: ImperialElegyState, ctx: Ctx, bot: boolean): strin
   const power = actor(G, playerID);
   if (power === null) return INVALID_MOVE;
   const before = botPowersOf(G).includes(power);
+  if (bot && !before && botPowersOf(G).length === POWERS.length - 1) return INVALID_MOVE;
   if (handOverSeat(G, playerID, power, bot) === null) return INVALID_MOVE;
   // A repeated click (or a retried move) must not add a second log line.
   if (before !== bot) log(G, power, "botSeatChanged", {bot: bot ? "yes" : "no"});
   return undefined;
-};
-
-// ------------------------------------------------------------------ tabletop
-
-/**
- * The caller allowed to correct a tabletop match, or `INVALID_MOVE`.
- *
- * Only the pinned host seat may correct, only in a match created with the mode
- * on, and only while no battle owns the board (a live battle stores unit ids
- * and an unfinished loss sequence, so a correction under it would leave the
- * battle pointing at counters that no longer describe the map).  A pending
- * decision is deliberately *not* blocking: correcting the state a decision is
- * waiting on is one of the reasons the mode exists.
- */
-const tabletopCorrector = (G: ImperialElegyState, ctx: Ctx): Power | typeof INVALID_MOVE => {
-  if (!tabletopOf(G)) return INVALID_MOVE;
-  if (G.result !== null && G.result !== undefined) return INVALID_MOVE;
-  if (G.battle !== null) return INVALID_MOVE;
-  const power = actor(G, ctx.playerID ?? null);
-  const host = tabletopHostOf(G);
-  if (power === null || host === null || power !== host) return INVALID_MOVE;
-  if (isBotPower(G, power)) return INVALID_MOVE;
-  return power;
-};
-
-/** Correct a player-display figure (stability / industry / VP / alliance / MPIT). */
-export const tabletopPower = (
-  G: ImperialElegyState,
-  ctx: Ctx,
-  power: Power,
-  field: string,
-  value: unknown,
-): string | void => {
-  const corrector = tabletopCorrector(G, ctx);
-  if (corrector === INVALID_MOVE) return INVALID_MOVE;
-  return applyTabletopPower(G, corrector, power, field, value) ? undefined : INVALID_MOVE;
-};
-
-/** Correct one map-space figure (control / markers / trench / key type). */
-export const tabletopSpace = (
-  G: ImperialElegyState,
-  ctx: Ctx,
-  space: SpaceId,
-  field: string,
-  value: unknown,
-): string | void => {
-  const corrector = tabletopCorrector(G, ctx);
-  if (corrector === INVALID_MOVE) return INVALID_MOVE;
-  return applyTabletopSpace(G, corrector, space, field, value) ? undefined : INVALID_MOVE;
-};
-
-/** Correct a fort marker: level 0 removes it. */
-export const tabletopFort = (
-  G: ImperialElegyState,
-  ctx: Ctx,
-  space: SpaceId,
-  owner: unknown,
-  level: unknown,
-): string | void => {
-  const corrector = tabletopCorrector(G, ctx);
-  if (corrector === INVALID_MOVE) return INVALID_MOVE;
-  return applyTabletopFort(G, corrector, space, owner, level) ? undefined : INVALID_MOVE;
-};
-
-/** Correct a pacification marker's value and physical presence. */
-export const tabletopPacification = (
-  G: ImperialElegyState,
-  ctx: Ctx,
-  space: SpaceId,
-  value: unknown,
-  marker: unknown,
-): string | void => {
-  const corrector = tabletopCorrector(G, ctx);
-  if (corrector === INVALID_MOVE) return INVALID_MOVE;
-  return applyTabletopPacification(G, corrector, space, value, marker) ? undefined : INVALID_MOVE;
-};
-
-/** Place a counter on the map or in a holding box. */
-export const tabletopUnitAdd = (
-  G: ImperialElegyState,
-  ctx: Ctx,
-  owner: unknown,
-  kind: unknown,
-  space: unknown,
-  steps: unknown,
-): string | void => {
-  const corrector = tabletopCorrector(G, ctx);
-  if (corrector === INVALID_MOVE) return INVALID_MOVE;
-  return applyTabletopUnitAdd(G, corrector, owner, kind, space, steps) ? undefined : INVALID_MOVE;
-};
-
-/** Remove a counter without triggering a rules-side elimination. */
-export const tabletopUnitRemove = (G: ImperialElegyState, ctx: Ctx, unitId: unknown): string | void => {
-  const corrector = tabletopCorrector(G, ctx);
-  if (corrector === INVALID_MOVE) return INVALID_MOVE;
-  return applyTabletopUnitRemove(G, corrector, unitId) ? undefined : INVALID_MOVE;
-};
-
-/** Move a counter (any distance; an attached elite travels with its army). */
-export const tabletopUnitMove = (G: ImperialElegyState, ctx: Ctx, unitId: unknown, to: unknown): string | void => {
-  const corrector = tabletopCorrector(G, ctx);
-  if (corrector === INVALID_MOVE) return INVALID_MOVE;
-  return applyTabletopUnitMove(G, corrector, unitId, to) ? undefined : INVALID_MOVE;
-};
-
-/** Change a counter's step count (full or reduced). */
-export const tabletopUnitSteps = (G: ImperialElegyState, ctx: Ctx, unitId: unknown, steps: unknown): string | void => {
-  const corrector = tabletopCorrector(G, ctx);
-  if (corrector === INVALID_MOVE) return INVALID_MOVE;
-  return applyTabletopUnitSteps(G, corrector, unitId, steps) ? undefined : INVALID_MOVE;
-};
-
-/** Re-home a counter. */
-export const tabletopUnitOwner = (G: ImperialElegyState, ctx: Ctx, unitId: unknown, owner: unknown): string | void => {
-  const corrector = tabletopCorrector(G, ctx);
-  if (corrector === INVALID_MOVE) return INVALID_MOVE;
-  return applyTabletopUnitOwner(G, corrector, unitId, owner) ? undefined : INVALID_MOVE;
-};
-
-/** Move a card between the host's hand and the public piles. */
-export const tabletopCard = (G: ImperialElegyState, ctx: Ctx, card: unknown, destination: unknown): string | void => {
-  const corrector = tabletopCorrector(G, ctx);
-  if (corrector === INVALID_MOVE) return INVALID_MOVE;
-  return applyTabletopCard(G, corrector, card, destination) ? undefined : INVALID_MOVE;
-};
-
-/** Flip a whitelisted persistent marker. */
-export const tabletopFlag = (G: ImperialElegyState, ctx: Ctx, key: unknown, value: unknown): string | void => {
-  const corrector = tabletopCorrector(G, ctx);
-  if (corrector === INVALID_MOVE) return INVALID_MOVE;
-  return applyTabletopMarker(G, corrector, key, value) ? undefined : INVALID_MOVE;
 };
 
 // ------------------------------------------------------------------ diplomacy
@@ -1027,7 +884,7 @@ const enterActionPhase = (G: ImperialElegyState, ctx: Ctx): string | void => {
   clearActionImpulseSpend(G);
   eventsOf(ctx).setPhase("action");
   log(G, undefined, "actionPhaseStarted", {});
-  eventsOf(ctx).setActivePlayers({value: tabletopActiveValue(G, ["GE"])});
+  eventsOf(ctx).setActivePlayers({value: {"0": "play"}});
   return startFirstActionImpulse(G, ctx);
 };
 
@@ -3484,7 +3341,9 @@ const finalizeWarDeclaration = (
       // Rule 8.2 applies to each attacked power: the primary's both-neutral choice is the live decision above, the co-defender's uses the deterministic Triple-Entente-first fallback (as 8.6) so two choices cannot collide on `G.pending`.
       const derived = declarationShiftDirection(G.powers[power].alliance, G.powers[coPower].alliance);
       const side: AllianceSide = derived ?? (canJoinAlliance(G, coPower, "te") ? "te" : "ta");
+      const start = snapshotBoard(G, [coPower], []);
       const result = declarationShift(G, power, coPower, side);
+      if (derived === null) reviewDefault(G, coPower, "8.2", "defender-shift", side, start);
       // The co-defender's shift is as real as the primary's, including 8.4's forced
       // join; A12 needs the record to count the exception.
       if (G.war !== null) {
@@ -4369,7 +4228,9 @@ const settleDefenderShiftChoice = (G: ImperialElegyState, war: WarState): void =
   );
   const side: AllianceSide =
     derived ?? (canJoinAlliance(G, defender, "te") ? "te" : "ta");
+  const start = snapshotBoard(G, [defender], []);
   const result = declarationShift(G, war.attacker, defender, side);
+  if (derived === null) reviewDefault(G, defender, "8.2", "defender-shift", side, start);
   war.defenderShift = {
     from: result.from,
     to: result.to,
