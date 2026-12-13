@@ -236,6 +236,20 @@ const barControls = async (page: Page) => page.evaluate(() => {
 });
 
 test.describe("map space search", () => {
+    test("clicking the French influence chit selects West Africa", async ({page}, testInfo) => {
+        await page.goto("/localIE");
+        await page.getByTestId("ie-map-find").click();
+        await page.getByTestId("ie-picker-search").fill("west africa");
+        await page.getByTestId("ie-picker-locate-west-africa").click();
+        const influence = page.getByTestId("ie-counter-west-africa-influence");
+        await expect(influence).toBeInViewport();
+        await expect(influence).toHaveAttribute("data-owner", "FR");
+        await expect(page.getByTestId("ie-counter-west-africa-control")).toHaveCount(0);
+        await page.screenshot({path: testInfo.outputPath("archive-space-chits.png")});
+        await influence.click();
+        await expect(cardTitle(page)).toHaveText(/西非|West Africa/);
+    });
+
     test("search keeps the drawer and selection, and respects composition and keyboard focus", async ({page}) => {
         await page.goto("/localIE");
         const find = page.getByTestId("ie-map-find");

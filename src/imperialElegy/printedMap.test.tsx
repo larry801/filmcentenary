@@ -28,6 +28,30 @@ test("the live map prints flags on every controlled counter", () => {
   expect((html.match(/data-flag="/g) ?? []).length).toBeGreaterThan(100);
 });
 
+test("campaign chits show influence without control and minor control alongside diplomacy", () => {
+  const html = render();
+  expect(html).toContain('data-testid="ie-counter-west-africa-influence" data-owner="FR"');
+  expect(html).toContain('aria-label="影响力 · 法国"');
+  expect(html).toContain('/imperial-elegy/counters/FR-Influence.png');
+  expect(html).not.toContain('data-testid="ie-counter-west-africa-control"');
+  expect(html).toContain('data-testid="ie-counter-belgium-control" data-owner="Belgium"');
+  expect(html).toContain('data-testid="ie-counter-belgium-diplomacy" data-owner="UK"');
+  expect(html).toContain('data-testid="ie-counter-algeria-pacification"');
+  expect(html).toContain('aria-label="绥靖 · 0"');
+  expect(html).toContain('aria-label="要塞 · 法国 · 1"');
+});
+
+test("a takeover changes the live control face and keeps the wartime occupier separate", () => {
+  const game = setupImperialElegy(ctx);
+  game.spaces.berlin.control = "FR";
+  game.spaces.berlin.occupiedBy = "RU";
+  const html = renderToStaticMarkup(<IEMap G={game} selected="berlin" onSelect={() => {}} locale="en"/>);
+  expect(html).toContain('data-testid="ie-counter-berlin-control" data-owner="FR" role="img" aria-label="Control · France"');
+  expect(html).toContain('data-testid="ie-counter-berlin-occupied" data-owner="RU" role="img" aria-label="Occupied · Russia"');
+  expect(html).toContain('/imperial-elegy/counters/RU-Occupied.png');
+  expect(html).toContain('data-testid="ie-token-berlin-0"');
+});
+
 test.each([
   ["belgium", "Belgium", "minorArmy", "false", "BEL"],
   ["saxony", "Saxony", "minorArmy", "true", "SAX"],

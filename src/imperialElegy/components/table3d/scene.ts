@@ -72,7 +72,9 @@ import {
   type ChartPower,
   type MpitTrack,
 } from "./influenceChart";
-import {mapTokens, type MapToken} from "./mapTokens";
+import {counterAt, type PlacedCounter} from "../spaceCounters";
+import {mapTokens, tableSpaceCounters, type MapToken} from "./mapTokens";
+import {spaceCounterLayer} from "./spaceCounterLayer";
 import {paintChart, paintPanel, type PaintLabel, type PaintMarker} from "./panelFace";
 
 export interface TableSceneState {
@@ -257,6 +259,9 @@ export class TableScene {
   private readonly mapTokenTextures = new Map<string, THREE.Texture>();
   private mapTokenSignature = "";
   private mapTokenCount = 0;
+  private spaceCounters: PlacedCounter[] = [];
+  private spaceCounterSignature = "";
+  private spaceCounterMesh: THREE.Mesh | null = null;
   private chartDirty = false;
   private readonly materialCache = new Map<string, THREE.Material>();
   /** The batched standee layers: one instanced mesh per printed face. */
@@ -416,6 +421,7 @@ export class TableScene {
   }
 
   setState(state: TableSceneState): void {
+    if (this.state?.G.spaces !== state.G.spaces) this.syncSpaceCounters(state);
     this.state = state;
     this.syncControls(state);
     this.syncTargets(state);
@@ -442,7 +448,7 @@ export class TableScene {
       resolution: this.sheetResolution,
       panels: this.panels.size,
       chart: this.chartSurface === null ? 0 : 1,
-      mapTokens: this.mapTokenCount,
+      mapTokens: this.mapTokenCount + this.spaceCounters.length,
       drawCalls: info.render.calls,
       triangles: info.render.triangles,
       shadowsEnabled: this.renderer.shadowMap.enabled,
@@ -465,6 +471,8 @@ export class TableScene {
   pick(local: Vec2, coarse: boolean): string | null {
     const point = unprojectPoint(local, this.view, this.viewport);
     if (point === null) return null;
+    const counterSpace = counterAt(point, this.spaceCounters);
+    if (counterSpace !== undefined) return counterSpace;
     const targets = new Set<string>(this.state?.targets.map((target) => target.id) ?? []);
     return pickSpace(point, pickRadius(this.view, this.viewport, coarse), this.pickables, targets);
   }
@@ -965,6 +973,23 @@ export class TableScene {
     texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
     this.mapTokenTextures.set(art, texture);
     return texture;
+  }
+
+  private syncSpaceCounters(state: TableSceneState): void {
+    const counters = tableSpaceCounters(state.G);
+    const signature = JSON.stringify(counters);
+    if (signature === this.spaceCounterSignature) return;
+    this.spaceCounterSignature = signature;
+    this.spaceCounters = counters;
+    if (this.spaceCounterMesh) {
+      this.scene.remove(this.spaceCounterMesh);
+      this.disposeLayer(this.spaceCounterMesh);
+      this.spaceCounterMesh = null;
+    }
+    if (counters.length > 0) {
+      this.spaceCounterMesh = spaceCounterLayer(counters, () => this.requestRender());
+      this.scene.add(this.spaceCounterMesh);
+    }
   }
 
   private syncMapTokens(state: TableSceneState): void {

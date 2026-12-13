@@ -231,12 +231,13 @@ const SpaceCardBody = ({
         {state.occupiedBy ? bi(locale, ` · occupied by ${controlLabel(t, state.occupiedBy, locale)}`,
           ` · 被 ${controlLabel(t, state.occupiedBy, locale)} 占领`) : null}
       </FactRow>
-      {state.ally || state.influence || state.diplomacy ? (
+      {state.ally || state.influence || state.diplomacy || state.strictNeutrality ? (
         <FactRow k={bi(locale, "Diplomacy", "外交")}>
           {[
             state.influence ? `${labels.influence}: ${controlLabel(t, state.influence, locale)}` : null,
             state.diplomacy ? `${labels.diplomacy}: ${controlLabel(t, state.diplomacy, locale)}` : null,
             state.ally ? `${labels.ally}: ${controlLabel(t, state.ally, locale)}` : null,
+            state.strictNeutrality ? bi(locale, "Strict neutrality", "严格中立") : null,
           ].filter((part): part is string => part !== null).join(" · ")}
         </FactRow>
       ) : null}

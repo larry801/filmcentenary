@@ -3,7 +3,8 @@
 The map is drawn as vectors, not one baked bitmap:
 
 - **Terrain** — coastlines, region washes and the seas — is traced once from the scan into `src/imperialElegy/data/map-background.json` (about 120 KB of SVG paths, in the same 7706x5462 coordinate space as `constant/spaces.ts`).
-- **Everything else** — space markers, connection lines, place names, unit counts, control colours — is drawn live from game state, so it stays sharp at any zoom and always matches the rules.
+- **Space markers, connections, names, unit counts and control colours** follow the live game state.
+- **Space counters** sit above the unit stacks on both the sheet and the 3D table. Control, wartime occupation, influence, diplomacy, alliances and strict neutrality each have their own chit. Forts and pacification show their current values, including a placed zero. The sheet hides chits at dot scale except on selected spaces and targets. Click a chit to select its space, or hover to read its details. Both views use `components/spaceCounters.ts` and the published counter art, with a country abbreviation for minor powers without a printed face.
 - **The Great War board** (`maps/greatWar.jpg`) is still an image: a small (1.6 MB) reference map with no interactive spaces, fetched only when its tab is opened.
 
 ## Three atlas sheets
