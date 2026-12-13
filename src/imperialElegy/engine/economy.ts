@@ -124,6 +124,10 @@ export interface CpChainResolution {
   cpNextTurn: 0;
 }
 
+export const cpChainSpent = (G: ImperialElegyState, power: Power): boolean =>
+  G.powers[power].flags.cpChainSpent === true ||
+  (G.flags.cpChainSpent === true && (G.flags.cpChainPower ?? G.activePower) === power);
+
 /**
  * Rule 12.14 — CP Chain: at most 2 cards; the spent CP funds a single action
  * capped at 4 CP; chained cards cannot industrialize; mandatory events still

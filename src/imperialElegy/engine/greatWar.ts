@@ -8,7 +8,7 @@ import {SPACES, connectionsOf, neighboursOf, spaceLabel} from "../constant/space
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import type {ScenarioDef} from "../constant/scenarios/types";
 import type {Effect} from "../constant/cards";
-import {discardCard, removeCard, shuffle} from "./deck";
+import {discardCard, discardCpChainsAtActionEnd, removeCard, shuffle} from "./deck";
 import {GOALS_BY_ID} from "../constant/goals";
 import {
   allianceOf,
@@ -38,7 +38,7 @@ import {grantRapidDeployment, placeNonPlayerCounter, placeUnit, removeUnit} from
 import {maxIndustryOf, resolveGwNeutralOption, resolveGwWinter, resolveItalyAtOutbreak, redeployItaly} from "./greatWarFlow";
 import {altGwVictoryOnly} from "./scenario";
 import {usNorthAtlanticCheck} from "./gwMajors";
-import {recordWarKnockoutCapture} from "./limitedWar";
+import {minorTruceRivals, recordWarKnockoutCapture} from "./limitedWar";
 import {addItalyMpit, italyAllianceBox, italyAllianceSide, italyMpitOf, setItalyAllianceBox, shiftItalyToward} from "./italyEntry";
 import {
   BALKAN_MINORS,
@@ -339,19 +339,7 @@ const italyAlliedToOttomans = (G: ImperialElegyState): boolean => {
   return powerSide(G, "OT") === italy;
 };
 
-const hasOttomanItalianTruce = (G: ImperialElegyState): boolean => {
-  const wars = [...(G.war ? [G.war] : []), ...(G.wars ?? [])];
-  return wars.some((war) => {
-    if (Number(war.truceTurns ?? 0) <= 0) return false;
-    const sides = [
-      war.attacker,
-      war.defender,
-      ...(war.attackerAllies ?? []),
-      ...(war.defenderAllies ?? []),
-    ].map(String);
-    return sides.includes("OT") && sides.includes("IT");
-  });
-};
+const hasOttomanItalianTruce = (G: ImperialElegyState): boolean => minorTruceRivals(G, "OT").includes("Italy");
 
 const applyItalyOttomanTerritory = (
   G: ImperialElegyState,
@@ -1022,6 +1010,7 @@ export const outbreakGreatWar = (
   const italyChit = italyAllianceBox(G);
   G.wtt = 5;
   // 25.1 discard all action cards (including home cards).
+  discardCpChainsAtActionEnd(G);
   for (const p of POWERS) {
     for (const card of [...G.powers[p].hand]) discardCard(G, p, card, "gwOutbreakDiscard");
     G.powers[p].homeCards.forEach((id) => {
@@ -2588,7 +2577,7 @@ export const endGreatWar = (
     G.gw.victor = teOne && !taOne ? "ta" : taOne && !teOne ? "te" : null;
   }
   if (G.gw.victor !== null) {
-    const winners = G.gw.victor === "te" ? G.gw.te : G.gw.ta;
+    const winners = G.gw[G.gw.victor].filter((power) => !G.powers[power].eliminated);
     const {scores, breakdown} = scoreGame(G);
     // If there are neutral players compare the best victor with the best neutral.
     const neutrals = G.gw.neutrals.filter((p) => !G.powers[p].eliminated);
@@ -2600,19 +2589,17 @@ export const endGreatWar = (
       // 2.2.2: "the team that wins the GW scores bonus VPs equal to 4 minus the
       // current GW turn (yes it is possible to get zero or negative VPs for
       // winning the GW)" — every winner scores it before the neutral comparison.
-      const bonus = 4 - G.gw.turn;
+      const bonus = breakdown[winners[0]]?.gwVictoryBonus ?? 0;
       if (bonus !== 0) {
-        for (const p of winners) scores[p] = (scores[p] ?? 0) + bonus;
         log(G, undefined, "gwBonusVps", {turn: G.gw.turn, bonus, powers: winners.join(",")});
       }
       const bestVictor = Math.max(...winners.map((p) => scores[p] ?? 0));
       const bestNeutral = Math.max(...neutrals.map((p) => scores[p] ?? 0));
-      if (bestNeutral > bestVictor) finalWinners = neutrals.filter((p) => scores[p] === bestNeutral);
-      else finalWinners = winners.filter((p) => scores[p] === bestVictor);
+      if (bestNeutral >= bestVictor) {
+        const leaders = neutrals.filter((power) => scores[power] === bestNeutral);
+        finalWinners = bestNeutral === bestVictor ? [...winners, ...leaders] : leaders;
+      }
     }
-    // 2.2.2's exception: "if a player was eliminated during the GW, they
-    // automatically lose the game even if their alliance wins the GW".
-    finalWinners = finalWinners.filter((p) => !G.powers[p].eliminated);
     G.scores = scores;
     G.result = {winners: finalWinners, reason: `greatWar:${G.gw.victor}`, scores, breakdown};
     log(G, undefined, "greatWarEnded", {victor: G.gw.victor, winners: finalWinners.join(",")});

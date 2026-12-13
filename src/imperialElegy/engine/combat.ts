@@ -6,6 +6,8 @@ import {endlessSpaceSupport, landBattleModifier} from "./characteristics";
 import {battleDrmRecords, recordBattleDrm} from "./battleDrm";
 import {
   allied,
+  gwSideOfPower,
+  ownerFriendlyTo,
   atWar,
   brokenLoc,
   die,
@@ -2214,16 +2216,27 @@ const enemyNavalIn = (G: ImperialElegyState, space: SpaceId, power: PowerOrMinor
 const combatFriendlySpace = (G: ImperialElegyState, space: SpaceId, power: Power): boolean => {
   const state = G.spaces[space];
   if (!state) return false;
-  if (state.control === power || state.occupiedBy === power) return true;
-  if (isPower(state.control) && allied(G, state.control, power)) return true;
-  if (!isPower(state.control) && state.control !== null && state.ally === power) return true;
-  return false;
+  const holder = state.occupiedBy ?? state.control;
+  if (!holder) return false;
+  if (holder === power) return true;
+  if (!isPower(holder)) return state.occupiedBy ? ownerFriendlyTo(G, power, holder) : state.ally === power;
+  if (G.gw?.active) {
+    const side = gwSideOfPower(G, power);
+    return side !== null && gwSideOfPower(G, holder) === side;
+  }
+  if (G.war) {
+    const attackers = [G.war.attacker, ...G.war.attackerAllies];
+    const defenders = [G.war.defender, ...G.war.defenderAllies];
+    return allied(G, holder, power) && [attackers, defenders].some((side) => side.includes(power) && side.includes(holder));
+  }
+  return allied(G, holder, power);
 };
 
 const friendlyToSide = (G: ImperialElegyState, space: SpaceId, side: PowerOrMinor): boolean => {
   if (isPower(side)) return combatFriendlySpace(G, space, side);
   const state = G.spaces[space];
   if (!state) return false;
+  if (state.occupiedBy) return state.occupiedBy === side;
   return state.control === side || state.ally === side;
 };
 
@@ -2397,7 +2410,8 @@ const landRetreatDestinations = (
     if (leavingTrench && G.spaces[id]?.trench) return true;
     if (retreatPower) return combatFriendlySpace(G, id, retreatPower);
     const state = G.spaces[id];
-    return Boolean(state) &&
+    if (state?.occupiedBy) return state.occupiedBy === targetState?.control;
+    return Boolean(state?.control) &&
       state.control === targetState?.control &&
       state.ally === targetState?.ally;
   });

@@ -170,7 +170,7 @@ export const WarPanel = (props: WarPanelProps) => {
                 ))}
               </div>
             )}
-            {isPrincipal && (
+            {isPrincipal && war.status === "alliance" && (
               <div className="ie-inline">
                 <select className="ie-select" value={warAllyValue ?? ""} disabled={callableAllies.length === 0} onChange={(e) => setWarAlly(e.target.value as Power)} title={t.callAlly}>
                   {callableAllies.length === 0 && <option value="">{bi(locale, "No allied hand", "无盟友手牌")}</option>}

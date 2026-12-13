@@ -234,6 +234,7 @@ describe("15.4.2 maneuver and combat", () => {
   test("a player ally may join the attacker's side; the lone defender still never acts", () => {
     const G = fresh();
     declareLoneWarOnDenmark(G);
+    expect(chooseWarAim(G, makeCtx([], seat("GE")), "conquest")).toBeUndefined();
     // 14.0: the attacker may call a player ally; the non-player has no seat (13.4.2's aid search is the only way onto its side).
     expect(callWarAlly(G, makeCtx([], seat("GE")), "UK")).toBeUndefined();
     expect(G.pending?.kind).toBe("warAllyConsent");

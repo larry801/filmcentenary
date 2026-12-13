@@ -97,7 +97,7 @@ describe("12.14 spending the CP chain", () => {
     // The two chained cards stay faceup until the action phase ends.
     expect(G.powers.GE.cpChain).toEqual(chained);
     expect(G.flags.cpChainActive).toBe(true);
-    expect(G.flags.cpChainSpent).toBe(true);
+    expect(G.powers.GE.flags.cpChainSpent).toBe(true);
   });
 
   test("only one CP-funded action is allowed", () => {
@@ -137,6 +137,6 @@ describe("12.14 spending the CP chain", () => {
     expect(pass(G, makeCtx())).toBeUndefined();
     expect(G.flags.cpChainActive).toBeUndefined();
     expect(G.flags.cpChainActionUsed).toBeUndefined();
-    expect(G.flags.cpChainSpent).toBe(true);
+    expect(G.powers.GE.flags.cpChainSpent).toBe(true);
   });
 });

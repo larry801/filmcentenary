@@ -2,6 +2,7 @@ import {Client} from "boardgame.io/client";
 import {Local} from "boardgame.io/multiplayer";
 import {ImperialElegyGameDef} from "./game";
 import {passRestriction} from "./engine/characteristics";
+import {canPassNow} from "./moves";
 import {POWERS} from "./types";
 import type {ImperialElegyState} from "./types";
 
@@ -80,7 +81,8 @@ test("campaign auto-play reaches a result", async () => {
       if (own.cpRemaining > 0) { await act(() => cs[i].moves.pass()); continue; }
       const defs = (await import("./constant/cards.data")).CARDS;
       const findDef = (id: string) => defs.actions.find(c => c.id === id) ?? defs.home.find(c => c.id === id) ?? defs.greatWar.find(c => c.id === id);
-      const playable = hand.find(id => { const d = findDef(id); return d && (!["response","combat"].includes(d.type)); });
+      const playable = hand.find(id => { const d = findDef(id); return d && (!["response","combat"].includes(d.type)); })
+        ?? (canPassNow(own, p) ? undefined : hand[0]);
       if (hand.length === 0 || !playable) { await act(() => cs[i].moves.pass()); continue; }
       const card = playable;
       const cardDef = findDef(card);

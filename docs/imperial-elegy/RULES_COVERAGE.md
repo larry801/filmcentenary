@@ -22,6 +22,96 @@ Module wiring lives once in [`README.md`](README.md)'s engine map;
 `effects.ts` and `moves.ts` (recruitment ceilings via
 `recruitmentLimits`/`canRecruitIn`; AU/FR/RU/OT special actions are live moves).
 
+## Rulebook audit (2026-12-13)
+
+This pass follows `IE_rule.pdf`, the scenario exceptions in `IE_playbook.pdf`
+and the 20 March 2026 errata, particularly §§13.5, 15.6, 16.1.4, 16.2 and 17.
+**Fixed** identifies a reproduced defect. **Checked** covers the example shown
+only. Suite names omit `.test.ts` or `.test.tsx`. The rows sample each chapter
+and supplement the detailed coverage below.
+
+### 2–11 · Foundations
+
+| Rule and requirement | Live entry | Reproduction and expected result | Status and evidence |
+|---|---|---|---|
+| 2.2.1, 2.3 · Highest VP wins jointly on ties | `scoreBreakdowns`, `gameOutcome` | Tie two leaders after goals and stability adjustments. Both remain in `winners`. | Checked · `scoreBreakdown`, `game` |
+| 2.2.2 · The surviving alliance wins as a team | `checkGwVictory`, `endGreatWar` | Eliminate a high-scoring ally. With no neutrals all surviving teammates win regardless of VP. | Fixed · `game`, `capitalSurrender` |
+| 2.2.2, 2.3 · Compare the best adjusted teammate to the best neutral | `scoreBreakdowns`, `endGreatWar`, `ScorePanel` | With neutrals on GW turns 1, 4 and 5 apply +3, 0 and −1 respectively to each surviving winner. Match displayed and final totals, including joint winners on equality. | Fixed · `rulebookAudit`, `components/scorePanel` |
+| 2.2.3 · Unresolved GW after turn 5 | `endGreatWar` | With neutrals use their highest VP. Without them use the highest surviving stability. Preserve ties. | Checked · `greatWarFlow`, `game` |
+| 2.2.4 · Territorial control wins immediately | `setSpaceControl`, `resolveAutoVictory`, `standardTurn().onMove` | GE at 14 keys occupies Vienna while FR leads in VP. Occupation alone has no effect. Once control transfers and settlement ends, GE wins before free actions. | Fixed · `rulebookAudit` |
+| 2.2 and playbook · Scenario endings override campaign scoring | `finishScenario`, `noGwVictory`, `gameOutcome` | Tutorial and equal No GW alliance totals leave `winners` empty and omit the single winner. Special GW setups retain their victory rules. | Fixed · `rulebookAudit`, `gwScenarioSetup`, `scenarioData` |
+| 3.4.1 · Dardanelles follow Istanbul | `setSpaceControl` | Occupy Istanbul, transfer control to RU, then restore OT. Only the two control transfers change the strait. | Fixed · `rulebookAudit` |
+| 4.5, 4.9.4 · Impulse duration and friendly spaces | `clearActionImpulseSpend`, `combatFriendlySpace` | End a funded impulse and check the next seat's budget. An enemy occupier prevents a friendly retreat. | Checked · `cpChainRules`, `ordinaryRetreatChoice` |
+| 5.5.3 · Stacking at impulse start | `beginImpulseUpkeep` | Start an impulse over the stacking limit and resolve the excess before acting. | Checked · `overstacking` |
+| 6 · CP Chain counter | `cpChain`, `discardCpChainsAtActionEnd` | A parked card stays face up until the phase ends, even when spent. | Checked · `cpChainRules` |
+| 7.1 · Stability track | `changeStability` | A GW player reaching zero is eliminated immediately. | Checked · `capitalSurrender` |
+| 8.4 · Alliance maximum | `canJoinAlliance` | Refuse a voluntary fourth player and preserve forced defender entry. | Checked · `allianceCap` |
+| 9.1.1 · Home cards | `chooseHomeCard` | Offer the owner's available home cards and put the selected card in hand. | Checked · `components/homeCardChoice` |
+| 10.3 · Card modifiers | `prepBegin` | Deal with a plus or minus marker and consume it after the deal. | Checked · `economyIntegration` |
+| 11.1 · Give action cards | `settleDeals` | Settle an accepted transfer from a mixed hand. Random selection excludes home cards. | Checked · `negotiationSettlement` |
+
+### 12–17 · Actions and limited wars
+
+| Rule and requirement | Live entry | Reproduction and expected result | Status and evidence |
+|---|---|---|---|
+| 12.0 · Consecutive passes | `pass`, `playCard`, `cpChain`, `industrialize` | GE passes. An invalid UK play preserves the pass. A successful play in any of these modes reopens GE's seat. A pass alone leaves manpower unchanged. | Fixed · `rulebookAudit` |
+| 12.0 · Saving limit | `canPassNow`, `pass` | Two response/combat cards prevent GE passing. UK may save two but cannot pass with three. | Fixed · `rulebookAudit`, `campaign` |
+| 12.14 · Each chain funds one action | `useCpChain`, `spendCpFor`, `ensureStateDefaults` | Spend GE's chain, then try again as GE and UK. Refuse only GE, including after loading a legacy owner flag. Clear all chains at phase end or outbreak. | Fixed · `cpChainRules`, `rulebookAudit` |
+| 13.5, 14 · Invitations during the alliance step | `callWarAlly`, `callWarMinor`, `allyCallEligibility` | Try before choosing the war aim, during alliance and after maneuver begins. Only the alliance step permits a call. | Fixed · `limitedWar`, `italyLimitedWar`, `allyAidShift` |
+| 13.5, 16.3 · No joining against a truce partner | `joinBreaksTruce`, `truceRivals`, `minorTruceRivals` | Add a truce with a secondary enemy after invitation. Refuse acceptance without spending a card. A same-side truce alone permits entry. Count former participants even after knockout. | Fixed · `rulebookAudit`, `limitedWarIntegration` |
+| 15.6 · Knocked-out armies return to an unoccupied home | `displaceKnockedOutArmies` | Occupy an ally's capital and one home. Exclude occupied or lost homes and leave enemy occupation intact. | Fixed, automatic fallback below · `auditRound5` |
+| 16.1.4 · Ally consent to negotiated terms | `resolveWarTreatyPending`, `resolveWarPeaceAnswer`, `settleWarImmediately` | Target RU as AU's ally. Only RU can accept. Refusal returns the choice and direct submission without consent cannot end the war. | Fixed · `rulebookAudit` |
+| 16.1.6, 16.2 · Separate ordinary and knockout awards | `treatyOptionsFor`, `canApplyTreaty` | Offer a legal ordinary option against an enemy ally, refuse a second against that ally and reject neutral targets. Reserve knockout picks for the recorded target and captor's side. | Fixed · `rulebookAudit`, `treatyChoice`, `loserKnockoutChooser`, `italyKnockoutTreaty` |
+| 16.3, 17 · Truces and demobilization | `demobilizeWar`, `beginDemobilizationFreeActions` | End a war. Record truces, remove reserves and displace units outside eligible homes before winner-first free actions. | Checked · `demobilization`, `rules` |
+
+### 18–22 · Battles and end phase
+
+| Rule and requirement | Live entry | Reproduction and expected result | Status and evidence |
+|---|---|---|---|
+| 18.7 · Friendly land retreats | `landRetreatDestinations` | Compare enemy-occupied friendly territory and a friendly-occupied enemy space. Occupation takes precedence over printed ownership. | Fixed · `ordinaryRetreatChoice` |
+| 19.7 · Legal naval retreats | `navalRetreatDestinations` | Exclude hostile occupation even at a controlled port. Require an eligible home for a home retreat. | Fixed · `ordinaryRetreatChoice` |
+| 20.7 · Progress truces | `runEndPhase` | A new two-turn truce counts down at each end phase. Expired truces permit entry. | Checked · `endPhaseSteps` (phase), `rulebookAudit` (expiry) |
+| 21.1 · Rebels suppress control benefits | `recomputeTracks` | Remove the final rebel army and restore the key. A remaining rebel still suppresses it. | Checked · `rebelElimination` |
+| 22.3.1 · Kingdom of Italy and truces | `italyTable`, `minorTruceRivals` | Roll a modified 7 with an active Italian truce. Apply result 5 and prevent an opposing call until expiry. | Fixed · `rulebookAudit`, `italyLimitedWar` |
+
+### 23–32 · Great War
+
+| Rule and requirement | Live entry | Reproduction and expected result | Status and evidence |
+|---|---|---|---|
+| 23.5 · Involved neutrals enter during crisis | `resolveCrisisPending` | Target a neutral in a qualifying crisis and resolve alliance entry before outbreak. | Checked · `crisisFlow` |
+| 24.1, 25.1 · Outbreak replaces ordinary play | `outbreakGreatWar` | Trigger outbreak mid-phase. Discard hand and chained cards and clear chain spending state. | Fixed · `rulebookAudit`, `outbreakChoices` |
+| 25.5, 25.7.1 · Goals and bonus impulses | `outbreakGreatWar`, `activateBonusSlot` | Score goals at outbreak. Replace an eliminated slot with a living chooser when several allies qualify. | Fixed for replacement · `outbreakChoices`, `gwBonusImpulseChoice` |
+| 26.3 · Non-player impulses | `advanceGwImpulse` | With both participating, activate US before Italy and use their separate budgets. | Checked · `greatWarFlow` |
+| 27.1 · One ordinary action | `gwActionAllowance` | Attempt a second action. Require a valid card bonus and a different eligible action. | Checked · `gwImpulseRules` |
+| 28.1.5 · Movement and trenches | `trenchBattleSpace` | Attack across a trench and resolve the battle in the correct space. | Checked · `trenchBattleSpace` |
+| 29.3 · Winter entry | `neutralEntrySides` | A neutral may join an eligible smaller alliance. Exclude larger or full sides. | Checked · `gwNeutralEntry` |
+| 30.1 · Surrender | `capitalOccupiedByEnemy`, `eliminatePower` | Occupy one of AU's two capitals, then both. Only the second occupation forces surrender. | Checked · `capitalSurrender` |
+| 31 · Alliance defeat | `checkGwVictory` | With one side down to one and the other larger, a living neutral prevents immediate defeat. Elimination of the entire side ends play. | Checked, ambiguity below · `capitalSurrender`, `greatWarFlow` |
+| 32.1 · US movement | `usCanLeaveNorthAmerica` | Enemy Canada or Mexico blocks US departure until the allies occupy each enemy-held neighbor. | Checked · `gwMajors` |
+
+### 33–34 · National characteristics and bots
+
+| Rule and requirement | Live entry | Reproduction and expected result | Status and evidence |
+|---|---|---|---|
+| 33.1 · German Confederation | `applyGermanConfederationHomeOverrides` | Gain a qualifying German space by treaty and preserve its permanent GE home status. | Checked · `geCharacteristicsLive` |
+| 33.5 · Second Rome | `applyWarEndCharacteristics` | RU takes Istanbul. Use Ankara as the Ottoman capital for later captures. | Checked · `characteristicsLive`, `capitalSurrender` |
+| 34.4.4 · Bot invitations | `botPendingMove` | A committed bot joins an eligible call. An aligned bot needs 3+. | Checked · `botPrintedRules` |
+
+### Automatic choices and open interpretations
+
+- **Automatic fallback, 15.6.** The engine takes the first legal unoccupied home.
+  With no legal home the errata give the captor the choice. The engine logs
+  that situation and still lacks an interactive placement decision.
+- **Automatic fallback, 18.7 and 19.7.** Identical destination sets use the
+  first common retreat. Split retreat enumeration is bounded at 512 combinations.
+- **Ambiguity, 2.2.2 and 2.3.** A tie between the best adjusted teammate and
+  the best neutral awards the surviving team and all tied neutrals a joint win.
+  The playbook's No GW comparison uses alliance totals and its own tie rule.
+- **Ambiguity, 31.** With one surviving player on each side and no neutrals,
+  both sides meet the same defeat condition. Play continues until elimination
+  or the turn limit. **Bot policy, 34.** Bots decline negotiated peace where
+  the printed procedure gives no acceptance policy.
+
 ## Printed-rule audit round 5 (2026-11-27)
 
 MEDIUM batch from the eight audit reports under `~/.capy/work/ie-r5` (branch
@@ -496,7 +586,8 @@ paths and suites (15.0's pass cap, 15.5's capital ending, 16.1.3(2)'s blockade v
 - **Card-text specials:** A043 needs a German EC and may be played from the discard by
   discarding a hand card (no extra draw); A061 is removed and replaced when drawn after
   Dreadnoughts; GW-06 can be marked face up.
-- **Saving a card (12.0):** implemented; UK two, others one.
+- **Saving a card (12.0).** UK may save two and others one, counting response
+  and combat cards. A successful card play resets consecutive passes.
 - **Every card is a CP card (12.0/12.1):** response and combat cards are spent for CP
   like any other; only their *event* modes are window-bound. A mandatory event has no
   plain CP mode — its event resolves first, then the CP. The single restriction is A105
@@ -513,7 +604,8 @@ paths and suites (15.0's pass cap, 15.5's capital ending, 16.1.3(2)'s blockade v
   at 4 CP; the funding card is not one of the two (errata); cards stay face-up and are
   discarded at phase end, CP not carried over. `spendCpFor`/`requireColonialCp` mark the
   one funded action, which may itself cost more than one CP (up to the printed 4); a
-  second action is refused (`cpChainRules.test.ts`). Chained cards cannot industrialize.
+  second action is refused (`cpChainRules.test.ts`). Each power retains its own
+  spent flag until phase end, including on outbreak. Chained cards cannot industrialize.
 - **Industrialisation:** card + end-phase roll (`d6 + CP + DRM` vs 5; RU/OT 6),
   `autoIndustry` carrying a failure; the home card may serve as the industry card and returns
   to the home slot after the roll; `resolveEnd` uses `industryTarget`/`industryRollNeeded`. A
@@ -615,10 +707,10 @@ paths and suites (15.0's pass cap, 15.5's capital ending, 16.1.3(2)'s blockade v
     knockout, opens `treatyOption`, and demobilises; demobilisation returns reserves,
     records the war in `G.wars`, clears `G.war` and hands the action phase to the winning
     side; `resolveEnd` counts truces down.
-- **Live additions:** consented ally calls (14.0 penalties, truce exemption, no second
-  call); multi-ally treaty allocation and ally-knockout choosers (cession/reparations to
-  allies, realignment/colonial cession primary-only); prompted demobilisation; truces block
-  declarations and calls.
+- **Live additions.** Ally calls check opposing truces at invitation and acceptance.
+  Ordinary treaty options can target eligible enemy players, subject to the
+  non-primary cap and negotiated consent. Beneficiary restrictions and dedicated
+  knockout picks remain separate. Demobilisation uses player prompts.
 - **Fallbacks and interpretation notes:**
   - 13.5's minor-with-player-ally rule is live; treaty beneficiaries are player powers and
     independent minors (not arbitrary neutral minors); the both-sides-knockout white-peace

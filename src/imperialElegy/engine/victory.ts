@@ -21,7 +21,7 @@ import {
 } from "./rules";
 import {matchedAuCitizenshipCount} from "./nationality";
 import {drawBotGoals} from "./botGoals";
-import {campaignWindow, countsVp, isNoGwScenario, noGwVictory} from "./scenario";
+import {altGwVictoryOnly, campaignWindow, countsVp, isNoGwScenario, noGwVictory, startsInGreatWar} from "./scenario";
 
 const initialControl = (id: SpaceId): string | null => {
   const override = CAMPAIGN_SETUP.controlOverrides.find((o) => o.space === id);
@@ -329,7 +329,11 @@ export const scoreBreakdowns = (G: ImperialElegyState): Record<Power, ScoreBreak
     const goals = details[power];
     const stability = stabilityVp(G, power);
     const secondRomeVp = power === "RU" && G.spaces.istanbul?.control === "RU" ? 2 : 0;
-    const total = state.vp + goals.reduce((sum, entry) => sum + entry.vp, 0) + stability + secondRomeVp;
+    const war = G.gw;
+    const gwVictoryBonus = war?.victor && war[war.victor].includes(power) && !state.eliminated &&
+      war.neutrals.some((neutral) => !G.powers[neutral].eliminated) && !altGwVictoryOnly(G) && !isNoGwScenario(G)
+      ? 4 - war.turn : 0;
+    const total = state.vp + goals.reduce((sum, entry) => sum + entry.vp, 0) + stability + secondRomeVp + gwVictoryBonus;
     return [power, {
       bankedVp: state.vp,
       bankedGoals,
@@ -337,6 +341,7 @@ export const scoreBreakdowns = (G: ImperialElegyState): Record<Power, ScoreBreak
       goals,
       stabilityVp: stability,
       secondRomeVp,
+      gwVictoryBonus,
       total,
     }];
   })) as Record<Power, ScoreBreakdown>;
@@ -382,7 +387,9 @@ export const checkGermanUnification = (G: ImperialElegyState, ctx?: Ctx): boolea
 };
 
 export const checkAutoVictory = (G: ImperialElegyState): Power | null => {
+  if (!countsVp(G) || startsInGreatWar(G) || (isNoGwScenario(G) && G.gw?.active)) return null;
   for (const power of POWERS) {
+    if (G.powers[power].eliminated) continue;
     const def = POWER_DEFS[power];
     if (def.autoVictoryKeys !== undefined && G.powers[power].territorialKeys >= def.autoVictoryKeys) return power;
     if (def.autoVictoryColonialKeys !== undefined && G.powers[power].colonialKeys >= def.autoVictoryColonialKeys) return power;
@@ -390,11 +397,32 @@ export const checkAutoVictory = (G: ImperialElegyState): Power | null => {
   return null;
 };
 
-export const finishGame = (G: ImperialElegyState, reason: string): void => {
-  const {scores, winners, breakdown} = scoreGame(G);
+export const finishGame = (G: ImperialElegyState, reason: string, automatic?: Power): void => {
+  const {scores, winners: leaders, breakdown} = scoreGame(G);
+  const winners = automatic ? [automatic] : leaders;
   G.scores = scores;
   G.result = {winners, reason, scores, breakdown};
   log(G, undefined, "gameOver", {winners: winners.join(","), reason});
+};
+
+export const resolveAutoVictory = (G: ImperialElegyState): boolean => {
+  if (G.result) return true;
+  if (G.pending || G.battle || G.war) return false;
+  if (G.flags.controlChanged) {
+    delete G.flags.controlChanged;
+    recomputeTracks(G);
+  }
+  const winner = checkAutoVictory(G);
+  if (winner === null) return false;
+  finishGame(G, `autoVictory:${winner}`, winner);
+  G.phase = "gameOver";
+  return true;
+};
+
+export const gameOutcome = (G: ImperialElegyState) => {
+  if (!G.result) return undefined;
+  const {winners, reason} = G.result;
+  return {winners, reason, ...(winners.length ? {winner: String(POWERS.indexOf(winners[0]))} : {})};
 };
 
 /**

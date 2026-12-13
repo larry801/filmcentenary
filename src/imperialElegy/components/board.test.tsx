@@ -299,8 +299,10 @@ describe("Imperial Elegy board controls", () => {
     const belligerent = html(G, "0");
     expect(belligerent).toContain("data-testid=\"ie-war\"");
     expect(belligerent).toContain("开始机动");
-    expect(belligerent).toContain("召唤盟友");
+    expect(belligerent).not.toContain("召唤盟友");
     expect(belligerent).toContain("设定战争目标");
+    G.war.status = "alliance";
+    expect(html(G, "0")).toContain("召唤盟友");
     // 13.6: only the defender may concede before maneuver; 15.5 opens the
     // attacker's offer at a wartime impulse boundary.
     expect(buttonTag(belligerent, "ie-surrender")).toBe("");
@@ -498,13 +500,13 @@ describe("Imperial Elegy board controls", () => {
 
     // Once used, the chain stays disabled for the phase; faceup cards stay visible.
     G.cpRemaining = 0;
-    G.flags.cpChainSpent = true;
+    G.powers.GE.flags.cpChainSpent = true;
     const used = html(G, "0");
     expect(buttonTag(used, "ie-use-cp-chain")).toContain("disabled");
     expect(used).toContain("本行动阶段已使用");
     expect(used).toContain(first.titleZh);
 
-    G.flags.cpChainSpent = false;
+    G.powers.GE.flags.cpChainSpent = false;
     const inactive = html(G, "1");
     expect(inactive).toContain("data-testid=\"ie-cp-chain\"");
     expect(buttonTag(inactive, "ie-use-cp-chain")).toContain("disabled");

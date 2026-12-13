@@ -46,6 +46,20 @@ const maneuver = (): ImperialElegyState => {
 };
 
 describe("25.7.1 bonus-impulse alliance choice", () => {
+  test("a replacement slot gives the choice to a survivor after elimination", () => {
+    const G = maneuver();
+    G.powers.RU.eliminated = true;
+    G.gw!.belligerents = G.gw!.belligerents.filter((power) => power !== "RU");
+    G.gw!.ta = ["GE", "AU"];
+    G.gw!.bonusImpulseSide = "ta";
+    G.gw!.order = ["GE", "UK", "AU", "FR", "bonus"];
+    expect(advanceGwImpulse(G, ctxFor("RU")).ok).toBe(true);
+    expect(G.pending?.power).toBe("GE");
+    expect(G.activePower).toBe("GE");
+    expect(resolvePending(G, ctxFor("GE"), "AU")).toBeUndefined();
+    expect(G.activePower).toBe("AU");
+  });
+
   test("the real phase hook and move dispatcher resume a cross-seat leading-bonus choice", () => {
     const phases = ImperialElegyGameDef.phases!;
     const client = Client({

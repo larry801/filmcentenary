@@ -385,6 +385,14 @@ export const ensureStateDefaults = (G: ImperialElegyState): ImperialElegyState =
   // ------------------------------------------------------------ nested records
   ensureNonPlayerBuildBox(G);
   ensurePowers(G);
+  if (G.flags.cpChainSpent === true) {
+    const owner = POWERS.find((power) => power === (G.flags.cpChainPower ?? G.activePower));
+    if (owner) {
+      G.powers[owner].flags.cpChainSpent = true;
+      delete G.flags.cpChainSpent;
+      delete G.flags.cpChainPower;
+    }
+  }
   ensureSpaces(G);
   ensureWar(G.war);
   for (const war of G.wars) ensureWar(war);

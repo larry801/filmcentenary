@@ -126,6 +126,7 @@ import {
 import {redactForView} from "./engine/privacy";
 import {expireOffers} from "./engine/negotiation";
 import {ensureStateDefaults} from "./engine/migrations";
+import {gameOutcome, resolveAutoVictory} from "./engine/victory";
 import {beginEndPhase} from "./moves";
 import {enumerateBot} from "./engine/bot";
 
@@ -347,8 +348,12 @@ const actionBegin = (G: ImperialElegyState, ctx: Ctx): void => {
   G.impulseCard = null;
   // 12.14: the chain funds one action per phase; moves.ts discards the cards at the end.
   delete G.flags.cpChainActive;
-  delete G.flags.cpChainSpent;
-  delete G.flags.cpChainPower;
+  delete G.flags.cpChainActionUsed;
+  if (!postWarWinner) {
+    delete G.flags.cpChainSpent;
+    delete G.flags.cpChainPower;
+    for (const power of POWERS) delete G.powers[power].flags.cpChainSpent;
+  }
   for (const p of POWERS) {
     G.powers[p].flags.passed = false;
     delete G.powers[p].flags.allianceAtImpulseStart;
@@ -427,6 +432,15 @@ const gwWinterBegin = (G: ImperialElegyState, ctx: Ctx): void => {
 const startingPhase = (G: ImperialElegyState): GamePhase =>
   startingGwTurn(G) === null ? "prep" : "gwPlanning";
 
+const standardTurn = () => ({
+  order: TurnOrder.RESET,
+  onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); },
+  onMove: (G: ImperialElegyState) => {
+    if (G.flags.controlChanged) resolveAutoVictory(G);
+  },
+  stages: {play: {moves: MOVES}},
+});
+
 export const ImperialElegyGameDef: Game<ImperialElegyState> = {
   name: "imperialElegy",
   ai: {enumerate: enumerateBot},
@@ -447,52 +461,47 @@ export const ImperialElegyGameDef: Game<ImperialElegyState> = {
     prep: {
       start: true,
       onBegin: prepBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: standardTurn(),
       next: "diplomacy",
     },
     diplomacy: {
       onBegin: diplomacyBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: standardTurn(),
       next: "action",
     },
     action: {
       onBegin: actionBegin,
-      turn: {order: ACTION_TURN_ORDER, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: {...standardTurn(), order: ACTION_TURN_ORDER},
       next: "end",
     },
     wartime: {
       onBegin: wartimeBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: standardTurn(),
       next: "action",
     },
     end: {
       onBegin: endBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: standardTurn(),
       next: "prep",
     },
     gwPlanning: {
       onBegin: gwPlanningBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: standardTurn(),
       next: "gwManeuver",
     },
     gwManeuver: {
       onBegin: gwManeuverBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: standardTurn(),
       next: "gwWinter",
     },
     gwWinter: {
       onBegin: gwWinterBegin,
-      turn: {order: TurnOrder.RESET, onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); }, stages: {play: {moves: MOVES}}},
+      turn: standardTurn(),
       next: "gwPlanning",
     },
   },
   moves: MOVES,
-  endIf: (G: ImperialElegyState) => {
-    if (G.result) {
-      return {winner: String(POWERS.indexOf(G.result.winners[0] ?? "GE")), winners: G.result.winners, reason: G.result.reason};
-    }
-    return undefined;
-  },
+  endIf: gameOutcome,
 };
 
 export default ImperialElegyGameDef;

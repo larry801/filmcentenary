@@ -156,6 +156,8 @@ describe("callWarAlly opens the rule 14.0 consent decision", () => {
     expect(cardId).not.toBeNull();
     const cp = cardById(cardId!).cp;
 
+    expect(callWarAlly(G, ctx, "RU")).toBe(INVALID_MOVE);
+    expect(chooseWarAim(G, ctx, "conquest")).toBeUndefined();
     expect(callWarAlly(G, ctx, "RU")).toBeUndefined();
     // Rule 14.0: the ally decides; it has not joined yet.
     expect(G.war!.attackerAllies).toEqual([]);
@@ -180,6 +182,7 @@ describe("callWarAlly opens the rule 14.0 consent decision", () => {
     // Response, combat and mandatory cards respectively.
     G.powers.FR.hand = ["IE-A023", "IE-A043", "IE-A017"];
 
+    expect(chooseWarAim(G, ctx, "conquest")).toBeUndefined();
     expect(callWarAlly(G, ctx, "FR")).toBe(INVALID_MOVE);
     expect(G.war!.attackerAllies).not.toContain("FR");
     expect(G.powers.FR.hand).toEqual(["IE-A023", "IE-A043", "IE-A017"]);
@@ -192,6 +195,8 @@ describe("callWarAlly opens the rule 14.0 consent decision", () => {
     declare(G, ctx);
     G.spaces.bavaria.ally = "GE";
 
+    expect(callWarMinor(G, ctx, "Bavaria")).toBe(INVALID_MOVE);
+    expect(chooseWarAim(G, ctx, "conquest")).toBeUndefined();
     expect(callWarMinor(G, ctx, "Bavaria")).toBeUndefined();
     expect(G.war!.attackerMinors).toContain("Bavaria");
     expect(G.war!.budgets.Bavaria).toBeUndefined();

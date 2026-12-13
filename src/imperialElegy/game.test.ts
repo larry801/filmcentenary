@@ -292,7 +292,7 @@ test("Great War victory produces a result", () => {
   endGreatWar(G, makeCtx("0"), "turnLimit");
   expect(G.result).not.toBeNull();
   expect(G.result!.reason).toBe("greatWar:te");
-  expect(G.result!.winners).toEqual(["UK", "FR"]);
+  expect(G.result!.winners).toEqual(["UK", "FR", "RU", "OT"]);
 });
 
 test("save card marks a card for next turn", () => {
