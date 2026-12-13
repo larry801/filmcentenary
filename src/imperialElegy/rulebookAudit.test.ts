@@ -1,4 +1,5 @@
 import type {Ctx} from "boardgame.io";
+import {confirmReview} from "./testing/confirmReview";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {POWERS, Power} from "./types";
 import {CARDS} from "./constant/cards.data";
@@ -57,6 +58,7 @@ test("tutorial has no winner in either game outcome", () => {
 test("No GW equal alliance totals leave the framework winner absent", () => {
   const state = fresh();
   outbreakGreatWar(state, ctx(), "GE", "audit");
+  while (state.settlementReviews?.length) confirmReview(state, ctx());
   state.noGw = true;
   Object.assign(state.gw!, {te: ["FR", "UK"], ta: ["GE", "AU"], neutrals: ["RU", "OT"]});
   for (const power of POWERS) Object.assign(state.powers[power], {vp: 0, goals: [], stability: 4});
