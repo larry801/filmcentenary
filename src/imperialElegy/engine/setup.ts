@@ -31,12 +31,10 @@ import {italyMpitOf} from "./italyEntry";
 import {
   botPowersOf,
   declaresBotDifficulty,
-  firstHumanSeat,
   parseBotDifficulty,
   parseBotPowers,
   parseNoGw,
   parseScenarioId,
-  parseTabletop,
 } from "../configuration";
 import {initialNonPlayerBuildBox} from "./endPhase";
 import {
@@ -78,29 +76,17 @@ const newUnit = (
  * (Rule 34 seats of an online match).
  */
 export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegyState => {
-  // Rule 34 seats of an online match, named by the lobby in `setupData.bots` (see
-  // configuration.ts#parseBotPowers); a hotseat match keeps its toggles on the client.
   const bots = botPowersOf({bots: parseBotPowers(setupData) ?? []});
-  // 34.1: one difficulty for the whole table, written when a match names bot seats or
-  // a level (the local/solo shell keeps its seats on the client, so `bots` is empty);
-  // an ordinary hotseat visit names neither and keeps the field absent.
   const botDifficulty = bots.length > 0 || declaresBotDifficulty(setupData)
     ? parseBotDifficulty(setupData)
     : undefined;
   const scenarioId = parseScenarioId(setupData);
   const def: ScenarioDef = scenarioById(scenarioId);
   const noGw = parseNoGw(setupData);
-  // Tabletop correction mode is online-only: the lobby writes the flag, the
-  // local shells never do.  The host is the first human seat, which is exactly
-  // the seat the lobby sends the creator to; pinning it here keeps correction
-  // rights with that seat even after a later handover.
-  const tabletop = parseTabletop(setupData);
-  const tabletopHost = tabletop ? POWERS[firstHumanSeat(bots)] ?? "GE" : undefined;
   const buildPoints = initialBuildPoints(def);
   const G: ImperialElegyState = {
     scenario: scenarioId,
     ...(noGw ? {noGw: true} : {}),
-    ...(tabletop ? {tabletop: true, tabletopHost} : {}),
     ...(buildPoints === undefined ? {} : {buildPoints}),
     turn: def.firstTurn,
     decade: decadeForScenarioTurn(def.firstTurn),

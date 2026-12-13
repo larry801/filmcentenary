@@ -13,6 +13,8 @@ import {placeUnit, removeUnit} from "./engine/effects";
 import {beginLandBattle, resolveBattleRoll} from "./engine/combat";
 import {redactForView} from "./engine/privacy";
 import {landUnitsIn} from "./engine/rules";
+import {INVALID_MOVE} from "boardgame.io/core";
+import {reviewMoves} from "./game";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -94,6 +96,29 @@ const fixture = (dice: number[]): ImperialElegyState => {
 };
 
 describe("the public battle report", () => {
+  test("a changed proposal needs fresh approvals and restores an eliminated unit only once", () => {
+    const G = fixture([1, 6]);
+    const review = G.settlementReviews![0];
+    expect(review.required).toEqual(["GE", "FR"]);
+    const id = review.id;
+    const unit = G.battleReport!.attackerUnits[0].unitId;
+    const index = review.fields.findIndex(field => field.target === unit && field.field === "steps");
+    const ge = makeCtx([], seat("GE"));
+    const fr = makeCtx([], seat("FR"));
+    expect(reviewMoves.confirmSettlement(G, ge, id, 0)).toBeUndefined();
+    expect(reviewMoves.confirmSettlement(G, ge, id, 0)).toBe(INVALID_MOVE);
+    expect(reviewMoves.adjustSettlement(G, fr, id, 0, index, 1, "CRT")).toBeUndefined();
+    expect(review.confirmed).toEqual([]);
+    expect(reviewMoves.confirmSettlement(G, ge, id, 0)).toBe(INVALID_MOVE);
+    expect(reviewMoves.confirmSettlement(G, fr, id, 1)).toBeUndefined();
+    expect(G.units[unit]).toBeUndefined();
+    expect(reviewMoves.confirmSettlement(G, ge, id, 1)).toBeUndefined();
+    expect(G.units[unit].steps).toBe(1);
+    expect(G.spaces.berlin.units.filter(candidate => candidate === unit)).toHaveLength(1);
+    expect(G.settlementReviews).toHaveLength(0);
+    expect(G.log.find(entry => entry.key === "settlementAdjusted")?.args).toMatchObject({from: 0, to: 1, reason: "CRT"});
+  });
+
   test("records both sides' actual step losses after the dice", () => {
     const G = fixture([4, 4]); // differential 0: the CRT costs each side one step
     expect(G.battle).toBeNull();

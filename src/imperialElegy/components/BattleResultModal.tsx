@@ -92,7 +92,7 @@ const BattleSide = ({side, report, locale, t}: {
   );
 };
 
-const BattleResultBody = ({report, locale, t, auFormed}: {
+export const BattleResultBody = ({report, locale, t, auFormed}: {
   report: BattleReport;
   locale: "en" | "zh_CN";
   t: ReturnType<typeof ieT>;

@@ -81,6 +81,7 @@ import {
 } from "./combatCards";
 import type {CombatCardMode} from "./combatCards";
 import {applyGwKeyCapture, checkGwVictory, keyHolder} from "./greatWar";
+import {battleStart, BattleContinuation, reviewBattle} from "./settlement";
 
 export {supportDenySpaces} from "./combatCards";
 
@@ -735,6 +736,7 @@ export const beginLandBattle = (
       battle.notes.push("brokenLocDefender");
     }
   }
+  battle.reviewStart = battleStart(G, battle);
   G.battle = battle;
   // GW tutorial (playbook p. 7): record every land battle fought during GW turn 0
   // so the winter step can check AU's printed Serbian-battle clause.
@@ -1576,6 +1578,10 @@ export const resolveCombatDiscard = (G: ImperialElegyState, ctx: Ctx, cardId: st
 export const resolveBattleRoll = (G: ImperialElegyState, ctx: Ctx): void => {
   const battle = G.battle;
   if (!battle) return;
+  const start = battle.reviewStart ??= battleStart(G, battle);
+  for (const group of [...battle.supportAttack, ...battle.supportDefense]) {
+    for (const id of group.units) if (G.units[id]) start.units[id] ??= {...G.units[id]};
+  }
   // A058's fort reduction and A059's step loss happen before the dice (normally when
   // the card resolves; this is the idempotent fallback for direct/test callers).
   applyPreDiceCardEffects(G, battle, ctx);
@@ -2300,6 +2306,7 @@ const queueDecisiveFollowUp = (
 
 /** Open 18.8's choice (another battle or one free space) for a queued decisive win; no-op while a decision/battle is open. */
 export const maybeOpenDecisiveFollowUp = (G: ImperialElegyState, ctx: Ctx | undefined): boolean => {
+  if (G.settlementReviews?.length) return false;
   if (!ctx || G.pending !== null || G.battle !== null) return false;
   const raw = G.flags.decisiveFollowUp;
   if (typeof raw !== "string" || raw.length === 0) return false;
@@ -2676,7 +2683,7 @@ interface NavalPortSplitAssignment {
 /** 19.8: the winning fleet's legal adjacent friendly ports (port-only). */
 const navalPortContinuationPlan = (
   G: ImperialElegyState,
-  battle: BattleState,
+  battle: BattleContinuation,
 ): NavalPortContinuationPlan | null => {
   if (battle.kind !== "naval") return null;
   // `finishBattle` treats an unrecorded winner as the attacker's; keep the two in step.
@@ -2859,7 +2866,7 @@ const navalPortSplitLabel = (
 export const openNavalPortContinuationDecision = (
   G: ImperialElegyState,
   ctx: Ctx | undefined,
-  battle: BattleState,
+  battle: BattleContinuation,
   continuation = false,
 ): boolean => {
   if (ctx === undefined) return false;
@@ -3148,6 +3155,7 @@ const buildBattleReport = (
 export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   const battle = G.battle;
   if (!battle) return;
+  battle.reviewStart ??= battleStart(G, battle);
   const winner = battle.winner ?? "attacker";
   const loser = winner === "attacker" ? "defender" : "attacker";
   const noRetreat = battle.notes.includes("noRetreat");
@@ -3604,6 +3612,13 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   G.flags.combatDrm = 0;
   G.flags.enemyLandDrm = 0;
   G.flags.gwCombatDrm = 0;
+  refreshPowerProjection(G);
+  reviewBattle(G, battle, G.battleReport);
+  if (!G.settlementReviews?.length) resumeBattle(G, ctx, battle);
+};
+
+export const resumeBattle = (G: ImperialElegyState, ctx: Ctx, battle: BattleContinuation): void => {
+  const winner = battle.winner ?? "attacker";
   // 19.8 / 19.1: the winner's post-battle movement.  The port-only 19.8 move is a
   // separate choice from 19.1's "finish the interrupted naval movement"; when both
   // apply the port decision comes first and the general continuation is kept for the
@@ -3634,9 +3649,6 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       G.navalContinuation = null;
     }
   }
-  // 3.3.1: a battle can capture ports and eliminate ships, both of which move power
-  // projection.  Refresh the cached track once the battle's effects are settled.
-  refreshPowerProjection(G);
   // 31.0: the Great War ends immediately when an alliance is defeated, so a battle
   // that eliminates its last-but-one (or last) power closes the war here.
   if (G.gw?.active) checkGwVictory(G, ctx);
@@ -4342,6 +4354,7 @@ export const resolveNextPortDisplacement = (
 
 /** Drain deferred 19.11 work, then the 15.1 start-of-maneuver queue; displacement first (it belongs to the finished action). */
 export const resolveDeferredNavalWork = (G: ImperialElegyState, ctx: Ctx): boolean => {
+  if (G.settlementReviews?.length) return false;
   if (G.pending !== null || G.battle !== null) return false;
   if (portDisplacementQueuePending(G)) return resolveNextPortDisplacement(G, ctx) !== null;
   if (navalStartQueuePending(G)) return resolveNextNavalStartContact(G, ctx) !== null;
@@ -4517,6 +4530,7 @@ export const beginNavalBattle = (
     recordBattleDrm(battle, "defender", -1, "manpowerExhausted", undefined, "rule");
     battle.notes.push("manpowerExhaustedDefender");
   }
+  battle.reviewStart = battleStart(G, battle);
   G.battle = battle;
   battle.stage = "cards";
   openCombatCardWindow(G, ctx, battle, "attacker");
@@ -4708,6 +4722,7 @@ export const beginNavalStartBattles = (
 
 /** Continue 15.1 after a battle/avoidance: the next box, or null; called from `finishBattle` and the avoidance resolver. */
 export const resolveNextNavalStartContact = (G: ImperialElegyState, ctx: Ctx): SpaceId | null => {
+  if (G.settlementReviews?.length) return null;
   if (G.pending !== null || G.battle !== null) return null;
   // The queue records each contact's sides, so an earlier battle (or a fleet that already
   // fled) cannot change who is now fighting.

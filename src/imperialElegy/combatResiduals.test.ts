@@ -1,3 +1,4 @@
+import {confirmReview} from "./testing/confirmReview";
 import type {Ctx} from "boardgame.io";
 import type {BattleState, GreatWarState, ImperialElegyState, Power, Unit, WarState} from "./types";
 import {POWERS} from "./types";
@@ -407,6 +408,7 @@ describe("18.8 decisive-battle follow-up", () => {
     finishSupport(G, ctx);
     G.pending = null;
     resolveBattleRoll(G, ctx);
+    confirmReview(G, makeCtx());
 
     expect(battle.decisive).toBe(true);
     expect(G.pending?.kind).toBe("decisiveBattle");
@@ -434,6 +436,7 @@ describe("18.8 decisive-battle follow-up", () => {
     finishSupport(G, ctx);
     G.pending = null;
     resolveBattleRoll(G, ctx);
+    confirmReview(G, makeCtx());
 
     expect(G.pending?.kind).toBe("decisiveBattle");
     const battleOption = (G.pending?.options ?? []).find((entry) => entry.id === "battle:bavaria");

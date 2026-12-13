@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {confirmReview} from "./testing/confirmReview";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {Client} from "boardgame.io/client";
 import {ImperialElegyGameDef} from "./game";
@@ -24,6 +25,7 @@ const outbreak = (ta: Power[] = ["GE", "AU", "RU"], te: Power[] = ["FR", "UK"]):
     G.powers[power].alliance = ta.includes(power) ? "taCommitted" : te.includes(power) ? "teCommitted" : "neutral";
   }
   outbreakGreatWar(G, ctxFor("GE"), "GE", "bonus-impulse regression");
+  while (G.settlementReviews?.length) confirmReview(G, ctxFor("GE"));
   return G;
 };
 

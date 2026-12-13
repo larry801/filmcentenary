@@ -93,6 +93,7 @@ const deadSeatMove = (G: ImperialElegyState, power: Power): BotMove | null => {
  * presses it only when every living seat is a bot, or the step never starts.
  */
 export const botOwedNow = (G: ImperialElegyState, power: Power): BotOwed => {
+  if (G.settlementReviews?.length) return {owed: false, reason: "other-decision"};
   const pending = G.pending;
   if (pending !== null && pending.power === power) return {owed: true, reason: "pending"};
   if (pending !== null) return {owed: false, reason: "other-decision"};

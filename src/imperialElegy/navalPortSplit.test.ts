@@ -7,6 +7,7 @@
  * whole-force destination only.
  */
 
+import {confirmReview} from "./testing/confirmReview";
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, Power, SpaceId, WarState} from "./types";
@@ -122,6 +123,7 @@ const boxBattle = (options: BoxBattleOptions = {}): {
   battle.attackerLosses = 0;
   battle.defenderLosses = 0;
   finishBattle(G, ctx);
+  confirmReview(G, makeCtx());
   return {G, ctx, ships, army};
 };
 

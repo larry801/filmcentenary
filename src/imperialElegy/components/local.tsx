@@ -34,10 +34,10 @@ const HotseatBoard = (props: React.ComponentProps<typeof ImperialElegyBoard>) =>
  * whose `setup` already carries it, keeping `setupImperialElegy` the single setup
  * path for both entrances.
  */
-const hotseatGame = (scenario: ScenarioId, noGw: boolean, botDifficulty: BotDifficulty) => withUndo({
+const hotseatGame = (scenario: ScenarioId, noGw: boolean, botDifficulty: BotDifficulty, bots: Power[]) => withUndo({
   ...ImperialElegyGameDef,
   setup: (ctx: Parameters<typeof setupImperialElegy>[0]) =>
-    setupImperialElegy(ctx, {scenario, ...(noGw ? {noGw: true} : {}), botDifficulty}),
+    setupImperialElegy(ctx, {scenario, ...(noGw ? {noGw: true} : {}), botDifficulty, bots}),
 });
 
 /**
@@ -56,13 +56,13 @@ const BoardClient = Client({
 
 /** Cache one client per (scenario, No-GW) pair so React keeps the same component. */
 const clients = new Map<string, typeof BoardClient>();
-const boardClientFor = (scenario: ScenarioId, noGw: boolean, botDifficulty: BotDifficulty): typeof BoardClient => {
-  const key = `${scenario}:${noGw ? "noGw" : "normal"}:${botDifficulty}`;
+const boardClientFor = (scenario: ScenarioId, noGw: boolean, botDifficulty: BotDifficulty, bots: Power[]): typeof BoardClient => {
+  const key = `${scenario}:${noGw ? "noGw" : "normal"}:${botDifficulty}:${bots.join(",")}`;
   const cached = clients.get(key);
   if (cached !== undefined) return cached;
   const created = Client({
     numPlayers: 6,
-    game: hotseatGame(scenario, noGw, botDifficulty),
+    game: hotseatGame(scenario, noGw, botDifficulty, bots),
     board: HotseatBoard,
     multiplayer: Local(),
     debug: false,
@@ -91,6 +91,7 @@ const LocalImperialElegy = () => {
   // The bot seats of the *running* match; the setup screen edits a pending copy, so
   // backing out cannot hand a live seat to a bot without `G.bots`.
   const [botSeats, setBotSeats] = React.useState<Set<Power>>(initial.botSeats);
+  const [openingBots, setOpeningBots] = React.useState(() => [...initial.botSeats]);
   const [setupBotSeats, setSetupBotSeats] = React.useState<Set<Power>>(initial.botSeats);
   // Plain `/localIE` is live immediately; only `?solo=1` opens the seat-setup screen.
   const [showSetup, setShowSetup] = React.useState(initial.showSetup);
@@ -182,7 +183,7 @@ const LocalImperialElegy = () => {
 
   // `Local()` never forwards setupData, so the scenario travels in the game definition
   // the client was built with (see `hotseatGame`).
-  const SeatBoard = React.useMemo(() => boardClientFor(scenario, noGw, botDifficulty), [scenario, noGw, botDifficulty]);
+  const SeatBoard = React.useMemo(() => boardClientFor(scenario, noGw, botDifficulty, openingBots), [scenario, noGw, botDifficulty, openingBots]);
 
   // A one-line summary of the chosen scenario for the setup screen.
   const scenarioText = React.useMemo(
@@ -208,7 +209,7 @@ const LocalImperialElegy = () => {
   const matchID = matchNonce === 0 ? MATCH_ID : `${MATCH_ID}_${matchNonce}`;
   const seats = React.useMemo(
     () => deriveSeatStatuses({
-      pendingPower: snapshot?.pending?.power ?? null,
+      pendingPower: snapshot?.settlementReviews?.[0]?.required.find(power => !snapshot.settlementReviews![0].confirmed.includes(power)) ?? snapshot?.pending?.power ?? null,
       activePower: snapshot?.activePower ?? "GE",
       botSeats,
       eliminated,
@@ -290,6 +291,7 @@ const LocalImperialElegy = () => {
                   type="checkbox"
                   data-testid={`ie-local-bot-${p}`}
                   checked={setupBotSeats.has(p)}
+                  disabled={!setupBotSeats.has(p) && setupBotSeats.size === POWERS.length - 1}
                   onChange={() => toggleBot(p)}
                 />
                 <span>P{index + 1} {seatPowerName(t, p, locale, auFormedForScenario(setupScenario))}</span>
@@ -348,6 +350,7 @@ const LocalImperialElegy = () => {
               setScenario(setupScenario);
               setNoGw(setupNoGw);
               setBotSeats(setupBotSeats);
+              setOpeningBots([...setupBotSeats]);
               saveBotSeats(setupBotSeats);
               saveMatchSetup(setupScenario, setupNoGw);
               setMatchNonce((n) => n + 1);

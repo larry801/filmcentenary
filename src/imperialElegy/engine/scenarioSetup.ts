@@ -1,6 +1,7 @@
 /** Scenario setup steps decided after the boards are set: the 1870 FR concession of the Franco-Prussian War (playbook p. 4, six steps) as a FR `PendingDecision`, and the AU National Goal deck edits, run during setup. */
 
 import {Ctx} from "boardgame.io";
+import {reviewDefault, snapshotBoard} from "./settlement";
 import {ImperialElegyState, Power, POWERS, SpaceId, Unit} from "../types";
 import type {ScenarioDef} from "../constant/scenarios/types";
 import {SPACES} from "../constant/spaces";
@@ -147,6 +148,8 @@ export const applyFrancoPrussianConcession = (
 
   // ---------------------------------------------------------------- step 1 GE
   const geSpaces: SpaceId[] = ["alsace-lorraine", "bavaria", "saxony"];
+  const start = snapshotBoard(G, ["GE", "FR"], geSpaces, Object.values(G.units)
+    .filter(unit => ["GE", "FR", "Bavaria", "Saxony"].includes(unit.owner) && !unit.naval && unit.space).map(unit => unit.id));
   for (const space of geSpaces) {
     setSpaceControl(G, space, "GE");
   }
@@ -249,7 +252,7 @@ export const applyFrancoPrussianConcession = (
   });
   // The printed steps name effects, not counters: which army takes the step
   // loss and which armies/EC are removed is the engine's deterministic pick.
-  log(G, "FR", "engineDefault", {rule: "1870", kind: "concession-affected"});
+  reviewDefault(G, "FR", "1870", "concession-affected", undefined, start);
   return true;
 };
 

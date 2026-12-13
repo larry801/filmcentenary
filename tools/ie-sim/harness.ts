@@ -569,6 +569,14 @@ export function runSeededGame(opts: SimOptions): SimResult {
 
   for (; steps < maxSteps; steps += 1) {
     const G = state.G as ImperialElegyState;
+    const review = G.settlementReviews?.[0];
+    if (review) {
+      const power = review.required.find(candidate => !review.confirmed.includes(candidate))!;
+      state = reducer(state, {type: "MAKE_MOVE", payload: {type: "confirmSettlement", args: [review.id, review.revision], playerID: String(POWERS.indexOf(power))}});
+      if (state.transients?.error) throw new Error(`Review refused: ${review.id} (${power})`);
+      views.clear();
+      continue;
+    }
     if (G.result) break;
     if (state.ctx.gameover !== undefined) break;
     if (opts.stop?.(G)) break;

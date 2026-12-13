@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {reviewDefault, snapshotBoard} from "./settlement";
 import {eventsOf} from "../../pluginApi";
 import {isBotPower} from "../configuration";
 import {AllianceBox, CardId, ImperialElegyState, PendingDecision, Power, POWERS, SpaceId} from "../types";
@@ -561,7 +562,7 @@ export const italyTable = (
   // automatic: a lower roll either removes the card (A Lost Dream, which keeps
   // Italy split) or leaves it standing.
   const drm = dominatedFlashpoints(G, actor).includes("italy") ? -2 : 0;
-  if (drm === -2) log(G, actor, "engineDefault", {rule: "22.1", kind: "italy-drm"});
+  if (drm === -2) reviewDefault(G, actor, "22.1", "italy-drm", `${raw} − 2 = ${raw + drm}`);
   const roll = raw + drm;
   if (roll <= 0) {
     // 22.1: "A Lost Dream" — remove the Italy card from the game.
@@ -925,9 +926,11 @@ const formAlliances = (G: ImperialElegyState, ctx: Ctx): void => {
     // seat-order-first pick.
     const neutrals = POWERS.filter((p) => G.powers[p].alliance === "neutral");
     if (neutrals.length > 0) {
+      const start = snapshotBoard(G, neutrals, []);
       const target = neutrals[die(ctx, neutrals.length) - 1];
       G.powers[target].alliance = te.length === 0 ? "teCommitted" : "taCommitted";
       log(G, undefined, "gwAllianceTarget", {target, side: te.length === 0 ? "te" : "ta"});
+      if (neutrals.length > 1) reviewDefault(G, undefined, "25.2.2", "outbreak-target", target, start);
     }
   }
 };
@@ -1143,6 +1146,27 @@ export const outbreakRunOf = (pending: PendingDecision): OutbreakRun | null => {
   return typeof run.stage === "string" && Array.isArray(run.usedTracks) ? run : null;
 };
 
+export const refreshOutbreakAlliances = (G: ImperialElegyState): void => {
+  const gw = G.gw;
+  if (!gw?.active || gw.turn !== 0) return;
+  const living = POWERS.filter(power => !G.powers[power].eliminated);
+  gw.te = living.filter(power => allianceOf(G.powers[power].alliance) === "te");
+  gw.ta = living.filter(power => allianceOf(G.powers[power].alliance) === "ta");
+  gw.neutrals = living.filter(power => G.powers[power].alliance === "neutral");
+  gw.belligerents = [...gw.te, ...gw.ta];
+  const run = G.pending && outbreakRunOf(G.pending);
+  if (run) Object.assign(run, {te: [...gw.te], ta: [...gw.ta], neutrals: [...gw.neutrals]});
+  if (gw.outbreakDone && G.phase === "gwPlanning") {
+    rebuildGwOrder(G);
+    const index = gw.order.findIndex(isPower);
+    const first = gw.order[index];
+    if (isPower(first)) {
+      G.activePower = first;
+      G.turnIndex = index;
+    }
+  }
+};
+
 /** 25.5's deterministic pick for an unattended seat: the highest printed VP. */
 const highestVpGoal = (drawn: readonly string[]): string =>
   drawn.reduce(
@@ -1330,7 +1354,7 @@ const advanceOutbreak = (G: ImperialElegyState, ctx: Ctx, run: OutbreakRun): "pe
         ));
         return "pending";
       }
-      if (drawn.length > 1) log(G, power, "engineDefault", {rule: "25.5", kind: "outbreak-goal"});
+      if (drawn.length > 1) reviewDefault(G, power, "25.5", "outbreak-goal", undefined, snapshotBoard(G, [], []));
       applyGoalKeep(G, power, drawn, highestVpGoal(drawn));
       continue;
     }
@@ -1414,8 +1438,9 @@ const advanceOutbreak = (G: ImperialElegyState, ctx: Ctx, run: OutbreakRun): "pe
         return "pending";
       }
       // The last remaining track (and every unattended seat) applies directly.
-      if (available.length > 1) log(G, power, "engineDefault", {rule: "25.6", kind: "outbreak-boost"});
+      const start = snapshotBoard(G, [power], []);
       run.ukOutbreakArmies += applyBoost(G, power, available[0], ctx);
+      if (available.length > 1) reviewDefault(G, power, "25.6", "outbreak-boost", available[0], start);
       run.usedTracks.push(available[0]);
       run.bandsLeft -= 1;
       continue;
@@ -1746,7 +1771,7 @@ const drawLiveBalkan = (G: ImperialElegyState, ctx: Ctx): {minor: BalkanMinor | 
   }
   const fallback = independentBalkanStates(G)[0] ?? null;
   log(G, undefined, "noLegalTarget", {card: G.resolvingCard ?? ""});
-  log(G, undefined, "engineDefault", {rule: "23.2", kind: "crisis-balkan"});
+  reviewDefault(G, undefined, "23.2", "crisis-balkan", fallback ?? "—");
   return {minor: fallback, choice: false};
 };
 
@@ -1973,7 +1998,7 @@ const joinAlliance = (G: ImperialElegyState, power: Power, side: "te" | "ta"): v
 
 /** §23.5: multiple neutrals are allocated randomly. */
 const assignRandomSides = (G: ImperialElegyState, ctx: Ctx, drawn: Power[]): void => {
-  if (drawn.length > 1) log(G, undefined, "engineDefault", {rule: "23.5", kind: "crisis-neutrals"});
+  const start = snapshotBoard(G, drawn, []);
   for (const power of [...drawn].sort((a, b) => POWERS.indexOf(a) - POWERS.indexOf(b))) {
     const legal = legalAllianceSides(G);
     if (legal.length === 0) {
@@ -1983,6 +2008,7 @@ const assignRandomSides = (G: ImperialElegyState, ctx: Ctx, drawn: Power[]): voi
     const side = legal.length === 1 ? legal[0] : legal[Math.max(0, Math.min(legal.length - 1, die(ctx, legal.length) - 1))];
     joinAlliance(G, power, side);
   }
+  if (drawn.length > 1) reviewDefault(G, undefined, "23.5", "crisis-neutrals", undefined, start);
 };
 
 const openAllianceChoice = (G: ImperialElegyState, ctx: Ctx, power: Power, run: CrisisRun): void => {
@@ -2112,7 +2138,7 @@ const rollRespondent = (G: ImperialElegyState, ctx: Ctx, run: CrisisRun): void =
     // A step-2 conference leaves no respondent, but the first roll already
     // decided the outbreak, so the Great War still occurs.
     log(G, undefined, "crisisRoll", {roll, inciting: G.resolvingCard ?? "", step: 2, result: "International Conference"});
-    log(G, undefined, "engineDefault", {rule: "23.0", kind: "crisis-conference"});
+    reviewDefault(G, undefined, "23.0", "crisis-conference", String(roll));
     return;
   }
   run.respondentFallback = res.result.fallback ?? null;
@@ -2126,7 +2152,7 @@ const rollRespondent = (G: ImperialElegyState, ctx: Ctx, run: CrisisRun): void =
     respondent: run.respondent ?? "",
   });
   if (alliedToThreatened === null && run.respondent !== null) {
-    log(G, undefined, "engineDefault", {rule: "23.3", kind: "crisis-respondent"});
+    reviewDefault(G, undefined, "23.3", "crisis-respondent", run.respondent);
   }
 };
 
@@ -2173,13 +2199,13 @@ const chooseBorderingNation = (G: ImperialElegyState, ctx: Ctx, actor: Power, ru
     const opposing = opposingSideOf(G, target);
     run.blame = opposing !== null ? playersOnSide(G, opposing)[0] ?? null : null;
     log(G, actor, "noLegalTarget", {card: G.resolvingCard ?? ""});
-    log(G, actor, "engineDefault", {rule: "23.4", kind: "crisis-blame"});
+    reviewDefault(G, actor, "23.4", "crisis-blame", run.blame ?? "—");
     return completeCrisis(G, ctx, actor, run);
   }
   if (candidates.length === 1 && candidates[0].kind === "italy") {
     // "A unified Italy can only be chosen if there are no other options."
     run.border = candidates[0];
-    log(G, actor, "engineDefault", {rule: "23.3", kind: "crisis-italy"});
+    reviewDefault(G, actor, "23.3", "crisis-italy");
     return completeCrisis(G, ctx, actor, run);
   }
   openCrisisIncident(
@@ -2266,7 +2292,7 @@ export const crisisRoll = (
       // Safety valve: a constant die would reroll forever. 23.5 says the war is
       // unavoidable, so fall through to a narrative outbreak.
       resolution = resolveCrisisRoll({rowId: "fallback", roll: 4});
-      log(G, actor, "engineDefault", {rule: "23.0", kind: "crisis-reroll"});
+      reviewDefault(G, actor, "23.0", "crisis-reroll");
       break;
     }
     rerolls += 1;
@@ -2335,7 +2361,7 @@ export const crisisRoll = (
     // Defensive fallback (§23.2): an inciting card with no printed row.
     fallback: def.cardId === null,
   });
-  if (def.cardId === null) log(G, actor, "engineDefault", {rule: "23.2", kind: "crisis-fallback-row"});
+  if (def.cardId === null) reviewDefault(G, actor, "23.2", "crisis-fallback-row", resolution.result.label);
   return continueCrisis(G, ctx, actor, run);
 };
 

@@ -4,6 +4,7 @@
  * marked ally removes its marker and the contingents move together, consuming
  * the markers without refund.  Markers left at war's end are removed, CP lost.
  */
+import {confirmReview} from "./testing/confirmReview";
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, Power, Unit} from "./types";
@@ -203,6 +204,7 @@ describe("19.1 joint naval transit interception", () => {
     // Interception roll 5 (success), then the mover wins the battle 6-1.
     expect(resolvePending(G, makeDiceCtx([5, 6, 1], seat("GE")), "intercept:croatia")).toBeUndefined();
     expect(G.battle).toBeNull();
+    confirmReview(G, makeCtx());
     expect(G.navalTransit).toBeNull();
     // 19.8's port-only move comes first; staying at sea hands over to 19.1.
     expect(G.pending?.kind).toBe("navalPortContinuation");

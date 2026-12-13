@@ -6,6 +6,7 @@
  */
 
 import {Ctx} from "boardgame.io";
+import {reviewDefault} from "./settlement";
 import {eventsOf} from "../../pluginApi";
 import {
   AllianceBox,
@@ -1257,7 +1258,7 @@ export const startGwManeuver = (G: ImperialElegyState, ctx: Ctx): GwManeuverBegi
     if (G.gw.orderChoice.te !== null || G.gw.orderChoice.ta !== null) {
       rebuildGwOrder(G);
     } else {
-      log(G, undefined, "engineDefault", {rule: "25.7", kind: "outbreak-alliance"});
+      reviewDefault(G, undefined, "25.7", "outbreak-alliance", G.gw.order.join(" → "));
     }
   }
   const index = firstLivingOrderIndex(G);
