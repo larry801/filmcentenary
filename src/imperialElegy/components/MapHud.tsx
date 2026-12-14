@@ -126,7 +126,6 @@ export const MapHud = ({
       )}
       {showsBar && decision === undefined && (
         <>
-          {drawer !== undefined && <Chip chip={drawer} testId="ie-map-hud-drawer"/>}
           {docks !== undefined && docks.length > 0 && (
             <div className="ie-map-hud-docks" data-testid="ie-map-hud-docks" role="group"
               aria-label={bi(locale, "Panels", "面板")}>
@@ -144,6 +143,7 @@ export const MapHud = ({
               {more !== undefined && <Chip chip={more} testId="ie-map-hud-more"/>}
             </div>
           )}
+          {drawer !== undefined && <Chip chip={drawer} testId="ie-map-hud-drawer"/>}
         </>
       )}
       {onExit !== undefined && (

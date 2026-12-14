@@ -77,6 +77,16 @@ describe("the HUD's docks", () => {
     expect(button(open, "ie-map-hud-drawer")).toContain('aria-pressed="true"');
   });
 
+  test("the column runs docks, then card chips, then the drawer switch", () => {
+    const html = render();
+    const docksAt = html.indexOf('data-testid="ie-map-hud-docks"');
+    const cardsAt = html.indexOf('data-testid="ie-map-hud-cards"');
+    const drawerAt = html.indexOf('data-testid="ie-map-hud-drawer"');
+    expect(docksAt).toBeGreaterThanOrEqual(0);
+    expect(cardsAt).toBeGreaterThan(docksAt);
+    expect(drawerAt).toBeGreaterThan(cardsAt);
+  });
+
   test("the drawers are absent on a bar that only carries the exit", () => {
     const html = render({docks: [], cards: undefined, drawer: undefined, exitOnly: true});
     expect(button(html, "ie-map-hud-drawer")).toBe("");

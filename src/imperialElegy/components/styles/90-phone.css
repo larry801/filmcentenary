@@ -59,8 +59,13 @@
   body.ie-map-fullscreen .ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend {
     padding-left: var(--ie-hud-inset);
   }
-  /* The bar is the exit alone here, so the framing row keeps its own edge. */
-  .ie-map-stage[data-hud-side="bottom"] .ie-map-views { left: calc(var(--ie-map-inset) + 6px); }
+  /* The bar is the exit alone here, so the framing row keeps its own edge
+     even in full screen, and the exit hangs directly under that row. */
+  .ie-map-stage[data-hud-side="bottom"] .ie-map-views,
+  .ie-map-stage[data-hud-docked="true"] .ie-map-views {
+    left: calc(var(--ie-map-inset) + 6px);
+    max-width: calc(100% - var(--ie-map-inset) - 12px);
+  }
   .ie-tray-head { flex-basis: 48px; }
   /* The hand is a vertical list at every width now, so a phone gets slightly
      taller rows (a fingertip) rather than narrower fixed-width cards. */
