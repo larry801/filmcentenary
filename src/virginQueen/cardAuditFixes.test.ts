@@ -77,7 +77,7 @@ describe("#46 Spanish Fury belongs to the capturing power", () => {
         const G = game();
         G.powers.england.cards = ["vq-046"];
         G.powers.france.cards = ["vq-020", "vq-021"];
-        G.lastCapture = {space: "antwerp", attacker: "england", impulse: G.impulse};
+        G.lastCapture = {space: "antwerp", attacker: "england", impulse: G.impulse, defenders: ["france"]};
         const englishHand = G.powers.england.cards.length;
         const frenchIds = [...G.powers.france.cards];
 
@@ -97,13 +97,11 @@ describe("#46 Spanish Fury belongs to the capturing power", () => {
         G.lastCapture = undefined;
         expect(eventTargetOptions(G, "vq-046", "england")).toEqual([]);
 
-        G.lastCapture = {space: "antwerp", attacker: "england", impulse: G.impulse};
-        const values = eventTargetOptions(G, "vq-046", "england").map((option) => option.value);
-        expect(values).not.toContain("england");
-        expect(values).toContain("france");
-
         G.lastCapture = {space: "antwerp", attacker: "england", impulse: G.impulse, defenders: ["france"]};
         expect(eventTargetOptions(G, "vq-046", "england").map((option) => option.value)).toEqual(["france"]);
+
+        G.lastCapture = {space: "antwerp", attacker: "england", impulse: G.impulse};
+        expect(eventTargetOptions(G, "vq-046", "england")).toEqual([]);
     });
 
     it("rejects non-key captures and leaves the card in hand", () => {
