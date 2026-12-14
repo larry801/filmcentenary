@@ -92,10 +92,10 @@ src/imperialElegy/engine/
    1. GE 取得 Alsace-Lorraine/Bavaria/Saxony，消灭 Saxon+Bavarian 军队与两个 GE EC，1 个 GE 常备军降级，记录 GE 关键区 10，+1 卡标记，GE–FR 停战 2 回合；
    2. FR 在 Alsace-Lorraine 的单位被推离，消灭 2 个常备军 + 1 个 EC，记录 FR 关键区 8，−1 卡标记；
    3. 同盟轨道：GE → Triple Alliance (uncommitted)，FR → committed TE；
-   4. 记录 turn-4 的 −1 卡标记（**仅记账，尚无下游效果**）；
-   5. 首回合 GE 不选本土牌、FR 少抽 1 张；
+   4. turn-4 轨道上的 −1 卡标记由 `applyFrancoPrussianTurnMarkers` 在 turn 4 准备阶段抽牌前施加给 FR，抽完后按 10.3 随其他卡标记丢弃；
+   5. 首回合 GE 不选本土牌；FR 的开局手牌少 1 张（随机放回牌堆并洗牌），GE 的 +1 卡标记则让 GE 的开局手牌多抽 1 张——两项都在认输决定结算时直接作用于 setup 已发出的 turn 3 手牌，并按 10.3 丢弃，不再顺延到 turn 4；
    6. 跳过 GE 的第一个行动轮（行动阶段由 UK 开启）。
-   「记录」里这条日志（`francoPrussianConcession`）写明**实际生效**的各项。GE 的 +1 卡标记在 2026-12 修复前漏写，现已与 FR 的 −1 对称写入。
+   「记录」里这条日志（`francoPrussianConcession`）写明**实际生效**的各项（含 `geOpeningDrawn`/`frOpeningReturned`）。
 7. **IMP**：`independentMinorMarkers` 记 Egypt/Great Sand Sea/Sinai。
 
 ### 3.3 Scenario 3 — 1880（`s1880`）

@@ -21,6 +21,7 @@ import {
 } from "./engine/scenario";
 import {
   applyFrancoPrussianConcession,
+  applyFrancoPrussianTurnMarkers,
   impMarkerOf,
   isIndependentMinor,
   pendingGoalChoice,
@@ -34,6 +35,8 @@ import {PENDING_KINDS} from "./types";
 import {IE_SCENARIOS, parseNoGw, parseScenarioId} from "./configuration";
 import {openSetupDecisions} from "./moves";
 import {placeUnit} from "./engine/effects";
+import {cardsToDraw} from "./engine/rules";
+import {ImperialElegyGameDef} from "./game";
 
 /** A deterministic boardgame.io context: every die rolls its maximum. */
 const ctxOf = (die = 1): Ctx => ({
@@ -303,6 +306,9 @@ test("the 1870 Franco-Prussian concession applies all six printed steps", () => 
   const ctx = ctxOf();
   const geEcBefore = Object.values(G.units).filter((u) => u.owner === "GE" && u.kind === "eliteCorps").length;
   const frArmiesBefore = Object.values(G.units).filter((u) => u.owner === "FR" && u.kind === "army").length;
+  const geHandBefore = G.powers.GE.hand.length;
+  const frHandBefore = G.powers.FR.hand.length;
+  const deckBefore = G.deck.length;
   expect(applyFrancoPrussianConcession(G, ctx)).toBe(true);
   // 1. GE gains control of Alsace-Lorraine, Bavaria and Saxony.
   expect(G.spaces["alsace-lorraine"].control).toBe("GE");
@@ -319,9 +325,16 @@ test("the 1870 Franco-Prussian concession applies all six printed steps", () => 
   expect(G.powers.GE.alliance).toBe("taAligned");
   expect(G.powers.FR.alliance).toBe("teCommitted");
   // 4. The turn-4 marker is recorded for FR.
-  expect(G.flags.francoPrussianTurn4Marker).toBe(4);
+  expect(G.flags.francoPrussianTrackMarker).toBe(4);
   // 5. Cards: GE no home card, FR one less card.
   expect(G.flags.francoPrussianNoHomeCard).toBe("GE");
+  // 10.2/10.3: the printed +1 (GE) and -1 (FR) card markers apply to the
+  // already-dealt turn-3 opening hands, then are discarded after that deal.
+  expect(G.powers.GE.hand).toHaveLength(geHandBefore + 1);
+  expect(G.powers.FR.hand).toHaveLength(frHandBefore - 1);
+  expect(G.deck).toHaveLength(deckBefore);
+  expect(G.powers.GE.cardMarkers).toBe(0);
+  expect(G.powers.FR.cardMarkers).toBe(0);
   // 6. Skip GE's first impulse.
   expect(G.flags.francoPrussianSkipGeImpulse).toBe(true);
   // Truce markers: 2 turns between GE and FR.
@@ -330,9 +343,6 @@ test("the 1870 Franco-Prussian concession applies all six printed steps", () => 
   // The printed key totals are recorded against the board.
   expect(G.flags.francoPrussianGeKeys).toBe(10);
   expect(G.flags.francoPrussianFrKeys).toBe(8);
-  // The printed card markers are symmetric: GE +1, FR -1.
-  expect(G.powers.GE.cardMarkers).toBe(1);
-  expect(G.powers.FR.cardMarkers).toBe(-1);
   // The record carries the effects the printed steps actually applied.
   const entry = G.log.filter((item) => item.key === "francoPrussianConcession").pop();
   expect(entry?.args?.geSpaces).toBe("alsace-lorraine,bavaria,saxony");
@@ -342,6 +352,36 @@ test("the 1870 Franco-Prussian concession applies all six printed steps", () => 
   expect(entry?.args?.geBox).toBe("taAligned");
   expect(entry?.args?.frBox).toBe("teCommitted");
   expect(entry?.args?.skipGeImpulse).toBe(true);
+  expect(entry?.args?.geOpeningDrawn).toBe(1);
+  expect(entry?.args?.frOpeningReturned).toBe(1);
+});
+
+test("the 1870 concession's turn-4 marker reduces FR's turn-4 deal once", () => {
+  const G = setupScenario("s1870");
+  const ctx = ctxOf();
+  applyFrancoPrussianConcession(G, ctx);
+  expect(G.flags.francoPrussianTrackMarker).toBe(4);
+  expect(G.powers.FR.cardMarkers).toBe(0);
+  // Move to turn 4 and run the live prep hook.
+  G.turn = 4;
+  const frHandBefore = G.powers.FR.hand.length;
+  const geHandBefore = G.powers.GE.hand.length;
+  const expectedDraw = Math.max(3, cardsToDraw(G, "FR") - 1);
+  const expectedGeDraw = cardsToDraw(G, "GE") + extraPrepCards(G, "GE");
+  type PhaseOnBegin = (G: ImperialElegyState, ctx: Ctx) => void;
+  const prepBegin = (ImperialElegyGameDef.phases as unknown as Record<string, {onBegin: PhaseOnBegin}>).prep.onBegin;
+  prepBegin(G, ctx);
+  expect(G.powers.FR.hand).toHaveLength(frHandBefore + expectedDraw);
+  // GE's +1 marker was spent on the opening hand, so turn 4 is a normal deal.
+  expect(G.powers.GE.hand).toHaveLength(geHandBefore + expectedGeDraw);
+  expect(G.powers.FR.cardMarkers).toBe(0);
+  expect(G.flags.francoPrussianTurn4Applied).toBe(true);
+  expect(G.log.filter((item) => item.key === "francoPrussianTrackMarker" && item.power === "FR")).toHaveLength(1);
+  // The marker is consumed once: a repeat call or another turn does nothing.
+  expect(applyFrancoPrussianTurnMarkers(G)).toBe(false);
+  expect(G.powers.FR.cardMarkers).toBe(0);
+  G.turn = 5;
+  expect(applyFrancoPrussianTurnMarkers(G)).toBe(false);
 });
 
 test("the Franco-Prussian concession is idempotent", () => {

@@ -6,7 +6,7 @@ import {ImperialElegyState, Power, POWERS, SpaceId, Unit} from "../types";
 import type {ScenarioDef} from "../constant/scenarios/types";
 import {SPACES} from "../constant/spaces";
 import {GOALS_BY_ID, goalsForPower} from "../constant/goals";
-import {log, recomputeTracks, setSpaceControl} from "./rules";
+import {log, randomIndex, recomputeTracks, setSpaceControl} from "./rules";
 import {shuffle, drawCards} from "./deck";
 import {displaceUnitToFriendlyLoc, placeUnit, removeUnit} from "./effects";
 import {decision, openDecision, option} from "./pending";
@@ -181,11 +181,9 @@ export const applyFrancoPrussianConcession = (
     geStepLoss = 1;
   }
   // "Set GE territorial keys to 10.  Gain a +1 card marker.  Gain a 2 turn FR truce
-  // marker."  Keys derive from the board (`engine/rules.ts#recomputeTracks`), so 10 is the
-  // scenario's expectation (`scenarioSetup.test.ts`); the +1 lands after the turn-3 hand and
-  // is zeroed by the next prep (`game.ts#prepBegin`).
+  // marker."  Keys derive from the board (`engine/rules.ts#recomputeTracks`).  The
+  // +1 card marker is applied to the turn-3 opening hand in step 5 below.
   G.flags.francoPrussianGeKeys = 10;
-  G.powers.GE.cardMarkers += 1;
   G.persistent["scenarioTruce:GE:FR"] = 2;
 
   // --- step 2 FR
@@ -203,9 +201,9 @@ export const applyFrancoPrussianConcession = (
   const frArmies = removeFirstUnits(G, "FR", "army", 2);
   const frEliteCorps = removeFirstUnits(G, "FR", "eliteCorps", 1);
   // "Set FR territorial keys to 8.  Gain a -1 card marker.  Gain a 2 turn GE
-  // truce marker."
+  // truce marker."  The -1 card marker is applied to the turn-3 opening hand in
+  // step 5 below.
   G.flags.francoPrussianFrKeys = 8;
-  G.powers.FR.cardMarkers -= 1;
 
   // ---------------------------------------------------------------- step 3 track
   // Triple Alliance (uncommitted) / committed Triple Entente.
@@ -216,12 +214,27 @@ export const applyFrancoPrussianConcession = (
 
   // --- step 4 turn track
   // The FR marker is already on its display, so only the -1 card marker is new.
-  G.flags.francoPrussianTurn4Marker = 4;
+  G.flags.francoPrussianTrackMarker = 4;
 
   // --- step 5 cards
   // "on the first turn, GE does not select a home card and FR receives one less card."
   G.flags.francoPrussianNoHomeCard = "GE";
   G.flags.francoPrussianFrMinusOne = 1;
+  // 10.2/10.3: setup dealt the turn-3 hand before FR answered this decision, so
+  // the printed +1 (GE) and -1 (FR) card markers are applied to that opening
+  // deal now and then discarded; keeping them in `cardMarkers` would make them
+  // spill into the turn-4 deal instead.
+  const geOpeningDrawn = drawCards(G, ctx, "GE", 1).length;
+  let frOpeningReturned = 0;
+  const frHand = G.powers.FR.hand;
+  if (frHand.length > 0) {
+    const [returned] = frHand.splice(randomIndex(ctx, frHand.length), 1);
+    if (returned !== undefined) {
+      G.deck.push(returned);
+      G.deck = shuffle(ctx, G.deck);
+      frOpeningReturned = 1;
+    }
+  }
 
   // --- step 6 order
   // "Skip the GE's first impulse": the action phase opens with the next seat.
@@ -243,6 +256,8 @@ export const applyFrancoPrussianConcession = (
     frEliteCorps,
     geMarker: 1,
     frMarker: -1,
+    geOpeningDrawn,
+    frOpeningReturned,
     truce: 2,
     geBox: "taAligned",
     frBox: "teCommitted",
@@ -343,16 +358,32 @@ export const impMarkerOf = (G: ImperialElegyState, space: SpaceId): string | nul
 export const isIndependentMinor = (G: ImperialElegyState, minor: string): boolean =>
   G.persistent?.[`independentMinor:${minor}`] === true;
 
-/** The prep-phase turn-1 restrictions the Franco-Prussian branch installs. */
+/** The prep-phase turn-1 restriction the Franco-Prussian branch installs (the one-card adjustment is applied when FR concedes). */
 export const francoPrussianPrepRule = (
   G: ImperialElegyState,
   power: Power,
-): {noHomeCard: boolean; drawDelta: number} => {
+): {noHomeCard: boolean} => {
   const first = G.turn === 1 || G.turn === scenarioFirstTurnOf(G);
-  if (!first) return {noHomeCard: false, drawDelta: 0};
-  const noHome = G.flags.francoPrussianNoHomeCard === power;
-  const delta = power === "FR" ? -Number(G.flags.francoPrussianFrMinusOne ?? 0) : 0;
-  return {noHomeCard: noHome, drawDelta: delta};
+  return {noHomeCard: first && G.flags.francoPrussianNoHomeCard === power};
+};
+
+/**
+ * 1870 step 4: "place a -1 card marker with a FR control marker on turn 4 of
+ * the turn track."  It applies once to FR's turn-4 deal (10.2/10.3) and is then
+ * discarded by `prepBegin` with the other card markers.
+ */
+export const applyFrancoPrussianTurnMarkers = (G: ImperialElegyState): boolean => {
+  const markerTurn = Number(G.flags.francoPrussianTrackMarker ?? 0);
+  if (markerTurn <= 0 || G.turn !== markerTurn) return false;
+  if (G.flags.francoPrussianTurn4Applied === true) return false;
+  G.flags.francoPrussianTurn4Applied = true;
+  G.powers.FR.cardMarkers -= 1;
+  log(G, "FR", "francoPrussianTrackMarker", {
+    turn: markerTurn,
+    delta: -1,
+    cardMarkers: G.powers.FR.cardMarkers,
+  });
+  return true;
 };
 
 /** Settle a skipped home card (1870's "GE does not select a home card") as diplomacy opens, never by refusing a move; `homeChosen` lets the phase close. */

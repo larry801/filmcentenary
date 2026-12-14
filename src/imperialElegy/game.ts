@@ -12,7 +12,7 @@ import {beginTurnDecade} from "./engine/economy";
 import {IE_SEATS, validateIESetupData} from "./configuration";
 import {scenarioOf} from "./constant/scenarios";
 import {extraPrepCards, startingGwTurn} from "./engine/scenario";
-import {firstImpulsePower, francoPrussianPrepRule, settleSkippedHomeCards} from "./engine/scenarioSetup";
+import {applyFrancoPrussianTurnMarkers, firstImpulsePower, settleSkippedHomeCards} from "./engine/scenarioSetup";
 import {
   amphibiousAssault,
   auAction,
@@ -305,12 +305,13 @@ const prepBegin = (G: ImperialElegyState, ctx: Ctx): void => {
   // A scenario opening mid-campaign (1870 = turn 3, 1880 = turn 4) already dealt its
   // opening hand in `setup`, so "turn > 1" is relative to its first turn.
   if (G.turn > scenarioOf(G).firstTurn) {
+    // 1870: the turn-4 track marker adjusts FR's deal, then 10.3 discards the
+    // transient card markers after all cards for the turn are dealt out.
+    applyFrancoPrussianTurnMarkers(G);
     prepareDeck(G, ctx, decade, entering);
     for (const p of POWERS) {
-      // 1880: OT is dealt one extra card per turn. 1870: "on the first turn, GE does not
-      // select a home card and FR receives one less card."
-      const franco = francoPrussianPrepRule(G, p);
-      const count = Math.max(0, cardsToDrawCount(G, p) + extraPrepCards(G, p) + franco.drawDelta);
+      // 1880: OT is dealt one extra card per turn.
+      const count = Math.max(0, cardsToDrawCount(G, p) + extraPrepCards(G, p));
       drawCards(G, ctx, p, count);
     }
     // 10.3: "All plus and minus card markers are discarded after ... the turn"; A094's
