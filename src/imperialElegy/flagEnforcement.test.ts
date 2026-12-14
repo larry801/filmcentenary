@@ -401,6 +401,22 @@ describe("GW-07 Submarines", () => {
     expect(G.powers.FR.gwBudget).toBe(3);
   });
 
+  test("a 6 does not shift the US chit while the ACW keeps it off the track", () => {
+    for (const exception of ["csaIndependent", "acw"] as const) {
+      const G = baseGw();
+      G.persistent[exception] = true;
+      G.powers.FR.gwBudget = 5;
+      const before = usAllianceBox(G);
+      playGwEvent(G, "IE-GW-07");
+      resolvePending(G, ctxFor("GE"), "FR");
+      expect(resolvePending(G, ctxFor("GE", [6]), "zero")).toBeUndefined();
+      expect(G.powers.FR.gwBudget).toBe(3);
+      expect(G.persistent.usAlliance).toBeUndefined();
+      expect(usAllianceBox(G)).toBe(before);
+      expect(G.gw?.usIn).toBe(false);
+    }
+  });
+
   test("a 6 without a shift direction still costs two CP", () => {
     const G = baseGw();
     G.powers.FR.gwBudget = 6;
