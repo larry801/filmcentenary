@@ -62,12 +62,17 @@
      taller rows (a fingertip) rather than narrower fixed-width cards. */
   .ie-hand .ie-card-open { min-height: 40px; }
   .ie-hand .ie-card-actions button { min-height: 34px; }
+  /* An opened hand card leads with what it does, not its ~400 px face: the
+     play actions stay in the first screenful and the face becomes reference. */
+  .ie-turn-body .ie-hand .ie-card-body-actions { order: -1; }
+  /* The inspector follows the same order: title, operations, then the face. */
+  .ie-card-inspector-body { order: 1; }
   /* The Great War card's row is the same ledger row at every width, so a phone
      gets the same fingertip-sized opener and plays the hand's rows do. */
   .ie-tray-gw .ie-card-open { min-height: 40px; }
   .ie-tray-gw .ie-card-actions button { min-height: 34px; }
   .ie-mode-pill { top: 56px; max-width: calc(100% - 12px); gap: 4px; padding: 4px 5px 4px 8px; }
-  .ie-mode-pill-targets, .ie-mode-pill-cancel { min-height: 36px; }
+  .ie-mode-pill-targets, .ie-mode-pill-cancel { min-height: 44px; }
   .ie-mode-pill-from { max-width: 70px; }
   .ie-space-overlay { max-width: 200px; }
   .ie-inspector { width: 100%; border-left: 0; padding: 10px; }
@@ -159,12 +164,21 @@
     line-height: 19px;
     max-height: max(106px, 20dvh);
   }
-  .ie-next-copy { flex-direction: column; gap: 0; }
-  .ie-next-bar:has(.ie-next-more) .ie-next-copy { min-height: 92px; }
+  /* The copy and its details disclosure share one line, and the two usual
+     controls sit side by side: the bar stays around 51 px on a 390 px screen
+     instead of stacking two 44 px rows (it used to be 99 px). */
+  .ie-next-copy { flex-direction: row; align-items: flex-start; gap: 4px; }
+  .ie-next-copy > div { flex: 1 1 auto; min-width: 0; }
+  .ie-next-bar:has(.ie-next-more) .ie-next-copy { min-height: 0; }
   .ie-next-copy strong { font-size: 14px; }
-  .ie-next-more { max-width: 100%; min-height: 44px; }
-  .ie-next-controls { width: clamp(108px, 36vw, 172px); gap: 4px; }
-  .ie-next-controls .ie-btn { font-size: 14px; padding: 3px 6px; }
+  /* The masthead already names the seat, so the actor would only repeat it. */
+  .ie-next-actor { display: none; }
+  /* The arrow stays a fingertip target; the wording stays the accessible name
+     and the details dialog's title. */
+  .ie-next-more { width: 44px; min-width: 44px; max-width: none; min-height: 44px; padding: 0; justify-content: center; }
+  .ie-next-more-label { display: none; }
+  .ie-next-controls { width: clamp(108px, 44vw, 172px); gap: 4px; align-content: center; }
+  .ie-next-controls .ie-btn { flex: 1 1 calc(50% - 2px); font-size: 14px; padding: 3px 4px; }
   .ie-board .ie-track-strip { height: calc(48px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 4px 0; gap: 4px; }
   .ie-track-step button:not([aria-current]), .ie-track-strip .ie-round-btn[aria-pressed], .ie-atlas-shortcuts { display: none; }
   .ie-track-step button[aria-current] { padding: 0; min-width: 44px; font-size: 13px; }
@@ -196,7 +210,12 @@
   }
   .ie-track-decade { padding: 1px 5px; }
   .ie-track-decade-label { display: none; }
-  .ie-track-status .ie-track-wtt { padding: 1px 6px; }
+  /* World Tension 3+ forbids new wars, so a phone keeps the pip strip and the
+     number even though the wider rail drops the surrounding status block. */
+  .ie-board .ie-track-strip .ie-track-status { display: inline-flex; align-items: center; }
+  .ie-track-strip .ie-track-wtt { padding: 1px 5px; gap: 3px; }
+  .ie-track-strip .ie-track-wtt-pips { display: inline-flex; gap: 1px; }
+  .ie-track-strip .ie-track-wtt-pips i { width: 7px; height: 7px; }
   .ie-track-wtt-label, .ie-track-wtt-note { display: none; }
   .ie-track-war { display: none; }
   .ie-track-stats { display: none; }
@@ -587,6 +606,8 @@
     bottom: 8px;
     z-index: 8;
   }
+  /* Including the full-screen exit: 36 px was below the phone contract. */
+  .ie-map-hud .ie-btn { min-width: 44px; min-height: 44px; padding: 0 10px; }
 }
 
 @media (max-height: 699px) and (min-width: 768px) {

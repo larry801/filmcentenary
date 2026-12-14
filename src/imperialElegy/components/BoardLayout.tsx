@@ -571,15 +571,17 @@ const TurnGuide = ({core, step, targetOpen, navigate}: {
       <div className="ie-next-copy">
         <div role="status" aria-live="polite" aria-atomic="true">
           <strong><Icon name={icon} size={16}/>{actor && status !== "waiting" &&
-            `${seatPowerName(t, actor, locale, auFormedForState(G))} · `}{label}</strong>{" "}
+            <span className="ie-next-actor">{`${seatPowerName(t, actor, locale, auFormedForState(G))} · `}</span>}{label}</strong>{" "}
           <span data-testid="ie-dock-summary">{text}</span>
         </div>
         {(blocked || step.details.length > 0) && (
           <button className="ie-next-more" type="button" data-testid="ie-next-more" aria-expanded={expanded}
             aria-controls={expanded ? detailsId : undefined} aria-haspopup={isPhone ? "dialog" : undefined}
+            aria-label={expanded ? say("Hide details", "收起说明") : more}
+            title={expanded ? say("Hide details", "收起说明") : more}
             onClick={() => setExpanded(!expanded)}>
             <Icon name={expanded ? "chevron-up" : "chevron-down"} size={14}/>
-            {expanded ? say("Hide details", "收起说明") : more}
+            <span className="ie-next-more-label">{expanded ? say("Hide details", "收起说明") : more}</span>
           </button>
         )}
       </div>
@@ -1127,11 +1129,14 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           <MapPanel
             G={G}
             selected={selected}
+            phone={isPhone}
             onSelect={(space) => {
               onSelect(space);
               if (!targeting && !decisionOwed) {
                 orders.setOrdersTab("actions");
-                openOrders();
+                // The phone's selected-space card is the map-first action; the
+                // dock must not slide over the map on every selection.
+                if (!isPhone) openOrders();
               }
             }}
             targets={mapTargets}

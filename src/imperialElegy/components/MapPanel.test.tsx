@@ -24,7 +24,7 @@ jest.mock("./map", () => {
       "data-targets": (props.targets ?? []).map((target: {id: string}) => target.id).join(","),
       "data-direct": props.directMove === null || props.directMove === undefined
         ? "" : String(props.directMove.power ?? ""),
-    }),
+    }, props.layerToggle),
   };
 });
 
@@ -266,6 +266,22 @@ test("the view menu opens when asked and its trigger reflects the state", () => 
   expect(open).toMatch(/data-testid="ie-map-menu"[^>]*aria-expanded="true"/);
   expect(open).not.toMatch(/data-testid="ie-map-menu-panel"[^>]*hidden/);
   expect(open).toContain('data-open="true"');
+});
+
+test("a phone drops the duplicated map chips and moves labels into the view menu", () => {
+  const phone = renderToStaticMarkup(<MapPanel {...props({phone: true, onViewChange: () => undefined})} />);
+  // The sheet's bottom control row keeps only zoom/reset/targets/focus.
+  expect(phone).not.toContain('data-testid="ie-map-layers"');
+  // Presentation in the view menu already swaps 3D and sheet.
+  expect(phone).not.toContain('data-testid="ie-switch-view"');
+  // The labels toggle survives, one level down.
+  expect(phone).toContain('data-testid="ie-map-layers-menu"');
+  expect(phone).toMatch(/data-testid="ie-map-layers-menu"[^>]*aria-pressed="true"/);
+
+  const desktop = renderToStaticMarkup(<MapPanel {...props({onViewChange: () => undefined})} />);
+  expect(desktop).toContain('data-testid="ie-map-layers"');
+  expect(desktop).toContain('data-testid="ie-switch-view"');
+  expect(desktop).not.toContain('data-testid="ie-map-layers-menu"');
 });
 
 test("the full-screen chip exists only when the board offers the mode", () => {

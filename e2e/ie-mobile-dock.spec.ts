@@ -73,6 +73,76 @@ test("all five dock tabs fit in both languages and can be tapped without scrolli
     }
 });
 
+test("picking a space leaves the dock closed and the card in place", async ({page}) => {
+    await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
+    await page.goto("/localIE");
+    const dock = page.getByTestId("ie-mobile-dock");
+    await expect(dock).toHaveAttribute("data-open", "false");
+
+    await page.getByTestId("ie-map-find").tap();
+    await page.getByTestId("ie-picker-search").fill("巴黎");
+    await page.getByTestId("ie-picker-item-paris").tap();
+
+    // The card names the pick and offers its own actions; the 40dvh sheet
+    // used to slide over the map on every selection.
+    await expect(page.locator(".ie-space-card-title")).toHaveText("巴黎");
+    await expect(dock).toHaveAttribute("data-open", "false");
+    await page.getByTestId("ie-open-actions").tap();
+    await expect(page.getByTestId("ie-space-actions-popover")).toBeVisible();
+});
+
+test("an opened hand card leads with its operations", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.goto("/localIE");
+    await page.getByTestId("ie-mobile-tab-hand").tap();
+    const card = page.locator(".ie-hand .ie-card").first();
+    await card.locator(".ie-card-open").tap();
+
+    const actions = card.locator(".ie-card-body-actions");
+    const face = card.locator(".ie-card-face-holder");
+    await expect(actions).toBeVisible();
+    await expect(face).toBeVisible();
+    expect((await actions.boundingBox())!.y).toBeLessThan((await face.boundingBox())!.y);
+});
+
+test("the next-step bar stays compact at 390 and 320", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.goto("/localIE");
+    const bar = page.getByTestId("ie-next-bar");
+    await expect(bar).toBeVisible();
+    expect((await bar.boundingBox())!.height).toBeLessThan(60);
+
+    await page.setViewportSize({width: 320, height: 568});
+    await expect.poll(async () => (await bar.boundingBox())!.height).toBeLessThan(80);
+});
+
+test("the phone strip still reports World Tension", async ({page}) => {
+    await page.goto("/localIE");
+    const wtt = page.getByTestId("ie-track-wtt");
+    await expect(wtt).toBeVisible();
+    await expect(wtt.locator(".ie-track-wtt-pips i")).toHaveCount(5);
+});
+
+test("the full-screen exit is a 44 px target", async ({page}) => {
+    await page.goto("/localIE");
+    await page.getByTestId("ie-map-fullscreen").tap();
+    const exit = page.getByTestId("ie-map-fullscreen-exit");
+    await expect(exit).toBeVisible();
+    const box = (await exit.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+});
+
+test("the phone framing bar drops duplicate map chips", async ({page}) => {
+    await page.goto("/localIE");
+    await expect(page.getByTestId("ie-switch-view")).toHaveCount(0);
+    await expect(page.getByTestId("ie-map-layers")).toHaveCount(0);
+    await page.getByTestId("ie-map-menu").tap();
+    const labels = page.getByTestId("ie-map-layers-menu");
+    await expect(labels).toBeVisible();
+    await expect(labels).toHaveAttribute("aria-pressed", "true");
+});
+
 for (const fullscreen of [false, true]) {
     test(`the dock stays in reach and leaves room for the map (fullscreen=${fullscreen})`, async ({page}) => {
         await page.goto("/localIE");
