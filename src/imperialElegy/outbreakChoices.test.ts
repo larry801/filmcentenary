@@ -95,15 +95,98 @@ describe("25.5 — the NG top-up is the player's choice", () => {
     expect(G.powers.GE.outbreakGoalScores).toHaveLength(3);
   });
 
-  test("a single drawn goal auto-keeps without a decision", () => {
+  test("a single drawn goal is still a visible, mandatory decision", () => {
     const G = fresh();
     G.powers.GE.goalDeck = ["NG-26"];
     G.powers.GE.goals = ["NG-27", "NG-28"];
     outbreak(G);
-    // Only GE had a card; it was applied directly, so no decision is open.
-    expect(G.pending?.kind ?? "").not.toBe("outbreakGoal");
+    expect(G.pending?.kind).toBe("outbreakGoal");
+    expect(G.pending?.power).toBe("GE");
+    expect(G.pending!.options.map((o) => o.id)).toEqual(["NG-26"]);
+    expect(G.pending!.options[0].label).toContain("VP");
+    expect(G.pending!.prompt).toContain("2/3");
+    expect(G.pending!.prompt).toContain("Draw 1 National Goal");
+    expect(G.pending!.promptZh).toContain("2/3");
+    expect(G.pending!.promptZh).toContain("抽 1 张");
+    expect(G.log.some((entry) => entry.key === "outbreakGoalShortDeck" && entry.power === "GE"
+      && entry.args?.requested === 3 && entry.args?.available === 1)).toBe(true);
+
+    answer(G, "NG-26");
     drain(G);
     expect(G.powers.GE.outbreakGoalScores?.some((line) => line.goal === "NG-26")).toBe(true);
+    expect(G.log.some((entry) => entry.key === "outbreakGoalTopUp" && entry.power === "GE"
+      && entry.args?.round === 1 && entry.args?.short === true)).toBe(true);
+  });
+
+  test("option labels include printed and partial VP in both languages", () => {
+    const G = fresh();
+    G.powers.GE.goalDeck = ["NG-08"];
+    G.powers.GE.goals = ["NG-27", "NG-28"];
+    outbreak(G);
+    expect(G.pending?.kind).toBe("outbreakGoal");
+    const option = G.pending!.options[0];
+    expect(option.label).toBe("Unification (4 VP / 2 VP)");
+    expect(option.labelZh).toBe("统一（4 VP / 2 VP）");
+  });
+
+  test("an empty NG deck is logged and scoring proceeds with the held goals", () => {
+    const G = fresh();
+    G.powers.GE.goalDeck = [];
+    G.powers.GE.goals = ["NG-27", "NG-28"];
+    outbreak(G);
+    expect(G.pending?.kind ?? "").not.toBe("outbreakGoal");
+    drain(G);
+    expect(G.log.some((entry) => entry.key === "outbreakGoalDeckEmpty" && entry.power === "GE")).toBe(true);
+    expect(G.log.some((entry) => entry.key === "outbreakGoalTopUp" && entry.power === "GE")).toBe(false);
+    expect(G.powers.GE.outbreakGoalScores).toHaveLength(2);
+  });
+
+  test("each round shuffles, holds the draw out of the deck, and returns only unkept cards", () => {
+    const G = fresh();
+    const initialDeck = ["NG-26", "NG-27", "NG-28", "NG-29", "NG-30"];
+    G.powers.GE.goalDeck = [...initialDeck];
+    G.powers.GE.goals = ["NG-08"];
+    outbreak(G);
+
+    expect(G.pending?.kind).toBe("outbreakGoal");
+    expect(G.powers.GE.goalDeck).toHaveLength(2);
+    expect(G.powers.GE.goals).toEqual(["NG-08"]);
+    expect(G.pending!.prompt).toContain("1/3");
+    expect(G.pending!.prompt).toContain("2 more");
+    expect(G.pending!.promptZh).toContain("还需补 2 张");
+    expect(G.pending!.options.every((o) => /VP/.test(o.label) && /VP/.test(o.labelZh ?? ""))).toBe(true);
+    expect(G.powers.GE.goals.length + G.powers.GE.goalDeck.length + G.pending!.options.length).toBe(6);
+
+    const firstKeep = G.pending!.options[0].id;
+    answer(G, firstKeep);
+    expect(G.pending?.kind).toBe("outbreakGoal");
+    expect(G.pending?.power).toBe("GE");
+    expect(G.powers.GE.goals).toEqual(["NG-08", firstKeep]);
+    expect(G.pending!.prompt).toContain("2/3");
+    expect(G.pending!.prompt).toContain("1 more");
+    expect(G.pending!.promptZh).toContain("还需补 1 张");
+    expect(G.powers.GE.goals.length + G.powers.GE.goalDeck.length + G.pending!.options.length).toBe(6);
+
+    const roundLogs = G.log.filter((entry) => entry.key === "outbreakGoalTopUp" && entry.power === "GE");
+    expect(roundLogs).toHaveLength(1);
+    expect(roundLogs[0].args?.round).toBe(1);
+    expect(roundLogs[0].args?.drawn).toBe(3);
+    const firstReturned = String(roundLogs[0].args?.returnedGoals ?? "").split(",").filter(Boolean);
+    expect(firstReturned).toHaveLength(2);
+    expect(firstReturned).not.toContain(firstKeep);
+    expect(firstReturned).not.toContain("NG-08");
+
+    const secondKeep = G.pending!.options[1].id;
+    answer(G, secondKeep);
+    drain(G);
+    const scored = (G.powers.GE.outbreakGoalScores ?? []).map((line) => line.goal);
+    expect(scored).toHaveLength(3);
+    expect(scored).toEqual(expect.arrayContaining(["NG-08", firstKeep, secondKeep]));
+    for (const kept of scored) expect(G.powers.GE.goalDeck).not.toContain(kept);
+    const accounted = [...scored, ...G.powers.GE.goalDeck];
+    expect(accounted.sort()).toEqual([...initialDeck, "NG-08"].sort());
+    expect(G.log.filter((entry) => entry.key === "outbreakGoalTopUp" && entry.power === "GE")
+      .map((entry) => entry.args?.round)).toEqual([1, 2]);
   });
 });
 

@@ -324,7 +324,9 @@ export const scoreBreakdowns = (G: ImperialElegyState): Record<Power, ScoreBreak
     const bankedGoals: ScoreLine[] = state.outbreakGoalScores ?? [];
     const bankedSecondRomeVp = state.outbreakSecondRomeVp ?? 0;
     const goals = details[power];
-    const stability = stabilityVp(G, power);
+    // 25.5 scores the outbreak goals with the stability modifier of that moment;
+    // keep the snapshot so later stability changes do not rewrite that score.
+    const stability = state.outbreakStabilityVp ?? stabilityVp(G, power);
     const secondRomeVp = power === "RU" && G.spaces.istanbul?.control === "RU" ? 2 : 0;
     const war = G.gw;
     const gwVictoryBonus = war?.victor && war[war.victor].includes(power) && !state.eliminated &&

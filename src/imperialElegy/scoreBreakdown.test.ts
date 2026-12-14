@@ -61,6 +61,29 @@ test("the Great War outbreak banks named goals and the Second Rome VP", () => {
   expect(G.result?.breakdown?.RU).toMatchObject({bankedSecondRomeVp: 2, secondRomeVp: 2});
 });
 
+test("25.5 snapshots the stability modifier so later stability changes do not rewrite it", () => {
+  const G = fresh();
+  for (const power of Object.keys(G.powers) as (keyof typeof G.powers)[]) {
+    G.powers[power].goals = [];
+    G.powers[power].goalDeck = [];
+  }
+  G.powers.GE.goals = ["NG-01"];
+  G.powers.GE.stability = 3; // 0 VP stability
+  outbreakGreatWar(G, ctx, "GE", "stability-snapshot-test");
+  expect(G.powers.GE.outbreakStabilityVp).toBe(0);
+  const before = scoreGame(G).scores.GE;
+
+  G.powers.GE.stability = 1; // live stability would now be -1 VP
+  expect(stabilityVp(G, "GE")).toBe(-1);
+  const breakdown = scoreBreakdowns(G);
+  expect(breakdown.GE.stabilityVp).toBe(0);
+  expect(breakdown.GE.total).toBe(scoreGame(G).scores.GE);
+  expect(scoreGame(G).scores.GE).toBe(before);
+
+  finishGame(G, "test");
+  expect(G.result?.breakdown?.GE?.stabilityVp).toBe(0);
+});
+
 test("the final breakdown is public even though goals stay hidden during play", () => {
   const G = fresh();
   G.powers.FR.goals = ["NG-22"];
