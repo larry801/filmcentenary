@@ -102,7 +102,12 @@ const colonialCount = (G: ImperialElegyState): number =>
 const openColonialTrack = (G: ImperialElegyState): void => {
   G.spaces["the-south"].control = "UK";
   G.spaces.mexico.control = "UK";
+  // 27.5.2: during the GW the manpower tracks are finite and are not rebuilt
+  // from key control; the colonial pool must have been set at the outbreak.
+  const gw = G.gw;
+  G.gw = null;
   recomputeTracks(G);
+  G.gw = gw;
   expect(G.powers.UK.secondaryManpower).toBe(2);
 };
 
