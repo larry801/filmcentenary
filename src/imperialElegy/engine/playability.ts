@@ -199,6 +199,9 @@ export const eventPlayability = (
     const reason = papalInfluenceBlock(G, power);
     return reason === null ? OK : deny(reason);
   }
+  if (cardId === "IE-A105" && recentTurn(G, G.flags.wttIncreasedTurn)) {
+    return deny("impulsive-ruler-response");
+  }
   const listReason = powerListBlock(G, power, cardId);
   if (listReason !== null) return deny(listReason);
 

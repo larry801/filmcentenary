@@ -216,14 +216,21 @@ describe("GW-01 Minor Power Entry", () => {
     expect(G.pending).toBeNull();
   });
 
-  test("the join branch still rolls and can bring the minor in", () => {
+  test("the join branch rolls, asks for side and controller, and brings the minor in", () => {
     const G = gwGame();
     play(G);
     resolvePending(G, pendingCtx(G), "join");
     const space = G.pending.options[0].id;
     // The chain rolls its own die, so answer through the same ctx family.
     resolvePending(G, makeCtx(seatOf(G.pending.power), [6]), space);
+    // On 5+ the card asks which GW side joins, then which alliance member controls it.
+    expect(G.pending?.kind).toBe("eventChoice");
+    expect(G.pending?.options.map((o: any) => o.id)).toEqual(["te", "ta"]);
+    resolvePending(G, pendingCtx(G), "ta");
+    expect(G.pending?.kind).toBe("eventTargetPower");
+    resolvePending(G, pendingCtx(G), "GE");
     expect(G.spaces[space].ally).toBe("GE");
+    expect(G.pending).toBeNull();
   });
 
   test("a strictly neutral minor is no longer offered", () => {

@@ -103,17 +103,22 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   const impulseUsed = impulseSpent && !auxFreePlay;
   const cpModeOk = canActionCard && cpAllowed && !impulseUsed;
   const eventModeOk = canActionCard && eventAllowed && !impulseUsed && (eventGate === null || eventGate.ok);
-  const responseEligible = card.type === "response" ? responseCardEligibility(G, power, cardId) : null;
+  const responseCapable = card.type === "response" || card.type === "mandatoryResponse";
+  const responseEligible = responseCapable ? responseCardEligibility(G, power, cardId) : null;
   const responseOk = responseEligible?.ok === true;
   // A67's printed response window is the open crisis decision itself, not the
   // start of an impulse, so every holder gets the control there (9.1.3).
   const crisisWindow = card.id === "IE-A067" && G.pending?.kind === "crisis";
-  const showResponse = card.type === "response" && (crisisWindow || (
-    phase === "action" ? isActive
-      : phase === "wartime" ? isBelligerent && (isActive || war?.status === "alliance")
-        : phase === "gwManeuver" ? isActive
-          : false
-  ));
+  const showResponse = card.type === "mandatoryResponse"
+    // A105's printed "MUST be played as a response card if the WTT increases"
+    // is an immediate trigger, available to any holder in any impulse.
+    ? responseOk
+    : card.type === "response" && (crisisWindow || (
+      phase === "action" ? isActive
+        : phase === "wartime" ? isBelligerent && (isActive || war?.status === "alliance")
+          : phase === "gwManeuver" ? isActive
+            : false
+    ));
   // 12.13: unselected home cards never reach the hand except through A040
   // British Trade, which grants the card for play, not for industrialization;
   // mandatory cards may industrialize, since `isMandatory` does not govern

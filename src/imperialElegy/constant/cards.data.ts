@@ -576,7 +576,7 @@ export const ACTION_CARDS: CardDef[] = [
   A(110, 2, "event", "Extreme Militarism", "极端军国主义",
     "Gain one reserve army. Your reserve armies holding box limit is increased by 1 until the end of the game. If the Great War does not occur you receive -1 VP for playing this event. Place this event near your player display as a reminder. Cannot be played by the UK.",
     "获得 1 个预备军；你的预备军框上限永久 +1。若大战未爆发，打出本事件 -1 VP。英国不可打出。",
-    [{type: "reserve", count: 1}, {type: "flag", flag: "reserveLimitBonus", value: 1}, {type: "special", handler: "extremeMilitarism"}]),
+    [{type: "reserve", count: 1}, {type: "special", handler: "extremeMilitarism"}]),
   A(111, 2, "mandatory", "The Alliance System", "联盟体系",
     "Shift your chit on the Alliance Track. Then immediately conduct an alliance resolution step. If you began this impulse in the neutral box, you cannot shift back into neutrality during this alliance resolution step. After alliances are resolved, increase the WTT by one if there are more players in alliance boxes than in the neutral box OR if one alliance has three players in it.",
     "在联盟轨道上移动你的标记，然后立即进行一次联盟结算。若本行动轮开始时你在中立框，本次结算不能移回中立。结算后若联盟框内玩家多于中立框，或某个同盟已有 3 名玩家，世界紧张 +1。",

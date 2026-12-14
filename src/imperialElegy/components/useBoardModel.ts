@@ -1684,9 +1684,13 @@ export const useBoardModel = ({
     phaseWasDiplomacy.current = diplomacyPhase;
   }, [diplomacyPhase, dealsVisible]);
 
-  const responseInHand = hand.some((id) => cardById(id).type === "response");
+  const responseCapable = (id: string): boolean => {
+    const type = cardById(id).type;
+    return type === "response" || type === "mandatoryResponse";
+  };
+  const responseInHand = hand.some(responseCapable);
   const responseWindow = viewer !== null && responseInHand &&
-    hand.some((id) => cardById(id).type === "response" && responseCardEligibility(G, viewer, id).ok);
+    hand.some((id) => responseCapable(id) && responseCardEligibility(G, viewer, id).ok);
 
   const chainInfo = viewer !== null && me !== null ? cpChainResolution(G, viewer) : null;
   const chainUsed = viewer !== null && cpChainSpent(G, viewer);

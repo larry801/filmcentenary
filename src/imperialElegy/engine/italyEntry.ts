@@ -253,7 +253,9 @@ export type ItalyOutbreakOutcome =
   | "blamed"
   | "committed"
   | "alignedJoined"
-  | "alignedWithdrew";
+  | "alignedWithdrew"
+  /** GW #2's Italy die roll was 1-3: "otherwise no effect". */
+  | "noEffect";
 
 export interface ItalyOutbreakPlan {
   outcome: ItalyOutbreakOutcome;
@@ -292,11 +294,14 @@ export const planItalyOutbreak = (
 
 /**
  * GW #2 for Italy: "If Italy is chosen roll a die, on a 4–6 Italy shifts into the
- * chosen alliance and joins the GW."  One play moves one box, so repeated plays
- * walk Italy neutral -> aligned -> committed; a committed box joins automatically
- * (25.3).
+ * chosen alliance and joins the GW, otherwise no effect."  A 1-3 neither shifts
+ * nor joins; on 4-6 the chit moves one box toward the chosen alliance and joins
+ * when it is now in one of that side's boxes.
  */
 export const italyGwCardEntryPlan = (G: ImperialElegyState, side: ItalySide, rolled: number): ItalyOutbreakPlan => {
+  if (rolled < 4) {
+    return {outcome: "noEffect", box: italyAllianceBox(G), side: null, roll: rolled};
+  }
   shiftItalyToward(G, side);
   return planItalyOutbreak(G, false, rolled);
 };
@@ -304,7 +309,7 @@ export const italyGwCardEntryPlan = (G: ImperialElegyState, side: ItalySide, rol
 /** One-line odds for the GW #2 chooser, read from Italy's box before the shift. */
 export const italyEntryOdds = (box: AllianceBox): string =>
   box === "neutral"
-    ? "shifts into the chosen alliance, joins on 4–6"
+    ? "joins on 4–6 by shifting into the chosen alliance"
     : isCommittedBox(box)
-      ? "already committed: joins automatically"
+      ? "in a committed box: joins on 4–6"
       : "in the aligned box of one alliance: a 4–6 makes it join";

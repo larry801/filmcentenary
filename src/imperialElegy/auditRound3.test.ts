@@ -145,6 +145,10 @@ describe("A110 Extreme Militarism", () => {
     expect(playCard(charged, makeCtx([], seat("GE")), "IE-A110", "event")).toBeUndefined();
     expect(charged.powers.GE.vp).toBe(before - 1);
     expect(charged.flags["extremeMilitarism_GE"]).toBe(1);
+    // The reserve increase is this power's own reminder, not a global effect.
+    expect(charged.persistent.reserveLimitBonus).toBeUndefined();
+    expect(charged.powers.GE.flags.reserveLimitBonus).toBe(1);
+    expect(charged.powers.UK.flags.reserveLimitBonus).toBeUndefined();
 
     // The outbreak's own stability bank also moves VP, so the refund is read
     // as a diff against an identical state that never played the card.

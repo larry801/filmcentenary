@@ -306,6 +306,46 @@ describe("A046 French Intervention", () => {
     expect(entry?.args).toMatchObject({space: "kuwait", cost: 0});
     expect(G.spaces.kuwait.pacification).toBe(1);
   });
+
+  test("naval boxes and already-influenced spaces are not eligible targets", () => {
+    const G = fresh();
+    beginAction(G, "FR");
+    G.powers.FR.hand = ["IE-A046"];
+    const ctx = makeCtx([], seat("FR"));
+    expect(playCard(G, ctx, "IE-A046", "event")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventTargetSpace");
+    const options = G.pending!.options.map((option: {id: string}) => option.id);
+    expect(options).toContain("indochina");
+    expect(options).toContain("mexico");
+    expect(options).not.toContain("north-atlantic");
+    expect(options).not.toContain("west-africa");
+  });
+
+  test("without a spare EF counter the player still chooses which existing EF moves", () => {
+    const G = fresh();
+    beginAction(G, "FR");
+    G.powers.FR.hand = ["IE-A046"];
+    // Exhaust France's four expeditionary-force counters.
+    const placed = [
+      placeUnit(G, "FR", "expeditionary", "provence", 1),
+      placeUnit(G, "FR", "expeditionary", "champagne", 1),
+      placeUnit(G, "FR", "expeditionary", "aquitaine", 1),
+      placeUnit(G, "FR", "expeditionary", "brittany", 1),
+    ];
+    const ctx = makeCtx([], seat("FR"));
+    expect(playCard(G, ctx, "IE-A046", "event")).toBeUndefined();
+    expect(resolvePending(G, ctx, "kuwait")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventChoice");
+    const modeOptions = G.pending!.options.map((option: {id: string}) => option.id);
+    expect(modeOptions).not.toContain("place");
+    expect(modeOptions).toHaveLength(placed.length);
+    const chosen = placed[2];
+    expect(resolvePending(G, ctx, `move:${chosen.id}`)).toBeUndefined();
+    expect(G.units[chosen.id].space).toBe("kuwait");
+    for (const unit of placed.filter((u) => u.id !== chosen.id)) {
+      expect(G.units[unit.id].space).not.toBe("kuwait");
+    }
+  });
 });
 
 // Scenario setup halves

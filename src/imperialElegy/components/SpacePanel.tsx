@@ -2,7 +2,7 @@
 import React from "react";
 import {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {SPACES, neighboursOf, spaceLabel} from "../constant/spaces";
-import {effectiveKeyType, gwAllyImpulseFor, hasLoc} from "../engine/rules";
+import {effectiveKeyType, gwAllyImpulseFor, gwEntryLocked, hasLoc} from "../engine/rules";
 import {polishReserveDeployer} from "../engine/poland";
 import {IEPanel} from "./theme";
 import {RuleLink} from "./RuleRef";
@@ -151,7 +151,7 @@ export const SpaceUnitPicker = (props: SpaceUnitPickerProps) => {
   // A 15.4 controlled minor fights for its controller, but 12.15/16.1 moves accept only the seat's counters (27.5 in the GW); "move all" must not leave it behind.
   const moveCapable = (unit: Unit): boolean =>
     phase === "gwManeuver" || unit.owner === commandedOwner;
-  const movable = ownUnits.filter((u) => !(u.flags?.deployedThisImpulse === true) && moveCapable(u));
+  const movable = ownUnits.filter((u) => !(u.flags?.deployedThisImpulse === true) && !gwEntryLocked(u) && moveCapable(u));
   const allSelected = movable.length > 0 && movable.every((u) => selectedUnitIds.includes(u.id));
 
   return (

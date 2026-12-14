@@ -1413,6 +1413,11 @@ export const industryRoll = (
 export interface CitizenshipOptions {
   /** Spend 1 stability before rolling for +2 DRM. */
   sacrificeStability?: boolean;
+  /**
+   * H-AU-8 Kaiserreich instead forfeits its own +1 stability for the +2 DRM,
+   * so the option is available even when AU is already at 0 stability.
+   */
+  forgoStability?: boolean;
   extraDifficulty?: number;
 }
 
@@ -1459,7 +1464,7 @@ export const canGrantCitizenship = (
   if (alreadyCitizen) reasons.push(`${nationality} already has full citizenship`);
   if (auCitizenshipBlocked(G)) reasons.push("AU cannot grant citizenship or rights this turn");
 
-  const sacrificeAvailable = Boolean(p) && p.stability > 0;
+  const sacrificeAvailable = Boolean(p) && (options.forgoStability === true || p.stability > 0);
   const wantsSacrifice = options.sacrificeStability === true;
   const stabilityDrm = wantsSacrifice && sacrificeAvailable ? 2 : 0;
   if (wantsSacrifice && !sacrificeAvailable) reasons.push("AU has no stability to spend for the +2 DRM");

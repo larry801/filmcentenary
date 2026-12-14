@@ -3,6 +3,7 @@
  * the discard (unplayable this impulse), OR +1 stability and two elite corps.
  */
 import type {Ctx} from "boardgame.io";
+import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
@@ -65,6 +66,32 @@ describe("H-GE-2 German General Staff", () => {
     expect(G.powers.GE.hand).toContain(b.id);
     expect(G.discard).not.toContain(b.id);
     expect(G.powers.GE.stability).toBe(4);
+  });
+
+  test("the retrieved card is locked for the rest of the impulse, and no longer afterwards", () => {
+    const G = begin();
+    const b = ALL_CARDS.find((c) => c.type === "response" && c.id !== "IE-A105")!;
+    G.discard.push(b.id);
+    const ctx = makeCtx(seat("GE"));
+
+    playCard(G, ctx, "IE-H-GE-2", "event");
+    // Keep the impulse open so the lock is observable after the decision closes.
+    G.powers.GE.flags.auxArmesFreePlay = "IE-A046";
+    expect(resolvePending(G, ctx, "card")).toBeUndefined();
+    expect(resolvePending(G, ctx, b.id)).toBeUndefined();
+    expect(G.pending).toBeNull();
+    expect(G.activePower).toBe("GE");
+    expect(String(G.powers.GE.flags.cannotPlayThisImpulse ?? "").split(",")).toContain(b.id);
+
+    // Remove the ordinary one-card-per-impulse blocker so only the lock refuses the play.
+    delete G.powers.GE.flags.actionCpSpentThisImpulse;
+    delete G.powers.GE.flags.auxArmesFreePlay;
+    expect(playCard(G, ctx, b.id, "cp")).toBe(INVALID_MOVE);
+    expect(G.powers.GE.hand).toContain(b.id);
+
+    delete G.powers.GE.flags.cannotPlayThisImpulse;
+    expect(playCard(G, ctx, b.id, "cp")).toBeUndefined();
+    expect(G.cpRemaining).toBe(b.cp);
   });
 
   test("the EC option places two elite corps with an army", () => {

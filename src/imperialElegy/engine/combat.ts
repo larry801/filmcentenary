@@ -6,6 +6,7 @@ import {endlessSpaceSupport, landBattleModifier} from "./characteristics";
 import {battleDrmRecords, recordBattleDrm} from "./battleDrm";
 import {
   allied,
+  gwEntryLocked,
   gwSideOfPower,
   ownerFriendlyTo,
   atWar,
@@ -466,6 +467,8 @@ export type LandBattleProblem =
   | "us-south"
   /** 15.2.3: every unit that could attack in `from` was deployed this impulse. */
   | "attackers-deployed-this-impulse"
+  /** GW-01: every unit that could attack entered the GW and is frozen until after the active player's next impulse. */
+  | "attackers-gw-entry-locked"
   /** No commanded land unit in `from` could attack at all. */
   | "no-attacker"
   /** The target holds no enemy land unit and no defence fort. */
@@ -517,8 +520,11 @@ export const checkLandBattle = (
   );
   if (candidates.length === 0) return deny("no-attacker");
   // 15.2.3: a unit deployed this impulse cannot attack.
-  const attackUnits = candidates.filter((u) => u.flags?.deployedThisImpulse !== true);
-  if (attackUnits.length === 0) return deny("attackers-deployed-this-impulse");
+  const notDeployed = candidates.filter((u) => u.flags?.deployedThisImpulse !== true);
+  if (notDeployed.length === 0) return deny("attackers-deployed-this-impulse");
+  // GW-01: a power entering the GW cannot attack until after the active player's next impulse.
+  const attackUnits = notDeployed.filter((u) => !gwEntryLocked(u));
+  if (attackUnits.length === 0) return deny("attackers-gw-entry-locked");
   const hostileDefenders = landUnitsIn(G, to).filter((u) => hostileOwner(G, actor, u.owner, to));
   // 21.4: players must first attack the units of enemy powers, so rebels in a
   // space also holding enemy-power units stand out of this battle; a rebel-only

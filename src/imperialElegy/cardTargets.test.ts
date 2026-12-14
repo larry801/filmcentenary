@@ -158,6 +158,35 @@ test("Nationalist Uprising lets the player choose the minority-nationality space
   }
 });
 
+test("Nationalist Uprising forces the stability loss when the controller cannot discard", () => {
+  const saved = new Map<string, string[] | undefined>();
+  for (const space of Object.values(SPACES)) {
+    saved.set(space.id, space.nationalities);
+    if (space.id !== "poland") delete space.nationalities;
+  }
+  const poland = SPACES.poland as unknown as {nationalities?: string[]};
+  poland.nationalities = ["Poles"];
+  try {
+    const G = fresh();
+    const ctx = playEvent(G, "IE-A084");
+    G.spaces.poland.control = "GE";
+    G.spaces.poland.influence = "GE";
+    G.powers.GE.hand = [];
+    const before = G.powers.GE.stability;
+
+    resolvePending(G, ctx, "poland");
+
+    expect(G.pending).toBeNull();
+    expect(G.powers.GE.stability).toBe(before - 1);
+    expect(G.log.some((entry: any) => entry.key === "stabilityOrCard" && entry.args?.choice === "stability")).toBe(true);
+  } finally {
+    for (const [id, nationalities] of saved) {
+      if (nationalities === undefined) delete SPACES[id].nationalities;
+      else SPACES[id].nationalities = nationalities;
+    }
+  }
+});
+
 test("Mahdist War lets the player choose the African space for the Mahdi army", () => {
   const G = fresh();
   const markersBefore = G.powers.FR.cardMarkers;

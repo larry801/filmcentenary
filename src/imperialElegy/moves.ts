@@ -453,11 +453,17 @@ const hasUnspentGrant = (G: ImperialElegyState, power: Power): boolean =>
   FREE_CP_GRANTS.some((grant) => freeGrantCp(G, power, grant) > 0);
 
 /** Response timing: per impulse, whether its CP/action budget was used; `finishImpulse` clears it. */
+/** H-GE-2: a card retrieved from the discard cannot be played this impulse. */
+const lockedThisImpulse = (G: ImperialElegyState, power: Power, cardId: CardId): boolean =>
+  String(G.powers[power]?.flags.cannotPlayThisImpulse ?? "")
+    .split(",").filter(Boolean).includes(cardId);
+
 const clearActionImpulseSpend = (G: ImperialElegyState): void => {
   // A fresh impulse may belong to the same sole remaining player.
   delete G.flags.impulseUpkeepStamp;
   for (const power of POWERS) {
     delete G.powers[power].flags.actionCpSpentThisImpulse;
+    delete G.powers[power].flags.cannotPlayThisImpulse;
     delete G.powers[power].flags.allianceAtImpulseStart;
     // 12.15: one redeployment action per impulse.
     delete G.powers[power].flags.redeployActionThisImpulse;
@@ -577,6 +583,7 @@ export const playCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId, mode: 
   const power = requireActive(G, ctx, playerID);
   if (power === INVALID_MOVE) return INVALID_MOVE;
   if (!G.powers[power].hand.includes(cardId)) return INVALID_MOVE;
+  if (lockedThisImpulse(G, power, cardId)) return INVALID_MOVE;
   const card = cardById(cardId);
   // 12.0: every card may be spent for CP; a CP play of a mandatory event is its event and passes the same gate.
   const resolvesEvent = mode === "event" || card.type === "mandatory";
@@ -2748,6 +2755,7 @@ const moveOneWartimeLandUnit = (
   if (!commands) return INVALID_MOVE;
   // 15.2.3: a reserve army deployed this impulse cannot march, rail or attack.
   if (unit.flags?.deployedThisImpulse === true) return INVALID_MOVE;
+  if (typeof unit.flags?.gwEntryLockPower === "string") return INVALID_MOVE;
   const plan = planWartimeLandMove(G, power, unitId, to);
   if (!plan.ok) {
     log(G, power, "wartimeMoveRejected", {kind: plan.kind, to, reason: plan.reason ?? ""});
@@ -2791,6 +2799,7 @@ const moveOneLandUnit = (
   if (!unit || unit.owner !== power || unit.naval) return INVALID_MOVE;
   // 15.2.3: a reserve army deployed this impulse cannot move.
   if (unit.flags?.deployedThisImpulse === true) return INVALID_MOVE;
+  if (typeof unit.flags?.gwEntryLockPower === "string") return INVALID_MOVE;
   if (!friendlySpace(G, to, power) && !(G.spaces[to].influence === power && G.spaces[to].control === null)) return INVALID_MOVE;
   // 3.2.8: armies and elite corps cannot enter naval bases; the EF flavours may.
   if (armyBarredFromNavalBase(to, unit.kind)) return INVALID_MOVE;
@@ -4142,6 +4151,7 @@ export const playWarBudgetCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardI
   if (!defending) return INVALID_MOVE;
   if ((war.defenderBudgetCards ?? []).some((entry) => entry.power === power)) return INVALID_MOVE;
   if (!G.powers[power].hand.includes(cardId)) return INVALID_MOVE;
+  if (lockedThisImpulse(G, power, cardId)) return INVALID_MOVE;
   const card = cardById(cardId);
   // 13.7: "cannot play a mandatory event to add to their war budget"; any other
   // card may fund it as CP if its own CP gate permits (A105's hand/response clause).
@@ -8661,6 +8671,7 @@ export const playResponseCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId
   const power = actor(G, playerID);
   if (power === null) return INVALID_MOVE;
   if (!G.powers[power].hand.includes(cardId)) return INVALID_MOVE;
+  if (lockedThisImpulse(G, power, cardId)) return INVALID_MOVE;
   if (!responseCardEligibility(G, power, cardId).ok) return INVALID_MOVE;
   const p = G.powers[power];
   const card = cardById(cardId);

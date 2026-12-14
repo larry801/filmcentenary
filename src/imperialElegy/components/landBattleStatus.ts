@@ -147,6 +147,7 @@ const PROBLEM_PRIORITY: readonly LandBattleProblem[] = [
   "no-defender",
   "no-attacker",
   "attackers-deployed-this-impulse",
+  "attackers-gw-entry-locked",
   "same-space-needs-trench-or-rebels",
 ];
 

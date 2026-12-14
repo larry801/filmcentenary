@@ -1445,6 +1445,13 @@ export const isMinorPowerOwner = (owner: PowerOrMinor): owner is string =>
   !["US", "IT", "United States", "Italy"].includes(owner) &&
   !owner.startsWith("REBEL:");
 
+/**
+ * GW-01: a power entering the Great War has its units frozen until after the
+ * active player's next impulse.  `greatWarFlow.ts#advanceGwEntryLocks` clears the stamp.
+ */
+export const gwEntryLocked = (unit: Unit | undefined): boolean =>
+  Boolean(unit && typeof unit.flags?.gwEntryLockPower === "string");
+
 /** 12.8 / 15.4: an allied minor fights for its controller (`minorController`) even away from its home; US/Italy are 26.3 majors. */
 export const commandsAlliedMinor = (
   G: ImperialElegyState,

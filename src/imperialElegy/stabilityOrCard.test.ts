@@ -107,7 +107,12 @@ describe("stability-or-card event choices", () => {
     expect(G.pending?.kind).toBe("eventChoice");
     expect(G.pending?.power).toBe("GE");
     const actorHand = G.powers.GE.hand.length;
+    const backfiresBefore = G.log.filter((entry) => entry.key === "stabilityOrCardBackfire").length;
     expect(resolvePending(G, ctxFor("GE", [1]), "discard")).toBeUndefined();
     expect(G.powers.GE.hand.length).toBe(actorHand - 1);
+    // The actor's backfire choice ends the card; it must not roll the die again
+    // (any remaining decision is an unrelated mandatory event from the discard).
+    expect(G.pending?.context?.special).not.toBe("stabilityOrCard");
+    expect(G.log.filter((entry) => entry.key === "stabilityOrCardBackfire").length).toBe(backfiresBefore);
   });
 });

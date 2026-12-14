@@ -10,7 +10,7 @@
 import type {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {SPACES, isNavalBox} from "../constant/spaces";
 import {
-  armyBarredFromNavalBase, cpBudgetFor, freeGrantCp, friendlySpace, isArmyKind, maneuverDestinationProblem, movementEndProblem, redeployLandPath,
+  armyBarredFromNavalBase, cpBudgetFor, freeGrantCp, friendlySpace, gwEntryLocked, isArmyKind, maneuverDestinationProblem, movementEndProblem, redeployLandPath,
 } from "../engine/rules";
 import {planNavalMove, specialRedeployPath} from "../engine/navalMovement";
 import {planWartimeLandMove, railAllowance, wartimeRailed} from "../engine/wartimeMovement";
@@ -92,7 +92,7 @@ export const legalUnitTargets = (input: LegalTargetsInput): Map<SpaceId, UnitInt
   const gwLadder = phase === "gwManeuver";
   // Outside the Great War, 12.15/16.1 move the seat's own counters only; a
   // 15.4 controlled minor has no move rings the engine would accept.
-  if (!unitIsCommanded(input.G, input.power, unit, phase) || unit.flags?.deployedThisImpulse) return out;
+  if (!unitIsCommanded(input.G, input.power, unit, phase) || unit.flags?.deployedThisImpulse || gwEntryLocked(unit)) return out;
   if (!gwLadder && unit.owner !== input.power && (unit.naval || input.G.war?.status !== "maneuver")) return out;
   if (unit.naval) {
     for (const id of navalTargets(input)) add(id, "redeploy");
@@ -128,7 +128,7 @@ export const commandedStack = (game: ImperialElegyState, power: Power, from: Spa
   const units = ids.map(id => game.units[id]);
   if (!from || !units.length || ids.length !== new Set(ids).size || units.some(unit => !unit ||
     unit.space !== from || !game.spaces[from]?.units.includes(unit.id) || Boolean(unit.naval) !== Boolean(units[0].naval) ||
-    unit.flags?.deployedThisImpulse || !unitIsCommanded(game, power, unit, game.phase))) return [];
+    unit.flags?.deployedThisImpulse || gwEntryLocked(unit) || !unitIsCommanded(game, power, unit, game.phase))) return [];
   return units;
 };
 
