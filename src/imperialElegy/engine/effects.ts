@@ -2486,18 +2486,16 @@ const applySubmarines = (
   // "On 4-6 the loss cannot reduce a budget below 1."
   const after = total >= 4 ? Math.max(1, before - loss) : Math.max(0, before - loss);
   G.powers[target].gwBudget = after;
-  let usBox: string | null = null;
-  if (total === 6) {
+  // 25.2: without the US chit on the alliance track there is nothing to shift
+  // — the ACW exception (CSA won, or the war running) keeps the US out.
+  if (total === 6 && usChitOnTrack(G)) {
     const box = G.powers[target].alliance;
     const side: "te" | "ta" | null = box.startsWith("te") ? "te" : box.startsWith("ta") ? "ta" : null;
     if (side !== null) {
       const index = ALLIANCE_TRACK.indexOf(usAllianceBox(G));
       const next = ALLIANCE_TRACK[Math.max(0, Math.min(ALLIANCE_TRACK.length - 1, index + (side === "te" ? 1 : -1)))];
       G.persistent.usAlliance = next;
-      usBox = next;
-    // 25.2: without the US chit on the alliance track there is nothing to shift
-    // — the ACW exception (CSA won, or the war running) keeps the US out.
-    if (isCommittedBox(next) && usChitOnTrack(G)) enterGwAlly(G, ctx, "US", side);
+      if (isCommittedBox(next)) enterGwAlly(G, ctx, "US", side);
     }
   }
 };
@@ -4522,7 +4520,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
         const candidates = mode === "rights" ? rightsCandidates : citizenshipCandidates;
         if (candidates.length === 1) {
           resolveKaiserreich(G, ctx, mode, candidates[0], resume, handler);
-          return false;
+          return true;
         }
       }
       openDecision(G, ctx, decision(
@@ -5480,6 +5478,8 @@ export const resolveCardDecision = (
       const mode = String(context.mode ?? "rights");
       if (mode === "rights") {
         resolveKaiserreich(G, ctx, mode, optionId, context.resume as Effect[], special);
+        closeDecision(G, ctx);
+        resumeEffects(G, ctx, pending, data);
         return;
       }
       // "Before rolling, you may forgo the stability increase to apply a +2
@@ -5487,6 +5487,8 @@ export const resolveCardDecision = (
       const citizenshipDecision = canGrantCitizenship(G, "AU", optionId, {forgoStability: true});
       if (!citizenshipDecision.stabilitySacrificeAvailable || citizenshipDecision.existingCitizenships + citizenshipDecision.baseDifficulty > 6) {
         resolveKaiserreich(G, ctx, mode, optionId, context.resume as Effect[], special);
+        closeDecision(G, ctx);
+        resumeEffects(G, ctx, pending, data);
         return;
       }
       openDecision(G, ctx, decision(
@@ -5513,6 +5515,8 @@ export const resolveCardDecision = (
         special,
         optionId === "sacrifice",
       );
+      closeDecision(G, ctx);
+      resumeEffects(G, ctx, pending, data);
       return;
     }
   }

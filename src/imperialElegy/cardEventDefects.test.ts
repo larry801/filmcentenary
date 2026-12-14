@@ -707,6 +707,24 @@ describe("home card audit fixes", () => {
     expect(roll?.args).toMatchObject({roll: 4, needed: 1, success: true, stabilitySpent: true});
   });
 
+  test("H-AU-8 Kaiserreich resolves and ends the impulse when only one nationality lacks rights", () => {
+    const G = setup("AU", 3);
+    G.persistent.dualMonarchyPlayed = true;
+    G.powers.AU.rights = ["Czechs", "Hungarians", "Serbians", "Poles", "Romanians", "Slovaks", "Croats"];
+    G.powers.AU.citizenship = ["Czechs", "Hungarians", "Serbians", "Poles", "Romanians", "Slovaks", "Croats"];
+    G.powers.AU.stability = 2;
+    G.powers.AU.hand = ["IE-H-AU-8"];
+    G.powers.AU.selectedHomeCard = "IE-H-AU-8";
+    const ctx = makeCtx([], seatOf("AU"), 3);
+    expect(playCard(G, ctx, "IE-H-AU-8", "event")).toBeUndefined();
+    expect(G.pending).toBeNull();
+    expect(G.flags.pendingCard).toBeUndefined();
+    expect(G.resolvingCard).toBeNull();
+    expect(G.impulseCard).toBeNull();
+    expect(G.powers.AU.stability).toBe(3);
+    expect(G.powers.AU.rights).toContain("Italians");
+  });
+
   test("H-AU-7 Habsburg Dynasty still awards the German-minor card marker on its keep branch", () => {
     const G = setup("AU", 3);
     G.powers.AU.hand = ["IE-H-AU-7"];
