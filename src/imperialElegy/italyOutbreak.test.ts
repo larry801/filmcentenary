@@ -309,7 +309,7 @@ describe("25.3 with GW #2 Major Power Entry", () => {
     expect(majorEntryOptions(G, G.gw!.ta[0])).toEqual([]);
   });
 
-  test("GW #2 on turn 0: a 4–6 joins Italy and a 1–3 only shifts it", () => {
+  test("GW #2 on turn 0: a 1–3 has no effect and a 4–6 shifts Italy in and joins", () => {
     const G = fresh();
     setAlliances(G, {});
     unifiedItaly(G, "neutral");
@@ -317,13 +317,13 @@ describe("25.3 with GW #2 Major Power Entry", () => {
     const ta = G.gw!.ta[0];
     G.powers[ta].gwCard = "IE-GW-02";
 
-    // 1–3: Italy shifts to the aligned box but waits.
+    // 1–3: "otherwise no effect" — Italy neither shifts nor joins.
     const onePlay = makeCtx([3], seat(ta));
     const r = playGwCardMove(G, onePlay, "event");
     expect(r).toBeUndefined();
     expect(G.pending?.options.map((o) => o.id)).toEqual(["IT"]);
     expect(resolvePending(G, makeCtx([3], seat(ta)), "IT")).toBeUndefined();
-    expect(G.gw!.italyAlliance).toBe("taAligned");
+    expect(G.gw!.italyAlliance).toBe("neutral");
     expect(G.gw!.italyIn).toBe(false);
 
     // Only one GW #2 exists, so a second copy waits for the next GW turn.
@@ -334,10 +334,28 @@ describe("25.3 with GW #2 Major Power Entry", () => {
     expect(resolvePending(G, makeCtx([4], seat(ta)), "IT")).toBeUndefined();
     expect(G.gw!.italyIn).toBe(true);
     expect(G.flags.italySide).toBe("ta");
-    // A 4+ promotes Italy to committed under the player's, not its own, control.
-    expect(G.gw!.italyAlliance).toBe("taCommitted");
+    // A 4-6 shifts neutral Italy into the chosen alliance's aligned box and joins
+    // under the player's, not its own, control.
+    expect(G.gw!.italyAlliance).toBe("taAligned");
     expect(isIndependentItaly(G)).toBe(false);
     expect(G.gw!.order).toContain("IT");
+  });
+
+  test("GW #2's Italy die gates both the shift and entry even from an aligned box", () => {
+    const G = fresh();
+    setAlliances(G, {});
+    unifiedItaly(G, "neutral");
+    outbreakGreatWar(G, makeCtx([4, 3]), "GE", "IE-A015");
+    const ta = G.gw!.ta[0];
+    // Place Italy in the chosen side's aligned box while still outside the war.
+    G.gw!.italyAlliance = "taAligned";
+    G.gw!.turn = 1;
+    G.powers[ta].gwCard = "IE-GW-02";
+    expect(playGwCardMove(G, makeCtx([2], seat(ta)), "event")).toBeUndefined();
+    expect(resolvePending(G, makeCtx([2], seat(ta)), "IT")).toBeUndefined();
+    // A 1–3 from the chosen aligned box does not promote Italy or join the war.
+    expect(G.gw!.italyAlliance).toBe("taAligned");
+    expect(G.gw!.italyIn).toBe(false);
   });
 
   test("the US path is unchanged: it shifts one box and joins at committed", () => {

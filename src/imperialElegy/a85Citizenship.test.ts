@@ -128,7 +128,7 @@ describe("A85 Hungarian Obstinacy flag scope", () => {
 });
 
 describe("A85 blocks the AU card handlers that grant rights/citizenship", () => {
-  test("A48 Multicultural Empire does nothing while A85 is active", () => {
+  test("A48 Multicultural Empire still loses stability while A85 blocks its grants", () => {
     const G = fresh();
     playA85(G, "UK");
     const stabilityBefore = G.powers.AU.stability;
@@ -138,7 +138,7 @@ describe("A85 blocks the AU card handlers that grant rights/citizenship", () => 
 
     expect(G.powers.AU.rights).toEqual([]);
     expect(G.powers.AU.citizenship).toEqual([]);
-    expect(G.powers.AU.stability).toBe(stabilityBefore);
+    expect(G.powers.AU.stability).toBe(stabilityBefore - 1);
   });
 
   test("A95 Death of Franz Joseph records the death but grants nothing while A85 is active", () => {

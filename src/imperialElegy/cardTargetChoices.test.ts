@@ -15,6 +15,8 @@ import {cardById} from "./engine/deck";
 import {CARDS} from "./constant/cards.data";
 import {SPACES} from "./constant/spaces";
 import {ImperialElegyGameDef} from "./game";
+import {unifyItaly} from "./engine/greatWar";
+import {navalCounterLimit} from "./engine/counters";
 import {
   constructFleet,
   declinePending,
@@ -277,6 +279,28 @@ describe("A74 Berlin Conference", () => {
     expect(seen).toEqual(["GE", "UK", "FR", "GE", "FR"]);
     expect(G.pending).toBeNull();
   });
+
+  test("a real unified Italy's IT-controlled space finds its ally", () => {
+    const G = fresh();
+    unifyItaly(G, ctxFor("GE"), "GE");
+    const italian = Object.keys(G.spaces).find(
+      (id) => SPACES[id as keyof typeof SPACES]?.flashpoints?.includes("italy") && G.spaces[id].control === "IT",
+    );
+    expect(italian).toBeDefined();
+    G.spaces[italian!].ally = "FR";
+    fillAfricaExcept(G, 5);
+    playEvent(G, "IE-A074", "GE");
+
+    const seen: Power[] = [];
+    for (let step = 0; step < 12; step += 1) {
+      const pending = G.pending;
+      if (!pending || pending.kind !== "eventTargetSpace" || optionIds(G).includes("done")) break;
+      seen.push(pending.power);
+      resolvePending(G, ctxFor(pending.power), optionIds(G)[0]);
+    }
+    expect(seen).toEqual(["GE", "UK", "FR", "GE", "FR"]);
+    expect(G.pending).toBeNull();
+  });
 });
 
 // A71 Urabi Revolt
@@ -441,6 +465,7 @@ describe("A92 Naval Arms Race", () => {
     expect(G.powers.RU.flags.navalDiscount).toBe(1);
     expect(G.powers.GE.flags.navalDiscountThrough).toBe(G.turn + 1);
     expect(G.persistent.navalLimitRaised).toBe("GE");
+    expect(navalCounterLimit(G, "GE")).toEqual({squadrons: 4, dreadnoughts: 4});
     expect(G.wtt).toBe(Math.min(5, wttBefore + 1));
     // Both neutral: the shifts are random but must move in opposite directions.
     expect(G.powers.GE.alliance).not.toBe(G.powers.RU.alliance);
@@ -485,6 +510,18 @@ describe("A108 High Seas Fleet", () => {
       .find((unit) => unit.kind === "dreadnought");
     expect(dreadnought?.owner).toBe("FR");
   });
+
+  test("the chosen player may place the dreadnought in an allied friendly port", () => {
+    const G = fresh();
+    G.persistent.dreadnoughts = true;
+    G.spaces.provence.control = "UK";
+    G.powers.UK.alliance = "teAligned";
+    G.powers.FR.alliance = "teAligned";
+    playEvent(G, "IE-A108", "GE");
+    expect(resolvePending(G, ctxFor("GE"), "FR")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventTargetSpace");
+    expect(optionIds(G)).toContain("provence");
+  });
 });
 
 // A96 Empire of the Sun
@@ -528,6 +565,20 @@ describe("A96 Empire of the Sun", () => {
     // Every defending naval unit in or adjacent to the Pacific is eliminated.
     expect(G.units[pacificSquadron.id]).toBeUndefined();
     expect(G.spaces["pacific-ocean"].units).not.toContain(pacificSquadron.id);
+  });
+
+  test("the active defender is still offered the random-card discard", () => {
+    const G = fresh();
+    G.persistent.meiji = true;
+    G.spaces.korea.control = "GE";
+    G.powers.GE.hand = [cardOfCp(2)];
+    playEvent(G, "IE-A096", "GE");
+    expect(resolvePending(G, ctxFor("GE"), "korea")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventChoice");
+    expect(G.pending?.power).toBe("GE");
+    expect(optionIds(G)).toEqual(["discard", "done"]);
+    expect(resolvePending(G, ctxFor("GE", [3]), "done")).toBeUndefined();
+    expect(G.pending).toBeNull();
   });
 
   test("without the discard a 2 is not enough to conquer", () => {

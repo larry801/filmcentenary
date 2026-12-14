@@ -244,6 +244,20 @@ describe("A070 Papal Influence", () => {
     expect(G.powers.AU.cardMarkers).toBe(1);
   });
 
+  test("removes the opposing Rome marker even when the five-ally cap refuses the alliance", () => {
+    const G = setupImperialElegy(makeCtx());
+    for (const space of ["belgium", "netherlands", "hanover", "saxony", "bavaria"]) {
+      G.spaces[space].ally = "FR";
+    }
+    G.spaces.rome.diplomacy = "GE";
+
+    expect(resolveCard(G, makeCtx(), "FR", card)).toBe(true);
+
+    expect(G.spaces.rome.ally).toBeNull();
+    expect(G.spaces.rome.diplomacy).toBeNull();
+    expect(G.log.some((entry) => entry.key === "minorAllyCapRefused" && entry.args?.space === "rome")).toBe(true);
+  });
+
   test("cannot trigger while the player dominates the Italy flashpoint", () => {
     const G = setupImperialElegy(makeCtx());
     for (const space of ["piedmont", "tuscany", "naples", "rome"]) G.spaces[space].control = "FR";

@@ -1031,6 +1031,16 @@ export const outbreakGreatWar = (
   const te = POWERS.filter((p) => sideOf(G, p) === "te");
   const ta = POWERS.filter((p) => sideOf(G, p) === "ta");
   const neutrals = POWERS.filter((p) => sideOf(G, p) === null);
+  // GW-01's "pre-GW player ally" clause: preserve each minor's pre-war ally marker
+  // before the GW can replace it.  The empty string still marks the snapshot as taken.
+  const preMinorAllies: string[] = [];
+  for (const [minor, home] of Object.entries(MINOR_POWER_HOMES)) {
+    const homeAlly = G.spaces[home]?.ally;
+    const alt = Object.values(G.spaces).find((state) => state.control === minor && isPower(state.ally));
+    const ally = isPower(homeAlly) ? homeAlly : alt?.ally;
+    if (isPower(ally)) preMinorAllies.push(`${home}:${ally}`);
+  }
+  G.flags.preGwMinorAllies = preMinorAllies.join(",");
   G.gw = {
     active: true,
     turn: 0,

@@ -145,6 +145,10 @@ describe("A110 Extreme Militarism", () => {
     expect(playCard(charged, makeCtx([], seat("GE")), "IE-A110", "event")).toBeUndefined();
     expect(charged.powers.GE.vp).toBe(before - 1);
     expect(charged.flags["extremeMilitarism_GE"]).toBe(1);
+    // The reserve increase is this power's own reminder, not a global effect.
+    expect(charged.persistent.reserveLimitBonus).toBeUndefined();
+    expect(charged.powers.GE.flags.reserveLimitBonus).toBe(1);
+    expect(charged.powers.UK.flags.reserveLimitBonus).toBeUndefined();
 
     // The outbreak's own stability bank also moves VP, so the refund is read
     // as a diff against an identical state that never played the card.
@@ -207,6 +211,23 @@ describe("A081 Conquest of Central Asia", () => {
     expect(G.units[offAsia.id].space).toBeNull();
   });
 
+  test("demobilization retains only one Asia reserve when Russia has two", () => {
+    const G = fresh();
+    playCentralAsia(G);
+    const secondAsia = placeUnit(G, "RU", "reserveArmy", "central-asia", 2);
+    const offAsia = placeUnit(G, "RU", "reserveArmy", "moscow", 2);
+
+    const report = returnReserveArmies(G);
+    const returned = report.find((entry) => entry.power === "RU")?.unitIds ?? [];
+    const onMap = Object.values(G.units).filter(
+      (unit) => unit.owner === "RU" && unit.kind === "reserveArmy" && unit.space === "central-asia",
+    );
+    expect(onMap).toHaveLength(1);
+    expect(returned).toContain(secondAsia.id);
+    expect(returned).toContain(offAsia.id);
+    expect(G.units[secondAsia.id].space).toBeNull();
+  });
+
   test("the peacetime end phase eliminates the privileged army once it leaves Asia", () => {
     const G = fresh();
     playCentralAsia(G);
@@ -267,6 +288,24 @@ describe("A105 Impulsive Ruler", () => {
     expect(G.cpRemaining).toBe(0);
     expect(G.powers.GE.hand).toHaveLength(1);
     expect(G.deck.length).toBe(deckBefore - 1);
+    expect(G.discard).toContain("IE-A105");
+  });
+
+  test("a non-active response play does not clear the active player's CP", () => {
+    const G = fresh();
+    G.phase = "action";
+    G.activePower = "GE";
+    G.cpRemaining = 2;
+    G.pending = null;
+    G.battle = null;
+    G.powers.GE.hand = [];
+    G.powers.OT.hand = ["IE-A105"];
+    changeWtt(G, 1, makeCtx());
+
+    expect(responseCardEligibility(G, "OT", "IE-A105")).toEqual({ok: true});
+    expect(playResponseCard(G, makeCtx([], seat("OT")), "IE-A105")).toBeUndefined();
+    expect(G.cpRemaining).toBe(2);
+    expect(G.powers.OT.hand).toHaveLength(1);
     expect(G.discard).toContain("IE-A105");
   });
 

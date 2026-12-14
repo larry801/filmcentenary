@@ -55,6 +55,7 @@ import {
   formerlyControlledOwner,
   formerlyControlledRailAllowed,
   gwAllyImpulseFor,
+  gwEntryLocked,
   gwMajorSide,
   hasLoc,
   hostileOwner,
@@ -250,6 +251,10 @@ export const gwLandMoveProblem = (
   // 15.2.3: a reserve army deployed this impulse cannot move.
   if (unit.flags?.deployedThisImpulse === true) {
     return fail("invalidTarget", "A unit deployed this impulse cannot move (15.2.3)");
+  }
+  // GW-01: a power entering the GW cannot move its units until after the active player's next impulse.
+  if (gwEntryLocked(unit)) {
+    return fail("invalidTarget", "A unit entering the Great War cannot move until after the active player's next impulse");
   }
   // 30.1: a formerly controlled space is not friendly, but players may still march into (and out of) it.
   const freeMarchFrom = formerlyControlledMarchAllowed(G, power, unit.space);
@@ -617,6 +622,29 @@ const clearDeployedThisImpulse = (G: ImperialElegyState): void => {
   }
 };
 
+/** GW-01: release a newly entered power's units once the active player's next impulse has passed. */
+const advanceGwEntryLocks = (G: ImperialElegyState, power: Power): void => {
+  for (const unit of Object.values(G.units)) {
+    const flags = unit.flags;
+    const lockPower = flags?.gwEntryLockPower;
+    if (!flags || typeof lockPower !== "string") continue;
+    const stillActive = G.gw !== null &&
+      (G.gw.te.includes(lockPower as Power) || G.gw.ta.includes(lockPower as Power)) &&
+      !G.powers[lockPower as Power]?.eliminated;
+    if (flags.gwEntryLockDone === true || !stillActive) {
+      delete flags.gwEntryLockPower;
+      delete flags.gwEntryLockTurn;
+      delete flags.gwEntryLockDone;
+      continue;
+    }
+    const lockTurn = Number(flags.gwEntryLockTurn ?? -1);
+    if (lockPower === power && (G.gw?.turn ?? 0) > lockTurn) {
+      // The active player's next impulse has begun; units stay frozen through it.
+      flags.gwEntryLockDone = true;
+    }
+  }
+};
+
 const activateImpulse = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -628,7 +656,9 @@ const activateImpulse = (
 ): GwImpulse => {
   G.activePower = power;
   G.turnIndex = index;
-  // 15.2.3/29.3: a unit deployed during the previous impulse may act now.
+  // GW-01 entry locks end after the active player's next impulse; 15.2.3/29.3
+  // deploy markers clear with the new impulse.
+  advanceGwEntryLocks(G, power);
   clearDeployedThisImpulse(G);
   G.flags.gwBonusImpulse = bonus;
   // 26.3: an "IT"/"US" slot is that major's own impulse, run by a player on its side with the major's budget and units.
@@ -1271,6 +1301,7 @@ export const startGwManeuver = (G: ImperialElegyState, ctx: Ctx): GwManeuverBegi
   if (!power) return fail("invalidOrder", "The GW order has no living power");
   for (const p of POWERS) G.powers[p].flags.passedGw = false;
   // 15.2.3/29.3: the maneuver step begins a new impulse.
+  advanceGwEntryLocks(G, power);
   clearDeployedThisImpulse(G);
   G.phase = "gwManeuver";
   G.cpRemaining = 0;
@@ -1935,6 +1966,9 @@ export const performGwManeuver = (
       const units = request.unitIds.map((id) => G.units[id]);
       if (units.some((unit) => !commandsUnit(G, power, unit) || !unit.naval || !unit.space)) {
         return fail("invalidUnit", "Naval movement needs your naval units on the map");
+      }
+      if (units.some((unit) => gwEntryLocked(unit))) {
+        return fail("invalidUnit", "A unit entering the Great War cannot move until after the active player's next impulse");
       }
       const from = units[0]!.space!;
       if (units.some((unit) => unit!.space !== from)) return fail("invalidUnit", "All naval units must start together");

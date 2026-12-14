@@ -292,6 +292,8 @@ export const landBattleBlockerText = (
           return bi(locale, "Only US units may enter the South (32.1).", "只有美国单位可以进入南方（32.1）。");
         case "attackers-deployed-this-impulse":
           return bi(locale, "Every unit that could attack deployed this impulse (15.2.3).", "可进攻的单位本行动轮都刚部署，不能进攻（15.2.3）。");
+        case "attackers-gw-entry-locked":
+          return bi(locale, "Units of a power that just entered the Great War cannot attack until after the active player's next impulse.", "刚参战的小国部队在活跃玩家下一次行动轮结束前不能进攻。");
         case "no-attacker":
           return bi(locale, "No land unit of yours here can attack.", "此处没有可进攻的己方陆军单位。");
         case "no-defender":

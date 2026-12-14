@@ -222,7 +222,7 @@ test("enemy-controlled ports are never used for the return", () => {
 
 // 20.8 — Wars of Independence
 
-test("a +1 WoI marker gains independence, displaces foreign units and costs 1 stability", () => {
+test("a +1 Sepoy WoI marker gives India independence, displaces units and costs 1 stability", () => {
   const G = fresh();
   G.spaces.india.rebellion = {minor: "Sepoy", step: 1, rebels: []};
   const ukArmy = placeUnit(G, "UK", "army", "india", 2);
@@ -232,10 +232,12 @@ test("a +1 WoI marker gains independence, displaces foreign units and costs 1 st
 
   resolveEnd(G, makeCtx());
 
-  expect(G.spaces.india.control).toBe("Sepoy");
+  // 33.2.2: India becomes independent and uncontrollable rather than a
+  // nonexistent "Sepoy" minor power controlling the space.
+  expect(G.spaces.india.control).toBeNull();
+  expect(G.powers.UK.indiaIndependent).toBe(true);
   expect(G.spaces.india.rebellion).toBeNull();
-  // The rebel stays with the new minor; the UK unit is displaced to a LoC (5.7).
-  expect(G.units[rebel.id]?.space).toBe("india");
+  expect(G.units[rebel.id]).toBeUndefined();
   expect(G.units[ukArmy.id]?.space).not.toBe("india");
   expect(G.powers.UK.stability).toBe(before - 1);
 });

@@ -1,7 +1,8 @@
 import {Ctx} from "boardgame.io";
-import {markMinorGwBelligerent} from "./greatWar";
+import {gwMinorBelligerents, markMinorGwBelligerent} from "./greatWar";
 import {
   CardId,
+  GwSide,
   ImperialElegyState,
   PendingDecision,
   PendingOption,
@@ -74,6 +75,7 @@ import {POLAND, isPolandIndependent, polishController, polishHasLoc, polishReser
 import {closeDecision, decision, openDecision, option} from "./pending";
 import {gwExhaustionTurnZero, removesAfterPlay} from "./playability";
 import {influencePlacementProblem, minorAllianceProblem} from "./foreignAffairs";
+import {isIndependentMinor, nonPlayerAllianceRow, rollOffAidOrder} from "./limitedWar";
 import {BALKAN_MINORS} from "./crisisTable";
 import {facedownGwCombatCards, flipGwCombatCardFaceup} from "./combatCards";
 import {GOALS_BY_ID} from "../constant/goals";
@@ -102,7 +104,7 @@ import {checkGermanUnification} from "./victory";
 import {noteGwUnitEliminated} from "./gwMajors";
 import {ALLIANCE_TRACK, allianceMembers, canJoinAlliance, shiftAlliance, sideOfAllianceBox, stepAllianceBox, type AllianceShiftResult} from "./alliance";
 import {initialNonPlayerBuildBox, unitMinor} from "./endPhase";
-import {hasCounterFor, nonPlayerCounterKindFor, nonPlayerHasCounterFor} from "./counters";
+import {hasCounterFor, nonPlayerCounterKindFor, nonPlayerHasCounterFor, raiseNavalCounterLimit} from "./counters";
 import {attemptPacification, pacificationProblem} from "./pacification";
 import {friendlyPort} from "./rules";
 import {
@@ -117,10 +119,11 @@ import {
 } from "./characteristics";
 import {
   eligibleNationalistUprisingSpaces,
+  liberatedPowerFor,
   matchedAuCitizenshipCount,
   minorityNationalitiesFor,
+  nationalityLabel,
 } from "./nationality";
-import {nationalityLabel} from "./nationality";
 import {minorLabel} from "./minorLabel";
 
 export interface EffectContext {
@@ -574,12 +577,25 @@ export const applyWoiIndependence = (
 ): void => {
   const state = G.spaces[space];
   if (!state) return;
-  // 22.1.1: Italian Uprising rebels hand the space to whichever of
-  // Sardinia-Piedmont / Two Sicilies is closer; the rebel army is not that
-  // minor's unit and is displaced (eliminated, as it has no friendly LoC).
+  // A33 Sepoy Mutiny puts a WoI marker in India with a Sepoy rebel army, not a
+  // minor power.  When that marker matures (or A97 grants it independence) the
+  // printed 33.2.2 Indian independence sequence applies, not control by a
+  // phantom "Sepoy" minor.
+  const indiaSepoy = space === "india" && minor === "Sepoy";
   const independentMinor = resolveWoiIndependenceMinor(space, minor);
   if (controller !== null) {
     changeStability(G, controller, -1, ctx, {cause: "other", space});
+  }
+  if (indiaSepoy) {
+    applyIndiaIndependence(G);
+    state.rebellion = null;
+    log(G, undefined, "woiIndependence", {
+      space,
+      minor: "India",
+      stability: controller === null ? 0 : -1,
+      power: controller ?? undefined,
+    });
+    return;
   }
   for (const unitId of [...state.units]) {
     const unit = G.units[unitId];
@@ -926,6 +942,169 @@ const openTargetPower = (
 };
 
 /** Open a "choose a space" decision for a card special; true when no legal space. */
+/** GW-01: one independent minor power per primary home space (no duplicate Qing/Denmark choices). */
+const independentMinorPowersForGw = (
+  G: ImperialElegyState,
+): {minor: string; space: SpaceId}[] => {
+  const out: {minor: string; space: SpaceId}[] = [];
+  for (const [minor, space] of Object.entries(MINOR_POWER_HOMES)) {
+    // The United States is a major-power entry (GW-02), not a minor power.
+    if (minor === "United States") continue;
+    const state = G.spaces[space];
+    if (!state || state.control !== minor) continue;
+    out.push({minor, space});
+  }
+  return out;
+};
+
+const minorIsGwBelligerent = (G: ImperialElegyState, minor: string, space: SpaceId): boolean => {
+  if (gwMinorBelligerents(G).includes(space)) return true;
+  const entries = G.gw?.nonPlayerBelligerents;
+  return Array.isArray(entries) && entries.some(
+    (entry) => entry.eliminated !== true && (entry.power === minor || entry.spaces.includes(space)),
+  );
+};
+
+const gwMinorJoinableSpaces = (G: ImperialElegyState): SpaceId[] =>
+  independentMinorPowersForGw(G)
+    .filter(({minor, space}) => G.spaces[space].strictNeutrality !== true && !minorIsGwBelligerent(G, minor, space))
+    .map(({space}) => space);
+
+const gwMinorMarkableSpaces = (G: ImperialElegyState): SpaceId[] =>
+  independentMinorPowersForGw(G)
+    .filter(({minor, space}) => G.spaces[space].strictNeutrality !== true && !minorIsGwBelligerent(G, minor, space))
+    .map(({space}) => space);
+
+const minorForPrimaryHome = (space: SpaceId): string | null =>
+  Object.entries(MINOR_POWER_HOMES).find(([, home]) => home === space)?.[0] ?? null;
+
+const isBalkanMinorHome = (space: SpaceId): boolean => {
+  const minor = minorForPrimaryHome(space);
+  return minor !== null && (BALKAN_MINORS as readonly string[]).includes(minor);
+};
+
+/** Powder Keg rebel targets: Ottoman-controlled spaces in the Balkans (Istanbul excluded). */
+const powderKegRebelTargets = (G: ImperialElegyState, exclude?: SpaceId): SpaceId[] =>
+  Object.values(SPACES)
+    .filter((s) => (s.flashpoints ?? []).includes("balkans")
+      && s.id !== "istanbul" && s.id !== exclude && G.spaces[s.id].control === "OT")
+    .map((s) => s.id);
+
+/** Powder Keg's ally half: independent Balkan minor powers at the time of the event. */
+const powderKegMinorChoices = (G: ImperialElegyState): string[] =>
+  BALKAN_MINORS.filter((minor) => isIndependentMinor(G, minor));
+
+/**
+ * Powder Keg's second half: the chosen minor gains an army (if able), then
+ * looks for a player ally on the minor power alliance table — 1st/2nd/3rd
+ * choice in order, rolling off a two-player cell — overriding any existing
+ * alliance marker (so it may switch alliances).
+ */
+const applyPowderKegMinor = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  minor: string,
+): void => {
+  const home = MINOR_POWER_HOMES[minor];
+  if (!home || !G.spaces[home]) return;
+  // "that power gains an army (if able)"
+  placeNonPlayerCounter(G, minor, "minorArmy", home, 2);
+  const row = nonPlayerAllianceRow(minor);
+  let ally: Power | null = null;
+  if (row !== null) {
+    for (const choice of row.choices) {
+      if (choice === null) continue;
+      const candidates = choice.candidates.filter(
+        (power) => !G.powers[power]?.eliminated && canGainMinorAlly(G, power, home),
+      );
+      if (candidates.length === 0) continue;
+      if (choice.rollOff && candidates.length > 1) {
+        const rolled = rollOffAidOrder(candidates, () => die(ctx, 6));
+        log(G, undefined, "minorAidRoll", {
+          minor,
+          order: rolled.order.join(","),
+          rolls: rolled.rolls.map((entry) => `${entry.power}:${entry.roll}`).join(","),
+        });
+        ally = rolled.order[0] ?? null;
+      } else {
+        ally = candidates[0] ?? null;
+      }
+      if (ally !== null) break;
+    }
+  }
+  if (ally !== null) {
+    gainMinorAlliance(G, ally, home);
+  }
+};
+
+/** The minor's pre-GW player ally, snapshotted at the GW outbreak (legacy states fall back to the marker). */
+const preGwMinorAlly = (G: ImperialElegyState, space: SpaceId): Power | null => {
+  if (typeof G.flags.preGwMinorAllies === "string") {
+    const raw = G.flags.preGwMinorAllies;
+    for (const entry of raw.split(",").filter(Boolean)) {
+      const [home, ally] = entry.split(":");
+      if (home === space && isPower(ally)) return ally;
+    }
+    return null;
+  }
+  const ally = G.spaces[space]?.ally;
+  return isPower(ally) ? ally : null;
+};
+
+const gwSideMembers = (G: ImperialElegyState, side: GwSide): Power[] => {
+  const list = side === "te" ? G.gw?.te ?? [] : G.gw?.ta ?? [];
+  return list.filter((p) => isPower(p) && G.powers[p] !== undefined && !G.powers[p].eliminated);
+};
+
+/** GW-01 "on a side of your choice", excluding a side that fights its pre-GW ally (Balkan powers excepted). */
+const gwMinorJoinSides = (G: ImperialElegyState, space: SpaceId): GwSide[] => {
+  const out: GwSide[] = [];
+  for (const side of ["te", "ta"] as GwSide[]) {
+    if (gwSideMembers(G, side).length === 0) continue;
+    if (!isBalkanMinorHome(space)) {
+      const ally = preGwMinorAlly(G, space);
+      if (ally !== null && !G.powers[ally]?.eliminated) {
+        const allySide = G.gw?.te.includes(ally) ? "te" : G.gw?.ta.includes(ally) ? "ta" : null;
+        if (allySide !== null && allySide !== side) continue;
+      }
+    }
+    out.push(side);
+  }
+  return out;
+};
+
+/** Commit GW-01's successful entry: controller marker, one army (if able), and the printed entry lock. */
+const applyGwMinorEntry = (
+  G: ImperialElegyState,
+  owner: Power,
+  space: SpaceId,
+  side: GwSide,
+  controller: Power,
+  roll: number,
+): void => {
+  const minor = minorForPrimaryHome(space);
+  if (minor === null) return;
+  const state = G.spaces[space];
+  state.ally = controller;
+  state.diplomacy = null;
+  markMinorGwBelligerent(G, space);
+  // "The minor power gains one army (if able)."
+  placeNonPlayerCounter(G, minor, "minorArmy", space, 2);
+  // "When a power enters the GW its units cannot move or attack until after
+  // the active player's next impulse."  `advanceGwEntryLocks` lifts the stamp.
+  const lockTurn = G.gw?.turn ?? 0;
+  for (const unit of Object.values(G.units)) {
+    if (unit.owner !== minor) continue;
+    unit.flags = {
+      ...(unit.flags ?? {}),
+      gwEntryLockPower: owner,
+      gwEntryLockTurn: lockTurn,
+      gwEntryLockDone: false,
+    };
+  }
+  log(G, owner, "gwMinorJoined", {space, side, controller, roll});
+};
+
 const openSpecialSpace = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -935,11 +1114,12 @@ const openSpecialSpace = (
   prompt: string,
   resume: Effect[],
   promptZh?: string,
+  decisionPower: Power = actor,
 ): boolean => {
   if (spaces.length === 0) return true;
   openDecision(G, ctx, decision(
     "eventTargetSpace",
-    actor,
+    decisionPower,
     prompt,
     spaces.map((id) => option(id, spaceLabel(id, "en"), undefined, false, spaceLabel(id, "zh_CN"))),
     {resume, special: handler},
@@ -1595,6 +1775,9 @@ export const resolveAmericanCivilWarEndPhase = (
   const total = raw + drm;
   const independent = total >= 6;
   log(G, undefined, "acwRoll", {roll: raw, drm, total, independent});
+  // "All powers that supported the CSA gain a -1 card marker." The sentence is
+  // unconditional: support costs the marker whether or not the CSA wins out.
+  for (const power of supporters) G.powers[power].cardMarkers -= 1;
   if (!independent) return {roll: raw, drm, independent: false};
   G.persistent.csaIndependent = true;
   // "the power with the most counters in The South gains a permanent alliance
@@ -1615,8 +1798,6 @@ export const resolveAmericanCivilWarEndPhase = (
     G.powers[winner].colonialKeys += 1;
     log(G, winner, "csaAlly", {space: "the-south"});
   }
-  // "All powers that supported the CSA gain a -1 card marker."
-  for (const power of supporters) G.powers[power].cardMarkers -= 1;
   return {roll: raw, drm, independent: true};
 };
 
@@ -1759,7 +1940,10 @@ const openWorldsFairStep = (
   const rest = [...queue];
   while (rest.length > 0) {
     const power = rest[0];
-    const discardable = G.powers[power].hand.filter((id) => cardById(id).type !== "mandatory");
+    const discardable = G.powers[power].hand.filter((id) => {
+      const type = cardById(id).type;
+      return type !== "mandatory" && type !== "mandatoryResponse";
+    });
     if (G.powers[power].eliminated || discardable.length === 0) {
       rest.shift();
       continue;
@@ -1889,10 +2073,14 @@ const berlinConferenceOrder = (
   if (G.persistent.italyUnified === true) {
     // "A player allied with Italy places Italy's markers; if Italy has no ally
     // the active player places them." Italy rides on its ally's marker.
+    // Unified Italy controls its spaces with the non-player id "IT" (legacy
+    // states may still say "Italy"), and its ally marker rides on those spaces.
     const ally = POWERS.find(
-      (p) => p !== actor && Object.values(SPACES).some(
-        (s) => G.spaces[s.id].control === "Italy" && G.spaces[s.id].ally === p,
-      ),
+      (p) => p !== actor && Object.values(SPACES).some((s) => {
+        const state = G.spaces[s.id];
+        const control = state?.control;
+        return (control === "IT" || control === "Italy") && state?.ally === p;
+      }),
     );
     order.push({seat: ally ?? actor, label: "Italy"});
   }
@@ -2266,6 +2454,7 @@ const applyNavalArmsRace = (G: ImperialElegyState, ctx: Ctx, actor: Power, targe
     const current = String(G.persistent.navalLimitRaised ?? "").split(",").filter(Boolean);
     for (const power of raised) {
       if (!current.includes(power)) current.push(power);
+      raiseNavalCounterLimit(G, power);
       G.powers[power].flags.navalLimitRaised = 4;
       G.powers[power].flags.navalSquadronLimit = 4;
       G.powers[power].flags.navalDreadnoughtLimit = 4;
@@ -2373,10 +2562,7 @@ const resolveCardChain = (
     case "gwMinorPowerEntry": {
       const stage = String(context.stage ?? "");
       if (stage === "mode") {
-        const minors = Object.values(SPACES)
-          .filter((s) => s.minorHome && G.spaces[s.id].control === s.minorHome && !s.keyType)
-          .filter((s) => G.spaces[s.id].strictNeutrality !== true)
-          .map((s) => s.id);
+        const minors = optionId === "neutral" ? gwMinorMarkableSpaces(G) : gwMinorJoinableSpaces(G);
         if (minors.length === 0) {
           finishCardChain(G, ctx, pending);
           return;
@@ -2396,12 +2582,12 @@ const resolveCardChain = (
         ));
         return;
       }
-      const space = optionId as SpaceId;
-      if (!G.spaces[space]) {
-        finishCardChain(G, ctx, pending);
-        return;
-      }
       if (stage === "neutral") {
+        const space = optionId as SpaceId;
+        if (!gwMinorMarkableSpaces(G).includes(space)) {
+          finishCardChain(G, ctx, pending);
+          return;
+        }
         // "place a strict neutrality marker on a minor power; powers with a
         // strict neutrality marker cannot join the GW."
         G.spaces[space].strictNeutrality = true;
@@ -2409,18 +2595,79 @@ const resolveCardChain = (
         finishCardChain(G, ctx, pending);
         return;
       }
-      // The roll branch: 5+ joins on the active player's side.
-      const minorHome = SPACES[space]?.minorHome;
-      const roll = die(ctx, 6);
-      if (minorHome && roll >= 5) {
-        G.spaces[space].ally = owner;
-        // GW-01 draws the minor into the GW (25.2.1): record it as a belligerent
-        // the same way a `**` crisis result does.
-        markMinorGwBelligerent(G, space);
-        placeNonPlayerCounter(G, minorHome, "minorArmy", space, 2);
-        log(G, owner, "gwMinorJoined", {space, roll});
-      } else {
-        log(G, owner, "gwMinorDeclined", {space, roll});
+      if (stage === "join") {
+        const space = optionId as SpaceId;
+        if (!gwMinorJoinableSpaces(G).includes(space)) {
+          finishCardChain(G, ctx, pending);
+          return;
+        }
+        const roll = die(ctx, 6);
+        if (roll < 5) {
+          log(G, owner, "gwMinorDeclined", {space, roll});
+          finishCardChain(G, ctx, pending);
+          return;
+        }
+        const sides = gwMinorJoinSides(G, space);
+        if (sides.length === 0) {
+          log(G, owner, "gwMinorDeclined", {space, roll});
+          finishCardChain(G, ctx, pending);
+          return;
+        }
+        openDecision(G, ctx, decision(
+          "eventChoice",
+          owner,
+          "Minor Power Entry: choose the side the minor joins",
+          sides.map((side) => option(
+            side,
+            side === "te" ? "Triple Entente" : "Triple Alliance",
+            undefined,
+            false,
+            side === "te" ? "协约国" : "同盟国",
+          )),
+          {resume, special: "gwMinorPowerEntry", stage: "side", owner, space, roll, required: true},
+          undefined,
+          "小国参战：选择该小国加入的一方",
+        ));
+        return;
+      }
+      if (stage === "side") {
+        const space = context.space as SpaceId;
+        const side = optionId as GwSide;
+        if (!gwMinorJoinableSpaces(G).includes(space) || !gwMinorJoinSides(G, space).includes(side)) {
+          finishCardChain(G, ctx, pending);
+          return;
+        }
+        const members = gwSideMembers(G, side);
+        if (members.length === 0) {
+          finishCardChain(G, ctx, pending);
+          return;
+        }
+        openDecision(G, ctx, decision(
+          "eventTargetPower",
+          owner,
+          "Minor Power Entry: choose an alliance member to control the minor",
+          powerOptions(members),
+          {resume, special: "gwMinorPowerEntry", stage: "controller", owner, space, side, roll: context.roll, required: true},
+          undefined,
+          "小国参战：选择一个同盟成员控制该小国",
+        ));
+        return;
+      }
+      if (stage === "controller") {
+        const space = context.space as SpaceId;
+        const side = context.side as GwSide;
+        const controller = optionId as Power;
+        if (
+          !gwMinorJoinableSpaces(G).includes(space) ||
+          !gwMinorJoinSides(G, space).includes(side) ||
+          !gwSideMembers(G, side).includes(controller)
+        ) {
+          finishCardChain(G, ctx, pending);
+          return;
+        }
+        applyGwMinorEntry(G, owner, space, side, controller, Number(context.roll ?? 0));
+        finishCardChain(G, ctx, pending);
+        return;
       }
       finishCardChain(G, ctx, pending);
       return;
@@ -2577,7 +2824,10 @@ const resolveCardChain = (
         applyStabilityOrCardChoice(G, ctx, owner, optionId);
         applied = true;
       }
-      if (applied && rollBackfire) {
+      // The backfire die is rolled once, when the victim resolves the printed
+      // effect.  Resolving the actor's own backfire choice is the end of the
+      // card, not a second trigger.
+      if (applied && stage !== "backfireChoice" && rollBackfire) {
         const roll = die(ctx, 6);
         log(G, owner, "stabilityOrCardBackfire", {roll, target: target ?? null});
         if (roll === 1) {
@@ -2585,7 +2835,7 @@ const resolveCardChain = (
           if (openStabilityOrCardChoice(G, ctx, owner, next)) return;
         }
       }
-      if (applied && actorStability) {
+      if (applied && stage !== "backfireChoice" && actorStability) {
         changeStability(G, owner, 1, ctx);
         log(G, owner, "stabilityOrCardGain", {amount: 1});
       }
@@ -2695,7 +2945,7 @@ const resolveCardChain = (
       if (context.stage === "power") {
         const target = optionId as Power;
         const ports = Object.values(SPACES)
-          .filter((s) => (s.ports?.length ?? 0) > 0 && G.spaces[s.id].control === target)
+          .filter((s) => (s.ports?.length ?? 0) > 0 && friendlyPort(G, target, s.id))
           .map((s) => s.id);
         if (ports.length === 0) {
           log(G, target, "noLegalTarget", {card: G.resolvingCard});
@@ -2728,9 +2978,9 @@ const resolveCardChain = (
           finishCardChain(G, ctx, pending);
           return;
         }
-        // The defender may discard a random card for -1; it is only worth a
-        // decision when the defender is a different player with a card in hand.
-        if (controller !== owner && randomDiscardCandidates(G, controller).length > 0) {
+        // The defender may discard a random card for -1; even when the active
+        // player also controls the target, that seat makes the printed choice.
+        if (randomDiscardCandidates(G, controller).length > 0) {
           openDecision(G, ctx, decision(
             "eventChoice",
             controller,
@@ -3217,6 +3467,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "boxerRebellion": {
+      let boxersPlaced = 0;
       for (const id of ["shandong-peninsula", "shanghai", "guangzhou"]) {
         // Printed: "…if they contain a player control marker."  A Qing China
         // marker is a minor's, not a player's, so the Boxers do not appear in
@@ -3225,21 +3476,25 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
           // "Place a reduced Boxer army": a rebel counter with one step.
           const rebel = placeNonPlayerCounter(G, "REBEL:Boxer", "rebelArmy", id, 1);
           if (rebel) {
+            boxersPlaced += 1;
             G.spaces[id].rebellion = {minor: "Boxer", step: 0, rebels: [rebel.id]};
           }
         }
       }
       // "All players with control markers in Qing China gain a -1 card marker
       // until all the rebels are destroyed… players do not lose this -1 card
-      // marker until all the Boxers are eliminated." Hence a persistent marker.
-      const marked = new Set<Power>();
-      for (const [spaceId, state] of Object.entries(G.spaces)) {
-        if (SPACES[spaceId]?.minorHome !== "Qing China") continue;
-        if (isPower(state.control)) marked.add(state.control);
-      }
-      for (const power of marked) {
-        G.powers[power].persistentCardMarkers = (G.powers[power].persistentCardMarkers ?? 0) - 1;
-        G.persistent[`boxerCardMarker_${power}`] = 1;
+      // marker until all the Boxers are eliminated." Without a Boxer on the map
+      // there is no rebellion to outlast, so the marker is not imposed.
+      if (boxersPlaced > 0) {
+        const marked = new Set<Power>();
+        for (const [spaceId, state] of Object.entries(G.spaces)) {
+          if (SPACES[spaceId]?.minorHome !== "Qing China") continue;
+          if (isPower(state.control)) marked.add(state.control);
+        }
+        for (const power of marked) {
+          G.powers[power].persistentCardMarkers = (G.powers[power].persistentCardMarkers ?? 0) - 1;
+          G.persistent[`boxerCardMarker_${power}`] = 1;
+        }
       }
       return true;
     }
@@ -3252,9 +3507,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     case "quagmire": {
       // "Give a -1 card marker to any player that is pacifying a space.
       // Additionally, decrease the value of their pacification marker by 2 to a
-      // minimum of 0." Targets are spaces with a live (>0) pacification marker.
+      // minimum of 0." A 0-value marker is still a marker (12.11).
       const candidates = Object.values(SPACES)
-        .filter((s) => (G.spaces[s.id]?.pacification ?? 0) > 0)
+        .filter((s) => hasPacificationMarker(G, s.id))
         .map((s) => s.id);
       if (candidates.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
@@ -3295,7 +3550,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // 9.1.5: "Once its event is resolved, the player… does not get any CP… but
       // instead draws another card." `playCard` grants the CP, so clear it here.
       if (G.resolvingCard === "IE-A105") {
-        G.cpRemaining = 0;
+        // A response play does not spend (or clear) the active seat's CP.
+        if (G.flags.resolvingResponseCard !== true) G.cpRemaining = 0;
         changeWtt(G, 1, ctx, "IE-A105");
         drawCards(G, ctx, actor, 1);
         log(G, actor, "impulsiveRuler", {wtt: G.wtt});
@@ -3421,7 +3677,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       G.powers.FR.cardMarkers -= 1;
       const candidates = Object.values(SPACES)
         .filter((s) => (s.region === "asia" || s.region === "africa" || s.region === "northAmerica")
-          && G.spaces[s.id].control === "FR")
+          && G.spaces[s.id].control === "FR"
+          && !hasPacificationMarker(G, s.id))
         .map((s) => s.id);
       if (candidates.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
@@ -3444,7 +3701,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       const preferred = ["indochina", "mexico"].filter((id) =>
         G.spaces[id] && !isPower(G.spaces[id].control) && G.spaces[id].control !== "United States");
       const general = legalSpaces(G, actor, {uncontrolled: true})
-        .filter((id) => !preferred.includes(id));
+        .filter((id) => !preferred.includes(id)
+          && !isNavalBox(id)
+          && influencePlacementProblem(G, actor, id) === null);
       return openSpecialSpace(
         G,
         ctx,
@@ -3465,9 +3724,10 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "multiculturalEmpire": {
-      // A85 Hungarian Obstinacy blocks both branches of the card.
-      if (auCitizenshipBlocked(G)) return true;
+      // "Decrease Austrian stability by 1." A85 only bars granting rights or
+      // citizenship; the stability clause still applies.
       changeStability(G, "AU", -1, ctx);
+      if (auCitizenshipBlocked(G)) return true;
       // "If The Dual Monarchy has been played choose: (1) Austria grants rights
       // to one nationality, or (2) attempts citizenship, succeeding on a roll of 4+."
       if (G.persistent.dualMonarchyPlayed !== true && G.persistent.dualMonarchy !== true) {
@@ -3565,28 +3825,47 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
         "Eastern Orthodoxy: choose a Balkan minor power",
         resume,
         "东正教：选择一个巴尔干小国",
+        "RU",
       );
     }
     case "powderKeg": {
       // Rule 23.1: the card data raises the WTT first; this is the "rest of the
-      // text". Errata: place 2 rebel armies in OT Balkan spaces (not Istanbul) with
-      // a 0 WoI marker each; the two-different-spaces clause is dropped.
-      const candidates = Object.values(SPACES)
-        .filter((s) => (s.flashpoints ?? []).includes("balkans")
-          && s.id !== "istanbul" && G.spaces[s.id].control === "OT")
-        .map((s) => s.id);
-      if (candidates.length === 0) {
+      // text". The card prints two halves joined by OR: rebel armies in the
+      // Balkans, or an independent Balkan minor gains an army and looks for a
+      // player ally on the alliance table.
+      const rebels = powderKegRebelTargets(G);
+      const minors = powderKegMinorChoices(G);
+      if (rebels.length === 0 && minors.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
         return true;
       }
+      const modeOptions: ReturnType<typeof option>[] = [];
+      if (rebels.length > 0) {
+        modeOptions.push(option(
+          "rebel",
+          "Place 2 rebel armies in Ottoman-controlled Balkan spaces",
+          undefined,
+          false,
+          "在奥斯曼控制的巴尔干空间放置 2 支叛军",
+        ));
+      }
+      if (minors.length > 0) {
+        modeOptions.push(option(
+          "ally",
+          "Choose an independent Balkan minor power",
+          undefined,
+          false,
+          "选择一个独立的巴尔干小国",
+        ));
+      }
       openDecision(G, ctx, decision(
-        "eventTargetSpace",
+        "eventChoice",
         actor,
-        "Powder Keg: choose an Ottoman-controlled Balkan space for the first rebel army",
-        spaceOptions(G, candidates),
-        {resume, special: handler, stage: "keg1", required: true},
+        "Powder Keg: choose how this event resolves",
+        modeOptions,
+        {resume, special: handler, stage: "mode", required: true},
         undefined,
-        "火药桶：为第一支叛军选择奥斯曼控制的巴尔干空间",
+        "火药桶：选择本事件的结算方式",
       ));
       return false;
     }
@@ -3662,7 +3941,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "theUnitedStates": {
-      if (G.persistent.acw) return true;
+      if (G.persistent.acw || G.persistent.csaIndependent) return true;
       // "American Trade: draw one card and gain a +1 card marker. OR Carry a Big
       // Stick: place an American control marker in either Mexico or Japan." No die.
       const targets = ["mexico", "japan"].filter((id) => G.spaces[id]);
@@ -3691,10 +3970,14 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       if (dominatedFlashpoints(G, actor).includes("italy")) return true;
       if (!G.spaces[PAPAL_STATES_SPACE]) return true;
       if (G.spaces[PAPAL_STATES_SPACE].ally === actor) {
-        // Already allied: reach one of the other Italian minor powers.
-        const targets = italianMinorSpaces(G).filter(
-          (id) => id !== PAPAL_STATES_SPACE && G.spaces[id]?.ally !== actor,
-        );
+        // Already allied: "you can target any Italian minor power with this
+        // event" (the Printed Special's +1 marker may still apply even when the
+        // chosen minor is already an ally).
+        const targets = italianMinorSpaces(G).filter((id) => id !== PAPAL_STATES_SPACE);
+        if (targets.length === 0) {
+          if (papalInfluenceCardBonus(G, actor)) G.powers[actor].cardMarkers += 1;
+          return true;
+        }
         return openSpecialSpace(
           G,
           ctx,
@@ -3706,6 +3989,13 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
           "教宗影响：选择另一个意大利小国结盟",
         );
       }
+      // "Remove an opposing player's diplomacy or ally marker in the Rome
+      // space if one is present. Then gain an alliance with the Papal States."
+      // The removal is its own clause, so it stands even if the 4.2.1 cap
+      // refuses the new alliance.
+      const rome = G.spaces[PAPAL_STATES_SPACE];
+      if (isPower(rome.ally) && rome.ally !== actor) rome.ally = null;
+      if (isPower(rome.diplomacy) && rome.diplomacy !== actor) rome.diplomacy = null;
       allyItalianMinor(G, actor, PAPAL_STATES_SPACE);
       if (papalInfluenceCardBonus(G, actor)) G.powers[actor].cardMarkers += 1;
       return true;
@@ -3823,7 +4113,10 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // "Flip a 0 WoI marker to its +1 side. A space with a +1 WoI marker
       // immediately gains independence." The chosen space runs 20.8's sequence.
       const targets = Object.values(SPACES)
-        .filter((s) => G.spaces[s.id]?.rebellion?.step === 0)
+        .filter((s) => {
+          const rebellion = G.spaces[s.id]?.rebellion;
+          return rebellion?.step === 0 && rebellion.minor !== "Boxer";
+        })
         .map((s) => s.id);
       if (targets.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
@@ -4188,6 +4481,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
             || HABSBURG_GERMAN_MINORS.includes(s.id)))
         .map((s) => s.id);
       if (candidates.length === 0) {
+        awardHabsburgGermanBonus(G);
         log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
         return true;
       }
@@ -4329,13 +4623,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     case "gwMinorPowerEntry": {
       // "Choose an independent minor power and roll; on 5+ it joins the GW on a
       // side of your choice. OR place a strict neutrality marker (cannot join)."
-      const minors = Object.values(SPACES)
-        .filter((s) => s.minorHome && G.spaces[s.id].control === s.minorHome && !s.keyType)
-        .map((s) => s.id);
-      // The neutrality branch needs a minor that is not already marked; the
-      // join branch needs one that is.
-      const joinable = minors.filter((id) => G.spaces[id].strictNeutrality !== true);
-      const markable = minors.filter((id) => G.spaces[id].strictNeutrality !== true);
+      const joinable = gwMinorJoinableSpaces(G);
+      const markable = gwMinorMarkableSpaces(G);
       if (joinable.length === 0 && markable.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
         return true;
@@ -4880,13 +5169,17 @@ const moveFrenchInterventionEf = (G: ImperialElegyState, unitId: string, space: 
 };
 
 /** "After playing this card, if you are allied with at least two German minor powers gain a +1 card marker." */
-const finishHabsburgDynasty = (G: ImperialElegyState, ctx: Ctx, space: SpaceId): void => {
-  gainMinorAlliance(G, "AU", space);
+const awardHabsburgGermanBonus = (G: ImperialElegyState): void => {
   const germanAllies = HABSBURG_GERMAN_MINORS.filter((id) => G.spaces[id]?.ally === "AU");
   if (germanAllies.length >= 2) {
     G.powers.AU.cardMarkers += 1;
     log(G, "AU", "habsburgCardMarker", {minors: germanAllies.join(",")});
   }
+};
+
+const finishHabsburgDynasty = (G: ImperialElegyState, ctx: Ctx, space: SpaceId): void => {
+  gainMinorAlliance(G, "AU", space);
+  awardHabsburgGermanBonus(G);
 };
 
 /**
@@ -4903,14 +5196,15 @@ const resolveKaiserreich = (
   sacrificeStability = false,
 ): void => {
   if (mode === "citizenship") {
-    const decision = canGrantCitizenship(G, "AU", nationality, {sacrificeStability});
+    const decision = canGrantCitizenship(G, "AU", nationality, {sacrificeStability, forgoStability: true});
     if (!decision.allowed) {
       changeStability(G, "AU", 1, ctx);
       log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
       return;
     }
-    if (sacrificeStability && decision.requiresStabilityLoss) changeStability(G, "AU", -1, ctx);
-    else changeStability(G, "AU", 1, ctx);
+    // "Gain 1 stability… before rolling you may forgo the stability increase
+    // for +2 DRM": forgoing leaves stability unchanged (net 0), not -1.
+    if (!(sacrificeStability && decision.requiresStabilityLoss)) changeStability(G, "AU", 1, ctx);
     const roll = die(ctx, 6);
     const success = roll >= decision.rollNeeded;
     if (success) grantAuCitizenship(G, nationality);
@@ -5026,24 +5320,101 @@ export const resolveCardDecision = (
     resumeEffects(G, ctx, pending, data);
     return;
   }
+  if (special === "powderKeg" && context.stage === "mode") {
+    if (optionId === "rebel") {
+      const candidates = powderKegRebelTargets(G);
+      if (candidates.length === 0) {
+        log(G, actor, "noLegalTarget", {card: G.resolvingCard});
+        closeDecision(G, ctx);
+        resumeEffects(G, ctx, pending, data);
+        return;
+      }
+      openDecision(G, ctx, decision(
+        "eventTargetSpace",
+        actor,
+        "Powder Keg: choose an Ottoman-controlled Balkan space for the first rebel army",
+        spaceOptions(G, candidates),
+        {resume: context.resume, special, stage: "keg1", required: true},
+        undefined,
+        "火药桶：为第一支叛军选择奥斯曼控制的巴尔干空间",
+      ));
+      return;
+    }
+    const choices = powderKegMinorChoices(G);
+    if (choices.length === 0) {
+      log(G, actor, "noLegalTarget", {card: G.resolvingCard});
+      closeDecision(G, ctx);
+      resumeEffects(G, ctx, pending, data);
+      return;
+    }
+    openDecision(G, ctx, decision(
+      "eventTargetSpace",
+      actor,
+      "Powder Keg: choose an independent Balkan minor power",
+      choices.map((minor) => option(
+        MINOR_POWER_HOMES[minor],
+        minorLabel(minor, "en"),
+        undefined,
+        false,
+        minorLabel(minor, "zh_CN"),
+      )),
+      {resume: context.resume, special, stage: "minor", required: true},
+      undefined,
+      "火药桶：选择一个独立的巴尔干小国",
+    ));
+    return;
+  }
+  if (special === "powderKeg" && context.stage === "minor") {
+    const space = optionId as SpaceId;
+    const minor = minorForPrimaryHome(space);
+    if (minor !== null && powderKegMinorChoices(G).includes(minor)) {
+      applyPowderKegMinor(G, ctx, minor);
+    } else {
+      log(G, actor, "noLegalTarget", {card: G.resolvingCard});
+    }
+    closeDecision(G, ctx);
+    resumeEffects(G, ctx, pending, data);
+    return;
+  }
   if (special === "powderKeg" && (context.stage === "keg1" || context.stage === "keg2")) {
     const space = optionId as SpaceId;
+    const legal = powderKegRebelTargets(G).includes(space);
+    if (!legal) {
+      log(G, actor, "noLegalTarget", {card: G.resolvingCard});
+      closeDecision(G, ctx);
+      resumeEffects(G, ctx, pending, data);
+      return;
+    }
     G.spaces[space].rebellion = G.spaces[space].rebellion ?? {minor: "Balkans", step: 0, rebels: []};
     const rebel = placeNonPlayerCounter(G, "REBEL:Balkans", "rebelArmy", space, 2);
     if (rebel) G.spaces[space].rebellion!.rebels.push(rebel.id);
     if (context.stage === "keg1") {
+      // "they must be placed in two different spaces unless turn 5 or later"
+      const secondCandidates = powderKegRebelTargets(G, G.turn < 5 ? space : undefined);
+      if (secondCandidates.length === 0) {
+        log(G, actor, "noLegalTarget", {card: G.resolvingCard});
+        closeDecision(G, ctx);
+        resumeEffects(G, ctx, pending, data);
+        return;
+      }
       openDecision(G, ctx, decision(
         "eventTargetSpace",
         actor,
         "Powder Keg: choose an Ottoman-controlled Balkan space for the second rebel army",
-        spaceOptions(G, Object.values(SPACES)
-          .filter((s) => (s.flashpoints ?? []).includes("balkans")
-            && s.id !== "istanbul" && G.spaces[s.id].control === "OT")
-          .map((s) => s.id)),
-        {resume: context.resume, special, stage: "keg2", required: true},
+        spaceOptions(G, secondCandidates),
+        {resume: context.resume, special, stage: "keg2", firstSpace: space, required: true},
         undefined,
         "火药桶：为第二支叛军选择奥斯曼控制的巴尔干空间",
       ));
+      return;
+    }
+    // On turns 1-4, the second decision's option list already excluded the first
+    // space; keep the guard here too for legacy saves or direct calls.
+    const firstSpace = context.firstSpace as SpaceId | undefined;
+    if (G.turn < 5 && firstSpace !== undefined && space === firstSpace) {
+      log(G, actor, "noLegalTarget", {card: G.resolvingCard});
+      closeDecision(G, ctx);
+      resumeEffects(G, ctx, pending, data);
       return;
     }
     closeDecision(G, ctx);
@@ -5081,6 +5452,7 @@ export const resolveCardDecision = (
       log(G, "AU", "minorAllianceRemoved", {space, by: ally});
     }
     if (optionId === "remove") finishHabsburgDynasty(G, ctx, space);
+    else awardHabsburgGermanBonus(G);
     closeDecision(G, ctx);
     resumeEffects(G, ctx, pending, data);
     return;
@@ -5112,7 +5484,7 @@ export const resolveCardDecision = (
       }
       // "Before rolling, you may forgo the stability increase to apply a +2
       // DRM to the citizenship roll."
-      const citizenshipDecision = canGrantCitizenship(G, "AU", optionId);
+      const citizenshipDecision = canGrantCitizenship(G, "AU", optionId, {forgoStability: true});
       if (!citizenshipDecision.stabilitySacrificeAvailable || citizenshipDecision.existingCitizenships + citizenshipDecision.baseDifficulty > 6) {
         resolveKaiserreich(G, ctx, mode, optionId, context.resume as Effect[], special);
         return;
@@ -5234,6 +5606,12 @@ export const resolveCardDecision = (
       if (G.discard.includes(optionId) && ["response", "combat"].includes(cardById(optionId).type)) {
         G.discard = G.discard.filter((id) => id !== optionId);
         G.powers[actor].hand.push(optionId);
+        // "it cannot be played this impulse": stamp the retrieved card until the
+        // impulse hands over (`clearActionImpulseSpend` clears the list).
+        const locked = String(G.powers[actor].flags.cannotPlayThisImpulse ?? "")
+          .split(",").filter(Boolean);
+        if (!locked.includes(optionId)) locked.push(optionId);
+        G.powers[actor].flags.cannotPlayThisImpulse = locked.join(",");
       }
       closeDecision(G, ctx);
       resumeEffects(G, ctx, pending, data);
@@ -5395,11 +5773,12 @@ export const resolveCardDecision = (
         const moving = Object.values(G.units).filter(
           (u) => u.kind === "expeditionary" && u.owner === "FR" && u.space !== null && u.space !== space,
         );
-        if (canPlace && moving.length > 0) {
-          const options: PendingOption[] = [option("place", "Place a new EF", undefined, false, "放置新的远征军")];
-          for (const unit of moving) {
-            options.push(option(`move:${unit.id}`, `Move the EF in ${spaceLabel(unit.space!, "en")}`, undefined, false, `移动${spaceLabel(unit.space!, "zh_CN")}的远征军`));
-          }
+        const options: PendingOption[] = [];
+        if (canPlace) options.push(option("place", "Place a new EF", undefined, false, "放置新的远征军"));
+        for (const unit of moving) {
+          options.push(option(`move:${unit.id}`, `Move the EF in ${spaceLabel(unit.space!, "en")}`, undefined, false, `移动${spaceLabel(unit.space!, "zh_CN")}的远征军`));
+        }
+        if (options.length > 1) {
           openDecision(G, ctx, decision(
             "eventChoice",
             "FR",
@@ -5412,7 +5791,7 @@ export const resolveCardDecision = (
           return;
         }
         if (canPlace) placeUnit(G, "FR", "expeditionary", space, 1);
-        else if (moving.length > 0) moveFrenchInterventionEf(G, moving[0].id, space);
+        else if (moving.length === 1) moveFrenchInterventionEf(G, moving[0].id, space);
         attemptPacification(G, ctx, "FR", space, 0);
       }
     } else if (special === "papalInfluence") {
@@ -5426,27 +5805,33 @@ export const resolveCardDecision = (
     } else if (special === "declineOfQing") {
       if (!rejectIndependentIndiaMarker(G, actor, space, "control")) setSpaceControl(G, space, actor);
     } else if (special === "nationalistUprising") {
-      const nationalities = SPACES[space]?.nationalities ?? ["Rebels"];
-      G.spaces[space].rebellion = {minor: "Rebels", step: 0, rebels: []};
-      const rebel = placeNonPlayerCounter(G, `REBEL:${nationalities[0]}`, "rebelArmy", space, 2);
+      const controller = G.spaces[space].control;
+      const minorities = minorityNationalitiesFor(G, space, controller);
+      const nationality = minorities[0] ?? SPACES[space]?.nationalities?.[0] ?? "Rebels";
+      const minor = liberatedPowerFor(space, nationality);
+      G.spaces[space].rebellion = {minor, step: 0, rebels: []};
+      const rebel = placeNonPlayerCounter(G, `REBEL:${minor}`, "rebelArmy", space, 2);
       if (rebel) G.spaces[space].rebellion!.rebels.push(rebel.id);
       // "The controlling player must either decrease stability by 1 or discard a
-      // random card." The victim chooses; an empty hand resolves at the answer step.
-      const controller = G.spaces[space].control as Power;
-      if (isPower(controller) && randomDiscardCandidates(G, controller).length > 0) {
-        openDecision(G, ctx, decision(
-          "eventChoice",
-          controller,
-          "Nationalist Uprising: decrease stability by 1 or discard a random card",
-          [
-            option("stability", "Decrease stability by 1", undefined, false, "稳定度 -1"),
-            option("discard", "Discard a random card", undefined, false, "随机弃 1 张牌"),
-          ],
-          {resume: context.resume, special, stage: "victimChoice", required: true},
-          undefined,
-          "民族起义：稳定 -1 或随机弃 1 张牌",
-        ));
-        return;
+      // random card." With no discardable card the stability loss is forced.
+      if (isPower(controller)) {
+        if (randomDiscardCandidates(G, controller).length > 0) {
+          openDecision(G, ctx, decision(
+            "eventChoice",
+            controller,
+            "Nationalist Uprising: decrease stability by 1 or discard a random card",
+            [
+              option("stability", "Decrease stability by 1", undefined, false, "稳定度 -1"),
+              option("discard", "Discard a random card", undefined, false, "随机弃 1 张牌"),
+            ],
+            {resume: context.resume, special, stage: "victimChoice", required: true},
+            undefined,
+            "民族起义：稳定 -1 或随机弃 1 张牌",
+          ));
+          return;
+        }
+        changeStability(G, controller, -1, ctx);
+        log(G, controller, "stabilityOrCard", {choice: "stability"});
       }
     } else if (special === "mahdistWar") {
       placeNonPlayerCounter(G, "REBEL:Mahdi", "rebelArmy", space, 1);

@@ -365,13 +365,79 @@ describe("23.1 the inciting card's post-WTT text", () => {
     expect(resolvePending(G, next("0"), "roll")).toBeUndefined();
     expect(G.gw).toBeNull();
     expect(G.wtt).toBe(4);
-    // No outbreak, so "the rest of the text is followed": the errata gives the
-    // placement to the player (one space may take both armies).
+    // No outbreak, so "the rest of the text is followed": choose the rebel half.
+    expect(G.pending?.kind).toBe("eventChoice");
+    expect(G.pending!.options.map((o) => o.id)).toEqual(["rebel", "ally"]);
+    expect(resolvePending(G, next("0"), "rebel")).toBeUndefined();
     expect(G.pending?.kind).toBe("eventTargetSpace");
-    resolvePending(G, next("0"), "bosnia-herzegovina");
-    resolvePending(G, next("0"), "bosnia-herzegovina");
+    expect(resolvePending(G, next("0"), "bosnia-herzegovina")).toBeUndefined();
+    // Before turn 5 the two armies must go to different Ottoman Balkan spaces.
+    expect(G.pending?.kind).toBe("eventTargetSpace");
+    expect(G.pending!.options.map((o) => o.id)).not.toContain("bosnia-herzegovina");
+    expect(resolvePending(G, next("0"), "serbia")).toBeUndefined();
     expect(G.pending).toBeNull();
     expect(G.spaces["bosnia-herzegovina"].rebellion).not.toBeNull();
+    expect(G.spaces.serbia.rebellion).not.toBeNull();
+  });
+
+  test("a Powder Keg minor-power half gains an army and finds its table ally", () => {
+    const G = fresh();
+    G.spaces.serbia.control = "Serbia";
+    G.spaces.serbia.ally = "FR";
+    const armiesBefore = Object.values(G.units).filter(
+      (unit) => unit.owner === "Serbia" && unit.kind === "minorArmy",
+    ).length;
+    armCard(G, "IE-A053");
+    // Conference ends the crisis; then the Balkans table rolls RU (4) over AU (2).
+    const next = scripted([5, 4, 2]);
+    expect(playCard(G, next("0"), "IE-A053", "event")).toBeUndefined();
+    expect(resolvePending(G, next("0"), "roll")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventChoice");
+    expect(resolvePending(G, next("0"), "ally")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventTargetSpace");
+    expect(G.pending!.options.map((o) => o.id)).toContain("serbia");
+    expect(resolvePending(G, next("0"), "serbia")).toBeUndefined();
+    expect(G.pending).toBeNull();
+    // "even if it already has an alliance (it may switch alliances)"
+    expect(G.spaces.serbia.ally).toBe("RU");
+    expect(G.spaces.serbia.control).toBe("Serbia");
+    const armiesAfter = Object.values(G.units).filter(
+      (unit) => unit.owner === "Serbia" && unit.kind === "minorArmy",
+    ).length;
+    expect(armiesAfter).toBe(armiesBefore + 1);
+    expect(G.log.some((entry) => entry.key === "minorAidRoll" && entry.args?.minor === "Serbia")).toBe(true);
+  });
+
+  test("a Powder Keg ally search falls through an ineligible first choice", () => {
+    const G = fresh();
+    G.spaces.serbia.control = "Serbia";
+    G.spaces.serbia.ally = "FR";
+    G.powers.RU.eliminated = true;
+    G.powers.AU.eliminated = true;
+    armCard(G, "IE-A053");
+    const next = scripted([5]);
+    playCard(G, next("0"), "IE-A053", "event");
+    resolvePending(G, next("0"), "roll");
+    resolvePending(G, next("0"), "ally");
+    expect(resolvePending(G, next("0"), "serbia")).toBeUndefined();
+    expect(G.pending).toBeNull();
+    expect(G.spaces.serbia.ally).toBe("FR");
+  });
+
+  test("a Powder Keg on turn 5 or later may put both rebel armies in one space", () => {
+    const G = fresh();
+    G.turn = 5;
+    armCard(G, "IE-A053");
+    const next = scripted([5]);
+    playCard(G, next("0"), "IE-A053", "event");
+    resolvePending(G, next("0"), "roll");
+    resolvePending(G, next("0"), "rebel");
+    expect(resolvePending(G, next("0"), "bosnia-herzegovina")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventTargetSpace");
+    expect(G.pending!.options.map((o) => o.id)).toContain("bosnia-herzegovina");
+    expect(resolvePending(G, next("0"), "bosnia-herzegovina")).toBeUndefined();
+    expect(G.pending).toBeNull();
+    expect(G.spaces["bosnia-herzegovina"].rebellion?.rebels).toHaveLength(2);
   });
 
   test("a Powder Keg outbreak ignores its rebel-placement text", () => {

@@ -151,6 +151,20 @@ describe("A083 Quagmire", () => {
     resolvePending(G, makeCtx([], seatOf(G.pending!.power), 3), "south-africa");
     expect(G.spaces["south-africa"].pacification).toBe(0);
   });
+
+  test("offers a 0-value pacification marker and still gives the card marker", () => {
+    const G = setup("GE");
+    G.spaces["south-africa"].control = "UK";
+    G.spaces["south-africa"].pacification = 0;
+    G.spaces["south-africa"].pacificationMarker = true;
+    G.powers.GE.hand = ["IE-A083"];
+    playCard(G, makeCtx([], "0", 3), "IE-A083", "event");
+    expect(G.pending?.options.map((o: any) => o.id)).toContain("south-africa");
+    resolvePending(G, makeCtx([], seatOf(G.pending!.power), 3), "south-africa");
+    expect(G.spaces["south-africa"].pacification).toBe(0);
+    expect(G.spaces["south-africa"].pacificationMarker).toBe(true);
+    expect(G.powers.UK.cardMarkers).toBe(-1);
+  });
 });
 
 // §3.3 — A080 Machine Guns scope
@@ -492,6 +506,17 @@ describe("A032 American Civil War end-phase roll", () => {
     expect(G.powers.FR.cardMarkers).toBe(-1);
   });
 
+  test("supporters still pay the -1 card marker when the CSA fails to win out", () => {
+    const G = withAcw();
+    G.spaces["the-south"].diplomacy = "UK";
+    placeUnit(G, "FR", "squadron", "the-south", 2);
+    const result = resolveAmericanCivilWarEndPhase(G, makeCtx([1]));
+    expect(result?.independent).toBe(false);
+    expect(G.persistent.csaIndependent).toBeUndefined();
+    expect(G.powers.UK.cardMarkers).toBe(-1);
+    expect(G.powers.FR.cardMarkers).toBe(-1);
+  });
+
   test("is inert without the American Civil War", () => {
     const G = setup("GE");
     expect(resolveAmericanCivilWarEndPhase(G, makeCtx([6]))).toBeNull();
@@ -548,6 +573,15 @@ describe("printed OR clauses are player choices", () => {
     expect(G.pending?.options.map((o: any) => o.id)).toContain("pass");
   });
 
+  test("A107 World's Fair refuses to offer a mandatory response card", () => {
+    const G = setup("GE");
+    G.powers.GE.hand = ["IE-A105", "IE-A021", "IE-A107"];
+    playCard(G, makeCtx([], seatOf("GE"), 3), "IE-A107", "event");
+    const ids = G.pending?.options.map((o: any) => o.id) ?? [];
+    expect(ids).toContain("discard:IE-A021");
+    expect(ids).not.toContain("discard:IE-A105");
+  });
+
   test("A109 Revolution of 1905 asks Russia instead of always discarding", () => {
     // A109 is a response card, so it is resolved through the response window;
     // call the shared resolver directly to inspect the decision it opens.
@@ -561,7 +595,18 @@ describe("printed OR clauses are player choices", () => {
   test("A052 Eastern Orthodoxy lets Russia pick the Balkan minor", () => {
     const G = play("IE-A052", "GE");
     expect(G.pending?.kind).toBe("eventTargetSpace");
+    expect(G.pending?.power).toBe("RU");
     expect((G.pending?.options.length ?? 0)).toBeGreaterThan(0);
+  });
+
+  test("A068 The United States is inert once the CSA is independent", () => {
+    const G = setup("GE");
+    G.persistent.csaIndependent = true;
+    const ctx = makeCtx([], seatOf("GE"));
+    // Direct handler guard: playability also denies the event.
+    expect(resolveCard(G, ctx, "GE", cardById("IE-A068"))).toBe(true);
+    expect(G.pending).toBeNull();
+    expect(G.powers.GE.cardMarkers).toBe(setup("GE").powers.GE.cardMarkers);
   });
 
   test("A051 Polish Revolt lets the actor pick the victim", () => {
@@ -570,8 +615,29 @@ describe("printed OR clauses are player choices", () => {
   });
 
   test("A045 Folie de Grandeur lets France pick the space", () => {
-    const G = play("IE-A045", "GE");
+    const G = setup("GE", 3);
+    // Give France an eligible colonial space without an existing marker.
+    G.spaces.tunisia.control = "FR";
+    G.spaces.tunisia.pacification = 0;
+    G.spaces.tunisia.pacificationMarker = false;
+    G.powers.GE.hand = ["IE-A045"];
+    expect(playCard(G, makeCtx([], seatOf("GE"), 3), "IE-A045", "event")).toBeUndefined();
     expect(G.pending?.kind).toBe("eventTargetSpace");
+    expect(G.pending!.options.map((option: {id: string}) => option.id)).toContain("tunisia");
+  });
+
+  test("A045 Folie de Grandeur skips spaces that already carry a pacification marker", () => {
+    const G = setup("FR", 3);
+    G.powers.FR.hand = ["IE-A045"];
+    G.spaces.algeria.control = "FR";
+    G.spaces.algeria.pacification = 0;
+    G.spaces.algeria.pacificationMarker = true;
+    G.spaces.tunisia.control = "FR";
+    expect(playCard(G, makeCtx([], seatOf("FR"), 3), "IE-A045", "event")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventTargetSpace");
+    const ids = G.pending!.options.map((option: {id: string}) => option.id);
+    expect(ids).toContain("tunisia");
+    expect(ids).not.toContain("algeria");
   });
 
   test("H-AU-7 Habsburg Dynasty lets Austria pick the minor", () => {
@@ -616,5 +682,48 @@ describe("printed OR clauses are player choices", () => {
     playCard(G, makeCtx([], seatOf("AU"), 3), "IE-A048", "event");
     expect(G.pending?.kind).toBe("eventChoice");
     expect(G.pending?.options.map((o: any) => o.id)).toEqual(["rights", "citizenship"]);
+  });
+});
+
+describe("home card audit fixes", () => {
+  test("H-AU-8 Kaiserreich forgoing the stability gain is net 0 and grants +2 DRM", () => {
+    const G = setup("AU", 3);
+    G.persistent.dualMonarchyPlayed = true;
+    G.powers.AU.rights = ["Hungarians"];
+    G.powers.AU.citizenship = [];
+    G.powers.AU.stability = 2;
+    G.powers.AU.hand = ["IE-H-AU-8"];
+    G.powers.AU.selectedHomeCard = "IE-H-AU-8";
+    const ctx = makeCtx([4], seatOf("AU"), 3);
+    expect(playCard(G, ctx, "IE-H-AU-8", "event")).toBeUndefined();
+    expect(resolvePending(G, ctx, "citizenship")).toBeUndefined();
+    expect(resolvePending(G, ctx, "Hungarians")).toBeUndefined();
+    expect(G.pending?.options.map((o: any) => o.id)).toEqual(["keep", "sacrifice"]);
+    expect(resolvePending(G, ctx, "sacrifice")).toBeUndefined();
+    // Forgoing the printed +1 leaves stability unchanged, not at -1.
+    expect(G.powers.AU.stability).toBe(2);
+    expect(G.powers.AU.citizenship).toEqual(["Hungarians"]);
+    const roll = G.log.find((entry: any) => entry.key === "auCitizenshipRoll");
+    expect(roll?.args).toMatchObject({roll: 4, needed: 1, success: true, stabilitySpent: true});
+  });
+
+  test("H-AU-7 Habsburg Dynasty still awards the German-minor card marker on its keep branch", () => {
+    const G = setup("AU", 3);
+    G.powers.AU.hand = ["IE-H-AU-7"];
+    G.powers.AU.selectedHomeCard = "IE-H-AU-7";
+    G.spaces.bavaria.ally = "GE";
+    G.spaces.saxony.ally = "AU";
+    G.spaces.hanover.ally = "AU";
+    const markers = G.powers.AU.cardMarkers;
+    const ctx = makeCtx([], seatOf("AU"), 3);
+    expect(playCard(G, ctx, "IE-H-AU-7", "event")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventTargetSpace");
+    expect(resolvePending(G, ctx, "bavaria")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventChoice");
+    expect(resolvePending(G, ctx, "keep")).toBeUndefined();
+    // Keeping Bavaria's German alliance marker skips the alliance, but Austria
+    // is still allied with Saxony and Hanover after playing the card.
+    expect(G.spaces.bavaria.ally).toBe("GE");
+    expect(G.powers.AU.cardMarkers).toBe(markers + 1);
   });
 });

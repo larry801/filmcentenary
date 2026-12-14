@@ -470,7 +470,7 @@ export const HandTray = (props: HandTrayProps) => {
         <div className="ie-hand-meta">
           {!gwActive && <IEChip>{t.cpChain}: {me.cpChain.length}/2</IEChip>}
           {saveList.length > 0 && <IEChip>{t.savedCards}: {saveList.map(homeCardTitle).join(", ")}</IEChip>}
-          {responseInHand && <IEChip>{t.responseCard}: {hand.filter((id) => cardById(id).type === "response").length}</IEChip>}
+          {responseInHand && <IEChip>{t.responseCard}: {hand.filter((id) => ["response", "mandatoryResponse"].includes(cardById(id).type)).length}</IEChip>}
           {me.industryCard && <IEChip>{t.industryCard}: {homeCardTitle(me.industryCard)}</IEChip>}
         </div>
         {decisionPeek && (

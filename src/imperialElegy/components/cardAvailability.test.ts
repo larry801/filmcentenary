@@ -237,6 +237,22 @@ describe("cardAvailability", () => {
     expect(a.reasons).toContain("Resolve the pending decision first.");
   });
 
+  test("Impulsive Ruler shows its response control when the WTT trigger is live", () => {
+    const G = game(0);
+    G.powers.GE.hand = ["IE-A105"];
+    G.flags.wttIncreasedTurn = G.turn;
+
+    const triggered = cardAvailability(input(G, "IE-A105"));
+    expect(triggered.responseOk).toBe(true);
+    expect(triggered.showResponse).toBe(true);
+    expect(triggered.eventModeOk).toBe(false);
+
+    delete G.flags.wttIncreasedTurn;
+    const quiet = cardAvailability(input(G, "IE-A105"));
+    expect(quiet.responseOk).toBe(false);
+    expect(quiet.showResponse).toBe(false);
+  });
+
   test("Indian Ocean Arms Trade's normal event needs a reduced rebel", () => {
     // A65's grey box is a standard impulse event; with no reduced rebel it states why.
     const G = game(0);
