@@ -2,7 +2,7 @@ import {Controller, controllerName, isPower, MinorPower, minorName, Power, power
 import {cardById} from "./constant/cards";
 import {MINOR_DIPLOMACY} from "./data/minorDiplomacy";
 import {WORLD_SETTLEMENT_BY_ID} from "./data/world";
-import {SPACES, SPACE_BY_ID, spaceName} from "./mapData";
+import {KEY_SPACES, SPACES, SPACE_BY_ID, spaceName} from "./mapData";
 import {ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
 import {atWar, allied, defenderLandCount, friendlyControlled, isCityRebelsTarget, isFortifiedSpace, landNeighbors, minorAvailable, ottomanTributeTargets, ownersWithLand, ownersWithNaval, totalLand, totalNaval, zonePorts} from "./util";
@@ -132,15 +132,17 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
         case "vq-044": {
             const capture = G.lastCapture;
             return capture !== undefined && capture.impulse === G.impulse && capture.attacker === power &&
-                G.spaces[capture.space]?.control === power ? [spaceOption(capture.space)] : [];
+                isFortifiedSpace(G, capture.space) && G.spaces[capture.space]?.control === power ? [spaceOption(capture.space)] : [];
         }
         case "vq-046": {
             // The card is played by the power that just captured a key; the
             // defender is the only legal target, so the capturing power and
             // unowned powers are filtered out.
             const capture = G.lastCapture;
-            if (capture === undefined || capture.impulse !== G.impulse) return [];
-            return POWERS.filter((target) => target !== capture.attacker && ownerOf(G, target) !== undefined)
+            if (capture === undefined || capture.impulse !== G.impulse || !KEY_SPACES.includes(capture.space) ||
+                capture.attacker !== power) return [];
+            const defenders = capture.defenders ?? POWERS.filter((target) => target !== capture.attacker && ownerOf(G, target) !== undefined);
+            return defenders.filter((target) => target !== capture.attacker && ownerOf(G, target) !== undefined)
                 .map(powerOption);
         }
         case "vq-048": {

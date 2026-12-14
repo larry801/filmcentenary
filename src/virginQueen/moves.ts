@@ -2513,14 +2513,21 @@ const resolveParisMass = (G: VQGame, target?: string): void => {
     pushLog(G, "Paris is Worth a Mass: the Protestant takes Paris and moves the Huguenot capital there.");
 };
 
-const resolveDayOfBarricades = (G: VQGame): void => {
-    if (allied(G, "france", "spain") || G.spaces.paris.control === "spain") return;
+const canPlayDayOfBarricades = (G: VQGame): boolean => {
+    if (allied(G, "france", "spain")) return false;
     const neighbors = landNeighbors("paris").map((neighbor) => neighbor.id);
     const controlled = neighbors.filter((id) => G.spaces[id]?.control === "spain").length;
-    if (controlled < 2) return;
+    if (controlled < 2) return false;
     const spanish = ["paris", ...neighbors].reduce((total, id) => total + (G.spaces[id]?.land.spain?.regular ?? 0), 0);
     const guise = G.leaders.guise;
-    if (spanish < 4 || guise === undefined || !["paris", ...neighbors].includes(guise.location)) return;
+    return spanish >= 4 && guise !== undefined && ["paris", ...neighbors].includes(guise.location);
+};
+
+const resolveDayOfBarricades = (G: VQGame, target?: string): void => {
+    if (!canPlayDayOfBarricades(G) || target === "decline") return;
+    if (target !== undefined && target !== "take") return;
+    const neighbors = landNeighbors("paris").map((neighbor) => neighbor.id);
+    const guise = G.leaders.guise!;
     const parisLeaders = [...G.spaces.paris.leaders];
     G.spaces.paris.land = {};
     G.spaces.paris.leaders = [];
@@ -2991,7 +2998,8 @@ const resolveItalianExpert = (G: VQGame, p: Power, target?: string): void => {
 const resolveSack = (G: VQGame, ctx: Ctx, attacker: Power, target?: string): void => {
     if (target === undefined || G.spaces[target] === undefined || G.spaces[target].control !== attacker) return;
     // Sack! requires a recent capture this impulse by the playing power.
-    if (G.lastCapture === undefined || G.lastCapture.impulse !== G.impulse || G.lastCapture.attacker !== attacker) return;
+    if (G.lastCapture === undefined || G.lastCapture.impulse !== G.impulse || G.lastCapture.attacker !== attacker ||
+        G.lastCapture.space !== target || !isFortifiedSpace(G, target)) return;
     const defenders = new Set<Power>();
     for (const neighbor of landNeighbors(target)) {
         const state = G.spaces[neighbor.id];
@@ -3016,14 +3024,16 @@ const resolveSack = (G: VQGame, ctx: Ctx, attacker: Power, target?: string): voi
     }
 };
 
-const resolveSpanishFury = (G: VQGame, ctx: Ctx, target?: string): void => {
+const resolveSpanishFury = (G: VQGame, ctx: Ctx, attacker: Power, target?: string): void => {
     if (target === undefined || !isPower(target)) return;
     // Printed text: "Use after an assault captures a key."  `lastCapture` is
     // set by the assault that took the space, so the card belongs to that
     // capturing power — not to Spain.  Played by anyone else it has no effect.
-    if (G.lastCapture === undefined || G.lastCapture.impulse !== G.impulse) return;
-    const attacker = G.lastCapture.attacker;
-    if (target === attacker) return;
+    const capture = G.lastCapture;
+    if (capture === undefined || capture.impulse !== G.impulse || !KEY_SPACES.includes(capture.space) ||
+        capture.attacker !== attacker) return;
+    const defenders = capture.defenders ?? POWERS.filter((power) => power !== capture.attacker && ownerOf(G, power) !== undefined);
+    if (!defenders.includes(target) || target === attacker) return;
     const cards = G.powers[target].cards.filter((id) => cardById(id).kind !== "home");
     if (cards.length === 0) {
         pushLog(G, "Spanish Fury: the defender has no cards to seize.");
@@ -3327,7 +3337,7 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
     } else if (handler === "scurvy") {
         resolveScurvy(G, target);
     } else if (handler === "spanishFury") {
-        resolveSpanishFury(G, ctx, target);
+        resolveSpanishFury(G, ctx, p, target);
     } else if (handler === "sack") {
         resolveSack(G, ctx, p, target);
     } else if (handler === "italianExpert") {
@@ -3377,7 +3387,7 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
     } else if (handler === "blackQueen") {
         resolveBlackQueen(G, ctx, p, target);
     } else if (handler === "dayOfTheBarricades") {
-        resolveDayOfBarricades(G);
+        resolveDayOfBarricades(G, target);
     } else if (handler === "actOfAbjuration") {
         resolveActOfAbjuration(G, ctx, p);
     } else if (handler === "parisIsWorthAMass") {
@@ -3557,6 +3567,21 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
     if (args.asEvent === true && cardHandler === "untimelyDeath" && G.scenario !== "tutorial" && !canPlayUntimelyDeath(G, args.target)) return INVALID_MOVE;
     if (args.asEvent === true && cardHandler === "moriscoRevolt" &&
         !(atWar(G, "ottoman", "spain") && G.morisco === undefined)) return INVALID_MOVE;
+    if (args.asEvent === true && cardHandler === "sack" &&
+        (args.target === undefined || G.lastCapture === undefined || G.lastCapture.impulse !== G.impulse ||
+            G.lastCapture.attacker !== p || G.lastCapture.space !== args.target ||
+            !isFortifiedSpace(G, args.target) || G.spaces[args.target]?.control !== p)) return INVALID_MOVE;
+    if (args.asEvent === true && cardHandler === "spanishFury") {
+        const capture = G.lastCapture;
+        const defenders = capture?.defenders ?? (capture === undefined ? [] :
+            POWERS.filter((target) => target !== capture.attacker && ownerOf(G, target) !== undefined));
+        if (capture === undefined || capture.impulse !== G.impulse || !KEY_SPACES.includes(capture.space) ||
+            capture.attacker !== p || args.target === undefined || !isPower(args.target) ||
+            !defenders.includes(args.target) || ownerOf(G, args.target) === undefined) return INVALID_MOVE;
+    }
+    if (args.asEvent === true && cardHandler === "dayOfTheBarricades" &&
+        (p !== "spain" || !canPlayDayOfBarricades(G) ||
+            (args.target !== undefined && args.target !== "take" && args.target !== "decline"))) return INVALID_MOVE;
     if (args.asEvent === true && cardHandler === "spanishPayShipsSeized" && p === "spain") return INVALID_MOVE;
     if (args.asEvent === true && cardHandler === "louiseOfLorraine" && p === "ottoman") return INVALID_MOVE;
     if (args.asEvent === true && cardHandler === "virginQueen" &&

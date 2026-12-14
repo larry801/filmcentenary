@@ -4565,9 +4565,10 @@ export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): bool
     const defendersListLeft = totalLand(G, space, defendersList);
     const attackerLeft = totalLand(G, space, [p]);
     if (defendersListLeft === 0 && aHits > 0 && attackerLeft > 0) {
+        const defenders = isPower(s.control) ? [s.control] : [];
         s.control = p;
         delete s.siege;
-        G.lastCapture = {space, attacker: p, impulse: G.impulse};
+        G.lastCapture = {space, attacker: p, impulse: G.impulse, defenders};
         // Card #6 Selim II: seizing the marked Cyprus target awards 1 VP.
         checkCyprusVp(G, p, space);
         // Rule 15.1 step 9: naval units and naval leaders in a captured port go

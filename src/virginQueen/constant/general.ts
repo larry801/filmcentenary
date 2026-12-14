@@ -1060,7 +1060,7 @@ export interface VQGame {
     lostNavalCombatImpulse?: {impulse: number; owners: Controller[]};
     rebellionAreasThisImpulse?: {impulse: number; areas: string[]};
     /** Most recent fortress capture; gates Sack! (#44) and Spanish Fury (#46). */
-    lastCapture?: {space: string; attacker: Power; impulse: number};
+    lastCapture?: {space: string; attacker: Power; impulse: number; defenders?: Power[]};
     /**
      * Rule 6.3: the physical pool of 30 treasure counters.  The pool is
      * *exhaustible*: every draw removes one counter, and a spent counter goes to
