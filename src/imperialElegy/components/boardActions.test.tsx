@@ -54,6 +54,7 @@ import {setupImperialElegy} from "../engine/setup";
 import {placeUnit, removeUnit} from "../engine/effects";
 import {useBoardModel} from "./useBoardModel";
 import {BoardLayout} from "./BoardLayout";
+import {MapPanel} from "./MapPanel";
 import {nextStep} from "./nextStep";
 import {beginGwImpulse} from "../engine/gwImpulse";
 import {createWarState} from "../engine/limitedWar";
@@ -127,6 +128,16 @@ const walk = (node: unknown, visit: (element: React.ReactElement<any>) => void):
     try { walk((el.type as (p: any) => unknown)(el.props), visit); } catch {}
   }
   walk(el.props?.children, visit);
+};
+
+/** The one map the shell renders, before `walk` expands its hooks. */
+const mapElement = (tree: React.ReactElement): React.ReactElement<any> => {
+  let found: React.ReactElement<any> | undefined;
+  walk(tree, (element) => {
+    if (element.type === MapPanel) found = element;
+  });
+  if (found === undefined) throw new Error("no MapPanel");
+  return found;
 };
 
 const byTestId = (tree: React.ReactElement, testId: string): React.ReactElement<any> | undefined => {
@@ -254,6 +265,28 @@ describe("next step", () => {
     expect(core.setTrayOpen).toHaveBeenCalledWith(true);
     expect(core.setTrayExpanded).toHaveBeenCalledWith(false);
     expect(core.moves.decide).not.toHaveBeenCalled();
+  });
+
+  test("selecting a space on a phone leaves the dock closed", () => {
+    const phone = modelFor(fresh("GE"));
+    phone.core.isPhone = true;
+    phone.core.setMobileTab = jest.fn();
+    phone.core.setTrayOpen = jest.fn();
+    phone.core.setPanelOpen = jest.fn();
+    mapElement(<BoardLayout model={phone}/>).props.onSelect("berlin");
+    // The selected-space card is the map's own action entry; the 40dvh dock
+    // used to cover the map on every pick.
+    expect(phone.core.setTrayOpen).not.toHaveBeenCalled();
+    expect(phone.core.setMobileTab).not.toHaveBeenCalled();
+    expect(phone.core.setPanelOpen).not.toHaveBeenCalled();
+
+    const desktop = modelFor(fresh("GE"));
+    desktop.core.setMobileTab = jest.fn();
+    desktop.core.setTrayOpen = jest.fn();
+    desktop.core.setPanelOpen = jest.fn();
+    mapElement(<BoardLayout model={desktop}/>).props.onSelect("berlin");
+    expect(desktop.core.setPanelOpen).toHaveBeenCalledWith(true);
+    expect(desktop.core.setTrayOpen).not.toHaveBeenCalled();
   });
 
   test("read-only viewers never receive private budget or navigation", () => {

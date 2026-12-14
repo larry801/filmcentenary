@@ -94,6 +94,12 @@ export interface MapPanelProps {
    * `hidden` while closed, so its controls are always in the DOM.
    */
   menuDefaultOpen?: boolean;
+  /**
+   * A phone has no room for the map's own chips: the labels toggle moves into
+   * the View menu and the framing bar drops the 3D/Sheet chip (Presentation
+   * already switches the face).
+   */
+  phone?: boolean;
 }
 
 export const MapPanel = ({
@@ -103,14 +109,16 @@ export const MapPanel = ({
   directMoveEnabled = false, onDirectMoveChange, directMove = null,
   onOpenReference, onOpenOrders,
   renderActions, mpit = null, fullscreen = false, onToggleFullscreen, hud, menuDefaultOpen = false,
+  phone = false,
 }: MapPanelProps) => {
   // The printed map is 6693 units wide (four pixels per space on a phone), so it
   // opens on the seat's capital and every theatre is one press away.
   const capital = (viewer !== null ? POWER_DEFS[viewer]?.capital : undefined) as SpaceId | undefined;
   const [labels, setLabels] = React.useState(true);
-  const layerToggle = <button type="button" className="ie-layer-toggle" data-testid="ie-map-layers"
+  const toggleLabels = () => setLabels((visible) => !visible);
+  const layerToggle = phone ? undefined : <button type="button" className="ie-layer-toggle" data-testid="ie-map-layers"
     aria-pressed={labels} title={bi(locale, "Toggle place names", "切换地名图层")}
-    onClick={() => setLabels((visible) => !visible)}>{bi(locale, "Labels", "地名图层")}</button>;
+    onClick={toggleLabels}>{bi(locale, "Labels", "地名图层")}</button>;
   const [theatre, setTheatre] = React.useState("capital");
   // The atlas is split into three playable sheets. `null` is the whole printed board, which the "Whole map" chip still offers.
   const [section, setSection] = React.useState<MapSectionId | null>(null);
@@ -429,7 +437,7 @@ export const MapPanel = ({
               <span className="ie-view-label">{bi(locale, "Full screen", "全屏")}</span>
             </button>
           )}
-          {onViewChange && <button type="button" className="ie-view-chip" data-testid="ie-switch-view"
+          {onViewChange && !phone && <button type="button" className="ie-view-chip" data-testid="ie-switch-view"
             onClick={() => onViewChange(showTable ? "sheet" : "table")}>
             {showTable ? bi(locale, "Sheet", "平面图") : "3D"}
           </button>}
@@ -517,6 +525,18 @@ export const MapPanel = ({
                       {bi(locale, "Flat", "平放")}
                     </button>
                   </>
+                )}
+                {phone && (
+                  <button
+                    type="button"
+                    className={`ie-view-chip${labels ? " selected" : ""}`}
+                    data-testid="ie-map-layers-menu"
+                    aria-pressed={labels}
+                    title={bi(locale, "Toggle place names", "切换地名图层")}
+                    onClick={toggleLabels}
+                  >
+                    {bi(locale, "Labels", "地名图层")}
+                  </button>
                 )}
               </div>
             </div>
