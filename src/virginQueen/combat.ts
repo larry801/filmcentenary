@@ -241,19 +241,23 @@ const finishCasualties = (G: VQGame, ctx: Ctx): void => {
     }
     if (battle.phase === "assault") {
         if (battle.treachery && attackerUnits > defenderUnits) {
+            const control = G.spaces[battle.location].control;
+            const defenders = isPower(control) ? [control] : [];
             for (const owner of battle.defenders) delete G.spaces[battle.location].land[owner];
             captureLeaders(G, battle.location, battle.defenders, battle.attacker);
             G.spaces[battle.location].control = battle.attacker;
             delete G.spaces[battle.location].siege;
-            G.lastCapture = {space: battle.location, attacker: battle.attacker, impulse: G.impulse};
+            G.lastCapture = {space: battle.location, attacker: battle.attacker, impulse: G.impulse, defenders};
             checkCyprusVp(G, battle.attacker, battle.location);
             endBattle(G, ctx);
             return;
         }
         if (attackerUnits > 0 && defenderUnits === 0 && battle.hitCounts!.attacker > 0) {
+            const control = G.spaces[battle.location].control;
+            const defenders = isPower(control) ? [control] : [];
             G.spaces[battle.location].control = battle.attacker;
             delete G.spaces[battle.location].siege;
-            G.lastCapture = {space: battle.location, attacker: battle.attacker, impulse: G.impulse};
+            G.lastCapture = {space: battle.location, attacker: battle.attacker, impulse: G.impulse, defenders};
             checkCyprusVp(G, battle.attacker, battle.location);
         } else if (attackerUnits <= defenderUnits) {
             delete G.spaces[battle.location].siege;

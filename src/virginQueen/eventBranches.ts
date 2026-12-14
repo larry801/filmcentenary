@@ -495,6 +495,11 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             }
             break;
         }
+        case "vq-112": {
+            branches.push(branch("take", text("夺取巴黎", "Take control of Paris"), () => "take"));
+            branches.push(branch("decline", text("放弃夺取巴黎", "Decline to take Paris"), () => "decline"));
+            break;
+        }
         case "vq-105": {
             const allied = G.powers[power].alliedMinors.includes("portugal");
             if (!allied && MINOR_DIPLOMACY.portugal.eligible.includes(power) && !G.minorDiplomacyResolved.includes("portugal") && minorAvailable(G, "portugal")) {

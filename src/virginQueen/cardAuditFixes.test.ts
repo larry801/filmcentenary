@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {INVALID_MOVE} from "boardgame.io/core";
 import {VQGame} from "./constant/general";
 import {eventTargetOptions} from "./eventTargets";
 import {playCard} from "./moves";
@@ -76,7 +77,7 @@ describe("#46 Spanish Fury belongs to the capturing power", () => {
         const G = game();
         G.powers.england.cards = ["vq-046"];
         G.powers.france.cards = ["vq-020", "vq-021"];
-        G.lastCapture = {space: "dover", attacker: "england", impulse: G.impulse};
+        G.lastCapture = {space: "antwerp", attacker: "england", impulse: G.impulse};
         const englishHand = G.powers.england.cards.length;
         const frenchIds = [...G.powers.france.cards];
 
@@ -96,10 +97,26 @@ describe("#46 Spanish Fury belongs to the capturing power", () => {
         G.lastCapture = undefined;
         expect(eventTargetOptions(G, "vq-046", "england")).toEqual([]);
 
-        G.lastCapture = {space: "dover", attacker: "england", impulse: G.impulse};
+        G.lastCapture = {space: "antwerp", attacker: "england", impulse: G.impulse};
         const values = eventTargetOptions(G, "vq-046", "england").map((option) => option.value);
         expect(values).not.toContain("england");
         expect(values).toContain("france");
+
+        G.lastCapture = {space: "antwerp", attacker: "england", impulse: G.impulse, defenders: ["france"]};
+        expect(eventTargetOptions(G, "vq-046", "england").map((option) => option.value)).toEqual(["france"]);
+    });
+
+    it("rejects non-key captures and leaves the card in hand", () => {
+        const G = game();
+        G.powers.england.cards = ["vq-046"];
+        G.powers.france.cards = ["vq-020"];
+        G.lastCapture = {space: "norwich", attacker: "england", impulse: G.impulse, defenders: ["france"]};
+        const hand = [...G.powers.england.cards];
+        const discard = [...G.discard];
+
+        expect(playCard(G, ctx("2"), {cardId: "vq-046", asEvent: true, target: "france"})).toBe(INVALID_MOVE);
+        expect(G.powers.england.cards).toEqual(hand);
+        expect(G.discard).toEqual(discard);
     });
 });
 
@@ -124,6 +141,20 @@ describe("#44 Sack! compensates every defending power", () => {
         expect(G.spaces.dover.control).toBe("england");
         expect(G.powers.france.marriageCardModifier).toBe(1);
         expect(G.powers.protestant.marriageCardModifier).toBe(1);
+    });
+
+    it("rejects a target from a different capture without consuming the card", () => {
+        const G = game();
+        G.powers.england.cards = ["vq-044"];
+        G.spaces.portsmouth.control = "england";
+        G.spaces.portsmouth.fortress = true;
+        G.lastCapture = {space: "portsmouth", attacker: "england", impulse: G.impulse};
+        const hand = [...G.powers.england.cards];
+        const discard = [...G.discard];
+
+        expect(playCard(G, ctx("2"), {cardId: "vq-044", asEvent: true, target: "dover"})).toBe(INVALID_MOVE);
+        expect(G.powers.england.cards).toEqual(hand);
+        expect(G.discard).toEqual(discard);
     });
 });
 
