@@ -141,8 +141,8 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
             const capture = G.lastCapture;
             if (capture === undefined || capture.impulse !== G.impulse || !KEY_SPACES.includes(capture.space) ||
                 capture.attacker !== power) return [];
-            const defenders = capture.defenders ?? POWERS.filter((target) => target !== capture.attacker && ownerOf(G, target) !== undefined);
-            return defenders.filter((target) => target !== capture.attacker && ownerOf(G, target) !== undefined)
+            return (capture.defenders ?? []).filter((target) =>
+                target !== capture.attacker && ownerOf(G, target) !== undefined)
                 .map(powerOption);
         }
         case "vq-048": {

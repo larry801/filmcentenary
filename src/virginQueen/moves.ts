@@ -3032,7 +3032,7 @@ const resolveSpanishFury = (G: VQGame, ctx: Ctx, attacker: Power, target?: strin
     const capture = G.lastCapture;
     if (capture === undefined || capture.impulse !== G.impulse || !KEY_SPACES.includes(capture.space) ||
         capture.attacker !== attacker) return;
-    const defenders = capture.defenders ?? POWERS.filter((power) => power !== capture.attacker && ownerOf(G, power) !== undefined);
+    const defenders = capture.defenders ?? [];
     if (!defenders.includes(target) || target === attacker) return;
     const cards = G.powers[target].cards.filter((id) => cardById(id).kind !== "home");
     if (cards.length === 0) {
@@ -3573,8 +3573,7 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
             !isFortifiedSpace(G, args.target) || G.spaces[args.target]?.control !== p)) return INVALID_MOVE;
     if (args.asEvent === true && cardHandler === "spanishFury") {
         const capture = G.lastCapture;
-        const defenders = capture?.defenders ?? (capture === undefined ? [] :
-            POWERS.filter((target) => target !== capture.attacker && ownerOf(G, target) !== undefined));
+        const defenders = capture?.defenders ?? [];
         if (capture === undefined || capture.impulse !== G.impulse || !KEY_SPACES.includes(capture.space) ||
             capture.attacker !== p || args.target === undefined || !isPower(args.target) ||
             !defenders.includes(args.target) || ownerOf(G, args.target) === undefined) return INVALID_MOVE;
