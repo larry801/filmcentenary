@@ -1285,6 +1285,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       // The column ducks under the hand drawer too: the drawer covers it, and the
       // bar's own cards would otherwise open behind it.
       stack={mapFullscreen && !panelOpen && !handShown ? "top" : "bottom"}
+      docked={mapFullscreen}
       cards={hudCards}
       more={hudMore}
       drawer={hudDrawer}

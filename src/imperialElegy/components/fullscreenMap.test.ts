@@ -153,15 +153,15 @@ describe("full-screen map: the body class carries the mode", () => {
     // in that column's row reads `--ie-hud-inset` from the shell.
     expect(ruleFor(shell, ":root")).toContainEqual({property: "--ie-hud-inset", value: "156px"});
     expect(ruleFor(phone, ":root")).toContainEqual({property: "--ie-hud-inset", value: "52px"});
-    expect(ruleFor(map, '.ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend'))
+    expect(ruleFor(map, '.ie-map-stage[data-hud-docked="true"] .ie-map-wrap > .ie-map-legend'))
       .toContainEqual({property: "padding-left", value: "var(--ie-hud-inset)"});
-    // With the bar in the stage, the framing row starts to its right, and so do
-    // its popovers (a drawer's own width is already in `--ie-map-inset`).
-    expect(ruleFor(map, ".ie-map-stage[data-hud] .ie-map-views"))
+    // The mode's column owns the left edge: the framing row starts to its right,
+    // and so do its popovers (a drawer's own width is already in `--ie-map-inset`).
+    expect(ruleFor(map, '.ie-map-stage[data-hud-docked="true"] .ie-map-views'))
       .toContainEqual({property: "left", value: "calc(var(--ie-map-inset) + var(--ie-hud-inset))"});
     for (const part of [".ie-map-menu", ".ie-map-picker-slot"]) {
       const clear = rules(map).find((entry) =>
-        entry.selector.startsWith(".ie-map-stage[data-hud]") && entry.selector.includes(part));
+        entry.selector.startsWith('.ie-map-stage[data-hud-docked="true"]') && entry.selector.includes(part));
       expect(clear?.declarations).toContainEqual({
         property: "left", value: "calc(var(--ie-map-inset) + var(--ie-hud-inset))",
       });
@@ -179,13 +179,19 @@ describe("full-screen map: the body class carries the mode", () => {
     for (const part of [".ie-dock-bar", ".ie-turn-tabs"]) {
       expect(chrome[0].selector).toContain(part);
     }
+    // The phase actions stay reachable: hiding the turn head in a dock strands
+    // the table with no Ready / Pass / End turn control (the desktop Orders drawer
+    // opens on a dock body).
+    expect(chrome[0].selector).not.toContain(".ie-turn-head");
   });
 
   test("the map's legend reserves the column's width", () => {
     // The bar and the legend share the map's bottom edge; without the inset the
     // bar covers the legend's ⓘ button (the click test caught it). One variable
     // serves the column in both modes.
-    const normal = ruleFor(map, '.ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend');
+    // Only the mode's column (which owns the corner) pushes the legend across;
+    // outside it the bar floats above the legend's own row.
+    const normal = ruleFor(map, '.ie-map-stage[data-hud-docked="true"] .ie-map-wrap > .ie-map-legend');
     expect(normal).toContainEqual({property: "padding-left", value: "var(--ie-hud-inset)"});
     expect(rules(map).filter((entry) =>
       entry.selector.includes("body.ie-map-fullscreen") &&
@@ -287,14 +293,16 @@ describe("the framing bar stays three controls", () => {
     // `.ie-map-fullscreen` is the body-class hook: a bare
     // `.ie-map-fullscreen { display: inline-flex }` also matches
     // `body.ie-map-fullscreen` and collapses the page to zero width (the bug this
-    // keeps out).  Such rules must be qualified by `body`.
+    // keeps out).  Such rules must be qualified by `body` — as an ancestor
+    // (`body.ie-map-fullscreen …`) or, for a rule that says what the page is
+    // outside the mode, as `body:not(.ie-map-fullscreen)`.
     for (const css of [shell, map, phone]) {
       for (const rule of rules(css)) {
         if (!rule.selector.includes("ie-map-fullscreen")) continue;
         for (const part of rule.selector.split(",")) {
           const selector = part.trim();
           if (!selector.includes("ie-map-fullscreen")) continue;
-          expect(selector).toMatch(/^body\.ie-map-fullscreen\b/);
+          expect(selector).toMatch(/^body(\.ie-map-fullscreen\b|:not\(\.ie-map-fullscreen\))/);
         }
       }
     }

@@ -75,6 +75,12 @@ export interface MapHudProps {
    * (top) and legend (bottom) step clear of the bar's width.
    */
   stack?: "top" | "bottom";
+  /**
+   * Whether the column owns its edge from top to bottom (the mode's stack).
+   * Otherwise the bar floats above the map's bottom-left corner, whose row it
+   * leaves to the legend and its own space card.
+   */
+  docked?: boolean;
   /** The toolbar's accessible name; the full-screen reading by default. */
   label?: string;
 }
@@ -95,7 +101,8 @@ const Chip = ({chip, testId, cp}: {chip: MapHudDock; testId: string; cp?: number
 );
 
 export const MapHud = ({
-  locale, docks, cards, more, drawer, decision, onExit, exitOnly = false, stack = "bottom", label,
+  locale, docks, cards, more, drawer, decision, onExit, exitOnly = false, stack = "bottom",
+  docked = stack === "top", label,
 }: MapHudProps): JSX.Element => {
   const showsBar = exitOnly !== true;
   return (
@@ -106,7 +113,7 @@ export const MapHud = ({
       // Both corners of the stack are the bar's: the docks read down it from the
       // top and the cards close it above the bottom, so a chip never sits on the
       // map's own zoom stack in the other corner.
-      data-docked={stack === "top" ? "true" : undefined}
+      data-docked={docked ? "true" : undefined}
       role="toolbar"
       aria-orientation="vertical"
       aria-label={label ?? bi(locale, "Full-screen map", "全屏地图")}

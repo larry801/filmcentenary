@@ -729,6 +729,17 @@ describe("Imperial Elegy board controls", () => {
     expect(markup).not.toContain("ie-hand-panel-actions");
   });
 
+  test("the Orders action-cost link reaches the reference drawer", () => {
+    // `onOpenReference` used to be added to the model only after the slices were
+    // built, so the Orders/War slices received undefined and every rule link in
+    // the drawer rendered disabled ("此处无法打开参考面板").
+    const markup = html(freshGame(), "0", {drawer: true});
+    const link = buttonTag(markup, "ie-rule-ref-action-costs");
+    expect(link).not.toBe("");
+    expect(link).not.toMatch(/\bdisabled\b/);
+    expect(link).not.toContain("此处无法打开参考面板");
+  });
+
   test("the single exit is relabelled once the seat has acted", () => {
     const G = freshGame();
     G.phase = "action";

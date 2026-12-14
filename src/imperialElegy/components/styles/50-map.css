@@ -393,21 +393,29 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 /* The floating bar shares the map's bottom edge with this legend and the map's
    framing bar at the top shares the stage with it too. Both read one width
    (`--ie-hud-inset`, set in `20-shell.css`): the docks down the top-left corner
-   and the cards above the bottom-left one are one column, and the legend and
-   the framing bar step clear of it instead of running under it. */
-.ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend { padding-left: var(--ie-hud-inset); }
+   and the cards above the bottom-left one are one column, and the legend steps
+   clear of it instead of running under it. */
+.ie-map-stage[data-hud-docked="true"] .ie-map-wrap > .ie-map-legend { padding-left: var(--ie-hud-inset); }
 
-/* The bar's column owns the stage's left edge, top and bottom: the framing row
-   starts to its right and the legend's own row (padded above) does the same,
-   so the map's controls never start under the bar's chips. A drawer's row
-   reserves the drawer's own width in `--ie-map-inset`, so the sum covers both
-   when one is open. */
-.ie-map-stage[data-hud] .ie-map-views { left: calc(var(--ie-map-inset) + var(--ie-hud-inset)); }
+/* The bar's column owns the stage's left edge, top and bottom. In the mode the
+   framing row starts to its right; outside it the row keeps its own inset (the
+   bar floats above the legend there, with room for the space card's ledger
+   under it). A drawer's row reserves the drawer's own width in
+   `--ie-map-inset`, so the sum covers both when one is open. */
+.ie-map-stage[data-hud-docked="true"] .ie-map-views {
+  left: calc(var(--ie-map-inset) + var(--ie-hud-inset));
+  max-width: calc(100% - var(--ie-map-inset) - var(--ie-hud-inset) - 8px);
+}
 
-.ie-map-stage[data-hud] .ie-map-menu,
-.ie-map-stage[data-hud] .ie-map-picker-slot {
+.ie-map-stage[data-hud-docked="true"] .ie-map-menu,
+.ie-map-stage[data-hud-docked="true"] .ie-map-picker-slot {
   left: calc(var(--ie-map-inset) + var(--ie-hud-inset));
 }
+
+/* The legend's own row starts to the right of the column when the bar owns
+   that corner (the mode), so the ⓘ button and the key never sit under its
+   chips; outside the mode the bar floats above the legend and leaves the row. */
+.ie-map-stage[data-hud][data-hud-docked="true"] .ie-map-legend { padding-left: var(--ie-hud-inset); }
 
 /* "Which space did I tap?" — the two counters under one fingertip. */
 .ie-map-pick {

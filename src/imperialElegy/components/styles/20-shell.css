@@ -116,6 +116,15 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 
 .ie-map-hud[data-stack="bottom"] { bottom: 8px; top: auto; }
 
+/* The bar is a map control, not a footer: outside the mode it floats above the
+   map's bottom-left corner and out of its own row, so its cards never cover the
+   legend or the space card's ledger (the ⓘ button that opens them). */
+@media (min-width: 768px) {
+  body:not(.ie-map-fullscreen) .ie-map-hud:not([data-docked="true"]) {
+    bottom: 64px;
+  }
+}
+
 /* A drawer covers the bar's column while it is up, so the bar leaves the corner
    it would be hidden in: it returns to the map's bottom-right, above the map's
    own zoom stack, where its cards still close the drawer. */
@@ -133,8 +142,25 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   .ie-table[data-orders-open="true"] .ie-map-hud .ie-map-hud-docks {
     align-items: flex-end;
   }
+
+  /* The column now starts on the map's own row: its top chip would otherwise
+     cover the space LEGEND's ⓘ button that opens beside it. There it folds, and
+     the drawer switch is the one chip left; `Esc`/the drawer's own button still
+     close the drawer, and the mode's dock run (which owns its row) is unchanged. */
+  .ie-table[data-hand-open="true"] .ie-map-hud:not([data-docked="true"]) .ie-map-hud-docks,
+  .ie-table[data-orders-open="true"] .ie-map-hud:not([data-docked="true"]) .ie-map-hud-docks {
+    display: none;
+  }
+
+  /* A drawer's own row starts with whatever it had at rest; only the mode's
+     column reserves the bar's width. The legend keeps its ⓘ button's own offset
+     (the bar starts two whitespace tokens further right). */
+  .ie-map-stage[data-hud]:not([data-hud-docked="true"]) .ie-map-legend { padding-left: 0; }
 }
 
+/* In the mode the framing row is centred across the stage's top, so the dock
+   run starts under it, clear of the cards (which close the column above the
+   bottom). */
 /* The docks are a run down the left edge, top to bottom. Every chip is in the
    stack's own flow: a stack anchored to both edges would overflow at its top
    and the bar would cover the legend under the map. */
@@ -143,9 +169,15 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
   width: max-content;
   max-width: 100%;
 }
+
+.ie-map-hud-docks::-webkit-scrollbar { display: none; }
 
 /* The mode's column reads top to bottom: the cards close the column under the
    docks, so it is anchored at the top and the docks are its first rows. */
@@ -269,10 +301,11 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 }
 
 /* The five docks are the drawer's own bodies, opened in place: the drawer
-   widens and prints the chosen body flush (no head, no close button of its
-   own — the bar's lit chip closes it). */
+   widens and prints the chosen body flush (no summary bar, next-step hints or
+   tab strip — the bar's lit chip closes it). The phase actions in the turn head
+   stay: Ready, Pass, End turn and the other exits are the only way forward, so
+   folding them away would strand the table inside a dock. */
 .ie-turn-slot[data-dock="true"] .ie-turn-panel > .ie-dock-bar,
-.ie-turn-slot[data-dock="true"] .ie-turn-panel > .ie-turn-head,
 .ie-turn-slot[data-dock="true"] .ie-turn-panel > .ie-next-step,
 .ie-turn-slot[data-dock="true"] .ie-turn-panel > .ie-turn-tabs {
   display: none;

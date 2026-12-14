@@ -141,9 +141,11 @@ test("hovering a space opens a card with its control, key type and units", async
 test("the map's info button opens the card for the selected space", async ({page}) => {
     await page.goto("/localIE");
     await selectBerlin(page);
-    // The first selection opens the Orders drawer over the map's top-left, which
-    // covers the framing bar's info button; closing it restores the bar.
+    // The first selection opens the Orders drawer beside the bar's column; the
+    // legend's info button sits on the drawer's row, so it becomes pressable
+    // only once the drawer is closed.
     await page.getByTestId("ie-panel-close").click();
+    await expect(page.locator(".ie-turn-slot")).toHaveAttribute("data-open", "false");
 
     const button = page.getByTestId("ie-map-space-info");
     await expect(button).toBeVisible();
@@ -444,10 +446,10 @@ test.describe("the map's framing menu", () => {
         expect(sheet.width).toBeGreaterThanOrEqual(240);
         expect(sheet.width).toBeLessThanOrEqual(349);
         expect(sheet.y + sheet.height).toBeGreaterThanOrEqual(table.y + table.height - 2);
-        // An open drawer covers the bar's column: the bar ducks to the bottom
-        // corner, so a full-screen map does not stack it under the drawer.
-        expect(hud.x).toBeLessThanOrEqual(sheet.x + sheet.width);
-        expect(hud.y).toBeGreaterThanOrEqual(sheet.y + sheet.height - 2);
+        // An open drawer covers the bar's column, so the bar steps clear of it:
+        // it returns at the map's bottom-right, where its cards still close the
+        // drawer (a second press on the same chip folds it again).
+        expect(hud.x).toBeGreaterThanOrEqual(sheet.x + sheet.width - 1);
 
         // The map kept its height: the drawer is drawn over it, not in its grid.
         const board = await page.locator(".ie-board").boundingBox();
@@ -483,6 +485,10 @@ test.describe("the map's framing menu", () => {
         const docksBox = (await page.getByTestId("ie-map-hud-docks").boundingBox())!;
         const drawerButton = (await page.getByTestId("ie-map-hud-drawer").boundingBox())!;
         expect(drawerButton.y).toBeGreaterThanOrEqual(docksBox.y + docksBox.height - 1);
+        // The column runs docks → cards → drawer switch, top to bottom.
+        const cardsBox = (await page.getByTestId("ie-map-hud-cards").boundingBox())!;
+        expect(cardsBox.y).toBeGreaterThanOrEqual(docksBox.y + docksBox.height - 1);
+        expect(drawerButton.y).toBeGreaterThanOrEqual(cardsBox.y + cardsBox.height - 1);
 
         // A dock: flush left, and the space card steps aside on the left.
         await page.getByTestId("ie-map-hud-dock-行动").click();
@@ -578,8 +584,12 @@ test.describe("the framing menu and full screen on a phone", () => {
         const dock = page.getByTestId("ie-mobile-dock");
         await expect(dock).toBeVisible();
         expect((await dock.boundingBox())!.height).toBeLessThanOrEqual(60);
-        // The HUD sits above the dock's bar, not on top of its tabs.
+        // The HUD sits above the dock's bar, not on top of its tabs, and under
+        // the framing row's own icons (it is the icon-only exit there).
         const hud = (await page.getByTestId("ie-map-hud").boundingBox())!;
+        const views = (await page.getByTestId("ie-map-views").boundingBox())!;
+        expect(hud.y).toBeGreaterThanOrEqual(views.y + views.height - 1);
+        expect(hud.x).toBeGreaterThanOrEqual(views.x);
         expect(hud.y + hud.height).toBeLessThanOrEqual(844 - 44 + 2);
 
         // A dock tab still opens its sheet over the map, and the mode survives.
