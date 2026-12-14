@@ -52,6 +52,19 @@ describe("A97 Diplomatic Recognition", () => {
     expect(options(G).sort()).toEqual(["greece", "serbia"]);
   });
 
+  test("does not offer a Boxer rebellion record as a 0 WoI marker", () => {
+    const G = begin();
+    G.spaces.serbia.control = "OT";
+    G.spaces.serbia.rebellion = {minor: "Serbia", step: 0, rebels: []};
+    G.spaces.shanghai.control = "GE";
+    G.spaces.shanghai.rebellion = {minor: "Boxer", step: 0, rebels: []};
+    const ctx = makeCtx(seat("GE"));
+
+    playCard(G, ctx, "IE-A097", "event");
+    expect(G.pending?.kind).toBe("eventTargetSpace");
+    expect(options(G)).toEqual(["serbia"]);
+  });
+
   test("the chosen space runs the printed independence sequence", () => {
     const G = begin();
     G.spaces.serbia.control = "OT";

@@ -138,17 +138,21 @@ test("Nationalist Uprising lets the player choose the minority-nationality space
   const serbia = SPACES.serbia as unknown as {nationalities?: string[]};
   const poland = SPACES.poland as unknown as {nationalities?: string[]};
   serbia.nationalities = ["Serbians"];
-  poland.nationalities = ["Poles"];
+  // Poland is Russian-controlled with both a core and a minority flag: the
+  // uprising must take the minority (Poles), not the first printed nationality.
+  poland.nationalities = ["Russians", "Poles"];
   try {
     const G = fresh();
+    G.spaces.poland.control = "RU";
     const ctx = playEvent(G, "IE-A084");
 
     expect(G.pending?.kind).toBe("eventTargetSpace");
     expect(optionIds(G)).toEqual(["serbia", "poland"]);
 
     resolvePending(G, ctx, "poland");
-    expect(G.spaces.poland.rebellion?.minor).toBe("Rebels");
-    expect(unitByOwner(G, "poland", "REBEL:Poles")?.steps).toBe(2);
+    expect(G.spaces.poland.rebellion?.minor).toBe("Poland");
+    expect(unitByOwner(G, "poland", "REBEL:Poland")?.steps).toBe(2);
+    expect(unitByOwner(G, "poland", "REBEL:Russians")).toBeUndefined();
     expect(G.spaces.serbia.rebellion).toBeNull();
   } finally {
     for (const [id, nationalities] of saved) {

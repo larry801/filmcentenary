@@ -8686,7 +8686,15 @@ export const playResponseCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId
   p.hand = p.hand.filter((id) => id !== cardId);
   G.resolvingCard = cardId;
   log(G, power, "responsePlayed", {card: cardId});
-  const done = resolveCard(G, ctx, power, card);
+  // Transient marker so a card's handler can tell a response play from an
+  // active-seat playCard (A105 must not clear another seat's CP).
+  G.flags.resolvingResponseCard = true;
+  let done: boolean;
+  try {
+    done = resolveCard(G, ctx, power, card);
+  } finally {
+    delete G.flags.resolvingResponseCard;
+  }
   if (cardId === "IE-A063" && G.flags.rapidMobilization === true) {
     // A063's war flag is shared on `G.flags`; stamp the playing belligerent so `startWarManeuver` knows whose initiative it must win.
     G.powers[power].flags.rapidMobilization = true;

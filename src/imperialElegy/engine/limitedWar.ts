@@ -2830,6 +2830,7 @@ export interface DemobilizationResult {
 /** Return every reserve army to its owner's reserve box; 22.5's Polish reserves go to the Polish holding box (3.8). */
 export const returnReserveArmies = (G: ImperialElegyState): {power: PowerOrMinor; unitIds: string[]}[] => {
   const byPower = new Map<PowerOrMinor, string[]>();
+  let russianAsiaReserveKept = false;
   for (const unit of Object.values(G.units)) {
     if (unit.kind !== "reserveArmy") continue;
     if (unit.owner === POLAND) {
@@ -2850,10 +2851,13 @@ export const returnReserveArmies = (G: ImperialElegyState): {power: PowerOrMinor
     }
     if (!isPower(unit.owner)) continue;
     const power = unit.owner;
-    // A81: Russia may leave one reserve army on the map at demobilization; one in Asia stays deployed and off the report.
+    // A81: during demobilization Russia may leave one reserve army on the map;
+    // at most one Asia reserve stays deployed and off the report, the rest return.
     if (power === "RU" && G.persistent.russianAsiaReserve === true
+      && !russianAsiaReserveKept
       && unit.space !== null && unit.space !== undefined
       && SPACES[unit.space]?.region === "asia") {
+      russianAsiaReserveKept = true;
       log(G, "RU", "russianAsiaRetained", {space: unit.space});
       continue;
     }

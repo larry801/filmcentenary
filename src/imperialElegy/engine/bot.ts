@@ -44,7 +44,7 @@ import {
   unitsOfPower,
 } from "./rules";
 import {diplomacyPlacementProblem, influencePlacementProblem, minorAllianceProblem} from "./foreignAffairs";
-import {impulseAlreadyUsed, recruit as recruitMove} from "../moves";
+import {impulseAlreadyUsed, recruit as recruitMove, responseCardEligibility} from "../moves";
 import {ottomanArmyTypeFor, passRestriction} from "./characteristics";
 import {battleDrmTotals, canBeginLandBattle} from "./combat";
 import {canRecruitIn} from "./characteristics";
@@ -1305,10 +1305,20 @@ const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power, shoul
     // bot spends that first and returns here next impulse.
     const mandatory = mandatoryInHand(G, power);
     if (mandatory !== null && !impulseAlreadyUsed(G, power)) {
-      // 34.5: "bots will never play the Impulsive Ruler card for its event"; its CP
-      // mode resolves no event, so prefer it when the hand-size clause allows.
-      if (mandatory === "IE-A105" && cpPlayProblem(G, power, mandatory) === undefined) {
-        return {move: "playCard", args: [mandatory, "cp"]};
+      // 34.5: "bots will never play the Impulsive Ruler card for its event"; play
+      // it as the mandatory response once the WTT trigger stands, otherwise for
+      // CP when the hand-size clause allows (and its plain event only if neither
+      // mode is legal, e.g. an over-size hand with no trigger).
+      if (mandatory === "IE-A105") {
+        if (responseCardEligibility(G, power, mandatory).ok) {
+          return {move: "playResponseCard", args: [mandatory]};
+        }
+        if (cpPlayProblem(G, power, mandatory) === undefined) {
+          return {move: "playCard", args: [mandatory, "cp"]};
+        }
+        if (eventPlayability(G, power, mandatory).ok) {
+          return {move: "playCard", args: [mandatory, "event"]};
+        }
       }
       return {move: "playCard", args: [mandatory, "event"]};
     }

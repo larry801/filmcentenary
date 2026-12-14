@@ -192,7 +192,7 @@ export const discardHandAtEndOfTurn = (G: ImperialElegyState, power: Power): voi
   // client marks them with `saveCard`, so they arrive in flags.savedCards.
   const savedCards = String(p.flags.savedCards ?? "").split(",").filter(Boolean);
   for (const card of savedCards.slice(0, keep)) {
-    if (p.hand.includes(card) && cardById(card).kind !== "home" && cardById(card).type !== "mandatory") saved.add(card);
+    if (p.hand.includes(card) && cardById(card).kind !== "home" && cardById(card).type !== "mandatory" && cardById(card).type !== "mandatoryResponse") saved.add(card);
   }
   const homeCard = p.selectedHomeCard;
   for (const card of [...p.hand]) {

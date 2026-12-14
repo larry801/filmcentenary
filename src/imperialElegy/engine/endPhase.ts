@@ -669,6 +669,8 @@ export const woiProgressPlan = (G: ImperialElegyState): WoiProgressPlan => {
   for (const [space, state] of Object.entries(G.spaces)) {
     const rebellion = state.rebellion;
     if (!rebellion) continue;
+    // A94 Boxer Rebellion's record is a rebel marker, not a WoI marker.
+    if (rebellion.minor === "Boxer") continue;
     if (rebellion.step === 1) {
       const controller = isPower(state.control) ? (state.control as Power) : null;
       independence.push({space, minor: resolveWoiIndependenceMinor(space as SpaceId, rebellion.minor), controller});

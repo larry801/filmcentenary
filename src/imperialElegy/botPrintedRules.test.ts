@@ -142,6 +142,17 @@ describe("34.5 Impulsive Ruler", () => {
     const move = botDecision(G, makeCtx([1], seat("AU")), "AU");
     expect(move).toEqual({move: "playCard", args: ["IE-A105", "cp"]});
   });
+
+  test("a bot answers a WTT increase with the mandatory response, not the event playCard", () => {
+    const G = fresh();
+    actionImpulse(G, "AU");
+    G.powers.AU.hand = ["IE-A105"];
+    G.pending = null;
+    G.battle = null;
+    G.flags.wttIncreasedTurn = G.turn;
+    const move = botDecision(G, makeCtx([1], seat("AU")), "AU");
+    expect(move).toEqual({move: "playResponseCard", args: ["IE-A105"]});
+  });
 });
 
 describe("34.3.1 bot placement order", () => {

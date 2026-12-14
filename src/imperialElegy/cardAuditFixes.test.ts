@@ -18,6 +18,7 @@ import {setupImperialElegy} from "./engine/setup";
 import {cardById} from "./engine/deck";
 import {placeUnit, removeUnit, resolveCard} from "./engine/effects";
 import {playCard, rebuildEliteColonialEf, resolvePending} from "./moves";
+import {woiProgressPlan} from "./engine/endPhase";
 
 const makeCtx = (dice: number[] = [], playerID = "0", turn = 6): Ctx => {
   let index = 0;
@@ -70,6 +71,33 @@ describe("A094 The Boxer Rebellion", () => {
     expect(boxers).toHaveLength(1);
     expect(boxers[0].steps).toBe(1);
     expect(G2.spaces.shanghai.rebellion?.rebels.length).toBe(1);
+  });
+
+  test("does not impose the card marker when no Boxer reaches the map", () => {
+    const G = fresh("GE");
+    G.spaces.manchuria.control = "GE";
+    G.spaces.shanghai.control = "Qing China";
+    G.spaces["shandong-peninsula"].control = "Qing China";
+    G.spaces.guangzhou.control = "Qing China";
+    const markersBefore = G.powers.GE.persistentCardMarkers ?? 0;
+    G.powers.GE.hand = ["IE-A094"];
+
+    expect(playCard(G, makeCtx([], seatOf("GE")), "IE-A094", "event")).toBeUndefined();
+    expect(Object.values(G.units).filter((unit) => unit.owner === "REBEL:Boxer")).toHaveLength(0);
+    expect(G.powers.GE.persistentCardMarkers ?? 0).toBe(markersBefore);
+    expect(G.persistent.boxerCardMarker_GE).toBeUndefined();
+  });
+
+  test("a Boxer rebellion does not advance or gain independence as a WoI marker", () => {
+    const G = fresh("GE");
+    G.spaces.shanghai.control = "GE";
+    G.spaces["shandong-peninsula"].control = "Qing China";
+    G.spaces.guangzhou.control = "Qing China";
+    G.powers.GE.hand = ["IE-A094"];
+    expect(playCard(G, makeCtx([], seatOf("GE")), "IE-A094", "event")).toBeUndefined();
+    // Even if legacy/UI state reads the marker as +1, it is not a WoI marker.
+    G.spaces.shanghai.rebellion!.step = 1;
+    expect(woiProgressPlan(G)).toEqual({independence: [], advance: []});
   });
 
   test("an eliminated Boxer displaces players that do not control the space", () => {

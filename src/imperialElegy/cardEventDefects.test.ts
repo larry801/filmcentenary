@@ -151,6 +151,20 @@ describe("A083 Quagmire", () => {
     resolvePending(G, makeCtx([], seatOf(G.pending!.power), 3), "south-africa");
     expect(G.spaces["south-africa"].pacification).toBe(0);
   });
+
+  test("offers a 0-value pacification marker and still gives the card marker", () => {
+    const G = setup("GE");
+    G.spaces["south-africa"].control = "UK";
+    G.spaces["south-africa"].pacification = 0;
+    G.spaces["south-africa"].pacificationMarker = true;
+    G.powers.GE.hand = ["IE-A083"];
+    playCard(G, makeCtx([], "0", 3), "IE-A083", "event");
+    expect(G.pending?.options.map((o: any) => o.id)).toContain("south-africa");
+    resolvePending(G, makeCtx([], seatOf(G.pending!.power), 3), "south-africa");
+    expect(G.spaces["south-africa"].pacification).toBe(0);
+    expect(G.spaces["south-africa"].pacificationMarker).toBe(true);
+    expect(G.powers.UK.cardMarkers).toBe(-1);
+  });
 });
 
 // §3.3 — A080 Machine Guns scope
@@ -557,6 +571,15 @@ describe("printed OR clauses are player choices", () => {
     const G = play("IE-A107", "GE");
     expect(G.pending?.kind).toBe("eventChoice");
     expect(G.pending?.options.map((o: any) => o.id)).toContain("pass");
+  });
+
+  test("A107 World's Fair refuses to offer a mandatory response card", () => {
+    const G = setup("GE");
+    G.powers.GE.hand = ["IE-A105", "IE-A021", "IE-A107"];
+    playCard(G, makeCtx([], seatOf("GE"), 3), "IE-A107", "event");
+    const ids = G.pending?.options.map((o: any) => o.id) ?? [];
+    expect(ids).toContain("discard:IE-A021");
+    expect(ids).not.toContain("discard:IE-A105");
   });
 
   test("A109 Revolution of 1905 asks Russia instead of always discarding", () => {
