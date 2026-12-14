@@ -177,6 +177,7 @@ export const removeCard = (G: ImperialElegyState, card: CardId): void => {
     // seat could not play it and, since a home card in hand forbids passing, could
     // do nothing else in its impulse.
     if (G.powers[p].selectedHomeCard === card) G.powers[p].selectedHomeCard = null;
+    if (G.powers[p].flags.homeCardThisTurn === card) delete G.powers[p].flags.homeCardThisTurn;
   }
   if (!G.removed.includes(card)) G.removed.push(card);
   log(G, undefined, "cardRemoved", {card});
@@ -203,6 +204,7 @@ export const discardHandAtEndOfTurn = (G: ImperialElegyState, power: Power): voi
     discardCard(G, power, card, "endOfTurnDiscard");
   }
   p.flags.savedCards = "";
+  delete p.flags.homeCardThisTurn;
   if (homeCard) {
     p.hand = p.hand.filter((c) => c !== homeCard);
     p.selectedHomeCard = null;

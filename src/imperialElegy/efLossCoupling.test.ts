@@ -93,19 +93,19 @@ const fixture = (defender: (G: ImperialElegyState) => void, attacker: (G: Imperi
     G.powers[power].hand = [];
     G.powers[power].gwCard = null;
   }
-  for (const space of ["berlin", "bavaria"]) {
+  for (const space of ["berlin", "saxony"]) {
     for (const unit of [...landUnitsIn(G, space)]) removeUnit(G, unit.id);
     G.spaces[space].fort = null;
     G.spaces[space].occupiedBy = null;
   }
   G.spaces.berlin.control = "GE";
-  G.spaces.bavaria.control = "FR";
+  G.spaces.saxony.control = "FR";
   G.spaces.berlin.ally = null;
-  G.spaces.bavaria.ally = null;
+  G.spaces.saxony.ally = null;
   defender(G);
   attacker(G);
   placeUnit(G, "GE", "army", "berlin", 2);
-  const battle = beginLandBattle(G, ctx, "GE", "berlin", "bavaria");
+  const battle = beginLandBattle(G, ctx, "GE", "berlin", "saxony");
   if (!battle) throw new Error("the fixture's land battle did not start");
   let defenderArmy: number | null = null;
   let report: ImperialElegyState["battleReport"] = null;
@@ -129,8 +129,8 @@ const fixture = (defender: (G: ImperialElegyState) => void, attacker: (G: Imperi
       const board = (space: string) => G.spaces[space].units.map((id) => G.units[id])
         .filter((unit): unit is NonNullable<typeof unit> => Boolean(unit))
         .map((unit) => `${unit.owner}:${unit.kind}`).sort();
-      snapshot.set(board("bavaria"));
-      defenderArmy = G.spaces.bavaria.units
+      snapshot.set(board("saxony"));
+      defenderArmy = G.spaces.saxony.units
         .map((id) => G.units[id])
         .find((unit) => unit?.owner === "FR" && unit.kind === "army")?.steps ?? null;
       report = G.battleReport;
@@ -144,8 +144,8 @@ const fixture = (defender: (G: ImperialElegyState) => void, attacker: (G: Imperi
 describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
   test("a mixed force takes the loss on the army and loses an EF as well", () => {
     const f = fixture((G) => {
-      placeUnit(G, "FR", "army", "bavaria", 2);
-      placeUnit(G, "FR", "expeditionary", "bavaria", 1);
+      placeUnit(G, "FR", "army", "saxony", 2);
+      placeUnit(G, "FR", "expeditionary", "saxony", 1);
     });
     f.take("defender", 1);
     expect(f.board().filter((kind) => kind.endsWith("expeditionary"))).toEqual([]);
@@ -155,8 +155,8 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
 
   test("the coupling is not the elimination side-effect: a full→reduced army still costs the EF", () => {
     const f = fixture((G) => {
-      placeUnit(G, "FR", "army", "bavaria", 2);
-      placeUnit(G, "FR", "expeditionary", "bavaria", 1);
+      placeUnit(G, "FR", "army", "saxony", 2);
+      placeUnit(G, "FR", "expeditionary", "saxony", 1);
     });
     f.take("defender", 1);
     // One step cannot remove a two-step army, so only the printed coupling could have taken the EF.
@@ -168,9 +168,9 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
   test("5.1.5 / 5.1.6 exception: a Zouave in the force suppresses the EF coupling", () => {
     // Place the Zouave and EF first so the fixture's own army is the one this test reads.
     const f = fixture((G) => {
-      placeUnit(G, "FR", "zouave", "bavaria", 1);
-      placeUnit(G, "FR", "expeditionary", "bavaria", 1);
-      placeUnit(G, "FR", "army", "bavaria", 2);
+      placeUnit(G, "FR", "zouave", "saxony", 1);
+      placeUnit(G, "FR", "expeditionary", "saxony", 1);
+      placeUnit(G, "FR", "army", "saxony", 2);
     });
     f.take("defender", 1);
     // "Treated as ECs for the purposes of elimination": the Zouave stays while its
@@ -181,8 +181,8 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
 
   test("an army with no EF in its force takes its loss alone", () => {
     const f = fixture((G) => {
-      placeUnit(G, "FR", "army", "bavaria", 2);
-      placeUnit(G, "FR", "eliteCorps", "bavaria", 1);
+      placeUnit(G, "FR", "army", "saxony", 2);
+      placeUnit(G, "FR", "eliteCorps", "saxony", 1);
     });
     f.take("defender", 1);
     expect(f.board()).toEqual(["FR:army", "FR:eliteCorps"]);
@@ -191,7 +191,7 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
 
   test("the attacker's own mixed force pays the same coupling", () => {
     const f = fixture(
-      (G) => placeUnit(G, "FR", "army", "bavaria", 2),
+      (G) => placeUnit(G, "FR", "army", "saxony", 2),
       (G) => placeUnit(G, "GE", "expeditionary", "berlin", 1),
     );
     f.take("attacker", 1);
@@ -201,8 +201,8 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
 
   test("the defender's own EF is coupled when the attacker loses a step", () => {
     const f = fixture((G) => {
-      placeUnit(G, "FR", "army", "bavaria", 2);
-      placeUnit(G, "FR", "expeditionary", "bavaria", 1);
+      placeUnit(G, "FR", "army", "saxony", 2);
+      placeUnit(G, "FR", "expeditionary", "saxony", 1);
     });
     f.take("attacker", 1);
     expect(f.coupled()).toEqual([]);
@@ -211,8 +211,8 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
 
   test("a force of EFs and armies never takes its loss on the EF", () => {
     const f = fixture((G) => {
-      placeUnit(G, "FR", "army", "bavaria", 1);
-      placeUnit(G, "FR", "expeditionary", "bavaria", 1);
+      placeUnit(G, "FR", "army", "saxony", 1);
+      placeUnit(G, "FR", "expeditionary", "saxony", 1);
     });
     // The army's only step is lost, so it is eliminated and the EF leaves with it
     // through the coupling; the printed clause leaves no EF coupling behind.
@@ -225,8 +225,8 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
     // A thin line of EFs fights a full-strength army: the printed bullet lets the army
     // "still suffer losses" — reduced, not removed.
     const withBullet = fixture((G) => {
-      placeUnit(G, "FR", "expeditionary", "bavaria", 1);
-      placeUnit(G, "FR", "expeditionary", "bavaria", 1);
+      placeUnit(G, "FR", "expeditionary", "saxony", 1);
+      placeUnit(G, "FR", "expeditionary", "saxony", 1);
     });
     withBullet.take("defender", 1);
     // 18.6.3's first bullet: the EFs cannot allocate an elimination, so the CRT's
@@ -237,8 +237,8 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
 
   test("an EF-only force may still take a second step on the reduced army", () => {
     const f = fixture((G) => {
-      placeUnit(G, "FR", "expeditionary", "bavaria", 1);
-      placeUnit(G, "FR", "expeditionary", "bavaria", 1);
+      placeUnit(G, "FR", "expeditionary", "saxony", 1);
+      placeUnit(G, "FR", "expeditionary", "saxony", 1);
     });
     // The first loss reduces the army; the bullet only protects "full strength", so the second removes it.
     f.take("defender", 2);

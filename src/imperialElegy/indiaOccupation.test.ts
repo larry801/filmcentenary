@@ -14,6 +14,7 @@ import {setupImperialElegy} from "./engine/setup";
 import {applyIndiaIndependence, placeUnit, removeUnit, settleIndiaOccupation} from "./engine/effects";
 import {landUnitsIn, recordOccupation} from "./engine/rules";
 import {beginLandBattle, finishBattle} from "./engine/combat";
+import {resolvePending} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -226,6 +227,10 @@ describe("33.2.2 India/Bengal enemy occupation", () => {
     battle.defenderLosses = 0;
 
     finishBattle(G, ctx);
+    expect(G.pending?.kind).toBe("combatAdvance");
+    resolvePending(G, ctx, G.pending!.options[0].id);
+    expect(G.pending?.kind).toBe("combatAdvance");
+    resolvePending(G, ctx, "done");
 
     expect(G.spaces.bengal.occupiedBy).toBe("GE");
     expect(G.powers.UK.indiaIndependent).toBe(true);

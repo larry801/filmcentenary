@@ -114,6 +114,10 @@ const decisiveDefeat = (
   battle.attackerLosses = 0;
   battle.defenderLosses = 0;
   finishBattle(G, ctx);
+  if (G.pending?.kind === "combatAdvance") {
+    resolvePending(G, ctx, G.pending.options[0].id);
+    while (G.pending?.kind === "combatAdvance") resolvePending(G, ctx, "done");
+  }
   G.pending = null;
 };
 

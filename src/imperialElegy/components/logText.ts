@@ -116,6 +116,7 @@ const colonialWarSourceLabel = (code: string, locale: LogLocale): string => {
   const who = powerLabel(owner, locale);
   switch (kind) {
     case "eliteColonialEf": return text(locale, `elite colonial EF (${who})`, `精英殖民远征军（${who}）`);
+    case "zouave": return text(locale, `Zouaves (${who})`, `祖阿夫（${who}）`);
     case "elite": return text(locale, `elite corps (${who})`, `精锐军团（${who}）`);
     case "ef": return text(locale, `EF (${who})`, `远征军（${who}）`);
     case "army": return text(locale, `army (${who})`, `军团（${who}）`);

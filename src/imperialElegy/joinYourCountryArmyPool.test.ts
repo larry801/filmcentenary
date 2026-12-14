@@ -13,7 +13,7 @@ import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
-import {counterRemaining} from "./engine/counters";
+import {counterRemaining, ukArmyCounterRemaining} from "./engine/counters";
 import {outbreakGreatWar} from "./engine/greatWar";
 import {beginGwTurn, placeJoinYourCountrysArmy} from "./engine/greatWarFlow";
 import {beginImpulseUpkeep, isOverstacked} from "./engine/rules";
@@ -66,10 +66,17 @@ const startTurn1Planning = (G: ImperialElegyState): void => {
   beginGwTurn(G, makeCtx([3]));
 };
 
-/** Fill the UK standing-army counter pool up to `target` counters. */
+/** Fill the UK standing-army counter pool up to `target` counters, using Indian/CW before British so British slack remains last. */
 const fillUkArmyPool = (G: ImperialElegyState, target: number): void => {
-  const owned = Object.values(G.units).filter((unit) => unit.owner === "UK" && unit.kind === "army").length;
-  for (let i = owned; i < target; i += 1) placeUnit(G, "UK", "army", null, 2);
+  const armies = () => Object.values(G.units).filter((unit) => unit.owner === "UK" && unit.kind === "army");
+  const countFamily = (indian: boolean, cw: boolean) =>
+    armies().filter((unit) => Boolean(unit.flags?.indian) === indian && Boolean(unit.flags?.cw) === cw).length;
+  for (; armies().length < target;) {
+    if (countFamily(true, false) < 4) placeUnit(G, "UK", "army", null, 2, {flags: {indian: true}});
+    else if (countFamily(false, true) < 1) placeUnit(G, "UK", "army", null, 2, {flags: {cw: true}});
+    else if (countFamily(false, false) < 5) placeUnit(G, "UK", "army", null, 2);
+    else break;
+  }
 };
 
 describe("4.2 — the free outbreak armies use the UK army pool", () => {
@@ -103,6 +110,20 @@ describe("4.2 — the free outbreak armies use the UK army pool", () => {
     const before = londonArmies(G).length;
     startTurn1Planning(G);
     expect(londonArmies(G)).toHaveLength(before + 1);
+  });
+
+  test("a full British family blocks the gain even with Indian/CW counters unused", () => {
+    const G = fresh();
+    maxedUk(G);
+    // 5 British (including the 1st Army), then Indian armies — CW remains unused.
+    while (ukArmyCounterRemaining(G, "british") > 0) placeUnit(G, "UK", "army", null, 2);
+    for (let i = 0; i < 3; i += 1) placeUnit(G, "UK", "army", null, 2, {flags: {indian: true}});
+    expect(ukArmyCounterRemaining(G, "british")).toBe(0);
+    expect(ukArmyCounterRemaining(G, "cw")).toBe(1);
+
+    outbreakUkBelligerent(G);
+
+    expect(G.powers.UK.flags.joinYourCountrysArmyPending).toBeUndefined();
   });
 
   test("an available pool still places all three and costs no manpower", () => {

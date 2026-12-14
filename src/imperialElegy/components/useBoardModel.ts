@@ -98,6 +98,8 @@ export const MANDATORY_PENDING_KINDS: ReadonlySet<string> = new Set([
   "combatSupport",
   // 28.1.1: retreat is mandatory; decline auto-picks the first legal space.
   "combatRetreat",
+  // 18.7.1: at least one main-attack unit must advance; decline auto-picks the first eligible unit.
+  "combatAdvance",
   // 19.5: the attacker must name the box a two-box port battle counts as.
   "navalPortBox",
   // 16.1.6: a two-sided knockout needs the order chosen; decline falls back to initiative order.

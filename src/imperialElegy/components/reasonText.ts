@@ -100,7 +100,7 @@ const EXACT_ZH: Readonly<Record<string, string>> = {
   "No war was settled": "没有结算任何战争",
   "Not a home space": "不是本国核心领土",
   "Only applies at the end of the diplomacy phase": "仅在外交阶段结束时适用",
-  "Only applies on turn 1": "仅在第 1 回合适用",
+  "Only applies on the scenario's first turn": "仅在剧本首个回合适用",
   "Only Austria-Hungary grants rights and citizenship": "只有奥匈帝国可以授予权利与完整公民权",
   "Only France can reveal Napoleon's Legacy": "只有法国可以公开“拿破仑的遗产”",
   "Only one army may be railed": "每次只能铁路移动 1 支军团",

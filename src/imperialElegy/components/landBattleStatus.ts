@@ -4,7 +4,7 @@
  * a target the engine then refused (trench marker from outside, unit deployed this impulse, GW
  * trench without a full-strength army). Everything here is pure, so the Orders row, War tab, map
  * rings and toast share one answer; wording is `actionAvailability.ts#landBattleBlockerText`,
- * keyed by `LandBattleBlocker`. Adjacency stays here — the engine gate has no adjacency test.
+ * keyed by `LandBattleBlocker`. Adjacency (15.2.6) is part of the engine gate too.
  */
 import type {ImperialElegyState, Power, SpaceId} from "../types";
 import {neighboursOf} from "../constant/spaces";
@@ -139,6 +139,7 @@ export const legalLandBattleTargets = (
 
 /** The refusal priority over several adjacent targets, most specific first. */
 const PROBLEM_PRIORITY: readonly LandBattleProblem[] = [
+  "not-adjacent",
   "us-south",
   "trench-marker-from-outside",
   "gw-trench-needs-full-strength-army",

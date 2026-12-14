@@ -59,6 +59,7 @@ import {
   recomputeTracks,
   reducedRebelSpaces,
   refreshPowerProjection,
+  resolveWoiIndependenceMinor,
   setSpaceControl,
   spendCpFor,
   unitById,
@@ -573,26 +574,30 @@ export const applyWoiIndependence = (
 ): void => {
   const state = G.spaces[space];
   if (!state) return;
+  // 22.1.1: Italian Uprising rebels hand the space to whichever of
+  // Sardinia-Piedmont / Two Sicilies is closer; the rebel army is not that
+  // minor's unit and is displaced (eliminated, as it has no friendly LoC).
+  const independentMinor = resolveWoiIndependenceMinor(space, minor);
   if (controller !== null) {
     changeStability(G, controller, -1, ctx, {cause: "other", space});
   }
   for (const unitId of [...state.units]) {
     const unit = G.units[unitId];
     if (!unit) continue;
-    if (unitMinor(unit.owner) === minor) continue;
+    if (unitMinor(unit.owner) === independentMinor) continue;
     displaceUnitToFriendlyLoc(G, unitId);
   }
-  setSpaceControl(G, space, isIndependentIndia(G, space) ? null : minor);
+  setSpaceControl(G, space, isIndependentIndia(G, space) ? null : independentMinor);
   state.rebellion = null;
   if (isIndependentIndia(G, space)) {
     log(G, undefined, "indiaMarkerRejected", {space, marker: "control"});
   }
   // 22.5 / 3.8: an independent Poland gets its reserve holding box and joins
   // the 20.3 build roster.
-  if (minor === "Poland") registerPolishIndependence(G);
+  if (independentMinor === "Poland") registerPolishIndependence(G);
   log(G, undefined, "woiIndependence", {
     space,
-    minor,
+    minor: independentMinor,
     stability: controller === null ? 0 : -1,
     power: controller ?? undefined,
   });
@@ -1151,6 +1156,10 @@ export const drainMandatoryDiscardQueue = (G: ImperialElegyState, ctx: Ctx): voi
   }
 };
 
+/** Cards a random discard may hit: never a home card (still in its home slot). */
+export const randomDiscardCandidates = (G: ImperialElegyState, power: Power): CardId[] =>
+  G.powers[power].hand.filter((id) => cardById(id).kind !== "home");
+
 /** 9.1.4: discard a random hand card, queueing a mandatory event's trigger. */
 export const discardRandomHandCardTriggering = (
   G: ImperialElegyState,
@@ -1158,7 +1167,7 @@ export const discardRandomHandCardTriggering = (
   reason: string,
   ctx: Ctx,
 ): CardId | null => {
-  const hand = G.powers[power].hand;
+  const hand = randomDiscardCandidates(G, power);
   if (hand.length === 0) return null;
   const cardId = hand[randomIndex(ctx, hand.length)];
   discardCard(G, power, cardId, reason);
@@ -1263,6 +1272,14 @@ const playAuctionCard = (G: ImperialElegyState, power: Power, cardId: CardId): n
 
 const auctionBid = (G: ImperialElegyState, power: Power): number =>
   Number(G.powers[power].flags[AUCTION_BID_FLAG] ?? 0);
+
+/** §23.5: remember the players explicitly involved in a WTT-raising event card. */
+const recordCrisisInvolved = (G: ImperialElegyState, powers: readonly Power[]): void => {
+  const card = G.resolvingCard;
+  if (card === null) return;
+  const unique = [...new Set(powers)];
+  G.flags.crisisInvolved = `${card}:${unique.join(",")}`;
+};
 
 /** The face-down card a power played in the current auction, if any. */
 const auctionCard = (G: ImperialElegyState, power: Power): CardId | null => {
@@ -1990,6 +2007,8 @@ const resolveUrabiAuction = (G: ImperialElegyState, ctx: Ctx): void => {
     }
   }
   if (played >= 2) changeWtt(G, 1, ctx, G.resolvingCard ?? undefined);
+  // §23.5: every player who played a face-down card was involved in the event.
+  recordCrisisInvolved(G, bidders.filter((power) => auctionBid(G, power) > 0));
   // Every bid is in: reveal the face-down titles before the private bid flags
   // are cleared.
   revealAuctionCards(G, "urabi", bidders);
@@ -2065,6 +2084,13 @@ const resolveMoroccanAuction = (G: ImperialElegyState, ctx: Ctx, owner: Power, c
     placeControlMarker(G, "morocco", winner);
   }
   if (played >= 2) changeWtt(G, 1, ctx, G.resolvingCard ?? undefined);
+  // §23.5: the card players (including UK aid) were involved in the event.
+  recordCrisisInvolved(
+    G,
+    [owner, controller, "UK" as Power].filter(
+      (power) => auctionBid(G, power) > 0 || (power === "UK" && ukAid !== undefined),
+    ),
+  );
   // Every bid (including the UK's optional aid card) is in; reveal the titles.
   revealAuctionCards(G, "morocco", [owner, controller, "UK"]);
   clearAuctionBids(G, [owner, controller, "UK"]);
@@ -2153,9 +2179,8 @@ const resolveEmpireOfTheSun = (
     if (unit.space === pacificBox) return true;
     return Boolean(unit.space) && (SPACES[unit.space as SpaceId]?.ports ?? []).includes(pacificBox);
   });
-  if (discard && G.powers[defender].hand.length > 0) {
-    const index = randomIndex(ctx, G.powers[defender].hand.length);
-    discardCard(G, defender, G.powers[defender].hand[index], "empireOfTheSun");
+  if (discard && randomDiscardCandidates(G, defender).length > 0) {
+    discardRandomHandCardTriggering(G, defender, "empireOfTheSun", ctx);
   }
   // "-1 DRM for each defending naval unit in or adjacent to the Pacific, -1 if
   // the defender immediately discards a random card.  On 3 or more Japan wins."
@@ -2299,7 +2324,7 @@ const openStabilityOrCardChoice = (
   power: Power,
   context: Record<string, unknown>,
 ): boolean => {
-  if (G.powers[power].hand.length === 0) {
+  if (randomDiscardCandidates(G, power).length === 0) {
     changeStability(G, power, -1, ctx);
     log(G, power, "stabilityOrCard", {choice: "stability", forced: true});
     return false;
@@ -2324,10 +2349,8 @@ const applyStabilityOrCardChoice = (
   power: Power,
   choice: string,
 ): void => {
-  const hand = G.powers[power].hand;
-  if (choice === "discard" && hand.length > 0) {
-    const index = randomIndex(ctx, hand.length);
-    discardCard(G, power, hand[index], "eventDiscard");
+  if (choice === "discard" && randomDiscardCandidates(G, power).length > 0) {
+    discardRandomHandCardTriggering(G, power, "eventDiscard", ctx);
     log(G, power, "stabilityOrCard", {choice: "discard"});
     return;
   }
@@ -2412,7 +2435,7 @@ const resolveCardChain = (
           ? (context.victim as Power)
           : (optionId as Power);
       const openVictimChoice = (): void => {
-        if (G.powers[victim].hand.length > 0) {
+        if (randomDiscardCandidates(G, victim).length > 0) {
           openDecision(G, ctx, decision(
             "eventChoice",
             victim,
@@ -2432,9 +2455,9 @@ const resolveCardChain = (
       };
       if (stage === "choice") {
         if (optionId === "discard") {
-          const hand = G.powers[victim].hand;
-          if (hand.length > 0) discardCard(G, victim, hand[randomIndex(ctx, hand.length)], "polishRevolt");
-          else changeStability(G, victim, -1, ctx);
+          if (discardRandomHandCardTriggering(G, victim, "polishRevolt", ctx) === null) {
+            changeStability(G, victim, -1, ctx);
+          }
         } else {
           changeStability(G, victim, -1, ctx);
         }
@@ -2486,9 +2509,9 @@ const resolveCardChain = (
       // Russia answered the shared stability-or-card choice; the printed
       // additional draw comes after that answer.
       if (optionId === "discard") {
-        const hand = G.powers.RU.hand;
-        if (hand.length > 0) discardRandomHandCardTriggering(G, "RU", "revolution1905", ctx);
-        else changeStability(G, "RU", -1, ctx);
+        if (discardRandomHandCardTriggering(G, "RU", "revolution1905", ctx) === null) {
+          changeStability(G, "RU", -1, ctx);
+        }
       } else {
         changeStability(G, "RU", -1, ctx);
       }
@@ -2502,10 +2525,7 @@ const resolveCardChain = (
       const answered = (context.answered as Power[] | undefined) ?? [];
       const power = pending.power;
       if (optionId === "discard") {
-        const hand = G.powers[power].hand;
-        if (hand.length > 0) {
-          discardRandomHandCardTriggering(G, power, "economicPanic", ctx);
-        } else {
+        if (discardRandomHandCardTriggering(G, power, "economicPanic", ctx) === null) {
           // "If a player chooses to discard a card but cannot do so they
           // receive a -1 card marker."
           G.powers[power].cardMarkers -= 1;
@@ -2710,7 +2730,7 @@ const resolveCardChain = (
         }
         // The defender may discard a random card for -1; it is only worth a
         // decision when the defender is a different player with a card in hand.
-        if (controller !== owner && G.powers[controller].hand.length > 0) {
+        if (controller !== owner && randomDiscardCandidates(G, controller).length > 0) {
           openDecision(G, ctx, decision(
             "eventChoice",
             controller,
@@ -2972,8 +2992,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
           // "controlled by a player": a minor-controlled space is not a
           // colonial conflict target.
           if (!isPower(s.control)) return false;
-          const home = SPACES[id].home;
-          if (home === s.control) return false;
+          if (isHomeSpace(G, id, s.control)) return false;
           // "As each space can only contain a single pacification marker":
           // an existing marker (including a 0-value one) makes it ineligible.
           if (hasPacificationMarker(G, id)) return false;
@@ -3171,7 +3190,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     }
     case "britishTrade": {
       const uk = G.powers.UK;
-      const other = uk.homeCards.find((id) => id !== uk.selectedHomeCard);
+      const chosen = (uk.flags.homeCardThisTurn as string | undefined) ?? uk.selectedHomeCard;
+      const other = uk.homeCards.find((id) => id !== chosen);
       if (other && !uk.hand.includes(other)) uk.hand.push(other);
       return true;
     }
@@ -3530,7 +3550,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // "The Russian player chooses a Balkan minor power (not Bosnia). Remove any
       // diplomacy markers belonging to another power. Russia allies with it."
       const candidates = ["greece", "serbia", "bulgaria", "romania", "macedonia"]
-        .filter((id) => G.spaces[id] && G.spaces[id].control !== null && !isPower(G.spaces[id].control));
+        .filter((id) => G.spaces[id] && G.spaces[id].control !== null && !isPower(G.spaces[id].control))
+        .filter((id) => canGainMinorAlly(G, "RU", id));
       if (candidates.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
         return true;
@@ -3578,10 +3599,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     case "nationalism": {
       const candidates = POWERS.filter((p) => p !== actor && Object.values(SPACES).some((s) => s.nationalities?.length && G.spaces[s.id].control === p));
       const target = candidates[0] ?? "AU";
-      if (G.powers[target].hand.length > 0) {
-        const index = randomIndex(ctx, G.powers[target].hand.length);
-        discardCard(G, target, G.powers[target].hand[index], "nationalism");
-      } else changeStability(G, target, -1, ctx);
+      if (discardRandomHandCardTriggering(G, target, "nationalism", ctx) === null) {
+        changeStability(G, target, -1, ctx);
+      }
       changeStability(G, actor, 1, ctx);
       return true;
     }
@@ -3957,7 +3977,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // random card (if they cannot discard). Draw an additional card."  The
       // choice is made before the draw: a hand that was empty must take the
       // stability loss and cannot hide behind the card drawn by the event.
-      const hasCards = G.powers.RU.hand.length > 0;
+      const hasCards = randomDiscardCandidates(G, "RU").length > 0;
       if (!hasCards) {
         changeStability(G, "RU", -1, ctx);
         log(G, "RU", "stabilityOrCard", {choice: "stability", forced: true});
@@ -5032,9 +5052,8 @@ export const resolveCardDecision = (
   }
   if (special === "nationalistUprising" && context.stage === "victimChoice") {
     const controller = pending.power;
-    if (optionId === "discard" && G.powers[controller].hand.length > 0) {
-      const index = randomIndex(ctx, G.powers[controller].hand.length);
-      discardCard(G, controller, G.powers[controller].hand[index], "nationalistUprising");
+    if (optionId === "discard" && discardRandomHandCardTriggering(G, controller, "nationalistUprising", ctx) !== null) {
+      // discarded
     } else {
       changeStability(G, controller, -1, ctx);
     }
@@ -5343,10 +5362,10 @@ export const resolveCardDecision = (
       finishHabsburgDynasty(G, ctx, space);
     } else if (special === "easternOrthodoxy") {
       // "Remove any diplomacy markers belonging to another power.  Russia gains
-      // an alliance with that power."
+      // an alliance with that power."  The marker removal happens even if the
+      // 4.2.1 cap refuses the new alliance.
       G.spaces[space].diplomacy = null;
-      G.spaces[space].ally = "RU";
-      log(G, "RU", "minorAlliance", {space});
+      gainMinorAlliance(G, "RU", space);
     } else if (special === "russoTurkishWarsAlliance") {
       gainMinorAlliance(G, actor, space);
     } else if (special === "greatGame") {
@@ -5414,7 +5433,7 @@ export const resolveCardDecision = (
       // "The controlling player must either decrease stability by 1 or discard a
       // random card." The victim chooses; an empty hand resolves at the answer step.
       const controller = G.spaces[space].control as Power;
-      if (isPower(controller)) {
+      if (isPower(controller) && randomDiscardCandidates(G, controller).length > 0) {
         openDecision(G, ctx, decision(
           "eventChoice",
           controller,
@@ -5494,11 +5513,7 @@ export const resolveCardDecision = (
     const target = optionId as Power;
     data.targetPower = target;
     if (special === "stabilityOrCard") {
-      const p = G.powers[target];
-      if (p.hand.length > 0) {
-        const index = randomIndex(ctx, p.hand.length);
-        discardCard(G, target, p.hand[index], "eventDiscard");
-      } else {
+      if (discardRandomHandCardTriggering(G, target, "eventDiscard", ctx) === null) {
         changeStability(G, target, -1, ctx);
       }
     } else if (special === "foreignInvestment") {

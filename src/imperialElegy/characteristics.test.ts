@@ -591,7 +591,7 @@ describe("metternichAllies", () => {
     expect(metternichAllies(G).candidates).not.toContain(blocked);
   });
 
-  test("negative: not turn 1, not diplomacy, or already resolved", () => {
+  test("negative: not the first turn, not diplomacy, or already resolved", () => {
     const G = fresh();
     G.phase = "diplomacy";
     G.turn = 2;

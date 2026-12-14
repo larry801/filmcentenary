@@ -13,6 +13,7 @@ import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {validateWarAim} from "./engine/limitedWar";
 import {declareWar} from "./moves";
+import {placeUnit} from "./engine/effects";
 
 const makeCtx = (playerID: string | null = "0"): Ctx =>
   ({
@@ -130,7 +131,8 @@ describe("33.4 Arbiter of Italy", () => {
   test("a rebellion is still a legal liberation target after unification", () => {
     const G = fresh();
     G.spaces.tuscany.control = "GE";
-    G.spaces.tuscany.rebellion = {minor: "Tuscany", step: 0, rebels: ["r1"]};
+    const rebel = placeUnit(G, "REBEL:Tuscany", "rebelArmy", "tuscany", 2);
+    G.spaces.tuscany.rebellion = {minor: "Tuscany", step: 0, rebels: [rebel.id]};
     G.persistent.italyUnified = true;
     expect(validateWarAim(G, "AU", "GE", "liberation", ["tuscany"]).ok).toBe(true);
   });

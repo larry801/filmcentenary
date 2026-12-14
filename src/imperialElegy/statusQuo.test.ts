@@ -34,6 +34,7 @@ const seat = (power: Power): string => String(POWERS.indexOf(power));
 const fresh = (): ImperialElegyState => setupImperialElegy(makeCtx());
 
 const EVENT_CARD = CARDS.actions.find((card) => card.type === "event")!.id;
+const MANDATORY_CARD = CARDS.actions.find((card) => card.type === "mandatory")!.id;
 
 const beginAction = (G: ImperialElegyState, active: Power = "GE", cp = 4): void => {
   G.phase = "action";
@@ -124,7 +125,7 @@ describe("the UK defender may invite neutral players", () => {
   test("an invited neutral without a playable event card is refused", () => {
     const G = fresh();
     warOnUkWithTaAttacker(G);
-    G.powers.FR.hand = ["IE-A023", "IE-A043", "IE-A017"];
+    G.powers.FR.hand = [MANDATORY_CARD];
     expect(callWarAlly(G, makeCtx([], seat("UK")), "FR")).toBe(INVALID_MOVE);
     expect(G.pending).toBeNull();
     expect(G.war?.defenderAllies).toEqual([]);
