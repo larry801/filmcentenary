@@ -119,9 +119,9 @@ test("scoring ties share the place and skip the next reward", () => {
   const G = fresh();
   G.powers.GE.goals.push("NG-01");
   G.powers.FR.goals.push("NG-01");
-  // The metric is geographic (round-5 audit): the European territorial keys
+  // The metric is geographic (round-5 audit): the European keys
   // actually controlled rank the powers.  GE and FR tie for first on 14.
-  for (const space of ["istanbul", "izmir", "ankara", "antalya", "syria", "palestine", "mecca", "mosul", "baghdad"] as const) {
+  for (const space of ["istanbul", "serbia", "bulgaria", "macedonia", "bosnia-herzegovina", "romania", "greece", "belgium", "netherlands"] as const) {
     G.spaces[space].control = "GE";
   }
   for (const space of ["riga", "baltic-states", "finland", "st-petersburg", "poland"] as const) {

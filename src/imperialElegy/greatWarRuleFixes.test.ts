@@ -129,6 +129,73 @@ describe("P0 finite Great War manpower", () => {
 });
 
 describe("P0 national goal scoring and key classification", () => {
+  test("NG-15 includes Mexico, pairs new bases and excludes unpacified holdings", () => {
+    const G = setupImperialElegy(makeCtx());
+    const goal = GOALS_BY_ID["NG-15"];
+    for (const space of ["nigeria", "cameroon", "west-congo", "central-congo", "east-africa", "somalia", "sudan"]) {
+      G.spaces[space].control = "UK";
+    }
+    G.spaces.mexico.control = "UK";
+    expect(achievementReached(G, "UK", goal)).toBe(3);
+    G.spaces.mexico.pacificationMarker = true;
+    G.spaces.oman.control = "UK";
+    expect(achievementReached(G, "UK", goal)).toBe(0);
+    G.spaces.aden.control = "UK";
+    expect(achievementReached(G, "UK", goal)).toBe(3);
+    G.spaces.aden.pacificationMarker = true;
+    expect(achievementReached(G, "UK", goal)).toBe(0);
+  });
+
+  test.each(["s1870", "s1880"])("%s uses its own starting possessions for NG-15 and NG-38", (scenario) => {
+    const G = setupImperialElegy(makeCtx(), {scenario});
+    for (const id of ["nigeria", "cameroon", "west-congo", "central-congo", "east-africa", "somalia", "sudan"]) {
+      G.spaces[id].control = "UK";
+    }
+    expect(achievementReached(G, "UK", GOALS_BY_ID["NG-15"])).toBe(0);
+    G.powers.RU.flags.powerProjection = 0;
+    for (const id of ["korea", "japan", "shandong-peninsula"]) G.spaces[id].control = "RU";
+    expect(achievementReached(G, "RU", GOALS_BY_ID["NG-38"])).toBe(0);
+    G.spaces.kuwait.control = "RU";
+    expect(achievementReached(G, "RU", GOALS_BY_ID["NG-38"])).toBe(3);
+  });
+
+  test("3.1.3 Asian main-map keys help Eastern Ambitions and do not score as European", () => {
+    const G = setupImperialElegy(makeCtx());
+    const ranked = GOALS_BY_ID["NG-34"];
+    const before = goalMetric(G, "RU", ranked);
+    for (const id of ["kuwait", "ankara", "baghdad", "syria"]) G.spaces[id].control = "RU";
+    expect(goalMetric(G, "RU", ranked)).toBe(before);
+    expect(achievementReached(G, "RU", GOALS_BY_ID["NG-38"])).toBe(3);
+    G.spaces.istanbul.control = "RU";
+    expect(goalMetric(G, "RU", ranked)).toBe(before + 1);
+  });
+
+  test("NG-38 uses the overland link for colonial keys despite Russia's single key track", () => {
+    const G = setupImperialElegy(makeCtx());
+    const goal = GOALS_BY_ID["NG-38"];
+    G.powers.RU.flags.powerProjection = 6;
+    G.spaces.bengal.control = "RU";
+    G.spaces.manchuria.control = "RU";
+    expect(achievementReached(G, "RU", goal)).toBe(0);
+    G.spaces.singapore.control = "RU";
+    expect(keyTypeForPower(G, "singapore", "RU")).toBe("territorial");
+    expect(achievementReached(G, "RU", goal)).toBe(3);
+    G.spaces.singapore.pacificationMarker = true;
+    expect(achievementReached(G, "RU", goal)).toBe(0);
+  });
+
+  test("21.1 a rebel-held key cannot score for its marker holder", () => {
+    const G = setupImperialElegy(makeCtx());
+    const before = goalMetric(G, "FR", GOALS_BY_ID["NG-17"]);
+    for (const id of ["belgium", "netherlands", "serbia"]) G.spaces[id].control = "FR";
+    placeUnit(G, "REBEL:Serbia", "rebelArmy", "serbia", 2);
+    expect(goalMetric(G, "FR", GOALS_BY_ID["NG-17"])).toBe(before + 2);
+    expect(achievementReached(G, "FR", GOALS_BY_ID["NG-24"])).toBe(0);
+    G.spaces.bulgaria.control = "Bulgaria";
+    G.spaces.bulgaria.ally = "FR";
+    expect(achievementReached(G, "FR", GOALS_BY_ID["NG-24"])).toBe(2);
+  });
+
   test("NG-15 Rule Britannia counts dynamically colonial African keys", () => {
     const G = setupImperialElegy(makeCtx());
     for (const space of ["nigeria", "cameroon", "west-congo", "central-congo", "east-africa", "somalia", "sudan", "morocco"] as const) {

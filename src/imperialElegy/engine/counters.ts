@@ -1,4 +1,4 @@
-import {ImperialElegyState, Power, PowerOrMinor, POWERS, UnitKind} from "../types";
+import {ImperialElegyState, Power, PowerOrMinor, POWERS, Unit, UnitKind} from "../types";
 import {type OttomanArmyFlavor, ottomanArmyVariantOf} from "./ottomanArmy";
 import {type UkArmyFlavor, ukArmyFlavorOf} from "./ukArmy";
 
@@ -191,6 +191,18 @@ export const hasCounterFor = (G: ImperialElegyState, power: Power, kind: Counter
   const remaining = counterRemaining(G, power, kind);
   return remaining === null || remaining > 0;
 };
+
+/** 4.2: the chart includes one elite colonial EF in each eligible power's EF pool. */
+export const hasEliteColonialEfCounter = (G: ImperialElegyState, power: Power): boolean =>
+  ["GE", "UK", "FR", "RU"].includes(power) && hasCounterFor(G, power, "expeditionary") &&
+  !Object.values(G.units).some((unit) => unit.owner === power && isEliteColonialEf(unit));
+
+// Earlier Great War tutorial saves marked the East African EF with `elite` alone.
+export const isEliteColonialEf = (unit: Unit): boolean =>
+  unit.kind === "eliteColonialEf" || (unit.kind === "expeditionary" && unit.elite === true);
+
+export const canRebuildEliteColonialEf = (G: ImperialElegyState, power: Power): boolean =>
+  Number(G.powers[power].flags.eliteColonialEfRebuild ?? 0) > 0 && hasEliteColonialEfCounter(G, power);
 
 /** Powers with a transcribed chart row. */
 export const COUNTER_CHART_POWERS: readonly Power[] = POWERS;

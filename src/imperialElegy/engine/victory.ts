@@ -1,22 +1,20 @@
 import {Ctx} from "boardgame.io";
 import {ImperialElegyState, Power, POWERS, ScoreBreakdown, ScoreLine, SpaceId} from "../types";
 import {GoalDef, GOALS_BY_ID} from "../constant/goals";
-import {POWER_DEFS, FLASHPOINTS} from "../constant/powers";
+import {POWER_DEFS} from "../constant/powers";
 import {SPACES} from "../constant/spaces";
-import {CAMPAIGN_SETUP} from "../constant/setup";
+import {scenarioOf} from "../constant/scenarios";
 import {
-  allied,
+  controlCountsForScoring,
   controlledBy,
   dominatedFlashpoints,
-  flashpointController,
-  hasPacificationMarker,
+  hasControlledLandPathToCapital,
   isHomeSpace,
   isKeySpace,
   isPower,
   keyTypeForPower,
   log,
   minorAlliesOf,
-  ownsKey,
   recomputeTracks,
   setSpaceControl,
   sweepOrphanedMinorUnits,
@@ -26,15 +24,24 @@ import {drawBotGoals} from "./botGoals";
 import {altGwVictoryOnly, campaignWindow, countsVp, isNoGwScenario, noGwVictory, startsInGreatWar} from "./scenario";
 import {GERMAN_CONFEDERATION_MINORS} from "./characteristics";
 
-const initialControl = (id: SpaceId): string | null => {
-  const override = CAMPAIGN_SETUP.controlOverrides.find((o) => o.space === id);
+const initialControl = (G: ImperialElegyState, id: SpaceId): string | null => {
+  const override = scenarioOf(G).controlOverrides.find((o) => o.space === id);
   return override ? override.control : SPACES[id].control;
 };
+
+const scoresControl = (G: ImperialElegyState, id: SpaceId, power: Power): boolean =>
+  G.spaces[id].control === power && controlCountsForScoring(G, id);
+
+const newKeyCount = (G: ImperialElegyState, power: Power, region: "europe" | "asia"): number =>
+  Object.values(SPACES).filter((s) =>
+    (s.region === region || (region === "asia" && s.region === "pacific")) &&
+    isKeySpace(G, s.id) && scoresControl(G, s.id, power) && initialControl(G, s.id) !== power,
+  ).length;
 
 /** A49 South German Confederation: while AU controls Bavaria it still counts as allied to that minor for National Goals. */
 export const ngMinorAlliesOf = (G: ImperialElegyState, power: Power): SpaceId[] => {
   const allies = minorAlliesOf(G, power);
-  if (power !== "AU" || G.spaces.bavaria?.control !== "AU") return allies;
+  if (power !== "AU" || !scoresControl(G, "bavaria", "AU")) return allies;
   return allies.includes("bavaria") ? allies : [...allies, "bavaria"];
 };
 
@@ -45,50 +52,37 @@ export const europeanKeys = (G: ImperialElegyState, power: Power): number =>
       // 2.4.2's ranked metric is geographic: every key in Europe counts,
       // whether its owner classifies it as territorial or colonial.
       isKeySpace(G, s.id) &&
-      G.spaces[s.id].control === power,
+      scoresControl(G, s.id, power),
   ).length;
 
 export const africaKeys = (G: ImperialElegyState, power: Power): number =>
   Object.values(SPACES).filter((space) =>
     space.region === "africa" && isKeySpace(G, space.id) &&
-    controlledBy(G, space.id, power) && !hasPacificationMarker(G, space.id),
+    controlledBy(G, space.id, power) && controlCountsForScoring(G, space.id),
   ).length;
 
 export const colonialKeys = (G: ImperialElegyState, power: Power, mexicoDouble = false): number => {
-  let count = Object.values(SPACES).filter(
-    // 33.2.2: independent India never counts as a colonial key, even if a
-    // legacy path leaves a control marker behind.
-    (s) =>
-      keyTypeForPower(G, s.id, power) === "colonial" &&
-      !(s.id === "india" && G.powers.UK.indiaIndependent === true) &&
-      !hasPacificationMarker(G, s.id) &&
-      G.spaces[s.id].control === power,
-  ).length;
-  if (mexicoDouble && G.spaces.mexico.control === power && !hasPacificationMarker(G, "mexico")) count += 1;
-  return count;
+  const keys = Object.values(SPACES).filter((s) =>
+    scoresControl(G, s.id, power) && keyTypeForPower(G, s.id, power) === "colonial",
+  );
+  return keys.length + Number(mexicoDouble && keys.some((s) => s.id === "mexico"));
 };
 
-export const asiaColonialKeys = (G: ImperialElegyState, power: Power, mexicoDouble = false): number => {
-  let count = Object.values(SPACES).filter(
-    (s) =>
-      keyTypeForPower(G, s.id, power) === "colonial" &&
-      s.region === "asia" &&
-      !(s.id === "india" && G.powers.UK.indiaIndependent === true) &&
-      G.spaces[s.id].control === power,
-  ).length;
-  // The South & Central Pacific counts as Asia for NGs (3.1.5).
-  count += Object.values(SPACES).filter((s) => s.region === "pacific" && isKeySpace(G, s.id) && G.spaces[s.id].control === power).length;
-  return count;
-};
-
-const controlledHomeKeys = (G: ImperialElegyState, power: Power): SpaceId[] =>
-  Object.values(SPACES).filter((s) => s.home === power && isKeySpace(G, s.id) && G.spaces[s.id].control === power).map((s) => s.id);
+export const asiaColonialKeys = (G: ImperialElegyState, power: Power): number =>
+  Object.values(SPACES).filter((s) => {
+    if (s.region !== "asia" && s.region !== "pacific") return false;
+    if (!isKeySpace(G, s.id) || !scoresControl(G, s.id, power)) return false;
+    // NG-38 uses the geographical definition (3.2.1, 16.2.5) even though
+    // Russia records every key on its territorial track.
+    if (power === "RU") return !hasControlledLandPathToCapital(G, s.id, power);
+    return keyTypeForPower(G, s.id, power) === "colonial";
+  }).length;
 
 export const germanKeysControlled = (G: ImperialElegyState, power: Power): number =>
-  Object.values(SPACES).filter((s) => (s.home === "GE" || s.flashpoints?.includes("germany")) && G.spaces[s.id].control === power).length;
+  Object.values(SPACES).filter((s) => (s.home === "GE" || s.flashpoints?.includes("germany")) && scoresControl(G, s.id, power)).length;
 
 export const italianKeysControlled = (G: ImperialElegyState, power: Power): number =>
-  Object.values(SPACES).filter((s) => s.flashpoints?.includes("italy") && G.spaces[s.id].control === power).length;
+  Object.values(SPACES).filter((s) => s.flashpoints?.includes("italy") && scoresControl(G, s.id, power)).length;
 
 export const goalMetric = (G: ImperialElegyState, power: Power, goal: GoalDef): number => {
   switch (goal.kind) {
@@ -99,12 +93,7 @@ export const goalMetric = (G: ImperialElegyState, power: Power, goal: GoalDef): 
     case "rankedAfricaKeys": return africaKeys(G, power);
     case "rankedAlliances": return ngMinorAlliesOf(G, power).length;
     case "rankedStability": return G.powers[power].stability;
-    case "rankedFlashpoints": {
-      const dominated = dominatedFlashpoints(G, power);
-      let count = dominated.filter((f) => f !== "powerProjection").length;
-      if (dominated.includes("powerProjection")) count += 1;
-      return count;
-    }
+    case "rankedFlashpoints": return dominatedFlashpoints(G, power).length;
     default: return 0;
   }
 };
@@ -152,7 +141,7 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
           G.spaces[s.id]?.homeOverride === "GE" ||
           s.flashpoints?.includes("germany") === true,
       );
-      const controlled = homes.filter((s) => G.spaces[s.id].control === "GE").length;
+      const controlled = homes.filter((s) => scoresControl(G, s.id, "GE")).length;
       if (controlled === homes.length) return goal.vp;
       if (controlled >= 8) return goal.partialVp ?? 0;
       return 0;
@@ -163,13 +152,12 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
       return pp > 0 && pp >= Math.max(0, ...others) * 2 ? goal.vp : 0;
     }
     case "UK_ruleBritannia": {
-      const newly = Object.values(SPACES).filter((s) => keyTypeForPower(G, s.id, "UK") === "colonial" && s.region !== "northAmerica"
-        && G.spaces[s.id].control === "UK" && initialControl(s.id) !== "UK");
-      let count = newly.length;
-      const newBases = Object.values(SPACES).filter((s) => s.type === "navalBase"
-        && G.spaces[s.id].control === "UK" && initialControl(s.id) !== "UK").length;
-      count += Math.floor(newBases / 2);
-      return count >= 8 ? goal.vp : 0;
+      const newly = Object.values(SPACES).filter((s) =>
+        scoresControl(G, s.id, "UK") && initialControl(G, s.id) !== "UK",
+      );
+      const keys = newly.filter((s) => keyTypeForPower(G, s.id, "UK") === "colonial").length;
+      const bases = newly.filter((s) => s.type === "navalBase").length;
+      return keys + Math.floor(bases / 2) >= 8 ? goal.vp : 0;
     }
     case "UK_balanceOfPower": {
       // "No player controls >=1 non-home keys in Europe": counts are per player,
@@ -179,7 +167,7 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
         if (s.region !== "europe") continue;
         const owner = G.spaces[s.id].control;
         if (!isPower(owner)) continue;
-        if (keyTypeForPower(G, s.id, owner) === undefined) continue;
+        if (!isKeySpace(G, s.id) || !controlCountsForScoring(G, s.id)) continue;
         if (isHomeSpace(G, s.id, owner)) continue;
         counts.set(owner, (counts.get(owner) ?? 0) + 1);
       }
@@ -189,21 +177,18 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
       return 0;
     }
     case "FR_franceResurgent": {
-      const six = colonialKeys(G, power, true) >= 6 && asiaColonialKeys(G, power, true) >= 2;
+      const six = colonialKeys(G, power, true) >= 6 && asiaColonialKeys(G, power) >= 2;
       const three = colonialKeys(G, power, true) >= 3 && dominatedFlashpoints(G, power).includes("powerProjection");
       return six || three ? goal.vp : 0;
     }
     case "FR_cityOfLight": return (G.powers.FR.cityOfLight ?? 0) >= 4 ? goal.vp : 0;
     case "FR_napoleon": {
-      let count = 0;
-      for (const s of Object.values(SPACES)) {
-        if (s.region !== "europe" || keyTypeForPower(G, s.id, "FR") === undefined) continue;
-        if (G.spaces[s.id].control === "FR" && initialControl(s.id) !== "FR") count += 1;
-      }
-      count += Math.min(1, minorAlliesOf(G, "FR").filter((m) => {
-        const home = Object.values(SPACES).find((s) => s.minorHome === m);
-        return home?.region === "europe";
-      }).length);
+      // A liberated minor can be an ally without a printed minorHome.
+      const allies = minorAlliesOf(G, "FR");
+      const europeanAlly = Object.values(SPACES).some((s) =>
+        s.region === "europe" && allies.includes(G.spaces[s.id].control ?? ""),
+      );
+      const count = newKeyCount(G, "FR", "europe") + Number(europeanAlly);
       if (count >= 4) return goal.vp;
       if (count >= 3) return goal.partialVp ?? 0;
       return 0;
@@ -211,7 +196,7 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
     case "AU_containItaly": {
       if (!G.persistent.italyUnified && !G.flags.italyUnified) return goal.vp;
       const italian = Object.values(SPACES).filter((s) => s.flashpoints?.includes("italy"));
-      const count = italian.filter((s) => G.spaces[s.id].control === "IT" || G.spaces[s.id].control === "Italy").length;
+      const count = italian.filter((s) => (G.spaces[s.id].control === "IT" || G.spaces[s.id].control === "Italy") && controlCountsForScoring(G, s.id)).length;
       return count <= 3 ? goal.vp : 0;
     }
     case "AU_containPrussia": {
@@ -231,44 +216,33 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
       return 0;
     }
     case "RU_easternAmbitions": {
-      const four = Object.values(SPACES).filter((s) => s.region === "asia" && keyTypeForPower(G, s.id, "RU") !== undefined
-        && G.spaces[s.id].control === "RU" && initialControl(s.id) !== "RU").length >= 4;
+      const four = newKeyCount(G, "RU", "asia") >= 4;
       const two = asiaColonialKeys(G, "RU") >= 2 && dominatedFlashpoints(G, "RU").includes("powerProjection");
       return four || two ? goal.vp : 0;
     }
     case "RU_finishTurks": {
-      const balkan = Object.values(SPACES).filter((s) => s.flashpoints?.includes("balkans") || s.region === "europe" && s.name.includes("Balkan"));
-      const otBalkan = balkan.filter((s) => G.spaces[s.id].control === "OT").length;
-      const otCaucasus = Object.values(SPACES).filter((s) => s.submap === "main" && (s.id === "caucasus" || s.id === "dagestan" || s.id === "georgia" || s.id === "azerbaijan" || s.id === "baku" || s.id === "erzurum" || s.id === "van")).filter((s) => G.spaces[s.id].control === "OT").length;
+      const held = Object.values(SPACES).filter((s) => scoresControl(G, s.id, "OT"));
+      const otBalkan = held.filter((s) => s.flashpoints?.includes("balkans")).length;
+      const otCaucasus = held.filter((s) => s.flashpoints?.includes("caucasus")).length;
       return otBalkan <= 2 || otCaucasus === 0 ? goal.vp : 0;
     }
     case "RU_russianHegemony": {
-      let count = 0;
-      for (const s of Object.values(SPACES)) {
-        if (s.region !== "europe" || keyTypeForPower(G, s.id, "RU") === undefined) continue;
-        if (G.spaces[s.id].control === "RU" && initialControl(s.id) !== "RU") count += 1;
-      }
-      // "Alliances with minor powers in the Balkans count as control": only the
-      // Balkan minors count, not every European ally.
-      count += minorAlliesOf(G, "RU").filter((m) => {
-        const home = Object.values(SPACES).find((s) => s.minorHome === m);
-        return home?.flashpoints?.includes("balkans") === true;
-      }).length;
+      const allies = minorAlliesOf(G, "RU");
+      const alliedKeys = Object.values(SPACES).filter((s) =>
+        s.flashpoints?.includes("balkans") && isKeySpace(G, s.id) &&
+        allies.includes(G.spaces[s.id].control ?? "") && controlCountsForScoring(G, s.id),
+      );
+      const count = newKeyCount(G, "RU", "europe") + alliedKeys.length;
       if (count >= 5) return goal.vp;
       if (count >= 4) return goal.partialVp ?? 0;
       return 0;
     }
     case "OT_industry4": return G.powers.OT.industry >= 4 ? goal.vp : 0;
     case "OT_deathGrip": {
-      // Europe home keys lost, with Egypt treated as lost at the start.
-      const keys = Object.values(SPACES).filter((s) => s.home === "OT" && s.region === "europe" && isKeySpace(G, s.id));
-      let lost = 0;
-      for (const s of keys) {
-        if (G.spaces[s.id].control !== "OT") lost += 1;
-      }
-      // "Egypt starts the game as a 'lost' key": a baseline the board does not
-      // show, so it always counts; the card has no un-lose mechanic.
-      lost += 1;
+      // Playbook p. 41: Egypt starts lost and is already a printed OT home key.
+      const lost = Object.values(SPACES).filter((s) =>
+        s.home === "OT" && isKeySpace(G, s.id) && !scoresControl(G, s.id, "OT"),
+      ).length;
       if (lost < G.turn) return goal.vp;
       if (lost < G.turn + 1) return goal.partialVp ?? 0;
       return 0;
@@ -330,7 +304,7 @@ export const scoreBreakdowns = (G: ImperialElegyState): Record<Power, ScoreBreak
     // 25.5 scores the outbreak goals with the stability modifier of that moment;
     // keep the snapshot so later stability changes do not rewrite that score.
     const stability = state.outbreakStabilityVp ?? stabilityVp(G, power);
-    const secondRomeVp = power === "RU" && G.spaces.istanbul?.control === "RU" ? 2 : 0;
+    const secondRomeVp = power === "RU" && scoresControl(G, "istanbul", "RU") ? 2 : 0;
     const war = G.gw;
     const gwVictoryBonus = war?.victor && war[war.victor].includes(power) && !state.eliminated &&
       war.neutrals.some((neutral) => !G.powers[neutral].eliminated) && !altGwVictoryOnly(G) && !isNoGwScenario(G)
@@ -368,7 +342,7 @@ export const checkGermanUnification = (G: ImperialElegyState, ctx?: Ctx): boolea
   const german = Object.values(SPACES).filter((s) => s.flashpoints?.includes("germany"));
   const controlled = german.every((s) => {
     const st = G.spaces[s.id];
-    return st.control === "GE" || st.diplomacy === "GE" || st.ally === "GE";
+    return controlCountsForScoring(G, s.id) && (st.control === "GE" || st.diplomacy === "GE" || st.ally === "GE");
   });
   if (!controlled) return false;
   G.powers.GE.unified = true;

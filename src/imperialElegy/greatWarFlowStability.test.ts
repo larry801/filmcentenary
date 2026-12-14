@@ -70,10 +70,10 @@ describe("29.2.1 UK colonial-war stability", () => {
   test("losing the African roll costs the UK 1 stability with {cause: 'war'}", () => {
     const G = gwState(["UK"], ["GE"]);
     G.powers.UK.stability = 5;
-    // Break TE's continental control and give TA a large African modifier.
-    G.spaces.nigeria.control = "GE";
+    // South Africa is already lost so this roll isolates 29.2.1 from the 30.0 key penalty.
+    G.spaces["south-africa"].control = "GE";
     placeUnit(G, "GE", "eliteColonialEf", "east-africa", 1);
-    placeUnit(G, "GE", "eliteColonialEf", "somalia", 1);
+    placeUnit(G, "GE", "army", "somalia", 2);
     const spy = jest.spyOn(rules, "changeStability");
 
     const res = resolveGwWinter(G, makeCtx(3));
@@ -107,6 +107,8 @@ describe("29.2.1 RU colonial-war stability", () => {
     G.powers.RU.stability = 4;
     G.spaces["central-asia"].control = "GE";
     G.spaces["qajar-persia"].control = "GE";
+    // Offset the Russian Far East EF so the Asia roll ties and neither key changes hands.
+    placeUnit(G, "GE", "expeditionary", "central-asia", 1);
     const spy = jest.spyOn(rules, "changeStability");
 
     const res = resolveGwWinter(G, makeCtx(3));

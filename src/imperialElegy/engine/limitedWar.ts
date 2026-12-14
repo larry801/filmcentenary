@@ -20,7 +20,7 @@ import {
   WarKnockoutRecord,
   WarState,
 } from "../types";
-import {SPACES, connectionsOf, isNavalBox, neighboursOf} from "../constant/spaces";
+import {SPACES, isNavalBox, neighboursOf} from "../constant/spaces";
 import {POWER_DEFS} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {cardById, isCardId} from "./deck";
@@ -32,7 +32,7 @@ import {
   changeStability,
   controlledBy,
   die,
-  effectiveKeyType,
+  hasControlledLandPathToCapital,
   displaceAlliedUnitsInTerritory,
   hasLoc,
   isPower,
@@ -409,7 +409,7 @@ export const validateWarAim = (
           space,
         );
       }
-      if (effectiveKeyType(G, space) !== undefined) keys += 1;
+      if (isKeySpace(G, space)) keys += 1;
     }
     const keyLimit = Math.max(1, rules.conquestKeyLimit ?? 1);
     if (keys > keyLimit) {
@@ -2347,21 +2347,7 @@ export const hasPeacetimeTreatyLoc = (G: ImperialElegyState, power: Power, space
 /** 16.2.5 / 3.2.1: colonial means no contiguous controlled land link to the loser's capital; trace formal control (15.3), never via an ally, neutral space, naval box or sea link. */
 export const isColonialTreatyKey = (G: ImperialElegyState, space: SpaceId, power: Power): boolean => {
   if (!isTreatyKey(G, space) || G.spaces[space]?.control !== power) return false;
-  const capital = capitalOf(G, power);
-  const visited = new Set<SpaceId>([space]);
-  const queue = [space];
-  while (queue.length > 0) {
-    const current = queue.shift()!;
-    if (current === capital) return false;
-    for (const connection of connectionsOf(current)) {
-      if (connection.type === "sea") continue;
-      const next = connection.a === current ? connection.b : connection.a;
-      if (visited.has(next) || isNavalBox(next) || G.spaces[next]?.control !== power) continue;
-      visited.add(next);
-      queue.push(next);
-    }
-  }
-  return true;
+  return !hasControlledLandPathToCapital(G, space, power);
 };
 
 /** 15.6 / 16.2.1: spaces a knockout option may take from Italy — its capital and war objectives it controls, each already held by the imposing side (15.3). */

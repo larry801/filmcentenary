@@ -10,7 +10,7 @@
 import type {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {ITALY_WARTIME_INDUSTRY} from "./italyMilitary";
 import {SPACES, connectionBetween, isNavalBox, neighboursOf} from "../constant/spaces";
-import {allied, armyBarredFromNavalBase, atWar, commandsAlliedMinor, formerlyControlledMarchAllowed, friendlySpace, hostileOwner, isArmyKind, isPower, landUnitsIn, minorController} from "./rules";
+import {allied, armyBarredFromNavalBase, atWar, commandsAlliedMinor, formerlyControlledMarchAllowed, friendlySpace, hostileOwner, isPower, landUnitsIn, minorController} from "./rules";
 
 /** Which of the two printed wartime land actions a move is. */
 export type WartimeMoveKind = "march" | "rail";
@@ -98,7 +98,6 @@ const marchEnterProblem = (
   const enemyLand = state.units.some((id) => {
     const unit = G.units[id];
     if (!unit || unit.naval === true || unit.steps <= 0) return false;
-    if (!isArmyKind(unit.kind) && unit.kind !== "eliteCorps" && unit.kind !== "expeditionary") return true;
     if (!hostileOwner(G, power, unit.owner, space)) return false;
     if (typeof unit.owner === "string" && unit.owner.startsWith("REBEL:")) {
       enemyRebels = true;

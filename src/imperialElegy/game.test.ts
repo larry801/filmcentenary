@@ -129,8 +129,8 @@ test("scoring awards ranked goals only to the selecting player and handles ties"
   const G = fresh();
   G.powers.GE.goals.push("NG-01");
   G.powers.FR.goals.push("NG-17");
-  // The metric ranks the European territorial keys controlled: GE 14, FR 13, AU 9.
-  for (const space of ["istanbul", "izmir", "ankara", "antalya", "syria", "palestine", "mecca", "mosul", "baghdad"] as const) {
+  // The metric ranks the European keys controlled: GE 14, FR 13, AU 9.
+  for (const space of ["istanbul", "serbia", "bulgaria", "macedonia", "bosnia-herzegovina", "romania", "greece", "belgium", "netherlands"] as const) {
     G.spaces[space].control = "GE";
   }
   for (const space of ["riga", "baltic-states", "finland", "st-petersburg"] as const) {

@@ -21,7 +21,7 @@ import {
   isCwArmySpace,
   recruitmentLimits,
 } from "./engine/characteristics";
-import {recruit} from "./moves";
+import {declinePending, recruit} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -46,10 +46,10 @@ const fresh = (): ImperialElegyState => setupImperialElegy(makeCtx());
 const gwState = (): GreatWarState => ({
   active: true,
   turn: 1,
-  order: [],
-  belligerents: [],
+  order: ["UK"],
+  belligerents: ["UK"],
   neutrals: [],
-  te: [],
+  te: ["UK"],
   ta: [],
   usIn: false,
   italyIn: false,
@@ -169,8 +169,10 @@ describe("during the Great War", () => {
     expect(canada.flags?.indian).toBeUndefined();
     expect(canada.steps).toBe(1);
     expect(G.powers.UK.gwBudget).toBe(11);
-    expect(lastLog(G, "recruited")?.args).toMatchObject({cw: true, indian: false, space: "canada"});
-    expect(recruitmentLimits(G, "UK").british).toMatchObject({currentCwArmies: 1, cwArmyLimit: 2});
+    expect(G.powers.UK.secondaryManpower).toBe(1);
+    expect(G.pending?.kind).toBe("gwDraft");
+    expect(declinePending(G, ctx)).toBeUndefined();
+    expect(recruitmentLimits(G, "UK").british).toMatchObject({currentCwArmies: 1, cwArmyLimit: 1});
 
     // The chart prints one CW counter; the other printed space is refused by the mix.
     const indian = Object.values(G.units).find((unit) => unit.owner === "UK" && unit.flags?.indian === true)!;
@@ -187,10 +189,10 @@ describe("during the Great War", () => {
   test("British and colonial manpower are separate: a British build ignores the colonial pool", () => {
     const G = fresh();
     startGwBuild(G);
-    // The colonial pool is full (1 Indian army, manpower 1); the British is not.
+    G.powers.UK.secondaryManpower = 0;
     const ctx = makeCtx([], seat("UK"));
     expect(recruit(G, ctx, "canada", "army", 1, {cw: true})).toBe(INVALID_MOVE);
-    expect(lastLog(G, "recruitRejected")?.args?.reasons).toMatch(/Colonial manpower/);
+    expect(lastLog(G, "recruitRejected")?.args?.reasons).toMatch(/colonial manpower/i);
 
     // 27.5.2 makes the draft the build action; Canada is a colonial home key (12.2).
     const britishBuild = canRecruitIn(G, "UK", "scotland", "army");
@@ -258,7 +260,7 @@ describe("during the Great War", () => {
     expect(built[0].steps).toBe(1);
     expect(built[0].space).toBe("australia-new-zealand");
     const limits = recruitmentLimits(G, "UK");
-    expect(limits.british).toMatchObject({cwArmyAvailable: true, currentCwArmies: 1, cwArmyLimit: 2});
+    expect(limits.british).toMatchObject({cwArmyAvailable: true, currentCwArmies: 1, cwArmyLimit: 1});
     expect(limits.british?.currentBritishArmies).toBe(1);
   });
 });

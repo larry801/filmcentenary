@@ -33,6 +33,7 @@ import {
   displacementTargetForLoc,
   dominatedFlashpoints,
   effectiveKeyType,
+  eliteColonialEfDestinationAllowed,
   enemiesOf,
   friendlySpace,
   hasPacificationMarker,
@@ -104,7 +105,7 @@ import {checkGermanUnification} from "./victory";
 import {noteGwUnitEliminated} from "./gwMajors";
 import {ALLIANCE_TRACK, allianceMembers, canJoinAlliance, shiftAlliance, sideOfAllianceBox, stepAllianceBox, type AllianceShiftResult} from "./alliance";
 import {initialNonPlayerBuildBox, unitMinor} from "./endPhase";
-import {hasCounterFor, nonPlayerCounterKindFor, nonPlayerHasCounterFor, raiseNavalCounterLimit} from "./counters";
+import {hasCounterFor, hasEliteColonialEfCounter, isEliteColonialEf, nonPlayerCounterKindFor, nonPlayerHasCounterFor, raiseNavalCounterLimit} from "./counters";
 import {attemptPacification, pacificationProblem} from "./pacification";
 import {friendlyPort} from "./rules";
 import {
@@ -265,6 +266,14 @@ export const placeUnit = (
   return unit;
 };
 
+/** 5.1.5 / 27.5.2: putting the unique counter back into play clears its rebuild option. */
+export const placeEliteColonialEf = (G: ImperialElegyState, power: Power, space: SpaceId): Unit => {
+  delete G.powers[power].flags.eliteColonialEfRebuild;
+  return placeUnit(G, power, "eliteColonialEf", space, 1, {
+    elite: true, flags: {[SETUP_PLACEMENT_FLAG]: G.turn, a078: true},
+  });
+};
+
 /**
  * Rule 4.2 — place a **non-player** counter only while its printed chart row has
  * one; an exhausted row logs `nonPlayerCounterExhausted` and skips.
@@ -314,11 +323,8 @@ export const removeUnit = (G: ImperialElegyState, unitId: string): void => {
     }
   }
   delete G.units[unitId];
-  // A078: "If destroyed it can be rebuilt for 1 CP."  Record one rebuild debt
-  // for each destroyed elite colonial EF; `rebuildEliteColonialEf` spends it.
-  if (unit.kind === "eliteColonialEf" && isPower(unit.owner) && unit.flags?.a078 === true) {
-    G.powers[unit.owner].flags.eliteColonialEfRebuild =
-      Number(G.powers[unit.owner].flags.eliteColonialEfRebuild ?? 0) + 1;
+  if (isEliteColonialEf(unit) && isPower(unit.owner)) {
+    G.powers[unit.owner].flags.eliteColonialEfRebuild = 1;
   }
   // 4.2: a reserve army is listed twice (in `G.units` and the reserve box), and
   // a counter destroyed in the box must leave it or invariants read a dead id.
@@ -4026,11 +4032,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // A71 can make Egypt colonial, so read the live type: "Place an elite
       // colonial EF in a colonial key you control (Russia: anywhere in Asia)."
       // It arrives alone, so it carries 5.1.3's exemption (SETUP_PLACEMENT_FLAG).
-      const candidates = Object.values(SPACES)
-        .filter((s) => actor === "RU"
-          ? SPACES[s.id].submap === "asia" && G.spaces[s.id].control === actor
-          : effectiveKeyType(G, s.id) === "colonial" && G.spaces[s.id].control === actor)
-        .map((s) => s.id);
+      const candidates = hasEliteColonialEfCounter(G, actor)
+        ? Object.keys(SPACES).filter((id) => eliteColonialEfDestinationAllowed(G, id, actor))
+        : [];
       if (candidates.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
         return true;
@@ -5886,10 +5890,9 @@ export const resolveCardDecision = (
     } else if (special === "crackColonialTroops") {
       // The elite colonial EF arrives alone, so it carries 5.1.3's placement
       // exemption (SETUP_PLACEMENT_FLAG) until the game has moved on.
-      placeUnit(G, actor, "eliteColonialEf", space, 1, {
-        elite: true,
-        flags: {[SETUP_PLACEMENT_FLAG]: G.turn, a078: true},
-      });
+      if (hasEliteColonialEfCounter(G, actor) && eliteColonialEfDestinationAllowed(G, space, actor)) {
+        placeEliteColonialEf(G, actor, space);
+      }
     } else {
       const then = (context.then as Effect[] | undefined) ?? [];
       if (then.length > 0) resolveEffects(G, ctx, actor, then, data);

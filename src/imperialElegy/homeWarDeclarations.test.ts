@@ -114,7 +114,8 @@ describe("Aux Armes, Citoyens! declaration entitlement", () => {
 
   test("two keys alone also open the war to neutral volunteers", () => {
     const G = homeImpulse("FR", AUX_ARMES_HOME_CARD);
-    expect(declareWar(G, makeCtx([], seat("FR")), "GE", "conquest", ["silesia", "pomerania"], 3))
+    G.spaces.hanover.control = "GE";
+    expect(declareWar(G, makeCtx([], seat("FR")), "GE", "conquest", ["silesia", "hanover"], 3))
       .toBeUndefined();
     expect(G.war?.coDefenders).toBeUndefined();
     expect(G.war?.allowNeutralJoin).toBe(true);

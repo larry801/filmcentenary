@@ -11,7 +11,9 @@ import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState, Power} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {gwDraft, resolvePending} from "./moves";
-import {gwDraftEfChoices, gwDraftZouaveChoice} from "./engine/greatWarFlow";
+import {gwDraftEfChoices, gwDraftProblem, gwDraftZouaveChoice, resolveGwDraftSecond} from "./engine/greatWarFlow";
+import {counterRemaining} from "./engine/counters";
+import {placeUnit, removeUnit} from "./engine/effects";
 import {INVALID_MOVE} from "boardgame.io/core";
 
 const ctxFor = (): Ctx =>
@@ -69,6 +71,82 @@ const unitsOfKind = (G: ImperialElegyState, owner: Power, kind: string) =>
   Object.values(G.units).filter((unit) => unit.owner === owner && unit.kind === kind);
 
 describe("27.5.2 draft EF substitution", () => {
+  test("only home keys qualify and colonial home keys need a LoC", () => {
+    const G = baseGw();
+    G.spaces.nigeria.control = "UK";
+    const spaces = (power: Power) => gwDraftEfChoices(G, power).map((choice) => choice.space);
+    expect(spaces("UK")).not.toContain("gibraltar");
+    expect(spaces("RU")).not.toContain("urals");
+    expect(spaces("UK")).not.toContain("nigeria");
+    expect(spaces("UK")).toContain("india");
+    for (const state of Object.values(G.spaces)) {
+      if (state.control === "UK" && state !== G.spaces.india) state.control = null;
+    }
+    expect(spaces("UK")).not.toContain("india");
+  });
+
+  test("the last army can be drafted with an EF, but a second army cannot use the same counter", () => {
+    const G = baseGw();
+    while (counterRemaining(G, "GE", "army")! > 1) placeUnit(G, "GE", "army", null, 1);
+    const ctx = ctxFor();
+    expect(gwDraft(G, ctx, "berlin")).toBeUndefined();
+    const pending = G.pending!;
+    expect(counterRemaining(G, "GE", "army")).toBe(0);
+    expect(pending.options.map((o) => o.id)).not.toContain("silesia");
+    expect(resolveGwDraftSecond(G, ctx, pending, "silesia")).toBe(false);
+    expect(G.pending).toBe(pending);
+    expect(resolvePending(G, ctx, "ef:silesia")).toBeUndefined();
+    expect(unitsOfKind(G, "GE", "army")).toHaveLength(5);
+  });
+
+  test("an elite EF must have been lost and each rebuild consumes that loss", () => {
+    const G = baseGw();
+    G.spaces.nigeria.control = "GE";
+    const offersElite = () => gwDraftEfChoices(G, "GE").some((choice) => choice.kind === "eliteColonialEf");
+    expect(offersElite()).toBe(false);
+    const elite = placeUnit(G, "GE", "eliteColonialEf", "nigeria", 1, {elite: true});
+    removeUnit(G, elite.id);
+    expect(offersElite()).toBe(true);
+    const ctx = ctxFor();
+    expect(gwDraft(G, ctx, "berlin")).toBeUndefined();
+    expect(resolvePending(G, ctx, "eliteEf:silesia")).toBeUndefined();
+    expect(G.powers.GE.flags.eliteColonialEfRebuild).toBeUndefined();
+    expect(offersElite()).toBe(false);
+    const rebuilt = unitsOfKind(G, "GE", "eliteColonialEf")[0];
+    expect(rebuilt.elite).toBe(true);
+    removeUnit(G, rebuilt.id);
+    expect(offersElite()).toBe(true);
+  });
+
+  test("the tutorial's East African unit is an elite EF with the same rebuild rights", () => {
+    const G = setupImperialElegy(ctxFor(), {scenario: "gwTutorial"});
+    const [elite] = unitsOfKind(G, "GE", "eliteColonialEf");
+    expect(elite.space).toBe("east-africa");
+    removeUnit(G, elite.id);
+    expect(G.powers.GE.flags.eliteColonialEfRebuild).toBe(1);
+  });
+
+  test("UK Indian and CW counters draw on the colonial track together", () => {
+    const G = baseGw();
+    G.activePower = "UK";
+    G.gw!.order = ["UK"];
+    G.gw!.belligerents = ["UK"];
+    G.gw!.ta = ["UK"];
+    G.powers.UK.gwBudget = 2;
+    G.powers.UK.manpower = 0;
+    G.powers.UK.secondaryManpower = 1;
+    const ctx = {...ctxFor(), playerID: "1"};
+    expect(gwDraftProblem(G, "UK", "london")?.error).toBe("noManpower");
+    expect(gwDraft(G, ctx, "canada")).toBeUndefined();
+    expect(G.powers.UK.secondaryManpower).toBe(0);
+    expect(G.powers.UK.manpower).toBe(0);
+    expect(G.pending!.options.map((o) => o.id)).not.toContain("london");
+    expect(resolvePending(G, ctx, "bengal")).toBeUndefined();
+    const armies = unitsOfKind(G, "UK", "army");
+    expect(armies.some((u) => u.space === "canada" && u.flags?.cw)).toBe(true);
+    expect(armies.some((u) => u.space === "bengal" && u.flags?.indian && u.steps === 1)).toBe(true);
+  });
+
   test("the second-placement options include EF replacements for home keys", () => {
     const G = baseGw();
     const choices = gwDraftEfChoices(G, "GE", "berlin");

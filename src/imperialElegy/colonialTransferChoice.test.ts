@@ -261,6 +261,14 @@ describe("29.2 live transfer choice", () => {
 
     expect(G.spaces["south-africa"].control).toBe("FR");
     expect(G.powers.UK.stability).toBe(stabilityBefore - 1);
-    expect(G.log.some((entry) => entry.key === "gwKeyLost" && entry.args?.space === "south-africa")).toBe(true);
+    const lost = G.log.filter((entry) => entry.key === "gwKeyLost" && entry.args?.space === "south-africa");
+    expect(lost).toHaveLength(1);
+    expect(lost[0].args?.stability).toBe(-1);
+
+    // 29.2.1: UK also lost the African roll, applied once the Asian transfer is answered.
+    expect(G.pending?.kind).toBe("gwColonialTransfer");
+    expect(resolvePending(G, seatCtx(G.pending!.power), "skip")).toBeUndefined();
+    expect(G.powers.UK.stability).toBe(stabilityBefore - 2);
+    expect(G.log.filter((entry) => entry.key === "gwColonialStability" && entry.power === "UK")).toHaveLength(1);
   });
 });

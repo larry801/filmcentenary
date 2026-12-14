@@ -940,7 +940,7 @@ export const canRecruitIn = (
           if (colonial <= 0) {
             return reject(["No colonial manpower available"]);
           }
-          if (currentColonialArmies(G) >= colonial) {
+          if (!G.gw?.active && currentColonialArmies(G) >= colonial) {
             return reject([`Colonial manpower limit ${colonial} reached for Indian and CW armies`]);
           }
           if (!hasUkArmyCounterFor(G, "cw")) {

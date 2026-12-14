@@ -194,8 +194,8 @@ export const GOALS: GoalDef[] = [
   achievement(48, "OT", "Europeanization", "欧洲化", 3,
     "Have industry level 4.", "工业等级达到 4。", {condition: "OT_industry4"}),
   achievement(49, "OT", "Death Grip", "扼杀", 4,
-    "You accomplish this National Goal if the total European home keys you have lost is less than (not equal to) the current turn. Egypt starts the game as a 'lost' key. Gain 2 VPs if you have lost fewer keys than the current turn + 1.",
-    "若你失去的欧洲本土关键区总数小于（不等于）当前回合数，则完成本目标。埃及在游戏开始时视为已失去的关键区。若失去数小于当前回合数 +1，得 2 VP。",
+    "You accomplish this National Goal if the total home keys you have lost is less than (not equal to) the current turn. Egypt starts the game as a 'lost' key. Gain 2 VPs if you have lost fewer keys than the current turn + 1.",
+    "若你失去的本土关键区总数小于（不等于）当前回合数，则完成本目标。埃及在游戏开始时视为已失去的关键区。若失去数小于当前回合数 +1，得 2 VP。",
     {condition: "OT_deathGrip", partialVp: 2}),
 ];
 

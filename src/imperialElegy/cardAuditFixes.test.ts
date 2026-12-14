@@ -12,6 +12,7 @@
  *   for 1 CP.
  */
 import type {Ctx} from "boardgame.io";
+import {INVALID_MOVE} from "boardgame.io/core";
 import type {CardId, ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
@@ -179,18 +180,47 @@ describe("A109 Revolution of 1905", () => {
 });
 
 describe("A078 Crack Colonial Troops", () => {
+  test("A078 can use an acquired colonial key but cannot create a second elite counter", () => {
+    const G = fresh("GE");
+    const ctx = makeCtx([], seatOf("GE"));
+    G.spaces.nigeria.control = "GE";
+    G.powers.GE.hand = ["IE-A078"];
+    expect(playCard(G, ctx, "IE-A078", "event")).toBeUndefined();
+    expect(G.pending?.options.map((o) => o.id)).toContain("nigeria");
+    expect(resolvePending(G, ctx, "nigeria")).toBeUndefined();
+    expect(Object.values(G.units).filter((u) => u.kind === "eliteColonialEf")).toHaveLength(1);
+    G.powers.GE.flags.eliteColonialEfRebuild = 1;
+    G.cpRemaining = 1;
+    expect(rebuildEliteColonialEf(G, ctx, "nigeria")).toBe(INVALID_MOVE);
+    expect(G.cpRemaining).toBe(1);
+  });
+
+  test("the Russian placement exception uses the Asian submap", () => {
+    const G = fresh("RU");
+    G.cpRemaining = 1;
+    G.powers.RU.flags.eliteColonialEfRebuild = 1;
+    G.spaces.ankara.control = "RU";
+    const ctx = makeCtx([], seatOf("RU"));
+    expect(rebuildEliteColonialEf(G, ctx, "ankara")).toBe(INVALID_MOVE);
+    expect(rebuildEliteColonialEf(G, ctx, "urals")).toBeUndefined();
+  });
+
   test("a destroyed elite colonial EF can be rebuilt for 1 CP", () => {
     const G = fresh("GE", 6);
     G.cpRemaining = 2;
-    const elite = placeUnit(G, "GE", "eliteColonialEf", "berlin", 1, {elite: true, flags: {a078: true}});
+    G.spaces.nigeria.control = "GE";
+    const elite = placeUnit(G, "GE", "eliteColonialEf", "nigeria", 1, {elite: true, flags: {a078: true}});
     removeUnit(G, elite.id);
     expect(G.powers.GE.flags.eliteColonialEfRebuild).toBe(1);
 
-    expect(rebuildEliteColonialEf(G, makeCtx([], seatOf("GE")), "berlin")).toBeUndefined();
+    expect(rebuildEliteColonialEf(G, makeCtx([], seatOf("GE")), "berlin")).toBe(INVALID_MOVE);
+    expect(G.cpRemaining).toBe(2);
+    expect(G.powers.GE.flags.eliteColonialEfRebuild).toBe(1);
+    expect(rebuildEliteColonialEf(G, makeCtx([], seatOf("GE")), "nigeria")).toBeUndefined();
     expect(G.cpRemaining).toBe(1);
     expect(
       Object.values(G.units).some(
-        (unit) => unit.owner === "GE" && unit.kind === "eliteColonialEf" && unit.space === "berlin",
+        (unit) => unit.owner === "GE" && unit.kind === "eliteColonialEf" && unit.space === "nigeria",
       ),
     ).toBe(true);
     expect(G.powers.GE.flags.eliteColonialEfRebuild).toBeUndefined();

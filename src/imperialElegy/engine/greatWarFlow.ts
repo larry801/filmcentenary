@@ -65,7 +65,10 @@ import {
   isFormerlyControlledSpace,
   isHomeSpace,
   isNavalKind,
-  effectiveKeyType,
+  hasLiveRebelArmy,
+  isKeySpace,
+  isTerritorialKeyForPower,
+  keyTypeForPower,
   isPower,
   ITALIAN_ARMY_COUNTER_MAX,
   ITALIAN_STANDING_ARMIES,
@@ -114,14 +117,15 @@ import {
 import {planNavalMove, requestDardanellesPassage, requestStraitPassages} from "./navalMovement";
 import {botFreeRedeployment, gwBotPowers} from "./botRedeployment";
 import {
+  canRebuildEliteColonialEf,
   counterRemaining,
   hasCounterFor,
-  hasOttomanArmyCounterFor,
   nonPlayerCounterRemaining,
   nonPlayerHasCounterFor,
   ottomanArmyCounterRemaining,
   ukArmyCounterRemaining,
 } from "./counters";
+import {isCwArmySpace, isIndianArmySpace} from "./ukArmy";
 import {ALLIANCE_MAX_PLAYERS} from "./alliance";
 import {
   facedownGwCombatCards,
@@ -132,8 +136,8 @@ import {
   placeGwCombatCardFaceDown,
   removeGwCombatCardInFront,
 } from "./combatCards";
-import {applyGwKeyCapture, checkGwVictory, endGreatWar, rebuildGwOrder} from "./greatWar";
-import {deployableReserveIds, deployAttachedEliteCorps, grantRapidDeployment, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
+import {applyGwKeyCapture, checkGwVictory, endGreatWar, keyHolder, rebuildGwOrder} from "./greatWar";
+import {deployableReserveIds, deployAttachedEliteCorps, grantRapidDeployment, placeEliteColonialEf, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
 import {EXHAUSTION_CARD, eliteCorpsCap, markSuperiorStaffWorkGwImpulse, ottomanArmyTypeFor} from "./characteristics";
 import {gwExhaustionTurnZero} from "./playability";
 import {
@@ -769,23 +773,50 @@ const maneuverFriendly = (G: ImperialElegyState, space: SpaceId, power: Power): 
 const landSpace = (G: ImperialElegyState, space: SpaceId): boolean =>
   Boolean(G.spaces[space]) && !isNavalBox(space);
 
-/** 27.5.2: a drafted reduced army goes in a controlled home key with room and no trench marker; one per space. */
+// 12.2 / 33.2.1 / 33.6: one draft spends one point from the track paying for both armies.
+const draftManpowerTrack = (power: Power, space: SpaceId): "manpower" | "secondaryManpower" => {
+  if (power === "UK" && (isIndianArmySpace(space) || isCwArmySpace(space))) return "secondaryManpower";
+  if (power === "OT" && ottomanArmyTypeFor(space) === "arab") return "secondaryManpower";
+  return "manpower";
+};
+
+const draftArmyCounters = (G: ImperialElegyState, power: Power, space: SpaceId): number | null => {
+  if (power === "OT") return ottomanArmyCounterRemaining(G, ottomanArmyTypeFor(space));
+  if (power === "UK") {
+    const family = isIndianArmySpace(space) ? "indian" : isCwArmySpace(space) ? "cw" : "british";
+    return ukArmyCounterRemaining(G, family);
+  }
+  return counterRemaining(G, power, "army");
+};
+
+const placeDraftArmy = (G: ImperialElegyState, power: Power, space: SpaceId): Unit => {
+  const unit = placeUnit(G, power, "army", space, 1);
+  if (power === "UK" && isIndianArmySpace(space)) unit.flags = {indian: true};
+  if (power === "UK" && isCwArmySpace(space)) unit.flags = {cw: true};
+  if (power === "OT" && ottomanArmyTypeFor(space) === "arab") unit.flags = {arab: true};
+  return unit;
+};
+
+const draftHomeKey = (G: ImperialElegyState, power: Power, space: SpaceId, first: SpaceId | null): boolean =>
+  space !== first && isKeySpace(G, space) && ownsKey(G, space, power) && isHomeSpace(G, space, power) &&
+  !G.spaces[space].trench && !hasLiveRebelArmy(G, space) &&
+  !(space === "india" && G.powers.UK.indiaIndependent);
+
+/** 27.5.2: enforce the same placement restrictions before and after paying for a draft. */
 const gwDraftSpaceAllowed = (
   G: ImperialElegyState,
   power: Power,
   space: SpaceId,
   first: SpaceId | null,
 ): boolean => {
-  if (space === first) return false;
-  const state = G.spaces[space];
-  const type = SPACES[space]?.type;
-  if (!state || type === undefined || isNavalBox(space)) return false;
-  // "Home key": unification spaces are printed keys without a key type, so this tests the raw type rather than `isKey`.
-  if (type !== "key" && type !== "capital" && type !== "subcapital") return false;
-  if (!ownsKey(G, space, power) || !isHomeSpace(G, space, power)) return false;
-  if (state.trench) return false;
-  // 33.6: a drafted OT army takes the space's family, so a family with no printed counter left cannot accept the draft.
-  if (power === "OT" && !hasOttomanArmyCounterFor(G, ottomanArmyTypeFor(space))) return false;
+  if (!draftHomeKey(G, power, space, first)) return false;
+  const track = draftManpowerTrack(power, space);
+  const ukColonial = power === "UK" && track === "secondaryManpower";
+  if (power === "UK" && isIndianArmySpace(space) && G.powers.UK.indiaIndependent) return false;
+  if (!ukColonial && !isTerritorialKeyForPower(G, space, power)) return false;
+  if (power === "OT" && track === "manpower" &&
+      SPACES[space].nationalities?.some((n) => !["Turkish", "Turks"].includes(n))) return false;
+  if (first !== null && (track !== draftManpowerTrack(power, first) || draftArmyCounters(G, power, space) === 0)) return false;
   return armyEndProblem(G, space, 1) === null;
 };
 
@@ -802,7 +833,7 @@ export interface GwDraftEfChoice {
   kind: "expeditionary" | "eliteColonialEf";
 }
 
-/** 27.5.2: one drafted army may be replaced by an EF in a controlled home/colonial key with a LoC and no trench. */
+/** 27.5.2: an EF needs a controlled home key without a trench, plus a LoC for colonial keys. */
 export const gwDraftEfChoices = (
   G: ImperialElegyState,
   power: Power,
@@ -810,15 +841,12 @@ export const gwDraftEfChoices = (
 ): GwDraftEfChoice[] => {
   if (counterRemaining(G, power, "expeditionary") === 0) return [];
   const out: GwDraftEfChoice[] = [];
+  const elite = canRebuildEliteColonialEf(G, power);
   for (const space of Object.keys(G.spaces).sort()) {
-    const state = G.spaces[space];
-    const def = SPACES[space];
-    if (!state || !def || isNavalBox(space) || space === first || state.trench) continue;
-    if (!ownsKey(G, space, power)) continue;
-    const home = isHomeSpace(G, space, power);
-    const colonial = effectiveKeyType(G, space) === "colonial" && hasLoc(G, power, space);
-    if (home || colonial) out.push({space, kind: "expeditionary"});
-    if (colonial) out.push({space, kind: "eliteColonialEf"});
+    if (!draftHomeKey(G, power, space, first)) continue;
+    if (keyTypeForPower(G, space, power) === "colonial" && !hasLoc(G, power, space)) continue;
+    out.push({space, kind: "expeditionary"});
+    if (elite) out.push({space, kind: "eliteColonialEf"});
   }
   return out;
 };
@@ -831,12 +859,7 @@ export const gwDraftZouaveChoice = (
 ): {space: SpaceId} | null => {
   if (power !== "FR") return null;
   const space: SpaceId = "algeria";
-  if (space === first) return null;
-  const state = G.spaces[space];
-  const def = SPACES[space];
-  if (!state || !def || isNavalBox(space)) return null;
-  if (!ownsKey(G, space, power) || !friendlySpace(G, space, power)) return null;
-  if (state.trench) return null;
+  if (!draftHomeKey(G, power, space, first) || !hasLoc(G, power, space)) return null;
   if (Object.values(G.units).some((unit) => unit.kind === "zouave" && unit.owner === "FR")) return null;
   if (armyEndProblem(G, space, 1) !== null) return null;
   return {space};
@@ -860,21 +883,18 @@ export const gwDraftProblem = (
       message: "A draft needs a controlled home key with room for one more army and no trench battle marker (27.5.2)",
     };
   }
-  if (G.powers[power].manpower < 1) {
+  if ((G.powers[power][draftManpowerTrack(power, space)] ?? 0) < 1) {
     return {error: "noManpower", message: "Not enough manpower to draft"};
   }
-  // 4.2/27.5.2: two reduced armies are two army counters, but an allied minor
-  // army or the FR Zouaves may replace the second, so one own counter is then
-  // enough.  The UK asks its British pool (its other standing counters are
-  // Indian/CW); the Ottomans ask both printed families, and the chosen space's family is checked by `gwDraftSpaceAllowed`.
-  const remaining = power === "UK"
-    ? ukArmyCounterRemaining(G, "british")
-    : power === "OT"
-      ? ottomanArmyCounterRemaining(G, "turkish") + ottomanArmyCounterRemaining(G, "arab")
-      : counterRemaining(G, power, "army");
-  const minorChoices = gwDraftMinorChoices(G, power, space);
-  const zouaveChoice = gwDraftZouaveChoice(G, power, space);
-  if (remaining !== null && remaining < (minorChoices.length > 0 || zouaveChoice !== null ? 1 : 2)) {
+  const remaining = draftArmyCounters(G, power, space);
+  if (remaining === 1) {
+    if (gwDraftEfChoices(G, power, space).length || gwDraftZouaveChoice(G, power, space) ||
+        gwDraftMinorChoices(G, power, space).length) return null;
+    // Indian and Commonwealth armies have different counters but share one track.
+    if (power === "UK" && draftManpowerTrack(power, space) === "secondaryManpower" &&
+        gwDraftSpaces(G, power, space).some((other) => isCwArmySpace(other) !== isCwArmySpace(space))) return null;
+  }
+  if (remaining !== null && remaining < 2) {
     return {error: "noCounter", message: `${power} does not have enough army counters for a draft`};
   }
   return null;
@@ -992,13 +1012,12 @@ export const resolveGwDraftSecond = (
     space = choice as SpaceId;
     if (!gwDraftSpaceAllowed(G, pending.power, space, first)) return false;
   }
-  const unit = minor !== null
-    ? placeNonPlayerCounter(G, minor, "minorArmy", space, 1)
-    : placeUnit(G, pending.power, kind as "army" | "expeditionary" | "eliteColonialEf" | "zouave", space, 1);
+  let unit: Unit | null;
+  if (minor !== null) unit = placeNonPlayerCounter(G, minor, "minorArmy", space, 1);
+  else if (kind === "army") unit = placeDraftArmy(G, pending.power, space);
+  else if (kind === "eliteColonialEf") unit = placeEliteColonialEf(G, pending.power, space);
+  else unit = placeUnit(G, pending.power, kind, space, 1);
   if (!unit) return false;
-  if (pending.power === "OT" && kind === "army" && ottomanArmyTypeFor(space) === "arab") {
-    unit.flags = {...(unit.flags ?? {}), arab: true};
-  }
   G.pending = null;
   log(G, pending.power, "gwDraftSecond", {space, unit: unit.id, first, kind, ...(minor ? {minor} : {})});
   return true;
@@ -1812,11 +1831,9 @@ export const performGwManeuver = (
       // 27.5.2: drafted reduced armies go in controlled home keys, one per space, without a trench battle marker and within the 5.5.1 stacking limit.
       const draftProblem = gwDraftProblem(G, power, request.space, null);
       if (draftProblem !== null) return fail(draftProblem.error, draftProblem.message);
-      p.manpower -= 1;
-      const first = placeUnit(G, power, "army", request.space, 1);
-      if (power === "OT" && ottomanArmyTypeFor(request.space) === "arab") {
-        first.flags = {...(first.flags ?? {}), arab: true};
-      }
+      const track = draftManpowerTrack(power, request.space);
+      p[track] = (p[track] ?? 0) - 1;
+      const first = placeDraftArmy(G, power, request.space);
       const payload = finish({to: request.space, unitIds: [first.id]});
       // A capital surrender or another printed decision opened by `finish` takes precedence; the second army is forfeited rather than stacking a pending.
       if (G.pending === null) {
@@ -2380,12 +2397,11 @@ export const applyColonialTransferTo = (
   const state = G.spaces[space];
   if (!state) return;
   const control = state.control;
-  const previous = isPower(control) ? (control as Power) : null;
-  // 30.0 key-loss / recapture: resolve against the old control first.
-  if (previous) applyGwKeyCapture(G, space, previous, by, ctx);
+  // 30.0: the loss must see the new board, but only the previous controller can lose stability.
+  const previous = keyHolder(G, space);
   setSpaceControl(G, space, by, {clearInfluence: true, clearDiplomacy: true});
   state.ally = null;
-  if (previous) applyGwKeyCapture(G, space, previous, by, ctx);
+  if (previous) applyGwKeyCapture(G, space, previous, by, ctx, control);
   roll.transfers.push({side, by, space, from: control === null ? null : String(control)});
   log(G, by, "gwColonialTransfer", {region, space, from: control === null ? "" : String(control)});
 };
@@ -2840,6 +2856,11 @@ export const advanceWinterColonialChoices = (
     if (transfer) {
       if (openColonialTransferDecision(G, ctx, winter, transfer)) return true;
       continue;
+    }
+    if (winter.colonialStabilityPending) {
+      const {africa, asia} = winter.colonialWar;
+      winter.colonialStability = applyColonialStability(G, ctx, africa, asia);
+      delete winter.colonialStabilityPending;
     }
     if (winter.colonialBonusPlanned !== true) {
       planColonialBonusChoices(G, winter);
@@ -3847,19 +3868,20 @@ export const resolveGwWinter = (
     const africa = resolveColonialWar(G, ctx, "africa", {deferLosses: interactive, deferTransfers: interactive});
     const asia = resolveColonialWar(G, ctx, "asia", {deferLosses: interactive, deferTransfers: interactive});
     gw.lastColonialWar = {africa: africa.winner ?? undefined, asia: asia.winner ?? undefined};
-    const colonialStability = applyColonialStability(G, ctx, africa, asia);
     const winter: GwWinterState = {
       turn: turnBefore,
       blockaded,
       industryLost,
       colonialWar: {africa, asia},
-      colonialStability,
+      // 29.2.1 checks the map after both wars' losses and transfers.
+      colonialStability: interactive ? [] : applyColonialStability(G, ctx, africa, asia),
       joinedNeutrals: [],
       bonusCp: {},
       usStabilityLoss,
       politicalPressureLosses: pressureLosses,
     };
     if (interactive) {
+      winter.colonialStabilityPending = true;
       // 29.2: one loss choice and one transfer choice per colonial roll; bonus-CP choices are planned after every transfer (control can change with them).
       const losses: GwColonialLossChoice[] = [];
       const choices: GwColonialTransferChoice[] = [];
