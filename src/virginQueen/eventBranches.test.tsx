@@ -68,6 +68,30 @@ describe("event branch metadata", () => {
         expect(leader.options({power: "spain"}).map((entry) => entry.value)).toContain("alba");
     });
 
+    it("passes a recovered card's own event target for #36 retrieve-and-play", () => {
+        const G = game();
+        G.discard = ["vq-020"];
+        const choice = eventBranchChoice(G, "vq-036", "england", 6)!;
+        const retrieve = choice.branches.find((entry) => entry.id === "retrieve")!;
+        const target = retrieve.params.find((entry) => entry.id === "eventTarget")!;
+        const options = target.options({card: "vq-020", mode: "play"});
+        expect(options.length).toBeGreaterThan(0);
+        const values = branchParamValues(retrieve, {card: "vq-020", mode: "play", eventTarget: options[0].value});
+        expect(eventBranchTarget([retrieve], {retrieve: values}))
+            .toBe(`retrieve:vq-020:play:${options[0].value}`);
+        const kept = branchParamValues(retrieve, {card: "vq-020", mode: "keep"});
+        expect(eventBranchTarget([retrieve], {retrieve: kept})).toBe("retrieve:vq-020");
+        expect(target.options({card: "vq-020", mode: "keep"})).toEqual([]);
+    });
+
+    it("hides #36 when Elizabeth I is dead", () => {
+        const G = game();
+        G.discard = ["vq-020"];
+        G.betrothals = [{male: "henryIII", female: "elizabeth"}];
+        G.royals.find((royal) => royal.id === "elizabeth")!.alive = false;
+        expect(eventBranchChoice(G, "vq-036", "england", 6)).toBeUndefined();
+    });
+
     it("joins the two Grand Tour choices with the pipe grammar", () => {
         const G = game();
         G.powers.france.wars = ["spain"];

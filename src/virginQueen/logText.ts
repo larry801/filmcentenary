@@ -720,6 +720,7 @@ const RULES: Rule[] = [
     [/^(.+) gains (\d+) \+1 Card marker\(s\)\.$/, (_m, p, n) => `${p} 获得 ${n} 个 +1 抽牌标记。`],
     [/^(.+) gains (\d+) CP for Diplomatic Influence and\/or Mercenaries\.$/, (_m, p, cp) => `${p} 获得 ${cp} CP，用于外交影响力或雇佣兵。`],
     [/^No compensation is awarded\.$/, "没有补偿。"],
+    [/^Elizabeth I is not betrothed; there is no marriage to break off\.$/, "伊丽莎白一世尚未订婚，没有可解除的婚约。"],
     [/^(.+) becomes ruler of France\.$/, (_m, ruler) => `${ruler} 成为法国统治者。`],
     [/^(.+) becomes Ottoman ruler\.$/, (_m, ruler) => `${ruler} 成为奥斯曼统治者。`],
     [/^(.+) becomes Holy Roman Emperor; the capital moves to Prague\.$/, (_m, ruler) => `${ruler} 成为神圣罗马皇帝；首都迁往布拉格。`],

@@ -53,6 +53,32 @@ describe("Virgin Queen home card (rule 21.3)", () => {
         expect(G.powers.spain.marriageCardModifier).toBe(0);
     });
 
+    it("cancels French Wedding Festivities when a French suitor is jilted", () => {
+        const G = game();
+        prepare(G);
+        const frenchGroom = G.royals.find((royal) => royal.power === "france")!;
+        G.betrothals = [{male: frenchGroom.id, female: "elizabeth"}];
+        G.marriageFestivities = "france";
+
+        expect(playCard(G, context([4]), {cardId: "vq-036", asEvent: true})).toBeUndefined();
+
+        expect(G.betrothals).toEqual([]);
+        expect(G.marriageFestivities).toBeUndefined();
+        expect(G.powers.france.jiltedCp).toBe(4);
+    });
+
+    it("does not auto-retrieve when jilt is chosen without a betrothal", () => {
+        const G = game();
+        prepare(G);
+        G.betrothals = [];
+        G.discard = ["vq-020"];
+
+        expect(playCard(G, context([]), {cardId: "vq-036", asEvent: true, target: "jilt"})).toBeUndefined();
+
+        expect(G.discard).toEqual(["vq-020"]);
+        expect(G.powers.england.cards).not.toContain("vq-020");
+    });
+
     it("retrieves a card from the discard pile when not betrothed", () => {
         const G = game();
         prepare(G);

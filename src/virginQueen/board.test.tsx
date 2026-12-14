@@ -225,6 +225,10 @@ describe("Virgin Queen board", () => {
         const noBattle = virginQueenBattleGame();
         delete noBattle.pendingBattle;
         expect(virginQueenCombatRetrieveOptions(noBattle, england)).toEqual([]);
+
+        const alreadyPlayed = virginQueenBattleGame();
+        alreadyPlayed.playedThisTurn = {england: ["vq-008"]};
+        expect(virginQueenCombatRetrieveOptions(alreadyPlayed, england)).toEqual([]);
     });
 
     it("renders the #36 combat affordance only to England while the window is open", () => {

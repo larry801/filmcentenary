@@ -168,6 +168,7 @@ export const publicChanges = (before: VQGame, state: VQGame, kind: SettlementKin
         change(`ruler.${power}`, prev.ruler, current.ruler, [power]);
         change(`cardModifier.${power}`, prev.cardModifier, current.cardModifier, [power], undefined, [-10, 10]);
         change(`marriageCardModifier.${power}`, prev.marriageCardModifier ?? 0, current.marriageCardModifier ?? 0, [power], undefined, [-10, 10]);
+        change(`jiltedCp.${power}`, prev.jiltedCp ?? 0, current.jiltedCp ?? 0, [power], undefined, [0, 10]);
         if (kind === "event" || kind === "espionage" || kind === "piracy") {
             change(`handCount.${power}`, prev.cards.length, current.cards.length, [power]);
         }
@@ -352,6 +353,12 @@ const applyField = (state: VQGame, field: ReviewField, value: SettlementValue): 
             state.majorInfluence[power]![other] = Number(value);
             break;
         case "bonusVp": case "cardModifier": case "marriageCardModifier": state.powers[power][group] = Number(value); break;
+        case "jiltedCp": {
+            const amount = Number(value);
+            if (amount === 0) delete state.powers[power].jiltedCp;
+            else state.powers[power].jiltedCp = amount;
+            break;
+        }
         case "relation":
             for (const [side, partner] of [[power, other], [other, power]]) {
                 const current = state.powers[side];

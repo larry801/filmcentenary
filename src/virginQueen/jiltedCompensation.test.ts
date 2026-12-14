@@ -27,6 +27,19 @@ describe("Jilted by Elizabeth compensation (rule 23.3)", () => {
         expect(G.powers.spain.influence.papacy).toBe(before + 1);
         expect(G.powers.spain.jiltedCp).toBe(1);
         expect(G.powers.spain.cp).toBe(0);
+        expect(G.powers.spain.actionsThisImpulse).toContain("diplomacy");
+    });
+
+    it("still enforces the treasure-extension action-type limit with restricted CP", () => {
+        const G = game();
+        G.powers.spain.cp = 0;
+        G.powers.spain.jiltedCp = 2;
+        G.powers.spain.treasurePlayed = true;
+        G.powers.spain.cardActionCount = 1;
+        G.powers.spain.actionsThisImpulse = ["diplomacy"];
+
+        expect(influence(G, context(), {target: "papacy"})).toBe(INVALID_MOVE);
+        expect(G.powers.spain.jiltedCp).toBe(2);
     });
 
     it("spends restricted CP on mercenaries in an eligible home space", () => {

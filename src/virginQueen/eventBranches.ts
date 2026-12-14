@@ -10,6 +10,7 @@ import {minorAvailable, rebellionTargets} from "./util";
 import {espionageAvailable, informantCutTargets} from "./espionage";
 import {canPlayHolyLeague} from "./holyLeague";
 import {recruitmentOptions} from "./cardEvents";
+import {eventTargetOptions} from "./eventTargets";
 import i18n from "../constant/i18n";
 
 type VQLocale = "en" | "zh_CN";
@@ -278,6 +279,9 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             break;
         }
         case "vq-036": {
+            // FAQ: once Elizabeth I has died, the Virgin Queen cannot be
+            // played as an event at all.
+            if (!G.royals.some((royal) => royal.id === "elizabeth" && royal.alive)) break;
             // Rule 6.2: no Mandatory Events, and no card this power already
             // played this turn, may be retrieved from the discard pile.
             const played = G.playedThisTurn?.[power] ?? [];
@@ -285,13 +289,24 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
                 cardById(id).kind !== "home" && cardById(id).officialKind !== "mandatory" && !played.includes(id));
             if (discardCards.length > 0) {
                 branches.push(branch("retrieve", text("取回弃牌堆一张牌", "Recover a card from the discard pile"),
-                    (values) => values.card === undefined || values.card === "" ? "retrieve" :
-                        `retrieve:${values.card}${values.mode === "play" ? ":play" : ""}`, [
+                    (values) => {
+                        if (values.card === undefined || values.card === "") return "retrieve";
+                        const base = `retrieve:${values.card}`;
+                        if (values.mode !== "play") return base;
+                        // Pass the retrieved card's own event target when it has
+                        // one, so target-required events can resolve immediately.
+                        return values.eventTarget === undefined || values.eventTarget === ""
+                            ? `${base}:play` : `${base}:play:${values.eventTarget}`;
+                    }, [
                         param("card", text("取回的牌", "Card to recover"), () => cardOptions(discardCards)),
                         param("mode", text("处理方式", "Resolution"), () => [
                             {value: "keep", label: text("保留在手中", "Keep in hand")},
                             {value: "play", label: text("立即打出", "Play immediately")},
                         ]),
+                        param("eventTarget", text("取回牌的事件目标", "Event target of the recovered card"), (values) =>
+                            values.mode === "play" && values.card !== undefined && values.card !== ""
+                                ? eventTargetOptions(G, values.card, power).map((option) => ({value: option.value, label: option.label}))
+                                : []),
                     ]));
             }
             if (G.betrothals.some((betrothal) => betrothal.female === "elizabeth")) {

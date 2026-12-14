@@ -233,6 +233,17 @@ describe("assassination results", () => {
             if (a === 3) {expect(G.removed).toContain("vq-036"); expect(G.powers.england.ruler).toBe("elizabethDead");}
         }
     });
+    it("ends Elizabeth's betrothal when she is assassinated", () => {
+        const G = game();
+        G.powers.england.cards = ["vq-036"];
+        G.betrothals = [{male: "philip", female: "elizabeth"}];
+
+        assassinate(G, context("spain", rolls(3, 0, 5, 4)), {target: "elizabeth", cp: 4});
+
+        expect(G.royals.find((r) => r.id === "elizabeth")!.alive).toBe(false);
+        expect(G.betrothals).toEqual([]);
+        expect(G.removed).toContain("vq-036");
+    });
     it("rerolls a +1 result without another CP charge or annual use", () => {
         const G = game();
         const ctx = context("spain", [...rolls(1, 0, 3, 4), ...rolls(0, 0, 3, 4)]);
