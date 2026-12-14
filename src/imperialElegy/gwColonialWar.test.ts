@@ -7,6 +7,7 @@ import {Ctx} from "boardgame.io";
 import {GreatWarState, ImperialElegyState, Power} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
+import {resolvePending} from "./moves";
 import {
   hasColonialNavalSupremacy,
   neutralBonusCpLoc,
@@ -257,12 +258,28 @@ describe("29.2.1 colonial-war stability", () => {
     G.powers.RU.alliance = "taCommitted";
     G.spaces["central-asia"].control = "GE";
     G.spaces["qajar-persia"].control = "GE";
+    placeUnit(G, "GE", "expeditionary", "central-asia", 1);
     const before = G.powers.RU.stability;
     const res = resolveGwWinter(G, makeCtx(3));
     expect(res.ok).toBe(true);
     if (!res.ok) throw new Error(res.message);
     expect(G.powers.RU.stability).toBe(before - 1);
     expect(res.colonialStability?.some((entry) => entry.power === "RU")).toBe(true);
+  });
+
+  test.each(["central-asia", "skip"])("RU checks control after the winner chooses %s", (choice) => {
+    const G = baseGw({te: ["GE"], ta: ["RU"], belligerents: ["GE", "RU"], order: ["GE", "RU"], neutrals: []});
+    G.spaces["central-asia"].control = "GE";
+    G.spaces["qajar-persia"].control = "GE";
+    const before = G.powers.RU.stability;
+    const ctx = {...makeCtx(3), playerID: "4"};
+    const res = resolveGwWinter(G, ctx, {promptChoices: true});
+    if (!res.ok) throw new Error(res.message);
+    expect(res.colonialWar.asia.winner).toBe("ta");
+    expect(G.pending?.kind).toBe("gwColonialTransfer");
+    expect(G.powers.RU.stability).toBe(before);
+    expect(resolvePending(G, ctx, choice)).toBeUndefined();
+    expect(G.powers.RU.stability).toBe(choice === "skip" ? before - 1 : before);
   });
 
   test("one enemy-controlled space does not cost RU stability", () => {

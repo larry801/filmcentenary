@@ -287,7 +287,7 @@ describe("GW maneuver movement-end stacking", () => {
 // Trans-Siberian Railroad and GW deployment capacity
 
 describe("other movement-end capacity paths", () => {
-  test("a free TSRR rail move cannot end on three armies", () => {
+  test("a free TSRR rail move respects the two-army limit in the Urals on the Asia submap", () => {
     const G = fresh();
     G.phase = "action";
     G.activePower = "RU";
@@ -298,7 +298,7 @@ describe("other movement-end capacity paths", () => {
     clearLand(G, "moscow");
     clearLand(G, "urals");
     const mover = placeUnit(G, "RU", "army", "moscow", 2);
-    for (let i = 0; i < 3; i += 1) placeUnit(G, "RU", "army", "urals", 2);
+    for (let i = 0; i < 2; i += 1) placeUnit(G, "RU", "army", "urals", 2);
     const ctx = makeCtx([], seat("RU"));
     expect(tsrrRailMove(G, ctx, mover.id, "urals")).toBe(INVALID_MOVE);
     expect(G.units[mover.id].space).toBe("moscow");

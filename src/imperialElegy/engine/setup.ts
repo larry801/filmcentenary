@@ -180,14 +180,17 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
     const unit = newUnit(G, setup.owner, setup.kind, setup.steps, setup.space, extra);
     if (setup.special === "indian") unit.flags = {...(unit.flags ?? {}), indian: true};
     if (setup.special === "arab") unit.flags = {...(unit.flags ?? {}), arab: true};
-    if (setup.special === "eliteColonialEf") unit.elite = true;
+    if (setup.special === "eliteColonialEf") {
+      unit.kind = "eliteColonialEf";
+      unit.elite = true;
+    }
     if (setup.owner === "UK" && setup.kind === "army" && setup.space === "london") {
       unit.flags = {...(unit.flags ?? {}), firstArmy: true};
     }
     // 5.1.3 / 5.1.5 / 5.1.6: a counter the printed setup places on its own (the FR
     // Zouave in Algeria, the UK elite colonial EF at Suez) is exempt from the
     // end-of-movement alone clause until the game has moved on.
-    if (isAloneSensitiveKind(setup.kind as Unit["kind"])) {
+    if (isAloneSensitiveKind(unit.kind)) {
       unit.flags = {...(unit.flags ?? {}), [SETUP_PLACEMENT_FLAG]: G.turn};
     }
     if (setup.space === null) {

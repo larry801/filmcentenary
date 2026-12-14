@@ -1968,6 +1968,11 @@ export const isTerritorialKeyForPower = (
   return true;
 };
 
+/** 5.1.5 / A078: Russia's card allows any controlled space on the Asian submap. */
+export const eliteColonialEfDestinationAllowed = (G: ImperialElegyState, space: SpaceId, power: Power): boolean =>
+  ownsKey(G, space, power) && !hasLiveRebelArmy(G, space) &&
+  (power === "RU" ? SPACES[space]?.submap === "asia" : keyTypeForPower(G, space, power) === "colonial");
+
 /**
  * 12.4: a new fleet needs a controlled, territorial home key on the main map with a port.
  * Shared by `constructFleet` and the bot; the live key type decides (A71 can make Egypt colonial).

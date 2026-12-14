@@ -887,6 +887,8 @@ export interface GwWinterState {
   colonialWar: {africa: GwColonialWarRollState; asia: GwColonialWarRollState};
   /** 29.2.1: stability changes caused by the colonial war. */
   colonialStability: {power: Power; delta: number; reason: string}[];
+  /** Older saves already applied 29.2.1 before opening the transfer choices. */
+  colonialStabilityPending?: boolean;
   /** 29.3: neutral players that joined the war this winter. */
   joinedNeutrals: {power: Power; side: "te" | "ta"}[];
   /** 29.2 bonus CP / 29.3 gifts owed at the next planning step. */

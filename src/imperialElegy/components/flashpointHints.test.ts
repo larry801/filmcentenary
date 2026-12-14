@@ -95,7 +95,7 @@ describe("the dock's flashpoint opportunity", () => {
 
   test("the Caucasus counts spaces, not keys", () => {
     const G = fresh();
-    G.spaces["baku"].control = null; // RU falls from 5 to 4
+    // Dagestan starts unpacified, leaving four of the five required spaces.
     const hint = flashpointOpportunity(G, "RU", "zh_CN");
     expect(hint?.text).toContain("高加索空间");
   });

@@ -88,6 +88,7 @@ import {
   die,
   dominatedFlashpoints,
   efDestinationAllowed,
+  eliteColonialEfDestinationAllowed,
   enemiesOf,
   friendlyPort,
   friendlySpace,
@@ -145,7 +146,7 @@ import {
   removeMarkerProblem,
   removeMinorAllianceProblem,
 } from "./engine/foreignAffairs";
-import {hasCounterFor, hasOttomanArmyCounterFor, hasUkArmyCounterFor} from "./engine/counters";
+import {canRebuildEliteColonialEf, hasCounterFor, hasOttomanArmyCounterFor, hasUkArmyCounterFor} from "./engine/counters";
 import {ottomanArmyVariantOf} from "./engine/ottomanArmy";
 import {isIndianArmySpace, ukArmyFlavorOf} from "./engine/ukArmy";
 import {
@@ -164,7 +165,7 @@ import {planWartimeLandMove, wartimeRailed} from "./engine/wartimeMovement";
 // Re-export the start-of-impulse penalties (rules.ts avoids an import cycle).
 export {beginImpulseUpkeep, resolveImpulseLoss} from "./engine/rules";
 import {closeDecision, decision, openDecision, option, powerOfSeat, seatOf} from "./engine/pending";
-import {applyWoiIndependence, finishCard, deployableReserveIds, deployAttachedEliteCorps, placeNonPlayerCounter, placeUnit, removeUnit, resolveCard, resolveCardDecision, resolveEffects, spendReserveSteps, addReserve, damageUnit, resolveAllianceStep, resolveItalyAllianceStep, displaceIndianArmies, grantRapidDeployment, displaceUnitsNotFriendlyTo, LOOSE_GRIP_CARD, looseGripRemovalDue, resolveAmericanCivilWarEndPhase} from "./engine/effects";
+import {applyWoiIndependence, finishCard, deployableReserveIds, deployAttachedEliteCorps, placeNonPlayerCounter, placeUnit, removeUnit, resolveCard, resolveCardDecision, resolveEffects, spendReserveSteps, addReserve, damageUnit, resolveAllianceStep, resolveItalyAllianceStep, displaceIndianArmies, grantRapidDeployment, placeEliteColonialEf, displaceUnitsNotFriendlyTo, LOOSE_GRIP_CARD, looseGripRemovalDue, resolveAmericanCivilWarEndPhase} from "./engine/effects";
 import {POLAND, polishDeploySpace, polishRecruitDecision, polishReserveDeployer, polishReserveIds} from "./engine/poland";
 import {
   allianceResolutionOrder,
@@ -1236,7 +1237,7 @@ export const recruit = (
   if (power === INVALID_MOVE) return INVALID_MOVE;
   // 15.2 / 27.5: no recruitment in wartime; 33.2.1's GW-only Commonwealth army is the exception.
   if (requireActionFamily(G, "recruit") === INVALID_MOVE) {
-    const cwGwBuild = power === "UK" && options.cw === true && G.phase === "gwManeuver";
+    const cwGwBuild = power === "UK" && options.cw === true && kind === "army" && G.phase === "gwManeuver";
     if (!cwGwBuild) return INVALID_MOVE;
   }
   const p = G.powers[power];
@@ -1289,6 +1290,11 @@ export const recruit = (
   if (!decision.allowed) {
     log(G, power, "recruitRejected", {kind, space, reasons: decision.reasons.join(" | ")});
     return INVALID_MOVE;
+  }
+  // 27.5.2: the legacy CW recruitment command is a draft and must pay colonial manpower.
+  if (G.phase === "gwManeuver" && cw) {
+    if (steps !== 1 || kind !== "army") return INVALID_MOVE;
+    return gwDraft(G, ctx, space);
   }
   // 33.2.2: after independence the UK may keep only one Indian army and add none.
   if (power === "UK" && indian === true) {
@@ -1357,18 +1363,11 @@ export const recruit = (
     log(G, power, "recruitRejected", {kind, space, reasons: "No army counter available"});
     return INVALID_MOVE;
   }
-  if (G.phase === "gwManeuver" && cw && hasLiveGwImpulse(G)) {
-    // The CW build consumes the printed draft allowance (27.1), not the generic payer.
-    const allowance = gwActionAllowance(G, power, "draft");
-    if (!allowance.ok || gwAllyImpulseFor(G, power) !== null) return INVALID_MOVE;
-    recordGwAction(G, power, "draft", allowance);
-  } else {
-    // UK-3 Sun Never Sets (India): the grant pays Indian steps only.
-    const paid = indian === true
-      ? requireGrantCp(G, ctx, playerID, steps, ["freeIndianCp"])
-      : requireCp(G, ctx, playerID, steps);
-    if (paid === INVALID_MOVE) return INVALID_MOVE;
-  }
+  // UK-3 Sun Never Sets (India): the grant pays Indian steps only.
+  const paid = indian === true
+    ? requireGrantCp(G, ctx, playerID, steps, ["freeIndianCp"])
+    : requireCp(G, ctx, playerID, steps);
+  if (paid === INVALID_MOVE) return INVALID_MOVE;
   if (upgrade !== undefined) {
     upgrade.steps = 2;
   } else {
@@ -2112,16 +2111,10 @@ export const rebuildEliteColonialEf = (G: ImperialElegyState, ctx: Ctx, space: S
   const playerID = ctx.playerID ?? null;
   const power = requireActive(G, ctx, playerID);
   if (power === INVALID_MOVE) return INVALID_MOVE;
-  const debt = Number(G.powers[power].flags.eliteColonialEfRebuild ?? 0);
-  if (debt <= 0) return INVALID_MOVE;
   if (requireActionFamily(G, "buildEf") === INVALID_MOVE) return INVALID_MOVE;
-  if (!efDestinationAllowed(G, space, power)) return INVALID_MOVE;
-  // The printed cost is 1 CP; a destroyed counter must be back in the pool.
-  if (!hasCounterFor(G, power, "expeditionary")) return INVALID_MOVE;
+  if (!canRebuildEliteColonialEf(G, power) || !eliteColonialEfDestinationAllowed(G, space, power)) return INVALID_MOVE;
   if (requireCp(G, ctx, playerID, 1) === INVALID_MOVE) return INVALID_MOVE;
-  if (debt === 1) delete G.powers[power].flags.eliteColonialEfRebuild;
-  else G.powers[power].flags.eliteColonialEfRebuild = debt - 1;
-  placeUnit(G, power, "eliteColonialEf", space, 1, {elite: true, flags: {a078: true}});
+  placeEliteColonialEf(G, power, space);
   log(G, power, "eliteColonialEfRebuilt", {space});
   return undefined;
 };

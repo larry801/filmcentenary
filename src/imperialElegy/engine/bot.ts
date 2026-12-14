@@ -55,7 +55,7 @@ import {warDeclarationEntitlement, warDeclarationPolicy} from "./rules";
 import {reserveRemaining} from "./economy";
 import {planWartimeLandMove} from "./wartimeMovement";
 import {ctxWithBotRandom} from "./botRandom";
-import {hasCounterFor, hasUkArmyCounterFor} from "./counters";
+import {hasCounterFor} from "./counters";
 import {allyCallEligibility, holdsWarImpulse, truceRivals, validateWarAim, warCapitalFallen, warTargetKey} from "./limitedWar";
 import {pacificationProblem} from "./pacification";
 
@@ -962,7 +962,7 @@ const botDeploySpace = (G: ImperialElegyState, power: Power): SpaceId | null => 
 
 /** A home key 27.5.2 allows a draft into; the engine owns eligibility. */
 const botDraftSpace = (G: ImperialElegyState, power: Power): SpaceId | null =>
-  gwDraftSpaces(G, power)[0] ?? null;
+  gwDraftSpaces(G, power).find((space) => gwDraftProblem(G, power, space) === null) ?? null;
 
 // Wartime action priorities (B2)
 
@@ -1133,13 +1133,10 @@ const gwPriorityTwo = (G: ImperialElegyState, power: Power, roll: number, ctx: C
 
   if (roll === 6) {
     // Draft into a legal home key; the engine decides the second placement.
-    if (G.powers[power].manpower > 0) {
-      const space = botDraftSpace(G, power);
-      const armyCounter = power === "UK" ? hasUkArmyCounterFor(G, "british") : hasCounterFor(G, power, "army");
-      if (space !== null && armyCounter && gwActionAllowance(G, power, "draft").ok
-        && gwRequestAccepted(G, ctx, {kind: "draft", power, space})) {
-        return {move: "gwDraft", args: [space]};
-      }
+    const space = botDraftSpace(G, power);
+    if (space !== null && gwActionAllowance(G, power, "draft").ok
+      && gwRequestAccepted(G, ctx, {kind: "draft", power, space})) {
+      return {move: "gwDraft", args: [space]};
     }
   }
 

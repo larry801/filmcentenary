@@ -158,7 +158,12 @@ describe("Ottoman Great War drafts keep the space's family", () => {
     const G = fresh();
     startGw(G);
     G.powers.OT.manpower = 4;
+    G.powers.OT.secondaryManpower = 1;
+    expect(gwDraft(G, makeCtx([], seat("OT")), "serbia")).toBe(INVALID_MOVE);
     expect(gwDraft(G, makeCtx([], seat("OT")), "baghdad")).toBeUndefined();
+    expect(G.powers.OT.manpower).toBe(4);
+    expect(G.powers.OT.secondaryManpower).toBe(0);
+    expect(G.pending?.options.map((o) => o.id)).not.toContain("istanbul");
     const drafted = Object.values(G.units).find(
       (unit) => unit.owner === "OT" && unit.kind === "army" && unit.space === "baghdad" && unit.steps === 1,
     );

@@ -10,7 +10,7 @@ import {engineReasonText} from "./reasonText";
 import {gwDraftProblem, gwLandMoveProblem} from "../engine/greatWarFlow";
 import {SPACES, portBoxes, spaceLabel} from "../constant/spaces";
 import {
-  efDestinationAllowed, friendlyPort, gwAllyImpulseFor, isArmyKind, isHomeSpace, isPower,
+  efDestinationAllowed, eliteColonialEfDestinationAllowed, friendlyPort, gwAllyImpulseFor, isArmyKind, isHomeSpace, isPower,
   isTerritorialKeyForPower, landUnitsIn, ownsKey, unitsIn,
 } from "../engine/rules";
 import {
@@ -37,7 +37,7 @@ import {
   ottomanArmyTypeFor,
   pacificationCost,
 } from "../engine/characteristics";
-import {hasCounterFor} from "../engine/counters";
+import {canRebuildEliteColonialEf, hasCounterFor} from "../engine/counters";
 import {phaseActionProblem, type ActionFamily} from "../engine/phaseActions";
 import {
   pacificationProblem,
@@ -787,14 +787,15 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
         run: () => doAction(() => moves.buildEf(space, selectedUnit)),
       });
     }
-    // A078: "If destroyed it can be rebuilt for 1 CP."  `removeUnit` records
-    // one rebuild debt for each destroyed elite colonial EF; the counter check
-    // keeps the row off the board while the EF is still alive.
-    if (Number(me.flags.eliteColonialEfRebuild ?? 0) > 0 && hasCounterFor(G, viewer, "expeditionary")) {
-      const rebuildEnabled = efReason === null && canSpend(ACTION_COSTS.rebuildEliteEf);
+    if (canRebuildEliteColonialEf(G, viewer)) {
+      const allowed = eliteColonialEfDestinationAllowed(G, space, viewer);
+      const rebuildEnabled = allowed && canSpend(ACTION_COSTS.rebuildEliteEf);
+      const reason = viewer === "RU"
+        ? bi(locale, "Choose a controlled space on the Asian submap.", "请选择你控制的亚洲分图空间。")
+        : bi(locale, "Choose a controlled colonial key.", "请选择你控制的殖民地关键区。");
       push({
         id: "rebuildEliteEf", group: "build", enabled: rebuildEnabled,
-        reason: rebuildEnabled ? undefined : efReason ?? spendReason(ACTION_COSTS.rebuildEliteEf),
+        reason: rebuildEnabled ? undefined : allowed ? spendReason(ACTION_COSTS.rebuildEliteEf) : reason,
         run: () => doAction(() => moves.rebuildEliteColonialEf(space)),
       });
     }
@@ -1077,6 +1078,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     const draftEnabled = canGwDraft && draftProblem === null;
     push({
       id: "gwDraft", group: "greatWar", cost: draft.ok ? draft.cost : ACTION_COSTS.gwDraft,
+      label: viewer === "UK" && isCwArmySpace(space) ? bi(locale, "Draft Commonwealth army", "征召自治领军") : undefined,
       extra: bi(locale, "1 manpower", "1 人力"),
       enabled: draftEnabled,
       reason: draftEnabled ? undefined
@@ -1085,14 +1087,6 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
             : bi(locale, "No manpower or this space cannot draft.", "人力不足或此空间不能征召。"),
       run: () => doAction(() => moves.gwDraft(space)),
     });
-    if (viewer === "UK" && isCwArmySpace(space)) {
-      const cw = gwAllowed("draft");
-      push({
-        id: "recruitCw", group: "greatWar", enabled: cw.ok,
-        reason: cw.ok ? undefined : gwRefusal(cw),
-        run: () => doAction(() => moves.recruit(space, "army", 1, {cw: true})),
-      });
-    }
     const deploy = gwAllowed("deploy");
     push({
       // 33.1 Superior Staff Work funds GE's first GW deploy: charge no CP the engine skips.

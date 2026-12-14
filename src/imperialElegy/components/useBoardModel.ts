@@ -1525,7 +1525,7 @@ export const useBoardModel = ({
   const gwDraftProblemFor = selected !== null && viewer !== null
     ? gwDraftProblem(G, viewer, selected)
     : null;
-  const canGwDraft = selected !== null && viewer !== null && me !== null && phase === "gwManeuver" && isActive && pending === null && !eliminated && gwActionAllowance(G, viewer, "draft").ok && me.manpower >= 1 && gwDraftProblemFor === null;
+  const canGwDraft = selected !== null && viewer !== null && me !== null && phase === "gwManeuver" && isActive && pending === null && !eliminated && gwActionAllowance(G, viewer, "draft").ok && gwDraftProblemFor === null;
   const gwDeployRoom = selected !== null && selectedState !== null && selectedState !== undefined
     ? Math.max(0, landStackingLimit(selected) - landUnitsIn(G, selected).filter((u) => isArmyKind(u.kind)).length)
     : 0;

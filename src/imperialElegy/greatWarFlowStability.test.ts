@@ -107,6 +107,8 @@ describe("29.2.1 RU colonial-war stability", () => {
     G.powers.RU.stability = 4;
     G.spaces["central-asia"].control = "GE";
     G.spaces["qajar-persia"].control = "GE";
+    // Offset the Russian Far East EF so the Asia roll ties and neither key changes hands.
+    placeUnit(G, "GE", "expeditionary", "central-asia", 1);
     const spy = jest.spyOn(rules, "changeStability");
 
     const res = resolveGwWinter(G, makeCtx(3));

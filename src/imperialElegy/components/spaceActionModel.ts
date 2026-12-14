@@ -146,7 +146,7 @@ export const spaceActionInputFor = (globals: SpaceGlobals, space: SpaceId): UseS
       hasLoc(G, viewer, space, {landOnly: true}),
     ),
     canGwDraft: viewer !== null && me !== null && phase === "gwManeuver" && active && G.pending === null &&
-      me.eliminated !== true && gwAllowed("draft").ok && me.manpower >= 1 &&
+      me.eliminated !== true && gwAllowed("draft").ok &&
       gwDraftProblem(G, viewer, space) === null,
     canGwDeployHere: Boolean(
       viewer !== null && me !== null && phase === "gwManeuver" && active && G.pending === null &&
