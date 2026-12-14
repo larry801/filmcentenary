@@ -1,48 +1,30 @@
-# Module corrections and reconstructions
+# 模块修正与数据重建
 
-The supplied archive is `Imperial Elegy 1.1.0-beta.4.vmod` (VASSAL 3.7.26). Its card slots
-contain production errors; the living playbook and the printed faces take precedence. Every
-correction below is also recorded in code so it cannot silently regress.
+所用压缩包为 `Imperial Elegy 1.1.0-beta.4.vmod`（VASSAL 3.7.26）。其卡槽存在制作错误，以现行 playbook 与印刷牌面为准。以下修正均已写入代码（数据中的 `source` / `correction` 字段），避免静默回归。
 
-## 1. Wilhelm II is card 82, not card 81
+## 1. Wilhelm II 是 82 号牌，不是 81 号
 
-The module has **no face image for Wilhelm II**: its `CardSlot` points at
-`Action Card 81_result.jpg`, the image `Conquest of Central Asia` already uses. The saved
-deck placement (that card in the 1870s, Wilhelm II in the 1880s) matches the playbook's
-`#81 Conquest of Central Asia` / `#82 Wilhelm II`.
+模块没有 Wilhelm II 的牌面图片：其 `CardSlot` 指向 `Action Card 81_result.jpg`，与 *Conquest of Central Asia* 重复。存档牌堆位置（该牌在 1870s、Wilhelm II 在 1880s）与 playbook 的 `#81 Conquest of Central Asia` / `#82 Wilhelm II` 一致。
 
-Reconstruction: card number **82**, **2 CP**, **mandatory** event, **1880s** deck entry,
-effect "remove **Otto von Bismarck** (GE home card `#1`) from the game, then remove
-Wilhelm II itself after play". It is a **text card** (`constant/cards.data.ts`,
-`correction` field) and publishes no face image.
+重建：82 号，2 CP，mandatory，1880s 入场，效果“将 **Otto von Bismarck**（德国本土牌 `#1`）移出游戏，随后将 Wilhelm II 自身移出游戏”。实现为文字卡（`constant/cards.data.ts`，`correction` 字段），无牌面图片。
 
-## 2. French National Goal 22 is missing from the module
+## 2. 法国国家目标 22 缺失
 
-The archive holds French goals 17–21 and 23–24 but not 22, the playbook's **Peace in Our
-Time** (3 VP: the Great War does not occur). It is restored in `constant/goals.ts` with the
-other "Peace in Our Time" goals, in the 49-card inventory, with no face image: a text goal.
+模块只有法国目标 17–21 与 23–24，缺少 22——playbook 的 **Peace in Our Time**（3 VP：世界大战未爆发）。已在 `constant/goals.ts` 中恢复，计入 49 张总表，无牌面图片，按文字目标处理。
 
-## 3. Card 21 has no face image
+## 3. 21 号牌没有牌面图片
 
-`Action Card 21_result.jpg` duplicates card **27** (*Foreign Investment*): its printed
-corner number is 27 and the module holds a second slot for 27, so the real card 21,
-*National Railroad*, is absent. The playbook describes improved transportation raising
-industrial output, so it is reconstructed as a 2 CP event — "Increase your industry by 1;
-this does not count as the one card spent to industrialize" — with the reconstruction in
-the card's `correction` field and a text card face.
+`Action Card 21_result.jpg` 重复了 27 号牌（*Foreign Investment*）。真正的 21 号牌 *National Railroad* 缺失，按 playbook 描述重建为 2 CP 事件：“工业 +1；这不计入用于工业化的那张牌”，在 `correction` 字段记录，界面为文字卡。
 
-## 4. UK player display
+## 4. 英国玩家面板
 
-The archive contains both `Playerboard UK.jpg` and `Playerboard UK.png`; the module selects
-**`Playerboard UK.png`**, which the extraction script publishes and the older JPG is
-ignored.
+压缩包同时含 `Playerboard UK.jpg` 与 `Playerboard UK.png`；模块选用 **`Playerboard UK.png`**，提取脚本只发布 PNG。
 
-## 5. Decade entry cross-check
+## 5. 年代入场核对
 
-Cards are placed by image slot in the saved game, and slot 21 is mislabelled, so the script
-records that placement in `data/generated/deck-entry.json`; the game uses printed decades:
+牌按印刷年代入场（不使用模块按图像槽位记录的存档位置，因为 21 号槽位标错）。脚本将存档位置记录到 `data/generated/deck-entry.json` 仅作交叉核对：
 
-| Cards | Deck entry |
+| 卡牌 | 入场年代 |
 | --- | --- |
 | 13–70 | 1850s |
 | 71–81 | 1870s |
@@ -50,26 +32,16 @@ records that placement in `data/generated/deck-entry.json`; the game uses printe
 | 92–99 | 1890s |
 | 100–112 | 1900s |
 
-This yields the expected campaign deck growth (rules 10.1): 58 cards initially, then 11, 10,
-8 and 13 added at the start of the 1870s, 1880s, 1890s and 1900s turns.
+由此得到规则 10.1 的战役牌堆增长：初始 58 张，随后在 1870s、1880s、1890s、1900s 回合开始各加入 11、10、8、13 张。
 
-## 6. Card face text
+## 6. 牌面文字
 
-Card faces are 247×385 in the module. OCR at 5× located and cross-checked text, but every
-card's English text was read against the artwork, so OCR typos are not retained; cards 95
-and 112 genuinely share the printed citizenship/rights template.
+牌面在模块中为 247×385。OCR 在 5 倍放大下定位并交叉核对，但每张牌的英文正文均对照原图人工复核，不保留 OCR 错字。95 与 112 号确实共用印刷的权利/公民权模板，不是转录错误。
 
-## 7. National Goal pool
+## 7. 国家目标牌池
 
-Austria-Hungary has nine National Goals; #31 *Precarious Position* is only available in the
-1870 and 1880 scenarios (rules 2.4 and the playbook), so it stays in the inventory and in
-`GOALS` (49 cards) but is excluded from `CAMPAIGN_GOALS` (48) and the campaign draw pools.
+奥匈有九张国家目标；#31 *Precarious Position* 仅用于 1870 与 1880 剧本（规则 2.4 与 playbook），因此保留在 49 张总表 `GOALS` 中，但不进入 `CAMPAIGN_GOALS`（48 张）与战役抽牌池。
 
-## 8. Cards 21 and 82 have no bot box
+## 8. 21 与 82 号没有机器人框
 
-Rule 9.2 prints a 2×3 BOT BOX (GE/UK, FR/AU, RU/OT) under the CP value of some action
-cards; see `BOT_BOX` in `constant/cards.data.ts` (32 cards). Cards **21** *National
-Railroad* and **82** *Wilhelm II* print **no** bot box, so neither appears there and no bot
-auto-plays them. Their module slots lack a face too, so the absence was checked against the
-print data; card 21's slot holds a duplicate of card 27, whose box (**RU**, **OT**) must not
-be borrowed.
+规则 9.2 在部分行动牌 CP 下方印有 2×3 BOT BOX（GE/UK、FR/AU、RU/OT），见 `constant/cards.data.ts` 的 `BOT_BOX`（32 张）。**21** *National Railroad* 与 **82** *Wilhelm II* 印刷无机器人框，故不在其中，机器人不会自动打出；两者的模块槽位也缺牌面，此缺失依据印刷数据确认。21 号槽位里的 27 号牌机器人框（**RU**、**OT**）不得借用。

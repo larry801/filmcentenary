@@ -498,7 +498,7 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 
    Styled as a printed slip on the same paper the map art uses, so it reads as
    part of the board rather than as a second toolbar.  One hairline, no shadow
-   (MINIMAL_UI §4), and its one accent is an outline rather than the surface's
+   (VISUAL_SYSTEM §4), and its one accent is an outline rather than the surface's
    filled button. */
 .ie-map-footer {
   flex: 0 0 auto;
@@ -552,7 +552,7 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
   align-items: center;
 }
 
-/* Accent-outlined, not accent-filled: the card is navigation, and MINIMAL_UI
+/* Accent-outlined, not accent-filled: the card is navigation, and VISUAL_SYSTEM
    §6 reserves the one filled button for the next thing to do (a legal action
    in the Orders panel). */
 .ie-space-card-actions .ie-btn {

@@ -1,233 +1,152 @@
-Agent Development and Remote Testing Rules
+# Agent 开发与远程测试规则
 
-1. Core Principles
+## 1. 核心原则
 
-All development must follow a feature-branch workflow.
+- 所有开发都在功能分支上进行；绝不直接在 `main`、`master` 或受保护分支上开发。
+- 本地只做轻量测试；完整测试交给 GitHub Actions。
+- 推送代码到 GitHub 进行完整测试；GitHub Actions 是完整测试结果的权威来源。
+- 没有经 GitHub Actions 验证的结果，不得声称测试通过。
 
-Local machine is for development; GitHub Actions is for full testing.
+## 2. 分支管理
 
-- Develop exclusively on feature branches.
-- Never develop directly on "main", "master", or protected branches.
-- Run only lightweight tests locally.
-- Push code to GitHub for full testing.
-- GitHub Actions is the authoritative source of full test results.
-- Do not claim that tests pass without verified results from GitHub Actions.
+开发前：
 
-2. Branch Management
+1. 检查当前分支与工作区状态。
+2. 从远程更新基线分支。
+3. 创建或切换到专用功能分支。
 
-Before starting development:
+分支命名：`feature/<description>`、`fix/<description>`、`refactor/<description>`、`test/<description>`。
 
-1. Check the current Git branch and working tree.
-2. Update the base branch from the remote.
-3. Create or switch to a dedicated feature branch.
+示例：
 
-Branch naming convention:
-
-- "feature/<description>"
-- "fix/<description>"
-- "refactor/<description>"
-- "test/<description>"
-
-Example:
-
+```shell
 git fetch origin
 git switch -c feature/user-authentication origin/main
+```
 
-If already on an existing feature branch, continue using it.
+已在功能分支上时继续使用该分支。
 
-Never:
+禁止：
 
-- Commit directly to "main" or "master".
-- Force-push shared branches.
-- Merge a feature branch before its GitHub Actions run has passed (see Section 10).
-- Overwrite unrelated user changes.
+- 直接提交到 `main` 或 `master`。
+- 强制推送共享分支。
+- 在功能分支的 GitHub Actions 运行通过前合并（见第 10 节）。
+- 覆盖无关的用户改动。
 
-3. Local Testing
+## 3. 本地测试
 
-Local testing must remain lightweight to minimize CPU, memory, and disk usage.
+本地测试保持轻量，尽量少占 CPU、内存和磁盘。允许：
 
-Allowed local checks:
+- 格式检查
+- ESLint 或等价 lint
+- 类型检查
+- 快速单元测试
+- 静态分析
+- 基础代码验证
 
-- Formatting checks
-- ESLint or equivalent lint checks
-- Type checking
-- Fast unit tests
-- Static analysis
-- Basic code validation
+示例（使用当前项目支持的命令）：`npm run lint`、`npm run typecheck`、`npm run test:unit -- --run`。
 
-Examples:
+除非明确要求，不要在本地运行：完整生产构建、完整单元测试套件、集成测试、端到端测试、Playwright 浏览器测试、完整 Docker 构建、资源密集型测试套件。
 
-npm run lint
-npm run typecheck
-npm run test:unit -- --run
+没有轻量检查时不要自造替代方案，记录限制并依赖远程测试。
 
-Use the commands supported by the current project.
+## 4. 通过 GitHub Actions 远程测试
 
-Do NOT run locally unless explicitly requested:
+所有完整测试都在 GitHub Actions 上运行。完成一个逻辑里程碑后：
 
-- Full production builds
-- Full unit test suites
-- Integration tests
-- End-to-end tests
-- Playwright browser tests
-- Full Docker builds
-- Resource-intensive test suites
+1. 检查改动。
+2. 运行本地轻量测试。
+3. 检查 `git diff` 与 `git status`。
+4. 提交改动。
+5. 推送功能分支。
+6. 触发对应 workflow（或使用仓库自动的 push 触发）。
+7. 等待远程 workflow 完成。
+8. 获取并检查完整测试结果。
 
-If a lightweight test is unavailable, do not invent a replacement. Record the limitation and rely on remote testing.
+示例：
 
-4. Remote Testing Through GitHub Actions
-
-All comprehensive testing must run remotely through GitHub Actions.
-
-After completing a logical development milestone:
-
-1. Review the changes.
-2. Run lightweight local tests.
-3. Inspect "git diff" and "git status".
-4. Commit the changes.
-5. Push the feature branch to GitHub.
-6. Trigger the appropriate GitHub Actions workflow, or use the repository's automatic push-triggered workflow.
-7. Wait for the remote workflow to finish.
-8. Retrieve and inspect the complete test result.
-
-Example:
-
+```shell
 git add <relevant-files>
 git commit -m "feat: implement user authentication"
 git push -u origin HEAD
-
 gh run list --branch "$(git branch --show-current)" --limit 5
+```
 
-If the workflow is not automatically triggered:
+若未自动触发：
 
+```shell
 gh workflow run remote-test.yml \
   --ref main \
   -f target_ref="$(git branch --show-current)"
+```
 
-Use the actual workflow name and inputs defined by the repository.
+使用仓库实际的 workflow 名称与输入。
 
-5. Remote Test Requirements
+## 5. 远程测试要求
 
-GitHub Actions should perform the project's comprehensive test pipeline, including applicable checks:
+GitHub Actions 执行项目现有的完整流水线，按项目配置包含适用的：依赖安装、完整单元测试、集成测试、类型检查、生产构建、端到端测试、浏览器测试、覆盖率生成。不要假定每个项目都有全部类型，以现有测试配置为准。
 
-- Dependency installation
-- Full unit tests
-- Integration tests
-- Type checking
-- Production build
-- End-to-end tests
-- Browser tests
-- Coverage generation
+远程 workflow 必须测试 Agent 推送的确切 commit SHA。有产物时下载并检查：测试日志、JUnit 报告、覆盖率报告、Playwright HTML 报告、截图、执行轨迹。
 
-Do not assume that every project has all these test types. Follow its existing test configuration.
+## 6. 失败处理
 
-The remote workflow must test the exact commit SHA pushed by the Agent.
+GitHub Actions 失败时：
 
-Download and inspect relevant artifacts when available:
+1. 获取 workflow 日志。
+2. 定位失败的 job 与测试。
+3. 判断原因属于应用代码、测试代码、依赖、CI 配置还是远程环境。
+4. 修复根因。
+5. 运行本地轻量检查。
+6. 提交并推送修复。
+7. 再次触发远程测试。
+8. 等待新运行完成。
 
-- Test logs
-- JUnit reports
-- Coverage reports
-- Playwright HTML reports
-- Screenshots
-- Execution traces
+不要在不理解失败原因的情况下反复重试；基础设施故障可适当重试。绝不把失败或未完成的 workflow 报告为成功。
 
-6. Failure Handling
+## 7. 测试完成标准
 
-If GitHub Actions fails:
+开发任务只有同时满足以下条件才算测试完成：功能分支已推送；GitHub Actions 已成功完成；被测试的 commit SHA 是最新的预期功能提交；所有必需 job 通过；没有必需测试被意外跳过。
 
-1. Retrieve the workflow logs.
-2. Identify the failing job and test.
-3. Determine whether the failure is caused by:
-   - Application code
-   - Test code
-   - Dependencies
-   - CI configuration
-   - Remote environment
-4. Fix the underlying problem.
-5. Run lightweight local checks.
-6. Commit and push the fix.
-7. Trigger another remote test run.
-8. Wait for the new run to complete.
+任何必需检查失败则任务未完成；无法完成测试时明确报告原因。
 
-Do not repeatedly retry without understanding the failure.
+## 8. 监控 GitHub Actions
 
-Infrastructure failures may be retried when appropriate.
+用 `gh` 监控：
 
-Never report a failed or incomplete workflow as successful.
+```shell
+gh run list --branch "$(git branch --show-current)" --limit 5   # 列出运行
+gh run view <RUN_ID>                                            # 查看某次运行
+gh run view <RUN_ID> --log-failed                               # 查看失败日志
+gh run watch <RUN_ID> --exit-status                             # 等待完成
+gh run download <RUN_ID> --dir ./remote-test-results            # 下载产物
+```
 
-7. Test Completion Criteria
+结果始终与确切的 commit SHA 关联。
 
-A development task is considered fully tested only when:
+## 9. 提交与推送
 
-- The feature branch is pushed to GitHub.
-- GitHub Actions has completed successfully.
-- The tested commit SHA matches the latest intended feature commit.
-- All required jobs have passed.
-- No required tests have been skipped unexpectedly.
+使用有意义的约定式提交信息：`feat:`、`fix:`、`refactor:`、`test:`、`docs:`、`chore:`。
 
-If any required check fails, the task remains incomplete.
+定期推送功能分支，让远程测试尽早开始。不要推送无关文件、本地构建产物、密钥、凭据或临时测试数据。除非明确授权，不要强制推送。
 
-If testing cannot be completed, explicitly report the reason.
+## 10. 合并到 master 并删除分支
 
-8. GitHub Actions Monitoring
+远程 workflow 对最新功能提交通过后，默认以合并功能分支到 `master` 并删除分支结束任务，绿灯后无需另行授权。
 
-Use GitHub CLI ("gh") to monitor remote execution.
+步骤：
 
-gh run list --branch "$(git branch --show-current)" --limit 5
+1. 确认推送的确切 SHA 的运行为绿色（第 7 节）。
+2. 从远程更新基线分支。
+3. 合并功能分支到 `master`。
+4. 推送 `master`。
+5. 确认 `master` 的合并提交包含被测试的功能提交。
+6. 删除本地功能分支。
+7. 删除远程功能分支。
+8. 切回 `master` 并拉取。
 
-Inspect a specific run:
+示例：
 
-gh run view <RUN_ID>
-gh run view <RUN_ID> --log-failed
-
-Wait for completion:
-
-gh run watch <RUN_ID> --exit-status
-
-Download artifacts:
-
-gh run download <RUN_ID> --dir ./remote-test-results
-
-Always associate results with the exact commit SHA.
-
-9. Commit and Push Policy
-
-Use meaningful conventional commit messages:
-
-- "feat:"
-- "fix:"
-- "refactor:"
-- "test:"
-- "docs:"
-- "chore:"
-
-Push feature branches regularly to ensure remote testing can start early.
-
-Do not push unrelated files, local build artifacts, secrets, credentials, or temporary test data.
-
-Never force-push unless explicitly authorized.
-
-10. Merge to Master and Delete the Branch
-
-Once the remote workflow for the latest feature commit has passed, finish the
-task by merging the feature branch into "master" and deleting the branch.
-This is the default end state of every development task; no separate
-authorization is needed after a green run.
-
-Steps:
-
-1. Confirm the run for the exact pushed SHA is green (Section 7).
-2. Update the base branch from the remote.
-3. Merge the feature branch into "master".
-4. Push "master".
-5. Verify the merge commit in "master" contains the tested feature commit.
-6. Delete the local feature branch.
-7. Delete the remote feature branch.
-8. Switch back to "master" and pull.
-
-Example:
-
+```shell
 git fetch origin
 git switch master
 git pull --ff-only origin master
@@ -239,41 +158,30 @@ git push origin --delete feature/<description>
 
 git switch master
 git pull --ff-only origin master
+```
 
-Rules:
+规则：
 
-- Only merge after GitHub Actions has passed for the latest feature commit.
-  A failing, cancelled, in-progress or superseded run is not a green run.
-- Never merge by force-pushing "master".
-- If the merge conflicts, resolve it on a new feature branch and repeat the
-  remote test cycle; do not hand-resolve conflicts directly on "master".
-- If the merge reintroduces changes that the remote run did not cover, push the
-  merge commit and wait for its workflow before reporting completion.
-- If the remote branch cannot be deleted, report it rather than leaving the
-  task silently half-finished.
-- Record the master merge commit SHA together with the tested feature SHA.
+- 只有最新功能提交在 GitHub Actions 通过后才能合并；失败、取消、进行中或被取代的运行都不算绿色。
+- 绝不通过强推 `master` 来合并。
+- 合并冲突时在新功能分支上解决并重走远程测试周期，不直接在 `master` 上手工解决。
+- 若合并引入了远程运行未覆盖的改动，推送合并提交并等待其 workflow 通过后再报告完成。
+- 远程分支无法删除时要报告，不能静默留下一半工作。
+- 同时记录 `master` 合并提交 SHA 与被测试的功能 SHA。
 
-11. Final Response
+## 11. 最终回复
 
-At the end of each development task, report:
+每个开发任务结束时报告：
 
-1. Feature branch name.
-2. Summary of implemented changes.
-3. Local lightweight tests executed and their results.
-4. GitHub Actions Run URL.
-5. Tested commit SHA.
-6. Full remote test results.
-7. Master merge commit SHA, and confirmation that the feature branch (local and
-   remote) was deleted.
-8. Any remaining failures or limitations.
+1. 功能分支名称。
+2. 实现的改动摘要。
+3. 执行的本地轻量测试及结果。
+4. GitHub Actions 运行 URL。
+5. 被测试的 commit SHA。
+6. 完整远程测试结果。
+7. `master` 合并提交 SHA，以及功能分支（本地和远程）已删除的确认。
+8. 任何剩余失败或限制。
 
-Clearly distinguish:
+清楚区分：本地测试通过、远程测试通过、远程测试失败、远程测试待定。
 
-- Local tests passed
-- Remote tests passed
-- Remote tests failed
-- Remote tests pending
-
-Final rule: Never consider development complete merely because the code works
-locally. Full verification must be completed by GitHub Actions, and the branch
-must be merged into "master" and deleted once that verification passes.
+最终规则：代码在本地能跑并不意味着开发完成；必须由 GitHub Actions 完成完整验证，并在验证通过后合并到 `master` 并删除分支。

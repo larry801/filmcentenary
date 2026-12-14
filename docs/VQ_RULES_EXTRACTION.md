@@ -1,1199 +1,250 @@
-# Virgin Queen: Wars of Religion 1559-1598 — Complete Rules Extraction
-## (VQ 2024 Living Rules, by Ed Beach, GMT Games)
+# Virgin Queen: Wars of Religion 1559–1598 — 规则抽取
 
----
+依据 2024 Living Rules（GMT Games）。规则编号与数值阈值以本文为准；仅抽取规则，不含实现状态（实现见 `../VIRGIN_QUEEN.md`）。
 
-## 1. INTRODUCTION (Section 1)
+## 1. 引言（规则 1）
 
-- **Game**: Virgin Queen — military, political, and religious conflicts in Europe during the reigns of Elizabeth I and Philip II
-- **Players**: 2–6 players
-- **Major Powers (6)**: Ottoman, Spain, England, France, Holy Roman Empire, Protestant
-- **Minor Powers (5)**: Ireland, Papacy, Portugal, Scotland, Venice
-- **Turns**: Up to 7 turns; each turn covers 5–6 years
-- **Impulse Order** (used throughout for resolving ties and sequencing): 1. Ottoman, 2. Spain, 3. England, 4. France, 5. Holy Roman, 6. Protestant
+- 2–6 人；6 个主要势力：奥斯曼、西班牙、英格兰、法国、神圣罗马帝国（HRE）、新教。
+- 5 个小国：爱尔兰、教廷、葡萄牙、苏格兰、威尼斯。
+- 最多 7 回合，每回合跨 5–6 年。
+- **Impulse Order**（平手与结算顺序）：奥斯曼 → 西班牙 → 英格兰 → 法国 → HRE → 新教。
 
----
+## 2. 地图（规则 2）
 
-## 2. GAME MAP (Section 2)
+- **2.1 地区**：欧洲地图 22"×34"，城市/城镇为以线连接的地区。设防地区：**关键城市**（Key，方框，给 VP 与牌；双方框边框=首都）与**要塞**（八角圆，无 VP/牌，可建造）；非设防地区（圆）。家乡地区按势力着色，灰色为独立。港口（带锚圆）连接一或两个海域。双色家乡地区 19 个（上下两色，初始由下方势力控制）。山口为虚线（比利牛斯 4、阿尔卑斯 6、巴尔干 7），跨过花费 2 CP，阻挡春季部署与跨山口拦截，限制相邻控制/清除动荡；可经山口撤退或避战。内河航道 Brielle↔Rotterdam、Flushing↔Antwerp，仅由控制对应港口（Flushing/Brielle）的势力或其盟友使用；转化/叛乱始终视为连通。
+- **2.2 政治控制**：默认由家乡势力控制；转为非家乡时放控制标记。某势力控制区 = 未失陷的家乡地区 + 夺取的独立/敌方地区 + 同盟小国家乡地区。友方=己方或盟友控制；敌方=与己方交战势力控制；独立=无主要/小国控制，永不友方或敌方。
+- **2.3 宗教影响**：四个宗教斗争区（尼德兰橙、法国深蓝、英格兰红、苏格兰浅蓝）；每地区记天主教或新教。天主教=实色控制面（实色区无标记），新教=白心彩边面。
+- **2.4 控制标记**：方形用于关键城市，必须始终在地图或势力卡上；六边形用于要塞与非设防地区，每势力无限。
+- **2.5 欧洲海域（13）**：8 个地中海（Barbary Coast、Tyrrhenian、Adriatic、Gulf of Lyon、Ionian、Aegean、North African Coast、Eastern Mediterranean）与 5 个大西洋（Irish Sea、North Sea、English Channel、Bay of Biscay、Atlantic Ocean）。大帆船在地中海拦截/避战受罚，在地中海/大西洋战力不同（见 16）；大帆船须建在连大西洋港口。非连通海域：Ionian/Tyrrhenian（双区港 Messina）、Barbary Coast/Atlantic（双区港 Gibraltar）。
+- **2.6 世界地图**：10 个海域（美洲周边 8 + Indian Ocean + South Pacific）。定居点（三角）不可由船长/巡逻队进入；逆贸易风或经危险航路须 Navigation Check；世界地图与欧洲地图之间不可直接移动。
 
-### 2.1 Spaces
-- **Europe Map**: 22"×34" map with cities/towns as spaces connected by lines
-- **Fortified spaces** (walled cities):
-  - **Keys** (square symbol): Most valuable; grant VP and cards. Double-square border = capital.
-  - **Fortresses** (8-pointed circle): Strong defenses, no VP/cards. Can be built during game.
-- **Unfortified spaces** (circle): Can be controlled without siege. Forces from two at-war powers in same unfortified space must fight a field battle.
-- **Home spaces**: Color-coded by power. Gray = independent.
-- **Ports**: Circular symbol with anchor; provide access to sea zones. One-zone or two-zone ports.
-- **Split home spaces**: 19 spaces color-coded with two home powers (top/bottom). Bottom power controls initially.
-- **Passes**: Dashed-line connections (4 Pyrenees, 6 Alps, 7 Balkans). Cost 2 CP to cross. Block spring deployment, prevent interception across, inhibit adjacent control/unrest removal. Units may retreat or avoid battle over a pass.
-- **Inland waterways**: Brielle↔Rotterdam and Flushing↔Antwerp (squiggly blue lines). Only usable by power controlling the normal port (Flushing or Brielle) or its ally. Always connected for Conversion/Rebellion purposes.
+## 3. 势力与统治者（规则 3）
 
-### 2.2 Political Control
-- Default: each space controlled by its home power
-- Control markers placed when control changes to a non-home power
-- **Controlled spaces** for a power: own home spaces not fallen + seized independent/enemy spaces + allied minor power home spaces
-- **Friendly**: Controlled by active power or ally
-- **Enemy**: Controlled by power at war with active power
-- **Independent**: Not controlled by any major/minor power; never friendly or enemy
+- **3.1 玩家**：2–6 人；6 个主要势力始终在场；<6 人局中奥斯曼与 HRE 在激活/未激活间交替。
+- **3.2 势力**：6 主要 + 5 小国；“势力”无限定词时指主要势力。
+- **3.3 统治者**：属性为 **Admin Rating**（可留到下回合的牌数）与 **Card Bonus**（额外发牌，通常 +1）。苏莱曼特殊：(a) 保留两张本国牌；(b) 若塞利姆二世仍在牌堆，第 2 回合开始获得。奥斯曼/法国/HRE 由强制事件更替；终局统治者为 Philip II、Elizabeth I、Henry III、Rudolf II，可由婚姻/刺杀死亡。Henry III 与新教陆军将领同时是陆军将领。
 
-### 2.3 Religious Influence
-- **Four religious struggle areas**: Netherlands (orange), France (dark blue), England (red), Scotland (light blue)
-- Each space tracked as Catholic or Protestant
-- **Catholic**: Solid-colored control marker side (or no marker on solid space)
-- **Protestant**: Colored-border-with-white-center side
+## 4. 势力卡（规则 4）
 
-### 2.4 Control Markers
-- **Square markers**: For keys. Must be on map or power card at all times.
-- **Hexagonal markers**: For fortresses and unfortified spaces. No limit per power.
+显示行动列表（左上，按类型着色）、初始统治者（右上）、奖励 VP 框（右下）、抽牌/基础 VP 计算与势力专用轨道（左下）。
 
-### 2.5 Europe Map Elements
-- **Sea zones (13 total)**:
-  - 8 Mediterranean (blue text): Barbary Coast, Tyrrhenian Sea, Adriatic Sea, Gulf of Lyon, Ionian Sea, Aegean Sea, North African Coast, Eastern Mediterranean
-  - 5 Atlantic (black text): Irish Sea, North Sea, English Channel, Bay of Biscay, Atlantic Ocean
-  - Galleons penalized intercepting/avoiding in Mediterranean zones
-  - Galleys less effective in Atlantic zones
-  - Galleons must be built in ports bordering Atlantic zones
-- **Non-connected sea zones**: Ionian/Tyrrhenian (two-zone port: Messina); Barbary Coast/Atlantic Ocean (two-zone port: Gibraltar)
+## 5. 军事单位（规则 5）
 
-### 2.6 World Map Elements
-- **10 Ocean zones**: 8 around Americas, Indian Ocean, South Pacific
-- **Settlements**: Triangular symbols; sea captains/patrols cannot enter them
-- **Trade winds**: Light blue arrows between ocean zones. Moving against trade wind requires Navigation Check.
-- **Hazardous passages**: Dangerous connections between ocean zones. Always require Navigation roll regardless of direction.
-- Units may never move directly between World Map and Europe Map.
+计数器数量为绝对上限。
 
----
+- **5.1 将领**：陆军将领有 Battle Rating（顶部，战斗/拦截/避战加骰）与 Command Rating（底部黄框，可指挥陆军上限）。编队：无将 ≤4；1 将=其指挥值；≥2 将=最高两个指挥值之和；将领不计入编队大小；不同主要势力单位不得混编（主要势力+同盟小国除外）。海军将领顶部为 Battle Rating；奥斯曼海军将领（Dragut、Uluch Ali）另有 Piracy Rating。**默认将领**：最后一名陆军将领被移除后在 Turn Track 放默认将领，若无新标准将领到达则入场；被俘将领算“在场”。
+- **5.2 海船长**：双面计数（Full/Damaged），含 Battle Rating、Piracy Rating、Navigation Rating（N 后，危险航行修正）。De Sores 与 Le Clerc 为法国或新教共享（先建远征队者得）；Battle Rating 1 的英格兰海船长可在欧洲地图任海军将领。
+- **5.3 陆军单位**：圆形面值 1/2/4/6。Regulars（正规军，全势力）、Mercenaries（雇佣兵，除奥斯曼；较便宜但可能逃亡）、Cavalry（骑兵，仅奥斯曼；助拦截/避战，攻城无效）。Knights of St. John 视为西班牙正规军，不能建造，永不离开当前地区。
+- **5.4 海军单位**：矩形，每个=1 组舰船，数值=战斗骰数=消灭所需命中。10 个势力：奥斯曼 9（Galley/Corsair）、西班牙 7（Galley/Galleon）、英格兰 6（Galleon/Race-built）、法国 4（Galley/Galleon）、HRE 1（Galley）、Dutch 2（Galleon）、Huguenot 2（Galleon）、教廷 1（Galley）、葡萄牙 2（Galleon）、威尼斯 4（Galley）。Galley 在大西洋较弱；Corsair 仅奥斯曼，可无战海盗；Galleon 全图通用但在地中海拦截/避战受罚；Race-built 仅英格兰，大西洋承受伤害更少；Patrol 仅西班牙，建于海域保护定居点；Spanish Armada 见 23.2。
 
-## 3. POWERS AND RULERS (Section 3)
+## 6. 卡牌与宝藏（规则 6）
 
-### 3.1 Players
-- 2–6 human players. All 6 major powers always in play.
-- In <6 player games: Ottoman and Holy Roman alternate between inactive/active states.
+- **6.1 卡牌类型（112 张）**：**Home 牌**（每势力每回合 1–2 张，春季部署须弃到 1 张，苏莱曼除外；不能被随机抽/谍报/海盗取得；用后放势力卡而非弃牌堆）。**Mandatory Event**（红名；抽到当回合行动阶段必须打出，先结算事件再得 2 CP；不能跨回合保留，在手不能 pass，不能付宣战费，不能被取回）。**Response**（蓝名，可在任一玩家行动轮作为事件打出，打断行动/战斗/事件；己方行动轮也可作 CP）。**Combat**（黑名，仅涉及己方单位的野战/强攻/海战结算前作事件打出；也可作 CP）。**Event**（黑名，仅己方行动轮作为事件；有“OR”可选效果）。
+- **6.2 牌堆**：单一共享牌堆，每回合洗牌。39 张带入场回合，在该回合 Card Draw 开始加入。发牌数由势力卡“Cards and VP Per Key”最后未覆盖方格决定，势力卡上的动荡标记继续减少发牌；至少 1 张基础牌，再加统治者 Card Bonus 与 ±Card 标记。手牌=发的牌 + Home 牌 + 上回合保留。弃牌堆共享；标“作为事件打出后移出”的牌打出后移出。每回合重新并入牌堆。取回限制（童贞女王、法兰西的女管家、教宗诏书）：不能取回 Mandatory Event；不能取回本回合已作为事件/响应/战斗牌打出的牌。
+- **6.3 宝藏**：30 枚面向下池，有限可耗尽（`treasurePool`）：5×1 CP、8×2 CP、7×3 CP、5×4 CP、1×5 CP、2 抽牌、1 科学奖励、1 VP。用掉后正面进 `treasureDiscard`，Card Draw 最后一步洗回；1 VP 宝藏进奖励区，永不回池。西班牙每回合填 4 格（控制菲律宾则 5 格），玩家可查看；葡萄牙 3 格，被俘/归还前不可查看。Card Draw 顺序：混合宝藏弃牌 → 填西班牙行 → 填葡萄牙行 → 结算殖民地（每行抽取同样来自池）。混合手牌随机抽取：牌多于宝藏则抽牌，宝藏多或相等则抽宝藏。
 
-### 3.2 Powers
-- **6 Major Powers**: Ottoman, Spain, England, France, Holy Roman, Protestant
-- **5 Minor Powers**: Ireland, Papacy, Portugal, Scotland, Venice
-- "Power" without qualifier = major power
+## 7. 流程（规则 7）
 
-### 3.3 Rulers
-- Each major power has a ruler with two attributes:
-  - **Administrative Rating**: Number of cards that can be saved turn-to-turn
-  - **Card Bonus**: Extra cards dealt (usually +1 card)
-- **Suleiman's special card bonus**: (a) Retain both Home cards; (b) Receive Selim II card at start of Turn 2 if still in deck
-- Rulers change via Mandatory Events for Ottoman, France, Holy Roman
-- Last rulers (never replaced by Mandatory Event): Philip II (Spain), Elizabeth I (England), Henry III (France), Rudolf II (Holy Roman) — but can die via Marriage/Assassination
-- Henry III and Protestant army leaders also function as army leaders (separate from ruler role)
+最多 7 回合，每回合 8 阶段：
 
----
+1. Card Draw：加入人物/要塞/耶稣会士/新牌；洗牌发牌；补宝藏；殖民地掷骰。
+2. Diplomacy：谈判 → 赎回 → 宣战。
+3. Spring Deployment：放将领、选 Home 牌、从首都移动 1 编队；势力专用步骤。
+4. Action：按 Impulse Order 行动直到连续全部 pass。
+5. Winter：摩尔人动荡、弃宝藏、清借调、返军、结束同盟、补充、海盗重置、谍报重置、外交重置、天主教联盟检查。
+6. Marriage Resolution：婚姻、童贞女王 VP、老化。
+7. Patronage：艺术家、科学家评估。
+8. Victory Determination：巴黎/中欧 VP；标准/支配/时限胜利。
 
-## 4. POWER CARDS (Section 4)
+## 8. Card Draw 阶段（规则 8）
 
-- Each major power has a power card showing:
-  - **List of Actions** (upper-left): Available actions with CP costs, color-coded by type
-  - **Initial Ruler Card** (upper-right): Ruler attributes
-  - **Bonus VP Box** (lower-right): Holds earned bonus VP markers
-  - **Lower-left**: Card draw calculation, base VP calculation, power-specific tracks/boxes
+- **8.1 新人物**：第 2 回合起按 Turn Track 加入陆/海军将领、海船长、王室、艺术家、科学家。Uluch Ali 在 Dragut Falls! 杀死 Dragut 后替代。默认将领在无标准陆军将领到达时入场。Duke of Guise 是唯一在冬季入场的将领（天主教联盟）。被消灭海军单位此时回 force pool。其他人物放到对应区域。
+- **8.2 要塞与耶稣会士（仅西班牙）**：势力卡加 1 要塞标记（Coastal Fortification 则 2）；1 耶稣会士标记（English College, Douai 后 2），地图+势力卡合计最多 5。
+- **8.3 新牌/发牌**：见 6.2。
+- **8.4 补宝藏/殖民地掷骰**：弃牌回池并填西班牙/葡萄牙行。每个殖民地由拥有者掷 2d6 查 Colony Table（Plantation +1）：Eliminated 移除殖民地、远征移相邻海域；NE 无效果；Treasure 抽 1 宝藏并保留殖民地；Treasure + Virginia Dare VP 再 +1 VP。
 
----
+## 9. 外交阶段（规则 9）
 
-## 5. MILITARY UNITS (Section 5)
+- **9.1 谈判**：首段为秘密谈判（唯一允许私下交谈时机）。**有约束力（唯一可执行）**：结束战争（西班牙-英格兰永不可议和）、结盟 1 回合（交战时除非同时议和）、借调海军单位/将领给盟友（1 回合单向）、归还被俘陆军将领（至首都或友方家乡关键区）、让渡地区政治控制（限特定地区）、随机赠最多 2 张牌给另一势力（每回合单向）、随机赠最多 2 宝藏（单向）、赠最多 4 雇佣兵（除奥斯曼可给；奥斯曼与 HRE 不能收）、安排王室婚姻。**无约束力**：不改变当前状态，无游戏惩罚。**宣布顺序**：Impulse Order，靠前者提出、靠后者确认；禁止有条件宣布。建议时限 10 分钟面对面/48 小时邮件。
+- **9.2 同盟**：仅 1 回合，谈判段结束时宣布。限制：交战时不可（除非同时议和）；西班牙与新教永不可；法国每回合只能与西班牙或新教之一结盟；西英宣战费 ≤3 CP 时不可。效果：双方地区互视为友方；可单向借调海军（Loaned 标记）；两盟友同格被攻可联合防守；不允许联合移动/围城/强攻/拦截/避战；不因结盟与第三方开战。
+- **9.3 赎将领**：从手牌随机给 1 张换回被俘陆军将领；无强制赎金要求，可不赎。
+- **9.4 宣战**：步骤 1 对主要势力放 At War；2 对小国放 At War 并触发外交状态决议，宣战方永久失去该小国影响力；3 按 Diplomatic Status Display 付 CP（牌/宝藏；Home 牌与 Mandatory 不能支付）；4 小国介入：外交检定胜者选介入（与小国结盟并对宣战方开战）或孤立（放弃，第二名获选择权）。**始终限制**：不能对 N/A 或 Possible Ally 宣战；不能对已与主要势力结盟的小国宣战（须对主要势力）；不能对当前盟友；葡萄牙在“塞巴斯蒂昂驾崩”前不可；不能对独立设防地区（Metz/Florence）宣战，只能围城。**仅外交阶段限制**：不能对本阶段刚议和或刚结盟的势力宣战。**行动阶段宣战触发**：奥斯曼贡赋/HRE 调停事件、叛乱、西军入苏格兰/爱尔兰、英军入尼德兰（除非与西结盟）、小国激活。
+- **9.5 西英战争**：宣战费起始 5 CP，教宗诏书（绝罚伊丽莎白）−2、苏格兰领主叛乱（玛丽被俘）−2、处决玛丽 −3，最低 1 CP。立即开战触发见外交状态表。宣战费 ≤3 时西班牙单位才能进入爱尔兰/苏格兰。开战后西英永不可议和。
 
-**Counter limits are absolute — no more may be created beyond provided pieces.**
+## 10. 春季部署（规则 10）
 
-### 5.1 Leaders
-- **Army Leaders** (plastic stands or flat counters):
-  - **Battle Rating** (top number): Adds dice in combat; aids intercept/avoid battle
-  - **Command Rating** (bottom, yellow box): Max land units the leader can control
-- **Formation rules**:
-  - No leaders: max 4 units
-  - 1 leader: command rating of that leader
-  - 2+ leaders: sum of highest two command ratings
-  - Leaders never count toward formation size
-  - Formations may not mix units from two major powers (except major + allied minor)
-- **Naval Leaders**: Battle Rating on top. Ottoman naval leaders (Dragut, Uluch Ali) also have Piracy Rating.
-- **Default Leaders**: If last army leader of a power removed, place default leader on Turn Track. Enters if no newly arriving standard leader exists. Captured leaders count as "in play."
+按 Impulse Order，每势力完成全部步骤后下一个：1 西班牙珍宝舰队护航（最多 2 艘大帆船入/出护航框，仅西班牙）；2 英格兰海船长置于本土港口英格兰海军单位任海军将领；3 HRE 宗教倾向（仅六人局首回合秘密记录）；4 到达将领入场（陆军将领→友方设防家乡地区；海军将领→友方家乡港口；新教可留势力卡等叛乱；唐·约翰可切换陆/海类型）；5 选 Home 牌（两张中秘密弃 1，苏莱曼保留两张；已激活主要势力弃全部 Home 牌）；6 从首都免费移动一支编队（仅从首都出发；路径任意长度，全为友控无动荡；可跨恰 1 海域（友港到友港），跨海最多 5 单位 + 将领；不能过山口、不能进入有非友方或敌军地区、所经海域无其他主要势力海军（除借调）；西班牙/新教可从任一首都，不可同时）。
 
-### 5.2 Sea Captains
-- Two-sided flat counters (Full Strength / Damaged)
-- **Battle Rating**: Top left
-- **Piracy Rating**: Middle left
-- **Navigation Rating**: After "N" — die roll modifier for treacherous voyages
-- De Sores and Le Clerc: Available to either French or Protestant (whoever builds expedition first)
-- English sea captains with Battle Rating 1 may serve as naval leaders on Europe Map
+## 11. 行动阶段（规则 11）
 
-### 5.3 Land Units
-- Circular pieces in denominations (1, 2, 4, 6)
-- **Regulars**: Multi-colored symbol, solid stripe. All powers have regulars.
-- **Mercenaries**: Solid black symbol, pale background. All major powers except Ottoman. Cheaper but may desert.
-- **Cavalry**: Ottoman only. Aid intercept/avoid battle, ineffective during siege.
-- **Knights of St. John**: Spanish regular for all purposes. Cannot be built with Build Regular; may never move from current space.
+按 Impulse Order 行动。每轮选择：1 作 CP 出牌（CP=牌左上数值，按势力卡行动花费，牌进弃牌堆）；2 作事件出牌（执行印刷效果后进弃牌或移出）；3 Pass（手牌 ≤ Admin Rating 且无未打 Home/Mandatory 时可自愿；无牌时强制；pass 不锁定，可再行动）。**不能 pass**：Home 牌未打、手中有 Mandatory Event、手牌数超过 Admin Rating。连续 6 势力 pass 后结束。
 
-### 5.4 Naval Units
-- Rectangular pieces, each = 1 group of vessels. Number = combat dice AND hits to eliminate.
-- **10 powers** receive naval units:
-  - Ottoman: 9 (Galley/Corsair)
-  - Spain: 7 (Galley/Galleon)
-  - England: 6 (Galleon/Race-built Galleon)
-  - France: 4 (Galley/Galleon)
-  - Holy Roman: 1 (Galley)
-  - Dutch: 2 (Galleon)
-  - Huguenot: 2 (Galleon)
-  - Papacy: 1 (Galley)
-  - Portugal: 2 (Galleon)
-  - Venice: 4 (Galley)
-- **Galley**: Less effective in Atlantic. Low-sided, white sails.
-- **Corsair**: Ottoman only. Can pirate without war. Low-sided, black sails.
-- **Galleon**: Equal across map, penalized intercepting/avoiding in Mediterranean. High-sided, white sails.
-- **Race-built Galleon**: England only. Like galleon but takes less damage in Atlantic.
-- **Patrol**: Spain only. Built in ocean zones. Protects settlements from piracy.
-- **Spanish Armada**: Special unit, see 23.2.
+**宝藏延长行动轮**：出牌后可再打宝藏。三种自动结算：抽牌、科学奖励、1 VP。CP 宝藏（1–5 CP）执行的行动类型必须与用牌换 CP 的行动类型不同；事件出牌无限制；Mandatory 事件后的 2 CP 行动也须与之前不同。
 
----
+**11.1 行动**：每个 1–5 CP，逐个执行完再花剩余 CP；CP 不能跨轮累积；同一行动可在本行动轮连续重复；**例外**：每势力每回合每类赞助（艺术家/科学家）最多一次。行动类型按势力卡颜色区分。
 
-## 6. CARDS AND TREASURES (Section 6)
+## 12. 控制与动荡（规则 12）
 
-### 6.1 Card Types (112 cards + 30 treasures)
+- **12.1 交通线（LOC）**：强攻与控制非设防地区需要。从友控设防家乡地区（己方、盟友或同盟小国）起算；路径上除端点外均须友控、无敌军（含海军/将领）、无动荡；经过的海域各须有友方海军；经友方港口连入海域（端点可为非友方港口）。
+- **12.2 控制非设防地区（1 CP）**：目标独立或敌控、非设防、行动方有 LOC；行动方单位占据，或单位相邻且无敌军相邻（山口不算相邻）；目标无未结盟陆军。放新控制标记并保持宗教面；港口内海军须退至相邻海域。
+- **12.3 设防地区控制**：仅经谈判、围城、叛乱或事件改变。
+- **12.4 动荡**：由转化与事件放置。Homeland Uprising、Morisco Revolt、Puritans、Rising of the North 必须放在**无人占据**地区。效果：不可春季部署/撤退/避战进入或穿过；不可作 LOC；不可建造；若相邻唯一转化源在动荡则阻挡相邻转化；不算新教 VP；关键城市动荡在其势力卡放动荡标记（减少 VP 与牌）；要塞动荡时相邻海盗不掷防御骰。**清除动荡（1 CP，Control Unfortified Space）**：无需 LOC；需己方单位占据，或己方相邻且无敌相邻（山口不算）。
+- **12.5 遣返**：控制经谈判/介入/叛乱/事件改变时，陆军单位/陆军将领 → 最近友方设防地区或首都；海军单位/将领 → 最近友方港口；海域按 1 地区计；平手由控制玩家选。
 
-1. **Home Cards**: 1–2 per power per turn. Must discard to 1 during Spring Deployment (exception: Ottoman under Suleiman keeps both). Cannot be taken by random draw, espionage, or piracy. Placed on power card after use (not discard pile).
+## 13. 移动（规则 13）
 
-2. **Mandatory Event Cards** (red name, "Mandatory"): Must be played during Action Phase of turn drawn. Event resolves first, then 2 CP for actions. Cannot be held turn-to-turn. Cannot pass with one in hand. Cannot be used for DOW. Cannot be retrieved from discard.
+- **13.1 陆军移动**：Move Formation In Clear 1 CP；Over Pass 2 CP。流程：1 声明编队（同地区合法编队）；2 声明相邻目的地；3 付 CP；4 响应牌（Storms）；5 拦截；6 避战；7 退入要塞（拦截/避战后敌军 ≤4）；8 野战。限制：所有单位须同地合法编队；可进入己方、独立、交战方、盟友地区；除非全为盟友、全为敌人（特定围城例外）或解围，不得进入含其他势力单位的地区；本行动轮野战失败过不可移动；本行动轮正在围城的部队不可移动；将领单独移动不得进敌控/有敌地区，单独留在非设防地区遇敌进入被俘，单独海军将领遇敌军陆军进入→Turn Track。
+- **13.2 拦截**：目的地相邻敌军堆叠可尝试；多堆叠按 Impulse Order 逐个解决；一旦一势力成功，其他势力不得再试（成功者可继续从其他地区拦截）。流程：声明编队；掷 2d6 + 最佳将领战斗值（奥斯曼有骑兵 +1；非奥斯曼对奥斯曼骑兵 −1；Telescope +1），**9+ 成功**；成功者放入目的地，视为先于移动方在场；继续其他地区其他编队；若任一成功则野战（拦截方不可避战/退入）。限制：不能拦截正在避战、拦截或撤退的编队；不能跨山口；仅交战势力；本行动轮已尝试过的单位不能再试；被围单位不能拦截；将领不能单独拦截（除非目的地区有友军）；不能拦截进入友方未被围设防地区的编队。
+- **13.3 避战**：目的地敌军可尝试移至相邻地区；多盟友势力按 Impulse Order 各自解决；始终可选。流程：声明尝试；选符合限制的目的地；选单位（可超编队上限、可留部分）；掷 2d6 + 最佳战斗值（奥斯曼骑兵 +1；非奥斯曼对奥斯曼骑兵 −1；Telescope +1），**9+ 成功**；若全部单位本行动轮已野战失败则自动成功；成功者放入相邻地区。限制：不得进入独立/非盟友地区、动荡地区、含敌军地区、海域、进攻方刚离开的地区；被围不可；本方单位本 Move 已拦截入该地不可；单独将领不可避战。
+- **13.4 退入要塞**：条件：目的地设防、敌势力（或其盟友）控制该地、拦截/避战后在场 ≤4 单位（+将领）。始终可选；退入须全部单位一起。若行动方更多→围城（15）。若行动方不多于守军：有剩余 CP 则花 1 CP（过山口 2）继续到相邻地区；否则免费退回出发地（之后若被迫退回则消灭）。
 
-3. **Response Cards** (blue name, "Response"): Playable as event during ANY player's impulse. Interrupts impulse/battle/event. Can also be played for CP during own impulse.
+## 14. 野战（规则 14）
 
-4. **Combat Cards** (black name, "Combat"): Playable as event only during field battle, assault, or naval combat involving owner's units. Played just before resolution. Can also be played for CP.
+流程：1 响应牌（双方，攻方先，可打 Reiters；攻方超编队上限单位不提供骰）；2 攻方骰=每陆军单位 1 骰 + 最佳将领战斗值；3 守方骰=每陆军单位 1 骰 + 最佳将领战斗值 + **防守 +1 骰**；4 攻方战斗牌；5 守方战斗牌（各防守势力可打）；6 掷骰，5/6 命中；7 命中多者胜，**平手守方胜**；8 伤亡=每命中 1 单位；双方全灭则骰多者留 1，骰数相同守方留 1；9 败方将领被俘（放对方势力卡）；10 败方撤退（14.1）；11 在设防地区且行动方获胜则检查围城。
 
-5. **Event Cards** (black name): Played as events during owning player's impulse. Some have conditions. Cards with "OR" give player choice of effects.
+**14.1 撤退**：败方撤至单个相邻地区；在设防地区可最多 4 单位退入要塞，其余撤退。不得进入动荡、有敌军、海域、独立/非盟友地区；守方不得撤回攻方来处；攻方必须退回其来处；无合法撤退地则消灭、将领被俘。
 
-### 6.2 The Deck
-- Single shared deck, reshuffled each turn
-- **Adding cards**: 39 cards have turn numbers in upper-right. Added at start of specified turn's Card Draw Phase.
-- **Dealing cards**: Number determined by square control markers on power card. Last uncovered square in "Cards and VP Per Key" shows deal count. Unrest markers on power card further reduce deal. Minimum: 1 base card even if all covered. Then add ruler card bonus, then +1/−1 card markers.
-- **Hand** = dealt cards + Home card(s) + any held from previous turn
-- **Discard pile**: Shared by all players. Cards go here unless "Remove from deck if played as event" (and played as event). Reincorporated into deck each turn.
-- **Retrieval restrictions** (The Virgin Queen card, Gouvernante de France, Papal Bull): Cannot retrieve Mandatory Events. Cannot retrieve a card you played as Event/Response/Combat earlier this turn.
+## 15. 围城（规则 15）
 
-### 6.3 Treasures
-- 30 treasure counters, kept face-down in pool
-- **The pool is finite and exhaustible** (engine: `treasurePool`): every draw removes a counter; an empty pool yields nothing until discards return at Card Draw. Counter mix (verified against the VASSAL counter manifest): 5×1 CP, 8×2 CP, 7×3 CP, 5×4 CP, 1×5 CP, 2 Draw Card, 1 Science Bonus, 1 VP.
-- **Spent treasures** go face up to `treasureDiscard` ("a discard pile of treasures expended that turn") and are mixed back into the pool in the final step of the Card Draw. The 1 VP treasure is the exception: it goes to the Bonus VP box and never reenters play.
-- **Spanish treasures**: 4 boxes filled each turn (5 if Spain controls Philippines). Spanish player may view.
-- **Portuguese treasures**: 3 boxes filled. No one may view until captured/returned.
-- **Card Draw order**: mix treasure discards → fill Spanish row → fill Portuguese row → resolve colonies (each row draw also comes from the pool).
-- **Receiving treasures**: Spain via Treasure Fleet event/Winter Phase. Others via colony rolls/expedition loot.
-- **Mixed hand rule** (random draws from hand with both cards and treasures):
-  - More cards than treasures → draw from cards
-  - More treasures or equal → draw from treasures
+围城方数量多于要塞内单位时开始围城。
 
----
+- **15.1 强攻**：1 CP；不能在开启围城的同一行动轮强攻；每地区每行动轮最多 1 次。条件：上一行动轮已围城；强攻方有 LOC；控制方在相邻海域无海军单位（或强攻方在该海域海军更多；Corsairs 不计封锁）。流程：声明编队；响应牌（Storms）；攻方骰（无守军）= 每陆军单位 1 骰（骑兵不计）+ 将领战斗值；攻方骰（有守军）= 每 2 个陆军单位 1 骰（骑兵不计，向上取整）+ 将领战斗值；守方骰=每防守陆军单位 1 骰（骑兵不计）+ 将领战斗值 + **防守 +1 骰**（Ravelin 科技奖励则 2）；攻守战斗牌；5/6 命中。**强攻成功**：攻方 ≥1 命中且无防守陆军剩余且 ≥1 攻方单位存活；攻方获控制权，被围将领被俘，可打出 Sack!/Spanish Fury。否则失败；若围城方仍多则继续围城，否则按 15.3 撤退。
+- **15.2 解围**：友方编队进入并与被围单位野战；要塞内同主要势力单位可参战（可超编队上限）。三种结果：行动方胜→破围，围城方撤退；行动方败但命中相等→部分单位可退入要塞（最多 4 在城内）；行动方败且命中更少→城内单位可退回城内，解围方撤退。
+- **15.3 破围**：围城方不再多于被围方（骑兵计入）时立即破围；围城堆必须撤至相邻地区；不得进入动荡、含非盟友单位、海域、独立/非盟友地区；无合法撤退则消灭、将领被俘。
 
-## 7. SEQUENCE OF PLAY (Section 7)
+## 16. 海军事务（规则 16）
 
-**7 turns maximum. Each turn = 8 phases:**
+- **16.1 海军移动（1 CP）**：一次可移动该势力所有海军（及盟友/借调舰队）；每单位移至 1 相邻位置。进入无友方海域的单位先竖放（旋转 90°），避战解决后转正。流程：1 声明所有移动与目的地；2 同时执行并放置（港口横放；有友方海域同向；无友方竖放）。世界海域到达若经危险航路或逆贸易风须 Navigation Check：2d6 + 导航值（Map Projection +1）查 Navigation Table（Eliminated 移出游戏、殖民地/战利品丢失；Damaged 翻面，已受损再受损则移除；Survived 可在无主灰色定居点放殖民地）；3 响应牌（Storms）；4 拦截（仅海域）：2d6 + 海军将领战斗值（地中海有大帆船/Race-built/Armada −1；Telescope +1），**9+**，成功者竖放；5 避战（仅海域）：敌方均正向、行动方竖放；同修正 **9+**；6 所有竖放转正；7 若行动方与敌军同海域/港口则海战。限制：只能移到相邻位置；不能进另一玩家控制港口（除非有敌方海军）；海军将领须尽可能与同势力海军同行；本行动轮海战失败过不可移动。
+- **16.2 海战骰**：Corsair 或大西洋 Galley 每艘 1 骰；Galleon、Race-built 或港口/地中海 Galley 每艘 2 骰；Spanish Armada 按强度 2/4/6/8 骰；海军将领=战斗值骰；港口守方 +1 骰。流程：累计攻守骰；攻守战斗牌；掷骰 5/6 命中；响应牌（Galleasses，仅地中海）；命中多者胜，平手守方胜；伤亡每 2 命中消灭 1 艘 Galley/Galleon/Race-built，玩家选择；大西洋英格兰 Race-built 每艘可忽略一个“5”命中（仅伤亡，不影响胜负）；奥斯曼在 Galley 之后剩余命中 1:1 消灭 Corsair；败方剩余奇数命中再消灭 1 单位，胜方奇数命中忽略；双方全灭则骰多者留 1，相同守方留 1；撤退：港口战攻方无论胜负撤回相连海域；海域战败方撤至相邻无敌港口或海域；被消灭海军将领/单位放 Turn Track 下一回合（Dry Dock 例外立即回 force pool）。
+- **16.3 海运**：特殊 Move Formation In Clear。1 CP 使 ≤5 单位（+将领）从港口到相邻有己方海军的海域（海上不拦截，可被 Storms 打断）；之后每多一海域 1 CP（每海域须有海军）；须在本行动轮结束前能到港。终点为最后海域相邻港口，不能有敌方海军且陆地移动规则可进；终点按 Move 行动处理（可拦截/避战/退入/野战）。被围编队不可海运；终点野战失败则运输部队全灭、将领被俘。
+- **16.4 欧洲海盗（2 CP）**：目标为在相邻海域有港口的敌方势力（奥斯曼 Corsair 也可针对非敌激活主要势力）。有 Armada 的海域西班牙不能发动海盗。每海域每势力每回合最多 1 次；每海域每回合最多 2 势力；每势力每回合最多 3 次。流程：1 声明并指定目标势力；2 目标掷防御骰：该海域每己方单位 2 骰（仅 Corsair 海盗）+ 相邻港口/海域每一与海盗交战的非 Corsair/非 Armada 单位 1 骰 + 相邻要塞 1 骰（非动荡/围城）+ 奥斯曼海盗且相邻 Knights of St. John 时 +1；3 5/6 命中：每命中消灭海盗 1 Corsair，剩余每 2 命中消灭 1 海军单位，再剩余 1 奇数消灭另 1 海军；4 海盗存活则基础 1 骰（仅 1 单位或 1 目标港）或 2 骰 + 将领 Piracy 值；5 5/6 命中，每命中目标选择：(a) 消灭区域内/相邻己方海军单位；(b) 海盗从目标手牌随机抽 1 张；(c) 海盗得 1 Piracy VP；(d) 西班牙 Armada 降 1 级（若适用）；命中须在合法奖励间均分。
+- **16.5 世界海盗（2 CP）**：目标西班牙或葡萄牙（无需交战）。次数上限同欧洲。英格兰/法国与葡萄牙结盟时不能海盗葡萄牙。流程：声明目标；防御：葡萄牙=相邻每个定居点 1 骰；西班牙=每巡逻队 1 骰 + 相连定居点每要塞 1 骰（都无为 0）；5/6 命中，2 命中杀死船长，未受损船长中 1 命中翻受损，已受损再中 1 命中消灭；海盗骰基础 1（受损或 1 定居点）或 2 + Piracy 值；5/6 命中，每命中西班牙选择：(a) 消灭巡逻队；(b) 目标西班牙：从西班牙宝藏随机抽（有要塞可扣留 1 张）；目标葡萄牙：随机葡萄牙宝藏；(c) 海盗得 1 VP；均分合法奖励；6 存放战利品：未受损最多 2 宝藏，受损 1；7 若有无危险航路路径回入口海域可返航。
+- **16.6 环航**：首次 **2 VP**，之后 **1 VP**。路线按势力：奥斯曼 Indian Ocean → South Pacific → … → Guinea Coast → Indian Ocean（或反向）；其他 South Atlantic → Chilean Coast → … → Indian Ocean → Guinea Coast → South Atlantic（或反向）。立即得 VP、返还战利品，船长放 Turn Track。
+- **16.7 安特卫普/鹿特丹（内河港）**：海军永不进入；海运可花 1 CP 直接与北海港口往返（若对应连接港 Flushing/Brielle 也由己控）；被围时若守方控制连接港不能强攻（例外：强攻方在北海有海军，或打出 Treachery/Siege Engineering）；海盗目标须海盗控制连接港；宗教转化视为连北海。
 
-| # | Phase | Key Actions |
+## 17. 建造（规则 17）
+
+- **17.1 兵力池**：计数器为绝对上限；可自由兑换面值；Knights of St. John 不可建造、永不移动。
+- **17.2 陆军**：在友方家乡地区建造（非敌占、非动荡）。例外：奥斯曼不能在 Algiers/Djerba-Tripoli；西班牙不能在 Oran/Malta，尼德兰只能建 Walloons；奥斯曼/HRE 可在境外战争卡建造。Regulars 2 CP（每行动 1 个）；Mercenaries 1 CP（除奥斯曼）；Cavalry 1 CP（仅奥斯曼）。
+- **17.3 海军**：在友方家乡港口建造（非敌占）；当回合被消灭不能立即重建（放 Turn Track，下一 Card Draw 回池；Dry Dock 例外立即回池）。Galley 2 CP（奥斯曼/西班牙/法国/HRE；奥斯曼不含 Algiers/Djerba-Tripoli，西班牙不含尼德兰）；Corsair 1 CP（仅奥斯曼，任意奥斯曼家乡港含 Algiers/Djerba-Tripoli）；Galleon 2 CP（西班牙/英格兰/法国/新教，须在连大西洋港口；英格兰第 3 回合起在 London 有 Hawkins 时为 Race-built 面）；Patrol 2 CP（仅西班牙，在连西班牙定居点的海域）。
+- **17.4 远征队（Build Expedition，1 CP；殖民地另 1 CP）**：奥斯曼（无苏伊士运河）Indian Ocean、受损面；奥斯曼（运河建成）Indian Ocean、完好面；其他 North Atlantic 或 Guinea Coast、完好面。Plantation 科技奖励免殖民地费。奥斯曼须运河建成才能加殖民地（若 Mombasa 无主可立即放置）。
+- **17.5 要塞（2 CP）**：在己控非设防家乡地区（非敌占、无现有要塞、非动荡）；西班牙还可在世界地图定居点建造（用势力卡标记）。
+
+## 18. 宗教斗争（规则 18）
+
+- **18.1 基本原则**：宗教影响独立于政治控制。**核心存在规则**：任一宗教斗争区最后一个天主教或新教地区永不能被任何行动/事件移除；若会被翻转则取消该翻转；若因此无地区可翻则不能发动该行动/事件。宗教归属：新教=英格兰、荷兰、胡格诺、苏格兰正规军/海军；天主教=西班牙、法国、爱尔兰、教廷、葡萄牙、威尼斯、Walloon 正规军/海军；无阵营=奥斯曼、HRE 正规军/骑兵/海军及所有雇佣兵。
+- **18.2 布道（2 CP）**：西班牙在英格兰 5 次天主教转化；新教在法国、尼德兰或苏格兰之一 5 次新教转化。
+- **18.3 镇压异端（2 CP）**：西班牙在尼德兰 5 次天主教转化；英格兰在英格兰 5 次新教转化；法国在法国或苏格兰之一 5 次天主教转化。
+- **18.4 叛乱（新教 2–5 CP）**：CP 越高骰/地区/正规军越多；目标法国或尼德兰（不含苏格兰）；法国叛乱不与法国结盟时可；每区每行动轮一次。
+- **18.5 转化流程**：
+  - 新教转化：1 掷骰（每次 1 骰；Calvinist Zeal、Belgic Confession、Huguenot Lent 首骰自动 6）；2 调整（Belgic Confession 3→4；Iconoclastic Fury 5→6）；3 2/3 为失败；4 掷出 1 则取 1 动荡标记（Iconoclastic Fury 每个 1 一个），可通过把 6 降为 5 抵消 1 个动荡；5 大转化（6）：留到第 6 步转化有天主教单位/耶稣会士的地区，或翻转满足三条件地区——(a) 目标区域内，(b) 与现有新教地区相邻（该源非动荡且本步开始时为新教，可跨山口或经海域港口相邻），(c) 目标无天主教单位或耶稣会士；6 剩余转化：4/5 为小转化（三条件均须满足），保留的 6 为大转化（忽略条件 c）；7 把动荡标记放到被转化地区。
+  - 天主教转化：1 掷骰（Council of Troubles、Index of Prohibited Books、Tridentine Catechism、English Recusants 首骰自动 6）；2 2/3 失败；3 动荡同新教（可用 6→5 抵消 1）；4 大转化（6）：留到第 5 步或翻转满足三条件地区——(a) 目标区域，(b) 与天主教地区相邻（非动荡、本步开始时天主教），(c) 目标无新教单位；5 剩余 4/5 小转化（三条件），保留 6 大转化（忽略 c）；6 被转化地区放动荡。
+  - 叛乱流程：1 指定目标与 CP（2–5）：法国/尼德兰、法国/西班牙控制、有新教影响、非被围；2 若无天主教单位自动成功；否则掷 CP 数量骰（新教家乡地区 +1），5/6 命中消灭天主教单位，仍有剩余则叛乱失败；3 遣返目标内将领与非天主教单位；4 目标及相邻合格地区转新教控制，总翻转 ≤花费 CP；5 得正规军：法国每 2 完整 CP 1 个 Huguenot，尼德兰每 2 完整 CP 1 个 Dutch；6 若未交战，新教对法国/西班牙宣战；7 若该区无新教首都，在新教控制设防家乡地区设首都；8 该区新教将领进入目标地区。
+
+## 19. 谍报（规则 19）
+
+第 3 回合起可用。每势力获 2 Informant 标记、1 Assassination Used 标记、1 Cipher Key 标记。
+
+- **19.1 Gain Intelligence（2 CP）**：按 Espionage Table 掷攻击骰（基础 2 + 加值），5/6 命中，结果查表。可无效化敌方 Informant（翻面，冬季返回）；可无效化耶稣会士（移出，可再入场）。
+- **19.2 Plant Operative（2 CP）**：在目标势力卡放 Informant（每目标最多 1，即使已无效化）；以后对该目标谍报 +2 骰。西班牙可改为在英格兰放耶稣会士（每地区最多 1；仅英格兰）。
+- **19.3 刺杀（2–4 CP，每势力每回合一次）**：目标为地图上的具名陆军将领或伊丽莎白一世；不能选被俘、默认、off-map 或海军将领。按 Espionage Table 掷攻击骰，守方按表掷防御骰，5/6 命中。成功杀死目标，刺杀方得 **1 VP**；在 Turn Track 放 Assassination Used。
+- **19.4 英格兰天主教叛乱（3–5 CP，仅西班牙，每回合一次，不与英格兰结盟时）**：占用当回合 Assassination 标记（不能都做）。按 Espionage Table 对应列掷骰。完整结果“6 次天主教转化 + 英格兰 4 CP 叛乱”：1 英格兰 6 次天主教转化；2 目标：英格兰、英格兰控制、天主教影响、非围城/动荡；3 无新教单位自动成功，否则 5 骰 5/6 命中；4 遣返非新教单位；5 最多 4 个地区转西班牙控制；6 目标加 2 个西班牙正规军；7 西班牙与英格兰交战。
+
+## 20. 冬季阶段（规则 20）
+
+各步可同时进行。
+
+- **20.1 摩尔人动荡**：奥斯曼在摩尔人单位 2 格内 2 个无人占据地区放动荡。
+- **20.2 弃宝藏**：弃掉手中所有剩余宝藏。
+- **20.3 借调标记**：移除全部 Loaned 标记；单位下一步回所属势力港口。
+- **20.4 返回**：海军回最近友方港口（不拦截/不战斗/不损耗；可回被围港口；Patrol 不动；唐·约翰可转陆军回西班牙首都）。陆军：1 检查堆叠（友方设防非首都地区 >4 则多余回首都，其他可自愿返回；路径经动荡/非友方则损耗）；2 非设防或非友方设防地区单位须回首都或最近友方设防地区（≤4，可拆分堆叠；路径经动荡/非友方则损耗）；3 陆军将领须随队或回首都。**损耗**：损失一半（向上取整），所有方选损失。例外：敌控首都→单位消灭；西班牙可用任一首都；新教 Huguenot 回 Huguenot 首都、Dutch 回 Dutch 首都。海船长：欧洲→force pool；世界地图→殖民地或入口海域（无危险航路）；被困则留下并做 Navigation Check。
+- **20.5 清同盟**：主要势力同盟全部结束；小国事件创建的同盟保留。
+- **20.6 补充**：每势力在友方未动荡首都 +1 正规军；西班牙/新教检查两首都；HRE 可选 (a) 首都 +2 雇佣兵，或 (b) Mercenaries for Hire 标记移到 4（即使首都敌控）。
+- **20.7 海盗标记/宝藏**：移除全部海盗标记；西班牙宝藏行→西班牙手牌；葡萄牙在场时，控制里斯本的势力随机得 1 葡萄牙宝藏，其余丢弃。
+- **20.8 谍报重置**：被无效化 Informant 翻回并回所属 force pool；Assassination Used 归还；沃尔辛厄姆回 Unused 框。
+- **20.9 外交重置**：“本回合已决议”影响力标记恢复默认值。
+- **20.10 天主教联盟成立**：第 3–6 回合冬季结束检查，成立后跳过后续检查。新教控 3 个法国关键城市→自动成立；<3 且新教控制法国本土地区 ≤5→不成立；否则掷 1d6 + 新教控制法国本土地区数（动荡地区计入），**12+ 成立**。流程：1 西班牙选兰斯 + 2 个未设防法国本土地区（非 Huguenot），转西班牙控制/天主教影响；2 法国全图正规军数 ÷3（向上取整）移除同数正规军，雇佣兵同理；3 西班牙在兰斯加同数正规军与雇佣兵、要塞与吉斯公爵，正规军至少 4；4 西班牙立即对法国与新教开战，下一外交段不得与西班牙交易。吉斯公爵不得离开法国宗教斗争区（含梅斯），冬季返回若迫使其离开则移出游戏。
+
+## 21. 婚姻（规则 21）
+
+- **21.1 结算**：每势力掷 1d6 + 王室资格（同势力两位取高）；法国王室有 Wedding Festivities 标记时 +2；新娘+新郎查 Royal Wedding Table。结算后双方王室移除（例外：最后一刻取消不移除；威廉·奥兰治仅在得 VP 时移除）。Valois 王室放法国势力卡得 1 Bonus VP。关键结果：回池无奖励（取消，可再婚）；妻子难产死亡（奖励照常；若玛丽则如被处决移除、无 VP 影响；若伊丽莎白则触发 23.3 死亡效果）；丈夫被谋杀（奖励照常；Philip II/Charles IX/Henry III/Rudolf II 触发第 23 节效果；陆军将领移出游戏）。
+- **21.2 童贞女王 VP**：伊丽莎白未婚且处于 Available to Wed 时每回合给英格兰 **+1 VP**，全局最多 5 点。
+- **21.3 老化**：未婚女性资格 −1；男性掷 1d6，5/6 不变，否则 −1；资格 1 再老化则移出游戏（保留统治者/将领其他角色）。
+- **21.4 订婚王室的死亡**：6 位王室可能在订婚与结算间死亡，婚姻按“回池无奖励”处理，已死王室移除。
+
+## 22. 赞助（规则 22）
+
+- **22.1 艺术家（2–4 CP，每势力每回合一次）**：随机选艺术家并按花费 CP 放在赞助表。评估：2d6 + 艺术家评级 + CP 修正 + 布拉格标记 + Isabella Clara Eugenia 婚姻加值；高评级优先（平手 Impulse Order）。≤6 无 VP 并移出游戏；7–8 无 VP，评级 1 移出否则回池；9 无 VP 回池；≥10 得 VP（受可用 VP 标记与艺术家类型：作家/画家/建筑师限制；1 VP 标记任意类型可领）。
+- **22.2 科学家（2–4 CP，每势力每回合一次）**：随机选科学家放表。评估：2d6 + 科学家评级 + CP 修正 + 布拉格标记 + Observatory 加值 + Isabella Clara Eugenia 加值；高评级优先。≤6 无 VP/奖励并移出；7–8 无 VP，评级 1 移出否则回池；9 回池；≥10 得 VP 和/或科技奖励，10–12 或 13–14 可在 VP 与奖励中选择。某势力获得某科技奖励后其他势力被锁定；必须认领有用奖励，不能纯为阻止他人而领。Le Testu 兼任海船长，除结果 9 外同时移除其海船长标记。意大利科学家仅经教宗诏书、科学与艺术的赞助人、Commissioned from Italy 事件获得。
+
+## 23. 主要势力专用规则（规则 23）
+
+- **23.1 奥斯曼**：苏伊士运河经大维齐尔本国家牌建造：掷 1d6，**6+ 建成**，每次失败 +1 点，Excavation 科技奖励 +2 点。建成后得 2 Bonus VP、余下游戏 +1 牌、远征队放完好面、可建殖民地。摩尔人单位仅由事件加入不可建造；距格拉纳达不超过 2 格；冬季不移动；冬季开始时若正在围城则被消灭。
+- **23.2 西班牙**：珍宝舰队春季可派 1–2 艘大帆船护航。珍宝舰队袭击（强制事件）：1 额外抽 1 宝藏；2 西班牙选 3 个宝藏（2 护航）或 2 个（0–1 护航）；3 掷 d6 定袭击区（1–2 North Atlantic，3–4 Antilles，5 Spanish Main，6 Mexican Coast；无菲律宾则 Spanish Main）；若英格兰有远征队且有 Informant 监视西班牙，可重掷；4 该区远征队免 CP 海盗，基础骰 1（受损）或 2（完好）+ Piracy 值；舰队回击 1 基础骰 + 每护航大帆船 1 骰，5/6 命中；海盗命中减舰队命中，正数部分均分选择：抽宝藏、1 VP 或消灭护航大帆船；5 未被夺宝藏回西班牙手牌。**Spanish Armada**：经本国牌建于 Seville/Corunna/Lisbon；强度 2/4/6/8（战斗骰数=可吸收命中数=可载陆军数）；升级每级 3 CP；可正常海军移动（1 CP）；战斗掷强度骰，每 2 命中降 1 级（奇数命中向上取整计）；海军运输可与相邻港口间以 1 CP 装卸，西班牙陆军将领可超 5 单位限制；封锁时强度 ÷2 计为海军单位；不可借调；与 Armada 同堆不能退入被围港口。**双首都** Madrid + Milan：冬季可回任一、各补 1 正规军、春季只能选一个部署移动。Philip II 死亡：无 Card Bonus，1 Admin。
+- **23.3 英格兰**：童贞女王本国牌可选 (a) 从弃牌堆取回 1 张，或 (b) 解除伊丽莎白婚约（jilt），保留 Virgin Queen VP，新郎势力查 Jilted Table。苏格兰玛丽三状态：1 在苏格兰（第 2 回合入场，法国可联姻）；2 被囚英格兰（苏格兰领主叛乱后，英格兰可在刺杀/叛乱伊丽莎白失败后处决，−1 VP；影响刺杀/叛乱骰）；3 已死（牌仅作 CP，无刺杀/叛乱加骰）。伊丽莎白死亡：移出婚姻池；童贞女王本国牌余下不可用；无 Card Bonus，1 Admin；若玛丽被囚立即处决（−1 VP）；当回合英格兰天主教叛乱仍可用玛丽修正。
+- **23.4 法国**：巴黎 VP 在胜利判定阶段结算（25.3）。Charles IX 死亡：无 Card Bonus，0 Admin 直到 Henry III 入场。Henry III 死亡：移出婚姻池与陆军将领，无 Card Bonus，1 Admin。
+- **23.5 HRE**：**中欧之主**：每回合控制 Prague + Vienna + Buda 且无动荡得 1 VP。**秘密宗教倾向**：第 1 回合春季秘密记录（新教/天主教/平衡），按选择从 Protestant Spaces 轨道得 VP；仅在足以获胜或阻止支配胜利时公开，公开后用于以后全部平手裁定。鲁道夫二世事件后首都永久从 Vienna 迁 Prague。Rudolf II 死亡：无 Card Bonus，1 Admin。
+- **23.6 新教**：Huguenot（浅灰，用于法国）与 Dutch（橙色，用于尼德兰）单位；六边形标记可互换。方形标记：Amsterdam/Antwerp/Brussels 用 Dutch 标记（上排，各 3 VP，不计军事胜利）；其他关键城市用 Huguenot 标记（下排，各 2 VP，5 个=军事胜利）。抽牌按尼德兰内外关键城市平衡：两排均 0→4 张；各 ≥1→5；各 ≥2→6；各 ≥3→7。陆军将领：Huguenot 将领在法国入场、Dutch 在尼德兰入场；入场后可带混合部队。兵力池：Huguenot 建在白色家乡地区、Dutch 建在橙色家乡地区，可混编。首都最多 2 个（Huguenot + Dutch），叛乱时指定；Huguenot 单位冬季回 Huguenot 首都、Dutch 回 Dutch 首都；对另一类型而言对方首都视为“另一势力的友方地区”。
+- **23.7 境外战争卡（波斯战争、波兰战争）**：打出时放事件卡于受影响势力旁，从地图选 3–8 单位 + 1 将领（非被围）放卡上，设定外国军队强度（独立单位）。外国军队=5 单位时获胜得 War Winner VP。结算（Fight Foreign War，1 CP）：卡上野战，无编队上限、无守方奖励骰、不撤退；独立单位全灭则战争结束，单位回首都。作战期间 −1 抽牌。卡上最多 8 单位；可直接在卡上建造。除大维齐尔单位与波兰皇家选举结束 HRE 战争外，无事件影响。
+
+## 24. 小国/独立势力（规则 24）
+
+- **24.1 未激活小国**：不移动、不拦截、不避战。≤4 单位退入城防；≥5 单位打野战，败则最多 4 留设防内、其余消灭（不撤退）；海军在港防守。
+- **24.2 激活**：经外交状态评定或对小国宣战后的介入；每小国仅 3 个主要势力具资格（见外交影响表）。流程：1 放 Allied 标记；2 与小国交战的主要势力可在无“始终限制”时免费（0 CP）对激活方宣战；3 移除合格激活势力在小国关键城市的控制标记并替换为激活方标记，遣返非盟友单位；4 六边形标记同理；5 移除小国列所有 At War 标记；6 爱尔兰特例：消灭 Ulster 全部单位，加要塞（若无），加 3 个爱尔兰正规军；新盟友可免费对控制 Dublin 的势力宣战（西班牙-英格兰时宣战费须 ≤3 CP）；从 Ulster 免费移动一次编队到 Dublin。
+- **24.3 已激活小国**：单位按主要势力单位处理；可在小国家乡关键城市过冬（额外首都）；主要势力可在小国家乡地区建造其正规军/海军。印刷上限（正规军计数 1/2 两面）：苏格兰 4、爱尔兰 6、葡萄牙 4、教廷 4、威尼斯 6；海军：葡萄牙 2、教廷 1、威尼斯 4、苏格兰/爱尔兰 0。
+- **24.4 去激活**：仅由非当前盟友赢得外交状态评定时；原盟友做全部决定：移除 Allied 标记与小国控制标记；遣返外国单位；小国单位回最近友方设防家乡地区（或最近非设防；或消灭）；海军/将领回最近友方家乡港口（或无/回 Turn Track）。
+- **24.5 外交影响（1 CP）**：影响力标记 +1，上限 9；在“本回合已决议”框时不可。
+- **24.6 外交状态决议**：每小国每回合一次。每个合格主要势力掷 1d6 + 影响力；法国在苏格兰有 3 天主地区时 +2，新教有 3 新教地区时 +2。总和最高胜（平手 Impulse Order）；胜者按激活/去激活类别执行；全部影响力标记移入“本回合已决议”（冬季重置）。
+- **24.7 独立关键城市/要塞**：Metz、Tunis（关键城市）；Bayonne、Florence（要塞）。正规军防守但不可移动或重建（除 City State Rebels 事件）；被主要势力占领后永不重归独立（除 City State Rebels）。
+
+## 25. 胜利（规则 25）
+
+- **25.1 即时胜利**：须完成当前行动/事件后检查；多个势力达标时比当前 VP，仍平按标准胜利平手规则。
+  - **军事胜利**：控制的未动荡关键城市达到势力卡 Auto Win 数。
+  - **宗教胜利**：新教地区（不计动荡）**≥50** → 新教胜；新教地区 **≤9** → 天主教胜：法国+苏格兰新教地区合计 ≤3 → 法国胜，否则西班牙胜。
+  - **天主教叛乱胜利**：西班牙在英格兰天主教叛乱中命中比英格兰多 **4** → 立即胜。
+  - 同一行动产生两个自动胜利：当前 VP 高者胜，平手按标准胜利平手规则。
+- **25.2 VP = 基础 + 特殊 + 奖励**。基础=控制关键城市对应势力卡最后未覆盖框（动荡不计，全覆盖 0；新教=下排 VP + 每尼德兰关键城市 3 VP）。特殊：奥斯曼无；西班牙/英格兰/新教来自 Protestant Spaces 轨道对应列；法国来自 Valois 婚姻（5 位 Valois 王室各结婚后 1 VP）；HRE 来自轨道 HRE 列（公开前保密）；动荡地区不计轨道。奖励：海盗、赞助（艺术/科学）、刺杀（1/杀）、环航（首 2 次 1）、童贞女王（每回合 1，最多 5）、婚姻、Virginia Dare、Cyprus（奥斯曼控塞浦路斯）、苏伊士运河（2 VP）、War Winner、巴黎控制、中欧之主、事件（Master of Netherlands、Polish Royal Election、Dutch Revolt、Enterprise of England）。负奖励：Slave Trader −1 VP；处决苏格兰玛丽 −1 VP。
+- **25.3 胜利判定阶段**：1 **巴黎 VP**（控制巴黎且无动荡）：第 5/6/7 回合且特定将领在巴黎（法国 Charles IX/Henry III；西班牙 Duke of Guise；新教 Henry Navarre）→ 2 VP；不符合上述条件仅控制→ 1 VP。2 **中欧 VP**：HRE 控制 Prague + Vienna + Buda 且无动荡 → +1 VP。3 **标准胜利**：任一势力 VP ≥25 结束，最高者胜；平手比较上一回合 VP，仍平继续向前追溯。4 **支配胜利**：VP <25 但领先每个对手 ≥5 VP；仅第 4 回合起检查。5 **时限胜利**：第 7 回合结束仍无胜者，最高 VP 胜，平手规则同标准胜利。
+
+## 26. 配件清单
+
+地图、6 势力卡、6 统治者卡、112 张卡、30 宝藏、Informant/VP/动荡/控制等标记、2 参考卡、Patronage Charts、Diplomatic Influence Table、Protestant Spaces、Royal Wedding、10 枚骰子。
+
+## 27. 关键数值阈值
+
+| 项目 | 数值 | 语境 |
 |---|---|---|
-| 1 | **Card Draw Phase** | Add personages, fortresses, Jesuits, new cards; shuffle deck; deal cards; refresh treasures; colony rolls |
-| 2 | **Diplomacy Phase** | Negotiations → Ransom → Declarations of War |
-| 3 | **Spring Deployment Phase** | Place leaders, choose Home card, move 1 formation from capital; special power-specific steps |
-| 4 | **Action Phase** | Powers take impulses in Impulse Order until all pass consecutively |
-| 5 | **Winter Phase** | Morisco unrest, discard treasures, remove loans, return units home, end alliances, replacements, piracy reset, espionage reset, diplomacy reset, Catholic League check |
-| 6 | **Marriage Resolution Phase** | Resolve marriages, Virgin Queen VP, aging |
-| 7 | **Patronage Phase** | Evaluate artists, evaluate scientists |
-| 8 | **Victory Determination Phase** | Paris/Central Europe VP; check for Standard/Domination/Time Limit victory |
-
----
-
-## 8. CARD DRAW PHASE (Section 8)
-
-### 8.1 Add New Personages
-- Turn 2+: Add army/naval leaders, sea captains, royals, artists, scientists per Turn Track
-- **Uluch Ali** replaces Dragut if killed by Dragut Falls! event
-- **Default leaders**: Enter if no standard army leader arriving
-- **Duke of Guise**: Only leader that enters during Winter Phase (Catholic League formation)
-- **Naval units**: Eliminated units returned to force pool here
-- Other personages placed in appropriate areas (sea captains → force pool; royals → chart; artists/scientists → patronage chart)
-
-### 8.2 Add Fortresses and Jesuits (Spain only)
-- **Fortresses**: 1 marker on power card (2 if Coastal Fortification science bonus)
-- **Jesuits**: 1 marker on power card (2 if English College, Douai event played). Max 5 total Jesuits on map + power card.
-
-### 8.3 Add New Cards / Deal Cards
-- See Section 6.2
-
-### 8.4 Refresh Treasures / Colony Rolls
-- Return discarded treasures to pool. Deal Spanish/Portuguese treasures.
-- **Colony rolls**: Power with colony rolls 2d6 per colony, consult Colony Table. +1 to roll if Plantation science bonus.
-  - **Eliminated**: Colony removed; expeditions move to adjacent ocean zone
-  - **NE**: No effect
-  - **Treasure**: Draw 1 treasure, keep colony
-  - **Treasure + Virginia Dare VP**: Draw 1 treasure, keep colony, +1 VP
-
----
-
-## 9. DIPLOMACY (Section 9)
-
-### 9.1 Negotiations
-- First segment: Secret negotiations (only time private talks allowed)
-- **Binding changes to game state** (the only enforceable agreements):
-  - End a war (Exception: Spain-England can NEVER agree to peace)
-  - Form 1-turn alliance (not if at war unless ending that war)
-  - Loan naval units/leaders to ally (1 turn; one direction only)
-  - Return captured army leader (to capital or friendly home key)
-  - Yield political control of spaces (with restrictions on which spaces)
-  - Give up to 2 random cards to another power (one direction per turn)
-  - Give up to 2 random treasures (one direction per turn)
-  - Give up to 4 mercenaries (all except Ottoman can give; Ottoman and Holy Roman cannot receive)
-  - Arrange marriage of royals
-- **Non-binding agreements**: Anything that doesn't change current game state. No in-game repercussion for breaking.
-- **Announcement order**: Impulse Order. Earlier power proposes; later power confirms.
-- Conditional announcements prohibited.
-- Suggested time limits: 10 min face-to-face, 48 hours email.
-
-### 9.2 Alliances
-- One turn only; announced at end of Negotiation Segment
-- **Restrictions**:
-  - Not if at war (unless ending war simultaneously)
-  - Spain & Protestant: NEVER
-  - France: May ally Spain OR Protestant, not both same turn
-  - Spain & England: Not if DOW cost between them ≤ 3 CP
-- **Effects**:
-  - Spaces of each power become friendly to both
-  - Naval units may be loaned (one direction, with Loaned markers)
-  - Combined defense if stack of two allied powers attacked
-  - Alliances do NOT allow combined movement/siege/assault/intercept/avoid-battle
-  - Alliances do NOT create new wars with third parties
-
-### 9.3 Ransom of Leaders
-- Pay ransom (1 random card draw from your hand) to regain captured army leader
-- No requirement to ransom; can leave captive indefinitely
-
-### 9.4 Declarations of War
-**DOW Procedure:**
-1. DOW on Major Powers: Add "At War" marker
-2. DOW on Minor Powers: Add "At War" marker; triggers diplomatic status resolution; declaring power loses influence with that minor permanently
-3. Pay DOW Costs: CP cost from Diplomatic Status Display cross-reference. Play cards/treasures. Home cards and Mandatory Events cannot pay for DOW.
-4. Intervention on Behalf of Minor: Winner of diplomatic status check chooses Intervention (ally the minor, go to war with declaring power) or Isolation (pass; second-place power gets option)
-
-**Restrictions (all times):**
-- Cannot DOW on "N/A" or "Possible Ally" powers
-- Cannot DOW minor allied to major (must DOW the major)
-- Cannot DOW current ally
-- Cannot DOW Portugal before Death of King Sebastian played
-- Cannot DOW independent fortified spaces (Metz/Florence) — just besiege
-
-**Restrictions (Diplomacy Phase only):**
-- Cannot DOW on power you made peace with this phase
-- Cannot DOW on power you allied with this phase
-
-**DOW during Action Phase triggers:**
-- Ottoman Tribute / Holy Roman Intercession events
-- Rebellion
-- Spanish troops entering Scotland/Ireland
-- English troops entering Netherlands (unless allied with Spain)
-- Minor power activation
-
-### 9.5 War Between England and Spain
-- **DOW cost starts at 5 CP**, reduced by:
-  - Papal Bull (Elizabeth excommunicated): −2 CP
-  - Scottish Lords Rebel (Mary captured): −2 CP
-  - England executes Mary Queen of Scots: −3 CP
-  - **Minimum cost: 1 CP**
-- **Immediate war triggers** (listed on Diplomatic Status Display)
-- Spanish units may enter Ireland/Scotland only when DOW cost ≤ 3 CP
-- **Once at war, England and Spain may NEVER agree to peace**
-
----
-
-## 10. SPRING DEPLOYMENT (Section 10)
-
-Performed in Impulse Order. Each power completes all steps before next.
-
-1. **Treasure Fleet Escorts** (Spain): Move galleons to/from Treasure Fleet Escorts box (max 2 galleons, Spanish only)
-2. **English Sea Captain Placement**: Place sea captains as naval leaders on English naval units in home ports
-3. **Holy Roman Religious Preference**: First turn of 6-player game only — secretly record preference
-4. **Place Arriving Leaders**: Army leaders → any fortified friendly home space. Naval leaders → any friendly home port. Protestant may hold leaders on power card for later rebellion. Don John may switch army/naval type.
-5. **Choose Home Card**: Discard 1 of 2 Home cards face-down (Exception: Ottoman under Suleiman keeps both). Activated major powers discard all Home cards.
-6. **Move Formation from Capital**: One formation, free (0 CP). Restrictions:
-   - Only units starting in capital
-   - Path of any length, all spaces friendly-controlled, no unrest
-   - May cross exactly 1 sea zone (friendly port to friendly port)
-   - Max 5 units (+leaders) across sea zone
-   - Cannot cross a pass
-   - Cannot enter space with non-friendly units
-   - Cannot enter space with enemy units
-   - No naval units of other major powers in sea zones crossed (unless loaned)
-   - Spain/Protestant: from either capital (not both)
-
----
-
-## 11. ACTION PHASE (Section 11)
-
-Powers take impulses in Impulse Order. Each impulse:
-
-### Three options to start an impulse:
-1. **Play card for Command Points (CP)**: CP = shield number (upper-left). Spend on actions from power card. Card to discard pile.
-2. **Play card as Event**: Execute printed effects. Card to discard pile (or remove from game if specified).
-3. **Pass**: Voluntary if hand ≤ admin rating and no Home/Mandatory cards unplayed. Mandatory if no cards in hand. Can resume later — passing doesn't lock you out.
-
-**Cannot pass if:**
-- Home card not yet played
-- Mandatory Event in hand unplayed
-- More cards in hand than ruler's Administrative Rating
-
-**Action Phase ends** when all 6 powers pass in consecutive impulses.
-
-### Extending with a Treasure
-- After playing a card (CP or event), may also play a treasure
-- Three auto-resolve treasures: Draw Card, Science Bonus, 1 VP
-- CP treasures (1–5 CP): Must choose different action types than those from the card played for CP. No restriction if card was an event. After Mandatory Event, actions must differ from the 2 CP actions.
-
-### 11.1 Actions
-- Cost 1–5 CP each
-- Actions executed one at a time, completed before spending remaining CP
-- CP cannot accumulate between impulses
-- Same action may be repeated back-to-back within impulse
-- **Exception**: Patronize Artist and Patronize Scientist — max once per turn per power
-- Action types are color-coded on power cards (brown = land, blue = naval, etc.)
-
----
-
-## 12. CONTROL AND UNREST (Section 12)
-
-### 12.1 Line of Communication (LOC)
-Required for Assault and Control Unfortified Space actions.
-- Trace path from friendly-controlled fortified home space (yours or ally's, including minor power allies)
-- All spaces on path (except endpoint): friendly-controlled, free of enemy units (including naval/leaders), free of unrest
-- Sea zones may be part of LOC if each contains a friendly naval unit
-- Path connects to sea zones through friendly port (endpoint can be non-friendly port)
-
-### 12.2 Unfortified Space Control
-- **Cost**: 1 CP (Control Unfortified Space action)
-- **Requirements**:
-  - Space is independent or enemy-controlled
-  - Space is unfortified
-  - Active power has LOC to the space
-  - Either: (a) active power's units occupy the space, or (b) active power's units adjacent AND no enemy units adjacent (pass does NOT count as adjacent for this)
-  - Space not occupied by non-allied land units
-- Place new control marker; maintain religious influence side
-- Naval units in port must retreat to adjacent sea zone
-
-### 12.3 Fortified Space Control
-- Changes only via: Negotiation, Siege, Rebellion, or Event
-
-### 12.4 Unrest
-- Placed by conversion attempts and events
-- Four events (Homeland Uprising, Morisco Revolt, Puritans, Rising of the North): must be placed in **unoccupied** spaces
-- **Effects of Unrest**:
-  - No spring deployment, retreat, or avoid battle into/through
-  - No LOC through
-  - No unit construction in
-  - Blocks adjacent conversion attempts if only adjacent Protestant/Catholic source is in unrest
-  - Not counted as Protestant for VP
-  - Key in unrest: Place Unrest marker on power card box — reduces VP and cards
-  - Fortress in unrest: No die against adjacent piracy
-- **Removing Unrest**: 1 CP (Control Unfortified Space action). No LOC required. Requires: (a) own units occupy, or (b) own units adjacent and no enemy adjacent (pass not adjacent)
-
-### 12.5 Displacement
-- When control changes via negotiation/intervention/rebellion/event
-- Land units/army leaders → nearest friendly fortified space or capital
-- Naval units/leaders → nearest friendly port
-- Count sea zones as 1 space. Ties: owning player chooses.
-
----
-
-## 13. MOVEMENT (Section 13)
-
-### 13.1 Land Movement Procedure
-- **Move Formation In Clear**: 1 CP
-- **Move Formation Over Pass**: 2 CP
-
-**Land Movement Procedure:**
-1. Declare Formation (must start in same space, legal formation)
-2. Declare Destination Space (must be adjacent)
-3. Expend CP (1 or 2)
-4. Play Response Cards (Storms)
-5. Conduct Interceptions
-6. Conduct Avoid Battle
-7. Withdraw into Fortification (if ≤4 enemy units after intercept/avoid)
-8. Fight Field Battle (if enemy units still present outside fortifications)
-
-**Restrictions:**
-- All units must start in same space, legal formation
-- May enter: own spaces, independent spaces, spaces of at-war power, spaces of ally
-- May NOT enter space with units from another power unless: all allies, all enemies (with specific siege exceptions), or siege relief scenarios
-- Cannot move if lost field battle earlier in impulse
-- Cannot move if besieging a space put under siege earlier in impulse
-- Leaders alone: cannot enter enemy-controlled or enemy-occupied spaces. Lone leader in unfortified space when enemy enters → captured. Lone naval leader → Turn Track.
-
-### 13.2 Interception
-- Enemy stack adjacent to destination may attempt intercept
-- Multiple stacks: resolved one at a time, in Impulse Order
-- Once one power succeeds, no other power may intercept (but successful power may intercept from additional spaces)
-
-**Interception Procedure:**
-1. Declare Formation
-2. Roll 2d6 + best Battle Rating of leader. Ottoman +1 if cavalry present. Non-Ottoman −1 if target has Ottoman cavalry. +1 for Telescope bonus. **Success: 9+**
-3. If successful: place in destination, treated as present before moving force
-4. Repeat for other formations from different spaces
-5. If any intercept succeeded → field battle (interceptors cannot avoid/withdraw)
-
-**Restrictions:**
-- Cannot intercept formations that are avoiding battle, intercepting, or retreating
-- Cannot intercept across a pass
-- Only at-war powers
-- Units that already tried intercepting this impulse cannot try again
-- Units under siege cannot intercept
-- Leaders cannot intercept alone (unless friendly units in destination)
-- Cannot intercept formation moving into friendly unbesieged fortified space
-
-### 13.3 Avoid Battle
-- Enemy units in destination space may try to move to adjacent space
-- Multiple allied powers: each resolves in Impulse Order
-- **Always optional**
-
-**Avoid Battle Procedure:**
-1. Declare Attempts
-2. Designate Destination (must meet restrictions)
-3. Choose Units (can exceed formation limit; can leave some behind)
-4. Roll 2d6 + best Battle Rating. Ottoman +1 cavalry. Non-Ottoman −1 vs Ottoman cavalry. +1 Telescope. **Success: 9+**
-   - **Exception**: If every unit already lost a field battle this impulse → automatic success (no roll)
-5. If successful: place in chosen adjacent space
-
-**Restrictions:**
-- Not into independent/non-allied spaces
-- Not into spaces in unrest or containing enemy units
-- Not into sea zones
-- Not into space vacated by the attacking formation
-- Not if under siege
-- Not if own units intercepted into this space this Move action
-- Leader alone cannot avoid battle
-
-### 13.4 Withdrawing into Fortifications
-Conditions (all must be met):
-- Destination space is fortified
-- Enemy power (or ally) controls the space
-- ≤4 units (plus any leaders) present after intercept/avoid resolution
-
-- Always optional. If withdrawn, all units must go together.
-- If active formation has more units → siege (Section 15)
-- If active formation does not have more:
-  1. If CP remain: spend 1 CP (2 over pass) to continue to adjacent space
-  2. Otherwise: retreat back to starting space (free, but if later forced back → eliminated)
-
----
-
-## 14. FIELD BATTLE (Section 14)
-
-**Field Battle Procedure:**
-1. **Play Response Cards**: Both sides (attacker first) may play Reiters. Excess attacker units beyond formation limit don't contribute dice.
-2. **Attacker Dice**: 1 die per land unit + Battle Rating of best leader
-3. **Defender Dice**: 1 die per land unit + Battle Rating of best leader + **1 die for being defender**
-4. **Attacker Combat Cards**
-5. **Defender Combat Cards** (each defending power may play)
-6. **Roll Dice**: 5 or 6 = hit
-7. **Declare Winner**: Most hits wins. **Tie → defender wins.**
-8. **Take Casualties**: 1 unit per hit. If both eliminated: side with more dice retains 1 unit. Same dice count: defender retains 1.
-9. **Capture Leaders**: Eliminated side's leaders captured (placed on enemy power card)
-10. **Retreat**: Losing side retreats (Section 14.1)
-11. **Check for Siege**: If in fortified space and active player won
-
-### 14.1 Retreat
-- Losing power retreats to single adjacent space
-- In fortified space: up to 4 units may withdraw into fortifications; rest retreat
-- **Restrictions**: Not into unrest, not into enemy-occupied, not into sea zone, not into independent/non-allied space
-- Defender: cannot retreat into space attacker came from
-- Attacker: must retreat to space they came from
-- No legal retreat space → eliminated; leaders captured
-
----
-
-## 15. SIEGE (Section 15)
-
-Siege begins when besieging stack outnumbers units inside fortification.
-
-### 15.1 Assault
-- **Cost**: 1 CP (Assault/Foreign War action)
-- Cannot assault in same impulse siege was initiated
-- Max 1 assault per space per impulse
-
-**Requirements:**
-- Units placed space under siege in previous impulse
-- Assaulting power has LOC
-- Controlling power has no naval unit in adjacent sea zone (or assaulter has more naval units adjacent). Corsairs ignored for blockade.
-
-**Assault Procedure:**
-1. Declare Formation
-2. Response Cards (Storms)
-3. **Attacker Dice (no defending units)**: 1 die per land unit (cavalry ignored) + leader Battle Rating
-4. **Attacker Dice (with defenders)**: 1 die per 2 land units (cavalry ignored, round up) + leader Battle Rating
-5. **Defender Dice**: 1 die per defending land unit (cavalry ignored) + leader Battle Rating + **1 die for being defender** (2 if Ravelin science bonus)
-6. Attacker Combat Cards
-7. Defender Combat Cards
-8. Roll Dice: 5 or 6 = hit
-9. **Successful Assault**: Attacker scored ≥1 hit AND no defending land units remain AND ≥1 attacking unit survived. Attacker gains control. Besieged leaders captured. Response card Sack!/Spanish Fury may be played.
-10. **Unsuccessful Assault**: Otherwise. Siege continues if besiegers still outnumber. If not, attackers must retreat per 15.3.
-
-### 15.2 Relief Forces
-- Formation friendly to besieged units enters and initiates field battle
-- Units inside fortification (same major power as relief force) may join battle (can exceed formation limit)
-- Three outcomes:
-  - Active player wins → siege broken, besiegers retreat
-  - Active player loses, equal hits → may retreat some units into fortifications (max 4 inside)
-  - Active player loses, fewer hits → units inside may retreat back in; relief force retreats
-
-### 15.3 Breaking a Siege
-- Siege breaks immediately if besiegers no longer outnumber besieged (cavalry counts)
-- Besieging stack must retreat to adjacent space
-- **Restrictions**: Not into unrest, not into space with non-allied units, not into sea zone, not into independent/non-allied space
-- No legal retreat → eliminated; leaders captured
-
----
-
-## 16. NAVAL AFFAIRS (Section 16)
-
-### 16.1 Naval Movement
-- **Cost**: 1 CP (Naval Move action)
-- ALL naval units of the power (and allies/lent fleets) may move with one Naval Move action
-- Each unit moves to 1 adjacent location
-- **Orientation**: Units entering sea zone with no friendly units → placed vertically (rotated 90°). After avoid battle resolved → rotate all to normal.
-
-**Naval Movement Procedure:**
-1. Declare all naval moves and destinations
-2. Execute simultaneously. Place in destination (port = horizontal; sea zone with friends = match orientation; sea zone no friends = vertical). Ocean zone arrivals: Navigation Check if crossing hazardous passage or against trade wind. Roll 2d6 + Navigation rating (+1 Map Projection bonus). Consult Navigation Table:
-   - Eliminated: Captain removed from game, colony/loot lost
-   - Damaged: Flip to damaged side (if already damaged → remove, loot/colony lost)
-   - Survived: May place colony in unoccupied gray settlement
-3. Response Cards (Storms)
-4. Interceptions (sea zones only). Roll 2d6 + naval leader Battle Rating. −1 if galleon/race-built/Armada in Mediterranean. +1 Telescope. **Success: 9+.** Successful interceptors oriented vertically.
-5. Avoid Battle (sea zones only). Conditions: all enemy normal orientation, active power vertical. Roll 2d6 + Battle Rating. Same modifiers. **Success: 9+.**
-6. Rotate all vertical units to normal
-7. Naval Combat if active power and enemy in same sea zone/port
-
-**Restrictions:**
-- Always move to adjacent location
-- Cannot move to ports controlled by another player unless enemy naval units present
-- Naval leaders must stay with same-power naval unit whenever possible
-- Cannot move if lost naval combat earlier in impulse
-
-### 16.2 Naval Combat
-
-**Naval Combat Dice:**
-| Unit Type | Dice |
-|---|---|
-| Corsair or galley (in Atlantic) | 1 die each |
-| Galleon, race-built galleon, or galley (in port/Mediterranean) | 2 dice each |
-| Spanish Armada | 2, 4, 6, or 8 dice (by strength) |
-| Naval leader | Battle Rating in dice |
-| Defender in port | +1 die |
-
-**Naval Combat Procedure:**
-1. Attacker adds up dice
-2. Defender adds up dice
-3. Attacker Combat Cards
-4. Defender Combat Cards
-5. Roll Dice: 5 or 6 = hit
-6. Response Cards (Galleasses — Mediterranean only)
-7. **Winner**: Most hits. **Tie → defender wins.**
-8. **Casualties**: 1 galley/galleon/race-built eliminated per 2 hits. Player chooses which. Race-built galleons in Atlantic: England ignores one hit of "5" per race-built (for casualties only, not winner determination). Ottoman: after galleys, remaining hits eliminate corsairs 1:1. Odd remaining hit vs loser: eliminates 1 extra unit. Odd remaining hit vs winner: ignored. Both eliminated: more dice → retain 1; same dice → defender retains 1.
-9. **Retreat**: Port combat → attacker retreats to connected sea zone (regardless of who won). Sea zone → loser retreats to adjacent friendly port or sea zone (both free of enemy).
-10. Eliminated naval leaders/units → next turn of Turn Track (Exception: Dry Dock bonus → immediate force pool return)
-
-### 16.3 Naval Transport
-- Special Move Formation In Clear action
-- **Procedure**:
-  1. 1 CP: Formation of ≤5 units (+leaders) from port to adjacent sea zone with own naval units. No interception at sea. Storms may disrupt.
-  2. 1 CP each additional sea zone move (must have naval unit in each). Must be able to reach port before impulse ends.
-  3. End at port adjacent to last sea zone. Port must have no enemy naval units and be enterable by land movement rules.
-  4. Treat end port as Move action (intercept, avoid battle, withdraw, field battle possible)
-- Formation under siege cannot use naval transport
-- Lost field battle at end port → all transported units eliminated, leaders captured
-
-### 16.4 Piracy on Europe Map
-- **Cost**: 2 CP (Initiate Piracy)
-- Target: enemy power with port adjacent to sea zone (Ottoman corsairs: can target non-enemy active major powers)
-- Spain cannot pirate from zone with Armada
-- Max 1 piracy per sea zone per power per turn; max 2 powers per zone per turn; max 3 piracy actions per power per turn
-
-**Europe Piracy Procedure:**
-1. Declare piracy, specify target power
-2. Target rolls defense dice: 2 per own unit in zone (corsair piracy only) + 1 per non-corsair/non-armada unit in adjacent port/zone (at war with pirate) + 1 per fortress adjacent (not in unrest/siege) + 1 if Ottoman pirating and Knights of St. John adjacent
-3. Roll: 5/6 = hit. Hits applied to pirate: (a) eliminate 1 corsair per hit, (b) remaining hits: 1 naval unit per 2 hits, (c) 1 odd hit = 1 extra naval unit
-4. If pirates survive: base 1 die (if 1 unit or 1 target port) or 2 dice (otherwise) + leader's Piracy rating
-5. Roll piracy dice: 5/6 = hit. Each hit → target must choose:
-   - (a) Eliminate own naval unit in/adjacent to zone
-   - (b) Pirate draws 1 random card from target's hand
-   - (c) Award pirate 1 VP for Piracy
-   - (d) Downgrade Spanish Armada 1 level (if applicable)
-   - Must divide hits equally among valid awards
-
-### 16.5 Piracy on World Map
-- **Cost**: 2 CP. Target Spain or Portugal (no war needed).
-- Max same as Europe (1/zone/power/turn, 2 powers/zone/turn, 3 actions/power/turn)
-- Restriction: England/France cannot pirate Portugal if allied with Portugal
-
-**World Map Piracy Procedure:**
-1. Declare piracy, specify target
-2. Defense: Portugal = 1 die per settlement adjacent. Spain = 1 die per patrol + 1 die per fortress in connected settlement (if no patrols/fortresses → 0 dice).
-3. Roll defense: 5/6 = hit. 2 hits kill captain. 1 hit on undamaged → damaged. 1 hit on already damaged → eliminated.
-4. Pirate dice: Base 1 (damaged or 1 settlement) or 2 + Piracy rating
-5. Roll: 5/6 = hit. Each hit → Spain chooses:
-   - (a) Eliminate patrol
-   - (b) Target Spain: random draw from Spanish treasures (Spain may withhold 1 if fortress present). Target Portugal: random Portuguese treasure.
-   - (c) Award pirate 1 VP
-   - Divide hits equally among valid awards
-6. Store loot: Undamaged = 2 treasures max; damaged = 1
-7. Possible return home (if path without hazardous passage to entry zone)
-
-### 16.6 Circumnavigation
-- **2 VP** for first circumnavigation; **1 VP** for second
-- Conditions vary by power:
-  - Ottoman: Indian Ocean → South Pacific → ... → Guinea Coast → Indian Ocean (or reverse)
-  - Others: South Atlantic → Chilean Coast → ... → Indian Ocean → Guinea Coast → South Atlantic (or reverse)
-- Immediately award VP, return loot, place captain on Turn Track
-
-### 16.7 Antwerp and Rotterdam (Inland Ports)
-- No naval units may ever enter
-- Naval transport: Can move directly to/from North Sea for 1 CP if connected port (Flushing/Brielle) also controlled
-- Assault: Cannot assault if besieged power controls connected port (Exception: assaulter has naval units in North Sea, or Treachery/Siege Engineering played)
-- Piracy: Can target if pirate controls connected port
-- Religion: Always connected to North Sea for conversion purposes
-
----
-
-## 17. CONSTRUCTION (Section 17)
-
-### 17.1 Force Pools
-- Counters are absolute limits
-- May exchange denominations freely to facilitate builds
-- Knights of St. John: Cannot be built; never moves from current space
-
-### 17.2 Land Units
-- Built in friendly home spaces (not enemy-occupied, not in unrest)
-- **Exceptions**: Ottoman cannot build in Algiers/Djerba-Tripoli. Spain cannot build in Oran/Malta. Spain can only build Walloons in Netherlands.
-- Ottoman/Holy Roman may build on Foreign War cards
-- **Regulars**: 2 CP (Raise Regular Troop). 1 regular per action.
-- **Mercenaries**: 1 CP (Buy Mercenary). 1 merc per action. All except Ottoman.
-- **Cavalry**: 1 CP (Raise Cavalry). Ottoman only. 1 cavalry per action.
-
-### 17.3 Naval Units
-- Built in friendly home ports (not enemy-occupied)
-- Cannot rebuild on same turn eliminated (placed on Turn Track; returned to pool at next Card Draw Phase). Exception: Dry Dock bonus → immediate return to pool.
-- **Galley**: 2 CP. Ottoman, Spain, France, Holy Roman. Ottoman cannot build in Algiers/Djerba-Tripoli. Spain cannot build in Netherlands.
-- **Corsair**: 1 CP. Ottoman only. Any Ottoman home port including Algiers/Djerba-Tripoli.
-- **Galleon**: 2 CP. Spain, England, France, Protestant. Must be in port connecting to Atlantic. England in London Turn 3+ with Hawkins → race-built side.
-- **Patrol**: 2 CP. Spain only. In ocean zone connected to Spanish settlement.
-
-### 17.4 Expeditions
-- **Cost**: 1 CP (Build Expedition) + optionally 1 CP for colony
-- Ottoman (no Suez Canal): Indian Ocean, Damaged side
-- Ottoman (Suez Canal built): Indian Ocean, Undamaged side
-- Others: North Atlantic or Guinea Coast, Undamaged side
-- Colony cost waived with Plantation science bonus
-- Ottoman can only add colony if Suez Canal built (may immediately place at Mombasa if unclaimed)
-
-### 17.5 Fortresses
-- **Cost**: 2 CP (Build Fortress)
-- In controlled, unfortified home space (not enemy-occupied, no existing fortress, not in unrest)
-- Spain: also on World Map settlements (using marker from power card)
-
----
-
-## 18. RELIGIOUS STRUGGLES (Section 18)
-
-### 18.1 Basic Principles
-- Religious influence tracked independently from political control
-- **Core Presence Rule**: The final Catholic space or final Protestant space in any religious struggle area can NEVER be removed by any action or event. If it would be flipped, that flip is dropped. Actions/events cannot be initiated if no spaces could be flipped due to this rule.
-
-**Unit Religious Affiliations:**
-- **Protestant**: English, Dutch, Huguenot, Scottish regulars/naval
-- **Catholic**: Spanish, French, Irish, Papal, Portuguese, Venetian, Walloon regulars/naval
-- **Unaligned**: Ottoman, Holy Roman regulars/cavalry/naval; all mercenaries
-
-### 18.2 Preaching Sermons
-- **Cost**: 2 CP
-- **Spain**: 5 Catholic Conversion attempts in England
-- **Protestant**: 5 Protestant Conversion attempts in France, Netherlands, OR Scotland (one area only)
-
-### 18.3 Suppress Heresy
-- **Cost**: 2 CP
-- **Spain**: 5 Catholic Conversion attempts in Netherlands
-- **England**: 5 Protestant Conversion attempts in England
-- **France**: 5 Catholic Conversion attempts in France OR Scotland (one area only)
-
-### 18.4 Rebellions
-- **Cost**: 2–5 CP (Protestant). More CP = more dice, more spaces, more regulars.
-- Target: France or Netherlands (not Scotland)
-- Not if allied with France (for France rebellions)
-- One rebellion per area per impulse
-
-### 18.5 Religious Procedures
-
-#### Protestant Conversion Attempt Procedure:
-1. **Roll dice**: 1 per attempt. (Calvinist Zeal, Belgic Confession, Huguenot Lent: first die auto-"6")
-2. **Adjust**: Belgic Confession: 3→4. Iconoclastic Fury: 5→6.
-3. **Drop Misses**: 2 and 3 are misses.
-4. **Unrest**: If any "1" rolled → take 1 Unrest marker (Iconoclastic Fury: 1 per "1"). May nullify 1 Unrest by reducing a "6" to "5".
-5. **Major Conversions (6s)**: Each may either: save for Step 6 (to convert space under Catholic unit/Jesuit), OR flip a space meeting all 3 Protestant Conversion Conditions:
-   - (a) In targeted area
-   - (b) Adjacent to existing Protestant space (not in unrest, Protestant at start of this step) — including across pass or via port-to-port through sea zone
-   - (c) Target does not contain Catholic unit or Jesuit
-6. **Remaining Conversions**: "4" and "5" = minor conversion (must meet all 3 conditions). Saved "6" = major conversion (ignores condition c — can flip spaces with Catholic units/Jesuits).
-7. **Add Unrest**: Place taken Unrest markers on converted spaces.
-
-#### Catholic Conversion Attempt Procedure:
-1. Roll dice (Council of Troubles, Index of Prohibited Books, Tridentine Catechism, English Recusants: first die auto-"6")
-2. Drop Misses (2, 3)
-3. Unrest: Same as Protestant. May nullify 1 by reducing "6" to "5".
-4. Major Conversions (6s): Save for Step 5 (space under Protestant unit) OR flip space meeting all 3 Catholic Conversion Conditions:
-   - (a) In targeted area
-   - (b) Adjacent to Catholic space (not in unrest, Catholic at start of this step)
-   - (c) Target does not contain Protestant unit
-5. Remaining Conversions: 4/5 = minor (all 3 conditions). Saved 6 = major (ignores condition c).
-6. Add Unrest on converted spaces.
-
-#### Rebellion Procedure:
-1. **Specify Target & CP (2–5)**: Target must be in France/Netherlands, under French/Spanish control, Protestant influence, not under siege.
-2. **Resolve**: If no Catholic units → auto-success. Otherwise: roll dice = CP spent (+1 die if Protestant home space). 5/6 = hit → eliminate Catholic unit. If any remain → rebellion fails.
-3. **Displace**: Leaders and non-Catholic units in target displaced.
-4. **Control Spaces**: Target + adjacent qualifying spaces switch to Protestant control. Total flipped ≤ CP spent.
-5. **Receive Regulars**: France: 1 Huguenot per 2 full CP. Netherlands: 1 Dutch per 2 full CP.
-6. **Update War State**: Protestant now at war with France/Spain if not already.
-7. **Add Protestant Capital**: If no capital for this area, place one in Protestant-controlled fortified home space.
-8. **Add Military Leader**: Protestant leader for this area enters at target space.
-
----
-
-## 19. ESPIONAGE (Section 19)
-
-**Available Turn 3+ only.** Each power receives: 2 Informant markers, 1 Assassination Used marker, 1 Cipher Key marker.
-
-### 19.1 Gain Intelligence
-- **Cost**: 2 CP. Roll attack dice per Espionage Table (base 2 + bonuses). 5/6 = hit. Results per table.
-- Can neutralize enemy Informant (flip to reverse; returns in Winter). Can neutralize Jesuit (removed; may reenter).
-
-### 19.2 Plant Operative
-- **Cost**: 2 CP
-- Place Informant on target's power card (max 1 per target, even if neutralized)
-- When spying: future espionage vs that target gets +2 dice
-- Spain: May instead place Jesuit in England (max 1 per space). Jesuits only in England.
-
-### 19.3 Assassination
-- **Cost**: 2–4 CP. Once per turn per power.
-- Target: Named army leader on map (or Elizabeth I). Not captured, default, off-map, or naval leaders.
-- Roll attack dice per Espionage Table. Defender rolls per table. 5/6 = hit.
-- Success: target killed. Assassinating power earns **1 VP**.
-- Place "Assassination Used" marker on Turn Track.
-
-### 19.4 English Catholic Rebellion
-- **Cost**: 3–5 CP. Spain only. Once per turn. Not if allied with England.
-- Uses same turn's Assassination action (cannot do both).
-- Roll per English Catholic Rebellion column of Espionage Table.
-- Full result "6 Catholic Conversions followed by 4 CP Rebellion in England":
-  1. 6 Catholic Conversion attempts in England
-  2. Target space: England, English control, Catholic influence, no siege/unrest
-  3. If no Protestant units → auto-success. Otherwise: 5 dice, 5/6 = hit.
-  4. Displace non-Protestant units
-  5. Switch up to 4 spaces to Spanish control
-  6. Add 2 Spanish regulars to target
-  7. Spain-England now at war
-
----
-
-## 20. WINTER PHASE (Section 20)
-
-All steps may be done simultaneously.
-
-### 20.1 Spread Morisco Unrest
-- Ottoman places Unrest on 2 unoccupied spaces within 2 spaces of Morisco unit
-
-### 20.2 Discard Unused Treasures
-- All remaining treasures in hand discarded
-
-### 20.3 Loaned Naval Unit Markers
-- Remove all Loaned markers. Units return to owning power's port in next step.
-
-### 20.4 Returning Home
-**Naval Units:**
-- Return to nearest friendly port. No interception, no combat, no attrition. May return to port under siege. Patrols never move. Don John may switch to army and return to Spanish capital.
-
-**Land Units (Return Home Procedure):**
-1. **Check Stacking (friendly fortified spaces, not capital)**: >4 units → return excess to capital. Others may optionally return. Attrition if path crosses unrest/non-friendly space.
-2. **Return Units (unfortified or non-friendly fortified spaces)**: Must return to capital OR nearest friendly fortified space (≤4 units). May split stack. Attrition if path crosses unrest/non-friendly.
-3. **Return Army Leaders**: Must accompany units or return to capital.
-- **Attrition**: Lose half units (round up), owner chooses which.
-- **Exceptions**: Enemy capital → units eliminated. Spain: either capital. Protestant: Huguenot units to Huguenot capital, Dutch to Dutch capital.
-
-**Sea Captains**: Europe → force pool. World Map → colony or entry zone (no hazardous passages). If stuck → stay + Navigation Check.
-
-### 20.5 Remove Alliance Markers
-- All Major Power alliances end. Minor power event-created alliances remain.
-
-### 20.6 Replacements
-- Each power: +1 regular to each friendly capital (not in unrest)
-- Spain/Protestant: check both capitals
-- Holy Roman alternatives: (a) 2 mercenaries to capital, or (b) Mercenaries for Hire to "4" (even if capital enemy-controlled)
-
-### 20.7 Piracy Markers/Treasures
-- Remove all piracy markers
-- Spanish treasure row → Spanish hand
-- If Portugal in play: 1 random Portuguese treasure to power controlling Lisbon; rest discarded
-
-### 20.8 Espionage Reset
-- Neutralized Informants → owner's force pool, flipped to active
-- Assassination Used markers → owners
-- Walsingham → "Unused" box
-
-### 20.9 Diplomacy Reset
-- "Resolved this turn" influence markers → default values
-
-### 20.10 Catholic League Formation
-- Checked end of Winter Phase, Turns 3–6. Once formed, skip in future.
-- **Automatic**: Protestant controls 3 keys in France
-- **Not formed**: <3 keys AND ≤5 French home spaces under Protestant control
-- **Otherwise**: Roll 1d6 + number of Protestant-controlled French home spaces. **12+ → formed.** (Unrest spaces count.)
-
-**Formation Procedure:**
-1. Spanish player chooses Reims + 2 unfortified French home spaces (not Huguenot). Switch to Spanish control, Catholic influence.
-2. Count French regulars on board ÷ 3 (round up) → French removes that many regulars. Repeat for mercenaries.
-3. Spain adds same number of regulars and mercenaries to Reims + fortress + Duke of Guise. Minimum 4 regulars in Reims.
-4. Spain now at war with France and Protestant. No deals with Spain for 1 Diplomacy Segment.
-
-- Duke of Guise: Cannot leave French religious struggle area (includes Metz). If winter return would force him out → eliminated.
-
----
-
-## 21. MARRIAGE (Section 21)
-
-### 21.1 Resolving Marriages
-- Each power rolls 1d6 + eligibility rating of their royal (same power: use higher of two)
-- French royal: +2 if Wedding Festivities marker
-- Bride's sum + groom's sum → Royal Wedding Table result
-- Both royals removed after resolution (Exceptions: "Last Minute Cancellation" = not removed; William of Orange only removed if VP scored)
-- Valois royals: placed on French power card for 1 Bonus VP
-
-**Key Results:**
-- **Back in pool; no bonuses**: Cancelled; both may marry later
-- **Wife dies (in childbirth)**: Bonuses still apply. If Mary QoS → removed as if executed (no VP impact). If Elizabeth → death effects (23.3).
-- **Husband murdered**: Bonuses still apply. If Philip II/Charles IX/Henry III/Rudolf II → Section 23 effects. If army leader → removed from game.
-
-### 21.2 Virgin Queen VP
-- If Elizabeth I unmarried and on Available to Wed: **+1 VP to England**
-- Max 5 such VP during game
-
-### 21.3 Aging
-- **Females**: All unmarried females drop 1 eligibility rating
-- **Males**: Roll 1d6. 5 or 6 → unchanged. Otherwise drop 1.
-- Eligibility 1 that ages → removed from game (still retains ruler/leader roles)
-
-### 21.4 Death of Betrothed Royal
-- 6 royals may die between betrothal and resolution. Marriage treated as "Back in pool; no bonuses" (dead royal removed).
-
----
-
-## 22. PATRONAGE (Section 22)
-
-### 22.1 Artists
-- **Cost**: 2–4 CP (Patronize Artist). Once per turn per power.
-- Select random artist. Place on Patronage table by CP spent.
-- **Evaluation**: Roll 2d6 + artist rating + CP modifier + Prague marker + Isabella Clara Eugenia marriage bonus. Highest-rated first (ties: Impulse Order).
-  - **≤6**: No VP. Removed from game.
-  - **7–8**: No VP. Removed if rating 1; otherwise returned to pool.
-  - **9**: No VP. Returned to pool.
-  - **≥10**: VP earned (limited by available VP markers and artist type: writer/painter/architect). 1 VP markers claimable by any type.
-
-### 22.2 Scientists
-- **Cost**: 2–4 CP (Patronize Scientist). Once per turn per power.
-- Select random scientist. Place on Patronage table.
-- **Evaluation**: Roll 2d6 + scientist rating + CP modifier + Prague marker + Observatory bonus + Isabella Clara Eugenia bonus. Highest-rated first.
-  - **≤6**: No VP/bonus. Removed.
-  - **7–8**: No VP. Removed if rating 1; otherwise returned.
-  - **9**: Returned to pool.
-  - **≥10**: VP and/or science bonus earned. Results of 10–12 or 13–14 allow choice between VP and bonus. Once a power earns a science bonus, others locked out of that technology. Must claim useful bonus; cannot claim solely to deny others.
-- **Le Testu**: Doubles as sea captain. Any result other than 9 → remove sea captain marker too.
-- Scientists from Italy: Only via Papal Bull, Patron of the Arts, or Commissioned from Italy events.
-
----
-
-## 23. MAJOR POWER-SPECIFIC RULES (Section 23)
-
-### 23.1 Ottoman
-**Suez Canal:**
-- Built via Grand Vizier Home card: Roll 1d6, **6+ → constructed**. Failed attempts increase chance by 1 pip. Excavation science bonus: +2 pips.
-- **Benefits**: 2 Bonus VP, +1 card for rest of game, expeditions placed Undamaged, colonies allowed.
-
-**Morisco Revolt Unit:**
-- Only added by event; cannot build
-- Never moves >2 spaces from Granada
-- Never moves in Winter Phase
-- Eliminated if besieging at start of Winter Phase
-
-### 23.2 Spain
-**Treasure Fleet:**
-- Spring Deployment: Assign 1–2 galleon escorts
-- Treasure Fleet Attack Procedure (Mandatory Event):
-  1. Draw additional treasure
-  2. Spanish player chooses 3 treasures (2 escorts) or 2 (0–1 escorts)
-  3. Roll d6 for attack zone: 1–2 North Atlantic, 3–4 Antilles, 5 Spanish Main, 6 Mexican Coast (or Spanish Main if no Philippines). England may reroll if has expedition + Informant on Spain.
-  4. Expeditions in zone pirate at no CP cost. Base dice: 1 (damaged) or 2 (full) + Piracy rating. Fleet fires back: 1 base + 1 per escort galleon. 5/6 = hit. Subtract fleet hits from pirate hits. Positive → choose: draw treasure, 1 VP, or eliminate escort galleon. Divide equally.
-  5. Uncaptured treasures → Spanish hand
-
-**Spanish Armada:**
-- Built via Home card in Seville, Corunna, or Lisbon
-- Strength: 2, 4, 6, or 8 (= dice in combat = total hits absorbable = land unit capacity)
-- **Upgrade**: 3 CP per level
-- Movement: Like any naval unit (1 CP Naval Move)
-- Combat: Rolls strength in dice. Losses: every 2 hits = 1 downgrade (round up for odd hits)
-- Naval Transport: Formation can move between Armada and adjacent port for 1 CP. Spanish army leader → can exceed 5-unit limit.
-- Naval Blockade: Strength ÷ 2 = equivalent naval units for blockade
-- **Cannot be loaned**
-- Stack with Armada cannot retreat into besieged port
-
-**Dual Capitals**: Madrid + Milan. Return to either in Winter. Regular in each in Winter. Only 1 spring deployment move.
-
-**Death of Philip II**: No card bonus, 1 Admin rating.
-
-### 23.3 England
-**Virgin Queen Home Card**: (a) Retrieve card from discard, or (b) Break off Elizabeth's marriage ("jilt") → preserve Virgin Queen VP; jilted power rolls on Jilted Table.
-
-**Mary Queen of Scots** — Three states:
-1. **Alive in Scotland**: Enters Turn 2. Available to France for marriage.
-2. **Captured in England**: After Scottish Lords Rebel. England may execute after failed assassination/rebellion on Elizabeth (-1 VP). Affects assassination/rebellion dice.
-3. **Dead**: Mary QoS card = CP only. No extra dice for assassination/rebellion.
-
-**Death of Elizabeth I:**
-- Removed from marriage pool
-- Virgin Queen Home Card unavailable rest of game
-- No card bonus, 1 Admin rating
-- Mary QoS immediately executed if captured (-1 VP)
-- Current-turn English Catholic Rebellions can still use Mary modifier
-
-### 23.4 France
-**Paris VP**: Awarded during Victory Determination (see 25.3)
-
-**Death of Charles IX**: No card bonus, 0 Admin rating until Henry III enters.
-**Death of Henry III**: Removed from marriage pool and as army leader. No card bonus, 1 Admin.
-
-### 23.5 Holy Roman
-**Master of Central Europe**: 1 VP per turn controlling Prague + Vienna + Buda (all unrest-free)
-
-**Secret Religious Preference**: Recorded secretly Turn 1 spring deployment. Choices: Protestant, Catholic, or Balanced. VP from Protestant Spaces track per chosen preference. Revealed only when needed to win or prevent Domination victory. Once revealed, counts for all future tie-breaking.
-
-**Change of Capital**: Rudolf II event → capital moves from Vienna to Prague permanently.
-**Death of Rudolf II**: No card bonus, 1 Admin.
-
-### 23.6 Protestant
-**Huguenot vs. Dutch:**
-- Pieces split: Huguenot (light gray) for France; Dutch (orange) for Netherlands
-- Hexagonal markers: interchangeable
-- **Square markers**: Amsterdam/Antwerp/Brussels use Dutch markers (top row, 3 VP each, don't count for military victory). All other keys use Huguenot markers (bottom row, 2 VP each, 5 keys = military victory).
-- **Card draw**: Based on balance of keys in/outside Netherlands:
-  - 0 keys in either row: 4 cards
-  - ≥1 key in each row: 5 cards
-  - ≥2 keys in each row: 6 cards
-  - ≥3 keys in each row: 7 cards
-- Army leaders: Huguenot leaders enter in France; Dutch in Netherlands. Once placed, can lead mixed forces.
-- Force pool split: Huguenot units built in white home spaces; Dutch in orange home spaces. May be grouped in mixed formations.
-- **Capitals**: Up to 2 (Huguenot + Dutch). Designated during rebellion. Huguenot units winter to Huguenot capital; Dutch to Dutch capital. Each capital type treated as "another power's friendly space" for the other type's units.
-
-### 23.7 Foreign War Cards (War in Persia, War with Poland)
-- When played: Place event card near affected power. Select 3–8 units + 1 leader from map (not under siege) → onto card. Set foreign army strength (independent units).
-- If foreign army = 5 units → War Winner VP when won.
-- **Resolution**: 1 CP (Fight Foreign War). Field battle on card: no formation limits, no defender bonus die, no retreat. All independent eliminated → war over, units return to capital.
-- −1 card while fighting foreign war.
-- Max 8 units on foreign war card. May build directly onto card. No events affect these conflicts (except Grand Vizier units and Polish Royal Election ending Holy Roman war).
-
----
-
-## 24. MINOR POWERS / INDEPENDENTS (Section 24)
-
-### 24.1 Inactive Minor Powers
-- Do not move, intercept, or avoid battle
-- ≤4 units: withdraw into fortifications
-- ≥5 units: fight field battle. If lose, retain up to 4 inside fortifications; excess eliminated (no retreat)
-- Naval units defend in port
-
-### 24.2 Activation
-- Via diplomatic status evaluation or intervention after DOW on minor
-- Only 3 major powers eligible per minor (shown on Diplomatic Influence Table)
-
-**Activation Procedure:**
-1. Place "Allied" marker
-2. Power at war with minor may declare war on activating major (free, no CP) if no "restrictions at all times" apply
-3. Remove control markers from keys of eligible activating powers → replace with activating power's markers. Displace non-allied units.
-4. Same for hexagonal markers
-5. Remove all "At War" markers from minor's column
-6. **Ireland special**: Eliminate all units in Ulster, add fortress (if not present), add 3 Irish regulars. New ally may declare war on power controlling Dublin (free, but Spain-England DOW must be ≤3 CP). Free Move Formation from Ulster to Dublin.
-
-### 24.3 Active Minor Powers
-- Units treated like major power's units (move, fight, etc.)
-- Can winter at minor power home keys (additional "capital")
-- Major power may build minor's regulars/naval units in minor's home spaces
-- Printed counter limits (each regular counter flips between 1 and 2): Scotland 4, Ireland 6, Portugal 4, Papacy 4, Venice 6 regulars; naval counters: Portugal 2, Papacy 1, Venice 4, Scotland/Ireland 0.
-
-### 24.4 Deactivation
-- Only via diplomatic status evaluation won by non-current-ally
-- Previous ally makes all decisions:
-  - Remove Allied marker
-  - Remove ally's control markers from minor's home spaces
-  - Displace foreign units
-  - Minor's units return to nearest friendly fortified home space (or nearest unfortified; or eliminated)
-  - Naval units/leaders to nearest friendly home port (or eliminated/Turn Track)
-
-### 24.5 Diplomatic Influence
-- **Cost**: 1 CP (Buy Diplomatic Influence). Advance marker by 1. Max 9. Not if in "Resolved this turn" box.
-
-### 24.6 Resolving Diplomatic Status
-- Once per turn per minor.
-- Each eligible major power rolls 1d6 + influence points. France +2 for Scotland if 3 Catholic spaces; Protestant +2 if 3 Protestant spaces.
-- Highest total wins (tie: Impulse Order).
-- Winner: Activate (if Activate power) or Deactivate (if Deactivate power).
-- All influence markers → "Resolved this turn" (reset in Winter).
-
-### 24.7 Independent Keys and Fortresses
-- **Independent fortified spaces**: Metz, Tunis (keys); Bayonne, Florence (fortresses)
-- Regulars defend but cannot move or be rebuilt (except City State Rebels event)
-- Once captured by major power → never independent again (unless City State Rebels)
-
----
-
-## 25. VICTORY (Section 25)
-
-### 25.1 Automatic Victories (Immediate, during Action Phase)
-
-Finish the current action or event before checking victory. If several powers qualify, compare their current VP and use the Standard Victory tie-breaker if needed.
-
-**Military Victory:**
-- Power controls enough keys that Auto Win space on power card is uncovered (no Unrest)
-- Not if revealed during Diplomacy Phase and then covered before Action Phase
-
-**Religious Victory:**
-- **Protestant Religious Victory**: **50 or more** Protestant spaces, excluding unrest (2024 PAC3, Protestant Spaces track)
-- **Catholic Religious Victory**: Protestant spaces drop to **9 or fewer**
-  - If ≤3 Protestant spaces in France and Scotland combined → **France wins**
-  - Otherwise → **Spain wins**
-
-**Catholic Rebellion Victory:**
-- Spain scores **4 more hits than England** in English Catholic Rebellion → Spain wins immediately
-
-If two automatic victories from same action: most VP wins (Standard Victory tie-breaker if tied).
-
-### 25.2 Victory Points
-
-**VP = Base + Special + Bonus**
-
-**Base VP**: From keys controlled. Last uncovered box on power card. Keys in unrest don't count. All covered = 0. Protestant: lower row VP + 3 VP per Netherlands key.
-
-**Special VP:**
-- **Ottoman**: None
-- **Spain**: From Protestant Spaces track (Spain column)
-- **England**: From Protestant Spaces track (England column)
-- **France**: Valois Wedding (1 VP after each of 5 Valois royals marries)
-- **Holy Roman**: From Protestant Spaces track (Holy Roman column) — secret until revealed
-- **Protestant**: From Protestant Spaces track (Protestant column)
-
-**Protestant Spaces**: Tracked on Religious Struggle Card. Spaces in unrest excluded.
-
-**Bonus VP** (awarded during game):
-- Piracy VP
-- Patronage VP (artist/scientist)
-- Assassination VP (1 per kill)
-- Circumnavigation (2 VP first, 1 VP second)
-- Virgin Queen (1 VP per turn Elizabeth unmarried, max 5)
-- Marriage VP
-- Virginia Dare VP (colony)
-- Cyprus VP (Ottoman controls Cyprus)
-- Suez Canal VP (2 VP)
-- War Winner VP (foreign wars)
-- Paris control VP
-- Master of Central Europe VP
-- Event VP (Master of Netherlands, Polish Royal Election, Dutch Revolt, Enterprise of England)
-
-**Negative Bonus VP:**
-- Slave Trader: −1 VP
-- Mary Queen of Scots Executed: −1 VP
-
-### 25.3 Victory Determination Phase
-
-1. **Paris VP**: France/Spain/Protestant earn VP if controlling Paris (not in unrest):
-   - **2 VP**: Turn 5/6/7 + specific leader in Paris (France: Charles IX/Henry III; Spain: Duke of Guise; Protestant: Henry Navarre)
-   - **1 VP**: Control without above conditions
-
-2. **Central Europe VP**: +1 VP to Holy Roman if Prague + Vienna + Buda controlled and unrest-free
-
-3. **Standard Victory**: Any power ≥ **25 VP** → game ends. Highest VP wins. Tie: highest VP in previous turn. Still tied: go back further.
-
-4. **Domination Victory**: Power < 25 VP but ≥ **5 VP ahead of every other power**. Only checked **Turn 4+**.
-
-5. **Time Limit Victory**: No winner by end of **Turn 7** → highest VP wins. Tie-breaker same as Standard.
-
----
-
-## 26. COMPONENTS LIST
-
-- 1 rule book
-- 1 scenario book
-- 5 sheets of counters
-- 6 power cards
-- 1 map (22"×34")
-- 112 playing cards (main deck)
-- 22 Royal cards
-- 2 Reference cards
-- 1 Patronage Charts card
-- 1 Diplomatic Influence Table card
-- 1 Protestant Spaces card
-- 1 Royal Wedding card
-- 10 dice
-
----
-
-## 27. KEY NUMERICAL THRESHOLDS SUMMARY
-
-| Threshold | Value | Context |
-|---|---|---|
-| Game length | **7 turns max** | Each = 5–6 years |
-| Major powers | **6** | Ottoman, Spain, England, France, HRE, Protestant |
-| Minor powers | **5** | Ireland, Papacy, Portugal, Scotland, Venice |
-| Cards in deck | **112** | Shared deck |
-| Treasures | **30** | Counter pool |
-| Spanish treasure boxes | **4** (5 with Philippines) | Per turn |
-| Portuguese treasure boxes | **3** | Per turn |
-| Max formation (no leader) | **4** units | |
-| Max units in fortification | **4** | |
-| Max naval transport | **5** units | +leaders |
-| Max spring deployment across sea | **5** units | +leaders |
-| Max units on foreign war card | **8** | |
-| Hit roll (field/naval/assault/piracy) | **5 or 6** | On d6 |
-| Intercept/Avoid Battle success | **9+** | On 2d6 + modifiers |
-| Standard Victory | **25+ VP** | Any power |
-| Domination Victory | **5+ VP lead** over all | Turn 4+ only |
-| Protestant Religious Victory | **50 Protestant spaces** | No unrest |
-| Catholic Religious Victory | **≤9 Protestant spaces** | |
-| Catholic Rebellion Victory | **4+ more hits** than England | In English Catholic Rebellion |
-| Assault dice (defenders present) | **1 per 2 attackers** | Round up; cavalry ignored |
-| Assault defender bonus | **1 die** (2 with Ravelin) | |
-| Field battle defender bonus | **1 die** | |
-| Naval casualties | **1 unit per 2 hits** | |
-| Suez Canal construction | **6+ on 1d6** | Cumulative bonus per attempt |
-| Piracy max per power per turn | **3 actions** | Across all zones |
-| Piracy max per zone per turn | **2 powers** | |
-| DOW England-Spain base cost | **5 CP** | Reduced by events, min 1 |
-| Armada upgrade cost | **3 CP per level** | |
-| Circumnavigation VP | **2 VP** first, **1 VP** second | |
-| Virgin Queen VP | **1 per turn** unmarried | Max 5 total |
-| Assassination VP | **1 VP** per kill | |
-| Catholic League check | **12+** on 1d6 + spaces | Turn 3–6 Winter |
-| Artist/Scientist success | **10+** on 2d6 + modifiers | For VP/bonus |
-| Male aging survival | **5 or 6** on 1d6 | Otherwise lose 1 eligibility |
-
----
-
-## 28. ERRATA / LIVING RULES NOTES
-
-- This is the 2024 "Living Rules" document. Errata indicated in blue text in the PDF.
-- Living Rules take precedence over original printing.
-- Notable errata items are integrated into the text above (e.g., "thje" typo on Turn Track entry for default leaders is in the original text).
-- Card-specific clarifications should be checked against the Scenario Book and any published FAQ.
-
----
-
-*This extraction covers every mechanical rule, number, threshold, and procedure from the Virgin Queen 2024 Living Rules (44 pages of rules content). For scenario-specific setup, card details, Royal bonuses, and science bonus descriptions, refer to the separate Scenario Book.*
+| 游戏长度 | 最多 7 回合 | 每回合 5–6 年 |
+| 主要/小国 | 6 / 5 | 见第 3 节 |
+| 牌堆/宝藏 | 112 / 30 | 共享牌堆；有限池 |
+| 西班牙/葡萄牙宝藏格 | 4（菲律宾后 5）/ 3 | 每回合补充 |
+| 编队上限（无将） | 4 单位 | 5.1 |
+| 要塞内上限 | 4 单位 | 15/20.4 |
+| 海运/跨海春季部署上限 | 5 单位 + 将领 | 16.3/10 |
+| 境外战争卡上限 | 8 单位 | 23.7 |
+| 命中骰 | 5 或 6 | 野战/海战/强攻/海盗 |
+| 拦截/避战胜 | 9+ | 2d6 + 修正 |
+| 标准胜利 | VP ≥25 | 25.3 |
+| 支配胜利 | 领先所有对手 ≥5 VP | 第 4 回合起 |
+| 新教宗教胜利 | ≥50 新教地区 | 不计动荡 |
+| 天主教宗教胜利 | 新教地区 ≤9 | 法/苏合计 ≤3 则法国胜 |
+| 天主教叛乱胜利 | 命中比英格兰多 4+ | 英格兰天主教叛乱 |
+| 强攻骰（有守军） | 每 2 攻方单位 1 骰 | 向上取整；骑兵不计 |
+| 强攻守方奖励 | +1 骰（Ravelin 则 2） | 15.1 |
+| 野战守方奖励 | +1 骰 | 14 |
+| 海战伤亡 | 每 2 命中 1 艘 | 16.2 |
+| 苏伊士运河 | 1d6 ≥6，逐次累计 | 23.1 |
+| 海盗每势力每回合 / 每海域每回合 | 3 次 / 2 势力 | 16.4 |
+| 西英宣战费 | 起始 5 CP，最低 1 | 9.5 |
+| 阿马达升级 | 每级 3 CP | 23.2 |
+| 环航 VP | 首 2，次 1 | 16.6 |
+| 童贞女王 VP | 每回合 1，最多 5 | 21.2 |
+| 刺杀 VP | 每次击杀 1 | 19.3 |
+| 天主教联盟检查 | 1d6 + 新教控法国本土地区数 ≥12 | 第 3–6 回合冬季 |
+| 赞助成功 | 2d6 + 修正 ≥10 | 22 |
+| 男性老化存活 | 1d6 出 5/6 | 否则资格 −1 |
+
+## 28. 勘误说明
+
+本文基于 2024 Living Rules，已并入蓝色勘误；Living Rules 优先于初版印刷。场景设置、卡牌细节、王室加值与科技奖励见 Scenario Book。
