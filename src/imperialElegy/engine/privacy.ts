@@ -251,6 +251,15 @@ const redactLog = (G: ImperialElegyState, entries: LogEntry[], seat: string | nu
     if (entry.key === "deckReshuffled" || entry.key === "deckPrepared") {
       publiclyPlayed = new Set<CardId>();
     }
+    // 25.5: the drawn and returned options name private NG deck cards; only the
+    // deciding seat reads those lists before the scored goals are revealed.
+    if (entry.key === "outbreakGoalTopUp" && entry.power !== undefined && !isOwner(seat, entry.power)) {
+      const args = {...entry.args};
+      delete args.goal;
+      delete args.drawnGoals;
+      delete args.returnedGoals;
+      return {...entry, args};
+    }
     if (isPublicCardPlay(entry)) {
       const played = entry.args?.card;
       if (typeof played === "string" && played !== HIDDEN_CARD) publiclyPlayed.add(played as CardId);
@@ -344,9 +353,8 @@ const buildRedactedView = (
       hidden.hand = [];
       hidden.goalDeck = [];
       hidden.goals = [];
-      // 25.5 banked goal lines name Goals that were private while held; only the
-      // owning seat may read them until the final result.
-      hidden.outbreakGoalScores = [];
+      // 25.5 reveals and scores every seat's National Goals at the outbreak;
+      // `outbreakGoalScores` is the public record of that scored set.
       hidden.gwCard = null;
       // Split the flag bag: harmless, rule-public flags stay visible; hand, decision and card bookkeeping stays hidden.
       hidden.flags = publicPowerFlags(sourcePowers?.[power]?.flags ?? {});

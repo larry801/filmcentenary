@@ -323,6 +323,8 @@ export interface PowerState {
   vp: number;
   /** 25.5: National Goal VP banked at the outbreak, kept for the score panel. */
   outbreakGoalScores?: ScoreLine[];
+  /** 25.5: stability VP snapshot applied when the outbreak goals were scored. */
+  outbreakStabilityVp?: number;
   /** 33.5: Second Rome VP banked at the outbreak, kept for the score panel. */
   outbreakSecondRomeVp?: number;
   alliance: AllianceBox;

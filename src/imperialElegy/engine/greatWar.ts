@@ -1132,8 +1132,13 @@ export interface OutbreakRun {
   stage: "topup" | "score" | "will" | "ukArmies" | "done";
   /** 25.5: seat index into POWERS for the top-up loop. */
   topUpIndex: number;
-  /** The three goals just drawn by the open `outbreakGoal` decision. */
+  /** 25.5: round number within the current seat's top-up (1-based). */
+  topUpRound?: number;
+  /** The goals just drawn by the open `outbreakGoal` decision. */
   pendingDrawn?: string[];
+  /** 25.5: round metadata carried with the open top-up decision. */
+  pendingRound?: number;
+  pendingShort?: boolean;
   /** 25.6: whether the current power's EC has already been placed. */
   ecDone: boolean;
   /** 25.6: track boosts still owed to the current power. */
@@ -1187,12 +1192,57 @@ const highestVpGoal = (drawn: readonly string[]): string =>
     drawn[0],
   );
 
-/** 25.5: keep one of the drawn goals, return the rest to the NG deck, and log. */
-const applyGoalKeep = (G: ImperialElegyState, power: Power, drawn: readonly string[], keep: string): void => {
+/** 25.5: a drawn goal's option label with its printed VP (partial VP included). */
+const topUpGoalLabel = (id: string, locale: "en" | "zh_CN"): string => {
+  const goal = GOALS_BY_ID[id];
+  if (!goal) return id;
+  const vp = goal.partialVp !== undefined ? `${goal.vp} VP / ${goal.partialVp} VP` : `${goal.vp} VP`;
+  return locale === "zh_CN" ? `${goal.titleZh}（${vp}）` : `${goal.title} (${vp})`;
+};
+
+/** 25.5: the held goals and rounds still needed, shown in the top-up prompt. */
+const topUpPrompt = (held: number, actual: number, short: boolean): {en: string; zh: string} => {
+  const needed = Math.max(0, 3 - held);
+  const shortEn = short ? ` (NG deck has only ${actual})` : "";
+  const shortZh = short ? `（牌堆仅有 ${actual} 张）` : "";
+  return {
+    en: `Draw ${actual} National Goal${actual === 1 ? "" : "s"} and keep one — you hold ${held}/3; ${needed} more to score${shortEn} (25.5).`,
+    zh: `抽 ${actual} 张国家目标并保留 1 张——当前持有 ${held}/3 张，还需补 ${needed} 张${shortZh}（25.5）。`,
+  };
+};
+
+/**
+ * 25.5: keep one of the drawn goals, return the rest to the NG deck after the
+ * choice, and log the round. The drawn cards were held out of the deck while
+ * the decision was open; only the unkept ones return here.
+ */
+const applyGoalKeep = (
+  G: ImperialElegyState,
+  power: Power,
+  drawn: readonly string[],
+  keep: string,
+  round = 1,
+  short = false,
+): void => {
   const p = G.powers[power];
+  const returned = drawn.filter((id) => id !== keep);
   p.goals.push(keep);
-  p.goalDeck.push(...drawn.filter((id) => id !== keep));
-  log(G, power, "outbreakGoalTopUp", {goal: keep, drawn: drawn.length, goals: p.goals.length});
+  p.goalDeck.push(...returned);
+  log(G, power, "outbreakGoalTopUp", {
+    goal: keep,
+    drawn: drawn.length,
+    drawnGoals: drawn.join(","),
+    returnedGoals: returned.join(","),
+    goals: p.goals.length,
+    round,
+    short,
+  });
+};
+
+/** 25.5/25.6: the VP total read at the outbreak; 25.5 snapshots stability once scored. */
+const outbreakAdjustedVp = (G: ImperialElegyState, power: Power): number => {
+  const p = G.powers[power];
+  return p.vp + (p.outbreakStabilityVp ?? stabilityVp(G, power));
 };
 
 /** 25.6: one display track boost; returns the bonus UK army it granted (0 or 1). */
@@ -1237,7 +1287,7 @@ const trackMaxed = (G: ImperialElegyState, power: Power, track: BoostTrack): boo
 
 /** 25.6's bands: an EC at 3, plus one track boost per 5/7/9 threshold. */
 const willBandsOf = (G: ImperialElegyState, power: Power): number => {
-  const vp = G.powers[power].vp + stabilityVp(G, power);
+  const vp = outbreakAdjustedVp(G, power);
   return (vp >= 5 ? 1 : 0) + (vp >= 7 ? 1 : 0) + (vp >= 9 ? 1 : 0);
 };
 
@@ -1345,43 +1395,77 @@ const advanceOutbreak = (G: ImperialElegyState, ctx: Ctx, run: OutbreakRun): "pe
       // they never top up here.
       if (isBotPower(G, power) || G.powers[power].goals.length >= 3) {
         run.topUpIndex += 1;
+        run.topUpRound = 0;
         continue;
       }
       const p = G.powers[power];
+      // Each 25.5 round is its own draw-3-keep-1: shuffle once, hold the draw
+      // out of the deck while the choice is answered, and return the unkept
+      // cards only after the choice (the next round shuffles again).
       p.goalDeck = shuffle(ctx, p.goalDeck);
       const drawn = p.goalDeck.splice(0, Math.min(3, p.goalDeck.length));
       if (drawn.length === 0) {
+        log(G, power, "outbreakGoalDeckEmpty", {});
         run.topUpIndex += 1;
+        run.topUpRound = 0;
         continue;
       }
-      if (run.interactive && !isBotPower(G, power) && drawn.length > 1) {
+      const short = drawn.length < 3;
+      if (short) log(G, power, "outbreakGoalShortDeck", {requested: 3, available: drawn.length});
+      const round = (run.topUpRound ?? 0) + 1;
+      run.topUpRound = round;
+      const held = p.goals.length;
+      if (run.interactive && !isBotPower(G, power)) {
+        const prompt = topUpPrompt(held, drawn.length, short);
         run.pendingDrawn = drawn;
+        run.pendingRound = round;
+        run.pendingShort = short;
         openDecision(G, ctx, decision(
           "outbreakGoal",
           power,
-          "Draw three National Goals and keep one",
-          drawn.map((id) => option(id, GOALS_BY_ID[id]?.title ?? id, undefined, false, GOALS_BY_ID[id]?.titleZh)),
+          prompt.en,
+          drawn.map((id) => option(
+            id,
+            topUpGoalLabel(id, "en"),
+            undefined,
+            false,
+            topUpGoalLabel(id, "zh_CN"),
+          )),
           {outbreak: run},
           undefined,
-          "抽三张国家目标并保留一张",
+          prompt.zh,
         ));
         return "pending";
       }
       if (drawn.length > 1) reviewDefault(G, power, "25.5", "outbreak-goal", undefined, snapshotBoard(G, [], []));
-      applyGoalKeep(G, power, drawn, highestVpGoal(drawn));
+      applyGoalKeep(G, power, drawn, highestVpGoal(drawn), round, short);
       continue;
     }
     if (run.stage === "score") {
       // 34.1: "bots draw all their NGs … at the start of the GW", so the
       // difficulty count is dealt before 25.5 scores them.
       drawBotGoals(G, ctx);
-      // Score NGs at the outbreak (25.5).  Keep the lines so the final score
-      // panel can still explain the VP that is now banked on the display.
+      // Score NGs at the outbreak (25.5): reveal and score every seat's held
+      // goals, snapshotting the current stability modifier for 25.6 and the
+      // final table.  Keep the lines so the score panel explains the VP.
       const scores = scoreGoals(G);
       for (const p of POWERS) {
-        if (scores[p].length > 0) G.powers[p].outbreakGoalScores = scores[p].map(({goal, vp}) => ({goal, vp}));
-        for (const entry of scores[p]) G.powers[p].vp += entry.vp;
-        G.powers[p].goals = [];
+        const state = G.powers[p];
+        state.outbreakStabilityVp = stabilityVp(G, p);
+        const lines = scores[p].map(({goal, vp}) => ({goal, vp}));
+        if (lines.length > 0) state.outbreakGoalScores = lines;
+        const goalsVp = lines.reduce((sum, entry) => sum + entry.vp, 0);
+        if (lines.length > 0) {
+          log(G, p, "outbreakGoalsScored", {
+            goals: lines.map((entry) => entry.goal).join(","),
+            vps: lines.map((entry) => entry.vp).join(","),
+            goalsVp,
+            stability: state.outbreakStabilityVp,
+            total: goalsVp + state.outbreakStabilityVp,
+          });
+        }
+        state.vp += goalsVp;
+        state.goals = [];
       }
       run.stage = "will";
       run.willIndex = 0;
@@ -1399,9 +1483,9 @@ const advanceOutbreak = (G: ImperialElegyState, ctx: Ctx, run: OutbreakRun): "pe
       const power = POWERS[run.willIndex];
       if (run.willPhase === "ec") {
         // 25.6: the EC and the boosts key on the stability-adjusted VP total
-        // (25.5 says an NG score "can be modified by their current stability");
-        // 7.1 applies the penalty only at scoring, so it is not banked in `vp`.
-        const vp = G.powers[power].vp + stabilityVp(G, power);
+        // (25.5 says an NG score "can be modified by their current stability").
+        // 25.5 snapshots that modifier once scored; legacy saves fall back live.
+        const vp = outbreakAdjustedVp(G, power);
         if (!run.ecDone) {
           // Mark it before placing: a UK on-map choice can suspend here, and the
           // resume must not place a second EC.
@@ -1529,8 +1613,10 @@ export const resolveOutbreakPending = (
   if (pending.kind === "outbreakGoal") {
     const drawn = run.pendingDrawn ?? [];
     if (!drawn.includes(optionId)) return "invalid";
-    applyGoalKeep(G, power, drawn, optionId);
+    applyGoalKeep(G, power, drawn, optionId, run.pendingRound ?? 1, run.pendingShort === true);
     delete run.pendingDrawn;
+    delete run.pendingRound;
+    delete run.pendingShort;
     return advanceOutbreak(G, ctx, run);
   }
   if (pending.kind === "nationalWillBoost") {

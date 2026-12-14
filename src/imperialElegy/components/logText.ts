@@ -4,6 +4,7 @@ import {POWER_DEFS} from "../constant/powers";
 import {SPACES, spaceLabel} from "../constant/spaces";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {SCENARIOS} from "../constant/scenarios";
+import {GOALS_BY_ID} from "../constant/goals";
 import {CARDS} from "../constant/cards.data";
 import {ieStringsFor} from "./i18n";
 import {cardDisplayName} from "./cardDisplay";
@@ -64,6 +65,15 @@ const num = (value: unknown): number => {
   const parsed = typeof value === "number" ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
 };
+
+const goalLabel = (value: unknown, locale: LogLocale): string => {
+  const id = str(value);
+  const goal = GOALS_BY_ID[id];
+  if (!goal) return id;
+  return locale === "zh_CN" ? goal.titleZh : goal.title;
+};
+
+const signed = (value: number): string => (value >= 0 ? `+${value}` : String(value));
 
 const bool = (value: unknown): boolean => value === true || value === "true";
 
@@ -4151,13 +4161,68 @@ const FORMATTERS: Record<string, Formatter> = {
 
   // 25.5: the outbreak top-up for a player who entered the GW with fewer than 3.
   outbreakGoalTopUp: (entry, locale) => {
-    const goal = str(entry.args?.goal);
-    const goals = num(entry.args?.goals);
+    const goalId = str(entry.args?.goal);
+    const goal = goalId ? goalLabel(goalId, locale) : (locale === "zh_CN" ? "一张国家目标" : "a National Goal");
+    const hand = num(entry.args?.goals);
+    const drawnCount = num(entry.args?.drawn);
+    const drawnGoals = list(entry.args?.drawnGoals);
+    const returned = list(entry.args?.returnedGoals);
+    const round = num(entry.args?.round);
+    const short = bool(entry.args?.short);
+    if (drawnGoals.length === 0) {
+      const returnedCount = Math.max(0, (drawnCount || 1) - 1);
+      return withActor(
+        entry,
+        locale,
+        `drew ${drawnCount || 1} National Goal${(drawnCount || 1) === 1 ? "" : "s"} in the 25.5 top-up and kept ${goal}${returnedCount > 0 ? ` (returned ${returnedCount} to the NG deck)` : ""}; ${hand}/3 in hand.`,
+        `在 25.5 补抽中抽了 ${drawnCount || 1} 张国家目标并保留${goal}${returnedCount > 0 ? `（其余 ${returnedCount} 张放回国家目标牌堆）` : ""}；现有 ${hand}/3 张。`,
+      );
+    }
+    const drawnText = drawnGoals.map((id) => goalLabel(id, locale)).join(locale === "zh_CN" ? "、" : ", ");
+    const returnedText = returned.map((id) => goalLabel(id, locale)).join(locale === "zh_CN" ? "、" : ", ");
+    const roundEn = round > 0 ? ` (round ${round})` : "";
+    const roundZh = round > 0 ? `（第 ${round} 轮）` : "";
+    const shortEn = short ? " (short draw: the NG deck ran out)" : "";
+    const shortZh = short ? "（牌堆不足，只抽到部分）" : "";
     return withActor(
       entry,
       locale,
-      `drew ${goal} as an outbreak National Goal (${goals} in hand; 25.5).`,
-      `在大战爆发时补抽国家目标 ${goal}（共 ${goals} 张；25.5）。`,
+      `drew ${drawnText} in the 25.5 top-up${roundEn} and kept ${goal}; returned ${returnedText || "none"} to the NG deck (${hand}/3 in hand${shortEn}).`,
+      `在 25.5 补抽${roundZh}中抽到 ${drawnText}，保留${goal}，将 ${returnedText || "无"}放回国家目标牌堆（现有 ${hand}/3 张${shortZh}）。`,
+    );
+  },
+
+  outbreakGoalShortDeck: (entry, locale) => {
+    const requested = num(entry.args?.requested);
+    const available = num(entry.args?.available);
+    return withActor(
+      entry,
+      locale,
+      `drew only ${available} of ${requested} National Goals for the 25.5 top-up: the NG deck ran short.`,
+      `25.5 补抽时国家目标牌堆不足，只抽到 ${available}/${requested} 张。`,
+    );
+  },
+
+  outbreakGoalDeckEmpty: (entry, locale) =>
+    withActor(
+      entry,
+      locale,
+      "could not top up National Goals at the outbreak: the NG deck is empty (25.5).",
+      "大战爆发补抽国家目标时牌堆已空，无法补抽（25.5）。",
+    ),
+
+  outbreakGoalsScored: (entry, locale) => {
+    const goals = list(entry.args?.goals);
+    const vps = list(entry.args?.vps);
+    const lines = goals.map((goal, index) => `${goalLabel(goal, locale)} ${num(vps[index])} VP`);
+    const goalsVp = num(entry.args?.goalsVp);
+    const stability = num(entry.args?.stability);
+    const total = num(entry.args?.total);
+    return withActor(
+      entry,
+      locale,
+      `revealed and scored outbreak National Goals: ${lines.join(", ")} (goals ${goalsVp} VP, stability ${signed(stability)} VP, total ${total} VP; 25.5).`,
+      `公开并结算大战爆发国家目标：${lines.join("、")}（目标 ${goalsVp} VP，稳定度 ${signed(stability)} VP，合计 ${total} VP；25.5）。`,
     );
   },
 

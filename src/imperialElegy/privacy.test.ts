@@ -6,6 +6,7 @@
 
 import {setupImperialElegy} from "./engine/setup";
 import {playCard, resolvePending} from "./moves";
+import {outbreakGreatWar} from "./engine/greatWar";
 import {cardById, drawCards} from "./engine/deck";
 import {HIDDEN_CARD, redactForView, RedactedView} from "./engine/privacy";
 import {logText} from "./components/logText";
@@ -31,6 +32,7 @@ const asView = (G: ImperialElegyState, seat: string | null): RedactedView =>
 
 const SEATS = ["0", "1", "2", "3", "4", "5"] as const;
 const NON_GE = [...SEATS.slice(1), null];
+const seatOfPower = (power: Power): string => String(POWERS.indexOf(power));
 
 /** Give every power distinguishable private-looking values. */
 const plantPrivateData = (G: ImperialElegyState): void => {
@@ -472,6 +474,64 @@ test("12.13.1 an accepted Modernization gift is faceup; the offer itself names o
   }
 });
 
+
+test("25.5 top-up logs hide private drawn/kept NG ids from opponents until scoring", () => {
+  const G = fresh();
+  for (const power of POWERS) {
+    G.powers[power].goals = [];
+    G.powers[power].goalDeck = [];
+  }
+  for (const power of POWERS) {
+    if (power !== "GE") G.powers[power].goals = ["NG-26", "NG-27", "NG-28"];
+  }
+  G.powers.GE.goals = ["NG-08"];
+  G.powers.GE.goalDeck = ["NG-26", "NG-27", "NG-28", "NG-29", "NG-30"];
+  outbreakGreatWar(G, makeCtx(), "GE", "test", undefined, {interactive: true});
+  expect(G.pending?.kind).toBe("outbreakGoal");
+  resolvePending(G, makeCtx("0") as never, G.pending!.options[0].id);
+  expect(G.pending?.kind).toBe("outbreakGoal");
+
+  const entry = G.log.reduce((last, item) => item.key === "outbreakGoalTopUp" ? item : last, G.log[0]);
+  expect(entry.key).toBe("outbreakGoalTopUp");
+  expect(typeof entry.args?.goal).toBe("string");
+  expect(typeof entry.args?.drawnGoals).toBe("string");
+
+  const owner = asView(G, "0");
+  const ownerEntry = owner.log.find((item) => item.id === entry.id)!;
+  expect(ownerEntry.args?.goal).toBe(entry.args?.goal);
+  expect(ownerEntry.args?.drawnGoals).toBe(entry.args?.drawnGoals);
+  expect(ownerEntry.args?.returnedGoals).toBe(entry.args?.returnedGoals);
+
+  const otherSeat = String(POWERS.indexOf("FR"));
+  for (const seat of [otherSeat, null]) {
+    const view = asView(G, seat);
+    const masked = view.log.find((item) => item.id === entry.id)!;
+    expect(masked.args?.goal).toBeUndefined();
+    expect(masked.args?.drawnGoals).toBeUndefined();
+    expect(masked.args?.returnedGoals).toBeUndefined();
+    expect(masked.args?.drawn).toBe(entry.args?.drawn);
+    expect(logText(masked, "en")).not.toContain("NG-");
+    expect(view.powers.GE.goals).toEqual([]);
+    expect(view.powers.GE.goalDeck).toEqual([]);
+    expect(view.powers.GE.outbreakGoalScores).toBeUndefined();
+  }
+
+  let guard = 0;
+  while (G.pending !== null && ["outbreakGoal", "nationalWillBoost", "nationalWillEcHost"].includes(G.pending.kind)) {
+    const pending = G.pending;
+    resolvePending(G, makeCtx(seatOfPower(pending.power)) as never, pending.options[0].id);
+    if ((guard += 1) > 100) throw new Error("outbreak did not finish");
+  }
+
+  expect(G.powers.GE.outbreakGoalScores).toHaveLength(3);
+  for (const seat of [otherSeat, null]) {
+    const view = asView(G, seat);
+    expect(view.powers.GE.outbreakGoalScores).toEqual(G.powers.GE.outbreakGoalScores);
+    const scoredLog = view.log.find((item) => item.key === "outbreakGoalsScored" && item.power === "GE");
+    expect(scoredLog).toBeDefined();
+    expect(scoredLog!.args?.goals).toBe(G.powers.GE.outbreakGoalScores!.map((line) => line.goal).join(","));
+  }
+});
 
 test("playerView never writes into a frozen master state (26.1 faceup combat cards)", () => {
   const G = fresh();

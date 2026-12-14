@@ -9,7 +9,8 @@
  *
  * Public by rule: `homeCards`/`selectedHomeCard` (10.4, 11.2), `revealedGoals`
  * (33.1), `industryCard` (12.13), `cpChain` (12.14), `gw.impulse.cardId`
- * (27.1/27.2), the `crisisIncitingCard` stamp (23.1) and any id the redacted
+ * (27.1/27.2), the `crisisIncitingCard` stamp (23.1), scored `outbreakGoalScores`
+ * (25.5 reveals and scores kept NGs at the outbreak) and any id the redacted
  * spectator log still names; `delayedCards` (10.1) is hidden like the deck.
  */
 import type {ImperialElegyState, Power} from "../../src/imperialElegy/types";
@@ -89,6 +90,10 @@ const collect = (): Sampled => {
           for (const id of master.powers[power].cpChain ?? []) publicIds.add(id);
         }
         for (const id of master.revealedGoals ?? []) publicIds.add(id as string);
+        // 25.5: held NGs are revealed and scored publicly at the outbreak.
+        for (const power of POWERS) {
+          for (const line of master.powers[power].outbreakGoalScores ?? []) publicIds.add(line.goal);
+        }
         // The final result carries the score breakdown, so the D02 set names those ids.
         if (master.result) {
           for (const power of POWERS) {
@@ -125,8 +130,6 @@ const collect = (): Sampled => {
             for (const id of master.powers[power].goalDeck ?? []) hidden.add(id);
             const gwCard = master.powers[power].gwCard;
             if (gwCard) hidden.add(gwCard);
-            // 25.5's banked goal lines name NGs that were private while held.
-            for (const line of master.powers[power].outbreakGoalScores ?? []) hidden.add(line.goal);
           }
           for (const id of master.deck ?? []) hidden.add(id);
           for (const id of master.gw?.discard ?? []) hidden.add(id);
