@@ -90,10 +90,12 @@ import {
   setSpaceControl,
   sweepOrphanedMinorUnits,
   cpBudgetFor,
+  deployReserveSpaceProblem,
 } from "./rules";
 import {applyAuSerbiaClause, applyOttomanWinterJoin} from "./scenario";
 import {beginGwImpulse, gwActionAllowance, gwMilitaryFinished, recordGwAction} from "./gwImpulse";
 import {deployReserveLimit} from "./limitedWar";
+import {planMarch} from "./wartimeMovement";
 import {blockadedAt, tsrrConnectionUsable} from "./blockade";
 
 // 17.1 / 29.1: keep the historical greatWarFlow exports working for callers (and tests) that import the shared blockade helpers from this module.
@@ -262,12 +264,14 @@ export const gwLandMoveProblem = (
     return fail("invalidTarget", "The unit starts in an unfriendly space");
   }
   if (!landSpace(G, to)) return fail("invalidTarget", "Destination must be a land space");
-  const friendlyDestination = maneuverFriendly(G, to, power);
-  const freeMarchTo = formerlyControlledMarchAllowed(G, power, to);
   if (kind === "march") {
-    if (!neighboursOf(unit.space).includes(to)) return fail("invalidTarget", "March is one adjacent space");
-    if (!friendlyDestination && !freeMarchTo) {
-      return fail("invalidTarget", "March destination must be friendly");
+    // 15.2.4/27.5: the Great War march is the ordinary wartime march: one
+    // space, or two clear connections into a space with no enemy land/fort.
+    const plan = planMarch(G, power, unitId, to, {freeFormerlyControlled: true, assumeCommand: true});
+    if (!plan.ok) {
+      if (plan.reason === "too-far") return fail("invalidTarget", "March is one space or two clear connections");
+      if (plan.reason === "naval-base") return fail("invalidTarget", "An army cannot enter a naval base");
+      return fail("invalidTarget", "March destination must be free of enemy land units, forts and neutral territory");
     }
   } else if (!friendlyLandPath(G, power, unit.space, to)) {
     // 30.1: formerly controlled spaces must be occupied before rail may pass.
@@ -1026,7 +1030,10 @@ const friendlyLandPath = (
     const current = queue.shift()!;
     for (const next of neighboursOf(current)) {
       if (seen.has(next) || !landSpace(G, next)) continue;
-      if (connectionBetween(current, next)?.type === "tsrr" && !tsrrConnectionUsable(G, power)) continue;
+      const connection = connectionBetween(current, next);
+      // 15.2.5: rail may not use a severe connection, in the Great War either.
+      if (!connection || connection.type === "sea" || connection.type === "severe") continue;
+      if (connection.type === "tsrr" && !tsrrConnectionUsable(G, power)) continue;
       if (!railPassable(G, power, next)) continue;
       if (next === to) return true;
       seen.add(next);
@@ -1059,6 +1066,9 @@ const railReachableIgnoringOccupation = (
     const current = queue.shift()!;
     for (const next of neighboursOf(current)) {
       if (seen.has(next) || !landSpace(G, next)) continue;
+      const connection = connectionBetween(current, next);
+      if (!connection || connection.type === "sea" || connection.type === "severe") continue;
+      if (connection.type === "tsrr" && !tsrrConnectionUsable(G, power)) continue;
       if (!passable(next)) continue;
       if (next === to) return true;
       seen.add(next);
@@ -1745,11 +1755,10 @@ export const performGwManeuver = (
 
   switch (request.kind) {
     case "deploy": {
-      if (!landSpace(G, request.space)) return fail("invalidTarget", "Deploy reserves needs a land space");
-      if (!friendlySpace(G, request.space, power)) return fail("invalidTarget", "Deploy reserves needs a friendly space");
-      if (!isHomeSpace(G, request.space, power) && !ownsKey(G, request.space, power)) {
-        return fail("invalidTarget", "Deploy reserves must be in a home space or key you control");
-      }
+      const deployProblem = deployReserveSpaceProblem(G, power, request.space);
+      if (deployProblem === "main-map") return fail("invalidTarget", "Deploy reserves needs a main-map land space");
+      if (deployProblem === "control") return fail("invalidTarget", "Deploy reserves must be in a space you control or occupy");
+      if (deployProblem === "land-loc") return fail("invalidTarget", "Deploy reserves needs a land-only LoC (15.2.3)");
       // 15.2.3: "deploy reserve armies equal to half their industry (with a
       // minimum of 1 and a maximum of 3)"; 27.5 lists the action unchanged, so one GW deploy may place the whole allowance.
       const limit = deployReserveLimit(G, power);
@@ -3578,11 +3587,10 @@ const finishGwWinter = (
   gw.bonusCp = {...winter.bonusCp};
   gw.neutralEntry = null;
   gw.winter = null;
-  gw.turn += 1;
   const base = {
     ok: true as const,
     turnBefore: winter.turn,
-    turnAfter: gw.turn,
+    turnAfter: winter.turn,
     blockaded: winter.blockaded,
     industryLost: winter.industryLost,
     colonialWar: winter.colonialWar,
@@ -3594,10 +3602,6 @@ const finishGwWinter = (
     politicalPressureLosses: [...winter.politicalPressureLosses],
     colonialTransfers: winterColonialTransfers(winter),
   };
-  if (gw.turn > 5) {
-    endGreatWar(G, ctx, "turnLimit");
-    return {...base, eliminated: [], ended: true, reason: "turnLimit", result: G.result};
-  }
   // 32.2/30.2 safety net: reconcile Italy's home keys before the elimination checks.
   syncItalianHomeKeys(G, ctx);
   const eliminated: Power[] = [];
@@ -3617,6 +3621,14 @@ const finishGwWinter = (
   checkGwVictory(G, ctx);
   if (G.result) {
     return {...base, eliminated, ended: true, reason: "elimination", result: G.result};
+  }
+  gw.turn += 1;
+  base.turnAfter = gw.turn;
+  // 2.2.2/2.2.3: an alliance defeat ends the war at once. Only a winter in
+  // which neither alliance has won goes on to the GW turn-5 limit.
+  if (gw.turn > 5) {
+    endGreatWar(G, ctx, "turnLimit");
+    return {...base, eliminated, ended: true, reason: "turnLimit", result: G.result};
   }
   beginGwTurn(G, ctx);
   if (G.phase === "gwPlanning") eventsOf(ctx).setPhase("gwPlanning");

@@ -8,10 +8,10 @@ import {
   allied,
   controlledBy,
   dominatedFlashpoints,
-  effectiveKeyType,
   flashpointController,
   hasPacificationMarker,
   isHomeSpace,
+  isKeySpace,
   isPower,
   keyTypeForPower,
   log,
@@ -19,10 +19,12 @@ import {
   ownsKey,
   recomputeTracks,
   setSpaceControl,
+  sweepOrphanedMinorUnits,
 } from "./rules";
 import {matchedAuCitizenshipCount} from "./nationality";
 import {drawBotGoals} from "./botGoals";
 import {altGwVictoryOnly, campaignWindow, countsVp, isNoGwScenario, noGwVictory, startsInGreatWar} from "./scenario";
+import {GERMAN_CONFEDERATION_MINORS} from "./characteristics";
 
 const initialControl = (id: SpaceId): string | null => {
   const override = CAMPAIGN_SETUP.controlOverrides.find((o) => o.space === id);
@@ -40,15 +42,15 @@ export const europeanKeys = (G: ImperialElegyState, power: Power): number =>
   Object.values(SPACES).filter(
     (s) =>
       s.region === "europe" &&
-      // 33.1 Zollverein: GE counts the German unification spaces as
-      // territorial keys even though they print no key type.
-      keyTypeForPower(G, s.id, power) === "territorial" &&
+      // 2.4.2's ranked metric is geographic: every key in Europe counts,
+      // whether its owner classifies it as territorial or colonial.
+      isKeySpace(G, s.id) &&
       G.spaces[s.id].control === power,
   ).length;
 
 export const africaKeys = (G: ImperialElegyState, power: Power): number =>
   Object.values(SPACES).filter((space) =>
-    space.region === "africa" && effectiveKeyType(G, space.id) !== undefined &&
+    space.region === "africa" && isKeySpace(G, space.id) &&
     controlledBy(G, space.id, power) && !hasPacificationMarker(G, space.id),
   ).length;
 
@@ -57,7 +59,7 @@ export const colonialKeys = (G: ImperialElegyState, power: Power, mexicoDouble =
     // 33.2.2: independent India never counts as a colonial key, even if a
     // legacy path leaves a control marker behind.
     (s) =>
-      effectiveKeyType(G, s.id) === "colonial" &&
+      keyTypeForPower(G, s.id, power) === "colonial" &&
       !(s.id === "india" && G.powers.UK.indiaIndependent === true) &&
       !hasPacificationMarker(G, s.id) &&
       G.spaces[s.id].control === power,
@@ -69,18 +71,18 @@ export const colonialKeys = (G: ImperialElegyState, power: Power, mexicoDouble =
 export const asiaColonialKeys = (G: ImperialElegyState, power: Power, mexicoDouble = false): number => {
   let count = Object.values(SPACES).filter(
     (s) =>
-      effectiveKeyType(G, s.id) === "colonial" &&
+      keyTypeForPower(G, s.id, power) === "colonial" &&
       s.region === "asia" &&
       !(s.id === "india" && G.powers.UK.indiaIndependent === true) &&
       G.spaces[s.id].control === power,
   ).length;
   // The South & Central Pacific counts as Asia for NGs (3.1.5).
-  count += Object.values(SPACES).filter((s) => s.region === "pacific" && effectiveKeyType(G, s.id) !== undefined && G.spaces[s.id].control === power).length;
+  count += Object.values(SPACES).filter((s) => s.region === "pacific" && isKeySpace(G, s.id) && G.spaces[s.id].control === power).length;
   return count;
 };
 
 const controlledHomeKeys = (G: ImperialElegyState, power: Power): SpaceId[] =>
-  Object.values(SPACES).filter((s) => s.home === power && effectiveKeyType(G, s.id) !== undefined && G.spaces[s.id].control === power).map((s) => s.id);
+  Object.values(SPACES).filter((s) => s.home === power && isKeySpace(G, s.id) && G.spaces[s.id].control === power).map((s) => s.id);
 
 export const germanKeysControlled = (G: ImperialElegyState, power: Power): number =>
   Object.values(SPACES).filter((s) => (s.home === "GE" || s.flashpoints?.includes("germany")) && G.spaces[s.id].control === power).length;
@@ -161,7 +163,7 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
       return pp > 0 && pp >= Math.max(0, ...others) * 2 ? goal.vp : 0;
     }
     case "UK_ruleBritannia": {
-      const newly = Object.values(SPACES).filter((s) => effectiveKeyType(G, s.id) === "colonial" && s.region !== "northAmerica"
+      const newly = Object.values(SPACES).filter((s) => keyTypeForPower(G, s.id, "UK") === "colonial" && s.region !== "northAmerica"
         && G.spaces[s.id].control === "UK" && initialControl(s.id) !== "UK");
       let count = newly.length;
       const newBases = Object.values(SPACES).filter((s) => s.type === "navalBase"
@@ -174,9 +176,10 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
       // so two powers holding one key each still pay the 2-VP partial.
       const counts = new Map<Power, number>();
       for (const s of Object.values(SPACES)) {
-        if (s.region !== "europe" || effectiveKeyType(G, s.id) === undefined) continue;
+        if (s.region !== "europe") continue;
         const owner = G.spaces[s.id].control;
         if (!isPower(owner)) continue;
+        if (keyTypeForPower(G, s.id, owner) === undefined) continue;
         if (isHomeSpace(G, s.id, owner)) continue;
         counts.set(owner, (counts.get(owner) ?? 0) + 1);
       }
@@ -194,7 +197,7 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
     case "FR_napoleon": {
       let count = 0;
       for (const s of Object.values(SPACES)) {
-        if (s.region !== "europe" || effectiveKeyType(G, s.id) === undefined) continue;
+        if (s.region !== "europe" || keyTypeForPower(G, s.id, "FR") === undefined) continue;
         if (G.spaces[s.id].control === "FR" && initialControl(s.id) !== "FR") count += 1;
       }
       count += Math.min(1, minorAlliesOf(G, "FR").filter((m) => {
@@ -228,7 +231,7 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
       return 0;
     }
     case "RU_easternAmbitions": {
-      const four = Object.values(SPACES).filter((s) => s.region === "asia" && effectiveKeyType(G, s.id) !== undefined
+      const four = Object.values(SPACES).filter((s) => s.region === "asia" && keyTypeForPower(G, s.id, "RU") !== undefined
         && G.spaces[s.id].control === "RU" && initialControl(s.id) !== "RU").length >= 4;
       const two = asiaColonialKeys(G, "RU") >= 2 && dominatedFlashpoints(G, "RU").includes("powerProjection");
       return four || two ? goal.vp : 0;
@@ -242,7 +245,7 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
     case "RU_russianHegemony": {
       let count = 0;
       for (const s of Object.values(SPACES)) {
-        if (s.region !== "europe" || effectiveKeyType(G, s.id) === undefined) continue;
+        if (s.region !== "europe" || keyTypeForPower(G, s.id, "RU") === undefined) continue;
         if (G.spaces[s.id].control === "RU" && initialControl(s.id) !== "RU") count += 1;
       }
       // "Alliances with minor powers in the Balkans count as control": only the
@@ -258,7 +261,7 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
     case "OT_industry4": return G.powers.OT.industry >= 4 ? goal.vp : 0;
     case "OT_deathGrip": {
       // Europe home keys lost, with Egypt treated as lost at the start.
-      const keys = Object.values(SPACES).filter((s) => s.home === "OT" && s.region === "europe" && effectiveKeyType(G, s.id) !== undefined);
+      const keys = Object.values(SPACES).filter((s) => s.home === "OT" && s.region === "europe" && isKeySpace(G, s.id));
       let lost = 0;
       for (const s of keys) {
         if (G.spaces[s.id].control !== "OT") lost += 1;
@@ -376,12 +379,26 @@ export const checkGermanUnification = (G: ImperialElegyState, ctx?: Ctx): boolea
       G.spaces[s.id].ally = null;
     }
   }
+  // 33.1/33.1.1: the absorbed German minors leave the game permanently, with
+  // every counter (including their elite steps) returned to the box.
+  const absorbedMinors: string[] = [];
+  for (const minor of GERMAN_CONFEDERATION_MINORS) {
+    const state = G.spaces[minor.toLowerCase() as SpaceId];
+    if (state?.control !== "GE") continue;
+    absorbedMinors.push(minor);
+    const eliminated = G.eliminatedMinors ?? (G.eliminatedMinors = []);
+    if (!eliminated.includes(minor)) eliminated.push(minor);
+    if (G.nonPlayerBuildBox) {
+      G.nonPlayerBuildBox.minors = G.nonPlayerBuildBox.minors.filter((entry) => entry !== minor);
+    }
+  }
   // Imperial Germany: "+1 manpower during the end phase (one time)".  The bonus is
   // granted by the next end phase and is then permanent on top of the track in
   // `recomputeTracks`, so the per-turn recomputation does not wipe it out.
   if (G.persistent.imperialGermany !== "granted") G.persistent.imperialGermany = "pending";
   log(G, "GE", "germanUnification", {});
   recomputeTracks(G);
+  if (absorbedMinors.length > 0) sweepOrphanedMinorUnits(G, {candidates: absorbedMinors});
   return true;
 };
 

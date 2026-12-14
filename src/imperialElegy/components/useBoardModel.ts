@@ -8,7 +8,7 @@ import {Ctx} from "boardgame.io";
 import {ImperialElegyState, PendingOption, Power, POWERS, SpaceId, Unit} from "../types";
 import {SPACES, TSRR_ROUTE, isNavalBox, portBoxes, spaceLabel} from "../constant/spaces";
 import {MINOR_POWER_HOMES} from "../constant/setup";
-import {cpBudgetFor, friendlySpace, gwAllyImpulseFor, hasLoc, isArmyKind, isHomeSpace, landStackingLimit, landUnitsIn, minorAlliesOf, navalUnitsIn, ownsKey, warDeclarationEntitlement} from "../engine/rules";
+import {cpBudgetFor, deployReserveSpaceProblem, friendlySpace, gwAllyImpulseFor, hasLoc, isArmyKind, isHomeSpace, landStackingLimit, landUnitsIn, minorAlliesOf, navalUnitsIn, ownsKey, warDeclarationEntitlement} from "../engine/rules";
 import {CARD_BY_ID, cardById, decadeLabel} from "../engine/deck";
 import {Decade} from "../constant/cards";
 import {cpChainResolution, cpChainSpent} from "../engine/economy";
@@ -1532,8 +1532,7 @@ export const useBoardModel = ({
   const canGwDeployHere = Boolean(
     viewer !== null && me !== null && selected !== null && selectedState && phase === "gwManeuver" &&
     isActive && pending === null && !eliminated && gwActionAllowance(G, viewer, "deploy").ok && me.reserves.length > 0 &&
-    gwDeployRoom > 0 && !isNavalBox(selected) && friendlySpace(G, selected, viewer) &&
-    (isHomeSpace(G, selected, viewer) || ownsKey(G, selected, viewer)) && !selectedState.trench,
+    gwDeployRoom > 0 && deployReserveSpaceProblem(G, viewer, selected) === null && !selectedState.trench,
   );
   const gwSideAllies: Power[] = viewer === null || !gw
     ? []
@@ -2273,4 +2272,3 @@ export const HostLayout = React.memo(({injectedUi: _injectedUi, ...props}: Board
   const model = useBoardModel(props);
   return React.createElement(BoardLayout, {model});
 });
-

@@ -30,7 +30,7 @@ import {
   resolveWoiIndependenceMinor,
   setSpaceControl,
   displacementTargetForLoc,
-  effectiveKeyType,
+  keyTypeForPower,
   dominatedFlashpoints,
 } from "./rules";
 import {closeDecision, decision, openDecision, option} from "./pending";
@@ -808,7 +808,7 @@ export const gwStabilityKey = (G: ImperialElegyState, spaceId: SpaceId, power: P
   if (!def || !isKeySpace(spaceId)) return false;
   // A71 can turn the printed Egyptian territorial key into a colonial home key,
   // so the live classification decides 30.0 rather than a static read.
-  if (def.submap === "main") return effectiveKeyType(G, spaceId) === "territorial";
+  if (def.submap === "main") return keyTypeForPower(G, spaceId, power) === "territorial";
   if (def.submap === "africa" || def.submap === "asia") {
     // Events can add a home space on a submap (A81 makes Central Asia a Russian
     // home), so 30.0's "own home key" clause follows `homeOverride` too.
