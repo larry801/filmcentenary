@@ -40,6 +40,13 @@ export const campaignWindow = (G: ImperialElegyState): {first: number; last: num
   return {first: def.firstTurn, last: def.lastTurn};
 };
 
+/** The scenario's printed first campaign turn. */
+export const scenarioFirstTurn = (G: ImperialElegyState): number => scenarioOf(G).firstTurn;
+
+/** True during the scenario's opening turn (campaign 1, 1870 3, 1880 4). */
+export const isScenarioFirstTurn = (G: ImperialElegyState, turn: number = G.turn): boolean =>
+  turn === scenarioFirstTurn(G);
+
 /** True on the scenario's final turn, replacing the hard-coded `>= 7` in `moves.ts#endPhaseTurn`/`endTurn`. */
 export const isFinalTurn = (G: ImperialElegyState, turn: number = G.turn): boolean =>
   turn >= campaignWindow(G).last;

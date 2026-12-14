@@ -10,7 +10,7 @@ import {log, randomIndex, recomputeTracks, setSpaceControl} from "./rules";
 import {shuffle, drawCards} from "./deck";
 import {displaceUnitToFriendlyLoc, placeUnit, removeUnit} from "./effects";
 import {decision, openDecision, option} from "./pending";
-import {buildPointsRemaining} from "./scenario";
+import {buildPointsRemaining, scenarioFirstTurn} from "./scenario";
 
 /** The scenario's printed goal-deck edits, applied while the decks are built. */
 export const applyGoalDeckEdits = (G: ImperialElegyState, def: ScenarioDef, ctx: Ctx): void => {
@@ -363,7 +363,7 @@ export const francoPrussianPrepRule = (
   G: ImperialElegyState,
   power: Power,
 ): {noHomeCard: boolean} => {
-  const first = G.turn === 1 || G.turn === scenarioFirstTurnOf(G);
+  const first = G.turn === scenarioFirstTurn(G);
   return {noHomeCard: first && G.flags.francoPrussianNoHomeCard === power};
 };
 
@@ -405,13 +405,9 @@ export const settleSkippedHomeCards = (G: ImperialElegyState): Power[] => {
   return skipped;
 };
 
-/** The scenario's first campaign turn (kept local to avoid an import cycle). */
-const scenarioFirstTurnOf = (G: ImperialElegyState): number =>
-  G.scenario === "s1870" ? 3 : G.scenario === "s1880" ? 4 : 1;
-
 /** The first power to take an action-phase impulse in a scenario. */
 export const firstImpulsePower = (G: ImperialElegyState): Power =>
-  G.flags.francoPrussianSkipGeImpulse === true && G.turn === scenarioFirstTurnOf(G) ? "UK" : "GE";
+  G.flags.francoPrussianSkipGeImpulse === true && G.turn === scenarioFirstTurn(G) ? "UK" : "GE";
 
 /** Kept so a caller can pre-place the setup's own units without a cycle. */
 export const _scenarioSetupInternals = {goalsForPower, SPACES, drawCards, placeUnit};

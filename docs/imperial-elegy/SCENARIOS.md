@@ -82,6 +82,7 @@ p. 4，4 回合（3–6）。WTT 1；苏伊士运河已通航；意大利已统�
    6. 跳过 GE 第一个行动轮（行动阶段由 UK 开启）。
    日志 `francoPrussianConcession` 记录实际生效项（含 `geOpeningDrawn`/`frOpeningReturned`）。
 7. **IMP**：`independentMinorMarkers` 记录 Egypt/Great Sand Sea/Sinai。
+8. **梅特涅遗产（33.4）**：1870 的首回合为第 3 回合，AU 在该回合外交阶段结束时按规则 33.4 获得两个小国盟友（`engine/scenario.ts#isScenarioFirstTurn`）。
 
 ### 3.3 1880（`s1880`）
 
@@ -92,7 +93,8 @@ p. 5，4 回合（4–7）。WTT 1；GE 已统一；同盟轨 GE = committed TA�
 - `berlinConference: true`：开局从牌堆取 5 张随机行动牌与 A074 柏林会议洗匀后压到牌堆顶；
 - `extraPrepCards: {OT: 1}`：每个准备阶段 OT 多抽 1 张；
 - 印刷停战：GE–FR、RU–OT 各 1 回合（`truces`），`truceRivals` 阻止宣战/参战，20.7 每回合递减；
-- FR 为第三共和国（`government: "thirdRepublic"`）：移除牌表把巴黎公社与 1860 年代改革视为既成事实，且第二帝国会给 FR 多 1 点大战预算。
+- FR 为第三共和国（`government: "thirdRepublic"`）：移除牌表把巴黎公社与 1860 年代改革视为既成事实，且第二帝国会给 FR 多 1 点大战预算；
+- 梅特涅遗产（33.4）：1880 的首回合为第 4 回合，AU 在该回合外交阶段结束时获得两个小国盟友。
 
 ### 3.4 No GW（`noGw`）
 

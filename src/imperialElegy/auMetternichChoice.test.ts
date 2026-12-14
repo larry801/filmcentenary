@@ -1,6 +1,7 @@
 /**
- * 33.4 Metternich's Legacy: at the end of turn-1 diplomacy AU allies two minors
- * of its choice with no opponent marker; zero or exactly two candidates skip the choice.
+ * 33.4 Metternich's Legacy: at the end of the scenario's first diplomacy phase
+ * AU allies two minors of its choice with no opponent marker; zero or exactly
+ * two candidates skip the choice.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -110,7 +111,7 @@ describe("33.4 Metternich's Legacy", () => {
     expect(G.pending?.kind).toBe("metternich");
   });
 
-  test("the trigger stays tied to the end of the turn-1 diplomacy phase", () => {
+  test("the trigger stays tied to the end of the campaign's first diplomacy phase", () => {
     const G = fresh();
     G.persistent.metternich = true;
     G.phase = "diplomacy";
@@ -119,5 +120,26 @@ describe("33.4 Metternich's Legacy", () => {
     expect(endDiplomacy(G, makeCtx([3], seat("GE")))).toBeUndefined();
     expect(G.phase).toBe("action");
     expect(G.pending).toBeNull();
+  });
+
+  test.each([
+    ["s1870", 3],
+    ["s1880", 4],
+  ] as const)("%s triggers at the end of its first diplomacy phase (turn %i)", (scenario, firstTurn) => {
+    const G = setupImperialElegy(makeCtx(), {scenario});
+    expect(G.turn).toBe(firstTurn);
+    G.phase = "diplomacy";
+    expect(metternichAllies(G).applies).toBe(true);
+    for (const power of POWERS) G.powers[power].flags.homeChosen = true;
+    expect(endDiplomacy(G, makeCtx([3], seat("GE")))).toBeUndefined();
+    expect(G.pending?.kind).toBe("metternich");
+    expect(G.pending?.power).toBe("AU");
+    expect(G.persistent.metternich).not.toBe(true);
+
+    // Only the scenario's first turn: a later turn cannot open the choice again.
+    const later = setupImperialElegy(makeCtx(), {scenario});
+    later.turn = firstTurn + 1;
+    later.phase = "diplomacy";
+    expect(metternichAllies(later).applies).toBe(false);
   });
 });

@@ -261,6 +261,7 @@ import {
   extraPrepCards,
   hasBloodAndIron,
   isFinalTurn,
+  isScenarioFirstTurn,
   ngDrawCount,
   openingGoalDraw,
   startingGwTurn,
@@ -891,7 +892,7 @@ const beginActionPhaseAfterDiplomacy = (G: ImperialElegyState, ctx: Ctx): string
   // 11.1: confirmed card draws are announced and performed at the end of diplomacy, in seat order.
   settleDeals(G, ctx);
   expireOffers(G);
-  if (G.turn === 1 && !G.persistent.metternich) {
+  if (isScenarioFirstTurn(G) && !G.persistent.metternich) {
     if (openMetternichChoice(G, ctx, [])) return undefined;
   }
   return enterActionPhase(G, ctx);
