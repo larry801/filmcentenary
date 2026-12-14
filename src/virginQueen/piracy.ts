@@ -73,8 +73,22 @@ export const rollPiracy = (G: VQGame, ctx: Ctx): void => {
     else prompt(G, ctx);
 };
 
-export const startPiracy = (G: VQGame, ctx: Ctx, power: Power, target: Power, zone: SeaZoneID): void => {
-    involve(ctx, power, target);
+/**
+ * Rule 16.4: "Each power may only initiate piracy in a given sea zone once per
+ * turn ... Each sea zone can be targeted for piracy by no more than two powers
+ * per turn and each power is limited to three piracy actions per turn."
+ * Card-granted free actions use the same ledger as normal piracy actions.
+ */
+export const canConductPiracyInZone = (G: VQGame, power: Power, zone: SeaZoneID): boolean => {
+    const actions = G.piracyActions?.[power] ?? 0;
+    const users = G.piracyZones?.[zone] ?? [];
+    if (actions >= 3 || users.includes(power) || users.length >= 2) return false;
+    // Rule 16.4: Spain may not initiate piracy in a sea zone occupied by the Armada.
+    if (power === "spain" && G.armada?.location === zone) return false;
+    return true;
+};
+
+export const recordPiracyAction = (G: VQGame, power: Power, zone: SeaZoneID): void => {
     // Rule 16.4: one shared budget for all piracy actions, sea and ocean
     // zones alike.  `piracyActions`/`piracyZones` are the single ledger.
     G.piracyActions = {...(G.piracyActions ?? {}), [power]: (G.piracyActions?.[power] ?? 0) + 1};
@@ -82,6 +96,11 @@ export const startPiracy = (G: VQGame, ctx: Ctx, power: Power, target: Power, zo
     G.piracyUsed ??= {};
     G.piracyUsed[power] ??= [];
     G.piracyUsed[power]!.push(zone);
+};
+
+export const startPiracy = (G: VQGame, ctx: Ctx, power: Power, target: Power, zone: SeaZoneID): void => {
+    involve(ctx, power, target);
+    recordPiracyAction(G, power, zone);
     // #11 Dragut Falls may be played after a piracy action involving Dragut.
     if (G.seaZones[zone].leaders.includes("dragut") && leaderPower(G, "dragut") === power) G.dragutFought = true;
     let dice = power === "ottoman" && (G.seaZones[zone].naval.ottoman?.corsair ?? 0) > 0

@@ -1,7 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {RoyalDef, VQGame} from "./constant/general";
 import {playCard, rebellion} from "./moves";
-import {resolveMarriages, setWar, setupGame} from "./util";
+import {rebellionTargets, resolveMarriages, setWar, setupGame} from "./util";
 
 const context = (values: number[] = []): Ctx => ({
     currentPlayer: "3",
@@ -67,6 +67,32 @@ describe("Gouvernante de France (card #33)", () => {
         expect(G.spaces.orleans.religion).toBe("catholic");
         expect(rebellion(G, {currentPlayer: "5", playerID: "5", phase: "action", numPlayers: 6,
             random: {Die: () => 3, Shuffle: (cards: unknown[]) => cards}} as never, {space: "orleans", cp: 2})).toBeDefined();
+    });
+
+    it("blocks rebellions only in France for the rest of the turn", () => {
+        const G = game();
+        setWar(G, "france", "protestant");
+        G.powers.france.cards = ["vq-033", "vq-020"];
+        G.spaces.orleans.control = "protestant";
+        G.spaces.orleans.religion = "protestant";
+        G.spaces.antwerp.control = "spain";
+        G.spaces.antwerp.religion = "protestant";
+        G.spaces.antwerp.land = {};
+        G.spaces.antwerp.naval = {};
+        G.spaces.antwerp.siege = undefined;
+        G.spaces.antwerp.unrest = false;
+        G.rebellionAreasThisImpulse = undefined;
+        G.powers.protestant.cp = 10;
+
+        expect(playCard(G, context([1]), {cardId: "vq-033", asEvent: true, target: "convert:orleans"})).toBeUndefined();
+
+        expect(G.protestantRebellionBlockedTurn).toBe(G.year);
+        expect(rebellionTargets(G)).not.toContain("orleans");
+        expect(rebellionTargets(G)).toContain("antwerp");
+        expect(rebellion(G, {currentPlayer: "5", playerID: "5", phase: "action", numPlayers: 6,
+            random: {Die: () => 1, Shuffle: (cards: unknown[]) => cards}} as never,
+        {space: "antwerp", cp: 2})).toBeUndefined();
+        expect(G.spaces.antwerp.control).toBe("protestant");
     });
 
     it("can choose which French space to convert", () => {

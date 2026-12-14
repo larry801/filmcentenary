@@ -250,7 +250,10 @@ export interface NavalStack {
 export interface PendingConversion {
     power: Power;
     side: Religion;
+    /** Primary area; use `areas` when the batch spans more than one area. */
     area: ReligionArea;
+    /** All areas this batch may convert in (e.g. Edmund Campion: England and Scotland). */
+    areas?: ReligionArea[];
     /** Adjusted dice values after Belgic Confession / Iconoclastic Fury. */
     dice: number[];
     extraUnrest: number;

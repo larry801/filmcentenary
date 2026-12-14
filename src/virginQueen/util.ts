@@ -3566,35 +3566,46 @@ const spaceHasReligionUnits = (G: VQGame, space: string, religion: Religion): bo
     return false;
 };
 
-export const religionCandidates = (G: VQGame, side: Religion, area: ReligionArea, base?: string[]): string[] => {
+const conversionCandidates = (G: VQGame, side: Religion, areas: ReligionArea[], base?: string[]): string[] => {
     const other: Religion = side === "protestant" ? "catholic" : "protestant";
-    const inArea = SPACES.filter((s) => s.area === area);
-    const remainingOther = inArea.filter((s) => G.spaces[s.id].religion === other).length;
-    if (remainingOther <= 1) {
-        return [];
-    }
-    return inArea.filter((s) => {
-        const st = G.spaces[s.id];
-        // Rule 12.4: "Spaces under unrest may be the target of Protestant and
-        // Catholic Conversion attempts or Rebellions."  Only the adjacent base
-        // space must be unrest-free (checked below), not the target itself.
-        if (st.religion !== other) {
-            return false;
+    return areas.flatMap((area) => {
+        const inArea = SPACES.filter((s) => s.area === area);
+        const remainingOther = inArea.filter((s) => G.spaces[s.id].religion === other).length;
+        if (remainingOther <= 1) {
+            return [];
         }
-        const isSide = (id: string): boolean =>
-            base !== undefined ? base.includes(id) : G.spaces[id].religion === side;
-        // Adjacent (or port-connected) space already of the target religion.
-        const adjacent = landNeighbors(s.id).some((n) => isSide(n.id) && !G.spaces[n.id].unrest)
-            || (s.ports ?? []).some((z) => zonePorts(z).some((port) => port !== s.id && isSide(port) && !G.spaces[port].unrest));
-        if (!adjacent) {
-            return false;
-        }
-        return true;
-    }).map((s) => s.id);
+        return inArea.filter((s) => {
+            const st = G.spaces[s.id];
+            // Rule 12.4: "Spaces under unrest may be the target of Protestant and
+            // Catholic Conversion attempts or Rebellions."  Only the adjacent base
+            // space must be unrest-free (checked below), not the target itself.
+            if (st.religion !== other) {
+                return false;
+            }
+            const isSide = (id: string): boolean =>
+                base !== undefined ? base.includes(id) : G.spaces[id].religion === side;
+            // Adjacent (or port-connected) space already of the target religion.
+            const adjacent = landNeighbors(s.id).some((n) => isSide(n.id) && !G.spaces[n.id].unrest)
+                || (s.ports ?? []).some((z) => zonePorts(z).some((port) => port !== s.id && isSide(port) && !G.spaces[port].unrest));
+            if (!adjacent) {
+                return false;
+            }
+            return true;
+        }).map((s) => s.id);
+    });
 };
 
-const pickCandidate = (G: VQGame, ctx: Ctx, side: Religion, area: ReligionArea, allowUnits: boolean, base?: string[]): string | undefined => {
-    let candidates = religionCandidates(G, side, area, base);
+export const religionCandidates = (G: VQGame, side: Religion, area: ReligionArea, base?: string[]): string[] =>
+    conversionCandidates(G, side, [area], base);
+
+const conversionAreasOf = (area: ReligionArea | ReligionArea[]): ReligionArea[] =>
+    Array.isArray(area) ? area : [area];
+
+const conversionAreaLabel = (areas: ReligionArea[]): string =>
+    areas.map((area) => AREA_NAMES[area].en).join(" + ");
+
+const pickCandidate = (G: VQGame, ctx: Ctx, side: Religion, area: ReligionArea | ReligionArea[], allowUnits: boolean, base?: string[]): string | undefined => {
+    let candidates = conversionCandidates(G, side, conversionAreasOf(area), base);
     if (!allowUnits) {
         candidates = candidates.filter((id) => !spaceHasReligionUnits(G, id, side === "protestant" ? "catholic" : "protestant"));
     }
@@ -3639,12 +3650,13 @@ export const applyConversionRolls = (
     ctx: Ctx,
     p: Power,
     side: Religion,
-    area: ReligionArea,
+    area: ReligionArea | ReligionArea[],
     adjusted: number[],
     extraUnrest = 0,
     unrestOnOnes = false,
     nullifyOneUnrest = false,
 ): string => {
+    const areas = conversionAreasOf(area);
     const ones = adjusted.filter((d) => d === 1).length;
     const minor = adjusted.filter((d) => d === 4 || d === 5).length;
     const major = adjusted.filter((d) => d === 6).length;
@@ -3671,27 +3683,33 @@ export const applyConversionRolls = (
     const convertOffMap = (): boolean => {
         if (side !== "catholic" || G.protestantOffMapInitial === undefined ||
             G.protestantOffMapConverted === undefined) return false;
-        const remainingMap = SPACES.filter((s) => s.area === area &&
-            G.spaces[s.id].religion === "protestant").length;
-        if (remainingMap !== 1) return false;
-        const remaining = (G.protestantOffMapInitial[area] ?? 0) - (G.protestantOffMapConverted[area] ?? 0);
-        if (remaining <= 0) return false;
-        G.protestantOffMapConverted[area] += 1;
-        offMapConverted += 1;
-        return true;
+        for (const targetArea of areas) {
+            const remainingMap = SPACES.filter((s) => s.area === targetArea &&
+                G.spaces[s.id].religion === "protestant").length;
+            if (remainingMap !== 1) continue;
+            const remaining = (G.protestantOffMapInitial[targetArea] ?? 0) - (G.protestantOffMapConverted[targetArea] ?? 0);
+            if (remaining <= 0) continue;
+            G.protestantOffMapConverted[targetArea] += 1;
+            offMapConverted += 1;
+            return true;
+        }
+        return false;
     };
     const restoreOffMap = (): boolean => {
         if (side !== "protestant" || G.protestantOffMapConverted === undefined) return false;
-        // Only fall back to a missing (off-map) space when the map itself has
-        // at most its final Catholic space in this area.  Otherwise the normal
-        // adjacency and core-presence checks stay authoritative.
-        const remainingCatholic = SPACES.filter((s) => s.area === area &&
-            G.spaces[s.id].religion === "catholic").length;
-        const convertedOffMap = G.protestantOffMapConverted[area] ?? 0;
-        if (remainingCatholic > 1 || remainingCatholic + convertedOffMap <= 1) return false;
-        G.protestantOffMapConverted[area] -= 1;
-        offMapRestored += 1;
-        return true;
+        for (const targetArea of areas) {
+            // Only fall back to a missing (off-map) space when the map itself has
+            // at most its final Catholic space in this area.  Otherwise the normal
+            // adjacency and core-presence checks stay authoritative.
+            const remainingCatholic = SPACES.filter((s) => s.area === targetArea &&
+                G.spaces[s.id].religion === "catholic").length;
+            const convertedOffMap = G.protestantOffMapConverted[targetArea] ?? 0;
+            if (remainingCatholic > 1 || remainingCatholic + convertedOffMap <= 1) continue;
+            G.protestantOffMapConverted[targetArea] -= 1;
+            offMapRestored += 1;
+            return true;
+        }
+        return false;
     };
     // Rule 18.5 condition (b): the adjacent base space must have carried the
     // converting religion "at the start of this step", so conversions made by
@@ -3739,7 +3757,7 @@ export const applyConversionRolls = (
             }
         }
     }
-    G.lastRolls = `${side} conversions in ${AREA_NAMES[area].en}: [${adjusted.join(", ")}]`;
+    G.lastRolls = `${side} conversions in ${conversionAreaLabel(areas)}: [${adjusted.join(", ")}]`;
     pushLog(G, `${powerLabel(p)}: ${G.lastRolls}`);
     if (converted.length > 0) {
         pushLog(G, `Converted: ${converted.map((id) => SPACE_BY_ID[id].name).join(", ")}${unrestTokens > 0 ? `; unrest in ${unrestTokens} space(s)` : ""}.`);
@@ -3757,9 +3775,13 @@ export const applyConversionRolls = (
 
 const hasConversionChoice = (dice: number[]): boolean => dice.includes(1) && dice.includes(6);
 
+const conversionPendingLabel = (pending: PendingConversion): string =>
+    conversionAreaLabel(pending.areas ?? [pending.area]);
+
 const logPendingConversion = (G: VQGame, pending: PendingConversion): void => {
-    G.lastRolls = `${pending.side} conversions in ${AREA_NAMES[pending.area].en}: [${pending.dice.join(", ")}]`;
-    pushLog(G, `${powerLabel(pending.power)}: conversion dice for ${AREA_NAMES[pending.area].en} await the Step 4 choice: [${pending.dice.join(", ")}]`);
+    const label = conversionPendingLabel(pending);
+    G.lastRolls = `${pending.side} conversions in ${label}: [${pending.dice.join(", ")}]`;
+    pushLog(G, `${powerLabel(pending.power)}: conversion dice for ${label} await the Step 4 choice: [${pending.dice.join(", ")}]`);
     pushLog(G, "The conversion may cancel one Unrest by reducing a 6 to a 5.");
 };
 
@@ -3775,7 +3797,7 @@ const enqueueConversion = (G: VQGame, ctx: Ctx, pending: PendingConversion): voi
             logPendingConversion(G, pending);
             return;
         }
-        applyConversionRolls(G, ctx, pending.power, pending.side, pending.area, pending.dice,
+        applyConversionRolls(G, ctx, pending.power, pending.side, pending.areas ?? pending.area, pending.dice,
             pending.extraUnrest, pending.unrestOnOnes);
         return;
     }
@@ -3793,7 +3815,7 @@ export const resolveConversions = (
     ctx: Ctx,
     p: Power,
     side: Religion,
-    area: ReligionArea,
+    area: ReligionArea | ReligionArea[],
     attempts: number,
     autoSix = false,
     extraUnrest = 0,
@@ -3801,8 +3823,10 @@ export const resolveConversions = (
     unrestOnOnes = false,
 ): string => {
     const adjusted = rollConversionDice(ctx, attempts, autoSix, rollOptions);
+    const areas = conversionAreasOf(area);
     involve(ctx, p);
-    enqueueConversion(G, ctx, {power: p, side, area, dice: adjusted, extraUnrest, unrestOnOnes});
+    enqueueConversion(G, ctx, {power: p, side, area: areas[0], ...(areas.length > 1 ? {areas} : {}),
+        dice: adjusted, extraUnrest, unrestOnOnes});
     return G.lastRolls;
 };
 
@@ -3816,7 +3840,7 @@ export const advanceConversionQueue = (G: VQGame, ctx: Ctx): void => {
             logPendingConversion(G, next);
             return;
         }
-        applyConversionRolls(G, ctx, next.power, next.side, next.area, next.dice,
+        applyConversionRolls(G, ctx, next.power, next.side, next.areas ?? next.area, next.dice,
             next.extraUnrest, next.unrestOnOnes);
     }
 };
@@ -3830,7 +3854,7 @@ export const autoResolvePendingConversion = (G: VQGame, ctx: Ctx): void => {
     delete G.pendingConversion;
     delete G.pendingConversionQueue;
     for (const pending of batches) {
-        applyConversionRolls(G, ctx, pending.power, pending.side, pending.area, pending.dice,
+        applyConversionRolls(G, ctx, pending.power, pending.side, pending.areas ?? pending.area, pending.dice,
             pending.extraUnrest, pending.unrestOnOnes);
     }
 };
@@ -4609,6 +4633,11 @@ export const rebellionTargets = (G: VQGame): string[] =>
         if (def.area === "france" && allied(G, "protestant", "france")) {
             return false;
         }
+        // #33 Gouvernante de France option 2 blocks rebellions in France for
+        // the rest of the turn only; the Netherlands remain available.
+        if (def.area === "france" && G.protestantRebellionBlockedTurn === G.year) {
+            return false;
+        }
         const s = G.spaces[def.id];
         if (s.religion !== "protestant" || s.siege !== undefined) {
             return false;
@@ -4630,7 +4659,8 @@ export const resolveRebellion = (G: VQGame, ctx: Ctx, p: Power, space: string, c
     if (s.control !== enemyPower || s.religion !== "protestant") {
         return false;
     }
-    if (def.area === "france" && allied(G, p, "france")) {
+    if (def.area === "france" && (allied(G, p, "france") ||
+        (G.protestantRebellionBlockedTurn === G.year))) {
         return false;
     }
     if (G.rebellionAreasThisImpulse?.impulse !== G.impulse) G.rebellionAreasThisImpulse = {impulse: G.impulse, areas: []};
@@ -7482,7 +7512,7 @@ export const legalTargets = (
         }
         case "rebellion": {
             // Rule 20.10: the Reformed rebellion in France/the Netherlands.
-            if (me !== "protestant" || G.protestantRebellionBlockedTurn === G.year || G.powers[me].cp < 2) return targets;
+            if (me !== "protestant" || G.powers[me].cp < 2) return targets;
             for (const id of rebellionTargets(G)) {
                 if (moveAllowed("rebellion", {space: id, cp: 2})) targets.add(id);
             }
