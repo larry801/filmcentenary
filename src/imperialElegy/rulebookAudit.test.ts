@@ -29,11 +29,16 @@ const fresh = () => {
 test("2.2.4 actual control ends a move after settlement even with a higher VP rival", () => {
   const state = fresh();
   state.powers.FR.vp = 100;
-  for (const space of Object.keys(state.spaces)) {
-    recomputeTracks(state);
-    if (state.powers.GE.territorialKeys === 14) break;
-    if (space !== "vienna" && state.spaces[space].control !== "GE") setSpaceControl(state, space, "GE");
+  // 3.2.1 classifies GE's keys by a continuous land path to Berlin. Control a
+  // connected set of 14 keys so Vienna is the fifteenth and final one.
+  for (const space of [
+    "berlin", "silesia", "pomerania", "prussia", "westphalia",
+    "hanover", "saxony", "bavaria", "schleswig-holstein",
+    "bohemia", "galicia", "tyrol", "hungary", "croatia",
+  ] as const) {
+    setSpaceControl(state, space, "GE");
   }
+  recomputeTracks(state);
   expect(state.powers.GE.territorialKeys).toBe(14);
   state.spaces.vienna.occupiedBy = "GE";
   expect(resolveAutoVictory(state)).toBe(false);

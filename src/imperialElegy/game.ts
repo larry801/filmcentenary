@@ -118,7 +118,7 @@ import {
 import {redactForView} from "./engine/privacy";
 import {expireOffers} from "./engine/negotiation";
 import {ensureStateDefaults} from "./engine/migrations";
-import {gameOutcome, resolveAutoVictory} from "./engine/victory";
+import {checkGermanUnification, gameOutcome, resolveAutoVictory} from "./engine/victory";
 import {beginEndPhase} from "./moves";
 import {enumerateBot} from "./engine/bot";
 
@@ -439,7 +439,9 @@ const startingPhase = (G: ImperialElegyState): GamePhase =>
 const standardTurn = () => ({
   order: TurnOrder.RESET,
   onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); },
-  onMove: (G: ImperialElegyState) => {
+  onMove: (G: ImperialElegyState, ctx: Ctx) => {
+    // 33.1.1: unification is immediate, not a hand-over or end-phase check.
+    checkGermanUnification(G, ctx);
     if (G.flags.controlChanged) resolveAutoVictory(G);
   },
   stages: {play: {moves: MOVES}},

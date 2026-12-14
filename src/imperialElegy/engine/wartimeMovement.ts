@@ -10,7 +10,7 @@
 import type {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {ITALY_WARTIME_INDUSTRY} from "./italyMilitary";
 import {SPACES, connectionBetween, isNavalBox, neighboursOf} from "../constant/spaces";
-import {allied, armyBarredFromNavalBase, atWar, commandsAlliedMinor, friendlySpace, hostileOwner, isArmyKind, isPower, landUnitsIn, minorController} from "./rules";
+import {allied, armyBarredFromNavalBase, atWar, commandsAlliedMinor, formerlyControlledMarchAllowed, friendlySpace, hostileOwner, isArmyKind, isPower, landUnitsIn, minorController} from "./rules";
 
 /** Which of the two printed wartime land actions a move is. */
 export type WartimeMoveKind = "march" | "rail";
@@ -87,6 +87,7 @@ const marchEnterProblem = (
   power: Power,
   space: SpaceId,
   terminal: boolean,
+  freeFormerlyControlled = false,
 ): EnterProblem | null => {
   const state = G.spaces[space];
   if (!state) return "enemy-units";
@@ -108,6 +109,9 @@ const marchEnterProblem = (
   if (enemyLand) return "enemy-units";
   if (enemyRebels) return terminal ? null : "rebel-stop";
   if (state.fort && fortHostile(G, power, state.fort.power)) return "enemy-fort";
+  // 30.1 is a Great War rule: territory of an eliminated power is open to
+  // march (but not rail) once no hostile unit or occupation marker remains.
+  if (freeFormerlyControlled && formerlyControlledMarchAllowed(G, power, space)) return null;
   if (isNeutralLandSpace(G, power, space)) return "neutral";
   return null;
 };
@@ -136,11 +140,13 @@ export const planMarch = (
   power: Power,
   unitId: string,
   to: SpaceId,
+  options: {freeFormerlyControlled?: boolean; assumeCommand?: boolean} = {},
 ): WartimeMovePlan => {
   const unit = G.units[unitId];
   const fail = (reason: NonNullable<WartimeMovePlan["reason"]>, path: SpaceId[] = []): WartimeMovePlan =>
     ({ok: false, kind: "march", reason, path});
-  if (!unit || !commandsLandUnit(G, power, unit)) return fail("not-commanded");
+  if (!unit) return fail("not-commanded");
+  if (options.assumeCommand !== true && !commandsLandUnit(G, power, unit)) return fail("not-commanded");
   if (unit.naval === true) return fail("not-land");
   const from = unit.space ?? null;
   if (from === null || !G.spaces[from]) return fail("no-origin");
@@ -149,11 +155,13 @@ export const planMarch = (
   // 3.2.8: armies and elite corps can never enter naval bases, EF flavours may; a
   // pass-through middle hop is an entry too.
   const baseBarred = (space: SpaceId): boolean => armyBarredFromNavalBase(space, unit.kind);
+  const enterProblem = (space: SpaceId, terminal: boolean): EnterProblem | null =>
+    marchEnterProblem(G, power, space, terminal, options.freeFormerlyControlled === true);
 
   // One-hop march.
   if (neighboursOf(from).includes(to) && connectionBetween(from, to)?.type !== "sea") {
     if (baseBarred(to)) return fail("naval-base", [from, to]);
-    const problem = marchEnterProblem(G, power, to, true);
+    const problem = enterProblem(to, true);
     if (problem !== null) return fail(problem, [from, to]);
     return {ok: true, kind: "march", path: [from, to]};
   }
@@ -170,10 +178,10 @@ export const planMarch = (
     if (baseBarred(middle) || baseBarred(to)) continue;
     const second = connectionBetween(middle, to);
     if (!second || second.type === "sea" || isDifficult(middle, to)) continue;
-    if (marchEnterProblem(G, power, to, true) !== null) continue;
+    if (enterProblem(to, true) !== null) continue;
     // The middle space needs no enemy land unit or fort; being only passed through, the
     // neutral bar does not apply.
-    const middleProblem = marchEnterProblem(G, power, middle, false);
+    const middleProblem = enterProblem(middle, false);
     if (middleProblem === "rebel-stop" && stoppedByRebels === null) stoppedByRebels = [from, middle, to];
     if (middleProblem !== null) continue;
     best = [from, middle, to];

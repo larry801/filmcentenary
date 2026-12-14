@@ -84,6 +84,7 @@ import {
   computePowerProjection,
   cpBudgetFor,
   controlledBy,
+  deployReserveSpaceProblem,
   die,
   dominatedFlashpoints,
   efDestinationAllowed,
@@ -2154,6 +2155,9 @@ export const placeDiplomacy = (G: ImperialElegyState, ctx: Ctx, space: SpaceId):
   state.diplomacy = power;
   G.powers[power].flags.alreadyInfluenced = true;
   log(G, power, "diplomacyPlaced", {space});
+  // 33.1.1: a diplomacy marker counts as control for German unification, so
+  // satisfying the last condition unifies Germany at once.
+  checkGermanUnification(G, ctx);
   return undefined;
 };
 
@@ -2189,6 +2193,8 @@ export const minorAlliance = (G: ImperialElegyState, ctx: Ctx, space: SpaceId): 
   log(G, power, "minorAlliance", {space});
   // 3.3.1: allied-minor naval units count toward Power Projection.
   recomputeTracks(G);
+  // 33.1.1: an ally marker counts as control for German unification too.
+  checkGermanUnification(G, ctx);
   return undefined;
 };
 
@@ -2597,13 +2603,10 @@ export const deployReserves = (
   if (G.pending !== null || G.battle !== null) return INVALID_MOVE;
   if (G.phase !== "wartime" || !G.war || G.war.status !== "maneuver") return INVALID_MOVE;
   if (power !== G.activePower) return INVALID_MOVE;
-  const def = SPACES[space];
-  if (!def || isNavalBox(space) || def.submap !== "main") return INVALID_MOVE;
+  // 15.2.3: main map, controlled or occupied by the active player (not merely
+  // an ally), and a land-only LoC.
+  if (deployReserveSpaceProblem(G, power, space) !== null) return INVALID_MOVE;
   const state = G.spaces[space];
-  if (!state) return INVALID_MOVE;
-  // 15.2.3: the space must be controlled or occupied by the active player, not merely an ally.
-  if (state.control !== power && state.occupiedBy !== power) return INVALID_MOVE;
-  if (!hasLoc(G, power, space, {landOnly: true})) return INVALID_MOVE;
   const p = G.powers[power];
   const limit = deployReserveLimit(G, power, G.war);
   // A box resident deploys whether reserve army or 25.6 bonus army; an attached EC follows its host below.

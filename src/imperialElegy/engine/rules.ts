@@ -1139,6 +1139,25 @@ export const hasLoc = (
   return isSource(from);
 };
 
+/**
+ * 15.2.3 / 27.5: a reserve army deploys on the main map, in a space the acting
+ * player controls or occupies, with a land-only LoC. One predicate for the
+ * ordinary war, the Great War and their board controls.
+ */
+export const deployReserveSpaceProblem = (
+  G: ImperialElegyState,
+  power: Power,
+  space: SpaceId,
+): "main-map" | "control" | "land-loc" | null => {
+  const def = SPACES[space];
+  if (!def || isNavalBox(space) || def.submap !== "main") return "main-map";
+  const state = G.spaces[space];
+  if (!state) return "main-map";
+  if (state.control !== power && state.occupiedBy !== power) return "control";
+  if (!hasLoc(G, power, space, {landOnly: true})) return "land-loc";
+  return null;
+};
+
 /** 3.2.1–3.2.2: square/star spaces are keys even without a display track type. */
 export const isKeySpace = (G: ImperialElegyState, space: SpaceId): boolean => {
   const def = SPACES[space];
@@ -1858,10 +1877,19 @@ export const keyTypeForPower = (
   space: SpaceId,
   power: Power,
 ): KeyType | undefined => {
-  const base = effectiveKeyType(G, space);
-  if (base !== undefined) return base;
   const def = SPACES[space];
-  if (!def || !["key", "capital", "subcapital"].includes(def.type)) return undefined;
+  if (!def) return undefined;
+  // A live override (A71, scenario setup) is stronger than the board's owner rule.
+  const override = G.spaces[space]?.keyTypeOverride;
+  if (override !== undefined) return override;
+  if (
+    space === "egypt" &&
+    (G.spaces[space]?.control === "UK" || G.spaces[space]?.control === "FR") &&
+    G.spaces[space]?.homeOverride === G.spaces[space]?.control
+  ) {
+    return "colonial";
+  }
+  if (!["key", "capital", "subcapital"].includes(def.type)) return undefined;
   if (power === "GE" && isGermanUnificationSpace(space)) return "territorial";
   // 33.6: Tripoli/Tunisia print no key type, so OT's conditional type is the only way the
   // clause is observable; `recomputeTracks` applies the land test and others see no key.
@@ -1869,6 +1897,9 @@ export const keyTypeForPower = (
     return SPACES[space].otLandLocKeyType;
   }
   if (OT_AUTONOMY_KEYS.has(space)) return undefined;
+  // 3.2.1: the eastern empires count every key they control as territorial;
+  // only the western powers classify by a continuous controlled land path to
+  // their capital. The map's printed key type is not a substitute for that test.
   if (power === "RU" || power === "AU" || power === "OT") return "territorial";
   return hasControlledLandPathToCapital(G, space, power) ? "territorial" : "colonial";
 };
@@ -2015,27 +2046,33 @@ export const recomputeTracks = (
   for (const power of POWERS) {
     const p = G.powers[power];
     const def = POWER_DEFS[power];
-    const keyIndex = Math.max(0, Math.min(def.keyManpower.length - 1, p.territorialKeys));
-    p.manpower = def.keyManpower[keyIndex] ?? p.manpower;
-    const secondary = def.secondaryKeyManpower ?? def.keyManpower;
-    if (power === "UK") {
-      const colonialIndex = Math.max(0, Math.min(secondary.length - 1, p.colonialKeys));
-      p.secondaryManpower = secondary[colonialIndex] ?? p.secondaryManpower;
-    }
-    if (power === "OT") {
-      const arabIndex = Math.max(0, Math.min(secondary.length - 1, p.arabKeys ?? 0));
-      p.secondaryManpower = secondary[arabIndex] ?? p.secondaryManpower;
+    // 27.5.2/27.6: during the Great War manpower is a finite resource spent by
+    // drafting. A key/marker recomputation must not restore it from the track.
+    if (!G.gw?.active) {
+      const keyIndex = Math.max(0, Math.min(def.keyManpower.length - 1, p.territorialKeys));
+      p.manpower = def.keyManpower[keyIndex] ?? p.manpower;
+      const secondary = def.secondaryKeyManpower ?? def.keyManpower;
+      if (power === "UK") {
+        const colonialIndex = Math.max(0, Math.min(secondary.length - 1, p.colonialKeys));
+        p.secondaryManpower = secondary[colonialIndex] ?? p.secondaryManpower;
+      }
+      if (power === "OT") {
+        const arabIndex = Math.max(0, Math.min(secondary.length - 1, p.arabKeys ?? 0));
+        p.secondaryManpower = secondary[arabIndex] ?? p.secondaryManpower;
+      }
     }
   }
-  // AU "A New Way Forward": +1 manpower after the base calculation, latched once by the
-  // end phase when four citizenship nationalities matched (33.4: "one time bonus").
-  if (auNewWayForwardGranted(G)) G.powers.AU.manpower += 1;
-  // GE Imperial Germany: the one-time +1 granted at the first end phase after
-  // unification stays on top of the key track.
-  if (G.persistent.imperialGermany === "granted") G.powers.GE.manpower += 1;
-  // A106 The Young Turks: permanent +1 Turkish manpower.
-  if (G.persistent.otTwoElite === true) {
-    G.powers.OT.manpower += Number(G.persistent.otManpowerBonus ?? 1);
+  if (!G.gw?.active) {
+    // AU "A New Way Forward": +1 manpower after the base calculation, latched once by the
+    // end phase when four citizenship nationalities matched (33.4: "one time bonus").
+    if (auNewWayForwardGranted(G)) G.powers.AU.manpower += 1;
+    // GE Imperial Germany: the one-time +1 granted at the first end phase after
+    // unification stays on top of the key track.
+    if (G.persistent.imperialGermany === "granted") G.powers.GE.manpower += 1;
+    // A106 The Young Turks: permanent +1 Turkish manpower.
+    if (G.persistent.otTwoElite === true) {
+      G.powers.OT.manpower += Number(G.persistent.otManpowerBonus ?? 1);
+    }
   }
   // 3.3.1: power projection derives from port control and naval units, so refresh the
   // cached track in the same pass as the keys. Idempotent; `finishBattle` and
