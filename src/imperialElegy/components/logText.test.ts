@@ -51,6 +51,7 @@ const SAMPLES: Record<string, LogTextEntry> = {
     },
   },
   francoPrussianFought: {key: "francoPrussianFought", power: "FR", args: {}},
+  francoPrussianTrackMarker: {key: "francoPrussianTrackMarker", power: "FR", args: {turn: 4, delta: -1, cardMarkers: -1}},
   gwBuildPointSpent: {key: "gwBuildPointSpent", power: "GE", args: {field: "stability", remaining: 6}},
   altGwUnitsPlaced: {key: "altGwUnitsPlaced", power: "GE", args: {count: 7}},
   buildPointsGranted: {key: "buildPointsGranted", power: "GE", args: {points: 7}},

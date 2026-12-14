@@ -3981,6 +3981,18 @@ const FORMATTERS: Record<string, Formatter> = {
   francoPrussianFought: (entry, locale) =>
     withActor(entry, locale, "will fight the Franco-Prussian War.", "将进行普法战争。"),
 
+  francoPrussianTrackMarker: (entry, locale) => {
+    const turn = num(entry.args?.turn);
+    const delta = num(entry.args?.delta);
+    const markers = num(entry.args?.cardMarkers);
+    return withActor(
+      entry,
+      locale,
+      `applies the ${delta} card marker placed on turn ${turn} (now ${markers} card markers).`,
+      `结算第 ${turn} 回合轨道上的 ${delta} 抽牌标记（当前 ${markers} 个抽牌标记）。`,
+    );
+  },
+
   gwBuildPointSpent: (entry, locale) => {
     const field = str(entry.args?.field);
     const remaining = num(entry.args?.remaining);
