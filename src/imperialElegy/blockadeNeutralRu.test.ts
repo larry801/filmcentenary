@@ -1,11 +1,12 @@
 /**
- * 17.1 / 29.1 — "the RU player, and players allied to RU" may use the
- * Trans-Siberian Railroad instead of the ordinary Pacific sea route.
+ * 17.1 / 29.1 — the TSRR Pacific gate is about *this war's* participants
+ * (4.9.4), not the 8.x alliance-track boxes.  Under 29.1 only RU itself is
+ * gated, so an RU ally keeps its ordinary Pacific route; under 17.1 the war's
+ * RU allies are gated too.
  *
  * `allied()` answers the 8.x alliance-track question (the same box counts as
- * allied before either joins the war), but the blockade gate is about *this
- * war's* participants (4.9.4), so a neutral RU must not silently disable the
- * Pacific route of the other alliance's members.
+ * allied before either joins the war), but a neutral RU must not silently
+ * disable the Pacific route of the other alliance's members.
  */
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState} from "./types";
@@ -50,18 +51,19 @@ test("a neutral RU does not block the opposing alliance's own Pacific route", ()
   expect(allied(G, "UK", "RU")).toBe(true);
   // The TSRR gate must only count an RU *belligerent ally of this war*.
   expect(tsrrConnectionUsable(G, "UK")).toBe(false);
-  expect(blockadeTrace(G, "UK")).toContain("pacific-ocean");
-  expect(blockadedAt(G, "UK")).toBe(false);
+  expect(blockadeTrace(G, "UK", "29.1")).toContain("pacific-ocean");
+  expect(blockadedAt(G, "UK", "29.1")).toBe(false);
 });
 
-test("an actual RU war ally still needs the completed railroad", () => {
+test("an actual RU war ally keeps its own Pacific route under 29.1", () => {
   const G = gw(["GE", "RU", "UK"], ["FR"]);
   G.powers.UK.alliance = G.powers.RU.alliance = "teCommitted";
   expect(tsrrConnectionUsable(G, "UK")).toBe(false);
-  expect(blockadeTrace(G, "UK")).not.toContain("pacific-ocean");
+  // 29.1 prints only the RU player, so the ally's sea route is not gated.
+  expect(blockadeTrace(G, "UK", "29.1")).toContain("pacific-ocean");
   G.powers.RU.tsrr = true;
   expect(tsrrConnectionUsable(G, "UK")).toBe(true);
-  expect(blockadeTrace(G, "UK")).toContain("pacific-ocean");
+  expect(blockadeTrace(G, "UK", "29.1")).toContain("pacific-ocean");
 });
 
 test("a peace-time neutral RU does not turn a belligerent into an 'RU ally'", () => {

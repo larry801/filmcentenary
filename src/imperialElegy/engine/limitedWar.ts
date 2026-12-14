@@ -2958,7 +2958,7 @@ export const demobilizeWar = (
     (power) =>
       !knockedOut.has(power) &&
       !(majorVictorySide !== null && sidePowers(war, majorVictorySide).includes(power)) &&
-      blockadedAt(G, power),
+      blockadedAt(G, power, "17.1"),
   );
   for (const power of blockaded) {
     G.powers[power].cardMarkers -= 1;
