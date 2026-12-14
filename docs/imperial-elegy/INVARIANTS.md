@@ -1,396 +1,175 @@
-# Invariant catalog
+# 不变量目录
 
-**Snapshot:** 2026-12-08. Scope: `A` (structural), `B` (printed-rule state) and `E`
-(terminal) are implemented and gating; a `C` (transition) subset is implemented,
-shipping as `warn` until a census earns it `error`; `D` (protocol) has determinism,
-validator agreement, view privacy, view playability and random-call accounting, with
-the last non-card pairing catalogued below.
+范围：`A`（结构守恒）、`B`（印刷规则状态）与 `E`（终局）已实现并作为门禁；`C`（状态转移）实现了子集，除 `C11` 为 `warn` 外均为 `error`；`D`（协议）包含确定性、验证器一致性、视图隐私、视图可玩性与随机调用扫描。
 
-The self-play harness already proved the engine does not crash, does not deadlock and
-does not refuse its own legal moves; this catalog covers the other half, that the states
-it produces are ones the printed rules allow. It replaces six ad-hoc `harness.ts` checks.
+**范围例外**：线上桌面修正模式（`G.tabletop`、仅主持人可用的 `tabletop*` moves）允许记录印刷规则不产生的状态；本目录只描述引擎驱动的对局。
 
-**Scope exception.** The online **tabletop correction mode** (`G.tabletop`, the host-only
-`tabletop*` moves) deliberately lets a host record a state the printed rules may not have
-produced: the table is the authority there. The catalog therefore describes engine-driven
-play only; a census never dispatches a correction move, and a corrected match is expected
-to be judged by its own table, not by these invariants.
-
-## Commands
+## 命令
 
 ```sh
-# the gate: six modes x three seeds = 18 runs, 19 200 steps, ~566 s on ubuntu-24.04
-# (CI job ~10 min). Narrower local loop: set IE_MODES=campaign,war IE_SEEDS=IE-SIM-1.
+# 门禁：6 模式 × 3 种子 = 18 轮，19200 步（CI 约 10 分钟）
+# 本地缩短：IE_MODES=campaign,war IE_SEEDS=IE-SIM-1
 npx jest --testPathPatterns "tools/ie-sim/invariants" \
   --testPathIgnorePatterns "/node_modules/" --runInBand
 
-# the D determinism gate (~2 min)
+# D 确定性门禁
 npx jest --testPathPatterns "tools/ie-sim/determinism" \
   --testPathIgnorePatterns "/node_modules/" --runInBand
 ```
 
-## Layout
+## 布局
 
-| path | role |
+| 路径 | 作用 |
 | --- | --- |
-| `src/imperialElegy/testing/invariants/types.ts` | `Violation`, `Invariant`, levels and severities |
+| `src/imperialElegy/testing/invariants/types.ts` | `Violation`、`Invariant`、级别与严重度 |
 | `src/imperialElegy/testing/invariants/structural.ts` | `A01`–`A16` |
-| `src/imperialElegy/testing/invariants/printed.ts` | `B` group (printed-rule state) |
-| `src/imperialElegy/testing/invariants/transition.ts` | `C` group (transition) and `E` group (terminal) |
-| `src/imperialElegy/testing/invariants/index.ts` | registry, `checkAll`, report formatting |
-| `src/imperialElegy/testing/hash.ts` | stable serialization + FNV-1a state hash |
-| `src/imperialElegy/invariants.test.ts` | per-constraint positive and negative cases, in `yarn test` |
-| `tools/ie-sim/invariants.test.ts` | census over seeds x modes, baseline ratchet, warn report |
-| `tools/ie-sim/determinism.test.ts` | the `D` determinism gate: two runs of one seed must hash identically |
-| `tools/ie-sim/views.test.ts` | `D02`/`D03`: a redacted view leaks no private card and answers every gate as the master does |
-| `src/imperialElegy/engineDeterminism.test.ts` | `D04`: a static scan of the reducer-reachable modules for ambient randomness or clock reads |
-| `src/imperialElegy/validatorAgreement.test.ts` | `D01`: each card and phase gate agrees with the move it guards |
-| `tools/ie-sim/harness.ts` | runs the cheap set after every action, the full set at phase boundaries and every 25th step |
-| `docs/imperial-elegy/invariants.baseline.json` | the recorded, triaged breaks |
+| `src/imperialElegy/testing/invariants/printed.ts` | `B` 组 |
+| `src/imperialElegy/testing/invariants/transition.ts` | `C` 组与 `E` 组 |
+| `src/imperialElegy/testing/invariants/index.ts` | 注册表、`checkAll`、报告格式 |
+| `src/imperialElegy/testing/hash.ts` | 稳定序列化与 FNV-1a 状态哈希 |
+| `src/imperialElegy/invariants.test.ts` | 每条约束的正/反例，随 `yarn test` 运行 |
+| `tools/ie-sim/invariants.test.ts` | 按种子×模式普查、基线棘轮、warn 报告 |
+| `tools/ie-sim/determinism.test.ts` | `D` 确定性门禁：同种子两次运行哈希一致 |
+| `tools/ie-sim/views.test.ts` | `D02`/`D03`：裁剪视图不泄露私牌，门控与主状态一致 |
+| `src/imperialElegy/engineDeterminism.test.ts` | `D04`：扫描 reducer 可达模块中的环境随机数与时钟读取 |
+| `src/imperialElegy/validatorAgreement.test.ts` | `D01`：卡牌与阶段门控和对应 move 一致 |
+| `tools/ie-sim/harness.ts` | 每个动作后跑 cheap 集，阶段边界和每 25 步跑 full 集 |
+| `docs/imperial-elegy/invariants.baseline.json` | 记录并分类的已知破例 |
 
-The checks live under `src/` — not `tools/` — so `yarn test` runs the per-constraint
-cases; nothing imports `testing/` from `game.ts`, so it tree-shakes out of the bundle.
+检查代码在 `src/` 下，使 `yarn test` 运行逐条用例；`game.ts` 不引用 `testing/`，打包时可被摇树移除。
 
-## Levels and severities
+## 级别与严重度
 
-- **cheap** — one state in isolation, no cloning; 0.17–0.22 ms on a 129–215 KB
-  state. Runs after every dispatched action.
-- **full** — adds the board recompute (`A07`) and the whole-state walk (`A16`):
-  6.0 ms on the 215 KB end state of a 1369-step campaign at a phase boundary
-  (3.4 ms the walk, 2.2 ms the JSON round trip) and 3.7 ms on a cadence step. Runs
-  at every boundary and every 25th step — 106 passes, 53 of them boundaries.
-- **error** fails the census (impossible under the printed rules); **warn** reports
-  without gating (the state is legal transiently, or the check is a known subset).
+- **cheap**：单状态检查，不克隆；每个派发动作后运行。
+- **full**：额外做棋盘重算（`A07`）与整状态遍历（`A16`）；阶段边界与每 25 步运行。
+- **error**：失败即门禁失败（印刷规则下不可能出现）；**warn**：只报告不拦截（瞬时合法状态或已知子集检查）。
 
-In that run the reducer took 26.4 s of 31.2 s and all invariant passes 0.9 s (0.49 s
-`A16`), so per-pass cost, not a per-step budget, is the number to reason about.
+## A — 结构守恒
 
-## A — structural conservation
+每个动作后、所有阶段均成立。
 
-Every check holds after *every* action in every phase.
-
-| id | rule | level | severity | asserts |
+| id | 规则 | 级别 | 严重度 | 断言 |
 | --- | --- | --- | --- | --- |
-| A01 | 9.x / 10.x | cheap | error | a card is in at most one of deck, discard, removed, delayedCards, hand, cpChain, industryCard, gwCard. `homeCards` is a permanent pool, not a zone (10.4) |
-| A02 | 9.x | cheap | error | no zone lists an entry twice; `pending` and `pendingStack` ids are unique |
-| A03 | 5.x | cheap | error | `G.units` and every `space.units` list agree in both directions; a reserve counter is off the board; no unit is in two spaces |
-| A04 | 5.1 / 5.3 / 5.4 | cheap | error | steps are 1 or 2; elite counters have exactly one; `naval` matches the kind; squadrons/dreadnoughts sit in a naval box or port. An army *may* sit in a box (12.3, 19.10) |
-| A05 | 4.2 | full | error | no power holds more counters of a kind than its pool (naval limits included, EF/elite-colonial EF share one pool) |
-| A06 | 7.1 / 7.2 / 7.4 / 3.7 | cheap | error | stability 0..6, manpower/secondary >= 0, industry >= 0, keys >= 0, `wtt` 0..`worldTensionMax`, `cpRemaining` >= 0 |
-| A07 | 4.7 / 7.2 | full | error | at the start of a campaign turn, territorial/colonial/arab keys equal a `recomputeTracks` of the board (7.2 recomputes them in the end phase) |
-| A08 | 5.5 / 19.9 | cheap | **warn** | armies <= the space's stacking limit (3 main map, 2 submaps, 2 Ottoman home), ships in a port <= 4. 5.5.3 lets a retreating stack exceed it until its owner's next impulse |
-| A09 | 12.12 | cheap | error | fort level 1..3 and forts only on the main map (the Indian fort of 33.2.3 is exempt). The three-fort cap is **not** asserted |
-| A10 | 12.14 | cheap | error | a CP chain holds at most two cards and never the industry card |
-| A11 | 4.2.1 | cheap | **warn** | at most five distinct minor allies per player. Errata 13.4.5 (Bismarck) allies past the cap and the state does not record the path |
-| A12 | 8.4 | cheap | error | at most three player powers per alliance; Italy and the US are exempt by the rule. Each recorded `defenderShift.forced` or `coDefenderShift.forced` explains one member while that defender still sits in the alliance; an unexplained fourth is a break, and a fifth needs two records |
-| A13 | pending.ts | cheap | error | every decision has a player owner, a known kind, and non-empty options with unique ids |
-| A14 | 2.1 / 24.1 | cheap | error | phase in the enum, turn 1..8, GW turn 0..6, `activePower` a power, `turnIndex` a non-negative integer, `passed` duplicate-free |
-| A15 | 15 / 19 / 24 / 25 | cheap | error | a live battle names existing spaces, a player attacker, a known kind and stage, a non-empty main attack, and waits on a pending decision; its `forceOwners` snapshot matches each main list, support groups name existing spaces with units and a whole non-negative FP, and every referenced counter still on the board is a land unit in a land battle or a ship in a naval battle; a land battle never targets a naval box and a naval battle is fought in boxes or ports (15.4.2 lets `defender` hold a non-player control id and `defenderNonPlayer` is never a player); a live Great War's lists hold only powers, and no power is belligerent and neutral at once |
-| A16 | sync | full | error | no `NaN`, `Infinity`, function, `Map`/`Set` or class instance; no `undefined` array entry. One structural walk plus `JSON.parse(JSON.stringify(G))` at phase boundaries, which catches a `toJSON` or a cycle. A property explicitly set to `undefined` is *not* a break |
+| A01 | 9.x / 10.x | cheap | error | 一张牌最多属于牌堆、弃牌堆、移除区、`delayedCards`、手牌、`cpChain`、工业牌、GW 牌之一；`homeCards` 是永久池而非区域（10.4） |
+| A02 | 9.x | cheap | error | 任何区域无重复条目；`pending` / `pendingStack` id 唯一 |
+| A03 | 5.x | cheap | error | `G.units` 与每个 `space.units` 双向一致；后备军计数片不在棋盘上；单位不同时位于两个空间 |
+| A04 | 5.1 / 5.3 / 5.4 | cheap | error | 步数为 1 或 2；精锐恰为 1 步；`naval` 与兵种一致；中队/无畏舰位于海军框或港口（陆军可位于海军框，12.3/19.10） |
+| A05 | 4.2 | full | error | 强国持有的某种计数片不超过其牌池（含海军上限；EF 与精锐殖民 EF 共用一池） |
+| A06 | 7.1 / 7.2 / 7.4 / 3.7 | cheap | error | 稳定度 0..6，人力/次级人力 ≥0，工业 ≥0，关键区 ≥0，`wtt` 0..`worldTensionMax`，`cpRemaining` ≥0 |
+| A07 | 4.7 / 7.2 | full | error | 战役回合开始时领土/殖民/阿拉伯关键区数与 `recomputeTracks` 一致 |
+| A08 | 5.5 / 19.9 | cheap | warn | 陆军不超过堆叠上限（主地图 3、子地图 2、奥斯曼本土 2），港口舰船 ≤4；5.5.3 允许败退堆叠超限至其拥有者下个行动轮 |
+| A09 | 12.12 | cheap | error | 要塞等级 1..3 且仅主地图（33.2.3 印度要塞豁免）；不检查三座要塞上限 |
+| A10 | 12.14 | cheap | error | CP 链最多两张牌且不含工业牌 |
+| A11 | 4.2.1 | cheap | warn | 每玩家最多五个不同小国盟友；勘误 13.4.5 可越过上限且状态不记录来源 |
+| A12 | 8.4 | cheap | error | 每同盟最多三个玩家强国；意大利/美国按规则豁免；`defenderShift.forced`/`coDefenderShift.forced` 记录可解释额外成员 |
+| A13 | pending.ts | cheap | error | 每个决策有玩家所有者、已知种类、非空且 id 唯一的选项 |
+| A14 | 2.1 / 24.1 | cheap | error | phase 在枚举内，回合 1..8，GW 回合 0..6，`activePower` 合法，`turnIndex` 非负，`passed` 无重复 |
+| A15 | 15 / 19 / 24 / 25 | cheap | error | 进行中的战斗空间存在、攻方为玩家、兵种/阶段已知、主攻非空并等待 pending；`forceOwners` 与主列表一致；支援组指向存在且有效 FP 的空间；引用的计数片在棋盘上则类型匹配（陆战不对海军框，海战只在框/港）；大战双方列表只有强国且无同时交战与中立者 |
+| A16 | sync | full | error | 无 `NaN`、`Infinity`、函数、`Map`/`Set`、类实例或 `undefined` 数组项；阶段边界做结构遍历加 JSON 往返 |
 
-### Known limits of the A group
+### A 组的已知边界
 
-- **A03**/**A05**: pinned units with `space === null` in no reserve list are not
-  reported (the engine holds eliminated and pre-placed counters that way), and
-  non-player pools (`nonPlayerCounterPool`: Italy, the US, the minors) are enforced
-  by the build paths but not asserted here.
-- **A08** stays `warn` because 5.5.3's requirement is the step loss, a `C` check; the
-  census's loudest case is two rebels dropped into an Ottoman home space holding two
-  (4/2), where they never move and the penalty waits for the owner's impulse.
-- **A09** does not assert 12.12's three-fort cap: the cap bounds `buildFort`, while a
-  card effect may also place a fort (`effects.ts`), so a state count cannot tell a
-  legal fourth fort from an illegal one.
-- **A11** stays `warn` because no field says whether a sixth minor ally came from
-  errata 13.4.5 (`applyMinorAidAlliance` deliberately skips the cap) or from a path
-  that skipped `canGainMinorAlly`. A12 no longer shares that limit: 8.2's primary and
-  co-defender shifts each record the player they moved, so the exception is countable.
-- **A15** does not assert `war`/`battle`/`gw` mutual exclusion: a battle against a
-  lone non-player minor is legal in the action phase without `G.war`, and a GW battle
-  has `G.gw` but no `G.war` (and a WTT-5 crisis can open the GW while a war is live).
-  It also does not require battle unit ids to be live: losses remove counters from
-  `G.units` while the battle is still open, and three sampled eliminations were not in
-  `battle.casualties`; the land/naval unit-kind check only sees ids still on the board.
-  Only a land battle's target is checked against naval boxes — an amphibious attacker
-  may start in one.
+- `A03`/`A05` 不报告 `space === null` 且不在任何后备列表中的计数片（引擎这样保存已消灭或预置计数片），也不断言非玩家池（意大利、美国、小国）。
+- `A08` 保持 warn：5.5.3 的步数损失由 `C` 检查；最响的情况是两个叛军进入已有两军的奥斯曼本土空间（4/2），在拥有者行动轮前不移动。
+- `A09` 不断言 12.12 的三要塞上限：上限约束 `buildFort`，但卡牌效果也可放置要塞。
+- `A11` 保持 warn：无字段区分第六个小国盟友来自勘误 13.4.5 还是绕过 `canGainMinorAlly` 的路径。
+- `A15` 不断言 `war`/`battle`/`gw` 互斥（单独面对非玩家小国的战斗无需 `G.war`；大战战斗有 `G.gw` 无 `G.war`；WTT 5 危机可在战争中开启 GW），也不要求战斗单位 id 仍存活（战损在战斗结束前移除计数片）；只有陆战目标检查海军框。
 
-## B — printed-rule state (implemented subset)
+## B — 印刷规则状态（已实现子集）
 
-The printed rules a *single state* can adjudicate. Everything that needs the previous
-state is left to `C`, and everything a card effect may legally override is a limit
-below rather than an error.
+只检查单个状态能裁定的规则；需要前一状态的留给 `C`，卡牌效果可合法覆盖的作为已知边界。
 
-| id | rule | level | severity | asserts |
+| id | 规则 | 级别 | 严重度 | 断言 |
 | --- | --- | --- | --- | --- |
-| B02 | 10.4 / 11.1 / 11.2 | cheap | error | each home card belongs to one seat's pool, no pool lists a card twice, and a selected home card is one of its own seat's |
-| B04 | 12.1 / 14.3 / 26.2 | cheap | error | war and Great War budgets — live and archived — are whole, non-negative CP |
-| B07 | 13.x / 14.x | cheap | error | the attacker is a player, the defender is a player or the non-player control id `minorTarget` implies (`IT` for Italy), a war's allies are player powers listed once, the two sides are disjoint, its objectives exist and are unique, and its aim is liberation/unification/conquest or unchosen |
-| B10 | 20.1–20.12 | cheap | error | end-phase progress exists only in the end phase, its cursor is inside the twelve printed steps, 20.1's settlement list holds each power once, and the 20.9/20.11 cursors are inside their orders |
-| B18 | 29.1 | cheap | error | industry never exceeds its blockade maximum; a stored maximum is a whole number, at least 3, and no higher than the printed display maximum |
-| B22 | 33.x | cheap | error | characteristic markers sit only on the owning power: GE `unified`; RU `tsrr`/`scorchedEarth`; OT `jihad`; UK `indiaStable`/`indiaIndependent`; FR `cityOfLight`/`government` |
-| B23 | 13.0 / 15.5 / 17.0 | cheap | error | a war's `status` is one of the five printed rungs (`warAim`, `alliance`, `maneuver`, `victory`, `done`), and every war in `G.wars` is `done` |
-| B24 | 16.3 / 17.0 / 20.7 | cheap | error | `truceTurns` is a whole number 0..2: `createWarState` starts at 2, `applyVictoryOutcome` writes 1 or 2, and 20.7 only decrements |
-| B25 | 15.5 / 16.1 | cheap | error | `victor` is `attacker`, `defender` or null, and a present `victoryPrimary` is one of `major`/`normal`/`defensive`/`negotiated`/`whitePeace` |
-| B26 | 16.2 | cheap | error | every entry in `treaties` and `treatyTargets` is a printed treaty option, and no option appears twice in either list |
-| B27 | 25.2 / 29.3 | cheap | error | the Great War's two alliances are disjoint, both inside the belligerents, and neither lists a power that is still neutral |
-| B28 | 26.1 | cheap | error | a card in `gw.combatCardsInFront` is a real GW combat card, sits in front of a player power, has a boolean `faceup`, and no card id appears twice |
-| B29 | 27.4 / 27.6 | cheap | error | 27.4's neutral-impulse order holds distinct player powers with a cursor inside `0..order.length`; 27.6's queue has mode `stability`/`vp`, a player power and a whole GW turn |
-| B30 | 21.0 / 21.1 | cheap | error | a rebellion's `step` is 0 or 1, it names a nationality, and every id in `rebels` is a distinct live `rebelArmy` (one-way half only) |
-| B31 | 21.0 | cheap | error | a rebel army listed by a space still stands in that space. Placement writes the record in the same space, `removeUnit` clears it (combat retreats rebels through `removeUnit`), and 32.5's displacement skips `REBEL:` owners |
+| B02 | 10.4 / 11.1 / 11.2 | cheap | error | 每张本土牌属于一个席位的池且不重复；选中的本土牌属于本席位 |
+| B04 | 12.1 / 14.3 / 26.2 | cheap | error | 战争与大战预算（现存与归档）为非负整数 CP |
+| B07 | 13.x / 14.x | cheap | error | 攻方为玩家，守方为玩家或 `minorTarget` 隐含的非玩家 id（意大利为 `IT`）；盟友为玩家强国、不重复、双方不相交；目标存在且唯一；战争目标合法或未选择 |
+| B10 | 20.1–20.12 | cheap | error | 结束阶段进度仅出现在结束阶段，游标在十二步内，20.1 列表每强国一次，20.9/20.11 游标在顺序内 |
+| B18 | 29.1 | cheap | error | 工业不超过封锁上限；记录的上限为整数、≥3 且不超过印刷显示上限 |
+| B22 | 33.x | cheap | error | 特性标记只属于拥有者（GE `unified`；RU `tsrr`/`scorchedEarth`；OT `jihad`；UK `indiaStable`/`indiaIndependent`；FR `cityOfLight`/`government`） |
+| B23 | 13.0 / 15.5 / 17.0 | cheap | error | 战争 `status` 为五个印刷阶段之一（`warAim`、`alliance`、`maneuver`、`victory`、`done`），`G.wars` 中每场战争均为 `done` |
+| B24 | 16.3 / 17.0 / 20.7 | cheap | error | `truceTurns` 为 0..2 的整数（创建为 2，结算写 1 或 2，20.7 只递减） |
+| B25 | 15.5 / 16.1 | cheap | error | `victor` 为 `attacker`/`defender`/null；`victoryPrimary` 为 `major`/`normal`/`defensive`/`negotiated`/`whitePeace` 之一 |
+| B26 | 16.2 | cheap | error | `treaties` 与 `treatyTargets` 中每项为印刷条约选项且不重复 |
+| B27 | 25.2 / 29.3 | cheap | error | 大战两同盟不相交、均在交战方中，且不列出仍中立的强国 |
+| B28 | 26.1 | cheap | error | `gw.combatCardsInFront` 中的牌是真实 GW 战斗牌、位于玩家强国前方、`faceup` 为布尔值且不重复 |
+| B29 | 27.4 / 27.6 | cheap | error | 27.4 中立行动顺序为不同玩家强国且游标在 `0..order.length`；27.6 队列模式为 `stability`/`vp`、玩家强国与整数 GW 回合 |
+| B30 | 21.0 / 21.1 | cheap | error | 叛乱 `step` 为 0/1，有国籍，`rebels` 中每个 id 是唯一的存活 `rebelArmy`（单向半集） |
+| B31 | 21.0 | cheap | error | 空间列出的叛军仍位于该空间（放置在同一空间写记录，`removeUnit` 清除，32.5 位移跳过 `REBEL:` 拥有者） |
 
-### Known limits of the B group
+### B 组的已知边界
 
-- **B01** (decade deals, card markers) and **B03** (one card per impulse) describe a
-  *change*, so they belong with `C`. **B05** (standing armies vs manpower, reserve
-  ceilings) and **B06** (the WTT declaration gates) bound an *action*, enforced in
-  `canRecruitIn`/`recruit` and the declaration validators, so they land with `D01`.
-- **B07** accepts a non-player control id for `defender` (15.4.2) and ties it to
-  `minorTarget`, but does not check that the objective count matches the aim.
-- **B18** reads the stored `maxIndustry` directly: `maxIndustryOf` clamps, so the
-  helper cannot report a bad stored value. `addReserve` models a step grant as whole
-  2-step counters, so how many steps Aux Armes grants is a rule-modelling question; the
-  4.2 pool is what this catalog can prove.
-- **B02** does not assert that home cards never enter deck or discard: `A01` treats
-  `homeCards` as a permanent pool outside the zones by design.
-- **B23** does not check that a live war's status matches its phase, because
-  `wartimeBegin` preserves `alliance`/`maneuver`/`victory` across a re-entry. **B25**
-  does not require a victor once a war is `victory`: `surrender` leaves the status set
-  with an outgoing decision open, and `applyVictoryOutcome` classifies a step later.
-- **B26** checks only option *names*; the 16.2 non-primary cap needs `treatyTargets`
-  to agree with the losing side. **B27** does not assert `te ∪ ta === belligerents`:
-  30.1 removes an eliminated power from all three lists in one write, so an older
-  save can hold a belligerent in neither alliance.
-- **B29** does not require the order to be a subset of `neutrals`:
-  `joinNeutralAlliance` filters an entering neutral out while the list stays as it was.
-- **B30** keeps the existence half a one-way subset: setup places a rebel army with
-  no rebellion record, an exhausted pool can leave a record with no army, and the
-  record's `minor` does not always name the unit's owner. **B31** can be an error
-  because no path moves a rebel: creation writes the record where the unit stands,
-  elimination clears it, and displacement skips rebels.
+- 变更类规则留给 `C`：十年发牌/卡标记、每行动轮一张牌；动作边界（常备军与人力、后备上限、宣战 WTT 门控）由 `D01` 验证 move 门控。
+- `B07` 接受 15.4.2 的非玩家守方 id 并绑定 `minorTarget`，但不检查目标数量是否匹配战争目标。
+- `B18` 直接读取存储的 `maxIndustry`（`maxIndustryOf` 会钳制，无法报告坏值）；`addReserve` 按整 2 步计数片建模，步骤授予数量的规则建模不在本检查内。
+- `B02` 不断言本土牌不进入牌堆/弃牌堆（`A01` 把 `homeCards` 视为区域外永久池）。
+- `B23` 不检查进行中战争的 status 与阶段匹配（`wartimeBegin` 保留 `alliance`/`maneuver`/`victory`）；`B25` 不要求 `victory` 必有 victor（`surrender` 后尚有出站决策，`applyVictoryOutcome` 下一步分类）。
+- `B26` 只检查选项名；非主要方上限需要 `treatyTargets` 与败方一致。`B27` 不断言 `te ∪ ta === belligerents`（30.1 一次性移除被消灭方，旧存档可能某交战方不在任何同盟）。
+- `B29` 不要求顺序是 `neutrals` 子集（`joinNeutralAlliance` 会过滤新加入的中立方）。
+- `B30` 只要求存在性单向子集：设置可放置无叛乱记录的叛军，耗尽池可留下无军队的记录，记录的 `minor` 不总等于单位拥有者。
 
-## C group — transition (implemented subset)
+## C 组 — 状态转移（已实现子集）
 
-Every check compares the state an action produced against the state it ran on
-(`CheckContext.before`) and is a no-op when `before` is absent — which keeps the direct
-`checkAll(fresh)` calls and the card sweeps unchanged — at the `cheap` level.
+比较动作产生的状态与执行前状态（`CheckContext.before`），无 `before` 时不生效，均为 cheap 级别。
 
-| id | rule | severity | asserts |
+| id | 规则 | 严重度 | 断言 |
 | --- | --- | --- | --- |
-| C01 | move dispatch | error | a refused action — an `INVALID_MOVE`, or a dispatch that returned its input unchanged — leaves the state byte-identical. Read only when the harness says the action was refused |
-| C02 | 9.x | error | a card in `removed` does not reappear in a live zone unless the action logs a line naming it (A027 Foreign Investment, 33.4 Dual Monarchy) |
-| C03 | 12.0 / 14.3 | error | the CP wallet grows only in the same action as a logged grant, a card play, or a change in the open decision; a cross-phase comparison is skipped |
-| C04 | 18.4 / 18.6 | error | a committed main-force army/ship that leaves the board during a battle appears in the battle's `casualties` (live) or `G.battleReport` (ended). An attached EC/EF destroyed with its army (18.6.2) is out of scope |
-| C05 | 7.x | error | stability, manpower, secondary manpower and industry move only in an action that adds a log entry or opens/closes/answers a decision. Key counts are excluded (`A07` checks them) |
-| C06 | 3.7 / 13.3 / 20.10 | error | world tension moves only with a log entry, a decision change or an end-phase step, and by at most two steps. The outbreak's assignment to 5 is skipped |
-| C07 | 4.7 / 12.11 / 12.12 / 13.x / 15.3 / 30.x | error | a space's control changes only with a log entry, a decision change or an end-phase step. Not asserted: that the new controller holds the space |
-| C08 | 8.0 / 8.2 / 8.6 | error | an alliance chit moves at most two boxes in one action (8.6's double shift is the printed maximum). The check does not judge whether the boxes were walked legally |
-| C09 | pending | error | an action closes at most one decision. Opening several is normal; losing two means one was resolved or dropped without its owner's answer |
-| C10 | 5.x / 12.3 / 12.15 / 15.2 / 27.x | error | a unit present in both states changes space only with a log entry, a decision change or an end-phase step. Distance and network are not judged |
-| C11 | pending | warn | a state that did not change keeps every decision id |
-| C12 | 2.2 / 25.5 / 33.5 | error | `powers[*].vp` moves only with a log entry, a decision change or an end-phase step, and `G.scores` only appears in an explained action |
+| C01 | move 派发 | error | 被拒绝的动作（`INVALID_MOVE` 或返回输入不变）使状态逐字节不变（仅在 harness 判定被拒时读取） |
+| C02 | 9.x | error | `removed` 中的牌不重新出现在活跃区域，除非动作日志按名记录（A027 Foreign Investment、33.4 Dual Monarchy） |
+| C03 | 12.0 / 14.3 | error | CP 钱包只在与已记录授予、出牌或开放决策变更同一动作中增长；跨阶段比较跳过 |
+| C04 | 18.4 / 18.6 | error | 战斗期间离开棋盘的主战陆军/舰船出现在战斗 `casualties` 或 `G.battleReport`；随陆军销毁的挂靠 EC/EF 不在范围 |
+| C05 | 7.x | error | 稳定度、人力、次级人力与工业只在有日志条目、决策变更或结束阶段步骤的动作中变化；关键区数不计入（由 `A07` 检查） |
+| C06 | 3.7 / 13.3 / 20.10 | error | 世界紧张只在有日志、决策变更或结束阶段步骤时变化，单动作最多 2 步；爆发设为 5 跳过 |
+| C07 | 4.7 / 12.11 / 12.12 / 13.x / 15.3 / 30.x | error | 空间控制只在有日志、决策变更或结束阶段步骤时变化；不检查新控制者是否实际占有 |
+| C08 | 8.0 / 8.2 / 8.6 | error | 同盟指示物单动作最多移两格（8.6 双移为印刷上限）；不判断移动路径是否合法 |
+| C09 | pending | error | 一个动作最多关闭一个决策（打开多个正常；同时丢失两个意味着有决策未经所有者回答被解析或丢弃） |
+| C10 | 5.x / 12.3 / 12.15 / 15.2 / 27.x | error | 两状态都存在且改变空间的单位须有日志条目、决策变更或结束阶段步骤；不判断距离与网络 |
+| C11 | pending | warn | 状态未变化时所有决策 id 保持不变 |
+| C12 | 2.2 / 25.5 / 33.5 | error | `powers[*].vp` 仅在有日志、决策变更或结束阶段步骤时变化，`G.scores` 只在有解释的动作中出现 |
 
-**Known limits of C.** C01 cannot see a refusal that returned normally and mutated
-`G` (boardgame.io rolls back only `INVALID_MOVE`, which is why the check exists).
-C03 treats a changed decision as an explanation, since a grant inside a resolution is
-invisible to a caller, and C09's "closed" is the only provable half. A per-effect
-attribution whitelist was dropped: a probe's 26 silent deltas all sat inside an open
-crisis decision's chain.
+**C 组已知边界**：`C01` 看不到正常返回却修改了 `G` 的拒绝（boardgame.io 只回滚 `INVALID_MOVE`）；`C03` 视决策变更为解释（解析内的授予对调用方不可见）；`C09` 只证明“关闭”这一半。
 
-### The C delta rules
+**C delta 规则**：
 
-- **C06 — `G.wtt`.** Deltas are −2 … +2 per action, clamped to `0..worldTensionMax`;
-  0 is not a change. Upwards: 13.3's war of conquest (+1, `warDeclared`) and event
-  effects (+1, `wttMax`; two cards print it twice in one action, reaching +2).
-  Downwards: 20.10's end phase (−1, the advancing step is the witness), A067
-  International Conference / World's Fair (−1/−2, `worldsFairResolved`) and event
-  effects (−1, `cardPlayed`). An increase reaching 5 need not open a crisis roll, and
-  the four direct assignments (`G.wtt = 5` at the GW outbreak, `G.wtt = 4` on the
-  International Conference and the GW setup paths) are A06/E05's business. Evidence:
-  85 changes, 0 silent; the ±2 bound is the printed maximum, not an observed one, so
-  the check stays `warn`.
-- **C07 — `G.spaces[*].control`, cascade included.** The new controller need not hold
-  the space (`treatyApplied`, `auctionCardsRevealed`, `gwColonialTransfer`), and
-  anything stronger (13.1 objectives, 16.2 treaty terms) is a B-group rule model.
-  Evidence: 106 changes, 24 silent — all 24 `resolvePending` with an open action-phase
-  decision, all 24 passing C05's decision-change test — and a cascade reports per
-  space.
-- **C08 — `G.powers[*].alliance`.** Two boxes along the five-box track is the printed
-  maximum (8.2/8.3 move one, 8.6 two only on a 10+ differential); the action that
-  makes `G.gw.active` true is skipped and a refused action is C01's. Which boxes were
-  walked is A12's job (8.1.3's barrier, 8.4's cap); a `steps: 2` requirement was
-  rejected because `formAlliances` (25.2.2), `joinNeutralAlliance` (29.3/23.x) and
-  `removeGwSurrenderMarkers` (30.1) each place a chit two boxes with no resolution
-  behind it. Evidence: 133 changes, 0 silent, so it stays `warn`.
-- **C10 — `G.units[*].space`.** Only the silent half is provable: distance is a rule
-  model (12.15 unlimited, 12.3's NMP budget, 15.2's march/rail, 27.x's GW maneuver,
-  5.7's displacement, 16.x/17.x redeployment) and A03/A08 hold the placement shape.
-  The key list is "entries this action added", not a cause, so the check accepts *any*
-  entry or a decision change. Evidence: 1266 changes, 0 silent — a narrower probe's
-  only 2 silent ones were rebel-army *placements* inside a crisis `resolvePending`,
-  which the check skips — and 33 of its 263 real moves were non-adjacent with an
-  explanation, so distance must not be asserted.
-- **C12 — `G.powers[*].vp`, `G.scores`.** Legal writes are `vp += delta` inside a
-  resolution (event `vp` effects, A110's provisional −1 and refund, 33.5 Second Rome's
-  +2, 25.5's outbreak goal score) and `G.scores` only in
-  `finishGame`/`finishScenario`; `scoreGame`'s arithmetic is E06's fixture. Evidence:
-  a first probe found 11 `vp` changes, 0 silent; a wider sweep (six seeds,
-  campaign/chaos/war/greatWar) found 34 in-loop changes across
-  `gwOutbreakDiscard`, `outbreakGoalTopUp`, `jihadMarkersGained`, `gwItalyOutbreak`,
-  `nationalWillEc*`, `gwNeutralEntry`, `minorAlliance`, `cardRemoved` and `crisisRoll`,
-  all explained, plus 41 `vp` changes in an eight-seed replay of the setup outbreak
-  action (six seats scoring at once); 4 `G.scores` writes, all with `gameOver`. The
-  writers the sweep never reached — A110's provisional −1/refund, 33.5's Second Rome
-  +2 and GW-10's exhaustion vp mode — are driven directly in `invariants.test.ts`
-  (each logs `cardPlayed`, `extremeMilitarismRefund`, `secondRomeVp` or
-  `gwExhaustionActivated` in the same action, C12 silent); no card uses the generic
-  `vp` effect, so that path cannot write in a real game today. The greatWar census
-  fires `simOutbreak` before it observes, so the 25.5 write is invisible there;
-  campaign games cover it only when they reach the outbreak.
+- `C06`：`G.wtt` 单动作 −2..+2 并钳制到 `0..worldTensionMax`；上升来自 13.3 征服宣战（+1 `warDeclared`）与事件（+1 `wttMax`，两张牌同一动作可 +2）；下降来自 20.10（−1，以推进步骤为证）、A067/World's Fair（−1/−2，`worldsFairResolved`）与事件（−1 `cardPlayed`）。达到 5 不必打开危机掷骰；四处直接赋值（爆发 `G.wtt = 5`、国际会议与 GW 设置 `G.wtt = 4`）由 `A06`/`E05` 负责。
+- `C07`：新控制者不必占有空间（`treatyApplied`、`auctionCardsRevealed`、`gwColonialTransfer`），更强的占领/条约建模属于 `B` 组；级联按空间分别报告。
+- `C08`：五格轨道上最多两格（8.2/8.3 一格，8.6 仅差值 10+ 两格）；使 `G.gw.active` 为真的动作与拒绝动作跳过；路径合法性属于 `A12`。
+- `C10`：只证明无静默变化；距离是规则模型（12.15 无限、12.3 NMP 预算、15.2 行军/铁路、27.x 大战机动、5.7 位移、16.x/17.x 再部署），放置形态由 `A03`/`A08` 检查。
+- `C12`：合法写入包括解析内的 `vp += delta`（事件、A110 临时 −1 与退还、33.5 第二罗马 +2、25.5 爆发目标得分）与仅 `finishGame`/`finishScenario` 中的 `G.scores`；`scoreGame` 算术由 `E06` 固定。
 
-**Promotion.** Every C check is `error` except `C11`. Promotion is per check on its
-own measured population: the coverage probe (two seeds, six modes, 12 772 steps, plus
-a three-seed C01/C02 sweep of 18 074 steps) saw 1146 same-phase CP increases with no
-C03 hit, 41 committed counters removed in battle with C04 recording every one, and 376
-display-track changes with no silent C05 write. C12 earned it with 34 in-loop plus 41
-setup-replay `vp` changes, all explained, and direct fixtures for 33.5 Second Rome,
-A110's provisional −1/refund and GW-10's exhaustion mode. C09 earned it on 5438
-closed decisions in 21 201 actions (six seeds × four modes), none closing two. C01
-earned it on three real refusal paths (`resolvePending`, `playCard`, `recruit`)
-dispatched through the reducer, each leaving `G` byte-identical. C02 earned it when
-the A027 fixture exposed the one engine path that pulls a card out of `removed` with
-no naming line — `foreignInvestment` now logs `industrializeCard`, and the fixture
-drives the exception. A sweep over all six modes (29 443 actions) still saw 0
-refusals and 0 removed-card returns, so the in-game count is 0 by construction:
-those paths exist for human input, not for the bots. `C11` stays `warn`: its
-decision-stack comparison used to be unreachable (`sameState` skips any id change);
-it now runs on `sameExceptDecisions`, but no engine action produces silent decision
-churn, so it has fixture evidence only. B31 earned `error` on a three-seed × three-mode
-probe: 14 003 rebel-unit sightings and 2 928 rebellion states, with 22 rebel
-eliminations, 0 rebel space changes and 0 stale records, and an audit of every movement
-path (retreats and 32.5's displacement remove or skip rebels). A12 earned it on 5 189
-states with the cap live (three members, no forced shift in these seeds) plus
-`declarationShift` fixtures that drive the forced exception; its old one-per-side
-allowance would have hidden a fifth, so it now counts the defenders each record still
-explains, and `declareWar` records the co-defender's shift beside the primary's so the
-8.4 exception stays countable for both attacked powers. It
-also surfaced two pre-existing breaks: A05 (25.6's bonus reserve army was a standing
-`army` counter, now a `reserveArmy`) and E02 (30.0/30.1 let a seat killed mid-impulse
-keep `G.activePower`, git `af7faa5c`; the check now exempts exactly that state).
+## D 组 — 协议（已实现子集）
 
-## D group — protocol (implemented subset: determinism, validator agreement)
+- **D 确定性**：`tools/ie-sim/determinism.test.ts` 将同一种子通过 reducer 跑两次，在固定步间隔比较 `testing/hash.ts` 的 FNV-1a 摘要，并用第二个种子作阴性对照；大战路径单独一对。
+- **D01 验证器一致性**：`src/…/validatorAgreement.test.ts` 成对测试纯门控与对应 move——每张行动/本土牌 × `event`/`cp` 模式 × 六席位（`eventPlayability`/`cpPlayability` 与 `playCard` 必须一致，强制事件的 CP 打出即其事件）；每张响应牌 × 六席位（`responseCardEligibility`/`playResponseCard` 及已用行动轮）；每张 `IE-GW-*` × 两种模式 × 六席位（GW 回合 0、1）；阶段门控（recruit、constructFleet、placeInfluence、placeDiplomacy、minorAlliance、buildFort、placeMpit 在行动阶段可用，在 `wartime`/`gwManeuver` 被 `phaseActionProblem` 拒绝时同样被拒）。它证明门控与 move 一致，不证明门控建模了印刷规则；直接调用 move 的“未变化”不含 `card*NotPlayable` 日志行（`C01` 负责 reducer 回滚）。
+- **D02 不泄露**：`tools/ie-sim/views.test.ts` 对六模式、一种子、每 10 步的状态为各席位与观战者裁剪，要求不出现其他席位 `hand`、`goals`、`goalDeck`、`gwCard`、`outbreakGoalScores` 的牌 id，也不出现 `deck`、`gw.discard` 或隐藏顺序（日志除外）。按规则公开而排除：`homeCards`/`selectedHomeCard`（10.4）、`revealedGoals`（33.1）、`industryCard`（12.13）、`cpChain`（12.14）、已结算 `negotiation.shown`、`gw.impulse.cardId`、共享 `crisisIncitingCard` 戳。`delayedCards` id 隐藏，视图以 `delayedCardCounts` 代替（`privacy.test.ts` 固定）。观战裁剪日志提到某牌 id 不算泄露（`privacy.ts` 遮蔽未公开打出的牌）；反向方向也被断言。
+- **D03 视图可玩性**：同一套件要求所有者的裁剪视图（经 `ensureStateDefaults`）对 `eventPlayability`、`cpPlayability`、`responseCardEligibility`、`gwCardProblem` 与七类阶段门控回答与主状态一致（六种视图 × 六模式）。
+- **D04 随机调用审计**：`src/…/engineDeterminism.test.ts` 扫描 reducer 可达模块（`engine/`、`moves.ts`、`game.ts`、`configuration.ts` 及两个共享 helper）中的 `Math.random(`、`Date.now(`、`performance.now(`、无参 `new Date()` 与 `crypto.*`，失败时报告文件、行与原因；注释与测试剥离，`new Date(value)` 允许。
+- **harness 底层属性**：`tools/ie-sim/saveMigration.test.ts` 逐个删除文档化的可选字段并继续游玩；`tools/ie-sim/batch.test.ts` 报告未覆盖的 move/阶段（非门禁），崩溃、卡死或未完成对局失败；`tools/ie-sim/fullGame.test.ts` 与 `scenarios.test.ts` 要求每个印刷剧本到达最后回合或战争序列结束，且普查不因步数上限提前停止。
 
-**D — determinism.** `tools/ie-sim/determinism.test.ts` runs one seed twice through
-the reducer and compares `testing/hash.ts`'s FNV-1a digest at fixed step intervals,
-then runs a second seed as a negative control; the Great War path gets its own pair.
+## E 组 — 终局（已实现）
 
-**D01 — validator agreement.** `src/…/validatorAgreement.test.ts` (in `yarn test`,
-so the three CI shards run it) pairs each pure gate with the move it guards:
+`E01`–`E06` 为 `error`。
 
-- **Cards** — every action and home card × `event`/`cp` mode × six seats:
-  `eventPlayability`/`cpPlayability` must say `allowed` iff `playCard` returns
-  `undefined`, and `blocked` iff it returns `INVALID_MOVE` with nothing else
-  changed; `threw` is always a failure. A mandatory event's CP play *is* its event.
-- **Responses** — every response card × six seats against
-  `responseCardEligibility`/`playResponseCard`, plus the spent-impulse case.
-- **Great War cards** — every `IE-GW-*` card × both modes × six seats at GW turn 0
-  and 1 against `gwCardProblem`/`playGwCardMove` (GW-02's window closes on turn 0).
-- **Phase gate** — recruit, constructFleet, placeInfluence, placeDiplomacy,
-  minorAlliance, buildFort and placeMpit are legal in the action phase and refused
-  in `wartime`/`gwManeuver` wherever `phaseActionProblem` blocks them.
+| id | 规则 | 断言 |
+| --- | --- | --- |
+| E01 | 2.2 / 2.3 | 结果只列玩家强国，且有非空原因 |
+| E02 | 30.1 | 被消灭强国不持有决定席位，进行中对局中也不是行动方——除印刷窗口：行动轮中被消灭的席位保留 `activePower` 用一次 pass 结束其 GW 槽 |
+| E03 | 2.2.1 / 2.2.2 | 每个记录获胜者都有记录分数（教学无获胜者结果豁免）；不比较获胜者是否最高分（2.2.2 的大战加成与架空 GW 页允许获胜者低于中立） |
+| E04 | 2.2 / 2.3 / 12.0 | 结束的对局不保留开放决策、挂起决策、开放战斗或未花 CP；对 GW 牌故意不检查 |
+| E05 | 2.2.1–2.2.4 | 写入结果的阶段与原因族匹配：`endOfTurn<N>` 与教学无 VP 要求 `end`；`noGw:*` 要求 `end`；`greatWar:*`/`gwTurnLimit:*` 要求 `gameOver`；`tutorialNoVp` 还要求无获胜者；`autoVictory:*` 不声明阶段 |
+| E06 | 2.2.1 | 公开记分板 `G.scores` 与结果记录的分数逐强国一致（旧存档无分数行则豁免） |
 
-It proves the gate and the move agree, not that the predicate models the printed
-rule; `playCard`'s outer guards are preconditions the test sets up; and since it
-calls the move directly, "unchanged" excludes the `card*NotPlayable` log line (C01
-owns the reducer's rollback).
+不设门禁的一项：**已发出的大战牌**。所有到达 `gameOver` 的模式都会让六个席位各持一张 `gwCard`；`playerView` 隐藏其他席位牌的视图，印刷 2.2 无清理义务，故 `E04` 不检查该牌堆。普查不会到达 `tutorialNoVp` 或 Scenario 4 的 `noGw:*`，它们与 `autoVictory:*` 由 `src/…/invariants.test.ts` 用例覆盖。
 
-**D02 — no leak.** `tools/ie-sim/views.test.ts` (own CI step) redacts every sampled
-state — six modes, one seed, every 10th step — for each seat and the spectator, and
-requires no card id from another seat's `hand`, `goals`, `goalDeck`, `gwCard` or
-`outbreakGoalScores`, nor any `deck`, `gw.discard` or hidden ordering; the log is
-excluded. Public by rule, so excluded: `homeCards`/`selectedHomeCard` (10.4),
-`revealedGoals` (33.1), `industryCard` (12.13), `cpChain` (12.14), the settled
-`negotiation.shown` sides, `gw.impulse.cardId` (27.1/27.2) and the shared
-`crisisIncitingCard` stamp (23.1; every holder must be able to judge A67's ban on
-answering Impulsive Ruler). `delayedCards` ids are hidden too (10.1): the view carries
-`delayedCardCounts` instead, which `privacy.test.ts` pins. An id the spectator's
-redacted log still names is not a leak, since `privacy.ts` masks every card not played
-in the open; the reverse direction is asserted too, so the check is known sensitive.
+## 已编目但未实现
 
-**D03 — view playability.** The same suite requires the owner's redacted view (after
-`ensureStateDefaults`) to answer `eventPlayability`, `cpPlayability`,
-`responseCardEligibility`, `gwCardProblem` and the seven phase families through
-`phaseActionProblem` exactly as the master does, on all six views across the same six
-modes: D01 proves the gate matches the move, D03 that the view matches the gate. Kept
-out of the census: seven projections per step would several-fold the 10-minute shards.
+- **B**：十年发牌及卡标记（10.1–10.3）、每行动轮一张牌（12.0）、常备/后备上限（7.2/7.3/12.2）、宣战 WTT 门控（12.17.1）、停战到期（13.5）、领土转移（13.1–13.3）、各结束阶段步骤除游标外的义务（20.2–20.12）、21.x 叛乱的*控制*记账、意大利（22.x）、危机修正（23.2–23.4）、GW 爆发（25.x）、GW 行动轮（27.1–27.5）、殖民地战争（29.2）、投降与消灭（30.1/30.2）、机器人合法性（34.x）——多数是解析断言，需要 `C` delta。
+- **C**：无。**D**：`D01`–`D04` 已覆盖卡牌/阶段门控与协议属性，剩下的是非卡牌 move 的每个 helper 配对。**E**：原列表已清空；仍可增加 2.2.1/2.2.2 的规则模型（印刷平局与中立读法因剧本而异）。
 
-**D04 — random-call accounting.** `src/…/engineDeterminism.test.ts` (in `yarn
-test`) scans every reducer-reachable module (`engine/`, `moves.ts`, `game.ts`,
-`configuration.ts`, and the two shared helpers one level up) for `Math.random(`,
-`Date.now(`, `performance.now(`, argument-less `new Date()` and `crypto.*`, failing
-with file, line and the reason it breaks a replay. Comments and tests are stripped;
-`new Date(value)` parsing is allowed. A planted call in `engine/victory.ts` proved
-the scan reports it.
+## 基线棘轮
 
-**D underneath the harness** — three more properties, covered by suites already in
-CI:
+`invariants.baseline.json` 记录普查当前观察到的每个 `error` 破例，含规则引用、原因、欠修复代码指针及复现的种子/模式。
 
-- **save round-trip** — `tools/ie-sim/saveMigration.test.ts` deletes documented
-  optional fields one at a time and keeps *playing*, so a save that only loads fails.
-- **move coverage** — `tools/ie-sim/batch.test.ts` reports every move and phase the
-  batch never touched (not a gate, by design) and fails on a crash, stall or
-  unfinished game.
-- **termination** — `tools/ie-sim/fullGame.test.ts` and `scenarios.test.ts` require
-  every printed scenario to reach its printed last turn or its war sequence's ending,
-  and no census run stops at the step cap.
-
-## E group — terminal (implemented)
-
-`E01`–`E06` ship as `error`: a finished match's result is easy to check and any break
-in it is unambiguous, so no baseline entry was needed.
-
-| id | rule | severity | asserts |
-| --- | --- | --- | --- |
-| E01 | 2.2 / 2.3 | error | a result names only player powers and carries a non-empty reason |
-| E02 | 30.1 | error | an eliminated power holds no deciding seat and, in a live match, is never the active power — except the printed window where a seat killed mid-impulse keeps `activePower` to wind its GW slot down with a pass |
-| E03 | 2.2.1 / 2.2.2 | error | every recorded winner has a recorded score (the tutorial's no-winner result is exempt). The winner is *not* compared to the top score: 2.2.2's GW bonus and the alternate GW pages both allow a winner below a neutral |
-| E04 | 2.2 / 2.3 / 12.0 | error | a finished match keeps no open decision, no suspended decision, no open battle and no unspent CP. Deliberately silent on the Great War cards |
-| E05 | 2.2.1–2.2.4 | error | the phase a result was written in matches the family its reason names: `endOfTurn<N>` and the tutorial's no-VP ending require `end`; `noGw:*` requires `end`; `greatWar:*`/`gwTurnLimit:*` require `gameOver`; `tutorialNoVp` also names no winner. `autoVictory:*` makes no phase claim, and an unclassified reason is left to E01 |
-| E06 | 2.2.1 | error | the public scoreboard `G.scores` equals the score line the result recorded, power by power — the drift E03 cannot see. A result saved before the score line existed records no numbers and is exempt |
-
-One thing the catalog deliberately does not gate: **GW cards left dealt**. Every mode
-reaching `gameOver` leaves all six seats holding a `gwCard`; `playerView` hides other
-seats' cards and the printed 2.2 sets no cleanup obligation, so E04 checks the states
-a finished match truly cannot carry and leaves the pile alone. The census never
-reaches `tutorialNoVp` or Scenario 4's `noGw:*`, so those (and `autoVictory:*`) rest
-on fixtures in `src/…/invariants.test.ts`; everything E04–E06 asserts was seen at the
-final state of the campaign, the 1850 tutorial, the 1870 scenario and the Great War
-runs before the check was written.
-
-## Still catalogued, not implemented
-
-**B** — decade deals and their card markers (10.1–10.3), one card per impulse (12.0),
-standing/reserve ceilings (7.2/7.3/12.2), WTT declaration gates (12.17.1), truce expiry
-(13.5), territory transfer (13.1–13.3), what each end-phase step owes beyond its cursor
-(20.2–20.12), the 21.x rebellion's *controlling* bookkeeping, Italy (22.x), crisis
-modifiers (23.2–23.4), the GW outbreak (25.x), GW impulses (27.1–27.5), colonial war
-(29.2), surrender and elimination (30.1/30.2) and bot legality (34.x) — mostly
-assertions about a *resolution*, so they need a `C` delta rather than a lone state.
-
-**C** — none; `C06`–`C08`, `C10` and `C12` shipped. **D** — `D01` covers the card and
-phase gates, `D02`–`D04` the protocol properties, and what is left is the same pairing
-for every non-card move's helper. **E** — nothing on the original list: the terminal
-path is `E05`, the cleanup `E04` (minus the untested GW card pile) and the score line
-`E06`. A rule model of which side 2.2.1/2.2.2 should pick could still be added, but
-the printed tie and neutral readings vary by scenario (E03's note).
-
-## The baseline ratchet
-
-`invariants.baseline.json` records every `error` break the census currently observes,
-with a rule citation, a reason, a pointer to the code that owes the fix, and a
-seed/mode pair that reproduces it.
-
-- A break not in the baseline fails the census; a baselined break that no longer
-  reproduces also fails it, so fixing one deletes its entry in the same change.
-- Entries are `error` only; warns never gate and are never recorded, though they print
-  in their own table (`IE_CENSUS_DUMP` writes them under `warned`) — a warn naming
-  only real breaks for a whole census is promoted, one that fires on legal play stays.
-- `IE_CENSUS_DUMP=path` writes the full observation, the input for adding an entry.
+- 不在基线中的破例使普查失败；基线中已不再复现的破例同样失败，修复时须同步删除条目。
+- 条目只收 `error`；warn 不门禁也不记录，但打印在独立表中（`IE_CENSUS_DUMP` 写到 `warned`）。某 warn 整轮普查只命中真实问题时提升为 error，命中合法游玩时保持 warn。
+- `IE_CENSUS_DUMP=path` 写出完整观察结果，作为添加基线条目的输入。

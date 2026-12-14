@@ -1,114 +1,107 @@
-# The vector board
+# 矢量地图
 
-The map is drawn as vectors, not one baked bitmap:
+地图由矢量绘制，而不是单张烘焙位图：
 
-- **Terrain** — coastlines, region washes and the seas — is traced once from the scan into `src/imperialElegy/data/map-background.json` (about 120 KB of SVG paths, in the same 7706x5462 coordinate space as `constant/spaces.ts`).
-- **Space markers, connections, names, unit counts and control colours** follow the live game state.
-- **Space counters** sit above the unit stacks on both the sheet and the 3D table. Control, wartime occupation, influence, diplomacy, alliances and strict neutrality each have their own chit. Forts and pacification show their current values, including a placed zero. The sheet hides chits at dot scale except on selected spaces and targets. Click a chit to select its space, or hover to read its details. Both views use `components/spaceCounters.ts` and the published counter art, with a country abbreviation for minor powers without a printed face.
-- **The Great War board** (`maps/greatWar.jpg`) is still an image: a small (1.6 MB) reference map with no interactive spaces, fetched only when its tab is opened.
+- **地形**（海岸线、地区底色、海域）从扫描图描摹到 `src/imperialElegy/data/map-background.json`（约 120 KB SVG 路径，与 `constant/spaces.ts` 共用 7706×5462 坐标系）。
+- **空间标记、连接线、名称、单位数与控制色**随实时棋面更新。
+- **空间计数片**同时显示在平面图与 3D 牌桌的单位堆上方：控制、战时占领、影响力、外交、同盟与严格中立各有独立计数片；要塞与绥靖显示当前数值（包括放置的 0）。平面图在点状缩放级别只对选中空间与目标显示计数片。点击计数片选中其空间，悬停查看详情。两种视图共用 `components/spaceCounters.ts` 与已发布计数片美术；无印刷牌面的小国使用国家缩写。
+- **大战棋盘**（`maps/greatWar.jpg`）仍为图片：约 1.6 MB 的参考图，无交互空间，仅在其页签打开时加载。
 
-## Three atlas sheets
+## 三张图集
 
-The interactive board is split into the three playable sheets the war is actually fought on:
+交互棋盘拆分为三张可玩地图：
 
-- **Europe & America (`欧美`)** — the Atlantic/European board plus the North America inset;
-- **Asia (`亚洲`)** — the Asian board and its Pacific boxes;
-- **Africa (`非洲`)** — the African board, including the Africa inset and the North African spaces printed on the main map.
+- **欧美（Europe & America）**：大西洋/欧洲棋盘加北美插图；
+- **亚洲（Asia）**：亚洲棋盘与太平洋框；
+- **非洲（Africa）**：非洲棋盘、非洲插图及印在主地图上的北非空间。
 
-The chips live in the map's **视图 / View** menu (`ie-map-menu`; `ie-map-section-europeAmerica`, `ie-map-section-asia`, `ie-map-section-africa`), and on a phone they are ordinary rows in the menu's sheet rather than `display: none` below 460 px. Selecting one crops the SVG viewBox in `components/map.tsx` to the section's box and clamps pan/zoom to that crop, so the three sheets can each use the full panel. The **Whole map** chip restores the complete printed sheet, and the space finder automatically switches to the sheet containing the space it locates.
+切换位于地图的 **视图 / View** 菜单（`ie-map-menu`；`ie-map-section-europeAmerica`、`ie-map-section-asia`、`ie-map-section-africa`），手机上也是菜单内的普通行。选择后 `components/map.tsx` 将 SVG viewBox 裁剪到该区域并限制平移/缩放；**整幅地图** 恢复完整印刷图。空间查找会自动切到目标所在图集。
 
-## Regenerating the terrain
+## 重新生成地形
 
-The traced paths are generated, not hand-drawn. Regenerate them after replacing the scan:
+描摹路径由脚本生成，不手绘。替换扫描图后运行：
 
 ```sh
 python3 -m pip install --user numpy pillow
 python3 scripts/generate-ie-map.py --preview /tmp/board.png
 ```
 
-The script:
+脚本步骤：抹掉运行时重绘的印刷覆盖物（空间计数片、邻接线、海军框底板、图表板）；将纸面分类为陆地（暖色羊皮纸）或水域（冷色）；用有界广度优先填充从周围修补被抹掉的计数片，避免海岸线上的计数片挖缺口或海面上的图表封口；描摹陆地、简化并平滑，按棋盘区域（主地图、非洲与北美插图）输出偶奇填充路径。
 
-1. blanks every printed overlay the runtime redraws (space counters, adjacency lines, the naval-box plates and the chart panels);
-2. classifies the remaining paper as land (warm parchment) or water (cool tint);
-3. inpaints the blanked counters from their surroundings with a bounded breadth-first fill, so a counter sitting on a coast cannot gouge the shoreline and a chart printed over a gulf cannot seal it;
-4. traces the resulting land, simplifies and smooths it, and writes one even-odd path per board region — the main map plus the Africa and North America inset panels.
+`src/imperialElegy/map-background.test.ts` 校验提交的 JSON 与扫描图一致（SHA-256）、每条子路径闭合、插图在主地图内、每个空间都落在印刷纸面内。
 
-`src/imperialElegy/map-background.test.ts` verifies the committed JSON against the committed scan (SHA-256), checks that every subpath is closed, that the inset panels sit inside the main map, and that every space falls inside the printed paper.
+## 印刷连接线
 
-## Printed connection lines
+相邻空间之间绘制连线，线型含义：
 
-The board draws a line between every pair of adjacent spaces, and which line it is matters:
-
-| Line | Meaning |
+| 线型 | 含义 |
 | --- | --- |
-| Solid dark | ordinary land frontier |
-| Dashed dark | difficult frontier (the Alps, the Carpathians, the Caucasus) |
-| Heavy dash | severe frontier |
-| Dash-dot | the Trans-Siberian Railroad |
-| Solid red, over water only | a sea route |
+| 深色实线 | 普通陆地边界 |
+| 深色虚线 | 困难边界（阿尔卑斯、喀尔巴阡、高加索） |
+| 粗虚线 | 严酷边界 |
+| 点划线 | 西伯利亚大铁路 |
+| 水上红色实线 | 海上航线 |
 
-All of them are drawn, from `CONNECTIONS` in `constant/spaces.ts`, with the styles in `components/connectionStyle.ts`. Each line is trimmed at both ends so it stops at the marker edge, and the sea routes are masked to the traced water so a long route never cuts across a continent; the selected space's own links are redrawn on top, brighter. Ports also print an anchor mark, which is the board's cue that a fleet can reach the space — drawing all 120 sea routes at once turned the sea into a web, so the anchors carry that information at rest and the routes appear when a space is selected.
+全部来自 `constant/spaces.ts` 的 `CONNECTIONS`，样式在 `components/connectionStyle.ts`。每条线两端裁剪到标记边缘，海路遮罩到描摹水域；选中空间的连线会高亮重绘。港口额外印有锚标；全部 120 条海路同时绘制会造成海面蛛网，因此静止时由锚标表达，选中空间时显示航线。
 
-## Interaction
+## 交互
 
-The interaction rules live in `components/map-geometry.ts` and are tested without a DOM in `components/map-geometry.test.ts`:
+交互规则在 `components/map-geometry.ts`，无 DOM 测试在 `components/map-geometry.test.ts`：
 
-- the clickable radius of a space is derived from **screen pixels** (14 px for a mouse, 22 px for touch) and clamped, so a space stays clickable at fit zoom without becoming a target for near misses when zoomed in;
-- the nearest marker to the pointer wins, and legal targets get a small preference, so clicking two adjacent spaces in Germany selects the one aimed at rather than whichever is painted on top;
-- the wheel and pinch zoom about the pointer, and panning is clamped so the board always covers the viewport;
-- a pinch **sticks**: the zoom a pinch reaches is the zoom that remains. The finger left behind drifts a few pixels before it goes; that drift pans the zoomed view (`panBy`) instead of dragging it back to the view the gesture started from. A resize of the map element — the phone's browser chrome sliding away, the bottom dock opening — does not re-frame either, because the view is in board units and only the first measurement needs a frame;
-- place names are placed greedily by importance (selection, legal targets, occupied spaces, capitals, the rest), never overlapping each other or a neighbouring marker's counter, and more names are revealed as the player zooms in.
+- 空间点击半径按屏幕像素计算（鼠标 14 px、触摸 22 px）并钳制，适配缩放时可点、放大时不会误触邻近目标。
+- 距离指针最近的标记获胜，合法目标有少量优先权重。
+- 滚轮与双指缩放围绕指针，平移被限制以保证棋盘始终覆盖视口。
+- 双指缩放会保持结果：抬起一指后另一指的少量漂移执行 `panBy`，不会弹回手势开始时的视图；地图元素尺寸变化（手机浏览器栏收起、底部 dock 打开）也不会重新构图，视图以棋盘单位保存，仅首次测量时取景。
+- 地名按重要性贪心放置（选中、合法目标、有驻军、首都、其余），互不重叠且不压住相邻标记的计数片；放大后显示更多地名。
 
-### Reading a space
+### 查看空间
 
-Hovering a space — on the sheet or on the 3D table — opens one card (`components/StackPopover.tsx`, the same element both presentations mount), and it is the space's whole record rather than a count of its counters:
+悬停空间（平面图或 3D 牌桌）打开同一张卡（`components/StackPopover.tsx`），展示空间完整记录：
 
-| Line | Source |
+| 行 | 来源 |
 | --- | --- |
-| name, space type, key class | `SPACES[id]`, `effectiveKeyType` |
-| control, wartime occupation, influence / diplomacy / ally | `G.spaces[id]`, `controlLabel` |
-| fort, pacification, rebellion | `G.spaces[id]` |
-| trench posture or trench line | `state.trench?.status`, `state.trenchLine` |
-| flashpoint theatre | `spaceFlashpointNames` |
-| ports | `SPACES[id].ports` (the anchors the board prints) |
-| adjacent spaces (six, then a count) | `neighboursOf` |
-| the seat's supply line | `hasLoc` (5.6); omitted for a spectator |
-| every counter group, by power, kind and step | `spaceFacts` |
+| 名称、空间类型、关键区类别 | `SPACES[id]`、`effectiveKeyType` |
+| 控制、战时占领、影响力/外交/同盟 | `G.spaces[id]`、`controlLabel` |
+| 要塞、绥靖、叛乱 | `G.spaces[id]` |
+| 壕沟态势或壕沟线 | `state.trench?.status`、`state.trenchLine` |
+| 燃点战区 | `spaceFlashpointNames` |
+| 港口 | `SPACES[id].ports` |
+| 相邻空间（先 6 个，再显示数量） | `neighboursOf` |
+| 该席位的补给线 | `hasLoc`（5.6）；观战者省略 |
+| 各兵力组（按强国、兵种、步数） | `spaceFacts` |
 
-`spaceFacts` and `stackSummary` share the same grouping and step-loss rules. The sheet and the 3D table show the six player powers first, then minor powers by name. Minor counters use the neutral colour and a short owner mark such as `BEL` for Belgium. The space card lists the whole stack, including rebels, US and Italian counters.
+`spaceFacts` 与 `stackSummary` 共用分组和减员规则。玩家按先六强国、再小国名称排序；小国计数片用中性色加简短归属标记（如 `BEL`）。空间卡列出完整堆叠，包括叛军、美国和意大利计数片。
 
-The card never takes focus when it is opened by hover, and a press on the board clears it. A finger has no hover, so the map's **i** button (`ie-map-space-info`, in the map's own controls) opens the same card for the selected space; the `+N` counter still opens it too. The map's one-line hint (`mapHint`) is printed at the foot of the card, and `heading` names what a click would do when the space is one of the current legal targets.
+悬停打开的卡不抢焦点，点击棋盘关闭。触屏用地图的 **i** 按钮（`ie-map-space-info`）为选中空间打开同一张卡，`+N` 计数也打开它。卡片底部显示地图提示 `mapHint`，标题 `heading` 说明点击后的行为（当该空间是当前合法目标时）。
 
-### Acting on a space from the map
+### 从地图执行空间操作
 
-A space's action rows are reachable without opening the Orders drawer. The popover (`components/SpaceActionPopover.tsx`) opens on:
+不打开指令抽屉也可操作空间。弹出层（`components/SpaceActionPopover.tsx`）出现方式：
 
-- **right-click** on the sheet or the 3D table (a right-drag still pans the table; only a right-click that did not drag opens the card);
-- **long-press** for 500 ms (`LONG_PRESS_MS` in `map-geometry.ts`), cancelled by 6 px of travel (`DRAG_THRESHOLD_PX`), a second finger, or a synthetic `contextmenu`;
-- the **Actions** button on the selected-space card, both on desktop and on a phone (the phone card hides only the drawer's button, not this one).
+- 平面图或 3D 牌桌上 **右键**（右键拖动仍用于平移；只有未拖动的右键才打开）；
+- **长按** 500 ms（`LONG_PRESS_MS`），移动超过 6 px（`DRAG_THRESHOLD_PX`）、第二指或合成 `contextmenu` 会取消；
+- 选中空间卡上的 **Actions / 动作** 按钮（桌面与手机均有）。
 
-The rows are the drawer's own: the popover and the Orders list both run `spaceActions` (`spaceActionModel.ts#spaceActionRowsForSpace`), so labels, costs, enablement and the printed refusal reasons cannot drift. The popover titles itself from the space it was opened on, not from the map selection, and it never changes that selection — opening it must not cancel a soft targeting mode, so a selection-dependent row ("Move selected unit") appears only in the space the selected unit actually stands in. Only `submitTargeting` spends CP on a map click; the rows run through `doAction` exactly as the drawer's do, and the drawer keeps its complete list: the popover is a faster entry, not a replacement. A spectator, a bot seat, or a board owned by a pending decision / battle / result gets no popover; a seat that may not act *this* impulse still gets a read-only card. Escape closes the card (in the capture phase, so the board's own Escape handler does not also cancel the selection), as does a press outside it.
+弹出层与指令列表共用 `spaceActions`（`spaceActionModel.ts#spaceActionRowsForSpace`），标签、费用、可用性与印刷拒绝原因一致。弹出层标题取其所打开的空间，不改变地图当前选择（打开它不能取消软瞄准模式；依赖选择的行只在所选单位实际所在空间出现）。只有 `submitTargeting` 在地图点击时消耗 CP；弹出层各行通过 `doAction` 执行。观战者、机器人席位或处于 pending 决策/战斗/结算的棋盘不显示弹出层；本行动轮不能行动的席位仍得到只读卡。Esc（捕获阶段处理，避免棋盘自身 Esc 同时取消选择）或外部点击关闭。
 
-Every board panel folds from its title bar (`IEPanel` in `components/theme.tsx`). Clicking anywhere in the bar toggles the body; the controls that live there keep their own behaviour, and a caret button carries `aria-expanded`. A folded panel can still say what it holds: the map panel shows how many spaces are legal right now, and the decision panel says that a decision is waiting.
+所有棋盘面板都可从标题栏折叠（`components/theme.tsx#IEPanel`）；标题栏控件保持原行为，折叠按钮带 `aria-expanded`。折叠后的地图面板显示当前合法空间数，决策面板显示有决策等待。
 
-The space chooser (`components/SpacePicker.tsx`) searches both printed languages ("柏林" and "berlin" both find Berlin), filters by region, can show only the spaces the current decision can use, and can centre the map on a space without selecting it. Its filtering logic is `components/spaceFilter.ts`, tested in `components/spaceFilter.test.tsx`.
+空间选择器（`components/SpacePicker.tsx`）支持两种印刷语言搜索（“柏林”与 “berlin” 均可）、按地区过滤、只显示当前决策可用空间、将地图居中到空间而不选中；过滤逻辑在 `components/spaceFilter.ts`。
 
-## The printed sheet
+## 印刷版图
 
-`/board/imperialElegy` is the board as a single static vector sheet, not the interactive map. It keeps the scan's 6693 × 4382 paper box and draws every space, frontier, naval-box plate, counter flag, nameplate, chart and track from `constant/spaces.ts` and the printed values beside it. Nothing is fetched at runtime: the sheet has no `<image>`, no external font and no stylesheet dependency when it is exported.
+`/board/imperialElegy` 是单一的静态矢量版图：保留扫描图 6693×4382 纸面框，依据 `constant/spaces.ts` 绘制全部空间、边界、海军框底板、计数旗、名牌、图表与轨道。运行时零请求：无 `<image>`、无外部字体、导出时不依赖样式表。
 
-- **Route** — `src/imperialElegy/components/PrintedBoardPage.tsx`, linked from the map's 视图 menu as **印刷版图 / Printed board**.
-- **Sheet** — `src/imperialElegy/components/PrintedBoard.tsx`; it uses the same traced terrain as the game map, so the two cannot drift apart.
-- **Export** — the page's **Download SVG** button serialises the inline SVG at its native size. The checked-in snapshot is `public/imperial-elegy/maps/imperial-elegy-board.svg`, served at `/imperial-elegy/maps/imperial-elegy-board.svg`. The page also offers 100–400 % viewing zoom; printing hides the toolbar and app bar.
-- **Tests** — `printedBoard.test.tsx` checks every land space, every naval plate, all nine printed charts, the four frontier line styles and the absence of raster or network references.
+- 路由组件：`src/imperialElegy/components/PrintedBoardPage.tsx`，地图视图菜单中的 **印刷版图 / Printed board** 入口。
+- 版图组件：`src/imperialElegy/components/PrintedBoard.tsx`，使用与游戏地图相同的描摹地形。
+- 导出：页面 **Download SVG** 按钮按原生尺寸序列化内联 SVG；提交的快照为 `public/imperial-elegy/maps/imperial-elegy-board.svg`，由 `/imperial-elegy/maps/imperial-elegy-board.svg` 提供。页面支持 100–400% 查看缩放；打印时隐藏工具栏与顶栏。
+- 测试：`printedBoard.test.tsx` 检查全部陆地空间、海军框底板、九张印刷图表、四种边界线型，以及不含位图或网络引用。
 
-## The live map uses the printed language
+## 实时地图沿用印刷视觉语言
 
-The interactive map draws the same counter vocabulary as the printed sheet:
+- 每个受控计数片在控制色下带米色纸边和印刷国旗；少数民族国旗优先于控制者国旗。
+- 首都为八角星，海军基地三角形，领土圆形；海军框为带蓝色标题带与锚标的米色底板。
+- 地名印在米色名牌上，选中/高亮名牌染金。
+- 海域、纸面、海岸线与经纬网使用独立版图的配色。
 
-- every controlled counter is a cream paper edge under the control colour, with a printed national flag; a minority nationality's flag wins over the controller's;
-- capitals are eight-point stars, naval bases triangles, territories circles, and naval boxes are cream plates with a blue title band and an anchor;
-- names are printed on cream nameplates rather than free-floating text, and the selected/highlighted plate is tinted gold;
-- the sea, paper, coastline and graticule use the standalone sheet's palette.
-
-The shared primitives (`Flag`, `capitalStar`, `PrintedNameplate`, `markerRadius`, flag selection) live in `components/printedStyle.tsx`, so the reference sheet and the live board cannot drift apart. `printedMap.test.tsx` pins the flag, nameplate and naval-plate layers.
+共享基础件（`Flag`、`capitalStar`、`PrintedNameplate`、`markerRadius`、旗帜选择）在 `components/printedStyle.tsx`，防止参考版图与实时棋盘漂移；`printedMap.test.tsx` 固定旗帜、名牌与海军框底板层。

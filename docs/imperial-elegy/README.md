@@ -1,544 +1,187 @@
-# Imperial Elegy — implementation notes
+# Imperial Elegy — 实现说明
 
-The web implementation of **Imperial Elegy: The Imperial World at War, 1850–1920** (VUCA
-Simulations, design Michael Lorino). This file maps the implementation and points to the document
-that owns each topic.
+**Imperial Elegy: The Imperial World at War, 1850–1920**（VUCA Simulations，设计 Michael Lorino）的网页实现。本文是总览与入口；各主题的权威文档如下。
 
-## The 3D table
+## 文档地图
 
-`TABLE_3D.md` describes the map's second presentation: a 3D tabletop (three.js, orbit camera,
-standee counters) beside the printed sheet. The sheet stays the default; the `3D` chip in the
-map's 视图 / View menu switches, and the choice is remembered.
+- [`RULES_COVERAGE.md`](RULES_COVERAGE.md)：逐条规则覆盖、自动裁定、未决解释与延期项。
+- [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md)：状态矩阵、模块接线、卡牌清点与数据修正、命令。
+- [`CARD_EVENTS.md`](CARD_EVENTS.md)：122 张卡牌事件的逐卡记录。
+- [`SETTLEMENT.md`](SETTLEMENT.md)：结算核对（人工确认/修正模型）。
+- [`SCENARIOS.md`](SCENARIOS.md)：八个剧本的数据、剧本规则与新增方法。
+- [`VISUAL_SYSTEM.md`](VISUAL_SYSTEM.md)：Diplomatic Archive 视觉规范与令牌来源。
+- [`UI_CHECKLIST.md`](UI_CHECKLIST.md)：手工验收清单。
+- [`MAP.md`](MAP.md)：地图与目标选择交互。
+- [`TABLE_3D.md`](TABLE_3D.md)：3D 牌桌。
+- [`NEGOTIATION.md`](NEGOTIATION.md)：谈判桌（11.0/11.1）。
+- [`INVARIANTS.md`](INVARIANTS.md)：规则不变量。
+- [`CORRECTIONS.md`](CORRECTIONS.md)：VASSAL 模块勘误与数据修正。
+- [`ASSETS.md`](ASSETS.md)：资产来源与清单。
 
-## Visual system
+## 资料来源与优先级
 
-[`MINIMAL_UI.md`](MINIMAL_UI.md) (2026-11-25, "One Sheet") specifies the board's visual language
-— palette, typography, surfaces, components, motion, verification — and replaced the Field Atlas
-direction ([`VISUAL_SYSTEM.md`](VISUAL_SYSTEM.md) is now a pointer). Layout and behaviour are
-specified here; the visual spec must not change them.
+1. `IE_playbook.pdf`：现行剧本册；战役设置、国家目标、卡牌说明与大战教学优先。
+2. `IE_rule.pdf`：现行规则书（2026-03-20 勘误一并适用）。
+3. `Imperial Elegy 1.1.0-beta.4.vmod`：VASSAL 模块，提供美术、印刷空间位置与战役存档交叉核对。
 
-## Scenarios
+模块是 beta，存在已知制作错误；修正见 [`CORRECTIONS.md`](CORRECTIONS.md) 与数据中的 `source`/`correction` 字段。卡面文字据印刷面转录。
 
-Eight playable scenario setups plus Scenario 4's "No GW" victory modifier are printed, and all
-are implemented. [`SCENARIOS.md`](SCENARIOS.md) records each page by page: the transcribed data
-(`constant/scenarios/`), the per-scenario printed rules (`engine/scenario.ts` /
-`engine/scenarioSetup.ts`), the evidence, and how to add one.
-
-## Sources of truth
-
-1. `IE_playbook.pdf` — the living playbook; its campaign setup, national goals, card descriptions
-   and Great War tutorial take precedence.
-2. `IE_rule.pdf` — the living rulebook.
-3. `Imperial Elegy 1.1.0-beta.4.vmod` — the VASSAL module: artwork, printed space positions and the
-   saved campaign setup cross-check.
-
-The module is a **beta** with known production errors; corrections live in `CORRECTIONS.md` and in
-the data (`source` / `correction` fields on cards and goals). Card text was transcribed from the
-printed faces, OCR being only an aid, and every card was reviewed.
-
-## Reproducing the assets
+## 重现资产
 
 ```sh
-python3 scripts/extract-imperial-elegy.py          # publish assets + module metadata
-python3 scripts/extract-imperial-elegy.py --check  # verify checksums
+python3 scripts/extract-imperial-elegy.py          # 发布资产 + 模块元数据
+python3 scripts/extract-imperial-elegy.py --check  # 校验和检查
 ```
 
-The script reads the `.vmod` archive, copies the required artwork to `public/imperial-elegy/`, and
-writes:
+脚本读取 `.vmod`，复制美术到 `public/imperial-elegy/`，并生成：
 
-- `public/imperial-elegy/manifest.json` — module name/version, original filename, published path,
-  SHA-256, byte size and dimensions per asset;
-- `src/imperialElegy/data/generated/module.json` — boards, zones, card slots and used images from
-  `buildFile.xml`;
-- `src/imperialElegy/data/generated/campaign-setup.json` — the decoded `campaign-setup.vsav`
-  (VASSAL's `!VCSK` envelope XORed with `0xCC`): each piece's board, coordinates and zone;
-- `src/imperialElegy/data/generated/deck-entry.json` — the saved deck placement, a cross-check
-  for the printed decade bands only.
+- `public/imperial-elegy/manifest.json`：每个资产的路径、SHA-256、大小与尺寸（不含时间戳，输出稳定）。
+- `src/imperialElegy/data/generated/module.json`：棋盘、区域、卡槽与图像。
+- `src/imperialElegy/data/generated/campaign-setup.json`：解码后的 `campaign-setup.vsav`。
+- `src/imperialElegy/data/generated/deck-entry.json`：牌堆放置，仅用于交叉核对印刷年代带。
 
-The manifest omits timestamps, so extractions are diff-stable. Promotional cards P1–P3 and the two
-bot reference charts are not published; the bot player aid lives in `engine/bot.ts` (B1/B2).
+促销卡 P1–P3 与两张机器人参考表不发布；机器人辅助表在 `engine/bot.ts`。
 
-## Running
+## 运行
 
 ```sh
-yarn start          # Vite dev server
-yarn serve          # build + boardgame.io server (multiplayer)
+yarn start          # Vite 开发服务器
+yarn serve          # 构建 + boardgame.io 服务器（多人）
 ```
 
-- Local hotseat: <http://localhost:5173/localIE>
-- Solo (pick one great power): <http://localhost:5173/localIE/solo>
-- Printed board (static, 1:1 vector sheet): <http://localhost:5173/board/imperialElegy>
-- 3D table: the `3D` chip in the map's 视图 / View menu on any board page.
-- Full-screen map: the `⛶` in the map's framing bar or the track strip, or `f`.
-- Online match creation: `/imperialElegy`
-- Join/spectate: `/join/imperialElegy/:matchID/:player` (or `/spectate`)
+- 本地热座：<http://localhost:5173/localIE>
+- 单人（选择一个列强，其余五个为规则 34 机器人）：<http://localhost:5173/localIE/solo>
+- 印刷棋面（静态 1:1）：<http://localhost:5173/board/imperialElegy>
+- 3D 牌桌：在地图“视图 / View”菜单切换 `3D`，选择会被记住。
+- 全屏地图：地图取景栏或轨道条上的 `⛶`，或按 `f`。
+- 在线建局：`/imperialElegy`；加入/观战：`/join/imperialElegy/:matchID/:player` 或 `/spectate`。
 
-Seat order is fixed by rule 4.3: **GE, UK, FR, AU, RU, OT** (seats 0–5). Local hotseat keeps all
-six clients mounted (switching tabs never restarts the match); `1`–`6` or `[` / `]` switch seats.
+席位顺序固定（4.3）：**GE、UK、FR、AU、RU、OT**（0–5）。本地热座始终挂载六个客户端，切标签不会重开对局；`1`–`6` 或 `[` / `]` 切换席位。
 
-### Solo: one great power against five bots
+### 单人
 
-`/localIE/solo` is the solo setup page: one radio per great power, the printed scenario picker and
-Scenario 4's "No GW" modifier, and one **Start solo match** button. The five unpicked powers become
-Rule 34 bot seats, so the page writes `{power, scenario, noGw}` (`components/localSetup.ts`) and
-opens `/localIE/solo/play` (`components/soloMatch.tsx`), which mounts **one** board, the chosen
-power, plus five headless bot clients; it never mounts the hotseat shell and has no seat strip, seat
-switching or bot board. **New game** confirms, then returns to `/localIE/solo`; it never silently
-deals the same setup.
+`/localIE/solo` 每列强一个单选项，可选剧本与 Scenario 4 的 “No GW” 修正；**开始单人** 写入 `{power, scenario, noGw}` 并进入 `/localIE/solo/play`，只挂载所选列强与五个无界面机器人客户端，不显示热座壳与席位条。**新游戏** 确认后回到 `/localIE/solo`。
 
-The hotseat shell's header button is also **New game** (`ie-seat-setup`): it confirms
-(`ie-new-game-dialog`), then opens the seat-setup screen, whose `ie-back-to-match` returns to the
-running match; only `ie-start-match` deals a new match. The multi-seat entrance `/localIE?solo=1`
-still exists (it pre-ticks P2–P6), and plain `/localIE` starts on P1 with six human seats; neither is
-used by solo mode.
+热座壳的 **新游戏**（`ie-seat-setup`）先弹出 `ie-new-game-dialog`，确认后进入席位设置；`ie-back-to-match` 可返回原对局，只有 `ie-start-match` 才会开新局。`/localIE?solo=1` 预勾 P2–P6 机器人；`/localIE` 默认六个人类席位。
 
-### Online tables of 2–6 humans
+### 在线 2–6 名真人
 
-An online match always creates all six seats: every power owns a hand, a deck and a national
-characteristic, and the phase flow walks `POWERS` by name, so fewer boardgame.io players would leave
-powers nobody can move. The lobby chooses the number of **humans** (2–6); the rest are Rule 34 bots:
+在线对局始终建立六个座位（每个列强都有手牌、牌堆与国民特性），大厅只选择 **真人数量**（2–6），其余为机器人：
 
-- The create panel (`src/components/create-match.tsx`) offers 2–6 humans, previews which powers
-  become bots (the seat order's tail: 2 humans give `FR, AU, RU, OT`), and posts
-  `{numPlayers: 6, setupData: {bots: [...]}}`.
-- `configuration.ts` owns the split (`IE_MIN_HUMANS`, `parseBotPowers`, `humanPowers`,
-  `firstHumanSeat`, `validateIESetupData`); `validateSetupData` refuses fewer than two humans,
-  because 1 human + 5 bots is the solo entrance, not an online match.
-- `engine/setup.ts` copies the list into the public `G.bots`: the board marks those seats read-only
-  and shows the bot banner, the lobby's match table labels them 🤖, and the join page offers invite
-  links for human seats only.
-- The server plays them. `src/game/ieBotDriver.ts` seats each bot with its own name and credentials
-  at match creation (which stops a human joining a bot seat), then after every stored state change
-  asks `botDecision` what the bot seat does and dispatches it through a Master authenticated as that
-  seat — Socket.IO has no `bots` hook and boardgame.io's Master accepts moves only from active
-  players. A decision refused three times falls back to the phase's own exit move, the hotseat
-  driver's escape. `server.ts` wires the driver to the storage wrapper and the per-match pub-sub
-  channel.
+- 建房面板（`src/components/create-match.tsx`）预览哪些列强是机器人（席位顺序尾部），提交 `{numPlayers: 6, setupData: {bots: [...]}}`。
+- `configuration.ts` 负责切分（`parseBotPowers`、`humanPowers`、`validateIESetupData` 等）；少于两名真人会被拒绝（单人是独立入口）。
+- `engine/setup.ts` 写入公开的 `G.bots`：机器人席位只读并显示横幅，大厅标 🤖，加入页只给真人席位邀请链接。
+- 服务器由 `src/game/ieBotDriver.ts` 驱动机器人：每个机器人以独立身份入座（阻止真人占座），每次状态变化后询问 `botDecision`，以该席位身份派发；连续三次被拒则走阶段的退出 move。`server.ts` 把它接到存储与频道。
 
-### Settlement review
+允许任意席位成为机器人或中途交接收回（`toggleBotSeat`、`moves.ts#setSeatBot`）。
 
-Solo, hotseat and online games automatically pause for review after battles and marked engine
-choices. See [SETTLEMENT.md](SETTLEMENT.md) for who confirms, how to propose a correction and
-what happens to follow-up decisions. No setup switch is required.
+### 结算核对
 
-### SVG card faces
+单人、热座与在线局在战斗和标注的引擎选择后自动暂停等待共同核对，详见 [`SETTLEMENT.md`](SETTLEMENT.md)，无需设置开关。
 
-`components/CardFace.tsx` renders all 100 action cards, 12 home cards, 10 Great War cards and 49
-National Goals from the transcribed data. Inline SVG draws the frame, CP/VP, type, title, rules and
-vector emblems; a face makes no raster-image or external-font request. The original card assets
-total approximately 13.4 MiB and remain as source references.
+### SVG 卡面
 
-A face prints the selected UI language only: there is no **English text / 中文译文** disclosure
-beside a face in the hand or inspector; a player switches the board's language instead. The
-inspector opens on the vector face in the reader's language, and one full-width button beneath the
-card's operations — **英文原图 / Original card image** — swaps the body to the printed English scan
-and back (**中文卡面 / Localized face**); it is the chart lightbox's *文字 / 印刷原图* swap, nothing
-is fetched until pressed, and the operations and sticky header (its ✕ brass-filled and always on
-screen) stay put. The edit-in-place (`expandAll`) body also drops the translation disclosure. Long
-rules extend the SVG height instead of being clipped or set in tiny type. Missing module faces,
-including action cards 21/82 and goal 22, use the same renderer; photographs become lightweight
-vector emblems.
+`components/CardFace.tsx` 用内联 SVG 绘制 100 张行动牌、12 张本土牌、10 张大战牌与 49 张国家目标；不请求位图或外部字体。卡面只显示当前界面语言；检查器底部的 **英文原图 / Original card image** 按钮切换到英文扫描件并可切回（中文卡面），内容按需加载。缺失模块卡面的 21/82 号牌与 22 号目标使用同一渲染器重建。
 
-### Card choices
+### 卡牌选择
 
-Whenever the rules ask the player to *pick a card*, the choice renders the printed face, not a title
-button: the diplomacy home card, the end-phase National Goal draw-and-keep, the combat windows
-(A043/A058–A062, GW-03–GW-06) and the face-down auctions. A card offered in several printed modes
-(A066, the UK's two auction sides) keeps one face with one button per mode; A061's two clauses are one combined play.
-`components/CardChoice.tsx` is the shared wrapper; `HandChoices` (top of the Orders tab) and
-`PendingPanel` both use it. Space, power and unit options stay plain buttons.
+规则要求“选一张牌”时显示印刷卡面而非武器按钮：外交本土牌、结束阶段国家目标抽留、战斗窗口（A043/A058–A062、GW-03–GW-06）与暗拍。同一牌有多种印刷模式时（A066、英国拍卖两面）保留一张卡面、每种模式一个按钮；A061 两条合并为一次打出。`components/CardChoice.tsx` 为共享封装，`HandChoices` 与 `PendingPanel` 共用。
 
-Two card moves are **draws, not picks**, and show no face: the prep-phase discard for +1 stability
-and the 11.1 deal's transfer both take random cards from the giver's hand (print: "discard a random
-card"; "all card draws must be random"). The engine resolves each card from `ctx.random` when the
-rule names (the prep discard immediately, a deal when diplomacy closes), so no move takes a card
-argument; mandatory events and home cards are excluded from every draw. A deal is a **formal
-agreement**: proposed with counts, accepted by the other seat, and only then drawn — see
-[`NEGOTIATION.md`](NEGOTIATION.md).
+两类移动是 **随机抽牌而非选择**，不显示卡面：准备阶段随机弃牌换 +1 稳定、11.1 协议转交。两者都由 `ctx.random` 在规则指定时点结算（弃牌立即，协议在外交关闭时），排除强制事件与本土牌。
 
-### Required versus optional
+### 必选与可选
 
-The home card and the National Goal draw-and-keep are mandatory; the prep-phase stability discard and
-the 11.0 "show a card" control are optional. The board distinguishes them, so an optional action
-never reads as "you cannot continue until you pick":
+本土牌与国家目标抽留是必选；准备阶段稳定弃牌与 11.0 展示是可选。界面区分两者：必选项为金边并在摘要中命名步骤（`尚未选择本土牌`、`需要选择卡牌`）；可选项为虚线框加 `可选` 标签，并说明如何跳过。`handChoiceAvailability` 返回 `{required, optional}`，摘要与手牌指针共用。
 
-- mandatory: a gold-bordered box, and the dock summary names the step (`尚未选择本土牌` / "Home card
-  not chosen yet" in diplomacy, `需要选择卡牌` / "Required card choice" for the Goal);
-- optional: a dashed frame and an `可选` / "Optional" tag, summary `可选：随机弃牌换稳定` /
-  "Optional: discard a random card for stability", and a hint naming the way out ("press Ready to
-  continue without discarding" / "转交卡牌并非必须").
+### 回合面板与桌面布局（≥768 px）
 
-`handChoiceAvailability` returns `{required, optional}` so the turn panel's summary and the hand
-tray's pointer follow one rule. The discard is offered only when a legal card is in hand, so an
-empty optional section is never rendered.
+72 px 左侧导航（`DesktopNav.tsx`）直接打开右侧栏（`TurnPanel.tsx`）的页面；地图占据中间。再次点当前页或关闭按钮可把宽度还给地图。全屏且关闭侧栏时由紧凑地图控件接管。手机使用底部 dock 与 Orders 页签选择。
 
-### The turn panel
+- **Orders**：
+  - **Actions**（`ie-orders-tab-actions`）：空间名与控制、合法行动（按费用排序，每项只渲染一次）、不可用行动折叠在 `ie-unavailable`（保留印刷原因；折叠状态记忆在 `ie_show_unavailable` 与显示菜单）。
+  - **Space**（`ie-orders-tab-space`）：控制、标记、要塞、平定、关键区类型、连接、补给与只读单位片；单位按钮留在 Actions（`ie-unit-<id>`、`ie-select-stack`）。
+  - **Influence**（`ie-orders-tab-influence`）：8.0 MPIT 矩阵与 33.x 国家行动。
+  - **Deals**（`ie-orders-tab-deals`）：11.0/11.1 谈判桌（明牌、单向 `给出/获取` 表单、收件箱与确认/拒绝/还价/撤回、本回合协议）；仅外交阶段，收到提案时提前展开。包括 9.1 结束谈判与打开本土牌步骤。
+  - **Naval**（`ie-orders-tab-naval`）：两栖突击、海运、拦截；拦截窗口会提前展开。
+  - 页面保持挂载（非活动页 `hidden`），共享 `useSpaceActions` 计算；待决事项、战斗或结果替换 Orders 正文。
+- **Hand**：仅当前席位可见的手牌与操作。
+- **War**：宣战、战壕板、有限战争与大战面板。
+- **Log**：公开历史，最新在前。
 
-From 768 px up, the 72 px left rail (`components/DesktopNav.tsx`) opens each available page
-directly in the right column (`components/TurnPanel.tsx`). The map fills the space between them.
-Select the current page again or press the column's close button to give its width back to the map.
-The country summary and next step sit above the page, with phase actions pinned below. In full screen
-with the column closed, the compact map controls leave the whole width available. [Phones](#phones)
-keep the bottom dock and the Orders page selector.
+两个必选卡牌选择为对话框（`CardChoiceModal.tsx`）：本土牌从 `ie-open-home-card` 打开（9.1 先谈判后选牌）；每个在场席位按 `ie-finish-negotiation` 后才开放，可选择暂不选择但持续欠选。国家目标选择自动弹出，继续则保留第一张。本席位欠下的决定也以对话框（`DecisionModal.tsx`）覆盖棋盘，正文仍在后面挂载；其他席位的决定、战斗与终局比分留在 Orders 正文。其他席位的决定会在席位条、面板标题、dock 摘要与 `ie-seat-alert` 中具名，热座提示带 `前往`。
 
-- **Orders** — up to five direct entries (`components/OrdersPanel.tsx`)
-  - **Actions** (`ie-orders-tab-actions`) — space name and control, the legal rows (cheapest first,
-    each printed **once**), and the refused rows folded into one `ie-unavailable` section keeping
-    every printed reason; the fold is remembered (`ie_show_unavailable`, also in the Display menu).
-  - **Space** (`ie-orders-tab-space`) — control, markers, fort, pacification, key type, connections,
-    supply and read-only unit chips; the unit buttons (`ie-unit-<id>`, `ie-select-stack`) stay on
-    Actions, where they arm the map's rings.
-  - **Influence** (`ie-orders-tab-influence`) — the 8.0 MPIT matrix and 33.x national actions.
-  - **Deals** (`ie-orders-tab-deals`) — the 11.0/11.1 table (faceup cards, offer form, inbox with
-    confirm / refuse / counter / withdraw, this turn's settlements), diplomacy phase only, pulled
-    forward by an arriving offer. The form is **one-way**: a `给出 / 获取` switch
-    (`ie-deals-direction-give|take`) and a count (`ie-deals-count`) bounded by that direction's
-    dealable hand, so there is no second count. Until the table finishes it shows the 9.1 step
-    (`ie-deals-negotiation-step`, button `ie-finish-negotiation-from-deals`), then the home-card
-    step (`ie-deals-home-step`, button `ie-open-home-card-from-deals`).
-  - **Naval** (`ie-orders-tab-naval`) — amphibious assault, naval transport, interception, while one
-    is offered; an interception window pulls it forward.
+本土牌固定在手中最前（`pinHomeCards`）。桌面导航是纵向 `tablist`，支持方向键、Home/End。面板保留 `ie-dock`、`ie-dock-summary`、`ie-pending`、`ie-command-cp` 等 id。
 
-  Pages stay mounted (inactive ones `hidden`), so an armed confirmation, a half-filled naval form
-  and the bots' effects survive a switch; all share one `spaceActions` computation
-  (`useSpaceActions`). A pending decision, battle or result replaces the Orders body (`PendingPanel`).
-- **Hand** — the viewer's cards and their operations, available only to the seated player.
-- **War** — declarations, trench board, limited war and Great War panels.
-- **Log** — public history, newest first.
+行动阶段唯一出口是 `pass`（12.0）：未用行动轮时显示 `停牌`，已出牌或存入 CP 后显示 `结束行动轮`；只有未用形式受“0 或 1 张手牌”限制。没有 `endImpulse`。每行动轮只能出一张牌（12.0），`playCard` 与 `cardAvailability` 共用 `impulseAlreadyUsed`；强制事件的 2 CP 即该行动轮预算，不能再出第二张牌。强制事件只保留一个事件按钮（A105 例外保留两个按钮）。
 
-Both required card choices are dialogs (`components/CardChoiceModal.tsx`). The **home card** opens
-from `ie-open-home-card` (or `ie-open-home-card-from-deals`), because 9.1 puts negotiation first:
-cards (11.0) and random-draw deals (11.1) come *before* a Home card. Each seat presses
-`ie-finish-negotiation` (or `ie-finish-negotiation-from-deals`) and the entry stays absent until
-every surviving seat has; it can be closed unanswered (`ie-choice-close`; `ie-choice-continue` reads
-`暂时关闭——稍后再选` / "Close for now — choose later") and stays owed until a card is picked. The
-**National Goal** pick raises itself (the end step cannot continue) and continuing keeps the first
-Goal. With a decision already in the Orders body the choice falls back to the inline form; the
-stability discard stays inline atop the Actions page.
+**状态行**（`TrackStrip.tsx`，44 px）是唯一常驻框架：回合与年代、当前步骤与行动方（步骤标签的 `?` 打开对应规则）、热座席位标签、本方 VP/稳定/人力/工业、世界紧张点与“3：禁战”、五个同盟框、当前有限战争、手机 CP 徽标、`?` 与菜单。大战爆发后改为 `GW n`，隐去紧张点与同盟框。热座壳控件位于该菜单内，不再有第二条顶栏。
 
-A decision **this** seat owes is a dialog too (`components/DecisionModal.tsx`, sharing
-`components/Modal.tsx`) over the board, the Orders body behind it still mounted. Another seat's
-decision, an open battle and the final score stay in the Orders body. Another seat's decision is
-**named** (`法国决策中` / "France is deciding", `decidingText` in `components/i18n.ts`) in the seat
-strip's pending label, panel heading, dock summary, status badge and track-strip notice
-(`ie-seat-alert`, which adds the kind); only the hotseat's notice carries `前往` / "Go to seat".
+**地图**（`MapPanel.tsx` / `map.tsx`）占据原面板列宽度；**浮动条**（`MapHud.tsx`）在左下保留席位、选择、Orders、Hand、显示、规则与日志入口；**玩家面板**（`PlayerMat.tsx`）完整复刻检查器首节 `ie-ref-mat` 与 dock 的 Mat 页，数值来自 `POWER_DEFS` 与引擎辅助函数。**Orders 面板**宽至 348 px，选单位或待决时打开，关闭时 `inert`。**手牌**（`HandTray.tsx`）为底部可滚动扇面，悬停放大、拖到合法区域或点击进检查器；展开可查看目标、展示牌与 CP 链，热座中每位玩家需自行翻开手牌。**参考抽屉**（`ReferenceDrawer.tsx`）从锚点打开，含玩家面板、CRT/费用/流程表、其他列强面板与九张印刷图表（`ChartLightbox.tsx` 全屏）；MPIT 矩阵在 Influence 页（`MpitPanel.tsx`），不在抽屉。
 
-Home cards are pinned to the front of the hand (`pinHomeCards` in `components/cardDisplay.ts`). The
-desktop rail is a vertical `tablist` with arrow, Home and End navigation. On phones the dock bar
-owns selection and `ie-turn-tabs` is hidden.
-The panel keeps the historic `ie-dock` / `ie-dock-summary` / `ie-pending` / `ie-command-cp` ids for
-the Control and static-markup suites.
+空间行动统一由 `spaceActions`（`actionAvailability.ts`）计算：合法行为带费用按钮，被拒行动折叠在 `ie-unavailable` 并显示原因；不可逆操作经 `ConfirmButton.tsx` 两次点击（出 CP、事件、停牌/结束、结束外交、继续、宣战）；投降保留独立确认；其他操作读取 `confirmActions` 偏好（默认开启，失焦、Esc 或 5 秒后解除）。所有拒绝经 `doAction` 包装提示 `ie-toast`（本地等 400 ms、远程等 4 s 看 `_stateID` 是否推进），避免静默失败。
 
-The action phase has one exit (12.0): `停牌` while the impulse is unused, `结束行动轮` once a card
-was played or CP banked; both call `pass`, and only the unused form is subject to 12.0's
-zero-or-one-card restriction. `pass` is the only exit — it forfeits remaining CP on a used impulse
-and enforces `canPassNow` on an unused one; there is no `endImpulse`.
+### 手机（<768 px）
 
-**One card per impulse.** 12.0 allows one card per impulse — for CP or as its event — then that
-card's CP. `playCard` refuses a second card while the impulse is used, and “used” survives the last
-CP spent (`impulseAlreadyUsed` reads `G.cpRemaining > 0` **or** `actionCpSpentThisImpulse`). A
-mandatory event's 2 CP are that impulse's budget: spendable, but no second card. `cardAvailability`
-uses the same predicate, so disabled buttons and the refused move agree;
-`oneCardPerImpulse.test.ts` pins the CP card, the mandatory event and the next impulse.
+单列布局：44 px 状态行（步骤、席位标签、CP）、地图、唯一底部 dock `ie-mobile-dock`（`data-open`、`data-expanded`、`data-tab`、`data-decision`）。dock 栏含开关 `ie-mobile-toggle`、半屏/全屏 `ie-mobile-expand` 与页签 `orders|hand|mat|log`（战时加 `war`）；关闭 44 px（有待决时 56 px）、半屏 40 dvh、全屏 `calc(100dvh - 140px)`，短屏（≤699 px 高）为 44 dvh / `100dvh - 120px`。各页保持挂载，切换不丢状态。Orders 页签粘性分段控件；矩阵数值 44 px 触控目标；Hand、Mat 仅本席位可见，观战者只有 Orders 与 Log（战时有 War）。有待决/战斗/结果时 dock 自动开到半屏的 Orders，折叠后显示 `ie-mobile-decision-peek` 提示条，打开高度上限 50 dvh 且禁用全屏；☰ 菜单为整宽面板。
 
-A mandatory event is one control: 12.0's CP play *is* its event, so the tray hides the CP button and
-keeps the event button with the printed type — `打出强制事件` / `Play mandatory event`. A105 alone
-keeps both (its "played for CP the event does not trigger" clause) and reads `打出强制响应`;
-ordinary cards keep `打出事件` / `Play event`. A playable hand row shows no type badge. Once a seat
-has chosen its home card the pending-choice faces remain but the summary and the "required card
-choice" state clear.
-
-### Layout at 1440×900
-
-`components/BoardLayout.tsx` and the stylesheet split the board into three regions plus two surfaces
-that open on demand (see [`MINIMAL_UI.md`](MINIMAL_UI.md) §5):
-
-```
-+--------------------------------------------------------------+
-| status row (44 px): turn · step · seats · figures · CP · menu|
-+--------------------------------------------------------------+
-| [tools]               3D table                [Orders]       |
-| [seat]                or sheet                [units]        |
-| [log]                [card fan]              [phase actions] |
-+--------------------------------------------------------------+
-```
-
-- **Status row** — `components/TrackStrip.tsx`, 44 px, the only permanent chrome: turn and decade,
-  one **step label** naming the current step and the acting power (a span, not a control — the `?`
-  opens that step's reference; it replaced the four-button stepper), the hotseat's seat tabs
-  (`SeatUiContext.seats`), the viewer's four figures (VP, stability, manpower, industry), World
-  Tension pips with the "3: no war" warning, the five alliance boxes (cTA / aTA / N / aTE / cTE), the
-  current limited war, the phone CP chip, `?` and the menu. World Tension
-  and the viewer's seat print once (the repeated `n/5` badge is gone). From the Great War's outbreak
-  the clock stops and the Alliance Track is resolved, so the cluster shows `GW n` in place of the
-  campaign turn and drops the tension pips and alliance boxes; the war's rosters live in the Great
-  War panel. The hotseat shell's controls (new game, help, difficulty) render inside that menu via
-  `SeatUiContext.shellMenu`, so no second header row.
-- **Map** — `components/MapPanel.tsx` (`map.tsx` draws spaces and units) owns the width the mat column
-  used to take: 1392 px at 1440×900 with the hand folded.
-- **Floating bar** — `components/MapHud.tsx` keeps the seat, selection, Orders, Hand, display,
-  rules and log controls on the left. Recent actions and phase controls flank the hand. See
-  [table controls and acceptance checklist](TABLE_3D.md#2-controls).
-- **Player display** — the status row prints VP, stability, manpower and industry from `core.me`; the
-  full printed display (`components/PlayerMat.tsx`) is the reference drawer's first section
-  (`ie-ref-mat`) and the dock's Mat tab, reproduced item for item (tracks, key boxes, Reserve Armies
-  and Box Limit, per-turn draw, VP, Industry Card and CP Chain slots, National Goals,
-  characteristics). Every number comes from `POWER_DEFS` and the engine helpers (`cardsToDraw`,
-  `reserveAllowance`, `industryTarget`).
-- **Orders panel** — up to 348 px on the **right**, opened by selecting units. The floating bar's
-  `指令 / Orders` button opens it (it reads `决策 / Decision` with a red dot while this seat owes a
-  decision), a pending decision or battle opens it by itself, and `Esc` or its × closes it; while
-  closed it is `inert`. The hand opens independently. Its War tab is
-  always present and is the single home of war operations:
-  `components/WarDeclarationPanel.tsx` declares a war before one exists (defender, aim, objective and
-  the 14.1 clauses picked in the panel, no map selection), `components/WarPanel.tsx` runs it once it
-  does, and the Great War's `components/TrenchBoard.tsx` rows mount there while active. On a phone
-  the same node is the dock's body for the Orders, Log and War tabs (`.ie-turn-slot` is
-  `display: contents`).
-- **Hand** — `components/HandTray.tsx` shows a scrollable fan along the bottom. Hover for a
-  larger face, drag to a legal play zone or click for the complete inspector. Expand the tray
-  to review goals, shown cards and CP chains. Each hotseat player must reveal their own hand.
-- **Reference drawer** — `components/ReferenceDrawer.tsx` opens from the right at an anchor (the
-  row's `?`, the hand's rule links) and closes on Esc: the viewer's printed display (`ie-ref-mat`),
-  the engine's tables — CRT from `crt()`, action costs from `ACTION_COSTS`, sequence of play from
-  `phaseSteps` (`components/referenceTables.tsx`) — the other powers' dashboards, then the nine
-  printed PNG charts (a chart opens `components/ChartLightbox.tsx` full screen). No rail or
-  board-wide Reference tab, no always-open chart grid. Anchors are `chart:<id>`, `rules:<key>` or
-  `display:<POWER>` — the power's board under `public/imperial-elegy/displays/`, opened by the mat's
-  "Printed display" button (`displayAnchor` / `playerDisplayChart` in `ChartLightbox.tsx`). Each
-  display keeps its own extension (UK board PNG, five JPGs) and an explicit `src`. The MPIT matrix is
-  **not** here: `components/MpitPanel.tsx` is an action on the Orders Influence page (`ie-mpit`,
-  `ie-mpit-controls`).
-
-Actions in the space panel (`components/SpacePanel.tsx`) are one list computed by `spaceActions`
-(`components/actionAvailability.ts`), grouped by kind (recruit, build, diplomacy, move, Great War).
-`SpaceDetailPanel` holds the facts and read-only units, `SpaceActionsPanel` the possible actions with
-`SpaceUnitPicker` for the unit buttons, mounted as the Orders Space and Actions pages. A legal row is
-a button with a cost chip; a refused row is folded into `ie-unavailable` with its visible reason
-line (the printed restriction is a block, not only a tooltip), and each row renders once.
-Irreversible controls need two clicks, arm then confirm, through `components/ConfirmButton.tsx`:
-play for CP, play the event, pass / end impulse, end diplomacy, continue, declare war.
-`ie-declare-war` arms with `确认：宣战（n CP）` / `Confirm: declare war (n CP)`, naming the CP the
-click will spend. Surrender keeps its own inline arm/confirm flag. All except surrender read the
-`confirmActions` preference (`components/preferences.ts`; on by default, disarms on blur, Esc or
-after 5 s).
-
-A refused move is explained, not silent. Every labelled control — card play, response / industry /
-chain / save, the phase buttons, declare war, pending options, map targeting and the Great War, war,
-national-action, MPIT and naval panels — runs through the board's `doAction` wrapper
-(`components/useBoardModel.ts`). boardgame.io answers a refusal with a bare `INVALID_MOVE` and does
-not advance `_stateID`, so the wrapper waits 400 ms (local) or 4 s (remote) for the counter to move
-and raises the `ie-toast` notice with the action's label and the reason the control computed. The
-remaining limits are in [`UI_CHECKLIST.md`](UI_CHECKLIST.md) §12. Map interaction itself
-(`components/useInteraction.ts` soft targeting, `components/IntentChooser.tsx`, the CP-spending
-`submitTargeting`) is described in [`MAP.md`](MAP.md).
-
-### Phones
-
-Below 768 px the board is one column: the 44 px status row (step label, no figures or alliance boxes,
-seat tabs scrolling, CP readout because the turn panel head hides `ie-command-cp`), the map, and
-**one** bottom dock `data-testid="ie-mobile-dock"` replacing the old hand sheet and separate turn
-panel. Attributes: `data-open` (`false` / `true`), `data-expanded` (`false` half, `true` full; only
-while open), `data-tab` (`orders` / `hand` / `mat` / `log`, `war` while a war runs) and
-`data-decision` (`true` while a decision, battle or result is owed).
-
-The dock bar carries `ie-mobile-toggle` (open / close), `ie-mobile-expand` (half ↔ full) and the tabs
-`ie-mobile-tab-orders|hand|mat|log` (`ie-mobile-tab-war` while a war runs); the active tab shows
-inside `ie-mobile-body`. Closed 44 px (56 px with a decision owed), half 40 dvh, full
-`calc(100dvh - 140px)`, and the map keeps the space above. A tab press while closed opens to half;
-the toggle also starts at half, never full. `TurnPanel`'s tab strip and `HandTray`'s toggle / expand
-are hidden on phones while their bodies stay mounted, so a switch resets neither panel state nor the
-bots' effects. On desktop the wrapper and body are `display: contents` and the dock bar is hidden.
-Short phones (≤ 699 px tall): 44 dvh half, `calc(100dvh - 120px)` full, 46 dvh decision cap.
-
-- **Orders** — the [five pages](#the-turn-panel) behind a sticky segmented control (`ie-orders-nav`,
-  tabs `ie-orders-tab-actions|space|influence|deals|naval`). Each page is its own scroll surface,
-  pinned to its natural height (`flex: 0 0 auto`) so a tall page is reachable with a drag instead of
-  being clipped by `overflow: hidden`. Every matrix track value is a 44 px target (three equal
-  columns per power) and arming one does not reflow the grid. A decision owed makes the decision the
-  Orders body.
-- **Hand** — the card row with its per-card operations (on the row on desktop, in the inspector on a
-  phone).
-- **Mat** — the player mat, reachable on a phone now (the old layout hid it at this width); the same
-  figures appear in the reference drawer's dashboards.
-- **Log** — public history, newest first.
-- **War** — only during a limited war or the Great War (as on desktop).
-
-Hand and Mat are seat-only; a spectator's dock offers Orders and Log (plus War while a war runs).
-
-While a decision, battle or result is owed the dock reports `data-decision="true"`. A decision
-arriving on a mounted board opens the dock to **half** on **Orders**; collapsing it gives the 56 px
-peek, the one-line `ie-mobile-decision-peek` (`有决策待处理` / "A decision is waiting", or
-`法国决策中` / "France is deciding" while another seat owes it) in place of the 44 px bar, only while
-owed **and** closed. The open dock is capped at **50 dvh** while a decision is owed and
-`ie-mobile-expand` is inert, so the sheet stays at half rather than covering the map target.
-
-The strip's ☰ menu is one full-width sheet at this width, every row reachable (card face, the two
-switches, the three reference rows, the shell's new-game control); it is mounted, closed by an
-outside press, a choice or `Esc`, which returns focus to `☰`.
-
-The desktop mat remains narrower than the brief's 320 px column: 148 px beside the map (132 px below
-1100 px), scrolling its own figures, [`UI_CHECKLIST.md`](UI_CHECKLIST.md) §12 item 9.
-
-## Implementation status
-
-The campaign game is playable end-to-end, but this is an **in-progress implementation**. The
-rule-by-rule matrix, exact card inventory, known fallbacks and test/build evidence are in
-[`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md); the rule map is
-[`RULES_COVERAGE.md`](RULES_COVERAGE.md); the per-card record — what each of the 122 printed card
-events runs, whether its printed “OR” became a real player choice, and which cards have no test — is
-[`CARD_EVENTS.md`](CARD_EVENTS.md); the automation/manual split and its correction model is
-[`SETTLEMENT.md`](SETTLEMENT.md). At a glance, the live game covers:
-
-| Area | Live behaviour |
-| --- | --- |
-| Prep | Decade deck build, reshuffle, draw, optional random discard for +1 stability (mandatory events and home cards stay). |
-| Diplomacy | Home-card selection and Metternich's Legacy, plus the 11.0/11.1 negotiation table: show cards to the table or privately, propose a formal pact to exchange randomly drawn cards, accept / refuse / counter, and every confirmed deal is drawn in seat order when the phase closes ([`NEGOTIATION.md`](NEGOTIATION.md)). |
-| Action | Cards for CP or events, recruitment, fleets, influence, diplomacy, minor alliances, EFs, pacification, forts, industry, redeployment, declarations of war. Every card is a CP card (12.0), response and combat cards included; a mandatory event played for CP resolves its event then grants its CP; A105's printed hand-size clause is the only CP gate. |
-| CP chain (live) | Up to two cards per action phase; mandatory events resolve on insertion; `useCpChain` funds one action per action phase (capped at 4 CP); chained cards stay face-up and are discarded at the end of the action phase. |
-| Alliance events A015/A111 | Legal adjacent shifts, the impulse-start neutral restriction and the conditional WTT increase after resolution. Each positive MPIT marker rolls one d6; tied player rolls prompt, Italian ties reroll, crisis continuation retains the original card and player. |
-| Harsh terms (8.3 / 16.2) | Two actual treaty options on the losing primary shift both primaries away from each other, with independent dice when both are neutral and the ordinary three-player cap; applies to interactive and explicit settlements, ally-knockout terms counted separately. |
-| Territorial treaty eligibility (16.2.4–16.2.5) | Righteous defense permits unoccupied enemy keys/territories after a major defensive victory and returns an ally's own homes; colonial cession checks the losing power's controlled land connection to its capital, including AU/RU/OT overseas keys; follow-up space choices retain the chosen beneficiary and knockout target. |
-| Righteous defense (Living Rules v1.1) | Acquisition tests a peacetime LoC after cession; returning a home is a separate option; occupied minorities may be liberated and immediately allied to the defender. Space/nationality choices, dual-home persistence, supply and later diplomacy are shared by the interactive and direct settlement paths. |
-| Limited war | Validated declarations and aims, objectives, alliance and minor calls, initiative order (including A063 Rapid Mobilization's first-impulse priority), war budgets, maneuver, deploy reserves (with A063's free deploy and extra reserve army), land/naval battles, victory classification, an interactive treaty chooser with the realignment minor chooser, demobilisation and truce recording. |
-| Response and combat windows | Response cards at the start of an action impulse, a wartime maneuver impulse, the wartime alliance step (A063/A064) and a Great War maneuver impulse; `warOnly`/`gwOnly` enforced, mid-impulse play blocked. Printed triggers too: A44/A89/A109 need the recorded French/Russian loss, A67 is played inside the open crisis decision (with the Impulsive Ruler exception), A65 inside `pacify`'s pre-roll mode; data-driven action and Great War combat cards with A066's side choice, A061's combined +2/no-mines play, A043's discard-pile special and A061's post-Dreadnoughts replacement remain in the battle window, including the post-dice GW-05/GW-06 window. |
-| End | The printed 12-step order: reserves/militarism, fort decay, non-player builds, naval return to port, manpower, industrialization, truces, Wars of Independence, alliance resolution, World Tension, National Goal draws, turn/decade advance. |
-| Crisis | The printed Crisis Table with every row/column, conference once/reroll, special Balkan/bordering/neutral results and the real blamed incident driving Italy's entry. |
-| The Great War | Outbreak, alliance formation, NG scoring, national will, alternating turn order (including the bonus-impulse slot), planning, CP transfer, the face-down/face-up combat-card lifecycle, maneuver, winter, blockade, colonial war, neutral entry, elimination and victory. |
-| Combat | CRT, support, elite units, EFs/EC losses, 18.6 support-army loss allocation, machine guns, forts, trench modifiers, retreats and advances; A043/A058/A059/A062 effects with end-of-battle draws, the GW-05 reroll, minor-defender windows, 18.8 decisive-battle follow-ups, 28.1 trench terrain/markers, overstacking/broken-LoC penalties and naval 19.7–19.9 retreat/occupation/port-fort resolution. |
-| Information security | Server-authoritative randomness; hands, goal decks, deck order and pending private options are stripped by `engine/privacy.ts#redactForView`; secret moves are `redact: true`. Undo is disabled online; the local hotseat (`/localIE`) and solo (`/localIE/solo/play`) shells offer a one-step undo (撤回) of the seat's last action, handover actions included, through `engine/undo.ts`'s plugin — its snapshot lives in plugin state and each client sees only an availability flag. |
-
-The per-area boundaries are summarized under [Known implementation
-boundaries](#known-implementation-boundaries); the status document has the full list.
-
-## Data layout
+## 数据布局
 
 ```
 src/imperialElegy/
-  types.ts                    JSON-serializable game state
-  game.ts                     ImperialElegyGameDef (phases, playerView, moves)
-  moves.ts                    validated moves
-  configuration.ts            fixed seats and scenario list
-  constant/spaces.ts          map spaces, connections, ports, home spaces
-  constant/powers.ts          player displays, tracks, national characteristics
-  constant/cards.ts           card/effect type definitions
-  constant/cards.data.ts      all 100 action, 12 home and 10 GW cards
-  constant/goals.ts           all 49 National Goals
-  constant/setup.ts           campaign setup from the playbook
-  engine/                     rules, deck, effects, pending, combat, GW, victory
-  engine/limitedWar.ts        war-aim validation, initiative, victory, treaties (wired)
-  engine/treatyChoice.ts      treaty option/space decision layer (wired)
-  engine/greatWarFlow.ts      GW planning/maneuver/bonus/ally/winter (wired)
-  engine/characteristics.ts   national-characteristic decisions (wired in part)
-  engine/nationality.ts       core/minority nationality helpers (wired)
-  engine/combatCards.ts       data-driven combat cards and modes (wired)
-  engine/privacy.ts           playerView redaction (wired)
-  engine/economy.ts           decade/CP-chain/industry/reserve helpers (wired)
-  components/                 track strip, turn panel, mat, drawer, hand, map
+  types.ts               可序列化游戏状态
+  game.ts                阶段、playerView、moves
+  moves.ts               校验后的 moves
+  configuration.ts       固定席位与剧本列表
+  constant/spaces.ts     地图空间、连接、港口、家乡
+  constant/powers.ts     玩家面板、轨道、国民特性
+  constant/cards.ts      卡牌/效果类型
+  constant/cards.data.ts 100 行动牌、12 本土牌、10 大战牌
+  constant/goals.ts      49 张国家目标
+  constant/setup.ts      战役开局设置
+  engine/                规则、牌堆、效果、待决、战斗、大战、胜负
+  engine/limitedWar.ts   战争目标、先手、胜负、条约
+  engine/treatyChoice.ts 条约选项/空间决策
+  engine/greatWarFlow.ts 大战规划/机动/奖励/同盟/冬季
+  engine/characteristics.ts 国民特性决策
+  engine/nationality.ts  主体/少数民族辅助
+  engine/combatCards.ts  数据驱动战斗牌
+  engine/privacy.ts      playerView 脱敏
+  engine/economy.ts      年代/CP 链/工业/预备辅助
+  components/            轨道条、回合面板、面板、抽屉、手牌、地图
 ```
 
-`engine/greatWar.ts` remains the home of the one-off Great War rules (crisis, outbreak, Italy,
-victory) and holds older flow helpers (`beginGwPlanning`, `winter`, `nextGwImpulse`) the live game no
-longer calls; the live turn loop is `engine/greatWarFlow.ts`.
+`engine/greatWar.ts` 保留一次性大战规则（危机、爆发、意大利、胜利），实际回合循环在 `greatWarFlow.ts`。
 
-## QA screenshots
-
-See `docs/qa/ie-hotseat-2026-11-12/REPORT.md` for the bilingual hotseat, map, chart and
-online/spectator checks with screenshots.
-
-## Validation
+## 验证
 
 ```sh
 ./node_modules/.bin/jest src/imperialElegy
 ./node_modules/.bin/tsc --noEmit
 ./node_modules/.bin/tsc -p tsconfig.server.json
-yarn build            # tsc && vite build
-yarn test             # existing regressions
-yarn test:e2e         # Playwright browser tests
+yarn build
+yarn test
+yarn test:e2e
 python3 scripts/extract-imperial-elegy.py --check
 ```
 
-### Waiting in tests
+测试中不要用固定 `setTimeout`/`waitForTimeout` 等待状态：套件读取 `_stateID` 变化（如 `campaign.test.ts#settle`），Playwright 等待具体状态。完整结果以 GitHub Actions 为准。IE 浏览器覆盖为 `e2e/ie-map-actions.spec.ts`、`e2e/strip-menu.spec.ts` 与 `e2e/table3d.spec.ts`；其余由 Jest 组件套件与设计门禁（`yarn ie:tokens:check`、`yarn ie:contrast`）覆盖。
 
-Suites that drive six boardgame.io clients share one embedded `Local` master, so a move only becomes
-visible once that master settles. Do not wait with `setTimeout`; read `_stateID` and wait for it to
-change (`settle` in `src/imperialElegy/campaign.test.ts`), because fixed sleeps race the master on a
-loaded runner. In Playwright, wait for the state the sleep was guessing at (`data-active` on a seat
-panel, a button disappearing, a pending decision's `id` changing) rather than `waitForTimeout`.
+## 资产与库存
 
-### Browser suite
+- 已发布资产 **501** 个：2 张地图、6 个玩家面板、9 张参考图表、4 个牌背、312 个计数片、98 张行动牌面（21/82 为文字重建）、10 张大战牌面、12 张本土牌面、48 张国家目标面（22 为重建）。
+- 100 张行动牌（13–112）：57 事件、23 强制、12 响应、7 战斗、1 强制响应；CP 24×1、54×2、17×3、5×4。
+- 12 张本土牌（每强国 2 张，3 CP 事件）；10 张大战牌（均 1 CP）；49 张国家目标（战役卡池 48，AU NG-31 仅剧本用）。
+- 印刷年代带：1850s 58、1870s 11、1880s 10、1890s 8、1900s 13；回合 1–7 标签为 1850s–1910s，1860s 与 1910s 为空标签带，因此每回合新增 58/0/11/10/8/13/0。详细清点与数据修正见 [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md)。
 
-The four IE specs of the old shell (regression, controls, spectator, phone) and their
-`playwright.ie-*.config.ts` files were deleted with the minimal-UI redesign; they pinned the old
-shell's regions, ports and `data-testid` placement. IE's remaining browser coverage is
-`e2e/ie-map-actions.spec.ts` (the map's action entries) and `e2e/strip-menu.spec.ts` (the ☰ menu) in
-the default `yarn test:e2e` suite, plus `e2e/table3d.spec.ts` under `playwright.table3d.config.ts`;
-that suite still runs the lobby, Virgin Queen and the shared card tables. What replaces the rest: the
-Jest component suites, the design gates (`yarn ie:tokens:check`, `yarn ie:contrast`) and the manual
-screenshots under `docs/qa/` (see [`MINIMAL_UI.md`](MINIMAL_UI.md) §7).
+## 实现边界摘要
 
-**Evidence:** the IE Jest suite passes **2641/2641 tests in 205/205 suites**; `tsc`, server `tsc`,
-`yarn build` and `yarn build:server` are clean;
-`python3 scripts/extract-imperial-elegy.py --check` verifies **501 assets**; the declared
-`@i18n-chain/react@2.0.1` is installed in this checkout’s `node_modules`, so no shim is needed (see
-[`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md#test-and-build-evidence)). The run includes
-the combat-card, crisis, settlement, characteristics, logistics, card-choice, end-phase, alliance,
-naval, privacy, Great War home-front, India/UK, Rome/GW-major and playability/UI suites.
+完整逐条记录见 [`RULES_COVERAGE.md`](RULES_COVERAGE.md) 与 [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md)。主要限制：
 
-The suites and their counts: `data.test.ts`; `components/phaseSteps`, `moveFeedback`,
-`cardAvailability`, `legalTargets`, `stackSummary`, `PlayerMat`, `ConfirmButton`, `referenceTables`
-and `board`; `mapValidation.test.ts`; `decadeLabels` (7), `decadeAudit` (8), `cardDecadeBand` (4);
-`economy` and `economyIntegration`; `treatyResponse` (10), `responseAlliance` (7),
-`responseWindows` (8); `combatResiduals` (17), `combatFallbacks` (27), `combatCards` (43),
-`rules` (11), `combatCardsIntegration` (9), `gw05Flip` (5); `limitedWarIntegration`, `treatyChoice`,
-`greatWarIntegration`, `greatWarFlowStability`, `characteristicsIntegration`,
-`nationalityIntegration`, `combatCardModesIntegration`, `responseCardOptions`, `privacy`,
-`privateInfo`, `oneCardPerImpulse`; `multiplayerBots` (17), `ieBotDriver` (18). What each asserts and
-the run record are in [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md).
-
-## Asset counts
-
-The manifest's counts on this checkout are:
-
-- 2 maps, 6 player displays, 9 reference charts;
-- 98 published action-card faces (cards 21 and 82 are text reconstructions) plus the 10 Great War
-  cards and 12 home cards;
-- 48 published National Goal faces (goal 22 is a text reconstruction);
-- 4 card backs and 312 counter images.
-
-That is **501 published assets**. `data.test.ts` asserts the published file list and key counts; the
-manifest is authoritative for checksums.
-
-## Exact inventory
-
-- 100 action cards, numbers 13–112; 12 home cards; 10 Great War cards.
-- Action types: 57 event, 23 mandatory, 12 response, 7 combat, 1 mandatory-response; CP values
-  24×1, 54×2, 17×3, 5×4.
-- National Goals: 49 in the component inventory, 48 in the campaign pool (AU NG-31 is scenario-only).
-- Printed decade bands: 13–70 1850s (58), 71–81 1870s (11), 82–91 1880s (10), 92–99 1890s (8),
-  100–112 1900s (13).
-
-The per-turn deck additions for turns 1–7 are **58 / 0 / 11 / 10 / 8 / 13 / 0** (turn 1’s 58 are the
-setup deal). Card 100 is printed in the 1900s band; labels run turn 1 = 1850s to turn 7 = 1910s, and
-the 1860s and 1910s bands contain no printed cards, so turns 2 and 7 add nothing.
-
-## Known implementation boundaries
-
-Summary only; the per-rule record is [`RULES_COVERAGE.md`](RULES_COVERAGE.md) and [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md).
-
-| Area | Live | Remaining |
-| --- | --- | --- |
-| Treaty chooser | The winning primary chooses territorial cession, realignment, reparations, righteous defense or colonial cession through a pending decision; declining settles the war. Realignment opens a `treatySpace` minor chooser when more than one minor is legal (a single legal minor takes the default). Allied beneficiaries are selectable for cession and reparations, an ally-knockout target can be chosen, and demobilisation prompts the optional free redeploy/naval moves and archives them. Ally calls need the ally's private accept/refuse; refusal applies 14.0 (truce exemption, no second call), and truces (13.5) block declarations and calls. 13.4.1/13.4.2 are live; 16.1.6's loser choice is two-stage, and a unified Italy knocked out when Rome falls takes the same mandatory `treatyOption` chooser (non-player-legal 16.2 options only). | Arbitrary neutral-minor beneficiaries, which the printed 16.2 does not allow. |
-| Crisis Table | `engine/crisisTable.ts` carries the printed 23.0–23.5 table: all ten rows, six result columns, the Balkan States table and the `*`/`**`/`†` footnotes. One International Conference is possible (WTT resets to 4, a second conference rerolls); every other result causes the Great War, with the printed special results (bordering nation, Balkan states, neutral joins) and the blamed incident driving Italy's 25.3 entry. | Minor powers drawn into the GW are recorded as belligerents (`gwMinorBelligerents`) as well as ally markers; Powder Keg/Balkan Wars open the crisis before their remaining text. |
-| Combat cards A058–A062, A066, GW-05 | A058 drops an enemy fort two levels before the dice (ending the battle if it was the only defender); A059 costs one army step and can end the battle decisively when it removes the last step (the printed “major victory” is corrected to “decisive victory”); A060 gives the opponent −1; A061 applies +2 and no mines together; A062 opens a support-denial choice, strips that space's committed support and recomputes the BDRM; A066 chooses no mines or +1 to either side; all queue their printed extra card at battle end. GW-05 rerolls one side's die and recomputes the CRT, once per battle, and its normal-event mode flips a facedown in-front card face up. GW-03/04 are placed face down in front of the opponent after combat, flipped at planning and usable once; GW-05/06 use `G.gw.discard`. **A043 is text-complete** (German elite corps, the extra draw, playable from the discard pile without it); **A061** cannot be used after Dreadnoughts and is removed for a replacement if drawn then; **GW-06 may be marked face up** through the reveal move. | — |
-| Naval 19.1–19.9 | Movement traces the 12.3 NMP path (Suez/Dardanelles gates, enemy boxes/ports refused); amphibious assault (19.10), interception (19.1) and 19.2 avoidance (defender destination choice, printed DRMs, split-port fallback, failure −1) are live moves, with adjacent-port attempts resolved before avoidance and a won interception able to continue the move. Two-box port battles ask for the box and apply 19.5 DRMs and 19.4/19.6 dreadnought losses; the Dardanelles prompt covers the direct, free-demob and rapid-deploy paths; GW movement traces the multi-box NMP and is interceptable in transit; 28.1.1 intra-space retreat and diverging land/naval retreats offer per-unit destinations. Joint naval movement runs through `gwJointNaval`/`performGwManeuver`, and 19.11 displaced naval units are live. Naval battles have no adjacent support (19.5: only naval units and a defending fort add FP); the loser retreats to a friendly port or empty box, the attacker occupies or displaces after a port battle, a port fort dies with its defender (19.7–19.9), and GW-06's no-retreat clause applies. | A GW joint operation may start its contingents in different boxes (each traces its own 12.3 route to the shared destination); a transit interception still requires them to move together first, and amphibious/transport loading and sailing happen in one impulse. |
-| Card targets | Second Opium War, Rebellions in China, Berlin Conference, Urabi Revolt and Moroccan Crisis (auctions), Naval Arms Race, High Seas Fleet, Empire of the Sun, The Balkan Wars, Submarines, Political Pressure, Exhaustion, Nicholas II and The Young Turks open their printed choices and are validated. Playability conditions (A70's CP removal, A54's Young Turks gate, the “playable by” lists) are gated in `engine/playability.ts`; Urabi's Egypt key type switches for the UK/FR winner; auctions reveal after every bid; Loose Grip applies all named Ottoman spaces; a live 12.3 land-plus-naval transport supports the 32.1 US exit route; A48/A95/A112 choose the nationality for rights/citizenship. | A44/A89/A109/A105 are playable at their printed trigger moment, and the Italian table raises a public result dialog for every row (`components/ItalyTableResultModal.tsx`). |
-| A063 Rapid Mobilization | The belligerent is first in the `startWarManeuver` order, with one free deploy in its first maneuver impulse and one extra reserve army per deploy (cap three). | — |
-| Minor defenders | A controlling player gets the defender support and combat-card windows; an independent minor auto-commits its legal support. Support is capped at two spaces per side, and the defending minor's units are full FP while the controller's and other minors' are halved. | — |
-| National characteristics | `engine/characteristics.ts` drives draws, stability loss, land DRMs, support halving, save limits, recruitment ceilings and the AU/FR/RU/OT special actions (Dual Monarchy, Third Republic, TSRR/Second Rome, Turkish-Arab manpower, Jihad, Europeanization). UK: **India independence**, Indian army, **Rapid Deployment**, **Join Your Country’s Army!**, **Maintaining the Status Quo**, **CW army**; GE: **Superior Staff Work**, **German Confederation**, **Zollverein**, **Blood and Iron!**; AU: **unification wars**, **Arbiter of Italy**, and a real nationality choice on A48/A95/A112; FR: **Napoleon’s Legacy**; **22.5 Poland** (recruitment, reserve box, TSRR allowance, no railroad-army unit printed). Non-player pools come from the printed chart (24 rows), and the `characteristicsCoverage` registry maps all 39 printed bullets to helpers/moves with zero display-only entries. | A failed Unstable Situation uses the card-marker total. Poland's 22.5 cap counts map and reserve counters together, and the non-player chart lists the rows the printed sheet omits as "not printed" rather than inventing a cap. |
-| Great War entry 25.3, GW #2 | 25.3 runs in the Outbreak Step: a neutral unified Italy's chit stays out, joins on a 4+ from an aligned box (3 or less withdraws), joins automatically from a committed box, and is forced in when blamed for the inciting incident; an Italy entering on its own fights under its own flag from its home keys. GW #2 brings in the US (alliance chit, committed box, units in the South) or moves Italy one box and rolls 4–6; an entered major takes its own impulse on its own budget. US/Italian stability and surrender (30.2/32.1/32.2), the Rome/Papal States space and Italy's surrender when Rome is enemy-held are live, as are 30.1 capital-occupation surrender (AU/RU/OT need capital and subcapital), 22.4's Roman garrison, 15.6 knockouts (a retaken capital does not erase one; a Rome knockout opens 16.1.6), 32.1 US Mexico/Canada, the Ottoman Ankara capital, 29.1 blockade, 29.2 colonial war and 29.3 neutral entry. 15.6/30.1/30.2 displace allied units and enforce march/rail and chit cleanup; 29.1 reads the war's side rosters; 28.1 trench terrain is laid at GW turn 1 and its marker lifecycle is kept by the battle path. | — |
-| AU Unstable Situation; unified Italy's LoC | A failed AU stability roll opens a private discard-or-marker decision, and 5.6.1's Italian Exception gives unified `IT` units a player-style LoC between Italian controlled home keys. 5.6 supply starts only from a controlled home **key**, and 5.6.3's peacetime displacement is immediate (`rules.ts#repairBrokenLinesOfCommunication` after every resolved decision). | — |
-| Old saves | `ensureStateDefaults` fills every round-1–7 field (build box, Italy MPIT/reinforcements, minor declarations/markers, naval transit/continuation, winter/neutral/exhaustion, archived wars) at setup/prep and before end-phase resolution. | — |
-| Decade labels | `Decade` has seven values; turns 1–7 map to 1850s, 1860s, 1870s, 1880s, 1890s, 1900s and 1910s, while the printed card bands stay 1850s/1870s/1880s/1890s/1900s (58/11/10/8/13). The 1860s and 1910s bands are label-only: turns 2 and 7 add no cards. `G.decade` advances in prep and `resolveEnd`, `deck.ts` re-exports economy's mapping, and `logText` localizes both labels — see [`DECADE_AUDIT.md`](DECADE_AUDIT.md). | — |
-| Bots and scenarios | Rule 34's bot engine and the 2–6-human online bot driver are live, and every printed scenario in `IE_playbook.pdf` pp. 3–10 is playable ([`SCENARIOS.md`](SCENARIOS.md)). | **Promotional cards P1–P3 and the printed Quick Start script stay out of scope**; the rule-34 bot's approximations are listed in `IMPLEMENTATION_STATUS.md`, and the published bot PAC is not in this repository. |
-| Non-active-seat decisions | A pending decision belonging to a non-active seat surfaces on that seat's board; the hotseat names the seat to open, and online clients expose `resolvePending` only to the deciding player. | — |
+- 条约受益方限于独立小国，不允许任意中立小国。
+- 危机表第 2 步会议在 Powder Keg/Balkan Wars 行按“无应答方”处理；部分行只有在引发牌实际提高 WTT 时才可达。
+- 部分自动默认（15.6 落点、18.7/19.7 撤退、25.5/25.6 的机器人默认选择）仍由引擎确定性裁定并在日志中以 `engineDefault` 标出。
+- 大战联运的两支分队可分盒出发，但途中拦截仍要求先会合；两栖/海运装载与航行在同一行动轮完成。
+- 已进入大战的联合海军操作可分工，但 19.1 延续需同队移动；航路与港口数据为印刷地图的转录。
+- 促销卡 P1–P3 与印刷 Quick Start 教程脚本不在范围；印刷机器人 PAC 不在仓库。
+- 已知未修项：1870 剧本中梅特涅（33.4）仍以 `G.turn === 1` 判定，而 1870 首回合为第 3 回合，导致不触发。
+- 25.5 国家目标补抽对机器人沿确定性默认（最高印刷 VP），34.1 与 25.5 的交互为记录在案的规则歧义。

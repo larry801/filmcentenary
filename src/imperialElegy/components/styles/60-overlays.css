@@ -890,7 +890,7 @@
    What the board's error boundary draws instead of a blank page.  It keeps the
    table's type, states what happened in one sentence and offers the two ways
    out; the caught stack stays in the console for a report.  One hairline, no
-   shadow (MINIMAL_UI §4). */
+   shadow (VISUAL_SYSTEM §4). */
 .ie-board-error {
   display: flex;
   align-items: center;

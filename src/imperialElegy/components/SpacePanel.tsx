@@ -303,7 +303,7 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
       data-enabled={item.enabled ? "true" : "false"}
     >
       {/*
-        One accent per surface (MINIMAL_UI §6): the cheapest legal row is filled,
+        One accent per surface (VISUAL_SYSTEM §6): the cheapest legal row is filled,
         all others outlined — a filled refused row reads as pressable.
       */}
       <button
