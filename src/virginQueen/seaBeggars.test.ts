@@ -1,6 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
 import {playCard} from "./moves";
+import {zonePorts} from "./util";
 import {setupGame} from "./util";
 
 const context = (): Ctx => ({
@@ -30,5 +31,38 @@ describe("Sea Beggars (card #66)", () => {
         expect(G.spaces.amsterdam.naval.protestant?.galleon).toBe(1);
         expect(G.pendingPiracy?.zone).toBe("northSea");
         expect(G.pendingPiracy?.remaining).toBe(3);
+        expect(G.piracyActions?.protestant).toBe(1);
+        expect(G.piracyZones?.northSea).toContain("protestant");
+    });
+
+    it("still counts a Spanish North Sea port in Unrest for the free piracy action", () => {
+        const G = game();
+        G.powers.protestant.cards = ["vq-066"];
+        for (const id of zonePorts("northSea")) {
+            G.spaces[id].control = "spain";
+            G.spaces[id].unrest = true;
+            G.spaces[id].land = {};
+            G.spaces[id].naval = {};
+        }
+
+        expect(playCard(G, context(), {cardId: "vq-066", asEvent: true, target: "amsterdam"})).toBeUndefined();
+
+        expect(G.pendingPiracy?.zone).toBe("northSea");
+        expect(G.pendingPiracy?.power).toBe("protestant");
+    });
+
+    it("respects the per-turn North Sea piracy limits", () => {
+        const G = game();
+        G.powers.protestant.cards = ["vq-066"];
+        G.spaces.amsterdam.control = "spain";
+        G.spaces.amsterdam.land = {};
+        G.spaces.antwerp.control = "spain";
+        G.spaces.antwerp.unrest = false;
+        G.piracyZones = {northSea: ["france", "spain"]};
+
+        expect(playCard(G, context(), {cardId: "vq-066", asEvent: true, target: "amsterdam"})).toBeUndefined();
+
+        expect(G.pendingPiracy).toBeUndefined();
+        expect(G.piracyActions?.protestant ?? 0).toBe(0);
     });
 });

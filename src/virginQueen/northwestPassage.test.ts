@@ -20,6 +20,17 @@ const prepare = (G: VQGame): void => {
 };
 
 describe("Northwest Passage (card #62)", () => {
+    it("uses the modified Navigation rating for the check", () => {
+        const G = game();
+        prepare(G);
+        G.worldCaptains.hawkins.navigationBonus = 3;
+
+        expect(playCard(G, context([2]), {cardId: "vq-062", asEvent: true, target: "hawkins"})).toBeUndefined();
+
+        expect(G.worldCaptains.hawkins).toBeDefined();
+        expect(G.log.join("\n")).toContain("rolls 2 and remains safe");
+    });
+
     it("is safe when the first die is at or below Navigation", () => {
         const G = game();
         prepare(G);

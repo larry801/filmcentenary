@@ -5,7 +5,7 @@ import {WORLD_SETTLEMENT_BY_ID} from "./data/world";
 import {SPACES, SPACE_BY_ID, spaceName} from "./mapData";
 import {ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
-import {atWar, allied, defenderLandCount, friendlyControlled, isCityRebelsTarget, isFortifiedSpace, landNeighbors, minorAvailable, ottomanTributeTargets, ownersWithLand, zonePorts} from "./util";
+import {atWar, allied, defenderLandCount, friendlyControlled, isCityRebelsTarget, isFortifiedSpace, landNeighbors, minorAvailable, ottomanTributeTargets, ownersWithLand, ownersWithNaval, totalLand, totalNaval, zonePorts} from "./util";
 import {inlandPortLink} from "./mapData";
 import i18n from "../constant/i18n";
 
@@ -216,8 +216,13 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
             return POWERS.filter((target) => ownerOf(G, target) !== undefined).map(powerOption);
         }
         case "vq-107": {
+            const available = (id: string): boolean =>
+                totalLand(G, id, ownersWithLand(G, id)) === 0 &&
+                totalNaval(G, id, ownersWithNaval(G, id)) === 0 &&
+                G.spaces[id].leaders.length === 0 && !G.spaces[id].unrest &&
+                !(G.espionage?.jesuits ?? []).includes(id);
             return SPACES
-                .filter((space) => space.area === "england" && ownersWithLand(G, space.id).length === 0 && !G.spaces[space.id].unrest)
+                .filter((space) => space.area === "england" && available(space.id))
                 .map((space) => spaceOption(space.id));
         }
         case "vq-108": {
@@ -231,7 +236,7 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
         }
         case "vq-110": {
             return [autoOption(), ...zonePorts("northSea")
-                .filter((id) => ["england", "protestant"].includes(String(G.spaces[id].control)) && !G.spaces[id].unrest)
+                .filter((id) => ["england", "protestant"].includes(String(G.spaces[id].control)))
                 .map((id) => spaceOption(id))];
         }
         case "vq-111": {

@@ -44,7 +44,7 @@ import {beginTutorialEvent, canPlayTutorialEvent} from "./tutorialEvents";
 import {canPlayHolyLeague, holyLeagueTracks} from "./holyLeague";
 import type {HolyLeagueTrack} from "./holyLeague";
 import {beginGrandVizierEvent, cancelEventResponder, canPlayGrandVizier, canPlayUntimelyDeath, cardEventOptions, chooseGrandVizierEvent, isGrandVizier, resolveUntimelyDeath} from "./cardEvents";
-import {startPiracy} from "./piracy";
+import {canConductPiracyInZone, recordPiracyAction, startPiracy} from "./piracy";
 import {attemptNavalAvoidBattle, attemptNavalInterception, completeNavalInterception, interceptionOrderOptions, navalEnemies, playBeaconFires, resolveNavalCombat, resolveNavalCombatEnemy, retreatNaval} from "./navalCombat";
 import type {InterceptionCandidate} from "./navalCombat";
 import {offerInterception, resolveBeaconInterception} from "./interception";
@@ -2170,8 +2170,12 @@ const resolveSeaBeggars = (G: VQGame, ctx: Ctx, target?: string): void => {
     addLandFromPool(G, target, "protestant", "regular", 1);
     addNavalFromPool(G, target, "protestant", "galleon", ["brielle", "flushing"].includes(target) ? 2 : 1);
     pushLog(G, `Sea Beggars seize ${def.name} for the Protestant.`);
-    const spanishPort = zonePorts("northSea").find((id) => G.spaces[id].control === "spain" && !G.spaces[id].unrest);
-    if (spanishPort !== undefined && (G.piracyActions?.protestant ?? 0) < 3) {
+    // Printed text: any North Sea port controlled by Spain (it does not
+    // exclude ports in Unrest); the free action still counts against the
+    // Rule 16.4 per-turn/per-zone limits and the shared piracy ledger.
+    const spanishPort = zonePorts("northSea").find((id) => G.spaces[id].control === "spain");
+    if (spanishPort !== undefined && canConductPiracyInZone(G, "protestant", "northSea")) {
+        recordPiracyAction(G, "protestant", "northSea");
         const dice = roll(ctx, 3);
         const remaining = hits(dice);
         G.lastRolls = `Sea Beggars piracy [${dice.join(",")}] = ${remaining} hit(s)`;
@@ -2242,11 +2246,13 @@ const resolveLouise = (G: VQGame, p: Power): void => {
 const resolveDunkirkPrivateers = (G: VQGame, ctx: Ctx, target?: string): void => {
     if (!SPACES.some((space) => space.area === "netherlands" && space.ports?.includes("northSea") &&
         G.spaces[space.id].control === "spain" && !G.spaces[space.id].unrest)) return;
+    if (!canConductPiracyInZone(G, "spain", "northSea")) return;
     const targetPort = target !== undefined && zonePorts("northSea").includes(target) &&
-        ["england", "protestant"].includes(G.spaces[target].control) && !G.spaces[target].unrest
+        ["england", "protestant"].includes(G.spaces[target].control)
         ? target
-        : zonePorts("northSea").find((id) => ["england", "protestant"].includes(G.spaces[id].control) && !G.spaces[id].unrest);
+        : zonePorts("northSea").find((id) => ["england", "protestant"].includes(G.spaces[id].control));
     if (targetPort === undefined) return;
+    recordPiracyAction(G, "spain", "northSea");
     const dice = roll(ctx, 4);
     const remaining = hits(dice);
     G.lastRolls = `Dunkirk Privateers [${dice.join(",")}] = ${remaining} hit(s)`;
@@ -2321,7 +2327,11 @@ const resolvePolishElection = (G: VQGame, ctx: Ctx, target?: string): void => {
         if (index > 0) manualBids.set(segment.slice(0, index), segment.slice(index + 1));
     }
     if (G.foreignWars.hre?.enemy === "Poland") {
-        delete G.foreignWars.hre;
+        // Rule 23.7: Polish Royal Election ends the war as if all independent
+        // units were eliminated by a Fight Foreign War action, so units and
+        // leaders return and the War Winner VP (if the 5-unit marker was set)
+        // and card modifier are handled by the normal end-of-war routine.
+        endForeignWar(G, "hre");
         pushLog(G, "Polish Royal Election ends the Polish war; the Holy Roman Empire is considered victorious.");
     }
     if (manualBids.size > 0) {
@@ -2633,7 +2643,8 @@ const resolveEdmundCampion = (G: VQGame, ctx: Ctx, chosen?: string): void => {
         G.spaces[target.id].religion = "catholic";
     }
     const adjacentProtestant = landNeighbors(target.id).filter((neighbor) => G.spaces[neighbor.id]?.religion === "protestant").length;
-    if (adjacentProtestant > 0) resolveConversions(G, ctx, "spain", "catholic", "england", adjacentProtestant);
+    // Printed text: the conversion attempts may be made in England and Scotland.
+    if (adjacentProtestant > 0) resolveConversions(G, ctx, "spain", "catholic", ["england", "scotland"], adjacentProtestant);
     pushLog(G, `Edmund Campion places a Jesuit in ${target.name}; ${adjacentProtestant} conversion attempt(s).`);
 };
 
@@ -2764,7 +2775,11 @@ const resolveNorthwestPassage = (G: VQGame, ctx: Ctx, target?: string): void => 
     const captain = seaCaptainById(target);
     if (captain === undefined || !["northAtlantic", "guineaCoast"].includes(expedition.location)) return;
     const first = die(ctx, 6);
-    if (first <= captain.navigation) {
+    // Card #62 checks the captain's Navigation rating, including modifiers
+    // such as Experienced Navigator (#45) and any Navigation penalty.
+    const navigation = (expedition.navigationBonus ?? captain.navigation) - (expedition.navigationPenalty ?? 0);
+    delete expedition.navigationPenalty;
+    if (first <= navigation) {
         pushLog(G, `Northwest Passage: ${captain.nameEn} rolls ${first} and remains safe.`);
         return;
     }
@@ -3451,10 +3466,6 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
         // The typed card-table effect resolved above.
     } else if (def.officialNumber !== undefined) {
         pushLog(G, `Official event text: ${def.text ?? ""}`);
-    }
-    if (handler === "polishRoyalElection" && G.foreignWars.hre?.status === "active") {
-        endForeignWar(G, "hre");
-        pushLog(G, "The Polish Royal Election ends the HRE's foreign war.");
     }
     if (handler === "selimII") {
         G.powers.ottoman.ruler = "selimII";
@@ -5413,7 +5424,9 @@ export const endForeignWar = (G: VQGame, p: "ottoman" | "hre"): void => {
     }
     if (war.winnerVp) addVp(G, p, 1);
     G.powers[p].cardModifier += 1;
-    G.discard.push(war.cardId);
+    if (!G.removed.includes(war.cardId) && !G.discard.includes(war.cardId)) {
+        G.discard.push(war.cardId);
+    }
     delete G.foreignWars[p];
     pushLog(G, `${powerLabel(p)} ends the foreign war${war.winnerVp ? " and gains 1 War Winner VP" : ""}.`);
 };
@@ -6317,13 +6330,12 @@ export const chooseConversionNullify = (G: VQGame, ctx: Ctx, args: {downgrade: n
         pushLog(G, `${powerLabel(pending.power)} reduces a 6 to a 5 to cancel one Unrest.`);
     }
     delete G.pendingConversion;
-    applyConversionRolls(G, ctx, pending.power, pending.side, pending.area, dice, pending.extraUnrest,
+    applyConversionRolls(G, ctx, pending.power, pending.side, pending.areas ?? pending.area, dice, pending.extraUnrest,
         pending.unrestOnOnes, args.downgrade !== "none");
     advanceConversionQueue(G, ctx);
 };
 
 export const rebellion = (G: VQGame, ctx: Ctx, args: { space: string; cp: number }): void | typeof INVALID_MOVE => {
-    if (G.protestantRebellionBlockedTurn === G.year) return INVALID_MOVE;
     if (moveError(G, "rebellion", args)) return INVALID_MOVE;
     if (ctx.phase !== "action") {
         return INVALID_MOVE;

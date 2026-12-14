@@ -1,7 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
 import {playCard} from "./moves";
-import {setupGame} from "./util";
+import {capitalOf, setupGame} from "./util";
 
 const context = (): Ctx => ({
     currentPlayer: "4",
@@ -94,6 +94,35 @@ describe("Polish Royal Election (card #86)", () => {
 
         expect(G.foreignWars.hre).toBeUndefined();
         expect(G.powers.france.bonusVp).toBe(vp + 2);
+        expect(G.removed).toContain("vq-086");
+    });
+
+    it("returns the Polish War force, restores the card modifier, and awards a War Winner VP when marked", () => {
+        const G = game();
+        G.powers.hre.cards = ["vq-086"];
+        G.powers.france.cards = [];
+        G.powers.spain.cards = [];
+        G.powers.hre.treasures = [];
+        G.powers.spain.treasures = [];
+        // Use a low die so nobody wins the election itself.
+        const lowContext = {...context(), random: {Die: () => 1, Shuffle: (cards: unknown[]) => cards}} as unknown as Ctx;
+        const capital = capitalOf(G, "hre")!;
+        const regularsBefore = G.spaces[capital].land.hre?.regular ?? 0;
+        const cardModifier = G.powers.hre.cardModifier;
+        const vp = G.powers.hre.bonusVp;
+        if (G.leaders.zrinyi !== undefined) G.leaders.zrinyi.location = "foreignWar";
+        G.foreignWars.hre = {power: "hre", cardId: "vq-072", enemy: "Poland", enemyUnits: 5,
+            units: {regular: 2, merc: 1, cav: 1}, leaderId: "zrinyi", winnerVp: true, status: "active"};
+
+        expect(playCard(G, lowContext, {cardId: "vq-086", asEvent: true})).toBeUndefined();
+
+        expect(G.foreignWars.hre).toBeUndefined();
+        expect(G.spaces[capital].land.hre?.regular ?? 0).toBe(regularsBefore + 2);
+        expect(G.spaces[capital].land.hre?.merc ?? 0).toBeGreaterThanOrEqual(1);
+        expect(G.leaders.zrinyi?.location).toBe(capital);
+        expect(G.powers.hre.cardModifier).toBe(cardModifier + 1);
+        expect(G.powers.hre.bonusVp).toBe(vp + 1);
+        expect(G.discard).toContain("vq-072");
         expect(G.removed).toContain("vq-086");
     });
 });
