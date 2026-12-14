@@ -2229,6 +2229,7 @@ export const useBoardModel = ({
     dispatch,
     refAnchor,
     setRefAnchor,
+    onOpenReference,
     panelOpen,
     setPanelOpen,
     mapFullscreen,
