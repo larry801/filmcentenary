@@ -7804,7 +7804,7 @@ export const resolveWar = (
   // 15.6: settle any capital occupied without a capture hook before classification.
   recordWarKnockouts(G);
   // 16.1.3(2): the defender wins by blockade at war's end [17.1]; compute the live blockade too, not only the flag.
-  const defenderBlockading = trueFlag(G.flags.defenderBlockading) || blockadedAt(G, war.attacker);
+  const defenderBlockading = trueFlag(G.flags.defenderBlockading) || blockadedAt(G, war.attacker, "17.1");
   const victory = classifyVictory(G, war, {
     attackerControlledAtStart,
     negotiatedPeace,

@@ -185,4 +185,4 @@ python3 scripts/extract-imperial-elegy.py --check
 - 促销卡 P1–P3 与印刷 Quick Start 教程脚本不在范围；印刷机器人 PAC 不在仓库。
 - 25.5 国家目标补抽对机器人沿确定性默认（最高印刷 VP），34.1 与 25.5 的交互为记录在案的规则歧义。
 - 33.4 梅特涅遗产按剧本首回合触发：战役/1850 教学第 1 回合、1870 第 3 回合、1880 第 4 回合。
-- 2026 规则审计修复见 `RULES_COVERAGE.md` 末尾与 `rulebookAuditFixes.test.ts`；17.1/29.1 的 TSRR 共用者印刷矛盾按 17.1 处理并记录。
+- 2026 规则审计修复见 `RULES_COVERAGE.md` 末尾与 `rulebookAuditFixes.test.ts`；17.1/29.1 的 TSRR 共用者印刷差异按各自步骤执行（17.1 含俄国战时盟友，29.1 仅俄国），详见 `RULES_COVERAGE.md`。

@@ -539,7 +539,7 @@ export const setMaxIndustry = (G: ImperialElegyState, power: Power, value: numbe
 /** 29.1: blockaded players — every naval box reachable from the capital is Baltic/Black Sea, or none is. */
 export const blockadePlan = (G: ImperialElegyState): Power[] => {
   if (!G.gw?.active) return [];
-  return livingPowers(G, [...G.gw.belligerents]).filter((power) => blockadedAt(G, power));
+  return livingPowers(G, [...G.gw.belligerents]).filter((power) => blockadedAt(G, power, "29.1"));
 };
 
 /** 29.1: at the end of each GW year (turn 0 excluded) a blockaded player's max industry drops one, never below 3. */

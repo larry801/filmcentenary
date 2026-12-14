@@ -72,8 +72,8 @@ describe("29.1 blockade trace", () => {
     // Enemy ships in the North Atlantic cut the Baltic's exit to the ocean, so
     // every box GE can trace to is the (exempt) Baltic Sea itself.
     placeUnit(G, "FR", "squadron", "north-atlantic", 2);
-    expect(blockadeTrace(G, "GE")).toContain("baltic-sea");
-    expect(blockadeTrace(G, "GE")).not.toContain("north-atlantic");
+    expect(blockadeTrace(G, "GE", "29.1")).toContain("baltic-sea");
+    expect(blockadeTrace(G, "GE", "29.1")).not.toContain("north-atlantic");
     expect(blockadePlan(G)).toEqual(["GE"]);
     // The French capital still reaches the North Atlantic through Brittany.
     expect(blockadePlan(G)).not.toContain("FR");
@@ -81,8 +81,8 @@ describe("29.1 blockade trace", () => {
 
   test("tracing *through* the Baltic to an allowed box is not a blockade", () => {
     const G = baseGw();
-    expect(blockadeTrace(G, "GE")).toContain("baltic-sea");
-    expect(blockadeTrace(G, "GE")).toContain("north-atlantic");
+    expect(blockadeTrace(G, "GE", "29.1")).toContain("baltic-sea");
+    expect(blockadeTrace(G, "GE", "29.1")).toContain("north-atlantic");
     expect(blockadePlan(G)).not.toContain("GE");
   });
 

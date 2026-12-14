@@ -58,11 +58,11 @@ describe("16.1.3(2) blockading defensive victory", () => {
     const G = fresh();
     war(G);
     // Close every non-exempt box GE can reach; the attacker is blockaded per 17.1.
-    for (const box of blockadeTrace(G, "GE")) {
+    for (const box of blockadeTrace(G, "GE", "17.1")) {
       if (box === "baltic-sea" || box === "black-sea") continue;
       placeUnit(G, "FR", "squadron", box, 1);
     }
-    expect(blockadedAt(G, "GE")).toBe(true);
+    expect(blockadedAt(G, "GE", "17.1")).toBe(true);
     expect(resolveWar(G, makeCtx(seat("GE")), [])).toBeUndefined();
     const ended = G.log.find((entry) => entry.key === "warEnded");
     expect(ended?.args?.victor).toBe("defender");

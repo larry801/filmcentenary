@@ -1,4 +1,4 @@
-/** 17.1 / 29.1 — the shared blockade trace: no LoC from the capital to a naval box except the Baltic/Black Sea, where ending counts as blockaded.  17.1 (war end) and 29.1 (GW winter) share it. */
+/** 17.1 / 29.1 — the shared blockade trace: no LoC from the capital to a naval box except the Baltic/Black Sea, where ending counts as blockaded.  17.1 (war end) and 29.1 (GW winter) share it, but the TSRR Pacific gate differs: 17.1 prints "the RU player (and RU allies)", 29.1 only "the RU player". */
 import {ImperialElegyState, Power, SpaceId} from "../types";
 import {SPACES, connectionBetween, neighboursOf} from "../constant/spaces";
 import {
@@ -29,16 +29,30 @@ const boxHasEnemyNaval = (G: ImperialElegyState, power: Power, box: SpaceId): bo
     return Boolean(unit) && unit!.naval === true && hostileOwner(G, power, unit!.owner);
   });
 
-/** 15.2.5 + 27.5 + 29.1: the TSRR lets RU and its allies use the completed railroad; the same gate applies to their Pacific LoC. */
+/** 15.2.5 + 27.5 + 33.5: the TSRR lets RU and its wartime allies use the completed railroad. */
 export const tsrrConnectionUsable = (G: ImperialElegyState, power: Power): boolean =>
   G.powers.RU?.tsrr === true && ruWarAlly(G, power);
 
-/** 4.9.4: allied to RU *in this war* — GW side rosters, else the 8.x boxes; a neutral RU never qualifies. */
+/** The limited-war side a power fights on, or null while it is not a belligerent. */
+const warSideOf = (G: ImperialElegyState, power: Power): "attacker" | "defender" | null => {
+  const war = G.war;
+  if (!war) return null;
+  if (war.attacker === power || war.attackerAllies.includes(power)) return "attacker";
+  if (war.defender === power || war.defenderAllies.includes(power)) return "defender";
+  return null;
+};
+
+/** 4.9.4: allied to RU *in this war* — GW side rosters, else the live war's sides; peace-time falls back to the 8.x boxes. A neutral RU never qualifies. */
 const ruWarAlly = (G: ImperialElegyState, power: Power): boolean => {
   if (power === "RU") return true;
   if (G.gw?.active) {
     const side = gwSideOf(G, power);
     const ruSide = gwSideOf(G, "RU");
+    return side !== null && ruSide !== null && ruSide === side;
+  }
+  if (G.war) {
+    const side = warSideOf(G, power);
+    const ruSide = warSideOf(G, "RU");
     return side !== null && ruSide !== null && ruSide === side;
   }
   return allied(G, power, "RU");
@@ -52,8 +66,15 @@ const gwSideOf = (G: ImperialElegyState, power: Power): "te" | "ta" | null => {
   return null;
 };
 
-/** 17.1 / 29.1: naval boxes reachable by LoC.  Land crosses friendly spaces only (5.6); boxes with enemy ships are cut (5.6); the Baltic/Black Sea are returned so ending there counts; RU allies reach the Pacific only via the completed TSRR (15.2.5). */
-export const blockadeTrace = (G: ImperialElegyState, power: Power): SpaceId[] => {
+/** The clause whose blockade is being checked: 17.1 war-end vs 29.1 Great War winter. */
+export type BlockadeRule = "17.1" | "29.1";
+
+/** 17.1 includes RU's wartime allies in the Pacific gate; 29.1 prints only the RU player. */
+const tsrrPacificGateApplies = (G: ImperialElegyState, power: Power, rule: BlockadeRule): boolean =>
+  power === "RU" || (rule === "17.1" && ruWarAlly(G, power));
+
+/** 17.1 / 29.1: naval boxes reachable by LoC.  Land crosses friendly spaces only (5.6); boxes with enemy ships are cut (5.6); the Baltic/Black Sea are returned so ending there counts; the rule's TSRR Pacific gate applies only while the railroad is incomplete. */
+export const blockadeTrace = (G: ImperialElegyState, power: Power, rule: BlockadeRule): SpaceId[] => {
   // 33.5: the OT capital may have moved to Ankara; 30.0 also means an
   // enemy-held capital cannot be traced from at all.
   const capital = capitalOf(G, power);
@@ -67,9 +88,8 @@ export const blockadeTrace = (G: ImperialElegyState, power: Power): SpaceId[] =>
   const reached: SpaceId[] = [];
   const visited = new Set<SpaceId>([capital]);
   const queue: SpaceId[] = [capital];
-  // 4.9.4: "RU and its allies" means allies *in this war*; see
-  // `tsrrConnectionUsable` for the neutral RU case.
-  const usesRuPacific = power === "RU" || ruWarAlly(G, power);
+  // 4.9.4: "RU and its allies" means allies *in this war*; 29.1 omits the allies.
+  const pacificGated = tsrrPacificGateApplies(G, power, rule);
   const tsrrComplete = tsrrConnectionUsable(G, power);
   while (queue.length > 0) {
     const current = queue.shift()!;
@@ -85,9 +105,9 @@ export const blockadeTrace = (G: ImperialElegyState, power: Power): SpaceId[] =>
       if (connection?.type === "sea" && !navalHopPassable(G, power, current, next)) continue;
       if (def.type === "navalBox") {
         if (boxHasEnemyNaval(G, power, next)) continue;
-        // 17.1/29.1: an RU ally's Pacific route is the completed TSRR, not the
-        // ordinary sea route; a non-RU-allied power keeps its sea access.
-        if (usesRuPacific && !tsrrComplete && PACIFIC_BOXES.includes(next)) continue;
+        // A gated power reaches the Pacific only via the completed TSRR; under
+        // 29.1 an RU ally keeps its ordinary route.
+        if (pacificGated && !tsrrComplete && PACIFIC_BOXES.includes(next)) continue;
         visited.add(next);
         queue.push(next);
         continue;
@@ -101,7 +121,7 @@ export const blockadeTrace = (G: ImperialElegyState, power: Power): SpaceId[] =>
 };
 
 /** 17.1/29.1: true when the only boxes reached are Baltic/Black Sea (or none). */
-export const blockadedAt = (G: ImperialElegyState, power: Power): boolean => {
-  const reached = blockadeTrace(G, power);
+export const blockadedAt = (G: ImperialElegyState, power: Power, rule: BlockadeRule): boolean => {
+  const reached = blockadeTrace(G, power, rule);
   return !reached.some((box) => BLOCKADE_ALLOWED_BOXES.includes(box));
 };
