@@ -186,7 +186,7 @@ describe("combat rulebook fixes", () => {
     placeUnit(G, "GE", "army", "berlin", 2);
     const frArmy = placeUnit(G, "FR", "army", "saxony", 2);
     const frArmy2 = placeUnit(G, "FR", "army", "saxony", 2);
-    const purple = placeUnit(G, "Saxony", "minorArmy", "saxony", 1);
+    const purple = placeUnit(G, "Saxony", "minorArmy", "saxony", 2);
     const ctx = makeCtx([3, 3]);
     const battle = beginLandBattle(G, ctx, "GE", "berlin", "saxony");
     if (!battle) throw new Error("battle did not start");
@@ -197,9 +197,12 @@ describe("combat rulebook fixes", () => {
 
     expect(G.pending?.kind).toBe("combatLosses");
     expect(G.pending?.options.map((entry) => entry.id)).toContain(purple.id);
+    // A two-step purple unit may take its first step (full → reduced), then its
+    // elimination is off the table while a full player unit shares the stack.
     chooseLoss(G, makeCtx([], seat("FR")), purple.id);
-    expect(G.units[purple.id]).toBeDefined();
-    expect(G.units[purple.id].steps).toBe(1);
+    expect(G.units[purple.id]?.steps).toBe(1);
+    expect(G.pending?.kind).toBe("combatLosses");
+    expect(G.pending?.options.map((entry) => entry.id)).not.toContain(purple.id);
 
     G.units[frArmy.id].steps = 1;
     G.units[frArmy2.id].steps = 1;

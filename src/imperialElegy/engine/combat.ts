@@ -1844,6 +1844,19 @@ const canTakeStepLoss = (unit: Unit, mainForce: Unit[]): boolean => {
   return true;
 };
 
+/** 18.6(2)/19.6: a one-step non-player (purple) unit would be eliminated, which is barred while a full-strength player army/naval unit shares its stack. */
+const purpleLossLocked = (G: ImperialElegyState, unit: Unit): boolean => {
+  if (isPower(unit.owner) || unit.steps > 1) return false;
+  return Object.values(G.units).some(
+    (other) =>
+      other.id !== unit.id &&
+      other.space === unit.space &&
+      isPower(other.owner) &&
+      (isArmyKind(other.kind) || isNavalKind(other.kind)) &&
+      other.steps > 1,
+  );
+};
+
 const lossCandidates = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -1872,7 +1885,7 @@ const lossCandidates = (
     if (a.steps !== b.steps) return a.steps - b.steps;
     return a.id.localeCompare(b.id);
   };
-  return [...main.sort(sort), ...support.sort(sort)];
+  return [...main.sort(sort), ...support.sort(sort)].filter((unit) => !purpleLossLocked(G, unit));
 };
 
 const firstLossTaken = (battle: BattleState, side: "attacker" | "defender"): boolean =>
@@ -2200,20 +2213,7 @@ export const chooseLoss = (G: ImperialElegyState, ctx: Ctx, unitId: string): voi
   // in their stack are reduced."  A stack mixing the player's armies with an allied
   // minor's must lose the player's units first.
   const chosen = G.units[unitId];
-  if (chosen && !isPower(chosen.owner) && chosen.steps <= 1) {
-    // 18.6(2)/19.6: a non-player (purple) unit may not be *eliminated* unless
-    // every player unit in its stack is already reduced.  A full-strength purple
-    // unit may still take its first step loss.
-    const stackFull = Object.values(G.units).some(
-      (unit) =>
-        unit.id !== unitId &&
-        unit.space === chosen.space &&
-        isPower(unit.owner) &&
-        (isArmyKind(unit.kind) || isNavalKind(unit.kind)) &&
-        unit.steps > 1,
-    );
-    if (stackFull) return;
-  }
+  if (chosen && purpleLossLocked(G, chosen)) return;
   // 18.6.3: a loss group that is only EFs cannot eliminate a full-strength
   // non-rebel army (see `applyLosses`).
   const efOnlyLoss = isEfOnlyForce(G, battle, side);
