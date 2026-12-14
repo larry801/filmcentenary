@@ -20,8 +20,8 @@ test("the breakdown names each score source and matches scoreGame", () => {
   G.powers.GE.vp = 4;
   G.powers.GE.goals = ["NG-01"];
   G.powers.FR.goals = ["NG-22"];
-  // The metric is geographic (round-5 audit): GE's 9 transferred Ottoman European keys put it first on 14.
-  for (const space of ["istanbul", "izmir", "ankara", "antalya", "syria", "palestine", "mecca", "mosul", "baghdad"] as const) {
+  // The metric is geographic (round-5 audit): GE's 9 transferred European keys put it first on 14.
+  for (const space of ["istanbul", "serbia", "bulgaria", "macedonia", "bosnia-herzegovina", "romania", "greece", "belgium", "netherlands"] as const) {
     G.spaces[space].control = "GE";
   }
 

@@ -14,6 +14,8 @@ import {GOALS_BY_ID} from "../constant/goals";
 import {
   allianceOf,
   allied,
+  controlCountsForScoring,
+  EUROPEAN_WATERS,
   die,
   changeStability,
   isArmyKind,
@@ -389,18 +391,17 @@ const resolveItalyOttomanWar = (
     });
     return true;
   }
-  const italianNaval = Object.values(G.units).filter(
-    (unit) => unit.owner === "IT" && isNavalKind(unit.kind) && unit.steps > 0,
-  ).length;
-  const ottomanNaval = Object.values(G.units).filter(
-    (unit) => unit.owner === "OT" && isNavalKind(unit.kind) && unit.steps > 0,
-  ).length;
-  const ottomanAfricanCorps = Object.values(G.units).some((unit) => {
-    if (unit.owner !== "OT" || unit.naval === true || !unit.space) return false;
-    if (!(isArmyKind(unit.kind) || unit.kind === "eliteCorps")) return false;
-    return SPACES[unit.space]?.region === "africa";
-  });
-  const drm = italianNaval - ottomanNaval + (ottomanAfricanCorps ? -2 : 0);
+  // 22.3.1: only ships on the main map (in port or in its naval boxes) modify the roll.
+  const mainMapShips = Object.values(G.units).filter((unit) =>
+    unit.space && unit.steps > 0 && isNavalKind(unit.kind) &&
+    (SPACES[unit.space]?.submap === "main" || EUROPEAN_WATERS.has(unit.space)),
+  );
+  const italianNaval = mainMapShips.filter((unit) => unit.owner === "IT").length;
+  const ottomanNaval = mainMapShips.filter((unit) => unit.owner === "OT").length;
+  const ottomanAfricanArmy = Object.values(G.units).some((unit) =>
+    unit.owner === "OT" && unit.space && unit.steps > 0 && isArmyKind(unit.kind) && SPACES[unit.space]?.region === "africa",
+  );
+  const drm = italianNaval - ottomanNaval + (ottomanAfricanArmy ? -2 : 0);
   const roll = die(ctx, 6) + drm;
   if (roll < 4) {
     log(G, actor, "italyOttomanWar", {result: "lost", roll, drm});
@@ -1086,7 +1087,7 @@ export const outbreakGreatWar = (
   // 33.5 The Second Rome: "Controlling Istanbul at the end of the game and/or
   // the start of the GW gives Russia 2 VPs." The end-of-game half is scored by
   // `victory.scoreGame`; this start-of-GW checkpoint runs before 25.5/25.6.
-  if (G.spaces.istanbul?.control === "RU") {
+  if (G.spaces.istanbul?.control === "RU" && controlCountsForScoring(G, "istanbul")) {
     G.powers.RU.vp += 2;
     G.powers.RU.outbreakSecondRomeVp = 2;
     log(G, "RU", "secondRomeVp", {vp: 2});

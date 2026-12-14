@@ -124,7 +124,7 @@ import {
   unitsOfPower,
   BISMARCK_HOME_CARD,
   clearWarDeclarationEntitlement,
-  effectiveKeyType,
+  isKeySpace,
   fleetPlacementProblem,
   isTerritorialKeyForPower,
   warDeclarationAllowsTwoPowers,
@@ -3293,7 +3293,7 @@ const finalizeWarDeclaration = (
   // 13.4.4 (as amended): a conquest on China places the Qing army at full strength in the targeted key.
   if (minor !== null && minor.minor === "Qing China" && aim === "conquest") {
     // Errata 13.4.4: prefer the objective that is a key over the printed first space.
-    const key = objectives.find((id) => effectiveKeyType(G, id) !== undefined) ?? objectives[0];
+    const key = objectives.find((id) => isKeySpace(G, id)) ?? objectives[0];
     if (key !== undefined && G.spaces[key]) {
       // The chart prints one Qing army; a card may already have placed it.
       const existing = unitsOfPower(G, "Qing China").find((unit) => unit.kind === "minorArmy");
@@ -4019,7 +4019,7 @@ export const declareWar = (
       G.flags.declarationForbid = true;
     }
     // Aux Armes: "if you do either [two keys or two different powers], neutral powers can join the war against you."
-    const keyCount = objectives.filter((id) => effectiveKeyType(G, id) !== undefined).length;
+    const keyCount = objectives.filter((id) => isKeySpace(G, id)).length;
     if (warDeclarationNeutralJoinOnDouble(entitlement.card) && aim === "conquest"
       && (secondTarget !== undefined || keyCount >= 2)) {
       G.flags.declarationNeutralJoin = true;

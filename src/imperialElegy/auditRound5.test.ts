@@ -23,8 +23,8 @@ import {amphibiousAssaultCheck, easternAmbitionsDecision, revealEasternAmbitions
 import {planMarch, planRail} from "./engine/wartimeMovement";
 import {planNavalMove} from "./engine/navalMovement";
 import {beginLandBattle, eliminateCaughtLandUnits} from "./engine/combat";
-import {flashpointController, setSpaceControl} from "./engine/rules";
-import {goalMetric} from "./engine/victory";
+import {armyBarredFromNavalBase, flashpointController, setSpaceControl} from "./engine/rules";
+import {achievementReached, goalMetric} from "./engine/victory";
 import {GOALS_BY_ID} from "./constant/goals";
 import {
   createWarState,
@@ -72,16 +72,27 @@ describe("13.3.1 conquest objectives", () => {
     const check = validateWarAim(G, "GE", "FR", "conquest", ["belgium"], {});
     expect(check.issues.some((issue) => issue.code === "conquest-subcapital")).toBe(false);
   });
+
+  test("13.3 counts square keys even when they have no printed track type", () => {
+    const G = fresh();
+    G.spaces.shanghai.control = "FR";
+    const check = validateWarAim(G, "GE", "FR", "conquest", ["picardy", "shanghai"], {});
+    expect(check.issues.map((issue) => issue.code)).toContain("conquest-too-many-keys");
+  });
 });
 
 describe("3.2.8 naval bases bar land units", () => {
-  test("an army's march cannot enter Gibraltar", () => {
+  test.each(["gibraltar", "cyprus", "oman", "aden", "caroline-islands", "new-guinea"])("%s admits EFs but bars armies", (space) => {
+    expect(armyBarredFromNavalBase(space, "army")).toBe(true);
+    expect(armyBarredFromNavalBase(space, "expeditionary")).toBe(false);
+  });
+
+  test("Algeria is a square key with a land connection from Tunisia", () => {
     const G = fresh();
     G.phase = "wartime";
     const army = placeUnit(G, "FR", "army", "tunisia", 2);
     const plan = planMarch(G, "FR", army.id, "algeria");
-    expect(plan.ok).toBe(false);
-    expect(plan.reason).toBe("naval-base");
+    expect(plan.ok).toBe(true);
   });
 });
 
@@ -164,20 +175,32 @@ describe("NG scoring", () => {
     expect(goalMetric(G, "GE", goal)).toBe(before);
   });
 
-  test("RU NG 41 counts only Balkan minor allies as control", () => {
+  test("RU NG 41 counts newly independent Balkan minor allies, but not Belgium", () => {
     const G = fresh();
+    G.spaces.denmark.control = "RU";
+    G.spaces.netherlands.control = "RU";
     G.spaces.romania.ally = "RU";
     G.spaces.belgium.ally = "RU";
-    const goal = Object.values(GOALS_BY_ID).find((goal) => goal.number === 41 && goal.power === "RU");
-    if (!goal) throw new Error("RU 41 not found");
-    expect(goalMetric(G, "RU", goal)).toBe(0);
+    const goal = GOALS_BY_ID["NG-41"];
+    expect(achievementReached(G, "RU", goal)).toBe(0);
+    G.spaces.serbia.control = "Serbia";
+    G.spaces.serbia.ally = "RU";
+    expect(achievementReached(G, "RU", goal)).toBe(2);
+    G.spaces.greece.ally = "RU";
+    expect(achievementReached(G, "RU", goal)).toBe(4);
   });
 
-  test("Death Grip counts Egypt as lost from the start", () => {
+  test("Death Grip counts losses in all regions, including Egypt until recovered", () => {
     const G = fresh();
-    const goal = Object.values(GOALS_BY_ID).find((goal) => goal.number === 49 && goal.power === "OT");
-    if (!goal) throw new Error("OT 49 not found");
-    expect(goalMetric(G, "OT", goal)).toBe(0);
+    const goal = GOALS_BY_ID["NG-49"];
+    G.turn = 2;
+    expect(achievementReached(G, "OT", goal)).toBe(4);
+    G.spaces.baghdad.control = "RU";
+    expect(achievementReached(G, "OT", goal)).toBe(2);
+    G.spaces.tunisia.control = "IT";
+    expect(achievementReached(G, "OT", goal)).toBe(0);
+    setSpaceControl(G, "egypt", "OT");
+    expect(achievementReached(G, "OT", goal)).toBe(2);
   });
 });
 

@@ -363,10 +363,10 @@ describe("22.3.1 Kingdom of Italy table", () => {
     const G = fresh();
     unifyItaly(G, makeCtx(3), "GE");
     G.turn = 1;
-    G.spaces.malta.control = null;
     expect(italyTable(G, makeCtx(3), "GE", {interactive: true})).toBe(false);
     expect(G.pending?.kind).toBe("italyNavalBase");
-    const base = G.pending!.options[0].id;
+    expect(G.pending?.options.map((option) => option.id)).toEqual(expect.arrayContaining(["oman", "aden", "caroline-islands", "new-guinea"]));
+    const base = "new-guinea";
     expect(resolvePending(G, makeCtx(3, seat("GE")), base)).toBeUndefined();
     expect(G.spaces[base].control).toBe("IT");
   });
@@ -394,9 +394,27 @@ describe("22.3.1 Kingdom of Italy table", () => {
     unifyItaly(G, makeCtx(3), "GE");
     G.turn = 5;
     G.spaces.rhodes.control = "UK";
+    G.spaces.cyprus.control = "UK";
     expect(italyTable(G, makeCtx(6), "GE")).toBe(true);
     expect(G.italyReinforcements?.armies).toBe(1);
     expect(G.log.some((entry) => entry.key === "italyOttomanWar" && entry.args?.result === "treatedAs5")).toBe(true);
+  });
+
+  test("7+ uses Cyprus when Rhodes is lost and excludes ships off the main map", () => {
+    const G = fresh();
+    unifyItaly(G, makeCtx(3), "GE");
+    G.turn = 5;
+    G.spaces.rhodes.control = "UK";
+    for (const unit of Object.values(G.units)) {
+      if (unit.owner === "OT" || unit.owner === "IT") removeUnit(G, unit.id);
+    }
+    placeUnit(G, "IT", "squadron", "eastern-mediterranean", 2);
+    placeUnit(G, "OT", "squadron", "indian-ocean", 2);
+    placeUnit(G, "OT", "squadron", "shanghai", 2);
+    placeUnit(G, "OT", "eliteCorps", "tripoli", 1);
+    expect(italyTable(G, makeCtx([6, 3]), "GE")).toBe(true);
+    expect(G.spaces.cyprus.control).toBe("IT");
+    expect(G.log.find((entry) => entry.key === "italyOttomanWar")?.args).toMatchObject({drm: 1, roll: 4});
   });
 });
 

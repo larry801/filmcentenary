@@ -237,8 +237,9 @@ export const MapPanel = ({
     if (!space) return;
     // Keep the split atlas on the sheet that contains the space being found:
     // a search result in India should not leave the player on the Europe crop.
+    // The Asian part of the main map (e.g. Ankara) is on the European sheet.
     setSection(space.region === "africa" ? "africa"
-      : space.region === "asia" || space.region === "pacific" ? "asia" : "europeAmerica");
+      : space.submap === "asia" || space.region === "pacific" ? "asia" : "europeAmerica");
     setLocalFocus({x: space.x, y: space.y, nonce: Date.now()});
   }, []);
   const choose = React.useCallback((id: SpaceId) => {

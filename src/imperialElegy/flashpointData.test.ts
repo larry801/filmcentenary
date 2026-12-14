@@ -94,7 +94,13 @@ describe("the Caucasus is the chart's spaces-based region", () => {
   test("seven spaces, five to dominate", () => {
     const G = fresh();
     expect(flashpointMemberCount(G, "caucasus")).toBe(7);
-    // RU starts with the five Russian Caucasus spaces, so five already dominate.
+    // 12.11: Dagestan starts with Pac 1. The playbook's campaign setup
+    // grants OT the Balkans but nobody the Caucasus until it is pacified.
+    expect(flashpointCounts(G, "caucasus").get("RU")).toBe(4);
+    expect(flashpointController(G, "caucasus")).toEqual([]);
+    G.spaces.dagestan.pacification = 0;
+    expect(flashpointController(G, "caucasus")).toEqual([]);
+    G.spaces.dagestan.pacificationMarker = false;
     expect(flashpointCounts(G, "caucasus").get("RU")).toBe(5);
     expect(flashpointController(G, "caucasus")).toEqual(["RU"]);
   });
@@ -107,6 +113,8 @@ describe("the Caucasus is the chart's spaces-based region", () => {
     for (const space of russian) G.spaces[space.id].control = null;
     expect(flashpointController(G, "caucasus")).toEqual([]);
     give(G, "OT", russian.slice(0, 5).map((space) => space.id));
+    G.spaces.dagestan.pacification = 0;
+    G.spaces.dagestan.pacificationMarker = false;
     expect(flashpointController(G, "caucasus")).toEqual(["OT"]);
   });
 });

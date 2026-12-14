@@ -1298,8 +1298,7 @@ export const armyEndProblem = (
 export const armyBarredFromNavalBase = (space: SpaceId, kind: Unit["kind"]): boolean => {
   const def = SPACES[space];
   if (!def) return false;
-  const isBase = def.type === "navalBase" || def.navalBase === true;
-  if (!isBase) return false;
+  if (def.type !== "navalBase") return false;
   return isArmyKind(kind) || kind === "eliteCorps";
 };
 
@@ -1905,7 +1904,7 @@ export const keyTypeForPower = (
 };
 
 /** 3.2.1: a contiguous controlled land path to the capital — formal control only (15.3), never by sea. */
-const hasControlledLandPathToCapital = (
+export const hasControlledLandPathToCapital = (
   G: ImperialElegyState,
   space: SpaceId,
   power: Power,
@@ -2166,6 +2165,11 @@ export const refreshPowerProjection = (G: ImperialElegyState): void => {
 export const hasLiveRebelArmy = (G: ImperialElegyState, space: SpaceId): boolean =>
   Object.values(G.units).some((unit) => unit.space === space && unit.kind === "rebelArmy");
 
+/** 12.11, 21.1 and 33.2.2: the marker can remain while control cannot score. */
+export const controlCountsForScoring = (G: ImperialElegyState, space: SpaceId): boolean =>
+  !(space === "india" && G.powers.UK.indiaIndependent) &&
+  !hasPacificationMarker(G, space) && !hasLiveRebelArmy(G, space);
+
 /** The printed marker name for Italian Uprising rebels (22.1.1). */
 export const ITALIAN_REBELS_MINOR = "Italian Rebels";
 
@@ -2215,8 +2219,8 @@ export const flashpointCounts = (G: ImperialElegyState, flashpoint: string): Map
     if (!def.flashpoints?.includes(flashpoint)) continue;
     const state = G.spaces[def.id];
     if (!state) continue;
-    if (hasLiveRebelArmy(G, def.id)) continue;
-    if (unit === "keys" && (!isKeySpace(G, def.id) || hasPacificationMarker(G, def.id))) continue;
+    if (!controlCountsForScoring(G, def.id)) continue;
+    if (unit === "keys" && !isKeySpace(G, def.id)) continue;
     for (const power of POWERS) {
       if (controlledBy(G, def.id, power)) counts.set(power, (counts.get(power) ?? 0) + 1);
     }
@@ -2240,6 +2244,7 @@ export const flashpointController = (G: ImperialElegyState, flashpoint: string):
   }
   const counts = flashpointCounts(G, flashpoint);
   if (flashpoint === "suez" && G.persistent.suezCanal) {
+    if (!controlCountsForScoring(G, "egypt")) return [];
     const controller = G.spaces.egypt?.control;
     if (isPower(controller)) return [controller];
     // 3.4.3: "If Egypt is controlled by a minor power, the player allied with that minor

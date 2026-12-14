@@ -96,10 +96,11 @@ describe("printed map retypes", () => {
     for (const id of ["bosnia-herzegovina", "serbia", "bulgaria", "macedonia"]) {
       expect(SPACES[id as keyof typeof SPACES]).toMatchObject({type: "key", keyType: "territorial"});
     }
-    for (const id of ["erzurum", "van", "kayseri", "arabia", "cyprus"]) {
+    for (const id of ["erzurum", "van", "kayseri", "arabia"]) {
       expect(SPACES[id as keyof typeof SPACES]).toMatchObject({type: "territory"});
       expect(SPACES[id as keyof typeof SPACES].keyType).toBeUndefined();
     }
+    expect(SPACES.cyprus.type).toBe("navalBase");
     expect(SPACES.palestine).toMatchObject({type: "key", keyType: "territorial"});
     expect(SPACES.kuwait).toMatchObject({type: "key", control: null});
     expect(SPACES.kuwait.home ?? null).toBeNull();
