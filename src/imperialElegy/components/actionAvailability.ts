@@ -286,6 +286,8 @@ export const landBattleBlockerText = (
       );
     case "engine":
       switch (blocker.problem) {
+        case "not-adjacent":
+          return bi(locale, "The defending space is not adjacent to the attacking space (15.2.6).", "目标空间与出发空间不相邻（15.2.6）。");
         case "us-south":
           return bi(locale, "Only US units may enter the South (32.1).", "只有美国单位可以进入南方（32.1）。");
         case "attackers-deployed-this-impulse":

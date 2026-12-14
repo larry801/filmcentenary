@@ -23,6 +23,7 @@
 
 - **不重复结算稳定性**：A047、H-GE-1、H-UK-3、H-FR-5 只在声明式 `stability` 效果中 +1（A047 带 `target: "AU"`）。
 - **A083 Quagmire**：对任意有绥靖标记的空间 `applyPacification(-2)`（下限 0），控制者（否则影响者）`cardMarkers -= 1`；不扣稳定度，不限非洲或敌方空间。
+- **A013/A014 Colonial Conflict**：排除本土时使用 `isHomeSpace`（含剧本 `homeOverride`）；**A040 British Trade** 返回另一张本土牌且不重复打出；**A052 Eastern Orthodoxy** 走五小国上限并刷新轨道。
 - **A080 Machine Guns / A091 Hydraulic Recoil**：Machine Guns 只把非叛军陆战的骰点下限抬到 3（海战、叛军战斗无效）；`*` 结果开 `hydraulicRecoil` pending 由胜者选择，`**` 强制双方 +1 损失，仅 `persistent.hydraulicRecoil` 生效时触发；GW-05 重骰会重新判定。
 - **A078/A080/A091 的精锐战斗加值**（`engine/eliteBonus.ts`）：战斗牌窗口之后、掷骰之前由玩家选择是否 +1 BDRM；对非叛军陆战，使用加值后该单位战后销毁。首次承诺时记录 `eliteBonusVsRebel`。大战中不询问（精锐殖民 EF 是战前单位）。只有精锐殖民 EF 与 Zouaves 总是带该条款，普通 EC 需 A080/A091 生效。
 - **A069 Concert of Europe**：仅在第 5 回合及以后打出时移出游戏（`CardDef.removeFromTurn = 5`，统一由 `playability.ts#removesAfterPlay` 判定）。

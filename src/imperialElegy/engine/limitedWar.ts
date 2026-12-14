@@ -24,6 +24,7 @@ import {SPACES, connectionsOf, isNavalBox, neighboursOf} from "../constant/space
 import {POWER_DEFS} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {cardById, isCardId} from "./deck";
+import {cpPlayability} from "./playability";
 import {
   POWER_ORDER,
   allianceOf,
@@ -35,6 +36,7 @@ import {
   displaceAlliedUnitsInTerritory,
   hasLoc,
   isPower,
+  hasLiveRebelArmy,
   isHomeSpace,
   isKeySpace,
   landUnitsIn,
@@ -185,14 +187,10 @@ const nationalityOf = (G: ImperialElegyState, space: SpaceId, rules: WarAimRules
 };
 
 const isRebellious = (G: ImperialElegyState, space: SpaceId): boolean => {
-  const state = G.spaces[space];
-  if (!state) return false;
-  if ((state.rebellion?.rebels.length ?? 0) > 0) return true;
-  // A rebel counter is enough even if the Rebellion marker bookkeeping is
-  // incomplete (e.g. a scenario that only placed counters).
-  return Object.values(G.units).some(
-    (unit) => unit.space === space && typeof unit.owner === "string" && unit.owner.startsWith("REBEL:"),
-  );
+  if (!G.spaces[space]) return false;
+  // Read the live units: a stale rebellion id must not keep a freed space
+  // rebellious, matching 21.1 / recomputeTracks.
+  return hasLiveRebelArmy(G, space);
 };
 
 /** 3.2.5.2 dual home spaces: errata makes Egypt one, so 13.1 liberation cannot target it; `homeOverride` catches the dynamic cases. */
@@ -620,21 +618,21 @@ export const minorWarInfo = (
   const attackerAlliance = allianceOf(G.powers[attacker].alliance);
   const inAttackerAlliance = (power: Power): boolean =>
     power === attacker || (attackerAlliance !== null && attackerAlliance === allianceOf(G.powers[power].alliance));
-  if (homeState.ally === attacker || homeState.diplomacy === attacker) {
-    return {
-      ok: false,
-      minor,
-      home,
-      ally,
-      reason: homeState.ally === attacker ? "allied-to-attacker" : "diplomacy-with-attacker",
-    };
+  // 8.1.2/12.5.3: markers anywhere on spaces controlled by the minor count,
+  // not only its home space (a diplomacy marker may sit on another minor space).
+  const controlledSpaces = Object.values(G.spaces).filter((state) => state.control === controlId);
+  if (controlledSpaces.some((state) => state.ally === attacker)) {
+    return {ok: false, minor, home, ally, reason: "allied-to-attacker"};
+  }
+  if (controlledSpaces.some((state) => state.diplomacy === attacker)) {
+    return {ok: false, minor, home, ally, reason: "diplomacy-with-attacker"};
   }
   // 13.4/8.1.2: a marker belonging to a member of the attacker's alliance also
   // protects the non-player power.
-  if (homeState.ally !== null && homeState.ally !== undefined && isPower(homeState.ally) && inAttackerAlliance(homeState.ally)) {
+  if (controlledSpaces.some((state) => state.ally !== null && state.ally !== undefined && isPower(state.ally) && inAttackerAlliance(state.ally))) {
     return {ok: false, minor, home, ally, reason: "attacker-alliance"};
   }
-  if (homeState.diplomacy !== null && homeState.diplomacy !== undefined && isPower(homeState.diplomacy) && inAttackerAlliance(homeState.diplomacy)) {
+  if (controlledSpaces.some((state) => state.diplomacy !== null && state.diplomacy !== undefined && isPower(state.diplomacy) && inAttackerAlliance(state.diplomacy))) {
     return {ok: false, minor, home, ally, reason: "attacker-alliance"};
   }
   // 16.3: the settled war's truce with the non-player itself (unified Italy)
@@ -1160,14 +1158,19 @@ export const applyAllyRefusal = (
   return {applied: true, caller, ally, side, ...penalty, stability};
 };
 
+/** 13.7/14.0: any hand card except a mandatory event may fund a war budget (responses, combat cards and a legally playable A105 included). */
+const warBudgetCard = (G: ImperialElegyState, power: Power, cardId: CardId) => {
+  if (!G.powers[power]?.hand.includes(cardId) || !isCardId(cardId)) return null;
+  const card = cardById(cardId);
+  if (card.type === "mandatory") return null;
+  return cpPlayability(G, power, cardId).ok ? card : null;
+};
+
 /** First hand card that may legally be played into a CP war budget. */
 export const warBudgetCardId = (G: ImperialElegyState, power: Power): CardId | null => {
   const hand = G.powers[power]?.hand ?? [];
   for (const cardId of hand) {
-    if (!isCardId(cardId)) continue;
-    const card = cardById(cardId);
-    // An ally joins with an ordinary event card's CP: mandatory events resolve first; response/combat cards have their own window.
-    if (card.type === "event") return cardId;
+    if (warBudgetCard(G, power, cardId) !== null) return cardId;
   }
   return null;
 };
@@ -1253,10 +1256,9 @@ export const allyCallEligibility = (
   }
 
   const cardId = options.cardId ?? warBudgetCardId(G, ally);
-  if (cardId === null || !G.powers[ally].hand.includes(cardId)) return block("no-valid-card");
-  if (!isCardId(cardId)) return block("no-valid-card");
-  const card = cardById(cardId);
-  if (card.type !== "event") return block("no-valid-card");
+  if (cardId === null) return block("no-valid-card");
+  const card = warBudgetCard(G, ally, cardId);
+  if (card === null) return block("no-valid-card");
 
   return {
     ok: true,
@@ -1364,10 +1366,9 @@ export const neutralJoinEligibility = (
   if (allianceOf(G.powers[power]?.alliance ?? "neutral") !== null) return block("not-neutral");
   if (joinBreaksTruce(G, war, power, "defender")) return block("truce");
   const cardId = options.cardId ?? warBudgetCardId(G, power);
-  if (cardId === null || !G.powers[power].hand.includes(cardId)) return block("no-valid-card", cardId);
-  if (!isCardId(cardId)) return block("no-valid-card");
-  const card = cardById(cardId);
-  if (card.type !== "event") return block("no-valid-card", cardId);
+  if (cardId === null) return block("no-valid-card", cardId);
+  const card = warBudgetCard(G, power, cardId);
+  if (card === null) return block("no-valid-card", cardId);
   const derived = declarationShiftDirection(G.powers[war.attacker].alliance, G.powers[power].alliance);
   const allianceSide = derived ?? (canJoinAlliance(G, power, "te") ? "te" : "ta");
   if (!canJoinAlliance(G, power, allianceSide)) return block("alliance-full", cardId);

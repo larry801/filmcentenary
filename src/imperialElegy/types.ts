@@ -1697,6 +1697,8 @@ export interface BattleState {
    * precedence over `retreatTo` in `finishBattle`.
    */
   retreatAssignments?: {unitId: string; space: SpaceId}[];
+  /** 18.7.1: main-attack units chosen to advance after combat (including allied/minor units). */
+  advanceUnitIds?: string[];
   /**
    * 19.4/19.6: "the majority (more than half) of step losses ... must be taken by
    * dreadnoughts if any are present".  The quota is fixed at the loss roll so the

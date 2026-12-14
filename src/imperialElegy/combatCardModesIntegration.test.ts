@@ -93,7 +93,9 @@ const openMinedPortBattle = (
   clearHands(G);
   setHand(G, "UK", hand);
   setHand(G, "GE", defenderHand);
-  G.spaces.gibraltar.fort = {power: "GE", level: 1};
+  // 19.4: mines exist only in port keys; treat Gibraltar as a key port for the fixture.
+    G.spaces.gibraltar.keyTypeOverride = "territorial";
+    G.spaces.gibraltar.fort = {power: "GE", level: 1};
   placeUnit(G, "GE", "squadron", "gibraltar", 2);
   // UK is seat 1; `resolvePending` checks the acting decision's seat.
   const ctx = makeCtx([6], "1");

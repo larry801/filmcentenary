@@ -19,6 +19,7 @@ import {
   warBudgetFor,
 } from "./engine/limitedWar";
 import {cardById} from "./engine/deck";
+import {placeUnit, removeUnit} from "./engine/effects";
 import {POWERS, type Power, type WarState} from "./types";
 
 const makeCtx = (playerID: string | null = "0") => ({
@@ -51,17 +52,20 @@ test("war aim validation: liberation requires a home space or rebellion", () => 
   const home = validateWarAim(G, "GE", "AU", "liberation", ["berlin"]);
   expect(home.ok).toBe(true);
 
-  G.spaces.berlin.rebellion = {minor: "Prussians", step: 0, rebels: ["r1"]};
+  const prussianRebel = placeUnit(G, "REBEL:Prussians", "rebelArmy", "berlin", 2);
+  G.spaces.berlin.rebellion = {minor: "Prussians", step: 0, rebels: [prussianRebel.id]};
   const both = validateWarAim(G, "GE", "AU", "liberation", ["berlin"]);
   expect(both.ok).toBe(false);
   expect(both.issues.map((issue) => issue.code)).toContain("liberation-home-and-rebellion");
 
   G.spaces.berlin.rebellion = null;
-  G.spaces.bohemia.rebellion = {minor: "Czechs", step: 1, rebels: ["r2"]};
+  const czechRebel = placeUnit(G, "REBEL:Czechs", "rebelArmy", "bohemia", 2);
+  G.spaces.bohemia.rebellion = {minor: "Czechs", step: 1, rebels: [czechRebel.id]};
   const rebellion = validateWarAim(G, "GE", "AU", "liberation", ["bohemia"]);
   expect(rebellion.ok).toBe(true);
 
   G.spaces.bohemia.rebellion = null;
+  removeUnit(G, czechRebel.id);
   const invalid = validateWarAim(G, "GE", "AU", "liberation", ["bohemia"]);
   expect(invalid.ok).toBe(false);
   expect(invalid.issues.some((issue) => issue.code === "liberation-not-home-or-rebellion")).toBe(true);

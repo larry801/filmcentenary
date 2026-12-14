@@ -113,6 +113,15 @@ const finishSupportWindows = (G: ImperialElegyState, ctx: Ctx): void => {
   while (G.pending?.kind === "combatSupport" && guard++ < 6) chooseSupport(G, ctx, "done");
 };
 
+/** 18.7.1: pick the first main-force unit to advance and finish the selection. */
+const resolveAdvanceFirst = (G: ImperialElegyState, ctx: Ctx): void => {
+  if (G.pending?.kind !== "combatAdvance") return;
+  const pick = G.pending.options.find((entry) => entry.id !== "done");
+  if (!pick) return;
+  resolvePending(G, ctx, pick.id);
+  if (G.pending?.kind === "combatAdvance") resolvePending(G, ctx, "done");
+};
+
 const cardOptions = (G: ImperialElegyState): string[] =>
   (G.pending?.options ?? []).map((entry) => String(entry.id)).filter((id) => id.startsWith("card:"));
 
@@ -283,6 +292,8 @@ describe("A058 Siege Guns", () => {
     beginLandBattle(G, ctx, "GE", "berlin", "saxony");
     finishSupportWindows(G, ctx);
     playCombatCard(G, ctx, "IE-A058");
+    // 18.7.1: pick one of the main-force units to advance.
+    resolveAdvanceFirst(G, ctx);
 
     // No defenders and no fort: no dice, attacker wins and advances.
     expect(G.spaces.saxony.fort).toBeNull();
@@ -331,6 +342,7 @@ describe("A059 Flank Attack", () => {
     finishSupportWindows(G, ctx);
 
     playCombatCard(G, ctx, "IE-A059");
+    resolveAdvanceFirst(G, ctx);
 
     // Last step gone: decisive attacker win, with no war-level result.
     expect(G.units[loneDefender.id]).toBeUndefined();

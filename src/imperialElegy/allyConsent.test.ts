@@ -184,16 +184,37 @@ describe("14.0 ally-call consent", () => {
     expect(G.war!.attackerAllies).toEqual(["RU"]);
   });
 
-  test("eligibility is unchanged: an ally without a playable card cannot be called", () => {
+  test("14.0: a mandatory event cannot fund a war budget", () => {
     const G = fresh();
     atWar(G, "taCommitted");
-    // Response, combat and mandatory cards cannot fund a war budget.
-    G.powers.RU.hand = ["IE-A023", "IE-A043", "IE-A017"];
+    G.powers.RU.hand = ["IE-A017"];
 
     expect(callWarAlly(G, makeCtx("0"), "RU")).toBe(INVALID_MOVE);
     expect(G.pending).toBeNull();
     expect(G.war!.attackerAllies).toEqual([]);
-    expect(G.powers.RU.hand).toEqual(["IE-A023", "IE-A043", "IE-A017"]);
+    expect(G.powers.RU.hand).toEqual(["IE-A017"]);
+  });
+
+  test("14.0: response, combat and CP-playable card types can fund a war budget", () => {
+    for (const card of ["IE-A023", "IE-A043", "IE-A105"]) {
+      const G = fresh();
+      atWar(G, "taCommitted");
+      G.powers.RU.hand = [card];
+      // The war declaration increased the WTT this turn; A105's CP mode is shut
+      // only while that trigger is live, so clear it for the allowed case.
+      if (card === "IE-A105") delete G.flags.wttIncreasedTurn;
+
+      expect(callWarAlly(G, makeCtx("0"), "RU")).toBeUndefined();
+      expect(G.pending?.kind).toBe("warAllyConsent");
+      expect(G.pending?.power).toBe("RU");
+    }
+  });
+
+  test("14.0: A105 is refused as a war-budget card while its WTT trigger shuts CP play", () => {
+    const G = fresh();
+    atWar(G, "taCommitted");
+    G.powers.RU.hand = ["IE-A105"];
+    expect(callWarAlly(G, makeCtx("0"), "RU")).toBe(INVALID_MOVE);
   });
 
   test("the consent decision survives the caller losing the active seat", () => {

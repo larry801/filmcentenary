@@ -1238,13 +1238,18 @@ export const placeJoinYourCountrysArmy = (G: ImperialElegyState): number => {
   if (!Number.isFinite(pending) || pending <= 0) return 0;
   const count = Math.floor(pending);
   delete G.powers.UK.flags.joinYourCountrysArmyPending;
+  let placed = 0;
   for (let i = 0; i < count; i += 1) {
+    // 4.2 / 33.2: the free outbreak armies are British standing-army counters;
+    // never exceed the printed British family even if counters were used since the outbreak.
+    if (ukArmyCounterRemaining(G, "british") <= 0) break;
     // Full-strength British armies: 33.2 says the free outbreak armies cost no manpower.
     placeUnit(G, "UK", "army", "london", 2);
+    placed += 1;
   }
   // The printed reminder counter; it also records that the placement ran.
   G.powers.UK.flags.joinYourCountrysArmy = true;
-  return count;
+  return placed;
 };
 
 /** Leave planning and enter the maneuver step at the first living order slot. */
@@ -2159,9 +2164,11 @@ export const colonialWarModifiers = (
       const unit = G.units[id];
       if (!unit) continue;
       if (colonialUnitSide(G, unit, def.id) !== side) continue;
-      if (unit.kind === "eliteColonialEf") {
+      // 5.1.6: the Zouaves function identically to elite colonial EFs, so
+      // both provide a total +2 (29.2's elite-unit line).
+      if (unit.kind === "eliteColonialEf" || unit.kind === "zouave") {
         mod += 2;
-        sources.push(`eliteColonialEf:${unit.owner}`);
+        sources.push(`${unit.kind}:${unit.owner}`);
       } else if (isEliteKind(unit.kind)) {
         mod += 1;
         sources.push(`elite:${unit.owner}`);

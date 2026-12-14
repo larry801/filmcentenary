@@ -25,14 +25,16 @@ import {
   log,
   ownsKey,
   ITALIAN_EXTRA_NAVAL_MAX,
+  ITALIAN_REBELS_MINOR,
   ITALIAN_RESERVE_ARMY_MAX,
+  resolveWoiIndependenceMinor,
   setSpaceControl,
   displacementTargetForLoc,
   effectiveKeyType,
   dominatedFlashpoints,
 } from "./rules";
 import {closeDecision, decision, openDecision, option} from "./pending";
-import {counterRemaining, hasCounterFor} from "./counters";
+import {counterRemaining, hasCounterFor, ukArmyCounterRemaining} from "./counters";
 import {scoreGame, scoreGoals, stabilityVp} from "./victory";
 import {drawBotGoals} from "./botGoals";
 import {grantRapidDeployment, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
@@ -586,7 +588,7 @@ export const italyTable = (
     // 22.1.1: "a player controlled space in Italy" — any player's space.
     const playerSpaces = italianPlayerControlledSpaces(G);
     const target = playerSpaces.length > 0 ? playerSpaces[0] : "piedmont";
-    G.spaces[target].rebellion = {minor: "Italian Rebels", step: 0, rebels: []};
+    G.spaces[target].rebellion = {minor: ITALIAN_REBELS_MINOR, step: 0, rebels: []};
     const rebel = placeUnit(G, "REBEL:Italian", "rebelArmy", target, 2);
     G.spaces[target].rebellion.rebels.push(rebel.id);
     return true;
@@ -1021,6 +1023,7 @@ export const outbreakGreatWar = (
     });
     G.powers[p].homeCards = [];
     G.powers[p].selectedHomeCard = null;
+    delete G.powers[p].flags.homeCardThisTurn;
   }
   formAlliances(G, ctx);
   // 25.4: every belligerent at 0 stability gains 1 at once.
@@ -1450,11 +1453,11 @@ const advanceOutbreak = (G: ImperialElegyState, ctx: Ctx, run: OutbreakRun): "pe
       // the bonus armies wait in its holding box and are placed in London during
       // the Planning Step of GW turn 1.
       if (run.ukOutbreakArmies > 0) {
-        // 4.2 counter limit: the free outbreak armies are British standing army
-        // counters and no printed clause exempts them from the UK pool (5 standing
-        // + 5 Indian/CW), so cap the gain at the counters the UK still owns.
-        const room = counterRemaining(G, "UK", "army");
-        const placeable = room === null ? run.ukOutbreakArmies : Math.min(run.ukOutbreakArmies, Math.max(0, room));
+        // 4.2 / 33.2: the free outbreak armies are British standing-army counters
+        // (5 British, not the aggregate 10 with Indian/CW), so cap the gain at
+        // the British counters the UK still owns.
+        const room = ukArmyCounterRemaining(G, "british");
+        const placeable = Math.min(run.ukOutbreakArmies, Math.max(0, room));
         if (placeable > 0) G.powers.UK.flags.joinYourCountrysArmyPending = placeable;
         if (placeable < run.ukOutbreakArmies) {
           log(G, "UK", "joinYourCountrysArmyLimited", {gained: run.ukOutbreakArmies, placeable});
@@ -1685,8 +1688,10 @@ interface CrisisRun {
   balkanDraws: string[];
   rollsLeft: number;
   respondent: Power | null;
-  /** The player of the inciting card — §23.5 draws them in too. */
+  /** The player of the inciting card. */
   actor: Power | null;
+  /** Players explicitly involved in the inciting event card (§23.5). */
+  eventInvolved: Power[];
   border: BorderChoice | null;
   blame: Power | "IT" | null;
   blameMinor: string | null;
@@ -1951,9 +1956,10 @@ const blameOf = (run: CrisisRun): void => {
 };
 
 /**
- * §23.5: the neutrals a crisis draws in — assassination target, Balkan
- * threatening/threatened, respondent, Black Hand target, Bosnian Crisis, Moroccan
- * Crisis / 'Urabi Revolt, Impulsive Leader.
+ * §23.5: the neutrals a crisis draws in, following the printed list only:
+ * assassination/Black Hand/bordering target, Balkan threatening states' allies
+ * and the respondent, blame, players involved in the Bosnian Crisis / Moroccan
+ * Crisis / 'Urabi Revolt events, and the Impulsive Leader result.
  */
 const collectDrawnNeutrals = (G: ImperialElegyState, run: CrisisRun): Power[] => {
   const out: Power[] = [];
@@ -1963,17 +1969,24 @@ const collectDrawnNeutrals = (G: ImperialElegyState, run: CrisisRun): Power[] =>
     if (G.powers[power].alliance !== "neutral") return;
     if (!out.includes(power)) out.push(power);
   };
+  // Assassination target, Black Hand target, bordering target, losing power,
+  // and Impulsive Leader's named result power all arrive as `targetPower`.
   add(run.targetPower);
+  // Balkan Wars / Powder Keg respondent.
   add(run.respondent);
-  // "If a neutral player was involved in Bosnian Crisis event or Crisis roll":
-  // the inciting card's player counts even when no row names them (A103 sets no
-  // target; A102/A071 only name the losing space's controller). A player-action
-  // crisis names nobody, and A103's annexer is AU whoever plays it.
-  if (run.inciting !== null) add(run.actor);
-  if (run.inciting === "IE-A103") add("AU");
+  // Neutral players allied to the threatening Balkan states (and threatened state).
   for (const minor of run.balkanDraws) add(minorAlly(G, minor));
+  if (run.threatened !== null) add(minorAlly(G, run.threatened));
+  // Border nation/blame chosen on the Crisis Table result.
   blameOf(run);
   if (run.blame !== null && run.blame !== "IT") add(run.blame);
+  // Explicit "involved in the event" cards: the card player and the event's
+  // named/participating powers.
+  if (run.inciting === "IE-A103" || run.inciting === "IE-A102" || run.inciting === "IE-A071") {
+    add(run.actor);
+  }
+  if (run.inciting === "IE-A103") add("AU");
+  for (const power of run.eventInvolved) add(power);
   return out;
 };
 
@@ -2316,6 +2329,11 @@ export const crisisRoll = (
     }
     return "conference";
   }
+  const involvedRaw = typeof G.flags.crisisInvolved === "string" ? G.flags.crisisInvolved : "";
+  delete G.flags.crisisInvolved;
+  const eventInvolved = inciting !== "" && involvedRaw.startsWith(`${inciting}:`)
+    ? (involvedRaw.slice(inciting.length + 1).split(",").filter((power): power is Power => isPower(power)))
+    : [];
   const run: CrisisRun = {
     inciting: inciting === "" ? null : inciting,
     rowId: resolution.rowId,
@@ -2332,6 +2350,7 @@ export const crisisRoll = (
     rollsLeft: resolution.result.rolls ?? 1,
     respondent: null,
     actor,
+    eventInvolved,
     border: null,
     blame: null,
     blameMinor: null,

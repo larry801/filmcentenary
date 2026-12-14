@@ -99,10 +99,10 @@ describe("landBattleProblem: the printed refusals", () => {
       active: true, turn: 1, order: ["UK"], belligerents: ["UK"], neutrals: ["GE", "FR", "AU", "RU", "OT"],
       te: ["UK"], ta: [], usIn: false, italyIn: false,
     } as unknown as GreatWarState;
-    clear(G, "berlin");
-    placeUnit(G, "UK", "army", "berlin", 2);
+    clear(G, "canada");
+    placeUnit(G, "UK", "army", "canada", 2);
     placeUnit(G, "FR", "army", "the-south", 2);
-    expect(landBattleProblem(G, "UK", "berlin", "the-south")).toBe("us-south");
+    expect(landBattleProblem(G, "UK", "canada", "the-south")).toBe("us-south");
   });
 });
 
@@ -255,12 +255,12 @@ describe("landBattleProblem: contracts the rest of the code depends on", () => {
     }
   });
 
-  test("adjacency is not the engine's business", () => {
-    // Berlin and Bavaria do not border; the UI enumerates neighbours separately.
+  test("15.2.6: a land battle requires adjacent spaces", () => {
+    // Berlin and Bavaria do not border.
     const G = wartime();
     clear(G, "bavaria");
     placeUnit(G, "FR", "army", "bavaria", 2);
-    expect(landBattleProblem(G, "GE", "berlin", "bavaria")).toBeNull();
+    expect(landBattleProblem(G, "GE", "berlin", "bavaria")).toBe("not-adjacent");
   });
 
   test("32.5: the Great War flow still refuses a rebel-held destination", () => {

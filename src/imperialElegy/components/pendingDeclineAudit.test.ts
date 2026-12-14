@@ -85,7 +85,6 @@ const DECLINE_LEGAL: ReadonlySet<string> = new Set([
   "chooseHomeCard",
   "giveCard",
   "eventUnits",
-  "combatAdvance",
   "italyTable",
   "gwCard",
   "gwWinter",

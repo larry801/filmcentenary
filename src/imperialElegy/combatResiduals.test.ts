@@ -408,6 +408,11 @@ describe("18.8 decisive-battle follow-up", () => {
     finishSupport(G, ctx);
     G.pending = null;
     resolveBattleRoll(G, ctx);
+    expect(G.pending?.kind).toBe("combatAdvance");
+    resolvePending(G, ctx, G.pending!.options[0].id);
+    const advanceDone = G.pending?.options.find((entry) => entry.id === "done");
+    expect(advanceDone).toBeDefined();
+    resolvePending(G, ctx, "done");
     confirmReview(G, makeCtx());
 
     expect(battle.decisive).toBe(true);
@@ -436,6 +441,9 @@ describe("18.8 decisive-battle follow-up", () => {
     finishSupport(G, ctx);
     G.pending = null;
     resolveBattleRoll(G, ctx);
+    expect(G.pending?.kind).toBe("combatAdvance");
+    resolvePending(G, ctx, G.pending!.options[0].id);
+    resolvePending(G, ctx, "done");
     confirmReview(G, makeCtx());
 
     expect(G.pending?.kind).toBe("decisiveBattle");

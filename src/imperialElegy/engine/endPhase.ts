@@ -25,6 +25,7 @@ import {
   italianArmyTarget,
   italianNavalDeploySpace,
   landStackingLimit,
+  resolveWoiIndependenceMinor,
   landUnitsIn,
   movementEndProblem,
   navalHopPassable,
@@ -670,7 +671,7 @@ export const woiProgressPlan = (G: ImperialElegyState): WoiProgressPlan => {
     if (!rebellion) continue;
     if (rebellion.step === 1) {
       const controller = isPower(state.control) ? (state.control as Power) : null;
-      independence.push({space, minor: rebellion.minor, controller});
+      independence.push({space, minor: resolveWoiIndependenceMinor(space as SpaceId, rebellion.minor), controller});
     } else {
       advance.push(space);
     }

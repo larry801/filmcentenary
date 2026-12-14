@@ -193,6 +193,7 @@ import {
   openNavalTransitInterception,
   playCombatCard,
   resolveBattleRoll,
+  resolveCombatAdvance,
   resolveCombatDiscard,
   resolveCombatRetreat,
   resolveDecisiveFollowUp,
@@ -940,6 +941,7 @@ export const chooseHomeCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId):
   if (!p.homeCards.includes(cardId)) return INVALID_MOVE;
   if (p.selectedHomeCard !== null) return INVALID_MOVE;
   p.selectedHomeCard = cardId;
+  p.flags.homeCardThisTurn = cardId;
   if (!p.hand.includes(cardId)) p.hand.push(cardId);
   p.flags.homeChosen = true;
   log(G, power, "homeCardChosen", {card: cardId});
@@ -960,6 +962,7 @@ export const pileHomeCard = (G: ImperialElegyState, ctx: Ctx): string | void => 
   if (candidates.length > 0) {
     const cardId = candidates[randomIndex(ctx, candidates.length)];
     p.selectedHomeCard = cardId;
+    p.flags.homeCardThisTurn = cardId;
     if (power === "GE" || power === "OT") {
       p.hand.unshift(cardId);
     } else if (power === "UK") {
@@ -1244,20 +1247,31 @@ export const recruit = (
       log(G, power, "recruitRejected", {kind, space, reasons: `${power} may not build reserve armies`});
       return INVALID_MOVE;
     }
-    // 7.3 / 33.5: the reserve box holds the lower of manpower and industry, plus A110's bonus.
-    if (reserveRemaining(G, power) <= 0) {
-      log(G, power, "recruitRejected", {kind, space, reasons: "Reserve army allowance exhausted"});
-      return INVALID_MOVE;
-    }
-    // 4.2: reserve armies are army counters too.
-    if (!hasCounterFor(G, power, "reserveArmy")) {
-      log(G, power, "recruitRejected", {kind, space, reasons: "No reserve army counter available"});
-      return INVALID_MOVE;
+    // 12.2: reserve armies cost 1 CP per step; 1 CP flips a reduced reserve
+    // counter to full strength before opening a new counter in the box.
+    const reducedReserve = steps === 1
+      ? p.reserves.map((id) => G.units[id]).find((unit) => unit && unit.kind === "reserveArmy" && unit.steps < 2)
+      : undefined;
+    if (reducedReserve === undefined) {
+      // 7.3 / 33.5: the reserve box holds the lower of manpower and industry, plus A110's bonus.
+      if (reserveRemaining(G, power) <= 0) {
+        log(G, power, "recruitRejected", {kind, space, reasons: "Reserve army allowance exhausted"});
+        return INVALID_MOVE;
+      }
+      // 4.2: reserve armies are army counters too.
+      if (!hasCounterFor(G, power, "reserveArmy")) {
+        log(G, power, "recruitRejected", {kind, space, reasons: "No reserve army counter available"});
+        return INVALID_MOVE;
+      }
     }
     const paid = requireGrantCp(G, ctx, playerID, steps, ["freeBuildCp"]);
     if (paid === INVALID_MOVE) return INVALID_MOVE;
-    const unit = placeUnit(G, power, "reserveArmy", null, 2);
-    p.reserves.push(unit.id);
+    if (reducedReserve !== undefined) {
+      reducedReserve.steps = 2;
+    } else {
+      const unit = placeUnit(G, power, "reserveArmy", null, steps);
+      p.reserves.push(unit.id);
+    }
     log(G, power, "recruited", {kind, space});
     recomputeTracks(G);
     return undefined;
@@ -4129,8 +4143,9 @@ export const playWarBudgetCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardI
   if ((war.defenderBudgetCards ?? []).some((entry) => entry.power === power)) return INVALID_MOVE;
   if (!G.powers[power].hand.includes(cardId)) return INVALID_MOVE;
   const card = cardById(cardId);
-  // 13.7: "cannot play a mandatory event to add to their war budget."
-  if (card.type === "mandatory" || card.type === "mandatoryResponse") return INVALID_MOVE;
+  // 13.7: "cannot play a mandatory event to add to their war budget"; any other
+  // card may fund it as CP if its own CP gate permits (A105's hand/response clause).
+  if (card.type === "mandatory" || !cpPlayability(G, power, cardId).ok) return INVALID_MOVE;
   discardCard(G, power, cardId, "discard");
   // 14.3: the budget is the card's CP plus the defender's base industry, set when the war began.
   war.budgets[power] = (war.budgets[power] ?? warBudgetFor(G, power, 0)) + card.cp;
@@ -6431,6 +6446,9 @@ const resolvePendingDecision = (G: ImperialElegyState, ctx: Ctx, optionId: strin
     reconcileRetreatOccupation(G, battleSpace, pending);
     return undefined;
   }
+  if (pending.kind === "combatAdvance") {
+    return resolveCombatAdvance(G, ctx, optionId) ? undefined : INVALID_MOVE;
+  }
   if (pending.kind === "dardanellesPassage") {
     if (optionId !== "grant" && optionId !== "refuse") return INVALID_MOVE;
     return resolveDardanellesPassage(G, ctx, pending, optionId === "grant");
@@ -6644,6 +6662,12 @@ const declinePendingDecision = (G: ImperialElegyState, ctx: Ctx): string | void 
     const takeAll = pending.options.find((o) => o.id === "continue");
     if (!takeAll) return INVALID_MOVE;
     return resolveMineRetreat(G, ctx, takeAll.id) ? undefined : INVALID_MOVE;
+  }
+  // 18.7.1: the advance choice is mandatory; the generic fallback advances the first eligible unit.
+  if (pending.kind === "combatAdvance") {
+    const first = pending.options[0];
+    if (!first) return INVALID_MOVE;
+    return resolveCombatAdvance(G, ctx, first.id) ? undefined : INVALID_MOVE;
   }
   // 28.1.1: retreat is mandatory, so a decline uses the first legal space.
   if (pending.kind === "combatRetreat") {

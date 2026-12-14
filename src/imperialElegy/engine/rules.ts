@@ -1971,7 +1971,7 @@ export const recomputeTracks = (
     if (!state) continue;
     // 21.1: "While a space contains rebel units it cannot be controlled." Read the actual
     // units, so a stale rebellion id cannot keep a freed key suppressed.
-    if (state.units.some((id) => G.units[id]?.kind === "rebelArmy")) continue;
+    if (hasLiveRebelArmy(G, def.id)) continue;
     const owner = state.control;
     if (!isPower(owner)) continue;
     const keyType = keyTypeForPower(G, def.id, owner);
@@ -2118,6 +2118,43 @@ export const refreshPowerProjection = (G: ImperialElegyState): void => {
   }
 };
 
+/** True when a live rebel army currently occupies `space` (21.1); stale rebellion ids do not count. */
+export const hasLiveRebelArmy = (G: ImperialElegyState, space: SpaceId): boolean =>
+  Object.values(G.units).some((unit) => unit.space === space && unit.kind === "rebelArmy");
+
+/** The printed marker name for Italian Uprising rebels (22.1.1). */
+export const ITALIAN_REBELS_MINOR = "Italian Rebels";
+
+/** Unweighted land-connection distance; sea links and naval boxes are ignored. */
+const landDistance = (from: SpaceId, to: SpaceId): number => {
+  if (from === to) return 0;
+  const seen = new Set<SpaceId>([from]);
+  const queue: {space: SpaceId; distance: number}[] = [{space: from, distance: 0}];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    for (const next of neighboursOf(current.space)) {
+      if (seen.has(next) || isNavalBox(next)) continue;
+      const connection = connectionBetween(current.space, next);
+      if (!connection || connection.type === "sea") continue;
+      if (next === to) return current.distance + 1;
+      seen.add(next);
+      queue.push({space: next, distance: current.distance + 1});
+    }
+  }
+  return Number.POSITIVE_INFINITY;
+};
+
+/** 22.1.1: Italian Uprising independence goes to the closer of Sardinia-Piedmont / Two Sicilies (ties to Piedmont). */
+export const closestItalianIndependenceMinor = (space: SpaceId): "Sardinia-Piedmont" | "Two Sicilies" => {
+  const piedmont = landDistance(space, "piedmont");
+  const naples = landDistance(space, "naples");
+  return naples < piedmont ? "Two Sicilies" : "Sardinia-Piedmont";
+};
+
+/** 22.1.1: resolve the placeholder Italian Rebel marker to its actual independence recipient. */
+export const resolveWoiIndependenceMinor = (space: SpaceId, minor: string): string =>
+  minor === ITALIAN_REBELS_MINOR ? closestItalianIndependenceMinor(space) : minor;
+
 /** The printed members of a flashpoint that count: keys for every row but the Caucasus, which counts spaces. */
 export const flashpointMemberCount = (G: ImperialElegyState, flashpoint: string): number => {
   const unit = FLASHPOINTS[flashpoint]?.unit ?? "keys";
@@ -2134,7 +2171,7 @@ export const flashpointCounts = (G: ImperialElegyState, flashpoint: string): Map
     if (!def.flashpoints?.includes(flashpoint)) continue;
     const state = G.spaces[def.id];
     if (!state) continue;
-    if (state.rebellion?.rebels.length) continue;
+    if (hasLiveRebelArmy(G, def.id)) continue;
     if (unit === "keys" && (!isKeySpace(G, def.id) || hasPacificationMarker(G, def.id))) continue;
     for (const power of POWERS) {
       if (controlledBy(G, def.id, power)) counts.set(power, (counts.get(power) ?? 0) + 1);

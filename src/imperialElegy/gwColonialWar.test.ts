@@ -78,16 +78,18 @@ describe("29.2 colonial-war modifiers", () => {
     expect([...sources].sort()).toEqual(["army:FR", "army:FR", "ef:FR"]);
   });
 
-  test("an elite unit gives +1 and an elite colonial EF gives +2", () => {
+  test("an elite unit gives +1 while elite colonial EFs and Zouaves give +2", () => {
     const G = baseGw();
     placeUnit(G, "FR", "eliteCorps", "nigeria", 1);
     expect(colonialWarModifiers(G, "te", "africa").mod).toBe(1);
+    // 5.1.6: the Zouaves function identically to elite colonial EFs.
     placeUnit(G, "FR", "zouave", "sudan", 1);
-    expect(colonialWarModifiers(G, "te", "africa").mod).toBe(2);
+    expect(colonialWarModifiers(G, "te", "africa").mod).toBe(3);
     placeUnit(G, "FR", "eliteColonialEf", "cameroon", 1);
     const result = colonialWarModifiers(G, "te", "africa");
-    expect(result.mod).toBe(4);
+    expect(result.mod).toBe(5);
     expect(result.sources).toContain("eliteColonialEf:FR");
+    expect(result.sources).toContain("zouave:FR");
   });
 
   test("units on the main map (North Africa, Algeria) do not count as on the submap", () => {

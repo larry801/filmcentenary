@@ -172,20 +172,31 @@ describe("callWarAlly opens the rule 14.0 consent decision", () => {
     expect(G.discard).toContain(cardId);
   });
 
-  test("mandatory, response and combat cards never fund an ally", () => {
-    const G = fresh();
-    beginAction(G);
+  test("mandatory cards never fund an ally, while response and combat cards may", () => {
+    const rejected = fresh();
+    beginAction(rejected);
     const ctx = makeCtx("0");
-    declare(G, ctx);
-    G.powers.GE.alliance = "taCommitted";
-    G.powers.FR.alliance = "taCommitted";
-    // Response, combat and mandatory cards respectively.
-    G.powers.FR.hand = ["IE-A023", "IE-A043", "IE-A017"];
+    declare(rejected, ctx);
+    rejected.powers.GE.alliance = "taCommitted";
+    rejected.powers.FR.alliance = "taCommitted";
+    rejected.powers.FR.hand = ["IE-A017"];
 
-    expect(chooseWarAim(G, ctx, "conquest")).toBeUndefined();
-    expect(callWarAlly(G, ctx, "FR")).toBe(INVALID_MOVE);
-    expect(G.war!.attackerAllies).not.toContain("FR");
-    expect(G.powers.FR.hand).toEqual(["IE-A023", "IE-A043", "IE-A017"]);
+    expect(chooseWarAim(rejected, ctx, "conquest")).toBeUndefined();
+    expect(callWarAlly(rejected, ctx, "FR")).toBe(INVALID_MOVE);
+    expect(rejected.war!.attackerAllies).not.toContain("FR");
+    expect(rejected.powers.FR.hand).toEqual(["IE-A017"]);
+
+    for (const card of ["IE-A023", "IE-A043"]) {
+      const G = fresh();
+      beginAction(G);
+      declare(G, ctx);
+      G.powers.GE.alliance = "taCommitted";
+      G.powers.FR.alliance = "taCommitted";
+      G.powers.FR.hand = [card];
+      expect(chooseWarAim(G, ctx, "conquest")).toBeUndefined();
+      expect(callWarAlly(G, ctx, "FR")).toBeUndefined();
+      expect(G.pending?.kind).toBe("warAllyConsent");
+    }
   });
 
   test("a minor ally joins for free when the move is used", () => {

@@ -375,6 +375,8 @@ describe("naval mine deferral", () => {
     clearHands(G);
     G.powers.UK.hand = [...hand];
     G.powers.GE.hand = [...defenderHand];
+    // 19.4: mines exist only in port keys; treat Gibraltar as a key port for the fixture.
+    G.spaces.gibraltar.keyTypeOverride = "territorial";
     G.spaces.gibraltar.fort = {power: "GE", level: 1};
     placeUnit(G, "GE", "squadron", "gibraltar", 2);
     const ctx = makeCtx([6]);
