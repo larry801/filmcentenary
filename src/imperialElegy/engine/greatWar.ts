@@ -836,6 +836,7 @@ export const applyGwKeyCapture = (
   previousHolder: Power | null,
   captor: Power,
   ctx?: Ctx,
+  previousControl = G.spaces[spaceId]?.control,
 ): {loser: number; captor: number} => {
   const result = {loser: 0, captor: 0};
   if (!G.gw?.active) {
@@ -848,7 +849,7 @@ export const applyGwKeyCapture = (
   // Only the controller loses the key: an occupier driven out of an enemy key
   // loses nothing (the owner's recapture is handled below).
   if (
-    G.spaces[spaceId]?.control === previousHolder &&
+    previousControl === previousHolder &&
     gwStabilityKey(G, spaceId, previousHolder) &&
     G.gw.belligerents.includes(previousHolder)
   ) {

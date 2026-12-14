@@ -231,7 +231,7 @@ describe("29.2 opposed rolls and outcomes", () => {
 });
 
 describe("29.2.1 colonial-war stability", () => {
-  test("the UK loses 1 stability for a colonial roll its alliance loses", () => {
+  test("automatic play charges the UK separately for losing the roll and South Africa", () => {
     const G = baseGw({
       te: ["UK", "FR"],
       ta: ["GE"],
@@ -243,14 +243,17 @@ describe("29.2.1 colonial-war stability", () => {
     G.powers.FR.alliance = "teCommitted";
     G.spaces.nigeria.control = "GE";
     placeUnit(G, "GE", "eliteColonialEf", "east-africa", 1);
-    placeUnit(G, "GE", "eliteColonialEf", "somalia", 1);
+    placeUnit(G, "GE", "army", "somalia", 2);
     const before = G.powers.UK.stability;
     const res = resolveGwWinter(G, makeCtx(1));
     expect(res.ok).toBe(true);
     if (!res.ok) throw new Error(res.message);
     expect(res.colonialWar.africa.winner).toBe("ta");
-    expect(G.powers.UK.stability).toBe(before - 1);
-    expect(res.colonialStability?.some((entry) => entry.power === "UK")).toBe(true);
+    expect(G.spaces["south-africa"].control).toBe("GE");
+    expect(G.powers.UK.stability).toBe(before - 2);
+    expect(res.colonialStability?.filter((entry) => entry.power === "UK")).toEqual([
+      {power: "UK", delta: -1, reason: "lost the africa colonial war"},
+    ]);
   });
 
   test("RU loses 1 stability with two of Central Asia, Qajar Persia and Manchuria enemy controlled", () => {

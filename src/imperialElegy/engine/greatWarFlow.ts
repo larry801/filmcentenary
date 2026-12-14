@@ -136,7 +136,7 @@ import {
   placeGwCombatCardFaceDown,
   removeGwCombatCardInFront,
 } from "./combatCards";
-import {applyGwKeyCapture, checkGwVictory, endGreatWar, rebuildGwOrder} from "./greatWar";
+import {applyGwKeyCapture, checkGwVictory, endGreatWar, keyHolder, rebuildGwOrder} from "./greatWar";
 import {deployableReserveIds, deployAttachedEliteCorps, grantRapidDeployment, placeEliteColonialEf, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
 import {EXHAUSTION_CARD, eliteCorpsCap, markSuperiorStaffWorkGwImpulse, ottomanArmyTypeFor} from "./characteristics";
 import {gwExhaustionTurnZero} from "./playability";
@@ -2397,12 +2397,11 @@ export const applyColonialTransferTo = (
   const state = G.spaces[space];
   if (!state) return;
   const control = state.control;
-  const previous = isPower(control) ? (control as Power) : null;
-  // 30.0 key-loss / recapture: resolve against the old control first.
-  if (previous) applyGwKeyCapture(G, space, previous, by, ctx);
+  // 30.0: the loss must see the new board, but only the previous controller can lose stability.
+  const previous = keyHolder(G, space);
   setSpaceControl(G, space, by, {clearInfluence: true, clearDiplomacy: true});
   state.ally = null;
-  if (previous) applyGwKeyCapture(G, space, previous, by, ctx);
+  if (previous) applyGwKeyCapture(G, space, previous, by, ctx, control);
   roll.transfers.push({side, by, space, from: control === null ? null : String(control)});
   log(G, by, "gwColonialTransfer", {region, space, from: control === null ? "" : String(control)});
 };
