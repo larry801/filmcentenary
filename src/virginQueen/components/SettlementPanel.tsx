@@ -18,7 +18,7 @@ const titles: Record<SettlementKind, [string, string]> = {
 const labels: Record<string, string> = {
     armada: "无敌舰队", location: "位置", strength: "战力", offMap: "图外宗教转换", majorInfluence: "大国影响力", informants: "活跃线人",
     morisco: "摩尔人动荡", winterLeader: "冬季将领去向", captured: "被俘",
-    cargo: "远航珍宝数", handCount: "手牌数", marriageCardModifier: "婚姻抽牌修正",
+    cargo: "远航珍宝数", handCount: "手牌数", marriageCardModifier: "婚姻抽牌修正", jiltedCp: "弃婚补偿 CP",
     control: "控制权", religion: "宗教", unrest: "动荡", fortress: "要塞", siege: "围城", land: "陆军", naval: "海军", leader: "将领", capturedBy: "俘获方",
     regular: "正规军", merc: "雇佣军", cav: "骑兵", galley: "桨帆船", galleon: "大帆船", racebuilt: "快帆船", corsair: "海盗船",
     bonusVp: "奖励分", cardModifier: "抽牌修正", ruler: "统治者", ally: "控制国", treasures: "珍宝数", relation: "外交关系", influence: "影响力",

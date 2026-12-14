@@ -4806,6 +4806,10 @@ export const resolveRebellion = (G: VQGame, ctx: Ctx, p: Power, space: string, c
 const applyRulerDeath = (G: VQGame, id: string): void => {
     if (id === "elizabeth") {
         G.powers.england.ruler = "elizabethDead";
+        // Rule 21.4: death ends any betrothal; remove Elizabeth from the pool.
+        G.betrothals = G.betrothals.filter((betrothal) => betrothal.male !== "elizabeth" && betrothal.female !== "elizabeth");
+        const elizabeth = G.royals.find((royal) => royal.id === "elizabeth");
+        if (elizabeth !== undefined) {elizabeth.alive = false; elizabeth.status = "dead";}
         G.powers.england.cards = G.powers.england.cards.filter((card) => card !== "vq-036");
         removeCardFromGame(G, "vq-036");
         if (G.espionage?.mary === "captured") {

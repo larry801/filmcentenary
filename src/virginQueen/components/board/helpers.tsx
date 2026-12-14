@@ -1066,9 +1066,10 @@ export const virginQueenCombatRetrieveOptions = (
     if (ownerOf(G, "england") !== playerID) return [];
     if (!G.powers.england.cards.includes("vq-036")) return [];
     if (G.pendingBattle === undefined || G.cardWindow?.kind !== "combat") return [];
+    const played = G.playedThisTurn?.england ?? [];
     const seen = new Set<string>();
     return G.discard.flatMap((cardId) => {
-        if (seen.has(cardId) || !canPlayBattleCard(G, "england", cardId)) return [];
+        if (seen.has(cardId) || played.includes(cardId) || !canPlayBattleCard(G, "england", cardId)) return [];
         seen.add(cardId);
         return [{
             cardId,

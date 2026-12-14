@@ -264,6 +264,8 @@ const resolveRoll = (G: VQGame, ctx: Ctx): void => {
                 const royal = G.royals.find((r) => r.id === "elizabeth")!;
                 royal.alive = false; royal.status = "dead";
                 G.powers.england.ruler = "elizabethDead";
+                // Rule 21.4: a royal killed by assassination ends any betrothal.
+                G.betrothals = G.betrothals.filter((b) => b.male !== "elizabeth" && b.female !== "elizabeth");
                 // Rule 21.4 / card text: the Virgin Queen leaves the game for
                 // good.  Use the shared helper so every zone is cleared — a
                 // Home card already set aside face down in Spring used to stay

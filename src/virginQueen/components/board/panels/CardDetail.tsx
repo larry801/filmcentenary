@@ -24,6 +24,8 @@ export const CardDetail = ({id}: {id: string}) => {
     const cardText = vqLocale === "en" ? (def.textEn ?? def.text) : def.text;
     const disabled = !canAct || ps === undefined || ps.cardPlayed;
     const handler = def.officialEffect?.kind === "manual" ? def.officialEffect.handler : "";
+    const virginQueenDead = handler === "virginQueen" &&
+        !G.royals.some((royal) => royal.id === "elizabeth" && royal.alive);
     const espionageTargets = handler === "walsingham" ? ["offensive", "defensive", ...POWERS.filter((p) => p !== "england" && !isActivatedMajor(G, p))] :
         handler === "cipherKey" ? ["remove", ...POWERS.filter((p) => p !== me && !isActivatedMajor(G, p))] :
             handler === "doubleAgent" && me !== undefined ? doubleAgentTargets(G, me) :
@@ -104,7 +106,7 @@ export const CardDetail = ({id}: {id: string}) => {
             value={targetChoice ?? ""} onChange={setEventTarget}/>}
         <VqStack direction="row" spacing="sm" sx={{mt: 0.5}}>
             {canPlayAsEvent && <VqButton variant="primary" small
-                                              disabled={disabled || foreignWarBlocked || !branchComplete ||
+                                              disabled={disabled || virginQueenDead || foreignWarBlocked || !branchComplete ||
                                                   (branchChoice === undefined && isEspionageEvent(handler) && !canPlayEspionageEvent(G, me!, handler, espionageTarget)) ||
                                                   (branchChoice !== undefined && isEspionageEvent(handler) &&
                                                       !canPlayEspionageEvent(G, me!, handler, branchTarget)) ||

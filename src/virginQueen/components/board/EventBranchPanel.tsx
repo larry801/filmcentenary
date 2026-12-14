@@ -95,6 +95,7 @@ export const EventBranchPanel = ({choice, selected, params, onSelect, onParam}: 
                     </VqText>}
                     {entry.params.map((spec) => {
                         const options = spec.options(valuesBefore(entry, spec.id, params[entry.id]));
+                        if (options.length === 0) return null;
                         return <ParamSelect key={spec.id}
                             id={`${entry.id}-${spec.id}`}
                             label={spec.label}

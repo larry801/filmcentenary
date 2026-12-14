@@ -613,12 +613,20 @@ const spendInfluenceOrMerc = (G: VQGame, p: Power, cost: number, action?: string
     const restricted = Math.min(ps.jiltedCp ?? 0, cost);
     const normal = cost - restricted;
     if (ps.cp < normal) return false;
-    if (normal > 0 && !spend(G, p, normal, action)) return false;
-    if (restricted > 0) {
-        ps.jiltedCp = (ps.jiltedCp ?? 0) - restricted;
-        if (ps.jiltedCp === 0) delete ps.jiltedCp;
-        markAction(G, p);
+    if (restricted === 0) return spend(G, p, cost, action);
+    const actionType = action === undefined ? undefined : ACTION_TYPES[action] ?? action;
+    if (actionType !== undefined && ps.treasurePlayed && ps.cardActionCount !== undefined) {
+        const cardActions = (ps.actionsThisImpulse ?? []).slice(0, ps.cardActionCount);
+        if (cardActions.includes(actionType)) return false;
     }
+    ps.cp -= normal;
+    const remaining = (ps.jiltedCp ?? 0) - restricted;
+    if (remaining > 0) ps.jiltedCp = remaining; else delete ps.jiltedCp;
+    if (actionType !== undefined) {
+        if (ps.actionsThisImpulse === undefined) ps.actionsThisImpulse = [];
+        ps.actionsThisImpulse.push(actionType);
+    }
+    markAction(G, p);
     return true;
 };
 
@@ -750,24 +758,33 @@ const resolveVirginQueenEvent = (G: VQGame, ctx: Ctx, p: Power, target?: string)
             }
         }
     }
+    if (target === "jilt" && betrothal === undefined) {
+        pushLog(G, "Elizabeth I is not betrothed; there is no marriage to break off.");
+        return;
+    }
     if (betrothal !== undefined && !isRetrieve) {
         const groom = G.royals.find((r) => r.id === betrothal.male);
         G.betrothals = G.betrothals.filter((b) => b !== betrothal);
-        if (groom === undefined) return;
-        const roll = die(ctx, 6);
-        G.lastRolls = `Jilted by Elizabeth: ${roll}`;
-        pushLog(G, `${powerLabel(groom.power)} is jilted by Elizabeth I: ${G.lastRolls}.`);
-        if (roll >= 5) {
-            const amount = roll === 6 ? 2 : 1;
-            G.powers[groom.power].marriageCardModifier = (G.powers[groom.power].marriageCardModifier ?? 0) + amount;
-            pushLog(G, `${powerLabel(groom.power)} gains ${amount} +1 Card marker(s).`);
-        } else if (roll >= 2) {
-            // Rule 23.3: this compensation may only buy Diplomatic Influence
-            // and/or mercenaries, so it is tracked separately from normal CP.
-            G.powers[groom.power].jiltedCp = (G.powers[groom.power].jiltedCp ?? 0) + roll;
-            pushLog(G, `${powerLabel(groom.power)} gains ${roll} CP for Diplomatic Influence and/or Mercenaries.`);
-        } else {
-            pushLog(G, "No compensation is awarded.");
+        // The +2 Wedding Festivities marker is tied to the French marriage
+        // that was just called off, so it leaves play with the betrothal.
+        if (groom?.power === "france") delete G.marriageFestivities;
+        if (groom !== undefined) {
+            involve(ctx, groom.power);
+            const roll = die(ctx, 6);
+            G.lastRolls = `Jilted by Elizabeth: ${roll}`;
+            pushLog(G, `${powerLabel(groom.power)} is jilted by Elizabeth I: ${G.lastRolls}.`);
+            if (roll >= 5) {
+                const amount = roll === 6 ? 2 : 1;
+                G.powers[groom.power].marriageCardModifier = (G.powers[groom.power].marriageCardModifier ?? 0) + amount;
+                pushLog(G, `${powerLabel(groom.power)} gains ${amount} +1 Card marker(s).`);
+            } else if (roll >= 2) {
+                // Rule 23.3: this compensation may only buy Diplomatic Influence
+                // and/or mercenaries, so it is tracked separately from normal CP.
+                G.powers[groom.power].jiltedCp = (G.powers[groom.power].jiltedCp ?? 0) + roll;
+                pushLog(G, `${powerLabel(groom.power)} gains ${roll} CP for Diplomatic Influence and/or Mercenaries.`);
+            } else {
+                pushLog(G, "No compensation is awarded.");
+            }
         }
         drawCards(G, ctx, p, 1);
         return;
@@ -3463,7 +3480,13 @@ export const chooseCardEvent = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
     delete G.pendingCardEvent;
     eventsOf(ctx).endStage();
     if (args.choice === "cancel") {
+        // The card was still played as an Event even though the response
+        // cancelled its effect, so rule 6.2 keeps it out of reach of retrieval.
+        // Discard it with `asEvent: false` so a "Remove from deck if played as
+        // event" card stays in the discard pile rather than leaving play.
         discardCard(G, pending.power, pending.cardId, false);
+        G.playedThisTurn = {...(G.playedThisTurn ?? {}),
+            [pending.power]: [...(G.playedThisTurn?.[pending.power] ?? []), pending.cardId]};
         const responseCard = pending.responseCard ?? (pending.responding === "ottoman" ? G.powers.ottoman.cards.find((id) => id === "vq-001" || id === "vq-home-grand-vizier") : undefined)!;
         removeCardFromHand(G, pending.responding, responseCard);
         discardCard(G, pending.responding, responseCard, true);

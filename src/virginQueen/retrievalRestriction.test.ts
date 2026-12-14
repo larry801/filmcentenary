@@ -1,7 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
 import {chooseBattle} from "./combat";
-import {playCard} from "./moves";
+import {chooseCardEvent, playCard} from "./moves";
 import {startBattle} from "./combat";
 import {discardCard, setupGame} from "./util";
 
@@ -53,6 +53,17 @@ describe("rule 6.2 retrieval restriction", () => {
         expect(chooseBattle(G, context("2"), {choice: "card:vq-008"})).toBeUndefined();
         expect(G.discard).toContain("vq-008");
         expect(G.playedThisTurn!.england).toContain("vq-008");
+    });
+
+    it("records an event that was canceled before resolving", () => {
+        const G = game();
+        G.powers.ottoman.cards = ["vq-052"];
+        G.powers.england.cards = ["vq-042"];
+        G.spaces.london.religion = "catholic";
+        G.spaces.york.religion = "catholic";
+        expect(playCard(G, context("0"), {cardId: "vq-052", asEvent: true})).toBeUndefined();
+        expect(chooseCardEvent(G, context("2"), {choice: "cancel"})).toBeUndefined();
+        expect(G.playedThisTurn?.ottoman).toContain("vq-052");
     });
 
     it("does not restrict a card played for CP", () => {
