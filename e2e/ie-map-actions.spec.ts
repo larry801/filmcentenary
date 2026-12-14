@@ -525,13 +525,16 @@ test.describe("the framing menu and full screen on a phone", () => {
         await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
     });
 
-    test("four controls fit the row and the menu opens as a sheet", async ({page}) => {
+    test("three controls fit the row and the menu opens as a sheet", async ({page}) => {
         await page.goto("/localIE");
         // The board mounts its map after its first measurement; wait for the bar.
         await expect(page.getByTestId("ie-map-views")).toBeVisible();
         const bar = await barControls(page);
         expect(bar).not.toBeNull();
-        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen", "ie-switch-view"]);
+        // Presentation in the View menu owns the 3D/Sheet swap, so the phone no
+        // longer repeats it beside the framing chips.
+        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen"]);
+        await expect(page.getByTestId("ie-switch-view")).toHaveCount(0);
         // The row must not run past the map at 390 px, which the old chip row got
         // from `display: none`; the 1-2 px scroll overshoot is hit-area insets.
         expect(bar!.lastRight).toBeLessThanOrEqual(bar!.stageRight!);
@@ -546,6 +549,9 @@ test.describe("the framing menu and full screen on a phone", () => {
         for (const id of ["ie-map-section-europeAmerica", "ie-map-section-asia", "ie-map-section-africa"]) {
             await expect(page.getByTestId(id)).toBeVisible();
         }
+        // The labels toggle moved here from the map's bottom control row.
+        await expect(page.getByTestId("ie-map-layers-menu")).toBeVisible();
+        await expect(page.getByTestId("ie-map-layers")).toHaveCount(0);
         // A fingertip row, not a 28 px desktop chip.
         const chip = await page.getByTestId("ie-map-section-africa").boundingBox();
         expect(chip!.height).toBeGreaterThanOrEqual(44);
