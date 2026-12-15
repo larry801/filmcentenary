@@ -93,6 +93,15 @@ const contact = (frInBox = 1): {G: ImperialElegyState; ship: string} => {
   return {G, ship};
 };
 
+const resolveRetreat = (G: ImperialElegyState): void => {
+  let guard = 0;
+  while (G.pending?.kind === "combatRetreat" && guard < 20) {
+    guard += 1;
+    const pending = G.pending;
+    expect(resolvePending(G, makeCtx([], seat(pending.power)), pending.options[0].id)).toBeUndefined();
+  }
+};
+
 describe("19.1 finishing the interrupted naval movement", () => {
   test("winning the interception battle offers the mover a continuation that costs no CP", () => {
     const {G, ship} = contact();
@@ -188,6 +197,7 @@ describe("19.1 finishing the interrupted naval movement", () => {
     expect(G.pending?.kind).toBe("navalInterception");
     expect(G.pending?.context?.to).toBe("south-atlantic");
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:morocco")).toBeUndefined();
+    resolveRetreat(G);
     confirmReview(G, makeCtx());
     expect(G.battle).toBeNull();
     // Confirm the mover won, so the missing continuation is the European-Waters rule.

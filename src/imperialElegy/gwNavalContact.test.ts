@@ -6,6 +6,7 @@
 
 import type {Ctx} from "boardgame.io";
 import type {GreatWarState, ImperialElegyState} from "./types";
+import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit, removeUnit} from "./engine/effects";
 import {navalUnitsIn} from "./engine/rules";
@@ -79,6 +80,15 @@ const maneuver = (overrides: Partial<GreatWarState> = {}): ImperialElegyState =>
   return G;
 };
 
+const resolveRetreat = (G: ImperialElegyState): void => {
+  let guard = 0;
+  while (G.pending?.kind === "combatRetreat" && guard < 20) {
+    guard += 1;
+    const pending = G.pending;
+    expect(resolvePending(G, makeCtx([], String(POWERS.indexOf(pending.power))), pending.options[0].id)).toBeUndefined();
+  }
+};
+
 describe("GW naval contact (19.0)", () => {
   test("a GW naval maneuver into an enemy-occupied box is a contact that opens interception", () => {
     const G = maneuver();
@@ -104,6 +114,7 @@ describe("GW naval contact (19.0)", () => {
     expect(G.powers.GE.gwBudget).toBe(5);
 
     expect(resolvePending(G, makeCtx([], "2"), "fight")).toBeUndefined();
+    resolveRetreat(G);
     // No combat cards are available, so the battle auto-resolves.
     expect(G.pending?.kind).not.toBe("navalAvoid");
     expect(G.log.some((entry) => entry.key === "battleEnded" && entry.args?.to === "baltic-sea")).toBe(true);

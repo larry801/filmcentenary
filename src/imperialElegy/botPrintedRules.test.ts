@@ -8,7 +8,7 @@ import type {BattleState, ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
-import {pileHomeCard} from "./moves";
+import {pileHomeCard, proposeWarPeace} from "./moves";
 import {createWarState} from "./engine/limitedWar";
 import {CARDS} from "./constant/cards.data";
 import {decision, openDecision, option} from "./engine/pending";
@@ -70,6 +70,29 @@ describe("34.3.2 automatic bot pacification", () => {
     const move = botDecision(G, makeCtx([2], seat("AU")), "AU");
     expect(move.move).toBe("pacify");
     expect(move.args?.[0]).toBe(space);
+  });
+});
+
+describe("34.3 warPeace bot decision", () => {
+  test("rolls a die between accepting and declining instead of always refusing", () => {
+    for (const [die, expected] of [[1, "accept"], [2, "decline"]] as const) {
+      const G = fresh();
+      G.phase = "wartime";
+      G.activePower = "GE";
+      G.pending = null;
+      G.pendingStack = [];
+      const war = createWarState(G, "GE", "AU", "conquest", ["lombardy"], 2);
+      war.status = "maneuver";
+      war.initiative = ["GE", "AU"];
+      G.war = war;
+      expect(proposeWarPeace(G, makeCtx([], seat("GE")), "white")).toBeUndefined();
+      expect(G.pending?.kind).toBe("warPeace");
+      expect(G.pending?.power).toBe("AU");
+      expect(botPendingMove(G, "AU", makeCtx([die], seat("AU")))).toEqual({
+        move: "resolvePending",
+        args: [expected],
+      });
+    }
   });
 });
 

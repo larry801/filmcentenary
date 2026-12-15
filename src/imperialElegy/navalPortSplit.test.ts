@@ -123,8 +123,19 @@ const boxBattle = (options: BoxBattleOptions = {}): {
   battle.attackerLosses = 0;
   battle.defenderLosses = 0;
   finishBattle(G, ctx);
+  resolveDefenderRetreat(G);
   confirmReview(G, makeCtx());
   return {G, ctx, ships, army};
+};
+
+/** 19.7: answer the defeated navy's retreat choice before the settlement review. */
+const resolveDefenderRetreat = (G: ImperialElegyState): void => {
+  let guard = 0;
+  while (G.pending?.kind === "combatRetreat" && guard < 20) {
+    guard += 1;
+    const pending = G.pending;
+    expect(resolvePending(G, makeCtx([], seat(pending.power)), pending.options[0].id)).toBeUndefined();
+  }
 };
 
 interface Assignment {

@@ -2533,57 +2533,48 @@ const decodeRetreatAssignments = (optionId: string): RetreatAssignment[] | null 
   return out.length > 0 ? out : null;
 };
 
-/** 18.7 / 19.7: bound on split-retreat options; realistic forces enumerate fully, above it a deterministic single-divergence cover. */
+/** 18.7 / 19.7: bound on one-page split-retreat enumeration; larger forces use the per-unit picker so every legal assignment stays reachable. */
 export const SPLIT_RETREAT_OPTION_LIMIT = 512;
 
-/** Every distinct per-unit retreat assignment, or — past `limit` — a deterministic cover with exactly one unit diverging. */
+/** 18.7 / 19.7: number of per-unit retreat assignments, capped at `limit + 1` so a huge force never overflows. */
+export const retreatAssignmentCount = (
+  unitIds: readonly string[],
+  unitDestinations: ReadonlyMap<string, readonly SpaceId[]>,
+  limit = SPLIT_RETREAT_OPTION_LIMIT,
+): number => {
+  let product = 1;
+  for (const id of unitIds) {
+    const count = (unitDestinations.get(id) ?? []).length;
+    if (count === 0) return 0;
+    product *= count;
+    if (product > limit) return limit + 1;
+  }
+  return product;
+};
+
+/** Every distinct per-unit retreat assignment, or `null` past `limit` (the live flow opens the per-unit picker instead). */
 export const enumerateRetreatSplits = (
   unitIds: readonly string[],
   unitDestinations: ReadonlyMap<string, readonly SpaceId[]>,
   limit = SPLIT_RETREAT_OPTION_LIMIT,
-): RetreatAssignment[][] => {
+): RetreatAssignment[][] | null => {
   if (unitIds.length <= 1) return [];
-  const firsts = unitIds.map((id) => (unitDestinations.get(id) ?? [])[0]);
-  let product = 1;
-  for (const id of unitIds) {
-    const count = (unitDestinations.get(id) ?? []).length;
-    if (count === 0) return [];
-    product *= count;
-    if (product > limit) break;
-  }
-  if (product <= limit) {
-    const out: RetreatAssignment[][] = [];
-    const current: RetreatAssignment[] = [];
-    const walk = (index: number): void => {
-      if (index === unitIds.length) {
-        if (new Set(current.map((entry) => entry.space)).size <= 1) return;
-        out.push([...current]);
-        return;
-      }
-      for (const space of unitDestinations.get(unitIds[index]) ?? []) {
-        current.push({unitId: unitIds[index], space});
-        walk(index + 1);
-        current.pop();
-      }
-    };
-    walk(0);
-    return out;
-  }
+  if (retreatAssignmentCount(unitIds, unitDestinations, limit) > limit) return null;
   const out: RetreatAssignment[][] = [];
-  const seen = new Set<string>();
-  for (let index = 0; index < unitIds.length; index += 1) {
-    for (const space of unitDestinations.get(unitIds[index]) ?? []) {
-      const assignment = unitIds.map((unitId, position) => ({
-        unitId,
-        space: position === index ? space : firsts[position],
-      }));
-      if (new Set(assignment.map((entry) => entry.space)).size <= 1) continue;
-      const key = encodeRetreatAssignments(assignment);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(assignment);
+  const current: RetreatAssignment[] = [];
+  const walk = (index: number): void => {
+    if (index === unitIds.length) {
+      if (new Set(current.map((entry) => entry.space)).size <= 1) return;
+      out.push([...current]);
+      return;
     }
-  }
+    for (const space of unitDestinations.get(unitIds[index]) ?? []) {
+      current.push({unitId: unitIds[index], space});
+      walk(index + 1);
+      current.pop();
+    }
+  };
+  walk(0);
   return out;
 };
 
@@ -2603,7 +2594,7 @@ const retreatChoiceOptions = (
       assignments: units.map((unit) => ({unitId: unit.id, space: spaceValue})),
     });
   }
-  for (const assignments of enumerateRetreatSplits(units.map((unit) => unit.id), unitDestinations)) {
+  for (const assignments of enumerateRetreatSplits(units.map((unit) => unit.id), unitDestinations) ?? []) {
     const split = assignments
       .map((entry) => {
         const unit = G.units[entry.unitId];
@@ -2625,6 +2616,56 @@ const retreatChoiceOptions = (
     });
   }
   return out;
+};
+
+/** 18.7 / 19.7: one step of the per-unit retreat picker used when the full split table exceeds the page limit. */
+const openUnitRetreatPick = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  battle: BattleState,
+  power: Power,
+  side: "attacker" | "defender",
+  unitIds: readonly string[],
+  unitDestinations: ReadonlyMap<string, readonly SpaceId[]>,
+  common: readonly SpaceId[],
+  picks: readonly RetreatAssignment[],
+  cancelFort: PendingDecision["options"][number] | null,
+): boolean => {
+  const nextUnitId = unitIds.find((id) => !picks.some((pick) => pick.unitId === id));
+  if (nextUnitId === undefined && cancelFort === null) return false;
+  const unit = nextUnitId === undefined ? undefined : G.units[nextUnitId];
+  const spaces = nextUnitId === undefined ? [] : (unitDestinations.get(nextUnitId) ?? []);
+  const options = [
+    ...spaces.map((space) => option(
+      space,
+      `${unit ? unitKindLabel(unit.kind, "en") : nextUnitId}: ${spaceLabel(space, "en")}`,
+      {space, unitId: nextUnitId},
+      false,
+      `${unit ? unitKindLabel(unit.kind, "zh_CN") : nextUnitId}：${spaceLabel(space, "zh_CN")}`,
+    )),
+    ...(cancelFort !== null ? [cancelFort] : []),
+  ];
+  battle.stage = "retreat";
+  openDecision(G, ctx, decision(
+    "combatRetreat",
+    power,
+    `Retreat: choose the space for the ${unit ? unitKindLabel(unit.kind, "en") : nextUnitId ?? "unit"}`,
+    options,
+    {
+      battle: true,
+      space: battle.to,
+      side,
+      destinations: common,
+      unitIds: [...unitIds],
+      unitDestinations: Object.fromEntries([...unitDestinations.entries()]),
+      retreatMode: "unit",
+      retreatUnitId: nextUnitId ?? null,
+      retreatPicks: picks.map((pick) => ({unitId: pick.unitId, space: pick.space})),
+    },
+    undefined,
+    `撤退：选择${unit ? unitKindLabel(unit.kind, "zh_CN") : nextUnitId ?? "单位"}的撤退目的地`,
+  ));
+  return true;
 };
 
 /** 28.2: prior to GW turn 1 a friendly fort may be removed to cancel a retreat. */
@@ -2689,16 +2730,6 @@ const commonDestinations = (
   return first.filter((candidate) =>
     units.every((unit) => (unitDestinations.get(unit.id) ?? []).includes(candidate)),
   );
-};
-
-/** 18.7/19.7: true when the units' legal destinations really differ; a homogeneous force keeps the first-space fallback. */
-const destinationSetsDiffer = (
-  units: readonly Unit[],
-  unitDestinations: ReadonlyMap<string, SpaceId[]>,
-): boolean => {
-  if (units.length <= 1) return false;
-  const keys = units.map((unit) => (unitDestinations.get(unit.id) ?? []).join("|"));
-  return new Set(keys).size > 1;
 };
 
 /** 18.7/28.1.1: move every unit out, chosen or first legal space; a unit with none is eliminated.  Returns how many moved. */
@@ -3326,9 +3357,9 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   // defence is still a real battle, so its rebels are combat defenders.
   const defenderCombatUnits = (): Unit[] =>
     landUnitsIn(G, battle.to).filter((unit) => unit.kind !== "rebelArmy" || battle.mainDefense.includes(unit.id));
-  // 18.7 / 19.7: when the defeated force is mixed and its units have different legal
-  // retreat spaces, one `combatRetreat` decision covers the whole force; a divergent
-  // force with only one possible assignment stays deterministic.
+  // 18.7 / 19.7: when the defeated force has more than one legal retreat assignment
+  // (including a single unit or units sharing the same destinations), one
+  // `combatRetreat` decision covers the force; only a unique assignment auto-settles.
   if (!noRetreat && battle.retreatAssignments === undefined && G.pending === null) {
     if (battle.kind === "naval" && winner === "attacker") {
       const retreatPower = navalRetreatPower(G, battle);
@@ -3344,32 +3375,38 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
         );
       }
       const movableShips = ships.filter((unit) => (unitDestinations.get(unit.id) ?? []).length > 0);
-      if (retreatPower !== undefined && destinationSetsDiffer(movableShips, unitDestinations)) {
+      if (retreatPower !== undefined && movableShips.length > 0) {
         const common = commonDestinations(movableShips, unitDestinations);
-        const choices = retreatChoiceOptions(G, movableShips, unitDestinations, common);
-        if (choices.length > 1) {
-          battle.stage = "retreat";
-          openDecision(G, ctx, decision(
-            "combatRetreat",
-            retreatPower,
-            "Naval retreat: choose the space(s) the defeated fleet retreats to",
-            choices.map((choice) =>
-              choice.id.startsWith("split:")
-                ? option(choice.id, choice.label, {assignments: choice.assignments}, false, choice.labelZh)
-                : option(choice.id, choice.label, {space: choice.id}, false, choice.labelZh),
-            ),
-            {
-              battle: true,
-              space: battle.to,
-              side: "defender",
-              destinations: common,
-              unitIds: movableShips.map((unit) => unit.id),
-              unitDestinations: Object.fromEntries([...unitDestinations.entries()]),
-            },
-          ));
-          return;
+        const unitIds = movableShips.map((unit) => unit.id);
+        if (retreatAssignmentCount(unitIds, unitDestinations) > SPLIT_RETREAT_OPTION_LIMIT) {
+          // 18.7 / 19.7: above the split page limit, ask unit by unit so every assignment stays reachable.
+          if (openUnitRetreatPick(G, ctx, battle, retreatPower, "defender", unitIds, unitDestinations, common, [], null)) return;
+        } else {
+          const choices = retreatChoiceOptions(G, movableShips, unitDestinations, common);
+          if (choices.length > 1) {
+            battle.stage = "retreat";
+            openDecision(G, ctx, decision(
+              "combatRetreat",
+              retreatPower,
+              "Naval retreat: choose the space(s) the defeated fleet retreats to",
+              choices.map((choice) =>
+                choice.id.startsWith("split:")
+                  ? option(choice.id, choice.label, {assignments: choice.assignments}, false, choice.labelZh)
+                  : option(choice.id, choice.label, {space: choice.id}, false, choice.labelZh),
+              ),
+              {
+                battle: true,
+                space: battle.to,
+                side: "defender",
+                destinations: common,
+                unitIds,
+                unitDestinations: Object.fromEntries([...unitDestinations.entries()]),
+              },
+            ));
+            return;
+          }
+          if (choices.length === 1) battle.retreatAssignments = choices[0].assignments;
         }
-        if (choices.length === 1) battle.retreatAssignments = choices[0].assignments;
       }
     } else if (battle.kind === "land" && !intraSpace && !battle.trench && winner === "attacker") {
       const retreatPower = defenderSupportPower(G, battle);
@@ -3381,35 +3418,41 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       }
       const movable = losers.filter((unit) => (unitDestinations.get(unit.id) ?? []).length > 0);
       const cancelFort = gwFortCancelRetreatOption(G, battle, retreatPower, losers);
-      if (retreatPower !== null && (destinationSetsDiffer(movable, unitDestinations) || cancelFort !== null)) {
+      if (retreatPower !== null) {
         const common = commonDestinations(movable, unitDestinations);
-        const choices = retreatChoiceOptions(G, movable, unitDestinations, common);
-        if (choices.length > 1 || cancelFort !== null) {
-          battle.stage = "retreat";
-          openDecision(G, ctx, decision(
-            "combatRetreat",
-            retreatPower,
-            "Retreat: choose the space(s) the defeated force retreats to",
-            [
-              ...choices.map((choice) =>
-                choice.id.startsWith("split:")
-                  ? option(choice.id, choice.label, {assignments: choice.assignments}, false, choice.labelZh)
-                  : option(choice.id, choice.label, {space: choice.id}, false, choice.labelZh),
-              ),
-              ...(cancelFort !== null ? [cancelFort] : []),
-            ],
-            {
-              battle: true,
-              space: battle.to,
-              side: "defender",
-              destinations: common,
-              unitIds: movable.map((unit) => unit.id),
-              unitDestinations: Object.fromEntries([...unitDestinations.entries()]),
-            },
-          ));
-          return;
+        const unitIds = movable.map((unit) => unit.id);
+        if (retreatAssignmentCount(unitIds, unitDestinations) > SPLIT_RETREAT_OPTION_LIMIT) {
+          // 18.7: above the split page limit, ask unit by unit so every assignment stays reachable.
+          if (openUnitRetreatPick(G, ctx, battle, retreatPower, "defender", unitIds, unitDestinations, common, [], cancelFort)) return;
+        } else {
+          const choices = retreatChoiceOptions(G, movable, unitDestinations, common);
+          if (choices.length > 1 || cancelFort !== null) {
+            battle.stage = "retreat";
+            openDecision(G, ctx, decision(
+              "combatRetreat",
+              retreatPower,
+              "Retreat: choose the space(s) the defeated force retreats to",
+              [
+                ...choices.map((choice) =>
+                  choice.id.startsWith("split:")
+                    ? option(choice.id, choice.label, {assignments: choice.assignments}, false, choice.labelZh)
+                    : option(choice.id, choice.label, {space: choice.id}, false, choice.labelZh),
+                ),
+                ...(cancelFort !== null ? [cancelFort] : []),
+              ],
+              {
+                battle: true,
+                space: battle.to,
+                side: "defender",
+                destinations: common,
+                unitIds,
+                unitDestinations: Object.fromEntries([...unitDestinations.entries()]),
+              },
+            ));
+            return;
+          }
+          if (choices.length === 1) battle.retreatAssignments = choices[0].assignments;
         }
-        if (choices.length === 1) battle.retreatAssignments = choices[0].assignments;
       }
     }
   }
@@ -3436,32 +3479,42 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       : (unitDestinations.get(movable[0].id) ?? []).filter((candidate) =>
         movable.every((unit) => (unitDestinations.get(unit.id) ?? []).includes(candidate)),
       );
-    const choices = retreatChoiceOptions(G, movable, unitDestinations, common);
     const cancelFort = gwFortCancelRetreatOption(G, battle, retreatPower, losers);
-    if (choices.length > 1 || cancelFort !== null) {
-      battle.stage = "retreat";
-      openDecision(G, ctx, decision(
-        "combatRetreat",
-        retreatPower ?? battle.attacker,
-        "Trench battle: choose the space the defeated force retreats to",
-        [
-          ...choices.map((choice) =>
-            choice.id.startsWith("split:")
-              ? option(choice.id, choice.label, {assignments: choice.assignments}, false, choice.labelZh)
-              : option(choice.id, choice.label, {space: choice.id}, false, choice.labelZh),
-          ),
-          ...(cancelFort !== null ? [cancelFort] : []),
-        ],
-        {
-          battle: true,
-          space: battle.to,
-          side: winner === "attacker" ? "defender" : "attacker",
-          destinations: common,
-          unitIds: movable.map((unit) => unit.id),
-          unitDestinations: Object.fromEntries([...unitDestinations.entries()]),
-        },
-      ));
-      return;
+    const unitIds = movable.map((unit) => unit.id);
+    if (retreatAssignmentCount(unitIds, unitDestinations) > SPLIT_RETREAT_OPTION_LIMIT) {
+      if (openUnitRetreatPick(
+        G, ctx, battle, retreatPower ?? battle.attacker,
+        winner === "attacker" ? "defender" : "attacker",
+        unitIds, unitDestinations, common, [], cancelFort,
+      )) return;
+    } else {
+      const choices = retreatChoiceOptions(G, movable, unitDestinations, common);
+      if (choices.length > 1 || cancelFort !== null) {
+        battle.stage = "retreat";
+        openDecision(G, ctx, decision(
+          "combatRetreat",
+          retreatPower ?? battle.attacker,
+          "Trench battle: choose the space the defeated force retreats to",
+          [
+            ...choices.map((choice) =>
+              choice.id.startsWith("split:")
+                ? option(choice.id, choice.label, {assignments: choice.assignments}, false, choice.labelZh)
+                : option(choice.id, choice.label, {space: choice.id}, false, choice.labelZh),
+            ),
+            ...(cancelFort !== null ? [cancelFort] : []),
+          ],
+          {
+            battle: true,
+            space: battle.to,
+            side: winner === "attacker" ? "defender" : "attacker",
+            destinations: common,
+            unitIds,
+            unitDestinations: Object.fromEntries([...unitDestinations.entries()]),
+          },
+        ));
+        return;
+      }
+      if (choices.length === 1) battle.retreatAssignments = choices[0].assignments;
     }
   }
   // 18.7.1: when the defender retreated (or was eliminated), at least one main
@@ -3894,6 +3947,49 @@ export const resolveCombatRetreat = (
     if (!battle.notes.includes("noRetreat")) battle.notes.push("noRetreat");
     battle.notes.push("fortCancelledRetreat");
     log(G, pending.power, "gwFortCancelsRetreat", {space: battle.to});
+    finishBattle(G, ctx);
+    return true;
+  }
+  if (pending.context?.retreatMode === "unit") {
+    const unitId = typeof pending.context.retreatUnitId === "string" ? pending.context.retreatUnitId : "";
+    if (!unitId || !unitIds.includes(unitId)) return false;
+    const allowed = unitDestinations?.[unitId] ?? destinations;
+    if (!allowed.includes(optionId as SpaceId)) return false;
+    const rawPicks = pending.context?.retreatPicks;
+    const picks: RetreatAssignment[] = [];
+    if (Array.isArray(rawPicks)) {
+      for (const entry of rawPicks) {
+        if (entry === null || typeof entry !== "object") continue;
+        const pickUnitId = (entry as {unitId?: unknown}).unitId;
+        const pickSpace = (entry as {space?: unknown}).space;
+        if (typeof pickUnitId === "string" && typeof pickSpace === "string" && unitIds.includes(pickUnitId)) {
+          picks.push({unitId: pickUnitId, space: pickSpace as SpaceId});
+        }
+      }
+    }
+    const nextPicks = [...picks, {unitId, space: optionId as SpaceId}];
+    const remaining = unitIds.filter((id) => !nextPicks.some((pick) => pick.unitId === id));
+    const cancelFort = pending.options.find((entry) => entry.id === GW_FORT_CANCEL_RETREAT) ?? null;
+    G.pending = null;
+    if (remaining.length > 0) {
+      const destMap = new Map<string, SpaceId[]>(
+        unitIds.map((id) => [id, unitDestinations?.[id] ?? destinations]),
+      );
+      const side = pending.context?.side === "attacker" || pending.context?.side === "defender"
+        ? pending.context.side
+        : "defender";
+      if (openUnitRetreatPick(
+        G, ctx, battle, pending.power, side, unitIds, destMap, destinations, nextPicks, cancelFort,
+      )) return true;
+    }
+    battle.retreatAssignments = nextPicks;
+    battle.retreatTo = nextPicks[0]?.space;
+    const distinct = [...new Set(nextPicks.map((entry) => entry.space))];
+    log(G, pending.power, "combatRetreat", {
+      space: battle.to,
+      to: distinct[0],
+      ...(distinct.length > 1 ? {destinations: distinct.join(",")} : {}),
+    });
     finishBattle(G, ctx);
     return true;
   }

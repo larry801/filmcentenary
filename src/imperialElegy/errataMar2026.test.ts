@@ -269,6 +269,15 @@ const contact = (): ImperialElegyState => {
   return G;
 };
 
+const resolveRetreat = (G: ImperialElegyState): void => {
+  let guard = 0;
+  while (G.pending?.kind === "combatRetreat" && guard < 20) {
+    guard += 1;
+    const pending = G.pending;
+    expect(resolvePending(G, makeCtx([], seat(pending.power)), pending.options[0].id)).toBeUndefined();
+  }
+};
+
 describe("errata 19.1/19.8: only a decisive victory continues the move", () => {
   test("a plain win ends the interrupted naval movement", () => {
     const G = contact();
@@ -278,6 +287,7 @@ describe("errata 19.1/19.8: only a decisive victory continues the move", () => {
     expect(resolvePending(G, makeCtx([1], seat("FR")), "intercept:brittany")).toBeUndefined();
     expect(G.pending?.kind).toBe("navalAvoid");
     expect(resolvePending(G, makeCtx([2, 1], seat("FR")), "fight")).toBeUndefined();
+    resolveRetreat(G);
     expect(G.battle).toBeNull();
     confirmReview(G, makeCtx());
     expect(G.log.some((entry) => entry.key === "battleEnded" && entry.args?.winner === "attacker")).toBe(true);
@@ -292,6 +302,7 @@ describe("errata 19.1/19.8: only a decisive victory continues the move", () => {
   test("a decisive win still offers the continuation", () => {
     const G = contact();
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
+    resolveRetreat(G);
     confirmReview(G, makeCtx());
     expect(G.battle).toBeNull();
     expect(G.pending?.kind).toBe("navalPortContinuation");
