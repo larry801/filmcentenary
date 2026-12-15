@@ -4076,8 +4076,8 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
     const diplomacyHandler = earlyEffect?.kind === "manual" &&
         (earlyEffect.handler === "louiseOfLorraine" || earlyEffect.handler === "irishRebellion");
     if (diplomacyHandler) {
-        // #95 and #57 are printed for the Diplomacy Phase only.
-        if (ctx.phase !== "diplomacy" || args.asEvent !== true) return INVALID_MOVE;
+        // #95 and #57 are printed for the Diplomacy Phase only when played as events.
+        if (args.asEvent === true ? ctx.phase !== "diplomacy" : ctx.phase !== "action") return INVALID_MOVE;
     } else if (ctx.phase !== "action") {
         return INVALID_MOVE;
     }

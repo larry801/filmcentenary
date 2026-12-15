@@ -40,6 +40,8 @@ describe("Index of Prohibited Books (card #56)", () => {
 
         expect(playCard(G, context(), {cardId: "vq-056", asEvent: true})).toBeUndefined();
 
-        expect(G.log.filter((line) => line.includes("conversions in")).length).toBe(6);
+        expect(G.log.filter((line) => line.includes("conversions in")).length).toBe(1);
+        expect(G.lastRolls).toContain("France + Netherlands + Scotland");
+        expect(G.lastRolls.match(/\d/g)?.length).toBeGreaterThanOrEqual(6);
     });
 });
