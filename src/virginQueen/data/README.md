@@ -32,6 +32,7 @@
 - 新增陆地连接标 `approximate: true`、`source: "scenario-book"`，为地理重建而非印刷地图扫描。
 - `seville` 代表官方 Seville/Cadiz；`tripoli` 代表 Djerba/Tripoli。
 - `OFFICIAL_LAND_LINKS` 已去重（原重建含重复 `geneva`/`turin`）。
+- `official-map.ts` 是从 `Virgin_Queen_4.6.0.vmod` 的 `buildFile.xml` 提取的参考数据：183 个地区/世界定居点中心坐标、六组印刷本土区列表（England 13、Scotland 4、France 27、Bayonne 1、Netherlands 21、Germany 2）。模块不编码陆地邻接；该文件目前是替换重建目录的起点，运行时尚不消费。生成脚本：`python3 scripts/generate-vq-map-reference.py /path/to/Virgin_Queen_4.6.0.vmod`。
 
 ## 场景（`scenarios.ts`）
 
