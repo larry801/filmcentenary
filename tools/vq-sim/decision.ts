@@ -168,7 +168,11 @@ const stageDecision = (
         case "navigationResponse": {
             const pending = G.pendingNavigation;
             if (pending === undefined) return undefined;
-            const canPlay = G.powers[pending.holder].cards.includes("vq-045");
+            const card = pending.kind === "experiencedNavigator" ? "vq-043" : "vq-045";
+            const markerConflict = pending.kind === "experiencedNavigator" &&
+                Object.entries(G.worldCaptains).some(([id, expedition]) =>
+                    id !== pending.captain && expedition.navigationBonus !== undefined);
+            const canPlay = G.powers[pending.holder].cards.includes(card) && !markerConflict;
             const useCard = canPlay && chaos > 0 && rng() < chaos;
             return useCard
                 ? {move: "respondNavigation", args: [{choice: "play"}]}

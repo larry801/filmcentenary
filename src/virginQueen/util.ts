@@ -951,7 +951,8 @@ export const resolvePendingNavigation = (G: VQGame, ctx: Ctx, applyPenalty: bool
     return survived;
 };
 
-export const navigationCheck = (G: VQGame, ctx: Ctx, captainId: string): boolean => {
+/** Roll the two dice and apply a navigation check. */
+const runNavigationRoll = (G: VQGame, ctx: Ctx, captainId: string): boolean => {
     const expedition = G.worldCaptains[captainId];
     const captain = seaCaptainById(captainId);
     if (expedition === undefined || captain === undefined) return false;
@@ -978,6 +979,57 @@ export const navigationCheck = (G: VQGame, ctx: Ctx, captainId: string): boolean
         }
     }
     return applyNavigationOutcome(G, captainId, total);
+};
+
+export const navigationCheck = (G: VQGame, ctx: Ctx, captainId: string): boolean => {
+    const expedition = G.worldCaptains[captainId];
+    const captain = seaCaptainById(captainId);
+    if (expedition === undefined || captain === undefined) return false;
+    // #43 Experienced Navigator option as a before-roll response.  The window
+    // opens before dice are rolled, so the current check can still benefit if
+    // the chosen captain is the one checking.
+    if (G.pendingNavigation === undefined) {
+        const holder = POWERS.find((power) => G.powers[power].cards.includes("vq-043") && ownerOf(G, power) !== undefined);
+        const holderOwner = holder === undefined ? undefined : ownerOf(G, holder);
+        if (holder !== undefined && holderOwner !== undefined) {
+            involve(ctx, expedition.power);
+            G.pendingNavigation = {
+                kind: "experiencedNavigator", captain: captainId, power: expedition.power, captainName: captain.nameEn,
+                dice: [], navigation: 0, mapProjection: 0, total: 0, holder,
+            };
+            eventsOf(ctx).setActivePlayers({value: {[holderOwner]: "navigationResponse"}});
+            return true;
+        }
+    }
+    return runNavigationRoll(G, ctx, captainId);
+};
+
+/** Finish an #43 before-roll window: consume (if chosen) and then roll. */
+export const resumePendingNavigator = (G: VQGame, ctx: Ctx): boolean => {
+    const pending = G.pendingNavigation;
+    if (pending?.kind !== "experiencedNavigator") return false;
+    const deferred = pending.deferredMove;
+    const {captain: captainId} = pending;
+    delete G.pendingNavigation;
+    const survived = runNavigationRoll(G, ctx, captainId);
+    // If the roll opened #45 Scurvy, carry the deferred movement to that window.
+    const afterRoll = G.pendingNavigation as VQGame["pendingNavigation"];
+    if (afterRoll !== undefined) {
+        if (deferred !== undefined) afterRoll.deferredMove = deferred;
+        return survived;
+    }
+    if (survived && deferred !== undefined) {
+        const expedition = G.worldCaptains[deferred.captain];
+        if (expedition !== undefined && expedition.location === deferred.from) {
+            const {captain, from, to} = deferred;
+            expedition.location = to;
+            expedition.movedImpulse = G.impulse;
+            expedition.route = [...(expedition.route ?? [from]), to];
+            pushLog(G, `${captain} sails to ${WORLD_SEA_ZONE_BY_ID[to].nameEn}.`);
+            checkCircumnavigation(G, captain, from, to);
+        }
+    }
+    return survived;
 };
 
 /** 8.4 Colony Table: each established colony rolls for survival/rewards. */
@@ -1492,9 +1544,30 @@ export const resolveMinorDiplomacy = (
     G: VQGame,
     ctx: Ctx,
     minor: MinorPower,
-    options: {exclude?: Power[]; modifier?: Partial<Record<Power, number>>; intervention?: Power} = {},
+    options: {exclude?: Power[]; modifier?: Partial<Record<Power, number>>; intervention?: Power;
+        skipMaryResponse?: boolean; scottishLordsAfter?: boolean} = {},
 ): Power | undefined => {
     if (!MINOR_POWERS.includes(minor) || G.minorDiplomacyResolved.includes(minor) || !minorAvailable(G, minor)) return undefined;
+    // #89 option 1: a holder may add 4 French influence in Scotland before
+    // Scotland's Diplomatic Status is resolved.  Defer the resolution until
+    // the response window closes.
+    if (minor === "scotland" && options.skipMaryResponse !== true && G.pendingCardEvent === undefined &&
+        G.scenario !== "tutorial") {
+        const mary = G.royals.find((royal) => royal.id === "maryScots");
+        const maryAlive = G.espionage?.mary !== "dead" && mary?.alive !== false;
+        const holder = maryAlive
+            ? POWERS.find((power) => G.powers[power].cards.includes("vq-089") && ownerOf(G, power) !== undefined)
+            : undefined;
+        if (holder !== undefined) {
+            G.pendingCardEvent = {
+                kind: "maryResponse", cardId: "vq-089", power: holder, responding: holder, step: "effect",
+                resolveScotlandAfter: true, scottishLordsAfter: options.scottishLordsAfter,
+                scotlandModifier: options.modifier,
+            };
+            eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, holder)!]: "cardEvent"}});
+            return undefined;
+        }
+    }
     if (minor === "portugal") G.portugalEntered = true;
     const def = MINOR_DIPLOMACY[minor];
     const candidates = [...def.eligible, ...(G.scenario === "tutorial" && minor === "papacy" ? ["ottoman" as Power] : [])].filter((p) =>
