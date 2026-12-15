@@ -1022,8 +1022,15 @@ export const canRecruitIn = (
           return reject(["No Turkish army counter remains"]);
         }
       }
-    } else if (!upgrade && limits.currentArmies >= limits.armyLimit) {
-      return reject([`Manpower/army limit ${limits.armyLimit} reached`]);
+    } else {
+      // 12.2: standing armies are placed in a home *territorial* key (the UK
+      // colonial/Indian/CW and Ottoman Turkish/Arab exceptions are handled above).
+      if (!isTerritorialKeyForPower(G, space, power)) {
+        return reject([`${power} standing armies must be built in a home territorial key`]);
+      }
+      if (!upgrade && limits.currentArmies >= limits.armyLimit) {
+        return reject([`Manpower/army limit ${limits.armyLimit} reached`]);
+      }
     }
     // Nothing else forbids the build, so the stacking cap is the only reason.
     if (stacked) return reject([]);

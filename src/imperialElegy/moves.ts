@@ -114,6 +114,7 @@ import {
   repairBrokenLinesOfCommunication,
   recordOccupation,
   redeployLandPath,
+  redeploySpaceHeld,
   refreshPowerProjection,
   resolveImpulseLoss,
   setSpaceControl,
@@ -2812,7 +2813,9 @@ const moveOneLandUnit = (
   // 15.2.3: a reserve army deployed this impulse cannot move.
   if (unit.flags?.deployedThisImpulse === true) return INVALID_MOVE;
   if (typeof unit.flags?.gwEntryLockPower === "string") return INVALID_MOVE;
-  if (!friendlySpace(G, to, power) && !(G.spaces[to].influence === power && G.spaces[to].control === null)) return INVALID_MOVE;
+  // 12.15: redeployment ends in a controlled space or an uncontrolled influenced
+  // space — never an allied space outside wartime.
+  if (!redeploySpaceHeld(G, power, to)) return INVALID_MOVE;
   // 3.2.8: armies and elite corps cannot enter naval bases; the EF flavours may.
   if (armyBarredFromNavalBase(to, unit.kind)) return INVALID_MOVE;
   // 5.5.3: units may pass through an overstacked space but cannot end there; only the destination is checked.
@@ -5423,13 +5426,16 @@ const freeRedeployDestinations = (G: ImperialElegyState, power: Power, unit: Uni
   const out: SpaceId[] = [];
   for (const to of Object.keys(G.spaces)) {
     if (to === from || isNavalBox(to)) continue;
-    const state = G.spaces[to];
-    if (!state) continue;
-    const endsFriendly =
-      friendlySpace(G, to, power) || (state.influence === power && state.control === null);
-    if (!endsFriendly) continue;
-    // 12.15: a peacetime free redeployment is the same unlimited-distance land move (wartime keeps the wartime rules).
-    if (G.war === null && !G.gw?.active && !redeployLandPath(G, power, from, to)) continue;
+    if (!G.spaces[to]) continue;
+    // 17.0 grants a free redeployment action (12.15): it ends in a held space
+    // (controlled, or uncontrolled with influence), never an allied space, and
+    // includes 12.15's special redeployment for ECs/elite colonial EFs/Zouaves.
+    if (!redeploySpaceHeld(G, power, to)) continue;
+    if (
+      G.war === null && !G.gw?.active &&
+      !redeployLandPath(G, power, from, to) &&
+      !specialRedeployPath(G, power, unit, to)
+    ) continue;
     if (enemyFortIn(G, power, to)) continue;
     // The action must not start a battle: only empty/friendly stacks.
     if (foreignUnitIn(G, power, to, false)) continue;

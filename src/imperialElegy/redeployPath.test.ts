@@ -7,9 +7,11 @@ import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {placeUnit} from "./engine/effects";
+import {placeUnit, removeUnit} from "./engine/effects";
 import {landUnitsIn, redeployLandPath} from "./engine/rules";
+import {planNavalMove} from "./engine/navalMovement";
 import {neighboursOf} from "./constant/spaces";
+import {legalUnitTargets} from "./components/legalTargets";
 import {redeploy} from "./moves";
 
 const makeCtx = (playerID: string | null = "0"): Ctx =>
@@ -94,5 +96,39 @@ describe("12.15 redeployment land path", () => {
     expect(redeploy(G, ctx, army.id, "pomerania")).toBeUndefined();
     expect(G.units[army.id].space).toBe("pomerania");
     expect(landUnitsIn(G, "pomerania").some((unit) => unit.id === army.id)).toBe(true);
+  });
+
+  test("an allied space is never a peacetime destination, even for special redeployment", () => {
+    const G = fresh();
+    G.powers.GE.alliance = "teAligned";
+    G.powers.AU.alliance = "teAligned";
+    G.spaces.brittany.control = "AU";
+    G.spaces.brittany.influence = null;
+    for (const unit of [...landUnitsIn(G, "brittany")]) removeUnit(G, unit.id);
+    placeUnit(G, "GE", "army", "brittany", 1);
+    const ec = placeUnit(G, "GE", "eliteCorps", "north-atlantic", 1);
+    const ctx = makeCtx(seat("GE"));
+    expect(redeploy(G, ctx, ec.id, "brittany")).toBe("INVALID_MOVE");
+    expect(G.units[ec.id].space).toBe("north-atlantic");
+    const targets = legalUnitTargets({G, power: "GE", unit: G.units[ec.id], phase: "action"});
+    expect(targets.has("brittany")).toBe(false);
+  });
+
+  test("special redeployment moves an unlimited distance through naval boxes", () => {
+    const G = fresh();
+    G.phase = "action";
+    G.activePower = "GE";
+    G.cpRemaining = 6;
+    G.pending = null;
+    G.war = null;
+    for (const unit of [...landUnitsIn(G, "india")]) removeUnit(G, unit.id);
+    G.spaces.india.control = "GE";
+    G.spaces.india.influence = null;
+    placeUnit(G, "GE", "army", "india", 2);
+    const ec = placeUnit(G, "GE", "eliteCorps", "north-atlantic", 1);
+    // The ordinary 12.3 one-NMP move cannot reach across two non-European hops.
+    expect(planNavalMove(G, "GE", "north-atlantic", "india").ok).toBe(false);
+    expect(redeploy(G, makeCtx(seat("GE")), ec.id, "india")).toBeUndefined();
+    expect(G.units[ec.id].space).toBe("india");
   });
 });

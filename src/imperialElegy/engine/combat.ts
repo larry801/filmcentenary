@@ -610,12 +610,23 @@ export const beginLandBattle = (
   if (forces === null) return null;
   const {attackUnits, defendUnits, trenchTerrain} = forces;
   // 5.5.3: an overstacked stack that is attacked contributes FP with at most
-  // the space's stacking limit.  The engine keeps the strongest defenders.
+  // the space's stacking limit.  5.5.1/5.5.2: only armies count against that
+  // limit — ECs and EFs have no stacking limit — so only armies are capped and
+  // every EC/EF still contributes.  The engine keeps the strongest armies.
   const defenderLimit = landStackingLimit(to);
-  const overstackedDefence = defendUnits.length > defenderLimit;
-  const defenceCandidates = overstackedDefence
-    ? [...defendUnits].sort((a, b) => (b.steps - a.steps) || a.id.localeCompare(b.id)).slice(0, defenderLimit)
-    : defendUnits;
+  const defenderArmies = defendUnits.filter((u) => isArmyKind(u.kind));
+  const overstackedDefence = defenderArmies.length > defenderLimit;
+  const keptArmies = overstackedDefence
+    ? new Set(
+        [...defenderArmies]
+          .sort((a, b) => (b.steps - a.steps) || a.id.localeCompare(b.id))
+          .slice(0, defenderLimit)
+          .map((u) => u.id),
+      )
+    : null;
+  const defenceCandidates = keptArmies === null
+    ? defendUnits
+    : defendUnits.filter((u) => !isArmyKind(u.kind) || keptArmies.has(u.id));
   const playerDefender = defenceCandidates.find((u) => isPower(u.owner))?.owner as Power | undefined;
   const controlDefender = isPower(G.spaces[to].control) ? G.spaces[to].control : undefined;
   // A minor's controlling ally defends with the minor (15.4).  The ally is a real
