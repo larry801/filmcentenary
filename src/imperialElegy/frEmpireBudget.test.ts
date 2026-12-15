@@ -9,7 +9,7 @@ import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {createWarState, warBudgetFor} from "./engine/limitedWar";
 import {governmentBenefits} from "./engine/characteristics";
-import {declareWar, startWarManeuver} from "./moves";
+import {chooseWarAim, declareWar, startWarManeuver} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -76,6 +76,8 @@ describe("33.3 Second French Empire war budget", () => {
 
     expect(declareWar(G, ctx, "GE", "conquest", ["champagne"], 2)).toBeUndefined();
     expect(G.war?.budgets.FR).toBe(2 + 2 + 1);
+    expect(chooseWarAim(G, ctx, "conquest")).toBeUndefined();
+    G.war!.defenderSetupDone = true;
     expect(startWarManeuver(G, ctx)).toBeUndefined();
     expect(G.war?.status).toBe("maneuver");
     // The typed budget is what wartime CP spends from.

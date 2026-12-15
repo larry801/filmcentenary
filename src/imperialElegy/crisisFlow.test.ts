@@ -149,7 +149,7 @@ describe("23.0 the WTT increase inside a special handler also incites", () => {
     expect(G.wtt).toBe(4);
     expect(G.persistent.conferenceUsed).toBe(true);
     expect(G.pending).toBeNull();
-    expect(G.discard).toContain("IE-A092");
+    expect(G.removed).toContain("IE-A092");
   });
 });
 

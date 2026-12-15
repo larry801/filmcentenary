@@ -20,6 +20,7 @@ import {SPACES, isNavalBox, neighboursOf, portBoxes, spaceLabel} from "./constan
 import {FLASHPOINTS, POWER_DEFS} from "./constant/powers";
 import type {Effect} from "./constant/cards";
 import {CAMPAIGN_SETUP, MINOR_POWER_HOMES} from "./constant/setup";
+import {scenarioOf} from "./constant/scenarios";
 import {GOALS_BY_ID} from "./constant/goals";
 import {botPowersOf, handOverSeat, isBotPower} from "./configuration";
 import {cardById, discardCard, discardCpChainsAtActionEnd, drawCards, drawOne, handWithoutSpecials, isCardId, removeCard, shuffle} from "./engine/deck";
@@ -152,6 +153,7 @@ import {
   cpPlayability,
   eventPlayability,
   removeAfterCpPlay,
+  removesAfterEvent,
   removesAfterPlay,
   responseTriggerBlock,
   youngTurksBlocksFailedReforms,
@@ -387,6 +389,7 @@ import {
   joinBreaksTruce,
   validateWarAim,
   warBudgetFor,
+  warBudgetCardIds,
   warDeclaredDefenders,
   warTargetFromKey,
   warTargetKey,
@@ -470,6 +473,9 @@ const clearActionImpulseSpend = (G: ImperialElegyState): void => {
     delete G.powers[power].flags.actionCpSpentThisImpulse;
     delete G.powers[power].flags.cannotPlayThisImpulse;
     delete G.powers[power].flags.allianceAtImpulseStart;
+    delete G.powers[power].flags.navalMovementActionUsed;
+    delete G.powers[power].flags.navalMovementUnitIds;
+    delete G.powers[power].flags.navalMovementTransportUsed;
     // 12.15: one redeployment action per impulse.
     delete G.powers[power].flags.redeployActionThisImpulse;
     // 15.2.5: the same for the wartime rail allowance.
@@ -614,15 +620,16 @@ export const playCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId, mode: 
     G.passed = [];
     G.powers[power].flags.actionCpSpentThisImpulse = true;
   }
-  // A099 Dreadnought: "if this is the first card you play this turn" — `firstCardPlayTurn` records the last play.
-  G.flags.firstCardThisTurn = G.flags.firstCardPlayTurn !== G.turn;
-  G.flags.firstCardPlayTurn = G.turn;
+  // A099 Dreadnought checks whether this power has played a card this turn.
+  G.powers[power].flags.firstCardThisTurn = G.powers[power].flags.firstCardPlayTurn !== G.turn;
+  G.powers[power].flags.firstCardPlayTurn = G.turn;
   G.impulseCard = cardId;
   // A mandatory event played for CP is its event (12.0/12.1), so log the public mode.
   addLog(G, power, "cardPlayed", {card: cardId, mode: resolvesEvent ? "event" : mode});
   if (!resolvesEvent) {
     G.cpRemaining = card.cp;
     G.impulseCardCp = card.cp;
+    G.powers[power].flags.impulseCpBudget = card.cp;
     // A70/A79: the CP play removes the card from the game instead of discarding it.
     const looseGripRemoved = cardId === LOOSE_GRIP_CARD && looseGripRemovalDue(G);
     // `impulseCardCp` keeps the printed CP for errata 12.17.
@@ -642,6 +649,7 @@ export const playCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId, mode: 
   if (mandatory) {
     G.cpRemaining = card.cp;
     G.impulseCardCp = card.cp;
+    G.powers[power].flags.impulseCpBudget = card.cp;
   } else {
     G.impulseCardCp = null;
   }
@@ -674,7 +682,7 @@ export const playCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId, mode: 
     return;
   }
   if (done) {
-    if (removesAfterPlay(G, cardId)) removeCard(G, cardId);
+    if (removesAfterEvent(G, cardId)) removeCard(G, cardId);
     // A card parked face up (A027) must not also be discarded.
     else if (card.kind !== "home" && !isHeldAsIndustryCard(G, cardId)) G.discard.push(cardId);
     pruneRemovedFromDiscard(G);
@@ -706,7 +714,11 @@ export const canPassNow = (G: ImperialElegyState, power: Power): boolean => {
   if (p.hand.length > limit) return false;
   return !p.hand.some((id) => {
     const card = cardById(id);
-    return card.kind === "home" || card.type === "mandatory" || card.type === "mandatoryResponse" || (power === "AU" && id === "IE-A047");
+    if (card.kind === "home" || card.type === "mandatory" || (power === "AU" && id === "IE-A047")) return true;
+    if (card.type === "mandatoryResponse") {
+      return id !== "IE-A105" || responseCardEligibility(G, power, id).ok;
+    }
+    return false;
   });
 };
 
@@ -1545,7 +1557,13 @@ export const refitNavalUnit = (G: ImperialElegyState, ctx: Ctx, unitId: string):
 /** 12.3 / 15.2.1: a single naval action activates each ship once and at most one transport. */
 const payNavalMovement = (G: ImperialElegyState, ctx: Ctx, power: Power, ids: string[], transport: boolean): boolean => {
   const war = G.phase === "wartime" ? G.war : null;
-  if (!war?.movement) {
+  if (war?.movement && war.movement.kind !== "naval") return false;
+  const flags = G.powers[power].flags;
+  const movedIds = war?.movement?.unitIds ?? String(flags.navalMovementUnitIds ?? "").split(",").filter(Boolean);
+  if (ids.some((id) => movedIds.includes(id))) return false;
+  if (transport && (war?.movement?.transported === true || flags.navalMovementTransportUsed === true)) return false;
+  const actionUsed = war?.movement !== undefined || flags.navalMovementActionUsed === true;
+  if (!actionUsed) {
     const paid = transport ? requireCp(G, ctx, ctx.playerID ?? null, 1)
       : requireColonialCp(G, ctx, ctx.playerID ?? null, 1, ["freeColonialCp", "freeOperationCp"]);
     if (paid !== power) return false;
@@ -1554,6 +1572,10 @@ const payNavalMovement = (G: ImperialElegyState, ctx: Ctx, power: Power, ids: st
   if (war?.movement) {
     war.movement.unitIds.push(...ids);
     if (transport) war.movement.transported = true;
+  } else {
+    flags.navalMovementActionUsed = true;
+    flags.navalMovementUnitIds = [...movedIds, ...ids].join(",");
+    if (transport) flags.navalMovementTransportUsed = true;
   }
   return true;
 };
@@ -2602,6 +2624,8 @@ export const useCpChain = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): str
   if (G.pending !== null) return INVALID_MOVE;
   // One action cannot exceed 4 CP: the card's CP plus the chain's share are one budget.
   G.cpRemaining = Math.min(G.cpRemaining + resolved.cpSpendable, CP_CHAIN_SINGLE_ACTION_CAP);
+  G.impulseCardCp = G.cpRemaining;
+  p.flags.impulseCpBudget = G.cpRemaining;
   G.flags.cpChainActive = true;
   p.flags.cpChainSpent = true;
   G.flags.cpChainActionUsed = false;
@@ -2700,21 +2724,21 @@ export const redeploy = (
   const ids = typeof unitId === "string" ? [unitId] : [...unitId];
   if (ids.length === 0) return INVALID_MOVE;
   if (G.phase === "gwManeuver") {
-    // In the Great War this button is march (adjacent) or rail (friendly path): one unit per maneuver.
-    if (ids.length > 1) return INVALID_MOVE;
+    // In the Great War this button is march (adjacent) or rail (friendly path),
+    // and one maneuver can move the selected stack for one budget point.
     const gwPower = actor(G, playerID);
     if (gwPower === null || !G.gw) return INVALID_MOVE;
-    const unit = G.units[ids[0]];
-    if (!unit) return INVALID_MOVE;
-    const adjacent = unit.space ? neighboursOf(unit.space).includes(to) : false;
+    const units = ids.map((id) => G.units[id]);
+    if (units.some((unit) => !unit?.space) || units.some((unit) => unit!.space !== units[0]!.space)) return INVALID_MOVE;
+    const adjacent = units[0]!.space ? neighboursOf(units[0]!.space!).includes(to) : false;
     // 33.1 Superior Staff Work: latch GE's first GW maneuver impulse.
     markSuperiorStaffWorkGwImpulse(G);
     const res = performGwManeuver(
       G,
       ctx,
       adjacent
-        ? {kind: "march", power: gwPower, unitId: ids[0], to}
-        : {kind: "rail", power: gwPower, unitId: ids[0], to},
+        ? {kind: "march", power: gwPower, unitIds: ids, to}
+        : {kind: "rail", power: gwPower, unitIds: ids, to},
     );
     return res.ok ? undefined : INVALID_MOVE;
   }
@@ -4080,6 +4104,7 @@ export const chooseWarPrimary = (G: ImperialElegyState, ctx: Ctx, primary: WarTa
   const war = G.war;
   if (power === null || war === null || G.gw?.active) return INVALID_MOVE;
   if (war.status !== "warAim" && war.status !== "alliance") return INVALID_MOVE;
+  if (war.defenderSetupDone === true) return INVALID_MOVE;
   if (G.pending !== null || G.battle !== null) return INVALID_MOVE;
   if (war.primarySettled === true) return INVALID_MOVE;
   if (!isPower(primary) || !isPower(war.defender)) return INVALID_MOVE;
@@ -4089,8 +4114,6 @@ export const chooseWarPrimary = (G: ImperialElegyState, ctx: Ctx, primary: WarTa
   if (co === undefined || !war.defenderAllies.includes(co)) return INVALID_MOVE;
 
   const oldPrimary = war.defender;
-  const oldBudget = war.budgets[oldPrimary];
-  const coBudget = war.budgets[co];
   war.defender = co;
   war.coDefenders = [oldPrimary];
   // The conceded power joins the ordinary defending allies; the new primary leaves it.
@@ -4098,9 +4121,6 @@ export const chooseWarPrimary = (G: ImperialElegyState, ctx: Ctx, primary: WarTa
     ...war.defenderAllies.filter((other) => other !== co),
     oldPrimary,
   ];
-  war.budgets[oldPrimary] = coBudget ?? warBudgetFor(G, oldPrimary, 0);
-  war.budgets[co] = oldBudget ?? warBudgetFor(G, co, 0);
-
   // 8.2's two shift records travel with the primacy they describe.
   const primaryShift = war.defenderShift ?? null;
   const coShift = war.coDefenderShift ?? null;
@@ -4135,6 +4155,7 @@ export const playWarBudgetCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardI
   const war = G.war;
   if (!war || G.gw?.active) return INVALID_MOVE;
   if (!["warAim", "alliance"].includes(war.status)) return INVALID_MOVE;
+  if (war.defenderSetupDone === true) return INVALID_MOVE;
   const defending = power === war.defender || war.defenderAllies.includes(power);
   if (!defending) return INVALID_MOVE;
   if ((war.defenderBudgetCards ?? []).some((entry) => entry.power === power)) return INVALID_MOVE;
@@ -4196,6 +4217,7 @@ export const chooseAllianceShift = (
   if (side !== "te" && side !== "ta") return INVALID_MOVE;
   if (!isPower(war.defender) || power !== war.defender) return INVALID_MOVE;
   if (war.status !== "warAim" && war.status !== "alliance") return INVALID_MOVE;
+  if (war.defenderSetupDone === true) return INVALID_MOVE;
   if (war.defenderShift?.choice !== true) return INVALID_MOVE;
   if (G.pending !== null) return INVALID_MOVE;
   // Rule 8.1.2: a chit cannot enter the attacker's alliance box.
@@ -4286,6 +4308,20 @@ export const chooseWarAim = (G: ImperialElegyState, ctx: Ctx, aim: "liberation" 
   return undefined;
 };
 
+/** Rule 13.6–14.3: the primary defender closes its setup choices before the attacker starts maneuver. */
+export const finishWarDefenseSetup = (G: ImperialElegyState, ctx: Ctx): string | void => {
+  const power = actor(G, ctx.playerID ?? null);
+  const war = G.war;
+  if (
+    power === null || !war || G.phase !== "wartime" || G.gw?.active ||
+    war.status !== "alliance" || war.defender !== power || G.pending !== null ||
+    G.battle !== null || war.defenderSetupDone !== false
+  ) return INVALID_MOVE;
+  war.defenderSetupDone = true;
+  log(G, power, "warDefenseSetupFinished", {attacker: war.attacker});
+  return undefined;
+};
+
 /** Aux Armes, Citoyens!: the volunteer acts for itself, spends an event card and takes the ordinary 8.2 shift from the attacker, with 8.4's three-player cap applying (unlike 14.0/33.2). */
 export const joinWarAsNeutral = (G: ImperialElegyState, ctx: Ctx, cardId?: CardId): string | void => {
   const playerID = ctx.playerID ?? null;
@@ -4294,6 +4330,7 @@ export const joinWarAsNeutral = (G: ImperialElegyState, ctx: Ctx, cardId?: CardI
   if (power === null || war === null) return INVALID_MOVE;
   if (G.phase !== "wartime") return INVALID_MOVE;
   if (war.status !== "warAim" && war.status !== "alliance") return INVALID_MOVE;
+  if (war.defenderSetupDone === true) return INVALID_MOVE;
   if (G.pending !== null || G.battle !== null) return INVALID_MOVE;
   if (!neutralJoinEligibility(G, war, power, {cardId}).ok) return INVALID_MOVE;
   if (!applyNeutralJoin(G, war, power, {cardId}).applied) return INVALID_MOVE;
@@ -4581,8 +4618,8 @@ const finalizePendingCard = (G: ImperialElegyState, ctx: Ctx): void => {
   delete G.flags.pendingGwCard;
   const card = cardById(cardId);
   if (chained) {
-    // 12.14: the card lives in the CP Chain and is discarded when the action phase ends, not when its event resolves.
-  } else if (!gwCard && removesAfterPlay(G, cardId)) {
+    if (removesAfterEvent(G, cardId)) removeCard(G, cardId);
+  } else if (!gwCard && removesAfterEvent(G, cardId)) {
     removeCard(G, cardId);
   } else if (!gwCard && card.kind !== "home" && !isHeldAsIndustryCard(G, cardId)) {
     // A027 is parked as the receiving player's industrialization card while its decision resolves; discarding it here would put one card in two zones.
@@ -6396,7 +6433,9 @@ const resolvePendingDecision = (G: ImperialElegyState, ctx: Ctx, optionId: strin
     if (!chosenAccept || !optionId.startsWith("accept")) return INVALID_MOVE;
     const side = chosenAccept.data?.allianceSide;
     const allianceSide: AllianceSide | undefined = side === "te" || side === "ta" ? side : undefined;
-    return resolveWarAllyConsent(G, ctx, pending, true, allianceSide);
+    const selectedCard = chosenAccept.data?.cardId;
+    const selectedCardId = isCardId(selectedCard) ? selectedCard : undefined;
+    return resolveWarAllyConsent(G, ctx, pending, true, allianceSide, selectedCardId);
   }
   if (pending.kind === "balanceOfPower") {
     if (optionId !== "accept" && optionId !== "decline") return INVALID_MOVE;
@@ -7415,8 +7454,11 @@ const endPhaseAdvanceTurn = (G: ImperialElegyState, ctx: Ctx, interactive: boole
   // Every "for the rest of the turn" flag ends here, before the counter moves.
   clearTurnDurationFlags(G);
   G.flags.turnEnded = G.turn;
-  G.turn += 1;
-  // 10.1/10.2: keep the displayed decade in step with the new campaign turn.
+  if (G.turn < campaignWindow(G).last) {
+    G.turn += 1;
+  }
+  // On the final turn the turn counter stays in place, but its decade label
+  // still needs to reflect the campaign's last playbook turn.
   G.decade = decadeForTurn(G.turn);
   return false;
 };
@@ -7793,6 +7835,7 @@ export const resolveWar = (
 ): string | void => {
   const war = G.war;
   if (!war || G.pending !== null) return INVALID_MOVE;
+  if (war.status !== "maneuver" && war.status !== "victory") return INVALID_MOVE;
   // Rule 15.0: during maneuver the settlement belongs to the all-passed boundary (`passWarMove` calls this), so an earlier shortcut would end a war its owner is still fighting and is refused. Rule 15.5 makes a fallen primary capital end the maneuver immediately.
   const capitalFallen = warCapitalFallen(G, war);
   if (
@@ -7875,6 +7918,7 @@ const resolveWarAllyConsent = (
   pending: PendingDecision,
   accept: boolean,
   allianceSide?: AllianceSide,
+  selectedCardId?: CardId,
 ): string | void => {
   const caller = pending.context?.caller;
   const ally = pending.context?.ally;
@@ -7883,8 +7927,8 @@ const resolveWarAllyConsent = (
   if (!war || G.phase !== "wartime" || war.status !== "alliance" || G.battle) return INVALID_MOVE;
 
   if (accept) {
-    const cardId =
-      typeof pending.context?.cardId === "string" ? (pending.context.cardId as CardId) : undefined;
+    const cardId = selectedCardId ??
+      (typeof pending.context?.cardId === "string" ? (pending.context.cardId as CardId) : undefined);
     const statusQuo = pending.context?.statusQuo === true;
     // Re-run the live eligibility/join validation, so a card spent or a truce signed since the call is honoured.
     const joined = joinWarAsAlly(G, war, caller, ally, {cardId, statusQuo, allianceSide});
@@ -7935,39 +7979,53 @@ export const callWarAlly = (G: ImperialElegyState, ctx: Ctx, ally: Power): strin
   if (call.allianceSide === null && callerSide !== null && !canJoinAlliance(G, ally, callerSide)) {
     return INVALID_MOVE;
   }
-  // Rule 8.2's both-neutral case lets the invited neutral choose its box when the attacker's chit gives no direction.
-  const choicesForNeutral: Array<{
+  const acceptOptions: Array<{
     id: string;
     label: string;
     labelZh?: string;
     data?: Record<string, unknown>;
     secret?: boolean;
   }> = [];
-  if (call.allianceSide !== null) {
-    const derived = declarationShiftDirection(
+  const choiceCardIds = warBudgetCardIds(G, ally).filter((cardId) =>
+    allyCallEligibility(G, G.war, power, ally, {statusQuo, cardId}).ok,
+  );
+  const firstCardId = call.cardId;
+  for (const cardId of choiceCardIds) {
+    const cardCall = allyCallEligibility(G, G.war, power, ally, {statusQuo, cardId});
+    if (!cardCall.ok) continue;
+    const card = cardById(cardId);
+    const additionalCard = cardId !== firstCardId;
+    const cardLabel = `${card.title} (+${card.cp} CP)`;
+    const cardLabelZh = `${card.titleZh}（+${card.cp} CP）`;
+    if (cardCall.allianceSide !== null && declarationShiftDirection(
       G.powers[G.war.attacker].alliance,
       G.powers[ally].alliance,
-    );
-    if (derived === null) {
+    ) === null) {
+      // Rule 8.2's both-neutral case lets the invited neutral choose its box when the attacker's chit gives no direction.
       for (const side of ["te", "ta"] as const) {
         if (!canJoinAlliance(G, ally, side)) continue;
         if (sideOfAllianceBox(G.powers[G.war.attacker].alliance) === side) continue;
-        choicesForNeutral.push({
-          id: `accept:${side}`,
-          label: `Join ${powerLabel(power)} and shift into the ${
+        acceptOptions.push({
+          id: additionalCard ? `accept:${cardId}:${side}` : `accept:${side}`,
+          label: `Join ${powerLabel(power)} using ${cardLabel} and shift into the ${
             side === "te" ? "Triple Entente" : "Triple Alliance"
           } box`,
-          labelZh: `加入${POWER_DEFS[power].nameZh}并转入${
+          labelZh: `打出${cardLabelZh}加入${POWER_DEFS[power].nameZh}并转入${
             side === "te" ? "协约国" : "同盟国"
           }阵营`,
-          data: {allianceSide: side},
+          data: {allianceSide: side, cardId},
         });
       }
+      continue;
     }
+    acceptOptions.push({
+      id: additionalCard ? `accept:${cardId}` : "accept",
+      label: `Join the war with ${powerLabel(power)} using ${cardLabel}`,
+      labelZh: `打出${cardLabelZh}与${POWER_DEFS[power].nameZh}并肩参战`,
+      data: {cardId},
+    });
   }
-  const acceptOptions = choicesForNeutral.length > 0
-    ? choicesForNeutral
-    : [{id: "accept", label: `Join the war with ${powerLabel(power)}`, labelZh: `与${POWER_DEFS[power].nameZh}并肩参战`}];
+  if (acceptOptions.length === 0) return INVALID_MOVE;
   // The call is public; the accept/refuse choice is private to the called ally (`playerView` hides options/context).
   openDecision(G, ctx, {
     kind: "warAllyConsent",
@@ -8038,6 +8096,7 @@ export const playBalanceOfPower = (G: ImperialElegyState, ctx: Ctx): string | vo
   if (G.pending !== null) return INVALID_MOVE;
   if (G.phase !== "wartime") return INVALID_MOVE;
   if (war.status !== "warAim" && war.status !== "alliance") return INVALID_MOVE;
+  if (war.defenderSetupDone === true) return INVALID_MOVE;
   if (!G.powers.UK.hand.includes(BALANCE_OF_POWER_CARD)) return INVALID_MOVE;
   // "Play when another player declares war": the UK cannot answer its own.
   if (war.attacker === "UK") return INVALID_MOVE;
@@ -8098,6 +8157,7 @@ const resolveBalanceOfPower = (
   if (joinBreaksTruce(G, war, "UK", "defender")) return INVALID_MOVE;
   war.defenderAllies = [defender, ...war.defenderAllies.filter((power) => power !== defender)];
   war.defender = "UK";
+  war.defenderSetupDone = false;
   war.budgets.UK = warBudgetFor(G, "UK", cardById(BALANCE_OF_POWER_CARD).cp);
   war.postWarDraws = [...new Set<Power>([...(war.postWarDraws ?? []), "UK"])];
   G.powers.UK.flags.balanceOfPower = true;
@@ -8183,11 +8243,11 @@ export const chooseGwOrder = (
   const playerID = ctx.playerID ?? null;
   const power = actor(G, playerID);
   if (power === null || G.phase !== "gwPlanning" || !G.gw || G.pending !== null) return INVALID_MOVE;
+  if (scenarioOf(G).special.gwTutorial !== undefined) return INVALID_MOVE;
   if (G.gw.turn !== 0) return INVALID_MOVE;
   const members = side === "te" ? G.gw.te : G.gw.ta;
   if (!members.includes(power)) return INVALID_MOVE;
   if (!setGwOrderChoice(G, side, order)) return INVALID_MOVE;
-  log(G, power, "gwOrderChosen", {side, order: order.join(",")});
   return undefined;
 };
 
@@ -8295,21 +8355,23 @@ export const gwDeploy = (
   return undefined;
 };
 
-export const gwMarch = (G: ImperialElegyState, ctx: Ctx, unitId: string, to: SpaceId): string | void => {
+export const gwMarch = (G: ImperialElegyState, ctx: Ctx, unitId: string | string[], to: SpaceId): string | void => {
   const playerID = ctx.playerID ?? null;
   const power = actor(G, playerID);
   if (G.phase !== "gwManeuver" || !G.gw || power === null) return INVALID_MOVE;
   markSuperiorStaffWorkGwImpulse(G);
-  const res = performGwManeuver(G, ctx, {kind: "march", power, unitId, to});
+  const unitIds = typeof unitId === "string" ? [unitId] : unitId;
+  const res = performGwManeuver(G, ctx, {kind: "march", power, unitIds, to});
   return res.ok ? undefined : INVALID_MOVE;
 };
 
-export const gwRail = (G: ImperialElegyState, ctx: Ctx, unitId: string, to: SpaceId): string | void => {
+export const gwRail = (G: ImperialElegyState, ctx: Ctx, unitId: string | string[], to: SpaceId): string | void => {
   const playerID = ctx.playerID ?? null;
   const power = actor(G, playerID);
   if (G.phase !== "gwManeuver" || !G.gw || power === null) return INVALID_MOVE;
   markSuperiorStaffWorkGwImpulse(G);
-  const res = performGwManeuver(G, ctx, {kind: "rail", power, unitId, to});
+  const unitIds = typeof unitId === "string" ? [unitId] : unitId;
+  const res = performGwManeuver(G, ctx, {kind: "rail", power, unitIds, to});
   return res.ok ? undefined : INVALID_MOVE;
 };
 
@@ -8615,7 +8677,8 @@ export const responseCardEligibility = (
   cardId: CardId,
 ): ResponseEligibility => {
   // The card's own printed gates are asked first, because the generic "responses are played at the start of an impulse" is true of every response card and would hide why this one is unusable. The window is still enforced below.
-  const window = responseWindowFor(G, power);
+  const windowPower = isCardId(cardId) ? printedResponsePower(cardId) ?? power : power;
+  const window = responseWindowFor(G, windowPower);
   // 9.1.3: a response must also meet its own printed trigger; A67's window is the open crisis decision, and A105's is "MUST be played as a response card if the WTT increases".
   let triggeredWindow = false;
   if (isCardId(cardId) && (cardById(cardId).type === "response" || cardId === "IE-A105") && power !== null) {
@@ -8630,10 +8693,8 @@ export const responseCardEligibility = (
     if (!isCardId(cardId)) return null;
     const card = cardById(cardId);
     if (card.type !== "response") return null;
-    const printedPower = printedResponsePower(cardId);
     const withWindow = (reason: ResponseBlockReason): ResponseEligibility =>
       blocked(reason, window.ok ? undefined : window.reason);
-    if (printedPower !== undefined && printedPower !== power) return withWindow("printed-power");
     if (NO_EFFECT_GW_RESPONSES.has(cardId) && G.gw?.active === true) return withWindow("no-effect-gw");
     if (youngTurksBlocksFailedReforms(G, cardId)) return withWindow("young-turks");
     return null;
@@ -8645,9 +8706,6 @@ export const responseCardEligibility = (
   const card = cardById(cardId);
   // A105 Impulsive Ruler is printed as a mandatory response card; its trigger above decides the window.
   if (card.type !== "response" && cardId !== "IE-A105") return blocked("not-response");
-  // Printed "Playable at the start of [power]'s impulse" (A41/A54/A98).
-  const printedPower = printedResponsePower(cardId);
-  if (printedPower !== undefined && printedPower !== power) return blocked("printed-power");
   // A41/A98: "This event has no effect during the Great War."
   if (NO_EFFECT_GW_RESPONSES.has(cardId) && G.gw?.active === true) return blocked("no-effect-gw");
   // A54's printed "Cannot be played after The Young Turks" turn gate.
@@ -8719,7 +8777,7 @@ export const playResponseCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId
     G.flags.pendingResponse = true;
     return;
   }
-  if (removesAfterPlay(G, cardId)) removeCard(G, cardId);
+  if (removesAfterEvent(G, cardId)) removeCard(G, cardId);
   else if (card.kind !== "home") G.discard.push(cardId);
   pruneRemovedFromDiscard(G);
   G.resolvingCard = null;
@@ -8826,13 +8884,18 @@ export const startWarManeuver = (G: ImperialElegyState, ctx: Ctx): string | void
   const playerID = ctx.playerID ?? null;
   const power = requireActive(G, ctx, playerID);
   if (power === INVALID_MOVE) return INVALID_MOVE;
+  if (G.phase !== "wartime" || G.pending !== null || G.battle !== null) return INVALID_MOVE;
   if (!G.war || (G.war.attacker !== power && G.war.defender !== power)) return INVALID_MOVE;
   // 13.2/14.3: the aim and initiative steps belong to the attacker; the defender's own choices have their own moves, so only the declarer advances past them.
   if (power !== G.war.attacker) {
     log(G, power, "warManeuverRefused", {reason: "not-attacker"});
     return INVALID_MOVE;
   }
-  if (G.war.status !== "warAim" && G.war.status !== "alliance") return INVALID_MOVE;
+  if (G.war.status !== "alliance") return INVALID_MOVE;
+  if (isPower(G.war.defender) && G.war.defenderSetupDone === false) {
+    log(G, power, "warManeuverRefused", {reason: "defender-setup-open"});
+    return INVALID_MOVE;
+  }
   const rapid = rapidMobilizationBelligerent(G, G.war);
   G.war.status = "maneuver";
   // 22.4: a unified Italy's lone-defender displacement and reserve-army impulse happen at the war/maneuver start, before initiative.

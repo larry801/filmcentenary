@@ -182,7 +182,7 @@ test.each(["hand", "home", "cpChain", "industry"])(
   },
 );
 
-test("resolveEnd advances G.decade after the turn increment", () => {
+test("resolveEnd enters the final decade without incrementing past the final turn", () => {
   const G = fresh();
   G.turn = 2;
   resolveEnd(G, makeCtx());
@@ -191,7 +191,7 @@ test("resolveEnd advances G.decade after the turn increment", () => {
 
   G.turn = 7;
   resolveEnd(G, makeCtx());
-  expect(G.turn).toBe(8);
+  expect(G.turn).toBe(7);
   expect(G.decade).toBe("1910s");
 });
 

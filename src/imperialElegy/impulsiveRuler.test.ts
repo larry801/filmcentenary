@@ -6,15 +6,16 @@
  * printed CP gate ("May be played for CP if you have 3 or fewer cards in your
  * hand ... If played for CP the event does not trigger.").
  *
- * `card.type` is `mandatoryResponse`, so the hand plays it through `playCard` (the
- * mandatory-event path), not the `response` battle-window path.
+ * `card.type` is `mandatoryResponse`, so the event path is closed. The card uses
+ * `playResponseCard` when WTT rises and `playCard` only for its permitted CP mode.
  */
 import type {Ctx} from "boardgame.io";
+import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {cpPlayability} from "./engine/playability";
-import {playCard} from "./moves";
+import {canPassNow, pass, playCard, playResponseCard} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "5"): Ctx => {
   let index = 0;
@@ -30,7 +31,7 @@ const makeCtx = (dice: number[] = [], playerID: string | null = "5"): Ctx => {
 const seat = (power: Power): string => String(POWERS.indexOf(power));
 const OTHER = "IE-A018";
 
-/** OT's own unused impulse with only A105 in hand, and no crisis on the WTT. */
+/** OT's own unused impulse with only A105 in hand and no WTT increase. */
 const fresh = (): ImperialElegyState => {
   const G = setupImperialElegy(makeCtx());
   G.phase = "action";
@@ -48,10 +49,18 @@ const fresh = (): ImperialElegyState => {
   return G;
 };
 
+test("A105 cannot be played as an event without its WTT trigger", () => {
+  const G = fresh();
+  expect(playCard(G, makeCtx([], seat("OT")), "IE-A105", "event")).toBe(INVALID_MOVE);
+  expect(G.powers.OT.hand).toContain("IE-A105");
+  expect(G.log.some((entry) => entry.key === "impulsiveRuler")).toBe(false);
+});
+
 test("a mandatory response grants no CP and draws a card instead", () => {
   const G = fresh();
+  G.flags.wttIncreasedTurn = G.turn;
   const handBefore = G.powers.OT.hand.length;
-  expect(playCard(G, makeCtx([], seat("OT")), "IE-A105", "event")).toBeUndefined();
+  expect(playResponseCard(G, makeCtx([], seat("OT")), "IE-A105")).toBeUndefined();
   // 9.1.5: no CP to spend, and the printed compensation is one extra card.
   expect(G.cpRemaining).toBe(0);
   expect(G.powers.OT.hand.length).toBe(handBefore);
@@ -63,8 +72,21 @@ test("a mandatory response grants no CP and draws a card instead", () => {
 test("the mandatory response increases the WTT as printed", () => {
   const G = fresh();
   G.wtt = 2;
-  expect(playCard(G, makeCtx([], seat("OT")), "IE-A105", "event")).toBeUndefined();
+  G.flags.wttIncreasedTurn = G.turn;
+  expect(playResponseCard(G, makeCtx([], seat("OT")), "IE-A105")).toBeUndefined();
   expect(G.wtt).toBe(3);
+});
+
+test("A105 only blocks passing while its WTT response is available", () => {
+  const quiet = fresh();
+  expect(canPassNow(quiet, "OT")).toBe(true);
+  expect(pass(quiet, makeCtx([], seat("OT")))).toBeUndefined();
+  expect(quiet.passed).toContain("OT");
+
+  const triggered = fresh();
+  triggered.flags.wttIncreasedTurn = triggered.turn;
+  expect(canPassNow(triggered, "OT")).toBe(false);
+  expect(pass(triggered, makeCtx([], seat("OT")))).toBe(INVALID_MOVE);
 });
 
 test("the printed CP gate refuses a CP play with four cards in hand", () => {

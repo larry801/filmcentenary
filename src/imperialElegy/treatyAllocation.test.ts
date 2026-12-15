@@ -46,6 +46,7 @@ const buildWar = (
   G.spaces.bohemia.occupiedBy = "GE";
   if (options.major) G.spaces.vienna.occupiedBy = "GE";
   const war = createWarState(G, "GE", "AU", "conquest", objectives, 2);
+  war.status = "victory";
   G.war = war;
   return war;
 };
@@ -207,6 +208,7 @@ describe("16.1.6 ally-knockout target chooser", () => {
     G.spaces.bavaria.ally = "FR";
     G.spaces.saxony.ally = "RU";
     const war = createWarState(G, "GE", "AU", "conquest", ["bohemia"], 2);
+    war.status = "victory";
     war.defenderAllies = ["FR", "RU"];
     war.defenderAllies.forEach((ally) => {
       war.budgets[ally] = 3;
@@ -303,6 +305,7 @@ describe("16.1.6 ally-knockout target chooser", () => {
     G.spaces.bohemia.control = "AU";
     G.spaces.bohemia.occupiedBy = null;
     const war = createWarState(G, "GE", "AU", "conquest", ["bohemia"], 2);
+    war.status = "victory";
     war.defenderAllies = ["FR"];
     war.budgets.FR = 3;
     G.war = war;

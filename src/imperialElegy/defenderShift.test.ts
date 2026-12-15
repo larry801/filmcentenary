@@ -17,7 +17,7 @@ import {
   declarationShiftDirection,
   shiftAlliance,
 } from "./engine/alliance";
-import {chooseAllianceShift, declareWar, startWarManeuver} from "./moves";
+import {chooseAllianceShift, chooseWarAim, declareWar, startWarManeuver} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -160,6 +160,8 @@ describe("both chits neutral: the defending power chooses the box", () => {
     const G = fresh();
     declareOnFrance(G);
     expect(G.war?.defenderShift?.choice).toBe(true);
+    expect(chooseWarAim(G, makeCtx([], seat("GE")), "conquest")).toBeUndefined();
+    G.war!.defenderSetupDone = true;
 
     expect(startWarManeuver(G, makeCtx([3, 3], seat("GE")))).toBeUndefined();
     // Default direction: Triple Entente first, like the 8.6 tie default.
@@ -175,6 +177,8 @@ describe("both chits neutral: the defending power chooses the box", () => {
     G.powers.AU.alliance = "teAligned";
     declareOnFrance(G);
     expect(G.war?.defenderShift?.choice).toBe(true);
+    expect(chooseWarAim(G, makeCtx([], seat("GE")), "conquest")).toBeUndefined();
+    G.war!.defenderSetupDone = true;
 
     expect(startWarManeuver(G, makeCtx([3, 3], seat("GE")))).toBeUndefined();
     expect(G.powers.FR.alliance).toBe("taAligned");
@@ -242,6 +246,7 @@ test("no shift is recorded before a war exists or for a war created without a de
     attacker: "GE", defender: "FR", attackerAllies: [], defenderAllies: [], attackerMinors: [], defenderMinors: [],
     warAim: "conquest", objectives: ["alsace-lorraine"], status: "alliance", budgets: {GE: 5},
     initiative: [], treaties: [], victor: null, truceTurns: 2, passed: [], startedTurn: 1,
+    defenderSetupDone: true,
   };
   G.phase = "wartime";
   G.activePower = "GE";

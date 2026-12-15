@@ -136,6 +136,15 @@ export function actingSeatFor(G: ImperialElegyState, ctx: Ctx, states: Map<strin
     }
     return ctx.currentPlayer ?? null;
   }
+  if (
+    G.phase === "wartime" && G.war?.status === "alliance" &&
+    G.war.defenderSetupDone === false && POWERS.includes(G.war.defender as Power)
+  ) {
+    // The defender has a separate setup decision before the attacker starts
+    // maneuver. It does not change the impulse cursor, so schedule that seat
+    // explicitly just as the live bot driver does.
+    return String(POWERS.indexOf(G.war.defender as Power));
+  }
   return String(POWERS.indexOf(G.activePower));
 }
 

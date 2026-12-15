@@ -110,6 +110,7 @@ const openTreatyMinorPending = (): ImperialElegyState => {
   G.spaces.bohemia.control = "AU";
   G.spaces.bohemia.occupiedBy = "GE";
   G.war = createWarState(G, "GE", "AU", "conquest", ["bohemia"], 2);
+  G.war.status = "victory";
   const ctx = makeCtx([], "0");
   expect(resolveWar(G, ctx)).toBeUndefined();
   expect(G.pending?.kind).toBe("treatyOption");

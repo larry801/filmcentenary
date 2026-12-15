@@ -35,6 +35,7 @@ const fresh = (): ImperialElegyState => {
   G.powers.GE.alliance = "taAligned";
   G.powers.AU.alliance = "teAligned";
   G.war = createWarState(G, "GE", "AU", "conquest", ["bohemia"], 2);
+  G.war.status = "victory";
   return G;
 };
 
@@ -242,6 +243,7 @@ describe("16.2.5 colonial cession", () => {
     const G = fresh();
     G.activePower = "GE";
     G.war = createWarState(G, "GE", loser, "conquest", ["japan"], 2);
+    G.war.status = "victory";
     G.war.victor = "attacker";
     G.spaces.japan.control = loser;
     return G;

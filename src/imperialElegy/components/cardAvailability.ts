@@ -6,7 +6,7 @@
 import type {ImperialElegyState, Power} from "../types";
 import {cardById} from "../engine/deck";
 import {RESPONSE_CARDS_WITH_NORMAL_EVENT, cpPlayability, eventPlayability} from "../engine/playability";
-import {impulseAlreadyUsed, responseCardEligibility} from "../moves";
+import {impulseAlreadyUsed, printedResponsePower, responseCardEligibility} from "../moves";
 
 export interface CardAvailability {
   cpAllowed: boolean;
@@ -106,19 +106,22 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   const responseCapable = card.type === "response" || card.type === "mandatoryResponse";
   const responseEligible = responseCapable ? responseCardEligibility(G, power, cardId) : null;
   const responseOk = responseEligible?.ok === true;
+  const printedPower = printedResponsePower(card.id);
+  const triggeredForAnyHolder = ["IE-A044", "IE-A089", "IE-A109"].includes(card.id);
+  const responseForAnotherSeat = responseOk && (
+    (printedPower !== undefined && printedPower !== power) || triggeredForAnyHolder
+  );
   // A67's printed response window is the open crisis decision itself, not the
   // start of an impulse, so every holder gets the control there (9.1.3).
   const crisisWindow = card.id === "IE-A067" && G.pending?.kind === "crisis";
   const showResponse = card.type === "mandatoryResponse"
-    // A105's printed "MUST be played as a response card if the WTT increases"
-    // is an immediate trigger, available to any holder in any impulse.
     ? responseOk
-    : card.type === "response" && (crisisWindow || (
-      phase === "action" ? isActive
-        : phase === "wartime" ? isBelligerent && (isActive || war?.status === "alliance")
-          : phase === "gwManeuver" ? isActive
-            : false
-    ));
+    : card.type === "response" && (crisisWindow || responseForAnotherSeat || (
+        phase === "action" ? isActive
+          : phase === "wartime" ? isBelligerent && (isActive || war?.status === "alliance")
+            : phase === "gwManeuver" ? isActive
+              : false
+      ));
   // 12.13: unselected home cards never reach the hand except through A040
   // British Trade, which grants the card for play, not for industrialization;
   // mandatory cards may industrialize, since `isMandatory` does not govern

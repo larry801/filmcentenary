@@ -23,7 +23,7 @@ import {
 import {SPACES, isNavalBox, neighboursOf} from "../constant/spaces";
 import {POWER_DEFS} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
-import {cardById, isCardId} from "./deck";
+import {cardById, discardCard, isCardId} from "./deck";
 import {cpPlayability} from "./playability";
 import {
   POWER_ORDER,
@@ -475,6 +475,7 @@ export const createWarState = (
   truceTurns: 2,
   passed: [],
   startedTurn: G.turn,
+  defenderSetupDone: false,
   ...(options.minor
     ? {minorTarget: {minor: options.minor.minor, ally: options.minor.ally}}
     : {}),
@@ -1052,6 +1053,7 @@ export type AllyBlockReason =
   | "not-primary"
   | "not-allied"
   | "already-belligerent"
+  | "refused"
   | "no-valid-card"
   | "eliminated"
   | "truce"
@@ -1159,19 +1161,22 @@ export const applyAllyRefusal = (
 /** 13.7/14.0: any hand card except a mandatory event may fund a war budget (responses, combat cards and a legally playable A105 included). */
 const warBudgetCard = (G: ImperialElegyState, power: Power, cardId: CardId) => {
   if (!G.powers[power]?.hand.includes(cardId) || !isCardId(cardId)) return null;
+  const locked = String(G.powers[power].flags.cannotPlayThisImpulse ?? "").split(",").filter(Boolean);
+  if (locked.includes(cardId)) return null;
   const card = cardById(cardId);
   if (card.type === "mandatory") return null;
   return cpPlayability(G, power, cardId).ok ? card : null;
 };
 
-/** First hand card that may legally be played into a CP war budget. */
-export const warBudgetCardId = (G: ImperialElegyState, power: Power): CardId | null => {
+/** Cards that may legally be played into a CP war budget, in hand order. */
+export const warBudgetCardIds = (G: ImperialElegyState, power: Power): CardId[] => {
   const hand = G.powers[power]?.hand ?? [];
-  for (const cardId of hand) {
-    if (warBudgetCard(G, power, cardId) !== null) return cardId;
-  }
-  return null;
+  return hand.filter((cardId) => warBudgetCard(G, power, cardId) !== null);
 };
+
+/** First legal budget card, retained for bot and fallback callers. */
+export const warBudgetCardId = (G: ImperialElegyState, power: Power): CardId | null =>
+  warBudgetCardIds(G, power)[0] ?? null;
 
 export const joinBreaksTruce = (G: ImperialElegyState, war: WarState, power: Power, side: WarSideName): boolean => {
   const enemy = side === "attacker" ? "defender" : "attacker";
@@ -1214,11 +1219,15 @@ export const allyCallEligibility = (
 
   if (!war) return block("no-war");
   if (war.forbidPlayerJoins === true) return block("forbid-join");
-  if (G.phase !== "wartime" || war.status !== "alliance" || G.battle || G.gw?.active) return block("wrong-step");
+  if (
+    G.phase !== "wartime" || war.status !== "alliance" || G.battle || G.gw?.active ||
+    (side === "defender" && war.defenderSetupDone === true)
+  ) return block("wrong-step");
   if (!callerIsPrimary || side === null) return block("not-primary");
   if (ally === caller) return block("not-allied");
   if (G.powers[ally]?.eliminated) return block("eliminated");
   if (limitedWarSide(war, ally) !== null) return block("already-belligerent");
+  if ((war.refusedAllies ?? []).includes(ally)) return block("refused");
   if (truce) return block("truce");
 
   // 33.2 Maintaining the Status Quo: only the UK, only as primary defender
@@ -1278,10 +1287,12 @@ export const joinWarAsAlly = (
   const call = allyCallEligibility(G, war, caller, ally, options);
   if (!call.ok || !war || !call.cardId || call.side === null) return {...call, applied: false};
 
-  G.powers[ally].hand = G.powers[ally].hand.filter((id) => id !== call.cardId);
-  G.discard.push(call.cardId);
+  discardCard(G, ally, call.cardId);
   if (call.side === "attacker") war.attackerAllies.push(ally);
-  else war.defenderAllies.push(ally);
+  else {
+    war.defenderAllies.push(ally);
+    war.defenderBudgetCards = [...(war.defenderBudgetCards ?? []), {power: ally, card: call.cardId}];
+  }
   war.budgets[ally] = call.budget;
   log(G, caller, "allyJoinedWar", {ally, card: call.cardId, side: call.side});
   // 33.2 Status Quo / 8.2: the joining neutral takes a legal alliance box on the
@@ -1351,6 +1362,7 @@ export const neutralJoinEligibility = (
   });
   if (war === null) return block("no-war");
   if (war.allowNeutralJoin !== true) return block("not-allowed");
+  if (war.defenderSetupDone === true) return block("not-allowed");
   if (G.powers[power]?.eliminated) return block("eliminated");
   if (limitedWarSide(war, power) !== null) return block("already-belligerent");
   if (allianceOf(G.powers[power]?.alliance ?? "neutral") !== null) return block("not-neutral");
@@ -1387,8 +1399,7 @@ export const joinWarAsNeutral = (
   if (!join.ok || war === null || join.cardId === null || join.allianceSide === null) {
     return {...join, applied: false};
   }
-  G.powers[power].hand = G.powers[power].hand.filter((id) => id !== join.cardId);
-  G.discard.push(join.cardId);
+  discardCard(G, power, join.cardId);
   if (isLoneMinorWar(war) && war.minorTarget !== undefined) {
     // Rules 13.4/13.4.2: the first player to defend an attacked non-player becomes
     // its defending primary, so the volunteer moves the war out of the lone shape.
@@ -1397,6 +1408,7 @@ export const joinWarAsNeutral = (
   } else {
     war.defenderAllies.push(power);
   }
+  war.defenderBudgetCards = [...(war.defenderBudgetCards ?? []), {power, card: join.cardId}];
   war.budgets[power] = join.budget;
   const shift = shiftAlliance(G, power, join.allianceSide, 1);
   log(G, power, "allyJoinedWar", {ally: power, card: join.cardId, side: "defender", neutralVolunteer: true});
@@ -1428,7 +1440,10 @@ export const joinWarAsMinor = (
 ): MinorJoinResult => {
   const side = war ? limitedWarSide(war, caller) : null;
   if (!war) return {ok: false, caller, minor, side, reason: "no-war", applied: false};
-  if (G.phase !== "wartime" || war.status !== "alliance" || G.pending || G.battle || G.gw?.active) {
+  if (
+    G.phase !== "wartime" || war.status !== "alliance" || G.pending || G.battle || G.gw?.active ||
+    (side === "defender" && war.defenderSetupDone === true)
+  ) {
     return {ok: false, caller, minor, side, reason: "wrong-step", applied: false};
   }
   if (side === null || (caller !== war.attacker && caller !== war.defender)) {
@@ -1633,7 +1648,12 @@ export const rapidMobilizationFreeDeploy = (
 
 /** Card CP inferred from the war budget (budget = card CP + industry). */
 export const warCardCp = (G: ImperialElegyState, war: WarState, power: Power): number =>
-  Math.max(0, (war.budgets[power] ?? 0) - (G.powers[power]?.industry ?? 0));
+  Math.max(
+    0,
+    (war.budgets[power] ?? 0) -
+      (G.powers[power]?.industry ?? 0) -
+      governmentBenefits(G, power).warBudgetBonus,
+  );
 
 /** Rule 14.3 order: higher CP card, GE wins ties, higher industry, then the supplied roll-off (seat order when no `tieBreak`); `startWarManeuver` passes `initiativeRollOff`. */
 /** Rule 14.3's final tie-break: "players roll off"; rolls are lazy and memoised, ties reroll, seat order after `maxRolls`. */
@@ -2159,6 +2179,7 @@ export const canSurrender = (G: ImperialElegyState, power: Power): boolean => {
   if (!war || G.phase !== "wartime" || G.gw?.active || G.pending !== null || G.battle !== null) return false;
   if (G.powers[power].eliminated || war.victor !== null) return false;
   if (power !== war.attacker && power !== war.defender) return false;
+  if (war.status !== "maneuver" && war.defenderSetupDone === true) return false;
   return war.status === "maneuver" ||
     (power === war.defender && (war.status === "warAim" || war.status === "alliance"));
 };

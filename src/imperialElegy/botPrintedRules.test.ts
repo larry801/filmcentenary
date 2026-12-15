@@ -153,6 +153,16 @@ describe("34.5 Impulsive Ruler", () => {
     const move = botDecision(G, makeCtx([1], seat("AU")), "AU");
     expect(move).toEqual({move: "playResponseCard", args: ["IE-A105"]});
   });
+
+  test("a bot does not try A105's event when its response and CP gates are closed", () => {
+    const G = fresh();
+    actionImpulse(G, "AU");
+    G.powers.AU.hand = ["IE-A105", "IE-A018", "IE-A019", "IE-A020"];
+    G.pending = null;
+    const move = botDecision(G, makeCtx([1], seat("AU")), "AU");
+    expect(move).not.toEqual({move: "playCard", args: ["IE-A105", "event"]});
+    expect(move).not.toEqual({move: "playResponseCard", args: ["IE-A105"]});
+  });
 });
 
 describe("34.3.1 bot placement order", () => {
@@ -276,7 +286,7 @@ describe("34.4.3 bot war-budget card", () => {
     G.cpRemaining = 0;
     G.wtt = 1;
     G.war = createWarState(G, "GE", "FR", "conquest", ["alsace-lorraine"], 2);
-    G.war.status = "warAim";
+    G.war.status = "alliance";
     const homeCard = G.powers.FR.homeCards[0];
     const eventCard = CARDS.actions.find((card) => card.kind === "action" && card.type === "event")!.id;
     G.powers.FR.hand = [homeCard, "IE-A072", eventCard];

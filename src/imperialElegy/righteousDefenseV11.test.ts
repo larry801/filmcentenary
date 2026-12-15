@@ -31,6 +31,7 @@ const fresh = (attacker: Power = "AU", defender: Power = "FR"): ImperialElegySta
   G.activePower = defender;
   for (const power of POWERS) G.powers[power].alliance = "neutral";
   G.war = createWarState(G, attacker, defender, "conquest", ["provence"], 2);
+  G.war.status = "victory";
   G.war.victor = "defender";
   return G;
 };

@@ -111,6 +111,7 @@ const S = {
     warAlly: "War ally",
     allyCalled: "Ally called",
     startWar: "Start maneuver",
+    finishWarDefense: "Finish defense setup",
     chooseAim: "Set war aim",
     warDeclaration: "War declaration",
     warAlliance: "War alliance",
@@ -298,6 +299,7 @@ const S = {
     playBlock: {
       "unknown-card": "Unknown card.",
       "battle-window": "This card is played in the battle window.",
+      "response-only": "This card can only be played as a response.",
       "impulsive-ruler-hand": "Play it for CP only with three or fewer cards in hand.",
       "impulsive-ruler-response": "The WTT has increased, so Impulsive Ruler must be played as a response.",
       "power-list": "The printed power list does not include your power.",
@@ -505,6 +507,7 @@ const S = {
     warAlly: "战争盟友",
     allyCalled: "已召唤盟友",
     startWar: "开始机动",
+    finishWarDefense: "完成防守方决策",
     chooseAim: "设定战争目标",
     warDeclaration: "宣战",
     warAlliance: "战争结盟",
@@ -692,6 +695,7 @@ const S = {
     playBlock: {
       "unknown-card": "未知卡牌。",
       "battle-window": "此牌在战斗窗口打出。",
+      "response-only": "此牌只能作为响应牌打出。",
       "impulsive-ruler-hand": "手牌多于 3 张时不能作为 CP 打出。",
       "impulsive-ruler-response": "世界紧张已增加，“冲动统治者”必须作为响应牌打出。",
       "power-list": "卡面所列势力不含你的国家。",

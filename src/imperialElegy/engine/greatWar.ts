@@ -37,11 +37,11 @@ import {
 } from "./rules";
 import {closeDecision, decision, openDecision, option} from "./pending";
 import {counterRemaining, hasCounterFor, ukArmyCounterRemaining} from "./counters";
-import {scoreGame, scoreGoals, stabilityVp} from "./victory";
+import {finishScenario, gameOutcome, scoreGame, scoreGoals, stabilityVp} from "./victory";
 import {drawBotGoals} from "./botGoals";
 import {grantRapidDeployment, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
 import {maxIndustryOf, resolveGwNeutralOption, resolveGwWinter, resolveItalyAtOutbreak, redeployItaly} from "./greatWarFlow";
-import {altGwVictoryOnly} from "./scenario";
+import {altGwVictoryOnly, isNoGwScenario} from "./scenario";
 import {usNorthAtlanticCheck} from "./gwMajors";
 import {minorTruceRivals, recordWarKnockoutCapture} from "./limitedWar";
 import {addItalyMpit, italyAllianceBox, italyAllianceSide, italyMpitOf, setItalyAllianceBox, shiftItalyToward} from "./italyEntry";
@@ -1593,6 +1593,15 @@ const advanceOutbreak = (G: ImperialElegyState, ctx: Ctx, run: OutbreakRun): "pe
       blame: run.crisis?.blame ?? "",
       blameMinor: run.crisis?.blameMinor ?? "",
     });
+    if (isNoGwScenario(G)) {
+      finishScenario(G, ctx);
+      if (G.result !== null) {
+        G.phase = "gameOver";
+        eventsOf(ctx).endGame(gameOutcome(G));
+        eventsOf(ctx).setPhase("gameOver");
+        return "done";
+      }
+    }
     eventsOf(ctx).setPhase("gwPlanning");
     return "done";
   }
@@ -1710,7 +1719,6 @@ export const setGwOrderChoice = (
   G.gw.orderChoice ??= {te: null, ta: null};
   if (G.gw.orderChoice[side] !== null) return false;
   G.gw.orderChoice[side] = [...order];
-  rebuildGwOrder(G);
   return true;
 };
 

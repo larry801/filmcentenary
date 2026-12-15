@@ -18,7 +18,7 @@ import {
   startGwManeuver as startGwManeuverStep,
 } from "./engine/greatWarFlow";
 import {ImperialElegyGameDef} from "./game";
-import {declareWar, resolveEnd, startWarManeuver} from "./moves";
+import {chooseWarAim, declareWar, resolveEnd, startWarManeuver} from "./moves";
 
 const makeCtx = (playerID: string | null = "0", phase = "action"): Ctx =>
   ({
@@ -123,6 +123,7 @@ const stripWarFields = (war: WarState): void => {
     "declarationCard",
     "postWarDraws",
     "knockedOut",
+    "defenderSetupDone",
   ]) {
     delete bag(war)[key];
   }
@@ -349,6 +350,9 @@ describe("startWarManeuver on a migrated old war", () => {
     expect(G.war!.refusedAllies).toEqual([]);
     expect(G.war!.knockedOut).toEqual([]);
     expect(G.war!.defenderShift).toBeNull();
+    expect(G.war!.defenderSetupDone).toBe(false);
+    expect(chooseWarAim(G, makeCtx("0", "wartime"), "conquest")).toBeUndefined();
+    G.war!.defenderSetupDone = true;
 
     expect(startWarManeuver(G, makeCtx("0", "wartime"))).toBeUndefined();
     expect(G.war!.status).toBe("maneuver");

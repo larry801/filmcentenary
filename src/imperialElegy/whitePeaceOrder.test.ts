@@ -59,6 +59,8 @@ const buildTwoSidedKnockouts = (G: ImperialElegyState): WarState => {
   const war = createWarState(G, "GE", "AU", "conquest", ["bohemia"], 2);
   war.attackerAllies = ["RU"];
   war.defenderAllies = ["FR"];
+  war.status = "maneuver";
+  war.passed = [war.attacker, war.defender, ...war.attackerAllies, ...war.defenderAllies];
   war.budgets.RU = 3;
   war.budgets.FR = 3;
   G.war = war;

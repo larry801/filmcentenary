@@ -1,6 +1,6 @@
 import {setupImperialElegy} from "./engine/setup";
 import {ImperialElegyGameDef} from "./game";
-import {playCard, resolvePending, declareWar, resolveWar, chooseGoal, endPhaseTurn} from "./moves";
+import {playCard, resolvePending, declareWar, chooseWarAim, resolveWar, chooseGoal, endPhaseTurn} from "./moves";
 import {beginLandBattle, chooseSupport, crt} from "./engine/combat";
 import {crisisRoll} from "./engine/greatWar";
 import {scoreGame, scoreGoals} from "./engine/victory";
@@ -83,8 +83,12 @@ test("declaring and resolving a limited war", () => {
   expect(declareWar(G, ctx, "AU", "conquest", ["bohemia"], 2)).toBeUndefined();
   expect(G.war?.attacker).toBe("GE");
   expect(G.phase).toBe("wartime");
+  expect(chooseWarAim(G, ctx, "conquest")).toBeUndefined();
+  G.war!.status = "maneuver";
+  G.war!.passed = ["GE", "AU"];
   G.spaces.bohemia.control = "GE";
-  // [] settles immediately; the treaty chooser is covered by `limitedWarIntegration`.
+  // The completed maneuver is at the all-passed boundary; treaty selection is
+  // covered by `limitedWarIntegration`.
   resolveWar(G, ctx, []);
   expect(G.war).toBeNull();
   expect(G.phase).toBe("action");

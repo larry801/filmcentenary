@@ -160,6 +160,7 @@ test("startWarManeuver puts the A063 player first, ahead of the initiative order
 
   // The attacker still starts the maneuver, but A063 gives RU the first impulse.
   const attackerCtx = makeCtx("0");
+  war.defenderSetupDone = true;
   expect(startWarManeuver(G, attackerCtx)).toBeUndefined();
   expect(G.war?.status).toBe("maneuver");
   expect(G.war?.initiative).toEqual(["RU", "AU", "GE"]);

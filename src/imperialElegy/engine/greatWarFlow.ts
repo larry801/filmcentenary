@@ -373,8 +373,8 @@ export type GwManeuverRequest =
   | {kind: "refitFleet"; power: Power; unitId: string}
   | {kind: "eliteCorps"; power: Power; unitId: string}
   | {kind: "landBattle"; power: Power; from: SpaceId; to: SpaceId}
-  | {kind: "rail"; power: Power; unitId: string; to: SpaceId}
-  | {kind: "march"; power: Power; unitId: string; to: SpaceId}
+  | {kind: "rail"; power: Power; unitId?: string; unitIds?: string[]; to: SpaceId}
+  | {kind: "march"; power: Power; unitId?: string; unitIds?: string[]; to: SpaceId}
   | {kind: "naval"; power: Power; unitIds: string[]; to: SpaceId}
   | {
       kind: "jointNaval";
@@ -1321,6 +1321,12 @@ export const startGwManeuver = (G: ImperialElegyState, ctx: Ctx): GwManeuverBegi
   if (G.gw.turn === 0 && G.gw.orderChoice) {
     if (G.gw.orderChoice.te !== null || G.gw.orderChoice.ta !== null) {
       rebuildGwOrder(G);
+      for (const side of ["te", "ta"] as const) {
+        const order = G.gw.orderChoice[side];
+        if (order === null) continue;
+        const power = (side === "te" ? G.gw.te : G.gw.ta)[0];
+        log(G, power, "gwOrderChosen", {side, order: order.join(",")});
+      }
     } else {
       reviewDefault(G, undefined, "25.7", "outbreak-alliance", G.gw.order.join(" → "));
     }
@@ -1958,19 +1964,28 @@ export const performGwManeuver = (
     case "rail":
     case "march": {
       // 15.2.3 / 30.1 / 32.1 live in `gwLandMoveProblem`, so the board can ask the same question before it rings a destination.
-      const problem = gwLandMoveProblem(G, power, request.unitId, request.to, request.kind);
-      if (problem !== null) return problem;
-      const unit = G.units[request.unitId];
-      if (unit === undefined || unit.space === undefined || unit.space === null) {
+      const ids = request.unitIds ?? (request.unitId === undefined ? [] : [request.unitId]);
+      if (ids.length === 0 || new Set(ids).size !== ids.length) {
+        return fail("invalidUnit", "Select distinct land units for this move");
+      }
+      const units = ids.map((id) => G.units[id]).filter((unit): unit is Unit => unit !== undefined);
+      if (units.length !== ids.length || units.some((unit) => unit.space === null || unit.space === undefined)) {
         return fail("invalidUnit", "That is not your land unit on the map");
+      }
+      const from = units[0]!.space!;
+      if (units.some((unit) => unit.space !== from)) {
+        return fail("invalidUnit", "All units in one move must start together");
+      }
+      for (const id of ids) {
+        const problem = gwLandMoveProblem(G, power, id, request.to, request.kind);
+        if (problem !== null) return problem;
       }
       const friendlyDestination = maneuverFriendly(G, request.to, power);
       const freeMarchTo = formerlyControlledMarchAllowed(G, power, request.to);
       // 32.1: the US may not march or rail armies out of North America while an enemy-held Mexico/Canada gate remains unoccupied.
-      const usBlocked = usNorthAmericaExitGuard(G, power, [unit], request.to);
+      const usBlocked = usNorthAmericaExitGuard(G, power, units.filter((unit) => unit.owner === "US"), request.to);
       if (usBlocked) return usBlocked;
-      const from = unit.space;
-      moveUnit(G, unit, request.to);
+      for (const unit of units) moveUnit(G, unit, request.to);
       if (request.kind === "march" && !friendlyDestination && freeMarchTo) {
         log(G, power, "gwFreeMarch", {
           from,
@@ -1983,7 +1998,7 @@ export const performGwManeuver = (
       pruneTrenchBattle(G, request.to);
       // 19.11: entering an enemy port with enemy ships displaces them at once; the resulting battles wait for the action's end, when the wrappers drain them.
       queuePortNavalDisplacements(G, power, request.to);
-      return finish({from, to: request.to, unitIds: [unit.id]});
+      return finish({from, to: request.to, unitIds: ids});
     }
     case "naval": {
       if (!Array.isArray(request.unitIds) || request.unitIds.length === 0) {

@@ -15,7 +15,7 @@ import {
   POWERS,
   SpaceId,
 } from "../types";
-import {cardById} from "./deck";
+import {cardById, isCardId} from "./deck";
 import {dealsOf, negotiationDoneFor} from "./negotiation";
 import {powerOfSeat, seatOf} from "./pending";
 import {RESPONSE_CARDS_WITH_NORMAL_EVENT, cpPlayability, eventPlayability, type PlayBlockReason} from "./playability";
@@ -56,7 +56,7 @@ import {reserveRemaining} from "./economy";
 import {planWartimeLandMove} from "./wartimeMovement";
 import {ctxWithBotRandom} from "./botRandom";
 import {hasCounterFor} from "./counters";
-import {allyCallEligibility, holdsWarImpulse, truceRivals, validateWarAim, warCapitalFallen, warTargetKey} from "./limitedWar";
+import {allyCallEligibility, holdsWarImpulse, truceRivals, validateWarAim, warBudgetCardIds, warCapitalFallen, warTargetKey} from "./limitedWar";
 import {pacificationProblem} from "./pacification";
 
 // BDIT — Bot Diplomatic Interest Table (B2): die range → region/focus.
@@ -267,11 +267,14 @@ const cpPlayProblem = (G: ImperialElegyState, power: Power, cardId: CardId): Pla
   return decision.ok ? undefined : decision.reason;
 };
 
-/** Mandatory cards still in hand: they block passing until the event is played. */
+/** Mandatory cards that still require a play before the bot can pass. */
 const mandatoryInHand = (G: ImperialElegyState, power: Power): CardId | null => {
   const found = G.powers[power].hand.find((id) => {
     const def = cardById(id);
-    return def.type === "mandatory" || def.type === "mandatoryResponse";
+    if (def.type === "mandatory") return true;
+    if (def.type !== "mandatoryResponse") return false;
+    if (id !== "IE-A105") return true;
+    return responseCardEligibility(G, power, id).ok || cpPlayProblem(G, power, id) === undefined;
   });
   return found ?? null;
 };
@@ -481,9 +484,14 @@ export const botPendingMove = (
       // 34.4.4: "Bots will always call allies.  Aligned bots will join a war on a roll of
       // 3+; committed bots always join" — the pending is the ally's own answer.
       const committed = G.powers[pending.power]?.alliance?.endsWith("Committed") === true;
-      const accept = pending.options.find((entry) => entry.id === "accept")
-        ?? pending.options.find((entry) => entry.id === "join")
-        ?? pending.options[0];
+      const accepts = pending.options
+        .filter((entry) => entry.id === "accept" || entry.id.startsWith("accept:"))
+        .sort((left, right) => {
+          const leftCard = isCardId(left.data?.cardId) ? cardById(left.data.cardId).cp : 0;
+          const rightCard = isCardId(right.data?.cardId) ? cardById(right.data.cardId).cp : 0;
+          return rightCard - leftCard;
+        });
+      const accept = accepts[0] ?? pending.options.find((entry) => entry.id === "join") ?? pending.options[0];
       const refuse = pending.options.find((entry) => entry.id === "refuse") ?? pending.options[0];
       if (committed) return {move: "resolvePending", args: [accept.id]};
       return {move: "resolvePending", args: [(botChoiceIndex(ctx, 6) + 1) >= 3 ? accept.id : refuse.id]};
@@ -975,31 +983,43 @@ const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove | null
   if (!war) return null;
   const budget = cpBudgetFor(G, power);
 
-  // 13.2/14.3: a new war sits in `warAim`, then `alliance`; the maneuver actions
-  // are legal only from `maneuver`, so the attacker starts it. The defender waits.
-  if (war.status === "warAim" || war.status === "alliance") {
+  // 13.2: only the attacker chooses the aim before the alliance step opens.
+  if (war.status === "warAim") {
+    return power === war.attacker
+      ? {move: "chooseWarAim", args: [war.warAim]}
+      : null;
+  }
+
+  // 14.0/14.3: resolve alliances and the defender's setup before the attacker
+  // starts maneuver. The maneuver actions are legal only from `maneuver`.
+  if (war.status === "alliance") {
     // 34.4.3: "Bots will always play their top card, unless it's their home card...
     // If a mandatory event is drawn, draw another card and use that one instead."
     // The hand order is the pile: skipped cards stay in hand.
     const defending = power === war.defender || war.defenderAllies.includes(power);
     const alreadyPlayed = (war.defenderBudgetCards ?? []).some((entry) => entry.power === power);
     if (defending && !alreadyPlayed) {
-      const top = G.powers[power].hand.find((cardId) => {
-        const def = cardById(cardId);
-        return def.kind !== "home" && def.type !== "mandatory" && def.type !== "mandatoryResponse";
-      });
-      if (top !== undefined) return {move: "playWarBudgetCard", args: [top]};
+      const card = warBudgetCardIds(G, power).find((cardId) => cardById(cardId).kind !== "home");
+      if (card !== undefined) return {move: "playWarBudgetCard", args: [card]};
     }
     // 14.0 / 34.4.4: "Bots will always call allies." A primary belligerent calls
     // every eligible ally before maneuver; the consent is the 34.4.4 pending.
     if (war.status === "alliance" && (power === war.attacker || power === war.defender)) {
       for (const ally of POWERS) {
         if (ally === power || (war.refusedAllies ?? []).includes(ally)) continue;
-        const call = allyCallEligibility(G, war, power, ally, {truceWith: truceRivals(G, ally)});
+        const call = allyCallEligibility(G, war, power, ally, {
+          truceWith: truceRivals(G, ally),
+          statusQuo: power === "UK" && war.defender === "UK",
+        });
         if (call.ok) return {move: "callWarAlly", args: [ally]};
       }
     }
-    return power === war.attacker ? {move: "startWarManeuver"} : null;
+    if (war.status === "alliance" && power === war.defender && war.defenderSetupDone === false) {
+      return {move: "finishWarDefenseSetup"};
+    }
+    return power === war.attacker && (!isPower(war.defender) || war.defenderSetupDone !== false)
+      ? {move: "startWarManeuver"}
+      : null;
   }
   // A war recorded as won (15.5 surrender, or the 16.2 chooser still running)
   // is finished by the settlement move; passing is not an option there.
@@ -1152,7 +1172,10 @@ const gwPriorityTwo = (G: ImperialElegyState, power: Power, roll: number, ctx: C
 const gwManeuverRefusedByGuards = (G: ImperialElegyState, request: GwManeuverRequest): boolean => {
   if (maneuverDestinationProblem(G, request.power, request) !== null) return true;
   if (request.kind === "march" || request.kind === "rail") {
-    return gwLandMoveProblem(G, request.power, request.unitId, request.to, request.kind) !== null;
+    const unitIds = request.unitIds ?? (request.unitId === undefined ? [] : [request.unitId]);
+    return unitIds.length === 0 || unitIds.some((unitId) =>
+      gwLandMoveProblem(G, request.power, unitId, request.to, request.kind) !== null,
+    );
   }
   if (request.kind === "draft") return gwDraftProblem(G, request.power, request.space) !== null;
   return false;
@@ -1304,19 +1327,14 @@ const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power, shoul
     // bot spends that first and returns here next impulse.
     const mandatory = mandatoryInHand(G, power);
     if (mandatory !== null && !impulseAlreadyUsed(G, power)) {
-      // 34.5: "bots will never play the Impulsive Ruler card for its event"; play
-      // it as the mandatory response once the WTT trigger stands, otherwise for
-      // CP when the hand-size clause allows (and its plain event only if neither
-      // mode is legal, e.g. an over-size hand with no trigger).
+      // 34.5: bots answer a live WTT trigger with A105, otherwise spending it for
+      // CP when its printed hand-size clause allows. Its ordinary event is closed.
       if (mandatory === "IE-A105") {
         if (responseCardEligibility(G, power, mandatory).ok) {
           return {move: "playResponseCard", args: [mandatory]};
         }
         if (cpPlayProblem(G, power, mandatory) === undefined) {
           return {move: "playCard", args: [mandatory, "cp"]};
-        }
-        if (eventPlayability(G, power, mandatory).ok) {
-          return {move: "playCard", args: [mandatory, "event"]};
         }
       }
       return {move: "playCard", args: [mandatory, "event"]};

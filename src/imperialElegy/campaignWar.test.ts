@@ -12,6 +12,7 @@ import {setupImperialElegy} from "./engine/setup";
 import {
   declareWar,
   declinePending,
+  chooseWarAim,
   passWarMove,
   resolvePending,
   startWarManeuver,
@@ -68,6 +69,12 @@ const putReserveOnMap = (G: ImperialElegyState, power: Power, space: SpaceId): s
 
 const declareCampaignWar = (G: ImperialElegyState, ctx: Ctx): void => {
   expect(declareWar(G, ctx, "FR", "conquest", OBJECTIVES, 2)).toBeUndefined();
+};
+
+const closeDefenderSetup = (G: ImperialElegyState, ctx: Ctx): void => {
+  expect(chooseWarAim(G, ctx, "conquest")).toBeUndefined();
+  if (!G.war) throw new Error("Expected an active war");
+  G.war.defenderSetupDone = true;
 };
 
 /**
@@ -135,6 +142,7 @@ describe("campaign limited war", () => {
 
     // Rule 14.3: the card CP decides initiative (GE 2 vs FR 0); starting the
     // maneuver must not charge the declaration CP again.
+    closeDefenderSetup(G, ctx);
     expect(startWarManeuver(G, ctx)).toBeUndefined();
     expect(G.war!.status).toBe("maneuver");
     expect(G.war!.initiative).toEqual(["GE", "FR"]);
@@ -224,6 +232,7 @@ describe("campaign limited war", () => {
     const ctx = makeCtx("0");
 
     declareCampaignWar(G, ctx);
+    closeDefenderSetup(G, ctx);
     expect(startWarManeuver(G, ctx)).toBeUndefined();
 
     // Every objective holds, but the French capital is untouched: 16.1.2 gives
@@ -268,6 +277,7 @@ describe("campaign limited war", () => {
     const ctx = makeCtx("0");
 
     declareCampaignWar(G, ctx);
+    closeDefenderSetup(G, ctx);
     expect(startWarManeuver(G, ctx)).toBeUndefined();
 
     // No objective held, no capital taken: a white peace.
@@ -309,6 +319,7 @@ describe("campaign limited war", () => {
     const ctx = makeCtx("0");
 
     declareCampaignWar(G, ctx);
+    closeDefenderSetup(G, ctx);
     expect(startWarManeuver(G, ctx)).toBeUndefined();
 
     // Rule 16.1.1: the attacker concedes; the defender is the victor.

@@ -85,6 +85,7 @@ const makeWar = (G: ImperialElegyState, aim: "conquest" | "unification" = "conqu
   G.spaces.bohemia.control = "AU";
   G.spaces.bohemia.occupiedBy = "GE";
   const war = createWarState(G, "GE", "AU", aim, ["bohemia"], 2);
+  war.status = "victory";
   G.war = war;
   return war;
 };

@@ -59,10 +59,12 @@ describe("25.7 the alliance sets its Great War impulse order", () => {
   test("one alliance may choose any member first while the other keeps seat order", () => {
     const G = outbreak();
     expect(chooseGwOrder(G, ctxFor("AU"), "ta", ["AU", "GE", "RU"])).toBeUndefined();
-    expect(G.gw!.order).toEqual(["AU", "UK", "GE", "FR", "RU", "bonus"]);
+    expect(G.gw!.order).toEqual(["GE", "UK", "AU", "FR", "RU", "bonus"]);
+    expect(G.gw!.orderChoice).toEqual({te: null, ta: ["AU", "GE", "RU"]});
 
     quietManeuverStart(G);
     expect(startGwManeuver(G, ctxFor("AU")).ok).toBe(true);
+    expect(G.gw!.order).toEqual(["AU", "UK", "GE", "FR", "RU", "bonus"]);
     expect(G.phase).toBe("gwManeuver");
     expect(G.activePower).toBe("AU");
   });
@@ -71,6 +73,10 @@ describe("25.7 the alliance sets its Great War impulse order", () => {
     const G = outbreak();
     expect(chooseGwOrder(G, ctxFor("AU"), "ta", ["RU", "AU", "GE"])).toBeUndefined();
     expect(chooseGwOrder(G, ctxFor("UK"), "te", ["UK", "FR"])).toBeUndefined();
+    expect(G.gw!.order).toEqual(["GE", "UK", "AU", "FR", "RU", "bonus"]);
+    expect(G.gw!.orderChoice).toEqual({te: ["UK", "FR"], ta: ["RU", "AU", "GE"]});
+    quietManeuverStart(G);
+    expect(startGwManeuver(G, ctxFor("RU")).ok).toBe(true);
     expect(G.gw!.order).toEqual(["RU", "UK", "AU", "FR", "GE", "bonus"]);
     expect(G.gw!.order[0]).toBe("RU");
     expect(G.gw!.order.indexOf("GE")).toBeGreaterThan(0);

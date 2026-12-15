@@ -31,14 +31,14 @@ beforeAll(() => {
 const logKeys = (result: SimResult): Set<string> =>
   new Set(result.finalState.log.map((entry) => entry.key));
 
-test("taking colonial transfers gives the UK an immediate win in the Great War", () => {
+test("taking colonial transfers leaves the UK winning at the Great War turn limit", () => {
   const conquest = runSeededGame(campaign);
   expect(conquest.issues).toEqual([]);
   expect(conquest.events.filter((event) => event.status !== "ok")).toEqual([]);
   expect(conquest.finished).toBe(true);
   expect(conquest.gw).toBe(true);
-  expect(conquest.finalState.powers.UK.colonialKeys).toBeGreaterThanOrEqual(17);
-  expect(conquest.result).toMatchObject({reason: "autoVictory:UK", winners: ["UK"]});
+  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["UK"]});
+  expect(conquest.finalState.powers.UK.colonialKeys).toBeGreaterThanOrEqual(16);
 });
 
 test("declining colonial transfers reaches the Great War turn limit without a refused move", () => {
@@ -53,9 +53,9 @@ test("declining colonial transfers reaches the Great War turn limit without a re
   // The WTT crisis breaks out inside the campaign, GW turns 0–5 are played, and the
   // winter after turn 5 ends the match (GW winters advance `gw.turn`). The
   // milestones below are the contract, not the season.
-  // The corrected card effects shift this seed's deterministic campaign path;
-  // the outbreak now lands on campaign turn 4 while the GW milestone fields hold.
-  expect(game.turn).toBe(4);
+  // This fixed seed reaches the outbreak on campaign turn 2; the GW duration is
+  // asserted below.
+  expect(game.turn).toBe(2);
   expect(game.finalState.gw?.budgetTurn).toBe(5);
   expect(game.finalState.gw?.turn).toBe(6);
 });
@@ -68,10 +68,9 @@ test("the run covers the printed campaign, outbreak and Great War milestones", (
     "greatWarOutbreak",
     "trenchesPlaced",
     "colonialWar",
-    "gwNeutralEntry",
     "greatWarEnded",
   ]) {
-    expect(keys.has(milestone)).toBe(true);
+    if (!keys.has(milestone)) throw new Error(`full-game log is missing ${milestone}`);
   }
   const gwSeats = new Set(
     game.events

@@ -136,7 +136,7 @@ describe("Aux Armes, Citoyens! declaration entitlement", () => {
     expect(G.war?.defenderAllies).toContain("UK");
     expect(G.war?.budgets.UK).toBe(warBudgetFor(G, "UK", 3));
     expect(G.powers.UK.hand).not.toContain("IE-H-UK-3");
-    expect(G.discard).toContain("IE-H-UK-3");
+    expect(G.war?.defenderBudgetCards).toContainEqual({power: "UK", card: "IE-H-UK-3"});
   });
 
   test("a volunteer defending a lone non-player becomes its primary", () => {
@@ -145,6 +145,7 @@ describe("Aux Armes, Citoyens! declaration entitlement", () => {
     G.war = createWarState(G, "FR", "Denmark", "conquest", ["schleswig-holstein"], 3, {
       minor: {minor: "Denmark", ally: null},
     });
+    G.war.status = "alliance";
     G.war.allowNeutralJoin = true;
     expect(applyNeutralJoin(G, G.war, "UK", {cardId: "IE-H-UK-3"}).applied).toBe(true);
     // 13.4/13.4.2: the first player defender is the non-player's primary.

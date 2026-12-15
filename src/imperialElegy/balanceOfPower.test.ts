@@ -213,6 +213,7 @@ describe("settlement after the UK becomes the primary defender", () => {
     const ukHand = G.powers.UK.hand.length;
 
     // 14.1: occupying the primary belligerent's capital ends the war; that capital is now London.
+    G.war!.status = "maneuver";
     G.spaces.london.occupiedBy = "GE";
     expect(resolveWar(G, makeCtx([], seat("GE")), [])).toBeUndefined();
 
@@ -241,6 +242,7 @@ describe("settlement after the UK becomes the primary defender", () => {
     warOnFrance(G);
     acceptBalanceOfPower(G);
     // The UK loses its capital: the attacker's treaty options target the UK.
+    G.war!.status = "victory";
     G.spaces.london.occupiedBy = "GE";
     const victory = classifyVictory(G, G.war!);
     expect(victory.primary).toBe("major");

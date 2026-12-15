@@ -44,6 +44,7 @@ const liberationWar = (G: ImperialElegyState): WarState => {
   G.spaces.berlin.occupiedBy = "GE";
   G.spaces.vienna.occupiedBy = "GE";
   const war = createWarState(G, "GE", "AU", "liberation", ["berlin"], 2);
+  war.status = "victory";
   G.war = war;
   return war;
 };

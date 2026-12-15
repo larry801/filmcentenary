@@ -206,6 +206,7 @@ describe("3.4.1 free demobilization naval move", () => {
     // RU wins a major victory over AU: the winner side receives the 17.0 free
     // redeployment / naval movement actions.
     G.war = createWarState(G, "RU", "AU", "conquest", ["bohemia"], 2);
+    G.war.status = "victory";
     expect(resolveWar(G, ctx, [])).toBeUndefined();
     expect(G.war).toBeNull();
     expect(G.pending?.kind).toBe("demobilizationFreeAction");

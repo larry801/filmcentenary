@@ -237,7 +237,7 @@ describe("cardAvailability", () => {
     expect(a.reasons).toContain("Resolve the pending decision first.");
   });
 
-  test("Impulsive Ruler shows its response control when the WTT trigger is live", () => {
+  test("Impulsive Ruler only shows its response control when the WTT trigger is live", () => {
     const G = game(0);
     G.powers.GE.hand = ["IE-A105"];
     G.flags.wttIncreasedTurn = G.turn;

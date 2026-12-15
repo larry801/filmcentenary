@@ -107,17 +107,16 @@ test("playResponseCard rejects a non-response card", () => {
   expect(JSON.stringify(G)).toBe(before);
 });
 
-test("playResponseCard rejects an out-of-turn seat", () => {
+test("a different holder may play a response at the printed power's impulse", () => {
   const G = fresh();
   G.phase = "action";
   G.activePower = "GE";
   G.cpRemaining = 0;
   G.powers.UK.hand = ["IE-A041"];
-  const before = JSON.stringify(G);
 
-  expect(playResponseCard(G, makeCtx("1"), "IE-A041")).toBe(INVALID_MOVE);
-
-  expect(JSON.stringify(G)).toBe(before);
+  expect(playResponseCard(G, makeCtx("1"), "IE-A041")).toBeUndefined();
+  expect(G.powers.GE.flags.landDrm).toBe(1);
+  expect(G.powers.UK.flags.landDrm).toBeUndefined();
 });
 
 test("playResponseCard rejects a play while CP remains", () => {
@@ -206,7 +205,7 @@ test("naval battle combat-card window plays a naval card exactly once", () => {
   resolvePending(G, ctx, "card:IE-A061");
 
   expect(G.powers.UK.hand).not.toContain("IE-A061");
-  expect(G.discard.filter((id) => id === "IE-A061")).toHaveLength(1);
+  expect(G.removed.filter((id) => id === "IE-A061")).toHaveLength(1);
   // Ironclads is worth +2, applied once not per window; the defender's card window keeps the battle live.
   const resolved = G.battle;
   expect(resolved).not.toBeNull();

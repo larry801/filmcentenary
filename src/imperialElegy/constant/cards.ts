@@ -123,6 +123,8 @@ export interface CardDef {
    * `engine/playability.ts#removesAfterPlay`.
    */
   remove?: boolean;
+  /** Remove the card after its printed event, response, or combat use resolves. */
+  removeAfterEvent?: boolean;
   /**
    * "Remove from the game if played during or after turn N" (A069 Concert of
    * Europe); before that turn it discards as usual.

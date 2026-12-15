@@ -300,7 +300,7 @@ describe("Imperial Elegy board controls", () => {
     };
     const belligerent = html(G, "0");
     expect(belligerent).toContain("data-testid=\"ie-war\"");
-    expect(belligerent).toContain("开始机动");
+    expect(belligerent).toContain("设定战争目标");
     expect(belligerent).not.toContain("召唤盟友");
     expect(belligerent).toContain("设定战争目标");
     G.war.status = "alliance";
@@ -548,6 +548,7 @@ describe("Imperial Elegy board controls", () => {
     G.phase = "wartime";
     G.activePower = "FR";
     G.war = createWarState(G, "AU", "FR", "conquest", ["provence"], 2);
+    G.war.status = "victory";
     G.war.victor = "defender";
     G.spaces.bohemia.occupiedBy = "FR";
     expect(resolveWar(G, {...testCtx, playerID: "2"})).toBeUndefined();

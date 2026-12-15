@@ -39,6 +39,7 @@ const settleMajorWar = (G: ImperialElegyState, ctx: Ctx): WarState => {
   G.spaces.bohemia.occupiedBy = "GE";
   G.spaces.vienna.occupiedBy = "GE";
   const war = createWarState(G, "GE", "AU", "conquest", ["bohemia"], 2);
+  war.status = "victory";
   G.war = war;
   expect(resolveWar(G, ctx, [])).toBeUndefined();
   expect(G.war).toBeNull();
@@ -199,6 +200,7 @@ describe("17.0 free demobilization actions", () => {
     G.spaces.bohemia.occupiedBy = "GE";
     G.spaces.berlin.occupiedBy = "UK";
     G.war = createWarState(G, "GE", "UK", "conquest", ["malta"], 2);
+    G.war.status = "victory";
     expect(resolveWar(G, ctx, [])).toBeUndefined();
 
     expect(G.pending?.kind).toBe("demobilizationFreeAction");

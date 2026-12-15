@@ -205,8 +205,10 @@ describe("14.3 initiative roll-off", () => {
       G.war.status = "alliance";
       G.phase = "wartime";
       G.activePower = "FR";
+      G.powers.FR.government = "thirdRepublic";
       G.powers.FR.industry = 3;
       G.powers.UK.industry = 3;
+      G.war.defenderSetupDone = true;
       // Same 2-CP card and the same industry: only a roll-off separates them.
       G.war.budgets = {FR: 5, UK: 5};
       expect(startWarManeuver(G, makeCtx(dice, seat("FR")))).toBeUndefined();

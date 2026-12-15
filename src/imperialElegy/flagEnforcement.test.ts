@@ -438,9 +438,12 @@ describe("A093 Nicholas II", () => {
     if (nicholas) {
       G.powers.RU.hand.push("IE-A093");
       expect(playCard(G, makeCtx([3], seat("RU")), "IE-A093", "event")).toBeUndefined();
+      expect(G.removed).toContain("IE-A093");
     }
     G.phase = "action";
     G.activePower = "RU";
+    G.cpRemaining = 0;
+    G.powers.RU.flags.actionCpSpentThisImpulse = false;
     G.powers.RU.hand.push("IE-H-RU-10");
     const before = G.powers.RU.stability;
     expect(playCard(G, makeCtx([roll], seat("RU")), "IE-H-RU-10", "event")).toBeUndefined();

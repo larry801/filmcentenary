@@ -8,6 +8,8 @@ import {Ctx} from "boardgame.io";
 import {ImperialElegyState, PendingOption, Power, POWERS, SpaceId, Unit} from "../types";
 import {SPACES, TSRR_ROUTE, isNavalBox, portBoxes, spaceLabel} from "../constant/spaces";
 import {MINOR_POWER_HOMES} from "../constant/setup";
+import {scenarioOf} from "../constant/scenarios";
+import {canJoinAlliance, sideOfAllianceBox} from "../engine/alliance";
 import {cpBudgetFor, deployReserveSpaceProblem, friendlySpace, gwAllyImpulseFor, hasLoc, isArmyKind, isHomeSpace, landStackingLimit, landUnitsIn, minorAlliesOf, navalUnitsIn, ownsKey, warDeclarationEntitlement} from "../engine/rules";
 import {CARD_BY_ID, cardById, decadeLabel} from "../engine/deck";
 import {Decade} from "../constant/cards";
@@ -1202,10 +1204,10 @@ export const useBoardModel = ({
         break;
       }
       case "gwMarch":
-        if (sources.length === 1) doAction(() => moves.gwMarch(sources[0], target), {label: label("Great War march", "大战行军")});
+        if (sources.length > 0) doAction(() => moves.gwMarch(sources.length === 1 ? sources[0] : sources, target), {label: label("Great War march", "大战行军")});
         break;
       case "gwRail":
-        if (sources.length === 1) doAction(() => moves.gwRail(sources[0], target), {label: label("Great War rail", "大战铁路")});
+        if (sources.length > 0) doAction(() => moves.gwRail(sources.length === 1 ? sources[0] : sources, target), {label: label("Great War rail", "大战铁路")});
         break;
       case "amphibious":
         doAction(() => moves.amphibiousAssault(from, target, sources), {label: label("Amphibious assault", "两栖突击")});
@@ -1443,12 +1445,30 @@ export const useBoardModel = ({
   const warStatusLabel = war ? warStatusLabels[war.status] ?? war.status : "";
   const warAimLabel = (aim: string | null): string =>
     aim === "conquest" ? t.conquest : aim === "liberation" ? t.liberation : aim === "unification" ? t.unification : "—";
-  const callableAllies = war?.status === "alliance" && viewer !== null && war.forbidPlayerJoins !== true
-    ? POWER_KEYS.filter((p) => p !== viewer && !warBelligerents.includes(p) && (handCounts[p] ?? G.powers[p].hand.length) > 0 &&
-      !joinBreaksTruce(G, war, p, viewer === war.attacker ? "attacker" : "defender"))
+  const callableAllies = war?.status === "alliance" && viewer !== null && war.forbidPlayerJoins !== true &&
+    (viewer === war.attacker || viewer === war.defender) &&
+    !(viewer === war.defender && war.defenderSetupDone === true)
+    ? POWER_KEYS.filter((power) => {
+        if (
+          power === viewer || G.powers[power]?.eliminated || warBelligerents.includes(power) ||
+          (handCounts[power] ?? G.powers[power].hand.length) === 0 ||
+          (war.refusedAllies ?? []).includes(power) ||
+          joinBreaksTruce(G, war, power, viewer === war.attacker ? "attacker" : "defender")
+        ) return false;
+        const callerSide = sideOfAllianceBox(G.powers[viewer].alliance);
+        const candidateSide = sideOfAllianceBox(G.powers[power].alliance);
+        if (callerSide !== null && candidateSide === callerSide) return true;
+        const statusQuo = viewer === "UK" && war.defender === "UK";
+        if (!statusQuo || candidateSide !== null) return false;
+        const attackerSide = sideOfAllianceBox(G.powers[war.attacker].alliance);
+        return (["te", "ta"] as const).some((side) =>
+          side !== attackerSide && canJoinAlliance(G, power, side),
+        );
+      })
     : [];
   const warAllyValue = callableAllies.includes(warAlly) ? warAlly : callableAllies[0];
   const callableMinors = war?.status === "alliance" && viewer !== null && (viewer === war.attacker || viewer === war.defender)
+    && !(viewer === war.defender && war.defenderSetupDone === true)
     ? [
       // 14.0: "all minor power allies, and a unified Italy, join the war at the primary
       // belligerent's discretion."  Italy has no `MINOR_POWER_HOMES` row, so it is explicit.
@@ -1543,7 +1563,7 @@ export const useBoardModel = ({
     : gwSideAllies[0] ?? "";
   const gwTransferAmountValue = 1;
   const canGwTransfer = Boolean(
-    viewer !== null && me !== null && gw !== null && phase === "gwPlanning" && isActive && pending === null &&
+    viewer !== null && me !== null && gw !== null && phase === "gwPlanning" && pending === null &&
     !eliminated && gwTransferToValue !== "" && gwTransferAmountValue <= (me.gwBudget ?? 0) &&
     me.flags.gwCpTransferDone !== true,
   );
@@ -1562,7 +1582,8 @@ export const useBoardModel = ({
   })();
   const canGwOrder = Boolean(
     viewer !== null && gw !== null && gwOrderSide !== null && gw.turn === 0 &&
-    phase === "gwPlanning" && pending === null && !eliminated && gwOrderMembers.length >= 2 &&
+    phase === "gwPlanning" && scenarioOf(G).special.gwTutorial === undefined &&
+    pending === null && !eliminated && gwOrderMembers.length >= 2 &&
     (gw.orderChoice?.[gwOrderSide] ?? null) === null,
   );
   const gwUsSide: "te" | "ta" | null = G.flags.usSide === "te" || G.flags.usSide === "ta" ? G.flags.usSide : null;

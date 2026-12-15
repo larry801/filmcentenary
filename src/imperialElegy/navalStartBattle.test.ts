@@ -13,7 +13,7 @@ import {placeUnit, removeUnit} from "./engine/effects";
 import {navalUnitsIn} from "./engine/rules";
 import {beginNavalStartBattles, navalStartContacts} from "./engine/combat";
 import {startGwManeuver} from "./engine/greatWarFlow";
-import {declareWar, resolvePending, startWarManeuver} from "./moves";
+import {chooseWarAim, declareWar, resolvePending, startWarManeuver} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -179,6 +179,8 @@ describe("15.1 start-of-maneuver naval battles", () => {
     placeUnit(G, "FR", "squadron", "baltic-sea", 2);
 
     expect(declareWar(G, makeCtx([], seat("GE")), "FR", "conquest", ["alsace-lorraine"], 2)).toBeUndefined();
+    expect(chooseWarAim(G, makeCtx([], seat("GE")), "conquest")).toBeUndefined();
+    G.war!.defenderSetupDone = true;
     expect(startWarManeuver(G, makeCtx([], seat("GE")))).toBeUndefined();
     expect(G.war!.status).toBe("maneuver");
     expect(G.pending?.kind).toBe("navalAvoid");

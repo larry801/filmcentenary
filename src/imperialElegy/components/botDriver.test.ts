@@ -11,6 +11,7 @@ import type {Ctx} from "boardgame.io";
 import {ImperialElegyGameDef} from "../game";
 import {setupImperialElegy} from "../engine/setup";
 import {botEscapeMoveFor, botOwedNow, botResponseFor} from "../engine/botSeat";
+import {createWarState} from "../engine/limitedWar";
 import {POWERS, type ImperialElegyState, type Power} from "../types";
 import {botSubmissionStep, powerForPlayer, type BotFailure} from "./botDriver";
 
@@ -189,6 +190,12 @@ describe("driver labels", () => {
     const G = fresh();
     for (const phase of ["action", "wartime", "prep", "diplomacy", "end", "gwPlanning", "gwManeuver", "gwWinter"]) {
       const state = {...G, phase, pending: null} as ImperialElegyState;
+      if (phase === "wartime") {
+        state.war = createWarState(state, "GE", "FR", "conquest", ["alsace-lorraine"], 2);
+        state.war.status = "maneuver";
+        state.war.budgets.GE = 2;
+        state.activePower = "GE";
+      }
       const escape = botEscapeMoveFor(state, "GE");
       expect(escape).not.toBeNull();
       expect(typeof escape?.move).toBe("string");

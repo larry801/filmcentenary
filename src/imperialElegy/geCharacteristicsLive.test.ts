@@ -14,6 +14,7 @@ import {placeUnit} from "./engine/effects";
 import {recomputeTracks} from "./engine/rules";
 import {
   beginEndPhase,
+  chooseWarAim,
   declareWar,
   deployReserves,
   gwDeploy,
@@ -97,8 +98,18 @@ const startUnificationWar = (G: ImperialElegyState): void => {
   G.spaces.bavaria.control = "AU";
   const ctx = makeCtx([3], seat("GE"));
   expect(declareWar(G, ctx, "AU", "unification", ["bavaria"], 2)).toBeUndefined();
+  expect(chooseWarAim(G, ctx, "unification")).toBeUndefined();
+  G.war!.defenderSetupDone = true;
   expect(startWarManeuver(G, ctx)).toBeUndefined();
   expect(G.war?.status).toBe("maneuver");
+};
+
+const enterSettlementWindow = (G: ImperialElegyState): void => {
+  if (!G.war) throw new Error("Expected an active war");
+  G.war.status = "maneuver";
+  G.war.defenderSetupDone = true;
+  G.war.passed = [G.war.attacker, G.war.defender, ...G.war.attackerAllies, ...G.war.defenderAllies]
+    .filter((power): power is Power => POWERS.includes(power as Power));
 };
 
 /** Resolve the end phase, choosing `bloodAndIron` from `pick` when offered. */
@@ -222,6 +233,7 @@ describe("33.1 German Confederation", () => {
     G.spaces.bavaria.control = "Bavaria";
     G.spaces.bavaria.ally = "GE";
     placeUnit(G, "Bavaria", "army", "bavaria", 2);
+    enterSettlementWindow(G);
 
     expect(resolveWar(G, ctx, [])).toBeUndefined();
 
@@ -255,6 +267,7 @@ describe("33.1 German Confederation", () => {
     expect(declareWar(G, ctx, "AU", "unification", ["saxony"], 2)).toBeUndefined();
     G.spaces.saxony.control = "Saxony";
     G.spaces.saxony.ally = "GE";
+    enterSettlementWindow(G);
 
     expect(resolveWar(G, ctx, [])).toBeUndefined();
     expect(G.pending?.kind).toBe("germanConfederation");
@@ -278,6 +291,7 @@ describe("33.1 German Confederation", () => {
     G.spaces.bavaria.control = "Bavaria";
     G.spaces.bavaria.ally = "AU";
     G.spaces.bavaria.occupiedBy = "GE";
+    enterSettlementWindow(G);
 
     expect(resolveWar(G, ctx, [{option: "realignment"}])).toBeUndefined();
     expect(G.spaces.bavaria.ally).toBe("GE");
@@ -298,6 +312,7 @@ describe("33.1 German Confederation", () => {
     G.spaces.bohemia.occupiedBy = "GE";
     G.spaces.bavaria.control = "Bavaria";
     G.spaces.bavaria.ally = "GE";
+    enterSettlementWindow(G);
 
     expect(resolveWar(G, ctx, [])).toBeUndefined();
     expect(G.pending?.kind).not.toBe("germanConfederation");
