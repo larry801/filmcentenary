@@ -63,6 +63,14 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
             return [autoOption(), ...spanishRoadLeaderTargets(G)
                 .map((id) => ({value: id, label: leaderName(id, locale())}))];
         }
+        case "vq-013": {
+            if (power === "ottoman") return [autoOption()];
+            return [autoOption(), ...SPACES
+                .filter((space) => G.spaces[space.id].control === power && G.spaces[space.id].siege === undefined &&
+                    !G.spaces[space.id].unrest &&
+                    ownersWithLand(G, space.id).every((owner) => !isPower(owner) || owner === power))
+                .map((space) => spaceOption(space.id))];
+        }
         case "vq-015":
             return Object.keys(G.worldCaptains).map(captainOption);
         case "vq-058": {

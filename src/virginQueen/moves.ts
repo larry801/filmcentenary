@@ -2598,6 +2598,46 @@ const resolveRulerFallsIll = (G: VQGame, ctx: Ctx, p: Power, target?: string): v
     pushLog(G, `Ruler Falls Ill discards ${cardById(card).name} from ${powerLabel(targetPower)}.`);
 };
 
+/** #13 Reiters event mode: remove two mercenaries (Ottoman) or place two/four. */
+const reitersEligibleSpace = (G: VQGame, p: Power, space: string): boolean => {
+    const state = G.spaces[space];
+    if (state === undefined || state.control !== p || state.siege !== undefined || state.unrest) return false;
+    return ownersWithLand(G, space).every((owner) => !isPower(owner) || owner === p);
+};
+
+const resolveReitersEvent = (G: VQGame, p: Power, target?: string): void => {
+    if (p === "ottoman") {
+        const spaces = target !== undefined && G.spaces[target] !== undefined
+            ? [target] : SPACES.map((space) => space.id);
+        let remaining = 2;
+        for (const id of spaces) {
+            if (remaining === 0) break;
+            const state = G.spaces[id];
+            if (state === undefined) continue;
+            for (const owner of Object.keys(state.land) as Controller[]) {
+                if (remaining === 0) break;
+                const stack = state.land[owner];
+                if (stack === undefined) continue;
+                const take = Math.min(remaining, stack.merc);
+                if (take <= 0) continue;
+                takeLandUnitsFromStack(G, id, owner, "merc", take);
+                cleanupLand(G, id, owner);
+                remaining -= take;
+            }
+        }
+        pushLog(G, `Reiters remove ${2 - remaining} mercenary unit(s) from the map.`);
+        return;
+    }
+    const space = target !== undefined && reitersEligibleSpace(G, p, target)
+        ? target
+        : SPACES.find((candidate) => reitersEligibleSpace(G, p, candidate.id))?.id;
+    if (space === undefined) return;
+    const nearHre = SPACES.some((candidate) =>
+        spaceHomes(candidate).includes("hre") && (landDistance(space, candidate.id) ?? 99) <= 2);
+    const placed = addLandFromPool(G, space, p, "merc", nearHre ? 4 : 2);
+    pushLog(G, `Reiters place ${placed} mercenary unit(s) in ${SPACE_BY_ID[space].name}.`);
+};
+
 const resolveJeanne = (G: VQGame, ctx: Ctx, target?: string): void => {
     const rebellion = target !== undefined && SPACE_BY_ID[target] !== undefined && SPACE_BY_ID[target].area === "france" &&
         rebellionTargets(G).includes(target)
@@ -4580,6 +4620,8 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
         resolveSeaBeggars(G, ctx, target);
     } else if (handler === "jeanneOfNavarre") {
         resolveJeanne(G, ctx, target);
+    } else if (handler === "reiters") {
+        resolveReitersEvent(G, p, target);
     } else if (handler === "card025") {
         resolveUnrestInRealm(G, target);
     } else if (handler === "diplomaticFauxPas") {
@@ -4818,7 +4860,7 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         return INVALID_MOVE;
     }
     if (args.asEvent === true && timedResponseCard && !isBeaconFires && !tutorialEvent && G.cardWindow?.kind !== "response" &&
-        !["experiencedNavigator", "maryQueenOfScots", "sirEdwardStafford", "scurvy", "storms", "spanishFury", "sack", "dragutFalls", "gregorianCalendar", "borderReivers", "jeanneOfNavarre", "sultansHarem"].includes(cardHandler)) {
+        !["experiencedNavigator", "maryQueenOfScots", "sirEdwardStafford", "scurvy", "storms", "spanishFury", "sack", "dragutFalls", "gregorianCalendar", "borderReivers", "jeanneOfNavarre", "sultansHarem", "reiters"].includes(cardHandler)) {
         return INVALID_MOVE;
     }
     if (args.asEvent === true && (cardHandler === "scurvy" || cardHandler === "storms")) {

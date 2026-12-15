@@ -1,6 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
 import {chooseBattle, startBattle} from "./combat";
+import {playCard} from "./moves";
 import {setupGame} from "./util";
 
 const context = (playerID: string): Ctx => ({
@@ -48,6 +49,34 @@ describe("Reiters (card #13)", () => {
         expect(G.spaces.ghent.land.england?.merc).toBe(4);
     });
 
+    it("plays as an event to place two mercenaries (four near the HRE)", () => {
+        const G = game();
+        G.powers.england.cards = ["vq-013"];
+        G.spaces.london.control = "england";
+        G.spaces.london.unrest = false;
+        G.spaces.london.siege = undefined;
+        G.spaces.london.land = {};
+        expect(playCard(G, context("2"), {cardId: "vq-013", asEvent: true, target: "london"})).toBeUndefined();
+        expect(G.spaces.london.land.england?.merc).toBe(2);
+
+        const G2 = game();
+        G2.powers.england.cards = ["vq-013"];
+        G2.spaces.ghent.control = "england";
+        G2.spaces.ghent.unrest = false;
+        G2.spaces.ghent.siege = undefined;
+        G2.spaces.ghent.land = {};
+        expect(playCard(G2, context("2"), {cardId: "vq-013", asEvent: true, target: "ghent"})).toBeUndefined();
+        expect(G2.spaces.ghent.land.england?.merc).toBe(4);
+    });
+
+    it("lets the Ottoman remove two mercenaries as an event", () => {
+        const G = game();
+        G.powers.ottoman.cards = ["vq-013"];
+        G.spaces.sofia.land.ottoman = {regular: 0, merc: 2, cav: 0};
+        expect(playCard(G, context("0"), {cardId: "vq-013", asEvent: true, target: "sofia"})).toBeUndefined();
+        expect(G.spaces.sofia.land.ottoman?.merc ?? 0).toBe(0);
+    });
+
     it("lets the Ottoman remove two mercenaries anywhere", () => {
         const G = game();
         G.powers.ottoman.cards = ["vq-013"];
@@ -65,6 +94,6 @@ describe("Reiters (card #13)", () => {
         chooseBattle(G, context("1"), {choice: "done"});
         expect(chooseBattle(G, context("0"), {choice: "card:vq-013"})).toBeUndefined();
 
-        expect(G.spaces.sofia.land.ottoman?.merc).toBe(0);
+        expect(G.spaces.sofia.land.ottoman?.merc ?? 0).toBe(0);
     });
 });

@@ -471,6 +471,11 @@ export const navalEnemies = (G: VQGame, location: string, attacker: Power): Powe
 export const resolveNavalCombatEnemy = (G: VQGame, ctx: Ctx, location: string, attacker: Power, enemy: Power): void => {
     if (presentAt(G, location, [attacker]) === 0) return;
     if (presentAt(G, location, [enemy]) === 0) return;
+    // #11 Dragut Falls may be played when Dragut actually fights in a battle.
+    if (leadersAt(G, location).includes("dragut") &&
+        [attacker, enemy].includes(leaderPower(G, "dragut") ?? "independent" as never)) {
+        G.dragutFought = true;
+    }
     const port = !isSeaZone(location);
     const aDice = navalCombatDice(G, location, [attacker], false);
     recordBattle(ctx, "navalBattle", attacker, enemy);

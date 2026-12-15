@@ -5420,6 +5420,8 @@ export const continueTargets = (G: VQGame, pending: NonNullable<VQGame["pendingC
         });
 
 export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): boolean => {
+    // #11 Dragut Falls: a port assault involving Dragut is a battle.
+    if (leadersAt(G, space).includes("dragut")) G.dragutFought = true;
     const s = G.spaces[space];
     const siege = s.siege;
     if (siege === undefined || !besiegerOwners(G, space).includes(p)) {
