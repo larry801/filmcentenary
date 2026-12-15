@@ -1641,16 +1641,13 @@ export const chooseAbjuration = (G: VQGame, ctx: Ctx, args: {power: Power}): voi
 /** #29 Muscovy Company: extra card draws next year (and two years later for England). */
 /** #22 Genoese Bankers, option 1: draw two now, one fewer next year. */
 /** #32 Calvinist Zeal, option 1: seven attempts in France and the Netherlands. */
-/** #5 Papal Bull: resolve the Papacy; an ally may make Catholic attempts. */
-const resolvePapalBull = (G: VQGame, ctx: Ctx, target?: string): void => {
-    if (!G.minorDiplomacyResolved.includes("papacy")) resolveMinorDiplomacy(G, ctx, "papacy");
+/** #5 Papal Bull: the Papal ally chooses and applies one printed benefit. */
+const applyPapalBullBenefit = (G: VQGame, ctx: Ctx, ally: Power, target?: string): void => {
     // The printed event explicitly allows the Papal ally to choose no effect.
     if (target === "skip") return;
     // Scenario Book p. 5, Tutorial special rule 5: the first three benefits
     // are not available; only recovering Holy League (or nothing) is legal.
     if (G.scenario === "tutorial" && target !== "holyLeague") return;
-    const ally = POWERS.find((power) => G.powers[power].alliedMinors.includes("papacy") && ownerOf(G, power) !== undefined);
-    if (ally === undefined) return;
     if (target === "excommunicate") {
         if (G.elizabethExcommunicated) return;
         G.elizabethExcommunicated = true;
@@ -1685,6 +1682,30 @@ const resolvePapalBull = (G: VQGame, ctx: Ctx, target?: string): void => {
             .sort((a, b) => b.count - a.count)[0].id;
     resolveConversions(G, ctx, ally, "catholic", area, 7);
     pushLog(G, `Papal Bull: ${powerLabel(ally)} makes seven Catholic attempts in ${area}.`);
+};
+
+/**
+ * Resolve the Papacy first (the card's immediate effect), then let the Papal
+ * ally choose the benefit.  When the card player is not that ally, the choice
+ * is opened through the cardEvent stage for the ally's seat.
+ */
+const beginPapalBull = (G: VQGame, ctx: Ctx, p: Power, cardId: string, target?: string): void => {
+    // Scenario Book FAQ #5: if the Papacy's Diplomatic Status was already
+    // resolved this turn, ignore the event entirely (the mandatory-event 2 CP
+    // still applies after resolution).
+    if (G.minorDiplomacyResolved.includes("papacy")) {
+        pushLog(G, "Papal Bull has no effect: the Papacy was already resolved this turn.");
+        return;
+    }
+    resolveMinorDiplomacy(G, ctx, "papacy");
+    const ally = POWERS.find((power) => G.powers[power].alliedMinors.includes("papacy") && ownerOf(G, power) !== undefined);
+    if (ally === undefined) return;
+    if (ownerOf(G, ally) === ownerOf(G, p)) {
+        applyPapalBullBenefit(G, ctx, ally, target);
+        return;
+    }
+    G.pendingCardEvent = {kind: "papalBull", cardId, power: p, responding: ally, step: "effect"};
+    eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, ally)!]: "cardEvent"}});
 };
 
 const resolveCalvinistZeal = (G: VQGame, ctx: Ctx, target?: string): void => {
@@ -4667,7 +4688,7 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
     } else if (handler === "calvinistZeal") {
         resolveCalvinistZeal(G, ctx, target);
     } else if (handler === "papalBull") {
-        resolvePapalBull(G, ctx, target);
+        beginPapalBull(G, ctx, p, cardId, target);
     } else if (handler === "aSmallAid") {
         resolveSmallAid(G, target);
     } else if (handler === "germanRecruitmentCurtailed") {
@@ -4724,6 +4745,12 @@ export const chooseCardEvent = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
         delete G.pendingCardEvent;
         eventsOf(ctx).endStage();
         chooseTreasureFleetConvoy(G, ctx, args.choice === "auto" ? undefined : args.choice);
+        return;
+    }
+    if (pending.kind === "papalBull") {
+        delete G.pendingCardEvent;
+        eventsOf(ctx).endStage();
+        applyPapalBullBenefit(G, ctx, pending.responding, args.choice);
         return;
     }
     delete G.pendingCardEvent;

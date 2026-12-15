@@ -1012,6 +1012,12 @@ export interface VQGame {
         power: Power;
         responding: "spain";
         step: "effect";
+    } | {
+        kind: "papalBull";
+        cardId: string;
+        power: Power;
+        responding: Power;
+        step: "effect";
     };
     pendingTutorialEvent?: {
         cardId: string;
