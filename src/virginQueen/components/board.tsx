@@ -10,6 +10,8 @@ import {PendingEspionagePanel} from "./board/PendingPanels/EspionagePanel";
 import {PendingAbjurationPanel} from "./board/PendingPanels/AbjurationPanel";
 import {PendingCityRebelsPanel} from "./board/PendingPanels/CityRebelsPanel";
 import {PendingConversionPanel} from "./board/PendingPanels/ConversionPanel";
+import {PendingGouvernantePanel} from "./board/PendingPanels/GouvernantePanel";
+import {PendingBlackQueenPanel} from "./board/PendingPanels/BlackQueenPanel";
 import {PendingScienceTreasurePanel} from "./board/PendingPanels/ScienceTreasurePanel";
 import {PendingGregorianPanel} from "./board/PendingPanels/GregorianPanel";
 import {PendingCardEventPanel} from "./board/PendingPanels/CardEventPanel";
@@ -62,12 +64,44 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
                 onBid={(bid) => moves.choosePolishBid({bid})}
                 switchToTab={bidder !== undefined ? switchToTab(bidder) : undefined}/>;
         }
+        if (G.pendingNavigation) {
+            const pending = G.pendingNavigation;
+            const holder = ownerOf(G, pending.holder) === playerID;
+            return <VqStack spacing="sm">
+                <VqText>{vqLocale === "en" ? "Scurvy (#45)" : "坏血病 (#45)"}</VqText>
+                <VqText variant="caption">{G.lastRolls}</VqText>
+                {holder && <>
+                    <VqButton variant="primary" small onClick={() => moves.respondNavigation({choice: "play"})}>-1</VqButton>
+                    <VqButton small onClick={() => moves.declineNavigationResponse()}>{vqLocale === "en" ? "Decline" : "放弃"}</VqButton>
+                </>}
+            </VqStack>;
+        }
+        if (G.pendingTreasureFleet) {
+            const pending = G.pendingTreasureFleet;
+            const holder = ownerOf(G, pending.power) === playerID;
+            return <VqStack spacing="sm">
+                <VqText>{vqLocale === "en" ? "Treasure Fleet (#38)" : "宝藏船队 (#38)"}</VqText>
+                <VqText variant="caption">{G.lastRolls}</VqText>
+                {holder ? <VqStack direction="row" spacing="sm" wrap>
+                    <VqButton variant="primary" small onClick={() => moves.respondTreasureFleetReroll({choice: "reroll"})}>
+                        {vqLocale === "en" ? "Reroll" : "重掷"}
+                    </VqButton>
+                    <VqButton small onClick={() => moves.respondTreasureFleetReroll({choice: "keep"})}>
+                        {vqLocale === "en" ? "Keep" : "保留"}
+                    </VqButton>
+                </VqStack> : <VqText variant="caption">
+                    {vqLocale === "en" ? "Waiting for England to decide." : "等待英格兰决定。"}
+                </VqText>}
+            </VqStack>;
+        }
+        if (G.pendingBlackQueen) return <PendingBlackQueenPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingEspionage) return <PendingEspionagePanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingTribute) return <PendingTributePanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingAbjuration) return <PendingAbjurationPanel G={G} moves={moves} playerID={playerID}
             selectedPower={selectedAbjurationPower} onSelect={setSelectedAbjurationPower}/>;
         if (G.pendingCityRebels) return <PendingCityRebelsPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingConversion) return <PendingConversionPanel G={G} moves={moves} playerID={playerID} ctx={ctx}/>;
+        if (G.pendingGouvernante) return <PendingGouvernantePanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingScienceTreasure) return <PendingScienceTreasurePanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingMutiny) return <PendingMutinyPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.gregorianResponse) return <PendingGregorianPanel G={G} moves={moves} playerID={playerID}

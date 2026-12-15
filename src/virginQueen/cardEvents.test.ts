@@ -9,7 +9,7 @@ import {VQGame} from "./constant/general";
 import {VirginQueenGameDef} from "./game";
 import {buildExpedition, chooseCardEvent, endImpulse, playCard, playTreasure} from "./moves";
 import {ownerOf} from "./ownership";
-import {setupGame} from "./util";
+import {setWar, setupGame} from "./util";
 
 const context = (die = 6, numPlayers = 6): Ctx => ({
     numPlayers, phase: "action", currentPlayer: "0", playerID: "0",
@@ -237,10 +237,11 @@ describe("Grand Vizier event cancellation", () => {
         G.powers.france.cards = ["vq-033"];
         G.powers.england.cards = ["vq-058"];
         G.powers.ottoman.cards = [];
-        G.betrothals = [{male: "henryIII", female: "elizabeth"}];
+        setWar(G, "france", "protestant");
         const france = {...context(), currentPlayer: "3", playerID: "3"} as Ctx;
 
-        playCard(G, france, {cardId: "vq-033", asEvent: true});
+        const played = playCard(G, france, {cardId: "vq-033", asEvent: true});
+        expect(played).toBeUndefined();
         expect(G.pendingCardEvent?.cardId).toBe("vq-033");
         expect(G.marriageFestivities).toBeUndefined();
         expect(cardEventOptions(G, 6).find((option) => option.id === "cancel")?.label).toContain("纳瓦拉的珍妮");

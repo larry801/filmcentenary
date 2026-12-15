@@ -2283,6 +2283,7 @@ const zh_CN: Locale = {
             sharedCaptain: "共享 · 先到先得",
             sharedCaptainsAvailable: "共享船长（先到先得，建立探险队时归属首次赞助方）：",
             buildExpedition: "建立探险队",
+            returnHome: "返航",
             carryColony: "携带殖民地",
             patronageTitle: "赞助（每回合各一位）",
             markersLeft: "剩余 VP 标记",

@@ -2,7 +2,7 @@ import {Ctx} from "boardgame.io";
 import {deferStep, involve} from "./settlementSteps";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
-import {Controller, NavalStack, Power, POWERS, ReligionArea, VQGame, isPower, navalCount, spaceHomes} from "./constant/general";
+import {Controller, NavalStack, Power, POWERS, ReligionArea, VQGame, isPower, navalCount, powerName, spaceHomes} from "./constant/general";
 import {LEADER_BY_ID, isArmyKind, leaderIsArmy, leaderIsNaval} from "./constant/leaders";
 import {cardById} from "./constant/cards";
 import i18n from "../constant/i18n";
@@ -164,6 +164,17 @@ const operativeOptions = (G: VQGame, p: PendingEspionage, extra = false): {id: s
         .map((id) => ({id: `jesuit:${id}`, label: i18n.chain.vq.engine.neutralizeJesuit.replace("{space}", mapName(id))})) : []),
 ];
 
+/** Enemy operatives and Jesuits on England's power board that #81 may remove. */
+export const walsinghamRemovalOptions = (G: VQGame): {id: string; label: string}[] => {
+    const probe: PendingEspionage = {kind: "walsingham", power: "england", targetPower: "england", responding: "england",
+        step: "neutralize", cp: 0, remaining: 0, used: [], event: "walsingham"};
+    return operativeOptions(G, probe).filter((option) => option.id !== "informant:england");
+};
+
+/** Enemy powers eligible for Walsingham's optional +2-dice Gain Intelligence. */
+export const walsinghamBonusTargets = (G: VQGame): Power[] => POWERS.filter((target) =>
+    target !== "england" && ownerOf(G, target) !== undefined && !isActivatedMajor(G, target));
+
 const responseOptions = (G: VQGame, p: PendingEspionage): {id: string; label: string}[] => {
     const cards = G.powers[p.responding].cards;
     return [
@@ -269,12 +280,9 @@ const resolveRoll = (G: VQGame, ctx: Ctx): void => {
                 G.powers.england.ruler = "elizabethDead";
                 // Rule 21.4: a royal killed by assassination ends any betrothal.
                 G.betrothals = G.betrothals.filter((b) => b.male !== "elizabeth" && b.female !== "elizabeth");
-                // Rule 21.4 / card text: the Virgin Queen leaves the game for
-                // good.  Use the shared helper so every zone is cleared — a
-                // Home card already set aside face down in Spring used to stay
-                // there, putting one physical card in two zones at once.
-                removeCardFromGame(G, "vq-036");
-                removeCardFromGame(G, "vq-home-virgin-queen");
+                // Card #36 FAQ: if still in hand when Elizabeth is assassinated,
+                // it may only be played for CP this turn and is removed from
+                // play at the end of the turn (winter cleanup clears all zones).
                 if (espionageState(G).mary === "captured") {executeMary(G); espionageState(G).maryBonusTurn = G.year;}
             } else {
                 const loc = G.leaders[p.target!].location;
@@ -523,6 +531,14 @@ export const espionageOptions = (G: VQGame): {id: string; label: string}[] => {
         {id: "continue", label: i18n.chain.vq.engine.allowWalsingham},
     ];
     if (p.step === "mary") return [{id: "spareMary", label: i18n.chain.vq.engine.spareMary}, {id: "executeMary", label: i18n.chain.vq.engine.executeMary}];
+    if (p.step === "walsinghamBonus") {
+        const locale = i18n.getLocaleName() === "en" ? "en" : "zh_CN";
+        return [{id: "skipBonus", label: i18n.chain.vq.engine.finishIntelligence},
+            ...walsinghamBonusTargets(G).map((target) => ({
+                id: `bonus:${target}`,
+                label: `${i18n.chain.vq.empire.gainIntelligence} · ${powerName(target, locale)}`,
+            }))];
+    }
     if (p.step === "priestHoles") return [{id: "allowNeutralize", label: i18n.chain.vq.engine.allowJesuitNeutralize},
         ...(G.powers[p.responding].cards.includes("vq-090") ? [{id: "priestHoles", label: i18n.chain.vq.engine.priestHoles}] : [])];
     if (p.step === "offense") {
@@ -597,7 +613,21 @@ const afterConversions = (G: VQGame, ctx: Ctx): void => {
 
 const afterNeutralize = (G: VQGame, ctx: Ctx): void => {
     const p = G.pendingEspionage!;
-    if (p.neutralizeReturn === "walsingham") {p.neutralizedOperatives = []; p.kind = "intelligence"; p.attackBonus = 2; p.step = "responses"; beginResponses(G, ctx);}
+    if (p.neutralizeReturn === "walsingham") {
+        p.neutralizedOperatives = [];
+        if (p.walsinghamEvent) {
+            // #81 Event option 2: after removing one person, England chooses
+            // whether to conduct the optional +2-dice Gain Intelligence and
+            // which power it targets.
+            p.kind = "walsingham";
+            p.step = "walsinghamBonus";
+            p.responding = "england";
+            if (!walsinghamBonusTargets(G).length) {finish(G, ctx); return;}
+            stage(G, ctx, "england");
+            return;
+        }
+        p.kind = "intelligence"; p.attackBonus = 2; p.step = "responses"; beginResponses(G, ctx);
+    }
     else if (p.neutralizeReturn === "extraNeutralize") {p.step = "offense"; stage(G, ctx, p.power); if (p.remaining <= 0) finish(G, ctx);}
     else if (p.neutralizeReturn === "topcliffe") {
         p.remaining--;
@@ -867,7 +897,6 @@ export const chooseEspionage = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
         return;
     }
     if (p.step === "neutralize" || p.step === "extraNeutralize") {
-        if (p.step === "extraNeutralize") p.neutralizeReturn = "extraNeutralize";
         if (canRespondWithWalsingham(G, p, choice, p.step)) {
             p.walsinghamChoice = choice;
             p.walsinghamStep = p.step;
@@ -876,11 +905,25 @@ export const chooseEspionage = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
             stage(G, ctx, "england");
             return;
         }
-        const [type, target] = choice.split(":");
-        if (type === "jesuit" || type === "informant") (p.neutralizedOperatives ??= []).push(choice);
-        if (type === "jesuit") {neutralizeJesuit(G, ctx, target); return;}
-        if (type === "informant") neutralizeInformant(G, target as Power, p.power);
-        afterNeutralize(G, ctx);
+        applyNeutralizeChoice(G, ctx, choice);
+        return;
+    }
+    if (p.step === "walsinghamBonus") {
+        if (choice === "skipBonus") {finish(G, ctx); return;}
+        const target = choice.startsWith("bonus:") ? choice.slice("bonus:".length) : "";
+        if (!isPower(target) || !walsinghamBonusTargets(G).includes(target)) return;
+        p.kind = "intelligence";
+        p.power = "england";
+        p.targetPower = target;
+        p.target = undefined;
+        p.attackBonus = 2;
+        p.step = "responses";
+        p.remaining = 0;
+        p.used = [];
+        delete p.walsinghamEvent;
+        delete p.neutralizeReturn;
+        delete p.neutralizedOperatives;
+        beginResponses(G, ctx);
         return;
     }
     if (p.step === "defense") {
@@ -1188,14 +1231,32 @@ export const isEspionageEvent = (handler: string): boolean => ["walsingham", "ci
 export const canPlayEspionageEvent = (G: VQGame, power: Power, handler: string, target?: string): boolean => {
     if (!espionageAvailable(G)) return false;
     if (handler === "doubleAgent") return !isActivatedMajor(G, power) && target !== undefined && doubleAgentTargets(G, power).includes(target);
-    if (handler === "walsingham") return power === "england" && (target === "offensive" || target === "defensive" ||
-        target !== undefined && isPower(target) && target !== power && !!ownerOf(G, target) && !isActivatedMajor(G, target));
+    if (handler === "walsingham") {
+        if (power !== "england") return false;
+        if (target === "offensive" || target === "defensive") return true;
+        if (target?.startsWith("remove:") || target?.startsWith("neutralize:")) {
+            const prefix = target.startsWith("remove:") ? "remove:" : "neutralize:";
+            return walsinghamRemovalOptions(G).some((option) => option.id === target.slice(prefix.length));
+        }
+        return target !== undefined && isPower(target) && target !== power && !!ownerOf(G, target) && !isActivatedMajor(G, target);
+    }
     if (handler === "cipherKey") return (target === "remove" && POWERS.some((targetPower) => G.espionage?.cipherKeys[targetPower] === power)) ||
         target !== undefined && isPower(target) && target !== power && !!ownerOf(G, target) && !isActivatedMajor(G, target);
     if (handler === "englishCollegeAtDouai") return ["lille", "dunkirk"].some((id) => G.spaces[id]?.religion === "catholic") &&
         !G.espionage?.douai;
     return handler === "godsSecretAgents" || handler === "richardTopcliffe";
 };
+/** Apply a chosen neutralization from the current pending Espionage state. */
+const applyNeutralizeChoice = (G: VQGame, ctx: Ctx, choice: string): void => {
+    const p = G.pendingEspionage!;
+    if (p.step === "extraNeutralize") p.neutralizeReturn = "extraNeutralize";
+    const [type, target] = choice.split(":");
+    if (type === "jesuit" || type === "informant") (p.neutralizedOperatives ??= []).push(choice);
+    if (type === "jesuit") {neutralizeJesuit(G, ctx, target); return;}
+    if (type === "informant") neutralizeInformant(G, target as Power, p.power);
+    afterNeutralize(G, ctx);
+};
+
 export const beginEspionageEvent = (G: VQGame, ctx: Ctx, power: Power, handler: string, target?: string): void => {
     const state = espionageState(G);
     if (handler === "doubleAgent") {
@@ -1215,8 +1276,15 @@ export const beginEspionageEvent = (G: VQGame, ctx: Ctx, power: Power, handler: 
         state.walsinghamImpulse = G.impulse;
         return;
     }
+    const walsinghamTarget = target !== undefined && isPower(target) && target !== "england" ? target : "england";
+    const walsinghamRemovalPrefix = handler === "walsingham" && target?.startsWith("remove:") ? "remove:"
+        : handler === "walsingham" && target?.startsWith("neutralize:") ? "neutralize:" : undefined;
+    const walsinghamSelectedRemoval = walsinghamRemovalPrefix === undefined ? undefined
+        : target!.slice(walsinghamRemovalPrefix.length);
+    if (handler === "walsingham" && walsinghamSelectedRemoval !== undefined &&
+        !walsinghamRemovalOptions(G).some((option) => option.id === walsinghamSelectedRemoval)) return;
     const p: PendingEspionage = {kind: handler === "walsingham" ? "walsingham" : "jesuitEvent", power: handler === "walsingham" ? "england" : "spain",
-        targetPower: handler === "walsingham" ? target as Power : "england", responding: handler === "walsingham" ? "england" : "spain",
+        targetPower: handler === "walsingham" ? walsinghamTarget : "england", responding: handler === "walsingham" ? "england" : "spain",
         step: "jesuitPlace", cp: 0, remaining: 0, used: [], event: handler};
     G.pendingEspionage = p;
     if (handler === "richardTopcliffe") {
@@ -1235,8 +1303,20 @@ export const beginEspionageEvent = (G: VQGame, ctx: Ctx, power: Power, handler: 
     if (handler === "walsingham") {
         p.neutralizeReturn = "walsingham";
         p.step = "neutralize";
-        // This option removes an operative before the bonus intelligence action.
-        if (!operativeOptions(G, p).length) {p.kind = "intelligence"; p.attackBonus = 2; beginResponses(G, ctx); return;}
+        p.walsinghamEvent = true;
+        if (walsinghamSelectedRemoval !== undefined) {
+            applyNeutralizeChoice(G, ctx, walsinghamSelectedRemoval);
+            return;
+        }
+        // Legacy/no explicit removal target: offer the normal neutralization
+        // choice.  With no enemy operative or Jesuit there is nothing to
+        // remove, so only the old optional intelligence path remains.
+        if (!walsinghamRemovalOptions(G).length) {
+            if (!walsinghamBonusTargets(G).length) {finish(G, ctx); return;}
+            p.step = "walsinghamBonus";
+            stage(G, ctx, "england");
+            return;
+        }
     } else if (handler === "godsSecretAgents" && !state.jesuitsOnCard) p.step = "jesuitMove";
     stage(G, ctx, p.responding);
 };

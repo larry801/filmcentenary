@@ -65,4 +65,34 @@ describe("Knights of St. John (#27) with the Knights on the map", () => {
         const values = eventTargetOptions(G, "vq-027", "england").map((option) => option.value);
         expect(values).toEqual(expect.arrayContaining(["cards", "piracyVp"]));
     });
+
+    it("recognizes Knights placed in an alternate fortified Spanish home port", () => {
+        const G = game();
+        G.spaces.malta.land = {};
+        G.spaces.seville.land.independent = {regular: 2, merc: 0, cav: 0};
+        G.spaces.seville.fortress = true;
+        G.spaces.lisbon.control = "ottoman";
+        G.powers.england.cards = ["vq-027"];
+        G.powers.ottoman.cards = ["vq-020"];
+
+        expect(eventTargetOptions(G, "vq-027", "england").map((option) => option.value))
+            .toEqual(expect.arrayContaining(["cards", "piracyVp"]));
+        expect(playCard(G, ctx(), {cardId: "vq-027", asEvent: true, target: "cards"})).toBeUndefined();
+        expect(G.powers.england.cards).toContain("vq-020");
+    });
+
+    it("blocks the strike while the Knights' home port is under siege", () => {
+        const G = game();
+        G.spaces.malta.land = {};
+        G.spaces.seville.land.independent = {regular: 2, merc: 0, cav: 0};
+        G.spaces.seville.fortress = true;
+        G.spaces.seville.siege = {by: "ottoman"} as never;
+        G.spaces.lisbon.control = "ottoman";
+        G.powers.england.cards = ["vq-027"];
+        G.powers.ottoman.cards = ["vq-020"];
+
+        expect(eventTargetOptions(G, "vq-027", "england")).toEqual([]);
+        expect(playCard(G, ctx(), {cardId: "vq-027", asEvent: true, target: "cards"})).toBe("INVALID_MOVE");
+        expect(G.powers.england.cards).toContain("vq-027");
+    });
 });

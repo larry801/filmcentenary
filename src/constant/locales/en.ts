@@ -2196,6 +2196,7 @@ const en = {
             sharedCaptain: "shared · first come, first served",
             sharedCaptainsAvailable: "Shared captains (first come, first served; claimed by the first Build Expedition): ",
             buildExpedition: "Build expedition",
+            returnHome: "Return home",
             carryColony: "Carry colony",
             patronageTitle: "Patronage (one of each per turn)",
             markersLeft: "Remaining VP markers",

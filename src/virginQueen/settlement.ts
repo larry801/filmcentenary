@@ -296,9 +296,9 @@ const applyField = (state: VQGame, field: ReviewField, value: SettlementValue): 
         case "loss": {
             const loss = state.winterLossChoices?.[Number(key)];
             const stack = state.spaces[unit].land[other];
-            if (!loss || !stack || loss.power !== other || loss.space !== unit || loss.confirmOnly || stack[value as keyof LandStack] < loss.amount) return false;
+            if (!loss || !stack || loss.power !== other || loss.space !== unit || loss.confirmOnly || stack[value as "regular" | "merc" | "cav"] < loss.amount) return false;
             for (const kind of landKinds) stack[kind] += loss.removed[kind];
-            stack[value as keyof LandStack] -= loss.amount;
+            stack[value as "regular" | "merc" | "cav"] -= loss.amount;
             break;
         }
         case "control":

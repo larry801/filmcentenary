@@ -11,7 +11,7 @@ import {startBattle} from "./combat";
 import {
     addBesieger,
     atWar, bestBattle, ensureLand, ensureNaval, formationCapacity, friendlyControlled, friendlyController, isFortifiedSpace,
-    isSeaZone, moveLeaders, navalAdjacent, ownersWithLand, ownersWithNaval, powerLabel, pushLog, roll, totalLand,
+    isSeaZone, moveLandWithWalloons, moveLeaders, navalAdjacent, ownersWithLand, ownersWithNaval, powerLabel, pushLog, roll, totalLand,
 } from "./util";
 import {completeNavalInterception, offerBeaconResponse, playBeaconFires} from "./navalCombat";
 import {resolveNavalMoves} from "./moves";
@@ -123,7 +123,7 @@ const attempt = (G: VQGame, ctx: Ctx, from: string, selected: string[], moving: 
             if (pending.phase === "field") {
                 const source = G.spaces[from].land[pending.defender]!;
                 const target = ensureLand(G, pending.to, pending.defender);
-                for (const kind of ["regular", "merc", "cav"] as const) {source[kind] -= moving![kind]; target[kind] += moving![kind];}
+                moveLandWithWalloons(source, target, moving!);
             } else {
                 const source = (isSeaZone(from) ? G.seaZones[from as SeaZoneID].naval : G.spaces[from].naval)[pending.defender]!;
                 const target = ensureNaval(G, pending.to, pending.defender);
@@ -180,7 +180,7 @@ export const chooseInterception = (G: VQGame, ctx: Ctx, args: {choice: string; u
             moving = {regular: 0, merc: 0, cav: 0};
             for (const kind of ["regular", "merc", "cav"] as const) {moving[kind] = Math.min(source[kind], remaining); remaining -= moving[kind];}
         }
-        if (landCount(moving) < 1 || landCount(moving) > capacity || Object.entries(moving).some(([kind, count]) => count < 0 || !Number.isInteger(count) || count > source[kind as keyof typeof source])) return INVALID_MOVE;
+        if (landCount(moving) < 1 || landCount(moving) > capacity || Object.entries(moving).some(([kind, count]) => count < 0 || !Number.isInteger(count) || count > source[kind as "regular" | "merc" | "cav"])) return INVALID_MOVE;
     }
     // Unified #14 decision: a home-port stack holding the card first pauses on
     // the shared `beaconResponse` stage; the roll only happens if declined.

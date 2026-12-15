@@ -6,8 +6,8 @@ import {WORLD_SETTLEMENTS} from "./data/world";
 import {SPACE_BY_ID, SPACES, spaceName} from "./mapData";
 import {isActivatedMajor, ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
-import {capitalSpacesFor, isFortifiedSpace, minorAvailable, rebellionTargets} from "./util";
-import {espionageAvailable, informantCutTargets} from "./espionage";
+import {capitalSpacesFor, isDutchTwoColorSpace, isFortifiedSpace, minorAvailable, rebellionTargets} from "./util";
+import {assassinationTargets, espionageAvailable, informantCutTargets, walsinghamRemovalOptions} from "./espionage";
 import {canPlayHolyLeague} from "./holyLeague";
 import {recruitmentOptions} from "./cardEvents";
 import {eventTargetOptions} from "./eventTargets";
@@ -94,6 +94,60 @@ const otherPowers = (power: Power): Power[] => POWERS.filter((candidate) => cand
 /** Powers that may be targeted by an espionage event. */
 const espionagePowers = (G: VQGame, power: Power): Power[] =>
     playerPowers(G, power).filter((target) => !isActivatedMajor(G, target));
+
+const blackQueenInFrance = (id: string): boolean => SPACE_BY_ID[id]?.area === "france" ||
+    (SPACE_BY_ID[id] !== undefined && spaceHomes(SPACE_BY_ID[id]).includes("france"));
+
+const blackQueenOperativePowers = (G: VQGame, power: Power): Power[] => {
+    const powers = new Set<Power>();
+    for (const leader of Object.values(G.leaders)) {
+        if (leader.id === "guise" || !leaderIsArmy(leader.id) || !blackQueenInFrance(leader.location) ||
+            !G.spaces[leader.location]?.leaders.includes(leader.id)) continue;
+        const leaderPower = LEADER_BY_ID[leader.id]?.power;
+        if (leaderPower !== undefined && leaderPower !== power) powers.add(leaderPower);
+    }
+    return POWERS.filter((candidate) => powers.has(candidate) && ownerOf(G, candidate) !== undefined &&
+        !isActivatedMajor(G, candidate) &&
+        !G.informants.some((info) => info.owner === power && info.target === candidate));
+};
+
+const blackQueenLeaders = (G: VQGame, power: Power): string[] => {
+    const valid = new Set(assassinationTargets(G, power));
+    return Object.values(G.leaders).filter((leader) => {
+        const def = LEADER_BY_ID[leader.id];
+        return leader.id !== "guise" && valid.has(leader.id) && leaderIsArmy(leader.id) && def !== undefined &&
+            def.power !== power && blackQueenInFrance(leader.location) &&
+            G.spaces[leader.location]?.leaders.includes(leader.id);
+    }).map((leader) => leader.id);
+};
+
+const blackQueenHasAvailableOperative = (G: VQGame, power: Power): boolean => {
+    const own = G.informants.filter((info) => info.owner === power);
+    return own.length < 2 || own.some((info) => !info.neutralized);
+};
+
+const blackQueenAgentTargets = (G: VQGame, power: Power): Power[] => POWERS.filter((candidate) =>
+    candidate !== power && ownerOf(G, candidate) !== undefined && !isActivatedMajor(G, candidate) &&
+    !G.informants.some((info) => info.owner === power && info.target === candidate));
+
+const blackQueenPlantTargets = (G: VQGame, power: Power): Power[] => POWERS.filter((candidate) =>
+    candidate !== power && ownerOf(G, candidate) !== undefined && !isActivatedMajor(G, candidate) &&
+    !G.informants.some((info) => info.owner === power && info.target === candidate));
+
+const blackQueenAssassinationTargets = (G: VQGame, power: Power): string[] => assassinationTargets(G, power);
+
+const walsinghamRemovalChoices = (G: VQGame): EventBranchOptionValue[] =>
+    walsinghamRemovalOptions(G).map((option) => {
+        if (option.id.startsWith("informant:")) {
+            const owner = option.id.slice("informant:".length);
+            return {value: option.id, label: `${text("移除密探", "Remove operative")}: ${isPower(owner) ? powerName(owner, locale()) : owner}`};
+        }
+        if (option.id.startsWith("jesuit:")) {
+            const id = option.id.slice("jesuit:".length);
+            return {value: option.id, label: `${text("移除耶稣会士", "Remove Jesuit")}: ${SPACE_BY_ID[id] !== undefined ? spaceName(id, locale()) : id}`};
+        }
+        return {value: option.id, label: option.label};
+    });
 
 const nonHomeCards = (G: VQGame, power: Power): string[] =>
     G.powers[power].cards.filter((id) => cardById(id).kind !== "home");
@@ -265,8 +319,21 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             }
             if (frenchBetrothal(G)) {
                 branches.push(branch("festivity", text("婚宴 +2 并抽牌", "Wedding Festivities +2 and draw"), () => "festivity"));
-                if (G.discard.includes("vq-053")) {
-                    branches.push(branch("retrieve", text("婚宴 +2 并取回大旅行", "Wedding Festivities +2 and recover Grand Tour"), () => "retrieve"));
+                if (G.discard.includes("vq-053") && !(G.playedThisTurn?.france ?? []).includes("vq-053")) {
+                    branches.push(branch("retrieve", text("婚宴 +2 并取回大旅行", "Wedding Festivities +2 and recover Grand Tour"), (values) => {
+                        if (values.mode !== "play") return "retrieve";
+                        return values.eventTarget === undefined || values.eventTarget === ""
+                            ? "retrieve:play" : `retrieve:play:${values.eventTarget}`;
+                    }, [
+                        param("mode", text("处理方式", "Resolution"), () => [
+                            {value: "keep", label: text("保留在手中", "Keep in hand")},
+                            {value: "play", label: text("立即打出", "Play immediately")},
+                        ]),
+                        param("eventTarget", text("大旅行的事件目标", "Grand Tour event target"), (values) =>
+                            values.mode === "play"
+                                ? eventTargetOptions(G, "vq-053", power).map((option) => ({value: option.value, label: option.label}))
+                                : []),
+                    ]));
                 }
             }
             break;
@@ -435,28 +502,56 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             break;
         }
         case "vq-080": {
-            const leaders = Object.values(G.leaders).filter((leader) => {
-                const location = leader.location;
-                const space = SPACE_BY_ID[location];
-                return leaderIsArmy(leader.id) && LEADER_BY_ID[leader.id]?.power !== power &&
-                    space !== undefined && (space.area === "france" || spaceHomes(space).includes("france")) &&
-                    G.spaces[location]?.leaders.includes(leader.id);
-            }).map((leader) => leader.id);
-            if (leaders.length > 0) {
-                branches.push(branch("assassinate", text("刺杀法国境内陆军将领", "Assassinate an army leader in France"),
-                    (values) => `assassinate:${values.leader}`, [param("leader", text("目标将领", "Target leader"), () => leaderOptions(G, leaders))]));
+            const operativePowers = blackQueenOperativePowers(G, power);
+            const leaders = blackQueenLeaders(G, power);
+            const canAssassinate = !G.assassinationUsed.includes(power) && G.pendingEspionage === undefined &&
+                espionageAvailable(G) && blackQueenHasAvailableOperative(G, power);
+            if (canAssassinate && leaders.length > 0 && operativePowers.length > 0) {
+                branches.push(branch("assassinate", text("派遣密探并刺杀法国境内陆军将领", "Send an operative and assassinate an army leader in France"),
+                    (values) => values.operative !== undefined && values.operative !== ""
+                        ? `assassinate:${values.operative}:${values.leader}` : `assassinate:${values.leader}`, [
+                        param("operative", text("接收密探的势力", "Power receiving the operative"),
+                            () => powerOptions(operativePowers)),
+                        param("leader", text("目标将领", "Target leader"), () => leaderOptions(G, leaders)),
+                    ]));
             }
-            if (espionageAvailable(G)) {
+            const hasOperative = blackQueenHasAvailableOperative(G, power);
+            if (hasOperative) {
+                const agentTargets = blackQueenAgentTargets(G, power);
+                if (agentTargets.length > 0) {
+                    branches.push(branch("agents", text("派遣 2 个密探并抽一张牌", "Send 2 operatives and draw a card"),
+                        (values) => values.first !== undefined && values.first !== ""
+                            ? `agents:${values.first}${values.second !== undefined && values.second !== "" ? `:${values.second}` : ""}`
+                            : "agents", [
+                            param("first", text("第 1 个目标势力", "First target power"), () => powerOptions(agentTargets)),
+                            param("second", text("第 2 个目标势力（可选）", "Second target power (optional)"),
+                                (values) => powerOptions(agentTargets.filter((target) => target !== values.first)), true),
+                        ]));
+                }
+            }
+            if (espionageAvailable(G) && G.pendingEspionage === undefined) {
                 const espionageTargets = espionagePowers(G, power);
-                branches.push(branch("spy", text("派遣密探并进行间谍行动", "Send a spy and run an espionage action"),
-                    (values) => `spy:${values.power}`, [param("power", text("目标势力", "Target power"), () => powerOptions(espionageTargets))]));
-                branches.push(branch("plant", text("放置密探并抽一张牌", "Plant an operative and draw a card"),
-                    (values) => `plant:${values.power}`, [param("power", text("目标势力", "Target power"), () => powerOptions(espionageTargets))]));
-                branches.push(branch("agents", text("派遣密探并抽一张牌", "Send agents and draw a card"), () => "agents"));
-                branches.push(branch("inspectTake", text("检视手牌并随机取一张", "Inspect the hand and take a random card"),
-                    (values) => values.power, [param("power", text("目标势力", "Target power"), () => powerOptions(espionageTargets))]));
-                branches.push(branch("inspectDraw", text("检视手牌并改抽 2 张", "Inspect the hand and draw 2 instead"),
-                    (values) => `${values.power}:draw`, [param("power", text("目标势力", "Target power"), () => powerOptions(espionageTargets))]));
+                if (espionageTargets.length > 0) {
+                    branches.push(branch("spy", text("进行获取情报行动并抽一张牌", "Conduct Gain Intelligence and draw a card"),
+                        (values) => `spy:${values.power}`, [param("power", text("目标势力", "Target power"), () => powerOptions(espionageTargets))]));
+                }
+                const plantTargets = hasOperative ? blackQueenPlantTargets(G, power) : [];
+                if (plantTargets.length > 0) {
+                    branches.push(branch("plant", text("进行放置密探行动并抽一张牌", "Conduct Plant Operative and draw a card"),
+                        (values) => `plant:${values.power}`, [param("power", text("目标势力", "Target power"), () => powerOptions(plantTargets))]));
+                }
+                const assassinationTargets = canAssassinate ? blackQueenAssassinationTargets(G, power) : [];
+                if (assassinationTargets.length > 0) {
+                    branches.push(branch("assassinate3", text("进行 3CP 刺杀行动并抽一张牌", "Conduct a 3 CP assassination and draw a card"),
+                        (values) => `espionage:assassinate:${values.leader}`, [
+                            param("leader", text("目标将领", "Target leader"), () => leaderOptions(G, assassinationTargets)),
+                        ]));
+                }
+            }
+            const inspectTargets = espionagePowers(G, power);
+            if (inspectTargets.length > 0) {
+                branches.push(branch("inspect", text("检视手牌后选择随机取牌或抽 2 张", "Inspect the hand then choose take or draw 2"),
+                    (values) => `inspect:${values.power}`, [param("power", text("目标势力", "Target power"), () => powerOptions(inspectTargets))]));
             }
             break;
         }
@@ -464,8 +559,13 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             if (espionageAvailable(G)) {
                 branches.push(branch("offensive", text("沃尔辛厄姆转为攻势", "Set Walsingham to offensive"), () => "offensive"));
                 branches.push(branch("defensive", text("沃尔辛厄姆转为守势", "Set Walsingham to defensive"), () => "defensive"));
-                branches.push(branch("neutralize", text("移除敌方密探/耶稣会士并进行情报行动", "Remove an operative and run an intelligence action"),
-                    (values) => values.power, [param("power", text("目标势力", "Target power"), () => powerOptions(espionagePowers(G, power)))]));
+            }
+            const removalOptions = walsinghamRemovalChoices(G);
+            if (removalOptions.length > 0) {
+                branches.push(branch("neutralize", text("移除英格兰势力板上的人员，然后可选择获取情报", "Remove an operative and optionally gain intelligence"),
+                    (values) => values.operative !== undefined && values.operative !== "" ? `remove:${values.operative}` : undefined, [
+                        param("operative", text("移除目标", "Target to remove"), () => removalOptions),
+                    ]));
             }
             break;
         }
@@ -516,6 +616,49 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             }
             break;
         }
+        case "vq-109": {
+            const dutch = SPACES.filter((space) => isDutchTwoColorSpace(space) &&
+                !G.spaces[space.id].unrest && G.spaces[space.id].siege === undefined).map((space) => space.id);
+            const chosenSpaces = (values: Record<string, string>): string[] =>
+                [1, 2, 3, 4, 5].map((index) => values[`space${index}`]).filter((id): id is string => id !== undefined && id !== "");
+            const spaceParam = (index: number) => param(`space${index}`,
+                text(`地区 ${index}（可留空自动填充）`, `Space ${index} (blank to auto-fill)`),
+                (values) => spaceOptions(dutch.filter((id) => !chosenSpaces(values).includes(id) ||
+                    values[`space${index}`] === id)), true);
+            const modeParam = (index: number) => param(`mode${index}`,
+                text(`地区 ${index} 转化方式`, `Space ${index} conversion`),
+                () => [
+                    {value: "control", label: text("转为西班牙政治控制", "Spanish political control")},
+                    {value: "religion", label: text("转为天主教", "Convert to Catholic")},
+                ], true);
+            branches.push(branch("resolve", text("选择转化地区与瓦隆卫队", "Choose spaces and Walloon Guards"), (values) => {
+                const parts: string[] = [`guards:${values.guards === undefined || values.guards === "" ? "4" : values.guards}`];
+                for (const index of [1, 2, 3, 4, 5]) {
+                    const space = values[`space${index}`];
+                    if (space === undefined || space === "") continue;
+                    const mode = values[`mode${index}`];
+                    parts.push(mode === "control" || mode === "religion" ? `${space}=${mode}` : space);
+                }
+                if (values.dest !== undefined && values.dest !== "") parts.push(`dest=${values.dest}`);
+                return parts.join(":");
+            }, [
+                param("guards", text("瓦隆卫队数量", "Walloon Guards"), () => [4, 3, 2, 1, 0].map((count) => ({
+                    value: String(count), label: text(`至多 ${count} 支`, `Up to ${count}`),
+                }))),
+                spaceParam(1), modeParam(1), spaceParam(2), modeParam(2), spaceParam(3), modeParam(3),
+                spaceParam(4), modeParam(4), spaceParam(5), modeParam(5),
+                param("dest", text("瓦隆卫队驻扎地（可选）", "Walloon Guards destination (optional)"), (values) => {
+                    const selectedControl = new Set([1, 2, 3, 4, 5].filter((index) => {
+                        const space = values[`space${index}`];
+                        return space !== undefined && space !== "" && values[`mode${index}`] === "control" ? true : false;
+                    }).map((index) => values[`space${index}`]));
+                    return spaceOptions(SPACES.filter((space) => space.area === "netherlands" &&
+                        G.spaces[space.id].siege === undefined &&
+                        (G.spaces[space.id].control === "spain" || selectedControl.has(space.id))).map((space) => space.id));
+                }, true),
+            ]));
+            break;
+        }
         case "vq-112": {
             branches.push(branch("take", text("夺取巴黎", "Take control of Paris"), () => "take"));
             branches.push(branch("decline", text("放弃夺取巴黎", "Decline to take Paris"), () => "decline"));
@@ -555,7 +698,13 @@ export const effectiveBranchIds = (choice: EventBranchChoice, selected: string[]
     const defaults = (choice.defaultIds ?? []).filter((id) => available.has(id));
     if (choice.mode === "single") return [kept[0] ?? defaults[0] ?? choice.branches[0].id];
     if (kept.length > 0) return kept.slice(0, choice.maxSelections);
-    const initial = defaults.length > 0 ? defaults : choice.branches.map((entry) => entry.id);
+    const initial = defaults.length > 0 ? [...defaults] : choice.branches.map((entry) => entry.id);
+    if (initial.length < choice.maxSelections) {
+        for (const entry of choice.branches) {
+            if (initial.length >= choice.maxSelections) break;
+            if (!initial.includes(entry.id)) initial.push(entry.id);
+        }
+    }
     return initial.slice(0, Math.min(choice.maxSelections, choice.branches.length));
 };
 

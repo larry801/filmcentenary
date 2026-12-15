@@ -137,6 +137,7 @@ const normalizeLand = (raw?: Partial<LandStack>): LandStack => ({
     regular: raw?.regular ?? 0,
     merc: raw?.merc ?? 0,
     cav: raw?.cav ?? 0,
+    ...(raw?.walloon !== undefined && raw.walloon > 0 ? {walloon: raw.walloon} : {}),
 });
 
 const normalizeNaval = (raw?: Partial<NavalStack>): NavalStack => ({
@@ -167,6 +168,17 @@ export const scenarioSpaces = (setup: ScenarioSetup): Record<string, SpaceState>
             if (landCount(stack) > 0) {
                 land[owner] = stack;
             }
+        }
+        // Scenario Book setup notes identify special counters that the
+        // generic units block cannot express.
+        const notes = ss?.notes ?? "";
+        if (/Knights of St\.? John/i.test(notes) && land.spain !== undefined && land.spain.regular > 0) {
+            const knights = land.spain.regular;
+            delete land.spain;
+            land.independent = {regular: knights, merc: 0, cav: 0};
+        }
+        if (/walloon/i.test(notes) && land.spain !== undefined && land.spain.regular > 0) {
+            land.spain.walloon = land.spain.regular;
         }
         for (const owner of Object.keys(ss?.naval ?? {}) as Controller[]) {
             const stack = normalizeNaval(ss?.naval?.[owner]);

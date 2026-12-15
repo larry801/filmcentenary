@@ -93,7 +93,7 @@ import {PATRONAGE_VP_AWARD_BY_ID} from "./data/patronage";
 import {SEA_CAPTAINS} from "./data/seaCaptains";
 import {WORLD_HAZARDS, WORLD_SEA_ZONE_BY_ID, WORLD_SETTLEMENT_BY_ID} from "./data/world";
 import {validateSetupData} from "./configuration";
-import {canActivateMajor, isActivatedMajor, ownerOf, participatingPowers, playerCount, samePlayer} from "./ownership";
+import {canActivateMajor, isActivatedMajor, isUnactivatedMajor, ownerOf, participatingPowers, playerCount, samePlayer} from "./ownership";
 import {TUTORIAL_FORTRESSES, TUTORIAL_KEYS, TUTORIAL_POWER_CARDS, tutorialFortressVp, tutorialSpaceAllowed} from "./tutorial";
 import {moveError, pendingActionBlock} from "./movePolicy";
 
@@ -830,19 +830,15 @@ export const worldCaptainDamaged = (expedition: {damaged: boolean; companionDama
     expedition.damaged || expedition.companionDamaged === true;
 
 /** Navigation Table check for a hazardous passage (16.4). */
-export const navigationCheck = (G: VQGame, ctx: Ctx, captainId: string): boolean => {
+const navigationRollText = (captainName: string, dice: number[], navigation: number, mapProjection: number, total: number): string =>
+    `Navigation (${captainName}): [${dice.join(",")}] + ${navigation}` +
+    `${mapProjection ? ` + ${mapProjection} Map Projection` : ""} = ${total}`;
+
+/** Apply a Navigation Table result for the given final total. */
+export const applyNavigationOutcome = (G: VQGame, captainId: string, total: number): boolean => {
     const expedition = G.worldCaptains[captainId];
     const captain = seaCaptainById(captainId);
     if (expedition === undefined || captain === undefined) return false;
-    involve(ctx, expedition.power);
-    const mapProjection = G.powers[expedition.power].scienceBonuses.includes("mapProjection") ? 1 : 0;
-    const dice = roll(ctx, 2);
-    const navigation = (expedition.navigationBonus ?? captain.navigation) - (expedition.navigationPenalty ?? 0);
-    delete expedition.navigationPenalty;
-    const total = dice[0] + dice[1] + navigation + mapProjection;
-    G.lastRolls = `Navigation (${captain.nameEn}): [${dice.join(",")}] + ${navigation}` +
-        `${mapProjection ? ` + ${mapProjection} Map Projection` : ""} = ${total}`;
-    pushLog(G, G.lastRolls);
     if (total <= 6) {
         if (expedition.companion !== undefined) {
             // #106: before removing a sea captain, each sea captain may first
@@ -898,6 +894,80 @@ export const navigationCheck = (G: VQGame, ctx: Ctx, captainId: string): boolean
         pushLog(G, `${captain.nameEn}'s expedition is damaged.`);
     }
     return true;
+};
+
+/** Finish an open #45 Scurvy response window. */
+const predictedNavigationSurvival = (
+    expedition: NonNullable<VQGame["worldCaptains"][string]>,
+    total: number,
+): boolean => {
+    if (total <= 6) return expedition.companion !== undefined;
+    if (total <= 8) {
+        if (expedition.companion !== undefined) return !expedition.damaged || !expedition.companionDamaged;
+        return !expedition.damaged;
+    }
+    return true;
+};
+
+export const resolvePendingNavigation = (G: VQGame, ctx: Ctx, applyPenalty: boolean): boolean => {
+    const pending = G.pendingNavigation;
+    if (pending === undefined) return false;
+    delete G.pendingNavigation;
+    const total = pending.total - (applyPenalty ? 1 : 0);
+    G.lastRolls = navigationRollText(pending.captainName, pending.dice, pending.navigation, pending.mapProjection, total);
+    pushLog(G, G.lastRolls);
+    const survived = applyNavigationOutcome(G, pending.captain, total);
+    if (survived && pending.deferredMove !== undefined) {
+        const expedition = G.worldCaptains[pending.deferredMove.captain];
+        if (expedition !== undefined && expedition.location === pending.deferredMove.from) {
+            const {captain, from, to} = pending.deferredMove;
+            expedition.location = to;
+            expedition.movedImpulse = G.impulse;
+            expedition.route = [...(expedition.route ?? [from]), to];
+            pushLog(G, `${captain} sails to ${WORLD_SEA_ZONE_BY_ID[to].nameEn}.`);
+            checkCircumnavigation(G, captain, from, to);
+        }
+    }
+    // Resume any winter-at-sea navigation checks that were queued behind this
+    // response window, opening a new window when another holder can respond.
+    const queued = G.pendingNavigationQueue;
+    if (queued !== undefined && queued.length > 0) {
+        while (queued.length > 0 && G.pendingNavigation === undefined) {
+            const captainId = queued.shift()!;
+            if (G.worldCaptains[captainId] !== undefined) navigationCheck(G, ctx, captainId);
+        }
+        if (queued.length === 0) delete G.pendingNavigationQueue;
+    }
+    return survived;
+};
+
+export const navigationCheck = (G: VQGame, ctx: Ctx, captainId: string): boolean => {
+    const expedition = G.worldCaptains[captainId];
+    const captain = seaCaptainById(captainId);
+    if (expedition === undefined || captain === undefined) return false;
+    involve(ctx, expedition.power);
+    const mapProjection = G.powers[expedition.power].scienceBonuses.includes("mapProjection") ? 1 : 0;
+    const dice = roll(ctx, 2);
+    const navigation = (expedition.navigationBonus ?? captain.navigation) - (expedition.navigationPenalty ?? 0);
+    delete expedition.navigationPenalty;
+    const total = dice[0] + dice[1] + navigation + mapProjection;
+    G.lastRolls = navigationRollText(captain.nameEn, dice, navigation, mapProjection, total);
+    pushLog(G, G.lastRolls);
+    // #45 Scurvy option 1: after the die roll, a power holding the card may
+    // apply -1 before the result is applied.
+    if (G.pendingNavigation === undefined) {
+        const holder = POWERS.find((power) => G.powers[power].cards.includes("vq-045"));
+        const holderOwner = holder === undefined ? undefined : ownerOf(G, holder);
+        if (holder !== undefined && holderOwner !== undefined) {
+            G.pendingNavigation = {
+                captain: captainId, power: expedition.power, captainName: captain.nameEn,
+                dice: [...dice], navigation, mapProjection, total, holder,
+            };
+            eventsOf(ctx).setActivePlayers({value: {[holderOwner]: "navigationResponse"}});
+            return predictedNavigationSurvival(expedition, total);
+        }
+    }
+    return applyNavigationOutcome(G, captainId, total);
 };
 
 /** 8.4 Colony Table: each established colony rolls for survival/rewards. */
@@ -1868,9 +1938,7 @@ const moveLandStack = (G: VQGame, from: string, to: string, owner: Controller): 
     const source = G.spaces[from].land[owner];
     if (source === undefined) return;
     const target = ensureLand(G, to, owner);
-    target.regular += source.regular;
-    target.merc += source.merc;
-    target.cav += source.cav;
+    addLandStackCounts(target, source);
     delete G.spaces[from].land[owner];
 };
 
@@ -2133,9 +2201,7 @@ export const deactivateMajor = (G: VQGame, power: Power): void => {
                 if (destination && destination.id !== def.id) {
                     const target = ensureLand(G, destination.id, other);
                     const source = space.land[other]!;
-                    target.regular += source.regular;
-                    target.merc += source.merc;
-                    target.cav += source.cav;
+                    addLandStackCounts(target, source);
                     delete space.land[other];
                     moveLeaders(G, def.id, destination.id, space.leaders.filter((id) => LEADER_BY_ID[id]?.power === other && leaderIsArmy(id)));
                 }
@@ -2589,8 +2655,16 @@ export const ensureNaval = (G: VQGame, space: string, c: Controller): NavalStack
 
 export const cleanupLand = (G: VQGame, space: string, c: Controller): void => {
     const s = G.spaces[space];
-    if (s.land[c] !== undefined && landCount(s.land[c] as LandStack) <= 0) {
-        delete s.land[c];
+    const stack = s.land[c] as LandStack | undefined;
+    if (stack !== undefined) {
+        if (stack.walloon !== undefined) {
+            const clamped = Math.max(0, Math.min(stack.walloon, stack.regular));
+            if (clamped <= 0) delete stack.walloon;
+            else stack.walloon = clamped;
+        }
+        if (landCount(stack) <= 0) {
+            delete s.land[c];
+        }
     }
 };
 
@@ -2653,6 +2727,96 @@ export const ownersWithLand = (G: VQGame, space: string): Controller[] =>
 
 export const ownersWithNaval = (G: VQGame, space: string): Controller[] =>
     (Object.keys(navalStateAt(G, space).naval) as Controller[]).filter((owner) => navalCount(navalStateAt(G, space).naval[owner]) > 0);
+
+/** Number of Walloon Guards tracked in a Spanish stack (a subset of regulars). */
+export const walloonCountAt = (G: VQGame, space: string, c: Controller = "spain"): number =>
+    G.spaces[space]?.land[c]?.walloon ?? 0;
+
+/** Spanish regulars in a space that are not Walloon Guards. */
+export const spanishRegularsExcludingWalloons = (G: VQGame, space: string): number => {
+    const stack = G.spaces[space]?.land.spain;
+    if (stack === undefined) return 0;
+    return Math.max(0, stack.regular - (stack.walloon ?? 0));
+};
+
+/** All Spanish land units in a space except Walloon Guards. */
+export const spanishLandExcludingWalloons = (G: VQGame, space: string): number => {
+    const stack = G.spaces[space]?.land.spain;
+    return stack === undefined ? 0 : Math.max(0, landCount(stack) - (stack.walloon ?? 0));
+};
+
+/** Number of Walloon Guards among `movedRegular` Spanish regulars moved from a stack. */
+export const walloonsMoved = (source: LandStack, movedRegular: number): number => {
+    const walloon = source.walloon ?? 0;
+    if (walloon <= 0 || movedRegular <= 0) return 0;
+    const nonWalloon = Math.max(0, source.regular - walloon);
+    return Math.min(walloon, Math.max(0, movedRegular - nonWalloon));
+};
+
+/** Merge all unit counts (including the Walloon subset) into another stack. */
+export const addLandStackCounts = (target: LandStack, source: LandStack): void => {
+    target.regular += source.regular;
+    target.merc += source.merc;
+    target.cav += source.cav;
+    if ((source.walloon ?? 0) > 0) target.walloon = (target.walloon ?? 0) + source.walloon!;
+};
+
+/** Move land counts from `source` to `target`, carrying the Walloon subset. */
+export const moveLandWithWalloons = (source: LandStack, target: LandStack,
+    units: {regular: number; merc: number; cav: number}): void => {
+    const movedWalloons = walloonsMoved(source, units.regular);
+    source.regular -= units.regular;
+    source.merc -= units.merc;
+    source.cav -= units.cav;
+    target.regular += units.regular;
+    target.merc += units.merc;
+    target.cav += units.cav;
+    if (movedWalloons > 0) target.walloon = (target.walloon ?? 0) + movedWalloons;
+    if (source.walloon !== undefined) {
+        const left = source.walloon - movedWalloons;
+        if (left > 0) source.walloon = Math.min(left, source.regular);
+        else delete source.walloon;
+    }
+};
+
+/** Place Walloon Guards as a tracked subset of Spanish regulars. */
+export const addWalloonGuards = (G: VQGame, space: string, n: number): void => {
+    if (n <= 0) return;
+    const stack = ensureLand(G, space, "spain");
+    stack.regular += n;
+    stack.walloon = (stack.walloon ?? 0) + n;
+};
+
+/** #27: space holding the Knights of St. John counter (Malta or a Spanish home port). */
+export const knightsOfStJohnSpace = (G: VQGame): string | undefined => {
+    for (const space of SPACES) {
+        if ((G.spaces[space.id]?.land.independent?.regular ?? 0) <= 0) continue;
+        if (space.id === "malta") return space.id;
+        if (spaceHomes(space).includes("spain") && space.ports !== undefined && G.spaces[space.id].fortress) {
+            return space.id;
+        }
+    }
+    return undefined;
+};
+
+/** #27: the Knights of St. John counter is on the map. */
+export const knightsOfStJohnOnMap = (G: VQGame): boolean =>
+    knightsOfStJohnSpace(G) !== undefined;
+
+/** #27: Knights satisfy the printed siege, connectivity and Ottoman activation conditions. */
+export const knightsOfStJohnCanStrikeOttoman = (G: VQGame): boolean => {
+    const location = knightsOfStJohnSpace(G);
+    if (location === undefined || G.spaces[location].siege !== undefined) return false;
+    if (isUnactivatedMajor(G, "ottoman")) return false;
+    const reachableZones = new Set<string>(portZones(location));
+    for (const zone of [...reachableZones]) {
+        for (const adjacent of SEA_ZONE_BY_ID[zone as keyof typeof SEA_ZONE_BY_ID]?.adjacent ?? []) {
+            reachableZones.add(adjacent);
+        }
+    }
+    return SPACES.some((space) => space.ports?.some((zone) => reachableZones.has(zone)) &&
+        G.spaces[space.id].control === "ottoman");
+};
 
 export const totalLand = (G: VQGame, space: string, owners: Controller[]): number =>
     owners.reduce((n, c) => n + landCount(G.spaces[space].land[c]), 0);
@@ -3932,9 +4096,7 @@ export const retreatLand = (G: VQGame, p: Power, from: string, owners: Controlle
             continue;
         }
         const tgt = ensureLand(G, dest, c);
-        tgt.regular += st.regular;
-        tgt.merc += st.merc;
-        tgt.cav += st.cav;
+        addLandStackCounts(tgt, st);
         delete G.spaces[from].land[c];
     }
     moveLeaders(G, from, dest, leaders);
@@ -3978,7 +4140,17 @@ const retreatSurplusLand = (
             if (st === undefined) continue;
             const move = Math.min(left, st[kind]);
             if (move > 0) {
-                ensureLand(G, dest, c)[kind] += move;
+                const targetStack = ensureLand(G, dest, c);
+                targetStack[kind] += move;
+                if (kind === "regular") {
+                    const movedWalloons = walloonsMoved(st, move);
+                    if (movedWalloons > 0) targetStack.walloon = (targetStack.walloon ?? 0) + movedWalloons;
+                    if (st.walloon !== undefined) {
+                        const leftWalloons = st.walloon - movedWalloons;
+                        if (leftWalloons > 0) st.walloon = Math.min(leftWalloons, st.regular - move);
+                        else delete st.walloon;
+                    }
+                }
                 st[kind] -= move;
                 left -= move;
             }
@@ -4129,9 +4301,7 @@ export const fieldBattle = (
             const st = G.spaces[space].land[attacker];
             if (st !== undefined) {
                 const tgt = ensureLand(G, from, attacker);
-                tgt.regular += st.regular;
-                tgt.merc += st.merc;
-                tgt.cav += st.cav;
+                addLandStackCounts(tgt, st);
                 delete G.spaces[space].land[attacker];
             }
             moveLeaders(G, space, from, attackerLeaders);
@@ -4161,9 +4331,7 @@ export const fieldBattle = (
                 const st = G.spaces[space].land[owner];
                 if (st === undefined) continue;
                 const tgt = ensureLand(G, from, owner);
-                tgt.regular += st.regular;
-                tgt.merc += st.merc;
-                tgt.cav += st.cav;
+                addLandStackCounts(tgt, st);
                 delete G.spaces[space].land[owner];
             }
             moveLeaders(G, space, from, attackerLeaders);
@@ -4197,9 +4365,7 @@ const transferLandUnits = (G: VQGame, from: string, to: string, p: Power, count:
     const moved = count - left;
     if (moved > 0) {
         const target = ensureLand(G, to, p);
-        target.regular += taken.regular;
-        target.merc += taken.merc;
-        target.cav += taken.cav;
+        addLandStackCounts(target, taken);
     }
     cleanupLand(G, from, p);
     return moved;
@@ -4378,9 +4544,7 @@ export const attemptLandAvoidBattle = (
         }
         const destination = destinations[0];
         const target = ensureLand(G, destination, owner);
-        target.regular += stack.regular;
-        target.merc += stack.merc;
-        target.cav += stack.cav;
+        addLandStackCounts(target, stack);
         delete G.spaces[space].land[owner];
         moveLeaders(G, space, destination, leaders);
         pushLog(G, `${label} avoids battle and moves to ${SPACE_BY_ID[destination].name}.`);
@@ -4665,7 +4829,7 @@ export const rebellionTargets = (G: VQGame): string[] =>
         if (def.area !== "france" && def.area !== "netherlands") {
             return false;
         }
-        if (G.unionOfArras === true && def.area === "netherlands") {
+        if (G.unionOfArrasTurn === G.year && def.area === "netherlands") {
             return false;
         }
         // Rule 18.4: "Rebellions may not be started in France if the
@@ -4691,7 +4855,7 @@ export const resolveRebellion = (G: VQGame, ctx: Ctx, p: Power, space: string, c
     }
     const def = SPACE_BY_ID[space];
     if (def === undefined || (def.area !== "france" && def.area !== "netherlands") ||
-        (G.unionOfArras === true && def.area === "netherlands")) {
+        (G.unionOfArrasTurn === G.year && def.area === "netherlands")) {
         return false;
     }
     const s = G.spaces[space];
@@ -4782,9 +4946,7 @@ export const resolveRebellion = (G: VQGame, ctx: Ctx, p: Power, space: string, c
                 const st2 = s.land[c];
                 if (st2 !== undefined) {
                     const tgt = ensureLand(G, dest, c);
-                    tgt.regular += st2.regular;
-                    tgt.merc += st2.merc;
-                    tgt.cav += st2.cav;
+                    addLandStackCounts(tgt, st2);
                     delete s.land[c];
                 }
             } else {
@@ -4811,7 +4973,7 @@ export const resolveRebellion = (G: VQGame, ctx: Ctx, p: Power, space: string, c
                     const st = ns.land[c];
                     if (st !== undefined) {
                         const tgt = ensureLand(G, dest, c);
-                        tgt.regular += st.regular; tgt.merc += st.merc; tgt.cav += st.cav;
+                        addLandStackCounts(tgt, st);
                         delete ns.land[c];
                     }
                 }
@@ -4880,8 +5042,8 @@ const applyRulerDeath = (G: VQGame, id: string): void => {
         G.betrothals = G.betrothals.filter((betrothal) => betrothal.male !== "elizabeth" && betrothal.female !== "elizabeth");
         const elizabeth = G.royals.find((royal) => royal.id === "elizabeth");
         if (elizabeth !== undefined) {elizabeth.alive = false; elizabeth.status = "dead";}
-        G.powers.england.cards = G.powers.england.cards.filter((card) => card !== "vq-036");
-        removeCardFromGame(G, "vq-036");
+        // #36 stays available for CP until the end of this turn, then is
+        // removed from play during winter cleanup (card FAQ).
         if (G.espionage?.mary === "captured") {
             G.espionage.mary = "dead";
             const mary = G.royals.find((royal) => royal.id === "maryScots");
@@ -5593,9 +5755,7 @@ export const autoResolveWinterNavalLossChoices = (G: VQGame, p?: Power): void =>
 const winterAddUnits = (G: VQGame, space: string, p: Power, units: LandStack): void => {
     if (landCount(units) === 0) return;
     const target = ensureLand(G, space, p);
-    target.regular += units.regular;
-    target.merc += units.merc;
-    target.cav += units.cav;
+    addLandStackCounts(target, units);
 };
 
 const winterArmyLeaders = (G: VQGame, space: string, p: Power): string[] =>
@@ -5751,7 +5911,8 @@ const WINTER_NAVAL_KINDS = ["galley", "galleon", "racebuilt", "corsair"] as cons
 
 /** Snapshot of a land stack, safe to keep after the board changes. */
 const copyLand = (stack: LandStack): LandStack =>
-    ({regular: stack.regular, merc: stack.merc, cav: stack.cav});
+    ({regular: stack.regular, merc: stack.merc, cav: stack.cav,
+        ...(stack.walloon !== undefined ? {walloon: stack.walloon} : {})});
 
 /** Snapshot of a naval stack, safe to keep after the board changes. */
 const copyNaval = (stack: NavalStack): NavalStack =>
@@ -6180,7 +6341,7 @@ const frenchKeySpaces = (): string[] =>
     SPACES.filter((def) => def.kind === "key" && inFrenchReligiousArea(def.id)).map((def) => def.id);
 
 /** Remove a specific unit type, taking from the largest stacks first. */
-const removeLandKind = (G: VQGame, p: Power, kind: keyof LandStack, count: number): number => {
+const removeLandKind = (G: VQGame, p: Power, kind: "regular" | "merc" | "cav", count: number): number => {
     let left = count;
     const spaces = SPACES.filter((def) => (G.spaces[def.id].land[p]?.[kind] ?? 0) > 0)
         .sort((a, b) => (G.spaces[b.id].land[p]?.[kind] ?? 0) - (G.spaces[a.id].land[p]?.[kind] ?? 0) ||
@@ -6571,8 +6732,16 @@ const worldSafePath = (from: string, to: string): boolean => {
     return false;
 };
 
+/** Rule 16.5 step 7: may this expedition reach an entry zone without a Hazardous Passage? */
+export const worldCaptainCanReturnHome = (G: VQGame, captainId: string): boolean => {
+    const expedition = G.worldCaptains[captainId];
+    if (expedition === undefined) return false;
+    return WORLD_ENTRY_ZONES(expedition.power).some((zone) => worldSafePath(expedition.location, zone));
+};
+
 export const returnWorldCaptains = (G: VQGame, ctx?: Ctx): void => {
     for (const [id, expedition] of Object.entries(G.worldCaptains)) {
+        if (G.worldCaptains[id] !== expedition) continue;
         const entryZones = WORLD_ENTRY_ZONES(expedition.power);
         const colonyZones = Object.entries(G.worldColonies ?? {})
             .filter(([, owner]) => owner === expedition.power)
@@ -6586,7 +6755,13 @@ export const returnWorldCaptains = (G: VQGame, ctx?: Ctx): void => {
             // without crossing a Hazardous Passage, he remains in his current
             // ocean zone but must immediately roll another Navigation Check."
             pushLog(G, `${id} cannot sail home without a Hazardous Passage and winters at sea.`);
-            if (ctx !== undefined) navigationCheck(G, ctx, id);
+            if (ctx !== undefined) {
+                if (G.pendingNavigation !== undefined) {
+                    G.pendingNavigationQueue = [...(G.pendingNavigationQueue ?? []), id];
+                } else {
+                    navigationCheck(G, ctx, id);
+                }
+            }
             continue;
         }
         if (!entryReachable && colonyReachable && expedition.navigationBonus !== undefined) {
@@ -6608,6 +6783,13 @@ export const returnWorldCaptains = (G: VQGame, ctx?: Ctx): void => {
 const winterCleanup = (G: VQGame): void => {
     // The attached-marriage window opened by #95 closes with the turn.
     delete G.louiseAttachment;
+    // Card #36 FAQ: if Elizabeth died while the Virgin Queen was still in
+    // hand, it may only be played for CP this turn and is removed at the end
+    // of the turn.  Clear every zone at that point.
+    if (!G.royals.some((royal) => royal.id === "elizabeth" && royal.alive)) {
+        removeCardFromGame(G, "vq-036");
+        removeCardFromGame(G, "vq-home-virgin-queen");
+    }
     if (G.scenario === "tutorial" && G.year === 2 && G.powers.ottoman.ruler === "suleiman") {
         G.deck = G.deck.filter((id) => id !== "vq-006");
         G.discard = G.discard.filter((id) => id !== "vq-006");
@@ -6796,6 +6978,10 @@ const winterScoring = (G: VQGame): void => {
 };
 
 const winterVictory = (G: VQGame): void => {
+    if (!G.royals.some((royal) => royal.id === "elizabeth" && royal.alive)) {
+        removeCardFromGame(G, "vq-036");
+        removeCardFromGame(G, "vq-home-virgin-queen");
+    }
     G.year += 1;
     G.checkVictory = true;
     updateAnnualStandings(G);

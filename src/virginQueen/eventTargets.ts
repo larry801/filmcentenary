@@ -6,7 +6,7 @@ import {WORLD_SETTLEMENT_BY_ID} from "./data/world";
 import {KEY_SPACES, SPACES, SPACE_BY_ID, spaceName} from "./mapData";
 import {ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
-import {atWar, allied, defenderLandCount, friendlyControlled, isCityRebelsTarget, isFortifiedSpace, landNeighbors, minorAvailable, ottomanTributeTargets, ownersWithLand, ownersWithNaval, rebellionTargets, totalLand, totalNaval, zonePorts} from "./util";
+import {atWar, allied, defenderLandCount, friendlyControlled, isCityRebelsTarget, isFortifiedSpace, knightsOfStJohnCanStrikeOttoman, knightsOfStJohnOnMap, landNeighbors, minorAvailable, ottomanTributeTargets, ownersWithLand, ownersWithNaval, rebellionTargets, totalLand, totalNaval, zonePorts} from "./util";
 import {inlandPortLink} from "./mapData";
 import i18n from "../constant/i18n";
 
@@ -117,8 +117,8 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
         case "vq-027": {
             // Knights on the map: choose between the random Ottoman card and
             // the piracy-VP reduction.  Knights absent: choose the Spanish port.
-            const onMap = (G.spaces.malta?.land.independent?.regular ?? 0) > 0;
-            if (onMap) {
+            if (knightsOfStJohnOnMap(G)) {
+                if (!knightsOfStJohnCanStrikeOttoman(G)) return [];
                 const hasCard = G.powers.ottoman.cards.some((id) => cardById(id).kind !== "home");
                 return [
                     ...(hasCard ? [{value: "cards", label: text("从奥斯曼手中随机抽牌", "Draw a random Ottoman card")}] : []),
@@ -128,7 +128,7 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
             return [autoOption(), ...SPACES
                 .filter((space) => spaceHomes(space).includes("spain") && space.ports !== undefined &&
                     G.spaces[space.id].control === "spain" && G.spaces[space.id].siege === undefined &&
-                    ownersWithLand(G, space.id).length === 0 && !G.spaces[space.id].fortress)
+                    totalLand(G, space.id, ownersWithLand(G, space.id)) === 0 && !G.spaces[space.id].fortress)
                 .map((space) => spaceOption(space.id))];
         }        case "vq-031": {
             return SPACES
@@ -152,8 +152,13 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
             }
             return options;
         }
-        case "vq-043":
+        case "vq-043": {
+            return Object.keys(G.worldCaptains).map(captainOption);
+        }
         case "vq-045": {
+            if (G.pendingNavigation !== undefined) {
+                return [captainOption(G.pendingNavigation.captain)];
+            }
             return Object.keys(G.worldCaptains).map(captainOption);
         }
         case "vq-069": {
@@ -226,6 +231,34 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
                     value: `${target}:${id}`,
                     label: `${powerName(target, locale())} · ${cardName(id, locale())}`,
                 })));
+        }
+        case "vq-053": {
+            // #33 immediate play of Grand Tour: offer each legal pair of the
+            // four printed choices as a `|`-joined target.
+            const singles: {value: string; label: string}[] = [];
+            for (const war of G.powers.france.wars.filter(isPower)) {
+                singles.push({value: `peace:${war}`, label: `${text("停战", "Peace")}: ${powerName(war, locale())}`});
+            }
+            if (G.discard.includes("vq-063")) {
+                singles.push({value: "retrieve", label: text("取回诺查丹玛斯", "Recover Nostradamus")});
+            }
+            for (const target of POWERS.filter((candidate) => candidate !== "france" && ownerOf(G, candidate) !== undefined)) {
+                singles.push({value: `give:${target}`, label: `${text("赠礼", "Give")}: ${powerName(target, locale())}`});
+            }
+            for (const space of SPACES.filter((def) => def.id !== "paris" && G.spaces[def.id].control === "france" &&
+                (def.area === "france" || spaceHomes(def).includes("france")))) {
+                singles.push({value: `move:${space.id}`, label: `${text("巴黎发兵", "Move from Paris")}: ${spaceName(space.id, locale())}`});
+            }
+            const options: EventTargetOption[] = [];
+            for (let i = 0; i < singles.length; i++) {
+                for (let j = i + 1; j < singles.length; j++) {
+                    options.push({
+                        value: `${singles[i].value}|${singles[j].value}`,
+                        label: `${singles[i].label} + ${singles[j].label}`,
+                    });
+                }
+            }
+            return options;
         }
         case "vq-070": {
             return ["england", "scotland", "netherlands", "france"].map(areaOption);

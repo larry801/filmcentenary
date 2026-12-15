@@ -231,6 +231,8 @@ export interface LandStack {
     regular: number;
     merc: number;
     cav: number;
+    /** Walloon Guards are ordinary Spanish regulars, tracked as a subset. */
+    walloon?: number;
 }
 
 export interface NavalStack {
@@ -822,6 +824,54 @@ export interface VQGame {
     colonyCheckDue?: boolean;
     espionage?: import("../espionageTypes").EspionageState;
     pendingEspionage?: import("../espionageTypes").PendingEspionage;
+    /**
+     * #45 Scurvy option 1: after a voyage check die roll, a holder may apply
+     * -1 before the outcome is applied.
+     */
+    /** Winter-at-sea Navigation Checks waiting behind the current #45 window. */
+    pendingNavigationQueue?: string[];
+    pendingNavigation?: {
+        captain: string;
+        power: Power;
+        captainName: string;
+        dice: number[];
+        navigation: number;
+        mapProjection: number;
+        total: number;
+        holder: Power;
+        deferredMove?: {captain: string; from: string; to: string; power: Power};
+    };
+    /**
+     * #33 Gouvernante de France option 2: the Protestant chooses which French
+     * spaces to convert after the die roll.
+     */
+    pendingGouvernante?: {
+        result: number;
+        eligible: string[];
+        chooser: Power;
+        playedBy: Power;
+    };
+    /**
+     * #80 The Black Queen option 3: the target's hand has been inspected and
+     * France must choose between taking a random non-home card or drawing two.
+     */
+    pendingBlackQueen?: {
+        power: Power;
+        target: Power;
+    };
+    /**
+     * #38 Treasure Fleet step 3: the English player may reroll the attack-zone
+     * die once when an English expedition is in a Treasure Fleet zone and an
+     * English Informant is spying on Spain.
+     */
+    pendingTreasureFleet?: {
+        power: Power;
+        fleet: Treasure[];
+        escorts: number;
+        zone: string;
+        zoneRoll: number;
+        target?: string;
+    };
     playerPowers?: Record<string, Power[]>;
     activatedMajors?: Partial<Record<Power, {ally: Power; baseline: number}>>;
     majorInfluence?: Partial<Record<Power, Partial<Record<Power, number>>>>;
@@ -1142,6 +1192,8 @@ export interface VQGame {
     protestantCapitalOffMap?: boolean;
     dutchCapitalOffMap?: boolean;
     unionOfArras?: boolean;
+    /** Year in which #109 blocks Protestant rebellions in the Netherlands. */
+    unionOfArrasTurn?: number;
     dutchSpanishHome?: boolean;
     /** #111: Paris is treated as a split French/Huguenot home space. */
     parisHuguenotHome?: boolean;

@@ -222,7 +222,7 @@ describe("intelligence results and privacy", () => {
 });
 
 describe("assassination results", () => {
-    it("discards at +2 but kills Elizabeth only at +3, awarding 1 VP and permanently disabling her Home card", () => {
+    it("discards at +2 but kills Elizabeth only at +3, awarding 1 VP and deferring Virgin Queen removal", () => {
         for (const a of [2, 3]) {
             const G = game(); G.powers.england.cards = ["vq-036", "vq-020"];
             const vp = G.powers.spain.bonusVp;
@@ -230,7 +230,11 @@ describe("assassination results", () => {
             expect(G.powers.england.cards).not.toContain("vq-020");
             expect(G.royals.find((r) => r.id === "elizabeth")!.alive).toBe(a === 2);
             expect(G.powers.spain.bonusVp).toBe(vp + (a === 3 ? 1 : 0));
-            if (a === 3) {expect(G.removed).toContain("vq-036"); expect(G.powers.england.ruler).toBe("elizabethDead");}
+            if (a === 3) {
+                expect(G.powers.england.ruler).toBe("elizabethDead");
+                expect(G.powers.england.cards).toContain("vq-036");
+                expect(G.removed).not.toContain("vq-036");
+            }
         }
     });
     it("ends Elizabeth's betrothal when she is assassinated", () => {
@@ -242,7 +246,8 @@ describe("assassination results", () => {
 
         expect(G.royals.find((r) => r.id === "elizabeth")!.alive).toBe(false);
         expect(G.betrothals).toEqual([]);
-        expect(G.removed).toContain("vq-036");
+        expect(G.powers.england.cards).toContain("vq-036");
+        expect(G.removed).not.toContain("vq-036");
     });
     it("rerolls a +1 result without another CP charge or annual use", () => {
         const G = game();

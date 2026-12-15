@@ -44,7 +44,7 @@ const WinterCompositionPicker = ({entry, options, disabled, unitNames, onConfirm
     entry: WinterReturnChoice;
     options: LandStack[];
     disabled: boolean;
-    unitNames: Record<keyof LandStack, string>;
+    unitNames: Record<"regular" | "merc" | "cav", string>;
     onConfirm: (units: LandStack) => void;
 }) => {
     const [units, setUnits] = React.useState<LandStack>(options[0]);
@@ -117,7 +117,7 @@ export const CardDrawPanel = () => {
     const winterReturns = (G.winterReturnChoices ?? []).filter((entry) => entry.power === me);
     const winterNavalReturns = (G.winterNavalReturnChoices ?? []).filter((entry) => entry.power === me);
     const moriscoUnrest = G.pendingMoriscoUnrest?.power === me ? G.pendingMoriscoUnrest : undefined;
-    const unitNames: Record<keyof LandStack, string> = {regular: i18n.chain.vq.cardDraw.regular, merc: i18n.chain.vq.cardDraw.merc, cav: i18n.chain.vq.cardDraw.cav};
+    const unitNames: Record<"regular" | "merc" | "cav", string> = {regular: i18n.chain.vq.cardDraw.regular, merc: i18n.chain.vq.cardDraw.merc, cav: i18n.chain.vq.cardDraw.cav};
     const shipNames: Record<keyof NavalStack, string> = {galley: i18n.chain.vq.cardDraw.galley, galleon: i18n.chain.vq.cardDraw.galleon, racebuilt: i18n.chain.vq.cardDraw.racebuilt, corsair: i18n.chain.vq.cardDraw.corsair};
     return <VqStack>
         <VqText variant="subtitle">{i18n.chain.vq.cardDraw.cardDrawPhase} · {i18n.chain.vq.cardDraw.turn} {G.year}</VqText>

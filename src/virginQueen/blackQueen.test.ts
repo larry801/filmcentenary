@@ -1,11 +1,11 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
-import {playCard} from "./moves";
+import {chooseBlackQueen, playCard} from "./moves";
 import {setupGame} from "./util";
 
-const context = (): Ctx => ({
-    currentPlayer: "3",
-    playerID: "3",
+const context = (player = "3"): Ctx => ({
+    currentPlayer: player,
+    playerID: player,
     phase: "action",
     numPlayers: 6,
     random: {Die: () => 1, Shuffle: (cards: unknown[]) => cards},
@@ -84,5 +84,48 @@ describe("The Black Queen, option 3 (card #80)", () => {
         expect(playCard(G, context(), {cardId: "vq-080", asEvent: true, target: "spain"})).toBeUndefined();
 
         expect(G.powers.france.cards).toHaveLength(hand - 1 + 2);
+    });
+
+    it("inspects the target hand and waits for France to choose take or draw", () => {
+        const G = game();
+        G.year = 3;
+        G.powers.france.cards = ["vq-080"];
+        G.powers.spain.cards = ["vq-020"];
+
+        expect(playCard(G, context(), {cardId: "vq-080", asEvent: true, target: "inspect:spain"})).toBeUndefined();
+        expect(G.pendingBlackQueen).toEqual({power: "france", target: "spain"});
+        expect(G.espionage?.inspections.find((entry) => entry.viewer === "france" && entry.target === "spain")?.cards)
+            .toEqual(["vq-020"]);
+        expect(chooseBlackQueen(G, context("1"), {choice: "take"})).toBe("INVALID_MOVE");
+        expect(chooseBlackQueen(G, context(), {choice: "bogus"})).toBe("INVALID_MOVE");
+
+        expect(chooseBlackQueen(G, context(), {choice: "take"})).toBeUndefined();
+        expect(G.pendingBlackQueen).toBeUndefined();
+        expect(G.powers.france.cards).toContain("vq-020");
+        expect(G.powers.spain.cards).toEqual([]);
+    });
+
+    it("can choose to draw two cards after inspecting", () => {
+        const G = game();
+        G.year = 3;
+        G.powers.france.cards = ["vq-080"];
+        G.powers.spain.cards = ["vq-020"];
+        playCard(G, context(), {cardId: "vq-080", asEvent: true, target: "inspect:spain"});
+        const hand = G.powers.france.cards.length;
+
+        expect(chooseBlackQueen(G, context(), {choice: "draw"})).toBeUndefined();
+
+        expect(G.powers.france.cards).toHaveLength(hand + 2);
+        expect(G.powers.spain.cards).toEqual(["vq-020"]);
+    });
+
+    it("rejects planting or spying before espionage is available", () => {
+        const G = game();
+        G.year = 2;
+        G.powers.france.cards = ["vq-080"];
+
+        expect(playCard(G, context(), {cardId: "vq-080", asEvent: true, target: "plant:spain"})).toBe("INVALID_MOVE");
+        expect(playCard(G, context(), {cardId: "vq-080", asEvent: true, target: "spy:spain"})).toBe("INVALID_MOVE");
+        expect(playCard(G, context(), {cardId: "vq-080", asEvent: true, target: "agents"})).toBeUndefined();
     });
 });
