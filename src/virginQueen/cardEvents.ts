@@ -1,7 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
-import {CardDef, Power, VQGame, landCount, spaceHomes} from "./constant/general";
+import {CardDef, Power, Treasure, VQGame, landCount, spaceHomes, treasureName} from "./constant/general";
 import {LEADER_BY_ID, leaderIsArmy} from "./constant/leaders";
 import {SPACE_BY_ID, SPACES, mapName} from "./mapData";
 import i18n from "../constant/i18n";
@@ -96,6 +96,28 @@ export const cardEventOptions = (G: VQGame, numPlayers: number): CardEventOption
             {id: "continue", label: i18n.chain.vq.engine.allowEventResolution},
             ...(responseCard ? [{id: "cancel", label: responseCard === "vq-042" ? i18n.chain.vq.engine.playCatherinePrivateer : responseCard === "vq-058" ? i18n.chain.vq.engine.playJeanneOfNavarre : i18n.chain.vq.engine.playGrandVizierCancel}] : []),
         ];
+    }
+    if (pending.kind === "treasureFleet") {
+        const row = G.spanishTreasureRow ?? [];
+        const count = Math.min((G.treasureFleetEscorts ?? 0) >= 2 ? 3 : 2, row.length);
+        const combinations: number[][] = [];
+        const choose = (start: number, current: number[]): void => {
+            if (current.length === count) {
+                combinations.push([...current]);
+                return;
+            }
+            for (let index = start; index < row.length; index += 1) {
+                current.push(index);
+                choose(index + 1, current);
+                current.pop();
+            }
+        };
+        choose(0, []);
+        const options = combinations.map((indices) => ({
+            id: `pick:${indices.join(":")}`,
+            label: `${i18n.chain.vq.board.treasureFleetChoice}: ${indices.map((index) => treasureName(row[index] as Treasure)).join(" + ")}`,
+        }));
+        return [...options, {id: "auto", label: i18n.chain.vq.board.autoChoose}];
     }
     return pending.step === "effect" ? effectOptions(G, numPlayers) : recruitmentOptions(G);
 };

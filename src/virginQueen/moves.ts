@@ -1026,21 +1026,21 @@ const finishTreasureFleet = (
     for (const treasure of fleet) G.powers.spain.treasures.push(treasure);
 };
 
-const resolveTreasureFleet = (G: VQGame, ctx: Ctx, target?: string): void => {
+/** #38 step 1: draw the extra treasure and add it to the Spanish row. */
+const prepareTreasureFleet = (G: VQGame, ctx: Ctx): void => {
     involve(ctx, "spain");
-    // Rule 23.2 step 1: "Draw an additional treasure from the pool and add it
-    // to the row of Spanish treasures (even if that row is already full)."
     const extra = drawTreasure(G, ctx);
     if (extra !== undefined) {
         G.spanishTreasureRow = [...(G.spanishTreasureRow ?? []), extra];
         pushLog(G, "An extra treasure joins the Spanish treasure row.");
     }
+};
+
+/** #38 steps 2-6: select the convoy, roll the attack zone and resolve it. */
+const resolveTreasureFleetSelection = (G: VQGame, ctx: Ctx, target?: string): void => {
     // Rule 23.2 step 2: Spain sends 3 treasures with two escorting galleons,
-    // otherwise 2; too few on the row means the whole row sails.  Spain
-    // chooses which treasures to send.  Optional target:
-    // `pick:<index>:...` selects indices into the row (0-based) and
-    // `value:<value>:...` selects matching values; otherwise the automatic
-    // choice takes the first treasures.
+    // otherwise 2; too few on the row means the whole row sails.  Optional
+    // target parses `pick:<index>:...` or `value:<value>:...`.
     const escorts = G.treasureFleetEscorts ?? 0;
     const row = [...(G.spanishTreasureRow ?? [])];
     const count = Math.min(escorts >= 2 ? 3 : 2, row.length);
@@ -1065,15 +1065,10 @@ const resolveTreasureFleet = (G: VQGame, ctx: Ctx, target?: string): void => {
         }
     }
     if (fleet.length === 0) fleet.push(...row.splice(0, count));
-    // Fill any shortfall from the row when the explicit selection named fewer
-    // treasures than the fleet carries (Spain sends 2 or 3 when available).
     while (fleet.length < count && row.length > 0) fleet.push(...row.splice(0, 1));
     G.spanishTreasureRow = row;
     const zoneRoll = die(ctx, 6);
     const zone = treasureFleetZone(G, zoneRoll);
-    // Rule 23.2 step 3: the English player may reroll the attack-zone die once
-    // if an English expedition is in one of the Treasure Fleet zones and an
-    // English Informant is spying on Spain.
     const englishExpedition = Object.values(G.worldCaptains).some((expedition) =>
         expedition.power === "england" && (TREASURE_FLEET_ZONES as readonly string[]).includes(expedition.location));
     const englishInformant = G.informants.some((informant) =>
@@ -1087,6 +1082,16 @@ const resolveTreasureFleet = (G: VQGame, ctx: Ctx, target?: string): void => {
         return;
     }
     finishTreasureFleet(G, ctx, fleet, escorts, zone, target);
+};
+
+const resolveTreasureFleet = (G: VQGame, ctx: Ctx, target?: string): void => {
+    prepareTreasureFleet(G, ctx);
+    resolveTreasureFleetSelection(G, ctx, target);
+};
+
+/** #38 opened by a power other than Spain: Spain itself chooses the convoy. */
+export const chooseTreasureFleetConvoy = (G: VQGame, ctx: Ctx, target?: string): void => {
+    resolveTreasureFleetSelection(G, ctx, target);
 };
 
 /** #38 step 3: England's one-time reroll decision before the attack resolves. */
@@ -4523,7 +4528,14 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
     } else if (handler === "spanishArmada") {
         resolveSpanishArmada(G, p, target);
     } else if (handler === "treasureFleet") {
-        resolveTreasureFleet(G, ctx, target);
+        if (p !== "spain" && ownerOf(G, "spain") !== undefined) {
+            // Rule 23.2 step 2: Spain (not the card player) picks the convoy.
+            prepareTreasureFleet(G, ctx);
+            G.pendingCardEvent = {kind: "treasureFleet", cardId, power: p, responding: "spain", step: "effect"};
+            eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, "spain")!]: "cardEvent"}});
+        } else {
+            resolveTreasureFleet(G, ctx, target);
+        }
     } else if (handler === "enterpriseOfEngland") {
         resolveEnterpriseOfEngland(G);
     } else if (handler === "gouvernanteDeFrance") {
@@ -4708,6 +4720,12 @@ export const chooseCardEvent = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
     if (!pending || ctx.playerID !== ownerOf(G, pending.responding) ||
         !cardEventOptions(G, ctx.numPlayers).some((option) => option.id === args.choice)) return INVALID_MOVE;
     if (pending.kind === "grandVizier") return chooseGrandVizierEvent(G, ctx, args.choice);
+    if (pending.kind === "treasureFleet") {
+        delete G.pendingCardEvent;
+        eventsOf(ctx).endStage();
+        chooseTreasureFleetConvoy(G, ctx, args.choice === "auto" ? undefined : args.choice);
+        return;
+    }
     delete G.pendingCardEvent;
     eventsOf(ctx).endStage();
     if (args.choice === "cancel") {

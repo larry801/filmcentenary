@@ -1006,6 +1006,12 @@ export interface VQGame {
         responding: Power;
         responseCard?: string;
         target?: string;
+    } | {
+        kind: "treasureFleet";
+        cardId: string;
+        power: Power;
+        responding: "spain";
+        step: "effect";
     };
     pendingTutorialEvent?: {
         cardId: string;
