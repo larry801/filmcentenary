@@ -659,7 +659,12 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
     if (G.pendingBlackQueen !== undefined) return G.pendingBlackQueen.power;
     if (G.pendingTreasureFleet !== undefined) return G.pendingTreasureFleet.power;
     if (G.pendingCardEvent !== undefined) {
-        return G.pendingCardEvent.kind === "cancelEvent" ? G.pendingCardEvent.responding : "ottoman";
+        switch (G.pendingCardEvent.kind) {
+            case "cancelEvent": return G.pendingCardEvent.responding;
+            case "grandVizier": return "ottoman";
+            case "treasureFleet": return G.pendingCardEvent.responding;
+            case "papalBull": return G.pendingCardEvent.responding;
+        }
     }
     if (G.pendingTutorialEvent !== undefined) return G.pendingTutorialEvent.responding;
     if (G.pendingActivation !== undefined) return G.pendingActivation.ally;
