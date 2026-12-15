@@ -137,6 +137,42 @@ const stageDecision = (
             const options = cardEventOptions(G, ctx.numPlayers ?? 6);
             return choose("chooseCardEvent", "choice", options.map((option) => option.id), chaos, rng, "continue");
         }
+        case "gouvernanteChoice": {
+            const pending = G.pendingGouvernante;
+            if (pending === undefined) return undefined;
+            const needed = Math.min(pending.result, pending.eligible.length);
+            let eligible = [...pending.eligible];
+            if (chaos > 0) {
+                // Fisher-Yates only when the policy is exploring; deterministic
+                // play takes the engine's first eligible spaces.
+                for (let index = eligible.length - 1; index > 0; index -= 1) {
+                    if (rng() >= chaos) continue;
+                    const swap = Math.floor(rng() * (index + 1));
+                    [eligible[index], eligible[swap]] = [eligible[swap], eligible[index]];
+                }
+            }
+            return {move: "chooseGouvernanteSpaces", args: [{spaces: eligible.slice(0, needed)}]};
+        }
+        case "blackQueenChoice": {
+            const pending = G.pendingBlackQueen;
+            if (pending === undefined) return undefined;
+            const choice = pick(["take", "draw"], chaos, rng) ?? "take";
+            return {move: "chooseBlackQueen", args: [{choice}]};
+        }
+        case "navigationResponse": {
+            const pending = G.pendingNavigation;
+            if (pending === undefined) return undefined;
+            const canPlay = G.powers[pending.holder].cards.includes("vq-045");
+            const useCard = canPlay && chaos > 0 && rng() < chaos;
+            return useCard
+                ? {move: "respondNavigation", args: [{choice: "play"}]}
+                : {move: "declineNavigationResponse", args: []};
+        }
+        case "treasureFleetChoice": {
+            if (G.pendingTreasureFleet === undefined) return undefined;
+            const reroll = chaos > 0 && rng() < chaos;
+            return {move: "respondTreasureFleetReroll", args: [{choice: reroll ? "reroll" : "keep"}]};
+        }
         case "activateMajor": return {move: "chooseMajorActivation", args: [{}]};
         case "minorWarDeclaration": {
             // Rule 24.2 step 2: declare with probability 0.5, otherwise decline.

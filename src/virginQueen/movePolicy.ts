@@ -16,7 +16,24 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
         return "请先决定解围战败后留在城内的单位数。";
     }
     if (G.pendingEspionage && move !== "chooseEspionage") return "请先完成当前谍报结算。";
+    if (G.pendingNavigation !== undefined &&
+        !["respondNavigation", "chooseNavigationResponse", "declineNavigationResponse", "playCard"].includes(move)) {
+        return "请先完成航行检定后的坏血病响应。";
+    }
     if (G.pendingCardEvent && move !== "chooseCardEvent") return "请先完成当前事件响应。";
+    if (G.pendingGouvernante !== undefined &&
+        !["chooseGouvernanteSpaces", "chooseProtestantConversion", "resolveGouvernanteConversion"].includes(move)) {
+        return "请先由新教选择要转化的法兰西地区。";
+    }
+    if (G.pendingBlackQueen !== undefined &&
+        !["chooseBlackQueen", "chooseBlackQueenCard", "resolveBlackQueenInspection"].includes(move)) {
+        return "请先完成黑太后的手牌选择。";
+    }
+    if (G.pendingTreasureFleet !== undefined &&
+        !["respondTreasureFleetReroll", "chooseTreasureFleetReroll", "resolveTreasureFleetReroll",
+            "declineTreasureFleetReroll", "keepTreasureFleetReroll"].includes(move)) {
+        return "请先决定是否重掷宝藏船队出现海域的骰子。";
+    }
     if (G.pendingRebelMove && move !== "chooseRebelMove") return "请先完成叛军移动。";
     // Rules 24.2 step 2 / 9.4 step 4: the powers answering these diplomacy
     // windows block play until each has chosen.

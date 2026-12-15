@@ -25,7 +25,7 @@ export interface PendingEspionage {
         "conversions" | "unrest" | "rebelTarget" | "rebelLosses" | "rebelSpaces" |
         "jesuitPlace" | "jesuitMove" | "jesuitDestination" | "priestHoles" | "displace" |
         "northernConvert" | "northernUnrest" | "massacreConvert" | "massacreAssassinate" | "walsinghamResponse" |
-        "staffordResponse";
+        "staffordResponse" | "walsinghamBonus";
     target?: string;
     cp: number;
     remaining: number;
@@ -59,6 +59,12 @@ export interface PendingEspionage {
     /** The outer neutralization choice held while England decides on #81. */
     walsinghamChoice?: string;
     walsinghamStep?: "neutralize" | "extraNeutralize" | "defense" | "event" | "responses";
+    /**
+     * True when #81 option 2 was played as an Event (not as a nested
+     * response).  After the removal the English player chooses whether to
+     * conduct the bonus Gain Intelligence and which power to target.
+     */
+    walsinghamEvent?: boolean;
     /** #102 holders still deciding whether to cancel a nested #81. */
     staffordQueue?: Power[];
     /**

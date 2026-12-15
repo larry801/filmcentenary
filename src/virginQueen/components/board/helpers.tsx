@@ -149,6 +149,7 @@ export const blockingPendingReason = (G: VQGame): string | undefined => {
     const b = i18n.chain.vq.turn.blocked;
     const what = G.pendingBattle || G.pendingReliefSplit || G.pendingWithdraw || G.pendingContinue ? b.battle
         : G.pendingEspionage ? b.espionage
+        : G.pendingNavigation || G.pendingGouvernante || G.pendingBlackQueen || G.pendingTreasureFleet ? b.cardEvent
         : G.pendingIntercept || G.pendingInterceptionOrder || G.pendingBeacon ? b.interception
         : G.pendingCardEvent || G.pendingTutorialEvent || G.gregorianResponse || G.pendingAbjuration ? b.cardEvent
         : G.pendingPiracy ? b.piracy

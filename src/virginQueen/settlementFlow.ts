@@ -66,12 +66,18 @@ const categories: Record<string, SettlementKind> = {
     preach: "religion", suppress: "religion", rebellion: "religion", chooseConversionNullify: "religion",
     gainIntelligence: "espionage", assassinate: "espionage", englishCatholicRebellion: "espionage", chooseEspionage: "espionage",
     piracy: "piracy", piracyAttack: "piracy", worldPiracy: "piracy", choosePiracy: "piracy", moveExpedition: "voyage", settleColony: "voyage",
+    returnExpeditionHome: "voyage", returnCaptainHome: "voyage", returnWorldCaptainHome: "voyage", sailExpeditionHome: "voyage",
     controlSpace: "military", loanNaval: "diplomacy", plantInformant: "espionage",
     scurvyNavigation: "voyage", stormNavigation: "voyage", chooseCatholicLeagueSpace: "league", chooseHreReplacement: "replacements",
     acceptBetroth: "marriages", chooseScienceTreasureBonus: "patronage", chooseMoriscoUnrest: "cleanup", chooseDonJohnReturn: "ports",
     chooseTutorialEvent: "event", chooseAbjuration: "event", chooseCardEvent: "event", chooseCityRebelsLoss: "event",
     chooseTribute: "event", choosePolishBid: "event", chooseMutinyDiscard: "event", chooseRebelMove: "event",
     dragutFallsRoll: "event", maryInfluence: "event", cancelWalsingham: "event", playVirginQueenCombat: "event",
+    respondTreasureFleetReroll: "event", chooseTreasureFleetReroll: "event", resolveTreasureFleetReroll: "event",
+    declineTreasureFleetReroll: "event", keepTreasureFleetReroll: "event",
+    chooseGouvernanteSpaces: "event", chooseProtestantConversion: "event", resolveGouvernanteConversion: "event",
+    chooseBlackQueen: "event", chooseBlackQueenCard: "event", resolveBlackQueenInspection: "event",
+    respondNavigation: "event", chooseNavigationResponse: "event", declineNavigationResponse: "event",
 };
 
 const classify = (before: VQGame, state: VQGame, name: string, trace: StepTrace, args: {choice?: string; asEvent?: boolean; cardId?: string}, lines: string[]): SettlementKind | undefined => {
@@ -136,7 +142,8 @@ const run = (state: VQGame, ctx: Ctx, window: Window, name: string, execute: Run
     if (after.lastRolls && after.lastRolls !== before.lastRolls && !lines.some(line => line.includes(after.lastRolls))) lines.push(after.lastRolls);
     const kind = classify(before, after, name, trace, args, lines);
     if (!kind) return;
-    const forced = kind === "event" && name === "playCard" && !after.pendingTutorialEvent && !after.pendingEspionage && !after.pendingCardEvent;
+    const forced = kind === "event" && name === "playCard" && !after.pendingTutorialEvent && !after.pendingEspionage && !after.pendingCardEvent &&
+        !after.pendingNavigation && !after.pendingGouvernante && !after.pendingBlackQueen && !after.pendingTreasureFleet;
     openReview(before, state, ctx, kind, trace, lines, forced, initiator);
 };
 
@@ -186,6 +193,7 @@ const advance = (state: VQGame, ctx: Ctx, window: Window) => {
         }
         const step = state.settlementNext[0];
         if (step.kind === "arrivals" && Object.keys(window.stages).length) break;
+        if (state.pendingNavigation || state.pendingGouvernante || state.pendingBlackQueen || state.pendingTreasureFleet) break;
         if (step.kind === "event" && (state.pendingEspionage || state.pendingCardEvent || state.pendingConversion || state.pendingTutorialEvent)) break;
         state.settlementNext.shift();
         const power = "power" in step ? step.power : step.kind === "response" ? step.action.power :

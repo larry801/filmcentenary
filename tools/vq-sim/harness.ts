@@ -372,6 +372,9 @@ export function runSeededGame(options: SimOptions): SimResult {
 export const describeState = (G: VQGame, ctx: Ctx): string => {
     const pending = [
         ["battle", G.pendingBattle !== undefined], ["espionage", G.pendingEspionage !== undefined],
+        ["navigation", G.pendingNavigation !== undefined], ["gouvernante", G.pendingGouvernante !== undefined],
+        ["blackQueen", G.pendingBlackQueen !== undefined],
+        ["treasureFleet", G.pendingTreasureFleet !== undefined],
         ["cardEvent", G.pendingCardEvent !== undefined], ["tutorialEvent", G.pendingTutorialEvent !== undefined],
         ["activation", G.pendingActivation !== undefined], ["tribute", G.pendingTribute !== undefined],
         ["minorWar", G.pendingMinorWarDeclarations !== undefined],

@@ -44,3 +44,7 @@ export const canActivateMajor = (G: VQGame, power: Power): boolean =>
 export const isActivatedMajor = (G: VQGame, power: Power): boolean =>
     G.scenario !== "tutorial" && !!G.playerPowers &&
     (power === "hre" || (power === "ottoman" && G.activatedMajors?.ottoman !== undefined));
+
+/** True for a major power that is not directly seated and not yet activated. */
+export const isUnactivatedMajor = (G: VQGame, power: Power): boolean =>
+    canActivateMajor(G, power) && !isActivatedMajor(G, power);

@@ -1,7 +1,8 @@
 import {Ctx} from "boardgame.io";
 import {Power, RoyalDef, VQGame} from "./constant/general";
 import {espionageState} from "./espionage";
-import {resolveMarriages, rulerStats, setupGame} from "./util";
+import {playCard} from "./moves";
+import {resolveMarriages, rulerStats, setupGame, winter} from "./util";
 
 const context = (values: number[]): Ctx => ({
     currentPlayer: "0",
@@ -53,9 +54,35 @@ describe("ruler death effects (section 23)", () => {
         pair(G, royal("m2", "spain", "male"), royal("elizabeth", "england", "female"), [4, 3]);
 
         expect(G.powers.england.ruler).toBe("elizabethDead");
-        expect(G.powers.england.cards).not.toContain("vq-036");
-        expect(G.removed).toContain("vq-036");
+        expect(G.powers.england.cards).toContain("vq-036");
+        expect(G.removed).not.toContain("vq-036");
         expect(rulerStats(G, "england")).toEqual({cardBonus: 0, admin: 1});
+        const england = {...context([]), currentPlayer: "2", playerID: "2"} as Ctx;
+        expect(playCard(G, england, {cardId: "vq-036", asEvent: true, target: "retrieve"})).toBe("INVALID_MOVE");
+    });
+
+    it("removes the Virgin Queen at the end of the turn after Elizabeth dies", () => {
+        const G = game();
+        G.powers.england.cards.push("vq-036");
+        pair(G, royal("m7", "spain", "male"), royal("elizabeth", "england", "female"), [4, 3]);
+
+        winter(G, context([]));
+
+        expect(G.removed).toContain("vq-036");
+        expect(G.powers.england.cards).not.toContain("vq-036");
+    });
+
+    it("lets England play the Virgin Queen for CP after Elizabeth dies", () => {
+        const G = game();
+        G.powers.england.cards.push("vq-036");
+        pair(G, royal("m8", "spain", "male"), royal("elizabeth", "england", "female"), [4, 3]);
+        const cp = G.powers.england.cp;
+        const england = {...context([]), currentPlayer: "2", playerID: "2"} as Ctx;
+
+        expect(playCard(G, england, {cardId: "vq-036", asEvent: false})).toBeUndefined();
+
+        expect(G.powers.england.cp).toBe(cp + 5);
+        expect(G.removed).toContain("vq-036");
     });
 
     it("executes a captured Mary when Elizabeth dies", () => {

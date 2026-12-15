@@ -34,11 +34,11 @@ import i18n from "../constant/i18n";
 import {MINOR_DIPLOMACY} from "./data/minorDiplomacy";
 import {WORLD_HAZARDS, WORLD_SEA_ZONE_BY_ID, WORLD_SETTLEMENTS, WORLD_SETTLEMENT_BY_ID, WORLD_TRADE_WINDS} from "./data/world";
 import {patronById, royalAvailable, seaCaptainById} from "./scenario";
-import {actingPower, ownerOf, samePlayer} from "./ownership";
+import {actingPower, isActivatedMajor, ownerOf, samePlayer} from "./ownership";
 import {moveError} from "./movePolicy";
 import {canYieldSpace} from "./negotiation";
 import {formationIssue, landMoveIssue, transportMoveIssue} from "./movement";
-import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, resolveMajorDiplomacy, landForceCountController, springSeaCrossingBlocked, worldCaptainDamaged} from "./util";
+import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, resolvePendingNavigation, resolveMajorDiplomacy, landForceCountController, springSeaCrossingBlocked, worldCaptainDamaged, worldCaptainCanReturnHome} from "./util";
 import {canPlayBattleCard, playBattleCard, startBattle} from "./combat";
 import {beginTutorialEvent, canPlayTutorialEvent} from "./tutorialEvents";
 import {canPlayHolyLeague, holyLeagueTracks} from "./holyLeague";
@@ -66,6 +66,14 @@ import {
     addNaval,
     addTreasure,
     addVp,
+    addWalloonGuards,
+    addLandStackCounts,
+    knightsOfStJohnCanStrikeOttoman,
+    knightsOfStJohnOnMap,
+    moveLandWithWalloons,
+    walloonsMoved,
+    spanishLandExcludingWalloons,
+    spanishRegularsExcludingWalloons,
     allied,
     applyCatholicLeagueSpace,
     attemptLandAvoidBattle,
@@ -108,6 +116,7 @@ import {
     dealYear,
     discardCard,
     displaceNonFriendlyUnits,
+    displacePowerUnits,
     drawCards,
     drawRandomMixedFromHand,
     ensureLand,
@@ -231,6 +240,14 @@ const virginQueenBattlePower = (G: VQGame, ctx: Ctx, cardId: string): Power | un
         battle.defender === "england" || battle.defenders.includes("england");
     if (!englandInBattle || !G.powers.england.cards.includes(cardId)) return undefined;
     return "england";
+};
+
+/** #45 Scurvy response: the card holder answers an open Navigation Check. */
+const navigationResponsePower = (G: VQGame, ctx: Ctx, cardId: string): Power | undefined => {
+    const pending = G.pendingNavigation;
+    if (pending === undefined || cardId !== "vq-045" || ctx.playerID === undefined || ctx.playerID === null) return undefined;
+    if (ownerOf(G, pending.holder) !== ctx.playerID) return undefined;
+    return pending.holder;
 };
 
 const countAtLocation = (G: VQGame, location: string, owner: Power): number => {
@@ -891,26 +908,45 @@ const applyExpeditionDamage = (G: VQGame, captainId: string, hits: number): bool
     return true;
 };
 
-const resolveTreasureFleet = (G: VQGame, ctx: Ctx): void => {
-    involve(ctx, "spain");
-    // Rule 23.2 step 1: "Draw an additional treasure from the pool and add it
-    // to the row of Spanish treasures (even if that row is already full)."
-    const extra = drawTreasure(G, ctx);
-    if (extra !== undefined) {
-        G.spanishTreasureRow = [...(G.spanishTreasureRow ?? []), extra];
-        pushLog(G, "An extra treasure joins the Spanish treasure row.");
+/** 16.5 loot storage: undamaged carries 2, damaged 1; excess is discarded. */
+const storeExpeditionLoot = (G: VQGame, captainId: string, treasure: Treasure): void => {
+    const expedition = G.worldCaptains[captainId];
+    if (expedition === undefined) return;
+    const cap = worldCaptainDamaged(expedition) ? 1 : 2;
+    const loot = [...(expedition.treasureValues ?? []), treasure];
+    if (loot.length > cap) {
+        loot.sort((a, b) => treasureCp(b) - treasureCp(a));
+        const kept = loot.slice(0, cap);
+        const excess = loot.slice(cap);
+        discardTreasure(G, ...excess);
+        pushLog(G, `${captainId} discards ${excess.length} excess loot treasure(s).`);
+        expedition.treasureValues = kept;
+    } else {
+        expedition.treasureValues = loot;
     }
-    // Rule 23.2 step 2: Spain sends 3 treasures with two escorting galleons,
-    // otherwise 2; too few on the row means the whole row sails.
-    const escorts = G.treasureFleetEscorts ?? 0;
-    const count = Math.min(escorts >= 2 ? 3 : 2, (G.spanishTreasureRow ?? []).length);
-    const fleet = (G.spanishTreasureRow ?? []).splice(0, count);
-    const zoneRoll = die(ctx, 6);
-    const zone = zoneRoll <= 2 ? "northAtlantic" : zoneRoll <= 4 ? "antilles" :
-        zoneRoll === 5 ? "spanishMain" : (G.worldControls.philippines === "spain" ? "mexicanCoast" : "spanishMain");
+};
+
+const treasureFleetZone = (G: VQGame, roll: number): string =>
+    roll <= 2 ? "northAtlantic" : roll <= 4 ? "antilles" :
+        roll === 5 ? "spanishMain" : (G.worldControls.philippines === "spain" ? "mexicanCoast" : "spanishMain");
+
+const TREASURE_FLEET_ZONES = ["northAtlantic", "antilles", "spanishMain", "mexicanCoast"] as const;
+
+const finishTreasureFleet = (
+    G: VQGame, ctx: Ctx, fleet: Treasure[], escorts: number, zone: string, target?: string,
+): void => {
+    // Impulse order across powers; multiple expeditions of the same power
+    // attack in the owning player's order (target can list captain ids).
+    const requestedOrder = target?.split(/[:|,]/).filter((token) => G.worldCaptains[token] !== undefined) ?? [];
+    const rank = (id: string): number => {
+        const index = requestedOrder.indexOf(id);
+        return index >= 0 ? index : Number.POSITIVE_INFINITY;
+    };
     const expeditions = Object.entries(G.worldCaptains)
         .filter(([, expedition]) => expedition.location === zone)
-        .sort(([a, ea], [b, eb]) => POWER_INDEX[ea.power] - POWER_INDEX[eb.power] || a.localeCompare(b));
+        .sort(([a, ea], [b, eb]) =>
+            POWER_INDEX[ea.power] - POWER_INDEX[eb.power] ||
+            (ea.power === eb.power ? rank(a) - rank(b) || a.localeCompare(b) : a.localeCompare(b)));
     pushLog(G, `Treasure Fleet appears in ${WORLD_SEA_ZONE_BY_ID[zone].nameEn} with ${fleet.length} treasure(s).`);
     let escortsLeft = escorts;
     for (const [id, expedition] of expeditions) {
@@ -925,13 +961,25 @@ const resolveTreasureFleet = (G: VQGame, ctx: Ctx): void => {
         G.lastRolls = `Treasure Fleet attack by ${captain.nameEn}: ${attackHits} hits vs ${defenseHits}`;
         pushLog(G, G.lastRolls);
         if (net > 0) {
+            // Rule 23.2 step 4: awards must be divided as equally as possible
+            // between the possible awards (treasure, escort, VP).  Repeat an
+            // award only after every other currently possible award got one.
+            const counts = {treasure: 0, escort: 0, vp: 0};
             let awards = net;
             while (awards > 0) {
-                if (fleet.length > 0) {
-                    const treasure = fleet.shift()!;
-                    G.powers[expedition.power].treasures.push(treasure);
-                    pushLog(G, `${captain.nameEn} captures a treasure.`);
-                } else if (escortsLeft > 0) {
+                const available: ("treasure" | "escort" | "vp")[] = [];
+                if (fleet.length > 0) available.push("treasure");
+                if (escortsLeft > 0) available.push("escort");
+                available.push("vp");
+                const minCount = Math.min(...available.map((kind) => counts[kind]));
+                const choice = available.find((kind) => counts[kind] === minCount)!;
+                counts[choice] += 1;
+                if (choice === "treasure") {
+                    const index = Math.min(fleet.length - 1, Math.max(0, randomSelection(ctx, fleet.length) - 1));
+                    const [treasure] = fleet.splice(index, 1);
+                    storeExpeditionLoot(G, id, treasure);
+                    pushLog(G, `${captain.nameEn} captures a treasure as loot.`);
+                } else if (choice === "escort") {
                     escortsLeft -= 1;
                     pushLog(G, "An escorting galleon is eliminated.");
                 } else {
@@ -944,6 +992,12 @@ const resolveTreasureFleet = (G: VQGame, ctx: Ctx): void => {
             const damage = -net;
             const survived = applyExpeditionDamage(G, id, damage);
             if (!survived) {
+                const lost = expedition.treasureValues ?? [];
+                if (lost.length > 0) {
+                    discardTreasure(G, ...lost);
+                    expedition.treasureValues = [];
+                    pushLog(G, `${lost.length} loot treasure(s) are lost with the expedition.`);
+                }
                 pushLog(G, `${captain.nameEn}'s expedition is eliminated.`);
             } else {
                 pushLog(G, `${captain.nameEn} is damaged.`);
@@ -951,8 +1005,105 @@ const resolveTreasureFleet = (G: VQGame, ctx: Ctx): void => {
         }
     }
     G.treasureFleetEscorts = escortsLeft;
+    // Rule 23.2 step 5: chosen treasures not drawn by an expedition go to Spain.
     for (const treasure of fleet) G.powers.spain.treasures.push(treasure);
 };
+
+const resolveTreasureFleet = (G: VQGame, ctx: Ctx, target?: string): void => {
+    involve(ctx, "spain");
+    // Rule 23.2 step 1: "Draw an additional treasure from the pool and add it
+    // to the row of Spanish treasures (even if that row is already full)."
+    const extra = drawTreasure(G, ctx);
+    if (extra !== undefined) {
+        G.spanishTreasureRow = [...(G.spanishTreasureRow ?? []), extra];
+        pushLog(G, "An extra treasure joins the Spanish treasure row.");
+    }
+    // Rule 23.2 step 2: Spain sends 3 treasures with two escorting galleons,
+    // otherwise 2; too few on the row means the whole row sails.  Spain
+    // chooses which treasures to send.  Optional target:
+    // `pick:<index>:...` selects indices into the row (0-based) and
+    // `value:<value>:...` selects matching values; otherwise the automatic
+    // choice takes the first treasures.
+    const escorts = G.treasureFleetEscorts ?? 0;
+    const row = [...(G.spanishTreasureRow ?? [])];
+    const count = Math.min(escorts >= 2 ? 3 : 2, row.length);
+    const fleet: Treasure[] = [];
+    if (target !== undefined && target.startsWith("pick:")) {
+        const indices = [...new Set(target.slice("pick:".length).split(/[:|,]/).map(Number)
+            .filter((n) => Number.isInteger(n) && n >= 0 && n < row.length))]
+            .slice(0, count)
+            .sort((a, b) => b - a);
+        const chosen: Treasure[] = [];
+        for (const index of indices) chosen.push(...row.splice(index, 1));
+        fleet.push(...chosen.reverse());
+    }
+    if (fleet.length === 0 && target !== undefined && target.startsWith("value:")) {
+        const values = target.slice("value:".length).split(/[:|,]/);
+        for (const token of values) {
+            if (fleet.length >= count) break;
+            const value: Treasure | undefined = token === "drawCard" || token === "scienceBonus" || token === "vp"
+                ? token : Number.isFinite(Number(token)) ? Number(token) : undefined;
+            const index = value === undefined ? -1 : row.indexOf(value);
+            if (index >= 0) fleet.push(...row.splice(index, 1));
+        }
+    }
+    if (fleet.length === 0) fleet.push(...row.splice(0, count));
+    // Fill any shortfall from the row when the explicit selection named fewer
+    // treasures than the fleet carries (Spain sends 2 or 3 when available).
+    while (fleet.length < count && row.length > 0) fleet.push(...row.splice(0, 1));
+    G.spanishTreasureRow = row;
+    const zoneRoll = die(ctx, 6);
+    const zone = treasureFleetZone(G, zoneRoll);
+    // Rule 23.2 step 3: the English player may reroll the attack-zone die once
+    // if an English expedition is in one of the Treasure Fleet zones and an
+    // English Informant is spying on Spain.
+    const englishExpedition = Object.values(G.worldCaptains).some((expedition) =>
+        expedition.power === "england" && (TREASURE_FLEET_ZONES as readonly string[]).includes(expedition.location));
+    const englishInformant = G.informants.some((informant) =>
+        informant.owner === "england" && informant.target === "spain" && !informant.neutralized &&
+        informant.plantedImpulse < G.impulse);
+    const englishOwner = ownerOf(G, "england");
+    if (englishExpedition && englishInformant && englishOwner !== undefined) {
+        G.pendingTreasureFleet = {power: "england", fleet, escorts, zone, zoneRoll, ...(target !== undefined ? {target} : {})};
+        eventsOf(ctx).setActivePlayers({value: {[englishOwner]: "treasureFleetChoice"}});
+        pushLog(G, `Treasure Fleet attack zone die: ${zoneRoll} (${WORLD_SEA_ZONE_BY_ID[zone].nameEn}). England may reroll once.`);
+        return;
+    }
+    finishTreasureFleet(G, ctx, fleet, escorts, zone, target);
+};
+
+/** #38 step 3: England's one-time reroll decision before the attack resolves. */
+export const respondTreasureFleetReroll = (
+    G: VQGame, ctx: Ctx, args?: {choice?: string; reroll?: boolean; keep?: boolean},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingTreasureFleet;
+    if (pending === undefined) return INVALID_MOVE;
+    if (ctx.playerID === undefined || ctx.playerID === null || ownerOf(G, pending.power) !== ctx.playerID) return INVALID_MOVE;
+    const raw = String(args?.choice ?? "").toLowerCase();
+    const defaultReroll = args === undefined || (args.choice === undefined && args.keep === undefined && args.reroll === undefined);
+    const keep = args?.keep === true || args?.reroll === false ||
+        ["keep", "accept", "decline", "no", "false", "noReroll".toLowerCase(), "noreroll"].includes(raw);
+    const reroll = defaultReroll || args?.reroll === true || ["reroll", "roll", "again", "yes", "true", "rerolldie"].includes(raw);
+    if (!keep && !reroll) return INVALID_MOVE;
+    delete G.pendingTreasureFleet;
+    eventsOf(ctx).endStage();
+    if (keep) {
+        pushLog(G, "England keeps the Treasure Fleet attack zone die.");
+        finishTreasureFleet(G, ctx, pending.fleet, pending.escorts, pending.zone, pending.target);
+        return;
+    }
+    const zoneRoll = die(ctx, 6);
+    const zone = treasureFleetZone(G, zoneRoll);
+    pushLog(G, `England rerolls the Treasure Fleet attack zone die: ${zoneRoll} (${WORLD_SEA_ZONE_BY_ID[zone].nameEn}).`);
+    finishTreasureFleet(G, ctx, pending.fleet, pending.escorts, zone, pending.target);
+};
+
+export const chooseTreasureFleetReroll = respondTreasureFleetReroll;
+export const resolveTreasureFleetReroll = respondTreasureFleetReroll;
+export const declineTreasureFleetReroll = (
+    G: VQGame, ctx: Ctx,
+): void | typeof INVALID_MOVE => respondTreasureFleetReroll(G, ctx, {choice: "keep"});
+export const keepTreasureFleetReroll = declineTreasureFleetReroll;
 
 /** #100 Enterprise of England mandatory event (23.3). */
 /** #33 Gouvernante de France: place +2 Wedding Festivities on a French match. */
@@ -981,9 +1132,12 @@ const councilOfTroublesTargets = (G: VQGame): string[] =>
         !KEY_SPACES.includes(space.id) &&
         totalLand(G, space.id, ownersWithLand(G, space.id)) === 0).map((space) => space.id);
 
+const councilOfTroublesSpanishUnits = (G: VQGame): number =>
+    SPACES.filter((space) => space.area === "netherlands")
+        .reduce((total, space) => total + spanishLandExcludingWalloons(G, space.id), 0);
+
 const resolveCouncilOfTroubles = (G: VQGame, ctx: Ctx, target?: string): void => {
-    const spanishUnits = SPACES.filter((space) => space.area === "netherlands")
-        .reduce((total, space) => total + totalLand(G, space.id, ["spain"]), 0);
+    const spanishUnits = councilOfTroublesSpanishUnits(G);
     if (spanishUnits < 5) {
         pushLog(G, "Council of Troubles: Spain has fewer than 5 units in the Netherlands.");
         return;
@@ -1197,6 +1351,30 @@ export const chooseRebelMove = (G: VQGame, ctx: Ctx, args: {to: string}): void |
     pushLog(G, `${minor} rebels move from ${from} to ${args.to}.`);
 };
 
+/**
+ * #33 Gouvernante de France option 2: the Protestant selects the French
+ * spaces to convert after France's die roll.
+ */
+export const chooseGouvernanteSpaces = (
+    G: VQGame, ctx: Ctx, args: {spaces?: string[] | string; space?: string; chosen?: string[] | string; target?: string},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingGouvernante;
+    if (pending === undefined) return INVALID_MOVE;
+    if (ctx.playerID !== ownerOf(G, pending.chooser)) return INVALID_MOVE;
+    const raw = args?.spaces ?? args?.chosen ?? args?.space ?? args?.target;
+    const requested = Array.isArray(raw) ? raw
+        : typeof raw === "string" ? raw.split(/[:|,\s]+/).filter((id) => id !== "") : [];
+    const chosen = [...new Set(requested)];
+    const needed = Math.min(pending.result, pending.eligible.length);
+    if (chosen.length !== needed || chosen.some((id) => !pending.eligible.includes(id))) return INVALID_MOVE;
+    delete G.pendingGouvernante;
+    eventsOf(ctx).endStage();
+    applyGouvernanteConversion(G, chosen);
+};
+
+export const chooseProtestantConversion = chooseGouvernanteSpaces;
+export const resolveGouvernanteConversion = chooseGouvernanteSpaces;
+
 /** #3 Spanish Road: place a regular in Milan and prepare one special move. */
 const resolveSpanishRoad = (G: VQGame, target?: string): void => {
     if (G.spaces.milan?.control !== "spain") {
@@ -1229,7 +1407,7 @@ export const spanishRoadMove = (G: VQGame, ctx: Ctx, args: {to: string; units?: 
     const source = G.spaces.milan.land.spain;
     if (source === undefined) return INVALID_MOVE;
     const stack = {regular: args.units?.regular ?? source.regular, merc: args.units?.merc ?? 0, cav: args.units?.cav ?? 0};
-    if (landCount(stack) < 1 || Object.entries(stack).some(([kind, count]) => count < 0 || count > source[kind as keyof LandStack])) return INVALID_MOVE;
+    if (landCount(stack) < 1 || Object.entries(stack).some(([kind, count]) => count < 0 || count > source[kind as "regular" | "merc" | "cav"])) return INVALID_MOVE;
     const availableLeaders = G.spaces.milan.leaders.filter((id) => LEADER_BY_ID[id]?.power === "spain" && leaderIsArmy(id));
     const leaders = args.leaders ?? [];
     if (new Set(leaders).size !== leaders.length || leaders.some((id) => !availableLeaders.includes(id))) return INVALID_MOVE;
@@ -1253,14 +1431,9 @@ export const spanishRoadMove = (G: VQGame, ctx: Ctx, args: {to: string; units?: 
         }
     }
     if (!reachable) return INVALID_MOVE;
-    source.regular -= stack.regular;
-    source.merc -= stack.merc;
-    source.cav -= stack.cav;
-    if (landCount(source) === 0) delete G.spaces.milan.land.spain;
     const target = ensureLand(G, args.to, "spain");
-    target.regular += stack.regular;
-    target.merc += stack.merc;
-    target.cav += stack.cav;
+    moveLandWithWalloons(source, target, stack);
+    if (landCount(source) === 0) delete G.spaces.milan.land.spain;
     moveLeaders(G, "milan", args.to, leaders);
     delete G.spanishRoadAvailable;
     pushLog(G, `Spain uses the Spanish Road from Milan to ${SPACE_BY_ID[args.to].name}.`);
@@ -1575,7 +1748,7 @@ const resolveGrandTour = (G: VQGame, _p: Power, target?: string): void => {
     // which power played the card.
     const p: Power = "france";
     const segments = target?.split("|").map((segment) => segment.trim()).filter((segment) => segment !== "") ?? [];
-    const multi = segments.length > 1;
+    const hasExplicitTarget = segments.length > 0;
     const chosen = new Set<string>();
     for (const segment of segments) {
         const [mode] = segment.split(":");
@@ -1583,14 +1756,26 @@ const resolveGrandTour = (G: VQGame, _p: Power, target?: string): void => {
         if (mode === "retrieve" || mode === "nostradamus") chosen.add("retrieve");
     }
     // The printed option adds one French regular in Paris before moving the stack.
-    if (multi && p === "france" && (chosen.has("move") || chosen.has("reinforce"))) {
+    let reinforced = false;
+    if (p === "france" && (chosen.has("move") || chosen.has("reinforce"))) {
         addLandFromPool(G, "paris", "france", "regular", 1);
+        reinforced = true;
     }
     for (const segment of segments) {
         const [mode, value, extra] = segment.split(":");
         if (mode === "peace" && value !== undefined && isPower(value) && G.powers[p].wars.includes(value)) {
             G.powers[p].wars = G.powers[p].wars.filter((power) => power !== value);
             G.powers[value].wars = G.powers[value].wars.filter((power) => power !== p);
+            // Card FAQ #33/#53: displace units if ending the war leaves units
+            // in spaces controlled by their former enemy.
+            for (const def of SPACES) {
+                const state = G.spaces[def.id];
+                if (state.control !== value && state.control !== p) continue;
+                const displaced = state.control === value ? p : value;
+                if (ownersWithLand(G, def.id).includes(displaced) || ownersWithNaval(G, def.id).includes(displaced)) {
+                    displacePowerUnits(G, displaced, [def.id]);
+                }
+            }
             pushLog(G, `Grand Tour makes peace between ${powerLabel(p)} and ${powerLabel(value)}.`);
             chosen.add("peace");
         }
@@ -1613,10 +1798,7 @@ const resolveGrandTour = (G: VQGame, _p: Power, target?: string): void => {
             if (source !== undefined && landCount(source) >= 1 && landCount(source) <= formationCapacity(leaders) &&
                 springDeploymentReachable(G, p, "paris", value, landCount(source))) {
                 const targetStack = ensureLand(G, value, p);
-                for (const kind of ["regular", "merc", "cav"] as const) {
-                    targetStack[kind] += source[kind];
-                    source[kind] = 0;
-                }
+                addLandStackCounts(targetStack, source);
                 delete G.spaces.paris.land[p];
                 if (leaders.length > 0) moveLeaders(G, "paris", value, leaders);
                 chosen.add("move");
@@ -1626,20 +1808,22 @@ const resolveGrandTour = (G: VQGame, _p: Power, target?: string): void => {
         if (mode === "reinforce" || mode === "paris") chosen.add("reinforce");
     }
     for (const space of SPACES.filter((def) => def.area === "france" || spaceHomes(def).includes("france"))) G.spaces[space.id].unrest = false;
-    // Legacy single/no-target calls keep the old "Nostradamus + Paris regular"
-    // behaviour; the new drawer always sends the two explicitly chosen modes.
-    if (!multi) {
-        const choseMode = chosen.has("peace") || chosen.has("give") || chosen.has("move");
-        if (!choseMode && G.discard.includes("vq-063")) {
-            G.discard = G.discard.filter((id) => id !== "vq-063");
-            G.powers[p].cards.push("vq-063");
-        }
-        if (p === "france") addLandFromPool(G, "paris", "france", "regular", 1);
-    } else {
+    if (hasExplicitTarget) {
+        // Explicit mode calls only resolve the modes the caller chose; a
+        // single explicit mode (for example `peace:spain`) must not inherit
+        // the old fallback reinforcement or Nostradamus retrieval.
         if (chosen.has("retrieve") && G.discard.includes("vq-063")) {
             G.discard = G.discard.filter((id) => id !== "vq-063");
             G.powers[p].cards.push("vq-063");
         }
+    } else {
+        // Legacy no-target calls keep the old "Nostradamus + Paris regular"
+        // behaviour; the new drawer always sends the two explicitly chosen modes.
+        if (G.discard.includes("vq-063")) {
+            G.discard = G.discard.filter((id) => id !== "vq-063");
+            G.powers[p].cards.push("vq-063");
+        }
+        if (!reinforced && p === "france") addLandFromPool(G, "paris", "france", "regular", 1);
     }
     if (G.catholicLeagueFormed === true) removeCardFromGame(G, "vq-053");
     pushLog(G, `Grand Tour clears French unrest and reinforces Paris for ${powerLabel(p)}.`);
@@ -1681,31 +1865,35 @@ const resolveMuscovyCompany = (G: VQGame, p: Power): void => {
  * `target` selects the branch: "cards" / "piracyVp" for the first paragraph and
  * a port id for the second.
  */
+const knightsOfStJohnDeployPort = (G: VQGame, target?: string): string | undefined =>
+    target !== undefined && G.spaces[target] !== undefined &&
+    spaceHomes(SPACE_BY_ID[target]).includes("spain") && SPACE_BY_ID[target].ports !== undefined &&
+    G.spaces[target].control === "spain" && G.spaces[target].siege === undefined &&
+    totalLand(G, target, ownersWithLand(G, target)) === 0 && !G.spaces[target].fortress
+        ? target : undefined;
+
 const resolveKnightsOfStJohn = (G: VQGame, ctx: Ctx, p: Power, target?: string): void => {
-    const onMap = (G.spaces.malta?.land.independent?.regular ?? 0) > 0;
+    const onMap = knightsOfStJohnOnMap(G);
     if (onMap) {
-        // Printed condition: the Knights must be unbesieged and connected to a
-        // port under Ottoman control across one sea zone.  Malta's ports reach
-        // the Aegean through the Ionian and Tyrrhenian seas, so walking the
-        // adjacent sea zones is the accurate check.
-        const reachableZones = new Set<string>(portZones("malta"));
-        for (const zone of [...reachableZones]) {
-            for (const adjacent of SEA_ZONE_BY_ID[zone as keyof typeof SEA_ZONE_BY_ID]?.adjacent ?? []) {
-                reachableZones.add(adjacent);
-            }
-        }
-        const ottomanPortReachable = G.spaces.malta?.siege === undefined &&
-            SPACES.some((space) => space.ports?.some((zone) => reachableZones.has(zone)) &&
-                G.spaces[space.id].control === "ottoman");
-        if (!ottomanPortReachable) return;
+        // Printed condition includes the Ottoman not being an unactivated
+        // major power, plus the Knights unbesieged and a port link across one sea.
+        if (!knightsOfStJohnCanStrikeOttoman(G)) return;
         if (target === "piracyVp") {
             addVp(G, "ottoman", -1);
             pushLog(G, "Knights of St. John reduce the Ottoman's piracy VP.");
             return;
         }
-        // Default (and explicit "cards"): draw one random card from the Ottoman.
+        // Default (and explicit "cards"): draw one random card from the
+        // Ottoman.  The automatic default falls back to the VP option when the
+        // Ottoman has no drawable card.
         const cards = G.powers.ottoman.cards.filter((id) => cardById(id).kind !== "home");
-        if (cards.length === 0) return;
+        if (cards.length === 0) {
+            if (target === undefined) {
+                addVp(G, "ottoman", -1);
+                pushLog(G, "Knights of St. John reduce the Ottoman's piracy VP.");
+            }
+            return;
+        }
         const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
         G.powers.ottoman.cards = G.powers.ottoman.cards.filter((id) => id !== card);
         G.powers[p].cards.push(card);
@@ -1717,14 +1905,10 @@ const resolveKnightsOfStJohn = (G: VQGame, ctx: Ctx, p: Power, target?: string):
         pushLog(G, "Knights of St. John deploy 2 regulars in Malta.");
         return;
     }
-    const chosenPort = target !== undefined && G.spaces[target] !== undefined &&
-        spaceHomes(SPACE_BY_ID[target]).includes("spain") && SPACE_BY_ID[target].ports !== undefined &&
-        G.spaces[target].control === "spain" && G.spaces[target].siege === undefined &&
-        totalLand(G, target, ownersWithLand(G, target)) === 0 && !G.spaces[target].fortress
-        ? target : undefined;
-    const port = chosenPort ?? SPACES.find((space) => spaceHomes(space).includes("spain") && space.ports !== undefined &&
+    const chosenPort = knightsOfStJohnDeployPort(G, target);
+    const port = chosenPort ?? (target === undefined ? SPACES.find((space) => spaceHomes(space).includes("spain") && space.ports !== undefined &&
         G.spaces[space.id].control === "spain" && G.spaces[space.id].siege === undefined &&
-        totalLand(G, space.id, ownersWithLand(G, space.id)) === 0 && !G.spaces[space.id].fortress)?.id;
+        totalLand(G, space.id, ownersWithLand(G, space.id)) === 0 && !G.spaces[space.id].fortress)?.id : undefined);
     if (port !== undefined) {
         addLand(G, port, "independent", "regular", 2);
         G.spaces[port].fortress = true;
@@ -1777,7 +1961,7 @@ const resolveTreachery = (G: VQGame, ctx: Ctx, target?: string): void => {
     pushLog(G, `Treachery! forces an assault on ${SPACE_BY_ID[target].name}.`);
 };
 
-export type CityRebelsLossKind = keyof LandStack | keyof NavalStack;
+export type CityRebelsLossKind = "regular" | "merc" | "cav" | keyof NavalStack;
 
 const CITY_REBELS_LAND_KINDS = ["merc", "regular", "cav"] as const;
 const CITY_REBELS_NAVAL_KINDS = ["corsair", "galley", "galleon", "racebuilt"] as const;
@@ -2786,7 +2970,9 @@ const unionArrasEligibleTargets = (G: VQGame): string[] => SPACES.filter((def) =
     };
     for (const owner of Object.keys(state.land) as Controller[]) {
         const stack = state.land[owner as Power];
-        if (stack !== undefined && landCount(stack) > 0 && controllerEnemyOfSpain(owner)) return false;
+        // All mercenaries in the Netherlands are removed before Spain chooses
+        // the five spaces, so enemy mercenaries alone do not disqualify a space.
+        if (stack !== undefined && stack.regular + stack.cav > 0 && controllerEnemyOfSpain(owner)) return false;
     }
     for (const owner of Object.keys(state.naval) as Controller[]) {
         const stack = state.naval[owner as Power];
@@ -2799,59 +2985,162 @@ const unionArrasEligibleTargets = (G: VQGame): string[] => SPACES.filter((def) =
     return true;
 }).map((def) => def.id);
 
+type DutchConversionMode = "control" | "religion";
+
+interface UnionArrasTarget {
+    guardLimit: number;
+    choices: {id: string; mode: DutchConversionMode}[];
+    destination?: string;
+    error?: string;
+}
+
+const dutchConversionMode = (token: string): DutchConversionMode | undefined => {
+    if (["control", "political", "politics", "spain"].includes(token)) return "control";
+    if (["religion", "religious", "catholic", "faith"].includes(token)) return "religion";
+    return undefined;
+};
+
+const defaultDutchConversionMode = (G: VQGame, id: string): DutchConversionMode => {
+    const state = G.spaces[id];
+    if (state.control === "protestant") return "control";
+    if (state.religion === "protestant") return "religion";
+    return "control";
+};
+
+/**
+ * Parse #109 targets.  `guards:N` sets the Walloon Guard limit; selected
+ * spaces are listed as `space:mode` pairs (mode tokens: control/political or
+ * religion/catholic), optionally preceded by the guard destination `dest=id`.
+ * Legacy bare space lists and the older `guards:N:space:spec` form remain
+ * accepted; no space is changed in both ways at once.
+ */
+const parseUnionArrasTarget = (G: VQGame, target?: string): UnionArrasTarget => {
+    const eligible = unionArrasEligibleTargets(G);
+    const eligibleSet = new Set(eligible);
+    let guardLimit = 4;
+    let raw = target;
+    const guardMatch = target?.match(/^guards:(\d+)(?::(.*))?$/);
+    if (guardMatch !== null && guardMatch !== undefined) {
+        const value = Number(guardMatch[1]);
+        if (value > 4) return {guardLimit: 4, choices: [], error: "guards"};
+        guardLimit = value;
+        raw = guardMatch[2];
+    }
+    const tokens = raw === undefined ? [] : raw.replace(/[|,]/g, ":").split(":").map((token) => token.trim()).filter((token) => token !== "");
+    const choices: {id: string; mode: DutchConversionMode; explicit: boolean}[] = [];
+    let destination: string | undefined;
+    let pendingMode: DutchConversionMode | undefined;
+    for (const token of tokens) {
+        const dest = token.match(/^(?:dest|destination|to)=(.*)$/);
+        if (dest !== null) {
+            destination = dest[1];
+            const state = G.spaces[destination];
+            if (state === undefined || SPACE_BY_ID[destination]?.area !== "netherlands") {
+                return {guardLimit, choices: [], error: "destination"};
+            }
+            continue;
+        }
+        const paired = token.includes("=") || token.includes("@") ? token.split(/[=@]/) : undefined;
+        if (paired !== undefined) {
+            const id = paired[0];
+            const mode = dutchConversionMode(paired[1] ?? "");
+            if (!eligibleSet.has(id) || mode === undefined) return {guardLimit, choices: [], error: "target"};
+            if (choices.some((choice) => choice.id === id)) return {guardLimit, choices: [], error: "target"};
+            choices.push({id, mode, explicit: true});
+            pendingMode = undefined;
+            continue;
+        }
+        const mode = dutchConversionMode(token);
+        if (mode !== undefined) {
+            if (choices.length > 0 && !choices[choices.length - 1].explicit) {
+                choices[choices.length - 1].mode = mode;
+                choices[choices.length - 1].explicit = true;
+            } else {
+                pendingMode = mode;
+            }
+            continue;
+        }
+        if (!eligibleSet.has(token)) return {guardLimit, choices: [], error: "target"};
+        if (choices.some((choice) => choice.id === token)) return {guardLimit, choices: [], error: "target"};
+        choices.push({id: token, mode: pendingMode ?? defaultDutchConversionMode(G, token), explicit: pendingMode !== undefined});
+        pendingMode = undefined;
+    }
+    if (choices.length > 5) return {guardLimit, choices: [], error: "tooMany"};
+    // Scenario Book card FAQ #109: Spain must flip 5 spaces if enough
+    // eligible targets exist; fill any shortfall from remaining eligible.
+    for (const id of eligible) {
+        if (choices.length >= 5) break;
+        if (!choices.some((choice) => choice.id === id)) {
+            choices.push({id, mode: defaultDutchConversionMode(G, id), explicit: false});
+        }
+    }
+    return {guardLimit, choices: choices.map(({id, mode}) => ({id, mode})), destination};
+};
+
+/** Shared pre-validation for #109; returns an error token or undefined when legal. */
+const unionArrasTargetIssue = (G: VQGame, target?: string): string | undefined => {
+    if (target === undefined) return undefined;
+    const parsed = parseUnionArrasTarget(G, target);
+    if (parsed.error !== undefined) return parsed.error;
+    if (parsed.destination !== undefined) {
+        // After the conversions, the destination must be Spain-controlled and
+        // not besieged (unrest is only barred for the five flipped spaces).
+        const chosenControl = parsed.choices.find((choice) => choice.id === parsed.destination)?.mode === "control";
+        const state = G.spaces[parsed.destination];
+        const controlled = state.control === "spain" || chosenControl;
+        if (controlled === false || state.siege !== undefined) return "destination";
+    }
+    return undefined;
+};
+
 const resolveUnionOfArras = (G: VQGame, target?: string): void => {
+    const parsed = parseUnionArrasTarget(G, target);
+    if (parsed.error !== undefined) return;
     for (const space of SPACES.filter((def) => def.area === "netherlands")) {
         const state = G.spaces[space.id];
         for (const owner of Object.keys(state.land) as Power[]) {
             const stack = state.land[owner];
-            if (stack !== undefined) stack.merc = 0;
+            if (stack !== undefined) {
+                stack.merc = 0;
+                cleanupLand(G, space.id, owner);
+            }
         }
     }
     G.unionOfArras = true;
+    G.unionOfArrasTurn = G.year;
     G.dutchSpanishHome = true;
-    const guardMatch = target?.match(/^guards:(\d+)(?::(.+))?$/);
-    const guardLimit = guardMatch ? Math.max(0, Math.min(4, Number(guardMatch[1]))) : 4;
-    const nominatedRaw = guardMatch ? guardMatch[2] : target;
-    const eligible = unionArrasEligibleTargets(G);
-    const preferred = nominatedRaw?.split(":").filter((id) => id !== "" && eligible.includes(id)) ?? [];
-    const selectedIds = preferred.length > 0
-        ? preferred.slice(0, 5)
-        : eligible.slice(0, 5);
-    // Scenario Book card FAQ #109: Spain must flip 5 spaces if enough
-    // eligible targets exist; fill any shortfall from remaining eligible.
-    for (const id of eligible) {
-        if (selectedIds.length >= 5) break;
-        if (!selectedIds.includes(id)) selectedIds.push(id);
+    for (const choice of parsed.choices) {
+        if (choice.mode === "control") G.spaces[choice.id].control = "spain";
+        else G.spaces[choice.id].religion = "catholic";
     }
-    for (const id of selectedIds) {
-        G.spaces[id].control = "spain";
-        G.spaces[id].religion = "catholic";
-    }
-    // Scenario Book card FAQ #109: the Dutch capital in a split orange/yellow
-    // space is removed to the Turn Track.
-    if (G.dutchCapital !== undefined && selectedIds.includes(G.dutchCapital)) {
+    // Scenario Book card FAQ #109: if the Dutch capital is in a split
+    // orange/yellow (two-color) space it is removed to the Turn Track.
+    if (G.dutchCapital !== undefined && isDutchTwoColorSpace(SPACE_BY_ID[G.dutchCapital])) {
         delete G.dutchCapital;
         G.dutchCapitalOffMap = true;
         pushLog(G, "The Dutch capital is placed on the Turn Track.");
     }
     // One Spain-controlled, non-besieged, non-unrest Netherlands space holds
     // all the Walloon Guards.
-    const destination = SPACES.find((def) => def.area === "netherlands" &&
-        G.spaces[def.id].control === "spain" && G.spaces[def.id].siege === undefined && !G.spaces[def.id].unrest)?.id;
-    if (destination !== undefined && guardLimit > 0) {
+    const destination = parsed.destination ?? SPACES.find((def) => def.area === "netherlands" &&
+        G.spaces[def.id].control === "spain" && G.spaces[def.id].siege === undefined)?.id;
+    if (destination !== undefined && parsed.guardLimit > 0) {
         // Each Walloon withdraws one Spanish regular in the Netherlands; if
         // fewer regulars exist all are withdrawn and the full guard limit may
-        // still be placed.
-        let remaining = guardLimit;
+        // still be placed.  Walloon Guards are tracked as ordinary Spanish
+        // regulars, not mercenaries.
+        let remaining = parsed.guardLimit;
         for (const space of SPACES.filter((def) => def.area === "netherlands")) {
             const stack = G.spaces[space.id].land.spain;
             if (stack === undefined || stack.regular === 0) continue;
-            const take = Math.min(remaining, stack.regular);
+            const nonWalloon = Math.max(0, stack.regular - (stack.walloon ?? 0));
+            const take = Math.min(remaining, nonWalloon);
             stack.regular -= take;
             remaining -= take;
+            if (stack.regular === 0 && stack.merc === 0 && stack.cav === 0) delete G.spaces[space.id].land.spain;
             if (remaining === 0) break;
         }
-        addLand(G, destination, "spain", "merc", guardLimit);
+        addWalloonGuards(G, destination, parsed.guardLimit);
     }
     removeCardFromGame(G, "vq-109");
     pushLog(G, "Union of Arras removes Dutch mercenaries, secures five spaces, and raises Walloon guards.");
@@ -2899,24 +3188,31 @@ const canPlayDayOfBarricades = (G: VQGame): boolean => {
     const neighbors = landNeighbors("paris").map((neighbor) => neighbor.id);
     const controlled = neighbors.filter((id) => G.spaces[id]?.control === "spain").length;
     if (controlled < 2) return false;
-    const spanish = ["paris", ...neighbors].reduce((total, id) => total + (G.spaces[id]?.land.spain?.regular ?? 0), 0);
+    const spanish = ["paris", ...neighbors].reduce((total, id) => total + spanishRegularsExcludingWalloons(G, id), 0);
     const guise = G.leaders.guise;
     return spanish >= 4 && guise !== undefined && ["paris", ...neighbors].includes(guise.location);
 };
 
 const resolveDayOfBarricades = (G: VQGame, target?: string): void => {
-    if (!canPlayDayOfBarricades(G) || target === "decline") return;
-    if (target !== undefined && target !== "take") return;
-    const neighbors = landNeighbors("paris").map((neighbor) => neighbor.id);
+    if (!canPlayDayOfBarricades(G)) return;
+    if (target !== undefined && target !== "take" && target !== "decline") return;
+    const take = target !== "decline";
     const guise = G.leaders.guise!;
     const parisLeaders = [...G.spaces.paris.leaders];
     G.spaces.paris.land = {};
     G.spaces.paris.leaders = [];
-    G.spaces.paris.control = "spain";
-    addLandFromPool(G, "paris", "spain", "regular", 4);
-    if (guise.location !== "paris") moveLeaders(G, guise.location, "paris", ["guise"]);
+    if (take) {
+        G.spaces.paris.control = "spain";
+        addLandFromPool(G, "paris", "spain", "regular", 4);
+        if (guise.location === "paris") {
+            if (!G.spaces.paris.leaders.includes("guise")) G.spaces.paris.leaders.push("guise");
+            G.leaders.guise = {id: "guise", location: "paris"};
+        } else {
+            moveLeaders(G, guise.location, "paris", ["guise"]);
+        }
+    }
     for (const id of parisLeaders) {
-        if (id === "guise") continue;
+        if (take && id === "guise") continue;
         const leader = LEADER_BY_ID[id];
         const destination = leader === undefined ? undefined : nearestFriendlyFortified(G, leader.power, "paris");
         if (destination === undefined) {
@@ -2926,43 +3222,246 @@ const resolveDayOfBarricades = (G: VQGame, target?: string): void => {
         G.spaces[destination].leaders.push(id);
         G.leaders[id] = {id, location: destination};
     }
-    pushLog(G, "Day of the Barricades: Spain seizes Paris and places 4 regulars.");
+    if (take) pushLog(G, "Day of the Barricades: Spain seizes Paris and places 4 regulars.");
+    else pushLog(G, "Day of the Barricades: Spain declines Paris; all units in Paris are removed.");
 };
 
 const informantActive = (G: VQGame, owner: Power, target: Power): boolean => G.informants.some((info) =>
     info.owner === owner && info.target === target && !info.neutralized && info.plantedImpulse < G.impulse);
 
+const blackQueenInFrance = (id: string): boolean => SPACE_BY_ID[id]?.area === "france" ||
+    (SPACE_BY_ID[id] !== undefined && spaceHomes(SPACE_BY_ID[id]).includes("france"));
+
+/** Enemy army leaders in France that #80 option 1 can assassinate. */
+export const blackQueenAssassinationLeaders = (G: VQGame, power: Power): string[] => {
+    const valid = new Set(assassinationTargets(G, power));
+    return Object.values(G.leaders).filter((leader) => {
+        if (leader.id === "guise") return false;
+        const location = leader.location;
+        return valid.has(leader.id) && leaderIsArmy(leader.id) && blackQueenInFrance(location) &&
+            G.spaces[location]?.leaders.includes(leader.id);
+    }).map((leader) => leader.id);
+};
+
+/** Powers with at least one army leader in France that can receive #80's operative. */
+export const blackQueenOperativePowers = (G: VQGame, power: Power): Power[] => {
+    const powers = new Set<Power>();
+    for (const leader of Object.values(G.leaders)) {
+        if (leader.id === "guise" || !leaderIsArmy(leader.id) || !blackQueenInFrance(leader.location) ||
+            !G.spaces[leader.location]?.leaders.includes(leader.id)) continue;
+        const leaderPower = LEADER_BY_ID[leader.id]?.power;
+        if (leaderPower === undefined || leaderPower === power) continue;
+        if (G.informants.some((info) => info.owner === power && info.target === leaderPower)) continue;
+        powers.add(leaderPower);
+    }
+    return POWERS.filter((candidate) => powers.has(candidate) && ownerOf(G, candidate) !== undefined &&
+        !isActivatedMajor(G, candidate) &&
+        !G.informants.some((info) => info.owner === power && info.target === candidate));
+};
+
+/** Powers eligible to be the target of one of #80's two sent operatives. */
+export const blackQueenAgentTargets = (G: VQGame, power: Power): Power[] => POWERS.filter((candidate) =>
+    candidate !== power && ownerOf(G, candidate) !== undefined && !isActivatedMajor(G, candidate) &&
+    !G.informants.some((info) => info.owner === power && info.target === candidate));
+
+/** Whether France can still send another operative (from pool or by moving one). */
+const blackQueenHasAvailableOperative = (G: VQGame, owner: Power, exclude?: Set<object>): boolean => {
+    const own = G.informants.filter((info) => info.owner === owner);
+    return own.length < 2 || own.some((info) => !info.neutralized && !exclude?.has(info));
+};
+
 /** Place an informant without CP cost (Black Queen event); returns whether newly placed. */
-const placeBlackQueenInformant = (G: VQGame, owner: Power, target: Power): "placed" | "existing" | "full" => {
+const placeBlackQueenInformant = (G: VQGame, owner: Power, target: Power,
+    moved?: Set<object>): "placed" | "existing" | "full" => {
     if (target === owner || !isPower(target) || !ownerOf(G, target)) return "full";
     const existing = G.informants.find((info) => info.owner === owner && info.target === target);
-    if (existing !== undefined) {
-        if (existing.neutralized) {
-            existing.neutralized = false;
-            existing.plantedImpulse = G.impulse;
-            return "placed";
-        }
-        return "existing";
+    if (existing !== undefined) return "existing";
+    const own = G.informants.filter((info) => info.owner === owner);
+    if (own.length < 2) {
+        const info = {owner, target, plantedImpulse: G.impulse, neutralized: false};
+        G.informants.push(info);
+        moved?.add(info);
+        return "placed";
     }
-    if (G.informants.filter((info) => info.owner === owner).length >= 2) return "full";
-    G.informants.push({owner, target, plantedImpulse: G.impulse, neutralized: false});
+    const moving = own.find((info) => !info.neutralized && !moved?.has(info));
+    if (moving === undefined) return "full";
+    moved?.add(moving);
+    moving.target = target;
+    moving.plantedImpulse = G.impulse;
     return "placed";
 };
 
-const resolveBlackQueen = (G: VQGame, ctx: Ctx, p: Power, target?: string): void => {
-    if (target === undefined) return;
+const blackQueenTargetPower = (target: string | undefined): Power | undefined => {
+    if (target === undefined) return undefined;
+    const first = target.split(":")[0];
+    return isPower(first) ? first : undefined;
+};
+
+/** Validates #80 targets before card mutation; returns true when legal. */
+const validBlackQueenTarget = (G: VQGame, ctx: Ctx, p: Power, target: string | undefined): boolean => {
+    if (target === undefined) return false;
+    if (target.startsWith("assassinate:")) {
+        if (G.assassinationUsed.includes(p) || G.pendingEspionage !== undefined || !espionageAvailable(G)) return false;
+        const parts = target.slice("assassinate:".length).split(":").filter((part) => part !== "");
+        const explicitOperative = parts.length >= 2 && isPower(parts[0]) ? parts[0] : undefined;
+        const leader = explicitOperative !== undefined ? parts[1] : parts[0];
+        if (leader === undefined || !blackQueenAssassinationLeaders(G, p).includes(leader)) return false;
+        const eligible = blackQueenOperativePowers(G, p);
+        const operative = explicitOperative ?? (eligible.includes(LEADER_BY_ID[leader]?.power as Power) ?
+            LEADER_BY_ID[leader]?.power as Power : eligible[0]);
+        if (operative === undefined || !eligible.includes(operative)) return false;
+        if (!blackQueenHasAvailableOperative(G, p)) return false;
+        const leaderPower = LEADER_BY_ID[leader]?.power;
+        if (leaderPower === undefined || isActivatedMajor(G, leaderPower)) return false;
+        return true;
+    }
+    if (target.startsWith("inspect:")) {
+        const targetPower = blackQueenTargetPower(target.slice("inspect:".length));
+        return targetPower !== undefined && targetPower !== p && ownerOf(G, targetPower) !== undefined &&
+            !isActivatedMajor(G, targetPower);
+    }
     if (target === "agents" || target.startsWith("agents:")) {
         const requested = target.startsWith("agents:")
+            ? target.slice("agents:".length).split(":").filter((part) => part !== "")
+            : [];
+        if (requested.length > 2 || new Set(requested).size !== requested.length) return false;
+        if (requested.some((id) => !isPower(id) || id === p || ownerOf(G, id) === undefined ||
+            isActivatedMajor(G, id) || G.informants.some((info) => info.owner === p && info.target === id))) return false;
+        return blackQueenHasAvailableOperative(G, p);
+    }
+    if (target.startsWith("plant:")) {
+        const targetPower = blackQueenTargetPower(target.slice("plant:".length));
+        if (G.pendingEspionage !== undefined || !espionageAvailable(G) ||
+            targetPower === undefined || targetPower === p || ownerOf(G, targetPower) === undefined ||
+            isActivatedMajor(G, targetPower)) return false;
+        if (G.informants.some((info) => info.owner === p && info.target === targetPower)) return false;
+        return blackQueenHasAvailableOperative(G, p);
+    }
+    if (target.startsWith("spy:")) {
+        const rest = target.slice("spy:".length);
+        const [first, mode] = rest.split(":");
+        if (mode === "plant") {
+            if (G.pendingEspionage !== undefined || !espionageAvailable(G) ||
+                first === undefined || !isPower(first) || first === p || ownerOf(G, first) === undefined ||
+                isActivatedMajor(G, first)) return false;
+            if (G.informants.some((info) => info.owner === p && info.target === first)) return false;
+            return blackQueenHasAvailableOperative(G, p);
+        }
+        if (G.pendingEspionage !== undefined || !espionageAvailable(G)) return false;
+        return first !== undefined && isPower(first) && first !== p && ownerOf(G, first) !== undefined &&
+            !isActivatedMajor(G, first);
+    }
+    if (target.startsWith("espionage:assassinate:")) {
+        if (G.assassinationUsed.includes(p) || G.pendingEspionage !== undefined || !espionageAvailable(G)) return false;
+        const leader = target.slice("espionage:assassinate:".length).split(":")[0];
+        return leader !== undefined && assassinationTargets(G, p).includes(leader);
+    }
+    const [targetPower, mode] = target.split(":");
+    if (targetPower === undefined || !isPower(targetPower) || targetPower === p ||
+        ownerOf(G, targetPower) === undefined || isActivatedMajor(G, targetPower)) return false;
+    return mode === undefined || mode === "" || mode === "draw";
+};
+
+/** #80 option 3: resolve the choice made after inspecting the target's hand. */
+export const chooseBlackQueen = (G: VQGame, ctx: Ctx,
+    args: {choice?: string; mode?: string; take?: boolean; draw?: boolean}): void | typeof INVALID_MOVE => {
+    const pending = G.pendingBlackQueen;
+    if (pending === undefined) return INVALID_MOVE;
+    if (ctx.playerID === undefined || ctx.playerID === null || ownerOf(G, pending.power) !== ctx.playerID) {
+        return INVALID_MOVE;
+    }
+    const raw = String(args?.choice ?? args?.mode ?? "").toLowerCase();
+    const take = args?.take === true || ["take", "random", "card", "steal"].includes(raw);
+    const draw = args?.draw === true || ["draw", "draw2", "drawtwo", "deck"].includes(raw);
+    if (!take && !draw) return INVALID_MOVE;
+    delete G.pendingBlackQueen;
+    eventsOf(ctx).endStage();
+    if (take) {
+        const target = pending.target;
+        const power = pending.power;
+        const cards = G.powers[target].cards.filter((id) => cardById(id).kind !== "home");
+        if (cards.length > 0) {
+            const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
+            G.powers[target].cards = G.powers[target].cards.filter((id) => id !== card);
+            G.powers[power].cards.push(card);
+            pushLog(G, `The Black Queen takes a card from ${powerLabel(target)}.`);
+            return;
+        }
+        drawCards(G, ctx, power, 2);
+        pushLog(G, "The Black Queen draws two cards instead of taking one.");
+        return;
+    }
+    drawCards(G, ctx, pending.power, 2);
+    pushLog(G, "The Black Queen draws two cards instead of taking one.");
+};
+
+export const chooseBlackQueenCard = chooseBlackQueen;
+export const resolveBlackQueenInspection = chooseBlackQueen;
+
+const resolveBlackQueen = (G: VQGame, ctx: Ctx, p: Power, target?: string): void => {
+    if (target === undefined) return;
+    if (target.startsWith("assassinate:")) {
+        if (G.assassinationUsed.includes(p)) return;
+        const parts = target.slice("assassinate:".length).split(":").filter((part) => part !== "");
+        const leader = parts.length >= 2 && isPower(parts[0]) && G.leaders[parts[1]] !== undefined ? parts[1] : parts[0];
+        const explicitOperativePower = leader === parts[1] && isPower(parts[0]) ? parts[0] : undefined;
+        if (!blackQueenAssassinationLeaders(G, p).includes(leader)) return;
+        const leaderPower = LEADER_BY_ID[leader]?.power;
+        if (leaderPower === undefined || leaderPower === p) return;
+        if (G.pendingEspionage !== undefined || !espionageAvailable(G) || !assassinationTargets(G, p).includes(leader)) return;
+        const eligible = blackQueenOperativePowers(G, p);
+        const operativePower = explicitOperativePower !== undefined
+            ? (eligible.includes(explicitOperativePower) ? explicitOperativePower : undefined)
+            : (eligible.includes(leaderPower) ? leaderPower : eligible[0]);
+        if (operativePower === undefined) return;
+        const previousCp = G.powers[p].cp;
+        const previousInformants = G.informants.map((info) => ({...info}));
+        G.powers[p].cp += 4;
+        const placement = placeBlackQueenInformant(G, p, operativePower);
+        if (placement !== "placed") {
+            G.powers[p].cp = previousCp;
+            G.informants = previousInformants;
+            return;
+        }
+        const attackBonus = operativePower === leaderPower && !informantActive(G, p, leaderPower) ? 2 : 0;
+        const result = startEspionage(G, ctx, "assassination", {target: leader, cp: 4,
+            ...(attackBonus > 0 ? {attackBonus} : {})});
+        if (result === INVALID_MOVE) {
+            G.powers[p].cp = previousCp;
+            G.informants = previousInformants;
+            return;
+        }
+        pushLog(G, `The Black Queen sends an agent to assassinate ${LEADER_BY_ID[leader]?.name ?? leader}.`);
+        return;
+    }
+    if (target.startsWith("inspect:")) {
+        const targetPower = blackQueenTargetPower(target.slice("inspect:".length));
+        if (targetPower === undefined || targetPower === p || ownerOf(G, targetPower) === undefined) return;
+        const state = espionageState(G);
+        state.inspections = state.inspections.filter((entry) => entry.viewer !== p || entry.target !== targetPower);
+        state.inspections.push({viewer: p, target: targetPower, cards: [...G.powers[targetPower].cards]});
+        pushLog(G, `${p} secretly inspects ${targetPower}'s hand.`);
+        G.pendingBlackQueen = {power: p, target: targetPower};
+        eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, p)!]: "blackQueenChoice"}});
+        return;
+    }
+    if (target === "agents" || target.startsWith("agents:")) {
+        const explicit = target.startsWith("agents:")
             ? target.slice("agents:".length).split(":").filter((id) => id !== "" && isPower(id)) as Power[]
             : [];
-        const candidates = requested.length > 0
-            ? requested
-            : POWERS.filter((candidate) => candidate !== p && ownerOf(G, candidate) !== undefined &&
-                !G.informants.some((info) => info.owner === p && info.target === candidate));
+        // With two operatives to send and only one (or no) explicit choice,
+        // fill the remaining slot(s) from the other eligible powers.
+        const candidates = [...explicit];
+        for (const candidate of blackQueenAgentTargets(G, p)) {
+            if (candidates.length >= 2) break;
+            if (!candidates.includes(candidate)) candidates.push(candidate);
+        }
+        const moved = new Set<object>();
         let placed = 0;
         for (const candidate of candidates) {
             if (placed >= 2) break;
-            const status = placeBlackQueenInformant(G, p, candidate);
+            if (!blackQueenHasAvailableOperative(G, p, moved)) break;
+            const status = placeBlackQueenInformant(G, p, candidate, moved);
             if (status === "placed") {
                 placed += 1;
                 pushLog(G, `The Black Queen sends an operative to ${powerLabel(candidate)}.`);
@@ -2976,7 +3475,7 @@ const resolveBlackQueen = (G: VQGame, ctx: Ctx, p: Power, target?: string): void
         const targetPower = target.slice("plant:".length).split(":")[0];
         if (!isPower(targetPower) || targetPower === p) return;
         const status = placeBlackQueenInformant(G, p, targetPower);
-        if (status === "full") return;
+        if (status !== "placed") return;
         drawCards(G, ctx, p, 1);
         pushLog(G, `The Black Queen plants an operative on ${powerLabel(targetPower)} and draws a card.`);
         return;
@@ -2988,7 +3487,7 @@ const resolveBlackQueen = (G: VQGame, ctx: Ctx, p: Power, target?: string): void
         if (!isPower(targetPower) || targetPower === p) return;
         if (mode === "plant") {
             const status = placeBlackQueenInformant(G, p, targetPower);
-            if (status === "full") return;
+            if (status !== "placed") return;
             drawCards(G, ctx, p, 1);
             pushLog(G, `The Black Queen plants an operative on ${powerLabel(targetPower)} and draws a card.`);
             return;
@@ -3005,39 +3504,15 @@ const resolveBlackQueen = (G: VQGame, ctx: Ctx, p: Power, target?: string): void
         pushLog(G, `The Black Queen sends a spy against ${powerLabel(targetPower)}.`);
         return;
     }
-    if (target.startsWith("assassinate:")) {
-        if (G.assassinationUsed.includes(p)) return;
-        const parts = target.slice("assassinate:".length).split(":").filter((part) => part !== "");
-        // Accept either `assassinate:<leader>` or `assassinate:<operativePower>:<leader>`.
-        const leader = parts.length >= 2 && isPower(parts[0]) && G.leaders[parts[1]] !== undefined ? parts[1] : parts[0];
-        const explicitOperativePower = leader === parts[1] && isPower(parts[0]) ? parts[0] : undefined;
-        const location = G.leaders[leader]?.location;
-        if (location === undefined || SPACE_BY_ID[location] === undefined ||
-            (SPACE_BY_ID[location].area !== "france" && !spaceHomes(SPACE_BY_ID[location]).includes("france")) ||
-            !leaderIsArmy(leader) || leader === "guise") return;
-        const leaderPower = LEADER_BY_ID[leader]?.power;
-        if (leaderPower === undefined || leaderPower === p) return;
-        if (G.pendingEspionage !== undefined || !espionageAvailable(G) || !assassinationTargets(G, p).includes(leader)) return;
-        const powersWithArmyInFrance = POWERS.filter((candidate) => candidate !== p && ownerOf(G, candidate) !== undefined &&
-            Object.values(G.leaders).some((state) => state.id !== "guise" && LEADER_BY_ID[state.id]?.power === candidate &&
-                leaderIsArmy(state.id) && state.location !== "pool" && state.location !== "dead" &&
-                G.spaces[state.location] !== undefined &&
-                (SPACE_BY_ID[state.location]?.area === "france" || spaceHomes(SPACE_BY_ID[state.location]).includes("france"))));
-        const operativePower = explicitOperativePower !== undefined && POWERS.includes(explicitOperativePower)
-            ? explicitOperativePower
-            : (powersWithArmyInFrance.includes(leaderPower) ? leaderPower : powersWithArmyInFrance[0]);
-        if (operativePower === undefined) return;
-        G.powers[p].cp += 4;
-        const placement = placeBlackQueenInformant(G, p, operativePower);
-        if (placement === "full") {
-            G.powers[p].cp -= 4;
-            return;
-        }
-        const attackBonus = placement === "placed" && operativePower === leaderPower && !informantActive(G, p, leaderPower) ? 2 : 0;
-        const result = startEspionage(G, ctx, "assassination", {target: leader, cp: 4,
-            ...(attackBonus > 0 ? {attackBonus} : {})});
+    if (target.startsWith("espionage:assassinate:")) {
+        const leader = target.slice("espionage:assassinate:".length).split(":")[0];
+        if (G.assassinationUsed.includes(p) || G.pendingEspionage !== undefined || !espionageAvailable(G) ||
+            !assassinationTargets(G, p).includes(leader)) return;
+        G.powers[p].cp += 3;
+        const result = startEspionage(G, ctx, "assassination", {target: leader, cp: 3, event: "blackQueen",
+            deferredEvent: {power: p, draw: 1, log: "The Black Queen draws a card."}});
         if (result === INVALID_MOVE) {
-            G.powers[p].cp -= 4;
+            G.powers[p].cp -= 3;
             return;
         }
         pushLog(G, `The Black Queen sends an agent to assassinate ${LEADER_BY_ID[leader]?.name ?? leader}.`);
@@ -3600,6 +4075,17 @@ const resolveSpanishFury = (G: VQGame, ctx: Ctx, attacker: Power, target?: strin
 };
 
 const resolveScurvy = (G: VQGame, ctx: Ctx, target?: string): void => {
+    if (G.pendingNavigation !== undefined) {
+        // While the response window is open the only legal Scurvy play is the
+        // holder's option 1 response for the pending expedition.  Never start
+        // a second navigation check while the first one is still unresolved.
+        if (target === undefined || target === "penalty" || target === "navigation" || target === "scurvy" ||
+            target === G.pendingNavigation.captain) {
+            eventsOf(ctx).endStage();
+            resolvePendingNavigation(G, ctx, true);
+        }
+        return;
+    }
     if (target === undefined || G.worldCaptains[target] === undefined) return;
     // Printed text option 2: force an expedition (possibly your own) to make
     // a voyage check.
@@ -3637,6 +4123,29 @@ const resolveExperiencedNavigator = (G: VQGame, target?: string): void => {
     pushLog(G, `${captain.nameEn} becomes an Experienced Navigator (Navigation ${G.worldCaptains[target].navigationBonus}).`);
 };
 
+const gouvernanteEligibleSpaces = (G: VQGame): string[] =>
+    SPACES.filter((space) => space.area === "france" &&
+        (G.spaces[space.id].control === "protestant" || G.spaces[space.id].religion === "protestant"))
+        .map((space) => space.id);
+
+const applyGouvernanteConversion = (G: VQGame, spaceIds: string[]): void => {
+    const eligible = new Set(gouvernanteEligibleSpaces(G));
+    const targets = spaceIds.filter((id) => eligible.has(id));
+    let protestantReligionSpaces = SPACES.filter((space) => space.area === "france" && G.spaces[space.id].religion === "protestant").length;
+    for (const id of targets) {
+        if (G.spaces[id].control === "protestant") G.spaces[id].control = "france";
+        // Rule 18.1 core presence: the final Protestant religious space in
+        // France may not be flipped.  Scenario Book card FAQ #33: drop the
+        // religious flip in that case but retain the political flip.
+        if (G.spaces[id].religion === "protestant" && protestantReligionSpaces > 1) {
+            G.spaces[id].religion = "catholic";
+            protestantReligionSpaces -= 1;
+        }
+    }
+    G.protestantRebellionBlockedTurn = G.year;
+    pushLog(G, `Gouvernante de France converts ${targets.length} French space(s); Protestant rebellions are blocked this turn.`);
+};
+
 const resolveGouvernanteDeFrance = (G: VQGame, ctx: Ctx, target?: string): void => {
     const conversionAvailable = atWar(G, "france", "protestant") && G.powers.france.cards.length <= 2;
     const betrothal = G.betrothals.find((b) => {
@@ -3645,28 +4154,32 @@ const resolveGouvernanteDeFrance = (G: VQGame, ctx: Ctx, target?: string): void 
         return male?.power === "france" || female?.power === "france";
     });
     const conversionBranch = target === "convert" || target?.startsWith("convert:");
-    const festivityBranch = target === "festivity" || target === "retrieve";
+    const festivityBranch = target === "festivity" || target === "retrieve" || target?.startsWith("retrieve:");
     const convert = (): void => {
         const result = die(ctx, 6) + 2;
-        const eligible = SPACES.filter((space) => space.area === "france" &&
-            (G.spaces[space.id].control === "protestant" || G.spaces[space.id].religion === "protestant"));
+        const eligible = gouvernanteEligibleSpaces(G);
         const preferred = target?.startsWith("convert:")
-            ? target.slice("convert:".length).split(":").filter((id) => eligible.some((space) => space.id === id))
+            ? target.slice("convert:".length).split(/[:|,]/).filter((id) => eligible.includes(id))
             : [];
-        const targets = (preferred.length > 0 ? preferred.map((id) => SPACE_BY_ID[id]) : eligible).slice(0, result);
-        let protestantReligionSpaces = SPACES.filter((space) => space.area === "france" && G.spaces[space.id].religion === "protestant").length;
-        for (const space of targets) {
-            if (G.spaces[space.id].control === "protestant") G.spaces[space.id].control = "france";
-            // Rule 18.1 core presence: the final Protestant religious space in
-            // France may not be flipped.  Scenario Book card FAQ #33: drop the
-            // religious flip in that case but retain the political flip.
-            if (G.spaces[space.id].religion === "protestant" && protestantReligionSpaces > 1) {
-                G.spaces[space.id].religion = "catholic";
-                protestantReligionSpaces -= 1;
-            }
+        if (preferred.length > 0) {
+            applyGouvernanteConversion(G, [...new Set(preferred)].slice(0, result));
+            return;
         }
-        G.protestantRebellionBlockedTurn = G.year;
-        pushLog(G, `Gouvernante de France converts ${targets.length} French space(s); Protestant rebellions are blocked this turn.`);
+        const needed = Math.min(result, eligible.length);
+        if (needed === 0) {
+            G.protestantRebellionBlockedTurn = G.year;
+            pushLog(G, "Gouvernante de France has no eligible French space to convert; Protestant rebellions are blocked this turn.");
+            return;
+        }
+        const chooser = "protestant" as Power;
+        const chooserOwner = ownerOf(G, chooser);
+        if (chooserOwner !== undefined) {
+            G.pendingGouvernante = {result, eligible, chooser, playedBy: "france"};
+            eventsOf(ctx).setActivePlayers({value: {[chooserOwner]: "gouvernanteChoice"}});
+            pushLog(G, `Gouvernante de France rolled ${result}; the Protestant chooses ${needed} French space(s) to convert.`);
+            return;
+        }
+        applyGouvernanteConversion(G, eligible.slice(0, needed));
     };
     const festivity = (): void => {
         if (betrothal === undefined) {
@@ -3676,10 +4189,37 @@ const resolveGouvernanteDeFrance = (G: VQGame, ctx: Ctx, target?: string): void 
         G.marriageFestivities = "france";
         // Rule 6.2: the retrieval may not return a card France played this turn.
         const retrievable = G.discard.includes("vq-053") && !(G.playedThisTurn?.france ?? []).includes("vq-053");
-        if (target === "retrieve" && retrievable) {
-            G.discard = G.discard.filter((id) => id !== "vq-053");
+        const retrieveSpec = target?.startsWith("retrieve:") ? target.slice("retrieve:".length) : undefined;
+        const isRetrieve = target === "retrieve" || retrieveSpec !== undefined;
+        let playImmediately = false;
+        let grandTourTarget: string | undefined;
+        if (retrieveSpec !== undefined) {
+            if (retrieveSpec === "play" || retrieveSpec.startsWith("play:")) {
+                playImmediately = true;
+                grandTourTarget = retrieveSpec === "play" ? undefined : retrieveSpec.slice("play:".length);
+            } else if (retrieveSpec === "vq-053:play" || retrieveSpec.startsWith("vq-053:play:")) {
+                playImmediately = true;
+                grandTourTarget = retrieveSpec === "vq-053:play" ? undefined
+                    : retrieveSpec.slice("vq-053:play:".length);
+            }
+        }
+        if (isRetrieve && retrievable) {
+            const index = G.discard.indexOf("vq-053");
+            G.discard.splice(index, 1);
             G.powers.france.cards.push("vq-053");
             pushLog(G, "Gouvernante de France retrieves Grand Tour from the discard pile.");
+            if (playImmediately) {
+                const wasCardPlayed = G.powers.france.cardPlayed;
+                G.powers.france.cardPlayed = false;
+                const played = playCard(G, ctx, {cardId: "vq-053", asEvent: true,
+                    ...(grandTourTarget !== undefined && grandTourTarget !== "" ? {target: grandTourTarget} : {})});
+                if (played === INVALID_MOVE) {
+                    removeCardFromHand(G, "france", "vq-053");
+                    G.discard.splice(Math.min(index, G.discard.length), 0, "vq-053");
+                    G.powers.france.cardPlayed = wasCardPlayed;
+                    pushLog(G, "Gouvernante de France cannot play Grand Tour now; it remains in the discard pile.");
+                }
+            }
         } else {
             drawCards(G, ctx, "france", 1);
             pushLog(G, "Gouvernante de France places +2 Wedding Festivities on a French marriage and draws a card.");
@@ -3770,19 +4310,15 @@ export const armadaTransport = (G: VQGame, ctx: Ctx, args: {port: string; direct
         for (const kind of ["regular", "merc", "cav"] as const) {
             const take = Math.min(room, source[kind]);
             loaded[kind] = take;
-            source[kind] -= take;
             room -= take;
         }
         if (landCount(loaded) === 0) return INVALID_MOVE;
-        const current = G.armada.land ?? {regular: 0, merc: 0, cav: 0};
-        G.armada.land = {regular: current.regular + loaded.regular, merc: current.merc + loaded.merc, cav: current.cav + loaded.cav};
+        moveLandWithWalloons(source, G.armada.land ??= {regular: 0, merc: 0, cav: 0}, loaded);
         if (landCount(source) === 0) delete port.land.spain;
     } else {
         if (G.armada.land === undefined) return INVALID_MOVE;
         const target = port.land.spain ?? {regular: 0, merc: 0, cav: 0};
-        target.regular += G.armada.land.regular;
-        target.merc += G.armada.land.merc;
-        target.cav += G.armada.land.cav;
+        addLandStackCounts(target, G.armada.land);
         port.land.spain = target;
         delete G.armada.land;
     }
@@ -3803,12 +4339,10 @@ export const loadArmada = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
     for (const kind of ["regular", "merc", "cav"] as const) {
         const take = Math.min(room, stack[kind]);
         loaded[kind] = take;
-        stack[kind] -= take;
         room -= take;
     }
     if (landCount(loaded) === 0) return INVALID_MOVE;
-    const current = G.armada.land ?? {regular: 0, merc: 0, cav: 0};
-    G.armada.land = {regular: current.regular + loaded.regular, merc: current.merc + loaded.merc, cav: current.cav + loaded.cav};
+    moveLandWithWalloons(stack, G.armada.land ??= {regular: 0, merc: 0, cav: 0}, loaded);
     if (landCount(stack) === 0) delete port.land.spain;
     pushLog(G, `Spain loads ${landCount(loaded)} land unit(s) onto the Armada.`);
 };
@@ -3818,9 +4352,7 @@ export const unloadArmada = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE =>
     const port = G.spaces[G.armada.location];
     if (port === undefined || !isPort(G.armada.location)) return INVALID_MOVE;
     const stack = port.land.spain ?? {regular: 0, merc: 0, cav: 0};
-    stack.regular += G.armada.land.regular;
-    stack.merc += G.armada.land.merc;
-    stack.cav += G.armada.land.cav;
+    addLandStackCounts(stack, G.armada.land);
     port.land.spain = stack;
     delete G.armada.land;
     pushLog(G, "Spain unloads the Armada's land units into port.");
@@ -3883,7 +4415,7 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
     } else if (handler === "spanishArmada") {
         resolveSpanishArmada(G, p, target);
     } else if (handler === "treasureFleet") {
-        resolveTreasureFleet(G, ctx);
+        resolveTreasureFleet(G, ctx, target);
     } else if (handler === "enterpriseOfEngland") {
         resolveEnterpriseOfEngland(G);
     } else if (handler === "gouvernanteDeFrance") {
@@ -4092,10 +4624,12 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
     const earlyEffect = cardById(args.cardId).officialEffect;
     const diplomacyHandler = earlyEffect?.kind === "manual" &&
         (earlyEffect.handler === "louiseOfLorraine" || earlyEffect.handler === "irishRebellion");
+    const navigationResponse = args.asEvent === true && args.cardId === "vq-045"
+        ? navigationResponsePower(G, ctx, args.cardId) : undefined;
     if (diplomacyHandler) {
         // #95 and #57 are printed for the Diplomacy Phase only when played as events.
         if (args.asEvent === true ? ctx.phase !== "diplomacy" : ctx.phase !== "action") return INVALID_MOVE;
-    } else if (ctx.phase !== "action") {
+    } else if (ctx.phase !== "action" && navigationResponse === undefined) {
         return INVALID_MOVE;
     }
     const gregorianResponse = args.asEvent === true && args.cardId === "vq-101"
@@ -4104,9 +4638,9 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         // #101 is a response card: it may only be played in the after-turn window.
         return INVALID_MOVE;
     }
-    const p = gregorianResponse ?? virginQueenBattlePower(G, ctx, args.cardId) ?? power(G, ctx);
+    const p = gregorianResponse ?? navigationResponse ?? virginQueenBattlePower(G, ctx, args.cardId) ?? power(G, ctx);
     const ps = G.powers[p];
-    if (ps.cardPlayed && gregorianResponse === undefined) {
+    if (ps.cardPlayed && gregorianResponse === undefined && navigationResponse === undefined) {
         return INVALID_MOVE;
     }
     if (!ps.cards.includes(args.cardId)) {
@@ -4120,6 +4654,12 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
     }
     if (args.asEvent === true && isGrandVizier(def) && !canPlayGrandVizier(G, p, ctx.numPlayers)) return INVALID_MOVE;
     const cardHandler = def.officialEffect?.kind === "manual" ? def.officialEffect.handler : "";
+    if (G.pendingNavigation !== undefined && navigationResponse === undefined) {
+        // The post-voyage Scurvy response window only accepts the holder's
+        // response to the pending expedition; no other card may be played
+        // until it is resolved.
+        return INVALID_MOVE;
+    }
     const isBeaconFires = def.id === "vq-014";
     const beneficiary = foreignWarPower(cardHandler);
     if (args.asEvent === true && cardHandler === "holyLeague" && !canPlayHolyLeague(G, p)) return INVALID_MOVE;
@@ -4213,8 +4753,15 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         !["experiencedNavigator", "maryQueenOfScots", "sirEdwardStafford", "scurvy", "storms", "spanishFury", "sack", "dragutFalls", "gregorianCalendar", "borderReivers", "jeanneOfNavarre", "sultansHarem"].includes(cardHandler)) {
         return INVALID_MOVE;
     }
-    if (args.asEvent === true && (cardHandler === "scurvy" || cardHandler === "storms") &&
-        (args.target === undefined || G.worldCaptains[args.target] === undefined)) return INVALID_MOVE;
+    if (args.asEvent === true && (cardHandler === "scurvy" || cardHandler === "storms")) {
+        if (cardHandler === "scurvy" && G.pendingNavigation !== undefined) {
+            if (G.pendingNavigation.holder !== p ||
+                (args.target !== undefined && !["penalty", "navigation", "scurvy"].includes(args.target) &&
+                    args.target !== G.pendingNavigation.captain)) return INVALID_MOVE;
+        } else if (G.pendingNavigation !== undefined && cardHandler === "storms") {
+            return INVALID_MOVE;
+        } else if (args.target === undefined || G.worldCaptains[args.target] === undefined) return INVALID_MOVE;
+    }
     if (args.asEvent === true && cardHandler === "experiencedNavigator") {
         if (args.target === undefined || G.worldCaptains[args.target] === undefined) return INVALID_MOVE;
         if (Object.entries(G.worldCaptains).some(([id, expedition]) => id !== args.target && expedition.navigationBonus !== undefined)) return INVALID_MOVE;
@@ -4234,20 +4781,45 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         }
     }
     if (args.asEvent === true && cardHandler === "gouvernanteDeFrance") {
-        const conversionBranch = args.target === "convert" || args.target?.startsWith("convert:");
-        const festivityBranch = args.target === "festivity" || args.target === "retrieve";
+        const target = args.target;
+        const conversionBranch = target === "convert" || target?.startsWith("convert:");
+        const festivityBranch = target === "festivity";
+        const retrieveBranch = target === "retrieve" || target?.startsWith("retrieve:");
         const hasFrenchBetrothal = G.betrothals.some((betrothal) => {
             const male = G.royals.find((royal) => royal.id === betrothal.male);
             const female = G.royals.find((royal) => royal.id === betrothal.female);
             return male?.power === "france" || female?.power === "france";
         });
-        if (conversionBranch && !(atWar(G, "france", "protestant") && G.powers.france.cards.length <= 3)) return INVALID_MOVE;
-        if (festivityBranch && !hasFrenchBetrothal) return INVALID_MOVE;
+        const conversionAvailable = atWar(G, "france", "protestant") && G.powers.france.cards.length <= 3;
+        const retrievable = G.discard.includes("vq-053") && !(G.playedThisTurn?.france ?? []).includes("vq-053");
+        if (target !== undefined && !conversionBranch && !festivityBranch && !retrieveBranch) return INVALID_MOVE;
+        if (target === undefined && !conversionAvailable && !hasFrenchBetrothal) return INVALID_MOVE;
+        if (conversionBranch) {
+            if (!conversionAvailable) return INVALID_MOVE;
+            if (target?.startsWith("convert:")) {
+                const raw = target.slice("convert:".length).split(/[:|,]/);
+                if (raw.length === 0 || raw.some((id) => id.trim() === "")) return INVALID_MOVE;
+                const requested = raw.map((id) => id.trim());
+                if (new Set(requested).size !== requested.length) return INVALID_MOVE;
+                const eligible = gouvernanteEligibleSpaces(G);
+                if (requested.some((id) => !eligible.includes(id))) return INVALID_MOVE;
+            }
+        }
+        if ((festivityBranch || retrieveBranch) && !hasFrenchBetrothal) return INVALID_MOVE;
+        if (retrieveBranch) {
+            if (!retrievable) return INVALID_MOVE;
+            if (target?.startsWith("retrieve:")) {
+                const spec = target.slice("retrieve:".length);
+                const playTarget = spec.startsWith("vq-053:play:") ? spec.slice("vq-053:play:".length)
+                    : spec.startsWith("play:") ? spec.slice("play:".length) : undefined;
+                const validSpec = spec === "vq-053" || spec === "play" || spec === "vq-053:play" ||
+                    (playTarget !== undefined && playTarget.trim() !== "");
+                if (!validSpec) return INVALID_MOVE;
+            }
+        }
     }
     if (args.asEvent === true && cardHandler === "councilOfTroubles") {
-        const spanishUnits = SPACES.filter((space) => space.area === "netherlands")
-            .reduce((total, space) => total + totalLand(G, space.id, ["spain"]), 0);
-        if (spanishUnits < 5) return INVALID_MOVE;
+        if (councilOfTroublesSpanishUnits(G) < 5) return INVALID_MOVE;
         if (args.target !== undefined) {
             const eligible = councilOfTroublesTargets(G);
             const requested = args.target.split(":").filter((id) => id !== "");
@@ -4279,32 +4851,19 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         }
     }
     if (args.asEvent === true && cardHandler === "unionOfArras" && args.target !== undefined) {
-        const guardMatch = args.target.match(/^guards:(\d+)(?::(.+))?$/);
-        if (args.target.startsWith("guards:")) {
-            if (guardMatch === null || Number(guardMatch[1]) > 4) return INVALID_MOVE;
-            const spaces = guardMatch[2]?.split(":").filter((id) => id !== "") ?? [];
-            const eligible = unionArrasEligibleTargets(G);
-            if (spaces.some((id) => !eligible.includes(id))) return INVALID_MOVE;
-        } else {
-            const spaces = args.target.split(":").filter((id) => id !== "");
-            const eligible = unionArrasEligibleTargets(G);
-            if (spaces.length === 0 || spaces.some((id) => !eligible.includes(id))) return INVALID_MOVE;
-        }
+        if (unionArrasTargetIssue(G, args.target) !== undefined) return INVALID_MOVE;
     }
     if (args.asEvent === true && cardHandler === "blackQueen") {
-        if (args.target?.startsWith("assassinate:")) {
-            if (G.assassinationUsed.includes(p) || G.pendingEspionage !== undefined || !espionageAvailable(G)) return INVALID_MOVE;
-            const parts = args.target.slice("assassinate:".length).split(":").filter((part) => part !== "");
-            const leader = parts.length >= 2 && isPower(parts[0]) && G.leaders[parts[1]] !== undefined ? parts[1] : parts[0];
-            const location = G.leaders[leader]?.location;
-            if (location === undefined || SPACE_BY_ID[location] === undefined ||
-                (SPACE_BY_ID[location].area !== "france" && !spaceHomes(SPACE_BY_ID[location]).includes("france")) ||
-                !leaderIsArmy(leader) || leader === "guise" || !assassinationTargets(G, p).includes(leader)) return INVALID_MOVE;
-        } else if (args.target?.startsWith("spy:") || args.target?.startsWith("plant:")) {
-            const targetPower = args.target.startsWith("spy:")
-                ? args.target.slice("spy:".length).split(":")[0]
-                : args.target.slice("plant:".length).split(":")[0];
-            if (!isPower(targetPower) || targetPower === p) return INVALID_MOVE;
+        if (G.pendingBlackQueen !== undefined || !validBlackQueenTarget(G, ctx, p, args.target)) return INVALID_MOVE;
+    }
+    if (args.asEvent === true && cardHandler === "knightsOfStJohn") {
+        if (knightsOfStJohnOnMap(G)) {
+            if (!knightsOfStJohnCanStrikeOttoman(G)) return INVALID_MOVE;
+            if (args.target !== undefined && args.target !== "cards" && args.target !== "piracyVp") return INVALID_MOVE;
+            if (args.target === "cards" &&
+                !G.powers.ottoman.cards.some((id) => cardById(id).kind !== "home")) return INVALID_MOVE;
+        } else if (args.target !== undefined && knightsOfStJohnDeployPort(G, args.target) === undefined) {
+            return INVALID_MOVE;
         }
     }
     if (args.asEvent === true && cardHandler === "patronOfArts" && args.target !== undefined) {
@@ -4400,7 +4959,7 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
     // Rule 6.2: `discardCard` records this play when the card was used as an
     // event, so a later discard-pile retrieval cannot hand it straight back.  A
     // card played for CP is *not* restricted and stays retrievable.
-    if (gregorianResponse === undefined) {
+    if (gregorianResponse === undefined && navigationResponse === undefined) {
         ps.cardPlayed = true;
         ps.actionsThisImpulse = [];
         ps.cardActionCount = undefined;
@@ -4584,7 +5143,8 @@ export const endImpulse = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
 /** #45 Scurvy option 2: force an expedition navigation check. */
 export const scurvyNavigation = (G: VQGame, ctx: Ctx, args: {captain: string}): void | typeof INVALID_MOVE => {
     const p = power(G, ctx);
-    if (!G.powers[p].cards.includes("vq-045") || G.worldCaptains[args.captain] === undefined) return INVALID_MOVE;
+    if (G.pendingNavigation !== undefined || !G.powers[p].cards.includes("vq-045") ||
+        G.worldCaptains[args.captain] === undefined) return INVALID_MOVE;
     removeCardFromHand(G, p, "vq-045");
     discardCard(G, p, "vq-045", true);
     navigationCheck(G, ctx, args.captain);
@@ -4597,6 +5157,39 @@ export const stormNavigation = (G: VQGame, ctx: Ctx, args: {captain: string}): v
     discardCard(G, p, "vq-015", true);
     navigationCheck(G, ctx, args.captain);
 };
+
+const finishNavigationResponse = (
+    G: VQGame, ctx: Ctx, useCard: boolean,
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingNavigation;
+    if (pending === undefined) return INVALID_MOVE;
+    if (ownerOf(G, pending.holder) !== ctx.playerID) return INVALID_MOVE;
+    if (useCard) {
+        if (!G.powers[pending.holder].cards.includes("vq-045")) return INVALID_MOVE;
+        removeCardFromHand(G, pending.holder, "vq-045");
+        discardCard(G, pending.holder, "vq-045", true);
+    }
+    eventsOf(ctx).endStage();
+    resolvePendingNavigation(G, ctx, useCard);
+};
+
+/** #45 Scurvy option 1 response: play the card for -1 or decline. */
+export const respondNavigation = (
+    G: VQGame, ctx: Ctx, args?: {choice?: string; play?: boolean; useCard?: boolean},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingNavigation;
+    if (pending === undefined) return INVALID_MOVE;
+    const choice = args?.choice ?? (args as {action?: string} | undefined)?.action;
+    const useCard = choice !== undefined
+        ? ["play", "penalty", "scurvy", "use", "yes", "card"].includes(choice)
+        : args?.play !== false && args?.useCard !== false;
+    return finishNavigationResponse(G, ctx, useCard);
+};
+
+export const chooseNavigationResponse = respondNavigation;
+
+export const declineNavigationResponse = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE =>
+    finishNavigationResponse(G, ctx, false);
 
 /** #102 Sir Edward Stafford response: cancel Walsingham. */
 export const cancelWalsingham = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
@@ -4871,7 +5464,7 @@ export const chooseOrangePlacement = (G: VQGame, ctx: Ctx, args: {place: boolean
     eventsOf(ctx).endStage();
 };
 
-const WINTER_LOSS_KIND_NAMES: Record<keyof LandStack, string> = {
+const WINTER_LOSS_KIND_NAMES: Record<"regular" | "merc" | "cav", string> = {
     regular: "regular",
     merc: "mercenary",
     cav: "cavalry",
@@ -5477,7 +6070,7 @@ export const springDeploy = (G: VQGame, ctx: Ctx, args: { from: string; to: stri
         const capacity = formationCapacity(leaders);
         if (formationIssue(G, p, {from: args.from, to, units: stack, leaders})) return INVALID_MOVE;
         if (new Set(leaders).size !== leaders.length || leaders.some((id) => !availableLeaders.includes(id)) ||
-            landCount(stack) < 1 || landCount(stack) > capacity || Object.entries(stack).some(([kind, count]) => count < 0 || !Number.isInteger(count) || count > available[kind as keyof LandStack])) return INVALID_MOVE;
+            landCount(stack) < 1 || landCount(stack) > capacity || Object.entries(stack).some(([kind, count]) => count < 0 || !Number.isInteger(count) || count > available[kind as "regular" | "merc" | "cav"])) return INVALID_MOVE;
         const queue: {id: string; crossedSea: boolean}[] = [{id: args.from, crossedSea: false}];
         const seen = new Set<string>();
         let reachable = false;
@@ -5503,7 +6096,7 @@ export const springDeploy = (G: VQGame, ctx: Ctx, args: { from: string; to: stri
         }
         if (!reachable) return INVALID_MOVE;
         const target = ensureLand(G, to, p);
-        for (const kind of ["regular", "merc", "cav"] as const) {available[kind] -= stack[kind]; target[kind] += stack[kind];}
+        moveLandWithWalloons(available, target, stack);
         moveLeaders(G, args.from, to, leaders);
         G.springDone.push(p);
         return;
@@ -5524,7 +6117,7 @@ export const springDeploy = (G: VQGame, ctx: Ctx, args: { from: string; to: stri
     const capacity = formationCapacity(leaders);
     if (landCount(stack) < 1 || landCount(stack) > capacity ||
         Object.entries(stack).some(([kind, count]) => count < 0 || !Number.isInteger(count) ||
-            count > source[kind as keyof LandStack])) return INVALID_MOVE;
+            count > source[kind as "regular" | "merc" | "cav"])) return INVALID_MOVE;
     const pathSpaceAllowed = (id: string): boolean => {
         const state = G.spaces[id];
         if (state === undefined || !friendlyControlled(G, p, id) || state.unrest) return false;
@@ -5569,14 +6162,9 @@ export const springDeploy = (G: VQGame, ctx: Ctx, args: { from: string; to: stri
         }
     }
     if (!reachable) return INVALID_MOVE;
-    for (const kind of ["regular", "merc", "cav"] as const) {
-        source[kind] -= stack[kind];
-    }
-    cleanupLand(G, args.from, p);
     const target = ensureLand(G, to, p);
-    target.regular += stack.regular;
-    target.merc += stack.merc;
-    target.cav += stack.cav;
+    moveLandWithWalloons(source, target, stack);
+    cleanupLand(G, args.from, p);
     moveLeaders(G, args.from, to, leaders);
     G.springDone.push(p);
     pushLog(G, `${powerLabel(p)} redeploys ${landCount(stack)} unit(s) from ${SPACE_BY_ID[args.from].name} to ${SPACE_BY_ID[to].name}.`);
@@ -5647,6 +6235,10 @@ export const recruit = (G: VQGame, ctx: Ctx, args: { space: string; kind: "regul
         return INVALID_MOVE;
     }
     addLand(G, space, p, args.kind, 1);
+    if (p === "spain" && def.area === "netherlands" && args.kind === "regular") {
+        const stack = ensureLand(G, space, "spain");
+        stack.walloon = (stack.walloon ?? 0) + 1;
+    }
     recordWalloonBuilt(G, p, def, args.kind);
     pushLog(G, `${powerLabel(p)} recruits 1 ${args.kind} in ${def.name}.`);
 };
@@ -5848,7 +6440,8 @@ export const buildExpedition = (G: VQGame, ctx: Ctx, args: {captain: string; col
         // sponsored as a scientist this turn."
         (args.captain === "leTestu" && G.patronizedThisTurn.includes("france:scientist")) ||
         (args.colony === true && (p === "hre" || (p === "ottoman" && !G.suezDone))) ||
-        G.worldCaptains[args.captain] !== undefined || !spend(G, p, cost, "buildExpedition")) return INVALID_MOVE;
+        G.worldCaptains[args.captain] !== undefined || G.seaCaptainReturn?.[args.captain] !== undefined ||
+        !spend(G, p, cost, "buildExpedition")) return INVALID_MOVE;
     if (sharedCaptain) {
         G.seaCaptainsAvailable = G.seaCaptainsAvailable.filter((id) => id !== args.captain);
         G.powers[p].seaCaptains.push(args.captain);
@@ -5857,6 +6450,42 @@ export const buildExpedition = (G: VQGame, ctx: Ctx, args: {captain: string; col
     G.worldCaptains[args.captain] = {power: p, location: start, damaged: p === "ottoman" && !G.suezDone, colony: args.colony === true, route: [start]};
     pushLog(G, `${powerLabel(p)} launches ${captain.nameEn}'s expedition from ${WORLD_SEA_ZONE_BY_ID[start].nameEn}${args.colony ? " with a colony" : ""}.`);
 };
+
+/**
+ * #38 step 6 / rule 16.5 step 7: an expedition that can trace a Hazardous-
+ * Passage-free route to one of its power's entry zones may return home.
+ * Its loot goes to the power's treasure hand and its captain (and companion)
+ * go to next turn's Turn Track.
+ */
+export const returnExpeditionHome = (
+    G: VQGame, ctx: Ctx,
+    args?: {captain?: string; captainId?: string; id?: string} | string,
+): void | typeof INVALID_MOVE => {
+    if (moveError(G, "returnExpeditionHome", args)) return INVALID_MOVE;
+    if (ctx.phase !== "action") return INVALID_MOVE;
+    const p = power(G, ctx);
+    const requested = typeof args === "string" ? args : (args?.captain ?? args?.captainId ?? args?.id);
+    if (requested === undefined || requested === "") return INVALID_MOVE;
+    const expedition = G.worldCaptains[requested];
+    if (expedition === undefined || expedition.power !== p || !worldCaptainCanReturnHome(G, requested)) {
+        return INVALID_MOVE;
+    }
+    if (expedition.treasureValues !== undefined && expedition.treasureValues.length > 0) {
+        G.powers[p].treasures.push(...expedition.treasureValues);
+    }
+    const returning = [requested, ...(expedition.companion !== undefined ? [expedition.companion] : [])];
+    for (const id of returning) {
+        G.powers[p].seaCaptains = G.powers[p].seaCaptains.filter((captainId) => captainId !== id);
+        G.seaCaptainReturn = {...(G.seaCaptainReturn ?? {}), [id]: {power: p, turn: G.year + 1}};
+    }
+    delete G.worldCaptains[requested];
+    const captain = seaCaptainById(requested);
+    pushLog(G, `${captain?.nameEn ?? requested} returns home with ${expedition.treasureValues?.length ?? 0} loot treasure(s).`);
+};
+
+export const returnCaptainHome = returnExpeditionHome;
+export const returnWorldCaptainHome = returnExpeditionHome;
+export const sailExpeditionHome = returnExpeditionHome;
 
 export const moveExpedition = (G: VQGame, ctx: Ctx, args: {captain: string; zone: string}): void | typeof INVALID_MOVE => {
     if (moveError(G, "moveExpedition", args)) return INVALID_MOVE;
@@ -5869,8 +6498,16 @@ export const moveExpedition = (G: VQGame, ctx: Ctx, args: {captain: string; zone
         (!moveAlreadyPaid && !spend(G, p, 1, "moveExpedition"))) return INVALID_MOVE;
     const againstTradeWind = WORLD_TRADE_WINDS.has(`${args.zone}|${expedition.location}`) &&
         !WORLD_TRADE_WINDS.has(`${expedition.location}|${args.zone}`);
-    if ((WORLD_HAZARDS.has(`${expedition.location}|${args.zone}`) || againstTradeWind) &&
-        !navigationCheck(G, ctx, args.captain)) return;
+    if (WORLD_HAZARDS.has(`${expedition.location}|${args.zone}`) || againstTradeWind) {
+        const survived = navigationCheck(G, ctx, args.captain);
+        if (G.pendingNavigation?.captain === args.captain) {
+            // The response can apply -1 and change the outcome, so defer the
+            // decision until `resolvePendingNavigation` applies the result.
+            G.pendingNavigation.deferredMove = {captain: args.captain, from: expedition.location, to: args.zone, power: p};
+            return;
+        }
+        if (!survived) return;
+    }
     const from = expedition.location;
     expedition.location = args.zone;
     expedition.movedImpulse = G.impulse;
@@ -6322,7 +6959,7 @@ export const navalTransport = (G: VQGame, ctx: Ctx, args: {from: string; to: str
     }
     const transportCost = args.zones.length + 1 - (inland !== undefined ? 1 : 0);
     const stack = {regular: args.units.regular ?? 0, merc: args.units.merc ?? 0, cav: args.units.cav ?? 0};
-    if (landCount(stack) < 1 || landCount(stack) > 5 || Object.entries(stack).some(([kind, count]) => count < 0 || !Number.isInteger(count) || count > source[kind as keyof LandStack])) return INVALID_MOVE;
+    if (landCount(stack) < 1 || landCount(stack) > 5 || Object.entries(stack).some(([kind, count]) => count < 0 || !Number.isInteger(count) || count > source[kind as "regular" | "merc" | "cav"])) return INVALID_MOVE;
     for (let index = 0; index < args.zones.length; index++) {
         const zone = args.zones[index];
         if (!isSeaZone(zone) || navalCount(G.seaZones[zone as keyof VQGame["seaZones"]].naval[p]) === 0 ||
@@ -6339,7 +6976,7 @@ export const navalTransport = (G: VQGame, ctx: Ctx, args: {from: string; to: str
     if (offerActionResponse(G, ctx, "navalTransport", args)) return;
     if (!spend(G, p, transportCost, "navalTransport")) return INVALID_MOVE;
     const target = ensureLand(G, args.to, p);
-    for (const kind of ["regular", "merc", "cav"] as const) {source[kind] -= stack[kind]; target[kind] += stack[kind];}
+    moveLandWithWalloons(source, target, stack);
     moveLeaders(G, args.from, args.to, leaders);
     G.navalTransportImpulse = G.impulse;
     pushLog(G, `${powerLabel(p)} transports ${landCount(stack)} units from ${args.from} to ${args.to}.`);
@@ -6386,7 +7023,7 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
     const stack: LandStack = leadersOnly ? {regular: 0, merc: 0, cav: 0}
         : args.units ? {regular: args.units.regular ?? 0, merc: args.units.merc ?? 0, cav: args.units.cav ?? 0} : {...source!};
     if ((!leadersOnly && landCount(stack) === 0) || (source !== undefined &&
-        Object.entries(stack).some(([kind, count]) => !Number.isInteger(count) || count < 0 || count > source[kind as keyof LandStack]))) return INVALID_MOVE;
+        Object.entries(stack).some(([kind, count]) => !Number.isInteger(count) || count < 0 || count > source[kind as "regular" | "merc" | "cav"]))) return INVALID_MOVE;
     const leaders = requestLeaders;
     if (landMoveIssue(G, p, {from, to, units: stack, leaders}, unitPower)) return INVALID_MOVE;
     if (new Set(leaders).size !== leaders.length || leaders.some((id) => !availableLeaders.includes(id))) return INVALID_MOVE;
@@ -6466,13 +7103,8 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
     // Interception is resolved before the active formation enters (13.2).
     const intercepted = !isRelief && attemptLandInterception(G, ctx, p, from, to);
     const tgt = ensureLand(G, to, unitPower);
-    tgt.regular += stack.regular;
-    tgt.merc += stack.merc;
-    tgt.cav += stack.cav;
     if (!leadersOnly) {
-        source!.regular -= stack.regular;
-        source!.merc -= stack.merc;
-        source!.cav -= stack.cav;
+        moveLandWithWalloons(source!, tgt, stack);
         if (landCount(source!) === 0) delete G.spaces[from].land[unitPower];
     }
     if (p === "ottoman" && unitPower === "ottoman" && G.morisco?.space === from &&
@@ -6597,9 +7229,7 @@ export const resumeLandArrival = (G: VQGame, ctx: Ctx, arrival: Extract<Settleme
                 if (st !== undefined) {
                     delete G.spaces[to].land[unitPower];
                     const back = ensureLand(G, from, unitPower);
-                    back.regular += st.regular;
-                    back.merc += st.merc;
-                    back.cav += st.cav;
+                    addLandStackCounts(back, st);
                     for (const id of leaders) {
                         G.spaces[to].leaders = G.spaces[to].leaders.filter((x) => x !== id);
                         G.spaces[from].leaders.push(id);
@@ -6960,9 +7590,7 @@ export const chooseWithdraw = (G: VQGame, ctx: Ctx, args: {withdraw: boolean}): 
     if (stack !== undefined) {
         delete state.land[owner];
         const back = ensureLand(G, pending.origin, owner);
-        back.regular += stack.regular;
-        back.merc += stack.merc;
-        back.cav += stack.cav;
+        addLandStackCounts(back, stack);
         for (const id of state.leaders.filter((leader) => LEADER_BY_ID[leader]?.power === owner)) {
             state.leaders = state.leaders.filter((leader) => leader !== id);
             G.spaces[pending.origin].leaders.push(id);
@@ -6989,14 +7617,9 @@ export const continueMove = (G: VQGame, ctx: Ctx, args: {to: string}): void | ty
     if (!canEnter || !spend(G, pending.power, cost)) return INVALID_MOVE;
     const source = G.spaces[pending.space].land[owner];
     if (source === undefined || source.regular < pending.units.regular || source.merc < pending.units.merc || source.cav < pending.units.cav) return INVALID_MOVE;
-    source.regular -= pending.units.regular;
-    source.merc -= pending.units.merc;
-    source.cav -= pending.units.cav;
-    if (landCount(source) === 0) delete G.spaces[pending.space].land[owner];
     const target = ensureLand(G, args.to, owner);
-    target.regular += pending.units.regular;
-    target.merc += pending.units.merc;
-    target.cav += pending.units.cav;
+    moveLandWithWalloons(source, target, pending.units);
+    if (landCount(source) === 0) delete G.spaces[pending.space].land[owner];
     for (const id of pending.leaders) {
         G.spaces[pending.space].leaders = G.spaces[pending.space].leaders.filter((leader) => leader !== id);
         G.spaces[args.to].leaders.push(id);
@@ -7012,14 +7635,9 @@ export const stopContinue = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE =>
     const owner: Controller = pending.unitPower ?? pending.power;
     const source = G.spaces[pending.space].land[owner];
     if (source === undefined) return INVALID_MOVE;
-    source.regular -= pending.units.regular;
-    source.merc -= pending.units.merc;
-    source.cav -= pending.units.cav;
-    if (landCount(source) === 0) delete G.spaces[pending.space].land[owner];
     const target = ensureLand(G, pending.origin, owner);
-    target.regular += pending.units.regular;
-    target.merc += pending.units.merc;
-    target.cav += pending.units.cav;
+    moveLandWithWalloons(source, target, pending.units);
+    if (landCount(source) === 0) delete G.spaces[pending.space].land[owner];
     for (const id of pending.leaders) {
         G.spaces[pending.space].leaders = G.spaces[pending.space].leaders.filter((leader) => leader !== id);
         G.spaces[pending.origin].leaders.push(id);

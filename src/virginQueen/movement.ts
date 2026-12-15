@@ -22,7 +22,7 @@ export const formationIssue = (G: VQGame, owner: Controller, order: FormationOrd
     const leadersOnly = landCount(units) === 0 && order.leaders.length > 0 && !transport;
     if ((!available || landCount(units) < 1) && !leadersOnly) return "invalidFormation";
     if (available && Object.entries(units).some(([kind, count]) =>
-        !Number.isInteger(count) || count < 0 || count > available[kind as keyof LandStack])) return "invalidFormation";
+        !Number.isInteger(count) || count < 0 || count > available[kind as "regular" | "merc" | "cav"])) return "invalidFormation";
     if (new Set(order.leaders).size !== order.leaders.length || order.leaders.some((id) =>
         !source.leaders.includes(id) || LEADER_BY_ID[id]?.power !== owner || !leaderIsArmy(id))) return "invalidFormation";
     if ((transport || G.scenario === "tutorial") && order.leaders.length > 2) return "invalidFormation";

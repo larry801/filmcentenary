@@ -117,6 +117,45 @@ describe("event branches in the card drawer", () => {
         expect(html).toContain("苏伊士运河检定");
     });
 
+    it("gates Black Queen branches by assassination limit, espionage availability and operatives", () => {
+        const G = game();
+        G.year = 3;
+        G.leaders.alba = {id: "alba", location: "paris"};
+        G.spaces.paris.leaders = ["alba"];
+        const ids = (state: VQGame): string[] =>
+            eventBranchChoice(state, "vq-080", "france", 6)?.branches.map((entry) => entry.id) ?? [];
+
+        expect(ids(G)).toEqual(expect.arrayContaining(["assassinate", "agents", "spy", "plant", "inspect"]));
+
+        G.assassinationUsed = ["france"];
+        expect(ids(G)).not.toContain("assassinate");
+        expect(ids(G)).not.toContain("assassinate3");
+        expect(ids(G)).toContain("agents");
+
+        const early = game();
+        early.year = 2;
+        early.leaders.alba = {id: "alba", location: "paris"};
+        early.spaces.paris.leaders = ["alba"];
+        const earlyIds = ids(early);
+        expect(earlyIds).toContain("agents");
+        expect(earlyIds).not.toContain("assassinate");
+        expect(earlyIds).not.toContain("spy");
+        expect(earlyIds).not.toContain("plant");
+        expect(earlyIds).not.toContain("assassinate3");
+    });
+
+    it("offers Union of Arras per-space political/religious choices and guard settings", () => {
+        const G = game();
+        const choice = eventBranchChoice(G, "vq-109", "spain", 6)!;
+        const resolve = choice.branches.find((entry) => entry.id === "resolve")!;
+        const guards = resolve.params.find((entry) => entry.id === "guards")!;
+        expect(guards.options({}).map((entry) => entry.value)).toEqual(["4", "3", "2", "1", "0"]);
+        const space1 = resolve.params.find((entry) => entry.id === "space1")!;
+        expect(space1.options({}).length).toBeGreaterThan(0);
+        const mode1 = resolve.params.find((entry) => entry.id === "mode1")!;
+        expect(mode1.options({}).map((entry) => entry.value)).toEqual(["control", "religion"]);
+    });
+
     it("renders both choices of a two-effect card", () => {
         const G = game();
         G.powers.france.wars = ["spain"];

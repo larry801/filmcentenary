@@ -136,9 +136,11 @@ describe("VQ card audit batch 2", () => {
 
         const dutch = SPACES.filter((def) => def.area === "netherlands");
         const regulars = dutch.reduce((n, space) => n + (W.spaces[space.id].land.spain?.regular ?? 0), 0);
+        const walloons = dutch.reduce((n, space) => n + (W.spaces[space.id].land.spain?.walloon ?? 0), 0);
         const mercs = dutch.reduce((n, space) => n + (W.spaces[space.id].land.spain?.merc ?? 0), 0);
-        expect(regulars).toBe(0);
-        expect(mercs).toBe(4);
+        expect(regulars).toBe(4);
+        expect(walloons).toBe(4);
+        expect(mercs).toBe(0);
     });
 
     it("#111 displaces units from Paris and treats Paris as a Huguenot home", () => {

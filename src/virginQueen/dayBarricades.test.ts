@@ -60,9 +60,35 @@ describe("Day of the Barricades (card #112)", () => {
         expect(playCard(G, context(), {cardId: "vq-112", asEvent: true, target: "decline"})).toBeUndefined();
 
         expect(G.spaces.paris.control).toBe("france");
-        expect(G.spaces.paris.land.france?.regular).toBe(2);
+        expect(G.spaces.paris.land).toEqual({});
+        expect(G.spaces.paris.leaders).toEqual([]);
         expect(G.leaders.guise.location).toBe("orleans");
-        expect(G.spaces.paris.leaders).toEqual(["henryIII"]);
+        const location = G.leaders.henryIII.location;
+        expect(location).not.toBe("paris");
+        if (location !== "pool") expect(G.spaces[location].leaders).toContain("henryIII");
         expect(G.removed).toContain("vq-112");
+    });
+
+    it("does not count Walloon Guards toward the four regulars", () => {
+        const G = game();
+        G.powers.spain.cards = ["vq-112"];
+        G.spaces.paris.control = "protestant";
+        for (const id of ["paris", "orleans", "rouen"]) {
+            G.spaces[id].land = {};
+            G.spaces[id].siege = undefined;
+        }
+        const neighbors = ["orleans", "rouen"];
+        for (const id of neighbors) G.spaces[id].control = "spain";
+        G.spaces.paris.leaders = [];
+        G.leaders.guise = {id: "guise", power: "spain", kind: "army", location: "orleans", command: 2};
+        G.spaces.orleans.leaders = ["guise"];
+        G.spaces.paris.land.spain = {regular: 4, merc: 0, cav: 0, walloon: 4};
+
+        expect(playCard(G, context(), {cardId: "vq-112", asEvent: true, target: "take"})).toBe("INVALID_MOVE");
+        expect(G.powers.spain.cards).toContain("vq-112");
+
+        G.spaces.paris.land.spain = {regular: 4, merc: 0, cav: 0, walloon: 0};
+        expect(playCard(G, context(), {cardId: "vq-112", asEvent: true, target: "take"})).toBeUndefined();
+        expect(G.spaces.paris.control).toBe("spain");
     });
 });

@@ -8,7 +8,7 @@ import {WORLD_SEA_ZONES, WORLD_SETTLEMENTS} from "../../../data/world";
 import {PATRONAGE_VP_AWARD_BY_ID} from "../../../data/patronage";
 import {MINOR_DIPLOMACY} from "../../../data/minorDiplomacy";
 import {PatronageVpAward} from "../../../data/types";
-import {allied} from "../../../util";
+import {allied, worldCaptainCanReturnHome} from "../../../util";
 import {isActivatedMajor, playerCount} from "../../../ownership";
 import {assassinationTargets} from "../../../espionage";
 
@@ -48,9 +48,11 @@ export const ActionExtras = () => {
     // 5.2/17.4: de Sores and le Clerc stay in the shared pool until a French or
     // Protestant Build Expedition is the first to sponsor them.
     const sharedCaptains = (me === "france" || me === "protestant")
-        ? G.seaCaptainsAvailable.filter((id) => (seaCaptainById(id)?.turn ?? 99) <= G.year && G.worldCaptains[id] === undefined)
+        ? G.seaCaptainsAvailable.filter((id) => (seaCaptainById(id)?.turn ?? 99) <= G.year &&
+            G.worldCaptains[id] === undefined && G.seaCaptainReturn?.[id] === undefined)
         : [];
-    const captainsReady = (ps?.seaCaptains ?? []).filter((id) => (seaCaptainById(id)?.turn ?? 99) <= G.year && G.worldCaptains[id] === undefined).length + sharedCaptains.length;
+    const captainsReady = (ps?.seaCaptains ?? []).filter((id) => (seaCaptainById(id)?.turn ?? 99) <= G.year &&
+        G.worldCaptains[id] === undefined && G.seaCaptainReturn?.[id] === undefined).length + sharedCaptains.length;
     const worldCount = myTurn && cp >= 1 ? myCaptainsAtSea + captainsReady : 0;
     const patronCount = !myTurn || cp < 2 ? 0 : G.patronsAvailable.map((id) => patronDef(id))
         .filter((p) => p !== undefined && p.region === me && !POWERS.some((x) => G.powers[x].patrons.includes(p.id)) &&
@@ -191,6 +193,8 @@ export const ActionExtras = () => {
                                 onClick={() => moves.settleColony({captain: id, settlement: s.id})}>{dataName(s)} · {i18n.chain.vq.worldUi.foundColony}</VqButton>)}
                         {me !== "spain" && <VqButton small disabled={!myTurn || cp < 2}
                             onClick={() => moves.worldPiracy({captain: id})}>{i18n.chain.vq.worldUi.worldPiracy}</VqButton>}
+                        {worldCaptainCanReturnHome(G, id) && <VqButton variant="text" small disabled={!myTurn}
+                            onClick={() => moves.returnExpeditionHome({captain: id})}>{i18n.chain.vq.worldUi.returnHome}</VqButton>}
                     </VqStack>)}
                 </div>;
             })}
@@ -200,7 +204,8 @@ export const ActionExtras = () => {
             <Select labelId="vq-expedition-captain" label={i18n.chain.vq.worldUi.expeditionCaptain} value={expeditionCaptain}
                     onChange={(e) => setExpeditionCaptain(e.target.value)}>
                 {[...(ps?.seaCaptains ?? []), ...sharedCaptains]
-                    .filter((id) => (seaCaptainById(id)?.turn ?? 99) <= G.year && G.worldCaptains[id] === undefined).map((id) =>
+                    .filter((id) => (seaCaptainById(id)?.turn ?? 99) <= G.year && G.worldCaptains[id] === undefined &&
+                        G.seaCaptainReturn?.[id] === undefined).map((id) =>
                     <MenuItem key={id} value={id}>{seaCaptainName(seaCaptainById(id), vqLocale) || id}{sharedCaptains.includes(id) ? ` · ${i18n.chain.vq.worldUi.sharedCaptain}` : ""}</MenuItem>)}
             </Select>
         </FormControl>

@@ -641,6 +641,10 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
     const b = G.pendingBattle;
     if (b !== undefined) return b.responding;
     if (G.pendingEspionage !== undefined) return G.pendingEspionage.responding;
+    if (G.pendingNavigation !== undefined) return G.pendingNavigation.holder;
+    if (G.pendingGouvernante !== undefined) return G.pendingGouvernante.chooser;
+    if (G.pendingBlackQueen !== undefined) return G.pendingBlackQueen.power;
+    if (G.pendingTreasureFleet !== undefined) return G.pendingTreasureFleet.power;
     if (G.pendingCardEvent !== undefined) {
         return G.pendingCardEvent.kind === "cancelEvent" ? G.pendingCardEvent.responding : "ottoman";
     }
