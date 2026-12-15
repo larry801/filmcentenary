@@ -35,6 +35,8 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         ? playerID === "1" ? "madrid" : "istanbul" : "london");
     const isDesktop = useVQMediaQuery("(min-width:1024px)");
     const [mobileView, setMobileView] = React.useState("map");
+    // The hand stays open by default (the desktop expand/collapse button lets
+    // a player fold it to one row when they want more map height).
     const [handExpanded, setHandExpanded] = React.useState(true);
     const [selectedCard, setSelectedCard] = React.useState<string>();
     const [eventSelection, dispatchEventSelection] = React.useReducer(eventSelectionReducer, EMPTY_EVENT_SELECTION);

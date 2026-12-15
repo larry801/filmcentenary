@@ -92,7 +92,7 @@ export const MAP_ZONE_HIT_HALF_WIDTH = 44;
 export const MAP_ZONE_HIT_HALF_HEIGHT = 12.5;
 /** Smallest on-screen hit radius, in CSS pixels, for touch and for mouse input. */
 export const MIN_TOUCH_HIT_PX = 22;
-export const MIN_MOUSE_HIT_PX = 10;
+export const MIN_MOUSE_HIT_PX = 14;
 /** Upper bound for the widened radius so a far-off tap never selects anything. */
 export const MAX_NODE_HIT_RADIUS = 40;
 

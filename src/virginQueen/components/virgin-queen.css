@@ -151,7 +151,13 @@
 .vq-status--collapsed { gap: 0; }
 .vq-status--collapsed .vq-status-summary { color: var(--vq-ink-2); }
 .vq-status-meta strong { color: var(--vq-accent-strong); }
-.vq-score { display: inline-flex; gap: 4px; align-items: center; font-variant-numeric: tabular-nums; }
+.vq-status-current { padding: 1px 6px; border-radius: var(--vq-radius-sm); background: var(--vq-paper-3); }
+.vq-status-me { color: var(--vq-ink); font-weight: 600; }
+.vq-score { display: inline-flex; gap: 4px; align-items: center; font-variant-numeric: tabular-nums; padding: 1px 5px; border: 1px solid transparent; border-radius: var(--vq-radius-sm); }
+.vq-score--leader { background: var(--vq-paper-3); border-color: var(--vq-rule-2); }
+.vq-score--leader b { color: var(--vq-accent-strong); }
+.vq-score--me { border-color: var(--vq-accent); }
+.vq-score--active { box-shadow: inset 0 -2px 0 var(--vq-turn-color, var(--vq-accent)); }
 .vq-dot { width: 9px; height: 9px; display: inline-block; border: 1px solid #fff7; border-radius: 50%; flex-shrink: 0; }
 
 /* Workspace: map + sidebar + hand. */
@@ -265,6 +271,8 @@
 }
 .vq-mobile-tabs .vq-tab[aria-selected="true"] { border-top-color: var(--vq-accent); border-bottom: 0; background: var(--vq-paper-3); }
 
+.vq-sidebar-resizer { display: none; }
+
 /* ---------------------------------------------------------------- map */
 .vq-map { height: 100%; width: 100%; position: relative; min-height: 0; }
 .vq-europe-inset { position: absolute; inset: 0; }
@@ -289,13 +297,15 @@
 .vq-map-caption span { background: var(--vq-paper-2); padding: 3px 6px; border-radius: 3px; }
 .vq-map-readout {
     position: absolute; top: var(--vq-space-2); right: var(--vq-space-2); z-index: 3;
-    max-width: min(320px, calc(100% - 16px));
-    padding: 4px 8px;
-    border: 1px solid var(--vq-rule-2); border-radius: var(--vq-radius-sm);
-    background: var(--vq-paper-2); color: var(--vq-ink-2);
-    font-size: var(--vq-text-xs);
+    max-width: min(360px, calc(100% - 16px));
+    padding: 6px 10px;
+    border: 1px solid var(--vq-rule-strong); border-radius: var(--vq-radius-sm);
+    background: var(--vq-paper-2); color: var(--vq-ink);
+    font-size: var(--vq-text-sm); line-height: 1.45;
+    box-shadow: var(--vq-shadow-2);
     pointer-events: none;
 }
+.vq-hover-ring { stroke: var(--vq-accent-strong); stroke-width: 2; pointer-events: none; }
 .vq-map-node:focus { outline: none; }
 .vq-map-node:focus .vq-hit { stroke: var(--vq-accent-strong); stroke-width: 3; }
 .vq-label-leader { stroke: #6b5739; stroke-width: .8; stroke-dasharray: 1.6 2; opacity: .7; }
@@ -383,6 +393,7 @@
 .vq-step-index { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; background: var(--vq-paper-3); color: var(--vq-accent-strong); font-size: 10px; align-items: center; justify-content: center; }
 .vq-step-active .vq-step-index { background: var(--vq-accent); color: var(--vq-accent-ink); }
 .vq-step-hint { color: var(--vq-ink-2); }
+.vq-step-progress { font-size: var(--vq-text-xs); font-weight: 650; color: var(--vq-accent-strong); white-space: nowrap; }
 
 /* ---------------------------------------------------------------- log */
 .vq-log-filters { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: var(--vq-space-2); }
@@ -415,6 +426,16 @@
 .vq-guide { border-left: 3px solid var(--vq-accent); background: var(--vq-paper-3); border-radius: var(--vq-radius-sm); padding: var(--vq-space-2) var(--vq-space-3); margin-bottom: var(--vq-space-2); }
 .vq-guide-title { font-size: 10px; color: var(--vq-ink-muted); letter-spacing: .05em; margin-bottom: var(--vq-space-1); }
 .vq-space-detail { overflow-wrap: anywhere; }
+.vq-space-facts { display: flex; flex-wrap: wrap; gap: 4px var(--vq-space-4); margin: 4px 0; }
+.vq-space-fact { display: inline-flex; gap: 4px; align-items: baseline; font-size: var(--vq-text-sm); }
+.vq-space-fact > span { color: var(--vq-ink-muted); }
+.vq-space-fact--alert b { color: var(--vq-danger); }
+.vq-unit-row { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: var(--vq-text-sm); margin-top: 3px; }
+.vq-unit-row b { font-weight: 650; color: var(--vq-ink-2); }
+.vq-space-target { margin: 4px 0; align-self: flex-start; }
+.vq-cp-display { font-size: var(--vq-text-lg); }
+.vq-cp-display b { color: var(--vq-accent-strong); }
+.vq-cp-row { margin-bottom: 2px; }
 
 /* ---------------------------------------------------------------- phone */
 @media (max-width: 1023px) {
@@ -478,15 +499,25 @@
     .vq-board { padding: var(--vq-space-3); gap: var(--vq-space-2); }
     .vq-workspace {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 360px;
+        grid-template-columns: minmax(0, 1fr) 8px var(--vq-sidebar-width, 360px);
         grid-template-rows: minmax(0, 1fr) auto;
         gap: var(--vq-space-2);
     }
+    .vq-sidebar-resizer {
+        grid-column: 2; grid-row: 1 / 3;
+        display: flex; align-items: center; justify-content: center;
+        min-width: 8px; cursor: col-resize; touch-action: none;
+        border-radius: var(--vq-radius-sm);
+    }
+    .vq-sidebar-resizer::before { content: ""; width: 2px; height: 40px; border-radius: 1px; background: var(--vq-rule-2); }
+    .vq-sidebar-resizer:hover::before { background: var(--vq-accent); }
+    .vq-sidebar-resizer:focus-visible { outline: 2px solid var(--vq-focus); outline-offset: -1px; }
+    .vq-sidebar-resizer:focus-visible::before { background: var(--vq-accent); }
     .vq-map-panel { grid-column: 1; grid-row: 1; border: 1px solid var(--vq-rule-2); border-radius: var(--vq-radius); overflow: hidden; }
     /* One scroll column on the right: Orders and Intel share the sidebar's
        scrollbar instead of each keeping a nested one, and each panel heading
        stays pinned while its own section scrolls past. */
-    .vq-sidebar { grid-column: 2; grid-row: 1 / 3; border: 1px solid var(--vq-rule-2); border-radius: var(--vq-radius); overflow: auto; scrollbar-width: thin; }
+    .vq-sidebar { grid-column: 3; grid-row: 1 / 3; border: 1px solid var(--vq-rule-2); border-radius: var(--vq-radius); overflow: auto; scrollbar-width: thin; }
     .vq-sidebar .vq-actions { flex: 0 0 auto; overflow: visible; }
     .vq-sidebar .vq-intel { flex: 0 0 auto; overflow: visible; }
     .vq-sidebar .vq-panel-heading {
@@ -508,7 +539,7 @@
 /* Wide screens: give the sidebar room for the VP tables without squeezing
    the map, which keeps its aspect ratio. */
 @media (min-width: 1440px) {
-    .vq-workspace { grid-template-columns: minmax(0, 1fr) 400px; }
+    .vq-workspace { --vq-sidebar-width: 400px; }
 }
 
 /* Whose turn: frame the work area in the acting power's colour. */
