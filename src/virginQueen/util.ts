@@ -4929,15 +4929,103 @@ export const fieldBattle = (
 ): BattleResult => {
     const attackers = attackerOwners.length > 0 ? attackerOwners : [attacker];
     recordBattle(ctx, "field", attacker, ...attackers, ...defenderOwners);
-    const attackerUnits = totalLand(G, space, attackers);
-    const defenderUnits = totalLand(G, space, defenderOwners);
-    const attackerDiceUnits = attackerFormationCap === undefined ? attackerUnits : Math.min(attackerUnits, attackerFormationCap);
-    const aDice = attackerDiceUnits + bestBattle(G, space, attackers, "army");
-    const dDice = defenderUnits + bestBattle(G, space, defenderOwners, "army") + 1;
-    const aRolls = roll(ctx, aDice);
-    const dRolls = roll(ctx, dDice);
-    const aHits = hits(aRolls);
-    const dHits = hits(dRolls);
+    let attackerUnits = totalLand(G, space, attackers);
+    let defenderUnits = totalLand(G, space, defenderOwners);
+    let attackerDiceUnits = attackerFormationCap === undefined ? attackerUnits : Math.min(attackerUnits, attackerFormationCap);
+    // Formal (automatic) field battles read the held Combat cards the same way
+    // the interactive battle window does.  The cards are optional in the
+    // printed rules; following the campaign assault convention, the engine
+    // plays beneficial held cards automatically and records the play.
+    const consume = (power: Controller, cardId: string): boolean => {
+        if (!isPower(power) || !G.powers[power].cards.includes(cardId)) return false;
+        removeCardFromHand(G, power, cardId);
+        discardCard(G, power, cardId, true);
+        pushLog(G, `${powerLabel(power)} plays ${cardById(cardId).name} for the field battle.`);
+        return true;
+    };
+    let aBonusDice = 0;
+    let aEliteDice = 0;
+    let dBonusDice = 0;
+    let dEliteDice = 0;
+    for (const power of new Set(attackers)) {
+        if (consume(power, "vq-008")) {
+            aBonusDice += 3;
+            if (power === "ottoman" || power === "spain") aEliteDice += 3;
+        }
+        if (consume(power, "vq-040")) aBonusDice += power === "england" ? 4 : 2;
+    }
+    for (const power of new Set(defenderOwners)) {
+        if (consume(power, "vq-008")) {
+            dBonusDice += 3;
+            if (power === "ottoman" || power === "spain") dEliteDice += 3;
+        }
+        if (consume(power, "vq-040")) dBonusDice += power === "england" ? 4 : 2;
+    }
+    // #13 Reiters may be played before a battle by a participating power.
+    const playReiters = (power: Power): void => {
+        if (!G.powers[power].cards.includes("vq-013")) return;
+        removeCardFromHand(G, power, "vq-013");
+        discardCard(G, power, "vq-013", true);
+        pushLog(G, `${powerLabel(power)} plays Reiters for the field battle.`);
+        if (power === "ottoman") {
+            let remaining = 2;
+            for (const owner of [...new Set([...attackers, ...defenderOwners])]) {
+                if (remaining === 0) break;
+                const stack = G.spaces[space].land[owner];
+                if (stack === undefined) continue;
+                const take = Math.min(remaining, stack.merc);
+                if (take > 0) {
+                    takeLandUnitsFromStack(G, space, owner, "merc", take);
+                    cleanupLand(G, space, owner);
+                    remaining -= take;
+                }
+            }
+            for (const candidate of SPACES) {
+                if (remaining === 0) break;
+                const state = G.spaces[candidate.id];
+                for (const owner of Object.keys(state.land) as Controller[]) {
+                    if (remaining === 0) break;
+                    const stack = state.land[owner];
+                    if (stack === undefined) continue;
+                    const take = Math.min(remaining, stack.merc);
+                    if (take > 0) {
+                        takeLandUnitsFromStack(G, candidate.id, owner, "merc", take);
+                        cleanupLand(G, candidate.id, owner);
+                        remaining -= take;
+                    }
+                }
+            }
+            return;
+        }
+        const eligible = (id: string): boolean => {
+            const state = G.spaces[id];
+            return state !== undefined && state.control === power && state.siege === undefined && !state.unrest &&
+                ownersWithLand(G, id).every((owner) => !isPower(owner) || owner === power);
+        };
+        const target = eligible(space) ? space : SPACES.find((candidate) => eligible(candidate.id))?.id;
+        if (target === undefined) return;
+        const nearHre = SPACES.some((candidate) =>
+            spaceHomes(candidate).includes("hre") && (landDistance(target, candidate.id) ?? 99) <= 2);
+        addLandFromPool(G, target, power, "merc", nearHre ? 4 : 2);
+    };
+    for (const power of new Set(attackers)) if (isPower(power)) playReiters(power);
+    for (const power of new Set(defenderOwners)) if (isPower(power)) playReiters(power);
+    // Reiters can add or remove mercenaries in the battle space before dice.
+    attackerUnits = totalLand(G, space, attackers);
+    defenderUnits = totalLand(G, space, defenderOwners);
+    attackerDiceUnits = attackerFormationCap === undefined ? attackerUnits : Math.min(attackerUnits, attackerFormationCap);
+    const aBaseDice = attackerDiceUnits + bestBattle(G, space, attackers, "army") + aBonusDice - aEliteDice;
+    const dBaseDice = defenderUnits + bestBattle(G, space, defenderOwners, "army") + 1 + dBonusDice - dEliteDice;
+    const aDice = aBaseDice + aEliteDice;
+    const dDice = dBaseDice + dEliteDice;
+    const aBaseRolls = roll(ctx, aBaseDice);
+    const dBaseRolls = roll(ctx, dBaseDice);
+    const aEliteRolls = roll(ctx, aEliteDice);
+    const dEliteRolls = roll(ctx, dEliteDice);
+    const aRolls = [...aBaseRolls, ...aEliteRolls];
+    const dRolls = [...dBaseRolls, ...dEliteRolls];
+    const aHits = hits(aBaseRolls) + aEliteRolls.filter((value) => value >= 4).length;
+    const dHits = hits(dBaseRolls) + dEliteRolls.filter((value) => value >= 4).length;
     G.lastRolls = `Field battle: ${powerLabel(attacker)} ${aHits} hits (${aDice} dice) vs ${defenderUnits} defenders ${dHits} hits (${dDice} dice)`;
     pushLog(G, G.lastRolls);
     removeLandLosses(G, space, defenderOwners, aHits, ctx);
