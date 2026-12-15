@@ -324,14 +324,14 @@ describe("two-client tutorial and spectator", () => {
             expect(clients[0].getState()!.G.powers.spain.cards).toEqual([]);
             expect(clients[2].getState()!.G.powers.ottoman.cards).toEqual([]);
             clients[0].moves.playCard({cardId: "vq-001"});
-            clients[0].moves.moveLand({from: "istanbul", to: "edirne", units: {regular: 1}, leaders: []});
+            clients[0].moves.moveLand({from: "istanbul", to: "nicopolis", units: {regular: 1}, leaders: []});
             expect(clients[1].getState()!.ctx.activePlayers).toEqual({"1": "actionResponse"});
             clients[1].moves.respondAction({choice: "storms"});
             confirmReviews(clients);
             expect(clients[0].getState()!.G.pendingAction).toBeUndefined();
             expect(clients[0].getState()!.G.powers.ottoman.cp).toBe(4);
             expect(clients[0].getState()!.ctx.activePlayers).toBeNull();
-            expect(clients[0].getState()!.G.spaces.edirne.land.ottoman).toBeUndefined();
+            expect(clients[0].getState()!.G.spaces.nicopolis.land.ottoman).toBeUndefined();
             clients[0].moves.endImpulse();
             expect(clients[1].getState()!.ctx.currentPlayer).toBe("1");
         } finally {

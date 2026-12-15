@@ -67,11 +67,11 @@ describe("legalTargets", () => {
 
         // Pamplona is also a Spanish home; a besieging Ottoman army (Spain is
         // at war with the Ottomans) blocks recruitment there.
-        expect(targets).toContain("pamplona");
-        G.spaces.pamplona.land.ottoman = {regular: 1, merc: 0, cav: 0};
-        G.spaces.pamplona.siege = {by: "ottoman", sinceImpulse: G.impulse};
+        expect(targets).toContain("bilbao");
+        G.spaces.bilbao.land.ottoman = {regular: 1, merc: 0, cav: 0};
+        G.spaces.bilbao.siege = {by: "ottoman", sinceImpulse: G.impulse};
         const afterSiege = legalTargets(G, "spain", "recruitRegular");
-        expect(afterSiege).not.toContain("pamplona");
+        expect(afterSiege).not.toContain("bilbao");
         expect(afterSiege).toContain("madrid");
     });
 

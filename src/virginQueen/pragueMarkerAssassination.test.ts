@@ -90,10 +90,10 @@ describe("Rudolf II and assassination (rule 3.3)", () => {
 describe("assassinating a royal army leader (rule 21.4)", () => {
     const prepareRoyal = (G: VQGame, leaderId: string, royalId: string): void => {
         const leader = G.leaders[leaderId];
-        leader.location = "bearn";
-        G.spaces.bearn.leaders = [...G.spaces.bearn.leaders.filter((id) => id !== leaderId), leaderId];
-        G.spaces.bearn.control = "protestant";
-        G.spaces.bearn.unrest = false;
+        leader.location = "toulouse";
+        G.spaces.toulouse.leaders = [...G.spaces.toulouse.leaders.filter((id) => id !== leaderId), leaderId];
+        G.spaces.toulouse.control = "protestant";
+        G.spaces.toulouse.unrest = false;
         G.royals = G.royals.filter((r) => r.id !== royalId);
         G.royals.push({id: royalId, name: royalId, power: "protestant", gender: "male",
             eligibility: 3, alive: true, married: false, status: "available"});

@@ -334,7 +334,7 @@ describe("Virgin Queen board", () => {
         const G = setupGame({...fakeCtx(), numPlayers: 6});
         G.activePower = "ottoman";
         G.pendingTribute = {target: "spain", choices: ["refuse"]};
-        expect(moveError(G, "moveLand", {from: "istanbul", to: "edirne"})).toContain("奥斯曼贡金");
+        expect(moveError(G, "moveLand", {from: "istanbul", to: "nicopolis"})).toContain("奥斯曼贡金");
         expect(moveError(G, "chooseTribute", {choice: "refuse"})).toBeUndefined();
     });
 
@@ -1323,7 +1323,7 @@ describe("Virgin Queen board", () => {
             G.powers.spain.cards = ["vq-015"];
             G.powers.england.cards = ["vq-016"];
             G.pendingAction = {power: "ottoman", responder: "spain", responders: ["spain", "england"],
-                move: "moveLand", args: {from: "istanbul", to: "edirne"}};
+                move: "moveLand", args: {from: "istanbul", to: "nicopolis"}};
 
             expect(actionResponderChoices(G, "0").map((choice) => choice.responder)).toEqual(["spain"]);
             expect(actionResponderChoices(G, "0")[0].options.map((option) => option.id)).toEqual(["continue", "storms"]);

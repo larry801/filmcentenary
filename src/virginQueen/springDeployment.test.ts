@@ -37,10 +37,10 @@ describe("spring deployment (rule 10.6)", () => {
         const before = landCount(G.spaces.istanbul.land.ottoman);
 
         expect(springDeploy(G, context(), {
-            from: "istanbul", to: "edirne", units: {regular: 7}, leaders: ["mehmed"],
+            from: "istanbul", to: "nicopolis", units: {regular: 7}, leaders: ["mehmed"],
         })).toBe(INVALID_MOVE);
         expect(springDeploy(G, context(), {
-            from: "istanbul", to: "edirne", units: {regular: 5}, leaders: [],
+            from: "istanbul", to: "nicopolis", units: {regular: 5}, leaders: [],
         })).toBe(INVALID_MOVE);
         expect(landCount(G.spaces.istanbul.land.ottoman)).toBe(before);
         expect(G.springDone).not.toContain("ottoman");
@@ -112,10 +112,10 @@ describe("spring deployment (rule 10.6)", () => {
     it("allows only one spring deployment per power", () => {
         const G = game();
         expect(springDeploy(G, context(), {
-            from: "istanbul", to: "edirne", units: {regular: 2}, leaders: ["mehmed"],
+            from: "istanbul", to: "nicopolis", units: {regular: 2}, leaders: ["mehmed"],
         })).toBeUndefined();
         expect(springDeploy(G, context(), {
-            from: "istanbul", to: "edirne", units: {regular: 2}, leaders: ["mehmed"],
+            from: "istanbul", to: "nicopolis", units: {regular: 2}, leaders: ["mehmed"],
         })).toBe(INVALID_MOVE);
     });
 

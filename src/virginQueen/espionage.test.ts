@@ -637,7 +637,7 @@ describe("#78 Northern Rising", () => {
 });
 
 describe("#97 St. Bartholomew's Day Massacre", () => {
-    const PROTESTANT = ["laRochelle", "orleans", "bourges", "lyon", "toulouse", "poitiers", "limoges", "nimes"];
+    const PROTESTANT = ["laRochelle", "orleans", "bourges", "lyon", "toulouse", "poitiers", "limoges", "montpellier"];
     const massacre = (): VQGame => {
         const G = game(); G.activePower = "france";
         G.powers.france.cards = ["vq-097"];
@@ -675,14 +675,14 @@ describe("#97 St. Bartholomew's Day Massacre", () => {
 
     it("removes Protestant mercs in France only, gives +1 card, then converts up to 5 French-controlled spaces", () => {
         const G = massacre();
-        G.spaces.nimes.control = "protestant";
+        G.spaces.montpellier.control = "protestant";
         playCard(G, fr(), {cardId: "vq-097", asEvent: true});
         expect(G.spaces.lyon.land.protestant).toEqual({regular: 1, merc: 0, cav: 0});
         expect(G.spaces.antwerp.land.protestant?.merc).toBe(1);
         expect(G.espionage!.nextDraw.protestant).toBe(1);
         expect(G.pendingEspionage?.step).toBe("massacreConvert");
         expect(G.pendingEspionage?.remaining).toBe(5);
-        expect(massacreConversionTargets(G)).not.toContain("nimes");
+        expect(massacreConversionTargets(G)).not.toContain("montpellier");
         expect(G.removed).toContain("vq-097");
         for (const id of ["laRochelle", "orleans", "bourges", "lyon", "toulouse"]) chooseFr(G, `mconvert:${id}`);
         expect(G.spaces.poitiers.religion).toBe("protestant");
@@ -699,7 +699,7 @@ describe("#97 St. Bartholomew's Day Massacre", () => {
         expect(G.pendingEspionage?.remaining).toBe(8);
         expect(G.pendingEspionage?.cp).toBe(4);
         for (const id of PROTESTANT.slice(0, 7)) chooseFr(G, `mconvert:${id}`);
-        expect(G.spaces.nimes.religion).toBe("protestant");
+        expect(G.spaces.montpellier.religion).toBe("protestant");
         expect(G.pendingEspionage?.step).toBe("massacreAssassinate");
     });
 

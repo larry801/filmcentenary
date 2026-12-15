@@ -50,7 +50,7 @@ describe("two-player teaching lessons", () => {
 
     const responses: [string, Partial<VQGame>, Power][] = [
         ["选择是否拦截", {pendingIntercept: {
-            power: "ottoman", defender: "spain", from: "istanbul", to: "edirne", phase: "field",
+            power: "ottoman", defender: "spain", from: "istanbul", to: "nicopolis", phase: "field",
             attackers: ["ottoman"], attempted: [], succeeded: false,
         }}, "spain"],
         ["使用响应牌或放行", {pendingAction: {power: "ottoman", move: "moveLand", args: {}}}, "spain"],

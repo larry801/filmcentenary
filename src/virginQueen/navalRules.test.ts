@@ -54,7 +54,7 @@ describe("inland-port piracy needs the linked port (rule 16.7)", () => {
         // Spain controls only Antwerp in the North Sea; the linked port
         // (Flushing) belongs to a third power, so Antwerp is the only
         // candidate target and the inland-waterway restriction decides.
-        for (const id of ["amsterdam", "rotterdam", "bruges", "brielle", "london", "norwich", "edinburgh", "aberdeen", "alkmaar", "berwick"]) {
+        for (const id of ["amsterdam", "rotterdam", "dunkirk", "brielle", "london", "norwich", "edinburgh", "perth", "alkmaar", "berwick"]) {
             G.spaces[id].control = "england";
         }
         G.spaces.flushing.control = "france";

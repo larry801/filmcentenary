@@ -57,7 +57,7 @@ const reachOttomanSecondImpulseWithoutPrompt = (G: VQGame): void => {
 
 const ottomanMove = (G: VQGame): void | typeof INVALID_MOVE => {
     G.powers.ottoman.cp = 5;
-    return moveLand(G, context("0"), {from: "istanbul", to: "edirne", units: {regular: 1}, leaders: []});
+    return moveLand(G, context("0"), {from: "istanbul", to: "nicopolis", units: {regular: 1}, leaders: []});
 };
 
 describe("Sultan's Harem response (card #16)", () => {
@@ -74,11 +74,11 @@ describe("Sultan's Harem response (card #16)", () => {
         expect(actionResponseOptions(G)).toEqual([]);
         expect(G.powers.spain.cards).toContain("vq-016");
         expect(G.powers.ottoman.cp).toBe(4);
-        expect(G.spaces.edirne.land.ottoman?.regular ?? 0).toBe(1);
+        expect(G.spaces.nicopolis.land.ottoman?.regular ?? 0).toBe(1);
 
         // Even a manually opened window offers only the pass option and
         // rejects the now-unavailable response.
-        G.pendingAction = {power: "ottoman", responder: "spain", move: "moveLand", args: {from: "istanbul", to: "edirne"}};
+        G.pendingAction = {power: "ottoman", responder: "spain", move: "moveLand", args: {from: "istanbul", to: "nicopolis"}};
         expect(actionResponseOptions(G).map((option) => option.id)).toEqual(["continue"]);
         expect(respondAction(G, context("1"), {choice: "harem"})).toBe(INVALID_MOVE);
         expect(G.pendingAction).toBeDefined();
@@ -133,7 +133,7 @@ describe("Sultan's Harem response (card #16)", () => {
         expect(G.skipImpulse ?? []).not.toContain("ottoman");
 
         // Even a manually opened window refuses the illegal choice.
-        G.pendingAction = {power: "ottoman", responder: "spain", move: "moveLand", args: {from: "istanbul", to: "edirne"}};
+        G.pendingAction = {power: "ottoman", responder: "spain", move: "moveLand", args: {from: "istanbul", to: "nicopolis"}};
         expect(respondAction(G, context("1"), {choice: "harem"})).toBe(INVALID_MOVE);
         expect(G.pendingAction).toBeDefined();
     });
@@ -155,7 +155,7 @@ describe("Sultan's Harem response (card #16)", () => {
 
         // The interrupted march resumes and is paid for normally.
         expect(G.powers.ottoman.cp).toBe(4);
-        expect(G.spaces.edirne.land.ottoman?.regular ?? 0).toBe(1);
+        expect(G.spaces.nicopolis.land.ottoman?.regular ?? 0).toBe(1);
 
         // The Ottoman's next impulse is skipped without counting as taken.
         const impulseBefore = G.impulse;

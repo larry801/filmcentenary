@@ -204,7 +204,7 @@ describe("naval retreat destinations (rules 16.2 step 9 / 16.7)", () => {
         // naval unit may ever enter the two inland ports.  Make Antwerp the
         // only port Spain controls on the North Sea, so a candidate list that
         // ignored the inland-port ban would pick it.
-        for (const id of ["amsterdam", "rotterdam", "bruges", "flushing", "brielle", "alkmaar", "haarlem", "utrecht", "ghent", "brussels"]) {
+        for (const id of ["amsterdam", "rotterdam", "dunkirk", "flushing", "brielle", "alkmaar", "haarlem", "utrecht", "ghent", "brussels"]) {
             G.spaces[id].control = "england";
         }
         G.spaces.antwerp.control = "spain";

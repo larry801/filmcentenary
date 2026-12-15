@@ -31,15 +31,15 @@ describe("Grand Vizier recruitment", () => {
     it.each([false, true])("adds four mixed units in multiple spaces (tutorial: %s) without CP", (tutorial) => {
         const ctx = context(6, tutorial ? 2 : 6);
         const G = newGame(ctx.numPlayers, tutorial);
-        const regulars = G.spaces.edirne.land.ottoman?.regular ?? 0;
+        const regulars = G.spaces.nicopolis.land.ottoman?.regular ?? 0;
         const galleys = G.spaces.istanbul.naval.ottoman?.galley ?? 0;
         start(G, ctx);
         expect(G.homeSetAside).toContain("vq-001");
         expect(G.powers.ottoman.cards).not.toContain("vq-001");
-        expect(G.spaces.edirne.land.ottoman?.regular ?? 0).toBe(regulars);
+        expect(G.spaces.nicopolis.land.ottoman?.regular ?? 0).toBe(regulars);
         choose(G, "recruit", ctx);
-        for (const choice of ["regular:edirne", "galley:istanbul", "regular:edirne", "galley:istanbul"]) choose(G, choice, ctx);
-        expect(G.spaces.edirne.land.ottoman!.regular).toBe(regulars + 2);
+        for (const choice of ["regular:nicopolis", "galley:istanbul", "regular:nicopolis", "galley:istanbul"]) choose(G, choice, ctx);
+        expect(G.spaces.nicopolis.land.ottoman!.regular).toBe(regulars + 2);
         expect(G.spaces.istanbul.naval.ottoman!.galley).toBe(galleys + 2);
         expect(G.powers.ottoman.cp).toBe(0);
         expect(G.pendingCardEvent).toBeUndefined();
@@ -62,7 +62,7 @@ describe("Grand Vizier recruitment", () => {
             expect(choose(G, choice)).toBe(INVALID_MOVE);
             expect(JSON.stringify(G)).toBe(before);
         }
-        expect(chooseCardEvent(G, {...context(), playerID: "1"}, {choice: "regular:edirne"})).toBe(INVALID_MOVE);
+        expect(chooseCardEvent(G, {...context(), playerID: "1"}, {choice: "regular:nicopolis"})).toBe(INVALID_MOVE);
         expect(JSON.stringify(G)).toBe(before);
     });
 
@@ -70,7 +70,7 @@ describe("Grand Vizier recruitment", () => {
         const G = newGame();
         G.foreignWars.ottoman = {power: "ottoman", cardId: "vq-073", enemy: "Persia", enemyUnits: 3,
             units: {regular: 5, merc: 1, cav: 0}, winnerVp: false, status: "active"};
-        const regulars = G.spaces.edirne.land.ottoman?.regular ?? 0;
+        const regulars = G.spaces.nicopolis.land.ottoman?.regular ?? 0;
         start(G);
         choose(G, "recruit");
         choose(G, "regular:foreignWar");
@@ -78,9 +78,9 @@ describe("Grand Vizier recruitment", () => {
         expect(options(G)).not.toContain("regular:foreignWar");
         expect(choose(G, "regular:foreignWar")).toBe(INVALID_MOVE);
         expect(G.foreignWars.ottoman.units.regular).toBe(7);
-        choose(G, "regular:edirne");
-        choose(G, "regular:edirne");
-        expect(G.spaces.edirne.land.ottoman!.regular).toBe(regulars + 2);
+        choose(G, "regular:nicopolis");
+        choose(G, "regular:nicopolis");
+        expect(G.spaces.nicopolis.land.ottoman!.regular).toBe(regulars + 2);
         expect(G.pendingCardEvent).toBeUndefined();
     });
 
@@ -102,9 +102,9 @@ describe("Grand Vizier recruitment", () => {
         expect(playTreasure(G, context(), {index: 0})).toBe(INVALID_MOVE);
         expect(chooseCardEvent(G, {...context(), playerID: "1"}, {choice: "recruit"})).toBe(INVALID_MOVE);
         choose(G, "recruit");
-        for (let count = 0; count < 4; count++) choose(G, "regular:edirne");
+        for (let count = 0; count < 4; count++) choose(G, "regular:nicopolis");
         const before = JSON.stringify(G);
-        expect(choose(G, "regular:edirne")).toBe(INVALID_MOVE);
+        expect(choose(G, "regular:nicopolis")).toBe(INVALID_MOVE);
         expect(JSON.stringify(G)).toBe(before);
     });
 });
@@ -273,17 +273,17 @@ describe("Grand Vizier through multiplayer clients", () => {
         const client = Client({game, numPlayers: 6, playerID: "0"});
         client.start();
         try {
-            const before = client.getState()!.G.spaces.edirne.land.ottoman?.regular ?? 0;
+            const before = client.getState()!.G.spaces.nicopolis.land.ottoman?.regular ?? 0;
             client.moves.playCard({cardId: "vq-001", asEvent: true});
             expect(client.getState()!.ctx.activePlayers).toEqual({"0": "cardEvent"});
             client.moves.chooseCardEvent({choice: effect});
             confirmReviews([client]);
             if (effect === "recruit") {
                 for (let count = 0; count < 4; count++) {
-                    client.moves.chooseCardEvent({choice: "regular:edirne"});
+                    client.moves.chooseCardEvent({choice: "regular:nicopolis"});
                     confirmReviews([client]);
                 }
-                expect(client.getState()!.G.spaces.edirne.land.ottoman!.regular).toBe(before + 4);
+                expect(client.getState()!.G.spaces.nicopolis.land.ottoman!.regular).toBe(before + 4);
             } else expect(client.getState()!.G.lastRolls).toContain("Suez Canal attempt");
             expect(client.getState()!.G.pendingCardEvent).toBeUndefined();
             expect(client.getState()!.ctx.activePlayers).toBeNull();
