@@ -1,7 +1,8 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {VQGame} from "./constant/general";
-import {playCard, respondTreasureFleetReroll, returnExpeditionHome, setTreasureFleetEscorts} from "./moves";
+import {chooseCardEvent, playCard, respondTreasureFleetReroll, returnExpeditionHome, setTreasureFleetEscorts} from "./moves";
+import {cardEventOptions} from "./cardEvents";
 import {refreshPortugueseTreasures, setupGame, winter} from "./util";
 
 const context = (values: number[] = [], player = "1", phase = "action"): Ctx => ({
@@ -53,6 +54,26 @@ describe("Treasure Fleet escorts and Portuguese treasures", () => {
         expect(G.powers.england.bonusVp).toBe(1);
         expect(G.powers.spain.treasures).toEqual([4]);
         expect(G.spanishTreasureRow).toEqual([3]);
+    });
+
+    it("lets Spain choose the convoy when another power plays the event", () => {
+        const G = game();
+        G.powers.england.cards = ["vq-038"];
+        G.spanishTreasureRow = [5, 4];
+        G.powers.spain.treasures = [];
+        G.treasurePool = [3];
+        G.treasureDiscard = [];
+        G.treasureFleetEscorts = 1;
+
+        expect(playCard(G, context([], "2"), {cardId: "vq-038", asEvent: true})).toBeUndefined();
+        expect(G.pendingCardEvent?.kind).toBe("treasureFleet");
+        expect(G.spanishTreasureRow).toEqual([5, 4, 3]);
+        const options = cardEventOptions(G, 6).map((option) => option.id);
+        expect(options).toContain("auto");
+        const choice = options.find((id) => id.startsWith("pick:"))!;
+        expect(chooseCardEvent(G, context([3, 1], "1"), {choice})).toBeUndefined();
+        expect(G.pendingCardEvent).toBeUndefined();
+        expect(G.powers.england.bonusVp).toBeGreaterThanOrEqual(0);
     });
 
     it("draws an extra treasure even when the Spanish row is full", () => {

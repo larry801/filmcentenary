@@ -5,6 +5,7 @@ import i18n from "../constant/i18n";
 import {Controller, POWER_INDEX, Power, VQGame, isPower, landCount, navalCount} from "./constant/general";
 import {addNavalUnitsWithSource, eliminateArmada, navalSourcesOfStack, recordNavalLoss, restoreRetainedNavalUnit, takeNavalUnitsFromStack} from "./util";
 import {LEADER_BY_ID, isNavalKind, leaderIsNaval, leaderName} from "./constant/leaders";
+import {cardById} from "./constant/cards";
 import {SEA_ZONE_BY_ID, SPACE_BY_ID, isInlandPort, mapName} from "./mapData";
 import {ownerOf} from "./ownership";
 import {
@@ -477,11 +478,46 @@ export const resolveNavalCombatEnemy = (G: VQGame, ctx: Ctx, location: string, a
         G.dragutFought = true;
     }
     const port = !isSeaZone(location);
-    const aDice = navalCombatDice(G, location, [attacker], false);
+    let aDice = navalCombatDice(G, location, [attacker], false);
     recordBattle(ctx, "navalBattle", attacker, enemy);
-    const dDice = navalCombatDice(G, location, [enemy], true);
+    let dDice = navalCombatDice(G, location, [enemy], true);
+    // Formal (automatic) naval battles play held Combat cards for the sides,
+    // matching the campaign assault convention.  #9 is worth 4 dice against a
+    // port fleet or the Armada; #40 is worth 4 for England.
+    const consume = (power: Power, cardId: string): boolean => {
+        if (!G.powers[power].cards.includes(cardId)) return false;
+        removeCardFromHand(G, power, cardId);
+        discardCard(G, power, cardId, true);
+        pushLog(G, `${powerLabel(power)} plays ${cardById(cardId).name} for the naval battle.`);
+        return true;
+    };
+    const fireShipsDice = (opponent: Power): number =>
+        port || (opponent === "spain" && G.armada?.location === location) ? 4 : 2;
+    if (consume(attacker, "vq-009")) aDice += fireShipsDice(enemy);
+    if (consume(attacker, "vq-040")) aDice += attacker === "england" ? 4 : 2;
+    if (consume(enemy, "vq-009")) dDice += fireShipsDice(attacker);
+    if (consume(enemy, "vq-040")) dDice += enemy === "england" ? 4 : 2;
     const aRolls = roll(ctx, aDice);
     const dRolls = roll(ctx, dDice);
+    // #12 Venetian Galleasses is a post-roll response in a Mediterranean sea
+    // battle.  A participating power holding it plays it automatically and
+    // adds 3 dice (5 while it controls participating Venetian galleys).
+    if (isSeaZone(location) && MEDITERRANEAN.has(location)) {
+        const naval = navalAt(G, location);
+        const venetianGalleys = (naval.venice?.galley ?? 0) > 0;
+        const galleassDice = (power: Power): number =>
+            venetianGalleys && G.powers[power].alliedMinors.includes("venice") ? 5 : 3;
+        if (consume(attacker, "vq-012")) {
+            const extra = roll(ctx, galleassDice(attacker));
+            aRolls.push(...extra);
+            aDice += extra.length;
+        }
+        if (consume(enemy, "vq-012")) {
+            const extra = roll(ctx, galleassDice(enemy));
+            dRolls.push(...extra);
+            dDice += extra.length;
+        }
+    }
     const aHits = hits(aRolls);
     const dHits = hits(dRolls);
     G.lastRolls = `Naval battle at ${SPACE_BY_ID[location]?.name ?? location}: ${aHits} hits (${aDice} dice) vs ${powerLabel(enemy)} ${dHits} hits (${dDice} dice)`;

@@ -18,9 +18,12 @@ export const PendingCardEventPanel = ({G, moves, playerID, numPlayers}: PendingC
     if (G.pendingCardEvent === undefined) return null;
     const pending = G.pendingCardEvent;
     return <VqStack>
-        <VqText variant="body">{pending.kind === "cancelEvent" ? i18n.chain.vq.board.response : i18n.chain.vq.board.vizier} · {i18n.chain.vq.board.waitingOttoman}</VqText>
+        <VqText variant="body">{pending.kind === "cancelEvent" ? i18n.chain.vq.board.response :
+            pending.kind === "grandVizier" ? i18n.chain.vq.board.vizier : cardName(pending.cardId, vqLocale)} · {pending.kind === "grandVizier" ? i18n.chain.vq.board.waitingOttoman : powerName(pending.responding, vqLocale)}</VqText>
         {pending.kind === "cancelEvent" ? <VqText variant="body">
             {cardName(pending.cardId, vqLocale)} {i18n.chain.vq.board.notResolved}
+        </VqText> : pending.kind === "treasureFleet" || pending.kind === "papalBull" ? <VqText variant="body">
+            {cardName(pending.cardId, vqLocale)}
         </VqText> : pending.step === "recruit" ? <VqText variant="body">
             {i18n.chain.vq.board.canAdd} {pending.remaining} {i18n.chain.vq.board.units}. {i18n.chain.vq.board.regularsHome}
         </VqText> : <VqText variant="body">

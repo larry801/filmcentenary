@@ -1026,21 +1026,21 @@ const finishTreasureFleet = (
     for (const treasure of fleet) G.powers.spain.treasures.push(treasure);
 };
 
-const resolveTreasureFleet = (G: VQGame, ctx: Ctx, target?: string): void => {
+/** #38 step 1: draw the extra treasure and add it to the Spanish row. */
+const prepareTreasureFleet = (G: VQGame, ctx: Ctx): void => {
     involve(ctx, "spain");
-    // Rule 23.2 step 1: "Draw an additional treasure from the pool and add it
-    // to the row of Spanish treasures (even if that row is already full)."
     const extra = drawTreasure(G, ctx);
     if (extra !== undefined) {
         G.spanishTreasureRow = [...(G.spanishTreasureRow ?? []), extra];
         pushLog(G, "An extra treasure joins the Spanish treasure row.");
     }
+};
+
+/** #38 steps 2-6: select the convoy, roll the attack zone and resolve it. */
+const resolveTreasureFleetSelection = (G: VQGame, ctx: Ctx, target?: string): void => {
     // Rule 23.2 step 2: Spain sends 3 treasures with two escorting galleons,
-    // otherwise 2; too few on the row means the whole row sails.  Spain
-    // chooses which treasures to send.  Optional target:
-    // `pick:<index>:...` selects indices into the row (0-based) and
-    // `value:<value>:...` selects matching values; otherwise the automatic
-    // choice takes the first treasures.
+    // otherwise 2; too few on the row means the whole row sails.  Optional
+    // target parses `pick:<index>:...` or `value:<value>:...`.
     const escorts = G.treasureFleetEscorts ?? 0;
     const row = [...(G.spanishTreasureRow ?? [])];
     const count = Math.min(escorts >= 2 ? 3 : 2, row.length);
@@ -1065,15 +1065,10 @@ const resolveTreasureFleet = (G: VQGame, ctx: Ctx, target?: string): void => {
         }
     }
     if (fleet.length === 0) fleet.push(...row.splice(0, count));
-    // Fill any shortfall from the row when the explicit selection named fewer
-    // treasures than the fleet carries (Spain sends 2 or 3 when available).
     while (fleet.length < count && row.length > 0) fleet.push(...row.splice(0, 1));
     G.spanishTreasureRow = row;
     const zoneRoll = die(ctx, 6);
     const zone = treasureFleetZone(G, zoneRoll);
-    // Rule 23.2 step 3: the English player may reroll the attack-zone die once
-    // if an English expedition is in one of the Treasure Fleet zones and an
-    // English Informant is spying on Spain.
     const englishExpedition = Object.values(G.worldCaptains).some((expedition) =>
         expedition.power === "england" && (TREASURE_FLEET_ZONES as readonly string[]).includes(expedition.location));
     const englishInformant = G.informants.some((informant) =>
@@ -1087,6 +1082,16 @@ const resolveTreasureFleet = (G: VQGame, ctx: Ctx, target?: string): void => {
         return;
     }
     finishTreasureFleet(G, ctx, fleet, escorts, zone, target);
+};
+
+const resolveTreasureFleet = (G: VQGame, ctx: Ctx, target?: string): void => {
+    prepareTreasureFleet(G, ctx);
+    resolveTreasureFleetSelection(G, ctx, target);
+};
+
+/** #38 opened by a power other than Spain: Spain itself chooses the convoy. */
+export const chooseTreasureFleetConvoy = (G: VQGame, ctx: Ctx, target?: string): void => {
+    resolveTreasureFleetSelection(G, ctx, target);
 };
 
 /** #38 step 3: England's one-time reroll decision before the attack resolves. */
@@ -1636,16 +1641,13 @@ export const chooseAbjuration = (G: VQGame, ctx: Ctx, args: {power: Power}): voi
 /** #29 Muscovy Company: extra card draws next year (and two years later for England). */
 /** #22 Genoese Bankers, option 1: draw two now, one fewer next year. */
 /** #32 Calvinist Zeal, option 1: seven attempts in France and the Netherlands. */
-/** #5 Papal Bull: resolve the Papacy; an ally may make Catholic attempts. */
-const resolvePapalBull = (G: VQGame, ctx: Ctx, target?: string): void => {
-    if (!G.minorDiplomacyResolved.includes("papacy")) resolveMinorDiplomacy(G, ctx, "papacy");
+/** #5 Papal Bull: the Papal ally chooses and applies one printed benefit. */
+const applyPapalBullBenefit = (G: VQGame, ctx: Ctx, ally: Power, target?: string): void => {
     // The printed event explicitly allows the Papal ally to choose no effect.
     if (target === "skip") return;
     // Scenario Book p. 5, Tutorial special rule 5: the first three benefits
     // are not available; only recovering Holy League (or nothing) is legal.
     if (G.scenario === "tutorial" && target !== "holyLeague") return;
-    const ally = POWERS.find((power) => G.powers[power].alliedMinors.includes("papacy") && ownerOf(G, power) !== undefined);
-    if (ally === undefined) return;
     if (target === "excommunicate") {
         if (G.elizabethExcommunicated) return;
         G.elizabethExcommunicated = true;
@@ -1680,6 +1682,30 @@ const resolvePapalBull = (G: VQGame, ctx: Ctx, target?: string): void => {
             .sort((a, b) => b.count - a.count)[0].id;
     resolveConversions(G, ctx, ally, "catholic", area, 7);
     pushLog(G, `Papal Bull: ${powerLabel(ally)} makes seven Catholic attempts in ${area}.`);
+};
+
+/**
+ * Resolve the Papacy first (the card's immediate effect), then let the Papal
+ * ally choose the benefit.  When the card player is not that ally, the choice
+ * is opened through the cardEvent stage for the ally's seat.
+ */
+const beginPapalBull = (G: VQGame, ctx: Ctx, p: Power, cardId: string, target?: string): void => {
+    // Scenario Book FAQ #5: if the Papacy's Diplomatic Status was already
+    // resolved this turn, ignore the event entirely (the mandatory-event 2 CP
+    // still applies after resolution).
+    if (G.minorDiplomacyResolved.includes("papacy")) {
+        pushLog(G, "Papal Bull has no effect: the Papacy was already resolved this turn.");
+        return;
+    }
+    resolveMinorDiplomacy(G, ctx, "papacy");
+    const ally = POWERS.find((power) => G.powers[power].alliedMinors.includes("papacy") && ownerOf(G, power) !== undefined);
+    if (ally === undefined) return;
+    if (ownerOf(G, ally) === ownerOf(G, p)) {
+        applyPapalBullBenefit(G, ctx, ally, target);
+        return;
+    }
+    G.pendingCardEvent = {kind: "papalBull", cardId, power: p, responding: ally, step: "effect"};
+    eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, ally)!]: "cardEvent"}});
 };
 
 const resolveCalvinistZeal = (G: VQGame, ctx: Ctx, target?: string): void => {
@@ -4523,7 +4549,14 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
     } else if (handler === "spanishArmada") {
         resolveSpanishArmada(G, p, target);
     } else if (handler === "treasureFleet") {
-        resolveTreasureFleet(G, ctx, target);
+        if (p !== "spain" && ownerOf(G, "spain") !== undefined) {
+            // Rule 23.2 step 2: Spain (not the card player) picks the convoy.
+            prepareTreasureFleet(G, ctx);
+            G.pendingCardEvent = {kind: "treasureFleet", cardId, power: p, responding: "spain", step: "effect"};
+            eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, "spain")!]: "cardEvent"}});
+        } else {
+            resolveTreasureFleet(G, ctx, target);
+        }
     } else if (handler === "enterpriseOfEngland") {
         resolveEnterpriseOfEngland(G);
     } else if (handler === "gouvernanteDeFrance") {
@@ -4655,7 +4688,7 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
     } else if (handler === "calvinistZeal") {
         resolveCalvinistZeal(G, ctx, target);
     } else if (handler === "papalBull") {
-        resolvePapalBull(G, ctx, target);
+        beginPapalBull(G, ctx, p, cardId, target);
     } else if (handler === "aSmallAid") {
         resolveSmallAid(G, target);
     } else if (handler === "germanRecruitmentCurtailed") {
@@ -4708,6 +4741,18 @@ export const chooseCardEvent = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
     if (!pending || ctx.playerID !== ownerOf(G, pending.responding) ||
         !cardEventOptions(G, ctx.numPlayers).some((option) => option.id === args.choice)) return INVALID_MOVE;
     if (pending.kind === "grandVizier") return chooseGrandVizierEvent(G, ctx, args.choice);
+    if (pending.kind === "treasureFleet") {
+        delete G.pendingCardEvent;
+        eventsOf(ctx).endStage();
+        chooseTreasureFleetConvoy(G, ctx, args.choice === "auto" ? undefined : args.choice);
+        return;
+    }
+    if (pending.kind === "papalBull") {
+        delete G.pendingCardEvent;
+        eventsOf(ctx).endStage();
+        applyPapalBullBenefit(G, ctx, pending.responding, args.choice);
+        return;
+    }
     delete G.pendingCardEvent;
     eventsOf(ctx).endStage();
     if (args.choice === "cancel") {

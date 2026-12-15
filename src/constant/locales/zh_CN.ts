@@ -1559,6 +1559,8 @@ const zh_CN: Locale = {
             unloadArmy: "卸载陆军",
             carrying: "搭载",
             armadaLeaders: "随舰将领",
+            treasureFleetChoice: "珍宝舰队护航选择",
+            autoChoose: "自动选择",
             huguenot: "休格诺派",
             dutch: "荷兰",
             max: "上限",

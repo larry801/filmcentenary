@@ -1,15 +1,20 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
-import {CardDef, Power, VQGame, landCount, spaceHomes} from "./constant/general";
+import {CardDef, POWERS, Power, Treasure, VQGame, landCount, spaceHomes, treasureName} from "./constant/general";
 import {LEADER_BY_ID, leaderIsArmy} from "./constant/leaders";
 import {SPACE_BY_ID, SPACES, mapName} from "./mapData";
 import i18n from "../constant/i18n";
 import {ownerOf} from "./ownership";
 import {tutorialSpaceAllowed} from "./tutorial";
 import {addForeignWarLandFromPool, addLandFromPool, addNavalFromPool, ensureDefaultLeader, inFrenchReligiousArea, landPoolRoom, navalPoolRoom, pushLog, removeCardFromGame, resolveEvent, spaceHasEnemyLand, spaceHasEnemyNaval} from "./util";
+import {canPlayHolyLeague} from "./holyLeague";
+import {patronById} from "./scenario";
 
 export interface CardEventOption {id: string; label: string}
+
+const locale = (): "en" | "zh_CN" => i18n.getLocaleName() === "en" ? "en" : "zh_CN";
+const loc = (zh: string, en: string): string => locale() === "en" ? en : zh;
 
 export const isGrandVizier = (card: CardDef): boolean => card.officialNumber === 1 || card.id === "vq-home-grand-vizier";
 export const grandVizierInHand = (G: VQGame): string | undefined => G.powers.ottoman.cards.find((id) =>
@@ -96,6 +101,51 @@ export const cardEventOptions = (G: VQGame, numPlayers: number): CardEventOption
             {id: "continue", label: i18n.chain.vq.engine.allowEventResolution},
             ...(responseCard ? [{id: "cancel", label: responseCard === "vq-042" ? i18n.chain.vq.engine.playCatherinePrivateer : responseCard === "vq-058" ? i18n.chain.vq.engine.playJeanneOfNavarre : i18n.chain.vq.engine.playGrandVizierCancel}] : []),
         ];
+    }
+    if (pending.kind === "treasureFleet") {
+        const row = G.spanishTreasureRow ?? [];
+        const count = Math.min((G.treasureFleetEscorts ?? 0) >= 2 ? 3 : 2, row.length);
+        const combinations: number[][] = [];
+        const choose = (start: number, current: number[]): void => {
+            if (current.length === count) {
+                combinations.push([...current]);
+                return;
+            }
+            for (let index = start; index < row.length; index += 1) {
+                current.push(index);
+                choose(index + 1, current);
+                current.pop();
+            }
+        };
+        choose(0, []);
+        const options = combinations.map((indices) => ({
+            id: `pick:${indices.join(":")}`,
+            label: `${i18n.chain.vq.board.treasureFleetChoice}: ${indices.map((index) => treasureName(row[index] as Treasure)).join(" + ")}`,
+        }));
+        return [...options, {id: "auto", label: i18n.chain.vq.board.autoChoose}];
+    }
+    if (pending.kind === "papalBull") {
+        const ally = pending.responding;
+        const options: CardEventOption[] = [];
+        if (G.scenario !== "tutorial") {
+            if (!G.elizabethExcommunicated) {
+                options.push({id: "excommunicate", label: loc("开除伊丽莎白教籍", "Excommunicate Elizabeth I")});
+            }
+            options.push({id: "france", label: loc("法兰西 7 次传播", "7 Catholic attempts in France")});
+            options.push({id: "netherlands", label: loc("尼德兰 7 次传播", "7 Catholic attempts in the Netherlands")});
+            for (const id of G.patronsAvailable) {
+                const patron = patronById(G, id);
+                if (patron === undefined || (patron.region !== "italy" && patron.region !== "hre") || patron.rating === null ||
+                    POWERS.some((candidate) => G.powers[candidate].patrons.includes(id)) ||
+                    G.patronizedThisTurn.includes(`${ally}:${patron.kind}`)) continue;
+                options.push({id: `patron:${id}`, label: `${loc("赞助", "Sponsor")} ${locale() === "en" ? patron.name : patron.nameZh}`});
+            }
+        }
+        if (G.discard.includes("vq-024") && canPlayHolyLeague(G, ally)) {
+            options.push({id: "holyLeague", label: loc("找回并执行神圣同盟", "Recover and play Holy League")});
+        }
+        options.push({id: "skip", label: loc("不执行任何效果", "Do nothing")});
+        return options;
     }
     return pending.step === "effect" ? effectOptions(G, numPlayers) : recruitmentOptions(G);
 };

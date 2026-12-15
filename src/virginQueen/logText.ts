@@ -530,6 +530,7 @@ const RULES: Rule[] = [
     [/^(.+) gains 2 CP for the tribute threat\.$/, (_m, p) => `${p} 因贡金威胁获得 2 CP。`],
     [/^(.+) plays (.+) for (\d+) CP\.$/, (_m, p, card, cp) => `${p} 将 ${card} 作为 ${cp} CP 打出。`],
     [/^(.+) plays (.+) for the (field|naval|assault) battle\.$/, (_m, p, card, phaseName) => `${p} 打出 ${card} 用于${side(phaseName)}。`],
+    [/^Papal Bull has no effect: the Papacy was already resolved this turn\.$/, "教宗诏书无效：本回合教廷外交状态已决议。"],
     [/^(.+) extends the impulse with a (\d+) CP treasure\.$/, (_m, p, cp) => `${p} 用一个 ${cp} CP 宝藏延续行动轮。`],
     [/^(.+) uses a Draw Card treasure and draws (.+)\.$/, (_m, p, card) => `${p} 使用“抽一张牌”宝藏，抽到 ${card}。`],
     [/^(.+) uses a Draw Card treasure but the deck is empty\.$/, (_m, p) => `${p} 使用“抽一张牌”宝藏，但牌库已空。`],

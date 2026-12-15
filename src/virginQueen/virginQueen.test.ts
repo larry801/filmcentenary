@@ -3,7 +3,7 @@ import {Ctx} from "boardgame.io";
 import {Client} from "boardgame.io/client";
 import {Local} from "boardgame.io/multiplayer";
 import {VirginQueenGameDef} from "./game";
-import {untimelyDeathTargets} from "./cardEvents";
+import {cardEventOptions, untimelyDeathTargets} from "./cardEvents";
 import {POWERS, VQGame} from "./constant/general";
 import {ALL_CARDS, cardById} from "./constant/cards";
 import {SEA_ZONE_BY_ID, SEA_ZONES} from "./constant/spaces";
@@ -292,6 +292,14 @@ function passToEndAction(clients: any[]) {
         if (state.G.pendingConversion !== undefined) {
             const seat = Number(state.ctx.currentPlayer);
             clients[seat].moves.chooseConversionNullify({downgrade: "none"});
+            continue;
+        }
+        if (state.G.pendingCardEvent) {
+            const responder = state.G.pendingCardEvent.responding;
+            const responderIndex = POWERS.indexOf(responder);
+            const responderState = clients[responderIndex].getState();
+            const options = cardEventOptions(responderState.G, responderState.ctx.numPlayers ?? 6);
+            clients[responderIndex].moves.chooseCardEvent({choice: options[0]?.id ?? "continue"});
             continue;
         }
         // The Ottoman's post-first-impulse #16 window is optional; decline it.

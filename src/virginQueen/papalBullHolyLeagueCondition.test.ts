@@ -1,6 +1,6 @@
 import {Ctx} from "boardgame.io";
 import {POWERS, VQGame} from "./constant/general";
-import {canPlayHolyLeague, playCard} from "./moves";
+import {canPlayHolyLeague, chooseCardEvent, playCard} from "./moves";
 import {setupGame} from "./util";
 
 const context = (currentPlayer = "1"): Ctx => ({
@@ -14,13 +14,14 @@ const context = (currentPlayer = "1"): Ctx => ({
 const campaign = (currentPlayer = "1"): VQGame => setupGame(context(currentPlayer));
 
 /**
- * The common case: the Papacy was already resolved and is allied to Spain, so
- * playing #5 does not roll Papal diplomacy and the Papal ally is deterministic.
+ * Setup where #5's own Papacy resolution deterministically allies the Papacy
+ * to Spain, so the Papal ally is deterministic.
  */
 const resolvedPapacy = (): VQGame => {
     const G = campaign();
-    G.powers.spain.alliedMinors = ["papacy"];
-    G.minorDiplomacyResolved = [...new Set([...G.minorDiplomacyResolved, "papacy"])];
+    for (const power of POWERS) G.powers[power].influence.papacy = 0;
+    G.powers.spain.influence.papacy = 9;
+    G.minorDiplomacyResolved = G.minorDiplomacyResolved.filter((minor) => minor !== "papacy");
     return G;
 };
 
@@ -70,10 +71,12 @@ describe("Papal Bull (card #5) retrieving Holy League (card #24)", () => {
         // and Venice tracks exist.  Papacy is resolved above, Venice here.
         G.minorDiplomacyResolved.push("venice");
 
-        expect(canPlayHolyLeague(G, "spain")).toBe(false);
+        // Before #5 resolves the Papacy, its track is still available.
+        expect(canPlayHolyLeague(G, "spain")).toBe(true);
 
         expect(retrieveHolyLeague(G)).toBeUndefined();
 
+        expect(G.minorDiplomacyResolved).toContain("papacy");
         expect(G.discard).toContain("vq-024");
         expect(G.log.join("\n")).not.toContain("Holy League");
     });
@@ -91,6 +94,9 @@ describe("Papal Bull (card #5) retrieving Holy League (card #24)", () => {
         expect(canPlayHolyLeague(G, "england")).toBe(false);
 
         expect(retrieveHolyLeague(G, "2")).toBeUndefined(); // Seat 2 = England.
+        expect(G.pendingCardEvent?.kind).toBe("papalBull");
+        // The Papal ally Spain (seat 1) makes the choice, not England.
+        expect(chooseCardEvent(G, context("1"), {choice: "holyLeague"})).toBeUndefined();
 
         expect(G.discard).not.toContain("vq-024");
         expect(G.powers.spain.influence.venice).toBeGreaterThan(veniceBefore);

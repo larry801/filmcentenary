@@ -1472,6 +1472,8 @@ const en = {
             unloadArmy: "Unload army",
             carrying: "Carrying",
             armadaLeaders: "Armada leaders",
+            treasureFleetChoice: "Treasure Fleet convoy",
+            autoChoose: "Automatic choice",
             huguenot: "Huguenot",
             dutch: "Dutch",
             max: "max",
