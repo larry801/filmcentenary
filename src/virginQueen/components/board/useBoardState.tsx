@@ -35,11 +35,9 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         ? playerID === "1" ? "madrid" : "istanbul" : "london");
     const isDesktop = useVQMediaQuery("(min-width:1024px)");
     const [mobileView, setMobileView] = React.useState("map");
-    // On a desktop the hand tray starts folded to one row so the map keeps the
-    // height; phones keep the tray expanded because the sheet scrolls anyway.
-    const [handExpanded, setHandExpanded] = React.useState(() =>
-        typeof window === "undefined" || typeof window.matchMedia !== "function" ||
-        !window.matchMedia("(min-width:1024px)").matches);
+    // The hand stays open by default (the desktop expand/collapse button lets
+    // a player fold it to one row when they want more map height).
+    const [handExpanded, setHandExpanded] = React.useState(true);
     const [selectedCard, setSelectedCard] = React.useState<string>();
     const [eventSelection, dispatchEventSelection] = React.useReducer(eventSelectionReducer, EMPTY_EVENT_SELECTION);
     const actionRef = React.useRef<HTMLElement>(null);
