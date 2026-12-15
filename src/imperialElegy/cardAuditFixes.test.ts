@@ -101,6 +101,16 @@ describe("A094 The Boxer Rebellion", () => {
     expect(woiProgressPlan(G)).toEqual({independence: [], advance: []});
   });
 
+  test("Qing intervention records never produce WoI progress, even in legacy saves", () => {
+    const G = fresh("GE");
+    G.spaces.shanghai.control = "Qing China";
+    G.spaces.shanghai.rebellion = {minor: "Qing", step: 1, rebels: [], noWoi: true};
+    G.spaces.guangzhou.control = "Qing China";
+    // Legacy record without the flag: the minor name still marks it as no WoI.
+    G.spaces.guangzhou.rebellion = {minor: "Qing", step: 0, rebels: []};
+    expect(woiProgressPlan(G)).toEqual({independence: [], advance: []});
+  });
+
   test("an eliminated Boxer displaces players that do not control the space", () => {
     const G = fresh("GE");
     G.spaces.shanghai.control = "GE";

@@ -1340,6 +1340,24 @@ export const movementEndProblem = (
   return null;
 };
 
+/**
+ * 12.15: "this movement must end in spaces that the player controls (or
+ * uncontrolled spaces with influence). Remember that going into or through allied
+ * spaces is never allowed outside of wartime."
+ */
+export const redeploySpaceHeld = (
+  G: ImperialElegyState,
+  power: Power,
+  space: SpaceId,
+): boolean => {
+  const state = G.spaces[space];
+  if (!state || isNavalBox(space)) return false;
+  if (state.control === power || (state.control === null && state.influence === power)) return true;
+  // Errata 4.9.1: an own home space with a pacification marker or rebel armies
+  // still counts as controlled for peacetime movement even without a control marker.
+  return isHomeSpace(G, space, power) && (hasPacificationMarker(G, space) || hasLiveRebelArmy(G, space));
+};
+
 /** 12.15: land/rail through controlled and influence spaces, ending in one; enemies block, rebels stop the move. */
 export const redeployLandPath = (
   G: ImperialElegyState,
@@ -1349,11 +1367,7 @@ export const redeployLandPath = (
 ): boolean => {
   if (from === to) return false;
   if (isNavalBox(from) || isNavalBox(to)) return false;
-  const held = (id: SpaceId): boolean => {
-    const state = G.spaces[id];
-    if (!state || isNavalBox(id)) return false;
-    return state.control === power || (state.control === null && state.influence === power);
-  };
+  const held = (id: SpaceId): boolean => redeploySpaceHeld(G, power, id);
   const enterable = (id: SpaceId): boolean => {
     if (!held(id)) return false;
     const state = G.spaces[id];

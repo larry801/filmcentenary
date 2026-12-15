@@ -334,6 +334,32 @@ describe("availableCombatCards", () => {
     expect(combatCardConditionsMet(G, "FR", battle, COMBAT_CARD_BY_ID["IE-GW-03"])).toBe(false);
   });
 
+  test("errata 18.1: one combat card per side per battle", () => {
+    const G = fresh();
+    setHand(G, "GE", ["IE-A058", "IE-A059"]);
+    setHand(G, "FR", ["IE-A060"]);
+
+    const attackerPlayed = landBattle({combatCardsPlayed: {attacker: "IE-A058"}});
+    expect(availableCombatCards(G, "GE", attackerPlayed)).toEqual([]);
+    // The opponent has not played a card and may still do so.
+    expect(availableCombatCards(G, "FR", attackerPlayed)).toEqual(["IE-A060"]);
+
+    const bothPlayed = landBattle({
+      combatCardsPlayed: {attacker: "IE-A058", defender: "IE-A060"},
+    });
+    expect(availableCombatCards(G, "GE", bothPlayed)).toEqual([]);
+    expect(availableCombatCards(G, "FR", bothPlayed)).toEqual([]);
+
+    // The attacker's played card still blocks its after-dice GW card.
+    activateGw(G, 3);
+    G.powers.GE.gwCard = "IE-GW-05";
+    const afterDice = rolledBattle({combatCardsPlayed: {attacker: "IE-A058"}});
+    expect(availableCombatCards(G, "GE", afterDice)).toEqual([]);
+    expect(
+      availableCombatCards(G, "GE", rolledBattle({combatCardsPlayed: {defender: "IE-A060"}})),
+    ).toEqual(["IE-GW-05"]);
+  });
+
   test("battleDiceRolled follows the recorded die values", () => {
     expect(battleDiceRolled(landBattle())).toBe(false);
     expect(battleDiceRolled(landBattle({attackerRoll: 1}))).toBe(true);

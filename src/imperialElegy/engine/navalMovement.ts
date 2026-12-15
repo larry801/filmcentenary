@@ -130,6 +130,12 @@ export interface NavalMoveOptions {
    * legal destination even with no enemy fleet there.
    */
   allowTrenchPort?: boolean;
+  /**
+   * 12.15 Special Redeployment: ECs, elite colonial EFs and Zouaves "may move an
+   * unlimited distance through naval boxes during redeployment actions".  Lift the
+   * one-NMP cap while keeping the same route gates (Suez, straits, enemy boxes).
+   */
+  unlimitedNmp?: boolean;
 }
 
 const isNavalOrPort = (space: SpaceId): boolean =>
@@ -454,6 +460,7 @@ export const planNavalMove = (
   const best = new Map<SpaceId, number>([[from, 0]]);
   const parent = new Map<SpaceId, SpaceId>();
   const queue: SpaceId[] = [from];
+  const maxNmp = options.unlimitedNmp === true ? Infinity : NAVAL_MOVEMENT_POINTS;
   let deniedReason: NavalPathReason | null = null;
   while (queue.length > 0) {
     // Deterministic: always expand the cheapest node, ties by space id.
@@ -476,7 +483,7 @@ export const planNavalMove = (
         continue;
       }
       const nextCost = currentCost + edge.cost;
-      if (nextCost > NAVAL_MOVEMENT_POINTS) continue;
+      if (nextCost > maxNmp) continue;
       const known = best.get(edge.to);
       if (known !== undefined && known <= nextCost) continue;
       best.set(edge.to, nextCost);
@@ -617,7 +624,7 @@ export const specialRedeployPath = (
   if (!landUnitsIn(G, to).some((host) => isArmyKind(host.kind) && ownerFriendlyTo(G, power, host.owner))) {
     return false;
   }
-  return planNavalMove(G, power, from, to).ok;
+  return planNavalMove(G, power, from, to, {unlimitedNmp: true}).ok;
 };
 
 // ---------------------------------------------------------------------------

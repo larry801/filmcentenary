@@ -66,6 +66,16 @@ export const botSeatToAct = (
     return POWERS.find((power) => !G.powers[power]?.eliminated && G.powers[power]?.flags.endDone !== true) ?? null;
   }
   if (phase === "gwPlanning") return allSeatsAreBots(G) ? G.activePower ?? null : null;
+  if (phase === "wartime" && G.war) {
+    // 13.2/13.6/14.3: the aim step belongs to the attacker, and the alliance step
+    // turns first to the defender's setup before the attacker can start maneuver.
+    if (G.war.status === "warAim") return G.war.attacker;
+    if (G.war.status === "alliance") {
+      const defender = G.war.defender;
+      if (POWERS.includes(defender as Power) && G.war.defenderSetupDone === false) return defender as Power;
+      return G.war.attacker;
+    }
+  }
   return G.activePower ?? null;
 };
 

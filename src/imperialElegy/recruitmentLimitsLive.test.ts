@@ -338,6 +338,42 @@ describe("Ottoman Manpower (33.6)", () => {
   });
 });
 
+// 12.2 standing armies need a home territorial key
+
+describe("standing armies are placed in a home territorial key (12.2)", () => {
+  test("FR cannot build a standing army in colonial Algeria", () => {
+    const G = fresh();
+    startAction(G, "FR", 6);
+    for (const unit of [...landUnitsIn(G, "algeria")]) removeUnit(G, unit.id);
+    const decision = canRecruitIn(G, "FR", "algeria", "army");
+    expect(decision.allowed).toBe(false);
+    expect(decision.reasons.join(" ")).toMatch(/home territorial key/);
+    expect(recruit(G, makeCtx([], seat("FR")), "algeria", "army", 1)).toBe(INVALID_MOVE);
+    expect(G.cpRemaining).toBe(6);
+  });
+
+  test("RU cannot build a standing army in a home territory", () => {
+    const G = fresh();
+    startAction(G, "RU", 6);
+    for (const unit of [...landUnitsIn(G, "novgorod")]) removeUnit(G, unit.id);
+    const decision = canRecruitIn(G, "RU", "novgorod", "army");
+    expect(decision.allowed).toBe(false);
+    expect(decision.reasons.join(" ")).toMatch(/home territorial key/);
+    expect(recruit(G, makeCtx([], seat("RU")), "novgorod", "army", 1)).toBe(INVALID_MOVE);
+  });
+
+  test("a home territorial key remains legal", () => {
+    const G = fresh();
+    startAction(G, "FR", 6);
+    for (const space of ["algeria", "paris"]) {
+      for (const unit of [...landUnitsIn(G, space)]) {
+        if (unit.owner === "FR") removeUnit(G, unit.id);
+      }
+    }
+    expect(canRecruitIn(G, "FR", "paris", "army").allowed).toBe(true);
+  });
+});
+
 // 12.14 / card restrictions
 
 describe("recruit restrictions from cards", () => {

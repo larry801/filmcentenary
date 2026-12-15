@@ -10,7 +10,7 @@
 import type {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {SPACES, isNavalBox} from "../constant/spaces";
 import {
-  armyBarredFromNavalBase, cpBudgetFor, freeGrantCp, friendlySpace, gwEntryLocked, isArmyKind, maneuverDestinationProblem, movementEndProblem, redeployLandPath,
+  armyBarredFromNavalBase, cpBudgetFor, freeGrantCp, friendlySpace, gwEntryLocked, isArmyKind, maneuverDestinationProblem, movementEndProblem, redeployLandPath, redeploySpaceHeld,
 } from "../engine/rules";
 import {planNavalMove, specialRedeployPath} from "../engine/navalMovement";
 import {warActionCost} from "../engine/limitedWar";
@@ -51,7 +51,9 @@ const landTargets = (input: LegalTargetsInput, kind: LandMoveKind): SpaceId[] =>
       // come from the same planner the move uses, not the 12.15 route.
       if (G.phase === "wartime" && G.war?.status === "maneuver") return planWartimeLandMove(G, power, unit.id, to).ok;
       if (armyBarredFromNavalBase(to, unit.kind)) return false;
-      if (!friendlySpace(G, to, power) && !(G.spaces[to].control === null && G.spaces[to].influence === power)) return false;
+      // 12.15: land redeployment ends in a controlled or uncontrolled influenced
+      // space, never an allied space outside wartime.
+      if (!redeploySpaceHeld(G, power, to)) return false;
       // 12.15: a land/rail path through owned or influenced spaces; stacking
       // still applies. Special Redeployment may trace a naval-box route instead.
       if (!redeployLandPath(G, power, from, to) && !specialRedeployPath(G, power, unit, to)) return false;

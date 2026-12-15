@@ -201,33 +201,39 @@ describe("A74 Berlin Conference", () => {
 
     const placed: {power: Power; space: string}[] = [];
     const seen: Power[] = [];
+    let belgianSpace: string | null = null;
     for (let step = 0; step < 12; step += 1) {
       const pending = G.pending;
       if (!pending || pending.kind !== "eventTargetSpace") break;
-      const done = optionIds(G).includes("done");
-      if (done) break;
+      const ids = optionIds(G);
+      if (pending.power === "OT" && ids.includes("done")) {
+        // The Belgian ally's optional bonus placement is offered once, on an
+        // empty African space, after the active player's opening influence.
+        expect(belgianSpace).toBeNull();
+        belgianSpace = ids.find((id) => id !== "done")!;
+        expect(G.spaces[belgianSpace].control).toBeNull();
+        expect(G.spaces[belgianSpace].influence).toBeNull();
+        expect(resolvePending(G, ctxFor("OT"), belgianSpace)).toBeUndefined();
+        continue;
+      }
       seen.push(pending.power);
-      const space = optionIds(G)[0];
+      const space = ids[0];
       expect(africanSpaces).toContain(space);
       expect(resolvePending(G, ctxFor(pending.power), space)).toBeUndefined();
       placed.push({power: pending.power, space});
       expect(G.spaces[space].influence).toBe(pending.power);
     }
     // The active player's opening placement is extra; the normal cycle is still
-    // UK, FR, GE.  Round two opens with UK, not the active player again.
-    expect(seen).toEqual(["GE", "UK", "FR", "GE", "UK"]);
-    // The Belgian ally places the Belgian control marker once (optional).
-    expect(G.pending?.kind).toBe("eventTargetSpace");
-    expect(G.pending?.power).toBe("OT");
-    const done = optionIds(G).find((id) => id === "done");
-    expect(done).toBe("done");
-    const belgianSpace = optionIds(G).find((id) => id !== "done")!;
-    expect(resolvePending(G, ctxFor("OT"), belgianSpace)).toBeUndefined();
-    expect(G.spaces[belgianSpace].control).toBe("Belgium");
+    // UK, FR, GE.  The Belgian control marker fills one of the five open spaces
+    // in addition to its ally's own influence placement.
+    expect(seen).toEqual(["GE", "UK", "FR", "GE"]);
+    expect(belgianSpace).not.toBeNull();
+    expect(G.spaces[belgianSpace!].control).toBe("Belgium");
+    expect(G.spaces[belgianSpace!].influence).toBeNull();
     expect(G.pending).toBeNull();
 
     expect(G.persistent.berlinConference).toBe(true);
-    expect(placed).toHaveLength(5);
+    expect(placed).toHaveLength(4);
   });
 
   test("lifts the one-influence limit in Africa and blocks removing it", () => {

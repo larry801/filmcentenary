@@ -201,6 +201,8 @@ export interface Rebellion {
   step: 0 | 1;
   /** Rebel armies are hostile to everybody unless liberated. */
   rebels: string[];
+  /** 21.0 non-WoI rebels (Boxer, Qing intervention): tracked for the armies, not a WoI marker. */
+  noWoi?: boolean;
 }
 
 export interface SpaceState {
@@ -1693,6 +1695,8 @@ export interface BattleState {
   rerollPending?: boolean;
   /** A GW-05 reroll has already been resolved in this battle. */
   rerollUsed?: boolean;
+  /** Errata 18.1: each side may play at most one combat card in a battle. */
+  combatCardsPlayed?: {attacker?: CardId; defender?: CardId};
   /** 33.6: an Ottoman Jihad marker was spent in this battle (opponent -1). */
   jihadUsed?: boolean;
   /**

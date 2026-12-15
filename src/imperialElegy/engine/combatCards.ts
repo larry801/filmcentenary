@@ -420,7 +420,7 @@ export const battleDiceRolled = (battle: BattleState): boolean =>
 export const combatSideOfPower = (
   power: Power,
   battle: BattleState,
-): CombatCardSide | null => {
+): "attacker" | "defender" | null => {
   if (power === battle.attacker) return "attacker";
   if (power === battle.defender) return "defender";
   return null;
@@ -451,6 +451,8 @@ export const combatCardConditionsMet = (
   const conditions = def.conditions;
   const side = combatSideOfPower(power, battle);
   if (side === null) return false;
+  // Errata 18.1: each side may play only one combat card in a battle.
+  if (battle.combatCardsPlayed?.[side]) return false;
   if (def.side !== "either" && def.side !== side) return false;
   if (conditions.attackerOnly && side !== "attacker") return false;
   if (conditions.defenderOnly && side !== "defender") return false;

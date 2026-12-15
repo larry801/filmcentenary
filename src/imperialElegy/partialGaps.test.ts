@@ -333,7 +333,8 @@ describe("30.0 GW key loss and recapture", () => {
     clearSpace(G, "poland");
     placeUnit(G, "GE", "army", "poland", 2);
     gwCapture(G, "RU", "belorussia", "poland");
-    expect(G.spaces.poland.occupiedBy).toBe("RU");
+    // RU already controls Poland, so the enemy occupation marker is cleared rather than replaced.
+    expect(G.spaces.poland.occupiedBy).toBeNull();
     expect(G.powers.RU.stability).toBe(3);
     expect(G.powers.GE.stability).toBe(4);
   });

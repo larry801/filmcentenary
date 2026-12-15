@@ -1,5 +1,5 @@
 import type {Ctx} from "boardgame.io";
-import type {ImperialElegyState} from "./types";
+import type {ImperialElegyState, WarState} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit, removeUnit} from "./engine/effects";
@@ -14,6 +14,7 @@ import {
   overstackedSpaces,
   PORT_NAVAL_LIMIT,
 } from "./engine/rules";
+import {beginLandBattle} from "./engine/combat";
 import {endDiplomacy, pass, resolvePending} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
@@ -90,6 +91,60 @@ describe("stacking limits", () => {
     clearNaval(G, "north-atlantic");
     for (let i = 0; i < 8; i += 1) placeUnit(G, "GE", "squadron", "north-atlantic", 2);
     expect(isOverstacked(G, "north-atlantic")).toBe(false);
+  });
+});
+
+const warState = (): WarState => ({
+  attacker: "GE",
+  defender: "FR",
+  attackerAllies: [],
+  defenderAllies: [],
+  attackerMinors: [],
+  defenderMinors: [],
+  warAim: "conquest",
+  objectives: [],
+  status: "maneuver",
+  budgets: {},
+  initiative: [],
+  treaties: [],
+  victor: null,
+  truceTurns: 2,
+  passed: [],
+  startedTurn: 1,
+} as unknown as WarState);
+
+// --- 5.5.3 an overstacked defence only caps armies -------------------------
+
+describe("5.5.3 overstacked defence limit counts armies, not ECs", () => {
+  const stageDefence = (armies: number) => {
+    const G = fresh();
+    G.phase = "wartime";
+    G.activePower = "GE";
+    G.war = warState();
+    clearLand(G, "berlin");
+    clearLand(G, "saxony");
+    placeUnit(G, "GE", "army", "berlin", 2);
+    for (let i = 0; i < armies; i += 1) placeUnit(G, "FR", "army", "saxony", 2);
+    const ec = placeUnit(G, "FR", "eliteCorps", "saxony", 1);
+    const battle = beginLandBattle(G, makeCtx(), "GE", "berlin", "saxony");
+    if (!battle) throw new Error("land battle did not start");
+    return {G, battle, ec};
+  };
+
+  test("3 armies plus an EC is not overstacked and all four defend", () => {
+    const {battle, ec} = stageDefence(3);
+    expect(battle.notes).not.toContain("overstackedDefence");
+    expect(battle.mainDefense).toHaveLength(4);
+    expect(battle.mainDefense).toContain(ec.id);
+  });
+
+  test("4 armies plus an EC caps armies at 3 and keeps the EC in the defence", () => {
+    const {G, battle, ec} = stageDefence(4);
+    expect(battle.notes).toContain("overstackedDefence");
+    expect(battle.mainDefense).toHaveLength(4);
+    expect(battle.mainDefense).toContain(ec.id);
+    const defendingArmies = battle.mainDefense.filter((id) => G.units[id]?.kind === "army");
+    expect(defendingArmies).toHaveLength(3);
   });
 });
 

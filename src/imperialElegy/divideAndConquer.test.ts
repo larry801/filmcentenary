@@ -131,8 +131,11 @@ describe("A25 Divide and Conquer", () => {
     G.spaces.egypt.control = "Egypt";
     G.spaces.egypt.diplomacy = "FR";
     G.spaces.egypt.ally = null;
+    G.spaces["great-sand-sea"].ally = "UK";
+    G.spaces.sinai.ally = "GE";
     const egyptArmy = placeUnit(G, "Egypt", "army", "egypt", 2);
     const sinaiArmy = placeUnit(G, "Egypt", "army", "sinai", 1);
+    const sandArmy = placeUnit(G, "Egypt", "army", "great-sand-sea", 1);
     const ctx = makeCtx([3, 3], seat("FR"));
 
     playCard(G, ctx, "IE-A025", "event");
@@ -141,11 +144,29 @@ describe("A25 Divide and Conquer", () => {
 
     expect(G.units[egyptArmy.id]).toBeUndefined();
     expect(G.units[sinaiArmy.id]).toBeUndefined();
+    expect(G.units[sandArmy.id]).toBeUndefined();
     for (const id of ["egypt", "great-sand-sea", "sinai"]) {
       expect(G.spaces[id].control).toBe("OT");
       expect(G.spaces[id].diplomacy).toBeNull();
+      expect(G.spaces[id].ally).toBeNull();
     }
     expect(G.log.some((entry) => entry.key === "divideAndConquer" && entry.args?.mode === "egypt")).toBe(true);
+  });
+
+  test("an allied independent Egypt still offers the Egyptian special", () => {
+    const G = begin("FR");
+    // Errata: allied status does not block the special; independence and the
+    // active player's diplomacy marker are the only conditions.
+    G.spaces.egypt.control = "Egypt";
+    G.spaces.egypt.diplomacy = "FR";
+    G.spaces.egypt.ally = "GE";
+    const ctx = makeCtx([3, 3], seat("FR"));
+
+    playCard(G, ctx, "IE-A025", "event");
+    expect(options(G)).toContain("egypt");
+    answer(G, ctx, "egypt");
+    expect(G.spaces.egypt.control).toBe("OT");
+    expect(G.spaces.egypt.ally).toBeNull();
   });
 });
 

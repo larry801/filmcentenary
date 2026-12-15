@@ -185,6 +185,55 @@ describe("cards 23/24: the war DRM is a total +1 for its owner's side", () => {
     expect(boostedBattle).not.toBeNull();
     expect(boostedBattle!.attackerDrm).toBe(baselineBattle!.attackerDrm + 1);
   });
+
+  test("both belligerents' cards each add +1 to their own side", () => {
+    const baseline = fresh();
+    const baselineBattle = defenceBattle(baseline);
+    expect(baselineBattle).not.toBeNull();
+
+    const both = fresh();
+    both.flags.warLandDrm = 1;
+    both.powers.GE.flags.warLandDrm = true;
+    both.powers.AU.flags.warLandDrm = true;
+    const bothBattle = defenceBattle(both);
+    expect(bothBattle).not.toBeNull();
+    expect(bothBattle!.attackerDrm).toBe(baselineBattle!.attackerDrm + 1);
+    expect(bothBattle!.defenderDrm).toBe(baselineBattle!.defenderDrm + 1);
+  });
+
+  test("a power's card does not boost a side whose main force has none of its armies", () => {
+    const clearLand = (G: ImperialElegyState, space: string): void => {
+      for (const id of [...G.spaces[space].units]) {
+        if (G.units[id]?.naval !== true) removeUnit(G, id);
+      }
+    };
+    const battleWithFlag = (flag: boolean) => {
+      const G = fresh();
+      G.pending = null;
+      G.battle = null;
+      G.war = warState("AU", "GE");
+      G.phase = "wartime";
+      G.activePower = "AU";
+      clearLand(G, "berlin");
+      clearLand(G, "saxony");
+      G.spaces.berlin.control = "GE";
+      G.spaces.bavaria.ally = "GE";
+      if (flag) {
+        G.flags.warLandDrm = 1;
+        G.powers.GE.flags.warLandDrm = true;
+      }
+      placeUnit(G, "Bavaria", "army", "berlin", 2);
+      placeUnit(G, "AU", "army", "saxony", 2);
+      return beginLandBattle(G, makeCtx([], seat("AU")), "AU", "saxony", "berlin");
+    };
+    const baseline = battleWithFlag(false);
+    const flagged = battleWithFlag(true);
+    expect(baseline).not.toBeNull();
+    expect(flagged).not.toBeNull();
+    // Only the Bavarian ally is in the main defence force, so GE's flag adds nothing.
+    expect(flagged!.forceOwners?.defender).toEqual(["Bavaria"]);
+    expect(flagged!.defenderDrm).toBe(baseline!.defenderDrm);
+  });
 });
 
 // ---------------------------------------------------------------------------
