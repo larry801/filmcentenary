@@ -147,6 +147,12 @@ export const cardEventOptions = (G: VQGame, numPlayers: number): CardEventOption
         options.push({id: "skip", label: loc("不执行任何效果", "Do nothing")});
         return options;
     }
+    if (pending.kind === "dragutFalls") {
+        return [
+            {id: "play", label: loc("打出 Dragut Falls 并掷骰", "Play Dragut Falls and roll")},
+            {id: "decline", label: loc("不打出", "Do not play")},
+        ];
+    }
     return pending.step === "effect" ? effectOptions(G, numPlayers) : recruitmentOptions(G);
 };
 

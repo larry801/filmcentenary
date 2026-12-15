@@ -8,7 +8,7 @@ import {ownerOf} from "./ownership";
 import {cardById} from "./constant/cards";
 import i18n from "../constant/i18n";
 import {TUTORIAL_FORTRESSES, tutorialSpaceAllowed} from "./tutorial";
-import {addVp, atWar, bestPiracy, cleanupNaval, drawRandomMixedFromHand, eliminateArmada, hits, isSeaZone, leaderPower, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, roll, shuffle, takeNavalUnitsFromStack, zonePorts} from "./util";
+import {addVp, atWar, bestPiracy, cleanupNaval, drawRandomMixedFromHand, eliminateArmada, hits, isSeaZone, leaderPower, offerDragutFalls, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, roll, shuffle, takeNavalUnitsFromStack, zonePorts} from "./util";
 
 const stacks = (G: VQGame, location: string) => isSeaZone(location) ? G.seaZones[location as SeaZoneID].naval : G.spaces[location].naval;
 const adjacentLocations = (zone: SeaZoneID): string[] => [...zonePorts(zone).filter(tutorialSpaceAllowed), ...SEA_ZONE_BY_ID[zone].adjacent];
@@ -16,7 +16,7 @@ const prompt = (G: VQGame, ctx: Ctx): void => {
     const pending = G.pendingPiracy!;
     eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, pending.step === "losses" ? pending.power : pending.target)!]: "piracyChoice"}});
 };
-const finish = (G: VQGame, ctx: Ctx): void => {delete G.pendingPiracy; eventsOf(ctx).endStage();};
+const finish = (G: VQGame, ctx: Ctx): void => {delete G.pendingPiracy; eventsOf(ctx).endStage(); offerDragutFalls(G, ctx);};
 
 export const piracyOptions = (G: VQGame): {id: string; label: string}[] => {
     const pending = G.pendingPiracy;

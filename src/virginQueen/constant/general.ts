@@ -1018,6 +1018,12 @@ export interface VQGame {
         power: Power;
         responding: Power;
         step: "effect";
+    } | {
+        kind: "dragutFalls";
+        cardId: string;
+        power: Power;
+        responding: Power;
+        step: "effect";
     };
     pendingTutorialEvent?: {
         cardId: string;

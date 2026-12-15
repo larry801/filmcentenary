@@ -5507,6 +5507,22 @@ export const continueTargets = (G: VQGame, pending: NonNullable<VQGame["pendingC
                     : atWarWithMinor(G, pending.power, destination.control));
         });
 
+
+/**
+ * #11 Dragut Falls: after a battle or piracy involving Dragut ends, open the
+ * printed response window for a power that holds the card and is not the
+ * active seat.  The active power already has the direct roll action.
+ */
+export const offerDragutFalls = (G: VQGame, ctx: Ctx): void => {
+    if (G.dragutFought !== true || G.pendingCardEvent !== undefined || G.pendingBattle !== undefined) return;
+    const holder = POWERS.find((power) => G.powers[power].cards.includes("vq-011"));
+    if (holder === undefined) return;
+    const holderOwner = ownerOf(G, holder);
+    if (holderOwner === undefined || holderOwner === ownerOf(G, G.activePower)) return;
+    G.pendingCardEvent = {kind: "dragutFalls", cardId: "vq-011", power: holder, responding: holder, step: "effect"};
+    eventsOf(ctx).setActivePlayers({value: {[holderOwner]: "cardEvent"}});
+};
+
 export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): boolean => {
     // #11 Dragut Falls: a port assault involving Dragut is a battle.
     if (leadersAt(G, space).includes("dragut")) G.dragutFought = true;

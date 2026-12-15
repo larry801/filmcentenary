@@ -10,7 +10,7 @@ import {SEA_ZONE_BY_ID, SPACE_BY_ID, isInlandPort, mapName} from "./mapData";
 import {ownerOf} from "./ownership";
 import {
     atWar, bestBattle, controllersEnemy, discardCard, friendlyController, hits, isSeaZone, leaderPower, leadersAt, moveLeaders,
-    navalAdjacent, ownersWithNaval, powerLabel, pushLog, removeCardFromHand, roll,
+    navalAdjacent, offerDragutFalls, ownersWithNaval, powerLabel, pushLog, removeCardFromHand, roll,
 } from "./util";
 
 const MEDITERRANEAN = new Set([
@@ -594,9 +594,10 @@ export const resolveNavalCombatEnemy = (G: VQGame, ctx: Ctx, location: string, a
 export const resolveNavalCombat = (G: VQGame, ctx: Ctx, location: string, attacker: Power, intercepted = false, avoidDone = false): void => {
     if (!intercepted && !avoidDone) attemptNavalAvoidBattle(G, ctx, attacker, location);
     for (const enemy of navalEnemies(G, location, attacker)) {
-        if (presentAt(G, location, [attacker]) === 0) return;
+        if (presentAt(G, location, [attacker]) === 0) break;
         resolveNavalCombatEnemy(G, ctx, location, attacker, enemy);
-        if (!isSeaZone(location)) return;
-        if (presentAt(G, location, [attacker]) === 0) return;
+        if (!isSeaZone(location)) break;
+        if (presentAt(G, location, [attacker]) === 0) break;
     }
+    offerDragutFalls(G, ctx);
 };

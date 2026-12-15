@@ -664,6 +664,7 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
             case "grandVizier": return "ottoman";
             case "treasureFleet": return G.pendingCardEvent.responding;
             case "papalBull": return G.pendingCardEvent.responding;
+            case "dragutFalls": return G.pendingCardEvent.responding;
         }
     }
     if (G.pendingTutorialEvent !== undefined) return G.pendingTutorialEvent.responding;

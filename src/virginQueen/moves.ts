@@ -4753,6 +4753,12 @@ export const chooseCardEvent = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
         applyPapalBullBenefit(G, ctx, pending.responding, args.choice);
         return;
     }
+    if (pending.kind === "dragutFalls") {
+        delete G.pendingCardEvent;
+        eventsOf(ctx).endStage();
+        if (args.choice === "play") rollDragutFalls(G, ctx, pending.responding);
+        return;
+    }
     delete G.pendingCardEvent;
     eventsOf(ctx).endStage();
     if (args.choice === "cancel") {
@@ -5374,10 +5380,9 @@ export const maryInfluence = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE =
     pushLog(G, `Mary Queen of Scots adds 4 French influence in Scotland.`);
 };
 
-export const dragutFallsRoll = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
-    const p = power(G, ctx);
+const rollDragutFalls = (G: VQGame, ctx: Ctx, p: Power): boolean => {
     if (!G.powers[p].cards.includes("vq-011") || G.leaders.dragut === undefined ||
-        G.leaders.dragut.location === "pool" || G.dragutFought !== true) return INVALID_MOVE;
+        G.leaders.dragut.location === "pool" || G.dragutFought !== true) return false;
     removeCardFromHand(G, p, "vq-011");
     discardCard(G, p, "vq-011", true);
     delete G.dragutFought;
@@ -5399,6 +5404,11 @@ export const dragutFallsRoll = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE
         G.leaders.dragut = {id: "dragut", location: "pool", returnTurn: G.year + 1};
         pushLog(G, `${G.lastRolls} — Dragut returns next turn.`);
     }
+    return true;
+};
+
+export const dragutFallsRoll = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
+    if (!rollDragutFalls(G, ctx, power(G, ctx))) return INVALID_MOVE;
 };
 
 export const endPhaseTurn = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
