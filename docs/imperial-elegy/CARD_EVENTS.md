@@ -37,7 +37,7 @@
 
 ### 宣战本国牌
 
-- **H-GE-1 Otto von Bismarck**：+1 稳定度并获得“用本牌 CP 宣战”的权利（`grantWarDeclarationEntitlement`），行动轮保持开放；`declareWar` 不扣 `cpRemaining`，宣战记录 `war.declarationCard = IE-H-GE-1`，14.2.1 Balance of Power 不能响应。可指定两个目标并禁止玩家参战（小国盟友仍可加入）。
+- **H-GE-1 Otto von Bismarck**：+1 稳定度并获得“用本牌 CP 宣战”的权利（`grantWarDeclarationEntitlement`），行动轮保持开放；`declareWar` 不扣 `cpRemaining`，宣战记录 `war.declarationCard = IE-H-GE-1`，14.2.1 Balance of Power 不能响应。可指定两个目标并禁止玩家参战（小国盟友仍可加入）。卡面限定唯一目标为统一，宣战即确定战争目标并直接进入联盟步骤，无需在 War 页再次设定战争目标。
 - **H-FR-6 Aux Armes, Citoyens!**：可指定两个关键区/目标，征服战目标下允许两个目标；允许中立玩家加入对抗攻击方。
 - **H-RU-9 Russo-Turkish Wars**：仅可对奥斯曼宣战，不计 WTT/稳定度惩罚，宣战前先从符合条件的巴尔干小国中结盟一个（多个候选时选择）；非白和平获胜额外 +1 稳定度。
 - **H-OT-12 Jihad**：可对控制奥斯曼本土空间或俄国的强国宣战（俄小国盟友视为俄国），不计 WTT/稳定度惩罚。

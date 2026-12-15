@@ -3266,6 +3266,11 @@ const finalizeWarDeclaration = (
   const namedPlayers = named.filter(isPower).filter((entry) => entry !== primary);
   const coPower: Power | null = namedPlayers[0] ?? null;
   const coMinors: string[] = namedMinors;
+  // A home card that prints a single aim (Bismarck: only unification) already
+  // settled 13.2's aim step in the declaration, so the war opens at the next
+  // step and the attacker need not announce it again in the War panel.
+  const fixedAim = declarationCard !== null
+    && warDeclarationPolicy(declarationCard)?.aims.length === 1;
   G.war = createWarState(
     G,
     power,
@@ -3277,6 +3282,7 @@ const finalizeWarDeclaration = (
       ...(minor !== null ? {minor: {minor: minor.minor, ally: minor.ally}} : {}),
       ...(coMinors.length > 0 ? {coDefenderMinors: coMinors} : {}),
       ...(italianBeneficiary !== undefined ? {italianBeneficiary} : {}),
+      ...(fixedAim ? {status: "alliance" as const} : {}),
     },
   );
   // 13.7 is a defending-seat action during the war-aim/alliance steps; widen dispatch, while every other move checks `G.activePower`.
