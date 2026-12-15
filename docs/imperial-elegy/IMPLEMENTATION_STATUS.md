@@ -77,7 +77,7 @@
 - 条约受益方不允许任意中立小国。
 - 危机表第 2 步会议在 Powder Keg/Balkan Wars 按“无应答方”；邻接按印刷家乡陆路导出。
 - 15.6 无合法家乡时由占领首都者选择落点。18.7/19.7 只要存在多个合法撤退目的地/分配就打开玩家选择，仅唯一合法目的地自动结算；组合数超过 512 时逐单位询问。25.5/25.6 的机器人默认选择仍由引擎确定性裁定，并在日志以 `engineDefault` 标出。
-- 架空大战第 3 步（取得未控制关键区）与第 5 步（秘密部署）没有玩家 setup 待决入口，由确定性默认结算；产品说明明确这是简化，不是完整热座规则流程。历史大战教学的 Fiji 控制标记因地图没有该空间而无法表达，`Mediterranean` 采用西地中海裁定；来源歧义 2.2.2/2.3 与 31.0 维持已记录解释与测试。
+- 架空大战第 2–5 步均为真实 setup 待决：建设点（`gwBuildPoint`）、按 GW 顺序与 LoC 的未控制关键区（`gwUncontrolledKey`，英国每次 2 个）、按最终关键区设置人力、按席位秘密暂存并在所有席位完成后统一公开的部署（`gwDeployUnit`）；历史大战教学的 Fiji 以 `offMapControlMarkers` + `G.persistent.offMapControl:fiji` 记录并在 Great War 面板显示，`Mediterranean` 采用西地中海裁定；来源歧义 2.2.2/2.3 与 31.0 维持已记录解释与测试。
 - 素材限制：A021、A082 与 NG-22 缺原始牌面，按文字重建，无法与原始扫描图逐项视觉核对；印刷机器人 PAC 未发布，B1/B2 无法逐项交叉核对。详见 [`ASSETS.md`](ASSETS.md) 与 [`CORRECTIONS.md`](CORRECTIONS.md)。
 - 25.5 国家目标补抽：真人席位每轮只重洗一次并暂扣所抽目标，选择后才把未留目标放回牌堆；牌堆不足 3 张仍打开强制选择并记 `outbreakGoalShortDeck`，空堆记 `outbreakGoalDeckEmpty`；结算公开所计目标并快照爆发时稳定度修正。机器人取最高印刷 VP；机器人是否受 25.5 抽留约束（34.1）为未决歧义。现有负 VP 修正已并入 `vp`；独立的 −1 VP 标记与 GE/RU 特性改 NG 分无印刷转录来源，不另设机制。
 - 33.4 梅特涅遗产现在在“剧本首回合”触发：战役/1850 教学第 1 回合、1870 第 3 回合、1880 第 4 回合；随后回合不再触发。
@@ -91,9 +91,11 @@
 - A01：机器人 `warPeace`（和谈提议与和约条款同意）按 34.3 掷骰选择，不再固定拒绝；回归见 `botPrintedRules.test.ts`。
 - A03：18.7/19.7 在多个合法目的地（含单支单位、目的地集合相同的多支单位）时打开玩家选择，仅唯一目的地自动结算；回归见 `ordinaryRetreatChoice.test.ts`、`trenchRetreatChoice.test.ts`。
 - A04：分裂撤退组合超过 512 时改为逐单位待决选择，所有合法分配仍可达；回归见 `splitRetreatCap.test.ts`。
-- A09：`SCENARIOS.md` 改为实际存在的 `tools/ie-sim/scenarios.test.ts`，注明大战场景只跑到第一个大战回合且该目录默认被 Jest 排除。
+- A09：`SCENARIOS.md` 改为实际存在的验证文件；新增 `tools/ie-sim/gwScenarios.test.ts` 与 CI `ie-sim-gw-scenarios` 矩阵，逐个把 `gwTutorial`、`altGw1–3` 从 setup 播放到决定性 `G.result` 并检查无拒绝动作。
 - A10：新增 `noGwOutbreak.test.ts`，从 No GW 开局经真实 `outbreakGreatWar` 入口覆盖同盟领先、同盟总分平局与中立并列胜利差额。
-- 保留并显式记录的已知简化/来源限制：A02 架空大战第 3/5 步自动默认、A05 Fiji 无地图空间、A06 Mediterranean 西地中海裁定、A07 31.0 双方各剩一国继续、A08 2.2.2/2.3 并列共同胜利、A11 三张缺面牌文字重建、A12 缺印刷机器人 PAC。
+- A02：架空大战第 3/5 步改为真实 setup 待决与私密暂存部署（第 2 步建设点、第 3 步 `gwUncontrolledKey`、第 4 步按关键区设置人力、第 5 步 `gwDeployUnit`），并更新 `gwScenarioSetup.test.ts`、`scenarioData.test.ts` 与 `SCENARIOS.md`。
+- A05：历史大战教学的 Fiji 以 `offMapControlMarkers` 数据、`G.persistent.offMapControl:fiji` 状态、`offMapControlMarker` 日志与 Great War 面板离图标记显示表达，不新增地图空间。
+- 仍保留并显式记录的来源/规则限制：A06 Mediterranean 西地中海裁定、A07 31.0 双方各剩一国继续、A08 2.2.2/2.3 并列共同胜利、A11 三张缺面牌文字重建、A12 缺印刷机器人 PAC。
 
 ## 命令
 

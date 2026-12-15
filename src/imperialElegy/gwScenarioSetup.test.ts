@@ -14,8 +14,10 @@ import {POWERS, PendingDecision} from "./types";
 import type {ImperialElegyState, Power} from "./types";
 import {SCENARIOS} from "./constant/scenarios";
 import {PORT_NAVAL_LIMIT, landStackingLimit, recomputeTracks} from "./engine/rules";
-import {altGwVictoryOnly, startingGwTurn} from "./engine/scenario";
+import {altGwVictoryOnly, offMapControlMarkerOf, offMapControlMarkers, startingGwTurn} from "./engine/scenario";
 import {openGwBuildPointDecision} from "./engine/scenarioSetup";
+import {redactForView} from "./engine/privacy";
+import {POWER_DEFS} from "./constant/powers";
 import {resolvePending} from "./moves";
 import {endGreatWar} from "./engine/greatWar";
 import {beginGwTurn} from "./engine/greatWarFlow";
@@ -34,10 +36,31 @@ const ctxOf = (die = 1, playerID: string | null = "0"): Ctx =>
     phase: "prep",
   } as unknown as Ctx);
 
-const setup = (scenario: string): ImperialElegyState =>
+const setupRaw = (scenario: string): ImperialElegyState =>
   setupImperialElegy(ctxOf(), {scenario});
 
 const seatCtx = (power: Power): Ctx => ctxOf(1, String(POWERS.indexOf(power)));
+
+/** Answer setup pendings with their first option until the opening procedure finishes. */
+const answerSetup = (G: ImperialElegyState, stopAtKind?: string): void => {
+  let guard = 0;
+  while (G.pending !== null && guard < 512) {
+    if (stopAtKind !== undefined && G.pending.kind === stopAtKind) return;
+    guard += 1;
+    const pending: PendingDecision = G.pending;
+    const option = pending.options[0];
+    expect(option).toBeDefined();
+    expect(resolvePending(G, seatCtx(pending.power), option.id)).toBeUndefined();
+  }
+  expect(guard).toBeLessThan(512);
+};
+
+/** The full printed setup, with every decision answered by its deterministic first option. */
+const setup = (scenario: string): ImperialElegyState => {
+  const G = setupRaw(scenario);
+  answerSetup(G);
+  return G;
+};
 
 const navalUnits = (G: ImperialElegyState) =>
   Object.values(G.units).filter((unit) => unit.kind === "squadron" || unit.kind === "dreadnought");
@@ -99,27 +122,27 @@ test("alternate-GW order: GE's alliance first, or the UK's when GE is neutral", 
   for (const id of ["altGw1", "altGw2", "altGw3"] as const) expect(setup(id).gw?.bonusImpulseSide ?? null).toBeNull();
 });
 
-test("alternate-GW build points are offered as setup decisions and start the GW planning", () => {
-  const G = setup("altGw2");
+test("alternate-GW build points are offered first, then step 3 opens before the GW planning starts", () => {
+  const G = setupRaw("altGw2");
   expect(G.buildPoints?.remaining).toEqual({GE: 7, UK: 5, FR: 6, AU: 6, RU: 6, OT: 6});
   expect(G.flags.gwSetupPending).toBe(true);
   expect(G.pending?.kind).toBe("gwBuildPoint");
-  const spendAll = (state: ImperialElegyState): void => {
-    let guard = 0;
-    while (state.pending !== null && guard < 64) {
-      guard += 1;
-      const pending: PendingDecision = state.pending;
-      expect(resolvePending(state, seatCtx(pending.power), "industry")).toBeUndefined();
-    }
-  };
   const industryBefore = Object.fromEntries(POWERS.map((power) => [power, G.powers[power].industry])) as Record<Power, number>;
-  spendAll(G);
+  let guard = 0;
+  while (G.pending?.kind === "gwBuildPoint" && guard < 64) {
+    guard += 1;
+    expect(resolvePending(G, seatCtx(G.pending.power), "industry")).toBeUndefined();
+  }
   expect(G.buildPoints?.remaining).toEqual({GE: 0, UK: 0, FR: 0, AU: 0, RU: 0, OT: 0});
-  expect(G.flags.gwSetupPending).toBeUndefined();
+  expect(G.flags.gwSetupPending).toBe(true);
+  expect(G.pending?.kind).toBe("gwUncontrolledKey");
   const printed = SCENARIOS.altGw2.special.altGw!.buildPoints!;
   for (const power of POWERS) {
     expect(G.powers[power].industry).toBe(industryBefore[power] + (printed[power] ?? 0));
   }
+  answerSetup(G);
+  expect(G.flags.gwSetupPending).toBeUndefined();
+  expect(G.pending).toBeNull();
 });
 
 test("the build-point opener only offers points that are still unspent", () => {
@@ -144,15 +167,87 @@ test("alternate-GW setup takes its printed uncontrolled keys and derives manpowe
       0,
     );
     expect(claimed.length).toBeLessThanOrEqual(printedTotal);
-    // Step 4: the tracks already reflect the final board; recomputing is a no-op.
+    // Step 3's exact quota and step 4's manpower derivation (GW active skips the
+    // normal track recompute, so setup applies the printed key track explicitly).
+    for (const power of POWERS) {
+      const quota = def.special.altGw!.uncontrolledKeys[power];
+      const taken = claimed.filter((entry) => entry.power === power).length;
+      if (quota !== undefined) expect(taken).toBeLessThanOrEqual(quota.africa + quota.asia);
+      const p = G.powers[power];
+      const powerDef = POWER_DEFS[power];
+      const keyIndex = Math.max(0, Math.min(powerDef.keyManpower.length - 1, p.territorialKeys));
+      expect(p.manpower).toBe(powerDef.keyManpower[keyIndex]);
+      if (power === "UK") {
+        const secondary = powerDef.secondaryKeyManpower ?? powerDef.keyManpower;
+        expect(p.secondaryManpower).toBe(secondary[Math.min(secondary.length - 1, p.colonialKeys)]);
+      }
+      if (power === "OT") {
+        const secondary = powerDef.secondaryKeyManpower ?? powerDef.keyManpower;
+        expect(p.secondaryManpower).toBe(secondary[Math.min(secondary.length - 1, p.arabKeys ?? 0)]);
+      }
+    }
+    // The final tracks match the board; recomputing is idempotent.
     const clone = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
     recomputeTracks(clone);
     for (const power of POWERS) {
-      expect(clone.powers[power].manpower).toBe(G.powers[power].manpower);
       expect(clone.powers[power].territorialKeys).toBe(G.powers[power].territorialKeys);
       expect(clone.powers[power].colonialKeys).toBe(G.powers[power].colonialKeys);
     }
   }
+});
+
+test("alternate-GW step 3 is a turn-order player decision and the UK picks twice per placement", () => {
+  const G = setupRaw("altGw1");
+  // Spend only the opening build points, then enter step 3.
+  let guard = 0;
+  while (G.pending?.kind === "gwBuildPoint" && guard < 64) {
+    guard += 1;
+    expect(resolvePending(G, seatCtx(G.pending.power), "industry")).toBeUndefined();
+  }
+  expect(G.pending?.kind).toBe("gwUncontrolledKey");
+  // altGw1 starts in GE's alliance (GE, UK, FR, AU, OT, RU) and GE claims first.
+  expect(G.pending?.power).toBe("GE");
+  const geOptions = G.pending?.options.map((entry) => entry.id) ?? [];
+  expect(geOptions.length).toBeGreaterThan(0);
+  expect(geOptions.every((space) => SCENARIOS.altGw1.special.altGw!.uncontrolledKeys.GE !== undefined
+    && ["africa", "asia"].includes(SPACES[space]?.region ?? ""))).toBe(true);
+  // GE's choice becomes public control and advances to the UK's placement.
+  const first = G.pending!.options[0].id;
+  expect(resolvePending(G, seatCtx("GE"), first)).toBeUndefined();
+  expect(G.spaces[first].control).toBe("GE");
+  expect(G.log.some((entry) => entry.key === "gwSetupControl" && entry.power === "GE" && entry.args?.space === first)).toBe(true);
+  expect(G.pending?.power).toBe("UK");
+  const ukFirst = G.pending!.options[0].id;
+  expect(resolvePending(G, seatCtx("UK"), ukFirst)).toBeUndefined();
+  // The UK's second pick of the same placement is the same seat again, not the next power.
+  expect(G.pending?.power).toBe("UK");
+  expect(G.pending?.kind).toBe("gwUncontrolledKey");
+});
+
+test("alternate-GW step 5 stages secret deployments privately, then reveals every printed counter together", () => {
+  const G = setupRaw("altGw1");
+  answerSetup(G, "gwDeployUnit");
+  expect(G.pending?.kind).toBe("gwDeployUnit");
+  expect(G.pending?.power).toBe("GE");
+  const chosen = G.pending!.options[1]?.id ?? G.pending!.options[0].id;
+  const geBefore = Object.values(G.units).filter((unit) => unit.owner === "GE").length;
+  expect(resolvePending(G, seatCtx("GE"), chosen)).toBeUndefined();
+  // The staged pick is private to GE and its unit is not on the public board yet.
+  expect(String(G.powers.GE.flags.altGwDeployPicks)).toContain(chosen);
+  expect(Object.values(G.units).filter((unit) => unit.owner === "GE").length).toBe(geBefore);
+  const ukView = redactForView(G, String(POWERS.indexOf("UK")), ctxOf(1, String(POWERS.indexOf("UK"))));
+  expect(ukView.powers.GE.flags.altGwDeployPicks).toBeUndefined();
+  expect(ukView.pending?.options ?? []).toEqual([]);
+  expect(ukView.log.some((entry) => JSON.stringify(entry.args ?? {}).includes(chosen))).toBe(false);
+  // Finish the secret deployments; only then are all counters materialised and the staging cleared.
+  answerSetup(G);
+  expect(G.pending).toBeNull();
+  expect(G.flags.gwSetupPending).toBeUndefined();
+  for (const power of POWERS) expect(G.powers[power].flags.altGwDeployPicks).toBeUndefined();
+  const geUnits = Object.values(G.units).filter((unit) => unit.owner === "GE");
+  expect(geUnits.some((unit) => unit.space === chosen)).toBe(true);
+  const printed = SCENARIOS.altGw1.special.altGw!.units!.GE!.reduce((total, entry) => total + entry.count, 0);
+  expect(geUnits.length).toBe(printed);
 });
 
 test.each(["altGw2", "altGw3"])("%s places Italy's printed inventory in Italy, not in uncontrolled spaces", (id) => {
@@ -283,4 +378,25 @@ test("the planning step is written to the log once per GW turn", () => {
   beginGwTurn(G, ctxOf());
   const planning = G.log.filter((entry) => entry.key === "gwPlanning" && entry.args?.turn === turn);
   expect(planning).toHaveLength(1);
+});
+
+test("the GW tutorial records Fiji as a UK off-map control marker without inventing a map space", () => {
+  const G = setup("gwTutorial");
+  expect(SPACES.fiji).toBeUndefined();
+  expect(G.spaces.fiji).toBeUndefined();
+  expect(offMapControlMarkerOf(G, "fiji")).toBe("UK");
+  expect(offMapControlMarkers(G)).toEqual([{key: "fiji", power: "UK", name: "Fiji", nameZh: "斐济"}]);
+  const logged = G.log.find((entry) => entry.key === "offMapControlMarker");
+  expect(logged?.power).toBe("UK");
+  expect(logged?.args).toMatchObject({key: "fiji", name: "Fiji"});
+});
+
+test("the last alternate-GW setup pick starts GW turn 0 when the planning phase is active", () => {
+  const G = setupRaw("altGw2");
+  G.phase = "gwPlanning";
+  answerSetup(G);
+  expect(G.pending).toBeNull();
+  expect(G.flags.gwSetupPending).toBeUndefined();
+  expect(G.flags.setupDecisionsDone).toBe(true);
+  expect(G.gw?.budgetTurn).toBe(0);
 });

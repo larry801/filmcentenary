@@ -100,13 +100,13 @@ A026 中国干预在 20.12 顶部、`G.turn` 仍为当前回合时结算（`qing
 - 29.3 中立加入为玩家选择：选合法同盟（三人上限）或留在局外；多个中立掷骰排序；加入者获免费再部署、部署预备与下一槽位，留下者获 1 奖励 CP。
 - 30.1 首都占领投降：AU/RU/OT 须同时失首都与副首都；占领即时、幂等；标记移除，槽位变为该同盟奖励行动轮，小国盟友标记重分配。28.1 战壕在 GW 第 1 回合建立，攻击需满编陆军并多付一步，支援减半，GW-06 不可撤退导致战线转移。
 - 29.1 封锁：从首都到海军盒的 LoC 集合（波罗的海/黑海终点；苏伊士关闭与达达尼尔拒绝生效；每大战年最高工业 −1，下限 3；美国北大西洋检查并入冬季结果）。17.1/29.1 的 TSRR 共用者印刷差异按各自步骤执行：17.1（有限战争结束）门控俄国及其该战争盟友，29.1（大战冬季）只门控俄国玩家本身，俄国盟友保留自己的普通太平洋海路（`blockadeTrace`/`blockadedAt` 显式接收 `"17.1" | "29.1"`；15.2.5/33.5 的已建成铁路共用不变）。29.2 殖民战争：EF/精锐（Zouave 按 5.1.6 等同精英殖民 EF 计 +2）/陆军/海军优势修正、对抗掷骰、损失、领土转移、英俄稳定与下一规划步 1/3 奖励 CP，损失/转移/分配为实时待决。
-- 剧本开局（`SCENARIOS.md`）：`prepBegin` 将大战剧本交给 `gwPlanning`；架空大战第 2 步建设点、3–4 步 `applyAltGwUncontrolledSpaces`、第 5 步 `placeAltGwInventory`（港口 4、堆叠、每空间 2 陆军、每子图 2 海军、22.4 顺序统一意大利）；25.7 先手顺序与 25.7.1 奖励槽；25.5/25.6/25.6.1 的爆发选择属于决定席位（25.5 每轮重洗一次、抽至多 3 张暂扣、选择后只放回未留目标；短牌堆/空堆单记日志；25.6 每轨一项、25.6.1 UK EC 选择所在陆军），机器人保留确定性默认；剧本印刷状态（`italy.unified`、`allyMarkers`、波兰预备军、快速部署已计入）实时生效。
+- 剧本开局（`SCENARIOS.md`）：`prepBegin` 将大战剧本交给 `gwPlanning`；架空大战第 2 步建设点（`gwBuildPoint`）、第 3 步未控制关键区（`gwUncontrolledKey`，按 `altGwTurnOrder`/LoC，英国每次 2 个）、第 4 步按关键区设置人力、第 5 步按席位私密暂存并在全员完成后统一公开的部署（`gwDeployUnit`，`placeAltGwInventoryAtPicks`；港口 4、堆叠、每空间 2 陆军、每子图 2 海军、22.4 顺序放置统一意大利；`placeAltGwInventory`/`applyAltGwUncontrolledSpaces` 保留为测试与自对弈可用的确定性默认）；25.7 先手顺序与 25.7.1 奖励槽；25.5/25.6/25.6.1 的爆发选择属于决定席位（25.5 每轮重洗一次、抽至多 3 张暂扣、选择后只放回未留目标；短牌堆/空堆单记日志；25.6 每轨一项、25.6.1 UK EC 选择所在陆军），机器人保留确定性默认；剧本印刷状态（`italy.unified`、`allyMarkers`、波兰预备军、快速部署已计入、离图控制标记）实时生效。
 
 ### 自动默认与未决解释
 
 - **15.6**：盟友退出战争时，境内参战友军撤离，敌方占领持续至战争结束。退出的玩家陆军集中至首个合法未占本土空间，优先选空地。无合法本土空间时由实际占领首都的玩家选定一个陆地空间，选择后继续结算。
 - **自动默认，18.7 / 19.7**：仅当合法撤退分配唯一时自动结算；存在多个合法目的地（包括单支单位或目的地集合相同的多支单位）时打开 `combatRetreat` 玩家选择；组合数超过 512 时逐单位询问，不再回退到有限的单单位分歧集合。
-- **自动默认，剧本**：Alternate GW 第 3 步取得未控制关键区与第 5 步单位部署均为确定性默认，没有按玩家席位保存的 setup 待决选择（第 5 步也不提供秘密部署）；详见 [`SCENARIOS.md`](SCENARIOS.md)。
+- **自动默认，剧本**：Alternate GW 第 2–5 步均为真实 setup 待决；`applyAltGwUncontrolledSpaces` 与 `placeAltGwInventory` 仅保留为确定性默认/测试与自对弈后备。历史大战教学的 Fiji 作为离图控制标记状态存在（`offMapControlMarkers`、`G.persistent.offMapControl:fiji`）；详见 [`SCENARIOS.md`](SCENARIOS.md)。
 - **歧义，2.2.2 / 2.3**：最佳调整后队友与最佳中立平局时，同盟与所有并列中立共同获胜；No GW 按同盟总分及自身平局规则。出版方未澄清前维持现行共同胜利解释与测试。
 - **歧义，31**：双方各剩一人且无中立时两边同时满足失败条件；现行解释为游戏继续至一方被消灭或回合上限，出版方未澄清前保留该解释与测试。
 - **机器人策略，34**：印刷 PAC 未给和谈接受策略，`warPeace`（含和约条款同意）按 34.3 掷骰在可选项间决定。
@@ -133,5 +133,5 @@ A026 中国干预在 20.12 顶部、`G.turn` 仍为当前回合时结算（`qing
 ## 34 机器人、剧本与延期项
 
 - 机器人（`engine/bot.ts`）已实现：Priority 1/2 表、BDIT 目标、BMPIT 影响力、战时/GW 优先级、结束阶段偏好、待决自动应答；印刷 BOT BOX 转录 32 张牌，驱动 B1 Priority 1 第 3 步与 34.3.4；`engine/botRandom.ts` 提供骰子；未列出待决（含 `warPeace` 和谈与 `francoPrussianConcession` 等）按 34.3 掷骰；GW 陆战按骰选择；本土牌顺序按 34.2/PAC。任意席位可设机器人并可在对局中交出/收回（`setSeatBot`、`ieBotDriver.ts`）。21/82 号牌无 BOT BOX，不自动打出。
-- 剧本：战役、1850 教学、1870、1880、Scenario 4 No-GW、历史大战教学、架空大战 1–3 均已实现（`constant/scenarios/`、`engine/scenario.ts`/`scenarioSetup.ts`，见 [`SCENARIOS.md`](SCENARIOS.md)）；其中架空大战第 3/5 步为确定性自动默认，不提供玩家秘密部署入口。历史大战教学的 Fiji 标记因地图无该空间而无法进入棋盘状态，`Mediterranean` 按裁定使用西地中海；这两项来源/地图差异记录于 `SCENARIOS.md`。
+- 剧本：战役、1850 教学、1870、1880、Scenario 4 No-GW、历史大战教学、架空大战 1–3 均已实现（`constant/scenarios/`、`engine/scenario.ts`/`scenarioSetup.ts`，见 [`SCENARIOS.md`](SCENARIOS.md)）；架空大战第 2–5 步均打开真实 setup 待决（建设点、按顺序/LoC 的未控制关键区、关键区人力、按席位私密暂存后统一公开的秘密部署）。历史大战教学的 Fiji 以 `offMapControlMarkers`/`G.persistent.offMapControl:fiji`/面板离图标记表达，不新增地图空间；`Mediterranean` 按裁定使用西地中海；这些来源/地图差异记录于 `SCENARIOS.md`。
 - 有意延期：促销卡 P1–P3；印刷 Quick Start 教学脚本。印刷机器人 PAC（`Chart Bot 1.png`、`Chart Bot 2.png`）不在仓库（[`ASSETS.md`](ASSETS.md)），B1/B2 无法与印刷表逐项对照；取得原图表后应补每一优先级与 BOT BOX 条目的来源索引与测试。

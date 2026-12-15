@@ -38,13 +38,16 @@ import {
 } from "../configuration";
 import {initialNonPlayerBuildBox} from "./endPhase";
 import {
-  applyAltGwUncontrolledSpaces,
   buildPointsFor,
   extraPrepCards,
   initialBuildPoints,
-  placeAltGwInventory,
 } from "./scenario";
-import {applyGoalDeckEdits, applyIndependentMinorMarkers, openGwBuildPointDecision} from "./scenarioSetup";
+import {
+  applyGoalDeckEdits,
+  applyIndependentMinorMarkers,
+  openAltGwSetupDecision,
+  openGwBuildPointDecision,
+} from "./scenarioSetup";
 import {beginScenarioGw} from "./greatWar";
 
 const newUnit = (
@@ -148,6 +151,13 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   // ---------------------------------------------------------------- markers
   for (const entry of def.diplomacy) G.spaces[entry.space].diplomacy = entry.power;
   for (const entry of def.influence) G.spaces[entry.space].influence = entry.power;
+  // Printed control markers for places this map does not draw (the GW tutorial's
+  // Fiji): recorded as public persistent state and named in the log, never invented
+  // as a map space.
+  for (const marker of def.offMapControlMarkers ?? []) {
+    G.persistent[`offMapControl:${marker.key}`] = marker.power;
+    log(G, marker.power, "offMapControlMarker", {key: marker.key, name: marker.name});
+  }
   for (const entry of def.pacification) {
     G.spaces[entry.space].pacification = entry.value;
     // Scenarios print "Pac 0" as a real marker, not an unset value.
@@ -327,29 +337,12 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   }
 
   // ---------------------------------------------------------------- alt-GW setup
-  // Playbook p. 8: the alternate setups give each power a printed inventory plus build
-  // points; positions are a secret choice, so `placeAltGwInventory` applies the legal
-  // default.
+  // Playbook p. 8: step 1's explicit control markers were applied above.  Step 2
+  // (build points), step 3 (uncontrolled keys in turn order), step 4 (manpower
+  // from the final keys) and step 5 (secret unit placement) are the player
+  // decisions opened by `openAltGwSetupDecision`; nothing is pre-placed here.
   if (def.special.altGw) {
-    for (const power of POWERS) {
-      const inventory = def.special.altGw.units?.[power];
-      if (inventory === undefined) continue;
-      const placed = placeAltGwInventory(G, power, inventory);
-      log(G, power, "altGwUnitsPlaced", {count: placed.length});
-    }
-    // A unified Italy is a non-player major, not a `Power`, so its inventory is placed
-    // through the same helper with the "IT" owner.
-    const italianInventory = def.special.altGw.units?.Italy;
-    if (italianInventory !== undefined && def.italy?.unified === true) {
-      const placed = placeAltGwInventory(G, "IT", italianInventory);
-      log(G, undefined, "altGwUnitsPlaced", {count: placed.length, power: "IT"});
-    }
-    // Step 3: "Taking Control of Uncontrolled Spaces" (turn order, UK 2 per placement,
-    // LoC required).  The printed spaces are a player choice, so the legal default is used.
-    const claimed = applyAltGwUncontrolledSpaces(G, def);
-    if (claimed > 0) log(G, undefined, "altGwUncontrolledKeys", {count: claimed});
-    // Step 4: "Set manpower for each player based on how many keys they control."
-    recomputeTracks(G);
+    G.altGwSetup = {};
     // "Poland begins the scenario at war and allied with AU."  In the Great War, being
     // on AU's side against RU already makes Poland a belligerent, so the printed war goes
     // on the ledger rather than becoming a separate limited war.
@@ -366,8 +359,13 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
       const points = buildPointsFor(def, power);
       if (points > 0) log(G, power, "buildPointsGranted", {points});
     }
-    // Step 2's spend choice: a Great-War scenario has no prep phase, so the first decision opens here.
-    if (openGwBuildPointDecision(G)) G.flags.gwSetupPending = true;
+    // A Great-War scenario has no prep phase, so its first opening decision is
+    // also the step that keeps `gwPlanningBegin` from starting the turn early.
+    if (openGwBuildPointDecision(G) || openAltGwSetupDecision(G)) {
+      G.flags.gwSetupPending = true;
+    } else {
+      G.flags.setupDecisionsDone = true;
+    }
   }
 
   // A Great-War scenario opens with the war in progress (playbook p. 7) and does not

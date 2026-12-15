@@ -293,7 +293,7 @@ const isSetupArmy = (kind: UnitKind): boolean =>
   kind === "army" || kind === "minorArmy" || kind === "italianArmy" || kind === "usArmy";
 
 /** The land spaces an alternate setup may place `owner`'s printed units in. */
-const altGwLandPool = (G: ImperialElegyState, owner: PowerOrMinor): SpaceId[] => {
+export const altGwLandPool = (G: ImperialElegyState, owner: PowerOrMinor): SpaceId[] => {
   if (owner === "IT") {
     // 22.4 puts the Italian standing armies in Rome, then the frontier spaces,
     // then any other Italian-held unification space; a scenario that prints an Italian inventory therefore uses the same printed order.
@@ -325,7 +325,7 @@ const altGwLandPool = (G: ImperialElegyState, owner: PowerOrMinor): SpaceId[] =>
 };
 
 /** The ports an alternate setup may place `owner`'s printed naval units in. */
-const altGwNavalPool = (G: ImperialElegyState, owner: PowerOrMinor): SpaceId[] => {
+export const altGwNavalPool = (G: ImperialElegyState, owner: PowerOrMinor): SpaceId[] => {
   if (owner === "IT") {
     // 22.4: "Italian naval units are always placed in Naples or Piedmont if Naples is not Italian controlled."
     const naval = italianNavalDeploySpace(G);
@@ -416,56 +416,59 @@ export const placeAltGwInventory = (
   return placed;
 };
 
-/** Alternate-GW step 3, "Taking Control of Uncontrolled Spaces": each power takes its printed Africa/Asia keys in turn order, one per round (UK two). */
+/** Alternate-GW turn order: 25.7 order without bonus slots, then the remaining seats in seat order. */
+export const altGwTurnOrder = (G: ImperialElegyState): Power[] => {
+  const order: Power[] = [...(G.gw?.order ?? []).filter((slot): slot is Power => isPower(slot))];
+  for (const power of POWERS) if (!order.includes(power)) order.push(power);
+  return order;
+};
+
+/** Keys a power may claim in one printed step-3 region: uncontrolled region keys reachable by its LoC. */
+export const altGwUncontrolledKeyCandidates = (
+  G: ImperialElegyState,
+  power: Power,
+  region: "africa" | "asia",
+): SpaceId[] => {
+  const seen = new Set<SpaceId>();
+  const queue: SpaceId[] = [];
+  for (const [id, state] of Object.entries(G.spaces)) {
+    if (state.control === power || state.ally === power) {
+      seen.add(id);
+      queue.push(id);
+    }
+  }
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    for (const next of neighboursOf(current)) {
+      if (seen.has(next)) continue;
+      if (!G.spaces[next]) continue;
+      const def2 = SPACES[next];
+      // A LoC may pass through friendly controlled spaces only; an uncontrolled
+      // key is a valid *target*, not a stepping stone.
+      const passable = G.spaces[next].control === power
+        || G.spaces[next].ally === power
+        || (def2 !== undefined && def2.type === "navalBox");
+      seen.add(next);
+      if (passable) queue.push(next);
+    }
+  }
+  return Object.values(SPACES)
+    .filter((space) => {
+      if (space.type !== "key" && space.type !== "capital" && space.type !== "subcapital") return false;
+      const state = G.spaces[space.id];
+      if (!state || state.control !== null) return false;
+      if ((space.region ?? "") !== region) return false;
+      return seen.has(space.id);
+    })
+    .map((space) => space.id)
+    .sort();
+};
+
+/** Alternate-GW step 3, "Taking Control of Uncontrolled Spaces": deterministic legal default (the interactive setup in `scenarioSetup.ts` uses the same order and candidates). */
 export const applyAltGwUncontrolledSpaces = (G: ImperialElegyState, def: ScenarioDef): number => {
   const alt = def.special.altGw;
   if (!alt || !G.gw) return 0;
-  const order: Power[] = [
-    ...G.gw.order.filter((slot): slot is Power => isPower(slot)),
-  ];
-  // 25.7 lists the belligerents first; the remaining powers follow in seat order.
-  for (const power of POWERS) if (!order.includes(power)) order.push(power);
-  /** Keys reachable from a space the power already controls, by land or sea. */
-  const reachable = (power: Power): Set<SpaceId> => {
-    const seen = new Set<SpaceId>();
-    const queue: SpaceId[] = [];
-    for (const [id, state] of Object.entries(G.spaces)) {
-      if (state.control === power || state.ally === power) {
-        seen.add(id);
-        queue.push(id);
-      }
-    }
-    while (queue.length > 0) {
-      const current = queue.shift()!;
-      for (const next of neighboursOf(current)) {
-        if (seen.has(next)) continue;
-        if (!G.spaces[next]) continue;
-        const def2 = SPACES[next];
-        // A LoC may pass through friendly controlled spaces only; an
-        // uncontrolled key is a valid *target*, not a stepping stone, so it is recorded as reachable without being expanded.
-        const passable = G.spaces[next].control === power
-          || G.spaces[next].ally === power
-          || (def2 !== undefined && def2.type === "navalBox");
-        seen.add(next);
-        if (passable) queue.push(next);
-      }
-    }
-    return seen;
-  };
-  const continentOf = (space: SpaceId): string => SPACES[space]?.region ?? "";
-  const candidates = (power: Power, region: "africa" | "asia"): SpaceId[] => {
-    const reach = reachable(power);
-    return Object.values(SPACES)
-      .filter((space) => {
-        if (space.type !== "key" && space.type !== "capital" && space.type !== "subcapital") return false;
-        const state = G.spaces[space.id];
-        if (!state || state.control !== null) return false;
-        if (continentOf(space.id) !== region) return false;
-        return reach.has(space.id);
-      })
-      .map((space) => space.id)
-      .sort();
-  };
+  const order = altGwTurnOrder(G);
   let applied = 0;
   const remaining = new Map<Power, {africa: number; asia: number}>();
   for (const power of order) {
@@ -481,7 +484,7 @@ export const applyAltGwUncontrolledSpaces = (G: ImperialElegyState, def: Scenari
       let picksLeft = power === "UK" ? 2 : 1;
       for (const region of ["africa", "asia"] as const) {
         while (picksLeft > 0 && counts[region] > 0) {
-          const space = candidates(power, region)[0];
+          const space = altGwUncontrolledKeyCandidates(G, power, region)[0];
           if (space === undefined) break;
           setSpaceControl(G, space, power);
           log(G, power, "gwSetupControl", {space, region});
@@ -501,6 +504,140 @@ export const applyAltGwUncontrolledSpaces = (G: ImperialElegyState, def: Scenari
     }
   }
   return applied;
+};
+
+/** One expanded printed counter for the alternate setup's secret deployment. */
+export interface AltGwInventoryUnit {
+  kind: UnitKind;
+  flags?: {indian?: true; arab?: true; cw?: true};
+  steps: 1 | 2;
+  naval: boolean;
+  reserve: boolean;
+}
+
+/** Flatten an alternate-GW printed inventory into individual counters, keeping printed order and flags. */
+export const altGwInventoryUnits = (
+  inventory: {kind: UnitKind; count: number; flags?: {indian?: true; arab?: true; cw?: true}}[],
+): AltGwInventoryUnit[] => {
+  const out: AltGwInventoryUnit[] = [];
+  for (const entry of inventory) {
+    const steps: 1 | 2 = entry.kind === "eliteCorps" || entry.kind === "expeditionary" || entry.kind === "zouave" || entry.kind === "eliteColonialEf"
+      ? 1
+      : 2;
+    const flags = entry.flags === undefined ? undefined : {...entry.flags};
+    const naval = entry.kind === "squadron" || entry.kind === "dreadnought";
+    const reserve = entry.kind === "reserveArmy";
+    for (let i = 0; i < entry.count; i += 1) {
+      out.push({kind: entry.kind, ...(flags === undefined ? {} : {flags: {...flags}}), steps, naval, reserve});
+    }
+  }
+  return out;
+};
+
+/** The non-reserve counters an alternate-GW player must place on the map in step 5. */
+export const altGwDeployPlan = (def: ScenarioDef, power: Power): AltGwInventoryUnit[] =>
+  altGwInventoryUnits(altGwInventory(def, power)).filter((unit) => !unit.reserve);
+
+/**
+ * Legal spaces for the current secret deployment pick, reading only the public
+ * board and this power's own already-staged picks.  Each power's pool is its own
+ * controlled spaces, so a seat's private picks never change another seat's options.
+ */
+export const altGwDeployCandidates = (
+  G: ImperialElegyState,
+  owner: Power,
+  unit: AltGwInventoryUnit,
+  plan: AltGwInventoryUnit[],
+  picks: readonly string[],
+): SpaceId[] => {
+  const staged = picks.slice(0, plan.length)
+    .map((space, index): {unit: AltGwInventoryUnit; space: string} => ({unit: plan[index], space}))
+    .filter((entry): entry is {unit: AltGwInventoryUnit; space: string} => entry.unit !== undefined && entry.space !== "");
+  if (!unit.naval) {
+    const stagedLandIn = (space: SpaceId): number =>
+      staged.filter((entry) => !entry.unit.naval && entry.space === space).length;
+    const stagedSetupArmiesIn = (space: SpaceId): number =>
+      staged.filter((entry) => !entry.unit.naval && entry.space === space && isSetupArmy(entry.unit.kind)).length;
+    return altGwLandPool(G, owner).filter((space) => {
+      if (landUnitsIn(G, space).length + stagedLandIn(space) >= landStackingLimit(space)) return false;
+      const setupArmies = landUnitsIn(G, space).filter((entry) => isSetupArmy(entry.kind)).length + stagedSetupArmiesIn(space);
+      if (isSetupArmy(unit.kind) && setupArmies >= ALT_GW_SETUP_STACK_LIMIT) return false;
+      return true;
+    });
+  }
+  const stagedNavalIn = (space: SpaceId): number =>
+    staged.filter((entry) => entry.unit.naval && entry.space === space).length;
+  const stagedOnSubmap = (submap: string): number =>
+    staged.filter((entry) => entry.unit.naval && (SPACES[entry.space]?.submap ?? "main") === submap).length;
+  const boardOnSubmap = (submap: string): number =>
+    Object.values(G.units).filter(
+      (entry) =>
+        entry.owner === owner &&
+        entry.naval === true &&
+        entry.space !== null &&
+        entry.space !== undefined &&
+        (SPACES[entry.space]?.submap ?? "main") === submap,
+    ).length;
+  return altGwNavalPool(G, owner).filter((port) => {
+    if (navalUnitsIn(G, port).length + stagedNavalIn(port) >= PORT_NAVAL_LIMIT) return false;
+    const submap = SPACES[port]?.submap ?? "main";
+    if (submap !== "main" && boardOnSubmap(submap) + stagedOnSubmap(submap) >= ALT_GW_SETUP_NAVAL_PER_SUBMAP) return false;
+    return true;
+  });
+};
+
+/**
+ * Materialise one alternate-GW player's secret picks after every seat has
+ * finished: reserves go to the holding box, each on-map counter to its chosen
+ * space in printed inventory order.  A missing/empty pick is counted, never
+ * silently substituted.
+ */
+export const placeAltGwInventoryAtPicks = (
+  G: ImperialElegyState,
+  owner: PowerOrMinor,
+  inventory: {kind: UnitKind; count: number; flags?: {indian?: true; arab?: true; cw?: true}}[],
+  picks: readonly string[],
+): Unit[] => {
+  const placed: Unit[] = [];
+  let pickIndex = 0;
+  for (const unit of altGwInventoryUnits(inventory)) {
+    const extra: Partial<Unit> = unit.flags === undefined ? {} : {flags: {...unit.flags}};
+    if (unit.reserve) {
+      const created = placeUnit(G, owner, unit.kind, null, unit.steps, extra);
+      if (isPlayerOwned(owner)) G.powers[owner].reserves.push(created.id);
+      placed.push(created);
+      continue;
+    }
+    const space = picks[pickIndex++];
+    if (space === undefined || space === "") {
+      G.flags.altGwUnplaceable = Number(G.flags.altGwUnplaceable ?? 0) + 1;
+      continue;
+    }
+    placed.push(placeUnit(G, owner, unit.kind, space, unit.steps, extra));
+  }
+  return placed;
+};
+
+/** A printed control marker whose place is absent from this map. */
+export interface OffMapControlMarker {
+  key: string;
+  power: Power;
+  name: string;
+  nameZh: string;
+}
+
+/** The scenario's off-map control markers present in live state. */
+export const offMapControlMarkers = (G: ImperialElegyState): OffMapControlMarker[] => {
+  const def = scenarioOf(G);
+  return (def.offMapControlMarkers ?? []).filter(
+    (marker) => G.persistent?.[`offMapControl:${marker.key}`] === marker.power,
+  );
+};
+
+/** The power owning a named off-map control marker, or null. */
+export const offMapControlMarkerOf = (G: ImperialElegyState, key: string): Power | null => {
+  const raw = G.persistent?.[`offMapControl:${key}`];
+  return isPower(raw) ? raw : null;
 };
 
 // ---------------------------------------------------------------------------

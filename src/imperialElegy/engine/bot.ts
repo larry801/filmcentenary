@@ -597,8 +597,11 @@ export const botPendingMove = (
 
     case "francoPrussianConcession":
     case "scenarioGoalChoice":
+    case "gwBuildPoint":
+    case "gwUncontrolledKey":
+    case "gwDeployUnit":
       // 34.3: "if a bot ever has to make a decision that isn't explicitly laid out
-      // on the bot PAC, roll a die to determine the result." Both are scenario setup decisions with no PAC row.
+      // on the bot PAC, roll a die to determine the result." Scenario setup decisions have no PAC row.
       return {
         move: "resolvePending",
         args: [pending.options[botChoiceIndex(ctx, pending.options.length)].id],

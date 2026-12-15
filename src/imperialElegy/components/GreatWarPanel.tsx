@@ -12,6 +12,7 @@ import {gwFinishImpulseProblem} from "../engine/gwImpulse";
 import {RuleLink} from "./RuleRef";
 import {ConfirmButton} from "./ConfirmButton";
 import {gwNonPlayerWarTargets, type GwNonPlayerTargetInfo} from "../engine/gwNonPlayerWar";
+import {offMapControlMarkers} from "../engine/scenario";
 
 export interface GreatWarPanelProps {
   gw: NonNullable<ImperialElegyState["gw"]>;
@@ -83,6 +84,7 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
   );
   const giftCardValue = myFaceupCombat.includes(giftCard as never) ? giftCard : myFaceupCombat[0] ?? "";
   const giftToValue = gwSideAllies.includes(giftTo as Power) ? giftTo : gwSideAllies[0] ?? "";
+  const offMapMarkers = offMapControlMarkers(G);
   // 32.4: the declaration list is derived from the engine's own gate, so the
   // dropdown can never offer a target the move refuses.
   /**
@@ -116,6 +118,16 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
           <div><strong>TA:</strong> {gw.ta.map((p) => t.seats[p]).join(", ") || "—"}</div>
           <div><strong>{t.neutral}:</strong> {gw.neutrals.map((p) => t.seats[p]).join(", ") || "—"}</div>
         </div>
+        {offMapMarkers.length > 0 && (
+          <div className="ie-gw-offmap" data-testid="ie-gw-offmap-markers">
+            <strong>{bi(locale, "Off-map control markers", "离图控制标记")}:</strong>{" "}
+            {offMapMarkers.map((marker) => (
+              <span key={marker.key} data-testid={`ie-gw-offmap-marker-${marker.key}`} data-power={marker.power}>
+                {locale === "zh_CN" ? marker.nameZh : marker.name} ({t.seats[marker.power]})
+              </span>
+            ))}
+          </div>
+        )}
         <div className="ie-gw-order">
           <strong>{bi(locale, "Maneuver order", "机动顺序")}</strong>
           {gw.order.map((slot, index) => (

@@ -33,7 +33,7 @@ import {truceRivals} from "./engine/limitedWar";
 import {applyAuSerbiaClause, applyOttomanWinterJoin, auSerbiaBattleOrStability, blocksUkAmphibiousPort, ottomanJoinsTaInWinter, ukNoAmphibiousGermanPorts} from "./engine/scenario";
 import {PENDING_KINDS} from "./types";
 import {IE_SCENARIOS, parseNoGw, parseScenarioId} from "./configuration";
-import {openSetupDecisions} from "./moves";
+import {openSetupDecisions, resolvePending} from "./moves";
 import {placeUnit} from "./engine/effects";
 import {cardsToDraw} from "./engine/rules";
 import {ImperialElegyGameDef} from "./game";
@@ -56,6 +56,21 @@ const ctxOf = (die = 1): Ctx => ({
 const setupScenario = (scenario: string, options: {noGw?: boolean; bots?: Power[]} = {}): ImperialElegyState => {
   const ctx = ctxOf();
   return setupImperialElegy(ctx, {scenario, ...options});
+};
+
+/** Answer every opening pending decision with its first option (scenario setup chain). */
+const finishSetupDecisions = (G: ImperialElegyState): ImperialElegyState => {
+  let guard = 0;
+  while (G.pending !== null && guard < 512) {
+    guard += 1;
+    const pending = G.pending;
+    const option = pending.options[0];
+    expect(option).toBeDefined();
+    const ctx = {...ctxOf(), playerID: String(POWERS.indexOf(pending.power))} as Ctx;
+    expect(resolvePending(G, ctx, option.id)).toBeUndefined();
+  }
+  expect(G.pending).toBeNull();
+  return G;
 };
 
 /** Answer every seat's opening "draw N, keep 1" with its first choice. */
@@ -487,7 +502,7 @@ test("the Great War tutorial opens at GW turn 0 with the printed order", () => {
 });
 
 test.each(["altGw1", "altGw2", "altGw3"])("%s opens inside the Great War", (id) => {
-  const G = setupScenario(id);
+  const G = finishSetupDecisions(setupScenario(id));
   expect(startingGwTurn(G)).toBe(0);
   expect(G.gw?.active).toBe(true);
   const def = SCENARIOS[id];
@@ -604,7 +619,7 @@ test("the UK amphibious restriction only exists in the scenario that prints it",
 
 // Board controls for the scenario setup decisions
 
-test.each(["startingGoal", "francoPrussianConcession", "scenarioGoalChoice", "gwBuildPoint"] as const)(
+test.each(["startingGoal", "francoPrussianConcession", "scenarioGoalChoice", "gwBuildPoint", "gwUncontrolledKey", "gwDeployUnit"] as const)(
   "%s is a declared pending kind with a bilingual label",
   (kind) => {
     expect(PENDING_KINDS).toContain(kind);
@@ -639,7 +654,7 @@ test("the campaign has no printed setup decisions", () => {
 
 test.each(["altGw1", "altGw2", "altGw3"])("%s keeps the UK's Indian and OT's Arab counters", (id) => {
   const def = SCENARIOS[id];
-  const G = setupScenario(id);
+  const G = finishSetupDecisions(setupScenario(id));
   // Every Indian counter carries the 33.2.1 marker the engine reads.
   const printedIndian = (def.special.altGw?.units?.UK ?? [])
     .filter((entry) => entry.flags?.indian === true)
@@ -658,7 +673,7 @@ test("the unified Italy's alternate-GW inventory is placed", () => {
     expect(def.italy?.unified).toBe(true);
     const printed = (def.special.altGw?.units?.Italy ?? []).reduce((sum, entry) => sum + entry.count, 0);
     expect(printed).toBeGreaterThan(0);
-    const G = setupScenario(id);
+    const G = finishSetupDecisions(setupScenario(id));
     const italian = Object.values(G.units).filter((unit) => unit.owner === "IT");
     expect(italian.length).toBeGreaterThanOrEqual(printed);
     expect(italian.filter((unit) => unit.kind === "italianArmy").length).toBe(3);

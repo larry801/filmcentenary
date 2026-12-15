@@ -2,15 +2,30 @@
 
 import {Ctx} from "boardgame.io";
 import {reviewDefault, snapshotBoard} from "./settlement";
-import {ImperialElegyState, Power, POWERS, SpaceId, Unit} from "../types";
+import {AltGwSetupState, ImperialElegyState, Power, POWERS, SpaceId, Unit} from "../types";
 import type {ScenarioDef} from "../constant/scenarios/types";
-import {SPACES} from "../constant/spaces";
+import {SPACES, spaceLabel} from "../constant/spaces";
 import {GOALS_BY_ID, goalsForPower} from "../constant/goals";
+import {POWER_DEFS} from "../constant/powers";
 import {log, randomIndex, recomputeTracks, setSpaceControl} from "./rules";
 import {shuffle, drawCards} from "./deck";
 import {displaceUnitToFriendlyLoc, placeUnit, removeUnit} from "./effects";
 import {decision, openDecision, option} from "./pending";
-import {buildPointsRemaining, scenarioFirstTurn} from "./scenario";
+import {unitKindLabel} from "./unitKind";
+import {
+  altGwDeployCandidates,
+  altGwDeployPlan,
+  altGwInventory,
+  altGwLandPool,
+  altGwNavalPool,
+  altGwTurnOrder,
+  altGwUncontrolledKeyCandidates,
+  buildPointsRemaining,
+  placeAltGwInventory,
+  placeAltGwInventoryAtPicks,
+  scenarioDefOf,
+  scenarioFirstTurn,
+} from "./scenario";
 
 /** The scenario's printed goal-deck edits, applied while the decks are built. */
 export const applyGoalDeckEdits = (G: ImperialElegyState, def: ScenarioDef, ctx: Ctx): void => {
@@ -333,6 +348,323 @@ export const openGwBuildPointDecision = (G: ImperialElegyState, ctx?: Ctx): bool
     return true;
   }
   return false;
+};
+
+// ---------------------------------------------------------------------------
+// Alternate-GW setup, printed steps 3-5 (playbook p. 8)
+// ---------------------------------------------------------------------------
+
+/** Expand the printed Africa/Asia quotas into a fresh mutable cursor for step 3. */
+const ensureAltGwKeyState = (
+  G: ImperialElegyState,
+  def: ScenarioDef,
+): {order: Power[]; remaining: Partial<Record<Power, {africa: number; asia: number}>>} => {
+  const setup = G.altGwSetup!;
+  if (setup.keyOrder === undefined) {
+    const order = altGwTurnOrder(G);
+    const remaining: Partial<Record<Power, {africa: number; asia: number}>> = {};
+    for (const power of order) {
+      const counts = def.special.altGw?.uncontrolledKeys?.[power];
+      if (counts === undefined) continue;
+      remaining[power] = {africa: Math.max(0, counts.africa), asia: Math.max(0, counts.asia)};
+    }
+    setup.keyOrder = order;
+    setup.keyRemaining = remaining;
+    setup.keyIndex = 0;
+    setup.keyPicksLeft = 0;
+    setup.keyClaimed = 0;
+  }
+  return {order: setup.keyOrder ?? [], remaining: setup.keyRemaining ?? {}};
+};
+
+/** Step 4: "Set manpower for each player based on how many keys they control." The GW's finite-manpower mutator normally skips this, so the setup applies the printed key tracks explicitly once. */
+const applyAltGwManpower = (G: ImperialElegyState): void => {
+  for (const power of POWERS) {
+    const p = G.powers[power];
+    const powerDef = POWER_DEFS[power];
+    const keyIndex = Math.max(0, Math.min(powerDef.keyManpower.length - 1, p.territorialKeys));
+    p.manpower = powerDef.keyManpower[keyIndex] ?? p.manpower;
+    const secondary = powerDef.secondaryKeyManpower ?? powerDef.keyManpower;
+    if (power === "UK") {
+      const index = Math.max(0, Math.min(secondary.length - 1, p.colonialKeys));
+      p.secondaryManpower = secondary[index] ?? p.secondaryManpower;
+    }
+    if (power === "OT") {
+      const index = Math.max(0, Math.min(secondary.length - 1, p.arabKeys ?? 0));
+      p.secondaryManpower = secondary[index] ?? p.secondaryManpower;
+    }
+  }
+};
+
+/** Open the next legal step-3 key pick, or finish step 3 and derive manpower when no quota remains. */
+const openAltGwKeyDecision = (G: ImperialElegyState, ctx: Ctx | undefined, def: ScenarioDef): boolean => {
+  const setup = G.altGwSetup!;
+  const {order, remaining} = ensureAltGwKeyState(G, def);
+  if (order.length === 0) {
+    setup.keysDone = true;
+    recomputeTracks(G);
+    applyAltGwManpower(G);
+    return false;
+  }
+  let guard = 0;
+  const limit = order.length * 8 + 16;
+  while (guard < limit) {
+    guard += 1;
+    if (setup.keyIndex === undefined || setup.keyIndex >= order.length) setup.keyIndex = 0;
+    const power = order[setup.keyIndex];
+    const counts = remaining[power] ?? {africa: 0, asia: 0};
+    const total = counts.africa + counts.asia;
+    if (total <= 0) {
+      setup.keyPicksLeft = 0;
+      setup.keyIndex = (setup.keyIndex + 1) % order.length;
+      const anyLeft = order.some((entry) => {
+        const left = remaining[entry];
+        return left !== undefined && left.africa + left.asia > 0;
+      });
+      if (!anyLeft) break;
+      continue;
+    }
+    if ((setup.keyPicksLeft ?? 0) <= 0) setup.keyPicksLeft = power === "UK" ? Math.min(2, total) : 1;
+    const africa = counts.africa > 0 ? altGwUncontrolledKeyCandidates(G, power, "africa") : [];
+    const asia = counts.asia > 0 ? altGwUncontrolledKeyCandidates(G, power, "asia") : [];
+    if (africa.length === 0 && asia.length === 0) {
+      for (const region of ["africa", "asia"] as const) {
+        if (counts[region] > 0) log(G, power, "gwSetupControlShortfall", {region, missing: counts[region]});
+      }
+      remaining[power] = {africa: 0, asia: 0};
+      setup.keyPicksLeft = 0;
+      setup.keyIndex = (setup.keyIndex + 1) % order.length;
+      continue;
+    }
+    const options = [
+      ...africa.map((space) => option(
+        space,
+        `${spaceLabel(space, "en")} (Africa)`,
+        {space, region: "africa"},
+        false,
+        `${spaceLabel(space, "zh_CN")}（非洲）`,
+      )),
+      ...asia.map((space) => option(
+        space,
+        `${spaceLabel(space, "en")} (Asia)`,
+        {space, region: "asia"},
+        false,
+        `${spaceLabel(space, "zh_CN")}（亚洲）`,
+      )),
+    ];
+    openDecision(G, ctx, decision(
+      "gwUncontrolledKey",
+      power,
+      `Take an uncontrolled key (Africa ${counts.africa} left, Asia ${counts.asia} left)`,
+      options,
+      {power},
+      undefined,
+      `取得一个无人关键区（非洲剩余 ${counts.africa}，亚洲剩余 ${counts.asia}）`,
+    ));
+    return true;
+  }
+  setup.keysDone = true;
+  recomputeTracks(G);
+  applyAltGwManpower(G);
+  if ((setup.keyClaimed ?? 0) > 0) log(G, undefined, "altGwUncontrolledKeys", {count: setup.keyClaimed ?? 0});
+  return false;
+};
+
+/** Apply one step-3 pick; false when the option is not currently legal for this power. */
+export const claimAltGwUncontrolledKey = (
+  G: ImperialElegyState,
+  power: Power,
+  space: SpaceId,
+): boolean => {
+  const setup = G.altGwSetup;
+  if (!setup || setup.done === true || setup.keysDone === true) return false;
+  const order = setup.keyOrder;
+  if (order === undefined || order.length === 0) return false;
+  if (order[setup.keyIndex ?? 0] !== power) return false;
+  const counts = setup.keyRemaining?.[power];
+  if (counts === undefined) return false;
+  const africa = counts.africa > 0 && altGwUncontrolledKeyCandidates(G, power, "africa").includes(space);
+  const asia = !africa && counts.asia > 0 && altGwUncontrolledKeyCandidates(G, power, "asia").includes(space);
+  if (!africa && !asia) return false;
+  const region = africa ? "africa" : "asia";
+  setSpaceControl(G, space, power);
+  log(G, power, "gwSetupControl", {space, region});
+  counts[region] -= 1;
+  setup.keyClaimed = (setup.keyClaimed ?? 0) + 1;
+  setup.keyPicksLeft = Math.max(0, (setup.keyPicksLeft ?? 1) - 1);
+  if (setup.keyPicksLeft === 0) setup.keyIndex = ((setup.keyIndex ?? 0) + 1) % order.length;
+  return true;
+};
+
+/** The already-staged secret deployment picks of one power, in printed inventory order. */
+const stagedAltGwPicks = (G: ImperialElegyState, power: Power): string[] => {
+  const raw = G.powers[power]?.flags?.altGwDeployPicks;
+  if (typeof raw !== "string" || raw.length === 0) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((entry): entry is string => typeof entry === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveStagedAltGwPicks = (G: ImperialElegyState, power: Power, picks: string[]): void => {
+  G.powers[power].flags.altGwDeployPicks = JSON.stringify(picks);
+};
+
+const advanceAltGwDeployCursor = (setup: AltGwSetupState, planLength: number): void => {
+  const next = (setup.deployUnitIndex ?? 0) + 1;
+  if (next >= planLength) {
+    setup.deployPowerIndex = (setup.deployPowerIndex ?? 0) + 1;
+    setup.deployUnitIndex = 0;
+  } else {
+    setup.deployUnitIndex = next;
+  }
+};
+
+/** Materialise every player's secretly staged inventory together once all seats have submitted. */
+const materialiseAltGwDeployment = (G: ImperialElegyState, def: ScenarioDef): void => {
+  const setup = G.altGwSetup!;
+  const units = def.special.altGw?.units;
+  if (units !== undefined) {
+    for (const power of POWERS) {
+      const inventory = units[power];
+      if (inventory === undefined) continue;
+      const picks = stagedAltGwPicks(G, power);
+      const placed = placeAltGwInventoryAtPicks(G, power, inventory, picks);
+      log(G, power, "altGwUnitsPlaced", {count: placed.length});
+      delete G.powers[power].flags.altGwDeployPicks;
+    }
+  }
+  setup.done = true;
+  setup.deployPowerIndex = POWERS.length;
+  setup.deployUnitIndex = 0;
+};
+
+/** Open the next step-5 secret deployment pick, or materialise the board when every seat has finished. */
+const openAltGwDeployDecision = (G: ImperialElegyState, ctx: Ctx | undefined, def: ScenarioDef): boolean => {
+  const setup = G.altGwSetup!;
+  if (setup.deployStarted !== true) {
+    setup.deployStarted = true;
+    setup.deployPowerIndex = 0;
+    setup.deployUnitIndex = 0;
+    // A unified Italy is a non-player major with no seat to decide; its printed
+    // inventory is placed by the 22.4 deterministic order as part of step 5.
+    const italianInventory = def.special.altGw?.units?.Italy;
+    if (italianInventory !== undefined && def.italy?.unified === true) {
+      const placed = placeAltGwInventory(G, "IT", italianInventory);
+      log(G, undefined, "altGwUnitsPlaced", {count: placed.length, power: "IT"});
+    }
+  }
+  let guard = 0;
+  const limit = POWERS.length * 4 + 8;
+  while ((setup.deployPowerIndex ?? 0) < POWERS.length && guard < limit) {
+    guard += 1;
+    const power = POWERS[setup.deployPowerIndex ?? 0];
+    const plan = altGwDeployPlan(def, power);
+    const unitIndex = setup.deployUnitIndex ?? 0;
+    if (unitIndex >= plan.length) {
+      setup.deployPowerIndex = (setup.deployPowerIndex ?? 0) + 1;
+      setup.deployUnitIndex = 0;
+      continue;
+    }
+    const unit = plan[unitIndex];
+    const picks = stagedAltGwPicks(G, power);
+    if (picks.length > unitIndex) {
+      picks.length = unitIndex;
+      saveStagedAltGwPicks(G, power, picks);
+    }
+    const candidates = altGwDeployCandidates(G, power, unit, plan, picks);
+    if (candidates.length === 0) {
+      // No legal synthetic default exists; preserve every counter and record the overstack,
+      // matching `placeAltGwInventory`'s deterministic fallback.
+      const pool = unit.naval ? altGwNavalPool(G, power) : altGwLandPool(G, power);
+      const fallback = pool[0] ?? "";
+      picks.push(fallback);
+      saveStagedAltGwPicks(G, power, picks);
+      if (fallback === "") {
+        G.flags.altGwUnplaceable = Number(G.flags.altGwUnplaceable ?? 0) + 1;
+      } else {
+        const key = unit.naval ? "altGwNavalOverstacked" : "altGwOverstacked";
+        G.flags[key] = Number(G.flags[key] ?? 0) + 1;
+      }
+      advanceAltGwDeployCursor(setup, plan.length);
+      continue;
+    }
+    const nameEn = unit.flags?.indian === true
+      ? "Indian army"
+      : unit.flags?.arab === true
+        ? "Arab army"
+        : unitKindLabel(unit.kind, "en");
+    const nameZh = unit.flags?.indian === true
+      ? "印度军团"
+      : unit.flags?.arab === true
+        ? "阿拉伯军团"
+        : unitKindLabel(unit.kind, "zh_CN");
+    const position = `${unitIndex + 1}/${plan.length}`;
+    openDecision(G, ctx, decision(
+      "gwDeployUnit",
+      power,
+      `Secretly deploy your ${nameEn} to a legal space (${position})`,
+      candidates.map((space) => option(
+        space,
+        spaceLabel(space, "en"),
+        {space},
+        false,
+        spaceLabel(space, "zh_CN"),
+      )),
+      {unitIndex, kind: unit.kind},
+      undefined,
+      `秘密部署你的${nameZh}到合法空间（${position}）`,
+    ));
+    return true;
+  }
+  materialiseAltGwDeployment(G, def);
+  return false;
+};
+
+/**
+ * Advance the alternate-GW printed setup procedure after step 2 (build points):
+ * step 3 key picks in turn order, step 4 manpower from the final control
+ * markers, then step 5 secret deployment.  Returns true when a decision opened.
+ */
+export const openAltGwSetupDecision = (G: ImperialElegyState, ctx?: Ctx): boolean => {
+  const setup = G.altGwSetup;
+  if (setup === undefined || setup.done === true) return false;
+  const def = scenarioDefOf(G);
+  if (!def.special.altGw) {
+    setup.done = true;
+    return false;
+  }
+  if (setup.keysDone !== true) {
+    if (openAltGwKeyDecision(G, ctx, def)) return true;
+  }
+  return openAltGwDeployDecision(G, ctx, def);
+};
+
+/** Record one step-5 secret deployment pick; false when the option is not legal for the current unit. */
+export const chooseAltGwDeploySpace = (
+  G: ImperialElegyState,
+  power: Power,
+  space: SpaceId,
+): boolean => {
+  const setup = G.altGwSetup;
+  if (!setup || setup.done === true || setup.deployStarted !== true) return false;
+  if (setup.deployPowerIndex === undefined) return false;
+  if (POWERS[setup.deployPowerIndex] !== power) return false;
+  const def = scenarioDefOf(G);
+  if (!def.special.altGw) return false;
+  const plan = altGwDeployPlan(def, power);
+  const unitIndex = setup.deployUnitIndex ?? 0;
+  const unit = plan[unitIndex];
+  if (unit === undefined) return false;
+  const picks = stagedAltGwPicks(G, power);
+  if (picks.length !== unitIndex) return false;
+  if (!altGwDeployCandidates(G, power, unit, plan, picks).includes(space)) return false;
+  picks.push(space);
+  saveStagedAltGwPicks(G, power, picks);
+  advanceAltGwDeployCursor(setup, plan.length);
+  return true;
 };
 
 /** The spaces a scenario hands to a minor power's control (IMP markers). */
