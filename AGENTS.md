@@ -9,19 +9,37 @@
 
 ## 2. 分支管理
 
+开始实现前，必须先拉取并同步远程最新代码；远程更新完成前不得开始编写或修改代码。
+
 开发前：
 
-1. 检查当前分支与工作区状态。
-2. 从远程更新基线分支。
-3. 创建或切换到专用功能分支。
+1. 检查当前分支与工作区状态（`git status`、`git branch --show-current`）。有未提交的无关改动时先妥善处理，不要覆盖或丢弃。
+2. 拉取远程更新并清理失效引用：`git fetch origin --prune`。
+3. 更新基线分支：基线以仓库默认分支为准（本仓库为 `origin/master`，可用 `git symbolic-ref --short refs/remotes/origin/HEAD` 确认），将本地 `master` 快进到 `origin/master`。
+4. 创建或切换到专用功能分支：
+   - 当前在 `master` 或分离 HEAD 上：从最新 `origin/master` 创建功能分支。
+   - 已在功能分支上：继续使用该分支，并先把最新 `origin/master` 合入或 rebase 到该分支，冲突在功能分支上解决。
+5. 确认功能分支已包含最新远程基线后，才开始实现。
 
 分支命名：`feature/<description>`、`fix/<description>`、`refactor/<description>`、`test/<description>`。
 
 示例：
 
 ```shell
-git fetch origin
-git switch -c feature/user-authentication origin/main
+git fetch origin --prune
+git switch master
+git pull --ff-only origin master
+git switch -c feature/user-authentication origin/master
+```
+
+已在功能分支上时：
+
+```shell
+git fetch origin --prune
+git switch master
+git pull --ff-only origin master
+git switch feature/<description>
+git merge origin/master        # 或 git rebase origin/master
 ```
 
 已在功能分支上时继续使用该分支。
@@ -58,7 +76,7 @@ git switch -c feature/user-authentication origin/main
 2. 运行本地轻量测试。
 3. 检查 `git diff` 与 `git status`。
 4. 提交改动。
-5. 推送功能分支。
+5. 推送前确认已包含最新远程基线（`git fetch origin --prune`，落后于 `origin/master` 时先同步并重跑本地轻量检查），再推送功能分支。
 6. 触发对应 workflow（或使用仓库自动的 push 触发）。
 7. 等待远程 workflow 完成。
 8. 获取并检查完整测试结果。
