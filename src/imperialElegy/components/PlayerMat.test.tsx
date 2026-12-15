@@ -52,6 +52,9 @@ test("the mat prints the player display's numbers and slots", () => {
   expect(html).toContain("0/2");
   expect(html).toContain('data-testid="ie-mat-display"');
   expect(html).toContain("印刷面板");
+  // One printed-display entry only: the feature band no longer repeats it.
+  expect(html.split('data-testid="ie-mat-display"').length - 1).toBe(1);
+  expect(html).not.toContain("ie-features-display");
 });
 
 test("the mat prints the printed power-projection track and its sources", () => {
@@ -70,19 +73,26 @@ test("the reserve limit is the engine's Reserve Armies holding box", () => {
   const G = game();
   const html = render(G);
   // 7.3: the lower of manpower or industry, not the industry level alone.
-  expect(html).toContain(`${G.powers.GE.reserves.length}<small>/${reserveAllowance(G, "GE")}</small>`);
+  expect(html).toContain(`<dt>预备军</dt><dd>${G.powers.GE.reserves.length}/${reserveAllowance(G, "GE")}</dd>`);
   expect(html).toContain("人力与工业中较低者");
 });
 
-test("the chip row and the popover carry the same figures as the grid", () => {
+test("the scan layer holds the headline figures and the tracks fold underneath", () => {
   const html = render(game());
-  expect(html).toContain('data-testid="ie-mat-chips"');
+  // One overview, one folded detail; no duplicate chip row or popover, and no
+  // empty collapse toggle in the panel.
+  expect(html).toContain('data-testid="ie-mat-overview"');
+  expect(html).toContain('data-testid="ie-mat-details"');
+  expect(html).not.toContain('data-testid="ie-mat-chips"');
+  expect(html).not.toContain('data-testid="ie-mat-popover"');
+  expect(html).not.toContain('data-testid="ie-mat-toggle"');
   expect(html).toContain('data-testid="ie-mat-figures"');
-  expect(html).toContain('data-testid="ie-mat-popover"');
-  const chips = (html.match(/class="ie-chip"/g) ?? []).length;
   const figures = (html.match(/class="ie-mat-figure"/g) ?? []).length;
-  expect(chips).toBeGreaterThanOrEqual(6);
   expect(figures).toBeGreaterThanOrEqual(6);
+  expect(html).toContain('data-figure="vp"');
+  expect(html).toContain('data-figure="stability"');
+  expect(html).toContain('data-figure="manpower"');
+  expect(html).toContain('data-figure="industry"');
 });
 
 test("the Austrian mat prints the eight nationalities with rights and citizenship", () => {
@@ -184,7 +194,10 @@ test("the key track prints an MP under each box and stops at AUTO VICTORY", () =
   ]);
   expect(html).toContain("0–2: MP 1");
   expect(html).toContain("MP＝人力");
-  expect(html).toContain("自动胜利 15");
+  // The panel prints the auto-victory threshold as a figure ("5/15"), not only as
+  // the AUTO VICTORY box on the track.
+  expect(html).toContain('data-testid="ie-mat-autowin-keys"');
+  expect(html).toContain(`自动胜利门槛 领土关键区 ${G.powers.GE.territorialKeys}/15`);
 });
 
 test("the UK prints its Colonial Keys track with the open-ended 17+ box", () => {
@@ -217,14 +230,14 @@ test("the draw figure is the engine's 10.2 count, not the industry column", () =
   const html = render(G);
   const draw = cardsToDraw(G, "GE");
   expect(html).toContain('data-testid="ie-mat-draw"');
-  expect(html).toContain(`>${draw}<small> 张卡</small>`);
-  // The data chip line carries it too, so a collapsed mat still reads it.
-  expect(html).toContain(`抽牌 ${draw}`);
+  // The overview prints the engine's count; the detail card names its inputs.
+  expect(html).toContain(`<dt>抽牌</dt><dd>${draw} 张卡</dd>`);
 });
 
-test("the national characteristics are folded under the tracks", () => {
+test("the national rules live once, in the feature band", () => {
   const html = render(game());
-  expect(html).toContain('data-testid="ie-mat-characteristics"');
+  expect(html).not.toContain('data-testid="ie-mat-characteristics"');
+  expect(html).toContain('data-testid="ie-feature-rules"');
   expect(html).toContain("运动战");
 });
 
@@ -242,16 +255,16 @@ test("only the displays that print a secondary manpower track show one", () => {
   // only the UK and OT displays print those ladders; a German mat must not claim "2/0".
   const G = game();
   const german = render(G, "GE");
-  expect(german).not.toContain("人力 <b>2/0</b>");
-  expect(german).toContain("人力 <b>2</b>");
+  expect(german).not.toContain("<dt>人力</dt><dd>2/0</dd>");
+  expect(german).toContain(`<dt>人力</dt><dd>${G.powers.GE.manpower}</dd>`);
   expect(german).not.toContain("阿拉伯关键区");
-  expect(german).toContain(`<b>${G.powers.GE.manpower}</b>`);
+  expect(german).toContain("<dt>殖民地关键区</dt><dd>");
 
   const british = render(G, "UK");
-  expect(british).toContain("人力 <b>3/1</b>");
-  expect(british).toContain("殖民地关键区 <b>7</b>");
+  expect(british).toContain("<dt>人力</dt><dd>3/1</dd>");
+  expect(british).toContain("<dt>殖民地关键区</dt><dd>7</dd>");
 
   const ottoman = render(G, "OT");
-  expect(ottoman).toContain("人力 <b>3/1</b>");
-  expect(ottoman).toContain("阿拉伯关键区 <b>5</b>");
+  expect(ottoman).toContain("<dt>人力</dt><dd>3/1</dd>");
+  expect(ottoman).toContain("<dt>阿拉伯关键区</dt><dd>5</dd>");
 });

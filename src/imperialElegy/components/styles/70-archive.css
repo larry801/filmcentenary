@@ -253,6 +253,26 @@ body.ie-map-fullscreen .ie-board > .ie-seat-strip { display: none; }
   .ie-turn-slot { grid-area: 1 / 3; display: flex; flex-direction: column; border-left: 1px solid var(--ie-gilt); }
   .ie-board .ie-table[data-orders-open="false"] { grid-template-columns: var(--ie-nav-width) minmax(0, 1fr); }
   .ie-turn-slot[data-open="false"] { display: none; }
+  /* The player panel and the archive share the right column: opening the panel
+     folds the archive away and gives the panel the map's third column. */
+  .ie-board .ie-table[data-player-panel="true"] {
+    grid-template-columns: var(--ie-nav-width, 72px) minmax(0, 1fr) clamp(300px, 28vw, 380px);
+  }
+  .ie-board .ie-table[data-player-panel="true"] .ie-turn-slot { display: none; }
+  .ie-board .ie-table[data-player-panel="true"] .ie-player-panel {
+    grid-area: 1 / 3 / -1;
+    display: flex;
+    max-height: 100%;
+    min-height: 0;
+  }
+  body.ie-map-fullscreen .ie-table[data-player-panel="true"] { --ie-nav-width: 0px; }
+  body.ie-map-fullscreen .ie-table[data-player-panel="true"] .ie-desktop-nav { display: none; }
+  .ie-nav-tools button[aria-expanded="true"] {
+    background: var(--ie-paper);
+    color: var(--ie-felt);
+    font-weight: 700;
+    box-shadow: inset 4px 0 var(--ie-gilt);
+  }
   .ie-table > .ie-next-bar {
     position: absolute;
     bottom: 48px;

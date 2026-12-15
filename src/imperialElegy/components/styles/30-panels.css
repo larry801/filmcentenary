@@ -836,9 +836,49 @@
 
 .ie-power-name { font-size: var(--ie-font-xs); color: var(--ie-brass-soft); letter-spacing: .04em; }
 
-.ie-power-stat { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.ie-power-stats { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 0; }
 
-.ie-power-stat span { font-size: var(--ie-font-xs); background: var(--ie-panel-3); border: 1px solid var(--ie-rule-strong); border-radius: var(--ie-radius-sm); padding: 1px 5px; }
+.ie-power-stats-primary,
+.ie-power-stats-secondary { display: grid; gap: 2px; }
+
+.ie-power-stats-primary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.ie-power-stats-secondary { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+
+.ie-power-metric {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 2px 5px;
+  border: 1px solid var(--ie-rule);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel);
+}
+
+.ie-power-stats-primary .ie-power-metric { border-color: var(--ie-rule-strong); background: var(--ie-panel-3); }
+
+.ie-power-metric > dt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ie-font-xs);
+  color: var(--ie-on-dark-muted);
+}
+
+.ie-power-metric > dd {
+  margin: 0;
+  font-size: var(--ie-font-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ie-on-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.ie-power-stats-primary .ie-power-metric > dd { font-size: var(--ie-font-md); font-weight: 700; }
+
+.ie-power-metric > dd b { font-weight: 700; }
+
+.ie-power-metric[data-leader="true"] > dd { color: var(--ie-ok-text-dark); }
 
 .ie-power-chips { margin-top: 3px; }
 
@@ -1181,13 +1221,6 @@
 .ie-turn-body .ie-log { height: auto; max-height: none; }
 
 /* ---------------------------------------------------------------- player mat */
-/* In the drawer the mat is a page-wide figure sheet, not a column. */
-.ie-ref-mat .ie-mat { height: auto; max-height: none; }
-.ie-ref-mat .ie-mat-grid, .ie-ref-mat .ie-mat-slots, .ie-ref-mat .ie-mat-characteristics,
-.ie-ref-mat .ie-mat-display { display: flex; }
-.ie-ref-mat .ie-mat-chips { display: none; }
-.ie-ref-mat-title { margin: 0 0 4px; font-size: var(--ie-font-xs); font-weight: 600; color: var(--ie-on-dark-2); }
-
 .ie-mat {
   position: relative;
   display: flex;
@@ -1216,19 +1249,6 @@
 
 .ie-mat-flag { font-size: var(--ie-font-xs); color: var(--ie-warn-text-dark); }
 
-.ie-mat-toggle {
-  margin-left: auto;
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--ie-rule-strong);
-  border-radius: var(--ie-radius-sm);
-  background: var(--ie-panel);
-  color: var(--ie-brass-soft);
-  cursor: pointer;
-}
-
 .ie-mat-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1237,20 +1257,12 @@
   min-height: 0;
 }
 
-.ie-mat[data-collapsed="true"] .ie-mat-display { display: none; }
-
 /* The strip is one key per line: label on the left, number on the right. */
 .ie-mat-figure { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 6px; padding: 1px 6px; }
 
 .ie-mat-figure-label { max-width: 62%; font-size: var(--ie-font-xs); }
 
 .ie-mat-figure-value { font-size: var(--ie-font-sm); }
-
-.ie-mat-chips { display: none; flex-wrap: wrap; gap: 4px; font-size: var(--ie-font-xs); color: var(--ie-on-dark-2); }
-
-.ie-mat-chips b { color: var(--ie-on-dark); font-variant-numeric: tabular-nums; }
-
-.ie-mat[data-collapsed="true"] .ie-mat-chips { display: flex; }
 
 .ie-mat-tracks { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
@@ -1316,14 +1328,6 @@
 /* The rules notes the display prints beside a track ("End Phase: roll ≥ 5"). */
 .ie-mat-hintnote { font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); line-height: 1.25; }
 
-.ie-mat-characteristics { font-size: var(--ie-font-xs); color: var(--ie-on-dark-2); }
-
-.ie-mat-characteristics > summary { cursor: pointer; color: var(--ie-on-dark-2); }
-
-.ie-mat-characteristics ul { margin: 3px 0 0; padding-left: 14px; }
-
-.ie-mat-characteristics li { margin-bottom: 2px; line-height: 1.35; }
-
 .ie-mat-figure {
   display: flex;
   flex-direction: column;
@@ -1387,16 +1391,6 @@
 
 .ie-mat-display:hover { border-color: var(--ie-brass); color: var(--ie-on-dark); }
 
-.ie-mat-popover { display: none; }
-
-.ie-mat[data-collapsed="true"] .ie-mat-slots { display: none; }
-
-.ie-mat-popover dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 0; font-size: var(--ie-font-xs); }
-
-.ie-mat-popover dt { color: var(--ie-on-dark-muted); }
-
-.ie-mat-popover dd { margin: 0; color: var(--ie-on-dark); }
-
 .ie-score-panel h4 { margin: 0 0 2px; font-size: var(--ie-font-sm); color: var(--ie-on-dark); }
 
 .ie-score-panel p { margin: 0 0 6px; }
@@ -1421,15 +1415,6 @@
 
 /* ---------------------------------------------------------------- responsive: 900-1099 */
 @media (max-width: 1099px) {
-  .ie-mat-grid, .ie-mat-slots, .ie-mat-characteristics, .ie-mat-display { display: none; }
-  .ie-mat-toggle { display: grid; }
-  .ie-mat::before {
-    content: attr(data-chips);
-    display: none;
-  }
-  .ie-mat-chips { display: flex; gap: 4px; flex-wrap: wrap; font-size: var(--ie-font-xs); }
-  .ie-mat-chips b { color: var(--ie-on-dark); font-variant-numeric: tabular-nums; }
-  .ie-mat[data-collapsed="false"] .ie-mat-popover { display: block; position: absolute; left: 0; bottom: 100%; z-index: 40; margin-bottom: 4px; padding: var(--ie-space-2); border: 1px solid var(--ie-brass); border-radius: var(--ie-radius-md); background: var(--ie-panel); box-shadow: var(--ie-shadow-2); }
   .ie-track-badges { display: none; }
 }
 

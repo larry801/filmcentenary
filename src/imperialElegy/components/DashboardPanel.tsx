@@ -1,84 +1,158 @@
+/**
+ * The six-power overview: one card per power, its own national characteristics
+ * first and the public counters underneath, so the six can be compared sideways.
+ *
+ * Which of these are private is the caller's call: `DashboardPanel` prints the
+ * home card, the industry card, the CP chain and the seat's own National Goals for
+ * the viewer's own card only, so the overview is identical for every reader and
+ * never leaks a seat's private cards.
+ */
 import React from "react";
 import {ImperialElegyState, Power} from "../types";
 import {POWER_DEFS} from "../constant/powers";
 import {GOALS_BY_ID} from "../constant/goals";
 import {IEBadge, IEChip, IEPanel} from "./theme";
 import {RuleRef} from "./RuleRef";
-import {ieT} from "./i18n";
+import type {IEStrings} from "./i18n";
 import {POWER_KEYS, bi, powerOrMinorLabel} from "./boardHelpers";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import {powerProjectionHint} from "./flashpointHints";
+import {NationalFeatureSummary} from "./NationalFeatures";
 
 export interface DashboardPanelProps {
   G: ImperialElegyState;
   active: Power;
   viewer: Power | null;
   locale: "en" | "zh_CN";
-  t: ReturnType<typeof ieT>;
+  t: IEStrings;
   handCounts: Partial<Record<Power, number>>;
   goalCounts: Partial<Record<Power, number>>;
   homeCardTitle: (id: string) => string;
   minorMarkerRows: [string, number][];
 }
 
-export const DashboardPanel = ({G, active, viewer, locale, t, handCounts, goalCounts, homeCardTitle, minorMarkerRows}: DashboardPanelProps) => (
-  <IEPanel title={t.dashboard}>
-    <div className="ie-dashboard">
-      {POWER_KEYS.map((p) => {
-        const def = POWER_DEFS[p];
-        const state = G.powers[p];
-        // 3.3.1: projection is public (the flashpoint summary awards domination).
-        const projection = powerProjectionHint(G, p, locale);
-        return (
-          <div key={p} className={`ie-power ${p === active ? "active" : ""} ${state.eliminated ? "eliminated" : ""}`} data-testid={`ie-power-${p}`}>
-            <div className="ie-power-head">
-              <span className="ie-power-name">{seatPowerName(t, p, locale, auFormedForState(G))}</span>
-              <span>
-                {state.eliminated && <IEBadge tone="warn">{t.eliminated}</IEBadge>}
-                <IEBadge tone={p.toLowerCase()}>{state.alliance === "neutral" ? t.neutral : state.alliance}</IEBadge>
-              </span>
-            </div>
-            <div className="ie-power-stat">
-              <span>{t.stability} {state.stability}</span>
-              <span>{t.manpower} {state.manpower}{state.secondaryManpower !== undefined ? `/${state.secondaryManpower}` : ""}</span>
-              <span>{t.industry} {state.industry}</span>
-              <span>{t.territorialKeys} {state.territorialKeys}</span>
-              <span>{t.colonialKeys} {state.colonialKeys}</span>
-              <span
-                data-testid={`ie-dash-projection-${p}`}
-                data-leader={projection.dominates ? "true" : undefined}
-                title={`${projection.detail} — ${projection.standing}`}
-              >
-                {bi(locale, "Power projection", "力量投射")} {projection.dominates ? <b>{projection.value}</b> : projection.value}
-              </span>
-              {state.arabKeys !== undefined && <span>{t.arabKeys} {state.arabKeys}</span>}
-              <span>{t.vp} {state.vp}</span>
-              <span>{t.reserves} {state.reserves.length}</span>
-              {/* 25.1 discards every action card at the outbreak, so hand size
-                  (and the 12.14 chain chip) stops printing in the Great War. */}
-              {!G.gw?.active && <span data-testid={`ie-dash-hand-${p}`}>{t.hand} {handCounts[p] ?? state.hand.length}</span>}
-              <span>{t.goals} {goalCounts[p] ?? state.goals.length}</span>
-              {/* 8.0's track freezes into `G.gw`'s rosters at the outbreak. */}
-              {!G.gw?.active && (
-                <span data-testid={`ie-dash-mpit-${p}`}>{t.mpit} {state.mpit.te}/{state.mpit.ta}/{state.mpit.neutral}</span>
-              )}
-            </div>
-            <div className="ie-power-chips">
-              {state.selectedHomeCard && <IEChip>{t.homeCard}: {homeCardTitle(state.selectedHomeCard)}</IEChip>}
-              {p === viewer && state.industryCard && <IEChip>{t.industryCard}: {homeCardTitle(state.industryCard)}</IEChip>}
-              {p === viewer && !G.gw?.active && state.cpChain.length > 0 && <IEChip>{t.cpChainCard}: {state.cpChain.map(homeCardTitle).join(", ")}</IEChip>}
-              {p === viewer && state.goals.map((g) => <IEChip key={g}>{locale === "zh_CN" ? GOALS_BY_ID[g]?.titleZh : GOALS_BY_ID[g]?.title}</IEChip>)}
-            </div>
-            <details>
-              <summary className="ie-muted">{t.characteristics}</summary>
-              <ul className="ie-characteristics-list">
-                {def.characteristics.map((c, i) => <li key={i}>{locale === "zh_CN" ? c.zh : c.en}</li>)}
-              </ul>
-            </details>
+/** One power's public card: name and badges, national characteristics, then counters. */
+export const PowerOverviewCard = ({G, power: p, active, viewer, locale, t, handCounts, goalCounts, homeCardTitle}: {
+  G: ImperialElegyState;
+  power: Power;
+  active: Power;
+  viewer: Power | null;
+  locale: "en" | "zh_CN";
+  t: IEStrings;
+  handCounts: Partial<Record<Power, number>>;
+  goalCounts: Partial<Record<Power, number>>;
+  homeCardTitle: (id: string) => string;
+}) => {
+  const def = POWER_DEFS[p];
+  const state = G.powers[p];
+  // 3.3.1: projection is public (the flashpoint summary awards domination).
+  const projection = powerProjectionHint(G, p, locale);
+  const own = p === viewer;
+  return (
+    <div
+      key={p}
+      className={`ie-power${p === active ? " active" : ""}${state.eliminated ? " eliminated" : ""}`}
+      data-testid={`ie-power-${p}`}
+      data-own={own ? "true" : "false"}
+    >
+      <div className="ie-power-head">
+        <span className={`ie-power-pip ie-power-pip-${p.toLowerCase()}`} aria-hidden="true"/>
+        <span className="ie-power-name">{seatPowerName(t, p, locale, auFormedForState(G))}</span>
+        <span>
+          {state.eliminated && <IEBadge tone="warn">{t.eliminated}</IEBadge>}
+          <IEBadge tone={p.toLowerCase()}>{state.alliance === "neutral" ? t.neutral : state.alliance}</IEBadge>
+        </span>
+      </div>
+      {/* The seat's own rules lead the card, then the public counters. */}
+      <NationalFeatureSummary G={G} power={p} locale={locale}/>
+      <dl className="ie-power-stats" data-testid={`ie-power-stats-${p}`}>
+        {/* The figures a player compares sideways first. */}
+        <div className="ie-power-stats-primary">
+          <div className="ie-power-metric"><dt>{t.stability}</dt><dd>{state.stability}</dd></div>
+          <div className="ie-power-metric">
+            <dt>{t.manpower}</dt>
+            <dd>{state.manpower}{state.secondaryManpower !== undefined ? `/${state.secondaryManpower}` : ""}</dd>
           </div>
-        );
-      })}
+          <div className="ie-power-metric"><dt>{t.industry}</dt><dd>{state.industry}</dd></div>
+          <div className="ie-power-metric"><dt>{t.vp}</dt><dd>{state.vp}</dd></div>
+        </div>
+        {/* The rest of the public record, in a quieter two-column grid. */}
+        <div className="ie-power-stats-secondary">
+          <div className="ie-power-metric"><dt>{t.territorialKeys}</dt><dd>{state.territorialKeys}</dd></div>
+          <div className="ie-power-metric"><dt>{t.colonialKeys}</dt><dd>{state.colonialKeys}</dd></div>
+          {state.arabKeys !== undefined && (
+            <div className="ie-power-metric"><dt>{t.arabKeys}</dt><dd>{state.arabKeys}</dd></div>
+          )}
+          <div
+            className="ie-power-metric"
+            data-testid={`ie-dash-projection-${p}`}
+            data-leader={projection.dominates ? "true" : undefined}
+            title={`${projection.detail} — ${projection.standing}`}
+          >
+            <dt>{bi(locale, "Power projection", "力量投射")}</dt>
+            <dd>{projection.dominates ? <b>{projection.value}</b> : projection.value}</dd>
+          </div>
+          <div className="ie-power-metric"><dt>{t.reserves}</dt><dd>{state.reserves.length}</dd></div>
+          {/* 25.1 discards every action card at the outbreak, so hand size
+              (and the 12.14 chain chip) stops printing in the Great War. */}
+          {!G.gw?.active && (
+            <div className="ie-power-metric" data-testid={`ie-dash-hand-${p}`}>
+              <dt>{t.hand}</dt><dd>{handCounts[p] ?? state.hand.length}</dd>
+            </div>
+          )}
+          <div className="ie-power-metric"><dt>{t.goals}</dt><dd>{goalCounts[p] ?? state.goals.length}</dd></div>
+          {/* 8.0's track freezes into `G.gw`'s rosters at the outbreak. */}
+          {!G.gw?.active && (
+            <div className="ie-power-metric" data-testid={`ie-dash-mpit-${p}`}>
+              <dt>{t.mpit}</dt><dd>{state.mpit.te}/{state.mpit.ta}/{state.mpit.neutral}</dd>
+            </div>
+          )}
+        </div>
+      </dl>
+      <div className="ie-power-chips">
+        {state.selectedHomeCard && <IEChip>{t.homeCard}: {homeCardTitle(state.selectedHomeCard)}</IEChip>}
+        {own && state.industryCard && <IEChip>{t.industryCard}: {homeCardTitle(state.industryCard)}</IEChip>}
+        {own && !G.gw?.active && state.cpChain.length > 0 && <IEChip>{t.cpChainCard}: {state.cpChain.map(homeCardTitle).join(", ")}</IEChip>}
+        {own && state.goals.map((g) => <IEChip key={g}>{locale === "zh_CN" ? GOALS_BY_ID[g]?.titleZh : GOALS_BY_ID[g]?.title}</IEChip>)}
+      </div>
+      <details>
+        <summary className="ie-muted">{t.characteristics}</summary>
+        <ul className="ie-characteristics-list">
+          {def.characteristics.map((c, i) => <li key={i}>{locale === "zh_CN" ? c.zh : c.en}</li>)}
+        </ul>
+      </details>
     </div>
+  );
+};
+
+/** The six cards, without the page chrome: the player panel renders this itself. */
+export const PowerOverviewGrid = ({G, active, viewer, locale, t, handCounts, goalCounts, homeCardTitle}: Omit<DashboardPanelProps, "minorMarkerRows">) => (
+  <div className="ie-dashboard" data-testid="ie-dashboard">
+    {POWER_KEYS.map((p) => (
+      <PowerOverviewCard
+        key={p}
+        G={G}
+        power={p}
+        active={active}
+        viewer={viewer}
+        locale={locale}
+        t={t}
+        handCounts={handCounts}
+        goalCounts={goalCounts}
+        homeCardTitle={homeCardTitle}
+      />
+    ))}
+  </div>
+);
+
+/** The public rows under the six cards: revealed National Goals and the war-reparation markers. */
+export const DashboardPublicRows = ({G, locale, t, minorMarkerRows}: {
+  G: ImperialElegyState;
+  locale: "en" | "zh_CN";
+  t: IEStrings;
+  minorMarkerRows: [string, number][];
+}) => (
+  <>
     <div className="ie-inline ie-dashboard-row" data-testid="ie-revealed-goals">
       <span className="ie-section-title">{t.revealedGoals}:</span>
       {(G.revealedGoals ?? []).length === 0
@@ -105,5 +179,15 @@ export const DashboardPanel = ({G, active, viewer, locale, t, handCounts, goalCo
           </span>
         ))}
     </div>
+  </>
+);
+
+export const DashboardPanel = ({G, active, viewer, locale, t, handCounts, goalCounts, homeCardTitle, minorMarkerRows}: DashboardPanelProps) => (
+  <IEPanel title={t.dashboard}>
+    <PowerOverviewGrid
+      G={G} active={active} viewer={viewer} locale={locale} t={t}
+      handCounts={handCounts} goalCounts={goalCounts} homeCardTitle={homeCardTitle}
+    />
+    <DashboardPublicRows G={G} locale={locale} t={t} minorMarkerRows={minorMarkerRows}/>
   </IEPanel>
 );

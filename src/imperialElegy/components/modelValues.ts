@@ -1,3 +1,5 @@
+import type {PlayerPanelTabId} from "./PlayerPanel";
+
 /** Types for the board model's value bag (`useBoardModel`), grouped by `boardSlices.ts`; type-only imports keep the hook, React and the rules out of a consumer's graph. */
 import type {ImperialElegyState, PendingOption, Power, SpaceId, Unit} from "../types";
 import type {SeatUi} from "./seatUiContext";
@@ -16,8 +18,12 @@ export type T = ReturnType<typeof ieStringsFor>;
 export type Decision = {allowed: boolean; reasons: string[]} | null;
 export type CostedDecision = {allowed: boolean; cost: number; reasons: string[]} | null;
 export type SetState<T> = (value: T | ((previous: T) => T)) => void;
-/** The phone bottom sheet's tabs; the dock shows one body at a time. */
-export type MobileTab = "orders" | "hand" | "mat" | "log" | "war";
+/**
+ * The phone dock's bodies. `panel` is the player panel, whose two views (my mat and
+ * the six-power overview) switch inside it; it replaced the old `mat` tab when the
+ * mat moved out of the reference drawer.
+ */
+export type MobileTab = "orders" | "hand" | "panel" | "log" | "war";
 
 export type TargetIntentLike =
   | "redeploy" | "landBattle" | "navalBattle" | "amphibious" | "navalTransport"
@@ -466,6 +472,11 @@ export interface ModelValues {
   /** Reference drawer state (the drawer is a portal-like overlay of the board). */
   refAnchor: string | null;
   setRefAnchor: SetState<string | null>;
+  /** The independent player panel: its open state, its body and the phone's switch. */
+  playerPanelOpen: boolean;
+  setPlayerPanelOpen: SetState<boolean>;
+  playerPanelTab: PlayerPanelTabId;
+  setPlayerPanelTab: SetState<PlayerPanelTabId>;
   /** The pending rejection toast (phase 1); null while there is nothing to say. */
   toast: {title: string; body?: string; tone: "info" | "warn" | "error"} | null;
   dismissToast: () => void;

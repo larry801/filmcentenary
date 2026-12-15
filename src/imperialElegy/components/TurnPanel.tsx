@@ -17,7 +17,7 @@ export interface TurnPanelProps {
   warBadge?: React.ReactNode;
   tabs: {
     hand?: React.ReactNode;
-    mat?: React.ReactNode;
+    panel?: React.ReactNode;
     action: React.ReactNode;
     war: React.ReactNode;
     log: React.ReactNode;
@@ -38,14 +38,14 @@ export const TurnPanel = ({
     if (onTabChange) onTabChange(key);
     else setInternal(key);
   };
-  const keys = ["action", ...(tabs.hand ? ["hand"] : []), "war", "log", ...(tabs.mat ? ["mat"] : [])];
+  const keys = ["action", ...(tabs.hand ? ["hand"] : []), ...(tabs.panel ? ["panel"] : []), "war", "log"];
   const selected = keys.includes(active) ? active : "action";
   const roving = useRovingTabs(keys, selected, choose);
 
   const labels: Record<string, string> = {
     action: hasDecision ? bi(locale, "Decision", "决策") : bi(locale, "Orders", "指令"),
     hand: bi(locale, "Hand", "手牌"),
-    mat: bi(locale, "Mat", "面板"),
+    panel: bi(locale, "Panel", "面板"),
     war: bi(locale, "War", "战局"),
     log: bi(locale, "Log", "记录"),
   };

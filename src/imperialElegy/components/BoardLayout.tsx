@@ -29,7 +29,10 @@ import {TrackStrip} from "./TrackStrip";
 import {TurnPanel} from "./TurnPanel";
 import {PlayerMat} from "./PlayerMat";
 import {ReferenceDrawer} from "./ReferenceDrawer";
-import {CHARTS} from "./ChartLightbox";
+import {CHARTS, ChartLightbox, type ChartEntry} from "./ChartLightbox";
+import {
+  PlayerPanel, PlayerPanelBody, PlayerPanelTabStrip, playerPanelChart, playerPanelTabs, resolvePlayerPanelTab, type PlayerPanelTabId,
+} from "./PlayerPanel";
 import {NationalActionsPanel} from "./NationalActionsPanel";
 import {AmphibiousPanel, NavalTransportPanel, NavalInterceptPanel} from "./NavalPanel";
 import {WarPanel} from "./WarPanel";
@@ -614,6 +617,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     homeChoice, goalChoice, homeCardDialogOpen, setHomeCardDialogOpen,
     optionLabel, optionFace, optionAction, canDecline, jihadDecision, jihadReason, doAction,
     moves, mapHint, cpBudget, canSpend, canDecide, refAnchor, setRefAnchor, toast, dismissToast, goalCounts,
+    playerPanelOpen, setPlayerPanelOpen, playerPanelTab, setPlayerPanelTab, handCounts, minorMarkerRows, homeCardTitle,
     isPhone, mobileTab, setMobileTab, trayOpen, setTrayOpen, trayExpanded, setTrayExpanded, isCurrentSeat,
     panelOpen, setPanelOpen, isBotViewer, canAct,
   } = core;
@@ -640,8 +644,13 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const openPage = React.useCallback((page: MobileTab) => {
     setMobileTab(page);
     if (isPhone) setTrayOpen(true);
-    else setPanelOpen(true);
-  }, [isPhone, setMobileTab, setTrayOpen, setPanelOpen]);
+    else {
+      // A desktop archive page and the player panel share the right column;
+      // navigating to a page folds the panel away.
+      setPlayerPanelOpen(false);
+      setPanelOpen(true);
+    }
+  }, [isPhone, setMobileTab, setTrayOpen, setPanelOpen, setPlayerPanelOpen]);
   const openOrders = React.useCallback(() => openPage("orders"), [openPage]);
   useDocumentLocale(locale, t.title);
   // Another seat's decision is read-only here and named rather than "waiting".
@@ -770,20 +779,17 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     writeShowUnavailable(open);
   };
 
-  // The phone's one bottom sheet: Orders / Hand / Mat / Log / War. Hand and Mat are
-  // for a seated viewer; War is always offered since declarations happen there.
+  // The phone's one bottom sheet: Orders / Hand / Panel / Log / War. Hand is
+  // private to the current seat; the player panel is public (a spectator reads
+  // its six-power overview); War is always offered while declarations happen.
   const mobileTabs: MobileDockTab[] = [
     {
       key: "orders",
       label: decisionOwed ? bi(locale, "Decision", "决策") : bi(locale, "Orders", "指令"),
       badge: pending !== null && viewer !== null && pending.power === viewer ? "!" : undefined,
     },
-    ...(privateSeat
-      ? [
-          {key: "hand" as MobileTab, label: bi(locale, "Hand", "手牌")},
-          {key: "mat" as MobileTab, label: bi(locale, "Mat", "面板")},
-        ]
-      : []),
+    ...(privateSeat ? [{key: "hand" as MobileTab, label: bi(locale, "Hand", "手牌")}] : []),
+    {key: "panel" as MobileTab, label: bi(locale, "Panel", "面板")},
     {key: "log", label: bi(locale, "Log", "记录")},
     {
       key: "war" as MobileTab,
@@ -793,10 +799,81 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         : war.declarationWaiting ? "!" : undefined,
     },
   ];
-  // A hotseat switch can turn the seat into a spectator and Hand/Mat are private;
-  // the dock falls back to Orders, as the turn panel falls back to its Action tab.
-  const activeMobileTab: MobileTab =
-    (mobileTab === "hand" && !privateSeat) || (mobileTab === "mat" && (!privateSeat || !isPhone)) ? "orders" : mobileTab;
+  // A hotseat switch can turn the seat into a spectator and the hand is private;
+  // the dock falls back to Orders. The player panel stays available to everyone,
+  // showing the public overview to a spectator.
+  const activeMobileTab: MobileTab = mobileTab === "hand" && !privateSeat ? "orders" : mobileTab;
+
+  /**
+   * The player panel in both shells: the desktop right column and the phone
+   * dock's "panel" body. Both read the same model state, so the nav rail, the
+   * phone tab and Esc all agree, and the reference drawer — the other half of
+   * that pair — never stacks on top of it.
+   */
+  const playerPanelTabResolved: PlayerPanelTabId = resolvePlayerPanelTab(playerPanelTab, viewer);
+  const [playerLightbox, setPlayerLightbox] = React.useState<ChartEntry | null>(null);
+  const [playerRestoreToken, setPlayerRestoreToken] = React.useState(0);
+  const closePlayerLightbox = React.useCallback(() => {
+    setPlayerLightbox(null);
+    setPlayerRestoreToken((token) => token + 1);
+  }, []);
+  const playerPanelOpenView = (open: boolean) => {
+    setPlayerPanelOpen(open);
+    if (!open) {
+      setPlayerLightbox(null);
+      setPlayerRestoreToken((token) => token + 1);
+    }
+  };
+  const closePlayerPanel = () => playerPanelOpenView(false);
+  const togglePlayerPanel = () => {
+    if (playerPanelOpen) closePlayerPanel();
+    else setPlayerPanelOpen(true);
+  };
+  const openPlayerChart = React.useCallback((anchor: string) => {
+    const chart = playerPanelChart(anchor, locale);
+    if (chart !== null) setPlayerLightbox(chart);
+    else setRefAnchor(anchor);
+  }, [locale, setRefAnchor]);
+  // The mat is the viewer's own display; a spectator has none.
+  const playerMat = viewer !== null && core.me !== null ? (
+    <PlayerMat
+      G={G}
+      viewer={viewer}
+      me={core.me}
+      active={active}
+      locale={locale}
+      t={t}
+      // Every printed chart a mat names opens over the panel, not in the drawer.
+      onOpenChart={openPlayerChart}
+      onOpenDisplay={() => openPlayerChart(`display:${viewer}`)}
+    />
+  ) : undefined;
+  const playerPanelBody = (
+    <PlayerPanelBody
+      G={G}
+      viewer={viewer}
+      active={active}
+      locale={locale}
+      t={t}
+      mat={playerMat}
+      handCounts={handCounts}
+      goalCounts={goalCounts}
+      homeCardTitle={homeCardTitle}
+      minorMarkerRows={minorMarkerRows}
+      tab={playerPanelTabResolved}
+      visible={isPhone ? activeMobileTab === "panel" && trayOpen : playerPanelOpen}
+      restoreToken={playerRestoreToken}
+      tabStripPresent={isPhone ? activeMobileTab === "panel" : true}
+    />
+  );
+  const playerPanelSwitch = (
+    <PlayerPanelTabStrip
+      tabs={playerPanelTabs(viewer, locale)}
+      selected={playerPanelTabResolved}
+      onSelect={setPlayerPanelTab}
+      locale={locale}
+    />
+  );
 
   const displayMenu = (
     <DisplayMenu
@@ -841,7 +918,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       if (event.key === "Escape" || event.key === "Esc") {
         if (!mapFullscreen) return;
         if (choiceModalOpen || decisionModalOpen) return;
-        if ((!isPhone && panelOpen) || refAnchor !== null || chooser !== null) return;
+        if ((!isPhone && panelOpen) || playerPanelOpen || refAnchor !== null || chooser !== null) return;
         if (targeting !== null) return;
         // The Hand drawer takes the key first: one `Esc` closes it, a second leaves the
         // mode. A phone's sheet is its dock, whose `Esc` contract is the exit.
@@ -858,7 +935,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     return () => window.removeEventListener("keydown", onKey);
   }, [
     mapFullscreen, toggleMapFullscreen, choiceModalOpen, decisionModalOpen,
-    panelOpen, refAnchor, chooser, targeting, isPhone, trayOpen, setTrayOpen,
+    panelOpen, playerPanelOpen, refAnchor, chooser, targeting, isPhone, trayOpen, setTrayOpen,
   ]);
 
   // Esc closes the open left drawer, Orders first and then the hand. The
@@ -866,7 +943,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // drawer itself and leaves the mode on the next press); a reference, a chooser,
   // a targeting flow or a blocker dialog takes the key before the drawers do.
   React.useEffect(() => {
-    if (isPhone || !panelOpen || !mapFullscreen) return;
+    if (isPhone || !panelOpen || !mapFullscreen || playerPanelOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.key !== "Escape" || choiceModalOpen || decisionModalOpen) return;
       if (refAnchor !== null || chooser !== null || targeting !== null) return;
@@ -874,7 +951,27 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isPhone, panelOpen, mapFullscreen, setPanelOpen, choiceModalOpen, decisionModalOpen, refAnchor, chooser, targeting]);
+  }, [isPhone, panelOpen, mapFullscreen, playerPanelOpen, setPanelOpen, choiceModalOpen, decisionModalOpen, refAnchor, chooser, targeting]);
+
+  /**
+   * Esc closes the player panel, after the lightbox it opened: the lightbox owns
+   * the key while it is up (its own trap shuts it), so this only runs once it is
+   * gone. A blocker dialog, a chooser or a targeting flow takes the key first.
+   */
+  React.useEffect(() => {
+    if (!playerPanelOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== "Escape") return;
+      if (choiceModalOpen || decisionModalOpen || playerLightbox !== null) return;
+      if (refAnchor !== null || chooser !== null || targeting !== null) return;
+      event.preventDefault();
+      playerPanelOpenView(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [
+    playerPanelOpen, playerLightbox, choiceModalOpen, decisionModalOpen, refAnchor, chooser, targeting,
+  ]);
 
   const previousSheet = React.useRef<{tab: MobileTab; expanded: boolean} | null>(null);
   React.useEffect(() => {
@@ -1051,9 +1148,12 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const hud = mapFullscreen && (isPhone || !panelOpen) ? (
     <MapHud
       locale={locale}
+      panel={!isPhone ? {
+        open: playerPanelOpen,
+        onToggle: togglePlayerPanel,
+      } : undefined}
       tools={!isPhone ? {
         clear: () => interaction.dispatch({type: "reset"}),
-        mat: privateSeat ? () => setRefAnchor("mat") : undefined,
         rules: () => setRefAnchor("rules:sequence"),
         log: openLog,
       } : undefined}
@@ -1110,16 +1210,19 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       />
       {isPhone && nextBar}
       <div className="ie-table" data-lifting={targeting?.dragging || undefined}
-        data-orders-open={panelOpen && !isPhone}>
+        data-orders-open={panelOpen && !isPhone}
+        data-player-panel={!isPhone && playerPanelOpen ? "true" : "false"}>
         {!isPhone && <DesktopNav
           orders={orders}
           page={activeMobileTab}
-          open={panelOpen}
+          open={panelOpen && !playerPanelOpen}
           decision={decisionOwed}
           ownDecision={pending !== null && viewer !== null && pending.power === viewer}
           privateSeat={privateSeat}
           handCount={G.gw?.active ? undefined : hand.hand.length}
           declarationWaiting={war.declarationWaiting}
+          panelOpen={playerPanelOpen}
+          onTogglePanel={togglePlayerPanel}
           onOpen={openPage}
           onCollapse={() => setPanelOpen(false)}
           onClear={() => interaction.dispatch({type: "reset"})}
@@ -1200,6 +1303,30 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           />
         </div>
 
+        {/* The desktop player panel and the archive share the right column: while
+            the panel is open the archive is hidden and the map gives up its column.
+            It stays mounted (hidden while closed) so its bodies keep their scroll. */}
+        {!isPhone && (
+          <PlayerPanel
+            G={G}
+            viewer={viewer}
+            active={active}
+            locale={locale}
+            t={t}
+            mat={playerMat}
+            handCounts={handCounts}
+            goalCounts={goalCounts}
+            homeCardTitle={homeCardTitle}
+            minorMarkerRows={minorMarkerRows}
+            tab={playerPanelTabResolved}
+            onTab={setPlayerPanelTab}
+            open={playerPanelOpen}
+            onClose={closePlayerPanel}
+            spectatorNote={viewer === null}
+            restoreToken={playerRestoreToken}
+          />
+        )}
+
         <MobileDock
           open={trayOpen}
           expanded={trayExpanded}
@@ -1218,7 +1345,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             {!isPhone && <>
               <div className="ie-archive-heading">
                 <button type="button" className="ie-country-summary" data-testid="ie-country-summary"
-                  onClick={() => privateSeat ? setRefAnchor("mat") : setPublicPower(country)}>
+                  onClick={() => privateSeat ? setPlayerPanelOpen(true) : setPublicPower(country)}>
                   <strong><i className={`ie-power-pip ie-power-pip-${country.toLowerCase()}`}/>
                     {seatPowerName(t, country, locale, auFormedForState(G))} ›</strong>
                   {commandStats}
@@ -1243,9 +1370,13 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             activeTab={activeMobileTab === "orders" ? "action" : activeMobileTab}
             onTabChange={(tab) => setMobileTab(tab === "action" ? "orders" : tab as MobileTab)}
             tabs={{
-              mat: isPhone && privateSeat && (
-                <PlayerMat G={G} viewer={viewer} me={core.me} active={active} locale={locale} t={t}
-                  forceOpen onOpenReference={setRefAnchor}/>
+              // The phone's Panel body: the panel's two views switch inside the
+              // one sheet; the switcher stays pinned above the single scroller.
+              panel: isPhone && (
+                <div className="ie-player-phone" data-testid="ie-player-phone">
+                  {playerPanelSwitch}
+                  {playerPanelBody}
+                </div>
               ),
               hand: privateSeat && (
                 <HandRegion key={viewer} {...hand} locale={locale} t={t} open expanded={false}
@@ -1456,23 +1587,17 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       <ReferenceDrawer
         core={core}
         reference={reference}
-        mat={isPhone || !privateSeat || !core.me ? undefined : (
-          <PlayerMat
-            G={G}
-            viewer={viewer}
-            me={core.me}
-            active={active}
-            locale={locale}
-            t={t}
-            forceOpen
-            onOpenReference={(anchor) => setRefAnchor(anchor)}
-          />
-        )}
         open={refAnchor !== null}
         anchor={refAnchor}
         onOpen={(anchor) => setRefAnchor(anchor)}
         onClose={() => setRefAnchor(null)}
       />
+
+      {/* A chart opened from the player panel: over everything, shut by Esc, and
+          closing it leaves the panel and its scroll exactly where they were. */}
+      {playerLightbox !== null && (
+        <ChartLightbox chart={playerLightbox} locale={locale} onClose={closePlayerLightbox}/>
+      )}
     </>
   );
 };

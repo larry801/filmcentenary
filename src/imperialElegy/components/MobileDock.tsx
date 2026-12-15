@@ -1,8 +1,8 @@
 /**
  * The phone's single bottom sheet.
  *
- * Below 768 px the map and the turn panel / player mat / hand tray become one
- * sheet with a tab bar: Orders, Hand, Mat, Log (and War while a war runs).  The
+ * Below 768 px the map and the turn panel / player panel / hand tray become one
+ * sheet with a tab bar: Orders, Hand, Panel, Log (and War while a war runs).  The
  * sheet is controlled from outside (`BoardLayout` + `useBoardModel`), so this
  * component owns markup only:
  *
