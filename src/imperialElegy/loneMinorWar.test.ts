@@ -203,6 +203,7 @@ describe("15.4.2 maneuver and combat", () => {
   test("only the attacker takes impulses; the minor never moves or attacks", () => {
     const G = fresh();
     declareLoneWarOnDenmark(G);
+    expect(chooseWarAim(G, makeCtx([], seat("GE")), "conquest")).toBeUndefined();
     expect(startWarManeuver(G, makeCtx([], seat("GE")))).toBeUndefined();
 
     const war = G.war!;
@@ -256,6 +257,7 @@ describe("15.4.2 maneuver and combat", () => {
     const G = fresh();
     clearHands(G);
     declareLoneWarOnDenmark(G);
+    expect(chooseWarAim(G, makeCtx([], seat("GE")), "conquest")).toBeUndefined();
     expect(startWarManeuver(G, makeCtx([], seat("GE")))).toBeUndefined();
 
     placeUnit(G, "GE", "army", "hanover", 2);
@@ -320,6 +322,7 @@ describe("15.4.2 / 16.0 victory and settlement", () => {
   test("an attacker's surrender is a defensive result with no treaty for the non-player", () => {
     const G = fresh();
     declareLoneWarOnDenmark(G);
+    expect(chooseWarAim(G, makeCtx([], seat("GE")), "conquest")).toBeUndefined();
     expect(startWarManeuver(G, makeCtx([], seat("GE")))).toBeUndefined();
     const stability = G.powers.GE.stability;
     expect(surrender(G, makeCtx([], seat("GE")))).toBeUndefined();
@@ -356,6 +359,7 @@ describe("15.4.2 / 16.0 victory and settlement", () => {
     const G = fresh();
     clearHands(G);
     declareLoneWarOnDenmark(G);
+    expect(chooseWarAim(G, makeCtx([], seat("GE")), "conquest")).toBeUndefined();
     expect(startWarManeuver(G, makeCtx([], seat("GE")))).toBeUndefined();
     G.spaces["schleswig-holstein"].occupiedBy = "GE";
     G.war!.budgets.GE = 2; // 15.0: pass only at budget ≤ 2

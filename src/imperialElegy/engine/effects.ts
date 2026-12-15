@@ -74,7 +74,7 @@ import {
 } from "./rules";
 import {POLAND, isPolandIndependent, polishController, polishHasLoc, polishReserveIds} from "./poland";
 import {closeDecision, decision, openDecision, option} from "./pending";
-import {gwExhaustionTurnZero, removesAfterPlay} from "./playability";
+import {gwExhaustionTurnZero, removesAfterEvent, removesAfterPlay} from "./playability";
 import {influencePlacementProblem, minorAllianceProblem} from "./foreignAffairs";
 import {isIndependentMinor, nonPlayerAllianceRow, rollOffAidOrder} from "./limitedWar";
 import {BALKAN_MINORS} from "./crisisTable";
@@ -3674,6 +3674,10 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       G.powers.GE.flags.landDrm = 1;
       return true;
     }
+    case "dreyfusAffair": {
+      if (G.gw?.active !== true) G.powers.FR.flags.frLandDrm = -1;
+      return true;
+    }
     case "folieDeGrandeur": {
       // "Place a pacification marker in a space in Asia, Africa or North America
       // that France controls."
@@ -5766,8 +5770,8 @@ export const resolveCardDecision = (
       // "Gain a dreadnought and place it in a friendly port space in Europe."
       placeUnit(G, actor, "dreadnought", space, 2);
       // "Special: if this is the first card you play this turn, gain an
-      // additional dreadnought." `playCard` stamps `firstCardThisTurn` first.
-      if (G.flags.firstCardThisTurn === true) {
+      // additional dreadnought." `playCard` stamps the power's flag first.
+      if (G.powers[actor].flags.firstCardThisTurn === true) {
         placeUnit(G, actor, "dreadnought", space, 2);
         log(G, actor, "dreadnoughtBonus", {space});
       }
@@ -6078,6 +6082,6 @@ export const resolveCardDecision = (
 export const finishCard = (G: ImperialElegyState, actor: Power, cardId: CardId): void => {
   const card = CARD_BY_ID[cardId];
   if (!card) return;
-  if (removesAfterPlay(G, cardId)) removeCard(G, cardId);
+  if (removesAfterEvent(G, cardId)) removeCard(G, cardId);
   else discardCard(G, actor, cardId, "cardPlayed");
 };

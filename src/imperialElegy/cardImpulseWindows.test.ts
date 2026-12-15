@@ -1,7 +1,7 @@
 /**
  * Printed card timing/window gates: A41 Prussian Military Tradition / A98
- * Dreyfus Affair / A54 Failed Reforms are playable only in the printed power's
- * impulse window; A41 and A98 have "no effect during the Great War"; A41's
+ * Dreyfus Affair / A54 Failed Reforms use the printed power's impulse window
+ * regardless of the holder; A41 and A98 have "no effect during the Great War"; A41's
  * normal-event mode still works; A59 Flank Attack stays attacker-only in the
  * live battle window; GW-10 Exhaustion never triggers on GW turn 0 (27.3).
  */
@@ -131,16 +131,16 @@ describe("A41 Prussian Military Tradition", () => {
     expect(G.discard).toContain("IE-A041");
   });
 
-  test("another power's impulse is the printed-power gate, not a silent no-op", () => {
+  test("another power may play it at the start of Germany's impulse", () => {
     const G = fresh();
     clearHands(G);
-    const ctx = setAction(G, "UK");
+    const ctx = setAction(G, "GE");
     G.powers.UK.hand = ["IE-A041"];
-    const before = JSON.stringify(G);
 
-    expect(responseCardEligibility(G, "UK", "IE-A041")).toEqual({ok: false, reason: "printed-power"});
-    expect(playResponseCard(G, ctx, "IE-A041")).toBe(INVALID_MOVE);
-    expect(JSON.stringify(G)).toBe(before);
+    expect(responseCardEligibility(G, "UK", "IE-A041")).toEqual({ok: true});
+    expect(playResponseCard(G, makeCtx(seat("UK")), "IE-A041")).toBeUndefined();
+    expect(G.powers.GE.flags.landDrm).toBe(1);
+    expect(G.powers.UK.flags.landDrm).toBeUndefined();
   });
 
   test("it is legal at the start of a German wartime maneuver impulse", () => {
@@ -193,17 +193,17 @@ describe("A41 Prussian Military Tradition", () => {
     expect(G.discard).toContain("IE-A041");
   });
 
-  test("the normal-event mode is still Germany-only", () => {
+  test("the normal-event mode can be played by another power during its own impulse", () => {
     const G = fresh();
     clearHands(G);
     const ctx = setAction(G, "UK");
     G.powers.UK.hand = ["IE-A041"];
 
-    expect(eventPlayability(G, "UK", "IE-A041")).toEqual({ok: false, reason: "power-list"});
-    expect(playCard(G, ctx, "IE-A041", "event")).toBe(INVALID_MOVE);
-    expect(G.powers.UK.hand).toContain("IE-A041");
-    expect(G.powers.GE.flags.landDrm).toBeUndefined();
-    expect(G.discard).not.toContain("IE-A041");
+    expect(eventPlayability(G, "UK", "IE-A041")).toEqual({ok: true});
+    expect(playCard(G, ctx, "IE-A041", "event")).toBeUndefined();
+    expect(G.powers.UK.hand).not.toContain("IE-A041");
+    expect(G.powers.GE.flags.landDrm).toBe(1);
+    expect(G.discard).toContain("IE-A041");
   });
 
   test("the event mode has no effect during the Great War", () => {
@@ -230,18 +230,20 @@ describe("A98 Dreyfus Affair", () => {
     expect(responseCardEligibility(G, "FR", "IE-A098")).toEqual({ok: true});
     expect(playResponseCard(G, ctx, "IE-A098")).toBeUndefined();
     expect(G.powers.FR.flags.frLandDrm).toBe(-1);
-    expect(G.discard).toContain("IE-A098");
+    expect(G.removed).toContain("IE-A098");
   });
 
-  test("another power cannot play it for France", () => {
+  test("another power may play it at the start of France's impulse", () => {
     const G = fresh();
     clearHands(G);
-    const ctx = setAction(G, "GE");
+    setAction(G, "FR");
     G.powers.GE.hand = ["IE-A098"];
 
-    expect(responseCardEligibility(G, "GE", "IE-A098")).toEqual({ok: false, reason: "printed-power"});
-    expect(playResponseCard(G, ctx, "IE-A098")).toBe(INVALID_MOVE);
+    expect(responseCardEligibility(G, "GE", "IE-A098")).toEqual({ok: true});
+    expect(playResponseCard(G, makeCtx(seat("GE")), "IE-A098")).toBeUndefined();
+    expect(G.powers.FR.flags.frLandDrm).toBe(-1);
     expect(G.powers.GE.flags.frLandDrm).toBeUndefined();
+    expect(G.removed).toContain("IE-A098");
   });
 
   test("the printed no-effect-during-the-GW clause closes the response window", () => {
@@ -274,24 +276,19 @@ describe("A54 Failed Reforms", () => {
     G.powers.OT.hand = ["IE-A054"];
 
     expect(responseCardEligibility(G, "OT", "IE-A054")).toEqual({ok: true});
-    // A54 is printed for the Ottoman impulse, so another seat is refused by the
-    // card's own text; the closed window it also sits in is reported alongside
-    // (`window`) because the board shows both reasons.
-    expect(responseCardEligibility(G, "GE", "IE-A054"))
-      .toEqual({ok: false, reason: "printed-power", window: "not-active"});
+    // Any holder may answer at the start of the Ottoman impulse.
+    expect(responseCardEligibility(G, "GE", "IE-A054")).toEqual({ok: true});
   });
 
-  test("at the Ottoman impulse the printed-power gate still excludes other seats", () => {
+  test("the response window follows the Ottoman impulse, not the card holder", () => {
     const G = fresh();
     clearHands(G);
     setAction(G, "OT");
     G.powers.GE.hand = ["IE-A054"];
 
-    expect(responseCardEligibility(G, "GE", "IE-A054"))
-      .toEqual({ok: false, reason: "printed-power", window: "not-active"});
+    expect(responseCardEligibility(G, "GE", "IE-A054")).toEqual({ok: true});
     setAction(G, "GE");
-    G.powers.GE.hand = ["IE-A054"];
-    expect(responseCardEligibility(G, "GE", "IE-A054")).toEqual({ok: false, reason: "printed-power"});
+    expect(responseCardEligibility(G, "GE", "IE-A054")).toEqual({ok: false, reason: "not-active"});
   });
 });
 
@@ -391,14 +388,14 @@ describe("board response reasons", () => {
       expandHand: true,
     }));
 
-  test("A98 at the wrong seat prints the printed-power reason", () => {
+  test("A98 can be played by another holder at the start of the French impulse", () => {
     const G = fresh();
     clearHands(G);
-    setAction(G, "UK");
+    setAction(G, "FR");
     G.powers.UK.hand = ["IE-A098"];
     const button = buttonTag(boardMarkup(G, "UK"), "ie-response-IE-A098");
-    expect(button).toContain("disabled");
-    expect(button).toContain("此响应牌只能在卡面指定国家的行动轮开始时打出");
+    expect(button).not.toBe("");
+    expect(button).not.toContain("disabled");
   });
 
   test("A41's GW response is disabled with the no-effect reason", () => {

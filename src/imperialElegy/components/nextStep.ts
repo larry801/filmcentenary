@@ -87,7 +87,11 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
   }
   if (phase === "gwWinter") return info("automatic", say("Winter resolves automatically", "冬季自动结算"), null, hints());
   const warSetup = war && (war.status === "warAim" || war.status === "alliance");
-  const actor = war && warSetup ? war.attacker : active;
+  const actor = war && warSetup
+    ? war.status === "alliance" && war.defenderSetupDone === false && POWERS.includes(war.defender as Power)
+      ? war.defender
+      : war.attacker
+    : active;
   if (readOnly || viewer === null) return waitForTurn(actor);
   if (core.homeChoice) return act(say("Choose this turn’s home card", "请选择本回合本国牌"), enabled("chooseHomeCard"));
   if (core.goalChoice) return act(t.chooseGoalTitle, undefined, {label: say("View goals", "查看目标"), to: "goal"},

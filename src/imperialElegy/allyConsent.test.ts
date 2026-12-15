@@ -12,6 +12,7 @@ import {CARDS} from "./constant/cards.data";
 import {warBudgetCardId} from "./engine/limitedWar";
 import {cardById} from "./engine/deck";
 import {ImperialElegyGameDef} from "./game";
+import {botPendingMove} from "./engine/bot";
 import {
   callWarAlly,
   chooseWarAim,
@@ -106,6 +107,36 @@ describe("14.0 ally-call consent", () => {
     expect(callWarAlly(G, makeCtx("0"), "FR")).toBeUndefined();
     expect(G.pending?.power).toBe("FR");
     expect(G.pending?.kind).toBe("warAllyConsent");
+  });
+
+  test("the called ally chooses which card funds its entry", () => {
+    const G = fresh();
+    atWar(G);
+    G.powers.RU.hand = ["IE-A026", "IE-A029"];
+
+    expect(callWarAlly(G, makeCtx("0"), "RU")).toBeUndefined();
+    expect(G.pending?.options.map((option) => option.id)).toEqual([
+      "accept",
+      "accept:IE-A029",
+      "refuse",
+    ]);
+    expect(resolvePending(G, makeCtx(seat("RU")), "accept:IE-A029")).toBeUndefined();
+
+    expect(G.war!.budgets.RU).toBe(4 + G.powers.RU.industry);
+    expect(G.powers.RU.hand).toEqual(["IE-A026"]);
+    expect(G.discard).toContain("IE-A029");
+  });
+
+  test("a bot ally accepts using its highest-CP legal card", () => {
+    const G = fresh();
+    atWar(G);
+    G.powers.RU.hand = ["IE-A026", "IE-A029"];
+    expect(callWarAlly(G, makeCtx("0"), "RU")).toBeUndefined();
+
+    expect(botPendingMove(G, "RU", makeCtx(seat("RU")))).toEqual({
+      move: "resolvePending",
+      args: ["accept:IE-A029"],
+    });
   });
 
   test("refusing in a committed box costs 1 stability and gives 10 neutral MPIT influence", () => {

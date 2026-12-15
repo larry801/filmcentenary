@@ -23,6 +23,7 @@ export interface BotMove {
 export type BotOwedReason =
   | "pending"
   | "active"
+  | "warDefenseSetup"
   | "negotiating"
   | "end"
   | "gwPlanning"
@@ -115,6 +116,9 @@ export const botOwedNow = (G: ImperialElegyState, power: Power): BotOwed => {
       ? {owed: false, reason: "idle"}
       : {owed: true, reason: "end"};
   }
+  if (phase === "gwPlanning") {
+    return everyLivingSeatIsABot(G) ? {owed: true, reason: "gwPlanning"} : {owed: false, reason: "idle"};
+  }
 
   const negotiatingBot = phase === "diplomacy" && (
     !negotiationDoneFor(G, power) ||
@@ -127,11 +131,17 @@ export const botOwedNow = (G: ImperialElegyState, power: Power): BotOwed => {
     && !negotiatingBot;
   if (parkedUntilNegotiationCloses) return {owed: false, reason: "parked"};
 
+  if (
+    phase === "wartime" && G.war?.status === "alliance" && G.war.defender === power &&
+    G.war.defenderSetupDone === false
+  ) return {owed: true, reason: "warDefenseSetup"};
+  if (
+    phase === "wartime" && G.war?.status === "alliance" && G.war.attacker === power &&
+    POWERS.includes(G.war.defender as Power) && G.war.defenderSetupDone === false
+  ) return {owed: false, reason: "parked"};
+
   if (isActive) return {owed: true, reason: "active"};
   if (negotiatingBot) return {owed: true, reason: "negotiating"};
-  if (phase === "gwPlanning") {
-    return everyLivingSeatIsABot(G) ? {owed: true, reason: "gwPlanning"} : {owed: false, reason: "idle"};
-  }
   if (phase === "gwWinter") return {owed: true, reason: "gwWinter"};
   return {owed: false, reason: "idle"};
 };

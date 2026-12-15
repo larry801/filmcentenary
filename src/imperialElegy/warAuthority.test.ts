@@ -51,6 +51,7 @@ const declaredWar = (status: "warAim" | "alliance" | "maneuver" = "warAim"): Imp
   G.pending = null;
   G.war = createWarState(G, "GE", "FR", "conquest", ["alsace-lorraine"], 2);
   G.war.status = status;
+  G.war.defenderSetupDone = status !== "warAim";
   G.activePower = "GE";
   G.cpRemaining = 0;
   return G;
@@ -96,6 +97,15 @@ describe("14.3 only the attacker opens the maneuver", () => {
     expect(G.war!.status).toBe("maneuver");
     expect(G.war!.initiative.length).toBeGreaterThan(0);
     expect(G.activePower).toBe(G.war!.initiative[0]);
+  });
+
+  test("the attacker waits until the defender closes its setup step", () => {
+    const G = declaredWar("alliance");
+    G.war!.defenderSetupDone = false;
+
+    expect(startWarManeuver(G, makeCtx(seat("GE")))).toBe(INVALID_MOVE);
+    expect(G.war!.status).toBe("alliance");
+    expect(G.war!.defenderSetupDone).toBe(false);
   });
 
   test("the defender cannot start the maneuver", () => {
@@ -266,6 +276,7 @@ describe("the war status ladder", () => {
     const seen = new Set<string>([G.war!.status]);
     expect(chooseWarAim(G, makeCtx(seat("GE")), "conquest")).toBeUndefined();
     seen.add(G.war!.status);
+    G.war!.defenderSetupDone = true;
     expect(startWarManeuver(G, makeCtx(seat("GE")))).toBeUndefined();
     seen.add(G.war!.status);
     expect([...seen]).toEqual(["warAim", "alliance", "maneuver"]);

@@ -335,6 +335,19 @@ const buildRedactedView = (
   view.gwDiscardCount = G.gw?.discard?.length ?? 0;
   if (view.gw) {
     for (const key of GW_PRIVATE_CARD_ORDERINGS) view.gw[key] = [];
+    if (G.phase === "gwPlanning" && G.gw?.turn === 0 && view.gw.orderChoice !== undefined) {
+      const viewerSide = viewerPower === null
+        ? null
+        : G.gw.te.includes(viewerPower)
+          ? "te"
+          : G.gw.ta.includes(viewerPower)
+            ? "ta"
+            : null;
+      view.gw.orderChoice = {
+        te: viewerSide === "te" ? G.gw.orderChoice?.te ?? null : null,
+        ta: viewerSide === "ta" ? G.gw.orderChoice?.ta ?? null : null,
+      };
+    }
   }
 
   const sourcePowers = G.powers as Record<Power, PowerState | undefined> | undefined;

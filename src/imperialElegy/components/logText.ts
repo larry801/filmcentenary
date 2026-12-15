@@ -3366,8 +3366,13 @@ const FORMATTERS: Record<string, Formatter> = {
   warManeuverStarted: (entry, locale) =>
     withActor(entry, locale, "started the war maneuver.", "开始战争机动。"),
 
+  warDefenseSetupFinished: (entry, locale) =>
+    withActor(entry, locale, "finished the defender's pre-maneuver decisions.", "完成机动前的防守方决策。"),
+
   warManeuverRefused: (entry, locale) =>
-    withActor(entry, locale, "cannot advance the war past its aim and alliance steps: only the attacker opens the maneuver.", "只有进攻方可以宣布战争目标并开始机动。"),
+    str(entry.args?.reason) === "defender-setup-open"
+      ? withActor(entry, locale, "cannot begin maneuver until the defender closes its setup choices.", "防守方完成准备决策前不能开始机动。")
+      : withActor(entry, locale, "cannot advance the war past its aim and alliance steps: only the attacker opens the maneuver.", "只有进攻方可以宣布战争目标并开始机动。"),
 
   warPassRefused: (entry, locale) =>
     withActor(entry, locale, "cannot pass the war impulse now.", "当前无法战争停牌。"),

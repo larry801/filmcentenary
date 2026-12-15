@@ -425,7 +425,7 @@ export const gameOutcome = (G: ImperialElegyState) => {
 export const finishScenario = (G: ImperialElegyState, ctx: Ctx): void => {
   // 34.1: "bots draw all their NGs at the end of the game (if there has been no
   // GW)".  The GW path deals them at the outbreak instead.
-  drawBotGoals(G, ctx);
+  if (G.gw?.outbreakDone !== true) drawBotGoals(G, ctx);
   // 2.2.1: "At the end of turn 7 (or the end of the scenario)".  The reason names
   // the scenario's printed final turn, so shorter scenarios report their own.
   const reason = `endOfTurn${campaignWindow(G).last}`;

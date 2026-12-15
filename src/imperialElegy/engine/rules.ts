@@ -1408,12 +1408,13 @@ export const maneuverDestinationProblem = (
     return "That space contains rebels (32.5: rebels and non-rebels cannot coexist during the GW)";
   }
   if (request.kind === "march" || request.kind === "rail") {
-    const unit = request.unitId ? G.units[request.unitId] : undefined;
-    if (!unit || unit.naval || !unit.space) return null;
-    if (trenchExitBlocked(G, power, unit.space, to)) {
+    const ids = request.unitIds ?? (request.unitId === undefined ? [] : [request.unitId]);
+    const units = ids.map((id) => G.units[id]).filter((unit): unit is Unit => unit !== undefined);
+    if (units.length === 0 || units.length !== ids.length || units.some((unit) => unit.naval || !unit.space)) return null;
+    if (units.some((unit) => trenchExitBlocked(G, power, unit.space!, to))) {
       return "A unit leaving a trench battle space must first enter a friendly or trench space (28.1.5)";
     }
-    if (movementEndProblem(G, to, [unit]) !== null) {
+    if (movementEndProblem(G, to, units) !== null) {
       return "That move would end overstacked (5.5.3)";
     }
     return null;

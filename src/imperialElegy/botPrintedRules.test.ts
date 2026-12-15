@@ -153,6 +153,16 @@ describe("34.5 Impulsive Ruler", () => {
     const move = botDecision(G, makeCtx([1], seat("AU")), "AU");
     expect(move).toEqual({move: "playResponseCard", args: ["IE-A105"]});
   });
+
+  test("a bot does not try A105's event when its response and CP gates are closed", () => {
+    const G = fresh();
+    actionImpulse(G, "AU");
+    G.powers.AU.hand = ["IE-A105", "IE-A018", "IE-A019", "IE-A020"];
+    G.pending = null;
+    const move = botDecision(G, makeCtx([1], seat("AU")), "AU");
+    expect(move).not.toEqual({move: "playCard", args: ["IE-A105", "event"]});
+    expect(move).not.toEqual({move: "playResponseCard", args: ["IE-A105"]});
+  });
 });
 
 describe("34.3.1 bot placement order", () => {

@@ -29,6 +29,7 @@ import {
   chooseLossMove,
   chooseSupportMove,
   chooseWarAim,
+  finishWarDefenseSetup,
   constructFleet,
   counterDeal,
   cpChain,
@@ -178,6 +179,7 @@ const ALL_MOVES = {
   chooseWarPrimary,
   playWarBudgetCard,
   chooseWarAim,
+  finishWarDefenseSetup,
   joinWarAsNeutral,
   chooseAllianceShift,
   playBalanceOfPower,
@@ -395,6 +397,10 @@ const gwPlanningBegin = (G: ImperialElegyState, ctx: Ctx): void => {
   // beginGwTurn is idempotent: held cards kept, missing ones dealt, budgets recalculated.
   const res = beginGwTurn(G, ctx);
   if (!res.ok) G.phase = "gwPlanning";
+  if (res.ok && scenarioOf(G).special.gwTutorial !== undefined && G.pending === null) {
+    const started = startGwManeuver(G, {...ctx, events: undefined} as Ctx);
+    if (started.ok) eventsOf(ctx).setPhase("gwManeuver");
+  }
 };
 
 const gwManeuverBegin = (G: ImperialElegyState, ctx: Ctx): void => {

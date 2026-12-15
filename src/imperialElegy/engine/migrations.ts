@@ -221,6 +221,9 @@ const ensureSpaces = (G: ImperialElegyState): void => {
  */
 const ensureWar = (war: WarState | null | undefined): void => {
   if (war === undefined || war === null) return;
+  // Saves from before the defender setup step are already past that step unless
+  // they were saved before the attacker chose the war aim.
+  if (war.defenderSetupDone === undefined) war.defenderSetupDone = war.status !== "warAim";
   // 14.0: player allies that refused the call in this war.
   war.refusedAllies ??= [];
   // 17.0: free-action entitlements / records on the archived war.

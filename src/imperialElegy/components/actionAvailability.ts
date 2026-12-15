@@ -926,23 +926,28 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     } else {
       // 15.2.3/30.1/32.1: `gwLandMoveProblem` is the engine's question for a march or rail
       // destination; without it the row offers a Rail the move refuses.
+      const moveIds = input.selectedUnitIds?.length ? [...input.selectedUnitIds] : [selected.id];
+      const source = G.units[moveIds[0]]?.space;
+      const stackIntents = source === undefined || source === null
+        ? []
+        : legalStackTargets(G, viewer, source, moveIds).get(space) ?? [];
       const march = gwAllowed("march");
       const marchProblem = gwLandMoveProblem(G, viewer, selected.id, space, "march");
       push({
         id: "gwMarch", group: "move",
-        enabled: march.ok && marchProblem === null,
+        enabled: march.ok && stackIntents.includes("gwMarch"),
         reason: !march.ok ? gwRefusal(march)
-          : marchProblem !== null ? engineReasonText(locale, marchProblem.message) : undefined,
-        run: () => doAction(() => moves.gwMarch(selected.id, space)),
+          : !stackIntents.includes("gwMarch") ? engineReasonText(locale, marchProblem?.message ?? "That move is not legal for the selected stack") : undefined,
+        run: () => doAction(() => moves.gwMarch(moveIds.length === 1 ? moveIds[0] : moveIds, space)),
       });
       const rail = gwAllowed("rail");
       const railProblem = gwLandMoveProblem(G, viewer, selected.id, space, "rail");
       push({
         id: "gwRail", group: "move",
-        enabled: rail.ok && railProblem === null,
+        enabled: rail.ok && stackIntents.includes("gwRail"),
         reason: !rail.ok ? gwRefusal(rail)
-          : railProblem !== null ? engineReasonText(locale, railProblem.message) : undefined,
-        run: () => doAction(() => moves.gwRail(selected.id, space)),
+          : !stackIntents.includes("gwRail") ? engineReasonText(locale, railProblem?.message ?? "That move is not legal for the selected stack") : undefined,
+        run: () => doAction(() => moves.gwRail(moveIds.length === 1 ? moveIds[0] : moveIds, space)),
       });
     }
   }

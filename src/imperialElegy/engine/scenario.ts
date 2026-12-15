@@ -416,16 +416,15 @@ export const placeAltGwInventory = (
   return placed;
 };
 
-/** Alternate-GW step 3, "Taking Control of Uncontrolled Spaces": each power takes its printed Africa/Asia keys a LoC can reach (UK two per round); an unreachable key is skipped, not invented. */
+/** Alternate-GW step 3, "Taking Control of Uncontrolled Spaces": each power takes its printed Africa/Asia keys in turn order, one per round (UK two). */
 export const applyAltGwUncontrolledSpaces = (G: ImperialElegyState, def: ScenarioDef): number => {
   const alt = def.special.altGw;
   if (!alt || !G.gw) return 0;
   const order: Power[] = [
     ...G.gw.order.filter((slot): slot is Power => isPower(slot)),
   ];
-  for (const power of G.gw.neutrals) if (!order.includes(power)) order.push(power);
-  // 25.7 lists the belligerents' order; neutral players act after them in seat order (27.4), so their printed control markers are taken at the end.
-  for (const power of POWERS) if (G.gw.neutrals.includes(power) && !order.includes(power)) order.push(power);
+  // 25.7 lists the belligerents first; the remaining powers follow in seat order.
+  for (const power of POWERS) if (!order.includes(power)) order.push(power);
   /** Keys reachable from a space the power already controls, by land or sea. */
   const reachable = (power: Power): Set<SpaceId> => {
     const seen = new Set<SpaceId>();
@@ -468,27 +467,36 @@ export const applyAltGwUncontrolledSpaces = (G: ImperialElegyState, def: Scenari
       .sort();
   };
   let applied = 0;
+  const remaining = new Map<Power, {africa: number; asia: number}>();
   for (const power of order) {
     const counts = alt.uncontrolledKeys[power];
-    if (counts === undefined) continue;
-    const remaining = {africa: counts.africa, asia: counts.asia};
-    const perRound = power === "UK" ? 2 : 1;
-    for (const region of ["africa", "asia"] as const) {
-      let guard = 0;
-      while (remaining[region] > 0 && guard < 64) {
-        guard += 1;
-        const picks = candidates(power, region).slice(0, Math.min(perRound, remaining[region]));
-        if (picks.length === 0) break;
-        for (const space of picks) {
-          if (remaining[region] <= 0) break;
+    if (counts !== undefined) remaining.set(power, {africa: counts.africa, asia: counts.asia});
+  }
+  let progressed = true;
+  while (progressed) {
+    progressed = false;
+    for (const power of order) {
+      const counts = remaining.get(power);
+      if (counts === undefined) continue;
+      let picksLeft = power === "UK" ? 2 : 1;
+      for (const region of ["africa", "asia"] as const) {
+        while (picksLeft > 0 && counts[region] > 0) {
+          const space = candidates(power, region)[0];
+          if (space === undefined) break;
           setSpaceControl(G, space, power);
           log(G, power, "gwSetupControl", {space, region});
-          remaining[region] -= 1;
+          counts[region] -= 1;
+          picksLeft -= 1;
           applied += 1;
+          progressed = true;
         }
       }
-      if (remaining[region] > 0) {
-        log(G, power, "gwSetupControlShortfall", {region, missing: remaining[region]});
+    }
+  }
+  for (const [power, counts] of remaining) {
+    for (const region of ["africa", "asia"] as const) {
+      if (counts[region] > 0) {
+        log(G, power, "gwSetupControlShortfall", {region, missing: counts[region]});
       }
     }
   }

@@ -2,6 +2,11 @@ import {CardDef, Decade, Effect} from "./cards";
 import {cardIdForAction, cardIdForGw, cardIdForHome} from "./cards";
 import {Power} from "../types";
 
+const REMOVE_AFTER_EVENT = new Set([
+  32, 33, 38, 42, 44, 45, 47, 49, 50, 55, 61, 71, 72, 74, 75, 76, 80, 81, 85,
+  86, 87, 90, 91, 92, 93, 94, 95, 98, 99, 102, 103, 104, 106, 107, 109, 110, 112,
+]);
+
 const entryFor = (n: number): Decade => {
   if (n <= 70) return "1850s";
   if (n <= 81) return "1870s";
@@ -33,6 +38,7 @@ const A = (
   textZh,
   effects,
   image: `cards/action-${String(number).padStart(3, "0")}.jpg`,
+  ...(REMOVE_AFTER_EVENT.has(number) ? {removeAfterEvent: true} : {}),
   ...(BOT_BOX[number] === undefined ? {} : {botBox: BOT_BOX[number]}),
   ...extra,
 });
@@ -322,7 +328,7 @@ export const ACTION_CARDS: CardDef[] = [
     // 23.1 / A56: the actor chooses a player controlling a minority-nationality
     // space; that player then chooses stability -1 or a random discard.
     [{type: "special", handler: "choosePlayerStabilityOrCard", args: {minorityOnly: true, actorStability: 1}}]),
-  A(57, 3, "mandatory", "Impregnable", "坚不可摧",
+  A(57, 3, "event", "Impregnable", "坚不可摧",
     "Place a level 3 fort in a friendly controlled space on the Europe map.",
     "在欧洲地图一个友方控制空间放置 3 级要塞。",
     [{type: "targetSpace", filter: {region: "europe", controlledBy: "self"}, then: [{type: "fort", level: 3}]}]),
@@ -404,7 +410,7 @@ export const ACTION_CARDS: CardDef[] = [
     "American Trade: draw one card and gain a +1 card marker. OR Carry a Big Stick: place an American control marker in either Mexico or Japan, remove any diplomatic markers in that space and displace any units belonging to other players. Then take 3 CP worth of actions. Cannot play as an event if the American Civil War event is in effect or if the CSA gained independence.",
     "美国贸易：抽 1 张牌并获得 +1 抽牌标记。或“胡萝卜加大棒”：在墨西哥或日本放置美国控制标记，移除该空间外交标记并驱逐其他玩家单位，然后执行 3 CP 行动。",
     [{type: "special", handler: "theUnitedStates"}]),
-  A(69, 2, "event", "Concert of Europe", "欧洲协调",
+  A(69, 2, "mandatory", "Concert of Europe", "欧洲协调",
     "Decrease the WTT by 1. Remove from the game if played during or after turn 5.",
     "世界紧张 -1。第 5 回合及以后打出则移出游戏。",
     [{type: "wtt", delta: -1}],
@@ -449,7 +455,7 @@ export const ACTION_CARDS: CardDef[] = [
     "Take control of the two spaces in Libya (Tripoli and Benghazi) if they are Ottoman controlled. Take control of Tunisia if it is Ottoman controlled. Remove from the game if Tunisia and Libya are no longer Ottoman controlled. Playable by UK, France or Germany (Germany only after unification).",
     "若的黎波里和班加西由奥斯曼控制，取得两地控制；若突尼斯由奥斯曼控制，取得突尼斯。若突尼斯与利比亚不再由奥斯曼控制则移出游戏。",
     [{type: "special", handler: "looseGrip"}]),
-  A(80, 2, "event", "Machine Guns", "机枪",
+  A(80, 2, "mandatory", "Machine Guns", "机枪",
     "Permanent: during land battles, non-rebel units now have a minimum die roll of 3 (rolls of 1 or 2 become 3). Permanent: ECs and elite colonial EFs are automatically eliminated if their combat bonus is used against a non-rebel army in a land battle.",
     "永久：陆战中非叛军单位骰点最低为 3（1、2 视为 3）。永久：精英军/精锐殖民远征军对非叛军使用战斗加值后自动消灭。",
     [{type: "flag", flag: "machineGuns", value: true}]),
@@ -494,15 +500,15 @@ export const ACTION_CARDS: CardDef[] = [
     "The French player gains one City of Light point.",
     "法国获得 1 点“光之城”。",
     [{type: "cityOfLight", delta: 1}]),
-  A(91, 2, "event", "Hydraulic Recoil", "液压后坐",
+  A(91, 2, "mandatory", "Hydraulic Recoil", "液压后坐",
     "Permanent: apply the asterisk and double asterisk results in combat. Permanent: ECs and elite colonial EFs are automatically eliminated if their combat bonus is used against a non-rebel army in a land battle.",
     "永久：战斗中使用带星号/双星号的结果。永久：精英军/精锐殖民远征军对非叛军使用战斗加值后自动消灭。",
     [{type: "flag", flag: "hydraulicRecoil", value: true}]),
-  A(92, 2, "event", "Naval Arms Race", "海军军备竞赛",
+  A(92, 2, "mandatory", "Naval Arms Race", "海军军备竞赛",
     "Choose one player with whom you are not allied. That player must either (1) be the UK, or (2) be adjacent to a naval box you are also adjacent to. You and the chosen power receive a 1 CP discount when constructing naval squadrons or dreadnoughts for the rest of this turn and during the next turn. Shift both powers away from each other on the Alliance Track (if both neutral, determine shifts randomly). Increase the WTT by 1. If the Ottomans, Austria-Hungary and/or Germany receive the discount, increase their naval counter limit to four squadrons and four dreadnoughts.",
     "选择一名未结盟玩家（须为英国，或与你同样临接某海域）。双方本回合及下回合建造分舰队/无畏舰 -1 CP，并在联盟轨道上彼此远离；世界紧张 +1。奥斯曼/奥匈/德国获得折扣则海军上限提升至 4/4。",
     [{type: "special", handler: "navalArmsRace"}]),
-  A(93, 2, "event", "Nicholas II", "尼古拉二世",
+  A(93, 2, "mandatory", "Nicholas II", "尼古拉二世",
     "Permanent: Russia's God Save the Tsar home card only grants a stability on a roll of 3 or more. Place this card in front of the Russian player as a reminder.",
     "永久：俄国的“天佑沙皇”本土牌只有掷 3+ 才获得稳定。将此牌放在俄国玩家面前。",
     [{type: "flag", flag: "nicholasII", value: true}]),
@@ -525,7 +531,7 @@ export const ACTION_CARDS: CardDef[] = [
   A(98, 1, "response", "Dreyfus Affair", "德雷福斯事件",
     "France receives a -1 land battle modifier for the rest of the turn. This card has no effect during the Great War. Draw another card. Playable at the start of the French player's impulse (including a wartime impulse).",
     "本回合剩余时间内法国陆战 -1。大战期间无效。额外抽 1 张牌。可在法国行动轮开始时打出。",
-    [{type: "flag", flag: "frLandDrm", value: -1, duration: "turn"}, {type: "drawReplacement"}]),
+    [{type: "special", handler: "dreyfusAffair"}, {type: "drawReplacement"}]),
   A(99, 1, "event", "Dreadnought", "无畏舰",
     "Gain a dreadnought and place it in a friendly port space in Europe. All players may now build dreadnoughts. Special: if this is the first card you play this turn, gain an additional dreadnought.",
     "获得 1 艘无畏舰并放在欧洲友方港口；所有玩家此后可建造无畏舰。特殊：若这是你本回合打出的第一张牌，额外获得 1 艘无畏舰。",

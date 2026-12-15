@@ -53,7 +53,7 @@ import {
 } from "./navalMovement";
 import {CARD_BY_ID, cardById, discardCard, drawCards} from "./deck";
 import {damageUnit, navalDisplacementTarget, removeUnit, settleIndiaOccupation} from "./effects";
-import {removesAfterPlay} from "./playability";
+import {removesAfterEvent} from "./playability";
 import {
   ELITE_COMBAT_BONUS,
   eliteBonusCandidates,
@@ -1529,7 +1529,7 @@ export const playCombatCard = (G: ImperialElegyState, ctx: Ctx, selection: strin
   // the battle (26.1).  Other GW combat cards (GW-05/GW-06) go to the GW discard
   // pile, NEVER the action discard, which is reshuffled into the action deck.
   const faceDownAfterBattle = cardId === "IE-GW-03" || cardId === "IE-GW-04";
-  if (card && removesAfterPlay(G, cardId)) G.removed.push(cardId);
+  if (card && removesAfterEvent(G, cardId)) G.removed.push(cardId);
   else if (def.source === "greatWar") {
     if (!faceDownAfterBattle) {
       G.gw!.discard = [...(G.gw!.discard ?? []), cardId];

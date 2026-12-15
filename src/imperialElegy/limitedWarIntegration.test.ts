@@ -6,7 +6,7 @@
 
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
-import {ImperialElegyState, Power} from "./types";
+import {ImperialElegyState, Power, POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {cardById} from "./engine/deck";
 import {createWarState, classifyVictory, warBudgetCardId, warBudgetFor} from "./engine/limitedWar";
@@ -55,6 +55,14 @@ const onBegin = (phase: "action" | "wartime"): PhaseOnBegin =>
 
 const declare = (G: ImperialElegyState, ctx: Ctx, aim: "conquest" | "liberation" | "unification" = "conquest"): void => {
   expect(declareWar(G, ctx, "AU", aim, ["bohemia"], 2)).toBeUndefined();
+};
+
+const enterWarManeuver = (G: ImperialElegyState): void => {
+  if (!G.war) throw new Error("Expected an active war");
+  G.war.status = "maneuver";
+  G.war.defenderSetupDone = true;
+  G.war.passed = [G.war.attacker, G.war.defender, ...G.war.attackerAllies, ...G.war.defenderAllies]
+    .filter((power): power is Power => typeof power === "string" && POWERS.includes(power as Power));
 };
 
 describe("declareWar uses the limited-war validation and state builders", () => {
@@ -116,6 +124,17 @@ describe("declareWar uses the limited-war validation and state builders", () => 
     expect(G.war!.warAim).toBe("conquest");
     expect(G.war!.status).toBe("alliance");
   });
+
+  test("resolveWar cannot settle a war before maneuver", () => {
+    const G = fresh();
+    beginAction(G);
+    const ctx = makeCtx("0");
+    declare(G, ctx);
+
+    expect(resolveWar(G, ctx, [])).toBe(INVALID_MOVE);
+    expect(G.war).not.toBeNull();
+    expect(G.war!.status).toBe("warAim");
+  });
 });
 
 describe("startWarManeuver uses initiativeOrder", () => {
@@ -128,6 +147,8 @@ describe("startWarManeuver uses initiativeOrder", () => {
     G.powers.AU.industry = 1;
     const ctx = makeCtx("0");
 
+    G.war.status = "alliance";
+    G.war.defenderSetupDone = true;
     G.war.budgets = {GE: 5, AU: 5};
     expect(startWarManeuver(G, ctx)).toBeUndefined();
     expect(G.war.initiative).toEqual(["GE", "AU"]);
@@ -136,6 +157,7 @@ describe("startWarManeuver uses initiativeOrder", () => {
     G.war.status = "alliance";
     G.war.initiative = [];
     G.war.passed = [];
+    G.war.defenderSetupDone = true;
     G.war.budgets = {GE: 4, AU: 6};
     expect(startWarManeuver(G, ctx)).toBeUndefined();
     expect(G.war.initiative).toEqual(["AU", "GE"]);
@@ -221,6 +243,7 @@ describe("resolveWar classifies victory and demobilizes", () => {
     beginAction(G);
     const ctx = makeCtx("0");
     declare(G, ctx);
+    enterWarManeuver(G);
     G.spaces.vienna.occupiedBy = "GE";
 
     expect(resolveWar(G, ctx, [])).toBeUndefined();
@@ -241,6 +264,7 @@ describe("resolveWar classifies victory and demobilizes", () => {
     beginAction(G);
     const ctx = makeCtx("0");
     declare(G, ctx);
+    enterWarManeuver(G);
     G.spaces.bohemia.control = "GE";
 
     expect(resolveWar(G, ctx, [])).toBeUndefined();
@@ -257,6 +281,7 @@ describe("resolveWar classifies victory and demobilizes", () => {
     const phaseCalls: string[] = [];
     const ctx = makeCtx("0", phaseCalls);
     declare(G, ctx);
+    enterWarManeuver(G);
     // Silesia was in the attacker's snapshot; the defender holds it now.
     G.spaces.silesia.occupiedBy = "AU";
 
@@ -277,6 +302,7 @@ describe("resolveWar classifies victory and demobilizes", () => {
     beginAction(G);
     const ctx = makeCtx("0");
     declare(G, ctx);
+    enterWarManeuver(G);
 
     expect(resolveWar(G, ctx, [])).toBeUndefined();
     expect(G.wars[0]).toMatchObject({victor: null, truceTurns: 1});
@@ -285,6 +311,7 @@ describe("resolveWar classifies victory and demobilizes", () => {
     beginAction(G2);
     const ctx2 = makeCtx("0");
     declare(G2, ctx2);
+    enterWarManeuver(G2);
     G2.flags.whitePeace = true;
     expect(resolveWar(G2, ctx2, [])).toBeUndefined();
     expect(G2.wars[0]).toMatchObject({victor: null, truceTurns: 1});
@@ -296,6 +323,7 @@ describe("resolveWar classifies victory and demobilizes", () => {
     beginAction(G);
     const ctx = makeCtx("0");
     declare(G, ctx);
+    enterWarManeuver(G);
     G.flags.negotiatedPeace = "attacker";
 
     expect(resolveWar(G, ctx, [])).toBeUndefined();
@@ -309,6 +337,7 @@ describe("resolveWar classifies victory and demobilizes", () => {
     beginAction(G);
     const ctx = makeCtx("0");
     declare(G, ctx);
+    enterWarManeuver(G);
     G.flags.defenderBlockading = true;
 
     expect(resolveWar(G, ctx, [])).toBeUndefined();
@@ -325,6 +354,7 @@ describe("treaty decisions", () => {
     const phaseCalls: string[] = [];
     const ctx = makeCtx("0", phaseCalls);
     declare(G, ctx);
+    enterWarManeuver(G);
     // A normal victory with an occupied AU home leaves cession and reparations legal.
     G.spaces.bohemia.occupiedBy = "GE";
     G.spaces.vienna.occupiedBy = "GE";
@@ -362,6 +392,7 @@ describe("treaty decisions", () => {
     G.spaces.canada.control = "UK";
     G.spaces.canada.occupiedBy = "GE";
     const ctx = makeCtx("0");
+    enterWarManeuver(G);
 
     expect(resolveWar(G, ctx)).toBeUndefined();
     expect(G.pending?.kind).toBe("treatyOption");
@@ -387,6 +418,7 @@ describe("treaty decisions", () => {
     beginAction(G);
     const ctx = makeCtx("0");
     declare(G, ctx);
+    enterWarManeuver(G);
     G.spaces.bohemia.occupiedBy = "GE";
     G.spaces.vienna.occupiedBy = "GE";
 
@@ -405,6 +437,7 @@ describe("end phase and wartime/action hooks", () => {
     beginAction(G);
     const ctx = makeCtx("0");
     declare(G, ctx);
+    enterWarManeuver(G);
     G.spaces.vienna.occupiedBy = "GE";
     expect(resolveWar(G, ctx, [])).toBeUndefined();
     expect(G.wars[0].truceTurns).toBe(2);
@@ -463,6 +496,9 @@ describe("end phase and wartime/action hooks", () => {
     beginAction(G);
     const ctx = makeCtx("0");
     declare(G, ctx);
+    expect(chooseWarAim(G, ctx, "conquest")).toBeUndefined();
+    expect(G.war!.defenderSetupDone).toBe(false);
+    G.war!.defenderSetupDone = true;
     expect(startWarManeuver(G, ctx)).toBeUndefined();
     const war = G.war!;
     const au = makeCtx("3");

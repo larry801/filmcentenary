@@ -13,6 +13,7 @@ import {flashpointController, isPower, reducedRebelSpaces} from "./rules";
 export type PlayBlockReason =
   | "unknown-card"
   | "battle-window"
+  | "response-only"
   /** A105 Impulsive Ruler: CP play needs three or fewer cards in hand. */
   | "impulsive-ruler-hand"
   /** A105: the WTT has increased, so the card must be played as a response. */
@@ -99,9 +100,6 @@ const POWER_LIST_GATES: Partial<Record<CardId, PowerListGate>> = {
   "IE-A075": {denied: ["OT"]},
   // A78 Crack Colonial Troops — UK, France, Russia or Germany.
   "IE-A078": {allowed: ["UK", "FR", "RU", "GE"]},
-  // A41 Prussian Military Tradition — Germany; "playable at the start of the
-  // German player's impulse", a standard event during that same impulse.
-  "IE-A041": {allowed: ["GE"]},
   // A79 Loose Grip — UK, France or Germany (after unification).
   "IE-A079": {allowed: ["UK", "FR", "GE"], germanyAfterUnification: true},
   // A88 Our Place in the Sun — UK, France, Russia or Germany (after unification).
@@ -155,6 +153,10 @@ export const removesAfterPlay = (G: ImperialElegyState, cardId: CardId): boolean
   return card.removeFromTurn !== undefined && G.turn >= card.removeFromTurn;
 };
 
+/** Whether playing a card through its printed effect removes it after resolution. */
+export const removesAfterEvent = (G: ImperialElegyState, cardId: CardId): boolean =>
+  removesAfterPlay(G, cardId) || CARD_BY_ID[cardId]?.removeAfterEvent === true;
+
 /** A54 Failed Reforms: "Cannot be played after The Young Turks"; mandatory A106 leaves no way back. */
 export const youngTurksBlocksFailedReforms = (G: ImperialElegyState, cardId: CardId): boolean =>
   cardId === "IE-A054" && G.persistent.youngTurks === true;
@@ -187,6 +189,7 @@ export const eventPlayability = (
 ): EventPlayability => {
   const card = CARD_BY_ID[cardId];
   if (card === undefined) return deny("unknown-card");
+  if (card.type === "mandatoryResponse") return deny("response-only");
   // Printed "normal event" exceptions keep their event mode; other response or
   // combat cards are battle-window only.
   if ((card.type === "response" || card.type === "combat") && !RESPONSE_CARDS_WITH_NORMAL_EVENT.has(cardId)) {

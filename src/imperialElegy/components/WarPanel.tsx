@@ -3,7 +3,7 @@ import {ImperialElegyState, Power} from "../types";
 import {SPACES, spaceLabel} from "../constant/spaces";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {POWER_DEFS} from "../constant/powers";
-import {canPassWarImpulse, canSurrender, holdsWarImpulse, isLoneMinorWar, loneMinorDefender, neutralJoinEligibility, warAllPassed} from "../engine/limitedWar";
+import {canPassWarImpulse, canSurrender, holdsWarImpulse, isLoneMinorWar, loneMinorDefender, neutralJoinEligibility, warAllPassed, warBudgetCardIds} from "../engine/limitedWar";
 import {treatyOptionLabel} from "../engine/treatyChoice";
 import {BALANCE_OF_POWER_CARD} from "../moves";
 import {cardById} from "../engine/deck";
@@ -75,12 +75,10 @@ export const WarPanel = (props: WarPanelProps) => {
   const passLabel = viewer && G.powers[viewer].flags.warCpSpentThisImpulse ? t.endImpulse : t.passWar;
   const budgetCards = viewer === null || !isDefender || eliminated || pending !== null
     || !["warAim", "alliance"].includes(war.status)
+    || war.defenderSetupDone === true
     || (war.defenderBudgetCards ?? []).some((entry) => entry.power === viewer)
     ? []
-    : G.powers[viewer].hand.filter((id) => {
-        const card = cardById(id);
-        return card.type !== "mandatory" && card.type !== "mandatoryResponse";
-      });
+    : warBudgetCardIds(G, viewer);
   return (
     <IEPanel title={`${t.phases.wartime} · ${warStatusLabel}`} actions={<IEBadge tone="warn">{warStatusLabel}</IEBadge>}>
       <div className="ie-war" data-testid="ie-war">
@@ -137,8 +135,12 @@ export const WarPanel = (props: WarPanelProps) => {
           <div className="ie-war-controls">
             {/* 13.2/14.3: the attacker opens the aim and initiative steps; the
                 defender's own choices (13.7, 8.2, 13.6) are below. */}
-            {viewer === war.attacker && (war.status === "warAim" || war.status === "alliance") && (
+            {viewer === war.attacker && war.status === "alliance" &&
+              (!POWER_DEFS[war.defender as Power] || war.defenderSetupDone !== false) && (
               <button className="ie-btn" onClick={() => doAction(() => moves.startWarManeuver(), {label: t.startWar})}>{t.startWar}</button>
+            )}
+            {viewer === war.defender && war.status === "alliance" && war.defenderSetupDone === false && (
+              <button className="ie-btn" onClick={() => doAction(() => moves.finishWarDefenseSetup(), {label: t.finishWarDefense})}>{t.finishWarDefense}</button>
             )}
             {viewer === war.defender && war.defenderShift?.choice === true && (war.status === "warAim" || war.status === "alliance") && (
               <div className="ie-inline">

@@ -40,6 +40,7 @@ import {initialNonPlayerBuildBox} from "./endPhase";
 import {
   applyAltGwUncontrolledSpaces,
   buildPointsFor,
+  extraPrepCards,
   initialBuildPoints,
   placeAltGwInventory,
 } from "./scenario";
@@ -303,7 +304,7 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   // scenario adds its printed extras; a Great War opening deals no action cards.
   if (!def.special.gwTutorial && !def.special.altGw) {
     for (const power of POWERS) {
-      drawCards(G, ctx, power, cardsToDraw(G, power));
+      drawCards(G, ctx, power, cardsToDraw(G, power) + extraPrepCards(G, power));
     }
   }
 

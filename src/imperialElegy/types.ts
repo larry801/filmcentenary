@@ -625,6 +625,8 @@ export interface WarSide {
    * "defenders determine, between the two of them" step.
    */
   primarySettled?: boolean;
+  /** 13.6–14.3: the primary defender closed its post-declaration setup window. */
+  defenderSetupDone?: boolean;
   /**
    * A non-player power named by the same declaration.  It sits in `defenderMinors`;
    * a player ally of it is a co-defender instead (13.4 resolves to that player).

@@ -138,7 +138,7 @@ export const commandedStack = (game: ImperialElegyState, power: Power, from: Spa
 export const legalStackTargets = (game: ImperialElegyState, power: Power, from: SpaceId, ids: readonly string[]): Map<SpaceId, UnitIntent[]> => {
   const units = commandedStack(game, power, from, ids);
   const first = units[0];
-  if (!first || (game.phase === "gwManeuver" && !first.naval && units.length > 1)) return new Map();
+  if (!first) return new Map();
   const routes = units.map(unit => legalUnitTargets({G: game, power, unit, phase: game.phase}));
   const result = new Map<SpaceId, UnitIntent[]>();
   for (const [to, intents] of routes[0]) {
