@@ -8,7 +8,7 @@ import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit, removeUnit} from "./engine/effects";
-import {landUnitsIn, redeployLandPath} from "./engine/rules";
+import {landUnitsIn, redeployLandPath, redeploySpaceHeld} from "./engine/rules";
 import {planNavalMove} from "./engine/navalMovement";
 import {neighboursOf} from "./constant/spaces";
 import {legalUnitTargets} from "./components/legalTargets";
@@ -64,6 +64,25 @@ describe("12.15 redeployment land path", () => {
     G.spaces.pomerania.control = null;
     G.spaces.pomerania.influence = "GE";
     expect(redeployLandPath(G, "GE", "berlin", "pomerania")).toBe(true);
+  });
+
+  test("errata 4.9.1: an own home space with a pacification marker or rebels counts as controlled", () => {
+    const G = fresh();
+    G.spaces.berlin.control = null;
+    G.spaces.berlin.influence = null;
+    G.spaces.pomerania.control = null;
+    G.spaces.pomerania.influence = "GE";
+    expect(redeploySpaceHeld(G, "GE", "berlin")).toBe(false);
+
+    G.spaces.berlin.pacification = 1;
+    expect(redeploySpaceHeld(G, "GE", "berlin")).toBe(true);
+    expect(redeployLandPath(G, "GE", "berlin", "pomerania")).toBe(true);
+    expect(redeploySpaceHeld(G, "FR", "berlin")).toBe(false);
+
+    G.spaces.berlin.pacification = 0;
+    placeUnit(G, "REBEL:Sepoy", "rebelArmy", "berlin", 2);
+    expect(redeploySpaceHeld(G, "GE", "berlin")).toBe(true);
+    expect(redeploySpaceHeld(G, "FR", "berlin")).toBe(false);
   });
 
   test("a multi-hop route is blocked when every intermediate space is enemy-controlled", () => {

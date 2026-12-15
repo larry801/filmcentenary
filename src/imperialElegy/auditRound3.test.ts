@@ -317,5 +317,18 @@ describe("A105 Impulsive Ruler", () => {
     expect(responseCardEligibility(G, "GE", "IE-A105")).toEqual({ok: false, reason: "wtt-trigger"});
     expect(cpPlayability(G, "GE", "IE-A105")).toEqual({ok: true});
   });
+
+  test("a previous turn's WTT increase no longer triggers the response or blocks CP play", () => {
+    const G = fresh();
+    G.phase = "action";
+    G.activePower = "GE";
+    changeWtt(G, 1, makeCtx());
+    const increasedTurn = G.turn;
+    expect(G.flags.wttIncreasedTurn).toBe(increasedTurn);
+    G.turn = increasedTurn + 1;
+    G.powers.GE.hand = ["IE-A105", "IE-A021", "IE-A022"];
+    expect(responseCardEligibility(G, "GE", "IE-A105")).toEqual({ok: false, reason: "wtt-trigger"});
+    expect(cpPlayability(G, "GE", "IE-A105")).toEqual({ok: true});
+  });
 });
 

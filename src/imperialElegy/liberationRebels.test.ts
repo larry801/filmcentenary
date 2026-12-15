@@ -8,9 +8,9 @@
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power, WarState} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {beginLandBattle, canBeginLandBattle} from "./engine/combat";
+import {beginLandBattle, canBeginLandBattle, finishBattle, supportCandidates} from "./engine/combat";
 import {classifyVictory} from "./engine/limitedWar";
-import {placeUnit} from "./engine/effects";
+import {placeUnit, removeUnit} from "./engine/effects";
 import {hasLoc, locFriendlySpace, recordOccupation} from "./engine/rules";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
@@ -51,9 +51,9 @@ const warState = (
 } as unknown as WarState);
 
 const clearLand = (G: ImperialElegyState, space: string): void => {
-  for (const unit of [...G.spaces[space].units]) {
-    const unit_ = G.units[unit];
-    if (unit_ !== undefined && unit_.naval !== true) G.spaces[space].units = G.spaces[space].units.filter((id) => id !== unit);
+  for (const id of [...G.spaces[space].units]) {
+    const unit = G.units[id];
+    if (unit !== undefined && unit.naval !== true) removeUnit(G, id);
   }
 };
 
@@ -168,5 +168,77 @@ describe("21.2 rebels occupy liberation objectives for the attacker", () => {
     placeUnit(G, "RU", "army", "bulgaria", 2);
     const occupation = recordOccupation(G, "bulgaria");
     expect(occupation.after).toBe("RU");
+  });
+});
+
+describe("21.2 rebel armies supporting a battle", () => {
+  const battleFixture = (aim: WarState["warAim"], objectives: string[]) => {
+    const G = fresh();
+    G.war = warState("RU", "OT", aim, objectives);
+    for (const id of ["serbia", "romania", "bulgaria"]) clearLand(G, id);
+    G.spaces.serbia.control = "RU";
+    G.spaces.romania.control = "OT";
+    placeUnit(G, "RU", "army", "serbia", 2);
+    placeUnit(G, "OT", "army", "romania", 2);
+    const rebels = placeRebellion(G, "bulgaria", "Bulgars");
+    const battle = beginLandBattle(G, makeCtx(), "RU", "serbia", "romania");
+    if (!battle) throw new Error("the battle did not start");
+    return {G, battle, rebels};
+  };
+
+  test("friendly rebels in a liberation objective may support the attacker only", () => {
+    const {G, battle, rebels} = battleFixture("liberation", ["bulgaria"]);
+    const attacker = supportCandidates(G, "RU", battle, "attacker").find((entry) => entry.space === "bulgaria");
+    expect(attacker).toBeDefined();
+    expect(attacker!.units).toEqual(expect.arrayContaining(rebels));
+    const defender = supportCandidates(G, "OT", battle, "defender").find((entry) => entry.space === "bulgaria");
+    expect(defender).toBeUndefined();
+  });
+
+  test("hostile rebels may support neither side", () => {
+    const {G, battle} = battleFixture("conquest", ["bulgaria"]);
+    expect(supportCandidates(G, "RU", battle, "attacker").find((entry) => entry.space === "bulgaria")).toBeUndefined();
+    expect(supportCandidates(G, "OT", battle, "defender").find((entry) => entry.space === "bulgaria")).toBeUndefined();
+  });
+});
+
+describe("21.4 rebels stand out of a battle under enemy-power defence", () => {
+  const finishFixture = (aim: WarState["warAim"], objectives: string[]) => {
+    const G = fresh();
+    G.war = warState("RU", "OT", aim, objectives);
+    for (const id of ["serbia", "macedonia", "bulgaria"]) clearLand(G, id);
+    G.spaces.serbia.control = "RU";
+    for (const id of ["bosnia-herzegovina", "romania", "istanbul"]) G.spaces[id].control = "RU";
+    G.spaces.bulgaria.control = "OT";
+    G.spaces.macedonia.control = "OT";
+    const ru = placeUnit(G, "RU", "army", "serbia", 2);
+    const rebels = placeRebellion(G, "bulgaria", "Bulgars");
+    const ot = placeUnit(G, "OT", "army", "bulgaria", 2);
+    const battle = beginLandBattle(G, makeCtx(), "RU", "serbia", "bulgaria");
+    if (!battle) throw new Error("the battle did not start");
+    G.pending = null;
+    battle.winner = "attacker";
+    battle.attackerLosses = 0;
+    battle.defenderLosses = 0;
+    finishBattle(G, makeCtx());
+    return {G, ru, ot, rebels, battle};
+  };
+
+  test("hostile rebels survive the retreat and block the occupation marker", () => {
+    const {G, ru, ot, rebels} = finishFixture("conquest", ["bulgaria"]);
+    expect(G.units[ot.id]?.space).toBe("macedonia");
+    expect(G.units[rebels[0]]?.space).toBe("bulgaria");
+    expect(G.spaces.bulgaria.rebellion).not.toBeNull();
+    expect(G.units[ru.id]?.space).toBe("bulgaria");
+    expect(G.spaces.bulgaria.occupiedBy ?? null).toBeNull();
+  });
+
+  test("friendly liberation rebels survive and still allow the occupation marker", () => {
+    const {G, ru, ot, rebels} = finishFixture("liberation", ["bulgaria"]);
+    expect(G.units[ot.id]?.space).toBe("macedonia");
+    expect(G.units[rebels[0]]?.space).toBe("bulgaria");
+    expect(G.spaces.bulgaria.rebellion).not.toBeNull();
+    expect(G.units[ru.id]?.space).toBe("bulgaria");
+    expect(G.spaces.bulgaria.occupiedBy).toBe("RU");
   });
 });

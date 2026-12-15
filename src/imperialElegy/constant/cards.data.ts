@@ -310,8 +310,8 @@ export const ACTION_CARDS: CardDef[] = [
     "俄国选择一个巴尔干小国（不含波斯尼亚），移除其他玩家的外交标记，俄国获得其联盟；可替换其他玩家的联盟标记。",
     [{type: "special", handler: "easternOrthodoxy"}]),
   A(53, 2, "mandatory", "Powder Keg", "火药桶",
-    "Increase the WTT by 1, place 2 rebel armies in Ottoman-controlled spaces in the Balkans (two different spaces unless turn 5 or later), place a 0 WoI marker in each space. OR increase the WTT by 1, choose an independent Balkan minor power; that power gains an army (if able) and looks for a player ally using the minor power alliance table, even if it already has an alliance (it may switch alliances).",
-    "世界紧张 +1；在奥斯曼控制的巴尔干空间放置 2 个叛军和 0 独立战争标记（第 5 回合前须不同空间）。或世界紧张 +1，选择一个独立巴尔干小国，其获得 1 个军团并按小国联盟表寻找玩家盟友（可改换阵营）。",
+    "Increase the WTT by 1. Place 2 rebel armies in OT controlled spaces in the Balkans (they cannot be placed in Istanbul), and place a 0 War of Independence marker in each space.",
+    "世界紧张 +1。在奥斯曼控制的巴尔干空间（伊斯坦布尔除外）放置 2 支叛军，并在每个放置叛军的空间放置 1 个 0 独立战争标记。",
     // 23.1: the WTT increase opens the Crisis Table before the rest of the text.
     [{type: "wtt", delta: 1}, {type: "special", handler: "powderKeg"}]),
   A(54, 3, "response", "Failed Reforms", "改革失败",

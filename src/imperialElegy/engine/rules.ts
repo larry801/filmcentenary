@@ -1352,7 +1352,10 @@ export const redeploySpaceHeld = (
 ): boolean => {
   const state = G.spaces[space];
   if (!state || isNavalBox(space)) return false;
-  return state.control === power || (state.control === null && state.influence === power);
+  if (state.control === power || (state.control === null && state.influence === power)) return true;
+  // Errata 4.9.1: an own home space with a pacification marker or rebel armies
+  // still counts as controlled for peacetime movement even without a control marker.
+  return isHomeSpace(G, space, power) && (hasPacificationMarker(G, space) || hasLiveRebelArmy(G, space));
 };
 
 /** 12.15: land/rail through controlled and influence spaces, ending in one; enemies block, rebels stop the move. */

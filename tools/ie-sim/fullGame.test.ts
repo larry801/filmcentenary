@@ -31,13 +31,16 @@ beforeAll(() => {
 const logKeys = (result: SimResult): Set<string> =>
   new Set(result.finalState.log.map((entry) => entry.key));
 
-test("taking colonial transfers leaves the UK winning at the Great War turn limit", () => {
+test("taking colonial transfers leaves the coalition winning at the Great War turn limit", () => {
   const conquest = runSeededGame(campaign);
   expect(conquest.issues).toEqual([]);
   expect(conquest.events.filter((event) => event.status !== "ok")).toEqual([]);
   expect(conquest.finished).toBe(true);
   expect(conquest.gw).toBe(true);
-  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["UK"]});
+  // The corrected rule implementations shift this fixed seed's deterministic
+  // campaign and war path; at the turn-5 stability tally the top three powers
+  // now tie instead of the UK standing alone.
+  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["UK", "AU", "RU"]});
   expect(conquest.finalState.powers.UK.colonialKeys).toBeGreaterThanOrEqual(16);
 });
 

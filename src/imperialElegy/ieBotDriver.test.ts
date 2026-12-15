@@ -71,6 +71,15 @@ describe("botSeatToAct", () => {
     expect(botSeatToAct({...G, phase: "wartime", activePower: "RU"}, ctx)).toBe("RU");
   });
 
+  test("wartime war statuses turn to the attacker, or first to the defender's setup", () => {
+    const {G, ctx} = stateWith({phase: "wartime", activePower: "UK"});
+    const war = (overrides: Record<string, unknown>) => ({attacker: "RU", defender: "OT", ...overrides}) as any;
+    expect(botSeatToAct({...G, war: war({status: "warAim"})}, ctx)).toBe("RU");
+    expect(botSeatToAct({...G, war: war({status: "alliance", defenderSetupDone: false})}, ctx)).toBe("OT");
+    expect(botSeatToAct({...G, war: war({status: "alliance", defenderSetupDone: true})}, ctx)).toBe("RU");
+    expect(botSeatToAct({...G, war: war({status: "maneuver", defenderSetupDone: true})}, ctx)).toBe("UK");
+  });
+
   test("an open decision belongs to its deciding power", () => {
     const {G, ctx} = stateWith({
       phase: "action",

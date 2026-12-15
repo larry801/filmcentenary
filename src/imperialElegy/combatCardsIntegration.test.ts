@@ -187,6 +187,7 @@ describe("action combat cards", () => {
     expect(G.discard).toContain("IE-A043");
     expect(G.battle).not.toBeNull();
     expect(G.battle?.attackerDrm).toBe(beforeDrm + 1);
+    expect(G.battle?.combatCardsPlayed).toEqual({attacker: "IE-A043"});
     expect(playedCards(G)).toEqual(["IE-A043"]);
   });
 

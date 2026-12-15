@@ -24,6 +24,7 @@ import {
   landStackingLimit,
   landUnitsIn,
   legalLandBattleTarget,
+  liberationWarRebelsFriendlyTo,
   log,
   minorBrokenLoc,
   minorController,
@@ -259,6 +260,11 @@ const unitCanSupportSide = (
     }
     if (leader === null || unit.owner === battle.attacker) return false;
     return unit.owner === leader || allied(G, unit.owner, leader);
+  }
+  // 21.2: rebels may support a liberation attacker only when they are friendly
+  // to that attacker (13.1.1); otherwise they are enemies to every embattled player.
+  if (unit.kind === "rebelArmy" || String(unit.owner).startsWith("REBEL:")) {
+    return side === "attacker" && liberationWarRebelsFriendlyTo(G, battle.attacker, space);
   }
   const controller = G.spaces[space]?.ally ?? null;
   if (side === "attacker") return controller === battle.attacker;
@@ -732,11 +738,21 @@ export const beginLandBattle = (
   // the +1 follows that side and applies on defense too.
   if (G.flags.warLandDrm && G.war) {
     const warDrm = Number(G.flags.warLandDrm);
-    const warDrmOwner = POWERS.find((p) => G.powers[p]?.flags.warLandDrm === true) ?? null;
-    if (warDrmOwner === null || warDrmOwner === actor) {
-      recordBattleDrm(battle, "attacker", warDrm, "warLandDrm", {power: actor}, "flag");
-    } else if (warDrmOwner === defender || warDrmOwner === landDefenderLeader) {
-      recordBattleDrm(battle, "defender", warDrm, "warLandDrm", {power: warDrmOwner}, "flag");
+    const forceOwnersOf = (side: "attacker" | "defender"): string[] =>
+      battle.forceOwners?.[side] ??
+      (side === "attacker" ? battle.mainAttack : battle.mainDefense)
+        .map((id) => G.units[id]?.owner)
+        .filter((owner): owner is PowerOrMinor => owner !== undefined);
+    const playedByForce = (owners: readonly string[]): Power | null =>
+      (owners.find((owner) => isPower(owner) && G.powers[owner]?.flags.warLandDrm === true) as Power | undefined) ?? null;
+    // Errata: +1 total for the card owner's side only while one of that owner's armies is in the main force.
+    const attackerOwner = playedByForce(forceOwnersOf("attacker"));
+    if (attackerOwner !== null) {
+      recordBattleDrm(battle, "attacker", warDrm, "warLandDrm", {power: attackerOwner}, "flag");
+    }
+    const defenderOwner = playedByForce(forceOwnersOf("defender"));
+    if (defenderOwner !== null) {
+      recordBattleDrm(battle, "defender", warDrm, "warLandDrm", {power: defenderOwner}, "flag");
     }
   }
   if (G.flags.combatDrm) {
@@ -1555,6 +1571,7 @@ export const playCombatCard = (G: ImperialElegyState, ctx: Ctx, selection: strin
   const next = mode
     ? applyCombatCardModeToBattle(battle, def, mode, G.gw?.turn ?? 0)
     : applyCombatCardToBattle(battle, def, G.gw?.turn ?? 0);
+  next.combatCardsPlayed = {...next.combatCardsPlayed, [side]: cardId};
   if (faceDownAfterBattle) {
     const opponent = side === "attacker"
       ? defenderSupportPower(G, battle) ?? battle.defender
@@ -1613,6 +1630,7 @@ export const resolveCombatDiscard = (G: ImperialElegyState, ctx: Ctx, cardId: st
   discardCard(G, power, cardId, "atAnyCostDiscard");
   const def = COMBAT_CARD_BY_ID["IE-A043"];
   const next = applyCombatCardToBattle(battle, def, G.gw?.turn ?? 0);
+  next.combatCardsPlayed = {...next.combatCardsPlayed, [(battle.cardSide ?? "attacker")]: "IE-A043"};
   G.battle = next;
   log(G, power, "combatCardPlayed", {
     card: "IE-A043",
@@ -3303,6 +3321,11 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   const noRetreat = battle.notes.includes("noRetreat");
   // 28.1.2: a trench battle fought from inside the space has from === to.
   const intraSpace = battle.kind === "land" && battle.from === battle.to;
+  // 21.4: under enemy-power defence, rebels in the battle space stand out of the
+  // battle and are neither retreated nor eliminated by its result.  A rebel-only
+  // defence is still a real battle, so its rebels are combat defenders.
+  const defenderCombatUnits = (): Unit[] =>
+    landUnitsIn(G, battle.to).filter((unit) => unit.kind !== "rebelArmy" || battle.mainDefense.includes(unit.id));
   // 18.7 / 19.7: when the defeated force is mixed and its units have different legal
   // retreat spaces, one `combatRetreat` decision covers the whole force; a divergent
   // force with only one possible assignment stays deterministic.
@@ -3350,7 +3373,7 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       }
     } else if (battle.kind === "land" && !intraSpace && !battle.trench && winner === "attacker") {
       const retreatPower = defenderSupportPower(G, battle);
-      const losers = landUnitsIn(G, battle.to).filter((unit) => hostileOwner(G, battle.attacker, unit.owner));
+      const losers = defenderCombatUnits().filter((unit) => hostileOwner(G, battle.attacker, unit.owner));
       const unitDestinations = new Map<string, SpaceId[]>();
       for (const unit of losers) {
         const power = unitRetreatPower(unit, retreatPower);
@@ -3398,7 +3421,7 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       ? defenderSupportPower(G, battle)
       : battle.attacker;
     const losers = winner === "attacker"
-      ? landUnitsIn(G, battle.to).filter((unit) => hostileOwner(G, battle.attacker, unit.owner))
+      ? defenderCombatUnits().filter((unit) => hostileOwner(G, battle.attacker, unit.owner))
       : battle.mainAttack
         .map((id) => G.units[id])
         .filter((unit): unit is Unit => Boolean(unit) && unit!.space === battle.to && !unit!.naval);
@@ -3447,7 +3470,7 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   const landAttackerAdvances =
     battle.kind === "land" &&
     winner === "attacker" &&
-    (!noRetreat || landUnitsIn(G, battle.to).length === 0);
+    (!noRetreat || defenderCombatUnits().length === 0);
   if (landAttackerAdvances && battle.advanceUnitIds === undefined) {
     const candidateIds = landAdvanceCandidates(G, battle).map((unit) => unit.id);
     if (candidateIds.length === 1) {
@@ -3570,7 +3593,7 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
     }
   } else if (winner === "attacker") {
     // 18.7: defender retreats unless a trench or GW-06 negates it.
-    const defenderUnits = landUnitsIn(G, battle.to);
+    const defenderUnits = defenderCombatUnits();
     const trenchDefence = Boolean(battle.trench);
     let retreated = false;
     if (intraSpace) {
@@ -3594,8 +3617,9 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
     // space; 12.12 adds the entry case, handled at the advance below.
     if (retreated && G.spaces[battle.to].fort) G.spaces[battle.to].fort = null;
     // GW-06 only blocks the advance while a defeated defender actually remains in the
-    // space; if every defender was eliminated, the attacker advances.
-    const defenderSurvives = landUnitsIn(G, battle.to).length > 0;
+    // space; if every defender was eliminated, the attacker advances.  Bystanding
+    // 21.4 rebels are not defenders and do not keep a wiped-out garrison alive.
+    const defenderSurvives = defenderCombatUnits().length > 0;
     if (trenchDefence) {
       if (defenderSurvives) {
         // 28.1.1: marker on the attacker's stack, shifted to attacker advantage (or
@@ -3629,7 +3653,9 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
         moved.push(id);
       }
       if (moved.length > 0) {
-        G.spaces[battle.to].occupiedBy = battle.attacker;
+        // 21.4: the advance itself does not occupy a space while hostile rebels
+        // remain; `recordOccupation` owns the friendly-rebel exception (13.1.1).
+        recordOccupation(G, battle.to);
         // 30.0: GW key loss (-1, RU Scorched Earth absorbs the first) and recapture (+1);
         // inert outside the Great War.
         applyGwKeyCapture(G, battle.to, previousHolder, battle.attacker, ctx);

@@ -2,7 +2,8 @@
 import type {Ctx} from "boardgame.io";
 import {setupImperialElegy} from "./engine/setup";
 import {playCard, resolvePending} from "./moves";
-import {placeUnit} from "./engine/effects";
+import {resolveCard, placeUnit} from "./engine/effects";
+import {cardById} from "./engine/deck";
 import {POWERS} from "./types";
 
 const scripted = (dice: number[] = []) => {
@@ -166,4 +167,30 @@ test("a legacy independence pending does not lose its award or charge WTT twice"
   resolvePending(G, ctx, "greece");
   expect(G.spaces.macedonia.control).toBe("Greece");
   expect(G.pending).toBeNull();
+});
+
+test("resolving A100 again in a later resolution is not suppressed by the previous guard", () => {
+  const G = fresh(0);
+  const {ctx} = scripted([6, 6]);
+  for (const space of ["bosnia-herzegovina", "serbia", "bulgaria", "macedonia", "greece", "romania"]) {
+    G.spaces[space].control = "Serbia";
+  }
+  G.spaces["bosnia-herzegovina"].control = "OT";
+  G.spaces.serbia.control = "OT";
+
+  resolveCard(G, ctx, "GE", cardById("IE-A100"));
+  expect(G.spaces["bosnia-herzegovina"].control).toBe("Bosnia");
+  expect(G.spaces.serbia.control).toBe("Serbia");
+  expect(G.wtt).toBe(2);
+  expect(G.pending?.context?.stage).toBe("award");
+
+  // A fresh resolution of the same card must run its body again.
+  G.pending = null;
+  G.resolvingCard = null;
+  G.spaces.macedonia.control = "OT";
+  G.spaces.greece.control = "OT";
+  resolveCard(G, ctx, "GE", cardById("IE-A100"));
+  expect(G.spaces.macedonia.control).toBe("Independent");
+  expect(G.spaces.greece.control).toBe("Greece");
+  expect(G.wtt).toBe(4);
 });

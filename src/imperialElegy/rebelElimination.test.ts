@@ -55,4 +55,22 @@ describe("21.0 rebel elimination", () => {
     removeUnit(G, second.id);
     expect(G.spaces.india.rebellion).toBeNull();
   });
+
+  test("21.1: placing or eliminating a rebel army updates keys and manpower immediately", () => {
+    const G = fresh();
+    G.spaces.india.control = "UK";
+    recomputeTracks(G);
+    const baseKeys = G.powers.UK.colonialKeys;
+    const baseManpower = G.powers.UK.secondaryManpower;
+    expect(baseKeys).toBeGreaterThanOrEqual(2);
+
+    const rebel = placeUnit(G, "REBEL:Sepoy", "rebelArmy", "india", 2);
+    // No manual recomputeTracks: the rebel's presence alone suppresses the key.
+    expect(G.powers.UK.colonialKeys).toBe(baseKeys - 2);
+    expect(G.powers.UK.secondaryManpower).toBeLessThanOrEqual(baseManpower);
+
+    removeUnit(G, rebel.id);
+    expect(G.powers.UK.colonialKeys).toBe(baseKeys);
+    expect(G.powers.UK.secondaryManpower).toBe(baseManpower);
+  });
 });

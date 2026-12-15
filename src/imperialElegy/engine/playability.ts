@@ -282,6 +282,10 @@ export type ResponseTriggerBlock =
 const recentTurn = (G: ImperialElegyState, value: unknown): boolean =>
   Number(value ?? -1) >= G.turn - 1;
 
+/** True when the stamped event happened on the current turn (A105's response window). */
+const currentTurn = (G: ImperialElegyState, value: unknown): boolean =>
+  Number(value ?? -1) === G.turn;
+
 /**
  * The live half of a printed response trigger: 9.1.3's "specific conditions… to
  * be played" — the impulse window alone is not one. `null` means satisfied.
@@ -323,9 +327,9 @@ export const responseTriggerBlock = (
       // window can open just after the turn boundary.
       return recentTurn(G, G.powers.RU?.flags.stabilityDecreasedTurn) ? null : "russia-trigger";
     case "IE-A105":
-      // "MUST be played as a response card if the WTT increases." Past tense on
-      // the impulse boundary, like A44/A109.
-      return recentTurn(G, G.flags.wttIncreasedTurn) ? null : "wtt-trigger";
+      // "MUST be played as a response card if the WTT increases." The trigger
+      // expires once the turn advances; a past turn's increase no longer shuts CP play.
+      return currentTurn(G, G.flags.wttIncreasedTurn) ? null : "wtt-trigger";
     default:
       return null;
   }
@@ -350,7 +354,7 @@ export const cpPlayability = (
   // (including this)"; no other card has a CP-mode clause.
   if (card.type === "mandatoryResponse" && cardId === "IE-A105") {
     // "MUST be played as a response card if the WTT increases": then CP is shut.
-    if (recentTurn(G, G.flags.wttIncreasedTurn)) return deny("impulsive-ruler-response");
+    if (currentTurn(G, G.flags.wttIncreasedTurn)) return deny("impulsive-ruler-response");
     const hand = G.powers[power]?.hand.length ?? 0;
     return hand <= 3 ? OK : deny("impulsive-ruler-hand");
   }

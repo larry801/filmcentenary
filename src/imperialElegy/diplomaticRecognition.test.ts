@@ -65,6 +65,21 @@ describe("A97 Diplomatic Recognition", () => {
     expect(options(G)).toEqual(["serbia"]);
   });
 
+  test("does not offer a Qing intervention record or a noWoi rebellion as a 0 WoI marker", () => {
+    const G = begin();
+    G.spaces.serbia.control = "OT";
+    G.spaces.serbia.rebellion = {minor: "Serbia", step: 0, rebels: []};
+    G.spaces.shanghai.control = "GE";
+    G.spaces.shanghai.rebellion = {minor: "Qing", step: 0, rebels: [], noWoi: true};
+    G.spaces.guangzhou.control = "GE";
+    G.spaces.guangzhou.rebellion = {minor: "Bulgars", step: 0, rebels: [], noWoi: true};
+    const ctx = makeCtx(seat("GE"));
+
+    playCard(G, ctx, "IE-A097", "event");
+    expect(G.pending?.kind).toBe("eventTargetSpace");
+    expect(options(G)).toEqual(["serbia"]);
+  });
+
   test("the chosen space runs the printed independence sequence", () => {
     const G = begin();
     G.spaces.serbia.control = "OT";
