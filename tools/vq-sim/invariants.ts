@@ -230,14 +230,16 @@ export const checkCounters = (G: VQGame): string[] => {
     }
     for (const [spaceId, space] of Object.entries(G.spaces)) {
         for (const [owner, stack] of Object.entries(space.land)) {
-            for (const [kind, count] of Object.entries(stack ?? {})) {
+            for (const kind of ["regular", "merc", "cav"] as const) {
+                const count = stack?.[kind];
                 if (!isInteger(count)) {
                     note(problems, "units.land", "5.3", "A", `land ${spaceId} ${owner} ${kind}=${String(count)}`);
                 }
             }
         }
         for (const [owner, stack] of Object.entries(space.naval)) {
-            for (const [kind, count] of Object.entries(stack ?? {})) {
+            for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                const count = stack?.[kind];
                 if (!isInteger(count)) {
                     note(problems, "units.naval", "5.4", "A", `naval ${spaceId} ${owner} ${kind}=${String(count)}`);
                 }
@@ -246,7 +248,8 @@ export const checkCounters = (G: VQGame): string[] => {
     }
     for (const [zoneId, zone] of Object.entries(G.seaZones)) {
         for (const [owner, stack] of Object.entries(zone.naval)) {
-            for (const [kind, count] of Object.entries(stack ?? {})) {
+            for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                const count = stack?.[kind];
                 if (!isInteger(count)) {
                     note(problems, "units.naval", "5.4", "A", `sea ${zoneId} ${owner} ${kind}=${String(count)}`);
                 }
@@ -254,7 +257,8 @@ export const checkCounters = (G: VQGame): string[] => {
         }
     }
     for (const [power, lost] of Object.entries(G.navalLost ?? {})) {
-        for (const [kind, count] of Object.entries(lost ?? {})) {
+        for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+            const count = lost?.[kind];
             if (!isInteger(count)) {
                 note(problems, "units.naval-lost", "17.3", "A", `${power} navalLost ${kind}=${String(count)}`);
             }
@@ -309,6 +313,14 @@ export const checkLeaders = (G: VQGame): string[] => {
             }
             listed.set(leader, [...(listed.get(leader) ?? []), zoneId]);
         }
+    }
+    for (const leader of G.armada?.leaders ?? []) {
+        const state = G.leaders[leader];
+        if (state === undefined) note(problems, "leaders.known", "5.1", "A", `armada lists missing leader ${leader}`);
+        else if (state.location !== "armada") {
+            note(problems, "leaders.location", "5.1", "A", `armada lists ${leader} whose location is ${state.location}`);
+        }
+        listed.set(leader, [...(listed.get(leader) ?? []), "armada"]);
     }
     for (const [id, places] of listed) {
         if (places.length > 1) {

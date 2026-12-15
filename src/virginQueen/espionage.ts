@@ -77,7 +77,7 @@ const inspect = (G: VQGame, viewer: Power, target: Power): void => {
 
 /** Random losses use the larger pool; treasures win ties (6.3). Home cards cannot be lost (6.1). */
 const randomDiscard = (G: VQGame, ctx: Ctx, p: Power, allowTreasure: boolean): void => {
-    const cards = G.powers[p].cards.filter((id) => cardById(id).kind !== "home");
+    const cards = G.powers[p].cards.filter((id) => cardById(id).kind !== "home" && id !== "vq-006");
     const treasures = G.powers[p].treasures;
     // Rule 6.3: compare treasures against the random-draw pool (Home cards are
     // immune per 6.1), matching `drawRandomMixedFromHand`.

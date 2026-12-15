@@ -634,7 +634,9 @@ export const drawRandomMixedFromHand = (
     ctx: Ctx,
     p: Power,
 ): {kind: "card"; cardId: string} | {kind: "treasure"; value: Treasure} | undefined => {
-    const cards = G.powers[p].cards.filter((id) => cardById(id).kind !== "home");
+    // Scenario Book FAQ #6: Selim II can never be taken when a player is
+    // forced to discard.  Home cards are likewise immune (rule 6.1).
+    const cards = G.powers[p].cards.filter((id) => cardById(id).kind !== "home" && id !== "vq-006");
     const treasures = G.powers[p].treasures;
     const treasureFirst = treasures.length > 0 && treasures.length >= cards.length;
     if (treasureFirst) {
@@ -1214,6 +1216,16 @@ export const dealYear = (G: VQGame, ctx: Ctx, deferColonies = false): void => {
     });
     G.deck = shuffle(ctx, [...G.deck, ...G.discard, ...eligibleFuture]);
     G.discard = [];
+    // Rule 3.3 (Suleiman's card bonus) and Scenario Book FAQ #6: at the start
+    // of Turn 2, if Selim II is still in the deck, give it to the Ottoman as a
+    // bonus card instead of dealing it randomly.  In 2-4 player games the card
+    // is instead triggered during the Turn 2 Winter Phase.
+    if (G.scenario !== "tutorial" && G.year === 2 && playerCount(G) >= 5 &&
+        G.powers.ottoman.ruler === "suleiman" && G.deck.includes("vq-006")) {
+        G.deck = G.deck.filter((id) => id !== "vq-006");
+        if (!G.powers.ottoman.cards.includes("vq-006")) G.powers.ottoman.cards.push("vq-006");
+        pushLog(G, "Suleiman's card bonus gives Selim II to the Ottoman at the start of Turn 2.");
+    }
     G.homeSetAside = [];
     for (const p of POWERS) {
         const ps = G.powers[p];
@@ -2596,15 +2608,11 @@ export const takeNavalSourceUnit = (
     const stack = state?.naval[controller];
     if (stack === undefined || stack[kind] <= 0) return undefined;
     if (stack.sources === undefined) {
-        if (controller !== owner) return undefined;
-        if (controller === "protestant" && origin !== undefined) {
-            stack.sources = [implicitNavalSource(location, controller, stack)];
-        } else {
-            stack[kind] -= 1;
-            const chunk = emptyNavalSource(owner, origin);
-            chunk[kind] = 1;
-            return chunk;
-        }
+        // Legacy saves may not carry provenance for a manually recorded loan.
+        stack[kind] -= 1;
+        const chunk = emptyNavalSource(owner, origin);
+        chunk[kind] = 1;
+        return chunk;
     }
     const source = stack.sources!.find((entry) =>
         entry.owner === owner && entry.origin === origin && entry[kind] > 0);
@@ -7651,13 +7659,22 @@ const winterCleanup = (G: VQGame): void => {
         removeCardFromGame(G, "vq-036");
         removeCardFromGame(G, "vq-home-virgin-queen");
     }
-    if (G.scenario === "tutorial" && G.year === 2 && G.powers.ottoman.ruler === "suleiman") {
+    // Scenario Book FAQ #6: in the tutorial and in 2-4 player games, if Selim
+    // II was not dealt during Turn 1 (the Ottoman may be deactivated there),
+    // retrieve it and trigger its event in the Turn 2 Winter Phase.  Selim II
+    // must always be the Ottoman ruler at the start of Turn 3.
+    const selimWinterTrigger = G.year === 2 && G.powers.ottoman.ruler === "suleiman" &&
+        (G.scenario === "tutorial" || (playerCount(G) < 5 && ownerOf(G, "ottoman") === undefined));
+    if (selimWinterTrigger) {
         G.deck = G.deck.filter((id) => id !== "vq-006");
         G.discard = G.discard.filter((id) => id !== "vq-006");
         G.futureDeck = G.futureDeck.filter((id) => id !== "vq-006");
         for (const power of POWERS) G.powers[power].cards = G.powers[power].cards.filter((id) => id !== "vq-006");
         G.powers.ottoman.ruler = "selimII";
-        G.tutorialEffects!.cyprusTarget = ["cyprus", "candia", "corfu"].find((space) => G.spaces[space].control !== "ottoman");
+        G.powers.ottoman.rulerAdmin = 2;
+        G.powers.ottoman.rulerCardBonus = 1;
+        G.cyprusTarget = ["cyprus", "candia", "corfu"].find((space) => G.spaces[space].control !== "ottoman");
+        if (G.tutorialEffects !== undefined) G.tutorialEffects.cyprusTarget = G.cyprusTarget;
         if (!G.removed.includes("vq-006")) G.removed.push("vq-006");
         pushLog(G, "Selim II succeeds Suleiman before Turn 3 (Scenario Book card clarification #6).");
     }

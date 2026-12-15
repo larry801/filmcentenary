@@ -42,7 +42,7 @@ import {actingPower, isActivatedMajor, ownerOf, samePlayer} from "./ownership";
 import {moveError} from "./movePolicy";
 import {canYieldSpace} from "./negotiation";
 import {formationIssue, landMoveIssue, transportMoveIssue} from "./movement";
-import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, resolvePendingNavigation, resolveMajorDiplomacy, landForceCountController, protestantLandCountByOrigin, protestantNavalCountByOrigin, protestantOriginForSpace, springSeaCrossingBlocked, worldCaptainDamaged, worldCaptainCanReturnHome} from "./util";
+import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, refreshPortugueseTreasures, resolvePendingNavigation, resolveMajorDiplomacy, landForceCountController, protestantLandCountByOrigin, protestantNavalCountByOrigin, protestantOriginForSpace, springSeaCrossingBlocked, worldCaptainDamaged, worldCaptainCanReturnHome} from "./util";
 import {canPlayBattleCard, playBattleCard, startBattle} from "./combat";
 import {beginTutorialEvent, canPlayTutorialEvent} from "./tutorialEvents";
 import {canPlayHolyLeague, holyLeagueTracks} from "./holyLeague";
@@ -458,6 +458,10 @@ const resolveMinorDiplomacyCard = (G: VQGame, ctx: Ctx, p: Power, def: CardDef, 
             G.powers[major].influence.portugal = G.minorInfluenceDefaults[major].portugal;
         }
         G.portugalEntered = true;
+        // Card text: Portugal's world-map income.  Fill its three treasure
+        // boxes when it enters so the coming Winter (before the next Card Draw)
+        // has the Portuguese treasure available.
+        refreshPortugueseTreasures(G, ctx);
         pushLog(G, "Portugal enters play; England starts with 1 diplomatic influence there.");
         return true;
     }
@@ -2584,7 +2588,7 @@ const resolveRulerFallsIll = (G: VQGame, ctx: Ctx, p: Power, target?: string): v
     // agreement, espionage or piracy)".  A random discard is such a draw, so
     // only ordinary (non-Home) cards are in the pool here; #17 Army Mutiny is
     // the one card whose printed text explicitly allows a Home card.
-    const cards = G.powers[targetPower].cards.filter((id) => cardById(id).kind !== "home");
+    const cards = G.powers[targetPower].cards.filter((id) => cardById(id).kind !== "home" && id !== "vq-006");
     if (cards.length === 0) return;
     const extra = rest[0];
     const chosen = mode === "discard" && extra !== undefined && cards.includes(extra) ? extra : undefined;

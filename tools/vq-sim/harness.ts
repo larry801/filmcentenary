@@ -174,12 +174,14 @@ export const checkInvariants = (G: VQGame): string[] => {
     }
     for (const [spaceId, space] of Object.entries(G.spaces)) {
         for (const [owner, stack] of Object.entries(space.land)) {
-            for (const [kind, count] of Object.entries(stack ?? {})) {
+            for (const kind of ["regular", "merc", "cav"] as const) {
+                const count = stack?.[kind] ?? 0;
                 if (!Number.isInteger(count) || count < 0) problems.push(`land ${spaceId} ${owner} ${kind}=${count}`);
             }
         }
         for (const [owner, stack] of Object.entries(space.naval)) {
-            for (const [kind, count] of Object.entries(stack ?? {})) {
+            for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                const count = stack?.[kind] ?? 0;
                 if (!Number.isInteger(count) || count < 0) problems.push(`naval ${spaceId} ${owner} ${kind}=${count}`);
             }
         }
@@ -193,7 +195,8 @@ export const checkInvariants = (G: VQGame): string[] => {
     }
     for (const [zoneId, zone] of Object.entries(G.seaZones)) {
         for (const [owner, stack] of Object.entries(zone.naval)) {
-            for (const [kind, count] of Object.entries(stack ?? {})) {
+            for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                const count = stack?.[kind] ?? 0;
                 if (!Number.isInteger(count) || count < 0) problems.push(`sea ${zoneId} ${owner} ${kind}=${count}`);
             }
         }
