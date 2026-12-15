@@ -223,6 +223,51 @@
 
 .ie-dock-choice-optional { border-style: dashed; border-color: var(--ie-rule-strong); background: var(--ie-panel-2); }
 
+/* Optional stability discard: the read-only hand preview beside the random
+   draw, marking each card as exposed to the draw or protected by its type. */
+.ie-stability-hand {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--ie-rule);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel);
+}
+.ie-stability-hand-title { margin-bottom: 4px; color: var(--ie-on-dark-2); }
+.ie-stability-hand-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 140px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ie-stability-hand-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 6px;
+  border: 1px solid var(--ie-rule);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-2);
+  color: var(--ie-on-dark);
+  font-size: var(--ie-font-xs);
+}
+.ie-stability-hand-card.is-discardable { border-color: var(--ie-danger); }
+.ie-stability-hand-card.is-protected { border-color: var(--ie-ok); }
+.ie-stability-hand-cp { color: var(--ie-brass-soft); font-weight: 600; }
+.ie-stability-hand-name { overflow-wrap: anywhere; }
+.ie-stability-hand-tag {
+  padding: 0 4px;
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-3);
+  color: var(--ie-brass-soft);
+  white-space: nowrap;
+}
+.ie-stability-hand .ie-hint { margin-top: 4px; }
+
 .ie-choice-tag {
   display: inline-block;
   margin-left: 6px;

@@ -4,7 +4,7 @@ import {GOALS_BY_ID} from "../constant/goals";
 import {cardById} from "../engine/deck";
 import {ieT} from "./i18n";
 import {bi} from "./boardHelpers";
-import {cardDisplayName} from "./cardDisplay";
+import {cardDisplayName, pinHomeCards} from "./cardDisplay";
 import {CardChoice} from "./CardChoice";
 
 /**
@@ -12,7 +12,9 @@ import {CardChoice} from "./CardChoice";
  * end-phase National Goal pick, the prep-phase stability discard and the
  * diplomacy card transfer, rendered in the pinned decision dock (`board.tsx`).
  * The home card and Goal pick show printed faces; the prep discard and the
- * diplomacy gift are draws, not picks, so they only name *whether* to act.
+ * diplomacy gift are draws, not picks, so they offer no per-card choice. The
+ * optional stability discards still list the hand, marking which cards the
+ * random draw may discard, so the player can judge the risk before acting.
  */
 export interface HandChoicesProps {
   viewer: Power | null;
@@ -71,6 +73,61 @@ export const isDiscardableForStability = (id: string): boolean => {
 export const hasHandChoices = (props: Parameters<typeof handChoiceAvailability>[0]): boolean => {
   const {required, optional} = handChoiceAvailability(props);
   return required || optional;
+};
+
+/**
+ * The hand as the optional stability discard sees it: every card is listed in
+ * the tray's order, with the ones the random draw may discard kept apart from
+ * the protected mandatory events and home cards. Read-only — the discard is
+ * still a single random draw, never a per-card pick.
+ */
+const StabilityHandPreview = ({hand, locale, testIdPrefix}: {
+  hand: string[];
+  locale: "en" | "zh_CN";
+  testIdPrefix: string;
+}) => {
+  const ordered = pinHomeCards(hand);
+  const discardableCount = ordered.filter((id) => isDiscardableForStability(id)).length;
+  return (
+    <div className="ie-stability-hand" data-testid={testIdPrefix}>
+      <div className="ie-section-title ie-stability-hand-title">
+        {bi(locale,
+          `Current hand · ${discardableCount} card(s) in the random discard pool`,
+          `当前手牌 · 可随机弃 ${discardableCount} 张`)}
+      </div>
+      <ul className="ie-stability-hand-list">
+        {ordered.map((id) => {
+          const card = cardById(id);
+          const discardable = isDiscardableForStability(id);
+          const tag = discardable
+            ? bi(locale, "May be discarded", "可能被弃")
+            : card.kind === "home"
+              ? bi(locale, "Kept · home", "保留 · 本土牌")
+              : card.type === "mandatoryResponse"
+                ? bi(locale, "Kept · mandatory response", "保留 · 强制响应")
+                : bi(locale, "Kept · mandatory", "保留 · 强制牌");
+          return (
+            <li
+              key={id}
+              className={`ie-stability-hand-card${discardable ? " is-discardable" : " is-protected"}`}
+              data-testid={`${testIdPrefix}-card-${id}`}
+              data-card-id={id}
+              data-discardable={discardable ? "true" : "false"}
+            >
+              <span className="ie-stability-hand-cp">{card.cp}</span>
+              <span className="ie-stability-hand-name">{cardDisplayName(card, locale)}</span>
+              <span className="ie-stability-hand-tag">{tag}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="ie-hint">
+        {bi(locale,
+          "One card is drawn at random from the discardable cards; mandatory events and home cards stay.",
+          "从可弃牌中随机抽 1 张弃掉；强制事件与本土牌不会被弃。")}
+      </div>
+    </div>
+  );
 };
 
 export const HandChoices = (props: HandChoicesProps) => {
@@ -156,8 +213,9 @@ export const HandChoices = (props: HandChoicesProps) => {
             <span className="ie-choice-tag" data-testid="ie-stability-discard-optional">{optionalTag}</span>
           </div>
           <div className="ie-choice-grid">
-            {/* The card is drawn at random, so there is one button and no card
-                faces: choosing the card would contradict the rule. */}
+            {/* The card is drawn at random, so there is one button and no
+                per-card pick: choosing the card would contradict the rule.
+                The preview only shows the hand and which cards are exposed. */}
             <button
               className="ie-btn"
               data-testid="ie-discard-random"
@@ -169,6 +227,7 @@ export const HandChoices = (props: HandChoicesProps) => {
               {bi(locale, "Discard a random card", "随机弃 1 张牌")}
             </button>
           </div>
+          <StabilityHandPreview hand={hand} locale={locale} testIdPrefix="ie-stability-discard-hand"/>
           {/* Skipping is a legal choice: the player can keep the card and
               simply press Ready / continue. */}
           <div className="ie-hint" data-testid="ie-stability-discard-hint">
@@ -197,6 +256,7 @@ export const HandChoices = (props: HandChoicesProps) => {
               {bi(locale, "Discard a random card", "随机弃 1 张牌")}
             </button>
           </div>
+          <StabilityHandPreview hand={hand} locale={locale} testIdPrefix="ie-india-stability-discard-hand"/>
           <div className="ie-hint">
             {bi(locale,
               "Optional (10.4): flips the Indian Stability marker to its stable side. The card is drawn at random; mandatory events and home cards stay.",
