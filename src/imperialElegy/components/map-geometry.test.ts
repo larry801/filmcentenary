@@ -449,29 +449,26 @@ describe("theatres", () => {
     expect(theatreById("nowhere")).toBeUndefined();
   });
 
-  test("the atlas has exactly the three requested sheets", () => {
-    expect(MAP_SECTIONS.map((section) => section.labelZh)).toEqual(["欧美", "亚洲", "非洲"]);
-    expect(MAP_SECTIONS.map((section) => section.id)).toEqual(["europeAmerica", "asia", "africa"]);
+  test("the atlas has exactly the two requested sheets", () => {
+    expect(MAP_SECTIONS.map((section) => section.labelZh)).toEqual(["亚洲", "非洲"]);
+    expect(MAP_SECTIONS.map((section) => section.id)).toEqual(["asia", "africa"]);
     expect(mapSectionById("asia")?.labelEn).toBe("Asia");
+    expect(mapSectionById("europeAmerica" as never)).toBeUndefined();
     expect(mapSectionById("nowhere" as never)).toBeUndefined();
   });
 
-  test("each atlas sheet contains its own spaces and frames larger than fit", () => {
+  test("each atlas sheet crops tightly around its own spaces and frames larger than fit", () => {
     for (const section of MAP_SECTIONS) {
-      const own = SPACE_IDS.filter((id) => {
-        const space = SPACES[id];
-        const region = space.region;
-        if (section.id === "europeAmerica") return region === "europe" || region === "northAmerica";
-        if (section.id === "asia") return region === "asia" || region === "pacific";
-        return region === "africa";
-      });
+      const own = SPACE_IDS.filter((id) =>
+        SPACES[id].submap === section.id || (SPACES[id].region === "pacific" && section.id === "asia"));
       expect(own.length).toBeGreaterThan(0);
       for (const id of own) {
         const space = SPACES[id];
-        // Sections crop at their edges; centre and own spaces must survive.
-        if (section.id === "europeAmerica" && space.region === "northAmerica") {
-          expect(space.x).toBeGreaterThanOrEqual(section.box.x);
-        }
+        // Every space printed on the sheet must stay inside its crop.
+        expect(space.x).toBeGreaterThanOrEqual(section.box.x);
+        expect(space.x).toBeLessThanOrEqual(section.box.x + section.box.width);
+        expect(space.y).toBeGreaterThanOrEqual(section.box.y);
+        expect(space.y).toBeLessThanOrEqual(section.box.y + section.box.height);
       }
       const view = viewForTheatre(section, section.box, phone);
       expect(view.k).toBeGreaterThanOrEqual(MIN_ZOOM);

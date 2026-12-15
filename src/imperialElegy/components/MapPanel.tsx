@@ -236,10 +236,11 @@ export const MapPanel = ({
     const space = SPACES[id];
     if (!space) return;
     // Keep the split atlas on the sheet that contains the space being found:
-    // a search result in India should not leave the player on the Europe crop.
-    // The Asian part of the main map (e.g. Ankara) is on the European sheet.
-    setSection(space.region === "africa" ? "africa"
-      : space.submap === "asia" || space.region === "pacific" ? "asia" : "europeAmerica");
+    // a search result in India should not leave the player on the whole map.
+    // Spaces printed on the main map (e.g. Ankara or Algeria) have no atlas
+    // crop, so they fall back to the whole map.
+    setSection(space.submap === "africa" ? "africa"
+      : space.submap === "asia" || space.region === "pacific" ? "asia" : null);
     setLocalFocus({x: space.x, y: space.y, nonce: Date.now()});
   }, []);
   const choose = React.useCallback((id: SpaceId) => {

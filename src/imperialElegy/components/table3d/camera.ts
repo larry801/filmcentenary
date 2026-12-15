@@ -301,11 +301,19 @@ export const frameBox = (
   viewport: Viewport,
   box: BoardBox,
   inset = 24,
-): TableCamera => clampCamera({
-  ...camera,
-  target: {x: box.x + box.width / 2, y: box.y + box.height / 2},
-  distance: fitDistance(camera, viewport, box, inset),
-});
+): TableCamera => {
+  // The fit must be measured from the new look-at point: `fitDistance` projects
+  // the box from the camera's eye, and using the old target put the eye over the
+  // previous view, so a distant sheet (Asia/Africa) was framed far too wide.
+  const targeted: TableCamera = {
+    ...camera,
+    target: {x: box.x + box.width / 2, y: box.y + box.height / 2},
+  };
+  return clampCamera({
+    ...targeted,
+    distance: fitDistance(targeted, viewport, box, inset),
+  });
+};
 
 const easeInOut = (t: number): number =>
   t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2;

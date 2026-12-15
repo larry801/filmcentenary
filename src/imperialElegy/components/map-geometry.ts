@@ -351,22 +351,23 @@ export const THEATRES: readonly Theatre[] = [
 export const theatreById = (id: string): Theatre | undefined =>
   THEATRES.find((theatre) => theatre.id === id);
 
-/** The three sheets the interactive atlas is split into. */
-export type MapSectionId = "europeAmerica" | "asia" | "africa";
+/** The two sheets the interactive atlas is split into. */
+export type MapSectionId = "asia" | "africa";
 
 /**
  * The physical map is one printed sheet, but reading it as one view makes every
- * space a few pixels wide.  These three overlapping crops are the playable sheets
- * (Europe with the North America inset, Asia, Africa with its inset), deliberately
- * wider than the strict space bounds so coastlines and inset frames stay legible.
+ * space a few pixels wide.  These two crops are the playable sheets: Asia and the
+ * Africa inset (the Europe/America button was removed; the whole-map chip covers
+ * them).  Each box is tight enough that the submap fills the viewport instead of
+ * wasting most of it on the neighbouring map.
  */
 export const MAP_SECTIONS: readonly (Theatre & {id: MapSectionId})[] = [
-  {id: "europeAmerica", labelEn: "Europe & America", labelZh: "欧美",
-    box: {x: 480, y: 532, width: 5200, height: 4000}},
   {id: "asia", labelEn: "Asia", labelZh: "亚洲",
     box: {x: 4920, y: 532, width: 2253, height: 2400}},
   {id: "africa", labelEn: "Africa", labelZh: "非洲",
-    box: {x: 480, y: 3000, width: 4100, height: 1914}},
+    // The Africa inset's own panel (the printed region box plus a little trim);
+    // the North Africa spaces on the main map stay reachable on the whole map.
+    box: {x: 480, y: 3140, width: 1560, height: 1774}},
 ];
 
 export const mapSectionById = (id: MapSectionId): (Theatre & {id: MapSectionId}) | undefined =>

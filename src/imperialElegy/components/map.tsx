@@ -265,7 +265,7 @@ export interface IEMapProps {
   /**
    * The atlas sheet to show.  When set, the viewBox is cropped to this rectangle
    * and pan/zoom are clamped to it; `null` shows the whole printed board.  The
-   * three values come from `MAP_SECTIONS`.
+   * two values come from `MAP_SECTIONS`.
    */
   section?: BoardRect | null;
   /**
