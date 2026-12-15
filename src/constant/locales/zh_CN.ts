@@ -1566,6 +1566,9 @@ const zh_CN: Locale = {
             openCity: "开放城市",
             port: "港口",
             control: "控制",
+            religion: "宗教",
+            status: "状态",
+            legalTargetHint: "当前行动可选中此地",
             protestant: "新教",
             catholic: "天主教",
             unrest: "动荡",
@@ -2003,6 +2006,7 @@ const zh_CN: Locale = {
                 navalTransport: "点击高亮部队，添加航线海域，然后点击目的港口。",
             },
             cancel: "取消",
+            progress: "第 {current} / {total} 步",
         },
         shell: {
             map: "地图",
@@ -2438,6 +2442,8 @@ const zh_CN: Locale = {
             panelsAria: "对局分区",
             sidebarAria: "行动与情报",
             intelHeading: "情报",
+            resizeSidebar: "调整侧栏宽度",
+            resizeSidebarHint: "拖动调整，方向键微调，双击复位",
         },
         punct: {
             period: "。",

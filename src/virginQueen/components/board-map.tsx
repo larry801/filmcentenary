@@ -130,15 +130,15 @@ const labelPriority = (G: VQGame, id: string, selected?: string, origin?: string
 };
 
 const shouldShowLabel = (G: VQGame, id: string, scale: number, selected?: string, origin?: string | null,
-                         highlights?: ReadonlySet<string>): boolean => {
+                         highlights?: ReadonlySet<string>, wide = false): boolean => {
     const st = G.spaces[id];
     if (st === undefined || SPACE_BY_ID[id] === undefined) return false;
     const excluded = G.scenario === "tutorial" && !tutorialSpaceAllowed(id);
     const total = Object.keys(st.land).reduce((n, c) => n + landCount(st.land[c as Controller]), 0) +
         Object.keys(st.naval).reduce((n, c) => n + navalCount(st.naval[c as Controller]), 0);
     const kind = G.scenario === "tutorial" && TUTORIAL_KEYS.includes(id) ? "key" : SPACE_BY_ID[id].kind;
-    return selected === id || highlights?.has(id) === true || origin === id || scale >= LABEL_ALL_SCALE ||
-        (!excluded && (total > 0 || kind === "key"));
+    return selected === id || highlights?.has(id) === true || origin === id || (!excluded && (wide || scale >= LABEL_ALL_SCALE ||
+        total > 0 || kind === "key"));
 };
 
 /**
@@ -160,10 +160,12 @@ type SpaceShapeProps = Pick<VQBoardMapProps, "G" | "selected" | "origin" | "onSe
     /** Per-board suffix for shared paint-server ids; see `useBoardIdSuffix`. */
     idSuffix: string;
     label?: MapLabelPlacement;
+    labelFontSize: number;
+    hovered: boolean;
     onHover: (id: string | undefined) => void;
 };
 
-function BoardSpaceShape({id, idSuffix, G, selected, origin, onSelect, highlights, highlightLabel, dimUnavailable = true, onHover, label}: SpaceShapeProps) {
+function BoardSpaceShape({id, idSuffix, G, selected, origin, onSelect, highlights, highlightLabel, dimUnavailable = true, onHover, label, labelFontSize, hovered}: SpaceShapeProps) {
     const def = SPACE_BY_ID[id];
     const vqLocale: BoardLocale = i18n.getLocaleName() === "en" ? "en" : "zh_CN";
     const excluded = G.scenario === "tutorial" && !tutorialSpaceAllowed(id);
@@ -203,6 +205,7 @@ function BoardSpaceShape({id, idSuffix, G, selected, origin, onSelect, highlight
         <circle className="vq-hit" cx={x} cy={y} r={13} fill="transparent"/>
         {/* The board prints home colours; the ring carries the live controller. */}
         <circle cx={x} cy={y} r={11.4} fill="none" stroke={controlColor} strokeWidth={2.1} opacity={0.9}/>
+        {hovered && !isSelected && <circle className="vq-hover-ring" cx={x} cy={y} r={15.5} fill="none"/>}
         {highlighted && <circle className="vq-legal-ring" cx={x} cy={y} r={14} fill="none"/>}
         {origin === id && <circle cx={x} cy={y} r={16} fill="none" stroke="#2d6b71" strokeWidth={2} strokeDasharray="3 2"/>}
         {isSelected && <circle cx={x} cy={y} r={12.5} fill="#f2d59188" stroke="#805012" strokeWidth={2}/>}
@@ -218,7 +221,7 @@ function BoardSpaceShape({id, idSuffix, G, selected, origin, onSelect, highlight
         {label !== undefined && <g pointerEvents="none">
             {label.leader !== undefined && <line className="vq-label-leader" {...label.leader}/>}
             <text x={label.x} y={label.y} textAnchor={label.textAnchor} dominantBaseline="central"
-                  fontSize={MAP_LABEL_FONT_SIZE} fill="#30291e" fontWeight={isSelected ? 700 : 500}
+                  fontSize={labelFontSize} fill="#30291e" fontWeight={isSelected ? 700 : 500}
                   paintOrder="stroke" stroke="#f4eddd" strokeWidth={3} strokeLinejoin="round">{spaceName(id, vqLocale)}</text>
         </g>}
     </g>;
@@ -303,6 +306,21 @@ export const VQBoardMap = ({
     const paint = (id: string): string => `url(#${scopedId(idSuffix, id)})`;
     const [view, setView] = React.useState<MapView>(INITIAL_VIEW);
     const [hovered, setHovered] = React.useState<string>();
+    const [mapWidth, setMapWidth] = React.useState(0);
+    const containerRef = React.useRef<HTMLDivElement>(null);
+    React.useEffect(() => {
+        const node = containerRef.current;
+        if (node === null || typeof ResizeObserver === "undefined") return undefined;
+        const observer = new ResizeObserver((entries) => {
+            const width = entries[0]?.contentRect.width ?? 0;
+            setMapWidth((current) => current === width ? current : width);
+        });
+        observer.observe(node);
+        setMapWidth(node.getBoundingClientRect().width);
+        return () => observer.disconnect();
+    }, []);
+    const wide = mapWidth >= 640;
+    const labelFontSize = wide ? 11.5 : MAP_LABEL_FONT_SIZE;
     const landPath = React.useMemo(() => cachedBoardWarpPath(land.path), []);
     const reliefPaths = React.useMemo(
         () => relief.ranges.map((range) => cachedBoardWarpPath(range.path)),
@@ -331,10 +349,10 @@ export const VQBoardMap = ({
                 y,
                 text: spaceName(space.id, vqLocale),
                 priority: labelPriority(G, space.id, selected, origin, highlights),
-                visible: shouldShowLabel(G, space.id, view.scale, selected, origin, highlights),
+                visible: shouldShowLabel(G, space.id, view.scale, selected, origin, highlights, wide),
             };
-        }), {fontSize: MAP_LABEL_FONT_SIZE, obstacles});
-    }, [G, selected, origin, highlights, view.scale, vqLocale]);
+        }), {fontSize: labelFontSize, obstacles});
+    }, [G, selected, origin, highlights, view.scale, vqLocale, wide, labelFontSize]);
     const triangleLabels = React.useMemo(() => placeMapLabels(worldLocations.map((location) => {
         const {x, y} = boardWorldPoint(location.id);
         const gameId = location.gameId;
@@ -349,6 +367,28 @@ export const VQBoardMap = ({
         };
     }), {fontSize: TRIANGLE_LABEL_FONT_SIZE, candidateDistances: [8, 12, 17, 23, 30]}),
     [G, vqLocale]);
+    // Bring a space picked from the log or intel panel into view when the map
+    // is zoomed in and the space sits outside the visible frame.
+    React.useEffect(() => {
+        if (selected === undefined) return;
+        const point = SPACES.some((space) => space.id === selected)
+            ? boardSpacePoint(selected)
+            : BOARD_SEA_POINTS[selected as keyof typeof BOARD_SEA_POINTS];
+        if (point === undefined) return;
+        setView((current) => {
+            const screenX = current.x + point.x * current.scale;
+            const screenY = current.y + point.y * current.scale;
+            const margin = 40;
+            if (screenX >= margin && screenX <= MAP_WIDTH - margin && screenY >= margin && screenY <= MAP_HEIGHT - margin) {
+                return current;
+            }
+            return clampView({
+                ...current,
+                x: MAP_WIDTH / 2 - point.x * current.scale,
+                y: MAP_HEIGHT / 2 - point.y * current.scale,
+            });
+        });
+    }, [selected]);
     const pointers = React.useRef(new Map<number, {x: number; y: number}>());
     const start = React.useRef<[number, number]>([0, 0]);
     const dragged = React.useRef(false);
@@ -383,10 +423,22 @@ export const VQBoardMap = ({
         if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
     };
     const readout = hovered === undefined ? undefined : G.spaces[hovered] !== undefined ? spaceSummary(G, hovered) : seaSummary(G, hovered);
-    return <div className="vq-map vq-board-map">
+    return <div className="vq-map vq-board-map" ref={containerRef}>
         <div className="vq-board-surface">
             <svg ref={svgRef} viewBox="0 0 1000 620" role="group" aria-label={i18n.chain.vq.map.boardAriaLabel}
                  onClick={selectNearest}
+                 onKeyDown={(event) => {
+                     if (event.key === "+" || event.key === "=") {
+                         event.preventDefault();
+                         setView((current) => zoomView(current, 1.35, [500, 310]));
+                     } else if (event.key === "-") {
+                         event.preventDefault();
+                         setView((current) => zoomView(current, 1 / 1.35, [500, 310]));
+                     } else if (event.key === "0") {
+                         event.preventDefault();
+                         setView(INITIAL_VIEW);
+                     }
+                 }}
                  onPointerDown={(event) => {
                      if (event.button !== 0) return;
                      coarsePointer.current = event.pointerType === "touch" || event.pointerType === "pen";
@@ -561,6 +613,7 @@ export const VQBoardMap = ({
                             const {x, y} = BOARD_SEA_POINTS[zone.id];
                             const count = Object.values(G.seaZones[zone.id].naval).reduce((sum, stack) => sum + navalCount(stack), 0);
                             const highlighted = highlights?.has(zone.id) === true;
+                            const isHovered = hovered === zone.id;
                             const dimmed = highlights !== undefined && dimUnavailable && !highlighted;
                             const label = seaSummary(G, zone.id) +
                                 (highlighted ? ` · ${highlightLabel ?? i18n.chain.vq.legend.legal}` : "");
@@ -575,10 +628,11 @@ export const VQBoardMap = ({
                                       }}>
                                 {highlights !== undefined && <title>{label}</title>}
                                 <rect className="vq-hit" x={x - 44} y={y - 12} width={88} height={25} rx={5}
-                                      fill={selected === zone.id ? "#faf3df" : "#c8dcd680"}
-                                      stroke={origin === zone.id ? "#2d6b71" : selected === zone.id ? "#805012" : "transparent"}
+                                      fill={selected === zone.id ? "#faf3df" : isHovered ? "#e3eef0d9" : "#c8dcd680"}
+                                      stroke={origin === zone.id ? "#2d6b71" : selected === zone.id ? "#805012" : isHovered ? "#2d6b71" : "transparent"}
+                                      strokeWidth={isHovered && !selected ? 1.5 : undefined}
                                       strokeDasharray={origin === zone.id ? "3 2" : undefined}/>
-                                <text x={x} y={y} fontSize={9.5} fill="#2e5d5b" fontFamily="Georgia, serif" fontStyle="italic"
+                                <text x={x} y={y} fontSize={wide ? 10.5 : 9.5} fill="#2e5d5b" fontFamily="Georgia, serif" fontStyle="italic"
                                       textAnchor="middle" paintOrder="stroke" stroke="#cfe2e9" strokeWidth={2}>{seaZoneName(zone.id, vqLocale)}</text>
                                 {count > 0 && <text x={x} y={y + 10} fontSize={8} textAnchor="middle" fill="#244c49">⚓ {count}</text>}
                                 {highlighted && <rect className="vq-legal-ring" x={x - 46} y={y - 14} width={92} height={29} rx={7} fill="none"/>}
@@ -589,7 +643,9 @@ export const VQBoardMap = ({
                                                                origin={origin} onSelect={onSelect} highlights={highlights}
                                                                highlightLabel={highlightLabel}
                                                                dimUnavailable={dimUnavailable} onHover={setHovered}
-                                                               label={labelPlacements[space.id]}/>)}
+                                                               label={labelPlacements[space.id]}
+                                                               labelFontSize={labelFontSize}
+                                                               hovered={hovered === space.id}/>)}
 
                         {/* ---------------- colony triangles ---------------- */}
                         {worldLocations.map((location) => <BoardTriangle key={location.id} location={location} G={G}
@@ -625,10 +681,10 @@ export const VQBoardMap = ({
         </div>
         <BoardLegend/>
         <div className="vq-map-controls">
-            <VqIconButton aria-label={i18n.chain.vq.map.zoomIn} disabled={view.scale >= 4}
+            <VqIconButton aria-label={i18n.chain.vq.map.zoomIn} aria-keyshortcuts="+" title={`${i18n.chain.vq.map.zoomIn} (+)`} disabled={view.scale >= 4}
                         onClick={() => setView((current) => zoomView(current, 1.35, [500, 310]))}><VqIcon name="add"/></VqIconButton>
             <span className="vq-map-zoom" aria-live="polite">{Math.round(view.scale * 100)}%</span>
-            <VqIconButton aria-label={i18n.chain.vq.map.zoomOut} disabled={view.scale <= 1}
+            <VqIconButton aria-label={i18n.chain.vq.map.zoomOut} aria-keyshortcuts="-" title={`${i18n.chain.vq.map.zoomOut} (-)`} disabled={view.scale <= 1}
                         onClick={() => setView((current) => zoomView(current, 1 / 1.35, [500, 310]))}><VqIcon name="remove"/></VqIconButton>
             {homeSpace !== undefined && <VqIconButton
                 aria-label={`${i18n.chain.vq.map.centerHome} · ${spaceName(homeSpace, vqLocale)}`}
@@ -637,7 +693,7 @@ export const VQBoardMap = ({
                     const point = boardSpacePoint(homeSpace);
                     return centerView([point.x, point.y], Math.max(current.scale, 2));
                 })}><VqIcon name="myLocation"/></VqIconButton>}
-            <VqIconButton aria-label={i18n.chain.vq.map.reset} onClick={() => setView(INITIAL_VIEW)}><VqIcon name="restart"/></VqIconButton>
+            <VqIconButton aria-label={i18n.chain.vq.map.reset} aria-keyshortcuts="0" title={`${i18n.chain.vq.map.reset} (0)`} onClick={() => setView(INITIAL_VIEW)}><VqIcon name="restart"/></VqIconButton>
             <VqIconButton aria-label={i18n.chain.vq.map.switchToGeographicMap}
                         title={i18n.chain.vq.map.switchToGeographicMap} onClick={onSwitchStyle}>
                 <VqIcon name="layers"/>

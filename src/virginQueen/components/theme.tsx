@@ -22,7 +22,9 @@ export interface ActionGroupProps {
     available?: number;
     /** Accessible text for the badge, e.g. "3 available". */
     availableLabel?: string;
+    /** Remember the open/closed state across visits. */
+    storageKey?: string;
 }
 
-export const ActionGroup = ({title, available, availableLabel, children}: React.PropsWithChildren<ActionGroupProps>) =>
-    <VqGroup title={title} available={available} availableLabel={availableLabel}>{children}</VqGroup>;
+export const ActionGroup = ({title, available, availableLabel, storageKey, children}: React.PropsWithChildren<ActionGroupProps>) =>
+    <VqGroup title={title} available={available} availableLabel={availableLabel} storageKey={storageKey}>{children}</VqGroup>;

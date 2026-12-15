@@ -21,7 +21,11 @@ export interface StepBannerProps {
 export const StepBanner = ({steps, active, hint, onCancel}: StepBannerProps) => {
     i18n.use();
     if (steps.length === 0) return null;
+    const progress = i18n.chain.vq.step.progress
+        .replace("{current}", String(Math.min(active + 1, steps.length)))
+        .replace("{total}", String(steps.length));
     return <div className="vq-step-banner" role="status">
+        <span className="vq-step-progress" aria-hidden="true">{progress}</span>
         <ol className="vq-step-list">
             {steps.map((label, index) => <li key={`${index}-${label}`}
                 className={index === active ? "vq-step-active" : index < active ? "vq-step-done" : undefined}

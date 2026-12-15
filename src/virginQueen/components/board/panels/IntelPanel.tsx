@@ -27,7 +27,7 @@ const VpHistoryTable = () => {
     const powers = POWERS.filter((p) => years.some((y) => G.vpHistory[String(y)][p] !== undefined));
     const best = (y: number) => Math.max(...powers.map((p) => G.vpHistory[String(y)][p] ?? 0));
     const turnLabel = (year: number): string => i18n.chain.vq.intel.turnLong.replace("{turn}", String(year));
-    return <ActionGroup title={i18n.chain.vq.intel.vpHistory}>
+    return <ActionGroup title={i18n.chain.vq.intel.vpHistory} storageKey="intel-vp-history">
         <table className="vq-vp-history vq-table">
             <thead><tr>
                 <th scope="col" className="vq-text-left">{i18n.chain.vq.intel.turnColumn}</th>
@@ -66,7 +66,7 @@ const VpBreakdownTable = () => {
     if (rows.length === 0) return null;
     const tutorial = G.scenario === "tutorial";
     const hreVisible = me === "hre" || G.hreReligiousPreferenceRevealed === true;
-    return <ActionGroup title={i18n.chain.vq.intel.vpBreakdown}>
+    return <ActionGroup title={i18n.chain.vq.intel.vpBreakdown} storageKey="intel-vp-breakdown">
         <table className="vq-vp-breakdown vq-table">
             <thead><tr>
                 <th scope="col" className="vq-text-left">{i18n.chain.vq.intel.vpPower}</th>
@@ -142,7 +142,7 @@ export const IntelPanel = () => {
     const {G, log, playerID, vqLocale, militaryGoalFor, militaryGoal, setSelected, me, ps, panelProps} = useVQBoard();
     return <section className="vq-panel vq-intel" {...panelProps("intel")}>
         <div className="vq-panel-heading"><h2>{i18n.chain.vq.shellUi.intelHeading}</h2></div>
-        <ActionGroup title={i18n.chain.vq.intel.overview}>
+        <ActionGroup title={i18n.chain.vq.intel.overview} storageKey="intel-overview">
             {POWERS.map((p) => <VqStack direction="row" spacing="sm" key={p} className="vq-intel-row">
                 <i className="vq-swatch vq-swatch--lg" style={{background: CONTROLLER_COLORS[p]}}/>
                 <VqText variant="caption" sx={{minWidth: 72}}>{powerShortName(p, vqLocale)} · {ownerOf(G, p) === undefined ? i18n.chain.vq.intel.unactivated : `P${Number(ownerOf(G, p)) + 1}`}</VqText>
@@ -166,7 +166,7 @@ export const IntelPanel = () => {
         </ActionGroup>
         <VpHistoryTable/>
         <VpBreakdownTable/>
-        {me !== undefined && ps !== undefined && <ActionGroup title={i18n.chain.vq.intel.myPower}>
+        {me !== undefined && ps !== undefined && <ActionGroup title={i18n.chain.vq.intel.myPower} storageKey="intel-my-power">
             <VqStack direction="row" sx={{alignItems: "center"}} className="vq-intel-row">
                 <i className="vq-swatch vq-swatch--lg" style={{background: CONTROLLER_COLORS[me]}}/>
                 <VqText variant="subtitle" sx={{fontWeight: 700}}>{powerName(me, vqLocale)}</VqText>
@@ -190,12 +190,12 @@ export const IntelPanel = () => {
                 <VqText variant="caption">{i18n.chain.vq.intel.onlyYou}</VqText>
                 {entry.cards.map((id) => <VqText variant="body" key={id}>{cardName(id, vqLocale)} · {cardById(id).cp} CP</VqText>)}
             </ActionGroup>)}
-        <ActionGroup title={`${i18n.chain.vq.intel.log} · ${G.log.length}`}>
+        <ActionGroup title={`${i18n.chain.vq.intel.log} · ${G.log.length}`} storageKey="intel-log">
             <LogPanel log={G.log} marks={G.logMarks} codes={G.logI18n}
                       myName={me !== undefined ? powerName(me, vqLocale) : undefined}
                       onSelectSpace={(id) => setSelected(id)}/>
         </ActionGroup>
-        <ActionGroup title={i18n.chain.vq.intel.scenario}>
+        <ActionGroup title={i18n.chain.vq.intel.scenario} storageKey="intel-scenario">
             <VqText variant="body" title={G.scenario === "tutorial" ? undefined : i18n.chain.vq.intel.protestantSpacesGoalHint}>{scenarioName(G.scenario, vqLocale)} · {i18n.chain.vq.intel.deck} {G.deckCount ?? 0} · {G.scenario === "tutorial"
                 ? `${i18n.chain.vq.intel.protestantSpaces} ${protestantSpaceCount(G)}`
                 : i18n.chain.vq.intel.protestantSpacesGoal.replace("{count}", String(protestantSpaceCount(G)))}</VqText>

@@ -1479,6 +1479,9 @@ const en = {
             openCity: "Open city",
             port: "Port",
             control: "Control",
+            religion: "Religion",
+            status: "Status",
+            legalTargetHint: "Valid target for the current action",
             protestant: "Protestant",
             catholic: "Catholic",
             unrest: "unrest",
@@ -1916,6 +1919,7 @@ const en = {
                 navalTransport: "Click a highlighted stack, add sea zones to the route, then click the destination port.",
             },
             cancel: "Cancel",
+            progress: "Step {current} / {total}",
         },
         shell: {
             map: "Map",
@@ -2351,6 +2355,8 @@ const en = {
             panelsAria: "Game board sections",
             sidebarAria: "Orders and intelligence",
             intelHeading: "Intelligence",
+            resizeSidebar: "Resize sidebar",
+            resizeSidebarHint: "Drag to resize, arrow keys to nudge, double-click to reset",
         },
         punct: {
             period: ".",

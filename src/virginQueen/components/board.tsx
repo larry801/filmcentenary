@@ -48,10 +48,58 @@ import {StatusOverlay} from "./board/StatusOverlay";
 import {SettlementPanel} from "./SettlementPanel";
 export * from "./board/helpers";
 
+const SIDEBAR_WIDTH_KEY = "vq.sidebarWidth";
+const SIDEBAR_MIN = 320;
+const SIDEBAR_MAX = 560;
+const clampSidebarWidth = (width: number): number => Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, Math.round(width)));
+
+const readSidebarWidth = (): number | null => {
+    if (typeof window === "undefined") return null;
+    try {
+        const stored = Number(window.localStorage.getItem(SIDEBAR_WIDTH_KEY));
+        return Number.isFinite(stored) && stored >= SIDEBAR_MIN && stored <= SIDEBAR_MAX ? stored : null;
+    } catch {
+        return null;
+    }
+};
+
 export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
     const board = useBoardState(props);
     const review = props.G.settlementReviews?.[0];
     const {setMode, G, ctx, log, moves, playerID, matchID, vqLocale, militaryGoal, selected, isDesktop, mobileView, setMobileView, handExpanded, setHandExpanded, selectedCard, setSelectedCard, actionRef, sidebarRef, panelID, mode, from, setFrom, movingUnits, movingLeaders, setTransportZones, actionNotice, setActionNotice, openCard, gregorianTarget, setGregorianTarget, setSelectedActionResponder, selectedAbjurationPower, setSelectedAbjurationPower, confirmAction, setConfirmAction, formationSheetOpen, setFormationSheetOpen, setViewPower, owned, piracyResponder, actionResponders, myActionChoices, actionResponder, responsePower, me, myTurn, switchToTab, phase, ps, cp, hand, canAct, vqCombatRetrieve, mapHighlights, stepInfo, stackPicker, formationSummary, onSelect, space, spaceDef, selectedSea, pendingPower, hasResponse, winterChoiceRequired, needsAction, winterChoiceLabel, winterReturnHint, panelProps} = board;
+    const [sidebarWidth, setSidebarWidth] = React.useState<number | null>(readSidebarWidth);
+    const sidebarWidthNow = React.useRef(sidebarWidth);
+    sidebarWidthNow.current = sidebarWidth;
+    const saveSidebarWidth = (width: number | null): void => {
+        setSidebarWidth(width);
+        try {
+            if (width === null) window.localStorage.removeItem(SIDEBAR_WIDTH_KEY);
+            else window.localStorage.setItem(SIDEBAR_WIDTH_KEY, String(width));
+        } catch {
+            // Storage can be unavailable; the drag still works for this session.
+        }
+    };
+    const resetSidebarWidth = (): void => saveSidebarWidth(null);
+    const startSidebarDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
+        if (!isDesktop || event.button !== 0) return;
+        event.preventDefault();
+        const startX = event.clientX;
+        const startWidth = sidebarRef.current?.getBoundingClientRect().width ?? sidebarWidthNow.current ?? 360;
+        let latest = sidebarWidthNow.current;
+        const onMove = (moveEvent: PointerEvent): void => {
+            latest = clampSidebarWidth(startWidth + (startX - moveEvent.clientX));
+            setSidebarWidth(latest);
+        };
+        const onUp = (): void => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            if (latest !== null) saveSidebarWidth(latest);
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+    };
     // Rule 13.1/16.1/10.6: the first click of a move (or of Spring Deployment)
     // picks the origin, so those highlights are starting points, not targets.
     const originStep = mapHighlights !== undefined && from === null &&
@@ -190,7 +238,7 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
             <span>{winterChoiceLabel}{me !== undefined ? ` · ${powerName(me, vqLocale)}` : ""}</span>
             {!isDesktop && <VqButton small variant="primary" onClick={() => setMobileView("action")}>{i18n.chain.vq.shell.viewResponse}</VqButton>}
         </div>}
-        <div className="vq-workspace">
+        <div className="vq-workspace" style={sidebarWidth !== null ? {"--vq-sidebar-width": `${sidebarWidth}px`} as React.CSSProperties : undefined}>
             <section className="vq-panel vq-map-panel" {...panelProps("map")}>
                 <VQMap G={G} selected={selected} origin={from} onSelect={onSelect}
                        highlights={mapHighlights} highlightLabel={originStep ? i18n.chain.vq.legend.origin : undefined}
@@ -224,6 +272,23 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
                     </div>}
                 </div>
             </section>
+            {isDesktop && <div className="vq-sidebar-resizer" role="separator" aria-orientation="vertical" tabIndex={0}
+                aria-label={i18n.chain.vq.shellUi.resizeSidebar}
+                title={`${i18n.chain.vq.shellUi.resizeSidebar} · ${i18n.chain.vq.shellUi.resizeSidebarHint}`}
+                onPointerDown={startSidebarDrag} onDoubleClick={resetSidebarWidth}
+                onKeyDown={(event) => {
+                    const current = sidebarRef.current?.getBoundingClientRect().width ?? sidebarWidthNow.current ?? 360;
+                    if (event.key === "ArrowLeft") {
+                        event.preventDefault();
+                        saveSidebarWidth(clampSidebarWidth(current + 16));
+                    } else if (event.key === "ArrowRight") {
+                        event.preventDefault();
+                        saveSidebarWidth(clampSidebarWidth(current - 16));
+                    } else if (event.key === "Home" || event.key === "Enter") {
+                        event.preventDefault();
+                        resetSidebarWidth();
+                    }
+                }}/>}
             <aside className="vq-sidebar" ref={sidebarRef} aria-label={i18n.chain.vq.shellUi.sidebarAria}>
             <section className="vq-panel vq-actions" ref={actionRef} {...panelProps("action")}>
                 <TutorialGuide G={G} ctx={ctx} playerID={playerID}/>

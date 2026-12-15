@@ -103,20 +103,22 @@ const spaceLabelPriority = (G: VQGame, id: string, selected?: string, origin?: s
 };
 
 const shouldShowSpaceLabel = (G: VQGame, id: string, scale: number, selected?: string, origin?: string | null,
-                               highlights?: ReadonlySet<string>): boolean => {
+                               highlights?: ReadonlySet<string>, wide = false): boolean => {
     const st = G.spaces[id];
     if (st === undefined || SPACE_BY_ID[id] === undefined) return false;
     const excluded = G.scenario === "tutorial" && !tutorialSpaceAllowed(id);
     const total = Object.keys(st.land).reduce((n, c) => n + landCount(st.land[c as Controller]), 0) +
         Object.keys(st.naval).reduce((n, c) => n + navalCount(st.naval[c as Controller]), 0);
     const kind = G.scenario === "tutorial" && TUTORIAL_KEYS.includes(id) ? "key" : SPACE_BY_ID[id].kind;
-    return selected === id || highlights?.has(id) === true || origin === id || scale >= LABEL_ALL_SCALE ||
-        (!excluded && (total > 0 || kind === "key"));
+    return selected === id || highlights?.has(id) === true || origin === id || (!excluded && (wide || scale >= LABEL_ALL_SCALE ||
+        total > 0 || kind === "key"));
 };
 
-function SpaceShape({id, G, selected, origin, onSelect, highlights, highlightLabel, dimUnavailable = true, onHover, label}: VQMapProps & {
+function SpaceShape({id, G, selected, origin, onSelect, highlights, highlightLabel, dimUnavailable = true, onHover, label, labelFontSize, hovered}: VQMapProps & {
     id: string;
     label?: MapLabelPlacement;
+    labelFontSize: number;
+    hovered: boolean;
     onHover: (id: string | undefined) => void;
 }) {
     const def = SPACE_BY_ID[id];
@@ -146,6 +148,7 @@ function SpaceShape({id, G, selected, origin, onSelect, highlights, highlightLab
               style={{cursor: "pointer"}} opacity={dimmed ? 0.35 : excluded ? 0.3 : 1}>
         <title>{title}</title>
         <circle className="vq-hit" cx={x} cy={y} r={12} fill="transparent"/>
+        {hovered && !isSelected && <circle className="vq-hover-ring" cx={x} cy={y} r={15} fill="none"/>}
         {highlighted && <circle className="vq-legal-ring" cx={x} cy={y} r={13} fill="none"/>}
         {origin === id && <circle cx={x} cy={y} r={15} fill="none" stroke="#2d6b71" strokeWidth={2} strokeDasharray="3 2"/>}
         {isSelected && <circle cx={x} cy={y} r={12} fill="#f2d59188" stroke="#805012" strokeWidth={2}/>}
@@ -163,7 +166,7 @@ function SpaceShape({id, G, selected, origin, onSelect, highlights, highlightLab
         {label !== undefined && <g pointerEvents="none">
             {label.leader !== undefined && <line className="vq-label-leader" {...label.leader}/>}
             <text x={label.x} y={label.y} textAnchor={label.textAnchor} dominantBaseline="central"
-                  fontSize={MAP_LABEL_FONT_SIZE} fill="#30291e" fontWeight={isSelected ? 700 : 500}
+                  fontSize={labelFontSize} fill="#30291e" fontWeight={isSelected ? 700 : 500}
                   paintOrder="stroke" stroke="#f4eddd" strokeWidth={3} strokeLinejoin="round">{spaceName(id, vqLocale)}</text>
         </g>}
     </g>;
@@ -198,6 +201,21 @@ export const VQMap = ({G, selected, origin, onSelect, highlights, highlightLabel
     const [hovered, setHovered] = React.useState<string>();
     const [mapStyle, setMapStyle] = React.useState<"geographic" | "board">(defaultMapStyle);
     const [primaryMap, setPrimaryMap] = React.useState<"europe" | "world">(defaultPrimaryMap);
+    const [mapWidth, setMapWidth] = React.useState(0);
+    const containerRef = React.useRef<HTMLDivElement>(null);
+    React.useEffect(() => {
+        const node = containerRef.current;
+        if (node === null || typeof ResizeObserver === "undefined") return undefined;
+        const observer = new ResizeObserver((entries) => {
+            const width = entries[0]?.contentRect.width ?? 0;
+            setMapWidth((current) => current === width ? current : width);
+        });
+        observer.observe(node);
+        setMapWidth(node.getBoundingClientRect().width);
+        return () => observer.disconnect();
+    }, []);
+    const wide = mapWidth >= 640;
+    const labelFontSize = wide ? 11.5 : MAP_LABEL_FONT_SIZE;
     const worldPrimary = primaryMap === "world";
     // Mirrors the world-map inset: expanded on desktop, folded away on phones.
     const [europeInsetOpen, setEuropeInsetOpen] = React.useState(() =>
@@ -234,10 +252,29 @@ export const VQMap = ({G, selected, origin, onSelect, highlights, highlightLabel
                 y,
                 text: spaceName(space.id, vqLocale),
                 priority: spaceLabelPriority(G, space.id, selected, origin, highlights),
-                visible: shouldShowSpaceLabel(G, space.id, view.scale, selected, origin, highlights),
+                visible: shouldShowSpaceLabel(G, space.id, view.scale, selected, origin, highlights, wide),
             };
-        }), {fontSize: MAP_LABEL_FONT_SIZE, obstacles});
-    }, [G, selected, origin, highlights, view.scale, vqLocale]);
+        }), {fontSize: labelFontSize, obstacles});
+    }, [G, selected, origin, highlights, view.scale, vqLocale, wide, labelFontSize]);
+    React.useEffect(() => {
+        if (selected === undefined) return;
+        const zone = SEA_ZONES.find((candidate) => candidate.id === selected);
+        const raw = SPACE_BY_ID[selected] !== undefined
+            ? [spacePoint(selected).x, spacePoint(selected).y] as [number, number]
+            : zone !== undefined ? mapProject(zone.label[0], zone.label[1]) : undefined;
+        if (raw === undefined) return;
+        const [pointX, pointY] = raw;
+        setView((current) => {
+            const screenX = current.x + pointX * current.scale;
+            const screenY = current.y + pointY * current.scale;
+            if (screenX >= 40 && screenX <= MAP_WIDTH - 40 && screenY >= 40 && screenY <= MAP_HEIGHT - 40) return current;
+            return clampView({
+                ...current,
+                x: MAP_WIDTH / 2 - pointX * current.scale,
+                y: MAP_HEIGHT / 2 - pointY * current.scale,
+            });
+        });
+    }, [selected]);
     const pointers = React.useRef(new Map<number, {x: number; y: number}>());
     const start = React.useRef<[number, number]>([0, 0]);
     const dragged = React.useRef(false);
@@ -282,7 +319,7 @@ export const VQMap = ({G, selected, origin, onSelect, highlights, highlightLabel
                            highlights={highlights} highlightLabel={highlightLabel} dimUnavailable={dimUnavailable} homeSpace={homeSpace}
                            onSwitchStyle={() => setMapStyle("geographic")}/>;
     }
-    return <div className={`vq-map${worldPrimary ? " vq-map-world-primary" : ""}`}>
+    return <div className={`vq-map${worldPrimary ? " vq-map-world-primary" : ""}`} ref={containerRef}>
         <details className="vq-europe-inset" open={worldPrimary ? europeInsetOpen : true}
                  onToggle={(event) => {if (worldPrimary) setEuropeInsetOpen((event.currentTarget as HTMLDetailsElement).open);}}>
             <summary className="vq-europe-inset-heading">
@@ -291,6 +328,18 @@ export const VQMap = ({G, selected, origin, onSelect, highlights, highlightLabel
             </summary>
             <svg ref={svgRef} viewBox="0 0 1000 620" role="group" aria-label={i18n.chain.vq.map.ariaLabel}
                  onClick={selectNearest}
+                 onKeyDown={(event) => {
+                     if (event.key === "+" || event.key === "=") {
+                         event.preventDefault();
+                         setView((current) => zoomView(current, 1.35, [500, 310]));
+                     } else if (event.key === "-") {
+                         event.preventDefault();
+                         setView((current) => zoomView(current, 1 / 1.35, [500, 310]));
+                     } else if (event.key === "0") {
+                         event.preventDefault();
+                         setView(INITIAL_VIEW);
+                     }
+                 }}
                  onPointerDown={(event) => {
                      if (event.button !== 0) return;
                      coarsePointer.current = event.pointerType === "touch" || event.pointerType === "pen";
@@ -369,6 +418,7 @@ export const VQMap = ({G, selected, origin, onSelect, highlights, highlightLabel
                         const [x, y] = mapProject(zone.label[0], zone.label[1]);
                         const count = Object.values(G.seaZones[zone.id].naval).reduce((sum, stack) => sum + navalCount(stack), 0);
                         const highlighted = highlights?.has(zone.id) === true;
+                        const isHovered = hovered === zone.id;
                         const dimmed = highlights !== undefined && dimUnavailable && !highlighted;
                         const label = seaSummary(G, zone.id) +
                             (highlighted ? ` · ${i18n.chain.vq.legend.legal}` : "");
@@ -382,15 +432,16 @@ export const VQMap = ({G, selected, origin, onSelect, highlights, highlightLabel
                                       if (event.key === "Enter" || event.key === " ") {event.preventDefault(); onSelect(zone.id);}
                                   }}>
                             {highlights !== undefined && <title>{label}</title>}
-                            <rect className="vq-hit" x={x - 44} y={y - 12} width={88} height={25} rx={5} fill={selected === zone.id ? "#faf3df" : "#c8dcd680"}
-                                  stroke={origin === zone.id ? "#2d6b71" : selected === zone.id ? "#805012" : "transparent"}
+                            <rect className="vq-hit" x={x - 44} y={y - 12} width={88} height={25} rx={5} fill={selected === zone.id ? "#faf3df" : isHovered ? "#e3eef0d9" : "#c8dcd680"}
+                                  stroke={origin === zone.id ? "#2d6b71" : selected === zone.id ? "#805012" : isHovered ? "#2d6b71" : "transparent"}
+                                  strokeWidth={isHovered && !selected ? 1.5 : undefined}
                                   strokeDasharray={origin === zone.id ? "3 2" : undefined}/>
-                            <text x={x} y={y} fontSize={9} fill="#2e5d5b" fontFamily="Georgia, serif" fontStyle="italic" textAnchor="middle">{seaZoneName(zone.id, vqLocale)}</text>
+                            <text x={x} y={y} fontSize={wide ? 10.5 : 9} fill="#2e5d5b" fontFamily="Georgia, serif" fontStyle="italic" textAnchor="middle">{seaZoneName(zone.id, vqLocale)}</text>
                             {count > 0 && <text x={x} y={y + 10} fontSize={8} textAnchor="middle" fill="#244c49">⚓ {count}</text>}
                             {highlighted && <rect className="vq-legal-ring" x={x - 46} y={y - 14} width={92} height={29} rx={7} fill="none"/>}
                         </g>;
                     })}
-                    {SPACES.map((space) => <SpaceShape key={space.id} id={space.id} G={G} selected={selected} origin={origin} onSelect={onSelect} highlights={highlights} highlightLabel={highlightLabel} dimUnavailable={dimUnavailable} onHover={setHovered} label={labelPlacements[space.id]}/>)}
+                    {SPACES.map((space) => <SpaceShape key={space.id} id={space.id} G={G} selected={selected} origin={origin} onSelect={onSelect} highlights={highlights} highlightLabel={highlightLabel} dimUnavailable={dimUnavailable} onHover={setHovered} label={labelPlacements[space.id]} labelFontSize={labelFontSize} hovered={hovered === space.id}/>)}
                 </g>
             </svg>
         </details>

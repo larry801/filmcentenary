@@ -4,7 +4,7 @@ import {Ctx} from "boardgame.io";
 import {SPACE_POINTS, SPACES, SEA_ZONES, spacePoint} from "./mapData";
 import {setupGame} from "./util";
 import {VQMap, octagramPoints} from "./components/map";
-import {clampView, INITIAL_VIEW, isMapDrag, MAP_EXTENT, mapProject, nearestMapTarget, placeMapLabels, project, relaxMapPoints, warpSvgPath, zoomView} from "./components/map-geometry";
+import {clampView, INITIAL_VIEW, isMapDrag, MAP_EXTENT, mapProject, nearestMapTarget, nodeHitRadius, placeMapLabels, project, relaxMapPoints, warpSvgPath, zoomView} from "./components/map-geometry";
 import decluttered from "./data/decluttered-space-points.json";
 import land from "./data/land-background.json";
 import hydro from "./data/hydro-background.json";
@@ -377,5 +377,16 @@ describe("de-cluttered map layout", () => {
             // Only selected/legal targets may be drawn over another label.
             expect(collisions === 0 || label.priority >= 350).toBe(true);
         }
+    });
+});
+
+describe("map hit targets", () => {
+    it("widens the mouse hit radius so dense cities stay clickable on desktop", () => {
+        // 0.5 CSS px per map unit: the base 12 units is 6 px, below the 14 px mouse minimum.
+        expect(nodeHitRadius(0.5, false)).toBe(28);
+        // Touch keeps its larger minimum and both stay under the cap.
+        expect(nodeHitRadius(0.5, true)).toBe(40);
+        // At a large rendered scale the base radius is already enough.
+        expect(nodeHitRadius(2, false)).toBe(12);
     });
 });

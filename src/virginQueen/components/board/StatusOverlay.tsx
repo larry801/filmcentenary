@@ -43,6 +43,7 @@ export const StatusOverlay = () => {
     const currentText = gameOver ? i18n.chain.vq.header.gameOver
         : `${i18n.chain.vq.header.current}${i18n.chain.vq.punct.colon}${powerName(G.activePower, vqLocale)}`;
     const toggleLabel = collapsed ? i18n.chain.vq.header.expandStatus : i18n.chain.vq.header.collapseStatus;
+    const leaderVp = standings.reduce((best, entry) => Math.max(best, entry.vp), 0);
     const contentId = React.useId();
     return <header className={`vq-status${collapsed ? " vq-status--collapsed" : ""}`}>
         <div className="vq-status-head">
@@ -62,9 +63,10 @@ export const StatusOverlay = () => {
         <div className="vq-status-meta" id={contentId} hidden={collapsed}>
             <span>{turnText}</span>
             {phaseText !== "" && <span> / {phaseText}</span>}
-            <strong>{currentText}</strong>
-            <span>{me ? `${i18n.chain.vq.header.viewing} ${powerName(me, vqLocale)} · ${cp} CP` : i18n.chain.vq.header.spectator}</span>
-            {standings.map((entry) => <span key={entry.power} className="vq-score">
+            <strong className="vq-status-current">{currentText}</strong>
+            <span className={me ? "vq-status-me" : undefined}>{me ? `${i18n.chain.vq.header.viewing} ${powerName(me, vqLocale)} · ${cp} CP` : i18n.chain.vq.header.spectator}</span>
+            {standings.map((entry) => <span key={entry.power}
+                className={`vq-score${entry.vp === leaderVp && leaderVp > 0 ? " vq-score--leader" : ""}${me === entry.power ? " vq-score--me" : ""}${G.activePower === entry.power ? " vq-score--active" : ""}`}>
                 <i className="vq-dot" style={{background: CONTROLLER_COLORS[entry.power]}}/>{powerShortName(entry.power, vqLocale)} <b>{entry.vp} VP</b>
             </span>)}
         </div>

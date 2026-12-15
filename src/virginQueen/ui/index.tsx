@@ -147,12 +147,39 @@ export interface VqGroupProps {
     availableLabel?: string;
     children: React.ReactNode;
     defaultOpen?: boolean;
+    /** Remember the open/closed state under this localStorage key. */
+    storageKey?: string;
 }
 
+const readDisclosureOpen = (key: string | undefined, fallback: boolean | undefined): boolean | undefined => {
+    if (key === undefined || typeof window === "undefined") return fallback;
+    try {
+        const stored = window.localStorage.getItem(`vq.disclosure.${key}`);
+        return stored === null ? fallback : stored === "1";
+    } catch {
+        return fallback;
+    }
+};
+
 /** Collapsible action group (the old MUI-free `details` disclosure). */
-export const VqGroup = ({title, available, availableLabel, children, defaultOpen}: VqGroupProps) => {
+export const VqGroup = ({title, available, availableLabel, children, defaultOpen, storageKey}: VqGroupProps) => {
     const active = available !== undefined && available > 0;
-    return <details className={cx("vq-disclosure", active && "vq-disclosure--available")} open={defaultOpen}>
+    const [open, setOpen] = React.useState<boolean | undefined>(() => readDisclosureOpen(storageKey, defaultOpen));
+    const remember = (next: boolean): void => {
+        setOpen(next);
+        if (storageKey === undefined) return;
+        try {
+            window.localStorage.setItem(`vq.disclosure.${storageKey}`, next ? "1" : "0");
+        } catch {
+            // Storage can be unavailable; toggling still works for this session.
+        }
+    };
+    return <details className={cx("vq-disclosure", active && "vq-disclosure--available")}
+        open={storageKey === undefined ? defaultOpen : open}
+        onToggle={storageKey === undefined ? undefined : (event) => {
+            const next = (event.currentTarget as HTMLDetailsElement).open;
+            if (next !== open) remember(next);
+        }}>
         <summary>{title}{active && <span className="vq-disclosure-badge"
             aria-label={availableLabel ?? String(available)}>{available}</span>}</summary>
         <div className="vq-disclosure-content">{children}</div>

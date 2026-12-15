@@ -21,8 +21,8 @@ export const ActionPhasePanel = () => {
     const movementPending = !!(G.pendingWithdraw || G.pendingContinue);
     const movementBlockedReason = movementPending ? blockingPendingReason(G) : undefined;
     return <VqStack>
-        <VqStack direction="row" sx={{alignItems: "center"}}>
-            <VqText variant="body">{i18n.chain.vq.board.remainingCp}: <b>{cp}</b></VqText>
+        <VqStack direction="row" sx={{alignItems: "center"}} className="vq-cp-row">
+            <VqText variant="body" className="vq-cp-display">{i18n.chain.vq.board.remainingCp}: <b>{cp}</b></VqText>
             {ps !== undefined && (ps.jiltedCp ?? 0) > 0 && <VqChip
                 label={`${i18n.chain.vq.diplomacy.jiltedCp}: ${ps.jiltedCp}`}></VqChip>}
             <VqChip label={`${i18n.chain.vq.board.hand} ${hand.length}`}></VqChip>
