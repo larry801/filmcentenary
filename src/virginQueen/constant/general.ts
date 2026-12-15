@@ -1024,6 +1024,13 @@ export interface VQGame {
         power: Power;
         responding: Power;
         step: "effect";
+    } | {
+        kind: "borderReivers";
+        cardId: string;
+        power: Power;
+        responding: Power;
+        step: "effect";
+        resolveScotlandAfter?: boolean;
     };
     pendingTutorialEvent?: {
         cardId: string;
