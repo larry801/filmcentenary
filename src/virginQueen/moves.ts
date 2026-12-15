@@ -42,7 +42,7 @@ import {actingPower, isActivatedMajor, ownerOf, samePlayer} from "./ownership";
 import {moveError} from "./movePolicy";
 import {canYieldSpace} from "./negotiation";
 import {formationIssue, landMoveIssue, transportMoveIssue} from "./movement";
-import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, refreshPortugueseTreasures, resolvePendingNavigation, resolveMajorDiplomacy, landForceCountController, protestantLandCountByOrigin, protestantNavalCountByOrigin, protestantOriginForSpace, springSeaCrossingBlocked, worldCaptainDamaged, worldCaptainCanReturnHome} from "./util";
+import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, refreshPortugueseTreasures, resumePendingNavigator, resolvePendingNavigation, resolveMajorDiplomacy, landForceCountController, protestantLandCountByOrigin, protestantNavalCountByOrigin, protestantOriginForSpace, springSeaCrossingBlocked, worldCaptainDamaged, worldCaptainCanReturnHome} from "./util";
 import {canPlayBattleCard, playBattleCard, startBattle} from "./combat";
 import {beginTutorialEvent, canPlayTutorialEvent} from "./tutorialEvents";
 import {canPlayHolyLeague, holyLeagueTracks} from "./holyLeague";
@@ -508,37 +508,12 @@ const resolveMinorDiplomacyCard = (G: VQGame, ctx: Ctx, p: Power, def: CardDef, 
         }
         const edinburghController = G.spaces.edinburgh?.control;
         const modifier = isPower(edinburghController) ? {[edinburghController]: 1} : {};
-        const winner = resolveMinorDiplomacy(G, ctx, "scotland", {modifier});
-        const scottishSpaces = SPACES.filter((space) => space.area === "scotland");
-        if (winner !== undefined) {
-            // FAQ #74: every Scottish space comes under the winner's control,
-            // and only units friendly to that power remain there.
-            for (const space of scottishSpaces) G.spaces[space.id].control = winner;
-            displaceNonFriendlyUnits(G, winner, scottishSpaces.map((space) => space.id));
-        } else {
-            // FAQ #74 steps 2-3 presuppose a winner.  If nobody can win the
-            // check (all competing powers are blocked/ineligible), no power
-            // gains control and no units are displaced.
-            pushLog(G, "Scottish Lords Rebel: no power wins the Scottish diplomacy check; Scottish control is unchanged and no units are displaced.");
-        }
-        // FAQ #74 step 4 is unconditional: remove all Scottish land units from
-        // the map, then replace them with the two regulars at Edinburgh.
-        for (const space of SPACES) delete G.spaces[space.id].land.scotland;
-        addLandFromPool(G, "edinburgh", "scotland", "regular", 2);
-        // Rules 23.3 / card #74: Scottish Lords Rebel moves Mary to "Captured
-        // in England" only when the check makes Scotland an English or
-        // Protestant ally and she is still alive in Scotland.  Every other
-        // result (a French alliance, or no winner at all) leaves her status
-        // untouched — there is no separate "exiled" state.
-        const mary = espionageState(G);
-        const englishOrProtestantAlly = winner !== undefined &&
-            (winner === "england" || winner === "protestant") &&
-            G.powers[winner].alliedMinors.includes("scotland");
-        if (englishOrProtestantAlly && mary.mary === "scotland") {
-            mary.mary = "captured";
-            const royal = G.royals.find((r) => r.id === "maryScots");
-            if (royal !== undefined) royal.status = "captured";
-        }
+        const winner = resolveMinorDiplomacy(G, ctx, "scotland", {modifier, scottishLordsAfter: true});
+        // #89 option 1 may still be played as a response to this same
+        // Diplomatic Status check.  The window's continuation applies the
+        // FAQ #74 outcome after the check actually resolves.
+        if (G.pendingCardEvent?.kind === "maryResponse") return true;
+        applyScottishLordsRebelOutcome(G, winner);
         return true;
     }
     if (handler === "sultanaSafiye" && p !== "ottoman") {
@@ -4187,6 +4162,40 @@ const resolveStorms = (G: VQGame, ctx: Ctx, target?: string): void => {
     navigationCheck(G, ctx, target);
 };
 
+/** Apply #74's FAQ outcome once Scotland's status check has a winner. */
+const applyScottishLordsRebelOutcome = (G: VQGame, winner: Power | undefined): void => {
+    const scottishSpaces = SPACES.filter((space) => space.area === "scotland");
+    if (winner !== undefined) {
+        // FAQ #74: every Scottish space comes under the winner's control,
+        // and only units friendly to that power remain there.
+        for (const space of scottishSpaces) G.spaces[space.id].control = winner;
+        displaceNonFriendlyUnits(G, winner, scottishSpaces.map((space) => space.id));
+    } else {
+        // FAQ #74 steps 2-3 presuppose a winner.  If nobody can win the
+        // check (all competing powers are blocked/ineligible), no power
+        // gains control and no units are displaced.
+        pushLog(G, "Scottish Lords Rebel: no power wins the Scottish diplomacy check; Scottish control is unchanged and no units are displaced.");
+    }
+    // FAQ #74 step 4 is unconditional: remove all Scottish land units from
+    // the map, then replace them with the two regulars at Edinburgh.
+    for (const space of SPACES) delete G.spaces[space.id].land.scotland;
+    addLandFromPool(G, "edinburgh", "scotland", "regular", 2);
+    // Rules 23.3 / card #74: Scottish Lords Rebel moves Mary to "Captured
+    // in England" only when the check makes Scotland an English or
+    // Protestant ally and she is still alive in Scotland.  Every other
+    // result (a French alliance, or no winner at all) leaves her status
+    // untouched — there is no separate "exiled" state.
+    const mary = espionageState(G);
+    const englishOrProtestantAlly = winner !== undefined &&
+        (winner === "england" || winner === "protestant") &&
+        G.powers[winner].alliedMinors.includes("scotland");
+    if (englishOrProtestantAlly && mary.mary === "scotland") {
+        mary.mary = "captured";
+        const royal = G.royals.find((r) => r.id === "maryScots");
+        if (royal !== undefined) royal.status = "captured";
+    }
+};
+
 const resolveMaryQueenOfScots = (G: VQGame, ctx: Ctx): void => {
     const mary = G.royals.find((royal) => royal.id === "maryScots");
     const alive = G.espionage?.mary !== "dead" && mary?.alive !== false;
@@ -4794,6 +4803,25 @@ export const chooseCardEvent = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
         if (pending.resolveScotlandAfter === true) resolveMinorDiplomacy(G, ctx, "scotland");
         return;
     }
+    if (pending.kind === "maryResponse") {
+        const holder = pending.responding;
+        delete G.pendingCardEvent;
+        eventsOf(ctx).endStage();
+        if (args.choice === "play") {
+            removeCardFromHand(G, holder, "vq-089");
+            discardCard(G, holder, "vq-089", true);
+            awardMinorInfluence(G, "france", "scotland", 4);
+            pushLog(G, `Mary Queen of Scots adds 4 French influence in Scotland.`);
+        }
+        if (pending.resolveScotlandAfter === true) {
+            const winner = resolveMinorDiplomacy(G, ctx, "scotland", {
+                skipMaryResponse: true,
+                modifier: pending.scotlandModifier,
+            });
+            if (pending.scottishLordsAfter === true) applyScottishLordsRebelOutcome(G, winner);
+        }
+        return;
+    }
     delete G.pendingCardEvent;
     eventsOf(ctx).endStage();
     if (args.choice === "cancel") {
@@ -5365,6 +5393,25 @@ const finishNavigationResponse = (
     const pending = G.pendingNavigation;
     if (pending === undefined) return INVALID_MOVE;
     if (ownerOf(G, pending.holder) !== ctx.playerID) return INVALID_MOVE;
+    if (pending.kind === "experiencedNavigator") {
+        if (useCard) {
+            if (!G.powers[pending.holder].cards.includes("vq-043")) return INVALID_MOVE;
+            // The Veteran Pilot marker is unique while in play.
+            if (Object.entries(G.worldCaptains).some(([id, expedition]) =>
+                id !== pending.captain && expedition.navigationBonus !== undefined)) return INVALID_MOVE;
+            removeCardFromHand(G, pending.holder, "vq-043");
+            discardCard(G, pending.holder, "vq-043", true);
+            const captain = seaCaptainById(pending.captain);
+            const expedition = G.worldCaptains[pending.captain];
+            if (captain !== undefined && expedition !== undefined) {
+                expedition.navigationBonus = Math.min(3, captain.navigation + 1);
+                pushLog(G, `${captain.nameEn} becomes an Experienced Navigator (Navigation ${expedition.navigationBonus}).`);
+            }
+        }
+        eventsOf(ctx).endStage();
+        resumePendingNavigator(G, ctx);
+        return;
+    }
     if (useCard) {
         if (!G.powers[pending.holder].cards.includes("vq-045")) return INVALID_MOVE;
         removeCardFromHand(G, pending.holder, "vq-045");

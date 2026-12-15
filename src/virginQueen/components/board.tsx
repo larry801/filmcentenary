@@ -116,11 +116,18 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
         if (G.pendingNavigation) {
             const pending = G.pendingNavigation;
             const holder = ownerOf(G, pending.holder) === playerID;
+            const experienced = pending.kind === "experiencedNavigator";
             return <VqStack spacing="sm">
-                <VqText>{vqLocale === "en" ? "Scurvy (#45)" : "坏血病 (#45)"}</VqText>
-                <VqText variant="caption">{G.lastRolls}</VqText>
+                <VqText>{experienced
+                    ? (vqLocale === "en" ? "Experienced Navigator (#43)" : "老练航海家 (#43)")
+                    : (vqLocale === "en" ? "Scurvy (#45)" : "坏血病 (#45)")}</VqText>
+                <VqText variant="caption">{experienced
+                    ? (vqLocale === "en" ? `${pending.captainName} is about to roll navigation.` : `${pending.captainName} 即将进行航行检定。`)
+                    : G.lastRolls}</VqText>
                 {holder && <>
-                    <VqButton variant="primary" small onClick={() => moves.respondNavigation({choice: "play"})}>-1</VqButton>
+                    <VqButton variant="primary" small onClick={() => moves.respondNavigation({choice: "play"})}>
+                        {experienced ? (vqLocale === "en" ? "Play #43" : "打出 #43") : "-1"}
+                    </VqButton>
                     <VqButton small onClick={() => moves.declineNavigationResponse()}>{vqLocale === "en" ? "Decline" : "放弃"}</VqButton>
                 </>}
             </VqStack>;

@@ -173,6 +173,12 @@ export const cardEventOptions = (G: VQGame, numPlayers: number): CardEventOption
         options.push({id: "decline", label: loc("不打出", "Do not play")});
         return options;
     }
+    if (pending.kind === "maryResponse") {
+        return [
+            {id: "play", label: loc("打出 Mary Queen of Scots（苏格兰 +4）", "Play Mary Queen of Scots (+4 in Scotland)")},
+            {id: "decline", label: loc("不打出", "Do not play")},
+        ];
+    }
     return pending.step === "effect" ? effectOptions(G, numPlayers) : recruitmentOptions(G);
 };
 

@@ -896,6 +896,7 @@ export interface VQGame {
     /** Winter-at-sea Navigation Checks waiting behind the current #45 window. */
     pendingNavigationQueue?: string[];
     pendingNavigation?: {
+        kind?: "experiencedNavigator";
         captain: string;
         power: Power;
         captainName: string;
@@ -1031,6 +1032,15 @@ export interface VQGame {
         responding: Power;
         step: "effect";
         resolveScotlandAfter?: boolean;
+    } | {
+        kind: "maryResponse";
+        cardId: string;
+        power: Power;
+        responding: Power;
+        step: "effect";
+        resolveScotlandAfter?: boolean;
+        scottishLordsAfter?: boolean;
+        scotlandModifier?: Partial<Record<Power, number>>;
     };
     pendingTutorialEvent?: {
         cardId: string;
