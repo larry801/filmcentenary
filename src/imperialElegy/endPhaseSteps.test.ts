@@ -81,8 +81,7 @@ test("the Indian fort is created with fort.indian by the Sun Never Sets home car
   G.powers.UK.hand.push("IE-H-UK-3");
 
   expect(playCard(G, ctx, "IE-H-UK-3", "event")).toBeUndefined();
-  expect(G.pending?.kind).toBe("eventChoice");
-  expect(resolvePending(G, ctx, "india")).toBeUndefined();
+  expect(G.pending).toBeNull();
   expect(G.spaces.india.fort).toMatchObject({power: "UK", level: 1, indian: true});
 
   // 20.2 then leaves it alone while degrading the ordinary forts.

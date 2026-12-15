@@ -46,6 +46,10 @@ describe("16.2.4(3) minority liberation", () => {
     const friendly = placeUnit(G, "FR", "army", "bohemia", 2);
     const enemy = placeUnit(G, "AU", "army", "bohemia", 2);
     expect(resolveWar(G, ctxFor())).toBeUndefined();
+    // Losing a major war costs AU stability and triggers 33.4 Unstable Situation
+    // first; the treaty chooser is suspended beneath it.
+    expect(G.pending?.kind).toBe("auUnstable");
+    expect(resolvePending(G, ctxFor("AU"), "marker")).toBeUndefined();
     const entry = G.pending!.options.find((option) => option.id === "righteousDefense:liberate:bohemia:Czechs")!;
     expect(entry).toBeDefined();
     expect(entry.label).toContain("liberate Czechs in Bohemia");
@@ -196,6 +200,7 @@ describe("16.2.4(3) minority liberation", () => {
     const G = fresh();
     G.spaces.bohemia.occupiedBy = "FR";
     resolveWar(G, ctxFor());
+    expect(resolvePending(G, ctxFor("AU"), "marker")).toBeUndefined();
     const id = "righteousDefense:liberate:bohemia:Czechs";
     const before = JSON.stringify(G);
     expect(resolvePending(G, ctxFor("GE"), id)).toBe(INVALID_MOVE);

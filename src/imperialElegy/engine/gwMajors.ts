@@ -67,12 +67,11 @@ export const italyEntryAvailable = (G: ImperialElegyState): boolean =>
   !hasSurrendered(G, "IT") &&
   (G.gw?.italyStability ?? 0) > 0;
 
-/** GW #2 is printed "cannot be played on GW turn 0"; 25.3's Outbreak Step offer is its one exception, and the card exists once so its first play spends it.  `gwCardProblem` reads this too, so the tray cannot offer a refused play. */
+/** GW #2 is printed "cannot be played on GW turn 0".  `gwCardProblem` reads this too, so the tray cannot offer a refused play. */
 export const gw02EventOpen = (G: ImperialElegyState, power: Power): boolean => {
   if (G.gw?.active !== true) return false;
   if (!G.gw.te.includes(power) && !G.gw.ta.includes(power)) return false;
-  if ((G.gw.turn ?? 0) > 0) return true;
-  return G.flags.gwMajorEntryOutbreak !== true && italyEntryAvailable(G);
+  return (G.gw.turn ?? 0) > 0;
 };
 
 /** Whether `major` is currently fighting in the Great War. */

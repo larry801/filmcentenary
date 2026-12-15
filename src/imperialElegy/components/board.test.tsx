@@ -53,7 +53,7 @@ import {redactForView} from "../engine/privacy";
 import {CARDS} from "../constant/cards.data";
 import {CARD_BY_ID} from "../engine/deck";
 import {createWarState} from "../engine/limitedWar";
-import {chooseGoal, pacify, resolveEnd, resolveWar, surrender} from "../moves";
+import {chooseGoal, pacify, resolveEnd, resolvePending, resolveWar, surrender} from "../moves";
 import {advanceGwImpulse} from "../engine/greatWarFlow";
 import {scoreGame} from "../engine/victory";
 import {resolveAnchor} from "./ReferenceDrawer";
@@ -552,6 +552,8 @@ describe("Imperial Elegy board controls", () => {
     G.war.victor = "defender";
     G.spaces.bohemia.occupiedBy = "FR";
     expect(resolveWar(G, {...testCtx, playerID: "2"})).toBeUndefined();
+    // The major-victory stability loss opens AU's 33.4 Unstable Situation first.
+    expect(resolvePending(G, {...testCtx, playerID: "3"}, "marker")).toBeUndefined();
     const markup = html(G, "2");
     const button = buttonTag(markup, "ie-pending-option-righteousDefense:liberate:bohemia:Czechs");
     expect(button).toContain("正义防御：解放波希米亚的捷克民族");

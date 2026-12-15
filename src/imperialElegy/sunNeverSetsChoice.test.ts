@@ -1,8 +1,9 @@
 /**
- * UK home card #3 "Sun Never Sets": the printed choice between its naval half and
- * its India half. The handler used to resolve both at once (always placing a
- * London squadron), so the UK never got to choose; these tests pin the two
- * branches, the free ship type and the two restricted 2 CP grants.
+ * UK home card #3 "Sun Never Sets": the printed card has no "OR".  It resolves
+ * all of its clauses: +1 stability (declared effect), a free ship (squadron or
+ * dreadnought, chosen when both are legal), 2 CP for EF/pacification/naval
+ * movement, the Indian Stability flip, 2 CP for Indian army/India-or-Bengal EF,
+ * and the Indian Fort placement/upgrade.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -51,70 +52,59 @@ const answer = (G: ImperialElegyState, optionId: string): void => {
   expect(resolvePending(G, makeCtx(seat("UK")), optionId)).toBeUndefined();
 };
 
-describe("UK-3 Sun Never Sets chooses one half", () => {
-  test("the event asks naval or India instead of resolving both", () => {
-    const G = uk();
-    playSun(G);
-    expect(G.pending?.kind).toBe("eventChoice");
-    expect(G.pending?.context?.special).toBe("sunNeverSets");
-    expect(G.pending?.options.map((option) => option.id)).toEqual(["naval", "india"]);
-    // Nothing has resolved yet, so neither half happened.
-    expect(G.powers.UK.flags.freeOperationCp).toBeUndefined();
-    expect(G.powers.UK.flags.freeIndianCp).toBeUndefined();
-    expect(G.spaces.india.fort).toBeNull();
-  });
-
-  test("the India half flips the marker, places the fort and grants only the Indian 2 CP", () => {
-    const G = uk();
-    G.powers.UK.indiaStable = false;
-    const shipsBefore = navalUnitsIn(G, "london").length;
-    playSun(G);
-    answer(G, "india");
-    expect(G.powers.UK.indiaStable).toBe(true);
-    expect(G.spaces.india.fort).toMatchObject({power: "UK", level: 1, indian: true});
-    expect(freeGrantCp(G, "UK", "freeIndianCp")).toBe(2);
-    expect(G.powers.UK.flags.freeOperationCp).toBeUndefined();
-    // The naval half was not taken.
-    expect(navalUnitsIn(G, "london")).toHaveLength(shipsBefore);
-  });
-
-  test("the India half upgrades an existing level-1 Indian fort", () => {
-    const G = uk();
-    G.spaces.india.fort = {power: "UK", level: 1, indian: true};
-    playSun(G);
-    answer(G, "india");
-    expect(G.spaces.india.fort).toMatchObject({power: "UK", level: 2, indian: true});
-  });
-
-  test("the naval half builds a ship and grants only the operation 2 CP", () => {
+describe("UK-3 Sun Never Sets resolves every printed clause", () => {
+  test("with only a squadron legal, the ship and both India halves resolve immediately", () => {
     const G = uk();
     clearUnits(G, "london");
-    const stableBefore = G.powers.UK.indiaStable;
+    G.powers.UK.indiaStable = false;
     playSun(G);
-    answer(G, "naval");
-    // Only a squadron is legal at setup (Dreadnought has not been played).
+    expect(G.pending).toBeNull();
     expect(navalUnitsIn(G, "london")).toHaveLength(1);
     expect(navalUnitsIn(G, "london")[0].kind).toBe("squadron");
-    expect(G.powers.UK.flags.freeOperationCp).toBe(2);
-    expect(G.powers.UK.flags.freeIndianCp).toBeUndefined();
-    // The India half was not taken.
-    expect(G.spaces.india.fort).toBeNull();
-    expect(G.powers.UK.indiaStable).toBe(stableBefore);
+    expect(G.powers.UK.indiaStable).toBe(true);
+    expect(G.spaces.india.fort).toMatchObject({power: "UK", level: 1, indian: true});
+    expect(freeGrantCp(G, "UK", "freeOperationCp")).toBe(2);
+    expect(freeGrantCp(G, "UK", "freeIndianCp")).toBe(2);
   });
 
-  test("the naval half offers the printed squadron-or-dreadnought choice when both are legal", () => {
+  test("upgrades an existing level-1 Indian fort to level 2", () => {
     const G = uk();
     clearUnits(G, "london");
+    G.spaces.india.fort = {power: "UK", level: 1, indian: true};
+    playSun(G);
+    expect(G.spaces.india.fort).toMatchObject({power: "UK", level: 2, indian: true});
+    expect(G.powers.UK.indiaStable).toBe(true);
+    expect(G.powers.UK.flags.freeOperationCp).toBe(2);
+    expect(G.powers.UK.flags.freeIndianCp).toBe(2);
+  });
+
+  test("offers the printed squadron-or-dreadnought choice when both are legal, then resolves both halves", () => {
+    const G = uk();
+    clearUnits(G, "london");
+    G.powers.UK.indiaStable = false;
     G.persistent.dreadnoughts = true;
     playSun(G);
-    answer(G, "naval");
     expect(G.pending?.kind).toBe("eventChoice");
     expect(G.pending?.context?.stage).toBe("fleet");
     expect(G.pending?.options.map((option) => option.id)).toEqual(["squadron", "dreadnought"]);
     answer(G, "dreadnought");
     expect(navalUnitsIn(G, "london")).toHaveLength(1);
     expect(navalUnitsIn(G, "london")[0].kind).toBe("dreadnought");
+    expect(G.powers.UK.indiaStable).toBe(true);
+    expect(G.spaces.india.fort).toMatchObject({power: "UK", level: 1, indian: true});
     expect(G.powers.UK.flags.freeOperationCp).toBe(2);
+    expect(G.powers.UK.flags.freeIndianCp).toBe(2);
+  });
+
+  test("still cannot restore the stable marker or Indian Fort after India is independent", () => {
+    const G = uk();
+    clearUnits(G, "london");
+    G.powers.UK.indiaIndependent = true;
+    G.powers.UK.indiaStable = false;
+    playSun(G);
+    expect(G.powers.UK.indiaStable).toBe(false);
+    expect(G.spaces.india.fort).toBeNull();
+    expect(navalUnitsIn(G, "london")).toHaveLength(1);
   });
 });
 
@@ -157,6 +147,9 @@ describe("the two Sun Never Sets grants are restricted", () => {
     expect(navalMove(G, makeCtx(seat("UK")), [ship.id], "north-atlantic")).toBeUndefined();
     expect(freeGrantCp(G, "UK", "freeOperationCp")).toBe(1);
     expect(buildEf(G, makeCtx(seat("UK")), "london")).toBe(INVALID_MOVE);
+    G.powers.UK.flags.freeOperationCp = 2;
+    expect(buildEf(G, makeCtx(seat("UK")), "london")).toBeUndefined();
+    expect(freeGrantCp(G, "UK", "freeOperationCp")).toBe(0);
     G.powers.UK.flags.freeOperationCp = 2;
     expect(constructFleet(G, makeCtx(seat("UK")), "london", "squadron")).toBe(INVALID_MOVE);
     expect(freeGrantCp(G, "UK", "freeOperationCp")).toBe(2);

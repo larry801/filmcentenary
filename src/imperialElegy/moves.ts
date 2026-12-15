@@ -677,7 +677,7 @@ export const playCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId, mode: 
     ? [{type: "special" as const, handler: "flipReducedRebelToFull"}]
     : undefined;
   const done = resolveCard(G, ctx, power, card, eventEffects);
-  if (!done) {
+  if (!done || G.pending !== null) {
     G.flags.pendingCard = cardId;
     G.flags.pendingMandatory = card.type === "mandatory" || card.type === "mandatoryResponse";
     return;
@@ -2363,7 +2363,7 @@ export const industrialize = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): 
   // 12.13: a mandatory event played into industrialization still triggers; its printed CP are not granted.
   if (card.type === "mandatory" || card.type === "mandatoryResponse") {
     const done = resolveCard(G, ctx, power, card);
-    if (!done) {
+    if (!done || G.pending !== null) {
       G.flags.pendingCard = cardId;
       G.flags.pendingMandatory = false;
       return undefined;
@@ -2589,7 +2589,7 @@ export const cpChain = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): string
   // 12.14: a mandatory event played into the chain still triggers now (the rule text is "played into the CP chain").
   if (card.type === "mandatory" || card.type === "mandatoryResponse") {
     const done = resolveCard(G, ctx, power, card);
-    if (!done) {
+    if (!done || G.pending !== null) {
       G.flags.pendingCard = cardId;
       G.flags.pendingMandatory = true;
       G.flags.pendingCardChained = true;
@@ -8501,9 +8501,6 @@ export const playGwCardMove = (G: ImperialElegyState, ctx: Ctx, mode: "event" | 
   const isGw05Event = cardId === "IE-GW-05" && mode === "event";
   // Check before touching `gwCard`: an illegal GW-05 event leaves the card in hand for its battle reroll.
   if (isGw05Event && !canPlayGw05Event(G, power)) return INVALID_MOVE;
-  // GW #2 Major Power Entry: "cannot be played on GW turn 0", except Italy still outside the war when it breaks out (25.3 has had its say and GW #2 is how Italian diplomacy works). Read before the flag is set, so the card resolves once; `majorEntryOptions` gives the same `gw02EventOpen` predicate.
-  const outbreakItaly = cardId === "IE-GW-02" && mode === "event" && (G.gw.turn ?? 0) === 0;
-  if (outbreakItaly && !majorEntryOptions(G, power).includes("IT")) return INVALID_MOVE;
   if (isGw05Event) G.flags.gw05PlayedImpulse = gwImpulseKey(G);
   const mandatory = cardId === "IE-GW-10";
   const legacy = !hasLiveGwImpulse(G);
@@ -8523,14 +8520,13 @@ export const playGwCardMove = (G: ImperialElegyState, ctx: Ctx, mode: "event" | 
     G.resolvingCard = null;
     return;
   }
-  if (outbreakItaly) G.flags.gwMajorEntryOutbreak = true;
   const done = resolveCard(G, ctx, power, card);
   // A GW event is consumed as soon as it is played, even when its effect opens a decision, so `finalizePendingCard` must not discard it. GW #2 asks for its own removal.
   const removeNow = removesAfterPlay(G, cardId) || G.flags.gwRemoveAfterEvent === cardId;
   if (G.flags.gwRemoveAfterEvent === cardId) G.flags.gwRemoveAfterEvent = "";
   if (removeNow) removeCard(G, cardId);
   else discardGwCard(G, cardId);
-  if (!done) {
+  if (!done || G.pending !== null) {
     G.flags.pendingCard = cardId;
     G.flags.pendingMandatory = card.type === "mandatory";
     G.flags.pendingGwCard = true;
@@ -8777,7 +8773,7 @@ export const playResponseCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId
     // A023/A024's +1 is a war-duration DRM on `G.flags`; stamp the belligerent so `beginLandBattle` gives that side the +1 whether attacking or defending (errata: total +1, not per army).
     G.powers[power].flags.warLandDrm = true;
   }
-  if (!done) {
+  if (!done || G.pending !== null) {
     G.flags.pendingCard = cardId;
     G.flags.pendingMandatory = false;
     G.flags.pendingResponse = true;

@@ -3774,13 +3774,18 @@ export const adjacentToEnemyArmies = (G: ImperialElegyState, power: Power): bool
     const ownArmy = landUnitsIn(G, def.id).some(
       (unit) =>
         isArmyKind(unit.kind) &&
-        (unit.owner === power || (!isPower(unit.owner) && state.ally === power)),
+        (unit.owner === power ||
+          (!isPower(unit.owner) && unit.owner !== "US" && unit.owner !== "IT" &&
+            minorController(G, unit.owner) === power)),
     );
     if (!ownArmy) continue;
     for (const next of neighboursOf(def.id)) {
       if (!G.spaces[next]) continue;
       const enemyArmy = landUnitsIn(G, next).some(
-        (unit) => isArmyKind(unit.kind) && isPower(unit.owner) && atWar(G, power, unit.owner),
+        (unit) =>
+          isArmyKind(unit.kind) &&
+          !String(unit.owner).startsWith("REBEL:") &&
+          hostileOwner(G, power, unit.owner, next),
       );
       if (enemyArmy) return true;
     }
@@ -4188,23 +4193,22 @@ export const isBlamedIncident = (incident: string | null | undefined): boolean =
 
 /** Why GW #2 is being evaluated. */
 export type MajorEntryMode =
-  /** Is the card legal to play right now?  Italy needs the outbreak offer or GW turn 1+. */
+  /** Is the card legal to play right now?  GW #2 cannot be played on GW turn 0. */
   | "play"
-  /** Which choices does an already-legal play offer?  The play has spent its flag. */
+  /** Which choices does an already-legal play offer? */
   | "resolve";
 
-/** GW #2: who can still join.  Italy's Outbreak-Step offer is available once; the card is otherwise "cannot be played on GW turn 0". */
+/** GW #2: who can still join; the card cannot be played on GW turn 0 (neither Italy nor the US). */
 export function majorEntryCandidates(G: ImperialElegyState, power: Power, mode: MajorEntryMode = "play"): ("IT" | "US")[] {
   if (!G.gw?.active) return [];
   if (sideOf(G, power) === null) return [];
   const turn = G.gw.turn ?? 0;
+  if (turn <= 0) return [];
   const out: ("IT" | "US")[] = [];
-  // The turn-0 offer is the same predicate `gwCardProblem` gates the card with, so the tray and this list cannot disagree; `resolve` replays an already-legal play.
   if (italyEntryAvailable(G) && (mode === "resolve" || gw02EventOpen(G, power))) out.push("IT");
-  // "Cannot be played on GW turn 0": the US offer starts on GW turn 1.
   // 25.2: no US alliance chit on the track if the CSA won the ACW or it is still ongoing — no chit means no GW entry.
   const usOnTrack = G.persistent.acw !== true && G.persistent.csaIndependent !== true;
-  if (turn > 0 && usOnTrack && !G.gw.usIn && !hasSurrendered(G, "US") && G.gw.usStability > 0) out.push("US");
+  if (usOnTrack && !G.gw.usIn && !hasSurrendered(G, "US") && G.gw.usStability > 0) out.push("US");
   return out;
 }
 

@@ -37,8 +37,8 @@ import {
 } from "../constant/spaces";
 import {CAMPAIGN_SETUP, MINOR_POWER_HOMES} from "../constant/setup";
 import {cardById, discardCard, isCardId} from "./deck";
-import {removeUnit, settleIndiaOccupation} from "./effects";
-import {closeDecision, decision, openDecision, option} from "./pending";
+import {drainMandatoryDiscardQueue, queueMandatoryDiscardTrigger, removeUnit, settleIndiaOccupation} from "./effects";
+import {decision, openDecision, option} from "./pending";
 import {unitKindLabel} from "./unitKind";
 import {gwNonPlayerSide, reconcileGwNonPlayerControllers} from "./gwNonPlayer";
 
@@ -2078,6 +2078,11 @@ export const recomputeTracks = (
   }
   // TSRR adds +2 Russian keys.
   if (G.powers.RU.tsrr) G.powers.RU.territorialKeys += 2;
+  // A032: the power with the most counters in The South keeps a permanent +1 colonial key.
+  const csaWinner = G.persistent.csaColonialWinner;
+  if (typeof csaWinner === "string" && (POWERS as readonly string[]).includes(csaWinner)) {
+    G.powers[csaWinner as Power].colonialKeys += 1;
+  }
   ot.arabKeys = otArab;
   // A07 diagnosis: stamp the refresh so the invariant can tell a stale track from a divergent one.
   G.flags.lastRecomputeTurn = G.turn;
@@ -2431,6 +2436,7 @@ export const changeStability = (
         const index = Math.max(0, Math.min(eligible.length - 1, roll - 1));
         discarded = eligible[index];
         discardCard(G, power, discarded, "auUnstableDiscard");
+        queueMandatoryDiscardTrigger(G, power, discarded);
       } else {
         p.cardMarkers -= 1;
       }
@@ -2469,6 +2475,7 @@ export const resolveAuUnstableChoice = (
     const index = Math.max(0, Math.min(eligible.length - 1, die(ctx, eligible.length) - 1));
     const discarded = eligible[index] as CardId;
     discardCard(G, "AU", discarded, "auUnstableDiscard");
+    queueMandatoryDiscardTrigger(G, "AU", discarded);
     log(G, "AU", "auUnstable", {roll, rights, discarded, marker: false});
   } else if (optionId === "marker") {
     p.cardMarkers -= 1;
@@ -2476,7 +2483,10 @@ export const resolveAuUnstableChoice = (
   } else {
     return false;
   }
-  closeDecision(G, ctx);
+  // Resolve any suspended decision opened while the side-effect choice was current.
+  G.pending = G.pendingStack.pop() ?? null;
+  // 9.1.4: a mandatory event discarded by Unstable Situation triggers right away.
+  if (G.pending === null) drainMandatoryDiscardQueue(G, ctx);
   return true;
 };
 

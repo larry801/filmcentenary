@@ -326,10 +326,10 @@ describe("the Great War card's inspector", () => {
     expect(inspector(render(trayProps(G)))).toBeUndefined();
   });
 
-  test("GW #2's turn-0 event button follows the move's own offer", () => {
-    // "HandTray 只用 gwCardProblem 判断 GW 卡按钮，所以 UI 同样会给出引擎会拒绝的
-    // GW-02 as event": the play window must be `gwCardProblem`'s, not a second copy
-    // in `playGwCardMove`.  GW #2 has a turn-0 exception (25.3's outbreak Italy).
+  test("GW #2's turn-0 event button is shut and opens on GW turn 1", () => {
+    // "HandTray 只用 gwCardProblem 判断 GW 卡按钮": the play window must be
+    // `gwCardProblem`'s, not a second copy in `playGwCardMove`.  GW #2 is printed
+    // "cannot be played on GW turn 0".
     const G = gwSeat();
     G.powers.GE.gwCard = "IE-GW-02";
     G.gw!.turn = 0;
@@ -338,12 +338,11 @@ describe("the Great War card's inspector", () => {
     G.gw!.italyIn = false;
     G.gw!.italySurrendered = false;
     G.gw!.italyStability = 3;
-    G.flags.gwMajorEntryOutbreak = false;
-    expect(byTestId(render(trayProps(G)), "ie-gw-event-IE-GW-02")!.props.disabled).toBe(false);
+    const turnZero = byTestId(render(trayProps(G)), "ie-gw-event-IE-GW-02")!;
+    expect(turnZero.props.disabled).toBe(true);
+    expect(turnZero.props.title).toBe("本轮卡牌窗口已关闭。");
 
-    G.gw!.italyIn = true;
-    const shut = byTestId(render(trayProps(G)), "ie-gw-event-IE-GW-02")!;
-    expect(shut.props.disabled).toBe(true);
-    expect(shut.props.title).toBe("本轮卡牌窗口已关闭。");
+    G.gw!.turn = 1;
+    expect(byTestId(render(trayProps(G)), "ie-gw-event-IE-GW-02")!.props.disabled).toBe(false);
   });
 });
