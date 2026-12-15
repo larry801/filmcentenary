@@ -15,7 +15,7 @@ import {placeUnit} from "./engine/effects";
 import {recomputeTracks, recordOccupation} from "./engine/rules";
 import {createWarState} from "./engine/limitedWar";
 import {culturalSymbolLoss, settleCulturalSymbolLoss} from "./engine/characteristics";
-import {landBattle, redeploy, resolvePending} from "./moves";
+import {landBattle, resolvePending} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -91,11 +91,9 @@ describe("33.3 Cultural Symbol", () => {
     expect(G.spaces.paris.occupiedBy).toBe("GE");
     expect(G.powers.FR.cityOfLight).toBe(3);
 
-    // A second army entering the occupied Paris costs nothing.  Paris is German-
-    // controlled so the 12.15 peacetime redeploy from Champagne is legal.
-    G.spaces.paris.control = "GE";
-    const extra = placeUnit(G, "GE", "army", "champagne", 2);
-    expect(redeploy(G, ctx, extra.id, "paris")).toBeUndefined();
+    // A second counter in the same occupation must not trigger another loss.
+    placeUnit(G, "GE", "army", "paris", 2);
+    expect(recordOccupation(G, "paris").changed).toBe(false);
     expect(G.powers.FR.cityOfLight).toBe(3);
     expect(settleCulturalSymbolLoss(G)).toBe(0);
   });

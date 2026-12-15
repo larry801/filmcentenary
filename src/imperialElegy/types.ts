@@ -497,6 +497,8 @@ export interface WarKnockoutRecord {
    * fall back to `occupier`.
    */
   captor?: Power;
+  /** 15.6 errata: no unoccupied home remains, so the captor chooses the destination. */
+  needsDisplacement?: boolean;
   /** The capital that was occupied (kept even after a recapture). */
   capital: SpaceId;
   /** Campaign turn in which the knockout happened. */

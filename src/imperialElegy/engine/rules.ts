@@ -13,6 +13,7 @@ import {
   PowerOrMinor,
   SpaceId,
   Unit,
+  WarState,
 } from "../types";
 import {POWER_DEFS, FLASHPOINTS, StabilityEffect} from "../constant/powers";
 import {auNewWayForwardGranted} from "./nationality";
@@ -517,6 +518,24 @@ export const allied = (G: ImperialElegyState, a: Power, b: Power): boolean => {
   return aa !== null && aa === bb;
 };
 
+/** 4.9.4: the participants in this war determine wartime allegiance. */
+export const limitedWarSide = (war: WarState, owner: PowerOrMinor): "attacker" | "defender" | null => {
+  if (owner === "IT" || owner === "Italy") {
+    if (war.italyKnockedOut) return null;
+    if (war.minorTarget?.minor === "Italy") return "defender";
+    owner = "Italy";
+  }
+  if (isPower(owner)) {
+    if (war.knockedOut?.some((record) => record.power === owner)) return null;
+    if (war.attacker === owner || war.attackerAllies.includes(owner)) return "attacker";
+    if (war.defender === owner || war.defenderAllies.includes(owner)) return "defender";
+  } else {
+    if (war.attackerMinors.includes(owner)) return "attacker";
+    if (war.defenderMinors.includes(owner)) return "defender";
+  }
+  return null;
+};
+
 export const atWar = (G: ImperialElegyState, a: Power, b: Power): boolean => {
   if (a === b) return false;
   // The Great War supersedes limited wars for alliance purposes.
@@ -527,11 +546,9 @@ export const atWar = (G: ImperialElegyState, a: Power, b: Power): boolean => {
   }
   const war = G.war;
   if (war !== null) {
-    const aAtt = war.attacker === a || war.attackerAllies.includes(a);
-    const aDef = war.defender === a || war.defenderAllies.includes(a);
-    const bAtt = war.attacker === b || war.attackerAllies.includes(b);
-    const bDef = war.defender === b || war.defenderAllies.includes(b);
-    if ((aAtt && bDef) || (aDef && bAtt)) return true;
+    const aSide = limitedWarSide(war, a);
+    const bSide = limitedWarSide(war, b);
+    return aSide !== null && bSide !== null && aSide !== bSide;
   }
   return false;
 };
@@ -577,6 +594,11 @@ export const hostileOwner = (
     return true;
   }
   if (owner === "US" || owner === "IT") {
+    if (owner === "IT" && G.war && !G.gw?.active) {
+      const italy = limitedWarSide(G.war, owner);
+      const mine = limitedWarSide(G.war, power);
+      return italy !== null && mine !== null && italy !== mine;
+    }
     // 32.4: a declared non-player major is an enemy of the opposing alliance
     // even before its own entry flag is read (the declaration sets both).
     const declared = gwNonPlayerSide(G, owner);
@@ -2916,6 +2938,10 @@ const territoryLandTarget = (
     // 5.7 for a non-player major: its own spaces are friendly, as is an alliance
     // member's friendly space with a LoC.
     const side = gwMajorSide(G, owner);
+    if (owner === "IT" && G.war && !G.gw?.active) {
+      return closestLandSpace(G, from, (space) => outside(space) && G.spaces[space]?.control === "IT" &&
+        !G.spaces[space].occupiedBy && minorHasLoc(G, "IT", space));
+    }
     if (side === null || !G.gw) return null;
     const own = owner === "US" ? ["US", "United States"] : ["IT"];
     const roster = side === "te" ? G.gw.te : G.gw.ta;
@@ -2962,6 +2988,11 @@ const unitAlliedToLeaving = (
   side: GwSide | null,
 ): boolean => {
   if (owner === leaving) return false;
+  if (side === null && G.war) {
+    const leavingSide = limitedWarSide(G.war, leaving);
+    const participant = isPower(owner) || owner === "IT" ? owner : minorController(G, owner) ?? owner;
+    return leavingSide !== null && limitedWarSide(G.war, participant) === leavingSide;
+  }
   if (isPower(owner)) {
     if (side !== null && G.gw) return (side === "te" ? G.gw.te : G.gw.ta).includes(owner);
     return isPower(leaving) && allied(G, leaving, owner);
@@ -3157,7 +3188,7 @@ export const displaceAlliedUnitsInTerritory = (
   leaving: Power | "IT" | "US",
   side: GwSide | null = null,
 ): TerritoryDisplacementResult[] => {
-  if (!isPower(leaving) && side === null) return [];
+  if (!isPower(leaving) && side === null && !(leaving === "IT" && G.war)) return [];
   const controls = territoryControlNames(leaving);
   const territory = new Set(
     Object.keys(G.spaces).filter((space) => controls.includes(String(G.spaces[space]?.control))),

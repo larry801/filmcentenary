@@ -158,6 +158,22 @@ describe("15.2.4 march distance and pass-through", () => {
     G.spaces.westphalia.control = "GE";
     expect(planMarch(G, "GE", army, "westphalia")).toMatchObject({ok: false, reason: "too-far"});
   });
+
+  test("only a participating ally supplies a march or rail route, and occupation takes precedence", () => {
+    const {G, army} = war();
+    G.powers.GE.alliance = G.powers.AU.alliance = "taCommitted";
+    G.spaces.saxony.control = "AU";
+    expect(planMarch(G, "GE", army, "saxony").reason).toBe("neutral");
+    expect(planRail(G, "GE", army, "saxony").ok).toBe(false);
+    G.war!.attackerAllies = ["AU"];
+    expect(planRail(G, "GE", army, "saxony").ok).toBe(true);
+    G.spaces.saxony.occupiedBy = "FR";
+    expect(planRail(G, "GE", army, "saxony").ok).toBe(false);
+    G.war!.attackerAllies = [];
+    G.spaces.saxony.occupiedBy = "GE";
+    expect(planMarch(G, "GE", army, "saxony").ok).toBe(true);
+    expect(planRail(G, "GE", army, "saxony").ok).toBe(true);
+  });
 });
 
 describe("15.2.5 rail movement", () => {

@@ -352,6 +352,7 @@ import {
   classifyVictory,
   conquestDeclarationPenalty,
   createWarState,
+  displaceKnockedOutArmies,
   deployReserveLimit,
   demobilizeWar,
   firstTreatySide,
@@ -2771,6 +2772,7 @@ const moveWartimeLandStack = (
   recordOccupation(G, to);
   if (G.spaces[to].occupiedBy === power) recordWarKnockoutCapture(G, to, power);
   resolveDeferredNavalWork(G, ctx);
+  openKnockoutDisplacement(G, ctx);
   return undefined;
 };
 
@@ -4501,6 +4503,7 @@ const recordWarPass = (G: ImperialElegyState, ctx: Ctx, power: Power): string | 
     return INVALID_MOVE;
   }
   if (G.battle !== null) return INVALID_MOVE;
+  if (warCapitalFallen(G, war)) return resolveWar(G, ctx);
   if (warPassBudgetBlocked(G, power)) {
     log(G, power, "warPassRefused", {reason: "budget", budget: cpBudgetFor(G, power)});
     return INVALID_MOVE;
@@ -4519,7 +4522,7 @@ const recordWarPass = (G: ImperialElegyState, ctx: Ctx, power: Power): string | 
     if (rapidMobilizationFreeDeploy(G, power, war)) G.powers[power].flags.rapidFreeDeployUsed = true;
     if (!acted) war.passed.push(power);
   }
-  if (warAllPassed(war) || warCapitalFallen(G, war)) {
+  if (warAllPassed(war)) {
     if (war.italyPassed) war.italyBudget = 0;
     return resolveWar(G, ctx);
   }
@@ -6272,6 +6275,16 @@ const resolvePendingDecision = (G: ImperialElegyState, ctx: Ctx, optionId: strin
   if (pending.kind === "movementDestination" && context.special === "endPhaseNavalReturn") {
     return resolveNavalReturnChoice(G, ctx, pending, optionId);
   }
+  if (pending.kind === "movementDestination" && context.special === "knockoutDisplacement") {
+    const record = G.war?.knockedOut?.find((entry) => entry.power === context.power && entry.needsDisplacement);
+    if (!record || pending.power !== (record.captor ?? record.occupier) || !G.spaces[optionId] ||
+        isNavalBox(optionId) || armyBarredFromNavalBase(optionId, "army")) return INVALID_MOVE;
+    displaceKnockedOutArmies(G, record, optionId);
+    G.pending = null;
+    if (context.settle) return resolveWar(G, ctx, context.treatyChoices as TreatyChoice[] | undefined);
+    openKnockoutDisplacement(G, ctx);
+    return undefined;
+  }
   if (pending.kind === "italianInternalWar") {
     // 22.1.3: the active player chose Sardinia-Piedmont or the Two Sicilies.
     if (!ITALIAN_INTERNAL_WAR_POWERS.includes(optionId as (typeof ITALIAN_INTERNAL_WAR_POWERS)[number])) {
@@ -6569,6 +6582,7 @@ const declinePendingDecision = (G: ImperialElegyState, ctx: Ctx): string | void 
   const playerID = ctx.playerID ?? null;
   const pending = G.pending;
   if (!pending || playerID !== seatOf(pending.power)) return INVALID_MOVE;
+  if (pending.kind === "movementDestination" && pending.context?.special === "knockoutDisplacement") return INVALID_MOVE;
   // 16.1.4/16.1.5: declining a peace proposal keeps the war going.
   if (pending.kind === "warPeace") return resolveWarPeaceAnswer(G, ctx, pending, false);
   // 25.5–25.6.1: the Outbreak Step's choices are mandatory (the panel hides decline), so an unattended decline takes the first legal option.
@@ -7749,6 +7763,28 @@ const beginInteractiveWarSettlement = (
   return finishWarSettlement(G, ctx);
 };
 
+/** 15.6 errata: wait for battle choices to finish before asking the actual captor. */
+export const openKnockoutDisplacement = (
+  G: ImperialElegyState, ctx: Ctx, settlement?: {treatyChoices?: readonly TreatyChoice[]},
+): boolean => {
+  const record = G.war?.knockedOut?.find((entry) => entry.needsDisplacement);
+  if (!record || G.pending || G.battle || G.settlementReviews?.length) return false;
+  const options = Object.keys(G.spaces)
+    .filter((space) => !isNavalBox(space) && !armyBarredFromNavalBase(space, "army"))
+    .map((space) => option(space, spaceLabel(space, "en"), {space}, false, spaceLabel(space, "zh_CN")));
+  const victim = POWER_DEFS[record.power];
+  openDecision(G, ctx, {
+    kind: "movementDestination",
+    power: record.captor ?? record.occupier,
+    prompt: `Choose one space for all ${victim.name} armies until the war ends (15.6).`,
+    promptZh: `请选择一个陆地空间，安置${victim.nameZh}的全部陆军直至战争结束（15.6）。`,
+    options,
+    context: {special: "knockoutDisplacement", power: record.power, settle: !!settlement, ...settlement},
+    blocking: true,
+  });
+  return true;
+};
+
 export const resolveWar = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -7785,6 +7821,7 @@ export const resolveWar = (
 
   // 15.6: settle any capital occupied without a capture hook before classification.
   recordWarKnockouts(G);
+  if (openKnockoutDisplacement(G, ctx, {treatyChoices})) return undefined;
   // 16.1.3(2): the defender wins by blockade at war's end [17.1]; compute the live blockade too, not only the flag.
   const defenderBlockading = trueFlag(G.flags.defenderBlockading) || blockadedAt(G, war.attacker, "17.1");
   const victory = classifyVictory(G, war, {

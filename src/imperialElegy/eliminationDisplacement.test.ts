@@ -5,17 +5,21 @@
  * moves allies to the closest friendly LoC space or adjacent box.
  */
 import type {Ctx} from "boardgame.io";
+import {INVALID_MOVE} from "boardgame.io/core";
 import type {GreatWarState, ImperialElegyState, Power, WarState} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
 import {
   displacementTargetForLoc,
   eliminatePower,
+  hostileOwner,
+  isHomeSpace,
   removeAllUnitsOf,
   resolveCapitalSurrenders,
 } from "./engine/rules";
 import {surrenderGwMajor} from "./engine/gwMajors";
 import {recordWarKnockoutCapture} from "./engine/limitedWar";
+import {declinePending, redeploy, resolvePending, resolveWar} from "./moves";
 
 const makeCtx = (dieValue = 3): Ctx =>
   ({
@@ -239,6 +243,68 @@ describe("15.6 a knocked-out limited-war ally displaces allied units", () => {
     recordWarKnockoutCapture(G, "st-petersburg", "GE");
     recordWarKnockoutCapture(G, "st-petersburg", "GE");
 
+    expect(unitDisplacements(G)).toHaveLength(1);
+  });
+
+  test("a march that takes the last unoccupied home gives the captor a mandatory placement", () => {
+    const {G, war} = knockoutState();
+    G.phase = "wartime";
+    war.attackerAllies = ["FR"];
+    war.budgets.FR = 2;
+    G.activePower = "FR";
+    removeAllUnitsOf(G, "RU");
+    for (const space of Object.keys(G.spaces)) {
+      if (isHomeSpace(G, space, "RU")) G.spaces[space].occupiedBy = "GE";
+    }
+    G.spaces["st-petersburg"].occupiedBy = null;
+    G.spaces["st-petersburg"].fort = null;
+    const attacker = placeUnit(G, "FR", "army", "novgorod", 2);
+    const russian = placeUnit(G, "RU", "army", "poland", 2);
+    const ctx = {...makeCtx(), playerID: "2"};
+    expect(redeploy(G, ctx, attacker.id, "st-petersburg")).toBeUndefined();
+    expect(G.pending).toMatchObject({kind: "movementDestination", power: "FR"});
+    expect(resolvePending(G, makeCtx(), "vienna")).toBe(INVALID_MOVE);
+    expect(declinePending(G, ctx)).toBe(INVALID_MOVE);
+    expect(resolvePending(G, ctx, "north-atlantic")).toBe(INVALID_MOVE);
+    expect(resolvePending(G, ctx, "vienna")).toBeUndefined();
+    expect(G.pending).toBeNull();
+    expect(G.units[russian.id].space).toBe("vienna");
+    expect(G.spaces.vienna.units).toContain(russian.id);
+    expect(G.spaces.poland.units).not.toContain(russian.id);
+    expect(G.spaces["st-petersburg"].occupiedBy).toBe("FR");
+    expect(war.defenderAllies).not.toContain("RU");
+  });
+
+  test("a late knockout finishes displacement before opening the treaty choice", () => {
+    const {G, war} = knockoutState();
+    G.phase = "wartime";
+    G.activePower = "GE";
+    war.passed = ["GE", "AU", "RU"];
+    for (const space of Object.keys(G.spaces)) {
+      if (isHomeSpace(G, space, "RU")) G.spaces[space].occupiedBy = "GE";
+    }
+    expect(resolveWar(G, makeCtx())).toBeUndefined();
+    expect(G.pending?.kind).toBe("movementDestination");
+    expect(resolvePending(G, makeCtx(), "vienna")).toBeUndefined();
+    expect(G.pending?.kind).toBe("treatyOption");
+    expect(G.log.filter((entry) => entry.key === "warKnockoutDisplacement")).toHaveLength(1);
+  });
+
+  test("Rome displaces Italy's wartime allies, leaving the occupier in place", () => {
+    const {G, war} = knockoutState();
+    war.defenderMinors = ["Italy"];
+    G.spaces.rome.control = "IT";
+    G.spaces.rome.occupiedBy = "GE";
+    G.spaces.tuscany.control = "IT";
+    const ally = placeUnit(G, "AU", "army", "tuscany", 2);
+    const enemy = placeUnit(G, "GE", "army", "rome", 2);
+    expect(hostileOwner(G, "AU", "IT")).toBe(false);
+    expect(hostileOwner(G, "GE", "IT")).toBe(true);
+    recordWarKnockoutCapture(G, "rome", "GE");
+    expect(G.units[ally.id].space).not.toBe("tuscany");
+    expect(G.units[enemy.id].space).toBe("rome");
+    expect(G.spaces.rome.occupiedBy).toBe("GE");
+    expect(hostileOwner(G, "GE", "IT")).toBe(false);
     expect(unitDisplacements(G)).toHaveLength(1);
   });
 

@@ -147,12 +147,10 @@ describe("campaign limited war", () => {
     G.spaces.aden.occupiedBy = "GE";
     G.spaces.paris.occupiedBy = "GE";
 
-    G.war!.budgets.GE = 2; // 15.0: pass only at war budget ≤ 2
-    G.war!.budgets.FR = 2;
+    // 15.5: Paris fell, so there is no further French maneuver impulse.
     expect(passWarMove(G, makeCtx(seat("GE")))).toBeUndefined();
-    expect(G.war!.passed).toEqual(["GE"]);
-    expect(G.activePower).toBe("FR");
-    expect(passWarMove(G, makeCtx(seat("FR")))).toBeUndefined();
+    expect(G.war!.passed).toEqual([]);
+    expect(passWarMove(G, makeCtx(seat("FR")))).toBe(INVALID_MOVE);
 
     expect(G.pending?.kind).toBe("treatyOption");
     expect(G.pending?.power).toBe("GE");

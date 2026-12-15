@@ -40,6 +40,7 @@ import {
   isHomeSpace,
   isKeySpace,
   landUnitsIn,
+  limitedWarSide,
   log,
   minorAlliesOf,
   minorController,
@@ -492,7 +493,7 @@ export const isLoneMinorWar = (war: WarState | null | undefined): boolean =>
   war?.minorTarget !== undefined && war.minorTarget.ally === null;
 
 /** True when unified Italy is a belligerent of `war` (14.0 / 15.4.1). */
-export const italyBelligerentIn = italyInvolvedInWar;
+export {italyInvolvedInWar as italyBelligerentIn};
 
 /** 15.6: Italy can be knocked out by the fall of Rome (minor powers never are); the captor's 16.1.6 option is chosen at settlement. */
 export const recordItalyKnockout = (
@@ -502,7 +503,9 @@ export const recordItalyKnockout = (
   captor: Power,
 ): boolean => {
   if (war.italyKnockedOut !== undefined) return false;
-  if (!italyBelligerentIn(war)) return false;
+  const italySide = limitedWarSide(war, "IT");
+  if (italySide === null || italySide === by) return false;
+  displaceAlliedUnitsInTerritory(G, "IT");
   war.italyKnockedOut = {by, captor, capital: "rome", turn: G.turn};
   war.attackerMinors = war.attackerMinors.filter((minor) => minor !== "Italy");
   war.defenderMinors = war.defenderMinors.filter((minor) => minor !== "Italy");
@@ -1134,7 +1137,7 @@ export const applyAllyRefusal = (
   if (!G.powers[ally]) {
     return {applied: false, caller, ally, side: null, stability: 0, neutralInfluence: 0, exemptForTruce: false};
   }
-  const side = war ? sideOf(war, caller) : null;
+  const side = war ? limitedWarSide(war, caller) : null;
   const penalty = allyRefusalPenalty(G, ally, options.exemptForTruce === true);
   const stability = options.skipStability === true ? 0 : penalty.stability;
   if (stability !== 0) {
@@ -1170,14 +1173,6 @@ export const warBudgetCardId = (G: ImperialElegyState, power: Power): CardId | n
   return null;
 };
 
-const sideOf = (war: WarState, power: Power): WarSideName | null => {
-  if (war.attacker === power) return "attacker";
-  if (war.defender === power) return "defender";
-  if (war.attackerAllies.includes(power)) return "attacker";
-  if (war.defenderAllies.includes(power)) return "defender";
-  return null;
-};
-
 export const joinBreaksTruce = (G: ImperialElegyState, war: WarState, power: Power, side: WarSideName): boolean => {
   const enemy = side === "attacker" ? "defender" : "attacker";
   const italy = enemy === "attacker" ? war.attackerMinors.includes("Italy")
@@ -1194,7 +1189,7 @@ export const allyCallEligibility = (
   ally: Power,
   options: AllyCallOptions = {},
 ): AllyCallValidation => {
-  const side = war ? sideOf(war, caller) : null;
+  const side = war ? limitedWarSide(war, caller) : null;
   const callerIsPrimary = war !== null && (caller === war.attacker || caller === war.defender);
   // Rule 13.5: an ally may not join a war against any power it holds a truce
   // with.  Live callers pass `truceRivals(G, ally)`; direct callers pass one power.
@@ -1223,7 +1218,7 @@ export const allyCallEligibility = (
   if (!callerIsPrimary || side === null) return block("not-primary");
   if (ally === caller) return block("not-allied");
   if (G.powers[ally]?.eliminated) return block("eliminated");
-  if (sideOf(war, ally) !== null) return block("already-belligerent");
+  if (limitedWarSide(war, ally) !== null) return block("already-belligerent");
   if (truce) return block("truce");
 
   // 33.2 Maintaining the Status Quo: only the UK, only as primary defender
@@ -1357,7 +1352,7 @@ export const neutralJoinEligibility = (
   if (war === null) return block("no-war");
   if (war.allowNeutralJoin !== true) return block("not-allowed");
   if (G.powers[power]?.eliminated) return block("eliminated");
-  if (sideOf(war, power) !== null) return block("already-belligerent");
+  if (limitedWarSide(war, power) !== null) return block("already-belligerent");
   if (allianceOf(G.powers[power]?.alliance ?? "neutral") !== null) return block("not-neutral");
   if (joinBreaksTruce(G, war, power, "defender")) return block("truce");
   const cardId = options.cardId ?? warBudgetCardId(G, power);
@@ -1431,7 +1426,7 @@ export const joinWarAsMinor = (
   caller: Power,
   minor: string,
 ): MinorJoinResult => {
-  const side = war ? sideOf(war, caller) : null;
+  const side = war ? limitedWarSide(war, caller) : null;
   if (!war) return {ok: false, caller, minor, side, reason: "no-war", applied: false};
   if (G.phase !== "wartime" || war.status !== "alliance" || G.pending || G.battle || G.gw?.active) {
     return {ok: false, caller, minor, side, reason: "wrong-step", applied: false};
@@ -1564,7 +1559,7 @@ export const warActionCost = (
 /** 15.0 — every belligerent has passed, the boundary at which a maneuver settles; the panel may offer manual settlement here. */
 export const warAllPassed = (war: WarState | null = null): boolean => {
   if (war === null) return false;
-  if (italyBelligerentIn(war) && !isLoneMinorWar(war) && !war.italyPassed) return false;
+  if (italyInvolvedInWar(war) && !isLoneMinorWar(war) && !war.italyPassed) return false;
   const belligerents = belligerentsOf(war);
   return belligerents.length > 0 && belligerents.every((power) => war.passed.includes(power));
 };
@@ -1852,30 +1847,33 @@ const recordWarKnockout = (
   const bySide = sidePowers(war, by);
   const actual = captor !== undefined && bySide.includes(captor) ? captor : knockoutCaptorOf(G, war, by, capital);
   const record: WarKnockoutRecord = {power, by, occupier, captor: actual, capital, turn: G.turn};
-  list.push(record);
   log(G, occupier, "warAllyKnockout", {power, by, capital, captor: actual});
   // 15.6: "When a player ally (or Italy) is knocked out, displace any allied units
   // in their territory."  Recorded once, so the displacement runs once.
   displaceAlliedUnitsInTerritory(G, power);
+  list.push(record);
   // 15.6: a knocked-out player is out of the war; the rosters drop it while `knockoutsFor` keeps the 16.1.6 record.
   war.attackerAllies = war.attackerAllies.filter((ally) => ally !== power);
   war.defenderAllies = war.defenderAllies.filter((ally) => ally !== power);
-  displaceKnockedOutArmies(G, war, power, actual);
+  displaceKnockedOutArmies(G, record);
   return {power, by, occupier, captor: actual, capital, treatyOptions: 1};
 };
 
-/** 15.6: knocked-out armies displace to an unoccupied home space and overstack there; with none, the captor's choice is not wired, so they hold and the prompt is logged (5.7 still covers them). */
-const displaceKnockedOutArmies = (G: ImperialElegyState, war: WarState, power: Power, captor: Power): void => {
+/** 15.6: displace once to a home space, or to the captor's choice when none is available. */
+export const displaceKnockedOutArmies = (G: ImperialElegyState, record: WarKnockoutRecord, choice?: SpaceId): void => {
+  const {power, captor = record.occupier} = record;
   const homes = Object.values(SPACES)
     .filter((def) => isHomeSpace(G, def.id, power) && G.spaces[def.id]?.control === power && !G.spaces[def.id].occupiedBy)
     .map((def) => def.id)
     .sort();
-  const target = homes.find((id) => G.spaces[id].units.length === 0) ??
-    homes.find((id) => G.spaces[id].units.every((unit) => G.units[unit]?.owner === power));
+  const target = choice ?? homes.find((id) => G.spaces[id].units.length === 0) ?? homes[0];
   const armies = Object.values(G.units).filter(
     (unit) => unit.owner === power && unit.naval !== true && unit.space !== null && unit.space !== undefined,
   );
+  delete record.needsDisplacement;
+  if (armies.length === 0) return;
   if (target === undefined) {
+    record.needsDisplacement = true;
     log(G, captor, "warKnockoutDisplacementBlocked", {power, homes: homes.join(",")});
     return;
   }
@@ -1885,9 +1883,7 @@ const displaceKnockedOutArmies = (G: ImperialElegyState, war: WarState, power: P
     G.spaces[target].units.push(unit.id);
     unit.space = target;
   }
-  if (armies.length > 0) {
-    log(G, captor, "warKnockoutDisplacement", {power, to: target, count: armies.length});
-  }
+  log(G, captor, "warKnockoutDisplacement", {power, to: target, count: armies.length});
 };
 
 /** 15.6: taking the capital of a non-primary immediately knocks it out; called from `applyGwKeyCapture` and the amphibious path, so a recapture cannot undo 16.1.6.  Only `*Allies` can fall this way. */
@@ -1917,7 +1913,7 @@ export const recordWarKnockouts = (G: ImperialElegyState): AllyKnockout[] => {
   if (!war || G.gw?.active) return [];
   const out: AllyKnockout[] = [];
   // 15.6 safety net for Rome: a capture path without the hook still records it.
-  if (italyBelligerentIn(war) && war.italyKnockedOut === undefined) {
+  if (italyInvolvedInWar(war) && war.italyKnockedOut === undefined) {
     if (spaceHeldBySide(G, war, "rome", "attacker") && war.defenderMinors.includes("Italy")) {
       const captor = knockoutCaptorOf(G, war, "attacker", "rome");
       recordItalyKnockout(G, war, "attacker", captor);
@@ -2973,9 +2969,9 @@ export const demobilizeWar = (
   // eliminates it) and sends naval units to an adjacent box.
   const belligerents = new Set(belligerentsOf(war));
   const sideOfUnit = (unit: Unit): WarSideName | null => {
-    if (isPower(unit.owner)) return sideOf(war, unit.owner);
+    if (isPower(unit.owner)) return limitedWarSide(war, unit.owner);
     const controller = minorController(G, unit.owner);
-    return controller === null ? null : sideOf(war, controller);
+    return controller === null ? null : limitedWarSide(war, controller);
   };
   // Rule 17.0 (errata): "Displace any units that are not in friendly controlled home
   // spaces [5.7] … also displace units in ally controlled or occupied spaces."  The

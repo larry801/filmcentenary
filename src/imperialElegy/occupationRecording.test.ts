@@ -17,7 +17,7 @@ import {neighboursOf} from "./constant/spaces";
 import {landUnitsIn, recordOccupation} from "./engine/rules";
 import {performGwManeuver} from "./engine/greatWarFlow";
 import {beginLandBattle, finishBattle} from "./engine/combat";
-import {amphibiousAssault, navalTransport, redeploy, resolvePending} from "./moves";
+import {amphibiousAssault, navalTransport, passWarMove, redeploy, resolvePending} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -312,7 +312,12 @@ describe("15.3 live wartime moves", () => {
     expect(G.spaces.westphalia.occupiedBy).toBe("GE");
     expect(G.spaces.westphalia.control).toBeNull();
 
+    expect(redeploy(G, makeCtx([], seat("GE")), army, "berlin")).toBe(INVALID_MOVE);
+    G.war.budgets.FR = 2;
+    expect(passWarMove(G, makeCtx([], seat("GE")))).toBeUndefined();
+    expect(passWarMove(G, makeCtx([], seat("FR")))).toBeUndefined();
     expect(redeploy(G, makeCtx([], seat("GE")), army, "berlin")).toBeUndefined();
+    expect(G.war.budgets.GE).toBe(4);
     expect(G.spaces.westphalia.occupiedBy).toBe("GE");
   });
 
