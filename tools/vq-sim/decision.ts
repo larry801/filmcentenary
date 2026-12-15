@@ -13,7 +13,7 @@
  */
 import {Ctx} from "boardgame.io";
 import {
-    Controller, LandStack, Power, POWERS, ReligionArea, VQGame, isPower, landCount, navalCount,
+    Controller, LandKind, LandStack, Power, POWERS, ReligionArea, VQGame, isPower, landCount, navalCount,
 } from "../../src/virginQueen/constant/general";
 import {cardById} from "../../src/virginQueen/constant/cards";
 import {SEA_ZONE_BY_ID, SPACE_BY_ID, SPACES} from "../../src/virginQueen/mapData";
@@ -300,8 +300,8 @@ const choose = (
 };
 
 /** 3–8 land units for a foreign-war commitment, from unbesieged stacks. */
-const foreignWarUnits = (G: VQGame, power: Power): {space: string; kind: keyof LandStack}[] => {
-    const units: {space: string; kind: keyof LandStack}[] = [];
+const foreignWarUnits = (G: VQGame, power: Power): {space: string; kind: LandKind}[] => {
+    const units: {space: string; kind: LandKind}[] = [];
     for (const [spaceId, space] of Object.entries(G.spaces)) {
         if (space.siege !== undefined) continue;
         for (const kind of ["regular", "merc", "cav"] as const) {

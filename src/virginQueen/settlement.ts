@@ -1,11 +1,12 @@
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
-import {Controller, isPower, LandStack, landCount, MinorPower, MINOR_POWERS, NavalStack, navalCount, Power, POWERS, ReligionArea, SeaZoneID, SiegeState, VQGame} from "./constant/general";
+import {Controller, isPower, LandKind, LandStack, landCount, MinorPower, MINOR_POWERS, NavalKind, NavalStack, navalCount, Power, POWERS, PROTESTANT_LAND_LIMITS, PROTESTANT_NAVAL_LIMITS, ReligionArea, SeaZoneID, SiegeState, VQGame} from "./constant/general";
 import {LEADER_BY_ID} from "./constant/leaders";
 import {ownerOf, playerCount} from "./ownership";
 import {applyMoriscoUnrestChoice, applyWinterLandReturnChoice, applyWinterNavalReturnChoice, besiegerOwners, checkVictory, defenderLandCount,
     isFortifiedSpace, landForceCountController, landPoolLimit, legalWinterLandReturnOptions, legalWinterLandReturnUnits,
-    minorAlly, moriscoUnrestOptions, moveLeaders, navalPoolLimit, navalPoolUsed, pushLog, recordNavalLoss, restoreRetainedNavalUnit, totalLand, vpBreakdown} from "./util";
+    minorAlly, moriscoUnrestOptions, moveLeaders, navalPoolLimit, navalPoolUsed, protestantLandCountByOrigin,
+    protestantNavalCountByOrigin, pushLog, recordNavalLoss, restoreRetainedNavalUnit, totalLand, vpBreakdown} from "./util";
 import type {SettlementStep, StepTrace} from "./settlementSteps";
 
 export const settlementRules = {
@@ -289,8 +290,8 @@ const applyField = (state: VQGame, field: ReviewField, value: SettlementValue): 
         case "port": return applyWinterNavalReturnChoice(state, other, Number(key), String(value));
         case "fleetLoss": {
             const loss = state.winterNavalLossChoices?.find(entry => entry.power === power && entry.zone === target);
-            if (!loss || !loss.removed[value as keyof NavalStack]) return false;
-            pushLog(state, `${power} records ${loss.removed[value as keyof NavalStack]} ${value} lost in ${target} with no winter port.`);
+            if (!loss || !loss.removed[value as NavalKind]) return false;
+            pushLog(state, `${power} records ${loss.removed[value as NavalKind]} ${value} lost in ${target} with no winter port.`);
             break;
         }
         case "loss": {
@@ -314,14 +315,14 @@ const applyField = (state: VQGame, field: ReviewField, value: SettlementValue): 
             break;
         case "land": {
             const stack = space.land[owner] ??= {regular: 0, merc: 0, cav: 0};
-            stack[unit as keyof LandStack] = Number(value);
+            stack[unit as LandKind] = Number(value);
             if (!landCount(stack)) delete space.land[owner];
             break;
         }
         case "naval": {
             const ships = (space ?? state.seaZones[key as SeaZoneID]).naval;
             const stack = ships[owner] ??= {galley: 0, galleon: 0, racebuilt: 0, corsair: 0};
-            stack[unit as keyof NavalStack] = Number(value);
+            stack[unit as NavalKind] = Number(value);
             if (!navalCount(stack)) delete ships[owner];
             break;
         }
@@ -329,8 +330,17 @@ const applyField = (state: VQGame, field: ReviewField, value: SettlementValue): 
             const leader = state.leaders[key];
             const old = state.spaces[leader.location] ?? state.seaZones[leader.location as SeaZoneID];
             if (old) old.leaders = old.leaders.filter(id => id !== key);
+            else if (leader.location === "armada" && state.armada?.leaders !== undefined) {
+                state.armada.leaders = state.armada.leaders.filter(id => id !== key);
+                if (state.armada.leaders.length === 0) delete state.armada.leaders;
+            }
             leader.location = String(value);
             if (value === "captured" && field.previousCaptive) leader.capturedBy = field.previousCaptive;
+            else if (value === "armada") {
+                if (state.armada === undefined) return false;
+                state.armada.leaders = [...(state.armada.leaders ?? []), key];
+                delete leader.capturedBy;
+            }
             else {
                 const destination = state.spaces[String(value)] ?? state.seaZones[value as SeaZoneID];
                 if (!destination) return false;
@@ -371,7 +381,7 @@ const applyField = (state: VQGame, field: ReviewField, value: SettlementValue): 
             for (const side of POWERS) state.powers[side].alliedMinors = toggle(state.powers[side].alliedMinors, key as MinorPower, side === value);
             break;
         case "influence": state.powers[power].influence[minor] = Number(value); break;
-        case "foreign": state.foreignWars[power]!.units[target as keyof LandStack] = Number(value); break;
+        case "foreign": state.foreignWars[power]!.units[target as LandKind] = Number(value); break;
         case "enemyUnits": state.foreignWars[power]!.enemyUnits = Number(value); break;
         case "marker": Object.assign(state, {[key]: value}); break;
         case "rebellion":
@@ -426,10 +436,17 @@ export const applyProposal = (state: VQGame, review: SettlementReview): boolean 
         const [type, owner, unit] = key.split(".");
         if (type !== "naval" || count.next === count.original) continue;
         const delta = count.original - count.next;
-        if (delta > 0) recordNavalLoss(state, owner as Controller, unit as keyof NavalStack, delta);
-        for (let index = 0; index < -delta; index++) restoreRetainedNavalUnit(state, owner as Controller, unit as keyof NavalStack);
+        if (delta > 0) recordNavalLoss(state, owner as Controller, unit as NavalKind, delta);
+        for (let index = 0; index < -delta; index++) restoreRetainedNavalUnit(state, owner as Controller, unit as NavalKind);
     }
     for (const owner of affected) {
+        if (owner === "protestant") {
+            for (const origin of ["huguenot", "dutch"] as const) {
+                if (protestantLandCountByOrigin(state, origin) > PROTESTANT_LAND_LIMITS[origin] ||
+                    protestantNavalCountByOrigin(state, origin) > PROTESTANT_NAVAL_LIMITS[origin]) return false;
+            }
+            continue;
+        }
         if (landForceCountController(state, owner) > landPoolLimit(owner) || navalPoolUsed(state, owner) > navalPoolLimit(owner)) return false;
     }
     for (const location of locations) {

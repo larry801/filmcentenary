@@ -1,6 +1,8 @@
 import {
     Controller,
+    LandKind,
     LandStack,
+    NavalKind,
     NavalStack,
     Power,
     Religion,
@@ -229,7 +231,7 @@ export type CardEffect =
           threesAsFour?: boolean;
           unrestOnOnes?: boolean;
       }
-    | {kind: "units"; unit: keyof LandStack; count: number; placement?: string}
+    | {kind: "units"; unit: LandKind; count: number; placement?: string}
     | {kind: "draw"; count: number; when?: "now" | "nextTurn"}
     | {kind: "treasure"; count: number; recurring?: boolean}
     | {kind: "vp"; power?: Power; amount: number; condition?: string}

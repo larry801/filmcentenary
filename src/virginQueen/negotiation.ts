@@ -13,23 +13,7 @@ import {LEADER_BY_ID, isArmyKind, isNavalKind} from "./constant/leaders";
 import {SPACES, SPACE_BY_ID} from "./mapData";
 import {royalAvailable} from "./scenario";
 import {ownerOf, samePlayer} from "./ownership";
-import {
-    allied,
-    atWar,
-    capitalSpacesFor,
-    catholicLeagueDealsBlocked,
-    clearWar,
-    randomSelection,
-    displaceNonFriendlyUnits,
-    landAdjacent,
-    landPoolRoom,
-    peaceLockedThisTurn,
-    powerLabel,
-    pushLog,
-    resolveImmediateBetrothals,
-    seaPathBetweenPorts,
-    warCost,
-} from "./util";
+import {allied, atWar, capitalSpacesFor, catholicLeagueDealsBlocked, clearWar, randomSelection, displaceNonFriendlyUnits, landAdjacent, landPoolRoom, peaceLockedThisTurn, powerLabel, pushLog, resolveImmediateBetrothals, seaPathBetweenPorts, warCost, takeNavalUnitsFromStack, addNavalUnitsWithSource, cleanupNaval} from "./util";
 
 export type NegotiationTermKind =
     | "peace"
@@ -553,12 +537,11 @@ const applyTerm = (G: VQGame, ctx: Ctx, term: NegotiationTerm): void => {
         case "navalLoan": {
             const source = G.spaces[term.fromPort].naval[term.from];
             if (source === undefined || source[term.ship] < 1) throw new Error("no ship");
-            source[term.ship] -= 1;
-            if (source.galley + source.galleon + source.racebuilt + source.corsair === 0) {
-                delete G.spaces[term.fromPort].naval[term.from];
-            }
-            const target = G.spaces[term.toPort].naval[term.to] ??= {galley: 0, galleon: 0, racebuilt: 0, corsair: 0};
-            target[term.ship] += 1;
+            const provenance = takeNavalUnitsFromStack(G, term.fromPort, term.from, term.ship, 1);
+            const loaned = provenance[0];
+            if (loaned === undefined) throw new Error("no ship");
+            cleanupNaval(G, term.fromPort, term.from);
+            addNavalUnitsWithSource(G, term.toPort, term.to, term.ship, 1, loaned.owner, loaned.origin);
             if (term.leader !== undefined) {
                 const leader = G.leaders[term.leader];
                 if (leader === undefined) throw new Error("no loaned leader");
@@ -567,7 +550,9 @@ const applyTerm = (G: VQGame, ctx: Ctx, term: NegotiationTerm): void => {
                 G.leaders[term.leader] = {id: term.leader, location: term.toPort, loanedTo: term.to};
             }
             G.loanedNaval = [...(G.loanedNaval ?? []), {lender: term.from, borrower: term.to, kind: term.ship,
-                fromPort: term.fromPort, toPort: term.toPort, ...(term.leader !== undefined ? {leader: term.leader} : {})}];
+                fromPort: term.fromPort, toPort: term.toPort,
+                ...(loaned.origin !== undefined ? {origin: loaned.origin} : {}),
+                ...(term.leader !== undefined ? {leader: term.leader} : {})}];
             return;
         }
     }

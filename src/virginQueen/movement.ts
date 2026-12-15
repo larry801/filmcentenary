@@ -2,7 +2,7 @@ import {Controller, LandStack, MinorPower, Power, VQGame, isPower, landCount, na
 import {LEADER_BY_ID, leaderIsArmy} from "./constant/leaders";
 import {SEA_ZONE_BY_ID, SPACE_BY_ID, inlandPortLink, isInlandPort} from "./mapData";
 import {moveError} from "./movePolicy";
-import {atWar, atWarWithMinor, canMoveLandTo, formationCapacity, friendlyController, friendlyControlled, inFrenchReligiousArea, isPort, isSeaZone, passBetween, portZones, spaceHasEnemyNaval, springTargetsFrom, warCost} from "./util";
+import {atWar, atWarWithMinor, canMoveLandTo, formationCapacity, formationMoveBlocked, friendlyController, friendlyControlled, inFrenchReligiousArea, isPort, isSeaZone, passBetween, portZones, spaceHasEnemyNaval, springTargetsFrom, warCost} from "./util";
 
 export type MovementIssue = "illegalTarget" | "invalidFormation" | "formationCapacity" | "transportCapacity" | "movementCp" | "transportRoute";
 export interface FormationOrder {
@@ -52,7 +52,11 @@ export const landMoveIssue = (G: VQGame, power: Power, order: FormationOrder, ow
     if (G.powers[power].cp < (passBetween(order.from, order.to) ? 2 : 1)) return "movementCp";
     if (!friendlyController(G, power, owner) || moveError(G, "moveLand", order) ||
         !canMoveLandTo(G, power, order.from, order.to, owner)) return "illegalTarget";
-    if (G.lostBattleImpulse?.impulse === G.impulse && G.lostBattleImpulse.owners.includes(owner)) return "illegalTarget";
+    if (formationMoveBlocked(G, owner, order.from, {
+        regular: order.units.regular ?? 0,
+        merc: order.units.merc ?? 0,
+        cav: order.units.cav ?? 0,
+    }, order.leaders)) return "illegalTarget";
     return undefined;
 };
 
@@ -86,7 +90,7 @@ export const transportMoveIssue = (G: VQGame, power: Power, order: FormationOrde
     // Rules 13.1 / 16.1: a formation that lost a field battle earlier in the
     // impulse may not move, and a besieging force may not leave by sea in the
     // impulse it closed the siege.
-    if (G.lostBattleImpulse?.impulse === G.impulse && G.lostBattleImpulse.owners.includes(power)) return "illegalTarget";
+    if (formationMoveBlocked(G, power, order.from, order.units, order.leaders)) return "illegalTarget";
     if (G.spaces[from].siege?.by === power && G.spaces[from].siege.sinceImpulse >= G.impulse) return "illegalTarget";
     if (G.powers[power].cp < zones.length + 1 - (inland ? 1 : 0)) return "movementCp";
     if (power === "spain" && spaceHomes(SPACE_BY_ID[to]).some((home) => home === "ireland" || home === "scotland") && warCost(G, "spain", "england") > 3) return "illegalTarget";

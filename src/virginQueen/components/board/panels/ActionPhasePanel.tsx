@@ -1,6 +1,6 @@
 import i18n from "../../../../constant/i18n";
 import {powerName, landCount, VQGame} from "../../../constant/general";
-import {LEADER_BY_ID} from "../../../constant/leaders";
+import {LEADER_BY_ID, leaderIsArmy} from "../../../constant/leaders";
 import {SPACES} from "../../../mapData";
 import {continueTargets, landNeighbors} from "../../../util";
 import {ownerOf} from "../../../ownership";
@@ -101,6 +101,17 @@ export const ActionPhasePanel = () => {
             {G.armada.land !== undefined && <VqText variant="caption" muted>
                 {i18n.chain.vq.board.carrying}: {G.armada.land.regular} {i18n.chain.vq.board.regulars} / {G.armada.land.merc} {i18n.chain.vq.board.merc} / {G.armada.land.cav} {i18n.chain.vq.board.cav}{i18n.chain.vq.punct.openParen}{i18n.chain.vq.board.max} {G.armada.strength}{i18n.chain.vq.punct.closeParen}
             </VqText>}
+            {(G.armada.leaders ?? []).length > 0 && <VqText variant="caption" muted>
+                {i18n.chain.vq.board.armadaLeaders}: {(G.armada.leaders ?? []).map(leaderLabel).join(", ")}
+            </VqText>}
+            {G.spaces[G.armada.location] !== undefined && <VqStack direction="row" spacing="sm" wrap sx={{mt: 0.5, flexWrap: "wrap"}}>
+                {G.spaces[G.armada.location].leaders
+                    .filter((id) => LEADER_BY_ID[id]?.power === "spain" && leaderIsArmy(id))
+                    .map((id) => <VqButton small key={id} disabled={!myTurn}
+                        onClick={() => moves.loadArmada({leaders: [id]})}>{leaderLabel(id)}</VqButton>)}
+                {(G.armada.leaders ?? []).map((id) => <VqButton small key={id} disabled={!myTurn}
+                    onClick={() => moves.unloadArmada({leaders: [id]})}>{leaderLabel(id)} ↓</VqButton>)}
+            </VqStack>}
             {G.seaZones[G.armada.location as keyof VQGame["seaZones"]] !== undefined &&
                 SPACES.filter((space) => (space.ports ?? []).some((zone) => zone === G.armada!.location) && G.spaces[space.id].control === "spain").map((space) =>
                 <VqStack direction="row" spacing="sm" wrap key={space.id}>
@@ -108,6 +119,16 @@ export const ActionPhasePanel = () => {
                         onClick={() => moves.armadaTransport({port: space.id, direction: "load"})}>{i18n.chain.vq.board.loadFrom} {placeLabel(space.id)}</VqButton>
                     <VqButton small disabled={!myTurn || cp < 1 || G.armada?.land === undefined}
                         onClick={() => moves.armadaTransport({port: space.id, direction: "unload"})}>{i18n.chain.vq.board.unloadTo} {placeLabel(space.id)}</VqButton>
+                    {G.spaces[space.id].leaders
+                        .filter((id) => LEADER_BY_ID[id]?.power === "spain" && leaderIsArmy(id))
+                        .map((id) => <VqButton small key={`${space.id}-${id}`} disabled={!myTurn || cp < 1}
+                            onClick={() => moves.armadaTransport({port: space.id, direction: "load", leaders: [id]})}>
+                            {leaderLabel(id)} → {placeLabel(space.id)}
+                        </VqButton>)}
+                    {(G.armada?.leaders ?? []).map((id) => <VqButton small key={`${space.id}-${id}-out`} disabled={!myTurn || cp < 1}
+                        onClick={() => moves.armadaTransport({port: space.id, direction: "unload", leaders: [id]})}>
+                        {leaderLabel(id)} → {placeLabel(space.id)}
+                    </VqButton>)}
                 </VqStack>)}
         </div>}
         <ActionModePicker/>

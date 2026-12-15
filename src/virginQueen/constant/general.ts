@@ -69,6 +69,19 @@ export const NAVAL_LIMITS: Record<Power, number> = {
     protestant: 4,
 };
 
+/** Rule 23.6: the Protestant force pool is split between Huguenot and Dutch counters. */
+export type ProtestantOrigin = "huguenot" | "dutch";
+
+export const PROTESTANT_LAND_LIMITS: Record<ProtestantOrigin, number> = {
+    huguenot: 24,
+    dutch: 24,
+};
+
+export const PROTESTANT_NAVAL_LIMITS: Record<ProtestantOrigin, number> = {
+    huguenot: 2,
+    dutch: 2,
+};
+
 /**
  * Rule 17.2(c): "the only unit which the Spanish player may build in the
  * Netherlands Religious Struggle area are Walloons.  The three Walloon regular
@@ -233,13 +246,49 @@ export interface LandStack {
     cav: number;
     /** Walloon Guards are ordinary Spanish regulars, tracked as a subset. */
     walloon?: number;
+    /**
+     * Counter provenance (rule 23.6 split pools, rule 9.2 loans).  Absent
+     * means the whole stack belongs to the controller; for an unmarked
+     * Protestant stack the legacy origin is inferred from the current space.
+     */
+    sources?: LandSource[];
 }
+
+export type LandKind = "regular" | "merc" | "cav";
+export type NavalKind = "galley" | "galleon" | "racebuilt" | "corsair";
 
 export interface NavalStack {
     galley: number;
     galleon: number;
     racebuilt: number;
     corsair: number;
+    /** Counter provenance; absent means the stack belongs to its controller. */
+    sources?: NavalSource[];
+}
+
+export interface LandSource {
+    owner: Controller;
+    origin?: ProtestantOrigin;
+    regular: number;
+    merc: number;
+    cav: number;
+}
+
+export interface NavalSource {
+    owner: Controller;
+    origin?: ProtestantOrigin;
+    galley: number;
+    galleon: number;
+    racebuilt: number;
+    corsair: number;
+}
+
+/** Surviving members of a formation that lost a field battle this impulse. */
+export interface LostBattleFormation {
+    owner: Controller;
+    space: string;
+    units: LandStack;
+    leaders: string[];
 }
 
 /**
@@ -275,6 +324,10 @@ export interface WinterLossChoice {
     /** Stable id, used to keep a winter return move in step with its loss. */
     id?: number;
     power: Power;
+    /** Stack controller when it differs from the owning major (controlled minor). */
+    controller?: Controller;
+    /** Protestant counter origin this return applies to (23.6). */
+    origin?: ProtestantOrigin;
     /** Space holding the surviving stack the losses came from. */
     space: string;
     /** Number of units lost to winter attrition. */
@@ -334,6 +387,10 @@ export interface WinterReturnChoice {
     /** Stable id, also stamped on the loss records this return produced. */
     id: number;
     power: Power;
+    /** Stack controller when it differs from the owning major (controlled minor). */
+    controller?: Controller;
+    /** Protestant counter origin this return applies to (23.6). */
+    origin?: ProtestantOrigin;
     /** Space the stack started the Winter Phase in. */
     from: string;
     /** Legal destinations: home capital(s) and nearest fortifications. */
@@ -390,6 +447,8 @@ export interface WinterNavalReturnChoice {
  */
 export interface WinterNavalLossChoice {
     power: Power;
+    /** Squadron controller when it differs from the owning major. */
+    controller?: Controller;
     /** Sea zone the eliminated squadron started the Winter Phase in. */
     zone: string;
     /** Number of ships eliminated by the automatic no-port rule. */
@@ -498,7 +557,8 @@ export const POWER_INFO: Record<Power, PowerInfo> = {
     ottoman: {
         power: "ottoman",
         ruler: {id: "suleiman", name: "Suleiman the Magnificent", admin: 2, cardBonus: 1},
-        drawByKeys: [3, 3, 4, 4, 5, 5, 6, 6, 7],
+        // Printed Ottoman power card, "Cards and VP Per Key" (keys 0-9).
+        drawByKeys: [1, 2, 2, 2, 3, 3, 4, 4, 5, 5],
         // Printed Ottoman power card, keys 0-9 (Auto Win at 10).
         vpByKeys: [0, 1, 3, 5, 7, 9, 11, 13, 15, 17],
         // Printed Ottoman power card: the Auto Win box is the tenth key.
@@ -508,7 +568,8 @@ export const POWER_INFO: Record<Power, PowerInfo> = {
     spain: {
         power: "spain",
         ruler: {id: "philipII", name: "Philip II", admin: 1, cardBonus: 0},
-        drawByKeys: [3, 3, 4, 4, 5, 5, 6, 6, 7],
+        // Printed Spanish power card, "Cards and VP Per Key" (keys 0-13).
+        drawByKeys: [1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6],
         // Printed Spanish power card, keys 0-13 (Auto Win at 14).
         vpByKeys: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
         // Printed Spanish power card: the Auto Win box is the fourteenth key.
@@ -518,7 +579,8 @@ export const POWER_INFO: Record<Power, PowerInfo> = {
     england: {
         power: "england",
         ruler: {id: "elizabethI", name: "Elizabeth I", admin: 2, cardBonus: 1},
-        drawByKeys: [3, 3, 4, 4, 5, 5, 6, 6, 7],
+        // Printed English power card, "Cards and VP Per Key" (keys 0-6).
+        drawByKeys: [1, 2, 2, 2, 3, 3, 4],
         // Printed English power card, keys 0-6 (Auto Win at 7).
         vpByKeys: [0, 0, 2, 4, 6, 8, 10],
         // Printed English power card: the Auto Win box is the seventh key.
@@ -528,7 +590,8 @@ export const POWER_INFO: Record<Power, PowerInfo> = {
     france: {
         power: "france",
         ruler: {id: "henryIII", name: "Henry III", admin: 1, cardBonus: 0},
-        drawByKeys: [3, 3, 4, 4, 5, 5, 6, 6, 7],
+        // Printed French power card, "Cards and VP Per Key" (keys 0-9).
+        drawByKeys: [1, 2, 2, 3, 3, 3, 4, 4, 4, 5],
         // Printed French power card, keys 0-9 (Auto Win at 10).
         vpByKeys: [0, 2, 3, 4, 5, 6, 7, 8, 9, 10],
         // Printed French power card: the Auto Win box is the tenth key.
@@ -538,7 +601,8 @@ export const POWER_INFO: Record<Power, PowerInfo> = {
     hre: {
         power: "hre",
         ruler: {id: "ferdinandI", name: "Ferdinand I", admin: 2, cardBonus: 0},
-        drawByKeys: [3, 3, 4, 4, 5, 5, 6, 6, 7],
+        // Printed Holy Roman power card, "Cards and VP Per Key" (keys 0-7).
+        drawByKeys: [1, 2, 3, 3, 4, 4, 5, 5],
         // Printed Holy Roman power card, keys 0-7 (Auto Win at 8).
         vpByKeys: [0, 2, 4, 6, 8, 10, 12, 14],
         // Printed Holy Roman power card: the Auto Win box is the eighth key.
@@ -548,7 +612,8 @@ export const POWER_INFO: Record<Power, PowerInfo> = {
     protestant: {
         power: "protestant",
         ruler: {id: "reformedChurches", name: "Council of the Reformed Churches", admin: 2, cardBonus: 0},
-        drawByKeys: [4, 4, 5, 5, 6, 6, 7, 7, 7],
+        // Protestant uses the two-row key balance rule (23.6) in drawCount.
+        drawByKeys: [4, 5, 6, 7],
         // The Protestant power card uses 3 VP per Dutch key and 2 VP per key
         // outside the Netherlands; baseVp handles that rule directly.
         vpByKeys: [0, 2, 4, 6, 8, 10],
@@ -1012,6 +1077,12 @@ export interface VQGame {
         losses?: {attacker: number; defender: number};
         loser?: Power;
     };
+    /**
+     * Rule 9.4 "DOW during the Action Phase": a newly declared war may require
+     * an immediate naval battle in every sea zone where both powers have
+     * naval units.  The earlier power in Impulse Order is the attacker.
+     */
+    pendingWarNavalBattles?: {attacker: Power; defender: Power; location: SeaZoneID}[];
     /** Scenario selected when the match was created. */
     scenario: ScenarioID;
     /** First official turn of the scenario (1 for Campaign, 3 for Tournament). */
@@ -1108,7 +1179,17 @@ export interface VQGame {
     diplomacyGifts?: Record<string, {cards: number; treasures: number; mercenaries: number}>;
     /** Private negotiation table and the public record of concluded deals. */
     negotiation?: import("../negotiation").NegotiationState;
-    lostBattleImpulse?: {impulse: number; owners: Controller[]};
+    lostBattleImpulse?: {
+        impulse: number;
+        /**
+         * Rule 13.1 restricts the formation that lost the field battle, not
+         * every unit of the power.  Each record reserves the surviving units
+         * and army leaders of one losing formation at its current space.
+         */
+        formations?: LostBattleFormation[];
+        /** Legacy saves only: old power-wide restriction. */
+        owners?: Controller[];
+    };
     /**
      * Rule 16.1: "No naval unit may participate in a Naval Move if it was part
      * of a stack of naval units that lost a naval combat earlier in the
@@ -1185,7 +1266,7 @@ export interface VQGame {
     worldPiracyWithholds?: Partial<Record<Power, number>>;
     worldFortressesBuilt?: number;
     /** Spanish Armada: strength 2/4/6/8 and current port or sea zone. */
-    armada?: {strength: 2 | 4 | 6 | 8; location: string; land?: LandStack};
+    armada?: {strength: 2 | 4 | 6 | 8; location: string; land?: LandStack; leaders?: string[]};
     /** Armada Turn Track return year after elimination. */
     armadaReturn?: number;
     /** Spain has conquered the Philippines and uses the fifth treasure box. */
@@ -1258,6 +1339,8 @@ export interface VQGame {
      * same rebuild delay.  Dry Dock losses are not recorded.
      */
     navalLost?: Partial<Record<Controller, NavalStack>>;
+    /** Protestant ships in their rule 17.3 rebuild delay, by origin (23.6). */
+    protestantNavalLost?: Partial<Record<ProtestantOrigin, NavalStack>>;
     /**
      * Naval leaders returning from the pool whose home port has not been
      * chosen yet. The leader stays in the pool until the owning player picks
@@ -1352,7 +1435,7 @@ export interface VQGame {
     /** Beacon Fires: next interception by this power succeeds and gains +2 dice. */
     navalDiceBonus?: {power: Power; amount: number};
     /** Naval units loaned to an ally for one turn (rule 9.2). */
-    loanedNaval?: {lender: Power; borrower: Power; kind: "galley" | "galleon" | "racebuilt"; fromPort: string; toPort: string; leader?: string}[];
+    loanedNaval?: {lender: Power; borrower: Power; kind: "galley" | "galleon" | "racebuilt"; fromPort: string; toPort: string; leader?: string; origin?: ProtestantOrigin}[];
     /** Portugal has entered play and its three-treasure row. */
     portugalEntered?: boolean;
     portugueseTreasures?: Treasure[];

@@ -5,7 +5,7 @@ import {eventsOf} from "../pluginApi";
 import {Power, VQGame} from "./constant/general";
 import {cardById} from "./constant/cards";
 import {ownerOf, participatingPowers} from "./ownership";
-import {endForeignWar, resolveNavalArrival, resolveNavalMoves, resumeInterruptedAction, resumeLandArrival, resumeNavalOrder, resumeRetrievedCard} from "./moves";
+import {endForeignWar, resolveNavalArrival, resolveNavalMoves, resolvePendingWarNavalBattle, resumeInterruptedAction, resumeLandArrival, resumeNavalOrder, resumeRetrievedCard} from "./moves";
 import {resumeWalsinghamOuter} from "./espionage";
 import {rollPiracy} from "./piracy";
 import {casualties} from "./combat";
@@ -13,6 +13,7 @@ import {autoResolveMoriscoUnrest, autoResolveWinterLossChoices, autoResolveWinte
     checkImmediateVictory, checkVictory, drawCards, pushLog, resolveColonies, resolveEvent, updateAnnualStandings, winterRules} from "./util";
 import {activeReview, adjustSettlement, applyProposal, openReview, resetSettlementAdjustment, SettlementKind} from "./settlement";
 import {SettlementStep, StepTrace, winterSteps} from "./settlementSteps";
+import {pendingActionBlock} from "./movePolicy";
 
 type Window = NonNullable<VQGame["settlementWindow"]>;
 type Run = (state: VQGame, ctx: Ctx) => unknown;
@@ -162,6 +163,7 @@ const executeStep = (step: SettlementStep, state: VQGame, ctx: Ctx) => {
             return;
         case "casualties": return casualties(state, ctx);
         case "navalArrival": case "navalBattle": return resolveNavalArrival(state, ctx, step.power, step.to, step.intercepted, step.kind === "navalBattle");
+        case "warNavalBattle": return resolvePendingWarNavalBattle(state, ctx);
         case "landArrival": return resumeLandArrival(state, ctx, step);
         case "response": return resumeInterruptedAction(state, ctx, step.action);
         case "retrieve": return resumeRetrievedCard(state, ctx, step.power, step.card, step.index, step.target);
@@ -186,6 +188,9 @@ const advance = (state: VQGame, ctx: Ctx, window: Window) => {
             delete state.settlementNext;
             if (state.pendingNavalMoves && !state.pendingNavalOrder && !state.pendingBattle && !state.pendingIntercept && !state.pendingInterceptionOrder && !state.pendingBeacon) {
                 state.settlementNext = [{kind: "arrivals"}];
+            } else if (ctx.phase === "action" && state.pendingWarNavalBattles?.length &&
+                pendingActionBlock(state, "") === undefined) {
+                state.settlementNext = [{kind: "warNavalBattle"}];
             } else if (ctx.phase === "action" && checkImmediateVictory(state, "action")) {
                 state.settlementNext = [{kind: "automatic"}];
             } else if (ctx.phase === "action" && state.consecutivePasses >= participatingPowers(state).length) {

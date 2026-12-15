@@ -5,7 +5,7 @@ export const winterSteps = ["cleanup", "ports", "quarters", "alliances", "replac
     "league", "marriages", "aging", "patronage", "scoring", "annual"] as const;
 export type WinterStep = typeof winterSteps[number];
 export type SettlementStep =
-    | {kind: WinterStep | "automatic" | "colonies" | "arrivals" | "navalOrder"}
+    | {kind: WinterStep | "automatic" | "colonies" | "arrivals" | "navalOrder" | "warNavalBattle"}
     | {kind: "navalArrival" | "navalBattle"; power: Power; to: string; intercepted: boolean}
     | {kind: "piracyAttack" | "casualties"; power: Power}
     | {kind: "foreignReturn"; power: "ottoman" | "hre"}
