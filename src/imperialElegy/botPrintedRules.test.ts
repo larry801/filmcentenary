@@ -286,7 +286,7 @@ describe("34.4.3 bot war-budget card", () => {
     G.cpRemaining = 0;
     G.wtt = 1;
     G.war = createWarState(G, "GE", "FR", "conquest", ["alsace-lorraine"], 2);
-    G.war.status = "warAim";
+    G.war.status = "alliance";
     const homeCard = G.powers.FR.homeCards[0];
     const eventCard = CARDS.actions.find((card) => card.kind === "action" && card.type === "event")!.id;
     G.powers.FR.hand = [homeCard, "IE-A072", eventCard];
