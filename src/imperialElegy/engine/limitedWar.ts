@@ -449,6 +449,12 @@ export const createWarState = (
     coDefenderMinors?: readonly string[];
     /** Rule 13.2.1: the Italian state receiving land won in this war. */
     italianBeneficiary?: string;
+    /**
+     * The printed step the war opens at. A home card that fixes the aim (Bismarck:
+     * unification only) has already answered the 13.2 aim step in the declaration,
+     * so it opens at "alliance"; ordinary and open-aim declarations start at "warAim".
+     */
+    status?: "warAim" | "alliance";
   } = {},
 ): WarState => ({
   attacker,
@@ -464,7 +470,7 @@ export const createWarState = (
   ],
   warAim: aim,
   objectives: [...objectives],
-  status: "warAim",
+  status: options.status ?? "warAim",
   // Rule 14.3: budget = card CP + industry; a player defender has played no card (13.7) and a lone non-player has none.
   budgets: isPower(defender)
     ? {[attacker]: warBudgetFor(G, attacker, cp), [defender]: warBudgetFor(G, defender, 0)}

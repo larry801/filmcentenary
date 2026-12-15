@@ -56,8 +56,11 @@ const playBismarck = (G: ImperialElegyState): void => {
 };
 
 const closeDefenderSetup = (G: ImperialElegyState): void => {
-  expect(chooseWarAim(G, makeCtx([], seat("GE")), "unification")).toBeUndefined();
   if (!G.war) throw new Error("Expected an active war");
+  // Bismarck fixes the aim to unification at declaration, so the war opens at
+  // the alliance step with no second aim announcement.
+  expect(G.war.status).toBe("alliance");
+  expect(G.war.warAim).toBe("unification");
   G.war.defenderSetupDone = true;
 };
 
@@ -88,6 +91,7 @@ describe("Otto von Bismarck's war of unification", () => {
     expect(G.war!.attacker).toBe("GE");
     expect(G.war!.defender).toBe("FR");
     expect(G.war!.warAim).toBe("unification");
+    expect(G.war!.status).toBe("alliance");
     expect(G.war!.objectives).toEqual(["alsace-lorraine"]);
     // 14.3: the budget is card CP plus industry, so read the card CP (3) back out, not the budget (4).
     expect(warCardCp(G, G.war!, "GE")).toBe(3);
@@ -96,6 +100,21 @@ describe("Otto von Bismarck's war of unification", () => {
     expect(G.powers.GE.flags.warDeclarationCard).toBeUndefined();
     expect(G.war!.declarationCard).toBe(BISMARCK_CARD);
     expect(G.phase).toBe("wartime");
+  });
+
+  test("the declaration settles the aim, so no separate aim step remains", () => {
+    const G = bismarckImpulse();
+    playBismarck(G);
+    expect(declareWar(G, makeCtx([], seat("GE")), "FR", "unification", ["alsace-lorraine"], 3))
+      .toBeUndefined();
+    expect(G.war!.warAim).toBe("unification");
+    // The printed aim is fixed by the card, so the war opens at the alliance
+    // step; there is no 13.2 aim announcement left to make.
+    expect(G.war!.status).toBe("alliance");
+    expect(chooseWarAim(G, makeCtx([], seat("GE")), "unification")).toBe(INVALID_MOVE);
+    G.war!.defenderSetupDone = true;
+    expect(startWarManeuver(G, makeCtx([], seat("GE")))).toBeUndefined();
+    expect(G.war!.status).toBe("maneuver");
   });
 
   test("a war of unification can be declared on a minor power", () => {
