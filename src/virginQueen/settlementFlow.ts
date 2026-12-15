@@ -76,6 +76,7 @@ const categories: Record<string, SettlementKind> = {
     respondTreasureFleetReroll: "event", chooseTreasureFleetReroll: "event", resolveTreasureFleetReroll: "event",
     declineTreasureFleetReroll: "event", keepTreasureFleetReroll: "event",
     chooseGouvernanteSpaces: "event", chooseProtestantConversion: "event", resolveGouvernanteConversion: "event",
+    chooseNostradamusKeep: "event",
     chooseBlackQueen: "event", chooseBlackQueenCard: "event", resolveBlackQueenInspection: "event",
     respondNavigation: "event", chooseNavigationResponse: "event", declineNavigationResponse: "event",
 };
@@ -105,7 +106,8 @@ const classify = (before: VQGame, state: VQGame, name: string, trace: StepTrace,
         if (!args.asEvent || state.pendingCardEvent?.kind === "cancelEvent") return;
         if (before.gregorianResponse) trace.involved.push(before.gregorianResponse.responder, before.gregorianResponse.after);
         if (args.cardId && cardById(args.cardId).officialKind === "mandatory") return "event";
-        if (!trace.dice.length && lines.length <= 1 && (state.pendingTutorialEvent || state.pendingEspionage || state.pendingCardEvent)) return;
+        if (!trace.dice.length && lines.length <= 1 &&
+            (state.pendingTutorialEvent || state.pendingEspionage || state.pendingCardEvent || state.pendingNostradamus)) return;
         return "event";
     }
     if ((name === "chooseBattle" || name === "casualties") && battle) {
@@ -143,7 +145,8 @@ const run = (state: VQGame, ctx: Ctx, window: Window, name: string, execute: Run
     const kind = classify(before, after, name, trace, args, lines);
     if (!kind) return;
     const forced = kind === "event" && name === "playCard" && !after.pendingTutorialEvent && !after.pendingEspionage && !after.pendingCardEvent &&
-        !after.pendingNavigation && !after.pendingGouvernante && !after.pendingBlackQueen && !after.pendingTreasureFleet;
+        !after.pendingNavigation && !after.pendingGouvernante && !after.pendingBlackQueen && !after.pendingTreasureFleet &&
+        !after.pendingNostradamus;
     openReview(before, state, ctx, kind, trace, lines, forced, initiator);
 };
 
@@ -193,7 +196,8 @@ const advance = (state: VQGame, ctx: Ctx, window: Window) => {
         }
         const step = state.settlementNext[0];
         if (step.kind === "arrivals" && Object.keys(window.stages).length) break;
-        if (state.pendingNavigation || state.pendingGouvernante || state.pendingBlackQueen || state.pendingTreasureFleet) break;
+        if (state.pendingNavigation || state.pendingGouvernante || state.pendingBlackQueen || state.pendingTreasureFleet ||
+            state.pendingNostradamus) break;
         if (step.kind === "event" && (state.pendingEspionage || state.pendingCardEvent || state.pendingConversion || state.pendingTutorialEvent)) break;
         state.settlementNext.shift();
         const power = "power" in step ? step.power : step.kind === "response" ? step.action.power :

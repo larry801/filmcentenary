@@ -36,12 +36,15 @@ describe("event target options", () => {
         expect(eventTargetValue(options, port)).toBe(port);
     });
 
-    it("offers the chosen area for multi-area conversion cards (#55, #70, #108)", () => {
+    it("offers the chosen area or area pair for multi-area conversion cards (#55, #70, #108)", () => {
         const G = game();
         expect(eventTargetOptions(G, "vq-055", "protestant").map((option) => option.value))
             .toEqual(["france", "netherlands"]);
         expect(eventTargetOptions(G, "vq-070", "spain").map((option) => option.value))
-            .toEqual(["england", "scotland", "netherlands", "france"]);
+            .toEqual([
+                "england:scotland", "england:netherlands", "england:france",
+                "scotland:netherlands", "scotland:france", "netherlands:france",
+            ]);
         expect(eventTargetOptions(G, "vq-108", "spain").map((option) => option.value))
             .toEqual(["england", "scotland"]);
     });

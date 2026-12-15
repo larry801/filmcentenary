@@ -6,7 +6,8 @@ import {WORLD_SETTLEMENTS} from "./data/world";
 import {SPACE_BY_ID, SPACES, spaceName} from "./mapData";
 import {isActivatedMajor, ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
-import {capitalSpacesFor, isDutchTwoColorSpace, isFortifiedSpace, minorAvailable, rebellionTargets} from "./util";
+import {capitalSpacesFor, isFortifiedSpace, minorAvailable, rebellionTargets} from "./util";
+import {dutchConversionModes, unionArrasEligibleTargets} from "./unionArras";
 import {assassinationTargets, espionageAvailable, informantCutTargets, walsinghamRemovalOptions} from "./espionage";
 import {canPlayHolyLeague} from "./holyLeague";
 import {recruitmentOptions} from "./cardEvents";
@@ -617,8 +618,7 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             break;
         }
         case "vq-109": {
-            const dutch = SPACES.filter((space) => isDutchTwoColorSpace(space) &&
-                !G.spaces[space.id].unrest && G.spaces[space.id].siege === undefined).map((space) => space.id);
+            const dutch = unionArrasEligibleTargets(G);
             const chosenSpaces = (values: Record<string, string>): string[] =>
                 [1, 2, 3, 4, 5].map((index) => values[`space${index}`]).filter((id): id is string => id !== undefined && id !== "");
             const spaceParam = (index: number) => param(`space${index}`,
@@ -627,17 +627,26 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
                     values[`space${index}`] === id)), true);
             const modeParam = (index: number) => param(`mode${index}`,
                 text(`地区 ${index} 转化方式`, `Space ${index} conversion`),
-                () => [
-                    {value: "control", label: text("转为西班牙政治控制", "Spanish political control")},
-                    {value: "religion", label: text("转为天主教", "Convert to Catholic")},
-                ], true);
+                (values) => {
+                    const space = values[`space${index}`];
+                    const modes = space === undefined || space === ""
+                        ? ["control", "religion"] : dutchConversionModes(G, space);
+                    return modes.map((mode) => ({
+                        value: mode,
+                        label: mode === "control"
+                            ? text("转为西班牙政治控制", "Spanish political control")
+                            : text("转为天主教", "Convert to Catholic"),
+                    }));
+                }, true);
             branches.push(branch("resolve", text("选择转化地区与瓦隆卫队", "Choose spaces and Walloon Guards"), (values) => {
                 const parts: string[] = [`guards:${values.guards === undefined || values.guards === "" ? "4" : values.guards}`];
                 for (const index of [1, 2, 3, 4, 5]) {
                     const space = values[`space${index}`];
                     if (space === undefined || space === "") continue;
                     const mode = values[`mode${index}`];
-                    parts.push(mode === "control" || mode === "religion" ? `${space}=${mode}` : space);
+                    const validMode = (mode === "control" || mode === "religion") &&
+                        dutchConversionModes(G, space).includes(mode);
+                    parts.push(validMode ? `${space}=${mode}` : space);
                 }
                 if (values.dest !== undefined && values.dest !== "") parts.push(`dest=${values.dest}`);
                 return parts.join(":");

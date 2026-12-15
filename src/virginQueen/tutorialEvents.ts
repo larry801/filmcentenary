@@ -12,8 +12,9 @@ import {MINOR_DIPLOMACY} from "./data/minorDiplomacy";
 import {TUTORIAL_KEYS, tutorialSpaceAllowed} from "./tutorial";
 import {startBattle} from "./combat";
 import {canPlayHolyLeague} from "./holyLeague";
+import {spanishRoadDestinations as spanishRoadDestinationsFor} from "./spanishRoad";
 import {
-    addLand, addLandFromPool, atWar, atWarWithMinor, capitalOf, captureLeaders, cleanupLand, cleanupNaval, declareOttomanTributeWar, defenderLandCount, discardCard, drawCards, ensureLand, friendlyControlled,
+    addLand, addLandFromPool, atWar, capitalOf, captureLeaders, cleanupLand, cleanupNaval, declareOttomanTributeWar, defenderLandCount, discardCard, drawCards, ensureLand, friendlyControlled,
     friendlyController, formationCapacity, hits, isCityRebelsTarget, isPort, minorAlly, moveLeaders, ottomanTributeTargets, ownersWithLand,
     powerVp, pushLog, removeCardFromHand, resolveMajorDiplomacy, resolveMinorDiplomacy,
     ownersWithNaval, roll, setWar, shuffle, totalLand, totalNaval,
@@ -53,28 +54,8 @@ const roadCapacity = (G: VQGame): number =>
     formationCapacity(G.pendingTutorialEvent?.roadFormation?.leaders ?? []);
 
 /** Spanish Road uses land paths through friendly or neutral spaces, with at most one pass. */
-export const spanishRoadDestinations = (G: VQGame): string[] => {
-    const queue = [{id: "milan", passes: 0}];
-    const seen = new Set<string>();
-    const destinations = new Set<string>();
-    while (queue.length) {
-        const current = queue.shift()!;
-        const key = `${current.id}:${current.passes}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        if (current.id !== "milan" && friendlyControlled(G, "spain", current.id)) destinations.add(current.id);
-        for (const link of LAND_NEIGHBORS[current.id] ?? []) {
-            const state = G.spaces[link.id];
-            const passes = current.passes + Number(link.pass);
-            if (passes > 1 || !tutorialSpaceAllowed(link.id) || state.unrest || state.siege) continue;
-            const controller = state.control;
-            if (isPower(controller) ? atWar(G, "spain", controller) : controller !== "independent" && atWarWithMinor(G, "spain", controller)) continue;
-            if ([...ownersWithLand(G, link.id), ...ownersWithNaval(G, link.id)].some((owner) => !friendlyController(G, "spain", owner))) continue;
-            queue.push({id: link.id, passes});
-        }
-    }
-    return [...destinations];
-};
+export const spanishRoadDestinations = (G: VQGame): string[] =>
+    spanishRoadDestinationsFor(G, tutorialSpaceAllowed);
 
 const cityRebelTargets = (G: VQGame) => activeSpaces().filter((space) => isCityRebelsTarget(G, space.id));
 

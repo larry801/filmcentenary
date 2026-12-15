@@ -3,6 +3,7 @@ import {VQGame} from "./constant/general";
 import {buildNaval, playCard, recruit} from "./moves";
 import {SPACES} from "./mapData";
 import {isDutchTwoColorSpace, rebellionTargets, setupGame, walloonCountAt} from "./util";
+import {dutchConversionModes, unionArrasEligibleTargets} from "./unionArras";
 
 const context = (): Ctx => ({
     currentPlayer: "1",
@@ -19,6 +20,15 @@ describe("Union of Arras (card #109)", () => {
         const G = game();
         G.powers.spain.cards = ["vq-109"];
         const chosen = ["brussels", "ghent", "antwerp", "rotterdam", "flushing"];
+        for (const id of chosen) {
+            // Make every chosen space a legal target whose only valid mode is
+            // the religious conversion (FAQ #109: no invalid targets).
+            G.spaces[id].control = "spain";
+            G.spaces[id].religion = "protestant";
+            G.spaces[id].land = {};
+            G.spaces[id].unrest = false;
+            G.spaces[id].siege = undefined;
+        }
 
         expect(playCard(G, context(), {cardId: "vq-109", asEvent: true, target: chosen.join(":")})).toBeUndefined();
 
@@ -89,6 +99,37 @@ describe("Union of Arras (card #109)", () => {
         expect(G.spaces.antwerp.religion).toBe("protestant");
         expect(G.spaces.rotterdam.control).toBe("protestant");
         expect(G.spaces.rotterdam.religion).toBe("catholic");
+    });
+
+    it("rejects a chosen target and mode that would not change the space", () => {
+        const G = game();
+        G.powers.spain.cards = ["vq-109"];
+        G.spaces.brussels.control = "spain";
+        G.spaces.brussels.religion = "catholic";
+        G.spaces.brussels.unrest = false;
+        G.spaces.brussels.siege = undefined;
+        G.spaces.brussels.land = {};
+
+        expect(playCard(G, context(), {cardId: "vq-109", asEvent: true, target: "brussels=control"}))
+            .toBe("INVALID_MOVE");
+        expect(G.powers.spain.cards).toContain("vq-109");
+        expect(unionArrasEligibleTargets(G)).not.toContain("brussels");
+    });
+
+    it("defaults a bare target to the only mode that changes it", () => {
+        const G = game();
+        G.powers.spain.cards = ["vq-109"];
+        G.spaces.brussels.control = "spain";
+        G.spaces.brussels.religion = "protestant";
+        G.spaces.brussels.unrest = false;
+        G.spaces.brussels.siege = undefined;
+        G.spaces.brussels.land = {};
+        expect(dutchConversionModes(G, "brussels")).toEqual(["religion"]);
+
+        expect(playCard(G, context(), {cardId: "vq-109", asEvent: true, target: "brussels"})).toBeUndefined();
+
+        expect(G.spaces.brussels.control).toBe("spain");
+        expect(G.spaces.brussels.religion).toBe("catholic");
     });
 
     it("places the Dutch capital on the Turn Track if it sits in a two-color space", () => {
