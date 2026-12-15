@@ -1,7 +1,8 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
-import {CardDef, POWERS, Power, Treasure, VQGame, landCount, spaceHomes, treasureName} from "./constant/general";
+import {CardDef, POWERS, Power, Treasure, VQGame, landCount, powerName, spaceHomes, treasureName} from "./constant/general";
+import {cardById} from "./constant/cards";
 import {LEADER_BY_ID, leaderIsArmy} from "./constant/leaders";
 import {SPACE_BY_ID, SPACES, mapName} from "./mapData";
 import i18n from "../constant/i18n";
@@ -145,6 +146,31 @@ export const cardEventOptions = (G: VQGame, numPlayers: number): CardEventOption
             options.push({id: "holyLeague", label: loc("找回并执行神圣同盟", "Recover and play Holy League")});
         }
         options.push({id: "skip", label: loc("不执行任何效果", "Do nothing")});
+        return options;
+    }
+    if (pending.kind === "dragutFalls") {
+        return [
+            {id: "play", label: loc("打出 Dragut Falls 并掷骰", "Play Dragut Falls and roll")},
+            {id: "decline", label: loc("不打出", "Do not play")},
+        ];
+    }
+    if (pending.kind === "borderReivers") {
+        const holder = pending.responding;
+        const border = (power: Power): boolean =>
+            ["york", "carlisle", "berwick"].some((id) => G.spaces[id]?.control === power) ||
+            SPACES.some((space) => space.area === "scotland" && G.spaces[space.id].control === power);
+        const options: CardEventOption[] = [];
+        if (border(holder)) {
+            for (const target of POWERS) {
+                if (target === holder || !border(target) ||
+                    !G.powers[target].cards.some((id) => cardById(id).kind !== "home")) continue;
+                options.push({id: `target:${target}`, label: loc(`从${powerName(target, "zh_CN")}随机抽一张牌`, `Take a random card from ${powerName(target, "en")}`)});
+            }
+        }
+        if (holder === "england" || holder === "france" || holder === "protestant") {
+            options.push({id: "scotland", label: loc("苏格兰 +4 影响力", "+4 influence in Scotland")});
+        }
+        options.push({id: "decline", label: loc("不打出", "Do not play")});
         return options;
     }
     return pending.step === "effect" ? effectOptions(G, numPlayers) : recruitmentOptions(G);

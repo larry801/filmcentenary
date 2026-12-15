@@ -16,6 +16,7 @@ import {
     addLandFromPool, addLandStackCounts, addNavalUnitsWithSource, atWar, bestBattle, captureLeaders, checkCyprusVp, defenderOwners, discardCard, ensureLand, ensureNaval, formationCapacity, friendlyControlled, landDistance,
     friendlyController, hits, isFortifiedSpace, isSeaZone, minorAlly, moveLeaders, navalSourcesOfStack,
     ownersWithLand, ownersWithNaval, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, retreatLand, roll, takeLandUnitsFromStack, takeNavalUnitsFromStack, totalLand, totalNaval, cleanupLand, cleanupNaval,
+    offerDragutFalls,
 } from "./util";
 
 type Battle = NonNullable<VQGame["pendingBattle"]>;
@@ -65,6 +66,7 @@ const endBattle = (G: VQGame, ctx: Ctx): void => {
     // A Naval Move action may have several arrivals.  Once this battle is
     // settled, continue the same paid action before giving the impulse back.
     resolveNavalMoves(G, ctx);
+    if (G.pendingBattle === undefined) offerDragutFalls(G, ctx);
 };
 
 const retreatOptions = (G: VQGame, battle: Battle, power: Power): string[] => {

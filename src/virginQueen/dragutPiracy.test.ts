@@ -2,7 +2,7 @@ import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {startBattle} from "./combat";
 import {VQGame} from "./constant/general";
-import {dragutFallsRoll, piracy, playCard} from "./moves";
+import {chooseCardEvent, dragutFallsRoll, piracy, playCard} from "./moves";
 import {setupGame} from "./util";
 
 const context = (player = "0", values: number[] = []): Ctx => ({
@@ -39,6 +39,21 @@ describe("Dragut Falls (card #11) after piracy", () => {
         expect(G.leaders.dragut.location).toBe("northAfricanCoast");
         expect(G.seaZones.northAfricanCoast.naval.ottoman!.corsair).toBe(2);
         expect(G.powers.ottoman.cp).toBe(0);
+    });
+
+    it("opens an off-turn response window for a holder of Dragut Falls", () => {
+        const G = game();
+        prepareDragutAtSea(G);
+        G.powers.spain.cards = ["vq-011"];
+
+        expect(ottomanPiracy(G)).toBeUndefined();
+        expect(G.pendingCardEvent?.kind).toBe("dragutFalls");
+        expect(G.pendingCardEvent?.responding).toBe("spain");
+
+        expect(chooseCardEvent(G, context("1", [6]), {choice: "play"})).toBeUndefined();
+        expect(G.leaders.dragut).toBeUndefined();
+        expect(G.leaders.uluchAli.returnTurn).toBe(G.year + 1);
+        expect(G.removed).toContain("vq-011");
     });
 
     it("does not mark Dragut as having fought when he is not in the piracy zone", () => {

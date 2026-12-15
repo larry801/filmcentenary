@@ -2751,6 +2751,28 @@ const resolveBorderReivers = (G: VQGame, ctx: Ctx, p: Power, target?: string): v
     }
 };
 
+/**
+ * FAQ #41: after Mary Queen of Scots adds influence to Scotland, a holder of
+ * Border Reivers may respond before Scotland's status is resolved.
+ */
+const offerBorderReivers = (G: VQGame, ctx: Ctx, resolveScotlandAfter: boolean): boolean => {
+    if (G.pendingCardEvent !== undefined) return false;
+    const holder = POWERS.find((power) => G.powers[power].cards.includes("vq-041"));
+    if (holder === undefined) return false;
+    const owner = ownerOf(G, holder);
+    if (owner === undefined) return false;
+    const canTarget = borderReiversPower(G, holder) &&
+        POWERS.some((target) => borderReiversTarget(G, holder, target) !== undefined);
+    const canScotland = holder === "england" || holder === "france" || holder === "protestant";
+    if (!canTarget && !canScotland) return false;
+    G.pendingCardEvent = {
+        kind: "borderReivers", cardId: "vq-041", power: holder, responding: holder,
+        step: "effect", resolveScotlandAfter,
+    };
+    eventsOf(ctx).setActivePlayers({value: {[owner]: "cardEvent"}});
+    return true;
+};
+
 const canPlayDrakeHawkins = (G: VQGame): boolean => {
     if (G.worldCaptains.drake !== undefined || G.worldCaptains.hawkins !== undefined) return false;
     const alive = (id: string): boolean => G.powers.england.seaCaptains.includes(id) ||
@@ -4175,7 +4197,7 @@ const resolveMaryQueenOfScots = (G: VQGame, ctx: Ctx): void => {
     }
     awardMinorInfluence(G, "france", "scotland", 3);
     pushLog(G, "Mary Queen of Scots adds 3 French influence in Scotland.");
-    resolveMinorDiplomacy(G, ctx, "scotland");
+    if (!offerBorderReivers(G, ctx, true)) resolveMinorDiplomacy(G, ctx, "scotland");
 };
 
 const resolveExperiencedNavigator = (G: VQGame, target?: string): void => {
@@ -4751,6 +4773,25 @@ export const chooseCardEvent = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
         delete G.pendingCardEvent;
         eventsOf(ctx).endStage();
         applyPapalBullBenefit(G, ctx, pending.responding, args.choice);
+        return;
+    }
+    if (pending.kind === "dragutFalls") {
+        delete G.pendingCardEvent;
+        eventsOf(ctx).endStage();
+        if (args.choice === "play") rollDragutFalls(G, ctx, pending.responding);
+        return;
+    }
+    if (pending.kind === "borderReivers") {
+        const holder = pending.responding;
+        delete G.pendingCardEvent;
+        eventsOf(ctx).endStage();
+        if (args.choice !== "decline") {
+            removeCardFromHand(G, holder, "vq-041");
+            discardCard(G, holder, "vq-041", true);
+            const target = args.choice.startsWith("target:") ? args.choice.slice("target:".length) : undefined;
+            resolveBorderReivers(G, ctx, holder, target);
+        }
+        if (pending.resolveScotlandAfter === true) resolveMinorDiplomacy(G, ctx, "scotland");
         return;
     }
     delete G.pendingCardEvent;
@@ -5372,12 +5413,12 @@ export const maryInfluence = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE =
     removeCardFromHand(G, p, "vq-089");
     discardCard(G, p, "vq-089", true);
     pushLog(G, `Mary Queen of Scots adds 4 French influence in Scotland.`);
+    offerBorderReivers(G, ctx, false);
 };
 
-export const dragutFallsRoll = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
-    const p = power(G, ctx);
+const rollDragutFalls = (G: VQGame, ctx: Ctx, p: Power): boolean => {
     if (!G.powers[p].cards.includes("vq-011") || G.leaders.dragut === undefined ||
-        G.leaders.dragut.location === "pool" || G.dragutFought !== true) return INVALID_MOVE;
+        G.leaders.dragut.location === "pool" || G.dragutFought !== true) return false;
     removeCardFromHand(G, p, "vq-011");
     discardCard(G, p, "vq-011", true);
     delete G.dragutFought;
@@ -5399,6 +5440,11 @@ export const dragutFallsRoll = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE
         G.leaders.dragut = {id: "dragut", location: "pool", returnTurn: G.year + 1};
         pushLog(G, `${G.lastRolls} — Dragut returns next turn.`);
     }
+    return true;
+};
+
+export const dragutFallsRoll = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
+    if (!rollDragutFalls(G, ctx, power(G, ctx))) return INVALID_MOVE;
 };
 
 export const endPhaseTurn = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
