@@ -15,7 +15,7 @@ import {
     addBesieger,
     addLandFromPool, atWar, bestBattle, captureLeaders, checkCyprusVp, defenderOwners, discardCard, ensureLand, ensureNaval, formationCapacity, friendlyControlled, landDistance,
     friendlyController, hits, isFortifiedSpace, isSeaZone, minorAlly, moveLeaders,
-    ownersWithLand, ownersWithNaval, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, roll, totalLand, totalNaval,
+    ownersWithLand, ownersWithNaval, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, retreatLand, roll, totalLand, totalNaval,
 } from "./util";
 
 type Battle = NonNullable<VQGame["pendingBattle"]>;
@@ -517,12 +517,22 @@ export const chooseBattle = (G: VQGame, ctx: Ctx, args: {choice: string}): void 
                 pushLog(G, "Siege Engineering cancels Flooding.");
                 return;
             }
-            for (const owner of sideOwners(battle, true)) {
+            const floodedOwners = sideOwners(battle, true);
+            for (const owner of floodedOwners) {
                 const stack = G.spaces[battle.location].land[owner];
                 if (stack !== undefined) stack.merc -= Math.ceil(stack.merc / 2);
             }
             delete G.spaces[battle.location].siege;
-            moveSide(G, battle, true, battle.from);
+            if (battle.from !== battle.location) {
+                moveSide(G, battle, true, battle.from);
+            } else {
+                const leaders = G.spaces[battle.location].leaders.filter((id) => {
+                    const owner = LEADER_BY_ID[id]?.power;
+                    return owner !== undefined && floodedOwners.includes(owner) && leaderIsArmy(id);
+                });
+                retreatLand(G, battle.attacker, battle.location, floodedOwners, leaders,
+                    isPower(battle.defender) ? battle.defender : battle.attacker);
+            }
             endBattle(G, ctx);
             return;
         }

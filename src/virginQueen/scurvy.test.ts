@@ -14,16 +14,18 @@ const context = (values: number[] = []): Ctx => ({
 const game = (): VQGame => setupGame({...context(), phase: "action"} as Ctx);
 
 describe("Scurvy (card #45)", () => {
-    it("applies -1 Navigation to the next check", () => {
+    it("forces a voyage check as an event", () => {
         const G = game();
         if (!G.powers.england.cards.includes("vq-045")) G.powers.england.cards.push("vq-045");
         G.worldCaptains.frobisher = {power: "england", location: "chileanCoast", damaged: false, colony: false};
 
-        expect(playCard(G, context(), {cardId: "vq-045", asEvent: true, target: "frobisher"})).toBeUndefined();
-        expect(G.worldCaptains.frobisher.navigationPenalty).toBe(1);
-
-        // Frobisher N2, dice 3+2, penalty 1: 3+2+2-1 = 6 -> eliminated.
-        expect(navigationCheck(G, context([3, 2]), "frobisher")).toBe(false);
+        // Frobisher N2, dice 3+2: 3+2+2 = 7 -> damaged, not eliminated.
+        expect(playCard(G, context([3, 2]), {cardId: "vq-045", asEvent: true, target: "frobisher"})).toBeUndefined();
+        expect(G.worldCaptains.frobisher?.navigationPenalty).toBeUndefined();
+        expect(G.worldCaptains.frobisher?.damaged).toBe(true);
+        expect(G.lastRolls).toContain("= 7");
+        // The forced check already happened; a second navigationCheck rolls new dice.
+        expect(navigationCheck(G, context([2, 2]), "frobisher")).toBe(false);
         expect(G.worldCaptains.frobisher).toBeUndefined();
         expect(G.lastRolls).toContain("= 6");
     });

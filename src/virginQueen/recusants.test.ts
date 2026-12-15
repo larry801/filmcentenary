@@ -24,6 +24,8 @@ describe("Recusants in England (card #108)", () => {
 
         expect(playCard(G, context(), {cardId: "vq-108", asEvent: true, target: "england"})).toBeUndefined();
 
-        expect(G.log.filter((line) => line.includes("catholic conversions in")).length).toBe(2);
+        expect(G.log.filter((line) => line.includes("catholic conversions in")).length).toBe(1);
+        expect(G.lastRolls).toContain("England + Scotland");
+        expect(G.lastRolls.match(/\d/g)?.length).toBeGreaterThanOrEqual(6);
     });
 });

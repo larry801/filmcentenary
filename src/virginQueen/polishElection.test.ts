@@ -79,7 +79,7 @@ describe("Polish Royal Election (card #86)", () => {
         expect(G.powers.france.cards).not.toContain("vq-001");
     });
 
-    it("ends the Polish war and elects the highest bidder", () => {
+    it("ends the Polish war without an election roll when nobody contributes", () => {
         const G = game();
         G.powers.hre.cards = ["vq-086"];
         G.powers.france.cards = [];
@@ -93,7 +93,7 @@ describe("Polish Royal Election (card #86)", () => {
         expect(playCard(G, context(), {cardId: "vq-086", asEvent: true})).toBeUndefined();
 
         expect(G.foreignWars.hre).toBeUndefined();
-        expect(G.powers.france.bonusVp).toBe(vp + 2);
+        expect(G.powers.france.bonusVp).toBe(vp);
         expect(G.removed).toContain("vq-086");
     });
 

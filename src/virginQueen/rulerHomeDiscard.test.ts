@@ -62,42 +62,39 @@ describe("Ruler Falls Ill (#30) never discards a Home card", () => {
         expect(G.discard).toContain("vq-020");
     });
 
-    it("leaves Mandatory Events out of the random pool", () => {
-        // German Intervention (#4) is mandatory and sits second; the pool is
-        // only #20, so die 2 still discards #20.
+    it("includes Mandatory Events in the random pool", () => {
+        // Rule 6.1 protects only Home Cards from random discards; a Mandatory
+        // Event is an ordinary hand card for #30.
         const G = game(2);
         G.powers.france.cards = ["vq-030"];
         G.powers.spain.cards = ["vq-020", "vq-004"];
 
         expect(playCard(G, context(2), {cardId: "vq-030", asEvent: true, target: "spain"})).toBeUndefined();
 
-        expect(G.powers.spain.cards).toEqual(["vq-004"]);
-        expect(G.discard).toContain("vq-020");
-        expect(G.discard).not.toContain("vq-004");
+        expect(G.powers.spain.cards).toEqual(["vq-020"]);
+        expect(G.discard).toContain("vq-004");
     });
 
-    it("will not play a Mandatory Event as the named discard", () => {
+    it("can discard a named Mandatory Event", () => {
         const G = game();
         G.powers.france.cards = ["vq-030"];
         G.powers.spain.cards = ["vq-020", "vq-004"];
 
-        // The named card is not eligible, so resolution falls back to the
-        // random pick among the remaining hand.
         expect(playCard(G, context(), {cardId: "vq-030", asEvent: true, target: "spain:discard:vq-004"})).toBeUndefined();
 
-        expect(G.powers.spain.cards).toEqual(["vq-004"]);
-        expect(G.discard).toContain("vq-020");
+        expect(G.powers.spain.cards).toEqual(["vq-020"]);
+        expect(G.discard).toContain("vq-004");
     });
 
-    it("does nothing when the hand holds only Home and Mandatory cards", () => {
+    it("discards a Mandatory Event when the hand also holds a Home card", () => {
         const G = game();
         G.powers.france.cards = ["vq-030"];
         G.powers.spain.cards = ["vq-004", "vq-003"];
 
         expect(playCard(G, context(), {cardId: "vq-030", asEvent: true, target: "spain"})).toBeUndefined();
 
-        expect(G.powers.spain.cards).toEqual(["vq-004", "vq-003"]);
-        expect(G.discard).not.toContain("vq-004");
+        expect(G.powers.spain.cards).toEqual(["vq-003"]);
+        expect(G.discard).toContain("vq-004");
         expect(G.homeSetAside).not.toContain("vq-003");
     });
 });

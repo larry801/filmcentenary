@@ -40,7 +40,18 @@ describe("Holy Roman Intercession (card #34)", () => {
         // Even a client that sends the illegal pair must not create a
         // self-war: `spain:hre` used to log "HRE declares war on HRE".
         if (!G.powers.hre.cards.includes("vq-034")) G.powers.hre.cards.push("vq-034");
-        expect(playCard(G, context(), {cardId: "vq-034", asEvent: true, target: "spain:hre"})).toBeUndefined();
+        expect(playCard(G, context(), {cardId: "vq-034", asEvent: true, target: "spain:hre"})).toBe("INVALID_MOVE");
         expect(G.powers.hre.wars).not.toContain("hre");
+        expect(G.powers.hre.cards).toContain("vq-034");
+    });
+
+    it("may not intervene while already at war with either power", () => {
+        const G = game();
+        setWar(G, "france", "spain");
+        setWar(G, "hre", "spain");
+        G.powers.hre.cards = ["vq-034"];
+        expect(playCard(G, context(), {cardId: "vq-034", asEvent: true, target: "france:spain"})).toBe("INVALID_MOVE");
+        expect(G.powers.hre.cards).toContain("vq-034");
+        expect(eventTargetOptions(G, "vq-034", "hre").map((option) => option.value)).not.toContain("france:spain");
     });
 });

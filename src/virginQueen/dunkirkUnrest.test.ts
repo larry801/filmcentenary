@@ -40,11 +40,12 @@ describe("Dunkirk Privateers (card #110) unrest guard", () => {
         G.spaces.dunkirk.control = "spain";
         G.spaces.dunkirk.unrest = true;
 
-        expect(playCard(G, context(), {cardId: "vq-110", asEvent: true, target: "norwich"})).toBeUndefined();
+        expect(playCard(G, context(), {cardId: "vq-110", asEvent: true, target: "norwich"})).toBe("INVALID_MOVE");
 
         expect(G.pendingPiracy).toBeUndefined();
         expect(G.lastRolls).toBe("");
         expect(G.log.join("\n")).not.toContain("Dunkirk Privateers");
+        expect(G.powers.spain.cards).toContain("vq-110");
     });
 
     it("starts the free North Sea piracy when Antwerp is not in unrest", () => {

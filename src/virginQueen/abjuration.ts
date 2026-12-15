@@ -33,18 +33,22 @@ export interface AbjurationOffer {
  */
 export const abjurationOfferDetails = (G: VQGame, offer: {power: Power; space: string}, locale: "en" | "zh_CN" = "zh_CN"): AbjurationOffer => {
     let remaining = 5;
-    const sources: string[] = [];
     for (const space of SPACES.filter((def) => spaceHomes(def).includes(offer.power) && G.spaces[def.id].control === offer.power)) {
         const stack = G.spaces[space.id].land[offer.power];
         if (stack === undefined) continue;
-        const take = Math.min(remaining, stack.regular);
-        if (take > 0) sources.push(space.id);
-        remaining -= take;
+        for (const kind of ["regular", "merc", "cav"] as const) {
+            if (remaining === 0) break;
+            const take = Math.min(remaining, stack[kind] ?? 0);
+            remaining -= take;
+        }
         if (remaining === 0) break;
     }
     const units = 5 - remaining;
-    const leaderId = sources.flatMap((id) => G.spaces[id].leaders)
-        .find((id) => LEADER_BY_ID[id]?.power === offer.power && leaderIsArmy(id));
+    const leaderSpace = SPACES.find((def) => spaceHomes(def).includes(offer.power) && G.spaces[def.id].control === offer.power &&
+        G.spaces[def.id].leaders.some((id) => LEADER_BY_ID[id]?.power === offer.power && leaderIsArmy(id)));
+    const leaderId = leaderSpace !== undefined
+        ? G.spaces[leaderSpace.id].leaders.find((id) => LEADER_BY_ID[id]?.power === offer.power && leaderIsArmy(id))
+        : undefined;
     const powerNameStr = powerName(offer.power, locale);
     const spaceName = localizedSpaceName(offer.space, locale);
     const troops = units > 0 ? `${units} ${i18n.chain.vq.board.regulars}` : i18n.chain.vq.board.noRegulars;

@@ -1105,7 +1105,7 @@ export interface VQGame {
     /** Powers that have used their once-per-turn assassination action. */
     assassinationUsed: Power[];
     /** Sea captains currently on the World Map, with an optional colony aboard. */
-    worldCaptains: Record<string, {power: Power; location: string; damaged: boolean; colony: boolean; movedImpulse?: number; route?: string[]; navigationBonus?: number; navigationPenalty?: number; companion?: string; treasureValues?: Treasure[]}>;
+    worldCaptains: Record<string, {power: Power; location: string; damaged: boolean; colony: boolean; movedImpulse?: number; route?: string[]; navigationBonus?: number; navigationPenalty?: number; companion?: string; companionDamaged?: boolean; treasureValues?: Treasure[]}>;
     /** Settlements already occupied by a permanent colony. */
     worldColonies: Partial<Record<string, Power>>;
     /** Colony Table results from the current Card Draw (rule 8.4). */
@@ -1143,6 +1143,8 @@ export interface VQGame {
     dutchCapitalOffMap?: boolean;
     unionOfArras?: boolean;
     dutchSpanishHome?: boolean;
+    /** #111: Paris is treated as a split French/Huguenot home space. */
+    parisHuguenotHome?: boolean;
     /**
      * Rule 17.2(c): Spanish regulars (Walloons) built in the Netherlands so far
      * this game.  The three printed Walloon counters are the whole allowance.

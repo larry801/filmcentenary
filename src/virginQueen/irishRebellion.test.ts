@@ -8,13 +8,13 @@ const events = () => ({setActivePlayers: jest.fn(), endStage: jest.fn(), endTurn
 const context = (ev = events()): Ctx => ({
     currentPlayer: "1",
     playerID: "1",
-    phase: "action",
+    phase: "diplomacy",
     numPlayers: 6,
     random: {Die: () => 6, Shuffle: (cards: unknown[]) => cards},
     events: ev,
 } as unknown as Ctx);
 
-const game = (): VQGame => setupGame({...context(), phase: "action"} as Ctx);
+const game = (): VQGame => setupGame({...context(), phase: "diplomacy"} as Ctx);
 
 describe("Irish Rebellion (card #57)", () => {
     it("halves the English garrisons and raises Ulster when Ireland allies", () => {

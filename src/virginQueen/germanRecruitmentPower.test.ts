@@ -49,10 +49,11 @@ describe("German Recruitment Curtailed (#23) removes one major power's mercenari
         G.spaces.brussels.land.spain = {regular: 1, merc: 3, cav: 0};
         G.spaces.brussels.land.france = {regular: 1, merc: 0, cav: 0};
 
-        expect(playCard(G, context("3"), {cardId: "vq-023", asEvent: true, target: "brussels:france"})).toBeUndefined();
+        expect(playCard(G, context("3"), {cardId: "vq-023", asEvent: true, target: "brussels:france"})).toBe("INVALID_MOVE");
 
         expect(G.spaces.brussels.land.spain?.merc).toBe(3);
         expect(G.spaces.brussels.land.france?.merc).toBe(0);
+        expect(G.powers.france.cards).toContain("vq-023");
     });
 
     it("treats Dutch and Huguenot mercenaries as the Protestant controller", () => {

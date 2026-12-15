@@ -825,6 +825,10 @@ export const drawCount = (G: VQGame, p: Power): number => {
     return Math.max(1, base + rulerBonus + G.powers[p].cardModifier + (G.powers[p].marriageCardModifier ?? 0) + (G.espionage?.nextDraw[p] ?? 0));
 };
 
+/** True when any captain in an expedition is damaged (#106 FAQ capacity). */
+export const worldCaptainDamaged = (expedition: {damaged: boolean; companionDamaged?: boolean}): boolean =>
+    expedition.damaged || expedition.companionDamaged === true;
+
 /** Navigation Table check for a hazardous passage (16.4). */
 export const navigationCheck = (G: VQGame, ctx: Ctx, captainId: string): boolean => {
     const expedition = G.worldCaptains[captainId];
@@ -841,8 +845,17 @@ export const navigationCheck = (G: VQGame, ctx: Ctx, captainId: string): boolean
     pushLog(G, G.lastRolls);
     if (total <= 6) {
         if (expedition.companion !== undefined) {
-            pushLog(G, `${expedition.companion} is lost before ${captainId}; the companion absorbs the elimination.`);
+            // #106: before removing a sea captain, each sea captain may first
+            // take 1 damage.
+            if (!expedition.damaged || !expedition.companionDamaged) {
+                expedition.damaged = true;
+                expedition.companionDamaged = true;
+                pushLog(G, `#106: both captains take 1 damage before a sea captain is removed.`);
+                return true;
+            }
+            pushLog(G, `${expedition.companion} is lost before ${captainId}; the companion is removed from the game.`);
             delete expedition.companion;
+            delete expedition.companionDamaged;
             return true;
         }
         delete G.worldCaptains[captainId];
@@ -857,6 +870,24 @@ export const navigationCheck = (G: VQGame, ctx: Ctx, captainId: string): boolean
         return false;
     }
     if (total <= 8) {
+        if (expedition.companion !== undefined) {
+            if (!expedition.damaged) {
+                expedition.damaged = true;
+                pushLog(G, `${captain.nameEn}'s expedition is damaged.`);
+                return true;
+            }
+            if (!expedition.companionDamaged) {
+                expedition.companionDamaged = true;
+                pushLog(G, `${captain.nameEn}'s expedition is damaged.`);
+                return true;
+            }
+            const companion = expedition.companion;
+            delete G.worldCaptains[captainId];
+            G.seaCaptainReturn = {...(G.seaCaptainReturn ?? {}), [captainId]: {power: expedition.power, turn: G.year + 1},
+                [companion]: {power: expedition.power, turn: G.year + 1}};
+            pushLog(G, `${captain.nameEn}'s already damaged expedition is eliminated; the captains go to the Turn Track.`);
+            return false;
+        }
         if (expedition.damaged) {
             delete G.worldCaptains[captainId];
             G.seaCaptainReturn = {...(G.seaCaptainReturn ?? {}), [captainId]: {power: expedition.power, turn: G.year + 1}};
@@ -1913,7 +1944,7 @@ const returnCascadedMinorUnits = (G: VQGame, minor: MinorPower): void => {
  * nearest friendly-controlled port.  Units with no legal destination are
  * eliminated and their leaders return to the pool.
  */
-export const displaceNonFriendlyUnits = (G: VQGame, winner: Power, spaceIds: string[]): void => {
+export const displaceNonFriendlyUnits = (G: VQGame, winner: Power, spaceIds: string[], includeAllies = false): void => {
     for (const id of spaceIds) {
         const space = G.spaces[id];
         if (space === undefined) continue;
@@ -1922,7 +1953,7 @@ export const displaceNonFriendlyUnits = (G: VQGame, winner: Power, spaceIds: str
             ...Object.keys(space.naval),
         ] as Controller[]);
         for (const controller of controllers) {
-            if (friendlyController(G, winner, controller)) continue;
+            if (includeAllies ? controller === winner : friendlyController(G, winner, controller)) continue;
             const owner = isPower(controller) ? controller :
                 controller === "independent" ? undefined : minorAlly(G, controller);
             const land = space.land[controller];
@@ -3346,7 +3377,11 @@ export const isHomeSpace = (id: string, p: Power): boolean => {
 
 /** True when the space treats `p` as a home (any split-home half). */
 export const spaceTreatsAsHome = (G: VQGame, def: SpaceDef, p: Power): boolean =>
-    spaceHomes(def).includes(p) || (def.control === p && spaceHomes(def).includes(p));
+    spaceHomes(def).includes(p) || (G.parisHuguenotHome === true && def.id === "paris" && p === "protestant");
+
+/** #109: Netherlands spaces with both Spanish and Protestant home colours. */
+export const isDutchTwoColorSpace = (def: SpaceDef): boolean =>
+    def.area === "netherlands" && spaceHomes(def).includes("spain") && spaceHomes(def).includes("protestant");
 
 /**
  * #18 City State Rebels (FAQ): an occupied, fortified home space is a legal
@@ -4515,7 +4550,11 @@ export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): bool
         } else {
             const stack = s.land[p];
             if (stack !== undefined) stack.merc -= Math.ceil(stack.merc / 2);
+            const leaders = s.leaders.filter((id) => LEADER_BY_ID[id]?.power === p && leaderIsArmy(id));
             delete s.siege;
+            // Printed text: "The siege is lifted, the enemy retreats, and the
+            // enemy loses half its mercenaries (rounded up)."
+            retreatLand(G, p, space, [p], leaders, isPower(s.control) ? s.control : p);
             pushLog(G, "Flooding lifts the siege and halves the attacker's mercenaries.");
             return false;
         }
@@ -6482,7 +6521,8 @@ export const resolveMoriscoRevolt = (G: VQGame, _p: Power): boolean => {
     if (!atWar(G, "ottoman", "spain") || G.morisco !== undefined) return false;
     const granada = G.spaces.granada;
     if (granada === undefined) return false;
-    captureLeaders(G, "granada", ownersWithLand(G, "granada"), "ottoman");
+    const leaderOwners = [...new Set(granada.leaders.map((id) => LEADER_BY_ID[id]?.power).filter((power): power is Power => power !== undefined))];
+    captureLeaders(G, "granada", leaderOwners, "ottoman");
     granada.land = {};
     granada.unrest = true;
     const placed = addLandFromPool(G, "granada", "ottoman", "regular", 2);
@@ -6500,7 +6540,7 @@ const winterMorisco = (G: VQGame): void => {
         return;
     }
     const state = G.spaces[morisco.space];
-    if (state?.siege?.by === "ottoman" && isFortifiedSpace(G, morisco.space)) {
+    if (state?.siege !== undefined && besiegerOwners(G, morisco.space).includes("ottoman") && isFortifiedSpace(G, morisco.space)) {
         pushLog(G, "Morisco Revolt: the Morisco unit is besieging a fortified space at Winter and is eliminated.");
         clearMorisco(G, true);
         return;
@@ -6533,14 +6573,14 @@ const worldSafePath = (from: string, to: string): boolean => {
 
 export const returnWorldCaptains = (G: VQGame, ctx?: Ctx): void => {
     for (const [id, expedition] of Object.entries(G.worldCaptains)) {
-        const destinations: string[] = [
-            ...WORLD_ENTRY_ZONES(expedition.power),
-            ...Object.entries(G.worldColonies ?? {})
-                .filter(([, owner]) => owner === expedition.power)
-                .map(([settlement]) => WORLD_SETTLEMENT_BY_ID[settlement]?.seaZone)
-                .filter((zone): zone is string => zone !== undefined),
-        ];
-        const reachable = destinations.some((zone) => worldSafePath(expedition.location, zone));
+        const entryZones = WORLD_ENTRY_ZONES(expedition.power);
+        const colonyZones = Object.entries(G.worldColonies ?? {})
+            .filter(([, owner]) => owner === expedition.power)
+            .map(([settlement]) => WORLD_SETTLEMENT_BY_ID[settlement]?.seaZone)
+            .filter((zone): zone is string => zone !== undefined);
+        const entryReachable = entryZones.some((zone) => worldSafePath(expedition.location, zone));
+        const colonyReachable = colonyZones.some((zone) => worldSafePath(expedition.location, zone));
+        const reachable = entryReachable || colonyReachable;
         if (!reachable) {
             // Rule 20.4: "If a captain cannot reach a colony or entry zone
             // without crossing a Hazardous Passage, he remains in his current
@@ -6549,7 +6589,16 @@ export const returnWorldCaptains = (G: VQGame, ctx?: Ctx): void => {
             if (ctx !== undefined) navigationCheck(G, ctx, id);
             continue;
         }
+        if (!entryReachable && colonyReachable && expedition.navigationBonus !== undefined) {
+            // Scenario Book card FAQ #43: the marker is lost if the sea
+            // captain winters in a colony.
+            delete expedition.navigationBonus;
+            pushLog(G, `${id} winters in a colony and loses the Experienced Navigator marker.`);
+        }
         if (!G.powers[expedition.power].seaCaptains.includes(id)) G.powers[expedition.power].seaCaptains.push(id);
+        if (expedition.companion !== undefined && !G.powers[expedition.power].seaCaptains.includes(expedition.companion)) {
+            G.powers[expedition.power].seaCaptains.push(expedition.companion);
+        }
         if (expedition.treasureValues !== undefined) G.powers[expedition.power].treasures.push(...expedition.treasureValues);
         delete G.worldCaptains[id];
         pushLog(G, `${id} returns to ${powerLabel(expedition.power)}'s sea captain pool at Winter.`);
@@ -7160,8 +7209,8 @@ const canRecruitAt = (G: VQGame, p: Power, id: string, kind: "regular" | "merc" 
     }
     // Rule 17.2: a controlled home space not occupied by enemy units.
     if (s.control !== p || s.unrest || spaceHasEnemyLand(G, p, id)) return false;
-    const spanishDutchHome = G.dutchSpanishHome === true && p === "spain" && def.area === "netherlands";
-    if (!homes.includes(p) && !spanishDutchHome) return false;
+    const spanishDutchHome = G.dutchSpanishHome === true && p === "spain" && isDutchTwoColorSpace(def);
+    if (!homes.includes(p) && !spanishDutchHome && !spaceTreatsAsHome(G, def, p)) return false;
     if (kind === "cav" && p !== "ottoman") return false;
     if (kind === "merc" && p === "ottoman") return false;
     if (p === "ottoman" && (id === "algiers" || id === "tripoli")) return false;
@@ -7186,8 +7235,8 @@ const canBuildNavalAt = (G: VQGame, p: Power, port: string, kind: keyof NavalSta
         if (s.control !== minorHome || s.unrest || spaceHasEnemyLand(G, p, port)) return false;
     } else {
         if (s.control !== p || s.unrest || spaceHasEnemyLand(G, p, port)) return false;
-        const spanishDutchHome = G.dutchSpanishHome === true && p === "spain" && def.area === "netherlands";
-        if (!homes.includes(p) && !spanishDutchHome) return false;
+        const spanishDutchHome = G.dutchSpanishHome === true && p === "spain" && isDutchTwoColorSpace(def);
+        if (!homes.includes(p) && !spanishDutchHome && !spaceTreatsAsHome(G, def, p)) return false;
     }
     if (kind === "racebuilt" && p !== "england") return false;
     if (kind === "corsair" && p !== "ottoman") return false;
@@ -7223,7 +7272,7 @@ const canBuildFortressAt = (G: VQGame, p: Power, id: string): boolean => {
     // Rule 17.5: "not occupied by enemy units".  Keep this in step with the
     // `buildFortress` guard so the map never highlights an illegal target.
     if (spaceHasEnemyLand(G, p, id)) return false;
-    if (!spaceHomes(def).includes(p)) return false;
+    if (!spaceHomes(def).includes(p) && !spaceTreatsAsHome(G, def, p)) return false;
     return true;
 };
 
