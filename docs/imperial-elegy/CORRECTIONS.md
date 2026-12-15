@@ -16,6 +16,8 @@
 
 `Action Card 21_result.jpg` 重复了 27 号牌（*Foreign Investment*）。真正的 21 号牌 *National Railroad* 缺失，按 playbook 描述重建为 2 CP 事件：“工业 +1；这不计入用于工业化的那张牌”，在 `correction` 字段记录，界面为文字卡。
 
+上述三张重建牌面（A021、A082、NG-22）均没有可用的原始扫描图，文字记录依据 playbook 与印刷描述重建，无法与原始牌面逐项视觉比对；若取得授权原图应补核并更新此处记录。
+
 ## 4. 英国玩家面板
 
 压缩包同时含 `Playerboard UK.jpg` 与 `Playerboard UK.png`；模块选用 **`Playerboard UK.png`**，提取脚本只发布 PNG。

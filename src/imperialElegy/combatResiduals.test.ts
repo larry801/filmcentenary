@@ -335,6 +335,10 @@ describe("GW-06 They Shall Not Pass", () => {
     battle.attackerLosses = 0;
     battle.defenderLosses = 0;
     finishBattle(G, ctx);
+    // 19.7: the defeated GE squadron chooses among its friendly ports.
+    if (G.pending?.kind === "combatRetreat") {
+      expect(resolvePending(G, makeCtx([3, 3], String(POWERS.indexOf("GE"))), G.pending.options[0].id)).toBeUndefined();
+    }
 
     expect(G.units[attacker.id]?.space).toBe("north-atlantic");
     expect(G.units[defender.id]?.space).not.toBe("north-atlantic");

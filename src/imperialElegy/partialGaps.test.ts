@@ -300,6 +300,11 @@ const gwCapture = (G: ImperialElegyState, attacker: Power, from: string, to: str
   battle.attackerLosses = 0;
   battle.defenderLosses = 0;
   finishBattle(G, ctx);
+  // 18.7: answer the defeated force's retreat choice so the attacker can advance.
+  if (G.pending?.kind === "combatRetreat") {
+    const pending = G.pending;
+    expect(resolvePending(G, makeCtx([3], seat(pending.power)), pending.options[0].id)).toBeUndefined();
+  }
 };
 
 describe("30.0 GW key loss and recapture", () => {

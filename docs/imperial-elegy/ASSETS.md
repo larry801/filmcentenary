@@ -17,7 +17,7 @@
 | 计数片 | 312 | `counters/*` | 每个唯一的 `PieceSlot` 图像 |
 | 单位面 | 57 | `units/*` | 各强国正面与减员背面、UK 第 1/印度/英联邦陆军、OT 阿拉伯陆军、后备军徽标 |
 
-权威清单为 `public/imperial-elegy/manifest.json`：每个资产记录 `kind`、游戏 id、`original`（压缩包路径）、`published`（相对 `public/imperial-elegy/` 的路径）、`checksum`（SHA-256）、`bytes`/`width`/`height`、`source` 与 `note`。Wilhelm II（#82）、法国国家目标 #22 没有牌面图片，21 号牌的槽位被重复图像占用：这三者在界面中绘制为文字卡，并在清单中标记为游戏数据（见 [`CORRECTIONS.md`](CORRECTIONS.md)）。
+权威清单为 `public/imperial-elegy/manifest.json`：每个资产记录 `kind`、游戏 id、`original`（压缩包路径）、`published`（相对 `public/imperial-elegy/` 的路径）、`checksum`（SHA-256）、`bytes`/`width`/`height`、`source` 与 `note`。Wilhelm II（#82）、法国国家目标 #22 没有牌面图片，21 号牌的槽位被重复图像占用：这三者在界面中绘制为文字卡，并在清单中标记为游戏数据（见 [`CORRECTIONS.md`](CORRECTIONS.md)）。A021、A082 与 NG-22 没有可用的原始扫描牌面，因此其文字记录只能依据印刷/playbook 描述重建，无法与对应原图逐项视觉核对；如取得授权原图应补核。
 
 ## 3D 牌桌纹理
 
@@ -30,7 +30,7 @@
 ## 不发布的资产
 
 - 推广卡 P1–P3（`Action Card P1.jpg` 等）：延期内容。
-- 机器人参考表（`Chart Bot 1.png`、`Chart Bot 2.png`）：B1/B2 数据在 `engine/bot.ts`，不使用美术图。
+- 机器人参考表（`Chart Bot 1.png`、`Chart Bot 2.png`）：不发布；B1/B2 数据在 `engine/bot.ts` 与测试中，但缺原始图表导致无法逐项交叉核对（规则 34 审计限制）；取得 PAC 后应补每一优先级与 BOT BOX 条目的来源索引与测试。
 - `Playerboard UK.jpg`（被模块选中的 PNG 取代）及牌堆布局板 `Card Deck Map.jpg` / `Map Card Deck.jpg`：非游戏美术。
 
 ## 版权

@@ -203,7 +203,7 @@ describe("18.7 ordinary land retreat choice", () => {
     expect(G.units[uk]).toBeUndefined();
   });
 
-  test("a homogeneous force keeps the deterministic group retreat", () => {
+  test("a single unit with several legal spaces chooses its retreat", () => {
     const G = setupImperialElegy(makeCtx());
     G.gw = null;
     G.phase = "wartime";
@@ -231,8 +231,29 @@ describe("18.7 ordinary land retreat choice", () => {
     battle.attackerLosses = 0;
     battle.defenderLosses = 0;
     finishBattle(G, makeCtx([], seat("FR")));
+    expect(G.pending?.kind).toBe("combatRetreat");
+    expect(G.pending!.options.map((option) => option.id).sort()).toEqual(["bavaria", "bohemia"]);
+    expect(resolvePending(G, makeCtx([], seat("FR")), "bohemia")).toBeUndefined();
     expect(G.pending).toBeNull();
-    expect(G.units[fr].space).toBe("bavaria");
+    expect(G.units[fr].space).toBe("bohemia");
+  });
+
+  test("units with identical multiple destinations still choose instead of taking the first", () => {
+    const {G, ctx, fr, uk} = landFixture({bavaria: "FR", silesia: "FR", bohemia: "FR"});
+    G.powers.UK.alliance = "teCommitted";
+    for (const space of ["bavaria", "silesia", "bohemia"]) {
+      G.spaces[space].control = "FR";
+      G.spaces[space].ally = null;
+    }
+    finishBattle(G, ctx);
+    expect(G.pending?.kind).toBe("combatRetreat");
+    const ids = G.pending!.options.map((option) => option.id);
+    expect(ids).toEqual(expect.arrayContaining(["bavaria", "silesia", "bohemia"]));
+    expect(ids.some((id) => id.startsWith("split:"))).toBe(true);
+    expect(resolvePending(G, ctx, "silesia")).toBeUndefined();
+    expect(G.battle).toBeNull();
+    expect(G.units[fr].space).toBe("silesia");
+    expect(G.units[uk].space).toBe("silesia");
   });
 });
 
@@ -325,15 +346,19 @@ describe("19.7 ordinary naval retreat choice", () => {
     expect(G.units[uk!].space).toBe("london");
   });
 
-  test("a single-power fleet keeps the deterministic first port", () => {
+  test("a single ship with several friendly ports chooses its retreat", () => {
     const {G, fr} = navalFixture(false);
     finishBattle(G, makeCtx([], seat("FR")));
+    expect(G.pending?.kind).toBe("combatRetreat");
+    expect(G.pending?.power).toBe("FR");
+    expect(G.pending!.options.map((option) => option.id).sort()).toEqual(["baltic-sea", "brittany", "picardy"]);
+    expect(resolvePending(G, makeCtx([], seat("FR")), "picardy")).toBeUndefined();
     confirmReview(G, makeCtx());
     expect(G.pending?.kind).toBe("navalPortContinuation");
     expect(resolvePending(G, makeCtx([], seat("GE")), "stay")).toBeUndefined();
     expect(G.pending).toBeNull();
     expect(G.battle).toBeNull();
-    expect(["baltic-sea", "brittany", "picardy"]).toContain(G.units[fr].space);
+    expect(G.units[fr].space).toBe("picardy");
   });
 
   test("a fleet with no legal retreat space is eliminated", () => {

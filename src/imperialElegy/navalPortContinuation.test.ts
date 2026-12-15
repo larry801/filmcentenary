@@ -84,6 +84,16 @@ const boxBattle = (): {G: ImperialElegyState; ctx: Ctx; uk: string; army: string
   return {G, ctx: makeCtx([], seat("UK")), uk, army};
 };
 
+/** 19.7: answer the defeated navy's retreat choice before the settlement review. */
+const resolveDefenderRetreat = (G: ImperialElegyState): void => {
+  let guard = 0;
+  while (G.pending?.kind === "combatRetreat" && guard < 20) {
+    guard += 1;
+    const pending = G.pending;
+    expect(resolvePending(G, makeCtx([], seat(pending.power)), pending.options[0].id)).toBeUndefined();
+  }
+};
+
 /** Start the battle, skip the card window and give the attacker the win. */
 const winBattle = (G: ImperialElegyState, ctx: Ctx, winner: "attacker" | "defender") => {
   const battle = beginNavalBattle(G, ctx, "UK", "north-atlantic", "north-atlantic");
@@ -93,6 +103,7 @@ const winBattle = (G: ImperialElegyState, ctx: Ctx, winner: "attacker" | "defend
   battle.attackerLosses = 0;
   battle.defenderLosses = 0;
   finishBattle(G, ctx);
+  resolveDefenderRetreat(G);
   confirmReview(G, makeCtx());
   return battle;
 };
@@ -180,6 +191,7 @@ describe("19.8 port-only continuation", () => {
     battle.attackerLosses = 0;
     battle.defenderLosses = 0;
     finishBattle(G, ctx);
+    resolveDefenderRetreat(G);
     confirmReview(G, makeCtx());
     // 19.9: the victors displace back to the box they attacked from, and 19.8
     // is the post-battle move of a naval-box fight (not a second displacement).
@@ -210,6 +222,7 @@ describe("19.8 port-only continuation", () => {
     expect(navalMove(G, makeCtx([], seat("UK")), [ship], "north-atlantic")).toBeUndefined();
     expect(G.pending?.kind).toBe("navalInterception");
     expect(resolvePending(G, makeCtx([5, 6, 1], seat("FR")), "intercept:brittany")).toBeUndefined();
+    resolveDefenderRetreat(G);
     confirmReview(G, makeCtx());
     expect(G.battle).toBeNull();
     expect(G.pending?.kind).toBe("navalPortContinuation");

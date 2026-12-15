@@ -10,9 +10,11 @@
  */
 import type {Ctx} from "boardgame.io";
 import type {BattleState, ImperialElegyState, Power, WarState} from "./types";
+import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
 import {finishBattle} from "./engine/combat";
+import {resolvePending} from "./moves";
 import {isPower, landUnitsIn} from "./engine/rules";
 import {
   canApplyTreaty,
@@ -21,9 +23,9 @@ import {
   recordWarKnockouts,
 } from "./engine/limitedWar";
 
-const makeCtx = (dieValue = 3): Ctx =>
+const makeCtx = (dieValue = 3, playerID: string | null = "0"): Ctx =>
   ({
-    playerID: "0",
+    playerID,
     random: {Die: (_sides: number) => dieValue},
     events: {
       setPhase: () => undefined,
@@ -95,6 +97,13 @@ const resolveBattle = (
   };
   G.battle = battle;
   finishBattle(G, makeCtx());
+  // 18.7: answer the defeated force's retreat choice so the attacker can advance.
+  let guard = 0;
+  while (G.pending?.kind === "combatRetreat" && guard < 20) {
+    guard += 1;
+    const pending = G.pending;
+    expect(resolvePending(G, makeCtx(3, String(POWERS.indexOf(pending.power))), pending.options[0].id)).toBeUndefined();
+  }
 };
 
 const recordedPowers = (G: ImperialElegyState): string[] =>
