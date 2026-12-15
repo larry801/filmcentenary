@@ -314,7 +314,7 @@ test.describe("the map's framing menu", () => {
         await expect(page.getByTestId("ie-map-views")).toBeVisible();
         const bar = await barControls(page);
         expect(bar).not.toBeNull();
-        await expect(page.locator(".ie-atlas-shortcuts button:visible")).toHaveCount(4);
+        await expect(page.locator(".ie-atlas-shortcuts button:visible")).toHaveCount(3);
         expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen", "ie-switch-view"]);
         expect(bar!.lastRight).toBeLessThanOrEqual(bar!.stageRight!);
 
@@ -323,12 +323,13 @@ test.describe("the map's framing menu", () => {
         await page.getByTestId("ie-map-menu").click();
         await expect(panel).toBeVisible();
         for (const id of [
-            "ie-map-view-sheet", "ie-map-view-table", "ie-map-section-europeAmerica",
-            "ie-map-section-asia", "ie-map-section-africa", "ie-map-fit", "ie-map-capital",
+            "ie-map-view-sheet", "ie-map-view-table", "ie-map-section-asia",
+            "ie-map-section-africa", "ie-map-fit", "ie-map-capital",
             "ie-map-theatre", "ie-map-printed-board",
         ]) {
             await expect(page.getByTestId(id)).toBeAttached();
         }
+        await expect(page.getByTestId("ie-map-section-europeAmerica")).toHaveCount(0);
 
         await page.getByTestId("ie-map-section-africa").click();
         await expect(panel).toBeHidden();
@@ -546,9 +547,10 @@ test.describe("the framing menu and full screen on a phone", () => {
         const box = (await panel.boundingBox())!;
         expect(box.width).toBeGreaterThan(390 * 0.8);
         // The three sheets are real rows here, not hidden in the theatre select.
-        for (const id of ["ie-map-section-europeAmerica", "ie-map-section-asia", "ie-map-section-africa"]) {
+        for (const id of ["ie-map-section-asia", "ie-map-section-africa"]) {
             await expect(page.getByTestId(id)).toBeVisible();
         }
+        await expect(page.getByTestId("ie-map-section-europeAmerica")).toHaveCount(0);
         // The labels toggle moved here from the map's bottom control row.
         await expect(page.getByTestId("ie-map-layers-menu")).toBeVisible();
         await expect(page.getByTestId("ie-map-layers")).toHaveCount(0);

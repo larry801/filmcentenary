@@ -14,7 +14,7 @@ import React from "react";
 import background from "../../data/map-background.json";
 import {SPACES, SPACE_IDS, spaceLabel} from "../../constant/spaces";
 import type {BoardRect} from "../map-geometry";
-import {LONG_PRESS_MS, MAP_SECTIONS, THEATRES, theatreById, theatreOf} from "../map-geometry";
+import {LONG_PRESS_MS, THEATRES, theatreById, theatreOf} from "../map-geometry";
 import {StackPopover} from "../StackPopover";
 import {auFormedForState} from "../seatNames";
 import {stackSummary, unitsOfEntry} from "../stackSummary";
@@ -322,7 +322,7 @@ export const TableMap = ({
       scene.resize(rect.width, rect.height, window.devicePixelRatio || 1);
       if (!framedRef.current) {
         framedRef.current = true;
-        const start = section ?? MAP_SECTIONS[0].box;
+        const start = section ?? PAPER;
         cameraRef.current = frameBox(cameraRef.current, viewportRef.current, start);
         scene.setCamera(cameraRef.current);
         overlayTick();

@@ -191,6 +191,26 @@ test("framing a box keeps all four of its corners on screen", () => {
   }
 });
 
+test("framing a box measures the fit from the box, not the previous look-at point", () => {
+  const box = {x: 4920, y: 532, width: 2253, height: 2400};
+  const before = camera({target: {x: 800, y: 800}});
+  const fitted = frameBox(before, viewport, box);
+  const centered = {...before, target: {x: box.x + box.width / 2, y: box.y + box.height / 2}};
+  expect(fitted.distance).toBeCloseTo(fitDistance(centered, viewport, box), 5);
+  // The framed corners reach the viewport edges, so the sheet really fills the screen.
+  const corners = [
+    {x: box.x, y: box.y},
+    {x: box.x + box.width, y: box.y},
+    {x: box.x, y: box.y + box.height},
+    {x: box.x + box.width, y: box.y + box.height},
+  ];
+  const projected = corners.map((point) => projectPoint(point, fitted, viewport)!);
+  // The limiting axis spans nearly the whole viewport, so the sheet is not tiny.
+  const spanX = Math.max(...projected.map((point) => point.x)) - Math.min(...projected.map((point) => point.x));
+  const spanY = Math.max(...projected.map((point) => point.y)) - Math.min(...projected.map((point) => point.y));
+  expect(Math.max(spanX / viewport.width, spanY / viewport.height)).toBeGreaterThan(0.8);
+});
+
 test("a wider box needs a longer lens", () => {
   const small = fitDistance(camera(), viewport, {x: 3000, y: 2000, width: 600, height: 400});
   const large = fitDistance(camera(), viewport, {x: 1000, y: 500, width: 5000, height: 4000});
