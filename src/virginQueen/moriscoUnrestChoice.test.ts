@@ -25,10 +25,13 @@ const game = (numPlayers = 6): VQGame => {
     for (const space of SPACES) {
         G.spaces[space.id].land = {};
         G.spaces[space.id].naval = {};
+        G.spaces[space.id].leaders = [];
+        G.spaces[space.id].unrest = false;
     }
     for (const zone of Object.values(G.seaZones)) {
         zone.naval = {};
     }
+    G.spaces.granada.unrest = true;
     G.spaces.granada.land.ottoman = {regular: 2, merc: 0, cav: 0};
     return G;
 };
