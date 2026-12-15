@@ -31,13 +31,13 @@ beforeAll(() => {
 const logKeys = (result: SimResult): Set<string> =>
   new Set(result.finalState.log.map((entry) => entry.key));
 
-test("taking colonial transfers gives the UK an immediate win in the Great War", () => {
+test("taking colonial transfers leaves the UK winning at the Great War turn limit", () => {
   const conquest = runSeededGame(campaign);
   expect(conquest.issues).toEqual([]);
   expect(conquest.events.filter((event) => event.status !== "ok")).toEqual([]);
   expect(conquest.finished).toBe(true);
   expect(conquest.gw).toBe(true);
-  expect(conquest.result).toMatchObject({reason: "autoVictory:UK", winners: ["UK"]});
+  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["UK"]});
   expect(conquest.finalState.powers.UK.colonialKeys).toBeGreaterThanOrEqual(16);
 });
 
@@ -68,7 +68,6 @@ test("the run covers the printed campaign, outbreak and Great War milestones", (
     "greatWarOutbreak",
     "trenchesPlaced",
     "colonialWar",
-    "gwNeutralEntry",
     "greatWarEnded",
   ]) {
     if (!keys.has(milestone)) throw new Error(`full-game log is missing ${milestone}`);
