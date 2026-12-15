@@ -17,13 +17,15 @@ describe("Conquest of the Philippines (card #49)", () => {
     it("places Spanish control and enables the fifth treasure box", () => {
         const G = game();
         if (!G.powers.spain.cards.includes("vq-049")) G.powers.spain.cards.push("vq-049");
-        G.powers.spain.treasures = [2, 3, 4, 5];
+        G.spanishTreasureRow = [2, 3, 4, 5];
+        G.powers.spain.treasures = [1];
 
         expect(playCard(G, context(), {cardId: "vq-049", asEvent: true})).toBeUndefined();
 
         expect(G.worldControls.philippines).toBe("spain");
         expect(G.philippinesSpanish).toBe(true);
-        expect(G.powers.spain.treasures).toHaveLength(5);
+        expect(G.spanishTreasureRow).toHaveLength(5);
+        expect(G.powers.spain.treasures).toEqual([1]);
         expect(G.removed).toContain("vq-049");
     });
 

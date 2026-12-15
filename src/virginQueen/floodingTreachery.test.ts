@@ -116,7 +116,9 @@ describe("Flooding (#39) vs Treachery! (#31)", () => {
         expect(assault(G, context("3"), {space: "ghent"})).toBeUndefined();
 
         expect(G.spaces.ghent.siege).toBeUndefined();
-        expect(G.spaces.ghent.land.france?.merc).toBe(2);
+        expect(G.spaces.ghent.land.france).toBeUndefined();
+        const retreated = [G.spaces.brussels.land.france, G.spaces.amiens.land.france].find((stack) => stack !== undefined);
+        expect(retreated?.merc).toBe(2);
         expect(G.powers.spain.cards).not.toContain("vq-039");
     });
 });

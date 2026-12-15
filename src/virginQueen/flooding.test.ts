@@ -36,7 +36,9 @@ describe("Flooding (card #39)", () => {
         expect(assault(G, franceContext, {space: "ghent"})).toBeUndefined();
 
         expect(G.spaces.ghent.siege).toBeUndefined();
-        expect(G.spaces.ghent.land.france?.merc).toBe(2);
+        expect(G.spaces.ghent.land.france).toBeUndefined();
+        const retreated = [G.spaces.brussels.land.france, G.spaces.amiens.land.france].find((stack) => stack !== undefined);
+        expect(retreated?.merc).toBe(2);
         expect(G.powers.spain.cards).not.toContain("vq-039");
     });
 

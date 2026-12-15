@@ -199,7 +199,7 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             break;
         }
         case "vq-030": {
-            const discardTargets = playerPowers(G, power).filter((target) => nonMandatoryCards(G, target).length > 0);
+            const discardTargets = playerPowers(G, power).filter((target) => nonHomeCards(G, target).length > 0);
             if (discardTargets.length > 0) {
                 branches.push(branch("discard", text("随机弃置目标一张手牌", "Discard a random card from the target"),
                     (values) => values.power, [param("power", text("目标势力", "Target power"), () => powerOptions(discardTargets))]));
@@ -273,9 +273,14 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
         }
         case "vq-035": {
             const patrons = availablePatrons(G, "hre");
-            if (patrons.length > 0) {
-                branches.push(branch("sponsor", text("赞助意大利/HRE 艺术家或科学家", "Sponsor an Italian/HRE patron"),
-                    (values) => values.patron, [param("patron", text("赞助人", "Patron"), () => patronOptions(G, patrons))]));
+            const hrePatrons = patrons.filter((id) => patronById(G, id)?.region === "hre");
+            const italianPatrons = patrons.filter((id) => patronById(G, id)?.region === "italy");
+            if (hrePatrons.length > 0) {
+                branches.push(branch("sponsorHre", text("随机选择 HRE 赞助人", "Randomly select an HRE patron"), () => undefined));
+            }
+            if (italianPatrons.length > 0) {
+                branches.push(branch("sponsorItaly", text("指定意大利赞助人", "Designate an Italian patron"),
+                    (values) => values.patron, [param("patron", text("赞助人", "Patron"), () => patronOptions(G, italianPatrons))]));
             }
             const giveTargets = playerPowers(G, "hre");
             if (giveTargets.length > 0) {

@@ -55,7 +55,7 @@ export const PendingPolishElectionPanel = ({G, playerID, onBid, switchToTab}: Pe
                 {options.map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
             </Select>
         </FormControl>
-        <VqButton variant="primary" small onClick={() => onBid(bid === "" ? "pass" : bid)}>
+        <VqButton variant="primary" small onClick={() => onBid(bid)}>
             {i18n.chain.vq.board.polishElectionSubmit}
         </VqButton>
     </VqStack>;

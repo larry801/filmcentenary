@@ -153,8 +153,11 @@ const unitName = (kind: string): string => {
     }
 };
 
+const englishJesuits = (G: VQGame): string[] =>
+    (G.espionage?.jesuits ?? []).filter((id) => SPACE_BY_ID[id]?.area === "england");
+
 const operativeOptions = (G: VQGame, p: PendingEspionage, extra = false): {id: string; label: string}[] => p.event === "richardTopcliffe" ?
-    (G.espionage?.jesuits ?? []).filter((id) => !p.neutralizedOperatives?.includes(`jesuit:${id}`)).map((id) => ({id: `jesuit:${id}`, label: i18n.chain.vq.engine.neutralizeJesuit.replace("{space}", mapName(id))})) : [
+    englishJesuits(G).filter((id) => !p.neutralizedOperatives?.includes(`jesuit:${id}`)).map((id) => ({id: `jesuit:${id}`, label: i18n.chain.vq.engine.neutralizeJesuit.replace("{space}", mapName(id))})) : [
     ...G.informants.filter((i) => i.target === p.power && !i.neutralized && (extra || p.kind === "walsingham" || i.owner === p.targetPower))
         .map((i) => ({id: `informant:${i.owner}`, label: i18n.chain.vq.engine.neutralizeSpy.replace("{owner}", i.owner)})),
     ...(p.power === "england" && (p.kind === "walsingham" || p.targetPower === "spain") ? (G.espionage?.jesuits ?? []).filter((id) => !p.neutralizedOperatives?.includes(`jesuit:${id}`))
@@ -534,7 +537,7 @@ export const espionageOptions = (G: VQGame): {id: string; label: string}[] => {
     if (p.step === "neutralize" || p.step === "extraNeutralize") return [
         ...operativeOptions(G, p, p.step === "extraNeutralize"),
         ...(p.step === "extraNeutralize" ? [{id: "skipNeutralize", label: i18n.chain.vq.engine.skipExtraNeutralize}] : []),
-        ...(p.event === "richardTopcliffe" ? [{id: "topcliffeDone", label: i18n.chain.vq.engine.topcliffeDone}] : []),
+        ...(p.event === "richardTopcliffe" && operativeOptions(G, p).length === 0 ? [{id: "topcliffeDone", label: i18n.chain.vq.engine.topcliffeDone}] : []),
     ];
     if (p.step === "defense") return [
         ...(!p.used.includes("neutralize") && activeInformant(G, p.power, p.targetPower) ? [{id: "neutralize", label: i18n.chain.vq.engine.neutralizeAssassinationSpy}] : []),
@@ -563,8 +566,8 @@ export const espionageOptions = (G: VQGame): {id: string; label: string}[] => {
     }
     if (p.step === "northernConvert") {
         const targets = northernConversionTargets(G, p.conversionBase ?? []);
-        return targets.length ? targets.map((id) => ({id: `nconvert:${id}`, label: i18n.chain.vq.engine.northernConvert.replace("{space}", mapName(id))})) :
-            [{id: "nconvertDone", label: i18n.chain.vq.engine.noOtherRegionContinue}];
+        return [...targets.map((id) => ({id: `nconvert:${id}`, label: i18n.chain.vq.engine.northernConvert.replace("{space}", mapName(id))})),
+            {id: "nconvertDone", label: i18n.chain.vq.engine.noOtherRegionContinue}];
     }
     if (p.step === "massacreConvert") {
         const targets = massacreConversionTargets(G);
@@ -577,8 +580,8 @@ export const espionageOptions = (G: VQGame): {id: string; label: string}[] => {
     ];
     if (p.step === "northernUnrest") {
         const targets = northernUnrestTargets(G);
-        return targets.length ? targets.map((id) => ({id: `nunrest:${id}`, label: i18n.chain.vq.engine.northernUnrest.replace("{space}", mapName(id))})) :
-            [{id: "done", label: i18n.chain.vq.engine.noOtherRegionDone}];
+        return [...targets.map((id) => ({id: `nunrest:${id}`, label: i18n.chain.vq.engine.northernUnrest.replace("{space}", mapName(id))})),
+            {id: "done", label: i18n.chain.vq.engine.noOtherRegionDone}];
     }
     if (p.step === "jesuitMove") return [{id: "done", label: i18n.chain.vq.engine.finishJesuitEvent}, ...(G.espionage?.jesuits ?? []).filter((id) => p.used.includes(id)).map((id) =>
         ({id: `move:${id}`, label: i18n.chain.vq.engine.moveJesuit.replace("{space}", mapName(id))}))];
@@ -598,7 +601,7 @@ const afterNeutralize = (G: VQGame, ctx: Ctx): void => {
     else if (p.neutralizeReturn === "extraNeutralize") {p.step = "offense"; stage(G, ctx, p.power); if (p.remaining <= 0) finish(G, ctx);}
     else if (p.neutralizeReturn === "topcliffe") {
         p.remaining--;
-        if (p.remaining > 0 && espionageState(G).jesuits.length) {p.step = "neutralize"; stage(G, ctx, p.power);}
+        if (p.remaining > 0 && englishJesuits(G).length > 0) {p.step = "neutralize"; stage(G, ctx, p.power);}
         else startConversions(G, ctx, false, "protestant", 5, ["england"]);
     } else {
         const extra = roll(ctx, 1)[0];
@@ -1183,7 +1186,8 @@ export const canPlayEspionageEvent = (G: VQGame, power: Power, handler: string, 
     if (handler === "doubleAgent") return !isActivatedMajor(G, power) && target !== undefined && doubleAgentTargets(G, power).includes(target);
     if (handler === "walsingham") return power === "england" && (target === "offensive" || target === "defensive" ||
         target !== undefined && isPower(target) && target !== power && !!ownerOf(G, target) && !isActivatedMajor(G, target));
-    if (handler === "cipherKey") return target === "remove" || target !== undefined && isPower(target) && target !== power && !!ownerOf(G, target) && !isActivatedMajor(G, target);
+    if (handler === "cipherKey") return (target === "remove" && POWERS.some((targetPower) => G.espionage?.cipherKeys[targetPower] === power)) ||
+        target !== undefined && isPower(target) && target !== power && !!ownerOf(G, target) && !isActivatedMajor(G, target);
     if (handler === "englishCollegeAtDouai") return ["lille", "dunkirk"].some((id) => G.spaces[id]?.religion === "catholic") &&
         !G.espionage?.douai;
     return handler === "godsSecretAgents" || handler === "richardTopcliffe";
@@ -1210,7 +1214,7 @@ export const beginEspionageEvent = (G: VQGame, ctx: Ctx, power: Power, handler: 
     if (handler === "richardTopcliffe") {
         p.power = power; p.responding = power; p.remaining = 2; p.step = "neutralize"; p.neutralizeReturn = "topcliffe";
         state.nextDraw.spain = (state.nextDraw.spain ?? 0) + 1;
-        if (!state.jesuits.length) {startConversions(G, ctx, false, "protestant", 5, ["england"]); return;}
+        if (englishJesuits(G).length === 0) {startConversions(G, ctx, false, "protestant", 5, ["england"]); return;}
     }
     if (handler === "godsSecretAgents") p.used = [...state.jesuits];
     if (handler === "englishCollegeAtDouai") {

@@ -30,7 +30,8 @@ describe("Louise of Lorraine (card #95)", () => {
         G.powers.france.cards = ["vq-095"];
         G.royals = G.royals.filter((royal) => royal.id !== "louiseLorraine");
 
-        expect(playCard(G, context(), {cardId: "vq-095", asEvent: true})).toBeUndefined();
+        const diplomacy = {...context(), phase: "diplomacy"} as Ctx;
+        expect(playCard(G, diplomacy, {cardId: "vq-095", asEvent: true})).toBeUndefined();
 
         const louise = G.royals.find((royal) => royal.id === "louiseLorraine");
         expect(louise?.power).toBe("france");

@@ -4550,7 +4550,11 @@ export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): bool
         } else {
             const stack = s.land[p];
             if (stack !== undefined) stack.merc -= Math.ceil(stack.merc / 2);
+            const leaders = s.leaders.filter((id) => LEADER_BY_ID[id]?.power === p && leaderIsArmy(id));
             delete s.siege;
+            // Printed text: "The siege is lifted, the enemy retreats, and the
+            // enemy loses half its mercenaries (rounded up)."
+            retreatLand(G, p, space, [p], leaders, isPower(s.control) ? s.control : p);
             pushLog(G, "Flooding lifts the siege and halves the attacker's mercenaries.");
             return false;
         }
@@ -6517,7 +6521,8 @@ export const resolveMoriscoRevolt = (G: VQGame, _p: Power): boolean => {
     if (!atWar(G, "ottoman", "spain") || G.morisco !== undefined) return false;
     const granada = G.spaces.granada;
     if (granada === undefined) return false;
-    captureLeaders(G, "granada", ownersWithLand(G, "granada"), "ottoman");
+    const leaderOwners = [...new Set(granada.leaders.map((id) => LEADER_BY_ID[id]?.power).filter((power): power is Power => power !== undefined))];
+    captureLeaders(G, "granada", leaderOwners, "ottoman");
     granada.land = {};
     granada.unrest = true;
     const placed = addLandFromPool(G, "granada", "ottoman", "regular", 2);
@@ -6535,7 +6540,7 @@ const winterMorisco = (G: VQGame): void => {
         return;
     }
     const state = G.spaces[morisco.space];
-    if (state?.siege?.by === "ottoman" && isFortifiedSpace(G, morisco.space)) {
+    if (state?.siege !== undefined && besiegerOwners(G, morisco.space).includes("ottoman") && isFortifiedSpace(G, morisco.space)) {
         pushLog(G, "Morisco Revolt: the Morisco unit is besieging a fortified space at Winter and is eliminated.");
         clearMorisco(G, true);
         return;

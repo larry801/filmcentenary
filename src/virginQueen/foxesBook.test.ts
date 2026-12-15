@@ -40,6 +40,7 @@ describe("Foxe's Book of Martyrs (card #52)", () => {
 
         expect(G.spaces.london.religion).toBe("protestant");
         expect(G.spaces.york.religion).toBe("protestant");
-        expect(G.log.filter((line) => line.includes("conversions in")).length).toBe(5);
+        expect(G.log.filter((line) => line.includes("conversions in")).length).toBe(1);
+        expect(G.lastRolls).toContain("France + Netherlands + Scotland");
     });
 });
