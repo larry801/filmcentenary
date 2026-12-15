@@ -63,6 +63,8 @@ const html = (G: ImperialElegyState, playerID: string | null): string => {
     playerID,
     // zh_CN UI; the sentence table comes from the real module.
     injectedUi: {i18n: ieStringsOf("zh_CN")},
+    // The public rows live in the player panel's overview, which static markup cannot open.
+    playerPanelOpen: true,
   }));
 };
 

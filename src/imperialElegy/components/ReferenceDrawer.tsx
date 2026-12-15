@@ -13,14 +13,13 @@ export interface ReferenceDrawerProps {
   anchor?: string | null;
   onOpen: (anchor: string) => void;
   onClose: () => void;
-  /** The viewer's own printed display, which no longer holds a table column. */
-  mat?: React.ReactNode;
 }
 
 /**
- * Anchors: `chart:<id>`, `rules:<key>` (inline section) and `display:<POWER>` (the mat's own
- * board). The stepper's phase anchors (`rules:prep`, …) all open and highlight `sequence`;
- * the inline tables keep their own anchors and unknown keys pass through.
+ * Anchors: `chart:<id>` and `rules:<key>` (inline section). The stepper's phase anchors
+ * (`rules:prep`, …) all open and highlight `sequence`; the inline tables keep their own
+ * anchors and unknown keys pass through. The mat and the six-power overview moved to
+ * their own `PlayerPanel`, so the drawer is reference material only.
  */
 const SEQUENCE_ANCHORS: Readonly<Record<string, string>> = {
   prep: "sequence",
@@ -34,8 +33,8 @@ const SEQUENCE_ANCHORS: Readonly<Record<string, string>> = {
 
 export const resolveAnchor = (anchor: string | null | undefined, locale: "en" | "zh_CN" = "en"): {chart: ChartEntry | null; section: string | null} => {
   if (!anchor) return {chart: null, section: null};
-  if (anchor === "mat") return {chart: null, section: "mat"};
-  // `display:<POWER>` is the mat's own board under `displays/`, not one of the nine charts.
+  // `display:<POWER>` is a power's own printed display under `displays/`, not one of
+  // the nine charts; the lightbox shows it over whatever opened it.
   const displayPower = displayAnchorPower(anchor);
   if (displayPower !== null) return {chart: playerDisplayChart(displayPower, locale), section: null};
   if (anchor.startsWith("chart:")) {
@@ -50,12 +49,12 @@ export const resolveAnchor = (anchor: string | null | undefined, locale: "en" | 
   return {chart: chartById(anchor) ?? null, section: null};
 };
 
-export const ReferenceDrawer = ({core, reference, open, anchor = null, onOpen, onClose, mat}: ReferenceDrawerProps) => {
+export const ReferenceDrawer = ({core, reference, open, anchor = null, onOpen, onClose}: ReferenceDrawerProps) => {
   const locale = core.locale;
   // Memoised so the lightbox effect fires only on a real anchor or locale change.
   const resolved = React.useMemo(() => resolveAnchor(anchor, locale), [anchor, locale]);
   const [lightbox, setLightbox] = React.useState<ChartEntry | null>(null);
-  const section = resolved.chart ? (anchor?.startsWith("display:") && mat ? "mat" : "charts") : resolved.section;
+  const section = resolved.chart ? "charts" : resolved.section;
 
   // Opening the drawer at a chart means opening that chart: the PNGs are unreadable at drawer width.
   React.useEffect(() => {
@@ -107,10 +106,9 @@ export const ReferenceDrawer = ({core, reference, open, anchor = null, onOpen, o
           {...reference}
           locale={core.actualLocale}
           t={core.t}
-          mat={mat}
           open={open}
           anchor={section}
-          onTab={(key) => onOpen(key === "mat" ? key : `rules:${key}`)}
+          onTab={(key) => onOpen(`rules:${key}`)}
           cardFaceMode={core.cardFaceMode}
           onOpenChart={setLightbox}
         />

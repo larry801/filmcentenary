@@ -307,7 +307,6 @@
     -webkit-overflow-scrolling: touch;
   }
   .ie-turn-panel-decision .ie-turn-body-action .ie-dock-panel { flex: 0 0 auto; }
-  .ie-mat-toggle { display: grid; }
   .ie-ref-drawer { width: 100vw; }
 }
 
@@ -455,36 +454,74 @@
   }
   /* The head is the fixed part of the pane: it must not shrink as the body
      grows, or the phase buttons would collapse instead of the body scrolling. */
-  .ie-mobile-dock[data-tab="mat"] .ie-mat {
+  .ie-mobile-dock .ie-turn-panel > .ie-dock-bar,
+  .ie-mobile-dock .ie-turn-panel > .ie-turn-head { flex: 0 0 auto; }
+
+  /* The Panel body inside the sheet: a column of pinned switch + one scroller.
+     The TurnPanel wrapper stops being a scroller so only the panel body scrolls. */
+  .ie-mobile-dock[data-tab="panel"] .ie-turn-body-panel {
     display: flex;
     flex-direction: column;
-    height: 100%;
-    max-height: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+    gap: 0;
+  }
+  .ie-mobile-dock .ie-player-phone {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
     width: 100%;
-    overflow: auto;
-    -webkit-overflow-scrolling: touch;
+    min-width: 0;
+    min-height: 0;
   }
-  /* The mat is collapsed by default at phone width and the ≤1099 rules hide its
-     figures; the mat tab is the one place they are the content. */
-  /* The Mat tab is the one place the figures are the content, and the sheet
-     scrolls (`.ie-mat` owns `overflow: auto` there).  A flex child defaults to
-     `min-height: 0` and shrinks to the sheet's height, which left the tracks
-     visible but overlapping outside their own box; `min-height: auto` +
-     `flex: 0 0 auto` lets the grid take its real height. */
-  .ie-mobile-dock[data-tab="mat"] .ie-mat[data-collapsed] .ie-mat-grid {
-    display: grid;
-    overflow: visible;
+  .ie-mobile-dock .ie-turn-body-panel > .ie-player-phone { flex: 1 1 auto; min-height: 0; }
+  .ie-mobile-dock .ie-player-tabsrow {
+    display: flex;
     flex: 0 0 auto;
-    min-height: auto;
+    border-bottom: 0;
+    padding: 0 var(--ie-space-2) var(--ie-space-2);
   }
-  .ie-mobile-dock[data-tab="mat"] .ie-mat[data-collapsed] .ie-mat-slots { display: flex; }
-  .ie-mobile-dock[data-tab="mat"] .ie-mat[data-collapsed] .ie-mat-characteristics { display: block; }
-  .ie-mobile-dock[data-tab="mat"] .ie-mat[data-collapsed] .ie-mat-display {
-    display: inline-flex;
+  .ie-mobile-dock .ie-player-tabs .ie-btn { min-height: 44px; }
+  .ie-mobile-dock .ie-player-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: var(--ie-space-2);
+  }
+  .ie-mobile-dock .ie-player-body > [hidden] { display: none; }
+  /* The sheet already owns the frame; the mat inside it is the content, not a
+     collapsed chip strip, so its figures keep their full layout. */
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat,
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat .ie-mat {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat .ie-mat-grid,
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat .ie-mat-slots,
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat .ie-mat-display { display: flex; }
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat .ie-feature-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  }
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat .ie-mat-tracks { grid-template-columns: minmax(0, 1fr); }
+  .ie-mobile-dock[data-tab="panel"] .ie-mat-display,
+  .ie-mobile-dock[data-tab="panel"] .ie-mat-tracks-fold > summary {
+    display: flex;
     align-items: center;
+    min-height: 44px;
   }
-  .ie-mobile-dock[data-tab="mat"] .ie-mat[data-collapsed] .ie-mat-chips { display: none; }
-  .ie-mobile-dock[data-tab="mat"] .ie-mat .ie-mat-popover { display: none; }
+  .ie-mobile-dock[data-tab="panel"] .ie-mat-tracks-fold > summary { display: list-item; }
 
   /* The bar owns these controls now: the TurnPanel's own tab strip, the hand
      sheet's toggle/expand and its duplicate decision line are all hidden (the
@@ -492,7 +529,6 @@
   .ie-mobile-dock .ie-turn-tabs,
   .ie-mobile-dock .ie-tray-toggle,
   .ie-mobile-dock .ie-tray-expand,
-  .ie-mobile-dock .ie-mat-toggle,
   .ie-mobile-dock .ie-tray-decision-line { display: none; }
 
   /* A log card is a small inline chip, so on a phone it gets a taller visual

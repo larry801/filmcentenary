@@ -5,7 +5,6 @@ import {bi} from "./boardHelpers";
 import {phaseSteps} from "./phaseSteps";
 import {CHARTS, type ChartEntry} from "./ChartLightbox";
 import {ACTION_COSTS, ACTION_COST_ORDER, actionCostLabel, type ActionId} from "./actionAvailability";
-import {DashboardPanel} from "./DashboardPanel";
 import {ScorePanel} from "./ScorePanel";
 import {LogList} from "./LogList";
 import {useRovingTabs} from "./useRovingTabs";
@@ -16,7 +15,6 @@ export const CRT_ROWS: readonly number[] = [4, 3, 2, 1, 0, -1, -2, -3, -4];
 
 export interface ReferenceTablesProps extends ReferenceSlice {
   open: boolean;
-  mat?: React.ReactNode;
   onTab: (key: string) => void;
   anchor?: string | null;
   onOpenChart?: (chart: ChartEntry) => void;
@@ -26,21 +24,19 @@ export interface ReferenceTablesProps extends ReferenceSlice {
 
 export const ReferenceTables = (props: ReferenceTablesProps) => {
   const {
-    G, locale, t, viewer, active, war, gw, pending, handCounts, goalCounts, minorMarkerRows,
-    homeCardTitle, open, mat, anchor, onTab, onOpenChart, cardFaceMode = "svg",
+    G, locale, t, viewer, war, gw, pending, goalCounts,
+    open, anchor, onTab, onOpenChart, cardFaceMode = "svg",
   } = props;
   const labels = {
     sequence: bi(locale, "Steps", "流程"),
     costs: bi(locale, "Costs", "花费"),
     crt: bi(locale, "Combat", "战斗"),
     charts: bi(locale, "Charts", "图表"),
-    mat: bi(locale, "My mat", "我的面板"),
-    dashboard: bi(locale, "Powers", "各国"),
     scores: t.scores,
     log: bi(locale, "History", "记录"),
   };
   type Section = keyof typeof labels;
-  const keys = (Object.keys(labels) as Section[]).filter((key) => key !== "mat" || mat != null);
+  const keys = Object.keys(labels) as Section[];
   const selected = keys.find((key) => key === anchor) ?? "sequence";
   const roving = useRovingTabs(keys, selected, onTab);
   const tabs = React.useRef<HTMLDivElement>(null);
@@ -142,21 +138,6 @@ export const ReferenceTables = (props: ReferenceTablesProps) => {
 
       <section {...panel("scores")} className="ie-ref-section" data-testid="ie-ref-scores">
         <ScorePanel G={G} locale={locale} viewer={viewer} goalCounts={goalCounts}/>
-      </section>
-
-      {mat != null && (
-        <section {...panel("mat")} className="ie-ref-mat" data-testid="ie-ref-mat">
-          <h3 className="ie-ref-mat-title">{bi(locale, "Your display", "你的面板")}</h3>
-          {mat}
-        </section>
-      )}
-
-      <section {...panel("dashboard")} data-testid="ie-ref-dashboard">
-        <DashboardPanel
-          G={G} active={active} viewer={viewer} locale={locale} t={t}
-          handCounts={handCounts} goalCounts={goalCounts} homeCardTitle={homeCardTitle}
-          minorMarkerRows={minorMarkerRows}
-        />
       </section>
 
       <section {...panel("charts")} className="ie-ref-section" data-testid="ie-ref-charts">

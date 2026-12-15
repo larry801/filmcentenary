@@ -95,7 +95,7 @@ yarn serve          # 构建 + boardgame.io 服务器（多人）
 
 ### 回合面板与桌面布局（≥768 px）
 
-72 px 左侧导航（`DesktopNav.tsx`）直接打开右侧栏（`TurnPanel.tsx`）的页面；地图占据中间。再次点当前页或关闭按钮可把宽度还给地图。全屏且关闭侧栏时由紧凑地图控件接管。手机使用底部 dock 与 Orders 页签选择。
+72 px 左侧导航（`DesktopNav.tsx`）直接打开右侧栏（`TurnPanel.tsx`）的页面；地图占据中间。再次点当前页或关闭按钮可把宽度还给地图。全屏且关闭侧栏时由紧凑地图控件接管。导航工具区另有**玩家面板**按钮（`ie-nav-panel`），与档案栏共用右列并互斥：打开面板时收起档案栏，点档案页则收起面板。玩家面板分为「我的面板」（本席位`PlayerMat`）与「各国总览」（六国卡片）两页；观战者只有公开的各国总览。两页在同一个正文滚动容器内各记各的滚动位置，桌面关闭后仍挂载以保留位置。手机使用底部 dock 与 Orders 页签选择。
 
 - **Orders**：
   - **Actions**（`ie-orders-tab-actions`）：空间名与控制、合法行动（按费用排序，每项只渲染一次）、不可用行动折叠在 `ie-unavailable`（保留印刷原因；折叠状态记忆在 `ie_show_unavailable` 与显示菜单）。
@@ -116,13 +116,13 @@ yarn serve          # 构建 + boardgame.io 服务器（多人）
 
 **状态行**（`TrackStrip.tsx`，44 px）是唯一常驻框架：回合与年代、当前步骤与行动方（步骤标签的 `?` 打开对应规则）、热座席位标签、本方 VP/稳定/人力/工业、世界紧张点与“3：禁战”、五个同盟框、当前有限战争、手机 CP 徽标、`?` 与菜单。大战爆发后改为 `GW n`，隐去紧张点与同盟框。热座壳控件位于该菜单内，不再有第二条顶栏。
 
-**地图**（`MapPanel.tsx` / `map.tsx`）占据原面板列宽度；**浮动条**（`MapHud.tsx`）在左下保留席位、选择、Orders、Hand、显示、规则与日志入口；**玩家面板**（`PlayerMat.tsx`）完整复刻检查器首节 `ie-ref-mat` 与 dock 的 Mat 页，数值来自 `POWER_DEFS` 与引擎辅助函数。**Orders 面板**宽至 348 px，选单位或待决时打开，关闭时 `inert`。**手牌**（`HandTray.tsx`）为底部可滚动扇面，悬停放大、拖到合法区域或点击进检查器；展开可查看目标、展示牌与 CP 链，热座中每位玩家需自行翻开手牌。**参考抽屉**（`ReferenceDrawer.tsx`）从锚点打开，含玩家面板、CRT/费用/流程表、其他列强面板与九张印刷图表（`ChartLightbox.tsx` 全屏）；MPIT 矩阵在 Influence 页（`MpitPanel.tsx`），不在抽屉。
+**地图**（`MapPanel.tsx` / `map.tsx`）占据原面板列宽度；**浮动条**（`MapHud.tsx`）在左下保留席位、选择、Orders、Hand、显示、规则与日志入口，全屏时也提供玩家面板开关（`ie-map-hud-panel`）；**玩家面板**（`PlayerPanel.tsx` / `PlayerMat.tsx`）显示本席位面板与六国总览：顶部只有一个印刷面板入口（`ie-mat-display`），随后是国家特色条与规则、紧凑的数值摘要（VP、稳定、人力、工业等）、可折叠的详细轨道（`details[data-testid="ie-mat-details"]`）与完整个人信息（目标不截断）。**Orders 面板**宽至 348 px，选单位或待决时打开，关闭时 `inert`。**手牌**（`HandTray.tsx`）为底部可滚动扇面，悬停放大、拖到合法区域或点击进检查器；展开可查看目标、展示牌与 CP 链，热座中每位玩家需自行翻开手牌。**参考抽屉**（`ReferenceDrawer.tsx`）从锚点打开，只含 CRT/费用/流程表、分数、图表与日志等参考资料，不再含玩家面板或六国总览；九张印刷图表用 `ChartLightbox.tsx` 全屏查看；MPIT 矩阵在 Influence 页（`MpitPanel.tsx`），不在抽屉。
 
 空间行动统一由 `spaceActions`（`actionAvailability.ts`）计算：合法行为带费用按钮，被拒行动折叠在 `ie-unavailable` 并显示原因；不可逆操作经 `ConfirmButton.tsx` 两次点击（出 CP、事件、停牌/结束、结束外交、继续、宣战）；投降保留独立确认；其他操作读取 `confirmActions` 偏好（默认开启，失焦、Esc 或 5 秒后解除）。所有拒绝经 `doAction` 包装提示 `ie-toast`（本地等 400 ms、远程等 4 s 看 `_stateID` 是否推进），避免静默失败。
 
 ### 手机（<768 px）
 
-单列布局：44 px 状态行（步骤、席位标签、CP）、地图、唯一底部 dock `ie-mobile-dock`（`data-open`、`data-expanded`、`data-tab`、`data-decision`）。dock 栏含开关 `ie-mobile-toggle`、半屏/全屏 `ie-mobile-expand` 与页签 `orders|hand|mat|log`（战时加 `war`）；关闭 44 px（有待决时 56 px）、半屏 40 dvh、全屏 `calc(100dvh - 140px)`，短屏（≤699 px 高）为 44 dvh / `100dvh - 120px`。各页保持挂载，切换不丢状态。Orders 页签粘性分段控件；矩阵数值 44 px 触控目标；Hand、Mat 仅本席位可见，观战者只有 Orders 与 Log（战时有 War）。有待决/战斗/结果时 dock 自动开到半屏的 Orders，折叠后显示 `ie-mobile-decision-peek` 提示条，打开高度上限 50 dvh 且禁用全屏；☰ 菜单为整宽面板。
+单列布局：44 px 状态行（步骤、席位标签、CP）、地图、唯一底部 dock `ie-mobile-dock`（`data-open`、`data-expanded`、`data-tab`、`data-decision`）。dock 栏含开关 `ie-mobile-toggle`、半屏/全屏 `ie-mobile-expand` 与页签 `orders|hand|panel|log`（战时加 `war`）；关闭 44 px（有待决时 56 px）、半屏 40 dvh、全屏 `calc(100dvh - 140px)`，短屏（≤699 px 高）为 44 dvh / `100dvh - 120px`。各页保持挂载，切换不丢状态。Panel 页在 `TurnPanel` 内渲染粘性分页条（我的面板 / 各国总览，按钮至少 44 px）与唯一的正文滚动容器，两页各自记忆滚动位置；非 Panel 页仅隐藏正文而保留挂载。Hand 与本席位面板仅本席位可见；观战者只有 Orders、Log（战时有 War）及 Panel 的公开六国总览。Orders 页签粘性分段控件；矩阵数值 44 px 触控目标。有待决/战斗/结果时 dock 自动开到半屏的 Orders，折叠后显示 `ie-mobile-decision-peek` 提示条，打开高度上限 50 dvh 且禁用全屏；☰ 菜单为整宽面板。
 
 ## 数据布局
 

@@ -14,6 +14,9 @@ interface DesktopNavProps {
   privateSeat: boolean;
   handCount?: number;
   declarationWaiting: boolean;
+  /** The player panel occupies the right column while open. */
+  panelOpen: boolean;
+  onTogglePanel: () => void;
   onOpen: (page: MobileTab) => void;
   onCollapse: () => void;
   onClear: () => void;
@@ -32,7 +35,7 @@ interface Entry {
 
 export const DesktopNav = ({
   orders, page, open, decision, ownDecision, privateSeat, handCount, declarationWaiting,
-  onOpen, onCollapse, onClear, onReference,
+  panelOpen, onTogglePanel, onOpen, onCollapse, onClear, onReference,
 }: DesktopNavProps) => {
   const {locale, t, navalVisible, dealsVisible, influenceVisible, interceptVisible, pendingDeals} = orders;
   const labels = ordersLabels(t);
@@ -95,9 +98,10 @@ export const DesktopNav = ({
         <button type="button" data-testid="ie-nav-clear" onClick={onClear}>
           <Icon name="close"/>{bi(locale, "Clear", "清除选择")}
         </button>
-        {privateSeat && <button type="button" data-testid="ie-nav-mat" onClick={() => onReference("mat")}>
-          <Icon name="fort"/>{bi(locale, "Mat", "国家面板")}
-        </button>}
+        <button type="button" data-testid="ie-nav-panel" aria-expanded={panelOpen} aria-controls="ie-player-panel"
+          title={bi(locale, "My display and the six powers", "我的面板与各国总览")} onClick={onTogglePanel}>
+          <Icon name="fort"/>{bi(locale, "Player panel", "玩家面板")}
+        </button>
         <button type="button" data-testid="ie-nav-rules" onClick={() => onReference("rules:sequence")}>
           <Icon name="book-reference" size={20}/>{bi(locale, "Rules", "规则")}
         </button>

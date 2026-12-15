@@ -110,7 +110,10 @@ const html = (G: ImperialElegyState, playerID: string | null): string =>
     moves: {},
     playerID,
     handOpen: true,
-      expandHand: true,
+    expandHand: true,
+    // The suites read the board from static markup and cannot press the map's
+    // panel button, so the player panel starts open here.
+    playerPanelOpen: true,
   }));
 
 const buttonTag = (markup: string, testId: string): string =>
@@ -677,6 +680,46 @@ describe("Imperial Elegy board controls", () => {
     expect(spectator).not.toContain('data-testid="ie-nav-mat"');
     expect(spectator).toContain('data-testid="ie-orders-tab-actions"');
     expect(spectator).toContain('data-testid="ie-private-info"');
+  });
+
+  test("the player panel has its own button, offered to a seat and to a spectator", () => {
+    const seat = html(freshGame(), "0");
+    const panel = buttonTag(seat, "ie-nav-panel");
+    expect(panel).toContain('aria-expanded="true"');
+    expect(panel).toContain('aria-controls="ie-player-panel"');
+    expect(seat).toContain('data-testid="ie-player-panel"');
+    expect(seat).toContain('data-player-panel="true"');
+    // A spectator may open it: the panel falls back to the public overview.
+    const spectator = html(freshGame(), null);
+    expect(buttonTag(spectator, "ie-nav-panel")).toContain("玩家面板");
+    expect(spectator).toContain('data-tab="powers"');
+    expect(spectator).not.toContain('data-testid="ie-player-mat"');
+    expect(spectator).toContain("观战：仅显示六国公开总览。");
+  });
+
+  test("the panel starts closed on a live board, so the map keeps the table", () => {
+    const markup = renderToStaticMarkup(React.createElement(Board, {
+      G: freshGame(),
+      ctx: testCtx,
+      moves: {},
+      playerID: "0",
+    }));
+    expect(buttonTag(markup, "ie-nav-panel")).toContain('aria-expanded="false"');
+    // The panel stays mounted (hidden) so its bodies keep their scroll; the
+    // table's grid only gives it a column while it is open.
+    expect(markup).toMatch(/data-testid="ie-player-panel"[^>]*hidden/);
+    expect(markup).toContain('data-open="false"');
+    expect(markup).toContain('data-player-panel="false"');
+  });
+
+  test("the reference drawer no longer carries the mat or the six powers", () => {
+    const markup = html(freshGame(), "0");
+    // The reference drawer's own tabs stay; the two player-panel pages are gone.
+    expect(markup).toContain('data-testid="ie-ref-tab-sequence"');
+    expect(markup).not.toContain('data-testid="ie-ref-tab-mat"');
+    expect(markup).not.toContain('data-testid="ie-ref-tab-dashboard"');
+    // The old floating "Mat" tool is replaced by the panel button.
+    expect(markup).not.toContain("国家面板");
   });
 
   test("the phase buttons render in the dock bar, not the hand panel header", () => {

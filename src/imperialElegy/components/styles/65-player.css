@@ -1,0 +1,389 @@
+/* ---------------------------------------------------------------- national features + player panel */
+/* The feature cells come from `NationalFeatures.tsx`; the dock from `PlayerPanel.tsx`.
+   Both read their colour from the power tokens and their state from `data-state`,
+   so a rule's standing is always a word plus a colour, never colour alone. */
+
+.ie-features {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0 4px;
+  border-bottom: 1px solid var(--ie-rule);
+}
+
+.ie-features-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ie-features-title {
+  margin: 0;
+  font-size: var(--ie-font-sm);
+  font-weight: 600;
+  color: var(--ie-brass-soft);
+  letter-spacing: .02em;
+}
+
+.ie-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 4px;
+}
+
+.ie-feature {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 3px 6px 4px;
+  border: 1px solid var(--ie-rule-strong);
+  border-left-width: 3px;
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel);
+}
+
+/* The four standings: on, not yet, used, withheld. Each also prints its word. */
+.ie-feature[data-state="active"] { border-left-color: var(--ie-ok); background: var(--ie-panel-3); }
+.ie-feature[data-state="available"] { border-left-color: var(--ie-brass); }
+.ie-feature[data-state="spent"] { border-left-color: var(--ie-rule-strong); }
+.ie-feature[data-state="blocked"] { border-left-color: var(--ie-danger); }
+.ie-feature[data-state="info"] { border-left-color: var(--ie-focus-dark); }
+
+.ie-feature-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1px 6px;
+  min-width: 0;
+}
+
+/* A long caption wraps to a second line rather than being clipped: the state
+   badge always keeps its word and its place on the right. */
+.ie-feature-label {
+  min-width: 0;
+  font-size: var(--ie-font-xs);
+  color: var(--ie-on-dark-2);
+  overflow-wrap: anywhere;
+}
+
+.ie-feature-state {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  font-size: var(--ie-font-xs);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.ie-feature[data-state="active"] .ie-feature-state { border-color: var(--ie-ok); color: var(--ie-ok-text-dark); }
+.ie-feature[data-state="available"] .ie-feature-state { border-color: var(--ie-brass); color: var(--ie-brass-soft); }
+.ie-feature[data-state="spent"] .ie-feature-state { color: var(--ie-on-dark-muted); }
+.ie-feature[data-state="blocked"] .ie-feature-state { border-color: var(--ie-danger); color: var(--ie-danger-text-dark); }
+.ie-feature[data-state="info"] .ie-feature-state { border-color: var(--ie-focus-dark); color: var(--ie-focus-dark); }
+
+.ie-feature-value {
+  font-size: var(--ie-font-md);
+  font-weight: 700;
+  color: var(--ie-on-dark);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.ie-feature[data-state="spent"] .ie-feature-value { color: var(--ie-on-dark-muted); font-weight: 600; }
+.ie-feature[data-state="blocked"] .ie-feature-value { color: var(--ie-danger-text-dark); }
+
+.ie-feature-detail { font-size: var(--ie-font-xs); color: var(--ie-on-dark-2); line-height: 1.3; overflow-wrap: anywhere; }
+
+.ie-feature-reward { font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); line-height: 1.3; }
+
+.ie-feature-reward::before { content: "↳ "; }
+
+.ie-feature-progress { display: flex; align-items: center; gap: 6px; margin-top: 1px; }
+
+.ie-feature-progress-bar {
+  position: relative;
+  flex: 1 1 auto;
+  height: 5px;
+  min-width: 24px;
+  overflow: visible;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-table);
+}
+
+.ie-feature-progress-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-brass);
+}
+
+.ie-feature-progress[data-met="true"] .ie-feature-progress-bar > i { background: var(--ie-ok); }
+
+/* The trigger line: a tick across the bar at the threshold. */
+.ie-feature-progress-mark {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--ie-on-dark);
+  transform: translateX(-1px);
+}
+
+.ie-feature-progress-count {
+  flex: 0 0 auto;
+  font-size: var(--ie-font-xs);
+  color: var(--ie-on-dark-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ie-feature-rules { margin-top: 2px; font-size: var(--ie-font-xs); color: var(--ie-on-dark-2); }
+
+.ie-feature-rules > summary { cursor: pointer; }
+
+.ie-feature-rules ul { margin: 3px 0 0; padding-left: 14px; }
+
+.ie-feature-rules li { margin-bottom: 2px; line-height: 1.35; }
+
+/* Compact: the six-power cards, one tidy line per rule (label, figure, state). */
+.ie-feature-grid .ie-feature-compact,
+.ie-feature-summary .ie-feature-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "label value state";
+  align-items: baseline;
+  gap: 1px 6px;
+  padding: 2px 5px;
+}
+
+.ie-feature-compact .ie-feature-head { display: contents; }
+.ie-feature-compact .ie-feature-label { grid-area: label; }
+.ie-feature-compact .ie-feature-value {
+  grid-area: value;
+  font-size: var(--ie-font-xs);
+  line-height: 1.3;
+}
+.ie-feature-compact .ie-feature-state { grid-area: state; font-size: var(--ie-font-xs); }
+
+.ie-feature-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 3px;
+}
+
+.ie-feature-strip { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.ie-feature-chip {
+  padding: 0 5px;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-3);
+  font-size: var(--ie-font-xs);
+  color: var(--ie-on-dark-2);
+}
+
+.ie-feature-chip b { color: var(--ie-on-dark); font-variant-numeric: tabular-nums; }
+
+.ie-feature-chip[data-state="active"] { border-color: var(--ie-ok); }
+.ie-feature-chip[data-state="blocked"] { border-color: var(--ie-danger); }
+.ie-feature-chip[data-state="spent"] { color: var(--ie-on-dark-muted); }
+
+/* The mat's own sections: one heading per band of the panel. */
+.ie-mat-section {
+  margin: 2px 0 0;
+  padding-top: 2px;
+  border-top: 1px solid var(--ie-rule);
+  font-size: var(--ie-font-xs);
+  font-weight: 600;
+  color: var(--ie-brass-soft);
+  letter-spacing: .02em;
+}
+
+.ie-mat-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 4px;
+  margin: 0 0 2px;
+}
+
+.ie-mat-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--ie-rule);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel);
+}
+
+.ie-mat-stat > dt {
+  font-size: var(--ie-font-xs);
+  color: var(--ie-on-dark-muted);
+  overflow-wrap: anywhere;
+}
+
+.ie-mat-stat > dd {
+  margin: 0;
+  font-size: var(--ie-font-sm);
+  font-weight: 600;
+  color: var(--ie-on-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.ie-mat-stat-primary {
+  border-color: var(--ie-rule-strong);
+  background: var(--ie-panel-3);
+}
+
+.ie-mat-stat-primary > dt { color: var(--ie-on-dark-2); }
+
+.ie-mat-stat-primary > dd {
+  font-size: var(--ie-font-lg);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.ie-mat-autowin {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  font-size: var(--ie-font-xs);
+  color: var(--ie-on-dark-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ie-mat-autowin[data-reached="true"] { border-color: var(--ie-ok); color: var(--ie-ok-text-dark); font-weight: 600; }
+
+/* 详细轨道: folded detail under the scan layer. */
+.ie-mat-tracks-fold {
+  border-top: 1px solid var(--ie-rule);
+  padding-top: 2px;
+}
+
+.ie-mat-tracks-fold > summary {
+  min-height: 24px;
+  padding: 2px 0;
+  cursor: pointer;
+  font-size: var(--ie-font-xs);
+  font-weight: 600;
+  color: var(--ie-brass-soft);
+  letter-spacing: .02em;
+}
+
+.ie-mat-tracks-fold .ie-mat-grid { padding-top: 3px; }
+
+/* ---------------------------------------------------------------- player panel */
+.ie-player-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-md);
+  background: var(--ie-panel);
+  overflow: hidden;
+}
+
+.ie-player-panel[hidden] { display: none; }
+
+.ie-player-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ie-space-2);
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--ie-rule);
+}
+
+.ie-player-head h2 { margin: 0; font-size: var(--ie-font-md); color: var(--ie-brass-soft); }
+
+.ie-player-tabsrow {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  gap: var(--ie-space-1);
+  padding: var(--ie-space-2);
+  border-bottom: 1px solid var(--ie-rule);
+}
+
+.ie-player-tabs {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ie-space-1);
+}
+
+.ie-player-tabs .ie-btn { min-height: 32px; padding: 2px 4px; overflow-wrap: anywhere; white-space: normal; }
+
+/* The phone draws its own switch in the dock bar: the panel's strip folds away. */
+.ie-player-tabs:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+
+.ie-player-close {
+  flex: 0 0 auto;
+  width: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel);
+  color: var(--ie-brass-soft);
+  cursor: pointer;
+}
+
+.ie-player-close:hover { border-color: var(--ie-brass); background: var(--ie-panel-3); }
+
+.ie-player-spectator {
+  margin: 0;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--ie-rule);
+  font-size: var(--ie-font-xs);
+  color: var(--ie-on-dark-2);
+}
+
+.ie-player-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--ie-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ie-space-2);
+  scrollbar-width: thin;
+}
+
+.ie-player-body > [hidden] { display: none; }
+
+/* The mat owns scrollbars of its own in the map column; in the panel it is a page. */
+.ie-player-mat .ie-mat {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+
+.ie-player-mat .ie-mat-grid,
+.ie-player-mat .ie-mat-slots,
+.ie-player-mat .ie-mat-display { display: flex; }
+
+
+.ie-player-mat .ie-mat-track-boxes { display: flex; }
+
+.ie-player-mat .ie-mat-tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 4px; }
+
+.ie-player-mat .ie-mat-display { margin-left: auto; }
+
+.ie-player-powers { display: flex; flex-direction: column; gap: var(--ie-space-2); }
+
+.ie-dashboard-panel { grid-template-columns: minmax(0, 1fr); }
+
+.ie-dashboard-panel .ie-power { padding: 6px 8px; }
+
