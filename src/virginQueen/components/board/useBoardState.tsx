@@ -222,7 +222,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         return tab === undefined ? base : `${base} ${tab}`;
     };
     const canAct = myTurn && phase === "action" && !G.pendingNavalMoves && !G.pendingNavalOrder && !G.pendingPolishElection && !G.pendingEspionage && !G.pendingBattle && !G.pendingWithdraw && !G.pendingContinue && !G.pendingActivation && !G.pendingMinorWarDeclarations && !G.pendingMinorIntervention && !G.pendingCardEvent && !G.pendingTutorialEvent && !G.pendingPiracy && !G.pendingAction && !G.pendingIntercept && !G.pendingAbjuration && !G.gregorianResponse && !G.pendingBeacon && !G.pendingInterceptionOrder && !G.pendingCityRebels && !G.pendingTribute && !G.pendingMutiny && !G.pendingReliefSplit && !G.pendingRebelMove && !G.pendingForeignWar &&
-            !G.pendingNavigation && !G.pendingGouvernante && !G.pendingBlackQueen && !G.pendingTreasureFleet && !G.pendingConversion && !G.pendingScienceTreasure;
+            !G.pendingNavigation && !G.pendingGouvernante && !G.pendingNostradamus && !G.pendingBlackQueen && !G.pendingTreasureFleet && !G.pendingConversion && !G.pendingScienceTreasure;
     const vqCombatRetrieve = virginQueenCombatRetrieveOptions(G, playerID);
 
     /** Why an action mode is unavailable, or undefined when it can be picked. */
@@ -574,7 +574,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
     };
 
     const pendingPower = G.pendingPolishElection?.remaining[0] ?? G.gregorianResponse?.responder ?? G.pendingBeacon?.defender ?? G.pendingInterceptionOrder?.defender ?? G.pendingIntercept?.defender ?? actionResponder ?? piracyResponder ??
-        G.pendingNavigation?.holder ?? G.pendingGouvernante?.chooser ?? G.pendingBlackQueen?.power ?? G.pendingTreasureFleet?.power ??
+        G.pendingNavigation?.holder ?? G.pendingGouvernante?.chooser ?? G.pendingNostradamus?.power ?? G.pendingBlackQueen?.power ?? G.pendingTreasureFleet?.power ??
         G.pendingEspionage?.responding ?? G.pendingTribute?.target ?? G.pendingCardEvent?.responding ?? G.pendingTutorialEvent?.responding ?? G.pendingBattle?.responding ?? G.pendingWithdraw?.defender ?? G.pendingContinue?.power ?? G.pendingActivation?.ally ?? G.pendingBetrothal?.target ?? G.pendingRebelMove?.power ??
         G.pendingReliefSplit?.power ?? G.pendingForeignWar?.power ?? G.pendingMinorWarDeclarations?.remaining[0] ?? G.pendingMinorIntervention?.remaining[0] ??
         cityRebelsOwner ??

@@ -49,6 +49,10 @@ import {attemptNavalAvoidBattle, attemptNavalInterception, completeNavalIntercep
 import type {InterceptionCandidate} from "./navalCombat";
 import {offerInterception, resolveBeaconInterception} from "./interception";
 import {tutorialSpaceAllowed} from "./tutorial";
+import {dutchConversionMode, dutchConversionModes, defaultDutchConversionMode, unionArrasEligibleTargets} from "./unionArras";
+import type {DutchConversionMode} from "./unionArras";
+import {spanishRoadLeaderId, spanishRoadMilanIssue, spanishRoadPlayIssue, spanishRoadReachable} from "./spanishRoad";
+import {tridentineAreaPair} from "./religionAreas";
 import {LEADER_BY_ID, SEA_CAPTAIN_LEADER_BY_CAPTAIN, isNavalKind, leaderIsArmy, leaderIsNaval} from "./constant/leaders";
 import {
     CAPITAL_SPACES,
@@ -1377,7 +1381,7 @@ export const resolveGouvernanteConversion = chooseGouvernanteSpaces;
 
 /** #3 Spanish Road: place a regular in Milan and prepare one special move. */
 const resolveSpanishRoad = (G: VQGame, target?: string): void => {
-    if (G.spaces.milan?.control !== "spain") {
+    if (spanishRoadPlayIssue(G, target) !== undefined) {
         pushLog(G, "Spanish Road requires Spanish control of Milan.");
         return;
     }
@@ -1385,25 +1389,20 @@ const resolveSpanishRoad = (G: VQGame, target?: string): void => {
     G.spanishRoadAvailable = true;
     pushLog(G, "Spain adds a regular in Milan and prepares a Spanish Road move.");
     // Printed text: "and may move one army leader from any space to Milan."
-    if (target === undefined) return;
-    const leaderId = target.startsWith("leader:") || target.startsWith("move:")
-        ? target.slice(target.indexOf(":") + 1)
-        : target;
+    const leaderId = spanishRoadLeaderId(target);
+    if (leaderId === undefined) return;
     const state = G.leaders[leaderId];
     const def = LEADER_BY_ID[leaderId];
     const from = state?.location;
-    if (state === undefined || def === undefined || !leaderIsArmy(leaderId) || leaderId === "guise" ||
-        from === undefined || from === "milan" || from === "pool" || from === "dead" || from === "captured" ||
-        (G.spaces[from] === undefined && G.seaZones[from as keyof VQGame["seaZones"]] === undefined)) return;
-    const owner = leaderPower(G, leaderId);
-    if (owner !== undefined && owner !== "spain" && !allied(G, "spain", owner)) return;
+    if (state === undefined || def === undefined || from === undefined || G.spaces[from] === undefined) return;
     moveLeaders(G, from, "milan", [leaderId]);
     pushLog(G, `Spanish Road moves ${def.name} to Milan.`);
 };
 
 export const spanishRoadMove = (G: VQGame, ctx: Ctx, args: {to: string; units?: Partial<LandStack>; leaders?: string[]}): void | typeof INVALID_MOVE => {
     if (ctx.phase !== "action" || power(G, ctx) !== "spain" || G.spanishRoadAvailable !== true ||
-        G.spaces[args.to] === undefined || !friendlyControlled(G, "spain", args.to)) return INVALID_MOVE;
+        G.spaces[args.to] === undefined || !friendlyControlled(G, "spain", args.to) ||
+        spanishRoadMilanIssue(G) !== undefined) return INVALID_MOVE;
     const source = G.spaces.milan.land.spain;
     if (source === undefined) return INVALID_MOVE;
     const stack = {regular: args.units?.regular ?? source.regular, merc: args.units?.merc ?? 0, cav: args.units?.cav ?? 0};
@@ -1413,24 +1412,7 @@ export const spanishRoadMove = (G: VQGame, ctx: Ctx, args: {to: string; units?: 
     if (new Set(leaders).size !== leaders.length || leaders.some((id) => !availableLeaders.includes(id))) return INVALID_MOVE;
     const capacity = formationCapacity(leaders);
     if (landCount(stack) > capacity) return INVALID_MOVE;
-    const queue: {id: string; passes: number}[] = [{id: "milan", passes: 0}];
-    const seen = new Set(["milan:0"]);
-    let reachable = false;
-    while (queue.length > 0) {
-        const current = queue.shift()!;
-        if (current.id === args.to) {reachable = true; break;}
-        if (current.id !== "milan" && spaceHasEnemyLand(G, "spain", current.id)) continue;
-        for (const neighbor of landNeighbors(current.id)) {
-            if (G.spaces[neighbor.id] === undefined) continue;
-            const passes = current.passes + (neighbor.pass ? 1 : 0);
-            if (passes > 1) continue;
-            const key = `${neighbor.id}:${passes}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
-            queue.push({id: neighbor.id, passes});
-        }
-    }
-    if (!reachable) return INVALID_MOVE;
+    if (!spanishRoadReachable(G).has(args.to)) return INVALID_MOVE;
     const target = ensureLand(G, args.to, "spain");
     moveLandWithWalloons(source, target, stack);
     if (landCount(source) === 0) delete G.spaces.milan.land.spain;
@@ -2787,6 +2769,14 @@ export const startActionTurn = (G: VQGame, ctx: Ctx): void => {
         if (p === "england") delete G.hawkinsBonus;
     }
     G.impulse += 1;
+    // Card #3 FAQ: a leader whose space is under siege at the start of the
+    // impulse may not be recalled to Milan, even if the siege is later lifted.
+    G.leadersBesiegedAtImpulse = {
+        impulse: G.impulse,
+        leaders: Object.values(G.leaders)
+            .filter((leader) => G.spaces[leader.location]?.siege !== undefined)
+            .map((leader) => leader.id),
+    };
     G.powers[p].cp = 0;
     G.powers[p].cardPlayed = false;
     G.powers[p].treasurePlayed = false;
@@ -2959,53 +2949,12 @@ const resolveDragutFalls = (G: VQGame): void => {
     pushLog(G, "Dragut falls; Uluch Ali returns next turn and Spain gains 1 VP.");
 };
 
-const unionArrasEligibleTargets = (G: VQGame): string[] => SPACES.filter((def) => {
-    if (!isDutchTwoColorSpace(def) || G.spaces[def.id].unrest || G.spaces[def.id].siege !== undefined) return false;
-    const state = G.spaces[def.id];
-    const controllerEnemyOfSpain = (controller: Controller): boolean => {
-        if (controller === "spain") return false;
-        if (controller === "independent") return true;
-        if (isPower(controller)) return atWar(G, "spain", controller);
-        return atWarWithMinor(G, "spain", controller as MinorPower);
-    };
-    for (const owner of Object.keys(state.land) as Controller[]) {
-        const stack = state.land[owner as Power];
-        // All mercenaries in the Netherlands are removed before Spain chooses
-        // the five spaces, so enemy mercenaries alone do not disqualify a space.
-        if (stack !== undefined && stack.regular + stack.cav > 0 && controllerEnemyOfSpain(owner)) return false;
-    }
-    for (const owner of Object.keys(state.naval) as Controller[]) {
-        const stack = state.naval[owner as Power];
-        if (stack !== undefined && navalCount(stack) > 0 && controllerEnemyOfSpain(owner)) return false;
-    }
-    if (state.leaders.some((id) => {
-        const power = LEADER_BY_ID[id]?.power;
-        return power !== undefined && controllerEnemyOfSpain(power);
-    })) return false;
-    return true;
-}).map((def) => def.id);
-
-type DutchConversionMode = "control" | "religion";
-
 interface UnionArrasTarget {
     guardLimit: number;
     choices: {id: string; mode: DutchConversionMode}[];
     destination?: string;
     error?: string;
 }
-
-const dutchConversionMode = (token: string): DutchConversionMode | undefined => {
-    if (["control", "political", "politics", "spain"].includes(token)) return "control";
-    if (["religion", "religious", "catholic", "faith"].includes(token)) return "religion";
-    return undefined;
-};
-
-const defaultDutchConversionMode = (G: VQGame, id: string): DutchConversionMode => {
-    const state = G.spaces[id];
-    if (state.control === "protestant") return "control";
-    if (state.religion === "protestant") return "religion";
-    return "control";
-};
 
 /**
  * Parse #109 targets.  `guards:N` sets the Walloon Guard limit; selected
@@ -3044,7 +2993,9 @@ const parseUnionArrasTarget = (G: VQGame, target?: string): UnionArrasTarget => 
         if (paired !== undefined) {
             const id = paired[0];
             const mode = dutchConversionMode(paired[1] ?? "");
-            if (!eligibleSet.has(id) || mode === undefined) return {guardLimit, choices: [], error: "target"};
+            if (!eligibleSet.has(id) || mode === undefined || !dutchConversionModes(G, id).includes(mode)) {
+                return {guardLimit, choices: [], error: "target"};
+            }
             if (choices.some((choice) => choice.id === id)) return {guardLimit, choices: [], error: "target"};
             choices.push({id, mode, explicit: true});
             pendingMode = undefined;
@@ -3052,9 +3003,13 @@ const parseUnionArrasTarget = (G: VQGame, target?: string): UnionArrasTarget => 
         }
         const mode = dutchConversionMode(token);
         if (mode !== undefined) {
-            if (choices.length > 0 && !choices[choices.length - 1].explicit) {
-                choices[choices.length - 1].mode = mode;
-                choices[choices.length - 1].explicit = true;
+            const last = choices[choices.length - 1];
+            if (last !== undefined && !last.explicit) {
+                if (!dutchConversionModes(G, last.id).includes(mode)) {
+                    return {guardLimit, choices: [], error: "target"};
+                }
+                last.mode = mode;
+                last.explicit = true;
             } else {
                 pendingMode = mode;
             }
@@ -3062,7 +3017,13 @@ const parseUnionArrasTarget = (G: VQGame, target?: string): UnionArrasTarget => 
         }
         if (!eligibleSet.has(token)) return {guardLimit, choices: [], error: "target"};
         if (choices.some((choice) => choice.id === token)) return {guardLimit, choices: [], error: "target"};
-        choices.push({id: token, mode: pendingMode ?? defaultDutchConversionMode(G, token), explicit: pendingMode !== undefined});
+        const modes = dutchConversionModes(G, token);
+        if (pendingMode !== undefined && !modes.includes(pendingMode)) {
+            return {guardLimit, choices: [], error: "target"};
+        }
+        const chosenMode = pendingMode ?? defaultDutchConversionMode(G, token);
+        if (chosenMode === undefined) return {guardLimit, choices: [], error: "target"};
+        choices.push({id: token, mode: chosenMode, explicit: pendingMode !== undefined});
         pendingMode = undefined;
     }
     if (choices.length > 5) return {guardLimit, choices: [], error: "tooMany"};
@@ -3071,7 +3032,8 @@ const parseUnionArrasTarget = (G: VQGame, target?: string): UnionArrasTarget => 
     for (const id of eligible) {
         if (choices.length >= 5) break;
         if (!choices.some((choice) => choice.id === id)) {
-            choices.push({id, mode: defaultDutchConversionMode(G, id), explicit: false});
+            const mode = defaultDutchConversionMode(G, id);
+            if (mode !== undefined) choices.push({id, mode, explicit: false});
         }
     }
     return {guardLimit, choices: choices.map(({id, mode}) => ({id, mode})), destination};
@@ -3832,17 +3794,42 @@ const resolveMenendez = (G: VQGame, ctx: Ctx, target?: string): void => {
     }
 };
 
-const resolveNostradamus = (G: VQGame, ctx: Ctx, p: Power): void => {
-    const drawn = drawCards(G, ctx, p, p === "france" ? 8 : 4);
-    if (drawn.length === 0) return;
-    const best = drawn.slice().sort((a, b) => (cardById(b).cp ?? 0) - (cardById(a).cp ?? 0))[0];
+/** Return every drawn card except the chosen one and shuffle the deck. */
+const finishNostradamus = (G: VQGame, ctx: Ctx, p: Power, drawn: string[], keep: string): void => {
     for (const card of drawn) {
-        if (card === best) continue;
-        G.powers[p].cards = G.powers[p].cards.filter((id) => id !== card);
+        if (card === keep) continue;
+        const index = G.powers[p].cards.indexOf(card);
+        if (index >= 0) G.powers[p].cards.splice(index, 1);
         G.deck.push(card);
     }
     G.deck = shuffle(ctx, G.deck);
-    pushLog(G, `Nostradamus' Prophecies: ${powerLabel(p)} keeps a card and returns the rest.`);
+    pushLog(G, `Nostradamus' Prophecies: ${powerLabel(p)} keeps ${cardName(keep)} and returns the rest.`);
+};
+
+const resolveNostradamus = (G: VQGame, ctx: Ctx, p: Power): void => {
+    const drawn = drawCards(G, ctx, p, p === "france" ? 8 : 4);
+    if (drawn.length === 0) return;
+    const owner = ownerOf(G, p);
+    if (owner !== undefined) {
+        G.pendingNostradamus = {power: p, drawn};
+        if (ctx.events?.setActivePlayers !== undefined) {
+            eventsOf(ctx).setActivePlayers({value: {[owner]: "nostradamusChoice"}});
+        }
+        return;
+    }
+    const best = drawn.slice().sort((a, b) => (cardById(b).cp ?? 0) - (cardById(a).cp ?? 0))[0];
+    finishNostradamus(G, ctx, p, drawn, best);
+};
+
+/** #63: the executing player chooses which of the drawn cards to keep. */
+export const chooseNostradamusKeep = (G: VQGame, ctx: Ctx, args: {cardId?: string}): void | typeof INVALID_MOVE => {
+    if (moveError(G, "chooseNostradamusKeep", args) !== undefined) return INVALID_MOVE;
+    const pending = G.pendingNostradamus;
+    if (pending === undefined || ownerOf(G, pending.power) !== ctx.playerID) return INVALID_MOVE;
+    if (args.cardId === undefined || !pending.drawn.includes(args.cardId)) return INVALID_MOVE;
+    delete G.pendingNostradamus;
+    eventsOf(ctx).endStage();
+    finishNostradamus(G, ctx, pending.power, pending.drawn, args.cardId);
 };
 
 const resolveJohnKnox = (G: VQGame, p: Power, target?: string): void => {
@@ -4377,19 +4364,11 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
     } else if (cardId === "vq-055" && (target === "france" || target === "netherlands")) {
         resolveConversions(G, ctx, p, "protestant", target, 7, true, 0, {fivesAsSix: true}, true);
     } else if (cardId === "vq-070") {
-        // Printed text: "any two religious struggle areas".  The chosen area
-        // must be one of the two; the second is the remaining area with the
-        // most Protestant spaces, which keeps the automatic fallback sensible.
-        const struggle = ["england", "scotland", "netherlands", "france"] as const;
-        const chosenArea = target !== undefined && (struggle as readonly string[]).includes(target)
-            ? target as typeof struggle[number] : undefined;
-        const ranked = struggle
-            .map((id) => ({id, count: SPACES.filter((space) => space.area === id && G.spaces[space.id].religion === "protestant").length}))
-            .sort((a, b) => b.count - a.count);
-        const first = chosenArea ?? ranked[0].id;
-        const second = ranked.find((entry) => entry.id !== first)!.id;
-        resolveConversions(G, ctx, p, "catholic", first, 4, true);
-        resolveConversions(G, ctx, p, "catholic", second, 4, false);
+        // Printed text: "any two religious struggle areas" with a total of
+        // eight conversion attempts.  Rules 18.5: the attempts are one batch,
+        // not two four-die batches, so only one Unrest marker can be taken.
+        const areas = tridentineAreaPair(target) ?? (["england", "scotland"] as ReligionArea[]);
+        resolveConversions(G, ctx, p, "catholic", areas, 8, true);
     } else if (cardId === "vq-108") {
         // Printed text: a total of 6 Catholic conversion attempts split freely
         // between England and Scotland, with the first die counting as a 6.
@@ -4850,6 +4829,11 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
                 !givenOk || take.length === 0 || (chosen !== undefined && chosen !== "" && !take.includes(chosen))) return INVALID_MOVE;
         }
     }
+    if (args.asEvent === true && args.cardId === "vq-070" && tridentineAreaPair(args.target) === undefined) {
+        return INVALID_MOVE;
+    }
+    if (args.asEvent === true && cardHandler === "spanishRoad" &&
+        spanishRoadPlayIssue(G, args.target) !== undefined) return INVALID_MOVE;
     if (args.asEvent === true && cardHandler === "unionOfArras" && args.target !== undefined) {
         if (unionArrasTargetIssue(G, args.target) !== undefined) return INVALID_MOVE;
     }

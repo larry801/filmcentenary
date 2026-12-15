@@ -25,6 +25,9 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
         !["chooseGouvernanteSpaces", "chooseProtestantConversion", "resolveGouvernanteConversion"].includes(move)) {
         return "请先由新教选择要转化的法兰西地区。";
     }
+    if (G.pendingNostradamus !== undefined && move !== "chooseNostradamusKeep") {
+        return "请先选择诺查丹玛斯预言保留的卡牌。";
+    }
     if (G.pendingBlackQueen !== undefined &&
         !["chooseBlackQueen", "chooseBlackQueenCard", "resolveBlackQueenInspection"].includes(move)) {
         return "请先完成黑太后的手牌选择。";

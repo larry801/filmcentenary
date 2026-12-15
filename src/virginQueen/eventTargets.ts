@@ -1,6 +1,6 @@
 import {Controller, controllerName, isPower, MinorPower, minorName, Power, powerName, POWERS, spaceHomes, VQGame} from "./constant/general";
 import {cardById, cardName} from "./constant/cards";
-import {LEADER_BY_ID, leaderIsArmy, leaderName} from "./constant/leaders";
+import {LEADER_BY_ID, leaderName} from "./constant/leaders";
 import {MINOR_DIPLOMACY} from "./data/minorDiplomacy";
 import {WORLD_SETTLEMENT_BY_ID} from "./data/world";
 import {KEY_SPACES, SPACES, SPACE_BY_ID, spaceName} from "./mapData";
@@ -9,6 +9,8 @@ import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario
 import {atWar, allied, defenderLandCount, friendlyControlled, isCityRebelsTarget, isFortifiedSpace, knightsOfStJohnCanStrikeOttoman, knightsOfStJohnOnMap, landNeighbors, minorAvailable, ottomanTributeTargets, ownersWithLand, ownersWithNaval, rebellionTargets, totalLand, totalNaval, zonePorts} from "./util";
 import {inlandPortLink} from "./mapData";
 import i18n from "../constant/i18n";
+import {spanishRoadLeaderTargets, spanishRoadMilanIssue} from "./spanishRoad";
+import {tridentineAreaPairs} from "./religionAreas";
 
 type VQLocale = "en" | "zh_CN";
 
@@ -57,16 +59,9 @@ const colonyOption = (id: string): EventTargetOption => {
 export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): EventTargetOption[] => {
     switch (cardId) {
         case "vq-003": {
-            if (G.spaces.milan?.control !== "spain") return [autoOption()];
-            return [autoOption(), ...Object.values(G.leaders)
-                .filter((leader) => leader.id !== "guise" && leaderIsArmy(leader.id) &&
-                    (LEADER_BY_ID[leader.id]?.power === "spain" || (() => {
-                        const pw = LEADER_BY_ID[leader.id]?.power;
-                        return pw !== undefined && allied(G, "spain", pw);
-                    })()) &&
-                    leader.location !== "pool" && leader.location !== "dead" && leader.location !== "captured" &&
-                    G.spaces[leader.location] !== undefined)
-                .map((leader) => ({value: leader.id, label: leaderName(leader.id, locale())}))];
+            if (spanishRoadMilanIssue(G) !== undefined) return [autoOption()];
+            return [autoOption(), ...spanishRoadLeaderTargets(G)
+                .map((id) => ({value: id, label: leaderName(id, locale())}))];
         }
         case "vq-015":
             return Object.keys(G.worldCaptains).map(captainOption);
@@ -261,7 +256,10 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
             return options;
         }
         case "vq-070": {
-            return ["england", "scotland", "netherlands", "france"].map(areaOption);
+            return tridentineAreaPairs().map(([first, second]) => ({
+                value: `${first}:${second}`,
+                label: `${areaOption(first).label} + ${areaOption(second).label}`,
+            }));
         }
         case "vq-071": {
             return POWERS

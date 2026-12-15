@@ -11,6 +11,7 @@ import {PendingAbjurationPanel} from "./board/PendingPanels/AbjurationPanel";
 import {PendingCityRebelsPanel} from "./board/PendingPanels/CityRebelsPanel";
 import {PendingConversionPanel} from "./board/PendingPanels/ConversionPanel";
 import {PendingGouvernantePanel} from "./board/PendingPanels/GouvernantePanel";
+import {PendingNostradamusPanel} from "./board/PendingPanels/NostradamusPanel";
 import {PendingBlackQueenPanel} from "./board/PendingPanels/BlackQueenPanel";
 import {PendingScienceTreasurePanel} from "./board/PendingPanels/ScienceTreasurePanel";
 import {PendingGregorianPanel} from "./board/PendingPanels/GregorianPanel";
@@ -149,6 +150,7 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
             selectedPower={selectedAbjurationPower} onSelect={setSelectedAbjurationPower}/>;
         if (G.pendingCityRebels) return <PendingCityRebelsPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingConversion) return <PendingConversionPanel G={G} moves={moves} playerID={playerID} ctx={ctx}/>;
+        if (G.pendingNostradamus) return <PendingNostradamusPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingGouvernante) return <PendingGouvernantePanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingScienceTreasure) return <PendingScienceTreasurePanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingMutiny) return <PendingMutinyPanel G={G} moves={moves} playerID={playerID}/>;

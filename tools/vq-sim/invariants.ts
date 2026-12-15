@@ -643,6 +643,7 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
     if (G.pendingEspionage !== undefined) return G.pendingEspionage.responding;
     if (G.pendingNavigation !== undefined) return G.pendingNavigation.holder;
     if (G.pendingGouvernante !== undefined) return G.pendingGouvernante.chooser;
+    if (G.pendingNostradamus !== undefined) return G.pendingNostradamus.power;
     if (G.pendingBlackQueen !== undefined) return G.pendingBlackQueen.power;
     if (G.pendingTreasureFleet !== undefined) return G.pendingTreasureFleet.power;
     if (G.pendingCardEvent !== undefined) {

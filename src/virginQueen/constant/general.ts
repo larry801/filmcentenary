@@ -852,6 +852,14 @@ export interface VQGame {
         playedBy: Power;
     };
     /**
+     * #63 Nostradamus' Prophecies: the drawn cards stay in hand until the
+     * executing player chooses the one to keep; the rest are shuffled back.
+     */
+    pendingNostradamus?: {
+        power: Power;
+        drawn: string[];
+    };
+    /**
      * #80 The Black Queen option 3: the target's hand has been inspected and
      * France must choose between taking a random non-home card or drawing two.
      */
@@ -1339,6 +1347,8 @@ export interface VQGame {
      */
     patronagePreference?: Partial<Record<Power, "vp" | "bonus">>;
     spanishRoadAvailable?: boolean;
+    /** Army leaders in a besieged space at the start of this impulse (#3 FAQ). */
+    leadersBesiegedAtImpulse?: {impulse: number; leaders: string[]};
     /** Beacon Fires: next interception by this power succeeds and gains +2 dice. */
     navalDiceBonus?: {power: Power; amount: number};
     /** Naval units loaned to an ally for one turn (rule 9.2). */

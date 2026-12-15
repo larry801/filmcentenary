@@ -153,6 +153,12 @@ const stageDecision = (
             }
             return {move: "chooseGouvernanteSpaces", args: [{spaces: eligible.slice(0, needed)}]};
         }
+        case "nostradamusChoice": {
+            const pending = G.pendingNostradamus;
+            if (pending === undefined || pending.drawn.length === 0) return undefined;
+            const card = pick(pending.drawn, chaos, rng) ?? pending.drawn[0];
+            return {move: "chooseNostradamusKeep", args: [{cardId: card}]};
+        }
         case "blackQueenChoice": {
             const pending = G.pendingBlackQueen;
             if (pending === undefined) return undefined;

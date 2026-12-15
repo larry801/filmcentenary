@@ -373,6 +373,7 @@ export const describeState = (G: VQGame, ctx: Ctx): string => {
     const pending = [
         ["battle", G.pendingBattle !== undefined], ["espionage", G.pendingEspionage !== undefined],
         ["navigation", G.pendingNavigation !== undefined], ["gouvernante", G.pendingGouvernante !== undefined],
+        ["nostradamus", G.pendingNostradamus !== undefined],
         ["blackQueen", G.pendingBlackQueen !== undefined],
         ["treasureFleet", G.pendingTreasureFleet !== undefined],
         ["cardEvent", G.pendingCardEvent !== undefined], ["tutorialEvent", G.pendingTutorialEvent !== undefined],

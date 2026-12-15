@@ -120,6 +120,7 @@ import {
     chooseCityRebelsLoss,
     chooseScienceTreasureBonus,
     chooseGouvernanteSpaces,
+    chooseNostradamusKeep,
     chooseBlackQueen,
     chooseBlackQueenCard,
     resolveBlackQueenInspection,
@@ -260,6 +261,7 @@ const choiceStages = reviewedStages({
     navigationResponse: {moves: {...conversionChoiceMoves, respondNavigation, chooseNavigationResponse, declineNavigationResponse, playCard}},
     treasureFleetChoice: {moves: {...conversionChoiceMoves, respondTreasureFleetReroll, chooseTreasureFleetReroll, resolveTreasureFleetReroll, declineTreasureFleetReroll, keepTreasureFleetReroll}},
     gouvernanteChoice: {moves: {...conversionChoiceMoves, chooseGouvernanteSpaces, chooseProtestantConversion, resolveGouvernanteConversion}},
+    nostradamusChoice: {moves: {...conversionChoiceMoves, chooseNostradamusKeep}},
     blackQueenChoice: {moves: {...conversionChoiceMoves, chooseBlackQueen, chooseBlackQueenCard, resolveBlackQueenInspection}},
     cardEvent: {moves: {...conversionChoiceMoves, chooseCardEvent}},
     activateMajor: {moves: {...conversionChoiceMoves, chooseMajorActivation}},
@@ -351,6 +353,12 @@ export const VirginQueenGameDef: Game<VQGame> = {
         delete r.victoryBasis;
         if (r.pendingCardEvent?.kind === "cancelEvent" && ownerOf(G, r.pendingCardEvent.responding) !== playerID) {
             delete r.pendingCardEvent.responseCard;
+        }
+        // #63: the drawn cards are private until the executing player chooses
+        // which one to keep.
+        if (r.pendingNostradamus !== undefined &&
+            (playerID === null || ownerOf(G, r.pendingNostradamus.power) !== playerID)) {
+            r.pendingNostradamus.drawn = [];
         }
         if (r.pendingEspionage) {
             delete r.pendingEspionage.walsinghamReturn;
@@ -524,6 +532,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
     chooseCityRebelsLoss,
     chooseScienceTreasureBonus,
     chooseGouvernanteSpaces,
+    chooseNostradamusKeep,
     chooseBlackQueen,
     chooseBlackQueenCard,
     resolveBlackQueenInspection,
