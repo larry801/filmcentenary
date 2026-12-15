@@ -342,7 +342,7 @@ const beginResponses = (G: VQGame, ctx: Ctx): void => {
     else resolveRoll(G, ctx);
 };
 
-export const startEspionage = (G: VQGame, ctx: Ctx, kind: "intelligence" | "assassination" | "rebellion", args: {target?: string; cp?: number; event?: string; deferredEvent?: PendingEspionage["deferredEvent"]}): void | typeof INVALID_MOVE => {
+export const startEspionage = (G: VQGame, ctx: Ctx, kind: "intelligence" | "assassination" | "rebellion", args: {target?: string; cp?: number; event?: string; deferredEvent?: PendingEspionage["deferredEvent"]; attackBonus?: number}): void | typeof INVALID_MOVE => {
     const power = actingPower(G, ctx.currentPlayer);
     const cp = kind === "intelligence" ? 2 : args.cp!;
     const targetPower = kind === "intelligence" ? args.target as Power : kind === "rebellion" || args.target === "elizabeth" ? "england" :
@@ -358,7 +358,8 @@ export const startEspionage = (G: VQGame, ctx: Ctx, kind: "intelligence" | "assa
     if (kind !== "intelligence") G.assassinationUsed.push(power);
     G.pendingEspionage = {kind, power, targetPower, target: args.target, cp, responding: power, step: "responses", remaining: 0, used: [],
         ...(args.event !== undefined ? {event: args.event} : {}),
-        ...(args.deferredEvent !== undefined ? {deferredEvent: args.deferredEvent} : {})};
+        ...(args.deferredEvent !== undefined ? {deferredEvent: args.deferredEvent} : {}),
+        ...(args.attackBonus !== undefined ? {attackBonus: args.attackBonus} : {})};
     beginResponses(G, ctx);
 };
 

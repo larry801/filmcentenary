@@ -6,7 +6,7 @@ import {WORLD_SETTLEMENTS} from "./data/world";
 import {SPACE_BY_ID, SPACES, spaceName} from "./mapData";
 import {isActivatedMajor, ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
-import {minorAvailable, rebellionTargets} from "./util";
+import {capitalSpacesFor, isFortifiedSpace, minorAvailable, rebellionTargets} from "./util";
 import {espionageAvailable, informantCutTargets} from "./espionage";
 import {canPlayHolyLeague} from "./holyLeague";
 import {recruitmentOptions} from "./cardEvents";
@@ -189,7 +189,7 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
         }
         case "vq-022": {
             branches.push(branch("draw", text("抽 2 张牌（下年 -1）", "Draw 2 (one fewer next year)"), () => "draw"));
-            if (power !== "hre" && !(power === "ottoman" && !G.suezDone)) {
+            if (power !== "hre") {
                 const captains = G.powers[power].seaCaptains.filter((id) => G.worldCaptains[id] === undefined);
                 if (captains.length > 0) {
                     branches.push(branch("colonist", text("组建殖民远征并 +3 CP", "Launch a colonist expedition and gain 3 CP"),
@@ -214,7 +214,7 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
                     leaderIsArmy(leader.id) && leader.location !== "pool" && leader.location !== "dead" && G.spaces[leader.location] !== undefined));
             if (returnTargets.length > 0) {
                 branches.push(branch("return", text("跳过行动轮并归还将领", "Skip the action round and return a commander"),
-                    (values) => `${values.power}:return${values.leader === undefined || values.leader === "" ? "" : `:${values.leader}`}`, [
+                    (values) => `${values.power}:return${values.leader === undefined || values.leader === "" ? "" : `:${values.leader}`}${values.city === undefined || values.city === "" ? "" : `${values.leader === undefined || values.leader === "" ? ":" : ""}:${values.city}`}`, [
                         param("power", text("目标势力", "Target power"), () => powerOptions(returnTargets)),
                         param("leader", text("归还将领（可选）", "Commander to return (optional)"), (values) => {
                             const target = values.power as Power | undefined;
@@ -224,6 +224,15 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
                                     leaderIsArmy(leader.id) && leader.location !== "pool" &&
                                     leader.location !== "dead" && G.spaces[leader.location] !== undefined)
                                 .map((leader) => leader.id));
+                        }, true),
+                        param("city", text("归还城市（可选）", "Return city (optional)"), (values) => {
+                            const target = values.power as Power | undefined;
+                            if (target === undefined) return [];
+                            const ids = [...new Set([
+                                ...capitalSpacesFor(G, target),
+                                ...SPACES.filter((space) => spaceHomes(space).includes(target) && isFortifiedSpace(G, space.id)).map((space) => space.id),
+                            ])];
+                            return ids.map((id) => ({value: id, label: spaceName(id, locale())}));
                         }, true),
                     ]));
             }
@@ -436,6 +445,8 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
                 const espionageTargets = espionagePowers(G, power);
                 branches.push(branch("spy", text("派遣密探并进行间谍行动", "Send a spy and run an espionage action"),
                     (values) => `spy:${values.power}`, [param("power", text("目标势力", "Target power"), () => powerOptions(espionageTargets))]));
+                branches.push(branch("plant", text("放置密探并抽一张牌", "Plant an operative and draw a card"),
+                    (values) => `plant:${values.power}`, [param("power", text("目标势力", "Target power"), () => powerOptions(espionageTargets))]));
                 branches.push(branch("agents", text("派遣密探并抽一张牌", "Send agents and draw a card"), () => "agents"));
                 branches.push(branch("inspectTake", text("检视手牌并随机取一张", "Inspect the hand and take a random card"),
                     (values) => values.power, [param("power", text("目标势力", "Target power"), () => powerOptions(espionageTargets))]));

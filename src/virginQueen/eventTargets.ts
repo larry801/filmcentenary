@@ -1,11 +1,12 @@
 import {Controller, controllerName, isPower, MinorPower, minorName, Power, powerName, POWERS, spaceHomes, VQGame} from "./constant/general";
 import {cardById} from "./constant/cards";
+import {LEADER_BY_ID, leaderIsArmy, leaderName} from "./constant/leaders";
 import {MINOR_DIPLOMACY} from "./data/minorDiplomacy";
 import {WORLD_SETTLEMENT_BY_ID} from "./data/world";
 import {KEY_SPACES, SPACES, SPACE_BY_ID, spaceName} from "./mapData";
 import {ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
-import {atWar, allied, defenderLandCount, friendlyControlled, isCityRebelsTarget, isFortifiedSpace, landNeighbors, minorAvailable, ottomanTributeTargets, ownersWithLand, ownersWithNaval, totalLand, totalNaval, zonePorts} from "./util";
+import {atWar, allied, defenderLandCount, friendlyControlled, isCityRebelsTarget, isFortifiedSpace, landNeighbors, minorAvailable, ottomanTributeTargets, ownersWithLand, ownersWithNaval, rebellionTargets, totalLand, totalNaval, zonePorts} from "./util";
 import {inlandPortLink} from "./mapData";
 import i18n from "../constant/i18n";
 
@@ -55,6 +56,32 @@ const colonyOption = (id: string): EventTargetOption => {
  */
 export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): EventTargetOption[] => {
     switch (cardId) {
+        case "vq-003": {
+            if (G.spaces.milan?.control !== "spain") return [autoOption()];
+            return [autoOption(), ...Object.values(G.leaders)
+                .filter((leader) => leader.id !== "guise" && leaderIsArmy(leader.id) &&
+                    (LEADER_BY_ID[leader.id]?.power === "spain" || (() => {
+                        const pw = LEADER_BY_ID[leader.id]?.power;
+                        return pw !== undefined && allied(G, "spain", pw);
+                    })()) &&
+                    leader.location !== "pool" && leader.location !== "dead" && leader.location !== "captured" &&
+                    G.spaces[leader.location] !== undefined)
+                .map((leader) => ({value: leader.id, label: leaderName(leader.id, locale())}))];
+        }
+        case "vq-015":
+            return Object.keys(G.worldCaptains).map(captainOption);
+        case "vq-058": {
+            return rebellionTargets(G).filter((id) => SPACE_BY_ID[id]?.area === "france").map((id) => spaceOption(id));
+        }
+        case "vq-103": {
+            return SPACES.filter((space) => space.area === "netherlands" && G.spaces[space.id].control === "protestant" &&
+                [...Object.keys(G.spaces[space.id].land), ...Object.keys(G.spaces[space.id].naval)]
+                    .every((controller) => controller === "protestant" || !isPower(controller)) &&
+                G.spaces[space.id].leaders.every((id) => {
+                    const pw = LEADER_BY_ID[id]?.power;
+                    return pw === undefined || pw === "protestant";
+                })).map((space) => spaceOption(space.id));
+        }
         case "vq-002": {
             // Spain, the HRE and Venice; Venice is a minor power with no seat,
             // so its label comes from the minor-power table.  The shared helper
@@ -118,7 +145,7 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
                     // enemy.  Without this the drawer offered "Spain + HRE",
                     // which declared war on the HRE itself.
                     if (ally === "hre" || enemy === "hre" || ally === enemy || !atWar(G, ally, enemy) ||
-                        allied(G, "hre", enemy)) continue;
+                        atWar(G, "hre", ally) || atWar(G, "hre", enemy) || allied(G, "hre", enemy)) continue;
                     options.push({value: `${ally}:${enemy}`,
                         label: `${powerName(ally, locale())} + ${powerName(enemy, locale())}`});
                 }
@@ -128,6 +155,12 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
         case "vq-043":
         case "vq-045": {
             return Object.keys(G.worldCaptains).map(captainOption);
+        }
+        case "vq-069": {
+            return [
+                {value: "rebel", label: text("新教在尼德兰煽动叛乱", "Protestant rebellion in the Netherlands")},
+                {value: "seize", label: text("西班牙随机抽取新教手牌", "Spain draws a random Protestant card")},
+            ];
         }
         case "vq-044": {
             const capture = G.lastCapture;

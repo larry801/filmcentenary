@@ -13,12 +13,19 @@ const context = (): Ctx => ({
 const game = (): VQGame => setupGame({...context(), phase: "action"} as Ctx);
 
 describe("Drake/Hawkins companion damage", () => {
-    it("loses the companion before eliminating the main captain", () => {
+    it("damages each captain before removing a sea captain (#106)", () => {
         const G = game();
         G.worldCaptains.drake = {power: "england", location: "northAtlantic", damaged: false, colony: false, companion: "hawkins"};
 
         expect(navigationCheck(G, context(), "drake")).toBe(true);
+        expect(G.worldCaptains.drake).toBeDefined();
+        expect(G.worldCaptains.drake.companion).toBe("hawkins");
+        expect(G.worldCaptains.drake.damaged).toBe(true);
+        expect(G.worldCaptains.drake.companionDamaged).toBe(true);
 
+        // With both captains already damaged, the next elimination removes
+        // the companion first.
+        expect(navigationCheck(G, context(), "drake")).toBe(true);
         expect(G.worldCaptains.drake).toBeDefined();
         expect(G.worldCaptains.drake.companion).toBeUndefined();
     });
