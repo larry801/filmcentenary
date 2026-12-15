@@ -8,8 +8,10 @@ test("the reference shows one page at a time and reopens on the current step", a
     const open = page.getByTestId("ie-open-reference");
     await open.tap();
     await expect(drawer.getByTestId("ie-ref-sequence")).toBeVisible();
+    // My mat and Powers are the player panel's, not the drawer's.
     await expect(drawer.getByTestId("ie-ref-tab-mat")).toHaveCount(0);
-    for (const key of ["costs", "crt", "charts", "dashboard", "scores", "log"]) {
+    await expect(drawer.getByTestId("ie-ref-tab-dashboard")).toHaveCount(0);
+    for (const key of ["costs", "crt", "charts", "scores", "log"]) {
         const tab = drawer.getByTestId(`ie-ref-tab-${key}`);
         await expect(tab).toBeInViewport({ratio: 1});
         await tab.tap();
@@ -32,12 +34,12 @@ test("all five dock tabs fit in both languages and can be tapped without scrolli
 
     await page.getByTestId("ie-menu-toggle").tap();
     await page.getByTestId("ie-site-locale").tap();
-    await expect(tabs).toHaveText(["Orders", "Hand", "Mat", "Log", "War"]);
+    await expect(tabs).toHaveText(["Orders", "Hand", "Panel", "Log", "War"]);
     const barBox = (await bar.boundingBox())!;
     const expandBox = (await dock.getByTestId("ie-mobile-expand").boundingBox())!;
     expect(expandBox.x + expandBox.width).toBeLessThanOrEqual(320);
 
-    for (const key of ["war", "log", "mat", "hand", "orders"]) {
+    for (const key of ["war", "log", "panel", "hand", "orders"]) {
         const tab = dock.getByTestId(`ie-mobile-tab-${key}`);
         const box = (await tab.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(44);
@@ -46,7 +48,56 @@ test("all five dock tabs fit in both languages and can be tapped without scrolli
         await tab.tap();
         await expect(dock).toHaveAttribute("data-open", "true");
         await expect(dock).toHaveAttribute("data-tab", key);
+        if (key === "panel") {
+            // The player panel's two bodies switch inside the sheet.
+            const body = dock.getByTestId("ie-player-body");
+            await expect(body).toBeVisible();
+            await expect(dock.getByTestId("ie-player-tab-mat")).toBeVisible();
+            for (const switchTab of ["ie-player-tab-mat", "ie-player-tab-powers"]) {
+                const switchBox = (await dock.getByTestId(switchTab).boundingBox())!;
+                expect(switchBox.height).toBeGreaterThanOrEqual(44);
+            }
+            await dock.getByTestId("ie-player-tab-powers").tap();
+            await expect(dock.getByTestId("ie-power-GE")).toBeVisible();
+            await dock.getByTestId("ie-player-tab-mat").tap();
+            await expect(dock.getByTestId("ie-national-features")).toBeVisible();
+            // Neither body overflows the sheet sideways at 320px.
+            expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        } else {
+            // The panel body stays mounted for state, but only Panel draws it.
+            await expect(dock.getByTestId("ie-player-body")).toBeHidden();
+        }
     }
+});
+
+test("the panel's two pages remember their own scroll", async ({page}) => {
+    await page.goto("/localIE");
+    const dock = page.getByTestId("ie-mobile-dock");
+    await dock.getByTestId("ie-mobile-tab-panel").tap();
+    const body = dock.getByTestId("ie-player-body");
+    const frame = () => page.evaluate(() => new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    }));
+    await expect(body).toBeVisible();
+    await body.evaluate((el) => { el.scrollTop = 240; });
+    await frame();
+    expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+    await dock.getByTestId("ie-player-tab-powers").tap();
+    await frame();
+    await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(0);
+    await body.evaluate((el) => { el.scrollTop = 160; });
+    await frame();
+    expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+    await dock.getByTestId("ie-player-tab-mat").tap();
+    await frame();
+    await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+    // Leaving the Panel tab and returning keeps the reader's place too.
+    await dock.getByTestId("ie-mobile-tab-log").tap();
+    await expect(body).toBeHidden();
+    await dock.getByTestId("ie-mobile-tab-panel").tap();
+    await frame();
+    await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
 });
 
 for (const fullscreen of [false, true]) {

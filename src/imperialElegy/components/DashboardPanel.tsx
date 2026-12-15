@@ -65,31 +65,50 @@ export const PowerOverviewCard = ({G, power: p, active, viewer, locale, t, handC
       </div>
       {/* The seat's own rules lead the card, then the public counters. */}
       <NationalFeatureSummary G={G} power={p} locale={locale}/>
-      <div className="ie-power-stat">
-        <span>{t.stability} {state.stability}</span>
-        <span>{t.manpower} {state.manpower}{state.secondaryManpower !== undefined ? `/${state.secondaryManpower}` : ""}</span>
-        <span>{t.industry} {state.industry}</span>
-        <span>{t.territorialKeys} {state.territorialKeys}</span>
-        <span>{t.colonialKeys} {state.colonialKeys}</span>
-        <span
-          data-testid={`ie-dash-projection-${p}`}
-          data-leader={projection.dominates ? "true" : undefined}
-          title={`${projection.detail} — ${projection.standing}`}
-        >
-          {bi(locale, "Power projection", "力量投射")} {projection.dominates ? <b>{projection.value}</b> : projection.value}
-        </span>
-        {state.arabKeys !== undefined && <span>{t.arabKeys} {state.arabKeys}</span>}
-        <span>{t.vp} {state.vp}</span>
-        <span>{t.reserves} {state.reserves.length}</span>
-        {/* 25.1 discards every action card at the outbreak, so hand size
-            (and the 12.14 chain chip) stops printing in the Great War. */}
-        {!G.gw?.active && <span data-testid={`ie-dash-hand-${p}`}>{t.hand} {handCounts[p] ?? state.hand.length}</span>}
-        <span>{t.goals} {goalCounts[p] ?? state.goals.length}</span>
-        {/* 8.0's track freezes into `G.gw`'s rosters at the outbreak. */}
-        {!G.gw?.active && (
-          <span data-testid={`ie-dash-mpit-${p}`}>{t.mpit} {state.mpit.te}/{state.mpit.ta}/{state.mpit.neutral}</span>
-        )}
-      </div>
+      <dl className="ie-power-stats" data-testid={`ie-power-stats-${p}`}>
+        {/* The figures a player compares sideways first. */}
+        <div className="ie-power-stats-primary">
+          <div className="ie-power-metric"><dt>{t.stability}</dt><dd>{state.stability}</dd></div>
+          <div className="ie-power-metric">
+            <dt>{t.manpower}</dt>
+            <dd>{state.manpower}{state.secondaryManpower !== undefined ? `/${state.secondaryManpower}` : ""}</dd>
+          </div>
+          <div className="ie-power-metric"><dt>{t.industry}</dt><dd>{state.industry}</dd></div>
+          <div className="ie-power-metric"><dt>{t.vp}</dt><dd>{state.vp}</dd></div>
+        </div>
+        {/* The rest of the public record, in a quieter two-column grid. */}
+        <div className="ie-power-stats-secondary">
+          <div className="ie-power-metric"><dt>{t.territorialKeys}</dt><dd>{state.territorialKeys}</dd></div>
+          <div className="ie-power-metric"><dt>{t.colonialKeys}</dt><dd>{state.colonialKeys}</dd></div>
+          {state.arabKeys !== undefined && (
+            <div className="ie-power-metric"><dt>{t.arabKeys}</dt><dd>{state.arabKeys}</dd></div>
+          )}
+          <div
+            className="ie-power-metric"
+            data-testid={`ie-dash-projection-${p}`}
+            data-leader={projection.dominates ? "true" : undefined}
+            title={`${projection.detail} — ${projection.standing}`}
+          >
+            <dt>{bi(locale, "Power projection", "力量投射")}</dt>
+            <dd>{projection.dominates ? <b>{projection.value}</b> : projection.value}</dd>
+          </div>
+          <div className="ie-power-metric"><dt>{t.reserves}</dt><dd>{state.reserves.length}</dd></div>
+          {/* 25.1 discards every action card at the outbreak, so hand size
+              (and the 12.14 chain chip) stops printing in the Great War. */}
+          {!G.gw?.active && (
+            <div className="ie-power-metric" data-testid={`ie-dash-hand-${p}`}>
+              <dt>{t.hand}</dt><dd>{handCounts[p] ?? state.hand.length}</dd>
+            </div>
+          )}
+          <div className="ie-power-metric"><dt>{t.goals}</dt><dd>{goalCounts[p] ?? state.goals.length}</dd></div>
+          {/* 8.0's track freezes into `G.gw`'s rosters at the outbreak. */}
+          {!G.gw?.active && (
+            <div className="ie-power-metric" data-testid={`ie-dash-mpit-${p}`}>
+              <dt>{t.mpit}</dt><dd>{state.mpit.te}/{state.mpit.ta}/{state.mpit.neutral}</dd>
+            </div>
+          )}
+        </div>
+      </dl>
       <div className="ie-power-chips">
         {state.selectedHomeCard && <IEChip>{t.homeCard}: {homeCardTitle(state.selectedHomeCard)}</IEChip>}
         {own && state.industryCard && <IEChip>{t.industryCard}: {homeCardTitle(state.industryCard)}</IEChip>}

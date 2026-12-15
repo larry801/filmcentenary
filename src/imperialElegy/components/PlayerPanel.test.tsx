@@ -173,6 +173,27 @@ test("the body renders whatever tab it is handed, and a seat with no mat says so
   expect(html).toContain('data-testid="ie-player-mat-empty"');
 });
 
+test("a body without its tab strip names itself instead of pointing at a missing tab", () => {
+  const G = game();
+  const html = renderToStaticMarkup(
+    <PlayerPanelBody
+      G={G}
+      viewer="GE"
+      active="GE"
+      locale="zh_CN"
+      t={ieT()}
+      handCounts={{}}
+      goalCounts={{}}
+      homeCardTitle={(id) => id}
+      tab="mat"
+      tabStripPresent={false}
+    />,
+  );
+  expect(html).not.toContain("aria-labelledby");
+  expect(html).toContain('aria-label="玩家面板"');
+  expect(html).toContain('role="tabpanel"');
+});
+
 test("a chart anchor resolves to the printed chart the panel opens", () => {
   expect(playerPanelChart("display:GE", "zh_CN")?.titleZh).toContain("德国");
   expect(playerPanelChart("chart:influence-track", "zh_CN")?.titleZh).toBe("玩家面板");

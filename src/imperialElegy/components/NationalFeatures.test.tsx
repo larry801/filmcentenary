@@ -101,13 +101,13 @@ test("the full rule text is folded under the cells, in the reader's language", (
   expect(english).not.toContain("未统一");
 });
 
-test("the printed display link is offered only when the host can open it", () => {
+test("the banner leaves the printed display link to the mat header", () => {
   const G = game();
-  expect(banner(G, "GE")).not.toContain('data-testid="ie-features-display"');
-  const opened: string[] = [];
-  const html = banner(G, "GE", "zh_CN", () => opened.push("display"));
-  expect(html).toContain('data-testid="ie-features-display"');
-  expect(html).toContain("印刷面板");
+  const html = banner(G, "GE");
+  // One entry to the printed display, in the mat's header; the feature band never
+  // prints a second one.
+  expect(html).not.toContain('data-testid="ie-features-display"');
+  expect(html).not.toContain("印刷面板");
 });
 
 test("the six-power summary prints four cells per seat, each with its state", () => {

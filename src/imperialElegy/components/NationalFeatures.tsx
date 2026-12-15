@@ -13,7 +13,6 @@
  * helpers, so this file never computes a rule — it only decides how to show one.
  */
 import React from "react";
-import {Icon} from "./Icon";
 import type {Power} from "../types";
 import {bi} from "./boardHelpers";
 import {ieStringsFor, type IELocale} from "./i18n";
@@ -30,8 +29,6 @@ export interface NationalFeatureProps {
   G: Parameters<typeof nationalFeaturesFor>[0];
   power: Power;
   locale: IELocale;
-  /** Opens the printed player display in the panel's lightbox. */
-  onOpenDisplay?: () => void;
 }
 
 /** The state as a word: every colour has a text equivalent, never colour alone. */
@@ -131,7 +128,7 @@ export const NationalFeatureCell = ({feature, locale, compact = false}: {
  * The seat's own feature band: the cells in their printed order, then the rule
  * text folded underneath and a way to the printed display.
  */
-export const NationalFeatureBanner = ({G, power, locale, onOpenDisplay}: NationalFeatureProps) => {
+export const NationalFeatureBanner = ({G, power, locale}: NationalFeatureProps) => {
   const features: NationalFeatures = nationalFeaturesFor(G, power);
   const t = ieStringsFor(locale);
   return (
@@ -143,17 +140,6 @@ export const NationalFeatureBanner = ({G, power, locale, onOpenDisplay}: Nationa
     >
       <header className="ie-features-head">
         <h4 className="ie-features-title">{t.nationalFeatures}</h4>
-        {onOpenDisplay !== undefined && (
-          <button
-            type="button"
-            className="ie-features-display"
-            data-testid="ie-features-display"
-            onClick={onOpenDisplay}
-            title={bi(locale, "Open the printed player display", "打开印刷版玩家面板")}
-          >
-            {bi(locale, "Printed display", "印刷面板")} <Icon name="arrow-right" size={14}/>
-          </button>
-        )}
       </header>
       <div className="ie-feature-grid" data-testid="ie-feature-grid">
         {features.featured.map((feature) => (

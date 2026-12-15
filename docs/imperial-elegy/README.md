@@ -308,12 +308,18 @@ that open on demand (see [`MINIMAL_UI.md`](MINIMAL_UI.md) §5):
   [table controls and acceptance checklist](TABLE_3D.md#2-controls).
 - **Player panel** — `components/PlayerPanel.tsx` (`ie-player-panel`): 我的面板 / 各国总览, the seat's
   own display and the six public ones, opened from the floating bar and closed by the button, its ✕ or
-  `Esc`. Its body is `components/PlayerMat.tsx` (ordered 国家标题 → 国家特色 → 国家概况 → 详细轨道 →
-  个人信息) and `components/DashboardPanel.tsx` (one card per power, its national characteristics
-  first). The national characteristics come from `engine/nationalFeatures.ts`, which reads the same
-  engine helpers the moves do (`cardDrawModifier`, `recruitmentLimits`, `pacificationCost`,
-  `governmentBenefits`, `industryRoll`, `reserveAllowance`, …), so the panel's figures and the
-  settlement's cannot disagree. A spectator gets the public overview only.
+  `Esc`. `BoardLayout` renders the one `PlayerPanel` shell on desktop (mounted hidden while closed so
+  both bodies keep their scroll) and reuses its body and tab strip in the phone dock. Its body is
+  `components/PlayerMat.tsx` (ordered 国家标题 → 国家特色 → 国家概况 → 详细轨道 → 个人信息; the
+  headline figures sit once in 国家概况, the printed track machinery is folded under 详细轨道, the
+  national rules live once in 国家特色, and the single 印刷面板 entry is in the mat's header) and
+  `components/DashboardPanel.tsx` (one card per power, its national characteristics first, the
+  public figures in aligned primary/secondary grids). Each tab remembers its own scroll position,
+  and a lightbox reopened over the panel returns to it. The national characteristics come from
+  `engine/nationalFeatures.ts`, which reads the same engine helpers the moves do
+  (`cardDrawModifier`, `recruitmentLimits`, `pacificationCost`, `governmentBenefits`, `industryRoll`,
+  `reserveAllowance`, …), so the panel's figures and the settlement's cannot disagree. A spectator
+  gets the public overview only.
 - **Orders panel** — up to 348 px on the **right**, opened by selecting units. The floating bar's
   `指令 / Orders` button opens it (it reads `决策 / Decision` with a red dot while this seat owes a
   decision), a pending decision or battle opens it by itself, and `Esc` or its × closes it; while

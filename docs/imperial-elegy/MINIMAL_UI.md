@@ -111,7 +111,8 @@ Layout at 1440×900:
 - **Figures** — VP, stability, manpower and industry, from `core.me`. The printed display (all tracks and boxes) and the six-power overview
   live in the **player panel** (`ie-player-panel`, `components/PlayerPanel.tsx`), which replaces the reference drawer's My-mat and Powers
   pages: the drawer is reference material (steps, costs, combat, charts, scores, history) only. The phone's dock tab 面板 opens the same panel,
-  its own 我的面板 / 各国总览 strip switching the two bodies.
+  its own 我的面板 / 各国总览 strip switching the two bodies; the strip is pinned at the top of the sheet, only the Panel tab ever shows the
+  panel body, and each of the two pages remembers its own scroll across switches and lightboxes.
 - **Floating bar** — `components/MapHud.tsx` (`ie-map-hud`), a vertical column at the map stage's bottom-left, shaped like the map's own zoom stack:
   the seat, `指令 / Orders` (with the `决策 / Decision` reading and pip while one is owed) and `手牌 / Hand` with the card count. It reads no figures of
   its own — CP stays in the status row and the turn panel. On desktop it is the only permanent route to the two left drawers now that the status row

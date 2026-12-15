@@ -29,7 +29,7 @@ import {TurnPanel} from "./TurnPanel";
 import {PlayerMat} from "./PlayerMat";
 import {ReferenceDrawer} from "./ReferenceDrawer";
 import {
-  PlayerPanelBody, PlayerPanelTabStrip, playerPanelChart, playerPanelTabs, resolvePlayerPanelTab, type PlayerPanelTabId,
+  PlayerPanel, PlayerPanelBody, PlayerPanelTabStrip, playerPanelChart, playerPanelTabs, resolvePlayerPanelTab, type PlayerPanelTabId,
 } from "./PlayerPanel";
 import {CHARTS, ChartLightbox, type ChartEntry} from "./ChartLightbox";
 import {NationalActionsPanel} from "./NationalActionsPanel";
@@ -730,30 +730,15 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   /**
    * The player panel's lightbox: the mat's printed display and the reserve /
    * projection links open here, over the panel, so closing one returns the reader
-   * to exactly the scroll position they left.
+   * to exactly the scroll position they left. The body owns its own scroll
+   * memory; bumping the restore token asks it to put the saved offset back.
    */
   const [playerLightbox, setPlayerLightbox] = React.useState<ChartEntry | null>(null);
-  /**
-   * A fixed overlay opened from the panel makes the browser drop the panel body's
-   * scroll position (no scroll event, no DOM change — Chromium resets the
-   * overlaid scroller). The reader's place is the point, so it is captured the
-   * moment a chart is asked for and put back when the lightbox shuts.
-   */
-  const playerScroll = React.useRef<number | null>(null);
-  const playerBodyEl = React.useCallback(
-    () => (typeof document === "undefined" ? null : document.querySelector<HTMLElement>("#ie-player-body")),
-    [],
-  );
+  const [playerRestoreToken, setPlayerRestoreToken] = React.useState(0);
   const closePlayerLightbox = React.useCallback(() => {
     setPlayerLightbox(null);
-    const body = playerBodyEl();
-    const saved = playerScroll.current;
-    if (body !== null && saved !== null) {
-      // After the overlay's own layout pass, so the restore is the last word.
-      requestAnimationFrame(() => requestAnimationFrame(() => { body.scrollTop = saved; }));
-    }
-    playerScroll.current = null;
-  }, [playerBodyEl]);
+    setPlayerRestoreToken((token) => token + 1);
+  }, []);
 
   const [showUnavailableMenu, setShowUnavailableMenu] = React.useState<boolean>(() => readShowUnavailable());
   // Tabletop correction console (online host only; the moves refuse in every
@@ -811,11 +796,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   };
   const openPlayerChart = React.useCallback((anchor: string) => {
     const chart = playerPanelChart(anchor, locale);
-    if (chart !== null) {
-      playerScroll.current = playerBodyEl()?.scrollTop ?? null;
-      setPlayerLightbox(chart);
-    } else setRefAnchor(anchor);
-  }, [locale, setRefAnchor, playerBodyEl]);
+    if (chart !== null) setPlayerLightbox(chart);
+    else setRefAnchor(anchor);
+  }, [locale, setRefAnchor]);
   // The mat is the viewer's own display; a spectator has none.
   const playerMat = viewer !== null && core.me !== null ? (
     <PlayerMat
@@ -825,7 +808,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       active={active}
       locale={locale}
       t={t}
-      forceOpen
       // Every printed chart a mat names opens over the panel, not in the drawer.
       onOpenChart={openPlayerChart}
       onOpenDisplay={() => openPlayerChart(`display:${viewer}`)}
@@ -844,6 +826,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       homeCardTitle={homeCardTitle}
       minorMarkerRows={minorMarkerRows}
       tab={playerPanelTabResolved}
+      visible={isPhone ? activeMobileTab === "panel" && trayOpen : playerPanelOpen}
+      restoreToken={playerRestoreToken}
+      tabStripPresent={!isPhone || activeMobileTab === "panel"}
     />
   );
   const playerPanelSwitch = (
@@ -1311,41 +1296,27 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         </>}
 
         {/* The desktop's player panel: a third column the map gives up only while
-            it is open, so the map keeps the whole table the rest of the time. */}
-        {!isPhone && playerPanelOpen && (
-          <aside
-            className="ie-player-panel"
-            data-testid="ie-player-panel"
-            data-open="true"
-            data-tab={playerPanelTabResolved}
-            aria-label={bi(locale, "Player panel", "玩家面板")}
-          >
-            <header className="ie-player-head">
-              <h2>{bi(locale, "Player panel", "玩家面板")}</h2>
-              <button
-                type="button"
-                className="ie-btn secondary"
-                data-testid="ie-player-panel-close"
-                onClick={closePlayerPanel}
-                aria-label={bi(locale, "Close the player panel", "关闭玩家面板")}
-                title={bi(locale, "Close (Esc)", "关闭（Esc）")}
-              >
-                <Icon name="close" size={16}/>
-              </button>
-            </header>
-            <PlayerPanelTabStrip
-              tabs={playerPanelTabs(viewer, locale)}
-              selected={playerPanelTabResolved}
-              onSelect={setPlayerPanelTab}
-              locale={locale}
-            />
-            {viewer === null && (
-              <p className="ie-player-spectator" data-testid="ie-player-spectator">
-                {bi(locale, "Spectating: the public overview of all six powers only.", "观战：仅显示六国公开总览。")}
-              </p>
-            )}
-            {playerPanelBody}
-          </aside>
+            it is open, so the map keeps the whole table the rest of the time. It
+            stays mounted (hidden while closed) so its bodies keep their scroll. */}
+        {!isPhone && (
+          <PlayerPanel
+            G={G}
+            viewer={viewer}
+            active={active}
+            locale={locale}
+            t={t}
+            mat={playerMat}
+            handCounts={handCounts}
+            goalCounts={goalCounts}
+            homeCardTitle={homeCardTitle}
+            minorMarkerRows={minorMarkerRows}
+            tab={playerPanelTabResolved}
+            onTab={setPlayerPanelTab}
+            open={playerPanelOpen}
+            onClose={closePlayerPanel}
+            spectatorNote={viewer === null}
+            restoreToken={playerRestoreToken}
+          />
         )}
 
         {/* One bottom sheet on a phone: the turn panel, the mat and the hand are

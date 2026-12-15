@@ -26,26 +26,9 @@
   letter-spacing: .02em;
 }
 
-.ie-features-display {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 4px;
-  border: 1px solid transparent;
-  border-radius: var(--ie-radius-sm);
-  background: transparent;
-  color: var(--ie-brass-soft);
-  font: inherit;
-  font-size: var(--ie-font-xs);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.ie-features-display:hover { border-color: var(--ie-brass); background: var(--ie-panel-3); }
-
 .ie-feature-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   gap: 4px;
 }
 
@@ -168,9 +151,25 @@
 
 .ie-feature-rules li { margin-bottom: 2px; line-height: 1.35; }
 
-/* Compact: the six-power cards, one line per rule. */
+/* Compact: the six-power cards, one tidy line per rule (label, figure, state). */
 .ie-feature-grid .ie-feature-compact,
-.ie-feature-summary .ie-feature-compact { padding: 2px 5px; }
+.ie-feature-summary .ie-feature-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "label value state";
+  align-items: baseline;
+  gap: 1px 6px;
+  padding: 2px 5px;
+}
+
+.ie-feature-compact .ie-feature-head { display: contents; }
+.ie-feature-compact .ie-feature-label { grid-area: label; }
+.ie-feature-compact .ie-feature-value {
+  grid-area: value;
+  font-size: var(--ie-font-xs);
+  line-height: 1.3;
+}
+.ie-feature-compact .ie-feature-state { grid-area: state; font-size: var(--ie-font-xs); }
 
 .ie-feature-summary {
   display: flex;
@@ -209,19 +208,47 @@
 
 .ie-mat-overview {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  gap: 2px;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 4px;
   margin: 0 0 2px;
 }
 
-.ie-mat-overview > dt { font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); }
+.ie-mat-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--ie-rule);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel);
+}
 
-.ie-mat-overview > dd {
+.ie-mat-stat > dt {
+  font-size: var(--ie-font-xs);
+  color: var(--ie-on-dark-muted);
+  overflow-wrap: anywhere;
+}
+
+.ie-mat-stat > dd {
   margin: 0;
   font-size: var(--ie-font-sm);
   font-weight: 600;
   color: var(--ie-on-dark);
   font-variant-numeric: tabular-nums;
+}
+
+.ie-mat-stat-primary {
+  border-color: var(--ie-rule-strong);
+  background: var(--ie-panel-3);
+}
+
+.ie-mat-stat-primary > dt { color: var(--ie-on-dark-2); }
+
+.ie-mat-stat-primary > dd {
+  font-size: var(--ie-font-lg);
+  font-weight: 700;
+  line-height: 1.15;
 }
 
 .ie-mat-autowin {
@@ -235,6 +262,24 @@
 }
 
 .ie-mat-autowin[data-reached="true"] { border-color: var(--ie-ok); color: var(--ie-ok-text-dark); font-weight: 600; }
+
+/* 详细轨道: folded detail under the scan layer. */
+.ie-mat-tracks-fold {
+  border-top: 1px solid var(--ie-rule);
+  padding-top: 2px;
+}
+
+.ie-mat-tracks-fold > summary {
+  min-height: 24px;
+  padding: 2px 0;
+  cursor: pointer;
+  font-size: var(--ie-font-xs);
+  font-weight: 600;
+  color: var(--ie-brass-soft);
+  letter-spacing: .02em;
+}
+
+.ie-mat-tracks-fold .ie-mat-grid { padding-top: 3px; }
 
 /* ---------------------------------------------------------------- player panel */
 /* The desktop table is a one-column grid whose map spans it; while the panel is
@@ -347,7 +392,12 @@
 .ie-player-mat .ie-mat-slots,
 .ie-player-mat .ie-mat-display { display: flex; }
 
-.ie-player-mat .ie-mat-chips { display: none; }
+
+.ie-player-mat .ie-mat-track-boxes { display: flex; }
+
+.ie-player-mat .ie-mat-tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 4px; }
+
+.ie-player-mat .ie-mat-display { margin-left: auto; }
 
 .ie-player-powers { display: flex; flex-direction: column; gap: var(--ie-space-2); }
 
@@ -355,11 +405,3 @@
 
 .ie-dashboard-panel .ie-power { padding: 6px 8px; }
 
-/* The phone dock's switch: the panel's two bodies inside one sheet. */
-.ie-mobile-subtabs {
-  display: flex;
-  gap: var(--ie-space-1);
-  padding: var(--ie-space-2) var(--ie-space-2) 0;
-}
-
-.ie-mobile-subtabs .ie-btn { flex: 1 1 auto; min-height: 32px; padding: 2px 4px; }

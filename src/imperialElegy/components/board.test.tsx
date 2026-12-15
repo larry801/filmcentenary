@@ -703,7 +703,10 @@ describe("Imperial Elegy board controls", () => {
       playerID: "0",
     }));
     expect(buttonTag(markup, "ie-map-hud-panel")).toContain('aria-expanded="false"');
-    expect(markup).not.toContain('data-testid="ie-player-panel"');
+    // The panel stays mounted (hidden) so its bodies keep their scroll; the
+    // table's grid only gives it a column while it is open.
+    expect(markup).toMatch(/data-testid="ie-player-panel"[^>]*hidden/);
+    expect(markup).toContain('data-open="false"');
     expect(markup).toContain('data-player-panel="false"');
   });
 
