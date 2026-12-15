@@ -281,6 +281,9 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
   // French control" are control markers, not the campaign's influence marker.
   influence: [],
   pacification: [],
+  // "Other control markers: Cyprus, Fiji, …".  Fiji is not drawn on this map;
+  // it is recorded as an off-map control marker rather than invented as a space.
+  offMapControlMarkers: [{key: "fiji", power: "UK", name: "Fiji", nameZh: "斐济"}],
   controlOverrides: [
     // ------------------------------------------------------------- Germany
     // "Other control markers: All German home spaces, Caroline Islands, New
@@ -302,8 +305,8 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
     {space: "southwest-africa", control: "GE"},
 
     // --------------------------------------------------------------- Britain
-    // "Other control markers: Cyprus, Fiji, …".  Fiji has no space on this map
-    // (see notes), so the remaining nine are transcribed.
+    // "Other control markers: Cyprus, Fiji, …".  Fiji has no map space and is
+    // recorded in `offMapControlMarkers`; the remaining nine are transcribed.
     {space: "cyprus", control: "UK"},
     {space: "balochistan", control: "UK"},
     {space: "oman", control: "UK"},
@@ -424,7 +427,7 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
     "Special: OT will join the Triple Alliance during the winter step of GW turn 0.",
     "Italy: Control markers: all Italian home spaces, Tripoli, Benghazi, Somalia.  Tuscany, Piedmont and Lombardy each hold 1 army, Naples holds 1 dreadnought and 2 squadrons, and Italy has 1 reserve army.",
     "The page prints no territorial/colonial key totals for any power (it prints stability, industry and manpower only), so `powers[]` omits the key tracks; `recomputeTracks` derives them from the control markers.",
-    "printed space not on the map: Fiji — the UK list prints \"Other control markers: Cyprus, Fiji, Balochistan, Oman, Aden, Kuwait, Great Sand Sea, Sinai, Shanghai, Shandong Peninsula\", and this map has no Fiji space.  The other nine markers are in `controlOverrides`.",
+    "off-map control marker: Fiji — the UK list prints \"Other control markers: Cyprus, Fiji, Balochistan, Oman, Aden, Kuwait, Great Sand Sea, Sinai, Shanghai, Shandong Peninsula\", and this map has no Fiji space.  Fiji is kept in `offMapControlMarkers` and written to `G.persistent.offMapControl:fiji` at setup, so the printed marker exists in state and on the Great War panel without adding a map space; the other nine markers are in `controlOverrides`.",
     "printed space not on the map: \"Mediterranean\" — the UK line \"Mediterranean: 1 dreadnought, 1 squadron\" names no box on this map (there is a Western and an Eastern Mediterranean Box).  The Western Mediterranean Box is used: it is Malta's box, where the campaign setup already puts the UK squadron.",
     "Hanover prints a North Sea anchor on the map (3.2.7), so it is a port in `constant/spaces.ts`; the printed \"3 dreadnoughts, 1 squadron\" are placed there and the fleet can sortie.",
     "Alsace-Lorraine is German in this 1914 setup: the page prints a GE army and a level 2 fort there while FR's own list omits the space, so it carries the GE control marker (it remains a FR home space on the map).",

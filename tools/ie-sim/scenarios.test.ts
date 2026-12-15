@@ -1,8 +1,10 @@
 /**
  * Every printed scenario must actually be playable: `fullGame.test.ts` proves the
- * campaign and `invariants.test.ts` the mode matrix, both from 1850, so this is the
- * only place the rest of `IE_playbook.pdf` pp. 3-10 runs. Each setup must be legal,
- * reach its printed last turn and end decisively; GW scenarios open at turn 0.
+ * campaign and `invariants.test.ts` the mode matrix, both from 1850. Pre-war
+ * scenarios here play to their printed last turn and end decisively; GW
+ * scenarios get a quick first-turn smoke here, while `gwScenarios.test.ts` (CI
+ * matrix `ie-sim-gw-scenarios`) plays each GW scenario through to its decisive
+ * result.
  *
  * Under `tools/`. Run it with:
  *

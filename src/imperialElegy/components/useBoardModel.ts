@@ -90,8 +90,10 @@ export const MANDATORY_PENDING_KINDS: ReadonlySet<string> = new Set([
   "startingGoal",
   "scenarioGoalChoice",
   "francoPrussianConcession",
-  // Alternate-GW step 2: every build point must be spent; decline would spend it on stability +1.
+  // Alternate-GW setup steps 2-5: every build point, key pick and secret deployment is mandatory.
   "gwBuildPoint",
+  "gwUncontrolledKey",
+  "gwDeployUnit",
   // 20.12/A026: the Qing stability-or-marker answer is mandatory; decline auto-picks option 1.
   "qingPenalty",
   // 5.5.3/5.6.2: which unit loses a step — decline is refused outright.

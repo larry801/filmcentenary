@@ -4009,6 +4009,18 @@ const FORMATTERS: Record<string, Formatter> = {
     );
   },
 
+  offMapControlMarker: (entry, locale) => {
+    const name = locale === "zh_CN"
+      ? (str(entry.args?.nameZh) || str(entry.args?.name))
+      : str(entry.args?.name);
+    return withActor(
+      entry,
+      locale,
+      `holds the off-map control marker ${name}.`,
+      `持有离图控制标记${name}。`,
+    );
+  },
+
   gwBuildPointSpent: (entry, locale) => {
     const field = str(entry.args?.field);
     const remaining = num(entry.args?.remaining);

@@ -401,6 +401,34 @@ export interface BuildPointState {
   spends: {power: Power; field: "stability" | "industry"}[];
 }
 
+/**
+ * Alternate-GW printed setup cursor (playbook p. 8 steps 3-5): public progress
+ * only.  The secret unit positions live in each power's private flag bag until
+ * every seat has deployed, when they are materialised on the board together.
+ */
+export interface AltGwSetupState {
+  /** Step 3: powers in GW turn order, then the remaining seats. */
+  keyOrder?: Power[];
+  /** Step 3: printed Africa/Asia claims still owed by each power. */
+  keyRemaining?: Partial<Record<Power, {africa: number; asia: number}>>;
+  /** Step 3: current cursor in `keyOrder`. */
+  keyIndex?: number;
+  /** Step 3: picks left in the current placement (UK two, others one). */
+  keyPicksLeft?: number;
+  /** Step 3: public count of claimed keys, for the summary log. */
+  keyClaimed?: number;
+  /** True once step 3 ended and step 4 derived manpower from the final board. */
+  keysDone?: boolean;
+  /** Step 5: cursor over the six player powers. */
+  deployPowerIndex?: number;
+  /** Step 5: next on-map counter in that power's printed inventory. */
+  deployUnitIndex?: number;
+  /** True once step 5 began (the non-player Italian inventory is placed then). */
+  deployStarted?: boolean;
+  /** True once every player's secret deployment has been materialised. */
+  done?: boolean;
+}
+
 export interface LogEntry {
   id: number;
   turn: number;
@@ -1142,6 +1170,10 @@ export const PENDING_KINDS = [
   "scenarioGoalChoice",
   /** Alternate GW: spend a build point on stability or industry (p. 8 step 2). */
   "gwBuildPoint",
+  /** Alternate GW: claim one legal uncontrolled key (p. 8 step 3). */
+  "gwUncontrolledKey",
+  /** Alternate GW: secretly place one printed counter (p. 8 step 5). */
+  "gwDeployUnit",
 ] as const;
 
 export type PendingKind = (typeof PENDING_KINDS)[number];
@@ -1391,6 +1423,11 @@ export interface ImperialElegyState {
    * every non-alternate scenario.
    */
   buildPoints?: BuildPointState;
+  /**
+   * Alternate-GW setup cursor for printed steps 3-5.  Absent outside the
+   * alternate scenarios (and on older saves whose setup already finished).
+   */
+  altGwSetup?: AltGwSetupState;
   turn: number;
   decade: string;
   phase: GamePhase;

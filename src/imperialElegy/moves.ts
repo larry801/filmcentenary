@@ -274,8 +274,11 @@ import {
 } from "./engine/scenario";
 import {
   applyFrancoPrussianConcession,
+  chooseAltGwDeploySpace,
+  claimAltGwUncontrolledKey,
   francoPrussianPrepRule,
   hasFrancoPrussianWar,
+  openAltGwSetupDecision,
   openGwBuildPointDecision,
   pendingGoalChoice,
   resolveGoalChoice,
@@ -5955,7 +5958,33 @@ const resolveGwBuildPoint = (
   return undefined;
 };
 
-/** Walk the scenario's opening decisions in printed order (1870: the Franco-Prussian concession and the AU NG deck edit), before the first prep phase can close. */
+/** Alternate GW step 3 (playbook p. 8): claim one uncontrolled key for the current power. */
+const resolveGwUncontrolledKey = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  pending: PendingDecision,
+  optionId: string,
+): string | void => {
+  if (!claimAltGwUncontrolledKey(G, pending.power, optionId)) return INVALID_MOVE;
+  G.pending = null;
+  continueSetupDecisions(G, ctx);
+  return undefined;
+};
+
+/** Alternate GW step 5 (playbook p. 8): stage one secret unit location for this power. */
+const resolveGwDeployUnit = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  pending: PendingDecision,
+  optionId: string,
+): string | void => {
+  if (!chooseAltGwDeploySpace(G, pending.power, optionId)) return INVALID_MOVE;
+  G.pending = null;
+  continueSetupDecisions(G, ctx);
+  return undefined;
+};
+
+/** Walk the scenario's opening decisions in printed order (1870: the Franco-Prussian concession and the AU NG deck edit, then the alternate-GW steps 2-5), before the first prep phase can close. */
 export const openSetupDecisions = (G: ImperialElegyState, ctx: Ctx): boolean => {
   // ------------------------------------------- opening "draw N, keep 1" NGs
   // 2.4 / 20.11: every player shuffles, draws three and keeps one; this runs before the 1870/1880 NG-deck edit so it sees the kept hand.
@@ -6039,8 +6068,9 @@ export const openSetupDecisions = (G: ImperialElegyState, ctx: Ctx): boolean => 
     ));
     return true;
   }
-  // ----------------------------------------------------- alternate GW build points
+  // ------------------------------------------ alternate GW steps 2-5
   if (openGwBuildPointDecision(G, setupCtx(ctx))) return true;
+  if (openAltGwSetupDecision(G, setupCtx(ctx))) return true;
   return false;
 };
 
@@ -6383,6 +6413,12 @@ const resolvePendingDecision = (G: ImperialElegyState, ctx: Ctx, optionId: strin
   if (pending.kind === "gwBuildPoint") {
     return resolveGwBuildPoint(G, ctx, pending, optionId);
   }
+  if (pending.kind === "gwUncontrolledKey") {
+    return resolveGwUncontrolledKey(G, ctx, pending, optionId);
+  }
+  if (pending.kind === "gwDeployUnit") {
+    return resolveGwDeployUnit(G, ctx, pending, optionId);
+  }
   if (pending.kind === "bloodAndIron") {
     return resolveBloodAndIron(G, ctx, pending, optionId);
   }
@@ -6635,6 +6671,15 @@ const declinePendingDecision = (G: ImperialElegyState, ctx: Ctx): string | void 
     pending.kind === "outbreakGoal" ||
     pending.kind === "nationalWillBoost" ||
     pending.kind === "nationalWillEcHost"
+  ) {
+    const first = pending.options[0];
+    return first ? resolvePending(G, ctx, first.id) : INVALID_MOVE;
+  }
+  // The alternate-GW setup steps are mandatory; an unattended seat takes the first legal option.
+  if (
+    pending.kind === "gwBuildPoint" ||
+    pending.kind === "gwUncontrolledKey" ||
+    pending.kind === "gwDeployUnit"
   ) {
     const first = pending.options[0];
     return first ? resolvePending(G, ctx, first.id) : INVALID_MOVE;

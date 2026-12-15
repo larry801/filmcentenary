@@ -396,6 +396,18 @@ describe("Imperial Elegy board controls", () => {
     expect(gw).not.toContain('class="ie-mat-chain-card"');
   });
 
+  test("the Great War panel shows off-map control markers such as Fiji", () => {
+    const G = freshGame();
+    G.scenario = "gwTutorial";
+    G.phase = "gwManeuver";
+    G.persistent["offMapControl:fiji"] = "UK";
+    G.gw = greatWarState();
+    const markup = html(G, "0");
+    expect(markup).toContain('data-testid="ie-gw-offmap-marker-fiji"');
+    expect(markup).toContain('data-power="UK"');
+    expect(markup).toContain("斐济");
+  });
+
   test("Great War panel shows US/Italian stability and a surrender", () => {
     const G = freshGame();
     G.phase = "gwManeuver";

@@ -197,6 +197,8 @@ export interface ScenarioDef {
    */
   allyMarkers?: {power: Power; minor: string; space: SpaceId}[];
   controlOverrides: {space: SpaceId; control: PowerOrMinor | null; home?: Power | null; keyType?: "territorial" | "colonial"}[];
+  /** Printed control markers for places absent from this map, kept as off-map state records. */
+  offMapControlMarkers?: {key: string; power: Power; name: string; nameZh: string}[];
   powerProjection: Record<Power, number>;
   removedCards: string[];
   /** 20.3 End Phase Build Box roster. */
