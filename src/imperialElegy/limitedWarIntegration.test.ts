@@ -362,6 +362,9 @@ describe("treaty decisions", () => {
     expect(resolveWar(G, ctx)).toBeUndefined();
     expect(G.war).not.toBeNull();
     expect(G.war!.status).toBe("victory");
+    // AU's major-victory stability loss opens 33.4 before the treaty chooser.
+    expect(G.pending?.kind).toBe("auUnstable");
+    expect(resolvePending(G, makeCtx("3"), "marker")).toBeUndefined();
     expect(G.pending?.kind).toBe("treatyOption");
     expect(G.pending?.power).toBe("GE");
     expect(G.pending?.options.map((option) => option.id)).toEqual(
@@ -423,6 +426,8 @@ describe("treaty decisions", () => {
     G.spaces.vienna.occupiedBy = "GE";
 
     expect(resolveWar(G, ctx)).toBeUndefined();
+    expect(G.pending?.kind).toBe("auUnstable");
+    expect(resolvePending(G, makeCtx("3"), "marker")).toBeUndefined();
     expect(G.pending?.kind).toBe("treatyOption");
     expect(declinePending(G, ctx)).toBeUndefined();
     expect(G.war).toBeNull();

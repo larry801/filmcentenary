@@ -245,6 +245,8 @@ describe("16.2 live minor-beneficiary chooser", () => {
     const ctx = makeCtx(seat("GE"));
 
     expect(resolveWar(G, ctx)).toBeUndefined();
+    expect(G.pending?.kind).toBe("auUnstable");
+    expect(resolvePending(G, makeCtx(seat("AU")), "marker")).toBeUndefined();
     expect(G.pending?.kind).toBe("treatyOption");
     expect(optionIds(G)).toEqual(expect.arrayContaining(["territorialCession@Saxony", "warReparations@Saxony"]));
     expect(optionIds(G).some((id) => id.endsWith("@Tuscany"))).toBe(false);
@@ -265,6 +267,8 @@ describe("16.2 live minor-beneficiary chooser", () => {
     buildWar(G);
     const ctx = makeCtx(seat("GE"));
     resolveWar(G, ctx);
+    expect(G.pending?.kind).toBe("auUnstable");
+    expect(resolvePending(G, makeCtx(seat("AU")), "marker")).toBeUndefined();
     expect(resolvePending(G, ctx, "territorialCession@Nowhere")).toBe(INVALID_MOVE);
     expect(G.spaces.bohemia.control).toBe("AU");
   });
