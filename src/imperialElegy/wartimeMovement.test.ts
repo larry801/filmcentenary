@@ -158,6 +158,22 @@ describe("15.2.4 march distance and pass-through", () => {
     G.spaces.westphalia.control = "GE";
     expect(planMarch(G, "GE", army, "westphalia")).toMatchObject({ok: false, reason: "too-far"});
   });
+
+  test("only a participating ally supplies a march or rail route, and occupation takes precedence", () => {
+    const {G, army} = war();
+    G.powers.GE.alliance = G.powers.AU.alliance = "taCommitted";
+    G.spaces.saxony.control = "AU";
+    expect(planMarch(G, "GE", army, "saxony").reason).toBe("neutral");
+    expect(planRail(G, "GE", army, "saxony").ok).toBe(false);
+    G.war!.attackerAllies = ["AU"];
+    expect(planRail(G, "GE", army, "saxony").ok).toBe(true);
+    G.spaces.saxony.occupiedBy = "FR";
+    expect(planRail(G, "GE", army, "saxony").ok).toBe(false);
+    G.war!.attackerAllies = [];
+    G.spaces.saxony.occupiedBy = "GE";
+    expect(planMarch(G, "GE", army, "saxony").ok).toBe(true);
+    expect(planRail(G, "GE", army, "saxony").ok).toBe(true);
+  });
 });
 
 describe("15.2.5 rail movement", () => {
@@ -259,9 +275,20 @@ describe("the live wartime land move", () => {
     // A second army cannot rail: the printed allowance is one army at
     // industry 1 (half of 1, rounded up).
     expect(redeploy(G, ctx, second, "istanbul")).toBe(INVALID_MOVE);
-    // It may still march one space, which has no allowance.
+    // A march is a different 1 CP action and must wait for another impulse.
     G.spaces.saxony.control = "GE";
+    expect(redeploy(G, ctx, second, "saxony")).toBe(INVALID_MOVE);
+  });
+
+  test("one march pays for multiple armies, each limited to its own route", () => {
+    const {G, army} = war();
+    const second = placeUnit(G, "GE", "army", "berlin", 2).id;
+    const ctx = makeCtx([], seat("GE"));
+    expect(redeploy(G, ctx, army, "westphalia")).toBeUndefined();
+    expect(redeploy(G, ctx, army, "hanover")).toBe(INVALID_MOVE);
     expect(redeploy(G, ctx, second, "saxony")).toBeUndefined();
+    expect(G.war!.budgets.GE).toBe(7);
+    expect(G.units[army].space).toBe("westphalia");
   });
 
   test("peace time still uses 12.15 redeployment", () => {

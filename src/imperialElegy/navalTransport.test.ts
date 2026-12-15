@@ -39,7 +39,7 @@ import {INVALID_MOVE} from "boardgame.io/core";
 import type {BattleState, GreatWarState, ImperialElegyState, Power, WarState} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {navalTransport, navalTransportCheck} from "./moves";
+import {navalMove, navalTransport, navalTransportCheck} from "./moves";
 import {placeUnit, removeUnit} from "./engine/effects";
 import {beginNavalBattle, finishBattle, resolveNavalInterception} from "./engine/combat";
 import {planNavalTransport} from "./engine/navalMovement";
@@ -264,6 +264,21 @@ describe("12.3 naval transport", () => {
     expect(navalTransport(G, makeCtx(seat("UK")), army, fleet, "brittany")).toBeUndefined();
     expect(G.war!.budgets.UK).toBe(1);
     expect(G.units[army].space).toBe("brittany");
+  });
+
+  test("a wartime naval action pays once for separate stacks and a single transport", () => {
+    const {G, army, fleet, ctx} = londonToBrest();
+    G.phase = "wartime";
+    G.war = warState("UK", "GE");
+    G.war.budgets.UK = 1;
+    const extra = placeUnit(G, "UK", "army", "london", 2);
+    expect(navalMove(G, ctx, [fleet[0]], "brittany")).toBeUndefined();
+    expect(G.war.budgets.UK).toBe(0);
+    expect(navalMove(G, ctx, [fleet[0]], "london")).toBe(INVALID_MOVE);
+    expect(navalTransport(G, ctx, army, [fleet[1]], "brittany")).toBeUndefined();
+    expect(navalTransport(G, ctx, extra.id, [], "brittany")).toBe(INVALID_MOVE);
+    expect(G.war.budgets.UK).toBe(0);
+    expect(G.units[extra.id].space).toBe("london");
   });
 
   test("a GW maneuver spends the GW budget and closes the response window", () => {

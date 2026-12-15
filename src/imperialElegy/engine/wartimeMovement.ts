@@ -10,7 +10,7 @@
 import type {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {ITALY_WARTIME_INDUSTRY} from "./italyMilitary";
 import {SPACES, connectionBetween, isNavalBox, neighboursOf} from "../constant/spaces";
-import {allied, armyBarredFromNavalBase, atWar, commandsAlliedMinor, formerlyControlledMarchAllowed, friendlySpace, hostileOwner, isPower, landUnitsIn, minorController} from "./rules";
+import {allied, armyBarredFromNavalBase, atWar, commandsAlliedMinor, formerlyControlledMarchAllowed, friendlySpace, hostileOwner, isPower, landUnitsIn, limitedWarSide, minorController} from "./rules";
 
 /** Which of the two printed wartime land actions a move is. */
 export type WartimeMoveKind = "march" | "rail";
@@ -37,13 +37,19 @@ export interface WartimeMovePlan {
   path: SpaceId[];
 }
 
-/**
- * 15.2.4: a neutral space is controlled or occupied by a non-player power that is not a
- * belligerent of the running war. A space with no marker is uncontrolled, not neutral.
- */
+/** 4.9.4 / 15.6: occupation survives a knockout. Other spaces of that power are neutral. */
+const holderSide = (G: ImperialElegyState, space: SpaceId) => {
+  const state = G.spaces[space];
+  const owner = state?.occupiedBy ?? state?.control;
+  if (!G.war || !owner) return null;
+  if (isPower(owner) || owner === "IT") return limitedWarSide(G.war, owner);
+  return limitedWarSide(G.war, minorController(G, owner) ?? owner);
+};
+
 export const isNeutralLandSpace = (G: ImperialElegyState, power: Power, space: SpaceId): boolean => {
   const state = G.spaces[space];
   if (!state) return false;
+  if (G.war && !G.gw?.active) return !!(state.occupiedBy ?? state.control) && holderSide(G, space) === null;
   const owners = [state.occupiedBy, state.control].filter(
     (owner): owner is NonNullable<typeof owner> => owner !== null && owner !== undefined,
   );
@@ -67,10 +73,10 @@ export const isNeutralLandSpace = (G: ImperialElegyState, power: Power, space: S
 /** Armies (including controlled allied-minor armies) a power may move. */
 export const commandsLandUnit = (G: ImperialElegyState, power: Power, unit: Unit | undefined): boolean => {
   if (!unit) return false;
-  if (unit.owner === power) return true;
   // 15.4.1: "Italian units move and attack during the Italian wartime impulse, which
   // is always last", commanded by their allied player.
-  if (unit.owner === "IT" && G.flags.italyImpulse === true && power === G.activePower) return true;
+  if (G.flags.italyImpulse === true && power === G.activePower) return unit.owner === "IT";
+  if (unit.owner === power) return true;
   return commandsAlliedMinor(G, power, unit.owner);
 };
 
@@ -106,12 +112,12 @@ const marchEnterProblem = (
     return true;
   });
   if (enemyLand) return "enemy-units";
-  if (enemyRebels) return terminal ? null : "rebel-stop";
   if (state.fort && fortHostile(G, power, state.fort.power)) return "enemy-fort";
   // 30.1 is a Great War rule: territory of an eliminated power is open to
   // march (but not rail) once no hostile unit or occupation marker remains.
   if (freeFormerlyControlled && formerlyControlledMarchAllowed(G, power, space)) return null;
   if (isNeutralLandSpace(G, power, space)) return "neutral";
+  if (enemyRebels && !terminal) return "rebel-stop";
   return null;
 };
 
@@ -178,8 +184,6 @@ export const planMarch = (
     const second = connectionBetween(middle, to);
     if (!second || second.type === "sea" || isDifficult(middle, to)) continue;
     if (enterProblem(to, true) !== null) continue;
-    // The middle space needs no enemy land unit or fort; being only passed through, the
-    // neutral bar does not apply.
     const middleProblem = enterProblem(middle, false);
     if (middleProblem === "rebel-stop" && stoppedByRebels === null) stoppedByRebels = [from, middle, to];
     if (middleProblem !== null) continue;
@@ -230,9 +234,6 @@ export const planRail = (
   // commander; a normal unit uses its controller's.
   const allowance = unit.owner === "IT" ? railAllowance(G, "IT") : railAllowance(G, power);
   if (wartimeRailed(G, power) >= allowance) return fail("rail-allowance");
-  // The network is traced from a friendly space, so an unfriendly start is refused too.
-  if (!friendlySpace(G, from, power)) return fail("no-rail-path");
-  if (!friendlySpace(G, to, power)) return fail("no-rail-path");
   const path = friendlyRailPath(G, power, from, to);
   if (path === null) return fail("no-rail-path");
   return {ok: true, kind: "rail", path};
@@ -248,6 +249,9 @@ const friendlyRailPath = (
   from: SpaceId,
   to: SpaceId,
 ): SpaceId[] | null => {
+  const side = G.war && !G.gw?.active ? limitedWarSide(G.war, power) : null;
+  const friendly = (space: SpaceId) => side ? holderSide(G, space) === side : friendlySpace(G, space, power);
+  if (!friendly(from) || !friendly(to)) return null;
   const previous = new Map<SpaceId, SpaceId | null>([[from, null]]);
   const queue: SpaceId[] = [from];
   const rebelStop = (space: SpaceId): boolean =>
@@ -270,7 +274,7 @@ const friendlyRailPath = (
       // 15.2.5: "Units using rail movement cannot move along severe connections";
       // march already treats severe as its one-space case.
       if (!connection || connection.type === "sea" || connection.type === "severe") continue;
-      if (!friendlySpace(G, next, power)) continue;
+      if (!friendly(next)) continue;
       if (rebelStop(next) && next !== to) continue;
       previous.set(next, current);
       queue.push(next);
@@ -279,15 +283,21 @@ const friendlyRailPath = (
   return null;
 };
 
-/** The single answer a move layer or map ring needs: march first (shorter to describe), then rail. */
+/** Prefer march for a new action. Subsequent units must use the same mode. */
 export const planWartimeLandMove = (
   G: ImperialElegyState,
   power: Power,
   unitId: string,
   to: SpaceId,
 ): WartimeMovePlan => {
+  const movement = G.war?.movement;
+  if (movement?.unitIds.includes(unitId) || movement?.kind === "naval" ||
+      G.units[unitId]?.flags?.deployedThisImpulse || G.units[unitId]?.flags?.gwEntryLockPower) {
+    return {ok: false, kind: "march", reason: "not-commanded", path: []};
+  }
+  if (movement?.kind === "rail") return planRail(G, power, unitId, to);
   const march = planMarch(G, power, unitId, to);
-  if (march.ok) return march;
+  if (march.ok || movement?.kind === "march") return march;
   const rail = planRail(G, power, unitId, to);
   if (rail.ok) return rail;
   // With neither legal, report the march reason: the action most likely intended.

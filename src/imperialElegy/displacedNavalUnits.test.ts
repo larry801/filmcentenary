@@ -174,7 +174,8 @@ describe("19.11 resolves after the action, not during the move", () => {
     expect(G.units[french.id].space).toBe("north-atlantic");
     // The action has closed by the time the battle runs: CP charge and 15.3
     // occupation are recorded first, then the deferred tail fights in the box.
-    expect(G.powers.GE.flags.redeployActionThisImpulse).toBe(true);
+    expect(G.war!.movement).toEqual({kind: "march", unitIds: [army]});
+    expect(G.war!.budgets.GE).toBe(7);
     expect(G.spaces.brittany.occupiedBy).toBe("GE");
     expect(G.log.some((entry) => entry.key === "portNavalBattle")).toBe(true);
     expect(G.battleReport).toMatchObject({kind: "naval", attacker: "FR", defender: "GE"});

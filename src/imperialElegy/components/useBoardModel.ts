@@ -1611,7 +1611,7 @@ export const useBoardModel = ({
     viewer !== null && me !== null && selected !== null && selectedState &&
     phase === "wartime" && isActive && pending === null && !eliminated &&
     me.reserves.length > 0 && deployRoom > 0 && deployLimit > 0 &&
-    (deployFree || cpBudget() >= 1) &&
+    G.flags.italyImpulse !== true && (deployFree || (me.flags.warCpSpentThisImpulse !== true && cpBudget() >= 1)) &&
     SPACES[selected]?.submap === "main" &&
     (selectedState.control === viewer || selectedState.occupiedBy === viewer) &&
     hasLoc(G, viewer, selected, {landOnly: true}),

@@ -2,6 +2,7 @@ import {Ctx, Game, PlayerID} from "boardgame.io";
 import {INVALID_MOVE, TurnOrder} from "boardgame.io/core";
 import {adjustSettlement, confirmSettlement, resetSettlementAdjustment} from "./engine/settlement";
 import {resumeBattle} from "./engine/combat";
+import {warCapitalFallen} from "./engine/limitedWar";
 import {refreshOutbreakAlliances} from "./engine/greatWar";
 import {eventsOf} from "../pluginApi";
 import {GamePhase, ImperialElegyState, POWERS} from "./types";
@@ -74,6 +75,7 @@ import {
   navalMove,
   navalTransport,
   navalBattle,
+  openKnockoutDisplacement,
   pacify,
   pass,
   passWar,
@@ -440,6 +442,10 @@ const standardTurn = () => ({
   order: TurnOrder.RESET,
   onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); },
   onMove: (G: ImperialElegyState, ctx: Ctx) => {
+    if (G.phase === "wartime" && G.war?.status === "maneuver" && !G.pending && !G.battle && !G.settlementReviews?.length) {
+      if (warCapitalFallen(G, G.war)) resolveWar(G, ctx);
+      else openKnockoutDisplacement(G, ctx);
+    }
     // 33.1.1: unification is immediate, not a hand-over or end-phase check.
     checkGermanUnification(G, ctx);
     if (G.flags.controlChanged) resolveAutoVictory(G);

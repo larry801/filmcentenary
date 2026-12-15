@@ -32,6 +32,7 @@ export const unitIsCommanded = (
   phase: string,
 ): boolean => {
   if (viewer === null) return false;
+  if (phase === "wartime" && G.flags.italyImpulse === true && G.activePower === viewer) return unit.owner === "IT";
   const commandedOwner = gwAllyImpulseFor(G, viewer) ?? viewer;
   if (unit.owner === commandedOwner) return true;
   if (commandedOwner !== viewer) return false;

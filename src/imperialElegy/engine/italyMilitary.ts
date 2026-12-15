@@ -6,7 +6,7 @@
 import {Ctx} from "boardgame.io";
 import {ImperialElegyState, Power, SpaceId, Unit, WarState} from "../types";
 import {isNavalBox, neighboursOf} from "../constant/spaces";
-import {die, isArmyKind, isPower, landStackingLimit, landUnitsIn, log} from "./rules";
+import {die, isArmyKind, isPower, landStackingLimit, landUnitsIn, limitedWarSide, log} from "./rules";
 
 /** 22.4: Italy is treated as though it has 1 industry in wartime. */
 export const ITALY_WARTIME_INDUSTRY = 1;
@@ -14,13 +14,8 @@ export const ITALY_WARTIME_INDUSTRY = 1;
 const ITALY_ARMY_KIND: Unit["kind"] = "italianArmy";
 
 /** The side unified Italy fights on in this war, or null when it is not a belligerent. */
-export const italyWarSide = (war: WarState | null | undefined): "attacker" | "defender" | null => {
-  if (!war) return null;
-  if (war.minorTarget?.minor === "Italy") return "defender";
-  if (war.attackerMinors.includes("Italy")) return "attacker";
-  if (war.defenderMinors.includes("Italy")) return "defender";
-  return null;
-};
+export const italyWarSide = (war: WarState | null | undefined): "attacker" | "defender" | null =>
+  war ? limitedWarSide(war, "IT") : null;
 
 /** True when unified Italy is a belligerent of this war. */
 export const italyInvolvedInWar = (war: WarState | null | undefined): boolean =>

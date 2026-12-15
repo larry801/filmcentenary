@@ -886,7 +886,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
    */
   const unitElsewhere = selectedUnit !== null && selected !== undefined && selected.space !== space;
   if (!gw && selectedUnit !== null && selected !== undefined && selected.space === space
-    && selected.owner === viewer && !selected.naval) {
+    && unitSelected && !selected.naval) {
     const cost = directCost(G, viewer, false, "redeploy");
     const targets = legalStackTargets(G, viewer, space, input.selectedUnitIds?.length ? input.selectedUnitIds : [selected.id]);
     const moveEnabled = canAct && cost !== null && targets.size > 0;

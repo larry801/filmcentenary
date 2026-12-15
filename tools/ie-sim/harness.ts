@@ -641,8 +641,9 @@ export function runSeededGame(opts: SimOptions): SimResult {
           return {move: "resolvePending", args: [pendingView.options[0].id]};
         }
         const botMove = botDecision(view, state.ctx, power as Power, opts.shouldPacify);
-        // In wartime the Rule 34 bot only passes; a naval sortie opens 19.1.
-        if (opts.navy && state.ctx.phase === "wartime" && botMove.move === "passWarMove") {
+        // Only replace a genuine pass. A paid impulse must hand over to the next seat.
+        if (opts.navy && state.ctx.phase === "wartime" && botMove.move === "passWarMove" &&
+            !view.powers[power as Power].flags.warCpSpentThisImpulse && !view.flags.italyImpulse) {
           const naval = navalAction(view, power as Power);
           if (naval !== null && (naval.move === "navalMove" || naval.move === "navalBattle" || naval.move === "amphibiousAssault")) {
             return naval;

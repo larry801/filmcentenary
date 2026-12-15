@@ -415,9 +415,8 @@ describe("12.8 controlled allied minor command", () => {
       // The picker made the chip clickable; the board model used to disagree.
       expect(byTestId(tree, `ie-unit-${unitId}`)).toBeDefined();
       expect(byTestId(tree, "ie-action-landBattle")?.props["data-enabled"]).toBe("true");
-      // A controlled minor fights for its controller, but 15.2 redeployment still
-      // moves the seat's own counters only (vs 12.15).
-      expect(byTestId(tree, "ie-action-move")).toBeUndefined();
+      // 15.4: the controller may also move the allied minor as part of a march or rail action.
+      expect(byTestId(tree, "ie-action-move")?.props["data-enabled"]).toBe("true");
     } finally {
       delete (globalThis as unknown as {__IE_TEST_INTERACTION__?: unknown}).__IE_TEST_INTERACTION__;
     }
