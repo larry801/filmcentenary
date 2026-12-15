@@ -80,7 +80,6 @@ import {
   clearTurnDurationFlags,
   armyBarredFromNavalBase,
   changeWtt,
-  commandsAlliedMinor,
   computePowerProjection,
   cpBudgetFor,
   controlledBy,
@@ -160,7 +159,7 @@ import {
 import {ensureStateDefaults} from "./engine/migrations";
 import {reviewDefault, snapshotBoard} from "./engine/settlement";
 import {botFreeRedeployment, warBotPowers} from "./engine/botRedeployment";
-import {planWartimeLandMove, wartimeRailed} from "./engine/wartimeMovement";
+import {planWartimeLandMove, railAllowance, wartimeRailed} from "./engine/wartimeMovement";
 
 // Re-export the start-of-impulse penalties (rules.ts avoids an import cycle).
 export {beginImpulseUpkeep, resolveImpulseLoss} from "./engine/rules";
@@ -364,6 +363,9 @@ import {
   isMinorWarTargetArg,
   isWarImmuneNonPlayer,
   holdsWarImpulse,
+  warActionCost,
+  warAllPassed,
+  warPassBudgetBlocked,
   minorWarAlly,
   minorWarDefender,
   minorWarInfo,
@@ -397,7 +399,7 @@ import {
   warCapitalFallen,
 } from "./engine/limitedWar";
 import {blockadedAt} from "./engine/blockade";
-import {applyItalyWarStartRules, italyInvolvedInWar, italyWartimeCommander} from "./engine/italyMilitary";
+import {applyItalyWarStartRules, italyWartimeCommander} from "./engine/italyMilitary";
 import {
   applyTreatyChoice,
   buildTreatyPending,
@@ -495,8 +497,11 @@ const clearDeployedThisImpulse = (G: ImperialElegyState): void => {
 
 const clearWarImpulseSpend = (G: ImperialElegyState): void => {
   delete G.flags.impulseUpkeepStamp;
+  if (G.war) delete G.war.movement;
   for (const power of POWERS) {
     delete G.powers[power].flags.warCpSpentThisImpulse;
+    delete G.powers[power].flags.warFreeDeployThisImpulse;
+    delete G.powers[power].flags.redeployActionThisImpulse;
     // 33.5: a new wartime impulse re-enables the one-army railroad move.
     delete G.powers[power].flags.tsrrRailImpulse;
     // 15.2.5: the half-industry rail allowance is per action (one impulse).
@@ -1155,14 +1160,19 @@ const clearFaceupCombat = (G: ImperialElegyState, power: Power): void => {
 // ------------------------------------------------------------------ actions
 /** 15.0: a wartime action breaks the run of passes; the war ends only when every belligerent passes consecutively. */
 const noteWartimeAction = (G: ImperialElegyState): void => {
-  if (G.war) G.war.passed = [];
+  if (!G.war) return;
+  G.war.passed = [];
+  delete G.war.italyPassed;
 };
+
+const canPayForAction = (G: ImperialElegyState, power: Power): boolean =>
+  G.phase !== "wartime" || warActionCost(G, power) === 1;
 
 const requireCp = (G: ImperialElegyState, ctx: Ctx, playerID: PlayerID | null, amount: number): Power | typeof INVALID_MOVE => {
   // GW actions use the 27.1 allowance and wallet, never this generic payer.
   if (G.phase === "gwManeuver" && hasLiveGwImpulse(G)) return INVALID_MOVE;
   const power = requireActive(G, ctx, playerID);
-  if (power === INVALID_MOVE) return INVALID_MOVE;
+  if (power === INVALID_MOVE || !canPayForAction(G, power)) return INVALID_MOVE;
   if (!spendCpFor(G, power, amount)) return INVALID_MOVE;
   // The first CP closes the response window; a wartime action breaks the pass run (15.0).
   if (G.phase === "action") {
@@ -1184,7 +1194,7 @@ const requireGrantCp = (
 ): Power | typeof INVALID_MOVE => {
   if (G.phase === "gwManeuver" && hasLiveGwImpulse(G)) return INVALID_MOVE;
   const power = requireActive(G, ctx, playerID);
-  if (power === INVALID_MOVE) return INVALID_MOVE;
+  if (power === INVALID_MOVE || !canPayForAction(G, power)) return INVALID_MOVE;
   if (G.flags.cpChainActive === true && G.flags.cpChainActionUsed === true) return INVALID_MOVE;
   const before = grants.map((grant) => [grant, freeGrantCp(G, power, grant)] as const);
   if (!spendGrantCp(G, power, amount, grants)) {
@@ -1531,18 +1541,34 @@ export const refitNavalUnit = (G: ImperialElegyState, ctx: Ctx, unitId: string):
   return undefined;
 };
 
-/** 3.4.1: the shared `navalMovement.ts#requestDardanellesPassage` asks the controller before any CP is spent, tracing the whole planned NMP route. */
+/** 12.3 / 15.2.1: a single naval action activates each ship once and at most one transport. */
+const payNavalMovement = (G: ImperialElegyState, ctx: Ctx, power: Power, ids: string[], transport: boolean): boolean => {
+  const war = G.phase === "wartime" ? G.war : null;
+  if (!war?.movement) {
+    const paid = transport ? requireCp(G, ctx, ctx.playerID ?? null, 1)
+      : requireColonialCp(G, ctx, ctx.playerID ?? null, 1, ["freeColonialCp", "freeOperationCp"]);
+    if (paid !== power) return false;
+    if (war) war.movement = {kind: "naval", unitIds: []};
+  }
+  if (war?.movement) {
+    war.movement.unitIds.push(...ids);
+    if (transport) war.movement.transported = true;
+  }
+  return true;
+};
 
 export const navalMove = (G: ImperialElegyState, ctx: Ctx, unitIds: string[], to: SpaceId): string | void => {
   const playerID = ctx.playerID ?? null;
   // 3.4.1 uses a decision, not CP: validate the request, then let the controller answer.
   const preview = requireActive(G, ctx, playerID);
+  if (G.phase === "wartime" && (preview === INVALID_MOVE || warActionCost(G, preview, "naval") === null ||
+      unitIds.some((id) => G.war?.movement?.unitIds.includes(id)))) return INVALID_MOVE;
   if (G.phase === "gwManeuver" && hasLiveGwImpulse(G) &&
       (preview === INVALID_MOVE || !gwActionAllowance(G, preview, "naval").ok)) return INVALID_MOVE;
   if (preview !== INVALID_MOVE && Array.isArray(unitIds) && unitIds.length > 0) {
     const previewUnits = unitIds
       .map((id) => G.units[id])
-      .filter((unit): unit is Unit => Boolean(unit) && unit!.owner === preview && unit!.naval === true);
+      .filter((unit): unit is Unit => commandsUnit(G, preview, unit) && unit.naval === true);
     const from = previewUnits[0]?.space;
     if (previewUnits.length === unitIds.length && from && previewUnits.every((unit) => unit.space === from)) {
       // Trace the intended route with the gate open to find the strait crossing, then ask the controller.
@@ -1603,16 +1629,15 @@ export const navalMove = (G: ImperialElegyState, ctx: Ctx, unitIds: string[], to
     if (!res.ok && res.pending === true) return undefined;
     return res.ok ? undefined : INVALID_MOVE;
   }
-  // A088/UK-3: naval movement is a printed colonial/operation action.
-  const power = requireColonialCp(G, ctx, playerID, 1, ["freeColonialCp", "freeOperationCp"]);
+  const power = preview;
   if (power === INVALID_MOVE) return INVALID_MOVE;
   const units = unitIds
     .map((id) => G.units[id])
     .filter((u): u is Unit =>
       u !== undefined &&
       u.naval === true &&
-      (u.owner === power || (u.owner === "IT" && G.flags.italyImpulse === true && power === G.activePower)));
-  if (units.length === 0) return INVALID_MOVE;
+      (G.phase === "wartime" ? commandsUnit(G, power, u) : u.owner === power));
+  if (units.length === 0 || units.length !== unitIds.length || new Set(unitIds).size !== units.length) return INVALID_MOVE;
   const from = units[0].space;
   if (!from) return INVALID_MOVE;
   // Every activated stack moves together and must start in the same space.
@@ -1628,6 +1653,7 @@ export const navalMove = (G: ImperialElegyState, ctx: Ctx, unitIds: string[], to
     // 5.5.3 / 5.5.4: units may pass through an overstacked space but cannot end there.
     return INVALID_MOVE;
   }
+  if (!payNavalMovement(G, ctx, power, unitIds, false)) return INVALID_MOVE;
   // 19.1: the first intermediate box with an adjacent enemy port interrupts the move there; the transit cursor finishes it after the window.
   const transitIndex = firstTransitInterceptHop(G, power, plan.path);
   if (transitIndex > 0) {
@@ -1713,7 +1739,7 @@ export const jointNaval = (
 
   if (to === undefined) {
     // Place (or replace) the caller's marker; the CP is lost if it is never used.
-    if (!spendCpFor(G, power, 1)) return INVALID_MOVE;
+    if (requireCp(G, ctx, playerID, 1) === INVALID_MOVE) return INVALID_MOVE;
     war.jointNavalMarkers = [
       ...(war.jointNavalMarkers ?? []).filter((entry) => entry.power !== power),
       {power, unitIds: [...unitIds], space: from},
@@ -1751,7 +1777,7 @@ export const jointNaval = (
     const endProblem = movementEndProblem(G, to, allUnits);
     if (endProblem !== null) return INVALID_MOVE;
   }
-  if (!spendCpFor(G, power, 1)) return INVALID_MOVE;
+  if (requireCp(G, ctx, playerID, 1) === INVALID_MOVE) return INVALID_MOVE;
   // Remove every marker that took part (including the caller's, if any).
   war.jointNavalMarkers = (war.jointNavalMarkers ?? []).filter(
     (entry) => entry.power !== power && !partnerMarkers.some((partner) => partner.power === entry.power),
@@ -1843,6 +1869,7 @@ const spendGwManeuverBudget = (G: ImperialElegyState, power: Power): boolean => 
 /** True when `power` may move `unit`: its own, or a US/Italian GW major's. */
 const commandsUnit = (G: ImperialElegyState, power: Power, unit: Unit | undefined): boolean => {
   if (!unit) return false;
+  if (G.phase === "wartime" && G.flags.italyImpulse === true) return unit.owner === "IT" && power === G.activePower;
   const major = gwAllyImpulseFor(G, power);
   if (major !== null) return unit.owner === major;
   if (unit.owner === power) return true;
@@ -1871,13 +1898,15 @@ export const navalTransportCheck = (
   } else {
     return {ok: false, reason: "phase"};
   }
-  if (G.phase === "gwManeuver" ? !gwActionAllowance(G, power, "naval").ok : cpBudgetFor(G, power) < 1) {
+  const cost = G.phase === "wartime" ? warActionCost(G, power, "naval") : 1;
+  if (cost === null || (G.phase === "gwManeuver" ? !gwActionAllowance(G, power, "naval").ok : cpBudgetFor(G, power) < cost)) {
     return {ok: false, reason: "no-budget"};
   }
   const land = G.units[landUnitId];
   const fleet = (Array.isArray(navalUnitIds) ? [...navalUnitIds] : []).map((id) => G.units[id]);
-  if (!commandsUnit(G, power, land)) return {ok: false, reason: "land-unit"};
-  if (fleet.some((unit) => !commandsUnit(G, power, unit))) return {ok: false, reason: "naval-unit"};
+  if (!commandsUnit(G, power, land) || land.flags?.deployedThisImpulse || G.war?.movement?.transported) return {ok: false, reason: "land-unit"};
+  if (new Set(fleet).size !== fleet.length || fleet.some((unit) => !commandsUnit(G, power, unit) ||
+      G.war?.movement?.unitIds.includes(unit.id))) return {ok: false, reason: "naval-unit"};
   const plan = planNavalTransport(G, power, land, fleet, to);
   if (!plan.ok) {
     return {ok: false, reason: plan.reason === "ok" ? "path" : plan.reason, from: plan.from ?? undefined, path: plan.path};
@@ -1923,10 +1952,7 @@ export const navalTransport = (
   // 12.3: the action costs one CP (the NMP is part of the action, not extra).
   if (G.phase === "gwManeuver") {
     if (!spendGwManeuverBudget(G, power)) return INVALID_MOVE;
-  } else {
-    const paid = requireCp(G, ctx, playerID, 1);
-    if (paid === INVALID_MOVE) return INVALID_MOVE;
-  }
+  } else if (!payNavalMovement(G, ctx, power, [landUnitId, ...navalUnitIds], true)) return INVALID_MOVE;
   const from = check.from!;
   const path = check.path ?? [];
   const fleetIds = Array.isArray(navalUnitIds) ? navalUnitIds : [];
@@ -2595,7 +2621,7 @@ export const deployReserves = (
   if (power === null) return INVALID_MOVE;
   if (G.pending !== null || G.battle !== null) return INVALID_MOVE;
   if (G.phase !== "wartime" || !G.war || G.war.status !== "maneuver") return INVALID_MOVE;
-  if (power !== G.activePower) return INVALID_MOVE;
+  if (!holdsWarImpulse(G, power) || G.flags.italyImpulse === true) return INVALID_MOVE;
   // 15.2.3: main map, controlled or occupied by the active player (not merely
   // an ally), and a land-only LoC.
   if (deployReserveSpaceProblem(G, power, space) !== null) return INVALID_MOVE;
@@ -2613,10 +2639,11 @@ export const deployReserves = (
   const rapidFree = rapidMobilizationFreeDeploy(G, power, G.war);
   const staffFree = !rapidFree && superiorStaffWorkFreeDeploy(G, power, G.war);
   const free = rapidFree || staffFree;
-  if (!free && !spendCpFor(G, power, 1)) return INVALID_MOVE;
-  // A free deploy is still an action: it closes the response window and breaks the 15.0 pass run.
-  p.flags.warCpSpentThisImpulse = true;
-  noteWartimeAction(G);
+  if (free) {
+    // 15.2.3: the bonus deploy closes the response window but leaves the normal action available.
+    p.flags.warFreeDeployThisImpulse = true;
+    noteWartimeAction(G);
+  } else if (requireCp(G, ctx, playerID, 1) === INVALID_MOVE) return INVALID_MOVE;
   const placed: string[] = [];
   for (const id of available.slice(0, placing)) {
     p.reserves = p.reserves.filter((reserveId) => reserveId !== id);
@@ -2690,97 +2717,60 @@ export const redeploy = (
     );
     return res.ok ? undefined : INVALID_MOVE;
   }
-  // The action's CP is charged once, when the action opens.
-  const actorPower = actor(G, playerID);
-  if (actorPower === null) return INVALID_MOVE;
-  let power = actorPower;
-  // 15.2.4 / 15.2.5: wartime land movement is march or rail, not 12.15; each unit is validated and the rail allowance charged per army.
-  const wartimeMove = G.phase === "wartime" && G.war !== null && G.war.status === "maneuver";
-  if (wartimeMove) {
-    if (G.powers[actorPower].flags.redeployActionThisImpulse !== true) {
-      // Validate before spending: a refused click must not cost CP.
-      const plan = planWartimeLandMove(G, actorPower, ids[0], to);
-      if (!plan.ok) {
-        log(G, actorPower, "wartimeMoveRejected", {kind: plan.kind, to, reason: plan.reason ?? ""});
-        return INVALID_MOVE;
-      }
-    }
-  }
-  if (G.powers[actorPower].flags.redeployActionThisImpulse === true) {
-    if (requireActive(G, ctx, playerID) === INVALID_MOVE) return INVALID_MOVE;
-    // A later unit of the same action still counts as acting: the response window is closed and the 15.0 pass run broken.
-    if (G.phase === "action") G.powers[power].flags.actionCpSpentThisImpulse = true;
-    else if (G.phase === "wartime") G.powers[power].flags.warCpSpentThisImpulse = true;
-  } else {
-    const paid = requireCp(G, ctx, playerID, 1);
-    if (paid === INVALID_MOVE) return INVALID_MOVE;
-    power = paid;
+  const power = requireActive(G, ctx, playerID);
+  if (power === INVALID_MOVE) return INVALID_MOVE;
+  if (G.phase === "wartime") return moveWartimeLandStack(G, ctx, power, ids, to);
+  if (G.powers[power].flags.redeployActionThisImpulse !== true) {
+    if (requireCp(G, ctx, playerID, 1) === INVALID_MOVE) return INVALID_MOVE;
     G.powers[power].flags.redeployActionThisImpulse = true;
   }
   let moved = 0;
-  let lastError: string | void = undefined;
-  const batchIds = new Set(ids);
   for (const id of ids) {
-    const result = wartimeMove
-      ? moveOneWartimeLandUnit(G, power, id, to, batchIds)
-      : moveOneLandUnit(G, power, id, to);
-    if (result === undefined) moved += 1;
-    else lastError = result;
+    if (moveOneLandUnit(G, power, id, to) === undefined) moved += 1;
   }
-  if (moved === 0) return lastError ?? INVALID_MOVE;
-  // 19.11: finish the action first; its deferred battles and interception windows open now.
+  if (moved === 0) return INVALID_MOVE;
   resolveDeferredNavalWork(G, ctx);
   return undefined;
 };
 
-/** 15.2.4 / 15.2.5: one army's part of a wartime march/rail action; the peacetime checks (15.2.3 deploy lock, 5.5.3 stacking, 15.3 occupation) apply unchanged. */
-const moveOneWartimeLandUnit = (
+/** 15.2.4–5: validate the whole stack before charging the first move of a march or rail action. */
+const moveWartimeLandStack = (
   G: ImperialElegyState,
+  ctx: Ctx,
   power: Power,
-  unitId: string,
+  ids: string[],
   to: SpaceId,
-  batchIds: ReadonlySet<string> = new Set(),
 ): string | void => {
-  const unit = G.units[unitId];
-  if (!unit) return INVALID_MOVE;
-  // 15.4.1: during the Italian impulse the commander also commands "IT".
-  const commands =
-    unit.owner === power ||
-    (unit.owner === "IT" && G.flags.italyImpulse === true && power === G.activePower) ||
-    commandsAlliedMinor(G, power, unit.owner);
-  if (!commands) return INVALID_MOVE;
-  // 15.2.3: a reserve army deployed this impulse cannot march, rail or attack.
-  if (unit.flags?.deployedThisImpulse === true) return INVALID_MOVE;
-  if (typeof unit.flags?.gwEntryLockPower === "string") return INVALID_MOVE;
-  const plan = planWartimeLandMove(G, power, unitId, to);
-  if (!plan.ok) {
-    log(G, power, "wartimeMoveRejected", {kind: plan.kind, to, reason: plan.reason ?? ""});
+  const war = G.war;
+  if (!war || warActionCost(G, power, "land") === null || new Set(ids).size !== ids.length) return INVALID_MOVE;
+  const units = ids.map((id) => G.units[id]);
+  const plans = ids.map((id) => planWartimeLandMove(G, power, id, to));
+  const rejected = plans.find((plan) => !plan.ok);
+  if (rejected) {
+    log(G, power, "wartimeMoveRejected", {kind: rejected.kind, to, reason: rejected.reason ?? ""});
     return INVALID_MOVE;
   }
-  if (movementEndProblem(G, to, [unit]) !== null) return INVALID_MOVE;
-  const from = unit.space ?? null;
-  if (from === null) return INVALID_MOVE;
-  G.spaces[from].units = G.spaces[from].units.filter((id) => id !== unitId);
-  G.spaces[to].units.push(unitId);
-  unit.space = to;
-  if (plan.kind === "rail") {
-    // 15.2.5: an EC railed with its host army spends no allowance slot.
-    if (unit.attachedTo !== null && unit.attachedTo !== undefined && batchIds.has(unit.attachedTo)) {
-      G.powers[power].flags.wartimeRailedThisImpulse = wartimeRailed(G, power);
-    } else {
-      G.powers[power].flags.wartimeRailedThisImpulse = wartimeRailed(G, power) + 1;
-    }
+  const kind = plans[0].kind;
+  if (plans.some((plan) => plan.kind !== kind) || movementEndProblem(G, to, units) !== null) return INVALID_MOVE;
+  const railed = wartimeRailed(G, power) + units.filter((unit) => !unit.attachedTo || !ids.includes(unit.attachedTo)).length;
+  if (kind === "rail" && railed > railAllowance(G, G.flags.italyImpulse ? "IT" : power)) return INVALID_MOVE;
+  if (!war.movement) {
+    if (requireCp(G, ctx, ctx.playerID ?? null, 1) === INVALID_MOVE) return INVALID_MOVE;
+    war.movement = {kind, unitIds: []};
   }
-  // Separate calls so the log key stays a literal for the localization inventory.
-  if (plan.kind === "rail") {
-    log(G, power, "wartimeRail", {unit: unitId, from, to, path: plan.path.join(",")});
-  } else {
-    log(G, power, "wartimeMarch", {unit: unitId, from, to, path: plan.path.join(",")});
+  war.movement.unitIds.push(...ids);
+  if (kind === "rail") G.powers[power].flags.wartimeRailedThisImpulse = railed;
+  for (const [index, unit] of units.entries()) {
+    const path = plans[index].path;
+    moveUnitToSpace(G, unit, to);
+    const args = {unit: unit.id, from: path[0], to, path: path.join(",")};
+    if (kind === "rail") log(G, power, "wartimeRail", args);
+    else log(G, power, "wartimeMarch", args);
   }
-  // 19.11: enemy naval units in the entered port are displaced immediately; their battles wait for the end of the action.
   queuePortNavalDisplacements(G, power, to);
-  // 15.3: the last player to solely be in a space occupies it.
   recordOccupation(G, to);
+  if (G.spaces[to].occupiedBy === power) recordWarKnockoutCapture(G, to, power);
+  resolveDeferredNavalWork(G, ctx);
   return undefined;
 };
 
@@ -4510,59 +4500,44 @@ const recordWarPass = (G: ImperialElegyState, ctx: Ctx, power: Power): string | 
     log(G, power, "warPassRefused", {reason: "not-active", active: G.activePower});
     return INVALID_MOVE;
   }
-  // 15.0: "players can only pass if their war budget is ≤ 2"; the escape is having no force left, or a force-less seat would deadlock the war.
-  const budget = cpBudgetFor(G, power);
-  const canStillAct = G.powers[power].reserves.length > 0
-    || Object.values(G.units).some((unit) => unit.owner === power && !unit.naval && unit.steps > 0);
-  // A seat that already spent CP is handing the impulse over, not declining to act; without this the one-move impulse model deadlocks.
-  const actedThisImpulse = G.powers[power].flags.warCpSpentThisImpulse === true;
-  if (budget > 2 && !actedThisImpulse && canStillAct) {
-    log(G, power, "warPassRefused", {reason: "budget", budget});
+  if (G.battle !== null) return INVALID_MOVE;
+  if (warPassBudgetBlocked(G, power)) {
+    log(G, power, "warPassRefused", {reason: "budget", budget: cpBudgetFor(G, power)});
     return INVALID_MOVE;
   }
-  // 33.1 Superior Staff Work: GE's free deploy is only available in its first impulse, so passing forfeits it.
-  if (power === "GE" && superiorStaffWorkFreeDeploy(G, power, war)) {
-    G.powers.GE.flags.superiorStaffWorkUsed = true;
-    log(G, "GE", "superiorStaffWorkDeclined", {scope: "war"});
-  }
-  // 15.4.1: the Italian impulse is always last; the commander's pass ends that impulse and then the maneuver.
-  if (G.flags.italyImpulse === true) {
+  const italian = G.flags.italyImpulse === true;
+  const acted = G.powers[power].flags.warCpSpentThisImpulse === true;
+  if (italian) {
     delete G.flags.italyImpulse;
-    war.italyBudget = 0;
+    war.italyPassed = !acted;
     log(G, power, "italyImpulseEnded", {});
-    return resolveWar(G, ctx);
-  }
-  if (!war.passed.includes(power)) war.passed.push(power);
-  const order = warPassOrder(G, war);
-  // When every player belligerent has passed, a unified Italy takes its own 2-CP impulse first (15.4.1), else the war settles.
-  if (order.every((p) => war.passed.includes(p))) {
-    const italyCommander = italyInvolvedInWar(war) ? italyWartimeCommander(G, war) : null;
-    if (
-      italyCommander !== null &&
-      italyCommander !== "IT" &&
-      isPower(italyCommander) &&
-      war.italyImpulseDone !== true &&
-      // 15.6: a knocked-out Italy is out of the war and takes no impulse.
-      war.italyKnockedOut === undefined
-    ) {
-      war.italyImpulseDone = true;
-      war.italyBudget = 2;
-      G.flags.italyImpulse = true;
-      G.activePower = italyCommander;
-      clearWarImpulseSpend(G);
-      log(G, italyCommander, "italyImpulseStarted", {budget: 2, space: war.minorTarget?.minor === "Italy" ? "defender" : "attacker"});
-      beginImpulseUpkeep(G, ctx, italyCommander);
-      return undefined;
+  } else {
+    if (power === "GE" && superiorStaffWorkFreeDeploy(G, power, war)) {
+      G.powers.GE.flags.superiorStaffWorkUsed = true;
+      log(G, "GE", "superiorStaffWorkDeclined", {scope: "war"});
     }
+    if (rapidMobilizationFreeDeploy(G, power, war)) G.powers[power].flags.rapidFreeDeployUsed = true;
+    if (!acted) war.passed.push(power);
+  }
+  if (warAllPassed(war) || warCapitalFallen(G, war)) {
+    if (war.italyPassed) war.italyBudget = 0;
     return resolveWar(G, ctx);
   }
-  const next = order.find((p) => !war.passed.includes(p));
-  if (next) {
-    G.activePower = next;
-    clearWarImpulseSpend(G);
-    // 5.5.3 / 5.6.2: the next belligerent's start-of-maneuver penalties.
-    beginImpulseUpkeep(G, ctx, next);
+
+  // 14.3 / 15.0: rotate from the current seat. A pass lasts only until someone acts.
+  const order = warPassOrder(G, war);
+  const next = italian ? order[0] : order[order.indexOf(power) + 1];
+  const commander = next === undefined ? italyWartimeCommander(G, war) : null;
+  if (isPower(commander)) {
+    war.italyBudget ??= 2;
+    G.flags.italyImpulse = true;
+    G.activePower = commander;
+    log(G, commander, "italyImpulseStarted", {budget: war.italyBudget});
+  } else {
+    G.activePower = next ?? order[0];
   }
+  clearWarImpulseSpend(G);
+  beginImpulseUpkeep(G, ctx, G.activePower);
   return undefined;
 };
 
@@ -4636,6 +4611,7 @@ const finalizePendingCard = (G: ImperialElegyState, ctx: Ctx): void => {
 
 /** Remove the one-shot flags consumed while a limited war is settled. */
 const clearWarSettlementFlags = (G: ImperialElegyState): void => {
+  delete G.flags.italyImpulse;
   delete G.flags.limitedWarAttackerStart;
   delete G.flags.negotiatedPeace;
   delete G.flags.whitePeace;
@@ -7787,7 +7763,7 @@ export const resolveWar = (
     war.status === "maneuver" &&
     !capitalFallen &&
     war.peace === undefined &&
-    !belligerentsOf(war).every((p) => war.passed.includes(p))
+    !warAllPassed(war)
   ) {
     const actorPower = actor(G, ctx.playerID ?? null);
     log(G, actorPower ?? undefined, "warResolveRefused", {reason: "not-all-passed"});
@@ -8561,7 +8537,8 @@ export const responseWindowFor = (
     if (G.war.status !== "maneuver") return blocked("war-status");
     if (G.activePower !== power) return blocked("not-active");
     if (G.battle !== null) return blocked("battle");
-    if (G.powers[power].flags.warCpSpentThisImpulse === true) return blocked("cp-spent");
+    if (G.powers[power].flags.warCpSpentThisImpulse === true ||
+        G.powers[power].flags.warFreeDeployThisImpulse === true) return blocked("cp-spent");
     return eligible();
   }
   if (G.phase === "gwManeuver") {

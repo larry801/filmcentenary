@@ -13,6 +13,7 @@ import {
   armyBarredFromNavalBase, cpBudgetFor, freeGrantCp, friendlySpace, gwEntryLocked, isArmyKind, maneuverDestinationProblem, movementEndProblem, redeployLandPath,
 } from "../engine/rules";
 import {planNavalMove, specialRedeployPath} from "../engine/navalMovement";
+import {warActionCost} from "../engine/limitedWar";
 import {planWartimeLandMove, railAllowance, wartimeRailed} from "../engine/wartimeMovement";
 import {gwActionAllowance} from "../engine/gwImpulse";
 import {unitIsCommanded} from "./boardHelpers";
@@ -90,10 +91,9 @@ export const legalUnitTargets = (input: LegalTargetsInput): Map<SpaceId, UnitInt
   };
   if (!unit.space) return out;
   const gwLadder = phase === "gwManeuver";
-  // Outside the Great War, 12.15/16.1 move the seat's own counters only; a
-  // 15.4 controlled minor has no move rings the engine would accept.
   if (!unitIsCommanded(input.G, input.power, unit, phase) || unit.flags?.deployedThisImpulse || gwEntryLocked(unit)) return out;
-  if (!gwLadder && unit.owner !== input.power && (unit.naval || input.G.war?.status !== "maneuver")) return out;
+  if (!gwLadder && unit.owner !== input.power && input.G.war?.status !== "maneuver") return out;
+  if (phase === "wartime" && input.G.war?.movement?.unitIds.includes(unit.id)) return out;
   if (unit.naval) {
     for (const id of navalTargets(input)) add(id, "redeploy");
     return out;
@@ -118,7 +118,10 @@ export const directCost = (game: ImperialElegyState, power: Power, naval: boolea
     return allowance.ok ? allowance.cost : null;
   }
   if (game.phase !== "action" && game.phase !== "wartime") return null;
-  if (intent === "redeploy" && !naval && game.powers[power].flags.redeployActionThisImpulse === true) return 0;
+  if (game.phase === "wartime") {
+    const cost = warActionCost(game, power, intent === "redeploy" ? (naval ? "naval" : "land") : undefined);
+    if (cost !== 1) return cost;
+  } else if (intent === "redeploy" && !naval && game.powers[power].flags.redeployActionThisImpulse === true) return 0;
   if (game.flags.cpChainActive && game.flags.cpChainActionUsed) return null;
   if (naval && intent === "redeploy" && (freeGrantCp(game, power, "freeColonialCp") > 0 || freeGrantCp(game, power, "freeOperationCp") > 0)) return 0;
   return cpBudgetFor(game, power) >= 1 ? 1 : null;

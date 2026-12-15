@@ -1009,6 +1009,8 @@ const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove | null
   // 4.4: only the impulse holder acts; every other belligerent waits for its
   // turn instead of sending a move the engine now refuses.
   if (!holdsWarImpulse(G, power)) return null;
+  if (G.powers[power].flags.warCpSpentThisImpulse === true) return {move: "passWarMove"};
+  const armyOwner = G.flags.italyImpulse === true ? "IT" : power;
   // Attack enemy capital if adjacent.
   const enemyPowers = [...war.attackerAllies, war.attacker, ...war.defenderAllies, war.defender]
     .filter((p) => p !== power);
@@ -1021,7 +1023,7 @@ const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove | null
       if (spaceDef.home !== enemy && spaceDef.type !== "capital") continue;
       // Look for adjacent space with our armies.
       for (const nId of neighboursOf(id)) {
-        const ourUnits = landUnitsIn(G, nId).filter((u) => u.owner === power);
+        const ourUnits = landUnitsIn(G, nId).filter((u) => u.owner === armyOwner);
         // The capital's ports are neighbours, and it is only an enemy while its owner
         // is at war with us: both settled by the move's own gate.
         if (ourUnits.length > 0 && budget >= 1 && legalLandBattle(G, power, nId, id)) {
@@ -1033,7 +1035,7 @@ const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove | null
   }
 
   // Deploy reserves if > 1 undeployed.
-  if (G.powers[power].reserves.length > 1 && budget >= 1) {
+  if (armyOwner !== "IT" && G.powers[power].reserves.length > 1 && budget >= 1) {
     const space = botDeploySpace(G, power);
     if (space !== null) {
       return {move: "deployReserves", args: [space]};

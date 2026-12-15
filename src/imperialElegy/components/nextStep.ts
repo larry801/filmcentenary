@@ -122,12 +122,13 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
       return openWar(say("Review war aims and alliances", "确认战争目标与联盟"));
     }
     if (war.status === "maneuver" && warAllPassed(war)) return openWar(t.resolveWar);
-    if (canPassWarImpulse(G, viewer) && !war.passed.includes(viewer)) {
+    if (canPassWarImpulse(G, viewer)) {
+      if (G.powers[viewer].flags.warCpSpentThisImpulse) return openWar(t.endImpulse);
       return war.status === "maneuver" && core.cpBudget() > 0
         ? openWar(say(`${core.cpBudget()} war CP left`, `剩余 ${core.cpBudget()} 战争 CP`), [say("Spend war CP or pass in War.", "可使用战争预算，或在战局页战争停牌。")])
         : openWar(t.passWar);
     }
-    if (holdsWarImpulse(G, viewer)) return openWar(t.phases.wartime);
+    if (holdsWarImpulse(G, viewer)) return orders(say("Spend 1 war CP", "请使用 1 点战争 CP"));
   }
   if (phase === "gwPlanning" && enabled("endGwPlanning")) return openWar(say("Review war budgets", "查看战争预算"));
   if (phase === "gwManeuver" && core.isActive) {

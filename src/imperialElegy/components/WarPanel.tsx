@@ -71,6 +71,8 @@ export const WarPanel = (props: WarPanelProps) => {
     : null;
   // 13.7: the defending seat may play one card for CP war budget in the aim/alliance steps.
   const isDefender = viewer !== null && (viewer === war.defender || war.defenderAllies.includes(viewer));
+  const italian = G.flags.italyImpulse === true;
+  const passLabel = viewer && G.powers[viewer].flags.warCpSpentThisImpulse ? t.endImpulse : t.passWar;
   const budgetCards = viewer === null || !isDefender || eliminated || pending !== null
     || !["warAim", "alliance"].includes(war.status)
     || (war.defenderBudgetCards ?? []).some((entry) => entry.power === viewer)
@@ -108,7 +110,11 @@ export const WarPanel = (props: WarPanelProps) => {
           </div>
         </div>
         <div><strong>{t.warAim}:</strong> {warAimLabel(war.warAim)} · <strong>{t.objectives}:</strong> {war.objectives.map((id) => spaceLabel(id, locale)).join(", ")}</div>
-        <div className="ie-war-budgets" data-testid="ie-war-budgets"><strong>{t.cp}:</strong> {warBudgetRows.map((p) => <span key={p} className={p === active ? "active" : ""}>{t.seats[p]} {war.budgets[p] ?? 0}</span>)}</div>
+        <div className="ie-war-budgets" data-testid="ie-war-budgets">
+          <strong>{t.cp}:</strong>
+          {warBudgetRows.map((p) => <span key={p} className={!italian && p === active ? "active" : ""}>{t.seats[p]} {war.budgets[p] ?? 0}</span>)}
+          {war.italyBudget !== undefined && !war.italyKnockedOut && <span className={italian ? "active" : ""}>{bi(locale, "Italy", "意大利")} {war.italyBudget}</span>}
+        </div>
         {budgetCards.length > 0 && (
           <div className="ie-inline" data-testid="ie-war-budget-cards">
             <span className="ie-muted">{bi(locale, "13.7: play a card for your war budget", "13.7：打出一张牌增加战争预算")}:</span>
@@ -122,7 +128,7 @@ export const WarPanel = (props: WarPanelProps) => {
             })}
           </div>
         )}
-        <div><strong>{t.pass}:</strong> {war.passed.map((p) => t.seats[p]).join(", ") || "—"}</div>
+        <div><strong>{t.pass}:</strong> {[...war.passed.map((p) => t.seats[p]), ...(war.italyPassed ? [bi(locale, "Italy", "意大利")] : [])].join(", ") || "—"}</div>
         {war.initiative.length > 0 && <div><strong>{bi(locale, "Initiative", "先手")}:</strong> {war.initiative.map((p) => t.seats[p]).join(" → ")}</div>}
         {war.treaties.length > 0 && <div data-testid="ie-war-treaties"><strong>{t.treaty}:</strong> {war.treaties.map((option) => treatyOptionLabel(option, locale)).join(", ")}</div>}
         <div className="ie-muted">{bi(locale, "Status", "状态")}: {warStatusLabel} · {bi(locale, "Started turn", "开始回合")} {war.startedTurn}</div>
@@ -226,7 +232,7 @@ export const WarPanel = (props: WarPanelProps) => {
             {/* 15.0: the impulse holder passes its impulse ("战争停牌"); a war
                 already recorded as won (15.5) moves to its victory step. */}
             {phase === "wartime" && canPassWarImpulse(G, viewer!) && (
-              <button className="ie-btn" disabled={war.passed.includes(viewer!)} onClick={() => doAction(() => moves.passWarMove(), {label: t.passWar})}>{t.passWar}</button>
+              <button className="ie-btn" onClick={() => doAction(() => moves.passWarMove(), {label: passLabel})}>{passLabel}</button>
             )}
             {/* 15.0's all-passed boundary is where a maneuver settles; the last
                 pass already does this — a manual recovery for a settlement that

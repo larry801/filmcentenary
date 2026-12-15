@@ -9,7 +9,7 @@ import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
 import {createWarState} from "./engine/limitedWar";
-import {passWarMove} from "./moves";
+import {passWarMove, redeploy} from "./moves";
 import {botDecision} from "./engine/bot";
 
 const makeCtx = (playerID: string | null = "0"): Ctx => ({
@@ -59,5 +59,31 @@ describe("15.0 passing only at war budget ≤ 2", () => {
     const move = botDecision(G, makeCtx(seat("GE")), "GE");
     expect(move.move).not.toBe("passWarMove");
     expect(["redeploy", "deployReserves"]).toContain(move.move);
+  });
+
+  test("ending a paid impulse rotates from its holder and breaks consecutive passes", () => {
+    const G = warAt(2);
+    const war = G.war!;
+    war.attackerAllies = ["AU"];
+    war.initiative = ["FR", "GE", "AU"];
+    war.budgets = {FR: 2, GE: 2, AU: 2};
+    G.activePower = "FR";
+    G.spaces.saxony.control = "GE";
+    const army = placeUnit(G, "GE", "army", "berlin", 2);
+    const ge = makeCtx(seat("GE"));
+    expect(redeploy(G, ge, army.id, "saxony")).toBe(INVALID_MOVE);
+    expect(war.budgets.GE).toBe(2);
+    expect(passWarMove(G, makeCtx(seat("FR")))).toBeUndefined();
+    expect(redeploy(G, ge, army.id, "saxony")).toBeUndefined();
+    expect(passWarMove(G, ge)).toBeUndefined();
+    expect(G.activePower).toBe("AU");
+    expect(war.passed).toEqual([]);
+    expect(passWarMove(G, makeCtx(seat("AU")))).toBeUndefined();
+    expect(passWarMove(G, makeCtx(seat("FR")))).toBeUndefined();
+    expect(G.activePower).toBe("GE");
+    expect(G.war).toBe(war);
+    expect(redeploy(G, ge, army.id, "berlin")).toBeUndefined();
+    expect(war.budgets.GE).toBe(0);
+    expect(war.passed).toEqual([]);
   });
 });

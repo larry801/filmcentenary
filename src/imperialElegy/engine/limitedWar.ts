@@ -48,7 +48,7 @@ import {
   warDeclarationGrantsWinStability,
 } from "./rules";
 import {AU_NATIONALITIES, governmentBenefits} from "./characteristics";
-import {ITALY_WARTIME_INDUSTRY} from "./italyMilitary";
+import {ITALY_WARTIME_INDUSTRY, italyInvolvedInWar} from "./italyMilitary";
 import {blockadedAt} from "./blockade";
 import {displaceUnitToFriendlyLoc, displaceUnitsNotFriendlyTo, registerPolishIndependence} from "./effects";
 import {liberatedPowerFor, liberationNationalities} from "./nationality";
@@ -492,12 +492,7 @@ export const isLoneMinorWar = (war: WarState | null | undefined): boolean =>
   war?.minorTarget !== undefined && war.minorTarget.ally === null;
 
 /** True when unified Italy is a belligerent of `war` (14.0 / 15.4.1). */
-export const italyBelligerentIn = (war: WarState | null | undefined): boolean =>
-  war !== null &&
-  war !== undefined &&
-  (war.minorTarget?.minor === "Italy" ||
-    war.attackerMinors.includes("Italy") ||
-    war.defenderMinors.includes("Italy"));
+export const italyBelligerentIn = italyInvolvedInWar;
 
 /** 15.6: Italy can be knocked out by the fall of Rome (minor powers never are); the captor's 16.1.6 option is chosen at settlement. */
 export const recordItalyKnockout = (
@@ -1549,19 +1544,38 @@ export const holdsWarImpulse = (
   // 15.6: "They can no longer act during the maneuver phase" — a knocked-out
   // belligerent is out of the war (the rosters already dropped it).
   if ((war.knockedOut ?? []).some((entry) => entry.power === power)) return false;
-  // 15.4.1: the commander takes the last Italian impulse after every player
-  // has passed, so the ordinary "already passed" bar does not apply to it.
-  const italianImpulse = G.flags.italyImpulse === true && G.activePower === power;
-  if (war.passed.includes(power) && !italianImpulse) return false;
-  return G.activePower === power;
+  if (G.activePower !== power || !belligerentsOf(war).includes(power)) return false;
+  return G.flags.italyImpulse === true ? !war.italyPassed : !war.passed.includes(power);
+};
+
+/** 15.0: only further stacks of the current movement can follow a paid action. */
+export const warActionCost = (
+  G: ImperialElegyState,
+  power: Power,
+  movement?: "land" | "naval",
+): 0 | 1 | null => {
+  if (!holdsWarImpulse(G, power) || G.battle !== null || G.pending !== null) return null;
+  if (G.powers[power].flags.warCpSpentThisImpulse !== true) return 1;
+  const current = G.war?.movement;
+  if (!current || !movement) return null;
+  return (current.kind === "naval") === (movement === "naval") ? 0 : null;
 };
 
 /** 15.0 — every belligerent has passed, the boundary at which a maneuver settles; the panel may offer manual settlement here. */
 export const warAllPassed = (war: WarState | null = null): boolean => {
   if (war === null) return false;
+  if (italyBelligerentIn(war) && !isLoneMinorWar(war) && !war.italyPassed) return false;
   const belligerents = belligerentsOf(war);
   return belligerents.length > 0 && belligerents.every((power) => war.passed.includes(power));
 };
+
+/** 15.0: ending a paid action hands over the impulse even with more than 2 CP left. */
+export const warPassBudgetBlocked = (G: ImperialElegyState, power: Power): boolean =>
+  G.powers[power].flags.warCpSpentThisImpulse !== true && G.flags.italyImpulse !== true &&
+  (G.war?.budgets[power] ?? 0) > 2 &&
+  (G.powers[power].reserves.length > 0 || Object.values(G.units).some(
+    (unit) => unit.owner === power && !unit.naval && unit.steps > 0,
+  ));
 
 /** 15.0 — only the holder may end its impulse during the maneuver; after a 15.5 surrender any belligerent may settle. */
 export const canPassWarImpulse = (
@@ -1571,7 +1585,7 @@ export const canPassWarImpulse = (
 ): boolean => {
   if (war === null) return false;
   if (war.status === "victory") return belligerentsOf(war).includes(power);
-  return holdsWarImpulse(G, power, war);
+  return holdsWarImpulse(G, power, war) && !warPassBudgetBlocked(G, power);
 };
 
 /** The powers a declaration named, primary first (then a double declaration's second player and non-player powers); 13.4 maps a minor to its ally. */

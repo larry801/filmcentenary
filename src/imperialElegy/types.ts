@@ -599,8 +599,10 @@ export interface WarSide {
   victoryPrimary?: "major" | "normal" | "defensive" | "negotiated" | "whitePeace";
   /** Turns remaining on the truce after the war. */
   truceTurns: number;
-  /** Which sides have passed in the maneuver step. */
+  /** 15.0: consecutive passes since the last action. */
   passed: Power[];
+  /** 15.2: more stacks can move as part of the same paid action. */
+  movement?: {kind: "march" | "rail" | "naval"; unitIds: string[]; transported?: boolean};
   startedTurn: number;
   /**
    * Rule 13.4/13.5: set when this war was declared on a non-player power; the player
@@ -655,8 +657,8 @@ export interface WarSide {
    * during the Italian impulse (always last).
    */
   italyBudget?: number;
-  /** True once Italy has taken its last impulse in this war. */
-  italyImpulseDone?: boolean;
+  /** Italy passes independently of the player commanding it. */
+  italyPassed?: boolean;
   /**
    * Rule 15.2.2: a joint naval operations marker.  The action spends 1 CP and marks
    * the units that move with an ally in a later impulse; all markers clear when the

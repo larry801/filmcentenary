@@ -15,7 +15,7 @@ const ITALY_ARMY_KIND: Unit["kind"] = "italianArmy";
 
 /** The side unified Italy fights on in this war, or null when it is not a belligerent. */
 export const italyWarSide = (war: WarState | null | undefined): "attacker" | "defender" | null => {
-  if (!war) return null;
+  if (!war || war.italyKnockedOut) return null;
   if (war.minorTarget?.minor === "Italy") return "defender";
   if (war.attackerMinors.includes("Italy")) return "attacker";
   if (war.defenderMinors.includes("Italy")) return "defender";

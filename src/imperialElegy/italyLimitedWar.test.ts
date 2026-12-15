@@ -5,6 +5,7 @@
  * and a unified Italy, join the war at the primary belligerent's discretion."
  */
 import type {Ctx} from "boardgame.io";
+import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, Power, WarState} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
@@ -72,7 +73,7 @@ describe("14.0 unified Italy joins at the primary's discretion", () => {
 });
 
 describe("15.4.1 the Italian wartime impulse", () => {
-  test("it starts last, after every player passed, with its own 2 CP", () => {
+  test("it starts last with its own 2 CP", () => {
     const G = italyState();
     const war = warWithItaly(G);
     expect(passWarMove(G, makeCtx(seat("GE")))).toBeUndefined();
@@ -82,6 +83,33 @@ describe("15.4.1 the Italian wartime impulse", () => {
     expect(G.activePower).toBe("UK");
     // The commander draws on Italy's 2 CP, not their own player budget.
     expect(cpBudgetFor(G, "UK")).toBe(2);
+  });
+
+  test("Italy goes last each cycle, keeps its budget and has a separate pass", () => {
+    const G = italyState();
+    const war = warWithItaly(G);
+    const uk = makeCtx(seat("UK"));
+    const ge = makeCtx(seat("GE"));
+    const army = placeUnit(G, "IT", "italianArmy", "rome", 2);
+    const german = placeUnit(G, "GE", "army", "berlin", 2);
+    G.spaces.saxony.control = "GE";
+    expect(redeploy(G, ge, german.id, "saxony")).toBeUndefined();
+    expect(passWarMove(G, ge)).toBeUndefined();
+    expect(G.flags.italyImpulse).toBe(true);
+    expect(redeploy(G, uk, army.id, "tuscany")).toBeUndefined();
+    expect(passWarMove(G, uk)).toBeUndefined();
+    expect(G.flags.italyImpulse).toBeUndefined();
+    expect(G.activePower).toBe("UK");
+    expect(war.passed).toEqual([]);
+    expect(cpBudgetFor(G, "UK")).toBe(2);
+    expect(passWarMove(G, uk)).toBeUndefined();
+    expect(passWarMove(G, makeCtx(seat("FR")))).toBeUndefined();
+    expect(passWarMove(G, ge)).toBeUndefined();
+    expect(G.flags.italyImpulse).toBe(true);
+    expect(cpBudgetFor(G, "UK")).toBe(1);
+    expect(resolveWar(G, uk)).toBe(INVALID_MOVE);
+    expect(passWarMove(G, uk)).toBeUndefined();
+    expect(G.flags.italyImpulse).toBeUndefined();
   });
 
   test("the commander moves an Italian army with Italy's budget", () => {

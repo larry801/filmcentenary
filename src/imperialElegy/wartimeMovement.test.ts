@@ -259,9 +259,20 @@ describe("the live wartime land move", () => {
     // A second army cannot rail: the printed allowance is one army at
     // industry 1 (half of 1, rounded up).
     expect(redeploy(G, ctx, second, "istanbul")).toBe(INVALID_MOVE);
-    // It may still march one space, which has no allowance.
+    // A march is a different 1 CP action and must wait for another impulse.
     G.spaces.saxony.control = "GE";
+    expect(redeploy(G, ctx, second, "saxony")).toBe(INVALID_MOVE);
+  });
+
+  test("one march pays for multiple armies, each limited to its own route", () => {
+    const {G, army} = war();
+    const second = placeUnit(G, "GE", "army", "berlin", 2).id;
+    const ctx = makeCtx([], seat("GE"));
+    expect(redeploy(G, ctx, army, "westphalia")).toBeUndefined();
+    expect(redeploy(G, ctx, army, "hanover")).toBe(INVALID_MOVE);
     expect(redeploy(G, ctx, second, "saxony")).toBeUndefined();
+    expect(G.war!.budgets.GE).toBe(7);
+    expect(G.units[army].space).toBe("westphalia");
   });
 
   test("peace time still uses 12.15 redeployment", () => {

@@ -67,10 +67,10 @@ export const isNeutralLandSpace = (G: ImperialElegyState, power: Power, space: S
 /** Armies (including controlled allied-minor armies) a power may move. */
 export const commandsLandUnit = (G: ImperialElegyState, power: Power, unit: Unit | undefined): boolean => {
   if (!unit) return false;
-  if (unit.owner === power) return true;
   // 15.4.1: "Italian units move and attack during the Italian wartime impulse, which
   // is always last", commanded by their allied player.
-  if (unit.owner === "IT" && G.flags.italyImpulse === true && power === G.activePower) return true;
+  if (G.flags.italyImpulse === true && power === G.activePower) return unit.owner === "IT";
+  if (unit.owner === power) return true;
   return commandsAlliedMinor(G, power, unit.owner);
 };
 
@@ -279,15 +279,21 @@ const friendlyRailPath = (
   return null;
 };
 
-/** The single answer a move layer or map ring needs: march first (shorter to describe), then rail. */
+/** Prefer march for a new action. Subsequent units must use the same mode. */
 export const planWartimeLandMove = (
   G: ImperialElegyState,
   power: Power,
   unitId: string,
   to: SpaceId,
 ): WartimeMovePlan => {
+  const movement = G.war?.movement;
+  if (movement?.unitIds.includes(unitId) || movement?.kind === "naval" ||
+      G.units[unitId]?.flags?.deployedThisImpulse || G.units[unitId]?.flags?.gwEntryLockPower) {
+    return {ok: false, kind: "march", reason: "not-commanded", path: []};
+  }
+  if (movement?.kind === "rail") return planRail(G, power, unitId, to);
   const march = planMarch(G, power, unitId, to);
-  if (march.ok) return march;
+  if (march.ok || movement?.kind === "march") return march;
   const rail = planRail(G, power, unitId, to);
   if (rail.ok) return rail;
   // With neither legal, report the march reason: the action most likely intended.
