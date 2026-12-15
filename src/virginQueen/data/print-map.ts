@@ -470,4 +470,3 @@ export const PRINT_MAP_OFFICIAL_LINKS: {a: string; b: string; pass: boolean}[] =
     {a: "trieste", b: "zara", pass: false},
     {a: "valencia", b: "zaragoza", pass: false},
 ];
-

@@ -39,7 +39,7 @@ async function declineResponses(page: Page) {
 }
 
 for (const width of [1440, 1100]) {
-    test(`land formation stays editable and Edirne is clickable at ${width}px`, async ({page}) => {
+    test(`land formation stays editable and Nicopolis is clickable at ${width}px`, async ({page}) => {
         await page.setViewportSize({width, height: 900});
         const errors: string[] = [];
         page.on("console", (message) => {if (message.text().includes("invalid move")) errors.push(message.text());});
@@ -50,14 +50,14 @@ for (const width of [1440, 1100]) {
         await expect(regulars).toHaveValue("5");
         await regulars.selectOption("6");
         // Real pointer clicks: an overlay must not cover this legal destination.
-        await mapSpace(page, "Edirne").click();
+        await mapSpace(page, "Nicopolis").click();
         await expect(actions(page).getByRole("alert")).toContainText("exceed the leaders' command limit");
         await expect(regulars).toHaveValue("6");
         await regulars.selectOption("5");
         await mapSpace(page, "Madrid").click();
         await expect(actions(page).getByRole("alert")).toContainText("not a legal target");
         await expect(regulars).toHaveValue("5");
-        await mapSpace(page, "Edirne").click();
+        await mapSpace(page, "Nicopolis").click();
         await declineResponses(page);
         await expect(actions(page)).toContainText("Remaining CP: 4");
         await expect(regulars).toHaveCount(0);
