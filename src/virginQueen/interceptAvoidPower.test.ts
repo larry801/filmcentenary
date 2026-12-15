@@ -37,9 +37,9 @@ describe("avoid battle after an interception (rules 13.2/13.3)", () => {
             england: {regular: 1, merc: 0, cav: 0},
             protestant: {regular: 2, merc: 0, cav: 0},
         };
-        G.spaces.rouen.control = "protestant";
-        G.spaces.rouen.unrest = false;
-        G.spaces.rouen.land = {};
+        G.spaces.mons.control = "protestant";
+        G.spaces.mons.unrest = false;
+        G.spaces.mons.land = {};
         G.powers.france.cp = 3;
         // England's units intercepted into Amiens during this move.
         G.interceptedByThisMove = {amiens: "england"};
@@ -53,7 +53,7 @@ describe("avoid battle after an interception (rules 13.2/13.3)", () => {
         // Protestant stack is a separate power and escaped to Rouen.
         expect(log).not.toContain("英格兰 avoid-battle");
         expect(log).toContain("新教联盟 avoid-battle");
-        expect(landCount(G.spaces.rouen.land.protestant)).toBe(2);
+        expect(landCount(G.spaces.mons.land.protestant)).toBe(2);
         // England stayed put and fought (2 hits removed 1 of its 1 units, so
         // the surviving unit count reflects the field battle, not a retreat).
         expect(log).toContain("Field battle");
@@ -69,9 +69,9 @@ describe("avoid battle after an interception (rules 13.2/13.3)", () => {
         G.spaces.amiens.control = "england";
         G.spaces.amiens.unrest = false;
         G.spaces.amiens.land = {england: {regular: 2, merc: 0, cav: 0}};
-        G.spaces.rouen.control = "england";
-        G.spaces.rouen.unrest = false;
-        G.spaces.rouen.land = {};
+        G.spaces.mons.control = "england";
+        G.spaces.mons.unrest = false;
+        G.spaces.mons.land = {};
         G.powers.france.cp = 2;
         // A different power (Spain) intercepted elsewhere; England is untouched.
         G.interceptedByThisMove = {"flanders": "spain"};
@@ -80,7 +80,7 @@ describe("avoid battle after an interception (rules 13.2/13.3)", () => {
             from: "paris", to: "amiens", units: {regular: 2}, leaders: [],
         })).toBeUndefined();
 
-        expect(G.log.join("\n")).toContain("avoids battle and moves to Rouen");
-        expect(landCount(G.spaces.rouen.land.england)).toBe(2);
+        expect(G.log.join("\n")).toContain("avoids battle and moves to Mons");
+        expect(landCount(G.spaces.mons.land.england)).toBe(2);
     });
 });

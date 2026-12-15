@@ -62,22 +62,25 @@ describe("Spanish Road deployment", () => {
             state.naval = {};
             delete state.siege;
         }
-        for (const id of ["milan", "innsbruck", "augsburg", "graz", "seville"]) G.spaces[id].unrest = false;
-        G.spaces.innsbruck.control = "hre";
+        for (const id of ["milan", "trent", "innsbruck", "augsburg", "graz", "seville"]) G.spaces[id].unrest = false;
+        // Milan-Trent is a flat connection; Trent-Innsbruck is one Alpine
+        // pass, while going on to Augsburg crosses a second pass.
+        G.spaces.trent.control = "hre";
+        G.spaces.innsbruck.control = "spain";
         G.spaces.augsburg.control = "spain";
         G.spaces.graz.control = "spain";
-        expect(spanishRoadDestinations(G)).toContain("augsburg");
-        expect(spanishRoadDestinations(G)).not.toContain("innsbruck");
+        expect(spanishRoadDestinations(G)).toContain("innsbruck");
+        expect(spanishRoadDestinations(G)).not.toContain("augsburg");
         expect(spanishRoadDestinations(G)).not.toContain("graz");
         expect(spanishRoadDestinations(G)).not.toContain("seville");
-        G.spaces.innsbruck.unrest = true;
-        expect(spanishRoadDestinations(G)).not.toContain("augsburg");
-        G.spaces.innsbruck.unrest = false;
-        G.spaces.innsbruck.land.hre = {regular: 1, merc: 0, cav: 0};
-        expect(spanishRoadDestinations(G)).not.toContain("augsburg");
-        G.spaces.innsbruck.land = {};
+        G.spaces.trent.unrest = true;
+        expect(spanishRoadDestinations(G)).not.toContain("innsbruck");
+        G.spaces.trent.unrest = false;
+        G.spaces.trent.land.hre = {regular: 1, merc: 0, cav: 0};
+        expect(spanishRoadDestinations(G)).not.toContain("innsbruck");
+        G.spaces.trent.land = {};
         G.powers.spain.wars.push("hre");
-        expect(spanishRoadDestinations(G)).not.toContain("augsburg");
+        expect(spanishRoadDestinations(G)).not.toContain("innsbruck");
     });
 
     it("enforces formation capacity and validates choices without changing state", () => {

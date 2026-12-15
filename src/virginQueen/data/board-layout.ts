@@ -111,6 +111,19 @@ const TRACED_ANCHORS: readonly (readonly [string, number, number])[] = [
     ["seville", 1645, 2785], ["cadiz", 1700, 2830], ["gibraltar", 1830, 2820],
     ["corunna", 1130, 2260], ["pamplona", 1660, 2250], ["granada", 1990, 2600],
     ["lisbon", 1510, 2655], ["oporto", 1300, 2400], ["cartagena", 2130, 2550],
+    // Printed-map additions from the VASSAL 4.6.0 Europe map.
+    ["shrewsbury", 730, 678], ["wales", 630, 795], ["lincoln", 932, 629], ["oxford", 857, 770],
+    ["groningen", 1619, 99], ["zutphen", 1735, 286], ["liege", 1980, 842], ["mons", 1712, 1064],
+    ["namur", 1859, 974], ["luxembourg", 2031, 1007], ["boulogne", 1261, 1196], ["caen", 1197, 1519],
+    ["chartres", 1410, 1520], ["grenoble", 2451, 1671], ["bilbao", 1420, 2237], ["zaragoza", 1801, 2262],
+    ["palma", 2291, 2303], ["valladolid", 1500, 2415], ["cordoba", 1725, 2598], ["bastia", 2898, 1828],
+    ["taranto", 3876, 1745], ["sienna", 3184, 1729], ["cerignola", 3617, 1556], ["modena", 3070, 1370],
+    ["pavia", 2919, 1466], ["nice", 2633, 1728], ["trent", 3060, 1212], ["besancon", 2206, 1310],
+    ["basel", 2534, 1205], ["durazzo", 4141, 1427], ["lepanto", 4311, 1517], ["coron", 4404, 1649],
+    ["finica", 4817, 1510], ["larissa", 4349, 1347], ["nis", 4236, 1023], ["nicopolis", 4468, 857],
+    ["szegedin", 4022, 658], ["agram", 3627, 977], ["trieste", 3362, 1051], ["linz", 3303, 659],
+    ["salzburg", 3170, 799], ["regensburg", 2954, 688], ["leipzig", 2758, 428], ["erfurt", 2554, 600],
+    ["zurich", 2716, 1124], ["strassburg", 2337, 1091], ["kassel", 2308, 601], ["munster", 1997, 434],
 ];
 
 interface Anchor {

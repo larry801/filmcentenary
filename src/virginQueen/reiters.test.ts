@@ -35,18 +35,18 @@ describe("Reiters (card #13)", () => {
     it("places four mercenaries near the HRE", () => {
         const G = game();
         G.powers.england.cards = ["vq-013"];
-        G.spaces.ghent.control = "england";
-        G.spaces.ghent.unrest = false;
-        G.spaces.ghent.siege = undefined;
-        G.spaces.ghent.land = {england: {regular: 1, merc: 0, cav: 0}};
+        G.spaces.brussels.control = "england";
+        G.spaces.brussels.unrest = false;
+        G.spaces.brussels.siege = undefined;
+        G.spaces.brussels.land = {england: {regular: 1, merc: 0, cav: 0}};
         G.spaces.calais.land.spain = {regular: 1, merc: 0, cav: 0};
 
-        startBattle(G, context("1"), "field", "ghent", "spain", ["england"], "calais");
+        startBattle(G, context("1"), "field", "brussels", "spain", ["england"], "calais");
         chooseBattle(G, context("2"), {choice: "fight"});
         chooseBattle(G, context("1"), {choice: "done"});
         expect(chooseBattle(G, context("2"), {choice: "card:vq-013"})).toBeUndefined();
 
-        expect(G.spaces.ghent.land.england?.merc).toBe(4);
+        expect(G.spaces.brussels.land.england?.merc).toBe(4);
     });
 
     it("plays as an event to place two mercenaries (four near the HRE)", () => {
@@ -61,12 +61,12 @@ describe("Reiters (card #13)", () => {
 
         const G2 = game();
         G2.powers.england.cards = ["vq-013"];
-        G2.spaces.ghent.control = "england";
-        G2.spaces.ghent.unrest = false;
-        G2.spaces.ghent.siege = undefined;
-        G2.spaces.ghent.land = {};
-        expect(playCard(G2, context("2"), {cardId: "vq-013", asEvent: true, target: "ghent"})).toBeUndefined();
-        expect(G2.spaces.ghent.land.england?.merc).toBe(4);
+        G2.spaces.brussels.control = "england";
+        G2.spaces.brussels.unrest = false;
+        G2.spaces.brussels.siege = undefined;
+        G2.spaces.brussels.land = {};
+        expect(playCard(G2, context("2"), {cardId: "vq-013", asEvent: true, target: "brussels"})).toBeUndefined();
+        expect(G2.spaces.brussels.land.england?.merc).toBe(4);
     });
 
     it("lets the Ottoman remove two mercenaries as an event", () => {

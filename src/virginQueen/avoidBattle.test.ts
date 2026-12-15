@@ -17,9 +17,9 @@ const prepare = (G: VQGame): void => {
     G.spaces.amiens.control = "england";
     G.spaces.amiens.land = {england: {regular: 2, merc: 0, cav: 0}};
     G.spaces.amiens.unrest = false;
-    G.spaces.rouen.control = "england";
-    G.spaces.rouen.land = {};
-    G.spaces.rouen.unrest = false;
+    G.spaces.mons.control = "england";
+    G.spaces.mons.land = {};
+    G.spaces.mons.unrest = false;
     G.spaces.paris.land.france = {regular: 2, merc: 0, cav: 0};
     G.powers.france.cp = 2;
 };
@@ -33,9 +33,9 @@ describe("land avoid battle (rule 13.3)", () => {
             from: "paris", to: "amiens", units: {regular: 2}, leaders: [],
         })).toBeUndefined();
 
-        expect(G.log.join("\n")).toContain("avoids battle and moves to Rouen");
+        expect(G.log.join("\n")).toContain("avoids battle and moves to Mons");
         expect(landCount(G.spaces.amiens.land.england)).toBe(0);
-        expect(landCount(G.spaces.rouen.land.england)).toBe(2);
+        expect(landCount(G.spaces.mons.land.england)).toBe(2);
         expect(landCount(G.spaces.amiens.land.france)).toBe(2);
     });
 
@@ -58,7 +58,7 @@ describe("land avoid battle (rule 13.3)", () => {
         G.spaces.amiens.control = "england";
         G.spaces.amiens.land = {england: {regular: 2, merc: 0, cav: 0}};
         G.spaces.amiens.unrest = false;
-        for (const id of ["rouen", "calais", "brussels", "metz", "reims"]) {
+        for (const id of ["mons", "boulogne", "reims"]) {
             G.spaces[id].control = "independent";
             G.spaces[id].land = {};
             G.spaces[id].unrest = true;

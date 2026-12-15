@@ -117,8 +117,8 @@ describe("interception chain (rule 13.2)", () => {
         G.spaces.amiens.land = {};
         G.spaces.amiens.unrest = false;
         // Two English stacks adjacent to Amiens; every roll is 6+6.
-        G.spaces.brussels.land.england = {regular: 1, merc: 0, cav: 0};
-        G.spaces.metz.land.england = {regular: 1, merc: 0, cav: 0};
+        G.spaces.mons.land.england = {regular: 1, merc: 0, cav: 0};
+        G.spaces.reims.land.england = {regular: 1, merc: 0, cav: 0};
         G.interceptedThisImpulse = undefined;
 
         const hit = attemptLandInterception(G, context([6, 6, 6, 6]), "france", "paris", "amiens");
@@ -139,8 +139,8 @@ describe("interception chain (rule 13.2)", () => {
         G.spaces.rouen.land = {};
         G.spaces.rouen.siege = undefined;
         G.spaces.rouen.unrest = false;
-        G.spaces.amiens.control = "spain";
-        G.spaces.amiens.land = {spain: {regular: 2, merc: 0, cav: 0}};
+        G.spaces.boulogne.control = "spain";
+        G.spaces.boulogne.land = {spain: {regular: 2, merc: 0, cav: 0}};
         G.spaces.paris.land.france = {regular: 2, merc: 0, cav: 0};
         G.powers.france.cp = 2;
         G.interceptedThisImpulse = undefined;

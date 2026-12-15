@@ -24,15 +24,13 @@
 - 复杂效果记为 `{kind: "manual", handler: ...}`，不伪装成简化结构化效果；仅完全捕捉的效果（转化骰、额外战斗骰、简单放兵）使用 `types.ts` 的结构化变体。
 - `power` 记录卡牌关联势力，不是通用可打性限制。
 
-## 地图（`spaces.ts`）
+## 地图（`spaces.ts` / `print-map.ts`）
 
-- 基于运行时 92 地区重建，移除 `nicosia`，加入官方 `cyprus`。
-- 补齐 Scenario Book 放置单位但原重建缺失的 29 个城市/要塞（Salonika、Scutari、Oran、Cartagena、Genoa、Malta、Zara、Corfu、Cyprus、Ravenna、Alkmaar、Haarlem、Arnhem、's-Hertogenbosch、Maastricht、Calais、Amboise、Rennes、Poitiers、Limoges、Montpellier、Avignon、Cognac、Bayonne、Berwick、Carlisle、Kinsale、Perth、Szigetvar）。
-- 为天主教联盟（20.10）加入 Reims；Scenario Book 不在该地摆兵，4 条邻接为近似。
-- 新增陆地连接标 `approximate: true`、`source: "scenario-book"`，为地理重建而非印刷地图扫描。
-- `seville` 代表官方 Seville/Cadiz；`tripoli` 代表 Djerba/Tripoli。
-- `OFFICIAL_LAND_LINKS` 已去重（原重建含重复 `geneva`/`turin`）。
-- `official-map.ts` 是从 `Virgin_Queen_4.6.0.vmod` 的 `buildFile.xml` 提取的参考数据：183 个地区/世界定居点中心坐标、六组印刷本土区列表（England 13、Scotland 4、France 27、Bayonne 1、Netherlands 21、Germany 2）。模块不编码陆地邻接；该文件目前是替换重建目录的起点，运行时尚不消费。生成脚本：`python3 scripts/generate-vq-map-reference.py /path/to/Virgin_Queen_4.6.0.vmod`。
+- 运行时以 VASSAL 4.6.0 印刷地图为准：`print-map.ts` 补齐 48 个此前缺失的官方欧洲地区，并采用从地图地区中心、marker 与连线提取的 155 个官方地区陆地邻接（249 条，其中 17 条为虚线 pass）。`source: "vassal-map"` 表示印刷地图数据。
+- 旧版 92 地区重建中与印刷地图重复的空间已改用印刷邻接；重建独有、被现有场景/测试引用的 16 个地区及其 49 条旧连接保留为 `source: "reconstruction"`、`approximate: true` 的兼容层。因此官方地区邻接中仍可能看到这些兼容地区。
+- `seville` 代表官方 Seville/Cadiz；`tripoli` 代表 Djerba/Tripoli；`sienna` 按 VASSAL 名拼写。
+- `official-map.ts` 是 VASSAL 参考数据：184 个地区/世界定居点中心坐标（前 155 个为欧洲，含仅在 Germany 本土区出现的 Augsburg）、六组印刷本土区列表（England 13、Scotland 4、France 27、Bayonne 1、Netherlands 21、Germany 2）。生成脚本：`python3 scripts/generate-vq-map-reference.py /path/to/Virgin_Queen_4.6.0.vmod`。
+- 世界地图海域/定居点位置与邻接仍为近似数据。
 
 ## 场景（`scenarios.ts`）
 

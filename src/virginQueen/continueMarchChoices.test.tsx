@@ -16,20 +16,32 @@ const context = (player = "3"): Ctx => ({
 } as unknown as Ctx);
 
 /**
- * France is stuck after a garrison withdrew into the fortress at Lyon.  Lyon is
- * used because it borders Turin across an Alpine pass, which is exactly the
- * 2 CP continuation the board used to hide.
+ * France is stuck after a garrison withdrew into the fortress at Geneva.
+ * Geneva borders Turin across an Alpine pass, which is exactly the 2 CP
+ * continuation the board used to hide.
  */
-const ORIGIN = "dijon";
-const SPACE = "lyon";
+const ORIGIN = "lyon";
+const SPACE = "geneva";
 const state = () => {
     const G = setupGame({...context(), phase: "action"} as Ctx);
     G.activePower = "france";
     G.powers.france.cp = 2;
     G.powers.france.cardPlayed = true;
     G.pendingContinue = {power: "france", unitPower: "france", origin: ORIGIN, space: SPACE, units: {regular: 2, merc: 0, cav: 0}, leaders: []};
+    G.spaces[SPACE].control = "france";
+    G.spaces[SPACE].unrest = false;
     G.spaces[SPACE].land = {france: {regular: 2, merc: 0, cav: 0}};
+    G.spaces[ORIGIN].control = "france";
+    G.spaces[ORIGIN].unrest = false;
     G.spaces[ORIGIN].land = {france: {regular: 1, merc: 0, cav: 0}};
+    // Make every printed neighbour an empty friendly space so the test is
+    // about continuation choices rather than the scenario's garrisons.
+    for (const neighbor of LAND_NEIGHBORS[SPACE]) {
+        if (neighbor.id === ORIGIN) continue;
+        G.spaces[neighbor.id].control = "france";
+        G.spaces[neighbor.id].land = {};
+        G.spaces[neighbor.id].unrest = false;
+    }
     return G;
 };
 
@@ -56,7 +68,7 @@ describe("continue-march choices (rule 13.4)", () => {
         const usable = neighbours().filter((entry) => G.spaces[entry.id] !== undefined);
         expect(usable.length).toBeGreaterThan(0);
         for (const entry of usable) expect(buttonFor(html, entry.id)).toBeDefined();
-        // Lyon must have at least one pass crossing, otherwise this test is vacuous.
+        // Geneva must have at least one pass crossing, otherwise this test is vacuous.
         expect(usable.some((entry) => entry.pass)).toBe(true);
     });
 

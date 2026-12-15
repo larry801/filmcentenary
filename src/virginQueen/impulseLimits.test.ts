@@ -16,30 +16,34 @@ const game = (): VQGame => setupGame({...context(), numPlayers: 6} as Ctx);
 describe("retreat and avoid battle over a pass (rule 2.5)", () => {
     it("allows a pass neighbour as the only legal avoid-battle destination", () => {
         const G = game();
-        // Barcelona's neighbours are Madrid, Valencia (normal) and Pamplona
-        // (a Pyrenees pass).  Madrid is the attacker's origin and Valencia is
-        // in unrest, so Pamplona is the only legal destination.
+        // Barcelona's printed neighbours are Valencia and Zaragoza, plus the
+        // Toulouse and Montpellier Pyrenees passes.  Zaragoza is the attacker's
+        // origin, Valencia and Montpellier are in unrest, so Toulouse is the
+        // only legal avoid-battle destination.
         G.powers.france.wars = [...new Set([...G.powers.france.wars, "england"])];
         G.spaces.barcelona.control = "england";
         G.spaces.barcelona.land = {england: {regular: 2, merc: 0, cav: 0}};
         G.spaces.barcelona.unrest = false;
-        G.spaces.pamplona.control = "england";
-        G.spaces.pamplona.land = {};
-        G.spaces.pamplona.unrest = false;
+        G.spaces.toulouse.control = "england";
+        G.spaces.toulouse.land = {};
+        G.spaces.toulouse.unrest = false;
+        G.spaces.montpellier.control = "independent";
+        G.spaces.montpellier.land = {};
+        G.spaces.montpellier.unrest = true;
         G.spaces.valencia.control = "independent";
         G.spaces.valencia.land = {};
         G.spaces.valencia.unrest = true;
-        G.spaces.madrid.control = "france";
-        G.spaces.madrid.land = {france: {regular: 2, merc: 0, cav: 0}};
-        G.spaces.madrid.unrest = false;
+        G.spaces.zaragoza.control = "france";
+        G.spaces.zaragoza.land = {france: {regular: 2, merc: 0, cav: 0}};
+        G.spaces.zaragoza.unrest = false;
         G.powers.france.cp = 2;
 
         expect(moveLand(G, context([6, 6, 6, 6, 6, 6]), {
-            from: "madrid", to: "barcelona", units: {regular: 2}, leaders: [],
+            from: "zaragoza", to: "barcelona", units: {regular: 2}, leaders: [],
         })).toBeUndefined();
 
         expect(G.log.join("\n")).toContain("avoids battle");
-        expect(landCount(G.spaces.pamplona.land.england)).toBe(2);
+        expect(landCount(G.spaces.toulouse.land.england)).toBe(2);
     });
 });
 

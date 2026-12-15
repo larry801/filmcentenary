@@ -22,7 +22,7 @@ const game = (): VQGame => setupGame({...context(), phase: "action"} as Ctx);
  * active power's.
  */
 const alliedMoveIntoFortress = (G: VQGame): void => {
-    // HRE marches Spain's (its ally's) units from Rome into Florence.
+    // HRE marches Spain's (its ally's) units from Rome into Naples.
     G.powers.hre.allies.push("spain");
     G.powers.spain.allies.push("hre");
     G.powers.hre.cp = 3;
@@ -33,11 +33,11 @@ const alliedMoveIntoFortress = (G: VQGame): void => {
     for (const owner of Object.keys(G.spaces.rome.land)) {
         if (owner !== "spain") delete G.spaces.rome.land[owner as keyof typeof G.spaces.rome.land];
     }
-    G.spaces.florence.control = "independent";
-    G.spaces.florence.land = {papacy: {regular: 2, merc: 0, cav: 0} as LandStack};
-    G.spaces.florence.leaders = [];
-    G.spaces.florence.siege = undefined;
-    G.spaces.florence.unrest = false;
+    G.spaces.naples.control = "independent";
+    G.spaces.naples.land = {papacy: {regular: 2, merc: 0, cav: 0} as LandStack};
+    G.spaces.naples.leaders = [];
+    G.spaces.naples.siege = undefined;
+    G.spaces.naples.unrest = false;
     delete G.pendingWithdraw;
     delete G.pendingContinue;
 };
@@ -48,7 +48,7 @@ describe("withdrawal continuation remembers the moving units' owner", () => {
         alliedMoveIntoFortress(G);
         const units = {regular: 2, merc: 0, cav: 0};
 
-        expect(moveLand(G, context("4"), {from: "rome", to: "florence", units, leaders: [], unitPower: "spain"})).toBeUndefined();
+        expect(moveLand(G, context("4"), {from: "rome", to: "naples", units, leaders: [], unitPower: "spain"})).toBeUndefined();
         // Two besiegers cannot invest a fortress held by two defenders: the
         // defender withdraws and the formation must choose to continue/return.
         expect(G.pendingContinue).toBeDefined();
@@ -58,16 +58,16 @@ describe("withdrawal continuation remembers the moving units' owner", () => {
         expect(G.pendingContinue).toBeUndefined();
         // One unit stayed in Rome; the two that marched come back.
         expect(G.spaces.rome.land.spain).toMatchObject({regular: 3, merc: 0, cav: 0});
-        expect(G.spaces.florence.land.spain).toBeUndefined();
+        expect(G.spaces.naples.land.spain).toBeUndefined();
     });
 
     it("lets the allied formation continue the march", () => {
         const G = game();
         alliedMoveIntoFortress(G);
         const units = {regular: 2, merc: 0, cav: 0};
-        expect(moveLand(G, context("4"), {from: "rome", to: "florence", units, leaders: [], unitPower: "spain"})).toBeUndefined();
-        // Ancona borders Florence and is not the origin.
-        const destination = "ancona";
+        expect(moveLand(G, context("4"), {from: "rome", to: "naples", units, leaders: [], unitPower: "spain"})).toBeUndefined();
+        // Taranto borders Naples and is not the origin.
+        const destination = "taranto";
         G.spaces[destination].control = "independent";
         G.spaces[destination].land = {};
         G.spaces[destination].leaders = [];
@@ -85,7 +85,7 @@ describe("withdrawal continuation remembers the moving units' owner", () => {
         const units = {regular: 2, merc: 0, cav: 0};
         G.spaces.rome.land = {hre: {regular: 2, merc: 0, cav: 0}};
         G.powers.hre.cp = 3;
-        expect(moveLand(G, context("4"), {from: "rome", to: "florence", units, leaders: []})).toBeUndefined();
+        expect(moveLand(G, context("4"), {from: "rome", to: "naples", units, leaders: []})).toBeUndefined();
         expect(G.pendingContinue).toMatchObject({power: "hre"});
         expect(stopContinue(G, context("4"))).toBeUndefined();
         expect(G.spaces.rome.land.hre).toMatchObject(units);
@@ -106,18 +106,18 @@ describe("withdrawal counts the incoming formation, not the acting power", () =>
         const G = game();
         alliedMoveIntoFortress(G);
         // Three allied units arrive against two defenders: rule 13.4 says siege.
-        expect(moveLand(G, context("4"), {from: "rome", to: "florence", units: {regular: 3, merc: 0, cav: 0}, leaders: [], unitPower: "spain"})).toBeUndefined();
+        expect(moveLand(G, context("4"), {from: "rome", to: "naples", units: {regular: 3, merc: 0, cav: 0}, leaders: [], unitPower: "spain"})).toBeUndefined();
         expect(G.pendingContinue).toBeUndefined();
-        expect(G.spaces.florence.siege?.by).toBe("hre");
-        expect(G.spaces.florence.land.spain).toMatchObject({regular: 3});
+        expect(G.spaces.naples.siege?.by).toBe("hre");
+        expect(G.spaces.naples.land.spain).toMatchObject({regular: 3});
     });
 
     it("offers the 1 CP continuation when the allied stack is not larger", () => {
         const G = game();
         alliedMoveIntoFortress(G);
-        expect(moveLand(G, context("4"), {from: "rome", to: "florence", units: {regular: 2, merc: 0, cav: 0}, leaders: [], unitPower: "spain"})).toBeUndefined();
+        expect(moveLand(G, context("4"), {from: "rome", to: "naples", units: {regular: 2, merc: 0, cav: 0}, leaders: [], unitPower: "spain"})).toBeUndefined();
         expect(G.pendingContinue).toMatchObject({power: "hre", unitPower: "spain"});
-        expect(G.spaces.florence.siege).toBeUndefined();
+        expect(G.spaces.naples.siege).toBeUndefined();
     });
 });
 
@@ -192,19 +192,19 @@ describe("allied fallback retreat when no CP remains", () => {
         const G = game();
         alliedMoveIntoFortress(G);
         G.powers.hre.cp = 1;   // exactly the cost of the move
-        const destination = "ancona";
+        const destination = "taranto";
         G.spaces[destination].control = "independent";
         G.spaces[destination].land = {papacy: {regular: 2, merc: 0, cav: 0} as LandStack};
         G.spaces[destination].leaders = [];
         G.spaces[destination].unrest = false;
         G.spaces[destination].siege = undefined;
 
-        expect(moveLand(G, context("4"), {from: "rome", to: "florence", units: {regular: 2, merc: 0, cav: 0}, leaders: [], unitPower: "spain"})).toBeUndefined();
+        expect(moveLand(G, context("4"), {from: "rome", to: "naples", units: {regular: 2, merc: 0, cav: 0}, leaders: [], unitPower: "spain"})).toBeUndefined();
         // Florence's garrison is a fortress (2 defenders vs 2 attackers), so the
         // defender withdraws and, with 0 CP left, the formation returns at once.
         expect(G.pendingContinue).toBeUndefined();
         expect(G.pendingWithdraw).toBeUndefined();
-        expect(G.spaces.florence.land.spain).toBeUndefined();
+        expect(G.spaces.naples.land.spain).toBeUndefined();
         expect(G.spaces.rome.land.spain.regular).toBe(3);
         // Nothing may be attributed to the acting power.
         expect(G.spaces.rome.land.hre).toBeUndefined();

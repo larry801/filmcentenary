@@ -21,19 +21,22 @@ const game = (): VQGame => {
     for (const space of SPACES) {
         delete G.spaces[space.id].land.england;
     }
+    // Trieste is the HRE port on the printed map; make it unavailable so the
+    // no-port tests still exercise rule 20.4.
+    G.spaces.trieste.control = "independent";
     return G;
 };
 
 const hreStack = {galley: 2, galleon: 1, racebuilt: 0, corsair: 0};
 
 /**
- * The Holy Roman Empire starts the campaign without a port, so its Adriatic
- * squadron has nowhere to return to and is eliminated by rule 20.4.
+ * The Holy Roman Empire has Trieste in the Adriatic, but no port in the
+ * Tyrrhenian, so its Tyrrhenian squadron is eliminated by rule 20.4.
  */
 const navalLossGame = (): VQGame => {
     const G = game();
     G.activePower = "hre";
-    G.seaZones.adriatic.naval.hre = {...hreStack};
+    G.seaZones.tyrrhenian.naval.hre = {...hreStack};
     winter(G, context("4", "action"));
     return G;
 };
@@ -73,13 +76,13 @@ describe("winter no-port naval loss choice", () => {
 
         expect(G.winterNavalLossChoices).toEqual([{
             power: "hre",
-            zone: "adriatic",
+            zone: "tyrrhenian",
             amount: 3,
             removed: {...hreStack},
         }]);
         // Rule 20.4: no port means the whole squadron is gone, not reduced.
-        expect(navalCount(G.seaZones.adriatic.naval.hre)).toBe(0);
-        expect(G.log.join("\n")).toContain("神圣罗马帝国 fleet in Adriatic Sea has no port to return to and is eliminated");
+        expect(navalCount(G.seaZones.tyrrhenian.naval.hre)).toBe(0);
+        expect(G.log.join("\n")).toContain("神圣罗马帝国 fleet in Tyrrhenian Sea has no port to return to and is eliminated");
     });
 
     it("lets the owner confirm one lost ship type without restoring any ship", () => {
@@ -87,13 +90,13 @@ describe("winter no-port naval loss choice", () => {
         const endStage = jest.fn();
 
         expect(chooseWinterNavalLoss(G, {...context(), events: {endStage}} as unknown as Ctx,
-            {zone: "adriatic", kind: "galleon"})).toBeUndefined();
+            {zone: "tyrrhenian", kind: "galleon"})).toBeUndefined();
 
         expect(G.winterNavalLossChoices).toBeUndefined();
         // The confirmation is bookkeeping only; the eliminated fleet stays gone.
-        expect(navalCount(G.seaZones.adriatic.naval.hre)).toBe(0);
+        expect(navalCount(G.seaZones.tyrrhenian.naval.hre)).toBe(0);
         expect(endStage).toHaveBeenCalledTimes(1);
-        expect(G.log.join("\n")).toContain("records 1 galleon unit(s) lost in Adriatic Sea with no winter port");
+        expect(G.log.join("\n")).toContain("records 1 galleon unit(s) lost in Tyrrhenian Sea with no winter port");
     });
 
     it("keeps the automatic composition when the owner confirms it", () => {
@@ -101,27 +104,27 @@ describe("winter no-port naval loss choice", () => {
         const endStage = jest.fn();
 
         expect(chooseWinterNavalLoss(G, {...context(), events: {endStage}} as unknown as Ctx,
-            {zone: "adriatic", kind: "auto"})).toBeUndefined();
+            {zone: "tyrrhenian", kind: "auto"})).toBeUndefined();
 
         expect(G.winterNavalLossChoices).toBeUndefined();
-        expect(navalCount(G.seaZones.adriatic.naval.hre)).toBe(0);
-        expect(G.log.join("\n")).toContain("keeps the automatic winter naval losses in Adriatic Sea");
+        expect(navalCount(G.seaZones.tyrrhenian.naval.hre)).toBe(0);
+        expect(G.log.join("\n")).toContain("keeps the automatic winter naval losses in Tyrrhenian Sea");
     });
 
     it("rejects a ship type the eliminated squadron did not contain", () => {
         const G = navalLossGame();
         const remaining = G.winterNavalLossChoices;
 
-        expect(chooseWinterNavalLoss(G, context(), {zone: "adriatic", kind: "corsair"})).toBe(INVALID_MOVE);
+        expect(chooseWinterNavalLoss(G, context(), {zone: "tyrrhenian", kind: "corsair"})).toBe(INVALID_MOVE);
         expect(G.winterNavalLossChoices).toEqual(remaining);
     });
 
     it("rejects a choice made by a different power or outside Card Draw", () => {
         const G = navalLossGame();
 
-        expect(chooseWinterNavalLoss(G, context("0"), {zone: "adriatic", kind: "auto"})).toBe(INVALID_MOVE);
+        expect(chooseWinterNavalLoss(G, context("0"), {zone: "tyrrhenian", kind: "auto"})).toBe(INVALID_MOVE);
         expect(G.winterNavalLossChoices).toHaveLength(1);
-        expect(chooseWinterNavalLoss(G, context("4", "action"), {zone: "adriatic", kind: "auto"})).toBe(INVALID_MOVE);
+        expect(chooseWinterNavalLoss(G, context("4", "action"), {zone: "tyrrhenian", kind: "auto"})).toBe(INVALID_MOVE);
         expect(G.winterNavalLossChoices).toHaveLength(1);
     });
 
@@ -140,7 +143,7 @@ describe("winter no-port naval loss choice", () => {
         expect(endPhaseTurn(G, {...context(), events: {endTurn}} as unknown as Ctx)).toBeUndefined();
 
         expect(G.winterNavalLossChoices).toBeUndefined();
-        expect(navalCount(G.seaZones.adriatic.naval.hre)).toBe(0);
+        expect(navalCount(G.seaZones.tyrrhenian.naval.hre)).toBe(0);
         expect(endTurn).toHaveBeenCalledTimes(1);
         expect(G.log.join("\n")).toContain("keeps the automatic winter naval loss composition");
     });
@@ -148,21 +151,21 @@ describe("winter no-port naval loss choice", () => {
     it("resolves several no-port squadrons one at a time", () => {
         const G = game();
         G.activePower = "hre";
-        G.seaZones.adriatic.naval.hre = {galley: 1, galleon: 0, racebuilt: 0, corsair: 0};
-        G.seaZones.tyrrhenian.naval.hre = {galley: 0, galleon: 1, racebuilt: 0, corsair: 0};
+        G.seaZones.tyrrhenian.naval.hre = {galley: 1, galleon: 0, racebuilt: 0, corsair: 0};
+        G.seaZones.barbaryCoast.naval.hre = {galley: 0, galleon: 1, racebuilt: 0, corsair: 0};
         winter(G, context("4", "action"));
         const endStage = jest.fn();
 
         expect(G.winterNavalLossChoices).toHaveLength(2);
         expect(chooseWinterNavalLoss(G, {...context(), events: {endStage}} as unknown as Ctx,
-            {zone: "adriatic", kind: "auto"})).toBeUndefined();
+            {zone: "tyrrhenian", kind: "auto"})).toBeUndefined();
         expect(endStage).not.toHaveBeenCalled();
         expect(chooseWinterNavalLoss(G, {...context(), events: {endStage}} as unknown as Ctx,
-            {zone: "tyrrhenian", kind: "galleon"})).toBeUndefined();
+            {zone: "barbaryCoast", kind: "galleon"})).toBeUndefined();
         expect(endStage).toHaveBeenCalledTimes(1);
         expect(G.winterNavalLossChoices).toBeUndefined();
-        expect(navalCount(G.seaZones.adriatic.naval.hre)).toBe(0);
         expect(navalCount(G.seaZones.tyrrhenian.naval.hre)).toBe(0);
+        expect(navalCount(G.seaZones.barbaryCoast.naval.hre)).toBe(0);
     });
 
     it("keeps a power in the winter-loss stage until its land and naval choices are both confirmed", () => {

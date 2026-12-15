@@ -17,7 +17,7 @@ const prepare = (G: VQGame): void => {
     G.spaces.amiens.control = "england";
     G.spaces.amiens.land = {};
     G.spaces.amiens.unrest = false;
-    G.spaces.brussels.land.england = {regular: 1, merc: 0, cav: 0};
+    G.spaces.mons.land.england = {regular: 1, merc: 0, cav: 0};
     G.spaces.paris.land.france = {regular: 4, merc: 0, cav: 0};
     G.powers.france.cp = 2;
 };
@@ -33,8 +33,8 @@ describe("full-game land interception (rule 13.2)", () => {
         })).toBeUndefined();
 
         expect(G.log.join("\n")).toContain("intercepts the move into Amiens");
-        expect(G.interceptedThisImpulse?.spaces).toContain("brussels");
-        expect(landCount(G.spaces.brussels.land.england)).toBe(0);
+        expect(G.interceptedThisImpulse?.spaces).toContain("mons");
+        expect(landCount(G.spaces.mons.land.england)).toBe(0);
     });
 
     it("does not stop the move when the interception roll fails", () => {
@@ -46,7 +46,7 @@ describe("full-game land interception (rule 13.2)", () => {
         })).toBeUndefined();
 
         expect(G.log.join("\n")).not.toContain("intercepts the move");
-        expect(G.interceptedThisImpulse?.spaces).toContain("brussels");
+        expect(G.interceptedThisImpulse?.spaces).toContain("mons");
         expect(G.spaces.amiens.land.france?.regular).toBe(2);
         expect(G.powers.france.cp).toBe(1);
     });
@@ -55,7 +55,7 @@ describe("full-game land interception (rule 13.2)", () => {
         const G = game();
         G.spaces.amiens.control = "england";
         G.spaces.amiens.land = {};
-        G.spaces.brussels.land.spain = {regular: 2, merc: 0, cav: 0};
+        G.spaces.mons.land.spain = {regular: 2, merc: 0, cav: 0};
         G.spaces.paris.land.france = {regular: 4, merc: 0, cav: 0};
         G.powers.france.cp = 2;
         expect(atWar(G, "france", "spain")).toBe(false);
@@ -72,7 +72,7 @@ describe("full-game land interception (rule 13.2)", () => {
         const G = game();
         G.spaces.rouen.control = "france";
         G.spaces.rouen.land = {};
-        G.spaces.brussels.land.england = {regular: 2, merc: 0, cav: 0};
+        G.spaces.caen.land.england = {regular: 2, merc: 0, cav: 0};
         G.spaces.paris.land.france = {regular: 2, merc: 0, cav: 0};
         G.powers.france.cp = 2;
 

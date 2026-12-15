@@ -87,20 +87,22 @@ describe("legalTargets", () => {
             Object.entries(G.spaces[id].land).some(([owner, stack]) =>
                 (owner === "spain" || friendlyControlled(G, "spain", id)) && landCount(stack) > 0))).toBe(true);
 
-        // Destinations from Barcelona.  Madrid and Valencia are normal
-        // neighbours at 1 CP; the Pamplona link is an Alpine-style pass and
-        // costs 2 CP, so it is excluded while Spain has only 1 CP.
+        // Destinations from Barcelona.  Valencia and Zaragoza are normal
+        // neighbours at 1 CP; the Pyrenees passes to Toulouse/Montpellier cost
+        // 2 CP, so they are excluded while Spain has only 1 CP.
         const neighbours = landNeighbors("barcelona").map((n) => n.id);
         const oneCp = legalTargets(G, "spain", "moveLand", "barcelona");
-        expect(oneCp).toContain("madrid");
+        expect(oneCp).toContain("zaragoza");
         expect(oneCp).toContain("valencia");
         expect([...oneCp].every((id) => neighbours.includes(id))).toBe(true);
         expect([...oneCp].every((id) =>
             landNeighbors("barcelona").some((n) => n.id === id && !n.pass))).toBe(true);
 
         // With 2 CP the pass link becomes a legal destination.
+        G.spaces.toulouse.control = "independent";
+        G.spaces.toulouse.land = {};
         G.powers.spain.cp = 2;
-        expect(legalTargets(G, "spain", "moveLand", "barcelona")).toContain("pamplona");
+        expect(legalTargets(G, "spain", "moveLand", "barcelona")).toContain("toulouse");
 
         // A space with no friendly land units is not a legal origin.
         expect(legalTargets(G, "spain", "moveLand", "london")).toEqual(new Set());

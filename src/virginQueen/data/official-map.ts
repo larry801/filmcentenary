@@ -1,8 +1,8 @@
 /**
  * Reference coordinates and home-zone memberships transcribed from the
- * Virgin Queen 4.6.0 VASSAL module (buildFile.xml, Europe map).  This file
- * is the starting point for replacing the reconstructed map catalogue in
- * data/spaces.ts; it is not yet consumed by the runtime.
+ * Virgin Queen 4.6.0 VASSAL module (buildFile.xml, Europe map).  The
+ * printed-map additions in data/print-map.ts were derived from these
+ * region centres and the module map image.
  */
 
 export interface VqOfficialMapRegion {
@@ -198,6 +198,7 @@ export const VQ_MAP_REGIONS: readonly VqOfficialMapRegion[] = [
     {name: "Trier", x: 2189, y: 904},
     {name: "Cologne", x: 2101, y: 701},
     {name: "M\u00fcnster", x: 1997, y: 434},
+    {name: "Augsburg", x: 2837, y: 997},
     {name: "Philippines", x: 5001, y: 2649},
     {name: "Moluccas", x: 4913, y: 2921},
     {name: "Sumatra", x: 4616, y: 3038},
@@ -229,5 +230,5 @@ export const VQ_MAP_REGIONS: readonly VqOfficialMapRegion[] = [
     {name: "Charlesbourg Royale", x: 513, y: 1388},
 ];
 
-/** The first 154 entries are the Europe-map spaces; the rest are world settlements. */
-export const VQ_MAP_EUROPE_REGION_COUNT = 154;
+/** The first 155 entries are the Europe-map spaces; the rest are world settlements. */
+export const VQ_MAP_EUROPE_REGION_COUNT = 155;
