@@ -13,9 +13,9 @@ import {tutorialSpaceAllowed} from "./tutorial";
 import {navalRetreatCandidates} from "./navalCombat";
 import {
     addBesieger,
-    addLandFromPool, atWar, bestBattle, captureLeaders, checkCyprusVp, defenderOwners, discardCard, ensureLand, ensureNaval, formationCapacity, friendlyControlled, landDistance,
-    friendlyController, hits, isFortifiedSpace, isSeaZone, minorAlly, moveLeaders,
-    ownersWithLand, ownersWithNaval, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, retreatLand, roll, totalLand, totalNaval,
+    addLandFromPool, addLandStackCounts, addNavalUnitsWithSource, atWar, bestBattle, captureLeaders, checkCyprusVp, defenderOwners, discardCard, ensureLand, ensureNaval, formationCapacity, friendlyControlled, landDistance,
+    friendlyController, hits, isFortifiedSpace, isSeaZone, minorAlly, moveLeaders, navalSourcesOfStack,
+    ownersWithLand, ownersWithNaval, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, retreatLand, roll, takeLandUnitsFromStack, takeNavalUnitsFromStack, totalLand, totalNaval, cleanupLand, cleanupNaval,
 } from "./util";
 
 type Battle = NonNullable<VQGame["pendingBattle"]>;
@@ -115,14 +115,18 @@ const moveSide = (G: VQGame, battle: Battle, attacker: boolean, destination: str
         if (battle.phase === "naval") {
             const source = navalStacks(G, battle.location)[owner];
             if (!source) continue;
-            const target = ensureNaval(G, destination, owner);
-            for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) target[kind] += source[kind];
+            const provenance = navalSourcesOfStack(battle.location, owner, source).map((entry) => ({...entry}));
             delete navalStacks(G, battle.location)[owner];
+            for (const entry of provenance) {
+                for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                    if (entry[kind] > 0) addNavalUnitsWithSource(G, destination, owner, kind, entry[kind], entry.owner, entry.origin);
+                }
+            }
         } else {
             const source = G.spaces[battle.location].land[owner];
             if (!source) continue;
             const target = ensureLand(G, destination, owner);
-            for (const kind of ["regular", "merc", "cav"] as const) target[kind] += source[kind];
+            addLandStackCounts(target, source, {controller: owner, sourceLocation: battle.location, targetLocation: destination});
             delete G.spaces[battle.location].land[owner];
         }
     }
@@ -278,7 +282,11 @@ const finishCasualties = (G: VQGame, ctx: Ctx): void => {
             if (battle.phase === "naval") {
                 const stack = navalStacks(G, battle.location)[owner];
                 if (stack !== undefined) {
-                    for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) recordNavalLoss(G, owner, kind, stack[kind]);
+                    for (const source of navalSourcesOfStack(battle.location, owner, stack)) {
+                        for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                            if (source[kind] > 0) recordNavalLoss(G, source.owner, kind, source[kind], source.origin);
+                        }
+                    }
                 }
                 delete navalStacks(G, battle.location)[owner];
             } else delete G.spaces[battle.location].land[owner];
@@ -568,12 +576,13 @@ export const chooseBattle = (G: VQGame, ctx: Ctx, args: {choice: string}): void 
         const [, owner, kind] = choice.split(":");
         const attacker = battle.step === "attackerLosses";
         if (battle.phase === "naval") {
-            const stack = navalStacks(G, battle.location)[owner as Controller]!;
-            stack[kind as keyof typeof stack] -= 1;
-            recordNavalLoss(G, owner as Controller, kind as keyof typeof stack);
+            const chunks = takeNavalUnitsFromStack(G, battle.location, owner as Controller, kind as "galley" | "galleon" | "racebuilt" | "corsair", 1);
+            for (const chunk of chunks) {
+                recordNavalLoss(G, chunk.owner, kind as "galley" | "galleon" | "racebuilt" | "corsair", chunk[kind as "galley" | "galleon" | "racebuilt" | "corsair"], chunk.origin);
+            }
         } else {
-            const stack = G.spaces[battle.location].land[owner as Controller]!;
-            stack[kind as keyof typeof stack] -= 1;
+            takeLandUnitsFromStack(G, battle.location, owner as Controller, kind as "regular" | "merc" | "cav", 1);
+            cleanupLand(G, battle.location, owner as Controller);
         }
         battle.losses![attacker ? "attacker" : "defender"] = Math.max(0, battle.losses![attacker ? "attacker" : "defender"] - (battle.phase === "naval" && kind !== "corsair" ? 2 : 1));
         if (!deferStep(ctx, {kind: "casualties", power: battle.responding})) casualties(G, ctx);

@@ -204,4 +204,86 @@ describe("Spanish Armada (rule 23.2)", () => {
 
         expect(G.armada.location).toBe("northSea");
     });
+
+    it("loads and unloads Spanish army leaders freely in port", () => {
+        const G = game();
+        G.armada = {strength: 2, location: "seville"};
+        G.spaces.seville.land.spain = {regular: 1, merc: 0, cav: 0};
+        G.spaces.seville.leaders = ["alba"];
+        G.leaders.alba = {id: "alba", location: "seville"};
+
+        expect(loadArmada(G, context())).toBeUndefined();
+        expect(G.armada.leaders).toEqual(["alba"]);
+        expect(G.leaders.alba.location).toBe("armada");
+        expect(G.spaces.seville.leaders).toEqual([]);
+
+        expect(unloadArmada(G, context())).toBeUndefined();
+        expect(G.armada.leaders).toBeUndefined();
+        expect(G.leaders.alba.location).toBe("seville");
+        expect(G.spaces.seville.leaders).toEqual(["alba"]);
+        expect(G.spaces.seville.land.spain?.regular).toBe(1);
+    });
+
+    it("carries a leader-led formation of more than five units across the sea", () => {
+        const G = game();
+        G.powers.spain.cp = 2;
+        G.armada = {strength: 8, location: "englishChannel"};
+        G.spaces.portsmouth.control = "spain";
+        G.spaces.portsmouth.land.spain = {regular: 6, merc: 0, cav: 0};
+        G.spaces.portsmouth.leaders = ["alba"];
+        G.leaders.alba = {id: "alba", location: "portsmouth"};
+
+        expect(armadaTransport(G, context(), {port: "portsmouth", direction: "load"})).toBeUndefined();
+        expect(G.armada.land).toEqual({regular: 6, merc: 0, cav: 0});
+        expect(G.armada.leaders).toEqual(["alba"]);
+        expect(G.leaders.alba.location).toBe("armada");
+
+        expect(armadaTransport(G, context(), {port: "portsmouth", direction: "unload"})).toBeUndefined();
+        expect(G.spaces.portsmouth.land.spain?.regular).toBe(6);
+        expect(G.leaders.alba.location).toBe("portsmouth");
+    });
+
+    it("limits a leaderless Armada transport formation to five units", () => {
+        const G = game();
+        G.powers.spain.cp = 1;
+        G.armada = {strength: 8, location: "englishChannel"};
+        G.spaces.portsmouth.control = "spain";
+        G.spaces.portsmouth.land.spain = {regular: 6, merc: 0, cav: 0};
+
+        expect(armadaTransport(G, context(), {port: "portsmouth", direction: "load"})).toBeUndefined();
+        expect(G.armada.land?.regular).toBe(5);
+        expect(G.spaces.portsmouth.land.spain?.regular).toBe(1);
+    });
+
+    it("keeps aboard leaders with the Armada when it moves, retreats and winters", () => {
+        const G = game();
+        G.powers.spain.cp = 1;
+        G.armada = {strength: 2, location: "englishChannel", leaders: ["alba"]};
+        G.leaders.alba = {id: "alba", location: "armada"};
+
+        expect(moveNaval(G, context([6, 6]), {from: "englishChannel", to: "northSea"})).toBeUndefined();
+        expect(G.armada.location).toBe("northSea");
+        expect(G.leaders.alba.location).toBe("armada");
+
+        G.spaces.dover.control = "spain";
+        expect(retreatNaval(G, "northSea", ["spain"])).toBe(true);
+        expect(G.leaders.alba.location).toBe("armada");
+
+        G.armada.location = "bayOfBiscay";
+        G.spaces.corunna.control = "spain";
+        winter(G, context([], "1"));
+        expect(G.spaces[G.armada.location]).toBeDefined();
+        expect(G.leaders.alba.location).toBe("armada");
+        expect(G.armada.leaders).toEqual(["alba"]);
+    });
+
+    it("disposes of aboard leaders when the Armada is eliminated", () => {
+        const G = game();
+        G.armada = {strength: 2, location: "englishChannel", leaders: ["alba"]};
+        G.leaders.alba = {id: "alba", location: "armada"};
+        applyNavalCombatLosses(G, "englishChannel", ["spain"], 2, false, [], "england");
+        expect(G.armada).toBeUndefined();
+        expect(G.leaders.alba.location).toBe("captured");
+        expect(G.leaders.alba.capturedBy).toBe("england");
+    });
 });

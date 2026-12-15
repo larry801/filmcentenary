@@ -98,8 +98,8 @@ describe("winter return choice rules", () => {
         G.spaces.calais.land.england = {regular: 3, merc: 0, cav: 0};
         G.spaces.clermont.land.england = {regular: 5, merc: 0, cav: 0};
         winter(G, context("2", "action"));
-
-        const records = (G.winterReturnChoices ?? []).filter((entry) => entry.power === "england");
+        const records = (G.winterReturnChoices ?? []).filter((entry) =>
+            entry.power === "england" && entry.minMove > 0);
         for (const record of records) {
             expect(legalWinterLandReturnOptions(G, "england", record)).not.toContain("calais");
             // Every offered destination must be accepted by the move itself.
@@ -115,7 +115,8 @@ describe("winter return choice rules", () => {
         G.activePower = "england";
         G.spaces.portsmouth.land.england = {regular: 4, merc: 2, cav: 0};
         winter(G, context("2", "action"));
-        const record = (G.winterReturnChoices ?? []).find((entry) => entry.power === "england")!;
+        const record = (G.winterReturnChoices ?? []).find((entry) =>
+            entry.power === "england" && entry.from === "portsmouth")!;
 
         expect(chooseWinterReturn(G, context("2"), {
             id: record.id, to: record.autoTo, units: {regular: 1, merc: 0, cav: 0},
@@ -128,7 +129,8 @@ describe("winter return choice rules", () => {
         G.activePower = "england";
         G.spaces.portsmouth.land.england = {regular: 4, merc: 2, cav: 0};
         winter(G, context("2", "action"));
-        const record = (G.winterReturnChoices ?? []).find((entry) => entry.power === "england")!;
+        const record = (G.winterReturnChoices ?? []).find((entry) =>
+            entry.power === "england" && entry.from === "portsmouth")!;
 
         const legal = legalWinterLandReturnUnits(G, "england", record, record.autoTo);
         // At least the two excess units must leave; rule 20.4 also lets any

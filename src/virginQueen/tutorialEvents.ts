@@ -1,7 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
-import {Controller, LandStack, MinorPower, MINOR_POWERS, Power, VQGame, controllerName, isPower, landCount, minorName, navalCount, powerName, spaceHomes} from "./constant/general";
+import {Controller, LandKind, LandStack, MinorPower, MINOR_POWERS, NavalKind, Power, VQGame, controllerName, isPower, landCount, minorName, navalCount, powerName, spaceHomes} from "./constant/general";
 import {cardById, cardName} from "./constant/cards";
 import {beginGrandVizierEvent, canPlayGrandVizier} from "./cardEvents";
 import {LEADER_BY_ID, isArmyKind, isNavalKind, leaderIsArmy, leaderName} from "./constant/leaders";
@@ -353,7 +353,7 @@ export const chooseTutorialEvent = (G: VQGame, ctx: Ctx, args: {choice: string})
         if (action === "none") {finish(G, ctx); return;}
         if (action === "add" || action === "remove") {
             const owner = target as Controller;
-            const kind = other as keyof LandStack;
+            const kind = other as LandKind;
             formation.units[owner] ??= {regular: 0, merc: 0, cav: 0};
             formation.units[owner]![kind] += action === "add" ? 1 : -1;
         } else if (action === "formationLeader") {
@@ -378,11 +378,11 @@ export const chooseTutorialEvent = (G: VQGame, ctx: Ctx, args: {choice: string})
         const [, type, owner, kind] = args.choice.split(":");
         const state = G.spaces[pending.space!];
         if (type === "land") {
-            state.land[owner as Controller]![kind as keyof LandStack] -= 1;
+            state.land[owner as Controller]![kind as LandKind] -= 1;
             cleanupLand(G, pending.space!, owner as Controller);
         } else {
             const stack = state.naval[owner as Controller]!;
-            stack[kind as keyof typeof stack] -= 1;
+            stack[kind as NavalKind] -= 1;
             cleanupNaval(G, pending.space!, owner as Controller);
         }
         pending.remaining -= 1;

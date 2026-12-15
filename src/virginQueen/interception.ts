@@ -123,7 +123,12 @@ const attempt = (G: VQGame, ctx: Ctx, from: string, selected: string[], moving: 
             if (pending.phase === "field") {
                 const source = G.spaces[from].land[pending.defender]!;
                 const target = ensureLand(G, pending.to, pending.defender);
-                moveLandWithWalloons(source, target, moving!);
+                moveLandWithWalloons(source, target, moving!, {
+                    sourceController: pending.defender,
+                    sourceLocation: from,
+                    targetController: pending.defender,
+                    targetLocation: pending.to,
+                });
             } else {
                 const source = (isSeaZone(from) ? G.seaZones[from as SeaZoneID].naval : G.spaces[from].naval)[pending.defender]!;
                 const target = ensureNaval(G, pending.to, pending.defender);

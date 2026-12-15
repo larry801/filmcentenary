@@ -6,6 +6,21 @@ import {seaZoneName} from "../../../mapData";
 import {Controller} from "../../../constant/general";
 
 import {cell, leaderLabel, placeLabel, vqLocaleNow} from "../helpers";
+
+const originSummary = (stack: {sources?: {owner: string; origin?: string; regular?: number; merc?: number; cav?: number; galley?: number; galleon?: number; racebuilt?: number; corsair?: number}[]}, locale: "en" | "zh_CN"): string => {
+    if (stack.sources === undefined || stack.sources.length === 0) return "";
+    const totals = new Map<string, number>();
+    for (const source of stack.sources) {
+        const count = (source.regular ?? 0) + (source.merc ?? 0) + (source.cav ?? 0) +
+            (source.galley ?? 0) + (source.galleon ?? 0) + (source.racebuilt ?? 0) + (source.corsair ?? 0);
+        if (count <= 0) continue;
+        const label = source.owner === "protestant" && source.origin !== undefined
+            ? (source.origin === "dutch" ? i18n.chain.vq.board.dutch : i18n.chain.vq.board.huguenot)
+            : controllerName(source.owner as never, locale);
+        totals.set(label, (totals.get(label) ?? 0) + count);
+    }
+    return [...totals.entries()].map(([label, count]) => `${label} ${count}`).join(" / ");
+};
 import {useVQBoard} from "../BoardContext";
 import {VqText, VqChip} from "../../../ui";
 
@@ -47,6 +62,7 @@ export const SpaceDetail = () => {
             return <div className="vq-unit-row" key={c}>
                 <b>{i18n.chain.vq.board.army} · {controllerName(c as any, vqLocale)}</b>
                 <span>{i18n.chain.vq.board.regular} {cell(st.regular)} / {i18n.chain.vq.board.merc} {cell(st.merc)} / {i18n.chain.vq.board.cav} {cell(st.cav)}</span>
+                {originSummary(st, vqLocale) !== "" && <VqText variant="caption" muted>{originSummary(st, vqLocale)}</VqText>}
             </div>;
         })}
         {Object.keys(space.naval).map((c) => {
@@ -57,6 +73,7 @@ export const SpaceDetail = () => {
             return <div className="vq-unit-row" key={c}>
                 <b>{i18n.chain.vq.board.navy} · {controllerName(c as any, vqLocale)}</b>
                 <span>{i18n.chain.vq.board.galley} {cell(st.galley)} / {i18n.chain.vq.board.galleon} {cell(st.galleon)} / {i18n.chain.vq.board.racebuilt} {cell(st.racebuilt)} / {i18n.chain.vq.board.corsair} {cell(st.corsair)}</span>
+                {originSummary(st, vqLocale) !== "" && <VqText variant="caption" muted>{originSummary(st, vqLocale)}</VqText>}
             </div>;
         })}
         {G.espionage?.jesuits.includes(selected!) && <VqChip >{i18n.chain.vq.board.jesuits}</VqChip>}
@@ -72,6 +89,7 @@ export const SpaceDetail = () => {
         {Object.entries(selectedSea.naval).map(([controller, stack]) => <div className="vq-unit-row" key={controller}>
             <b>{controllerName(controller as Controller, vqLocale)}</b>
             <span>{i18n.chain.vq.board.galley} {stack?.galley ?? 0} / {i18n.chain.vq.board.galleon} {stack?.galleon ?? 0} / {i18n.chain.vq.board.racebuilt} {stack?.racebuilt ?? 0} / {i18n.chain.vq.board.corsair} {stack?.corsair ?? 0}</span>
+            {stack !== undefined && originSummary(stack, vqLocale) !== "" && <VqText variant="caption" muted>{originSummary(stack, vqLocale)}</VqText>}
         </div>)}
         {Object.keys(selectedSea.naval).length === 0 && <VqText variant="body">{i18n.chain.vq.board.noFleet}</VqText>}
     </section>}

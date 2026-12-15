@@ -134,7 +134,7 @@ describe("winter land returns (rule 20.4)", () => {
         expect(endPhaseTurn(G, {...context("1"), events: {endTurn}} as unknown as Ctx)).toBeUndefined();
 
         expect(landCount(G.spaces[record.autoTo].land.spain)).toBe(auto);
-        expect(G.winterReturnChoices).toBeUndefined();
+        expect(returnsFor(G, "spain")).toEqual([]);
         expect(endTurn).toHaveBeenCalledTimes(1);
         expect(G.log.join("\n")).toContain("keeps the automatic winter return moves");
     });
@@ -165,14 +165,17 @@ describe("winter land returns (rule 20.4)", () => {
         expect(G.winterReturnChoices).toBeUndefined();
     });
 
-    it("records nothing for a garrison with a single capital and no excess", () => {
+    it("records the voluntary return option for a friendly fortified garrison", () => {
         const G = game();
         G.activePower = "england";
         G.spaces.portsmouth.land.england = {regular: 2, merc: 0, cav: 0};
 
         winter(G, context("2", "action"));
 
-        expect(returnsFor(G, "england")).toEqual([]);
+        const record = returnsFor(G, "england").find((entry) => entry.from === "portsmouth");
+        expect(record).toBeDefined();
+        expect(record?.minMove).toBe(0);
+        expect(record?.options).toContain("london");
         expect(G.spaces.portsmouth.land.england).toEqual({regular: 2, merc: 0, cav: 0});
     });
 });

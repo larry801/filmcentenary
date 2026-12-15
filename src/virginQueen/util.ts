@@ -12,6 +12,9 @@ import {
     LandStack,
     landCount,
     LeaderDef,
+    LandSource,
+    LostBattleFormation,
+    NavalSource,
     MinorPower,
     MINOR_NAVAL_LIMITS,
     MINOR_NAMES,
@@ -19,7 +22,11 @@ import {
     MINOR_REGULAR_LIMITS,
     WALLOON_LIMIT,
     NAVAL_LIMITS,
+    PROTESTANT_LAND_LIMITS,
+    PROTESTANT_NAVAL_LIMITS,
+    ProtestantOrigin,
     REGULAR_LIMITS,
+    NavalKind,
     NavalStack,
     navalCount,
     POWER_COLORS,
@@ -42,6 +49,7 @@ import {
     VictoryReason,
     treasureCp,
     WinterLossChoice,
+    WinterNavalLossChoice,
     WinterNavalReturnChoice,
     WinterReturnChoice,
     isPower,
@@ -626,7 +634,9 @@ export const drawRandomMixedFromHand = (
     ctx: Ctx,
     p: Power,
 ): {kind: "card"; cardId: string} | {kind: "treasure"; value: Treasure} | undefined => {
-    const cards = G.powers[p].cards.filter((id) => cardById(id).kind !== "home");
+    // Scenario Book FAQ #6: Selim II can never be taken when a player is
+    // forced to discard.  Home cards are likewise immune (rule 6.1).
+    const cards = G.powers[p].cards.filter((id) => cardById(id).kind !== "home" && id !== "vq-006");
     const treasures = G.powers[p].treasures;
     const treasureFirst = treasures.length > 0 && treasures.length >= cards.length;
     if (treasureFirst) {
@@ -1119,8 +1129,9 @@ export const returnLoanedNaval = (G: VQGame): void => {
     for (const loan of G.loanedNaval ?? []) {
         const stack = G.spaces[loan.toPort]?.naval[loan.borrower];
         if (stack === undefined || stack[loan.kind] < 1) continue;
-        stack[loan.kind] -= 1;
-        if (stack.galley + stack.galleon + stack.racebuilt + stack.corsair === 0) delete G.spaces[loan.toPort].naval[loan.borrower];
+        const returned = takeNavalSourceUnit(G, loan.toPort, loan.borrower, loan.kind, loan.lender, loan.origin);
+        cleanupNaval(G, loan.toPort, loan.borrower);
+        if (returned === undefined) continue;
         // Rule 20.3/20.4: the borrowed fleet goes home to a port controlled by
         // its owning power, not to the borrower.  Prefer the port it came from
         // when the lender still controls it; otherwise take the nearest one.
@@ -1136,7 +1147,7 @@ export const returnLoanedNaval = (G: VQGame): void => {
             // Rule 20.4: "If there is no valid port for a naval squadron to
             // return to, it is eliminated."  The lost counter still waits for
             // the force-pool rebuild like any other combat loss.
-            recordNavalLoss(G, loan.lender, loan.kind);
+            recordNavalLoss(G, loan.lender, loan.kind, 1, loan.origin);
             if (loan.leader !== undefined && G.leaders[loan.leader] !== undefined) {
                 const capital = CAPITAL_SPACES[loan.lender].find((cap) => G.spaces[cap]?.control === loan.lender);
                 moveLeaders(G, G.leaders[loan.leader].location, capital ?? "pool", [loan.leader]);
@@ -1145,7 +1156,7 @@ export const returnLoanedNaval = (G: VQGame): void => {
             pushLog(G, `${powerLabel(loan.lender)}'s loaned ${loan.kind} has no home port and is eliminated.`);
             continue;
         }
-        ensureNaval(G, port, loan.lender)[loan.kind] += 1;
+        addNavalUnitsWithSource(G, port, loan.lender, loan.kind, 1, loan.lender, loan.origin);
         if (loan.leader !== undefined && G.leaders[loan.leader] !== undefined) {
             moveLeaders(G, G.leaders[loan.leader].location, port, [loan.leader]);
             delete G.leaders[loan.leader].loanedTo;
@@ -1205,6 +1216,16 @@ export const dealYear = (G: VQGame, ctx: Ctx, deferColonies = false): void => {
     });
     G.deck = shuffle(ctx, [...G.deck, ...G.discard, ...eligibleFuture]);
     G.discard = [];
+    // Rule 3.3 (Suleiman's card bonus) and Scenario Book FAQ #6: at the start
+    // of Turn 2, if Selim II is still in the deck, give it to the Ottoman as a
+    // bonus card instead of dealing it randomly.  In 2-4 player games the card
+    // is instead triggered during the Turn 2 Winter Phase.
+    if (G.scenario !== "tutorial" && G.year === 2 && playerCount(G) >= 5 &&
+        G.powers.ottoman.ruler === "suleiman" && G.deck.includes("vq-006")) {
+        G.deck = G.deck.filter((id) => id !== "vq-006");
+        if (!G.powers.ottoman.cards.includes("vq-006")) G.powers.ottoman.cards.push("vq-006");
+        pushLog(G, "Suleiman's card bonus gives Selim II to the Ottoman at the start of Turn 2.");
+    }
     G.homeSetAside = [];
     for (const p of POWERS) {
         const ps = G.powers[p];
@@ -1392,7 +1413,7 @@ const finishMinorActivation = (G: VQGame, ctx: Ctx, minor: MinorPower, winner: P
         if (isPower(dublin) && dublin !== winner && ownerOf(G, dublin) !== undefined &&
             !allied(G, winner, dublin) && !atWar(G, winner, dublin) &&
             !(winner === "spain" && dublin === "england" && warCost(G, winner, dublin) > 3)) {
-            setWar(G, winner, dublin);
+            setWar(G, winner, dublin, ctx);
             pushLog(G, `${powerLabel(winner)} declares war on ${powerLabel(dublin)} at no cost (24.2 step 6).`);
         }
         // Rule 24.2 step 6: one free formation move from Ulster to Dublin.
@@ -1562,7 +1583,7 @@ export const applyMinorIntervention = (G: VQGame, ctx: Ctx, power: Power): void 
     // The war comes first: rule 24.2 step 2 only offers a declaration to a
     // power that is not already at war with the activator, and the declarer
     // must not be asked to declare a war the intervention already created.
-    if (!atWar(G, power, pending.declarer)) setWar(G, power, pending.declarer);
+    if (!atWar(G, power, pending.declarer)) setWar(G, power, pending.declarer, ctx);
     activateMinorFor(G, ctx, pending.minor, power);
     const shared = SPACES.filter((def) => {
         const s = G.spaces[def.id];
@@ -1625,7 +1646,7 @@ export const resolveMinorWarDeclaration = (G: VQGame, ctx: Ctx, power: Power, de
     const pending = G.pendingMinorWarDeclarations;
     if (pending === undefined || pending.remaining[0] !== power) return;
     if (declare) {
-        if (!atWar(G, power, pending.activator)) setWar(G, power, pending.activator);
+        if (!atWar(G, power, pending.activator)) setWar(G, power, pending.activator, ctx);
         pushLog(G, `${powerLabel(power)} declares war on ${powerLabel(pending.activator)} at no cost (24.2 step 2).`);
     } else {
         displacePowerUnits(G, power, pending.controlled);
@@ -1712,7 +1733,7 @@ export const declareOttomanTributeWar = (G: VQGame, ctx: Ctx, target: OttomanTri
         resolveMinorDiplomacy(G, ctx, "venice", {exclude: ["ottoman"], intervention: "ottoman"});
         return;
     }
-    setWar(G, "ottoman", target);
+    setWar(G, "ottoman", target, ctx);
 };
 
 export const friendlyController = (G: VQGame, p: Power, owner: Controller): boolean => {
@@ -1735,7 +1756,32 @@ export const friendlyHomeController = (G: VQGame, p: Power, owner: Controller): 
     return POWERS.some((ally) => ally !== p && friendly(G, p, ally) && G.powers[ally].alliedMinors.includes(owner as never));
 };
 
-export const setWar = (G: VQGame, a: Power, b: Power): void => {
+/**
+ * Rule 9.4: when two major powers become at war during the Action Phase and
+ * both have naval units in the same sea zone, they fight an immediate naval
+ * battle with the power earlier in Impulse Order as attacker.  The battles are
+ * queued and drained by the settlement flow once the triggering action has
+ * finished, so they cannot overwrite a pending interception or response window.
+ */
+const queueImmediateWarBattles = (G: VQGame, a: Power, b: Power, ctx?: Ctx): void => {
+    if (ctx?.phase !== "action" || !isPower(a) || !isPower(b) || a === b) return;
+    const hasFleet = (power: Power, zone: SeaZoneID): boolean =>
+        navalCount(G.seaZones[zone].naval[power]) > 0 ||
+        (power === "spain" && G.armada?.location === zone);
+    const attacker = POWER_INDEX[a] < POWER_INDEX[b] ? a : b;
+    const defender = attacker === a ? b : a;
+    for (const zone of SEA_ZONES) {
+        if (!hasFleet(a, zone.id) || !hasFleet(b, zone.id)) continue;
+        const queue = G.pendingWarNavalBattles ?? [];
+        if (queue.some((entry) => entry.attacker === attacker && entry.defender === defender &&
+            entry.location === zone.id)) continue;
+        queue.push({attacker, defender, location: zone.id});
+        G.pendingWarNavalBattles = queue;
+    }
+};
+
+export const setWar = (G: VQGame, a: Power, b: Power, ctx?: Ctx): void => {
+    const wasAtWar = atWar(G, a, b);
     if (!G.powers[a].wars.includes(b)) {
         G.powers[a].wars.push(b);
     }
@@ -1745,6 +1791,7 @@ export const setWar = (G: VQGame, a: Power, b: Power): void => {
     G.powers[a].allies = G.powers[a].allies.filter((x) => x !== b);
     G.powers[b].allies = G.powers[b].allies.filter((x) => x !== a);
     pushLog(G, `${powerLabel(a)} declares war on ${powerLabel(b)}.`);
+    if (!wasAtWar) queueImmediateWarBattles(G, a, b, ctx);
 };
 
 export const clearWar = (G: VQGame, a: Power, b: Power): void => {
@@ -1938,16 +1985,20 @@ const moveLandStack = (G: VQGame, from: string, to: string, owner: Controller): 
     const source = G.spaces[from].land[owner];
     if (source === undefined) return;
     const target = ensureLand(G, to, owner);
-    addLandStackCounts(target, source);
+    addLandStackCounts(target, source, {controller: owner, sourceLocation: from, targetLocation: to});
     delete G.spaces[from].land[owner];
 };
 
 const moveNavalStack = (G: VQGame, from: string, to: string, owner: Controller): void => {
     const source = navalStateAt(G, from).naval[owner];
     if (source === undefined) return;
-    const target = ensureNaval(G, to, owner);
-    for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) target[kind] += source[kind];
+    const provenance = navalSourcesOfStack(from, owner, source).map((entry) => ({...entry}));
     delete navalStateAt(G, from).naval[owner];
+    for (const entry of provenance) {
+        for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+            if (entry[kind] > 0) addNavalUnitsWithSource(G, to, owner, kind, entry[kind], entry.owner, entry.origin);
+        }
+    }
 };
 
 const stackLeaders = (G: VQGame, location: string, owner: Power, kind: "army" | "naval"): string[] =>
@@ -2201,7 +2252,7 @@ export const deactivateMajor = (G: VQGame, power: Power): void => {
                 if (destination && destination.id !== def.id) {
                     const target = ensureLand(G, destination.id, other);
                     const source = space.land[other]!;
-                    addLandStackCounts(target, source);
+                    addLandStackCounts(target, source, {controller: other, sourceLocation: def.id, targetLocation: destination.id});
                     delete space.land[other];
                     moveLeaders(G, def.id, destination.id, space.leaders.filter((id) => LEADER_BY_ID[id]?.power === other && leaderIsArmy(id)));
                 }
@@ -2240,8 +2291,8 @@ export const activateMajor = (G: VQGame, ctx: Ctx, power: Power, ally: Power, op
     G.majorDiplomacyResolved ??= [];
     if (!G.majorDiplomacyResolved.includes(power)) G.majorDiplomacyResolved.push(power);
     G.powers[power].influence = {...G.minorInfluenceDefaults[power]};
-    if (options.defense && !samePlayer(G, ally, options.defense)) setWar(G, ally, options.defense);
-    if (options.war) setWar(G, power, options.war);
+    if (options.defense && !samePlayer(G, ally, options.defense)) setWar(G, ally, options.defense, ctx);
+    if (options.war) setWar(G, power, options.war, ctx);
     const cap = Math.max(0, ...participatingPowers(G).filter((other) => other !== power).map((other) => handCount(G, other)));
     const count = Math.min(drawCount(G, power), cap, options.war ? handCount(G, options.war) : Infinity);
     drawCards(G, ctx, power, count);
@@ -2309,6 +2360,516 @@ export const friendlyControlled = (G: VQGame, p: Power, space: string): boolean 
         (!isPower(s.control) && s.control !== "independent" && G.powers[p].alliedMinors.includes(s.control));
 };
 
+// --------------------------------------------------------------------------
+// Counter provenance (Protestant split pool, 23.6, and naval loans, 9.2)
+// --------------------------------------------------------------------------
+
+/** Protestant counters are Huguenot in France and Dutch in the Netherlands. */
+export const protestantOriginForSpace = (location?: string): ProtestantOrigin =>
+    location !== undefined && SPACE_BY_ID[location]?.area === "netherlands" ? "dutch" : "huguenot";
+
+const landSourceTotal = (source: LandSource): number =>
+    source.regular + source.merc + source.cav;
+
+const navalSourceTotal = (source: NavalSource): number =>
+    source.galley + source.galleon + source.racebuilt + source.corsair;
+
+const emptyLandSource = (owner: Controller, origin?: ProtestantOrigin): LandSource => ({
+    owner,
+    ...(origin !== undefined ? {origin} : {}),
+    regular: 0,
+    merc: 0,
+    cav: 0,
+});
+
+const emptyNavalSource = (owner: Controller, origin?: ProtestantOrigin): NavalSource => ({
+    owner,
+    ...(origin !== undefined ? {origin} : {}),
+    galley: 0,
+    galleon: 0,
+    racebuilt: 0,
+    corsair: 0,
+});
+
+const implicitLandSource = (location: string | undefined, controller: Controller, stack: LandStack): LandSource => {
+    if (controller === "protestant") {
+        return {owner: "protestant", origin: protestantOriginForSpace(location),
+            regular: stack.regular, merc: stack.merc, cav: stack.cav};
+    }
+    return {owner: controller, regular: stack.regular, merc: stack.merc, cav: stack.cav};
+};
+
+const implicitNavalSource = (location: string | undefined, controller: Controller, stack: NavalStack): NavalSource => {
+    if (controller === "protestant") {
+        return {owner: "protestant", origin: protestantOriginForSpace(location),
+            galley: stack.galley, galleon: stack.galleon, racebuilt: stack.racebuilt, corsair: stack.corsair};
+    }
+    return {owner: controller, galley: stack.galley, galleon: stack.galleon,
+        racebuilt: stack.racebuilt, corsair: stack.corsair};
+};
+
+/** Read a stack's provenance without mutating the state. */
+export const landSourcesOfStack = (
+    location: string | undefined, controller: Controller, stack: LandStack,
+): LandSource[] =>
+    stack.sources !== undefined ? stack.sources : [implicitLandSource(location, controller, stack)];
+
+/** Read a naval stack's provenance without mutating the state. */
+export const navalSourcesOfStack = (
+    location: string | undefined, controller: Controller, stack: NavalStack,
+): NavalSource[] =>
+    stack.sources !== undefined ? stack.sources : [implicitNavalSource(location, controller, stack)];
+
+const writeLandSources = (stack: LandStack, controller: Controller, sources: LandSource[]): void => {
+    const clean = sources.filter((source) => landSourceTotal(source) > 0);
+    if (clean.length === 0 ||
+        (clean.length === 1 && clean[0].owner === controller && clean[0].origin === undefined)) {
+        delete stack.sources;
+    } else {
+        stack.sources = clean;
+    }
+};
+
+const writeNavalSources = (stack: NavalStack, controller: Controller, sources: NavalSource[]): void => {
+    const clean = sources.filter((source) => navalSourceTotal(source) > 0);
+    if (clean.length === 0 ||
+        (clean.length === 1 && clean[0].owner === controller && clean[0].origin === undefined)) {
+        delete stack.sources;
+    } else {
+        stack.sources = clean;
+    }
+};
+
+const mergeLandSourceInto = (sources: LandSource[], incoming: LandSource): LandSource[] => {
+    if (landSourceTotal(incoming) === 0) return sources;
+    const existing = sources.find((source) =>
+        source.owner === incoming.owner && source.origin === incoming.origin);
+    if (existing !== undefined) {
+        existing.regular += incoming.regular;
+        existing.merc += incoming.merc;
+        existing.cav += incoming.cav;
+    } else {
+        sources.push({...incoming});
+    }
+    return sources;
+};
+
+const mergeNavalSourceInto = (sources: NavalSource[], incoming: NavalSource): NavalSource[] => {
+    if (navalSourceTotal(incoming) === 0) return sources;
+    const existing = sources.find((source) =>
+        source.owner === incoming.owner && source.origin === incoming.origin);
+    if (existing !== undefined) {
+        existing.galley += incoming.galley;
+        existing.galleon += incoming.galleon;
+        existing.racebuilt += incoming.racebuilt;
+        existing.corsair += incoming.corsair;
+    } else {
+        sources.push({...incoming});
+    }
+    return sources;
+};
+
+/**
+ * Add newly created land counters and tag their provenance.  Moving existing
+ * counters uses {@link takeLandUnitsFromStack} plus this helper with the
+ * removed source, so the counter's origin and pool owner never drift.
+ */
+export const addLandUnitsWithSource = (
+    G: VQGame,
+    location: string,
+    controller: Controller,
+    kind: "regular" | "merc" | "cav",
+    n: number,
+    sourceOwner: Controller = controller,
+    origin?: ProtestantOrigin,
+): void => {
+    if (n <= 0) return;
+    const stack = ensureLand(G, location, controller);
+    const resolvedOrigin = sourceOwner === "protestant"
+        ? (origin ?? protestantOriginForSpace(location))
+        : undefined;
+    if (stack.sources === undefined && sourceOwner === controller &&
+        controller !== "protestant" && resolvedOrigin === undefined) {
+        stack[kind] += n;
+        return;
+    }
+    const working = stack.sources !== undefined
+        ? stack.sources
+        : [controller === "protestant"
+            ? implicitLandSource(location, controller, stack)
+            : {owner: controller, regular: stack.regular, merc: stack.merc, cav: stack.cav}];
+    const added = emptyLandSource(sourceOwner, resolvedOrigin);
+    added[kind] = n;
+    stack[kind] += n;
+    writeLandSources(stack, controller, mergeLandSourceInto(working, added));
+};
+
+/** Add newly created naval counters with provenance. */
+export const addNavalUnitsWithSource = (
+    G: VQGame,
+    location: string,
+    controller: Controller,
+    kind: "galley" | "galleon" | "racebuilt" | "corsair",
+    n: number,
+    sourceOwner: Controller = controller,
+    origin?: ProtestantOrigin,
+): void => {
+    if (n <= 0) return;
+    const stack = ensureNaval(G, location, controller);
+    const resolvedOrigin = sourceOwner === "protestant"
+        ? (origin ?? protestantOriginForSpace(location))
+        : undefined;
+    if (stack.sources === undefined && sourceOwner === controller &&
+        controller !== "protestant" && resolvedOrigin === undefined) {
+        stack[kind] += n;
+        return;
+    }
+    const working = stack.sources !== undefined
+        ? stack.sources
+        : [controller === "protestant"
+            ? implicitNavalSource(location, controller, stack)
+            : {owner: controller, galley: stack.galley, galleon: stack.galleon,
+                racebuilt: stack.racebuilt, corsair: stack.corsair}];
+    const added = emptyNavalSource(sourceOwner, resolvedOrigin);
+    added[kind] = n;
+    stack[kind] += n;
+    writeNavalSources(stack, controller, mergeNavalSourceInto(working, added));
+};
+
+/**
+ * Remove `n` land counters of one kind and return their provenance chunks.
+ * When a mixed Huguenot/Dutch stack loses a counter the rules do not specify
+ * which colour is removed; the origin matching the current area is preferred,
+ * then Huguenot, then Dutch (a deterministic, logged default).
+ */
+export const takeLandUnitsFromStack = (
+    G: VQGame,
+    location: string,
+    controller: Controller,
+    kind: "regular" | "merc" | "cav",
+    n: number,
+    preferredOrigin?: ProtestantOrigin,
+): LandSource[] => {
+    if (n <= 0) return [];
+    const stack = G.spaces[location]?.land[controller];
+    if (stack === undefined || stack[kind] <= 0) return [];
+    const count = Math.min(n, stack[kind]);
+    if (stack.sources === undefined && controller !== "protestant") {
+        stack[kind] -= count;
+        const removed = emptyLandSource(controller);
+        removed[kind] = count;
+        return [removed];
+    }
+    const working = stack.sources !== undefined
+        ? stack.sources
+        : [implicitLandSource(location, controller, stack)];
+    const preference: ProtestantOrigin[] = preferredOrigin !== undefined
+        ? [preferredOrigin, preferredOrigin === "huguenot" ? "dutch" : "huguenot"]
+        : [protestantOriginForSpace(location), "huguenot", "dutch"];
+    const ordered = [...working].sort((a, b) => {
+        const rank = (source: LandSource): number => {
+            if (source.owner !== "protestant" || source.origin === undefined) return -1;
+            const index = preference.indexOf(source.origin);
+            return index < 0 ? 99 : index;
+        };
+        return rank(a) - rank(b);
+    });
+    const removed: LandSource[] = [];
+    let left = count;
+    for (const source of ordered) {
+        if (left === 0) break;
+        const take = Math.min(left, source[kind]);
+        if (take <= 0) continue;
+        source[kind] -= take;
+        left -= take;
+        const chunk = emptyLandSource(source.owner, source.origin);
+        chunk[kind] = take;
+        removed.push(chunk);
+    }
+    stack[kind] -= count;
+    writeLandSources(stack, controller, working);
+    return removed;
+};
+
+/** Remove naval counters and return their provenance chunks. */
+/**
+ * Remove one naval counter belonging to a specific owner/origin from a mixed
+ * stack.  Used when a loan returns a particular borrowed ship.
+ */
+export const takeNavalSourceUnit = (
+    G: VQGame,
+    location: string,
+    controller: Controller,
+    kind: "galley" | "galleon" | "racebuilt" | "corsair",
+    owner: Controller,
+    origin?: ProtestantOrigin,
+): NavalSource | undefined => {
+    const state = isSeaZone(location) ? G.seaZones[location as SeaZoneID] : G.spaces[location];
+    const stack = state?.naval[controller];
+    if (stack === undefined || stack[kind] <= 0) return undefined;
+    if (stack.sources === undefined) {
+        // Legacy saves may not carry provenance for a manually recorded loan.
+        stack[kind] -= 1;
+        const chunk = emptyNavalSource(owner, origin);
+        chunk[kind] = 1;
+        return chunk;
+    }
+    const source = stack.sources!.find((entry) =>
+        entry.owner === owner && entry.origin === origin && entry[kind] > 0);
+    if (source === undefined) return undefined;
+    source[kind] -= 1;
+    stack[kind] -= 1;
+    writeNavalSources(stack, controller, stack.sources!);
+    const chunk = emptyNavalSource(owner, origin);
+    chunk[kind] = 1;
+    return chunk;
+};
+
+export const takeNavalUnitsFromStack = (
+    G: VQGame,
+    location: string,
+    controller: Controller,
+    kind: "galley" | "galleon" | "racebuilt" | "corsair",
+    n = 1,
+    preferredOrigin?: ProtestantOrigin,
+): NavalSource[] => {
+    if (n <= 0) return [];
+    const state = isSeaZone(location)
+        ? G.seaZones[location as SeaZoneID]
+        : G.spaces[location];
+    const stack = state?.naval[controller];
+    if (stack === undefined || stack[kind] <= 0) return [];
+    const count = Math.min(n, stack[kind]);
+    if (stack.sources === undefined && controller !== "protestant") {
+        stack[kind] -= count;
+        const removed = emptyNavalSource(controller);
+        removed[kind] = count;
+        return [removed];
+    }
+    const working = stack.sources !== undefined
+        ? stack.sources
+        : [implicitNavalSource(location, controller, stack)];
+    const preference: ProtestantOrigin[] = preferredOrigin !== undefined
+        ? [preferredOrigin, preferredOrigin === "huguenot" ? "dutch" : "huguenot"]
+        : [protestantOriginForSpace(location), "huguenot", "dutch"];
+    const ordered = [...working].sort((a, b) => {
+        const rank = (source: NavalSource): number => {
+            if (source.owner !== "protestant" || source.origin === undefined) return -1;
+            const index = preference.indexOf(source.origin);
+            return index < 0 ? 99 : index;
+        };
+        return rank(a) - rank(b);
+    });
+    const removed: NavalSource[] = [];
+    let left = count;
+    for (const source of ordered) {
+        if (left === 0) break;
+        const take = Math.min(left, source[kind]);
+        if (take <= 0) continue;
+        source[kind] -= take;
+        left -= take;
+        const chunk = emptyNavalSource(source.owner, source.origin);
+        chunk[kind] = take;
+        removed.push(chunk);
+    }
+    stack[kind] -= count;
+    writeNavalSources(stack, controller, working);
+    return removed;
+};
+
+/**
+ * Remove the provenance for `counts` from a stack that is being moved.
+ * Callers must invoke this before decrementing the stack's own counts.
+ */
+export const removeLandSourceCounts = (
+    stack: LandStack,
+    controller: Controller | undefined,
+    location: string | undefined,
+    counts: {regular: number; merc: number; cav: number},
+): LandSource[] => {
+    if (landCount(counts) === 0) return [];
+    if (stack.sources === undefined) {
+        const owner = controller ?? "protestant";
+        if (controller !== undefined && controller !== "protestant") {
+            return [{owner, regular: counts.regular, merc: counts.merc, cav: counts.cav}];
+        }
+        // A Protestant stack always has origins; materialize the implicit one
+        // from the pre-move counts so the moved units keep their colour.
+        stack.sources = [implicitLandSource(location, controller ?? "protestant", stack)];
+    }
+    const working = stack.sources;
+    const preference = [protestantOriginForSpace(location), "huguenot", "dutch"] as ProtestantOrigin[];
+    const ordered = [...working].sort((a, b) => {
+        const rank = (source: LandSource): number => {
+            if (source.origin === undefined) return -1;
+            const index = preference.indexOf(source.origin);
+            return index < 0 ? 99 : index;
+        };
+        return rank(a) - rank(b);
+    });
+    const removed: LandSource[] = [];
+    for (const kind of ["regular", "merc", "cav"] as const) {
+        let left = counts[kind];
+        for (const source of ordered) {
+            if (left === 0) break;
+            const take = Math.min(left, source[kind]);
+            if (take <= 0) continue;
+            source[kind] -= take;
+            left -= take;
+            const existing = removed.find((entry) => entry.owner === source.owner && entry.origin === source.origin);
+            if (existing !== undefined) existing[kind] += take;
+            else {
+                const chunk = emptyLandSource(source.owner, source.origin);
+                chunk[kind] = take;
+                removed.push(chunk);
+            }
+        }
+    }
+    if (controller !== undefined) writeLandSources(stack, controller, working);
+    return removed;
+};
+
+/** Add moved provenance to a stack before its counts are incremented. */
+export const addLandSourceCounts = (
+    stack: LandStack,
+    controller: Controller | undefined,
+    location: string | undefined,
+    incoming: LandSource[],
+): void => {
+    if (incoming.length === 0) return;
+    const allOwn = incoming.every((source) =>
+        (controller === undefined || source.owner === controller) && source.origin === undefined);
+    if (controller !== undefined && controller !== "protestant" && stack.sources === undefined && allOwn) return;
+    if (stack.sources === undefined) {
+        if (controller === undefined) return;
+        stack.sources = [implicitLandSource(location, controller, stack)];
+    }
+    for (const source of incoming) mergeLandSourceInto(stack.sources, source);
+    if (controller !== undefined) writeLandSources(stack, controller, stack.sources);
+};
+
+// --------------------------------------------------------------------------
+// Rule 13.1: only the formation that lost a field battle is restricted
+// --------------------------------------------------------------------------
+
+const activeLostBattleImpulse = (G: VQGame): NonNullable<VQGame["lostBattleImpulse"]> | undefined =>
+    G.lostBattleImpulse?.impulse === G.impulse ? G.lostBattleImpulse : undefined;
+
+/** Record the survivors of a losing formation at their current space. */
+export const recordLostBattleFormation = (
+    G: VQGame, owner: Controller, space: string, leaders: string[] = [],
+): void => {
+    const stack = G.spaces[space]?.land[owner];
+    const units = stack === undefined
+        ? {regular: 0, merc: 0, cav: 0}
+        : {regular: stack.regular, merc: stack.merc, cav: stack.cav};
+    const presentLeaders = leaders.filter((id) =>
+        G.leaders[id]?.location === space && leaderIsArmy(id) &&
+        LEADER_BY_ID[id]?.power === owner);
+    if (landCount(units) === 0 && presentLeaders.length === 0) return;
+    if (G.lostBattleImpulse?.impulse !== G.impulse) {
+        G.lostBattleImpulse = {impulse: G.impulse, formations: []};
+    }
+    const current = G.lostBattleImpulse;
+    current.formations ??= [];
+    current.formations.push({owner, space, units, leaders: presentLeaders});
+};
+
+/**
+ * True when the selected formation takes part in a Move-like action while it
+ * still contains units or leaders of a formation that lost a field battle
+ * earlier in this impulse.  Fresh formations of the same power remain free.
+ */
+export const formationMoveBlocked = (
+    G: VQGame,
+    owner: Controller,
+    space: string,
+    units: {regular?: number; merc?: number; cav?: number},
+    leaders: string[] = [],
+): boolean => {
+    const lost = activeLostBattleImpulse(G);
+    if (lost === undefined) return false;
+    if (lost.formations === undefined) return lost.owners?.includes(owner) ?? false;
+    const reserves = lost.formations.filter((entry) => entry.owner === owner && entry.space === space);
+    if (reserves.length === 0) return false;
+    if (leaders.some((id) => reserves.some((entry) => entry.leaders.includes(id)))) return true;
+    for (const kind of ["regular", "merc", "cav"] as const) {
+        const reserved = reserves.reduce((sum, entry) => sum + entry.units[kind], 0);
+        const available = (G.spaces[space]?.land[owner]?.[kind] ?? 0) - reserved;
+        if ((units[kind] ?? 0) > available) return true;
+    }
+    return false;
+};
+
+/** True when every remaining unit and leader of the stack is reserved. */
+export const formationFullyReserved = (G: VQGame, owner: Controller, space: string): boolean => {
+    const lost = activeLostBattleImpulse(G);
+    if (lost === undefined) return false;
+    if (lost.formations === undefined) return lost.owners?.includes(owner) ?? false;
+    const reserves = lost.formations.filter((entry) => entry.owner === owner && entry.space === space);
+    if (reserves.length === 0) return false;
+    const stack = G.spaces[space]?.land[owner];
+    const units = {regular: stack?.regular ?? 0, merc: stack?.merc ?? 0, cav: stack?.cav ?? 0};
+    if (landCount(units) === 0 && leadersAt(G, space).every((id) =>
+        LEADER_BY_ID[id]?.power !== owner || !leaderIsArmy(id))) return false;
+    for (const kind of ["regular", "merc", "cav"] as const) {
+        const reserved = reserves.reduce((sum, entry) => sum + entry.units[kind], 0);
+        if (reserved < units[kind]) return false;
+    }
+    for (const id of leadersAt(G, space)) {
+        if (LEADER_BY_ID[id]?.power !== owner || !leaderIsArmy(id)) continue;
+        if (!reserves.some((entry) => entry.leaders.includes(id))) return false;
+    }
+    return true;
+};
+
+/** True when at least one unit or army leader of the stack may still move. */
+export const hasUnblockedLandAt = (G: VQGame, owner: Controller, space: string): boolean => {
+    const lost = activeLostBattleImpulse(G);
+    if (lost === undefined) return true;
+    if (lost.formations === undefined) return !(lost.owners?.includes(owner) ?? false);
+    const stack = G.spaces[space]?.land[owner];
+    for (const kind of ["regular", "merc", "cav"] as const) {
+        if ((stack?.[kind] ?? 0) > 0) {
+            // A formation can only move the units not reserved at this space.
+            const reserved = lost.formations
+                .filter((entry) => entry.owner === owner && entry.space === space)
+                .reduce((sum, entry) => sum + entry.units[kind], 0);
+            if ((stack?.[kind] ?? 0) > reserved) return true;
+        }
+    }
+    return leadersAt(G, space).some((id) =>
+        LEADER_BY_ID[id]?.power === owner && leaderIsArmy(id) &&
+        !lost.formations!.some((entry) => entry.owner === owner && entry.space === space && entry.leaders.includes(id)));
+};
+
+/** Keep reserves within the stack after losses, captures or other removals. */
+const clampLostBattleReserves = (G: VQGame, space: string, owner: Controller): void => {
+    const lost = activeLostBattleImpulse(G);
+    if (lost?.formations === undefined) return;
+    const stack = G.spaces[space]?.land[owner];
+    const available = {regular: stack?.regular ?? 0, merc: stack?.merc ?? 0, cav: stack?.cav ?? 0};
+    const kept: LostBattleFormation[] = [];
+    for (const entry of lost.formations) {
+        if (entry.owner !== owner || entry.space !== space) {
+            kept.push(entry);
+            continue;
+        }
+        for (const kind of ["regular", "merc", "cav"] as const) {
+            const take = Math.min(entry.units[kind], available[kind]);
+            entry.units[kind] = take;
+            available[kind] -= take;
+        }
+        entry.leaders = entry.leaders.filter((id) => G.leaders[id]?.location === space);
+        if (landCount(entry.units) > 0 || entry.leaders.length > 0) kept.push(entry);
+    }
+    lost.formations = kept;
+    if (kept.length === 0 && lost.owners !== undefined && lost.owners.includes(owner)) {
+        lost.owners = lost.owners.filter((entry) => entry !== owner);
+    }
+};
+
+
 /**
  * Rule 17.3: a naval counter eliminated in combat or assault cannot be rebuilt
  * on the turn it was lost.  It waits on the next turn of the Turn Track and
@@ -2316,19 +2877,32 @@ export const friendlyControlled = (G: VQGame, p: Power, space: string): boolean 
  * against the unified pool until then.  Allied-minor counters follow the same
  * delay; the Dry Dock science bonus only returns a major power's own losses.
  */
-export const recordNavalLoss = (G: VQGame, owner: Controller, kind: keyof NavalStack, count = 1): void => {
+export const recordNavalLoss = (
+    G: VQGame, owner: Controller, kind: NavalKind, count = 1, origin?: ProtestantOrigin,
+): void => {
     if (owner === "independent") return;
     // Dry Dock science bonus: "Those units immediately return to the power's
     // force pool when eliminated", so they must not be counted as pending
     // rebuilds against the counter limit.
     if (isPower(owner) && G.powers[owner].scienceBonuses.includes("dryDock")) return;
+    if (owner === "protestant" && origin !== undefined) {
+        G.protestantNavalLost ??= {};
+        const originStack = G.protestantNavalLost[origin] ?? {galley: 0, galleon: 0, racebuilt: 0, corsair: 0};
+        originStack[kind] += count;
+        G.protestantNavalLost[origin] = originStack;
+        return;
+    }
     G.navalLost ??= {};
     const stack = G.navalLost[owner] ?? {galley: 0, galleon: 0, racebuilt: 0, corsair: 0};
     stack[kind] += count;
     G.navalLost[owner] = stack;
 };
 
-export const navalLostCount = (G: VQGame, c: Controller): number => navalCount(G.navalLost?.[c]);
+export const navalLostCount = (G: VQGame, c: Controller): number =>
+    c === "protestant"
+        ? navalCount(G.navalLost?.protestant) +
+            navalCount(G.protestantNavalLost?.huguenot) + navalCount(G.protestantNavalLost?.dutch)
+        : navalCount(G.navalLost?.[c]);
 
 /**
  * Rule 16.2 step 8: "If both sides are eliminated, the side that rolled more
@@ -2336,7 +2910,22 @@ export const navalLostCount = (G: VQGame, c: Controller): number => navalCount(G
  * actually had on the map before the casualties were applied — the printed
  * rule says "1 unit", not "1 galley" — so the caller reports the type to keep.
  */
-export const restoreRetainedNavalUnit = (G: VQGame, owner: Controller, kind: keyof NavalStack): void => {
+export const restoreRetainedNavalUnit = (
+    G: VQGame, owner: Controller, kind: NavalKind, origin?: ProtestantOrigin,
+): void => {
+    if (owner === "protestant") {
+        if (origin !== undefined && G.protestantNavalLost?.[origin] !== undefined) {
+            G.protestantNavalLost[origin]![kind] = Math.max(0, G.protestantNavalLost[origin]![kind] - 1);
+            return;
+        }
+        for (const bucket of [G.protestantNavalLost?.huguenot, G.protestantNavalLost?.dutch, G.navalLost?.protestant]) {
+            if (bucket !== undefined && bucket[kind] > 0) {
+                bucket[kind] = Math.max(0, bucket[kind] - 1);
+                return;
+            }
+        }
+        return;
+    }
     const lost = G.navalLost?.[owner];
     if (lost !== undefined) {
         // The retained counter is not a rebuild: undo its pending-loss
@@ -2349,6 +2938,39 @@ export const navalForceCountController = (G: VQGame, c: Controller): number => {
     let total = 0;
     for (const zone of Object.values(G.seaZones)) total += navalCount(zone.naval[c]);
     for (const space of Object.values(G.spaces)) total += navalCount(space.naval[c]);
+    // Rule 9.2: a loaned counter is still one of the lender's physical
+    // counters.  The borrower's stack contains it on the map, so subtract
+    // ships borrowed in and add back ships lent out.
+    for (const loan of G.loanedNaval ?? []) {
+        if (loan.borrower === c) total -= 1;
+        if (loan.lender === c) total += 1;
+    }
+    return total;
+};
+
+/** Protestant counters of one origin currently on the map or loaned out. */
+export const protestantNavalCountByOrigin = (G: VQGame, origin: ProtestantOrigin): number => {
+    let total = 0;
+    const stacks = [
+        ...Object.values(G.seaZones).map((zone) => ({location: undefined as string | undefined, naval: zone.naval})),
+        ...Object.entries(G.spaces).map(([id, space]) => ({location: id as string | undefined, naval: space.naval})),
+    ];
+    for (const {location, naval} of stacks) {
+        for (const controller of Object.keys(naval) as Controller[]) {
+            const stack = naval[controller];
+            if (stack === undefined) continue;
+            const sources = stack.sources !== undefined
+                ? stack.sources
+                : (controller === "protestant" ? [implicitNavalSource(location, controller, stack)] : []);
+            for (const source of sources) {
+                if (source.owner === "protestant" && source.origin === origin) {
+                    total += source.galley + source.galleon + source.racebuilt + source.corsair;
+                }
+            }
+        }
+    }
+    total += navalCount(G.protestantNavalLost?.[origin]);
+    if (origin === "huguenot") total += navalCount(G.navalLost?.protestant);
     return total;
 };
 
@@ -2359,15 +2981,26 @@ export const navalForceCount = (G: VQGame, p: Power): number => navalForceCountC
  * rule 17.3 rebuild delay.  Both block new construction until Card Draw.
  */
 export const navalPoolUsed = (G: VQGame, c: Controller): number =>
-    navalForceCountController(G, c) + navalLostCount(G, c);
+    c === "protestant"
+        ? protestantNavalCountByOrigin(G, "huguenot") + protestantNavalCountByOrigin(G, "dutch")
+        : navalForceCountController(G, c) + navalLostCount(G, c);
 
 /** Physical naval-counter allowance for a major power or allied minor. */
 export const navalPoolLimit = (c: Controller): number =>
     isPower(c) ? NAVAL_LIMITS[c] : (MINOR_NAVAL_LIMITS[c] ?? 4);
 
 /** Remaining room in a controller's unified naval force pool. */
-export const navalPoolRoom = (G: VQGame, c: Controller): number =>
-    c === "independent" ? Number.POSITIVE_INFINITY : Math.max(0, navalPoolLimit(c) - navalPoolUsed(G, c));
+export const navalPoolRoom = (G: VQGame, c: Controller, origin?: ProtestantOrigin): number => {
+    if (c === "independent") return Number.POSITIVE_INFINITY;
+    if (c === "protestant") {
+        if (origin !== undefined) {
+            return Math.max(0, PROTESTANT_NAVAL_LIMITS[origin] - protestantNavalCountByOrigin(G, origin));
+        }
+        return (["huguenot", "dutch"] as const).reduce((sum, key) =>
+            sum + Math.max(0, PROTESTANT_NAVAL_LIMITS[key] - protestantNavalCountByOrigin(G, key)), 0);
+    }
+    return Math.max(0, navalPoolLimit(c) - navalPoolUsed(G, c));
+};
 
 /**
  * Unified land force pool (points).  Regulars are the same physical counters
@@ -2388,13 +3021,42 @@ export const landForceCountController = (G: VQGame, c: Controller): number => {
 
 export const landForceCount = (G: VQGame, p: Power): number => landForceCountController(G, p);
 
+/** Protestant land counters of one origin currently in play. */
+export const protestantLandCountByOrigin = (G: VQGame, origin: ProtestantOrigin): number => {
+    let total = 0;
+    for (const [location, space] of Object.entries(G.spaces)) {
+        for (const controller of Object.keys(space.land) as Controller[]) {
+            const stack = space.land[controller];
+            if (stack === undefined) continue;
+            const sources = stack.sources !== undefined
+                ? stack.sources
+                : (controller === "protestant" ? [implicitLandSource(location, controller, stack)] : []);
+            for (const source of sources) {
+                if (source.owner === "protestant" && source.origin === origin) {
+                    total += source.regular + source.merc + source.cav;
+                }
+            }
+        }
+    }
+    return total;
+};
+
 /** Physical land-counter allowance for a major power or allied minor. */
 export const landPoolLimit = (c: Controller): number =>
     isPower(c) ? REGULAR_LIMITS[c] : (MINOR_REGULAR_LIMITS[c] ?? 12);
 
 /** Remaining room in a controller's unified land force pool. */
-export const landPoolRoom = (G: VQGame, c: Controller): number =>
-    c === "independent" ? Number.POSITIVE_INFINITY : Math.max(0, landPoolLimit(c) - landForceCountController(G, c));
+export const landPoolRoom = (G: VQGame, c: Controller, origin?: ProtestantOrigin): number => {
+    if (c === "independent") return Number.POSITIVE_INFINITY;
+    if (c === "protestant") {
+        if (origin !== undefined) {
+            return Math.max(0, PROTESTANT_LAND_LIMITS[origin] - protestantLandCountByOrigin(G, origin));
+        }
+        return (["huguenot", "dutch"] as const).reduce((sum, key) =>
+            sum + Math.max(0, PROTESTANT_LAND_LIMITS[key] - protestantLandCountByOrigin(G, key)), 0);
+    }
+    return Math.max(0, landPoolLimit(c) - landForceCountController(G, c));
+};
 
 /**
  * Regulars only (map + foreign wars + armada).  Informational — the physical
@@ -2666,6 +3328,7 @@ export const cleanupLand = (G: VQGame, space: string, c: Controller): void => {
             delete s.land[c];
         }
     }
+    clampLostBattleReserves(G, space, c);
 };
 
 export const cleanupNaval = (G: VQGame, space: string, c: Controller): void => {
@@ -2675,12 +3338,18 @@ export const cleanupNaval = (G: VQGame, space: string, c: Controller): void => {
     }
 };
 
-export const addLand = (G: VQGame, space: string, c: Controller, kind: keyof LandStack, n: number): void => {
-    ensureLand(G, space, c)[kind] += n;
+export const addLand = (
+    G: VQGame, space: string, c: Controller, kind: "regular" | "merc" | "cav", n: number,
+    origin?: ProtestantOrigin,
+): void => {
+    addLandUnitsWithSource(G, space, c, kind, n, c, origin);
 };
 
-export const addNaval = (G: VQGame, space: string, c: Controller, kind: keyof NavalStack, n: number): void => {
-    ensureNaval(G, space, c)[kind] += n;
+export const addNaval = (
+    G: VQGame, space: string, c: Controller, kind: "galley" | "galleon" | "racebuilt" | "corsair", n: number,
+    origin?: ProtestantOrigin,
+): void => {
+    addNavalUnitsWithSource(G, space, c, kind, n, c, origin);
 };
 
 /**
@@ -2691,9 +3360,17 @@ export const addNaval = (G: VQGame, space: string, c: Controller, kind: keyof Na
  *
  * Returns the number of counters actually placed.
  */
-export const addLandFromPool = (G: VQGame, space: string, c: Controller, kind: keyof LandStack, n: number): number => {
-    const placed = Math.min(n, landPoolRoom(G, c));
-    if (placed > 0) addLand(G, space, c, kind, placed);
+export const addLandFromPool = (
+    G: VQGame,
+    space: string,
+    c: Controller,
+    kind: "regular" | "merc" | "cav",
+    n: number,
+    origin?: ProtestantOrigin,
+): number => {
+    const resolvedOrigin = c === "protestant" ? (origin ?? protestantOriginForSpace(space)) : undefined;
+    const placed = Math.min(n, landPoolRoom(G, c, resolvedOrigin));
+    if (placed > 0) addLandUnitsWithSource(G, space, c, kind, placed, c, resolvedOrigin);
     if (placed < n) {
         pushLog(G, `${controllerLabel(c)} land force pool is full; ${n - placed} ${kind} counter(s) could not be placed.`);
     }
@@ -2701,7 +3378,7 @@ export const addLandFromPool = (G: VQGame, space: string, c: Controller, kind: k
 };
 
 /** Variant for new counters deployed directly to a foreign war card. */
-export const addForeignWarLandFromPool = (G: VQGame, p: Power, kind: keyof LandStack, n: number): number => {
+export const addForeignWarLandFromPool = (G: VQGame, p: Power, kind: "regular" | "merc" | "cav", n: number): number => {
     const war = G.foreignWars[p];
     if (war === undefined) return 0;
     const placed = Math.min(n, landPoolRoom(G, p));
@@ -2713,9 +3390,17 @@ export const addForeignWarLandFromPool = (G: VQGame, p: Power, kind: keyof LandS
 };
 
 /** Add newly created naval counters without exceeding the physical force pool. */
-export const addNavalFromPool = (G: VQGame, space: string, c: Controller, kind: keyof NavalStack, n: number): number => {
-    const placed = Math.min(n, navalPoolRoom(G, c));
-    if (placed > 0) addNaval(G, space, c, kind, placed);
+export const addNavalFromPool = (
+    G: VQGame,
+    space: string,
+    c: Controller,
+    kind: "galley" | "galleon" | "racebuilt" | "corsair",
+    n: number,
+    origin?: ProtestantOrigin,
+): number => {
+    const resolvedOrigin = c === "protestant" ? (origin ?? protestantOriginForSpace(space)) : undefined;
+    const placed = Math.min(n, navalPoolRoom(G, c, resolvedOrigin));
+    if (placed > 0) addNavalUnitsWithSource(G, space, c, kind, placed, c, resolvedOrigin);
     if (placed < n) {
         pushLog(G, `${controllerLabel(c)} naval force pool is full; ${n - placed} ${kind} counter(s) could not be placed.`);
     }
@@ -2754,7 +3439,15 @@ export const walloonsMoved = (source: LandStack, movedRegular: number): number =
 };
 
 /** Merge all unit counts (including the Walloon subset) into another stack. */
-export const addLandStackCounts = (target: LandStack, source: LandStack): void => {
+export const addLandStackCounts = (
+    target: LandStack,
+    source: LandStack,
+    context?: {controller: Controller; sourceLocation?: string; targetLocation?: string},
+): void => {
+    if (context !== undefined) {
+        addLandSourceCounts(target, context.controller, context.targetLocation,
+            landSourcesOfStack(context.sourceLocation, context.controller, source));
+    }
     target.regular += source.regular;
     target.merc += source.merc;
     target.cav += source.cav;
@@ -2763,7 +3456,17 @@ export const addLandStackCounts = (target: LandStack, source: LandStack): void =
 
 /** Move land counts from `source` to `target`, carrying the Walloon subset. */
 export const moveLandWithWalloons = (source: LandStack, target: LandStack,
-    units: {regular: number; merc: number; cav: number}): void => {
+    units: {regular: number; merc: number; cav: number},
+    context?: {
+        sourceController?: Controller;
+        sourceLocation?: string;
+        targetController?: Controller;
+        targetLocation?: string;
+    }): void => {
+    const sourceController = context?.sourceController ?? context?.targetController;
+    const targetController = context?.targetController ?? context?.sourceController;
+    const movedSources = removeLandSourceCounts(source, sourceController, context?.sourceLocation, units);
+    addLandSourceCounts(target, targetController, context?.targetLocation, movedSources);
     const movedWalloons = walloonsMoved(source, units.regular);
     source.regular -= units.regular;
     source.merc -= units.merc;
@@ -2973,7 +3676,7 @@ export const removeLandLosses = (G: VQGame, space: string, owners: Controller[],
                 const st = G.spaces[space].land[c];
                 if (st === undefined) continue;
                 while (left > 0 && st[kind] > 0) {
-                    st[kind] -= 1;
+                    takeLandUnitsFromStack(G, space, c, kind, 1);
                     left -= 1;
                 }
                 cleanupLand(G, space, c);
@@ -3004,7 +3707,7 @@ export const removeLandLosses = (G: VQGame, space: string, owners: Controller[],
         if (st === undefined) continue;
         for (const kind of ["merc", "regular", "cav"] as const) {
             const take = Math.min(owed, st[kind]);
-            st[kind] -= take;
+            takeLandUnitsFromStack(G, space, c, kind, take);
             owed -= take;
             if (owed === 0) break;
         }
@@ -3024,7 +3727,7 @@ export const removePortNavalLosses = (G: VQGame, port: string, owners: Controlle
                 continue;
             }
             while (left > 0 && st[kind] > 0) {
-                st[kind] -= 1;
+                takeNavalUnitsFromStack(G, port, c, kind, 1);
                 left -= 1;
             }
             cleanupNaval(G, port, c);
@@ -3044,7 +3747,7 @@ export const removeSeaNavalLosses = (G: VQGame, zone: SeaZoneID, owners: Control
                 continue;
             }
             while (left > 0 && st[kind] > 0) {
-                st[kind] -= 1;
+                takeNavalUnitsFromStack(G, zone, c, kind, 1);
                 left -= 1;
             }
             if (st.galley + st.galleon + st.racebuilt + st.corsair === 0) {
@@ -3057,7 +3760,11 @@ export const removeSeaNavalLosses = (G: VQGame, zone: SeaZoneID, owners: Control
     }
 };
 
+/** Pseudo-location used for army leaders aboard the Spanish Armada (23.2). */
+export const ARMADA_LOCATION = "armada";
+
 export const leadersAt = (G: VQGame, loc: string): string[] => {
+    if (loc === ARMADA_LOCATION) return G.armada?.leaders ?? [];
     if (G.spaces[loc] !== undefined) {
         return G.spaces[loc].leaders;
     }
@@ -3104,17 +3811,46 @@ export const moveLeaders = (G: VQGame, from: string, to: string, ids: string[]):
         if (def === undefined) {
             continue;
         }
-        if (G.spaces[from] !== undefined) {
+        if (from === ARMADA_LOCATION) {
+            if (G.armada?.leaders !== undefined) {
+                G.armada.leaders = G.armada.leaders.filter((x) => x !== id);
+                if (G.armada.leaders.length === 0) delete G.armada.leaders;
+            }
+        } else if (G.spaces[from] !== undefined) {
             G.spaces[from].leaders = G.spaces[from].leaders.filter((x) => x !== id);
         } else if (G.seaZones[from as SeaZoneID] !== undefined) {
             G.seaZones[from as SeaZoneID].leaders = G.seaZones[from as SeaZoneID].leaders.filter((x) => x !== id);
         }
-        if (G.spaces[to] !== undefined) {
+        if (to === ARMADA_LOCATION) {
+            if (G.armada === undefined) continue;
+            G.armada.leaders = [...(G.armada.leaders ?? []), id];
+        } else if (G.spaces[to] !== undefined) {
             G.spaces[to].leaders.push(id);
         } else if (G.seaZones[to as SeaZoneID] !== undefined) {
             G.seaZones[to as SeaZoneID].leaders.push(id);
         }
         G.leaders[id].location = to;
+    }
+};
+
+/**
+ * The Armada has been eliminated (combat, piracy or winter).  Land units on
+ * the Armada are lost with it.  Army leaders aboard are captured when an
+ * enemy caused the loss, otherwise they return to a Spanish capital (or the
+ * pool when Spain controls none).  Rule 23.2 does not spell out the leaders'
+ * fate, so this keeps them from dangling at the pseudo-location.
+ */
+export const eliminateArmada = (G: VQGame, captor?: Power): void => {
+    const leaders = [...(G.armada?.leaders ?? [])];
+    delete G.armada;
+    for (const id of leaders) {
+        if (captor !== undefined) {
+            G.leaders[id] = {id, location: "captured", capturedBy: captor};
+        } else {
+            const capital = CAPITAL_SPACES.spain.find((space) => G.spaces[space]?.control === "spain");
+            G.leaders[id] = {id, location: capital ?? "pool"};
+            if (capital !== undefined) G.spaces[capital].leaders.push(id);
+        }
     }
 };
 
@@ -4096,7 +4832,7 @@ export const retreatLand = (G: VQGame, p: Power, from: string, owners: Controlle
             continue;
         }
         const tgt = ensureLand(G, dest, c);
-        addLandStackCounts(tgt, st);
+        addLandStackCounts(tgt, st, {controller: c, sourceLocation: from, targetLocation: dest});
         delete G.spaces[from].land[c];
     }
     moveLeaders(G, from, dest, leaders);
@@ -4125,10 +4861,10 @@ const retreatSurplusLand = (
                 const st = G.spaces[space].land[c];
                 if (st === undefined) continue;
                 while (left > 0 && st[kind] > 0) {
-                    st[kind] -= 1;
+                    takeLandUnitsFromStack(G, space, c, kind, 1);
                     left -= 1;
                 }
-                if (landCount(st) === 0) delete G.spaces[space].land[c];
+                cleanupLand(G, space, c);
             }
         }
         pushLog(G, `${left} surplus defender(s) are eliminated for want of a retreat.`);
@@ -4141,17 +4877,18 @@ const retreatSurplusLand = (
             const move = Math.min(left, st[kind]);
             if (move > 0) {
                 const targetStack = ensureLand(G, dest, c);
+                const movedWalloons = kind === "regular" ? walloonsMoved(st, move) : 0;
+                const provenance = takeLandUnitsFromStack(G, space, c, kind, move);
+                addLandSourceCounts(targetStack, c, dest, provenance);
                 targetStack[kind] += move;
-                if (kind === "regular") {
-                    const movedWalloons = walloonsMoved(st, move);
-                    if (movedWalloons > 0) targetStack.walloon = (targetStack.walloon ?? 0) + movedWalloons;
+                if (movedWalloons > 0) {
+                    targetStack.walloon = (targetStack.walloon ?? 0) + movedWalloons;
                     if (st.walloon !== undefined) {
                         const leftWalloons = st.walloon - movedWalloons;
-                        if (leftWalloons > 0) st.walloon = Math.min(leftWalloons, st.regular - move);
+                        if (leftWalloons > 0) st.walloon = Math.min(leftWalloons, st.regular);
                         else delete st.walloon;
                     }
                 }
-                st[kind] -= move;
                 left -= move;
             }
             if (landCount(st) === 0) delete G.spaces[space].land[c];
@@ -4159,7 +4896,6 @@ const retreatSurplusLand = (
     }
     pushLog(G, `${count} surplus defender(s) retreat to ${SPACE_BY_ID[dest].name}.`);
 };
-
 export interface BattleResult {
     attackerHits: number;
     defenderHits: number;
@@ -4222,13 +4958,6 @@ export const fieldBattle = (
         }
     }
     const winner: "attacker" | "defender" = aHits > dHits ? "attacker" : "defender";
-    // Rule 13.1/13.3: track the losing formation so it may auto-avoid and may
-    // not move again this impulse.
-    const losers = winner === "attacker" ? defenderOwners : attackers;
-    if (G.lostBattleImpulse?.impulse !== G.impulse) G.lostBattleImpulse = {impulse: G.impulse, owners: []};
-    for (const o of losers) {
-        if (!G.lostBattleImpulse.owners.includes(o)) G.lostBattleImpulse.owners.push(o);
-    }
     const defenderLeaders = leadersAt(G, space).filter((id) => {
         const def = LEADER_BY_ID[id];
         return def !== undefined && defenderOwners.includes(def.power);
@@ -4276,10 +5005,19 @@ export const fieldBattle = (
                 }
             }
             pushLog(G, `${inside} defender(s) withdraw into the fortifications.`);
+            for (const owner of defenderOwners) {
+                recordLostBattleFormation(G, owner, space, defenderLeaders);
+            }
         } else {
             const defenderMajor = defenderOwners.find((c) => isPower(c)) as Power | undefined;
             if (defenderMajor !== undefined) {
+                const retreatDest = retreatDestination(G, defenderMajor, space, [from]);
                 retreatLand(G, defenderMajor, space, defenderOwners, defenderLeaders, attacker, [from]);
+                if (retreatDest !== undefined) {
+                    for (const owner of defenderOwners) {
+                        recordLostBattleFormation(G, owner, retreatDest, defenderLeaders);
+                    }
+                }
             } else {
                 // Independent / minor units do not retreat.
                 for (const c of defenderOwners) {
@@ -4301,7 +5039,7 @@ export const fieldBattle = (
             const st = G.spaces[space].land[attacker];
             if (st !== undefined) {
                 const tgt = ensureLand(G, from, attacker);
-                addLandStackCounts(tgt, st);
+                addLandStackCounts(tgt, st, {controller: attacker, sourceLocation: space, targetLocation: from});
                 delete G.spaces[space].land[attacker];
             }
             moveLeaders(G, space, from, attackerLeaders);
@@ -4331,11 +5069,14 @@ export const fieldBattle = (
                 const st = G.spaces[space].land[owner];
                 if (st === undefined) continue;
                 const tgt = ensureLand(G, from, owner);
-                addLandStackCounts(tgt, st);
+                addLandStackCounts(tgt, st, {controller: owner, sourceLocation: space, targetLocation: from});
                 delete G.spaces[space].land[owner];
             }
             moveLeaders(G, space, from, attackerLeaders);
             pushLog(G, `${powerLabel(attacker)} retreats to ${SPACE_BY_ID[from].name}.`);
+            for (const owner of attackers) {
+                recordLostBattleFormation(G, owner, from, attackerLeaders);
+            }
         }
     }
     return {attackerHits: aHits, defenderHits: dHits, attackerDice: aDice, defenderDice: dDice, winner};
@@ -4353,24 +5094,22 @@ export interface ReliefResult {
 const transferLandUnits = (G: VQGame, from: string, to: string, p: Power, count: number): number => {
     const stack = G.spaces[from].land[p];
     if (stack === undefined || count <= 0) return 0;
-    const taken = emptyLand();
     let left = count;
+    let moved = 0;
     for (const kind of ["merc", "cav", "regular"] as const) {
         const n = Math.min(left, stack[kind]);
-        stack[kind] -= n;
-        taken[kind] = n;
+        if (n <= 0) continue;
+        const provenance = takeLandUnitsFromStack(G, from, p, kind, n);
+        const target = ensureLand(G, to, p);
+        addLandSourceCounts(target, p, to, provenance);
+        target[kind] += n;
+        moved += n;
         left -= n;
         if (left === 0) break;
-    }
-    const moved = count - left;
-    if (moved > 0) {
-        const target = ensureLand(G, to, p);
-        addLandStackCounts(target, taken);
     }
     cleanupLand(G, from, p);
     return moved;
 };
-
 /**
  * Field battle fought by a relief force entering a besieged fortification
  * (rule 15.2).  All friendly units inside the fortification participate; on a
@@ -4526,8 +5265,7 @@ export const attemptLandAvoidBattle = (
         if (destinations.length === 0) continue;
         const leaders = G.spaces[space].leaders.filter((id) =>
             LEADER_BY_ID[id]?.power === owner && leaderIsArmy(id));
-        const coveredByLostBattle = G.lostBattleImpulse?.impulse === G.impulse &&
-            G.lostBattleImpulse.owners.includes(owner);
+        const coveredByLostBattle = formationFullyReserved(G, owner, space);
         const ottomanCavalry = owner === "ottoman" && stack.cav > 0 ? 1 : 0;
         const enemyCavalry = owner !== "ottoman" && (G.spaces[space].land.ottoman?.cav ?? 0) > 0 ? -1 : 0;
         const telescope = G.powers[major].scienceBonuses.includes("telescope") ? 1 : 0;
@@ -4544,7 +5282,7 @@ export const attemptLandAvoidBattle = (
         }
         const destination = destinations[0];
         const target = ensureLand(G, destination, owner);
-        addLandStackCounts(target, stack);
+        addLandStackCounts(target, stack, {controller: owner, sourceLocation: space, targetLocation: destination});
         delete G.spaces[space].land[owner];
         moveLeaders(G, space, destination, leaders);
         pushLog(G, `${label} avoids battle and moves to ${SPACE_BY_ID[destination].name}.`);
@@ -4682,6 +5420,8 @@ export const continueTargets = (G: VQGame, pending: NonNullable<VQGame["pendingC
         });
 
 export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): boolean => {
+    // #11 Dragut Falls: a port assault involving Dragut is a battle.
+    if (leadersAt(G, space).includes("dragut")) G.dragutFought = true;
     const s = G.spaces[space];
     const siege = s.siege;
     if (siege === undefined || !besiegerOwners(G, space).includes(p)) {
@@ -4780,8 +5520,10 @@ export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): bool
             if (c === p) continue;
             const stack = s.naval[c];
             if (stack !== undefined) {
-                for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
-                    recordNavalLoss(G, c, kind, stack[kind]);
+                for (const source of navalSourcesOfStack(space, c, stack)) {
+                    for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                        if (source[kind] > 0) recordNavalLoss(G, source.owner, kind, source[kind], source.origin);
+                    }
                 }
             }
             delete s.naval[c];
@@ -4946,7 +5688,7 @@ export const resolveRebellion = (G: VQGame, ctx: Ctx, p: Power, space: string, c
                 const st2 = s.land[c];
                 if (st2 !== undefined) {
                     const tgt = ensureLand(G, dest, c);
-                    addLandStackCounts(tgt, st2);
+                    addLandStackCounts(tgt, st2, {controller: c, sourceLocation: space, targetLocation: dest});
                     delete s.land[c];
                 }
             } else {
@@ -4973,7 +5715,7 @@ export const resolveRebellion = (G: VQGame, ctx: Ctx, p: Power, space: string, c
                     const st = ns.land[c];
                     if (st !== undefined) {
                         const tgt = ensureLand(G, dest, c);
-                        addLandStackCounts(tgt, st);
+                        addLandStackCounts(tgt, st, {controller: c, sourceLocation: n.id, targetLocation: dest});
                         delete ns.land[c];
                     }
                 }
@@ -4984,9 +5726,9 @@ export const resolveRebellion = (G: VQGame, ctx: Ctx, p: Power, space: string, c
     }
     addLandFromPool(G, space, "protestant", "regular", Math.floor(cp / 2));
     if (enemyPower === "france") {
-        setWar(G, "protestant", "france");
+        setWar(G, "protestant", "france", ctx);
     } else {
-        setWar(G, "protestant", "spain");
+        setWar(G, "protestant", "spain", ctx);
     }
     // Rule 18.5 step 7: "The space chosen must be under Protestant political
     // control and must be a fortified Protestant home space… It does not have
@@ -5647,34 +6389,55 @@ const winterPortRank = (G: VQGame, major: Controller, port: string): number =>
     isPower(major) && capitalSpacesFor(G, major).includes(port) ? 0 : 1;
 
 /**
- * Home capitals that can receive this power's land units (20.4 exceptions).
- *
- * Rule 23.6 and 20.4 exception 3: Huguenot units return to the Huguenot
- * capital and Dutch units to the Dutch capital.  The split is by home area,
- * not by unit colour, because the force pools are shared on the map.
+ * Home capitals (and, for a controlled minor's units, that minor's home keys)
+ * that can receive a land stack.  Rule 20.4 exception 3 / 23.6: Huguenot
+ * units return to the Huguenot capital and Dutch units to the Dutch capital,
+ * determined by each counter's origin rather than the current space.
  */
-const winterCapitalsFor = (G: VQGame, p: Power, origin?: string): string[] => {
+const winterHomeCapitals = (
+    G: VQGame, p: Power, controller: Controller = p, origin?: ProtestantOrigin,
+): string[] => {
     const controlled = capitalSpacesFor(G, p).filter((id) => G.spaces[id]?.control === p);
-    if (p !== "protestant" || origin === undefined) return controlled;
-    const dutch = SPACE_BY_ID[origin]?.area === "netherlands";
-    const wanted = dutch ? (G.dutchCapital ?? "amsterdam") : (G.protestantCapital ?? "laRochelle");
-    return controlled.includes(wanted) ? [wanted] : [];
+    const capitals = p === "protestant" && origin !== undefined
+        ? (() => {
+            const wanted = origin === "dutch"
+                ? (G.dutchCapital ?? "amsterdam")
+                : (G.protestantCapital ?? "laRochelle");
+            return controlled.includes(wanted) ? [wanted] : [];
+        })()
+        : controlled;
+    if (isPower(controller)) return capitals;
+    const minorKeys = SPACES.filter((def) => def.kind === "key" &&
+        spaceHomes(def).includes(controller) &&
+        friendlyControlled(G, p, def.id) &&
+        G.spaces[def.id]?.control !== "independent").map((def) => def.id);
+    return [...new Set([...capitals, ...minorKeys])];
 };
 
-const winterIsCapital = (G: VQGame, p: Power, id: string): boolean => capitalSpacesFor(G, p).includes(id);
+const winterIsCapital = (
+    G: VQGame, p: Power, id: string, controller: Controller = p, origin?: ProtestantOrigin,
+): boolean => winterHomeCapitals(G, p, controller, origin).includes(id);
 
 /** Lose half of a moving stack, rounded up.  Returns the units removed. */
 const winterAttrition = (units: LandStack): LandStack => {
     const losses = Math.ceil(landCount(units) / 2);
     let left = losses;
     const removed = emptyLand();
+    const counts = emptyLand();
     for (const kind of ["merc", "cav", "regular"] as const) {
         const n = Math.min(left, units[kind]);
-        units[kind] -= n;
-        removed[kind] = n;
+        counts[kind] = n;
         left -= n;
         if (left === 0) break;
     }
+    const provenance = units.sources !== undefined
+        ? removeLandSourceCounts(units, undefined, undefined, counts)
+        : [];
+    for (const kind of ["merc", "cav", "regular"] as const) {
+        units[kind] -= counts[kind];
+        removed[kind] = counts[kind];
+    }
+    if (provenance.length > 0) removed.sources = provenance;
     return removed;
 };
 
@@ -5696,11 +6459,13 @@ export const nextWinterChoiceId = (G: VQGame): number => {
  */
 const recordWinterLossChoice = (
     G: VQGame, p: Power, space: string, removed: LandStack,
-    options: {confirmOnly?: boolean; returnId?: number} = {},
+    options: {confirmOnly?: boolean; returnId?: number; controller?: Controller; origin?: ProtestantOrigin} = {},
 ): void => {
     const amount = landCount(removed);
     if (amount === 0 || G.spaces[space] === undefined) return;
     const entry: WinterLossChoice = {power: p, space, amount, removed: {...removed}};
+    if (options.controller !== undefined && options.controller !== p) entry.controller = options.controller;
+    if (options.origin !== undefined) entry.origin = options.origin;
     if (options.confirmOnly) entry.confirmOnly = true;
     if (options.returnId !== undefined) entry.returnId = options.returnId;
     G.winterLossChoices = [...(G.winterLossChoices ?? []), entry];
@@ -5729,10 +6494,14 @@ export const autoResolveWinterLossChoices = (G: VQGame, p?: Power): void => {
  * the automatic elimination is already applied and the record cannot save any
  * ship; a skipped choice keeps that automatic composition.
  */
-const recordWinterNavalLossChoice = (G: VQGame, p: Power, zone: string, removed: NavalStack): void => {
+const recordWinterNavalLossChoice = (
+    G: VQGame, p: Power, zone: string, removed: NavalStack, controller?: Controller,
+): void => {
     const amount = navalCount(removed);
     if (amount === 0 || G.seaZones[zone as SeaZoneID] === undefined) return;
-    G.winterNavalLossChoices = [...(G.winterNavalLossChoices ?? []), {power: p, zone, amount, removed}];
+    const entry: WinterNavalLossChoice = {power: p, zone, amount, removed};
+    if (controller !== undefined && controller !== p) entry.controller = controller;
+    G.winterNavalLossChoices = [...(G.winterNavalLossChoices ?? []), entry];
 };
 
 /**
@@ -5752,13 +6521,13 @@ export const autoResolveWinterNavalLossChoices = (G: VQGame, p?: Power): void =>
     else G.winterNavalLossChoices = remaining;
 };
 
-const winterAddUnits = (G: VQGame, space: string, p: Power, units: LandStack): void => {
+const winterAddUnits = (G: VQGame, space: string, controller: Controller, units: LandStack): void => {
     if (landCount(units) === 0) return;
-    const target = ensureLand(G, space, p);
-    addLandStackCounts(target, units);
+    const target = ensureLand(G, space, controller);
+    addLandStackCounts(target, units, {controller, targetLocation: space});
 };
 
-const winterArmyLeaders = (G: VQGame, space: string, p: Power): string[] =>
+const winterArmyLeaders = (G: VQGame, space: string, p: Controller): string[] =>
     G.spaces[space].leaders.filter((id) =>
         LEADER_BY_ID[id]?.power === p && leaderIsArmy(id));
 
@@ -5792,57 +6561,60 @@ const winterReturnNaval = (G: VQGame): void => {
         const destinations: Partial<Record<Controller, string>> = {};
         for (const c of controllers) {
             const stack = zone.naval[c] as NavalStack;
-            const major: Controller = isPower(c) ? c : minorAlly(G, c as MinorPower) ?? c;
+            if (!isPower(c) && minorAlly(G, c as MinorPower) === undefined) continue;
+            const major: Power = isPower(c) ? c : minorAlly(G, c as MinorPower)!;
             // Rule 20.4: "Squadrons of a controlled minor power have the option
             // to go to the nearest home port of that minor power instead as long
             // as it is also under control of their major power ally."
+            const majorPorts = SPACES
+                .filter((def) => G.spaces[def.id].control === major && isPort(def.id) && !isInlandPort(def.id))
+                .map((def) => def.id);
             const minorHomePorts = isPower(c) ? [] : SPACES
                 .filter((def) => spaceHomes(def).includes(c) && isPort(def.id) && !isInlandPort(def.id) &&
-                    G.spaces[def.id].control === c)
+                    G.spaces[def.id].control === major)
                 .map((def) => def.id);
-            const ports = [...new Set([
-                ...SPACES.filter((def) => G.spaces[def.id].control === major && isPort(def.id) && !isInlandPort(def.id))
-                    .map((def) => def.id),
-                ...minorHomePorts,
-            ])];
-            const ranked: {port: string; distance: number}[] = [];
-            for (const port of ports) {
-                const distance = winterNavalDistance(zoneDef.id, port);
-                if (distance !== undefined) ranked.push({port, distance});
-            }
-            // Rule 20.4: only the nearest port is legal, but when several ports
-            // are the same distance away "the owning player selects any of these
-            // equidistant ports (splitting a stack between several ports if
-            // desired)".  A detached split is not modelled; the owner picks one.
-            const nearest = ranked.length === 0 ? undefined : Math.min(...ranked.map((entry) => entry.distance));
-            const candidates = ranked
-                .filter((entry) => entry.distance === nearest)
-                .sort((a, b) =>
-                    winterPortRank(G, major, a.port) - winterPortRank(G, major, b.port) ||
-                    a.port.localeCompare(b.port));
-            const best = candidates[0];
-            if (best === undefined) {
-                const removed = {...stack};
+            const nearestPorts = (ports: string[]): string[] => {
+                const ranked: {port: string; distance: number}[] = [];
+                for (const port of [...new Set(ports)]) {
+                    const distance = winterNavalDistance(zoneDef.id, port);
+                    if (distance !== undefined) ranked.push({port, distance});
+                }
+                if (ranked.length === 0) return [];
+                const nearest = Math.min(...ranked.map((entry) => entry.distance));
+                return ranked
+                    .filter((entry) => entry.distance === nearest)
+                    .sort((a, b) =>
+                        winterPortRank(G, major, a.port) - winterPortRank(G, major, b.port) ||
+                        a.port.localeCompare(b.port))
+                    .map((entry) => entry.port);
+            };
+            const majorNearest = nearestPorts(majorPorts);
+            const minorNearest = nearestPorts(minorHomePorts);
+            const candidates = [...new Set([...majorNearest, ...minorNearest])];
+            const bestPort = majorNearest[0] ?? minorNearest[0];
+            if (bestPort === undefined) {
+                const removed = copyNaval(stack);
                 pushLog(G, `${controllerLabel(c)} fleet in ${zoneDef.name} has no port to return to and is eliminated.`);
+                const owner = isPower(c) ? c : minorAlly(G, c as MinorPower);
                 delete zone.naval[c];
                 // The whole squadron is gone (20.4). The owner still confirms
                 // its ship-type composition during Card Draw; a skipped choice
                 // keeps this automatic result.
-                const owner = isPower(c) ? c : minorAlly(G, c as MinorPower);
-                if (owner !== undefined) recordWinterNavalLossChoice(G, owner, zoneDef.id, removed);
+                if (owner !== undefined) recordWinterNavalLossChoice(G, owner, zoneDef.id, removed, c);
                 continue;
             }
-            const target = ensureNaval(G, best.port, c);
-            target.galley += stack.galley;
-            target.galleon += stack.galleon;
-            target.racebuilt += stack.racebuilt;
-            target.corsair += stack.corsair;
+            const provenance = navalSourcesOfStack(zoneDef.id, c, stack).map((source) => ({...source}));
             delete zone.naval[c];
-            destinations[c] = best.port;
-            pushLog(G, `${controllerLabel(c)} fleet returns from ${zoneDef.name} to ${SPACE_BY_ID[best.port].name}.`);
+            for (const source of provenance) {
+                for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                    if (source[kind] > 0) addNavalUnitsWithSource(G, bestPort, c, kind, source[kind], source.owner, source.origin);
+                }
+            }
+            destinations[c] = bestPort;
+            pushLog(G, `${controllerLabel(c)} fleet returns from ${zoneDef.name} to ${SPACE_BY_ID[bestPort].name}.`);
             const owner = isPower(c) ? c : minorAlly(G, c as MinorPower);
             if (owner !== undefined && candidates.length > 1) {
-                // The owner may still pick a different equidistant port during
+                // The owner may still pick a different legal port during
                 // Card Draw; the automatic port is already on the board.
                 const followers = zone.leaders.filter((id) => {
                     const def = LEADER_BY_ID[id];
@@ -5853,9 +6625,9 @@ const winterReturnNaval = (G: VQGame): void => {
                     power: owner,
                     controller: c,
                     zone: zoneDef.id,
-                    options: candidates.map((entry) => entry.port),
-                    units: {...stack},
-                    auto: best.port,
+                    options: candidates,
+                    units: copyNaval(stack),
+                    auto: bestPort,
                     leaders: followers,
                 }];
             }
@@ -5897,7 +6669,7 @@ const winterReturnNaval = (G: VQGame): void => {
             .filter((entry): entry is {port: string; distance: number} => entry.distance !== undefined)
             .sort((a, b) => a.distance - b.distance || a.port.localeCompare(b.port));
         if (ports.length === 0) {
-            delete G.armada;
+            eliminateArmada(G);
             pushLog(G, "The Armada has no port to return to and is eliminated.");
         } else {
             G.armada.location = ports[0].port;
@@ -5912,11 +6684,13 @@ const WINTER_NAVAL_KINDS = ["galley", "galleon", "racebuilt", "corsair"] as cons
 /** Snapshot of a land stack, safe to keep after the board changes. */
 const copyLand = (stack: LandStack): LandStack =>
     ({regular: stack.regular, merc: stack.merc, cav: stack.cav,
-        ...(stack.walloon !== undefined ? {walloon: stack.walloon} : {})});
+        ...(stack.walloon !== undefined ? {walloon: stack.walloon} : {}),
+        ...(stack.sources !== undefined ? {sources: stack.sources.map((source) => ({...source}))} : {})});
 
 /** Snapshot of a naval stack, safe to keep after the board changes. */
 const copyNaval = (stack: NavalStack): NavalStack =>
-    ({galley: stack.galley, galleon: stack.galleon, racebuilt: stack.racebuilt, corsair: stack.corsair});
+    ({galley: stack.galley, galleon: stack.galleon, racebuilt: stack.racebuilt, corsair: stack.corsair,
+        ...(stack.sources !== undefined ? {sources: stack.sources.map((source) => ({...source}))} : {})});
 
 /**
  * Take `count` units from `stack` in the printed order (mercenaries, then
@@ -5925,13 +6699,21 @@ const copyNaval = (stack: NavalStack): NavalStack =>
 const winterTakeFrom = (stack: LandStack, count: number): LandStack => {
     const taken = emptyLand();
     let left = count;
+    const counts = emptyLand();
     for (const kind of ["merc", "cav", "regular"] as const) {
         const n = Math.min(left, stack[kind]);
-        stack[kind] -= n;
-        taken[kind] = n;
+        counts[kind] = n;
         left -= n;
         if (left === 0) break;
     }
+    const provenance = stack.sources !== undefined
+        ? removeLandSourceCounts(stack, undefined, undefined, counts)
+        : [];
+    for (const kind of ["merc", "cav", "regular"] as const) {
+        stack[kind] -= counts[kind];
+        taken[kind] = counts[kind];
+    }
+    if (provenance.length > 0) taken.sources = provenance;
     return taken;
 };
 
@@ -5941,7 +6723,7 @@ const winterTakeFrom = (stack: LandStack, count: number): LandStack => {
  * moving him.  Returns the leaders that still move.
  */
 const winterEliminateGuise = (
-    G: VQGame, from: string, p: Power, leaders: string[], destination: string,
+    G: VQGame, from: string, p: Controller, leaders: string[], destination: string,
 ): string[] => {
     if (p !== "france" || !leaders.includes("guise") || inFrenchReligiousArea(destination)) {
         return leaders;
@@ -5969,28 +6751,28 @@ interface WinterLandMove {
  * owner's chance to change the destination or the composition.
  */
 const applyWinterLandMove = (
-    G: VQGame, p: Power, from: string, to: string, before: LandStack, move: LandStack,
-    leaders: string[], options: string[],
+    G: VQGame, p: Power, controller: Controller, from: string, to: string, before: LandStack, move: LandStack,
+    leaders: string[], options: string[], origin?: ProtestantOrigin,
 ): WinterLandMove => {
-    const origin = copyLand(G.spaces[from].land[p] ?? emptyLand());
-    for (const kind of WINTER_LAND_KINDS) origin[kind] -= move[kind];
-    const vacated = landCount(origin) === 0;
-    if (!vacated) G.spaces[from].land[p] = origin;
-    else delete G.spaces[from].land[p];
+    const remaining = copyLand(G.spaces[from].land[controller] ?? emptyLand());
+    for (const kind of WINTER_LAND_KINDS) remaining[kind] -= move[kind];
+    const vacated = landCount(remaining) === 0;
+    if (!vacated) G.spaces[from].land[controller] = remaining;
+    else delete G.spaces[from].land[controller];
     const settled = copyLand(move);
     const lost = winterCleanPath(G, p, from, to) ? emptyLand() : winterAttrition(settled);
-    if (landCount(settled) > 0) winterAddUnits(G, to, p, settled);
+    if (landCount(settled) > 0) winterAddUnits(G, to, controller, settled);
     // Rule 20.4 step 3: an army leader in a space that is vacated must
     // accompany the units leaving or return to the capital.  A space that
     // keeps units (an overstacked fortress) keeps its leaders.
     if (vacated) {
-        const moving = winterEliminateGuise(G, from, p, leaders, to);
+        const moving = winterEliminateGuise(G, from, controller, leaders, to);
         if (moving.length > 0) moveLeaders(G, from, to, moving);
     }
-    const id = recordWinterLandReturn(G, p, from, to, before, move, lost, options,
-        vacated ? leaders : []);
+    const id = recordWinterLandReturn(G, p, controller, from, to, before, move, lost, options,
+        vacated ? leaders : [], origin);
     if (landCount(lost) > 0 && landCount(settled) > 0) {
-        recordWinterLossChoice(G, p, to, lost, {returnId: id});
+        recordWinterLossChoice(G, p, to, lost, {returnId: id, controller, origin});
     }
     return {settled, lost, id};
 };
@@ -6002,15 +6784,18 @@ const applyWinterLandMove = (
  * untouched because only this move's own units are moved back.
  */
 const undoWinterLandReturn = (G: VQGame, record: WinterReturnChoice): void => {
-    const dest = G.spaces[record.autoTo]?.land[record.power];
-    if (dest !== undefined) {
-        for (const kind of WINTER_LAND_KINDS) {
-            dest[kind] -= record.autoMoved[kind] - record.autoLost[kind];
-        }
-        cleanupLand(G, record.autoTo, record.power);
+    const controller = record.controller ?? record.power;
+    const origin = ensureLand(G, record.from, controller);
+    const movedProvenance = record.autoMoved.sources !== undefined
+        ? record.autoMoved.sources.map((source) => ({...source}))
+        : undefined;
+    if (movedProvenance !== undefined) addLandSourceCounts(origin, controller, record.from, movedProvenance);
+    for (const kind of WINTER_LAND_KINDS) {
+        const arrived = record.autoMoved[kind] - record.autoLost[kind];
+        if (arrived > 0) takeLandUnitsFromStack(G, record.autoTo, controller, kind, arrived);
+        origin[kind] += record.autoMoved[kind];
     }
-    const origin = ensureLand(G, record.from, record.power);
-    for (const kind of WINTER_LAND_KINDS) origin[kind] += record.autoMoved[kind];
+    cleanupLand(G, record.autoTo, controller);
     if (record.leaders.length > 0) {
         const back = record.leaders.filter((id) => G.leaders[id]?.location === record.autoTo);
         if (back.length > 0) moveLeaders(G, record.autoTo, record.from, back);
@@ -6036,8 +6821,8 @@ export const legalWinterLandReturnOptions = (G: VQGame, p: Power, record: Winter
         // that must shed units can still keep four, and that is represented by
         // its own automatic destination, not by the origin.
         ? record.minMove === 0
-        : winterIsCapital(G, p, to) ||
-            landCount(G.spaces[to]?.land[p]) - ownContribution(record, to) + record.minMove <= 4);
+        : winterIsCapital(G, p, to, record.controller ?? record.power, record.origin) ||
+            landCount(G.spaces[to]?.land[record.controller ?? record.power]) - ownContribution(record, to) + record.minMove <= 4);
 
 /** Units this very return already placed in `to`, so room can be judged. */
 const ownContribution = (record: WinterReturnChoice, to: string): number =>
@@ -6056,15 +6841,16 @@ export const legalWinterLandReturnUnits = (
     if (to === record.from) return record.minMove > 0 ? [] : [emptyLand()];
     // A stack that must leave winter quarters sends everything; an overstacked
     // fortress may shed as little as its excess and as much as the whole stack.
-    const room = winterIsCapital(G, p, to)
+    const controller = record.controller ?? record.power;
+    const room = winterIsCapital(G, p, to, controller, record.origin)
         ? landCount(record.before)
-        : 4 - (landCount(G.spaces[to]?.land[p]) - ownContribution(record, to));
+        : 4 - (landCount(G.spaces[to]?.land[controller]) - ownContribution(record, to));
     const out: LandStack[] = [];
     for (let merc = 0; merc <= record.before.merc; merc += 1) {
         for (let cav = 0; cav <= record.before.cav; cav += 1) {
             for (let regular = 0; regular <= record.before.regular; regular += 1) {
                 const total = regular + merc + cav;
-                if (total < record.minMove || total > room) continue;
+                if (total < Math.max(record.minMove, 1) || total > room) continue;
                 out.push({regular, merc, cav});
             }
         }
@@ -6105,12 +6891,13 @@ export const applyWinterLandReturnChoice = (
         pushLog(G, `${powerLabel(p)} keeps ${landCount(record.before)} unit(s) in ${SPACE_BY_ID[record.from].name} for the winter.`);
         return true;
     }
-    const waiting = winterArmyLeaders(G, record.from, p);
+    const controller = record.controller ?? record.power;
+    const waiting = winterArmyLeaders(G, record.from, controller);
     const carried = record.leaders.filter((leader) => waiting.includes(leader));
-    const {settled, lost} = applyWinterLandMove(G, p, record.from, to, record.before, moving,
-        carried, record.options);
+    const {settled, lost} = applyWinterLandMove(G, p, controller, record.from, to, record.before, moving,
+        carried, record.options, record.origin);
     const arrives = landCount(settled);
-    pushLog(G, `${powerLabel(p)} moves ${arrives} unit(s) from ${SPACE_BY_ID[record.from].name} to ${SPACE_BY_ID[to].name} for the winter${landCount(lost) > 0 ? ` (${landCount(lost)} lost to winter attrition)` : ""}.`);
+    pushLog(G, `${controller === record.power ? powerLabel(record.power) : controllerLabel(controller)} moves ${arrives} unit(s) from ${SPACE_BY_ID[record.from].name} to ${SPACE_BY_ID[to].name} for the winter${landCount(lost) > 0 ? ` (${landCount(lost)} lost to winter attrition)` : ""}.`);
     return true;
 };
 
@@ -6126,11 +6913,26 @@ export const applyWinterNavalReturnChoice = (
     const current = G.spaces[record.auto]?.naval[record.controller];
     const moving = copyNaval(record.units);
     if (current !== undefined) {
-        for (const kind of WINTER_NAVAL_KINDS) current[kind] -= moving[kind];
+        for (const kind of WINTER_NAVAL_KINDS) {
+            if (moving[kind] <= 0) continue;
+            const chunks = takeNavalUnitsFromStack(G, record.auto, record.controller, kind, moving[kind]);
+            for (const chunk of chunks) {
+                addNavalUnitsWithSource(G, port, record.controller, kind, chunk[kind], chunk.owner, chunk.origin);
+            }
+        }
         cleanupNaval(G, record.auto, record.controller);
+    } else {
+        if (moving.sources !== undefined) {
+            for (const source of moving.sources) {
+                for (const kind of WINTER_NAVAL_KINDS) {
+                    if (source[kind] > 0) addNavalUnitsWithSource(G, port, record.controller, kind, source[kind], source.owner, source.origin);
+                }
+            }
+        } else {
+            const target = ensureNaval(G, port, record.controller);
+            for (const kind of WINTER_NAVAL_KINDS) target[kind] += moving[kind];
+        }
     }
-    const target = ensureNaval(G, port, record.controller);
-    for (const kind of WINTER_NAVAL_KINDS) target[kind] += moving[kind];
     const leaders = record.leaders.filter((leader) => G.leaders[leader]?.location === record.auto);
     if (leaders.length > 0) moveLeaders(G, record.auto, port, leaders);
     pushLog(G, `${controllerLabel(record.controller)} fleet moves from ${SPACE_BY_ID[record.auto].name} to ${SPACE_BY_ID[port].name} for the winter.`);
@@ -6178,17 +6980,19 @@ export const autoResolveWinterReturnChoices = (G: VQGame, p?: Power): void => {
  * and no composition decision.
  */
 const recordWinterLandReturn = (
-    G: VQGame, p: Power, from: string, to: string, before: LandStack, move: LandStack,
-    lost: LandStack, options: string[], leaders: string[],
+    G: VQGame, p: Power, controller: Controller, from: string, to: string, before: LandStack, move: LandStack,
+    lost: LandStack, options: string[], leaders: string[], origin?: ProtestantOrigin, force = false,
 ): number | undefined => {
     const destinations = [...new Set([to, ...options])];
     const compositionChoice = landCount(move) > 0 && landCount(move) < landCount(before) &&
         WINTER_LAND_KINDS.filter((kind) => before[kind] > 0).length > 1;
-    if (destinations.length < 2 && !compositionChoice) return undefined;
+    if (!force && destinations.length < 2 && !compositionChoice) return undefined;
     const id = nextWinterChoiceId(G);
     G.winterReturnChoices = [...(G.winterReturnChoices ?? []), {
         id,
         power: p,
+        ...(controller !== p ? {controller} : {}),
+        ...(origin !== undefined ? {origin} : {}),
         from,
         options: destinations,
         before: copyLand(before),
@@ -6201,90 +7005,94 @@ const recordWinterLandReturn = (
     return id;
 };
 
-const winterReturnLand = (G: VQGame, p: Power): void => {
+const winterReturnLand = (
+    G: VQGame, p: Power, controller: Controller = p, origin?: ProtestantOrigin, forceVoluntary = false,
+): void => {
+    const label = controller === p ? powerLabel(p) : controllerLabel(controller);
     const origins = SPACES.map((def) => def.id)
-        .filter((id) => landCount(G.spaces[id].land[p]) > 0);
+        .filter((id) => landCount(G.spaces[id].land[controller]) > 0);
     // 1. Fortified spaces (rule 20.4 step 1).  More than 4 units must send the
-    // excess to the home capital; other units there may also go home, even
-    // when the space is not overstacked.
+    // excess to the home capital; other units there may also go home.
     for (const id of origins) {
         const state = G.spaces[id];
-        const stack = state.land[p];
+        const stack = state.land[controller];
         if (stack === undefined || landCount(stack) === 0) continue;
         // Rule 23.1: the Morisco unit never moves during the Winter Phase.
-        if (p === "ottoman" && G.morisco?.space === id) continue;
-        if (!isFortifiedSpace(G, id) || state.control !== p || winterIsCapital(G, p, id)) continue;
+        if (controller === "ottoman" && p === "ottoman" && G.morisco?.space === id) continue;
+        if (!isFortifiedSpace(G, id) || (state.control !== controller && state.control !== p) ||
+            winterIsCapital(G, p, id, controller, origin)) continue;
         const before = copyLand(stack);
         const excess = Math.max(0, landCount(before) - 4);
-        const leaders = winterArmyLeaders(G, id, p);
-        // Rule 20.10: Guise may not leave the French religious struggle area.
-        const bound = p === "france" && leaders.includes("guise");
-        // Rule 20.4 step 1: more than 4 units must send the excess home.  A
-        // garrison that is not overstacked may also go home if the owner
-        // wants, but that is only a meaningful destination choice when the
-        // power has more than one capital, so it is not recorded otherwise.
-        const allCapitals = winterCapitalsFor(G, p, id)
+        const leaders = winterArmyLeaders(G, id, controller);
+        const bound = controller === "france" && leaders.includes("guise");
+        const allCapitals = winterHomeCapitals(G, p, controller, origin)
             .map((cap) => ({id: cap, distance: winterDistance(id, cap)}))
             .filter((candidate): candidate is {id: string; distance: number} => candidate.distance !== undefined)
             .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id))
             .map((candidate) => candidate.id);
-        // Rule 20.10: Guise cannot leave the French religious struggle area, so
-        // while he leads this army prefer a capital inside that area when one
-        // exists.  If none exists the printed rule still eliminates him if the
-        // return would force him out.
         const inArea = allCapitals.filter((capital) => inFrenchReligiousArea(capital));
         const capitals = bound && inArea.length > 0 ? inArea : allCapitals;
+        if (excess === 0) {
+            // Rule 20.4 step 1: units in a friendly fortified non-capital space
+            // may voluntarily return to the home capital (or a controlled
+            // minor's home key).  Record the option so Card Draw can choose it.
+            if (forceVoluntary && capitals.length > 0 &&
+                !G.winterReturnChoices?.some((entry) => entry.from === id &&
+                    (entry.controller ?? entry.power) === controller && entry.origin === origin && entry.minMove === 0)) {
+                recordWinterLandReturn(G, p, controller, id, id, before, emptyLand(), emptyLand(),
+                    [id, ...capitals], leaders, origin, true);
+            }
+            continue;
+        }
         if (capitals.length === 0) {
-            if (excess === 0) continue;
-            // No home capital can receive the excess, so it is destroyed.  Apply
-            // the automatic composition now, then let the owner swap the unit
-            // types during Card Draw; skipping the choice keeps that composition.
-            removeLandLosses(G, id, [p], excess);
-            cleanupLand(G, id, p);
-            const surviving = G.spaces[id].land[p];
+            // No home capital can receive the excess, so it is destroyed.
+            removeLandLosses(G, id, [controller], excess);
+            cleanupLand(G, id, controller);
+            const surviving = G.spaces[id].land[controller];
             if (surviving !== undefined) {
                 const removed = emptyLand();
                 for (const kind of WINTER_LAND_KINDS) removed[kind] = before[kind] - surviving[kind];
-                recordWinterLossChoice(G, p, id, removed);
+                recordWinterLossChoice(G, p, id, removed, {controller, origin});
             }
-            pushLog(G, `${powerLabel(p)} has no capital and loses ${excess} overstacked unit(s) in ${SPACE_BY_ID[id].name}.`);
+            pushLog(G, `${label} has no capital and loses ${excess} overstacked unit(s) in ${SPACE_BY_ID[id].name}.`);
             continue;
         }
-        if (excess === 0) continue;
         // Automatic default: exactly the excess leaves for the nearest capital.
         const autoTo = capitals[0];
-        const moving = winterTakeFrom({...before}, excess);
-        const {lost} = applyWinterLandMove(G, p, id, autoTo, before, moving, leaders, capitals);
+        const moving = winterTakeFrom(copyLand(before), excess);
+        const {lost} = applyWinterLandMove(G, p, controller, id, autoTo, before, moving, leaders, capitals, origin);
         const arrived = landCount(moving) - landCount(lost);
-        pushLog(G, `${powerLabel(p)} returns ${arrived} overstacked unit(s) from ${SPACE_BY_ID[id].name} to ${SPACE_BY_ID[autoTo].name}${landCount(lost) > 0 ? ` (${landCount(lost)} lost to winter attrition)` : ""}.`);
+        pushLog(G, `${label} returns ${arrived} overstacked unit(s) from ${SPACE_BY_ID[id].name} to ${SPACE_BY_ID[autoTo].name}${landCount(lost) > 0 ? ` (${landCount(lost)} lost to winter attrition)` : ""}.`);
     }
     // 2. Units outside friendly winter quarters must return home (rule 20.4
     // step 2), to the home capital or the nearest friendly fortification with
     // room.  The owner may later choose another legal destination.
     for (const id of origins) {
         const state = G.spaces[id];
-        const stack = state.land[p];
+        const stack = state.land[controller];
         if (stack === undefined || landCount(stack) === 0) continue;
         // Rule 23.1: the Morisco unit never moves during the Winter Phase.
-        if (p === "ottoman" && G.morisco?.space === id) continue;
+        if (controller === "ottoman" && p === "ottoman" && G.morisco?.space === id) continue;
         // Friendly fortifications (including capitals) are valid winter quarters.
-        if (state.control === p && isFortifiedSpace(G, id)) continue;
+        if ((state.control === controller || state.control === p) && isFortifiedSpace(G, id)) continue;
         const before = copyLand(stack);
-        const capitals = winterCapitalsFor(G, p, id);
+        const capitals = winterHomeCapitals(G, p, controller, origin);
         const destinations = SPACES.filter((def) => {
             if (def.id === id) return false;
             const target = G.spaces[def.id];
-            if (target.control !== p || !isFortifiedSpace(G, def.id)) return false;
-            if (winterIsCapital(G, p, def.id)) return capitals.includes(def.id);
+            if (target.control !== p && target.control !== controller) return false;
+            const homeCapital = winterIsCapital(G, p, def.id, controller, origin);
+            if (!isFortifiedSpace(G, def.id) && !homeCapital) return false;
+            if (homeCapital) return capitals.includes(def.id);
             // Rule 20.4 step 2: a fortified space may not be overfilled, so the
             // whole returning stack must fit under the 4-unit limit.
-            return landCount(target.land[p]) + landCount(before) <= 4;
+            return landCount(target.land[controller]) + landCount(before) <= 4;
         }).map((def) => def.id);
         const scored = destinations.map((dest) => ({
             dest,
             distance: winterDistance(id, dest) ?? Number.POSITIVE_INFINITY,
             clean: winterCleanPath(G, p, id, dest),
-            capital: winterIsCapital(G, p, dest),
+            capital: winterIsCapital(G, p, dest, controller, origin),
         })).filter((candidate) => Number.isFinite(candidate.distance));
         const nearestFort = Math.min(
             ...scored.filter((candidate) => !candidate.capital).map((candidate) => candidate.distance),
@@ -6293,19 +7101,15 @@ const winterReturnLand = (G: VQGame, p: Power): void => {
         // with room; a clean path is preferred for the automatic default.
         const legal = scored.filter((candidate) =>
             candidate.capital || candidate.distance === nearestFort);
-        const leaders = winterArmyLeaders(G, id, p);
-        // Rule 20.10: Guise cannot leave the French religious struggle area.
-        const bound = p === "france" && leaders.includes("guise");
+        const leaders = winterArmyLeaders(G, id, controller);
+        const bound = controller === "france" && leaders.includes("guise");
         const allowed = legal.filter((candidate) => !bound || inFrenchReligiousArea(candidate.dest));
         if (allowed.length === 0) {
             const count = landCount(before);
-            delete state.land[p];
+            delete state.land[controller];
             winterLeadersHome(G, id, p, leaders);
-            // Rule 20.4 eliminates the whole army.  Apply that now, then let
-            // the owner confirm its composition during Card Draw; skipping the
-            // confirmation keeps this automatic result.
-            recordWinterLossChoice(G, p, id, copyLand(before));
-            pushLog(G, `${powerLabel(p)} loses ${count} unit(s) in ${SPACE_BY_ID[id].name}: no winter quarters.`);
+            recordWinterLossChoice(G, p, id, copyLand(before), {controller, origin});
+            pushLog(G, `${label} loses ${count} unit(s) in ${SPACE_BY_ID[id].name}: no winter quarters.`);
             continue;
         }
         allowed.sort((a, b) =>
@@ -6314,9 +7118,76 @@ const winterReturnLand = (G: VQGame, p: Power): void => {
             Number(b.capital) - Number(a.capital) ||
             a.dest.localeCompare(b.dest));
         const chosen = allowed[0];
-        const {settled, lost} = applyWinterLandMove(G, p, id, chosen.dest, before, copyLand(before), leaders,
-            allowed.map((candidate) => candidate.dest));
-        pushLog(G, `${powerLabel(p)} withdraws ${landCount(settled)} unit(s) from ${SPACE_BY_ID[id].name} to ${SPACE_BY_ID[chosen.dest].name}${landCount(lost) > 0 ? ` (${landCount(lost)} lost to winter attrition)` : ""}.`);
+        const {settled, lost} = applyWinterLandMove(G, p, controller, id, chosen.dest, before, copyLand(before), leaders,
+            allowed.map((candidate) => candidate.dest), origin);
+        pushLog(G, `${label} withdraws ${landCount(settled)} unit(s) from ${SPACE_BY_ID[id].name} to ${SPACE_BY_ID[chosen.dest].name}${landCount(lost) > 0 ? ` (${landCount(lost)} lost to winter attrition)` : ""}.`);
+    }
+};
+
+const landStackFromSources = (sources: LandSource[]): LandStack => {
+    const stack: LandStack = {regular: 0, merc: 0, cav: 0};
+    for (const source of sources) {
+        stack.regular += source.regular;
+        stack.merc += source.merc;
+        stack.cav += source.cav;
+    }
+    const clean = sources.filter((source) => landSourceTotal(source) > 0)
+        .map((source) => ({...source}));
+    if (clean.length > 0) stack.sources = clean;
+    return stack;
+};
+
+/**
+ * Rule 23.6: Huguenot and Dutch units use different capitals.  Process each
+ * origin as its own return group, temporarily isolating its counters so the
+ * destination and capital rules see the right colour.
+ */
+const winterReturnProtestant = (G: VQGame, p: Power): void => {
+    for (const space of SPACES) {
+        const stack = G.spaces[space.id]?.land.protestant;
+        if (stack !== undefined && stack.sources === undefined) {
+            stack.sources = landSourcesOfStack(space.id, "protestant", stack)
+                .map((source) => ({...source}));
+        }
+    }
+    const origins: ProtestantOrigin[] = [];
+    for (const space of SPACES) {
+        const stack = G.spaces[space.id]?.land.protestant;
+        if (stack === undefined) continue;
+        for (const source of landSourcesOfStack(space.id, "protestant", stack)) {
+            if (source.owner === "protestant" && source.origin !== undefined &&
+                !origins.includes(source.origin)) origins.push(source.origin);
+        }
+    }
+    if (origins.length === 0) {
+        // Legacy unsourced stack: fall back to the old area-based inference.
+        if (SPACES.some((space) => landCount(G.spaces[space.id]?.land.protestant) > 0)) {
+            winterReturnLand(G, p, "protestant", undefined, true);
+        }
+        return;
+    }
+    for (const origin of origins) {
+        const saved = new Map<string, LandStack>();
+        for (const space of SPACES) {
+            const stack = G.spaces[space.id]?.land.protestant;
+            if (stack === undefined) continue;
+            const sources = landSourcesOfStack(space.id, "protestant", stack);
+            const groupSources = sources.filter((source) =>
+                source.owner === "protestant" && source.origin === origin);
+            const otherSources = sources.filter((source) =>
+                !(source.owner === "protestant" && source.origin === origin));
+            if (otherSources.length > 0) saved.set(space.id, landStackFromSources(otherSources));
+            if (groupSources.length > 0) {
+                G.spaces[space.id].land.protestant = landStackFromSources(groupSources);
+            } else {
+                delete G.spaces[space.id].land.protestant;
+            }
+        }
+        winterReturnLand(G, p, "protestant", origin, true);
+        for (const [spaceId, other] of saved) {
+            const target = ensureLand(G, spaceId, "protestant");
+            addLandStackCounts(target, other, {controller: "protestant", targetLocation: spaceId});
+        }
     }
 };
 
@@ -6790,13 +7661,22 @@ const winterCleanup = (G: VQGame): void => {
         removeCardFromGame(G, "vq-036");
         removeCardFromGame(G, "vq-home-virgin-queen");
     }
-    if (G.scenario === "tutorial" && G.year === 2 && G.powers.ottoman.ruler === "suleiman") {
+    // Scenario Book FAQ #6: in the tutorial and in 2-4 player games, if Selim
+    // II was not dealt during Turn 1 (the Ottoman may be deactivated there),
+    // retrieve it and trigger its event in the Turn 2 Winter Phase.  Selim II
+    // must always be the Ottoman ruler at the start of Turn 3.
+    const selimWinterTrigger = G.year === 2 && G.powers.ottoman.ruler === "suleiman" &&
+        (G.scenario === "tutorial" || (playerCount(G) < 5 && ownerOf(G, "ottoman") === undefined));
+    if (selimWinterTrigger) {
         G.deck = G.deck.filter((id) => id !== "vq-006");
         G.discard = G.discard.filter((id) => id !== "vq-006");
         G.futureDeck = G.futureDeck.filter((id) => id !== "vq-006");
         for (const power of POWERS) G.powers[power].cards = G.powers[power].cards.filter((id) => id !== "vq-006");
         G.powers.ottoman.ruler = "selimII";
-        G.tutorialEffects!.cyprusTarget = ["cyprus", "candia", "corfu"].find((space) => G.spaces[space].control !== "ottoman");
+        G.powers.ottoman.rulerAdmin = 2;
+        G.powers.ottoman.rulerCardBonus = 1;
+        G.cyprusTarget = ["cyprus", "candia", "corfu"].find((space) => G.spaces[space].control !== "ottoman");
+        if (G.tutorialEffects !== undefined) G.tutorialEffects.cyprusTarget = G.cyprusTarget;
         if (!G.removed.includes("vq-006")) G.removed.push("vq-006");
         pushLog(G, "Selim II succeeds Suleiman before Turn 3 (Scenario Book card clarification #6).");
     }
@@ -6830,7 +7710,19 @@ const winterQuarters = (G: VQGame): void => {
     // returns its marker to the Turn Track before the return-home procedure
     // runs, so no unit is sent to a lost capital.
     maintainProtestantCapitals(G);
-    for (const power of POWERS) winterReturnLand(G, power);
+    for (const power of POWERS) {
+        if (power === "protestant") winterReturnProtestant(G, power);
+        else winterReturnLand(G, power, power, undefined, true);
+    }
+    // Rule 24.3: military units of an activated minor power winter like their
+    // major ally's units, and may also return to a home key of the minor.
+    for (const minor of MINOR_POWERS) {
+        const ally = minorAlly(G, minor);
+        if (ally === undefined) continue;
+        if (SPACES.some((space) => landCount(G.spaces[space.id]?.land[minor]) > 0)) {
+            winterReturnLand(G, ally, minor, undefined, true);
+        }
+    }
 };
 
 const winterReplacements = (G: VQGame): void => {
@@ -7403,13 +8295,17 @@ const canRecruitAt = (G: VQGame, p: Power, id: string, kind: "regular" | "merc" 
     if (p === "spain" && (id === "oran" || id === "malta")) return false;
     // Rule 17.2(c): Spain may only build Walloon regulars in the Netherlands.
     if (!canBuildInNetherlands(G, p, def, kind)) return false;
-    // Rule 17.1: regulars, mercenaries and Ottoman cavalry share one pool.
-    if (landForceCount(G, p) >= REGULAR_LIMITS[p]) return false;
+    // Rule 17.1: regulars, mercenaries and Ottoman cavalry share one pool;
+    // the Protestant pool is split between Huguenot and Dutch counters.
+    if (p === "protestant") {
+        const origin = protestantOriginForSpace(id);
+        if (protestantLandCountByOrigin(G, origin) >= PROTESTANT_LAND_LIMITS[origin]) return false;
+    } else if (landForceCount(G, p) >= REGULAR_LIMITS[p]) return false;
     return true;
 };
 
 /** Rule 16.7 naval construction: mirrors the body of the `buildNaval` move. */
-const canBuildNavalAt = (G: VQGame, p: Power, port: string, kind: keyof NavalStack): boolean => {
+const canBuildNavalAt = (G: VQGame, p: Power, port: string, kind: NavalKind): boolean => {
     const s = G.spaces[port];
     const def = SPACE_BY_ID[port];
     if (s === undefined || def === undefined || !isPort(port) || isInlandPort(port)) return false;
@@ -7433,7 +8329,12 @@ const canBuildNavalAt = (G: VQGame, p: Power, port: string, kind: keyof NavalSta
     // in the Netherlands religious struggle area, even after Union of Arras.
     if (p === "spain" && (kind === "galley" || kind === "galleon") && def.area === "netherlands") return false;
     // Rule 17.1/17.3: every ship type and the rebuild delay share one pool.
-    if (minorHome === undefined && navalPoolUsed(G, p) >= NAVAL_LIMITS[p]) return false;
+    if (minorHome === undefined) {
+        if (p === "protestant") {
+            const origin = protestantOriginForSpace(port);
+            if (protestantNavalCountByOrigin(G, origin) >= PROTESTANT_NAVAL_LIMITS[origin]) return false;
+        } else if (navalPoolUsed(G, p) >= NAVAL_LIMITS[p]) return false;
+    }
     if (kind === "galleon" && !portZones(port).some((z) =>
         z === "atlanticOcean" || z === "englishChannel" || z === "northSea" || z === "irishSea" || z === "bayOfBiscay")) {
         return false;
@@ -7583,9 +8484,9 @@ export const spanishEntryRestricted = (G: VQGame, p: Power, space: string): bool
  * is an immediate war trigger."  It runs only for a legal entry (one the cost
  * has already opened), so it never rescues a move the restriction forbids.
  */
-export const triggerSpanishEntryWar = (G: VQGame, p: Power, space: string): void => {
+export const triggerSpanishEntryWar = (G: VQGame, p: Power, space: string, ctx?: Ctx): void => {
     if (p !== "spain" || !isIrishOrScottishHome(space) || atWar(G, "spain", "england")) return;
-    setWar(G, "spain", "england");
+    setWar(G, "spain", "england", ctx);
 };
 
 /** Rule 5.2 land movement: mirrors the destination checks in `moveLand`. */
@@ -7608,7 +8509,7 @@ export const canMoveLandTo = (G: VQGame, p: Power, from: string, to: string, sel
         // Rule 23.1: Morisco units may never move more than 2 spaces from Granada.
         if (p === "ottoman" && unitPower === "ottoman" && G.morisco?.space === from &&
             (landDistance("granada", to) ?? Number.POSITIVE_INFINITY) > 2) return false;
-        if (G.lostBattleImpulse?.impulse === G.impulse && G.lostBattleImpulse.owners.includes(unitPower)) return false;
+        if (!hasUnblockedLandAt(G, unitPower, from)) return false;
         // Units inside a besieged fortress may not march out; nor may the
         // besiegers leave in the impulse they closed the siege (rule 13.1).
         if (spaceHasEnemyLand(G, p, from) && src.siege !== undefined && !besiegerOwners(G, from).includes(p)) return false;
@@ -7719,7 +8620,7 @@ export const legalTargets = (
         case "buildGalleon":
         case "buildRacebuilt":
         case "buildCorsair": {
-            const kind: keyof NavalStack = mode === "buildGalley" ? "galley" :
+            const kind: NavalKind = mode === "buildGalley" ? "galley" :
                 mode === "buildGalleon" ? "galleon" : mode === "buildRacebuilt" ? "racebuilt" : "corsair";
             for (const id of legalTargetSpaceIds(G)) {
                 if (canBuildNavalAt(G, me, id, kind) && moveAllowed("buildNaval", {port: id, kind})) targets.add(id);
@@ -7778,7 +8679,7 @@ export const legalTargets = (
                     if (s === undefined) continue;
                     const movable = (Object.keys(s.land) as Controller[]).filter((owner) =>
                         friendlyController(G, me, owner) && landCount(s.land[owner]) > 0 &&
-                        !(G.lostBattleImpulse?.impulse === G.impulse && G.lostBattleImpulse.owners.includes(owner)));
+                        hasUnblockedLandAt(G, owner, id));
                     if (movable.length === 0) continue;
                     if (spaceHasEnemyLand(G, me, id) && s.siege !== undefined && !besiegerOwners(G, id).includes(me)) continue;
                     if (!moveAllowed("moveLand", {from: id})) continue;

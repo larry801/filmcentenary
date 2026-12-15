@@ -13,7 +13,7 @@
  */
 import {Ctx} from "boardgame.io";
 import {
-    Controller, LandStack, Power, POWERS, ReligionArea, VQGame, isPower, landCount, navalCount,
+    Controller, LandKind, LandStack, Power, POWERS, ReligionArea, VQGame, isPower, landCount, navalCount,
 } from "../../src/virginQueen/constant/general";
 import {cardById} from "../../src/virginQueen/constant/cards";
 import {SEA_ZONE_BY_ID, SPACE_BY_ID, SPACES} from "../../src/virginQueen/mapData";
@@ -300,8 +300,8 @@ const choose = (
 };
 
 /** 3–8 land units for a foreign-war commitment, from unbesieged stacks. */
-const foreignWarUnits = (G: VQGame, power: Power): {space: string; kind: keyof LandStack}[] => {
-    const units: {space: string; kind: keyof LandStack}[] = [];
+const foreignWarUnits = (G: VQGame, power: Power): {space: string; kind: LandKind}[] => {
+    const units: {space: string; kind: LandKind}[] = [];
     for (const [spaceId, space] of Object.entries(G.spaces)) {
         if (space.siege !== undefined) continue;
         for (const kind of ["regular", "merc", "cav"] as const) {
@@ -322,7 +322,7 @@ const foreignWarUnits = (G: VQGame, power: Power): {space: string; kind: keyof L
 const winterLossDecision = (G: VQGame, power: Power, chaos: number, rng: () => number): Decision | undefined => {
     const land = (G.winterLossChoices ?? []).find((entry) => entry.power === power);
     if (land !== undefined) {
-        const stack = G.spaces[land.space]?.land[power];
+        const stack = G.spaces[land.space]?.land[land.controller ?? power];
         const kinds = land.confirmOnly ? ["auto"]
             : (["regular", "merc", "cav"] as const).filter((kind) => (stack?.[kind] ?? 0) >= land.amount);
         const kind = pick([...kinds], chaos, rng) ?? "auto";
@@ -330,7 +330,8 @@ const winterLossDecision = (G: VQGame, power: Power, chaos: number, rng: () => n
     }
     const naval = (G.winterNavalLossChoices ?? []).find((entry) => entry.power === power);
     if (naval !== undefined) {
-        const kinds = (Object.keys(naval.removed) as (keyof typeof naval.removed)[]).filter((kind) => naval.removed[kind] > 0);
+        const kinds = (["galley", "galleon", "racebuilt", "corsair"] as const)
+            .filter((kind) => naval.removed[kind] > 0);
         const kind = pick([...kinds, "auto" as const], chaos, rng) ?? "auto";
         return {move: "chooseWinterNavalLoss", args: [{zone: naval.zone, kind}]};
     }

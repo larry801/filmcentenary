@@ -8,7 +8,7 @@ import {ownerOf} from "./ownership";
 import {cardById} from "./constant/cards";
 import i18n from "../constant/i18n";
 import {TUTORIAL_FORTRESSES, tutorialSpaceAllowed} from "./tutorial";
-import {addVp, atWar, bestPiracy, drawRandomMixedFromHand, hits, isSeaZone, leaderPower, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, roll, shuffle, zonePorts} from "./util";
+import {addVp, atWar, bestPiracy, cleanupNaval, drawRandomMixedFromHand, eliminateArmada, hits, isSeaZone, leaderPower, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, roll, shuffle, takeNavalUnitsFromStack, zonePorts} from "./util";
 
 const stacks = (G: VQGame, location: string) => isSeaZone(location) ? G.seaZones[location as SeaZoneID].naval : G.spaces[location].naval;
 const adjacentLocations = (zone: SeaZoneID): string[] => [...zonePorts(zone).filter(tutorialSpaceAllowed), ...SEA_ZONE_BY_ID[zone].adjacent];
@@ -136,7 +136,10 @@ export const startPiracy = (G: VQGame, ctx: Ctx, power: Power, target: Power, zo
     const stack = G.seaZones[zone].naval[power]!;
     if (power === "ottoman") {
         const lost = Math.min(stack.corsair, remaining);
-        stack.corsair -= lost;
+        if (lost > 0) {
+            const chunks = takeNavalUnitsFromStack(G, zone, power, "corsair", lost);
+            for (const chunk of chunks) recordNavalLoss(G, chunk.owner, "corsair", chunk.corsair, chunk.origin);
+        }
         remaining -= lost;
     }
     G.pendingPiracy = {power, target, zone, step: "losses", remaining, rewards: {}};
@@ -150,14 +153,19 @@ export const choosePiracy = (G: VQGame, ctx: Ctx, args: {choice: string}): void 
     if (!pending || ctx.playerID !== ownerOf(G, pending.step === "losses" ? pending.power : pending.target) || !piracyOptions(G).some((entry) => entry.id === args.choice)) return INVALID_MOVE;
     const [action, location, kind] = args.choice.split(":");
     if (pending.step === "losses") {
-        G.seaZones[pending.zone].naval[pending.power]![location as "galley"] -= 1;
-        recordNavalLoss(G, pending.power, location as "galley");
+        const chunks = takeNavalUnitsFromStack(G, pending.zone, pending.power, location as "galley", 1);
+        for (const chunk of chunks) {
+            recordNavalLoss(G, chunk.owner, location as "galley", chunk[location as "galley"], chunk.origin);
+        }
         pending.remaining = Math.max(0, pending.remaining - 2);
         if ((pending.remaining === 0 || piracyOptions(G).length === 0) &&
             !deferStep(ctx, {kind: "piracyAttack", power: pending.power})) rollPiracy(G, ctx);
         return;
     }
-    if (action === "ship") stacks(G, location)[pending.target]![kind as "galley"] -= 1;
+    if (action === "ship") {
+        takeNavalUnitsFromStack(G, location, pending.target, kind as "galley", 1);
+        cleanupNaval(G, location, pending.target);
+    }
     if (action === "card") {
         // Rule 6.3: the mixed-hand draw may hand over a treasure instead.
         const drawn = drawRandomMixedFromHand(G, ctx, pending.target);
@@ -183,7 +191,7 @@ export const choosePiracy = (G: VQGame, ctx: Ctx, args: {choice: string}): void 
     if (action === "armada" && G.armada !== undefined) {
         const next = G.armada.strength - 2;
         if (next <= 0) {
-            delete G.armada;
+            eliminateArmada(G);
             G.armadaReturn = G.year + 1;
             pushLog(G, "The Spanish Armada is eliminated by piracy.");
         } else {

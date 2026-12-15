@@ -3,7 +3,7 @@ import {involve, recordBattle} from "./settlementSteps";
 import {eventsOf} from "../pluginApi";
 import i18n from "../constant/i18n";
 import {Controller, POWER_INDEX, Power, VQGame, isPower, landCount, navalCount} from "./constant/general";
-import {recordNavalLoss, restoreRetainedNavalUnit} from "./util";
+import {addNavalUnitsWithSource, eliminateArmada, navalSourcesOfStack, recordNavalLoss, restoreRetainedNavalUnit, takeNavalUnitsFromStack} from "./util";
 import {LEADER_BY_ID, isNavalKind, leaderIsNaval, leaderName} from "./constant/leaders";
 import {SEA_ZONE_BY_ID, SPACE_BY_ID, isInlandPort, mapName} from "./mapData";
 import {ownerOf} from "./ownership";
@@ -24,6 +24,11 @@ const stackAt = (G: VQGame, location: string, owner: Controller) => navalAt(G, l
 
 const countAt = (G: VQGame, location: string, owners: Controller[]): number =>
     owners.reduce((total, owner) => total + navalCount(stackAt(G, location, owner)), 0);
+
+/** Naval presence includes the Armada even when Spain has no ship counters there. */
+const presentAt = (G: VQGame, location: string, owners: Controller[]): number =>
+    countAt(G, location, owners) +
+    (owners.includes("spain") && G.armada?.location === location ? 1 : 0);
 
 /** Rule 16.2 naval combat dice. */
 export const navalCombatDice = (G: VQGame, location: string, owners: Controller[], defender: boolean): number => {
@@ -54,6 +59,7 @@ export const applyNavalCombatLosses = (
     hitCount: number,
     losing: boolean,
     opposingRolls: number[],
+    captor?: Power,
 ): number => {
     let hitsCount = hitCount;
     if (isSeaZone(location) && !MEDITERRANEAN.has(location)) {
@@ -67,7 +73,7 @@ export const applyNavalCombatLosses = (
         const remainingStrength = G.armada.strength - levels * 2;
         hitsCount -= absorbed;
         if (remainingStrength <= 0) {
-            delete G.armada;
+            eliminateArmada(G, captor);
             G.armadaReturn = G.year + 1;
             pushLog(G, "The Spanish Armada is eliminated.");
         } else {
@@ -85,7 +91,15 @@ export const applyNavalCombatLosses = (
     }
     let removed = 0;
     const record = (owner: Controller, kind: "galley" | "galleon" | "racebuilt" | "corsair"): void => {
-        recordNavalLoss(G, owner, kind, 1);
+        const chunks = takeNavalUnitsFromStack(G, location, owner, kind, 1);
+        if (chunks.length === 0) {
+            stackAt(G, location, owner)![kind] -= 1;
+            recordNavalLoss(G, owner, kind, 1);
+            return;
+        }
+        for (const chunk of chunks) {
+            recordNavalLoss(G, chunk.owner, kind, chunk[kind], chunk.origin);
+        }
     };
     if (owners.includes("ottoman")) {
         // Rule 16.2 step 8: non-corsair ships take 2 hits each. Any hits left
@@ -97,10 +111,9 @@ export const applyNavalCombatLosses = (
                 const stack = stackAt(G, location, owner);
                 if (stack === undefined) continue;
                 while (remaining >= 2 && stack[kind] > 0) {
-                    stack[kind] -= 1;
+                    record(owner, kind);
                     remaining -= 2;
                     removed += 1;
-                    record(owner, kind);
                 }
             }
         }
@@ -109,10 +122,9 @@ export const applyNavalCombatLosses = (
             const stack = stackAt(G, location, owner);
             if (stack === undefined) continue;
             while (remaining > 0 && stack.corsair > 0) {
-                stack.corsair -= 1;
+                record(owner, "corsair");
                 remaining -= 1;
                 removed += 1;
-                record(owner, "corsair");
             }
         }
         if (losing && remaining > 0) {
@@ -120,9 +132,8 @@ export const applyNavalCombatLosses = (
                 for (const owner of owners) {
                     const stack = stackAt(G, location, owner);
                     if (stack === undefined || stack[kind] <= 0) continue;
-                    stack[kind] -= 1;
-                    removed += 1;
                     record(owner, kind);
+                    removed += 1;
                     remaining = 0;
                     break;
                 }
@@ -136,10 +147,9 @@ export const applyNavalCombatLosses = (
                 const stack = stackAt(G, location, owner);
                 if (stack === undefined) continue;
                 while (losses > 0 && stack[kind] > 0) {
-                    stack[kind] -= 1;
+                    record(owner, kind);
                     losses -= 1;
                     removed += 1;
-                    record(owner, kind);
                 }
             }
         }
@@ -194,8 +204,10 @@ export const retreatNaval = (G: VQGame, location: string, owners: Controller[], 
         for (const owner of owners) {
             const stack = stackAt(G, location, owner);
             if (stack !== undefined) {
-                for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
-                    recordNavalLoss(G, owner, kind, stack[kind]);
+                for (const source of navalSourcesOfStack(location, owner, stack)) {
+                    for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                        if (source[kind] > 0) recordNavalLoss(G, source.owner, kind, source[kind], source.origin);
+                    }
                 }
             }
             delete navalAt(G, location)[owner];
@@ -203,7 +215,7 @@ export const retreatNaval = (G: VQGame, location: string, owners: Controller[], 
         const leaders = leadersAt(G, location).filter((id) => leaderIsNaval(id) &&
             leaderPower(G, id) !== undefined && owners.includes(leaderPower(G, id)!));
         if (leaders.length > 0) moveLeaders(G, location, "pool", leaders);
-        if (owners.includes("spain") && G.armada?.location === location) delete G.armada;
+        if (owners.includes("spain") && G.armada?.location === location) eliminateArmada(G);
         pushLog(G, `${owners.join("/")} naval force is eliminated (no retreat).`);
         return false;
     }
@@ -211,13 +223,13 @@ export const retreatNaval = (G: VQGame, location: string, owners: Controller[], 
     for (const owner of owners) {
         const source = stackAt(G, location, owner);
         if (source === undefined) continue;
-        const target = navalAt(G, destination)[owner] ?? {galley: 0, galleon: 0, racebuilt: 0, corsair: 0};
-        target.galley += source.galley;
-        target.galleon += source.galleon;
-        target.racebuilt += source.racebuilt;
-        target.corsair += source.corsair;
-        navalAt(G, destination)[owner] = target;
+        const provenance = navalSourcesOfStack(location, owner, source).map((entry) => ({...entry}));
         delete navalAt(G, location)[owner];
+        for (const entry of provenance) {
+            for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                if (entry[kind] > 0) addNavalUnitsWithSource(G, destination, owner, kind, entry[kind], entry.owner, entry.origin);
+            }
+        }
     }
     const leaders = leadersAt(G, location).filter((id) => leaderIsNaval(id) &&
         leaderPower(G, id) !== undefined && owners.includes(leaderPower(G, id)!));
@@ -264,13 +276,13 @@ export const attemptNavalAvoidBattle = (G: VQGame, ctx: Ctx, active: Power, loca
 export const completeNavalInterception = (G: VQGame, power: Power, from: string, to: string): void => {
     const source = navalAt(G, from)[power];
     if (source !== undefined) {
-        const target = navalAt(G, to)[power] ?? {galley: 0, galleon: 0, racebuilt: 0, corsair: 0};
-        target.galley += source.galley;
-        target.galleon += source.galleon;
-        target.racebuilt += source.racebuilt;
-        target.corsair += source.corsair;
-        navalAt(G, to)[power] = target;
+        const provenance = navalSourcesOfStack(from, power, source).map((entry) => ({...entry}));
         delete navalAt(G, from)[power];
+        for (const entry of provenance) {
+            for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                if (entry[kind] > 0) addNavalUnitsWithSource(G, to, power, kind, entry[kind], entry.owner, entry.origin);
+            }
+        }
     }
     const leaders = leadersAt(G, from).filter((id) =>
         leaderPower(G, id) === power && leaderIsNaval(id));
@@ -457,8 +469,13 @@ export const navalEnemies = (G: VQGame, location: string, attacker: Power): Powe
 
 /** Resolve one naval battle against a chosen enemy. */
 export const resolveNavalCombatEnemy = (G: VQGame, ctx: Ctx, location: string, attacker: Power, enemy: Power): void => {
-    if (countAt(G, location, [attacker]) === 0) return;
-    if (countAt(G, location, [enemy]) === 0 && !(enemy === "spain" && G.armada?.location === location)) return;
+    if (presentAt(G, location, [attacker]) === 0) return;
+    if (presentAt(G, location, [enemy]) === 0) return;
+    // #11 Dragut Falls may be played when Dragut actually fights in a battle.
+    if (leadersAt(G, location).includes("dragut") &&
+        [attacker, enemy].includes(leaderPower(G, "dragut") ?? "independent" as never)) {
+        G.dragutFought = true;
+    }
     const port = !isSeaZone(location);
     const aDice = navalCombatDice(G, location, [attacker], false);
     recordBattle(ctx, "navalBattle", attacker, enemy);
@@ -478,8 +495,8 @@ export const resolveNavalCombatEnemy = (G: VQGame, ctx: Ctx, location: string, a
         return {...{galley: 0, galleon: 0, racebuilt: 0, corsair: 0}, ...(stack ?? {})};
     };
     const before = {attacker: snapshot(attacker), enemy: snapshot(enemy)};
-    applyNavalCombatLosses(G, location, [enemy], aHits, winner === "attacker", aRolls);
-    applyNavalCombatLosses(G, location, [attacker], dHits, winner === "defender", dRolls);
+    applyNavalCombatLosses(G, location, [enemy], aHits, winner === "attacker", aRolls, attacker);
+    applyNavalCombatLosses(G, location, [attacker], dHits, winner === "defender", dRolls, enemy);
     // Rule 16.1: "No naval unit may participate in a Naval Move if it was part
     // of a stack of naval units that lost a naval combat earlier in the
     // impulse."  Kept separate from `lostBattleImpulse` (rule 13.1), which
@@ -489,8 +506,8 @@ export const resolveNavalCombatEnemy = (G: VQGame, ctx: Ctx, location: string, a
     for (const owner of navalLosers) {
         if (!G.lostNavalCombatImpulse.owners.includes(owner)) G.lostNavalCombatImpulse.owners.push(owner);
     }
-    let attackerLeft = countAt(G, location, [attacker]);
-    let defenderLeft = countAt(G, location, [enemy]);
+    let attackerLeft = presentAt(G, location, [attacker]);
+    let defenderLeft = presentAt(G, location, [enemy]);
     if (attackerLeft === 0 && defenderLeft === 0) {
         const keeper = aDice > dDice ? attacker : enemy;
         // Keep the strongest type that side actually fielded, in the printed
@@ -541,9 +558,9 @@ export const resolveNavalCombatEnemy = (G: VQGame, ctx: Ctx, location: string, a
 export const resolveNavalCombat = (G: VQGame, ctx: Ctx, location: string, attacker: Power, intercepted = false, avoidDone = false): void => {
     if (!intercepted && !avoidDone) attemptNavalAvoidBattle(G, ctx, attacker, location);
     for (const enemy of navalEnemies(G, location, attacker)) {
-        if (countAt(G, location, [attacker]) === 0) return;
+        if (presentAt(G, location, [attacker]) === 0) return;
         resolveNavalCombatEnemy(G, ctx, location, attacker, enemy);
         if (!isSeaZone(location)) return;
-        if (countAt(G, location, [attacker]) === 0) return;
+        if (presentAt(G, location, [attacker]) === 0) return;
     }
 };

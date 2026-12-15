@@ -2,7 +2,7 @@ import {Ctx} from "boardgame.io";
 import {deferStep, involve} from "./settlementSteps";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
-import {Controller, NavalStack, Power, POWERS, ReligionArea, VQGame, isPower, navalCount, powerName, spaceHomes} from "./constant/general";
+import {Controller, NavalKind, NavalStack, Power, POWERS, ReligionArea, VQGame, isPower, navalCount, powerName, spaceHomes} from "./constant/general";
 import {LEADER_BY_ID, isArmyKind, leaderIsArmy, leaderIsNaval} from "./constant/leaders";
 import {cardById} from "./constant/cards";
 import i18n from "../constant/i18n";
@@ -10,8 +10,8 @@ import {LAND_NEIGHBORS, SEA_ZONE_BY_ID, SPACE_BY_ID, SPACES, mapName} from "./ma
 import {actingPower, isActivatedMajor, ownerOf, participatingPowers} from "./ownership";
 import {assassinationResult, catholicRebellionResult} from "./data/espionage";
 import {EspionageState, PendingEspionage} from "./espionageTypes";
-import {addLandFromPool, addVp, allied, atWar, capitalOf, discardCard, discardTreasure, drawCards, ensureLand, ensureNaval,
-    ensureDefaultLeader, hits, isFortifiedSpace, pushLog, removeCardFromHand, removeCardFromGame,
+import {addLandFromPool, addLandStackCounts, addNavalUnitsWithSource, addVp, allied, atWar, capitalOf, discardCard, discardTreasure, drawCards, ensureLand, ensureNaval, navalSourcesOfStack, takeLandUnitsFromStack, takeNavalUnitsFromStack,
+    ensureDefaultLeader, hits, isFortifiedSpace, pushLog, cleanupLand, cleanupNaval, removeCardFromHand, removeCardFromGame,
     ROYAL_FOR_ARMY_LEADER, roll, setWar, shuffle, unitReligion, zonePorts} from "./util";
 
 export const espionageState = (G: VQGame): EspionageState => G.espionage ??= {
@@ -77,7 +77,7 @@ const inspect = (G: VQGame, viewer: Power, target: Power): void => {
 
 /** Random losses use the larger pool; treasures win ties (6.3). Home cards cannot be lost (6.1). */
 const randomDiscard = (G: VQGame, ctx: Ctx, p: Power, allowTreasure: boolean): void => {
-    const cards = G.powers[p].cards.filter((id) => cardById(id).kind !== "home");
+    const cards = G.powers[p].cards.filter((id) => cardById(id).kind !== "home" && id !== "vq-006");
     const treasures = G.powers[p].treasures;
     // Rule 6.3: compare treasures against the random-draw pool (Home cards are
     // immune per 6.1), matching `drawRandomMixedFromHand`.
@@ -508,7 +508,7 @@ const seize = (G: VQGame, id: string, primary = false): void => {
 const successfulRebellion = (G: VQGame, ctx: Ctx): void => {
     const p = G.pendingEspionage!;
     p.rebellionRegularsPending = p.target;
-    seize(G, p.target!, true); setWar(G, "spain", "england");
+    seize(G, p.target!, true); setWar(G, "spain", "england", ctx);
     p.remaining = 3; continueRebellion(G, ctx);
 };
 
@@ -969,8 +969,13 @@ export const chooseEspionage = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
     if (p.step === "rebelLosses") {
         const [kind, owner] = choice.split(":") as [string, Controller];
         const s = G.spaces[p.target!];
-        if (kind === "regular") s.land[owner]!.regular--;
-        else s.naval[owner]![kind as keyof NavalStack]--;
+        if (kind === "regular") {
+            takeLandUnitsFromStack(G, p.target!, owner, "regular", 1);
+            cleanupLand(G, p.target!, owner);
+        } else {
+            takeNavalUnitsFromStack(G, p.target!, owner, kind as NavalKind, 1);
+            cleanupNaval(G, p.target!, owner);
+        }
         p.remaining--;
         if (!protestantUnits(G, p.target!, true).length) successfulRebellion(G, ctx);
         else if (!p.remaining) finishOrMary(G, ctx);
@@ -983,14 +988,19 @@ export const chooseEspionage = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
             const units = source.land[item.controller];
             if (units && dest !== "pool") {
                 const target = ensureLand(G, dest, item.controller);
-                target.regular += units.regular; target.merc += units.merc; target.cav += units.cav;
+                addLandStackCounts(target, units, {controller: item.controller, sourceLocation: item.from, targetLocation: dest});
             }
             delete source.land[item.controller];
         } else {
             const units = source.naval[item.controller];
             if (units && dest !== "pool") {
-                const target = ensureNaval(G, dest, item.controller);
-                for (const key of Object.keys(target) as (keyof NavalStack)[]) target[key] += units[key];
+                for (const provenance of navalSourcesOfStack(item.from, item.controller, units)) {
+                    for (const key of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                        if (provenance[key] > 0) {
+                            addNavalUnitsWithSource(G, dest, item.controller, key, provenance[key], provenance.owner, provenance.origin);
+                        }
+                    }
+                }
             }
             delete source.naval[item.controller];
         }

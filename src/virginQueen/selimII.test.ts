@@ -1,7 +1,8 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
 import {playCard} from "./moves";
-import {setupGame} from "./util";
+import {dealYear, deactivateMajor, drawRandomMixedFromHand, setupGame, winter} from "./util";
+import {ownerOf} from "./ownership";
 
 const context = (): Ctx => ({
     currentPlayer: "0",
@@ -38,5 +39,40 @@ describe("Selim II (card #6)", () => {
         expect(playCard(G, context(), {cardId: "vq-006", asEvent: true})).toBeUndefined();
 
         expect(G.cyprusTarget).toBe("candia");
+    });
+
+    it("gives Selim II to the Ottoman from the deck at the start of Turn 2", () => {
+        const G = game();
+        G.year = 2;
+        G.deck = ["vq-006", "vq-003"];
+        G.powers.ottoman.ruler = "suleiman";
+
+        dealYear(G, {...context(), phase: "cardDraw"} as Ctx);
+
+        expect(G.powers.ottoman.cards).toContain("vq-006");
+        expect(G.deck).not.toContain("vq-006");
+        expect(G.log.join("\n")).toContain("Selim II");
+    });
+
+    it("triggers Selim II in the Turn 2 Winter in 2-4 player games without an Ottoman seat", () => {
+        const G = setupGame({...context(), phase: "action", numPlayers: 4} as Ctx);
+        G.year = 2;
+        G.powers.ottoman.ruler = "suleiman";
+        deactivateMajor(G, "ottoman");
+        expect(ownerOf(G, "ottoman")).toBeUndefined();
+        G.deck = ["vq-006"];
+
+        winter(G, {...context(), phase: "action", numPlayers: 4} as Ctx);
+
+        expect(G.powers.ottoman.ruler).toBe("selimII");
+        expect(G.removed).toContain("vq-006");
+        expect(G.cyprusTarget).toBeDefined();
+    });
+
+    it("is never taken by a forced random draw from hand", () => {
+        const G = game();
+        G.powers.ottoman.cards = ["vq-006"];
+        G.powers.ottoman.treasures = [];
+        expect(drawRandomMixedFromHand(G, context(), "ottoman")).toBeUndefined();
     });
 });

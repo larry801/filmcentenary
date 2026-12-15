@@ -3,7 +3,7 @@ import {ActionGroup} from "../../theme";
 import {eventTargetOptions, eventTargetValue} from "../../../eventTargets";
 import {POLISH_ELECTION_POWERS, polishElectionBidOptions, polishElectionBidValue, polishElectionTargetValue, type PolishElectionBidChoices, type PolishElectionPower} from "../../../polishElection";
 import i18n from "../../../../constant/i18n";
-import {powerName, LandStack, MoriscoUnrestChoice, NavalStack, VQGame, WinterReturnChoice} from "../../../constant/general";
+import {powerName, LandKind, LandStack, MoriscoUnrestChoice, NavalKind, NavalStack, VQGame, WinterReturnChoice} from "../../../constant/general";
 import {seaZoneName} from "../../../mapData";
 import {participatingPowers} from "../../../ownership";
 import {scenarioName} from "../../../scenario";
@@ -50,7 +50,7 @@ const WinterCompositionPicker = ({entry, options, disabled, unitNames, onConfirm
     const [units, setUnits] = React.useState<LandStack>(options[0]);
     const shown = options.find((option) => option.regular === units.regular &&
         option.merc === units.merc && option.cav === units.cav);
-    const set = (kind: keyof LandStack, value: number): void => setUnits({...units, [kind]: value});
+    const set = (kind: LandKind, value: number): void => setUnits({...units, [kind]: value});
     return <VqStack spacing="sm">
         <VqText variant="caption" muted>{i18n.chain.vq.cardDraw.chooseComposition}</VqText>
         <VqStack direction="row" wrap>
@@ -118,7 +118,7 @@ export const CardDrawPanel = () => {
     const winterNavalReturns = (G.winterNavalReturnChoices ?? []).filter((entry) => entry.power === me);
     const moriscoUnrest = G.pendingMoriscoUnrest?.power === me ? G.pendingMoriscoUnrest : undefined;
     const unitNames: Record<"regular" | "merc" | "cav", string> = {regular: i18n.chain.vq.cardDraw.regular, merc: i18n.chain.vq.cardDraw.merc, cav: i18n.chain.vq.cardDraw.cav};
-    const shipNames: Record<keyof NavalStack, string> = {galley: i18n.chain.vq.cardDraw.galley, galleon: i18n.chain.vq.cardDraw.galleon, racebuilt: i18n.chain.vq.cardDraw.racebuilt, corsair: i18n.chain.vq.cardDraw.corsair};
+    const shipNames: Record<NavalKind, string> = {galley: i18n.chain.vq.cardDraw.galley, galleon: i18n.chain.vq.cardDraw.galleon, racebuilt: i18n.chain.vq.cardDraw.racebuilt, corsair: i18n.chain.vq.cardDraw.corsair};
     return <VqStack>
         <VqText variant="subtitle">{i18n.chain.vq.cardDraw.cardDrawPhase} · {i18n.chain.vq.cardDraw.turn} {G.year}</VqText>
         {G.scenario !== "tutorial" && (G.treasurePoolCount !== undefined || G.treasurePool !== undefined) && <VqText variant="caption" muted>
@@ -232,7 +232,7 @@ export const CardDrawPanel = () => {
                         {seaZoneName(entry.zone, vqLocaleNow())} · {i18n.chain.vq.cardDraw.lost} {entry.amount} {i18n.chain.vq.cardDraw.ships}
                     </VqText>
                     <VqStack direction="row" spacing="sm" wrap>
-                        {(Object.keys(shipNames) as (keyof NavalStack)[])
+                        {(Object.keys(shipNames) as (NavalKind)[])
                             .filter((kind) => entry.removed[kind] > 0)
                             .map((kind) => <VqButton small key={kind}
                                 disabled={!myTurn}

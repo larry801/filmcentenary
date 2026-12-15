@@ -9,14 +9,18 @@ import {CardDef,
     HreReligiousPreference,
     HRE_RELIGIOUS_PREFERENCE_NAMES,
     landCount,
+    LandKind,
     LandStack,
     MinorPower,
     MINOR_POWERS,
+    NavalKind,
     NavalStack,
     navalCount,
     POWER_INDEX,
     POWER_INFO,
     NAVAL_LIMITS,
+    PROTESTANT_LAND_LIMITS,
+    PROTESTANT_NAVAL_LIMITS,
     REGULAR_LIMITS,
     POWERS,
     Power,
@@ -38,7 +42,7 @@ import {actingPower, isActivatedMajor, ownerOf, samePlayer} from "./ownership";
 import {moveError} from "./movePolicy";
 import {canYieldSpace} from "./negotiation";
 import {formationIssue, landMoveIssue, transportMoveIssue} from "./movement";
-import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, resolvePendingNavigation, resolveMajorDiplomacy, landForceCountController, springSeaCrossingBlocked, worldCaptainDamaged, worldCaptainCanReturnHome} from "./util";
+import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, refreshPortugueseTreasures, resolvePendingNavigation, resolveMajorDiplomacy, landForceCountController, protestantLandCountByOrigin, protestantNavalCountByOrigin, protestantOriginForSpace, springSeaCrossingBlocked, worldCaptainDamaged, worldCaptainCanReturnHome} from "./util";
 import {canPlayBattleCard, playBattleCard, startBattle} from "./combat";
 import {beginTutorialEvent, canPlayTutorialEvent} from "./tutorialEvents";
 import {canPlayHolyLeague, holyLeagueTracks} from "./holyLeague";
@@ -68,10 +72,12 @@ import {
     addBesieger,
     addLand,
     addNaval,
+    addNavalUnitsWithSource,
     addTreasure,
     addVp,
     addWalloonGuards,
     addLandStackCounts,
+    addLandSourceCounts,
     knightsOfStJohnCanStrikeOttoman,
     knightsOfStJohnOnMap,
     moveLandWithWalloons,
@@ -103,6 +109,8 @@ import {
     canControlSpace,
     canMoveNavalTo,
     canDeclareWar,
+    takeLandUnitsFromStack,
+    takeNavalUnitsFromStack,
     spanishEntryRestricted,
     triggerSpanishEntryWar,
     capitalOf,
@@ -198,6 +206,7 @@ import {
     spaceHasEnemyLand,
     spaceHasEnemyNaval,
     moveLeaders,
+    navalSourcesOfStack,
     placeArrivingLeader,
     totalLand,
     totalNaval,
@@ -449,6 +458,10 @@ const resolveMinorDiplomacyCard = (G: VQGame, ctx: Ctx, p: Power, def: CardDef, 
             G.powers[major].influence.portugal = G.minorInfluenceDefaults[major].portugal;
         }
         G.portugalEntered = true;
+        // Card text: Portugal's world-map income.  Fill its three treasure
+        // boxes when it enters so the coming Winter (before the next Card Draw)
+        // has the Portuguese treasure available.
+        refreshPortugueseTreasures(G, ctx);
         pushLog(G, "Portugal enters play; England starts with 1 diplomatic influence there.");
         return true;
     }
@@ -1414,7 +1427,9 @@ export const spanishRoadMove = (G: VQGame, ctx: Ctx, args: {to: string; units?: 
     if (landCount(stack) > capacity) return INVALID_MOVE;
     if (!spanishRoadReachable(G).has(args.to)) return INVALID_MOVE;
     const target = ensureLand(G, args.to, "spain");
-    moveLandWithWalloons(source, target, stack);
+    moveLandWithWalloons(source, target, stack, {
+        sourceController: "spain", sourceLocation: "milan", targetController: "spain", targetLocation: args.to,
+    });
     if (landCount(source) === 0) delete G.spaces.milan.land.spain;
     moveLeaders(G, "milan", args.to, leaders);
     delete G.spanishRoadAvailable;
@@ -1436,7 +1451,7 @@ const resolveHolyRomanIntercession = (G: VQGame, ctx: Ctx, target?: string): voi
     if (atWar(G, "hre", ally) || atWar(G, "hre", enemy) || allied(G, "hre", enemy)) return;
     G.powers.hre.allies = [...new Set<Power>([...G.powers.hre.allies, ally])];
     G.powers[ally].allies = [...new Set<Power>([...G.powers[ally].allies, "hre"])];
-    setWar(G, "hre", enemy);
+    setWar(G, "hre", enemy, ctx);
     // Optional target arguments: the placement home space and/or an army
     // leader to move there (in either order).  An army leader under siege may
     // still be moved.
@@ -1780,7 +1795,7 @@ const resolveGrandTour = (G: VQGame, _p: Power, target?: string): void => {
             if (source !== undefined && landCount(source) >= 1 && landCount(source) <= formationCapacity(leaders) &&
                 springDeploymentReachable(G, p, "paris", value, landCount(source))) {
                 const targetStack = ensureLand(G, value, p);
-                addLandStackCounts(targetStack, source);
+                addLandStackCounts(targetStack, source, {controller: p, sourceLocation: "paris", targetLocation: value});
                 delete G.spaces.paris.land[p];
                 if (leaders.length > 0) moveLeaders(G, "paris", value, leaders);
                 chosen.add("move");
@@ -1943,7 +1958,7 @@ const resolveTreachery = (G: VQGame, ctx: Ctx, target?: string): void => {
     pushLog(G, `Treachery! forces an assault on ${SPACE_BY_ID[target].name}.`);
 };
 
-export type CityRebelsLossKind = "regular" | "merc" | "cav" | keyof NavalStack;
+export type CityRebelsLossKind = "regular" | "merc" | "cav" | NavalKind;
 
 const CITY_REBELS_LAND_KINDS = ["merc", "regular", "cav"] as const;
 const CITY_REBELS_NAVAL_KINDS = ["corsair", "galley", "galleon", "racebuilt"] as const;
@@ -1992,13 +2007,13 @@ const removeCityRebelsUnit = (G: VQGame, space: string, controller: Controller, 
     if (kind === "regular" || kind === "merc" || kind === "cav") {
         const stack = state.land[controller];
         if (stack === undefined || stack[kind] <= 0) return false;
-        stack[kind] -= 1;
+        takeLandUnitsFromStack(G, space, controller, kind, 1);
         cleanupLand(G, space, controller);
         return true;
     }
     const stack = state.naval[controller];
     if (stack === undefined || stack[kind] <= 0) return false;
-    stack[kind] -= 1;
+    takeNavalUnitsFromStack(G, space, controller, kind, 1);
     cleanupNaval(G, space, controller);
     return true;
 };
@@ -2573,7 +2588,7 @@ const resolveRulerFallsIll = (G: VQGame, ctx: Ctx, p: Power, target?: string): v
     // agreement, espionage or piracy)".  A random discard is such a draw, so
     // only ordinary (non-Home) cards are in the pool here; #17 Army Mutiny is
     // the one card whose printed text explicitly allows a Home card.
-    const cards = G.powers[targetPower].cards.filter((id) => cardById(id).kind !== "home");
+    const cards = G.powers[targetPower].cards.filter((id) => cardById(id).kind !== "home" && id !== "vq-006");
     if (cards.length === 0) return;
     const extra = rest[0];
     const chosen = mode === "discard" && extra !== undefined && cards.includes(extra) ? extra : undefined;
@@ -2581,6 +2596,46 @@ const resolveRulerFallsIll = (G: VQGame, ctx: Ctx, p: Power, target?: string): v
     G.powers[targetPower].cards = G.powers[targetPower].cards.filter((id) => id !== card);
     discardCard(G, targetPower, card, false);
     pushLog(G, `Ruler Falls Ill discards ${cardById(card).name} from ${powerLabel(targetPower)}.`);
+};
+
+/** #13 Reiters event mode: remove two mercenaries (Ottoman) or place two/four. */
+const reitersEligibleSpace = (G: VQGame, p: Power, space: string): boolean => {
+    const state = G.spaces[space];
+    if (state === undefined || state.control !== p || state.siege !== undefined || state.unrest) return false;
+    return ownersWithLand(G, space).every((owner) => !isPower(owner) || owner === p);
+};
+
+const resolveReitersEvent = (G: VQGame, p: Power, target?: string): void => {
+    if (p === "ottoman") {
+        const spaces = target !== undefined && G.spaces[target] !== undefined
+            ? [target] : SPACES.map((space) => space.id);
+        let remaining = 2;
+        for (const id of spaces) {
+            if (remaining === 0) break;
+            const state = G.spaces[id];
+            if (state === undefined) continue;
+            for (const owner of Object.keys(state.land) as Controller[]) {
+                if (remaining === 0) break;
+                const stack = state.land[owner];
+                if (stack === undefined) continue;
+                const take = Math.min(remaining, stack.merc);
+                if (take <= 0) continue;
+                takeLandUnitsFromStack(G, id, owner, "merc", take);
+                cleanupLand(G, id, owner);
+                remaining -= take;
+            }
+        }
+        pushLog(G, `Reiters remove ${2 - remaining} mercenary unit(s) from the map.`);
+        return;
+    }
+    const space = target !== undefined && reitersEligibleSpace(G, p, target)
+        ? target
+        : SPACES.find((candidate) => reitersEligibleSpace(G, p, candidate.id))?.id;
+    if (space === undefined) return;
+    const nearHre = SPACES.some((candidate) =>
+        spaceHomes(candidate).includes("hre") && (landDistance(space, candidate.id) ?? 99) <= 2);
+    const placed = addLandFromPool(G, space, p, "merc", nearHre ? 4 : 2);
+    pushLog(G, `Reiters place ${placed} mercenary unit(s) in ${SPACE_BY_ID[space].name}.`);
 };
 
 const resolveJeanne = (G: VQGame, ctx: Ctx, target?: string): void => {
@@ -4281,68 +4336,142 @@ const resolveSpanishArmada = (G: VQGame, p: Power, target?: string): void => {
     }
 };
 
-export const armadaTransport = (G: VQGame, ctx: Ctx, args: {port: string; direction: "load" | "unload"}): void | typeof INVALID_MOVE => {
+type ArmadaMoveArgs = {units?: Partial<LandStack>; leaders?: string[]};
+
+const armadaSpainLeaders = (G: VQGame, space: string): string[] =>
+    G.spaces[space].leaders.filter((id) => LEADER_BY_ID[id]?.power === "spain" && leaderIsArmy(id));
+
+const requestedArmadaLeaders = (
+    requested: string[] | undefined, available: string[], auto: boolean,
+): string[] | undefined => {
+    if (requested === undefined) return auto ? [...available] : [];
+    if (new Set(requested).size !== requested.length || requested.some((id) => !available.includes(id))) return undefined;
+    return [...requested];
+};
+
+const armadaTakeLand = (available: LandStack, cap: number): LandStack => {
+    const taken: LandStack = {regular: 0, merc: 0, cav: 0};
+    let room = cap;
+    for (const kind of ["regular", "merc", "cav"] as const) {
+        const take = Math.min(room, available[kind]);
+        taken[kind] = take;
+        room -= take;
+    }
+    return taken;
+};
+
+const requestedArmadaLand = (
+    requested: Partial<LandStack> | undefined, available: LandStack, cap: number,
+): LandStack | undefined => {
+    if (requested === undefined) return {regular: 0, merc: 0, cav: 0};
+    const wanted: LandStack = {
+        regular: requested.regular ?? 0,
+        merc: requested.merc ?? 0,
+        cav: requested.cav ?? 0,
+    };
+    if (Object.values(wanted).some((count) => !Number.isInteger(count) || count < 0)) return undefined;
+    if (landCount(wanted) > cap) return undefined;
+    if (wanted.regular > available.regular || wanted.merc > available.merc || wanted.cav > available.cav) return undefined;
+    return wanted;
+};
+
+export const armadaTransport = (G: VQGame, ctx: Ctx, args: {port: string; direction: "load" | "unload"} & ArmadaMoveArgs): void | typeof INVALID_MOVE => {
     if (ctx.phase !== "action" || power(G, ctx) !== "spain" || G.armada === undefined || !isSeaZone(G.armada.location) ||
         !navalAdjacent(G.armada.location, args.port) || !friendlyControlled(G, "spain", args.port) ||
         G.powers.spain.cp < 1) return INVALID_MOVE;
     const port = G.spaces[args.port];
     if (port === undefined) return INVALID_MOVE;
+    const auto = args.units === undefined && args.leaders === undefined;
+    const armadaLand = G.armada.land ?? {regular: 0, merc: 0, cav: 0};
     if (args.direction === "load") {
-        const source = port.land.spain;
-        if (source === undefined) return INVALID_MOVE;
-        const free = G.armada.strength - landCount(G.armada.land ?? {regular: 0, merc: 0, cav: 0});
-        if (free <= 0) return INVALID_MOVE;
-        const loaded: LandStack = {regular: 0, merc: 0, cav: 0};
-        let room = free;
-        for (const kind of ["regular", "merc", "cav"] as const) {
-            const take = Math.min(room, source[kind]);
-            loaded[kind] = take;
-            room -= take;
+        const source = port.land.spain ?? {regular: 0, merc: 0, cav: 0};
+        const leaders = requestedArmadaLeaders(args.leaders, armadaSpainLeaders(G, args.port), auto);
+        if (leaders === undefined) return INVALID_MOVE;
+        const free = G.armada.strength - landCount(armadaLand);
+        const cap = Math.min(free, leaders.length > 0 ? G.armada.strength : 5);
+        const loaded = args.units === undefined
+            ? (auto ? armadaTakeLand(source, cap) : {regular: 0, merc: 0, cav: 0})
+            : requestedArmadaLand(args.units, source, cap);
+        if (loaded === undefined || (landCount(loaded) === 0 && leaders.length === 0)) return INVALID_MOVE;
+        if (landCount(loaded) > 0) {
+            const target = G.armada.land ??= {regular: 0, merc: 0, cav: 0};
+            moveLandWithWalloons(source, target, loaded, {
+                sourceController: "spain", sourceLocation: args.port, targetController: "spain", targetLocation: "armada",
+            });
+            if (landCount(source) === 0) delete port.land.spain;
         }
-        if (landCount(loaded) === 0) return INVALID_MOVE;
-        moveLandWithWalloons(source, G.armada.land ??= {regular: 0, merc: 0, cav: 0}, loaded);
-        if (landCount(source) === 0) delete port.land.spain;
+        if (leaders.length > 0) moveLeaders(G, args.port, "armada", leaders);
     } else {
-        if (G.armada.land === undefined) return INVALID_MOVE;
-        const target = port.land.spain ?? {regular: 0, merc: 0, cav: 0};
-        addLandStackCounts(target, G.armada.land);
-        port.land.spain = target;
-        delete G.armada.land;
+        const leaders = requestedArmadaLeaders(args.leaders, G.armada.leaders ?? [], auto);
+        if (leaders === undefined) return INVALID_MOVE;
+        const cap = leaders.length > 0 ? G.armada.strength : 5;
+        const unloaded = args.units === undefined
+            ? (auto ? armadaTakeLand(armadaLand, cap) : {regular: 0, merc: 0, cav: 0})
+            : requestedArmadaLand(args.units, armadaLand, cap);
+        if (unloaded === undefined || (landCount(unloaded) === 0 && leaders.length === 0)) return INVALID_MOVE;
+        if (landCount(unloaded) > 0) {
+            const target = port.land.spain ?? {regular: 0, merc: 0, cav: 0};
+            addLandStackCounts(target, unloaded, {controller: "spain", sourceLocation: "armada", targetLocation: args.port});
+            port.land.spain = target;
+            for (const kind of ["regular", "merc", "cav"] as const) armadaLand[kind] -= unloaded[kind];
+            if (landCount(armadaLand) === 0) delete G.armada.land;
+            else G.armada.land = armadaLand;
+        }
+        if (leaders.length > 0) moveLeaders(G, "armada", args.port, leaders);
+        if (landCount(unloaded) > 0) triggerSpanishEntryWar(G, "spain", args.port, ctx);
     }
     if (!spend(G, "spain", 1, "armadaTransport")) return INVALID_MOVE;
     pushLog(G, `Spain uses Armada naval transport at ${SPACE_BY_ID[args.port].name}.`);
 };
 
-export const loadArmada = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
+export const loadArmada = (G: VQGame, ctx: Ctx, args?: ArmadaMoveArgs): void | typeof INVALID_MOVE => {
     if (ctx.phase !== "action" || power(G, ctx) !== "spain" || G.armada === undefined) return INVALID_MOVE;
     const port = G.spaces[G.armada.location];
     if (port === undefined || G.armada.location === "englishChannel" || !isPort(G.armada.location)) return INVALID_MOVE;
-    const stack = port.land.spain;
-    if (stack === undefined) return INVALID_MOVE;
+    const stack = port.land.spain ?? {regular: 0, merc: 0, cav: 0};
+    const auto = args === undefined || (args.units === undefined && args.leaders === undefined);
+    const available = armadaSpainLeaders(G, G.armada.location);
+    const leaders = requestedArmadaLeaders(args?.leaders, available, auto);
+    if (leaders === undefined) return INVALID_MOVE;
     const free = G.armada.strength - landCount(G.armada.land ?? {regular: 0, merc: 0, cav: 0});
-    if (free <= 0) return INVALID_MOVE;
-    const loaded: LandStack = {regular: 0, merc: 0, cav: 0};
-    let room = free;
-    for (const kind of ["regular", "merc", "cav"] as const) {
-        const take = Math.min(room, stack[kind]);
-        loaded[kind] = take;
-        room -= take;
+    const loaded = args?.units === undefined
+        ? (auto ? armadaTakeLand(stack, free) : {regular: 0, merc: 0, cav: 0})
+        : requestedArmadaLand(args.units, stack, free);
+    if (loaded === undefined || (landCount(loaded) === 0 && leaders.length === 0)) return INVALID_MOVE;
+    if (landCount(loaded) > 0) {
+        const target = G.armada.land ??= {regular: 0, merc: 0, cav: 0};
+        moveLandWithWalloons(stack, target, loaded, {
+            sourceController: "spain", sourceLocation: G.armada.location, targetController: "spain", targetLocation: "armada",
+        });
+        if (landCount(stack) === 0) delete port.land.spain;
     }
-    if (landCount(loaded) === 0) return INVALID_MOVE;
-    moveLandWithWalloons(stack, G.armada.land ??= {regular: 0, merc: 0, cav: 0}, loaded);
-    if (landCount(stack) === 0) delete port.land.spain;
-    pushLog(G, `Spain loads ${landCount(loaded)} land unit(s) onto the Armada.`);
+    if (leaders.length > 0) moveLeaders(G, G.armada.location, "armada", leaders);
+    pushLog(G, `Spain loads ${landCount(loaded)} land unit(s) and ${leaders.length} leader(s) onto the Armada.`);
 };
 
-export const unloadArmada = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
-    if (ctx.phase !== "action" || power(G, ctx) !== "spain" || G.armada?.land === undefined) return INVALID_MOVE;
+export const unloadArmada = (G: VQGame, ctx: Ctx, args?: ArmadaMoveArgs): void | typeof INVALID_MOVE => {
+    if (ctx.phase !== "action" || power(G, ctx) !== "spain" || G.armada === undefined ||
+        (G.armada.land === undefined && (G.armada.leaders ?? []).length === 0)) return INVALID_MOVE;
     const port = G.spaces[G.armada.location];
     if (port === undefined || !isPort(G.armada.location)) return INVALID_MOVE;
-    const stack = port.land.spain ?? {regular: 0, merc: 0, cav: 0};
-    addLandStackCounts(stack, G.armada.land);
-    port.land.spain = stack;
-    delete G.armada.land;
-    pushLog(G, "Spain unloads the Armada's land units into port.");
+    const armadaLand = G.armada.land ?? {regular: 0, merc: 0, cav: 0};
+    const auto = args === undefined || (args.units === undefined && args.leaders === undefined);
+    const leaders = requestedArmadaLeaders(args?.leaders, G.armada.leaders ?? [], auto);
+    if (leaders === undefined) return INVALID_MOVE;
+    const unloaded = args?.units === undefined
+        ? (auto ? {regular: armadaLand.regular, merc: armadaLand.merc, cav: armadaLand.cav} : {regular: 0, merc: 0, cav: 0})
+        : requestedArmadaLand(args.units, armadaLand, landCount(armadaLand));
+    if (unloaded === undefined || (landCount(unloaded) === 0 && leaders.length === 0)) return INVALID_MOVE;
+    if (landCount(unloaded) > 0) {
+        const stack = port.land.spain ?? {regular: 0, merc: 0, cav: 0};
+        addLandStackCounts(stack, unloaded, {controller: "spain", sourceLocation: "armada", targetLocation: G.armada.location});
+        port.land.spain = stack;
+        for (const kind of ["regular", "merc", "cav"] as const) armadaLand[kind] -= unloaded[kind];
+        if (landCount(armadaLand) === 0) delete G.armada.land;
+        else G.armada.land = armadaLand;
+    }
+    if (leaders.length > 0) moveLeaders(G, "armada", G.armada.location, leaders);
+    pushLog(G, `Spain unloads ${landCount(unloaded)} land unit(s) and ${leaders.length} leader(s) from the Armada.`);
 };
 
 export const upgradeArmada = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
@@ -4491,6 +4620,8 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
         resolveSeaBeggars(G, ctx, target);
     } else if (handler === "jeanneOfNavarre") {
         resolveJeanne(G, ctx, target);
+    } else if (handler === "reiters") {
+        resolveReitersEvent(G, p, target);
     } else if (handler === "card025") {
         resolveUnrestInRealm(G, target);
     } else if (handler === "diplomaticFauxPas") {
@@ -4729,7 +4860,7 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         return INVALID_MOVE;
     }
     if (args.asEvent === true && timedResponseCard && !isBeaconFires && !tutorialEvent && G.cardWindow?.kind !== "response" &&
-        !["experiencedNavigator", "maryQueenOfScots", "sirEdwardStafford", "scurvy", "storms", "spanishFury", "sack", "dragutFalls", "gregorianCalendar", "borderReivers", "jeanneOfNavarre", "sultansHarem"].includes(cardHandler)) {
+        !["experiencedNavigator", "maryQueenOfScots", "sirEdwardStafford", "scurvy", "storms", "spanishFury", "sack", "dragutFalls", "gregorianCalendar", "borderReivers", "jeanneOfNavarre", "sultansHarem", "reiters"].includes(cardHandler)) {
         return INVALID_MOVE;
     }
     if (args.asEvent === true && (cardHandler === "scurvy" || cardHandler === "storms")) {
@@ -5321,7 +5452,7 @@ export const declareWar = (G: VQGame, ctx: Ctx, args: { target: Power }): void |
         return INVALID_MOVE;
     }
     if (G.majorInfluence?.[target] && ownerOf(G, target) === undefined) resolveMajorDiplomacy(G, ctx, target, p);
-    setWar(G, p, target);
+    setWar(G, p, target, ctx);
     pushLog(G, `${powerLabel(p)} pays ${cost} CP for the declaration of war.`);
 };
 
@@ -5454,7 +5585,7 @@ const WINTER_LOSS_KIND_NAMES: Record<"regular" | "merc" | "cav", string> = {
     cav: "cavalry",
 };
 
-const WINTER_NAVAL_KIND_NAMES: Record<keyof NavalStack, string> = {
+const WINTER_NAVAL_KIND_NAMES: Record<NavalKind, string> = {
     galley: "galley",
     galleon: "galleon",
     racebuilt: "race-built galleon",
@@ -5476,23 +5607,28 @@ const winterLossChoicesRemain = (G: VQGame, p: Power): boolean =>
  * Morisco regulars removed with card #28) likewise accepts only "auto": those
  * units left play with the card and cannot be exchanged for other types.
  */
-export const chooseWinterLoss = (G: VQGame, ctx: Ctx, args: {space: string; kind: keyof LandStack | "auto"}): void | typeof INVALID_MOVE => {
+export const chooseWinterLoss = (G: VQGame, ctx: Ctx, args: {space: string; kind: LandKind | "auto"}): void | typeof INVALID_MOVE => {
     if (ctx.phase !== "cardDraw") return INVALID_MOVE;
     if (moveError(G, "chooseWinterLoss", args)) return INVALID_MOVE;
     const p = power(G, ctx);
     if (ctx.playerID !== undefined && ctx.playerID !== null && ownerOf(G, p) !== ctx.playerID) return INVALID_MOVE;
     const pending = (G.winterLossChoices ?? []).find((entry) => entry.power === p && entry.space === args.space);
     if (pending === undefined) return INVALID_MOVE;
+    const controller = pending.controller ?? p;
     if (args.kind !== "auto") {
         if (pending.confirmOnly) return INVALID_MOVE;
         if (args.kind !== "regular" && args.kind !== "merc" && args.kind !== "cav") return INVALID_MOVE;
-        const stack = G.spaces[args.space]?.land[p];
+        const stack = G.spaces[args.space]?.land[controller];
         if (stack === undefined || stack[args.kind] < pending.amount) return INVALID_MOVE;
         // Put the automatic losses back, then take the chosen type instead.
+        if (pending.removed.sources !== undefined) {
+            addLandSourceCounts(stack, controller, args.space,
+                pending.removed.sources.map((source) => ({...source})));
+        }
         for (const kind of ["regular", "merc", "cav"] as const) stack[kind] += pending.removed[kind];
-        stack[args.kind] -= pending.amount;
-        cleanupLand(G, args.space, p);
-        pushLog(G, `${powerLabel(p)} loses ${pending.amount} ${WINTER_LOSS_KIND_NAMES[args.kind]} unit(s) in ${SPACE_BY_ID[args.space].name} to winter attrition.`);
+        takeLandUnitsFromStack(G, args.space, controller, args.kind, pending.amount);
+        cleanupLand(G, args.space, controller);
+        pushLog(G, `${controller === p ? powerLabel(p) : controllerLabel(controller)} loses ${pending.amount} ${WINTER_LOSS_KIND_NAMES[args.kind]} unit(s) in ${SPACE_BY_ID[args.space].name} to winter attrition.`);
     } else if (pending.confirmOnly) {
         pushLog(G, `${powerLabel(p)} confirms the Morisco removal in ${SPACE_BY_ID[args.space].name}.`);
     } else {
@@ -5509,7 +5645,7 @@ export const chooseWinterLoss = (G: VQGame, ctx: Ctx, args: {space: string; kind
  * declares which ship type the owner attributes the loss to, and "auto" keeps
  * the automatic composition. The elimination itself cannot be reversed.
  */
-export const chooseWinterNavalLoss = (G: VQGame, ctx: Ctx, args: {zone: string; kind: keyof NavalStack | "auto"}): void | typeof INVALID_MOVE => {
+export const chooseWinterNavalLoss = (G: VQGame, ctx: Ctx, args: {zone: string; kind: NavalKind | "auto"}): void | typeof INVALID_MOVE => {
     if (ctx.phase !== "cardDraw") return INVALID_MOVE;
     if (moveError(G, "chooseWinterNavalLoss", args)) return INVALID_MOVE;
     const p = power(G, ctx);
@@ -5825,16 +5961,17 @@ export const loanNaval = (G: VQGame, ctx: Ctx, args: {target: Power; fromPort: s
     }
     const source = G.spaces[args.fromPort].naval[p];
     if (source === undefined || source[args.kind] < 1) return INVALID_MOVE;
-    source[args.kind] -= 1;
-    if (source.galley + source.galleon + source.racebuilt + source.corsair === 0) delete G.spaces[args.fromPort].naval[p];
-    const target = G.spaces[args.toPort].naval[args.target] ?? {galley: 0, galleon: 0, racebuilt: 0, corsair: 0};
-    target[args.kind] += 1;
-    G.spaces[args.toPort].naval[args.target] = target;
+    const provenance = takeNavalUnitsFromStack(G, args.fromPort, p, args.kind, 1);
+    const loaned = provenance[0];
+    if (loaned === undefined) return INVALID_MOVE;
+    cleanupNaval(G, args.fromPort, p);
+    addNavalUnitsWithSource(G, args.toPort, args.target, args.kind, 1, loaned.owner, loaned.origin);
     if (args.leader !== undefined) {
         moveLeaders(G, args.fromPort, args.toPort, [args.leader]);
         G.leaders[args.leader].loanedTo = args.target;
     }
     G.loanedNaval = [...(G.loanedNaval ?? []), {lender: p, borrower: args.target, kind: args.kind, fromPort: args.fromPort, toPort: args.toPort,
+        ...(loaned.origin !== undefined ? {origin: loaned.origin} : {}),
         ...(args.leader !== undefined ? {leader: args.leader} : {})}];
     pushLog(G, `${powerLabel(p)} loans one ${args.kind} to ${powerLabel(args.target)}.`);
 };
@@ -6048,7 +6185,9 @@ export const springDeploy = (G: VQGame, ctx: Ctx, args: { from: string; to: stri
     if (G.scenario === "tutorial") {
         const available = G.spaces[args.from].land[p];
         if (!available) return INVALID_MOVE;
-        const stack = args.units ? {regular: args.units.regular ?? 0, merc: args.units.merc ?? 0, cav: args.units.cav ?? 0} : {...available};
+        const stack = args.units
+            ? {regular: args.units.regular ?? 0, merc: args.units.merc ?? 0, cav: args.units.cav ?? 0}
+            : {regular: available.regular, merc: available.merc, cav: available.cav};
         const availableLeaders = G.spaces[args.from].leaders.filter((id) => LEADER_BY_ID[id]?.power === p && leaderIsArmy(id));
         const leaders = args.leaders ?? availableLeaders.slice(0, 2);
         const capacity = formationCapacity(leaders);
@@ -6080,7 +6219,9 @@ export const springDeploy = (G: VQGame, ctx: Ctx, args: { from: string; to: stri
         }
         if (!reachable) return INVALID_MOVE;
         const target = ensureLand(G, to, p);
-        moveLandWithWalloons(available, target, stack);
+        moveLandWithWalloons(available, target, stack, {
+            sourceController: p, sourceLocation: args.from, targetController: p, targetLocation: to,
+        });
         moveLeaders(G, args.from, to, leaders);
         G.springDone.push(p);
         return;
@@ -6147,7 +6288,9 @@ export const springDeploy = (G: VQGame, ctx: Ctx, args: { from: string; to: stri
     }
     if (!reachable) return INVALID_MOVE;
     const target = ensureLand(G, to, p);
-    moveLandWithWalloons(source, target, stack);
+    moveLandWithWalloons(source, target, stack, {
+        sourceController: p, sourceLocation: args.from, targetController: p, targetLocation: to,
+    });
     cleanupLand(G, args.from, p);
     moveLeaders(G, args.from, to, leaders);
     G.springDone.push(p);
@@ -6210,8 +6353,12 @@ export const recruit = (G: VQGame, ctx: Ctx, args: { space: string; kind: "regul
     // counters, and no mercenaries or cavalry at all.
     if (!canBuildInNetherlands(G, p, def, args.kind)) return INVALID_MOVE;
     // Rule 17.1: regulars, mercenaries and Ottoman cavalry share one pool,
-    // including units on foreign wars and the Spanish Armada.
-    if (landForceCount(G, p) >= REGULAR_LIMITS[p]) return INVALID_MOVE;
+    // including units on foreign wars and the Spanish Armada.  The Protestant
+    // pool is split between Huguenot and Dutch counters (23.6).
+    if (p === "protestant") {
+        const origin = protestantOriginForSpace(space);
+        if (protestantLandCountByOrigin(G, origin) >= PROTESTANT_LAND_LIMITS[origin]) return INVALID_MOVE;
+    } else if (landForceCount(G, p) >= REGULAR_LIMITS[p]) return INVALID_MOVE;
     const recruitCost = args.kind === "regular" ? 2 : 1;
     const action = "recruit" + args.kind[0].toUpperCase() + args.kind.slice(1);
     const paid = args.kind === "merc" ? spendInfluenceOrMerc(G, p, recruitCost, action) : spend(G, p, recruitCost, action);
@@ -6227,7 +6374,7 @@ export const recruit = (G: VQGame, ctx: Ctx, args: { space: string; kind: "regul
     pushLog(G, `${powerLabel(p)} recruits 1 ${args.kind} in ${def.name}.`);
 };
 
-export const buildNaval = (G: VQGame, ctx: Ctx, args: { port: string; kind: keyof NavalStack }): void | typeof INVALID_MOVE => {
+export const buildNaval = (G: VQGame, ctx: Ctx, args: { port: string; kind: NavalKind }): void | typeof INVALID_MOVE => {
     if (moveError(G, "buildNaval", args)) return INVALID_MOVE;
     if (ctx.phase !== "action") {
         return INVALID_MOVE;
@@ -6281,8 +6428,13 @@ export const buildNaval = (G: VQGame, ctx: Ctx, args: { port: string; kind: keyo
         return INVALID_MOVE;
     }
     // Rule 17.1/17.3: every ship type and the rebuild delay share one pool.
+    // Protestant ships draw from separate Huguenot (2) and Dutch (2) galleon
+    // pools (23.6 / 5.4).
     if (isMinorPort) {
         if (navalPoolUsed(G, minorBn!) >= (MINOR_NAVAL_LIMITS[minorBn!] ?? 4)) return INVALID_MOVE;
+    } else if (p === "protestant") {
+        const origin = protestantOriginForSpace(port);
+        if (protestantNavalCountByOrigin(G, origin) >= PROTESTANT_NAVAL_LIMITS[origin]) return INVALID_MOVE;
     } else if (navalPoolUsed(G, p) >= NAVAL_LIMITS[p]) {
         return INVALID_MOVE;
     }
@@ -6371,7 +6523,7 @@ export const chooseMajorActivation = (G: VQGame, ctx: Ctx, args: {joinDefense?: 
     if (!activateMajor(G, ctx, pending.power, pending.ally, {
         war: args.war, defense: args.joinDefense ? pending.aggressor : undefined,
     })) return INVALID_MOVE;
-    if (pending.aggressor) setWar(G, pending.power, pending.aggressor);
+    if (pending.aggressor) setWar(G, pending.power, pending.aggressor, ctx);
     delete G.pendingActivation;
     eventsOf(ctx).endStage();
 };
@@ -6696,7 +6848,7 @@ export const settleColony = (G: VQGame, ctx: Ctx, args: {captain: string; settle
 export const commitForeignWarForce = (
     G: VQGame,
     ctx: Ctx,
-    args: {units: {space: string; kind: keyof LandStack}[]; leaderId?: string},
+    args: {units: {space: string; kind: LandKind}[]; leaderId?: string},
 ): void | typeof INVALID_MOVE => {
     if (ctx.phase !== "action") return INVALID_MOVE;
     const pending = G.pendingForeignWar;
@@ -6722,7 +6874,7 @@ export const commitForeignWarForce = (
         selectionCounts.set(key, (selectionCounts.get(key) ?? 0) + 1);
     }
     for (const [key, count] of selectionCounts) {
-        const [spaceId, kind] = key.split(":") as [string, keyof LandStack];
+        const [spaceId, kind] = key.split(":") as [string, LandKind];
         const space = G.spaces[spaceId];
         if (space === undefined || space.siege !== undefined || (space.land[p]?.[kind] ?? 0) < count) return INVALID_MOVE;
     }
@@ -6733,7 +6885,7 @@ export const commitForeignWarForce = (
             !Object.values(G.spaces).some((s) => s.leaders.includes(args.leaderId!))) return INVALID_MOVE;
     }
     for (const [key, count] of selectionCounts) {
-        const [spaceId, kind] = key.split(":") as [string, keyof LandStack];
+        const [spaceId, kind] = key.split(":") as [string, LandKind];
         const space = G.spaces[spaceId];
         const stack = space.land[p]!;
         stack[kind] -= count;
@@ -6762,7 +6914,7 @@ export const autoResolveForeignWarForce = (G: VQGame): boolean => {
     const pending = G.foreignWars[G.pendingForeignWar?.power ?? "ottoman"];
     const beneficiary = G.pendingForeignWar?.power;
     if (beneficiary === undefined || pending?.status !== "setup") return false;
-    const units: {space: string; kind: keyof LandStack}[] = [];
+    const units: {space: string; kind: LandKind}[] = [];
     for (const [spaceId, state] of Object.entries(G.spaces)) {
         if (state.siege !== undefined) continue;
         for (const kind of ["regular", "merc", "cav"] as const) {
@@ -6845,7 +6997,7 @@ export const fightForeignWar = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE
 export const reinforceForeignWar = (
     G: VQGame,
     ctx: Ctx,
-    args: {kind: keyof LandStack},
+    args: {kind: LandKind},
 ): void | typeof INVALID_MOVE => {
     if (ctx.phase !== "action") return INVALID_MOVE;
     const p = power(G, ctx);
@@ -6935,11 +7087,11 @@ export const navalTransport = (G: VQGame, ctx: Ctx, args: {from: string; to: str
     // Rule 9.5: Spain may not enter Ireland/Scotland until the England-Spain
     // DOW cost is 3 CP or less; entry then triggers that war immediately.
     if (spanishEntryRestricted(G, p, args.to)) return INVALID_MOVE;
-    triggerSpanishEntryWar(G, p, args.to);
+    triggerSpanishEntryWar(G, p, args.to, ctx);
     // Rule 9.4: "English troops entering the Netherlands (unless allied with
     // Spain)".
     if (p === "england" && SPACE_BY_ID[args.to]?.area === "netherlands" && !allied(G, "england", "spain")) {
-        if (!atWar(G, "england", "spain")) setWar(G, "england", "spain");
+        if (!atWar(G, "england", "spain")) setWar(G, "england", "spain", ctx);
     }
     const transportCost = args.zones.length + 1 - (inland !== undefined ? 1 : 0);
     const stack = {regular: args.units.regular ?? 0, merc: args.units.merc ?? 0, cav: args.units.cav ?? 0};
@@ -6960,7 +7112,9 @@ export const navalTransport = (G: VQGame, ctx: Ctx, args: {from: string; to: str
     if (offerActionResponse(G, ctx, "navalTransport", args)) return;
     if (!spend(G, p, transportCost, "navalTransport")) return INVALID_MOVE;
     const target = ensureLand(G, args.to, p);
-    moveLandWithWalloons(source, target, stack);
+    moveLandWithWalloons(source, target, stack, {
+        sourceController: p, sourceLocation: args.from, targetController: p, targetLocation: args.to,
+    });
     moveLeaders(G, args.from, args.to, leaders);
     G.navalTransportImpulse = G.impulse;
     pushLog(G, `${powerLabel(p)} transports ${landCount(stack)} units from ${args.from} to ${args.to}.`);
@@ -7028,7 +7182,6 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
     // Rule 5.2: a Move action moves one formation, which may not contain more
     // land units than the Command Ratings of its leaders allow.
     if (landCount(stack) > formationCapacity(leaders)) return INVALID_MOVE;
-    if (G.lostBattleImpulse?.impulse === G.impulse && G.lostBattleImpulse.owners.includes(unitPower)) return INVALID_MOVE;
     if (spaceHasEnemyLand(G, p, from) && G.spaces[from].siege !== undefined && !besiegerOwners(G, from).includes(p)) {
         // Units under siege may not move out.
         return INVALID_MOVE;
@@ -7059,9 +7212,9 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
     // printed trigger list reads "English troops entering the Netherlands
     // (unless allied with Spain)", so an alliance suppresses it.
     if (spanishEntryRestricted(G, p, to)) return INVALID_MOVE;
-    triggerSpanishEntryWar(G, p, to);
+    triggerSpanishEntryWar(G, p, to, ctx);
     if (p === "england" && SPACE_BY_ID[to]?.area === "netherlands" && !allied(G, "england", "spain")) {
-        if (!atWar(G, "england", "spain")) setWar(G, "england", "spain");
+        if (!atWar(G, "england", "spain")) setWar(G, "england", "spain", ctx);
     }
     const canEnter = friendlyControlled(G, p, to)
         || destControl === "independent"
@@ -7088,7 +7241,9 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
     const intercepted = !isRelief && attemptLandInterception(G, ctx, p, from, to);
     const tgt = ensureLand(G, to, unitPower);
     if (!leadersOnly) {
-        moveLandWithWalloons(source!, tgt, stack);
+        moveLandWithWalloons(source!, tgt, stack, {
+            sourceController: unitPower, sourceLocation: from, targetController: unitPower, targetLocation: to,
+        });
         if (landCount(source!) === 0) delete G.spaces[from].land[unitPower];
     }
     if (p === "ottoman" && unitPower === "ottoman" && G.morisco?.space === from &&
@@ -7213,7 +7368,7 @@ export const resumeLandArrival = (G: VQGame, ctx: Ctx, arrival: Extract<Settleme
                 if (st !== undefined) {
                     delete G.spaces[to].land[unitPower];
                     const back = ensureLand(G, from, unitPower);
-                    addLandStackCounts(back, st);
+                    addLandStackCounts(back, st, {controller: unitPower, sourceLocation: to, targetLocation: from});
                     for (const id of leaders) {
                         G.spaces[to].leaders = G.spaces[to].leaders.filter((x) => x !== id);
                         G.spaces[from].leaders.push(id);
@@ -7256,6 +7411,23 @@ export const resolveNavalArrival = (G: VQGame, ctx: Ctx, p: Power, to: string, h
     } else {
         resolveNavalCombat(G, ctx, to, p, hit, true);
     }
+};
+
+/**
+ * Drain one queued rule 9.4 immediate naval battle.  The settlement flow calls
+ * this only when no other pending interaction remains, so the automatic
+ * full-game naval battle resolution mirrors every other full-game naval fight.
+ */
+export const resolvePendingWarNavalBattle = (G: VQGame, ctx: Ctx): void => {
+    const queue = G.pendingWarNavalBattles;
+    if (queue === undefined || queue.length === 0) return;
+    const next = queue.shift()!;
+    if (queue.length === 0) delete G.pendingWarNavalBattles;
+    const present = (power: Power): boolean =>
+        navalCount(G.seaZones[next.location].naval[power]) > 0 ||
+        (power === "spain" && G.armada?.location === next.location);
+    if (!present(next.attacker) || !present(next.defender)) return;
+    resolveNavalCombatEnemy(G, ctx, next.location, next.attacker, next.defender);
 };
 
 const finishNavalMove = (
@@ -7320,26 +7492,32 @@ export const moveNaval = (G: VQGame, ctx: Ctx, args: NavalMoveOrder | {fleets: N
     // Rule 9.5: a Spanish squadron sailing into an Irish or Scottish port is an
     // immediate war trigger; the entry itself is already gated above by
     // `canMoveNavalTo`, so this only records the war.
-    for (const {to} of fleets) triggerSpanishEntryWar(G, p, to);
+    for (const {to} of fleets) triggerSpanishEntryWar(G, p, to, ctx);
     const location = (id: string) => isSeaZone(id) ? G.seaZones[id as keyof VQGame["seaZones"]] : G.spaces[id];
     // Snapshot and remove every departing stack before adding arrivals. This
     // prevents a fleet from moving twice through another declared origin.
-    const departures = fleets.map(({from, to}) => ({
-        from, to,
-        stack: location(from).naval[p] ? {...location(from).naval[p]!} : undefined,
-        leaders: location(from).leaders.filter((id) => leaderPower(G, id) === p && leaderIsNaval(id)),
-        armada: p === "spain" && G.armada?.location === from,
-        destinationHadEnemy: ownersWithNaval(G, to).some((owner) => !friendlyController(G, p, owner)),
-        destinationHadFriendly: ownersWithNaval(G, to).some((owner) => friendlyController(G, p, owner)),
-    }));
+    const departures = fleets.map(({from, to}) => {
+        const stack = location(from).naval[p];
+        return {
+            from, to,
+            sources: stack === undefined
+                ? []
+                : navalSourcesOfStack(from, p, stack).map((entry) => ({...entry})),
+            leaders: location(from).leaders.filter((id) => leaderPower(G, id) === p && leaderIsNaval(id)),
+            armada: p === "spain" && G.armada?.location === from,
+            destinationHadEnemy: ownersWithNaval(G, to).some((owner) => !friendlyController(G, p, owner)),
+            destinationHadFriendly: ownersWithNaval(G, to).some((owner) => friendlyController(G, p, owner)),
+        };
+    });
     for (const {from, leaders} of departures) {
         delete location(from).naval[p];
         location(from).leaders = location(from).leaders.filter((id) => !leaders.includes(id));
     }
-    for (const {from, to, stack, leaders, armada} of departures) {
-        if (stack !== undefined) {
-            const target = ensureNaval(G, to, p);
-            for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) target[kind] += stack[kind];
+    for (const {from, to, sources, leaders, armada} of departures) {
+        for (const entry of sources) {
+            for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                if (entry[kind] > 0) addNavalUnitsWithSource(G, to, p, kind, entry[kind], entry.owner, entry.origin);
+            }
         }
         for (const id of leaders) {
             location(to).leaders.push(id);
@@ -7574,7 +7752,7 @@ export const chooseWithdraw = (G: VQGame, ctx: Ctx, args: {withdraw: boolean}): 
     if (stack !== undefined) {
         delete state.land[owner];
         const back = ensureLand(G, pending.origin, owner);
-        addLandStackCounts(back, stack);
+        addLandStackCounts(back, stack, {controller: owner, sourceLocation: pending.space, targetLocation: pending.origin});
         for (const id of state.leaders.filter((leader) => LEADER_BY_ID[leader]?.power === owner)) {
             state.leaders = state.leaders.filter((leader) => leader !== id);
             G.spaces[pending.origin].leaders.push(id);
@@ -7602,7 +7780,9 @@ export const continueMove = (G: VQGame, ctx: Ctx, args: {to: string}): void | ty
     const source = G.spaces[pending.space].land[owner];
     if (source === undefined || source.regular < pending.units.regular || source.merc < pending.units.merc || source.cav < pending.units.cav) return INVALID_MOVE;
     const target = ensureLand(G, args.to, owner);
-    moveLandWithWalloons(source, target, pending.units);
+    moveLandWithWalloons(source, target, pending.units, {
+        sourceController: owner, sourceLocation: pending.space, targetController: owner, targetLocation: args.to,
+    });
     if (landCount(source) === 0) delete G.spaces[pending.space].land[owner];
     for (const id of pending.leaders) {
         G.spaces[pending.space].leaders = G.spaces[pending.space].leaders.filter((leader) => leader !== id);
@@ -7620,7 +7800,9 @@ export const stopContinue = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE =>
     const source = G.spaces[pending.space].land[owner];
     if (source === undefined) return INVALID_MOVE;
     const target = ensureLand(G, pending.origin, owner);
-    moveLandWithWalloons(source, target, pending.units);
+    moveLandWithWalloons(source, target, pending.units, {
+        sourceController: owner, sourceLocation: pending.space, targetController: owner, targetLocation: pending.origin,
+    });
     if (landCount(source) === 0) delete G.spaces[pending.space].land[owner];
     for (const id of pending.leaders) {
         G.spaces[pending.space].leaders = G.spaces[pending.space].leaders.filter((leader) => leader !== id);
