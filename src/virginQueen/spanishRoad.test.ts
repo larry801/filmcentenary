@@ -104,9 +104,15 @@ describe("Spanish Road (card #3)", () => {
 
     it("cannot route through enemy units or a space in unrest", () => {
         const G = ready();
-        // Leave Florence as the only route out of Milan toward Rome.
-        for (const id of ["turin", "genoa", "venice", "innsbruck"]) G.spaces[id].unrest = true;
-        for (const id of ["florence", "rome"]) {
+        // Only the printed Milan-Pavia-Florence-Sienna-Rome corridor is usable.
+        for (const state of Object.values(G.spaces)) {
+            state.unrest = true;
+            state.land = {};
+            state.naval = {};
+            state.leaders = [];
+            delete state.siege;
+        }
+        for (const id of ["milan", "pavia", "florence", "sienna", "rome"]) {
             G.spaces[id].control = "spain";
             G.spaces[id].land = {};
             G.spaces[id].naval = {};
@@ -114,6 +120,7 @@ describe("Spanish Road (card #3)", () => {
             G.spaces[id].unrest = false;
             G.spaces[id].siege = undefined;
         }
+        G.spaces.milan.land.spain = {regular: 2, merc: 0, cav: 0};
 
         expect(playCard(G, context(), {cardId: "vq-003", asEvent: true})).toBeUndefined();
         G.spaces.florence.land = {protestant: {regular: 1, merc: 0, cav: 0}};

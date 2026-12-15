@@ -21,6 +21,8 @@ const prepare = (G: VQGame): void => {
     G.spaces.antwerp.land.spain = {regular: 1, merc: 0, cav: 0};
     G.spaces.antwerp.land.france = {regular: 6, merc: 0, cav: 0};
     G.spaces.brussels.control = "france";
+            G.spaces.mons.control = "france";
+            G.spaces.mons.unrest = false;
     G.spaces.brussels.unrest = false;
     G.spaces.flushing.control = "spain";
     delete G.seaZones.northSea.naval.france;
@@ -36,6 +38,8 @@ const attackerDice = (withCard: boolean): number => {
     G.spaces.ghent.land.spain = {regular: 1, merc: 0, cav: 0};
     G.spaces.ghent.land.france = {regular: 6, merc: 0, cav: 0};
     G.spaces.brussels.control = "france";
+            G.spaces.mons.control = "france";
+            G.spaces.mons.unrest = false;
     G.spaces.brussels.unrest = false;
     G.powers.spain.cards = [];
     G.powers.france.cp = 10;

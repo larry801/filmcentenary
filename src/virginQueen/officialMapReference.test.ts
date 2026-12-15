@@ -7,9 +7,10 @@ import {
 
 describe("VASSAL official map reference data", () => {
     it("contains all Europe-map region centres and the world settlements", () => {
-        expect(VQ_MAP_REGIONS).toHaveLength(183);
+        expect(VQ_MAP_REGIONS).toHaveLength(184);
         expect(VQ_MAP_REGIONS.slice(0, VQ_MAP_EUROPE_REGION_COUNT).map((region) => region.name)).toContain("Shrewsbury");
         expect(VQ_MAP_REGIONS.slice(0, VQ_MAP_EUROPE_REGION_COUNT).map((region) => region.name)).toContain("Valladolid");
+        expect(VQ_MAP_REGIONS.slice(0, VQ_MAP_EUROPE_REGION_COUNT).map((region) => region.name)).toContain("Augsburg");
         const names = new Set(VQ_MAP_REGIONS.map((region) => region.name));
         expect(names.size).toBe(VQ_MAP_REGIONS.length);
         for (const region of VQ_MAP_REGIONS) {

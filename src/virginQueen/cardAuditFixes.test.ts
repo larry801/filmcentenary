@@ -125,18 +125,18 @@ describe("#44 Sack! compensates every defending power", () => {
         G.spaces.portsmouth.control = "england";
         G.spaces.portsmouth.fortress = true;
         // Dover is defended by both France and the Protestant.
-        G.spaces.dover.control = "france";
-        G.spaces.dover.fortress = true;
-        G.spaces.dover.land = {
+        G.spaces.bristol.control = "france";
+        G.spaces.bristol.fortress = true;
+        G.spaces.bristol.land = {
             france: {regular: 0, merc: 0, cav: 0},
             protestant: {regular: 1, merc: 0, cav: 0},
         };
-        G.spaces.dover.siege = undefined;
+        G.spaces.bristol.siege = undefined;
         G.lastCapture = {space: "portsmouth", attacker: "england", impulse: G.impulse};
 
         expect(playCard(G, ctx("2"), {cardId: "vq-044", asEvent: true, target: "portsmouth"})).toBeUndefined();
 
-        expect(G.spaces.dover.control).toBe("england");
+        expect(G.spaces.bristol.control).toBe("england");
         expect(G.powers.france.marriageCardModifier).toBe(1);
         expect(G.powers.protestant.marriageCardModifier).toBe(1);
     });

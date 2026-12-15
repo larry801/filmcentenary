@@ -55,12 +55,15 @@ describe("winter return home (rule 20.4)", () => {
 
     it("eliminates a squadron when its power controls no port", () => {
         const G = game();
-        G.seaZones.adriatic.naval.hre = {galley: 0, galleon: 2, racebuilt: 0, corsair: 0};
+        // Trieste is the HRE port on the printed map; make it unavailable so
+        // this test still exercises the no-port rule.
+        G.spaces.trieste.control = "independent";
+        G.seaZones.tyrrhenian.naval.hre = {galley: 0, galleon: 2, racebuilt: 0, corsair: 0};
 
         winter(G, context());
 
-        expect(navalCount(G.seaZones.adriatic.naval.hre)).toBe(0);
-        expect(G.log.join("\n")).toContain("神圣罗马帝国 fleet in Adriatic Sea has no port");
+        expect(navalCount(G.seaZones.tyrrhenian.naval.hre)).toBe(0);
+        expect(G.log.join("\n")).toContain("神圣罗马帝国 fleet in Tyrrhenian Sea has no port");
     });
 
     it("loses half of a land stack, rounded up, when no clean winter path exists", () => {

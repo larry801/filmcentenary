@@ -1,5 +1,6 @@
 import {Controller, SeaZoneID, SpaceDef, SpaceKind} from "../constant/general";
 import {SPACE_NAME_ZH} from "../constant/names";
+import {PRINT_MAP_ADDITIONS, PRINT_MAP_LEGACY_LINKS, PRINT_MAP_OFFICIAL_IDS, PRINT_MAP_OFFICIAL_LINKS} from "./print-map";
 import {
     LAND_LINKS,
     SEA_ZONE_BY_ID,
@@ -20,7 +21,7 @@ import {
 export interface OfficialSpaceDef extends SpaceDef {
     /** True when the connection/position is a reconstruction, not printed data. */
     approximate?: boolean;
-    source?: "reconstruction" | "scenario-book";
+    source?: "reconstruction" | "scenario-book" | "vassal-map";
     /** Name used by the Scenario Book when it differs from the runtime id. */
     officialName?: string;
 }
@@ -30,8 +31,10 @@ export interface OfficialLandLink {
     b: string;
     pass: boolean;
     approximate: boolean;
-    source: "reconstruction" | "scenario-book";
+    source: "reconstruction" | "scenario-book" | "vassal-map";
 }
+
+const officialPrintIds = new Set(PRINT_MAP_OFFICIAL_IDS);
 
 const extra = (
     id: string,
@@ -288,10 +291,14 @@ export const OFFICIAL_SPACES: OfficialSpaceDef[] = [
                     : s.id === "tripoli"
                       ? "Djerba/Tripoli"
                       : undefined,
-            source: "reconstruction" as const,
+            source: officialPrintIds.has(s.id) ? "vassal-map" as const : "reconstruction" as const,
+            approximate: !officialPrintIds.has(s.id),
         };
     }),
-    ...ADDITIONAL_SPACES,
+    ...ADDITIONAL_SPACES.map((s) => officialPrintIds.has(s.id)
+        ? {...s, source: "vassal-map" as const, approximate: false}
+        : s),
+    ...PRINT_MAP_ADDITIONS.map((s) => ({...s, source: "vassal-map" as const, approximate: false})),
 ];
 
 export const OFFICIAL_SPACE_BY_ID: Record<string, OfficialSpaceDef> = Object.fromEntries(
@@ -299,21 +306,19 @@ export const OFFICIAL_SPACE_BY_ID: Record<string, OfficialSpaceDef> = Object.fro
 );
 
 const rawOfficialLandLinks: OfficialLandLink[] = [
-    ...LAND_LINKS.filter(([a, b]) => !REPLACED_SPACE_IDS.has(a) && !REPLACED_SPACE_IDS.has(b)).map(
-        ([a, b, pass]) => ({
-            a,
-            b,
-            pass: pass === true,
-            approximate: false,
-            source: "reconstruction" as const,
-        }),
-    ),
-    ...ADDITIONAL_LINKS.map(([a, b, pass]) => ({
-        a,
-        b,
-        pass: pass === true,
+    ...PRINT_MAP_OFFICIAL_LINKS.map((link) => ({
+        a: link.a,
+        b: link.b,
+        pass: link.pass,
+        approximate: false,
+        source: "vassal-map" as const,
+    })),
+    ...PRINT_MAP_LEGACY_LINKS.map((link) => ({
+        a: link.a,
+        b: link.b,
+        pass: link.pass,
         approximate: true,
-        source: "scenario-book" as const,
+        source: "reconstruction" as const,
     })),
 ];
 
