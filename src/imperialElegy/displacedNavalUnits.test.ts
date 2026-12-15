@@ -160,6 +160,15 @@ describe("19.11 the ships leave the port at once", () => {
   });
 });
 
+const resolveRetreat = (G: ImperialElegyState): void => {
+  let guard = 0;
+  while (G.pending?.kind === "combatRetreat" && guard < 20) {
+    guard += 1;
+    const pending = G.pending;
+    expect(resolvePending(G, makeCtx([], seat(pending.power)), pending.options[0].id)).toBeUndefined();
+  }
+};
+
 // Deferral: the action finishes first
 
 describe("19.11 resolves after the action, not during the move", () => {
@@ -178,6 +187,7 @@ describe("19.11 resolves after the action, not during the move", () => {
     expect(G.war!.budgets.GE).toBe(7);
     expect(G.spaces.brittany.occupiedBy).toBe("GE");
     expect(G.log.some((entry) => entry.key === "portNavalBattle")).toBe(true);
+    resolveRetreat(G);
     expect(G.battleReport).toMatchObject({kind: "naval", attacker: "FR", defender: "GE"});
     // The battle is fought in the box the ships displaced into, not the port the land units entered.
     expect(G.battleReport!.to).toBe("north-atlantic");
