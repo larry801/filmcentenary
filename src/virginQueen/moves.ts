@@ -3985,7 +3985,7 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         if (args.target === undefined || G.worldCaptains[args.target] === undefined) return INVALID_MOVE;
         if (Object.entries(G.worldCaptains).some(([id, expedition]) => id !== args.target && expedition.navigationBonus !== undefined)) return INVALID_MOVE;
     }
-    if (args.asEvent === true && cardHandler === "holyRomanIntercession") {
+    if (args.asEvent === true && cardHandler === "holyRomanIntercession" && args.target !== undefined) {
         const parts = (args.target ?? "").split(":");
         const [ally, enemy] = parts;
         if (!isPower(ally) || !isPower(enemy) || ally === enemy || ally === "hre" || enemy === "hre" ||
