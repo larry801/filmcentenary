@@ -120,22 +120,10 @@ describe("the printed free-CP grant keeps the impulse open (12.0)", () => {
     const ctx = makeCtx([], seat("UK"));
     G.powers.UK.hand.push("IE-H-UK-3");
     expect(playCard(G, ctx, "IE-H-UK-3", "event")).toBeUndefined();
-    // The event opens its printed choice; the 2 CP arrive with the answer.
-    expect(G.pending?.options.map((o) => o.id)).toContain("naval");
-    expect(resolvePending(G, ctx, "naval")).toBeUndefined();
     // Still the UK's impulse: the printed "then spend 2 CP" is not optional.
     expect(G.activePower).toBe("UK");
     expect(G.cpRemaining).toBe(0);
     expect(freeGrantCp(G, "UK", "freeOperationCp")).toBe(2);
-  });
-
-  test("the India half keeps the impulse open for its 2 Indian CP too", () => {
-    const G = uk();
-    const ctx = makeCtx([], seat("UK"));
-    G.powers.UK.hand.push("IE-H-UK-3");
-    expect(playCard(G, ctx, "IE-H-UK-3", "event")).toBeUndefined();
-    expect(resolvePending(G, ctx, "india")).toBeUndefined();
-    expect(G.activePower).toBe("UK");
     expect(freeGrantCp(G, "UK", "freeIndianCp")).toBe(2);
   });
 
@@ -152,7 +140,6 @@ describe("the printed free-CP grant keeps the impulse open (12.0)", () => {
     const ctx = makeCtx([], seat("UK"));
     G.powers.UK.hand.push("IE-H-UK-3");
     expect(playCard(G, ctx, "IE-H-UK-3", "event")).toBeUndefined();
-    expect(resolvePending(G, ctx, "naval")).toBeUndefined();
     // The event's own free build leaves a squadron in London; the grant pays its
     // naval movement, one printed "operation" action.
     const ship = navalUnitsIn(G, "london")[0];
@@ -167,7 +154,6 @@ describe("the printed free-CP grant keeps the impulse open (12.0)", () => {
     const ctx = makeCtx([], seat("UK"));
     G.powers.UK.hand.push("IE-H-UK-3");
     expect(playCard(G, ctx, "IE-H-UK-3", "event")).toBeUndefined();
-    expect(resolvePending(G, ctx, "naval")).toBeUndefined();
     // Another seat still holds a card, so the impulse hands over, not the phase.
     G.powers.GE.hand.push("IE-A001");
     expect(pass(G, ctx)).toBeUndefined();

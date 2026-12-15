@@ -74,6 +74,8 @@ test("the interactive treaty path also clears war-duration flags", () => {
 
   expect(resolveWar(G, ctx)).toBeUndefined();
   expect(G.war).not.toBeNull();
+  expect(G.pending?.kind).toBe("auUnstable");
+  expect(resolvePending(G, makeCtx("3"), "marker")).toBeUndefined();
   expect(G.pending?.kind).toBe("treatyOption");
   expect(resolvePending(G, ctx, "done")).toBeUndefined();
 

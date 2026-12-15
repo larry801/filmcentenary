@@ -256,6 +256,15 @@ describe("GW-08 Political Pressure", () => {
     expect(res.politicalPressureLosses).not.toContain("GE");
   });
 
+  test("an enemy minor power ally's army counts as an adjacent enemy army", () => {
+    const G = baseGw();
+    G.spaces.saxony.control = "Saxony";
+    G.spaces.saxony.ally = "GE";
+    placeUnit(G, "FR", "army", "berlin", 2);
+    placeUnit(G, "Saxony", "army", "saxony", 2);
+    expect(adjacentToEnemyArmies(G, "FR")).toBe(true);
+  });
+
   test("a player no longer adjacent to any enemy is not affected", () => {
     const G = pressureSetup();
     playGwEvent(G, "IE-GW-08");

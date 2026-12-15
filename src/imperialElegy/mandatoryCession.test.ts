@@ -69,6 +69,8 @@ describe("16.2.1 mandatory territorial cession", () => {
     const ctx = makeCtx(seat("GE"));
 
     expect(resolveWar(G, ctx)).toBeUndefined();
+    expect(G.pending?.kind).toBe("auUnstable");
+    expect(resolvePending(G, makeCtx(seat("AU")), "marker")).toBeUndefined();
     expect(G.pending?.kind).toBe("treatyOption");
     expect(G.pending?.power).toBe("GE");
     expect(G.pending?.options.map((entry) => entry.id)).toContain("territorialCession");

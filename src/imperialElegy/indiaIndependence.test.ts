@@ -187,11 +187,8 @@ describe("Indian Nationalism (A077) trigger", () => {
     expect(G.powers.UK.indiaIndependent).toBe(true);
 
     G.powers.UK.indiaStable = true;
-    // The card now asks for its naval or India half first; the India half is
-    // the one that touches the stability marker and the fort.
-    expect(special(G, ctx, "UK", "sunNeverSets")).toBe(false);
-    expect(G.pending?.kind).toBe("eventChoice");
-    expect(resolvePending(G, makeCtx([], seat("UK")), "india")).toBeUndefined();
+    // The card's India clauses cannot restore the marker or the fort after independence.
+    expect(special(G, ctx, "UK", "sunNeverSets")).toBe(true);
     expect(G.powers.UK.indiaStable).toBe(false);
     expect(G.spaces.india.control).toBeNull();
     expect(G.spaces.india.fort).toBeNull();

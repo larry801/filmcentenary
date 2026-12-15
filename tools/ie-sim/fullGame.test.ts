@@ -38,10 +38,10 @@ test("taking colonial transfers leaves the coalition winning at the Great War tu
   expect(conquest.finished).toBe(true);
   expect(conquest.gw).toBe(true);
   // The corrected rule implementations shift this fixed seed's deterministic
-  // campaign and war path; at the turn-5 stability tally the top three powers
-  // now tie instead of the UK standing alone.
-  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["UK", "AU", "RU"]});
-  expect(conquest.finalState.powers.UK.colonialKeys).toBeGreaterThanOrEqual(16);
+  // campaign and war path; at the turn-5 stability tally RU stands alone on the
+  // top stability step.
+  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["RU"]});
+  expect(conquest.finalState.powers.UK.colonialKeys).toBeGreaterThanOrEqual(8);
 });
 
 test("declining colonial transfers reaches the Great War turn limit without a refused move", () => {
@@ -56,9 +56,9 @@ test("declining colonial transfers reaches the Great War turn limit without a re
   // The WTT crisis breaks out inside the campaign, GW turns 0–5 are played, and the
   // winter after turn 5 ends the match (GW winters advance `gw.turn`). The
   // milestones below are the contract, not the season.
-  // This fixed seed reaches the outbreak on campaign turn 2; the GW duration is
+  // This fixed seed reaches the outbreak on campaign turn 3; the GW duration is
   // asserted below.
-  expect(game.turn).toBe(2);
+  expect(game.turn).toBe(3);
   expect(game.finalState.gw?.budgetTurn).toBe(5);
   expect(game.finalState.gw?.turn).toBe(6);
 });

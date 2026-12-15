@@ -295,7 +295,7 @@ describe("25.3 a joined Italy takes the field", () => {
 });
 
 describe("25.3 with GW #2 Major Power Entry", () => {
-  test("an Italy left outside the war at turn 0 can still be shifted by GW #2", () => {
+  test("GW #2 cannot be played on GW turn 0 even when Italy stayed out of the war", () => {
     const G = fresh();
     setAlliances(G, {});
     unifiedItaly(G, "neutral");
@@ -303,13 +303,14 @@ describe("25.3 with GW #2 Major Power Entry", () => {
     outbreakGreatWar(G, makeCtx([4, 3]), "GE", "IE-A015");
     expect(G.gw!.italyIn).toBe(false);
     expect(G.gw!.turn).toBe(0);
-    expect(majorEntryOptions(G, G.gw!.ta[0])).toEqual(["IT"]);
-    // Without the turn-0 exception the US cannot be chosen on GW turn 0.
-    G.persistent.italyUnified = false;
     expect(majorEntryOptions(G, G.gw!.ta[0])).toEqual([]);
+    G.gw!.turn = 1;
+    expect(majorEntryOptions(G, G.gw!.ta[0])).toContain("IT");
+    G.persistent.italyUnified = false;
+    expect(majorEntryOptions(G, G.gw!.ta[0])).not.toContain("IT");
   });
 
-  test("GW #2 on turn 0: a 1–3 has no effect and a 4–6 shifts Italy in and joins", () => {
+  test("GW #2 is refused on turn 0; from turn 1 a 1–3 has no effect and a 4–6 shifts Italy in and joins", () => {
     const G = fresh();
     setAlliances(G, {});
     unifiedItaly(G, "neutral");
@@ -317,19 +318,23 @@ describe("25.3 with GW #2 Major Power Entry", () => {
     const ta = G.gw!.ta[0];
     G.powers[ta].gwCard = "IE-GW-02";
 
+    // Printed "Cannot be played on GW turn 0."
+    expect(playGwCardMove(G, makeCtx([4], seat(ta)), "event")).toBe(INVALID_MOVE);
+    expect(G.powers[ta].gwCard).toBe("IE-GW-02");
+
+    G.gw!.turn = 1;
     // 1–3: "otherwise no effect" — Italy neither shifts nor joins.
     const onePlay = makeCtx([3], seat(ta));
     const r = playGwCardMove(G, onePlay, "event");
     expect(r).toBeUndefined();
-    expect(G.pending?.options.map((o) => o.id)).toEqual(["IT"]);
+    expect(G.pending?.options.map((o) => o.id)).toContain("IT");
     expect(resolvePending(G, makeCtx([3], seat(ta)), "IT")).toBeUndefined();
     expect(G.gw!.italyAlliance).toBe("neutral");
     expect(G.gw!.italyIn).toBe(false);
 
-    // Only one GW #2 exists, so a second copy waits for the next GW turn.
+    // A later play with a 4–6 shifts and joins Italy.
+    G.gw!.turn = 2;
     G.powers[ta].gwCard = "IE-GW-02";
-    expect(playGwCardMove(G, makeCtx([4], seat(ta)), "event")).toBe(INVALID_MOVE);
-    G.gw!.turn = 1;
     expect(playGwCardMove(G, makeCtx([4], seat(ta)), "event")).toBeUndefined();
     expect(resolvePending(G, makeCtx([4], seat(ta)), "IT")).toBeUndefined();
     expect(G.gw!.italyIn).toBe(true);

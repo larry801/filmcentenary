@@ -98,6 +98,8 @@ describe("16.2 multi-ally treaty allocation", () => {
     const ctx = makeCtx("0");
 
     expect(resolveWar(G, ctx)).toBeUndefined();
+    expect(G.pending?.kind).toBe("auUnstable");
+    expect(resolvePending(G, makeCtx("3"), "marker")).toBeUndefined();
     expect(G.pending?.kind).toBe("treatyOption");
     expect(optionIds(G)).toEqual(expect.arrayContaining(["territorialCession", "territorialCession@FR"]));
 
@@ -123,6 +125,8 @@ describe("16.2 multi-ally treaty allocation", () => {
     const ctx = makeCtx("0");
 
     expect(resolveWar(G, ctx)).toBeUndefined();
+    expect(G.pending?.kind).toBe("auUnstable");
+    expect(resolvePending(G, makeCtx("3"), "marker")).toBeUndefined();
     const frBefore = G.powers.FR.cardMarkers;
     const auBefore = G.powers.AU.cardMarkers;
     expect(resolvePending(G, ctx, "warReparations@FR")).toBeUndefined();

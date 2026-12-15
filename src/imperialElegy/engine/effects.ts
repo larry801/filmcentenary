@@ -876,6 +876,10 @@ export const resolveEffects = (
     const resume = effects.slice(i + 1);
     const done = performEffect(G, ctx, actor, effect, data, resume);
     if (!done) return false;
+    // A handler may open a decision as a side effect (e.g. AU's Unstable
+    // Situation from `changeStability`): stop the chain so the caller treats
+    // the card as pending instead of finalizing it while the decision is open.
+    if (G.pending !== null) return false;
   }
   // 23.0/23.1: the handler itself raised the WTT (Powder Keg, Naval Arms Race,
   // Balkan Wars, Bosnian Crisis), so open the Crisis Table here once.
@@ -1129,8 +1133,9 @@ const allyItalianMinor = (G: ImperialElegyState, actor: Power, space: SpaceId): 
   log(G, actor, "minorAlliance", {space});
 };
 
-/** The card's Special: +1 card marker when allied to the Papal States and another Italian minor. */
+/** The card's Special: +1 card marker when allied to the Papal States and another Italian minor, unless Italy is dominated. */
 const papalInfluenceCardBonus = (G: ImperialElegyState, actor: Power): boolean =>
+  !dominatedFlashpoints(G, actor).includes("italy") &&
   G.spaces[PAPAL_STATES_SPACE]?.ally === actor &&
   italianMinorSpaces(G).some((id) => id !== PAPAL_STATES_SPACE && G.spaces[id]?.ally === actor);
 
@@ -1213,6 +1218,7 @@ const CARD_CHAIN_SPECIALS: ReadonlySet<string> = new Set([
   "gwMinorPowerEntry",
   "modernization",
   "stabilityOrCard",
+  "failedReforms",
 ]);
 
 const QING_CHINA_SPACES = (): SpaceId[] =>
@@ -1284,7 +1290,9 @@ export const queueMandatoryDiscardTrigger = (
   cardId: CardId,
 ): void => {
   const card = cardById(cardId);
-  if (card.type !== "mandatory" && card.type !== "mandatoryResponse") return;
+  // 9.1.4 covers mandatory event cards; the mandatory response (A105) only
+  // triggers when it is played as a response (9.1.5), not when discarded.
+  if (card.type !== "mandatory") return;
   writeMandatoryDiscardQueue(G, [...readMandatoryDiscardQueue(G), {power, card: cardId}]);
 };
 
@@ -1765,6 +1773,9 @@ export const resolveAmericanCivilWarEndPhase = (
     : null;
   if (winner !== null) {
     G.spaces["the-south"].ally = winner;
+    // The +1 colonial key is permanent: keep it across later `recomputeTracks`
+    // recomputations from the board.
+    G.persistent.csaColonialWinner = winner;
     G.powers[winner].colonialKeys += 1;
     log(G, winner, "csaAlly", {space: "the-south"});
   }
@@ -2775,6 +2786,46 @@ const resolveCardChain = (
       finishCardChain(G, ctx, pending);
       return;
     }
+    case "failedReforms": {
+      const owner = (context.owner as Power | undefined) ?? pending.power;
+      const chosen = G.units[optionId];
+      if (!chosen || chosen.owner !== "OT" || chosen.kind !== "army" || chosen.steps !== 2) {
+        finishCardChain(G, ctx, pending);
+        return;
+      }
+      chosen.steps = 1;
+      let flipped = Number(context.flipped ?? 0) + 1;
+      if (flipped < 2) {
+        const remaining = Object.values(G.units).filter(
+          (u) => u.owner === "OT" && u.kind === "army" && u.steps === 2,
+        );
+        if (remaining.length > 1) {
+          openDecision(G, ctx, decision(
+            "eventChoice",
+            "OT",
+            "Failed Reforms: choose another full-strength Ottoman army to flip to reduced",
+            remaining.map((army, index) => option(
+              army.id,
+              army.space ? `${spaceLabel(army.space, "en")} (${index + 1})` : `Reserve army (${index + 1})`,
+              undefined,
+              false,
+              army.space ? `${spaceLabel(army.space, "zh_CN")}（${index + 1}）` : `预备军（${index + 1}）`,
+            )),
+            {...context, owner, stage: "pick", flipped},
+            undefined,
+            "改革失败：再选择一支满编奥斯曼军团翻为减员",
+          ));
+          return;
+        }
+        if (remaining.length === 1) {
+          remaining[0].steps = 1;
+          flipped += 1;
+        }
+      }
+      drawCards(G, ctx, owner, 1);
+      finishCardChain(G, ctx, pending);
+      return;
+    }
     case "stabilityOrCard": {
       const owner = (context.owner as Power | undefined) ?? pending.power;
       const rollBackfire = context.rollBackfire === true;
@@ -3152,11 +3203,16 @@ const placeSunNeverSetsFleet = (
   return true;
 };
 
-/** UK-3 India option: stable marker, Indian Fort, and the 2 CP Indian grant. */
+/** UK-3: the India clauses (stable marker, Indian Fort, and the 2 CP Indian grant). */
 const applySunNeverSetsIndia = (G: ImperialElegyState): void => {
   G.powers.UK.indiaStable = G.powers.UK.indiaIndependent === true ? false : true;
   placeIndianFort(G, "india");
   G.powers.UK.flags.freeIndianCp = 2;
+};
+
+/** UK-3: the naval clause's 2 CP operation grant. */
+const applySunNeverSetsNavalGrant = (G: ImperialElegyState): void => {
+  G.powers.UK.flags.freeOperationCp = 2;
 };
 
 /**
@@ -3279,9 +3335,10 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
               G.spaces[space.id]?.control === p &&
               minorityNationalitiesFor(G, space.id, p).length > 0)),
       );
+      const actorStability = args.actorStability === true || Number(args.actorStability ?? 0) > 0;
       if (candidates.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
-        if (args.actorStability === true) changeStability(G, actor, 1, ctx);
+        if (actorStability) changeStability(G, actor, 1, ctx);
         return true;
       }
       openDecision(G, ctx, decision(
@@ -3295,7 +3352,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
           stage: "target",
           owner: actor,
           rollBackfire: args.rollBackfire === true,
-          actorStability: args.actorStability === true || Number(args.actorStability ?? 0) > 0,
+          actorStability,
         },
       ));
       return false;
@@ -3409,7 +3466,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     case "secondOpiumWar": {
       // "The UK player and French player place a control marker in China (the UK
       // places first)"; each chooses, and a power with no legal space is skipped.
-      return openSecondOpiumWarStep(G, ctx, resume, chainQueue(G, ["UK", "FR"]));
+      // The helper returns true only when it opened a decision.
+      return !openSecondOpiumWarStep(G, ctx, resume, chainQueue(G, ["UK", "FR"]));
     }
     case "britishTrade": {
       const uk = G.powers.UK;
@@ -3560,8 +3618,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
         : isPower(G.spaces.afghanistan.influence) ? G.spaces.afghanistan.influence as Power : null;
       if (holder !== null) {
         G.powers[holder].cardMarkers -= 1;
-        if (G.spaces.afghanistan.control === holder) G.spaces.afghanistan.control = null;
+        if (G.spaces.afghanistan.control === holder) setSpaceControl(G, "afghanistan", null);
         if (G.spaces.afghanistan.influence === holder) G.spaces.afghanistan.influence = null;
+        recomputeTracks(G);
       }
       return true;
     }
@@ -3592,7 +3651,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     case "rebellionsInChina": {
       // "Place a control marker in a Qing-controlled space in China, then choose
       // another player to do the same. … does not allow markers where one exists."
-      return openRebellionsInChinaPlacement(G, ctx, resume, actor, actor, "place");
+      // The helper returns true only when it opened a decision.
+      return !openRebellionsInChinaPlacement(G, ctx, resume, actor, actor, "place");
     }
     case "greatGame": {
       // Errata: "Place an influence marker and an EF… If you already have an
@@ -3701,9 +3761,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "multiculturalEmpire": {
-      // "Decrease Austrian stability by 1." A85 only bars granting rights or
-      // citizenship; the stability clause still applies.
-      changeStability(G, "AU", -1, ctx);
+      // "Decrease Austrian stability by 1" is the card's following `stability`
+      // effect (printed last, after the Dual Monarchy grant choice). A85 only
+      // bars granting rights or citizenship; the stability clause still applies.
       if (auCitizenshipBlocked(G)) return true;
       // "If The Dual Monarchy has been played choose: (1) Austria grants rights
       // to one nationality, or (2) attempts citizenship, succeeding on a roll of 4+."
@@ -3747,10 +3807,37 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     case "southGermanConfederation": {
       setSpaceControl(G, "bavaria", "AU");
       G.spaces.bavaria.homeOverride = "AU";
+      // The Bavaria minor power ceases to exist; National Goals keep their
+      // separate printed exception in `ngMinorAlliesOf`.
+      G.spaces.bavaria.ally = null;
+      G.spaces.bavaria.diplomacy = null;
       for (const id of Object.keys(G.units)) {
         if (G.units[id].owner === "Bavaria") removeUnit(G, id);
       }
+      recomputeTracks(G);
       return true;
+    }
+    case "impregnable": {
+      // A057: level 3 fort in a friendly-controlled European space; 5.5.2 one
+      // fort per space and 12.12 at most three forts per player.
+      const ownedForts = Object.values(G.spaces).filter((s) => s.fort?.power === actor).length;
+      const candidates = ownedForts >= 3
+        ? []
+        : legalSpaces(G, actor, {region: "europe", controlledBy: "self"}).filter((id) => !G.spaces[id].fort);
+      if (candidates.length === 0) {
+        log(G, actor, "noLegalTarget", {card: G.resolvingCard});
+        return true;
+      }
+      return openSpecialSpace(
+        G,
+        ctx,
+        actor,
+        handler,
+        candidates,
+        "Impregnable: choose a friendly controlled European space for a level 3 fort",
+        resume,
+        "坚不可摧：选择一个友方控制的欧洲空间放置 3 级要塞",
+      );
     }
     case "reforms1860s": {
       const roll = die(ctx, 6);
@@ -3786,7 +3873,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     case "easternOrthodoxy": {
       // "The Russian player chooses a Balkan minor power (not Bosnia). Remove any
       // diplomacy markers belonging to another power. Russia allies with it."
-      const candidates = ["greece", "serbia", "bulgaria", "romania", "macedonia"]
+      // Balkan minor powers other than Bosnia; Macedonia is not a minor power
+      // (it can be controlled by Independent after a Balkan award).
+      const candidates = ["greece", "serbia", "bulgaria", "romania"]
         .filter((id) => G.spaces[id] && G.spaces[id].control !== null && !isPower(G.spaces[id].control))
         .filter((id) => canGainMinorAlly(G, "RU", id));
       if (candidates.length === 0) {
@@ -3826,7 +3915,28 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "failedReforms": {
-      const armies = Object.values(G.units).filter((u) => u.owner === "OT" && u.kind === "army" && u.steps === 2).slice(0, 2);
+      const armies = Object.values(G.units).filter((u) => u.owner === "OT" && u.kind === "army" && u.steps === 2);
+      // The Ottoman player chooses which full-strength armies to flip (and the
+      // card holder still draws the replacement card).  With two or fewer full
+      // armies there is no choice to make.
+      if (armies.length > 2) {
+        openDecision(G, ctx, decision(
+          "eventChoice",
+          "OT",
+          "Failed Reforms: choose a full-strength Ottoman army to flip to reduced",
+          armies.map((army, index) => option(
+            army.id,
+            army.space ? `${spaceLabel(army.space, "en")} (${index + 1})` : `Reserve army (${index + 1})`,
+            undefined,
+            false,
+            army.space ? `${spaceLabel(army.space, "zh_CN")}（${index + 1}）` : `预备军（${index + 1}）`,
+          )),
+          {resume, special: handler, stage: "pick", owner: actor, flipped: 0, required: true},
+          undefined,
+          "改革失败：选择一支满编奥斯曼军团翻为减员",
+        ));
+        return false;
+      }
       for (const army of armies) army.steps = 1;
       drawCards(G, ctx, actor, 1);
       return true;
@@ -3920,10 +4030,10 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "papalInfluence": {
-      // "event cannot be played after Italy unifies" and "you cannot trigger
-      // this effect if you dominate the Italy flashpoint".
+      // "event cannot be played after Italy unifies".  The Italy-flashpoint
+      // restriction is only on the Special's +1 card marker (see
+      // `papalInfluenceCardBonus`), not the alliance/diplomacy event itself.
       if (G.persistent.italyUnified === true) return true;
-      if (dominatedFlashpoints(G, actor).includes("italy")) return true;
       if (!G.spaces[PAPAL_STATES_SPACE]) return true;
       if (G.spaces[PAPAL_STATES_SPACE].ally === actor) {
         // Already allied: "you can target any Italian minor power with this
@@ -4321,42 +4431,28 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "sunNeverSets": {
-      // The +1 stability is the card's declared `stability` effect; the halves are
-      // the printed choice, so resolving both denied the UK its choice.
+      // Printed card text has no "OR": all clauses resolve, with the only choice
+      // being the ship type when both a squadron and a dreadnought are legal.
       const kinds = sunNeverSetsFleetKinds(G, "UK");
-      const options: PendingOption[] = [];
-      if (kinds.length > 0) {
-        options.push(option(
-          "naval",
-          "Build 1 naval squadron or dreadnought and spend 2 CP on expeditionary force, pacification and/or naval movement",
+      if (kinds.length > 1) {
+        openDecision(G, ctx, decision(
+          "eventChoice",
+          actor,
+          "Sun Never Sets: build a squadron or a dreadnought",
+          [
+            option("squadron", "Build a squadron", undefined, false, "建造 1 个分舰队"),
+            option("dreadnought", "Build a dreadnought", undefined, false, "建造 1 艘无畏舰"),
+          ],
+          {resume, special: handler, stage: "fleet", required: true},
           undefined,
-          false,
-          "建造 1 个分舰队/无畏舰，并花 2 CP 于远征军、绥靖或海军移动",
+          "日不落：建造分舰队还是无畏舰",
         ));
+        return false;
       }
-      options.push(option(
-        "india",
-        "Flip the Indian Stability marker, spend up to 2 CP on Indian army steps or an EF in India/Bengal, and place/upgrade the Indian Fort",
-        undefined,
-        false,
-        "将印度稳定翻到稳定面，花至多 2 CP 在印度/孟加拉建造印度军团或远征军，并放置/升级印度要塞",
-      ));
-      if (options.length === 1) {
-        // No legal free fleet (no port slot or counter): the India half is the
-        // only resolvable printed option, so do not make the seat click once.
-        applySunNeverSetsIndia(G);
-        return true;
-      }
-      openDecision(G, ctx, decision(
-        "eventChoice",
-        actor,
-        "Sun Never Sets: choose the naval build or the India option",
-        options,
-        {resume, special: handler, stage: "mode", required: true},
-        undefined,
-        "日不落：选择海军建造或印度选项",
-      ));
-      return false;
+      if (kinds.length === 1) placeSunNeverSetsFleet(G, actor, kinds[0]);
+      applySunNeverSetsNavalGrant(G);
+      applySunNeverSetsIndia(G);
+      return true;
     }
     case "balanceOfPower": {
       // Option B: "Playable as an event to gain 1 stability. Draw a card." Option A
@@ -4602,8 +4698,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "gwMajorPowerEntry": {
-      // `playGwCardMove` already checked GW #2's timing (not turn 0 except Italy's
-      // Outbreak Step); here only who can still join matters.
+      // `playGwCardMove` already checked GW #2's timing (not turn 0); here only
+      // who can still join matters.
       const majors = majorEntryCandidates(G, actor, "resolve");
       if (majors.length === 0) {
         // "Remove from the game and draw another card if neither Italy nor
@@ -5443,47 +5539,15 @@ export const resolveCardDecision = (
       return;
     }
   }
-  if (special === "sunNeverSets") {
-    const stage = String(context.stage ?? "mode");
-    if (stage === "mode" && optionId === "naval") {
-      const kinds = sunNeverSetsFleetKinds(G, actor);
-      if (kinds.length > 1) {
-        // "Build 1 naval squadron or Dreadnought": both counters and a legal
-        // port are available, so the printed ship type is the player's choice.
-        openDecision(G, ctx, decision(
-          "eventChoice",
-          actor,
-          "Sun Never Sets: build a squadron or a dreadnought",
-          [
-            option("squadron", "Build a squadron", undefined, false, "建造 1 个分舰队"),
-            option("dreadnought", "Build a dreadnought", undefined, false, "建造 1 艘无畏舰"),
-          ],
-          {resume: context.resume, special, stage: "fleet", required: true},
-          undefined,
-          "日不落：建造分舰队还是无畏舰",
-        ));
-        return;
-      }
-      if (kinds.length === 1) placeSunNeverSetsFleet(G, actor, kinds[0]);
-      G.powers[actor].flags.freeOperationCp = 2;
-      closeDecision(G, ctx);
-      resumeEffects(G, ctx, pending, data);
-      return;
-    }
-    if (stage === "mode" && optionId === "india") {
-      applySunNeverSetsIndia(G);
-      closeDecision(G, ctx);
-      resumeEffects(G, ctx, pending, data);
-      return;
-    }
-    if (stage === "fleet" && (optionId === "squadron" || optionId === "dreadnought")) {
-      const kind = optionId as SunNeverSetsFleet;
-      if (sunNeverSetsFleetKinds(G, actor).includes(kind)) placeSunNeverSetsFleet(G, actor, kind);
-      G.powers[actor].flags.freeOperationCp = 2;
-      closeDecision(G, ctx);
-      resumeEffects(G, ctx, pending, data);
-      return;
-    }
+  if (special === "sunNeverSets" && context.stage === "fleet" &&
+      (optionId === "squadron" || optionId === "dreadnought")) {
+    const kind = optionId as SunNeverSetsFleet;
+    if (sunNeverSetsFleetKinds(G, actor).includes(kind)) placeSunNeverSetsFleet(G, actor, kind);
+    applySunNeverSetsNavalGrant(G);
+    applySunNeverSetsIndia(G);
+    closeDecision(G, ctx);
+    resumeEffects(G, ctx, pending, data);
+    return;
   }
   if (special === "germanGeneralStaff") {
     const stage = String(context.stage ?? "mode");
@@ -5557,6 +5621,7 @@ export const resolveCardDecision = (
           setSpaceControl(G, id, "OT", {clearInfluence: true, clearDiplomacy: true});
           if (G.spaces[id]) G.spaces[id].ally = null;
         }
+        recomputeTracks(G);
         log(G, actor, "divideAndConquer", {mode: "egypt"});
         closeDecision(G, ctx);
         resumeEffects(G, ctx, pending, data);
@@ -5619,6 +5684,12 @@ export const resolveCardDecision = (
       }
     } else if (special === "berlinConference") {
       if (!rejectIndependentIndiaMarker(G, actor, space, "influence")) G.spaces[space].influence = actor;
+    } else if (special === "impregnable") {
+      const ownedForts = Object.values(G.spaces).filter((s) => s.fort?.power === actor).length;
+      if (!G.spaces[space].fort && ownedForts < 3) {
+        G.spaces[space].fort = {power: actor, level: 3};
+        log(G, actor, "fortBuilt", {space, level: 3});
+      }
     } else if (special === "folieDeGrandeur") {
       // 12.11 places a 0-value marker (2 on a naval base); the card names no
       // bonus value, so the placed marker is the printed default.
@@ -5875,7 +5946,9 @@ export const resolveCardDecision = (
           G.spaces[target].diplomacy = null;
           for (const id of [...G.spaces[target].units]) {
             const u = G.units[id];
-            if (u && u.owner !== "United States") displaceUnitToFriendlyLoc(G, id);
+            // The printed card displaces units belonging to other players, not
+            // non-player minor powers' own armies.
+            if (u && isPower(u.owner)) displaceUnitToFriendlyLoc(G, id);
           }
           G.cpRemaining += 3;
         }

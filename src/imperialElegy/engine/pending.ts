@@ -22,6 +22,14 @@ export const openDecision = (
     ...decision,
   };
   if (G.pending !== null) {
+    // AU's Unstable Situation roll opens as a side effect of a stability change
+    // while the caller's resolution is still running. It must resolve first, so
+    // any decision the caller opens afterwards is suspended beneath it.
+    if (G.pending.kind === "auUnstable") {
+      G.pendingStack.push(pending);
+      eventsOf(ctx).setActivePlayers({all: "play"});
+      return pending;
+    }
     G.pendingStack.push(G.pending);
   }
   G.pending = pending;
@@ -34,6 +42,10 @@ export const openDecision = (
 
 /** Pop the next suspended decision, or return control to the active power. */
 export const closeDecision = (G: ImperialElegyState, ctx?: Ctx): PendingDecision | null => {
+  // A caller unwinding its own interrupted chain must not discard an auUnstable
+  // decision that opened as a side effect of `changeStability`; that choice is
+  // resolved through `resolveAuUnstableChoice`, which pops the stack itself.
+  if (G.pending?.kind === "auUnstable") return null;
   const next = G.pendingStack.pop() ?? null;
   G.pending = next;
   if (next !== null && ctx) return next;

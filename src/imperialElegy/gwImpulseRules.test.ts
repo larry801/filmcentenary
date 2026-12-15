@@ -159,11 +159,10 @@ test("a neutral impulse cannot open GW #2 on GW turn 0, and GW #5 needs a facedo
   expect(playGwCardMove(G, ctx("OT"), "event")).toBe(INVALID_MOVE);
 });
 
-test("the tray's GW card gate is the move's: GW #2's turn-0 offer is one rule", () => {
+test("the tray's GW card gate is the move's: GW #2 is shut on turn 0 and open on turn 1", () => {
   // `HandTray` draws its two GW buttons from `gwCardProblem` alone, so anything the
-  // move refuses must be a problem here. GW #2 was the drift: a hand-written copy of
-  // `majorEntryOptions` offered a turn-0 event the reducer rejected; both now read
-  // one predicate, and every branch asserts the two answers together.
+  // move refuses must be a problem here. Both read `gw02EventOpen`, and every branch
+  // asserts the two answers together.
   const armed = (): ImperialElegyState => {
     const G = game();
     G.gw!.turn = 0;
@@ -172,7 +171,6 @@ test("the tray's GW card gate is the move's: GW #2's turn-0 offer is one rule", 
     G.gw!.italyIn = false;
     G.gw!.italySurrendered = false;
     G.gw!.italyStability = 3;
-    G.flags.gwMajorEntryOutbreak = false;
     G.phase = "gwManeuver";
     G.activePower = "GE";
     G.powers.GE.gwCard = "IE-GW-02";
@@ -185,32 +183,24 @@ test("the tray's GW card gate is the move's: GW #2's turn-0 offer is one rule", 
   const move = (G: ImperialElegyState) =>
     playGwCardMove(JSON.parse(JSON.stringify(G)) as ImperialElegyState, ctx("GE"), "event");
 
-  // The one turn-0 offer: a unified Italy outside the war.
-  const offer = armed();
-  expect(tray(offer)).toBeNull();
-  expect(move(offer)).toBeUndefined();
-
-  const italyIn = armed();
-  italyIn.gw!.italyIn = true;
-  expect(tray(italyIn)).toBe("cardWindow");
-  expect(move(italyIn)).toBe(INVALID_MOVE);
-
-  const spent = armed();
-  spent.flags.gwMajorEntryOutbreak = true;
-  expect(tray(spent)).toBe("cardWindow");
-  expect(move(spent)).toBe(INVALID_MOVE);
+  // Printed "Cannot be played on GW turn 0", even for a unified Italy outside the war.
+  const turnZero = armed();
+  expect(tray(turnZero)).toBe("cardWindow");
+  expect(move(turnZero)).toBe(INVALID_MOVE);
 
   // From GW turn 1 on the card is playable while anyone can join; its fallback removes it.
   const later = armed();
   later.gw!.turn = 1;
-  later.flags.gwMajorEntryOutbreak = true;
   beginGwImpulse(later, "GE");
   later.gw!.impulse = {...later.gw!.impulse!, budgetAction: "refit"};
   expect(tray(later)).toBeNull();
   expect(move(later)).toBeUndefined();
 
   const empty = armed();
+  empty.gw!.turn = 1;
   empty.powers.GE.gwCard = null;
+  beginGwImpulse(empty, "GE");
+  empty.gw!.impulse = {...empty.gw!.impulse!, budgetAction: "refit"};
   expect(tray(empty)).toBe("cardWindow");
   expect(move(empty)).toBe(INVALID_MOVE);
 });

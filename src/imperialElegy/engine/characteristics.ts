@@ -689,7 +689,11 @@ const reserveLimitFor = (G: ImperialElegyState, power: Power): number => {
   const formula = POWER_DEFS[power].reserveFormula;
   if (formula === "none") return 0;
   const lower = Math.min(p.manpower, p.industry);
-  return formula === "manpowerPlusOne" ? lower + 1 : lower;
+  // A110 Extreme Militarism: +1 reserve box limit until the end of the game.
+  // Matches `economy.ts#reserveAllowance`, which the recruit move reads.
+  const bonus = Number(p.flags.reserveLimitBonus ?? 0);
+  const extra = Number.isFinite(bonus) ? bonus : 0;
+  return Math.max(0, (formula === "manpowerPlusOne" ? lower + 1 : lower) + extra);
 };
 
 const currentStandingArmies = (G: ImperialElegyState, power: Power): number =>
