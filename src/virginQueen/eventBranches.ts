@@ -480,6 +480,11 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             }
             break;
         }
+        case "vq-097": {
+            branches.push(branch("acceptMarker", text("新教获得 +1 抽牌标记", "Protestant gains a +1 Card marker"), () => "accept"));
+            branches.push(branch("declineMarker", text("新教放弃 +1 抽牌标记", "Protestant declines the +1 Card marker"), () => "decline"));
+            break;
+        }
         case "vq-098": {
             const ownEligible = nonHomeCards(G, power).filter((id) => id !== cardId);
             const canExchange = power === "ottoman" && G.powers.ottoman.ruler === "muradIII" && numPlayers >= 5 &&

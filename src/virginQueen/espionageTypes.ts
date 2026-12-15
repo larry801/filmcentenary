@@ -7,6 +7,8 @@ export interface EspionageState {
     mary: "scotland" | "captured" | "dead";
     maryBonusTurn?: number;
     walsingham?: "offensive" | "defensive";
+    /** Impulse in which the marker was played, for #102 response timing. */
+    walsinghamImpulse?: number;
     cipherKeys: Partial<Record<Power, Power>>;
     nextDraw: Partial<Record<Power, number>>;
     /** Snapshots, filtered by playerView. Never copy these into the public log. */

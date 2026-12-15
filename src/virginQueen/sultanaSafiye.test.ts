@@ -63,4 +63,25 @@ describe("Sultana Safiye, option 1 (card #98)", () => {
         expect(G.powers.ottoman.cards).toContain("vq-021");
         expect(G.powers.ottoman.cards).toHaveLength(2);
     });
+
+    it("rejects illegal Ottoman plays without consuming the card", () => {
+        const G = game();
+        G.powers.ottoman.ruler = "selimII";
+        G.powers.ottoman.cards = ["vq-098", "vq-020"];
+        G.powers.england.cards = ["vq-021"];
+
+        expect(playCard(G, context(), {cardId: "vq-098", asEvent: true, target: "england"})).toBe("INVALID_MOVE");
+
+        expect(G.powers.ottoman.cards).toContain("vq-098");
+        expect(G.powers.england.cards).toContain("vq-021");
+
+        const G2 = game();
+        G2.powers.ottoman.ruler = "muradIII";
+        G2.powers.ottoman.cards = ["vq-098", "vq-020"];
+        G2.powers.england.cards = ["vq-021"];
+        G2.minorDiplomacyResolved.push("venice");
+        const franceContext = {...context(), currentPlayer: "3", playerID: "3"} as Ctx;
+        expect(playCard(G2, franceContext, {cardId: "vq-098", asEvent: true, target: "venice"})).toBe("INVALID_MOVE");
+        expect(G2.powers.ottoman.cards).toContain("vq-098");
+    });
 });

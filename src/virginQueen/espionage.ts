@@ -739,7 +739,9 @@ export const chooseEspionage = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
                 return;
             }
             if (choice.startsWith("walsingham:")) {
-                espionageState(G).walsingham = choice.endsWith("offensive") ? "offensive" : "defensive";
+                const markerState = espionageState(G);
+                markerState.walsingham = choice.endsWith("offensive") ? "offensive" : "defensive";
+                markerState.walsinghamImpulse = G.impulse;
                 // #102 answers #81 in the same window; give every #102 holder a
                 // turn now that the marker exists.  Playing the card consumes
                 // it, so this cannot loop.
@@ -1059,7 +1061,7 @@ const afterMassacreConversions = (G: VQGame, ctx: Ctx): void => {
 
 export const canPlayMassacre = (G: VQGame): boolean => G.scenario !== "tutorial" && !G.pendingEspionage;
 
-export const beginMassacre = (G: VQGame, ctx: Ctx, power: Power): void => {
+export const beginMassacre = (G: VQGame, ctx: Ctx, power: Power, target?: string): void => {
     const navarre = navarreBetrothedToFrance(G);
     let mercs = 0;
     for (const s of SPACES.filter((s) => inFrance(s.id))) {
@@ -1067,8 +1069,10 @@ export const beginMassacre = (G: VQGame, ctx: Ctx, power: Power): void => {
         if (units?.merc) {mercs += units.merc; units.merc = 0;}
     }
     const state = espionageState(G);
-    state.nextDraw.protestant = (state.nextDraw.protestant ?? 0) + 1;
-    pushLog(G, `St. Bartholomew's Day Massacre: ${mercs} Protestant mercenaries in France removed; the Protestant gains a +1 Card marker.`);
+    const gainsMarker = target !== "decline";
+    if (gainsMarker) state.nextDraw.protestant = (state.nextDraw.protestant ?? 0) + 1;
+    pushLog(G, `St. Bartholomew's Day Massacre: ${mercs} Protestant mercenaries in France removed; ` +
+        (gainsMarker ? "the Protestant gains a +1 Card marker." : "the Protestant declines the +1 Card marker."));
     G.pendingEspionage = {kind: "massacre", power, targetPower: "protestant", responding: power, step: "massacreConvert",
         cp: navarre ? 4 : 2, remaining: navarre ? 8 : 5, used: [], event: "stBartholomewsDayMassacre"};
     if (!massacreConversionTargets(G).length) {afterMassacreConversions(G, ctx); return;}
@@ -1206,7 +1210,11 @@ export const beginEspionageEvent = (G: VQGame, ctx: Ctx, power: Power, handler: 
         else state.cipherKeys[power] = target as Power;
         return;
     }
-    if (handler === "walsingham" && (target === "offensive" || target === "defensive")) {state.walsingham = target; return;}
+    if (handler === "walsingham" && (target === "offensive" || target === "defensive")) {
+        state.walsingham = target;
+        state.walsinghamImpulse = G.impulse;
+        return;
+    }
     const p: PendingEspionage = {kind: handler === "walsingham" ? "walsingham" : "jesuitEvent", power: handler === "walsingham" ? "england" : "spain",
         targetPower: handler === "walsingham" ? target as Power : "england", responding: handler === "walsingham" ? "england" : "spain",
         step: "jesuitPlace", cp: 0, remaining: 0, used: [], event: handler};
