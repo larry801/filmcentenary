@@ -21,12 +21,19 @@ describe("Sack! (card #44)", () => {
         G.spaces.portsmouth.fortress = true;
         G.spaces.dover.control = "france";
         G.spaces.dover.fortress = true;
-        G.spaces.dover.land.france = {regular: 1, merc: 0, cav: 0};
+        G.spaces.dover.land.france = {regular: 2, merc: 0, cav: 0};
+        G.spaces.dover.siege = {by: "england", sinceImpulse: G.impulse};
+        G.leaders.montmorency = {id: "montmorency", location: "dover"};
+        G.spaces.dover.leaders = ["montmorency"];
         G.lastCapture = {space: "portsmouth", attacker: "england", impulse: G.impulse};
 
         expect(playCard(G, context(), {cardId: "vq-044", asEvent: true, target: "portsmouth"})).toBeUndefined();
 
         expect(G.spaces.dover.control).toBe("england");
+        expect(G.spaces.dover.land.france).toBeUndefined();
+        expect(G.spaces.dover.siege).toBeUndefined();
+        expect(G.leaders.montmorency.location).not.toBe("captured");
+        expect(G.spaces.dover.leaders).not.toContain("montmorency");
         expect(G.powers.france.marriageCardModifier).toBe(1);
     });
 });

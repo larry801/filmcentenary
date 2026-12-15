@@ -160,9 +160,9 @@ describe("#50 Council of Troubles never takes a key", () => {
     it("skips Protestant keys when choosing the three spaces", () => {
         const G = game();
         G.powers.spain.cards = ["vq-050"];
-        G.spaces.brussels.control = "spain";
-        G.spaces.brussels.land.spain = {regular: 5, merc: 0, cav: 0};
         const dutchKey = SPACES.find((space) => space.area === "netherlands" && KEY_SPACES.includes(space.id))!;
+        G.spaces.ghent.control = "spain";
+        G.spaces.ghent.land.spain = {regular: 5, merc: 0, cav: 0};
         G.spaces[dutchKey.id].control = "protestant";
         G.spaces[dutchKey.id].land = {};
         G.spaces[dutchKey.id].unrest = false;
