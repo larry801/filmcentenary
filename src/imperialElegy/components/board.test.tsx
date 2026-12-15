@@ -1020,6 +1020,52 @@ describe("Imperial Elegy board controls", () => {
     expect(discard).toBeGreaterThan(actions);
   });
 
+  test("the optional stability discard lists the hand and marks which cards the random draw may take", () => {
+    const G = freshGame();
+    G.phase = "prep";
+    G.activePower = "GE";
+    G.powers.GE.flags.prepStability = false;
+    const normal = CARDS.actions.find((entry) =>
+      entry.kind === "action" && entry.type !== "combat" && entry.type !== "mandatory" && entry.type !== "mandatoryResponse")!;
+    const mandatory = CARDS.actions.find((entry) => entry.type === "mandatory")!;
+    const home = G.powers.GE.homeCards[0];
+    G.powers.GE.hand = [normal.id, mandatory.id, home];
+    const markup = html(G, "0");
+    const preview = markup.slice(
+      markup.indexOf('data-testid="ie-stability-discard-hand"'),
+      markup.indexOf('data-testid="ie-stability-discard-hint"'),
+    );
+    expect(preview).toContain("当前手牌 · 可随机弃 1 张");
+    const chip = (id: string): string =>
+      preview.match(new RegExp(`<li[^>]*data-testid="ie-stability-discard-hand-card-${id}"[^>]*>[\\s\\S]*?</li>`))?.[0] ?? "";
+    expect(chip(normal.id)).toContain('data-discardable="true"');
+    expect(chip(normal.id)).toContain("可能被弃");
+    expect(chip(mandatory.id)).toContain('data-discardable="false"');
+    expect(chip(mandatory.id)).toContain("保留 · 强制牌");
+    expect(chip(home)).toContain('data-discardable="false"');
+    expect(chip(home)).toContain("保留 · 本土牌");
+    // Still a random draw: no per-card discard control.
+    expect(markup).not.toMatch(/data-testid="ie-discard-card-/);
+    expect(markup).not.toMatch(/data-testid="ie-discard-IE-/);
+  });
+
+  test("the UK Indian stability discard also shows the hand under its own test id", () => {
+    const G = freshGame();
+    G.phase = "prep";
+    G.activePower = "UK";
+    G.powers.UK.flags.prepStability = false;
+    G.powers.UK.indiaStable = false;
+    G.powers.UK.flags.prepIndiaStability = false;
+    const normal = CARDS.actions.find((entry) =>
+      entry.kind === "action" && entry.type !== "combat" && entry.type !== "mandatory" && entry.type !== "mandatoryResponse")!;
+    G.powers.UK.hand = [normal.id];
+    const markup = html(G, "1");
+    expect(markup).toContain('data-testid="ie-stability-discard-hand-card-' + normal.id + '"');
+    expect(markup).toContain('data-testid="ie-india-stability-discard-hand"');
+    expect(markup).toContain(`data-testid="ie-india-stability-discard-hand-card-${normal.id}"`);
+    expect(markup.match(/data-testid="ie-stability-discard-hand-card-/g)).toHaveLength(1);
+  });
+
   test("the stability discard is marked optional and says it may be skipped", () => {
     const G = freshGame();
     G.phase = "prep";
@@ -1049,6 +1095,7 @@ describe("Imperial Elegy board controls", () => {
     expect(homeMarkup).toContain("请选择本回合本国牌");
     expect(homeMarkup).not.toContain("ie-dock-choice-optional");
     expect(homeMarkup).not.toContain(`data-testid="ie-stability-discard-optional"`);
+    expect(homeMarkup).not.toContain('data-testid="ie-stability-discard-hand"');
 
     const goal = freshGame();
     goal.phase = "end";
@@ -1056,6 +1103,7 @@ describe("Imperial Elegy board controls", () => {
     const goalMarkup = html(goal, "0");
     expect(goalMarkup).toContain("保留一张国家目标");
     expect(goalMarkup).not.toContain("ie-dock-choice-optional");
+    expect(goalMarkup).not.toContain('data-testid="ie-stability-discard-hand"');
   });
 
   test("the discard is only offered when a legal card is in hand", () => {
