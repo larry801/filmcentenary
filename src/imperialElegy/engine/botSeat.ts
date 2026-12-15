@@ -120,6 +120,10 @@ export const botOwedNow = (G: ImperialElegyState, power: Power): BotOwed => {
     return everyLivingSeatIsABot(G) ? {owed: true, reason: "gwPlanning"} : {owed: false, reason: "idle"};
   }
 
+  if (phase === "wartime" && G.war?.status === "warAim" && G.war.attacker !== power) {
+    return {owed: false, reason: "parked"};
+  }
+
   const negotiatingBot = phase === "diplomacy" && (
     !negotiationDoneFor(G, power) ||
     (G.negotiation?.offers ?? []).some((offer) => offer.status === "proposed" && offer.to === power)
@@ -139,6 +143,14 @@ export const botOwedNow = (G: ImperialElegyState, power: Power): BotOwed => {
     phase === "wartime" && G.war?.status === "alliance" && G.war.attacker === power &&
     POWERS.includes(G.war.defender as Power) && G.war.defenderSetupDone === false
   ) return {owed: false, reason: "parked"};
+  if (
+    phase === "wartime" && G.war?.status === "alliance" && G.war.defender === power &&
+    G.war.defenderSetupDone === true
+  ) return {owed: false, reason: "parked"};
+  if (
+    phase === "wartime" && G.war?.status === "alliance" && G.war.attacker === power &&
+    G.war.defenderSetupDone === true
+  ) return {owed: true, reason: "active"};
 
   if (isActive) return {owed: true, reason: "active"};
   if (negotiatingBot) return {owed: true, reason: "negotiating"};
@@ -191,7 +203,22 @@ export const botEscapeMoveFor = (G: ImperialElegyState, power: Power): BotMove |
     return {move: "endDiplomacy"};
   }
   if (phase === "action") return {move: "pass"};
-  if (phase === "wartime") return {move: "passWarMove"};
+  if (phase === "wartime") {
+    const war = G.war;
+    if (!war) return null;
+    if (war.status === "warAim") {
+      return war.attacker === power ? {move: "chooseWarAim", args: [war.warAim]} : null;
+    }
+    if (war.status === "alliance") {
+      if (war.defender === power && war.defenderSetupDone === false) return {move: "finishWarDefenseSetup"};
+      if (war.attacker === power && (!POWERS.includes(war.defender as Power) || war.defenderSetupDone !== false)) {
+        return {move: "startWarManeuver"};
+      }
+      return null;
+    }
+    if (war.status === "victory") return {move: "resolveWar"};
+    return {move: "passWarMove"};
+  }
   if (phase === "end") return {move: "endPhaseTurn"};
   if (phase === "gwPlanning") return {move: "endGwPlanningMove"};
   if (phase === "gwWinter") return {move: "gwResolveWinter"};

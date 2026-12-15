@@ -37,6 +37,7 @@ const settleMajorWar = (G: ImperialElegyState, ctx: Ctx): WarState => {
   G.spaces.bohemia.occupiedBy = "GE";
   G.spaces.vienna.occupiedBy = "GE";
   const war = createWarState(G, "GE", "AU", "conquest", ["bohemia"], 2);
+  war.status = "victory";
   G.war = war;
   expect(resolveWar(G, ctx, [])).toBeUndefined();
   expect(G.war).toBeNull();

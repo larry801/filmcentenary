@@ -123,18 +123,19 @@ test("a live naval move traces a multi-box path and keeps the one-CP action cost
   G.cpRemaining = 2;
   G.persistent.suezCanal = true;
   const ship = ukShipIn(G, "london");
+  const otherShip = placeUnit(G, "UK", "squadron", "london", 2).id;
 
   expect(navalMove(G, ctx, [ship], "eastern-mediterranean")).toBeUndefined();
   expect(G.units[ship].space).toBe("eastern-mediterranean");
   expect(G.spaces["eastern-mediterranean"].units).toContain(ship);
   expect(G.cpRemaining).toBe(1);
 
-  expect(navalMove(G, ctx, [ship], "indian-ocean")).toBeUndefined();
-  expect(G.units[ship].space).toBe("indian-ocean");
-  expect(G.cpRemaining).toBe(0);
+  expect(navalMove(G, ctx, [otherShip], "indian-ocean")).toBeUndefined();
+  expect(G.units[otherShip].space).toBe("indian-ocean");
+  expect(G.cpRemaining).toBe(1);
 
   expect(navalMove(G, ctx, [ship], "pacific-ocean")).toBe(INVALID_MOVE);
-  expect(G.units[ship].space).toBe("indian-ocean");
+  expect(G.units[ship].space).toBe("eastern-mediterranean");
 });
 
 test("a naval move rejects mixed stacks, foreign units and illegal destinations", () => {

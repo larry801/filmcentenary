@@ -65,6 +65,7 @@ const buildWar = (G: ImperialElegyState): WarState => {
   G.spaces.bavaria.control = "Bavaria";
   G.spaces.bavaria.ally = "AU";
   const war = createWarState(G, "GE", "AU", "conquest", ["bohemia"], 2);
+  war.status = "victory";
   war.attackerAllies = ["FR"];
   war.budgets.FR = 3;
   G.war = war;

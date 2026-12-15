@@ -43,6 +43,7 @@ const independentIndiaWar = (): {G: ImperialElegyState; war: WarState} => {
   G.spaces.india.control = "UK";
   G.spaces.india.occupiedBy = "GE";
   const war = createWarState(G, "GE", "UK", "conquest", ["india"], 2);
+  war.status = "victory";
   G.war = war;
   return {G, war};
 };

@@ -7456,9 +7456,10 @@ const endPhaseAdvanceTurn = (G: ImperialElegyState, ctx: Ctx, interactive: boole
   G.flags.turnEnded = G.turn;
   if (G.turn < campaignWindow(G).last) {
     G.turn += 1;
-    // 10.1/10.2: keep the displayed decade in step with the new campaign turn.
-    G.decade = decadeForTurn(G.turn);
   }
+  // On the final turn the turn counter stays in place, but its decade label
+  // still needs to reflect the campaign's last playbook turn.
+  G.decade = decadeForTurn(G.turn);
   return false;
 };
 

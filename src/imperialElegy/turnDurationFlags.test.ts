@@ -36,11 +36,11 @@ const printedTurnFlags = (): string[] => {
   return [...flags].sort();
 };
 
-test("the typed list covers every duration:turn flag in the card data (plus the handler flags)", () => {
-  // A41's `landDrm` and H-RU-10's `godSaveTsarEc` are raised by `special`
-  // handlers, never by card data: both are documented extra keys.
+test("the typed list covers every duration:turn flag in card data and special handlers", () => {
+  // A41's `landDrm`, Dreyfus Affair's French turn flag and H-RU-10's
+  // `godSaveTsarEc` are raised by `special` handlers, never by card data.
   expect(Object.keys(TURN_DURATION_FLAG_DEFAULTS).sort()).toEqual(
-    [...printedTurnFlags(), "landDrm", "godSaveTsarEc"].sort(),
+    [...printedTurnFlags(), "landDrm", "frLandDrm", "godSaveTsarEc"].sort(),
   );
   expect(printedTurnFlags()).toEqual(
     expect.arrayContaining([
@@ -52,7 +52,6 @@ test("the typed list covers every duration:turn flag in the card data (plus the 
       "noMines",
       "industryDrm",
       "auNoCitizenship",
-      "frLandDrm",
       "gwCombatDrm",
       "noRetreat",
     ]),

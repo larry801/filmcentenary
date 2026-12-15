@@ -40,6 +40,10 @@ const expectDraws = (G: ImperialElegyState, before: Record<string, number>, chos
   for (const power of POWERS) expect(G.powers[power].hand.length).toBe(before[power] + (power === "UK" || power === chosen ? 1 : 0));
 };
 
+const markWarComplete = (G: ImperialElegyState): void => {
+  G.war!.status = "victory";
+};
+
 test.each(["interactive", "explicit"])("%s settlement lets the UK choose its second invitee", (mode) => {
   let G = intervention();
   invite(G, "AU");
@@ -47,6 +51,7 @@ test.each(["interactive", "explicit"])("%s settlement lets the UK choose its sec
   expect(G.war!.postWarDrawCandidates).toEqual(["AU", "RU"]);
   expect(G.war!.postWarDraws).toEqual(["UK"]);
   G.spaces.london.occupiedBy = "GE";
+  markWarComplete(G);
   const before = hands(G);
   const stability = G.powers.GE.stability;
   expect(resolveWar(G, ctxFor(), mode === "explicit" ? [] : undefined)).toBeUndefined();
@@ -73,6 +78,7 @@ test("one actual invitee draws automatically; a refusal and the original defende
   invite(G, "AU");
   invite(G, "RU", false);
   expect(G.war!.defenderAllies).toContain("FR");
+  markWarComplete(G);
   const before = hands(G);
   expect(resolveWar(G, ctxFor(), [])).toBeUndefined();
   expectDraws(G, before, "AU");
@@ -82,6 +88,7 @@ test("one actual invitee draws automatically; a refusal and the original defende
 test("with no accepted invitations only the UK draws", () => {
   const G = intervention();
   const before = hands(G);
+  markWarComplete(G);
   resolveWar(G, ctxFor(), []);
   expectDraws(G, before);
   expect(G.wars[0].postWarDraws).toEqual(["UK"]);
@@ -91,6 +98,7 @@ test("the required choice is private and cannot be answered by another seat or s
   const G = intervention();
   invite(G, "AU");
   invite(G, "RU");
+  markWarComplete(G);
   resolveWar(G, ctxFor(), []);
   const before = JSON.stringify(G);
   expect(resolvePending(G, ctxFor("AU"), "RU")).toBe(INVALID_MOVE);
@@ -106,6 +114,7 @@ test("legacy saves with several draw recipients are converted to a choice rather
   const G = intervention();
   invite(G, "AU");
   invite(G, "RU");
+  markWarComplete(G);
   delete G.war!.postWarDrawCandidates;
   G.war!.postWarDraws = ["UK", "AU", "RU"];
   const before = hands(G);
@@ -121,6 +130,7 @@ test("plain Status Quo invitations without Balance of Power create no post-war d
   G.war!.postWarDraws = [];
   invite(G, "AU");
   invite(G, "RU");
+  markWarComplete(G);
   const before = hands(G);
   resolveWar(G, ctxFor(), []);
   expect(hands(G)).toEqual(before);
@@ -132,6 +142,7 @@ test("an eliminated invitee is excluded from the award", () => {
   invite(G, "AU");
   invite(G, "RU");
   G.powers.RU.eliminated = true;
+  markWarComplete(G);
   const before = hands(G);
   resolveWar(G, ctxFor(), []);
   expectDraws(G, before, "AU");

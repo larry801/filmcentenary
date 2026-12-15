@@ -89,6 +89,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   gwCardPlayed: {key: "gwCardPlayed", power: "GE", args: {card: "IE-GW-04", mode: "bonus"}},
   passed: {key: "passed", power: "GE", args: {}},
   warDeclared: {key: "warDeclared", power: "GE", args: {target: "FR", aim: "conquest", objectives: "paris,berlin"}},
+  warDefenseSetupFinished: {key: "warDefenseSetupFinished", power: "AU", args: {attacker: "GE"}},
   combatCardPlayed: {key: "combatCardPlayed", power: "GE", args: {card: CARD_ID, space: "paris"}},
   battleRoll: {
     key: "battleRoll",

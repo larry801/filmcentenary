@@ -76,10 +76,12 @@ test("treaties end the war and exchange truces", () => {
   G.phase = "action";
   G.activePower = "GE";
   G.cpRemaining = 4;
-  const {declareWar, resolveWar} = require("./moves");
+  const {declareWar, chooseWarAim, resolveWar} = require("./moves");
   declareWar(G, ctx, "AU", "conquest", ["bohemia"], 2);
+  chooseWarAim(G, ctx, "conquest");
+  G.war!.status = "victory";
   G.spaces.bohemia.control = "GE";
-  // [] settles without the interactive treaty chooser.
+  // The completed war settles without the interactive treaty chooser.
   resolveWar(G, ctx, []);
   expect(G.wars[0].truceTurns).toBe(2);
   expect(G.war).toBeNull();

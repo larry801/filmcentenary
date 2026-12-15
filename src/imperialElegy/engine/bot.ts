@@ -983,9 +983,16 @@ const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove | null
   if (!war) return null;
   const budget = cpBudgetFor(G, power);
 
-  // 13.2/14.3: a new war sits in `warAim`, then `alliance`; the maneuver actions
-  // are legal only from `maneuver`, so the attacker starts it. The defender waits.
-  if (war.status === "warAim" || war.status === "alliance") {
+  // 13.2: only the attacker chooses the aim before the alliance step opens.
+  if (war.status === "warAim") {
+    return power === war.attacker
+      ? {move: "chooseWarAim", args: [war.warAim]}
+      : null;
+  }
+
+  // 14.0/14.3: resolve alliances and the defender's setup before the attacker
+  // starts maneuver. The maneuver actions are legal only from `maneuver`.
+  if (war.status === "alliance") {
     // 34.4.3: "Bots will always play their top card, unless it's their home card...
     // If a mandatory event is drawn, draw another card and use that one instead."
     // The hand order is the pile: skipped cards stay in hand.
