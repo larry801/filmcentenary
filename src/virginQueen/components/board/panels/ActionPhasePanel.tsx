@@ -132,7 +132,7 @@ export const ActionPhasePanel = () => {
             </Tooltip>
         </div>
         <VqStack direction="row" spacing="sm" wrap sx={{flexWrap: "wrap", mt: 1}}>
-            {myTurn && me === "france" && G.powers.france.cards.includes("vq-089") &&
+            {myTurn && G.powers[me].cards.includes("vq-089") &&
                 G.royals.some((royal) => royal.id === "maryScots" && royal.alive) &&
                 <VqButton small onClick={() => (moves as unknown as {maryInfluence: () => void}).maryInfluence()}>
                     {i18n.chain.vq.actionUi.maryInfluence}
@@ -142,6 +142,7 @@ export const ActionPhasePanel = () => {
                     {i18n.chain.vq.actionUi.dragutFallsRoll}
                 </VqButton>}
             {myTurn && G.powers[me].cards.includes("vq-102") && G.espionage?.walsingham !== undefined &&
+                G.pendingEspionage === undefined && G.espionage.walsinghamImpulse === G.impulse &&
                 <VqButton small onClick={() => (moves as unknown as {cancelWalsingham: () => void}).cancelWalsingham()}>
                     {i18n.chain.vq.actionUi.staffordCancel}
                 </VqButton>}

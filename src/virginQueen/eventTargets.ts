@@ -1,5 +1,5 @@
 import {Controller, controllerName, isPower, MinorPower, minorName, Power, powerName, POWERS, spaceHomes, VQGame} from "./constant/general";
-import {cardById} from "./constant/cards";
+import {cardById, cardName} from "./constant/cards";
 import {LEADER_BY_ID, leaderIsArmy, leaderName} from "./constant/leaders";
 import {MINOR_DIPLOMACY} from "./data/minorDiplomacy";
 import {WORLD_SETTLEMENT_BY_ID} from "./data/world";
@@ -218,7 +218,14 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
                 .map((space) => spaceOption(space.id));
         }
         case "vq-068": {
-            return [autoOption(), ...POWERS.filter((target) => target !== power && ownerOf(G, target) !== undefined).map(powerOption)];
+            const eligible = G.powers[power].cards.filter((id) => id !== "vq-068" && cardById(id).kind !== "home" &&
+                cardById(id).officialKind !== "mandatory");
+            if (eligible.length === 0) return [autoOption()];
+            return POWERS.filter((target) => target !== power && ownerOf(G, target) !== undefined)
+                .flatMap((target) => eligible.map((id) => ({
+                    value: `${target}:${id}`,
+                    label: `${powerName(target, locale())} · ${cardName(id, locale())}`,
+                })));
         }
         case "vq-070": {
             return ["england", "scotland", "netherlands", "france"].map(areaOption);

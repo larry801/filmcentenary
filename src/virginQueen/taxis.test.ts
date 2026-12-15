@@ -19,12 +19,35 @@ describe("Taxis Family Courier (card #68)", () => {
         G.powers.hre.cards = ["vq-068", "vq-020"];
         G.powers.france.cards = [];
 
-        expect(playCard(G, context(), {cardId: "vq-068", asEvent: true, target: "france"})).toBeUndefined();
+        expect(playCard(G, context(), {cardId: "vq-068", asEvent: true, target: "france:vq-020"})).toBeUndefined();
 
         expect(G.powers.france.cards).toContain("vq-020");
         expect(G.powers.hre.cards).not.toContain("vq-020");
         expect(G.powers.hre.cards).toHaveLength(1);
         expect(G.lockedCards?.hre).toHaveLength(1);
         expect(G.lockedCards?.hre?.[0]).toBe(G.powers.hre.cards[0]);
+    });
+
+    it("lets the player choose which eligible card to give and rejects a missing choice", () => {
+        const G = game();
+        G.powers.hre.cards = ["vq-068", "vq-020", "vq-021"];
+        G.powers.france.cards = [];
+
+        expect(playCard(G, context(), {cardId: "vq-068", asEvent: true, target: "france"})).toBe("INVALID_MOVE");
+        expect(G.powers.hre.cards).toContain("vq-068");
+        expect(playCard(G, context(), {cardId: "vq-068", asEvent: true, target: "france:vq-021"})).toBeUndefined();
+        expect(G.powers.france.cards).toContain("vq-021");
+        expect(G.powers.hre.cards).toContain("vq-020");
+    });
+
+    it("still draws when the player has no eligible card to give", () => {
+        const G = game();
+        G.powers.hre.cards = ["vq-068"];
+        G.powers.france.cards = [];
+
+        expect(playCard(G, context(), {cardId: "vq-068", asEvent: true})).toBeUndefined();
+
+        expect(G.powers.france.cards).toHaveLength(0);
+        expect(G.lockedCards?.hre).toHaveLength(1);
     });
 });
