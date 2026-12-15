@@ -153,7 +153,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
             await expect(page.getByTestId("ie-hand-tray")).toBeVisible();
             await expect(ready).toBeInViewport({ratio: 1});
             await tabs("hand").press("ArrowRight");
-            await expect(tabs(phone ? "mat" : "war")).toHaveAttribute("aria-selected", "true");
+            await expect(tabs(phone ? "panel" : "war")).toHaveAttribute("aria-selected", "true");
             expect(await map.boundingBox()).toEqual(before);
             await expect(ready).toBeInViewport({ratio: 1});
             await expectReadable(ready);
