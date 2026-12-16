@@ -61,11 +61,19 @@ VPS 上只跑镜像，不在主机编译。部署文件是 `deploy/docker-compos
 mkdir -p /opt/filmcentenary/data      # 首次部署，放入已有对局数据
 cp deploy/docker-compose.yml deploy/Caddyfile /opt/filmcentenary/
 cd /opt/filmcentenary
-echo 'DOMAIN=103-43-75-61.sslip.io' > .env
+cat > .env <<'EOF'
+DOMAIN=103-43-75-61.sslip.io
+GAME_DOMAIN=game.672b4b3d.sslip.io
+EOF
 docker compose pull && docker compose up -d
 ```
 
-访问地址为 <https://103-43-75-61.sslip.io>（sslip.io 会把该域名解析到 `103.43.75.61`，无需操作 DNS）。Caddy 的证书数据保存在 `./caddy-data`，配置数据保存在 `./caddy-config`，重启后自动续期的证书不会丢失。
+访问地址：
+
+- <https://103-43-75-61.sslip.io>
+- <https://game.672b4b3d.sslip.io>（`672b4b3d` 是 `103.43.75.61` 的八位十六进制写法，sslip.io 同样解析到 `103.43.75.61`）
+
+sslip.io 会从域名中提取 IP，无需操作 DNS。Caddy 会为两个域名分别完成 ACME 验证并自动申请、续期 Let's Encrypt 证书。Caddy 的证书数据保存在 `./caddy-data`，配置数据保存在 `./caddy-config`，重启后自动续期的证书不会丢失。
 
 防火墙只放行 Caddy 的入口（以 ufw 为例）：
 

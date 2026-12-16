@@ -42,6 +42,7 @@ services:
       - "443:443/udp"
     environment:
       DOMAIN: "${DOMAIN:-103-43-75-61.sslip.io}"
+      GAME_DOMAIN: "${GAME_DOMAIN:-game.672b4b3d.sslip.io}"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy-data:/data
