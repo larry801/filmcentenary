@@ -6,16 +6,22 @@
 #
 #   docker compose pull && docker compose up -d
 #
+# Caddy is the public entry point: it terminates HTTPS (automatic Let's Encrypt
+# certificates and HTTP -> HTTPS redirects) and proxies to `web:3000` over the
+# compose network. The web container no longer publishes port 3000 on the host,
+# so traffic cannot bypass TLS.
+#
 # Watchtower polls the registry every 2 minutes and recreates `web` when
 # `latest` changes, so a master push is live shortly after release.yml pushes.
+# Caddy has no watchtower label and is not auto-updated.
 # Live match data lives in ./data (boardgame.io FlatFile, one JSON file per key)
 # and is mounted at /data; it is not part of the image.
 services:
   web:
     image: ghcr.io/larry801/film-centenary:latest
-    # Public address: the port the old systemd unit served on.
-    ports:
-      - "3000:3000"
+    # Only reachable from Caddy on the compose network; no host port mapping.
+    expose:
+      - "3000"
     environment:
       PORT: "3000"
       DB_DIR: "/data"
@@ -26,6 +32,20 @@ services:
       # With WATCHTOWER_LABEL_ENABLE set, watchtower only updates labelled
       # containers, leaving itself and anything else on the host alone.
       com.centurylinklabs.watchtower.enable: "true"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: "${DOMAIN:-103-43-75-61.sslip.io}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy-data:/data
+      - ./caddy-config:/config
 
   watchtower:
     # containrrr/watchtower 1.7.1 fails against Docker 29 (client API 1.25 is

@@ -53,16 +53,28 @@ CI 有两个 workflow：
 
 ## 部署（VPS）
 
-VPS 上只跑镜像，不在主机编译。部署文件是 `deploy/docker-compose.yml`，其中 `watchtower` 每 2 分钟检查并升级 `web` 镜像，对局数据通过 `./data` 挂载（boardgame.io FlatFile，不走数据库）：
+VPS 上只跑镜像，不在主机编译。部署文件是 `deploy/docker-compose.yml` 和 `deploy/Caddyfile`：Caddy 作为对外入口，自动申请并续期 Let's Encrypt 证书，把 HTTPS 请求反向代理到 compose 网络内的 `web:3000`，并把 HTTP 自动重定向到 HTTPS。`web` 不再向宿主机发布 3000 端口，只通过 Caddy 暴露 80/443；`watchtower` 每 2 分钟检查并升级 `web` 镜像，对局数据通过 `./data` 挂载（boardgame.io FlatFile，不走数据库）。
+
+首次部署：
 
 ```shell
 mkdir -p /opt/filmcentenary/data      # 首次部署，放入已有对局数据
-cp deploy/docker-compose.yml /opt/filmcentenary/
+cp deploy/docker-compose.yml deploy/Caddyfile /opt/filmcentenary/
 cd /opt/filmcentenary
+echo 'DOMAIN=103-43-75-61.sslip.io' > .env
 docker compose pull && docker compose up -d
 ```
 
-发布新版本：`release.yml` 推送 `latest` 后，watchtower 会在一个轮询周期内自动拉取新镜像并重建 `web`，无需手工操作。防火墙需放行 `3000/tcp`（如启用 ufw）。容器内服务监听 3000，宿主机映射到 3000。
+访问地址为 <https://103-43-75-61.sslip.io>（sslip.io 会把该域名解析到 `103.43.75.61`，无需操作 DNS）。Caddy 的证书数据保存在 `./caddy-data`，配置数据保存在 `./caddy-config`，重启后自动续期的证书不会丢失。
+
+防火墙只放行 Caddy 的入口（以 ufw 为例）：
+
+```shell
+ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp
+ufw delete allow 3000/tcp
+```
+
+发布新版本：`release.yml` 推送 `latest` 后，watchtower 会在一个轮询周期内自动拉取新镜像并重建 `web`，无需手工操作。Caddy 未加 watchtower label，不会被自动更新。
 
 ## 部署（Nodaroo）
 
