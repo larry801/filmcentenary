@@ -1,5 +1,6 @@
 import {Ctx} from "boardgame.io";
-import {involve, recordBattle} from "./settlementSteps";
+import {INVALID_MOVE} from "boardgame.io/core";
+import {involve, recordBattle, traceOf} from "./settlementSteps";
 import {eventsOf} from "../pluginApi";
 import i18n from "../constant/i18n";
 import {Controller, POWER_INDEX, Power, VQGame, isPower, landCount, navalCount} from "./constant/general";
@@ -572,6 +573,8 @@ const retreatNavalOrChoose = (
 export const resolveNavalCombatEnemy = (
     G: VQGame, ctx: Ctx, location: string, attacker: Power, enemy: Power,
     continuation?: NonNullable<VQGame["pendingNavalRetreat"]>["continuation"],
+    declaredCards?: Partial<Record<Power, string[]>>,
+    preRoll?: {aRolls: number[]; dRolls: number[]; aDice: number; dDice: number},
 ): void => {
     if (presentAt(G, location, [attacker]) === 0) return;
     if (presentAt(G, location, [enemy]) === 0) return;
@@ -581,44 +584,79 @@ export const resolveNavalCombatEnemy = (
         G.dragutFought = true;
     }
     const port = !isSeaZone(location);
-    let aDice = navalCombatDice(G, location, [attacker], false);
-    recordBattle(ctx, "navalBattle", attacker, enemy);
-    let dDice = navalCombatDice(G, location, [enemy], true);
-    // Formal (automatic) naval battles play held Combat cards for the sides,
-    // matching the campaign assault convention.  #9 is worth 4 dice against a
-    // port fleet or the Armada; #40 is worth 4 for England.
-    const consume = (power: Power, cardId: string): boolean => {
-        if (!G.powers[power].cards.includes(cardId)) return false;
-        removeCardFromHand(G, power, cardId);
-        discardCard(G, power, cardId, true);
-        pushLog(G, `${powerLabel(power)} plays ${cardById(cardId).name} for the naval battle.`);
-        return true;
-    };
-    const fireShipsDice = (opponent: Power): number =>
-        port || (opponent === "spain" && G.armada?.location === location) ? 4 : 2;
-    if (consume(attacker, "vq-009")) aDice += fireShipsDice(enemy);
-    if (consume(attacker, "vq-040")) aDice += attacker === "england" ? 4 : 2;
-    if (consume(enemy, "vq-009")) dDice += fireShipsDice(attacker);
-    if (consume(enemy, "vq-040")) dDice += enemy === "england" ? 4 : 2;
-    const aRolls = roll(ctx, aDice);
-    const dRolls = roll(ctx, dDice);
-    // #12 Venetian Galleasses is a post-roll response in a Mediterranean sea
-    // battle.  A participating power holding it plays it automatically and
-    // adds 3 dice (5 while it controls participating Venetian galleys).
-    if (isSeaZone(location) && MEDITERRANEAN.has(location)) {
-        const naval = navalAt(G, location);
-        const venetianGalleys = (naval.venice?.galley ?? 0) > 0;
-        const galleassDice = (power: Power): number =>
-            venetianGalleys && G.powers[power].alliedMinors.includes("venice") ? 5 : 3;
-        if (consume(attacker, "vq-012")) {
-            const extra = roll(ctx, galleassDice(attacker));
-            aRolls.push(...extra);
-            aDice += extra.length;
+    let aDice: number;
+    let dDice: number;
+    let aRolls: number[];
+    let dRolls: number[];
+    if (preRoll !== undefined) {
+        ({aRolls, dRolls, aDice, dDice} = preRoll);
+        recordBattle(ctx, "navalBattle", attacker, enemy);
+    } else {
+        aDice = navalCombatDice(G, location, [attacker], false);
+        dDice = navalCombatDice(G, location, [enemy], true);
+        if (declaredCards === undefined && traceOf(ctx) !== undefined && ctx.events?.setActivePlayers !== undefined) {
+            const responders = [attacker, enemy].filter((power) =>
+                ownerOf(G, power) !== undefined && navalCombatCardChoices(G, power).length > 0);
+            if (responders.length > 0) {
+                G.pendingNavalCards = {location, attacker, enemy, continuation, remaining: responders, cards: {}};
+                advanceNavalCombatCards(G, ctx);
+                return;
+            }
         }
-        if (consume(enemy, "vq-012")) {
-            const extra = roll(ctx, galleassDice(enemy));
-            dRolls.push(...extra);
-            dDice += extra.length;
+        recordBattle(ctx, "navalBattle", attacker, enemy);
+        // Formal (automatic) naval battles play held Combat cards for the sides,
+        // matching the campaign assault convention.  #9 is worth 4 dice against a
+        // port fleet or the Armada; #40 is worth 4 for England.
+        const consume = (power: Power, cardId: string): boolean => {
+            if (declaredCards !== undefined) return declaredCards[power]?.includes(cardId) ?? false;
+            if (!G.powers[power].cards.includes(cardId)) return false;
+            removeCardFromHand(G, power, cardId);
+            discardCard(G, power, cardId, true);
+            pushLog(G, `${powerLabel(power)} plays ${cardById(cardId).name} for the naval battle.`);
+            return true;
+        };
+        const fireShipsDice = (opponent: Power): number =>
+            port || (opponent === "spain" && G.armada?.location === location) ? 4 : 2;
+        if (consume(attacker, "vq-009")) aDice += fireShipsDice(enemy);
+        if (consume(attacker, "vq-040")) aDice += attacker === "england" ? 4 : 2;
+        if (consume(enemy, "vq-009")) dDice += fireShipsDice(attacker);
+        if (consume(enemy, "vq-040")) dDice += enemy === "england" ? 4 : 2;
+        aRolls = roll(ctx, aDice);
+        dRolls = roll(ctx, dDice);
+        // Rule 16.2 step 6: a participating power may declare #12 Venetian
+        // Galleasses after both sides have rolled.
+        if (isSeaZone(location) && MEDITERRANEAN.has(location) &&
+            traceOf(ctx) !== undefined && ctx.events?.setActivePlayers !== undefined) {
+            const responders = [attacker, enemy].filter((power) =>
+                ownerOf(G, power) !== undefined && navalAfterRollCardChoices(G, power, location).length > 0);
+            if (responders.length > 0) {
+                G.pendingNavalAfterRoll = {
+                    location, attacker, enemy, continuation,
+                    aRolls: [...aRolls], dRolls: [...dRolls], aDice, dDice,
+                    remaining: responders, cards: {},
+                };
+                advanceNavalAfterRollCards(G, ctx);
+                return;
+            }
+        }
+        // #12 Venetian Galleasses is a post-roll response in a Mediterranean sea
+        // battle.  A participating power holding it plays it automatically and
+        // adds 3 dice (5 while it controls participating Venetian galleys).
+        if (isSeaZone(location) && MEDITERRANEAN.has(location)) {
+            const naval = navalAt(G, location);
+            const venetianGalleys = (naval.venice?.galley ?? 0) > 0;
+            const galleassDice = (power: Power): number =>
+                venetianGalleys && G.powers[power].alliedMinors.includes("venice") ? 5 : 3;
+            if (consume(attacker, "vq-012")) {
+                const extra = roll(ctx, galleassDice(attacker));
+                aRolls.push(...extra);
+                aDice += extra.length;
+            }
+            if (consume(enemy, "vq-012")) {
+                const extra = roll(ctx, galleassDice(enemy));
+                dRolls.push(...extra);
+                dDice += extra.length;
+            }
         }
     }
     const aHits = hits(aRolls);
@@ -692,6 +730,113 @@ export const resolveNavalCombatEnemy = (
     if (G.navalDiceBonus !== undefined &&
         (G.navalDiceBonus.power === attacker || G.navalDiceBonus.power === enemy)) delete G.navalDiceBonus;
 };
+
+/** Combat cards declared before naval dice. */
+export const navalCombatCardChoices = (G: VQGame, power: Power): string[] =>
+    ["vq-009", "vq-040"].filter((id) => G.powers[power].cards.includes(id));
+
+/** Combat cards declared after both sides roll in a Mediterranean naval battle. */
+export const navalAfterRollCardChoices = (G: VQGame, power: Power, location: string): string[] =>
+    isSeaZone(location) && MEDITERRANEAN.has(location) && G.powers[power].cards.includes("vq-012") ? ["vq-012"] : [];
+
+export const advanceNavalCombatCards = (G: VQGame, ctx: Ctx): boolean => {
+    const pending = G.pendingNavalCards;
+    if (pending === undefined) return false;
+    while (pending.remaining.length > 0) {
+        const power = pending.remaining[0];
+        if (ownerOf(G, power) === undefined || navalCombatCardChoices(G, power).length === 0) {
+            pending.remaining.shift();
+            continue;
+        }
+        pending.responder = power;
+        eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, power)!]: "navalCardsChoice"}});
+        return true;
+    }
+    delete G.pendingNavalCards;
+    return false;
+};
+
+export const chooseNavalCombatCard = (
+    G: VQGame, ctx: Ctx, args: {choice: string},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingNavalCards;
+    if (pending === undefined || pending.responder === undefined) return INVALID_MOVE;
+    const power = pending.responder;
+    if (ownerOf(G, power) === undefined || ownerOf(G, power) !== ctx.playerID) return INVALID_MOVE;
+    if (args.choice !== "done") {
+        if (!navalCombatCardChoices(G, power).includes(args.choice)) return INVALID_MOVE;
+        removeCardFromHand(G, power, args.choice);
+        discardCard(G, power, args.choice, true);
+        pending.cards[power] ??= [];
+        pending.cards[power]!.push(args.choice);
+        pushLog(G, `${powerLabel(power)} plays ${cardById(args.choice).name} for the naval battle.`);
+        return;
+    }
+    const snapshot = {...pending, cards: {...pending.cards}};
+    pending.remaining.shift();
+    delete pending.responder;
+    eventsOf(ctx).endStage();
+    if (advanceNavalCombatCards(G, ctx)) return;
+    resolveNavalCombatEnemy(G, ctx, snapshot.location, snapshot.attacker, snapshot.enemy,
+        snapshot.continuation, snapshot.cards);
+};
+
+export const advanceNavalAfterRollCards = (G: VQGame, ctx: Ctx): boolean => {
+    const pending = G.pendingNavalAfterRoll;
+    if (pending === undefined) return false;
+    while (pending.remaining.length > 0) {
+        const power = pending.remaining[0];
+        if (ownerOf(G, power) === undefined ||
+            navalAfterRollCardChoices(G, power, pending.location).length === 0) {
+            pending.remaining.shift();
+            continue;
+        }
+        pending.responder = power;
+        eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, power)!]: "navalAfterRollChoice"}});
+        return true;
+    }
+    delete G.pendingNavalAfterRoll;
+    return false;
+};
+
+export const chooseNavalAfterRollCard = (
+    G: VQGame, ctx: Ctx, args: {choice: string},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingNavalAfterRoll;
+    if (pending === undefined || pending.responder === undefined) return INVALID_MOVE;
+    const power = pending.responder;
+    if (ownerOf(G, power) === undefined || ownerOf(G, power) !== ctx.playerID) return INVALID_MOVE;
+    if (args.choice !== "done") {
+        if (!navalAfterRollCardChoices(G, power, pending.location).includes(args.choice)) return INVALID_MOVE;
+        removeCardFromHand(G, power, args.choice);
+        discardCard(G, power, args.choice, true);
+        pending.cards[power] ??= [];
+        pending.cards[power]!.push(args.choice);
+        pushLog(G, `${powerLabel(power)} plays ${cardById(args.choice).name} for the naval battle.`);
+        const naval = navalAt(G, pending.location);
+        const venetianGalleys = (naval.venice?.galley ?? 0) > 0;
+        const galleassDice = venetianGalleys && G.powers[power].alliedMinors.includes("venice") ? 5 : 3;
+        const extra = roll(ctx, galleassDice);
+        if (power === pending.attacker) {
+            pending.aRolls.push(...extra);
+            pending.aDice += extra.length;
+        } else {
+            pending.dRolls.push(...extra);
+            pending.dDice += extra.length;
+        }
+        pushLog(G, `Venetian Galleasses add ${extra.length} dice to the ${power === pending.attacker ? "attacker" : "defender"}.`);
+        return;
+    }
+    const snapshot = {...pending, aRolls: [...pending.aRolls], dRolls: [...pending.dRolls]};
+    pending.remaining.shift();
+    delete pending.responder;
+    eventsOf(ctx).endStage();
+    if (advanceNavalAfterRollCards(G, ctx)) return;
+    resolveNavalCombatEnemy(G, ctx, snapshot.location, snapshot.attacker, snapshot.enemy,
+        snapshot.continuation, undefined,
+        {aRolls: snapshot.aRolls, dRolls: snapshot.dRolls, aDice: snapshot.aDice, dDice: snapshot.dDice});
+};
+
 
 /** Resolve all naval combats in impulse order (used where no interactive order is needed). */
 export const resolveNavalCombat = (G: VQGame, ctx: Ctx, location: string, attacker: Power, intercepted = false, avoidDone = false): void => {
