@@ -13,7 +13,7 @@ import {defaultFormation, landMoveIssue, springMoveIssue, transportMoveIssue, ty
 import {controlledPowers, ownerOf, isActivatedMajor} from "../../ownership";
 import {TUTORIAL_POWER_CARDS} from "../../tutorial";
 import {Controller} from "../../constant/general";
-import {cityRebelsDecider, passBlockReasons, type PassBlock, type NavalMoveOrder} from "../../moves";
+import {cityRebelsDecider, passBlockReasons, worldPiracyResponderPower, type PassBlock, type NavalMoveOrder} from "../../moves";
 
 import {ArmyMutinyTargetSelection, EMPTY_EVENT_SELECTION, GermanRecruitmentTargetSelection, MODE_COST, Mode, StaffordTargetSelection, VirginQueenBoardProps, actionResponderChoices, actionWindowResponders, eventSelectionReducer, leaderLabel, legalDiplomacyTarget, phaseChoicePower, phaseLabel, unitLabel, virginQueenCombatRetrieveOptions} from "./helpers";
 import {VqButton, VqText, VqStack} from "../../ui";
@@ -115,6 +115,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
     const [viewPower, setViewPower] = React.useState<Power>();
     const owned = controlledPowers(G, playerID);
     const piracyResponder = G.pendingPiracy && (G.pendingPiracy.step === "losses" ? G.pendingPiracy.power : G.pendingPiracy.target);
+    const worldPiracyResponder = worldPiracyResponderPower(G);
     const actionResponders = actionWindowResponders(G);
     const myActionChoices = actionResponderChoices(G, playerID);
     const myActionResponders = myActionChoices.map((choice) => choice.responder);
@@ -133,6 +134,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         G.pendingEspionage && ownerOf(G, G.pendingEspionage.responding) === playerID ? G.pendingEspionage.responding :
         actionResponder && ownerOf(G, actionResponder) === playerID ? actionResponder :
         piracyResponder && ownerOf(G, piracyResponder) === playerID ? piracyResponder :
+        worldPiracyResponder && ownerOf(G, worldPiracyResponder) === playerID ? worldPiracyResponder :
         G.pendingCardEvent && ownerOf(G, G.pendingCardEvent.responding) === playerID ? G.pendingCardEvent.responding :
         G.pendingTutorialEvent && ownerOf(G, G.pendingTutorialEvent.responding) === playerID ? G.pendingTutorialEvent.responding :
         cityRebelsOwner && ownerOf(G, cityRebelsOwner) === playerID ? cityRebelsOwner :
@@ -222,7 +224,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         const tab = switchToTab(G.activePower);
         return tab === undefined ? base : `${base} ${tab}`;
     };
-    const canAct = myTurn && phase === "action" && !G.pendingNavalMoves && !G.pendingNavalOrder && !G.pendingPolishElection && !G.pendingEspionage && !G.pendingBattle && !G.pendingWithdraw && !G.pendingContinue && !G.pendingActivation && !G.pendingMinorWarDeclarations && !G.pendingMinorIntervention && !G.pendingCardEvent && !G.pendingTutorialEvent && !G.pendingPiracy && !G.pendingAction && !G.pendingIntercept && !G.pendingAbjuration && !G.gregorianResponse && !G.pendingBeacon && !G.pendingInterceptionOrder && !G.pendingCityRebels && !G.pendingTribute && !G.pendingMutiny && !G.pendingReliefSplit && !G.pendingRebelMove && !G.pendingIrishLoss && !G.pendingForeignWar &&
+    const canAct = myTurn && phase === "action" && !G.pendingNavalMoves && !G.pendingNavalOrder && !G.pendingPolishElection && !G.pendingEspionage && !G.pendingBattle && !G.pendingWithdraw && !G.pendingContinue && !G.pendingActivation && !G.pendingMinorWarDeclarations && !G.pendingMinorIntervention && !G.pendingCardEvent && !G.pendingTutorialEvent && !G.pendingPiracy && !G.pendingWorldPiracy && !G.pendingAction && !G.pendingIntercept && !G.pendingAbjuration && !G.gregorianResponse && !G.pendingBeacon && !G.pendingInterceptionOrder && !G.pendingCityRebels && !G.pendingTribute && !G.pendingMutiny && !G.pendingReliefSplit && !G.pendingRebelMove && !G.pendingIrishLoss && !G.pendingForeignWar &&
             !G.pendingNavigation && !G.pendingGouvernante && !G.pendingNostradamus && !G.pendingBlackQueen && !G.pendingTreasureFleet && !G.pendingConversion && !G.pendingScienceTreasure;
     const vqCombatRetrieve = virginQueenCombatRetrieveOptions(G, playerID);
 
@@ -574,7 +576,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         return list;
     };
 
-    const pendingPower = G.pendingPolishElection?.remaining[0] ?? G.gregorianResponse?.responder ?? G.pendingBeacon?.defender ?? G.pendingInterceptionOrder?.defender ?? G.pendingIntercept?.defender ?? actionResponder ?? piracyResponder ??
+    const pendingPower = G.pendingPolishElection?.remaining[0] ?? G.gregorianResponse?.responder ?? G.pendingBeacon?.defender ?? G.pendingInterceptionOrder?.defender ?? G.pendingIntercept?.defender ?? actionResponder ?? piracyResponder ?? worldPiracyResponder ??
         G.pendingNavigation?.holder ?? G.pendingGouvernante?.chooser ?? G.pendingNostradamus?.power ?? G.pendingBlackQueen?.power ?? G.pendingTreasureFleet?.power ??
         G.pendingEspionage?.responding ?? G.pendingTribute?.target ?? G.pendingCardEvent?.responding ?? G.pendingTutorialEvent?.responding ?? G.pendingBattle?.responding ?? G.pendingWithdraw?.defender ?? G.pendingContinue?.power ?? G.pendingActivation?.ally ?? G.pendingBetrothal?.target ?? G.pendingIrishLoss?.power ?? G.pendingRebelMove?.power ??
         G.pendingReliefSplit?.power ?? G.pendingForeignWar?.power ?? G.pendingMinorWarDeclarations?.remaining[0] ?? G.pendingMinorIntervention?.remaining[0] ??
@@ -623,7 +625,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         if (!isDesktop) setMobileView("action");
         if (actionRef.current) actionRef.current.scrollTop = 0;
         if (sidebarRef.current) sidebarRef.current.scrollTop = 0;
-    }, [needsAction, isDesktop, pendingPower, G.pendingBattle?.step, G.pendingPiracy?.step, G.pendingTutorialEvent?.step, G.pendingCardEvent, G.pendingEspionage?.step]);
+    }, [needsAction, isDesktop, pendingPower, G.pendingBattle?.step, G.pendingPiracy?.step, G.pendingWorldPiracy?.step, G.pendingTutorialEvent?.step, G.pendingCardEvent, G.pendingEspionage?.step]);
     const submitNavalOrders = (): void => {
         if (!canAct || me === undefined || navalOrders.length === 0) return;
         if (navalOrders.some(({from, to}) => !legalTargets(G, me, "moveNaval", from).has(to))) {

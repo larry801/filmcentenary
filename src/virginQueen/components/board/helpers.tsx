@@ -152,7 +152,7 @@ export const blockingPendingReason = (G: VQGame): string | undefined => {
         : G.pendingNavigation || G.pendingGouvernante || G.pendingNostradamus || G.pendingBlackQueen || G.pendingTreasureFleet ? b.cardEvent
         : G.pendingIntercept || G.pendingInterceptionOrder || G.pendingBeacon ? b.interception
         : G.pendingCardEvent || G.pendingTutorialEvent || G.gregorianResponse || G.pendingAbjuration ? b.cardEvent
-        : G.pendingPiracy ? b.piracy
+        : G.pendingPiracy || G.pendingWorldPiracy ? b.piracy
         : G.pendingPolishElection ? b.election
         : G.pendingCityRebels || G.pendingRebelMove || G.pendingIrishLoss ? b.rebels
         : G.pendingConversion ? b.conversion

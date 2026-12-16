@@ -3,6 +3,7 @@ import i18n from "../../../../constant/i18n";
 import {powerName} from "../../../constant/general";
 import {ownerOf} from "../../../ownership";
 import {vqLocaleNow} from "../helpers";
+import {conversionAllocationChoices} from "../../../util";
 import {PendingPanelProps} from "./types";
 import {VqButton, VqText, VqStack} from "../../../ui";
 
@@ -23,6 +24,27 @@ export const PendingConversionPanel = ({G, moves, playerID, ctx}: PendingPanelPr
     const isActiveSeat = playerID !== null && ctx !== undefined &&
         (playerID === ctx.currentPlayer || ctx.activePlayers?.[playerID] !== undefined);
     const canChoose = isOwner || isActiveSeat;
+    if (pending.allocation !== undefined) {
+        const allocation = pending.allocation;
+        const choices = conversionAllocationChoices(G, pending);
+        const hint = locale === "en"
+            ? `Allocate the conversion dice and Unrest markers (major dice waiting: ${allocation.majorPending}; saved majors: ${allocation.savedMajors}; minor dice: ${allocation.minors}; Unrest markers: ${allocation.markers}).`
+            : `分配转化骰与动荡标记（待定主要转化：${allocation.majorPending}；保留主要转化：${allocation.savedMajors}；普通转化：${allocation.minors}；动荡标记：${allocation.markers}）。`;
+        return <VqStack>
+            <VqText variant="body">{t.title} · {powerName(pending.power, locale)}</VqText>
+            <VqText variant="body">{t.rolls}: [{pending.dice.join(", ")}]</VqText>
+            {canChoose ? <>
+                <VqText variant="body">{hint}</VqText>
+                {!isOwner && <VqText variant="caption" muted>{t.proxy}</VqText>}
+                <VqStack direction="row" spacing="sm" wrap>
+                    {choices.map((choice) => <VqButton variant="primary" key={choice.id}
+                        onClick={() => moves.chooseConversionAllocation({choice: choice.id})}>
+                        {choice.label}
+                    </VqButton>)}
+                </VqStack>
+            </> : <VqText variant="body">{t.waiting}</VqText>}
+        </VqStack>;
+    }
     const sixes = pending.dice.map((die, index) => ({die, index})).filter((entry) => entry.die === 6);
     return <VqStack>
         <VqText variant="body">{t.title} · {powerName(pending.power, locale)}</VqText>

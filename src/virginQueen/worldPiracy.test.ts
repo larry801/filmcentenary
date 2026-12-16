@@ -1,7 +1,10 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {VQGame} from "./constant/general";
-import {buildPatrol, buildWorldFortress, worldPiracy} from "./moves";
+import {
+    buildPatrol, buildWorldFortress, chooseWorldPiracy, worldPiracy, worldPiracyChoices,
+    worldPiracyResponderPower, worldPiracyTargetOptions,
+} from "./moves";
 import {setupGame} from "./util";
 
 const context = (values: number[] = [], player = "2"): Ctx => ({
@@ -36,7 +39,7 @@ describe("World Map piracy and patrols (rules 16.5/17.3)", () => {
         expect(buildWorldFortress(G, context([], "1"), {settlement: "florida"})).toBe(INVALID_MOVE);
     });
 
-    it("awards patrol, treasure and VP hits in priority order", () => {
+    it("offers each hit's reward to England with Drake and enforces even division", () => {
         const G = game();
         preparePirate(G);
         G.worldPatrols = {northAtlantic: 1};
@@ -46,7 +49,19 @@ describe("World Map piracy and patrols (rules 16.5/17.3)", () => {
         // One defense die (miss), then four piracy dice: two hits.
         expect(worldPiracy(G, context([1, 5, 5, 1, 1]), {captain: "drake"})).toBeUndefined();
 
+        expect(G.pendingWorldPiracy?.step).toBe("reward");
+        expect(G.pendingWorldPiracy?.hits).toBe(2);
+        expect(worldPiracyChoices(G).map((option) => option.id))
+            .toEqual(["reward:patrol", "reward:treasure", "reward:vp"]);
+
+        expect(chooseWorldPiracy(G, context(), {choice: "reward:patrol"})).toBeUndefined();
         expect(G.worldPatrols?.northAtlantic).toBe(0);
+        expect(G.pendingWorldPiracy?.hits).toBe(1);
+        // The patrol award occurred once, so the second hit must use another award.
+        expect(worldPiracyChoices(G).map((option) => option.id)).toEqual(["reward:treasure", "reward:vp"]);
+
+        expect(chooseWorldPiracy(G, context(), {choice: "reward:treasure"})).toBeUndefined();
+        expect(G.pendingWorldPiracy).toBeUndefined();
         expect(G.spanishTreasureRow).toEqual([]);
         expect(G.worldCaptains.drake.treasureValues).toContain(5);
         expect(G.powers.england.bonusVp).toBe(vpBefore);
@@ -60,7 +75,12 @@ describe("World Map piracy and patrols (rules 16.5/17.3)", () => {
 
         // Four piracy dice: one hit.
         expect(worldPiracy(G, context([5, 1, 1, 1]), {captain: "drake"})).toBeUndefined();
+        expect(G.pendingWorldPiracy?.step).toBe("reward");
+        expect(worldPiracyChoices(G).map((option) => option.id)).toEqual(["reward:vp"]);
 
+        expect(chooseWorldPiracy(G, context(), {choice: "reward:vp"})).toBeUndefined();
+
+        expect(G.pendingWorldPiracy).toBeUndefined();
         expect(G.powers.england.bonusVp).toBe(vp + 1);
     });
 
@@ -72,6 +92,7 @@ describe("World Map piracy and patrols (rules 16.5/17.3)", () => {
         expect(worldPiracy(G, context([5, 5]), {captain: "drake"})).toBeUndefined();
 
         expect(G.worldCaptains.drake).toBeUndefined();
+        expect(G.pendingWorldPiracy).toBeUndefined();
         expect(G.powers.england.seaCaptains).not.toContain("drake");
     });
 
@@ -80,21 +101,35 @@ describe("World Map piracy and patrols (rules 16.5/17.3)", () => {
         preparePirate(G);
         G.spanishTreasureRow = [];
         expect(worldPiracy(G, context([1, 1, 1, 1]), {captain: "drake"})).toBeUndefined();
+        expect(G.pendingWorldPiracy).toBeUndefined();
         expect(worldPiracy(G, context([]), {captain: "drake"})).toBe(INVALID_MOVE);
     });
 
-    it("lets a connected Spanish fortress withhold one treasure from the draw", () => {
+    it("lets Spain choose which Spanish treasure to withhold from the random draw", () => {
         const G = game();
         preparePirate(G);
         // A fortress in the zone (so Spain rolled a defense die) and two
-        // treasures: Spain withholds the first, so only the second can be taken.
+        // treasures: Spain may choose any one of them to withhold.
         G.worldFortresses = {florida: "spain"};
         G.spanishTreasureRow = [1, 5];
-        G.worldPiracyWithholds = {spain: 0};
 
-        // One defense die (miss), then two piracy dice: one hit.
+        // One defense die (miss), then the piracy dice: one hit.
         expect(worldPiracy(G, context([1, 5, 1]), {captain: "drake"})).toBeUndefined();
+        expect(G.pendingWorldPiracy?.step).toBe("withhold");
+        expect(worldPiracyChoices(G).map((option) => option.id)).toEqual(["withhold:0", "withhold:1"]);
 
+        // Spain's owner is seat "1" in the six-player game.
+        expect(chooseWorldPiracy(G, context([], "1"), {choice: "withhold:0"})).toBeUndefined();
+        expect(G.pendingWorldPiracy?.step).toBe("reward");
+        expect(G.pendingWorldPiracy?.hits).toBe(2);
+        expect(worldPiracyChoices(G).map((option) => option.id)).toEqual(["reward:treasure", "reward:vp"]);
+
+        expect(chooseWorldPiracy(G, context([], "2"), {choice: "reward:treasure"})).toBeUndefined();
+        expect(G.pendingWorldPiracy?.hits).toBe(1);
+        expect(worldPiracyChoices(G).map((option) => option.id)).toEqual(["reward:vp"]);
+        expect(chooseWorldPiracy(G, context([], "2"), {choice: "reward:vp"})).toBeUndefined();
+
+        expect(G.pendingWorldPiracy).toBeUndefined();
         expect(G.spanishTreasureRow).toEqual([1]);
         expect(G.worldCaptains.drake.treasureValues).toEqual([5]);
     });
@@ -104,14 +139,95 @@ describe("World Map piracy and patrols (rules 16.5/17.3)", () => {
         preparePirate(G);
         G.worldFortresses = {florida: "spain"};
         G.spanishTreasureRow = [3];
-        G.worldPiracyWithholds = {spain: 0};
         const vp = G.powers.england.bonusVp;
 
         // One defense die (miss), then three piracy dice: one hit.
         expect(worldPiracy(G, context([1, 5, 1, 1]), {captain: "drake"})).toBeUndefined();
+        expect(G.pendingWorldPiracy?.step).toBe("withhold");
+        expect(chooseWorldPiracy(G, context([], "1"), {choice: "withhold:0"})).toBeUndefined();
 
         // The only Spanish treasure is withheld, so the hit converts to VP.
+        expect(worldPiracyChoices(G).map((option) => option.id)).toEqual(["reward:vp"]);
+        expect(chooseWorldPiracy(G, context([], "2"), {choice: "reward:vp"})).toBeUndefined();
+        expect(G.pendingWorldPiracy).toBeUndefined();
         expect(G.spanishTreasureRow).toEqual([3]);
         expect(G.powers.england.bonusVp).toBe(vp + 1);
+    });
+
+    it("offers both valid targets and honours the explicit Portugal target", () => {
+        const G = game();
+        G.powers.england.cp = 10;
+        G.worldCaptains.drake = {power: "england", location: "guineaCoast", damaged: false, colony: false};
+        G.worldControls.guineaCoastColony = "spain";
+
+        expect(worldPiracyTargetOptions(G, "drake").map((option) => option.value))
+            .toEqual(["spain", "portugal"]);
+
+        expect(worldPiracy(G, context([6, 6, 6, 6, 6]), {captain: "drake", target: "portugal"})).toBeUndefined();
+        expect(G.pendingWorldPiracy?.target).toBe("portugal");
+        expect(G.pendingWorldPiracy?.step).toBe("reward");
+    });
+
+    it("lets Spain choose the reward when Drake is not present", () => {
+        const G = game();
+        G.powers.england.cp = 10;
+        G.worldCaptains.hawkins = {power: "england", location: "northAtlantic", damaged: false, colony: false};
+        G.worldControls.florida = "spain";
+        G.worldColonies.florida = "spain";
+        G.spanishTreasureRow = [5];
+
+        expect(worldPiracy(G, context([1, 6, 6, 6]), {captain: "hawkins"})).toBeUndefined();
+        expect(G.pendingWorldPiracy?.step).toBe("reward");
+        expect(worldPiracyResponderPower(G)).toBe("spain");
+        const choice = worldPiracyChoices(G)[0].id;
+
+        // England does not decide the reward when Drake is absent.
+        expect(chooseWorldPiracy(G, context(), {choice})).toBe(INVALID_MOVE);
+        expect(chooseWorldPiracy(G, context([], "1"), {choice})).toBeUndefined();
+    });
+
+    it("lets Drake spend a piracy hit to repair his damaged expedition", () => {
+        const G = game();
+        preparePirate(G);
+        G.worldPatrols = {northAtlantic: 1};
+        G.spanishTreasureRow = [];
+
+        // Defense die 6 damages Drake; three piracy sixes leave three hits.
+        expect(worldPiracy(G, context([6, 6, 6, 6]), {captain: "drake"})).toBeUndefined();
+        expect(G.worldCaptains.drake.damaged).toBe(true);
+        expect(worldPiracyChoices(G).map((option) => option.id)).toContain("reward:repair");
+
+        expect(chooseWorldPiracy(G, context(), {choice: "reward:repair"})).toBeUndefined();
+
+        expect(G.worldCaptains.drake.damaged).toBe(false);
+    });
+
+    it("lets the expedition owner choose which excess loot treasure to discard", () => {
+        const G = game();
+        preparePirate(G);
+        G.worldCaptains.drake.treasureValues = [1, 2];
+        G.spanishTreasureRow = [5];
+        G.worldPatrols = {};
+
+        expect(worldPiracy(G, context([6, 6, 6, 6]), {captain: "drake"})).toBeUndefined();
+        expect(G.pendingWorldPiracy?.step).toBe("reward");
+        expect(G.pendingWorldPiracy?.hits).toBe(3);
+
+        expect(chooseWorldPiracy(G, context(), {choice: "reward:treasure"})).toBeUndefined();
+        expect(G.pendingWorldPiracy?.step).toBe("discard");
+        expect(worldPiracyChoices(G).map((option) => option.id))
+            .toEqual(["discard:0", "discard:1", "discard:2"]);
+
+        // The owner can keep the new 5 CP treasure and discard an old one.
+        expect(chooseWorldPiracy(G, context(), {choice: "discard:0"})).toBeUndefined();
+        expect(G.worldCaptains.drake.treasureValues).toEqual([2, 5]);
+        expect(G.pendingWorldPiracy?.step).toBe("reward");
+
+        let guard = 0;
+        while (G.pendingWorldPiracy !== undefined && guard++ < 10) {
+            expect(chooseWorldPiracy(G, context(), {choice: worldPiracyChoices(G)[0].id})).toBeUndefined();
+        }
+        expect(G.pendingWorldPiracy).toBeUndefined();
+        expect(G.worldCaptains.drake.treasureValues).toEqual([2, 5]);
     });
 });

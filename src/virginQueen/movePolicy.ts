@@ -64,7 +64,7 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
     if (G.pendingScienceTreasure !== undefined && move !== "chooseScienceTreasureBonus") {
         return "请先选择科学奖励宝藏带来的科学奖励。";
     }
-    if (G.pendingConversion !== undefined && move !== "chooseConversionNullify") {
+    if (G.pendingConversion !== undefined && move !== "chooseConversionNullify" && move !== "chooseConversionAllocation") {
         return "请先决定是否用 6 换 5 取消 1 个动荡。";
     }
     if (G.pendingBeacon && move !== "respondBeaconFires") return "请先完成烽火响应。";
@@ -78,9 +78,9 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
     // boardgame.io turn/stage guard still keeps ordinary clients from playing
     // cards mid-battle (only the responding player is active, in
     // `battleChoice`).
-    const battleMoves = ["chooseBattle", "chooseTutorialEvent", "chooseMajorActivation", "choosePiracy", "respondAction", "chooseInterception"];
+    const battleMoves = ["chooseBattle", "chooseTutorialEvent", "chooseMajorActivation", "choosePiracy", "chooseWorldPiracy", "respondAction", "chooseInterception"];
     if ((G.pendingBattle !== undefined && move !== "playCard" && !battleMoves.includes(move)) ||
-        ((G.pendingTutorialEvent || G.pendingActivation || G.pendingPiracy || G.pendingAction || G.pendingIntercept) && !battleMoves.includes(move))) return "请先完成当前响应。";
+        ((G.pendingTutorialEvent || G.pendingActivation || G.pendingPiracy || G.pendingWorldPiracy || G.pendingAction || G.pendingIntercept) && !battleMoves.includes(move))) return "请先完成当前响应。";
     return undefined;
 };
 

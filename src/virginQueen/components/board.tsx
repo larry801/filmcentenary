@@ -18,6 +18,7 @@ import {PendingGregorianPanel} from "./board/PendingPanels/GregorianPanel";
 import {PendingCardEventPanel} from "./board/PendingPanels/CardEventPanel";
 import {PendingActionResponsePanel} from "./board/PendingPanels/ActionResponsePanel";
 import {PendingPiracyPanel} from "./board/PendingPanels/PiracyPanel";
+import {PendingWorldPiracyPanel} from "./board/PendingPanels/WorldPiracyPanel";
 import {PendingTutorialEventPanel} from "./board/PendingPanels/TutorialEventPanel";
 import {PendingTributePanel} from "./board/PendingPanels/TributePanel";
 import {PendingMutinyPanel} from "./board/PendingPanels/MutinyPanel";
@@ -173,6 +174,7 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
             onSelectResponder={(power) => setSelectedActionResponder(power)}/>;
         if (G.pendingPiracy) return <PendingPiracyPanel G={G} moves={moves} playerID={playerID}
             responder={piracyResponder as Power}/>;
+        if (G.pendingWorldPiracy) return <PendingWorldPiracyPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingTutorialEvent) return <PendingTutorialEventPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingBattle) return <PendingBattlePanel G={G} moves={moves} playerID={playerID} retrieve={vqCombatRetrieve}/>;
         if (G.pendingActivation) return <PendingActivationPanel G={G} moves={moves} playerID={playerID}/>;

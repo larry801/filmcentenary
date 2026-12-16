@@ -685,6 +685,14 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
     if (G.pendingPiracy !== undefined) {
         return G.pendingPiracy.step === "losses" ? G.pendingPiracy.power : G.pendingPiracy.target;
     }
+    if (G.pendingIrishLoss !== undefined) return G.pendingIrishLoss.power;
+    if (G.pendingWorldPiracy !== undefined) {
+        if (G.pendingWorldPiracy.step === "withhold") return "spain";
+        if (G.pendingWorldPiracy.step === "reward") {
+            return G.pendingWorldPiracy.captain === "drake" ? "england" : "spain";
+        }
+        return G.pendingWorldPiracy.power;
+    }
     if (G.pendingAction !== undefined) {
         return G.pendingAction.responder ?? G.pendingAction.responders?.[0] ?? G.pendingAction.power;
     }
