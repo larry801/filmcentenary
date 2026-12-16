@@ -1115,6 +1115,30 @@ export interface VQGame {
         major?: Power;
         destinations?: string[];
     };
+    /** Rule 16.2 steps 3-4: attacker then defender declare naval Combat cards. */
+    pendingNavalCards?: {
+        location: string;
+        attacker: Power;
+        enemy: Power;
+        continuation?: {kind: "combat"; attacker: Power; intercepted: boolean} | {kind: "navalOrder"} | {kind: "warNaval"};
+        remaining: Power[];
+        responder?: Power;
+        cards: Partial<Record<Power, string[]>>;
+    };
+    /** Rule 16.2 step 6: Galleasses may be declared after both sides roll. */
+    pendingNavalAfterRoll?: {
+        location: string;
+        attacker: Power;
+        enemy: Power;
+        continuation?: {kind: "combat"; attacker: Power; intercepted: boolean} | {kind: "navalOrder"} | {kind: "warNaval"};
+        aRolls: number[];
+        dRolls: number[];
+        aDice: number;
+        dDice: number;
+        remaining: Power[];
+        responder?: Power;
+        cards: Partial<Record<Power, string[]>>;
+    };
     /** Rule 14 step 1: each side declares Combat cards before the field battle. */
     pendingFieldCards?: {
         space: string;
