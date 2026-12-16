@@ -1,11 +1,13 @@
 # Deployment compose file for the VPS host.
 #
-# The image is built and pushed by GitHub Actions (.github/workflows/ci.docker.yml)
+# The image is built and pushed by GitHub Actions (.github/workflows/release.yml)
 # on every push to master. This file only pulls and runs it, so nothing on the
 # host is compiled:
 #
 #   docker compose pull && docker compose up -d
 #
+# Watchtower polls the registry every 2 minutes and recreates `web` when
+# `latest` changes, so a master push is live shortly after release.yml pushes.
 # Live match data lives in ./data (boardgame.io FlatFile, one JSON file per key)
 # and is mounted at /data; it is not part of the image.
 services:
@@ -20,3 +22,20 @@ services:
     volumes:
       - ./data:/data
     restart: unless-stopped
+    labels:
+      # With WATCHTOWER_LABEL_ENABLE set, watchtower only updates labelled
+      # containers, leaving itself and anything else on the host alone.
+      com.centurylinklabs.watchtower.enable: "true"
+
+  watchtower:
+    # containrrr/watchtower 1.7.1 fails against Docker 29 (client API 1.25 is
+    # below the daemon's 1.40 minimum); this maintained fork negotiates the
+    # current API version.
+    image: nickfedor/watchtower:latest
+    restart: unless-stopped
+    environment:
+      WATCHTOWER_POLL_INTERVAL: "120"
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_LABEL_ENABLE: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
