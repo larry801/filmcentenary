@@ -1151,16 +1151,40 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
 
   // The guide and the strip share one responsible seat: during a limited war's
   // defense setup the player defender acts even though the attacker still holds
-  // the peacetime active marker.
-  const seatActive = war.warOperation?.kind === "limited" && war.warOperation.responsible !== null
-    ? war.warOperation.responsible
-    : active;
+  // the peacetime active marker, and a Great War impulse names its holder.
+  const op = war.warOperation;
+  const warOwnsSeat = op !== undefined && op.kind !== "none" && op.responsible !== null;
+  const seatActive = warOwnsSeat ? op.responsible as Power : active;
+  // The concrete todo the responsible seat owes at this stage, printed on its tab
+  // so a hotseat switch or a bot turn reads as a task, never as a bare "waiting".
+  const responsibleTask = warOwnsSeat
+    ? op.kind === "limited"
+      ? op.stage === "warAim"
+        ? bi(locale, "war aims", "确定战争目的")
+        : op.stage === "alliance"
+          ? op.defenderSetupOpen
+            ? bi(locale, "defense setup", "防守准备")
+            : bi(locale, "start maneuver", "开始机动")
+          : op.stage === "maneuver"
+            ? op.allPassed
+              ? bi(locale, "resolve war", "结算战争")
+              : bi(locale, "war impulse", "战争行动轮")
+            : op.stage === "victory"
+              ? bi(locale, "settle the war", "结算战争")
+              : null
+      : op.stage === "gwPlanning"
+        ? bi(locale, "GW planning", "大战计划")
+        : op.stage === "gwManeuver"
+          ? bi(locale, "GW impulse", "大战行动轮")
+          : null
+    : null;
   const seats = seatUi.seats ?? deriveSeatStatuses({
     pendingPower: pending?.power ?? null, activePower: seatActive, botSeats, viewer, locale,
     eliminated: new Set(POWERS.filter((power) => G.powers[power].eliminated)),
   });
   const seatStrip = <SeatStrip seats={seats} onSelect={seatUi.onSwitchSeat ?? setPublicPower}
-    locale={locale} auFormed={auFormedForState(G)} figures={G.powers} acting={seatActive} bots={botSeats}/>;
+    locale={locale} auFormed={auFormedForState(G)} figures={G.powers} acting={seatActive} bots={botSeats}
+    responsible={warOwnsSeat ? seatActive : null} responsibleTask={responsibleTask}/>;
   const openLog = () => openPage("log");
   const hud = mapFullscreen && (isPhone || !panelOpen) ? (
     <MapHud
