@@ -5820,6 +5820,45 @@ export const chooseReliefSplit = (G: VQGame, ctx: Ctx, args: {keep: number}): vo
  * attempts to move its whole stack to the first legal adjacent space; the
  * player choices are resolved automatically.
  */
+
+/**
+ * Rule 15.2: the relief-moving player chooses units that started the impulse
+ * inside the fortification to withhold from the field battle.  The withheld
+ * units remain inside (they take no part in losses or dice).
+ */
+export const chooseReliefWithhold = (
+    G: VQGame, ctx: Ctx, args: {withhold?: Partial<LandStack>},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingReliefWithhold;
+    if (pending === undefined) return INVALID_MOVE;
+    const {space, from, power: p, inside, reliefUnits, reliefLeaders} = pending;
+    if (ctx.playerID !== ownerOf(G, p)) return INVALID_MOVE;
+    const withhold: LandStack = {regular: 0, merc: 0, cav: 0};
+    for (const kind of ["regular", "merc", "cav"] as const) {
+        const amount = args.withhold?.[kind] ?? 0;
+        if (!Number.isInteger(amount) || amount < 0 || amount > inside[kind]) return INVALID_MOVE;
+        withhold[kind] = amount;
+    }
+    const pUnitsInside = landCount(inside);
+    delete G.pendingReliefWithhold;
+    const stack = G.spaces[space].land[p];
+    if (stack === undefined) return INVALID_MOVE;
+    for (const kind of ["regular", "merc", "cav"] as const) stack[kind] -= withhold[kind];
+    if (landCount(stack) === 0) delete G.spaces[space].land[p];
+    const result = reliefBattle(G, ctx, space, p, from, reliefUnits, reliefLeaders, pUnitsInside);
+    // Put the withheld units back inside: they never took part in the battle.
+    const restored = ensureLand(G, space, p);
+    for (const kind of ["regular", "merc", "cav"] as const) restored[kind] += withhold[kind];
+    if (G.pendingReliefSplit !== undefined) {
+        // The split move counts from the full surviving stack, including the
+        // withheld units that remain inside.
+        const pUnits = totalLand(G, space, [p]);
+        G.pendingReliefSplit.pUnits = pUnits;
+        if (result.attackerHits === result.defenderHits) G.pendingReliefSplit.keepLimit = Math.min(4, pUnits);
+    }
+    pushLog(G, `${powerLabel(p)} withholds ${landCount(withhold)} unit(s) inside ${SPACE_BY_ID[space].name}.`);
+};
+
 export const attemptLandAvoidBattle = (
     G: VQGame,
     ctx: Ctx,

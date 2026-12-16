@@ -701,6 +701,7 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
     if (G.pendingInterceptionOrder !== undefined) return G.pendingInterceptionOrder.defender;
     if (G.pendingIntercept !== undefined) return G.pendingIntercept.defender;
     if (G.pendingWithdraw !== undefined) return G.pendingWithdraw.defender;
+    if (G.pendingReliefWithhold !== undefined) return G.pendingReliefWithhold.power;
     if (G.pendingReliefSplit !== undefined) return G.pendingReliefSplit.power;
     if (G.pendingContinue !== undefined) return G.pendingContinue.power;
     if (G.pendingForeignWar !== undefined) return G.pendingForeignWar.power;

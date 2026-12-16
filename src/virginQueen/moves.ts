@@ -7700,6 +7700,14 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
         ownersWithLand(G, to).some((owner) => friendlyController(G, p, owner) && !besiegerOwners(G, to).includes(owner as Power)) &&
         besiegerOwners(G, to).some((b) => atWar(G, p, b));
     const pUnitsInside = totalLand(G, to, [p]);
+    const insideBeforeStack = G.spaces[to].land[p];
+    const insideUnitsBefore: LandStack = {
+        regular: insideBeforeStack?.regular ?? 0, merc: insideBeforeStack?.merc ?? 0, cav: insideBeforeStack?.cav ?? 0,
+    };
+    const insideLeadersBefore = G.spaces[to].leaders.filter((id) => {
+        const leader = LEADER_BY_ID[id];
+        return leader?.power === p && leaderIsArmy(id);
+    });
     const destControl = dest.control;
     // Rule 9.5: Spain may not enter Ireland/Scotland until the England-Spain
     // DOW cost is 3 CP or less; entry then triggers war with England. English
@@ -7772,6 +7780,12 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
     }
     pushLog(G, `${powerLabel(p)} moves ${landCount(stack)} unit(s) from ${SPACE_BY_ID[from].name} to ${SPACE_BY_ID[to].name}.`);
     if (isRelief) {
+        if (ctx.events?.setActivePlayers !== undefined) {
+            G.pendingReliefWithhold = {space: to, from, power: p, inside: insideUnitsBefore,
+                insideLeaders: insideLeadersBefore, reliefUnits: {...stack}, reliefLeaders: [...leaders]};
+            pushLog(G, `${powerLabel(p)} may withhold units inside ${SPACE_BY_ID[to].name} from the relief battle.`);
+            return;
+        }
         reliefBattle(G, ctx, to, p, from, stack, leaders, pUnitsInside);
         return;
     }
