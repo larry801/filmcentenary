@@ -145,8 +145,8 @@ export const ReferenceTables = (props: ReferenceTablesProps) => {
         <p className="ie-muted">
           {bi(
             locale,
-            "The printed charts are English art. Every one of the nine is transcribed in both languages, so open a chart and switch to Text to read it.",
-            "印刷图表为英文原图。九张图表均已提供双语文字转录：打开图表后切换到「文字」即可阅读。",
+            "The printed charts are English art. Every one of the eleven is transcribed in both languages, so open a chart and switch to Text to read it.",
+            "印刷图表为英文原图。十一张图表均已提供双语文字转录：打开图表后切换到「文字」即可阅读。",
           )}
         </p>
         <div className="ie-chart-grid">

@@ -18,7 +18,7 @@ import {
 import {cardById, isCardId} from "./deck";
 import {dealsOf, negotiationDoneFor} from "./negotiation";
 import {powerOfSeat, seatOf} from "./pending";
-import {RESPONSE_CARDS_WITH_NORMAL_EVENT, cpPlayability, eventPlayability, type PlayBlockReason} from "./playability";
+import {cpPlayability, eventPlayability, type PlayBlockReason} from "./playability";
 import {SPACES, isKey, isNavalBox, neighboursOf} from "../constant/spaces";
 import {
   controlledBy,
@@ -44,7 +44,8 @@ import {
   unitsOfPower,
 } from "./rules";
 import {diplomacyPlacementProblem, influencePlacementProblem, minorAllianceProblem} from "./foreignAffairs";
-import {impulseAlreadyUsed, recruit as recruitMove, responseCardEligibility} from "../moves";
+import {buildEf as buildEfMove, constructFleet as constructFleetMove, impulseAlreadyUsed, industrialize as industrializeMove, recruit as recruitMove, responseCardEligibility} from "../moves";
+import {isBotPower} from "../configuration";
 import {ottomanArmyTypeFor, passRestriction} from "./characteristics";
 import {battleDrmTotals, canBeginLandBattle} from "./combat";
 import {canRecruitIn} from "./characteristics";
@@ -61,24 +62,55 @@ import {pacificationProblem} from "./pacification";
 
 // BDIT — Bot Diplomatic Interest Table (B2): die range → region/focus.
 
-/** Regions on the BDIT table. */
-type BditRegion =
+/** Regions on the printed B2 BDIT table. */
+export type BditRegion =
   | "germany"
   | "italy"
   | "lowCountries"
   | "balkans"
   | "africa"
-  | "greatCaucasus"
+  | "greatGame"
   | "japanPacific";
 
-/** BDIT: first die picks the power column (GE=1 … OT=6), second the row. */
-const BDIT: Record<Power, Record<number, BditRegion>> = {
-  GE: {1: "germany", 2: "germany", 3: "germany", 4: "lowCountries", 5: "lowCountries", 6: "africa"},
-  UK: {1: "africa", 2: "africa", 3: "africa", 4: "lowCountries", 5: "japanPacific", 6: "japanPacific"},
-  FR: {1: "italy", 2: "italy", 3: "africa", 4: "africa", 5: "japanPacific", 6: "japanPacific"},
-  AU: {1: "germany", 2: "germany", 3: "italy", 4: "italy", 5: "balkans", 6: "balkans"},
-  RU: {1: "balkans", 2: "balkans", 3: "balkans", 4: "greatCaucasus", 5: "greatCaucasus", 6: "japanPacific"},
-  OT: {1: "africa", 2: "africa", 3: "africa", 4: "balkans", 5: "balkans", 6: "balkans"},
+export type BditLayer = "main" | "submap";
+
+/**
+ * Printed B2 Bot Diplomatic Interest Table (BDIT): for each power column, the
+ * die face 1-6 maps to a region on the main map and independently on the submaps.
+ * The chart uses two dice-like columns: for a main-map look-up read the Main Map
+ * block, for a submap look-up read the Submaps block. AU has no submap entries.
+ */
+const BDIT: Record<Power, Record<BditLayer, readonly (BditRegion | null)[]>> = {
+  GE: {
+    main: ["germany", "germany", "germany", "germany", "lowCountries", "lowCountries"],
+    submap: ["africa", "africa", "africa", "africa", "japanPacific", "japanPacific"],
+  },
+  UK: {
+    main: ["lowCountries", "lowCountries", "lowCountries", "lowCountries", "lowCountries", "lowCountries"],
+    submap: ["africa", "africa", "africa", "greatGame", "greatGame", "japanPacific"],
+  },
+  FR: {
+    main: ["italy", "italy", "italy", "lowCountries", "lowCountries", "lowCountries"],
+    submap: ["africa", "africa", "africa", "africa", "japanPacific", "japanPacific"],
+  },
+  AU: {
+    main: ["germany", "germany", "italy", "italy", "balkans", "balkans"],
+    submap: [null, null, null, null, null, null],
+  },
+  RU: {
+    main: ["balkans", "balkans", "balkans", "balkans", "balkans", "balkans"],
+    submap: ["greatGame", "greatGame", "greatGame", "greatGame", "greatGame", "greatGame"],
+  },
+  OT: {
+    main: ["balkans", "balkans", "balkans", "balkans", "balkans", "balkans"],
+    submap: ["africa", "africa", "africa", "greatGame", "greatGame", "greatGame"],
+  },
+};
+
+/** Look up one power's BDIT region for a die face (1-6) on the chosen map. */
+export const bditRegion = (power: Power, die: number, layer: BditLayer): BditRegion | null => {
+  const clamped = Math.max(1, Math.min(6, Math.trunc(die)));
+  return BDIT[power]?.[layer]?.[clamped - 1] ?? null;
 };
 
 // BMPIT — Bot Major Power Influence Table (B1): first die = column
@@ -157,19 +189,19 @@ const spacesInBditRegion = (region: BditRegion): SpaceId[] => {
   const defs = Object.values(SPACES);
   switch (region) {
     case "germany":
-      return defs.filter((s) => s.flashpoints?.includes("germany") || s.region === "europe" && s.home === "GE").map((s) => s.id);
+      return defs.filter((s) => s.flashpoints?.includes("germany") || s.home === "GE").map((s) => s.id);
     case "italy":
-      return defs.filter((s) => s.flashpoints?.includes("italy") || s.home === null && s.region === "europe" && (s.id === "rome" || s.id === "naples" || s.id === "tuscany" || s.id === "lombardy" || s.id === "piedmont")).map((s) => s.id);
+      return defs.filter((s) => s.flashpoints?.includes("italy")).map((s) => s.id);
     case "lowCountries":
-      return defs.filter((s) => s.id === "belgium" || s.id === "netherlands" || s.id === "luxembourg").map((s) => s.id);
+      return defs.filter((s) => s.flashpoints?.includes("lowCountries")).map((s) => s.id);
     case "balkans":
-      return defs.filter((s) => s.flashpoints?.includes("balkans") || s.flashpoints?.includes("ottomans")).map((s) => s.id);
+      return defs.filter((s) => s.flashpoints?.includes("balkans")).map((s) => s.id);
     case "africa":
-      return defs.filter((s) => s.region === "africa" || s.submap === "africa").map((s) => s.id);
-    case "greatCaucasus":
-      return defs.filter((s) => s.region === "asia" || s.id === "caucasus" || s.id === "anatolia" || s.id === "persia").map((s) => s.id);
+      return defs.filter((s) => s.submap === "africa").map((s) => s.id);
+    case "greatGame":
+      return defs.filter((s) => s.flashpoints?.includes("greatGame")).map((s) => s.id);
     case "japanPacific":
-      return defs.filter((s) => s.region === "pacific" || s.region === "asia" || s.submap === "asia").map((s) => s.id);
+      return defs.filter((s) => s.flashpoints?.includes("chinaJapan") || s.region === "pacific").map((s) => s.id);
     default:
       return [];
   }
@@ -289,9 +321,13 @@ const worthPlayingForEvent = (
   // 34.3.4: a card whose BOT BOX names this power is played for its event
   // whatever its CP value; `eventPlayability` enforces the printed exclusion.
   if (def.botBox?.includes(power)) return true;
+  // 34.5: bots never play response/combat cards for their events, nor Impulsive
+  // Ruler (A105); the PAC's printed BOT BOX covers the same exclusion.
+  if (def.type === "response" || def.type === "combat" || def.type === "mandatoryResponse") return false;
+  if (cardId === "IE-A105") return false;
   // Bots never play a 3 CP event that does not help them: mandatory events always
   // play, optional events with ≤2 CP play, 3-CP optional events are skipped.
-  if (def.type === "mandatory" || def.type === "mandatoryResponse") return true;
+  if (def.type === "mandatory") return true;
   if (def.cp >= 3) return false;
   return true;
 };
@@ -306,16 +342,21 @@ const botBoxEvent = (G: ImperialElegyState, power: Power): BotMove | null => {
     const def = cardById(cardId);
     if (def.botBox?.includes(power) !== true) continue;
     if (def.kind !== "action") continue;
-    if ((def.type === "response" || def.type === "combat") && !RESPONSE_CARDS_WITH_NORMAL_EVENT.has(cardId)) continue;
+    // 34.5: no response/combat card event for a bot, even when the box names it.
+    if (def.type === "response" || def.type === "combat" || def.type === "mandatoryResponse" || cardId === "IE-A105") continue;
     if (!eventPlayability(G, power, cardId).ok) continue;
     return {move: "playCard", args: [cardId, "event"]};
   }
   return null;
 };
 
+/** 34.3 B1: bot seats pay 2 CP for a minor alliance; human seats still pay the printed 3. */
+const botAllianceCost = (G: ImperialElegyState, power: Power): number =>
+  isBotPower(G, power) || G.powers[power]?.flags?.isBot === true ? 2 : 3;
+
 /** Find a minor the bot can ally: the engine's own gates, so no refused target. */
-const minorAllianceTarget = (G: ImperialElegyState, power: Power, region: BditRegion): SpaceId | null => {
-  const candidates = spacesInBditRegion(region);
+const minorAllianceTarget = (G: ImperialElegyState, power: Power, region: BditRegion | null): SpaceId | null => {
+  const candidates = region === null ? (Object.keys(SPACES) as SpaceId[]) : spacesInBditRegion(region);
   for (const id of candidates) {
     const space = G.spaces[id];
     if (!space) continue;
@@ -759,9 +800,25 @@ const priorityOne = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | n
   const boxEvent = botBoxEvent(G, power);
   if (boxEvent !== null) return boxEvent;
 
-  // 4. Industrialize (auto-industry marker only): 12.13 plays a card into the slot, and a card already there is simply spent.
-  if (p.autoIndustry && p.industryCard !== null && G.cpRemaining >= 1 && p.hand.includes(p.industryCard)) {
-    return {move: "industrialize", args: [p.industryCard]};
+  // 4. Industrialize (auto-industry marker only): B1 prints that such bots
+  //    industrialize with a 1 or 2 CP card (12.13/20.6). The old branch read
+  //    `p.industryCard`, but `industrialize` refuses while that slot is filled.
+  if (p.autoIndustry && p.industryCard === null && !impulseAlreadyUsed(G, power)) {
+    const candidates = p.hand
+      .filter((id) => {
+        const def = cardById(id);
+        return def.kind !== "home"
+          && def.type !== "mandatory"
+          && def.type !== "mandatoryResponse"
+          && (def.cp === 1 || def.cp === 2);
+      })
+      .sort((a, b) => cardById(a).cp - cardById(b).cp);
+    for (const cardId of candidates) {
+      const probe = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
+      if (industrializeMove(probe, botProbeCtx(power), cardId) !== "INVALID_MOVE") {
+        return {move: "industrialize", args: [cardId]};
+      }
+    }
   }
 
   // 5. GE special: build armies if able.
@@ -803,63 +860,128 @@ const priorityOne = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | n
 
 // Action Phase — Priority 2 (die roll 1–6)
 
+/** The first EF the power can move for the B1 priority-2 roll-1 step. */
+const movableEf = (G: ImperialElegyState, power: Power): string | null => {
+  const unit = Object.values(G.units).find((entry) =>
+    entry.owner === power && entry.kind === "expeditionary" && entry.steps > 0 && entry.space !== null);
+  return unit ? unit.id : null;
+};
+
+/** B1 Priority 2 roll 1 step 2: build (preferred) or move an EF to a pacifiable space. */
+const botEfPacifyMove = (G: ImperialElegyState, power: Power): BotMove | null => {
+  const existing = movableEf(G, power);
+  const canBuild = G.cpRemaining >= 2 && hasCounterFor(G, power, "expeditionary");
+  const canMove = existing !== null && G.cpRemaining >= 1;
+  if (!canBuild && !canMove) return null;
+  const candidates = Object.values(SPACES)
+    .filter((def) => def.region === "africa" || def.region === "asia" || def.submap === "africa" || def.submap === "asia")
+    .map((def) => def.id);
+  const accepted = (id: SpaceId, moveExisting: string | null): boolean => {
+    // 12.10's destination gate: the EF target set also admits a friendly home
+    // space whose marker was lost and refuses a naval box.
+    if (!efDestinationAllowed(G, id, power)) return false;
+    const probe = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
+    const ctx = botProbeCtx(power);
+    if (moveExisting === null) {
+      if (buildEfMove(probe, ctx, id) === "INVALID_MOVE") return false;
+    } else if (buildEfMove(probe, ctx, id, moveExisting) === "INVALID_MOVE") {
+      return false;
+    }
+    return pacificationProblem(probe, power, id) === null;
+  };
+  // B1 says build instead of moving if able to do so and still pacify.
+  if (canBuild) {
+    for (const id of candidates) {
+      if (accepted(id, null)) return {move: "buildEf", args: [id]};
+    }
+  }
+  if (canMove) {
+    for (const id of candidates) {
+      if (accepted(id, existing!)) return {move: "buildEf", args: [id, existing!]};
+    }
+  }
+  return null;
+};
+
+/** B1 Priority 2 roll 3-4 sub-result 1-3: build an affordable naval unit in a legal port. */
+const botNavalBuildMove = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
+  const ports = Object.values(SPACES)
+    .filter((def) => fleetPlacementProblem(G, power, def.id) === null)
+    .filter((def) => navalUnitsIn(G, def.id).length < PORT_NAVAL_LIMIT)
+    .map((def) => def.id)
+    .sort();
+  if (ports.length === 0) return null;
+  const port = ports[botChoiceIndex(ctx, ports.length)];
+  const choices: {kind: "squadron" | "dreadnought"; reduced: boolean}[] = [
+    {kind: "squadron", reduced: false},
+    {kind: "squadron", reduced: true},
+    {kind: "dreadnought", reduced: false},
+    {kind: "dreadnought", reduced: true},
+  ];
+  for (const choice of choices) {
+    const probe = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
+    if (constructFleetMove(probe, botProbeCtx(power), port, choice.kind, choice.reduced) === "INVALID_MOVE") continue;
+    return choice.reduced
+      ? {move: "constructFleet", args: [port, choice.kind, true]}
+      : {move: "constructFleet", args: [port, choice.kind]};
+  }
+  return null;
+};
+
 /**
  * B1 Priority 2, by die roll: 1 influence/EF then pacify, 2 minor alliance then
- * diplomacy, 3-4 armies (standing, reserves, fort, EC), 5-6 event.
+ * diplomacy, 3-4 armies then a sub-die (naval/fort/EC), 5-6 event.
  */
 const priorityTwo = (
   G: ImperialElegyState,
   power: Power,
   roll: number,
   bdtDie: number,
+  ctx: Ctx,
   shouldPacify?: PacificationPolicy,
 ): BotMove | null => {
   const p = G.powers[power];
-  const region = BDIT[power][bdtDie] ?? "africa";
+  const mainRegion = bditRegion(power, bdtDie, "main");
+  const subRegion = bditRegion(power, bdtDie, "submap");
 
   // 34.3.2: "unless a 5 or 6 is rolled, a bot will automatically spend 1 CP to pacify
-  // a space if able" — a land unit in a space with a pacification marker.
+  // a space if able" — a land unit in a space with a pacification marker. B1 adds
+  // that a bot's attempt at a marker with value ≥ 1 always succeeds.
   if (roll >= 1 && roll <= 4 && G.cpRemaining >= 1) {
     for (const [id, state] of Object.entries(G.spaces)) {
       if (!state.pacificationMarker && (state.pacification ?? 0) <= 0) continue;
       if (pacificationProblem(G, power, id) !== null) continue;
       if (shouldPacify && !shouldPacify(G, power, id)) continue;
-      return {move: "pacify", args: [id]};
+      const value = state.pacification ?? 0;
+      return value >= 1 ? {move: "pacify", args: [id, true]} : {move: "pacify", args: [id]};
     }
   }
 
   if (roll === 1) {
-    // Step 1: place influence per BDIT. Both 12.5.1 and 12.5.3 print "once per impulse", enforced by `alreadyInfluenced`.
-    if (!p.flags.alreadyInfluenced) {
-      const target = influenceTarget(G, power, region);
+    // Step 1: place influence in Asia/Africa per the BDIT Submaps block
+    // (12.5.1/12.5.3 print "once per impulse", enforced by `alreadyInfluenced`).
+    if (!p.flags.alreadyInfluenced && subRegion !== null) {
+      const target = influenceTarget(G, power, subRegion);
       if (target !== null && G.cpRemaining >= 1) {
         return {move: "placeInfluence", args: [target]};
       }
     }
-    // Step 2: build or move EF to a space, then attempt to pacify.
-    if (G.cpRemaining >= 2) {
-      for (const [id, def] of Object.entries(SPACES)) {
-        if (def.region !== "africa" && def.region !== "asia") continue;
-        // 12.10's destination gate: the EF target set also admits a friendly home
-        // space whose marker was lost and refuses a naval box.
-        if (!efDestinationAllowed(G, id, power)) continue;
-        if (!hasCounterFor(G, power, "expeditionary")) continue;
-        return {move: "buildEf", args: [id]};
-      }
-    }
+    // Step 2: build or move EF to a pacifiable space, then attempt to pacify.
+    const ef = botEfPacifyMove(G, power);
+    if (ef !== null) return ef;
   }
 
   if (roll === 2) {
-    // Minor alliance (3 CP) — the move itself charges 3.
-    if (G.cpRemaining >= 3) {
-      const minor = minorAllianceTarget(G, power, region);
+    // Gain an alliance with a minor power if able; B1's bot cost is 2 CP.
+    if (G.cpRemaining >= botAllianceCost(G, power)) {
+      const minor = minorAllianceTarget(G, power, null);
       if (minor !== null) {
         return {move: "minorAlliance", args: [minor]};
       }
     }
-    // Diplomacy placement on main map (1 CP).
-    if (G.cpRemaining >= 1 && !p.flags.alreadyInfluenced) {
-      const dipTarget = diplomacyTarget(G, region);
+    // Diplomacy placement on the main map per the BDIT Main Map block (1 CP).
+    if (G.cpRemaining >= 1 && !p.flags.alreadyInfluenced && mainRegion !== null) {
+      const dipTarget = diplomacyTarget(G, mainRegion);
       if (dipTarget !== null) {
         return {move: "placeDiplomacy", args: [dipTarget]};
       }
@@ -867,14 +989,13 @@ const priorityTwo = (
   }
 
   if (roll >= 3 && roll <= 4) {
-    // Build standing armies (1-2 CP).
+    // Build armies (standing before reserves), THEN roll a die for the follow-up.
     if (G.cpRemaining >= 1) {
       const space = botRecruitSpace(G, power);
       if (space !== null) {
         return {move: "recruit", args: [space, "army", 1, {}]};
       }
     }
-    // Then reserve armies.
     if (G.cpRemaining >= 1) {
       // Probe the move on a copy: re-deriving its gates here drifts. The probe must be
       // seated (`botProbeCtx`) or `requireActive` refuses it first.
@@ -882,16 +1003,21 @@ const priorityTwo = (
       const accepted = recruitMove(probe, botProbeCtx(power), null as unknown as SpaceId, "reserveArmy", 1, {}) !== "INVALID_MOVE";
       if (accepted) return {move: "recruit", args: [null, "reserveArmy", 1, {}]};
     }
-    // Then fort (3-4 sub-result: die shows 3 on the chart → build fort).
-    if (roll === 3 && G.cpRemaining >= 1) {
-      const space = botFortSpace(G, power);
-      if (space !== null) {
-        return {move: "buildFort", args: [space]};
+    // The chart says the UK bot treats this sub-result as a 1 when it has max armies.
+    const ukMaxArmies = power === "UK" && botRecruitSpace(G, "UK") === null;
+    const subRoll = roll2d6(ctx);
+    const result = ukMaxArmies && subRoll >= 4 ? 1 : subRoll;
+    if (result <= 3) {
+      const naval = botNavalBuildMove(G, power, ctx);
+      if (naval !== null) return naval;
+    } else if (result <= 5) {
+      if (G.cpRemaining >= 1) {
+        const space = botFortSpace(G, power);
+        if (space !== null) return {move: "buildFort", args: [space]};
       }
-    }
-    // Then EC. 33.6/12.2 require a space the power may *build* in (home space or
-    // LoC, counter pool, printed EC ceiling), which `canRecruitIn` is the gate for.
-    if (roll === 4 && G.cpRemaining >= 2 && hasCounterFor(G, power, "eliteCorps")) {
+    } else if (G.cpRemaining >= 2 && hasCounterFor(G, power, "eliteCorps")) {
+      // 33.6/12.2 require a space the power may *build* in (home space or
+      // LoC, counter pool, printed EC ceiling), which `canRecruitIn` is the gate for.
       for (const [id] of Object.entries(SPACES)) {
         const armies = landUnitsIn(G, id).filter((u) => u.owner === power && isArmyKind(u.kind));
         if (armies.length === 0) continue;
@@ -902,7 +1028,7 @@ const priorityTwo = (
   }
 
   // 5-6 — play a card for its event: `playCard` allows one per impulse (12.0), and
-  // `eventPlayability` filters window-only and refused cards.
+  // `eventPlayability` filters refused cards; `worthPlayingForEvent` enforces 34.5.
   if (roll >= 5 && roll <= 6 && !impulseAlreadyUsed(G, power)) {
     for (const cardId of p.hand) {
       if (!isCpSpendable(cardId)) continue;
@@ -1366,7 +1492,7 @@ const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power, shoul
     // 3-4 = armies, 5-6 = event); a constant would collapse the table onto 3-4. The
     // constant stays as the documented fallback for direct/test callers.
     if (G.cpRemaining > 0) {
-      const p2 = priorityTwo(G, power, roll2d6(ctx), roll2d6(ctx), shouldPacify);
+      const p2 = priorityTwo(G, power, roll2d6(ctx), roll2d6(ctx), ctx, shouldPacify);
       if (p2 !== null) return p2;
 
       // Excess CP: build armies, then BMPIT.

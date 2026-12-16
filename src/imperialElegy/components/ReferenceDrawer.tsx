@@ -34,7 +34,7 @@ const SEQUENCE_ANCHORS: Readonly<Record<string, string>> = {
 export const resolveAnchor = (anchor: string | null | undefined, locale: "en" | "zh_CN" = "en"): {chart: ChartEntry | null; section: string | null} => {
   if (!anchor) return {chart: null, section: null};
   // `display:<POWER>` is a power's own printed display under `displays/`, not one of
-  // the nine charts; the lightbox shows it over whatever opened it.
+  // the eleven charts; the lightbox shows it over whatever opened it.
   const displayPower = displayAnchorPower(anchor);
   if (displayPower !== null) return {chart: playerDisplayChart(displayPower, locale), section: null};
   if (anchor.startsWith("chart:")) {

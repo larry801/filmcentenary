@@ -2229,7 +2229,11 @@ export const minorAlliance = (G: ImperialElegyState, ctx: Ctx, space: SpaceId): 
   const playerID = ctx.playerID ?? null;
   // 15.2 / 27.5: the phase gate runs before the wallet.
   if (requireActionFamily(G, "minorAlliance") === INVALID_MOVE) return INVALID_MOVE;
-  const power = requireCp(G, ctx, playerID, 3);
+  // B1: bots only need to spend 2 CP to ally with a minor power; players pay 3 (12.8).
+  const actorPower = actor(G, playerID);
+  const botSeat = actorPower !== null
+    && (isBotPower(G, actorPower) || G.powers[actorPower]?.flags?.isBot === true);
+  const power = requireCp(G, ctx, playerID, botSeat ? 2 : 3);
   if (power === INVALID_MOVE) return INVALID_MOVE;
   // Rule 12.8, with 4.2.1's five-ally cap and 4.6.2 (the US and a unified Italy are not minor powers).
   if (minorAllianceProblem(G, power, space) !== null) return INVALID_MOVE;
@@ -2273,7 +2277,8 @@ export const pacify = (
   G: ImperialElegyState,
   ctx: Ctx,
   space: SpaceId,
-  a065?: "marker",
+  a065OrBotAuto?: "marker" | boolean,
+  autoSuccessArg?: boolean,
 ): string | void => {
   const playerID = ctx.playerID ?? null;
   const power = requireActive(G, ctx, playerID);
@@ -2286,6 +2291,11 @@ export const pacify = (
   if (!state) return INVALID_MOVE;
   // 33.4 Continental Power / 33.1 Continental Focus: pacification costs 2 CP.
   const cost = pacificationCost(G, power);
+  const a065 = a065OrBotAuto === "marker" ? "marker" : undefined;
+  const botSeat = isBotPower(G, power) || G.powers[power]?.flags?.isBot === true;
+  // B1 Priority 2: a bot's automatic pacification at a space with marker value ≥ 1
+  // always succeeds. Accept the convenience flag only for a bot seat.
+  const autoSuccess = botSeat && (a065OrBotAuto === true || autoSuccessArg === true);
   // Validate A65 before spending anything, so a wrong or stale row costs nothing.
   if (a065 !== undefined && !G.powers[power].hand.includes("IE-A065")) return INVALID_MOVE;
   // A088/UK-3: pacification is a printed colonial/operation action, so the free grants may pay first.
@@ -2300,7 +2310,7 @@ export const pacify = (
     drawCards(G, ctx, power, 1);
     log(G, power, "responsePlayed", {card: "IE-A065"});
   }
-  attemptPacification(G, ctx, power, space, cost.cost);
+  attemptPacification(G, ctx, power, space, cost.cost, {autoSuccess});
   return undefined;
 };
 

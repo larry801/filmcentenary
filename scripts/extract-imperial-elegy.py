@@ -64,6 +64,8 @@ REFERENCE_BOARDS = {
     "war-aims-minors": "Chart War-Aims and Minors.png",
     "crisis": "Chart Crisis b.png",
     "counter-count": "Chart Counter count.png",
+    "bot-pac-1": "Chart Bot 1.png",
+    "bot-pac-2": "Chart Bot 2.png",
 }
 
 POWER_NAMES = {
@@ -569,8 +571,8 @@ def main() -> int:
             "generator": "scripts/extract-imperial-elegy.py",
             "notes": [
                 "Card face OCR is advisory only; transcribed text lives in src/imperialElegy/constant/cards.ts.",
-                "Two cards have no face image in the archive (Wilhelm II #82 and French goal #22) and are rendered as text cards.",
-                "Promotional cards P1-P3 and bot charts are not published (deferred features).",
+                "Three cards have no face image in the archive (action card #21 National Railroad, Wilhelm II #82 and French goal #22) and are rendered as text cards.",
+                "Promotional cards P1-P3 are not published (deferred features).",
                 "Counters under units/ are the printed unit faces the 3D table stands on the felt: front, reduced back, and the reserve badge.",
             ],
             "counts": {

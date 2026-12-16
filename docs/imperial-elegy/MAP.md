@@ -94,7 +94,7 @@ python3 scripts/generate-ie-map.py --preview /tmp/board.png
 - 路由组件：`src/imperialElegy/components/PrintedBoardPage.tsx`，地图视图菜单中的 **印刷版图 / Printed board** 入口。
 - 版图组件：`src/imperialElegy/components/PrintedBoard.tsx`，使用与游戏地图相同的描摹地形。
 - 导出：页面 **Download SVG** 按钮按原生尺寸序列化内联 SVG；提交的快照为 `public/imperial-elegy/maps/imperial-elegy-board.svg`，由 `/imperial-elegy/maps/imperial-elegy-board.svg` 提供。页面支持 100–400% 查看缩放；打印时隐藏工具栏与顶栏。
-- 测试：`printedBoard.test.tsx` 检查全部陆地空间、海军框底板、九张印刷图表、四种边界线型，以及不含位图或网络引用。
+- 测试：`printedBoard.test.tsx` 检查全部陆地空间、海军框底板、十一张印刷图表、四种边界线型，以及不含位图或网络引用。
 
 ## 实时地图沿用印刷视觉语言
 

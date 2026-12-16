@@ -132,7 +132,7 @@ pp. 8–10。共同流程（p. 8）：
 ## 4. 已知边界
 
 1. **`Fiji`** 在 GW 教学的 UK 控制列表中，但地图上没有该空间。`gwTutorial.ts` 的 `offMapControlMarkers` 将其显式记录为 UK 离图控制标记，setup 写入 `G.persistent.offMapControl:fiji = "UK"` 并记录 `offMapControlMarker` 日志，Great War 面板显示离图控制标记；不新增地图空间、不进入关键区/人力计算。
-2. **"Mediterranean"** 在 GW 教学未指明西地中海或东地中海；当前裁定放入西地中海（Malta 所在海域，与战役开局一致）。未取得出版方澄清前保留此裁定与测试。
+2. **"Mediterranean"**：`IE_playbook.pdf` 页 7 的 UK 列表原文为 `Mediterranean: 1 dreadnought, 1 squadron`，未指明西地中海或东地中海（地图上只有两个海域框）；当前裁定放入西地中海（Malta 所在海域，与战役开局一致）。未取得出版方澄清前保留此裁定与测试。
 3. **普法战争第 4 回合 −1 卡标记** 记录在 `G.flags`，影响第 4 回合 FR 抽牌数，并与全局 `-1 card marker`（`G.powers.FR.cardMarkers -= 1`）并存。
 4. **IMP 标记**（`impMarker:<space>`）只在 1870/1880 写入 `G.persistent`；战役用 `controlOverrides` 表达，不写 persistent 标记（`legacySaveDefaults.test.ts` 锁定迁移不播种一次性标记）。
 5. **Alternate GW 秘密部署**：各玩家可选空间只依赖公开棋盘与该玩家自己的暂存选择，且各势力落位池按控制权互不重叠；若玩家故意选择导致同池冲突（理论上的外来单位/容量变化），完成时仍保留全部单位并记录 overstack 标志。

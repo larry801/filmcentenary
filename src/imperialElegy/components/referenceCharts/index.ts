@@ -1,8 +1,10 @@
 /**
- * The nine published reference charts transcribed as bilingual markup, keyed by
+ * The eleven published reference charts transcribed as bilingual markup, keyed by
  * the same ids as `CHARTS` in `ChartLightbox.tsx`.  A missing transcription is a
- * bug, not a fallback: `chartTextById` resolves all nine and the tests assert it.
+ * bug, not a fallback: `chartTextById` resolves all eleven and the tests assert it.
  */
+import {BOT_PLAYER_AID_1} from "./botPlayerAid1";
+import {BOT_PLAYER_AID_2} from "./botPlayerAid2";
 import {COLONIAL_GREAT_WARS} from "./colonialGreatWars";
 import {COMBAT_CRT} from "./combatCrt";
 import {COUNTER_COUNT} from "./counterCount";
@@ -16,7 +18,7 @@ import type {ChartText} from "./types";
 
 export type {Bi, ChartBlock, ChartSection, ChartText} from "./types";
 
-/** The nine transcriptions, in the published chart order. */
+/** The eleven transcriptions, in the published chart order. */
 export const CHART_TEXTS: readonly ChartText[] = [
   MAP_FLASHPOINTS,
   COMBAT_CRT,
@@ -27,6 +29,8 @@ export const CHART_TEXTS: readonly ChartText[] = [
   ITALY_LEGEND,
   SEQUENCE_OF_PLAY,
   COUNTER_COUNT,
+  BOT_PLAYER_AID_1,
+  BOT_PLAYER_AID_2,
 ];
 
 const BY_ID = new Map(CHART_TEXTS.map((chart) => [chart.id, chart]));

@@ -107,8 +107,9 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
     {owner: "UK", kind: "squadron", space: "north-atlantic", steps: 2},
     // "Picardy: 1 army"
     {owner: "UK", kind: "army", space: "picardy", steps: 2},
-    // "Mediterranean: 1 dreadnought, 1 squadron" — the print names no box, so
-    // the Western Mediterranean Box (Malta's, the campaign's UK squadron) is used.
+    // IE_playbook.pdf p.7 prints "Mediterranean: 1 dreadnought, 1 squadron" with no
+    // sea-box name, so the Western Mediterranean Box (Malta's, the campaign's UK
+    // squadron) is used.
     {owner: "UK", kind: "dreadnought", space: "western-mediterranean", steps: 2},
     {owner: "UK", kind: "squadron", space: "western-mediterranean", steps: 2},
     // "Singapore: 1 squadron"
@@ -428,7 +429,7 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
     "Italy: Control markers: all Italian home spaces, Tripoli, Benghazi, Somalia.  Tuscany, Piedmont and Lombardy each hold 1 army, Naples holds 1 dreadnought and 2 squadrons, and Italy has 1 reserve army.",
     "The page prints no territorial/colonial key totals for any power (it prints stability, industry and manpower only), so `powers[]` omits the key tracks; `recomputeTracks` derives them from the control markers.",
     "off-map control marker: Fiji — the UK list prints \"Other control markers: Cyprus, Fiji, Balochistan, Oman, Aden, Kuwait, Great Sand Sea, Sinai, Shanghai, Shandong Peninsula\", and this map has no Fiji space.  Fiji is kept in `offMapControlMarkers` and written to `G.persistent.offMapControl:fiji` at setup, so the printed marker exists in state and on the Great War panel without adding a map space; the other nine markers are in `controlOverrides`.",
-    "printed space not on the map: \"Mediterranean\" — the UK line \"Mediterranean: 1 dreadnought, 1 squadron\" names no box on this map (there is a Western and an Eastern Mediterranean Box).  The Western Mediterranean Box is used: it is Malta's box, where the campaign setup already puts the UK squadron.",
+    "printed space not on the map: \"Mediterranean\" — IE_playbook.pdf p.7 prints \"Mediterranean: 1 dreadnought, 1 squadron\" with no sea-box name on this map (there is a Western and an Eastern Mediterranean Box).  The Western Mediterranean Box is used: it is Malta's box, where the campaign setup already puts the UK squadron.",
     "Hanover prints a North Sea anchor on the map (3.2.7), so it is a port in `constant/spaces.ts`; the printed \"3 dreadnoughts, 1 squadron\" are placed there and the fleet can sortie.",
     "Alsace-Lorraine is German in this 1914 setup: the page prints a GE army and a level 2 fort there while FR's own list omits the space, so it carries the GE control marker (it remains a FR home space on the map).",
     "The printed \"Belgium: 1 army, control marker in Congo\" is read as: 1 Belgian army in Belgium (its home key) and the Belgian control marker in the Congo.  The map has two Congo spaces; Central Congo is the Belgian one on this map, so the marker is placed there and the army stays in Belgium.",

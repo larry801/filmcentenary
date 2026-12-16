@@ -4,19 +4,19 @@
 
 ## 1. Wilhelm II 是 82 号牌，不是 81 号
 
-模块没有 Wilhelm II 的牌面图片：其 `CardSlot` 指向 `Action Card 81_result.jpg`，与 *Conquest of Central Asia* 重复。存档牌堆位置（该牌在 1870s、Wilhelm II 在 1880s）与 playbook 的 `#81 Conquest of Central Asia` / `#82 Wilhelm II` 一致。
+模块没有 Wilhelm II 的牌面图片：其 `CardSlot` 指向 `Action Card 81_result.jpg`，与 *Conquest of Central Asia* 重复。存档牌堆位置（该牌在 1870s、Wilhelm II 在 1880s）与 playbook 的 `#81 Conquest of Central Asia` / `#82 Wilhelm II` 一致。`IE_playbook.pdf` 页 25 的 `#82 Wilhelm II` 历史说明确认牌名与主题，但页面上没有该牌的完整卡面或精确效果版式。
 
 重建：82 号，2 CP，mandatory，1880s 入场，效果“将 **Otto von Bismarck**（德国本土牌 `#1`）移出游戏，随后将 Wilhelm II 自身移出游戏”。实现为文字卡（`constant/cards.data.ts`，`correction` 字段），无牌面图片。
 
 ## 2. 法国国家目标 22 缺失
 
-模块只有法国目标 17–21 与 23–24，缺少 22——playbook 的 **Peace in Our Time**（3 VP：世界大战未爆发）。已在 `constant/goals.ts` 中恢复，计入 49 张总表，无牌面图片，按文字目标处理。
+模块只有法国目标 17–21 与 23–24，缺少 22——playbook 的 **Peace in Our Time**（3 VP：世界大战未爆发）。`IE_playbook.pdf` 页 38 的“National Goals: France”印有完整目标牌版式：标题“Peace in Our Time”、3 VP、文字“The GW does not occur.”、编号“FR National Goal 22”，据此可视觉核对标题、VP 与规则文字。模块仍无该目标的原始扫描牌面；已在 `constant/goals.ts` 中恢复，计入 49 张总表，按文字目标处理。
 
 ## 3. 21 号牌没有牌面图片
 
-`Action Card 21_result.jpg` 重复了 27 号牌（*Foreign Investment*）。真正的 21 号牌 *National Railroad* 缺失，按 playbook 描述重建为 2 CP 事件：“工业 +1；这不计入用于工业化的那张牌”，在 `correction` 字段记录，界面为文字卡。
+`Action Card 21_result.jpg` 重复了 27 号牌（*Foreign Investment*）。真正的 21 号牌 *National Railroad* 缺失；`IE_playbook.pdf` 页 19 的 `#21 National Railroad` 条目提供历史说明，但没有完整卡面。按该说明与印刷牌名重建为 2 CP 事件：“工业 +1；这不计入用于工业化的那张牌”，在 `correction` 字段记录，界面为文字卡。
 
-上述三张重建牌面（A021、A082、NG-22）均没有可用的原始扫描图，文字记录依据 playbook 与印刷描述重建，无法与原始牌面逐项视觉比对；若取得授权原图应补核并更新此处记录。
+上述三张重建牌面（A021、A082、NG-22）均没有 VASSAL 模块的原始扫描图；NG-22 的标题/VP/文字已对照 playbook 页 38 的卡牌版式核对，A021 与 A082 只有 playbook 条目/历史说明，精确卡面与效果仍为文字重建，无法与原始牌面逐项视觉比对；若取得授权原图应补核并更新此处记录。
 
 ## 4. 英国玩家面板
 
@@ -46,4 +46,4 @@
 
 ## 8. 21 与 82 号没有机器人框
 
-规则 9.2 在部分行动牌 CP 下方印有 2×3 BOT BOX（GE/UK、FR/AU、RU/OT），见 `constant/cards.data.ts` 的 `BOT_BOX`（32 张）。**21** *National Railroad* 与 **82** *Wilhelm II* 印刷无机器人框，故不在其中，机器人不会自动打出；两者的模块槽位也缺牌面，此缺失依据印刷数据确认。21 号槽位里的 27 号牌机器人框（**RU**、**OT**）不得借用。
+规则 9.2 在部分行动牌 CP 下方印有 2×3 BOT BOX（GE/UK、FR/AU、RU/OT），见 `constant/cards.data.ts` 的 `BOT_BOX`（32 张）。**21** *National Railroad* 与 **82** *Wilhelm II* 的模块槽位缺牌面，也没有可用的原始扫描图，因此其 BOT BOX 是否存在无法从牌面视觉确认；当前保持不在 `BOT_BOX` 中，机器人不会自动打出。21 号槽位里的 27 号牌机器人框（**RU**、**OT**）不得借用。

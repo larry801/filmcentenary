@@ -66,7 +66,7 @@ test("the drawer opens a display anchor at that power's board, not a chart", () 
   expect(resolved.chart?.src).toBe("/imperial-elegy/displays/UK.png");
 });
 
-test("chart anchors keep resolving to the nine published charts", () => {
+test("chart anchors keep resolving to the published charts", () => {
   const resolved = resolveAnchor("chart:influence-track", "zh_CN");
   expect(resolved.chart?.id).toBe("influence-track");
   expect(chartSrc(resolved.chart!)).toBe("/imperial-elegy/charts/influence-track.png");

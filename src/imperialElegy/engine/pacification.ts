@@ -135,16 +135,20 @@ export const attemptPacification = (
   power: Power,
   space: SpaceId,
   cost = 0,
+  options?: {autoSuccess?: boolean},
 ): void => {
   const state = G.spaces[space];
   if (!state) return;
   const value = state.pacification ?? 0;
   const modifier = pacificationModifier(G, power, space);
-  const dice: [number, number] = [die(ctx, 6), die(ctx, 6)];
+  // B1: a bot attempting a space with pacification value ≥ 1 always succeeds.
+  // Represent the automatic success with the best printed dice pair and no RNG use.
+  const autoSuccess = options?.autoSuccess === true;
+  const dice: [number, number] = autoSuccess ? [6, 6] : [die(ctx, 6), die(ctx, 6)];
   const navalBonus = hasAdjacentNaval(G, power, space) ? 1 : 0;
   const roll = dice[0] + dice[1] + value + navalBonus + modifier.drm;
   const target = pacificationTarget(G, space);
-  const success = roll >= target;
+  const success = autoSuccess || roll >= target;
   const gainedControl = success && state.control !== power;
   const tracks = ["territorialKeys", "colonialKeys", "arabKeys"] as const;
   const keysBefore = tracks.map(track => ({track, before: G.powers[power][track] ?? 0}));
