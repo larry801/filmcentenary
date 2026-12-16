@@ -296,6 +296,29 @@ export interface DeclarationUnavailableOptions {
   italianBeneficiary?: string;
 }
 
+/** A player power the declaration form never lists, and the gate that removed it before any aim check. */
+export interface DeclarationExcludedPower {
+  code: "allied" | "truce" | "card-target";
+  power: Power;
+}
+
+/** Player powers removed from every aim's defender list (8.1.2 alliance, 13.5 truce, the card's target list). */
+export const declarationExcludedPowers = (
+  G: ImperialElegyState,
+  power: Power,
+  entitlement: WarDeclarationEntitlement | null,
+): DeclarationExcludedPower[] => {
+  const out: DeclarationExcludedPower[] = [];
+  for (const defender of POWERS) {
+    if (defender === power) continue;
+    if (G.powers[defender].eliminated) continue;
+    if (allied(G, power, defender)) out.push({code: "allied", power: defender});
+    else if (hasTruce(G, power, defender)) out.push({code: "truce", power: defender});
+    else if (!warDeclarationTargetLegal(G, entitlement, defender)) out.push({code: "card-target", power: defender});
+  }
+  return out;
+};
+
 /**
  * Explain why `declarationDefenders`/`declarationObjectives` offer no row for
  * `aim`, in the same gate order the engine applies (13.0 state gates first, then
@@ -314,22 +337,13 @@ export const declarationUnavailableReasons = (
   if (options.canActionCard === false) return [{code: "phase"}];
   if (G.powers[power]?.eliminated === true) return [{code: "eliminated"}];
 
-  const reasons: DeclarationUnavailableReason[] = [];
+  const excluded = declarationExcludedPowers(G, power, entitlement);
+  const excludedPowers = new Set(excluded.map((entry) => entry.power));
+  const reasons: DeclarationUnavailableReason[] = [...excluded];
   for (const defender of POWERS) {
     if (defender === power) continue;
     if (G.powers[defender].eliminated) continue;
-    if (allied(G, power, defender)) {
-      reasons.push({code: "allied", power: defender});
-      continue;
-    }
-    if (hasTruce(G, power, defender)) {
-      reasons.push({code: "truce", power: defender});
-      continue;
-    }
-    if (!warDeclarationTargetLegal(G, entitlement, defender)) {
-      reasons.push({code: "card-target", power: defender});
-      continue;
-    }
+    if (excludedPowers.has(defender)) continue;
     if (declarationObjectives(G, power, entitlement, {target: defender, defender}, aim, null, options.italianBeneficiary).length === 0) {
       reasons.push({code: "no-objective", power: defender});
     }
