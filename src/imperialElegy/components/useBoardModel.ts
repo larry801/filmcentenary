@@ -192,6 +192,8 @@ export interface BoardModelProps {
    * callback. The solo and online shells never pass it, so no seat switch is offered.
    */
   handOffSeat?: (power: Power) => void;
+  /** Server match id, clears result acknowledgements between games. */
+  matchID?: string;
 }
 
 /** The phone breakpoint, shared by the dock and the stylesheet. */
@@ -225,7 +227,7 @@ export const useIsPhone = (): boolean => {
 export const useBoardModel = ({
   G: seatState, ctx, moves, playerID, hotseat = false, allowSeatHandover = true,
   handOpen, expandHand = false, _stateID, isConnected = true, plugins, injectedUi,
-  playerPanelOpen: playerPanelStartsOpen = false, handOffSeat,
+  playerPanelOpen: playerPanelStartsOpen = false, handOffSeat, matchID,
 }: BoardModelProps) => {
   i18n.use();
   const t = injectedUi?.i18n ?? ieT();
@@ -348,7 +350,7 @@ export const useBoardModel = ({
   // deliberately pick another page again (their choice always wins).
   const chosenPage = React.useRef(mobileTab);
   React.useEffect(() => {
-    chosenPage.current = mobileTab;
+    if ((mobileTab !== "orders" && mobileTab !== "war") || !G.pending) chosenPage.current = mobileTab;
   }, [mobileTab]);
   // A map pick is in progress (a targeting flow, or a chooser over a destination):
   // the phone sheet folds out of the way while the map is aimed at, then restores the
@@ -1907,9 +1909,10 @@ export const useBoardModel = ({
   // A decision this seat owes opens the panel; the reader can close it without dismissing.
   const pendingId = pending?.id ?? null;
   const battleKey = battle === null ? null : `${battle.kind}:${battle.to}:${battle.stage}`;
+  // Other players' choices never request the archive or close the player panel.
   React.useEffect(() => {
-    if (pendingId !== null || battleKey !== null) setPanelOpen(true);
-  }, [pendingId, battleKey]);
+    if (battleKey !== null) setPanelOpen(true);
+  }, [battleKey]);
 
   const dockChoices = choiceKinds.required || choiceKinds.optional;
   // The home card is required but no longer a blocker over the table: 9.1's negotiation
@@ -2038,6 +2041,7 @@ export const useBoardModel = ({
   // board: opening one closes the other, so the drawer never stacks on the panel.
   const [refAnchor, setRefAnchorState] = React.useState<string | null>(null);
   const [playerPanelOpen, setPlayerPanelOpenState] = React.useState(playerPanelStartsOpen);
+  const [reportDrawerOpen, setReportDrawerOpen] = React.useState(false);
   const [playerPanelTab, setPlayerPanelTab] = React.useState<PlayerPanelTabId>("mat");
   const setRefAnchor = React.useCallback((anchor: string | null) => {
     if (anchor !== null) setPlayerPanelOpenState(false);
@@ -2046,6 +2050,7 @@ export const useBoardModel = ({
   const setPlayerPanelOpen = React.useCallback((open: boolean) => {
     if (open) setRefAnchorState(null);
     setPlayerPanelOpenState(open);
+    setReportDrawerOpen(open);
   }, []);
   const onOpenReference = React.useCallback((anchor: string) => setRefAnchor(anchor), []);
 
@@ -2366,6 +2371,7 @@ export const useBoardModel = ({
     dockCollapsed,
     setDockCollapsed,
     isPhone,
+    _stateID,
     connected: isConnected !== false,
     mobileTab,
     setMobileTab,
@@ -2406,6 +2412,9 @@ export const useBoardModel = ({
     onOpenReference,
     playerPanelOpen,
     setPlayerPanelOpen,
+    reportOpen: reportDrawerOpen,
+    matchID,
+    setReportDrawerOpen,
     playerPanelTab,
     setPlayerPanelTab,
     panelOpen,
