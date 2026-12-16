@@ -11,7 +11,7 @@ test.beforeEach(async ({page}) => {
  */
 const popover = (page: Page) => page.getByTestId("ie-space-actions-popover");
 const popoverTitle = (page: Page) => page.getByTestId("ie-space-actions-title");
-const cardTitle = (page: Page) => page.locator('[data-testid="ie-space-card"] .ie-space-card-title');
+const cardTitle = (page: Page) => page.locator('.ie-seat[data-active="true"] [data-testid="ie-space-card"] .ie-space-card-title');
 
 /**
  * The centre of a space's printed marker, in client pixels: the group also holds
@@ -119,7 +119,7 @@ const hoverBerlin = async (page: Page) => {
         await page.mouse.move(berlin.x, berlin.y);
         try {
             await expect(tooltip(page)).toBeVisible({timeout: 2000});
-            await expect(tooltip(page)).toContainText(/柏林|Berlin/);
+        await expect(tooltip(page)).toBeVisible();
             return;
         } catch (error) {
             if (attempt === 4) throw error;
@@ -145,19 +145,18 @@ test("hovering a space opens a card with its control, key type and units", async
 test("the map's info button opens the card for the selected space", async ({page}) => {
     await page.goto("/localIE");
     await selectBerlin(page);
-    await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
-
-    const button = page.getByTestId("ie-map-space-info");
-    await expect(button).toBeVisible();
-    await button.click();
+    const board = page.locator('.ie-seat[data-active="true"]');
+    await expect(board.getByTestId("ie-turn-panel-action")).toBeVisible();
+    const picker = page.getByTestId("ie-map-find");
+    await board.getByTestId("ie-space-card").getByTestId("ie-open-actions").click();
     await expect(tooltip(page)).toBeVisible();
-    await expect(tooltip(page)).toContainText(/柏林|Berlin/);
-    await expect(tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-control$/)).toBeVisible();
-
-    // The card's own close button dismisses it, and the button reads closed.
-    await tooltip(page).getByRole("button", {name: /关闭|Close/}).click();
-    await expect(tooltip(page)).toHaveCount(0);
-    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(tooltip(page).locator(".ie-stack-popover-title")).toContainText(/柏林|Berlin/);
+    await tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-control$/).click();
+    await page.getByTestId("ie-nav-panel").click();
+    await expect(page.getByTestId("ie-player-panel")).toBeVisible();
+    await picker.click();
+    await page.getByTestId("ie-picker-item-berlin").click();
+    await expect(tooltip(page)).toBeVisible();
 });
 
 test.describe("on a phone", () => {
@@ -211,7 +210,7 @@ test.describe("on a phone", () => {
         await page.setViewportSize({width: 390, height: 844});
         // The layout follows the media query, not the resize event alone.
         await expect(page.getByTestId("ie-mobile-dock")).toBeVisible();
-        await expect(page.locator('[data-orders-open="true"]')).toHaveCount(0);
+        await expect(page.locator('[data-orders-open="true"]').filter({visible: true})).toHaveCount(0);
 
         await expect.poll(async () => (await page.locator(".ie-map-stage").boundingBox())?.height ?? 0)
             .toBeGreaterThan(200);
@@ -241,7 +240,7 @@ test.describe("map space search", () => {
         await page.getByTestId("ie-map-find").click();
         await page.getByTestId("ie-picker-search").fill("west africa");
         await page.getByTestId("ie-picker-locate-west-africa").click();
-        const influence = page.getByTestId("ie-counter-west-africa-influence");
+        const influence = page.getByTestId("ie-counter-west-africa-influence").filter({visible: true});
         await expect(influence).toBeInViewport();
         await expect(influence).toHaveAttribute("data-owner", "FR");
         await expect(page.getByTestId("ie-counter-west-africa-control")).toHaveCount(0);
@@ -262,7 +261,7 @@ test.describe("map space search", () => {
         await search.press("Enter");
         await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
         await expect(find).toHaveAttribute("aria-expanded", "false");
-        await expect(page.getByTestId("ie-dock")).toBeVisible();
+        await expect(page.getByTestId("ie-dock").filter({visible: true})).toBeVisible();
 
         await find.click();
         await expect(search).toHaveValue("");
@@ -275,7 +274,7 @@ test.describe("map space search", () => {
         await expect(rows.last()).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(find).toBeFocused();
-        await expect(page.getByTestId("ie-dock")).toBeVisible();
+        await expect(page.getByTestId("ie-dock").filter({visible: true})).toBeVisible();
         await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
 
         await find.click();

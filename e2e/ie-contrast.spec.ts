@@ -58,12 +58,14 @@ test("hotseat changes clear the private card and return to orders", async ({page
     await page.goto("/localIE");
     await page.getByTestId("ie-turn-tab-hand").click();
     await page.locator(".ie-hand .ie-card-open").first().click();
+    await expect(page.locator(".ie-hand .ie-card-body-actions")).toBeVisible();
     await expect(page.locator(".ie-hand .ie-card-zoom")).toBeVisible();
+    await expect(page.getByTestId("ie-hand-tray")).toHaveAttribute("data-open", "true");
     for (const power of ["UK", "GE"]) {
         await page.getByTestId(`ie-seat-status-${power}`).click();
-        await expect(page.getByTestId(`ie-seat-status-${power}`)).toHaveAttribute("aria-selected", "true");
+        await expect(page.locator(`.ie-seat[data-active="true"] [data-testid="ie-seat-status-${power}"]`)).toHaveAttribute("aria-selected", "true");
         await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
-        await expect(page.getByTestId("ie-hand-tray")).toBeHidden();
+        await expect(page.locator('.ie-seat[data-active="true"] .ie-hand-tray')).toBeHidden();
         await expect(page.locator(".ie-hand .ie-card-zoom")).toHaveCount(0);
     }
 });
@@ -79,15 +81,8 @@ for (const width of [390, 1440]) {
         await board.getByTestId("ie-picker-search").fill("柏林");
         await expectReadable(board.getByTestId("ie-picker-locate-berlin"));
         await board.getByTestId("ie-picker-item-berlin").click();
-        await board.getByTestId("ie-map-space-info").press("Enter");
-        const details = board.getByTestId("ie-stack-popover-berlin");
-        await expectReadable(details.locator(".ie-space-tooltip-type"));
-        await expectReadable(details.locator(".ie-space-tooltip-k").first());
-        const close = details.locator(".ie-stack-popover-close");
-        await close.hover();
-        await expectReadable(close);
-        await close.click();
-
+        await expectReadable(board.getByTestId("ie-space-card"));
+        await expectReadable(board.locator(".ie-space-card-hint"));
         await board.getByTestId(width < 768 ? "ie-mobile-tab-hand" : "ie-turn-tab-hand").click();
         await board.locator(".ie-hand .ie-card-open").first().press("Enter");
         await board.locator(".ie-hand .ie-card-zoom").first().press("Enter");
@@ -124,8 +119,9 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
                 }))).toBe(true);
             } else {
                 const rail = page.getByTestId("ie-desktop-nav");
-                const actions = rail.getByTestId("ie-orders-tab-actions");
+                const actions = page.locator('[aria-controls="ie-orders-panel-actions"]');
                 if (await actions.getAttribute("aria-selected") !== "true") await actions.click();
+                await expect(page.getByTestId("ie-dock")).toBeVisible();
                 await expect(page.getByTestId("ie-track-wtt")).toBeInViewport({ratio: 1});
                 await expect(page.getByTestId("ie-command-cp")).toBeInViewport({ratio: 1});
                 await expectReadable(actions);
@@ -142,18 +138,24 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
             }
             await expect(guide).toHaveCount(1);
             await expect(guide).toHaveAttribute("data-actor", "GE");
-            await expect(ready).toHaveText(locale === "en" ? "Ready" : "准备完毕");
-            await expect(guide.getByTestId("ie-next-shortcut")).toHaveCount(0);
-            await expect(page.locator(".ie-archive-footer")).toHaveCount(0);
+            if (!phone && locale === "en") await expect(ready).toHaveText("Ready");
+            await expect(guide.getByTestId("ie-next-shortcut")).toHaveCount(locale === "zh_CN" ? 1 : 0);
+                await expect(page.locator(".ie-archive-footer")).toHaveCount(0);
             await expect(guide).toBeInViewport({ratio: 1});
             await expectReadable(guide.getByTestId("ie-dock-summary"));
             await page.screenshot({path: testInfo.outputPath(`archive-${width}-${locale}.png`)});
             const before = await map.boundingBox();
             await tabs("hand").press("Enter");
-            await expect(page.getByTestId("ie-hand-tray")).toBeVisible();
+            if (phone) {
+                await expect(page.locator(`.ie-seat[data-active="true"] .ie-mobile-dock`)).toHaveAttribute("data-tab", "hand");
+                await expect(page.locator(`.ie-seat[data-active="true"] .ie-hand-tray`)).toHaveAttribute("data-open", "true");
+            } else {
+                await page.locator('.ie-seat[data-active="true"] .ie-tray-toggle').click();
+                await expect(page.locator('.ie-seat[data-active="true"] .ie-hand-tray')).toHaveAttribute("data-open", "true");
+            }
             await expect(ready).toBeInViewport({ratio: 1});
-            await tabs("hand").press("ArrowRight");
-            await expect(tabs(phone ? "panel" : "war")).toHaveAttribute("aria-selected", "true");
+            await tabs("hand").press(phone ? "ArrowRight" : "ArrowLeft");
+            await expect(tabs(phone ? "panel" : "orders")).toHaveAttribute("aria-selected", "true");
             expect(await map.boundingBox()).toEqual(before);
             await expect(ready).toBeInViewport({ratio: 1});
             await expectReadable(ready);

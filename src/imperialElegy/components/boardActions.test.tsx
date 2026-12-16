@@ -241,10 +241,12 @@ describe("next step", () => {
     expect(core.setPanelOpen).toHaveBeenCalledWith(true);
 
     core.mobileTab = "orders";
+    core.setReportDrawerOpen = jest.fn();
+    core.playerPanelOpen = false;
     core.panelOpen = true;
     click(<BoardLayout model={model}/>, "ie-turn-tab-action");
-    expect(core.setPanelOpen).toHaveBeenLastCalledWith(false);
-    core.panelOpen = false;
+    expect(core.setReportDrawerOpen).toHaveBeenLastCalledWith(false);
+    core.reportDrawerOpen = false;
     click(<BoardLayout model={model}/>, "ie-turn-tab-action");
     expect(core.setReportDrawerOpen).toHaveBeenLastCalledWith(true);
     expect(core.setTrayOpen).not.toHaveBeenCalled();

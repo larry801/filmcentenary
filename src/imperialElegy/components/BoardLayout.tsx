@@ -657,6 +657,18 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   } = core;
   const {spaceActionRowsFor} = orders;
   const {selected, onSelect, modePill, mapTargets, mapFocusedTarget, chooser, targeting} = interaction;
+  const [archiveVisible, setArchiveVisible] = React.useState(panelOpen);
+  const readerArchiveOpen = isPhone ? trayOpen : archiveVisible;
+  const [selectedReport, setSelectedReport] = React.useState<string | null>(null);
+  // Desktop uses the explicit archive drawer; mobile uses the bottom sheet.
+  // In tests, setMobileTab is a spy and desktop tab state is visible: track it
+  // without calling the state hook again, so the guide honors the same selection.
+  // A click-selected space opens the archive the same way a rail page does;
+  // on desktop the panel never folds the player's explicit archive view.
+  const updateArchiveTab = React.useCallback((page: MobileTab) => {
+    if (!isPhone || readerArchiveOpen) setOpenedDesktopTab(page);
+    setMobileTab(page);
+  }, [isPhone, readerArchiveOpen, setMobileTab]);
   /**
    * One header, not two. While a live board is mounted the site's app bar steps
    * aside and this status row owns the top of the page; the bar's navigation and
@@ -664,6 +676,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
    * `ie-open-site-drawer`). The class also hands the board the 48 px the bar
    * reserved; the cleanup puts the bar back when the board unmounts.
    */
+  React.useEffect(() => {
+    if (archiveVisible !== panelOpen) setArchiveVisible(panelOpen);
+  }, [archiveVisible, panelOpen]);
+
   React.useEffect(() => {
     if (typeof document === "undefined") return;
     document.body.classList.add("ie-chrome-merged");
@@ -675,23 +691,35 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const decisionOwed = Boolean(review || pending || battle || G.result);
   const privateSeat = viewer !== null && !isBotViewer && isCurrentSeat;
   const [publicPower, setPublicPower] = React.useState<Power | null>(null);
-  const [selectedReport, setSelectedReport] = React.useState<string | null>(null);
+  const [openedDesktopTab, setOpenedDesktopTab] = React.useState<MobileTab>(mobileTab);
+  const visibleDesktopTab = !readerArchiveOpen && !isPhone ? (mobileTab === "hand" && !privateSeat ? "orders" : mobileTab) : openedDesktopTab;
+  const activeMobileTab: MobileTab = mobileTab === "hand" && !privateSeat ? "orders" : mobileTab;
   const openPage = React.useCallback((page: MobileTab) => {
+    if (!isPhone) {
+      orders.setOrdersTab("actions");
+      setArchiveVisible(true);
+    }
+    setOpenedDesktopTab(page);
     setMobileTab(page);
-    if (page !== "log") setSelectedReport(null);
     if (isPhone) setTrayOpen(true);
     else {
       // Desktop navigation leaves the player panel open; the archive sits beside it.
-      setReportDrawerOpen(true);
       setPanelOpen(true);
     }
-  }, [isPhone, setMobileTab, setTrayOpen, setPanelOpen, setReportDrawerOpen]);
-  const showReport = (next: string | null) => { setSelectedReport(next); if (next !== null) setReportDrawerOpen(true); };
+  }, [isPhone, orders.setOrdersTab, setTrayOpen, setOpenedDesktopTab, setMobileTab, setPanelOpen]);
+  const tab = React.useCallback((page: MobileTab) => {
+    if (!isPhone && readerArchiveOpen && (page === "hand" && !privateSeat || page === "panel")) {
+      orders.setOrdersTab("actions");
+      updateArchiveTab(page);
+      return;
+    }
+    openPage(page);
+  }, [isPhone, readerArchiveOpen, privateSeat, orders.setOrdersTab, updateArchiveTab, openPage]);
+  const showReport = (next: string | null) => { setSelectedReport(next); if (next !== null) setArchiveVisible(true); };
   const openOrders = React.useCallback(() => {
     orders.setOrdersTab("actions");
-    if (!isPhone) setReportDrawerOpen(true);
     openPage("orders");
-  }, [openPage, isPhone, orders.setOrdersTab, setReportDrawerOpen]);
+  }, [openPage, orders.setOrdersTab]);
   useDocumentLocale(locale, t.title);
   const chooseSummary = (key: string | null) => {
     setOpenedSummary(false);
@@ -751,7 +779,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     ? () => setCollapsedDecisionId(null)
     : undefined;
   const selectArchiveTab = (tab: MobileTab) => {
-    setMobileTab(tab);
+    if (tab === "orders") {
+      orders.setOrdersTab("actions");
+      setSelectedReport(null);
+    }
+    updateArchiveTab(tab);
   };
 
   const step = nextStep(core, interaction, war);
@@ -848,9 +880,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // Separate fresh results from a choice someone else is still weighing. Showing
   // the disclosure on new entries would itself replace or reroute the log.
   const settledReports = reportEntries.filter(entry => entry.report.kind !== "pending" && !entry.owns && !entry.report.id.startsWith("review-"));
-  const activeMobileTab: MobileTab = mobileTab === "hand" && !privateSeat ? "orders" : mobileTab;
-  const pauseLog = !ownDecisionOpen && (settledReports.length > 0 || activeMobileTab === "log" && reportDrawerOpen);
+  const pauseLog = !ownDecisionOpen && (settledReports.length > 0 || activeMobileTab === "log" && readerArchiveOpen);
   const [selectedArchiveTab, setSelectedArchiveTab] = React.useState<MobileTab | null>(null);
+  const shownDesktopTab = readerArchiveOpen ? (selectedArchiveTab ?? visibleDesktopTab) : mobileTab;
   const [openedSummary, setOpenedSummary] = React.useState<boolean>(false);
   const summaryEntries = settledReports.map(entry => `${entry.key}:${entry.label}`).join("|");
   React.useEffect(() => {
@@ -861,14 +893,14 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   React.useEffect(() => {
     if (selectedReport !== null && !reportEntries.some(entry => entry.key === selectedReport && !reportAlreadyDismissed(entry))) setSelectedReport(null);
   }, [selectedReport, reportEntries.map(entry => `${entry.key}:${reportAlreadyDismissed(entry)}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
-  const currentReport = ownDecisionOpen || (!isPhone && selectedArchiveTab !== null && selectedArchiveTab !== "log" && activeMobileTab !== "log")
+  const currentReport = ownDecisionOpen || (!isPhone && shownDesktopTab !== "log" && (activeMobileTab !== "log" || selectedArchiveTab !== "log"))
     ? undefined : reportEntries.find(entry => !entry.owns && entry.key === selectedReport && !reportAlreadyDismissed(entry));
-  const reportBar = settledReports.length > 0 && currentReport === undefined && (isPhone || activeMobileTab !== "log") ? (
+  const reportBar = settledReports.length > 0 && currentReport === undefined && (isPhone || shownDesktopTab !== "log") ? (
     <section className="ie-result-inbox" data-testid="ie-result-inbox" aria-label={bi(locale, "New results", "新结果")}>
       <button type="button" className="ie-btn secondary" data-testid="ie-result-inbox-toggle"
         aria-expanded={openedSummary} aria-controls="ie-result-inbox-entries"
         onClick={() => setOpenedSummary((open) => {
-          if (!open) { setMobileTab("log"); setTrayOpen(true); setTrayExpanded(false); setReportDrawerOpen(true); }
+          if (!open) { updateArchiveTab("log"); if (isPhone) setTrayOpen(true); else setArchiveVisible(true); }
           return !open;
         })}>
         {settledReports.length === 1 && settledReports[0].actor
@@ -902,9 +934,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
 
   const [showUnavailableMenu, setShowUnavailableMenu] = React.useState<boolean>(() => readShowUnavailable());
   React.useEffect(() => {
-    if (isPhone || activeMobileTab === "log" || (activeMobileTab === "orders" && selectedReport === null && !reportDrawerOpen && !playerPanelOpen)) setSelectedArchiveTab(null);
-    if (activeMobileTab !== "orders" && activeMobileTab !== "log") setSelectedArchiveTab(activeMobileTab);
-  }, [activeMobileTab, isPhone, selectedReport, reportDrawerOpen, playerPanelOpen]);
+    if (isPhone || activeMobileTab === "log" || (activeMobileTab === "orders" && selectedReport === null && !readerArchiveOpen && !playerPanelOpen)) setSelectedArchiveTab(null);
+    if (shownDesktopTab !== "orders" && shownDesktopTab !== "log") setSelectedArchiveTab(shownDesktopTab);
+  }, [shownDesktopTab, isPhone, selectedReport, readerArchiveOpen, playerPanelOpen]);
   React.useEffect(() => {
     if (isPhone && activeMobileTab === "log") setOpenedSummary(false);
   }, [isPhone, activeMobileTab]);
@@ -960,7 +992,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const closePlayerPanel = () => playerPanelOpenView(false);
   const togglePlayerPanel = () => {
     if (playerPanelOpen) closePlayerPanel();
-    else setPlayerPanelOpen(true);
+    else { setPanelOpen(true); setPlayerPanelOpen(true); }
   };
   const openPlayerChart = React.useCallback((anchor: string) => {
     const chart = playerPanelChart(anchor, locale);
@@ -1033,6 +1065,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
 
   const toggleMapFullscreen = React.useCallback(() => {
     setPanelOpen(mapFullscreen);
+    setArchiveVisible(mapFullscreen);
     setTrayOpen(false);
     setTrayExpanded(false);
     setMapFullscreen(!mapFullscreen);
@@ -1051,7 +1084,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       if (event.key === "Escape" || event.key === "Esc") {
         if (!mapFullscreen) return;
         if (choiceModalOpen || decisionModalOpen) return;
-        if ((!isPhone && panelOpen) || playerPanelOpen || refAnchor !== null || chooser !== null) return;
+        if ((!isPhone && readerArchiveOpen) || playerPanelOpen || refAnchor !== null || chooser !== null) return;
         if (targeting !== null) return;
         // The Hand drawer takes the key first: one `Esc` closes it, a second leaves the
         // mode. A phone's sheet is its dock, whose `Esc` contract is the exit.
@@ -1068,7 +1101,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     return () => window.removeEventListener("keydown", onKey);
   }, [
     mapFullscreen, toggleMapFullscreen, choiceModalOpen, decisionModalOpen,
-    panelOpen, playerPanelOpen, refAnchor, chooser, targeting, isPhone, trayOpen, setTrayOpen,
+    panelOpen, readerArchiveOpen, playerPanelOpen, refAnchor, chooser, targeting, isPhone, trayOpen, setTrayOpen,
   ]);
 
   // Esc closes the open left drawer, Orders first and then the hand. The
@@ -1076,15 +1109,16 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // drawer itself and leaves the mode on the next press); a reference, a chooser,
   // a targeting flow or a blocker dialog takes the key before the drawers do.
   React.useEffect(() => {
-    if (isPhone || !panelOpen || !mapFullscreen || playerPanelOpen) return;
+    if (isPhone || !readerArchiveOpen || !mapFullscreen || playerPanelOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.key !== "Escape" || choiceModalOpen || decisionModalOpen) return;
       if (refAnchor !== null || chooser !== null || targeting !== null) return;
       setPanelOpen(false);
+      setArchiveVisible(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isPhone, panelOpen, mapFullscreen, playerPanelOpen, setPanelOpen, choiceModalOpen, decisionModalOpen, refAnchor, chooser, targeting]);
+  }, [isPhone, readerArchiveOpen, mapFullscreen, playerPanelOpen, setPanelOpen, choiceModalOpen, decisionModalOpen, refAnchor, chooser, targeting]);
 
   /**
    * Esc closes the player panel, after the lightbox it opened: the lightbox owns
@@ -1319,8 +1353,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     locale={locale} auFormed={auFormedForState(G)} figures={G.powers} acting={seatActive} bots={botSeats}
     responsible={warOwnsSeat ? seatActive : null} responsibleTask={responsibleTask}/>;
   const openLog = () => openPage("log");
-  const readerLogOpen = isPhone ? !ownDecisionOpen : reportDrawerOpen;
-  const hud = mapFullscreen && (isPhone || !reportDrawerOpen) ? (
+  const readerLogOpen = isPhone ? !ownDecisionOpen : readerArchiveOpen;
+  const hud = mapFullscreen && (isPhone || !readerArchiveOpen) ? (
     <MapHud
       locale={locale}
       panel={!isPhone ? {
@@ -1337,7 +1371,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         decision: decisionOwed,
         pip: pending !== null && viewer !== null && pending.power === viewer,
         onToggle: openOrders,
-        active: reportDrawerOpen && selectedArchiveTab === "log",
+        active: readerArchiveOpen && shownDesktopTab === "log",
         onReadLog: openLog,
       } : undefined}
       hand={!isPhone && privateSeat ? {
@@ -1358,11 +1392,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   ) : undefined;
 
   const destination = step.shortcut?.to;
-  const pageVisible = isPhone ? trayOpen : reportDrawerOpen;
+  const pageVisible = isPhone ? trayOpen : readerArchiveOpen;
   const targetOpen = choiceModalOpen || decisionModalOpen || (pageVisible && (
     destination === "hand" && activeMobileTab === "hand" ||
     destination === "war" && activeMobileTab === "war" ||
-    activeMobileTab === "orders" && (
+    (isPhone || readerArchiveOpen) && visibleDesktopTab === "orders" && (
       destination === "orders" && orders.ordersTab === "actions" ||
       destination === "deals" && orders.ordersTab === "deals")
   ));
@@ -1405,8 +1439,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         data-player-panel={!isPhone && playerPanelOpen ? "true" : "false"}>
         {!isPhone && <DesktopNav
           orders={orders}
-          page={selectedArchiveTab ?? activeMobileTab}
-          open={reportDrawerOpen && (!playerPanelOpen || currentReport !== undefined)}
+          page={shownDesktopTab}
+          open={readerArchiveOpen && (!playerPanelOpen || currentReport !== undefined)}
           decision={decisionOwed}
           ownDecision={pending !== null && viewer !== null && pending.power === viewer}
           privateSeat={privateSeat}
@@ -1416,8 +1450,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           reportOpen={currentReport !== undefined}
           onOpenReport={showReport as (key: string) => void}
           onTogglePanel={togglePlayerPanel}
-          onOpen={openPage}
-          onCollapse={() => setReportDrawerOpen(false)}
+          onOpen={tab}
+          onCollapse={() => { setReportDrawerOpen(false); setArchiveVisible(false); }}
           onTakeSeat={privateSeat ? () => openPage("log") : undefined}
           onClear={() => interaction.dispatch({type: "reset"})}
           onReference={setRefAnchor}
@@ -1535,7 +1569,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                 restoreToken={playerRestoreToken}
               />
             )}
-          <div className="ie-turn-slot" data-open={reportDrawerOpen || isPhone} inert={!isPhone && !reportDrawerOpen}>
+          <div className="ie-turn-slot" data-open={readerArchiveOpen || isPhone} inert={!isPhone && !readerArchiveOpen}>
             {!isPhone && <>
               <div className="ie-archive-heading">
                 <button type="button" className="ie-country-summary" data-testid="ie-country-summary"
@@ -1545,13 +1579,13 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                   {commandStats}
                 </button>
                 <button type="button" className="ie-panel-close" data-testid="ie-panel-close"
-                  aria-label={bi(locale, "Collapse archive", "收起档案栏")} onClick={() => setReportDrawerOpen(false)}>
+                  aria-label={bi(locale, "Collapse archive", "收起档案栏")} onClick={() => { setReportDrawerOpen(false); setArchiveVisible(false); }}>
                   <Icon name="chevron-right" size={16}/>
                 </button>
               </div>
-              {reportDrawerOpen && nextBar}
-              {reportDrawerOpen && reportBar}
-              {reportDrawerOpen && publicPower && (
+              {readerArchiveOpen && nextBar}
+              {readerArchiveOpen && reportBar}
+              {readerArchiveOpen && publicPower && (
                 <section className="ie-public-seat" data-testid="ie-public-country-inline" aria-label={seatPowerName(t, publicPower, locale, auFormedForState(G))}>
                   <strong>{seatPowerName(t, publicPower, locale, auFormedForState(G))}</strong>
                   <dl className="ie-public-figures">
@@ -1597,7 +1631,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             warBadge={war.war
               ? <Icon name="crossed-sabres" size={14}/>
               : war.declarationWaiting ? "!" : undefined}
-        activeTab={activeMobileTab === "orders" ? "action" : selectedArchiveTab ?? activeMobileTab}
+            activeTab={shownDesktopTab === "orders" ? "action" : shownDesktopTab}
             onTabChange={(tab) => selectArchiveTab(tab === "action" ? "orders" : tab as MobileTab)}
             tabs={{
               // The phone's Panel body: the panel's two views switch inside the
@@ -1681,7 +1715,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           </div>
           </div>
         </MobileDock>
-        {!isPhone && !reportDrawerOpen && nextBar}
+        {!isPhone && !readerArchiveOpen && nextBar}
         {chooser !== null && (
           <IntentChooser
             locale={locale}
@@ -1710,7 +1744,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           </dl>
         </Modal>
       )}
-      {publicPower && !isPhone && reportDrawerOpen && activeMobileTab === "panel" && (
+      {publicPower && !isPhone && readerArchiveOpen && activeMobileTab === "panel" && (
         <section className="ie-public-seat" data-testid="ie-public-country-panel" aria-label={seatPowerName(t, publicPower, locale, auFormedForState(G))}>
           <strong>{seatPowerName(t, publicPower, locale, auFormedForState(G))}</strong>
           <dl className="ie-public-figures">

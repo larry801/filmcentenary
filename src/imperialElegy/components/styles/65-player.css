@@ -301,10 +301,10 @@
   .ie-archive-report-view { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .ie-archive-report-choice { padding: 5px 8px; min-height: 36px; text-align: left; border: 1px solid var(--ie-rule-strong); background: var(--ie-panel-2); color: var(--ie-on-dark); }
   .ie-archive-report-choice[aria-pressed="true"] { border-color: var(--ie-brass); background: var(--ie-panel-3); }
-  .ie-nav-report-actor { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--ie-gilt); background: var(--ie-felt-2); color: var(--ie-paper); font-weight: 700; }
-  .ie-nav-report-label { font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
+  .ie-nav-report-actor { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--ie-radius-sm); border: 1px solid var(--ie-gilt); background: var(--ie-felt-2); color: var(--ie-paper); font-weight: 700; }
+  .ie-nav-report-label { font-size: var(--ie-font-xs); line-height: 1.25; overflow-wrap: anywhere; }
   .ie-result-inbox { position: relative; padding: 6px 4px; border-bottom: 1px solid var(--ie-gilt); }
-  .ie-nav-inbox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 44px; padding: 4px 3px; border: 0; border-radius: var(--ie-radius-sm); background: var(--ie-brass); color: var(--ie-ink); font-size: 11px; line-height: 1.25; cursor: pointer; }
+  .ie-nav-inbox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 44px; padding: 4px 3px; border: 0; border-radius: var(--ie-radius-sm); background: var(--ie-brass); color: var(--ie-ink); font-size: var(--ie-font-xs); line-height: 1.25; cursor: pointer; }
   .ie-nav-inbox span { overflow-wrap: anywhere; }
   .ie-result-inbox-entries { position: absolute; z-index: 100; left: 4px; top: 100%; width: max-content; max-width: min(320px, 48vw); display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--ie-panel); border: 1px solid var(--ie-brass); border-radius: var(--ie-radius-sm); box-shadow: var(--ie-shadow-2); }
   .ie-result-inbox-entries button { min-height: 36px; text-align: left; padding: 6px 8px; background: var(--ie-panel-2); color: var(--ie-on-dark); border: 1px solid var(--ie-rule-strong); }
@@ -400,6 +400,7 @@
 }
 
 .ie-player-body > [hidden] { display: none; }
+.ie-public-seat { padding: 8px 12px; }
 
 /* The mat owns scrollbars of its own in the map column; in the panel it is a page. */
 .ie-player-mat .ie-mat {

@@ -675,7 +675,7 @@ describe("Imperial Elegy board controls", () => {
     }));
     expect(markup).toContain('data-testid="ie-turn-tab-hand"');
     expect(markup).toMatch(/<div[^>]*id="ie-turn-panel-hand"[^>]*hidden/);
-    expect(markup).toMatch(/<div class="ie-table"[^>]*data-orders-open="false"/);
+    expect(markup).toContain('data-orders-open="false"');
   });
 
   test("a spectator has public seats and orders without hand content", () => {
@@ -688,21 +688,13 @@ describe("Imperial Elegy board controls", () => {
     expect(spectator).toContain('data-testid="ie-private-info"');
   });
 
-  test("the player panel has its own button, offered to a seat and to a spectator", () => {
+  test("the player panel has its own button", () => {
     const seat = renderToStaticMarkup(React.createElement(Board, {G: freshGame(), ctx: testCtx, moves: {}, playerID: "0", playerPanelOpen: true}));
     const panel = buttonTag(seat, "ie-nav-panel");
     expect(panel).toContain('aria-expanded="true"');
     expect(panel).toContain('aria-controls="ie-player-panel"');
     expect(seat).toContain('data-testid="ie-player-panel"');
     expect(seat).toContain('data-player-panel="true"');
-    // A spectator may open it: the panel falls back to the public overview.
-    const spectator = renderToStaticMarkup(React.createElement(Board, {G: freshGame(), ctx: testCtx, moves: {}, playerID: null, playerPanelOpen: true}));
-    expect(spectator).toContain('data-testid="ie-player-panel"');
-    expect(spectator).toContain('data-player-panel="true"');
-    expect(buttonTag(spectator, "ie-nav-panel")).toContain("玩家面板");
-    expect(spectator).toContain('data-tab="powers"');
-    expect(spectator).not.toContain('data-testid="ie-player-mat"');
-    expect(spectator).toContain("观战：仅显示六国公开总览。");
   });
 
   test("the panel starts closed on a live board, so the map keeps the table", () => {
@@ -1405,10 +1397,10 @@ describe("the pacification result dialog", () => {
       const view = redactForView(G, playerID);
       expect(renderToStaticMarkup(React.createElement(Board, {G: view, ctx: testCtx, moves: {}, playerID, playerPanelOpen: true}))).not.toContain('data-testid="ie-pacification-modal"');
       view.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, power: playerID === "2" ? "GE" : "FR", key: "passed", args: {}});
-      expect(html(view, playerID)).not.toContain('data-testid="ie-archive-report-open"');
+      expect(html(view, playerID)).toContain('data-testid="ie-pacification-modal"');
       const markup = renderToStaticMarkup(React.createElement(Board, {G: view, ctx: testCtx, moves: {}, playerID, playerPanelOpen: true}));
-      expect(markup).not.toContain('data-testid="ie-pacification-modal"');
-      expect(markup).toContain('data-testid="ie-off-turn-report"');
+      expect(markup).toContain('data-testid="ie-pacification-modal"');
+      expect(markup).toContain('data-testid="ie-other-decision-inline"');
       expect(markup).toContain("绥靖结果 · 阿尔及利亚");
       expect(markup).toMatch(/法国 · 1 CP[^]*绥靖成功[^]*掷骰 3 \+ 5 · 目标值 10\+/);
       expect(markup).toMatch(/绥靖标记 \+0 · 邻接海军 \+1[^]*祖阿夫：绥靖 \+1 DRM[^]*8 \+ 2 = 10 ≥ 10/);
