@@ -22,7 +22,7 @@ import {battleOptions} from "../../src/virginQueen/combat";
 import {espionageOptions} from "../../src/virginQueen/espionage";
 import {piracyOptions} from "../../src/virginQueen/piracy";
 import {interceptionOptions} from "../../src/virginQueen/interception";
-import {interceptionOrderOptions} from "../../src/virginQueen/navalCombat";
+import {interceptionOrderOptions, navalCombatCardChoices, navalAfterRollCardChoices} from "../../src/virginQueen/navalCombat";
 import {cardEventOptions} from "../../src/virginQueen/cardEvents";
 import {tutorialEventOptions} from "../../src/virginQueen/tutorialEvents";
 import {polishElectionBidOptions} from "../../src/virginQueen/polishElection";
@@ -307,6 +307,18 @@ const stageDecision = (
             if (pending === undefined || pending.responder === undefined) return undefined;
             const choices = assaultCardChoices(G, pending.responder, pending.attacker, pending.defenders, pending.space);
             return {move: "chooseAssaultCard", args: [{choice: choices[0] ?? "done"}]};
+        }
+        case "navalCardsChoice": {
+            const pending = G.pendingNavalCards;
+            if (pending === undefined || pending.responder === undefined) return undefined;
+            const choices = navalCombatCardChoices(G, pending.responder);
+            return {move: "chooseNavalCombatCard", args: [{choice: choices[0] ?? "done"}]};
+        }
+        case "navalAfterRollChoice": {
+            const pending = G.pendingNavalAfterRoll;
+            if (pending === undefined || pending.responder === undefined) return undefined;
+            const choices = navalAfterRollCardChoices(G, pending.responder, pending.location);
+            return {move: "chooseNavalAfterRollCard", args: [{choice: choices[0] ?? "done"}]};
         }
         case "worldPiracyChoice": {
             const options = M.worldPiracyChoices(G);
