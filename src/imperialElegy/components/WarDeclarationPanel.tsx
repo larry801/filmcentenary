@@ -31,7 +31,9 @@ import {
   declarationObjectives,
   declarationSecondObjectives,
   declarationSecondTargets,
+  declarationUnavailableReasons,
   warTargetKey,
+  type DeclarationUnavailableReason,
   type WarDeclarationDefender,
 } from "../engine/declarationTargets";
 import {ITALIAN_UNIFICATION_STATES, hasMarkerWithMinor, minorWarInfo, warTargetFromKey, seekingAidSlots, type WarTarget} from "../engine/limitedWar";
@@ -91,6 +93,74 @@ const defenderLabel = (
     ? t.seats[entry.defender]
     : null;
   return ally === null ? base : `${base} (${ally})`;
+};
+
+/** Bilingual explanation for a list of `declarationUnavailableReasons`. */
+const declarationUnavailableText = (
+  reasons: readonly DeclarationUnavailableReason[],
+  aim: WarDeclarationAim,
+  locale: "en" | "zh_CN",
+  t: ReturnType<typeof ieT>,
+): string => {
+  const state = reasons.find((reason) =>
+    reason.code === "war" || reason.code === "world-tension" || reason.code === "phase" || reason.code === "eliminated");
+  if (state?.code === "war") {
+    return bi(locale,
+      "A war is already underway. Finish it before declaring another (13.0).",
+      "已有一场战争正在进行，结束前不能再次宣战（13.0）。");
+  }
+  if (state?.code === "world-tension") {
+    return bi(locale,
+      `World Tension is ${state.wtt}. A new war cannot be declared at 3+ (12.17.1).`,
+      `世界紧张为 ${state.wtt}；达到 3 后不能再发动新的战争（12.17.1）。`);
+  }
+  if (state?.code === "phase") {
+    return bi(locale,
+      "A war can only be declared during your own Action impulse.",
+      "只能在自己的行动轮宣战。");
+  }
+  if (state?.code === "eliminated") {
+    return bi(locale, "An eliminated power cannot declare war.", "已被消灭的列强不能宣战。");
+  }
+
+  const names = (code: "allied" | "truce" | "card-target" | "no-objective"): string =>
+    reasons
+      .flatMap((reason) => (reason.code === code && "power" in reason ? [reason.power] : []))
+      .map((power) => t.seats[power])
+      .join(" / ");
+  const parts: string[] = [];
+  const allied = names("allied");
+  if (allied !== "") {
+    parts.push(bi(locale,
+      `In the same alliance box as ${allied} (8.1.2): allies cannot declare war on each other.`,
+      `与${allied}处于同一同盟框（8.1.2），同盟成员之间不能宣战。`));
+  }
+  const truce = names("truce");
+  if (truce !== "") {
+    parts.push(bi(locale,
+      `Active truce with ${truce} (13.5): truce partners cannot declare war.`,
+      `与${truce}有生效中的停战标记（13.5），停战伙伴之间不能宣战。`));
+  }
+  const cardTarget = names("card-target");
+  if (cardTarget !== "") {
+    parts.push(bi(locale,
+      `The declaration card does not allow targeting ${cardTarget}.`,
+      `当前宣战牌不允许以${cardTarget}为目标。`));
+  }
+  const noObjective = names("no-objective");
+  if (noObjective !== "") {
+    parts.push(bi(locale,
+      `${noObjective} has no space that can be a ${aimLabel(aim, t)} objective.`,
+      `${noObjective}没有可作为“${aimLabel(aim, t)}”目标的合法空间。`));
+  }
+  if (parts.length === 0) {
+    return bi(locale,
+      "No other power or non-player power is a legal target for this aim.",
+      "当前战争目标下没有合法的其他列强或非玩家势力目标。");
+  }
+  return bi(locale,
+    `No legal ${aimLabel(aim, t)} declaration: `,
+    `当前没有合法的“${aimLabel(aim, t)}”宣战：`) + parts.join(" ");
 };
 
 export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
@@ -164,6 +234,17 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
     return {aim: aims[0], defenders: []};
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chosenAim, aims, defendersForAim]);
+
+  // The generic "no legal target" hint hides which gate fired; ask the engine
+  // for the exact blockers (alliance box, truce, card limit, no objective...).
+  const noneReason = defenders.length === 0
+    ? declarationUnavailableText(
+      declarationUnavailableReasons(G, viewer, entitlement, aim, {
+        canActionCard,
+        italianBeneficiary: italianBeneficiary || undefined,
+      }),
+      aim, locale, t)
+    : undefined;
 
   const entry: WarDeclarationDefender | undefined =
     defenders.find((candidate) => warTargetKey(candidate.target) === chosenDefender) ?? defenders[0];
@@ -287,12 +368,14 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
 
   const reason = canDeclare
     ? undefined
-    : !canActionCard
-      ? bi(locale, "A war can only be declared during your Action impulse.", "只能在你的行动轮宣战。")
+    : G.war !== null
+      ? bi(locale, "A war is already underway. Finish it before declaring another (13.0).", "已有一场战争正在进行，结束前不能再次宣战（13.0）。")
       : G.wtt >= 3
-      ? bi(locale, "World Tension is 3+; a new war cannot be declared.", "世界紧张达到 3+，无法发动新的战争。")
+      ? bi(locale, `World Tension is ${G.wtt}. A new war cannot be declared at 3+ (12.17.1).`, `世界紧张为 ${G.wtt}；达到 3 后不能再发动新的战争（12.17.1）。`)
+      : !canActionCard
+      ? bi(locale, "A war can only be declared during your own Action impulse.", "只能在自己的行动轮宣战。")
       : objective === ""
-        ? bi(locale, "No legal objective for this defender and aim.", "该防守方与战争目标下没有合法目标空间。")
+        ? (noneReason ?? bi(locale, "No legal objective for this defender and aim.", "该防守方与战争目标下没有合法目标空间。"))
         : impulseCp !== null && cpRemaining !== impulseCp
           ? bi(locale, `Errata 12.17: the whole ${impulseCp} CP card must pay for the war; ${cpRemaining} CP remain.`, `勘误 12.17：必须用整张 ${impulseCp} CP 的牌支付战争；当前剩余 ${cpRemaining} CP。`)
           : bi(locale, `Needs ${cp} CP in this impulse.`, `本行动轮需要 ${cp} CP。`);
@@ -376,15 +459,7 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
           )}
         </div>
         {defenders.length === 0 ? (
-          <div className="ie-hint" data-testid="ie-war-declare-none">
-            {!canActionCard
-              ? bi(locale,
-                "A war can only be declared during your Action impulse.",
-                "只能在你的行动轮宣战。")
-              : bi(locale,
-                `No legal declaration for ${aimLabel(aim, t)} right now (World Tension 3+, a truce, or no target the card allows).`,
-                `当前没有可用的${aimLabel(aim, t)}宣战（世界紧张 3+、停战，或没有符合卡面的目标）。`)}
-          </div>
+          <div className="ie-hint" data-testid="ie-war-declare-none">{noneReason}</div>
         ) : (
           <>
             <div className="ie-inline">

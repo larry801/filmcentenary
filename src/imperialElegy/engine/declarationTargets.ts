@@ -277,3 +277,64 @@ export const declarationTargetCandidates = (
     return true;
   });
 };
+
+/** Why a declaration cannot be made right now: a state gate, or one player power refused for the chosen aim. */
+export type DeclarationUnavailableReason =
+  | {code: "war"}
+  | {code: "world-tension"; wtt: number}
+  | {code: "phase"}
+  | {code: "eliminated"}
+  | {code: "allied"; power: Power}
+  | {code: "truce"; power: Power}
+  | {code: "card-target"; power: Power}
+  | {code: "no-objective"; power: Power}
+  | {code: "no-target"};
+
+/** Options for the diagnosis; the UI passes its own action-impulse gate and 13.2.1 beneficiary. */
+export interface DeclarationUnavailableOptions {
+  canActionCard?: boolean;
+  italianBeneficiary?: string;
+}
+
+/**
+ * Explain why `declarationDefenders`/`declarationObjectives` offer no row for
+ * `aim`, in the same gate order the engine applies (13.0 state gates first, then
+ * 8.1.2 alliance, 13.5 truce, the card's printed target list and the aim's
+ * objective check per player power).  Diagnostic only: never authorizes a move.
+ */
+export const declarationUnavailableReasons = (
+  G: ImperialElegyState,
+  power: Power,
+  entitlement: WarDeclarationEntitlement | null,
+  aim: WarDeclarationAim,
+  options: DeclarationUnavailableOptions = {},
+): DeclarationUnavailableReason[] => {
+  if (G.war !== null) return [{code: "war"}];
+  if (G.wtt >= 3) return [{code: "world-tension", wtt: G.wtt}];
+  if (options.canActionCard === false) return [{code: "phase"}];
+  if (G.powers[power]?.eliminated === true) return [{code: "eliminated"}];
+
+  const reasons: DeclarationUnavailableReason[] = [];
+  for (const defender of POWERS) {
+    if (defender === power) continue;
+    if (G.powers[defender].eliminated) continue;
+    if (allied(G, power, defender)) {
+      reasons.push({code: "allied", power: defender});
+      continue;
+    }
+    if (hasTruce(G, power, defender)) {
+      reasons.push({code: "truce", power: defender});
+      continue;
+    }
+    if (!warDeclarationTargetLegal(G, entitlement, defender)) {
+      reasons.push({code: "card-target", power: defender});
+      continue;
+    }
+    if (declarationObjectives(G, power, entitlement, {target: defender, defender}, aim, null, options.italianBeneficiary).length === 0) {
+      reasons.push({code: "no-objective", power: defender});
+    }
+  }
+  // No player-power row explains it: every other player power is eliminated or
+  // none remained; non-player targets had no legal row either.
+  return reasons.length > 0 ? reasons : [{code: "no-target"}];
+};

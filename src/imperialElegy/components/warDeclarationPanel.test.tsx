@@ -84,6 +84,17 @@ const ordinaryImpulse = (power: Power = "GE"): ImperialElegyState => {
   return G;
 };
 
+/** Leave only FR and GE able to fight, with no rebellious space for Liberation. */
+const franceVsGermanyOnly = (G: ImperialElegyState): ImperialElegyState => {
+  for (const power of POWERS) {
+    if (power !== "FR" && power !== "GE") G.powers[power].eliminated = true;
+  }
+  for (const id of Object.keys(G.units)) {
+    if (G.units[id].owner.startsWith("REBEL")) delete G.units[id];
+  }
+  return G;
+};
+
 interface Declared {
   target: unknown;
   aim: unknown;
@@ -482,5 +493,47 @@ describe("the War panel's declaration form", () => {
     const {tree} = renderPanel(G, "GE");
     expect(byTestId(tree, "ie-war-declare-none")).toBeDefined();
     expect(byTestId(tree, "ie-declare-war")).toBeUndefined();
+    expect(textOf(byTestId(tree, "ie-war-declare-none"))).toContain("World Tension is 3");
+  });
+
+  test("1850 campaign: same alliance box and truce name the blocking power", () => {
+    const liberationHint = (G: ImperialElegyState, over: Partial<WarDeclarationPanelProps> = {}): string => {
+      const {tree, props} = renderPanel(G, "FR", over);
+      click(tree, "ie-war-declare-aim-liberation");
+      return textOf(byTestId(rerender(props), "ie-war-declare-none"));
+    };
+
+    const allied = franceVsGermanyOnly(ordinaryImpulse("FR"));
+    allied.powers.FR.alliance = "teAligned";
+    allied.powers.GE.alliance = "teAligned";
+    const allianceHint = liberationHint(allied);
+    expect(allianceHint).toContain("same alliance box as Germany");
+    expect(allianceHint).toContain("8.1.2");
+
+    const truce = franceVsGermanyOnly(ordinaryImpulse("FR"));
+    truce.persistent["scenarioTruce:FR:GE"] = 2;
+    const truceHint = liberationHint(truce);
+    expect(truceHint).toContain("Active truce with Germany");
+    expect(truceHint).toContain("13.5");
+  });
+
+  test("an aim with no objective names the aim and the power", () => {
+    const G = franceVsGermanyOnly(ordinaryImpulse("FR"));
+    const {tree, props} = renderPanel(G, "FR");
+    click(tree, "ie-war-declare-aim-liberation");
+    const hint = textOf(byTestId(rerender(props), "ie-war-declare-none"));
+    expect(hint).toContain(`No legal Liberation declaration`);
+    expect(hint).toContain("Germany has no space that can be a Liberation objective");
+  });
+
+  test("Chinese hint translates the specific blockers", () => {
+    const G = franceVsGermanyOnly(ordinaryImpulse("FR"));
+    G.powers.FR.alliance = "teAligned";
+    G.powers.GE.alliance = "teAligned";
+    const {tree, props} = renderPanel(G, "FR", {locale: "zh_CN", t: ieStringsFor("zh_CN")});
+    click(tree, "ie-war-declare-aim-liberation");
+    const hint = textOf(byTestId(rerender(props), "ie-war-declare-none"));
+    expect(hint).toContain("与德国处于同一同盟框");
+    expect(hint).toContain("8.1.2");
   });
 });
