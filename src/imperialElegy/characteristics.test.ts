@@ -302,6 +302,14 @@ describe("landBattleModifier", () => {
     expect(unstable.drm).toBe(-1);
     expect(unstable.sources.some((s) => s.id === "indianArmy" && s.drm === -1)).toBe(true);
 
+    // 33.2: the 1st Army's innate +1 DRM is "prior to the GW": once the Great
+    // War is active the same main-force 1st Army gets no +1.
+    const gw = fresh();
+    activateGw(gw);
+    const gwFirst = landBattleModifier(gw, "UK", makeBattle("UK", "GE", "london", "north-atlantic", [firstArmy.id]));
+    expect(gwFirst.drm).toBe(0);
+    expect(gwFirst.sources.some((s) => s.id === "britishFirstArmy")).toBe(false);
+
     G.powers.UK.indiaStable = true;
     const stable = landBattleModifier(
       G,

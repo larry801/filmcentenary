@@ -146,13 +146,10 @@ export const gwFinishImpulseProblem = (G: ImperialElegyState, power: Power): GwI
   // A card action is additional to a budget action, never a substitute for it.
   if (impulse.cardPlayed && cpBudgetFor(G, power) > 0) return "mustAct";
   if (G.gw.order[G.turnIndex] === "bonus") return null;
-  // 27.7: a seat holding more than 2 budget must act, unless it has no force left
-  // (no land units, no reserves) to spend it on — refusing its pass would deadlock
-  // the maneuver step, which ends only on all-pass or all-zero budgets.  Same
-  // force-less escape as the wartime 15.0 pass rule.
-  const canStillAct = G.powers[power].reserves.length > 0
-    || Object.values(G.units).some((unit) => unit.owner === power && !unit.naval && unit.steps > 0);
-  if (cpBudgetFor(G, power) > 2 && canStillAct) return "mustAct";
+  // 27.1 / 15.0: "Players can only pass if their war budget is ≤ 2." A seat
+  // holding more than 2 budget must act; land or naval units all provide legal
+  // actions, so a pure-navy budget > 2 cannot pass either.
+  if (cpBudgetFor(G, power) > 2) return "mustAct";
   return null;
 };
 

@@ -75,7 +75,7 @@ import {
 import {isIndependentMinor} from "./limitedWar";
 import {POLAND, isPolandIndependent, polishController, polishHasLoc, polishReserveIds} from "./poland";
 import {closeDecision, decision, openDecision, option} from "./pending";
-import {gwExhaustionTurnZero, removesAfterEvent, removesAfterPlay} from "./playability";
+import {gwExhaustionTurnZero, powerListAllows, removesAfterEvent, removesAfterPlay} from "./playability";
 import {influencePlacementProblem, minorAllianceProblem} from "./foreignAffairs";
 import {BALKAN_MINORS} from "./crisisTable";
 import {facedownGwCombatCards, flipGwCombatCardFaceup} from "./combatCards";
@@ -1854,8 +1854,10 @@ const openModernizationStep = (
     const offerable = G.powers[power].hand.filter((id) => {
       const def = cardById(id);
       // A home card is the power's own reserved card, never a gift; anything else
-      // (mandatory events included) may be offered — 12.13.1.
-      return def.kind !== "home";
+      // (mandatory events included) may be offered — 12.13.1.  A card whose
+      // printed851 printed power list excludes the recipient (e.g. A21 "cannot be played
+      // by OT") cannot be gifted as OT's industrialization card.
+      return def.kind !== "home" && powerListAllows(G, owner, id);
     });
     if (G.powers[power].eliminated || power === owner || offerable.length === 0) {
       rest.shift();
@@ -1892,7 +1894,7 @@ const openModernizationStep = (
     "eventChoice",
     owner,
     "Modernization: accept one offered card",
-    offers.map((entry) => {
+    offers.filter((entry) => powerListAllows(G, owner, entry.card)).map((entry) => {
       const def = cardById(entry.card);
       return option(
         `accept:${entry.card}`,
@@ -3093,6 +3095,14 @@ const resolveCardChain = (
       // `accept:none`) falls back to 3 CP rather than stalling the card.
       const choice = optionId.startsWith("accept:") ? optionId.slice("accept:".length) : "none";
       const entry = choice === "none" ? undefined : offers.find((o) => o.card === choice);
+      // A printed power-list exclusion still applies to an accepted gift: a
+      // card the Ottomans may not play cannot enter OT's industrialization slot.
+      if (entry !== undefined && !powerListAllows(G, "OT", entry.card)) {
+        G.cpRemaining += 3;
+        log(G, owner, "modernizationNoOffer", {cp: 3, reason: "power-list"});
+        finishCardChain(G, ctx, pending);
+        return;
+      }
       if (entry === undefined || G.powers.OT.industryCard !== null) {
         G.cpRemaining += 3;
         log(G, owner, "modernizationNoOffer", {cp: 3});
@@ -3563,10 +3573,14 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return false;
     }
     case "looseGrip": {
-      // "Take control of the two spaces in Libya (Tripoli, Benghazi) if Ottoman
-      // controlled [and Tunisia]." It takes every named space — no choice — and
-      // the event removes itself once neither is Ottoman.
-      const named = LOOSE_GRIP_SPACES.filter((id) => G.spaces[id]?.control === "OT");
+      // 9.0 + card face: one event option is chosen (the two spaces in Libya
+      // OR Tunisia), never both. Each option names its spaces, and a space
+      // changes hands only while still Ottoman controlled.
+      const requested = Array.isArray(args.spaces)
+        ? (args.spaces as unknown[]).filter((id): id is SpaceId => typeof id === "string" && id.length > 0)
+        : [];
+      const named = (requested.length > 0 ? requested : LOOSE_GRIP_SPACES)
+        .filter((id) => G.spaces[id]?.control === "OT");
       if (named.length === 0) {
         // "Remove from the game if Tunisia and Libya are no longer Ottoman
         // controlled": remove it now, not via the normal discard.

@@ -522,14 +522,16 @@ export const landBattleModifier = (
     const units = sideUnits(G, battle, side);
 
     if (power === "UK") {
-      if (hasUnitFlag(units, "firstArmy")) {
+      // 33.2: "Prior to the GW, the British 1st Army has an innate +1 DRM" —
+      // the bonus ends when the Great War begins.
+      if (!G.gw?.active && hasUnitFlag(units, "firstArmy")) {
         drm += 1;
         sources.push({
           id: "britishFirstArmy",
           drm: 1,
           side,
           origin: "national",
-          note: "British 1st Army: innate +1 DRM in the main force",
+          note: "British 1st Army: innate +1 DRM in the main force (pre-GW only)",
         });
       }
       if (p.indiaStable === false && hasUnitFlag(units, "indian")) {

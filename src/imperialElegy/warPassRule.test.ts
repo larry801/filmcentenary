@@ -41,6 +41,17 @@ const warAt = (budget: number): ImperialElegyState => {
 };
 
 describe("15.0 passing only at war budget ≤ 2", () => {
+  test("a power with only navy at budget 3 cannot pass either", () => {
+    const G = warAt(3);
+    // Strip land arms and reserves, leaving only a squadron with legal naval actions.
+    G.units = {};
+    for (const space of Object.values(G.spaces)) space.units = [];
+    G.powers.GE.reserves = [];
+    placeUnit(G, "GE", "squadron", "pomerania", 2);
+    expect(passWarMove(G, makeCtx(seat("GE")))).toBe(INVALID_MOVE);
+    expect(G.war!.passed).not.toContain("GE");
+  });
+
   test("a power with more than 2 CP cannot pass", () => {
     const G = warAt(3);
     expect(passWarMove(G, makeCtx(seat("GE")))).toBe(INVALID_MOVE);
