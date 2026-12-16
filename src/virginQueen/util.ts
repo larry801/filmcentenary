@@ -5270,8 +5270,23 @@ export const fieldBattle = (
      * relief force (15.2) pass `undefined` to keep every defender-free unit.
      */
     attackerFormationCap?: number,
+    /** Declared Combat cards for this battle; omitted in automatic (headless) callers. */
+    declaredCards?: Partial<Record<Power, string[]>>,
 ): BattleResult => {
     const attackers = attackerOwners.length > 0 ? attackerOwners : [attacker];
+    if (declaredCards === undefined && traceOf(ctx) !== undefined && ctx.events?.setActivePlayers !== undefined) {
+        const responders = [...new Set([...attackers, ...defenderOwners])]
+            .filter((c): c is Power => isPower(c) && ownerOf(G, c) !== undefined && fieldCardChoices(G, c).length > 0);
+        if (responders.length > 0) {
+            G.pendingFieldCards = {
+                space, attacker, defenderOwners: [...defenderOwners], from,
+                transported, attackerOwners: [...attackers], attackerFormationCap,
+                remaining: responders, cards: {},
+            };
+            advanceFieldBattleCards(G, ctx);
+            return {attackerHits: 0, defenderHits: 0, attackerDice: 0, defenderDice: 0, winner: "defender"};
+        }
+    }
     recordBattle(ctx, "field", attacker, ...attackers, ...defenderOwners);
     let attackerUnits = totalLand(G, space, attackers);
     let defenderUnits = totalLand(G, space, defenderOwners);
@@ -5281,7 +5296,10 @@ export const fieldBattle = (
     // printed rules; following the campaign assault convention, the engine
     // plays beneficial held cards automatically and records the play.
     const consume = (power: Controller, cardId: string): boolean => {
-        if (!isPower(power) || !G.powers[power].cards.includes(cardId)) return false;
+        if (!isPower(power)) return false;
+        // In declared mode the chooser already removed, discarded and logged the card.
+        if (declaredCards !== undefined) return declaredCards[power]?.includes(cardId) ?? false;
+        if (!G.powers[power].cards.includes(cardId)) return false;
         removeCardFromHand(G, power, cardId);
         discardCard(G, power, cardId, true);
         pushLog(G, `${powerLabel(power)} plays ${cardById(cardId).name} for the field battle.`);
@@ -5307,10 +5325,14 @@ export const fieldBattle = (
     }
     // #13 Reiters may be played before a battle by a participating power.
     const playReiters = (power: Power): void => {
-        if (!G.powers[power].cards.includes("vq-013")) return;
-        removeCardFromHand(G, power, "vq-013");
-        discardCard(G, power, "vq-013", true);
-        pushLog(G, `${powerLabel(power)} plays Reiters for the field battle.`);
+        if (declaredCards !== undefined) {
+            if (!declaredCards[power]?.includes("vq-013")) return;
+        } else {
+            if (!G.powers[power].cards.includes("vq-013")) return;
+            removeCardFromHand(G, power, "vq-013");
+            discardCard(G, power, "vq-013", true);
+            pushLog(G, `${powerLabel(power)} plays Reiters for the field battle.`);
+        }
         if (power === "ottoman") {
             let remaining = 2;
             for (const owner of [...new Set([...attackers, ...defenderOwners])]) {
@@ -5352,8 +5374,12 @@ export const fieldBattle = (
             spaceHomes(candidate).includes("hre") && (landDistance(target, candidate.id) ?? 99) <= 2);
         addLandFromPool(G, target, power, "merc", nearHre ? 4 : 2);
     };
-    for (const power of new Set(attackers)) if (isPower(power)) playReiters(power);
-    for (const power of new Set(defenderOwners)) if (isPower(power)) playReiters(power);
+    for (const power of new Set(attackers)) {
+        if (isPower(power) && (declaredCards === undefined || declaredCards[power]?.includes("vq-013"))) playReiters(power);
+    }
+    for (const power of new Set(defenderOwners)) {
+        if (isPower(power) && (declaredCards === undefined || declaredCards[power]?.includes("vq-013"))) playReiters(power);
+    }
     // Reiters can add or remove mercenaries in the battle space before dice.
     attackerUnits = totalLand(G, space, attackers);
     defenderUnits = totalLand(G, space, defenderOwners);
@@ -5535,6 +5561,55 @@ export const fieldBattle = (
     return {attackerHits: aHits, defenderHits: dHits, attackerDice: aDice, defenderDice: dDice, winner};
 };
 
+
+/** Field-battle Combat cards that may be declared by a participating power. */
+export const fieldCardChoices = (G: VQGame, power: Power): string[] =>
+    ["vq-008", "vq-013", "vq-040"].filter((id) => G.powers[power].cards.includes(id));
+
+/** Advance formal field-battle Combat-card declarations to the next seated power. */
+export const advanceFieldBattleCards = (G: VQGame, ctx: Ctx): boolean => {
+    const pending = G.pendingFieldCards;
+    if (pending === undefined) return false;
+    while (pending.remaining.length > 0) {
+        const power = pending.remaining[0];
+        if (ownerOf(G, power) === undefined || fieldCardChoices(G, power).length === 0) {
+            pending.remaining.shift();
+            continue;
+        }
+        pending.responder = power;
+        eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, power)!]: "fieldCardsChoice"}});
+        return true;
+    }
+    delete G.pendingFieldCards;
+    return false;
+};
+
+/** Rule 14: a side declares one Combat card, or done, before the field battle dice. */
+export const chooseFieldBattleCard = (
+    G: VQGame, ctx: Ctx, args: {choice: string},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingFieldCards;
+    if (pending === undefined || pending.responder === undefined) return INVALID_MOVE;
+    const power = pending.responder;
+    if (ownerOf(G, power) === undefined || ownerOf(G, power) !== ctx.playerID) return INVALID_MOVE;
+    if (args.choice !== "done") {
+        if (!fieldCardChoices(G, power).includes(args.choice)) return INVALID_MOVE;
+        removeCardFromHand(G, power, args.choice);
+        discardCard(G, power, args.choice, true);
+        pending.cards[power] ??= [];
+        pending.cards[power]!.push(args.choice);
+        pushLog(G, `${powerLabel(power)} plays ${cardById(args.choice).name} for the field battle.`);
+        return;
+    }
+    const snapshot = {...pending, cards: {...pending.cards}};
+    pending.remaining.shift();
+    delete pending.responder;
+    eventsOf(ctx).endStage();
+    if (advanceFieldBattleCards(G, ctx)) return;
+    fieldBattle(G, ctx, snapshot.space, snapshot.attacker, snapshot.defenderOwners,
+        snapshot.from, snapshot.transported, snapshot.attackerOwners,
+        snapshot.attackerFormationCap, snapshot.cards);
+};
 
 /**
  * Complete the interactive Rule 14.1 defender retreat.  `keep` is the
