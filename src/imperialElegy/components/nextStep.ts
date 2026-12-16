@@ -81,6 +81,34 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
     return null;
   };
   const waitForTurn = (power: Power) => {
+    // A spectator, bot seat or inactive hotseat seat is told who acts and what the
+    // stage is about, but never the owner's operation: "start maneuver" on the
+    // public "Spectating" line read like the reader had a control to press.
+    const readText = () => {
+      if (op.kind === "limited") {
+        if (op.stage === "warAim") return say(`Waiting for ${name(power)} to set the war aim`, `等待${name(power)}设定战争目的`);
+        if (op.stage === "alliance") {
+          return op.defenderSetupOpen
+            ? say(`Waiting for ${name(power)} to finish defense setup`, `等待${name(power)}完成防守准备`)
+            : say(`Waiting for ${name(power)} to move on to the next step`, `等待${name(power)}推进下一步`);
+        }
+        if (op.stage === "maneuver") {
+          return op.allPassed
+            ? say("Waiting for the war to be resolved", "等待结算战争")
+            : say(`Waiting for ${name(power)}'s war impulse`, `等待${name(power)}执行战争行动轮`);
+        }
+        if (op.stage === "victory") return say("Waiting for the war to be resolved", "等待结算战争");
+      }
+      if (op.kind === "greatwar") {
+        if (op.stage === "gwPlanning") return say(`Waiting for ${name(power)}'s Great War planning`, `等待${name(power)}完成大战计划`);
+        if (op.stage === "gwManeuver") return say(`Waiting for ${name(power)}'s Great War impulse`, `等待${name(power)}执行大战行动轮`);
+      }
+      const todo = waitingTodo(power);
+      return todo === null
+        ? say(`Waiting for ${name(power)} to act`, `等待${name(power)}行动`)
+        : say(`Waiting for ${name(power)} to ${todo}`, `等待${name(power)}${todo}`);
+    };
+    if (readOnly) return waiting(power, readText());
     const todo = waitingTodo(power);
     const bot = botSeats.has(power);
     const text = todo === null

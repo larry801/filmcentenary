@@ -1181,7 +1181,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const seatActive = warOwnsSeat ? op.responsible as Power : active;
   // The concrete todo the responsible seat owes at this stage, printed on its tab
   // so a hotseat switch or a bot turn reads as a task, never as a bare "waiting".
-  const responsibleTask = warOwnsSeat
+  // A spectator (or a seat that cannot hold the controls) gets no task text: the
+  // task is an operation, and only an owner is offered one.
+  const controlsOwned = viewer !== null && !isBotViewer && isCurrentSeat && !core.eliminated;
+  const responsibleTask = warOwnsSeat && controlsOwned
     ? op.kind === "limited"
       ? op.stage === "warAim"
         ? bi(locale, "war aims", "确定战争目的")
