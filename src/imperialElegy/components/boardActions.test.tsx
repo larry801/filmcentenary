@@ -228,27 +228,21 @@ describe("next step", () => {
     expect(stepFor(model)).toMatchObject({status: "finished", text: model.core.t.gameOver});
   });
 
-  test("the desktop rail can reopen a folded decision without answering it", () => {
+  test("folding a decision leaves the desktop rail highlighted without answering it", () => {
     const game = fresh("GE");
     game.pending = {id: "test", kind: "eventTargetSpace", power: "GE", prompt: "Choose a space", options: [], createdAt: 1};
     const model = modelFor(game);
     const {core} = model;
     core.setMobileTab = jest.fn();
+    core.ordersTab = "actions";
     core.setPanelOpen = jest.fn();
     core.setTrayOpen = jest.fn();
     click(<BoardLayout model={model}/>, "ie-decision-collapse");
-    expect(core.setMobileTab).toHaveBeenCalledWith("orders");
+    expect(core.setMobileTab).not.toHaveBeenCalled();
     expect(core.setPanelOpen).toHaveBeenCalledWith(true);
 
-    core.mobileTab = "orders";
-    core.setReportDrawerOpen = jest.fn();
-    core.playerPanelOpen = false;
-    core.panelOpen = true;
-    click(<BoardLayout model={model}/>, "ie-turn-tab-action");
-    expect(core.setReportDrawerOpen).toHaveBeenLastCalledWith(false);
-    core.reportDrawerOpen = false;
-    click(<BoardLayout model={model}/>, "ie-turn-tab-action");
-    expect(core.setReportDrawerOpen).toHaveBeenLastCalledWith(true);
+    expect(byTestId(React.createElement(BoardLayout, {model}), "ie-nav-decision-tab-action")!.props["aria-selected"])
+      .toBe(true);
     expect(core.setTrayOpen).not.toHaveBeenCalled();
     expect(core.moves.decide).not.toHaveBeenCalled();
   });

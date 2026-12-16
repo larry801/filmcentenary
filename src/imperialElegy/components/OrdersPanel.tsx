@@ -33,8 +33,8 @@ export interface OrdersPanelProps {
   locale: "en" | "zh_CN";
   labels: Record<OrdersTab, string>;
   externalNav?: boolean;
-  /** Keep the action list mounted underneath a report; only the visible pane changes. */
-  readOnly?: boolean;
+  /** The action list is parked under a report, for desktop and phone alike. */
+  parked?: boolean;
   active: OrdersTab;
   onTab: (tab: OrdersTab) => void;
   /** The naval page has something to offer this render. */
@@ -84,7 +84,7 @@ export const resolveOrdersTab = (
 
 export const OrdersPanel = ({
   locale, labels, active, onTab, navalVisible, navalUrgent = false, externalNav = false,
-  dealsVisible = false, influenceVisible = true, dealUrgent = false, heading, tabs, readOnly = false,
+  dealsVisible = false, influenceVisible = true, dealUrgent = false, heading, tabs, parked = false,
 }: OrdersPanelProps) => {
   const keys = ordersTabKeys(navalVisible, dealsVisible, influenceVisible);
   const selected = resolveOrdersTab(active, navalVisible, dealsVisible, influenceVisible);
@@ -113,7 +113,6 @@ export const OrdersPanel = ({
               data-testid={`ie-orders-tab-${key}`}
               {...roving(key)}
               onClick={() => onTab(key)}
-              disabled={readOnly}
             >
               {labels[key]}
               {key === "naval" && navalUrgent && (
@@ -136,7 +135,7 @@ export const OrdersPanel = ({
           aria-labelledby={`ie-orders-tab-${key}`}
           className={`ie-orders-pane ie-orders-pane-${key}`}
           data-testid={`ie-orders-panel-${key}`}
-          hidden={key !== selected || readOnly}
+          hidden={externalNav ? parked : key !== selected}
           // Inactive pages stay mounted (hidden) so their derived state, an
           // armed confirmation and the bots' effects survive a switch.
         >

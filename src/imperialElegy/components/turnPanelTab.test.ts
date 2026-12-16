@@ -51,7 +51,7 @@ test("the two shells round-trip a war and a log selection", () => {
  */
 test("the archive uses the same page on both layouts", () => {
   const shell = readFileSync(join(__dirname, "BoardLayout.tsx"), "utf8");
-  expect(shell).toContain('activeTab={activeMobileTab === "orders" ? "action" : activeMobileTab}');
+  expect(shell).toContain('activeTab={shownDesktopTab === "orders" ? "action" : shownDesktopTab}');
   expect(shell).not.toContain("setRailTab");
   // The War body carries the declaration form, not only a running war's report.
   expect(shell).toContain("<WarDeclarationPanel");

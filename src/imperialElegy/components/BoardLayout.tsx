@@ -182,8 +182,8 @@ const RulesReference = ({locale}: {locale: "en" | "zh_CN"}) => (
  */
 export const OrdersRegion = (props: OrdersSlice & {
   externalNav?: boolean;
-  /** A report is on screen: the hidden action list cannot be operated by roving tabs. */
-  readOnly?: boolean;
+  /** The action list is parked under a report; an inactive page stays readable. */
+  parked?: boolean;
   /** The optional-card-choice line (or a required choice while a decision owns the body). */
   actionsTopSlot?: React.ReactNode;
   /** The `ie_show_unavailable` preference, live from the Display menu / the fold itself. */
@@ -217,7 +217,7 @@ export const OrdersRegion = (props: OrdersSlice & {
     interceptPorts, interceptPortValue, setInterceptPort, interceptCheck, interceptReason,
     beginAmphibiousTargeting, beginNavalTransportTargeting, beginNavalInterceptTargeting,
     selectedUnitDef, onOpenReference, commandedOwner: _commandedOwner, commandsSelected: _commandsSelected,
-    actionsTopSlot, showUnavailable, setShowUnavailable,
+    actionsTopSlot, showUnavailable, setShowUnavailable, externalNav, parked = false,
   } = props;
 
   // The space's rows, computed once for the two pages that read them.
@@ -285,6 +285,7 @@ export const OrdersRegion = (props: OrdersSlice & {
       influenceVisible={influenceVisible}
       dealUrgent={pendingDeals.length > 0}
       heading={!props.externalNav || ordersTab === "actions" || ordersTab === "space" ? heading : undefined}
+      parked={parked}
       tabs={{
         actions: (
           <>
@@ -766,6 +767,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // The phone keeps the report in its existing decision tab. Desktop puts
   // other seats' choices and reports in the separate archive result pane.
   const showInlineDecision = isPhone && !review && !battle && !G.result && pending !== null && !canDecide;
+  const showLiveStatus = battle !== null && !review;
   const ownDecisionOpen = decisionModalOpen || (goalChoice && !goalDismissed) || homeChoice;
   const collapseDecision = pending !== null ? () => {
     setCollapsedDecisionId(pending.id);
@@ -1652,12 +1654,12 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                       this body, a required card choice falls back to the inline
                       form here (two modals would clash). A decision *this* seat
                       owes is itself a dialog: the card choice waits behind it. */}
-                  {!pendingReport && showInlineDecision && choiceKinds.required ? <HandChoices {...choicesProps}/> : null}
-                  {!pendingReport && showInlineDecision && (
+                  {!pendingReport && showInlineDecision && !battle && choiceKinds.required ? <HandChoices {...choicesProps}/> : null}
+                  {(showInlineDecision || showLiveStatus) && (
                     <PendingPanel
                       G={G}
                       pending={pending}
-                      canDecide={canDecide}
+                      canDecide={showLiveStatus ? canAct : canDecide}
                       pendingKind={pendingKind ?? ""}
                       pendingPrompt={pendingPrompt}
                       optionLabel={optionLabel}
@@ -1677,11 +1679,22 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                       dock
                     />
                   )}
-                  {pendingReport !== null ? <div className="ie-archive-report-placeholder" data-testid="ie-archive-report-inline" data-show-phone={isPhone ? "true" : "false"}/> : !showInlineDecision ? (
+                  {currentReport?.report.kind === "pending" && (
+                    <PendingPanel G={G} pending={pending} canDecide={false} pendingKind={pendingKind ?? ""}
+                      pendingPrompt={pendingPrompt} optionLabel={optionLabel} optionFace={optionFace} optionAction={optionAction}
+                      canDecline={false} pendingSpaceTargets={[]} viewer={viewer} locale={locale} t={t}
+                      jihadDecision={jihadDecision} jihadReason={jihadReason} goalCounts={goalCounts} doAction={doAction}
+                      confirmActions={confirmActions} moves={moves} dock/>
+                  )}
+                  {!isPhone && readerArchiveOpen && !pendingReport && battle === null && (
+                    <OrdersRegion {...orders} externalNav parked
+                      actionsTopSlot={actionsTopSlot} showUnavailable={showUnavailableMenu} setShowUnavailable={setUnavailablePreference}/>
+                  )}
+                  {!isPhone && readerArchiveOpen && pending !== null && battle === null ? null : pendingReport !== null ? <div className="ie-archive-report-placeholder" data-testid="ie-archive-report-inline" data-show-phone={isPhone ? "true" : "false"}/> : !showInlineDecision && battle === null ? (
                     <OrdersRegion
                       {...orders}
                       externalNav={!isPhone}
-                      readOnly={pendingReport !== null}
+                      parked={!isPhone && pendingReport !== null}
                       actionsTopSlot={actionsTopSlot}
                       showUnavailable={showUnavailableMenu}
                       setShowUnavailable={setUnavailablePreference}
@@ -1815,11 +1828,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             {entry.actor ? t.seats[entry.actor] : t.pending} · {entry.label}
           </button>)}
         </div>
-        {currentReport?.report.kind === "pending" && <PendingPanel
-          G={G} pending={pending} canDecide={false} pendingKind={pendingKind ?? ""} pendingPrompt={pendingPrompt}
-          optionLabel={optionLabel} optionFace={optionFace} optionAction={optionAction} canDecline={false} pendingSpaceTargets={[]}
-          viewer={viewer} locale={locale} t={t} jihadDecision={jihadDecision} jihadReason={jihadReason} goalCounts={goalCounts}
-          doAction={doAction} confirmActions={confirmActions} moves={moves} dock/>}
       </Modal>)}
 
       {/* The finished battle's public report: every seat gets its own copy, so
