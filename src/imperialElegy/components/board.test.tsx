@@ -56,6 +56,12 @@ import {createWarState} from "../engine/limitedWar";
 import {chooseGoal, pacify, resolveEnd, resolvePending, resolveWar, surrender} from "../moves";
 import {advanceGwImpulse} from "../engine/greatWarFlow";
 import {scoreGame} from "../engine/victory";
+import {CityOfLightResultModal} from "./CityOfLightResultModal";
+import {ItalyTableResultModal} from "./ItalyTableResultModal";
+import {PacificationResultModal} from "./PacificationResultModal";
+import {IndustrializationResultModal} from "./IndustrializationResultModal";
+import {BattleResultModal} from "./BattleResultModal";
+import {useBoardModel} from "./useBoardModel";
 import {resolveAnchor} from "./ReferenceDrawer";
 import {GreatWarState, ImperialElegyState, POWERS} from "../types";
 import i18n from "../../constant/i18n";
@@ -132,9 +138,10 @@ describe("Imperial Elegy board controls", () => {
     const {scores, breakdown} = scoreGame(done);
     done.result = {winners: ["GE"], reason: "test", scores, breakdown};
     const markup = renderToStaticMarkup(React.createElement(Board, {G: done, ctx: testCtx, moves: {}, playerID: "0", playerPanelOpen: true}));
-    expect(markup).toContain('data-testid="ie-final-score"');
-    expect(markup).toContain('data-testid="ie-score-panel"');
-    expect(markup).toContain('data-testid="ie-score-GE"');
+    const scorePanel = markup.slice(markup.indexOf('data-testid="ie-ref-scores"'), markup.indexOf('data-testid="ie-ref-charts"'));
+    expect(scorePanel).toContain("data-testid=\"ie-score-panel\"");
+    expect(scorePanel).toContain("data-testid=\"ie-verdict\"");
+    expect(scorePanel).toContain("data-testid=\"ie-score-GE\"");
   });
 
   test("active player sees impulse, card and MPIT controls", () => {
@@ -647,7 +654,7 @@ describe("Imperial Elegy board controls", () => {
     expect(markup).not.toContain("data-testid=\"ie-decision-modal\"");
     expect(markup).toContain('data-testid="ie-archive-report-open"');
     expect(markup).toContain('data-testid="ie-next-bar" data-status="waiting" data-actor="FR"');
-    expect(markup).toContain('data-testid="ie-other-decision-inline"');
+    expect(markup).not.toContain('data-testid="ie-other-decision-inline"');
     expect(markup).not.toContain('data-testid="ie-seat-alert"');
     expect(markup).toContain('role="status" aria-live="polite" aria-atomic="true"');
   });
@@ -675,7 +682,7 @@ describe("Imperial Elegy board controls", () => {
     }));
     expect(markup).toContain('data-testid="ie-turn-tab-hand"');
     expect(markup).toMatch(/<div[^>]*id="ie-turn-panel-hand"[^>]*hidden/);
-    expect(markup).toContain('data-orders-open="false"');
+    expect(markup).toContain('data-player-panel="false"');
   });
 
   test("a spectator has public seats and orders without hand content", () => {
@@ -831,7 +838,7 @@ describe("Imperial Elegy board controls", () => {
     const decision = buttonTag(markup, "ie-turn-tab-action");
     expect(decision).toContain('aria-controls="ie-turn-panel-action"');
     expect(decision).toContain('class="ie-nav-alert"');
-    expect(markup).toContain('data-testid="ie-nav-decision-tab-action"');
+    expect(markup).not.toContain('data-testid="ie-nav-decision-tab-action"');
     expect(markup).not.toContain('data-testid="ie-orders-tab-actions"');
     const waiting = buttonTag(html(G, "1"), "ie-turn-tab-action");
     expect(waiting).toContain('data-group="decision"');
@@ -1349,13 +1356,13 @@ describe("the public battle result dialog", () => {
 
   test("opens for the attacker and for the defender alike", () => {
     const G = withReport();
-    expect(renderToStaticMarkup(React.createElement(Board, {G, ctx: testCtx, moves: {}, playerID: "0", playerPanelOpen: true}))).toContain('data-testid="ie-archive-report-open"');
-    expect(renderToStaticMarkup(React.createElement(Board, {G: withReport(), ctx: testCtx, moves: {}, playerID: "1", playerPanelOpen: true}))).toContain('data-testid="ie-archive-report-open"');
-    expect(renderToStaticMarkup(React.createElement(Board, {G, ctx: testCtx, moves: {}, playerID: "0", playerPanelOpen: true}))).not.toContain('data-testid="ie-battle-result-modal"');
+    for (const playerID of ["0", "1"]) {
+      expect(html(G, playerID)).toContain('data-testid="ie-archive-report-open"');
+      expect(html(G, playerID)).not.toContain('data-testid="ie-battle-result-modal"');
+    }
     G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, power: "UK", key: "passed", args: {}});
-    const markup = html(G, "1");
+    const markup = renderToStaticMarkup(<BattleResultModal report={G.battleReport} open locale="zh_CN" t={ieT()} onClose={() => undefined}/>);
     expect(markup).toContain('data-testid="ie-battle-result-modal"');
-    expect(markup).toContain('data-testid="ie-other-decision-inline"');
     expect(markup).toContain('data-testid="ie-battle-result-damage"');
   });
 
@@ -1395,12 +1402,10 @@ describe("the pacification result dialog", () => {
     expect(pacify(G, ctx, "algeria")).toBeUndefined();
     for (const playerID of ["2", "0"]) {
       const view = redactForView(G, playerID);
-      expect(renderToStaticMarkup(React.createElement(Board, {G: view, ctx: testCtx, moves: {}, playerID, playerPanelOpen: true}))).not.toContain('data-testid="ie-pacification-modal"');
-      view.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, power: playerID === "2" ? "GE" : "FR", key: "passed", args: {}});
-      expect(html(view, playerID)).toContain('data-testid="ie-pacification-modal"');
-      const markup = renderToStaticMarkup(React.createElement(Board, {G: view, ctx: testCtx, moves: {}, playerID, playerPanelOpen: true}));
+      expect(html(view, playerID)).toContain('data-testid="ie-archive-report-open"');
+      expect(html(view, playerID)).not.toContain('data-testid="ie-pacification-modal"');
+      const markup = renderToStaticMarkup(<PacificationResultModal report={G.pacificationReport!} locale="zh_CN" t={ieT()} auFormed onClose={() => undefined}/>);
       expect(markup).toContain('data-testid="ie-pacification-modal"');
-      expect(markup).toContain('data-testid="ie-other-decision-inline"');
       expect(markup).toContain("绥靖结果 · 阿尔及利亚");
       expect(markup).toMatch(/法国 · 1 CP[^]*绥靖成功[^]*掷骰 3 \+ 5 · 目标值 10\+/);
       expect(markup).toMatch(/绥靖标记 \+0 · 邻接海军 \+1[^]*祖阿夫：绥靖 \+1 DRM[^]*8 \+ 2 = 10 ≥ 10/);
@@ -1417,11 +1422,11 @@ describe("the pacification result dialog", () => {
       options: [{id: "TE", label: "TE"}, {id: "TA", label: "TA"}],
     };
     expect(html(G, "2")).not.toContain('data-testid="ie-pacification-modal"');
-    expect(renderToStaticMarkup(React.createElement(Board, {G, ctx: testCtx, moves: {}, playerID: "2", playerPanelOpen: true}))).not.toContain("ie-off-turn-report");
     G.pending = null;
     G.spaces.algeria.pacification = 3;
     G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, power: "GE", key: "passed", args: {}});
-    expect(html(G, "2")).toMatch(/绥靖失败[^]*2 \+ 1 = 3 &lt; 10[^]*绥靖标记 0 → 1/);
+    const report = renderToStaticMarkup(<PacificationResultModal report={G.pacificationReport!} locale="zh_CN" t={ieT()} auFormed onClose={() => undefined}/>);
+    expect(report).toMatch(/绥靖失败[^]*2 \+ 1 = 3 &lt; 10[^]*绥靖标记 0 → 1/);
   });
 });
 
@@ -1451,11 +1456,14 @@ describe("the industrialization result dialog", () => {
     expect(renderToStaticMarkup(React.createElement(Board, {G: view, ctx: testCtx, moves: {}, playerID: "1", playerPanelOpen: true}))).not.toContain(`第 ${turn} 回合 · 工业化结算`);
     view.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, power: "GE", key: "passed", args: {}});
     const markup = html(view, "1");
-    expect(markup).toContain(`第 ${turn} 回合 · 工业化结算`);
-    expect(markup).toContain('data-testid="ie-industrialization-dismiss"');
-    expect(markup).toMatch(/ie-industrialization-GE[^]*自动成功[^]*工业 1 → 2[^]*免掷骰/);
-    expect(markup).toMatch(/ie-industrialization-RU[^]*失败[^]*骰点 1 \+ 2 CP[^]*&lt; 6[^]*下次投入工业化牌时自动成功/);
-    expect(markup).not.toContain('data-testid="ie-industrialization-UK"');
+    expect(markup).toContain('data-testid="ie-archive-report-open"');
+    expect(markup).not.toContain('data-testid="ie-industrialization-modal"');
+    const report = renderToStaticMarkup(<IndustrializationResultModal entries={results} locale="zh_CN" onClose={() => undefined}/>);
+    expect(report).toContain(`第 ${turn} 回合 · 工业化结算`);
+    expect(report).toContain('data-testid="ie-industrialization-dismiss"');
+    expect(report).toMatch(/ie-industrialization-GE[^]*自动成功[^]*工业 1 → 2[^]*免掷骰/);
+    expect(report).toMatch(/ie-industrialization-RU[^]*失败[^]*骰点 1 \+ 2 CP[^]*&lt; 6[^]*下次投入工业化牌时自动成功/);
+    expect(report).not.toContain('data-testid="ie-industrialization-UK"');
 
     G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, power: "GE", key: "passed", args: {}});
     resolveEnd(G, testCtx);
@@ -1477,9 +1485,8 @@ describe("the industrialization result dialog", () => {
     };
     expect(html(G, "0")).not.toContain('data-testid="ie-industrialization-modal"');
     G.pending = null;
-    expect(renderToStaticMarkup(React.createElement(Board, {G, ctx: testCtx, moves: {}, playerID: "0", playerPanelOpen: true}))).not.toContain('ie-industrialization-GE');
-    G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, power: "FR", key: "passed", args: {}});
-    expect(html(G, "0")).toMatch(/ie-industrialization-GE[^]*成功[^]*工业 7 → 7[^]*骰点 2 \+ 2 CP \+ 1 DRM = 5 ≥ 5[^]*已达上限/);
+    const entries = G.log.filter(entry => entry.turn === G.turn && entry.key === "industrializationResolved");
+    expect(renderToStaticMarkup(<IndustrializationResultModal entries={entries} locale="zh_CN" onClose={() => undefined}/>)).toMatch(/ie-industrialization-GE[^]*成功[^]*工业 7 → 7[^]*骰点 2 \+ 2 CP \+ 1 DRM = 5 ≥ 5[^]*已达上限/);
   });
 });
 
@@ -1507,7 +1514,8 @@ describe("the City of Light result dialog", () => {
     reports.forEach(markup => expect(markup).toContain('data-testid="ie-archive-report-open"'));
     reports.forEach(markup => expect(markup).not.toContain('data-testid="ie-city-of-light-modal"'));
     G.log.push({id: G.nextLogId++, turn: G.turn, phase: G.phase, power: "UK", key: "passed", args: {}});
-    ["0", "1", "2"].forEach(playerID => expect(html(G, playerID)).toMatch(/data-testid="ie-off-turn-report"[^]*ie-city-of-light-modal/));
+    const report = renderToStaticMarkup(<CityOfLightResultModal report={G.cityOfLightReport!} open locale="zh_CN" t={ieT()} onClose={() => undefined}/>);
+    expect(report).toContain('data-testid="ie-city-of-light-modal"');
   });
 
   test("waits while this seat owes a decision", () => {

@@ -766,8 +766,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // score) whenever this seat is not being asked — or folded its own dialog away.
   // The phone keeps the report in its existing decision tab. Desktop puts
   // other seats' choices and reports in the separate archive result pane.
-  const showInlineDecision = isPhone && !review && !battle && !G.result && pending !== null && !canDecide;
+  const showInlineDecision = !review && !battle && !G.result && pending !== null && (!canDecide || !decisionModalOpen);
   const showLiveStatus = battle !== null && !review;
+  const liveBattleOpen = isPhone || reportDrawerOpen;
   const ownDecisionOpen = decisionModalOpen || (goalChoice && !goalDismissed) || homeChoice;
   const collapseDecision = pending !== null ? () => {
     setCollapsedDecisionId(pending.id);
@@ -1655,11 +1656,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                       form here (two modals would clash). A decision *this* seat
                       owes is itself a dialog: the card choice waits behind it. */}
                   {!pendingReport && showInlineDecision && !battle && choiceKinds.required ? <HandChoices {...choicesProps}/> : null}
-                  {(showInlineDecision || showLiveStatus) && (
+                  {!pendingReport && (showInlineDecision || showLiveStatus) && (
                     <PendingPanel
                       G={G}
                       pending={pending}
-                      canDecide={showLiveStatus ? canAct : canDecide}
+                      canDecide={showLiveStatus ? liveBattleOpen && canAct : canDecide}
                       pendingKind={pendingKind ?? ""}
                       pendingPrompt={pendingPrompt}
                       optionLabel={optionLabel}
@@ -1679,22 +1680,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                       dock
                     />
                   )}
-                  {currentReport?.report.kind === "pending" && (
-                    <PendingPanel G={G} pending={pending} canDecide={false} pendingKind={pendingKind ?? ""}
-                      pendingPrompt={pendingPrompt} optionLabel={optionLabel} optionFace={optionFace} optionAction={optionAction}
-                      canDecline={false} pendingSpaceTargets={[]} viewer={viewer} locale={locale} t={t}
-                      jihadDecision={jihadDecision} jihadReason={jihadReason} goalCounts={goalCounts} doAction={doAction}
-                      confirmActions={confirmActions} moves={moves} dock/>
-                  )}
-                  {!isPhone && readerArchiveOpen && !pendingReport && battle === null && (
-                    <OrdersRegion {...orders} externalNav parked
-                      actionsTopSlot={actionsTopSlot} showUnavailable={showUnavailableMenu} setShowUnavailable={setUnavailablePreference}/>
-                  )}
-                  {!isPhone && readerArchiveOpen && pending !== null && battle === null ? null : pendingReport !== null ? <div className="ie-archive-report-placeholder" data-testid="ie-archive-report-inline" data-show-phone={isPhone ? "true" : "false"}/> : !showInlineDecision && battle === null ? (
+                  {!showInlineDecision && battle === null ? (
                     <OrdersRegion
                       {...orders}
                       externalNav={!isPhone}
-                      parked={!isPhone && pendingReport !== null}
+                      parked={pendingReport !== null || (showLiveStatus && liveBattleOpen) || (isPhone && pending !== null)}
                       actionsTopSlot={actionsTopSlot}
                       showUnavailable={showUnavailableMenu}
                       setShowUnavailable={setUnavailablePreference}
