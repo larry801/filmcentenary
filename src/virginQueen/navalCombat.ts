@@ -546,8 +546,33 @@ export const navalEnemies = (G: VQGame, location: string, attacker: Power): Powe
     return enemies;
 };
 
+/** Rule 16.2 step 9: let the retreating fleet's owner choose its destination when interactive. */
+const retreatNavalOrChoose = (
+    G: VQGame,
+    ctx: Ctx,
+    location: string,
+    owners: Controller[],
+    portAttacker: boolean,
+    continuation: NonNullable<VQGame["pendingNavalRetreat"]>["continuation"] | undefined,
+): void => {
+    if (continuation !== undefined && ctx.events?.setActivePlayers !== undefined) {
+        const candidates = navalRetreatCandidates(G, location, owners, portAttacker);
+        const decider = owners.find((c): c is Power => isPower(c) && ownerOf(G, c) !== undefined);
+        if (candidates.length > 0 && decider !== undefined) {
+            G.pendingNavalRetreat = {location, owners: [...owners], portAttacker, decider, candidates, continuation};
+            eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, decider)!]: "navalRetreatChoice"}});
+            pushLog(G, `${powerLabel(decider)} must choose the naval retreat destination.`);
+            return;
+        }
+    }
+    retreatNaval(G, location, owners, portAttacker);
+};
+
 /** Resolve one naval battle against a chosen enemy. */
-export const resolveNavalCombatEnemy = (G: VQGame, ctx: Ctx, location: string, attacker: Power, enemy: Power): void => {
+export const resolveNavalCombatEnemy = (
+    G: VQGame, ctx: Ctx, location: string, attacker: Power, enemy: Power,
+    continuation?: NonNullable<VQGame["pendingNavalRetreat"]>["continuation"],
+): void => {
     if (presentAt(G, location, [attacker]) === 0) return;
     if (presentAt(G, location, [enemy]) === 0) return;
     // #11 Dragut Falls may be played when Dragut actually fights in a battle.
@@ -656,14 +681,14 @@ export const resolveNavalCombatEnemy = (G: VQGame, ctx: Ctx, location: string, a
     strandedLeaders(attacker, attackerLeft);
     strandedLeaders(enemy, defenderLeft);
     if (port) {
-        if (attackerLeft > 0) retreatNaval(G, location, [attacker], true);
+        if (attackerLeft > 0) retreatNavalOrChoose(G, ctx, location, [attacker], true, continuation);
         return;
     }
     if (winner === "defender") {
-        if (attackerLeft > 0) retreatNaval(G, location, [attacker]);
+        if (attackerLeft > 0) retreatNavalOrChoose(G, ctx, location, [attacker], false, continuation);
         return;
     }
-    if (defenderLeft > 0) retreatNaval(G, location, [enemy]);
+    if (defenderLeft > 0) retreatNavalOrChoose(G, ctx, location, [enemy], false, continuation);
     if (G.navalDiceBonus !== undefined &&
         (G.navalDiceBonus.power === attacker || G.navalDiceBonus.power === enemy)) delete G.navalDiceBonus;
 };
@@ -676,9 +701,12 @@ export const resolveNavalCombat = (G: VQGame, ctx: Ctx, location: string, attack
     }
     for (const enemy of navalEnemies(G, location, attacker)) {
         if (presentAt(G, location, [attacker]) === 0) break;
-        resolveNavalCombatEnemy(G, ctx, location, attacker, enemy);
+        resolveNavalCombatEnemy(G, ctx, location, attacker, enemy,
+            {kind: "combat", attacker, intercepted});
+        if (G.pendingNavalRetreat !== undefined) return;
         if (!isSeaZone(location)) break;
         if (presentAt(G, location, [attacker]) === 0) break;
     }
+    if (G.pendingNavalRetreat !== undefined) return;
     offerDragutFalls(G, ctx);
 };

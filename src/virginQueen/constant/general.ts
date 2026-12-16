@@ -1088,6 +1088,18 @@ export interface VQGame {
         defender?: Power;
         candidates?: string[];
     };
+    /** Rule 16.2 step 9: the losing (or port-attacking) fleet chooses its retreat. */
+    pendingNavalRetreat?: {
+        location: string;
+        owners: Controller[];
+        portAttacker: boolean;
+        decider: Power;
+        candidates: string[];
+        continuation:
+            | {kind: "combat"; attacker: Power; intercepted: boolean}
+            | {kind: "navalOrder"}
+            | {kind: "warNaval"};
+    };
     /** All fleets have moved simultaneously; resolve each destination before another action. */
     pendingNavalMoves?: {power: Power; arrivals: {from: string; to: string; destinationHadEnemy: boolean; destinationHadFriendly?: boolean}[]};
     pendingWithdraw?: {
