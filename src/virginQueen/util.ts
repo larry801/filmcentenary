@@ -5402,7 +5402,8 @@ export const fieldBattle = (
     if (winner === "attacker" && ctx.events?.setActivePlayers !== undefined) {
         const defendersLeft = totalLand(G, space, defenderOwners);
         const defenderMajor = defenderOwners.find((c) => isPower(c)) as Power | undefined;
-        if (defendersLeft > 0 && defenderMajor !== undefined) {
+        const retreatOwner = defenderMajor === undefined ? undefined : ownerOf(G, defenderMajor);
+        if (defendersLeft > 0 && defenderMajor !== undefined && retreatOwner !== undefined) {
             const defendersControlSpace = defenderOwners.some((c) => !isPower(c) || friendlyControlled(G, c, space));
             G.pendingFieldRetreat = {
                 space, from, attacker, attackers, defenders: defenderOwners, defenderMajor,
@@ -5410,6 +5411,7 @@ export const fieldBattle = (
                 canWithdraw: isFortifiedSpace(G, space) && defendersControlSpace,
                 destinations: retreatDestinationsFor(G, defenderMajor, space, [from]),
             };
+            eventsOf(ctx).setActivePlayers({value: {[retreatOwner]: "fieldRetreatChoice"}});
             pushLog(G, `${powerLabel(defenderMajor)} must choose the retreat after losing the field battle.`);
             return {attackerHits: aHits, defenderHits: dHits, attackerDice: aDice, defenderDice: dDice, winner};
         }
@@ -5898,6 +5900,64 @@ export const chooseReliefWithhold = (
         if (result.attackerHits === result.defenderHits) G.pendingReliefSplit.keepLimit = Math.min(4, pUnits);
     }
     pushLog(G, `${powerLabel(p)} withholds ${landCount(withhold)} unit(s) inside ${SPACE_BY_ID[space].name}.`);
+};
+
+/** Eligible land-avoid groups and their legal destinations (rule 13.3). */
+export const landAvoidOptions = (
+    G: VQGame, active: Power, space: string, from: string,
+): {owner: Controller; major: Power; destinations: string[]}[] => {
+    if (G.scenario === "tutorial") return [];
+    const defenders = ownersWithLand(G, space)
+        .filter((owner) => !friendlyController(G, active, owner) &&
+            (isPower(owner) || minorAlly(G, owner as MinorPower) !== undefined));
+    const options: {owner: Controller; major: Power; destinations: string[]}[] = [];
+    for (const owner of defenders) {
+        const siege = G.spaces[space].siege;
+        if (siege !== undefined && (siege.inside === undefined || siege.inside.includes(owner))) continue;
+        const stack = G.spaces[space].land[owner];
+        if (stack === undefined || landCount(stack) === 0) continue;
+        if (G.interceptedByThisMove?.[space] === owner) continue;
+        const major = isPower(owner) ? owner : minorAlly(G, owner as MinorPower);
+        if (major === undefined) continue;
+        const destinations = landNeighbors(space)
+            .filter((neighbor) => neighbor.id !== from)
+            .map((neighbor) => neighbor.id)
+            .filter((id) => {
+                const state = G.spaces[id];
+                if (state === undefined || state.unrest) return false;
+                if (state.control !== owner && !(isPower(state.control) && friendlyController(G, major, state.control))) return false;
+                return ownersWithLand(G, id).every((other) => friendlyController(G, major, other));
+            });
+        if (destinations.length > 0) options.push({owner, major, destinations});
+    }
+    return options;
+};
+
+/** Advance the interactive rule 13.3 land-avoid prompt to the next eligible group. */
+export const advanceLandAvoid = (G: VQGame, ctx: Ctx): boolean => {
+    const pending = G.pendingLandAvoid;
+    if (pending === undefined) return false;
+    while (pending.owners.length > 0) {
+        const entry = pending.owners[0];
+        const option = landAvoidOptions(G, pending.active, pending.space, pending.from)
+            .find((candidate) => candidate.owner === entry.owner && candidate.major === entry.major);
+        if (option === undefined) {
+            pending.owners.shift();
+            continue;
+        }
+        pending.owner = option.owner;
+        pending.major = option.major;
+        pending.destinations = option.destinations;
+        const seat = ownerOf(G, option.major);
+        if (seat === undefined) {
+            pending.owners.shift();
+            continue;
+        }
+        eventsOf(ctx).setActivePlayers({value: {[seat]: "landAvoidChoice"}});
+        return true;
+    }
+    delete G.pendingLandAvoid;
+    return false;
 };
 
 export const attemptLandAvoidBattle = (

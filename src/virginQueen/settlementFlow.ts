@@ -186,7 +186,7 @@ const advance = (state: VQGame, ctx: Ctx, window: Window) => {
     while (!state.settlementReviews?.length && !state.settlementVictory && !state.winterComplete) {
         if (!state.settlementNext?.length) {
             delete state.settlementNext;
-            if (state.pendingNavalMoves && !state.pendingNavalOrder && !state.pendingBattle && !state.pendingIntercept && !state.pendingInterceptionOrder && !state.pendingBeacon) {
+            if (state.pendingNavalMoves && !state.pendingNavalOrder && !state.pendingBattle && !state.pendingIntercept && !state.pendingInterceptionOrder && !state.pendingBeacon && !state.pendingNavalAvoid && !state.pendingNavalRetreat && !state.pendingLandAvoid) {
                 state.settlementNext = [{kind: "arrivals"}];
             } else if (ctx.phase === "action" && state.pendingWarNavalBattles?.length &&
                 pendingActionBlock(state, "") === undefined) {
@@ -201,6 +201,7 @@ const advance = (state: VQGame, ctx: Ctx, window: Window) => {
         }
         const step = state.settlementNext[0];
         if (step.kind === "arrivals" && Object.keys(window.stages).length) break;
+        if (state.pendingNavalAvoid || state.pendingNavalRetreat || state.pendingLandAvoid) break;
         if (state.pendingNavigation || state.pendingGouvernante || state.pendingBlackQueen || state.pendingTreasureFleet ||
             state.pendingNostradamus) break;
         if (step.kind === "event" && (state.pendingEspionage || state.pendingCardEvent || state.pendingConversion || state.pendingTutorialEvent)) break;
