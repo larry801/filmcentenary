@@ -3,7 +3,7 @@ import {Local} from "boardgame.io/multiplayer";
 import {ImperialElegyGameDef} from "./game";
 import {setupImperialElegy} from "./engine/setup";
 import {drawCards} from "./engine/deck";
-import {playCard} from "./moves";
+import {playCard, resolveEnd} from "./moves";
 import {ImperialElegyState, Power, POWERS} from "./types";
 
 type Counts = {
@@ -237,23 +237,27 @@ test("an event play and a CP play are both public; the CP card is still not in a
 });
 
 test("removal of a card that was played faceup is public; a hidden removal is not", () => {
-  // Wilhelm II removes itself after its faceup event, so its removal follows the
-  // public play line rather than contradicting it with "a hidden card".
+  // Wilhelm II's reminder is public, and its end-of-turn Bismarck removal is a
+  // public consequence of the faceup event rather than a hidden card operation.
   const G = fresh();
   G.phase = "action";
   G.activePower = "GE";
   G.powers.GE.hand.push("IE-A082");
   playCard(G, makeCtx("0"), "IE-A082", "event");
+  for (const playerID of [...SEATS, null]) {
+    const view = asView(G, playerID);
+    expect(view.powers.GE.reminders ?? []).toContain("IE-A082");
+    expect(view.log.find((entry) => entry.key === "reminderCardPlaced")?.args?.card).toBe("IE-A082");
+  }
+  expect(G.removed).not.toContain("IE-A082");
 
-  expect(G.removed).toContain("IE-A082");
-  expect(
-    asView(G, "0").log.filter((entry) => entry.key === "cardRemoved").map((entry) => entry.args?.card),
-  ).toContain("IE-A082");
-  for (const playerID of [...SEATS.slice(1), null]) {
-    const removedCards = asView(G, playerID).log
-      .filter((entry) => entry.key === "cardRemoved")
-      .map((entry) => String(entry.args?.card));
-    expect(removedCards).toContain("IE-A082");
+  resolveEnd(G, makeCtx("0"));
+  expect(G.removed).toContain("IE-H-GE-1");
+  expect(G.removed).not.toContain("IE-A082");
+  for (const playerID of [...SEATS, null]) {
+    const view = asView(G, playerID);
+    expect(view.log.find((entry) => entry.key === "bismarckRemoved")?.args?.card).toBe("IE-H-GE-1");
+    expect(view.powers.GE.reminders ?? []).toContain("IE-A082");
   }
 
   // A card removed without ever being revealed (Ironclads after Dreadnoughts) is

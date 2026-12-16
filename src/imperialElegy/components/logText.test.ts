@@ -433,6 +433,9 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   trenchBattleLifted: {key: "trenchBattleLifted", power: "FR", args: {space: "paris"}},
   empireOfTheSun: {key: "empireOfTheSun", power: "FR", args: {card: CARD_ID}},
   auctionCardsRevealed: {key: "auctionCardsRevealed", args: {auction: "urabi", cards: `${CARD_ID},${Object.keys(CARD_BY_ID)[1]}`}},
+  bismarckRemoved: {key: "bismarckRemoved", power: "GE", args: {card: "IE-H-GE-1"}},
+  reminderCardPlaced: {key: "reminderCardPlaced", power: "GE", args: {card: "IE-A082"}},
+  nationalRailroadEvent: {key: "nationalRailroadEvent", power: "GE", args: {card: "IE-A021"}},
 };
 
 const sourceFiles = (): string[] => {

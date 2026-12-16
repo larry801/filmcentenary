@@ -1,22 +1,22 @@
-# 模块修正与数据重建
+# 模块修正、数据核对与补充扫描
 
 所用压缩包为 `Imperial Elegy 1.1.0-beta.4.vmod`（VASSAL 3.7.26）。其卡槽存在制作错误，以现行 playbook 与印刷牌面为准。以下修正均已写入代码（数据中的 `source` / `correction` 字段），避免静默回归。
 
 ## 1. Wilhelm II 是 82 号牌，不是 81 号
 
-模块没有 Wilhelm II 的牌面图片：其 `CardSlot` 指向 `Action Card 81_result.jpg`，与 *Conquest of Central Asia* 重复。存档牌堆位置（该牌在 1870s、Wilhelm II 在 1880s）与 playbook 的 `#81 Conquest of Central Asia` / `#82 Wilhelm II` 一致。`IE_playbook.pdf` 页 25 的 `#82 Wilhelm II` 历史说明确认牌名与主题，但页面上没有该牌的完整卡面或精确效果版式。
+模块没有 Wilhelm II 的牌面图片：其 `CardSlot` 指向 `Action Card 81_result.jpg`，与 *Conquest of Central Asia* 重复。存档牌堆位置（该牌在 1870s、Wilhelm II 在 1880s）与 playbook 的 `#81 Conquest of Central Asia` / `#82 Wilhelm II` 一致。现已由补充原始扫描 `scripts/imperial-elegy-supplements/action-082.jpg`（发布为 `cards/action-082.jpg`）核对完整卡面：82 号，2 CP，mandatory，1880s 入场，印刷文字为“At the end of this turn remove the German home card Otto von Bismarck from the game. Place this card in front of the German player as a reminder.”。
 
-重建：82 号，2 CP，mandatory，1880s 入场，效果“将 **Otto von Bismarck**（德国本土牌 `#1`）移出游戏，随后将 Wilhelm II 自身移出游戏”。实现为文字卡（`constant/cards.data.ts`，`correction` 字段），无牌面图片。
+实现：打出事件后在**本回合结束时**将 **Otto von Bismarck**（德国本土牌 `IE-H-GE-1`）移出游戏；Wilhelm II 自身放在德国玩家面前作为提醒（`powers.GE.reminders` 区域，公开可见），不进入弃牌堆也不移出游戏。模块压缩包仍无该牌面，卡牌数据 `source` 字段记录了补充扫描来源。
 
 ## 2. 法国国家目标 22 缺失
 
-模块只有法国目标 17–21 与 23–24，缺少 22——playbook 的 **Peace in Our Time**（3 VP：世界大战未爆发）。`IE_playbook.pdf` 页 38 的“National Goals: France”印有完整目标牌版式：标题“Peace in Our Time”、3 VP、文字“The GW does not occur.”、编号“FR National Goal 22”，据此可视觉核对标题、VP 与规则文字。模块仍无该目标的原始扫描牌面；已在 `constant/goals.ts` 中恢复，计入 49 张总表，按文字目标处理。
+模块只有法国目标 17–21 与 23–24，缺少 22。补充原始扫描 `scripts/imperial-elegy-supplements/goal-FR-22.png`（发布为 `cards/goal-FR-22.png`；由提供的 JPEG 无损转为 PNG 以匹配目标牌扩展名）确认其为 **Peace in Our Time**：3 VP，文字“The GW does not occur.”，编号“FR National Goal 22”，与 `IE_playbook.pdf` 页 38 版式一致。已在 `constant/goals.ts` 中恢复并计入 49 张总表，卡牌表中显示原扫描。
 
-## 3. 21 号牌没有牌面图片
+## 3. 21 号牌的槽位图像错误
 
-`Action Card 21_result.jpg` 重复了 27 号牌（*Foreign Investment*）。真正的 21 号牌 *National Railroad* 缺失；`IE_playbook.pdf` 页 19 的 `#21 National Railroad` 条目提供历史说明，但没有完整卡面。按该说明与印刷牌名重建为 2 CP 事件：“工业 +1；这不计入用于工业化的那张牌”，在 `correction` 字段记录，界面为文字卡。
+`Action Card 21_result.jpg` 重复了 27 号牌（*Foreign Investment*）。补充原始扫描 `scripts/imperial-elegy-supplements/action-021.jpg`（发布为 `cards/action-021.jpg`）确认 21 号牌 *National Railroad* 的牌面：3 CP 事件，文字“If played into industrialization automatically increase your Industry by 1 during the end phase.”，底部“Cannot be played by OT”，BOT BOX 的 GE/UK/FR/AU/RU 五格亮起、OT 空白。实现为 3 CP 事件：事件模式本身无立即效果，OT 的事件不可打（`POWER_LIST_GATES`）；作为工业化牌打出时，结束阶段自动使工业 +1（受最大工业上限约束），并纳入 BOT BOX（见 §8）。
 
-上述三张重建牌面（A021、A082、NG-22）均没有 VASSAL 模块的原始扫描图；NG-22 的标题/VP/文字已对照 playbook 页 38 的卡牌版式核对，A021 与 A082 只有 playbook 条目/历史说明，精确卡面与效果仍为文字重建，无法与原始牌面逐项视觉比对；若取得授权原图应补核并更新此处记录。
+上述三张牌面均已由补充原始扫描核对并发布；模块压缩包仍缺这些图像，因此扫描源文件保存在 `scripts/imperial-elegy-supplements/`，由提取脚本发布并在 `manifest.json` 记录来源与校验和。实现不再使用文字重建卡面。
 
 ## 4. 英国玩家面板
 
@@ -44,6 +44,6 @@
 
 奥匈有九张国家目标；#31 *Precarious Position* 仅用于 1870 与 1880 剧本（规则 2.4 与 playbook），因此保留在 49 张总表 `GOALS` 中，但不进入 `CAMPAIGN_GOALS`（48 张）与战役抽牌池。
 
-## 8. 21 与 82 号没有机器人框
+## 8. 21 与 82 号的机器人框
 
-规则 9.2 在部分行动牌 CP 下方印有 2×3 BOT BOX（GE/UK、FR/AU、RU/OT），见 `constant/cards.data.ts` 的 `BOT_BOX`（32 张）。**21** *National Railroad* 与 **82** *Wilhelm II* 的模块槽位缺牌面，也没有可用的原始扫描图，因此其 BOT BOX 是否存在无法从牌面视觉确认；当前保持不在 `BOT_BOX` 中，机器人不会自动打出。21 号槽位里的 27 号牌机器人框（**RU**、**OT**）不得借用。
+规则 9.2 在部分行动牌 CP 下方印有 2×3 BOT BOX（GE/UK、FR/AU、RU/OT），见 `constant/cards.data.ts` 的 `BOT_BOX`（33 张）。补充原始扫描确认：**21** *National Railroad* 的 GE、UK、FR、AU、RU 五格亮起、OT 空白，故 `BOT_BOX[21] = ["GE", "UK", "FR", "AU", "RU"]`；**82** *Wilhelm II* 没有 BOT BOX，不列入。21 号槽位里的 27 号牌机器人框（**RU**、**OT**）不得借用。机器人按 34.3.4 处理 21 号牌时，直接将其投入工业化（触发其自动工业 +1），不把 3 CP 牌浪费在无立即效果的事件模式上。

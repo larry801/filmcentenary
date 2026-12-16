@@ -96,6 +96,8 @@ const POWER_LIST_GATES: Partial<Record<CardId, PowerListGate>> = {
   "IE-A036": {allowed: ["UK", "FR", "RU", "GE"], germanyAfterUnification: true},
   // A37 The Great Game — UK, Ottomans, France or Russia.
   "IE-A037": {allowed: ["UK", "OT", "FR", "RU"]},
+  // A21 National Railroad — footer "Cannot be played by OT".
+  "IE-A021": {denied: ["OT"]},
   // A75 Second Industrial Revolution — cannot be played by the Ottomans.
   "IE-A075": {denied: ["OT"]},
   // A78 Crack Colonial Troops — UK, France, Russia or Germany.

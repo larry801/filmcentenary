@@ -110,6 +110,7 @@ export const PowerOverviewCard = ({G, power: p, active, viewer, locale, t, handC
         </div>
       </dl>
       <div className="ie-power-chips">
+        {(state.reminders ?? []).map((id) => <IEChip key={id}>{bi(locale, "Reminder", "提醒")}: {homeCardTitle(id)}</IEChip>)}
         {state.selectedHomeCard && <IEChip>{t.homeCard}: {homeCardTitle(state.selectedHomeCard)}</IEChip>}
         {own && state.industryCard && <IEChip>{t.industryCard}: {homeCardTitle(state.industryCard)}</IEChip>}
         {own && !G.gw?.active && state.cpChain.length > 0 && <IEChip>{t.cpChainCard}: {state.cpChain.map(homeCardTitle).join(", ")}</IEChip>}

@@ -138,6 +138,12 @@ export interface CardDef {
   /** Source note when the transcription or art differs from the module. */
   source?: string;
   correction?: string;
+  /**
+   * Printed "place this card in front of <power> as a reminder": after the
+   * event resolves the card is parked faceup in that power's reminder zone
+   * rather than discarded or removed from the game.
+   */
+  reminderFor?: Power;
   /** Applies only while at war. */
   warOnly?: boolean;
   /** Requires the GW. */

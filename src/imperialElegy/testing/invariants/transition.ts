@@ -112,6 +112,7 @@ const cardZoneIndex = (G: ImperialElegyState): Map<string, string> => {
     add(`powers.${power}.cpChain`, state?.cpChain);
     if (state?.industryCard) add(`powers.${power}.industryCard`, [state.industryCard]);
     if (state?.gwCard) add(`powers.${power}.gwCard`, [state.gwCard]);
+    add(`powers.${power}.reminders`, state?.reminders);
   }
   return index;
 };

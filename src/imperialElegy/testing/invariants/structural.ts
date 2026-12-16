@@ -91,6 +91,7 @@ const cardZones = (G: ImperialElegyState): Zone[] => {
     zones.push({where: `powers.${p}.cpChain`, cards: ps.cpChain ?? []});
     if (ps.industryCard) zones.push({where: `powers.${p}.industryCard`, cards: [ps.industryCard]});
     if (ps.gwCard) zones.push({where: `powers.${p}.gwCard`, cards: [ps.gwCard]});
+    zones.push({where: `powers.${p}.reminders`, cards: ps.reminders ?? []});
   }
   return zones;
 };
@@ -119,7 +120,7 @@ export const A01: Invariant = {
           bad(
             `${zone.where}`,
             card,
-            "the card is in exactly one of deck/discard/removed/delayed/hand/cpChain/industryCard/gwCard",
+            "the card is in exactly one of deck/discard/removed/delayed/hand/cpChain/industryCard/gwCard/reminders",
             `card ${card} is in both ${prev} and ${zone.where}`,
           ),
         );

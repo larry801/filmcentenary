@@ -102,6 +102,13 @@ describe("printed power lists", () => {
     expect(eventPlayability(fresh(), "OT", "IE-A075")).toEqual({ok: false, reason: "power-list"});
   });
 
+  test("A21 National Railroad prints 'Cannot be played by OT' and excludes only the Ottomans", () => {
+    for (const power of ["GE", "UK", "FR", "AU", "RU"] as Power[]) {
+      expect(eventPlayability(fresh(), power, "IE-A021")).toEqual({ok: true});
+    }
+    expect(eventPlayability(fresh(), "OT", "IE-A021")).toEqual({ok: false, reason: "power-list"});
+  });
+
   test("A78 allows GE without a unification qualifier", () => {
     for (const power of ["UK", "FR", "RU", "GE"] as Power[]) {
       expect(eventPlayability(fresh(), power, "IE-A078")).toEqual({ok: true});

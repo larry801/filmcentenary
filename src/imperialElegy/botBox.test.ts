@@ -52,11 +52,11 @@ test("home and Great War cards never carry a bot box", () => {
   }
 });
 
-test("cards 21 and 82 print no bot box", () => {
-  // Cards 21 and 82 print no BOT BOX, so no bot auto-plays them (CORRECTIONS.md §8).
-  expect(byNumber(21).botBox).toBeUndefined();
+test("supplemental scans confirm 21's five-power box and 82's blank box", () => {
+  // A21 prints GE/UK/FR/AU/RU lit with OT blank; A82 prints no BOT BOX.
+  expect(byNumber(21).botBox).toEqual(["GE", "UK", "FR", "AU", "RU"]);
   expect(byNumber(82).botBox).toBeUndefined();
-  expect(BOT_BOX[21]).toBeUndefined();
+  expect(BOT_BOX[21]).toEqual(["GE", "UK", "FR", "AU", "RU"]);
   expect(BOT_BOX[82]).toBeUndefined();
 });
 
@@ -83,6 +83,15 @@ test("a bot ignores a box that does not name it", () => {
   const G = actionState("FR", "IE-A040");
   const move = botDecision(G, ctx, "FR");
   if (move.move === "playCard") expect(move.args?.[1]).toBe("cp");
+});
+
+test("a boxed A21 bot commits National Railroad to industrialization instead of the no-effect event", () => {
+  const G = actionState("GE", "IE-A021");
+  expect(botDecision(G, ctx, "GE")).toEqual({move: "industrialize", args: ["IE-A021"]});
+  // OT is not in A21's box and is excluded from its event, so it never plays it as an event.
+  const ottoman = actionState("OT", "IE-A021");
+  const move = botDecision(ottoman, ctx, "OT");
+  expect(move).not.toEqual({move: "playCard", args: ["IE-A021", "event"]});
 });
 
 test("a boxed event the engine would refuse is not re-sent", () => {

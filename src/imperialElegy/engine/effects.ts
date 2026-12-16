@@ -3270,6 +3270,12 @@ const applyAuxArmesWarHalf = (G: ImperialElegyState): void => {
 
 const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: string, args: Record<string, unknown> = {}, resume: Effect[]): boolean => {
   switch (handler) {
+    case "nationalRailroad": {
+      // A21's printed effect applies only when the card is committed as an
+      // industrialization card; playing it for its event has no immediate effect.
+      log(G, actor, "nationalRailroadEvent", {card: G.resolvingCard ?? "IE-A021"});
+      return true;
+    }
     case "colonialConflict": {
       const candidates = legalSpaces(G, actor, {region: "africa"})
         .concat(legalSpaces(G, actor, {region: "asia"}))

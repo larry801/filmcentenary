@@ -94,6 +94,7 @@ export const createEmptyPowerState = (power: Power, scenario: ScenarioDef = CAMP
     cpChain: [],
     industryCard: null,
     autoIndustry: setup.autoIndustry === true,
+    reminders: [],
     flags: {powerProjection: setup.powerProjection ?? scenario.powerProjection[power]},
     warBudget: 0,
     gwBudget: 0,

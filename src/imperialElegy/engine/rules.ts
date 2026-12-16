@@ -3554,7 +3554,8 @@ export type TurnDurationFlag =
   | "gwCombatDrm"
   | "noRetreat"
   | "landDrm"
-  | "godSaveTsarEc";
+  | "godSaveTsarEc"
+  | "bismarckRemovalTurn";
 
 export const TURN_DURATION_FLAG_DEFAULTS: Readonly<Record<TurnDurationFlag, number | boolean>> = Object.freeze({
   combatDrm: 0,
@@ -3572,12 +3573,14 @@ export const TURN_DURATION_FLAG_DEFAULTS: Readonly<Record<TurnDurationFlag, numb
   landDrm: 0,
   // H-RU-10 God Save the Tsar, builds option: "you can only gain 1 elite corps through this event".
   godSaveTsarEc: false,
+  // A82 Wilhelm II: the event resolved now and removals happen at the end of the turn.
+  bismarckRemovalTurn: false,
 });
 
 /**
  * The printed defaults for every `duration: "turn"` effect: A43 combatDrm, A58 siegeGuns,
  * A59 flankAttack, A60 enemyLandDrm, A61 navalDrm, A66 noMines, A75 industryDrm, A85 auNoCitizenship,
- * A98 frLandDrm, GW-03/GW-04 gwCombatDrm, GW-06 noRetreat, plus A41's `landDrm`.
+ * A98 frLandDrm, GW-03/GW-04 gwCombatDrm, GW-06 noRetreat, plus A41's `landDrm` and A82's end-of-turn `bismarckRemovalTurn`.
  */
 export const clearTurnDurationFlags = (G: ImperialElegyState): void => {
   for (const [flag, value] of Object.entries(TURN_DURATION_FLAG_DEFAULTS)) {
