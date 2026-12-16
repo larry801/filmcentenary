@@ -178,7 +178,7 @@ python3 scripts/extract-imperial-elegy.py --check
 完整逐条记录见 [`RULES_COVERAGE.md`](RULES_COVERAGE.md) 与 [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md)。主要限制：
 
 - 条约受益方限于独立小国，不允许任意中立小国。
-- 危机表第 2 步会议在 Powder Keg/Balkan Wars 行按“无应答方”处理；部分行只有在引发牌实际提高 WTT 时才可达。
+- Powder Keg/Balkan Wars 第 2 步掷出国际会议同样按规则中止爆发、WTT 回 4 并恢复引发牌余文；部分行只有在引发牌实际提高 WTT 时才可达。
 - 18.7/19.7 撤退在一个以上合法目的地/分配时打开玩家选择，仅唯一合法目的地自动结算；超过 512 种组合时改为逐单位待决选择。25.5/25.6 的机器人默认选择仍由引擎确定性裁定并在日志中以 `engineDefault` 标出；真人席位的 25.5 补抽每轮独立重洗、抽后暂扣、选择后才放回未留目标，牌堆不足与空堆均有中英文日志，选项显示印刷 VP，结算时公开所计目标。
 - 素材：模块缺失的 A021、A082、NG-22 三张牌面已由补充原始扫描补齐并逐项核对，不再有文字重建卡面（详见 [`CORRECTIONS.md`](CORRECTIONS.md)）。
 - 架空大战第 2–5 步均为真实 setup 待决：建设点、按 GW 先手顺序/LoC 的未控制关键区选择（英国每次 2 个）、按最终关键区设置人力，以及按席位私密暂存并在全员完成后统一公开的秘密单位部署；历史大战教学的 Fiji 以离图控制标记状态保存并显示，`Mediterranean` 在 playbook 页 7 未指明海域框，按裁定采用西地中海（Malta 所在框）。

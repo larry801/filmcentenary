@@ -2244,34 +2244,65 @@ const completeCrisis = (G: ImperialElegyState, ctx: Ctx, actor: Power, run: Cris
   return "outbreak";
 };
 
-/** Roll the Powder Keg/Balkan Wars step 2 row (§23.3.3). */
-const rollRespondent = (G: ImperialElegyState, ctx: Ctx, run: CrisisRun): void => {
-  if (run.threatened === null) return;
-  const roll = die(ctx, 6);
-  const res = resolveCrisisRoll({
-    rowId: "powderKegStep2",
-    roll,
-    alliedToAU: POWERS.filter((p) => isAlliedToAU(G, p)),
-  });
-  if (res.kind !== "outbreak") {
-    // A step-2 conference leaves no respondent, but the first roll already
-    // decided the outbreak, so the Great War still occurs.
-    log(G, undefined, "crisisRoll", {roll, inciting: G.resolvingCard ?? "", step: 2, result: "International Conference"});
-    reviewDefault(G, undefined, "23.0", "crisis-conference", String(roll));
-    return;
-  }
-  run.respondentFallback = res.result.fallback ?? null;
-  const alliedToThreatened = minorAlly(G, run.threatened);
-  run.respondent = alliedToThreatened ?? run.respondentFallback;
-  log(G, undefined, "crisisRoll", {
-    roll,
-    inciting: G.resolvingCard ?? "",
-    step: 2,
-    result: res.result.label,
-    respondent: run.respondent ?? "",
-  });
-  if (alliedToThreatened === null && run.respondent !== null) {
-    reviewDefault(G, undefined, "23.3", "crisis-respondent", run.respondent);
+/** Roll the Powder Keg/Balkan Wars step 2 row (§23.3.3). An International
+ *  Conference here still aborts the outbreak (§23.0, table footnote `*`). */
+const rollRespondent = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  run: CrisisRun,
+): "outbreak" | "conference" => {
+  if (run.threatened === null) return "outbreak";
+  let rerolls = 0;
+  for (;;) {
+    const roll = die(ctx, 6);
+    const res = resolveCrisisRoll({
+      rowId: "powderKegStep2",
+      roll,
+      alliedToAU: POWERS.filter((p) => isAlliedToAU(G, p)),
+      conferenceUsed: G.persistent.conferenceUsed === true,
+    });
+    if (res.kind === "conference") {
+      if (!res.reroll) {
+        log(G, run.actor ?? undefined, "crisisRoll", {roll, inciting: G.resolvingCard ?? "", step: 2, result: "International Conference"});
+        // "The Great War does not start, reset the WTT to 4. Can only happen
+        // once per game. If it happens a second time reroll the die."
+        G.persistent.conferenceUsed = true;
+        G.wtt = 4;
+        log(G, run.actor ?? undefined, "internationalConference", {});
+        return "conference";
+      }
+      if (rerolls >= CRISIS_MAX_CONFERENCE_REROLLS) {
+        // Safety valve for a constant die: the war is unavoidable (§23.5).
+        reviewDefault(G, run.actor ?? undefined, "23.0", "crisis-reroll");
+        run.respondentFallback = null;
+        run.respondent = minorAlly(G, run.threatened);
+        log(G, undefined, "crisisRoll", {
+          roll,
+          inciting: G.resolvingCard ?? "",
+          step: 2,
+          result: "Narrative result",
+          respondent: run.respondent ?? "",
+        });
+        return "outbreak";
+      }
+      rerolls += 1;
+      log(G, run.actor ?? undefined, "crisisRoll", {roll, inciting: G.resolvingCard ?? "", step: 2, result: "International Conference (reroll)"});
+      continue;
+    }
+    run.respondentFallback = res.result.fallback ?? null;
+    const alliedToThreatened = minorAlly(G, run.threatened);
+    run.respondent = alliedToThreatened ?? run.respondentFallback;
+    log(G, undefined, "crisisRoll", {
+      roll,
+      inciting: G.resolvingCard ?? "",
+      step: 2,
+      result: res.result.label,
+      respondent: run.respondent ?? "",
+    });
+    if (alliedToThreatened === null && run.respondent !== null) {
+      reviewDefault(G, undefined, "23.3", "crisis-respondent", run.respondent);
+    }
+    return "outbreak";
   }
 };
 
@@ -2303,7 +2334,9 @@ const advanceBalkan = (G: ImperialElegyState, ctx: Ctx, actor: Power, run: Crisi
     run.balkanDraws.push(draw.minor);
     run.rollsLeft -= 1;
   }
-  if (run.rowId === "powderKegStep1" && run.respondent === null) rollRespondent(G, ctx, run);
+  if (run.rowId === "powderKegStep1" && run.respondent === null) {
+    if (rollRespondent(G, ctx, run) === "conference") return "conference";
+  }
   return completeCrisis(G, ctx, actor, run);
 };
 

@@ -287,6 +287,48 @@ describe("23.2/23.3 special results", () => {
     expect(rolls.some((entry) => entry.args?.respondent === "RU")).toBe(true);
   });
 
+  test("a Powder Keg step 2 International Conference aborts the outbreak and resumes the card", () => {
+    const G = fresh();
+    setAlliances(G, {GE: "taCommitted", AU: "taCommitted", UK: "teCommitted", FR: "teCommitted", RU: "taCommitted"});
+    G.spaces.serbia.control = "Serbia";
+    G.spaces.bulgaria.control = "Bulgaria";
+    G.spaces.greece.control = "Greece";
+    armCard(G, "IE-A053");
+    // Step 1: Balkan Table (roll twice), three independent states, then step 2
+    // rolls a 5 (International Conference).
+    const next = scripted([1, 3, 4, 6, 5]);
+    playCard(G, next("0"), "IE-A053", "event");
+    expect(resolvePending(G, next("0"), "roll")).toBeUndefined();
+    expect(G.gw).toBeNull();
+    expect(G.wtt).toBe(4);
+    expect(G.persistent.conferenceUsed).toBe(true);
+    // 23.0: a conference on either roll means the war does not start and the
+    // rest of the inciting event (the two rebel armies) is followed.
+    expect(G.pending?.kind).toBe("eventTargetSpace");
+    const rolls = G.log.filter((entry) => entry.key === "crisisRoll");
+    expect(rolls.some((entry) => entry.args?.step === 2 && entry.args?.result === "International Conference")).toBe(true);
+    expect(G.log.some((entry) => entry.key === "internationalConference")).toBe(true);
+  });
+
+  test("a second Powder Keg step 2 conference rerolls instead of aborting", () => {
+    const G = fresh();
+    setAlliances(G, {GE: "taCommitted", AU: "taCommitted", UK: "teCommitted", FR: "teCommitted", RU: "taCommitted"});
+    G.spaces.serbia.control = "Serbia";
+    G.spaces.bulgaria.control = "Bulgaria";
+    G.spaces.greece.control = "Greece";
+    armCard(G, "IE-A053");
+    G.persistent.conferenceUsed = true;
+    // Step 1: Balkan Table (roll twice), three states; step 2 rolls 5 (used, so
+    // reroll) then 3 (Ally France, or the fallback when France is allied to AU).
+    const next = scripted([1, 3, 4, 6, 5, 3]);
+    playCard(G, next("0"), "IE-A053", "event");
+    expect(resolvePending(G, next("0"), "roll")).toBeUndefined();
+    drainOutbreak(G, (power) => next(seat(power)));
+    expect(G.gw?.active).toBe(true);
+    const reroll = G.log.filter((entry) => entry.key === "crisisRoll" && /reroll/.test(String(entry.args?.result)));
+    expect(reroll.some((entry) => entry.args?.step === 2)).toBe(true);
+  });
+
   test("a Bosnian Crisis Balkan Table puts the states in the alliance opposing AU", () => {
     const G = fresh();
     setAlliances(G, {GE: "taCommitted", AU: "taCommitted", UK: "teCommitted", FR: "teCommitted"});
