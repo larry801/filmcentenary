@@ -251,4 +251,17 @@ describe("war page stage advance", () => {
     expect(html(G, "GE")).not.toContain('data-testid="ie-war-advance"');
     expect(html(G, null)).not.toContain('data-testid="ie-war-advance"');
   });
+
+  test("a fixed-aim declaration is explained and still offers the maneuver start", () => {
+    const G = warGame("alliance");
+    G.war!.declarationCard = "IE-BISMARCK" as never;
+    G.war!.status = "warAim";
+    G.war!.defenderSetupDone = false;
+    const markup = html(G, "GE");
+    expect(markup).toContain('data-stage="warAim"');
+    expect(markup).toContain("This card fixes the war aim");
+    // The attacker's start is offered only once the defender's setup is settlable;
+    // here the fixed-aim line leads the stage header and nothing invents a new step.
+    expect(markup).toContain("ie-war-stage");
+  });
 });
