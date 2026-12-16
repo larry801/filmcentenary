@@ -11,7 +11,7 @@ import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {declareWar, resolvePending, resolveWar} from "./moves";
+import {chooseWarAim, declareWar, resolvePending, resolveWar} from "./moves";
 
 const makeCtx = (dice: number | number[] = 3, playerID = "0"): Ctx => {
   const values = Array.isArray(dice) ? dice : [dice];
@@ -158,6 +158,36 @@ describe("13.2.1 Italian war of unification", () => {
     expect(G.flags.italyUnificationMpitCp).toBe(2);
     expect(G.flags.italyUnificationMpitCpPower).toBe("GE");
     expect(G.spaces.lombardy.control).toBe("IT");
+  });
+
+  test("the war-aim step revalidates the Italian branch recorded by the declaration", () => {
+    const G = fresh();
+    beginAction(G, "FR");
+    G.spaces.piedmont.diplomacy = "FR";
+    const ctx = makeCtx([1, 1], seat("FR"));
+    expect(
+      declareWar(G, ctx, "AU", "unification", ["lombardy"], 2, {italianBeneficiary: "Sardinia-Piedmont"}),
+    ).toBeUndefined();
+    expect(G.war!.status).toBe("warAim");
+    expect(G.war!.italianBeneficiary).toBe("Sardinia-Piedmont");
+    // A conquest aim is still refused: the declared war is a war of unification.
+    expect(chooseWarAim(G, ctx, "unification")).toBeUndefined();
+    expect(G.war!.status).toBe("alliance");
+    expect(G.war!.warAim).toBe("unification");
+  });
+
+  test("the war-aim step accepts either beneficiary with two adjacent objectives", () => {
+    const G = fresh();
+    beginAction(G, "FR");
+    G.spaces.piedmont.diplomacy = "FR";
+    G.spaces.lombardy.control = "AU";
+    G.spaces.tuscany.control = "AU";
+    const ctx = makeCtx([1, 1], seat("FR"));
+    expect(
+      declareWar(G, ctx, "AU", "unification", ["lombardy", "tuscany"], 2, {italianBeneficiary: "Sardinia-Piedmont"}),
+    ).toBeUndefined();
+    expect(chooseWarAim(G, ctx, "unification")).toBeUndefined();
+    expect(G.war!.status).toBe("alliance");
   });
 });
 

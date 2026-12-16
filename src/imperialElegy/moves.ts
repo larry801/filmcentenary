@@ -4338,7 +4338,8 @@ export const chooseWarAim = (G: ImperialElegyState, ctx: Ctx, aim: "liberation" 
   const validation = validateWarAim(G, G.war.attacker, G.war.defender, aim, G.war.objectives, {
     ruRussoTurkishWars: policy?.russianBalkanLiberation === true,
     conquestKeyLimit: policy?.conquestKeyLimit,
-    defenders: warDeclaredDefenders(G.war),
+    ...(G.war.italianBeneficiary !== undefined ? {italianBeneficiary: G.war.italianBeneficiary} : {}),
+    ...(warDeclaredDefenders(G.war).length > 0 ? {defenders: warDeclaredDefenders(G.war)} : {}),
   });
   if (!validation.ok) return INVALID_MOVE;
   G.war.warAim = aim;
