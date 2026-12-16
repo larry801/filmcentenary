@@ -142,7 +142,7 @@ describe("a 5+ unit minor or independent garrison that loses a field battle (rul
             venice: {regular: 7, merc: 0, cav: 0},
         };
 
-        fieldBattle(G, context(values()), "venice", "france", ["venice"], "padua");
+        fieldBattle(G, context(values()), "venice", "france", ["venice"], "ravenna");
 
         expect(G.spaces.venice.land.venice).toEqual({regular: 4, merc: 0, cav: 0});
         expect(G.log.join("\n")).toContain("2 surplus defender(s) are eliminated for want of a retreat");
@@ -157,7 +157,7 @@ describe("a 5+ unit minor or independent garrison that loses a field battle (rul
             france: {regular: 8, merc: 0, cav: 0},
             scotland: {regular: 7, merc: 0, cav: 0},
         };
-        for (const neighbor of ["york", "glasgow", "aberdeen", "berwick", "perth"]) {
+        for (const neighbor of ["york", "glasgow", "perth", "berwick", "perth"]) {
             clearSpace(G, neighbor);
             G.spaces[neighbor].control = "england";
         }

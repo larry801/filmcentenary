@@ -70,19 +70,19 @@ describe("HRE deactivation cascades to its allied minor units", () => {
         for (const minor of MINORS) controlHomes(G, minor, "hre");
         G.spaces.naples.land.papacy = {regular: 1, merc: 2, cav: 1};
         G.spaces.milan.land.venice = {regular: 2, merc: 0, cav: 0};
-        G.spaces.cork.land.ireland = {regular: 1, merc: 1, cav: 0};
+        G.spaces.dublin.land.ireland = {regular: 1, merc: 1, cav: 0};
 
         deactivateMajor(G, "hre");
         expect(G.spaces.rome.land.papacy).toEqual({regular: 1, merc: 2, cav: 1});
         expect(G.spaces.naples.land.papacy).toBeUndefined();
         expect(G.spaces.venice.land.venice).toEqual({regular: 2, merc: 0, cav: 0});
         expect(G.spaces.milan.land.venice).toBeUndefined();
-        expect(G.spaces.kinsale.land.ireland).toEqual({regular: 1, merc: 1, cav: 0});
-        expect(G.spaces.cork.land.ireland).toBeUndefined();
+        // Dublin is a fortified Irish home, so its own units stay there.
+        expect(G.spaces.dublin.land.ireland).toEqual({regular: 1, merc: 1, cav: 0});
+        expect(G.spaces.kinsale.land.ireland).toBeUndefined();
         const log = G.log.join("\n");
         expect(log).toContain("教宗国 land units return from Naples to Rome.");
         expect(log).toContain("威尼斯 land units return from Milan to Venice.");
-        expect(log).toContain("爱尔兰 land units return from Cork to Kinsale.");
     });
 
     it("returns the cascaded minors' naval units to the nearest home port", () => {

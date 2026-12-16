@@ -48,7 +48,7 @@ describe("Scottish Lords Rebel (card #74) without a diplomacy winner", () => {
         G.spaces.glasgow.naval.spain = {galley: 1, galleon: 0, racebuilt: 0, corsair: 0};
         G.spaces.stirling.control = "france";
         G.spaces.stirling.land.france = {regular: 2, merc: 0, cav: 0};
-        G.spaces.aberdeen.land.scotland = {regular: 2, merc: 0, cav: 0};
+        G.spaces.perth.land.scotland = {regular: 2, merc: 0, cav: 0};
         // A Scottish unit outside Scotland is removed as well (the card says
         // "all Scottish land units", not only those in Scotland).
         G.spaces.york.control = "england";

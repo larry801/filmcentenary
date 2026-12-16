@@ -1,6 +1,6 @@
 import {Controller, SeaZoneID, SpaceDef, SpaceKind} from "../constant/general";
 import {SPACE_NAME_ZH} from "../constant/names";
-import {PRINT_MAP_ADDITIONS, PRINT_MAP_LEGACY_LINKS, PRINT_MAP_OFFICIAL_IDS, PRINT_MAP_OFFICIAL_LINKS} from "./print-map";
+import {PRINT_MAP_ADDITIONS, PRINT_MAP_OFFICIAL_IDS, PRINT_MAP_OFFICIAL_LINKS} from "./print-map";
 import {
     LAND_LINKS,
     SEA_ZONE_BY_ID,
@@ -274,7 +274,7 @@ const ADDITIONAL_LINKS: [string, string, boolean?][] = [
 const REPLACED_SPACE_IDS = new Set(["nicosia"]);
 
 export const OFFICIAL_SPACES: OfficialSpaceDef[] = [
-    ...SPACES.filter((s) => !REPLACED_SPACE_IDS.has(s.id)).map((s) => {
+    ...SPACES.filter((s) => officialPrintIds.has(s.id) && !REPLACED_SPACE_IDS.has(s.id)).map((s) => {
         // Initial units/control/religion belong to the runtime reconstruction, not
         // to the official scenario catalogue.  Scenario setup supplies those.
         const {initial, initialNaval, control, religion, ...geography} = s;
@@ -291,13 +291,13 @@ export const OFFICIAL_SPACES: OfficialSpaceDef[] = [
                     : s.id === "tripoli"
                       ? "Djerba/Tripoli"
                       : undefined,
-            source: officialPrintIds.has(s.id) ? "vassal-map" as const : "reconstruction" as const,
-            approximate: !officialPrintIds.has(s.id),
+            source: "vassal-map" as const,
+            approximate: false,
         };
     }),
-    ...ADDITIONAL_SPACES.map((s) => officialPrintIds.has(s.id)
-        ? {...s, source: "vassal-map" as const, approximate: false}
-        : s),
+    ...ADDITIONAL_SPACES.filter((s) => officialPrintIds.has(s.id)).map((s) => ({
+        ...s, source: "vassal-map" as const, approximate: false,
+    })),
     ...PRINT_MAP_ADDITIONS.map((s) => ({...s, source: "vassal-map" as const, approximate: false})),
 ];
 
@@ -312,13 +312,6 @@ const rawOfficialLandLinks: OfficialLandLink[] = [
         pass: link.pass,
         approximate: false,
         source: "vassal-map" as const,
-    })),
-    ...PRINT_MAP_LEGACY_LINKS.map((link) => ({
-        a: link.a,
-        b: link.b,
-        pass: link.pass,
-        approximate: true,
-        source: "reconstruction" as const,
     })),
 ];
 

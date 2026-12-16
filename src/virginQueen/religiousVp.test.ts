@@ -45,7 +45,8 @@ describe("Scenario Book key classification", () => {
         }
     });
 
-    it("does not count reconstruction-only Edirne as a key", () => {
-        expect(SPACE_BY_ID.edirne?.kind).toBe("fortress");
+    it("uses only printed spaces after removing reconstruction-only Edirne", () => {
+        expect(SPACE_BY_ID.edirne).toBeUndefined();
+        expect(SPACE_BY_ID.nicopolis?.kind).toBe("open");
     });
 });

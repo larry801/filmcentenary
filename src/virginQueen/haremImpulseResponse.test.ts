@@ -97,13 +97,13 @@ describe("Sultan's Harem impulse response (card #16)", () => {
         expect(G.pendingAction).toBeUndefined();
 
         G.powers.ottoman.cp = 5;
-        expect(moveLand(G, context("0"), {from: "istanbul", to: "edirne", units: {regular: 1}, leaders: []})).toBeUndefined();
+        expect(moveLand(G, context("0"), {from: "istanbul", to: "nicopolis", units: {regular: 1}, leaders: []})).toBeUndefined();
 
         // The same holder is not asked again in this impulse, and the march
         // still happens normally.
         expect(G.pendingAction).toBeUndefined();
         expect(G.powers.spain.cards).toContain("vq-016");
-        expect(G.spaces.edirne.land.ottoman?.regular ?? 0).toBe(1);
+        expect(G.spaces.nicopolis.land.ottoman?.regular ?? 0).toBe(1);
 
         // A later Ottoman impulse opens a fresh impulse-start window.
         beginImpulse(G, "spain");

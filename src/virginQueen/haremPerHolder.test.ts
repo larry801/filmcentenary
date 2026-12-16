@@ -44,7 +44,7 @@ const reachOttomanSecondImpulse = (G: VQGame): void => {
 
 const ottomanMove = (G: VQGame): void => {
     G.powers.ottoman.cp = 5;
-    expect(moveLand(G, context("0"), {from: "istanbul", to: "edirne", units: {regular: 1}, leaders: []})).toBeUndefined();
+    expect(moveLand(G, context("0"), {from: "istanbul", to: "nicopolis", units: {regular: 1}, leaders: []})).toBeUndefined();
 };
 
 describe("Sultan's Harem decline marker per holder (card #16)", () => {
@@ -75,9 +75,9 @@ describe("Sultan's Harem decline marker per holder (card #16)", () => {
         // window has nothing left to offer and the march proceeds.
         expect(G.pendingAction).toBeUndefined();
         G.powers.ottoman.cp = 5;
-        expect(moveLand(G, context("0"), {from: "istanbul", to: "edirne", units: {regular: 1}, leaders: []})).toBeUndefined();
+        expect(moveLand(G, context("0"), {from: "istanbul", to: "nicopolis", units: {regular: 1}, leaders: []})).toBeUndefined();
         expect(G.pendingAction).toBeUndefined();
-        expect(G.spaces.edirne.land.ottoman?.regular ?? 0).toBe(1);
+        expect(G.spaces.nicopolis.land.ottoman?.regular ?? 0).toBe(1);
     });
 
     it("lets a new holder answer after the card is transferred in the same impulse", () => {
@@ -105,7 +105,7 @@ describe("Sultan's Harem decline marker per holder (card #16)", () => {
         expect(G.haremDeclinedImpulse).toEqual({spain: G.impulse});
         // The interrupted march resumed and paid the normal CP cost.
         expect(G.powers.ottoman.cp).toBe(4);
-        expect(G.spaces.edirne.land.ottoman?.regular ?? 0).toBe(1);
+        expect(G.spaces.nicopolis.land.ottoman?.regular ?? 0).toBe(1);
     });
 
     it("merges Storms and #16 holders into one response window", () => {
@@ -134,7 +134,7 @@ describe("Sultan's Harem decline marker per holder (card #16)", () => {
         expect(G.skipImpulse).toContain("ottoman");
         expect(G.powers.england.cards).toEqual(["vq-030"]);
         expect(G.powers.spain.cards).toEqual(["vq-015"]);
-        expect(G.spaces.edirne.land.ottoman?.regular ?? 0).toBe(1);
+        expect(G.spaces.nicopolis.land.ottoman?.regular ?? 0).toBe(1);
         expect(G.pendingAction).toBeUndefined();
     });
 
@@ -155,6 +155,6 @@ describe("Sultan's Harem decline marker per holder (card #16)", () => {
         expect(G.powers.spain.cards).toEqual(["vq-015"]);
         expect(G.powers.england.cards).toEqual(["vq-016"]);
         expect(G.powers.ottoman.cp).toBe(4);
-        expect(G.spaces.edirne.land.ottoman?.regular ?? 0).toBe(1);
+        expect(G.spaces.nicopolis.land.ottoman?.regular ?? 0).toBe(1);
     });
 });

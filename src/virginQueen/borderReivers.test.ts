@@ -34,7 +34,7 @@ describe("Border Reivers (card #41)", () => {
         G.spaces.york.control = "hre";
         G.spaces.carlisle.control = "france";
         G.spaces.berwick.control = "england";
-        for (const id of ["edinburgh", "stirling", "aberdeen", "glasgow", "perth"]) G.spaces[id].control = "independent";
+        for (const id of ["edinburgh", "stirling", "perth", "glasgow", "perth"]) G.spaces[id].control = "independent";
 
         expect(playCard(G, context(), {cardId: "vq-041", asEvent: true, target: "france"})).toBeUndefined();
 

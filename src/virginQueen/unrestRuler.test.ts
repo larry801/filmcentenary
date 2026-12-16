@@ -19,7 +19,7 @@ describe("Unrest in the Realm / Ruler Falls Ill", () => {
     it("can choose the three home spaces", () => {
         const G = game();
         G.powers.france.cards = ["vq-025"];
-        for (const id of ["istanbul", "edirne", "athens", "sofia"]) {
+        for (const id of ["istanbul", "nicopolis", "athens", "sofia"]) {
             // Rule 12.4: "unoccupied" means no land units, no naval units and
             // no leaders of any power, so the fixture must clear all three.
             G.spaces[id].land = {};
@@ -28,10 +28,10 @@ describe("Unrest in the Realm / Ruler Falls Ill", () => {
             G.spaces[id].unrest = false;
         }
 
-        expect(playCard(G, context(), {cardId: "vq-025", asEvent: true, target: "ottoman:istanbul:edirne:athens"})).toBeUndefined();
+        expect(playCard(G, context(), {cardId: "vq-025", asEvent: true, target: "ottoman:istanbul:nicopolis:athens"})).toBeUndefined();
 
         expect(G.spaces.istanbul.unrest).toBe(true);
-        expect(G.spaces.edirne.unrest).toBe(true);
+        expect(G.spaces.nicopolis.unrest).toBe(true);
         expect(G.spaces.athens.unrest).toBe(true);
         expect(G.spaces.sofia.unrest).toBe(false);
     });
@@ -47,13 +47,13 @@ describe("Unrest in the Realm / Ruler Falls Ill", () => {
         }
         // Istanbul keeps a fleet; Edirne keeps only a leader.
         G.spaces.istanbul.naval = {ottoman: {galley: 1, galleon: 0, racebuilt: 0, corsair: 0}};
-        G.spaces.edirne.leaders = ["mehmed"];
-        G.leaders.mehmed = {id: "mehmed", location: "edirne"};
+        G.spaces.nicopolis.leaders = ["mehmed"];
+        G.leaders.mehmed = {id: "mehmed", location: "nicopolis"};
 
         expect(playCard(G, context(), {cardId: "vq-025", asEvent: true, target: "ottoman"})).toBeUndefined();
 
         expect(G.spaces.istanbul.unrest).toBe(false);
-        expect(G.spaces.edirne.unrest).toBe(false);
+        expect(G.spaces.nicopolis.unrest).toBe(false);
         expect(SPACES.filter((space) => space.home === "ottoman" && G.spaces[space.id].unrest)).toHaveLength(3);
     });
 

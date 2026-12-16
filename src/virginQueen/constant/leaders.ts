@@ -47,7 +47,7 @@ export const LEADERS: LeaderDef[] = [
 
     // Protestant
     {id: "coligny", name: "Gaspard de Coligny", power: "protestant", kind: "army", battle: 1, command: 5, start: "laRochelle"},
-    {id: "navarre", name: "Henry of Navarre", power: "protestant", kind: "army", battle: 2, command: 6, start: "bearn"},
+    {id: "navarre", name: "Henry of Navarre", power: "protestant", kind: "army", battle: 2, command: 6, start: "toulouse"},
     {id: "orange", name: "William of Orange", power: "protestant", kind: "army", battle: 0, command: 5, start: "pool"},
     {id: "maurice", name: "Maurice of Nassau", power: "protestant", kind: "army", battle: 2, command: 6, start: "pool"},
 ];

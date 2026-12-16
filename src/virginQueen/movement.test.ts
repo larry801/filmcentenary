@@ -12,17 +12,17 @@ it("stages a legal Istanbul formation that the engine accepts", () => {
     G.powers.ottoman.cp = 5;
     const formation = defaultFormation(G, "istanbul", "ottoman");
     expect(formation.units).toEqual({regular: 5, merc: 0, cav: 0});
-    const order = {from: "istanbul", to: "edirne", ...formation};
+    const order = {from: "istanbul", to: "nicopolis", ...formation};
     expect(landMoveIssue(G, "ottoman", order)).toBeUndefined();
     expect(moveLand(G, ctx, order)).toBeUndefined();
-    expect(G.spaces.edirne.land.ottoman?.regular).toBe(5);
+    expect(G.spaces.nicopolis.land.ottoman?.regular).toBe(5);
     expect(G.powers.ottoman.cp).toBe(4);
 });
 
 it("explains an over-capacity formation and rejects it without spending CP", () => {
     const G = setupGame(ctx, {scenario: "tutorial"});
     G.powers.ottoman.cp = 5;
-    const order = {from: "istanbul", to: "edirne", units: {regular: 8, merc: 0, cav: 2},
+    const order = {from: "istanbul", to: "nicopolis", units: {regular: 8, merc: 0, cav: 2},
         leaders: defaultFormation(G, "istanbul", "ottoman").leaders};
     expect(landMoveIssue(G, "ottoman", order)).toBe("formationCapacity");
     const before = JSON.stringify(G);

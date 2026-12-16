@@ -98,8 +98,8 @@ describe("Irish Rebellion (card #57)", () => {
 
         const ev = events();
         const ctx = {...context(ev), playerID: "1"} as unknown as Ctx;
-        // Cork is not adjacent to Ulster
-        expect(chooseRebelMove(G, ctx, {to: "cork"})).toBeDefined();
+        // London is not adjacent to Ulster
+        expect(chooseRebelMove(G, ctx, {to: "london"})).toBeDefined();
         expect(G.pendingRebelMove).toBeDefined();
     });
 

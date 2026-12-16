@@ -151,8 +151,8 @@ describe("24.2 step 2: powers at war with the activated minor choose (rule 9.4 a
         setInfluence(G, "ireland", "spain", 9);
         G.minorDiplomacyResolved = G.minorDiplomacyResolved.filter((minor) => minor !== "ireland");
         G.powers.england.warsMinors = ["ireland"];
-        G.spaces.cork.control = "ireland";
-        G.spaces.cork.land = {england: {regular: 1, merc: 0, cav: 0}};
+        G.spaces.dublin.control = "ireland";
+        G.spaces.dublin.land = {england: {regular: 1, merc: 0, cav: 0}};
     };
 
     it("queues every warring power and asks the first in impulse order", () => {
@@ -188,7 +188,7 @@ describe("24.2 step 2: powers at war with the activated minor choose (rule 9.4 a
         expect(respondMinorWarDeclaration(G, context("2", "action"), {declare: false})).toBeUndefined();
 
         expect(G.powers.england.wars).not.toContain("spain");
-        expect(G.spaces.cork.land.england).toBeUndefined();
+        expect(G.spaces.dublin.land.england).toBeUndefined();
         expect(G.pendingRebelMove).toEqual({power: "spain", space: "ulster", minor: "ireland"});
     });
 
@@ -202,7 +202,9 @@ describe("24.2 step 2: powers at war with the activated minor choose (rule 9.4 a
         resolveMinorDiplomacy(G, context("1", "action"), "ireland");
 
         expect(G.pendingMinorWarDeclarations).toBeUndefined();
-        expect(G.spaces.cork.land.england).toBeUndefined();
+        // Dublin is itself the nearest friendly fortified space (England is
+        // allied with Spain), so the stack stays there rather than moving.
+        expect(G.spaces.dublin.land.england).toEqual({regular: 1, merc: 0, cav: 0});
         expect(G.pendingRebelMove).toEqual({power: "spain", space: "ulster", minor: "ireland"});
     });
 });

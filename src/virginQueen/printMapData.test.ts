@@ -13,8 +13,12 @@ describe("printed Europe map catalogue", () => {
             expect(SPACE_BY_ID[id]).toBeDefined();
             expect(OFFICIAL_SPACE_BY_ID[id]).toBeDefined();
         }
-        expect(OFFICIAL_SPACES).toHaveLength(171);
+        expect(OFFICIAL_SPACES).toHaveLength(155);
         expect(OFFICIAL_SPACES.filter((space) => space.source === "vassal-map")).toHaveLength(155);
+        expect(OFFICIAL_LAND_LINKS).toHaveLength(249);
+        for (const id of ["aberdeen", "bearn", "cork", "edirne", "nimes", "pamplona", "zagreb"]) {
+            expect(SPACE_BY_ID[id]).toBeUndefined();
+        }
     });
 
     it("uses the printed adjacency rather than the reconstruction shortcuts", () => {

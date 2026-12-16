@@ -132,11 +132,11 @@ describe("Virgin Queen setup and data", () => {
 
     it("allows control of an unfortified space with a line of communication", () => {
         const G = newGame();
-        addLand(G, "zagreb", "ottoman", "regular", 2);
-        G.spaces.zagreb.control = "hre";
+        addLand(G, "agram", "ottoman", "regular", 2);
+        G.spaces.agram.control = "hre";
         setWar(G, "ottoman", "hre");
-        expect(G.spaces.zagreb.unrest).toBe(false);
-        const check = canControlSpace(G, "ottoman", "zagreb");
+        expect(G.spaces.agram.unrest).toBe(false);
+        const check = canControlSpace(G, "ottoman", "agram");
         expect(check.ok).toBe(true);
     });
 
@@ -535,11 +535,11 @@ describe("Virgin Queen turn flow", () => {
             expect(clients[0].getState().ctx.phase).toBe("spring");
             // Turn 1 has no arriving leaders (8.1), so no home-port choice blocks deployment.
             expect(clients[0].getState().G.navalLeaderArrivals).toBeUndefined();
-            const before = clients[0].getState().G.spaces.edirne.land.ottoman?.regular ?? 0;
+            const before = clients[0].getState().G.spaces.nicopolis.land.ottoman?.regular ?? 0;
             // Mehmed's command rating is 5, so at most 5 units deploy.
-            clients[0].moves.springDeploy({from: "istanbul", to: "edirne", units: {regular: 5}, leaders: ["mehmed"]});
+            clients[0].moves.springDeploy({from: "istanbul", to: "nicopolis", units: {regular: 5}, leaders: ["mehmed"]});
             const state = clients[0].getState();
-            expect(state.G.spaces.edirne.land.ottoman.regular).toBe(before + 5);
+            expect(state.G.spaces.nicopolis.land.ottoman.regular).toBe(before + 5);
             expect(state.G.spaces.istanbul.land.ottoman.regular).toBe(3);
             expect(state.G.spaces.istanbul.leaders).not.toContain("mehmed");
         } finally {
@@ -574,14 +574,14 @@ describe("Virgin Queen turn flow", () => {
             const state = clients[0].getState();
             const card = state.G.powers.ottoman.cards.find((id: string) => cardById(id).cp >= 1);
             clients[0].moves.playCard({cardId: card});
-            const before = state.G.spaces.edirne.land.ottoman?.regular ?? 0;
+            const before = state.G.spaces.nicopolis.land.ottoman?.regular ?? 0;
             // Mehmed (command 5) is the only Ottoman army leader in Istanbul on turn 1,
             // so the whole 10-unit stack is too large to move as one formation.
-            clients[0].moves.moveLand({from: "istanbul", to: "edirne"});
+            clients[0].moves.moveLand({from: "istanbul", to: "nicopolis"});
             expect(clients[0].getState().G.spaces.istanbul.land.ottoman.regular).toBe(8);
-            clients[0].moves.moveLand({from: "istanbul", to: "edirne", units: {regular: 5}, leaders: ["mehmed"]});
+            clients[0].moves.moveLand({from: "istanbul", to: "nicopolis", units: {regular: 5}, leaders: ["mehmed"]});
             if (clients[0].getState().G.pendingAction) clients[1].moves.respondAction({choice: "continue"});
-            const after = clients[0].getState().G.spaces.edirne.land.ottoman.regular;
+            const after = clients[0].getState().G.spaces.nicopolis.land.ottoman.regular;
             expect(after).toBe(before + 5);
             expect(clients[0].getState().G.spaces.istanbul.land.ottoman.regular).toBe(3);
         } finally {

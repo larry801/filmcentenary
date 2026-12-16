@@ -18,7 +18,7 @@ describe("Storms in a campaign game", () => {
     it("interrupts the action and blocks naval moves for the impulse", () => {
         const G = game();
         G.powers.spain.cards = ["vq-015"];
-        G.pendingAction = {power: "ottoman", move: "moveLand", args: {from: "istanbul", to: "edirne"}};
+        G.pendingAction = {power: "ottoman", move: "moveLand", args: {from: "istanbul", to: "nicopolis"}};
 
         expect(respondAction(G, context("1"), {choice: "storms"})).toBeUndefined();
 

@@ -87,13 +87,13 @@ describe("offline geographic map", () => {
 
     it("selects the closest marker when neighbouring hit areas overlap", () => {
         const [veniceX, veniceY] = project(12.33, 45.44);
-        const [paduaX, paduaY] = project(11.88, 45.41);
+        const [ravennaX, ravennaY] = project(11.88, 45.41);
         const spaces = [
             {id: "venice", x: veniceX, y: veniceY},
-            {id: "padua", x: paduaX, y: paduaY},
+            {id: "ravenna", x: ravennaX, y: ravennaY},
         ];
         expect(nearestMapTarget(veniceX, veniceY, spaces, [])).toBe("venice");
-        expect(nearestMapTarget(paduaX, paduaY, spaces, [])).toBe("padua");
+        expect(nearestMapTarget(ravennaX, ravennaY, spaces, [])).toBe("ravenna");
         expect(nearestMapTarget(veniceX + 40, veniceY + 40, spaces, [])).toBeUndefined();
     });
 
@@ -126,7 +126,7 @@ describe("offline geographic map", () => {
             <VQMap defaultMapStyle="geographic" G={G} selected="venice" origin="aegean" onSelect={() => {}} highlights={new Set(["venice", "aegean"])}/>,
         );
         expect(html).toMatch(/class="vq-map-node vq-legal-target" role="button" tabindex="0" aria-label="威尼斯 · [^"]*合法目标"/);
-        expect(html).toMatch(/class="vq-map-node vq-dim" role="button" tabindex="0" aria-label="帕多瓦/);
+        expect(html).toMatch(/class="vq-map-node vq-dim" role="button" tabindex="0" aria-label="摩德纳/);
         expect(html).toMatch(/class="vq-map-node vq-legal-target" role="button" tabindex="0" aria-label="爱琴海 · [^"]*合法目标"/);
         expect(html).toContain('class="vq-legal-ring" cx=');
         expect(html).toContain('class="vq-legal-ring" x=');

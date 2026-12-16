@@ -27,7 +27,7 @@
 ## 地图（`spaces.ts` / `print-map.ts`）
 
 - 运行时以 VASSAL 4.6.0 印刷地图为准：`print-map.ts` 补齐 48 个此前缺失的官方欧洲地区，并采用从地图地区中心、marker 与连线提取的 155 个官方地区陆地邻接（249 条，其中 17 条为虚线 pass）。`source: "vassal-map"` 表示印刷地图数据。
-- 旧版 92 地区重建中与印刷地图重复的空间已改用印刷邻接；重建独有、被现有场景/测试引用的 16 个地区及其 49 条旧连接保留为 `source: "reconstruction"`、`approximate: true` 的兼容层。因此官方地区邻接中仍可能看到这些兼容地区。
+- 旧版 92 地区重建中与印刷地图重复的空间已改用印刷邻接；重建独有的 16 个地区及其 49 条旧连接已从运行时目录移除，不再出现在 `SPACES`/`OFFICIAL_SPACES` 或陆地邻接中。
 - `seville` 代表官方 Seville/Cadiz；`tripoli` 代表 Djerba/Tripoli；`sienna` 按 VASSAL 名拼写。
 - `official-map.ts` 是 VASSAL 参考数据：184 个地区/世界定居点中心坐标（前 155 个为欧洲，含仅在 Germany 本土区出现的 Augsburg）、六组印刷本土区列表（England 13、Scotland 4、France 27、Bayonne 1、Netherlands 21、Germany 2）。生成脚本：`python3 scripts/generate-vq-map-reference.py /path/to/Virgin_Queen_4.6.0.vmod`。
 - 世界地图海域/定居点位置与邻接仍为近似数据。
