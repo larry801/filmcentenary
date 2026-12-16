@@ -5141,7 +5141,8 @@ export const autoResolvePendingConversion = (G: VQGame, ctx: Ctx): void => {
 // Battles and sieges
 // --------------------------------------------------------------------------
 
-const retreatDestination = (G: VQGame, p: Power, from: string, avoid: string[]): string | undefined => {
+/** Rule 14.1/15.3 legal retreat destinations, fortified friendly spaces first. */
+export const retreatDestinationsFor = (G: VQGame, p: Power, from: string, avoid: string[]): string[] => {
     const options = landNeighbors(from)
         .map((n) => n.id)
         .filter((id) => !avoid.includes(id))
@@ -5151,13 +5152,13 @@ const retreatDestination = (G: VQGame, p: Power, from: string, avoid: string[]):
         // stricter than `spaceHasEnemyLand`, which only counts at-war powers.
         .filter((id) => ownersWithLand(G, id).every((owner) => friendlyController(G, p, owner)))
         .filter((id) => friendlyControlled(G, p, id));
-    if (options.length === 0) {
-        return undefined;
-    }
     // Prefer fortified friendly spaces.
     options.sort((a, b) => Number(isFortifiedSpace(G, b)) - Number(isFortifiedSpace(G, a)));
-    return options[0];
+    return options;
 };
+
+const retreatDestination = (G: VQGame, p: Power, from: string, avoid: string[]): string | undefined =>
+    retreatDestinationsFor(G, p, from, avoid)[0];
 
 export const retreatLand = (G: VQGame, p: Power, from: string, owners: Controller[], leaders: string[], captor: Power, avoid: string[] = []): boolean => {
     const dest = retreatDestination(G, p, from, avoid);
@@ -5395,6 +5396,25 @@ export const fieldBattle = (
     });
     const attackerLeaders = leadersAt(G, space).filter((id) => LEADER_BY_ID[id] !== undefined && attackers.includes(LEADER_BY_ID[id].power));
 
+    // Interactive table: the defender chooses the 14.1 withdrawal/retreat
+    // instead of the automatic first-destination fallback.  Headless callers
+    // and non-interactive tests keep the automatic path below.
+    if (winner === "attacker" && ctx.events?.setActivePlayers !== undefined) {
+        const defendersLeft = totalLand(G, space, defenderOwners);
+        const defenderMajor = defenderOwners.find((c) => isPower(c)) as Power | undefined;
+        if (defendersLeft > 0 && defenderMajor !== undefined) {
+            const defendersControlSpace = defenderOwners.some((c) => !isPower(c) || friendlyControlled(G, c, space));
+            G.pendingFieldRetreat = {
+                space, from, attacker, attackers, defenders: defenderOwners, defenderMajor,
+                defenderLeaders, attackerLeaders,
+                canWithdraw: isFortifiedSpace(G, space) && defendersControlSpace,
+                destinations: retreatDestinationsFor(G, defenderMajor, space, [from]),
+            };
+            pushLog(G, `${powerLabel(defenderMajor)} must choose the retreat after losing the field battle.`);
+            return {attackerHits: aHits, defenderHits: dHits, attackerDice: aDice, defenderDice: dDice, winner};
+        }
+    }
+
     if (winner === "attacker") {
         const defendersLeft = totalLand(G, space, defenderOwners);
         const attackerLeft = totalLand(G, space, attackers);
@@ -5511,6 +5531,151 @@ export const fieldBattle = (
         }
     }
     return {attackerHits: aHits, defenderHits: dHits, attackerDice: aDice, defenderDice: dDice, winner};
+};
+
+
+/**
+ * Complete the interactive Rule 14.1 defender retreat.  `keep` is the
+ * composition (by unit type) that withdraws into the fortifications (when
+ * allowed); any remaining units retreat to `destination` or are eliminated
+ * when no legal destination exists.
+ */
+export const applyFieldRetreat = (
+    G: VQGame, args: {destination?: string; keep?: Partial<LandStack>},
+): boolean => {
+    const pending = G.pendingFieldRetreat;
+    if (pending === undefined) return false;
+    const {space, from, attacker, attackers, defenders, defenderMajor, defenderLeaders, attackerLeaders, canWithdraw, destinations} = pending;
+    const totals: LandStack = {regular: 0, merc: 0, cav: 0};
+    for (const c of defenders) {
+        const st = G.spaces[space].land[c];
+        if (st === undefined) continue;
+        totals.regular += st.regular;
+        totals.merc += st.merc;
+        totals.cav += st.cav;
+    }
+    const total = landCount(totals);
+    if (total <= 0) {
+        delete G.pendingFieldRetreat;
+        return true;
+    }
+    let keep: LandStack = {regular: 0, merc: 0, cav: 0};
+    if (canWithdraw) {
+        if (args.keep === undefined) {
+            // Default (headless callers): the old automatic choice retained up
+            // to four units, sending surplus cavalry, mercenaries, regulars.
+            let surplus = Math.max(0, total - 4);
+            keep = {...totals};
+            for (const kind of ["cav", "merc", "regular"] as const) {
+                const take = Math.min(surplus, keep[kind]);
+                keep[kind] -= take;
+                surplus -= take;
+            }
+        } else {
+            for (const kind of ["regular", "merc", "cav"] as const) {
+                const value = args.keep[kind] ?? 0;
+                if (!Number.isInteger(value) || value < 0 || value > totals[kind]) return false;
+                keep[kind] = value;
+            }
+        }
+    } else if (args.keep !== undefined &&
+        (args.keep.regular ?? 0) + (args.keep.merc ?? 0) + (args.keep.cav ?? 0) > 0) {
+        return false;
+    }
+    const keepTotal = landCount(keep);
+    if (canWithdraw && keepTotal > 4) return false;
+    const outside: LandStack = {
+        regular: totals.regular - keep.regular,
+        merc: totals.merc - keep.merc,
+        cav: totals.cav - keep.cav,
+    };
+    const outsideTotal = landCount(outside);
+    let destination: string | undefined;
+    if (outsideTotal > 0 && destinations.length > 0) {
+        if (args.destination === undefined || !destinations.includes(args.destination)) return false;
+        destination = args.destination;
+    }
+    if (outsideTotal > 0) {
+        if (destination === undefined) {
+            // No legal retreat space (or the player withdrew everything the
+            // rules allow): eliminate the outside stack as in 14.1.
+            for (const kind of ["cav", "merc", "regular"] as const) {
+                let left = outside[kind];
+                for (const c of defenders) {
+                    const st = G.spaces[space].land[c];
+                    if (st === undefined) continue;
+                    const take = Math.min(left, st[kind]);
+                    if (take > 0) {
+                        takeLandUnitsFromStack(G, space, c, kind, take);
+                        left -= take;
+                    }
+                    cleanupLand(G, space, c);
+                    if (left === 0) break;
+                }
+            }
+            pushLog(G, `${outsideTotal} defender(s) are eliminated for want of a retreat.`);
+            if (!canWithdraw) captureLeaders(G, space, defenders, attacker);
+        } else {
+            for (const kind of ["cav", "merc", "regular"] as const) {
+                let left = outside[kind];
+                for (const c of defenders) {
+                    const st = G.spaces[space].land[c];
+                    if (st === undefined) continue;
+                    const move = Math.min(left, st[kind]);
+                    if (move > 0) {
+                        const targetStack = ensureLand(G, destination, c);
+                        const movedWalloons = kind === "regular" ? walloonsMoved(st, move) : 0;
+                        const provenance = takeLandUnitsFromStack(G, space, c, kind, move);
+                        addLandSourceCounts(targetStack, c, destination, provenance);
+                        targetStack[kind] += move;
+                        if (movedWalloons > 0) {
+                            targetStack.walloon = (targetStack.walloon ?? 0) + movedWalloons;
+                            if (st.walloon !== undefined) {
+                                const leftWalloons = st.walloon - movedWalloons;
+                                if (leftWalloons > 0) st.walloon = Math.min(leftWalloons, st.regular);
+                                else delete st.walloon;
+                            }
+                        }
+                        left -= move;
+                    }
+                    if (landCount(st) === 0) delete G.spaces[space].land[c];
+                }
+            }
+            if (!canWithdraw) moveLeaders(G, space, destination, defenderLeaders);
+        }
+    }
+    if (canWithdraw) {
+        pushLog(G, `${keepTotal} defender(s) withdraw into the fortifications.`);
+        for (const owner of defenders) {
+            recordLostBattleFormation(G, owner, space, defenderLeaders);
+        }
+    } else if (destination !== undefined) {
+        pushLog(G, `${powerLabel(defenderMajor)} retreats to ${SPACE_BY_ID[destination].name}.`);
+        for (const owner of defenders) {
+            recordLostBattleFormation(G, owner, destination, defenderLeaders);
+        }
+    }
+    const defendersAfter = totalLand(G, space, defenders);
+    const attackerLeft = totalLand(G, space, attackers);
+    if (isFortifiedSpace(G, space) && !friendlyControlled(G, attacker, space) && attackerLeft > defendersAfter) {
+        addBesieger(G, space, attacker);
+        if (G.spaces[space].siege?.inside === undefined) {
+            G.spaces[space].siege!.inside = ownersWithLand(G, space).filter((c) => defenders.includes(c));
+        }
+        pushLog(G, `${SPACE_BY_ID[space].name} is under siege.`);
+    } else if (isFortifiedSpace(G, space) && attackerLeft > 0 && defendersAfter > 0 && G.spaces[from] !== undefined) {
+        // Not enough troops to besiege: the formation withdraws.
+        const st = G.spaces[space].land[attacker];
+        if (st !== undefined) {
+            const tgt = ensureLand(G, from, attacker);
+            addLandStackCounts(tgt, st, {controller: attacker, sourceLocation: space, targetLocation: from});
+            delete G.spaces[space].land[attacker];
+        }
+        moveLeaders(G, space, from, attackerLeaders);
+        pushLog(G, `${powerLabel(attacker)} cannot besiege ${SPACE_BY_ID[space].name} and withdraws.`);
+    }
+    delete G.pendingFieldRetreat;
+    return true;
 };
 
 export interface ReliefResult {

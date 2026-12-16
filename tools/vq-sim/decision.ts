@@ -127,6 +127,12 @@ export const decide = (
             return {move: "chooseConversionNullify", args: [{downgrade}]};
         }
     }
+    if (G.pendingFieldRetreat !== undefined) {
+        const destination = pick(G.pendingFieldRetreat.destinations, chaos, rng);
+        return destination === undefined
+            ? {move: "chooseFieldRetreat", args: [{}]}
+            : {move: "chooseFieldRetreat", args: [{destination}]};
+    }
     const stage = (ctx.activePlayers as Record<string, string> | undefined)?.[seat];
     if (stage !== undefined) {
         const staged = stageDecision(G, ctx, seat, power, stage, chaos, rng);

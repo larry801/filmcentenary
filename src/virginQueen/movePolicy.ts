@@ -8,6 +8,9 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
         return "请先完成当前海军行动的拦截与战斗。";
     }
     if (G.pendingWithdraw && move !== "chooseWithdraw") return "请先决定是否退入要塞。";
+    if (G.pendingFieldRetreat !== undefined && move !== "chooseFieldRetreat") {
+        return "请先选择野战战败后的撤退。";
+    }
     if (G.pendingContinue && !["continueMove", "stopContinue"].includes(move)) return "请先完成撤退后的移动选择。";
     // Rule 15.2: after a lost relief battle the relief power must choose how
     // many units stay inside.  The choice is mandatory, so it cannot be left

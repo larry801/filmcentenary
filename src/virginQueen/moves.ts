@@ -192,6 +192,7 @@ import {
     beginConversionAllocation,
     conversionAllocationChoices,
     finishConversionAllocation,
+    applyFieldRetreat,
     advanceConversionQueue,
     autoResolvePendingConversion,
     eligibleScienceBonuses,
@@ -8254,6 +8255,20 @@ export const chooseWithdraw = (G: VQGame, ctx: Ctx, args: {withdraw: boolean}): 
         }
         pushLog(G, "Not enough troops to besiege the space; the formation returns.");
     }
+};
+
+/**
+ * Rule 14.1: after a lost field battle the defending major chooses how many
+ * and which units withdraw into the fortifications and where the rest retreat.
+ */
+export const chooseFieldRetreat = (
+    G: VQGame, ctx: Ctx, args: {destination?: string; keep?: Partial<LandStack>},
+): void | typeof INVALID_MOVE => {
+    if (moveError(G, "chooseFieldRetreat", args)) return INVALID_MOVE;
+    const pending = G.pendingFieldRetreat;
+    if (pending === undefined) return INVALID_MOVE;
+    if (ownerOf(G, pending.defenderMajor) === undefined || ownerOf(G, pending.defenderMajor) !== ctx.playerID) return INVALID_MOVE;
+    if (!applyFieldRetreat(G, args)) return INVALID_MOVE;
 };
 
 export const continueMove = (G: VQGame, ctx: Ctx, args: {to: string}): void | typeof INVALID_MOVE => {

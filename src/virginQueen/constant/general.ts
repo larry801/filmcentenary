@@ -1095,6 +1095,22 @@ export interface VQGame {
         transported?: boolean;
     };
     pendingReliefSplit?: {space: string; from: string; power: Power; keepLimit: number; pUnits: number};
+    /**
+     * Rule 14.1: after a field battle the defender chooses how many (and
+     * which) units withdraw into fortifications and the retreat destination.
+     */
+    pendingFieldRetreat?: {
+        space: string;
+        from: string;
+        attacker: Power;
+        attackers: Controller[];
+        defenders: Controller[];
+        defenderMajor: Power;
+        defenderLeaders: string[];
+        attackerLeaders: string[];
+        canWithdraw: boolean;
+        destinations: string[];
+    };
     /** `unitPower` owns the moving stack; it may be an ally of `power` (rule 13.4 + 9.1). */
     pendingContinue?: {power: Power; unitPower?: Controller; origin: string; space: string; units: LandStack; leaders: string[]};
     pendingIntercept?: {power: Power; defender: Power; from: string; to: string; phase: "field" | "naval"; attackers: Controller[]; attempted: string[]; succeeded: boolean; transported?: boolean};
