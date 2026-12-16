@@ -323,7 +323,7 @@ export const S1880_SCENARIO: ScenarioDef = {
     "OT is dealt one additional card in every prep phase of this scenario (`extraPrepCards.OT = 1`).",
     "Berlin Conference: at the start of the scenario, set aside five random action cards plus the Berlin Conference mandatory event, shuffle the six and place them on top of the deck.",
     "The printed RU list gives 'Russian Far East: 1 EF' twice (once before the Central Asia line, once after the ally-marker lines). Both are transcribed as printed; if the repeat is a typographical error the second entry should be dropped.",
-    "FR's government is not printed for this scenario, so `government` is left unset; note that `createEmptyPowerState` falls back to 'secondEmpire' for FR.",
+    "FR's government is not printed for this scenario; the display's removed cards treat the Franco-Prussian War and Paris Commune as past, so FR starts as the Third Republic (`government: \"thirdRepublic\"`), not the Second Empire's +1 GW budget.",
     "Power Projection (v1.1 Playbook p.5): UK 8, FR 4, RU 3, OT 0, AU 0, GE 0 - 'UK and FR dominate Power Projection'. The scenario stores those printed markers, except AU: 3.3.1 derives AU 1 from Croatia's port and the starting squadron, so the display keeps that value rather than the printed 0 so the first end-phase recompute cannot change it.",
     "UK India Stability marker starts on its stable side. UK Reserve Armies: N/A.",
     "Minor powers in the End Phase Build Box at the start: Egypt, Bosnia.",
