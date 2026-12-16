@@ -1115,6 +1115,21 @@ export interface VQGame {
         major?: Power;
         destinations?: string[];
     };
+    /** Rule 13.2: the adjacent enemy owner declares an intercepting formation. */
+    pendingLandIntercept?: {
+        active: Power;
+        from: string;
+        to: string;
+        unitPower: Controller;
+        stack: LandStack;
+        leaders: string[];
+        leadersOnly: boolean;
+        candidates: {space: string; power: Power}[];
+        current?: {space: string; power: Power};
+        succeededPower?: Power;
+        skippedPowers?: Power[];
+        intercepted: boolean;
+    };
     /** All fleets have moved simultaneously; resolve each destination before another action. */
     pendingNavalMoves?: {power: Power; arrivals: {from: string; to: string; destinationHadEnemy: boolean; destinationHadFriendly?: boolean}[]};
     pendingWithdraw?: {

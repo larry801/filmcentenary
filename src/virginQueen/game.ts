@@ -21,6 +21,7 @@ import {
     chooseWithdraw,
     chooseFieldRetreat,
     chooseLandAvoid,
+    chooseLandIntercept,
     continueMove,
     stopContinue,
     proposeBetroth,
@@ -303,6 +304,7 @@ const choiceStages = reviewedStages({
     withdrawChoice: {moves: {...conversionChoiceMoves, chooseWithdraw}},
     fieldRetreatChoice: {moves: {...conversionChoiceMoves, chooseFieldRetreat}},
     landAvoidChoice: {moves: {...conversionChoiceMoves, chooseLandAvoid}},
+    landInterceptChoice: {moves: {...conversionChoiceMoves, chooseLandIntercept}},
     respondBetroth: {moves: {...conversionChoiceMoves, acceptBetroth, rejectBetroth}},
     // Spring-only: choose a returning naval leader's home port. Home card,
     // HRE preference and ending the turn stay available so automated clients
@@ -621,6 +623,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
         chooseWithdraw,
         chooseFieldRetreat,
         chooseLandAvoid,
+        chooseLandIntercept,
         chooseReliefSplit,
         chooseReliefWithhold,
         chooseIrishLoss,
