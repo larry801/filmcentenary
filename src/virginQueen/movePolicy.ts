@@ -17,6 +17,9 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
     if (G.pendingFieldCards !== undefined && move !== "chooseFieldBattleCard") {
         return "请先完成野战战斗牌声明。";
     }
+    if (G.pendingAssaultCards !== undefined && move !== "chooseAssaultCard") {
+        return "请先完成攻城战斗牌声明。";
+    }
     if (G.pendingContinue && !["continueMove", "stopContinue"].includes(move)) return "请先完成撤退后的移动选择。";
     // Rule 15.2: after a lost relief battle the relief power must choose how
     // many units stay inside.  The choice is mandatory, so it cannot be left
@@ -90,9 +93,9 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
     // boardgame.io turn/stage guard still keeps ordinary clients from playing
     // cards mid-battle (only the responding player is active, in
     // `battleChoice`).
-    const battleMoves = ["chooseBattle", "chooseTutorialEvent", "chooseMajorActivation", "choosePiracy", "chooseWorldPiracy", "respondAction", "chooseInterception", "chooseNavalAvoid", "chooseNavalRetreat", "chooseLandAvoid", "chooseLandIntercept", "chooseFieldBattleCard"];
+    const battleMoves = ["chooseBattle", "chooseTutorialEvent", "chooseMajorActivation", "choosePiracy", "chooseWorldPiracy", "respondAction", "chooseInterception", "chooseNavalAvoid", "chooseNavalRetreat", "chooseLandAvoid", "chooseLandIntercept", "chooseFieldBattleCard", "chooseAssaultCard"];
     if ((G.pendingBattle !== undefined && move !== "playCard" && !battleMoves.includes(move)) ||
-        ((G.pendingTutorialEvent || G.pendingActivation || G.pendingPiracy || G.pendingWorldPiracy || G.pendingAction || G.pendingIntercept || G.pendingNavalAvoid || G.pendingNavalRetreat || G.pendingLandAvoid || G.pendingLandIntercept || G.pendingFieldCards) && !battleMoves.includes(move))) return "请先完成当前响应。";
+        ((G.pendingTutorialEvent || G.pendingActivation || G.pendingPiracy || G.pendingWorldPiracy || G.pendingAction || G.pendingIntercept || G.pendingNavalAvoid || G.pendingNavalRetreat || G.pendingLandAvoid || G.pendingLandIntercept || G.pendingFieldCards || G.pendingAssaultCards) && !battleMoves.includes(move))) return "请先完成当前响应。";
     return undefined;
 };
 

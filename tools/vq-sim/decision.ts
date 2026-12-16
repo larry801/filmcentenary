@@ -31,7 +31,7 @@ import {eventTargetOptions} from "../../src/virginQueen/eventTargets";
 import {abjurationOffers} from "../../src/virginQueen/abjuration";
 import {
     catholicLeagueSpaceOptions, eligibleScienceBonuses, homeCardChoiceRequired, hreReligiousPreferenceRequired, landNeighbors, legalTargets,
-    legalWinterLandReturnOptions, legalWinterLandReturnUnits, rebellionTargets, conversionAllocationChoices, interceptLeaders, fieldCardChoices,
+    legalWinterLandReturnOptions, legalWinterLandReturnUnits, rebellionTargets, conversionAllocationChoices, interceptLeaders, fieldCardChoices, assaultCardChoices,
 } from "../../src/virginQueen/util";
 import {passBlockReasons} from "../../src/virginQueen/moves";
 import {defaultFormation, landMoveIssue, springMoveIssue, transportMoveIssue} from "../../src/virginQueen/movement";
@@ -301,6 +301,12 @@ const stageDecision = (
             if (pending === undefined || pending.responder === undefined) return undefined;
             const choices = fieldCardChoices(G, pending.responder);
             return {move: "chooseFieldBattleCard", args: [{choice: choices[0] ?? "done"}]};
+        }
+        case "assaultCardsChoice": {
+            const pending = G.pendingAssaultCards;
+            if (pending === undefined || pending.responder === undefined) return undefined;
+            const choices = assaultCardChoices(G, pending.responder, pending.attacker, pending.defenders, pending.space);
+            return {move: "chooseAssaultCard", args: [{choice: choices[0] ?? "done"}]};
         }
         case "worldPiracyChoice": {
             const options = M.worldPiracyChoices(G);

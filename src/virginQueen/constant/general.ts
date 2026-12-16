@@ -1128,6 +1128,15 @@ export interface VQGame {
         responder?: Power;
         cards: Partial<Record<Power, string[]>>;
     };
+    /** Rule 15.1 steps 5-6: attacker and defenders declare assault Combat cards. */
+    pendingAssaultCards?: {
+        space: string;
+        attacker: Power;
+        defenders: Controller[];
+        remaining: Power[];
+        responder?: Power;
+        cards: Partial<Record<Power, string[]>>;
+    };
     /** Rule 13.2: the adjacent enemy owner declares an intercepting formation. */
     pendingLandIntercept?: {
         active: Power;

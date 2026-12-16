@@ -10,7 +10,7 @@ import {chooseBattle} from "./combat";
 import {chooseTutorialEvent} from "./tutorialEvents";
 import {choosePiracy} from "./piracy";
 import {chooseInterception} from "./interception";
-import {arriveLeaders, autoResolveMinorIntervention, autoResolveMinorWarDeclarations, autoResolveMoriscoUnrest, autoResolvePendingConversion, autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices, checkImmediateVictory, checkVictory, chooseFieldBattleCard, chooseReliefSplit, chooseReliefWithhold, dealYear, pushLog, resolvePendingCatholicLeague, resolvePendingHreReplacement, restorePatrons, setupGame, winter} from "./util";
+import {arriveLeaders, autoResolveMinorIntervention, autoResolveMinorWarDeclarations, autoResolveMoriscoUnrest, autoResolvePendingConversion, autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices, checkImmediateVictory, checkVictory, chooseAssaultCard, chooseFieldBattleCard, chooseReliefSplit, chooseReliefWithhold, dealYear, pushLog, resolvePendingCatholicLeague, resolvePendingHreReplacement, restorePatrons, setupGame, winter} from "./util";
 import {
     assault,
     autoInterceptionOrder,
@@ -304,6 +304,7 @@ const choiceStages = reviewedStages({
     withdrawChoice: {moves: {...conversionChoiceMoves, chooseWithdraw}},
     fieldRetreatChoice: {moves: {...conversionChoiceMoves, chooseFieldRetreat}},
     fieldCardsChoice: {moves: {...conversionChoiceMoves, chooseFieldBattleCard}},
+    assaultCardsChoice: {moves: {...conversionChoiceMoves, chooseAssaultCard}},
     landAvoidChoice: {moves: {...conversionChoiceMoves, chooseLandAvoid}},
     landInterceptChoice: {moves: {...conversionChoiceMoves, chooseLandIntercept}},
     respondBetroth: {moves: {...conversionChoiceMoves, acceptBetroth, rejectBetroth}},
@@ -624,6 +625,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
         chooseWithdraw,
         chooseFieldRetreat,
         chooseFieldBattleCard,
+        chooseAssaultCard,
         chooseLandAvoid,
         chooseLandIntercept,
         chooseReliefSplit,
