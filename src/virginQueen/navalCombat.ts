@@ -199,7 +199,9 @@ export const navalRetreatCandidates = (
         .sort((a, b) => Number(SPACE_BY_ID[b] !== undefined) - Number(SPACE_BY_ID[a] !== undefined));
 
 /** Move a retreating stack to an adjacent legal location; eliminate it if none. */
-export const retreatNaval = (G: VQGame, location: string, owners: Controller[], portAttacker = false): boolean => {
+export const retreatNaval = (
+    G: VQGame, location: string, owners: Controller[], portAttacker = false, destination?: string,
+): boolean => {
     const candidates = navalRetreatCandidates(G, location, owners, portAttacker);
     if (candidates.length === 0) {
         for (const owner of owners) {
@@ -220,7 +222,7 @@ export const retreatNaval = (G: VQGame, location: string, owners: Controller[], 
         pushLog(G, `${owners.join("/")} naval force is eliminated (no retreat).`);
         return false;
     }
-    const destination = candidates[0];
+    const chosen = destination !== undefined && candidates.includes(destination) ? destination : candidates[0];
     for (const owner of owners) {
         const source = stackAt(G, location, owner);
         if (source === undefined) continue;
@@ -228,15 +230,95 @@ export const retreatNaval = (G: VQGame, location: string, owners: Controller[], 
         delete navalAt(G, location)[owner];
         for (const entry of provenance) {
             for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
-                if (entry[kind] > 0) addNavalUnitsWithSource(G, destination, owner, kind, entry[kind], entry.owner, entry.origin);
+                if (entry[kind] > 0) addNavalUnitsWithSource(G, chosen, owner, kind, entry[kind], entry.owner, entry.origin);
             }
         }
     }
     const leaders = leadersAt(G, location).filter((id) => leaderIsNaval(id) &&
         leaderPower(G, id) !== undefined && owners.includes(leaderPower(G, id)!));
-    if (leaders.length > 0) moveLeaders(G, location, destination, leaders);
-    if (owners.includes("spain") && G.armada?.location === location) G.armada.location = destination;
-    pushLog(G, `${owners.join("/")} naval force retreats to ${SPACE_BY_ID[destination]?.name ?? destination}.`);
+    if (leaders.length > 0) moveLeaders(G, location, chosen, leaders);
+    if (owners.includes("spain") && G.armada?.location === location) G.armada.location = chosen;
+    pushLog(G, `${owners.join("/")} naval force retreats to ${SPACE_BY_ID[chosen]?.name ?? chosen}.`);
+    return true;
+};
+
+/** One Rule 16.1 naval avoid-battle roll. */
+const navalAvoidAttempt = (G: VQGame, ctx: Ctx, location: string, enemy: Power): {success: boolean; total: number} => {
+    const stack = stackAt(G, location, enemy);
+    const armadaHere = enemy === "spain" && G.armada?.location === location;
+    const galleonPenalty = MEDITERRANEAN.has(location) &&
+        ((stack !== undefined && stack.galleon + stack.racebuilt > 0) || armadaHere) ? -1 : 0;
+    const telescope = G.powers[enemy].scienceBonuses.includes("telescope") ? 1 : 0;
+    const modifier = bestBattle(G, location, [enemy], "naval") + galleonPenalty + telescope;
+    involve(ctx, enemy);
+    const dice = roll(ctx, 2);
+    const total = dice[0] + dice[1] + modifier;
+    pushLog(G, `${powerLabel(enemy)} naval avoid battle at ${location}: [${dice.join(",")}] + ${modifier} = ${total}.`);
+    return {success: total >= 9, total};
+};
+
+/**
+ * Rule 16.1 step 5: the enemy fleet may choose whether to attempt avoid
+ * battle and designates the destination before rolling.  A seatless power
+ * (headless or uncontrolled) keeps the automatic first-candidate behaviour.
+ */
+export const advanceNavalAvoid = (G: VQGame, ctx: Ctx): boolean => {
+    const pending = G.pendingNavalAvoid;
+    if (pending === undefined) return false;
+    while (pending.enemies.length > 0) {
+        const enemy = pending.enemies[0];
+        const stack = stackAt(G, pending.location, enemy);
+        const armadaHere = enemy === "spain" && G.armada?.location === pending.location;
+        if ((stack === undefined || navalCount(stack) === 0) && !armadaHere) {
+            pending.enemies.shift();
+            continue;
+        }
+        const candidates = navalRetreatCandidates(G, pending.location, [enemy]);
+        if (candidates.length === 0) {
+            pending.enemies.shift();
+            continue;
+        }
+        const owner = ownerOf(G, enemy);
+        if (owner === undefined) {
+            pending.enemies.shift();
+            if (navalAvoidAttempt(G, ctx, pending.location, enemy).success) {
+                retreatNaval(G, pending.location, [enemy]);
+                pushLog(G, `${powerLabel(enemy)} avoids naval battle.`);
+            }
+            continue;
+        }
+        pending.defender = enemy;
+        pending.candidates = candidates;
+        eventsOf(ctx).setActivePlayers({value: {[owner]: "navalAvoidChoice"}});
+        return true;
+    }
+    delete G.pendingNavalAvoid;
+    return false;
+};
+
+/** Apply the current fleet's avoid decision (validated by caller for seat + choice). */
+export const resolveNavalAvoidChoice = (
+    G: VQGame, ctx: Ctx, args: {attempt: boolean; destination?: string},
+): boolean => {
+    const pending = G.pendingNavalAvoid;
+    if (pending === undefined || pending.defender === undefined) return false;
+    if (typeof args.attempt !== "boolean") return false;
+    if (args.attempt && (args.destination === undefined || !(pending.candidates ?? []).includes(args.destination))) {
+        return false;
+    }
+    const enemy = pending.defender;
+    pending.enemies = pending.enemies.filter((candidate) => candidate !== enemy);
+    delete pending.defender;
+    delete pending.candidates;
+    if (args.attempt) {
+        const attempt = navalAvoidAttempt(G, ctx, pending.location, enemy);
+        if (attempt.success) {
+            retreatNaval(G, pending.location, [enemy], false, args.destination);
+            pushLog(G, `${powerLabel(enemy)} avoids naval battle.`);
+        }
+    } else {
+        pushLog(G, `${powerLabel(enemy)} declines to avoid battle in ${pending.location}.`);
+    }
     return true;
 };
 
@@ -249,23 +331,19 @@ export const attemptNavalAvoidBattle = (G: VQGame, ctx: Ctx, active: Power, loca
             navalCount(stackAt(G, location, owner)) > 0)
         .sort((a, b) => POWER_INDEX[a as Power] - POWER_INDEX[b as Power]) as Power[];
     if (G.armada?.location === location && atWar(G, active, "spain") && !enemies.includes("spain")) enemies.push("spain");
+    if (ctx.events?.setActivePlayers !== undefined) {
+        if (enemies.length > 0) {
+            G.pendingNavalAvoid = {active, location, enemies: [...enemies]};
+            advanceNavalAvoid(G, ctx);
+        }
+        return [];
+    }
     for (const enemy of enemies) {
         const candidates = navalRetreatCandidates(G, location, [enemy]);
         if (candidates.length === 0) continue;
         const stack = stackAt(G, location, enemy);
         if (stack === undefined && !(enemy === "spain" && G.armada?.location === location)) continue;
-        // Rule 16.1 step 5: the −1 applies if a galleon, race-built galleon,
-        // or the Armada is present in a Mediterranean sea zone.
-        const armadaHere = enemy === "spain" && G.armada?.location === location;
-        const galleonPenalty = MEDITERRANEAN.has(location) &&
-            ((stack !== undefined && stack.galleon + stack.racebuilt > 0) || armadaHere) ? -1 : 0;
-        const telescope = G.powers[enemy].scienceBonuses.includes("telescope") ? 1 : 0;
-        const modifier = bestBattle(G, location, [enemy], "naval") + galleonPenalty + telescope;
-        involve(ctx, enemy);
-        const dice = roll(ctx, 2);
-        const total = dice[0] + dice[1] + modifier;
-        pushLog(G, `${powerLabel(enemy)} naval avoid battle at ${location}: [${dice.join(",")}] + ${modifier} = ${total}.`);
-        if (total < 9) continue;
+        if (!navalAvoidAttempt(G, ctx, location, enemy).success) continue;
         retreatNaval(G, location, [enemy]);
         avoided.push(enemy);
         pushLog(G, `${powerLabel(enemy)} avoids naval battle.`);
@@ -592,7 +670,10 @@ export const resolveNavalCombatEnemy = (G: VQGame, ctx: Ctx, location: string, a
 
 /** Resolve all naval combats in impulse order (used where no interactive order is needed). */
 export const resolveNavalCombat = (G: VQGame, ctx: Ctx, location: string, attacker: Power, intercepted = false, avoidDone = false): void => {
-    if (!intercepted && !avoidDone) attemptNavalAvoidBattle(G, ctx, attacker, location);
+    if (!intercepted && !avoidDone) {
+        attemptNavalAvoidBattle(G, ctx, attacker, location);
+        if (G.pendingNavalAvoid !== undefined) return;
+    }
     for (const enemy of navalEnemies(G, location, attacker)) {
         if (presentAt(G, location, [attacker]) === 0) break;
         resolveNavalCombatEnemy(G, ctx, location, attacker, enemy);
