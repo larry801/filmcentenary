@@ -67,6 +67,24 @@ describe("rule 13.3 interactive land avoid battle", () => {
         expect(landCount(G.spaces.amiens.land.england)).toBe(1);
     });
 
+    it("uses only the chosen leaders' best battle rating in the avoid roll", () => {
+        const G = game();
+        prepare(G);
+        for (const space of Object.values(G.spaces)) space.leaders = space.leaders.filter((id) => id !== "leicester");
+        G.spaces.amiens.leaders.push("leicester");
+        G.leaders.leicester.location = "amiens";
+        expect(moveLand(G, context(), {from: "paris", to: "amiens", units: {regular: 2}, leaders: []})).toBeUndefined();
+
+        expect(chooseLandAvoid(G, context([4, 4], "2"), {
+            attempt: true, destination: "mons", units: {regular: 2}, leaders: ["leicester"],
+        })).toBeUndefined();
+
+        // 4 + 4 + Leicester's battle rating 1 = 9: a success the bare dice could not reach.
+        expect(G.log.join("\n")).toContain("avoid-battle at Amiens: [4,4] + 1 = 9");
+        expect(landCount(G.spaces.mons.land.england)).toBe(2);
+        expect(G.spaces.mons.leaders).toContain("leicester");
+    });
+
     it("rejects selecting more units than the stack and accepts declining", () => {
         const G = game();
         prepare(G);
