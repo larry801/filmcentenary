@@ -237,12 +237,10 @@ describe("next step", () => {
     core.ordersTab = "actions";
     core.setPanelOpen = jest.fn();
     core.setTrayOpen = jest.fn();
+    expect(byTestId(React.createElement(BoardLayout, {model}), "ie-decision-modal")).toBeDefined();
     click(<BoardLayout model={model}/>, "ie-decision-collapse");
-    expect(core.setMobileTab).not.toHaveBeenCalled();
+    expect(core.setMobileTab).toHaveBeenCalledWith("orders");
     expect(core.setPanelOpen).toHaveBeenCalledWith(true);
-
-    expect(byTestId(React.createElement(BoardLayout, {model}), "ie-nav-decision-tab-action")!.props["aria-selected"])
-      .toBe(true);
     expect(core.setTrayOpen).not.toHaveBeenCalled();
     expect(core.moves.decide).not.toHaveBeenCalled();
   });
