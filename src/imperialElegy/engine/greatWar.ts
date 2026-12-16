@@ -33,7 +33,7 @@ import {
   setSpaceControl,
   displacementTargetForLoc,
   keyTypeForPower,
-  dominatedFlashpoints,
+  flashpointController,
 } from "./rules";
 import {closeDecision, decision, openDecision, option} from "./pending";
 import {counterRemaining, hasCounterFor, ukArmyCounterRemaining} from "./counters";
@@ -458,6 +458,12 @@ export const resolveItalyOttomanTerritoryChoice = (
  */
 export interface ItalyTableOptions {
   interactive?: boolean;
+  /**
+   * 22.1: the Italy Flashpoint dominator's optional -2 DRM for this roll. In the
+   * live interactive path the dominator is asked ("apply" or "decline"); the
+   * answer is passed back here so the table resolves with that choice.
+   */
+  dominatorDrm?: "apply" | "decline";
 }
 
 /** Keep the 22.1/22.3.1 roll for the public result dialog (every narrative row included). */
@@ -559,13 +565,36 @@ export const italyTable = (
     }
     return true;
   }
-  const raw = die(ctx, 6);
   // 22.1: "DRMs: The player who dominates the Italy Flashpoint may apply a -2
-  // DRM" — read live, since the flag was written nowhere. The dominator's may is
-  // automatic: a lower roll either removes the card (A Lost Dream, which keeps
-  // Italy split) or leaves it standing.
-  const drm = dominatedFlashpoints(G, actor).includes("italy") ? -2 : 0;
-  if (drm === -2) reviewDefault(G, actor, "22.1", "italy-drm", `${raw} − 2 = ${raw + drm}`);
+  // DRM" — the dominator is whoever lives controls the Flashpoint, not
+  // necessarily the active roller. In the live interactive path that player is
+  // asked whether to apply it; a deterministic call applies it when dominated.
+  const italyDominator = flashpointController(G, "italy")[0] ?? null;
+  if (
+    options.interactive === true && italyDominator !== null &&
+    options.dominatorDrm !== "apply" && options.dominatorDrm !== "decline"
+  ) {
+    openDecision(
+      G,
+      ctx,
+      decision(
+        "italyDominatorDrm",
+        italyDominator,
+        `${POWER_DEFS[italyDominator].name} dominates the Italy Flashpoint: apply a −2 DRM to ${POWER_DEFS[actor].name}'s roll on the Italian Minor Power Table?`,
+        [
+          option("apply", "Apply the −2 DRM", undefined, false, "应用 −2 DRM"),
+          option("decline", "Do not apply it", undefined, false, "不应用修正"),
+        ],
+        {actor, required: true},
+        undefined,
+        `${POWER_DEFS[italyDominator].nameZh}支配意大利热点：是否对${POWER_DEFS[actor].nameZh}的意大利小国表掷骰应用 −2 DRM？`,
+      ),
+    );
+    return false;
+  }
+  const drm = options.dominatorDrm === "apply" || (options.dominatorDrm === undefined && italyDominator !== null) ? -2 : 0;
+  const raw = die(ctx, 6);
+  if (options.dominatorDrm === undefined && drm === -2) reviewDefault(G, italyDominator ?? actor, "22.1", "italy-drm", `${raw} − 2 = ${raw + drm}`);
   const roll = raw + drm;
   if (roll <= 0) {
     // 22.1: "A Lost Dream" — remove the Italy card from the game.
@@ -658,6 +687,8 @@ export const italyTable = (
       return false;
     }
     applyInternalItalianWar(G);
+    // 22.1.3: after the Internal Italian War gain, roll if a minor now holds 3+ Italian keys.
+    checkItalianUnification(G, ctx, actor);
     return true;
   }
   recordItalyTableRoll(G, actor, "minor", raw, drm,
@@ -692,6 +723,25 @@ export const italyTable = (
   return true;
 };
 
+/**
+ * 22.1: answer the Italy Flashpoint dominator's optional -2 DRM decision and
+ * resume the Minor Power Table roll with the chosen DRM.
+ */
+export const resolveItalyDominatorDrmChoice = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  pending: PendingDecision,
+  choice: string,
+): boolean => {
+  if (pending.kind !== "italyDominatorDrm") return false;
+  if (choice !== "apply" && choice !== "decline") return false;
+  const actor = pending.context?.actor;
+  if (!isPower(actor)) return false;
+  G.pending = null;
+  italyTable(G, ctx, actor, {interactive: true, dominatorDrm: choice});
+  return true;
+};
+
 export const italianUnificationRoll = (G: ImperialElegyState, ctx: Ctx, actor: Power): boolean => {
   if (G.persistent.italyUnified) return false;
   const italian = Object.values(SPACES).filter((s) => s.flashpoints?.includes("italy"));
@@ -714,12 +764,14 @@ export const italianUnificationRoll = (G: ImperialElegyState, ctx: Ctx, actor: P
 };
 
 /**
- * 22.1.3: a minor holding 3+ Italian keys rolls for Unification instead of
- * unifying; 13.2.1's step and this shortcut each roll once per turn.
+ * 22.1.3 only: after an Internal Italian War the chosen minor takes its free
+ * key, and "If Sardinia-Piedmont or the Kingdom of the Two Sicilies now
+ * controls 3 or more Italian keys, roll for Italian Unification."  This is the
+ * only printed trigger besides 22.1.4's wave and 13.2.1's war victory; it is
+ * not repeated at action-impulse ends.
  */
 export const checkItalianUnification = (G: ImperialElegyState, ctx: Ctx, actor?: Power): boolean => {
   if (G.persistent.italyUnified) return false;
-  if (G.flags.italianUnificationRolledTurn === G.turn) return false;
   const italian = Object.values(SPACES).filter((s) => s.flashpoints?.includes("italy"));
   // 22.1.3: "If Sardinia-Piedmont or the Kingdom of the Two Sicilies now
   // controls 3 or more Italian keys" — one minor alone must hold the three, as
@@ -733,9 +785,7 @@ export const checkItalianUnification = (G: ImperialElegyState, ctx: Ctx, actor?:
   }
   const bestMinor = Math.max(0, ...perMinor.values());
   if (bestMinor < 3) return false;
-  if (italianUnificationRoll(G, ctx, actor ?? G.activePower)) return true;
-  G.flags.italianUnificationRolledTurn = G.turn;
-  return false;
+  return italianUnificationRoll(G, ctx, actor ?? G.activePower);
 };
 
 export const unifyItaly = (G: ImperialElegyState, ctx: Ctx, actor: Power): void => {
@@ -2409,7 +2459,10 @@ export const crisisRoll = (
 ): CrisisOutcome => {
   if (G.gw?.active) return "outbreak";
   const def = crisisIncitingFor(inciting === "" ? null : inciting);
-  const drm = Number(G.flags.crisisDrm ?? 0);
+  // Playbook #105: "if world tension reaches 5 through the play of this card,
+  // the GW will occur no matter the crisis roll."  So a leftover A067 +2 DRM
+  // (or any other crisis DRM) does not apply to Impulsive Ruler's crisis roll.
+  const drm = inciting === "IE-A105" ? 0 : Number(G.flags.crisisDrm ?? 0);
   G.flags.crisisDrm = 0;
   // For the two-roll rows the *last* printed row carries the result: the Black
   // Hand's step 1 rolls the target (the incident), step 2 the terrorism result;

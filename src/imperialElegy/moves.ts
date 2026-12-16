@@ -303,6 +303,7 @@ import {
   checkItalianUnification,
   resolveItalyNavalBase,
   resolveItalyOttomanTerritoryChoice,
+  resolveItalyDominatorDrmChoice,
   setGwOrderChoice,
 } from "./engine/greatWar";
 import {addItalyMpit, setItalyAllianceBox} from "./engine/italyEntry";
@@ -556,7 +557,9 @@ const finishImpulse = (G: ImperialElegyState, ctx: Ctx): void => {
   G.impulseCardCp = null;
     G.cpRemaining = 0;
     checkGermanUnification(G, ctx);
-    checkItalianUnification(G, ctx, G.activePower);
+    // Italian unification rolls only follow their printed triggers (13.2.1 war
+    // victory, 22.1.3 Internal Italian War, 22.1.4 Nationalist Wave); there is
+    // no impulse-end re-check here.
     if (resolveAutoVictory(G)) return;
     const withCards = POWERS.filter((p) => G.powers[p].hand.length > 0 && !G.passed.includes(p));
     if (G.passed.length >= POWERS.length || withCards.length === 0) {
@@ -5190,8 +5193,6 @@ const resolveItalianWarVictory = (
     });
   }
   const unified = italianUnificationRoll(G, ctx, war.attacker);
-  // Keeps the action phase's 3-key auto-check from undoing a failed 13.2.1 roll in the same turn (the printed procedure rolls once per trigger).
-  if (!unified) G.flags.italianUnificationRolledTurn = G.turn;
   return unified;
 };
 
@@ -6400,6 +6401,8 @@ const resolvePendingDecision = (G: ImperialElegyState, ctx: Ctx, optionId: strin
     }
     G.pending = null;
     applyInternalItalianWar(G, optionId);
+    // 22.1.3: roll unification if the chosen minor now controls 3+ Italian keys.
+    checkItalianUnification(G, ctx, pending.power);
     finalizePendingCard(G, ctx);
     return undefined;
   }
@@ -6416,6 +6419,13 @@ const resolvePendingDecision = (G: ImperialElegyState, ctx: Ctx, optionId: strin
   if (pending.kind === "italianNationalistWave") {
     // 22.1.4: choose the minor, then its two keys, then roll unification.
     if (!resolveItalianNationalistWaveChoice(G, ctx, pending, optionId)) return INVALID_MOVE;
+    if (G.pending === null) finalizePendingCard(G, ctx);
+    return undefined;
+  }
+  if (pending.kind === "italyDominatorDrm") {
+    // 22.1: the Italy Flashpoint dominator answers the optional -2 DRM and the
+    // Minor Power Table roll resumes with the chosen DRM.
+    if (!resolveItalyDominatorDrmChoice(G, ctx, pending, optionId)) return INVALID_MOVE;
     if (G.pending === null) finalizePendingCard(G, ctx);
     return undefined;
   }
@@ -6832,6 +6842,8 @@ const declinePendingDecision = (G: ImperialElegyState, ctx: Ctx): string | void 
     if (!first) return INVALID_MOVE;
     G.pending = null;
     applyInternalItalianWar(G, first.id);
+    // 22.1.3: roll unification if the chosen minor now controls 3+ Italian keys.
+    checkItalianUnification(G, ctx, pending.power);
     finalizePendingCard(G, ctx);
     return undefined;
   }
@@ -6864,6 +6876,12 @@ const declinePendingDecision = (G: ImperialElegyState, ctx: Ctx): string | void 
       if (!first || !resolveItalianNationalistWaveChoice(G, ctx, current, first.id)) return INVALID_MOVE;
       current = G.pending;
     }
+    if (G.pending === null) finalizePendingCard(G, ctx);
+    return undefined;
+  }
+  if (pending.kind === "italyDominatorDrm") {
+    // 22.1: declining the dominator's optional DRM takes the no-DRM answer.
+    if (!resolveItalyDominatorDrmChoice(G, ctx, pending, "decline")) return INVALID_MOVE;
     if (G.pending === null) finalizePendingCard(G, ctx);
     return undefined;
   }

@@ -147,6 +147,7 @@ export const MANDATORY_PENDING_KINDS: ReadonlySet<string> = new Set([
   "italianInternalWar",
   "italianPetition",
   "italianNationalistWave",
+  "italyDominatorDrm",
   "italyNavalBase",
   "italyOttomanWar",
   // 29.3: the free-redeployment destination must be named; decline is refused.

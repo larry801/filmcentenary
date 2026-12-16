@@ -1104,6 +1104,8 @@ export const PENDING_KINDS = [
   "italianPetition",
   /** 22.1.4: choose the minor and the two Italian keys it gains. */
   "italianNationalistWave",
+  /** 22.1: the Italy Flashpoint dominator may apply the optional -2 DRM. */
+  "italyDominatorDrm",
   /** 22.3.1 result 3–4: choose an uncontrolled naval base for Italy. */
   "italyNavalBase",
   /** 22.3.1 result 7+: choose Tunisia or Libya after the Ottoman war roll. */

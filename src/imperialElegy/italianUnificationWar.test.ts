@@ -133,7 +133,6 @@ describe("13.2.1 Italian war of unification", () => {
     expect(G.spaces.lombardy.ally).toBe("FR");
     expect(G.persistent.italyUnified).toBeFalsy();
     expect(G.flags.italyUnificationMpitCp).toBeUndefined();
-    expect(G.flags.italianUnificationRolledTurn).toBe(G.turn);
   });
 
   test("a successful roll unifies Italy and grants the 2 free MPIT CP", () => {
