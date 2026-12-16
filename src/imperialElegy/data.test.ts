@@ -54,17 +54,28 @@ test("deck entry decades follow the printed decade bands", () => {
   expect(ACTION_CARDS.find((c) => c.number === 100)!.entry).toBe("1900s");
 });
 
-test("reconstructed cards", () => {
+test("supplemental original scans replace the text-only card faces", () => {
   const wilhelm = ACTION_CARDS.find((c) => c.number === 82)!;
   expect(wilhelm.cp).toBe(2);
   expect(wilhelm.type).toBe("mandatory");
   expect(wilhelm.entry).toBe("1880s");
+  expect(wilhelm.image).toBe("cards/action-082.jpg");
+  expect(wilhelm.reminderFor).toBe("GE");
   expect(wilhelm.remove).toBeUndefined();
-  expect(JSON.stringify(wilhelm.effects)).toContain("IE-H-GE-1");
-  expect(JSON.stringify(wilhelm.effects)).toContain("removeThisCard");
+  expect(wilhelm.text).toContain("At the end of this turn remove the German home card Otto von Bismarck");
+  expect(wilhelm.text).toContain("Place this card in front of the German player as a reminder.");
+  expect(JSON.stringify(wilhelm.effects)).toContain("bismarckRemovalTurn");
+  expect(JSON.stringify(wilhelm.effects)).not.toContain("removeThisCard");
+
   const nationalRailroad = ACTION_CARDS.find((c) => c.number === 21)!;
   expect(nationalRailroad.title).toBe("National Railroad");
-  expect(nationalRailroad.correction).toBeTruthy();
+  expect(nationalRailroad.cp).toBe(3);
+  expect(nationalRailroad.image).toBe("cards/action-021.jpg");
+  expect(nationalRailroad.botBox).toEqual(["GE", "UK", "FR", "AU", "RU"]);
+  expect(nationalRailroad.text).toBe(
+    "If played into industrialization automatically increase your Industry by 1 during the end phase.",
+  );
+  expect(nationalRailroad.source).toBeTruthy();
 });
 
 test("setup quantities match the playbook", () => {
@@ -108,10 +119,13 @@ test("map data is closed and symmetric", () => {
 });
 
 test("asset manifest references published files", () => {
-  expect(manifest.counts.actionCards).toBe(98);
+  expect(manifest.counts.actionCards).toBe(100);
   expect(manifest.counts.homeCards).toBe(12);
   expect(manifest.counts.greatWarCards).toBe(10);
-  expect(manifest.counts.goals).toBe(48);
+  expect(manifest.counts.goals).toBe(49);
+  expect(manifest.assets.some((asset: any) => asset.published === "cards/action-021.jpg")).toBe(true);
+  expect(manifest.assets.some((asset: any) => asset.published === "cards/action-082.jpg")).toBe(true);
+  expect(manifest.assets.some((asset: any) => asset.published === "cards/goal-FR-22.png")).toBe(true);
   for (const asset of manifest.assets) {
     expect(fs.existsSync(path.join(__dirname, "../../public/imperial-elegy", asset.published))).toBe(true);
   }

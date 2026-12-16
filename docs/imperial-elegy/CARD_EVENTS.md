@@ -76,7 +76,7 @@
 | `IE-A018` | Socialist Musings | event | 1 | `choosePlayerStabilityOrCard` | choice |
 | `IE-A019` | Skilled Diplomats | event | 2 | `mpitChoice` | choice |
 | `IE-A020` | Diplomatic Incident | event | 1 | `removeAnyMinorAlliance` | choice |
-| `IE-A021` | National Railroad | event | 2 | `industry` | — |
+| `IE-A021` | National Railroad | event | 3 | 投入工业化时结束阶段自动 `industry` +1；事件模式无立即效果（OT 禁打） | — |
 | `IE-A022` | New Administration | event | 2 | `newAdministration` | choice |
 | `IE-A023` | New Rifles | response | 3 | `warLandDrm` | — |
 | `IE-A024` | New Artillery | response | 3 | `warLandDrm` | — |
@@ -137,7 +137,7 @@
 | `IE-A079` | Loose Grip | event | 3 | `looseGrip` | auto |
 | `IE-A080` | Machine Guns | event | 2 | `machineGuns` | — |
 | `IE-A081` | Conquest of Central Asia | event | 1 | `conquestCentralAsia` | auto |
-| `IE-A082` | Wilhelm II | mandatory | 2 | `removeCard` + `removeThisCard` | — |
+| `IE-A082` | Wilhelm II | mandatory | 2 | 回合结束时移除俾斯麦 `IE-H-GE-1`；自身留在德国玩家面前作提醒（`reminderFor`） | — |
 | `IE-A083` | Quagmire | event | 3 | `quagmire` | choice |
 | `IE-A084` | Nationalist Uprising | event | 3 | `nationalistUprising` | choice |
 | `IE-A085` | Hungarian Obstinacy | event | 2 | `auNoCitizenship` | — |

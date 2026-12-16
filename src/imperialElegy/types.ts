@@ -338,6 +338,11 @@ export interface PowerState {
   /** Industrialization card. */
   industryCard: CardId | null;
   autoIndustry: boolean;
+  /**
+   * Faceup reminder cards placed in front of this player (e.g. A082 Wilhelm II
+   * in front of Germany). Public information, kept out of discard/discard piles.
+   */
+  reminders?: CardId[];
   /** Generic persistent card flags, e.g. machineGuns. */
   flags: Record<string, number | boolean | string>;
   /** Wartime / GW bookkeeping. */

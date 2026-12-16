@@ -141,6 +141,9 @@ const PUBLIC_CARD_ARG_KEYS: ReadonlySet<string> = new Set([
   // drawn for a settled deal is announced "in full view of all players".
   "cardShownPublic",
   "dealCardDrawn",
+  "nationalRailroadEvent",
+  "reminderCardPlaced",
+  "bismarckRemoved",
 ]);
 
 /**
@@ -167,6 +170,7 @@ const SENSITIVE_PENDING_FLAGS = ["pendingCard", "pendingMandatory", "pendingResp
 /**
  * Great War card-order arrays that are private ordering: `discard` qualifies,
  * `combatCardsInFront` does not (cards in front of a player are public, 26.1).
+ * Reminder cards (`powers[].reminders`) are likewise faceup and public.
  * New hidden GW piles belong here.
  */
 const GW_PRIVATE_CARD_ORDERINGS = ["discard"] as const;

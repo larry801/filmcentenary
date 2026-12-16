@@ -1,6 +1,6 @@
 import {setupImperialElegy} from "./engine/setup";
 import {ImperialElegyGameDef} from "./game";
-import {playCard, resolvePending, declareWar, chooseWarAim, resolveWar, chooseGoal, endPhaseTurn} from "./moves";
+import {playCard, resolvePending, declareWar, chooseWarAim, resolveWar, chooseGoal, endPhaseTurn, industrialize, resolveEnd} from "./moves";
 import {beginLandBattle, chooseSupport, crt} from "./engine/combat";
 import {crisisRoll} from "./engine/greatWar";
 import {scoreGame, scoreGoals} from "./engine/victory";
@@ -43,16 +43,87 @@ test("CRT matches the printed table", () => {
   expect(crt(-4)).toMatchObject({attackerLosses: 2, defenderLosses: 0, victor: "defender", decisive: true});
 });
 
-test("Wilhelm II #82 removes Bismarck then itself", () => {
+test("Wilhelm II #82 schedules Bismarck's end-of-turn removal and stays as Germany's reminder", () => {
   const G = fresh();
   G.phase = "action";
   G.activePower = "GE";
   G.powers.GE.hand.push("IE-A082");
   const ctx = makeCtx("0");
   expect(playCard(G, ctx, "IE-A082", "event")).toBeUndefined();
-  expect(G.removed).toContain("IE-H-GE-1");
-  expect(G.removed).toContain("IE-A082");
+  // The printed card delays Bismarck's removal to the end of this turn and
+  // itself sits faceup in front of Germany as a reminder, not in removed/discard.
+  expect(G.removed).not.toContain("IE-H-GE-1");
+  expect(G.removed).not.toContain("IE-A082");
+  expect(G.discard).not.toContain("IE-A082");
+  expect(G.powers.GE.reminders ?? []).toContain("IE-A082");
   expect(G.cpRemaining).toBe(2);
+
+  resolveEnd(G, ctx);
+  expect(G.removed).toContain("IE-H-GE-1");
+  expect(G.removed).not.toContain("IE-A082");
+  expect(G.discard).not.toContain("IE-A082");
+  expect(G.powers.GE.reminders ?? []).toContain("IE-A082");
+});
+
+test("Wilhelm II #82 played into industrialization still triggers and parks its reminder at end phase", () => {
+  const G = fresh();
+  G.phase = "action";
+  G.activePower = "GE";
+  G.powers.GE.hand.push("IE-A082");
+  const ctx = makeCtx("0");
+  expect(industrialize(G, ctx, "IE-A082")).toBeUndefined();
+  expect(G.powers.GE.industryCard).toBe("IE-A082");
+  expect(G.flags.bismarckRemovalTurn).toBe(true);
+
+  resolveEnd(G, ctx);
+  expect(G.removed).toContain("IE-H-GE-1");
+  expect(G.removed).not.toContain("IE-A082");
+  expect(G.discard).not.toContain("IE-A082");
+  expect(G.powers.GE.reminders ?? []).toContain("IE-A082");
+});
+
+test("National Railroad #21 automatically increases Industry in the end phase when committed to industrialization", () => {
+  const G = fresh();
+  G.phase = "action";
+  G.activePower = "GE";
+  G.powers.GE.hand.push("IE-A021");
+  // A roll of 1 + 3 CP would miss the printed target 5; only A21's automatic
+  // increase can raise Industry here.
+  const ctx = {...makeCtx("0"), random: {Die: () => 1, Number: () => 1, Shuffle: (a: any[]) => a}};
+  const before = G.powers.GE.industry;
+  expect(industrialize(G, ctx, "IE-A021")).toBeUndefined();
+  expect(G.powers.GE.industryCard).toBe("IE-A021");
+  resolveEnd(G, ctx);
+  expect(G.powers.GE.industry).toBe(before + 1);
+  expect(G.powers.GE.autoIndustry).toBe(false);
+  expect(G.discard).toContain("IE-A021");
+  expect(G.removed).not.toContain("IE-A021");
+});
+
+test("National Railroad #21's event has no immediate effect, is refused for the Ottomans, and grants 3 CP", () => {
+  const G = fresh();
+  G.phase = "action";
+  G.activePower = "GE";
+  G.powers.GE.hand.push("IE-A021");
+  const before = G.powers.GE.industry;
+  expect(playCard(G, makeCtx("0"), "IE-A021", "event")).toBeUndefined();
+  expect(G.powers.GE.industry).toBe(before);
+  expect(G.discard).toContain("IE-A021");
+  expect(G.log.some((entry) => entry.key === "nationalRailroadEvent")).toBe(true);
+
+  const ottoman = fresh();
+  ottoman.phase = "action";
+  ottoman.activePower = "OT";
+  ottoman.powers.OT.hand.push("IE-A021");
+  expect(playCard(ottoman, makeCtx("5"), "IE-A021", "event")).toBe("INVALID_MOVE");
+  expect(ottoman.log.find((entry) => entry.key === "eventNotPlayable")?.args?.reason).toBe("power-list");
+
+  const cp = fresh();
+  cp.phase = "action";
+  cp.activePower = "GE";
+  cp.powers.GE.hand.push("IE-A021");
+  expect(playCard(cp, makeCtx("0"), "IE-A021", "cp")).toBeUndefined();
+  expect(cp.cpRemaining).toBe(3);
 });
 
 test("mandatory Assassination! opens a target power decision", () => {

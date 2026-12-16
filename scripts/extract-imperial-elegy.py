@@ -37,6 +37,9 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_VMOD = ROOT / "Imperial Elegy 1.1.0-beta.4.vmod"
 PUBLIC_DIR = ROOT / "public" / "imperial-elegy"
 GENERATED_DIR = ROOT / "src" / "imperialElegy" / "data" / "generated"
+# Original scans supplied for card faces that the module archive omits or maps to
+# the wrong card.  They are committed source files and published byte-for-byte.
+SUPPLEMENTS_DIR = ROOT / "scripts" / "imperial-elegy-supplements"
 
 # Board images that the web client uses.  Player displays are keyed by power;
 # the module configuration selects ``Playerboard UK.png`` for the UK (there is
@@ -82,9 +85,35 @@ PROMO_CARD_IMAGES = {"Action Card P1.jpg", "Action Card P2.jpg", "Action Card P3
 
 # The module has a duplicated image reference for card 81 and Wilhelm II; the
 # publisher's living rules and the module's own deck placement establish that
-# Wilhelm II is card 82.  These two cards have no face image in the archive and
-# are rendered as text cards (see docs/imperial-elegy/CORRECTIONS.md).
-TEXT_CARD_IDS = {82, 22}
+# Wilhelm II is card 82.  Card 21's slot repeats card 27.  The module archive
+# omits all three faces; SUPPLEMENT_CARD_SCANS publishes the supplied original
+# scans instead (see docs/imperial-elegy/CORRECTIONS.md).
+SUPPLEMENT_CARD_SCANS = [
+    (
+        "action",
+        "021",
+        "action-021.jpg",
+        "cards/action-021.jpg",
+        "Supplemental original card scan (National Railroad #21)",
+        "Missing from module archive (slot 21 repeats card 27); supplied original scan.",
+    ),
+    (
+        "action",
+        "082",
+        "action-082.jpg",
+        "cards/action-082.jpg",
+        "Supplemental original card scan (Wilhelm II #82)",
+        "Missing from module archive (slot 81 points at Conquest of Central Asia); supplied original scan.",
+    ),
+    (
+        "goal",
+        "FR-22",
+        "goal-FR-22.png",
+        "cards/goal-FR-22.png",
+        "Supplemental original card scan (Peace in Our Time, FR 22)",
+        "Missing from module archive; supplied scan converted losslessly from JPEG to PNG to match the goal-card convention.",
+    ),
+]
 
 # The faces a unit counter prints, per power and role: the front the module
 # lays down and the back its "Reduced" layer flips to after a step loss.  The
@@ -400,12 +429,12 @@ def card_asset_plan(module: dict) -> list[tuple[str, str, str, str]]:
         if action:
             number = int(action.group(1))
             if number == 21:
-                # Slot 21 is a duplicate of card 27; the real card 21 has no
-                # face image in the archive and is rendered as a text card.
+                # Slot 21 is a duplicate of card 27; SUPPLEMENT_CARD_SCANS
+                # publishes the supplied original scan for the real card 21.
                 continue
             if number == 81 and entry == "Wilhelm II":
                 # The archived module points Wilhelm II at card 81's image;
-                # the reconstruction is card 82 and has no face image.
+                # the card is 82 and SUPPLEMENT_CARD_SCANS publishes its scan.
                 continue
             plan.append(("action", f"{number:03d}", image, f"cards/action-{number:03d}.jpg"))
         elif home:
@@ -504,6 +533,32 @@ def main() -> int:
             plan_seen.append((kind, ident, image, published))
             publish(kind, ident, image, published, "buildFile.xml CardSlot")
 
+        # Original scans supplied for card faces the module archive omits.
+        for kind, ident, filename, published, source, note in SUPPLEMENT_CARD_SCANS:
+            if published in {p[3] for p in plan_seen}:
+                raise ValueError(f"supplement duplicates an archived face: {published}")
+            src = SUPPLEMENTS_DIR / filename
+            if not src.exists():
+                raise FileNotFoundError(f"supplemental scan missing: {src}")
+            dest = PUBLIC_DIR / published
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
+            width, height = image_size(dest)
+            assets.append(
+                Asset(
+                    kind=kind,
+                    id=ident,
+                    original=f"scripts/imperial-elegy-supplements/{filename}",
+                    published=published,
+                    checksum=sha256(dest),
+                    bytes=dest.stat().st_size,
+                    width=width,
+                    height=height,
+                    source=source,
+                    note=note,
+                )
+            )
+
         # Card backs (one per deck) are useful for face-down hands.
         for kind, ident, image, published in [
             ("back", "action", "Action Card Back.png", "cards/back-action.png"),
@@ -571,7 +626,7 @@ def main() -> int:
             "generator": "scripts/extract-imperial-elegy.py",
             "notes": [
                 "Card face OCR is advisory only; transcribed text lives in src/imperialElegy/constant/cards.ts.",
-                "Three cards have no face image in the archive (action card #21 National Railroad, Wilhelm II #82 and French goal #22) and are rendered as text cards.",
+                "Three faces absent from the module archive (action card #21 National Railroad, Wilhelm II #82 and French goal #22) are published from supplemental original scans under scripts/imperial-elegy-supplements/.",
                 "Promotional cards P1-P3 are not published (deferred features).",
                 "Counters under units/ are the printed unit faces the 3D table stands on the felt: front, reduced back, and the reserve badge.",
             ],

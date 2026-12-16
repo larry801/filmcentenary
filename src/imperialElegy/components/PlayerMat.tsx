@@ -520,6 +520,14 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, on
             </span>
           </div>
         )}
+        {(me.reminders ?? []).length > 0 && (
+          <div className="ie-mat-slot" data-testid="ie-mat-reminders">
+            <span className="ie-mat-slot-label">{bi(locale, "Reminders", "提醒牌")}</span>
+            <span className="ie-mat-slot-value">
+              {(me.reminders ?? []).map((id) => <span key={id} className="ie-mat-goal">{cardName(id, locale)}</span>)}
+            </span>
+          </div>
+        )}
         <div className="ie-mat-slot" data-testid="ie-mat-goals">
           <span className="ie-mat-slot-label">{t.goals} · {goals.length}</span>
           <span className="ie-mat-slot-value">

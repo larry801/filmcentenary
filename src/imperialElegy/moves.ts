@@ -589,6 +589,20 @@ const pruneRemovedFromDiscard = (G: ImperialElegyState): void => {
 const isHeldAsIndustryCard = (G: ImperialElegyState, cardId: CardId): boolean =>
   POWERS.some((power) => G.powers[power].industryCard === cardId);
 
+/**
+ * Cards printed "place this card in front of <power> as a reminder" stay faceup
+ * in that power's reminder zone instead of being discarded or removed.
+ */
+const parkReminder = (G: ImperialElegyState, cardId: CardId): boolean => {
+  const holder = cardById(cardId).reminderFor;
+  if (holder === undefined) return false;
+  const power = G.powers[holder];
+  power.reminders ??= [];
+  if (!power.reminders.includes(cardId)) power.reminders.push(cardId);
+  log(G, holder, "reminderCardPlaced", {card: cardId});
+  return true;
+};
+
 /** 12.0: an impulse starts with one card play, so it is used once a card was played or its CP spent; wartime/Great War phases keep the CP-only reading. */
 export const impulseAlreadyUsed = (G: ImperialElegyState, power: Power): boolean => {
   if (G.cpRemaining > 0) return true;
@@ -687,6 +701,8 @@ export const playCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId, mode: 
   }
   if (done) {
     if (removesAfterEvent(G, cardId)) removeCard(G, cardId);
+    // A printed reminder card (A82) stays faceup in front of its holder.
+    else if (parkReminder(G, cardId)) { /* parked as reminder */ }
     // A card parked face up (A027) must not also be discarded.
     else if (card.kind !== "home" && !isHeldAsIndustryCard(G, cardId)) G.discard.push(cardId);
     pruneRemovedFromDiscard(G);
@@ -4643,6 +4659,8 @@ const finalizePendingCard = (G: ImperialElegyState, ctx: Ctx): void => {
     if (removesAfterEvent(G, cardId)) removeCard(G, cardId);
   } else if (!gwCard && removesAfterEvent(G, cardId)) {
     removeCard(G, cardId);
+  } else if (!gwCard && parkReminder(G, cardId)) {
+    // A printed reminder card stays faceup in front of its holder.
   } else if (!gwCard && card.kind !== "home" && !isHeldAsIndustryCard(G, cardId)) {
     // A027 is parked as the receiving player's industrialization card while its decision resolves; discarding it here would put one card in two zones.
     G.discard.push(cardId);
@@ -7312,19 +7330,25 @@ const endPhaseIndustrialization = (G: ImperialElegyState, ctx: Ctx): void => {
   for (const power of POWERS) {
     const p = G.powers[power];
     if (p.industryCard) {
-      const {cp, kind} = cardById(p.industryCard);
+      const {cp, kind, reminderFor} = cardById(p.industryCard);
       const {autoSuccess, target, drm, rollNeeded} = industryRoll(G, power, cp);
       const before = p.industry;
       // 12.13: a card of any CP value succeeds automatically on the auto side.
-      const roll = autoSuccess ? null : die(ctx, 6);
-      const success = roll === null || roll >= rollNeeded;
+      // A21 National Railroad always succeeds automatically when played into
+      // industrialization, raising Industry by 1 at this end-phase step.
+      const railroad = p.industryCard === "IE-A021";
+      const roll = railroad || autoSuccess ? null : die(ctx, 6);
+      const success = railroad || roll === null || roll >= rollNeeded;
       if (success) p.industry = Math.min(maxIndustryOf(G, power), before + 1);
       p.autoIndustry = !success;
       log(G, power, "industrializationResolved", {
         card: p.industryCard, cp, roll, drm, target, success, before, after: p.industry,
       });
       // A home card belongs to its home slot: industrialization returns it there instead of discarding it.
-      if (kind !== "home") G.discard.push(p.industryCard);
+      if (kind !== "home") {
+        const playedCard = p.industryCard;
+        if (!(reminderFor !== undefined && parkReminder(G, playedCard))) G.discard.push(playedCard);
+      }
       p.industryCard = null;
     }
     p.flags.industryDrm = 0;
@@ -7518,6 +7542,13 @@ const resolveQingInterventionDeadline = (
 const endPhaseAdvanceTurn = (G: ImperialElegyState, ctx: Ctx, interactive: boolean): boolean => {
   // A026: the Qing army's deadline is the end of this turn, i.e. right here.
   if (resolveQingInterventionDeadline(G, ctx, interactive)) return true;
+  // A82 Wilhelm II: "At the end of this turn remove the German home card Otto
+  // von Bismarck from the game."  The card itself stays in front of Germany as
+  // a reminder, already parked by `parkReminder`.
+  if (G.flags.bismarckRemovalTurn === true) {
+    removeCard(G, "IE-H-GE-1", {log: false});
+    log(G, "GE", "bismarckRemoved", {card: "IE-H-GE-1"});
+  }
   // Every "for the rest of the turn" flag ends here, before the counter moves.
   clearTurnDurationFlags(G);
   G.flags.turnEnded = G.turn;

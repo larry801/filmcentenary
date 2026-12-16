@@ -9,5 +9,8 @@ describe("Imperial Elegy card table", () => {
         expect(html).toContain("<details");
         expect(html).toContain("/imperial-elegy/cards/action-");
         expect(html).toContain("/imperial-elegy/cards/goal-GE-01.png");
+        expect(html).toContain("/imperial-elegy/cards/action-021.jpg");
+        expect(html).toContain("/imperial-elegy/cards/action-082.jpg");
+        expect(html).toContain("/imperial-elegy/cards/goal-FR-22.png");
     });
 });

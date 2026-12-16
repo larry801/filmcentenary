@@ -22,7 +22,7 @@
   "generator": "scripts/extract-imperial-elegy.py",
   "notes": [
     "Card face OCR is advisory only; transcribed text lives in src/imperialElegy/constant/cards.ts.",
-    "Three cards have no face image in the archive (action card #21 National Railroad, Wilhelm II #82 and French goal #22) and are rendered as text cards.",
+    "Three faces absent from the module archive (action card #21 National Railroad, Wilhelm II #82 and French goal #22) are published from supplemental original scans under scripts/imperial-elegy-supplements/.",
     "Promotional cards P1-P3 are not published (deferred features).",
     "Counters under units/ are the printed unit faces the 3D table stands on the felt: front, reduced back, and the reserve badge."
   ],
@@ -30,10 +30,10 @@
     "maps": 2,
     "displays": 6,
     "charts": 11,
-    "actionCards": 98,
+    "actionCards": 100,
     "homeCards": 12,
     "greatWarCards": 10,
-    "goals": 48,
+    "goals": 49,
     "backs": 4,
     "counters": 312,
     "unitFaces": 57
@@ -2282,6 +2282,42 @@
       "height": 386,
       "source": "buildFile.xml CardSlot",
       "note": null
+    },
+    {
+      "kind": "action",
+      "id": "021",
+      "original": "scripts/imperial-elegy-supplements/action-021.jpg",
+      "published": "cards/action-021.jpg",
+      "checksum": "f5c65f3b62445f7134359817d17cfcd84cdfd986f67d214af3c3fc95b879bc93",
+      "bytes": 179195,
+      "width": 745,
+      "height": 1120,
+      "source": "Supplemental original card scan (National Railroad #21)",
+      "note": "Missing from module archive (slot 21 repeats card 27); supplied original scan."
+    },
+    {
+      "kind": "action",
+      "id": "082",
+      "original": "scripts/imperial-elegy-supplements/action-082.jpg",
+      "published": "cards/action-082.jpg",
+      "checksum": "057257f6d02c04819c55428f9d1f3a2588be5bdcf668a44c29949270a5724129",
+      "bytes": 187223,
+      "width": 745,
+      "height": 1120,
+      "source": "Supplemental original card scan (Wilhelm II #82)",
+      "note": "Missing from module archive (slot 81 points at Conquest of Central Asia); supplied original scan."
+    },
+    {
+      "kind": "goal",
+      "id": "FR-22",
+      "original": "scripts/imperial-elegy-supplements/goal-FR-22.png",
+      "published": "cards/goal-FR-22.png",
+      "checksum": "cc47b4a33729427a9633d7f159405abaa5611c6aa4efcf6c46ad1854d8c38d68",
+      "bytes": 862624,
+      "width": 745,
+      "height": 1120,
+      "source": "Supplemental original card scan (Peace in Our Time, FR 22)",
+      "note": "Missing from module archive; supplied scan converted losslessly from JPEG to PNG to match the goal-card convention."
     },
     {
       "kind": "back",

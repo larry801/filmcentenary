@@ -166,13 +166,14 @@ export const discardCpChainsAtActionEnd = (G: ImperialElegyState): void => {
   delete G.flags.cpChainPower;
 };
 
-export const removeCard = (G: ImperialElegyState, card: CardId): void => {
+export const removeCard = (G: ImperialElegyState, card: CardId, options: {log?: boolean} = {}): void => {
   G.deck = G.deck.filter((c) => c !== card);
   G.discard = G.discard.filter((c) => c !== card);
   for (const p of POWERS) {
     G.powers[p].hand = G.powers[p].hand.filter((c) => c !== card);
     G.powers[p].homeCards = G.powers[p].homeCards.filter((c) => c !== card);
     G.powers[p].cpChain = G.powers[p].cpChain.filter((c) => c !== card);
+    if (G.powers[p].reminders) G.powers[p].reminders = G.powers[p].reminders.filter((c) => c !== card);
     // A card that leaves the game cannot stay this turn's home-card selection: the
     // seat could not play it and, since a home card in hand forbids passing, could
     // do nothing else in its impulse.
@@ -180,7 +181,7 @@ export const removeCard = (G: ImperialElegyState, card: CardId): void => {
     if (G.powers[p].flags.homeCardThisTurn === card) delete G.powers[p].flags.homeCardThisTurn;
   }
   if (!G.removed.includes(card)) G.removed.push(card);
-  log(G, undefined, "cardRemoved", {card});
+  if (options.log !== false) log(G, undefined, "cardRemoved", {card});
 };
 
 /** All cards go to discard at the end of a turn except home cards and saved cards. */

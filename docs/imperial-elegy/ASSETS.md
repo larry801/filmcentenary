@@ -9,15 +9,15 @@
 | 地图 | 2 | `maps/world.jpg`、`maps/greatWar.jpg` | `Map-World f.jpg`、`GW Main Map T3.jpg` |
 | 玩家面板 | 6 | `displays/GE.jpg`、`displays/UK.png`、`displays/FR.jpg`、`displays/AU.jpg`、`displays/RU.jpg`、`displays/OT.jpg` | 六张 `Playerboard *`；UK 使用模块选中的 PNG |
 | 参考表 | 11 | `charts/*` | 全部印刷图表，含 B1/B2 机器人 PAC |
-| 行动牌 | 98 | `cards/action-013.jpg` … `cards/action-112.jpg`（缺 021、082） | `Action Card N_result.jpg` |
+| 行动牌 | 100 | `cards/action-013.jpg` … `cards/action-112.jpg` | `Action Card N_result.jpg`；021、082 为补充原始扫描 |
 | 本土牌 | 12 | `cards/home-GE-01.png` … `cards/home-OT-12.png` | `Home Card N P.png` |
 | 大战牌 | 10 | `cards/great-war-01.png` … `-10.png` | `Great War Card N.png` |
-| 国家目标 | 48 | `cards/goal-P-01.png` … | `Card P Objective N.png` |
+| 国家目标 | 49 | `cards/goal-P-01.png` … | `Card P Objective N.png`；FR-22 为补充原始扫描 |
 | 牌背 | 4 | `cards/back-*.png` | 行动/大战/目标/本土牌背 |
 | 计数片 | 312 | `counters/*` | 每个唯一的 `PieceSlot` 图像 |
 | 单位面 | 57 | `units/*` | 各强国正面与减员背面、UK 第 1/印度/英联邦陆军、OT 阿拉伯陆军、后备军徽标 |
 
-权威清单为 `public/imperial-elegy/manifest.json`：每个资产记录 `kind`、游戏 id、`original`（压缩包路径）、`published`（相对 `public/imperial-elegy/` 的路径）、`checksum`（SHA-256）、`bytes`/`width`/`height`、`source` 与 `note`。Wilhelm II（#82）、法国国家目标 #22 没有牌面图片，21 号牌的槽位被重复图像占用：这三者在界面中绘制为文字卡，并在清单中标记为游戏数据（见 [`CORRECTIONS.md`](CORRECTIONS.md)）。A021 与 A082 没有可用的 VASSAL 模块扫描牌面，playbook 页 19 / 页 25 仅有条目/历史说明，文字记录据其重建，无法与原始牌面逐项视觉核对；NG-22 在 playbook 页 38 印有完整目标牌版式，标题、3 VP、规则文字与“FR National Goal 22”可据此核对，但模块仍无原始牌面，界面继续绘制为文字卡。如取得授权原图应补核。
+权威清单为 `public/imperial-elegy/manifest.json`：每个资产记录 `kind`、游戏 id、`original`（压缩包路径或补充扫描源路径）、`published`（相对 `public/imperial-elegy/` 的路径）、`checksum`（SHA-256）、`bytes`/`width`/`height`、`source` 与 `note`。模块缺少三张牌面（行动牌 #21、Wilhelm II #82、法国国家目标 #22）或槽位图像错误，现由 `scripts/imperial-elegy-supplements/` 中的补充原始扫描补齐：`action-021.jpg`、`action-082.jpg`、`goal-FR-22.png`（由提供的 JPEG 无损转为 PNG 以匹配目标牌扩展名）。提取脚本将这些文件逐字节发布为 `cards/action-021.jpg`、`cards/action-082.jpg`、`cards/goal-FR-22.png`，并在清单中记录补充来源、尺寸与校验和；不再有文字重建卡面。详见 [`CORRECTIONS.md`](CORRECTIONS.md)。
 
 两张机器人玩家辅助表也取自模块：`charts/bot-pac-1.png` = `images/Chart Bot 1.png`，`charts/bot-pac-2.png` = `images/Chart Bot 2.png`；`referenceCharts/botPlayerAid1.ts` / `botPlayerAid2.ts` 是它们的双语转录，`engine/bot.ts` 的 B1/B2 行为已按图表逐项交叉核对，修正与仍保留的近似项记录在 [`RULES_COVERAGE.md`](RULES_COVERAGE.md) 的规则 34 部分。
 

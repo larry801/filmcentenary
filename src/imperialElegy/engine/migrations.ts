@@ -137,6 +137,7 @@ const ensurePowers = (G: ImperialElegyState): void => {
     if (p.selectedHomeCard === undefined) p.selectedHomeCard = null;
     if (p.industryCard === undefined) p.industryCard = null;
     p.autoIndustry ??= false;
+    p.reminders ??= [];
     p.alliance ??= "neutral";
     p.mpit ??= {te: 0, ta: 0, neutral: 1};
     p.cardMarkers ??= 0;

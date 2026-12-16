@@ -57,6 +57,14 @@ test("the mat prints the player display's numbers and slots", () => {
   expect(html).not.toContain("ie-features-display");
 });
 
+test("a reminder card in front of the player is shown in the personal slots", () => {
+  const G = game();
+  G.powers.GE.reminders = ["IE-A082"];
+  const html = render(G);
+  expect(html).toContain('data-testid="ie-mat-reminders"');
+  expect(html).toContain("威廉二世");
+});
+
 test("the mat prints the printed power-projection track and its sources", () => {
   const G = game();
   const html = render(G, "UK");

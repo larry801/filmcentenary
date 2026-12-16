@@ -130,9 +130,9 @@ export const GOALS: GoalDef[] = [
     "Control 6 colonial keys, at least two of which must be on the Asia map. Mexico counts as 2 keys. OR control 3 colonial keys (Mexico still counts as 2) and dominate the Power Projection flashpoint.",
     "控制 6 个殖民地关键区，其中至少 2 个在亚洲地图（墨西哥计 2 个）；或控制 3 个殖民地关键区（墨西哥仍计 2 个）并支配力量投射热点。",
     {condition: "FR_franceResurgent"}),
-  // Restored missing module goal. The module has no face image; the title, 3 VP,
-  // rule text and "FR National Goal 22" are confirmed by the full card layout on
-  // IE_playbook.pdf page 38, so the UI still draws it as a text card.
+  // Restored missing module goal. Published from the supplied original scan
+  // (scripts/imperial-elegy-supplements/goal-FR-22.png): title, 3 VP, rule text
+  // and "FR National Goal 22" match the playbook page 38 layout.
   achievement(22, "FR", "Peace in Our Time", "我们时代的和平", 3,
     "The GW does not occur.", "大战没有爆发。",
     {condition: "noGreatWar", noGreatWar: true}),
@@ -225,9 +225,9 @@ export const ALL_GOAL_IDS = GOALS.map((g) => g.id);
 export const CAMPAIGN_GOAL_IDS = CAMPAIGN_GOALS.map((g) => g.id);
 
 /** The playbook's goal numbering has a deliberate gap: French goal 22 was
- * omitted from the printed module but restored from the playbook. */
+ * omitted from the module but restored from the playbook and supplied scan. */
 export const CORRECTIONS = {
   restoredFrenchGoal: 22,
-  reconstructedWilhelm: 82,
+  supplementalWilhelmScan: 82,
   austrianScenarioGoal: 31,
 } as const;

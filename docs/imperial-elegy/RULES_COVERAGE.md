@@ -36,7 +36,7 @@
 
 ## 9–12 卡牌与行动阶段 — 已实现
 
-- 数据：行动牌 100（13–112），本土牌 12，大战牌 10，国家目标 49（战役 48）；类型 57 事件/23 强制/12 响应/7 战斗/1 强制响应；CP 24×1/54×2/17×3/5×4。
+- 数据：行动牌 100（13–112），本土牌 12，大战牌 10，国家目标 49（战役 48）；类型 57 事件/23 强制/12 响应/7 战斗/1 强制响应；CP 24×1/53×2/18×3/5×4。A021/A082/NG-22 三张模块缺失牌面已由补充原始扫描核对并发布（见 [`CORRECTIONS.md`](CORRECTIONS.md)）。
 - 牌堆/准备：印刷年代带 58/11/10/8/13；洗牌、抽牌、可选随机弃牌换 +1 稳定；首轮按 `cardsToDraw` 公式；回合 1–7 标签 1850s–1910s，1860s/1910s 为空标签带，每回合新增 58/0/11/10/8/13/0（`prepBegin` 调用 `beginTurnDecade` 并推进 `G.decade`）。
 - 外交（11.0/11.1）：本土牌选择、梅特涅遗产（剧本首回合，见下）、谈判桌（`showCard`/`hideCard` 仅展示；11.1 随机转交由 `proposeDeal`/`respondDeal`/`counterDeal`/`settleDeals` 在阶段关闭时按席位顺序抽取，排除本土牌；见 [`NEGOTIATION.md`](NEGOTIATION.md)）。
 - 行动：CP/事件、强制事件、征兵、建舰队、海军移动、影响力/外交、小国同盟、建/移 EF、平定、要塞、工业化、CP 链、再部署（12.15/15.2.4 行军/15.2.5 铁路）、宣战与陆战均已接入；12.10 EF 目的地校验；12.1 新要塞须在受控/占领的欧洲空间且陆军在场，等级等于花费 CP（1 或 2），可 1 CP 升级至多 2 级；12.16 平时仅可打叛军，战时防守方须为敌国或宣战造成的交战非玩家。
@@ -132,7 +132,7 @@ A026 中国干预在 20.12 顶部、`G.turn` 仍为当前回合时结算（`qing
 
 ## 34 机器人、剧本与延期项
 
-- 机器人（`engine/bot.ts`）已实现：Priority 1/2 表、BDIT 目标、BMPIT 影响力、战时/GW 优先级、结束阶段偏好、待决自动应答；印刷 BOT BOX 转录 32 张牌，驱动 B1 Priority 1 第 3 步与 34.3.4；`engine/botRandom.ts` 提供骰子；未列出待决（含 `warPeace` 和谈与 `francoPrussianConcession` 等）按 34.3 掷骰；GW 陆战按骰选择；本土牌顺序按 34.2/PAC。任意席位可设机器人并可在对局中交出/收回（`setSeatBot`、`ieBotDriver.ts`）。21/82 号牌无可用牌面确认 BOT BOX，当前不自动打出。
+- 机器人（`engine/bot.ts`）已实现：Priority 1/2 表、BDIT 目标、BMPIT 影响力、战时/GW 优先级、结束阶段偏好、待决自动应答；印刷 BOT BOX 转录 33 张牌，驱动 B1 Priority 1 第 3 步与 34.3.4；`engine/botRandom.ts` 提供骰子；未列出待决（含 `warPeace` 和谈与 `francoPrussianConcession` 等）按 34.3 掷骰；GW 陆战按骰选择；本土牌顺序按 34.2/PAC。任意席位可设机器人并可在对局中交出/收回（`setSeatBot`、`ieBotDriver.ts`）。21 号牌已由补充扫描确认 BOT BOX（GE/UK/FR/AU/RU），82 号牌确认无 BOT BOX；机器人对 21 号牌改为投入工业化。
 - 机器人 PAC（A12）：模块 `images/Chart Bot 1.png` / `2.png` 已发布为 `charts/bot-pac-1.png` / `bot-pac-2.png`，并在 `referenceCharts/botPlayerAid1.ts` / `botPlayerAid2.ts` 双语转录。已按 B1/B2 交叉核对并测试（`botReferenceCharts.test.ts`）：BDIT 主地图/子地图逐骰对应；小国同盟机器人 2 CP；自动绥靖在标记值 ≥1 时必成；Priority 2 roll 1 的 BDIT 子地图影响力与 EF 建造/移动后尝试绥靖；roll 2 的 2 CP 同盟与主地图 BDIT 外交；roll 3-4 的“先建军、再掷子骰”及海军/要塞/EC 结果（UK 最大陆军近似按无可用征兵位处理）；roll 5-6 与 BOT BOX 排除 34.5 的响应/战斗牌和 A105；自动工业化仅用 1/2 CP 牌。仍为近似、未逐条实现的 B1/B2 细化：各强国“本土牌翻开”选择策略、Priority 2 修正 DRM（AU/GE 统一前 +1、UK/FR 未绥靖 -1）、roll 2 的“放置并移除”外交后半段、BMPIT 盟军/中立/掷双骰影响意大利的完整策略、B2 各强国战争目标倾向与战时/GW 优先级细化（保护受威胁首都、攻防战争目标、GW 每减员军团 +1 DRM、仅 +1 DRM 以上才进攻等）。
 - 剧本：战役、1850 教学、1870、1880、Scenario 4 No-GW、历史大战教学、架空大战 1–3 均已实现（`constant/scenarios/`、`engine/scenario.ts`/`scenarioSetup.ts`，见 [`SCENARIOS.md`](SCENARIOS.md)）；架空大战第 2–5 步均打开真实 setup 待决（建设点、按顺序/LoC 的未控制关键区、关键区人力、按席位私密暂存后统一公开的秘密部署）。历史大战教学的 Fiji 以 `offMapControlMarkers`/`G.persistent.offMapControl:fiji`/面板离图标记表达，不新增地图空间；`Mediterranean` 在 playbook 页 7 未指明海域框，按裁定使用西地中海；这些来源/地图差异记录于 `SCENARIOS.md`。
 - 有意延期：促销卡 P1–P3；印刷 Quick Start 教学脚本。

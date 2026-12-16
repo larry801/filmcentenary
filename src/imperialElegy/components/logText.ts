@@ -730,6 +730,35 @@ const FORMATTERS: Record<string, Formatter> = {
     return withActor(entry, locale, `removed ${card} from the game.`, `将 ${card} 移出游戏。`);
   },
 
+  bismarckRemoved: (entry, locale) => {
+    const card = cardLabel(entry.args?.card, locale);
+    return text(
+      locale,
+      `${card} was removed from the game at the end of the turn (Wilhelm II).`,
+      `${card} 在回合结束时被移出游戏（威廉二世）。`,
+    );
+  },
+
+  reminderCardPlaced: (entry, locale) => {
+    const card = cardLabel(entry.args?.card, locale);
+    const holder = powerLabel(entry.power, locale);
+    return text(
+      locale,
+      `${card} was placed in front of ${holder} as a reminder.`,
+      `${card} 已放在${holder}面前作为提醒。`,
+    );
+  },
+
+  nationalRailroadEvent: (entry, locale) => {
+    const card = cardLabel(entry.args?.card, locale);
+    return withActor(
+      entry,
+      locale,
+      `played ${card} for its event; it has no effect unless committed to industrialization.`,
+      `打出 ${card} 的事件；若不是投入工业化则没有效果。`,
+    );
+  },
+
   // `discardCard` uses a reason as the log key.  Each reason gets its own
   // readable sentence instead of falling through to the generic formatter.
   discard: discardText("", ""),

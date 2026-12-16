@@ -105,14 +105,15 @@ const choosePlayerLoss: Effect = {
  * (module "Action Card N_result.jpg"): six cells under the CP value (GE/UK,
  * FR/AU, RU/OT), a lit cell naming a power whose bot always plays the card for
  * its event.  Cards printing no box, or a blank one, are absent: no automatic
- * play.  Cards 21 (National Railroad) and 82 (Wilhelm II) have no module face
- * (21's duplicates card 27) and no original scan, so their box absence cannot be
- * visually confirmed — they stay absent here; see CORRECTIONS.md.
+ * play.  Card 21 (National Railroad) prints the five lit cells for GE, UK, FR,
+ * AU and RU with OT blank; Wilhelm II #82 prints no BOT BOX at all.  Both faces
+ * were verified from supplemental original scans; see CORRECTIONS.md §8.
  */
 export const BOT_BOX: Record<number, Power[]> = {
   18: ["GE", "UK", "FR", "AU", "RU", "OT"],
   19: ["GE", "UK", "FR", "AU", "RU", "OT"],
   20: ["GE", "UK", "FR", "AU", "RU", "OT"],
+  21: ["GE", "UK", "FR", "AU", "RU"],
   27: ["RU", "OT"],
   34: ["GE", "UK", "FR", "RU"],
   36: ["GE", "UK", "FR", "RU"],
@@ -177,11 +178,11 @@ export const ACTION_CARDS: CardDef[] = [
     "Remove an alliance marker from one minor power of your choice.",
     "移除任意一个小国上的联盟标记（翻回外交标记）。",
     [{type: "special", handler: "removeAnyMinorAlliance"}]),
-  A(21, 2, "event", "National Railroad", "国家铁路",
-    "Increase your industry by 1. This does not count as the one card spent to industrialize.",
-    "工业 +1；这不占用每回合用于工业化的那一张牌。",
-    [{type: "industry", delta: 1}],
-    {image: undefined, correction: "Card 21 has no face image in the module (the 21 slot repeats card 27); its text is reconstructed from the playbook page 19 #21 description and the printed card title."}),
+  A(21, 3, "event", "National Railroad", "国家铁路",
+    "If played into industrialization automatically increase your Industry by 1 during the end phase.",
+    "若作为工业化牌打出，在结束阶段自动使你的工业 +1。",
+    [{type: "special", handler: "nationalRailroad"}],
+    {source: "Supplemental original card scan (action-021.jpg): module slot 21 repeats card 27; printed face verified 3 CP, BOT BOX GE/UK/FR/AU/RU, and 'Cannot be played by OT' in the footer."}),
   A(22, 2, "event", "New Administration", "新政府",
     "Draw three NG cards. Secretly select one and return the other two to your NG deck. Then if you have 4 NG cards return one to the deck.",
     "抽 3 张国家目标牌，秘密保留 1 张，其余放回；若随后拥有 4 张国家目标，再放回 1 张。",
@@ -464,10 +465,10 @@ export const ACTION_CARDS: CardDef[] = [
     "中亚成为俄国本土空间，俄国在中亚放置 1 个预备军。永久：和平时期俄国可在亚洲地图保留 1 个不计人力的预备军；战时复员阶段可保留 1 个预备军。俄国控制中亚时可打出。",
     [{type: "special", handler: "conquestCentralAsia"}]),
   A(82, 2, "mandatory", "Wilhelm II", "威廉二世",
-    "Remove Otto von Bismarck's home card from the game. Then remove this card from the game after play.",
-    "将奥托·冯·俾斯麦的本土牌移出游戏。打出后移出本牌。",
-    [{type: "removeCard", card: "IE-H-GE-1"}, {type: "removeThisCard"}],
-    {entry: "1880s", image: undefined, correction: "Reconstructed card 82: 2 CP, mandatory, 1880s entry, removes Bismarck's home card, then removes itself. No face image exists in the module (the playbook page 25 has only the #82 historical note); rendered as a text card."}),
+    "At the end of this turn remove the German home card Otto von Bismarck from the game. Place this card in front of the German player as a reminder.",
+    "在本回合结束时将德国本土牌奥托·冯·俾斯麦移出游戏。将此牌放在德国玩家面前作为提醒。",
+    [{type: "flag", flag: "bismarckRemovalTurn", value: true, duration: "turn", scope: "global"}],
+    {entry: "1880s", reminderFor: "GE", source: "Supplemental original card scan (action-082.jpg): module slot 81 points at card 81; printed face verified 2 CP, mandatory, 1880s, no BOT BOX, delayed Bismarck removal and the German reminder."}),
   A(83, 3, "event", "Quagmire", "泥潭",
     "Give a -1 card marker to any player that is pacifying a space. Additionally, decrease the value of their pacification marker by 2 to a minimum of 0.",
     "给正在绥靖的玩家 -1 抽牌标记，并将其绥靖标记 -2（最低 0）。",

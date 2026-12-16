@@ -318,6 +318,10 @@ const worthPlayingForEvent = (
   cardId: CardId,
 ): boolean => {
   const def = cardById(cardId);
+  // A21 National Railroad's printed event only matters when committed to
+  // industrialization; `botBoxEvent` routes a boxed A21 there instead.  Never
+  // spend it on the no-effect event.
+  if (cardId === "IE-A021") return false;
   // 34.3.4: a card whose BOT BOX names this power is played for its event
   // whatever its CP value; `eventPlayability` enforces the printed exclusion.
   if (def.botBox?.includes(power)) return true;
@@ -345,6 +349,16 @@ const botBoxEvent = (G: ImperialElegyState, power: Power): BotMove | null => {
     // 34.5: no response/combat card event for a bot, even when the box names it.
     if (def.type === "response" || def.type === "combat" || def.type === "mandatoryResponse" || cardId === "IE-A105") continue;
     if (!eventPlayability(G, power, cardId).ok) continue;
+    if (cardId === "IE-A021") {
+      // A21's BOT BOX is the printed "always play" box, but its only effect is
+      // the automatic industrialization bonus.  Route it there when legal
+      // instead of burning a 3 CP card on the no-effect event.
+      const probe = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
+      if (industrializeMove(probe, botProbeCtx(power), cardId) !== "INVALID_MOVE") {
+        return {move: "industrialize", args: [cardId]};
+      }
+      continue;
+    }
     return {move: "playCard", args: [cardId, "event"]};
   }
   return null;
