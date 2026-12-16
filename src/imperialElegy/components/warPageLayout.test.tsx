@@ -230,3 +230,25 @@ describe("war declaration summary", () => {
       .toBeLessThan(markup.indexOf('data-testid="ie-declare-war"'));
   });
 });
+
+describe("war page stage advance", () => {
+  test("the defender's own war page offers finish defense, even when the guide is collapsed", () => {
+    const G = warGame("alliance");
+    G.war!.defenderSetupDone = false;
+    const defender = html(G, "FR");
+    // The fixed guide prints the action; the War page does not print a second copy of
+    // a control that is already on screen.
+    expect(defender).toContain("ie-war-finish-defense");
+    expect(defender).not.toContain('data-testid="ie-war-advance"');
+    // The attacker's blocked start stays out of the War page's advance copy too.
+    const attacker = html(G, "GE");
+    expect(attacker).not.toContain('data-testid="ie-war-advance"');
+  });
+
+  test("a bot seat and a spectator get no advance on the war page either", () => {
+    const G = warGame("maneuver");
+    G.bots = ["GE"];
+    expect(html(G, "GE")).not.toContain('data-testid="ie-war-advance"');
+    expect(html(G, null)).not.toContain('data-testid="ie-war-advance"');
+  });
+});
