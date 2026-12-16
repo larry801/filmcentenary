@@ -122,6 +122,8 @@ test("alternate-GW order: GE's alliance first, or the UK's when GE is neutral", 
   for (const id of ["altGw1", "altGw2", "altGw3"] as const) expect(setup(id).gw?.bonusImpulseSide ?? null).toBeNull();
 });
 
+const defIndustryCap = (power: Power): number => POWER_DEFS[power].industryCards.length - 1;
+
 test("alternate-GW build points are offered first, then step 3 opens before the GW planning starts", () => {
   const G = setupRaw("altGw2");
   expect(G.buildPoints?.remaining).toEqual({GE: 7, UK: 5, FR: 6, AU: 6, RU: 6, OT: 6});
@@ -131,14 +133,20 @@ test("alternate-GW build points are offered first, then step 3 opens before the 
   let guard = 0;
   while (G.pending?.kind === "gwBuildPoint" && guard < 64) {
     guard += 1;
-    expect(resolvePending(G, seatCtx(G.pending.power), "industry")).toBeUndefined();
+    const pick = G.pending.options.find((entry) => entry.id === "industry") ?? G.pending.options[0];
+    expect(resolvePending(G, seatCtx(G.pending.power), pick.id)).toBeUndefined();
   }
   expect(G.buildPoints?.remaining).toEqual({GE: 0, UK: 0, FR: 0, AU: 0, RU: 0, OT: 0});
   expect(G.flags.gwSetupPending).toBe(true);
   expect(G.pending?.kind).toBe("gwUncontrolledKey");
   const printed = SCENARIOS.altGw2.special.altGw!.buildPoints!;
   for (const power of POWERS) {
-    expect(G.powers[power].industry).toBe(industryBefore[power] + (printed[power] ?? 0));
+    // The printed industry track stops at its last box (6, GE 7); once it is
+    // full, the loop spends the remaining points on stability instead.
+    expect(G.powers[power].industry).toBe(Math.min(
+      defIndustryCap(power),
+      industryBefore[power] + (printed[power] ?? 0),
+    ));
   }
   answerSetup(G);
   expect(G.flags.gwSetupPending).toBeUndefined();
@@ -202,7 +210,8 @@ test("alternate-GW step 3 is a turn-order player decision and the UK picks twice
   let guard = 0;
   while (G.pending?.kind === "gwBuildPoint" && guard < 64) {
     guard += 1;
-    expect(resolvePending(G, seatCtx(G.pending.power), "industry")).toBeUndefined();
+    const pick = G.pending.options.find((entry) => entry.id === "industry") ?? G.pending.options[0];
+    expect(resolvePending(G, seatCtx(G.pending.power), pick.id)).toBeUndefined();
   }
   expect(G.pending?.kind).toBe("gwUncontrolledKey");
   // altGw1 starts in GE's alliance (GE, UK, FR, AU, OT, RU) and GE claims first.

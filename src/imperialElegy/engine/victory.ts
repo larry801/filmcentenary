@@ -285,8 +285,11 @@ export const scoreGoals = (G: ImperialElegyState): Record<Power, GoalScore[]> =>
 };
 
 export const stabilityVp = (G: ImperialElegyState, power: Power): number => {
-  const effect = POWER_DEFS[power].stability[G.powers[power].stability];
-  return effect?.vp ?? 0;
+  // 7.1: the stability track has seven boxes (0-6); clamp like the player mat
+  // so an off-track legacy value cannot fall out of the table and read 0 VP.
+  const table = POWER_DEFS[power].stability;
+  const index = Math.max(0, Math.min(table.length - 1, G.powers[power].stability));
+  return table[index]?.vp ?? 0;
 };
 
 /**
