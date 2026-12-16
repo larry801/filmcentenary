@@ -37,7 +37,7 @@ import {
 } from "./rules";
 import {closeDecision, decision, openDecision, option} from "./pending";
 import {counterRemaining, hasCounterFor, ukArmyCounterRemaining} from "./counters";
-import {finishScenario, gameOutcome, scoreGame, scoreGoals, stabilityVp} from "./victory";
+import {colonialKeysVp, finishScenario, gameOutcome, scoreGame, scoreGoals, stabilityVp} from "./victory";
 import {drawBotGoals} from "./botGoals";
 import {grantRapidDeployment, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
 import {maxIndustryOf, resolveGwNeutralOption, resolveGwWinter, resolveItalyAtOutbreak, redeployItaly} from "./greatWarFlow";
@@ -1244,7 +1244,7 @@ const applyGoalKeep = (
 /** 25.5/25.6: the VP total read at the outbreak; 25.5 snapshots stability once scored. */
 const outbreakAdjustedVp = (G: ImperialElegyState, power: Power): number => {
   const p = G.powers[power];
-  return p.vp + (p.outbreakStabilityVp ?? stabilityVp(G, power));
+  return p.vp + (p.outbreakStabilityVp ?? stabilityVp(G, power)) + colonialKeysVp(G, power);
 };
 
 /** 25.6: one display track boost; returns the bonus UK army it granted (0 or 1). */

@@ -277,6 +277,8 @@ export interface ScoreBreakdown {
   stabilityVp: number;
   /** End-of-game half of rule 33.5 (2 VP while Russia holds Istanbul). */
   secondRomeVp: number;
+  /** 2.2.1 special VP from the GE Colonial Keys track (6+: +2 VPs). */
+  colonialVp: number;
   gwVictoryBonus: number;
   total: number;
 }
