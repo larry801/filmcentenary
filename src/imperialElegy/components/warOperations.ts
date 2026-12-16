@@ -95,6 +95,18 @@ export interface WarOperationState {
   specialImpulse: "IT" | "US" | null;
   /** The budget for the reader's impulse, taking the special major wallet into account. */
   impulseBudget: number | null;
+  /**
+   * The home card that opened this declaration (Bismarck, Aux Armes, Russo-Turkish
+   * Wars, Jihad), copied from the war so the guide, seat strip and War page can tell
+   * a fixed-aim card's direct start from an ordinary declaration's aim choice.
+   */
+  declarationCard: string | null;
+  /** The reader is a seat and a belligerent of the live limited war. */
+  viewerIsBelligerent: boolean;
+  /** The reader is the principal (attacker or defender) of the live limited war. */
+  viewerIsPrincipal: boolean;
+  /** Limits 15.0/14.1: the defender still owes the 13.6 defense preparation. */
+  defenderSetupOpen: boolean;
 }
 
 const gate = (
@@ -109,6 +121,14 @@ const gate = (
  * has no seat, so the attacker advances straight from the aim to maneuver; a
  * player defender owes 13.6's defense setup first.
  */
+/**
+ * 13.6: the primary defender still owes its defense preparation. A player defender
+ * closes it with `finishWarDefenseSetup`; a lone non-player defender has no seat and
+ * the attacker starts maneuver straight from the aim step.
+ */
+export const isDefenderSetupOpen = (war: NonNullable<ImperialElegyState["war"]>): boolean =>
+  war.status === "alliance" && isPower(war.defender) && war.defenderSetupDone === false;
+
 export const limitedWarGates = (
   G: ImperialElegyState,
   viewer: Power | null,
@@ -116,7 +136,7 @@ export const limitedWarGates = (
   const war = G.war;
   if (war === null || G.gw?.active === true || G.phase !== "wartime") return [];
   const defenderIsPlayer = isPower(war.defender);
-  const defenderSetupOpen = defenderIsPlayer && war.defenderSetupDone === false;
+  const defenderSetupOpen = isDefenderSetupOpen(war);
   const viewerIsDefender = viewer !== null && defenderIsPlayer && viewer === war.defender;
   const viewerIsAttacker = viewer !== null && viewer === war.attacker;
   const allPassed = war.status === "maneuver" && warAllPassed(war);
@@ -184,10 +204,14 @@ export const greatWarGates = (
     maneuver && activeViewer && problem === null,
     problem,
   );
+  // 27.7: the whole-table turn end: visible whenever the engine's `gwCanEndTurn` says
+  // the maneuver is finished and no impulse problem blocks the holder. It is offered
+  // only to the active seat in the maneuver phase; outside it no control shows.
+  const canEndTurn = maneuver && activeViewer && gwCanEndTurn(G, viewer as Power);
   const gwEndTurn = gate(
     "gwEndTurn",
-    maneuver && activeViewer && gwCanEndTurn(G, viewer as Power),
-    maneuver && activeViewer && gwCanEndTurn(G, viewer as Power),
+    canEndTurn,
+    canEndTurn,
     problem,
   );
   return [endGwPlanning, gwPass, gwEndTurn];
@@ -223,6 +247,10 @@ export const warOperationState = (
     allPassed: false,
     specialImpulse: null,
     impulseBudget: null,
+    declarationCard: null,
+    viewerIsBelligerent: false,
+    viewerIsPrincipal: false,
+    defenderSetupOpen: false,
   };
   const war = G.war;
   const gw = G.gw;
@@ -234,11 +262,11 @@ export const warOperationState = (
   if (war !== null && gw?.active !== true) {
     const gates = limitedWarGates(G, viewer);
     const allPassed = war.status === "maneuver" && warAllPassed(war);
-    const defenderIsPlayer = isPower(war.defender);
-    const defenderSetupOpen = defenderIsPlayer && war.defenderSetupDone === false;
+    const defenderSetupOpen = isDefenderSetupOpen(war);
+    const belligerents = belligerentsOf(war);
     let responsible: Power | null = G.activePower;
     if (war.status === "warAim") responsible = war.attacker;
-    else if (war.status === "alliance") responsible = defenderSetupOpen && defenderIsPlayer ? war.defender : war.attacker;
+    else if (war.status === "alliance") responsible = defenderSetupOpen ? war.defender : war.attacker;
     else if (war.status === "maneuver") responsible = G.activePower;
     else if (war.status === "victory") responsible = war.attacker;
     if (G.pending !== null) responsible = G.pending.power;
@@ -265,6 +293,10 @@ export const warOperationState = (
       gates,
       restrictions,
       allPassed,
+      declarationCard: war.declarationCard ?? null,
+      viewerIsBelligerent: viewer !== null && belligerents.includes(viewer),
+      viewerIsPrincipal: viewer !== null && (viewer === war.attacker || viewer === war.defender),
+      defenderSetupOpen,
     };
   }
 
@@ -279,7 +311,11 @@ export const warOperationState = (
   if (stage === "gwPlanning" && viewer !== null && gates.find((entry) => entry.key === "endGwPlanning")?.enabled) {
     primary = "endGwPlanning";
   } else if (stage === "gwManeuver") {
-    if (gates.find((entry) => entry.key === "gwPass" && entry.enabled) !== undefined) primary = "gwPass";
+    // 27.7: once the whole maneuver is finished the table closes the turn; otherwise
+    // the active seat ends its own impulse (blocked or not, so the guide can name the
+    // reason the pass is refused).
+    const endTurn = gates.find((entry) => entry.key === "gwEndTurn" && entry.enabled);
+    if (endTurn !== undefined) primary = "gwEndTurn";
     else if (gates.find((entry) => entry.key === "gwPass" && entry.visible) !== undefined) primary = "gwPass";
   }
   const restrictions = gates
