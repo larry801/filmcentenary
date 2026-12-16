@@ -48,6 +48,11 @@ export interface ModelDeps {
   plugins?: {[name: string]: {data?: unknown}};
   /** Test seam: overrides for context values a stubbed React cannot provide. */
   injectedUi?: InjectedUi;
+  /**
+   * The hotseat shell's one-click hand-off to the responsible seat (it owns the
+   * match's seat tabs; the solo and online shells never switch seats).
+   */
+  handOffSeat?: (power: Power) => void;
 }
 
 export interface InjectedUi {

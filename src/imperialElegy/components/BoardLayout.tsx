@@ -13,7 +13,7 @@ import {SPACES} from "../constant/spaces";
 import {IEBadge, IESurface} from "./theme";
 import {bi} from "./boardHelpers";
 import {LogList} from "./LogList";
-import {PhaseActions} from "./PhaseActions";
+import {PhaseActions, type PhaseAction} from "./PhaseActions";
 import {WarStageBanner} from "./WarStageBanner";
 import type {CardFaceMode} from "./preferences";
 import {MapPanel} from "./MapPanel";
@@ -405,13 +405,26 @@ export const OrdersRegion = (props: OrdersSlice & {
   );
 };
 
-/** War tab: the limited war (when there is one) and the Great War (when there is). */
+/**
+ * War tab: the limited war (when there is one) and the Great War (when there is).
+ *
+ * The page is ordered by stage (23.0): the stage header leads, then the stage's own
+ * operations (the maneuver's move console, the declaration form, the Great War
+ * planning rows), then — after preparation no longer needs them — the two sides'
+ * status, budgets, impulse order and war details the WarPanel/GreatWarPanel print.
+ */
 export const WarRegion = (props: WarSlice & {
   /**
    * The War tab's own move console, built from the Orders slice (movers, selection
    * and CP budget live there) so a wartime player need not switch to Orders.
    */
   moveConsole?: React.ReactNode;
+  /**
+   * The War tab's own phase advance, cut from the same `phaseActions` the fixed
+   * guide renders: a war page that names the next operation must offer it, not only
+   * point at the guide. Keys already on the guide are deduplicated by the caller.
+   */
+  warActions?: PhaseAction[];
   /** A bot seat, spectator or inactive hotseat seat sees the war report only. */
   readOnly?: boolean;
 }) => {
@@ -425,7 +438,7 @@ export const WarRegion = (props: WarSlice & {
     gwOrderSide, gwOrderDraftValue, setGwOrderDraft, canGwOrder,
     gwUsTransferTargets, gwUsTransferToValue, setGwUsTransferTo, canGwUsTransfer,
     canGwDraft, canGwDeployHere, forcedGwCard, selected, trenchRows, onSelect, onOpenReference,
-    canActionCard, cpBudget, confirmActions, homeCardTitle, moveConsole, readOnly = false,
+    canActionCard, cpBudget, confirmActions, homeCardTitle, moveConsole, warActions = [], readOnly = false,
   } = props;
   const viewerCanSeeTrenches = gw !== null && gw !== undefined && gw.active;
   // Preparation hides the movement console (nothing there can move yet); the
@@ -449,6 +462,17 @@ export const WarRegion = (props: WarSlice & {
       {warOperation !== undefined && warOperation.kind !== "none" && (
         <WarStageBanner G={G} warOperation={warOperation} locale={locale} t={t} warStatusLabel={warStatusLabel}/>
       )}
+      {/* The stage's advance buttons for this reader (owner only; a spectator/bot/
+          inactive hotseat seat receives none from the model). */}
+      {warActions.length > 0 && (
+        <div className="ie-war-advance" data-testid="ie-war-advance">
+          <PhaseActions title={t.yourTurnActions} locale={locale} actions={warActions}
+            primaryKey={warOperation?.primary ?? null} confirmActions={confirmActions}/>
+        </div>
+      )}
+      {/* Preparation hides the movement console (nothing there can move yet); the
+          maneuver step leads with it so the map's legal actions are the first thing
+          the War page shows. */}
       {viewer !== null && !eliminated && maneuvering && moveConsole}
       {viewerCanSeeTrenches && (
         <TrenchBoard rows={trenchRows} locale={locale} selected={selected} onSelect={onSelect}/>
@@ -1151,16 +1175,43 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
 
   // The guide and the strip share one responsible seat: during a limited war's
   // defense setup the player defender acts even though the attacker still holds
-  // the peacetime active marker.
-  const seatActive = war.warOperation?.kind === "limited" && war.warOperation.responsible !== null
-    ? war.warOperation.responsible
-    : active;
+  // the peacetime active marker, and a Great War impulse names its holder.
+  const op = war.warOperation;
+  const warOwnsSeat = op !== undefined && op.kind !== "none" && op.responsible !== null;
+  const seatActive = warOwnsSeat ? op.responsible as Power : active;
+  // The concrete todo the responsible seat owes at this stage, printed on its tab
+  // so a hotseat switch or a bot turn reads as a task, never as a bare "waiting".
+  // A spectator (or a seat that cannot hold the controls) gets no task text: the
+  // task is an operation, and only an owner is offered one.
+  const controlsOwned = viewer !== null && !isBotViewer && isCurrentSeat && !core.eliminated;
+  const responsibleTask = warOwnsSeat && controlsOwned
+    ? op.kind === "limited"
+      ? op.stage === "warAim"
+        ? bi(locale, "war aims", "确定战争目的")
+        : op.stage === "alliance"
+          ? op.defenderSetupOpen
+            ? bi(locale, "defense setup", "防守准备")
+            : bi(locale, "start maneuver", "开始机动")
+          : op.stage === "maneuver"
+            ? op.allPassed
+              ? bi(locale, "resolve war", "结算战争")
+              : bi(locale, "war impulse", "战争行动轮")
+            : op.stage === "victory"
+              ? bi(locale, "settle the war", "结算战争")
+              : null
+      : op.stage === "gwPlanning"
+        ? bi(locale, "GW planning", "大战计划")
+        : op.stage === "gwManeuver"
+          ? bi(locale, "GW impulse", "大战行动轮")
+          : null
+    : null;
   const seats = seatUi.seats ?? deriveSeatStatuses({
     pendingPower: pending?.power ?? null, activePower: seatActive, botSeats, viewer, locale,
     eliminated: new Set(POWERS.filter((power) => G.powers[power].eliminated)),
   });
   const seatStrip = <SeatStrip seats={seats} onSelect={seatUi.onSwitchSeat ?? setPublicPower}
-    locale={locale} auFormed={auFormedForState(G)} figures={G.powers} acting={seatActive} bots={botSeats}/>;
+    locale={locale} auFormed={auFormedForState(G)} figures={G.powers} acting={seatActive} bots={botSeats}
+    responsible={warOwnsSeat ? seatActive : null} responsibleTask={responsibleTask}/>;
   const openLog = () => openPage("log");
   const hud = mapFullscreen && (isPhone || !panelOpen) ? (
     <MapHud
@@ -1206,6 +1257,20 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       destination === "orders" && orders.ordersTab === "actions" ||
       destination === "deals" && orders.ordersTab === "deals")
   ));
+  // The war stage's advance buttons for the War page (23.0): the same phase actions
+  // the fixed guide renders, minus the ones it already prints for this reader at this
+  // moment, so the page never duplicates a button that is on screen. The copy keeps the
+  // existing test ids (ie-war-*, ie-gw-*), so the page's controls stay addressable.
+  const guideActions = targetOpen
+    ? core.phaseActions.filter(action => action.key !== "chooseHomeCard")
+    : core.phaseActions;
+  const guidePrimary = step.primary ?? (targetOpen ? guideActions.find(action =>
+    action.key === "finishNegotiation" || action.key === "endGwPlanning") : undefined);
+  const guideShownKeys = new Set(guideActions.map(action => action.key));
+  if (guidePrimary !== undefined) guideShownKeys.add(guidePrimary.key);
+  const warPageActions = core.phaseActions.filter(action => !guideShownKeys.has(action.key) &&
+    (action.testId?.startsWith("ie-war-") === true ||
+      action.testId === "ie-gw-start-dock" || action.testId === "ie-gw-pass-dock" || action.testId === "ie-gw-end-dock"));
   const nextBar = <TurnGuide key={`${viewer}-${G.turn}-${phase}-${step.status}-${pending?.id}-${step.actor}`}
     core={core} step={step} navigate={navigate} targetOpen={targetOpen}/>;
   return (
@@ -1450,6 +1515,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                   locale={locale}
                   t={t}
                   readOnly={viewer === null || isBotViewer || !isCurrentSeat || core.eliminated}
+                  // The War page names the stage's operation, so it may submit the same
+                  // advance the fixed guide renders — a reader who collapsed the archive
+                  // or is on the phone still has the button on the page they are reading.
+                  warActions={warPageActions}
                   moveConsole={
                     <MoveConsole
                       {...orders}

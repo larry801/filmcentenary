@@ -92,7 +92,8 @@
   .ie-seat-tab::before { content: ""; position: absolute; inset: -3px -2px; }
   .ie-seat-name,
   .ie-seat-index,
-  .ie-seat-state {
+  .ie-seat-state,
+  .ie-seat-todo {
     position: absolute;
     width: 1px;
     height: 1px;

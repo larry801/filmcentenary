@@ -143,6 +143,21 @@
 
 .ie-seat-tab-waiting { color: var(--ie-on-dark-muted); }
 
+/* The stage's responsible seat: the turn guide, the seat strip and the War page
+   all read `warOperationState.responsible`.  The tab carries a short todo (e.g.
+   "defense setup") so a hotseat switch or a bot turn names the task, not just
+   "waiting". */
+.ie-seat-tab-responsible { border-color: var(--ie-brass); color: var(--ie-brass-soft); }
+.ie-seat-todo {
+  margin-inline-start: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-3);
+  font-size: var(--ie-font-xs);
+  color: var(--ie-brass-soft);
+}
+
 .ie-command-bar .ie-dock {
   flex: 1 1 auto;
   min-width: 0;

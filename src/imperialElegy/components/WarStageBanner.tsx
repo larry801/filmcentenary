@@ -41,11 +41,19 @@ export const WarStageBanner = ({G, warOperation, locale, t, warStatusLabel}: War
   const {kind, stage, responsible, budget, specialImpulse} = warOperation;
   const say = (en: string, zh: string) => bi(locale, en, zh);
   const name = (power: Power) => seatPowerName(t, power, locale, auFormedForState(G));
-  const stageLabel = kind === "limited" ? warStatusLabel ?? stage : stage === "gwPlanning"
-    ? t.phases.gwPlanning : stage === "gwManeuver" ? t.phases.gwManeuver : stage === "gwWinter" ? t.phases.gwWinter : stage;
+  // A fixed-aim card (Bismarck, Aux Armes, Russo-Turkish Wars, Jihad) plants the aim
+  // with the card: the stage reads as defense preparation straight away (13.2).
+  const stageLabel = kind === "limited"
+    ? warStatusLabel ?? stage
+    : stage === "gwPlanning" ? t.phases.gwPlanning
+      : stage === "gwManeuver" ? t.phases.gwManeuver
+        : stage === "gwWinter" ? t.phases.gwWinter : stage;
+  const fixedAim = kind === "limited" && stage === "warAim" && warOperation.declarationCard !== null;
   let guide: string;
   if (kind === "limited") {
-    if (stage === "warAim") guide = say("Choose the war aim and objectives, then settle alliances.", "选择战争目的与目标，然后处理结盟。");
+    if (stage === "warAim") guide = fixedAim
+      ? say("This card fixes the war aim; alliances and defense preparation follow.", "该牌已固定战争目的；接下来处理结盟与防守准备。")
+      : say("Choose the war aim and objectives, then settle alliances.", "选择战争目的与目标，然后处理结盟。");
     else if (stage === "alliance") guide = responsible !== null && G.war && responsible === G.war.defender && G.war.defenderSetupDone === false
       ? say("Defense preparation: budget cards, primary defender, alliance shift and called allies; finish defense setup when done.", "防守准备：预算牌、主防御者、同盟转换与召集盟友；完成后点「完成防守准备」。")
       : say("Alliances are settled: the attacker advances to the maneuver step.", "结盟已完成：由进攻方推进到机动阶段。");

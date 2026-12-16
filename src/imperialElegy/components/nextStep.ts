@@ -1,5 +1,6 @@
-import {POWERS, type Power} from "../types";
+import {POWERS, type BattleState, type Power} from "../types";
 import {canPassWarImpulse, holdsWarImpulse, warAllPassed} from "../engine/limitedWar";
+import {EXHAUSTION_CARD} from "../engine/characteristics";
 import {negotiatingPowers} from "../engine/negotiation";
 import {actionHints} from "./actionHints";
 import {bi} from "./boardHelpers";
@@ -51,12 +52,91 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
     }
     return step;
   };
-  const waitForTurn = (power: Power) => waiting(power, say(`Waiting for ${name(power)} to act`, `等待${name(power)}行动`));
+  /**
+   * What the wait is actually about when the seat in front is not the one to act:
+   * a pending decision owned by another seat, the war stage's responsible todo, or
+   * its Great War impulse. Naming the concrete todo keeps a bot turn or a hotseat
+   * hand-off from reading as "waiting for someone".
+   */
+  const waitingTodo = (power: Power): string | null => {
+    if (pending !== null && pending.power === power) {
+      return core.pendingKind ?? say("decide the pending item", "处理待决事项");
+    }
+    if (war !== null && war.status === "victory") return say("settle the war and choose the treaty", "结算战争并选择条约");
+    if (war !== null && war.status === "maneuver" && warAllPassed(war)) {
+      return say("resolve the war after every belligerent passed", "交战方全部停牌后结算战争");
+    }
+    if (op.kind === "limited" && op.stage === "warAim") return say("set the war aim and objectives", "设定战争目的与目标");
+    if (op.kind === "limited" && op.stage === "alliance") {
+      return op.defenderSetupOpen
+        ? say("finish defense setup", "完成防守准备")
+        : say("start maneuver", "开始机动");
+    }
+    if (op.kind === "limited" && op.stage === "maneuver") return say("take the war impulse", "执行战争行动轮");
+    if (phase === "gwPlanning") return say("finish the Great War planning", "完成大战计划");
+    if (phase === "gwManeuver") return say("take the Great War impulse", "执行大战行动轮");
+    if (phase === "prep") return say("finish preparation", "完成准备");
+    if (phase === "diplomacy") return say("finish diplomacy", "完成外交");
+    if (phase === "end") return say("finish this turn's settlement", "完成本回合结算");
+    return null;
+  };
+  const waitForTurn = (power: Power) => {
+    // A spectator, bot seat or inactive hotseat seat is told who acts and what the
+    // stage is about, but never the owner's operation: "start maneuver" on the
+    // public "Spectating" line read like the reader had a control to press.
+    const readText = () => {
+      if (op.kind === "limited") {
+        if (op.stage === "warAim") return say(`Waiting for ${name(power)} to set the war aim`, `等待${name(power)}设定战争目的`);
+        if (op.stage === "alliance") {
+          return op.defenderSetupOpen
+            ? say(`Waiting for ${name(power)} to finish defense setup`, `等待${name(power)}完成防守准备`)
+            : say(`Waiting for ${name(power)} to move on to the next step`, `等待${name(power)}推进下一步`);
+        }
+        if (op.stage === "maneuver") {
+          return op.allPassed
+            ? say("Waiting for the war to be resolved", "等待结算战争")
+            : say(`Waiting for ${name(power)}'s war impulse`, `等待${name(power)}执行战争行动轮`);
+        }
+        if (op.stage === "victory") return say("Waiting for the war to be resolved", "等待结算战争");
+      }
+      if (op.kind === "greatwar") {
+        if (op.stage === "gwPlanning") return say(`Waiting for ${name(power)}'s Great War planning`, `等待${name(power)}完成大战计划`);
+        if (op.stage === "gwManeuver") return say(`Waiting for ${name(power)}'s Great War impulse`, `等待${name(power)}执行大战行动轮`);
+      }
+      const todo = waitingTodo(power);
+      return todo === null
+        ? say(`Waiting for ${name(power)} to act`, `等待${name(power)}行动`)
+        : say(`Waiting for ${name(power)} to ${todo}`, `等待${name(power)}${todo}`);
+    };
+    if (readOnly) return waiting(power, readText());
+    const todo = waitingTodo(power);
+    const bot = botSeats.has(power);
+    const text = todo === null
+      ? say(`Waiting for ${name(power)} to act`, `等待${name(power)}行动`)
+      : say(`Waiting for ${name(power)} to ${todo}`, `等待${name(power)}${todo}`);
+    const step = waiting(power, text);
+    if (bot && op.kind !== "none") step.details = [...step.details, say("A bot seat is acting; the board advances on its own.", "机器人席位正在行动，棋盘会自动推进。")];
+    return step;
+  };
   const enabled = (key: string) => phaseActions.find(action => action.key === key && !action.disabled);
   const hints = () => actionHints(G, viewer, locale, t).map(hint => hint.text);
   const act = (text: string, primary?: PhaseAction, shortcut?: NextStep["shortcut"], details = hints()): NextStep =>
     ({...info("acting", text, viewer, details), primary, shortcut});
   const warShortcut: NextStep["shortcut"] = {label: say("View war", "查看战局"), to: "war"};
+  /**
+   * 26.3 / 27.2: the Great War's special impulses are printed budgets and mandatory
+   * events, not a second gate. The same sentence the War page's stage header prints,
+   * so the guide and the stage never disagree about whose budget is in play.
+   */
+  const gwSpecialLine = (): string | null => {
+    if (G.gw?.neutralImpulses !== undefined) return say("Neutral event impulse: play a Great War event or keep the card.", "中立事件行动轮：打出大战事件或保留卡牌。");
+    if (G.gw?.impulse?.bonusPending === true) return say("Card bonus: choose a different action.", "卡牌奖励：选择另一种行动。");
+    if (G.gw !== null && G.gw !== undefined && G.gw.order[G.turnIndex] === "bonus") return say("Bonus impulse: the active power chooses an allied power to act.", "奖励行动轮：由当前行动方选择一位盟友行动。");
+    if (G.activePower && G.powers[G.activePower]?.gwCard === EXHAUSTION_CARD) return say("Exhaustion must be played before the impulse can end.", "必须打出「精疲力竭」才能结束行动轮。");
+    if (op.specialImpulse === "US") return say("Acting for the United States with the US budget.", "正在代美国行动，使用美国预算。");
+    if (op.specialImpulse === "IT") return say("Acting for Italy with the Italian budget.", "正在代意大利行动，使用意大利预算。");
+    return null;
+  };
   const warRestrictionLine = (): string[] => {
     const line = warRestrictionText(locale, op.restrictions[0]?.restriction ?? null);
     const hint = warNextStepHint(locale, op);
@@ -84,7 +164,22 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
   }
   if (battle) {
     const sides = `${name(battle.attacker)} → ${battle.defenderNonPlayer ?? name(battle.defender)}`;
-    const step = info("automatic", `${sides} · ${say("Battle in progress", "战斗结算中")}`);
+    const kind = battle.kind === "naval" ? say("Naval battle", "海战") : say("Land battle", "陆战");
+    // 32.0: a battle runs support → combat cards → roll → losses → retreat/advance.
+    // Name the step the players are asked to resolve so the guide explains it.
+    const stepLabel: Record<BattleState["stage"], [string, string]> = {
+      support: ["support", "支援"],
+      cards: ["combat cards", "战斗牌"],
+      roll: ["battle roll", "战斗掷骰"],
+      lossesAttack: ["attacker losses", "进攻方损失"],
+      lossesDefense: ["defender losses", "防守方损失"],
+      retreat: ["retreat", "撤退"],
+      advance: ["advance", "推进"],
+      done: ["drafting the report", "核对战报"],
+    };
+    const [en, zh] = stepLabel[battle.stage] ?? ["battle", "战斗"];
+    const step = info("automatic",
+      `${sides} · ${kind} · ${say(`Battle in progress: ${en}`, `战斗结算中：${zh}`)}`);
     return readOnly ? step : {...step, shortcut: {label: say("View battle", "查看战斗"), to: "report"}};
   }
   const negotiating = phase === "diplomacy" ? negotiatingPowers(G) : [];
@@ -107,10 +202,11 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
   if (phase === "gwWinter") return info("automatic", say("Winter resolves automatically", "冬季自动结算"), null, hints());
   const warSetup = war && (war.status === "warAim" || war.status === "alliance");
   const actor = war && warSetup
-    ? war.status === "alliance" && war.defenderSetupDone === false && POWERS.includes(war.defender as Power)
+    ? war.status === "alliance" && op.defenderSetupOpen
       ? war.defender
       : war.attacker
     : active;
+  const hold = viewer !== null && holdsWarImpulse(G, viewer);
   if (readOnly || viewer === null) return waitForTurn(actor);
   if (core.homeChoice) return act(say("Choose this turn’s home card", "请选择本回合本国牌"), enabled("chooseHomeCard"));
   if (core.goalChoice) return act(t.chooseGoalTitle, undefined, {label: say("View goals", "查看目标"), to: "goal"},
@@ -141,8 +237,7 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
   }
   if (phase === "wartime" && war && isBelligerent) {
     if (warSetup) {
-      const defenderSetupOpen = war.status === "alliance" && POWERS.includes(war.defender as Power)
-        && war.defenderSetupDone === false;
+      const defenderSetupOpen = war.status === "alliance" && op.defenderSetupOpen;
       if (viewer !== actor) {
         const todo = defenderSetupOpen
           ? say("finish defense setup", "完成防守准备")
@@ -154,6 +249,13 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
           ...hints(),
         ];
         return waiting(actor, say(`Waiting for ${name(actor)} to ${todo}`, `等待${name(actor)}${todo}`), details);
+      }
+      // 13.2: a fixed-aim card (Bismarck, Aux Armes, Russo-Turkish Wars, Jihad) fixes
+      // the aim and objectives when it is played, so the attacker goes straight to
+      // the alliance step's maneuver start instead of picking an aim.
+      if (war.status === "warAim" && op.declarationCard !== null) {
+        return act(say("This card fixes the war aim. Start maneuver", "该牌已固定战争目的，请开始机动"),
+          enabled("startWarManeuver"), warShortcut, [...warRestrictionLine(), ...hints()]);
       }
       if (defenderSetupOpen) {
         return act(say("Finish defense setup", "完成防守准备"), enabled("finishWarDefense"), warShortcut,
@@ -171,20 +273,30 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
     if (war.status === "maneuver" && warAllPassed(war)) {
       return act(t.resolveWar, enabled("resolveWar"), warShortcut, [...warRestrictionLine(), ...hints()]);
     }
-    if (canPassWarImpulse(G, viewer)) {
+    if (war.status === "maneuver" && hold && canPassWarImpulse(G, viewer)) {
       if (G.powers[viewer].flags.warCpSpentThisImpulse) {
         return act(t.endImpulse, enabled("passWar"), warShortcut, [...warRestrictionLine(), ...hints()]);
       }
-      return war.status === "maneuver" && core.cpBudget() > 0
-        ? act(say(`${core.cpBudget()} war CP left`, `剩余 ${core.cpBudget()} 战争 CP`),
+      // 15.0: the holder of a live impulse that still has war CP left may spend it on
+      // the map; the pass stays available so a seat with nothing to spend can end.
+      if (core.cpBudget() > 0) {
+        return act(say(`${core.cpBudget()} war CP left`, `剩余 ${core.cpBudget()} 战争 CP`),
           enabled("passWar"), warShortcut,
-          [say("Spend war CP or pass in War.", "可使用战争预算，或在战局页战争停牌。"), ...hints()])
-        : act(t.passWar, enabled("passWar"), warShortcut, [...warRestrictionLine(), ...hints()]);
+          [say("Spend war CP or pass in War.", "可使用战争预算，或在战局页战争停牌。"), ...hints()]);
+      }
+      return act(t.passWar, enabled("passWar"), warShortcut, [...warRestrictionLine(), ...hints()]);
     }
-    if (holdsWarImpulse(G, viewer)) {
+    if (war.status === "maneuver" && hold) {
+      // The impulse holder still owes a war action: 15.2's budget ladder.
       return act(say("Spend 1 war CP", "请使用 1 点战争 CP"), undefined,
         {label: say("Open orders", "打开指令"), to: "orders"},
         [...warRestrictionLine(), ...hints()]);
+    }
+    if (war.status === "maneuver") {
+      // Not this seat's impulse (or it already passed): name the next holder and the
+      // impulse order so waiting is explicit and the next seat can be handed over.
+      return waiting(active, say(`Waiting for ${name(active)}'s war impulse`,
+        `等待${name(active)}执行战争行动轮`), [...warRestrictionLine(), ...hints()]);
     }
   }
   if (phase === "gwPlanning" && enabled("endGwPlanning")) {
@@ -193,23 +305,37 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
   }
   if (phase === "gwManeuver" && core.isActive) {
     if (G.gw?.neutralImpulses) return hand(say("Play a GW event or keep the card", "打出大战事件或保留卡牌"));
+    // A special impulse names the rewarded action, the neutral impulse or the major
+    // power whose budget is being spent (26.3); the guide repeats it before the
+    // ordinary impulse problem so the player knows whose CP is in play.
+    const special = gwSpecialLine();
     switch (core.gwImpulseProblem) {
       case "mustAct":
         return act(say(`${core.cpBudget()} war CP left. Spend 1 CP`, `剩余 ${core.cpBudget()} 战争 CP，请使用 1 CP`),
           undefined, {label: say("Open orders", "打开指令"), to: "orders"},
-          [...warRestrictionLine(), ...hints()]);
+          [...(special ? [special] : []), ...warRestrictionLine(), ...hints()]);
       case "bonusPending":
         return act(say("Card bonus. Choose a different action", "卡牌奖励：选择另一种行动"),
           undefined, {label: say("Open orders", "打开指令"), to: "orders"},
-          [...warRestrictionLine(), ...hints()]);
+          [...(special ? [special] : []), ...warRestrictionLine(), ...hints()]);
       case "exhaustion": return hand(say("You must play Exhaustion", "必须打出「精疲力竭」"));
-      case null: return act(core.gwImpulseActed ? say("Action complete", "本次行动已完成") : say("You may pass this impulse", "本行动轮可以停牌"), enabled("gwPass"));
+      case null:
+        // 27.7: once the whole maneuver is finished the table closes the GW turn; a
+        // visible but disabled end-turn names its own reason instead of a dead button.
+        if (op.primary === "gwEndTurn") {
+          return act(say("Maneuver complete. End the GW turn", "机动已完成，请结束大战回合"),
+            enabled("gwEndTurn"), warShortcut, [...(special ? [special] : []), ...warRestrictionLine(), ...hints()]);
+        }
+        return act(core.gwImpulseActed ? say("Action complete", "本次行动已完成") : say("You may pass this impulse", "本行动轮可以停牌"),
+          enabled("gwPass"), warShortcut, [...(special ? [special] : []), ...warRestrictionLine(), ...hints()]);
       default: return act(t.phases.gwManeuver);
     }
   }
-  if (op.kind === "greatwar" && op.stage === "gwManeuver" && viewer !== null && viewer !== active) {
+  if (op.kind === "greatwar" && op.stage === "gwManeuver") {
+    const special = gwSpecialLine();
+    const details = [...(special ? [special] : []), ...warRestrictionLine()];
     return waiting(active, say(`Waiting for ${name(active)} to take its Great War impulse`,
-      `等待${name(active)}执行大战行动轮`), warRestrictionLine());
+      `等待${name(active)}执行大战行动轮`), details);
   }
   return waitForTurn(actor);
 };

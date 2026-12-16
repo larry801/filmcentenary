@@ -250,3 +250,95 @@ describe("Great War operation model", () => {
     expect(state.gates.every((gate) => !gate.visible)).toBe(true);
   });
 });
+
+describe("war operation details shared with the guide and the War page", () => {
+  test("a fixed-aim declaration carries its card and the defender-role flags", () => {
+    const G = limited();
+    G.war!.status = "alliance";
+    G.war!.defenderSetupDone = false;
+    G.war!.declarationCard = "IE-BISMARCK" as never;
+    const defender = warOperationState(G, "FR");
+    expect(defender).toMatchObject({
+      declarationCard: "IE-BISMARCK",
+      viewerIsBelligerent: true,
+      viewerIsPrincipal: true,
+      defenderSetupOpen: true,
+    });
+    // A non-belligerent reads the same public stage but is no belligerent/principal.
+    const neutral = warOperationState(G, "AU");
+    expect(neutral).toMatchObject({viewerIsBelligerent: false, viewerIsPrincipal: false, defenderSetupOpen: true});
+    expect(neutral.responsible).toBe("FR");
+    // A spectator has no role at all.
+    expect(warOperationState(G, null)).toMatchObject({
+      viewerIsBelligerent: false, viewerIsPrincipal: false, declarationCard: "IE-BISMARCK",
+    });
+  });
+
+  test("a lone non-player defender leaves defense setup closed", () => {
+    const G = setupImperialElegy(ctx);
+    G.phase = "wartime";
+    G.activePower = "GE";
+    G.pending = null;
+    G.battle = null;
+    G.war = createWarState(G, "GE", "Denmark" as Power, "conquest", ["schleswig-holstein"], 2, {
+      minor: {minor: "Denmark", ally: null},
+    });
+    G.war.status = "alliance";
+    const state = warOperationState(G, "GE");
+    expect(state.defenderSetupOpen).toBe(false);
+    expect(state.responsible).toBe("GE");
+    expect(warGate(state, "startWarManeuver")).toMatchObject({visible: true, enabled: true});
+  });
+
+  test("outside a war the new fields stay neutral", () => {
+    const G = setupImperialElegy(ctx);
+    G.phase = "action";
+    G.pending = null;
+    const state = warOperationState(G, "GE");
+    expect(state).toMatchObject({
+      kind: "none", declarationCard: null, viewerIsBelligerent: false,
+      viewerIsPrincipal: false, defenderSetupOpen: false,
+    });
+  });
+});
+
+describe("war operation details keep Great War exceptions explicit", () => {
+  test("a high-budget GW counter-move is blocked and the guide names the next step", () => {
+    const G = greatWar();
+    G.powers.GE.gwBudget = 5;
+    beginGwImpulse(G, "GE");
+    const state = warOperationState(G, "GE");
+    expect(warGate(state, "gwPass")).toMatchObject({enabled: false, restriction: "mustAct"});
+    expect(state.restrictions).toContainEqual({key: "gwPass", restriction: "mustAct"});
+    expect(state.primary).toBe("gwPass");
+    expect(warRestrictionText("zh_CN", "mustAct")).toContain("战争预算");
+  });
+
+  test("a finished maneuver offers the whole-table turn end before the pass", () => {
+    const G = greatWar();
+    G.powers.GE.gwBudget = 0;
+    G.powers.FR.gwBudget = 0;
+    G.gw!.usIn = true;
+    G.gw!.usBudget = 0;
+    G.gw!.italyIn = true;
+    G.gw!.italyBudget = 0;
+    beginGwImpulse(G, "GE");
+    const state = warOperationState(G, "GE");
+    expect(warGate(state, "gwEndTurn")).toMatchObject({visible: true, enabled: true});
+    expect(state.primary).toBe("gwEndTurn");
+  });
+
+  test("a neutral event impulse keeps the stage's gate open but hands play to the event window", () => {
+    const G = greatWar();
+    G.gw!.neutralImpulses = [{power: "GE", turn: 1, slot: 0} as never];
+    G.powers.GE.gwBudget = 2;
+    const state = warOperationState(G, "GE");
+    expect(state.kind).toBe("greatwar");
+    expect(state.stage).toBe("gwManeuver");
+    expect(state.responsible).toBe("GE");
+    // `nextStep` (the guide) owns the neutral-event shortcut: play a GW event or keep
+    // the card, not end the impulse. The shared gate stays the engine's own check.
+    G.powers.GE.gwBudget = 5;
+    expect(warGate(warOperationState(G, "GE"), "gwPass")?.visible).toBe(true);
+  });
+});
