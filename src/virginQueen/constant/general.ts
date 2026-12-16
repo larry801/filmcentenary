@@ -1096,6 +1096,19 @@ export interface VQGame {
     };
     pendingReliefSplit?: {space: string; from: string; power: Power; keepLimit: number; pUnits: number};
     /**
+     * Rule 15.2: units inside the fortification may be withheld from the
+     * relief battle.  The moving power chooses the withheld composition.
+     */
+    pendingReliefWithhold?: {
+        space: string;
+        from: string;
+        power: Power;
+        inside: LandStack;
+        insideLeaders: string[];
+        reliefUnits: LandStack;
+        reliefLeaders: string[];
+    };
+    /**
      * Rule 14.1: after a field battle the defender chooses how many (and
      * which) units withdraw into fortifications and the retreat destination.
      */

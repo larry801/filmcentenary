@@ -531,6 +531,9 @@ const actionDecision = (G: VQGame, ctx: Ctx, seat: string, power: Power, chaos: 
         if (bonus !== undefined) return {move: "chooseScienceTreasureBonus", args: [{bonus}]};
     }
     // Movement pendings have no stage; the action panel renders them inline.
+    if (G.pendingReliefWithhold?.power === power) {
+        return {move: "chooseReliefWithhold", args: [{}]};
+    }
     if (G.pendingReliefSplit?.power === power) {
         return {move: "chooseReliefSplit", args: [{keep: G.pendingReliefSplit.keepLimit}]};
     }

@@ -10,7 +10,7 @@ import {chooseBattle} from "./combat";
 import {chooseTutorialEvent} from "./tutorialEvents";
 import {choosePiracy} from "./piracy";
 import {chooseInterception} from "./interception";
-import {arriveLeaders, autoResolveMinorIntervention, autoResolveMinorWarDeclarations, autoResolveMoriscoUnrest, autoResolvePendingConversion, autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices, checkImmediateVictory, checkVictory, chooseReliefSplit, dealYear, pushLog, resolvePendingCatholicLeague, resolvePendingHreReplacement, restorePatrons, setupGame, winter} from "./util";
+import {arriveLeaders, autoResolveMinorIntervention, autoResolveMinorWarDeclarations, autoResolveMoriscoUnrest, autoResolvePendingConversion, autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices, checkImmediateVictory, checkVictory, chooseReliefSplit, chooseReliefWithhold, dealYear, pushLog, resolvePendingCatholicLeague, resolvePendingHreReplacement, restorePatrons, setupGame, winter} from "./util";
 import {
     assault,
     autoInterceptionOrder,
@@ -612,6 +612,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
         chooseWithdraw,
         chooseFieldRetreat,
         chooseReliefSplit,
+        chooseReliefWithhold,
         chooseIrishLoss,
     continueMove,
         stopContinue,

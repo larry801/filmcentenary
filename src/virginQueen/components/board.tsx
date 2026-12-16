@@ -20,6 +20,7 @@ import {PendingActionResponsePanel} from "./board/PendingPanels/ActionResponsePa
 import {PendingPiracyPanel} from "./board/PendingPanels/PiracyPanel";
 import {PendingWorldPiracyPanel} from "./board/PendingPanels/WorldPiracyPanel";
 import {PendingFieldRetreatPanel} from "./board/PendingPanels/FieldRetreatPanel";
+import {PendingReliefWithholdPanel} from "./board/PendingPanels/ReliefWithholdPanel";
 import {PendingTutorialEventPanel} from "./board/PendingPanels/TutorialEventPanel";
 import {PendingTributePanel} from "./board/PendingPanels/TributePanel";
 import {PendingMutinyPanel} from "./board/PendingPanels/MutinyPanel";
@@ -179,6 +180,7 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
         if (G.pendingTutorialEvent) return <PendingTutorialEventPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingBattle) return <PendingBattlePanel G={G} moves={moves} playerID={playerID} retrieve={vqCombatRetrieve}/>;
         if (G.pendingFieldRetreat) return <PendingFieldRetreatPanel G={G} moves={moves} playerID={playerID}/>;
+        if (G.pendingReliefWithhold) return <PendingReliefWithholdPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingActivation) return <PendingActivationPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingMinorIntervention || G.pendingMinorWarDeclarations) {
             return <PendingMinorDiplomacyPanel G={G} moves={moves} playerID={playerID}/>;

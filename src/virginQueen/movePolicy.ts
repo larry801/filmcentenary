@@ -18,6 +18,9 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
     if (G.pendingReliefSplit !== undefined && move !== "chooseReliefSplit") {
         return "请先决定解围战败后留在城内的单位数。";
     }
+    if (G.pendingReliefWithhold !== undefined && move !== "chooseReliefWithhold") {
+        return "请先决定解围战中要塞内不参战的单位。";
+    }
     if (G.pendingEspionage && move !== "chooseEspionage") return "请先完成当前谍报结算。";
     if (G.pendingNavigation !== undefined &&
         !["respondNavigation", "chooseNavigationResponse", "declineNavigationResponse", "playCard"].includes(move)) {
