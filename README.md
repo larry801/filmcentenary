@@ -53,7 +53,7 @@ CI 有两个 workflow：
 
 ## 部署（VPS）
 
-VPS 上只跑镜像，不在主机编译。部署文件是 `deploy/docker-compose.yml`，对局数据通过 `./data` 挂载（boardgame.io FlatFile，不走数据库）：
+VPS 上只跑镜像，不在主机编译。部署文件是 `deploy/docker-compose.yml`，其中 `watchtower` 每 2 分钟检查并升级 `web` 镜像，对局数据通过 `./data` 挂载（boardgame.io FlatFile，不走数据库）：
 
 ```shell
 mkdir -p /opt/filmcentenary/data      # 首次部署，放入已有对局数据
@@ -62,7 +62,7 @@ cd /opt/filmcentenary
 docker compose pull && docker compose up -d
 ```
 
-发布新版本：CI 推送 `latest` 后在 VPS 上执行 `docker compose pull && docker compose up -d`。容器内服务监听 3000，宿主机映射到 3000。
+发布新版本：`release.yml` 推送 `latest` 后，watchtower 会在一个轮询周期内自动拉取新镜像并重建 `web`，无需手工操作。防火墙需放行 `3000/tcp`（如启用 ufw）。容器内服务监听 3000，宿主机映射到 3000。
 
 ## 部署（Nodaroo）
 
