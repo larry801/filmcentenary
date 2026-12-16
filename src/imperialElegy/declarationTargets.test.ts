@@ -16,7 +16,7 @@ import {
   RUSSO_TURKISH_WARS_HOME_CARD,
   warDeclarationEntitlement,
 } from "./engine/rules";
-import {declarationTargetCandidates, declarationSecondTargets, declarationObjectives, declarationSecondObjectives, declarationDefenders, warTargetCandidateKey, warTargetKey} from "./engine/declarationTargets";
+import {declarationTargetCandidates, declarationSecondTargets, declarationObjectives, declarationSecondObjectives, declarationDefenders, declarationUnavailableReasons, warTargetCandidateKey, warTargetKey} from "./engine/declarationTargets";
 import {createWarState, validateWarAim} from "./engine/limitedWar";
 import {SPACES} from "./constant/spaces";
 import {declareWar, playCard, resolvePending} from "./moves";
@@ -372,5 +372,49 @@ describe("the other declaration home cards", () => {
         });
       }
     }
+  });
+});
+
+describe("declarationUnavailableReasons", () => {
+  const ordinary = (power: Power): ImperialElegyState => {
+    const G = setupImperialElegy(makeCtx());
+    G.phase = "action";
+    G.activePower = power;
+    G.cpRemaining = 2;
+    return G;
+  };
+
+  test("state gates come before every target reason", () => {
+    const G = ordinary("FR");
+    G.wtt = 3;
+    G.powers.GE.alliance = "teAligned";
+    G.powers.FR.alliance = "teAligned";
+    expect(declarationUnavailableReasons(G, "FR", null, "conquest")).toEqual([{code: "world-tension", wtt: 3}]);
+    expect(declarationUnavailableReasons(G, "FR", null, "conquest", {canActionCard: false}))
+      .toEqual([{code: "world-tension", wtt: 3}]);
+    const action = ordinary("FR");
+    expect(declarationUnavailableReasons(action, "FR", null, "conquest", {canActionCard: false}))
+      .toEqual([{code: "phase"}]);
+    action.powers.FR.eliminated = true;
+    expect(declarationUnavailableReasons(action, "FR", null, "conquest")).toEqual([{code: "eliminated"}]);
+  });
+
+  test("names the alliance box, 13.5 truce and missing conquest/liberation objective per power", () => {
+    const G = ordinary("FR");
+    G.powers.GE.alliance = "teAligned";
+    G.powers.FR.alliance = "teAligned";
+    const allied = declarationUnavailableReasons(G, "FR", null, "conquest");
+    expect(allied).toContainEqual({code: "allied", power: "GE"});
+    expect(allied.some((reason) => reason.code === "allied" && reason.power === "UK")).toBe(false);
+
+    const truce = ordinary("FR");
+    truce.persistent["scenarioTruce:FR:GE"] = 2;
+    expect(declarationUnavailableReasons(truce, "FR", null, "conquest"))
+      .toContainEqual({code: "truce", power: "GE"});
+
+    const noObjective = ordinary("FR");
+    const reasons = declarationUnavailableReasons(noObjective, "FR", null, "liberation");
+    expect(reasons).toContainEqual({code: "no-objective", power: "GE"});
+    expect(reasons.every((reason) => reason.code === "no-objective")).toBe(true);
   });
 });
