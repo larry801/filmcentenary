@@ -16,7 +16,7 @@ import {
   RUSSO_TURKISH_WARS_HOME_CARD,
   warDeclarationEntitlement,
 } from "./engine/rules";
-import {declarationTargetCandidates, declarationSecondTargets, declarationObjectives, declarationSecondObjectives, declarationDefenders, declarationUnavailableReasons, warTargetCandidateKey, warTargetKey} from "./engine/declarationTargets";
+import {declarationTargetCandidates, declarationSecondTargets, declarationObjectives, declarationSecondObjectives, declarationDefenders, declarationExcludedPowers, declarationUnavailableReasons, warTargetCandidateKey, warTargetKey} from "./engine/declarationTargets";
 import {createWarState, validateWarAim} from "./engine/limitedWar";
 import {SPACES} from "./constant/spaces";
 import {declareWar, playCard, resolvePending} from "./moves";
@@ -416,5 +416,17 @@ describe("declarationUnavailableReasons", () => {
     const reasons = declarationUnavailableReasons(noObjective, "FR", null, "liberation");
     expect(reasons).toContainEqual({code: "no-objective", power: "GE"});
     expect(reasons.every((reason) => reason.code === "no-objective")).toBe(true);
+  });
+
+  test("excluded player powers name the pre-aim gates only", () => {
+    const G = ordinary("FR");
+    expect(declarationExcludedPowers(G, "FR", null)).toEqual([]);
+    G.powers.GE.alliance = "teAligned";
+    G.powers.FR.alliance = "teAligned";
+    expect(declarationExcludedPowers(G, "FR", null)).toEqual([{code: "allied", power: "GE"}]);
+
+    const truce = ordinary("FR");
+    truce.persistent["scenarioTruce:FR:GE"] = 2;
+    expect(declarationExcludedPowers(truce, "FR", null)).toEqual([{code: "truce", power: "GE"}]);
   });
 });

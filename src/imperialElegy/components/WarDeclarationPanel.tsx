@@ -31,8 +31,10 @@ import {
   declarationObjectives,
   declarationSecondObjectives,
   declarationSecondTargets,
+  declarationExcludedPowers,
   declarationUnavailableReasons,
   warTargetKey,
+  type DeclarationExcludedPower,
   type DeclarationUnavailableReason,
   type WarDeclarationDefender,
 } from "../engine/declarationTargets";
@@ -95,34 +97,13 @@ const defenderLabel = (
   return ally === null ? base : `${base} (${ally})`;
 };
 
-/** Bilingual explanation for a list of `declarationUnavailableReasons`. */
-const declarationUnavailableText = (
+/** Per-gate explanations for player powers that are not offered (shared by both hints). */
+const declarationBlockerParts = (
   reasons: readonly DeclarationUnavailableReason[],
   aim: WarDeclarationAim,
   locale: "en" | "zh_CN",
   t: ReturnType<typeof ieT>,
-): string => {
-  const state = reasons.find((reason) =>
-    reason.code === "war" || reason.code === "world-tension" || reason.code === "phase" || reason.code === "eliminated");
-  if (state?.code === "war") {
-    return bi(locale,
-      "A war is already underway. Finish it before declaring another (13.0).",
-      "已有一场战争正在进行，结束前不能再次宣战（13.0）。");
-  }
-  if (state?.code === "world-tension") {
-    return bi(locale,
-      `World Tension is ${state.wtt}. A new war cannot be declared at 3+ (12.17.1).`,
-      `世界紧张为 ${state.wtt}；达到 3 后不能再发动新的战争（12.17.1）。`);
-  }
-  if (state?.code === "phase") {
-    return bi(locale,
-      "A war can only be declared during your own Action impulse.",
-      "只能在自己的行动轮宣战。");
-  }
-  if (state?.code === "eliminated") {
-    return bi(locale, "An eliminated power cannot declare war.", "已被消灭的列强不能宣战。");
-  }
-
+): string[] => {
   const names = (code: "allied" | "truce" | "card-target" | "no-objective"): string =>
     reasons
       .flatMap((reason) => (reason.code === code && "power" in reason ? [reason.power] : []))
@@ -153,6 +134,38 @@ const declarationUnavailableText = (
       `${noObjective} has no space that can be a ${aimLabel(aim, t)} objective.`,
       `${noObjective}没有可作为“${aimLabel(aim, t)}”目标的合法空间。`));
   }
+  return parts;
+};
+
+/** Bilingual explanation for a list of `declarationUnavailableReasons`. */
+const declarationUnavailableText = (
+  reasons: readonly DeclarationUnavailableReason[],
+  aim: WarDeclarationAim,
+  locale: "en" | "zh_CN",
+  t: ReturnType<typeof ieT>,
+): string => {
+  const state = reasons.find((reason) =>
+    reason.code === "war" || reason.code === "world-tension" || reason.code === "phase" || reason.code === "eliminated");
+  if (state?.code === "war") {
+    return bi(locale,
+      "A war is already underway. Finish it before declaring another (13.0).",
+      "已有一场战争正在进行，结束前不能再次宣战（13.0）。");
+  }
+  if (state?.code === "world-tension") {
+    return bi(locale,
+      `World Tension is ${state.wtt}. A new war cannot be declared at 3+ (12.17.1).`,
+      `世界紧张为 ${state.wtt}；达到 3 后不能再发动新的战争（12.17.1）。`);
+  }
+  if (state?.code === "phase") {
+    return bi(locale,
+      "A war can only be declared during your own Action impulse.",
+      "只能在自己的行动轮宣战。");
+  }
+  if (state?.code === "eliminated") {
+    return bi(locale, "An eliminated power cannot declare war.", "已被消灭的列强不能宣战。");
+  }
+
+  const parts = declarationBlockerParts(reasons, aim, locale, t);
   if (parts.length === 0) {
     return bi(locale,
       "No other power or non-player power is a legal target for this aim.",
@@ -161,6 +174,16 @@ const declarationUnavailableText = (
   return bi(locale,
     `No legal ${aimLabel(aim, t)} declaration: `,
     `当前没有合法的“${aimLabel(aim, t)}”宣战：`) + parts.join(" ");
+};
+
+/** Bilingual explanation for player powers excluded from the target list altogether. */
+const declarationExcludedText = (
+  reasons: readonly DeclarationExcludedPower[],
+  locale: "en" | "zh_CN",
+  t: ReturnType<typeof ieT>,
+): string => {
+  const parts = declarationBlockerParts(reasons, "conquest", locale, t);
+  return parts.length === 0 ? "" : bi(locale, "Not offered as a target: ", "未列入目标：") + parts.join(" ");
 };
 
 export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
@@ -245,6 +268,11 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
       }),
       aim, locale, t)
     : undefined;
+  // Even with other legal targets, say which player powers the list leaves out
+  // (same alliance box, truce, card target list); non-player targets stay quiet.
+  const excludedReason = defenders.length === 0
+    ? undefined
+    : declarationExcludedText(declarationExcludedPowers(G, viewer, entitlement), locale, t);
 
   const entry: WarDeclarationDefender | undefined =
     defenders.find((candidate) => warTargetKey(candidate.target) === chosenDefender) ?? defenders[0];
@@ -512,6 +540,9 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
                 </label>
               )}
             </div>
+            {excludedReason !== undefined && excludedReason !== "" && (
+              <div className="ie-hint" data-testid="ie-war-unavailable-targets">{excludedReason}</div>
+            )}
 
             <div className="ie-inline">
               <label className="ie-inline">

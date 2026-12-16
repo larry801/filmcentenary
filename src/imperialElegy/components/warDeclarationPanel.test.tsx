@@ -536,4 +536,32 @@ describe("the War panel's declaration form", () => {
     expect(hint).toContain("与德国处于同一同盟框");
     expect(hint).toContain("8.1.2");
   });
+
+  test("1850 campaign: an allied or truce partner is named while other targets remain", () => {
+    const allied = ordinaryImpulse("FR");
+    allied.powers.FR.alliance = "teAligned";
+    allied.powers.GE.alliance = "teAligned";
+    const alliedTree = renderPanel(allied, "FR").tree;
+    expect(optionsOf(alliedTree, "ie-war-declare-defender")).not.toContain("GE");
+    const alliedHint = textOf(byTestId(alliedTree, "ie-war-unavailable-targets"));
+    expect(alliedHint).toContain("Not offered as a target");
+    expect(alliedHint).toContain("same alliance box as Germany");
+    expect(alliedHint).toContain("8.1.2");
+
+    const truce = ordinaryImpulse("FR");
+    truce.persistent["scenarioTruce:FR:GE"] = 2;
+    const truceHint = textOf(byTestId(renderPanel(truce, "FR").tree, "ie-war-unavailable-targets"));
+    expect(truceHint).toContain("Active truce with Germany");
+    expect(truceHint).toContain("13.5");
+
+    const G = ordinaryImpulse("FR");
+    G.powers.FR.alliance = "teAligned";
+    G.powers.GE.alliance = "teAligned";
+    const zhHint = textOf(byTestId(
+      renderPanel(G, "FR", {locale: "zh_CN", t: ieStringsFor("zh_CN")}).tree,
+      "ie-war-unavailable-targets",
+    ));
+    expect(zhHint).toContain("未列入目标");
+    expect(zhHint).toContain("与德国处于同一同盟框");
+  });
 });
