@@ -1,100 +1,122 @@
 # 童贞女王规则与卡牌实现审计报告
 
-审计基线为 `ea3226bc24d070d92731cc6afcd8219e998f60d6`，日期为 2026-12-17。审查对照了仓库中的 2024 Living Rules、Living Scenario Book、112 张卡牌定义、规则结算代码、卡牌目标选择界面、现有测试和实现状态文档。
+审计日期为 2026-12-17。被审查的源码基线为 `8d677a25a7b1e79d9e5d3eb5d2e5037032743237`，即审查开始时的 `origin/master`。审查对照了仓库内 2024 Living Rules、Living Scenario Book、卡牌定义、事件结算代码、战斗与宗教规则引擎，以及玩家可达的卡牌和行动界面。
 
-本次为静态审查，没有运行测试或完整对局模拟。以下问题均能从卡牌文本、规则条文与当前可达的代码路径确认。测试文件只用于检查已有断言，不代表本次测试通过。
+本报告记录可从规则文本、卡牌效果和当前代码路径确认的差异。审查为静态审查，没有运行游戏测试或模拟完整对局。报告结论不等同于测试通过。
 
 ## 结论摘要
 
-| 严重度 | 数量 | 影响 |
+| 严重度 | 数量 | 判定标准 |
 | --- | ---: | --- |
-| P1，高 | 0 | 未确认会直接破坏整局进程的问题 |
-| P2，中 | 7 | 多张卡牌的玩家选择被硬编码或未接入常规界面，另有战役赞助人无法按回合入场 |
-| P3，低 | 1 | 实现状态文档保留了已过期的 #111 限制 |
+| P1，高 | 0 | 未发现足以确认会阻断整局或造成大范围状态损坏的问题 |
+| P2，中 | 14 | 规则要求的玩家决策被自动处理、界面不能表达卡牌目标，或效果会改变战局结果 |
+| P3，低 | 1 | 实现状态文档与当前实现不符 |
 
-主要风险集中在卡牌效果和世界地图海盗行动缺少规则要求的选择入口。#50、#52、#109、#111 会自行决定地区或转换目标；#3 的特殊部署没有常规界面入口；世界地图海盗行动会自动决定攻击对象和奖励。战役赞助人数据也没有后续入场机制。
+主要差异集中在规则要求玩家作出决定的地方。正式对局会自动决定陆军拦截与避战、宗教转化分配、部分战斗牌、撤退，以及若干卡牌效果的目标。世界地图海盗行动也缺少规则要求的对象和奖励选择。
 
 ## 已确认问题
 
-### 1. #3 西班牙之路的特殊部署不能从常规界面完成，且可跨行动轮次保留
+### P2-01 陆军拦截和避战由程序自动决定
 
-**严重度 P2，中。**
+规则允许防守方决定是否尝试拦截或避战。拦截时由防守方声明编队，避战时由防守方决定目的地和参加单位。正式局的 `attemptLandInterception` 会自动让所有符合条件的候选编队按程序指定的编队掷骰，成功后自动加入战斗。`attemptLandAvoidBattle` 会自动掷骰、移动整支部队，并选择第一个合法邻区。常规行动界面没有这些响应选择。
 
-卡牌要求西班牙打出事件后以春季部署限制从米兰发兵。当前事件处理器只设置 `spanishRoadAvailable`，并没有在事件结算中打开部署选择。`spanishRoadMove` 虽然注册在游戏动作表，但手牌详情面板没有调用它的按钮或目标流程。用户无法通过正常界面选择目的地、部队和将领。
+这会改变哪些部队进入战斗、战斗是否发生，以及单位最终所在地区。规则依据为 [13.2 拦截](../../VQ%202024%20Living%20Rules%20Final%20Low-Res.pdf.txt#L1895) 和 [13.3 避战](../../VQ%202024%20Living%20Rules%20Final%20Low-Res.pdf.txt#L1980)。实现见 [陆军避战与拦截](../../src/virginQueen/util.ts#L5383)、[移动行动调用拦截](../../src/virginQueen/moves.ts#L7378) 和 [到达地区后的避战结算](../../src/virginQueen/moves.ts#L7452)。
 
-引擎动作只验证 `ctx.phase === "action"`、西班牙席位和 `spanishRoadAvailable`。状态没有记录产生它的卡牌或行动轮次，也没有在行动轮次结束时清除。若通过动作接口延后调用，该部署可在之后的西班牙行动轮次甚至下一回合行动阶段使用，偏离卡牌事件的部署时机。
+### P2-02 海军避战和撤退地点由程序自动决定
 
-代码见 [事件处理器与特殊部署动作](../../src/virginQueen/moves.ts#L1375)、[动作注册](../../src/virginQueen/game.ts#L555) 和 [手牌详情的事件目标及出牌调用](../../src/virginQueen/components/board/panels/CardDetail.tsx#L59)。卡牌效果见 [#3 卡面定义](../../src/virginQueen/data/cards.ts#L65)，FAQ 的米兰与将领条件见 Living Scenario Book 第 31 页文本 [#3 FAQ](../../VQ%202024%20Living%20ScenBook%20Final%20Low-Res.pdf.txt#L2607)。当前 [spanishRoad.test.ts](../../src/virginQueen/spanishRoad.test.ts#L27) 直接调用动作函数，因此没有覆盖正常界面是否可完成部署，也没有检查未使用状态是否过期。
+规则允许海军所有者选择是否尝试避战，并指定撤退地点。当前常规海战路径会自动让符合条件的敌方舰队逐一掷避战骰。成功后 `retreatNaval` 选择排序后的第一个合法地点。海战后的败方撤退也使用同一自动目的地逻辑，没有让舰队所有者选择。
 
-上一版报告发现的米兰骚乱/围城条件、将领起始围城条件、路线敌军和骚乱检查已补齐，本条只记录仍未完成的时机与界面流程。
+程序选择的港口或海域可能不符合玩家的战略意图。规则依据为 [16.1 海军移动的避战程序](../../VQ%202024%20Living%20Rules%20Final%20Low-Res.pdf.txt#L2462) 和 [16.2 海战撤退规则](../../VQ%202024%20Living%20Rules%20Final%20Low-Res.pdf.txt#L2550)。实现见 [自动海军避战](../../src/virginQueen/navalCombat.ts#L243)、[自动撤退目的地](../../src/virginQueen/navalCombat.ts#L202) 和 [海战结算](../../src/virginQueen/navalCombat.ts#L580)。
 
-### 2. #50 血腥委员会自动夺取地图顺序靠前的地区，无法选择放弃
+### P2-03 正式战斗会自动打出手中的战斗牌
 
-**严重度 P2，中。**
+规则要求攻守双方依次声明要打出的战斗牌。正式野战自动打出可用的 #8 精锐部队、#13 黑骑士和 #40 提尔伯里演讲。攻城自动使用 #7 强攻、#10 围城工事、#39 洪水和 #40。海战自动使用 #9 火攻战船、#12 加莱赛战船和 #40。规则中的可选牌因此变成自动消耗，玩家也无法保留牌以用于后续战斗。
 
-卡面写明西班牙“可”取得三个符合条件地区的控制权，地区需要在尼德兰、由新教控制、无驻军且不是关键地区。当前没有 #50 的常规目标选项。目标为空时，`resolveCouncilOfTroubles` 直接使用筛选结果中的前三个地区；传入未匹配的目标也会回退到相同默认值。这样会强制执行可选效果，并按 `SPACES` 的数据顺序选择地区。
+规则要求双方声明战斗牌，见 [14 野战的战斗牌步骤](../../VQ%202024%20Living%20Rules%20Final%20Low-Res.pdf.txt#L2110) 和 [16.2 海战的战斗牌步骤](../../VQ%202024%20Living%20Rules%20Final%20Low-Res.pdf.txt#L2522)。卡牌上的“可打出”时机见 [#7、#8 与 #9](../../src/virginQueen/data/cards.ts#L157)、[#13](../../src/virginQueen/data/cards.ts#L299)、[#39 与 #40](../../src/virginQueen/data/cards.ts#L887) 和 [#12](../../src/virginQueen/data/cards.ts#L275)。正式局自动结算见 [野战](../../src/virginQueen/util.ts#L4980)、[攻城](../../src/virginQueen/util.ts#L5599) 和 [海战](../../src/virginQueen/navalCombat.ts#L472)。交互战斗状态有战斗牌选项，但常规正式战斗路径直接调用自动结算函数。
 
-代码见 [#50 目标筛选与默认结算](../../src/virginQueen/moves.ts#L1127) 和 [目标回退逻辑](../../src/virginQueen/moves.ts#L1157)。卡面见 [#50](../../src/virginQueen/data/cards.ts#L1138)。[eventTargets.ts 的默认分支](../../src/virginQueen/eventTargets.ts#L327) 没有 `vq-050` 选项，[CardDetail](../../src/virginQueen/components/board/panels/CardDetail.tsx#L105) 仅在存在选项时才显示目标选择器。现有 [councilOfTroubles.test.ts](../../src/virginQueen/councilOfTroubles.test.ts#L16) 断言了无目标时自动夺取，也用直接传入 `target` 的方式测试选择，未覆盖界面选择或拒绝可选效果。
+### P2-04 陆军撤退与解围战缺少规则要求的选择
 
-### 3. #52 福克斯殉道者名录固定转换前两个英格兰天主教地区
+野战失败后，规则允许地区控制者自行选择至多 4 支单位退入要塞，并由撤退方选择外部部队的目的地。当前自动野战固定让最多 4 支防守单位留在要塞，撤退目的地由 `retreatDestination` 选择第一个合法地区。
 
-**严重度 P2，中。**
+解围战中，规则允许要塞内的同势力单位选择不参战。当前 `reliefBattle` 将本方所有单位纳入掷骰。战败后界面仅让玩家选择留在要塞的单位数量，具体哪些兵种和单位撤出仍由 `transferLandUnits` 自动决定。
 
-卡牌要求把英格兰两个天主教地区转为新教，但没有指定具体地区。实现按 `SPACES` 顺序过滤后直接取前两个，`target` 参数只用于选择随后五次传播尝试所覆盖的区域，因此英格兰的转换目标固定由地图数据顺序决定。界面显示的地区选项用于传播尝试，不能指定英格兰的转换目标。
+这些差异可能造成非自愿的单位损失、错误撤退方向或战斗骰数变化。规则依据为 [14.1 撤退](../../VQ%202024%20Living%20Rules%20Final%20Low-Res.pdf.txt#L2139) 和 [15.2 解围部队](../../VQ%202024%20Living%20Rules%20Final%20Low-Res.pdf.txt#L2271)。实现见 [自动陆军撤退](../../src/virginQueen/util.ts#L4874)、[自动野战退入要塞](../../src/virginQueen/util.ts#L5128)、[解围战自动参战](../../src/virginQueen/util.ts#L5274) 和 [解围失败后的数量选择](../../src/virginQueen/components/board/panels/ActionPhasePanel.tsx#L55)。
 
-代码见 [英格兰地区的固定选择](../../src/virginQueen/moves.ts#L1110)、[#52 传播地区选项](../../src/virginQueen/eventTargets.ts#L202) 和 [手牌详情的目标选择器](../../src/virginQueen/components/board/panels/CardDetail.tsx#L105)。卡面文本见 [#52](../../src/virginQueen/data/cards.ts#L1184)。现有 [foxesBook.test.ts](../../src/virginQueen/foxesBook.test.ts#L30) 只检查默认的伦敦、约克，没有测试英格兰转换目标选择。
+### P2-05 宗教转化没有让执行方分配转化和动荡地区
 
-### 4. #109 阿拉斯联盟的五个地区、转换模式和卫队目的地没有常规选择入口
+规则 18.5 允许执行方逐个决定 6 是保留为主要转化还是用于普通转化，并由执行方选择每次转化的合法地区。执行方也要选择放置动荡标记的已转化地区。当前 `pickCandidate` 优先选择关键地区后随机选目标，动荡标记则放到程序生成的转化列表前部。玩家可见的 `PendingConversionPanel` 只让玩家决定是否将一个 6 降为 5 以取消动荡。
 
-**严重度 P2，中。**
+这影响所有调用 `resolveConversions` 的行动与事件，可能令关键地区、宗教控制和动荡位置与玩家决定不同。规则依据为 [18.5 宗教程序](../../VQ%202024%20Living%20Rules%20Final%20Low-Res.pdf.txt#L3101)。实现见 [自动挑选转化目标](../../src/virginQueen/util.ts#L4615)、[自动分配转化骰](../../src/virginQueen/util.ts#L4722)、[自动放置动荡](../../src/virginQueen/util.ts#L4744) 和 [目前的转化选择面板](../../src/virginQueen/components/board/PendingPanels/ConversionPanel.tsx#L9)。
 
-卡牌明确让西班牙选择五个双色地区，并分别决定转为天主教或西班牙政治控制，还可选择一个卫队放置地区。当前界面只提供“自动选择”与瓦隆卫队数量。引擎在目标为空时按地区数组顺序补足前五个合格地区，模式则用 `defaultDutchConversionMode` 自动决定，卫队也自动放到第一个符合条件的西班牙控制地区。
+### P2-06 #3 西班牙之路的特殊部署没有正式局界面入口，状态也不会过期
 
-引擎的目标解析器确实接受手写的 `space=mode`、`dest=space` 等目标串，但常规卡牌界面没有相应选择器，用户无法提交这些目标。代码见 [#109 界面目标选项](../../src/virginQueen/eventTargets.ts#L312)、[手牌详情只渲染目标选项下拉框](../../src/virginQueen/components/board/panels/CardDetail.tsx#L105)、[自动补足五个目标](../../src/virginQueen/moves.ts#L3107) 和 [卫队自动目的地](../../src/virginQueen/moves.ts#L3163)。卡面及 FAQ 明确目标数量、目标状态和转换选项，见 [#109](../../src/virginQueen/data/cards.ts#L2497)。
+卡牌要求西班牙以春季部署规则立即从米兰行军。引擎注册了 `spanishRoadMove`，但常规卡牌和行动界面没有调用此动作的入口。玩家打出事件后无法通过正常界面选择部署目的地、部队和将领。`spanishRoadAvailable` 只在打出事件时设置，在成功调用特殊移动后删除，没有行动轮或回合过期处理。若通过动作接口调用，该状态可能留到之后的西班牙行动轮次。
 
-上一版报告提出的无效转换模式筛选已修正。现有 [unionArras.test.ts](../../src/virginQueen/unionArras.test.ts#L21) 和 [cardAuditBatch2.test.ts](../../src/virginQueen/cardAuditBatch2.test.ts#L120) 直接传入目标字符串验证引擎，但没有验证手牌面板能否让玩家选出这些目标。
+卡牌文本与 FAQ 依据为 [#3 西班牙之路](../../src/virginQueen/data/cards.ts#L65) 和 [Scenario Book FAQ](../../VQ%202024%20Living%20ScenBook%20Final%20Low-Res.pdf.txt#L2607)。事件与动作实现见 [特殊部署状态](../../src/virginQueen/moves.ts#L1375)、[动作校验与状态清除](../../src/virginQueen/moves.ts#L1395)、[动作注册](../../src/virginQueen/game.ts#L555) 和 [卡牌目标界面](../../src/virginQueen/eventTargets.ts#L61)。
 
-### 5. #111 巴黎值得一场弥撒的目标下拉只能表达一个地区
+### P2-07 #19 和 #20 外交牌的目标界面无法表达卡面选择
 
-**严重度 P2，中。**
+**#19 外交失策**只让玩家选择受影响的主要势力。卡面允许总计移除至多 5 点影响力，但结算按影响力轨道数值从高到低自动扣除，没有让玩家决定影响力从哪些势力轨道移除。**#20 雄辩的使节**卡面允许任意分配 3 点影响力并选择一个势力进行评议。界面只让玩家选一个次要势力，导致 3 点全部进入该势力，且评议对象被固定为该选择。
 
-卡牌让新教选择巴黎周边至多三个地区并取得其政治控制。界面为 #111 提供“自动选择”或单个地区的下拉项，无法表达三个选择。无目标时结算默认按地区顺序取得巴黎和最多两个邻区。即使在引擎接口直接传入冒号分隔的多个地区，常规界面也没有办法生成该参数。
+结果可能改变外交评议及盟友归属。卡面依据为 [#19 外交失策](../../src/virginQueen/data/cards.ts#L435) 和 [#20 雄辩的使节](../../src/virginQueen/data/cards.ts#L457)。目标界面见 [#19 与 #20 选项](../../src/virginQueen/eventTargets.ts#L99)，自动分配逻辑见 [外交牌结算](../../src/virginQueen/moves.ts#L2389)。
 
-代码见 [#111 多地区解析](../../src/virginQueen/moves.ts#L3189) 和 [单地区选项列表](../../src/virginQueen/eventTargets.ts#L323)。卡面见 [#111](../../src/virginQueen/data/cards.ts#L2544)。当前 [parisMass.test.ts](../../src/virginQueen/parisMass.test.ts#L16) 使用直接目标串测试结算，没有检查界面最多三个地区的选择。
+### P2-08 #21 外国志愿军不能选择部队部署地区
 
-### 6. 世界地图海盗对象、战利品和德雷克能力被自动结算
+卡牌允许将 3 支正规军按玩家意愿分配到符合条件的受控地区。卡牌界面没有 #21 地区选择器，点击事件时不会传部署目标。未传目标时，结算按地图数据顺序把部队分配给前三个合格地区。
 
-**严重度 P2，中。**
+部队可能被放到玩家不希望增援的地区。卡面依据为 [#21 外国志愿军](../../src/virginQueen/data/cards.ts#L478)。自动部署见 [#21 目标解析与放置](../../src/virginQueen/moves.ts#L2309)，界面只在有枚举目标时显示选择器，见 [CardDetail](../../src/virginQueen/components/board/panels/CardDetail.tsx#L59)。
 
-Living Rules 16.5 允许海盗选择攻击西班牙或葡萄牙。地图上的远征队按钮调用 `worldPiracy` 时不传目标，代码只会在当前海域没有西班牙据点时才自动改选葡萄牙，因此两国据点并存时无法攻击葡萄牙。规则还要求西班牙为每个命中选择奖励；德雷克在场时由英格兰选择，并可消耗一次命中修复受损远征队。当前结算从可用奖励中自动选择命中数最少的一项，平手时按巡逻舰、宝藏、VP 的列表顺序决定，没有提供攻击对象、奖励或修复选择。若西班牙要塞令其可保留一份宝藏，未传 `worldPiracyWithholds` 时会固定保护宝藏行索引 0。若掠夺所得超过远征队容量，代码固定丢弃新取得的宝藏，未让远征队所有者从超额宝藏中选择。#106 仅让德雷克与霍金斯的联合远征队在海盗骰出 6 时可选择摧毁一座同海域要塞；代码对任何德雷克远征触发该效果，并按数据顺序自动摧毁第一座要塞。
+### P2-09 #50 血腥委员会自动夺取地区且不能放弃可选效果
 
-代码见 [世界地图入口未传目标](../../src/virginQueen/components/board/panels/ActionExtras.tsx#L194)、[海盗目标自动回退](../../src/virginQueen/moves.ts#L6840)、[宝藏保护的默认选择](../../src/virginQueen/moves.ts#L6901)、[奖励自动分配与超额宝藏处理](../../src/virginQueen/moves.ts#L6910) 和 [德雷克与要塞结算](../../src/virginQueen/moves.ts#L6888)。攻击对象及奖励规则见 Living Rules [16.5 第 1 和第 5 步](../../VQ%202024%20Living%20Rules%20Final%20Low-Res.pdf.txt#L2684)，超额宝藏的所有者选择见 [16.5 第 6 步](../../VQ%202024%20Living%20Rules%20Final%20Low-Res.pdf.txt#L2752)，德雷克选择与修复能力见 Living Scenario Book [Sea Captain Table](../../VQ%202024%20Living%20ScenBook%20Final%20Low-Res.pdf.txt#L2946)，联合远征要塞效果见 [#106 卡面定义](../../src/virginQueen/data/cards.ts#L2422) 和现有 [drakeFortress.test.ts](../../src/virginQueen/drakeFortress.test.ts#L16) 对单独德雷克的断言。
+卡面写明西班牙之后“可”夺取最多 3 个合格地区。当前没有目标选项。未传目标时，程序从地图数组顺序挑选前三个合格地区并强制夺取，玩家无法决定目标地区或放弃该效果。
 
-这会影响要塞、巡逻舰、宝藏、VP 和远征状态，结果可能与玩家选择不同。
+这会改变政治控制和后续征募、补给及胜利点条件。卡面依据为 [#50 血腥委员会](../../src/virginQueen/data/cards.ts#L1138)。筛选及默认结算见 [自动夺取地区](../../src/virginQueen/moves.ts#L1127)，事件目标列表对没有专用选项的卡牌返回空列表，见 [默认分支](../../src/virginQueen/eventTargets.ts#L327)。
 
-### 7. Campaign 后续入场的艺术家与科学家永远不会加入可用池
+### P2-10 #52 福克斯殉道者名录固定英格兰的两个转化目标
 
-**严重度 P2，中。**
+卡牌要求把英格兰的两个天主教地区转为新教。当前结算按 `SPACES` 数组顺序选择前两个地区，卡牌目标下拉只用于后续的 5 次传教尝试，不能选择英格兰地区。目标地区因地图数据顺序固定。
 
-Living Scenario Book 要求将后续回合入场的艺术家和科学家放在赞助表底部。战役数据只登记开局的 7 位艺术家和 7 位科学家，`setupGame` 只按该列表初始化 `patronsAvailable`。之后的 `restorePatrons` 只归还先前被暂时移出的赞助人，没有按回合加入新人物。因此未列在开局战役数组中的后续人物不会在 Campaign 中变为可赞助对象。
+这会让玩家无法按对局状态选择转换目标。卡面依据为 [#52 福克斯殉道者名录](../../src/virginQueen/data/cards.ts#L1184)。结算与区域目标下拉见 [固定英格兰目标](../../src/virginQueen/moves.ts#L1110) 和 [传教区域选项](../../src/virginQueen/eventTargets.ts#L202)。
 
-代码见 [Campaign 赞助人名单](../../src/virginQueen/data/patrons.ts#L204)、[场景初始化](../../src/virginQueen/util.ts#L506) 和 [只处理暂时返池的年度恢复](../../src/virginQueen/util.ts#L6368)。后续入场规则见 Living Scenario Book [Patronage Charts](../../VQ%202024%20Living%20ScenBook%20Final%20Low-Res.pdf.txt#L124)。赞助行动只能从 `G.patronsAvailable` 抽取对象，见 [patronize](../../src/virginQueen/moves.ts#L7151)。
+### P2-11 #69 什一税的叛乱目标由程序自动选择
 
-## 上一版报告问题复核
+卡牌允许新教在尼德兰地区发动一次 5 CP 叛乱。界面只让玩家在叛乱和抽牌两种模式间选择，没有提供叛乱目标地区。执行叛乱时，程序直接选择 `rebellionTargets` 返回的第一个合法尼德兰地区。
 
-| 旧发现 | 当前状态 |
-| --- | --- |
-| #3 的米兰前置条件和路线限制 | 已补充骚乱/围城/敌军等校验。特殊部署流程仍有本报告第 1 项的问题 |
-| #63 诺查丹玛斯自动保留最高 CP 卡 | 已改为由执行席位选择保留牌，见 [nostradamus.test.ts](../../src/virginQueen/nostradamus.test.ts#L17) |
-| #70 特兰托教理问答不能选择两个区域，且拆成两批结算 | 已改为选择区域对并作为一个八骰批次结算，见 [tridentine.test.ts](../../src/virginQueen/tridentine.test.ts#L18) |
-| #109 允许无效转换目标 | FAQ 目标过滤已补充，五个目标及转换模式的界面选择仍有本报告第 4 项的问题 |
+玩家不能决定被夺取控制权的地区，可能影响随后部队部署、政治控制和战争状态。卡面依据为 [#69 什一税](../../src/virginQueen/data/cards.ts#L1577)。界面选项见 [#69 目标选项](../../src/virginQueen/eventTargets.ts#L167)，默认目标见 [叛乱结算](../../src/virginQueen/moves.ts#L3636)。
 
-## 过期的实现状态条目
+### P2-12 #111 巴黎值得一场弥撒的界面只能选择至多两个地区
 
-[VIRGIN_QUEEN.md](../../VIRGIN_QUEEN.md#L302) 仍写着 #111 没有把巴黎设置为新教本土。当前代码已设置 `parisHuguenotHome`，并由 `spaceTreatsAsHome` 认可，且测试会验证新教可在巴黎招募。实现见 [moves.ts](../../src/virginQueen/moves.ts#L3217)、[util.ts](../../src/virginQueen/util.ts#L4352) 和 [cardAuditBatch2.test.ts](../../src/virginQueen/cardAuditBatch2.test.ts#L146)。该状态描述应更新。
+卡牌允许新教在巴黎及相邻地区中选择至多 3 个地区夺取控制权。结算支持最多 3 个目标并优先巴黎，但界面只暴露一个地区下拉项。巴黎自动计入时，玩家最多只能通过界面表达巴黎加一个相邻地区，无法指定第三个地区。
 
-## 审查边界与已知近似
+玩家因此无法完整使用卡牌给出的地区选择权。卡面依据为 [#111 巴黎值得一场弥撒](../../src/virginQueen/data/cards.ts#L2544)。引擎目标解析见 [#111 结算](../../src/virginQueen/moves.ts#L3203)，单选目标界面见 [#111 选项](../../src/virginQueen/eventTargets.ts#L323)。
 
-- 世界地图海域与连接采用粗略重建数据，仓库说明该图层并非实体地图的精确数字化版本。涉及航路距离、邻接和危险边的结果需要把这一数据限制与规则逻辑分开看，见 [world.ts](../../src/virginQueen/data/world.ts#L3)。
-- 本次只做静态代码与规则文本对照，没有运行测试、模拟完整回合或验证多人实时界面。
-- `VIRGIN_QUEEN.md` 还记录了冬季返港同距港口处理、晚入场赞助人、部分响应组合和自动推进器等限制。本报告将能从具体当前路径确认的卡牌及规则缺口单独列出，没有把所有已记录近似都当作新缺陷重复计数。
+### P2-13 #57 爱尔兰叛乱的兵力损失算法和免费移动目标不符
+
+Scenario Book FAQ 要求先合计都柏林与金赛尔的正规军，再将总数减半并向下取整，由英格兰任意分配损失，然后对雇佣兵重复计算。当前代码在两个地区分别计算损失，并在每个地区至少扣除 1 支。若都柏林与金赛尔各有 1 支正规军，代码会扣 2 支，FAQ 要求总数减半向下取整则只扣 1 支。
+
+爱尔兰激活后的免费移动规则只允许从 Ulster 移动到 Dublin。当前响应界面提供 Ulster 所有相邻地区，`chooseRebelMove` 也接受任意相邻地区。
+
+规则依据为 [#57 FAQ](../../VQ%202024%20Living%20ScenBook%20Final%20Low-Res.pdf.txt#L2742) 和 [Ireland 激活后的免费移动规则](../../VQ%202024%20Living%20Rules%20Final%20Low-Res.pdf.txt#L4486)。损失与移动实现见 [#57 事件结算](../../src/virginQueen/moves.ts#L468)、[相邻地区校验](../../src/virginQueen/moves.ts#L1323) 和 [玩家移动选项](../../src/virginQueen/components/board.tsx#L182)。
+
+### P2-14 世界地图海盗行动自动决定攻击对象、奖励和宝藏处理
+
+规则允许远征队选择攻击西班牙或葡萄牙。常规界面调用海盗动作时不传目标，两国在同一海域都有据点时程序会自动选择西班牙。每次命中应由目标方选择摧毁巡逻舰、让远征队抽取宝藏或给予 VP，并由西班牙选择分配多次命中及堡垒保护的宝藏。德雷克在场时由英格兰选择奖励，并可以用一次命中修复远征队。当前程序按均衡计数自动分配奖励，堡垒默认保护索引 0 的宝藏，没有德雷克修复选择。
+
+远征队超出宝藏容量时，规则让远征队所有者选择丢弃哪些超额宝藏，当前实现直接丢弃新取得的宝藏。#106 只有德雷克与霍金斯的联合远征队在海盗骰出 6 时可摧毁当地堡垒，当前检查只看 `captain === "drake"`，并自动摧毁数据顺序中的第一座当地堡垒，因此普通德雷克远征也会触发该效果。
+
+这些自动选择会影响攻击目标、宝藏、VP、巡逻舰和远征队状态。规则依据为 [16.5 世界地图海盗程序](../../VQ%202024%20Living%20Rules%20Final%20Low-Res.pdf.txt#L2683)、[德雷克能力](../../VQ%202024%20Living%20ScenBook%20Final%20Low-Res.pdf.txt#L2946) 和 [#106 联合远征队](../../src/virginQueen/data/cards.ts#L2422)。界面入口见 [海盗按钮未传入目标](../../src/virginQueen/components/board/panels/ActionExtras.tsx#L194)，结算见 [目标默认值与远征受损](../../src/virginQueen/moves.ts#L6822)、[德雷克与堡垒处理](../../src/virginQueen/moves.ts#L6888) 和 [自动奖励及超额宝藏处理](../../src/virginQueen/moves.ts#L6901)。
+
+## P3 文档过期
+
+[VIRGIN_QUEEN.md](../../VIRGIN_QUEEN.md#L302) 仍说明 #111 尚未把巴黎建模为新教本土。当前事件已设置 `parisHuguenotHome`，而 `spaceTreatsAsHome` 会将巴黎视为新教本土。该条是状态文档过期，不是当前代码缺陷。
+
+实现依据为 [巴黎事件结算](../../src/virginQueen/moves.ts#L3215) 和 [本土判断](../../src/virginQueen/util.ts#L4351)。
+
+## 旧报告条目的复核
+
+上一版报告把 #109 阿拉斯联盟列为界面不能选择五个地区、转化方式和卫队目的地。当前 `eventBranches.ts` 已提供地区、每区转化方式、卫队数量和驻扎地区的选择，因此不列为问题，见 [#109 事件选项](../../src/virginQueen/eventBranches.ts#L620)。上一版关于 Campaign 后续赞助人无法入场的判断未能从已审查到的场景规则中确认明确的后续入场名单，故不作为已确认缺陷。
+
+## 审查边界
+
+- 世界地图海域和连接数据属于近似重建。涉及航路距离、邻接和危险边的结果还受该地图数据限制，见 [world.ts](../../src/virginQueen/data/world.ts#L1)。
+- 本次没有运行测试、浏览器流程或完整对局模拟。完整测试状态应以本报告提交对应的 GitHub Actions 运行为准。
