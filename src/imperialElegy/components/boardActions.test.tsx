@@ -213,6 +213,9 @@ describe("next step", () => {
     expect(stepFor(modelFor(game, "FR")).shortcut?.to).toBe("decision");
     const onSwitchSeat = jest.fn();
     model.core.hotseat = true;
+    model.core.reportDrawerOpen = true;
+    model.core.setMobileTab = jest.fn();
+    model.core.setTrayOpen = jest.fn();
     model.core.seatUi = {currentSeat: "GE", onSwitchSeat};
     click(<BoardLayout model={model}/>, "ie-next-shortcut");
     expect(onSwitchSeat).toHaveBeenCalledWith("FR");
@@ -243,7 +246,7 @@ describe("next step", () => {
     expect(core.setPanelOpen).toHaveBeenLastCalledWith(false);
     core.panelOpen = false;
     click(<BoardLayout model={model}/>, "ie-turn-tab-action");
-    expect(core.setPanelOpen).toHaveBeenLastCalledWith(true);
+    expect(core.setReportDrawerOpen).toHaveBeenLastCalledWith(true);
     expect(core.setTrayOpen).not.toHaveBeenCalled();
     expect(core.moves.decide).not.toHaveBeenCalled();
   });

@@ -482,6 +482,9 @@ export interface ModelValues {
   /** The independent player panel: its open state, its body and the phone's switch. */
   playerPanelOpen: boolean;
   setPlayerPanelOpen: SetState<boolean>;
+  reportDrawerOpen: boolean;
+  setReportDrawerOpen: SetState<boolean>;
+  matchID?: string;
   playerPanelTab: PlayerPanelTabId;
   setPlayerPanelTab: SetState<PlayerPanelTabId>;
   /** The pending rejection toast (phase 1); null while there is nothing to say. */

@@ -3,7 +3,7 @@ import {spaceLabel} from "../constant/spaces";
 import type {PacificationReport} from "../types";
 import {bi} from "./boardHelpers";
 import type {IELocale, IEStrings} from "./i18n";
-import {Modal} from "./Modal";
+import {Modal, STAY_IN_ARCHIVE} from "./Modal";
 import {engineReasonText} from "./reasonText";
 import {seatPowerName} from "./seatNames";
 
@@ -13,18 +13,20 @@ interface PacificationResultModalProps {
   t: IEStrings;
   auFormed: boolean;
   onClose: () => void;
+  /** Report pane in the archive, without modal focus behavior. */
+  inline?: boolean;
 }
 
-export const PacificationResultModal = ({report, locale, t, auFormed, onClose}: PacificationResultModalProps) => {
+export const PacificationResultModal = ({report, locale, t, auFormed, onClose, inline = false}: PacificationResultModalProps) => {
   const {power, space, cost, dice, markerBefore, navalBonus, total, target, success, markerAfter} = report;
   const bonus = total - dice[0] - dice[1];
   const targetName = target === 12 ? bi(locale, "Graveyard of Empires", "帝国坟场")
     : target === 11 ? bi(locale, "Boers", "布尔人") : bi(locale, "Target", "目标值");
   return (
     <Modal
-      open dismissible locale={locale}
+      open dismissible presentation={inline ? "report" : "dialog"} locale={locale}
       title={`${bi(locale, "Pacification result", "绥靖结果")} · ${spaceLabel(space, locale)}`}
-      onClose={onClose}
+      onClose={inline ? STAY_IN_ARCHIVE : onClose}
       testId="ie-pacification-modal"
       closeTestId="ie-pacification-close"
       className="ie-pacification-modal"

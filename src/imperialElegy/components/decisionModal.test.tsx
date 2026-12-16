@@ -76,6 +76,22 @@ describe("the decision dialog", () => {
     expect(render({}, false)).toBe("");
   });
 
+  test("does not mount as a dialog for another seat's choice, even with an open prop", () => {
+    expect(render({pending: {...body().pending!, power: "FR"}, viewer: "GE"})).toBe("");
+    expect(render({canDecide: false, viewer: "GE"})).toBe("");
+  });
+
+  test("an inline result shares the shell without stealing modal semantics or focus", () => {
+    const html = renderToStaticMarkup(<DecisionModal {...body()} open={false}/>);
+    expect(html).toBe("");
+    const report = renderToStaticMarkup(<PendingPanel {...body()} canDecide={false} viewer="UK"/>);
+    expect(report).not.toContain('data-testid="ie-pending-options"');
+    expect(report).not.toContain('data-testid="ie-pending-option-berlin"');
+    expect(report).not.toContain("role=\"dialog\"");
+    expect(report).toContain("德国决策中");
+  });
+
+
   test("offers 收起 to fold the dialog over the board, and the decision stays owed", () => {
     const html = render({}, true, () => undefined);
     expect(html).toContain('data-testid="ie-decision-collapse"');

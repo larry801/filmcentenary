@@ -6,7 +6,7 @@
  */
 import React from "react";
 import type {ItalyTableReport} from "../types";
-import {Modal} from "./Modal";
+import {Modal, STAY_IN_ARCHIVE} from "./Modal";
 import {bi} from "./boardHelpers";
 import {ieT} from "./i18n";
 
@@ -16,19 +16,22 @@ export interface ItalyTableResultModalProps {
   locale: "en" | "zh_CN";
   t: ReturnType<typeof ieT>;
   onClose: () => void;
+  /** Report pane in the archive, without modal focus behavior. */
+  inline?: boolean;
 }
 
 const signed = (value: number): string => (value > 0 ? `+${value}` : `${value}`);
 
-export const ItalyTableResultModal = ({report, open, locale, t, onClose}: ItalyTableResultModalProps) => (
+export const ItalyTableResultModal = ({report, open, locale, t, onClose, inline = false}: ItalyTableResultModalProps) => (
   <Modal
     open={open && report !== null}
     dismissible
+    presentation={inline ? "report" : "dialog"}
     locale={locale}
     title={report?.table === "kingdom"
       ? bi(locale, "Kingdom of Italy Table", "意大利王国表")
       : bi(locale, "Italian Minor Power Table", "意大利小国表")}
-    onClose={onClose}
+    onClose={inline ? STAY_IN_ARCHIVE : onClose}
     testId="ie-italy-table-modal"
     backdropTestId="ie-italy-table-backdrop"
     closeTestId="ie-italy-table-close"

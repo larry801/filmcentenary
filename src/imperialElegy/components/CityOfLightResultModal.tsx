@@ -7,7 +7,7 @@
  */
 import React from "react";
 import type {CityOfLightReport} from "../types";
-import {Modal} from "./Modal";
+import {Modal, STAY_IN_ARCHIVE} from "./Modal";
 import {bi} from "./boardHelpers";
 import {ieT} from "./i18n";
 
@@ -17,18 +17,21 @@ export interface CityOfLightResultModalProps {
   locale: "en" | "zh_CN";
   t: ReturnType<typeof ieT>;
   onClose: () => void;
+  /** Report pane in the archive, without modal focus behavior. */
+  inline?: boolean;
 }
 
 const signed = (value: number): string => (value > 0 ? `-${value}` : "0");
 
-export const CityOfLightResultModal = ({report, open, locale, t, onClose}: CityOfLightResultModalProps) => (
+export const CityOfLightResultModal = ({report, open, locale, t, onClose, inline = false}: CityOfLightResultModalProps) => (
   <Modal
     open={open && report !== null}
     // A roll is a report, not a required choice: it can be dismissed.
     dismissible
+    presentation={inline ? "report" : "dialog"}
     locale={locale}
     title={bi(locale, "The City of Light", "光之城")}
-    onClose={onClose}
+    onClose={inline ? STAY_IN_ARCHIVE : onClose}
     testId="ie-city-of-light-modal"
     backdropTestId="ie-city-of-light-backdrop"
     closeTestId="ie-city-of-light-close"

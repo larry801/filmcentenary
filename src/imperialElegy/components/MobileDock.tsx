@@ -39,12 +39,14 @@ export interface MobileDockProps {
   onToggleExpanded: () => void;
   /** A decision or battle is owed: the sheet may open to half, never higher. */
   decision: boolean;
+  /** Public result(s) not yet inspected: a small, passive count on the Log tab. */
+  logBadge?: number;
   locale: "en" | "zh_CN";
   children: React.ReactNode;
 }
 
 export const MobileDock = ({
-  open, expanded, tab, tabs, onTab, onToggleOpen, onToggleExpanded, decision, locale, children,
+  open, expanded, tab, tabs, onTab, onToggleOpen, onToggleExpanded, decision, logBadge = 0, locale, children,
 }: MobileDockProps) => {
   const canExpand = open && !decision;
   const isExpanded = canExpand && expanded;
@@ -103,7 +105,7 @@ export const MobileDock = ({
               onClick={() => choose(key)}
             >
               {label}
-              {badge !== undefined && badge !== null && <span className="ie-mobile-tab-badge">{badge}</span>}
+              {(badge ?? (key === "log" && logBadge > 0 ? logBadge : undefined)) !== undefined && <span className="ie-mobile-tab-badge">{badge ?? logBadge}</span>}
             </button>
           ))}
         </div>

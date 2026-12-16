@@ -7,7 +7,7 @@ import React from "react";
 import type {BattleLossRecord, BattleReport} from "../types";
 import {spaceLabel} from "../constant/spaces";
 import {unitKindLabel} from "../engine/unitKind";
-import {Modal} from "./Modal";
+import {Modal, STAY_IN_ARCHIVE} from "./Modal";
 import {bi, isPowerKey} from "./boardHelpers";
 import {seatPowerName} from "./seatNames";
 import {ieT} from "./i18n";
@@ -21,6 +21,8 @@ export interface BattleResultModalProps {
   /** A047: whether AU is the Dual Monarchy (names the A047-era report). */
   auFormed?: boolean;
   onClose: () => void;
+  /** Show the same report in an archive pane, without a dialog or focus trap. */
+  inline?: boolean;
 }
 
 interface CasualtyGroup {
@@ -184,14 +186,15 @@ export const BattleResultBody = ({report, locale, t, auFormed}: {
   );
 };
 
-export const BattleResultModal = ({report, open, locale, t, auFormed = true, onClose}: BattleResultModalProps) => (
+export const BattleResultModal = ({report, open, locale, t, auFormed = true, onClose, inline = false}: BattleResultModalProps) => (
   <Modal
     open={open && report !== null}
     // A result is a report, not a required choice: it can be dismissed.
     dismissible
+    presentation={inline ? "report" : "dialog"}
     locale={locale}
     title={bi(locale, "Battle result", "战斗结果")}
-    onClose={onClose}
+    onClose={inline ? STAY_IN_ARCHIVE : onClose}
     testId="ie-battle-result-modal"
     backdropTestId="ie-battle-result-backdrop"
     closeTestId="ie-battle-result-close"

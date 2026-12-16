@@ -40,7 +40,7 @@ import {WarPanel} from "./WarPanel";
 import {WarDeclarationPanel} from "./WarDeclarationPanel";
 import {MoveConsole} from "./MoveConsole";
 import {GreatWarPanel} from "./GreatWarPanel";
-import {Modal} from "./Modal";
+import {Modal, STAY_IN_ARCHIVE} from "./Modal";
 import {SeatStrip, deriveSeatStatuses} from "./SeatStrip";
 import {nextStep, type Destination, type NextStep} from "./nextStep";
 import {decidingText} from "./i18n";
@@ -182,6 +182,8 @@ const RulesReference = ({locale}: {locale: "en" | "zh_CN"}) => (
  */
 export const OrdersRegion = (props: OrdersSlice & {
   externalNav?: boolean;
+  /** A report is on screen: the hidden action list cannot be operated by roving tabs. */
+  readOnly?: boolean;
   /** The optional-card-choice line (or a required choice while a decision owns the body). */
   actionsTopSlot?: React.ReactNode;
   /** The `ie_show_unavailable` preference, live from the Display menu / the fold itself. */
@@ -649,9 +651,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     homeChoice, goalChoice, homeCardDialogOpen, setHomeCardDialogOpen,
     optionLabel, optionFace, optionAction, canDecline, jihadDecision, jihadReason, doAction,
     moves, mapHint, cpBudget, canSpend, canDecide, refAnchor, setRefAnchor, toast, dismissToast, goalCounts,
-    playerPanelOpen, setPlayerPanelOpen, playerPanelTab, setPlayerPanelTab, handCounts, minorMarkerRows, homeCardTitle,
+    playerPanelOpen, setPlayerPanelOpen, reportDrawerOpen, setReportDrawerOpen, playerPanelTab, setPlayerPanelTab, handCounts, minorMarkerRows, homeCardTitle,
     isPhone, mobileTab, setMobileTab, trayOpen, setTrayOpen, trayExpanded, setTrayExpanded, isCurrentSeat,
-    panelOpen, setPanelOpen, isBotViewer, canAct,
+    panelOpen, setPanelOpen, isBotViewer, canAct, matchID,
   } = core;
   const {spaceActionRowsFor} = orders;
   const {selected, onSelect, modePill, mapTargets, mapFocusedTarget, chooser, targeting} = interaction;
@@ -673,18 +675,28 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const decisionOwed = Boolean(review || pending || battle || G.result);
   const privateSeat = viewer !== null && !isBotViewer && isCurrentSeat;
   const [publicPower, setPublicPower] = React.useState<Power | null>(null);
+  const [selectedReport, setSelectedReport] = React.useState<string | null>(null);
   const openPage = React.useCallback((page: MobileTab) => {
     setMobileTab(page);
+    if (page !== "log") setSelectedReport(null);
     if (isPhone) setTrayOpen(true);
     else {
-      // A desktop archive page and the player panel share the right column;
-      // navigating to a page folds the panel away.
-      setPlayerPanelOpen(false);
+      // Desktop navigation leaves the player panel open; the archive sits beside it.
+      setReportDrawerOpen(true);
       setPanelOpen(true);
     }
-  }, [isPhone, setMobileTab, setTrayOpen, setPanelOpen, setPlayerPanelOpen]);
-  const openOrders = React.useCallback(() => openPage("orders"), [openPage]);
+  }, [isPhone, setMobileTab, setTrayOpen, setPanelOpen, setReportDrawerOpen]);
+  const showReport = (next: string | null) => { setSelectedReport(next); if (next !== null) setReportDrawerOpen(true); };
+  const openOrders = React.useCallback(() => {
+    orders.setOrdersTab("actions");
+    if (!isPhone) setReportDrawerOpen(true);
+    openPage("orders");
+  }, [openPage, isPhone, orders.setOrdersTab, setReportDrawerOpen]);
   useDocumentLocale(locale, t.title);
+  const chooseSummary = (key: string | null) => {
+    setOpenedSummary(false);
+    if (key !== null) showReport(key);
+  };
   // Another seat's decision is read-only here and named rather than "waiting".
   /**
    * The required card choices are dialogs. The end-step Goal pick raises itself;
@@ -723,7 +735,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     !(pending !== null && pending.id === collapsedDecisionId);
   // The inline panel is a report (another seat's decision, a battle, the final
   // score) whenever this seat is not being asked — or folded its own dialog away.
-  const showInlineDecision = !review && decisionOwed && !decisionModalOpen;
+  // The phone keeps the report in its existing decision tab. Desktop puts
+  // other seats' choices and reports in the separate archive result pane.
+  const showInlineDecision = isPhone && !review && !battle && !G.result && pending !== null && !canDecide;
+  const ownDecisionOpen = decisionModalOpen || (goalChoice && !goalDismissed) || homeChoice;
   const collapseDecision = pending !== null ? () => {
     setCollapsedDecisionId(pending.id);
     if (isPhone) {
@@ -735,21 +750,26 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const expandDecision = pending !== null && pending.id === collapsedDecisionId
     ? () => setCollapsedDecisionId(null)
     : undefined;
+  const selectArchiveTab = (tab: MobileTab) => {
+    setMobileTab(tab);
+  };
 
   const step = nextStep(core, interaction, war);
   const navigate = (to: Destination) => {
     if (typeof to === "object" && "seat" in to) return seatUi.onSwitchSeat?.(to.seat);
-    if (to === "decision") return expandDecision?.();
+    if (to === "decision") return decisionModalOpen ? collapseDecision?.() : expandDecision?.();
     if (to === "goal") return setDismissedGoals(null);
     const tab = to === "hand" ? "hand" : to === "war" ? "war" : "orders";
+    if (to === "report") setSelectedReport(reportEntries.find(entry => !entry.owns)?.key ?? null);
     openPage(tab);
     if (isPhone) setTrayExpanded(false);
     if (to === "orders" || to === "deals") orders.setOrdersTab(to === "orders" ? "actions" : "deals");
     const selector = to === "hand" ? "#ie-hand-tray"
       : to === "deals" ? "#ie-orders-panel-deals"
-      : to === "war" ? "#ie-turn-panel-war" : "#ie-turn-panel-action";
+      : to === "war" ? "#ie-turn-panel-war" : to === "report" ? "#ie-off-turn-report" : "#ie-turn-panel-action";
     if (typeof document !== "undefined") requestAnimationFrame(() => {
       const target = document.querySelector<HTMLElement>(selector);
+      if (to === "report" && isPhone) target?.closest<HTMLElement>(".ie-choice-backdrop")?.scrollIntoView({block: "start"});
       target?.focus({preventScroll: true});
     });
   };
@@ -759,43 +779,118 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
    * remembers only the id it closed. It waits while this seat owes a decision or
    * card choice (two blockers would fight for the keyboard); a live battle hides it.
    */
-  const battleReport = G.battleReport ?? null;
-  const [dismissedBattleReport, setDismissedBattleReport] = React.useState<string | null>(null);
-  const battleReportOpen = !review && battleReport !== null &&
-    battleReport.id !== dismissedBattleReport &&
-    isCurrentSeat &&
-    G.battle === null &&
-    !decisionModalOpen &&
-    !choiceModalOpen;
-
-  /**
-   * H-FR-5 The City of Light's roll, reported like the battle result (public state,
-   * one copy per seat, dismissed by id) and queued behind the same blockers.
-   */
-  const cityOfLightReport = G.cityOfLightReport ?? null;
-  const [dismissedCityOfLightReport, setDismissedCityOfLightReport] = React.useState<string | null>(null);
-  const canShowRollReport = !review && isCurrentSeat && G.battle === null && G.result === null &&
-    !decisionModalOpen && !choiceModalOpen && !battleReportOpen;
-  const cityOfLightReportOpen = canShowRollReport && cityOfLightReport !== null &&
-    cityOfLightReport.id !== dismissedCityOfLightReport;
-
-  /** 22.1/22.3.1: the Italy table's narrative result, queued behind the other reports. */
-  const italyTableReport = G.italyTableReport ?? null;
-  const [dismissedItalyTableReport, setDismissedItalyTableReport] = React.useState<string | null>(null);
-  const italyTableReportOpen = canShowRollReport && !cityOfLightReportOpen && italyTableReport !== null &&
-    italyTableReport.id !== dismissedItalyTableReport;
-
-  const canShowNextReport = canShowRollReport && !cityOfLightReportOpen && !italyTableReportOpen && !publicPower;
-  const [dismissedPacification, setDismissedPacification] = React.useState<string | null>(null);
-  const pacificationReport = canShowNextReport && G.pacificationReport?.id !== dismissedPacification
-    ? G.pacificationReport : null;
-
-  const [dismissedIndustryTurn, setDismissedIndustryTurn] = React.useState<number | null>(null);
-  const endingTurn = G.endPhase ? G.turn : Number(G.flags.turnEnded);
-  const industryResults = G.phase === "end" && endingTurn !== dismissedIndustryTurn &&
-    canShowNextReport && !pacificationReport
-    ? G.log.filter(entry => entry.turn === endingTurn && entry.key === "industrializationResolved")
-    : [];
+  /** Public results and another seat's choice live in the side queue, never
+   * over the archive. A seat's own blockers remain true dialogs. */
+  type OffTurnReport =
+    | {kind: "pending" | "review"; id: string}
+    | {kind: "battle" | "city" | "italy" | "pacification"; id: string; actor: Power}
+    | {kind: "industry"; id: string; turn: number; power: Power};
+  const [dismissedReports, setDismissedReports] = React.useState<ReadonlySet<string>>(() => new Set());
+  const openKey = `${matchID ?? (G.log[0]?.id !== undefined ? `${G.log[0].id}:${G.log.length}` : "local")}`;
+  const reportKey = (kind: string, id: string): string => `${openKey}:${viewer}:${kind}:${id}`;
+  const dismissReport = React.useCallback((key: string, kind: string): void => {
+    if (selectedReport === key) setSelectedReport(null);
+    setDismissedReports((keys) => {
+      const next = new Set(keys);
+      for (const entry of keys) if (entry.startsWith(`${openKey}:${viewer}:${kind}:`)) next.delete(entry);
+      next.add(key);
+      return next;
+    });
+  }, [openKey, viewer, selectedReport]);
+  const reportsVisible = isCurrentSeat && core.connected;
+  const reportAlreadyDismissed = (entry: {key: string; report: OffTurnReport}): boolean => dismissedReports.has(entry.key);
+  const offTurnReports: OffTurnReport[] = [];
+  if (reportsVisible && review) offTurnReports.push({kind: "review", id: review.id});
+  if (reportsVisible && !battle && !G.result) {
+    if (pending !== null && pending.power !== viewer) offTurnReports.push({kind: "pending", id: pending.id});
+    if (G.battleReport && !G.battleReport.id.startsWith("battle-review-")) offTurnReports.push({kind: "battle", id: G.battleReport.id, actor: G.battleReport.attacker});
+    if (G.cityOfLightReport && !G.cityOfLightReport.id.startsWith("review-")) offTurnReports.push({kind: "city", id: G.cityOfLightReport.id, actor: G.cityOfLightReport.power});
+    if (G.italyTableReport && !G.italyTableReport.id.startsWith("review-")) offTurnReports.push({kind: "italy", id: G.italyTableReport.id, actor: G.italyTableReport.power});
+    if (G.pacificationReport) offTurnReports.push({kind: "pacification", id: G.pacificationReport.id, actor: G.pacificationReport.power});
+    const endingTurn = G.endPhase ? G.turn : Number(G.flags.turnEnded);
+    if (G.phase === "end") for (const entry of G.log) {
+      if (entry.turn === endingTurn && entry.key === "industrializationResolved" && entry.power) {
+        offTurnReports.push({kind: "industry", id: String(entry.id), turn: endingTurn, power: entry.power});
+      }
+    }
+  }
+  const reportEntries: {key: string; report: OffTurnReport; owns: boolean; actor: Power | null; label: string}[] = offTurnReports.map(function buildReport(entry) {
+    const key = reportKey(entry.kind, entry.id);
+    if (entry.kind === "review") {
+      const waiting = entry.id === review?.id ? review.required.filter(power => !review.confirmed.includes(power)) : [];
+      return {
+        key, report: entry, owns: waiting.includes(viewer as Power),
+        actor: waiting.length === 1 ? waiting[0] : null,
+        label: bi(locale, "Awaiting review", "等待核对结算结果"),
+      };
+    }
+    if (entry.kind === "pending") {
+      const owner = entry.id === pending?.id ? pending.power : null;
+      return {
+        key, report: entry, owns: false, actor: owner,
+        label: owner ? decidingText(seatPowerName(t, owner, locale, auFormedForState(G)), locale) : t.pending,
+      };
+    }
+    if (entry.kind === "industry") {
+      return {key, report: entry, owns: false, actor: entry.power, label: bi(locale, "Industrialization", "工业化结算")};
+    }
+    const fallback = entry as Exclude<OffTurnReport, {kind: "pending" | "review" | "industry"}>;
+    return {
+      key, report: entry, owns: false, actor: fallback.actor,
+      label: ({
+        battle: bi(locale, "Battle report", "战斗结果"),
+        city: bi(locale, "The City of Light", "光之城"),
+        italy: bi(locale, "Forza Italia", "意大利表"),
+        pacification: bi(locale, "Pacification result", "绥靖结果"),
+      } as const)[fallback.kind],
+    };
+  }).filter(entry => !dismissedReports.has(entry.key));
+  // Separate fresh results from a choice someone else is still weighing. Showing
+  // the disclosure on new entries would itself replace or reroute the log.
+  const settledReports = reportEntries.filter(entry => entry.report.kind !== "pending" && !entry.owns && !entry.report.id.startsWith("review-"));
+  const activeMobileTab: MobileTab = mobileTab === "hand" && !privateSeat ? "orders" : mobileTab;
+  const pauseLog = !ownDecisionOpen && (settledReports.length > 0 || activeMobileTab === "log" && reportDrawerOpen);
+  const [selectedArchiveTab, setSelectedArchiveTab] = React.useState<MobileTab | null>(null);
+  const [openedSummary, setOpenedSummary] = React.useState<boolean>(false);
+  const summaryEntries = settledReports.map(entry => `${entry.key}:${entry.label}`).join("|");
+  React.useEffect(() => {
+    if (settledReports.length === 0) setOpenedSummary(false);
+  }, [summaryEntries]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Applying a choice may hand the seat the lead, but must never raise the next
+  // choice over a visible archive. Only an explicit request opens this queue.
+  React.useEffect(() => {
+    if (selectedReport !== null && !reportEntries.some(entry => entry.key === selectedReport && !reportAlreadyDismissed(entry))) setSelectedReport(null);
+  }, [selectedReport, reportEntries.map(entry => `${entry.key}:${reportAlreadyDismissed(entry)}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const currentReport = ownDecisionOpen || (!isPhone && selectedArchiveTab !== null && selectedArchiveTab !== "log" && activeMobileTab !== "log")
+    ? undefined : reportEntries.find(entry => !entry.owns && entry.key === selectedReport && !reportAlreadyDismissed(entry));
+  const reportBar = settledReports.length > 0 && currentReport === undefined && (isPhone || activeMobileTab !== "log") ? (
+    <section className="ie-result-inbox" data-testid="ie-result-inbox" aria-label={bi(locale, "New results", "新结果")}>
+      <button type="button" className="ie-btn secondary" data-testid="ie-result-inbox-toggle"
+        aria-expanded={openedSummary} aria-controls="ie-result-inbox-entries"
+        onClick={() => setOpenedSummary((open) => {
+          if (!open) { setMobileTab("log"); setTrayOpen(true); setTrayExpanded(false); setReportDrawerOpen(true); }
+          return !open;
+        })}>
+        {settledReports.length === 1 && settledReports[0].actor
+          ? `${t.seats[settledReports[0].actor]} · ${settledReports[0].label}`
+          : bi(locale, `New results (${settledReports.length})`, `新结果（${settledReports.length}）`)}
+      </button>
+      {openedSummary && <div id="ie-result-inbox-entries" className="ie-result-inbox-entries" data-testid="ie-result-inbox-entries">
+        {settledReports.map(entry => <button key={entry.key} type="button" data-testid="ie-result-inbox-entry"
+          aria-label={[entry.actor ? t.seats[entry.actor] : t.pending, entry.label].join(" · ")}
+          onClick={() => chooseSummary(entry.key)}>
+          <span>{entry.label}</span>
+        </button>)}
+      </div>}
+    </section>
+  ) : null;
+  const pendingReport = currentReport?.report.kind === "pending" ? pending : null;
+  const battleReport = currentReport?.report.kind === "battle" && !isPhone ? G.battleReport ?? null : null;
+  const cityOfLightReport = currentReport?.report.kind === "city" && !isPhone ? G.cityOfLightReport ?? null : null;
+  const italyTableReport = currentReport?.report.kind === "italy" && !isPhone ? G.italyTableReport ?? null : null;
+  const pacificationReport = currentReport?.report.kind === "pacification" && !isPhone ? G.pacificationReport ?? null : null;
+  const industryResults = currentReport?.report.kind === "industry"
+    ? G.log.filter(entry => entry.turn === (currentReport.report as {turn?: number}).turn && entry.key === "industrializationResolved") : [];
 
   /**
    * The optional prep discard is skippable, so it stays one line atop the Actions
@@ -806,6 +901,13 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     : null;
 
   const [showUnavailableMenu, setShowUnavailableMenu] = React.useState<boolean>(() => readShowUnavailable());
+  React.useEffect(() => {
+    if (isPhone || activeMobileTab === "log" || (activeMobileTab === "orders" && selectedReport === null && !reportDrawerOpen && !playerPanelOpen)) setSelectedArchiveTab(null);
+    if (activeMobileTab !== "orders" && activeMobileTab !== "log") setSelectedArchiveTab(activeMobileTab);
+  }, [activeMobileTab, isPhone, selectedReport, reportDrawerOpen, playerPanelOpen]);
+  React.useEffect(() => {
+    if (isPhone && activeMobileTab === "log") setOpenedSummary(false);
+  }, [isPhone, activeMobileTab]);
   const setUnavailablePreference = (open: boolean) => {
     setShowUnavailableMenu(open);
     writeShowUnavailable(open);
@@ -834,7 +936,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // A hotseat switch can turn the seat into a spectator and the hand is private;
   // the dock falls back to Orders. The player panel stays available to everyone,
   // showing the public overview to a spectator.
-  const activeMobileTab: MobileTab = mobileTab === "hand" && !privateSeat ? "orders" : mobileTab;
 
   /**
    * The player panel in both shells: the desktop right column and the phone
@@ -1209,11 +1310,17 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     pendingPower: pending?.power ?? null, activePower: seatActive, botSeats, viewer, locale,
     eliminated: new Set(POWERS.filter((power) => G.powers[power].eliminated)),
   });
-  const seatStrip = <SeatStrip seats={seats} onSelect={seatUi.onSwitchSeat ?? setPublicPower}
+  const selectSeat = (power: Power) => {
+    if (!isPhone) openPage("panel");
+    if (privateSeat) { if (panelOpen || playerPanelOpen) setPlayerPanelOpen(!playerPanelOpen); return; }
+    setPublicPower(current => current === power && !isPhone ? null : power);
+  };
+  const seatStrip = <SeatStrip seats={seats} onSelect={selectSeat}
     locale={locale} auFormed={auFormedForState(G)} figures={G.powers} acting={seatActive} bots={botSeats}
     responsible={warOwnsSeat ? seatActive : null} responsibleTask={responsibleTask}/>;
   const openLog = () => openPage("log");
-  const hud = mapFullscreen && (isPhone || !panelOpen) ? (
+  const readerLogOpen = isPhone ? !ownDecisionOpen : reportDrawerOpen;
+  const hud = mapFullscreen && (isPhone || !reportDrawerOpen) ? (
     <MapHud
       locale={locale}
       panel={!isPhone ? {
@@ -1230,6 +1337,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         decision: decisionOwed,
         pip: pending !== null && viewer !== null && pending.power === viewer,
         onToggle: openOrders,
+        active: reportDrawerOpen && selectedArchiveTab === "log",
+        onReadLog: openLog,
       } : undefined}
       hand={!isPhone && privateSeat ? {
         label: t.hand,
@@ -1249,11 +1358,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   ) : undefined;
 
   const destination = step.shortcut?.to;
-  const pageVisible = isPhone ? trayOpen : panelOpen;
+  const pageVisible = isPhone ? trayOpen : reportDrawerOpen;
   const targetOpen = choiceModalOpen || decisionModalOpen || (pageVisible && (
     destination === "hand" && activeMobileTab === "hand" ||
     destination === "war" && activeMobileTab === "war" ||
-    activeMobileTab === "orders" && (destination === "report" ||
+    activeMobileTab === "orders" && (
       destination === "orders" && orders.ordersTab === "actions" ||
       destination === "deals" && orders.ordersTab === "deals")
   ));
@@ -1261,7 +1370,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // the fixed guide renders, minus the ones it already prints for this reader at this
   // moment, so the page never duplicates a button that is on screen. The copy keeps the
   // existing test ids (ie-war-*, ie-gw-*), so the page's controls stay addressable.
-  const guideActions = targetOpen
+  const guideActions = targetOpen || destination === "decision"
     ? core.phaseActions.filter(action => action.key !== "chooseHomeCard")
     : core.phaseActions;
   const guidePrimary = step.primary ?? (targetOpen ? guideActions.find(action =>
@@ -1271,7 +1380,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const warPageActions = core.phaseActions.filter(action => !guideShownKeys.has(action.key) &&
     (action.testId?.startsWith("ie-war-") === true ||
       action.testId === "ie-gw-start-dock" || action.testId === "ie-gw-pass-dock" || action.testId === "ie-gw-end-dock"));
-  const nextBar = <TurnGuide key={`${viewer}-${G.turn}-${phase}-${step.status}-${pending?.id}-${step.actor}`}
+  const nextBar = <TurnGuide key={viewer}
     core={core} step={step} navigate={navigate} targetOpen={targetOpen}/>;
   return (
     <>
@@ -1292,21 +1401,24 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       />
       {isPhone && nextBar}
       <div className="ie-table" data-lifting={targeting?.dragging || undefined}
-        data-orders-open={panelOpen && !isPhone}
+        data-orders-open={readerLogOpen && !isPhone}
         data-player-panel={!isPhone && playerPanelOpen ? "true" : "false"}>
         {!isPhone && <DesktopNav
           orders={orders}
-          page={activeMobileTab}
-          open={panelOpen && !playerPanelOpen}
+          page={selectedArchiveTab ?? activeMobileTab}
+          open={reportDrawerOpen && (!playerPanelOpen || currentReport !== undefined)}
           decision={decisionOwed}
           ownDecision={pending !== null && viewer !== null && pending.power === viewer}
           privateSeat={privateSeat}
           handCount={G.gw?.active ? undefined : hand.hand.length}
           declarationWaiting={war.declarationWaiting}
           panelOpen={playerPanelOpen}
+          reportOpen={currentReport !== undefined}
+          onOpenReport={showReport as (key: string) => void}
           onTogglePanel={togglePlayerPanel}
           onOpen={openPage}
-          onCollapse={() => setPanelOpen(false)}
+          onCollapse={() => setReportDrawerOpen(false)}
+          onTakeSeat={privateSeat ? () => openPage("log") : undefined}
           onClear={() => interaction.dispatch({type: "reset"})}
           onReference={setRefAnchor}
         />}
@@ -1323,7 +1435,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                 // dock must not slide over the map on every selection.
                 // The War page is its own map-operation surface: a selection there
                 // stays there instead of jumping to Orders.
-                if (!isPhone && activeMobileTab !== "war") openOrders();
+                if (!isPhone && activeMobileTab !== "war" && !playerPanelOpen) openOrders();
               }
             }}
             targets={mapTargets}
@@ -1387,45 +1499,43 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           />
         </div>
 
-        {/* The desktop player panel and the archive share the right column: while
-            the panel is open the archive is hidden and the map gives up its column.
-            It stays mounted (hidden while closed) so its bodies keep their scroll. */}
-        {!isPhone && (
-          <PlayerPanel
-            G={G}
-            viewer={viewer}
-            active={active}
-            locale={locale}
-            t={t}
-            mat={playerMat}
-            handCounts={handCounts}
-            goalCounts={goalCounts}
-            homeCardTitle={homeCardTitle}
-            minorMarkerRows={minorMarkerRows}
-            tab={playerPanelTabResolved}
-            onTab={setPlayerPanelTab}
-            open={playerPanelOpen}
-            onClose={closePlayerPanel}
-            spectatorNote={viewer === null}
-            restoreToken={playerRestoreToken}
-          />
-        )}
-
         <MobileDock
           open={trayOpen}
           expanded={trayExpanded}
           tab={activeMobileTab}
           tabs={mobileTabs}
           decision={decisionOwed}
+          logBadge={settledReports.length}
           locale={locale}
-          onTab={(key) => setMobileTab(key)}
+          onTab={selectArchiveTab}
           onToggleOpen={() => {
             setTrayOpen(!trayOpen);
             setTrayExpanded(false);
           }}
           onToggleExpanded={() => setTrayExpanded((value) => !value)}
         >
-          <div className="ie-turn-slot" data-open={panelOpen || isPhone} inert={!isPhone && !panelOpen}>
+          <div className="ie-archive-desk">
+            {!isPhone && (
+              <PlayerPanel
+                G={G}
+                viewer={viewer}
+                active={active}
+                locale={locale}
+                t={t}
+                mat={playerMat}
+                handCounts={handCounts}
+                goalCounts={goalCounts}
+                homeCardTitle={homeCardTitle}
+                minorMarkerRows={minorMarkerRows}
+                tab={playerPanelTabResolved}
+                onTab={setPlayerPanelTab}
+                open={playerPanelOpen}
+                onClose={closePlayerPanel}
+                spectatorNote={viewer === null}
+                restoreToken={playerRestoreToken}
+              />
+            )}
+          <div className="ie-turn-slot" data-open={reportDrawerOpen || isPhone} inert={!isPhone && !reportDrawerOpen}>
             {!isPhone && <>
               <div className="ie-archive-heading">
                 <button type="button" className="ie-country-summary" data-testid="ie-country-summary"
@@ -1435,11 +1545,47 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                   {commandStats}
                 </button>
                 <button type="button" className="ie-panel-close" data-testid="ie-panel-close"
-                  aria-label={bi(locale, "Collapse archive", "收起档案栏")} onClick={() => setPanelOpen(false)}>
+                  aria-label={bi(locale, "Collapse archive", "收起档案栏")} onClick={() => setReportDrawerOpen(false)}>
                   <Icon name="chevron-right" size={16}/>
                 </button>
               </div>
-              {panelOpen && nextBar}
+              {reportDrawerOpen && nextBar}
+              {reportDrawerOpen && reportBar}
+              {reportDrawerOpen && publicPower && (
+                <section className="ie-public-seat" data-testid="ie-public-country-inline" aria-label={seatPowerName(t, publicPower, locale, auFormedForState(G))}>
+                  <strong>{seatPowerName(t, publicPower, locale, auFormedForState(G))}</strong>
+                  <dl className="ie-public-figures">
+                    <dt>VP</dt><dd>{G.powers[publicPower].vp}</dd>
+                    <dt>{bi(locale, "Stability", "稳定度")}</dt><dd>{G.powers[publicPower].stability}</dd>
+                    <dt>{bi(locale, "Industry", "工业")}</dt><dd>{G.powers[publicPower].industry}</dd>
+                    <dt>{bi(locale, "Manpower", "人力")}</dt><dd>{G.powers[publicPower].manpower}</dd>
+                  </dl>
+                </section>
+              )}
+              {reportEntries.length > 0 && (
+                <section className="ie-archive-reports" data-testid="ie-archive-reports"
+                  aria-label={bi(locale, "Other players' decisions and results", "其他玩家的决策与结果")}>
+                  <button type="button" className="ie-btn secondary" data-testid="ie-archive-report-open"
+                    aria-expanded={currentReport !== undefined} aria-controls="ie-archive-report-body"
+                    hidden={reportBar !== null}
+                    onClick={() => showReport(currentReport !== undefined ? null : reportEntries[0].key)}>
+                    {currentReport === undefined
+                      ? bi(locale, `Decisions & results (${reportEntries.length})`, `决策与结果（${reportEntries.length}）`)
+                      : bi(locale, "Close decision & result details", "收起决策与结果")}
+                  </button>
+                    {currentReport !== undefined && !currentReport.owns && (
+                    <div id="ie-archive-report-body" className="ie-archive-report-view" data-testid="ie-archive-report-view">
+                      {reportEntries.map(entry => (
+                        <button key={entry.key} type="button" className="ie-archive-report-choice"
+                          data-testid="ie-archive-report-entry" aria-pressed={entry.key === currentReport.key}
+                          disabled={entry.owns} onClick={() => showReport(entry.key)}>
+                          {entry.actor ? t.seats[entry.actor] : t.pending} · {entry.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
             </>}
           <TurnPanel
             externalNav={!isPhone}
@@ -1451,8 +1597,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             warBadge={war.war
               ? <Icon name="crossed-sabres" size={14}/>
               : war.declarationWaiting ? "!" : undefined}
-            activeTab={activeMobileTab === "orders" ? "action" : activeMobileTab}
-            onTabChange={(tab) => setMobileTab(tab === "action" ? "orders" : tab as MobileTab)}
+        activeTab={activeMobileTab === "orders" ? "action" : selectedArchiveTab ?? activeMobileTab}
+            onTabChange={(tab) => selectArchiveTab(tab === "action" ? "orders" : tab as MobileTab)}
             tabs={{
               // The phone's Panel body: the panel's two views switch inside the
               // one sheet; the switcher stays pinned above the single scroller.
@@ -1472,8 +1618,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                       this body, a required card choice falls back to the inline
                       form here (two modals would clash). A decision *this* seat
                       owes is itself a dialog: the card choice waits behind it. */}
-                  {showInlineDecision && choiceKinds.required ? <HandChoices {...choicesProps}/> : null}
-                  {showInlineDecision && (
+                  {!pendingReport && showInlineDecision && choiceKinds.required ? <HandChoices {...choicesProps}/> : null}
+                  {!pendingReport && showInlineDecision && (
                     <PendingPanel
                       G={G}
                       pending={pending}
@@ -1497,10 +1643,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                       dock
                     />
                   )}
-                  {!showInlineDecision ? (
+                  {pendingReport !== null ? <div className="ie-archive-report-placeholder" data-testid="ie-archive-report-inline" data-show-phone={isPhone ? "true" : "false"}/> : !showInlineDecision ? (
                     <OrdersRegion
                       {...orders}
                       externalNav={!isPhone}
+                      readOnly={pendingReport !== null}
                       actionsTopSlot={actionsTopSlot}
                       showUnavailable={showUnavailableMenu}
                       setShowUnavailable={setUnavailablePreference}
@@ -1528,12 +1675,13 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                   }
                 />
               ),
-              log: <LogRegion key={`log-${locale}`} G={G} locale={locale} t={t} mode={cardFaceMode}/>,
+              log: <LogRegion key={`log-${locale}`} G={G} locale={locale} t={t} mode={cardFaceMode} live={readerLogOpen && !pauseLog && (!currentReport || currentReport.report.kind === "pending" || currentReport.report.kind === "industry")} seat={viewer}/>,
             }}
           />
           </div>
+          </div>
         </MobileDock>
-        {!isPhone && !panelOpen && nextBar}
+        {!isPhone && !reportDrawerOpen && nextBar}
         {chooser !== null && (
           <IntentChooser
             locale={locale}
@@ -1551,8 +1699,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       </div>
 
       {!isPhone && seatStrip}
-      {publicPower && !decisionModalOpen && !choiceModalOpen && !review && !battleReportOpen && (
-        <Modal open dismissible locale={locale} testId="ie-public-country" onClose={() => setPublicPower(null)}
+      {publicPower && isPhone && !decisionModalOpen && !choiceModalOpen && !battle && !G.result && currentReport === undefined && (
+        <Modal open dismissible presentation={isPhone ? "dialog" : "report"} locale={locale} testId="ie-public-country" onClose={isPhone ? () => setPublicPower(null) : STAY_IN_ARCHIVE}
           title={seatPowerName(t, publicPower, locale, auFormedForState(G))}>
           <dl className="ie-public-figures">
             <dt>VP</dt><dd>{G.powers[publicPower].vp}</dd>
@@ -1561,6 +1709,17 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             <dt>{bi(locale, "Manpower", "人力")}</dt><dd>{G.powers[publicPower].manpower}</dd>
           </dl>
         </Modal>
+      )}
+      {publicPower && !isPhone && reportDrawerOpen && activeMobileTab === "panel" && (
+        <section className="ie-public-seat" data-testid="ie-public-country-panel" aria-label={seatPowerName(t, publicPower, locale, auFormedForState(G))}>
+          <strong>{seatPowerName(t, publicPower, locale, auFormedForState(G))}</strong>
+          <dl className="ie-public-figures">
+            <dt>VP</dt><dd>{G.powers[publicPower].vp}</dd>
+            <dt>{bi(locale, "Stability", "稳定度")}</dt><dd>{G.powers[publicPower].stability}</dd>
+            <dt>{bi(locale, "Industry", "工业")}</dt><dd>{G.powers[publicPower].industry}</dd>
+            <dt>{bi(locale, "Manpower", "人力")}</dt><dd>{G.powers[publicPower].manpower}</dd>
+          </dl>
+        </section>
       )}
 
       {/* The card choices, as dialogs: outside the table so they cover the board,
@@ -1612,59 +1771,77 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         moves={moves}
       />
 
+      {isPhone && currentReport !== undefined && !currentReport.owns && (<Modal open dismissible
+        locale={locale} title={currentReport?.label ?? ""} onClose={() => chooseSummary(null)}
+        testId="ie-off-turn-report" closeTestId="ie-off-turn-report-close">
+        <div className="ie-off-turn-tabs" role="group" aria-label={bi(locale, "Other players' decisions and results", "其他玩家的决策与结果")}>
+          {reportEntries.map(entry => <button key={entry.key} type="button" className="ie-btn secondary"
+            data-testid="ie-off-turn-report-entry" aria-pressed={entry.key === currentReport?.key}
+            disabled={entry.owns} onClick={() => showReport(entry.key)}>
+            {entry.actor ? t.seats[entry.actor] : t.pending} · {entry.label}
+          </button>)}
+        </div>
+        {currentReport?.report.kind === "pending" && <PendingPanel
+          G={G} pending={pending} canDecide={false} pendingKind={pendingKind ?? ""} pendingPrompt={pendingPrompt}
+          optionLabel={optionLabel} optionFace={optionFace} optionAction={optionAction} canDecline={false} pendingSpaceTargets={[]}
+          viewer={viewer} locale={locale} t={t} jihadDecision={jihadDecision} jihadReason={jihadReason} goalCounts={goalCounts}
+          doAction={doAction} confirmActions={confirmActions} moves={moves} dock/>}
+      </Modal>)}
+
       {/* The finished battle's public report: every seat gets its own copy, so
           dismissing one leaves the other seats' copies (and a hotseat switch)
           untouched. */}
-      {review && isCurrentSeat && <SettlementPanel key={review.id} review={review} locale={locale} viewer={viewer}
-        moves={moves} t={t} auFormed={auFormedForState(G)} switchSeat={seatUi.onSwitchSeat}/>}
+      {review && isCurrentSeat && !isPhone && battle && (
+        <SettlementPanel key={review.id} review={review} locale={locale} viewer={viewer} moves={moves} t={t}
+          auFormed={auFormedForState(G)} switchSeat={seatUi.onSwitchSeat} inline={!battle}/>
+      )}
       <BattleResultModal
         report={battleReport}
-        open={battleReportOpen}
+        open={battleReport !== null}
+        inline={!isPhone}
         locale={locale}
         t={t}
         auFormed={auFormedForState(G)}
-        onClose={() => {
-          if (battleReport !== null) setDismissedBattleReport(battleReport.id);
-        }}
+        onClose={() => { if (currentReport) dismissReport(currentReport.key, "battle"); }}
       />
 
       {/* H-FR-5 The City of Light's public roll report, raised the same way. */}
       <CityOfLightResultModal
         report={cityOfLightReport}
-        open={cityOfLightReportOpen}
+        open={cityOfLightReport !== null}
+        inline={!isPhone}
         locale={locale}
         t={t}
-        onClose={() => {
-          if (cityOfLightReport !== null) setDismissedCityOfLightReport(cityOfLightReport.id);
-        }}
+        onClose={() => { if (currentReport) dismissReport(currentReport.key, "city"); }}
       />
 
       {/* 22.1/22.3.1: the Italy table's public, dismissible result. */}
       <ItalyTableResultModal
         report={italyTableReport}
-        open={italyTableReportOpen}
+        open={italyTableReport !== null}
+        inline={!isPhone}
         locale={locale}
         t={t}
-        onClose={() => {
-          if (italyTableReport !== null) setDismissedItalyTableReport(italyTableReport.id);
-        }}
+        onClose={() => { if (currentReport) dismissReport(currentReport.key, "italy"); }}
       />
 
       {pacificationReport && (
         <PacificationResultModal
           report={pacificationReport}
+          inline={!isPhone}
           locale={locale}
           t={t}
           auFormed={auFormedForState(G)}
-          onClose={() => setDismissedPacification(pacificationReport.id)}
+          onClose={() => { if (currentReport) dismissReport(currentReport.key, "pacification"); }}
         />
       )}
 
       {industryResults.length > 0 && (
         <IndustrializationResultModal
           entries={industryResults}
+          inline={!isPhone}
           locale={locale}
-          onClose={() => setDismissedIndustryTurn(endingTurn)}
+          onClose={() => { if (currentReport) dismissReport(currentReport.key, "industry"); }}
         />
       )}
 
@@ -1695,14 +1872,26 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
  * The Log tab: public history, newest first; a card an entry names is a chip that
  * opens the inspector, as in the reference drawer's copy of the log.
  */
-const LogRegion = ({G, locale, t, mode}: {
+export const LogRegion = ({G, locale, t, mode, live, seat}: {
   G: ImperialElegyState;
   locale: "en" | "zh_CN";
   t: T;
   mode?: CardFaceMode;
+  /** Snapshot reports stay opened rather than yanking the reader back when a move lands. */
+  live: boolean;
+  seat: Power | null;
 }) => (
-  <section className="ie-log-panel">
-    <h3>{t.log}</h3>
-    <LogList entries={G.log.slice().reverse()} locale={locale} testId="ie-log" mode={mode}/>
-  </section>
+  (
+    <>
+      <section className="ie-ref-log-panel" data-testid="ie-ref-log" hidden={!live}>
+        <h3>{t.log}</h3>
+        {live && !seat && <p data-testid="ie-log-spectator-note" className="ie-muted">{bi(locale, "The left column follows each public move. Neutral and shared entries are appended below in the right column without moving its scroll position.", "左列跟随最新公开行动。中立的共享记录在右列下方追加，不移动阅读位置。")}</p>}
+        <LogList entries={G.log.slice().reverse()} locale={locale} testId="ie-log" mode={mode} live={live} recordOwner={seat ?? " "}
+          windowKey={`${seat}:${locale}:${t.log}`} sharedOnly={!seat}/>
+      </section>
+      <section className="ie-log-panel" data-live="false">
+        <LogList entries={G.log.slice().reverse()} locale={locale} testId="ie-log-reference" mode={mode} live={false}/>
+      </section>
+    </>
+  )
 );

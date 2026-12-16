@@ -5,7 +5,7 @@ import {SINGLE_STEP_KINDS} from "../engine/tabletop";
 import {ReviewField, SettlementReview, validUnitSpace} from "../engine/settlement";
 import {unitKindLabel} from "../engine/unitKind";
 import {BattleResultBody} from "./BattleResultModal";
-import {Modal} from "./Modal";
+import {Modal, STAY_IN_ARCHIVE} from "./Modal";
 import {bi} from "./boardHelpers";
 import {ieT} from "./i18n";
 import {logText, tabletopField, tabletopValue} from "./logText";
@@ -18,6 +18,8 @@ interface Props {
   auFormed: boolean;
   moves: Record<string, (...args: unknown[]) => void>;
   switchSeat?: (power: Power) => void;
+  inline?: boolean;
+  dismissible?: boolean;
 }
 
 type Value = ReviewField["original"];
@@ -35,19 +37,19 @@ const choicesFor = (review: SettlementReview, field: ReviewField): Value[] | nul
   return null;
 };
 
-export const SettlementPanel = ({review, viewer, locale, t, auFormed, moves, switchSeat}: Props) => {
+export const SettlementPanel = ({review, viewer, locale, t, auFormed, moves, switchSeat, inline = false, dismissible = true}: Props) => {
   const [open, setOpen] = React.useState(true);
   const [editing, setEditing] = React.useState<number | null>(null);
   const [reason, setReason] = React.useState("");
   const {id, revision, report, fields, confirmed, required} = review;
-  const canEdit = viewer !== null && required.includes(viewer);
+  const canEdit = viewer !== null && required.includes(viewer) && !inline;
   const waiting = required.filter(power => !confirmed.includes(power));
   const changed = (field: ReviewField) => field.original !== field.before || field.draft !== undefined;
   const label = (en: string, zh: string) => bi(locale, en, zh);
   const value = (item: Value) => tabletopValue(item, locale);
   const title = `${report ? label("Battle review", "战斗核对") : label("Review engine choice", "代选核对")} · ${label("Rule", "规则")} ${review.rule}`;
   React.useEffect(() => { setEditing(null); setReason(""); }, [revision]);
-  if (!open) return <button type="button" className="ie-btn primary ie-review-resume" onClick={() => setOpen(true)}>
+  if (!open && !inline) return <button type="button" className="ie-btn primary ie-review-resume" onClick={() => setOpen(true)}>
     {title} · {label("Waiting for", "等待")} {waiting.map(value).join(" / ")}
   </button>;
 
@@ -84,12 +86,12 @@ export const SettlementPanel = ({review, viewer, locale, t, auFormed, moves, swi
     </div>;
   };
 
-  return <Modal open dismissible title={title} locale={locale} testId="ie-settlement-review" onClose={() => setOpen(false)}
+  return <Modal open dismissible={dismissible} presentation={inline ? "report" : "dialog"} title={title} locale={locale} testId="ie-settlement-review" onClose={inline ? STAY_IN_ARCHIVE : () => setOpen(false)}
     className="ie-battle-result-modal ie-review" footer={<>
-      <button type="button" className="ie-btn secondary" onClick={() => setOpen(false)}>{label("View map", "查看地图")}</button>
+      {!inline && <button type="button" className="ie-btn secondary" onClick={() => setOpen(false)}>{label("View map", "查看地图")}</button>}
       {canEdit && fields.some(field => field.draft !== undefined) && <button className="ie-btn secondary" type="button"
         onClick={() => moves.resetSettlementAdjustment(id, revision)}>{label("Reset", "恢复原判定")}</button>}
-      {switchSeat && waiting.length > 0 && !waiting.includes(viewer as Power) && <button type="button" className="ie-btn primary"
+      {switchSeat && !inline && waiting.length > 0 && !waiting.includes(viewer as Power) && <button type="button" className="ie-btn primary"
         onClick={() => switchSeat(waiting[0])}>{label("Switch to", "交给")} {value(waiting[0])}</button>}
       {viewer && waiting.includes(viewer) && <button type="button" className="ie-btn primary" disabled={editing !== null}
         data-testid="ie-confirm-settlement" onClick={() => moves.confirmSettlement(id, revision)}>{label("Confirm", "确认结算")}</button>}

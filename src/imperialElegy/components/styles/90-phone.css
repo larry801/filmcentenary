@@ -221,7 +221,10 @@
   .ie-track-war { display: none; }
   .ie-track-stats { display: none; }
   /* The phone's orders live in the bottom dock, not in a drawer. */
-  .ie-turn-slot { display: contents; }
+  .ie-archive-desk, .ie-turn-slot { display: contents; }
+  .ie-log-reading-columns { flex-direction: column; }
+  .ie-log-latest-column, .ie-log-paper { flex: 1 1 auto; min-height: 0; overflow: auto; max-height: 42dvh; }
+  .ie-log-paper { border-left: 0; border-top: 2px solid var(--ie-gilt); }
   .ie-panel-close { display: none; }
   .ie-track-cp {
     display: inline-flex;

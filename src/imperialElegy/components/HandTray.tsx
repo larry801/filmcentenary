@@ -119,10 +119,20 @@ export const HandTray = (props: HandTrayProps) => {
   } = props;
   const [inspector, setInspector] = React.useState<{face: CardChoiceFace; key: string} | null>(null);
   const [openedCard, setOpenedCard] = React.useState<string | null>(null);
+  // A reset campaign can start back on turn 1: include the deal too.
+  const tradeKey = `${G.turn}:${G.log.length ? `${G.log[0].id}:${G.log.length}` : ""}`;
+  const previousWindow = React.useRef({viewer, phase, tradeKey, hand});
   React.useEffect(() => {
-    if (!open || pending || decisionPeek || G.result || G.battle) setInspector(null);
+    const previous = previousWindow.current;
+    if (previous.viewer !== viewer || previous.tradeKey !== tradeKey || previous.phase !== phase ||
+      previous.hand.some((id) => !hand.includes(id))) setInspector(null);
+    previousWindow.current = {viewer, phase, tradeKey, hand};
+  }, [viewer, phase, tradeKey, hand]);
+  const ownPending = pending !== null && pending.power === viewer;
+  React.useEffect(() => {
+    if (!open || ownPending || decisionPeek || G.result || G.battle) setInspector(null);
     if (openedCard && !hand.includes(openedCard)) setOpenedCard(null);
-  }, [open, pending, decisionPeek, G.result, G.battle, openedCard, hand]);
+  }, [open, ownPending, decisionPeek, G.result, G.battle, openedCard, hand]);
   const [chainCard, setChainCard] = React.useState<string>("");
   /** 11.0: the card whose "show to others" target picker is open (table or one power). */
   const [showPickerFor, setShowPickerFor] = React.useState<string | null>(null);

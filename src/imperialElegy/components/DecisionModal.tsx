@@ -4,6 +4,7 @@
  * backdrop click, Escape held) but can be collapsed while the decision stays
  * owed; only the seat being looked at raises it, because a hotseat mounts six
  * boards at once and `useFocusTrap` would steal the keyboard of the visible one.
+ * Other seats' decisions are informed in a side queue, never a dialog.
  */
 import React from "react";
 import {bi} from "./boardHelpers";
@@ -20,9 +21,15 @@ export interface DecisionModalProps extends Omit<PendingPanelProps, "dock" | "in
   onUndo?: () => void;
 }
 
-export const DecisionModal = ({open, locale, t, onCollapse, onUndo, ...body}: DecisionModalProps) => (
+export const DecisionModal = ({open, locale, t, onCollapse, onUndo, ...body}: DecisionModalProps) => {
+  // A report may stay mounted while the round advances. Eligibility is checked at
+  // the modal itself too: another seat's choice must neither trap focus nor show
+  // answer buttons, with or without a surrounding layout.
+  if (!open || !body.canDecide || body.pending === null || body.viewer === null ||
+    body.pending.power !== body.viewer) return null;
+  return (
   <Modal
-    open={open}
+    open
     // A decision must be answered: no ✕, no backdrop dismiss, Escape is held.
     dismissible={false}
     locale={locale}
@@ -52,4 +59,5 @@ export const DecisionModal = ({open, locale, t, onCollapse, onUndo, ...body}: De
   >
     <DecisionBody {...body} locale={locale} t={t} inModal/>
   </Modal>
-);
+  );
+};

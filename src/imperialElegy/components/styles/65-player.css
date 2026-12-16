@@ -282,6 +282,43 @@
 .ie-mat-tracks-fold .ie-mat-grid { padding-top: 3px; }
 
 /* ---------------------------------------------------------------- player panel */
+.ie-archive-desk { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden auto; }
+@media (min-width: 768px) {
+  .ie-table[data-player-panel="true"] .ie-archive-desk {
+    grid-area: 1 / 3 / -1; display: grid;
+    grid-template-columns: minmax(240px, 0.65fr) minmax(320px, 1fr); gap: 0;
+    border-left: 1px solid var(--ie-gilt);
+  }
+  .ie-table[data-player-panel="true"] .ie-archive-desk > .ie-player-panel { grid-area: auto; }
+  .ie-table[data-player-panel="true"] .ie-archive-desk > .ie-turn-slot {
+    display: flex; grid-area: auto; border-left: 1px solid var(--ie-gilt);
+  }
+  .ie-table[data-player-panel="true"]:has(.ie-archive-desk > .ie-turn-slot) {
+    grid-template-columns: var(--ie-nav-width, 72px) minmax(0, 1fr) minmax(300px, 42vw);
+  }
+  .ie-archive-reports { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--ie-rule); }
+  .ie-archive-reports > .ie-btn { min-height: 36px; text-align: left; }
+  .ie-archive-report-view { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .ie-archive-report-choice { padding: 5px 8px; min-height: 36px; text-align: left; border: 1px solid var(--ie-rule-strong); background: var(--ie-panel-2); color: var(--ie-on-dark); }
+  .ie-archive-report-choice[aria-pressed="true"] { border-color: var(--ie-brass); background: var(--ie-panel-3); }
+  .ie-nav-report-actor { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--ie-gilt); background: var(--ie-felt-2); color: var(--ie-paper); font-weight: 700; }
+  .ie-nav-report-label { font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
+  .ie-result-inbox { position: relative; padding: 6px 4px; border-bottom: 1px solid var(--ie-gilt); }
+  .ie-nav-inbox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 44px; padding: 4px 3px; border: 0; border-radius: var(--ie-radius-sm); background: var(--ie-brass); color: var(--ie-ink); font-size: 11px; line-height: 1.25; cursor: pointer; }
+  .ie-nav-inbox span { overflow-wrap: anywhere; }
+  .ie-result-inbox-entries { position: absolute; z-index: 100; left: 4px; top: 100%; width: max-content; max-width: min(320px, 48vw); display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--ie-panel); border: 1px solid var(--ie-brass); border-radius: var(--ie-radius-sm); box-shadow: var(--ie-shadow-2); }
+  .ie-result-inbox-entries button { min-height: 36px; text-align: left; padding: 6px 8px; background: var(--ie-panel-2); color: var(--ie-on-dark); border: 1px solid var(--ie-rule-strong); }
+  .ie-result-inbox-entries button:hover { background: var(--ie-panel-3); }
+  .ie-archive-desk { container-type: inline-size; scrollbar-width: thin; }
+  @container (max-width: 430px) { .ie-log-reading-columns { flex-direction: column; } .ie-log-paper { border-left: 0; border-top: 2px solid var(--ie-gilt); } }
+  .ie-report-dock { width: 100%; min-width: 0; }
+  .ie-report-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 0 4px 8px; background: var(--ie-panel); color: var(--ie-on-dark); }
+  .ie-report-body .ie-choice-head { display: flex; align-items: center; gap: 6px; }
+  .ie-report-body .ie-choice-title { flex: 1 1 auto; margin: 0; }
+  .ie-off-turn-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+  .ie-off-turn-tabs [aria-pressed="true"] { border-color: var(--ie-brass); background: var(--ie-panel-3); }
+  .ie-archive-report-placeholder { flex: 1 1 auto; min-height: 4px; }
+}
 .ie-player-panel {
   display: flex;
   flex-direction: column;
@@ -291,6 +328,7 @@
   border-radius: var(--ie-radius-md);
   background: var(--ie-panel);
   overflow: hidden;
+  min-width: 240px;
 }
 
 .ie-player-panel[hidden] { display: none; }
@@ -386,4 +424,3 @@
 .ie-dashboard-panel { grid-template-columns: minmax(0, 1fr); }
 
 .ie-dashboard-panel .ie-power { padding: 6px 8px; }
-

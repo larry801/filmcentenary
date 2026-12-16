@@ -18,6 +18,8 @@ export interface MapHudOrders {
   /** A decision *this* seat owes, drawn as the drawer's pip. */
   pip: boolean;
   onToggle: () => void;
+  active?: boolean;
+  onReadLog?: () => void;
 }
 
 export interface MapHudHand {
@@ -87,11 +89,12 @@ export const MapHud = ({
         type="button"
         className="ie-btn secondary ie-mini"
         data-testid="ie-map-hud-orders"
-        aria-expanded={orders.open}
+        aria-expanded={orders.active ?? orders.open}
         aria-controls="ie-dock"
         onClick={orders.onToggle}
+        disabled={orders.active === true}
       >
-        {orders.decision ? bi(locale, "Decision", "决策") : bi(locale, "Orders", "指令")}
+        {orders.active ? bi(locale, "Log open", "记录已开") : orders.decision ? bi(locale, "Decision", "决策") : bi(locale, "Orders", "指令")}
         {orders.pip && <i className="ie-panel-pip" aria-hidden="true"/>}
       </button>
     )}

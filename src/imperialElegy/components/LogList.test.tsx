@@ -71,6 +71,33 @@ describe("logSegments", () => {
 });
 
 describe("LogList", () => {
+  test("a live log exposes an independent public column and a reading column for the seat", () => {
+    const other = entry({id: 2, power: "UK"});
+    const own = entry({id: 3, power: "GE"});
+    const neutral = entry({id: 4, power: undefined, key: "passed", args: {}});
+    const html = renderToStaticMarkup(
+      <LogList entries={[neutral, own, other]} locale="zh_CN" live recordOwner="GE" windowKey="GE:zh_CN:log"/>,
+    );
+    const reading = html.slice(html.indexOf('data-testid="ie-log-reading"'));
+    const latest = html.slice(0, html.indexOf('data-testid="ie-log-reading"'));
+    expect(html).toContain('data-live="true"');
+    expect(latest).toContain('data-testid="ie-log-entry-2"');
+    expect(latest).not.toContain('data-testid="ie-log-entry-3"');
+    expect(reading).toContain('data-testid="ie-log-entry-3"');
+    expect(reading).not.toContain('data-testid="ie-log-entry-2"');
+    expect(reading).toContain('data-testid="ie-log-entry-4"');
+  });
+
+  test("spectators get the public column and shared reading entries without private seat ownership", () => {
+    const other = entry({id: 2, power: "UK"});
+    const neutral = entry({id: 4, power: undefined, key: "passed", args: {}});
+    const html = renderToStaticMarkup(
+      <LogList entries={[neutral, other]} locale="zh_CN" live recordOwner=" " sharedOnly/>,
+    );
+    expect(html).toContain('data-testid="ie-log-entry-2"');
+    expect(html.slice(html.indexOf('data-testid="ie-log-reading"'))).toContain('data-testid="ie-log-entry-4"');
+  });
+
   test("draws each named card as a chip with its CP and title", () => {
     const html = render([entry()]);
 

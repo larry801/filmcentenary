@@ -132,8 +132,14 @@ body.ie-chrome-merged .ie-board {
 .ie-card-zoom { display: block; width: 100%; border: none; padding: 0; background: transparent; cursor: zoom-in; }
 .ie-hand .ie-card-face-holder .ie-card-zoom .ie-card-face { max-height: none; }
 .ie-turn-body .ie-hand .ie-card-actions button { min-height: 36px; flex: 1 1 auto; white-space: normal; }
-.ie-turn-body .ie-log-panel { display: block; overflow: visible; }
-.ie-turn-body .ie-log-panel .ie-log { overflow: visible; }
+.ie-turn-body .ie-log-panel { display: flex; flex: 1 1 auto; flex-direction: column; overflow: hidden auto; }
+.ie-log-board { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.ie-log-reading-columns { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; min-height: 0; }
+.ie-log-latest-column, .ie-log-paper { overflow: auto; min-height: 100px; flex: 1 1 40%; padding: 0 4px; overscroll-behavior: contain; scrollbar-width: thin; }
+.ie-log-reading-note, .ie-log-paper-hint { font-size: var(--ie-font-xs); color: var(--ie-ink-muted); margin: 4px 0; }
+.ie-log-paper { border-left: 3px solid var(--ie-gilt); }
+.ie-log-paper .ie-log-turn:first-child { margin-top: 0; }
+.ie-turn-body .ie-log-panel > .ie-log { flex: 1 1 auto; min-height: 0; }
 .ie-log .ie-log-turn { font: 700 15px var(--ie-font-display); margin: 10px 0 6px; padding: 5px 0; border-bottom: 1px solid var(--ie-paper-rule); }
 .ie-turn-body .ie-log-line { padding: 6px 10px; border-left: 2px solid var(--ie-gilt); }
 .ie-verdict { background: var(--ie-felt); color: var(--ie-paper); padding: 16px; }
@@ -255,18 +261,16 @@ body.ie-map-fullscreen .ie-board > .ie-seat-strip { display: none; }
   .ie-turn-slot[data-open="false"] { display: none; }
   /* The player panel and the archive share the right column: opening the panel
      folds the archive away and gives the panel the map's third column. */
-  .ie-board .ie-table[data-player-panel="true"] {
-    grid-template-columns: var(--ie-nav-width, 72px) minmax(0, 1fr) clamp(300px, 28vw, 380px);
-  }
-  .ie-board .ie-table[data-player-panel="true"] .ie-turn-slot { display: none; }
-  .ie-board .ie-table[data-player-panel="true"] .ie-player-panel {
-    grid-area: 1 / 3 / -1;
-    display: flex;
-    max-height: 100%;
-    min-height: 0;
-  }
-  body.ie-map-fullscreen .ie-table[data-player-panel="true"] { --ie-nav-width: 0px; }
-  body.ie-map-fullscreen .ie-table[data-player-panel="true"] .ie-desktop-nav { display: none; }
+  .ie-board .ie-table[data-player-panel="true"] { grid-template-columns: var(--ie-nav-width, 72px) minmax(0, 1fr) clamp(300px, 28vw, 380px); }
+  body.ie-map-fullscreen .ie-table[data-player-panel="true"],
+  body.ie-map-fullscreen .ie-table[data-orders-open="false"] { --ie-nav-width: 0px; }
+  body.ie-map-fullscreen .ie-table[data-player-panel="true"] .ie-desktop-nav,
+  body.ie-map-fullscreen .ie-table[data-orders-open="false"] .ie-desktop-nav { display: none; }
+  .ie-board .ie-map-region { grid-column: 2; }
+  .ie-board .ie-table:not([data-orders-open="false"]) .ie-map-region { grid-column: 2 / -1; }
+  body.ie-map-fullscreen .ie-board .ie-table:not([data-orders-open="false"]) .ie-map-region { grid-column: 2; }
+  body.ie-map-fullscreen .ie-table[data-orders-open="false"] .ie-map-region { grid-column: 1 / -1; }
+  body.ie-map-fullscreen .ie-board .ie-table[data-player-panel="true"] .ie-map-region { grid-column: 2; }
   .ie-nav-tools button[aria-expanded="true"] {
     background: var(--ie-paper);
     color: var(--ie-felt);
@@ -283,8 +287,6 @@ body.ie-map-fullscreen .ie-board > .ie-seat-strip { display: none; }
     box-shadow: var(--ie-shadow-2);
     z-index: 10;
   }
-  body.ie-map-fullscreen .ie-table[data-orders-open="false"] { --ie-nav-width: 0px; }
-  body.ie-map-fullscreen .ie-table[data-orders-open="false"] .ie-desktop-nav { display: none; }
   .ie-table .ie-map-hud { top: 62px; bottom: auto; }
 }
 @media (max-width: 1240px) {
