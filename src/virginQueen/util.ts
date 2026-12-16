@@ -4675,6 +4675,252 @@ const rollConversionDice = (
  * the major/minor conversions and unrest automatically.  The interactive
  * caller may lower one "6" to a "5" before calling this (Step 4).
  */
+const ensureProtestantOffMapState = (G: VQGame): void => {
+    // The reduced map may already be at an area's final Protestant space while
+    // the printed track still counts spaces that are not drawn.  Catholic
+    // conversions remove those off-map spaces so the official marker can fall
+    // to the printed Catholic-victory threshold.
+    if (G.protestantOffMapInitial === undefined) {
+        const mapByArea: Record<ReligionArea, number> = {
+            france: protestantSpacesInArea(G, "france"),
+            netherlands: protestantSpacesInArea(G, "netherlands"),
+            england: protestantSpacesInArea(G, "england"),
+            scotland: protestantSpacesInArea(G, "scotland"),
+        };
+        G.protestantOffMapInitial = apportionOffMapSpaces(
+            Math.max(0, G.protestantSpacesStart - G.protestantSpacesMapAtStart), mapByArea);
+    }
+    if (G.protestantOffMapConverted === undefined) {
+        G.protestantOffMapConverted = {france: 0, netherlands: 0, england: 0, scotland: 0};
+    }
+};
+
+const conversionBaseSpaces = (G: VQGame, side: Religion): string[] =>
+    SPACES.filter((space) => G.spaces[space.id].religion === side).map((space) => space.id);
+
+/** Legal target spaces for a conversion die. `allowUnits` is Step 6's saved-major exception. */
+const conversionAllowedTargets = (
+    G: VQGame, pending: PendingConversion, allowUnits: boolean, base: string[],
+): string[] => {
+    let candidates = conversionCandidates(G, pending.side, pending.areas ?? [pending.area], base);
+    if (!allowUnits) {
+        const other: Religion = pending.side === "protestant" ? "catholic" : "protestant";
+        candidates = candidates.filter((id) => !spaceHasReligionUnits(G, id, other));
+    }
+    return candidates;
+};
+
+const tryRestoreOffMapConversion = (G: VQGame, pending: PendingConversion): boolean => {
+    const allocation = pending.allocation;
+    if (allocation === undefined || pending.side !== "protestant" ||
+        G.protestantOffMapConverted === undefined) return false;
+    for (const targetArea of pending.areas ?? [pending.area]) {
+        // Only fall back to a missing (off-map) space when the map itself has
+        // at most its final Catholic space in this area.
+        const remainingCatholic = SPACES.filter((s) => s.area === targetArea &&
+            G.spaces[s.id].religion === "catholic").length;
+        const convertedOffMap = G.protestantOffMapConverted[targetArea] ?? 0;
+        if (remainingCatholic > 1 || remainingCatholic + convertedOffMap <= 1) continue;
+        G.protestantOffMapConverted[targetArea] -= 1;
+        allocation.offMapRestored += 1;
+        return true;
+    }
+    return false;
+};
+
+const tryConvertOffMapConversion = (G: VQGame, pending: PendingConversion): boolean => {
+    const allocation = pending.allocation;
+    if (allocation === undefined || pending.side !== "catholic" ||
+        G.protestantOffMapInitial === undefined || G.protestantOffMapConverted === undefined) return false;
+    for (const targetArea of pending.areas ?? [pending.area]) {
+        const remainingMap = SPACES.filter((s) => s.area === targetArea &&
+            G.spaces[s.id].religion === "protestant").length;
+        if (remainingMap !== 1) continue;
+        const remaining = (G.protestantOffMapInitial[targetArea] ?? 0) -
+            (G.protestantOffMapConverted[targetArea] ?? 0);
+        if (remaining <= 0) continue;
+        G.protestantOffMapConverted[targetArea] += 1;
+        allocation.offMapConverted += 1;
+        return true;
+    }
+    return false;
+};
+
+/**
+ * Rule 18.5 steps 5-7 interactive allocation.  Starts after the Step 4
+ * (nullify) decision and returns true when no player decision is left.
+ */
+export const beginConversionAllocation = (G: VQGame, pending: PendingConversion, nullified: boolean): boolean => {
+    ensureProtestantOffMapState(G);
+    const ones = pending.dice.filter((die) => die === 1).length;
+    const markers = pending.unrestOnOnes
+        ? Math.max(0, ones + pending.extraUnrest - (nullified ? 1 : 0))
+        : Math.max(0, (ones > 0 ? 1 : 0) + pending.extraUnrest - (nullified ? 1 : 0));
+    pending.allocation = {
+        majorPending: pending.dice.filter((die) => die === 6).length,
+        savedMajors: 0,
+        minors: pending.dice.filter((die) => die === 4 || die === 5).length,
+        converted: [],
+        markers,
+        baseMajor: conversionBaseSpaces(G, pending.side),
+        offMapConverted: 0,
+        offMapRestored: 0,
+        unrestPlaced: 0,
+    };
+    return advanceConversionAllocation(G, pending);
+};
+
+/**
+ * Consume any forced/off-map conversions and report whether the batch is done.
+ * Returning false means the player still has to choose a Step 5 major action,
+ * a Step 6 target, or a Step 7 Unrest space.
+ */
+export const advanceConversionAllocation = (G: VQGame, pending: PendingConversion): boolean => {
+    const allocation = pending.allocation;
+    if (allocation === undefined) return false;
+    if (allocation.majorPending > 0) return false;
+    if (allocation.baseMinor === undefined) allocation.baseMinor = conversionBaseSpaces(G, pending.side);
+    let guard = 0;
+    while (guard++ < 500) {
+        if (allocation.minors > 0) {
+            if (conversionAllowedTargets(G, pending, false, allocation.baseMinor).length > 0) return false;
+            if (tryRestoreOffMapConversion(G, pending) || tryConvertOffMapConversion(G, pending)) {
+                allocation.minors -= 1;
+                continue;
+            }
+            allocation.minors = 0;
+            continue;
+        }
+        if (allocation.savedMajors > 0) {
+            if (conversionAllowedTargets(G, pending, true, allocation.baseMinor).length > 0) return false;
+            if (tryRestoreOffMapConversion(G, pending) || tryConvertOffMapConversion(G, pending)) {
+                allocation.savedMajors -= 1;
+                continue;
+            }
+            allocation.savedMajors = 0;
+            continue;
+        }
+        break;
+    }
+    if (allocation.markers > 0 && allocation.converted.some((id) => !G.spaces[id].unrest)) return false;
+    allocation.markers = 0;
+    return true;
+};
+
+/** Options for the current interactive conversion allocation step. */
+export const conversionAllocationChoices = (G: VQGame, pending: PendingConversion): {id: string; label: string}[] => {
+    const allocation = pending.allocation;
+    if (allocation === undefined) return [];
+    const choice = (id: string, label: string): {id: string; label: string} => ({id, label});
+    const name = (id: string): string => SPACE_BY_ID[id]?.name ?? id;
+    const result: {id: string; label: string}[] = [];
+    if (allocation.majorPending > 0) {
+        result.push(choice("save", "Save this 6 for Step 6"));
+        for (const id of conversionAllowedTargets(G, pending, false, allocation.baseMajor)) {
+            result.push(choice(`flip:${id}`, `Flip ${name(id)} (major conversion)`));
+        }
+        return result;
+    }
+    if (allocation.minors > 0 && allocation.baseMinor !== undefined) {
+        for (const id of conversionAllowedTargets(G, pending, false, allocation.baseMinor)) {
+            result.push(choice(`minor:${id}`, `Minor conversion: ${name(id)}`));
+        }
+    }
+    if (allocation.savedMajors > 0 && allocation.baseMinor !== undefined) {
+        for (const id of conversionAllowedTargets(G, pending, true, allocation.baseMinor)) {
+            result.push(choice(`major:${id}`, `Saved major conversion: ${name(id)}`));
+        }
+    }
+    if (allocation.minors === 0 && allocation.savedMajors === 0 && allocation.markers > 0) {
+        for (const id of allocation.converted.filter((space) => !G.spaces[space].unrest)) {
+            result.push(choice(`unrest:${id}`, `Place Unrest in ${name(id)}`));
+        }
+    }
+    return result;
+};
+
+/** Apply one already-validated allocation choice; returns false without mutating on mismatch. */
+export const applyConversionAllocationChoice = (G: VQGame, pending: PendingConversion, choice: string): boolean => {
+    const allocation = pending.allocation;
+    if (allocation === undefined) return false;
+    if (choice === "save") {
+        if (allocation.majorPending <= 0) return false;
+        allocation.majorPending -= 1;
+        allocation.savedMajors += 1;
+        return true;
+    }
+    const separator = choice.indexOf(":");
+    if (separator < 0) return false;
+    const kind = choice.slice(0, separator);
+    const target = choice.slice(separator + 1);
+    if (kind === "flip") {
+        if (allocation.majorPending <= 0 ||
+            !conversionAllowedTargets(G, pending, false, allocation.baseMajor).includes(target)) return false;
+        G.spaces[target].religion = pending.side;
+        allocation.converted.push(target);
+        allocation.majorPending -= 1;
+        return true;
+    }
+    if (kind === "minor") {
+        if (allocation.minors <= 0 || allocation.baseMinor === undefined ||
+            !conversionAllowedTargets(G, pending, false, allocation.baseMinor).includes(target)) return false;
+        G.spaces[target].religion = pending.side;
+        allocation.converted.push(target);
+        allocation.minors -= 1;
+        return true;
+    }
+    if (kind === "major") {
+        if (allocation.savedMajors <= 0 || allocation.baseMinor === undefined ||
+            !conversionAllowedTargets(G, pending, true, allocation.baseMinor).includes(target)) return false;
+        G.spaces[target].religion = pending.side;
+        allocation.converted.push(target);
+        allocation.savedMajors -= 1;
+        return true;
+    }
+    if (kind === "unrest") {
+        if (allocation.majorPending > 0 || allocation.minors > 0 || allocation.savedMajors > 0 ||
+            allocation.markers <= 0 || !allocation.converted.includes(target) || G.spaces[target].unrest) return false;
+        G.spaces[target].unrest = true;
+        allocation.markers -= 1;
+        allocation.unrestPlaced += 1;
+        return true;
+    }
+    return false;
+};
+
+/** Public log lines once every allocation die has been spent. */
+export const finishConversionAllocation = (G: VQGame, pending: PendingConversion): void => {
+    const allocation = pending.allocation;
+    if (allocation === undefined) return;
+    const areas = pending.areas ?? [pending.area];
+    G.lastRolls = `${pending.side} conversions in ${conversionAreaLabel(areas)}: [${pending.dice.join(", ")}]`;
+    pushLog(G, `${powerLabel(pending.power)}: ${G.lastRolls}`);
+    if (allocation.converted.length > 0) {
+        pushLog(G, `Converted: ${allocation.converted.map((id) => SPACE_BY_ID[id].name).join(", ")}${allocation.unrestPlaced > 0 ? `; unrest in ${allocation.unrestPlaced} space(s)` : ""}.`);
+    } else if (allocation.offMapConverted === 0 && allocation.offMapRestored === 0) {
+        pushLog(G, "No conversions possible.");
+    }
+    if (allocation.offMapConverted > 0) {
+        pushLog(G, `Converted off-map: ${allocation.offMapConverted} Protestant space(s).`);
+    }
+    if (allocation.offMapRestored > 0) {
+        pushLog(G, `Restored off-map: ${allocation.offMapRestored} Protestant space(s).`);
+    }
+};
+
+/** Safety net only: finish an allocation with deterministic first choices. */
+export const autoCompleteConversionAllocation = (G: VQGame, pending: PendingConversion): void => {
+    let guard = 0;
+    while (!advanceConversionAllocation(G, pending) && guard++ < 2000) {
+        const choices = conversionAllocationChoices(G, pending);
+        if (choices.length === 0) break;
+        if (!applyConversionAllocationChoice(G, pending, choices[0].id)) break;
+    }
+    finishConversionAllocation(G, pending);
+};
+
+const conversionInteractive = (ctx: Ctx): boolean => ctx.events?.setActivePlayers !== undefined;
+
 export const applyConversionRolls = (
     G: VQGame,
     ctx: Ctx,
@@ -4693,23 +4939,7 @@ export const applyConversionRolls = (
     const converted: string[] = [];
     let offMapConverted = 0;
     let offMapRestored = 0;
-    // The reduced map may already be at an area's final Protestant space while
-    // the printed track still counts spaces that are not drawn.  Catholic
-    // conversions remove those off-map spaces so the official marker can fall
-    // to the printed Catholic-victory threshold.
-    if (G.protestantOffMapInitial === undefined) {
-        const mapByArea: Record<ReligionArea, number> = {
-            france: protestantSpacesInArea(G, "france"),
-            netherlands: protestantSpacesInArea(G, "netherlands"),
-            england: protestantSpacesInArea(G, "england"),
-            scotland: protestantSpacesInArea(G, "scotland"),
-        };
-        G.protestantOffMapInitial = apportionOffMapSpaces(
-            Math.max(0, G.protestantSpacesStart - G.protestantSpacesMapAtStart), mapByArea);
-    }
-    if (G.protestantOffMapConverted === undefined) {
-        G.protestantOffMapConverted = {france: 0, netherlands: 0, england: 0, scotland: 0};
-    }
+    ensureProtestantOffMapState(G);
     const convertOffMap = (): boolean => {
         if (side !== "catholic" || G.protestantOffMapInitial === undefined ||
             G.protestantOffMapConverted === undefined) return false;
@@ -4827,6 +5057,14 @@ const enqueueConversion = (G: VQGame, ctx: Ctx, pending: PendingConversion): voi
             logPendingConversion(G, pending);
             return;
         }
+        if (conversionInteractive(ctx)) {
+            G.pendingConversion = pending;
+            if (beginConversionAllocation(G, pending, false)) {
+                finishConversionAllocation(G, pending);
+                delete G.pendingConversion;
+            }
+            return;
+        }
         applyConversionRolls(G, ctx, pending.power, pending.side, pending.areas ?? pending.area, pending.dice,
             pending.extraUnrest, pending.unrestOnOnes);
         return;
@@ -4836,9 +5074,8 @@ const enqueueConversion = (G: VQGame, ctx: Ctx, pending: PendingConversion): voi
 
 /**
  * Resolve a batch of conversion attempts (rules 18.5).  Rolls are made
- * immediately; the allocation runs now unless the Step 4 choice is available
- * (at least one "1" and one "6"), in which case it is queued for the
- * interactive decision.  Returns the last public roll line.
+ * immediately; an interactive table pauses for the Step 4 nullify choice and
+ * the Step 5-7 allocations.  A headless caller keeps the automatic allocation.
  */
 export const resolveConversions = (
     G: VQGame,
@@ -4870,6 +5107,13 @@ export const advanceConversionQueue = (G: VQGame, ctx: Ctx): void => {
             logPendingConversion(G, next);
             return;
         }
+        if (conversionInteractive(ctx)) {
+            G.pendingConversion = next;
+            if (!beginConversionAllocation(G, next, false)) return;
+            finishConversionAllocation(G, next);
+            delete G.pendingConversion;
+            continue;
+        }
         applyConversionRolls(G, ctx, next.power, next.side, next.areas ?? next.area, next.dice,
             next.extraUnrest, next.unrestOnOnes);
     }
@@ -4884,6 +5128,10 @@ export const autoResolvePendingConversion = (G: VQGame, ctx: Ctx): void => {
     delete G.pendingConversion;
     delete G.pendingConversionQueue;
     for (const pending of batches) {
+        if (pending.allocation !== undefined) {
+            autoCompleteConversionAllocation(G, pending);
+            continue;
+        }
         applyConversionRolls(G, ctx, pending.power, pending.side, pending.areas ?? pending.area, pending.dice,
             pending.extraUnrest, pending.unrestOnOnes);
     }

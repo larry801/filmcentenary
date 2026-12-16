@@ -309,6 +309,25 @@ export interface PendingConversion {
     dice: number[];
     extraUnrest: number;
     unrestOnOnes: boolean;
+    /**
+     * Rule 18.5 steps 5-7 interactive state, created after the Step 4 nullify
+     * decision (or directly for a batch without a Step 4 choice).
+     */
+    allocation?: {
+        /** A 6 that still has to be saved for Step 6 or flipped in Step 5. */
+        majorPending: number;
+        /** 6s saved in Step 5 for a Step 6 major conversion. */
+        savedMajors: number;
+        /** 4s and 5s remaining in Step 6. */
+        minors: number;
+        converted: string[];
+        markers: number;
+        baseMajor: string[];
+        baseMinor?: string[];
+        offMapConverted: number;
+        offMapRestored: number;
+        unrestPlaced: number;
+    };
 }
 
 /**

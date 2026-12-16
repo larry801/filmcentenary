@@ -31,7 +31,7 @@ import {eventTargetOptions} from "../../src/virginQueen/eventTargets";
 import {abjurationOffers} from "../../src/virginQueen/abjuration";
 import {
     catholicLeagueSpaceOptions, eligibleScienceBonuses, homeCardChoiceRequired, hreReligiousPreferenceRequired, landNeighbors, legalTargets,
-    legalWinterLandReturnOptions, legalWinterLandReturnUnits, rebellionTargets,
+    legalWinterLandReturnOptions, legalWinterLandReturnUnits, rebellionTargets, conversionAllocationChoices,
 } from "../../src/virginQueen/util";
 import {passBlockReasons} from "../../src/virginQueen/moves";
 import {defaultFormation, landMoveIssue, springMoveIssue, transportMoveIssue} from "../../src/virginQueen/movement";
@@ -107,6 +107,26 @@ export const decide = (
     const review = G.settlementReviews?.[0];
     if (review) return {move: "confirmSettlement", args: [review.id, review.revision]};
     if (power === undefined) return {move: "endPhaseTurn", args: []};
+    // Rule 18.5 choices are not stage-bound and can also arise outside the
+    // Action Phase (for example from a marriage bonus).
+    if (G.pendingConversion !== undefined) {
+        if (G.pendingConversion.allocation !== undefined) {
+            const options = conversionAllocationChoices(G, G.pendingConversion);
+            if (options.length > 0) {
+                const decision = choose("chooseConversionAllocation", "choice",
+                    options.map((option) => option.id), chaos, rng);
+                if (decision !== undefined) return decision;
+            }
+        } else {
+            const sixes = G.pendingConversion.dice
+                .map((die, index) => ({die, index}))
+                .filter((entry) => entry.die === 6);
+            const downgrade = chaos > 0 && rng() < chaos && sixes.length > 0
+                ? sixes[Math.floor(rng() * sixes.length)].index
+                : "none";
+            return {move: "chooseConversionNullify", args: [{downgrade}]};
+        }
+    }
     const stage = (ctx.activePlayers as Record<string, string> | undefined)?.[seat];
     if (stage !== undefined) {
         const staged = stageDecision(G, ctx, seat, power, stage, chaos, rng);
@@ -481,6 +501,14 @@ const actionDecision = (G: VQGame, ctx: Ctx, seat: string, power: Power, chaos: 
     // power other than the active one; the board lets the active seat resolve
     // it on that power's behalf, which is what keeps the table moving.
     if (G.pendingConversion !== undefined) {
+        if (G.pendingConversion.allocation !== undefined) {
+            const options = conversionAllocationChoices(G, G.pendingConversion);
+            if (options.length > 0) {
+                const decision = choose("chooseConversionAllocation", "choice",
+                    options.map((option) => option.id), chaos, rng);
+                if (decision !== undefined) return decision;
+            }
+        }
         const sixes = G.pendingConversion.dice
             .map((die, index) => ({die, index}))
             .filter((entry) => entry.die === 6);

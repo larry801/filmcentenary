@@ -187,6 +187,11 @@ import {
     removeSeaNavalLosses,
     resolveConversions,
     applyConversionRolls,
+    advanceConversionAllocation,
+    applyConversionAllocationChoice,
+    beginConversionAllocation,
+    conversionAllocationChoices,
+    finishConversionAllocation,
     advanceConversionQueue,
     autoResolvePendingConversion,
     eligibleScienceBonuses,
@@ -8355,7 +8360,7 @@ export const suppress = (G: VQGame, ctx: Ctx, args: { area: ReligionArea }): voi
 export const chooseConversionNullify = (G: VQGame, ctx: Ctx, args: {downgrade: number | "none"}): void | typeof INVALID_MOVE => {
     if (moveError(G, "chooseConversionNullify", args)) return INVALID_MOVE;
     const pending = G.pendingConversion;
-    if (pending === undefined) return INVALID_MOVE;
+    if (pending === undefined || pending.allocation !== undefined) return INVALID_MOVE;
     // The converting power owns the choice.  When an event or response opened
     // it during another power's window, that active player may resolve it on
     // their behalf so the table cannot stall.
@@ -8370,9 +8375,41 @@ export const chooseConversionNullify = (G: VQGame, ctx: Ctx, args: {downgrade: n
         dice[index] = 5;
         pushLog(G, `${powerLabel(pending.power)} reduces a 6 to a 5 to cancel one Unrest.`);
     }
+    const nullified = args.downgrade !== "none";
+    if (ctx.events?.setActivePlayers !== undefined) {
+        // Rule 18.5 steps 5-7: the converting power now allocates the major
+        // conversions, remaining conversions and Unrest markers itself.
+        pending.dice = dice;
+        if (!beginConversionAllocation(G, pending, nullified)) return;
+        finishConversionAllocation(G, pending);
+        delete G.pendingConversion;
+        advanceConversionQueue(G, ctx);
+        return;
+    }
     delete G.pendingConversion;
     applyConversionRolls(G, ctx, pending.power, pending.side, pending.areas ?? pending.area, dice, pending.extraUnrest,
-        pending.unrestOnOnes, args.downgrade !== "none");
+        pending.unrestOnOnes, nullified);
+    advanceConversionQueue(G, ctx);
+};
+
+/**
+ * Rule 18.5 steps 5-7: answer the current conversion allocation choice.  The
+ * choice grammar is produced by `conversionAllocationChoices`: `save`,
+ * `flip:<space>`, `minor:<space>`, `major:<space>` and `unrest:<space>`.
+ */
+export const chooseConversionAllocation = (G: VQGame, ctx: Ctx, args: {choice: string}): void | typeof INVALID_MOVE => {
+    if (moveError(G, "chooseConversionAllocation", args)) return INVALID_MOVE;
+    const pending = G.pendingConversion;
+    if (pending?.allocation === undefined) return INVALID_MOVE;
+    const owner = ownerOf(G, pending.power);
+    const activeSeat = ctx.playerID !== undefined && ctx.playerID !== null &&
+        (ctx.playerID === ctx.currentPlayer || ctx.activePlayers?.[ctx.playerID] !== undefined);
+    if (ctx.playerID !== owner && !activeSeat) return INVALID_MOVE;
+    if (!conversionAllocationChoices(G, pending).some((option) => option.id === args.choice)) return INVALID_MOVE;
+    if (!applyConversionAllocationChoice(G, pending, args.choice)) return INVALID_MOVE;
+    if (!advanceConversionAllocation(G, pending)) return;
+    finishConversionAllocation(G, pending);
+    delete G.pendingConversion;
     advanceConversionQueue(G, ctx);
 };
 

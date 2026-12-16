@@ -129,6 +129,7 @@ import {
     chooseProtestantConversion,
     resolveGouvernanteConversion,
     chooseConversionNullify,
+    chooseConversionAllocation,
     autoResolvePendingScienceTreasure,
 } from "./moves";
 import {counterDeal, proposeDeal, respondDeal, withdrawDeal} from "./negotiationMoves";
@@ -256,7 +257,7 @@ const powerOrder = {
         ? undefined : Number(ownerOf(G, G.activePower)),
 };
 
-const conversionChoiceMoves = {chooseConversionNullify, chooseScienceTreasureBonus};
+const conversionChoiceMoves = {chooseConversionNullify, chooseConversionAllocation, chooseScienceTreasureBonus};
 
 const choiceStages = reviewedStages({
     espionageChoice: {moves: {...conversionChoiceMoves, chooseEspionage}},
@@ -543,6 +544,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
     chooseProtestantConversion,
     resolveGouvernanteConversion,
     chooseConversionNullify,
+    chooseConversionAllocation,
     giveTreasure,
     cancelWalsingham,
     scurvyNavigation,
