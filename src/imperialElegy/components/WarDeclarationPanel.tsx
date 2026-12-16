@@ -599,6 +599,20 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
                   {bi(locale, "Forbid player allies", "禁止玩家盟友参战")}
                 </label>
               )}
+              {declaration !== null && entry !== undefined && (
+                <div className="ie-hint ie-war-declare-summary" data-testid="ie-war-declare-summary" role="status">
+                  <strong>{bi(locale, "Declaration summary", "宣战摘要")}:</strong>{" "}
+                  {bi(locale, `${t.seats[viewer]} declares`, `${t.seats[viewer]} 宣战`)}{" "}
+                  {aimLabel(declaration.aim, t)} → {defenderLabel(entry, locale, t)}
+                  {secondEntry !== undefined && ` + ${defenderLabel(secondEntry, locale, t)}`}
+                  {" · "}{bi(locale, "Objectives", "目标空间")}:{" "}
+                  {declaration.objectives.map((id) => spaceLabel(id, locale)).join(", ")}
+                  {" · "}{declaration.cp} CP
+                  {declaration.options?.forbidPlayers === true && ` · ${bi(locale, "no player allies may join", "禁止玩家盟友参战")}`}
+                  {italianBeneficiary !== "" && ` · ${bi(locale, `Italian beneficiary: ${italianBeneficiary}`, `意大利受赠邦国：${italianBeneficiary}`)}`}
+                  {primaryChoices.length > 1 && ` · ${bi(locale, `Primary defender: ${t.seats[primary]}`, `主要防守方：${t.seats[primary]}`)}`}
+                </div>
+              )}
               {/* Declaring war cannot be undone, so it arms first like every
                   other irreversible control; the label carries the CP price. */}
               <ConfirmButton
