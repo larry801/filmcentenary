@@ -685,6 +685,7 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
     if (G.pendingPiracy !== undefined) {
         return G.pendingPiracy.step === "losses" ? G.pendingPiracy.power : G.pendingPiracy.target;
     }
+    if (G.pendingNavalAvoid !== undefined) return G.pendingNavalAvoid.defender ?? G.pendingNavalAvoid.enemies[0];
     if (G.pendingFieldRetreat !== undefined) return G.pendingFieldRetreat.defenderMajor;
     if (G.pendingIrishLoss !== undefined) return G.pendingIrishLoss.power;
     if (G.pendingWorldPiracy !== undefined) {

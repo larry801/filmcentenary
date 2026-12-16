@@ -5402,7 +5402,8 @@ export const fieldBattle = (
     if (winner === "attacker" && ctx.events?.setActivePlayers !== undefined) {
         const defendersLeft = totalLand(G, space, defenderOwners);
         const defenderMajor = defenderOwners.find((c) => isPower(c)) as Power | undefined;
-        if (defendersLeft > 0 && defenderMajor !== undefined) {
+        const retreatOwner = defenderMajor === undefined ? undefined : ownerOf(G, defenderMajor);
+        if (defendersLeft > 0 && defenderMajor !== undefined && retreatOwner !== undefined) {
             const defendersControlSpace = defenderOwners.some((c) => !isPower(c) || friendlyControlled(G, c, space));
             G.pendingFieldRetreat = {
                 space, from, attacker, attackers, defenders: defenderOwners, defenderMajor,
@@ -5410,6 +5411,7 @@ export const fieldBattle = (
                 canWithdraw: isFortifiedSpace(G, space) && defendersControlSpace,
                 destinations: retreatDestinationsFor(G, defenderMajor, space, [from]),
             };
+            eventsOf(ctx).setActivePlayers({value: {[retreatOwner]: "fieldRetreatChoice"}});
             pushLog(G, `${powerLabel(defenderMajor)} must choose the retreat after losing the field battle.`);
             return {attackerHits: aHits, defenderHits: dHits, attackerDice: aDice, defenderDice: dDice, winner};
         }

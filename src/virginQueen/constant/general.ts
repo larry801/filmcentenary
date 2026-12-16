@@ -1080,6 +1080,14 @@ export interface VQGame {
     pendingAction?: {power: Power; responder?: Power; /** Every eligible responder; `responder` is the first. */ responders?: Power[]; move: "moveLand" | "moveNaval" | "navalTransport" | "assault" | "piracy" | "impulse"; args: {from?: string; to?: string; fleets?: {from: string; to: string}[]; space?: string; zone?: string; target?: Power; units?: Partial<LandStack>; leaders?: string[]; unitPower?: Controller; zones?: string[]}};
     resumeAction?: boolean;
     pendingNavalOrder?: {attacker: Power; location: string; enemies: Power[]};
+    /** Rule 16.1 step 5: the enemy fleet chooses whether/how to avoid battle. */
+    pendingNavalAvoid?: {
+        active: Power;
+        location: string;
+        enemies: Power[];
+        defender?: Power;
+        candidates?: string[];
+    };
     /** All fleets have moved simultaneously; resolve each destination before another action. */
     pendingNavalMoves?: {power: Power; arrivals: {from: string; to: string; destinationHadEnemy: boolean; destinationHadFriendly?: boolean}[]};
     pendingWithdraw?: {

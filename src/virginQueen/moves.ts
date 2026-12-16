@@ -49,7 +49,7 @@ import {canPlayHolyLeague, holyLeagueTracks} from "./holyLeague";
 import type {HolyLeagueTrack} from "./holyLeague";
 import {beginGrandVizierEvent, cancelEventResponder, canPlayGrandVizier, canPlayUntimelyDeath, cardEventOptions, chooseGrandVizierEvent, isGrandVizier, resolveUntimelyDeath} from "./cardEvents";
 import {canConductPiracyInZone, recordPiracyAction, startPiracy} from "./piracy";
-import {attemptNavalAvoidBattle, attemptNavalInterception, completeNavalInterception, interceptionOrderOptions, navalEnemies, playBeaconFires, resolveNavalCombat, resolveNavalCombatEnemy, retreatNaval} from "./navalCombat";
+import {advanceNavalAvoid, attemptNavalAvoidBattle, attemptNavalInterception, completeNavalInterception, interceptionOrderOptions, navalEnemies, playBeaconFires, resolveNavalAvoidChoice, resolveNavalCombat, resolveNavalCombatEnemy, retreatNaval} from "./navalCombat";
 import type {InterceptionCandidate} from "./navalCombat";
 import {offerInterception, resolveBeaconInterception} from "./interception";
 import {tutorialSpaceAllowed} from "./tutorial";
@@ -7912,6 +7912,7 @@ export const resolveNavalArrival = (G: VQGame, ctx: Ctx, p: Power, to: string, h
     if (!hit && !avoidDone) {
         // Avoid battle is resolved before choosing the order of multiple enemies.
         attemptNavalAvoidBattle(G, ctx, p, to);
+        if (G.pendingNavalAvoid !== undefined) return;
         if (traceOf(ctx)?.dice.length && deferStep(ctx, {kind: "navalBattle", power: p, to, intercepted: hit})) return;
     }
     const enemies = navalEnemies(G, to, p);
@@ -7920,6 +7921,23 @@ export const resolveNavalArrival = (G: VQGame, ctx: Ctx, p: Power, to: string, h
     } else {
         resolveNavalCombat(G, ctx, to, p, hit, true);
     }
+};
+
+/**
+ * Rule 16.1 step 5: the enemy fleet chooses whether to attempt avoid battle
+ * and, if it does, which legal destination it attempts to move to.
+ */
+export const chooseNavalAvoid = (
+    G: VQGame, ctx: Ctx, args: {attempt: boolean; destination?: string},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingNavalAvoid;
+    if (pending === undefined || pending.defender === undefined) return INVALID_MOVE;
+    if (ownerOf(G, pending.defender) === undefined || ownerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
+    const active = pending.active;
+    const location = pending.location;
+    if (!resolveNavalAvoidChoice(G, ctx, args)) return INVALID_MOVE;
+    eventsOf(ctx).endStage();
+    if (!advanceNavalAvoid(G, ctx)) resolveNavalArrival(G, ctx, active, location, false, true);
 };
 
 /**
@@ -8283,6 +8301,7 @@ export const chooseFieldRetreat = (
     if (pending === undefined) return INVALID_MOVE;
     if (ownerOf(G, pending.defenderMajor) === undefined || ownerOf(G, pending.defenderMajor) !== ctx.playerID) return INVALID_MOVE;
     if (!applyFieldRetreat(G, args)) return INVALID_MOVE;
+    eventsOf(ctx).endStage();
 };
 
 export const continueMove = (G: VQGame, ctx: Ctx, args: {to: string}): void | typeof INVALID_MOVE => {
