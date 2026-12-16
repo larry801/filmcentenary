@@ -6036,6 +6036,66 @@ export const attemptLandAvoidBattle = (
  * automatically (up to the best leaders' command capacity); every eligible
  * stack may roll once, and the first success joins the destination.
  */
+/** Rule 13.2 candidate stacks adjacent to the destination, in power order. */
+export const landInterceptCandidates = (
+    G: VQGame, active: Power, from: string, to: string,
+): {space: string; power: Power}[] => {
+    if (G.scenario === "tutorial") return [];
+    if (friendlyControlled(G, active, to) && isFortifiedSpace(G, to) && G.spaces[to].siege === undefined) return [];
+    const destinationOwners = ownersWithLand(G, to);
+    if (G.interceptedThisImpulse?.impulse !== G.impulse) G.interceptedThisImpulse = {impulse: G.impulse, spaces: []};
+    const used = G.interceptedThisImpulse.spaces;
+    const candidates: {space: string; power: Power}[] = [];
+    for (const link of landNeighbors(to)) {
+        if (link.pass || link.id === from || used.includes(link.id)) continue;
+        const state = G.spaces[link.id];
+        if (state === undefined) continue;
+        for (const owner of ownersWithLand(G, link.id)) {
+            const siege = state.siege;
+            if (siege !== undefined && (siege.inside === undefined || siege.inside.includes(owner))) continue;
+            if (!isPower(owner) || !atWar(G, owner, active)) continue;
+            if (destinationOwners.length > 0 && !destinationOwners.every((c) => friendlyController(G, owner, c))) continue;
+            const control = G.spaces[to].control;
+            if (destinationOwners.length === 0 && isFortifiedSpace(G, to) && isPower(control) &&
+                control !== owner && !allied(G, owner, control)) continue;
+            if (isPower(control) && control !== owner && !allied(G, owner, control) && !atWar(G, owner, control)) continue;
+            candidates.push({space: link.id, power: owner});
+        }
+    }
+    candidates.sort((a, b) => POWERS.indexOf(a.power) - POWERS.indexOf(b.power) || a.space.localeCompare(b.space));
+    return candidates;
+};
+
+/** Advance the interactive rule 13.2 interception prompt to the next candidate. */
+export const advanceLandIntercept = (G: VQGame, ctx: Ctx): boolean => {
+    const pending = G.pendingLandIntercept;
+    if (pending === undefined) return false;
+    while (pending.candidates.length > 0) {
+        const candidate = pending.candidates[0];
+        if ((pending.skippedPowers ?? []).includes(candidate.power) ||
+            (pending.succeededPower !== undefined && candidate.power !== pending.succeededPower)) {
+            pending.candidates.shift();
+            continue;
+        }
+        const stack = G.spaces[candidate.space].land[candidate.power];
+        if (stack === undefined || landCount(stack) === 0) {
+            pending.candidates.shift();
+            continue;
+        }
+        const seat = ownerOf(G, candidate.power);
+        if (seat === undefined) {
+            pending.candidates.shift();
+            continue;
+        }
+        pending.current = candidate;
+        pending.candidates.shift();
+        eventsOf(ctx).setActivePlayers({value: {[seat]: "landInterceptChoice"}});
+        return true;
+    }
+    delete G.pendingLandIntercept;
+    return false;
+};
+
 export const attemptLandInterception = (
     G: VQGame,
     ctx: Ctx,
