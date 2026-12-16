@@ -7940,6 +7940,27 @@ export const chooseNavalAvoid = (
     if (!advanceNavalAvoid(G, ctx)) resolveNavalArrival(G, ctx, active, location, false, true);
 };
 
+/** Rule 16.2 step 9: the retreating fleet's owner chooses a legal destination. */
+export const chooseNavalRetreat = (
+    G: VQGame, ctx: Ctx, args: {destination: string},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingNavalRetreat;
+    if (pending === undefined) return INVALID_MOVE;
+    if (ownerOf(G, pending.decider) === undefined || ownerOf(G, pending.decider) !== ctx.playerID) return INVALID_MOVE;
+    if (!pending.candidates.includes(args.destination)) return INVALID_MOVE;
+    const {location, owners, portAttacker, continuation} = pending;
+    if (!retreatNaval(G, location, owners, portAttacker, args.destination)) return INVALID_MOVE;
+    delete G.pendingNavalRetreat;
+    eventsOf(ctx).endStage();
+    if (continuation.kind === "combat") {
+        resolveNavalCombat(G, ctx, location, continuation.attacker, continuation.intercepted, true);
+    } else if (continuation.kind === "navalOrder") {
+        resumeNavalOrder(G, ctx);
+    } else {
+        resolvePendingWarNavalBattle(G, ctx);
+    }
+};
+
 /**
  * Drain one queued rule 9.4 immediate naval battle.  The settlement flow calls
  * this only when no other pending interaction remains, so the automatic
@@ -7954,7 +7975,7 @@ export const resolvePendingWarNavalBattle = (G: VQGame, ctx: Ctx): void => {
         navalCount(G.seaZones[next.location].naval[power]) > 0 ||
         (power === "spain" && G.armada?.location === next.location);
     if (!present(next.attacker) || !present(next.defender)) return;
-    resolveNavalCombatEnemy(G, ctx, next.location, next.attacker, next.defender);
+    resolveNavalCombatEnemy(G, ctx, next.location, next.attacker, next.defender, {kind: "warNaval"});
 };
 
 const finishNavalMove = (
@@ -8223,8 +8244,9 @@ export const assault = (G: VQGame, ctx: Ctx, args: { space: string }): void | ty
 export const chooseNavalOrder = (G: VQGame, ctx: Ctx, args: {enemy: Power}): void | typeof INVALID_MOVE => {
     const pending = G.pendingNavalOrder;
     if (pending === undefined || power(G, ctx) !== pending.attacker || !pending.enemies.includes(args.enemy)) return INVALID_MOVE;
-    resolveNavalCombatEnemy(G, ctx, pending.location, pending.attacker, args.enemy);
+    resolveNavalCombatEnemy(G, ctx, pending.location, pending.attacker, args.enemy, {kind: "navalOrder"});
     pending.enemies = pending.enemies.filter((enemy) => enemy !== args.enemy);
+    if (G.pendingNavalRetreat !== undefined) return;
     if (deferStep(ctx, {kind: "navalOrder"})) return;
     resumeNavalOrder(G, ctx);
 };
