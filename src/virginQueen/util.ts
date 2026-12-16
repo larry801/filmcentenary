@@ -5713,6 +5713,24 @@ const transferLandUnits = (G: VQGame, from: string, to: string, p: Power, count:
  * force's origin.  The player choices (withholding units, which losses, which
  * units retreat inside) are resolved automatically for now.
  */
+/** Move an exact composition of one power's units from `from` to `to`. */
+const transferLandUnitsByKind = (G: VQGame, from: string, to: string, p: Power, counts: LandStack): number => {
+    const stack = G.spaces[from].land[p];
+    if (stack === undefined) return 0;
+    let moved = 0;
+    for (const kind of ["merc", "cav", "regular"] as const) {
+        const n = Math.min(counts[kind], stack[kind]);
+        if (n <= 0) continue;
+        const provenance = takeLandUnitsFromStack(G, from, p, kind, n);
+        const target = ensureLand(G, to, p);
+        addLandSourceCounts(target, p, to, provenance);
+        target[kind] += n;
+        moved += n;
+    }
+    cleanupLand(G, from, p);
+    return moved;
+};
+
 export const reliefBattle = (
     G: VQGame,
     ctx: Ctx,
@@ -5781,13 +5799,36 @@ export const reliefBattle = (
     return {attackerHits: aHits, defenderHits: dHits, attackerDice: aDice, defenderDice: dDice, winner};
 };
 
-export const chooseReliefSplit = (G: VQGame, ctx: Ctx, args: {keep: number}): void | typeof INVALID_MOVE => {
+export const chooseReliefSplit = (
+    G: VQGame, ctx: Ctx, args: {keep: number; keepUnits?: Partial<LandStack>},
+): void | typeof INVALID_MOVE => {
     const pending = G.pendingReliefSplit;
     if (!pending) return INVALID_MOVE;
     const {space, from, power: p, keepLimit, pUnits} = pending;
-    const keep = Math.max(0, Math.min(args.keep, keepLimit));
+    let keep = Math.max(0, Math.min(args.keep, keepLimit));
+    let moveCounts: LandStack | undefined;
+    if (args.keepUnits !== undefined) {
+        const stack = G.spaces[space].land[p];
+        if (stack === undefined) return INVALID_MOVE;
+        const requested: LandStack = {regular: 0, merc: 0, cav: 0};
+        for (const kind of ["regular", "merc", "cav"] as const) {
+            const amount = args.keepUnits[kind] ?? 0;
+            if (!Number.isInteger(amount) || amount < 0 || amount > stack[kind]) return INVALID_MOVE;
+            requested[kind] = amount;
+        }
+        keep = landCount(requested);
+        if (keep > keepLimit) return INVALID_MOVE;
+        moveCounts = {
+            regular: stack.regular - requested.regular,
+            merc: stack.merc - requested.merc,
+            cav: stack.cav - requested.cav,
+        };
+    }
     const moveOut = Math.max(0, pUnits - keep);
-    if (moveOut > 0) transferLandUnits(G, space, from, p, moveOut);
+    if (moveOut > 0) {
+        if (moveCounts === undefined) transferLandUnits(G, space, from, p, moveOut);
+        else transferLandUnitsByKind(G, space, from, p, moveCounts);
+    }
     const besieger = G.spaces[space].siege?.by;
     if (totalLand(G, space, [p]) === 0) {
         if (besieger !== undefined) captureLeaders(G, space, [p], besieger);
