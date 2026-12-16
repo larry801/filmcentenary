@@ -8,12 +8,18 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
         return "请先完成当前海军行动的拦截与战斗。";
     }
     if (G.pendingWithdraw && move !== "chooseWithdraw") return "请先决定是否退入要塞。";
+    if (G.pendingFieldRetreat !== undefined && move !== "chooseFieldRetreat") {
+        return "请先选择野战战败后的撤退。";
+    }
     if (G.pendingContinue && !["continueMove", "stopContinue"].includes(move)) return "请先完成撤退后的移动选择。";
     // Rule 15.2: after a lost relief battle the relief power must choose how
     // many units stay inside.  The choice is mandatory, so it cannot be left
     // for a later phase by passing or ending the impulse.
     if (G.pendingReliefSplit !== undefined && move !== "chooseReliefSplit") {
         return "请先决定解围战败后留在城内的单位数。";
+    }
+    if (G.pendingReliefWithhold !== undefined && move !== "chooseReliefWithhold") {
+        return "请先决定解围战中要塞内不参战的单位。";
     }
     if (G.pendingEspionage && move !== "chooseEspionage") return "请先完成当前谍报结算。";
     if (G.pendingNavigation !== undefined &&
@@ -38,6 +44,9 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
         return "请先决定是否重掷宝藏船队出现海域的骰子。";
     }
     if (G.pendingRebelMove && move !== "chooseRebelMove") return "请先完成叛军移动。";
+    if (G.pendingIrishLoss !== undefined && move !== "chooseIrishLoss") {
+        return "请先完成爱尔兰叛乱中英格兰的损失分配。";
+    }
     // Rules 24.2 step 2 / 9.4 step 4: the powers answering these diplomacy
     // windows block play until each has chosen.
     if (G.pendingMinorWarDeclarations !== undefined && move !== "respondMinorWarDeclaration") {
@@ -61,7 +70,7 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
     if (G.pendingScienceTreasure !== undefined && move !== "chooseScienceTreasureBonus") {
         return "请先选择科学奖励宝藏带来的科学奖励。";
     }
-    if (G.pendingConversion !== undefined && move !== "chooseConversionNullify") {
+    if (G.pendingConversion !== undefined && move !== "chooseConversionNullify" && move !== "chooseConversionAllocation") {
         return "请先决定是否用 6 换 5 取消 1 个动荡。";
     }
     if (G.pendingBeacon && move !== "respondBeaconFires") return "请先完成烽火响应。";
@@ -75,9 +84,9 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
     // boardgame.io turn/stage guard still keeps ordinary clients from playing
     // cards mid-battle (only the responding player is active, in
     // `battleChoice`).
-    const battleMoves = ["chooseBattle", "chooseTutorialEvent", "chooseMajorActivation", "choosePiracy", "respondAction", "chooseInterception"];
+    const battleMoves = ["chooseBattle", "chooseTutorialEvent", "chooseMajorActivation", "choosePiracy", "chooseWorldPiracy", "respondAction", "chooseInterception"];
     if ((G.pendingBattle !== undefined && move !== "playCard" && !battleMoves.includes(move)) ||
-        ((G.pendingTutorialEvent || G.pendingActivation || G.pendingPiracy || G.pendingAction || G.pendingIntercept) && !battleMoves.includes(move))) return "请先完成当前响应。";
+        ((G.pendingTutorialEvent || G.pendingActivation || G.pendingPiracy || G.pendingWorldPiracy || G.pendingAction || G.pendingIntercept) && !battleMoves.includes(move))) return "请先完成当前响应。";
     return undefined;
 };
 

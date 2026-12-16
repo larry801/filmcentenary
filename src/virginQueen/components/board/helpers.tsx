@@ -147,14 +147,14 @@ export const foreignWarEnemyName = (enemy: string | undefined): string =>
  */
 export const blockingPendingReason = (G: VQGame): string | undefined => {
     const b = i18n.chain.vq.turn.blocked;
-    const what = G.pendingBattle || G.pendingReliefSplit || G.pendingWithdraw || G.pendingContinue ? b.battle
+    const what = G.pendingBattle || G.pendingReliefSplit || G.pendingReliefWithhold || G.pendingWithdraw || G.pendingFieldRetreat || G.pendingContinue ? b.battle
         : G.pendingEspionage ? b.espionage
         : G.pendingNavigation || G.pendingGouvernante || G.pendingNostradamus || G.pendingBlackQueen || G.pendingTreasureFleet ? b.cardEvent
         : G.pendingIntercept || G.pendingInterceptionOrder || G.pendingBeacon ? b.interception
         : G.pendingCardEvent || G.pendingTutorialEvent || G.gregorianResponse || G.pendingAbjuration ? b.cardEvent
-        : G.pendingPiracy ? b.piracy
+        : G.pendingPiracy || G.pendingWorldPiracy ? b.piracy
         : G.pendingPolishElection ? b.election
-        : G.pendingCityRebels || G.pendingRebelMove ? b.rebels
+        : G.pendingCityRebels || G.pendingRebelMove || G.pendingIrishLoss ? b.rebels
         : G.pendingConversion ? b.conversion
         : G.pendingScienceTreasure ? b.scienceTreasure
         : G.pendingTribute ? b.tribute

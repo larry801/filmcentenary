@@ -19,6 +19,7 @@ import {
     checkImmediateVictory,
     checkVictory,
     controlledKeys,
+    conversionAllocationChoices,
     dealYear,
     fieldBattle,
     homeCardChoiceRequired,
@@ -281,7 +282,7 @@ function stopClients(clients: any[]) {
  * Phase ends.  A power may not pass while holding a Mandatory Event.
  */
 function passToEndAction(clients: any[]) {
-    for (let guard = 0; guard < 80; guard++) {
+    for (let guard = 0; guard < 500; guard++) {
         confirmReviews(clients);
         const state = clients[0].getState();
         if (state.ctx.phase !== "action" || state.G.consecutivePasses >= 6) {
@@ -291,7 +292,13 @@ function passToEndAction(clients: any[]) {
         // choice.  The simulation keeps the Unrest so play can continue.
         if (state.G.pendingConversion !== undefined) {
             const seat = Number(state.ctx.currentPlayer);
-            clients[seat].moves.chooseConversionNullify({downgrade: "none"});
+            const pending = state.G.pendingConversion;
+            if (pending.allocation !== undefined) {
+                const choices = conversionAllocationChoices(state.G, pending);
+                clients[seat].moves.chooseConversionAllocation({choice: choices[0]?.id ?? "save"});
+            } else {
+                clients[seat].moves.chooseConversionNullify({downgrade: "none"});
+            }
             continue;
         }
         if (state.G.pendingCardEvent) {

@@ -1475,6 +1475,28 @@ const finishMinorActivation = (G: VQGame, ctx: Ctx, minor: MinorPower, winner: P
     }
 };
 
+/**
+ * Rule 24.2 step 6: the Irish free move is limited to Ulster -> Dublin and
+ * must be permissible under the current diplomatic status with Dublin's
+ * controller.  Returns the legal destinations for the open choice.
+ */
+export const irishRebelMoveTargets = (G: VQGame): string[] => {
+    const pending = G.pendingRebelMove;
+    if (pending === undefined || pending.minor !== "ireland" || pending.space !== "ulster") return [];
+    const destination = "dublin";
+    const target = G.spaces[destination];
+    if (target === undefined || !landNeighbors("ulster").some((neighbor) => neighbor.id === destination)) return [];
+    const canEnter = friendlyControlled(G, pending.power, destination) || target.control === "independent" ||
+        (isPower(target.control) ? atWar(G, pending.power, target.control)
+            : atWarWithMinor(G, pending.power, target.control as MinorPower));
+    const blockers = ownersWithLand(G, destination).filter((owner) =>
+        !friendlyController(G, pending.power, owner) && owner !== "independent");
+    const allEnemies = blockers.every((owner) =>
+        isPower(owner) ? atWar(G, pending.power, owner) : atWarWithMinor(G, pending.power, owner as MinorPower));
+    if (!canEnter && (blockers.length === 0 || !allEnemies)) return [];
+    return [destination];
+};
+
 /** Rule 24.2 Activation Procedure, steps 1-6. */
 export const activateMinorFor = (G: VQGame, ctx: Ctx, minor: MinorPower, winner: Power): void => {
     const def = MINOR_DIPLOMACY[minor];
@@ -4653,6 +4675,252 @@ const rollConversionDice = (
  * the major/minor conversions and unrest automatically.  The interactive
  * caller may lower one "6" to a "5" before calling this (Step 4).
  */
+const ensureProtestantOffMapState = (G: VQGame): void => {
+    // The reduced map may already be at an area's final Protestant space while
+    // the printed track still counts spaces that are not drawn.  Catholic
+    // conversions remove those off-map spaces so the official marker can fall
+    // to the printed Catholic-victory threshold.
+    if (G.protestantOffMapInitial === undefined) {
+        const mapByArea: Record<ReligionArea, number> = {
+            france: protestantSpacesInArea(G, "france"),
+            netherlands: protestantSpacesInArea(G, "netherlands"),
+            england: protestantSpacesInArea(G, "england"),
+            scotland: protestantSpacesInArea(G, "scotland"),
+        };
+        G.protestantOffMapInitial = apportionOffMapSpaces(
+            Math.max(0, G.protestantSpacesStart - G.protestantSpacesMapAtStart), mapByArea);
+    }
+    if (G.protestantOffMapConverted === undefined) {
+        G.protestantOffMapConverted = {france: 0, netherlands: 0, england: 0, scotland: 0};
+    }
+};
+
+const conversionBaseSpaces = (G: VQGame, side: Religion): string[] =>
+    SPACES.filter((space) => G.spaces[space.id].religion === side).map((space) => space.id);
+
+/** Legal target spaces for a conversion die. `allowUnits` is Step 6's saved-major exception. */
+const conversionAllowedTargets = (
+    G: VQGame, pending: PendingConversion, allowUnits: boolean, base: string[],
+): string[] => {
+    let candidates = conversionCandidates(G, pending.side, pending.areas ?? [pending.area], base);
+    if (!allowUnits) {
+        const other: Religion = pending.side === "protestant" ? "catholic" : "protestant";
+        candidates = candidates.filter((id) => !spaceHasReligionUnits(G, id, other));
+    }
+    return candidates;
+};
+
+const tryRestoreOffMapConversion = (G: VQGame, pending: PendingConversion): boolean => {
+    const allocation = pending.allocation;
+    if (allocation === undefined || pending.side !== "protestant" ||
+        G.protestantOffMapConverted === undefined) return false;
+    for (const targetArea of pending.areas ?? [pending.area]) {
+        // Only fall back to a missing (off-map) space when the map itself has
+        // at most its final Catholic space in this area.
+        const remainingCatholic = SPACES.filter((s) => s.area === targetArea &&
+            G.spaces[s.id].religion === "catholic").length;
+        const convertedOffMap = G.protestantOffMapConverted[targetArea] ?? 0;
+        if (remainingCatholic > 1 || remainingCatholic + convertedOffMap <= 1) continue;
+        G.protestantOffMapConverted[targetArea] -= 1;
+        allocation.offMapRestored += 1;
+        return true;
+    }
+    return false;
+};
+
+const tryConvertOffMapConversion = (G: VQGame, pending: PendingConversion): boolean => {
+    const allocation = pending.allocation;
+    if (allocation === undefined || pending.side !== "catholic" ||
+        G.protestantOffMapInitial === undefined || G.protestantOffMapConverted === undefined) return false;
+    for (const targetArea of pending.areas ?? [pending.area]) {
+        const remainingMap = SPACES.filter((s) => s.area === targetArea &&
+            G.spaces[s.id].religion === "protestant").length;
+        if (remainingMap !== 1) continue;
+        const remaining = (G.protestantOffMapInitial[targetArea] ?? 0) -
+            (G.protestantOffMapConverted[targetArea] ?? 0);
+        if (remaining <= 0) continue;
+        G.protestantOffMapConverted[targetArea] += 1;
+        allocation.offMapConverted += 1;
+        return true;
+    }
+    return false;
+};
+
+/**
+ * Rule 18.5 steps 5-7 interactive allocation.  Starts after the Step 4
+ * (nullify) decision and returns true when no player decision is left.
+ */
+export const beginConversionAllocation = (G: VQGame, pending: PendingConversion, nullified: boolean): boolean => {
+    ensureProtestantOffMapState(G);
+    const ones = pending.dice.filter((die) => die === 1).length;
+    const markers = pending.unrestOnOnes
+        ? Math.max(0, ones + pending.extraUnrest - (nullified ? 1 : 0))
+        : Math.max(0, (ones > 0 ? 1 : 0) + pending.extraUnrest - (nullified ? 1 : 0));
+    pending.allocation = {
+        majorPending: pending.dice.filter((die) => die === 6).length,
+        savedMajors: 0,
+        minors: pending.dice.filter((die) => die === 4 || die === 5).length,
+        converted: [],
+        markers,
+        baseMajor: conversionBaseSpaces(G, pending.side),
+        offMapConverted: 0,
+        offMapRestored: 0,
+        unrestPlaced: 0,
+    };
+    return advanceConversionAllocation(G, pending);
+};
+
+/**
+ * Consume any forced/off-map conversions and report whether the batch is done.
+ * Returning false means the player still has to choose a Step 5 major action,
+ * a Step 6 target, or a Step 7 Unrest space.
+ */
+export const advanceConversionAllocation = (G: VQGame, pending: PendingConversion): boolean => {
+    const allocation = pending.allocation;
+    if (allocation === undefined) return false;
+    if (allocation.majorPending > 0) return false;
+    if (allocation.baseMinor === undefined) allocation.baseMinor = conversionBaseSpaces(G, pending.side);
+    let guard = 0;
+    while (guard++ < 500) {
+        if (allocation.minors > 0) {
+            if (conversionAllowedTargets(G, pending, false, allocation.baseMinor).length > 0) return false;
+            if (tryRestoreOffMapConversion(G, pending) || tryConvertOffMapConversion(G, pending)) {
+                allocation.minors -= 1;
+                continue;
+            }
+            allocation.minors = 0;
+            continue;
+        }
+        if (allocation.savedMajors > 0) {
+            if (conversionAllowedTargets(G, pending, true, allocation.baseMinor).length > 0) return false;
+            if (tryRestoreOffMapConversion(G, pending) || tryConvertOffMapConversion(G, pending)) {
+                allocation.savedMajors -= 1;
+                continue;
+            }
+            allocation.savedMajors = 0;
+            continue;
+        }
+        break;
+    }
+    if (allocation.markers > 0 && allocation.converted.some((id) => !G.spaces[id].unrest)) return false;
+    allocation.markers = 0;
+    return true;
+};
+
+/** Options for the current interactive conversion allocation step. */
+export const conversionAllocationChoices = (G: VQGame, pending: PendingConversion): {id: string; label: string}[] => {
+    const allocation = pending.allocation;
+    if (allocation === undefined) return [];
+    const choice = (id: string, label: string): {id: string; label: string} => ({id, label});
+    const name = (id: string): string => SPACE_BY_ID[id]?.name ?? id;
+    const result: {id: string; label: string}[] = [];
+    if (allocation.majorPending > 0) {
+        result.push(choice("save", "Save this 6 for Step 6"));
+        for (const id of conversionAllowedTargets(G, pending, false, allocation.baseMajor)) {
+            result.push(choice(`flip:${id}`, `Flip ${name(id)} (major conversion)`));
+        }
+        return result;
+    }
+    if (allocation.minors > 0 && allocation.baseMinor !== undefined) {
+        for (const id of conversionAllowedTargets(G, pending, false, allocation.baseMinor)) {
+            result.push(choice(`minor:${id}`, `Minor conversion: ${name(id)}`));
+        }
+    }
+    if (allocation.savedMajors > 0 && allocation.baseMinor !== undefined) {
+        for (const id of conversionAllowedTargets(G, pending, true, allocation.baseMinor)) {
+            result.push(choice(`major:${id}`, `Saved major conversion: ${name(id)}`));
+        }
+    }
+    if (allocation.minors === 0 && allocation.savedMajors === 0 && allocation.markers > 0) {
+        for (const id of allocation.converted.filter((space) => !G.spaces[space].unrest)) {
+            result.push(choice(`unrest:${id}`, `Place Unrest in ${name(id)}`));
+        }
+    }
+    return result;
+};
+
+/** Apply one already-validated allocation choice; returns false without mutating on mismatch. */
+export const applyConversionAllocationChoice = (G: VQGame, pending: PendingConversion, choice: string): boolean => {
+    const allocation = pending.allocation;
+    if (allocation === undefined) return false;
+    if (choice === "save") {
+        if (allocation.majorPending <= 0) return false;
+        allocation.majorPending -= 1;
+        allocation.savedMajors += 1;
+        return true;
+    }
+    const separator = choice.indexOf(":");
+    if (separator < 0) return false;
+    const kind = choice.slice(0, separator);
+    const target = choice.slice(separator + 1);
+    if (kind === "flip") {
+        if (allocation.majorPending <= 0 ||
+            !conversionAllowedTargets(G, pending, false, allocation.baseMajor).includes(target)) return false;
+        G.spaces[target].religion = pending.side;
+        allocation.converted.push(target);
+        allocation.majorPending -= 1;
+        return true;
+    }
+    if (kind === "minor") {
+        if (allocation.minors <= 0 || allocation.baseMinor === undefined ||
+            !conversionAllowedTargets(G, pending, false, allocation.baseMinor).includes(target)) return false;
+        G.spaces[target].religion = pending.side;
+        allocation.converted.push(target);
+        allocation.minors -= 1;
+        return true;
+    }
+    if (kind === "major") {
+        if (allocation.savedMajors <= 0 || allocation.baseMinor === undefined ||
+            !conversionAllowedTargets(G, pending, true, allocation.baseMinor).includes(target)) return false;
+        G.spaces[target].religion = pending.side;
+        allocation.converted.push(target);
+        allocation.savedMajors -= 1;
+        return true;
+    }
+    if (kind === "unrest") {
+        if (allocation.majorPending > 0 || allocation.minors > 0 || allocation.savedMajors > 0 ||
+            allocation.markers <= 0 || !allocation.converted.includes(target) || G.spaces[target].unrest) return false;
+        G.spaces[target].unrest = true;
+        allocation.markers -= 1;
+        allocation.unrestPlaced += 1;
+        return true;
+    }
+    return false;
+};
+
+/** Public log lines once every allocation die has been spent. */
+export const finishConversionAllocation = (G: VQGame, pending: PendingConversion): void => {
+    const allocation = pending.allocation;
+    if (allocation === undefined) return;
+    const areas = pending.areas ?? [pending.area];
+    G.lastRolls = `${pending.side} conversions in ${conversionAreaLabel(areas)}: [${pending.dice.join(", ")}]`;
+    pushLog(G, `${powerLabel(pending.power)}: ${G.lastRolls}`);
+    if (allocation.converted.length > 0) {
+        pushLog(G, `Converted: ${allocation.converted.map((id) => SPACE_BY_ID[id].name).join(", ")}${allocation.unrestPlaced > 0 ? `; unrest in ${allocation.unrestPlaced} space(s)` : ""}.`);
+    } else if (allocation.offMapConverted === 0 && allocation.offMapRestored === 0) {
+        pushLog(G, "No conversions possible.");
+    }
+    if (allocation.offMapConverted > 0) {
+        pushLog(G, `Converted off-map: ${allocation.offMapConverted} Protestant space(s).`);
+    }
+    if (allocation.offMapRestored > 0) {
+        pushLog(G, `Restored off-map: ${allocation.offMapRestored} Protestant space(s).`);
+    }
+};
+
+/** Safety net only: finish an allocation with deterministic first choices. */
+export const autoCompleteConversionAllocation = (G: VQGame, pending: PendingConversion): void => {
+    let guard = 0;
+    while (!advanceConversionAllocation(G, pending) && guard++ < 2000) {
+        const choices = conversionAllocationChoices(G, pending);
+        if (choices.length === 0) break;
+        if (!applyConversionAllocationChoice(G, pending, choices[0].id)) break;
+    }
+    finishConversionAllocation(G, pending);
+};
+
+const conversionInteractive = (ctx: Ctx): boolean => ctx.events?.setActivePlayers !== undefined;
+
 export const applyConversionRolls = (
     G: VQGame,
     ctx: Ctx,
@@ -4671,23 +4939,7 @@ export const applyConversionRolls = (
     const converted: string[] = [];
     let offMapConverted = 0;
     let offMapRestored = 0;
-    // The reduced map may already be at an area's final Protestant space while
-    // the printed track still counts spaces that are not drawn.  Catholic
-    // conversions remove those off-map spaces so the official marker can fall
-    // to the printed Catholic-victory threshold.
-    if (G.protestantOffMapInitial === undefined) {
-        const mapByArea: Record<ReligionArea, number> = {
-            france: protestantSpacesInArea(G, "france"),
-            netherlands: protestantSpacesInArea(G, "netherlands"),
-            england: protestantSpacesInArea(G, "england"),
-            scotland: protestantSpacesInArea(G, "scotland"),
-        };
-        G.protestantOffMapInitial = apportionOffMapSpaces(
-            Math.max(0, G.protestantSpacesStart - G.protestantSpacesMapAtStart), mapByArea);
-    }
-    if (G.protestantOffMapConverted === undefined) {
-        G.protestantOffMapConverted = {france: 0, netherlands: 0, england: 0, scotland: 0};
-    }
+    ensureProtestantOffMapState(G);
     const convertOffMap = (): boolean => {
         if (side !== "catholic" || G.protestantOffMapInitial === undefined ||
             G.protestantOffMapConverted === undefined) return false;
@@ -4805,6 +5057,14 @@ const enqueueConversion = (G: VQGame, ctx: Ctx, pending: PendingConversion): voi
             logPendingConversion(G, pending);
             return;
         }
+        if (conversionInteractive(ctx)) {
+            G.pendingConversion = pending;
+            if (beginConversionAllocation(G, pending, false)) {
+                finishConversionAllocation(G, pending);
+                delete G.pendingConversion;
+            }
+            return;
+        }
         applyConversionRolls(G, ctx, pending.power, pending.side, pending.areas ?? pending.area, pending.dice,
             pending.extraUnrest, pending.unrestOnOnes);
         return;
@@ -4814,9 +5074,8 @@ const enqueueConversion = (G: VQGame, ctx: Ctx, pending: PendingConversion): voi
 
 /**
  * Resolve a batch of conversion attempts (rules 18.5).  Rolls are made
- * immediately; the allocation runs now unless the Step 4 choice is available
- * (at least one "1" and one "6"), in which case it is queued for the
- * interactive decision.  Returns the last public roll line.
+ * immediately; an interactive table pauses for the Step 4 nullify choice and
+ * the Step 5-7 allocations.  A headless caller keeps the automatic allocation.
  */
 export const resolveConversions = (
     G: VQGame,
@@ -4848,6 +5107,13 @@ export const advanceConversionQueue = (G: VQGame, ctx: Ctx): void => {
             logPendingConversion(G, next);
             return;
         }
+        if (conversionInteractive(ctx)) {
+            G.pendingConversion = next;
+            if (!beginConversionAllocation(G, next, false)) return;
+            finishConversionAllocation(G, next);
+            delete G.pendingConversion;
+            continue;
+        }
         applyConversionRolls(G, ctx, next.power, next.side, next.areas ?? next.area, next.dice,
             next.extraUnrest, next.unrestOnOnes);
     }
@@ -4862,6 +5128,10 @@ export const autoResolvePendingConversion = (G: VQGame, ctx: Ctx): void => {
     delete G.pendingConversion;
     delete G.pendingConversionQueue;
     for (const pending of batches) {
+        if (pending.allocation !== undefined) {
+            autoCompleteConversionAllocation(G, pending);
+            continue;
+        }
         applyConversionRolls(G, ctx, pending.power, pending.side, pending.areas ?? pending.area, pending.dice,
             pending.extraUnrest, pending.unrestOnOnes);
     }
@@ -4871,7 +5141,8 @@ export const autoResolvePendingConversion = (G: VQGame, ctx: Ctx): void => {
 // Battles and sieges
 // --------------------------------------------------------------------------
 
-const retreatDestination = (G: VQGame, p: Power, from: string, avoid: string[]): string | undefined => {
+/** Rule 14.1/15.3 legal retreat destinations, fortified friendly spaces first. */
+export const retreatDestinationsFor = (G: VQGame, p: Power, from: string, avoid: string[]): string[] => {
     const options = landNeighbors(from)
         .map((n) => n.id)
         .filter((id) => !avoid.includes(id))
@@ -4881,13 +5152,13 @@ const retreatDestination = (G: VQGame, p: Power, from: string, avoid: string[]):
         // stricter than `spaceHasEnemyLand`, which only counts at-war powers.
         .filter((id) => ownersWithLand(G, id).every((owner) => friendlyController(G, p, owner)))
         .filter((id) => friendlyControlled(G, p, id));
-    if (options.length === 0) {
-        return undefined;
-    }
     // Prefer fortified friendly spaces.
     options.sort((a, b) => Number(isFortifiedSpace(G, b)) - Number(isFortifiedSpace(G, a)));
-    return options[0];
+    return options;
 };
+
+const retreatDestination = (G: VQGame, p: Power, from: string, avoid: string[]): string | undefined =>
+    retreatDestinationsFor(G, p, from, avoid)[0];
 
 export const retreatLand = (G: VQGame, p: Power, from: string, owners: Controller[], leaders: string[], captor: Power, avoid: string[] = []): boolean => {
     const dest = retreatDestination(G, p, from, avoid);
@@ -5125,6 +5396,25 @@ export const fieldBattle = (
     });
     const attackerLeaders = leadersAt(G, space).filter((id) => LEADER_BY_ID[id] !== undefined && attackers.includes(LEADER_BY_ID[id].power));
 
+    // Interactive table: the defender chooses the 14.1 withdrawal/retreat
+    // instead of the automatic first-destination fallback.  Headless callers
+    // and non-interactive tests keep the automatic path below.
+    if (winner === "attacker" && ctx.events?.setActivePlayers !== undefined) {
+        const defendersLeft = totalLand(G, space, defenderOwners);
+        const defenderMajor = defenderOwners.find((c) => isPower(c)) as Power | undefined;
+        if (defendersLeft > 0 && defenderMajor !== undefined) {
+            const defendersControlSpace = defenderOwners.some((c) => !isPower(c) || friendlyControlled(G, c, space));
+            G.pendingFieldRetreat = {
+                space, from, attacker, attackers, defenders: defenderOwners, defenderMajor,
+                defenderLeaders, attackerLeaders,
+                canWithdraw: isFortifiedSpace(G, space) && defendersControlSpace,
+                destinations: retreatDestinationsFor(G, defenderMajor, space, [from]),
+            };
+            pushLog(G, `${powerLabel(defenderMajor)} must choose the retreat after losing the field battle.`);
+            return {attackerHits: aHits, defenderHits: dHits, attackerDice: aDice, defenderDice: dDice, winner};
+        }
+    }
+
     if (winner === "attacker") {
         const defendersLeft = totalLand(G, space, defenderOwners);
         const attackerLeft = totalLand(G, space, attackers);
@@ -5243,6 +5533,151 @@ export const fieldBattle = (
     return {attackerHits: aHits, defenderHits: dHits, attackerDice: aDice, defenderDice: dDice, winner};
 };
 
+
+/**
+ * Complete the interactive Rule 14.1 defender retreat.  `keep` is the
+ * composition (by unit type) that withdraws into the fortifications (when
+ * allowed); any remaining units retreat to `destination` or are eliminated
+ * when no legal destination exists.
+ */
+export const applyFieldRetreat = (
+    G: VQGame, args: {destination?: string; keep?: Partial<LandStack>},
+): boolean => {
+    const pending = G.pendingFieldRetreat;
+    if (pending === undefined) return false;
+    const {space, from, attacker, attackers, defenders, defenderMajor, defenderLeaders, attackerLeaders, canWithdraw, destinations} = pending;
+    const totals: LandStack = {regular: 0, merc: 0, cav: 0};
+    for (const c of defenders) {
+        const st = G.spaces[space].land[c];
+        if (st === undefined) continue;
+        totals.regular += st.regular;
+        totals.merc += st.merc;
+        totals.cav += st.cav;
+    }
+    const total = landCount(totals);
+    if (total <= 0) {
+        delete G.pendingFieldRetreat;
+        return true;
+    }
+    let keep: LandStack = {regular: 0, merc: 0, cav: 0};
+    if (canWithdraw) {
+        if (args.keep === undefined) {
+            // Default (headless callers): the old automatic choice retained up
+            // to four units, sending surplus cavalry, mercenaries, regulars.
+            let surplus = Math.max(0, total - 4);
+            keep = {...totals};
+            for (const kind of ["cav", "merc", "regular"] as const) {
+                const take = Math.min(surplus, keep[kind]);
+                keep[kind] -= take;
+                surplus -= take;
+            }
+        } else {
+            for (const kind of ["regular", "merc", "cav"] as const) {
+                const value = args.keep[kind] ?? 0;
+                if (!Number.isInteger(value) || value < 0 || value > totals[kind]) return false;
+                keep[kind] = value;
+            }
+        }
+    } else if (args.keep !== undefined &&
+        (args.keep.regular ?? 0) + (args.keep.merc ?? 0) + (args.keep.cav ?? 0) > 0) {
+        return false;
+    }
+    const keepTotal = landCount(keep);
+    if (canWithdraw && keepTotal > 4) return false;
+    const outside: LandStack = {
+        regular: totals.regular - keep.regular,
+        merc: totals.merc - keep.merc,
+        cav: totals.cav - keep.cav,
+    };
+    const outsideTotal = landCount(outside);
+    let destination: string | undefined;
+    if (outsideTotal > 0 && destinations.length > 0) {
+        if (args.destination === undefined || !destinations.includes(args.destination)) return false;
+        destination = args.destination;
+    }
+    if (outsideTotal > 0) {
+        if (destination === undefined) {
+            // No legal retreat space (or the player withdrew everything the
+            // rules allow): eliminate the outside stack as in 14.1.
+            for (const kind of ["cav", "merc", "regular"] as const) {
+                let left = outside[kind];
+                for (const c of defenders) {
+                    const st = G.spaces[space].land[c];
+                    if (st === undefined) continue;
+                    const take = Math.min(left, st[kind]);
+                    if (take > 0) {
+                        takeLandUnitsFromStack(G, space, c, kind, take);
+                        left -= take;
+                    }
+                    cleanupLand(G, space, c);
+                    if (left === 0) break;
+                }
+            }
+            pushLog(G, `${outsideTotal} defender(s) are eliminated for want of a retreat.`);
+            if (!canWithdraw) captureLeaders(G, space, defenders, attacker);
+        } else {
+            for (const kind of ["cav", "merc", "regular"] as const) {
+                let left = outside[kind];
+                for (const c of defenders) {
+                    const st = G.spaces[space].land[c];
+                    if (st === undefined) continue;
+                    const move = Math.min(left, st[kind]);
+                    if (move > 0) {
+                        const targetStack = ensureLand(G, destination, c);
+                        const movedWalloons = kind === "regular" ? walloonsMoved(st, move) : 0;
+                        const provenance = takeLandUnitsFromStack(G, space, c, kind, move);
+                        addLandSourceCounts(targetStack, c, destination, provenance);
+                        targetStack[kind] += move;
+                        if (movedWalloons > 0) {
+                            targetStack.walloon = (targetStack.walloon ?? 0) + movedWalloons;
+                            if (st.walloon !== undefined) {
+                                const leftWalloons = st.walloon - movedWalloons;
+                                if (leftWalloons > 0) st.walloon = Math.min(leftWalloons, st.regular);
+                                else delete st.walloon;
+                            }
+                        }
+                        left -= move;
+                    }
+                    if (landCount(st) === 0) delete G.spaces[space].land[c];
+                }
+            }
+            if (!canWithdraw) moveLeaders(G, space, destination, defenderLeaders);
+        }
+    }
+    if (canWithdraw) {
+        pushLog(G, `${keepTotal} defender(s) withdraw into the fortifications.`);
+        for (const owner of defenders) {
+            recordLostBattleFormation(G, owner, space, defenderLeaders);
+        }
+    } else if (destination !== undefined) {
+        pushLog(G, `${powerLabel(defenderMajor)} retreats to ${SPACE_BY_ID[destination].name}.`);
+        for (const owner of defenders) {
+            recordLostBattleFormation(G, owner, destination, defenderLeaders);
+        }
+    }
+    const defendersAfter = totalLand(G, space, defenders);
+    const attackerLeft = totalLand(G, space, attackers);
+    if (isFortifiedSpace(G, space) && !friendlyControlled(G, attacker, space) && attackerLeft > defendersAfter) {
+        addBesieger(G, space, attacker);
+        if (G.spaces[space].siege?.inside === undefined) {
+            G.spaces[space].siege!.inside = ownersWithLand(G, space).filter((c) => defenders.includes(c));
+        }
+        pushLog(G, `${SPACE_BY_ID[space].name} is under siege.`);
+    } else if (isFortifiedSpace(G, space) && attackerLeft > 0 && defendersAfter > 0 && G.spaces[from] !== undefined) {
+        // Not enough troops to besiege: the formation withdraws.
+        const st = G.spaces[space].land[attacker];
+        if (st !== undefined) {
+            const tgt = ensureLand(G, from, attacker);
+            addLandStackCounts(tgt, st, {controller: attacker, sourceLocation: space, targetLocation: from});
+            delete G.spaces[space].land[attacker];
+        }
+        moveLeaders(G, space, from, attackerLeaders);
+        pushLog(G, `${powerLabel(attacker)} cannot besiege ${SPACE_BY_ID[space].name} and withdraws.`);
+    }
+    delete G.pendingFieldRetreat;
+    return true;
+};
+
 export interface ReliefResult {
     attackerHits: number;
     defenderHits: number;
@@ -5278,6 +5713,24 @@ const transferLandUnits = (G: VQGame, from: string, to: string, p: Power, count:
  * force's origin.  The player choices (withholding units, which losses, which
  * units retreat inside) are resolved automatically for now.
  */
+/** Move an exact composition of one power's units from `from` to `to`. */
+const transferLandUnitsByKind = (G: VQGame, from: string, to: string, p: Power, counts: LandStack): number => {
+    const stack = G.spaces[from].land[p];
+    if (stack === undefined) return 0;
+    let moved = 0;
+    for (const kind of ["merc", "cav", "regular"] as const) {
+        const n = Math.min(counts[kind], stack[kind]);
+        if (n <= 0) continue;
+        const provenance = takeLandUnitsFromStack(G, from, p, kind, n);
+        const target = ensureLand(G, to, p);
+        addLandSourceCounts(target, p, to, provenance);
+        target[kind] += n;
+        moved += n;
+    }
+    cleanupLand(G, from, p);
+    return moved;
+};
+
 export const reliefBattle = (
     G: VQGame,
     ctx: Ctx,
@@ -5346,13 +5799,36 @@ export const reliefBattle = (
     return {attackerHits: aHits, defenderHits: dHits, attackerDice: aDice, defenderDice: dDice, winner};
 };
 
-export const chooseReliefSplit = (G: VQGame, ctx: Ctx, args: {keep: number}): void | typeof INVALID_MOVE => {
+export const chooseReliefSplit = (
+    G: VQGame, ctx: Ctx, args: {keep: number; keepUnits?: Partial<LandStack>},
+): void | typeof INVALID_MOVE => {
     const pending = G.pendingReliefSplit;
     if (!pending) return INVALID_MOVE;
     const {space, from, power: p, keepLimit, pUnits} = pending;
-    const keep = Math.max(0, Math.min(args.keep, keepLimit));
+    let keep = Math.max(0, Math.min(args.keep, keepLimit));
+    let moveCounts: LandStack | undefined;
+    if (args.keepUnits !== undefined) {
+        const stack = G.spaces[space].land[p];
+        if (stack === undefined) return INVALID_MOVE;
+        const requested: LandStack = {regular: 0, merc: 0, cav: 0};
+        for (const kind of ["regular", "merc", "cav"] as const) {
+            const amount = args.keepUnits[kind] ?? 0;
+            if (!Number.isInteger(amount) || amount < 0 || amount > stack[kind]) return INVALID_MOVE;
+            requested[kind] = amount;
+        }
+        keep = landCount(requested);
+        if (keep > keepLimit) return INVALID_MOVE;
+        moveCounts = {
+            regular: stack.regular - requested.regular,
+            merc: stack.merc - requested.merc,
+            cav: stack.cav - requested.cav,
+        };
+    }
     const moveOut = Math.max(0, pUnits - keep);
-    if (moveOut > 0) transferLandUnits(G, space, from, p, moveOut);
+    if (moveOut > 0) {
+        if (moveCounts === undefined) transferLandUnits(G, space, from, p, moveOut);
+        else transferLandUnitsByKind(G, space, from, p, moveCounts);
+    }
     const besieger = G.spaces[space].siege?.by;
     if (totalLand(G, space, [p]) === 0) {
         if (besieger !== undefined) captureLeaders(G, space, [p], besieger);
@@ -5385,6 +5861,45 @@ export const chooseReliefSplit = (G: VQGame, ctx: Ctx, args: {keep: number}): vo
  * attempts to move its whole stack to the first legal adjacent space; the
  * player choices are resolved automatically.
  */
+
+/**
+ * Rule 15.2: the relief-moving player chooses units that started the impulse
+ * inside the fortification to withhold from the field battle.  The withheld
+ * units remain inside (they take no part in losses or dice).
+ */
+export const chooseReliefWithhold = (
+    G: VQGame, ctx: Ctx, args: {withhold?: Partial<LandStack>},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingReliefWithhold;
+    if (pending === undefined) return INVALID_MOVE;
+    const {space, from, power: p, inside, reliefUnits, reliefLeaders} = pending;
+    if (ctx.playerID !== ownerOf(G, p)) return INVALID_MOVE;
+    const withhold: LandStack = {regular: 0, merc: 0, cav: 0};
+    for (const kind of ["regular", "merc", "cav"] as const) {
+        const amount = args.withhold?.[kind] ?? 0;
+        if (!Number.isInteger(amount) || amount < 0 || amount > inside[kind]) return INVALID_MOVE;
+        withhold[kind] = amount;
+    }
+    const pUnitsInside = landCount(inside);
+    delete G.pendingReliefWithhold;
+    const stack = G.spaces[space].land[p];
+    if (stack === undefined) return INVALID_MOVE;
+    for (const kind of ["regular", "merc", "cav"] as const) stack[kind] -= withhold[kind];
+    if (landCount(stack) === 0) delete G.spaces[space].land[p];
+    const result = reliefBattle(G, ctx, space, p, from, reliefUnits, reliefLeaders, pUnitsInside);
+    // Put the withheld units back inside: they never took part in the battle.
+    const restored = ensureLand(G, space, p);
+    for (const kind of ["regular", "merc", "cav"] as const) restored[kind] += withhold[kind];
+    if (G.pendingReliefSplit !== undefined) {
+        // The split move counts from the full surviving stack, including the
+        // withheld units that remain inside.
+        const pUnits = totalLand(G, space, [p]);
+        G.pendingReliefSplit.pUnits = pUnits;
+        if (result.attackerHits === result.defenderHits) G.pendingReliefSplit.keepLimit = Math.min(4, pUnits);
+    }
+    pushLog(G, `${powerLabel(p)} withholds ${landCount(withhold)} unit(s) inside ${SPACE_BY_ID[space].name}.`);
+};
+
 export const attemptLandAvoidBattle = (
     G: VQGame,
     ctx: Ctx,

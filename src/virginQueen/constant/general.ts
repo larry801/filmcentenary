@@ -309,6 +309,25 @@ export interface PendingConversion {
     dice: number[];
     extraUnrest: number;
     unrestOnOnes: boolean;
+    /**
+     * Rule 18.5 steps 5-7 interactive state, created after the Step 4 nullify
+     * decision (or directly for a batch without a Step 4 choice).
+     */
+    allocation?: {
+        /** A 6 that still has to be saved for Step 6 or flipped in Step 5. */
+        majorPending: number;
+        /** 6s saved in Step 5 for a Step 6 major conversion. */
+        savedMajors: number;
+        /** 4s and 5s remaining in Step 6. */
+        minors: number;
+        converted: string[];
+        markers: number;
+        baseMajor: string[];
+        baseMinor?: string[];
+        offMapConverted: number;
+        offMapRestored: number;
+        unrestPlaced: number;
+    };
 }
 
 /**
@@ -1076,6 +1095,35 @@ export interface VQGame {
         transported?: boolean;
     };
     pendingReliefSplit?: {space: string; from: string; power: Power; keepLimit: number; pUnits: number};
+    /**
+     * Rule 15.2: units inside the fortification may be withheld from the
+     * relief battle.  The moving power chooses the withheld composition.
+     */
+    pendingReliefWithhold?: {
+        space: string;
+        from: string;
+        power: Power;
+        inside: LandStack;
+        insideLeaders: string[];
+        reliefUnits: LandStack;
+        reliefLeaders: string[];
+    };
+    /**
+     * Rule 14.1: after a field battle the defender chooses how many (and
+     * which) units withdraw into fortifications and the retreat destination.
+     */
+    pendingFieldRetreat?: {
+        space: string;
+        from: string;
+        attacker: Power;
+        attackers: Controller[];
+        defenders: Controller[];
+        defenderMajor: Power;
+        defenderLeaders: string[];
+        attackerLeaders: string[];
+        canWithdraw: boolean;
+        destinations: string[];
+    };
     /** `unitPower` owns the moving stack; it may be an ally of `power` (rule 13.4 + 9.1). */
     pendingContinue?: {power: Power; unitPower?: Controller; origin: string; space: string; units: LandStack; leaders: string[]};
     pendingIntercept?: {power: Power; defender: Power; from: string; to: string; phase: "field" | "naval"; attackers: Controller[]; attempted: string[]; succeeded: boolean; transported?: boolean};
@@ -1279,7 +1327,7 @@ export interface VQGame {
     /** Powers that have used their once-per-turn assassination action. */
     assassinationUsed: Power[];
     /** Sea captains currently on the World Map, with an optional colony aboard. */
-    worldCaptains: Record<string, {power: Power; location: string; damaged: boolean; colony: boolean; movedImpulse?: number; route?: string[]; navigationBonus?: number; navigationPenalty?: number; companion?: string; companionDamaged?: boolean; treasureValues?: Treasure[]}>;
+    worldCaptains: Record<string, {power: Power; location: string; damaged: boolean; colony: boolean; movedImpulse?: number; route?: string[]; navigationBonus?: number; navigationPenalty?: number; companion?: string; companionDamaged?: boolean; treasureValues?: Treasure[]; drakeHawkins?: boolean}>;
     /** Settlements already occupied by a permanent colony. */
     worldColonies: Partial<Record<string, Power>>;
     /** Colony Table results from the current Card Draw (rule 8.4). */
@@ -1299,6 +1347,23 @@ export interface VQGame {
      * `powers.spain.treasures`.
      */
     worldPiracyWithholds?: Partial<Record<Power, number>>;
+    /**
+     * Rule 16.5 interactive resolution: hits, fortress protection and reward
+     * choices remain open until the Spain/England decision maker and (for
+     * excess loot) the expedition owner have answered.
+     */
+    pendingWorldPiracy?: {
+        power: Power;
+        captain: string;
+        target: "spain" | "portugal";
+        zone: string;
+        hits: number;
+        rewards: Record<string, number>;
+        step: "fortress" | "withhold" | "reward" | "discard";
+        fortressProtection: boolean;
+        fortressCandidates?: string[];
+        withheld?: {index: number; value: Treasure};
+    };
     worldFortressesBuilt?: number;
     /** Spanish Armada: strength 2/4/6/8 and current port or sea zone. */
     armada?: {strength: 2 | 4 | 6 | 8; location: string; land?: LandStack; leaders?: string[]};
@@ -1417,6 +1482,12 @@ export interface VQGame {
      */
     pendingRebelMove?: {power: Power; space: string; minor: MinorPower};
     /**
+     * #57 FAQ: after Ireland allies, England removes half (rounded down) of
+     * the combined Dublin + Kinsale regulars, then mercenaries, in any
+     * combination across the two spaces.  Each move takes one unit.
+     */
+    pendingIrishLoss?: {power: Power; regular: number; merc: number};
+    /**
      * Winter attrition losses awaiting the owner's choice of unit type. The
      * automatic result is already on the board; the Card Draw choice stage may
      * swap it, and ending the turn keeps the automatic composition. A stack
@@ -1465,6 +1536,8 @@ export interface VQGame {
      */
     patronagePreference?: Partial<Record<Power, "vp" | "bonus">>;
     spanishRoadAvailable?: boolean;
+    /** Impulse in which #3's special move may still be used. */
+    spanishRoadImpulse?: number;
     /** Army leaders in a besieged space at the start of this impulse (#3 FAQ). */
     leadersBesiegedAtImpulse?: {impulse: number; leaders: string[]};
     /** Beacon Fires: next interception by this power succeeds and gains +2 dice. */
