@@ -163,6 +163,18 @@ describe("war page ordered by stage", () => {
     expect(markup).toContain('data-stage="maneuver"');
   });
 
+  test("a bot seat and a spectator see the war report without any operation", () => {
+    const G = warGame("maneuver");
+    G.bots = ["GE"];
+    const bot = html(G, "GE");
+    expect(bot).not.toContain('data-testid="ie-war-pass"');
+    expect(bot).not.toContain('data-testid="ie-surrender"');
+    const spectator = html(G, null);
+    expect(spectator).not.toContain('data-testid="ie-war-pass"');
+    expect(spectator).not.toContain('data-testid="ie-surrender"');
+    expect(spectator).toContain('data-testid="ie-war"');
+  });
+
   test("a pass blocked by a high budget is shown with its reason and next step", () => {
     const G = warGame("maneuver");
     G.war!.budgets.GE = 3;

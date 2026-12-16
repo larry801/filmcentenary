@@ -38,6 +38,8 @@ export interface WarPanelProps {
   setWarMinor: (s: string) => void;
   confirmSurrender: boolean;
   setConfirmSurrender: (b: boolean) => void;
+  /** A bot seat, spectator or inactive hotseat seat sees the report only. */
+  readOnly?: boolean;
   doAction: (fn: () => void, describe?: {label: string; reason?: string}) => void;
   moves: Record<string, (...args: any[]) => void>;
   onOpenReference?: (anchor: string) => void;
@@ -63,17 +65,17 @@ export const WarPanel = (props: WarPanelProps) => {
     warBelligerents, isPrincipal, isBelligerent, eliminated, pending,
     warBudgetRows, warDefenderMinors, callableAllies, warAllyValue, setWarAlly,
     callableMinors, warMinorValue, setWarMinor, confirmSurrender, setConfirmSurrender,
-    doAction, moves, onOpenReference,
+    doAction, moves, onOpenReference, readOnly = false,
   } = props;
   // Aux Armes: a neutral may volunteer for the defender when the card's two-key clause opened the war.
-  const neutralJoin = viewer !== null && pending === null && !eliminated
+  const neutralJoin = viewer !== null && pending === null && !eliminated && !readOnly
     && (war.status === "warAim" || war.status === "alliance")
     ? neutralJoinEligibility(G, war, viewer)
     : null;
   // 13.7: the defending seat may play one card for CP war budget in the aim/alliance steps.
   const isDefender = viewer !== null && (viewer === war.defender || war.defenderAllies.includes(viewer));
   const italian = G.flags.italyImpulse === true;
-  const budgetCards = viewer === null || !isDefender || eliminated || pending !== null
+  const budgetCards = viewer === null || !isDefender || eliminated || pending !== null || readOnly
     || !["warAim", "alliance"].includes(war.status)
     || war.defenderSetupDone === true
     || (war.defenderBudgetCards ?? []).some((entry) => entry.power === viewer)
@@ -109,7 +111,7 @@ export const WarPanel = (props: WarPanelProps) => {
             })}
           </div>
         )}
-        {isBelligerent && !eliminated && pending === null && (
+        {isBelligerent && !eliminated && pending === null && !readOnly && (
           <div className="ie-war-controls">
             {/* 13.2/14.3: the attacker opens the aim and initiative steps; the
                 defender's own choices (13.7, 8.2, 13.6) are below. */}
@@ -231,7 +233,7 @@ export const WarPanel = (props: WarPanelProps) => {
             </button>
           </div>
         )}
-        {viewer === "UK" && !eliminated && pending === null && !warBelligerents.includes("UK")
+        {viewer === "UK" && !eliminated && pending === null && !readOnly && !warBelligerents.includes("UK")
           && (war.status === "warAim" || war.status === "alliance")
           && G.powers.UK.hand.includes(BALANCE_OF_POWER_CARD) && (
           <div className="ie-war-controls">

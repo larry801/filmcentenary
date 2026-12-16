@@ -412,6 +412,8 @@ export const WarRegion = (props: WarSlice & {
    * and CP budget live there) so a wartime player need not switch to Orders.
    */
   moveConsole?: React.ReactNode;
+  /** A bot seat, spectator or inactive hotseat seat sees the war report only. */
+  readOnly?: boolean;
 }) => {
   const {
     war, warOperation, G, viewer, me, active, phase, locale, t, warStatusLabel, warAimLabel, warBelligerents,
@@ -423,7 +425,7 @@ export const WarRegion = (props: WarSlice & {
     gwOrderSide, gwOrderDraftValue, setGwOrderDraft, canGwOrder,
     gwUsTransferTargets, gwUsTransferToValue, setGwUsTransferTo, canGwUsTransfer,
     canGwDraft, canGwDeployHere, forcedGwCard, selected, trenchRows, onSelect, onOpenReference,
-    canActionCard, cpBudget, confirmActions, homeCardTitle, moveConsole,
+    canActionCard, cpBudget, confirmActions, homeCardTitle, moveConsole, readOnly = false,
   } = props;
   const viewerCanSeeTrenches = gw !== null && gw !== undefined && gw.active;
   // Preparation hides the movement console (nothing there can move yet); the
@@ -461,7 +463,7 @@ export const WarRegion = (props: WarSlice & {
           callableAllies={callableAllies} warAllyValue={warAllyValue} setWarAlly={setWarAlly}
           callableMinors={callableMinors} warMinorValue={warMinorValue} setWarMinor={setWarMinor}
           confirmSurrender={confirmSurrender} setConfirmSurrender={setConfirmSurrender}
-          doAction={doAction} moves={moves} onOpenReference={onOpenReference}
+          doAction={doAction} moves={moves} onOpenReference={onOpenReference} readOnly={readOnly}
         />
       )}
       {gw && (
@@ -479,7 +481,7 @@ export const WarRegion = (props: WarSlice & {
           setGwUsTransferTo={setGwUsTransferTo} canGwUsTransfer={canGwUsTransfer}
           canGwDraft={canGwDraft} canGwDeployHere={canGwDeployHere} forcedGwCard={forcedGwCard}
           confirmActions={confirmActions}
-          doAction={doAction} moves={moves} onOpenReference={onOpenReference}
+          doAction={doAction} moves={moves} onOpenReference={onOpenReference} readOnly={readOnly}
         />
       )}
       {!war && !gw && declaration === null && (
@@ -1447,6 +1449,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                   {...war}
                   locale={locale}
                   t={t}
+                  readOnly={viewer === null || isBotViewer || !isCurrentSeat || core.eliminated}
                   moveConsole={
                     <MoveConsole
                       {...orders}

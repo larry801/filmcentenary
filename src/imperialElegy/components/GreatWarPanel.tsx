@@ -53,6 +53,8 @@ export interface GreatWarPanelProps {
   forcedGwCard: boolean;
   /** Whether irreversible controls arm before firing (preferences). */
   confirmActions: boolean;
+  /** A bot seat, spectator or inactive hotseat seat sees the report only. */
+  readOnly?: boolean;
   doAction: (fn: () => void, describe?: {label: string; reason?: string}) => void;
   moves: Record<string, (...args: any[]) => void>;
   onOpenReference?: (anchor: string) => void;
@@ -68,7 +70,7 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
     canGwTransfer, gwSideAllies, canGwReveal, canGwDraft, canGwDeployHere, forcedGwCard,
     gwOrderSide, gwOrderDraftValue, setGwOrderDraft, canGwOrder,
     gwUsTransferTargets, gwUsTransferToValue, setGwUsTransferTo, canGwUsTransfer,
-    confirmActions, doAction, moves, onOpenReference,
+    confirmActions, doAction, moves, onOpenReference, readOnly = false,
   } = props;
   // 26.1: after GW combat cards are flipped faceup, players may give them to
   // an alliance member.  The panel offers one gift; the engine owns legality.
@@ -79,7 +81,7 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
     .filter((entry) => entry.holder === viewer && entry.faceup)
     .map((entry) => entry.cardId);
   const canGwGift = Boolean(
-    viewer !== null && !eliminated && pending === null && phase === "gwPlanning" &&
+    viewer !== null && !eliminated && pending === null && phase === "gwPlanning" && !readOnly &&
     myFaceupCombat.length > 0 && gwSideAllies.length > 0,
   );
   const giftCardValue = myFaceupCombat.includes(giftCard as never) ? giftCard : myFaceupCombat[0] ?? "";
@@ -93,7 +95,7 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
    * with the reason only in a tooltip reads as a dead board.
    */
   const impulseProblem = viewer === null ? null : gwFinishImpulseProblem(G, viewer);
-  const gwTargets = viewer !== null && phase === "gwManeuver" && isActive && !eliminated && pending === null
+  const gwTargets = viewer !== null && phase === "gwManeuver" && isActive && !eliminated && pending === null && !readOnly
     ? gwNonPlayerWarTargets(G, viewer)
     : [];
   const gwWarTargetValue = gwTargets.some((target) => target.power === gwWarTarget)
@@ -113,7 +115,7 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
           <RuleLink anchor="chart:colonial-great-wars" locale={locale} onOpenReference={onOpenReference}/>
         </div>
         <div className="ie-gw-stage-actions" data-testid="ie-gw-stage-actions">
-        {phase === "gwPlanning" && viewer !== null && !eliminated && (
+        {phase === "gwPlanning" && viewer !== null && !eliminated && !readOnly && (
           <div className="ie-hint">
             {bi(locale, "All powers pick their GW card in planning; the table then starts maneuver.", "所有国家在计划阶段选择大战卡，然后进入机动。")}
             {canGwTransfer && (
@@ -175,7 +177,7 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
             )}
           </div>
         )}
-        {phase === "gwManeuver" && isActive && !eliminated && pending === null && gwTargets.length > 0 && (
+        {phase === "gwManeuver" && isActive && !eliminated && pending === null && !readOnly && gwTargets.length > 0 && (
           <div className="ie-inline" data-testid="ie-gw-declare-nonplayer">
             <span className="ie-muted">{bi(locale, "Rule 32.4: declare war on a neutral non-player power", "规则 32.4：向中立非玩家势力宣战")}</span>
             <select className="ie-select" data-testid="ie-gw-declare-nonplayer-target"
@@ -197,7 +199,7 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
             </ConfirmButton>
           </div>
         )}
-        {phase === "gwManeuver" && isActive && !eliminated && pending === null && (
+        {phase === "gwManeuver" && isActive && !eliminated && pending === null && !readOnly && (
           <div className="ie-inline">
             <button className="ie-btn" data-testid="ie-gw-draft" title={t.draftArmies} disabled={!canGwDraft}
               onClick={() => doAction(() => moves.gwDraft(selected!), {label: `${t.gwDraft}${selected ? ` · ${spaceLabel(selected, locale)}` : ""}`})}>{t.gwDraft}{selected ? ` · ${spaceLabel(selected, locale)}` : ""}</button>
