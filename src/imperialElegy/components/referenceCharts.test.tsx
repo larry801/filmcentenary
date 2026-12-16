@@ -1,8 +1,8 @@
 /**
- * The nine printed reference charts, transcribed for the UI.  Each English PNG
+ * The eleven printed reference charts, transcribed for the UI.  Each English PNG
  * gets a bilingual transcription opened by `ChartLightbox` in the reader's
  * language.  Contract:
- *   1. all nine catalogue ids (`CHARTS`) resolve to a transcription;
+ *   1. all eleven catalogue ids (`CHARTS`) resolve to a transcription;
  *   2. every string has a real Chinese translation (no English copy, no placeholder);
  *   3. engine-owned tables (counter mix, crisis, non-player alliance) agree;
  *   4. the component renders the requested language and the lightbox defaults to it.
@@ -61,8 +61,8 @@ const allStrings = (): Bi[] => CHART_TEXTS.flatMap((chart) => stringsOf(chart));
 const textOf = (html: string): string => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
 describe("the catalogue and the transcriptions", () => {
-  test("all nine published charts are transcribed, and only those", () => {
-    expect(CHART_TEXTS).toHaveLength(9);
+  test("all eleven published charts are transcribed, and only those", () => {
+    expect(CHART_TEXTS).toHaveLength(11);
     expect(CHART_TEXTS.map((chart) => chart.id)).toEqual(CHARTS.map((chart) => chart.id));
     for (const entry of CHARTS) {
       expect(chartTextById(entry.id)).toBeDefined();
@@ -89,7 +89,10 @@ describe("bilingual parity", () => {
    * (`GE`, `UK/GE*`), an icon letter, `FP`, `MPIT`, `VP` — not prose.
    */
   const isNotation = (entry: Bi): boolean =>
-    /^[A-Z0-9\s/*+\-=<>≤≥·.()%½†]+$/.test(entry.en) || /^[a-z]\.$/.test(entry.en) || /^\d{4}s$/.test(entry.en);
+    /^[A-Z0-9\s/*+\-=<>≤≥·.()%½†]+$/.test(entry.en) ||
+    /^[a-z]\.$/.test(entry.en) ||
+    /^\d{4}s$/.test(entry.en) ||
+    entry.en === "Neu";
 
   test("every prose string has a Chinese translation that is not the English one", () => {
     for (const entry of allStrings()) {

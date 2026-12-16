@@ -1,7 +1,7 @@
 /**
  * The reference as a lightbox: one printed chart, full screen.
  *
- * The nine charts are PNGs; the inline tables (CRT, costs, sequence of play) are
+ * The eleven charts are PNGs; the inline tables (CRT, costs, sequence of play) are
  * markup, anchorable from the track strip, mat and "?" controls. Each chart is
  * transcribed in both UI languages (`referenceCharts/`), so a zh_CN reader opens on
  * the transcription, an English one on the sheet, and a switch swaps them. Focus is
@@ -36,6 +36,8 @@ export const CHARTS: readonly ChartEntry[] = [
   {id: "italy-legend", file: "italy-legend", title: "Italy & Legend", titleZh: "意大利与图例"},
   {id: "sequence-of-play", file: "sequence-of-play", title: "Sequence of Play", titleZh: "游戏流程"},
   {id: "counter-count", file: "counter-count", title: "Counter Count", titleZh: "单位数量"},
+  {id: "bot-pac-1", file: "bot-pac-1", title: "Bot Player Aid B1", titleZh: "机器人玩家辅助表 B1"},
+  {id: "bot-pac-2", file: "bot-pac-2", title: "Bot Player Aid B2", titleZh: "机器人玩家辅助表 B2"},
 ];
 
 export const chartById = (id: string): ChartEntry | undefined => CHARTS.find((chart) => chart.id === id);

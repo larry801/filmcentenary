@@ -528,6 +528,26 @@ describe("A108 High Seas Fleet", () => {
     expect(G.pending?.kind).toBe("eventTargetSpace");
     expect(optionIds(G)).toContain("provence");
   });
+
+  test("excludes powers whose 4.2 dreadnought counter pool is full", () => {
+    const G = fresh();
+    G.persistent.dreadnoughts = true;
+    for (let i = 0; i < 4; i += 1) placeUnit(G, "FR", "dreadnought", null, 2);
+    playEvent(G, "IE-A108", "GE");
+    expect(optionIds(G)).not.toContain("FR");
+    expect(optionIds(G)).toContain("AU");
+  });
+
+  test("does nothing when every non-British dreadnought pool is full", () => {
+    const G = fresh();
+    G.persistent.dreadnoughts = true;
+    for (const power of ["GE", "FR", "AU", "RU", "OT"] as const) {
+      for (let i = 0; i < 4; i += 1) placeUnit(G, power, "dreadnought", null, 2);
+    }
+    playEvent(G, "IE-A108", "GE");
+    expect(G.pending).toBeNull();
+    expect(G.log.some((entry) => entry.key === "noLegalTarget" && entry.power === "GE")).toBe(true);
+  });
 });
 
 // A96 Empire of the Sun

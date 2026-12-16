@@ -22,14 +22,14 @@
   "generator": "scripts/extract-imperial-elegy.py",
   "notes": [
     "Card face OCR is advisory only; transcribed text lives in src/imperialElegy/constant/cards.ts.",
-    "Two cards have no face image in the archive (Wilhelm II #82 and French goal #22) and are rendered as text cards.",
-    "Promotional cards P1-P3 and bot charts are not published (deferred features).",
+    "Three cards have no face image in the archive (action card #21 National Railroad, Wilhelm II #82 and French goal #22) and are rendered as text cards.",
+    "Promotional cards P1-P3 are not published (deferred features).",
     "Counters under units/ are the printed unit faces the 3D table stands on the felt: front, reduced back, and the reserve badge."
   ],
   "counts": {
     "maps": 2,
     "displays": 6,
-    "charts": 9,
+    "charts": 11,
     "actionCards": 98,
     "homeCards": 12,
     "greatWarCards": 10,
@@ -240,6 +240,30 @@
       "bytes": 71917,
       "width": 1840,
       "height": 1170,
+      "source": "buildFile.xml board image",
+      "note": null
+    },
+    {
+      "kind": "chart",
+      "id": "bot-pac-1",
+      "original": "images/Chart Bot 1.png",
+      "published": "charts/bot-pac-1.png",
+      "checksum": "ca405f45d6be84c0e6d71a926aabb25985b954658f1151588a0cad3d6c6df0bb",
+      "bytes": 793840,
+      "width": 733,
+      "height": 1123,
+      "source": "buildFile.xml board image",
+      "note": null
+    },
+    {
+      "kind": "chart",
+      "id": "bot-pac-2",
+      "original": "images/Chart Bot 2.png",
+      "published": "charts/bot-pac-2.png",
+      "checksum": "a13adbda9f130e807cc52f14a53885ea89ea75eb35d53897d28a5f2a04612af0",
+      "bytes": 734437,
+      "width": 733,
+      "height": 1123,
       "source": "buildFile.xml board image",
       "note": null
     },

@@ -105,9 +105,9 @@ const choosePlayerLoss: Effect = {
  * (module "Action Card N_result.jpg"): six cells under the CP value (GE/UK,
  * FR/AU, RU/OT), a lit cell naming a power whose bot always plays the card for
  * its event.  Cards printing no box, or a blank one, are absent: no automatic
- * play.  Cards 21 (National Railroad) and 82 (Wilhelm II) print none, and their
- * module slots hold no face (21's duplicates card 27), so the absence cannot be
- * cross-checked against artwork — see CORRECTIONS.md.
+ * play.  Cards 21 (National Railroad) and 82 (Wilhelm II) have no module face
+ * (21's duplicates card 27) and no original scan, so their box absence cannot be
+ * visually confirmed — they stay absent here; see CORRECTIONS.md.
  */
 export const BOT_BOX: Record<number, Power[]> = {
   18: ["GE", "UK", "FR", "AU", "RU", "OT"],
@@ -181,7 +181,7 @@ export const ACTION_CARDS: CardDef[] = [
     "Increase your industry by 1. This does not count as the one card spent to industrialize.",
     "工业 +1；这不占用每回合用于工业化的那一张牌。",
     [{type: "industry", delta: 1}],
-    {image: undefined, correction: "Card 21 has no face image in the module; its text is reconstructed from the playbook description and the printed card title."}),
+    {image: undefined, correction: "Card 21 has no face image in the module (the 21 slot repeats card 27); its text is reconstructed from the playbook page 19 #21 description and the printed card title."}),
   A(22, 2, "event", "New Administration", "新政府",
     "Draw three NG cards. Secretly select one and return the other two to your NG deck. Then if you have 4 NG cards return one to the deck.",
     "抽 3 张国家目标牌，秘密保留 1 张，其余放回；若随后拥有 4 张国家目标，再放回 1 张。",
@@ -467,7 +467,7 @@ export const ACTION_CARDS: CardDef[] = [
     "Remove Otto von Bismarck's home card from the game. Then remove this card from the game after play.",
     "将奥托·冯·俾斯麦的本土牌移出游戏。打出后移出本牌。",
     [{type: "removeCard", card: "IE-H-GE-1"}, {type: "removeThisCard"}],
-    {entry: "1880s", image: undefined, correction: "Reconstructed card 82: 2 CP, mandatory, 1880s entry, removes Bismarck's home card, then removes itself. No face image exists in the module; rendered as a text card."}),
+    {entry: "1880s", image: undefined, correction: "Reconstructed card 82: 2 CP, mandatory, 1880s entry, removes Bismarck's home card, then removes itself. No face image exists in the module (the playbook page 25 has only the #82 historical note); rendered as a text card."}),
   A(83, 3, "event", "Quagmire", "泥潭",
     "Give a -1 card marker to any player that is pacifying a space. Additionally, decrease the value of their pacification marker by 2 to a minimum of 0.",
     "给正在绥靖的玩家 -1 抽牌标记，并将其绥靖标记 -2（最低 0）。",

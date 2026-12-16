@@ -2969,6 +2969,11 @@ const resolveCardChain = (
     case "highSeasFleet": {
       if (context.stage === "power") {
         const target = optionId as Power;
+        if (!hasCounterFor(G, target, "dreadnought")) {
+          log(G, target, "noLegalTarget", {card: G.resolvingCard});
+          finishCardChain(G, ctx, pending);
+          return;
+        }
         const ports = Object.values(SPACES)
           .filter((s) => (s.ports?.length ?? 0) > 0 && friendlyPort(G, target, s.id))
           .map((s) => s.id);
@@ -2989,8 +2994,10 @@ const resolveCardChain = (
         return;
       }
       const target = (context.target as Power | undefined) ?? owner;
-      placeUnit(G, target, "dreadnought", optionId, 2);
-      log(G, target, "fleetBuilt", {space: optionId, kind: "dreadnought"});
+      if (hasCounterFor(G, target, "dreadnought")) {
+        placeUnit(G, target, "dreadnought", optionId, 2);
+        log(G, target, "fleetBuilt", {space: optionId, kind: "dreadnought"});
+      }
       finishCardChain(G, ctx, pending);
       return;
     }
@@ -4197,6 +4204,10 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     case "dreadnought": {
       // "Gain a dreadnought and place it in a friendly port space in Europe." The
       // port is chosen; no friendly port means nothing rather than a foreign dock.
+      if (!hasCounterFor(G, actor, "dreadnought")) {
+        log(G, actor, "noLegalTarget", {card: G.resolvingCard});
+        return true;
+      }
       const candidates = Object.values(SPACES)
         .filter((s) => s.region === "europe" && (s.ports?.length ?? 0) > 0 && friendlyPort(G, actor, s.id))
         .map((s) => s.id);
@@ -4315,8 +4326,11 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return openWorldsFairStep(G, ctx, resume, actor, [...POWERS]);
     }
     case "highSeasFleet": {
-      // "A non-British player of your choice gains one dreadnought."
-      const targets = POWERS.filter((p) => p !== "UK" && !G.powers[p].eliminated);
+      // "A non-British player of your choice gains one dreadnought." 4.2 still
+      // caps the physical dreadnought counter pool, so only targets with a
+      // counter left are offered.
+      const targets = POWERS.filter((p) =>
+        p !== "UK" && !G.powers[p].eliminated && hasCounterFor(G, p, "dreadnought"));
       if (targets.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
         return true;
@@ -5734,12 +5748,14 @@ export const resolveCardDecision = (
       }
     } else if (special === "dreadnought") {
       // "Gain a dreadnought and place it in a friendly port space in Europe."
-      placeUnit(G, actor, "dreadnought", space, 2);
-      // "Special: if this is the first card you play this turn, gain an
-      // additional dreadnought." `playCard` stamps the power's flag first.
-      if (G.powers[actor].flags.firstCardThisTurn === true) {
+      if (hasCounterFor(G, actor, "dreadnought")) {
         placeUnit(G, actor, "dreadnought", space, 2);
-        log(G, actor, "dreadnoughtBonus", {space});
+        // "Special: if this is the first card you play this turn, gain an
+        // additional dreadnought." `playCard` stamps the power's flag first.
+        if (G.powers[actor].flags.firstCardThisTurn === true && hasCounterFor(G, actor, "dreadnought")) {
+          placeUnit(G, actor, "dreadnought", space, 2);
+          log(G, actor, "dreadnoughtBonus", {space});
+        }
       }
       G.persistent.dreadnoughts = true;
     } else if (special === "frenchIntervention") {

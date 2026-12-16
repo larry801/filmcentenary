@@ -21,7 +21,7 @@
 ## 资料来源与优先级
 
 1. `IE_playbook.pdf`：现行剧本册；战役设置、国家目标、卡牌说明与大战教学优先。
-2. `IE_rule.pdf`：现行规则书（2026-03-20 勘误一并适用；其中 31.0 双方各剩一国、2.2.2/2.3 并列最佳分数等歧义按 [`RULES_COVERAGE.md`](RULES_COVERAGE.md) 记录的现行解释执行）。
+2. `IE_rule.pdf`：现行规则书（2026-03-20 勘误一并适用；其中 31.0（页 52）双方各剩一国、2.2.2/2.3（页 6）并列最佳分数等歧义按 [`RULES_COVERAGE.md`](RULES_COVERAGE.md) 记录的现行解释执行）。
 3. `Imperial Elegy 1.1.0-beta.4.vmod`：VASSAL 模块，提供美术、印刷空间位置与战役存档交叉核对。
 
 模块是 beta，存在已知制作错误；修正见 [`CORRECTIONS.md`](CORRECTIONS.md) 与数据中的 `source`/`correction` 字段。卡面文字据印刷面转录。
@@ -40,7 +40,7 @@ python3 scripts/extract-imperial-elegy.py --check  # 校验和检查
 - `src/imperialElegy/data/generated/campaign-setup.json`：解码后的 `campaign-setup.vsav`。
 - `src/imperialElegy/data/generated/deck-entry.json`：牌堆放置，仅用于交叉核对印刷年代带。
 
-促销卡 P1–P3 与两张机器人参考表不发布；机器人辅助表在 `engine/bot.ts`。
+促销卡 P1–P3 不发布；两张机器人参考表取自模块 `images/Chart Bot 1.png` / `2.png`，发布为 `charts/bot-pac-1.png` / `bot-pac-2.png` 并在 `referenceCharts/` 提供双语转录。
 
 ## 运行
 
@@ -116,7 +116,7 @@ yarn serve          # 构建 + boardgame.io 服务器（多人）
 
 **状态行**（`TrackStrip.tsx`，44 px）是唯一常驻框架：回合与年代、当前步骤与行动方（步骤标签的 `?` 打开对应规则）、热座席位标签、本方 VP/稳定/人力/工业、世界紧张点与“3：禁战”、五个同盟框、当前有限战争、手机 CP 徽标、`?` 与菜单。大战爆发后改为 `GW n`，隐去紧张点与同盟框。热座壳控件位于该菜单内，不再有第二条顶栏。
 
-**地图**（`MapPanel.tsx` / `map.tsx`）占据原面板列宽度；**浮动条**（`MapHud.tsx`）在左下保留席位、选择、Orders、Hand、显示、规则与日志入口，全屏时也提供玩家面板开关（`ie-map-hud-panel`）；**玩家面板**（`PlayerPanel.tsx` / `PlayerMat.tsx`）显示本席位面板与六国总览：顶部只有一个印刷面板入口（`ie-mat-display`），随后是国家特色条与规则、紧凑的数值摘要（VP、稳定、人力、工业等）、可折叠的详细轨道（`details[data-testid="ie-mat-details"]`）与完整个人信息（目标不截断）。**Orders 面板**宽至 348 px，选单位或待决时打开，关闭时 `inert`。**手牌**（`HandTray.tsx`）为底部可滚动扇面，悬停放大、拖到合法区域或点击进检查器；展开可查看目标、展示牌与 CP 链，热座中每位玩家需自行翻开手牌。**参考抽屉**（`ReferenceDrawer.tsx`）从锚点打开，只含 CRT/费用/流程表、分数、图表与日志等参考资料，不再含玩家面板或六国总览；九张印刷图表用 `ChartLightbox.tsx` 全屏查看；MPIT 矩阵在 Influence 页（`MpitPanel.tsx`），不在抽屉。
+**地图**（`MapPanel.tsx` / `map.tsx`）占据原面板列宽度；**浮动条**（`MapHud.tsx`）在左下保留席位、选择、Orders、Hand、显示、规则与日志入口，全屏时也提供玩家面板开关（`ie-map-hud-panel`）；**玩家面板**（`PlayerPanel.tsx` / `PlayerMat.tsx`）显示本席位面板与六国总览：顶部只有一个印刷面板入口（`ie-mat-display`），随后是国家特色条与规则、紧凑的数值摘要（VP、稳定、人力、工业等）、可折叠的详细轨道（`details[data-testid="ie-mat-details"]`）与完整个人信息（目标不截断）。**Orders 面板**宽至 348 px，选单位或待决时打开，关闭时 `inert`。**手牌**（`HandTray.tsx`）为底部可滚动扇面，悬停放大、拖到合法区域或点击进检查器；展开可查看目标、展示牌与 CP 链，热座中每位玩家需自行翻开手牌。**参考抽屉**（`ReferenceDrawer.tsx`）从锚点打开，只含 CRT/费用/流程表、分数、图表与日志等参考资料，不再含玩家面板或六国总览；十一张印刷图表用 `ChartLightbox.tsx` 全屏查看；MPIT 矩阵在 Influence 页（`MpitPanel.tsx`），不在抽屉。
 
 空间行动统一由 `spaceActions`（`actionAvailability.ts`）计算：合法行为带费用按钮，被拒行动折叠在 `ie-unavailable` 并显示原因；不可逆操作经 `ConfirmButton.tsx` 两次点击（出 CP、事件、停牌/结束、结束外交、继续、宣战）；投降保留独立确认；其他操作读取 `confirmActions` 偏好（默认开启，失焦、Esc 或 5 秒后解除）。所有拒绝经 `doAction` 包装提示 `ie-toast`（本地等 400 ms、远程等 4 s 看 `_stateID` 是否推进），避免静默失败。
 
@@ -168,7 +168,7 @@ python3 scripts/extract-imperial-elegy.py --check
 
 ## 资产与库存
 
-- 已发布资产 **501** 个：2 张地图、6 个玩家面板、9 张参考图表、4 个牌背、312 个计数片、98 张行动牌面（21/82 为文字重建）、10 张大战牌面、12 张本土牌面、48 张国家目标面（22 为重建）。
+- 已发布资产 **503** 个：2 张地图、6 个玩家面板、11 张参考图表、4 个牌背、312 个计数片、98 张行动牌面（21/82 为文字重建）、10 张大战牌面、12 张本土牌面、48 张国家目标面（22 为重建）。
 - 100 张行动牌（13–112）：57 事件、23 强制、12 响应、7 战斗、1 强制响应；CP 24×1、54×2、17×3、5×4。
 - 12 张本土牌（每强国 2 张，3 CP 事件）；10 张大战牌（均 1 CP）；49 张国家目标（战役卡池 48，AU NG-31 仅剧本用）。
 - 印刷年代带：1850s 58、1870s 11、1880s 10、1890s 8、1900s 13；回合 1–7 标签为 1850s–1910s，1860s 与 1910s 为空标签带，因此每回合新增 58/0/11/10/8/13/0。详细清点与数据修正见 [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md)。
@@ -180,10 +180,11 @@ python3 scripts/extract-imperial-elegy.py --check
 - 条约受益方限于独立小国，不允许任意中立小国。
 - 危机表第 2 步会议在 Powder Keg/Balkan Wars 行按“无应答方”处理；部分行只有在引发牌实际提高 WTT 时才可达。
 - 18.7/19.7 撤退在一个以上合法目的地/分配时打开玩家选择，仅唯一合法目的地自动结算；超过 512 种组合时改为逐单位待决选择。25.5/25.6 的机器人默认选择仍由引擎确定性裁定并在日志中以 `engineDefault` 标出；真人席位的 25.5 补抽每轮独立重洗、抽后暂扣、选择后才放回未留目标，牌堆不足与空堆均有中英文日志，选项显示印刷 VP，结算时公开所计目标。
-- 架空大战第 2–5 步均为真实 setup 待决：建设点、按 GW 先手顺序/LoC 的未控制关键区选择（英国每次 2 个）、按最终关键区设置人力，以及按席位私密暂存并在全员完成后统一公开的秘密单位部署；历史大战教学的 Fiji 以离图控制标记状态保存并显示，`Mediterranean` 按裁定采用西地中海。
+- 素材：A021、A082 无原始牌面与完整 playbook 卡面，文字重建；NG-22 的标题/3 VP/规则文字/编号已对照 playbook 页 38 的卡牌版式核对，但模块无扫描牌面，仍为文字卡（详见 [`CORRECTIONS.md`](CORRECTIONS.md)）。
+- 架空大战第 2–5 步均为真实 setup 待决：建设点、按 GW 先手顺序/LoC 的未控制关键区选择（英国每次 2 个）、按最终关键区设置人力，以及按席位私密暂存并在全员完成后统一公开的秘密单位部署；历史大战教学的 Fiji 以离图控制标记状态保存并显示，`Mediterranean` 在 playbook 页 7 未指明海域框，按裁定采用西地中海（Malta 所在框）。
 - 大战联运的两支分队可分盒出发，但途中拦截仍要求先会合；两栖/海运装载与航行在同一行动轮完成。
 - 已进入大战的联合海军操作可分工，但 19.1 延续需同队移动；航路与港口数据为印刷地图的转录。
-- 促销卡 P1–P3 与印刷 Quick Start 教程脚本不在范围；印刷机器人 PAC 不在仓库，B1/B2 转录无法与印刷图表逐项交叉核对。
+- 促销卡 P1–P3 与印刷 Quick Start 教程脚本不在范围；两张印刷机器人 PAC 已发布并双语转录，B1/B2 的 BDIT、2 CP 小国同盟、自动绥靖必成、Priority 2 军队子骰、自动工业化与 34.5 排除已交叉核对，部分细化策略（如每强国本土牌选择、Priority 2 修正 DRM、部分 BMPIT/战时/GW 细化）仍为近似，详见 [`RULES_COVERAGE.md`](RULES_COVERAGE.md)。
 - 25.5 对机器人沿确定性默认（最高印刷 VP）；34.1 与 25.5 的交互为记录在案的规则歧义。25.5 计分按爆发时稳定度快照修正一次，现有事件对 `vp` 的负修正已计入；仓库没有独立的 −1 VP 标记或 GE/RU 特性改 NG 分的印刷来源，故不另造机制。
 - 33.4 梅特涅遗产按剧本首回合触发：战役/1850 教学第 1 回合、1870 第 3 回合、1880 第 4 回合。
 - 2026 规则审计修复见 `RULES_COVERAGE.md` 末尾与 `rulebookAuditFixes.test.ts`；17.1/29.1 的 TSRR 共用者印刷差异按各自步骤执行（17.1 含俄国战时盟友，29.1 仅俄国），详见 `RULES_COVERAGE.md`。
