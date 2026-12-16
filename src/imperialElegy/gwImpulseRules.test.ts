@@ -205,6 +205,22 @@ test("the tray's GW card gate is the move's: GW #2 is shut on turn 0 and open on
   expect(move(empty)).toBe(INVALID_MOVE);
 });
 
+test("a pure-navy belligerent at GW budget 3 cannot pass (15.0 / 27.1)", () => {
+  const G = game();
+  G.phase = "gwManeuver";
+  G.powers.GE.gwBudget = 3;
+  G.powers.GE.gwCard = null;
+  G.powers.GE.reserves = [];
+  G.units = {};
+  for (const space of Object.values(G.spaces)) space.units = [];
+  // Only a squadron: no armies, no reserves; naval actions remain legal at 1 CP.
+  placeUnit(G, "GE", "squadron", "pomerania", 2);
+  beginGwImpulse(G, "GE");
+  expect(gwFinishImpulseProblem(G, "GE")).toBe("mustAct");
+  expect(gwPass(G, ctx("GE"))).toBe(INVALID_MOVE);
+  expect(G.powers.GE.flags.passedGw).not.toBe(true);
+});
+
 test("a major acts every cycle on its own budget and cannot move the commanding player's army", () => {
   const G = game();
   G.gw!.usIn = true;

@@ -11,7 +11,7 @@ import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {LOOSE_GRIP_CARD, looseGripRemovalDue, placeControlMarker} from "./engine/effects";
 import {eventPlayability} from "./engine/playability";
-import {playCard} from "./moves";
+import {playCard, resolvePending} from "./moves";
 
 const makeCtx = (playerID: string | null = "0"): Ctx =>
   ({
@@ -98,6 +98,8 @@ describe("A79 removal at the card's resolution", () => {
     expect(eventPlayability(G, "UK", LOOSE_GRIP_CARD)).toEqual({ok: true});
 
     expect(playCard(G, ctx, LOOSE_GRIP_CARD, "event")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventChoice");
+    expect(resolvePending(G, ctx, "opt0")).toBeUndefined();
 
     expect(G.removed).toContain(LOOSE_GRIP_CARD);
     expect(G.discard).not.toContain(LOOSE_GRIP_CARD);

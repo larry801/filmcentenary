@@ -108,9 +108,10 @@ const ALT_GW_1: ScenarioDef = altScenario({
     {space: "manchuria", control: "RU"},
     {space: "van", control: "RU"},
     // "OT: Control all home spaces except Serbia, Bosnia, Van, and the three
-    // Egyptian spaces.  Control Somalia and Kuwait."  Kuwait is already OT, so
-    // only Somalia is an actual override.
+    // Egyptian spaces.  Control Somalia and Kuwait."  The map's default leaves
+    // Kuwait uncontrolled, so both are actual overrides.
     {space: "somalia", control: "OT"},
+    {space: "kuwait", control: "OT"},
     {space: "serbia", control: "Serbia"},
     {space: "bosnia-herzegovina", control: "Serbia"},
     // "Egypt: 1 army" with the three Egyptian spaces outside OT's list.
@@ -335,13 +336,15 @@ const ALT_GW_2: ScenarioDef = altScenario({
     {space: "belorussia", control: "Poland"},
     // "OT: Control all home spaces except Bosnia, Serbia, Bulgaria, Libya,
     // Benghazi, Cyprus, and the three Egyptian spaces.  Control Somalia and
-    // Kuwait."  Kuwait is already OT on the map, so only Somalia is an override.
+    // Kuwait."  The map's default leaves Kuwait uncontrolled, so both are
+    // actual overrides.
     {space: "serbia", control: "Serbia"},
     {space: "bulgaria", control: "Bulgaria"},
     {space: "tripoli", control: "IT"},
     {space: "benghazi", control: "IT"},
     {space: "cyprus", control: "IT"},
     {space: "somalia", control: "OT"},
+    {space: "kuwait", control: "OT"},
     // "Italy: Unified.  Control all Italian Unification spaces plus Libya,
     // Benghazi, and Cyprus."
     {space: "piedmont", control: "IT"},

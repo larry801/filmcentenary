@@ -113,17 +113,23 @@ test("French Intervention lets the player choose the uncontrolled destination", 
   expect(G.spaces.mexico.control).toBe("Mexico");
 });
 
-test("Loose Grip takes every Ottoman-named space without a choice", () => {
+test("Loose Grip offers one of its two printed event options", () => {
   const G = fresh();
   // A79 is printed "Germany only after unification".
   G.powers.GE.unified = true;
   for (const id of ["tripoli", "benghazi", "tunisia"]) G.spaces[id].control = "OT";
-  playEvent(G, "IE-A079");
+  const ctx = playEvent(G, "IE-A079");
+
+  // 9.0: only one event option may be chosen.
+  expect(G.pending?.kind).toBe("eventChoice");
+  expect(optionIds(G)).toEqual(["opt0", "opt1"]);
+  resolvePending(G, ctx, "opt0");
 
   expect(G.pending).toBeNull();
-  for (const id of ["tripoli", "benghazi", "tunisia"]) {
-    expect(G.spaces[id].control).toBe("GE");
-  }
+  // Libya's two spaces change hands; Tunisia stays Ottoman.
+  expect(G.spaces.tripoli.control).toBe("GE");
+  expect(G.spaces.benghazi.control).toBe("GE");
+  expect(G.spaces.tunisia.control).toBe("OT");
   expect(G.discard).toContain("IE-A079");
 });
 

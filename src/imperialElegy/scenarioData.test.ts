@@ -463,13 +463,60 @@ test("a build point raises exactly one of stability or industry", () => {
   expect(G.buildPoints?.spends).toEqual([{power: "GE", field: "stability"}]);
 });
 
-test("a power cannot overspend its build points", () => {
+test("a power can spend every build point without overspending them or leaving the tracks", () => {
   const G = setupScenario("altGw1");
   const total = buildPointsRemaining(G, "AU");
-  for (let i = 0; i < total; i += 1) expect(spendBuildPoint(G, "AU", "industry")).toBe(true);
+  // Mix stability and industry: AU's printed industry track ends at 6, so the
+  // entire grant can't all go to industry (it would leave the track).
+  let spent = 0;
+  while (buildPointsRemaining(G, "AU") > 0) {
+    const field = spendBuildPoint(G, "AU", "industry") ? "industry" : "stability";
+    if (field === "stability") expect(spendBuildPoint(G, "AU", "stability")).toBe(true);
+    spent += 1;
+    if (spent > total) break;
+  }
   expect(buildPointsRemaining(G, "AU")).toBe(0);
+  expect(spent).toBe(total);
   expect(spendBuildPoint(G, "AU", "industry")).toBe(false);
-  expect(G.powers.AU.industry).toBe(SCENARIOS.altGw1.powers.AU.industry + total);
+  expect(G.powers.AU.industry).toBe(6);
+});
+
+test.each(["altGw1", "altGw2"])("%s gives the Ottomans printed control of Somalia and Kuwait", (id) => {
+  // Alternate Great War Scenario 1 and 2, OT list: "Control Somalia and Kuwait."
+  // Kuwait is uncontrolled on the map, so the scenario must place its marker.
+  const G = setupScenario(id);
+  expect(G.spaces.somalia.control).toBe("OT");
+  expect(G.spaces.kuwait.control).toBe("OT");
+});
+
+test("alternate GW 3 leaves Kuwait uncontrolled: its OT list does not name it", () => {
+  const G = setupScenario("altGw3");
+  expect(G.spaces.somalia.control).not.toBe("OT");
+  expect(G.spaces.kuwait.control).toBeNull();
+});
+
+test.each(["altGw1", "altGw2", "altGw3"])("%s build points never push stability past its 6 box", (id) => {
+  // 7.1: stability ranges from 6 to 0; the player board prints seven boxes.
+  const G = setupScenario(id);
+  G.powers.GE.stability = 3;
+  const points = buildPointsRemaining(G, "GE");
+  let spent = 0;
+  while (spendBuildPoint(G, "GE", "stability")) spent += 1;
+  expect(spent).toBeLessThanOrEqual(points);
+  expect(G.powers.GE.stability).toBe(6);
+  expect(spendBuildPoint(G, "GE", "stability")).toBe(false);
+  // The refused point was not charged and did not add a spend record.
+  expect(buildPointsRemaining(G, "GE")).toBe(points - spent);
+});
+
+test("a full industry track refuses build points too, keeping the printed maximum", () => {
+  const G = setupScenario("altGw1");
+  G.powers.GE.industry = 7;
+  expect(spendBuildPoint(G, "GE", "industry")).toBe(false);
+  expect(G.powers.GE.industry).toBe(7);
+  G.powers.FR.industry = 6;
+  expect(spendBuildPoint(G, "FR", "industry")).toBe(false);
+  expect(G.powers.FR.industry).toBe(6);
 });
 
 // Great War scenarios open inside the war

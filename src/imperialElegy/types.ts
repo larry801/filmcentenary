@@ -277,6 +277,8 @@ export interface ScoreBreakdown {
   stabilityVp: number;
   /** End-of-game half of rule 33.5 (2 VP while Russia holds Istanbul). */
   secondRomeVp: number;
+  /** 2.2.1 special VP from the GE Colonial Keys track (6+: +2 VPs). */
+  colonialVp: number;
   gwVictoryBonus: number;
   total: number;
 }
@@ -1102,6 +1104,8 @@ export const PENDING_KINDS = [
   "italianPetition",
   /** 22.1.4: choose the minor and the two Italian keys it gains. */
   "italianNationalistWave",
+  /** 22.1: the Italy Flashpoint dominator may apply the optional -2 DRM. */
+  "italyDominatorDrm",
   /** 22.3.1 result 3–4: choose an uncontrolled naval base for Italy. */
   "italyNavalBase",
   /** 22.3.1 result 7+: choose Tunisia or Libya after the Ottoman war roll. */

@@ -3764,10 +3764,27 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
     // remainder of the GW turn.
     const lossSteps = G.persistent.exhaustion === "stability" ? 2 : 1;
     // 30.0 footnote: "at least 2 armies (including supporting armies) or 2 naval
-    // units" — the defeated force is the main force plus its supporting armies.
+    // units" — only army counts as an army (an EC, Zouave or EF is not an army),
+    // and supporting armies from the committed support spaces count with the main
+    // force.  Kinds come from the live unit or its casualty record once eliminated.
     const support = loser === "attacker" ? battle.supportAttack : battle.supportDefense;
-    const forceSize = units.length + support.reduce((count, entry) => count + entry.units.length, 0);
-    if (forceSize >= 2) {
+    const allUnitIds = [
+      ...units,
+      ...support.reduce((ids, entry) => ids.concat(entry.units), [] as string[]),
+    ];
+    const casualtyKind = (id: string): string | undefined =>
+      battle.casualties?.[loser]?.find((record) => record.unitId === id)?.kind;
+    let armyCount = 0;
+    let navalCount = 0;
+    for (const id of allUnitIds) {
+      // `reviewStart` is snapshotted before the battle's units are removed; the
+      // casualty record keeps the kind of an eliminated counter too.
+      const kind = G.units[id]?.kind ?? battle.reviewStart?.units[id]?.kind ?? casualtyKind(id);
+      if (kind === undefined) continue;
+      if (isArmyKind(kind)) armyCount += 1;
+      else if (isNavalKind(kind)) navalCount += 1;
+    }
+    if (armyCount >= 2 || navalCount >= 2) {
       for (let step = 0; step < lossSteps; step += 1) {
         if (leader) applyGwMajorDecisiveDefeat(G, leader, battle.to, ctx);
         else if (loserPower) changeStability(G, loserPower, -1, ctx);

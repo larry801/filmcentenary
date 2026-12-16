@@ -15,7 +15,7 @@ import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {cpPlayability} from "./engine/playability";
-import {canPassNow, pass, playCard, playResponseCard} from "./moves";
+import {canPassNow, pass, playCard, playResponseCard, resolvePending} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "5"): Ctx => {
   let index = 0;
@@ -106,4 +106,26 @@ test("a CP play of the mandatory response does not resolve its event", () => {
   expect(G.wtt).toBe(wtt);
   expect(G.cpRemaining).toBe(2);
   expect(G.log.some((entry) => entry.key === "impulsiveRuler")).toBe(false);
+});
+
+test("A105 reaching WTT 5 forces the GW even if an A067 +2 crisis DRM is still pending", () => {
+  const G = fresh();
+  G.activePower = "OT";
+  G.wtt = 4;
+  // A067's response event leaves a +2 DRM on the next crisis roll.
+  G.flags.crisisDrm = 2;
+  G.flags.wttIncreasedTurn = G.turn;
+  expect(playResponseCard(G, makeCtx([5], seat("OT")), "IE-A105")).toBeUndefined();
+  // WTT reached 5 through A105: the Crisis Table decision opens.
+  expect(G.pending?.kind).toBe("crisis");
+  expect(resolvePending(G, makeCtx([5], seat("OT")), "roll")).toBeUndefined();
+  // The single drawn neutral (AU, from the rapid crisis result) chooses its side; the GW outbreak follows.
+  if (G.pending?.kind === "crisisAlliance") {
+    expect(resolvePending(G, makeCtx([], seat(G.pending.power)), G.pending.options[0].id)).toBeUndefined();
+  }
+  // Playbook #105: the GW occurs no matter the crisis roll; 5 with the
+  // stale +2 DRM would otherwise be an International Conference (GW inactive,
+  // WTT reset to 4). It stays active and the WTT is 5 (outbreak).
+  expect(G.gw?.active).toBe(true);
+  expect(G.wtt).toBe(5);
 });

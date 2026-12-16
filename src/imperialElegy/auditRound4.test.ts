@@ -154,24 +154,27 @@ describe("22.1.3 Italian unification", () => {
     expect(G.italyMpit).toEqual({te: 0, ta: 0, neutral: 1});
   });
 
-  test("a failed roll is not retried in the same turn", () => {
-    const G = fresh();
-    threeItalianKeys(G);
-    // roll = 1 + 3 SP keys = 4: below the 7 needed.
-    expect(checkItalianUnification(G, makeCtx([1]), "GE")).toBe(false);
-    expect(G.flags.italianUnificationRolledTurn).toBe(G.turn);
-    // Even a made roll is refused once the turn's roll has been spent.
-    expect(checkItalianUnification(G, makeCtx([6]), "GE")).toBe(false);
-    expect(G.persistent.italyUnified).toBeUndefined();
-  });
-
-  test("ending an action impulse runs the check", () => {
+  test("the 22.1.3 roll follows the Internal Italian War, not an action-impulse end", () => {
     const G = fresh();
     threeItalianKeys(G);
     beginAction(G, "GE");
     // Banked CP mark the impulse used, so the hand-limited pass rules do not apply.
     G.cpRemaining = 1;
     expect(pass(G, makeCtx([4], seat("GE")))).toBeUndefined();
+    // 22.1.3: the printed roll trigger is the Internal Italian War result, not
+    // the end of every action impulse; ending the impulse must not roll.
+    expect(G.persistent.italyUnified).toBeUndefined();
+  });
+
+  test("a failed 22.1.3 roll does not prevent the 22.1.4 wave roll in the same turn", () => {
+    const G = fresh();
+    threeItalianKeys(G);
+    // 22.1.3 roll: 1 + 3 SP keys = 4 < 7, no unification.
+    expect(checkItalianUnification(G, makeCtx([1]), "GE")).toBe(false);
+    // 22.1.4 Nationalist Wave is its own printed roll ("Roll for Italian Unification").
+    // A high roll (6 + WP/SP bonuses) must still be able to unify in the same turn.
+    G.flags.italianUnificationRolledTurn = G.turn;
+    expect(checkItalianUnification(G, makeCtx([6]), "GE")).toBe(true);
     expect(G.persistent.italyUnified).toBe(true);
   });
 });

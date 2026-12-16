@@ -333,6 +333,11 @@ describe("22.1 Italian Minor Power Table", () => {
       // succeed, which is exactly the state that used to re-open the decision.
       for (const space of spaces.slice(0, spaces.length - keep)) G.spaces[space].control = "GE";
       italyTable(G, makeCtx(6), "GE", {interactive: true});
+      if (G.pending?.kind === "italyDominatorDrm") {
+        // 22.1: the dominator is asked whether to apply the -2 DRM; decline so
+        // this 6 is the table roll (and the wave's own roll below is 1).
+        expect(resolvePending(G, makeCtx([6, 1], seat("GE")), "decline")).toBeUndefined();
+      }
       for (let guard = 0; G.pending?.kind === "italianNationalistWave" && guard < 4; guard += 1) {
         const answer = G.pending.context?.stage === "minor"
           ? ITALIAN_INTERNAL_WAR_POWERS[0]

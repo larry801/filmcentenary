@@ -123,6 +123,15 @@ const powerListBlock = (G: ImperialElegyState, power: Power, cardId: CardId): Pl
 };
 
 /**
+ * True when the card's printed power list allows `power` to play it (the
+ * "Playable by / cannot be played by" footer).  Used by the Modernization
+ * gift round (12.13.1): a card restricted away from the Ottoman player cannot
+ * be offered or accepted as OT's industrialization card.
+ */
+export const powerListAllows = (G: ImperialElegyState, power: Power, cardId: CardId): boolean =>
+  powerListBlock(G, power, cardId) !== "power-list";
+
+/**
  * A70 Papal Influence: "Playable by France and Austria; cannot be played after
  * Italy unifies." The unification check comes first for the specific reason.
  */

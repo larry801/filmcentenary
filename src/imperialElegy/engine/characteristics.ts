@@ -279,7 +279,8 @@ export type CardDrawSourceId =
   | "indiaUnstable"
   | "cityOfLight"
   | "tsrr"
-  | "britishBanking";
+  | "britishBanking"
+  | "colonialKeys";
 
 export interface CardDrawSource {
   id: CardDrawSourceId;
@@ -378,6 +379,20 @@ export const cardDrawModifier = (G: ImperialElegyState, power: Power): CardDrawM
   };
   if (isUK) {
     sources.push({id: "britishBanking", delta: 0, note: banking.note});
+  }
+
+  // Printed Colonial Keys track rewards (player displays): GE 4+ and FR 4+ each
+  // print +1 card; UK 14+ prints +1 card. The other powers have no card reward.
+  const colonialThreshold =
+    power === "GE" || power === "FR" ? 4 : power === "UK" ? 14 : Number.POSITIVE_INFINITY;
+  const colonialCardDelta = p.colonialKeys >= colonialThreshold ? 1 : 0;
+  if (colonialCardDelta > 0) {
+    delta += colonialCardDelta;
+    sources.push({
+      id: "colonialKeys",
+      delta: colonialCardDelta,
+      note: `Colonial Keys ${p.colonialKeys} >= ${colonialThreshold}: +1 card`,
+    });
   }
 
   return {
@@ -507,14 +522,16 @@ export const landBattleModifier = (
     const units = sideUnits(G, battle, side);
 
     if (power === "UK") {
-      if (hasUnitFlag(units, "firstArmy")) {
+      // 33.2: "Prior to the GW, the British 1st Army has an innate +1 DRM" —
+      // the bonus ends when the Great War begins.
+      if (!G.gw?.active && hasUnitFlag(units, "firstArmy")) {
         drm += 1;
         sources.push({
           id: "britishFirstArmy",
           drm: 1,
           side,
           origin: "national",
-          note: "British 1st Army: innate +1 DRM in the main force",
+          note: "British 1st Army: innate +1 DRM in the main force (pre-GW only)",
         });
       }
       if (p.indiaStable === false && hasUnitFlag(units, "indian")) {

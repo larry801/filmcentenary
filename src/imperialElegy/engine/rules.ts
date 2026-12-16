@@ -2097,6 +2097,8 @@ export const recomputeTracks = (
     if (!G.gw?.active) {
       const keyIndex = Math.max(0, Math.min(def.keyManpower.length - 1, p.territorialKeys));
       p.manpower = def.keyManpower[keyIndex] ?? p.manpower;
+      // FR Colonial Keys track 6+ prints "+1 MP".
+      if (power === "FR" && p.colonialKeys >= 6) p.manpower += 1;
       const secondary = def.secondaryKeyManpower ?? def.keyManpower;
       if (power === "UK") {
         const colonialIndex = Math.max(0, Math.min(secondary.length - 1, p.colonialKeys));

@@ -96,3 +96,14 @@ test("the final breakdown is public even though goals stay hidden during play", 
   ]);
   expect(opponent.result?.breakdown?.FR?.total).toBe(G.result?.breakdown?.FR?.total);
 });
+
+test("stabilityVp clamps an off-track stability value to the printed track", () => {
+  // 7.1: the track ends at box 6; an out-of-range legacy value must not read past the table.
+  const G = fresh();
+  G.powers.GE.stability = 6;
+  const six = stabilityVp(G, "GE");
+  G.powers.GE.stability = 7;
+  expect(stabilityVp(G, "GE")).toBe(six);
+  G.powers.GE.stability = 9;
+  expect(stabilityVp(G, "GE")).toBe(six);
+});

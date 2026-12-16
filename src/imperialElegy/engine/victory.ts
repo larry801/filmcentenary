@@ -284,9 +284,16 @@ export const scoreGoals = (G: ImperialElegyState): Record<Power, GoalScore[]> =>
   return result;
 };
 
+/** 2.2.1 special VP from the German Colonial Keys track (6+: +2 VPs). */
+export const colonialKeysVp = (G: ImperialElegyState, power: Power): number =>
+  power === "GE" && G.powers.GE.colonialKeys >= 6 ? 2 : 0;
+
 export const stabilityVp = (G: ImperialElegyState, power: Power): number => {
-  const effect = POWER_DEFS[power].stability[G.powers[power].stability];
-  return effect?.vp ?? 0;
+  // 7.1: the stability track has seven boxes (0-6); clamp like the player mat
+  // so an off-track legacy value cannot fall out of the table and read 0 VP.
+  const table = POWER_DEFS[power].stability;
+  const index = Math.max(0, Math.min(table.length - 1, G.powers[power].stability));
+  return table[index]?.vp ?? 0;
 };
 
 /**
@@ -304,18 +311,20 @@ export const scoreBreakdowns = (G: ImperialElegyState): Record<Power, ScoreBreak
     // 25.5 scores the outbreak goals with the stability modifier of that moment;
     // keep the snapshot so later stability changes do not rewrite that score.
     const stability = state.outbreakStabilityVp ?? stabilityVp(G, power);
+    const colonialVp = colonialKeysVp(G, power);
     const secondRomeVp = power === "RU" && scoresControl(G, "istanbul", "RU") ? 2 : 0;
     const war = G.gw;
     const gwVictoryBonus = war?.victor && war[war.victor].includes(power) && !state.eliminated &&
       war.neutrals.some((neutral) => !G.powers[neutral].eliminated) && !altGwVictoryOnly(G) && !isNoGwScenario(G)
       ? 4 - war.turn : 0;
-    const total = state.vp + goals.reduce((sum, entry) => sum + entry.vp, 0) + stability + secondRomeVp + gwVictoryBonus;
+    const total = state.vp + goals.reduce((sum, entry) => sum + entry.vp, 0) + stability + colonialVp + secondRomeVp + gwVictoryBonus;
     return [power, {
       bankedVp: state.vp,
       bankedGoals,
       bankedSecondRomeVp,
       goals,
       stabilityVp: stability,
+      colonialVp,
       secondRomeVp,
       gwVictoryBonus,
       total,

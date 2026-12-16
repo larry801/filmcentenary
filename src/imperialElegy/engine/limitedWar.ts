@@ -1585,13 +1585,10 @@ export const warAllPassed = (war: WarState | null = null): boolean => {
   return belligerents.length > 0 && belligerents.every((power) => war.passed.includes(power));
 };
 
-/** 15.0: ending a paid action hands over the impulse even with more than 2 CP left. */
+/** 15.0: "Players can only pass if their war budget is ≤ 2."  Ending a paid action hands over the impulse even with more than 2 CP left; a power that has not acted keeps its duty to act at budget > 2, whether it holds land or only naval units. */
 export const warPassBudgetBlocked = (G: ImperialElegyState, power: Power): boolean =>
   G.powers[power].flags.warCpSpentThisImpulse !== true && G.flags.italyImpulse !== true &&
-  (G.war?.budgets[power] ?? 0) > 2 &&
-  (G.powers[power].reserves.length > 0 || Object.values(G.units).some(
-    (unit) => unit.owner === power && !unit.naval && unit.steps > 0,
-  ));
+  (G.war?.budgets[power] ?? 0) > 2;
 
 /** 15.0 — only the holder may end its impulse during the maneuver; after a 15.5 surrender any belligerent may settle. */
 export const canPassWarImpulse = (

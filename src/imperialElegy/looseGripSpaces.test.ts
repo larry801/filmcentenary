@@ -10,7 +10,7 @@ import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {playCard} from "./moves";
+import {playCard, resolvePending} from "./moves";
 import {eventPlayability} from "./engine/playability";
 
 const makeCtx = (playerID: string | null = "0"): Ctx =>
@@ -47,85 +47,109 @@ const playLooseGrip = (G: ImperialElegyState, power: Power): Ctx => {
 
 const NAMED = ["tripoli", "benghazi", "tunisia"] as const;
 
-describe("A79 Loose Grip takes every named Ottoman space", () => {
-  test("all three Ottoman spaces change hands in one deterministic play", () => {
+const resolveGrip = (G: ImperialElegyState, ctx: Ctx, choice: "0" | "1"): void => {
+  expect(G.pending?.kind).toBe("eventChoice");
+  expect(resolvePending(G, ctx, `opt${choice}`)).toBeUndefined();
+  expect(G.pending).toBeNull();
+};
+
+describe("A79 Loose Grip offers one of the two printed event options", () => {
+  test("choosing Libya takes Tripoli and Benghazi, never Tunisia", () => {
     const G = fresh();
     G.powers.GE.unified = true;
     for (const id of NAMED) G.spaces[id].control = "OT";
 
-    playLooseGrip(G, "GE");
+    const ctx = playLooseGrip(G, "GE");
+    resolveGrip(G, ctx, "0");
 
-    expect(G.pending).toBeNull();
-    for (const id of NAMED) expect(G.spaces[id].control).toBe("GE");
+    expect(G.spaces.tripoli.control).toBe("GE");
+    expect(G.spaces.benghazi.control).toBe("GE");
+    expect(G.spaces.tunisia.control).toBe("OT");
     const entries = G.log.filter((entry) => entry.key === "looseGrip");
-    expect(entries.map((entry) => entry.args?.space)).toEqual([...NAMED]);
+    expect(entries.map((entry) => entry.args?.space)).toEqual(["tripoli", "benghazi"]);
     expect(G.discard).toContain("IE-A079");
     expect(G.removed).not.toContain("IE-A079");
   });
 
-  test("only the still-Ottoman spaces are taken", () => {
+  test("choosing Tunisia takes only Tunisia", () => {
+    const G = fresh();
+    G.powers.GE.unified = true;
+    for (const id of NAMED) G.spaces[id].control = "OT";
+
+    const ctx = playLooseGrip(G, "GE");
+    resolveGrip(G, ctx, "1");
+
+    expect(G.spaces.tunisia.control).toBe("GE");
+    expect(G.spaces.tripoli.control).toBe("OT");
+    expect(G.spaces.benghazi.control).toBe("OT");
+    const entries = G.log.filter((entry) => entry.key === "looseGrip");
+    expect(entries.map((entry) => entry.args?.space)).toEqual(["tunisia"]);
+  });
+
+  test("Libya only takes its still-Ottoman spaces", () => {
     const G = fresh();
     G.powers.GE.unified = true;
     G.spaces.tripoli.control = "OT";
     G.spaces.benghazi.control = "FR";
     G.spaces.tunisia.control = "OT";
 
-    playLooseGrip(G, "GE");
+    const ctx = playLooseGrip(G, "GE");
+    resolveGrip(G, ctx, "0");
 
     expect(G.spaces.tripoli.control).toBe("GE");
-    // 3.4.4 (round-5 audit): the Tripoli holder always controls Benghazi, so
-    // taking Tripoli carries Benghazi with it even though A79's own list
-    // names only the still-Ottoman spaces.
+    // 3.4.4: the Tripoli holder always controls Benghazi.
     expect(G.spaces.benghazi.control).toBe("GE");
-    expect(G.spaces.tunisia.control).toBe("GE");
+    expect(G.spaces.tunisia.control).toBe("OT");
     const entries = G.log.filter((entry) => entry.key === "looseGrip");
-    expect(entries.map((entry) => entry.args?.space)).toEqual(["tripoli", "tunisia"]);
+    expect(entries.map((entry) => entry.args?.space)).toEqual(["tripoli"]);
   });
 
-  test("a UK play takes the spaces for the UK", () => {
+  test("a UK play takes the chosen spaces for the UK", () => {
     const G = fresh();
     for (const id of NAMED) G.spaces[id].control = "OT";
 
-    playLooseGrip(G, "UK");
+    const ctx = playLooseGrip(G, "UK");
+    resolveGrip(G, ctx, "1");
 
-    for (const id of NAMED) expect(G.spaces[id].control).toBe("UK");
+    expect(G.spaces.tunisia.control).toBe("UK");
+    expect(G.spaces.tripoli.control).toBe("OT");
   });
 
   test("nothing Ottoman left removes the card from the game", () => {
     const G = fresh();
     for (const id of NAMED) G.spaces[id].control = "FR";
 
-    playLooseGrip(G, "UK");
+    const ctx = playLooseGrip(G, "UK");
+    resolveGrip(G, ctx, "0");
 
     expect(G.removed).toContain("IE-A079");
-    // The removed card must not also sit in the discard pile (a later
-    // reshuffle would otherwise deal it again).
     expect(G.discard).not.toContain("IE-A079");
     for (const id of NAMED) expect(G.spaces[id].control).toBe("FR");
     expect(G.log.some((entry) => entry.key === "looseGripRemoved")).toBe(true);
-    expect(G.pending).toBeNull();
   });
 
-  test("Tunisia alone keeps the card in play and in the discard", () => {
+  test("Tunisia alone can be taken on its option; the card goes to the discard", () => {
     const G = fresh();
     G.spaces.tripoli.control = "FR";
     G.spaces.benghazi.control = "FR";
     G.spaces.tunisia.control = "OT";
 
-    playLooseGrip(G, "UK");
+    const ctx = playLooseGrip(G, "UK");
+    resolveGrip(G, ctx, "1");
 
     expect(G.spaces.tunisia.control).toBe("UK");
     expect(G.removed).not.toContain("IE-A079");
     expect(G.discard).toContain("IE-A079");
   });
 
-  test("Libya alone keeps the card in play and in the discard", () => {
+  test("Libya alone can be taken on its option; Tunisia stays French", () => {
     const G = fresh();
     G.spaces.tripoli.control = "OT";
     G.spaces.benghazi.control = "OT";
     G.spaces.tunisia.control = "FR";
 
-    playLooseGrip(G, "UK");
+    const ctx = playLooseGrip(G, "UK");
+    resolveGrip(G, ctx, "0");
 
     expect(G.spaces.tripoli.control).toBe("UK");
     expect(G.spaces.benghazi.control).toBe("UK");

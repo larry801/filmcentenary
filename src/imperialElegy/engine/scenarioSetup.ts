@@ -320,10 +320,18 @@ export const spendBuildPoint = (
   if (!ledger) return false;
   const remaining = ledger.remaining?.[power] ?? 0;
   if (remaining <= 0) return false;
+  // 7.1: stability ranges from 6 to 0 and the player board has seven boxes;
+  // industry is bounded by the power display's printed boxes. A build point
+  // cannot push either track past its last box.
+  const maxStability = 6;
+  const maxIndustry = POWER_DEFS[power].industryCards.length - 1;
+  const current = G.powers[power];
+  if (field === "stability" && current.stability >= maxStability) return false;
+  if (field === "industry" && current.industry >= maxIndustry) return false;
   ledger.remaining[power] = remaining - 1;
   ledger.spends.push({power, field});
-  if (field === "stability") G.powers[power].stability += 1;
-  else G.powers[power].industry += 1;
+  if (field === "stability") current.stability += 1;
+  else current.industry += 1;
   log(G, power, "gwBuildPointSpent", {field, remaining: remaining - 1});
   return true;
 };
@@ -333,14 +341,23 @@ export const openGwBuildPointDecision = (G: ImperialElegyState, ctx?: Ctx): bool
   for (const power of POWERS) {
     const remaining = buildPointsRemaining(G, power);
     if (remaining <= 0) continue;
+    const p = G.powers[power];
+    const maxIndustry = POWER_DEFS[power].industryCards.length - 1;
+    const options = [];
+    // 7.1: only tracks that still have a printed box to step into are offered.
+    if (p.stability < 6) options.push(option("stability", "Increase stability by 1", undefined, false, "稳定度 +1"));
+    if (p.industry < maxIndustry) options.push(option("industry", "Increase industry by 1", undefined, false, "工业 +1"));
+    if (options.length === 0) {
+      // No printed box left on either track: the build points have no legal
+      // use, so drop them rather than open an answerless decision.
+      G.buildPoints!.remaining[power] = 0;
+      continue;
+    }
     openDecision(G, ctx, decision(
       "gwBuildPoint",
       power,
       `Spend a build point (${remaining} left) on stability or industry`,
-      [
-        option("stability", "Increase stability by 1", undefined, false, "稳定度 +1"),
-        option("industry", "Increase industry by 1", undefined, false, "工业 +1"),
-      ],
+      options,
       undefined,
       undefined,
       `花费 1 个建设点（剩余 ${remaining}）提升稳定或工业`,

@@ -311,4 +311,31 @@ describe("OT-11 Modernization — 12.13.1 offer round", () => {
       expect(cardById(card as never).kind).not.toBe("home");
     }
   });
+
+  test("A21 National Railroad cannot be offered: its printed list excludes OT", () => {
+    const G = setup("OT", "IE-H-OT-11");
+    for (const power of POWERS) if (power !== "OT") G.powers[power].hand = [];
+    G.powers.UK.hand = ["IE-A021"];
+    G.powers.FR.hand = ["IE-A029"];
+    playCard(G, makeCtx(seatOf("OT")), "IE-H-OT-11", "event");
+    // Several seats hold cards; offer round goes by seat order; GE, FR, AU, RU, UK.
+    const offers: string[] = [];
+    for (let guard = 0; G.pending && guard < 12; guard += 1) {
+      const step = G.pending;
+      const stage = step.context?.stage;
+      const options = step.options.map((o) => o.id);
+      if (stage === "offer") {
+        offers.push(...options.filter((id) => id.startsWith("offer:")));
+        const pick = options.find((id) => id.startsWith("offer:")) ?? options[0];
+        answer(G, step.power, pick);
+      } else if (stage === "accept") {
+        answer(G, step.power, options[0]);
+      } else {
+        break;
+      }
+    }
+    expect(offers).not.toContain("offer:IE-A021");
+    expect(G.powers.OT.industryCard).not.toBe("IE-A021");
+    expect(G.powers.UK.hand).toContain("IE-A021");
+  });
 });
