@@ -142,6 +142,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         G.pendingBattle && ownerOf(G, G.pendingBattle.responding) === playerID ? G.pendingBattle.responding :
         G.pendingBetrothal && ownerOf(G, G.pendingBetrothal.target) === playerID ? G.pendingBetrothal.target :
         G.pendingForeignWar && ownerOf(G, G.pendingForeignWar.power) === playerID ? G.pendingForeignWar.power :
+        G.pendingIrishLoss && ownerOf(G, G.pendingIrishLoss.power) === playerID ? G.pendingIrishLoss.power :
         G.pendingRebelMove && ownerOf(G, G.pendingRebelMove.power) === playerID ? G.pendingRebelMove.power :
         G.pendingMinorWarDeclarations && ownerOf(G, G.pendingMinorWarDeclarations.remaining[0]) === playerID ? G.pendingMinorWarDeclarations.remaining[0] :
         G.pendingMinorIntervention && ownerOf(G, G.pendingMinorIntervention.remaining[0]) === playerID ? G.pendingMinorIntervention.remaining[0] : undefined;
@@ -221,7 +222,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         const tab = switchToTab(G.activePower);
         return tab === undefined ? base : `${base} ${tab}`;
     };
-    const canAct = myTurn && phase === "action" && !G.pendingNavalMoves && !G.pendingNavalOrder && !G.pendingPolishElection && !G.pendingEspionage && !G.pendingBattle && !G.pendingWithdraw && !G.pendingContinue && !G.pendingActivation && !G.pendingMinorWarDeclarations && !G.pendingMinorIntervention && !G.pendingCardEvent && !G.pendingTutorialEvent && !G.pendingPiracy && !G.pendingAction && !G.pendingIntercept && !G.pendingAbjuration && !G.gregorianResponse && !G.pendingBeacon && !G.pendingInterceptionOrder && !G.pendingCityRebels && !G.pendingTribute && !G.pendingMutiny && !G.pendingReliefSplit && !G.pendingRebelMove && !G.pendingForeignWar &&
+    const canAct = myTurn && phase === "action" && !G.pendingNavalMoves && !G.pendingNavalOrder && !G.pendingPolishElection && !G.pendingEspionage && !G.pendingBattle && !G.pendingWithdraw && !G.pendingContinue && !G.pendingActivation && !G.pendingMinorWarDeclarations && !G.pendingMinorIntervention && !G.pendingCardEvent && !G.pendingTutorialEvent && !G.pendingPiracy && !G.pendingAction && !G.pendingIntercept && !G.pendingAbjuration && !G.gregorianResponse && !G.pendingBeacon && !G.pendingInterceptionOrder && !G.pendingCityRebels && !G.pendingTribute && !G.pendingMutiny && !G.pendingReliefSplit && !G.pendingRebelMove && !G.pendingIrishLoss && !G.pendingForeignWar &&
             !G.pendingNavigation && !G.pendingGouvernante && !G.pendingNostradamus && !G.pendingBlackQueen && !G.pendingTreasureFleet && !G.pendingConversion && !G.pendingScienceTreasure;
     const vqCombatRetrieve = virginQueenCombatRetrieveOptions(G, playerID);
 
@@ -575,7 +576,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
 
     const pendingPower = G.pendingPolishElection?.remaining[0] ?? G.gregorianResponse?.responder ?? G.pendingBeacon?.defender ?? G.pendingInterceptionOrder?.defender ?? G.pendingIntercept?.defender ?? actionResponder ?? piracyResponder ??
         G.pendingNavigation?.holder ?? G.pendingGouvernante?.chooser ?? G.pendingNostradamus?.power ?? G.pendingBlackQueen?.power ?? G.pendingTreasureFleet?.power ??
-        G.pendingEspionage?.responding ?? G.pendingTribute?.target ?? G.pendingCardEvent?.responding ?? G.pendingTutorialEvent?.responding ?? G.pendingBattle?.responding ?? G.pendingWithdraw?.defender ?? G.pendingContinue?.power ?? G.pendingActivation?.ally ?? G.pendingBetrothal?.target ?? G.pendingRebelMove?.power ??
+        G.pendingEspionage?.responding ?? G.pendingTribute?.target ?? G.pendingCardEvent?.responding ?? G.pendingTutorialEvent?.responding ?? G.pendingBattle?.responding ?? G.pendingWithdraw?.defender ?? G.pendingContinue?.power ?? G.pendingActivation?.ally ?? G.pendingBetrothal?.target ?? G.pendingIrishLoss?.power ?? G.pendingRebelMove?.power ??
         G.pendingReliefSplit?.power ?? G.pendingForeignWar?.power ?? G.pendingMinorWarDeclarations?.remaining[0] ?? G.pendingMinorIntervention?.remaining[0] ??
         cityRebelsOwner ??
         G.pendingMutiny?.owner ??

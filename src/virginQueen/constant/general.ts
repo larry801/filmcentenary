@@ -1417,6 +1417,12 @@ export interface VQGame {
      */
     pendingRebelMove?: {power: Power; space: string; minor: MinorPower};
     /**
+     * #57 FAQ: after Ireland allies, England removes half (rounded down) of
+     * the combined Dublin + Kinsale regulars, then mercenaries, in any
+     * combination across the two spaces.  Each move takes one unit.
+     */
+    pendingIrishLoss?: {power: Power; regular: number; merc: number};
+    /**
      * Winter attrition losses awaiting the owner's choice of unit type. The
      * automatic result is already on the board; the Card Draw choice stage may
      * swap it, and ending the turn keeps the automatic composition. A stack
@@ -1465,6 +1471,8 @@ export interface VQGame {
      */
     patronagePreference?: Partial<Record<Power, "vp" | "bonus">>;
     spanishRoadAvailable?: boolean;
+    /** Impulse in which #3's special move may still be used. */
+    spanishRoadImpulse?: number;
     /** Army leaders in a besieged space at the start of this impulse (#3 FAQ). */
     leadersBesiegedAtImpulse?: {impulse: number; leaders: string[]};
     /** Beacon Fires: next interception by this power succeeds and gains +2 dice. */

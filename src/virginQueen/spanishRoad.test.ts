@@ -34,13 +34,27 @@ describe("Spanish Road (card #3)", () => {
 
         expect(playCard(G, context(), {cardId: "vq-003", asEvent: true})).toBeUndefined();
         expect(G.spanishRoadAvailable).toBe(true);
+        expect(G.spanishRoadImpulse).toBe(G.impulse);
         expect(G.spaces.milan.land.spain.regular).toBe(3);
 
         expect(spanishRoadMove(G, context(), {to: "genoa", units: {regular: 2}})).toBeUndefined();
 
         expect(G.spanishRoadAvailable).toBeUndefined();
+        expect(G.spanishRoadImpulse).toBeUndefined();
         expect(landCount(G.spaces.genoa.land.spain)).toBe(3);
         expect(G.spaces.milan.land.spain.regular).toBe(1);
+    });
+
+    it("expires the prepared move with the impulse that played the event", () => {
+        const G = ready();
+        G.spaces.genoa.control = "spain";
+
+        expect(playCard(G, context(), {cardId: "vq-003", asEvent: true})).toBeUndefined();
+        const before = landCount(G.spaces.genoa.land.spain);
+        G.impulse += 1;
+
+        expect(spanishRoadMove(G, context(), {to: "genoa", units: {regular: 1}})).toBe("INVALID_MOVE");
+        expect(landCount(G.spaces.genoa.land.spain)).toBe(before);
     });
 
     it("is playable only while Milan is Spanish, not besieged and not in unrest", () => {

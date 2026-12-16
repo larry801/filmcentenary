@@ -38,6 +38,9 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
         return "请先决定是否重掷宝藏船队出现海域的骰子。";
     }
     if (G.pendingRebelMove && move !== "chooseRebelMove") return "请先完成叛军移动。";
+    if (G.pendingIrishLoss !== undefined && move !== "chooseIrishLoss") {
+        return "请先完成爱尔兰叛乱中英格兰的损失分配。";
+    }
     // Rules 24.2 step 2 / 9.4 step 4: the powers answering these diplomacy
     // windows block play until each has chosen.
     if (G.pendingMinorWarDeclarations !== undefined && move !== "respondMinorWarDeclaration") {

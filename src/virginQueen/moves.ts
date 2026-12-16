@@ -145,6 +145,7 @@ import {
     hreReligiousPreferenceRequired,
     inFrenchReligiousArea,
     cityRebelsReceiver,
+    irishRebelMoveTargets,
     isCityRebelsTarget,
     isFortifiedSpace,
     isDutchTwoColorSpace,
@@ -470,13 +471,14 @@ const resolveMinorDiplomacyCard = (G: VQGame, ctx: Ctx, p: Power, def: CardDef, 
         awardMinorInfluence(G, p, "ireland", 2);
         resolveMinorDiplomacy(G, ctx, "ireland");
         if (POWERS.some((major) => G.powers[major].alliedMinors.includes("ireland"))) {
-            for (const id of ["dublin", "kinsale"]) {
-                const units = G.spaces[id]?.land.england;
-                if (units !== undefined) {
-                    if (units.regular > 0) units.regular -= Math.max(1, Math.floor(units.regular / 2));
-                    if (units.merc > 0) units.merc -= Math.max(1, Math.floor(units.merc / 2));
-                }
-            }
+            // Scenario Book FAQ #57: count the COMBINED regulars in Dublin and
+            // Kinsale, halve that total (rounding down) and let England choose
+            // the distribution between the two spaces.  Then repeat for
+            // mercenaries (no per-space minimum one).
+            const dublin = G.spaces.dublin?.land.england;
+            const kinsale = G.spaces.kinsale?.land.england;
+            const regular = Math.floor(((dublin?.regular ?? 0) + (kinsale?.regular ?? 0)) / 2);
+            const merc = Math.floor(((dublin?.merc ?? 0) + (kinsale?.merc ?? 0)) / 2);
             const ulster = G.spaces.ulster;
             ulster.land = {};
             ulster.leaders = [];
@@ -488,11 +490,36 @@ const resolveMinorDiplomacyCard = (G: VQGame, ctx: Ctx, p: Power, def: CardDef, 
             addLandFromPool(G, "ulster", "ireland", "regular", 3);
             pushLog(G, "Ireland rises: Ulster is cleared and 3 Irish rebels are placed.");
             const ally = POWERS.find((major) => G.powers[major].alliedMinors.includes("ireland"));
-            if (ally !== undefined) {
-                G.pendingRebelMove = {power: ally, space: "ulster", minor: "ireland"};
-                const allyOwner = ownerOf(G, ally);
-                if (allyOwner !== undefined) {
-                    eventsOf(ctx).setActivePlayers({value: {[allyOwner]: "rebelMoveChoice"}});
+            const englandOwner = ownerOf(G, "england");
+            if (regular + merc > 0 && englandOwner !== undefined) {
+                // England's loss choice comes before the Irish free move.
+                delete G.pendingRebelMove;
+                G.pendingIrishLoss = {power: "england", regular, merc};
+                eventsOf(ctx).setActivePlayers({value: {[englandOwner]: "irishLossChoice"}});
+                pushLog(G, `Ireland rises: England must remove ${regular} regular(s) and ${merc} mercenary(ies) from Dublin/Kinsale.`);
+            } else {
+                if (regular + merc > 0) {
+                    // No seat controls England: remove Dublin first, then Kinsale.
+                    for (const kind of ["regular", "merc"] as const) {
+                        let left = kind === "regular" ? regular : merc;
+                        for (const id of ["dublin", "kinsale"]) {
+                            const units = G.spaces[id]?.land.england;
+                            if (units === undefined) continue;
+                            const take = Math.min(left, units[kind]);
+                            units[kind] -= take;
+                            left -= take;
+                            cleanupLand(G, id, "england");
+                            if (left === 0) break;
+                        }
+                    }
+                    pushLog(G, `England has no seat; removed ${regular} regular(s) and ${merc} mercenary(ies) from Dublin/Kinsale.`);
+                }
+                if (ally !== undefined) {
+                    G.pendingRebelMove = {power: ally, space: "ulster", minor: "ireland"};
+                    const allyOwner = ownerOf(G, ally);
+                    if (allyOwner !== undefined) {
+                        eventsOf(ctx).setActivePlayers({value: {[allyOwner]: "rebelMoveChoice"}});
+                    }
                 }
             }
         }
@@ -1112,13 +1139,21 @@ const resolveFoxesBook = (G: VQGame, ctx: Ctx, target?: string): void => {
     const englishAll = SPACES.filter((space) => space.area === "england");
     const catholicCount = englishAll.filter((space) => G.spaces[space.id].religion === "catholic").length;
     const canConvert = Math.max(0, Math.min(2, catholicCount - 1));
-    const english = englishAll.filter((space) => G.spaces[space.id].religion === "catholic").slice(0, canConvert);
-    for (const space of english) G.spaces[space.id].religion = "protestant";
+    const tokens = target?.split(":").filter((token) => token !== "") ?? [];
+    // The player chooses which English Catholic spaces flip.  The old
+    // card-order default is only kept for callers that supply no English
+    // target at all (headless tests and legacy clients).
+    const chosenEnglish = [...new Set(tokens.filter((id) =>
+        englishAll.some((space) => space.id === id)))];
+    const english = (chosenEnglish.length > 0 ? chosenEnglish : englishAll
+        .filter((space) => G.spaces[space.id].religion === "catholic").map((space) => space.id))
+        .slice(0, canConvert);
+    for (const id of english) G.spaces[id].religion = "protestant";
     pushLog(G, `Foxe's Book of Martyrs converts ${english.length} English Catholic space(s).`);
     // Printed text: a total of 5 attempts across France, the Netherlands and
     // Scotland, resolved as one conversion batch.  An explicit area target
     // focuses the attempts there.
-    const requested = target?.split(":").filter((id): id is ReligionArea =>
+    const requested = tokens.filter((id): id is ReligionArea =>
         id === "france" || id === "netherlands" || id === "scotland") ?? [];
     const areas: ReligionArea[] = requested.length > 0 ? requested : ["france", "netherlands", "scotland"];
     resolveConversions(G, ctx, "protestant", "protestant", areas, 5);
@@ -1154,8 +1189,13 @@ const resolveCouncilOfTroubles = (G: VQGame, ctx: Ctx, target?: string): void =>
     // Printed text: the three spaces must be under Protestant political
     // control, have no garrison, and be **not keys**; unrest does not matter.
     const eligible = councilOfTroublesTargets(G);
-    const requested = target?.split(":").filter((id) => eligible.includes(id)) ?? [];
-    const targets = (requested.length > 0 ? requested : eligible).slice(0, 3);
+    // The card says Spain MAY take up to three spaces, so an explicit empty
+    // selection ("none") must take nothing instead of falling back to the
+    // automatic first-three choice.
+    const requested = target === undefined || target === "none" ? [] :
+        [...new Set(target.split(":").filter((id) => eligible.includes(id)))];
+    const targets = target === undefined ? eligible.slice(0, 3) :
+        (target === "none" ? [] : requested.slice(0, 3));
     for (const id of targets) G.spaces[id].control = "spain";
     G.powers.protestant.marriageCardModifier = (G.powers.protestant.marriageCardModifier ?? 0) + 1;
     pushLog(G, `Council of Troubles converts the Netherlands and takes ${targets.length} space(s); the Protestant gains a +1 Card marker.`);
@@ -1332,7 +1372,9 @@ export const chooseRebelMove = (G: VQGame, ctx: Ctx, args: {to: string}): void |
         pushLog(G, `${powerLabel(pending.power)} declines to move ${minor} rebels.`);
         return;
     }
-    if (!landNeighbors(from).some((n) => n.id === args.to)) return INVALID_MOVE;
+    // Rule 24.2 step 6: this free move is limited to Ulster -> Dublin and
+    // must be permissible under the current diplomatic status.
+    if (!irishRebelMoveTargets(G).includes(args.to)) return INVALID_MOVE;
     const source = G.spaces[from]?.land[minor];
     if (source === undefined || landCount(source) === 0) return INVALID_MOVE;
     const stack = {...source};
@@ -1346,6 +1388,41 @@ export const chooseRebelMove = (G: VQGame, ctx: Ctx, args: {to: string}): void |
     delete G.pendingRebelMove;
     eventsOf(ctx).endStage();
     pushLog(G, `${minor} rebels move from ${from} to ${args.to}.`);
+};
+
+/**
+ * #57 FAQ: England removes the halved Dublin+Kinsale losses in any
+ * combination, one chosen unit per move.  After the last loss the Irish free
+ * move opens for the allied major.
+ */
+export const chooseIrishLoss = (
+    G: VQGame, ctx: Ctx, args: {space: "dublin" | "kinsale"; kind: "regular" | "merc"},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingIrishLoss;
+    if (pending === undefined || ctx.playerID !== ownerOf(G, pending.power)) return INVALID_MOVE;
+    if (args.space !== "dublin" && args.space !== "kinsale") return INVALID_MOVE;
+    if (args.kind !== "regular" && args.kind !== "merc") return INVALID_MOVE;
+    if (pending[args.kind] <= 0) return INVALID_MOVE;
+    const stack = G.spaces[args.space]?.land.england;
+    if (stack === undefined || stack[args.kind] <= 0) return INVALID_MOVE;
+    stack[args.kind] -= 1;
+    pending[args.kind] -= 1;
+    cleanupLand(G, args.space, "england");
+    if (pending.regular === 0 && pending.merc === 0) {
+        delete G.pendingIrishLoss;
+        const ally = POWERS.find((major) => G.powers[major].alliedMinors.includes("ireland"));
+        if (ally === undefined) {
+            eventsOf(ctx).endStage();
+            return;
+        }
+        G.pendingRebelMove = {power: ally, space: "ulster", minor: "ireland"};
+        const allyOwner = ownerOf(G, ally);
+        if (allyOwner !== undefined) {
+            eventsOf(ctx).setActivePlayers({value: {[allyOwner]: "rebelMoveChoice"}});
+        } else {
+            eventsOf(ctx).endStage();
+        }
+    }
 };
 
 /**
@@ -1380,6 +1457,7 @@ const resolveSpanishRoad = (G: VQGame, target?: string): void => {
     }
     addLandFromPool(G, "milan", "spain", "regular", 1);
     G.spanishRoadAvailable = true;
+    G.spanishRoadImpulse = G.impulse;
     pushLog(G, "Spain adds a regular in Milan and prepares a Spanish Road move.");
     // Printed text: "and may move one army leader from any space to Milan."
     const leaderId = spanishRoadLeaderId(target);
@@ -1394,6 +1472,7 @@ const resolveSpanishRoad = (G: VQGame, target?: string): void => {
 
 export const spanishRoadMove = (G: VQGame, ctx: Ctx, args: {to: string; units?: Partial<LandStack>; leaders?: string[]}): void | typeof INVALID_MOVE => {
     if (ctx.phase !== "action" || power(G, ctx) !== "spain" || G.spanishRoadAvailable !== true ||
+        G.spanishRoadImpulse !== G.impulse ||
         G.spaces[args.to] === undefined || !friendlyControlled(G, "spain", args.to) ||
         spanishRoadMilanIssue(G) !== undefined) return INVALID_MOVE;
     const source = G.spaces.milan.land.spain;
@@ -1413,6 +1492,7 @@ export const spanishRoadMove = (G: VQGame, ctx: Ctx, args: {to: string; units?: 
     if (landCount(source) === 0) delete G.spaces.milan.land.spain;
     moveLeaders(G, "milan", args.to, leaders);
     delete G.spanishRoadAvailable;
+    delete G.spanishRoadImpulse;
     pushLog(G, `Spain uses the Spanish Road from Milan to ${SPACE_BY_ID[args.to].name}.`);
 };
 
@@ -2428,10 +2508,29 @@ const resolveEloquentAmbassador = (G: VQGame, ctx: Ctx, p: Power, target?: strin
 
 const resolveDiplomaticFauxPas = (G: VQGame, target?: string): void => {
     if (target === undefined) return;
-    const [targetPower, preferred] = target.split(":");
+    const [targetPower, ...rest] = target.split(":");
     if (!isPower(targetPower)) return;
     let remaining = 5;
     const influences = G.powers[targetPower].influence;
+    const explicit = rest.length > 0 && rest.every((token) => token.includes("="));
+    if (explicit) {
+        // The event card player chooses exactly which influence tracks lose
+        // points (up to five in total), not just which track is tried first.
+        let removed = 0;
+        for (const token of rest) {
+            const [minor, raw] = token.split("=");
+            const amount = Number(raw);
+            if (!(minor in MINOR_DIPLOMACY) || !Number.isFinite(amount) || amount <= 0) continue;
+            const take = Math.min(remaining, Math.floor(amount), influences[minor as MinorPower] ?? 0);
+            influences[minor as MinorPower] = (influences[minor as MinorPower] ?? 0) - take;
+            remaining -= take;
+            removed += take;
+            if (remaining === 0) break;
+        }
+        pushLog(G, `Diplomatic Faux Pas removes ${removed} influence from ${powerLabel(targetPower)}.`);
+        return;
+    }
+    const preferred = rest[0];
     const minors = Object.keys(influences) as MinorPower[];
     minors.sort((a, b) => (a === preferred ? 0 : 1) - (b === preferred ? 0 : 1) ||
         (influences[b] ?? 0) - (influences[a] ?? 0));
@@ -2847,6 +2946,12 @@ export const startActionTurn = (G: VQGame, ctx: Ctx): void => {
         if (p === "england") delete G.hawkinsBonus;
     }
     G.impulse += 1;
+    // #3's special deployment belongs to the impulse that played the event;
+    // it expires when the next action turn begins.
+    if (G.spanishRoadImpulse !== G.impulse) {
+        delete G.spanishRoadAvailable;
+        delete G.spanishRoadImpulse;
+    }
     // Card #3 FAQ: a leader whose space is under siege at the start of the
     // impulse may not be recalled to Milan, even if the siege is later lifted.
     G.leadersBesiegedAtImpulse = {
@@ -5044,10 +5149,11 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
     }
     if (args.asEvent === true && cardHandler === "councilOfTroubles") {
         if (councilOfTroublesSpanishUnits(G) < 5) return INVALID_MOVE;
-        if (args.target !== undefined) {
+        if (args.target !== undefined && args.target !== "none") {
             const eligible = councilOfTroublesTargets(G);
             const requested = args.target.split(":").filter((id) => id !== "");
-            if (requested.length === 0 || requested.some((id) => !eligible.includes(id))) return INVALID_MOVE;
+            if (requested.length === 0 || requested.length > 3 || new Set(requested).size !== requested.length ||
+                requested.some((id) => !eligible.includes(id))) return INVALID_MOVE;
         }
     }
     if (args.asEvent === true && cardHandler === "taxisFamilyCourier") {
@@ -5103,7 +5209,65 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         if (p !== "protestant" || !canPlayParisMass(G)) return INVALID_MOVE;
         const region = parisMassRegion();
         const requested = args.target?.split(":").filter((id) => id !== "") ?? [];
-        if (args.target !== undefined && (requested.length === 0 || requested.some((id) => !region.includes(id)))) return INVALID_MOVE;
+        if (args.target !== undefined && (requested.length === 0 || requested.length > 3 ||
+            new Set(requested).size !== requested.length || requested.some((id) => !region.includes(id)))) return INVALID_MOVE;
+    }
+    if (args.asEvent === true && cardHandler === "foxesBookOfMartyrs") {
+        const tokens = args.target?.split(":").filter((token) => token !== "") ?? [];
+        const english = tokens.filter((id) => SPACES.some((space) => space.id === id && space.area === "england"));
+        const areas = tokens.filter((token) => token === "france" || token === "netherlands" || token === "scotland");
+        if (english.length + areas.length !== tokens.length || new Set(tokens).size !== tokens.length) return INVALID_MOVE;
+        const englishAll = SPACES.filter((space) => space.area === "england");
+        const catholicCount = englishAll.filter((space) => G.spaces[space.id].religion === "catholic").length;
+        const canConvert = Math.max(0, Math.min(2, catholicCount - 1));
+        if (english.length > canConvert || english.some((id) => G.spaces[id].religion !== "catholic")) return INVALID_MOVE;
+    }
+    if (args.asEvent === true && cardHandler === "foreignVolunteers" && args.target !== undefined &&
+        foreignVolunteerTargets(G, p, args.target) === undefined) return INVALID_MOVE;
+    if (args.asEvent === true && cardHandler === "tenthPenny" && args.target !== undefined) {
+        if (args.target === "rebel" || args.target === "seize") {
+            // Legacy target forms remain valid.
+        } else if (args.target.startsWith("rebel:")) {
+            const space = args.target.slice("rebel:".length);
+            const eligible = rebellionTargets(G).filter((id) => SPACE_BY_ID[id]?.area === "netherlands");
+            if (!eligible.includes(space)) return INVALID_MOVE;
+        } else return INVALID_MOVE;
+    }
+    if (args.asEvent === true && cardHandler === "diplomaticFauxPas") {
+        if (args.target === undefined) return INVALID_MOVE;
+        const [targetPower, ...rest] = args.target.split(":");
+        if (!isPower(targetPower) || targetPower === p || ownerOf(G, targetPower) === undefined) return INVALID_MOVE;
+        if (rest.some((token) => token.includes("="))) {
+            if (!rest.every((token) => token.includes("="))) return INVALID_MOVE;
+            let total = 0;
+            for (const token of rest) {
+                const [minor, raw] = token.split("=");
+                const amount = Number(raw);
+                if (!(minor in MINOR_DIPLOMACY) || !Number.isInteger(amount) || amount < 0) return INVALID_MOVE;
+                total += amount;
+            }
+            if (total > 5) return INVALID_MOVE;
+        } else if (rest.some((token) => !(token in MINOR_DIPLOMACY))) return INVALID_MOVE;
+    }
+    if (args.asEvent === true && cardHandler === "eloquentAmbassador" && args.target !== undefined) {
+        const [distribution, requestedResolve] = args.target.split("|");
+        const tokens = (distribution ?? "").split(":").filter((token) => token !== "");
+        if (tokens.some((token) => /^\d+$/.test(token))) {
+            let total = 0;
+            for (let index = 0; index < tokens.length; index += 1) {
+                const minor = tokens[index];
+                const raw = tokens[index + 1];
+                if (!(minor in MINOR_DIPLOMACY) || raw === undefined || !/^\d+$/.test(raw)) return INVALID_MOVE;
+                total += Number(raw);
+                index += 1;
+            }
+            if (total > 3) return INVALID_MOVE;
+        } else if (tokens.length === 0 || tokens.some((token) => !(token in MINOR_DIPLOMACY))) return INVALID_MOVE;
+        if (requestedResolve !== undefined) {
+            const resolved = requestedResolve.startsWith("resolve:")
+                ? requestedResolve.slice("resolve:".length) : requestedResolve;
+            if (!(resolved in MINOR_DIPLOMACY)) return INVALID_MOVE;
+        }
     }
     if (args.asEvent === true && cardHandler === "actOfAbjuration") {
         const eligible = abjurationTargetSpaces(G);

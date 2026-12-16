@@ -54,6 +54,7 @@ import {
     chooseMutinyDiscard,
     choosePolishBid,
     chooseRebelMove,
+    chooseIrishLoss,
     respondMinorWarDeclaration,
     chooseMinorIntervention,
     giveTreasure,
@@ -273,6 +274,7 @@ const choiceStages = reviewedStages({
     abjurationChoice: {moves: {...conversionChoiceMoves, chooseAbjuration}},
     tributeChoice: {moves: {...conversionChoiceMoves, chooseTribute}},
     rebelMoveChoice: {moves: {...conversionChoiceMoves, chooseRebelMove}},
+    irishLossChoice: {moves: {...conversionChoiceMoves, chooseIrishLoss}},
     mutinyChoice: {moves: {...conversionChoiceMoves, chooseMutinyDiscard}},
     polishElectionBid: {moves: {...conversionChoiceMoves, choosePolishBid: {move: choosePolishBid, redact: true}}},
     // #18 losses: each hit is a separate unit-type choice, with "auto"
@@ -603,6 +605,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
         autoInterceptionOrder,
         chooseWithdraw,
         chooseReliefSplit,
+        chooseIrishLoss,
     continueMove,
         stopContinue,
         preach,

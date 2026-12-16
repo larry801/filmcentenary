@@ -12,6 +12,7 @@ import {CONTROLLER_COLORS} from "../../../constant/general";
 import {foreignWarEnemyName} from "../helpers";
 import {ActionModePicker} from "./ActionModePicker";
 import {ActionExtras} from "./ActionExtras";
+import {SpanishRoadPanel} from "./SpanishRoadPanel";
 import {VqButton, VqText, VqStack, VqChip} from "../../../ui";
 import {FormControl, InputLabel, MenuItem, Select, Tooltip} from "../../../ui";
 
@@ -84,6 +85,7 @@ export const ActionPhasePanel = () => {
                 <VqButton small disabled={!myTurn} onClick={() => moves.stopContinue()}>{i18n.chain.vq.board.returnOrigin}</VqButton>
             </VqStack>
         </div>}
+        <SpanishRoadPanel/>
         {me === "spain" && G.armada !== undefined && <div className="vq-card vq-card--pad">
             <VqText variant="subtitle">{i18n.chain.vq.board.armada} · {i18n.chain.vq.board.strength} {G.armada.strength}</VqText>
             <VqText variant="caption" muted>

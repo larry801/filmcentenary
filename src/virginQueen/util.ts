@@ -1475,6 +1475,28 @@ const finishMinorActivation = (G: VQGame, ctx: Ctx, minor: MinorPower, winner: P
     }
 };
 
+/**
+ * Rule 24.2 step 6: the Irish free move is limited to Ulster -> Dublin and
+ * must be permissible under the current diplomatic status with Dublin's
+ * controller.  Returns the legal destinations for the open choice.
+ */
+export const irishRebelMoveTargets = (G: VQGame): string[] => {
+    const pending = G.pendingRebelMove;
+    if (pending === undefined || pending.minor !== "ireland" || pending.space !== "ulster") return [];
+    const destination = "dublin";
+    const target = G.spaces[destination];
+    if (target === undefined || !landNeighbors("ulster").some((neighbor) => neighbor.id === destination)) return [];
+    const canEnter = friendlyControlled(G, pending.power, destination) || target.control === "independent" ||
+        (isPower(target.control) ? atWar(G, pending.power, target.control)
+            : atWarWithMinor(G, pending.power, target.control as MinorPower));
+    const blockers = ownersWithLand(G, destination).filter((owner) =>
+        !friendlyController(G, pending.power, owner) && owner !== "independent");
+    const allEnemies = blockers.every((owner) =>
+        isPower(owner) ? atWar(G, pending.power, owner) : atWarWithMinor(G, pending.power, owner as MinorPower));
+    if (!canEnter && (blockers.length === 0 || !allEnemies)) return [];
+    return [destination];
+};
+
 /** Rule 24.2 Activation Procedure, steps 1-6. */
 export const activateMinorFor = (G: VQGame, ctx: Ctx, minor: MinorPower, winner: Power): void => {
     const def = MINOR_DIPLOMACY[minor];

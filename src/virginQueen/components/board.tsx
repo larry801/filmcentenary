@@ -30,7 +30,7 @@ import {PendingPolishElectionPanel} from "./board/PendingPanels/PolishElectionPa
 import ExportLogButton from "../../components/export-log-button";
 import {CONTROLLER_COLORS, powerName, minorName, landCount, Power, powerAt, treasureName} from "../constant/general";
 import {cardById, cardName} from "../constant/cards";
-import {formationCapacity, landNeighbors} from "../util";
+import {formationCapacity, irishRebelMoveTargets, landNeighbors} from "../util";
 import {VQMap} from "./map";
 import {TutorialGuide} from "./tutorial-guide";
 import {ownerOf} from "../ownership";
@@ -182,7 +182,7 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
         if (G.pendingRebelMove) {
             const pending = G.pendingRebelMove;
             const isResponder = ownerOf(G, pending.power) === playerID;
-            const targets = landNeighbors(pending.space).map((neighbor) => neighbor.id);
+            const targets = irishRebelMoveTargets(G);
             return <VqStack spacing="sm">
                 <VqText>{powerName(pending.power, vqLocale)}: {i18n.chain.vq.board.rebelMove}</VqText>
                 <VqText variant="caption">
@@ -195,6 +195,29 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
                 {isResponder && <VqButton small onClick={() => moves.chooseRebelMove({to: "decline"})}>
                     {i18n.chain.vq.board.declineRebelMove}
                 </VqButton>}
+            </VqStack>;
+        }
+        if (G.pendingIrishLoss) {
+            const pending = G.pendingIrishLoss;
+            const isResponder = ownerOf(G, pending.power) === playerID;
+            const label = vqLocale === "en"
+                ? "Irish Rebellion: England chooses the Dublin/Kinsale losses"
+                : "爱尔兰叛乱：英格兰选择从都柏林/金赛尔移除的损失";
+            const remaining = vqLocale === "en"
+                ? `Remaining: ${pending.regular} regular(s), ${pending.merc} mercenary(ies)`
+                : `剩余：正规军 ${pending.regular}，雇佣兵 ${pending.merc}`;
+            return <VqStack spacing="sm">
+                <VqText>{label}</VqText>
+                <VqText variant="caption" muted>{remaining}</VqText>
+                {isResponder && (["regular", "merc"] as const).map((kind) =>
+                    pending[kind] > 0 && (["dublin", "kinsale"] as const).map((id) => {
+                        const available = G.spaces[id].land.england?.[kind] ?? 0;
+                        const text = vqLocale === "en"
+                            ? `Remove ${kind} from ${placeLabel(id)} (${available} there)`
+                            : `从 ${placeLabel(id)} 移除${kind === "regular" ? "正规军" : "雇佣兵"}（现有 ${available}）`;
+                        return <VqButton key={`${kind}-${id}`} small disabled={available <= 0 || !isResponder}
+                            onClick={() => moves.chooseIrishLoss({space: id, kind})}>{text}</VqButton>;
+                    }))}
             </VqStack>;
         }
         if (me === undefined) {
