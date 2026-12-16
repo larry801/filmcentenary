@@ -84,9 +84,9 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
     // boardgame.io turn/stage guard still keeps ordinary clients from playing
     // cards mid-battle (only the responding player is active, in
     // `battleChoice`).
-    const battleMoves = ["chooseBattle", "chooseTutorialEvent", "chooseMajorActivation", "choosePiracy", "chooseWorldPiracy", "respondAction", "chooseInterception", "chooseNavalAvoid", "chooseNavalRetreat"];
+    const battleMoves = ["chooseBattle", "chooseTutorialEvent", "chooseMajorActivation", "choosePiracy", "chooseWorldPiracy", "respondAction", "chooseInterception", "chooseNavalAvoid", "chooseNavalRetreat", "chooseLandAvoid"];
     if ((G.pendingBattle !== undefined && move !== "playCard" && !battleMoves.includes(move)) ||
-        ((G.pendingTutorialEvent || G.pendingActivation || G.pendingPiracy || G.pendingWorldPiracy || G.pendingAction || G.pendingIntercept || G.pendingNavalAvoid || G.pendingNavalRetreat) && !battleMoves.includes(move))) return "请先完成当前响应。";
+        ((G.pendingTutorialEvent || G.pendingActivation || G.pendingPiracy || G.pendingWorldPiracy || G.pendingAction || G.pendingIntercept || G.pendingNavalAvoid || G.pendingNavalRetreat || G.pendingLandAvoid) && !battleMoves.includes(move))) return "请先完成当前响应。";
     return undefined;
 };
 

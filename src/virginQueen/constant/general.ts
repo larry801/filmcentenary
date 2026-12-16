@@ -1100,6 +1100,21 @@ export interface VQGame {
             | {kind: "navalOrder"}
             | {kind: "warNaval"};
     };
+    /** Rule 13.3: each defending group chooses a destination and units to avoid battle. */
+    pendingLandAvoid?: {
+        active: Power;
+        space: string;
+        from: string;
+        unitPower: Controller;
+        stack: LandStack;
+        leaders: string[];
+        intercepted: boolean;
+        transported?: boolean;
+        owners: {owner: Controller; major: Power}[];
+        owner?: Controller;
+        major?: Power;
+        destinations?: string[];
+    };
     /** All fleets have moved simultaneously; resolve each destination before another action. */
     pendingNavalMoves?: {power: Power; arrivals: {from: string; to: string; destinationHadEnemy: boolean; destinationHadFriendly?: boolean}[]};
     pendingWithdraw?: {

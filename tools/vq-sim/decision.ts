@@ -282,6 +282,13 @@ const stageDecision = (
             if (destination === undefined) return undefined;
             return {move: "chooseNavalRetreat", args: [{destination}]};
         }
+        case "landAvoidChoice": {
+            const pending = G.pendingLandAvoid;
+            if (pending === undefined) return undefined;
+            const destination = pick(pending.destinations ?? [], chaos, rng) ?? pending.destinations?.[0];
+            if (destination === undefined) return {move: "chooseLandAvoid", args: [{attempt: false}]};
+            return {move: "chooseLandAvoid", args: [{attempt: true, destination}]};
+        }
         case "worldPiracyChoice": {
             const options = M.worldPiracyChoices(G);
             return choose("chooseWorldPiracy", "choice", options.map((option) => option.id), chaos, rng);

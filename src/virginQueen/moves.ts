@@ -88,6 +88,10 @@ import {
     applyCatholicLeagueSpace,
     attemptLandAvoidBattle,
     attemptLandInterception,
+    advanceLandAvoid,
+    landAvoidOptions,
+    formationFullyReserved,
+    reconcileSiege,
     applyHreReplacement,
     drawTreasure,
     assaultSpace,
@@ -7820,6 +7824,76 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
     resumeLandArrival(G, ctx, arrival);
 };
 
+/**
+ * Rule 13.3: the current defending group chooses whether to avoid battle,
+ * its destination, and which land units / army leaders attempt the move.
+ */
+export const chooseLandAvoid = (
+    G: VQGame,
+    ctx: Ctx,
+    args: {attempt: boolean; destination?: string; units?: Partial<LandStack>; leaders?: string[]},
+): void | typeof INVALID_MOVE => {
+    if (moveError(G, "chooseLandAvoid", args)) return INVALID_MOVE;
+    const pending = G.pendingLandAvoid;
+    if (pending === undefined || pending.owner === undefined || pending.major === undefined) return INVALID_MOVE;
+    if (ownerOf(G, pending.major) !== ctx.playerID) return INVALID_MOVE;
+    if (typeof args.attempt !== "boolean") return INVALID_MOVE;
+    if (args.attempt) {
+        if (args.destination === undefined || !(pending.destinations ?? []).includes(args.destination)) return INVALID_MOVE;
+        const stack = G.spaces[pending.space].land[pending.owner];
+        if (stack === undefined) return INVALID_MOVE;
+        const chosen: LandStack = {
+            regular: args.units?.regular ?? stack.regular,
+            merc: args.units?.merc ?? stack.merc,
+            cav: args.units?.cav ?? stack.cav,
+        };
+        for (const kind of ["regular", "merc", "cav"] as const) {
+            if (!Number.isInteger(chosen[kind]) || chosen[kind] < 0 || chosen[kind] > stack[kind]) return INVALID_MOVE;
+        }
+        const availableLeaders = G.spaces[pending.space].leaders
+            .filter((id) => LEADER_BY_ID[id]?.power === pending.owner && leaderIsArmy(id));
+        const selected = args.leaders ?? availableLeaders;
+        if (new Set(selected).size !== selected.length || selected.some((id) => !availableLeaders.includes(id))) return INVALID_MOVE;
+        if (landCount(chosen) === 0 && selected.length === 0) return INVALID_MOVE;
+        const coveredByLostBattle = formationFullyReserved(G, pending.owner, pending.space);
+        let success = true;
+        if (!coveredByLostBattle) {
+            const ottomanCavalry = pending.owner === "ottoman" && chosen.cav > 0 ? 1 : 0;
+            const enemyCavalry = pending.owner !== "ottoman" && (G.spaces[pending.space].land.ottoman?.cav ?? 0) > 0 ? -1 : 0;
+            const telescope = G.powers[pending.major].scienceBonuses.includes("telescope") ? 1 : 0;
+            const modifier = Math.max(0, ...selected.map((id) => LEADER_BY_ID[id].battle)) +
+                ottomanCavalry + enemyCavalry + telescope;
+            const dice = roll(ctx, 2);
+            const total = dice[0] + dice[1] + modifier;
+            success = total >= 9;
+            pushLog(G, `${controllerLabel(pending.owner)} avoid-battle at ${SPACE_BY_ID[pending.space].name}: [${dice.join(",")}] + ${modifier} = ${total}.`);
+        } else {
+            pushLog(G, `${controllerLabel(pending.owner)} automatically avoids battle after losing a field battle.`);
+        }
+        if (success) {
+            const target = ensureLand(G, args.destination, pending.owner);
+            for (const kind of ["regular", "merc", "cav"] as const) stack[kind] -= chosen[kind];
+            addLandStackCounts(target, chosen, {controller: pending.owner, sourceLocation: pending.space, targetLocation: args.destination});
+            cleanupLand(G, pending.space, pending.owner);
+            moveLeaders(G, pending.space, args.destination, selected);
+            pushLog(G, `${controllerLabel(pending.owner)} avoids battle and moves to ${SPACE_BY_ID[args.destination].name}.`);
+            reconcileSiege(G, pending.space, args.destination);
+        }
+    }
+    pending.owners.shift();
+    delete pending.owner;
+    delete pending.major;
+    delete pending.destinations;
+    eventsOf(ctx).endStage();
+    if (advanceLandAvoid(G, ctx)) return;
+    const arrival = {
+        kind: "landArrival" as const, power: pending.active, from: pending.from, to: pending.space,
+        intercepted: pending.intercepted, unitPower: pending.unitPower, stack: pending.stack,
+        leaders: pending.leaders, avoided: true, transported: pending.transported,
+    };
+    resumeLandArrival(G, ctx, arrival);
+};
+
 export const resumeLandArrival = (G: VQGame, ctx: Ctx, arrival: Extract<SettlementStep, {kind: "landArrival"}>): void => {
     const {power: p, from, to, unitPower, leaders, stack, intercepted} = arrival;
     if (!landCount(G.spaces[to].land[unitPower])) return;
@@ -7827,6 +7901,19 @@ export const resumeLandArrival = (G: VQGame, ctx: Ctx, arrival: Extract<Settleme
     // An interception only bars the intercepting power's own units from
     // avoiding, so allied co-defenders in the space still get their attempt.
     if (!arrival.avoided && !friendlyControlled(G, p, to)) {
+        if (ctx.events?.setActivePlayers !== undefined) {
+            const options = landAvoidOptions(G, p, to, from);
+            if (options.length > 0 && options.every((option) => ownerOf(G, option.major) !== undefined)) {
+                G.pendingLandAvoid = {
+                    active: p, space: to, from, unitPower: arrival.unitPower,
+                    stack: {...arrival.stack}, leaders: [...arrival.leaders],
+                    intercepted: arrival.intercepted, transported: arrival.transported,
+                    owners: options.map((option) => ({owner: option.owner, major: option.major})),
+                };
+                advanceLandAvoid(G, ctx);
+                return;
+            }
+        }
         const avoided = attemptLandAvoidBattle(G, ctx, p, to, from);
         if ((avoided || traceOf(ctx)?.dice.length) && deferStep(ctx, {...arrival, avoided: true})) return;
     }
