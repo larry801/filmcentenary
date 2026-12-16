@@ -186,6 +186,12 @@ export interface BoardModelProps {
   isConnected?: boolean | null;
   /** Test seam: a suite that stubs React hooks renders `BoardLayout` itself. */
   injectedUi?: InjectedUi;
+  /**
+   * The hotseat shell's one-click hand-off to the responsible seat: it owns the
+   * match's seat tabs, so the "Switch seat" shortcut calls this instead of a context
+   * callback. The solo and online shells never pass it, so no seat switch is offered.
+   */
+  handOffSeat?: (power: Power) => void;
 }
 
 /** The phone breakpoint, shared by the dock and the stylesheet. */
@@ -219,7 +225,7 @@ export const useIsPhone = (): boolean => {
 export const useBoardModel = ({
   G: seatState, ctx, moves, playerID, hotseat = false, allowSeatHandover = true,
   handOpen, expandHand = false, _stateID, isConnected = true, plugins, injectedUi,
-  playerPanelOpen: playerPanelStartsOpen = false,
+  playerPanelOpen: playerPanelStartsOpen = false, handOffSeat,
 }: BoardModelProps) => {
   i18n.use();
   const t = injectedUi?.i18n ?? ieT();
@@ -242,6 +248,28 @@ export const useBoardModel = ({
   const isBotViewer = viewer !== null && botSeats.has(viewer);
   const G = React.useMemo(() => isBotViewer ? redactForView(seatState, null) : seatState, [seatState, isBotViewer]);
   const decade = decadeLabel(G.decade as Decade);
+  const seatUi = React.useContext(SeatUiContext) ?? injectedUi?.seatUi ?? {currentSeat: null};
+  // The hotseat shell mounts every seat's board and shows the one in front; its
+  // context carries the current seat. Without that context a board is on its own, so
+  // it is the seat its playerID names (`isCurrentSeat` stays true).
+  const hasSeatUi = seatUi.currentSeat !== null;
+  // One-click hand-off (`Switch seat`) is a hotseat-shell affordance: the shell owns
+  // the match's seat tabs and passes `handOffSeat`; an injected `onSwitchSeat` covers
+  // suites that do not mount the shell. Solo and online shells pass neither, so no
+  // other seat can ever be hijacked.
+  const seatSwitch = seatUi.onSwitchSeat ?? (hotseat ? handOffSeat : undefined);
+  const guideSeatUi = React.useMemo(
+    () => (seatSwitch === seatUi.onSwitchSeat ? seatUi : {...seatUi, onSwitchSeat: seatSwitch}),
+    [seatUi, seatSwitch],
+  );
+  React.useEffect(() => {
+    // Only the visible seat reports to the shared strip.  Hidden boards keep their
+    // effects running (the bots need them) but must not re-render the shell.
+    if (hotseat && seatUi.currentSeat !== viewer) return;
+    seatUi.onGameState?.(G);
+    // The report carries public seat fields only; explicit deps close the loop.
+  }, [G, hotseat, viewer, seatUi.currentSeat, seatUi.onGameState]);
+
 
   const [confirmActions, setConfirmActions] = useConfirmActions();
   const {interaction, dispatch} = useInteraction();
@@ -283,6 +311,9 @@ export const useBoardModel = ({
   // The declaration form's choices live in `WarDeclarationPanel`; the model only badges the War tab.
   const [warAlly, setWarAlly] = React.useState<Power>(POWER_KEYS.find((p) => p !== viewer) ?? "UK");
   const [warMinor, setWarMinor] = React.useState<string>("");
+  // The War page's move console sits on the same selection as the Orders page, so a
+  // unit or target picked there stays on the War tab. No new state: the console takes
+  // the existing Orders/Interaction slices.
   // 11.1: the deals page's own form state (target, counts, promises).
   const [dealTarget, setDealTarget] = React.useState<Power>(POWER_KEYS.find((p) => p !== viewer) ?? "UK");
   const [dealGive, setDealGive] = React.useState(1);
@@ -328,15 +359,6 @@ export const useBoardModel = ({
   const [transportLand, setTransportLand] = React.useState<string>("");
   const [interceptPort, setInterceptPort] = React.useState<string>("");
   // A test/SSR renderer may mock useContext without a provider; the default equals this fallback.
-  const seatUi = React.useContext(SeatUiContext) ?? injectedUi?.seatUi ?? {currentSeat: null};
-  React.useEffect(() => {
-    // Only the visible seat reports to the shared strip.  Hidden boards keep their
-    // effects running (the bots need them) but must not re-render the shell.
-    if (hotseat && seatUi.currentSeat !== viewer) return;
-    seatUi.onGameState?.(G);
-    // The report carries public seat fields only; explicit deps close the loop.
-  }, [G, hotseat, viewer, seatUi.currentSeat, seatUi.onGameState]);
-
   const me = viewer ? G.powers[viewer] : null;
   const phase = G.phase;
   const active = G.activePower;
@@ -444,7 +466,9 @@ export const useBoardModel = ({
     ? currentGwImpulse(G, viewer).acted === true || Boolean(G.gw?.neutralImpulses)
     : false;
   const canGwEndTurnNow = viewer !== null && phase === "gwManeuver" && gwCanEndTurn(G, viewer);
-  const isCurrentSeat = !hotseat || seatUi.currentSeat === null || seatUi.currentSeat === viewer;
+  // In the hotseat shell only the seat in front is the reader's; any other seat's
+  // board (if it renders) is read-only, never offered the reader's controls.
+  const isCurrentSeat = !hotseat || !hasSeatUi || seatUi.currentSeat === viewer;
   const phaseReady = isCurrentSeat && isConnected !== false && !isBotViewer && !G.settlementReviews?.length &&
     viewer !== null && !eliminated && pending === null && battle === null && G.result === null;
   const hasPhaseButtons = phaseReady && (
@@ -2028,7 +2052,7 @@ export const useBoardModel = ({
     targeting,
     battleFrom,
     navalFrom,
-    seatUi,
+    seatUi: guideSeatUi,
     me,
     phase,
     active,

@@ -52,7 +52,44 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
     }
     return step;
   };
-  const waitForTurn = (power: Power) => waiting(power, say(`Waiting for ${name(power)} to act`, `等待${name(power)}行动`));
+  /**
+   * What the wait is actually about when the seat in front is not the one to act:
+   * a pending decision owned by another seat, the war stage's responsible todo, or
+   * its Great War impulse. Naming the concrete todo keeps a bot turn or a hotseat
+   * hand-off from reading as "waiting for someone".
+   */
+  const waitingTodo = (power: Power): string | null => {
+    if (pending !== null && pending.power === power) {
+      return core.pendingKind ?? say("decide the pending item", "处理待决事项");
+    }
+    if (war !== null && war.status === "victory") return say("settle the war and choose the treaty", "结算战争并选择条约");
+    if (war !== null && war.status === "maneuver" && warAllPassed(war)) {
+      return say("resolve the war after every belligerent passed", "交战方全部停牌后结算战争");
+    }
+    if (op.kind === "limited" && op.stage === "warAim") return say("set the war aim and objectives", "设定战争目的与目标");
+    if (op.kind === "limited" && op.stage === "alliance") {
+      return op.defenderSetupOpen
+        ? say("finish defense setup", "完成防守准备")
+        : say("start maneuver", "开始机动");
+    }
+    if (op.kind === "limited" && op.stage === "maneuver") return say("take the war impulse", "执行战争行动轮");
+    if (phase === "gwPlanning") return say("finish the Great War planning", "完成大战计划");
+    if (phase === "gwManeuver") return say("take the Great War impulse", "执行大战行动轮");
+    if (phase === "prep") return say("finish preparation", "完成准备");
+    if (phase === "diplomacy") return say("finish diplomacy", "完成外交");
+    if (phase === "end") return say("finish this turn's settlement", "完成本回合结算");
+    return null;
+  };
+  const waitForTurn = (power: Power) => {
+    const todo = waitingTodo(power);
+    const bot = botSeats.has(power);
+    const text = todo === null
+      ? say(`Waiting for ${name(power)} to act`, `等待${name(power)}行动`)
+      : say(`Waiting for ${name(power)} to ${todo}`, `等待${name(power)}${todo}`);
+    const step = waiting(power, text);
+    if (bot && op.kind !== "none") step.details = [...step.details, say("A bot seat is acting; the board advances on its own.", "机器人席位正在行动，棋盘会自动推进。")];
+    return step;
+  };
   const enabled = (key: string) => phaseActions.find(action => action.key === key && !action.disabled);
   const hints = () => actionHints(G, viewer, locale, t).map(hint => hint.text);
   const act = (text: string, primary?: PhaseAction, shortcut?: NextStep["shortcut"], details = hints()): NextStep =>
