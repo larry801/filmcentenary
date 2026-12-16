@@ -1115,6 +1115,43 @@ export interface VQGame {
         major?: Power;
         destinations?: string[];
     };
+    /** Rule 14 step 1: each side declares Combat cards before the field battle. */
+    pendingFieldCards?: {
+        space: string;
+        attacker: Power;
+        defenderOwners: Controller[];
+        from: string;
+        transported: boolean;
+        attackerOwners: Controller[];
+        attackerFormationCap?: number;
+        remaining: Power[];
+        responder?: Power;
+        cards: Partial<Record<Power, string[]>>;
+    };
+    /** Rule 15.1 steps 5-6: attacker and defenders declare assault Combat cards. */
+    pendingAssaultCards?: {
+        space: string;
+        attacker: Power;
+        defenders: Controller[];
+        remaining: Power[];
+        responder?: Power;
+        cards: Partial<Record<Power, string[]>>;
+    };
+    /** Rule 13.2: the adjacent enemy owner declares an intercepting formation. */
+    pendingLandIntercept?: {
+        active: Power;
+        from: string;
+        to: string;
+        unitPower: Controller;
+        stack: LandStack;
+        leaders: string[];
+        leadersOnly: boolean;
+        candidates: {space: string; power: Power}[];
+        current?: {space: string; power: Power};
+        succeededPower?: Power;
+        skippedPowers?: Power[];
+        intercepted: boolean;
+    };
     /** All fleets have moved simultaneously; resolve each destination before another action. */
     pendingNavalMoves?: {power: Power; arrivals: {from: string; to: string; destinationHadEnemy: boolean; destinationHadFriendly?: boolean}[]};
     pendingWithdraw?: {

@@ -5270,8 +5270,23 @@ export const fieldBattle = (
      * relief force (15.2) pass `undefined` to keep every defender-free unit.
      */
     attackerFormationCap?: number,
+    /** Declared Combat cards for this battle; omitted in automatic (headless) callers. */
+    declaredCards?: Partial<Record<Power, string[]>>,
 ): BattleResult => {
     const attackers = attackerOwners.length > 0 ? attackerOwners : [attacker];
+    if (declaredCards === undefined && traceOf(ctx) !== undefined && ctx.events?.setActivePlayers !== undefined) {
+        const responders = [...new Set([...attackers, ...defenderOwners])]
+            .filter((c): c is Power => isPower(c) && ownerOf(G, c) !== undefined && fieldCardChoices(G, c).length > 0);
+        if (responders.length > 0) {
+            G.pendingFieldCards = {
+                space, attacker, defenderOwners: [...defenderOwners], from,
+                transported, attackerOwners: [...attackers], attackerFormationCap,
+                remaining: responders, cards: {},
+            };
+            advanceFieldBattleCards(G, ctx);
+            return {attackerHits: 0, defenderHits: 0, attackerDice: 0, defenderDice: 0, winner: "defender"};
+        }
+    }
     recordBattle(ctx, "field", attacker, ...attackers, ...defenderOwners);
     let attackerUnits = totalLand(G, space, attackers);
     let defenderUnits = totalLand(G, space, defenderOwners);
@@ -5281,7 +5296,10 @@ export const fieldBattle = (
     // printed rules; following the campaign assault convention, the engine
     // plays beneficial held cards automatically and records the play.
     const consume = (power: Controller, cardId: string): boolean => {
-        if (!isPower(power) || !G.powers[power].cards.includes(cardId)) return false;
+        if (!isPower(power)) return false;
+        // In declared mode the chooser already removed, discarded and logged the card.
+        if (declaredCards !== undefined) return declaredCards[power]?.includes(cardId) ?? false;
+        if (!G.powers[power].cards.includes(cardId)) return false;
         removeCardFromHand(G, power, cardId);
         discardCard(G, power, cardId, true);
         pushLog(G, `${powerLabel(power)} plays ${cardById(cardId).name} for the field battle.`);
@@ -5307,10 +5325,14 @@ export const fieldBattle = (
     }
     // #13 Reiters may be played before a battle by a participating power.
     const playReiters = (power: Power): void => {
-        if (!G.powers[power].cards.includes("vq-013")) return;
-        removeCardFromHand(G, power, "vq-013");
-        discardCard(G, power, "vq-013", true);
-        pushLog(G, `${powerLabel(power)} plays Reiters for the field battle.`);
+        if (declaredCards !== undefined) {
+            if (!declaredCards[power]?.includes("vq-013")) return;
+        } else {
+            if (!G.powers[power].cards.includes("vq-013")) return;
+            removeCardFromHand(G, power, "vq-013");
+            discardCard(G, power, "vq-013", true);
+            pushLog(G, `${powerLabel(power)} plays Reiters for the field battle.`);
+        }
         if (power === "ottoman") {
             let remaining = 2;
             for (const owner of [...new Set([...attackers, ...defenderOwners])]) {
@@ -5352,8 +5374,12 @@ export const fieldBattle = (
             spaceHomes(candidate).includes("hre") && (landDistance(target, candidate.id) ?? 99) <= 2);
         addLandFromPool(G, target, power, "merc", nearHre ? 4 : 2);
     };
-    for (const power of new Set(attackers)) if (isPower(power)) playReiters(power);
-    for (const power of new Set(defenderOwners)) if (isPower(power)) playReiters(power);
+    for (const power of new Set(attackers)) {
+        if (isPower(power) && (declaredCards === undefined || declaredCards[power]?.includes("vq-013"))) playReiters(power);
+    }
+    for (const power of new Set(defenderOwners)) {
+        if (isPower(power) && (declaredCards === undefined || declaredCards[power]?.includes("vq-013"))) playReiters(power);
+    }
     // Reiters can add or remove mercenaries in the battle space before dice.
     attackerUnits = totalLand(G, space, attackers);
     defenderUnits = totalLand(G, space, defenderOwners);
@@ -5535,6 +5561,55 @@ export const fieldBattle = (
     return {attackerHits: aHits, defenderHits: dHits, attackerDice: aDice, defenderDice: dDice, winner};
 };
 
+
+/** Field-battle Combat cards that may be declared by a participating power. */
+export const fieldCardChoices = (G: VQGame, power: Power): string[] =>
+    ["vq-008", "vq-013", "vq-040"].filter((id) => G.powers[power].cards.includes(id));
+
+/** Advance formal field-battle Combat-card declarations to the next seated power. */
+export const advanceFieldBattleCards = (G: VQGame, ctx: Ctx): boolean => {
+    const pending = G.pendingFieldCards;
+    if (pending === undefined) return false;
+    while (pending.remaining.length > 0) {
+        const power = pending.remaining[0];
+        if (ownerOf(G, power) === undefined || fieldCardChoices(G, power).length === 0) {
+            pending.remaining.shift();
+            continue;
+        }
+        pending.responder = power;
+        eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, power)!]: "fieldCardsChoice"}});
+        return true;
+    }
+    delete G.pendingFieldCards;
+    return false;
+};
+
+/** Rule 14: a side declares one Combat card, or done, before the field battle dice. */
+export const chooseFieldBattleCard = (
+    G: VQGame, ctx: Ctx, args: {choice: string},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingFieldCards;
+    if (pending === undefined || pending.responder === undefined) return INVALID_MOVE;
+    const power = pending.responder;
+    if (ownerOf(G, power) === undefined || ownerOf(G, power) !== ctx.playerID) return INVALID_MOVE;
+    if (args.choice !== "done") {
+        if (!fieldCardChoices(G, power).includes(args.choice)) return INVALID_MOVE;
+        removeCardFromHand(G, power, args.choice);
+        discardCard(G, power, args.choice, true);
+        pending.cards[power] ??= [];
+        pending.cards[power]!.push(args.choice);
+        pushLog(G, `${powerLabel(power)} plays ${cardById(args.choice).name} for the field battle.`);
+        return;
+    }
+    const snapshot = {...pending, cards: {...pending.cards}};
+    pending.remaining.shift();
+    delete pending.responder;
+    eventsOf(ctx).endStage();
+    if (advanceFieldBattleCards(G, ctx)) return;
+    fieldBattle(G, ctx, snapshot.space, snapshot.attacker, snapshot.defenderOwners,
+        snapshot.from, snapshot.transported, snapshot.attackerOwners,
+        snapshot.attackerFormationCap, snapshot.cards);
+};
 
 /**
  * Complete the interactive Rule 14.1 defender retreat.  `keep` is the
@@ -6036,6 +6111,66 @@ export const attemptLandAvoidBattle = (
  * automatically (up to the best leaders' command capacity); every eligible
  * stack may roll once, and the first success joins the destination.
  */
+/** Rule 13.2 candidate stacks adjacent to the destination, in power order. */
+export const landInterceptCandidates = (
+    G: VQGame, active: Power, from: string, to: string,
+): {space: string; power: Power}[] => {
+    if (G.scenario === "tutorial") return [];
+    if (friendlyControlled(G, active, to) && isFortifiedSpace(G, to) && G.spaces[to].siege === undefined) return [];
+    const destinationOwners = ownersWithLand(G, to);
+    if (G.interceptedThisImpulse?.impulse !== G.impulse) G.interceptedThisImpulse = {impulse: G.impulse, spaces: []};
+    const used = G.interceptedThisImpulse.spaces;
+    const candidates: {space: string; power: Power}[] = [];
+    for (const link of landNeighbors(to)) {
+        if (link.pass || link.id === from || used.includes(link.id)) continue;
+        const state = G.spaces[link.id];
+        if (state === undefined) continue;
+        for (const owner of ownersWithLand(G, link.id)) {
+            const siege = state.siege;
+            if (siege !== undefined && (siege.inside === undefined || siege.inside.includes(owner))) continue;
+            if (!isPower(owner) || !atWar(G, owner, active)) continue;
+            if (destinationOwners.length > 0 && !destinationOwners.every((c) => friendlyController(G, owner, c))) continue;
+            const control = G.spaces[to].control;
+            if (destinationOwners.length === 0 && isFortifiedSpace(G, to) && isPower(control) &&
+                control !== owner && !allied(G, owner, control)) continue;
+            if (isPower(control) && control !== owner && !allied(G, owner, control) && !atWar(G, owner, control)) continue;
+            candidates.push({space: link.id, power: owner});
+        }
+    }
+    candidates.sort((a, b) => POWERS.indexOf(a.power) - POWERS.indexOf(b.power) || a.space.localeCompare(b.space));
+    return candidates;
+};
+
+/** Advance the interactive rule 13.2 interception prompt to the next candidate. */
+export const advanceLandIntercept = (G: VQGame, ctx: Ctx): boolean => {
+    const pending = G.pendingLandIntercept;
+    if (pending === undefined) return false;
+    while (pending.candidates.length > 0) {
+        const candidate = pending.candidates[0];
+        if ((pending.skippedPowers ?? []).includes(candidate.power) ||
+            (pending.succeededPower !== undefined && candidate.power !== pending.succeededPower)) {
+            pending.candidates.shift();
+            continue;
+        }
+        const stack = G.spaces[candidate.space].land[candidate.power];
+        if (stack === undefined || landCount(stack) === 0) {
+            pending.candidates.shift();
+            continue;
+        }
+        const seat = ownerOf(G, candidate.power);
+        if (seat === undefined) {
+            pending.candidates.shift();
+            continue;
+        }
+        pending.current = candidate;
+        pending.candidates.shift();
+        eventsOf(ctx).setActivePlayers({value: {[seat]: "landInterceptChoice"}});
+        return true;
+    }
+    delete G.pendingLandIntercept;
+    return false;
+};
+
 export const attemptLandInterception = (
     G: VQGame,
     ctx: Ctx,
@@ -6171,7 +6306,10 @@ export const offerDragutFalls = (G: VQGame, ctx: Ctx): void => {
     eventsOf(ctx).setActivePlayers({value: {[holderOwner]: "cardEvent"}});
 };
 
-export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): boolean => {
+export const assaultSpace = (
+    G: VQGame, ctx: Ctx, p: Power, space: string,
+    declaredCards?: Partial<Record<Power, string[]>>,
+): boolean => {
     // #11 Dragut Falls: a port assault involving Dragut is a battle.
     if (leadersAt(G, space).includes("dragut")) G.dragutFought = true;
     const s = G.spaces[space];
@@ -6183,6 +6321,19 @@ export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): bool
     // besiegers, not every non-besieger stack (allied second besiegers and
     // third-party passers-by do not inflate defender dice).
     const defendersList = defenderOwners(G, space).filter((c) => c !== p);
+    if (declaredCards === undefined && traceOf(ctx) !== undefined && ctx.events?.setActivePlayers !== undefined) {
+        const responders = [...new Set([p, ...defendersList.filter(isPower)])]
+            .filter((power) => ownerOf(G, power) !== undefined &&
+                assaultCardChoices(G, power, p, defendersList, space).length > 0);
+        if (responders.length > 0) {
+            G.pendingAssaultCards = {
+                space, attacker: p, defenders: [...defendersList],
+                remaining: responders, cards: {},
+            };
+            advanceAssaultCards(G, ctx);
+            return false;
+        }
+    }
     recordBattle(ctx, "assault", p, s.control, ...defendersList, ...besiegerOwners(G, space));
     const defendersUnits = totalLand(G, space, defendersList);
     // Rule 15.1: only a single formation may assault, even when more friendly
@@ -6190,12 +6341,31 @@ export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): bool
     const attackerLeaders = G.spaces[space].leaders.filter(
         (id) => LEADER_BY_ID[id]?.power === p && leaderIsArmy(id));
     const attackerNonCavalry = (G.spaces[space].land[p]?.regular ?? 0) + (G.spaces[space].land[p]?.merc ?? 0);
-    const desperate = G.powers[p].cards.includes("vq-007");
+    const declared = declaredCards;
+    const declaredFor = (power: Power): string[] => declared?.[power] ?? [];
     const defending = defendersList.find(isPower);
+    let floodingCanceled = false;
     // #39 Flooding cannot prevent a #31 Treachery assault.  Treachery opens
     // its battle through `startBattle`, so the defensive auto-play shortcut
     // must not fire while such a battle is pending.
-    if (G.pendingBattle?.treachery !== true && defending !== undefined && SPACE_BY_ID[space]?.area === "netherlands" &&
+    if (declared !== undefined) {
+        const floodingDefender = defendersList.find((c): c is Power => isPower(c) && declaredFor(c).includes("vq-039"));
+        if (G.pendingBattle?.treachery !== true && floodingDefender !== undefined &&
+            SPACE_BY_ID[space]?.area === "netherlands") {
+            if (declaredFor(p).includes("vq-010")) {
+                floodingCanceled = true;
+                pushLog(G, "Siege Engineering cancels Flooding.");
+            } else {
+                const stack = s.land[p];
+                if (stack !== undefined) stack.merc -= Math.ceil(stack.merc / 2);
+                const leaders = s.leaders.filter((id) => LEADER_BY_ID[id]?.power === p && leaderIsArmy(id));
+                delete s.siege;
+                retreatLand(G, p, space, [p], leaders, isPower(s.control) ? s.control : p);
+                pushLog(G, "Flooding lifts the siege and halves the attacker's mercenaries.");
+                return false;
+            }
+        }
+    } else if (G.pendingBattle?.treachery !== true && defending !== undefined && SPACE_BY_ID[space]?.area === "netherlands" &&
         G.powers[defending].cards.includes("vq-039")) {
         removeCardFromHand(G, defending, "vq-039");
         discardCard(G, defending, "vq-039", true);
@@ -6208,32 +6378,40 @@ export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): bool
             if (stack !== undefined) stack.merc -= Math.ceil(stack.merc / 2);
             const leaders = s.leaders.filter((id) => LEADER_BY_ID[id]?.power === p && leaderIsArmy(id));
             delete s.siege;
-            // Printed text: "The siege is lifted, the enemy retreats, and the
-            // enemy loses half its mercenaries (rounded up)."
             retreatLand(G, p, space, [p], leaders, isPower(s.control) ? s.control : p);
             pushLog(G, "Flooding lifts the siege and halves the attacker's mercenaries.");
             return false;
         }
     }
-    const siegeEngineering = !desperate && G.powers[p].cards.includes("vq-010");
-    if (desperate) {
-        removeCardFromHand(G, p, "vq-007");
-        discardCard(G, p, "vq-007", true);
-        pushLog(G, "Desperate Assault makes attacker hits 4-6 and doubles defender dice.");
-    } else if (siegeEngineering) {
-        removeCardFromHand(G, p, "vq-010");
-        discardCard(G, p, "vq-010", true);
-        pushLog(G, "Siege Engineering adds 3 dice to the assault.");
+    const desperate = declared !== undefined ? declaredFor(p).includes("vq-007") : G.powers[p].cards.includes("vq-007");
+    const siegeEngineering = !desperate && !floodingCanceled &&
+        (declared !== undefined ? declaredFor(p).includes("vq-010") : G.powers[p].cards.includes("vq-010"));
+    if (declared === undefined) {
+        if (desperate) {
+            removeCardFromHand(G, p, "vq-007");
+            discardCard(G, p, "vq-007", true);
+            pushLog(G, "Desperate Assault makes attacker hits 4-6 and doubles defender dice.");
+        } else if (siegeEngineering) {
+            removeCardFromHand(G, p, "vq-010");
+            discardCard(G, p, "vq-010", true);
+            pushLog(G, "Siege Engineering adds 3 dice to the assault.");
+        }
     }
     let tilburyAttacker = 0;
-    if (!desperate && !siegeEngineering && G.powers[p].cards.includes("vq-040")) {
+    if (declared !== undefined) {
+        if (declaredFor(p).includes("vq-040")) tilburyAttacker = p === "england" ? 4 : 2;
+    } else if (!desperate && !siegeEngineering && G.powers[p].cards.includes("vq-040")) {
         removeCardFromHand(G, p, "vq-040");
         discardCard(G, p, "vq-040", true);
         tilburyAttacker = p === "england" ? 4 : 2;
         pushLog(G, `Tilbury Speech adds ${tilburyAttacker} dice to the assault.`);
     }
     let tilburyDefender = 0;
-    if (defending !== undefined && G.powers[defending].cards.includes("vq-040")) {
+    if (declared !== undefined) {
+        for (const defenderPower of new Set(defendersList.filter(isPower))) {
+            if (declaredFor(defenderPower).includes("vq-040")) tilburyDefender += defenderPower === "england" ? 4 : 2;
+        }
+    } else if (defending !== undefined && G.powers[defending].cards.includes("vq-040")) {
         removeCardFromHand(G, defending, "vq-040");
         discardCard(G, defending, "vq-040", true);
         tilburyDefender = defending === "england" ? 4 : 2;
@@ -6313,6 +6491,61 @@ export const assaultSpace = (G: VQGame, ctx: Ctx, p: Power, space: string): bool
     }
     return false;
 };
+
+/** Assault Combat cards an attacker or a defending major may declare. */
+export const assaultCardChoices = (
+    G: VQGame, power: Power, attacker: Power, defenders: Controller[], space: string,
+): string[] => {
+    if (power === attacker) return G.powers[power].cards.filter((id) => ["vq-007", "vq-010", "vq-040"].includes(id));
+    if (!defenders.includes(power)) return [];
+    return G.powers[power].cards.filter((id) =>
+        id === "vq-040" || (id === "vq-039" && SPACE_BY_ID[space]?.area === "netherlands"));
+};
+
+export const advanceAssaultCards = (G: VQGame, ctx: Ctx): boolean => {
+    const pending = G.pendingAssaultCards;
+    if (pending === undefined) return false;
+    while (pending.remaining.length > 0) {
+        const power = pending.remaining[0];
+        if (ownerOf(G, power) === undefined ||
+            assaultCardChoices(G, power, pending.attacker, pending.defenders, pending.space).length === 0) {
+            pending.remaining.shift();
+            continue;
+        }
+        pending.responder = power;
+        eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, power)!]: "assaultCardsChoice"}});
+        return true;
+    }
+    delete G.pendingAssaultCards;
+    return false;
+};
+
+export const chooseAssaultCard = (
+    G: VQGame, ctx: Ctx, args: {choice: string},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingAssaultCards;
+    if (pending === undefined || pending.responder === undefined) return INVALID_MOVE;
+    const power = pending.responder;
+    if (ownerOf(G, power) === undefined || ownerOf(G, power) !== ctx.playerID) return INVALID_MOVE;
+    if (args.choice !== "done") {
+        if (!assaultCardChoices(G, power, pending.attacker, pending.defenders, pending.space).includes(args.choice)) {
+            return INVALID_MOVE;
+        }
+        removeCardFromHand(G, power, args.choice);
+        discardCard(G, power, args.choice, true);
+        pending.cards[power] ??= [];
+        pending.cards[power]!.push(args.choice);
+        pushLog(G, `${powerLabel(power)} plays ${cardById(args.choice).name} for the assault.`);
+        return;
+    }
+    const snapshot = {...pending, cards: {...pending.cards}};
+    pending.remaining.shift();
+    delete pending.responder;
+    eventsOf(ctx).endStage();
+    if (advanceAssaultCards(G, ctx)) return;
+    assaultSpace(G, ctx, snapshot.attacker, snapshot.space, snapshot.cards);
+};
+
 
 // --------------------------------------------------------------------------
 // Rebellion

@@ -88,6 +88,8 @@ import {
     applyCatholicLeagueSpace,
     attemptLandAvoidBattle,
     attemptLandInterception,
+    advanceLandIntercept,
+    landInterceptCandidates,
     advanceLandAvoid,
     landAvoidOptions,
     formationFullyReserved,
@@ -7745,6 +7747,17 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
         return INVALID_MOVE;
     }
     // Interception is resolved before the active formation enters (13.2).
+    if (!isRelief && G.scenario !== "tutorial" && ctx.events?.setActivePlayers !== undefined) {
+        const candidates = landInterceptCandidates(G, p, from, to);
+        if (candidates.length > 0 && candidates.every((candidate) => ownerOf(G, candidate.power) !== undefined)) {
+            G.pendingLandIntercept = {
+                active: p, from, to, unitPower, stack: {...stack}, leaders: [...leaders], leadersOnly,
+                candidates, intercepted: false,
+            };
+            advanceLandIntercept(G, ctx);
+            return;
+        }
+    }
     const intercepted = !isRelief && attemptLandInterception(G, ctx, p, from, to);
     const tgt = ensureLand(G, to, unitPower);
     if (!leadersOnly) {
@@ -7823,6 +7836,165 @@ export const moveLand = (G: VQGame, ctx: Ctx, args: { from: string; to: string; 
     if (traceOf(ctx)?.dice.length && deferStep(ctx, arrival)) return;
     resumeLandArrival(G, ctx, arrival);
 };
+
+type LandInterceptMoveContinuation = Pick<NonNullable<VQGame["pendingLandIntercept"]>,
+    "active" | "from" | "to" | "unitPower" | "stack" | "leaders" | "leadersOnly" | "intercepted">;
+
+/** Continue the active move after the interactive interception choices conclude. */
+const finishLandMoveAfterInterception = (
+    G: VQGame, ctx: Ctx, pending: LandInterceptMoveContinuation,
+): void => {
+    const {active: p, from, to, unitPower, stack, leaders, leadersOnly, intercepted} = pending;
+    const source = G.spaces[from].land[unitPower];
+    const tgt = ensureLand(G, to, unitPower);
+    if (!leadersOnly) {
+        moveLandWithWalloons(source!, tgt, stack, {
+            sourceController: unitPower, sourceLocation: from, targetController: unitPower, targetLocation: to,
+        });
+        if (landCount(source!) === 0) delete G.spaces[from].land[unitPower];
+    }
+    if (p === "ottoman" && unitPower === "ottoman" && G.morisco?.space === from &&
+        landCount(G.spaces[from].land.ottoman) === 0) {
+        G.morisco.space = to;
+        G.morisco.units = Math.min(G.morisco.units, landCount(G.spaces[to].land.ottoman));
+    }
+    for (const id of leaders) {
+        G.spaces[from].leaders = G.spaces[from].leaders.filter((x) => x !== id);
+        G.spaces[to].leaders.push(id);
+        G.leaders[id].location = to;
+    }
+    // Rule 13.1: "If an army leader is ever alone in an unfortified space when
+    // enemy land units enter (due to enemy movement, retreat or interception),
+    // that leader is captured."  The same sentence continues: "If a naval
+    // leader is ever alone in an unfortified space ..., place that leader on
+    // the Turn Track to reenter play on the next turn."
+    if (!leadersOnly && !isFortifiedSpace(G, to)) {
+        const isAlone = (id: string): boolean => {
+            const owner = LEADER_BY_ID[id]?.power;
+            return owner !== undefined && !friendlyController(G, p, owner) && totalLand(G, to, [owner]) === 0;
+        };
+        const lone = G.spaces[to].leaders.filter(isAlone);
+        const army = lone.filter((id) => leaderIsArmy(id));
+        if (army.length > 0) captureLeaders(G, to, army.map((id) => LEADER_BY_ID[id].power), p);
+        for (const id of lone.filter((candidate) => leaderIsNaval(candidate))) {
+            G.spaces[to].leaders = G.spaces[to].leaders.filter((x) => x !== id);
+            G.leaders[id] = {id, location: "pool", returnTurn: G.year + 1};
+            pushLog(G, `${LEADER_BY_ID[id]?.name ?? id} is caught alone and returns to the Turn Track.`);
+        }
+    }
+    pushLog(G, `${powerLabel(p)} moves ${landCount(stack)} unit(s) from ${SPACE_BY_ID[from].name} to ${SPACE_BY_ID[to].name}.`);
+    if (G.stormImpulse === G.impulse) G.stormMoved = [...(G.stormMoved ?? []), to];
+    if (G.tutorialEffects?.stormImpulse === G.impulse) G.tutorialEffects.movedAfterStorm?.push(to);
+    // Marching the besiegers away lifts the siege (rule 15.3).
+    const oldSiege = G.spaces[from].siege;
+    if (oldSiege !== undefined) {
+        // Snapshot the besieging owners before the siege is deleted, because
+        // `besiegerOwners` derives them from `state.siege` (now gone).
+        const besiegers = [...besiegerOwners(G, from)];
+        if (besiegers.includes(p)) {
+            const stillBesieging = totalLand(G, from, besiegers);
+            const defenders = defenderLandCount(G, from);
+            if (stillBesieging <= defenders) {
+                delete G.spaces[from].siege;
+                pushLog(G, `The siege of ${SPACE_BY_ID[from].name} is lifted.`);
+                // Rule 15.3: the remaining besiegers must now retreat.
+                const captor = isPower(G.spaces[from].control) ? G.spaces[from].control : p;
+                for (const owner of besiegers) {
+                    if (!isPower(owner)) continue;
+                    const leaders = G.spaces[from].leaders.filter((id) => LEADER_BY_ID[id]?.power === owner && leaderIsArmy(id));
+                    retreatLand(G, owner, from, [owner], leaders, captor);
+                }
+            }
+        }
+    }
+
+    if (offerInterception(G, ctx, "field", from, to, p, [unitPower])) return;
+    const arrival = {kind: "landArrival" as const, power: p, from, to, intercepted, unitPower, stack, leaders, avoided: false};
+    if (traceOf(ctx)?.dice.length && deferStep(ctx, arrival)) return;
+    resumeLandArrival(G, ctx, arrival);
+};
+
+/**
+ * Rule 13.2: the current adjacent enemy owner declares which formation
+ * (leaders + land units) attempts to intercept, or declines/finishes trying.
+ */
+export const chooseLandIntercept = (
+    G: VQGame,
+    ctx: Ctx,
+    args: {attempt?: boolean; from?: string; units?: Partial<LandStack>; leaders?: string[]; done?: boolean},
+): void | typeof INVALID_MOVE => {
+    if (moveError(G, "chooseLandIntercept", args)) return INVALID_MOVE;
+    const pending = G.pendingLandIntercept;
+    if (pending === undefined || pending.current === undefined) return INVALID_MOVE;
+    const candidate = pending.current;
+    if (ownerOf(G, candidate.power) !== ctx.playerID) return INVALID_MOVE;
+    if (args.done === true) {
+        pending.skippedPowers = [...new Set([...(pending.skippedPowers ?? []), candidate.power])];
+        delete pending.current;
+        eventsOf(ctx).endStage();
+        if (advanceLandIntercept(G, ctx)) return;
+        finishLandMoveAfterInterception(G, ctx, pending);
+        return;
+    }
+    if (args.from !== candidate.space || typeof args.attempt !== "boolean") return INVALID_MOVE;
+    if (args.attempt) {
+        const power = candidate.power;
+        const from = candidate.space;
+        const sourceStack = G.spaces[from].land[power];
+        if (sourceStack === undefined) return INVALID_MOVE;
+        const availableLeaders = G.spaces[from].leaders
+            .filter((id) => LEADER_BY_ID[id]?.power === power && leaderIsArmy(id));
+        const selected = args.leaders ?? [];
+        if (selected.length > 2 || new Set(selected).size !== selected.length ||
+            selected.some((id) => !availableLeaders.includes(id))) return INVALID_MOVE;
+        const capacity = formationCapacity(selected);
+        let moving: LandStack;
+        if (args.units === undefined) {
+            moving = {regular: 0, merc: 0, cav: 0};
+            let remaining = capacity;
+            for (const kind of ["regular", "merc", "cav"] as const) {
+                moving[kind] = Math.min(sourceStack[kind], remaining);
+                remaining -= moving[kind];
+            }
+        } else {
+            moving = {regular: args.units.regular ?? 0, merc: args.units.merc ?? 0, cav: args.units.cav ?? 0};
+        }
+        for (const kind of ["regular", "merc", "cav"] as const) {
+            if (!Number.isInteger(moving[kind]) || moving[kind] < 0 || moving[kind] > sourceStack[kind]) return INVALID_MOVE;
+        }
+        if (landCount(moving) < 1 || landCount(moving) > capacity) return INVALID_MOVE;
+        if (G.interceptedThisImpulse?.impulse !== G.impulse) G.interceptedThisImpulse = {impulse: G.impulse, spaces: []};
+        if (!G.interceptedThisImpulse.spaces.includes(from)) G.interceptedThisImpulse.spaces.push(from);
+        const ottomanCavalry = power === "ottoman" && moving.cav > 0 ? 1 : 0;
+        const enemyCavalry = power !== "ottoman" && pending.active === "ottoman" &&
+            (G.spaces[pending.from].land.ottoman?.cav ?? 0) > 0 ? -1 : 0;
+        const telescope = G.powers[power].scienceBonuses.includes("telescope") ? 1 : 0;
+        const modifier = Math.max(0, ...selected.map((id) => LEADER_BY_ID[id].battle)) +
+            ottomanCavalry + enemyCavalry + telescope;
+        const dice = roll(ctx, 2);
+        const total = dice[0] + dice[1] + modifier;
+        pushLog(G, `${powerLabel(power)} interception from ${SPACE_BY_ID[from].name}: [${dice.join(",")}] + ${modifier} = ${total}.`);
+        if (total >= 9) {
+            const target = ensureLand(G, pending.to, power);
+            for (const kind of ["regular", "merc", "cav"] as const) {
+                sourceStack[kind] -= moving[kind];
+                target[kind] += moving[kind];
+            }
+            cleanupLand(G, from, power);
+            moveLeaders(G, from, pending.to, selected);
+            pushLog(G, `${powerLabel(power)} intercepts the move into ${SPACE_BY_ID[pending.to].name}.`);
+            reconcileSiege(G, from, pending.to);
+            G.interceptedByThisMove = {...(G.interceptedByThisMove ?? {}), [pending.to]: power};
+            pending.intercepted = true;
+            pending.succeededPower = power;
+        }
+    }
+    delete pending.current;
+    eventsOf(ctx).endStage();
+    if (advanceLandIntercept(G, ctx)) return;
+    finishLandMoveAfterInterception(G, ctx, pending);
+};
+
 
 /**
  * Rule 13.3: the current defending group chooses whether to avoid battle,

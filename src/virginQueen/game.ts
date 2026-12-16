@@ -10,7 +10,7 @@ import {chooseBattle} from "./combat";
 import {chooseTutorialEvent} from "./tutorialEvents";
 import {choosePiracy} from "./piracy";
 import {chooseInterception} from "./interception";
-import {arriveLeaders, autoResolveMinorIntervention, autoResolveMinorWarDeclarations, autoResolveMoriscoUnrest, autoResolvePendingConversion, autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices, checkImmediateVictory, checkVictory, chooseReliefSplit, chooseReliefWithhold, dealYear, pushLog, resolvePendingCatholicLeague, resolvePendingHreReplacement, restorePatrons, setupGame, winter} from "./util";
+import {arriveLeaders, autoResolveMinorIntervention, autoResolveMinorWarDeclarations, autoResolveMoriscoUnrest, autoResolvePendingConversion, autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices, checkImmediateVictory, checkVictory, chooseAssaultCard, chooseFieldBattleCard, chooseReliefSplit, chooseReliefWithhold, dealYear, pushLog, resolvePendingCatholicLeague, resolvePendingHreReplacement, restorePatrons, setupGame, winter} from "./util";
 import {
     assault,
     autoInterceptionOrder,
@@ -21,6 +21,7 @@ import {
     chooseWithdraw,
     chooseFieldRetreat,
     chooseLandAvoid,
+    chooseLandIntercept,
     continueMove,
     stopContinue,
     proposeBetroth,
@@ -302,7 +303,10 @@ const choiceStages = reviewedStages({
     interceptChoice: {moves: {...conversionChoiceMoves, chooseInterception}},
     withdrawChoice: {moves: {...conversionChoiceMoves, chooseWithdraw}},
     fieldRetreatChoice: {moves: {...conversionChoiceMoves, chooseFieldRetreat}},
+    fieldCardsChoice: {moves: {...conversionChoiceMoves, chooseFieldBattleCard}},
+    assaultCardsChoice: {moves: {...conversionChoiceMoves, chooseAssaultCard}},
     landAvoidChoice: {moves: {...conversionChoiceMoves, chooseLandAvoid}},
+    landInterceptChoice: {moves: {...conversionChoiceMoves, chooseLandIntercept}},
     respondBetroth: {moves: {...conversionChoiceMoves, acceptBetroth, rejectBetroth}},
     // Spring-only: choose a returning naval leader's home port. Home card,
     // HRE preference and ending the turn stay available so automated clients
@@ -620,7 +624,10 @@ export const VirginQueenGameDef: Game<VQGame> = {
         autoInterceptionOrder,
         chooseWithdraw,
         chooseFieldRetreat,
+        chooseFieldBattleCard,
+        chooseAssaultCard,
         chooseLandAvoid,
+        chooseLandIntercept,
         chooseReliefSplit,
         chooseReliefWithhold,
         chooseIrishLoss,
