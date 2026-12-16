@@ -342,6 +342,37 @@ export const useBoardModel = ({
   const [mobileTab, setMobileTab] = React.useState<MobileTab>(handOpen && viewer ? "hand" : G.war || G.gw?.active ? "war" : "orders");
   const [trayOpen, setTrayOpen] = React.useState(() => handOpen ?? false);
   const [trayExpanded, setTrayExpanded] = React.useState(false);
+
+  // 23.0: the board's own page navigation remembers the last *player-chosen* page, so
+  // a war start or a decision ending can return the reader to it — unless they
+  // deliberately pick another page again (their choice always wins).
+  const chosenPage = React.useRef(mobileTab);
+  React.useEffect(() => {
+    chosenPage.current = mobileTab;
+  }, [mobileTab]);
+  // A map pick is in progress (a targeting flow, or a chooser over a destination):
+  // the phone sheet folds out of the way while the map is aimed at, then restores the
+  // reader's page and sheet state once the pick is done or cancelled.
+  const mapPickActive = interaction.kind === "targeting" && !(interaction as {dragging?: boolean}).dragging;
+  // The page and sheet state the reader had before a pick folded the sheet, and
+  // whether *this* effect folded it (so a sheet the reader collapsed stays collapsed).
+  const pickSheet = React.useRef<{tab: MobileTab; trayOpen: boolean; trayExpanded: boolean; folded: boolean} | null>(null);
+  React.useEffect(() => {
+    if (isPhone && mapPickActive && pickSheet.current === null) {
+      pickSheet.current = {...pageSnapshot(mobileTab, trayOpen, trayExpanded), folded: trayOpen};
+      setTrayOpen(false);
+    } else if (pickSheet.current !== null && (!isPhone || !mapPickActive)) {
+      const saved = pickSheet.current;
+      pickSheet.current = null;
+      // Only restore what this effect folded: a reader who opened or expanded the sheet
+      // themselves keeps their choice.
+      if (isPhone && saved.folded && trayOpen === false) {
+        setMobileTab(saved.tab);
+        setTrayOpen(saved.trayOpen);
+        setTrayExpanded(saved.trayExpanded);
+      }
+    }
+  }, [isPhone, mapPickActive, mobileTab, trayOpen, trayExpanded]);
   const [panelOpen, setPanelOpen] = React.useState(true);
   // The full-screen map is a layout mode, not the Fullscreen API; session-only like
   // `panelOpen`, so a view preference never enters a save.
@@ -388,6 +419,13 @@ export const useBoardModel = ({
         setTrayExpanded(false);
       } else setPanelOpen(true);
     }
+    const warEnded = !hasWar && warWasActive.current;
+    if (warEnded) {
+      // 17.0: the war is over and the board returns to the normal turn; a reader
+      // still parked on the War page comes back to the page they had chosen.
+      if (chosenPage.current === "war") setMobileTab("orders");
+      else setMobileTab(chosenPage.current);
+    }
     warWasActive.current = hasWar;
   }, [war, gw, isPhone]);
 
@@ -399,7 +437,7 @@ export const useBoardModel = ({
   const viewerHeldImpulse = React.useRef(false);
   React.useEffect(() => {
     if (viewerHoldsImpulse && !viewerHeldImpulse.current && !war && !gw) {
-      setMobileTab("orders");
+      setMobileTab(chosenPage.current === "war" ? "orders" : chosenPage.current);
     }
     viewerHeldImpulse.current = viewerHoldsImpulse;
   }, [viewerHoldsImpulse, war, gw]);
