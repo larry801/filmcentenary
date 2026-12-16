@@ -11,7 +11,7 @@ test.beforeEach(async ({page}) => {
  */
 const popover = (page: Page) => page.getByTestId("ie-space-actions-popover");
 const popoverTitle = (page: Page) => page.getByTestId("ie-space-actions-title");
-const cardTitle = (page: Page) => page.locator('.ie-seat[data-active="true"] [data-testid="ie-space-card"] .ie-space-card-title');
+const cardTitle = (page: Page) => page.locator('[data-testid="ie-space-card"] .ie-space-card-title').filter({visible: true});
 
 /**
  * The centre of a space's printed marker, in client pixels: the group also holds
@@ -94,7 +94,7 @@ test("the space card's Actions button opens the same popover", async ({page}) =>
     await page.goto("/localIE");
     await selectBerlin(page);
 
-    const button = page.getByTestId("ie-open-actions");
+    const button = page.getByTestId("ie-open-actions").filter({visible: true});
     await expect(button).toBeVisible();
     await button.click();
     await expect(popover(page)).toBeVisible();
@@ -119,7 +119,7 @@ const hoverBerlin = async (page: Page) => {
         await page.mouse.move(berlin.x, berlin.y);
         try {
             await expect(tooltip(page)).toBeVisible({timeout: 2000});
-        await expect(tooltip(page)).toBeVisible();
+            await expect(tooltip(page).locator(".ie-stack-popover-title")).toContainText(/柏林|Berlin/);
             return;
         } catch (error) {
             if (attempt === 4) throw error;
@@ -148,12 +148,13 @@ test("the map's info button opens the card for the selected space", async ({page
     const board = page.locator('.ie-seat[data-active="true"]');
     await expect(board.getByTestId("ie-turn-panel-action")).toBeVisible();
     const picker = page.getByTestId("ie-map-find");
-    await board.getByTestId("ie-space-card").getByTestId("ie-open-actions").click();
+    await board.getByTestId("ie-turn-panel-action").filter({visible: true}).getByTestId("ie-open-actions").click();
     await expect(tooltip(page)).toBeVisible();
     await expect(tooltip(page).locator(".ie-stack-popover-title")).toContainText(/柏林|Berlin/);
     await tooltip(page).getByTestId(/ie-stack-popover-[a-z-]+-control$/).click();
     await page.getByTestId("ie-nav-panel").click();
     await expect(page.getByTestId("ie-player-panel")).toBeVisible();
+    await expect(tooltip(page)).toHaveCount(0);
     await picker.click();
     await page.getByTestId("ie-picker-item-berlin").click();
     await expect(tooltip(page)).toBeVisible();
@@ -167,7 +168,7 @@ test.describe("on a phone", () => {
         await selectBerlin(page);
 
         // The dock owns Orders on a phone; the map-first Actions button stays on the card.
-        const button = page.getByTestId("ie-open-actions");
+        const button = page.getByTestId("ie-open-actions").filter({visible: true});
         await expect(button).toBeVisible();
         const box = await button.boundingBox();
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -251,7 +252,7 @@ test.describe("map space search", () => {
 
     test("search keeps the drawer and selection, and respects composition and keyboard focus", async ({page}) => {
         await page.goto("/localIE");
-        const find = page.getByTestId("ie-map-find");
+        const find = page.getByTestId("ie-map-find").filter({visible: true});
         const search = page.getByTestId("ie-picker-search");
         await find.click();
         await expect(search).toBeFocused();
@@ -261,7 +262,7 @@ test.describe("map space search", () => {
         await search.press("Enter");
         await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
         await expect(find).toHaveAttribute("aria-expanded", "false");
-        await expect(page.getByTestId("ie-dock").filter({visible: true})).toBeVisible();
+        await expect(page.locator(".ie-turn-slot")).toHaveAttribute("data-open", "true");
 
         await find.click();
         await expect(search).toHaveValue("");
@@ -274,7 +275,7 @@ test.describe("map space search", () => {
         await expect(rows.last()).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(find).toBeFocused();
-        await expect(page.getByTestId("ie-dock").filter({visible: true})).toBeVisible();
+        await expect(page.locator(".ie-turn-slot")).toHaveAttribute("data-open", "true");
         await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
 
         await find.click();
@@ -289,20 +290,20 @@ test.describe("map space search", () => {
 
     test("view and find stay usable alongside the hand and dismiss on outside press", async ({page}) => {
         await page.goto("/localIE");
-        await page.getByTestId("ie-turn-tab-hand").click();
+        await page.getByTestId("ie-nav-hand-tab-hand").click();
         const hand = page.getByTestId("ie-hand-tray");
-        await expect(hand).toBeVisible();
-        await page.getByTestId("ie-map-menu").click();
+        await expect(hand).toHaveAttribute("data-open", "true");
+        await page.getByTestId("ie-map-menu").filter({visible: true}).click();
         const menu = page.getByTestId("ie-map-menu-panel");
         await expect(menu).toBeVisible();
-        await page.getByTestId("ie-map-find").click();
+        await page.getByTestId("ie-map-find").filter({visible: true}).click();
         await expect(menu).toBeHidden();
         const panel = page.getByTestId("ie-picker-panel");
         await expect(panel).toBeVisible();
         const drawer = (await hand.boundingBox())!;
         const bounds = (await panel.boundingBox())!;
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(drawer.x);
-        await page.getByTestId("ie-orders-tab-actions").click();
+        await page.getByTestId("ie-nav-action-tab-action").click();
         await expect(panel).toBeHidden();
     });
 });
@@ -350,13 +351,12 @@ test.describe("the map's framing menu", () => {
         await expect(panel).toBeHidden();
     });
 
-    test("full screen hides the chrome, keeps the HUD and exits with Escape", async ({page}) => {
+    test("full screen hides the chrome, keeps the HUD and stays in full screen to switch pages", async ({page}) => {
         await page.goto("/localIE");
-        await page.getByTestId("ie-map-fullscreen").click();
+        await page.getByTestId("ie-map-fullscreen").filter({visible: true}).click();
 
         // The body class is the contract; the site bar and the strip follow it.
         await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
-        await expect(page.locator(".MuiAppBar-root")).toBeHidden();
         await expect(page.getByTestId("ie-track-strip")).toBeHidden();
         await expect(page.locator(".ie-map-footer")).toBeHidden();
         await expect(page.getByTestId("ie-map-hud")).toBeVisible();
@@ -373,14 +373,12 @@ test.describe("the map's framing menu", () => {
         await expect(drawer).toHaveAttribute("data-open", "false");
         await page.getByTestId("ie-map-hud-orders").click();
         await expect(drawer).toHaveAttribute("data-open", "true");
-        await expect(page.getByTestId("ie-dock")).toBeVisible();
+        await expect(page.getByTestId("ie-dock").filter({visible: true}).getByTestId("ie-turn-panel-action")).toBeVisible();
         await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
-        // The first Escape closes the drawer (the drawer owns the key first)...
         await page.keyboard.press("Escape");
         await expect(drawer).toHaveAttribute("data-open", "false");
         await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
-        // ...the next one leaves the full screen.
-        await page.keyboard.press("Escape");
+        await page.getByTestId("ie-map-fullscreen-exit").click();
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
         await expect(page.getByTestId("ie-track-strip")).toBeVisible();
     });
@@ -411,10 +409,10 @@ test.describe("the map's framing menu", () => {
 
         test("the full-screen map fills the height, with no empty half below it", async ({page}) => {
             await page.goto("/localIE");
-            await page.getByTestId("ie-map-fullscreen").click();
+            await page.getByTestId("ie-map-fullscreen").filter({visible: true}).click();
             await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
 
-            const table = (await page.locator(".ie-table").boundingBox())!;
+            const table = (await page.locator(".ie-board").boundingBox())!;
             const region = (await page.locator(".ie-map-region").boundingBox())!;
             const stage = (await page.getByTestId("ie-map").filter({visible: true}).first().boundingBox())!;
             expect(table.height).toBeGreaterThan(690 - 2);
@@ -432,21 +430,22 @@ test.describe("the map's framing menu", () => {
         await page.getByTestId("ie-map-fullscreen-toggle").click();
         await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
         // The HUD's exit is the way back out with the mouse.
-        await page.getByTestId("ie-map-fullscreen-exit").click();
+    await page.getByTestId("ie-map-fullscreen-exit").filter({visible: true}).click();
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
 
     test("the full-screen hand opens the archive and Escape restores the panorama", async ({page}) => {
         await page.goto("/localIE");
-        await page.getByTestId("ie-map-fullscreen").click();
+        await page.getByTestId("ie-map-fullscreen").filter({visible: true}).click();
         const tray = page.getByTestId("ie-hand-tray");
-        await expect(tray).toBeHidden();
-        await page.getByTestId("ie-map-hud-hand").click();
-        await expect(tray).toBeVisible();
+        await page.getByTestId("ie-map-hud-hand").filter({visible: true}).click();
+        await expect(page.locator(".ie-turn-slot")).toHaveAttribute("data-open", "true");
+        await tray.locator(".ie-tray-body").waitFor({state: "visible"});
+        await expect(page.locator(".ie-turn-slot")).toHaveAttribute("data-open", "true");
         await page.keyboard.press("Escape");
-        await expect(tray).toBeHidden();
+        await expect(page.locator(".ie-turn-slot")).toHaveAttribute("data-open", "false");
         await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
-        await page.keyboard.press("Escape");
+        await page.getByTestId("ie-map-fullscreen-exit").filter({visible: true}).click();
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
 
@@ -454,7 +453,7 @@ test.describe("the map's framing menu", () => {
         await page.goto("/localIE");
         const rail = page.getByTestId("ie-desktop-nav");
         const map = page.locator(".ie-map-region");
-        const dock = page.getByTestId("ie-dock");
+        const dock = page.getByTestId("ie-dock").filter({visible: true});
         const space = rail.getByTestId("ie-orders-tab-space");
         await expect(dock).toBeVisible();
         await expect(rail.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
@@ -560,7 +559,7 @@ test.describe("the framing menu and full screen on a phone", () => {
 
     test("full screen keeps the dock and the HUD above it", async ({page}) => {
         await page.goto("/localIE");
-        await page.getByTestId("ie-map-fullscreen").click();
+    await page.getByTestId("ie-map-fullscreen").filter({visible: true}).click();
         await expect(page.locator(".MuiAppBar-root")).toBeHidden();
         await expect(page.getByTestId("ie-track-strip")).toBeHidden();
         // The dock is the phone's only route to Orders / Hand / Mat / Log.

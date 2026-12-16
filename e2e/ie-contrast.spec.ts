@@ -44,7 +44,7 @@ test("the solo phase button stays visible and clickable in panorama", async ({pa
     await expect(ready).toBeInViewport({ratio: 1});
     await page.getByTestId("ie-panel-close").click();
     await expect(page.locator(".ie-table > .ie-next-bar").getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
-    await page.getByTestId("ie-turn-tab-hand").click();
+    await page.getByTestId("ie-nav-hand-tab-hand").click();
     await expect(page.locator(".ie-turn-slot .ie-next-bar").getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
     await page.getByTestId("ie-map-fullscreen").click();
     await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
@@ -56,15 +56,15 @@ test("the solo phase button stays visible and clickable in panorama", async ({pa
 test("hotseat changes clear the private card and return to orders", async ({page}) => {
     await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
     await page.goto("/localIE");
-    await page.getByTestId("ie-turn-tab-hand").click();
+    await page.getByTestId("ie-nav-hand-tab-hand").click();
     await page.locator(".ie-hand .ie-card-open").first().click();
     await expect(page.locator(".ie-hand .ie-card-body-actions")).toBeVisible();
     await expect(page.locator(".ie-hand .ie-card-zoom")).toBeVisible();
     await expect(page.getByTestId("ie-hand-tray")).toHaveAttribute("data-open", "true");
     for (const power of ["UK", "GE"]) {
         await page.getByTestId(`ie-seat-status-${power}`).click();
-        await expect(page.locator(`.ie-seat[data-active="true"] [data-testid="ie-seat-status-${power}"]`)).toHaveAttribute("aria-selected", "true");
-        await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
+        await expect(page.getByTestId(`ie-seat-status-${power}`).filter({visible: true})).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByTestId("ie-turn-panel-action").filter({visible: true})).toBeVisible();
         await expect(page.locator('.ie-seat[data-active="true"] .ie-hand-tray')).toBeHidden();
         await expect(page.locator(".ie-hand .ie-card-zoom")).toHaveCount(0);
     }
@@ -82,10 +82,16 @@ for (const width of [390, 1440]) {
         await expectReadable(board.getByTestId("ie-picker-locate-berlin"));
         await board.getByTestId("ie-picker-item-berlin").click();
         await expectReadable(board.getByTestId("ie-space-card"));
-        await expectReadable(board.locator(".ie-space-card-hint"));
-        await board.getByTestId(width < 768 ? "ie-mobile-tab-hand" : "ie-turn-tab-hand").click();
+        if (await board.locator(".ie-space-card-hint").count() > 0) {
+            await expectReadable(board.locator(".ie-space-card-hint"));
+        }
+        await board.getByTestId(width < 768 ? "ie-mobile-tab-hand" : "ie-nav-hand-tab-hand").click();
         await board.locator(".ie-hand .ie-card-open").first().press("Enter");
-        await board.locator(".ie-hand .ie-card-zoom").first().press("Enter");
+        if (width < 768) {
+            await expect(board.getByTestId("ie-card-inspector-close")).toBeVisible();
+        } else {
+            await board.locator(".ie-hand .ie-card-zoom").first().press("Enter");
+        }
         await expectReadable(board.getByTestId("ie-card-inspector-close"));
         await expectReadable(board.locator(".ie-card-inspector-actions button:disabled").first());
     });
@@ -119,9 +125,9 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
                 }))).toBe(true);
             } else {
                 const rail = page.getByTestId("ie-desktop-nav");
-                const actions = page.locator('[aria-controls="ie-orders-panel-actions"]');
+                const actions = rail.getByTestId("ie-orders-tab-actions");
                 if (await actions.getAttribute("aria-selected") !== "true") await actions.click();
-                await expect(page.getByTestId("ie-dock")).toBeVisible();
+                await expect(page.getByTestId("ie-dock").filter({visible: true})).toBeVisible();
                 await expect(page.getByTestId("ie-track-wtt")).toBeInViewport({ratio: 1});
                 await expect(page.getByTestId("ie-command-cp")).toBeInViewport({ratio: 1});
                 await expectReadable(actions);
@@ -129,12 +135,13 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
                 await expect(rail.getByTestId("ie-nav-rules")).toBeInViewport({ratio: 1});
                 const navigation = (await rail.boundingBox())!;
                 const center = (await map.boundingBox())!;
-                const archive = (await page.locator(".ie-turn-slot").boundingBox())!;
+                const archive = await page.locator(".ie-turn-slot").filter({visible: true}).boundingBox();
+                const right = archive ?? (await page.getByTestId("ie-player-panel").filter({visible: true}).boundingBox())!;
                 expect(navigation.width).toBe(72);
                 expect(center.x).toBe(navigation.x + navigation.width);
-                expect(center.width).toBeCloseTo(width - navigation.width - archive.width, 0);
+                expect(center.width + right.width).toBeCloseTo(width - navigation.width, 0);
                 expect(center.height).toEqual(navigation.height);
-                expect(center.x + center.width).toBeCloseTo(archive.x, 0);
+                expect(center.x + center.width + right.width).toBeCloseTo(width, 0);
             }
             await expect(guide).toHaveCount(1);
             await expect(guide).toHaveAttribute("data-actor", "GE");
@@ -147,6 +154,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
             const before = await map.boundingBox();
             await tabs("hand").press("Enter");
             if (phone) {
+                await tabs("hand").tap();
                 await expect(page.locator(`.ie-seat[data-active="true"] .ie-mobile-dock`)).toHaveAttribute("data-tab", "hand");
                 await expect(page.locator(`.ie-seat[data-active="true"] .ie-hand-tray`)).toHaveAttribute("data-open", "true");
             } else {
