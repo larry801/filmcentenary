@@ -451,6 +451,18 @@ describe("A099 Dreadnought", () => {
     resolvePending(G, makeCtx([], "0", 3), port);
     expect(dreadnoughts(G)).toBe(1);
   });
+
+  test("does not exceed the 4.2 dreadnought counter pool", () => {
+    const G = setup("GE");
+    // Germany's initial naval counter limit is two dreadnoughts (4.2).
+    placeUnit(G, "GE", "dreadnought", "kiel", 2);
+    placeUnit(G, "GE", "dreadnought", "kiel", 2);
+    G.powers.GE.hand = ["IE-A099"];
+    playCard(G, makeCtx([], "0", 3), "IE-A099", "event");
+    expect(G.pending).toBeNull();
+    expect(dreadnoughts(G)).toBe(2);
+    expect(G.log.some((entry) => entry.key === "noLegalTarget" && entry.power === "GE")).toBe(true);
+  });
 });
 
 // §3.8 — A096 Japan's alliance happens at the end of the war
