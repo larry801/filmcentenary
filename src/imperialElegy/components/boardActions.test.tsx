@@ -675,6 +675,16 @@ describe("war flow guide hand-offs", () => {
     expect(other.text).toBe("Resolve war");
   });
 
+  test("an all-passed maneuver hands the settlement to the belligerents", () => {
+    const passed = warGame("maneuver", true);
+    passed.war!.initiative = ["FR", "GE"];
+    passed.war!.passed = ["GE", "FR"];
+    const p = stepFor(modelFor(passed, "GE"));
+    expect(p.primary?.key).toBe("resolveWar");
+    const other = stepFor(modelFor(passed, "FR"));
+    expect(other.primary?.key).toBe("resolveWar");
+  });
+
   test("an active battle names the CRT step the players must resolve", () => {
     const game = fresh("GE", 6);
     game.battle = {
