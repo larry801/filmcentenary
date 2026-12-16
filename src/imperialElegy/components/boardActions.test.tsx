@@ -605,3 +605,86 @@ describe("the live battle's dice modifiers", () => {
     expect(JSON.stringify(attacker.props)).toContain("stability");
   });
 });
+
+describe("war flow guide hand-offs", () => {
+  const modelFor = (G: ImperialElegyState, viewer: Power | null = "GE") => useBoardModel({
+    G, ctx: testCtx, moves: moveBag("pass", "finishPrep", "finishNegotiation", "decide", "gwPass", "endPhaseTurn"),
+    playerID: viewer === null ? null : seat(viewer),
+  });
+  const stepFor = (model: ReturnType<typeof modelFor>) => nextStep(model.core, model.interaction, model.war);
+  const warGame = (status: "alliance" | "maneuver", defenderSetupDone: boolean): ImperialElegyState => {
+    const game = fresh("GE", 6);
+    game.phase = "wartime";
+    game.war = createWarState(game, "GE", "FR", "conquest", ["alsace-lorraine"], 3);
+    game.war.status = status;
+    game.war.defenderSetupDone = defenderSetupDone;
+    game.war.budgets.GE = 2;
+    game.war.budgets.FR = 2;
+    if (status === "maneuver") {
+      game.war.initiative = ["GE", "FR"];
+      game.war.passed = [];
+    }
+    return game;
+  };
+
+  test("prep names the acting seat's concrete todo", () => {
+    const game = fresh("GE", 6);
+    game.phase = "prep";
+    const step = stepFor(modelFor(game));
+    expect(step.status).toBe("acting");
+    expect(step.text).toMatch(/Discard for stability|Finish preparation/);
+    // A non-acting seat gets the preparation todo attributed to the acting seat.
+    const other = stepFor(modelFor(game, "FR"));
+    expect(other).toMatchObject({status: "waiting", actor: "GE"});
+    expect(other.text).toContain("finish preparation");
+  });
+
+  test("a non-holder during maneuver names the holder and the impulse it is waiting on", () => {
+    const game = warGame("maneuver", true);
+    game.war!.initiative = ["FR", "GE"];
+    const step = stepFor(modelFor(game, "FR"));
+    expect(step).toMatchObject({status: "waiting", actor: "GE"});
+    expect(step.text).toContain("Germany");
+    expect(step.text).toContain("war impulse");
+  });
+
+  test("a bot holder is named as a bot in the guide text", () => {
+    const game = warGame("maneuver", true);
+    game.war!.initiative = ["FR", "GE"];
+    const model = modelFor(game, "FR");
+    model.core.botSeats = new Set(["GE"]);
+    const step = stepFor(model);
+    expect(step.actor).toBe("GE");
+    expect(step.text).toContain("(bot)");
+    const waiting = stepFor(modelFor(game, "GE"));
+    expect(waiting.status).toBe("acting");
+  });
+
+  test("a victory names the settlement todo for the waiting seat", () => {
+    const victory = warGame("alliance", true);
+    victory.war!.status = "victory";
+    const v = stepFor(modelFor(victory, "GE"));
+    // The attacker resolves a won war itself; the waiting seat (any non-attacker) is
+    // told the settlement todo it will act on.
+    expect(v.status).toBe("acting");
+    expect(v.text).toBe("Resolve war");
+    // A non-attacker belligerent is offered the settlement too (16.1) — the victory
+    // step belongs to every belligerent, so the guide reads "acting" for it as well.
+    const other = stepFor(modelFor(victory, "FR"));
+    expect(other.status).toBe("acting");
+    expect(other.text).toBe("Resolve war");
+  });
+
+  test("an active battle names the CRT step the players must resolve", () => {
+    const game = fresh("GE", 6);
+    game.battle = {
+      kind: "land", attacker: "GE", defender: "FR", from: "berlin", to: "paris",
+      mainAttack: [], mainDefense: [], supportAttack: [], supportDefense: [],
+      stage: "cards", supportSide: "attacker", attackerDrm: 0, defenderDrm: 0,
+    } as never;
+    game.pending = null;
+    const step = stepFor(modelFor(game));
+    expect(step.text).toContain("Land battle");
+    expect(step.text).toContain("combat cards");
+  });
+});
