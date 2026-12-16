@@ -14,6 +14,7 @@ import {IEBadge, IESurface} from "./theme";
 import {bi} from "./boardHelpers";
 import {LogList} from "./LogList";
 import {PhaseActions} from "./PhaseActions";
+import {WarStageBanner} from "./WarStageBanner";
 import type {CardFaceMode} from "./preferences";
 import {MapPanel} from "./MapPanel";
 import {SpaceActionPopover} from "./SpaceActionPopover";
@@ -413,7 +414,7 @@ export const WarRegion = (props: WarSlice & {
   moveConsole?: React.ReactNode;
 }) => {
   const {
-    war, G, viewer, me, active, phase, locale, t, warStatusLabel, warAimLabel, warBelligerents,
+    war, warOperation, G, viewer, me, active, phase, locale, t, warStatusLabel, warAimLabel, warBelligerents,
     isPrincipal, isBelligerent, eliminated, pending, isActive, warBudgetRows, warDefenderMinors,
     callableAllies, warAllyValue, setWarAlly, callableMinors, warMinorValue, setWarMinor,
     confirmSurrender, setConfirmSurrender, doAction, moves, gw, gwBudgetOrder, gwSlotLabel,
@@ -425,6 +426,11 @@ export const WarRegion = (props: WarSlice & {
     canActionCard, cpBudget, confirmActions, homeCardTitle, moveConsole,
   } = props;
   const viewerCanSeeTrenches = gw !== null && gw !== undefined && gw.active;
+  // Preparation hides the movement console (nothing there can move yet); the
+  // maneuver step leads with it so the map's legal actions are the first thing
+  // the War page shows.
+  const maneuvering = (war !== null && war.status === "maneuver") ||
+    (gw !== null && gw !== undefined && gw.active && phase === "gwManeuver");
   // Before a war exists the War body is where a declaration is made (defender,
   // aim, objective, the 14.1 clauses); during the Great War there is none.
   const declaration = !war && !gw && viewer !== null
@@ -438,14 +444,14 @@ export const WarRegion = (props: WarSlice & {
     : null;
   return (
     <>
+      {warOperation !== undefined && warOperation.kind !== "none" && (
+        <WarStageBanner G={G} warOperation={warOperation} locale={locale} t={t} warStatusLabel={warStatusLabel}/>
+      )}
+      {viewer !== null && !eliminated && maneuvering && moveConsole}
       {viewerCanSeeTrenches && (
         <TrenchBoard rows={trenchRows} locale={locale} selected={selected} onSelect={onSelect}/>
       )}
       {declaration}
-      {/* The movement half of the Orders page, printed here as well: it leads
-          the war report, appears once a war or the Great War runs, and never for
-          a spectator. */}
-      {viewer !== null && !eliminated && (war !== null || (gw !== null && gw !== undefined)) && moveConsole}
       {war && (
         <WarPanel
           war={war} G={G} viewer={viewer} active={active} phase={phase} locale={locale} t={t}
@@ -989,9 +995,12 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   }, [isPhone, targeting, activeMobileTab, trayExpanded, decisionOwed, openPage, setTrayOpen, setTrayExpanded]);
   React.useEffect(() => {
     if (!interaction.selectedUnit || targeting?.dragging || isPhone || mapFullscreen) return;
+    // Choosing a unit while the War page is open keeps the reader on the War
+    // page: its own move console shows the same legal rows and the map rings.
+    if (activeMobileTab === "war") return;
     orders.setOrdersTab("actions");
     openOrders();
-  }, [isPhone, mapFullscreen, interaction.selectedUnit, targeting?.dragging, openOrders]);
+  }, [isPhone, mapFullscreen, interaction.selectedUnit, targeting?.dragging, activeMobileTab, openOrders]);
 
   // `?` opens the reference at the running step's anchor (`phaseAnchor`, the same
   // as the strip's button); it stands down while a blocker dialog is up.
@@ -1138,12 +1147,18 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     </>
   );
 
+  // The guide and the strip share one responsible seat: during a limited war's
+  // defense setup the player defender acts even though the attacker still holds
+  // the peacetime active marker.
+  const seatActive = war.warOperation?.kind === "limited" && war.warOperation.responsible !== null
+    ? war.warOperation.responsible
+    : active;
   const seats = seatUi.seats ?? deriveSeatStatuses({
-    pendingPower: pending?.power ?? null, activePower: active, botSeats, viewer, locale,
+    pendingPower: pending?.power ?? null, activePower: seatActive, botSeats, viewer, locale,
     eliminated: new Set(POWERS.filter((power) => G.powers[power].eliminated)),
   });
   const seatStrip = <SeatStrip seats={seats} onSelect={seatUi.onSwitchSeat ?? setPublicPower}
-    locale={locale} auFormed={auFormedForState(G)} figures={G.powers} acting={active} bots={botSeats}/>;
+    locale={locale} auFormed={auFormedForState(G)} figures={G.powers} acting={seatActive} bots={botSeats}/>;
   const openLog = () => openPage("log");
   const hud = mapFullscreen && (isPhone || !panelOpen) ? (
     <MapHud
@@ -1239,7 +1254,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                 orders.setOrdersTab("actions");
                 // The phone's selected-space card is the map-first action; the
                 // dock must not slide over the map on every selection.
-                if (!isPhone) openOrders();
+                // The War page is its own map-operation surface: a selection there
+                // stays there instead of jumping to Orders.
+                if (!isPhone && activeMobileTab !== "war") openOrders();
               }
             }}
             targets={mapTargets}

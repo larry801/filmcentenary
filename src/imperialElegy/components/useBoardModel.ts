@@ -72,6 +72,15 @@ import {BoardLayout} from "./BoardLayout";
 import {redactForView} from "../engine/privacy";
 import {botPowersOf} from "../configuration";
 import {undoAvailableIn, UNDO_MOVE} from "../engine/undo";
+import {pageSnapshot, pageStillForced} from "./mobilePageRestore";
+import {
+  warOperationGates,
+  warOperationLabel,
+  warOperationState,
+  warRestrictionText,
+  type WarOperationGate,
+  type WarOperationKey,
+} from "./warOperations";
 
 const EMPTY_SEATS: ReadonlySet<Power> = new Set<Power>();
 
@@ -355,7 +364,7 @@ export const useBoardModel = ({
       if (isPhone) {
         setTrayOpen(true);
         setTrayExpanded(false);
-      }
+      } else setPanelOpen(true);
     }
     warWasActive.current = hasWar;
   }, [war, gw, isPhone]);
@@ -375,17 +384,31 @@ export const useBoardModel = ({
 
   // A decision arriving on a phone brings the bottom sheet up to half height on
   // Orders, on the false→true edge only, so a collapsed sheet stays collapsed and
-  // nothing jumps when the decision clears.  Desktop's tray is untouched.
+  // nothing jumps when the decision clears.  Desktop's tray is untouched.  The
+  // page the reader was on is remembered and restored once the interruption ends,
+  // unless the reader deliberately changed the page or the sheet meanwhile.
   const decisionOwed = Boolean(pending || battle || G.result);
   const decisionWasOwed = React.useRef(decisionOwed);
+  const interruptedPage = React.useRef<{tab: MobileTab; trayOpen: boolean; trayExpanded: boolean} | null>(null);
   React.useEffect(() => {
     if (decisionOwed && !decisionWasOwed.current) {
+      interruptedPage.current = pageSnapshot(mobileTab, trayOpen, trayExpanded);
       setTrayOpen(true);
       setTrayExpanded(false);
       setMobileTab("orders");
+    } else if (!decisionOwed && decisionWasOwed.current && interruptedPage.current !== null) {
+      const saved = interruptedPage.current;
+      interruptedPage.current = null;
+      // Only restore the page we forced; a manual tab, collapsed sheet or
+      // expanded sheet during the interruption is the reader's choice.
+      if (pageStillForced(pageSnapshot(mobileTab, trayOpen, trayExpanded))) {
+        setMobileTab(saved.tab);
+        setTrayOpen(saved.trayOpen);
+        setTrayExpanded(saved.trayExpanded);
+      }
     }
     decisionWasOwed.current = decisionOwed;
-  }, [decisionOwed, isPhone]);
+  }, [decisionOwed, isPhone, mobileTab, trayOpen, trayExpanded]);
 
   const warBelligerents = war
     ? [...new Set([war.attacker, war.defender, ...war.attackerAllies, ...war.defenderAllies])]
@@ -455,6 +478,51 @@ export const useBoardModel = ({
   const negotiationConcludedNow = negotiationConcluded(G);
   const negotiationsOwed = viewer !== null && !negotiationDoneFor(G, viewer);
   const canFinishNegotiation = phaseReady && phase === "diplomacy" && negotiationsOwed;
+  // Limited war phase advances ride the same phase-action row as every other
+  // phase: the guide bar's primary button and the War page cannot diverge. The
+  // gates are the engine's own (`holdsWarImpulse`, `warPassBudgetBlocked`, ...).
+  const warGateReady = phaseReady && phase === "wartime" && war !== null && gw?.active !== true;
+  const warGates = warGateReady ? warOperationGates(G, viewer) : [];
+  const warGate = (key: WarOperationKey): WarOperationGate | undefined =>
+    warGates.find((entry) => entry.key === key);
+  const limitedWarPhaseActions: PhaseAction[] = [
+    ...(["finishWarDefense", "startWarManeuver", "passWar", "resolveWar"] as const).flatMap((key): PhaseAction[] => {
+      const gate = warGate(key);
+      if (gate === undefined || !gate.visible) return [];
+      const acted = viewer !== null && G.powers[viewer].flags.warCpSpentThisImpulse === true;
+      const label = key === "finishWarDefense"
+        ? t.finishWarDefense
+        : key === "startWarManeuver"
+          ? t.startWar
+          : key === "passWar"
+            ? warOperationLabel(actualLocale, key, acted)
+            : warOperationLabel(actualLocale, key, acted);
+      const reason = warRestrictionText(actualLocale, gate.restriction);
+      const move = key === "finishWarDefense"
+        ? () => moves.finishWarDefenseSetup()
+        : key === "startWarManeuver"
+          ? () => moves.startWarManeuver()
+          : key === "passWar"
+            ? () => moves.passWarMove()
+            : () => moves.resolveWar();
+      const testId = key === "finishWarDefense"
+        ? "ie-war-finish-defense"
+        : key === "startWarManeuver"
+          ? "ie-war-start-maneuver"
+          : key === "passWar"
+            ? "ie-war-pass"
+            : "ie-war-resolve";
+      return [{
+        key,
+        label,
+        testId,
+        disabled: !gate.enabled,
+        title: !gate.enabled ? reason : undefined,
+        confirm: true,
+        onClick: () => doAction(move, {label, reason}),
+      }];
+    }),
+  ];
   // Buttons that end or continue the phase step belong in the pinned dock with the
   // pending decisions: neither may be pushed below the fold by a tall map or long hand.
   const phaseActions: PhaseAction[] = [
@@ -534,6 +602,7 @@ export const useBoardModel = ({
         ]
       : []),
     ] : []),
+    ...limitedWarPhaseActions,
     // Last, so it never takes primary styling, and outside the gate: the point may belong to a just-demoted seat.
     ...(isCurrentSeat && isConnected !== false ? undoAction : []),
   ];
@@ -1453,6 +1522,7 @@ export const useBoardModel = ({
     done: t.done,
   };
   const warStatusLabel = war ? warStatusLabels[war.status] ?? war.status : "";
+  const warOperation = warOperationState(G, viewer);
   const warAimLabel = (aim: string | null): string =>
     aim === "conquest" ? t.conquest : aim === "liberation" ? t.liberation : aim === "unification" ? t.unification : "—";
   const callableAllies = war?.status === "alliance" && viewer !== null && war.forbidPlayerJoins !== true &&
@@ -1521,7 +1591,7 @@ export const useBoardModel = ({
       if (isPhone) {
         setTrayOpen(true);
         setTrayExpanded(false);
-      }
+      } else setPanelOpen(true);
     }
     declarationWasWaiting.current = declarationWaiting;
   }, [declarationWaiting, isPhone]);
@@ -1971,6 +2041,7 @@ export const useBoardModel = ({
     pending,
     canDecide,
     war,
+    warOperation,
     gw,
     battle,
     warWasActive,

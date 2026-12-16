@@ -6,6 +6,12 @@ import {bi} from "./boardHelpers";
 import type {CoreSlice, InteractionSlice, WarSlice} from "./boardSlices";
 import {decidingText} from "./i18n";
 import {auFormedForState, seatPowerName} from "./seatNames";
+import {
+  warNextStepHint,
+  warOperationState,
+  warRestrictionText,
+  type WarOperationState,
+} from "./warOperations";
 import type {PhaseAction} from "./PhaseActions";
 
 export type Destination = "hand" | "orders" | "deals" | "war" | "report" | "decision" | "goal" | {seat: Power};
@@ -17,6 +23,12 @@ export interface NextStep {
   details: string[];
   primary?: PhaseAction;
   shortcut?: {label: string; to: Destination};
+  /**
+   * The same war state the War page and seat strip read: stage, responsible
+   * seat, budget, primary operation and restriction reasons. Absent before a war
+   * or Great War starts.
+   */
+  warOperation?: WarOperationState;
 }
 
 export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBelligerent}: WarSlice): NextStep => {
@@ -28,8 +40,9 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
     : core.eliminated ? say("Eliminated", "已淘汰")
     : core.isBotViewer ? say("Bot seat", "机器人席位")
     : !core.isCurrentSeat ? say("Inactive seat", "非当前席位") : null;
+  const op = warOperationState(G, viewer);
   const info = (status: NextStep["status"], text: string, actor: Power | null = null, details: string[] = []): NextStep =>
-    ({status, actor, text, details});
+    ({status, actor, text, details, warOperation: op});
   const waiting = (power: Power | null, text: string, details: string[] = []): NextStep => {
     const step = info("waiting", readOnly ? `${readOnly} · ${text}` : text, power, details);
     if (!readOnly && power && core.hotseat && core.seatUi.onSwitchSeat && viewer !== power &&
@@ -43,6 +56,12 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
   const hints = () => actionHints(G, viewer, locale, t).map(hint => hint.text);
   const act = (text: string, primary?: PhaseAction, shortcut?: NextStep["shortcut"], details = hints()): NextStep =>
     ({...info("acting", text, viewer, details), primary, shortcut});
+  const warShortcut: NextStep["shortcut"] = {label: say("View war", "查看战局"), to: "war"};
+  const warRestrictionLine = (): string[] => {
+    const line = warRestrictionText(locale, op.restrictions[0]?.restriction ?? null);
+    const hint = warNextStepHint(locale, op);
+    return [line, hint].filter((entry): entry is string => entry !== undefined);
+  };
   const orders = (text: string) => act(text, undefined, {label: say("Open orders", "打开指令"), to: "orders"});
   const hand = (text: string) => act(text, undefined, {label: say("Open hand", "打开手牌"), to: "hand"});
   const openWar = (text: string, details?: string[]) =>
@@ -122,28 +141,75 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
   }
   if (phase === "wartime" && war && isBelligerent) {
     if (warSetup) {
-      if (viewer !== actor) return waitForTurn(actor);
+      const defenderSetupOpen = war.status === "alliance" && POWERS.includes(war.defender as Power)
+        && war.defenderSetupDone === false;
+      if (viewer !== actor) {
+        const todo = defenderSetupOpen
+          ? say("finish defense setup", "完成防守准备")
+          : war.status === "warAim"
+            ? say("set the war aim and objectives", "设定战争目标与目的")
+            : say("start maneuver", "开始机动");
+        const details = [
+          ...warRestrictionLine(),
+          ...hints(),
+        ];
+        return waiting(actor, say(`Waiting for ${name(actor)} to ${todo}`, `等待${name(actor)}${todo}`), details);
+      }
+      if (defenderSetupOpen) {
+        return act(say("Finish defense setup", "完成防守准备"), enabled("finishWarDefense"), warShortcut,
+          [...warRestrictionLine(), ...hints()]);
+      }
+      if (war.status === "alliance") {
+        return act(say("All defense choices are settled. Start maneuver", "防守方准备已完成，请开始机动"),
+          enabled("startWarManeuver"), warShortcut, [...warRestrictionLine(), ...hints()]);
+      }
       return openWar(say("Review war aims and alliances", "确认战争目标与联盟"));
     }
-    if (war.status === "maneuver" && warAllPassed(war)) return openWar(t.resolveWar);
-    if (canPassWarImpulse(G, viewer)) {
-      if (G.powers[viewer].flags.warCpSpentThisImpulse) return openWar(t.endImpulse);
-      return war.status === "maneuver" && core.cpBudget() > 0
-        ? openWar(say(`${core.cpBudget()} war CP left`, `剩余 ${core.cpBudget()} 战争 CP`), [say("Spend war CP or pass in War.", "可使用战争预算，或在战局页战争停牌。")])
-        : openWar(t.passWar);
+    if (war.status === "victory") {
+      return act(t.resolveWar, enabled("resolveWar"), warShortcut, [...warRestrictionLine(), ...hints()]);
     }
-    if (holdsWarImpulse(G, viewer)) return orders(say("Spend 1 war CP", "请使用 1 点战争 CP"));
+    if (war.status === "maneuver" && warAllPassed(war)) {
+      return act(t.resolveWar, enabled("resolveWar"), warShortcut, [...warRestrictionLine(), ...hints()]);
+    }
+    if (canPassWarImpulse(G, viewer)) {
+      if (G.powers[viewer].flags.warCpSpentThisImpulse) {
+        return act(t.endImpulse, enabled("passWar"), warShortcut, [...warRestrictionLine(), ...hints()]);
+      }
+      return war.status === "maneuver" && core.cpBudget() > 0
+        ? act(say(`${core.cpBudget()} war CP left`, `剩余 ${core.cpBudget()} 战争 CP`),
+          enabled("passWar"), warShortcut,
+          [say("Spend war CP or pass in War.", "可使用战争预算，或在战局页战争停牌。"), ...hints()])
+        : act(t.passWar, enabled("passWar"), warShortcut, [...warRestrictionLine(), ...hints()]);
+    }
+    if (holdsWarImpulse(G, viewer)) {
+      return act(say("Spend 1 war CP", "请使用 1 点战争 CP"), undefined,
+        {label: say("Open orders", "打开指令"), to: "orders"},
+        [...warRestrictionLine(), ...hints()]);
+    }
   }
-  if (phase === "gwPlanning" && enabled("endGwPlanning")) return openWar(say("Review war budgets", "查看战争预算"));
+  if (phase === "gwPlanning" && enabled("endGwPlanning")) {
+    return act(say("Review war budgets, then start the Great War maneuver", "确认战争预算后开始大战机动"),
+      enabled("endGwPlanning"), warShortcut, [...warRestrictionLine(), ...hints()]);
+  }
   if (phase === "gwManeuver" && core.isActive) {
     if (G.gw?.neutralImpulses) return hand(say("Play a GW event or keep the card", "打出大战事件或保留卡牌"));
     switch (core.gwImpulseProblem) {
-      case "mustAct": return orders(say(`${core.cpBudget()} war CP left. Spend 1 CP`, `剩余 ${core.cpBudget()} 战争 CP，请使用 1 CP`));
-      case "bonusPending": return orders(say("Card bonus. Choose a different action", "卡牌奖励：选择另一种行动"));
+      case "mustAct":
+        return act(say(`${core.cpBudget()} war CP left. Spend 1 CP`, `剩余 ${core.cpBudget()} 战争 CP，请使用 1 CP`),
+          undefined, {label: say("Open orders", "打开指令"), to: "orders"},
+          [...warRestrictionLine(), ...hints()]);
+      case "bonusPending":
+        return act(say("Card bonus. Choose a different action", "卡牌奖励：选择另一种行动"),
+          undefined, {label: say("Open orders", "打开指令"), to: "orders"},
+          [...warRestrictionLine(), ...hints()]);
       case "exhaustion": return hand(say("You must play Exhaustion", "必须打出「精疲力竭」"));
       case null: return act(core.gwImpulseActed ? say("Action complete", "本次行动已完成") : say("You may pass this impulse", "本行动轮可以停牌"), enabled("gwPass"));
       default: return act(t.phases.gwManeuver);
     }
+  }
+  if (op.kind === "greatwar" && op.stage === "gwManeuver" && viewer !== null && viewer !== active) {
+    return waiting(active, say(`Waiting for ${name(active)} to take its Great War impulse`,
+      `等待${name(active)}执行大战行动轮`), warRestrictionLine());
   }
   return waitForTurn(actor);
 };

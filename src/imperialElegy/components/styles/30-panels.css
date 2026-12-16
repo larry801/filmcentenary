@@ -1516,3 +1516,71 @@
 .ie-mat-nationality[data-citizenship="true"] { color: var(--ie-on-dark); font-weight: 600; }
 
 .ie-mat-nationality-state { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- war stage guide */
+/* The War page's stage header reads the same warOperationState as the fixed
+   turn guide and the seat strip: who acts, the budget, the primary operation
+   and the blocked control's reason. */
+.ie-war-stage {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--ie-rule-strong);
+  border-inline-start: 4px solid var(--ie-brass);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel);
+  font-size: var(--ie-font-sm);
+  line-height: var(--ie-font-sm-line);
+}
+.ie-war-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  color: var(--ie-brass-soft);
+}
+.ie-war-stage-head strong { font-family: var(--ie-font-display); letter-spacing: .02em; }
+.ie-war-stage-actor,
+.ie-war-stage-budget,
+.ie-war-stage-major {
+  font-size: var(--ie-font-xs);
+  color: var(--ie-on-dark-2);
+}
+.ie-war-stage-budget,
+.ie-war-stage-major {
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  padding: 1px 5px;
+  background: var(--ie-panel-3);
+}
+.ie-war-stage-guide { margin: 5px 0 0; color: var(--ie-on-dark); }
+.ie-war-stage-special { margin: 4px 0 0; color: var(--ie-brass-soft); }
+.ie-war-stage-pending { margin: 4px 0 0; font-weight: 600; color: var(--ie-overprint); }
+.ie-war-stage-restriction {
+  margin: 5px 0 0;
+  padding: 4px 6px;
+  border-inline-start: 3px solid var(--ie-warn);
+  background: var(--ie-panel-3);
+  color: var(--ie-on-dark);
+}
+.ie-gw-winter-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ie-font-xs);
+}
+.ie-gw-winter-progress li {
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  padding: 1px 6px;
+  background: var(--ie-panel-3);
+  color: var(--ie-on-dark-2);
+}
+.ie-gw-winter-progress li[data-state="current"] { border-color: var(--ie-brass); color: var(--ie-brass-soft); }
+.ie-gw-winter-progress li[data-state="done"] { border-color: var(--ie-ok); color: var(--ie-ok-text-dark); }
+.ie-gw-winter-progress li[data-state="pending"] { border-color: var(--ie-warn); color: var(--ie-overprint); }
+.ie-gw-stage-actions { margin-bottom: 6px; }
+.ie-gw-stage-actions > .ie-hint,
+.ie-gw-stage-actions > .ie-inline { margin-top: 4px; }

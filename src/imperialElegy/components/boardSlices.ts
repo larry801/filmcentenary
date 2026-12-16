@@ -24,7 +24,7 @@ const pick = <K extends keyof ModelValues>(values: ModelValues, keys: readonly K
 const CORE_KEYS = [
   "G", "ctx", "moves", "playerID", "hotseat", "t", "locale", "actualLocale", "decade", "viewer", "me",
   "phase", "active", "isActive", "eliminated", "botSeats", "isBotViewer", "canHandOverSeat", "setSeatBot", "pending", "war", "gw",
-  "battle", "hasPhaseButtons", "canUndo", "phaseActions", "canDecide", "canAct", "canActionCard", "cpBudget",
+  "battle", "hasPhaseButtons", "canUndo", "phaseActions", "canDecide", "canAct", "canActionCard", "cpBudget", "warOperation",
   "mapLegalTargets",
   "canSpend", "dockVisible", "dockCollapsed", "setDockCollapsed", "isCurrentSeat",
   "isPhone", "mobileTab", "setMobileTab", "trayOpen", "setTrayOpen", "trayExpanded", "setTrayExpanded",
@@ -114,7 +114,7 @@ const HAND_KEYS = [
 
 /** The turn panel's War tab. */
 const WAR_KEYS = [
-  "G", "t", "locale", "actualLocale", "viewer", "me", "active", "phase", "war", "gw", "battle",
+  "G", "t", "locale", "actualLocale", "viewer", "me", "active", "phase", "war", "warOperation", "gw", "battle",
   "pending", "warBelligerents", "isPrincipal", "isBelligerent", "eliminated", "isActive",
   "warStatusLabel", "warAimLabel", "warBudgetRows", "warDefenderMinors", "callableAllies",
   "warAllyValue", "setWarAlly", "callableMinors", "warMinorValue", "setWarMinor",

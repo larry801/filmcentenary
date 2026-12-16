@@ -3,7 +3,8 @@ import {ImperialElegyState, Power} from "../types";
 import {SPACES, spaceLabel} from "../constant/spaces";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {POWER_DEFS} from "../constant/powers";
-import {canPassWarImpulse, canSurrender, holdsWarImpulse, isLoneMinorWar, loneMinorDefender, neutralJoinEligibility, warAllPassed, warBudgetCardIds} from "../engine/limitedWar";
+import {canSurrender, holdsWarImpulse, isLoneMinorWar, loneMinorDefender, neutralJoinEligibility, validateWarAim, warBudgetCardIds, warDeclaredDefenders} from "../engine/limitedWar";
+import {warDeclarationPolicy} from "../engine/rules";
 import {treatyOptionLabel} from "../engine/treatyChoice";
 import {BALANCE_OF_POWER_CARD} from "../moves";
 import {cardById} from "../engine/deck";
@@ -72,46 +73,28 @@ export const WarPanel = (props: WarPanelProps) => {
   // 13.7: the defending seat may play one card for CP war budget in the aim/alliance steps.
   const isDefender = viewer !== null && (viewer === war.defender || war.defenderAllies.includes(viewer));
   const italian = G.flags.italyImpulse === true;
-  const passLabel = viewer && G.powers[viewer].flags.warCpSpentThisImpulse ? t.endImpulse : t.passWar;
   const budgetCards = viewer === null || !isDefender || eliminated || pending !== null
     || !["warAim", "alliance"].includes(war.status)
     || war.defenderSetupDone === true
     || (war.defenderBudgetCards ?? []).some((entry) => entry.power === viewer)
     ? []
     : warBudgetCardIds(G, viewer);
+  // 13.2: only the aims the live board still validates are offered; a card that
+  // fixes the aim already opened at the alliance step, so no picker is shown.
+  const policy = war.declarationCard ? warDeclarationPolicy(war.declarationCard) : null;
+  const legalAims = (["conquest", "liberation", "unification"] as const).filter((aim) =>
+    validateWarAim(G, war.attacker, war.defender, aim, war.objectives, {
+      ruRussoTurkishWars: policy?.russianBalkanLiberation === true,
+      conquestKeyLimit: policy?.conquestKeyLimit,
+      ...(war.italianBeneficiary !== undefined ? {italianBeneficiary: war.italianBeneficiary} : {}),
+      defenders: warDeclaredDefenders(war),
+    }).ok);
+  const aimChoices = legalAims.length > 0 ? legalAims : (["conquest", "liberation", "unification"] as const);
   return (
     <IEPanel title={`${t.phases.wartime} · ${warStatusLabel}`} actions={<IEBadge tone="warn">{warStatusLabel}</IEBadge>}>
       <div className="ie-war" data-testid="ie-war">
         <div className="ie-rule-ref-row">
           <RuleLink anchor="chart:war-aims-minors" locale={locale} onOpenReference={onOpenReference}/>
-        </div>
-        <div className="ie-war-sides">
-          <div className="ie-war-side">
-            <div className="ie-war-power">{t.seats[war.attacker]}</div>
-            <div className="ie-muted">{bi(locale, "Attacker", "进攻方")}</div>
-            {war.attackerAllies.length > 0 && <div>{bi(locale, "Allies", "盟友")}: {war.attackerAllies.map((p) => t.seats[p]).join(", ")}</div>}
-          </div>
-          <div className="ie-war-arrow">→</div>
-          <div className="ie-war-side">
-            <div className="ie-war-power" data-testid="ie-war-defender">
-              {isLoneMinorWar(war)
-                ? minorName(t, locale, loneMinorDefender(war))
-                : powerOrMinorLabel(t, locale, war.defender)}
-            </div>
-            <div className="ie-muted">{bi(locale, "Defender", "防守方")}</div>
-            {war.defenderAllies.length > 0 && <div>{bi(locale, "Allies", "盟友")}: {war.defenderAllies.map((p) => t.seats[p]).join(", ")}</div>}
-            {warDefenderMinors.length > 0 && (
-              <div data-testid="ie-war-defender-minors">
-                {bi(locale, "Minor allies", "小国盟友")}: {warDefenderMinors.map((m) => powerOrMinorLabel(t, locale, m)).join(", ")}
-              </div>
-            )}
-          </div>
-        </div>
-        <div><strong>{t.warAim}:</strong> {warAimLabel(war.warAim)} · <strong>{t.objectives}:</strong> {war.objectives.map((id) => spaceLabel(id, locale)).join(", ")}</div>
-        <div className="ie-war-budgets" data-testid="ie-war-budgets">
-          <strong>{t.cp}:</strong>
-          {warBudgetRows.map((p) => <span key={p} className={!italian && p === active ? "active" : ""}>{t.seats[p]} {war.budgets[p] ?? 0}</span>)}
-          {war.italyBudget !== undefined && !war.italyKnockedOut && <span className={italian ? "active" : ""}>{bi(locale, "Italy", "意大利")} {war.italyBudget}</span>}
         </div>
         {budgetCards.length > 0 && (
           <div className="ie-inline" data-testid="ie-war-budget-cards">
@@ -126,22 +109,10 @@ export const WarPanel = (props: WarPanelProps) => {
             })}
           </div>
         )}
-        <div><strong>{t.pass}:</strong> {[...war.passed.map((p) => t.seats[p]), ...(war.italyPassed ? [bi(locale, "Italy", "意大利")] : [])].join(", ") || "—"}</div>
-        {war.initiative.length > 0 && <div><strong>{bi(locale, "Initiative", "先手")}:</strong> {war.initiative.map((p) => t.seats[p]).join(" → ")}</div>}
-        {war.treaties.length > 0 && <div data-testid="ie-war-treaties"><strong>{t.treaty}:</strong> {war.treaties.map((option) => treatyOptionLabel(option, locale)).join(", ")}</div>}
-        <div className="ie-muted">{bi(locale, "Status", "状态")}: {warStatusLabel} · {bi(locale, "Started turn", "开始回合")} {war.startedTurn}</div>
-
         {isBelligerent && !eliminated && pending === null && (
           <div className="ie-war-controls">
             {/* 13.2/14.3: the attacker opens the aim and initiative steps; the
                 defender's own choices (13.7, 8.2, 13.6) are below. */}
-            {viewer === war.attacker && war.status === "alliance" &&
-              (!POWER_DEFS[war.defender as Power] || war.defenderSetupDone !== false) && (
-              <button className="ie-btn" onClick={() => doAction(() => moves.startWarManeuver(), {label: t.startWar})}>{t.startWar}</button>
-            )}
-            {viewer === war.defender && war.status === "alliance" && war.defenderSetupDone === false && (
-              <button className="ie-btn" onClick={() => doAction(() => moves.finishWarDefenseSetup(), {label: t.finishWarDefense})}>{t.finishWarDefense}</button>
-            )}
             {viewer === war.defender && war.defenderShift?.choice === true && (war.status === "warAim" || war.status === "alliance") && (
               <div className="ie-inline">
                 <span className="ie-muted">{bi(locale, "Alliance shift (8.2)", "联盟转变（8.2）")}:</span>
@@ -173,7 +144,7 @@ export const WarPanel = (props: WarPanelProps) => {
             {war.status === "warAim" && viewer === war.attacker && (
               <div className="ie-inline">
                 <span className="ie-muted">{t.chooseAim}:</span>
-                {(["conquest", "liberation", "unification"] as const).map((aim) => (
+                {aimChoices.map((aim) => (
                   <button key={aim} className={`ie-btn secondary${war.warAim === aim ? " selected" : ""}`} aria-pressed={war.warAim === aim} onClick={() => doAction(() => moves.chooseWarAim(aim), {label: warAimLabel(aim)})}>{warAimLabel(aim)}</button>
                 ))}
               </div>
@@ -231,17 +202,6 @@ export const WarPanel = (props: WarPanelProps) => {
                 </button>
               </>
             )}
-            {/* 15.0: the impulse holder passes its impulse ("战争停牌"); a war
-                already recorded as won (15.5) moves to its victory step. */}
-            {phase === "wartime" && canPassWarImpulse(G, viewer!) && (
-              <button className="ie-btn" onClick={() => doAction(() => moves.passWarMove(), {label: passLabel})}>{passLabel}</button>
-            )}
-            {/* 15.0's all-passed boundary is where a maneuver settles; the last
-                pass already does this — a manual recovery for a settlement that
-                returned without opening a decision. */}
-            {phase === "wartime" && war.status === "maneuver" && warAllPassed(war) && (
-              <button className="ie-btn" onClick={() => doAction(() => moves.resolveWar(), {label: t.resolveWar})}>{t.resolveWar}</button>
-            )}
           </div>
         )}
         {war.forbidPlayerJoins === true && (
@@ -280,6 +240,39 @@ export const WarPanel = (props: WarPanelProps) => {
             </button>
           </div>
         )}
+        <div className="ie-war-sides">
+          <div className="ie-war-side">
+            <div className="ie-war-power">{t.seats[war.attacker]}</div>
+            <div className="ie-muted">{bi(locale, "Attacker", "进攻方")}</div>
+            {war.attackerAllies.length > 0 && <div>{bi(locale, "Allies", "盟友")}: {war.attackerAllies.map((p) => t.seats[p]).join(", ")}</div>}
+          </div>
+          <div className="ie-war-arrow">→</div>
+          <div className="ie-war-side">
+            <div className="ie-war-power" data-testid="ie-war-defender">
+              {isLoneMinorWar(war)
+                ? minorName(t, locale, loneMinorDefender(war))
+                : powerOrMinorLabel(t, locale, war.defender)}
+            </div>
+            <div className="ie-muted">{bi(locale, "Defender", "防守方")}</div>
+            {war.defenderAllies.length > 0 && <div>{bi(locale, "Allies", "盟友")}: {war.defenderAllies.map((p) => t.seats[p]).join(", ")}</div>}
+            {warDefenderMinors.length > 0 && (
+              <div data-testid="ie-war-defender-minors">
+                {bi(locale, "Minor allies", "小国盟友")}: {warDefenderMinors.map((m) => powerOrMinorLabel(t, locale, m)).join(", ")}
+              </div>
+            )}
+          </div>
+        </div>
+        <div><strong>{t.warAim}:</strong> {warAimLabel(war.warAim)} · <strong>{t.objectives}:</strong> {war.objectives.map((id) => spaceLabel(id, locale)).join(", ")}</div>
+        <div className="ie-war-budgets" data-testid="ie-war-budgets">
+          <strong>{t.cp}:</strong>
+          {warBudgetRows.map((p) => <span key={p} className={!italian && p === active ? "active" : ""}>{t.seats[p]} {war.budgets[p] ?? 0}</span>)}
+          {war.italyBudget !== undefined && !war.italyKnockedOut && <span className={italian ? "active" : ""}>{bi(locale, "Italy", "意大利")} {war.italyBudget}</span>}
+        </div>
+        <div><strong>{t.pass}:</strong> {[...war.passed.map((p) => t.seats[p]), ...(war.italyPassed ? [bi(locale, "Italy", "意大利")] : [])].join(", ") || "—"}</div>
+        {war.initiative.length > 0 && <div><strong>{bi(locale, "Initiative", "先手")}:</strong> {war.initiative.map((p) => t.seats[p]).join(" → ")}</div>}
+        {war.treaties.length > 0 && <div data-testid="ie-war-treaties"><strong>{t.treaty}:</strong> {war.treaties.map((option) => treatyOptionLabel(option, locale)).join(", ")}</div>}
+        <div className="ie-muted">{bi(locale, "Status", "状态")}: {warStatusLabel} · {bi(locale, "Started turn", "开始回合")} {war.startedTurn}</div>
+
       </div>
     </IEPanel>
   );
