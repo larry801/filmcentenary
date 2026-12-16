@@ -165,8 +165,12 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
             return Object.keys(G.worldCaptains).map(captainOption);
         }
         case "vq-069": {
+            const rebelTargets = rebellionTargets(G).filter((id) => SPACE_BY_ID[id]?.area === "netherlands");
             return [
-                {value: "rebel", label: text("新教在尼德兰煽动叛乱", "Protestant rebellion in the Netherlands")},
+                ...rebelTargets.map((id) => ({
+                    value: `rebel:${id}`,
+                    label: `${text("新教在", "Protestant rebellion in ")}${spaceName(id, locale())}`,
+                })),
                 {value: "seize", label: text("西班牙随机抽取新教手牌", "Spain draws a random Protestant card")},
             ];
         }

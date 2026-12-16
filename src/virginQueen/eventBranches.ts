@@ -1,12 +1,12 @@
-import {isPower, Power, powerName, POWERS, spaceHomes, VQGame} from "./constant/general";
+import {isPower, MinorPower, minorName, Power, powerName, POWERS, spaceHomes, VQGame} from "./constant/general";
 import {cardById, cardName} from "./constant/cards";
 import {LEADER_BY_ID, leaderIsArmy, leaderName} from "./constant/leaders";
 import {MINOR_DIPLOMACY} from "./data/minorDiplomacy";
 import {WORLD_SETTLEMENTS} from "./data/world";
-import {SPACE_BY_ID, SPACES, spaceName} from "./mapData";
+import {KEY_SPACES, SPACE_BY_ID, SPACES, spaceName} from "./mapData";
 import {isActivatedMajor, ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
-import {capitalSpacesFor, isFortifiedSpace, minorAvailable, rebellionTargets} from "./util";
+import {capitalSpacesFor, isFortifiedSpace, landNeighbors, minorAvailable, ownersWithLand, rebellionTargets, totalLand} from "./util";
 import {dutchConversionModes, unionArrasEligibleTargets} from "./unionArras";
 import {assassinationTargets, espionageAvailable, informantCutTargets, walsinghamRemovalOptions} from "./espionage";
 import {canPlayHolyLeague} from "./holyLeague";
@@ -242,6 +242,114 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             branches.push(branch("skip", text("不执行任何效果", "Do nothing"), () => "skip"));
             break;
         }
+        case "vq-019": {
+            const targets = POWERS.filter((candidate) => candidate !== power && ownerOf(G, candidate) !== undefined &&
+                Object.values(G.powers[candidate].influence).some((amount) => (amount ?? 0) > 0));
+            if (targets.length > 0) {
+                const minors = Object.keys(MINOR_DIPLOMACY) as MinorPower[];
+                const greedyFor = (target: Power): Record<string, number> => {
+                    const result: Record<string, number> = {};
+                    let remaining = 5;
+                    const ranked = minors.slice().sort((a, b) =>
+                        (G.powers[target].influence[b] ?? 0) - (G.powers[target].influence[a] ?? 0) ||
+                        minors.indexOf(a) - minors.indexOf(b));
+                    for (const minor of minors) result[minor] = 0;
+                    for (const minor of ranked) {
+                        const take = Math.min(remaining, G.powers[target].influence[minor] ?? 0);
+                        result[minor] = take;
+                        remaining -= take;
+                    }
+                    return result;
+                };
+                const amountParams: EventBranchParam[] = minors.map((minor, index) => param(`remove_${minor}`,
+                    text(`${minorName(minor, "zh_CN")} 移除点数`, `${minorName(minor, "en")} points to remove`),
+                    (values) => {
+                        const target = isPower(values.power) ? values.power : targets[0];
+                        const available = G.powers[target].influence[minor] ?? 0;
+                        const spent = minors.slice(0, index)
+                            .reduce((total, earlier) => total + Number(values[`remove_${earlier}`] ?? 0), 0);
+                        const max = Math.min(available, Math.max(0, 5 - spent));
+                        const auto = Math.min(max, greedyFor(target)[minor] ?? 0);
+                        const options: EventBranchOptionValue[] = [];
+                        for (let amount = 0; amount <= max; amount += 1) {
+                            options.push({value: String(amount), label: String(amount)});
+                        }
+                        // Keep the old automatic removal as the first option so the
+                        // default still removes the highest tracks until the player
+                        // deliberately overrides a field.
+                        return options.sort((a, b) =>
+                            (Number(b.value) === auto ? 1 : 0) - (Number(a.value) === auto ? 1 : 0) ||
+                            Number(b.value) - Number(a.value));
+                    }));
+                branches.push(branch("resolve", text("选择要移除的影响力", "Choose the influence to remove"),
+                    (values) => {
+                        const target = isPower(values.power) ? values.power : targets[0];
+                        return [target, ...minors.map((minor) => `${minor}=${values[`remove_${minor}`] ?? "0"}`)].join(":");
+                    }, [
+                        param("power", text("受影响的主要势力", "Affected major power"), () => powerOptions(targets)),
+                        ...amountParams,
+                    ]));
+            }
+            break;
+        }
+        case "vq-020": {
+            const minors = Object.keys(MINOR_DIPLOMACY) as MinorPower[];
+            const eligible = minors.filter((minor) =>
+                MINOR_DIPLOMACY[minor].eligible.includes(power) && minorAvailable(G, minor));
+            const resolvable = minors.filter((minor) =>
+                minorAvailable(G, minor) && !G.minorDiplomacyResolved.includes(minor));
+            if (eligible.length > 0 && resolvable.length > 0) {
+                const allocations: string[] = [];
+                const walk = (index: number, remaining: number, parts: string[]): void => {
+                    if (index === eligible.length) {
+                        if (remaining === 0) allocations.push(parts.join(":"));
+                        return;
+                    }
+                    const minor = eligible[index];
+                    const cap = Math.max(0, 9 - (G.powers[power].influence[minor] ?? 0));
+                    for (let amount = 0; amount <= Math.min(remaining, cap); amount += 1) {
+                        walk(index + 1, remaining - amount, amount > 0 ? [...parts, `${minor}:${amount}`] : parts);
+                    }
+                };
+                walk(0, 3, []);
+                const preferred = eligible.find((minor) => resolvable.includes(minor)) ?? eligible[0];
+                const preferredRaw = `${preferred}:3`;
+                const orderedAllocations = allocations.slice().sort((a, b) =>
+                    (a === preferredRaw ? 0 : 1) - (b === preferredRaw ? 0 : 1));
+                const allocationLabel = (value: string): string => {
+                    const tokens = value.split(":");
+                    const parts: string[] = [];
+                    for (let index = 0; index + 1 < tokens.length; index += 2) {
+                        parts.push(`${minorName(tokens[index] as MinorPower, locale())} +${tokens[index + 1]}`);
+                    }
+                    return parts.join(i18n.chain.vq.punct.comma);
+                };
+                const resolveOrder = [preferred, ...resolvable.filter((minor) => minor !== preferred)];
+                branches.push(branch("resolve", text("分配 3 点影响力并选择评议对象", "Distribute 3 influence and choose the status check"),
+                    (values) => `${values.allocation}|resolve:${values.resolve}`,
+                    [
+                        param("allocation", text("影响力分配", "Influence allocation"), () =>
+                            orderedAllocations.map((value) => ({value, label: allocationLabel(value)}))),
+                        param("resolve", text("进行外交评议的势力", "Power to resolve"), () =>
+                            resolveOrder.map((minor) => ({value: minor, label: minorName(minor, locale())}))),
+                    ]));
+            }
+            break;
+        }
+        case "vq-021": {
+            const spaces = SPACES.filter((space) => G.spaces[space.id].control === power &&
+                G.spaces[space.id].siege === undefined && !G.spaces[space.id].unrest).map((space) => space.id);
+            if (spaces.length > 0) {
+                const placeParam = (index: number): EventBranchParam => param(`space${index}`,
+                    text(`第 ${index} 支正规军`, `Regular #${index}`), () => spaceOptions(spaces));
+                branches.push(branch("place", text("选择 3 支正规军的部署地区", "Choose where the 3 regulars deploy"),
+                    (values) => [values.space1, values.space2, values.space3]
+                        .filter((id): id is string => id !== undefined && id !== "").join(":"),
+                    [placeParam(1), placeParam(2), placeParam(3)],
+                    text("每项放置一支正规军，可重复选择同一地区。", "Each choice places one regular; the same space may be chosen more than once.")));
+            }
+            break;
+        }
         case "vq-022": {
             branches.push(branch("draw", text("抽 2 张牌（下年 -1）", "Draw 2 (one fewer next year)"), () => "draw"));
             if (power !== "hre") {
@@ -406,6 +514,62 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             if (power === "england" || power === "france" || power === "protestant") {
                 branches.push(branch("influence", text("苏格兰 +4 影响力", "+4 influence in Scotland"), () => "influence"));
             }
+            break;
+        }
+        case "vq-050": {
+            const eligible = SPACES.filter((space) => space.area === "netherlands" &&
+                G.spaces[space.id].control === "protestant" && !KEY_SPACES.includes(space.id) &&
+                totalLand(G, space.id, ownersWithLand(G, space.id)) === 0).map((space) => space.id);
+            const chosen = (values: Record<string, string>): string[] =>
+                [values.space1, values.space2, values.space3]
+                    .filter((id): id is string => id !== undefined && id !== "");
+            const pickParam = (index: number): EventBranchParam => param(`space${index}`,
+                text(`夺取地区 ${index}（可留空）`, `Space ${index} to take (optional)`),
+                (values) => spaceOptions(eligible.filter((id) => !chosen(values).includes(id))), true);
+            branches.push(branch("take", text("选择至多 3 个要夺取的地区", "Choose up to 3 spaces to take"),
+                (values) => {
+                    const picks = chosen(values);
+                    return picks.length > 0 ? picks.join(":") : "none";
+                }, [pickParam(1), pickParam(2), pickParam(3)],
+                text("所有选择留空即放弃夺取。", "Leave all blank to take no space.")));
+            branches.push(branch("skip", text("放弃夺取任何地区", "Take no spaces"), () => "none"));
+            break;
+        }
+        case "vq-052": {
+            const englishCatholic = SPACES.filter((space) => space.area === "england" &&
+                G.spaces[space.id].religion === "catholic").map((space) => space.id);
+            const convertible = Math.max(0, Math.min(2, englishCatholic.length - 1));
+            const areaNames: Record<string, string> = {
+                france: text("法兰西", "France"),
+                netherlands: text("尼德兰", "Netherlands"),
+                scotland: text("苏格兰", "Scotland"),
+            };
+            const areaIds = ["france", "netherlands", "scotland"];
+            const spaceParams: EventBranchParam[] = [];
+            for (let index = 1; index <= convertible; index += 1) {
+                spaceParams.push(param(`space${index}`, text(`英格兰转化地区 ${index}`, `English space ${index}`),
+                    (values) => spaceOptions(englishCatholic.filter((id) =>
+                        ![1, 2].some((earlier) => earlier < index && values[`space${earlier}`] === id)))));
+            }
+            const areaParams: EventBranchParam[] = [];
+            for (let index = 1; index <= 3; index += 1) {
+                areaParams.push(param(`area${index}`, text(`传播新教地区 ${index}（可留空）`, `Protestant area ${index} (optional)`),
+                    (values) => areaIds
+                        .filter((area) => ![1, 2, 3].some((earlier) =>
+                            earlier < index && values[`area${earlier}`] === area))
+                        .map((area) => ({value: area, label: areaNames[area]})),
+                    true));
+            }
+            branches.push(branch("resolve", text("选择英格兰转化目标与传播地区", "Choose English targets and attempt areas"),
+                (values) => {
+                    const spaces = [values.space1, values.space2]
+                        .filter((id): id is string => id !== undefined && id !== "");
+                    const areas = [values.area1, values.area2, values.area3]
+                        .filter((id): id is string => id !== undefined && id !== "");
+                    return [...spaces, ...areas].join(":");
+                }, [...spaceParams, ...areaParams],
+                text("英格兰的目标地区必须落实；传播地区留空表示三区都可作为目标。",
+                    "English targets are required; leave the area fields blank to allow all three areas.")));
             break;
         }
         case "vq-053": {
@@ -666,6 +830,22 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
                         (G.spaces[space.id].control === "spain" || selectedControl.has(space.id))).map((space) => space.id));
                 }, true),
             ]));
+            break;
+        }
+        case "vq-111": {
+            const neighbours = landNeighbors("paris").map((neighbor) => neighbor.id)
+                .filter((id) => id !== "paris" && G.spaces[id] !== undefined);
+            const chosen = (values: Record<string, string>): string[] =>
+                [values.space1, values.space2]
+                    .filter((id): id is string => id !== undefined && id !== "");
+            const pickParam = (index: number): EventBranchParam => param(`space${index}`,
+                text(`巴黎以外的地区 ${index}（可留空）`, `Extra space ${index} (optional)`),
+                (values) => spaceOptions(neighbours.filter((id) => !chosen(values).includes(id))), true);
+            branches.push(branch("resolve", text("夺取巴黎及相邻地区", "Take Paris and neighbouring spaces"),
+                (values) => ["paris", ...chosen(values)].join(":"),
+                [pickParam(1), pickParam(2)],
+                text("巴黎自动计入；最多再选择 2 个相邻地区。",
+                    "Paris is included automatically; choose up to 2 adjacent spaces.")));
             break;
         }
         case "vq-112": {
