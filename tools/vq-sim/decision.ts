@@ -240,6 +240,10 @@ const stageDecision = (
             const options = piracyOptions(G);
             return choose("choosePiracy", "choice", options.map((option) => option.id), chaos, rng);
         }
+        case "worldPiracyChoice": {
+            const options = M.worldPiracyChoices(G);
+            return choose("chooseWorldPiracy", "choice", options.map((option) => option.id), chaos, rng);
+        }
         case "actionResponse": {
             const pending = G.pendingAction;
             if (pending === undefined) return undefined;

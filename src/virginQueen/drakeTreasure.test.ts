@@ -1,6 +1,6 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
-import {worldPiracy} from "./moves";
+import {chooseWorldPiracy, worldPiracy, worldPiracyChoices} from "./moves";
 import {returnWorldCaptains, setupGame} from "./util";
 
 const context = (): Ctx => ({
@@ -22,6 +22,13 @@ describe("Drake expedition treasure capacity", () => {
         G.powers.england.cp = 10;
 
         expect(worldPiracy(G, context(), {captain: "drake"})).toBeUndefined();
+        // Drake's owner (England) resolves the reward choices one hit at a time.
+        let guard = 0;
+        while (G.pendingWorldPiracy !== undefined && guard++ < 20) {
+            const option = worldPiracyChoices(G)[0];
+            expect(chooseWorldPiracy(G, context(), {choice: option.id})).toBeUndefined();
+        }
+        expect(G.pendingWorldPiracy).toBeUndefined();
         expect(G.worldCaptains.drake.treasureValues).toEqual([3]);
 
         returnWorldCaptains(G);

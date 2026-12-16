@@ -88,6 +88,7 @@ import {
     buildPatrol,
     buildWorldFortress,
     worldPiracy,
+    chooseWorldPiracy,
     upgradeArmada,
     loadArmada,
     armadaTransport,
@@ -283,6 +284,7 @@ const choiceStages = reviewedStages({
     battleChoice: {moves: {...conversionChoiceMoves, chooseBattle, playVirginQueenCombat}},
     tutorialEvent: {moves: {...conversionChoiceMoves, chooseTutorialEvent}},
     piracyChoice: {moves: {...conversionChoiceMoves, choosePiracy}},
+    worldPiracyChoice: {moves: {...conversionChoiceMoves, chooseWorldPiracy}},
     actionResponse: {moves: {...conversionChoiceMoves, respondAction}},
     // Rule 23.7: the affected power selects units immediately, even if
     // another power played the War in Persia / War with Poland event.
@@ -586,6 +588,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
         buildPatrol,
         buildWorldFortress,
         worldPiracy,
+        chooseWorldPiracy,
         upgradeArmada,
         loadArmada,
         armadaTransport,

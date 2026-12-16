@@ -1279,7 +1279,7 @@ export interface VQGame {
     /** Powers that have used their once-per-turn assassination action. */
     assassinationUsed: Power[];
     /** Sea captains currently on the World Map, with an optional colony aboard. */
-    worldCaptains: Record<string, {power: Power; location: string; damaged: boolean; colony: boolean; movedImpulse?: number; route?: string[]; navigationBonus?: number; navigationPenalty?: number; companion?: string; companionDamaged?: boolean; treasureValues?: Treasure[]}>;
+    worldCaptains: Record<string, {power: Power; location: string; damaged: boolean; colony: boolean; movedImpulse?: number; route?: string[]; navigationBonus?: number; navigationPenalty?: number; companion?: string; companionDamaged?: boolean; treasureValues?: Treasure[]; drakeHawkins?: boolean}>;
     /** Settlements already occupied by a permanent colony. */
     worldColonies: Partial<Record<string, Power>>;
     /** Colony Table results from the current Card Draw (rule 8.4). */
@@ -1299,6 +1299,23 @@ export interface VQGame {
      * `powers.spain.treasures`.
      */
     worldPiracyWithholds?: Partial<Record<Power, number>>;
+    /**
+     * Rule 16.5 interactive resolution: hits, fortress protection and reward
+     * choices remain open until the Spain/England decision maker and (for
+     * excess loot) the expedition owner have answered.
+     */
+    pendingWorldPiracy?: {
+        power: Power;
+        captain: string;
+        target: "spain" | "portugal";
+        zone: string;
+        hits: number;
+        rewards: Record<string, number>;
+        step: "fortress" | "withhold" | "reward" | "discard";
+        fortressProtection: boolean;
+        fortressCandidates?: string[];
+        withheld?: {index: number; value: Treasure};
+    };
     worldFortressesBuilt?: number;
     /** Spanish Armada: strength 2/4/6/8 and current port or sea zone. */
     armada?: {strength: 2 | 4 | 6 | 8; location: string; land?: LandStack; leaders?: string[]};

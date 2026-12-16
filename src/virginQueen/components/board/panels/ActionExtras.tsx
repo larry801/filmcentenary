@@ -11,6 +11,7 @@ import {PatronageVpAward} from "../../../data/types";
 import {allied, worldCaptainCanReturnHome} from "../../../util";
 import {isActivatedMajor, playerCount} from "../../../ownership";
 import {assassinationTargets} from "../../../espionage";
+import {worldPiracyTargetOptions} from "../../../moves";
 
 import {dataName, leaderLabel, patronLabel, patronageAwardSummary, placeLabel, vqLocaleNow} from "../helpers";
 import {useVQBoard} from "../BoardContext";
@@ -191,8 +192,11 @@ export const ActionExtras = () => {
                         {WORLD_SETTLEMENTS.filter((s) => s.seaZone === zone.id && s.id !== "philippines" && G.worldControls[s.id] === undefined && G.worldCaptains[id].colony).map((s) =>
                             <VqButton variant="text" small key={s.id} disabled={!myTurn || cp < 1}
                                 onClick={() => moves.settleColony({captain: id, settlement: s.id})}>{dataName(s)} · {i18n.chain.vq.worldUi.foundColony}</VqButton>)}
-                        {me !== "spain" && <VqButton small disabled={!myTurn || cp < 2}
-                            onClick={() => moves.worldPiracy({captain: id})}>{i18n.chain.vq.worldUi.worldPiracy}</VqButton>}
+                        {me !== "spain" && worldPiracyTargetOptions(G, id).map((option) =>
+                            <VqButton key={option.value} small disabled={!myTurn || cp < 2}
+                                onClick={() => moves.worldPiracy({captain: id, target: option.value})}>
+                                {i18n.chain.vq.worldUi.worldPiracy} · {option.label}
+                            </VqButton>)}
                         {worldCaptainCanReturnHome(G, id) && <VqButton variant="text" small disabled={!myTurn}
                             onClick={() => moves.returnExpeditionHome({captain: id})}>{i18n.chain.vq.worldUi.returnHome}</VqButton>}
                     </VqStack>)}

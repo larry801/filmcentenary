@@ -1,6 +1,6 @@
 import {Ctx} from "boardgame.io";
 import {POWERS, Power, VQGame} from "./constant/general";
-import {worldPiracy} from "./moves";
+import {chooseWorldPiracy, worldPiracy, worldPiracyChoices} from "./moves";
 import {setupGame} from "./util";
 
 /**
@@ -37,6 +37,12 @@ describe("world piracy against Portugal", () => {
         G.portugueseTreasures = [3, 2];
 
         expect(worldPiracy(G, context("england", [6, 6, 6, 6]), {captain: "drake"})).toBeUndefined();
+        let guard = 0;
+        while (G.pendingWorldPiracy !== undefined && guard++ < 20) {
+            const option = worldPiracyChoices(G)[0];
+            expect(chooseWorldPiracy(G, context("england"), {choice: option.id})).toBeUndefined();
+        }
+        expect(G.pendingWorldPiracy).toBeUndefined();
         expect(G.worldCaptains.drake.treasureValues).toContain(2);
         expect(G.log.join("\n")).toContain("Portuguese");
     });

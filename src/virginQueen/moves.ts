@@ -2858,7 +2858,7 @@ const canPlayDrakeHawkins = (G: VQGame): boolean => {
 const resolveDrakeHawkins = (G: VQGame): void => {
     if (!canPlayDrakeHawkins(G)) return;
     G.worldCaptains.drake = {power: "england", location: "northAtlantic", damaged: false, companionDamaged: false,
-        colony: false, route: ["northAtlantic"], companion: "hawkins", treasureValues: []};
+        colony: false, route: ["northAtlantic"], companion: "hawkins", treasureValues: [], drakeHawkins: true};
     G.powers.england.seaCaptains = G.powers.england.seaCaptains.filter((id) => id !== "drake" && id !== "hawkins");
     G.seaCaptainsAvailable = G.seaCaptainsAvailable.filter((id) => id !== "drake" && id !== "hawkins");
     if (G.seaCaptainReturn !== undefined) {
@@ -6983,6 +6983,258 @@ export const buildWorldFortress = (G: VQGame, ctx: Ctx, args: {settlement: strin
     pushLog(G, `Spain builds a fortress at ${settlement.nameEn}.`);
 };
 
+const isPortugueseWorldSettlement = (G: VQGame, settlement: (typeof WORLD_SETTLEMENTS)[number]): boolean =>
+    settlement.home === "portugal" || (G.worldControls[settlement.id] as string | undefined) === "portugal" ||
+    (G.worldColonies[settlement.id] as string | undefined) === "portugal" || settlement.id === "portugueseGuinea" ||
+    settlement.id === "portugueseCeylon";
+
+const worldPiracyTargetLabel = (target: "spain" | "portugal", en: boolean): string =>
+    target === "spain" ? (en ? "Pirate Spain" : "袭击西班牙") : (en ? "Pirate Portugal" : "袭击葡萄牙");
+
+/** Rule 16.5 step 1: the valid target powers for a captain's piracy attempt. */
+export const worldPiracyTargetOptions = (G: VQGame, captainId: string): {value: "spain" | "portugal"; label: string}[] => {
+    const expedition = G.worldCaptains[captainId];
+    if (expedition === undefined) return [];
+    const p = expedition.power;
+    const alliedWithPortugal = G.powers[p].alliedMinors.includes("portugal");
+    const options: ("spain" | "portugal")[] = [];
+    if (WORLD_SETTLEMENTS.some((settlement) => settlement.seaZone === expedition.location &&
+        (G.worldControls[settlement.id] === "spain" || G.worldColonies[settlement.id] === "spain"))) {
+        options.push("spain");
+    }
+    if (!alliedWithPortugal && WORLD_SETTLEMENTS.some((settlement) => settlement.seaZone === expedition.location &&
+        isPortugueseWorldSettlement(G, settlement))) {
+        options.push("portugal");
+    }
+    const en = i18n.getLocaleName() === "en";
+    return options.map((value) => ({value, label: worldPiracyTargetLabel(value, en)}));
+};
+
+const treasureText = (value: Treasure, en: boolean): string =>
+    typeof value === "number" ? (en ? `${value} CP treasure` : `${value} CP 宝藏`)
+        : (en ? treasureName(value, "en") : treasureName(value, "zh_CN"));
+
+const worldPiracyRewardKinds = (
+    G: VQGame, pending: NonNullable<VQGame["pendingWorldPiracy"]>,
+): ("patrol" | "treasure" | "vp" | "repair")[] => {
+    const expedition = G.worldCaptains[pending.captain];
+    const kinds: ("patrol" | "treasure" | "vp" | "repair")[] = [];
+    if ((G.worldPatrols?.[pending.zone] ?? 0) > 0) kinds.push("patrol");
+    if (pending.target === "portugal") {
+        if ((G.portugueseTreasures?.length ?? 0) > 0) kinds.push("treasure");
+    } else if ((G.spanishTreasureRow?.length ?? 0) > 0) {
+        kinds.push("treasure");
+    }
+    kinds.push("vp");
+    // Drake's Scenario Book ability: England may spend a piracy hit to flip
+    // the damaged expedition back to its front side.
+    if (pending.captain === "drake" && expedition !== undefined && worldCaptainDamaged(expedition)) kinds.push("repair");
+    return kinds;
+};
+
+/** Choices for the pending 16.5 world-map piracy decision. */
+export const worldPiracyChoices = (G: VQGame): {id: string; label: string}[] => {
+    const pending = G.pendingWorldPiracy;
+    if (pending === undefined) return [];
+    const en = i18n.getLocaleName() === "en";
+    if (pending.step === "fortress") {
+        return [
+            ...(pending.fortressCandidates ?? []).map((id) => ({
+                id: `destroy:${id}`,
+                label: en ? `Destroy the fortress at ${WORLD_SETTLEMENT_BY_ID[id]?.nameEn ?? id}`
+                    : `摧毁 ${WORLD_SETTLEMENT_BY_ID[id]?.nameZh ?? id} 的堡垒`,
+            })),
+            {id: "skip", label: en ? "Do not destroy a fortress" : "不摧毁堡垒"},
+        ];
+    }
+    if (pending.step === "withhold") {
+        return (G.spanishTreasureRow ?? []).map((value, index) => ({
+            id: `withhold:${index}`,
+            label: (en ? "Withhold " : "扣留 ") + treasureText(value, en),
+        }));
+    }
+    if (pending.step === "discard") {
+        const expedition = G.worldCaptains[pending.captain];
+        return (expedition?.treasureValues ?? []).map((value, index) => ({
+            id: `discard:${index}`,
+            label: (en ? "Discard " : "丢弃 ") + treasureText(value, en),
+        }));
+    }
+    const kinds = worldPiracyRewardKinds(G, pending);
+    if (kinds.length === 0) return [];
+    const minimum = Math.min(...kinds.map((kind) => pending.rewards[kind] ?? 0));
+    return kinds.filter((kind) => (pending.rewards[kind] ?? 0) === minimum).map((kind) => ({
+        id: `reward:${kind}`,
+        label: kind === "patrol" ? (en ? "Eliminate a patrol" : "消灭一支巡逻舰")
+            : kind === "treasure" ? (en ? "Draw a treasure" : "抽取一份宝藏")
+                : kind === "repair" ? (en ? "Spend the hit to repair the expedition" : "用此命中修复远征队")
+                    : (en ? "Award 1 piracy VP" : "获得 1 点海盗 VP"),
+    }));
+};
+
+/** The power whose owner answers the open 16.5 step. */
+export const worldPiracyResponderPower = (G: VQGame): Power | undefined => {
+    const pending = G.pendingWorldPiracy;
+    if (pending === undefined) return undefined;
+    if (pending.step === "withhold") return "spain";
+    if (pending.step === "reward") return pending.captain === "drake" ? "england" : "spain";
+    return pending.power;
+};
+
+const promptWorldPiracy = (G: VQGame, ctx: Ctx): void => {
+    const responder = worldPiracyResponderPower(G);
+    if (responder !== undefined) {
+        const owner = ownerOf(G, responder);
+        if (owner !== undefined) eventsOf(ctx).setActivePlayers({value: {[owner]: "worldPiracyChoice"}});
+    }
+};
+
+const restoreWorldPiracyWithheld = (G: VQGame): void => {
+    const pending = G.pendingWorldPiracy;
+    if (pending?.withheld === undefined) return;
+    const row = G.spanishTreasureRow ?? [];
+    const index = Math.max(0, Math.min(pending.withheld.index, row.length));
+    row.splice(index, 0, pending.withheld.value);
+    G.spanishTreasureRow = row;
+};
+
+const finishWorldPiracy = (G: VQGame, ctx: Ctx): void => {
+    restoreWorldPiracyWithheld(G);
+    delete G.pendingWorldPiracy;
+    eventsOf(ctx).endStage();
+};
+
+/**
+ * Enter the next 16.5 choice: Spain's fortress-protection withholding first
+ * (when applicable), then the reward choice for the current hit (England with
+ * Drake, otherwise Spain).  With no hits left the pending state is closed.
+ */
+const advanceWorldPiracy = (G: VQGame, ctx: Ctx): void => {
+    const pending = G.pendingWorldPiracy;
+    if (pending === undefined) return;
+    if (pending.hits <= 0) {
+        finishWorldPiracy(G, ctx);
+        return;
+    }
+    if (pending.target === "spain" && pending.fortressProtection && pending.withheld === undefined &&
+        (G.spanishTreasureRow?.length ?? 0) > 0) {
+        pending.step = "withhold";
+    } else {
+        pending.step = "reward";
+    }
+    promptWorldPiracy(G, ctx);
+};
+
+const grantWorldPiracyTreasure = (
+    G: VQGame, ctx: Ctx, pending: NonNullable<VQGame["pendingWorldPiracy"]>,
+    treasure: Treasure, label: string,
+): void => {
+    const expedition = G.worldCaptains[pending.captain];
+    if (expedition === undefined) return;
+    expedition.treasureValues ??= [];
+    expedition.treasureValues.push(treasure);
+    const capacity = worldCaptainDamaged(expedition) ? 1 : 2;
+    if (expedition.treasureValues.length > capacity) {
+        // Rule 16.5 step 6: the owning player chooses which excess treasures
+        // are discarded; keep all loot on the expedition until they answer.
+        pending.step = "discard";
+        promptWorldPiracy(G, ctx);
+        return;
+    }
+    pushLog(G, `${powerLabel(expedition.power)} loads ${label} onto the expedition.`);
+    advanceWorldPiracy(G, ctx);
+};
+
+/** Resolve the interactive 16.5 world-map piracy choices. */
+export const chooseWorldPiracy = (G: VQGame, ctx: Ctx, args: {choice: string}): void | typeof INVALID_MOVE => {
+    const pending = G.pendingWorldPiracy;
+    if (pending === undefined) return INVALID_MOVE;
+    const responder = worldPiracyResponderPower(G);
+    if (responder === undefined || ctx.playerID !== ownerOf(G, responder)) return INVALID_MOVE;
+    const choice = args.choice;
+    if (!worldPiracyChoices(G).some((option) => option.id === choice)) return INVALID_MOVE;
+    const en = i18n.getLocaleName() === "en";
+    if (pending.step === "fortress") {
+        if (choice !== "skip") {
+            const id = choice.slice("destroy:".length);
+            if (!(pending.fortressCandidates ?? []).includes(id)) return INVALID_MOVE;
+            delete G.worldFortresses![id];
+            pushLog(G, `The Drake/Hawkins expedition destroys the Spanish fortress at ${WORLD_SETTLEMENT_BY_ID[id]?.nameEn ?? id}.`);
+        }
+        pending.fortressCandidates = undefined;
+        advanceWorldPiracy(G, ctx);
+        return;
+    }
+    if (pending.step === "withhold") {
+        const index = Number(choice.slice("withhold:".length));
+        const row = G.spanishTreasureRow ?? [];
+        if (!Number.isInteger(index) || index < 0 || index >= row.length) return INVALID_MOVE;
+        const [value] = row.splice(index, 1);
+        pending.withheld = {index, value};
+        G.spanishTreasureRow = row;
+        pushLog(G, `Spain withholds ${treasureText(value, en)} from the Spanish treasure row.`);
+        advanceWorldPiracy(G, ctx);
+        return;
+    }
+    if (pending.step === "discard") {
+        const index = Number(choice.slice("discard:".length));
+        const expedition = G.worldCaptains[pending.captain];
+        const loot = expedition?.treasureValues ?? [];
+        if (expedition === undefined || !Number.isInteger(index) || index < 0 || index >= loot.length) return INVALID_MOVE;
+        const [value] = loot.splice(index, 1);
+        expedition.treasureValues = loot;
+        discardTreasure(G, value);
+        const capacity = worldCaptainDamaged(expedition) ? 1 : 2;
+        pushLog(G, `${powerLabel(expedition.power)} discards ${treasureText(value, en)} (loot limit ${capacity}).`);
+        if (loot.length > capacity) {
+            promptWorldPiracy(G, ctx);
+            return;
+        }
+        advanceWorldPiracy(G, ctx);
+        return;
+    }
+    if (!choice.startsWith("reward:")) return INVALID_MOVE;
+    const kind = choice.slice("reward:".length);
+    const expedition = G.worldCaptains[pending.captain];
+    if (expedition === undefined) return INVALID_MOVE;
+    if (kind === "patrol") {
+        G.worldPatrols![pending.zone] = Math.max(0, (G.worldPatrols?.[pending.zone] ?? 0) - 1);
+        pushLog(G, pending.target === "portugal" ? "A Portuguese patrol is eliminated." : "A Spanish patrol is eliminated.");
+    } else if (kind === "vp") {
+        addVp(G, pending.power, 1);
+        pushLog(G, `${powerLabel(pending.power)} gains 1 piracy VP.`);
+    } else if (kind === "repair") {
+        if (pending.captain !== "drake" || !worldCaptainDamaged(expedition)) return INVALID_MOVE;
+        if (expedition.damaged) expedition.damaged = false;
+        else expedition.companionDamaged = false;
+        pushLog(G, "Drake uses a piracy hit to repair the English expedition.");
+    } else if (kind === "treasure") {
+        if (pending.target === "portugal") {
+            const treasure = G.portugueseTreasures?.pop();
+            if (treasure === undefined) return INVALID_MOVE;
+            pending.rewards[kind] = (pending.rewards[kind] ?? 0) + 1;
+            pending.hits -= 1;
+            grantWorldPiracyTreasure(G, ctx, pending, treasure,
+                `${treasureText(treasure, en)} Portuguese treasure`);
+        } else {
+            const row = G.spanishTreasureRow ?? [];
+            if (row.length === 0) return INVALID_MOVE;
+            const pickIndex = Math.min(row.length - 1, Math.max(0, randomSelection(ctx, row.length) - 1));
+            const [treasure] = row.splice(pickIndex, 1);
+            G.spanishTreasureRow = row;
+            pending.rewards[kind] = (pending.rewards[kind] ?? 0) + 1;
+            pending.hits -= 1;
+            grantWorldPiracyTreasure(G, ctx, pending, treasure, `${treasureText(treasure, en)} Spanish treasure`);
+        }
+        return;
+    } else {
+        return INVALID_MOVE;
+    }
+    pending.rewards[kind] = (pending.rewards[kind] ?? 0) + 1;
+    pending.hits -= 1;
+    advanceWorldPiracy(G, ctx);
+};
+
 export const worldPiracy = (G: VQGame, ctx: Ctx, args: {captain: string; target?: "spain" | "portugal"}): void | typeof INVALID_MOVE => {
     if (ctx.phase !== "action") return INVALID_MOVE;
     const p = power(G, ctx);
@@ -6994,13 +7246,11 @@ export const worldPiracy = (G: VQGame, ctx: Ctx, args: {captain: string; target?
     if (expedition === undefined || expedition.power !== p || captain === undefined || p === "spain" ||
         (G.piracyActions?.[p] ?? 0) >= 3 || (G.piracyZones?.[expedition.location] ?? []).includes(p) || zoneUsers >= 2 ||
         G.powers[p].cp < 2) return INVALID_MOVE;
-    const isPortugueseTarget = (s: typeof WORLD_SETTLEMENTS[number]) =>
-        s.home === "portugal" || G.worldControls[s.id] === "portugal" as never || G.worldColonies[s.id] === "portugal" as never as never || s.id === "portugueseGuinea" || s.id === "portugueseCeylon";
     const alliedWithPortugal = G.powers[p].alliedMinors.includes("portugal");
     const spanishSettlements = WORLD_SETTLEMENTS.filter((settlement) => settlement.seaZone === expedition.location &&
         (G.worldControls[settlement.id] === "spain" || G.worldColonies[settlement.id] === "spain"));
     const portugueseSettlements = !alliedWithPortugal ? WORLD_SETTLEMENTS.filter((settlement) => settlement.seaZone === expedition.location &&
-        isPortugueseTarget(settlement)) : [];
+        isPortugueseWorldSettlement(G, settlement)) : [];
     // Rule 16.5: "he may spend 2 CP on the Initiate Piracy action and target
     // either Spain or Portugal."  Honour an explicit choice; otherwise fall
     // back to the only power with settlements in the zone.
@@ -7020,7 +7270,6 @@ export const worldPiracy = (G: VQGame, ctx: Ctx, args: {captain: string; target?
     // Scenario Book p. 34: "Fortresses do not roll against him" (de Sores);
     // they still protect one treasure from the draw.
     const fortresses = args.captain === "deSores" ? 0 : fortressCount;
-    const portugueseGalleons = targetIsPortugal ? (G.spaces.lisbon.naval.portugal?.galleon ?? 0) + (G.spaces.oporto.naval.portugal?.galleon ?? 0) : 0;
     const defenseDice = targetIsPortugal ? portugueseSettlements.length : patrols + fortresses;
     if (defenseDice > 0) {
         const dice = roll(ctx, defenseDice);
@@ -7049,87 +7298,25 @@ export const worldPiracy = (G: VQGame, ctx: Ctx, args: {captain: string; target?
         addVp(G, "england", -1);
         pushLog(G, "Hawkins fails to roll 4-6; England takes a -1 Slave Trader VP marker.");
     }
-    if (args.captain === "drake" && dice.includes(6)) {
-        const fortress = settlements.find((settlement) => G.worldFortresses?.[settlement.id] === "spain");
-        if (fortress !== undefined) {
-            delete G.worldFortresses![fortress.id];
-            pushLog(G, `Drake destroys the Spanish fortress at ${fortress.nameEn}.`);
+    // #106: only the Drake/Hawkins joint expedition may destroy one fortress
+    // on a piracy 6, and its owner chooses whether and which fortress.  The
+    // flag survives Hawkins' removal ("even if only one sea captain remains").
+    if (args.captain === "drake" && (expedition.drakeHawkins === true || expedition.companion === "hawkins") &&
+        dice.includes(6)) {
+        const candidates = WORLD_SETTLEMENTS
+            .filter((settlement) => settlement.seaZone === expedition.location && G.worldFortresses?.[settlement.id] === "spain")
+            .map((settlement) => settlement.id);
+        if (candidates.length > 0) {
+            G.pendingWorldPiracy = {power: p, captain: args.captain, target: targetIsPortugal ? "portugal" : "spain",
+                zone: expedition.location, hits, rewards: {}, step: "fortress", fortressProtection: fortresses > 0,
+                fortressCandidates: candidates};
+            promptWorldPiracy(G, ctx);
+            return;
         }
     }
-    const portugueseTreasureAvailable = targetIsPortugal && (G.portugueseTreasures?.length ?? 0) > 0;
-    // Rule 16.5: "If Spain rolled at least one die for the presence of a
-    // fortress connected to this ocean zone, the Spanish player chooses one
-    // treasure to withhold from the pool available to this random draw.  The
-    // active player may not be awarded a treasure if ... a Spanish fortress is
-    // connected to the ocean zone, and there is only 1 Spanish treasure left."
-    // The withheld treasure is Spain's choice, surfaced as a pre-paid index in
-    // `G.worldPiracyWithholds[target]`; without a choice Spain's lowest-value
-    // treasure is safeguarded (the most conservative reading of the rule).
-    const withholdIndex = (!targetIsPortugal && fortresses > 0 && G.worldPiracyWithholds?.["spain"] !== undefined)
-        ? G.worldPiracyWithholds["spain"] : 0;
-    // Rule 16.5: pirates draw from the Spanish treasure *row*, not Spain's hand.
-    const withholdSpanishTreasure = !targetIsPortugal && fortressCount > 0
-        ? G.spanishTreasureRow?.[withholdIndex] : undefined;
-    const capacity = worldCaptainDamaged(expedition) ? 1 : 2;
-    // Track reward counts for even division.
-    const rewardCounts: Record<string, number> = {patrol: 0, treasure: 0, vp: 0};
-    let remaining = hits;
-    while (remaining > 0) {
-        // Build available reward options.
-        const options: string[] = [];
-        if ((G.worldPatrols?.[expedition.location] ?? 0) > 0) options.push("patrol");
-        if (portugueseTreasureAvailable && (G.portugueseTreasures?.length ?? 0) > 0) options.push("treasure");
-        else if (!targetIsPortugal && (G.spanishTreasureRow ?? []).some((value) => value !== withholdSpanishTreasure)) options.push("treasure");
-        // VP always available as fallback.
-        options.push("vp");
-        // Pick the option with the fewest hits so far (even division).
-        let chosen = options[0];
-        let minCount = rewardCounts[chosen] ?? 0;
-        for (const opt of options) {
-            if ((rewardCounts[opt] ?? 0) < minCount) {
-                minCount = rewardCounts[opt] ?? 0;
-                chosen = opt;
-            }
-        }
-        if (chosen === "patrol") {
-            G.worldPatrols![expedition.location] = (G.worldPatrols?.[expedition.location] ?? 0) - 1;
-            pushLog(G, targetIsPortugal ? "A Portuguese patrol is eliminated." : "A Spanish patrol is eliminated.");
-        } else if (chosen === "treasure") {
-            if (portugueseTreasureAvailable && (G.portugueseTreasures?.length ?? 0) > 0) {
-                const treasure = G.portugueseTreasures!.pop()!;
-                if (expedition.treasureValues === undefined) expedition.treasureValues = [];
-                if (expedition.treasureValues.length < capacity) {
-                    expedition.treasureValues.push(treasure);
-                    pushLog(G, `${powerLabel(p)} loads ${typeof treasure === "number" ? `a ${treasure} CP` : treasureName(treasure, "en")} Portuguese treasure onto the expedition.`);
-                } else {
-                    discardTreasure(G, treasure);
-                    pushLog(G, `${powerLabel(p)} discards ${typeof treasure === "number" ? `a ${treasure} CP` : treasureName(treasure, "en")} Portuguese treasure (no room).`);
-                }
-            } else if (!targetIsPortugal && (G.spanishTreasureRow ?? []).some((value) => value !== withholdSpanishTreasure)) {
-                // Draw at random from the Spanish row, skipping the treasure
-                // Spain withheld (rule 16.5 fortress clause).
-                const row = G.spanishTreasureRow ?? [];
-                const pool = row
-                    .map((value, index) => ({value, index}))
-                    .filter((entry) => entry.value !== withholdSpanishTreasure);
-                const pick = pool[Math.min(pool.length - 1, Math.max(0, randomSelection(ctx, pool.length) - 1))];
-                const [treasure] = row.splice(pick.index, 1);
-                if (expedition.treasureValues === undefined) expedition.treasureValues = [];
-                if (expedition.treasureValues.length < capacity) {
-                    expedition.treasureValues.push(treasure);
-                    pushLog(G, `${powerLabel(p)} loads ${typeof treasure === "number" ? `a ${treasure} CP` : treasureName(treasure, "en")} Portuguese treasure onto the expedition.`);
-                } else {
-                    discardTreasure(G, treasure);
-                    pushLog(G, `${powerLabel(p)} discards ${typeof treasure === "number" ? `a ${treasure} CP` : treasureName(treasure, "en")} Portuguese treasure (no room).`);
-                }
-            }
-        } else {
-            addVp(G, p, 1);
-            pushLog(G, `${powerLabel(p)} gains 1 piracy VP.`);
-        }
-        rewardCounts[chosen] = (rewardCounts[chosen] ?? 0) + 1;
-        remaining -= 1;
-    }
+    G.pendingWorldPiracy = {power: p, captain: args.captain, target: targetIsPortugal ? "portugal" : "spain",
+        zone: expedition.location, hits, rewards: {}, step: "reward", fortressProtection: fortresses > 0};
+    advanceWorldPiracy(G, ctx);
 };
 
 export const settleColony = (G: VQGame, ctx: Ctx, args: {captain: string; settlement: string}): void | typeof INVALID_MOVE => {
