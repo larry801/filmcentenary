@@ -10,7 +10,7 @@ import {chooseBattle} from "./combat";
 import {chooseTutorialEvent} from "./tutorialEvents";
 import {choosePiracy} from "./piracy";
 import {chooseInterception} from "./interception";
-import {arriveLeaders, autoResolveMinorIntervention, autoResolveMinorWarDeclarations, autoResolveMoriscoUnrest, autoResolvePendingConversion, autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices, checkImmediateVictory, checkVictory, chooseReliefSplit, chooseReliefWithhold, dealYear, pushLog, resolvePendingCatholicLeague, resolvePendingHreReplacement, restorePatrons, setupGame, winter} from "./util";
+import {arriveLeaders, autoResolveMinorIntervention, autoResolveMinorWarDeclarations, autoResolveMoriscoUnrest, autoResolvePendingConversion, autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices, checkImmediateVictory, checkVictory, chooseFieldBattleCard, chooseReliefSplit, chooseReliefWithhold, dealYear, pushLog, resolvePendingCatholicLeague, resolvePendingHreReplacement, restorePatrons, setupGame, winter} from "./util";
 import {
     assault,
     autoInterceptionOrder,
@@ -303,6 +303,7 @@ const choiceStages = reviewedStages({
     interceptChoice: {moves: {...conversionChoiceMoves, chooseInterception}},
     withdrawChoice: {moves: {...conversionChoiceMoves, chooseWithdraw}},
     fieldRetreatChoice: {moves: {...conversionChoiceMoves, chooseFieldRetreat}},
+    fieldCardsChoice: {moves: {...conversionChoiceMoves, chooseFieldBattleCard}},
     landAvoidChoice: {moves: {...conversionChoiceMoves, chooseLandAvoid}},
     landInterceptChoice: {moves: {...conversionChoiceMoves, chooseLandIntercept}},
     respondBetroth: {moves: {...conversionChoiceMoves, acceptBetroth, rejectBetroth}},
@@ -622,6 +623,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
         autoInterceptionOrder,
         chooseWithdraw,
         chooseFieldRetreat,
+        chooseFieldBattleCard,
         chooseLandAvoid,
         chooseLandIntercept,
         chooseReliefSplit,

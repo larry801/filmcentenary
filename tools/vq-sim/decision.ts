@@ -31,7 +31,7 @@ import {eventTargetOptions} from "../../src/virginQueen/eventTargets";
 import {abjurationOffers} from "../../src/virginQueen/abjuration";
 import {
     catholicLeagueSpaceOptions, eligibleScienceBonuses, homeCardChoiceRequired, hreReligiousPreferenceRequired, landNeighbors, legalTargets,
-    legalWinterLandReturnOptions, legalWinterLandReturnUnits, rebellionTargets, conversionAllocationChoices, interceptLeaders,
+    legalWinterLandReturnOptions, legalWinterLandReturnUnits, rebellionTargets, conversionAllocationChoices, interceptLeaders, fieldCardChoices,
 } from "../../src/virginQueen/util";
 import {passBlockReasons} from "../../src/virginQueen/moves";
 import {defaultFormation, landMoveIssue, springMoveIssue, transportMoveIssue} from "../../src/virginQueen/movement";
@@ -295,6 +295,12 @@ const stageDecision = (
             const current = pending.current;
             const leaders = interceptLeaders(G, current.space, current.power);
             return {move: "chooseLandIntercept", args: [{attempt: true, from: current.space, leaders}]};
+        }
+        case "fieldCardsChoice": {
+            const pending = G.pendingFieldCards;
+            if (pending === undefined || pending.responder === undefined) return undefined;
+            const choices = fieldCardChoices(G, pending.responder);
+            return {move: "chooseFieldBattleCard", args: [{choice: choices[0] ?? "done"}]};
         }
         case "worldPiracyChoice": {
             const options = M.worldPiracyChoices(G);
