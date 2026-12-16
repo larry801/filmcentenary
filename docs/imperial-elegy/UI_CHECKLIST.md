@@ -51,6 +51,9 @@
 - [ ] **Influence** 页（`ie-orders-tab-influence`）显示 `ie-mpit` 6×3 矩阵与 AU/FR/RU 的 `ie-national-actions`；大战爆发后该页消失。
 - [ ] **Naval** 页按可用性显示 `ie-amphibious`、`ie-naval-transport`、`ie-naval-intercept`；桌面不再有 `ie-more-actions` 折叠。
 - [ ] 单位移动从单位所在空间的 `ie-action-move`（“移动所选单位…”）武装地图环；所有战争操作在 War 页（`ie-turn-tab-war` 常驻）：战前显示宣战表单，战时显示 `ie-war`，大战时显示战壕板。
+- [ ] 战局页顶部 `ie-war-stage` 显示当前阶段、责任方、战争预算与受限原因；准备阶段不出现 `ie-war-move-console`，机动阶段移动控制区排在 `ie-war` 之前；有限战争的「完成防守准备」「开始机动」「战争停牌」「结束行动轮」「结算战争」分别接入固定引导栏的 `ie-war-finish-defense`、`ie-war-start-maneuver`、`ie-war-pass`、`ie-war-resolve`，阶段推进遵循确认偏好且快速连点只提交一次。
+- [ ] 宣战表单在提交前显示 `ie-war-declare-summary` 完整摘要（目的、对象、目标空间、CP、禁止参战与主要防守方等）。
+- [ ] 在 War 页选择地图空间、单位或目的地时停留在 War 页，不再跳到 Orders；手机端从 sheet 开始地图选目标会自动收起面板，完成或取消后恢复原页与展开状态，玩家主动切页或收起时以玩家选择为准。
 - [ ] 宣战表单（`ie-war-declare`）自足：防守方 `ie-war-declare-defender`、第二目标 `ie-war-second-power`、目的/目标等；选独立小国显示 `ie-war-nonplayer-aid` 与候选人；列表均来自引擎枚举且重新校验。
 - [ ] 宣战（`ie-declare-war`）两次点击，武装后文字为 `确认：宣战（n CP）`；`ie-war-primary-choice` 支持共同防守方决定主防守方；本土牌宣战在同一面板完成并锁定不可改字段。
 - [ ] 出 CP（`ie-play-cp-<cardId>`）与出事件（`ie-play-event-<cardId>`）两次点击；强制事件保留印刷类型标签（A105 例外）；其他牌一轮后禁用并提示 `请先结束本次行动`。

@@ -547,7 +547,7 @@ const S = {
     warAlly: "战争盟友",
     allyCalled: "已召唤盟友",
     startWar: "开始机动",
-    finishWarDefense: "完成防守方决策",
+    finishWarDefense: "完成防守准备",
     chooseAim: "设定战争目标",
     warDeclaration: "宣战",
     warAlliance: "战争结盟",

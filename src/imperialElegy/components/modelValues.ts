@@ -137,6 +137,8 @@ export interface ModelValues {
   pending: ImperialElegyState["pending"];
   canDecide: boolean;
   war: ImperialElegyState["war"];
+  /** The war stage, responsible seat, budget and primary/blocked operations. */
+  warOperation: import("./warOperations").WarOperationState;
   gw: ImperialElegyState["gw"];
   battle: ImperialElegyState["battle"];
   warWasActive: unknown;
