@@ -19,7 +19,8 @@ import {POWERS} from "../types";
 import {SPACES, spaceLabel} from "../constant/spaces";
 import {POWER_DEFS} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
-import {allied, atWar, effectiveKeyType, isPower} from "../engine/rules";
+import {allied, atWar, effectiveKeyType, flashpointController, isPower, refreshPowerProjection} from "../engine/rules";
+import {matchedAuCitizenshipCount} from "../engine/nationality";
 import {hasTruce} from "../engine/limitedWar";
 import {resolveCard, resolveCardDecision} from "../engine/effects";
 import {eventPlayability} from "../engine/playability";
@@ -347,6 +348,194 @@ export const cardSituation = (
   const groups = probed.groups.slice(0, MAX_GROUPS).map((group, index) =>
     groupFor(G, `g${index}`, group.label, group.decider === viewer ? null : group.decider, viewer, locale, group.targets));
   return {groups, noTarget: false};
+};
+
+/** The steps a power still holds in its reserve-army box (3.8). */
+const reserveStepsInBox = (G: ImperialElegyState, power: Power): number =>
+  G.powers[power].reserves.reduce((sum, id) => sum + (G.units[id]?.steps ?? 0), 0);
+
+/**
+ * A card whose event resolves itself still depends on the board. `probeCardTargets`
+ * cannot describe those — it reads the decision the handler opens, and an `auto`
+ * handler opens none — so each such card gets a hand-written describer here that
+ * reads the same live state the handler reads. Return `null` for "no effect now",
+ * or the lines the inspector prints.
+ */
+type EffectDescriber = (
+  G: ImperialElegyState,
+  viewer: Power,
+  locale: IELocale,
+) => SituationLine[] | null;
+
+/** A016: everyone loses two reserve steps, and the actor cannot build this impulse. */
+const liberalReformsEffect: EffectDescriber = (G, viewer, locale) => {
+  const t = ieStringsFor(locale);
+  const lines: SituationLine[] = [];
+  for (const power of POWERS) {
+    const before = reserveStepsInBox(G, power);
+    if (before === 0) continue;
+    const after = Math.max(0, before - 2);
+    const removed = before - after;
+    lines.push({
+      key: `reserves-${power}`,
+      text: `${bi(locale, POWER_DEFS[power].name, POWER_DEFS[power].nameZh)} — ${t.reserves} ${before} → ${after}` +
+        bi(locale, ` (removes ${removed})`, `（移除 ${removed}）`),
+    });
+  }
+  // With no reserve step anywhere the CP restriction still stands, so the card is
+  // never "no effect": say which half does nothing instead of dropping the block.
+  if (lines.length === 0) {
+    lines.push({
+      key: "no-reserves",
+      text: bi(locale, "No power holds a reserve army step: nothing is removed.", "没有势力持有预备军步骤：无人移除。"),
+    });
+  }
+  lines.push({
+    key: "no-build",
+    text: bi(locale,
+      `${POWER_DEFS[viewer].name} may not build new armies this impulse.`,
+      `${POWER_DEFS[viewer].nameZh}本轮不能建造新军团。`),
+  });
+  return lines;
+};
+
+/**
+ * A028: the projection track is derived from the board, so the describer refreshes
+ * it on a copy (the cached flag can be stale, exactly as the handler recomputes it).
+ */
+const seaPowerEffect: EffectDescriber = (G, _viewer, locale) => {
+  const probe = cloneState(G);
+  refreshPowerProjection(probe);
+  const controllers = flashpointController(probe, "powerProjection");
+  const ukPp = Number(probe.powers.UK.flags.powerProjection ?? 0);
+  const others = POWERS.filter((power) => power !== "UK")
+    .map((power) => Number(probe.powers[power].flags.powerProjection ?? 0));
+  const ukDoubles = ukPp > 0 && ukPp >= Math.max(0, ...others) * 2;
+  const gainers = controllers.filter((power) => power !== "UK" || ukDoubles);
+  const lines: SituationLine[] = POWERS
+    .filter((power) => Number(probe.powers[power].flags.powerProjection ?? 0) > 0)
+    .map((power) => {
+      const value = Number(probe.powers[power].flags.powerProjection ?? 0);
+      const dominates = controllers.includes(power);
+      return {
+        key: `projection-${power}`,
+        text: `${bi(locale, POWER_DEFS[power].name, POWER_DEFS[power].nameZh)} ${value}` +
+          (dominates ? ` · ${bi(locale, "dominates", "支配")}` : ""),
+      };
+    });
+  lines.push({
+    key: "gainers",
+    text: gainers.length === 0
+      ? bi(locale, "Nobody dominates Power Projection: no card marker is given.", "无人支配力量投射：无人获得抽牌标记。")
+      : `${bi(locale, "+1 card marker", "+1 抽牌标记")}: ${gainers
+        .map((power) => bi(locale, POWER_DEFS[power].name, POWER_DEFS[power].nameZh)).join(", ")}`,
+  });
+  if (controllers.includes("UK") && !ukDoubles) {
+    lines.push({
+      key: "uk-threshold",
+      text: bi(locale,
+        `The UK leads (${ukPp}) but does not double the next highest (${Math.max(0, ...others)}), so it gains nothing.`,
+        `英国领先（${ukPp}）但未达到第二名的两倍（${Math.max(0, ...others)}），因此不获得。`),
+    });
+  }
+  return lines;
+};
+
+/** A035: both stability losses print their printed immunity check. */
+const sickManEffect: EffectDescriber = (G, _viewer, locale) => {
+  const citizenships = matchedAuCitizenshipCount(G);
+  const industry = G.powers.OT.industry;
+  return [
+    {
+      key: "au",
+      text: bi(locale,
+        `Austria-Hungary — ${citizenships} citizen nationalities (4+ ignores this card) → ` +
+          (citizenships >= 4 ? "ignores it" : "stability −1"),
+        `奥匈 — 享有公民权的民族 ${citizenships} 个（≥4 免疫）→ ` + (citizenships >= 4 ? "免疫" : "稳定 −1")),
+    },
+    {
+      key: "ot",
+      text: bi(locale,
+        `Ottomans — industry ${industry} (4+ ignores this card) → ` + (industry >= 4 ? "ignores it" : "stability −1"),
+        `奥斯曼 — 工业 ${industry}（≥4 免疫）→ ` + (industry >= 4 ? "免疫" : "稳定 −1")),
+    },
+  ];
+};
+
+/** A050: the roll decides; print the printed branches, never a chosen face. */
+const reforms1860sEffect: EffectDescriber = (_G, _viewer, locale) => [
+  {
+    key: "1-2",
+    text: bi(locale, "Roll 1–2: Russia loses 1 stability.", "掷骰 1–2：俄国稳定 −1。"),
+  },
+  {
+    key: "3-4",
+    text: bi(locale, "Roll 3–4: Russia gains 1 stability.", "掷骰 3–4：俄国稳定 +1。"),
+  },
+  {
+    key: "5-6",
+    text: bi(locale, "Roll 5–6: Russia gains 1 stability and a +1 card marker.", "掷骰 5–6：俄国稳定 +1，并获得 +1 抽牌标记。"),
+  },
+];
+
+/** A094: the three printed spaces with a player control marker, and every marked power. */
+const boxerRebellionEffect: EffectDescriber = (G, _viewer, locale) => {
+  const boxerSpaces: SpaceId[] = ["shandong-peninsula", "shanghai", "guangzhou"];
+  const placed = boxerSpaces.filter((id) => isPower(G.spaces[id]?.control));
+  if (placed.length === 0) return null;
+  const marked = new Set<Power>();
+  for (const [spaceId, state] of Object.entries(G.spaces)) {
+    if (SPACES[spaceId]?.minorHome !== "Qing China") continue;
+    if (isPower(state.control)) marked.add(state.control);
+  }
+  const lines: SituationLine[] = placed.map((id) => ({
+    key: `boxer-${id}`,
+    text: `${spaceLabel(id, locale)} — ${bi(locale, "a reduced Boxer army appears", "出现 1 个减员义和团军团")}`,
+  }));
+  if (marked.size > 0) {
+    lines.push({
+      key: "markers",
+      text: `${bi(locale, "−1 persistent card marker until all Boxers are destroyed", "−1 持久抽牌标记，直至所有义和团被消灭")}: ${
+        [...marked].map((power) => bi(locale, POWER_DEFS[power].name, POWER_DEFS[power].nameZh)).join(", ")}`,
+    });
+  }
+  return lines;
+};
+
+/**
+ * The autoplay cards the inspector can describe. A card absent here gets no
+ * "what it would do" block: a hand-written describer is the only honest source,
+ * since the handler's own result may depend on a die or on hidden information.
+ */
+const EFFECT_DESCRIBERS: Readonly<Record<string, EffectDescriber>> = {
+  "IE-A016": liberalReformsEffect,
+  "IE-A028": seaPowerEffect,
+  "IE-A035": sickManEffect,
+  "IE-A050": reforms1860sEffect,
+  "IE-A094": boxerRebellionEffect,
+};
+
+/**
+ * What one autoplay event would do to the board right now, or null when the card
+ * is not described here (or its printed gate is shut, or it would do nothing).
+ */
+export const cardEffectPreview = (
+  G: ImperialElegyState,
+  card: CardDef,
+  viewer: Power | null,
+  locale: IELocale,
+): CardSituation | null => {
+  if (viewer === null || card.kind === "greatWar") return null;
+  if (card.type === "response" || card.type === "combat" || card.type === "mandatoryResponse") return null;
+  const describer = EFFECT_DESCRIBERS[card.id];
+  if (describer === undefined) return null;
+  if (!eventPlayability(G, viewer, card.id).ok) return null;
+  const lines = describer(G, viewer, locale);
+  if (lines === null || lines.length === 0) return {groups: [], noTarget: true};
+  return {
+    groups: [{key: "effect", label: null, decider: null, lines: lines.slice(0, MAX_LINES)}],
+    noTarget: false,
+  };
 };
 
 /** Decisions whose options are the board's spaces or the seats, in either host. */

@@ -63,6 +63,12 @@
 - **决策框同款提示**：`pendingSituation` 直接读引擎已给出的选项，供 `PendingPanel`/`DecisionModal` 打印 `ie-pending-situation`（“当前局面”）。覆盖 `eventTargetSpace`/`eventTargetPower`、`treatySpace`、`movementDestination`、意大利小国表与民族主义浪潮、大战中立的 `gwNeutralDeploy`/`gwNeutralDestination`。只在该决策属于查看者时显示；两部分共用 `components/SituationBlock.tsx`，选项标签里的指令语（“在……增加 2 点绥靖值”）不会重复成行。意大利小国按本土空间展开，民族主义浪潮的键对与奥斯曼战争的“突尼斯或利比亚”按印刷空间展开。
 - 限制：预览是打开检查器那一刻的局面与固定骰点的试算，不保证打牌时候选完全相同；试算在副本上运行，处理器对 `G` 的改动不会回流。
 
+### 自动结算牌的“这张牌现在会带来的变化”
+
+- `auto` 处理器不打开待决，`probeCardTargets` 读不到任何目标，所以这类牌原先在检查器里完全不出块。`components/cardSituation.ts#cardEffectPreview` 为它们单独维护手写描述器（`EFFECT_DESCRIBERS`），只读真实局面，输出第二个块 `ie-card-effect`（标题“这张牌现在会带来的变化”），由 `HandTray.tsx` 与目标块并列传给检查器。
+- 覆盖：**A016 自由主义改革**（逐势力列出预备军步数前后与移除数，并说明打出方本轮不能建造新军团；无人持有预备军时打印“无人移除”而非整块消失）、**A028 海权的影响**（在状态副本上 `refreshPowerProjection` 重算——缓存的 `flags.powerProjection` 可能过期——列出各方投射与支配者，按处理器的算术判定英国的两倍门槛，并列出获得 +1 抽牌标记的势力）、**A035 欧洲病夫**（奥匈公民权民族数与奥斯曼工业的免疫判定）、**A050 1860 年代改革**（只列 1–2/3–4/5–6 三个印刷骰点分支，不代入骰面）、**A094 义和团运动**（会出义和团的三个空间、将获得持久 −1 抽牌标记的势力；三个空间都没有玩家标记时打印无效果）。
+- 与目标块同样的门控：`response`/`combat`/`mandatoryResponse`、`greatWar`、`eventPlayability` 未通过的牌、观察者、未列入描述器的牌一律不出块。A035 的 `changeStability` 可能顺带触发奥匈不稳定局势（公开掷骰），预览不承诺该后续；骰点牌不代入骰面。
+
 ## 4. 已确认正确的约束
 
 - **可打出门控**：`engine/playability.ts` 的 24 个卡牌门控与 10 个 `POWER_LIST_GATES`；`eventPlayability` 与 `cardAvailability` 共用同一谓词；`cpPlayability` 统一 12.0 的“任意牌可当 CP”与 A105 “手牌 ≤3”；每行动轮一张牌由 `impulseAlreadyUsed` 判定。

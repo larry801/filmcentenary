@@ -203,6 +203,33 @@ describe("CardInspector", () => {
     expect(render({situation: null})).not.toContain('data-testid="ie-card-situation"');
   });
 
+  test("an effect preview prints after the targets block, with its own wording", () => {
+    const markup = render({
+      locale: "zh_CN",
+      situation: {groups: [], noTarget: true},
+      effect: {
+        groups: [{key: "effect", label: null, decider: null, lines: [{key: "au", text: "奥匈 — 稳定 −1"}]}],
+        noTarget: false,
+      },
+    });
+
+    expect(markup).toContain('data-testid="ie-card-effect"');
+    expect(markup).toContain("这张牌现在会带来的变化");
+    expect(markup).toContain("奥匈 — 稳定 −1");
+    expect(markup.indexOf('data-testid="ie-card-situation"'))
+      .toBeLessThan(markup.indexOf('data-testid="ie-card-effect"'));
+
+    // Its "nothing happens" line is the effect's own, not the target block's.
+    const none = render({effect: {groups: [], noTarget: true}});
+    expect(none).toContain('data-testid="ie-card-effect-none"');
+    expect(none).toContain("Played now, this event would have no effect.");
+  });
+
+  test("no effect prop prints no effect block", () => {
+    expect(render()).not.toContain('data-testid="ie-card-effect"');
+    expect(render({effect: null})).not.toContain('data-testid="ie-card-effect"');
+  });
+
   test("a National Goal never offers the printed scan", () => {
     const markup = render({mode: "print", face: {goal: goalCard}, locale: "zh_CN"});
 
