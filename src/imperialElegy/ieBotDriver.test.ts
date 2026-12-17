@@ -374,11 +374,13 @@ describe("the driver advances a match through its bot seats", () => {
     expect(afterOne.G.powers.OT.flags.prepDone).toBe(false);
 
     // The capped drain queues the next; each bot has two steps, so four drains.
-    const deadline = Date.now() + 15000;
+    // The drain is a zero-delay timer and the storage is a plain Map, so the
+    // signal is event-loop turns, not milliseconds: `setImmediate` yields to the
+    // timers phase where the driver's next drain is queued.
     const botsDone = () => botsForHumanCount(2).every((power) =>
       (state.get("match-6").G as ImperialElegyState).powers[power].flags.negotiationDone === true);
-    while (Date.now() < deadline && !botsDone()) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
+    for (let tick = 0; tick < 20_000 && !botsDone(); tick += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
     }
     const done = state.get("match-6");
     expect(done.G.powers.OT.flags.prepDone).toBe(true);

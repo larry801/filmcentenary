@@ -33,17 +33,24 @@ const settled = async (client: {getState: () => any}, before: number) => {
   }
 };
 
-/** Poll until `probe` is truthy (or time out): Local-mode moves land on the event loop. */
-const wait = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
-
-const eventually = async <T>(probe: () => T | undefined | null | false, timeout = 5_000, interval = 25): Promise<T> => {
-  const deadline = Date.now() + timeout;
-  for (;;) {
+/**
+ * Poll until `probe` is truthy. The budget is event-loop turns, not wall-clock
+ * milliseconds: a loaded CI runner slows the machine under the test, not the
+ * number of turns a `Local()` update needs (microtasks, plus the driver's
+ * zero-delay timers), and reading `Date.now()` here only added a way to fail
+ * for being slow. Jest's own per-test timeout stays the outer bound.
+ */
+const eventually = async <T>(
+  probe: () => T | undefined | null | false,
+  what = "the expected game state",
+  turns = 20_000,
+): Promise<T> => {
+  for (let tick = 0; tick < turns; tick += 1) {
     const value = probe();
     if (value) return value as T;
-    if (Date.now() > deadline) throw new Error("timed out waiting for game state");
-    await wait(interval);
+    await new Promise(resolve => setImmediate(resolve));
   }
+  throw new Error(`probe never became true: ${what}`);
 };
 
 const makeCtx = (playerID: string | null = "0") => ({
@@ -303,15 +310,21 @@ test("deck, discard and removed order cannot be reconstructed from any view", ()
 });
 
 test("reconnecting the GE client preserves its private hand and keeps other views blind", async () => {
+  // Pin the seed: without one, boardgame.io derives it from the clock, so each
+  // run deals a different opening hand. `discardForStability` picks a random
+  // non-mandatory card and returns INVALID_MOVE when the hand has none — a real
+  // deal this test hit about once in 40 runs, which read as a move that never
+  // landed. This seed gives GE three eligible cards, so the move always lands.
+  const seededGame = {...ImperialElegyGameDef, seed: "ie-private-info"};
   const ge = Client({
-    game: ImperialElegyGameDef,
+    game: seededGame,
     numPlayers: 6,
     multiplayer: Local(),
     playerID: "0",
     debug: false,
   });
   const observer = Client({
-    game: ImperialElegyGameDef,
+    game: seededGame,
     numPlayers: 6,
     multiplayer: Local(),
     playerID: "1",
@@ -340,11 +353,13 @@ test("reconnecting the GE client preserves its private hand and keeps other view
   const beforeDiscard = stateIdOf(ge);
   ge.moves.discardForStability();
   await settled(ge, beforeDiscard);
-  const discardLog = await eventually(() =>
-    (ge.getState()!.G as PrivateView).log.find((entry) => entry.key === "prepStabilityDiscard"));
+  const discardLog = await eventually(
+    () => (ge.getState()!.G as PrivateView).log.find((entry) => entry.key === "prepStabilityDiscard"),
+    "the GE client's prepStabilityDiscard log entry",
+  );
   await eventually(
     () => observer.getState()!.G.log.some((entry) => entry.id === discardLog.id),
-    15_000,
+    "the observer's copy of the same log entry",
   );
 
   const afterAction = ge.getState()!.G as PrivateView;
@@ -381,7 +396,6 @@ test("reconnecting the GE client preserves its private hand and keeps other view
   ge.stop();
   observer.stop();
 // Two `Local()` clients, a shared master, a discard that round-trips through both
-// views and a stop/restart: the default 5 s is the same budget one `eventually`
-// probe may spend, so a loaded CI runner can time the test out. The bound only
-// relaxes Jest's clock; every assertion is unchanged.
+// views and a stop/restart. Both waits poll event-loop turns and none reads a
+// clock; this bound only relaxes Jest's own timeout for a loaded runner.
 }, 20_000);
