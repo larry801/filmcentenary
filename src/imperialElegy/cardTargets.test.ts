@@ -217,6 +217,20 @@ test("Nationalist Uprising forces the stability loss when the controller cannot 
   }
 });
 
+test("Suez Canal changes state but never the map's module data", () => {
+  // Egypt's printed ports are static map data; the canal is `persistent.suezCanal`.
+  // The handler once wrote `SPACES.egypt.ports` too, which the inspector's dry run
+  // then mutated for the whole server process just by opening the card.
+  const G = fresh();
+  const before = {ports: [...(SPACES.egypt.ports ?? [])], keys: Object.keys(SPACES.egypt).sort()};
+  G.activePower = "GE";
+  playEvent(G, "IE-A055", "GE");
+
+  expect(G.persistent.suezCanal).toBe(true);
+  expect(SPACES.egypt.ports).toEqual(before.ports);
+  expect(Object.keys(SPACES.egypt).sort()).toEqual(before.keys);
+});
+
 test("Mahdist War lets the player choose the African space for the Mahdi army", () => {
   const G = fresh();
   const markersBefore = G.powers.FR.cardMarkers;

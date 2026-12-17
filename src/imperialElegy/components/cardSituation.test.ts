@@ -7,6 +7,7 @@
  * card that asks nothing yields no block.
  */
 import {addReserve, placeUnit} from "../engine/effects";
+import {SPACES} from "../constant/spaces";
 import {setupImperialElegy} from "../engine/setup";
 import {cardById} from "../engine/deck";
 import {cardEffectPreview, cardSituation, pendingSituation, probeCardTargets} from "./cardSituation";
@@ -428,6 +429,19 @@ describe("cardEffectPreview", () => {
     expect(cardEffectPreview(G, cardById("IE-A023"), "GE", "en")).toBeNull();
     expect(cardEffectPreview(G, cardById("IE-GW-01"), "GE", "en")).toBeNull();
     expect(cardEffectPreview(G, cardById("IE-A016"), null, "en")).toBeNull();
+  });
+
+  test("previewing cards never writes the map's module data", () => {
+    // A055 once wrote `SPACES.egypt.ports` inside its handler; the target preview
+    // runs that handler on a copy of G, but module constants are shared.
+    const G = fresh();
+    const before = {ports: [...(SPACES.egypt.ports ?? [])], keys: Object.keys(SPACES.egypt).sort()};
+    for (const id of ["IE-A055", "IE-A016", "IE-A028", "IE-A094"]) {
+      cardSituation(G, cardById(id), "GE", "en");
+      cardEffectPreview(G, cardById(id), "GE", "en");
+    }
+    expect(SPACES.egypt.ports).toEqual(before.ports);
+    expect(Object.keys(SPACES.egypt).sort()).toEqual(before.keys);
   });
 
   test("the effect preview never mutates the state", () => {

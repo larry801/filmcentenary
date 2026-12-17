@@ -3600,8 +3600,12 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "suezCanal": {
+      // Egypt's two printed ports are static map data (`constant/spaces.ts`); the
+      // canal's state is `persistent.suezCanal`, which every crossing already gates
+      // on. Writing the port list here changed a module constant instead of state —
+      // and the inspector's dry run ran this handler too, so merely opening A055
+      // mutated the board definition for the whole server process.
       G.persistent.suezCanal = true;
-      SPACES.egypt.ports = ["western-mediterranean", "indian-ocean"];
       G.flags.suezBuilt = true;
       return true;
     }
