@@ -21,13 +21,20 @@ export const S1880_SCENARIO: ScenarioDef = {
     // "1 turn FR Truce"; Germany is already unified.
     GE: {
       stability: 4,
+      // Printed Manpower 5 against Territorial Keys 10, where the track gives 4:
+      // the fifth point is 33.1 Imperial Germany's one-time +1, already granted
+      // in the decade since unification (`imperialGermanyGranted`).
       manpower: 5,
       industry: 4,
       territorialKeys: 10,
       colonialKeys: 0,
       unified: true,
+      imperialGermanyGranted: true,
+      // 8.5: "except for the marker matching their current position on the
+      // Alliance Track … set to a value of 1 on the MPIT."  GE prints in the
+      // committed Triple Alliance box, so its TA marker starts at 1.
       alliance: "taCommitted",
-      mpit: {te: 0, ta: 0, neutral: 1},
+      mpit: {te: 0, ta: 1, neutral: 0},
     },
     // India's Stability marker is on its stable side (the `createEmptyPowerState`
     // default).
@@ -54,8 +61,9 @@ export const S1880_SCENARIO: ScenarioDef = {
       // France is the Third Republic (33.3); the Second Empire would grant its
       // printed +1 GW budget.
       government: "thirdRepublic",
+      // 8.5: FR is printed in the committed box of the Triple Entente.
       alliance: "teCommitted",
-      mpit: {te: 0, ta: 0, neutral: 1},
+      mpit: {te: 1, ta: 0, neutral: 0},
     },
     // "Reserve Armies: 3"; AU starts with Hungarian citizenship.
     AU: {
@@ -281,6 +289,10 @@ export const S1880_SCENARIO: ScenarioDef = {
   ],
   suezComplete: true,
   italy: {unified: true},
+  // The printed design note has Germany unified already, so the 33.1.1 German
+  // unification spaces' minors (Bavaria, Saxony, Hanover) are permanently gone;
+  // their spaces carry GE control markers instead of minor armies.
+  absorbedMinors: ["Bavaria", "Saxony", "Hanover"],
   // "Bulgaria: 1 Army, IMP marker" and "Serbia: 1 army, IMP marker".
   independentMinors: ["Bulgaria", "Serbia"],
   independentMinorMarkers: [
@@ -316,7 +328,8 @@ export const S1880_SCENARIO: ScenarioDef = {
     "WTT starts at 1. Suez Canal Status: Complete.",
     "Alliance Track: GE in the committed box of the Triple Alliance and FR in the committed box of the Triple Entente; all other players (and Italy) are in the neutral box.",
     "Italy Status: Unified (Lombardy, Piedmont, Tuscany and Naples carry Italian units). The display prints no control markers for those spaces, so no controlOverrides are recorded for them.",
-    "GE is already unified Germany (printed design note: 'they have already unified Germany thus completing their 4 VP NG'); powers.GE.unified is true.",
+    "GE is already unified Germany (printed design note: 'they have already unified Germany thus completing their 4 VP NG'); powers.GE.unified is true, its absorbed German minors are in `absorbedMinors`/`G.eliminatedMinors`, and 33.1 Imperial Germany's one-time +1 manpower is already in force (`imperialGermanyGranted`), which is why the printed Manpower 5 sits above the 10-key track's 4.",
+    "Alliance Track chits start on their printed boxes: GE in the committed Triple Alliance and FR in the committed Triple Entente, so 8.5 sets those two MPIT markers to 1; everyone else (and Italy) begins neutral with 1 neutral influence.",
     "Alliance markers: RU — Romania, Serbia, Bulgaria (`allyMarkers`); Bulgaria and Serbia also print the IMP marker.",
     "Bulgaria and Serbia are independent minor powers (IMP markers): `independentMinors: [\"Bulgaria\", \"Serbia\"]`.",
     "Mexico is under United States control (printed 'Mexico: US control marker').",

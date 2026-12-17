@@ -231,6 +231,22 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
     G.persistent[`independentMinor:${minor}`] = true;
   }
   applyIndependentMinorMarkers(G, def);
+  // 33.1 / 33.1.1: a printed "already unified" major power absorbed its German
+  // unification spaces' minors before this scenario began.  They are permanent
+  // removals, so 4.2's counters, 4.8's minor diplomacy and 16.2's nationality
+  // options all read them as gone rather than as unclaimed minors.
+  if ((def.absorbedMinors ?? []).length > 0) {
+    const eliminated = G.eliminatedMinors ?? (G.eliminatedMinors = []);
+    for (const minor of def.absorbedMinors ?? []) {
+      if (!eliminated.includes(minor)) eliminated.push(minor);
+    }
+  }
+  // 33.1 Imperial Germany: "+1 manpower during the end phase" is a one-time
+  // bonus; a scenario that opens after unification has already had it, and the
+  // "granted" latch is what keeps `recomputeTracks` from dropping it again.
+  if (def.powers.GE.imperialGermanyGranted === true) {
+    G.persistent.imperialGermany = "granted";
+  }
   // Printed truces, each recorded under a stable key and counted down by 20.7.
   for (const truce of def.truces ?? []) {
     G.persistent[`scenarioTruce:${truce.a}:${truce.b}`] = truce.turns;
@@ -329,6 +345,11 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
     for (const power of POWERS) {
       drawCards(G, ctx, power, cardsToDraw(G, power) + extraPrepCards(G, power));
     }
+    // 10.3: "All plus and minus card markers are discarded after … all the cards
+    // for the turn have been dealt out."  A scenario prints a card marker on its
+    // display (1880 RU "+1 card marker"); it applies to this opening deal only, so
+    // leaving it in `cardMarkers` would carry it into every later prep phase.
+    for (const p of POWERS) G.powers[p].cardMarkers = 0;
   }
 
   // ---------------------------------------------------------------- national goals
