@@ -195,6 +195,158 @@ test("the panel's two pages remember their own scroll", async ({page}) => {
     await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
 });
 
+test("the reference drawer keeps its controls fingertip-sized on a phone", async ({page}) => {
+    await page.goto("/localIE");
+    await page.getByTestId("ie-open-reference").tap();
+    const drawer = page.getByTestId("ie-reference-drawer");
+    await expect(drawer).toBeVisible();
+    const close = (await drawer.getByTestId("ie-reference-close").boundingBox())!;
+    expect(close.width).toBeGreaterThanOrEqual(44);
+    expect(close.height).toBeGreaterThanOrEqual(44);
+
+    const rows = new Set<number>();
+    for (const key of ["sequence", "costs", "crt", "charts", "scores", "log"]) {
+        const box = (await drawer.getByTestId(`ie-ref-tab-${key}`).boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(320);
+        rows.add(Math.round(box.y));
+    }
+    expect(rows.size).toBe(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("the printed chart lightbox fits a phone and zooms with a scrollable stage", async ({page}) => {
+    await page.goto("/localIE");
+    await page.getByTestId("ie-open-reference").tap();
+    await page.getByTestId("ie-ref-tab-charts").tap();
+    const openChart = page.getByTestId("ie-chart-combat-crt");
+    await openChart.tap();
+
+    const lightbox = page.getByTestId("ie-chart-lightbox");
+    await expect(lightbox).toBeVisible();
+    await expect(lightbox).toHaveAttribute("data-mode", "text");
+    await expect(page.getByTestId("ie-chart-text-stage")).toBeVisible();
+    await expect(page.getByTestId("ie-chart-zoom-in")).toHaveCount(0);
+
+    await page.getByTestId("ie-chart-mode-print").tap();
+    await expect(lightbox).toHaveAttribute("data-mode", "print");
+    const image = page.getByTestId("ie-chart-image");
+    await expect(image).toBeVisible();
+    await page.waitForFunction(() => {
+        const node = document.querySelector<HTMLImageElement>('[data-testid="ie-chart-image"]');
+        return node !== null && node.complete && node.naturalWidth > 0;
+    });
+
+    const bar = page.locator(".ie-lightbox-bar");
+    const barBox = (await bar.boundingBox())!;
+    expect(barBox.x).toBeGreaterThanOrEqual(0);
+    expect(barBox.x + barBox.width).toBeLessThanOrEqual(320);
+    expect(await bar.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    for (const key of ["ie-chart-mode-text", "ie-chart-mode-print", "ie-chart-zoom-out", "ie-chart-zoom-in", "ie-chart-close"]) {
+        const box = (await page.getByTestId(key).boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(321);
+    }
+
+    await expect(lightbox).toHaveAttribute("data-zoom", "1");
+    await expect(page.getByTestId("ie-chart-zoom-out")).toBeDisabled();
+    const fitted = (await image.boundingBox())!.width;
+
+    await page.getByTestId("ie-chart-zoom-in").tap();
+    await expect(lightbox).toHaveAttribute("data-zoom", "2");
+    const stage = page.locator('.ie-lightbox-stage[data-zoomed="true"]');
+    await expect(stage).toBeVisible();
+    expect((await image.boundingBox())!.width).toBeGreaterThan(fitted);
+    expect(await stage.evaluate((element) => element.scrollWidth > element.clientWidth + 1)).toBe(true);
+
+    await page.getByTestId("ie-chart-zoom-in").tap();
+    await expect(lightbox).toHaveAttribute("data-zoom", "3");
+    await expect(page.getByTestId("ie-chart-zoom-in")).toBeDisabled();
+
+    // Tapping the sheet itself returns to the fitting view, and taps again to 2×.
+    await image.dispatchEvent("click");
+    await expect(lightbox).toHaveAttribute("data-zoom", "1");
+    await image.dispatchEvent("click");
+    await expect(lightbox).toHaveAttribute("data-zoom", "2");
+
+    await page.getByTestId("ie-chart-close").tap();
+    await expect(lightbox).toHaveCount(0);
+    await openChart.tap();
+    await expect(lightbox).toBeVisible();
+    await expect(lightbox).toHaveAttribute("data-zoom", "1");
+});
+
+test("a phone dialog is a bottom sheet whose body is the one scroller", async ({page}) => {
+    await page.goto("/localIE");
+    await expect(page.getByTestId("ie-mobile-dock")).toBeVisible();
+    await page.evaluate(() => {
+        const board = document.querySelector(".ie-board");
+        if (board === null) throw new Error("no board");
+        board.insertAdjacentHTML("beforeend", `
+            <div class="ie-choice-backdrop" data-testid="ie-fixture-backdrop">
+              <div class="ie-choice-modal ie-decision-modal" data-testid="ie-fixture-modal">
+                <header class="ie-choice-head">
+                  <h2 class="ie-choice-title">你的决策</h2>
+                  <span class="ie-choice-required">
+                    <span class="ie-muted" data-testid="ie-fixture-required">此项决策为必选。</span>
+                    <button type="button" class="ie-btn secondary" data-testid="ie-fixture-undo">撤销</button>
+                    <button type="button" class="ie-btn secondary" data-testid="ie-fixture-collapse">收起</button>
+                  </span>
+                </header>
+                <div class="ie-choice-body" data-testid="ie-fixture-body">
+                  <div class="ie-pending">
+                    <div class="ie-pending-options" data-testid="ie-fixture-options"><div style="height: 120px; width: 240px"></div></div>
+                    <div style="height: 900px"></div>
+                  </div>
+                </div>
+                <footer class="ie-choice-foot" data-testid="ie-fixture-foot">
+                  <button type="button" class="ie-btn primary" data-testid="ie-fixture-dismiss">知道了</button>
+                </footer>
+              </div>
+            </div>`);
+    });
+
+    const modal = page.getByTestId("ie-fixture-modal");
+    const box = (await modal.boundingBox())!;
+    expect(box.x).toBeCloseTo(0, 0);
+    expect(box.width).toBeCloseTo(320, 0);
+    expect(box.y + box.height).toBeCloseTo(568, 0);
+
+    const required = (await page.getByTestId("ie-fixture-required").boundingBox())!;
+    expect(required.width).toBeLessThanOrEqual(1);
+    expect(required.height).toBeLessThanOrEqual(1);
+
+    for (const key of ["ie-fixture-undo", "ie-fixture-collapse", "ie-fixture-dismiss"]) {
+        const target = (await page.getByTestId(key).boundingBox())!;
+        expect(target.width).toBeGreaterThanOrEqual(44);
+        expect(target.height).toBeGreaterThanOrEqual(44);
+    }
+    const dismiss = (await page.getByTestId("ie-fixture-dismiss").boundingBox())!;
+    expect(dismiss.width).toBeGreaterThan(box.width * 0.8);
+
+    const body = page.getByTestId("ie-fixture-body");
+    expect(await body.evaluate((element) => element.scrollHeight > element.clientHeight + 100)).toBe(true);
+    expect(await body.evaluate((element) => {
+        element.scrollTop = 120;
+        return element.scrollTop > 0;
+    })).toBe(true);
+    expect(await page.getByTestId("ie-fixture-options").evaluate((element) => {
+        const style = getComputedStyle(element);
+        return style.maxHeight === "none" && style.overflow === "visible";
+    })).toBe(true);
+
+    // The head stays put while the body scrolls: the sheet owns the scroll.
+    const head = (await modal.locator(".ie-choice-head").boundingBox())!;
+    const foot = (await page.getByTestId("ie-fixture-foot").boundingBox())!;
+    expect(head.y).toBeGreaterThanOrEqual(box.y - 1);
+    expect(head.y).toBeLessThan(box.y + 8);
+    expect(foot.y + foot.height).toBeLessThanOrEqual(568 + 1);
+    expect(foot.y).toBeGreaterThan((await body.boundingBox())!.y);
+});
+
 for (const fullscreen of [false, true]) {
     test(`the dock stays in reach and leaves room for the map (fullscreen=${fullscreen})`, async ({page}) => {
         await page.goto("/localIE");

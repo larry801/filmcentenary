@@ -204,9 +204,28 @@
 
 .ie-lightbox-bar .ie-muted { color: var(--ie-ink-2); }
 
+.ie-lightbox-actions { display: flex; align-items: center; gap: var(--ie-space-2); margin-left: auto; }
+
+.ie-lightbox-zoom { display: flex; align-items: center; gap: 4px; }
+
+.ie-lightbox-zoom-level { min-width: 2em; text-align: center; font-size: var(--ie-font-xs); color: var(--ie-ink-2); font-variant-numeric: tabular-nums; }
+
 .ie-lightbox-stage { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; padding: var(--ie-space-2); overflow: auto; }
 
 .ie-lightbox-image { max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; background: var(--ie-paper); }
+
+/* Zoomed: the stage scrolls natively, so a finger or wheel pans the sheet
+   without any custom gesture handler fighting the page and map zooms. */
+.ie-lightbox-stage[data-zoomed="true"] { display: block; padding: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+.ie-lightbox-stage[data-zoomed="true"] .ie-lightbox-image {
+  display: block;
+  max-width: none;
+  max-height: none;
+  height: auto;
+  margin: 0 auto;
+  cursor: zoom-out;
+}
 
 .ie-lightbox-modes { display: flex; gap: 4px; }
 

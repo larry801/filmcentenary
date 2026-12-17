@@ -122,7 +122,7 @@ yarn serve          # 构建 + boardgame.io 服务器（多人）
 
 ### 手机（<768 px）
 
-单列布局：44 px 状态行（步骤、席位标签、CP）、地图、唯一底部 dock `ie-mobile-dock`（`data-open`、`data-expanded`、`data-tab`、`data-decision`）。dock 栏含开关 `ie-mobile-toggle`、半屏/全屏 `ie-mobile-expand` 与页签 `orders|hand|panel|log`（战时加 `war`）；关闭 44 px（有待决时 56 px）、半屏 40 dvh、全屏 `calc(100dvh - 140px)`，短屏（≤699 px 高）为 44 dvh / `100dvh - 120px`。各页保持挂载，切换不丢状态。Panel 页在 `TurnPanel` 内渲染粘性分页条（我的面板 / 各国总览，按钮至少 44 px）与唯一的正文滚动容器，两页各自记忆滚动位置；非 Panel 页仅隐藏正文而保留挂载。Hand 与本席位面板仅本席位可见；观战者只有 Orders、Log（战时有 War）及 Panel 的公开六国总览。Orders 页签粘性分段控件；矩阵数值 44 px 触控目标。有待决/战斗/结果时 dock 自动开到半屏的 Orders，折叠后显示 `ie-mobile-decision-peek` 提示条，打开高度上限 50 dvh 且禁用全屏；☰ 菜单为整宽面板。
+单列布局：44 px 状态行（步骤、席位标签、CP）、地图、唯一底部 dock `ie-mobile-dock`（`data-open`、`data-expanded`、`data-tab`、`data-decision`）。dock 栏含开关 `ie-mobile-toggle`、半屏/全屏 `ie-mobile-expand` 与页签 `orders|hand|panel|log`（战时加 `war`）；关闭 44 px（有待决时 56 px）、半屏 40 dvh、全屏 `calc(100dvh - 140px)`，短屏（≤699 px 高）为 44 dvh / `100dvh - 120px`。各页保持挂载，切换不丢状态。Panel 页在 `TurnPanel` 内渲染粘性分页条（我的面板 / 各国总览，按钮至少 44 px）与唯一的正文滚动容器，两页各自记忆滚动位置；非 Panel 页仅隐藏正文而保留挂载。Hand 与本席位面板仅本席位可见；观战者只有 Orders、Log（战时有 War）及 Panel 的公开六国总览。Orders 页签粘性分段控件；矩阵数值 44 px 触控目标。有待决/战斗/结果时 dock 自动开到半屏的 Orders，折叠后显示 `ie-mobile-decision-peek` 提示条，打开高度上限 50 dvh 且禁用全屏；☰ 菜单为整宽面板。手机上的决策/选择/结果弹窗是贴底全宽抽屉，顶栏收起必选提示文案、按钮保持 44 px，正文是唯一滚动容器；参考抽屉的关闭按钮 44 px、六个页签排成 3 列 × 2 行；图表灯箱顶栏折成两行，印刷原图可切换 1× / 2× / 3×，放大后在灯箱内原生滚动平移。
 
 ## 数据布局
 

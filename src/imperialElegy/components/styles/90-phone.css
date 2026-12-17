@@ -790,3 +790,99 @@
   .ie-mobile-dock .ie-btn::before,
   .ie-local-top > .ie-btn::before { content: ""; position: absolute; inset: -6px -4px; }
 }
+
+/* ---- phone dialogs: a full-width bottom sheet with one scroller ---- */
+@media (max-width: 767px) {
+  .ie-choice-backdrop {
+    place-items: end stretch;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 0 0;
+  }
+  .ie-board .ie-choice-modal {
+    width: 100%;
+    max-width: none;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-radius: var(--ie-radius-md) var(--ie-radius-md) 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .ie-board .ie-choice-head {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .ie-board .ie-choice-title {
+    min-width: 0;
+    font-size: 17px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .ie-choice-required { gap: 4px; }
+  /* The required note repeats what the absent ✕ already says; keep it for
+     assistive tech and the test id, but free the title bar for the actions. */
+  .ie-choice-required > .ie-muted {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .ie-choice-body {
+    padding: 10px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    scrollbar-gutter: auto;
+  }
+  /* The dialog body is the one scroller on a phone; nested caps used by the
+     Orders panel would cut the decision list short and add a second scroller. */
+  .ie-choice-modal .ie-pending-options {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+  .ie-choice-foot {
+    flex-wrap: wrap;
+    padding: 8px 10px;
+  }
+  .ie-choice-foot > .ie-btn { flex: 1 1 auto; min-height: 44px; justify-content: center; }
+}
+
+/* ---- phone reference drawer + chart lightbox ---- */
+@media (max-width: 767px) {
+  .ie-ref-head { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+  .ie-ref-head .ie-btn { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  .ie-ref-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ie-ref-body { padding-bottom: calc(var(--ie-space-4) + env(safe-area-inset-bottom, 0px)); }
+
+  .ie-lightbox-bar {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px;
+  }
+  .ie-lightbox-title {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 17px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .ie-lightbox-bar > .ie-btn { order: 2; }
+  .ie-lightbox-bar > .ie-muted { display: none; }
+  .ie-lightbox-actions {
+    order: 3;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    margin-left: 0;
+    gap: 4px 8px;
+  }
+  .ie-lightbox-bar .ie-btn { min-width: 44px; min-height: 44px; padding: 0 8px; }
+  .ie-lightbox-bar .ie-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .ie-lightbox-stage.ie-lightbox-text {
+    padding-bottom: calc(var(--ie-space-3) + env(safe-area-inset-bottom, 0px));
+  }
+}
