@@ -86,6 +86,21 @@
 - 大战联合海军两支分队可不同盒出发；过境拦截仍要求先会合；两栖/海运装载与航行在同一行动轮完成。
 - 所有实战 move 都有棋盘控件；`openDecision` 在待决期间按 boardgame.io 需要扩大活动席位，规则仍由 `G.activePower` 与 `resolvePending` 席位检查把守。
 
+## 卡牌检查器的情况提示（2026-12-17）
+
+- 手牌检查器新增“这张牌将涉及”块（`components/CardInspector.tsx` 的 `situation` prop，
+  由 `HandTray.tsx` 按打开的牌记忆化计算）：事件牌会询问的每个空间/势力，附当前局面。
+  地点行：控制者或占领者、`effectiveKeyType`、驻军分组（种类×数量、受损）、要塞、绥靖、
+  叛乱、战壕；势力行：同盟框、与查看者的战争/同盟/停战关系、稳定/人力（含次要人力）/
+  工业/关键区。
+- 目标的来源是引擎**试算**（`components/cardSituation.ts`）：在状态副本上用桩骰点调用
+  `engine/effects.ts#resolveCard`，读它打开的目标决策；`eventChoice` 牌（A048/A056 等）
+  逐分支再试算，分支目标一并列出。处理器抛错、门控未开或没有目标时不出块，绝不猜。
+- 覆盖：`components/cardSituation.test.ts`（A020 空间列表与设施、A017 五个席位与公开数值、
+  A038 由英国作答、A056 分支、A029 无预览、回应/战斗/大战牌、上限与“另有 N 处”、状态不被改写）、
+  `components/CardInspector.test.tsx` 与 `components/HandTray.test.tsx`。
+- 详见 [`CARD_EVENTS.md`](CARD_EVENTS.md) 同节与 [`UI_CHECKLIST.md`](UI_CHECKLIST.md) 的检查项。
+
 ## 2026-12 审计收尾
 
 - A01：机器人 `warPeace`（和谈提议与和约条款同意）按 34.3 掷骰选择，不再固定拒绝；回归见 `botPrintedRules.test.ts`。

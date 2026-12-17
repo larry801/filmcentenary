@@ -13,6 +13,7 @@ import {CardFace} from "./CardFace";
 import {CardInspector} from "./CardInspector";
 import {Modal} from "./Modal";
 import {CardChoiceFace} from "./CardChoice";
+import {cardSituation} from "./cardSituation";
 import {CardFaceMode, cardImageSrc, readConfirmActions} from "./preferences";
 import {RuleLink} from "./RuleRef";
 import {ConfirmButton} from "./ConfirmButton";
@@ -425,6 +426,14 @@ export const HandTray = (props: HandTrayProps) => {
     return [...new Set(reasons)];
   };
   const inspectorCard = inspector?.face.card;
+  // The event's targets are computed when the card is played, so the inspector's
+  // preview is a dry run (`cardSituation.ts`) memoized on the open card; a Great
+  // War card and a National Goal ask nothing and skip it.
+  const situation = React.useMemo(() => {
+    if (inspectorCard === undefined || inspectorCard.kind === "greatWar") return null;
+    return cardSituation(G, inspectorCard, viewer, locale);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inspectorCard?.id, G, viewer, locale]);
   // While a decision is owed the sheet starts folded so it cannot cover the map
   // target; the toggle stays live, so a reader can still open the hand.
   const shownOpen = open && !decisionPeek;
@@ -713,6 +722,7 @@ export const HandTray = (props: HandTrayProps) => {
           unavailable={inspectorCard
             ? gwInspectorReasons(inspectorCard.id) ?? availability(inspectorCard.id).reasons
             : [bi(locale, "National Goals have no card operation - they score at game end.", "国家目标没有卡牌操作——在游戏结束时计分。")]}
+          situation={situation}
         />
       )}
 
