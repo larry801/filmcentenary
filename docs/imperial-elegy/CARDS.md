@@ -32,7 +32,8 @@
 - **A032 American Civil War**：每个结束阶段掷 1d6（UK/FR 在南方的外交标记与中队 +1 DRM），≥6 使 CSA 独立；南方计数片最多者（并列按卡面掷骰）成为永久盟友并 +1 殖民关键区，每个支持者 −1 `cardMarkers`。
 - **A039 Uprising in Ireland**：英国可立即弃一张 3/4 CP 牌抵消事件；无合法弃牌则立即结算。
 - **A017/A018/A056/A073/A107/A109** 的“稳定度或弃牌”类选择走 `choosePlayerStabilityOrCard` 或逐席位链式选择。
-- **A048/A095/A112**：奥匈授予权利/公民权时必须选择接受国籍；A48 的 4+ 尝试只列出有权利者（`auGrantChoice.test.ts`）。
+- **A048/A095/A112**：奥匈授予权利/公民权时必须选择接受国籍；A48 的 4+ 尝试只列出有权利者，无合法目标的一半自动省略（`auGrantChoice.test.ts`）。
+- **A052/A051/A045/H-AU-7** 各自打开空间或玩家选择，不再自动取第一个目标。
 
 ### 宣战本国牌
 
@@ -56,10 +57,10 @@
 
 - `constant/cards.data.ts` 没有声明式 `targetSpace`/`targetPower`：122 张牌的目标全部由 `special` 处理器在打牌时计算，因此静态推导不出候选。检查器预览改为**试算**：`components/cardSituation.ts#probeCardTargets` 在去掉 `log`、清空 `pending`/`pendingStack` 的状态副本上调用 `engine/effects.ts#resolveCard`（桩 `ctx.random`），读它打开的第一个 `eventTargetSpace`/`eventTargetPower`。
 - 首个待决是 `eventChoice` 且选项 ≤4（A048、A056 等）时，对每个分支再克隆并调用 `resolveCardDecision`，把分支自己的目标一并联出。
-- 打印只读**真实** `G`：控制者/占领者、`effectiveKeyType`、`spaceUnitGroups`、要塞、绥靖（含 0 值标记）、叛乱、战壕；势力行打印同盟框、与查看者的关系、公开数值。每类最多 10 行，其余“另有 N 处”；决策者不是查看者时标“由英国作答”。
+- 选项经 `data.space`、id 或前缀 id（如 `pacify:<space>`）识别为空间，经 `isPower` 识别为势力。打印只读**真实** `G`：控制者/占领者、`effectiveKeyType`、`spaceUnitGroups`、要塞、绥靖（含 0 值标记）、叛乱、战壕；势力行打印同盟框、与查看者的关系（`atWar`/`allied`/`hasTruce`/“就是你自己”）、公开数值（稳定、人力含次要人力、工业、领土与殖民地关键区）。每类最多 10 行，其余“另有 N 处”；决策者不是查看者时标“由英国作答”。
 - 不预览：`response`/`combat`/`mandatoryResponse`、`greatWar` 牌、`eventPlayability` 当前门控不通过的牌、试算抛错或首个待决不是空间/势力选择的牌。只有处理器记录 `noLegalTarget` 时才打印“当前没有符合条件的地点或势力”。
-- **空候选统一记账**：`openSpecialSpace` 候选为空时，以及 A013/A014 手写的空分支，都记录 `noLegalTarget`。因此 A020、A026、A034、A036、A046、A057、A084、A087 等牌不再无声空转。
-- **决策框同款提示**：`pendingSituation` 直接读引擎已给出的选项，供 `PendingPanel`/`DecisionModal` 打印 `ie-pending-situation`（“当前局面”）。覆盖 `eventTargetSpace`/`eventTargetPower`、`treatySpace`、`movementDestination`、意大利小国表与民族主义浪潮、大战中立的 `gwNeutralDeploy`/`gwNeutralDestination`。只在该决策属于查看者时显示；两部分共用 `components/SituationBlock.tsx`。
+- **空候选统一记账**：`openSpecialSpace` 候选为空时，以及 A013/A014 手写的空分支，都记录 `noLegalTarget`。因此 A020、A026、A034、A036、A046、A057、A084、A087 等牌不再无声空转（日志有一行、检查器显示无效果行）；A027/A068/A070/RU-9 空转时仍有别的效果或前置，不在此列。
+- **决策框同款提示**：`pendingSituation` 直接读引擎已给出的选项，供 `PendingPanel`/`DecisionModal` 打印 `ie-pending-situation`（“当前局面”）。覆盖 `eventTargetSpace`/`eventTargetPower`、`treatySpace`、`movementDestination`、意大利小国表与民族主义浪潮、大战中立的 `gwNeutralDeploy`/`gwNeutralDestination`。只在该决策属于查看者时显示；两部分共用 `components/SituationBlock.tsx`，选项标签里的指令语（“在……增加 2 点绥靖值”）不会重复成行。意大利小国按本土空间展开，民族主义浪潮的键对与奥斯曼战争的“突尼斯或利比亚”按印刷空间展开。
 - 限制：预览是打开检查器那一刻的局面与固定骰点的试算，不保证打牌时候选完全相同；试算在副本上运行，处理器对 `G` 的改动不会回流。
 
 ## 4. 已确认正确的约束

@@ -46,6 +46,8 @@ python3 scripts/extract-imperial-elegy.py --check  # 校验和检查
 | 计数片 | 312 | `counters/*` | 每个唯一的 `PieceSlot` 图像 |
 | 单位面 | 57 | `units/*` | 各强国正面与减员背面、UK 第 1/印度/英联邦陆军、OT 阿拉伯陆军、后备军徽标 |
 
+已发布资产共 **506** 个（上表除单位面外之和：2 地图、6 面板、11 图表、4 牌背、312 计数片 + 100 行动、12 本土、10 大战、49 目标；另含单位面 57）；权威清单为 `public/imperial-elegy/manifest.json`。
+
 模块缺少三张牌面（行动牌 #21、Wilhelm II #82、法国国家目标 #22），由 `scripts/imperial-elegy-supplements/` 中的补充原始扫描补齐（`action-021.jpg`、`action-082.jpg`、`goal-FR-22.png`），提取脚本逐字节发布并在清单中记录来源与校验和；不再有文字重建卡面。详见 [`CARDS.md`](CARDS.md)。
 
 十一张参考表在 `src/imperialElegy/components/referenceCharts/`（`ChartTextView.tsx`）另有双语文字转录；表格、规则书与勘误不一致时显示表格内容并附注。
@@ -87,11 +89,17 @@ yarn serve          # 构建 + boardgame.io 服务器（多人）
 
 - 建房面板（`src/components/create-match.tsx`）预览尾部机器人席位，提交 `{numPlayers: 6, setupData: {bots: [...]}}`；`configuration.ts` 负责切分与校验，少于两名真人被拒绝。
 - `engine/setup.ts` 写入公开的 `G.bots`；服务器由 `src/game/ieBotDriver.ts` 驱动机器人（独立身份入座、状态变化后询问 `botDecision`、连续三次被拒走阶段退出 move）。
-- 允许任意席位中途交出/收回（`toggleBotSeat`、`moves.ts#setSeatBot`）。
+- 允许任意席位中途交出/收回（`toggleBotSeat`、`moves.ts#setSeatBot`）；热座 `Local()` 创建对局时硬编码 `setupData: undefined`，因此热座把剧本放进传给 Client 的游戏定义 `setup`（`components/local.tsx#hotseatGame`），在线大厅走 `setupData`。
 
 ### 结算核对
 
-单人、热座与在线局在战斗和标注的引擎选择后自动暂停等待共同核对，无需设置开关。人类参战方与代选的当事人确认；没有人类当事人时按印刷座次由首位人类玩家确认。可修改涉及单位、位置与公开轨道，保留骰点与原始战报；所有确认人认可同一版本后写入棋面，公开日志 `settlementConfirmed`/`settlementAdjusted` 记录。核对期间拒绝普通操作与撤销并暂停机器人驱动。实现为 `G.settlementReviews` 与 `adjustSettlement`/`resetSettlementAdjustment`/`confirmSettlement`；模拟器通过真实确认操作推进。
+单人、热座与在线局在战斗和标注的引擎选择后自动暂停等待共同核对，无需设置开关。陆战、海战和壕沟战完成损失与撤退后先核对战报，再处理追击、进港、后续海战与战斗胜负检查；`engineDefault` 记录的引擎代选（同盟移动、意大利表、危机表、大战爆发、1870 剧本赔款）逐条核对。规则要求玩家决定的普通事项仍由 `G.pending` 处理。
+
+人类参战方与代选的当事人确认；没有人类当事人时按印刷座次由首位人类玩家确认。单人局由玩家核对全部结算，其他座位与观战者只读。窗口可收起查看地图，点击棋盘上的核对提示可重新打开；热座可切换到待确认座位；断线不代替确认，重连后继续。
+
+可改本次涉及的单位步数、移除与恢复、位置、控制与占领标记及相关公开轨道，派生数据由引擎重算；保留骰点与原始战报，不重放整个规则链，隐藏目标、牌堆、叙事判定与行动顺序不开放直接编辑。任何修改或恢复原判定都会清除本轮确认；所有确认人认可同一版本后，修正才写入棋面，公开日志 `settlementConfirmed`/`settlementAdjusted` 记录，公开理由不要填写隐藏信息。
+
+实现为 `G.settlementReviews` 与 `adjustSettlement`/`resetSettlementAdjustment`/`confirmSettlement`（校验座位、结算编号与版本）；核对期间拒绝普通操作与本地撤销并暂停机器人驱动，没有核对队列的旧存档从下一次结算开始使用。模拟器通过真实确认操作推进，纯电脑模拟没有人类核对人，玩家创建的对局须保留至少一个人类座位。
 
 ## 数据布局
 

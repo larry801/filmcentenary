@@ -28,7 +28,8 @@ yarn ie:table:check   # 3D 派生纹理校验和
 ## 4. 版面
 
 - `70-archive.css` 定义共享棋盘与桌面档案栏；`90-phone.css` 在 768 px 以下接管手机布局。样式按有序层拆分，`imperial-elegy.css` 是唯一导入点。
-- 桌面：72 px 左侧导航（`DesktopNav.tsx`）打开右侧栏（`TurnPanel.tsx`），地图占中间；侧栏宽度 `clamp(320px, 27vw, 420px)`，可折叠收起。顶部时间线 56 px、席位行 48 px；状态行（`TrackStrip.tsx`）44 px 是唯一常驻框架。
+- 桌面：72 px 左侧导航（`DesktopNav.tsx`）打开右侧栏（`TurnPanel.tsx`），地图占中间；侧栏宽度 `clamp(320px, 27vw, 420px)`，可折叠收起。顶部时间线 56 px、席位行 48 px；两行在 1440×900、1280×720、1024×640 下不产生整页滚动条。状态行（`TrackStrip.tsx`）44 px 是唯一常驻框架：回合与年代、当前步骤与行动方（步骤标签的 `?` 打开对应规则）、热座席位标签、本方 VP/稳定/人力/工业、世界紧张点与“3：禁战”、五个同盟框、当前有限战争、手机 CP 徽标、`?` 与菜单；大战爆发后改为 `GW n`，隐去紧张点与同盟框。
+- 只有一个回合引导：桌面在国势摘要下，手机在地图上（`ie-next-bar`）；折叠档案或全景时仍可用，无第二排阶段按钮。
 - 手机：单列布局，44 px 状态行 + 地图 + 唯一底部 dock `ie-mobile-dock`（`data-open`/`data-expanded`/`data-tab`/`data-decision`；关闭 44 px、有待决 56 px、半屏 40 dvh、全屏 `calc(100dvh - 140px)`，短屏 ≤699 px 高为 44 dvh / `100dvh - 120px`）。dock 页签 `orders|hand|panel|log`（战时加 `war`），各页保持挂载。
 - 手机弹窗（`Modal` 的 `ie-choice-modal`、`ie-decision-modal`、`ie-battle-result-modal`、意大利表与结果弹窗）是贴底全宽抽屉：顶栏、底栏按钮至少 44 px，必选提示文案视觉隐藏但保留无障碍文本，正文是唯一滚动区。参考抽屉关闭按钮与 6 个页签（3 列 × 2 行）同为 44 px；图表灯箱顶栏折成两行，印刷原图可 1× / 2× / 3× 缩放并在灯箱内原生滚动平移。
 - 页面切换由共享 `mobileTab` 状态驱动；地图保持挂载，各页保留自己的滚动容器。隐藏的热座客户端继续驱动机器人，但不渲染私有页面。最小字号、圆角、阴影、动效与焦点样式以 `tokens.json` 及其检查脚本为准；`prefers-reduced-motion` 下禁用过渡、悬停上浮与欠决脉冲。
@@ -53,7 +54,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 
 ### 6.2 地图
 
-- 地图由矢量绘制：地形（海岸线、区域底色、海域）描摹到 `src/imperialElegy/data/map-background.json`（与 `constant/spaces.ts` 共用 7706×5462 坐标系），空间标记、连线、名称、单位数与控制色随棋面实时更新。大战棋盘（`maps/greatWar.jpg`）仍是静态参考图，仅其页签打开时加载。
+- 地图由矢量绘制：地形（海岸线、区域底色、海域）描摹到 `src/imperialElegy/data/map-background.json`（与 `constant/spaces.ts` 共用 7706×5462 坐标系），空间标记、连线、名称、单位数与控制色随棋面实时更新。空间计数片同时显示在平面图与 3D 单位堆上方：控制、战时占领、影响力、外交、同盟与严格中立各有独立计数片，要塞与绥靖显示当前数值（含放置的 0）；平面图在点状缩放级别只对选中空间与目标显示。大战棋盘（`maps/greatWar.jpg`）仍是静态参考图（约 1.6 MB，无交互空间），仅其页签打开时加载。
 - 两张图集：**亚洲**（亚洲棋盘与太平洋框）与**非洲**（非洲插图），切换在地图的 `视图 / View` 菜单（`ie-map-menu`）；**整幅地图** 恢复完整印刷图，欧洲与美洲只在此查看。空间查找自动切到目标所在图集。
 - 地形由脚本描摹，替换扫描图后运行 `python3 scripts/generate-ie-map.py --preview /tmp/board.png`（需要 numpy 与 pillow）；`map-background.test.ts` 校验提交的 JSON 与扫描图 SHA-256 一致、每条子路径闭合、每个空间落在印刷纸面内。
 - 连接线全部来自 `CONNECTIONS`，样式在 `components/connectionStyle.ts`：深色实线为陆地边界、深色虚线为困难边界、粗虚线为严酷边界、点划线为西伯利亚大铁路、红色水上实线为海路。海路静止时由港口锚标表达，选中空间时显示航线。
@@ -72,6 +73,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - 绘制：纸面扫描 `maps/world-table.jpg` 1:1 铺在桌面上，纸边是两个平行平面并用高度与 `polygonOffsetUnits` 分开，避免闪烁；六张面板三上三下、影响力图表在右侧，实时标记覆盖印刷框（`panelLayout.ts` 的梯子，原点由 `panelLayout.test.ts`）；地图自身轨道指示物在 `y = 0.009` 的平面印刷计数片上，同格多枚按 1/2/3 枚布局（`mapTokens.ts`）。立牌用模块计数片绘制到 canvas 纹理（`unitArt.ts`、`counterFace.ts`），解码前显示占位立牌。
 - 点击影响力图表列打开 TE/TA/中立卡并接同一 `placeMpit`、`canSpend(1)` 与确认偏好（`influenceChart.ts`，命中检测不用 `Raycaster`）。
 - 性能与降级：预算为热缓存首帧 < 1.5 s、约 16 个 draw call（e2e 上限 80）；纸面先解码 1024 px 预览再换 4096 px 全图，`maxTextureSize` 不足时只请求小图；降级顺序为关阴影 → 像素比降 1 → 小纹理，均不改变棋盘信息。无 WebGL 或上下文丢失时宿主渲染平面图并提示（`ie-table-3d-fallback`）；扫描加载失败保留占位并报 `data-sheet-texture="failed"`。three.js 仅由 `TableMap` 引入并经 `React.lazy` 加载，平面图、SSR 与单元测试不加载它。
+- 手动验收：1440×900 与 1366×768 下扇形手牌、右栏、日志、阶段操作与地图控件同屏且页面不滚动；390×844 下选择计数片、经检查器出牌并结束行动轮，检查双指缩放与长按；带选择切换视图、在地图外/Esc/断线/新决策时取消拖动；尝试已满目的地、耗尽铁路额度、混合堆叠与新部署单位；尝试 CP、事件、响应与大战出牌，检查禁用模式与热座切换。
 - 验证：`components/table3d/*.test.ts`（相机、行走、取景、拾取、计数片覆盖、面板梯子、图表与轨道标记）、`MapPanel.test.tsx`（开关、懒加载边界、回退）。浏览器与 WebGL 覆盖在 CI 的 `ie-mobile-browser` job（`playwright.table3d.config.ts`，`--grep 'the diplomatic archive'`）。
 
 ### 6.4 谈判桌（11.0 / 11.1）
