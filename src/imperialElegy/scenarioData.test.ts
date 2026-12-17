@@ -22,6 +22,8 @@ import {
 import {
   applyFrancoPrussianConcession,
   applyFrancoPrussianTurnMarkers,
+  FRANCO_PRUSSIAN_STEPS,
+  francoPrussianConcessionDetails,
   impMarkerOf,
   isIndependentMinor,
   pendingGoalChoice,
@@ -689,6 +691,30 @@ test("the printed setup decisions are offered in printed order", () => {
   expect(G.pending?.kind).toBe("francoPrussianConcession");
   expect(G.pending?.power).toBe("FR");
   expect(G.pending?.options.map((option) => option.id).sort()).toEqual(["concede", "fight"]);
+});
+
+test("the Franco-Prussian choice spells out the six printed adjustments", () => {
+  const G = setupScenario("s1870");
+  openSetupDecisions(G, ctxOf());
+  keepStartingGoals(G);
+  G.pending = null;
+  expect(openSetupDecisions(G, ctxOf())).toBe(true);
+  const pending = G.pending!;
+  expect(pending.kind).toBe("francoPrussianConcession");
+  // Both languages travel with the decision: a lead-in, one line per printed
+  // step, and the "fight" line, so the panel never shows a bare concede/fight.
+  expect(pending.details).toEqual(francoPrussianConcessionDetails("en"));
+  expect(pending.detailsZh).toEqual(francoPrussianConcessionDetails("zh_CN"));
+  expect(pending.details).toHaveLength(FRANCO_PRUSSIAN_STEPS.length + 2);
+  expect(pending.detailsZh).toHaveLength(FRANCO_PRUSSIAN_STEPS.length + 2);
+  for (const step of FRANCO_PRUSSIAN_STEPS) {
+    expect(pending.details).toContain(`${step.step}. ${step.text}`);
+    expect(pending.detailsZh).toContain(`${step.step}. ${step.textZh}`);
+  }
+  // The numbered Chinese lines are Chinese, not the English page text.
+  const zhSteps = pending.detailsZh!.filter((line) => /^\d+\./.test(line));
+  expect(zhSteps).toHaveLength(FRANCO_PRUSSIAN_STEPS.length);
+  expect(zhSteps.every((line) => /[\u4e00-\u9fff]/.test(line))).toBe(true);
 });
 
 test("the campaign has no printed setup decisions", () => {

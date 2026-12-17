@@ -112,6 +112,8 @@ export interface FrancoPrussianAdjustment {
   step: 1 | 2 | 3 | 4 | 5 | 6;
   /** The printed instruction, verbatim. */
   text: string;
+  /** The same instruction in Chinese, for the board's setup decision. */
+  textZh: string;
 }
 
 export const FRANCO_PRUSSIAN_STEPS: FrancoPrussianAdjustment[] = [
@@ -121,31 +123,59 @@ export const FRANCO_PRUSSIAN_STEPS: FrancoPrussianAdjustment[] = [
       "GE: gains control of Alsace-Lorraine, Bavaria, and Saxony. Eliminate the Saxon and Bavarian armies " +
       "and both GE ECs. 1 GE standing army takes a step loss. Set GE territorial keys to 10. Gain a +1 card " +
       "marker. Gain a 2 turn FR truce marker.",
+    textZh:
+      "德国：获得阿尔萨斯-洛林、巴伐利亚与萨克森的控制权。消灭萨克森与巴伐利亚军团以及 2 个德国精英军。" +
+      "1 个德国军团承受 1 次步骤损失。德国领土关键区设为 10。获得 +1 抽牌标记。获得 1 个为期 2 回合的对法停战标记。",
   },
   {
     step: 2,
     text:
       "FR: displace any units in Alsace-Lorraine. eliminate 2 FR standing armies and 1 EC. Set FR territorial " +
       "keys to 8. Gain a -1 card marker. Gain a 2 turn GE truce marker.",
+    textZh:
+      "法国：移走阿尔萨斯-洛林内的任意单位。消灭 2 个法国军团与 1 个精英军。法国领土关键区设为 8。" +
+      "获得 -1 抽牌标记。获得 1 个为期 2 回合的对德停战标记。",
   },
   {
     step: 3,
     text:
       "Alliance Track: place GE in the Triple Alliance (uncommitted) and FR in the committed box of the " +
       "Triple Entente. All other players' markers remain in the neutral box.",
+    textZh:
+      "同盟轨道：将德国放入同盟国倾向框，将法国放入协约国承诺框。其他所有玩家的标记保留在中立框。",
   },
   {
     step: 4,
     text: "Turn Track: place a -1 card marker with a FR control marker on turn 4 of the turn track.",
+    textZh: "回合轨道：在第 4 回合格放置 1 个法国 -1 抽牌标记和 1 个法国控制标记。",
   },
   {
     step: 5,
     text: "Cards: on the first turn, GE does not select a home card and FR receives one less card.",
+    textZh: "卡牌：首回合（第 3 回合），德国不选择本土牌，法国少获得 1 张牌。",
   },
   {
     step: 6,
     text: "Turn Sequence: Skip the GE's first impulse (it is assumed they fought the war).",
+    textZh: "回合顺序：跳过德国的首个行动轮（视为其已进行过战争）。",
   },
+];
+
+/**
+ * The concession decision's detail lines, one per printed step: what FR gives
+ * up and what GE gains.  The board prints them under the prompt so the choice
+ * is not a bare "concede or fight"; they are public by rule, so both languages
+ * travel with the decision.
+ */
+export const francoPrussianConcessionDetails = (locale: "en" | "zh_CN"): string[] => [
+  locale === "zh_CN"
+    ? "认输：按印刷第 4 页的六步依次结算。"
+    : "Concede: the six printed steps apply in order.",
+  ...FRANCO_PRUSSIAN_STEPS.map((entry) =>
+    `${entry.step}. ${locale === "zh_CN" ? entry.textZh : entry.text}`),
+  locale === "zh_CN"
+    ? "开战：以上调整均不生效，按正常规则进行这场战争。"
+    : "Fight: none of these adjustments apply; the war is played normally.",
 ];
 
 /** True when the live scenario prints the optional Franco-Prussian War. */
