@@ -581,6 +581,31 @@ img.ie-card-face { background: var(--ie-paper-2); }
   line-height: 1.45;
 }
 
+/* The event's targets and their current situation (cardSituation.ts): one quiet
+   block per question, the same brass rule the decision detail lines use. */
+.ie-card-situation {
+  border-left: 3px solid var(--ie-brass);
+  background: var(--ie-panel-2);
+  border-radius: 0 var(--ie-radius-sm) var(--ie-radius-sm) 0;
+  padding: 5px 8px 6px;
+  font-size: var(--ie-font-xs);
+  line-height: 1.45;
+  color: var(--ie-on-dark-2);
+}
+.ie-card-situation-title {
+  margin: 0 0 4px;
+  font-size: var(--ie-font-xs);
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: var(--ie-brass-soft);
+}
+.ie-card-situation-group + .ie-card-situation-group { margin-top: 6px; }
+.ie-card-situation-branch { margin: 0 0 2px; font-size: var(--ie-font-xs); color: var(--ie-on-dark); }
+.ie-card-situation-decider { margin: 0 0 2px; font-style: italic; }
+.ie-card-situation-lines { margin: 0; padding-left: 16px; }
+.ie-card-situation-lines li + li { margin-top: 2px; }
+.ie-card-situation-empty { margin: 0; }
+
 /* Spectator: no hand, but the board still says why. */
 .ie-private-info {
   height: 44px;

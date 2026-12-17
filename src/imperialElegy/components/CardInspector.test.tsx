@@ -155,6 +155,54 @@ describe("CardInspector", () => {
     expect(markup).not.toContain('data-testid="ie-card-inspector-original"');
   });
 
+  test("a situation preview prints under the operations, in the reader's language", () => {
+    const markup = render({
+      locale: "zh_CN",
+      situation: {
+        groups: [
+          {
+            key: "g0",
+            label: null,
+            decider: "UK",
+            lines: [
+              {key: "shanghai", text: "上海 — 英国 · 领土关键区"},
+              {key: "guangzhou", text: "广州 — 清帝国"},
+            ],
+          },
+        ],
+        noTarget: false,
+      },
+    });
+
+    expect(markup).toContain('data-testid="ie-card-situation"');
+    expect(markup).toContain("这张牌将涉及");
+    expect(markup).toContain("上海 — 英国 · 领土关键区");
+    expect(markup).toContain("广州 — 清帝国");
+    expect(markup).toContain("这一项由英国作答。");
+    // It reads after the operations, not before them.
+    expect(markup.indexOf('data-testid="ie-card-inspector-actions"'))
+      .toBeLessThan(markup.indexOf('data-testid="ie-card-situation"'));
+  });
+
+  test("a branch label and an empty target list are both printed", () => {
+    const markup = render({
+      situation: {
+        groups: [{key: "g0", label: "Gain 1 stability", decider: null, lines: []}],
+        noTarget: false,
+      },
+    });
+    expect(markup).toContain("Gain 1 stability");
+
+    const none = render({situation: {groups: [], noTarget: true}});
+    expect(none).toContain('data-testid="ie-card-situation-none"');
+    expect(none).toContain("No space or power qualifies right now");
+  });
+
+  test("no situation prop prints no block", () => {
+    expect(render()).not.toContain('data-testid="ie-card-situation"');
+    expect(render({situation: null})).not.toContain('data-testid="ie-card-situation"');
+  });
+
   test("a National Goal never offers the printed scan", () => {
     const markup = render({mode: "print", face: {goal: goalCard}, locale: "zh_CN"});
 

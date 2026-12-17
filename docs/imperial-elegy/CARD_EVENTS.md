@@ -53,6 +53,26 @@
 - 大战牌：GW-05 为掷骰后重掷（每战一次，重算差值/CRT/机枪下限），事件模式翻开一张对面已盖放的牌（每行动轮一次）；GW-03/GW-04 战后盖放对手面前，计划阶段翻开，不弃置重发；GW-06 保留失败方单位在原空间；GW-08/GW-09 政治压力与 GW-10 精疲力竭由 `persistent.politicalPressure` / `persistent.exhaustion` 与冬季结算执行。
 - 12.13.1 奥斯曼工业化：奥斯曼不能用本国牌，按座次向其他玩家索要赠牌，有出价时必须接受；无出价才消耗本土牌换 3 CP。
 
+### 卡牌检查器的“这张牌将涉及”预览（2026-12）
+
+- `constant/cards.data.ts` 没有声明式 `targetSpace`/`targetPower`：122 张牌的目标全部由 `special`
+  处理器在打牌时计算，因此静态推导不出候选。检查器预览改为**试算**：
+  `components/cardSituation.ts#probeCardTargets` 在去掉 `log`、清空 `pending`/`pendingStack`
+  的状态副本上调用 `engine/effects.ts#resolveCard`（桩 `ctx.random`：固定骰点；无 `events`，
+  `eventsOf` 已是 no-op），读它打开的第一个 `eventTargetSpace`/`eventTargetPower`，选项经
+  `data.space`、id 或前缀 id（`pacify:<space>`）识别为空间，经 `isPower` 识别为势力。
+- 首个待决是 `eventChoice` 且选项 ≤4（A048、A056 等）时，对每个分支再克隆并调用
+  `resolveCardDecision`，把分支自己的目标一并联出；分支选项自带空间（`pacify:<id>`）时直接用该空间。
+- 打印只读**真实** `G`：控制者/占领者、`effectiveKeyType`、`spaceUnitGroups`（种类×数量、受损）、
+  要塞、绥靖（含 0 值标记）、叛乱、战壕；势力行打印同盟框、与查看者的关系（`atWar`/`allied`/
+  `hasTruce`/“就是你自己”）、公开数值（稳定、人力含次要人力、工业、领土与殖民地关键区）。
+  每类最多 10 行，其余“另有 N 处”；决策者不是查看者时标“由英国作答”。
+- 不预览：`response`/`combat`/`mandatoryResponse`、`greatWar` 牌、`eventPlayability` 当前门控不通过的
+  牌（检查器自身的“不可打出”行已说明原因）、试算抛错或首个待决不是空间/势力选择的牌。没有任何
+  目标行时也整块不显示；只有处理器记录 `noLegalTarget` 时才打印“当前没有符合条件的地点或势力”。
+- 限制：预览是打开检查器那一刻的局面与固定骰点的试算，不保证打牌时的候选完全相同（掷骰先行的
+  处理器、留一手的随机弃牌）；试算在副本上运行，处理器对 `G` 的改动不会回流。
+
 ## 4. 已确认正确的约束
 
 - **可打出门控**：`engine/playability.ts` 的 24 个卡牌门控与 10 个 `POWER_LIST_GATES`；`eventPlayability` 与 `cardAvailability` 共用同一谓词；`cpPlayability` 统一 12.0 的“任意牌可当 CP”与 A105 “手牌 ≤3”；12.0 每行动轮一张牌由 `impulseAlreadyUsed` 判定。
