@@ -264,6 +264,9 @@ export const S1870_SCENARIO: ScenarioDef = {
     "Reforms of the 1860s",
     "Ironclads",
   ],
+  // "Citizenship: Hungarians" is the 1867 Compromise, so the removed Dual Monarchy
+  // is history here: AU-8 Kaiserreich and A048 Multicultural Empire stay playable.
+  historicalEvents: {dualMonarchy: true},
   // "End Phase Build Box: Bulgaria, Serbia, and Bosnia"
   buildBox: ["Bulgaria", "Serbia", "Bosnia"],
   suezComplete: true,
