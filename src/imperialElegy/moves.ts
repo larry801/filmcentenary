@@ -279,6 +279,7 @@ import {
   applyFrancoPrussianConcession,
   chooseAltGwDeploySpace,
   claimAltGwUncontrolledKey,
+  francoPrussianConcessionDetails,
   francoPrussianPrepRule,
   hasFrancoPrussianWar,
   openAltGwSetupDecision,
@@ -6057,15 +6058,21 @@ export const openSetupDecisions = (G: ImperialElegyState, ctx: Ctx): boolean => 
   if (hasFrancoPrussianWar(G) && G.persistent.francoPrussianConceded === undefined
       && G.flags.francoPrussianAsked !== true) {
     G.flags.francoPrussianAsked = true;
-    openDecision(G, setupCtx(ctx), decision(
-      "francoPrussianConcession",
-      "FR",
-      "The Franco-Prussian War: concede defeat and skip the war, or fight it out?",
-      [
-        option("concede", "Concede: apply the printed setup adjustments", undefined, false, "认输：套用印刷调整"),
-        option("fight", "Fight the Franco-Prussian War", undefined, false, "打普法战争"),
-      ],
-    ));
+    openDecision(G, setupCtx(ctx), {
+      ...decision(
+        "francoPrussianConcession",
+        "FR",
+        "The Franco-Prussian War: concede defeat and skip the war, or fight it out?",
+        [
+          option("concede", "Concede: apply the printed setup adjustments", undefined, false, "认输：套用印刷调整"),
+          option("fight", "Fight the Franco-Prussian War", undefined, false, "打普法战争"),
+        ],
+      ),
+      // The prompt alone cannot say what conceding costs: print the six steps
+      // the concession applies, in both languages, under the prompt.
+      details: francoPrussianConcessionDetails("en"),
+      detailsZh: francoPrussianConcessionDetails("zh_CN"),
+    });
     return true;
   }
   // ------------------------------------------------- printed NG deck edits

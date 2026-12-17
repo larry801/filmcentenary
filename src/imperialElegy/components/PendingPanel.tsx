@@ -109,6 +109,15 @@ export const DecisionBody = ({
   const battleBreakdown = liveBattle === null ? null : battleDrmBreakdown(G, liveBattle);
   const battleTotals = liveBattle === null ? null : battleDrmTotals(G, liveBattle);
 
+  // A decision that changes the setup lists what each choice does, e.g. the
+  // six printed Franco-Prussian adjustments; the lines are public, so every
+  // viewer of the panel reads them, not only the decider.
+  const pendingDetails: readonly string[] = pending === null
+    ? []
+    : (locale === "zh_CN"
+      ? pending.detailsZh ?? pending.details
+      : pending.details) ?? [];
+
   return (
     <>
       {!pending ? <div className="ie-muted">{t.noPending}</div> : (
@@ -116,6 +125,13 @@ export const DecisionBody = ({
           <h4>{canDecide ? t.yourDecision : decidingText(t.seats[pending.power], locale)}</h4>
           <div className="ie-pending-kind" data-testid="ie-pending-kind">{pendingKind} · {t.pendingFor}: {t.seats[pending.power]}</div>
           <div className="ie-pending-prompt">{pendingPrompt}</div>
+          {pendingDetails.length > 0 && (
+            <ul className="ie-pending-details" data-testid="ie-pending-details">
+              {pendingDetails.map((line, index) => (
+                <li key={`${pending.id}-detail-${index}`}>{line}</li>
+              ))}
+            </ul>
+          )}
           {canDecide ? (
             <>
               <div className="ie-section-title">{t.pendingOptions}</div>
