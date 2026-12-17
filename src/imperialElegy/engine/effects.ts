@@ -5977,10 +5977,21 @@ export const resolveCardDecision = (
       allyItalianMinor(G, actor, space);
       if (papalInfluenceCardBonus(G, actor)) G.powers[actor].cardMarkers += 1;
     } else if (special === "chineseIntervention") {
-      G.spaces[space].rebellion = {minor: "Qing", step: 0, rebels: [], noWoi: true};
+      // The card only requires a player- or Japanese-controlled space, so a
+      // space already holding rebels (A94 Boxers, a WoI marker) stays legal.
+      // Merge the Qing army into that record instead of replacing it: the old
+      // record's units would otherwise survive on the board unlisted, and
+      // 20.12's deadline would sweep them away with the Qing army.
+      const state = G.spaces[space];
       const rebel = placeNonPlayerCounter(G, "REBEL:Qing", "rebelArmy", space, 1);
-      if (rebel) G.spaces[space].rebellion!.rebels.push(rebel.id);
-      G.flags[`qingIntervention_${space}`] = G.turn;
+      // A skipped placement leaves neither an empty record nor a deadline to
+      // enforce, so an exhausted pool cannot strand a marker-only rebellion.
+      if (rebel) {
+        const record = state.rebellion ??
+          (state.rebellion = {minor: "Qing", step: 0, rebels: [], noWoi: true});
+        record.rebels.push(rebel.id);
+        G.flags[`qingIntervention_${space}`] = G.turn;
+      }
     } else if (special === "declineOfQing") {
       if (!rejectIndependentIndiaMarker(G, actor, space, "control")) setSpaceControl(G, space, actor);
     } else if (special === "nationalistUprising") {

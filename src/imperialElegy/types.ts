@@ -630,9 +630,11 @@ export interface WarSide {
   /**
    * 16.2: each applied treaty option with its target.  The rule allows at most one
    * option on a non-primary player, so the cap needs the allocation history, not just
-   * the names in `treaties`.
+   * the names in `treaties`.  A territorial cession in a 14.1 two-power declaration
+   * covers both named defenders' spaces, so `targets` lists every non-primary power
+   * the one option reached, while `target` stays the primary loser.
    */
-  treatyTargets?: {option: string; target: PowerOrMinor | null}[];
+  treatyTargets?: {option: string; target: PowerOrMinor | null; targets?: PowerOrMinor[]}[];
   /** 8.3 / 16.2: the two-primary harsh-terms shift has already resolved. */
   harshTermsApplied?: boolean;
   /** Who won (null if white peace). */

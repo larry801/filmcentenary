@@ -2454,8 +2454,11 @@ export const canApplyTreaty = (
   }
   // 16.2 (errata): "the victorious player cannot impose more than one treaty
   // option on a player who is not a primary belligerent."  Primaries are exempt.
+  // 14.1: a two-power cession's co-defender appears in `targets`, so one option
+  // that took its land already counts as its one option.
   if (target !== null && isPower(target) && target !== war.attacker && target !== war.defender
-    && (war.treatyTargets ?? []).some((entry) => entry.target === target)) {
+    && (war.treatyTargets ?? []).some((entry) => entry.target === target ||
+      (entry.targets ?? []).includes(target as Power))) {
     add("non-primary-cap", `${target} is not a primary belligerent and already received a treaty option`);
   }
   if (targetKnockout !== undefined) {
@@ -2526,6 +2529,22 @@ export const canApplyTreaty = (
       ? italyKnockoutCessionSpaces(G, war, imposingSide ?? "attacker")
       : war.objectives);
     if (spaces.length === 0) add("no-objectives", "territorial cession needs at least one target space");
+    // 16.2.1 cedes *the* targeted spaces: in a 14.1 two-power declaration the
+    // spaces of both named defenders belong to the one option, so a primary
+    // cession may take a space either defender controls.
+    const declaredDefenderHolds = (space: SpaceId): boolean => {
+      const state = G.spaces[space];
+      if (!state) return false;
+      return warDeclaredDefenders(war).some((defender) =>
+        isPower(defender) ? controlledBy(G, space, defender)
+          : state.control === defender || state.ally === defender,
+      );
+    };
+    // Only a victorious attacker's primary cession spans the declaration's
+    // targets: a defender victory ends with no cession, and a knockout pick
+    // stays confined to the ally it was imposed on.
+    const multiDefenderCession =
+      targetKnockout === undefined && italyKnockout === undefined && imposingSide === "attacker";
     for (const space of spaces) {
       if (italyKnockout !== undefined) {
         if (!italyKnockoutCessionSpaces(G, war, imposingSide ?? "attacker").includes(space)) {
@@ -2533,7 +2552,7 @@ export const canApplyTreaty = (
         }
       } else if (!war.objectives.includes(space)) {
         add("not-an-objective", `${space} was not a war objective`);
-      } else if (target && !targetControls(space)) {
+      } else if (target && !targetControls(space) && !(multiDefenderCession && declaredDefenderHolds(space))) {
         add("not-controlled-by-loser", `${space} is not controlled by ${target}`);
       }
     }
@@ -2721,6 +2740,8 @@ export const applyTreaty = (
   const affectedSpaces: SpaceId[] = [];
   const notes: string[] = [];
   let affectedMinor: string | undefined;
+  /** 14.1: non-primary players whose space this one option took (the errata cap reads it). */
+  let cessionReceivers: Power[] = [];
 
   if (choice.option === "territorialCession") {
     const spaces = choice.spaces ?? (target === "Italy" && validation.imposingSide !== null
@@ -2731,6 +2752,14 @@ export const applyTreaty = (
     const italianRecipient = isItalianUnificationWar(war) ? war.italianBeneficiary : undefined;
     for (const space of spaces) {
       const original = SPACES[space]?.control ?? null;
+      // 14.1: the space may belong to a co-defender, not the primary loser; that
+      // co-defender has now received a treaty option under the errata cap.  Read
+      // the live control (the printed one is only the setup value).
+      const holder = G.spaces[space]?.control ?? null;
+      if (holder !== target && isPower(holder) && holder !== war.attacker && holder !== war.defender &&
+        warDeclaredDefenders(war).includes(holder) && !cessionReceivers.includes(holder)) {
+        cessionReceivers.push(holder);
+      }
       if (italianRecipient !== undefined) {
         setControl(G, space, italianRecipient, {ally: war.attacker});
         affectedSpaces.push(space);
@@ -2810,7 +2839,14 @@ export const applyTreaty = (
   }
 
   war.treaties.push(choice.option);
-  war.treatyTargets = [...(war.treatyTargets ?? []), {option: choice.option, target}];
+  // 14.1 / 16.2.1: one cession reaches both named defenders, so record every
+  // non-primary power it took land from; the errata cap ("no more than one
+  // treaty option on a player who is not a primary belligerent") reads them.
+  war.treatyTargets = [...(war.treatyTargets ?? []), {
+    option: choice.option,
+    target,
+    ...(cessionReceivers.length > 0 ? {targets: cessionReceivers} : {}),
+  }];
   log(G, isPower(beneficiary) ? beneficiary : undefined, "treatyApplied", {
     option: choice.option,
     target,
