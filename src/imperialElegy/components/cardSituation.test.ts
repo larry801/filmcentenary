@@ -234,6 +234,82 @@ describe("cardSituation", () => {
     expect(pendingSituation(G, pending, "GE", "en")).toBeNull();
   });
 
+  test("a Nationalist Wave key-pair option lists both spaces", () => {
+    const G = fresh();
+    const pending = {
+      id: "d5",
+      kind: "italianNationalistWave" as const,
+      power: "FR" as const,
+      prompt: "Choose the two Italian keys",
+      options: [{id: "piedmont|naples", label: "Piedmont + Naples"}],
+      context: {stage: "keys", italianWaveMinor: "Sardinia-Piedmont"},
+      createdAt: 1,
+    };
+    const situation = pendingSituation(G, pending, "FR", "en");
+    expect(text(situation!)).toContain("Piedmont —");
+    expect(text(situation!)).toContain("Naples —");
+  });
+
+  test("an Italian minor choice shows the minor's home space", () => {
+    const G = fresh();
+    const petition = {
+      id: "d6",
+      kind: "italianPetition" as const,
+      power: "FR" as const,
+      prompt: "Remove one allied Italian minor's marker",
+      options: [{id: "Two Sicilies", label: "Two Sicilies (France)"}],
+      createdAt: 1,
+    };
+    expect(text(pendingSituation(G, petition, "FR", "en")!)).toContain("Naples —");
+
+    const wave = {
+      id: "d7",
+      kind: "italianNationalistWave" as const,
+      power: "FR" as const,
+      prompt: "Choose the Italian minor",
+      options: [{id: "Sardinia-Piedmont", label: "Sardinia-Piedmont"}],
+      context: {stage: "minor"},
+      createdAt: 1,
+    };
+    expect(text(pendingSituation(G, wave, "FR", "en")!)).toContain("Piedmont —");
+  });
+
+  test("an Ottoman-war territory option expands to its printed spaces", () => {
+    const G = fresh();
+    const pending = {
+      id: "d8",
+      kind: "italyOttomanWar" as const,
+      power: "FR" as const,
+      prompt: "Choose Tunisia or Libya",
+      options: [{id: "tunisia", label: "Tunisia"}, {id: "libya", label: "Libya (Tripoli and Benghazi)"}],
+      createdAt: 1,
+    };
+    const situation = pendingSituation(G, pending, "FR", "en");
+    expect(text(situation!)).toContain("Tunisia —");
+    expect(text(situation!)).toContain("Tripoli —");
+    expect(text(situation!)).toContain("Benghazi —");
+  });
+
+  test("a neutral's free deployment lists its spaces", () => {
+    const G = fresh();
+    const pending = {
+      id: "d9",
+      kind: "gwNeutralDeploy" as const,
+      power: "FR" as const,
+      prompt: "Choose the space for the free deploy reserves",
+      options: [
+        {id: "paris", label: "Paris"},
+        {id: "picardy", label: "Picardy"},
+        {id: "skip", label: "Skip the free deploy reserves"},
+      ],
+      createdAt: 1,
+    };
+    const situation = pendingSituation(G, pending, "FR", "en");
+    expect(text(situation!)).toContain("Paris —");
+    expect(text(situation!)).toContain("Picardy —");
+    expect(text(situation!)).not.toContain("Skip");
+  });
+
   test("the preview never mutates the state", () => {
     const G = fresh();
     const before = JSON.stringify(G);
