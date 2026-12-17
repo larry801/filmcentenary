@@ -272,9 +272,11 @@ const entryForTerritorialCession = (
       choice: {option: "territorialCession", spaces, beneficiary: meta.beneficiary, ...choiceTarget(meta)},
       spaces: objectives,
       minors: [],
-      // A single-objective war is unambiguous; more than one objective may be
-      // split across a follow-up `treatySpace` decision.
-      requiresSpace: objectives.length > 1,
+      // 16.2.1 cedes *the* targeted spaces, so one pick takes them all (both
+      // named defenders' spaces in a 14.1 two-power declaration); only the
+      // knockout option below narrows to a single target's spaces, and it may
+      // still hold several legal ones.
+      requiresSpace: meta.pick !== "primary" && objectives.length > 1,
       requiresMinor: false,
     };
   }
@@ -693,6 +695,10 @@ export const treatyOptionsFor = (
       // Rule 16.2.4: righteous defense is only available to the defender, so
       // it can never be a losing attacker's knockout option.
       if (option === "righteousDefense" && plan.imposingSide !== "defender") continue;
+      // 16.2.1 cedes every targeted space in one option, so a 14.1 two-power
+      // declaration does not offer one cession per named defender: the primary
+      // pick's single entry already covers both defenders' objectives.
+      if (option === "territorialCession" && plan.pick === "primary" && plan.target !== primaryTarget) continue;
       const beneficiaries = beneficiaryCandidates(G, war, option, plan.imposingSide);
       if (beneficiaries.length === 0) continue;
       // A lone non-player defender never imposes a treaty (16.1).
