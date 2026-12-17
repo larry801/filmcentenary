@@ -19,6 +19,7 @@ import type {CardFaceMode} from "./preferences";
 import {ieStringsFor} from "./i18n";
 import {cardDisplayName} from "./cardDisplay";
 import type {CardSituation} from "./cardSituation";
+import {SituationBlock} from "./SituationBlock";
 import {useFocusTrap} from "./useFocusTrap";
 
 export interface CardInspectorProps {
@@ -154,29 +155,12 @@ export const CardInspector = ({
             card's targets are computed at play time, so the caller dry-runs the
             handler and passes the lines. Absent when the card asks nothing. */}
         {situation !== undefined && situation !== null && (
-          <section className="ie-card-situation" data-testid="ie-card-situation">
-            <h3 className="ie-card-situation-title">
-              {bi(locale, "This card will ask about", "这张牌将涉及")}
-            </h3>
-            {situation.noTarget ? (
-              <p className="ie-card-situation-empty" data-testid="ie-card-situation-none">
-                {bi(locale, "No space or power qualifies right now — the event has no effect.", "当前没有符合条件的地点或势力——事件无效果。")}
-              </p>
-            ) : situation.groups.map((group) => (
-              <div className="ie-card-situation-group" data-testid={`ie-card-situation-${group.key}`} key={group.key}>
-                {group.label !== null && <h4 className="ie-card-situation-branch">{group.label}</h4>}
-                {group.decider !== null && (
-                  <p className="ie-card-situation-decider" data-testid={`ie-card-situation-decider-${group.key}`}>
-                    {bi(locale, `${ieStringsFor(locale).seats[group.decider]} answers this one.`,
-                      `这一项由${ieStringsFor(locale).seats[group.decider]}作答。`)}
-                  </p>
-                )}
-                <ul className="ie-card-situation-lines">
-                  {group.lines.map((line) => <li key={`${group.key}-${line.key}`}>{line.text}</li>)}
-                </ul>
-              </div>
-            ))}
-          </section>
+          <SituationBlock
+            situation={situation}
+            locale={locale}
+            title={bi(locale, "This card will ask about", "这张牌将涉及")}
+            testId="ie-card-situation"
+          />
         )}
 
         {originalImage !== null && (

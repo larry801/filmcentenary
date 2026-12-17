@@ -347,3 +347,37 @@ export const cardSituation = (
     groupFor(G, `g${index}`, group.label, group.decider === viewer ? null : group.decider, viewer, locale, group.targets));
   return {groups, noTarget: false};
 };
+
+/** Decisions whose options are the board's spaces or the seats, in either host. */
+const SITUATION_KINDS: ReadonlySet<string> = new Set([
+  "eventTargetSpace",
+  "eventTargetPower",
+  // 16.2/16.3: the treaty's spaces and the realignment minors.
+  "treatySpace",
+  // Demobilization and knockout displacement name a destination space.
+  "movementDestination",
+]);
+
+/**
+ * The same block for the decision the rules are waiting on: the options the
+ * engine offered, each with its current situation. It reads the decision itself,
+ * not a dry run — the candidate list is exactly what a click would resolve.
+ * `null` for a decision that asks about something other than spaces or seats, and
+ * for another seat's decision (its options are redacted, so nothing can be listed).
+ */
+export const pendingSituation = (
+  G: ImperialElegyState,
+  pending: PendingDecision | null | undefined,
+  viewer: Power | null,
+  locale: IELocale,
+): CardSituation | null => {
+  if (pending === null || pending === undefined || viewer === null) return null;
+  if (pending.power !== viewer || !SITUATION_KINDS.has(pending.kind)) return null;
+  const targets = optionTargets(pending.options);
+  if (targets === null) return null;
+  const group = groupFor(G, "pending", null, null, viewer, locale, targets);
+  // A fixture whose `G.spaces` has no entry for the options (a hand-built state, a
+  // stale id) would print an empty block; no block is the honest answer there.
+  if (group.lines.length === 0) return null;
+  return {groups: [group], noTarget: false};
+};

@@ -72,6 +72,13 @@
   目标行时也整块不显示；只有处理器记录 `noLegalTarget` 时才打印“当前没有符合条件的地点或势力”。
 - 限制：预览是打开检查器那一刻的局面与固定骰点的试算，不保证打牌时的候选完全相同（掷骰先行的
   处理器、留一手的随机弃牌）；试算在副本上运行，处理器对 `G` 的改动不会回流。
+- **决策框同款提示**：`pendingSituation`（同文件）直接读**引擎已给出的选项**，不再试算，供
+  `PendingPanel`/`DecisionModal` 的 `DecisionBody` 在提示语下方打印 `ie-pending-situation`
+  （“当前局面”）。覆盖空间/势力选项的 `eventTargetSpace`/`eventTargetPower`、条约的
+  `treatySpace`（领土/殖民地割让与重新结盟）与 `movementDestination`（复员、逐出位移）。
+  只在该决策属于查看者时显示（他席选项已脱敏）；两部分共用 `components/SituationBlock.tsx`，
+  行文与检查器完全一致。选项标签里的指令语（“在……增加 2 点绥靖值”）不会重复成行，
+  每行只写地点名与现状。
 
 ## 4. 已确认正确的约束
 

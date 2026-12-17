@@ -9,6 +9,8 @@ import {ConfirmButton} from "./ConfirmButton";
 import {ScorePanel} from "./ScorePanel";
 import {pendingOptionSafety} from "./pendingSafety";
 import {BattleDrmList} from "./BattleDrmList";
+import {pendingSituation} from "./cardSituation";
+import {SituationBlock} from "./SituationBlock";
 import {battleDrmBreakdown, battleDrmTotals} from "../engine/combat";
 
 /**
@@ -118,6 +120,12 @@ export const DecisionBody = ({
       ? pending.detailsZh ?? pending.details
       : pending.details) ?? [];
 
+  // The options' own current situation: the same block the card inspector printed
+  // before the play, now over the options the engine actually offered. Only the
+  // deciding seat reads it — another seat's options are both redacted and not
+  // this reader's question.
+  const situation = pendingSituation(G, pending, viewer, locale);
+
   return (
     <>
       {!pending ? <div className="ie-muted">{t.noPending}</div> : (
@@ -131,6 +139,14 @@ export const DecisionBody = ({
                 <li key={`${pending.id}-detail-${index}`}>{line}</li>
               ))}
             </ul>
+          )}
+          {situation !== null && (
+            <SituationBlock
+              situation={situation}
+              locale={locale}
+              title={bi(locale, "The board now", "当前局面")}
+              testId="ie-pending-situation"
+            />
           )}
           {canDecide ? (
             <>

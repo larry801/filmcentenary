@@ -379,6 +379,11 @@
 
 .ie-pending-details li + li { margin-top: 2px; }
 
+/* The shared situation block (inspector and decision body) sits directly under
+   the prompt in the dock: keep it from crowding the option buttons. */
+.ie-pending .ie-card-situation { margin: 6px 0 2px; }
+.ie-pending .ie-card-situation-title { text-transform: none; }
+
 .ie-pending-options { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; max-height: min(32vh, 240px); overflow: auto; padding-right: 2px; }
 
 .ie-pending.urgent { border-color: var(--ie-warn); background: var(--ie-panel-3); border-left-width: 4px; }

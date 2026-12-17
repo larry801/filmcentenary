@@ -112,3 +112,64 @@ describe("a pending decision's detail lines", () => {
     for (const line of details) expect(html).toContain(line);
   });
 });
+
+describe("the pending decision's situation block", () => {
+  const spaceBody = (locale: "en" | "zh_CN") => ({
+    ...body(locale),
+    G: {
+      spaces: {
+        shanghai: {control: "UK", units: [], fort: {power: "UK", level: 1}},
+        guangzhou: {control: "Qing China", units: []},
+      },
+      units: {},
+      powers: {},
+    } as never,
+    pending: {
+      id: "d-space",
+      kind: "eventTargetSpace",
+      power: "GE",
+      prompt: "Choose a space",
+      options: [
+        {id: "shanghai", label: "Shanghai"},
+        {id: "guangzhou", label: "Guangzhou"},
+      ],
+      createdAt: 1,
+    },
+    viewer: "GE",
+  });
+
+  test("prints each offered space with its current holder", () => {
+    const html = panel(spaceBody("en"));
+    expect(html).toContain('data-testid="ie-pending-situation"');
+    expect(html).toContain("The board now");
+    expect(html).toContain("Shanghai — United Kingdom");
+    expect(html).toContain("Guangzhou — Qing China");
+  });
+
+  test("is bilingual", () => {
+    const html = panel(spaceBody("zh_CN"));
+    expect(html).toContain("当前局面");
+    expect(html).toContain("上海 — 英国");
+  });
+
+  test("another seat's decision and a non-board question print no block", () => {
+    const other = panel({...spaceBody("en"), canDecide: false, viewer: "FR"});
+    expect(other).not.toContain('data-testid="ie-pending-situation"');
+
+    const choice = panel({
+      ...body("en"),
+      G: {spaces: {}, units: {}, powers: {}} as never,
+      pending: {
+        id: "d-choice",
+        kind: "eventChoice",
+        power: "GE",
+        prompt: "Choose",
+        options: [{id: "self", label: "Gain 1 stability"}],
+        createdAt: 1,
+      },
+      canDecide: true,
+      viewer: "GE",
+    });
+    expect(choice).not.toContain('data-testid="ie-pending-situation"');
+  });
+});

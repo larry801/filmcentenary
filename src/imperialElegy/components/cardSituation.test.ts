@@ -9,7 +9,7 @@
 import {placeUnit} from "../engine/effects";
 import {setupImperialElegy} from "../engine/setup";
 import {cardById} from "../engine/deck";
-import {cardSituation, probeCardTargets} from "./cardSituation";
+import {cardSituation, pendingSituation, probeCardTargets} from "./cardSituation";
 import {POWERS} from "../types";
 
 const makeCtx = (power: string | null = "0") => ({
@@ -171,6 +171,67 @@ describe("cardSituation", () => {
 
   test("a card that asks nothing has no block", () => {
     expect(cardSituation(fresh(), cardById("IE-A029"), "GE", "zh_CN")).toBeNull();
+  });
+
+  test("the decision's own options print the same lines as the inspector", () => {
+    const G = fresh();
+    G.spaces.tripoli.ally = "OT";
+    placeUnit(G, "GE", "army", "tripoli", 2);
+    const pending = {
+      id: "d1",
+      kind: "eventTargetSpace" as const,
+      power: "GE" as const,
+      prompt: "Choose a minor power alliance to remove",
+      options: [{id: "tripoli", label: "Add 2 to the pacification value in Tripoli"}],
+      createdAt: 1,
+    };
+    const situation = pendingSituation(G, pending, "GE", "en");
+
+    expect(text(situation!)).toContain("Tripoli —");
+    expect(text(situation!)).toContain("Germany army×1");
+    // The option's instruction label is not repeated as the line.
+    expect(text(situation!)).not.toContain("Add 2");
+  });
+
+  test("a treaty space decision lists its spaces by name", () => {
+    const G = fresh();
+    const pending = {
+      id: "d2",
+      kind: "treatySpace" as const,
+      power: "GE" as const,
+      prompt: "Choose a treaty space",
+      options: [{id: "shanghai", label: "Shanghai"}, {id: "guangzhou", label: "Guangzhou"}],
+      createdAt: 1,
+    };
+    const situation = pendingSituation(G, pending, "GE", "en");
+    expect(text(situation!)).toContain("Shanghai —");
+    expect(text(situation!)).toContain("Guangzhou —");
+  });
+
+  test("another seat's decision has no situation block", () => {
+    const G = fresh();
+    const pending = {
+      id: "d3",
+      kind: "eventTargetPower" as const,
+      power: "UK" as const,
+      prompt: "Choose a player",
+      options: [{id: "FR", label: "France"}],
+      createdAt: 1,
+    };
+    expect(pendingSituation(G, pending, "GE", "en")).toBeNull();
+  });
+
+  test("a decision that asks a non-board question has no block", () => {
+    const G = fresh();
+    const pending = {
+      id: "d4",
+      kind: "eventChoice" as const,
+      power: "GE" as const,
+      prompt: "Choosing",
+      options: [{id: "self", label: "Gain 1 stability"}],
+      createdAt: 1,
+    };
+    expect(pendingSituation(G, pending, "GE", "en")).toBeNull();
   });
 
   test("the preview never mutates the state", () => {
