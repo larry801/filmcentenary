@@ -1,9 +1,10 @@
 /** Pure (non-React) helpers shared across the Imperial Elegy board panels. */
-import {ImperialElegyState, Power, SpaceId, Unit} from "../types";
+import {AllianceBox, ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {SPACES, spaceLabel} from "../constant/spaces";
 import {POWER_DEFS} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {gwAllyImpulseFor, minorController} from "../engine/rules";
+import {nationalityLabel} from "../engine/nationality";
 import {type OttomanArmyFlavor, ottomanArmyVariantOf} from "../engine/ottomanArmy";
 import {type UkArmyVariant, ukArmyVariantOf} from "../engine/ukArmy";
 import {ieT} from "./i18n";
@@ -220,6 +221,8 @@ export const OPTION_ZH: Record<string, string> = {
   "Draw National Goals normally": "正常抽取国家目标",
   "Grant permission": "准许通行",
   "Refuse permission": "拒绝通行",
+  "Allow the crossing": "允许穿越",
+  "Deny the crossing": "拒绝穿越",
   /* --- White peace --------------------------------------------------- */
   "Propose our side chooses first": "提议我方先选",
   "Propose the defending side chooses first": "提议防守方先选",
@@ -406,6 +409,123 @@ export const EXTRA_NON_PLAYER_LABELS: Record<string, {en: string; zh: string}> =
   Japan: {en: "Japan", zh: "日本"},
   "Qing China": {en: "Qing China", zh: "清帝国"},
   "German minors": {en: "the German minors", zh: "德意志诸小国"},
+  // Independence movements and rebels print these names, and the engine also
+  // stores them as non-player control markers when a space becomes independent.
+  CSA: {en: "CSA", zh: "南方邦联"},
+  Independent: {en: "Independent", zh: "独立"},
+  Poland: {en: "Poland", zh: "波兰"},
+  Ireland: {en: "Ireland", zh: "爱尔兰"},
+  Bohemia: {en: "Bohemia", zh: "波希米亚"},
+  Croatia: {en: "Croatia", zh: "克罗地亚"},
+  Hungary: {en: "Hungary", zh: "匈牙利"},
+  Finland: {en: "Finland", zh: "芬兰"},
+  Scotland: {en: "Scotland", zh: "苏格兰"},
+  Wales: {en: "Wales", zh: "威尔士"},
+  Armenia: {en: "Armenia", zh: "亚美尼亚"},
+  Sepoy: {en: "Sepoy", zh: "印度兵"},
+  Boxer: {en: "Boxer", zh: "义和团"},
+  Qing: {en: "Qing", zh: "清帝国"},
+  Balkans: {en: "Balkans", zh: "巴尔干"},
+  Rebels: {en: "Rebels", zh: "叛军"},
+  "Italian Rebels": {en: "Italian Rebels", zh: "意大利叛军"},
+  Mahdi: {en: "Mahdi", zh: "马赫迪"},
+  Zulu: {en: "Zulu", zh: "祖鲁"},
+  Tuareg: {en: "Tuareg", zh: "图阿雷格"},
+};
+
+/** Display name for a non-player power, independence movement or named rebel. */
+export const minorPowerName = (locale: "en" | "zh_CN", id: string): string => {
+  if (id === "") return "—";
+  const extra = EXTRA_NON_PLAYER_LABELS[id];
+  if (extra !== undefined) return bi(locale, extra.en, extra.zh);
+  const home = MINOR_POWER_HOMES[id];
+  if (home !== undefined && SPACES[home] !== undefined) return spaceLabel(home, locale);
+  const def = (POWER_DEFS as Record<string, {name?: string; nameZh?: string}>)[id];
+  if (def?.name !== undefined) return locale === "zh_CN" ? def.nameZh ?? def.name : def.name;
+  return nationalityLabel(id, locale);
+};
+
+/** Printed kinds of space, shared by the space card and the Orders space page. */
+export const spaceTypeLabel = (locale: "en" | "zh_CN", type: string): string => {
+  switch (type) {
+    case "capital": return bi(locale, "Capital", "首都");
+    case "subcapital": return bi(locale, "Sub-capital", "次都");
+    case "key": return bi(locale, "Key", "关键区");
+    case "home": return bi(locale, "Home space", "本土");
+    case "navalBase": return bi(locale, "Naval base", "海军基地");
+    case "navalBox": return bi(locale, "Naval box", "海域");
+    case "territory": return bi(locale, "Territory", "属地");
+    default: return type;
+  }
+};
+
+export const ALLIANCE_BOX_LABEL: Record<AllianceBox, {en: string; zh: string}> = {
+  neutral: {en: "neutral box", zh: "中立框"},
+  teAligned: {en: "TE aligned", zh: "协约国倾向框"},
+  teCommitted: {en: "TE committed", zh: "协约国承诺框"},
+  taAligned: {en: "TA aligned", zh: "同盟国倾向框"},
+  taCommitted: {en: "TA committed", zh: "同盟国承诺框"},
+};
+
+/** One printed Alliance Track box, in the board's language. */
+export const allianceBoxLabel = (locale: "en" | "zh_CN", box: AllianceBox): string => {
+  const label = ALLIANCE_BOX_LABEL[box];
+  return bi(locale, label.en, label.zh);
+};
+
+/** Engine battle-note tokens and their player-facing labels. */
+export const BATTLE_NOTE_LABEL: Record<string, {en: string; zh: string}> = {
+  minorDefender: {en: "Minor power defends", zh: "小国防守"},
+  overstackedDefence: {en: "Overstacked defence", zh: "防守方超编"},
+  manpowerExhaustedAttacker: {en: "Attacker manpower exhausted", zh: "进攻方人力耗尽"},
+  manpowerExhaustedDefender: {en: "Defender manpower exhausted", zh: "防守方人力耗尽"},
+  machineGuns: {en: "Machine Guns", zh: "机枪"},
+  hydraulicRecoil: {en: "Hydraulic recoil", zh: "液压后坐装置"},
+  brokenLocAttacker: {en: "Attacker out of supply", zh: "进攻方补给线中断"},
+  brokenLocDefender: {en: "Defender out of supply", zh: "防守方补给线中断"},
+  minorAutoSupport: {en: "Minor automatic support", zh: "小国自动支援"},
+  gwReroll: {en: "Great War reroll", zh: "大战重掷"},
+  mineRetreat: {en: "Mines force a retreat", zh: "水雷迫使撤退"},
+  decisiveVictory: {en: "Decisive victory", zh: "决定性胜利"},
+  battleWonBeforeDice: {en: "Battle won before the dice", zh: "掷骰前已获胜"},
+  siegeGuns: {en: "Siege Guns", zh: "攻城炮"},
+  siegeGunsApplied: {en: "Siege Guns applied", zh: "攻城炮已生效"},
+  flankAttack: {en: "Flank attack", zh: "侧翼进攻"},
+  flankAttackApplied: {en: "Flank attack applied", zh: "侧翼进攻已生效"},
+  decisiveFollowUpBattle: {en: "Decisive follow-up battle", zh: "决定性会战后的追加战斗"},
+  noRetreat: {en: "No retreat", zh: "无法撤退"},
+  fortCancelledRetreat: {en: "Fort cancelled the retreat", zh: "要塞阻止撤退"},
+  minefield: {en: "Minefield", zh: "雷区"},
+  attackerNoPortsBattle: {en: "Attacker has no adjacent friendly port", zh: "进攻方无相邻友方港口"},
+  attackerPortAdvantageBattle: {en: "Attacker has a port advantage", zh: "进攻方拥有港口优势"},
+  defenderNoPortsBattle: {en: "Defender has no adjacent friendly port", zh: "防守方无相邻友方港口"},
+  defenderPortAdvantageBattle: {en: "Defender has a port advantage", zh: "防守方拥有港口优势"},
+  stabilityAttacker: {en: "Attacker stability modifier", zh: "进攻方稳定度修正"},
+  stabilityDefender: {en: "Defender stability modifier", zh: "防守方稳定度修正"},
+  reducedOnlyAttacker: {en: "Attacker has only reduced units", zh: "进攻方仅有受损单位"},
+  reducedOnlyDefender: {en: "Defender has only reduced units", zh: "防守方仅有受损单位"},
+  failedAvoid: {en: "Failed to avoid battle", zh: "避战失败"},
+  noMines: {en: "No mines", zh: "无水雷"},
+  cancelTrenches: {en: "Trenches cancelled", zh: "战壕失效"},
+  miscommunication: {en: "Miscommunication", zh: "通讯失误"},
+  reroll: {en: "Reroll", zh: "重掷"},
+  oceanBox: {en: "Ocean naval box", zh: "大洋海域"},
+  attackerNoPorts: {en: "Attacker has no adjacent friendly port", zh: "进攻方无相邻友方港口"},
+  attackerPortAdvantage: {en: "Attacker has a port advantage", zh: "进攻方拥有港口优势"},
+  threeFriendlyPorts: {en: "Three friendly ports", zh: "三个友方港口"},
+  moverNoFriendlyPorts: {en: "Mover has no adjacent friendly port", zh: "移动方无相邻友方港口"},
+  friendlyShipsInBox: {en: "Friendly ships in the box", zh: "海域内有友方舰船"},
+  ukNorthAtlantic: {en: "UK in the North Atlantic", zh: "英国位于北大西洋"},
+  "No national-characteristic land-battle modifier applies": {
+    en: "No national-characteristic land-battle modifier applies",
+    zh: "没有适用的国家特色陆战修正",
+  },
+};
+
+/** A battle note token as a player reads it; unknown tokens print unchanged. */
+export const battleNoteText = (locale: "en" | "zh_CN", note: string): string => {
+  const label = BATTLE_NOTE_LABEL[note];
+  return label === undefined ? note : bi(locale, label.en, label.zh);
 };
 
 /** Display name for a player power or a non-player power. */

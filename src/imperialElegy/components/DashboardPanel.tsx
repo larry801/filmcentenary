@@ -14,7 +14,7 @@ import {GOALS_BY_ID} from "../constant/goals";
 import {IEBadge, IEChip, IEPanel} from "./theme";
 import {RuleRef} from "./RuleRef";
 import type {IEStrings} from "./i18n";
-import {POWER_KEYS, bi, powerOrMinorLabel} from "./boardHelpers";
+import {POWER_KEYS, allianceBoxLabel, bi, powerOrMinorLabel} from "./boardHelpers";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import {powerProjectionHint} from "./flashpointHints";
 import {NationalFeatureSummary} from "./NationalFeatures";
@@ -60,7 +60,7 @@ export const PowerOverviewCard = ({G, power: p, active, viewer, locale, t, handC
         <span className="ie-power-name">{seatPowerName(t, p, locale, auFormedForState(G))}</span>
         <span>
           {state.eliminated && <IEBadge tone="warn">{t.eliminated}</IEBadge>}
-          <IEBadge tone={p.toLowerCase()}>{state.alliance === "neutral" ? t.neutral : state.alliance}</IEBadge>
+          <IEBadge tone={p.toLowerCase()}>{state.alliance === "neutral" ? t.neutral : allianceBoxLabel(locale, state.alliance)}</IEBadge>
         </span>
       </div>
       {/* The seat's own rules lead the card, then the public counters. */}

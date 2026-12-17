@@ -74,6 +74,19 @@ describe("map tokens", () => {
     }
   });
 
+  it("prints counter captions in the board's language", () => {
+    const state = {
+      control: "UK", units: [], fort: {level: 1, power: "GE"},
+      pacificationMarker: true, pacification: 0,
+    };
+    const counters = spaceCounters(SPACES.algeria, state, 60, "zh_CN");
+    expect(counters.find(({kind}) => kind === "control")).toMatchObject({caption: "控制"});
+    expect(counters.find(({kind}) => kind === "fort")).toMatchObject({caption: "要塞"});
+    expect(counters.find(({kind}) => kind === "pacification")).toMatchObject({caption: "绥靖"});
+    expect(spaceCounters(SPACES.algeria, state, 60).find(({kind}) => kind === "control"))
+      .toMatchObject({caption: "CONTROL"});
+  });
+
   it("puts the turn, tension and alliance markers on their printed boxes", () => {
     const tokens = mapTokens(game());
     const byKey = new Map(tokens.map((token) => [token.key, token]));

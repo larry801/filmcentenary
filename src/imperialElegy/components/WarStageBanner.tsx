@@ -102,7 +102,7 @@ export const WarStageBanner = ({G, warOperation, locale, t, warStatusLabel}: War
         )}
         {specialImpulse !== null && (
           <span className="ie-war-stage-major" data-testid="ie-war-special-budget">
-            {specialImpulse}
+            {specialImpulse === "US" ? say("US", "美国") : say("IT", "意大利")}
           </span>
         )}
       </div>

@@ -219,8 +219,8 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
         </div>
         <h3>{bi(locale, "Belligerents", "参战阵营")}</h3>
         <div className="ie-gw-sides">
-          <div><strong>TE:</strong> {gw.te.map((p) => t.seats[p]).join(", ") || "—"}</div>
-          <div><strong>TA:</strong> {gw.ta.map((p) => t.seats[p]).join(", ") || "—"}</div>
+          <div><strong>{bi(locale, "Triple Entente", "协约国")}:</strong> {gw.te.map((p) => t.seats[p]).join(", ") || "—"}</div>
+          <div><strong>{bi(locale, "Triple Alliance", "同盟国")}:</strong> {gw.ta.map((p) => t.seats[p]).join(", ") || "—"}</div>
           <div><strong>{t.neutral}:</strong> {gw.neutrals.map((p) => t.seats[p]).join(", ") || "—"}</div>
         </div>
         {offMapMarkers.length > 0 && (

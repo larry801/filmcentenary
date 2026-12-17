@@ -336,8 +336,10 @@ describe("Imperial Elegy board controls", () => {
     expect(markup).toContain('data-testid="ie-gw-pass-dock"');
     expect(markup).not.toContain('data-testid="ie-gw-pass"');
     expect(markup).toContain("data-testid=\"ie-gw-winter\"");
-    expect(markup).toContain("TE:");
-    expect(markup).toContain("TA:");
+    expect(markup).toContain("协约国:");
+    expect(markup).toContain("同盟国:");
+    expect(markup).not.toContain("TE:");
+    expect(markup).not.toContain("TA:");
 
     const spectator = html(G, null);
     expect(spectator).not.toContain("data-testid=\"ie-gw-draft\"");

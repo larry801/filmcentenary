@@ -8,7 +8,7 @@ import {polishReserveDeployer} from "../engine/poland";
 import {IEPanel} from "./theme";
 import {RuleLink} from "./RuleRef";
 import {ieT} from "./i18n";
-import {bi, controlLabel, unitIsCommanded, unitLabel} from "./boardHelpers";
+import {bi, controlLabel, minorPowerName, spaceTypeLabel, unitIsCommanded, unitLabel} from "./boardHelpers";
 import {spaceFlashpointLines} from "./flashpointHints";
 import {ACTION_GROUP_LABELS, ACTION_GROUP_ORDER, type ActionGroupId, type SpaceAction} from "./actionAvailability";
 import {readShowUnavailable, writeShowUnavailable} from "./preferences";
@@ -71,12 +71,12 @@ export const SpaceDetailPanel = (props: SpaceDetailPanelProps) => {
     <IEPanel className="ie-space-detail-panel" title={t.spaceDetail}>
       {!selectedSpace || !selectedState ? <div className="ie-muted">{t.noSpace}</div> : (
         <div className="ie-space-detail" data-testid="ie-space-detail">
-          <h4>{locale === "zh_CN" ? selectedSpace.nameZh : selectedSpace.name} <span className="ie-muted">({selectedSpace.type})</span></h4>
+          <h4>{locale === "zh_CN" ? selectedSpace.nameZh : selectedSpace.name} <span className="ie-muted">({spaceTypeLabel(locale, selectedSpace.type)})</span></h4>
           <div>
             <strong>{t.control}:</strong> {controlLabel(t, selectedState.control, locale)} · <strong>{t.influence}:</strong> {controlLabel(t, selectedState.influence ?? null, locale)} · <strong>{t.diplomacy}:</strong> {diplomacyHolders(selectedState).map((power) => controlLabel(t, power, locale)).join(", ") || "—"} · <strong>{t.ally}:</strong> {controlLabel(t, selectedState.ally ?? null, locale)}
           </div>
           <div>
-            <strong>{t.fort}:</strong> {selectedState.fort ? `${selectedState.fort.level} (${selectedState.fort.power})` : "—"} · <strong>{t.pacification}:</strong> {selectedState.pacification ?? 0} · <strong>{t.rebellion}:</strong> {selectedState.rebellion ? `${selectedState.rebellion.minor} (${selectedState.rebellion.step})` : "—"}
+            <strong>{t.fort}:</strong> {selectedState.fort ? `${selectedState.fort.level} (${controlLabel(t, selectedState.fort.power, locale)})` : "—"} · <strong>{t.pacification}:</strong> {selectedState.pacification ?? 0} · <strong>{t.rebellion}:</strong> {selectedState.rebellion ? `${minorPowerName(locale, selectedState.rebellion.minor)} (${selectedState.rebellion.step})` : "—"}
           </div>
           {selectedSpace.ports?.length ? <div><strong>{t.ports}:</strong> {selectedSpace.ports.map((p) => spaceLabel(p, locale)).join(", ")}</div> : null}
           {selectedSpace.flashpoints?.length ? (

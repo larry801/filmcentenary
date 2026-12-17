@@ -16,9 +16,11 @@ const radii = shrinkMarkers(SPACE_IDS.map((id) => ({
   id, x: SPACES[id].x, y: SPACES[id].y, radius: markerRadius(SPACES[id]),
 })));
 
-export const tableSpaceCounters = (game: ImperialElegyState): PlacedCounter[] =>
+export const tableSpaceCounters = (
+  game: ImperialElegyState, locale: "en" | "zh_CN" = "en",
+): PlacedCounter[] =>
   SPACE_IDS.flatMap((id) => game.spaces[id]
-    ? spaceCounters(SPACES[id], game.spaces[id], radii.get(id) ?? markerRadius(SPACES[id]))
+    ? spaceCounters(SPACES[id], game.spaces[id], radii.get(id) ?? markerRadius(SPACES[id]), locale)
     : []);
 
 export interface MapToken {

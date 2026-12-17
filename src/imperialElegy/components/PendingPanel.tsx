@@ -3,7 +3,7 @@ import {ImperialElegyState, PendingOption, Power, SpaceId} from "../types";
 import {spaceLabel} from "../constant/spaces";
 import {IEBadge, IEPanel} from "./theme";
 import {decidingText, ieT} from "./i18n";
-import {BATTLE_STAGE, bi} from "./boardHelpers";
+import {BATTLE_STAGE, battleNoteText, bi, isPowerKey, minorPowerName} from "./boardHelpers";
 import {CardChoice, CardChoiceFace} from "./CardChoice";
 import {ConfirmButton} from "./ConfirmButton";
 import {ScorePanel} from "./ScorePanel";
@@ -106,6 +106,7 @@ export const DecisionBody = ({
   // Rule 18.2.1/19.5: the live battle's named modifiers and totals, computed once
   // for both side panels. A hand-written state may leave `battle` undefined, so the check is truthiness, not `=== null`.
   const liveBattle = G.battle ?? null;
+  const battleDefender = liveBattle === null ? null : liveBattle.defenderNonPlayer ?? liveBattle.defender;
   const battleBreakdown = liveBattle === null ? null : battleDrmBreakdown(G, liveBattle);
   const battleTotals = liveBattle === null ? null : battleDrmTotals(G, liveBattle);
 
@@ -223,7 +224,7 @@ export const DecisionBody = ({
       {G.battle && (
         <div className="ie-battle" data-testid="ie-battle">
           <h4>{bi(locale, G.battle.kind === "naval" ? "Naval battle" : "Land battle", G.battle.kind === "naval" ? "海战" : "陆战")} · {spaceLabel(G.battle.from, locale)} → {spaceLabel(G.battle.to, locale)}</h4>
-          <div>{t.seats[G.battle.attacker]} → {(t.seats as Record<string, string>)[G.battle.defenderNonPlayer ?? G.battle.defender] ?? String(G.battle.defenderNonPlayer ?? G.battle.defender)} · {bi(locale, "Step", "阶段")}: {BATTLE_STAGE[G.battle.stage] ? bi(locale, BATTLE_STAGE[G.battle.stage].en, BATTLE_STAGE[G.battle.stage].zh) : G.battle.stage}</div>
+          <div>{t.seats[G.battle.attacker]} → {battleDefender === null ? "—" : isPowerKey(battleDefender) ? t.seats[battleDefender] : minorPowerName(locale, battleDefender)} · {bi(locale, "Step", "阶段")}: {BATTLE_STAGE[G.battle.stage] ? bi(locale, BATTLE_STAGE[G.battle.stage].en, BATTLE_STAGE[G.battle.stage].zh) : G.battle.stage}</div>
           {(G.battle.attackerRoll !== undefined || G.battle.defenderRoll !== undefined) && <div>{bi(locale, "Rolls", "掷骰")}: {G.battle.attackerRoll ?? "—"} / {G.battle.defenderRoll ?? "—"} · {bi(locale, "Diff", "差")} {G.battle.diff ?? "—"}</div>}
           <div>{bi(locale, "Losses", "损失")}: {G.battle.attackerLosses} / {G.battle.defenderLosses}</div>
           {/* The totals alone hid which printed clause produced them, so the
@@ -246,7 +247,7 @@ export const DecisionBody = ({
               testId="ie-battle-drm-defender"
             />
           </div>
-          {G.battle.notes.length > 0 && <div className="ie-muted">{G.battle.notes.join(", ")}</div>}
+          {G.battle.notes.length > 0 && <div className="ie-muted" data-testid="ie-battle-notes">{G.battle.notes.map((note) => battleNoteText(locale, note)).join(", ")}</div>}
           {viewer === "OT" && jihadDecision !== null && (
             <div className="ie-inline" data-testid="ie-jihad-actions">
               <button className="ie-btn" data-testid="ie-use-jihad" disabled={jihadDecision.allowed !== true} title={jihadReason} onClick={() => doAction(() => moves.useJihad(), {label: t.useJihad, reason: jihadReason})}>

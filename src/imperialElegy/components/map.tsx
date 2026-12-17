@@ -565,11 +565,11 @@ export const IEMap = React.memo(
       const index = new Map<SpaceId, PlacedCounter[]>();
       for (const id of SPACE_IDS) {
         if (!G.spaces[id] || (detail === "dot" && selected !== id && !highlight.has(id))) continue;
-        const counters = spaceCounters(SPACES[id], G.spaces[id], radiusOf(id));
+        const counters = spaceCounters(SPACES[id], G.spaces[id], radiusOf(id), locale);
         if (counters.length) index.set(id, counters);
       }
       return index;
-    }, [G.spaces, detail, selected, highlight, radiusOf]);
+    }, [G.spaces, detail, selected, highlight, radiusOf, locale]);
     const mapCounters = React.useMemo(() => [...counterIndex.values()].flat(), [counterIndex]);
 
     // The first frame waits for a *real* measurement: the panel is the 960x600
@@ -1119,7 +1119,7 @@ export const IEMap = React.memo(
                   {CONTINENTS.map((continent) => (
                     <text key={continent.name} x={continent.x} y={continent.y}
                       textAnchor="middle" fontSize={continent.size} transform={`rotate(${continent.rotate} ${continent.x} ${continent.y})`}>
-                      {continent.name}
+                      {locale === "zh_CN" ? continent.nameZh : continent.name}
                     </text>
                   ))}
                 </g>
@@ -1439,11 +1439,11 @@ function toRect(box: number[] | undefined) {
  * legible yet.
  */
 const CONTINENTS = [
-  {name: "EUROPE", x: 2450, y: 2450, size: 210, rotate: -6},
-  {name: "RUSSIA", x: 4700, y: 900, size: 250, rotate: 0},
-  {name: "ASIA", x: 6300, y: 2350, size: 260, rotate: 0},
-  {name: "AFRICA", x: 3450, y: 4380, size: 240, rotate: 0},
-  {name: "TURKEY", x: 4250, y: 3300, size: 190, rotate: -4},
-  {name: "PERSIA", x: 5250, y: 1750, size: 130, rotate: -10},
-  {name: "NORTH AMERICA", x: 800, y: 2300, size: 90, rotate: 0},
+  {name: "EUROPE", nameZh: "欧洲", x: 2450, y: 2450, size: 210, rotate: -6},
+  {name: "RUSSIA", nameZh: "俄罗斯", x: 4700, y: 900, size: 250, rotate: 0},
+  {name: "ASIA", nameZh: "亚洲", x: 6300, y: 2350, size: 260, rotate: 0},
+  {name: "AFRICA", nameZh: "非洲", x: 3450, y: 4380, size: 240, rotate: 0},
+  {name: "TURKEY", nameZh: "土耳其", x: 4250, y: 3300, size: 190, rotate: -4},
+  {name: "PERSIA", nameZh: "波斯", x: 5250, y: 1750, size: 130, rotate: -10},
+  {name: "NORTH AMERICA", nameZh: "北美洲", x: 800, y: 2300, size: 90, rotate: 0},
 ] as const;

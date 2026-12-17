@@ -28,7 +28,7 @@ import {italyAllianceBox, italyAllianceSide} from "../engine/italyEntry";
 import {gwDraftProblem, isIndependentItaly} from "../engine/greatWarFlow";
 import {achievementReached, goalMetric} from "../engine/victory";
 import {currentGwImpulse, gwActionAllowance, gwCanEndTurn, gwFinishImpulseProblem} from "../engine/gwImpulse";
-import {POWER_KEYS, amphibiousReasonText, bi, gwImpulseReasonText, interceptReasonText, isPowerKey, OPTION_ZH, pickActionTarget, PROMPT_ZH, powerOrMinorLabel, transportReasonText, unitIsCommanded, unitLabel} from "./boardHelpers";
+import {POWER_KEYS, allianceBoxLabel, amphibiousReasonText, bi, gwImpulseReasonText, interceptReasonText, isPowerKey, OPTION_ZH, pickActionTarget, PROMPT_ZH, powerOrMinorLabel, transportReasonText, unitIsCommanded, unitLabel} from "./boardHelpers";
 import {handChoiceAvailability} from "./HandChoices";
 import {CardChoiceFace} from "./CardChoice";
 import {PhaseAction} from "./PhaseActions";
@@ -1677,7 +1677,7 @@ export const useBoardModel = ({
   const italySide = italyAllianceSide(G);
   const italyBoxLabel = italyBox === "neutral"
     ? bi(actualLocale, "neutral box", "中立框")
-    : `${italySide === "te" ? "TE" : "TA"} ${italyBox.endsWith("Committed") ? bi(actualLocale, "committed", "承诺框") : bi(actualLocale, "aligned", "倾向框")}`;
+    : allianceBoxLabel(actualLocale, italyBox);
   const italyShowing = G.persistent.italyUnified === true && gw !== undefined;
   const italyHow = italyBox === "neutral"
     ? bi(actualLocale, "stays out of the war (25.3)", "不参战（25.3）")

@@ -167,6 +167,16 @@ describe("StackPopover as the space card", () => {
     expect(html).toContain('data-testid="ie-stack-popover-berlin-GE-army"');
   });
 
+  test("names a rebellion's minor and a rebel counter in Chinese", () => {
+    const G = state({berlinState: {rebellion: {minor: "Poland", step: 0, rebels: []}}});
+    const html = render({G, space: "berlin" as SpaceId, viewer: "GE"});
+    expect(html).toContain("波兰");
+    expect(html).not.toContain(">Poland<");
+    const units: Unit[] = [{...army("rebel", "REBEL:Sepoy"), kind: "rebelArmy"}];
+    const withRebel = render({G: state({units}), space: "berlin" as SpaceId});
+    expect(withRebel).toContain("印度兵");
+  });
+
   test("renders nothing while closed", () => {
     expect(render({G: state(), space: "berlin" as SpaceId, open: false})).toBe("");
   });

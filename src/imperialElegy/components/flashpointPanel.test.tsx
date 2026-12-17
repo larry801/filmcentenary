@@ -72,6 +72,36 @@ test("the space panel's link opens the flashpoint chart", () => {
   expect(html).not.toContain('data-testid="ie-space-flashpoint-ref" disabled');
 });
 
+test("the space panel translates the space type and rebellion name", () => {
+  const G = fresh();
+  G.spaces.silesia.rebellion = {minor: "Poland", step: 0, rebels: []};
+  const html = spacePanel(G);
+  expect(html).toContain("关键区");
+  expect(html).toContain("波兰");
+  expect(html).not.toContain("(key)");
+  expect(html).not.toContain("Poland");
+});
+
+test("the dashboard translates alliance-box codes", () => {
+  const G = fresh();
+  G.powers.GE.alliance = "teAligned";
+  const html = renderToStaticMarkup(
+    <DashboardPanel
+      G={G}
+      active="GE"
+      viewer="GE"
+      locale="zh_CN"
+      t={ieT()}
+      handCounts={{}}
+      goalCounts={{}}
+      homeCardTitle={(id) => id}
+      minorMarkerRows={[]}
+    />,
+  );
+  expect(html).toContain("协约国倾向框");
+  expect(html).not.toContain("teAligned");
+});
+
 test("the dashboard prints all six public projection tracks", () => {
   const G = fresh();
   const html = renderToStaticMarkup(

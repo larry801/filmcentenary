@@ -27,7 +27,7 @@ import {useBoardModel} from "./useBoardModel";
 import {BoardLayout} from "./BoardLayout";
 import {ieStringsOf, setPanelLocale} from "./panelLocale";
 import {ieStringsFor} from "./i18n";
-import {PROMPT_ZH, OPTION_ZH, unitLabel} from "./boardHelpers";
+import {ALLIANCE_BOX_LABEL, BATTLE_NOTE_LABEL, OPTION_ZH, PROMPT_ZH, allianceBoxLabel, battleNoteText, minorPowerName, spaceTypeLabel, unitLabel} from "./boardHelpers";
 import {ruleRefDisplayLabel} from "./RuleRef";
 import {setupImperialElegy} from "../engine/setup";
 import {PENDING_KINDS, type ImperialElegyState, type PendingKind, type Unit} from "../types";
@@ -145,6 +145,32 @@ describe("zh_CN localization of constructed engine text", () => {
       createdAt: 1,
     } as never;
     expect(renderZh(G)).toContain(PROMPT_ZH["Choose a colonial space"]);
+  });
+
+  test("battle notes and shared labels print in Chinese", () => {
+    for (const [token, label] of Object.entries(BATTLE_NOTE_LABEL)) {
+      expect(label.zh.trim()).not.toBe("");
+      expect(label.zh).not.toBe(label.en);
+      expect(battleNoteText("zh_CN", token)).toBe(label.zh);
+    }
+    expect(battleNoteText("en", "minorDefender")).toBe("Minor power defends");
+    expect(battleNoteText("zh_CN", "unknown-token")).toBe("unknown-token");
+    expect(battleNoteText("zh_CN", "siegeGuns")).toBe("攻城炮");
+    expect(spaceTypeLabel("zh_CN", "key")).toBe("关键区");
+    expect(spaceTypeLabel("zh_CN", "navalBase")).toBe("海军基地");
+    expect(spaceTypeLabel("en", "capital")).toBe("Capital");
+    expect(spaceTypeLabel("zh_CN", "unknown-type")).toBe("unknown-type");
+    expect(allianceBoxLabel("zh_CN", "teAligned")).toBe("协约国倾向框");
+    expect(allianceBoxLabel("en", "taCommitted")).toBe("TA committed");
+    for (const box of Object.keys(ALLIANCE_BOX_LABEL) as Array<keyof typeof ALLIANCE_BOX_LABEL>) {
+      expect(allianceBoxLabel("zh_CN", box)).not.toBe(allianceBoxLabel("en", box));
+    }
+    expect(minorPowerName("zh_CN", "Poland")).toBe("波兰");
+    expect(minorPowerName("zh_CN", "Boxer")).toBe("义和团");
+    expect(minorPowerName("zh_CN", "Italian Rebels")).toBe("意大利叛军");
+    expect(minorPowerName("zh_CN", "Sepoy")).toBe("印度兵");
+    expect(minorPowerName("zh_CN", "Germans")).toBe("德意志");
+    expect(minorPowerName("en", "Boxer")).toBe("Boxer");
   });
 
   test("the prompt and option tables carry a Chinese sentence for every entry", () => {
