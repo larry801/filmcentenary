@@ -63,6 +63,30 @@ export const ALLIANCE_ART: Record<Power, string> = {
 const clampIndex = (value: number, last: number): number =>
   Math.min(last, Math.max(0, Math.round(value)));
 
+/** The chit edge and the grid it is spread on inside one alliance box. */
+const ALLIANCE_SIZE = 112;
+const ALLIANCE_COL_PITCH = 150;
+const ALLIANCE_ROW_PITCH = 120;
+
+/**
+ * A box holds up to six chits (1870 and 1880 start every power neutral).  A lone
+ * chit sits on the box centre; several are laid out in up to two columns of three
+ * rows, centred in the box, so no two printed faces overlap.
+ */
+const allianceSpot = (index: number, count: number, slot: number): {x: number; y: number} => {
+  const x = ALLIANCE_X0 + ALLIANCE_PITCH * index;
+  if (count === 1) return {x, y: ALLIANCE_Y};
+  const columns = Math.min(count, 2);
+  const rows = Math.ceil(count / columns);
+  const row = Math.floor(slot / columns);
+  const inRow = Math.min(columns, count - row * columns);
+  const column = slot - row * columns;
+  return {
+    x: x + (column - (inRow - 1) / 2) * ALLIANCE_COL_PITCH,
+    y: ALLIANCE_Y + (row - (rows - 1) / 2) * ALLIANCE_ROW_PITCH,
+  };
+};
+
 /** Every map-printed marker the current state puts on the sheet. */
 export const mapTokens = (G: ImperialElegyState): MapToken[] => {
   const tokens: MapToken[] = [];
@@ -74,16 +98,19 @@ export const mapTokens = (G: ImperialElegyState): MapToken[] => {
   }
   const wtt = clampIndex(G.wtt, 5);
   tokens.push({key: "wtt", x: TRACK_X0 + 6 + TRACK_PITCH * wtt, y: WTT_Y, art: "Mkr-World-Tension.png", size: 104});
+  const allianceBoxes = new Map<number, Power[]>();
   for (const power of ["GE", "UK", "FR", "AU", "RU", "OT"] as Power[]) {
     const state = G.powers[power];
     if (state === undefined) continue;
     const index = ALLIANCE_INDEX[state.alliance] ?? ALLIANCE_INDEX.neutral;
-    tokens.push({
-      key: `alliance-${power}`,
-      x: ALLIANCE_X0 + ALLIANCE_PITCH * index,
-      y: ALLIANCE_Y,
-      art: ALLIANCE_ART[power],
-      size: 112,
+    const box = allianceBoxes.get(index) ?? [];
+    box.push(power);
+    allianceBoxes.set(index, box);
+  }
+  for (const [index, powers] of allianceBoxes) {
+    powers.forEach((power, slot) => {
+      const {x, y} = allianceSpot(index, powers.length, slot);
+      tokens.push({key: `alliance-${power}`, x, y, art: ALLIANCE_ART[power], size: ALLIANCE_SIZE});
     });
   }
   return tokens;

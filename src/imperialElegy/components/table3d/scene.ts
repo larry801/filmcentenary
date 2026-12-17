@@ -1001,8 +1001,8 @@ export class TableScene {
     this.disposeLayer(this.mapTokenGroup);
     this.mapTokenGroup.clear();
     this.mapTokenCount = tokens.length;
-    // Several powers may share one alliance box; a physical table stacks their chits,
-    // so a token on an occupied square is lifted a hair instead of z-fighting.
+    // `mapTokens` already spreads the chits that share an alliance box, so this lift
+    // only separates any accidental exact co-location instead of z-fighting.
     const stacked = new Map<string, number>();
     for (const token of tokens) {
       const size = token.size / SCALE;
