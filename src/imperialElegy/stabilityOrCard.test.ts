@@ -77,12 +77,15 @@ describe("stability-or-card event choices", () => {
     expect(G.powers[target].stability).toBe(stabilityBefore - 1);
   });
 
-  test("A56 gives the actor +1 stability and the victim the choice", () => {
+  test("A56 lets the actor either protect their own stability or target a victim, not both", () => {
     const G = fresh();
     const actorStability = G.powers.GE.stability;
     playEvent(G, "IE-A056");
-    expect(G.pending?.kind).toBe("eventTargetPower");
+    expect(G.pending?.kind).toBe("eventChoice");
+    expect(G.pending?.options.map((o) => o.id)).toEqual(["opponent", "self"]);
     expect(G.pending!.options[0].labelZh).toBeTruthy();
+    expect(resolvePending(G, ctxFor("GE"), "opponent")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventTargetPower");
     const target = G.pending!.options[0].id as Power;
     expect(target).not.toBe("GE");
     const stabilityBefore = G.powers[target].stability;
@@ -92,7 +95,7 @@ describe("stability-or-card event choices", () => {
     expect(G.pending?.power).toBe(target);
     expect(resolvePending(G, ctxFor(target), "stability")).toBeUndefined();
     expect(G.powers[target].stability).toBe(stabilityBefore - 1);
-    expect(G.powers.GE.stability).toBe(actorStability + 1);
+    expect(G.powers.GE.stability).toBe(actorStability);
   });
 
   test("A18's backfire die on 1 repeats the effect against the actor", () => {

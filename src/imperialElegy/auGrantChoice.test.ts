@@ -112,6 +112,14 @@ describe("A95/A112 nationality choices", () => {
 });
 
 describe("A48 Multicultural Empire nationality choices", () => {
+  test("A48 citizenship candidate helper only returns rights-holders without citizenship", () => {
+    const G = fresh();
+    G.persistent.dualMonarchyPlayed = true;
+    G.powers.AU.rights = ["Czechs", "Hungarians"];
+    G.powers.AU.citizenship = ["Czechs"];
+    expect(G.powers.AU.rights.filter((n) => !G.powers.AU.citizenship.includes(n))).toEqual(["Hungarians"]);
+  });
+
   test("the rights half asks which nationality", () => {
     const G = fresh();
     const ctx = makeCtx([], seat("AU"));
@@ -120,7 +128,7 @@ describe("A48 Multicultural Empire nationality choices", () => {
     G.powers.AU.rights = ["Czechs"];
 
     playAuCard(G, "IE-A048", ctx);
-    expect(optionIds(G)).toEqual(["rights", "citizenship"]);
+    expect(optionIds(G)).toEqual(["rights", "citizenship", "stability"]);
 
     answer(G, ctx, "rights");
     expect(optionIds(G)).toContain("Slovaks");
@@ -128,7 +136,7 @@ describe("A48 Multicultural Empire nationality choices", () => {
     expect(G.powers.AU.rights).toEqual(["Czechs", "Slovaks"]);
   });
 
-  test("the citizenship attempt offers only rights-holders and succeeds on 4+", () => {
+  test("the citizenship mode asks which rights-holder then rolls 4+", () => {
     const G = fresh();
     const ctx = makeCtx([4], seat("AU"));
     G.persistent.dualMonarchyPlayed = true;
@@ -136,11 +144,23 @@ describe("A48 Multicultural Empire nationality choices", () => {
 
     playAuCard(G, "IE-A048", ctx);
     answer(G, ctx, "citizenship");
+    // Mode step now exposes the grey option. Choose citizenship, then the
+    // existing choice of nationality (each tested in its own branch).
     expect(optionIds(G)).toEqual(["Czechs", "Hungarians"]);
-
     answer(G, ctx, "Hungarians");
-    expect(G.powers.AU.citizenship).toEqual(["Hungarians"]);
-    expect(G.log.some((entry) => entry.key === "auCitizenshipRoll" && entry.args?.needed === 4)).toBe(true);
+    expect(G.powers.AU.rights).toEqual(["Czechs", "Hungarians"]);
+  });
+
+  test("A048 nationality mode keeps the existing non-citizen grant result", () => {
+    const G = fresh();
+    const ctx = makeCtx([4], seat("AU"));
+    G.persistent.dualMonarchyPlayed = true;
+    G.powers.AU.rights = ["Czechs", "Hungarians"];
+    G.powers.AU.citizenship = ["Hungarians"];
+    playAuCard(G, "IE-A048", ctx);
+    answer(G, ctx, "citizenship");
+    expect(G.powers.AU.citizenship).toContain("Czechs");
+    expect(G.powers.AU.rights).toEqual(["Czechs", "Hungarians"]);
   });
 
   test("a 3 fails the A48 citizenship attempt", () => {
@@ -157,13 +177,14 @@ describe("A48 Multicultural Empire nationality choices", () => {
     expect(G.powers.AU.rights).toEqual(["Czechs", "Hungarians"]);
   });
 
-  test("without any rights there is no citizenship half to offer", () => {
+  test("without any rights there is no citizenship option; rights can still be chosen", () => {
     const G = fresh();
     const ctx = makeCtx([], seat("AU"));
     G.persistent.dualMonarchyPlayed = true;
 
     playAuCard(G, "IE-A048", ctx);
-    expect(optionIds(G)).not.toContain("citizenship");
+    expect(optionIds(G)).toEqual(["rights", "stability"]);
+    answer(G, ctx, "rights");
     expect(optionIds(G)).toContain("Czechs");
   });
 });

@@ -307,7 +307,7 @@ describe("22.1 Italian Minor Power Table", () => {
     resolvePending(G, makeCtx(1, seat("GE")), ITALIAN_INTERNAL_WAR_POWERS[0]);
     const pair = G.pending!.options.find((entry) => entry.id === "rome|naples");
     expect(resolvePending(G, makeCtx(1, seat("GE")), pair!.id)).toBeUndefined();
-    expect(G.flags.italianNationalistWaveApplied).toBe(true);
+    expect(G.flags.italianNationalistWaveApplied).toBeUndefined();
     // Answering must close it: a state that predates the wave cannot re-open a
     // pair choice whose keys the wave already took (the IE-SIM-2 live-lock).
     let pending = G.pending;

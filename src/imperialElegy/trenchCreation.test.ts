@@ -214,25 +214,29 @@ describe("28.1.1 trench battle marker", () => {
     expect(G.gw!.trenches.saxony).toBe("defender");
   });
 
-  test("28.1.5 a side vacating the space removes the marker and the other side occupies", () => {
+  test("28.1.5 eliminates an advantaged attacker's last army and lifts the marker", () => {
     const {G, ctx} = gw(1);
     clearLand(G, "berlin");
     clearLand(G, "saxony");
-    // 28.1.2: a marker space is only attacked from inside it, so both sides start in Saxony.
+    // A full strength trench attack with only attacker advantage: the
+    // defender is forced out, and after it retreats only FR holds the space.
     placeUnit(G, "GE", "army", "saxony", 2);
     placeUnit(G, "FR", "army", "saxony", 2);
     G.spaces.saxony.trench = {status: "attacker", turn: 1};
     G.gw!.trenches.saxony = "attacker";
-    const losingCtx = makeCtx([1, 6]);
-    const battle = beginLandBattle(G, losingCtx, "GE", "saxony", "saxony")!;
-    finishSupportWindows(G, losingCtx);
+    const battleCtx = makeCtx([6, 6]);
+    const battle = beginLandBattle(G, battleCtx, "GE", "saxony", "saxony")!;
+    finishSupportWindows(G, battleCtx);
+    expect(G.pending?.kind).toBe("combatRetreat");
+    expect(G.pending?.power).toBe("FR");
+    expect(resolvePending(G, battleCtx, G.pending!.options[0].id)).toBeUndefined();
     expect(G.battle).toBeNull();
-    // The attack failed and was wiped out; the defender holds the space.
-    expect(landUnitsIn(G, "saxony").filter((u) => u.owner === "FR").length).toBeGreaterThan(0);
-    // Only the defender remains, so 28.1.5 lifts the marker; the survivor occupies.
+    // 28.1.5 lifts the marker; the survivor occupies or retains control.
     expect(G.spaces.saxony.trench).toBeFalsy();
-    expect(G.spaces.saxony.occupiedBy).toBe("FR");
+    expect(G.spaces.saxony.occupiedBy).toBe("GE");
     expect(G.gw!.trenches.saxony).toBeUndefined();
+    expect(landUnitsIn(G, "saxony").filter((u) => u.owner === "FR")).toHaveLength(0);
+    expect(landUnitsIn(G, "saxony").filter((u) => u.owner === "GE").length).toBeGreaterThan(0);
   });
 
   test("GW-03/GW-04 still cancel the trench and its extra loss", () => {
