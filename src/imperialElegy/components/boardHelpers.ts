@@ -442,7 +442,9 @@ export const minorPowerName = (locale: "en" | "zh_CN", id: string): string => {
   if (home !== undefined && SPACES[home] !== undefined) return spaceLabel(home, locale);
   const def = (POWER_DEFS as Record<string, {name?: string; nameZh?: string}>)[id];
   if (def?.name !== undefined) return locale === "zh_CN" ? def.nameZh ?? def.name : def.name;
-  return nationalityLabel(id, locale);
+  const nationality = nationalityLabel(id, locale);
+  if (nationality !== id) return nationality;
+  return locale === "zh_CN" ? "未知势力" : id;
 };
 
 /** Printed kinds of space, shared by the space card and the Orders space page. */
@@ -522,10 +524,21 @@ export const BATTLE_NOTE_LABEL: Record<string, {en: string; zh: string}> = {
   },
 };
 
-/** A battle note token as a player reads it; unknown tokens print unchanged. */
+const humanizeNote = (note: string): string =>
+  note
+    .replace(/[_-]+/g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** A battle note token as a player reads it; an unmapped token is humanised, never printed as a code. */
 export const battleNoteText = (locale: "en" | "zh_CN", note: string): string => {
   const label = BATTLE_NOTE_LABEL[note];
-  return label === undefined ? note : bi(locale, label.en, label.zh);
+  if (label !== undefined) return bi(locale, label.en, label.zh);
+  const readable = humanizeNote(note);
+  if (readable === "") return bi(locale, "Battle effect", "战斗效果");
+  const capitalized = readable.charAt(0).toUpperCase() + readable.slice(1);
+  return bi(locale, capitalized, "未知战斗效果");
 };
 
 /** Display name for a player power or a non-player power. */
@@ -536,13 +549,7 @@ export const powerOrMinorLabel = (
 ): string => {
   if (id === null || id === undefined || id === "") return "—";
   if (isPowerKey(id)) return t.seats[id];
-  const extra = EXTRA_NON_PLAYER_LABELS[id];
-  if (extra !== undefined) return bi(locale, extra.en, extra.zh);
-  const home = MINOR_POWER_HOMES[id];
-  if (home !== undefined && SPACES[home] !== undefined) return spaceLabel(home, locale);
-  const def = (POWER_DEFS as Record<string, {name?: string; nameZh?: string}>)[id];
-  if (def?.name !== undefined) return locale === "zh_CN" ? def.nameZh ?? def.name : def.name;
-  return id;
+  return minorPowerName(locale, id);
 };
 
 /** Unit kinds as the pickers print them, both languages. */

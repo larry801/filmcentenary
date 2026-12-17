@@ -11,6 +11,7 @@ import path from "path";
 import {SPACES, SPACE_IDS} from "./constant/spaces";
 
 const html = renderToStaticMarkup(<PrintedBoard/>);
+const zhHtml = renderToStaticMarkup(<PrintedBoard locale="zh_CN"/>);
 const count = (pattern: RegExp): number => (html.match(pattern) ?? []).length;
 
 test("the sheet uses the printed board's own coordinate space", () => {
@@ -49,6 +50,25 @@ test("the printed charts are all on the sheet", () => {
   expect(html).toContain("1850&#x27;s");
   expect(html).toContain("1910&#x27;s");
   expect(html).toContain("Roll on the");
+});
+
+test("the printed sheet follows the locale and translates its own lettering", () => {
+  for (const text of [
+    "结束阶段建造框", "回合轨", "大战回合轨", "世界紧张度轨", "热点",
+    "VP 与力量投射轨", "同盟轨", "战时行动顺序", "帝国", "挽歌",
+    "战争中的帝国世界 · 1850–1920", "奥斯曼本土空间", "苏伊士运河", "规则：",
+    "低地国家", "北大西洋海域", "波罗的海", "欧洲", "北美洲", "柏林", "比利时",
+  ]) {
+    expect(zhHtml).toContain(text);
+  }
+  for (const raw of [
+    ">END PHASE BUILD BOX<", ">Turn Track<", ">Great War Turn Track<", ">World Tension Track<",
+    ">Flashpoints<", ">VP and Power Projection Track<", ">The Alliance Track<",
+    ">Wartime Initiative Order<", ">Imperial<", ">ELEGY<", ">OTTOMAN HOME SPACES<",
+    ">Suez Canal<", ">Rule:<", ">Berlin<", ">BELGIUM<", ">NORTH ATLANTIC OCEAN<",
+  ]) {
+    expect(zhHtml).not.toContain(raw);
+  }
 });
 
 test("counters carry flags and nameplates, not raster art", () => {

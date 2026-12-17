@@ -10,6 +10,7 @@ import {ieStringsFor} from "./i18n";
 import {cardDisplayName} from "./cardDisplay";
 import type {PlayBlockReason} from "../engine/playability";
 import {nationalityLabel} from "../engine/nationality";
+import {minorPowerName} from "./boardHelpers";
 import {engineReasonText} from "./reasonText";
 
 /**
@@ -147,7 +148,7 @@ const powerLabel = (value: unknown, locale: LogLocale): string => {
   if (def !== undefined) return locale === "zh_CN" ? def.nameZh : def.name;
   const extra = EXTRA_POWER_LABELS[id];
   if (extra !== undefined) return locale === "zh_CN" ? extra.zh : extra.en;
-  return id;
+  return locale === "zh_CN" ? minorPowerName(locale, id) : id;
 };
 
 export const industrializationText = (entry: LogTextEntry, locale: LogLocale) => {
@@ -524,7 +525,7 @@ export const tabletopValue = (value: unknown, locale: LogLocale): string => {
   if (extra !== undefined) return locale === "zh_CN" ? extra.zh : extra.en;
   const space = SPACES[id];
   if (space !== undefined) return spaceLabel(id, locale);
-  return id;
+  return locale === "zh_CN" ? minorPowerName(locale, id) : id;
 };
 
 /** How a tabletop correction names an operation in the log. */

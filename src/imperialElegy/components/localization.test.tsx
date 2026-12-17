@@ -154,7 +154,9 @@ describe("zh_CN localization of constructed engine text", () => {
       expect(battleNoteText("zh_CN", token)).toBe(label.zh);
     }
     expect(battleNoteText("en", "minorDefender")).toBe("Minor power defends");
-    expect(battleNoteText("zh_CN", "unknown-token")).toBe("unknown-token");
+    expect(battleNoteText("zh_CN", "unknown-token")).toBe("未知战斗效果");
+    expect(battleNoteText("en", "unknown-token")).toBe("Unknown token");
+    expect(battleNoteText("zh_CN", "random_note")).toBe("未知战斗效果");
     expect(battleNoteText("zh_CN", "siegeGuns")).toBe("攻城炮");
     expect(spaceTypeLabel("zh_CN", "key")).toBe("关键区");
     expect(spaceTypeLabel("zh_CN", "navalBase")).toBe("海军基地");
@@ -170,7 +172,12 @@ describe("zh_CN localization of constructed engine text", () => {
     expect(minorPowerName("zh_CN", "Italian Rebels")).toBe("意大利叛军");
     expect(minorPowerName("zh_CN", "Sepoy")).toBe("印度兵");
     expect(minorPowerName("zh_CN", "Germans")).toBe("德意志");
+    expect(minorPowerName("zh_CN", "British")).toBe("不列颠");
+    expect(minorPowerName("zh_CN", "Austrians")).toBe("奥地利");
+    expect(minorPowerName("zh_CN", "Turks")).toBe("土耳其");
+    expect(minorPowerName("zh_CN", "unknown-thing")).toBe("未知势力");
     expect(minorPowerName("en", "Boxer")).toBe("Boxer");
+    expect(minorPowerName("en", "unknown-thing")).toBe("unknown-thing");
   });
 
   test("the prompt and option tables carry a Chinese sentence for every entry", () => {
