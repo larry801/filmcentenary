@@ -2027,9 +2027,16 @@ const FORMATTERS: Record<string, Formatter> = {
   cardHidden: (entry, locale) =>
     withActor(entry, locale, `took a card back face down.`, `将一张手牌收回背面。`),
 
-  /** 9.1: the seat is done talking; the home-card step waits for the table. */
+  /** 9.1: the seat is done talking; the home-card step waits for the table. A solo table closes the lone human's segment as the phase opens. */
   negotiationFinished: (entry, locale) =>
-    withActor(entry, locale, `finished negotiating.`, `结束了谈判。`),
+    entry.args?.auto === true
+      ? withActor(
+        entry,
+        locale,
+        `closed its negotiation automatically — every other seat is a bot.`,
+        `自动结束了谈判——其余席位都是机器人。`,
+      )
+      : withActor(entry, locale, `finished negotiating.`, `结束了谈判。`),
 
   dealProposed: (entry, locale) => {
     const target = powerLabel(entry.args?.to, locale);

@@ -60,7 +60,7 @@ yarn serve          # 构建 + boardgame.io 服务器（多人）
 
 ### 单人
 
-`/localIE/solo` 每列强一个单选项，可选剧本与 Scenario 4 的 “No GW” 修正；**开始单人** 写入 `{power, scenario, noGw}` 并进入 `/localIE/solo/play`，只挂载所选列强与五个无界面机器人客户端，不显示热座壳与席位条。**新游戏** 确认后回到 `/localIE/solo`。
+`/localIE/solo` 每列强一个单选项，可选剧本与 Scenario 4 的 “No GW” 修正；**开始单人** 写入 `{power, scenario, noGw}` 并进入 `/localIE/solo/play`，只挂载所选列强与五个无界面机器人客户端，不显示热座壳与席位条。单人桌唯一的真人席位在外交阶段开始时自动结束谈判（其余席位都是机器人），不再需要手点「结束谈判」。**新游戏** 确认后回到 `/localIE/solo`。
 
 热座壳的 **新游戏**（`ie-seat-setup`）先弹出 `ie-new-game-dialog`，确认后进入席位设置；`ie-back-to-match` 可返回原对局，只有 `ie-start-match` 才会开新局。`/localIE?solo=1` 预勾 P2–P6 机器人；`/localIE` 默认六个人类席位。
 
@@ -108,7 +108,7 @@ yarn serve          # 构建 + boardgame.io 服务器（多人）
 - **War**：宣战、战壕板、有限战争与大战面板。
 - **Log**：公开历史，最新在前。
 
-两个必选卡牌选择为对话框（`CardChoiceModal.tsx`）：本土牌从 `ie-open-home-card` 打开（9.1 先谈判后选牌）；每个在场席位按 `ie-finish-negotiation` 后才开放，可选择暂不选择但持续欠选。国家目标选择自动弹出，继续则保留第一张。本席位欠下的决定也以对话框（`DecisionModal.tsx`）覆盖棋盘，正文仍在后面挂载；其他席位的决定、战斗与终局比分留在 Orders 正文。其他席位的决定会在席位条、面板标题、dock 摘要与 `ie-seat-alert` 中具名，热座提示带 `前往`。
+两个必选卡牌选择为对话框（`CardChoiceModal.tsx`）：本土牌从 `ie-open-home-card` 打开（9.1 先谈判后选牌）；每个在场席位按 `ie-finish-negotiation` 后才开放，可选择暂不选择但持续欠选。单人桌中唯一的真人席位在阶段开始时已自动结束谈判，按钮不会出现。国家目标选择自动弹出，继续则保留第一张。本席位欠下的决定也以对话框（`DecisionModal.tsx`）覆盖棋盘，正文仍在后面挂载；其他席位的决定、战斗与终局比分留在 Orders 正文。其他席位的决定会在席位条、面板标题、dock 摘要与 `ie-seat-alert` 中具名，热座提示带 `前往`。
 
 本土牌固定在手中最前（`pinHomeCards`）。桌面导航是纵向 `tablist`，支持方向键、Home/End。面板保留 `ie-dock`、`ie-dock-summary`、`ie-pending`、`ie-command-cp` 等 id。
 
