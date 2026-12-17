@@ -19,6 +19,7 @@ import {StackPopover} from "../StackPopover";
 import {auFormedForState} from "../seatNames";
 import {stackSummary, unitsOfEntry} from "../stackSummary";
 import {POWER_KEYS, bi} from "../boardHelpers";
+import {tableSpaceCounters} from "./mapTokens";
 import {Icon} from "../Icon";
 import {useCoarsePointer} from "../useCoarsePointer";
 import {usePieceDrag} from "../usePieceDrag";
@@ -721,6 +722,10 @@ export const TableMap = ({
       : (G.powers[mpitOpen.power]?.mpit ?? {te: 0, ta: 0, neutral: 0});
   const trackLabel = (track: MpitTrack): string =>
     track === "te" ? t.mpitTe : track === "ta" ? t.mpitTa : t.mpitNeutral;
+  const counterCaptions = React.useMemo(
+    () => [...new Set(tableSpaceCounters(G, locale).flatMap((counter) => counter.caption ? [counter.caption] : []))].join(" · "),
+    [G.spaces, locale],
+  );
 
   return (
     <div
@@ -728,6 +733,7 @@ export const TableMap = ({
       className="ie-table-3d"
       data-art={art}
       data-testid="ie-map-3d"
+      data-counter-captions={counterCaptions}
       data-targets={targets.map((target) => target.id).join(",")}
       data-focused-target={focusedTarget ?? undefined}
       data-markers={stats.markers}

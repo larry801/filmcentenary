@@ -15,7 +15,7 @@ export const PrintedBoardPage = () => {
     document.body.classList.add("ie-printed-route");
     return () => document.body.classList.remove("ie-printed-route");
   }, []);
-  // The toolbar follows the UI language; the sheet's own printed art does not.
+  // The toolbar and the vector sheet both follow the UI language.
   return <PrintedBoard locale={ieLocale()}/>;
 };
 

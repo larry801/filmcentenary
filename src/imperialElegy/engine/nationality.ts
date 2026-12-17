@@ -102,14 +102,15 @@ const MINORITY_POWER_NAMES: Readonly<Record<string, string>> = {
 };
 
 const NATIONALITY_LABELS_ZH: Readonly<Record<string, string>> = {
-  Arabs: "阿拉伯", Armenians: "亚美尼亚", Belarusians: "白俄罗斯", Bosnians: "波斯尼亚",
-  Bulgarians: "保加利亚", Croats: "克罗地亚", Czechs: "捷克", Danes: "丹麦",
-  Egyptians: "埃及", Estonians: "爱沙尼亚", Finns: "芬兰", French: "法兰西",
-  Germans: "德意志", Greeks: "希腊", Hungarians: "匈牙利", Irish: "爱尔兰",
-  Italians: "意大利", Latvians: "拉脱维亚", Lithuanians: "立陶宛", Macedonians: "马其顿",
-  Palestinians: "巴勒斯坦", Poles: "波兰", Romanians: "罗马尼亚", Scots: "苏格兰",
-  Serbians: "塞尔维亚", Slovaks: "斯洛伐克", Slovenes: "斯洛文尼亚", Syrians: "叙利亚",
-  Ukrainians: "乌克兰", Welsh: "威尔士",
+  Arabs: "阿拉伯", Armenians: "亚美尼亚", Austrians: "奥地利", Belarusians: "白俄罗斯",
+  Bosnians: "波斯尼亚", British: "不列颠", Bulgarians: "保加利亚", Croats: "克罗地亚",
+  Czechs: "捷克", Danes: "丹麦", Egyptians: "埃及", English: "英格兰",
+  Estonians: "爱沙尼亚", Finns: "芬兰", French: "法兰西", Germans: "德意志",
+  Greeks: "希腊", Hungarians: "匈牙利", Irish: "爱尔兰", Italians: "意大利",
+  Latvians: "拉脱维亚", Lithuanians: "立陶宛", Macedonians: "马其顿",
+  Palestinians: "巴勒斯坦", Poles: "波兰", Romanians: "罗马尼亚", Russians: "俄罗斯",
+  Scots: "苏格兰", Serbians: "塞尔维亚", Slovaks: "斯洛伐克", Slovenes: "斯洛文尼亚",
+  Syrians: "叙利亚", Turks: "土耳其", Ukrainians: "乌克兰", Welsh: "威尔士",
 };
 
 export const nationalityLabel = (nationality: string, locale: "en" | "zh_CN"): string =>

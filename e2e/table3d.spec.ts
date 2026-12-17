@@ -38,6 +38,8 @@ test("the diplomatic archive keeps the 3D camera and its layers", async ({page},
     await expect(stage).toHaveAttribute("data-sheet-texture", "loaded", {timeout: 30000});
     await expect(stage).toHaveAttribute("data-faces", /^[1-9]\d*$/);
     expect(Number(await stage.getAttribute("data-map-tokens"))).toBeGreaterThan(100);
+    // The browser locale starts zh_CN: the 3D counter layers receive the Chinese captions.
+    await expect(stage).toHaveAttribute("data-counter-captions", /控制/);
     await Promise.all(counterFaces);
     const label = stage.locator(".ie-table-name").first();
     await expect(label).toBeVisible();

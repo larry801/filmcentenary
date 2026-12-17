@@ -25,6 +25,9 @@ const SANS = "'Helvetica Neue', Arial, sans-serif";
 const PAPER_FILL = "#efe6d2";
 const PAPER_EDGE = "#b9a786";
 
+type BoardLocale = "en" | "zh_CN";
+const tr = (locale: BoardLocale, en: string, zh: string): string => locale === "zh_CN" ? zh : en;
+
 const POWER_COLOR = (power: Power): string => POWER_DEFS[power].color;
 const POWER_DARK = (power: Power): string => POWER_DEFS[power].dark;
 
@@ -45,7 +48,7 @@ const toRect = (box: number[] | undefined) => {
   return {x: x0, y: y0, width: x1 - x0, height: y1 - y0};
 };
 
-const SpaceMarker = ({space}: {space: SpaceDef}) => {
+const SpaceMarker = ({space, locale}: {space: SpaceDef; locale: BoardLocale}) => {
   const r = markerRadius(space);
   const fill = controlColor(space.control);
   const dark = controlDark(space.control);
@@ -118,11 +121,11 @@ const SpaceMarker = ({space}: {space: SpaceDef}) => {
 
       {/* A key space prints the key/territory distinction as a small tab. */}
       {space.keyType === "colonial" && (
-        <text x={r * 1.15} y={-r * 0.55} textAnchor="middle" fontFamily={SANS} fontSize={14}
-          fontWeight={700} fill="#4a3a22">COL</text>
+        <text x={r * 1.15} y={-r * 0.55} textAnchor="middle" fontFamily={SANS} fontSize={locale === "zh_CN" ? 12 : 14}
+          fontWeight={700} fill="#4a3a22">{tr(locale, "COL", "殖民")}</text>
       )}
 
-      <PrintedNameplate name={space.name} y={r + 14}/>
+      <PrintedNameplate name={locale === "zh_CN" ? space.nameZh ?? space.name : space.name} y={r + 14}/>
     </g>
   );
 };
@@ -145,16 +148,23 @@ const chartTitle = (x: number, y: number, text: string, size = 38, anchor: "star
     textAnchor={anchor} letterSpacing={0.5}>{text}</text>
 );
 
-const BuildBox = () => {
+const BuildBox = ({locale}: {locale: BoardLocale}) => {
   const columns: {
     title: string[];
     rows?: string[];
-    note?: string;
+    note?: string[];
     red?: number[];
-  }[] = [
+  }[] = locale === "zh_CN" ? [
+    {title: ["低地国家", "与丹麦"], rows: ["比利时", "荷兰", "丹麦"]},
+    {title: ["德意志"], rows: ["汉诺威", "萨克森", "巴伐利亚"]},
+    {title: ["波兰"], note: ["建造两支", "军团步骤", "[22.7]"]},
+    {title: ["意大利"], rows: ["皮埃蒙特", "撒丁尼亚", "托斯卡纳 (1)", "两西西里王国"], red: [2]},
+    {title: ["巴尔干"], rows: ["波斯尼亚 (1)", "塞尔维亚 (1)", "保加利亚 (1)", "希腊", "罗马尼亚 (1)"], red: [0, 1, 2, 4]},
+    {title: ["非欧洲"], rows: ["埃及", "卡扎尔波斯", "日本*"]},
+  ] : [
     {title: ["Low", "Countries", "& Denmark"], rows: ["BELGIUM", "NETHERLANDS", "DENMARK"]},
     {title: ["Germany"], rows: ["HANOVER", "SAXONY", "BAVARIA"]},
-    {title: ["Poland"], note: "Builds two army steps [22.7]"},
+    {title: ["Poland"], note: ["Builds two", "army steps", "[22.7]"]},
     {title: ["Italy"], rows: ["PIEDMONT", "SARDINIA", "TUSCANY (1)", "KINGDOM OF", "THE TWO SICILIES"], red: [2]},
     {title: ["Balkans"], rows: ["BOSNIA (1)", "SERBIA (1)", "BULGARIA (1)", "GREECE", "ROMANIA (1)"], red: [0, 1, 2, 4]},
     {title: ["Non", "European"], rows: ["EGYPT", "QAJAR PERSIA", "JAPAN*"]},
@@ -166,7 +176,7 @@ const BuildBox = () => {
   return (
     <Panel x={1105} y={638} w={width} h={height}>
       <text transform={`translate(55 ${height - 34}) rotate(-90)`} fontFamily={BOARD_FONT}
-        fontSize={30} fontWeight={700} fill="#2b241a" letterSpacing={1}>END PHASE BUILD BOX</text>
+        fontSize={30} fontWeight={700} fill="#2b241a" letterSpacing={1}>{tr(locale, "END PHASE BUILD BOX", "结束阶段建造框")}</text>
       {columns.map((column, index) => {
         const x = left + index * colWidth;
         return (
@@ -174,18 +184,18 @@ const BuildBox = () => {
             {index > 0 && <line x1={x} y1={12} x2={x} y2={height - 14} stroke="#6a573b" strokeWidth={2}/>}
             {column.title.map((line, lineIndex) => (
               <text key={line} x={x + colWidth / 2} y={40 + lineIndex * 25} textAnchor="middle"
-                fontFamily={BOARD_FONT} fontSize={19} fontWeight={700} fill="#33291d">{line}</text>
+                fontFamily={BOARD_FONT} fontSize={locale === "zh_CN" ? 21 : 19} fontWeight={700} fill="#33291d">{line}</text>
             ))}
             {column.note && (
               <text x={x + colWidth / 2} y={150} textAnchor="middle" fontFamily={BOARD_FONT}
-                fontSize={18} fontStyle="italic" fill="#33291d">
-                <tspan x={x + colWidth / 2} dy={0}>Builds two</tspan>
-                <tspan x={x + colWidth / 2} dy={21}>army steps</tspan>
-                <tspan x={x + colWidth / 2} dy={21}>[22.7]</tspan>
+                fontSize={locale === "zh_CN" ? 17 : 18} fontStyle="italic" fill="#33291d">
+                {column.note.map((line, lineIndex) => (
+                  <tspan key={line} x={x + colWidth / 2} dy={lineIndex === 0 ? 0 : 21}>{line}</tspan>
+                ))}
               </text>
             )}
             {column.rows?.map((row, rowIndex) => (
-              <text key={row} x={x + 14} y={151 + rowIndex * 21} fontFamily={BOARD_FONT} fontSize={16}
+              <text key={row} x={x + 14} y={151 + rowIndex * 21} fontFamily={BOARD_FONT} fontSize={locale === "zh_CN" ? 17 : 16}
                 fill={column.red?.includes(rowIndex) ? "#a32822" : "#33291d"}>• {row}</text>
             ))}
           </g>
@@ -196,52 +206,57 @@ const BuildBox = () => {
   );
 };
 
-const TurnTracks = () => {
+const TurnTracks = ({locale}: {locale: BoardLocale}) => {
   const width = 1520;
   const height = 742;
-  const decades = ["1850's", "1860's", "1870's", "1880's", "1890's", "1900's", "1910's"];
+  const decades = locale === "zh_CN"
+    ? ["1850 年代", "1860 年代", "1870 年代", "1880 年代", "1890 年代", "1900 年代", "1910 年代"]
+    : ["1850's", "1860's", "1870's", "1880's", "1890's", "1900's", "1910's"];
+  const cannotDeclare = locale === "zh_CN" ? ["不能", "宣战"] : ["Cannot", "Declare War"];
+  const crisisRoll = locale === "zh_CN" ? ["在危机表上", "掷骰"] : ["Roll on the", "Crisis table"];
   return (
     <Panel x={5580} y={3320} w={width} h={height}>
-      {chartTitle(42, 64, "Turn Track", 40)}
+      {chartTitle(42, 64, tr(locale, "Turn Track", "回合轨"), 40)}
       {decades.map((decade, index) => {
         const x = 42 + index * 196;
-        const dark = index === 2 || index === 4;
         return (
           <g key={decade}>
             <rect x={x} y={86} width={164} height={134} rx={26} fill="#cadba9" stroke="#a8bb88" strokeWidth={2}/>
             <text x={x + 82} y={168} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={58} fontWeight={700}
               fill="#262a1c">{index + 1}</text>
-            <text x={x + 82} y={199} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={21}
+            <text x={x + 82} y={199} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={locale === "zh_CN" ? 19 : 21}
               fill="#262a1c">{decade}</text>
             {index >= 2 && (
               <g transform={`translate(${x + 122} ${74})`}>
                 <rect width={42} height={27} rx={4} fill="#6b5a45"/>
                 <text x={21} y={19} textAnchor="middle" fontFamily={SANS} fontSize={13} fontWeight={700}
-                  fill="#f6efdd">NEW</text>
+                  fill="#f6efdd">{tr(locale, "NEW", "新")}</text>
               </g>
             )}
             {index === 2 && (
               <g transform={`translate(${x - 14} ${82})`}>
                 <rect width={36} height={48} rx={4} fill="#8d7859"/>
                 <text x={18} y={30} textAnchor="middle" fontFamily={SANS} fontSize={16} fontWeight={700}
-                  fill="#f6efdd">NG</text>
+                  fill="#f6efdd">{tr(locale, "NG", "目标")}</text>
               </g>
             )}
             {index === 4 && (
               <g transform={`translate(${x + 138} ${82})`}>
                 <rect width={36} height={48} rx={4} fill="#8d7859"/>
                 <text x={18} y={30} textAnchor="middle" fontFamily={SANS} fontSize={16} fontWeight={700}
-                  fill="#f6efdd">NG</text>
+                  fill="#f6efdd">{tr(locale, "NG", "目标")}</text>
               </g>
             )}
           </g>
         );
       })}
 
-      {chartTitle(42, 312, "Great War Turn Track", 36)}
+      {chartTitle(42, 312, tr(locale, "Great War Turn Track", "大战回合轨"), 36)}
       {["0", "1", "2", "3", "4", "5"].map((turn, index) => {
         const x = 42 + index * 240;
-        const notes = ["Opening\nmonths", "First Year\n(Trenches)", "Second Year", "Third Year", "Fourth Year", "Fifth Year"];
+        const notes = locale === "zh_CN"
+          ? ["开局\n数月", "第一年\n（战壕）", "第二年", "第三年", "第四年", "第五年"]
+          : ["Opening\nmonths", "First Year\n(Trenches)", "Second Year", "Third Year", "Fourth Year", "Fifth Year"];
         return (
           <g key={turn}>
             <rect x={x} y={330} width={208} height={132} rx={24} fill="#cadba9" stroke="#a8bb88" strokeWidth={2}/>
@@ -249,13 +264,13 @@ const TurnTracks = () => {
               fill="#262a1c">{turn}</text>
             {notes[index].split("\n").map((line, lineIndex) => (
               <text key={line} x={x + 104} y={438 + lineIndex * 17} textAnchor="middle" fontFamily={BOARD_FONT}
-                fontSize={15} fill="#262a1c">{line}</text>
+                fontSize={locale === "zh_CN" ? 16 : 15} fill="#262a1c">{line}</text>
             ))}
           </g>
         );
       })}
 
-      {chartTitle(42, 534, "World Tension Track", 36)}
+      {chartTitle(42, 534, tr(locale, "World Tension Track", "世界紧张度轨"), 36)}
       {["0", "1", "2", "3", "4", "5"].map((value, index) => {
         const x = 42 + index * 240;
         return (
@@ -265,11 +280,11 @@ const TurnTracks = () => {
               fill="#262a1c">{value}</text>
             {index === 3 && (
               <text x={x + 104} y={674} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={14}
-                fill="#262a1c">Cannot<tspan x={x + 104} dy={16}>Declare War</tspan></text>
+                fill="#262a1c">{cannotDeclare[0]}<tspan x={x + 104} dy={16}>{cannotDeclare[1]}</tspan></text>
             )}
             {index === 5 && (
               <text x={x + 104} y={674} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={14}
-                fill="#262a1c">Roll on the<tspan x={x + 104} dy={16}>Crisis table</tspan></text>
+                fill="#262a1c">{crisisRoll[0]}<tspan x={x + 104} dy={16}>{crisisRoll[1]}</tspan></text>
             )}
           </g>
         );
@@ -278,10 +293,17 @@ const TurnTracks = () => {
   );
 };
 
-const Flashpoints = () => {
+const Flashpoints = ({locale}: {locale: BoardLocale}) => {
   const width = 1923;
   const height = 470;
-  const top = [
+  const top: {label: string; keys?: string; filled?: boolean; triangle?: boolean}[] = locale === "zh_CN" ? [
+    {label: "意大利", keys: "3 个关键区", filled: true},
+    {label: "德意志", keys: "3 个关键区", filled: true},
+    {label: "巴尔干", keys: "3 个关键区"},
+    {label: "低地国家", keys: "3 个关键区"},
+    {label: "高加索"},
+    {label: "力量投射", triangle: true},
+  ] : [
     {label: "Italy", keys: "3 Keys", filled: true},
     {label: "Germany", keys: "3 Keys", filled: true},
     {label: "Balkans", keys: "3 Keys"},
@@ -289,7 +311,14 @@ const Flashpoints = () => {
     {label: "Caucasus"},
     {label: "Power Projection", triangle: true},
   ];
-  const bottom = [
+  const bottom: {label: string; keys?: string; filled?: boolean; triangle?: boolean}[] = locale === "zh_CN" ? [
+    {label: "清帝国与日本", keys: "8 个关键区", filled: true},
+    {label: "非洲", keys: "8 个关键区", filled: true},
+    {label: "中欧", keys: "2 个关键区"},
+    {label: "大博弈", keys: "5 个空间"},
+    {label: "苏伊士运河"},
+    {label: "力量投射", triangle: true},
+  ] : [
     {label: "Qing China and Japan", keys: "8 Keys", filled: true},
     {label: "Africa", keys: "8 Keys", filled: true},
     {label: "Central Europe", keys: "2 Keys"},
@@ -300,15 +329,15 @@ const Flashpoints = () => {
   const columnWidth = (width - 60) / 6;
   return (
     <Panel x={5250} y={4068} w={width} h={height}>
-      {chartTitle(34, 54, "Flashpoints", 44)}
+      {chartTitle(34, 54, tr(locale, "Flashpoints", "热点"), 44)}
       {top.map((item, index) => {
         const x = 30 + index * columnWidth;
         return (
           <g key={item.label}>
-            <text x={x + columnWidth / 2} y={88} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={24}
+            <text x={x + columnWidth / 2} y={88} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={locale === "zh_CN" ? 22 : 24}
               fontWeight={700} fill="#3a3023">{item.label}</text>
             {item.keys && (
-              <text x={x + columnWidth / 2} y={112} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={18}
+              <text x={x + columnWidth / 2} y={112} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={locale === "zh_CN" ? 16 : 18}
                 fill="#6f5c42">{item.keys}</text>
             )}
             {!item.triangle && (
@@ -318,7 +347,7 @@ const Flashpoints = () => {
             {item.triangle && (
               <g transform={`translate(${x + columnWidth / 2} 190)`}>
                 <polygon points="0,-46 42,32 -42,32" fill="#8d7859"/>
-                <text y={44} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={17} fill="#3a3023">Power Projection</text>
+                <text y={44} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={17} fill="#3a3023">{tr(locale, "Power Projection", "力量投射")}</text>
               </g>
             )}
           </g>
@@ -338,10 +367,10 @@ const Flashpoints = () => {
                 <polygon points="0,-34 32,24 -32,24" fill="#8d7859"/>
               </g>
             )}
-            <text x={x + columnWidth / 2} y={412} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={22}
+            <text x={x + columnWidth / 2} y={412} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={locale === "zh_CN" ? 20 : 22}
               fontWeight={700} fill="#3a3023">{item.label}</text>
             {item.keys && (
-              <text x={x + columnWidth / 2} y={437} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={17}
+              <text x={x + columnWidth / 2} y={437} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={locale === "zh_CN" ? 15 : 17}
                 fill="#6f5c42">{item.keys}</text>
             )}
           </g>
@@ -351,13 +380,13 @@ const Flashpoints = () => {
   );
 };
 
-const VpTrack = () => {
+const VpTrack = ({locale}: {locale: BoardLocale}) => {
   const width = 693;
   const height = 360;
   const cell = 79;
   return (
     <Panel x={6480} y={4552} w={width} h={height}>
-      {chartTitle(24, 50, "VP and Power Projection Track", 27)}
+      {chartTitle(24, 50, tr(locale, "VP and Power Projection Track", "VP 与力量投射轨"), 27)}
       {Array.from({length: 16}, (_, value) => {
         const row = value < 8 ? 0 : 1;
         const column = value % 8;
@@ -375,10 +404,16 @@ const VpTrack = () => {
   );
 };
 
-const AllianceTrack = () => {
+const AllianceTrack = ({locale}: {locale: BoardLocale}) => {
   const height = 548;
   const width = 1930;
-  const boxes = [
+  const boxes = locale === "zh_CN" ? [
+    {top: "承诺", main: "同盟国", fill: "#d9b28c"},
+    {top: "倾向", main: "同盟国", fill: "#e5c6a2"},
+    {top: "", main: "中立", fill: "#d8d1cc"},
+    {top: "倾向", main: "协约国", fill: "#b9c3d8"},
+    {top: "承诺", main: "协约国", fill: "#a9b6cf"},
+  ] : [
     {top: "COMMITTED", main: "Triple\nAlliance", fill: "#d9b28c"},
     {top: "ALIGNED", main: "Triple\nAlliance", fill: "#e5c6a2"},
     {top: "", main: "Neutral", fill: "#d8d1cc"},
@@ -391,7 +426,7 @@ const AllianceTrack = () => {
       <rect x={0} y={0} width={width} height={height} fill="#2f5b5b"/>
       <rect x={8} y={8} width={width - 16} height={height - 16} fill="none" stroke="#1e3c3c" strokeWidth={4}/>
       <text x={width / 2} y={66} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={48}
-        fontStyle="italic" fill="#f2ead7">The Alliance Track</text>
+        fontStyle="italic" fill="#f2ead7">{tr(locale, "The Alliance Track", "同盟轨")}</text>
       {boxes.map((box, index) => {
         const x = 32 + index * (boxWidth + 16);
         return (
@@ -411,9 +446,9 @@ const AllianceTrack = () => {
   );
 };
 
-const WartimeInitiative = () => (
+const WartimeInitiative = ({locale}: {locale: BoardLocale}) => (
   <Panel x={2040} y={4020} w={1160} h={300}>
-    {chartTitle(24, 50, "Wartime Initiative Order", 34)}
+    {chartTitle(24, 50, tr(locale, "Wartime Initiative Order", "战时行动顺序"), 34)}
     {[1, 2, 3, 4, 5, 6, 7].map((value, index) => (
       <g key={value}>
         <rect x={22 + index * 158} y={72} width={140} height={126} rx={8} fill="#8c806d" stroke="#5e5342" strokeWidth={3}/>
@@ -421,26 +456,26 @@ const WartimeInitiative = () => (
           fill="#f7f0de">{value}</text>
         {index === 6 && (
           <text x={92 + index * 158} y={183} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={15}
-            fill="#f7f0de">US/Italy</text>
+            fill="#f7f0de">{tr(locale, "US/Italy", "美国/意大利")}</text>
         )}
       </g>
     ))}
     <text x={24} y={238} fontFamily={BOARD_FONT} fontSize={17} fontStyle="italic" fill="#3b2e20">
-      The US and Italy always go last, in that order.
+      {tr(locale, "The US and Italy always go last, in that order.", "美国和意大利总是最后行动，顺序为美国在前、意大利在后。")}
     </text>
   </Panel>
 );
 
-const TitleCartouche = () => (
+const TitleCartouche = ({locale}: {locale: BoardLocale}) => (
   <g transform="translate(5520 4535)">
     <rect x={6} y={8} width={935} height={315} fill="rgba(46,37,26,.22)"/>
     <rect width={935} height={315} fill="#f7f0de" stroke="#d8cdb6" strokeWidth={2}/>
     <text x={42} y={110} fontFamily={BOARD_FONT} fontSize={92} fontWeight={700} fill="#3d3224"
-      letterSpacing={-2}>Imperial</text>
+      letterSpacing={-2}>{tr(locale, "Imperial", "帝国")}</text>
     <text x={42} y={210} fontFamily={BOARD_FONT} fontSize={88} fill="none" stroke="#3d3224"
-      strokeWidth={2} letterSpacing={7}>ELEGY</text>
+      strokeWidth={2} letterSpacing={7}>{tr(locale, "ELEGY", "挽歌")}</text>
     <text x={44} y={258} fontFamily={BOARD_FONT} fontSize={19} fontStyle="italic" fill="#6d5a3f">
-      The Imperial World at War · 1850–1920
+      {tr(locale, "The Imperial World at War · 1850–1920", "战争中的帝国世界 · 1850–1920")}
     </text>
     <g transform="translate(770 238)">
       <polygon points="0,-22 20,-11 20,11 0,22 -20,11 -20,-11" fill="#3d3224"/>
@@ -453,66 +488,68 @@ const TitleCartouche = () => (
 /* Printed place names and decorations */
 
 const CONTINENT_LABELS = [
-  {text: "EUROPE", x: 2470, y: 2390, size: 180, rotate: -7},
-  {text: "RUSSIA", x: 4700, y: 940, size: 250, rotate: 0},
-  {text: "ASIA", x: 6320, y: 2280, size: 240, rotate: 0},
-  {text: "AFRICA", x: 3380, y: 4380, size: 220, rotate: 0},
-  {text: "TURKEY", x: 4220, y: 3270, size: 170, rotate: -4},
-  {text: "PERSIA", x: 5220, y: 1700, size: 120, rotate: -11},
-  {text: "CHINA", x: 6180, y: 1510, size: 190, rotate: 0},
-  {text: "ARABIAN PENINSULA", x: 4710, y: 3980, size: 105, rotate: -2},
-  {text: "NORTH AMERICA", x: 790, y: 2310, size: 78, rotate: 0},
+  {text: "EUROPE", zh: "欧洲", x: 2470, y: 2390, size: 180, rotate: -7},
+  {text: "RUSSIA", zh: "俄罗斯", x: 4700, y: 940, size: 250, rotate: 0},
+  {text: "ASIA", zh: "亚洲", x: 6320, y: 2280, size: 240, rotate: 0},
+  {text: "AFRICA", zh: "非洲", x: 3380, y: 4380, size: 220, rotate: 0},
+  {text: "TURKEY", zh: "土耳其", x: 4220, y: 3270, size: 170, rotate: -4},
+  {text: "PERSIA", zh: "波斯", x: 5220, y: 1700, size: 120, rotate: -11},
+  {text: "CHINA", zh: "中国", x: 6180, y: 1510, size: 190, rotate: 0},
+  {text: "ARABIAN PENINSULA", zh: "阿拉伯半岛", x: 4710, y: 3980, size: 105, rotate: -2},
+  {text: "NORTH AMERICA", zh: "北美洲", x: 790, y: 2310, size: 78, rotate: 0},
 ] as const;
 
 const SEA_LABELS = [
-  {text: "NORTH ATLANTIC OCEAN", x: 750, y: 1760, size: 52, rotate: -6},
-  {text: "SOUTH ATLANTIC OCEAN", x: 720, y: 4050, size: 48, rotate: 3},
-  {text: "BALTIC SEA", x: 2820, y: 1010, size: 46, rotate: -8},
-  {text: "MEDITERRANEAN SEA", x: 2420, y: 3260, size: 46, rotate: -4},
-  {text: "BLACK SEA", x: 4160, y: 2890, size: 40, rotate: 0},
-  {text: "INDIAN OCEAN", x: 5570, y: 2450, size: 52, rotate: -6},
-  {text: "PACIFIC OCEAN", x: 6460, y: 2530, size: 46, rotate: -8},
-  {text: "SOUTH & CENTRAL PACIFIC OCEAN", x: 6800, y: 3220, size: 36, rotate: -4},
+  {text: "NORTH ATLANTIC OCEAN", zh: "北大西洋", x: 750, y: 1760, size: 52, rotate: -6},
+  {text: "SOUTH ATLANTIC OCEAN", zh: "南大西洋", x: 720, y: 4050, size: 48, rotate: 3},
+  {text: "BALTIC SEA", zh: "波罗的海", x: 2820, y: 1010, size: 46, rotate: -8},
+  {text: "MEDITERRANEAN SEA", zh: "地中海", x: 2420, y: 3260, size: 46, rotate: -4},
+  {text: "BLACK SEA", zh: "黑海", x: 4160, y: 2890, size: 40, rotate: 0},
+  {text: "INDIAN OCEAN", zh: "印度洋", x: 5570, y: 2450, size: 52, rotate: -6},
+  {text: "PACIFIC OCEAN", zh: "太平洋", x: 6460, y: 2530, size: 46, rotate: -8},
+  {text: "SOUTH & CENTRAL PACIFIC OCEAN", zh: "南太平洋与中太平洋", x: 6800, y: 3220, size: 36, rotate: -4},
 ] as const;
 
-const FlashpointLabels = () => (
+const FlashpointLabels = ({locale}: {locale: BoardLocale}) => (
   <g fontFamily={BOARD_FONT} fill="#8d3f2d" opacity={0.62} pointerEvents="none">
     {[
-      {text: "LOW COUNTRIES", x: 1710, y: 1595, rotate: -24},
-      {text: "GERMANY", x: 2350, y: 1635, rotate: -20},
-      {text: "CENTRAL EUROPE", x: 3370, y: 1730, rotate: 54},
-      {text: "ITALY", x: 2220, y: 2810, rotate: 0},
-      {text: "BALKANS", x: 3150, y: 2820, rotate: -38},
-      {text: "AFRICA", x: 2570, y: 3750, rotate: 0},
-      {text: "CAUCASUS", x: 4880, y: 2380, rotate: -6},
-      {text: "THE GREAT GAME", x: 5410, y: 1050, rotate: -10},
-      {text: "CHINA & JAPAN", x: 6150, y: 1160, rotate: -16},
+      {text: "LOW COUNTRIES", zh: "低地国家", x: 1710, y: 1595, rotate: -24},
+      {text: "GERMANY", zh: "德意志", x: 2350, y: 1635, rotate: -20},
+      {text: "CENTRAL EUROPE", zh: "中欧", x: 3370, y: 1730, rotate: 54},
+      {text: "ITALY", zh: "意大利", x: 2220, y: 2810, rotate: 0},
+      {text: "BALKANS", zh: "巴尔干", x: 3150, y: 2820, rotate: -38},
+      {text: "AFRICA", zh: "非洲", x: 2570, y: 3750, rotate: 0},
+      {text: "CAUCASUS", zh: "高加索", x: 4880, y: 2380, rotate: -6},
+      {text: "THE GREAT GAME", zh: "大博弈", x: 5410, y: 1050, rotate: -10},
+      {text: "CHINA & JAPAN", zh: "中国与日本", x: 6150, y: 1160, rotate: -16},
     ].map((label) => (
-      <text key={label.text} x={label.x} y={label.y} fontSize={40} letterSpacing={7}
-        transform={`rotate(${label.rotate} ${label.x} ${label.y})`}>{label.text}</text>
+      <text key={label.text} x={label.x} y={label.y} fontSize={locale === "zh_CN" ? 36 : 40} letterSpacing={locale === "zh_CN" ? 4 : 7}
+        transform={`rotate(${label.rotate} ${label.x} ${label.y})`}>{locale === "zh_CN" ? label.zh : label.text}</text>
     ))}
   </g>
 );
 
-const NavalBox = ({id}: {id: SpaceId}) => {
+const NavalBox = ({id, locale}: {id: SpaceId; locale: BoardLocale}) => {
   const space = SPACES[id];
   const box = NAVAL_PLATES[id];
   if (!space || !box) return null;
   const [x, y, w, h] = box;
-  const name = space.name.toUpperCase();
+  const name = locale === "zh_CN" ? space.nameZh ?? space.name : space.name.toUpperCase();
   const color = id === "north-atlantic" ? "#b8a34c" : "#3d6d8a";
   // Wide, short plates print the title on two lines and put the anchor in the
   // body; tall Atlantic and Pacific plates stack title over anchor.
   const compact = w > h * 1.4;
-  const bare = name.replace(/ BOX$/, "");
+  const lines = locale === "zh_CN"
+    ? name.length > 8 ? [name.replace(/海域$/, ""), "海域"] : [name]
+    : compact
+      ? [name.replace(/ BOX$/, ""), "BOX"]
+      : name.includes("SOUTH & CENTRAL")
+        ? ["SOUTH & CENTRAL", "PACIFIC OCEAN", "BOX"]
+        : name.split(" ");
+  const longest = Math.max(...lines.map((line) => line.length));
   const titleSize = compact
-    ? Math.min(44, (w - 80) / Math.max(8, bare.length) / 0.58)
-    : name.length > 24 ? 38 : name.length > 16 ? 44 : 50;
-  const lines = compact
-    ? [bare, "BOX"]
-    : name.includes("SOUTH & CENTRAL")
-      ? ["SOUTH & CENTRAL", "PACIFIC OCEAN", "BOX"]
-      : name.split(" ");
+    ? Math.min(44, (w - 80) / Math.max(8, longest) / (locale === "zh_CN" ? 1 : 0.58))
+    : longest > 24 ? 38 : longest > 16 ? 44 : 50;
   const lineStep = titleSize * 0.9;
   const headerHeight = 32 + lines.length * lineStep;
   const firstBaseline = 22 + titleSize * 0.8;
@@ -531,9 +568,9 @@ const NavalBox = ({id}: {id: SpaceId}) => {
         <Anchor size={Math.min(w, h - headerHeight) * 0.23} color={color}/>
       </g>
       {id === "indian-ocean" && (
-        <text x={w / 2} y={h - 58} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={18}
-          fontStyle="italic" fill="#4a3e2c">Connects to Eastern Mediterranean
-          <tspan x={w / 2} dy={21}>after Suez Canal</tspan></text>
+        <text x={w / 2} y={h - 58} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={locale === "zh_CN" ? 16 : 18}
+          fontStyle="italic" fill="#4a3e2c">{locale === "zh_CN" ? "经苏伊士运河" : "Connects to Eastern Mediterranean"}
+          <tspan x={w / 2} dy={21}>{locale === "zh_CN" ? "连接东地中海" : "after Suez Canal"}</tspan></text>
       )}
     </g>
   );
@@ -589,14 +626,14 @@ export interface PrintedBoardProps {
   /** Extra class for the sheet (the page uses it for print/layout). */
   className?: string;
   /**
-   * Toolbar language only: the sheet stays the printed English art, and defaults
-   * to English so the exported artefact is language-stable.
+   * Board language: the toolbar and the vector sheet both follow it. Defaults to
+   * English so an exported artefact stays language-stable when no locale is given.
    */
-  locale?: "en" | "zh_CN";
+  locale?: BoardLocale;
 }
 
 export const PrintedBoard = ({className = "", locale = "en"}: PrintedBoardProps) => {
-  const bi = (en: string, zh: string): string => (locale === "zh_CN" ? zh : en);
+  const bi = (en: string, zh: string): string => tr(locale, en, zh);
   const svgRef = React.useRef<SVGSVGElement | null>(null);
   const [notice, setNotice] = React.useState("");
   const [zoom, setZoom] = React.useState(1);
@@ -731,17 +768,18 @@ export const PrintedBoard = ({className = "", locale = "en"}: PrintedBoardProps)
                 {flashpoints.map((point) => <path key={point.id} d={point.d}/>)}
               </g>
             </g>
-            <FlashpointLabels/>
+            <FlashpointLabels locale={locale}/>
 
             {CONTINENT_LABELS.map((label) => (
               <text key={label.text} x={label.x} y={label.y} textAnchor="middle" fontFamily={BOARD_FONT}
                 fontSize={label.size} fontStyle="italic" fill="#a5926f" opacity={0.64}
-                letterSpacing={18} transform={`rotate(${label.rotate} ${label.x} ${label.y})`}>{label.text}</text>
+                letterSpacing={locale === "zh_CN" ? 10 : 18}
+                transform={`rotate(${label.rotate} ${label.x} ${label.y})`}>{locale === "zh_CN" ? label.zh : label.text}</text>
             ))}
             {SEA_LABELS.map((label) => (
               <text key={label.text} x={label.x} y={label.y} textAnchor="middle" fontFamily={BOARD_FONT}
                 fontSize={label.size} fontStyle="italic" fill="#4f7d80" opacity={0.55} letterSpacing={5}
-                transform={`rotate(${label.rotate} ${label.x} ${label.y})`}>{label.text}</text>
+                transform={`rotate(${label.rotate} ${label.x} ${label.y})`}>{locale === "zh_CN" ? label.zh : label.text}</text>
             ))}
 
             {/* Frontiers: the printed military network, with sea routes masked
@@ -773,38 +811,38 @@ export const PrintedBoard = ({className = "", locale = "en"}: PrintedBoardProps)
                 strokeLinecap="round" opacity={0.94}/>;
             })}
 
-            {navalBoxes.map((id) => <NavalBox key={id} id={id}/>)}
+            {navalBoxes.map((id) => <NavalBox key={id} id={id} locale={locale}/>)}
 
             {/* Charts and printed tracks, in their physical places on the sheet. */}
-            <BuildBox/>
-            <TurnTracks/>
-            <Flashpoints/>
-            <VpTrack/>
-            <AllianceTrack/>
-            <WartimeInitiative/>
-            <TitleCartouche/>
+            <BuildBox locale={locale}/>
+            <TurnTracks locale={locale}/>
+            <Flashpoints locale={locale}/>
+            <VpTrack locale={locale}/>
+            <AllianceTrack locale={locale}/>
+            <WartimeInitiative locale={locale}/>
+            <TitleCartouche locale={locale}/>
 
-            <EventBox x={1880} y={2880} lines={["Italy", "Unified?"]} number={1}/>
-            <EventBox x={2390} y={3850} lines={["Berlin", "Conference", "Played?"]} number={2}/>
-            <EventBox x={4380} y={3560} lines={["Suez", "Canal?"]}/>
+            <EventBox x={1880} y={2880} lines={locale === "zh_CN" ? ["意大利", "统一？"] : ["Italy", "Unified?"]} number={1}/>
+            <EventBox x={2390} y={3850} lines={locale === "zh_CN" ? ["柏林", "会议", "已举行？"] : ["Berlin", "Conference", "Played?"]} number={2}/>
+            <EventBox x={4380} y={3560} lines={locale === "zh_CN" ? ["苏伊士", "运河？"] : ["Suez", "Canal?"]}/>
 
             <g fontFamily={BOARD_FONT} fill="#5b4a34">
-              <text x={3900} y={3532} fontSize={22} letterSpacing={3}>OTTOMAN HOME SPACES</text>
-              <text x={1680} y={3820} fontSize={24} letterSpacing={2}>AFRICA</text>
-              <text x={1680} y={3852} fontSize={16}>2 ARMY STACKING LIMIT</text>
-              <text x={6230} y={4180} fontSize={24} letterSpacing={2}>ASIA</text>
-              <text x={6230} y={4212} fontSize={16}>2 ARMY STACKING LIMIT</text>
-              <text x={4585} y={3810} fontSize={20} letterSpacing={2}>Suez Canal</text>
-              <text x={4650} y={3840} fontSize={15} fill="#7a6a52">the gateway to the East</text>
+              <text x={3900} y={3532} fontSize={22} letterSpacing={3}>{tr(locale, "OTTOMAN HOME SPACES", "奥斯曼本土空间")}</text>
+              <text x={1680} y={3820} fontSize={24} letterSpacing={2}>{tr(locale, "AFRICA", "非洲")}</text>
+              <text x={1680} y={3852} fontSize={16}>{tr(locale, "2 ARMY STACKING LIMIT", "军团堆叠上限 2")}</text>
+              <text x={6230} y={4180} fontSize={24} letterSpacing={2}>{tr(locale, "ASIA", "亚洲")}</text>
+              <text x={6230} y={4212} fontSize={16}>{tr(locale, "2 ARMY STACKING LIMIT", "军团堆叠上限 2")}</text>
+              <text x={4585} y={3810} fontSize={20} letterSpacing={2}>{tr(locale, "Suez Canal", "苏伊士运河")}</text>
+              <text x={4650} y={3840} fontSize={15} fill="#7a6a52">{tr(locale, "the gateway to the East", "通往东方之门")}</text>
             </g>
 
             <g transform="translate(3300 3210)">
               <circle r={38} fill="#3f5b3f" stroke="#f7f0de" strokeWidth={3}/>
-              <text y={-2} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={15} fill="#f7f0de">Rule:</text>
+              <text y={-2} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={15} fill="#f7f0de">{tr(locale, "Rule:", "规则：")}</text>
               <text y={17} textAnchor="middle" fontFamily={BOARD_FONT} fontSize={16} fill="#f7f0de">3.4.1</text>
             </g>
 
-            {markers.map((space) => <SpaceMarker key={space.id} space={space}/>)}
+            {markers.map((space) => <SpaceMarker key={space.id} space={space} locale={locale}/>)}
 
             <rect {...toRect(background.paper)} fill="none" stroke={PAPER_EDGE} strokeWidth={10}/>
             <rect x={PAPER.x + 20} y={PAPER.y + 20} width={PAPER.width - 40} height={PAPER.height - 40}
