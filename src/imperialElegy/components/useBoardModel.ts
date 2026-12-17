@@ -59,6 +59,7 @@ import {
   type MoveDescription,
 } from "./moveFeedback";
 import {pendingOptionSafety} from "./pendingSafety";
+import {useRandomDiscardNotice} from "./randomDiscardNotice";
 import {pendingDeclinesItself} from "./PendingPanel";
 import {engineReasonText} from "./reasonText";
 import {landBattleBlocker, legalLandBattleTargets} from "./landBattleStatus";
@@ -1082,6 +1083,9 @@ export const useBoardModel = ({
   }, []);
   const [toast, setToast] = React.useState<ModelValues["toast"]>(null);
   const dismissToast = React.useCallback(() => setToast(null), []);
+  // The prep random discard's card is named in the seat's own log; tell the seat
+  // which card just left its hand instead of letting it vanish silently.
+  useRandomDiscardNotice(G.log, viewer, actualLocale, setToast);
 
   const doAction: DoAction = React.useCallback((fn, describe?: MoveDescription) => {
     // Only the newest control matters: an older probe must not toast after the player moved on.
