@@ -6,7 +6,9 @@
  *
  *   - rebels: `hostileOwner` (liberation-war rebels are friendly, 21.2);
  *   - players: `gwSideOfPower`, the current war's two sides, then `allied`;
- *   - the US and Italy: the 26.3 ally impulse, `gwMajorSide`, `gwNonPlayerSide`;
+ *   - the US and Italy: the 26.3 ally impulse, `gwMajorSide`, `gwNonPlayerSide`,
+ *     and — because a unified Italy fights a limited war for its player ally
+ *     (14.0/15.4.1) — `limitedWarSide` when the Great War is not active;
  *   - minors: the 32.4 declaration ledger, the war's minor lists, then the
  *     controlling player's alliance.
  */
@@ -20,6 +22,7 @@ import {
   hostileOwner,
   isMinorPowerOwner,
   isPower,
+  limitedWarSide,
   minorController,
 } from "../engine/rules";
 import {gwNonPlayerSide} from "../engine/gwNonPlayer";
@@ -65,6 +68,15 @@ export const onMySide = (
   if (typeof owner !== "string") return false;
   // 26.3: during a US/Italian impulse the controller commands that major.
   if (owner === "US" || owner === "IT") {
+    // 14.0/15.4.1: a unified Italy fights a limited war on its player ally's side
+    // (attacker or defender), so "mine" is the same side — the same question
+    // `hostileOwner` answers below the Great War. Outside such a war (or once the
+    // Great War supersedes it) the 26.3 impulse and the alliance ledger decide.
+    if (owner === "IT" && G.war !== null && G.gw?.active !== true) {
+      const italy = limitedWarSide(G.war, owner);
+      const mine = limitedWarSide(G.war, power);
+      return italy !== null && mine !== null && italy === mine;
+    }
     return gwAllyImpulseFor(G, power) === owner || majorOnMySide(G, power, owner);
   }
   if (owner.startsWith("REBEL:")) return !hostileOwner(G, power, owner, space);

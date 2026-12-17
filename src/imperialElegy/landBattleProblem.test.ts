@@ -210,6 +210,19 @@ describe("landBattleBlocker: the row explains what the player can see", () => {
       .toEqual({code: "no-enemy"});
   });
 
+  test("14.0: a unified Italy fighting beside me is not foreign", () => {
+    // The row's "why no enemy?" test is `onMySide`; before it read the limited
+    // war, an Italian army next door was named as a foreign, unattackable force
+    // even while it stood on the same side as the seat.
+    const G = wartime();
+    clearBerlinNeighbours(G);
+    placeUnit(G, "GE", "army", "berlin", 2);
+    placeUnit(G, "IT", "italianArmy", "saxony", 2);
+    G.war!.attackerMinors = ["Italy"];
+    expect(landBattleBlocker(G, "GE", "berlin", "wartime", {canAct: true, cp: 4, gw: false}))
+      .toEqual({code: "no-enemy"});
+  });
+
   test("a minor controlled by an ally is not foreign", () => {
     const G = fresh("GE");
     clearBerlinNeighbours(G);
