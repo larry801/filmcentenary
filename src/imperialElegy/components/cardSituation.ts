@@ -18,6 +18,7 @@ import type {ImperialElegyState, PendingDecision, PendingOption, Power, PowerOrM
 import {POWERS} from "../types";
 import {SPACES, spaceLabel} from "../constant/spaces";
 import {POWER_DEFS} from "../constant/powers";
+import {MINOR_POWER_HOMES} from "../constant/setup";
 import {allied, atWar, effectiveKeyType, isPower} from "../engine/rules";
 import {hasTruce} from "../engine/limitedWar";
 import {resolveCard, resolveCardDecision} from "../engine/effects";
@@ -356,7 +357,54 @@ const SITUATION_KINDS: ReadonlySet<string> = new Set([
   "treatySpace",
   // Demobilization and knockout displacement name a destination space.
   "movementDestination",
+  // 22.1/22.3: the Italian minor tables' spatial answers.
+  "italyNavalBase",
+  "italianPetition",
+  "italianInternalWar",
+  "italianNationalistWave",
+  "italyOttomanWar",
+  // 29.3: a neutral's free deployment and redeployment name spaces.
+  "gwNeutralDeploy",
+  "gwNeutralDestination",
 ]);
+
+/** 22.3.1 result 7+: "Tunisia or Libya (Tripoli and Benghazi)" as spaces. */
+const OTTOMAN_WAR_TERRITORY_SPACES: Record<string, readonly SpaceId[]> = {
+  tunisia: ["tunisia"],
+  libya: ["tripoli", "benghazi"],
+};
+
+/**
+ * The spaces a decision's options name when they are not plain space ids: an
+ * Italian minor (its home space), the Nationalist Wave's `first|second` key
+ * pairs, and the Ottoman-war territory rows. Null when the kind is not one of these.
+ */
+const pendingSpaceIds = (pending: PendingDecision): SpaceId[] | null => {
+  const ids: SpaceId[] = [];
+  const add = (id: SpaceId | null | undefined): void => {
+    if (id !== undefined && id !== null && SPACES[id] !== undefined && !ids.includes(id)) ids.push(id);
+  };
+  if (pending.kind === "italianNationalistWave" && pending.context?.stage === "keys") {
+    for (const option of pending.options) {
+      for (const part of option.id.split("|")) add(part as SpaceId);
+    }
+    return ids;
+  }
+  if (pending.kind === "italyOttomanWar") {
+    for (const option of pending.options) {
+      for (const space of OTTOMAN_WAR_TERRITORY_SPACES[option.id] ?? []) add(space);
+    }
+    return ids;
+  }
+  if (pending.kind === "italianPetition" || pending.kind === "italianInternalWar"
+    || pending.kind === "italianNationalistWave") {
+    // The option is the minor's printed name; its home space is where the board
+    // can show the markers the event would move.
+    for (const option of pending.options) add(MINOR_POWER_HOMES[option.id]);
+    return ids;
+  }
+  return null;
+};
 
 /**
  * The same block for the decision the rules are waiting on: the options the
@@ -373,7 +421,8 @@ export const pendingSituation = (
 ): CardSituation | null => {
   if (pending === null || pending === undefined || viewer === null) return null;
   if (pending.power !== viewer || !SITUATION_KINDS.has(pending.kind)) return null;
-  const targets = optionTargets(pending.options);
+  const named = pendingSpaceIds(pending);
+  const targets = named !== null && named.length > 0 ? {kind: "space" as const, ids: named} : optionTargets(pending.options);
   if (targets === null) return null;
   const group = groupFor(G, "pending", null, null, viewer, locale, targets);
   // A fixture whose `G.spaces` has no entry for the options (a hand-built state, a
