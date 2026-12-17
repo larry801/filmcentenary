@@ -12,6 +12,14 @@ import {cardDisplayNameById} from "./cardDisplay";
 const DISCARD_TITLES: Readonly<Record<string, {en: string; zh: string}>> = {
   prepStabilityDiscard: {en: "Random discard for +1 stability", zh: "随机弃牌换取 +1 稳定"},
   prepIndiaStabilityDiscard: {en: "Random discard to stabilise India", zh: "随机弃牌使印度恢复稳定"},
+  eventDiscard: {en: "Random discard", zh: "随机弃牌"},
+  empireOfTheSun: {en: "Empire of the Sun: random discard", zh: "日出之国：随机弃牌"},
+  polishRevolt: {en: "Polish Revolt: random discard", zh: "波兰起义：随机弃牌"},
+  revolution1905: {en: "Revolution of 1905: random discard", zh: "1905 年革命：随机弃牌"},
+  economicPanic: {en: "Economic Panic: random discard", zh: "经济恐慌：随机弃牌"},
+  nationalism: {en: "Nationalism: random discard", zh: "民族主义：随机弃牌"},
+  nationalistUprising: {en: "Nationalist uprising: random discard", zh: "民族起义：随机弃牌"},
+  auUnstableDiscard: {en: "Unstable Situation: random discard", zh: "动荡局势：随机弃牌"},
 };
 
 const HIDDEN_CARD = "hidden";
