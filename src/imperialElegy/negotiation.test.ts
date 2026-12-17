@@ -11,6 +11,7 @@ import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {dealProblem, dealsOf, negotiationOf, shownCardsFor} from "./engine/negotiation";
+import {ImperialElegyGameDef} from "./game";
 import {
   chooseHomeCard,
   finishNegotiation,
@@ -355,6 +356,78 @@ describe("9.1 finishing negotiation before the home card", () => {
       if (power !== "FR") expect(finishNegotiation(G, makeCtx([], power))).toBeUndefined();
     }
     expect(chooseHomeCard(G, makeCtx(), G.powers.GE.homeCards[0])).toBeUndefined();
+  });
+});
+
+describe("9.1 a solo table closes the lone human's segment", () => {
+  /** The real diplomacy `onBegin`, run the way boardgame.io runs it. */
+  const diplomacyBegin = () =>
+    (ImperialElegyGameDef.phases as unknown as Record<string, {onBegin: (G: ImperialElegyState, ctx: Ctx) => void}>)
+      .diplomacy.onBegin;
+  const soloState = (human: Power): ImperialElegyState => {
+    const G = setupImperialElegy(makeCtx([], human), {
+      bots: POWERS.filter((power) => power !== human),
+    });
+    G.phase = "prep";
+    return G;
+  };
+
+  test("the lone human opens already finished, and its home card is accepted", () => {
+    const G = soloState("AU");
+    diplomacyBegin()(G, makeCtx([], "AU"));
+    expect(G.powers.AU.flags.negotiationDone).toBe(true);
+    // The bots are still at the table until their own driver closes them, but no
+    // click is owed by the human, and once the bots are done the card is legal.
+    for (const power of POWERS) {
+      if (power !== "AU") G.powers[power].flags.negotiationDone = true;
+    }
+    expect(chooseHomeCard(G, makeCtx([], "AU"), G.powers.AU.homeCards[0])).toBeUndefined();
+  });
+
+  test("the automatic close is written to the public log with its flag", () => {
+    const G = soloState("FR");
+    diplomacyBegin()(G, makeCtx([], "FR"));
+    const entry = G.log.find((line) => line.key === "negotiationFinished");
+    expect(entry?.power).toBe("FR");
+    expect(entry?.args).toEqual({auto: true});
+  });
+
+  test("the human may still show cards and offer deals after the automatic close", () => {
+    const G = soloState("GE");
+    diplomacyBegin()(G, makeCtx([], "GE"));
+    expect(G.powers.GE.flags.negotiationDone).toBe(true);
+    G.powers.GE.hand = ["IE-A018", "IE-A019"];
+    expect(showCard(G, makeCtx([], "GE"), "IE-A018", null)).toBeUndefined();
+    expect(proposeDeal(G, makeCtx([], "GE"), "FR", 1, 0)).toBeUndefined();
+  });
+
+  test("a human table is left to negotiate, and an all-bot table is untouched", () => {
+    const humans = setupImperialElegy(makeCtx(), {bots: ["OT"]});
+    humans.phase = "prep";
+    diplomacyBegin()(humans, makeCtx());
+    for (const power of POWERS) expect(humans.powers[power].flags.negotiationDone).toBe(false);
+
+    const allBots = setupImperialElegy(makeCtx(), {bots: [...POWERS]});
+    allBots.phase = "prep";
+    diplomacyBegin()(allBots, makeCtx());
+    for (const power of POWERS) expect(allBots.powers[power].flags.negotiationDone).toBe(false);
+    expect(allBots.log.some((line) => line.key === "negotiationFinished")).toBe(false);
+  });
+
+  test("an eliminated lone human is not written a segment it cannot hold", () => {
+    const G = soloState("RU");
+    G.powers.RU.eliminated = true;
+    diplomacyBegin()(G, makeCtx([], "RU"));
+    expect(G.powers.RU.flags.negotiationDone).toBe(false);
+    expect(G.log.some((line) => line.key === "negotiationFinished")).toBe(false);
+  });
+
+  test("a dead bot does not make a two-human table look solo", () => {
+    const G = setupImperialElegy(makeCtx(), {bots: ["OT"]});
+    G.phase = "prep";
+    G.powers.OT.eliminated = true;
+    diplomacyBegin()(G, makeCtx());
+    for (const power of POWERS) expect(G.powers[power].flags.negotiationDone).toBe(false);
   });
 });
 
