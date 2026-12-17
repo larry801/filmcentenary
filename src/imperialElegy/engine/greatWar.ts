@@ -811,6 +811,7 @@ export const unifyItaly = (G: ImperialElegyState, ctx: Ctx, actor: Power): void 
     }
     G.spaces[s.id].influence = null;
     G.spaces[s.id].diplomacy = null;
+    G.spaces[s.id].diplomacyExtra = undefined;
     G.spaces[s.id].ally = null;
   }
   for (const id of Object.keys(G.units)) {

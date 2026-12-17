@@ -3,6 +3,7 @@ import React from "react";
 import {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {SPACES, neighboursOf, spaceLabel} from "../constant/spaces";
 import {effectiveKeyType, gwAllyImpulseFor, gwEntryLocked, hasLoc} from "../engine/rules";
+import {diplomacyHolders} from "../engine/foreignAffairs";
 import {polishReserveDeployer} from "../engine/poland";
 import {IEPanel} from "./theme";
 import {RuleLink} from "./RuleRef";
@@ -72,7 +73,7 @@ export const SpaceDetailPanel = (props: SpaceDetailPanelProps) => {
         <div className="ie-space-detail" data-testid="ie-space-detail">
           <h4>{locale === "zh_CN" ? selectedSpace.nameZh : selectedSpace.name} <span className="ie-muted">({selectedSpace.type})</span></h4>
           <div>
-            <strong>{t.control}:</strong> {controlLabel(t, selectedState.control, locale)} · <strong>{t.influence}:</strong> {controlLabel(t, selectedState.influence ?? null, locale)} · <strong>{t.diplomacy}:</strong> {controlLabel(t, selectedState.diplomacy ?? null, locale)} · <strong>{t.ally}:</strong> {controlLabel(t, selectedState.ally ?? null, locale)}
+            <strong>{t.control}:</strong> {controlLabel(t, selectedState.control, locale)} · <strong>{t.influence}:</strong> {controlLabel(t, selectedState.influence ?? null, locale)} · <strong>{t.diplomacy}:</strong> {diplomacyHolders(selectedState).map((power) => controlLabel(t, power, locale)).join(", ") || "—"} · <strong>{t.ally}:</strong> {controlLabel(t, selectedState.ally ?? null, locale)}
           </div>
           <div>
             <strong>{t.fort}:</strong> {selectedState.fort ? `${selectedState.fort.level} (${selectedState.fort.power})` : "—"} · <strong>{t.pacification}:</strong> {selectedState.pacification ?? 0} · <strong>{t.rebellion}:</strong> {selectedState.rebellion ? `${selectedState.rebellion.minor} (${selectedState.rebellion.step})` : "—"}

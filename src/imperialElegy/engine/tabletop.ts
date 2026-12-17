@@ -224,6 +224,7 @@ export const applyTabletopSpace = (
     if (raw !== null && !isPower(raw)) return false;
     const from = state[key] ?? null;
     state[key] = raw as Power | null;
+    if (key === "diplomacy") state.diplomacyExtra = undefined;
     note(G, actor, {scope: "space", space, field: key, from, to: raw ?? null});
     return true;
   }

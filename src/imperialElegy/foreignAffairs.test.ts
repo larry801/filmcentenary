@@ -16,6 +16,7 @@ import * as moves from "./moves";
 import {placeUnit} from "./engine/effects";
 import {hasLoc} from "./engine/rules";
 import {
+  diplomacyHolders,
   diplomacyPlacementProblem,
   influencePlacementProblem,
   minorAllianceProblem,
@@ -144,6 +145,55 @@ describe("4.6.2 the US and a unified Italy are major powers, not minor powers", 
 });
 
 describe("12.5.3 special cases", () => {
+  test("A032: the UK and FR may each keep one diplomacy marker in The South during the ACW", () => {
+    const G = game("UK", 20);
+    G.persistent.acw = true;
+    expect(diplomacyPlacementProblem(G, "the-south", "UK")).toBeNull();
+    expect(moves.placeDiplomacy(G, makeCtx("UK"), "the-south")).toBeUndefined();
+    // The second of the two is accepted instead of "already-marked".
+    expect(diplomacyPlacementProblem(G, "the-south", "FR")).toBeNull();
+    G.activePower = "FR";
+    expect(moves.placeDiplomacy(G, makeCtx("FR"), "the-south")).toBeUndefined();
+    expect(diplomacyHolders(G.spaces["the-south"])).toEqual(["UK", "FR"]);
+    // Each is capped at one, and this exception does not let another power in.
+    expect(diplomacyPlacementProblem(G, "the-south", "UK")).toBe("already-marked");
+    expect(diplomacyPlacementProblem(G, "the-south", "GE")).toBe("already-marked");
+    G.activePower = "GE";
+    G.powers.GE.flags.alreadyInfluenced = false;
+    expect(moves.placeDiplomacy(G, makeCtx("GE"), "the-south")).toBe("INVALID_MOVE");
+  });
+
+  test("A032: removing one shared marker promotes the other and restores it as the slot", () => {
+    const G = game("UK", 20);
+    G.persistent.acw = true;
+    G.spaces["the-south"].diplomacy = "UK";
+    G.spaces["the-south"].diplomacyExtra = ["FR"];
+    G.activePower = "UK";
+    expect(moves.removeInfluence(G, makeCtx("UK"), "the-south")).toBeUndefined();
+    expect(diplomacyHolders(G.spaces["the-south"])).toEqual(["FR"]);
+    expect(G.spaces["the-south"].diplomacy).toBe("FR");
+    expect(G.spaces["the-south"].diplomacyExtra).toBeUndefined();
+    G.activePower = "FR";
+    expect(moves.removeInfluence(G, makeCtx("FR"), "the-south")).toBeUndefined();
+    expect(diplomacyHolders(G.spaces["the-south"])).toEqual([]);
+    expect(G.spaces["the-south"].diplomacy).toBeNull();
+  });
+
+  test("A032: the shared exception is only in The South during the ACW", () => {
+    const G = game("UK", 20);
+    G.persistent.acw = true;
+    G.spaces["the-south"].diplomacy = "UK";
+    // Another minor space still follows 12.5.3's one-player rule.
+    G.spaces.greece.diplomacy = "UK";
+    expect(diplomacyPlacementProblem(G, "greece", "FR")).toBe("already-marked");
+    // Without the ACW, The South keeps its ordinary marker block.
+    delete G.persistent.acw;
+    expect(diplomacyPlacementProblem(G, "the-south", "FR")).toBe("already-marked");
+    expect(diplomacyPlacementProblem(G, "the-south", "UK")).toBe("already-marked");
+    G.spaces["the-south"].diplomacy = null;
+    expect(diplomacyPlacementProblem(G, "the-south", "FR")).toBe("the-south");
+  });
+
   test("Qing China's spaces are barred outright", () => {
     for (const space of ["shanghai", "manchuria", "shandong-peninsula", "guangzhou"]) {
       expect(diplomacyPlacementProblem(game("GE"), space)).toBe("qing-china");

@@ -109,6 +109,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   supportDenied: {key: "supportDenied", power: "GE", args: {space: "bavaria", battle: "paris"}},
   acwRoll: {key: "acwRoll", args: {roll: 4, drm: 2, total: 6, independent: true}},
   csaAlly: {key: "csaAlly", power: "UK", args: {space: "the-south"}},
+  acwTie: {key: "acwTie", args: {tied: "UK,FR", rounds: "UK:3/FR:3 | UK:5/FR:2", winner: "UK"}},
   quagmire: {key: "quagmire", power: "GE", args: {space: "south-africa", pacifier: "UK"}},
   dreadnoughtBonus: {key: "dreadnoughtBonus", power: "GE", args: {space: "berlin"}},
   uprisingIgnored: {key: "uprisingIgnored", power: "UK", args: {card: "IE-A023"}},
