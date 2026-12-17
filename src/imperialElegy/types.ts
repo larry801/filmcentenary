@@ -1211,6 +1211,14 @@ export interface PendingDecision {
   promptZh?: string;
   /** Prompt arguments, public. */
   promptArgs?: Record<string, unknown>;
+  /**
+   * Optional public detail lines printed under the prompt: what each choice does,
+   * step by step (e.g. the six printed Franco-Prussian adjustments).  They carry
+   * no hidden information and every viewer reads them, not only the decider.
+   */
+  details?: string[];
+  /** Localized `details`; a decision that ships both languages sets this too. */
+  detailsZh?: string[];
   /** Legal options.  Sensitive options are filtered in playerView. */
   options: PendingOption[];
   /** Opaque context needed to resume the interrupted action. */

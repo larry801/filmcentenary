@@ -73,7 +73,7 @@ p. 4，4 回合（3–6）。WTT 1；苏伊士运河已通航；意大利已统�
 3. **移除卡牌**：`removedCards` 按印刷英文名列出，开局放入 `G.removed`。
 4. **NG**：开局抽 3 留 1（GE 抽 2）；结束阶段在回合 3、5 抽，GE 抽 2。
 5. **AU 目标牌堆编辑**：`goalDeck: [{power: "AU", add: "NG-31", removeOneOf: ["NG-29","NG-30"]}]`；`goalsForPower("AU", "s1870")` 纳入第九张目标，`applyGoalDeckEdits` 放入牌堆，二选一通过 `scenarioGoalChoice` pending 交给 AU。
-6. **普法战争**（可选，在回合 3 准备阶段之前）：`special.francoPrussianWar`。FR 通过 `francoPrussianConcession` pending 回答；认输时 `applyFrancoPrussianConcession` 逐条执行印刷 6 步：
+6. **普法战争**（可选，在回合 3 准备阶段之前）：`special.francoPrussianWar`。FR 通过 `francoPrussianConcession` pending 回答；该 pending 的 `details`/`detailsZh` 由 `engine/scenarioSetup.ts#francoPrussianConcessionDetails` 生成，逐条列出印刷 6 步，面板在提示语下方以两种语言显示（观战者同样可见），避免只看到“认输/开战”而没有后果。认输时 `applyFrancoPrussianConcession` 逐条执行印刷 6 步：
    1. GE 取得 Alsace-Lorraine/Bavaria/Saxony，消灭 Saxon+Bavarian 军队与两个 GE EC，1 个 GE 常备军降级，记录 GE 关键区 10，+1 卡标记，GE–FR 停战 2 回合；
    2. FR 在 Alsace-Lorraine 的单位被推离，消灭 2 个常备军 + 1 个 EC，记录 FR 关键区 8，−1 卡标记；
    3. 同盟轨道：GE → Triple Alliance (uncommitted)，FR → committed TE；
