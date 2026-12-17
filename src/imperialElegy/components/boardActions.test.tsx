@@ -371,7 +371,7 @@ describe("next step", () => {
     expect(stepFor(modelFor(game, "FR"))).toMatchObject({status: "waiting", actor: "GE"});
   });
 
-  test("phone CP guidance opens half-height Orders once and keeps the move untouched", () => {
+  test("phone CP guidance uses the dock's Orders tab and keeps the move untouched", () => {
     const model = modelFor(fresh("GE", 3));
     const {core} = model;
     core.isPhone = true;
@@ -379,7 +379,9 @@ describe("next step", () => {
     core.setTrayOpen = jest.fn();
     core.setTrayExpanded = jest.fn();
     expect(stepFor(model)).toMatchObject({actor: "GE", text: "3 CP left. Choose an action"});
-    click(<BoardLayout model={model}/>, "ie-next-shortcut");
+    // The dock already has the Orders tab, so the guide prints no second button.
+    expect(byTestId(<BoardLayout model={model}/>, "ie-next-shortcut")).toBeUndefined();
+    click(<BoardLayout model={model}/>, "ie-mobile-tab-orders");
     expect(core.setMobileTab).toHaveBeenCalledWith("orders");
     expect(core.setTrayOpen).toHaveBeenCalledWith(true);
     expect(core.setTrayExpanded).toHaveBeenCalledWith(false);

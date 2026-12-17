@@ -160,16 +160,30 @@
 @media (max-width: 767px) {
   .ie-board .ie-next-bar {
     grid-template-columns: minmax(0, 1fr) auto;
-    padding: 3px 6px;
+    padding: 2px 6px;
+    gap: 6px;
     font-size: 14px;
     line-height: 19px;
     max-height: max(106px, 20dvh);
   }
   /* The copy and its details disclosure share one line, and the two usual
-     controls sit side by side: the bar stays around 51 px on a 390 px screen
+     controls sit side by side: the bar stays under 50 px at 390 and 320 px
      instead of stacking two 44 px rows (it used to be 99 px). */
   .ie-next-copy { flex-direction: row; align-items: flex-start; gap: 4px; }
-  .ie-next-copy > div { flex: 1 1 auto; min-width: 0; }
+  /* Headline over summary, each on the copy column's full width: the sentence
+     never shares a line with the headline, so at 320 px it reads whole in one
+     line (two when it wraps) and the bar stays 49 px. */
+  .ie-next-copy > div { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+  .ie-next-copy > div > strong { flex: 0 0 auto; }
+  .ie-next-copy [data-testid="ie-dock-summary"] {
+    min-width: 0;
+    max-width: 100%;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
   .ie-next-bar:has(.ie-next-more) .ie-next-copy { min-height: 0; }
   .ie-next-copy strong { font-size: 14px; }
   /* The masthead already names the seat, so the actor would only repeat it. */
@@ -178,9 +192,12 @@
      and the details dialog's title. */
   .ie-next-more { width: 44px; min-width: 44px; max-width: none; min-height: 44px; padding: 0; justify-content: center; }
   .ie-next-more-label { display: none; }
-  .ie-next-controls { width: clamp(108px, 44vw, 172px); gap: 4px; align-content: center; }
-  .ie-next-controls .ie-btn { flex: 1 1 calc(50% - 2px); font-size: 14px; padding: 3px 4px; }
-  .ie-board .ie-track-strip { height: calc(48px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 4px 0; gap: 4px; }
+  /* The controls take only the width their buttons need, so the copy keeps the
+     room for a plain sentence (a `clamp` width made the 50/50 buttons stretch
+     and the copy wrap). */
+  .ie-next-controls { width: auto; flex: 0 0 auto; gap: 3px; align-content: center; }
+  .ie-next-controls .ie-btn { flex: 0 0 auto; font-size: 13px; padding: 3px 6px; }
+  .ie-board .ie-track-strip { height: calc(44px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 4px 0; gap: 4px; }
   .ie-track-step button:not([aria-current]), .ie-track-strip .ie-round-btn[aria-pressed], .ie-atlas-shortcuts { display: none; }
   .ie-track-step button[aria-current] { padding: 0; min-width: 44px; font-size: 13px; }
   .ie-track-step button::before { display: none; }
@@ -189,9 +206,24 @@
   .ie-track-decade-turn { display: none; }
   .ie-track-strip .ie-track-cp { font-size: 12px; gap: 2px; padding: 0 3px; }
   .ie-track-strip .ie-track-cp b { font-size: 14px; }
-  .ie-track-menu .ie-seat-strip { display: grid; grid-template-columns: 1fr 1fr; height: auto; }
-  .ie-track-menu .ie-seat-tab { min-height: 44px; padding: 3px; white-space: normal; }
+  /* `flex: none` matters: the strip is a flex item of the scrolling ☰ menu and
+     with its default `0 1 auto` it shrank to 6 px, clipping all six 44 px seats. */
+  .ie-track-menu .ie-seat-strip { display: grid; grid-template-columns: 1fr 1fr; height: auto; flex: none; }
+  .ie-track-menu .ie-seat-tab { min-height: 44px; padding: 3px 6px; white-space: normal; }
   .ie-track-menu :is(.ie-seat-index, .ie-seat-state, .ie-seat-figures) { display: none; }
+  /* The strip row's clipped name comes back here: the menu's two-column grid
+     has the width, and a seat reads as "FR 法国" rather than a bare code. */
+  .ie-track-menu .ie-seat-name {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    border: 0;
+  }
   .ie-mobile-body .ie-turn-panel { flex: 1 1 auto; }
   .ie-table .ie-mobile-bar .ie-mobile-tab { min-width: 44px; min-height: 44px; padding: 0 1px; font-size: 12px; }
   .ie-table .ie-mobile-body .ie-turn-body { scrollbar-gutter: auto; }
@@ -531,6 +563,65 @@
   .ie-mobile-dock .ie-tray-toggle,
   .ie-mobile-dock .ie-tray-expand,
   .ie-mobile-dock .ie-tray-decision-line { display: none; }
+
+  /* The hand head on a phone: one 44 px row plus the hint, not the desktop
+     three-line ledger.  The rule link keeps its 44 px question-mark target and
+     drops the chart's name (still its accessible name); the CP chips scroll
+     sideways instead of wrapping; the hint ellipsizes with the full sentence
+     in its title.  Head: 79 px -> 67 px (44 px row + one hint line). */
+  .ie-mobile-dock .ie-tray-head {
+    flex-basis: auto;
+    flex-wrap: wrap;
+    row-gap: 0;
+    min-height: 44px;
+    padding: 0 6px;
+  }
+  .ie-mobile-dock .ie-tray-head .ie-rule-ref-btn { flex: 0 0 auto; min-width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .ie-mobile-dock .ie-tray-head .ie-rule-ref-rule { display: none; }
+  .ie-mobile-dock .ie-tray-head .ie-tray-count { flex: 0 0 auto; }
+  .ie-mobile-dock .ie-tray-head .ie-hand-meta {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ie-mobile-dock .ie-tray-head .ie-hand-meta::-webkit-scrollbar { display: none; }
+  .ie-mobile-dock .ie-tray-head .ie-hand-hint {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin-left: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Orders: the page tab row loses its outer padding (50 -> 44 px), the
+     optional-choice blocks and the stability preview tighten up so the
+     title, the button and the first card fit the half-height body together. */
+  .ie-mobile-dock .ie-orders-nav { padding: 0; gap: 4px; }
+  .ie-mobile-dock .ie-dock-choice { padding: 4px 8px; }
+  .ie-mobile-dock .ie-stability-hand { padding: 4px 6px; margin-top: 4px; }
+  .ie-mobile-dock .ie-stability-hand-list { max-height: 88px; gap: 3px; }
+  .ie-mobile-dock .ie-stability-hand-card { padding: 1px 5px; }
+  /* The preview's note repeats the block's own hint below it; one copy of the
+     rule is enough on a phone. */
+  .ie-mobile-dock .ie-stability-hand .ie-hint { display: none; }
+  /* The block's hint keeps its rule in two lines, the whole sentence in `title`. */
+  .ie-mobile-dock .ie-dock-choice > .ie-hint {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .ie-mobile-dock .ie-turn-body { gap: 6px; padding: 6px; }
+
+  /* Player panel: one step tighter so 320 px stays a single column. */
+  .ie-mobile-dock .ie-feature-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 3px; }
+  .ie-mobile-dock[data-tab="panel"] .ie-player-mat .ie-feature-grid {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  }
+  .ie-mobile-dock .ie-mat { padding: 4px 6px; }
 
   /* A log card is a small inline chip, so on a phone it gets a taller visual
      box (32 px) and 4 px of extra horizontal breathing room instead of the

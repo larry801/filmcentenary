@@ -424,7 +424,9 @@ export const MapPanel = ({
             <Icon name="search" size={16}/>
             <span className="ie-view-find-label">{bi(locale, "Find space", "查找空间")}</span>
           </button>
-          {onToggleFullscreen !== undefined && (
+          {/* A phone keeps the framing bar at two chips (view, find) and puts
+              full screen in the view menu; the other widths keep it here. */}
+          {onToggleFullscreen !== undefined && !phone && (
             <button
               type="button"
               className={`ie-view-chip ie-view-fullscreen${fullscreen ? " selected" : ""}`}
@@ -538,6 +540,23 @@ export const MapPanel = ({
                     onClick={toggleLabels}
                   >
                     {bi(locale, "Labels", "地名图层")}
+                  </button>
+                )}
+                {phone && onToggleFullscreen !== undefined && (
+                  <button
+                    type="button"
+                    className={`ie-view-chip ie-view-fullscreen-menu${fullscreen ? " selected" : ""}`}
+                    data-testid="ie-map-fullscreen-menu"
+                    aria-pressed={fullscreen}
+                    title={fullscreen
+                      ? bi(locale, "Exit full screen (Esc)", "退出全屏（Esc）")
+                      : bi(locale, "Full-screen map", "全屏地图")}
+                    onClick={chooseAndClose(onToggleFullscreen)}
+                  >
+                    <Icon name={fullscreen ? "minimize" : "maximize"} size={16}/>
+                    {fullscreen
+                      ? bi(locale, "Exit full screen", "退出全屏")
+                      : bi(locale, "Full screen", "全屏")}
                   </button>
                 )}
               </div>

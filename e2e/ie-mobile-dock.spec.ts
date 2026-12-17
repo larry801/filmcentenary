@@ -19,9 +19,12 @@ test("the turn guide explains prep without moving the map or submitting Ready", 
     await expect(more).toBeFocused();
     await more.tap();
     await guide.getByTestId("ie-next-close").tap();
-    await guide.getByTestId("ie-next-shortcut").tap();
-    await expect(page.getByTestId("ie-mobile-dock")).toHaveAttribute("data-open", "true");
+    // The dock already offers Orders, so the guide no longer repeats it as a
+    // shortcut on a phone; the tab is the way in.
     await expect(guide.getByTestId("ie-next-shortcut")).toHaveCount(0);
+    await page.getByTestId("ie-mobile-tab-orders").tap();
+    await expect(page.getByTestId("ie-mobile-dock")).toHaveAttribute("data-open", "true");
+    await expect(page.getByTestId("ie-mobile-dock")).toHaveAttribute("data-tab", "orders");
     await expect(guide.getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
     expect(await map.getAttribute("data-k")).toEqual(zoom);
 });
@@ -143,7 +146,10 @@ test("the phone strip still reports World Tension", async ({page}) => {
 
 test("the full-screen exit is a 44 px target", async ({page}) => {
     await page.goto("/localIE");
-    await page.getByTestId("ie-map-fullscreen").tap();
+    // The phone's entry is the view menu's row; the framing bar keeps two chips.
+    await expect(page.getByTestId("ie-map-fullscreen")).toHaveCount(0);
+    await page.getByTestId("ie-map-menu").tap();
+    await page.getByTestId("ie-map-fullscreen-menu").tap();
     const exit = page.getByTestId("ie-map-fullscreen-exit");
     await expect(exit).toBeVisible();
     const box = (await exit.boundingBox())!;
@@ -192,7 +198,10 @@ test("the panel's two pages remember their own scroll", async ({page}) => {
 for (const fullscreen of [false, true]) {
     test(`the dock stays in reach and leaves room for the map (fullscreen=${fullscreen})`, async ({page}) => {
         await page.goto("/localIE");
-        if (fullscreen) await page.getByTestId("ie-map-fullscreen").tap();
+        if (fullscreen) {
+            await page.getByTestId("ie-map-menu").tap();
+            await page.getByTestId("ie-map-fullscreen-menu").tap();
+        }
 
         const dock = page.getByTestId("ie-mobile-dock");
         const toggle = dock.getByTestId("ie-mobile-toggle");
