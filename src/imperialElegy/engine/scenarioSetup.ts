@@ -124,8 +124,8 @@ export const FRANCO_PRUSSIAN_STEPS: FrancoPrussianAdjustment[] = [
       "and both GE ECs. 1 GE standing army takes a step loss. Set GE territorial keys to 10. Gain a +1 card " +
       "marker. Gain a 2 turn FR truce marker.",
     textZh:
-      "德国：获得阿尔萨斯-洛林、巴伐利亚与萨克森的控制权。消灭萨克森与巴伐利亚军团以及 2 个德国远征军。" +
-      "1 个德国常备军团承受 1 次减员。德国领土关键区设为 10。获得 +1 抽牌标记。获得 1 个为期 2 回合的对法停战标记。",
+      "德国：获得阿尔萨斯-洛林、巴伐利亚与萨克森的控制权。消灭萨克森与巴伐利亚军团以及 2 个德国精英军。" +
+      "1 个德国军团承受 1 次步骤损失。德国领土关键区设为 10。获得 +1 抽牌标记。获得 1 个为期 2 回合的对法停战标记。",
   },
   {
     step: 2,
@@ -133,7 +133,7 @@ export const FRANCO_PRUSSIAN_STEPS: FrancoPrussianAdjustment[] = [
       "FR: displace any units in Alsace-Lorraine. eliminate 2 FR standing armies and 1 EC. Set FR territorial " +
       "keys to 8. Gain a -1 card marker. Gain a 2 turn GE truce marker.",
     textZh:
-      "法国：移走阿尔萨斯-洛林内的任意单位。消灭 2 个法国常备军团与 1 个远征军。法国领土关键区设为 8。" +
+      "法国：移走阿尔萨斯-洛林内的任意单位。消灭 2 个法国军团与 1 个精英军。法国领土关键区设为 8。" +
       "获得 -1 抽牌标记。获得 1 个为期 2 回合的对德停战标记。",
   },
   {
@@ -142,22 +142,22 @@ export const FRANCO_PRUSSIAN_STEPS: FrancoPrussianAdjustment[] = [
       "Alliance Track: place GE in the Triple Alliance (uncommitted) and FR in the committed box of the " +
       "Triple Entente. All other players' markers remain in the neutral box.",
     textZh:
-      "同盟轨道：将德国放入同盟国（未承诺）格，将法国放入协约国的承诺格。其他所有玩家的标记保留在中立格。",
+      "同盟轨道：将德国放入同盟国倾向框，将法国放入协约国承诺框。其他所有玩家的标记保留在中立框。",
   },
   {
     step: 4,
     text: "Turn Track: place a -1 card marker with a FR control marker on turn 4 of the turn track.",
-    textZh: "回合轨道：在第 4 回合格放置 1 个法国 -1 抽牌标记，并附 1 个法国控制标记。",
+    textZh: "回合轨道：在第 4 回合格放置 1 个法国 -1 抽牌标记和 1 个法国控制标记。",
   },
   {
     step: 5,
     text: "Cards: on the first turn, GE does not select a home card and FR receives one less card.",
-    textZh: "卡牌：第 1 回合，德国不选择本土牌，法国少获得 1 张牌。",
+    textZh: "卡牌：首回合（第 3 回合），德国不选择本土牌，法国少获得 1 张牌。",
   },
   {
     step: 6,
     text: "Turn Sequence: Skip the GE's first impulse (it is assumed they fought the war).",
-    textZh: "回合顺序：跳过德国的第 1 个行动轮（视为其已进行过战争）。",
+    textZh: "回合顺序：跳过德国的首个行动轮（视为其已进行过战争）。",
   },
 ];
 
