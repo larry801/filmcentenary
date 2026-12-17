@@ -1002,8 +1002,14 @@ export const chooseHomeCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId):
   return finishHomeCardSelection(G, ctx);
 };
 
-/** 34.2: bots do not choose a home card but add a random one to their pile, revealed at their action impulse through `revealHomeCard`; pile order follows the PAC (GE/OT top, UK bottom, FR/AU/RU shuffled). */
-export const pileHomeCard = (G: ImperialElegyState, ctx: Ctx): string | void => {
+/**
+ * 34.2: bots do not choose a home card but add a random one to their pile, revealed
+ * at its action impulse through `revealHomeCard`; pile order follows the PAC (GE/OT
+ * top, UK bottom, FR/AU/RU shuffled).  `preferred` lets the bot driver follow the
+ * PAC's "Home Card Revealed" row (which card the bot piles); it is ignored when the
+ * named card is not available, so the random pile stays the fallback.
+ */
+export const pileHomeCard = (G: ImperialElegyState, ctx: Ctx, preferred?: CardId): string | void => {
   const playerID = ctx.playerID ?? null;
   const power = actor(G, playerID);
   if (power === null || G.phase !== "diplomacy") return INVALID_MOVE;
@@ -1014,7 +1020,8 @@ export const pileHomeCard = (G: ImperialElegyState, ctx: Ctx): string | void => 
   // 34.2: the bot's hand is its pile, so the insertion position is the printed pile order.
   const candidates = p.homeCards.filter((id) => !p.hand.includes(id) && id !== p.selectedHomeCard);
   if (candidates.length > 0) {
-    const cardId = candidates[randomIndex(ctx, candidates.length)];
+    const named = preferred !== undefined && candidates.includes(preferred) ? preferred : undefined;
+    const cardId = named ?? candidates[randomIndex(ctx, candidates.length)];
     p.selectedHomeCard = cardId;
     p.flags.homeCardThisTurn = cardId;
     if (power === "GE" || power === "OT") {
@@ -2245,6 +2252,9 @@ export const removeInfluence = (G: ImperialElegyState, ctx: Ctx, space: SpaceId)
   if (state.influence === power) state.influence = null;
   removeDiplomacyMarker(state, power);
   if (removingInfluence) G.powers[power].flags.alreadyRemovedInfluence = true;
+  // The bot PAC's roll-2 "place and remove (in that order)" needs a public record
+  // that the removal happened; the marker itself is already gone by then.
+  log(G, power, "markerRemoved", {space, kind: removingInfluence ? "influence" : "diplomacy"});
   return undefined;
 };
 

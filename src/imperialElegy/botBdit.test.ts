@@ -11,7 +11,11 @@ import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
 import {SPACES} from "./constant/spaces";
-import {alliedBmpitTarget, botDecision} from "./engine/bot";
+import {decision, option} from "./engine/pending";
+import {placeDiplomacy, removeInfluence} from "./moves";
+import {createWarState} from "./engine/limitedWar";
+import {beginGwImpulse} from "./engine/gwImpulse";
+import {alliedBmpitDice, alliedBmpitTarget, bditRegion, botDecision, botPendingMove, botPreferredHomeCard, priorityTwoModifier} from "./engine/bot";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -83,6 +87,258 @@ describe("BDIT priority-2 pacification price", () => {
   });
 });
 
+describe("B1 priority-2 modifiers", () => {
+  const bare = (power: Power): ImperialElegyState => {
+    const G = fresh();
+    quietImpulse(G, power);
+    G.bots = [power];
+    return G;
+  };
+
+  test("AU and a pre-unification GE roll +1", () => {
+    expect(priorityTwoModifier(bare("AU"), "AU")).toBe(1);
+    const ge = bare("GE");
+    ge.powers.GE.unified = false;
+    expect(priorityTwoModifier(ge, "GE")).toBe(1);
+    ge.powers.GE.unified = true;
+    expect(priorityTwoModifier(ge, "GE")).toBe(0);
+  });
+
+  test("the UK rolls -1, and FR only while it has nothing to pacify", () => {
+    expect(priorityTwoModifier(bare("UK"), "UK")).toBe(-1);
+    const fr = bare("FR");
+    expect(priorityTwoModifier(fr, "FR")).toBe(-1);
+    fr.spaces.algeria.control = "FR";
+    fr.spaces.algeria.pacificationMarker = true;
+    fr.spaces.algeria.pacification = 1;
+    placeUnit(fr, "FR", "army", "algeria", 2);
+    expect(priorityTwoModifier(fr, "FR")).toBe(0);
+  });
+
+  test("the modifier shifts the priority row while the BDIT die stays unmodified", () => {
+    // AU's +1 turns a raw 3 into the 1-4 automatic-pacification band and a raw 4 out
+    // of it; the BDIT die is passed through unmodified either way.
+    const G = bare("AU");
+    G.powers.AU.manpower = 0;
+    G.cpRemaining = 2;
+    G.spaces["bosnia-herzegovina"].control = "AU";
+    G.spaces["bosnia-herzegovina"].pacificationMarker = true;
+    G.spaces["bosnia-herzegovina"].pacification = 1;
+    placeUnit(G, "AU", "army", "bosnia-herzegovina", 2);
+    expect(botDecision(G, makeCtx([3, 5], seat("AU")), "AU").move).toBe("pacify");
+    expect(botDecision(G, makeCtx([4, 5], seat("AU")), "AU").move).not.toBe("pacify");
+    expect(bditRegion("AU", 5, "main")).toBe("balkans");
+  });
+});
+
+describe("B2 joining a war uses the top non-home card", () => {
+  test("the accept option follows hand order, not the highest CP", () => {
+    const G = fresh();
+    G.phase = "wartime";
+    G.activePower = "GE";
+    G.pending = null;
+    G.pendingStack = [];
+    G.war = createWarState(G, "GE", "AU", "conquest", ["lombardy"], 2);
+    G.war.status = "alliance";
+    // Two legal join cards, the cheaper one first in the pile.
+    const cheap = "IE-A076";
+    const dear = "IE-A075";
+    G.powers.FR.hand = [cheap, dear];
+    const pending = decision(
+      "warAllyConsent",
+      "FR",
+      "A player ally has called you to war",
+      [
+        option(`accept:${cheap}`, "join with the cheap card", {cardId: cheap}),
+        option(`accept:${dear}`, "join with the dear card", {cardId: dear}),
+        option("refuse", "refuse"),
+      ],
+    );
+    G.pending = pending;
+    expect(botPendingMove(G, "FR", makeCtx([5], seat("FR")))).toEqual({move: "resolvePending", args: [`accept:${cheap}`]});
+  });
+});
+
+describe("B1 roll 2: place, then remove diplomacy", () => {
+  test("after this impulse's placement the bot removes the marker it just placed", () => {
+    const G = fresh();
+    quietImpulse(G, "GE");
+    G.powers.GE.manpower = 0;
+    G.cpRemaining = 3;
+    // Priority row 2 (raw 1 + GE's +1) with the BDIT die on the Low Countries.
+    const place = botDecision(G, makeCtx([1, 5], seat("GE")), "GE");
+    expect(place).toEqual({move: "placeDiplomacy", args: ["netherlands"]});
+    expect(placeDiplomacy(G, makeCtx([], seat("GE")), "netherlands")).toBeUndefined();
+    const remove = botDecision(G, makeCtx([1, 5], seat("GE")), "GE");
+    expect(remove).toEqual({move: "removeInfluence", args: ["netherlands"]});
+    expect(removeInfluence(G, makeCtx([], seat("GE")), "netherlands")).toBeUndefined();
+    expect(G.spaces.netherlands.diplomacy).toBeNull();
+  });
+});
+
+describe("B2 Bot Wars: never attack a side with ≥4 more army steps", () => {
+  /** GE holding the maneuver impulse, with a legal attack from Champagne into Paris. */
+  const warState = (): ImperialElegyState => {
+    const G = fresh();
+    quietImpulse(G, "GE");
+    G.phase = "wartime";
+    G.units = {};
+    for (const state of Object.values(G.spaces)) state.units = [];
+    G.war = createWarState(G, "GE", "FR", "conquest", ["alsace-lorraine"], 6);
+    G.war.status = "maneuver";
+    G.war.initiative = ["GE", "FR"];
+    G.powers.GE.warBudget = 9;
+    placeUnit(G, "GE", "army", "champagne", 2);
+    return G;
+  };
+
+  test("an attack on a much stronger defender is refused", () => {
+    const G = warState();
+    for (let i = 0; i < 3; i += 1) placeUnit(G, "FR", "army", "paris", 2);
+    G.cpRemaining = 9;
+    const decision = botDecision(G, makeCtx([1], seat("GE")), "GE");
+    expect(decision).not.toEqual({move: "landBattle", args: ["champagne", "paris"]});
+  });
+
+  test("an attack within three steps is still taken", () => {
+    const G = warState();
+    placeUnit(G, "FR", "army", "paris", 2);
+    G.cpRemaining = 9;
+    const decision = botDecision(G, makeCtx([1], seat("GE")), "GE");
+    expect(decision).toEqual({move: "landBattle", args: ["champagne", "paris"]});
+  });
+});
+
+describe("B2 strength guard never leaves a must-act impulse without a move", () => {
+  /** GE alone in Alsace-Lorraine facing three French armies in Champagne. */
+  const gwStuck = (budget: number): ImperialElegyState => {
+    const G = setupImperialElegy(makeCtx(), {scenario: "gwTutorial"});
+    G.phase = "gwManeuver";
+    G.gw!.active = true;
+    G.gw!.te = ["FR"];
+    G.gw!.ta = ["GE"];
+    G.gw!.belligerents = ["GE", "FR"];
+    G.gw!.order = ["GE"];
+    G.turnIndex = 0;
+    G.activePower = "GE";
+    beginGwImpulse(G, "GE");
+    G.units = {};
+    for (const state of Object.values(G.spaces)) state.units = [];
+    placeUnit(G, "GE", "army", "alsace-lorraine", 2);
+    for (let i = 0; i < 3; i += 1) placeUnit(G, "FR", "army", "champagne", 2);
+    G.powers.GE.gwBudget = budget;
+    return G;
+  };
+
+  test("a budget over 2 attacks anyway, because 27.1 forbids the pass", () => {
+    const G = gwStuck(5);
+    // Raw priority-2 roll 1 is the attack band.
+    const decision = botDecision(G, makeCtx([1], seat("GE")), "GE");
+    expect(decision).toEqual({move: "landBattle", args: ["alsace-lorraine", "champagne"]});
+  });
+
+  test("a budget of 2 may pass, so the guard is still honoured", () => {
+    const G = gwStuck(2);
+    expect(botDecision(G, makeCtx([1], seat("GE")), "GE")).toEqual({move: "gwPass"});
+  });
+});
+
+describe("B1 BMPIT: doubles influence Italy when the 22.2 grant is live", () => {
+  /** Turn 2's fixed GE row is doubles (6,6), so the branch is reachable deterministically. */
+  const doublesTurn = (): ImperialElegyState => {
+    const G = fresh();
+    quietImpulse(G, "GE");
+    G.turn = 2;
+    G.powers.GE.manpower = 0;
+    G.cpRemaining = 2;
+    // Spend this impulse's influence action so priority 2 has nothing left to name
+    // and the excess-CP step (the BMPIT row) is reached.
+    G.powers.GE.flags.alreadyInfluenced = true;
+    return G;
+  };
+
+  test("the fixed row is doubles", () => {
+    const [col, row] = alliedBmpitDice(doublesTurn(), "GE");
+    expect(col).toBe(row);
+  });
+
+  test("with the grant the bot spends the CP on Italy's column", () => {
+    const G = doublesTurn();
+    G.flags.italyUnificationMpitCp = 2;
+    G.flags.italyUnificationMpitCpTurn = G.turn;
+    G.flags.italyUnificationMpitCpPower = "GE";
+    expect(botDecision(G, makeCtx([1], seat("GE")), "GE").move).toBe("placeItalyMpit");
+  });
+
+  test("without the grant the same row goes to the BMPIT as usual", () => {
+    const G = doublesTurn();
+    expect(botDecision(G, makeCtx([1], seat("GE")), "GE").move).toBe("placeMpit");
+  });
+});
+
+describe("B2 per-power war aims", () => {
+  /** GE holding Bismarck's entitlement on a quiet impulse. */
+  const declaring = (): ImperialElegyState => {
+    const G = fresh();
+    quietImpulse(G, "GE");
+    G.powers.GE.manpower = 0;
+    G.cpRemaining = 0;
+    G.wtt = 0;
+    G.powers.GE.flags.warDeclarationCard = "IE-H-GE-1";
+    return G;
+  };
+
+  test("GE declares a war of unification (Bismarck's printed aim)", () => {
+    const G = declaring();
+    const decision = botDecision(G, makeCtx([1], seat("GE")), "GE");
+    expect(decision.move).toBe("declareWar");
+    expect(decision.args?.[1]).toBe("unification");
+  });
+
+  test("without the card's entitlement there is no declaration to pick", () => {
+    const G = declaring();
+    delete G.powers.GE.flags.warDeclarationCard;
+    expect(botDecision(G, makeCtx([1], seat("GE")), "GE").move).not.toBe("declareWar");
+  });
+});
+
+describe("B1 Home Card Revealed", () => {
+  const diplomatic = (power: Power): ImperialElegyState => {
+    const G = fresh();
+    quietImpulse(G, power);
+    G.phase = "diplomacy";
+    G.powers[power].flags.homeChosen = false;
+    G.powers[power].selectedHomeCard = null;
+    G.powers[power].hand = [];
+    return G;
+  };
+
+  test("UK always piles Sun Never Sets", () => {
+    const G = diplomatic("UK");
+    expect(botPreferredHomeCard(G, "UK")).toBe("IE-H-UK-3");
+  });
+
+  test("OT piles Modernization under industry 3", () => {
+    const G = diplomatic("OT");
+    G.powers.OT.industry = 2;
+    expect(botPreferredHomeCard(G, "OT")).toBe("IE-H-OT-11");
+  });
+
+  test("GE only names Bismarck when it may declare, else keeps the random pile", () => {
+    const G = diplomatic("GE");
+    G.powers.GE.manpower = 0;
+    expect(botPreferredHomeCard(G, "GE")).toBe("IE-H-GE-1");
+    G.powers.GE.reserves = [];
+    G.powers.GE.manpower = 2;
+    expect(botPreferredHomeCard(G, "GE")).toBeNull();
+  });
+
+  test("the decision carries the pick as the pile move's argument", () => {
+    const G = diplomatic("UK");
+    expect(botDecision(G, makeCtx([1], seat("UK")), "UK")).toEqual({move: "pileHomeCard", args: ["IE-H-UK-3"]});
+  });
+});
+
 describe("B2 OT footnote: always diplomacy/ally Egypt", () => {
   const otState = (cp: number): ImperialElegyState => {
     const G = fresh();
@@ -118,7 +374,8 @@ describe("34.3 rolls between equally valid BDIT targets", () => {
       G.spaces.belgium.diplomacy = null;
       // 1 CP: the automatic band needs 2 for GE, so the diplomacy step is reached.
       G.cpRemaining = 1;
-      return botDecision(G, makeCtx([2, 5, pick], seat("GE")), "GE");
+      // B1's modifier: a pre-unification GE rolls at +1, so the raw 1 is row 2.
+      return botDecision(G, makeCtx([1, 5, pick], seat("GE")), "GE");
     };
     expect(lowCountries(1)).toEqual({move: "placeDiplomacy", args: ["belgium"]});
     expect(lowCountries(2)).toEqual({move: "placeDiplomacy", args: ["netherlands"]});

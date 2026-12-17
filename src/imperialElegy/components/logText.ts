@@ -2267,6 +2267,11 @@ const FORMATTERS: Record<string, Formatter> = {
     return withActor(entry, locale, `formed a minor alliance with ${space}.`, `与${space}结盟。`);
   },
 
+  markerRemoved: (entry, locale) => {
+    const space = spaceName(entry.args?.space, locale);
+    return withActor(entry, locale, `removed a marker in ${space}.`, `移除了${space}的标记。`);
+  },
+
   passRefused: (entry, locale) => {
     const reason = str(entry.args?.reason);
     const phaseCode = str(entry.args?.phase);

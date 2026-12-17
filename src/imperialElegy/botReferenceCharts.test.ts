@@ -105,7 +105,9 @@ describe("B1 bot-only minor alliance cost", () => {
     const {G, space} = allianceState();
     G.bots = ["FR"];
     G.cpRemaining = 2;
-    const decision = botDecision(G, makeCtx([2, 1], seat("FR")), "FR");
+    // B1's modifier: a FR bot that is not pacifying a space rolls at -1, so the
+    // raw 3 is the alliance/diplomacy row 2.
+    const decision = botDecision(G, makeCtx([3, 1], seat("FR")), "FR");
     expect(decision).toEqual({move: "minorAlliance", args: [space]});
     expect(minorAlliance(G, makeCtx([], seat("FR")), space)).toBeUndefined();
     expect(G.cpRemaining).toBe(0);
@@ -174,22 +176,24 @@ describe("B1 priority-2 army sub-die", () => {
     return G;
   };
 
+  // B1's modifier: a FR bot that is not pacifying a space rolls at -1, so a raw 4
+  // is the 3-4 army row whose sub-die each case pins.
   test("sub-roll 1-3 builds a naval unit instead of a fort", () => {
     const G = noArmyState("FR");
-    const decision = botDecision(G, makeCtx([3, 1, 2], seat("FR")), "FR");
+    const decision = botDecision(G, makeCtx([4, 1, 2], seat("FR")), "FR");
     expect(decision.move).toBe("constructFleet");
     expect(decision.args?.[1]).toBe("squadron");
   });
 
   test("sub-roll 4-5 builds a fort", () => {
     const G = noArmyState("FR");
-    const decision = botDecision(G, makeCtx([3, 1, 4], seat("FR")), "FR");
+    const decision = botDecision(G, makeCtx([4, 1, 4], seat("FR")), "FR");
     expect(decision.move).toBe("buildFort");
   });
 
   test("sub-roll 6 builds an elite corps", () => {
     const G = noArmyState("FR");
-    const decision = botDecision(G, makeCtx([3, 1, 6], seat("FR")), "FR");
+    const decision = botDecision(G, makeCtx([4, 1, 6], seat("FR")), "FR");
     expect(decision.move).toBe("recruit");
     expect(decision.args?.[1]).toBe("eliteCorps");
   });

@@ -293,6 +293,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   influencePlaced: {key: "influencePlaced", power: "FR", args: {space: "paris"}},
   diplomacyPlaced: {key: "diplomacyPlaced", power: "FR", args: {space: "paris"}},
   minorAlliance: {key: "minorAlliance", power: "FR", args: {space: "saxony"}},
+  markerRemoved: {key: "markerRemoved", power: "FR", args: {space: "saxony", kind: "diplomacy"}},
   pacified: {key: "pacified", power: "FR", args: {space: "paris", roll: 4}},
   pacificationFailed: {key: "pacificationFailed", power: "FR", args: {space: "paris", roll: 2}},
   fortBuilt: {key: "fortBuilt", power: "FR", args: {space: "paris", level: 2}},

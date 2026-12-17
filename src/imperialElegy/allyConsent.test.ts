@@ -127,7 +127,10 @@ describe("14.0 ally-call consent", () => {
     expect(G.discard).toContain("IE-A029");
   });
 
-  test("a bot ally accepts using its highest-CP legal card", () => {
+  test("a bot ally joins with its top non-home card, not the dearest", () => {
+    // B2: "Bots will use their top non-home card to join a war."  The options keep
+    // hand order, so the first accept is the first card in the pile (A026, 2 CP)
+    // even though A029 is worth more.
     const G = fresh();
     atWar(G);
     G.powers.RU.hand = ["IE-A026", "IE-A029"];
@@ -135,7 +138,7 @@ describe("14.0 ally-call consent", () => {
 
     expect(botPendingMove(G, "RU", makeCtx(seat("RU")))).toEqual({
       move: "resolvePending",
-      args: ["accept:IE-A029"],
+      args: ["accept"],
     });
   });
 
