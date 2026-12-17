@@ -162,9 +162,19 @@ const byTestId = (tree: React.ReactElement, testId: string): React.ReactElement<
   return found;
 };
 
-const click = (tree: React.ReactElement, testId: string): void => {
+/**
+ * The control that must exist.  A bare `expect(byTestId(...)).toBeTruthy()` fails
+ * as "Received: undefined" and never says which test id was missing; this names
+ * it, so a regression in the panel reads as the control it dropped.
+ */
+const requireControl = (tree: React.ReactElement, testId: string): React.ReactElement<any> => {
   const element = byTestId(tree, testId);
   if (element === undefined) throw new Error(`missing control ${testId}`);
+  return element;
+};
+
+const click = (tree: React.ReactElement, testId: string): void => {
+  const element = requireControl(tree, testId);
   element.props.onClick?.({currentTarget: element, target: element});
 };
 
@@ -211,15 +221,13 @@ describe("Great War maneuver board controls", () => {
     mapSelect(render(G, "GE", moves), "pomerania");
     const tree = render(G, "GE", moves);
 
-    const march = byTestId(tree, "ie-gw-march");
-    const rail = byTestId(tree, "ie-gw-rail");
-    expect(march).toBeTruthy();
-    expect(rail).toBeTruthy();
-    expect(march!.props.disabled).toBe(false);
+    const march = requireControl(tree, "ie-gw-march");
+    const rail = requireControl(tree, "ie-gw-rail");
+    expect(march.props.disabled).toBe(false);
 
-    march!.props.onClick();
+    march.props.onClick();
     expect(moves.gwMarch).toHaveBeenCalledWith(army, "pomerania");
-    rail!.props.onClick();
+    rail.props.onClick();
     expect(moves.gwRail).toHaveBeenCalledWith(army, "pomerania");
     // The generic wartime redeploy must not fire during a GW turn.
     expect(moves.redeploy).not.toHaveBeenCalled();
@@ -234,10 +242,9 @@ describe("Great War maneuver board controls", () => {
 
     mapSelect(render(G, "GE", moves), "berlin");
     const tree = render(G, "GE", moves);
-    const deploy = byTestId(tree, "ie-gw-deploy");
-    expect(deploy).toBeTruthy();
-    expect(deploy!.props.disabled).toBe(false);
-    deploy!.props.onClick();
+    const deploy = requireControl(tree, "ie-gw-deploy");
+    expect(deploy.props.disabled).toBe(false);
+    deploy.props.onClick();
     expect(moves.gwDeploy).toHaveBeenCalledWith("berlin");
   });
 
@@ -251,7 +258,7 @@ describe("Great War maneuver board controls", () => {
     const moves = moveBag(...GW_MOVES);
 
     const tree = render(G, "GE", moves);
-    expect(byTestId(tree, "ie-gw-transfer")).toBeTruthy();
+    requireControl(tree, "ie-gw-transfer");
     expect(byTestId(tree, "ie-gw-transfer-to")?.props.value).toBe("AU");
 
     click(tree, "ie-gw-transfer-submit");
@@ -269,7 +276,7 @@ describe("Great War maneuver board controls", () => {
     const moves = moveBag(...GW_MOVES);
 
     const tree = render(G, "GE", moves);
-    expect(byTestId(tree, "ie-gw-gift")).toBeTruthy();
+    requireControl(tree, "ie-gw-gift");
     expect(byTestId(tree, "ie-gw-gift-card")?.props.value).toBe("IE-GW-03");
     expect(byTestId(tree, "ie-gw-gift-to")?.props.value).toBe("AU");
 
@@ -302,7 +309,7 @@ describe("Great War maneuver board controls", () => {
     const moves = moveBag(...GW_MOVES);
 
     const tree = render(G, "GE", moves);
-    expect(byTestId(tree, "ie-gw-order")).toBeTruthy();
+    requireControl(tree, "ie-gw-order");
     expect(byTestId(tree, "ie-gw-order-GE")?.props["data-index"]).toBe(0);
     expect(byTestId(tree, "ie-gw-order-AU")?.props["data-index"]).toBe(1);
 
@@ -332,7 +339,7 @@ describe("Great War maneuver board controls", () => {
     const moves = moveBag(...GW_MOVES);
 
     const tree = render(G, "GE", moves);
-    expect(byTestId(tree, "ie-gw-us-transfer")).toBeTruthy();
+    requireControl(tree, "ie-gw-us-transfer");
     expect(byTestId(tree, "ie-gw-us-transfer-to")?.props.value).toBe("AU");
 
     click(tree, "ie-gw-us-transfer-submit");
@@ -375,10 +382,9 @@ describe("Great War impulse exit states", () => {
     const tree = render(fr({cardPlayed: true, bonusAction: "deploy"}), "FR", moveBag(...GW_MOVES));
     expect(byTestId(tree, "ie-gw-pass-dock")?.props.disabled).toBe(true);
     expect(byTestId(tree, "ie-gw-pass")).toBeUndefined();
-    const hint = byTestId(tree, "ie-gw-impulse-hint");
-    expect(hint).toBeTruthy();
-    expect(hint!.props.children).toContain("war-budget CP");
-    expect(hint!.props.children).toContain("march, rail, draft or refit");
+    const hint = requireControl(tree, "ie-gw-impulse-hint");
+    expect(hint.props.children).toContain("war-budget CP");
+    expect(hint.props.children).toContain("march, rail, draft or refit");
   });
 
   test("after the ordinary budget action the impulse can be ended", () => {
@@ -408,20 +414,19 @@ describe("Great War exit in the pinned dock", () => {
 
   test("the dock ends a completed impulse", () => {
     const tree = render(maneuver({acted: true, budgetAction: "deploy"}), "GE", moveBag(...GW_MOVES));
-    const pass = byTestId(tree, "ie-gw-pass-dock");
-    expect(pass).toBeTruthy();
-    expect(pass?.props.disabled).toBeFalsy();
-    expect(pass?.props.children).toBe("End impulse");
+    const pass = requireControl(tree, "ie-gw-pass-dock");
+    expect(pass.props.disabled).toBeFalsy();
+    expect(pass.props.children).toBe("End impulse");
     expect(summary(tree)).toBe("Action complete");
   });
 
   test("an impulse that still owes its budget action keeps the exit disabled with the reason", () => {
     const tree = render(maneuver({}), "GE", moveBag(...GW_MOVES));
-    const pass = byTestId(tree, "ie-gw-pass-dock");
-    expect(pass?.props.disabled).toBe(true);
-    expect(pass?.props.title).toContain("war-budget CP");
+    const pass = requireControl(tree, "ie-gw-pass-dock");
+    expect(pass.props.disabled).toBe(true);
+    expect(pass.props.title).toContain("war-budget CP");
     expect(summary(tree)).toContain("Spend 1 CP");
-    expect(byTestId(tree, "ie-next-more")).toBeTruthy();
+    requireControl(tree, "ie-next-more");
   });
 
   test("the planning step can start the maneuver from the dock", () => {
@@ -429,6 +434,6 @@ describe("Great War exit in the pinned dock", () => {
     G.phase = "gwPlanning";
     G.activePower = "GE";
     const tree = render(G, "GE", moveBag("endGwPlanningMove"));
-    expect(byTestId(tree, "ie-gw-start-dock")).toBeTruthy();
+    requireControl(tree, "ie-gw-start-dock");
   });
 });
