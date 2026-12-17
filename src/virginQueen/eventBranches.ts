@@ -6,7 +6,7 @@ import {WORLD_SETTLEMENTS} from "./data/world";
 import {KEY_SPACES, SPACE_BY_ID, SPACES, spaceName} from "./mapData";
 import {isActivatedMajor, ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
-import {capitalSpacesFor, isFortifiedSpace, landNeighbors, minorAvailable, ownersWithLand, rebellionTargets, totalLand} from "./util";
+import {capitalSpacesFor, isFortifiedSpace, landNeighbors, minorAvailable, ownersWithLand, rebellionTargets, retrievableFromDiscard, totalLand} from "./util";
 import {dutchConversionModes, unionArrasEligibleTargets} from "./unionArras";
 import {assassinationTargets, espionageAvailable, informantCutTargets, walsinghamRemovalOptions} from "./espionage";
 import {canPlayHolyLeague} from "./holyLeague";
@@ -473,10 +473,9 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             // played as an event at all.
             if (!G.royals.some((royal) => royal.id === "elizabeth" && royal.alive)) break;
             // Rule 6.2: no Mandatory Events, and no card this power already
-            // played this turn, may be retrieved from the discard pile.
-            const played = G.playedThisTurn?.[power] ?? [];
-            const discardCards = G.discard.filter((id) =>
-                cardById(id).kind !== "home" && cardById(id).officialKind !== "mandatory" && !played.includes(id));
+            // played this turn, may be retrieved from the discard pile (the
+            // engine also allows a canceled card back, Card FAQ #36).
+            const discardCards = G.discard.filter((id) => retrievableFromDiscard(G, power, id));
             if (discardCards.length > 0) {
                 branches.push(branch("retrieve", text("取回弃牌堆一张牌", "Recover a card from the discard pile"),
                     (values) => {
@@ -489,10 +488,23 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
                             ? `${base}:play` : `${base}:play:${values.eventTarget}`;
                     }, [
                         param("card", text("取回的牌", "Card to recover"), () => cardOptions(discardCards)),
-                        param("mode", text("处理方式", "Resolution"), () => [
-                            {value: "keep", label: text("保留在手中", "Keep in hand")},
-                            {value: "play", label: text("立即打出", "Play immediately")},
-                        ]),
+                        // Rule 6.1: only Event, Response and Combat cards are
+                        // playable as an event.  Mandatory Events cannot be
+                        // retrieved at all; Command cards (Home cards are
+                        // excluded above) have no event side, so offering
+                        // "play immediately" for them only produces a
+                        // rejected move.  (Legacy Command ids appear in old
+                        // saves; official cards never have this kind.)
+                        param("mode", text("处理方式", "Resolution"), (values) => {
+                            const playableAsEvent = values.card !== undefined && values.card !== "" &&
+                                cardById(values.card).kind !== "command";
+                            return [
+                                {value: "keep", label: text("保留在手中", "Keep in hand")},
+                                ...(playableAsEvent
+                                    ? [{value: "play", label: text("立即打出", "Play immediately")}]
+                                    : []),
+                            ];
+                        }),
                         param("eventTarget", text("取回牌的事件目标", "Event target of the recovered card"), (values) =>
                             values.mode === "play" && values.card !== undefined && values.card !== ""
                                 ? eventTargetOptions(G, values.card, power).map((option) => ({value: option.value, label: option.label}))

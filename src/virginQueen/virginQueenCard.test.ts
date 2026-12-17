@@ -67,16 +67,47 @@ describe("Virgin Queen home card (rule 21.3)", () => {
         expect(G.powers.france.jiltedCp).toBe(4);
     });
 
-    it("does not auto-retrieve when jilt is chosen without a betrothal", () => {
+    it("rejects the jilt use when Elizabeth is not betrothed", () => {
         const G = game();
         prepare(G);
         G.betrothals = [];
         G.discard = ["vq-020"];
+        const handBefore = G.powers.england.cards.length;
 
-        expect(playCard(G, context([]), {cardId: "vq-036", asEvent: true, target: "jilt"})).toBeUndefined();
+        // The printed card is a choice of two uses; an explicit jilt with no
+        // marriage to break off must not burn the Home card.
+        expect(playCard(G, context([]), {cardId: "vq-036", asEvent: true, target: "jilt"})).toBe(INVALID_MOVE);
 
         expect(G.discard).toEqual(["vq-020"]);
         expect(G.powers.england.cards).not.toContain("vq-020");
+        expect(G.powers.england.cards).toContain("vq-036");
+        expect(G.powers.england.cards.length).toBe(handBefore);
+        expect(G.homeSetAside).not.toContain("vq-036");
+    });
+
+    it("rejects the event when neither use is available", () => {
+        const G = game();
+        prepare(G);
+        G.betrothals = [];
+        G.discard = [];
+
+        expect(playCard(G, context([]), {cardId: "vq-036", asEvent: true})).toBe(INVALID_MOVE);
+
+        expect(G.powers.england.cards).toContain("vq-036");
+        expect(G.powers.england.cardPlayed).toBe(false);
+        expect(G.homeSetAside).not.toContain("vq-036");
+    });
+
+    it("rejects the event when the discard pile holds only Mandatory Events", () => {
+        const G = game();
+        prepare(G);
+        G.betrothals = [];
+        G.discard = ["vq-005"];
+
+        expect(playCard(G, context([]), {cardId: "vq-036", asEvent: true})).toBe(INVALID_MOVE);
+
+        expect(G.powers.england.cards).toContain("vq-036");
+        expect(G.discard).toEqual(["vq-005"]);
     });
 
     it("retrieves a card from the discard pile when not betrothed", () => {

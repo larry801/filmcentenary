@@ -15,7 +15,7 @@ import {TUTORIAL_POWER_CARDS} from "../../tutorial";
 import {Controller} from "../../constant/general";
 import {cityRebelsDecider, passBlockReasons, worldPiracyResponderPower, type PassBlock, type NavalMoveOrder} from "../../moves";
 
-import {ArmyMutinyTargetSelection, EMPTY_EVENT_SELECTION, GermanRecruitmentTargetSelection, MODE_COST, Mode, StaffordTargetSelection, VirginQueenBoardProps, actionResponderChoices, actionWindowResponders, eventSelectionReducer, leaderLabel, legalDiplomacyTarget, phaseChoicePower, phaseLabel, unitLabel, virginQueenCombatRetrieveOptions} from "./helpers";
+import {ArmyMutinyTargetSelection, EMPTY_EVENT_SELECTION, GermanRecruitmentTargetSelection, MODE_COST, Mode, StaffordTargetSelection, VirginQueenBoardProps, actionResponderChoices, actionWindowResponders, eventSelectionReducer, leaderLabel, legalDiplomacyTarget, modeSpendableCp, phaseChoicePower, phaseLabel, spendableCp, unitLabel, virginQueenCombatRetrieveOptions} from "./helpers";
 import {VqButton, VqText, VqStack} from "../../ui";
 import {MenuItem, Select, useVQMediaQuery} from "../../ui";
 
@@ -207,6 +207,9 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         : G.year;
     const ps = me !== undefined ? G.powers[me] : undefined;
     const cp = ps?.cp ?? 0;
+    // Rule 23.3: the Jilted by Elizabeth compensation is also spendable on
+    // Diplomatic Influence, so influence actions may use `cp + jiltedCp`.
+    const influenceCp = spendableCp(ps, "influence");
     const hand = ps?.cards ?? [];
     const passBlockCodes: PassBlock[] = myTurn && phase === "action" && me !== undefined ? passBlockReasons(G, me) : [];
     const passBlockText = (code: PassBlock): string => {
@@ -250,7 +253,8 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         if (!myTurn || me === undefined) return i18n.chain.vq.turn.notYourTurn;
         if (!canAct && candidate !== "spring") return blockingPendingReason(G) ?? i18n.chain.vq.turn.disabled;
         const cost = MODE_COST[candidate];
-        if (cp < cost) return i18n.chain.vq.turn.neededCp.replace("{need}", String(cost));
+        // Rule 23.3: restricted jilt compensation still pays for mercenaries.
+        if (modeSpendableCp(ps, candidate) < cost) return i18n.chain.vq.turn.neededCp.replace("{need}", String(cost));
         return undefined;
     };
 
@@ -390,13 +394,13 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         // A one-shot action can spend the last CP; do not leave the map in a
         // mode whose next click would be rejected by the engine.
         if (!myTurn || mode === "inspect" || mode === "spring") return;
-        if (cp < MODE_COST[mode]) {
+        if (modeSpendableCp(ps, mode) < MODE_COST[mode]) {
             setMode("inspect");
             setFrom(null);
             setTransportZones([]);
             setActionNotice(i18n.chain.vq.actionUi.notEnoughCp);
         }
-    }, [cp, mode, myTurn]);
+    }, [cp, ps, mode, myTurn]);
 
     React.useEffect(() => {
         // The sheet only exists while a formation is being staged; close it as
@@ -673,7 +677,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         confirmAction, setConfirmAction, formationSheetOpen, setFormationSheetOpen, viewPower, setViewPower,
         owned, piracyResponder, actionResponders, myActionChoices, myActionResponders, actionResponder, responsePower,
         me, legalEspionageTargets, espionageTarget, myTurn, diploTargetValue, switchToTab, switchToSeat, phase, phaseText, displayYear,
-        ps, cp, hand, passBlockCodes, passBlockText, passBlockReason, endImpulseBlocked, hotseatWaitHint, canAct, vqCombatRetrieve,
+        ps, cp, influenceCp, hand, passBlockCodes, passBlockText, passBlockReason, endImpulseBlocked, hotseatWaitHint, canAct, vqCombatRetrieve,
         modeDisabledReason, isMoveMode, stepState, mapHighlights, stepInfo, transportCandidates, stackPicker, formationSummary,
         doSpaceAction, onSelect, space, spaceDef, standings, religionActions, pendingPower, hasResponse, winterLandChoice,
         winterNavalChoice, winterChoiceRequired, needsAction, winterChoiceLabel, winterReturnChoice, winterReturnHint, selectedSea, panelProps,

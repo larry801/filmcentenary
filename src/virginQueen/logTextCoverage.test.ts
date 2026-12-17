@@ -31,6 +31,7 @@ const LINES: string[] = [
     "Don Antonio places 2 Portuguese regular(s) in Lisbon.",
     "2-unit foreign army appears in France; England must commit 3–8 land units.",
     "England finds no retrievable card in the discard pile.",
+    "Philip II is no longer free to marry; the proposal lapses.",
     "England takes the Black Queen from the discard pile.",
     "An extra treasure joins the Spanish treasure row.",
     "Foxe's Book of Martyrs converts 2 English Catholic space(s).",

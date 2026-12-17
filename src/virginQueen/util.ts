@@ -718,6 +718,23 @@ export const discardCard = (G: VQGame, p: Power, cardId: string, asEvent: boolea
  * "variable" cards enter only through their printed event, which this runtime
  * does not yet model, so they stay out of the annual hand.
  */
+/**
+ * Rule 6.2 retrieval filter, shared by the Virgin Queen card, its branch panel
+ * and the battle-stage retrieve option so the three cannot drift apart.
+ *
+ * - Mandatory Events may never come back from the discard pile.
+ * - Home cards are not in the discard pile at all (they sit on the power card).
+ * - A power may not retrieve a card it played as an Event, Response or Combat
+ *   card this turn — with the Scenario Book's #36 carve-out for a card whose
+ *   event was canceled before it resolved.
+ */
+export const retrievableFromDiscard = (G: VQGame, power: Power, cardId: string): boolean => {
+    const def = cardById(cardId);
+    if (def.kind === "home" || def.officialKind === "mandatory") return false;
+    if (!(G.playedThisTurn?.[power] ?? []).includes(cardId)) return true;
+    return (G.cancelledThisTurn?.[power] ?? []).includes(cardId);
+};
+
 export const availableHomeCards = (G: VQGame, p: Power): string[] => {
     if (isActivatedMajor(G, p)) return [];
     const scenario = scenarioSetup(G.scenario, playerCount(G));
@@ -1249,6 +1266,7 @@ export const dealYear = (G: VQGame, ctx: Ctx, deferColonies = false): void => {
     // Rule 6.2's retrieval restriction is per turn, so the record of cards
     // played this year resets when the new year's cards are dealt.
     G.playedThisTurn = {};
+    G.cancelledThisTurn = {};
     refreshJesuits(G);
     for (const royal of arriveRoyals(G)) {
         pushLog(G, `${royal.name} enters the Royal Weddings pool.`);

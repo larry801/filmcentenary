@@ -49,6 +49,13 @@ export interface ScenarioPowerStart {
   cardMarkers?: number;
   /** National Goals kept from the opening `draw 3, keep 1` (1870/1880 print one). */
   startingGoals?: number;
+  /**
+   * 33.1 Imperial Germany: the one-time "+1 manpower during the end phase" after
+   * unification was already granted before this scenario's start.  1880 starts
+   * with Germany unified and prints Manpower 5 on 10 territorial keys (the track
+   * gives 4), so the bonus is in force from the opening.
+   */
+  imperialGermanyGranted?: boolean;
 }
 
 /**
@@ -234,6 +241,13 @@ export interface ScenarioDef {
    * Printed National Goal deck edits: add a goal, then drop one of two.
    */
   goalDeck?: {power: Power; add?: GoalId; removeOneOf?: GoalId[]}[];
+  /**
+   * Minor powers absorbed into a major power before the scenario's own start
+   * (1880: "they have already unified Germany", so Bavaria, Saxony and Hanover
+   * no longer exist).  Recorded in `G.eliminatedMinors` at setup so 4.2's counter
+   * limits, 4.8's minor diplomacy and 16.2's nationality options read history.
+   */
+  absorbedMinors?: string[];
   special: ScenarioSpecialRules;
   notes: string[];
 }
