@@ -952,6 +952,17 @@ const FORMATTERS: Record<string, Formatter> = {
     return withActor(entry, locale, `gained a permanent alliance with the CSA and +1 colonial key (${space}).`, `获得与南方邦联的永久同盟及 +1 殖民关键区（${space}）。`);
   },
 
+  acwTie: (entry, locale) => {
+    const tied = powerList(entry.args?.tied, locale);
+    const winner = powerLabel(entry.args?.winner, locale);
+    const rounds = str(entry.args?.rounds);
+    return text(
+      locale,
+      `American Civil War tie on counters in The South between ${tied}; tie roll ${rounds}: ${winner} wins the CSA alliance.`,
+      `美国内战南方计数片平局：${tied} 掷骰决胜（${rounds}），${winner} 赢得南方邦联同盟。`,
+    );
+  },
+
   quagmire: (entry, locale) => {
     const space = spaceName(entry.args?.space, locale);
     return withActor(entry, locale, `placed the Quagmire effect in ${space}: -1 card marker and -2 pacification.`, `在${space}结算泥潭：-1 抽牌标记、绥靖 -2。`);

@@ -22,6 +22,7 @@ import React from "react";
 import type {ImperialElegyState, Power, SpaceId, UnitKind} from "../types";
 import {SPACES, neighboursOf, spaceLabel} from "../constant/spaces";
 import {effectiveKeyType, hasLoc} from "../engine/rules";
+import {diplomacyHolders} from "../engine/foreignAffairs";
 import {counterOwnerName} from "./UnitToken";
 import {bi, controlLabel, ottomanArmyVariantLabel, ukArmyVariantLabel} from "./boardHelpers";
 import {spaceFlashpointNames} from "./flashpointHints";
@@ -231,11 +232,11 @@ const SpaceCardBody = ({
         {state.occupiedBy ? bi(locale, ` · occupied by ${controlLabel(t, state.occupiedBy, locale)}`,
           ` · 被 ${controlLabel(t, state.occupiedBy, locale)} 占领`) : null}
       </FactRow>
-      {state.ally || state.influence || state.diplomacy || state.strictNeutrality ? (
+      {state.ally || state.influence || diplomacyHolders(state).length > 0 || state.strictNeutrality ? (
         <FactRow k={bi(locale, "Diplomacy", "外交")}>
           {[
             state.influence ? `${labels.influence}: ${controlLabel(t, state.influence, locale)}` : null,
-            state.diplomacy ? `${labels.diplomacy}: ${controlLabel(t, state.diplomacy, locale)}` : null,
+            ...diplomacyHolders(state).map((power) => `${labels.diplomacy}: ${controlLabel(t, power, locale)}`),
             state.ally ? `${labels.ally}: ${controlLabel(t, state.ally, locale)}` : null,
             state.strictNeutrality ? bi(locale, "Strict neutrality", "严格中立") : null,
           ].filter((part): part is string => part !== null).join(" · ")}

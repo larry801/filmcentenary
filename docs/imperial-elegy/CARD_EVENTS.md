@@ -29,7 +29,7 @@
 - **A069 Concert of Europe**：仅在第 5 回合及以后打出时移出游戏（`CardDef.removeFromTurn = 5`，统一由 `playability.ts#removesAfterPlay` 判定）。
 - **A072 Meiji Restoration**：同时放置 `minorArmy` 与 `squadron`。
 - **A096/A099**：A099 通过 `G.flags.firstCardThisTurn` 在本回合首张牌时多建一艘无畏舰；A096 写 `japanAlliancePending`，战争结束时由 `demobilizeWar` 让日本成为行动方盟友。
-- **A032 American Civil War**：每个结束阶段掷 1d6（UK/FR 在南方的每个外交标记与中队 +1 DRM），≥6 使 CSA 独立；南方计数片最多者成为永久盟友并 +1 殖民关键区，每个支持者 −1 `cardMarkers`；每结束阶段一次（`acwRolledTurn`）。
+- **A032 American Civil War**：每个结束阶段掷 1d6（UK/FR 在南方的每个外交标记与中队 +1 DRM；两者各自至多一枚外交标记，`diplomacy`+`diplomacyExtra`），≥6 使 CSA 独立；南方计数片最多者（含外交标记；并列最高时按卡面掷骰决胜）成为永久盟友并 +1 殖民关键区，每个支持者 −1 `cardMarkers`；每结束阶段一次（`acwRolledTurn`）。
 - **A039 Uprising in Ireland**：英国可立即弃一张 3/4 CP 牌抵消事件；无合法弃牌则立即结算。
 - **A017/A018/A056/A073/A107/A109** 的“稳定度或弃牌”类选择走 `choosePlayerStabilityOrCard` 或逐席位链式选择，由玩家决定。
 - **A052/A051/A045/H-AU-7** 各自打开空间或玩家选择；不再自动取第一个目标。
