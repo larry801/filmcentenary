@@ -2713,7 +2713,10 @@ export const setSpaceControl = (
     state.occupiedBy = null;
   }
   if (options.clearInfluence === true) state.influence = null;
-  if (options.clearDiplomacy === true) state.diplomacy = null;
+  if (options.clearDiplomacy === true) {
+    state.diplomacy = null;
+    state.diplomacyExtra = undefined;
+  }
   applyControlCascade(G, space, control);
   return changed;
 };

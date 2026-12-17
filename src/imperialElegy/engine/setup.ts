@@ -171,6 +171,7 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
     if (!state) continue;
     state.control = entry.minor;
     state.diplomacy = null;
+    state.diplomacyExtra = undefined;
     state.influence = null;
     state.ally = entry.power;
   }
@@ -241,6 +242,7 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
       setSpaceControl(G, space.id, "IT", {preserveOccupation: true});
       G.spaces[space.id].influence = null;
       G.spaces[space.id].diplomacy = null;
+      G.spaces[space.id].diplomacyExtra = undefined;
       G.spaces[space.id].ally = null;
     }
   }

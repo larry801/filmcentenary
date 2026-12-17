@@ -56,6 +56,13 @@ describe("map tokens", () => {
       .toMatchObject([{kind: "control", mark: "DEN", art: null}]);
   });
 
+  it("draws both A032 South diplomacy markers while the UK and FR share the space", () => {
+    const counters = spaceCounters(SPACES["the-south"], {
+      control: "United States", units: [], diplomacy: "UK", diplomacyExtra: ["FR"],
+    }, 60);
+    expect(counters.filter(({kind}) => kind === "diplomacy").map(({owner}) => owner)).toEqual(["UK", "FR"]);
+  });
+
   it("uses published counter faces with the exact case for every power", () => {
     const files = new Set(readdirSync(join(__dirname, "../../../../public/imperial-elegy/counters")));
     for (const owner of POWERS) {

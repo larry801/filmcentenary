@@ -76,7 +76,14 @@ import {isIndependentMinor} from "./limitedWar";
 import {POLAND, isPolandIndependent, polishController, polishHasLoc, polishReserveIds} from "./poland";
 import {closeDecision, decision, openDecision, option} from "./pending";
 import {gwExhaustionTurnZero, powerListAllows, removesAfterEvent, removesAfterPlay} from "./playability";
-import {influencePlacementProblem, minorAllianceProblem} from "./foreignAffairs";
+import {
+  addDiplomacyMarker,
+  clearDiplomacyMarkers,
+  diplomacyHolders,
+  influencePlacementProblem,
+  minorAllianceProblem,
+  removeDiplomacyMarker,
+} from "./foreignAffairs";
 import {BALKAN_MINORS} from "./crisisTable";
 import {facedownGwCombatCards, flipGwCombatCardFaceup} from "./combatCards";
 import {GOALS_BY_ID} from "../constant/goals";
@@ -675,7 +682,7 @@ export const applyIndiaIndependence = (G: ImperialElegyState): boolean => {
   const india = G.spaces.india;
   india.control = null;
   india.influence = null;
-  india.diplomacy = null;
+  clearDiplomacyMarkers(india);
   india.ally = null;
   india.occupiedBy = null;
   india.pacification = 0;
@@ -1060,7 +1067,7 @@ const applyGwMinorEntry = (
   if (minor === null) return;
   const state = G.spaces[space];
   state.ally = controller;
-  state.diplomacy = null;
+  clearDiplomacyMarkers(state);
   markMinorGwBelligerent(G, space);
   // "The minor power gains one army (if able)."
   placeNonPlayerCounter(G, minor, "minorArmy", space, 2);
@@ -1128,7 +1135,7 @@ const allyItalianMinor = (G: ImperialElegyState, actor: Power, space: SpaceId): 
     return;
   }
   // An alliance marker replaces whatever diplomacy/ally marker is present.
-  state.diplomacy = null;
+  clearDiplomacyMarkers(state);
   state.ally = actor;
   log(G, actor, "minorAlliance", {space});
 };
@@ -1148,7 +1155,7 @@ export const gainMinorAlliance = (G: ImperialElegyState, actor: Power, space: Sp
     log(G, actor, "minorAllyCapRefused", {space, cap: MINOR_ALLY_CAP});
     return false;
   }
-  state.diplomacy = null;
+  clearDiplomacyMarkers(state);
   state.ally = actor;
   log(G, actor, "minorAlliance", {space});
   // 3.3.1 counts allied-minor naval units in Power Projection; refresh the
@@ -1166,7 +1173,7 @@ const balkanAllianceCandidates = (G: ImperialElegyState): SpaceId[] =>
     .filter(([, state]) =>
       typeof state.control === "string" &&
       (BALKAN_MINORS as readonly string[]).includes(state.control) &&
-      state.diplomacy === "RU")
+      diplomacyHolders(state).includes("RU"))
     .map(([space]) => space as SpaceId)
     .filter((space) => minorAllianceProblem(G, "RU", space) === null);
 
@@ -1725,10 +1732,49 @@ export const resolveAllianceResolutionTie = (
  * A032 American Civil War — each end phase rolls 6+ (UK/FR add +1 per marker and
  * squadron in The South); the strongest power there gains the CSA alliance.
  */
+interface AcwTieRound {
+  rolls: Partial<Record<Power, number>>;
+  leaders: Power[];
+}
+
+/** A032's "(roll to break a tie)": the tied leaders roll d6; reroll remaining ties. */
+const breakAcwTie = (
+  ctx: Ctx,
+  tied: Power[],
+): {winner: Power; rounds: AcwTieRound[]} => {
+  // Seat order fixes which die belongs to which leader under a seeded server roll.
+  let remaining = [...tied].sort((a, b) => POWERS.indexOf(a) - POWERS.indexOf(b));
+  const rounds: AcwTieRound[] = [];
+  let guard = 0;
+  while (remaining.length > 1 && guard < 30) {
+    guard += 1;
+    const rolls: Partial<Record<Power, number>> = {};
+    for (const power of remaining) rolls[power] = die(ctx, 6);
+    const best = Math.max(...remaining.map((power) => rolls[power] ?? 0));
+    const leaders = remaining.filter((power) => rolls[power] === best);
+    rounds.push({rolls, leaders});
+    remaining = leaders;
+  }
+  // Constant dice cannot break the tie forever; the printed seat order is the
+  // deterministic fallback (as elsewhere in the engine).
+  const winner = remaining.length === 1
+    ? remaining[0]
+    : [...remaining].sort((a, b) => POWERS.indexOf(a) - POWERS.indexOf(b))[0];
+  return {winner, rounds};
+};
+
 export const resolveAmericanCivilWarEndPhase = (
   G: ImperialElegyState,
   ctx: Ctx,
-): {roll: number; drm: number; independent: boolean} | null => {
+): {
+  roll: number;
+  drm: number;
+  independent: boolean;
+  /** After the tie roll-off, who takes the CSA alliance and +1 colonial key. */
+  winner?: Power | null;
+  /** The powers that tied for the most counters, when a roll-off was needed. */
+  tied?: Power[];
+} | null => {
   if (G.persistent.acw !== true || G.persistent.csaIndependent === true) return null;
   const south = G.spaces["the-south"];
   if (!south) return null;
@@ -1738,7 +1784,7 @@ export const resolveAmericanCivilWarEndPhase = (
     if (G.powers[power].eliminated) continue;
     let support = 0;
     // "+1 each" for a diplomacy marker in The South, capped at one marker.
-    if (south.diplomacy === power) support += 1;
+    if (diplomacyHolders(south).includes(power)) support += 1;
     // "+1 … maximum one … squadron each".
     const squadrons = Object.values(G.units).filter(
       (u) => u.owner === power && u.kind === "squadron" && u.space === "the-south",
@@ -1758,19 +1804,39 @@ export const resolveAmericanCivilWarEndPhase = (
   for (const power of supporters) G.powers[power].cardMarkers -= 1;
   if (!independent) return {roll: raw, drm, independent: false};
   G.persistent.csaIndependent = true;
-  // "the power with the most counters in The South gains a permanent alliance
-  // with the CSA and +1 colonial key."
+  // "the player with the most counters in The South (roll to break a tie) gains
+  // a permanent alliance with the CSA and +1 colonial key."  The project's
+  // space counters include diplomacy markers (4.2.1 calls markers counters),
+  // so a UK/FR marker counts alongside that power's units.  The card itself
+  // grants those two powers a marker here, so this is the unit + marker total.
   const counts = new Map<Power, number>();
   for (const unit of Object.values(G.units)) {
     if (unit.space !== "the-south") continue;
     if (!isPower(unit.owner)) continue;
     counts.set(unit.owner, (counts.get(unit.owner) ?? 0) + 1);
   }
-  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  // A tie leaves nobody the printed "the power with the most" winner.
-  const winner = ranked.length > 0 && (ranked.length === 1 || ranked[0][1] > ranked[1][1])
-    ? ranked[0][0]
-    : null;
+  for (const holder of diplomacyHolders(south)) {
+    if (!G.powers[holder] || G.powers[holder].eliminated) continue;
+    counts.set(holder, (counts.get(holder) ?? 0) + 1);
+  }
+  const ranked = [...counts.entries()].sort(
+    (a, b) => b[1] - a[1] || POWERS.indexOf(a[0]) - POWERS.indexOf(b[0]),
+  );
+  const top = ranked[0]?.[1] ?? 0;
+  const tied = top > 0 ? ranked.filter(([, count]) => count === top).map(([power]) => power) : [];
+  let winner: Power | null = null;
+  if (tied.length === 1) {
+    winner = tied[0];
+  } else if (tied.length > 1) {
+    const tie = breakAcwTie(ctx, tied);
+    winner = tie.winner;
+    log(G, undefined, "acwTie", {
+      tied: tied.join(","),
+      rounds: tie.rounds.map((round) => Object.entries(round.rolls)
+        .map(([power, roll]) => `${power}:${roll}`).join("/")).join(" | "),
+      winner,
+    });
+  }
   if (winner !== null) {
     G.spaces["the-south"].ally = winner;
     // The +1 colonial key is permanent: keep it across later `recomputeTracks`
@@ -1779,7 +1845,10 @@ export const resolveAmericanCivilWarEndPhase = (
     G.powers[winner].colonialKeys += 1;
     log(G, winner, "csaAlly", {space: "the-south"});
   }
-  return {roll: raw, drm, independent: true};
+  return {
+    roll: raw, drm, independent: true, winner,
+    ...(tied.length > 1 ? {tied} : {}),
+  };
 };
 
 /**
@@ -2166,7 +2235,7 @@ const resolveUrabiAuction = (G: ImperialElegyState, ctx: Ctx): void => {
   const played = bidders.filter((p) => auctionBid(G, p) > 0).length;
   const contenders = bidders.map((power) => ({
     power,
-    bonus: auctionBid(G, power) + (G.spaces.egypt.diplomacy === power || G.spaces.egypt.ally === power ? 2 : 0),
+    bonus: auctionBid(G, power) + (diplomacyHolders(G.spaces.egypt).includes(power) || G.spaces.egypt.ally === power ? 2 : 0),
   }));
   if (contenders.length === 0) return;
   const {winner, totals} = auctionWinner(G, ctx, contenders);
@@ -2175,7 +2244,7 @@ const resolveUrabiAuction = (G: ImperialElegyState, ctx: Ctx): void => {
     if (!state) continue;
     setSpaceControl(G, id, winner, {clearInfluence: true, clearDiplomacy: true});
     state.influence = null;
-    state.diplomacy = null;
+    clearDiplomacyMarkers(state);
     // "If the UK or France wins, all Egyptian spaces become colonial home
     // spaces"; the Egypt key also becomes a colonial key for them.
     if (winner === "UK" || winner === "FR") {
@@ -3445,7 +3514,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       if (
         egypt &&
         isIndependentMinor(G, "Egypt") &&
-        egypt.diplomacy === actor
+        diplomacyHolders(egypt).includes(actor)
       ) {
         options.push(option(
           "egypt",
@@ -3843,7 +3912,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // The Bavaria minor power ceases to exist; National Goals keep their
       // separate printed exception in `ngMinorAlliesOf`.
       G.spaces.bavaria.ally = null;
-      G.spaces.bavaria.diplomacy = null;
+      clearDiplomacyMarkers(G.spaces.bavaria);
       for (const id of Object.keys(G.units)) {
         if (G.units[id].owner === "Bavaria") removeUnit(G, id);
       }
@@ -4094,7 +4163,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // refuses the new alliance.
       const rome = G.spaces[PAPAL_STATES_SPACE];
       if (isPower(rome.ally) && rome.ally !== actor) rome.ally = null;
-      if (isPower(rome.diplomacy) && rome.diplomacy !== actor) rome.diplomacy = null;
+      for (const holder of diplomacyHolders(rome)) {
+        if (holder !== actor) removeDiplomacyMarker(rome, holder);
+      }
       allyItalianMinor(G, actor, PAPAL_STATES_SPACE);
       if (papalInfluenceCardBonus(G, actor)) G.powers[actor].cardMarkers += 1;
       return true;
@@ -4970,7 +5041,8 @@ export const performEffect = (
         }
         case "placeDiplomacy": {
           const id = target ?? legalSpaces(G, actor, effect.filter)[0];
-          if (id && !rejectIndependentIndiaMarker(G, actor, id, "diplomacy") && !G.spaces[id].diplomacy) G.spaces[id].diplomacy = actor;
+          if (id && !rejectIndependentIndiaMarker(G, actor, id, "diplomacy")
+            && diplomacyHolders(G.spaces[id]).length === 0) addDiplomacyMarker(G.spaces[id], actor);
           break;
         }
         case "removeInfluence": {
@@ -4980,13 +5052,13 @@ export const performEffect = (
         }
         case "removeDiplomacy": {
           const id = target;
-          if (id && G.spaces[id].diplomacy === actor) G.spaces[id].diplomacy = null;
+          if (id) removeDiplomacyMarker(G.spaces[id], actor);
           break;
         }
         case "minorAlliance": {
           const id = target;
-          if (id && G.spaces[id].diplomacy === actor && !rejectIndependentIndiaMarker(G, actor, id, "ally")) {
-            G.spaces[id].diplomacy = null;
+          if (id && diplomacyHolders(G.spaces[id]).includes(actor) && !rejectIndependentIndiaMarker(G, actor, id, "ally")) {
+            clearDiplomacyMarkers(G.spaces[id]);
             G.spaces[id].ally = actor;
           }
           break;
@@ -5847,7 +5919,7 @@ export const resolveCardDecision = (
       // "Remove any diplomacy markers belonging to another power.  Russia gains
       // an alliance with that power."  The marker removal happens even if the
       // 4.2.1 cap refuses the new alliance.
-      G.spaces[space].diplomacy = null;
+      clearDiplomacyMarkers(G.spaces[space]);
       gainMinorAlliance(G, "RU", space);
     } else if (special === "russoTurkishWarsAlliance") {
       gainMinorAlliance(G, actor, space);
@@ -5966,7 +6038,7 @@ export const resolveCardDecision = (
       // same power's diplomacy marker remains on the minor.
       const formerAlly = isPower(G.spaces[space].ally) ? G.spaces[space].ally as Power : null;
       G.spaces[space].ally = null;
-      if (formerAlly !== null && G.spaces[space].diplomacy === null) G.spaces[space].diplomacy = formerAlly;
+      if (formerAlly !== null && diplomacyHolders(G.spaces[space]).length === 0) G.spaces[space].diplomacy = formerAlly;
       log(G, actor, "minorAllianceRemoved", {space});
     } else if (special === "secretTreaty") {
       // "Remove that player's ally marker and replace it with your own."
@@ -6090,7 +6162,7 @@ export const resolveCardDecision = (
         const target = optionId.slice("marker:".length) as SpaceId;
         if (G.spaces[target]) {
           setSpaceControl(G, target, "United States", {clearDiplomacy: true});
-          G.spaces[target].diplomacy = null;
+          clearDiplomacyMarkers(G.spaces[target]);
           for (const id of [...G.spaces[target].units]) {
             const u = G.units[id];
             // The printed card displaces units belonging to other players, not

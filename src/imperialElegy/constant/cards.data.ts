@@ -226,8 +226,8 @@ export const ACTION_CARDS: CardDef[] = [
     "在阿富汗放置“帝国坟场”标记，消灭当地 1 个远征军；在阿富汗有影响/控制标记的玩家获得 -1 抽牌标记，然后移除该标记。绥靖阿富汗需掷 12+。",
     [{type: "special", handler: "graveyardOfEmpires"}]),
   A(32, 2, "mandatory", "American Civil War", "美国内战",
-    "The American South rebels against the Union. At the start of the end phase roll a die; on a result of 6 or more the CSA becomes an independent country. The UK and France may add positive DRMs by placing diplomacy markers in and moving naval units to The South space (+1 each, maximum one diplomacy marker and one squadron each). If the CSA gains independence the power with the most counters in The South gains a permanent alliance with the CSA and +1 colonial key. All powers that supported the CSA gain a -1 card marker.",
-    "美国南方叛乱。结束阶段开始时掷骰，6+ 则南方邦联独立。英法可通过在南方面放置外交标记和海军 +DRM。若独立，在南方面棋子最多的玩家获得南方邦联的永久联盟和 +1 殖民地关键区；支持南方的玩家获得 -1 抽牌标记。",
+    "The American South rebels against the Union. At the start of the end phase roll a die; on a result of 6 or more the CSA becomes an independent country. The UK and France may add positive DRMs by placing diplomacy markers in and moving naval units to The South space (+1 each, maximum one diplomacy marker and one squadron each). If the CSA gains independence the power with the most counters in The South (roll to break a tie) gains a permanent alliance with the CSA and +1 colonial key. All powers that supported the CSA gain a -1 card marker.",
+    "美国南方叛乱。结束阶段开始时掷骰，6+ 则南方邦联独立。英法可通过在南方面放置外交标记和海军 +DRM。若独立，在南方面计数片最多的玩家（平局掷骰决胜）获得南方邦联的永久联盟和 +1 殖民地关键区；支持南方的玩家获得 -1 抽牌标记。",
     [{type: "special", handler: "americanCivilWar"}]),
   A(33, 2, "mandatory", "Sepoy Mutiny", "印度兵变",
     "The UK player flips the Indian Stability marker to its unstable side. Place 1 Sepoy rebel army and a 0 War of Independence marker in India.",
@@ -553,8 +553,8 @@ export const ACTION_CARDS: CardDef[] = [
     "获得 1 艘无畏舰并放在欧洲友方港口；所有玩家此后可建造无畏舰。特殊：若这是你本回合打出的第一张牌，额外获得 1 艘无畏舰。",
     [{type: "special", handler: "dreadnought"}]),
   A(100, 2, "mandatory", "The Balkan Wars", "巴尔干战争",
-    "Increase the WTT by 1. If the Ottomans control space(s) in the Balkans other than Istanbul, remove all Ottoman ally markers in the Balkans and roll a die: +1 per non-player army in the Balkans including rebels, -1 per Ottoman army in the Balkans. On 5 or more two Ottoman-controlled Balkan spaces gain independence (not Istanbul); displace units. On any other result all rebel armies in the Balkans and each independent Balkan minor power army suffer a step loss. Increase the WTT by 1. The active player gives Macedonia to Greece, Bulgaria, Serbia or the Ottomans (a minor power must be independent).",
-    "世界紧张 +1。若奥斯曼控制伊斯坦布尔以外的巴尔干空间，移除其巴尔干联盟标记并掷骰（巴尔干非玩家军团 +1，奥斯曼军团 -1）：5+ 则两个奥斯曼巴尔干空间独立；否则巴尔干叛军与独立小国各受 1 步损失。世界紧张再 +1。当前玩家将马其顿交给希腊/保加利亚/塞尔维亚/奥斯曼之一。",
+    "Increase the WTT by 1. If the Ottomans control space(s) in the Balkans other than Istanbul, remove all Ottoman ally markers in the Balkans and roll a die: +1 per non-player army in the Balkans including rebels, -1 per Ottoman army in the Balkans. On 5 or more two Ottoman-controlled Balkan spaces gain independence (active player's choice, cannot choose Istanbul); displace units. On any other result all rebel armies in the Balkans and each independent Balkan minor power army suffer a step loss. Increase the WTT by 1. The active player gives Macedonia to Greece, Bulgaria, Serbia or the Ottomans (a minor power must be independent).",
+    "世界紧张 +1。若奥斯曼控制伊斯坦布尔以外的巴尔干空间，移除其巴尔干联盟标记并掷骰（巴尔干非玩家军团 +1，奥斯曼军团 -1）：5+ 则两个奥斯曼巴尔干空间独立（由当前玩家选择，不能选伊斯坦布尔）；否则巴尔干叛军与独立小国各受 1 步损失。世界紧张再 +1。当前玩家将马其顿交给希腊/保加利亚/塞尔维亚/奥斯曼之一（该小国必须独立）。",
     // 23.1: either increase may incite a crisis; finish the intervening
     // independence/loss choices before the second, and award Macedonia after.
     [{type: "wtt", delta: 1}, {type: "special", handler: "balkanWars"},

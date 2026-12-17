@@ -9,7 +9,7 @@
  * marker to its diplomacy side, keeping its owner.  4.6.2 makes the US and a
  * unified Italy non-minors; 3.4.6 keeps Japan out until Meiji.
  */
-import type {ImperialElegyState, Power, SpaceId} from "../types";
+import type {ImperialElegyState, Power, SpaceId, SpaceState} from "../types";
 import {SPACES, isNavalBox} from "../constant/spaces";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {isIndependentIndia} from "./characteristics";
@@ -77,6 +77,53 @@ export const influencePlacementProblem = (
 export const americanCivilWarInEffect = (G: ImperialElegyState): boolean =>
   G.persistent.acw === true;
 
+/**
+ * Every power with a diplomacy marker in `state`.  A032 lets the UK and France
+ * each keep one marker in The South during the American Civil War; all other
+ * spaces stay single-marker and read the primary `diplomacy` slot.
+ */
+export const diplomacyHolders = (state: SpaceState): Power[] => {
+  const holders: Power[] = [];
+  if (isPower(state.diplomacy)) holders.push(state.diplomacy);
+  for (const power of state.diplomacyExtra ?? []) {
+    if (isPower(power) && !holders.includes(power)) holders.push(power);
+  }
+  return holders;
+};
+
+/** Add a diplomacy marker, filling the primary slot first and then A032's extra slots. */
+export const addDiplomacyMarker = (state: SpaceState, power: Power): void => {
+  if (!isPower(state.diplomacy)) {
+    state.diplomacy = power;
+    return;
+  }
+  if (state.diplomacy === power) return;
+  const extra = (state.diplomacyExtra ?? []).filter((holder) => holder !== power);
+  extra.push(power);
+  state.diplomacyExtra = extra;
+};
+
+/** Remove one diplomacy marker, promoting a remaining extra holder to the primary slot. */
+export const removeDiplomacyMarker = (state: SpaceState, power: Power): boolean => {
+  if (state.diplomacy === power) {
+    const remaining = (state.diplomacyExtra ?? []).filter((holder) => holder !== power);
+    state.diplomacy = remaining[0] ?? null;
+    state.diplomacyExtra = remaining.length > 1 ? remaining.slice(1) : undefined;
+    return true;
+  }
+  const extra = state.diplomacyExtra ?? [];
+  if (!extra.includes(power)) return false;
+  const remaining = extra.filter((holder) => holder !== power);
+  state.diplomacyExtra = remaining.length > 0 ? remaining : undefined;
+  return true;
+};
+
+/** Remove every diplomacy marker from a space (alliance, control, events). */
+export const clearDiplomacyMarkers = (state: SpaceState): void => {
+  state.diplomacy = null;
+  state.diplomacyExtra = undefined;
+};
+
 /** 12.5.3: the space a minor's marker must sit on while it holds the space sharing its name. */
 export const minorNamesakeSpace = (G: ImperialElegyState, minor: string): SpaceId | null => {
   const mapped = MINOR_POWER_HOMES[minor];
@@ -101,12 +148,22 @@ export const isMinorPowerSpace = (G: ImperialElegyState, space: SpaceId): boolea
 export const diplomacyPlacementProblem = (
   G: ImperialElegyState,
   space: SpaceId,
+  power?: Power,
 ): DiplomacyProblem | null => {
   if (SPACES[space] === undefined || G.spaces[space] === undefined) return "unknown-space";
   if (isIndependentIndia(G, space)) return "independent-india";
   const state = G.spaces[space];
-  // 12.5.3: one marker per space, whoever it belongs to.
-  if ((state.diplomacy ?? null) !== null) return "already-marked";
+  const holders = diplomacyHolders(state);
+  // 12.5.3: one marker per space, whoever it belongs to.  A032's exception
+  // lets the UK and France each keep one in The South while the ACW is in
+  // effect, so one of those two does not block the other (nor itself twice).
+  if (holders.length > 0) {
+    const sharedSouth = space === "the-south" && americanCivilWarInEffect(G)
+      && power !== undefined && (power === "UK" || power === "FR")
+      && !holders.includes(power)
+      && holders.every((holder) => holder === "UK" || holder === "FR");
+    if (!sharedSouth) return "already-marked";
+  }
   // 12.5.3's special cases come before the general minor-power test: the South is a US space, and Japan is a minor power not yet in play.
   if (space === "the-south") return americanCivilWarInEffect(G) ? null : "the-south";
   if (space === "japan" && !japanInPlay(G)) return "japan-not-in-play";
@@ -138,7 +195,7 @@ export const minorAllianceProblem = (
   if (isIndependentIndia(G, space)) return "independent-india";
   const state = G.spaces[space];
   // 12.8: the alliance grows out of this player's own diplomacy marker.
-  if ((state.diplomacy ?? null) !== power) return "needs-diplomacy";
+  if (!diplomacyHolders(state).includes(power)) return "needs-diplomacy";
   if (!isMinorPowerSpace(G, space)) return "not-minor-power";
   const minor = state.control as string;
   // 12.8: "Each minor power can only be allied with one player."  A marker in another space of the same minor is the same alliance.
@@ -202,7 +259,7 @@ export const removeMarkerProblem = (
   if (SPACES[space] === undefined || G.spaces[space] === undefined) return "unknown-space";
   const state = G.spaces[space];
   const removingInfluence = state.influence === power;
-  const removingDiplomacy = state.diplomacy === power;
+  const removingDiplomacy = diplomacyHolders(state).includes(power);
   if (!removingInfluence && !removingDiplomacy) return "no-own-marker";
   if (!removingInfluence) return null;
   if (G.persistent.berlinConference === true && SPACES[space].submap === "africa") {

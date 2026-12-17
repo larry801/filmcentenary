@@ -518,6 +518,76 @@ describe("A032 American Civil War end-phase roll", () => {
     expect(G.powers.FR.cardMarkers).toBe(-1);
   });
 
+  test("both UK and FR diplomacy markers add +1 DRM each and cost both a card marker", () => {
+    const G = withAcw();
+    G.spaces["the-south"].diplomacy = "UK";
+    G.spaces["the-south"].diplomacyExtra = ["FR"];
+    placeUnit(G, "FR", "army", "the-south", 2);
+    const result = resolveAmericanCivilWarEndPhase(G, makeCtx([4]));
+    expect(result?.drm).toBe(2);
+    expect(result?.independent).toBe(true);
+    expect(result?.winner).toBe("FR");
+    expect(G.spaces["the-south"].ally).toBe("FR");
+    expect(G.powers.UK.cardMarkers).toBe(-1);
+    expect(G.powers.FR.cardMarkers).toBe(-1);
+  });
+
+  test("a diplomacy marker counts toward most counters (1 army + marker ties 2 armies)", () => {
+    const G = withAcw();
+    G.spaces["the-south"].diplomacy = "UK";
+    placeUnit(G, "UK", "army", "the-south", 2);
+    placeUnit(G, "FR", "army", "the-south", 2);
+    placeUnit(G, "FR", "army", "the-south", 2);
+    const frKeysBefore = G.powers.FR.colonialKeys;
+    const result = resolveAmericanCivilWarEndPhase(G, makeCtx([6, 2, 5]));
+    expect(result?.drm).toBe(1);
+    expect(result?.tied).toEqual(["UK", "FR"]);
+    // The UK's 2 (army + marker) tie FR's 2 armies; the tie roll gives FR 5 vs UK 2.
+    expect(result?.winner).toBe("FR");
+    expect(G.spaces["the-south"].ally).toBe("FR");
+    expect(G.powers.FR.colonialKeys).toBe(frKeysBefore + 1);
+    expect(G.powers.UK.cardMarkers).toBe(-1);
+  });
+
+  test("two diplomacy markers alone tie on counters and the tie roll picks the winner", () => {
+    const G = withAcw();
+    G.spaces["the-south"].diplomacy = "UK";
+    G.spaces["the-south"].diplomacyExtra = ["FR"];
+    const ukKeysBefore = G.powers.UK.colonialKeys;
+    // Main roll 4 + 2 DRM = 6 (independent); tie rolls: UK 5, FR 2.
+    const result = resolveAmericanCivilWarEndPhase(G, makeCtx([4, 5, 2]));
+    expect(result?.drm).toBe(2);
+    expect(result?.tied).toEqual(["UK", "FR"]);
+    expect(result?.winner).toBe("UK");
+    expect(G.spaces["the-south"].ally).toBe("UK");
+    expect(G.powers.UK.colonialKeys).toBe(ukKeysBefore + 1);
+    expect(G.powers.UK.cardMarkers).toBe(-1);
+    expect(G.powers.FR.cardMarkers).toBe(-1);
+  });
+
+  test("a tied tie-roll rerolls among the remaining leaders until one wins", () => {
+    const G = withAcw();
+    placeUnit(G, "UK", "army", "the-south", 2);
+    placeUnit(G, "UK", "army", "the-south", 2);
+    placeUnit(G, "FR", "army", "the-south", 2);
+    placeUnit(G, "FR", "army", "the-south", 2);
+    const frKeysBefore = G.powers.FR.colonialKeys;
+    // Main 6; first tie roll UK 3 / FR 3; second UK 1 / FR 5.
+    const result = resolveAmericanCivilWarEndPhase(G, makeCtx([6, 3, 3, 1, 5]));
+    expect(result?.tied).toEqual(["UK", "FR"]);
+    expect(result?.winner).toBe("FR");
+    expect(G.powers.FR.colonialKeys).toBe(frKeysBefore + 1);
+  });
+
+  test("a constant die settles the tie by seat order instead of looping forever", () => {
+    const G = withAcw();
+    placeUnit(G, "UK", "army", "the-south", 2);
+    placeUnit(G, "FR", "army", "the-south", 2);
+    const result = resolveAmericanCivilWarEndPhase(G, makeCtx([6]));
+    expect(result?.tied).toEqual(["UK", "FR"]);
+    expect(result?.winner).toBe("UK");
+  });
+
   test("supporters still pay the -1 card marker when the CSA fails to win out", () => {
     const G = withAcw();
     G.spaces["the-south"].diplomacy = "UK";

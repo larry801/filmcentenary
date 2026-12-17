@@ -221,6 +221,13 @@ export interface SpaceState {
   occupiedBy?: PowerOrMinor | null;
   influence?: Power | null;
   diplomacy?: Power | null;
+  /**
+   * A032 American Civil War: while it is in effect, the UK and France may each
+   * keep one diplomacy marker in The South.  `diplomacy` still holds the first
+   * holder (so every single-marker reader sees one), and this holds any further
+   * makers that coexist with it.  Ordinary spaces never carry more than one.
+   */
+  diplomacyExtra?: Power[];
   ally?: Power | null;
   fort?: Fort | null;
   /** Pacification value (0, 1, 2, ...). */
