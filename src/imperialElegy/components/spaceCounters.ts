@@ -53,8 +53,21 @@ export interface PlacedCounter extends SpaceCounter {
   size: number;
 }
 
+export interface SpaceCounterOptions {
+  /**
+   * 4.8 / 12.8: a minor alliance is one counter, printed on the minor's namesake
+   * space; the engine writes `ally` on every space the minor controls, so the
+   * caller says whether this space is the one that carries it (`allyMarkerHere`).
+   */
+  allyMarker?: boolean;
+}
+
 export const spaceCounters = (
-  space: SpaceDef, state: SpaceState, radius: number, locale: "en" | "zh_CN" = "en",
+  space: SpaceDef,
+  state: SpaceState,
+  radius: number,
+  locale: "en" | "zh_CN" = "en",
+  options: SpaceCounterOptions = {},
 ): PlacedCounter[] => {
   if (space.type === "navalBox") return [];
   const counters: SpaceCounter[] = [];
@@ -67,7 +80,7 @@ export const spaceCounters = (
   for (const diplomacy of diplomacyHolders(state)) {
     counters.push({kind: "diplomacy", owner: diplomacy, art: DIPLOMACY[diplomacy]});
   }
-  if (ally) counters.push(flagCounter("ally", ally, locale));
+  if (ally && options.allyMarker !== false) counters.push(flagCounter("ally", ally, locale));
   if (occupiedBy) counters.push(isPowerKey(occupiedBy)
     ? {kind: "occupied", owner: occupiedBy, art: `${occupiedBy}-Occupied.png`}
     : flagCounter("occupied", occupiedBy, locale));

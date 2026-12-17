@@ -169,6 +169,24 @@ describe("13.4.2 aid eligibility", () => {
     expect(canAidMinor(G, "GE", "Belgium", "UK")).toBe(false);
   });
 
+  test("a power already at the 4.2.1 five-ally cap is not asked", () => {
+    const G = fresh();
+    // Greece's 1st Choice is UK/RU; give the UK five live minors so the cap bites.
+    for (const id of ["belgium", "netherlands", "denmark", "bavaria", "saxony"]) {
+      G.spaces[id].ally = "UK";
+    }
+    expect(canAidMinor(G, "GE", "Greece", "UK")).toBe(false);
+    expect(seekingAidSlots(G, "GE", "Greece")[0]).toEqual({
+      step: 2,
+      diplomacy: false,
+      candidates: ["RU"],
+      rollOff: false,
+    });
+    // One fewer ally and the UK is asked again.
+    G.spaces.saxony.ally = null;
+    expect(canAidMinor(G, "GE", "Greece", "UK")).toBe(true);
+  });
+
   test("the diplomacy holder is asked first, then the table choices filter the attacker", () => {
     const G = fresh();
     // Belgium's diplomacy marker is the UK's; the table's 1st Choice is UK/GE and GE attacks.

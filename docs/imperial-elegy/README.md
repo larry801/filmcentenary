@@ -8,6 +8,7 @@
 - [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md)：状态矩阵、模块接线、卡牌清点与数据修正、命令。
 - [`CARD_EVENTS.md`](CARD_EVENTS.md)：122 张卡牌事件的逐卡记录。
 - [`SETTLEMENT.md`](SETTLEMENT.md)：结算核对（人工确认/修正模型）。
+- [`QA_EGYPT_AID.md`](QA_EGYPT_AID.md)：奥斯曼单人「埃及被法/奥结盟」排查（13.4.2 求援）。
 - [`SCENARIOS.md`](SCENARIOS.md)：八个剧本的数据、剧本规则与新增方法。
 - [`VISUAL_SYSTEM.md`](VISUAL_SYSTEM.md)：Diplomatic Archive 视觉规范与令牌来源。
 - [`UI_CHECKLIST.md`](UI_CHECKLIST.md)：手工验收清单。

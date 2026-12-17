@@ -683,6 +683,14 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
                             .join("; ")}
                         </span>
                       )}
+                      {aidHint.slots.length > 0 && (
+                        <span>
+                          {" "}
+                          {bi(locale,
+                            `The first player who accepts immediately gains the alliance with ${minorLabel(aidHint.minor, "en")} and fights you as the defending primary (13.4.2 / 13.4).`,
+                            `第一个接受援助的玩家会立即获得${minorLabel(aidHint.minor, "zh_CN")}的结盟，并作为防守主方与你作战（13.4.2 / 13.4）。`)}
+                        </span>
+                      )}
                       {aidHint.slots.length === 0 && (
                         <span>
                           {" "}

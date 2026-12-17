@@ -442,6 +442,8 @@ describe("the War panel's declaration form", () => {
     expect(candidates).toContain("Denmark");
     expect(candidates).toContain("France");
     expect(candidates).toContain("United Kingdom");
+    // 13.4.2: the panel must say the first accepter becomes the defending primary.
+    expect(textOf(hint)).toContain("defending primary");
 
     // Bismarck's join ban suppresses the search entirely (13.4.2 / 15.4.2).
     const forbid = byTestId(next, "ie-war-forbid-join");

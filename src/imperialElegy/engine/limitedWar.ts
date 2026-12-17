@@ -51,7 +51,7 @@ import {
 import {AU_NATIONALITIES, governmentBenefits} from "./characteristics";
 import {ITALY_WARTIME_INDUSTRY, italyInvolvedInWar} from "./italyMilitary";
 import {blockadedAt} from "./blockade";
-import {displaceUnitToFriendlyLoc, displaceUnitsNotFriendlyTo, registerPolishIndependence} from "./effects";
+import {displaceUnitToFriendlyLoc, displaceUnitsNotFriendlyTo, MINOR_ALLY_CAP, registerPolishIndependence} from "./effects";
 import {liberatedPowerFor, liberationNationalities} from "./nationality";
 import {initialNonPlayerBuildBox} from "./endPhase";
 import {POLAND, isPolandIndependent, polishController} from "./poland";
@@ -926,7 +926,12 @@ export const isWarImmuneNonPlayer = (minor: string): boolean => WAR_IMMUNE_NON_P
 export const nonPlayerAllianceRow = (minor: string): NonPlayerAllianceRow | null =>
   NON_PLAYER_ALLIANCE_TABLE.find((row) => row.nations.includes(minor)) ?? null;
 
-/** Rule 13.4.2: the attacker, its alliance members (8.1.2), eliminated powers and truce partners (13.5) may not be asked to aid. */
+/**
+ * Rule 13.4.2: the attacker, its alliance members (8.1.2), eliminated powers, truce
+ * partners (13.5) and a power already at 4.2.1's five minor allies may not be asked to
+ * aid.  The cap is the one printed rule every alliance path obeys; errata 13.4.5
+ * lifts it only for Bismarck's unaligned second minor, which never runs an aid search.
+ */
 export const canAidMinor = (
   G: ImperialElegyState,
   attacker: Power,
@@ -936,6 +941,7 @@ export const canAidMinor = (
   if (!isPower(power) || power === attacker) return false;
   if (G.powers[power]?.eliminated) return false;
   if (hasTruce(G, attacker, power)) return false;
+  if (minorAlliesOf(G, power).length >= MINOR_ALLY_CAP) return false;
   const attackerAlliance = allianceOf(G.powers[attacker].alliance);
   if (attackerAlliance !== null && attackerAlliance === allianceOf(G.powers[power].alliance)) return false;
   return true;

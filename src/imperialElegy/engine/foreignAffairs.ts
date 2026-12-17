@@ -139,6 +139,27 @@ export const minorNamesakeSpace = (G: ImperialElegyState, minor: string): SpaceI
   return null;
 };
 
+/**
+ * 4.8 / 12.8: one alliance is one physical ally marker, printed on the space that
+ * shares the minor's name while the minor holds that space ("otherwise, it is the
+ * player's choice").  The engine writes `ally` on every space the minor controls
+ * (`applyMinorAidAlliance`, `realignMinor`) so the alliance reads from any of them;
+ * the map must still draw the counter once.
+ */
+export const allyMarkerHere = (G: ImperialElegyState, space: SpaceId): boolean => {
+  const state = G.spaces[space];
+  if (!state || state.ally === null || state.ally === undefined) return false;
+  const control = state.control;
+  if (control === null || control === undefined || isPower(control)) return true;
+  if (!isMinorPowerOwner(control)) return true;
+  // A minor that lost its namesake space has no printed home to put the marker on;
+  // 12.8 leaves the space to the player, and the map picks the first it still holds.
+  const namesake = minorNamesakeSpace(G, control);
+  if (namesake !== null) return namesake === space;
+  const first = Object.keys(SPACES).find((id) => G.spaces[id]?.control === control && G.spaces[id]?.ally === state.ally);
+  return first === undefined || first === space;
+};
+
 /** 4.6.2 + 12.5.3: does a *minor* power control this space right now? */
 export const isMinorPowerSpace = (G: ImperialElegyState, space: SpaceId): boolean => {
   const control = G.spaces[space]?.control;

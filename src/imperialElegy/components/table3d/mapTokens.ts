@@ -8,6 +8,7 @@
  */
 import type {AllianceBox, ImperialElegyState, Power} from "../../types";
 import {SPACES, SPACE_IDS} from "../../constant/spaces";
+import {allyMarkerHere} from "../../engine/foreignAffairs";
 import {shrinkMarkers} from "../map-geometry";
 import {markerRadius} from "../printedStyle";
 import {type PlacedCounter, spaceCounters} from "../spaceCounters";
@@ -20,7 +21,9 @@ export const tableSpaceCounters = (
   game: ImperialElegyState, locale: "en" | "zh_CN" = "en",
 ): PlacedCounter[] =>
   SPACE_IDS.flatMap((id) => game.spaces[id]
-    ? spaceCounters(SPACES[id], game.spaces[id], radii.get(id) ?? markerRadius(SPACES[id]), locale)
+    ? spaceCounters(SPACES[id], game.spaces[id], radii.get(id) ?? markerRadius(SPACES[id]), locale, {
+      allyMarker: allyMarkerHere(game, id),
+    })
     : []);
 
 export interface MapToken {
