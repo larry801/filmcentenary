@@ -106,13 +106,17 @@ export const ChartLightbox = ({chart, locale, onClose, onZoom}: ChartLightboxPro
   const previousZoom = React.useRef(1);
   const title = locale === "zh_CN" ? chart.titleZh : chart.title;
   const text = chartTextById(chart.id);
-  const [mode, setMode] = React.useState<"text" | "print">(() => initialChartMode(chart, locale));
-  const [zoom, setZoom] = React.useState(1);
-  // Another chart may be opened while mounted, so re-pick the default.
-  React.useEffect(() => {
-    setMode(initialChartMode(chart, locale));
-  }, [chart, locale]);
-  // A different chart, language or view starts from the fitting view again.
+  const [view, setView] = React.useState<{mode: "text" | "print"; zoom: number}>(() => ({
+    mode: initialChartMode(chart, locale),
+    zoom: 1,
+  }));
+  const {mode, zoom} = view;
+  const chooseMode = (next: "text" | "print") => {
+    previousZoom.current = 1;
+    setView((current) => ({...current, mode: next, zoom: 1}));
+  };
+  // Another chart may be opened while mounted, so re-pick the default view and
+  // the fitting scale.
   React.useEffect(() => {
     previousZoom.current = 1;
     const stage = stageRef.current;
@@ -120,11 +124,11 @@ export const ChartLightbox = ({chart, locale, onClose, onZoom}: ChartLightboxPro
       stage.scrollLeft = 0;
       stage.scrollTop = 0;
     }
-    setZoom(1);
-  }, [chart.id, locale, mode]);
+    setView({mode: initialChartMode(chart, locale), zoom: 1});
+  }, [chart, locale]);
   // Keep the point at the centre of the stage under the reader's eye when the
   // scale changes; a fit view opens centred on the chart.
-  React.useLayoutEffect(() => {
+  React.useEffect(() => {
     const stage = stageRef.current;
     const previous = previousZoom.current;
     if (stage === null || zoom === previous) return;
@@ -149,7 +153,7 @@ export const ChartLightbox = ({chart, locale, onClose, onZoom}: ChartLightboxPro
   const zoomTo = (next: number) => {
     const clamped = Math.min(CHART_ZOOM_MAX, Math.max(1, next));
     if (clamped === zoom) return;
-    setZoom(clamped);
+    setView((current) => ({...current, zoom: clamped}));
     onZoom?.();
   };
   const toggleImageZoom = () => zoomTo(zoom === 1 ? 2 : 1);
@@ -181,7 +185,7 @@ export const ChartLightbox = ({chart, locale, onClose, onZoom}: ChartLightboxPro
                 className="ie-btn secondary"
                 data-testid="ie-chart-mode-text"
                 aria-pressed={showingText}
-                onClick={() => setMode("text")}
+                onClick={() => chooseMode("text")}
               >
                 {bi(locale, "Text", "文字")}
               </button>
@@ -190,7 +194,7 @@ export const ChartLightbox = ({chart, locale, onClose, onZoom}: ChartLightboxPro
                 className="ie-btn secondary"
                 data-testid="ie-chart-mode-print"
                 aria-pressed={!showingText}
-                onClick={() => setMode("print")}
+                onClick={() => chooseMode("print")}
               >
                 {bi(locale, "Printed sheet", "印刷原图")}
               </button>

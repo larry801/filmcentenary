@@ -281,6 +281,7 @@ test("the printed chart lightbox fits a phone and zooms with a scrollable stage"
 
 test("a phone dialog is a bottom sheet whose body is the one scroller", async ({page}) => {
     await page.goto("/localIE");
+    await expect(page.getByTestId("ie-mobile-dock")).toBeVisible();
     await page.evaluate(() => {
         const board = document.querySelector(".ie-board");
         if (board === null) throw new Error("no board");
