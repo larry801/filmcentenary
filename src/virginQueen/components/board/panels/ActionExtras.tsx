@@ -19,7 +19,7 @@ import {VqButton, VqText, VqStack, VqChip} from "../../../ui";
 import {FormControl, InputLabel, MenuItem, Select} from "../../../ui";
 
 export const ActionExtras = () => {
-    const {G, moves, vqLocale, selected, piracyZone, setPiracyZone, piracyTarget, setPiracyTarget, patronageCp, setPatronageCp, setEspionageTarget, assassinationTarget, setAssassinationTarget, assassinationCp, setAssassinationCp, catholicRebellionCp, setCatholicRebellionCp, informantSource, setInformantSource, expeditionCaptain, setExpeditionCaptain, expeditionHasColony, setExpeditionHasColony, expeditionZone, setExpeditionZone, me, espionageTarget, myTurn, ps, cp, canAct, space, spaceDef, religionActions} = useVQBoard();
+    const {G, moves, vqLocale, selected, piracyZone, setPiracyZone, piracyTarget, setPiracyTarget, patronageCp, setPatronageCp, setEspionageTarget, assassinationTarget, setAssassinationTarget, assassinationCp, setAssassinationCp, catholicRebellionCp, setCatholicRebellionCp, informantSource, setInformantSource, expeditionCaptain, setExpeditionCaptain, expeditionHasColony, setExpeditionHasColony, expeditionZone, setExpeditionZone, me, espionageTarget, myTurn, ps, cp, influenceCp, canAct, space, spaceDef, religionActions} = useVQBoard();
     if (me === undefined) return null;
     const patronageSetup = scenarioSetup(G.scenario, playerCount(G)).patronage;
     const vpAwards = patronageSetup.vpAwards.map((id) => PATRONAGE_VP_AWARD_BY_ID[id])
@@ -34,7 +34,8 @@ export const ActionExtras = () => {
     // group still shows whether it has something to do right now.
     const available = (label: string, count: number) => ({available: count, availableLabel: i18n.chain.vq.actionUi.availableCount.replace("{count}", String(count)), title: label});
     const religionCount = myTurn && cp >= 2 ? religionActions(me).length : 0;
-    const influenceCount = !myTurn || cp < 1 ? 0
+    // Rule 23.3: restricted jilt compensation also buys Diplomatic Influence.
+    const influenceCount = !myTurn || influenceCp < 1 ? 0
         : MINOR_POWERS.filter((minor) => (G.scenario !== "tutorial" || ["papacy", "venice"].includes(minor)) &&
             (MINOR_DIPLOMACY[minor].eligible.includes(me) || (G.scenario === "tutorial" && minor === "papacy" && me === "ottoman")) &&
             !G.minorInfluenceBlocked[me].includes(minor) && !G.minorDiplomacyResolved.includes(minor) && (ps?.influence[minor] ?? 0) < 9).length +
@@ -86,7 +87,7 @@ export const ActionExtras = () => {
                     </VqText>
                     <VqChip label={`${i18n.chain.vq.empire.influence} ${influence}`} ></VqChip>
                     <VqButton small
-                            disabled={!myTurn || cp < 1 || !eligible || resolved || influence >= 9}
+                            disabled={!myTurn || influenceCp < 1 || !eligible || resolved || influence >= 9}
                             onClick={() => moves.influence({target: minor})}>+1 {i18n.chain.vq.empire.influence}</VqButton>
                     {resolved && <VqChip >{i18n.chain.vq.empire.resolvedThisTurn}</VqChip>}
                 </VqStack>;
@@ -94,7 +95,7 @@ export const ActionExtras = () => {
             {G.majorInfluence && (["ottoman", "hre"] as Power[]).filter((target) => G.majorInfluence![target]?.[me] !== undefined)
                 .map((target) => <VqStack direction="row" spacing="sm" key={target}>
                     <VqText variant="caption">{powerName(target, vqLocale)} · {i18n.chain.vq.empire.influence} {G.majorInfluence![target]![me]}</VqText>
-                    <VqButton small disabled={!myTurn || cp < 1 || G.majorDiplomacyResolved?.includes(target)}
+                    <VqButton small disabled={!myTurn || influenceCp < 1 || G.majorDiplomacyResolved?.includes(target)}
                         onClick={() => moves.influence({target})}>+1 {i18n.chain.vq.empire.influence}</VqButton>
                 </VqStack>)}
         </VqStack>

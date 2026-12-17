@@ -42,7 +42,7 @@ import {actingPower, isActivatedMajor, ownerOf, samePlayer} from "./ownership";
 import {moveError} from "./movePolicy";
 import {canYieldSpace} from "./negotiation";
 import {formationIssue, landMoveIssue, transportMoveIssue} from "./movement";
-import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, refreshPortugueseTreasures, resumePendingNavigator, resolvePendingNavigation, resolveMajorDiplomacy, landForceCountController, protestantLandCountByOrigin, protestantNavalCountByOrigin, protestantOriginForSpace, springSeaCrossingBlocked, worldCaptainDamaged, worldCaptainCanReturnHome} from "./util";
+import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, refreshPortugueseTreasures, resumePendingNavigator, resolvePendingNavigation, resolveMajorDiplomacy, landForceCountController, protestantLandCountByOrigin, protestantNavalCountByOrigin, protestantOriginForSpace, springSeaCrossingBlocked, worldCaptainDamaged, worldCaptainCanReturnHome, retrievableFromDiscard} from "./util";
 import {canPlayBattleCard, playBattleCard, startBattle} from "./combat";
 import {beginTutorialEvent, canPlayTutorialEvent} from "./tutorialEvents";
 import {canPlayHolyLeague, holyLeagueTracks} from "./holyLeague";
@@ -792,17 +792,27 @@ const payWarCostInCards = (G: VQGame, p: Power, cost: number): boolean => {
  * - `retrieve:<cardId>:play`         – take that card and resolve its event now.
  * - `retrieve:<cardId>:play:<target>` – same, passing `<target>` as the card's
  *   own event target (for example `retrieve:vq-005:play:france`).
+ * - `jilt`                           – break Elizabeth's betrothal.
+ * - no target                        – jilt when she is betrothed, otherwise
+ *   take the first retrievable card.
  *
  * Immediate play delegates to {@link playCard}, so the retrieved card's normal
  * event timing, target and eligibility requirements still apply.  If the card
  * cannot legally be played in the current state it stays in the discard pile.
  */
-const resolveVirginQueenEvent = (G: VQGame, ctx: Ctx, p: Power, target?: string): void => {
-    const elizabeth = G.royals.find((r) => r.id === "elizabeth");
-    if (elizabeth === undefined || !elizabeth.alive) {
-        pushLog(G, "Elizabeth I is dead; the Virgin Queen event has no effect.");
-        return;
-    }
+interface VirginQueenChoice {
+    /** Elizabeth's open betrothal, if any. */
+    betrothal: VQGame["betrothals"][number] | undefined;
+    /** The player asked for the retrieve use (with or without a card id). */
+    isRetrieve: boolean;
+    /** Card id the player named, or undefined for "the first retrievable card". */
+    retrieveTarget: string | undefined;
+    playImmediately: boolean;
+    /** Event target for the retrieved card's immediate play. */
+    eventTarget: string | undefined;
+}
+
+const parseVirginQueenTarget = (G: VQGame, target?: string): VirginQueenChoice => {
     const betrothal = G.betrothals.find((b) => b.female === "elizabeth");
     const retrievePrefix = "retrieve:";
     const retrieveSpec = target !== undefined && target.startsWith(retrievePrefix)
@@ -822,6 +832,34 @@ const resolveVirginQueenEvent = (G: VQGame, ctx: Ctx, p: Power, target?: string)
             }
         }
     }
+    return {betrothal, isRetrieve, retrieveTarget, playImmediately, eventTarget};
+};
+
+/**
+ * Whether the card has a legal event use right now.  The printed card is a
+ * choice of two uses, so playing it as an event when neither is available
+ * would silently burn a Home card; `playCard` rejects that before mutating
+ * the hand (see the guard where the Virgin Queen handler is dispatched).
+ */
+export const canPlayVirginQueenEvent = (G: VQGame, p: Power, target?: string): boolean => {
+    const elizabeth = G.royals.find((r) => r.id === "elizabeth");
+    if (elizabeth === undefined || !elizabeth.alive) return false;
+    const {betrothal, isRetrieve, retrieveTarget} = parseVirginQueenTarget(G, target);
+    if (target === "jilt") return betrothal !== undefined;
+    if (betrothal !== undefined && !isRetrieve) return true;
+    if (retrieveTarget !== undefined) {
+        return retrievableFromDiscard(G, p, retrieveTarget) && G.discard.includes(retrieveTarget);
+    }
+    return G.discard.some((id) => retrievableFromDiscard(G, p, id));
+};
+
+const resolveVirginQueenEvent = (G: VQGame, ctx: Ctx, p: Power, target?: string): void => {
+    const elizabeth = G.royals.find((r) => r.id === "elizabeth");
+    if (elizabeth === undefined || !elizabeth.alive) {
+        pushLog(G, "Elizabeth I is dead; the Virgin Queen event has no effect.");
+        return;
+    }
+    const {betrothal, isRetrieve, retrieveTarget, playImmediately, eventTarget} = parseVirginQueenTarget(G, target);
     if (target === "jilt" && betrothal === undefined) {
         pushLog(G, "Elizabeth I is not betrothed; there is no marriage to break off.");
         return;
@@ -856,12 +894,7 @@ const resolveVirginQueenEvent = (G: VQGame, ctx: Ctx, p: Power, target?: string)
     // Rule 6.2: Mandatory Events may never be retrieved, and a power may never
     // retrieve a card it played this turn.  Filter both here so the automatic
     // pick and an explicit `retrieve:<card>` honour the same restriction.
-    const playedThisTurn = G.playedThisTurn?.[p] ?? [];
-    const retrievable = (id: string): boolean => {
-        const candidate = cardById(id);
-        return candidate.kind !== "home" && candidate.officialKind !== "mandatory" &&
-            !playedThisTurn.includes(id);
-    };
+    const retrievable = (id: string): boolean => retrievableFromDiscard(G, p, id);
     const index = retrieveTarget !== undefined
         ? (retrievable(retrieveTarget) ? G.discard.indexOf(retrieveTarget) : -1)
         : G.discard.findIndex(retrievable);
@@ -4943,12 +4976,17 @@ export const chooseCardEvent = (G: VQGame, ctx: Ctx, args: {choice: string}): vo
     eventsOf(ctx).endStage();
     if (args.choice === "cancel") {
         // The card was still played as an Event even though the response
-        // cancelled its effect, so rule 6.2 keeps it out of reach of retrieval.
-        // Discard it with `asEvent: false` so a "Remove from deck if played as
-        // event" card stays in the discard pile rather than leaving play.
+        // cancelled its effect, so rule 6.2 keeps it out of reach of the
+        // Gouvernante and Papal Bull retrievals.  Scenario Book Card FAQ #36
+        // is the explicit exception: the Virgin Queen may retrieve a "previously
+        // canceled card", so the play is recorded in both lists.  Discard it
+        // with `asEvent: false` so a "Remove from deck if played as event" card
+        // stays in the discard pile rather than leaving play.
         discardCard(G, pending.power, pending.cardId, false);
         G.playedThisTurn = {...(G.playedThisTurn ?? {}),
             [pending.power]: [...(G.playedThisTurn?.[pending.power] ?? []), pending.cardId]};
+        G.cancelledThisTurn = {...(G.cancelledThisTurn ?? {}),
+            [pending.power]: [...(G.cancelledThisTurn?.[pending.power] ?? []), pending.cardId]};
         const responseCard = pending.responseCard ?? (pending.responding === "ottoman" ? G.powers.ottoman.cards.find((id) => id === "vq-001" || id === "vq-home-grand-vizier") : undefined)!;
         removeCardFromHand(G, pending.responding, responseCard);
         discardCard(G, pending.responding, responseCard, true);
@@ -5036,7 +5074,7 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
     if (args.asEvent === true && cardHandler === "spanishPayShipsSeized" && p === "spain") return INVALID_MOVE;
     if (args.asEvent === true && cardHandler === "louiseOfLorraine" && p === "ottoman") return INVALID_MOVE;
     if (args.asEvent === true && cardHandler === "virginQueen" &&
-        !G.royals.some((royal) => royal.id === "elizabeth" && royal.alive)) return INVALID_MOVE;
+        !canPlayVirginQueenEvent(G, p, args.target)) return INVALID_MOVE;
     if (args.asEvent === true && beneficiary !== undefined) {
         const enemyUnits = Number(args.target);
         if ((enemyUnits !== 3 && enemyUnits !== 5) || G.foreignWars[beneficiary] !== undefined ||
@@ -6311,6 +6349,13 @@ export const proposeBetroth = (G: VQGame, ctx: Ctx, args: { male: string; female
     if (!royalAvailable(male) || !royalAvailable(female) || (male.turn ?? 1) > G.year || (female.turn ?? 1) > G.year) {
         return INVALID_MOVE;
     }
+    // A royal can only carry one betrothal.  Rule 21 resolves every recorded
+    // betrothal in the Marriage Phase, so a second one for the same royal
+    // would marry them twice (and the Virgin Queen jilt would only break the
+    // first).  `negotiation.ts` already enforces this for deal terms.
+    if (G.betrothals.some((entry) => entry.male === male.id || entry.female === female.id)) {
+        return INVALID_MOVE;
+    }
     // #95: Louise is treated as a royal of the power that played the card.
     const louiseMarriage = female.id === "louiseLorraine";
     const attachedLouise = louiseMarriage && G.louiseAttachment?.power === female.power &&
@@ -6364,6 +6409,15 @@ export const acceptBetroth = (G: VQGame, _ctx: Ctx): void | typeof INVALID_MOVE 
     const {male, female, louiseAttached} = G.pendingBetrothal;
     const maleDef = G.royals.find((r) => r.id === male);
     const femaleDef = G.royals.find((r) => r.id === female);
+    // Safety net: the proposer's royal may have been betrothed to someone else
+    // between the offer and this acceptance (another deal, or an immediate
+    // Mary Queen of Scots wedding).
+    if (G.betrothals.some((entry) => entry.male === male || entry.female === female)) {
+        G.pendingBetrothal = null;
+        eventsOf(_ctx).endStage();
+        pushLog(G, `${maleDef?.name ?? male} is no longer free to marry; the proposal lapses.`);
+        return;
+    }
     G.betrothals.push({male, female, ...(louiseAttached ? {louiseAttached: true} : {})});
     if (louiseAttached && G.louiseAttachment !== undefined) {
         // The attached marriage is the one use of #95 this Diplomacy Phase.

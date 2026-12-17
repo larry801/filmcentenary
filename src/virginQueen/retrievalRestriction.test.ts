@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {INVALID_MOVE} from "boardgame.io/core";
 import {VQGame} from "./constant/general";
 import {chooseBattle} from "./combat";
 import {chooseCardEvent, playCard} from "./moves";
@@ -31,10 +32,11 @@ describe("rule 6.2 retrieval restriction", () => {
         expect(G.discard).toContain("vq-020");
         expect(G.playedThisTurn!.england).toContain("vq-020");
 
-        // England's next impulse: the Virgin Queen cannot retrieve it.
+        // England's next impulse: the Virgin Queen cannot retrieve it, and with
+        // nothing else in the pile the event has no legal use at all.
         G.powers.england.cardPlayed = false;
         G.powers.england.cards = ["vq-036"];
-        expect(playCard(G, context("2"), {cardId: "vq-036", asEvent: true, target: "retrieve:vq-020"})).toBeUndefined();
+        expect(playCard(G, context("2"), {cardId: "vq-036", asEvent: true, target: "retrieve:vq-020"})).toBe(INVALID_MOVE);
         expect(G.discard).toContain("vq-020");
         expect(G.powers.england.cards).not.toContain("vq-020");
     });

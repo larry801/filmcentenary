@@ -6,6 +6,7 @@ import i18n from "../../../../constant/i18n";
 import {powerName, landCount, POWERS, Power} from "../../../constant/general";
 import {cardById, cardName} from "../../../constant/cards";
 import {atWar} from "../../../util";
+import {canPlayVirginQueenEvent} from "../../../moves";
 import {isActivatedMajor} from "../../../ownership";
 import {canPlayTutorialEvent} from "../../../tutorialEvents";
 import {canPlayGrandVizier, canPlayUntimelyDeath, isGrandVizier, untimelyDeathTargets} from "../../../cardEvents";
@@ -24,8 +25,6 @@ export const CardDetail = ({id}: {id: string}) => {
     const cardText = vqLocale === "en" ? (def.textEn ?? def.text) : def.text;
     const disabled = !canAct || ps === undefined || ps.cardPlayed;
     const handler = def.officialEffect?.kind === "manual" ? def.officialEffect.handler : "";
-    const virginQueenDead = handler === "virginQueen" &&
-        !G.royals.some((royal) => royal.id === "elizabeth" && royal.alive);
     const espionageTargets = handler === "walsingham" ? ["offensive", "defensive", ...POWERS.filter((p) => p !== "england" && !isActivatedMajor(G, p))] :
         handler === "cipherKey" ? ["remove", ...POWERS.filter((p) => p !== me && !isActivatedMajor(G, p))] :
             handler === "doubleAgent" && me !== undefined ? doubleAgentTargets(G, me) :
@@ -56,6 +55,12 @@ export const CardDetail = ({id}: {id: string}) => {
     const branchTarget = branchChoice !== undefined ? eventBranchTarget(branchDefs, branchValues) : undefined;
     const branchComplete = branchChoice === undefined ||
         branchIds.length >= Math.min(branchChoice.maxSelections, branchChoice.branches.length);
+    // The Virgin Queen is a choice of two uses.  With neither available the
+    // engine rejects the event, so the button has to be disabled instead of
+    // silently setting the Home card aside.  The branch target is exactly what
+    // the button would submit, so the check uses it.
+    const virginQueenBlocked = handler === "virginQueen" && me !== undefined &&
+        !canPlayVirginQueenEvent(G, me, branchChoice === undefined ? undefined : branchTarget);
     // Cards without an effect-branch entry or a dedicated selector get an
     // enumerable target dropdown; the old free-text field is gone.
     const targetOptions = canPlayAsEvent && branchChoice === undefined && targetMode === "freeText" && me !== undefined
@@ -106,7 +111,7 @@ export const CardDetail = ({id}: {id: string}) => {
             value={targetChoice ?? ""} onChange={setEventTarget}/>}
         <VqStack direction="row" spacing="sm" sx={{mt: 0.5}}>
             {canPlayAsEvent && <VqButton variant="primary" small
-                                              disabled={disabled || virginQueenDead || foreignWarBlocked || !branchComplete ||
+                                              disabled={disabled || virginQueenBlocked || foreignWarBlocked || !branchComplete ||
                                                   (branchChoice === undefined && isEspionageEvent(handler) && !canPlayEspionageEvent(G, me!, handler, espionageTarget)) ||
                                                   (branchChoice !== undefined && isEspionageEvent(handler) &&
                                                       !canPlayEspionageEvent(G, me!, handler, branchTarget)) ||

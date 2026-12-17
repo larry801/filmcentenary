@@ -14,14 +14,14 @@ export type {PolishElectionBidChoices, PolishElectionBidOption, PolishElectionPo
 export {eventTargetOptions, eventTargetValue} from "../../eventTargets";
 export type {EventTargetOption} from "../../eventTargets";
 import i18n from "../../../constant/i18n";
-import {CardDef, powerName, powerShortName, minorName, landCount, POWERS, Power, RoyalDef, VQGame, isPower, VictoryReason, VICTORY_TEXT, victoryText, treasureCp, treasureName} from "../../constant/general";
+import {CardDef, powerName, powerShortName, minorName, landCount, POWERS, Power, PowerState, RoyalDef, VQGame, isPower, VictoryReason, VICTORY_TEXT, victoryText, treasureCp, treasureName} from "../../constant/general";
 import {cardById, cardImageUrl, cardName} from "../../constant/cards";
 import {leaderName} from "../../constant/leaders";
 import {royalAvailable} from "../../scenario";
 import {SPACE_BY_ID, SPACES, seaZoneName, spaceName} from "../../mapData";
 import {WORLD_SETTLEMENTS} from "../../data/world";
 import {PatronageVpAward} from "../../data/types";
-import {atWar, victoryStandings, vpTieBreak, type VpTieBreak} from "../../util";
+import {atWar, retrievableFromDiscard, victoryStandings, vpTieBreak, type VpTieBreak} from "../../util";
 import {ownerOf} from "../../ownership";
 import {canPlayBattleCard} from "../../combat";
 import {actionResponseOptions} from "../../moves";
@@ -58,6 +58,19 @@ export const legalDiplomacyTarget = (me: Power | undefined, target: Power): Powe
     const options = POWERS.filter((p) => p !== me);
     return options.includes(target) ? target : options[0] ?? target;
 };
+
+/**
+ * CP a power can actually put toward an action.  Rule 23.3's Jilted by
+ * Elizabeth grant is spent like normal CP but is restricted to Diplomatic
+ * Influence and mercenary recruitment, so the UI must count it for exactly
+ * those two actions and never for the others.
+ */
+export const spendableCp = (ps: Pick<PowerState, "cp" | "jiltedCp"> | undefined, action: "influence" | "recruitMerc" | "other"): number =>
+    (ps?.cp ?? 0) + (action === "influence" || action === "recruitMerc" ? ps?.jiltedCp ?? 0 : 0);
+
+/** Mode-based wrapper for {@link spendableCp} (only `recruitMerc` may use it). */
+export const modeSpendableCp = (ps: Pick<PowerState, "cp" | "jiltedCp"> | undefined, mode: Mode): number =>
+    spendableCp(ps, mode === "recruitMerc" ? "recruitMerc" : "other");
 
 export const MODE_COST: Record<Mode, number> = {
     inspect: 0, recruitRegular: 2, recruitMerc: 1, recruitCav: 1,
@@ -1067,10 +1080,10 @@ export const virginQueenCombatRetrieveOptions = (
     if (ownerOf(G, "england") !== playerID) return [];
     if (!G.powers.england.cards.includes("vq-036")) return [];
     if (G.pendingBattle === undefined || G.cardWindow?.kind !== "combat") return [];
-    const played = G.playedThisTurn?.england ?? [];
     const seen = new Set<string>();
     return G.discard.flatMap((cardId) => {
-        if (seen.has(cardId) || played.includes(cardId) || !canPlayBattleCard(G, "england", cardId)) return [];
+        if (seen.has(cardId) || !retrievableFromDiscard(G, "england", cardId) ||
+            !canPlayBattleCard(G, "england", cardId)) return [];
         seen.add(cardId);
         return [{
             cardId,

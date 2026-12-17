@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {INVALID_MOVE} from "boardgame.io/core";
 import {VQGame} from "./constant/general";
 import {playCard} from "./moves";
 import {setupGame} from "./util";
@@ -45,23 +46,39 @@ describe("Virgin Queen retrieve-and-play option (card #36)", () => {
         const G = prepare();
         G.discard = ["vq-005"];
 
+        // The only card in the pile is off limits, so the event has no use.
         expect(playCard(G, context(), {
             cardId: "vq-036", asEvent: true, target: "retrieve:vq-005:play:excommunicate",
-        })).toBeUndefined();
+        })).toBe(INVALID_MOVE);
 
         expect(G.elizabethExcommunicated).toBeFalsy();
         expect(G.discard).toEqual(["vq-005"]);
         expect(G.powers.england.cards).not.toContain("vq-005");
+        expect(G.powers.england.cards).toContain("vq-036");
     });
 
     it("never retrieves a card England played this turn (rule 6.2)", () => {
         const G = prepare();
         G.playedThisTurn = {england: ["vq-020"]};
 
-        expect(playCard(G, context(), {cardId: "vq-036", asEvent: true, target: "retrieve:vq-020"})).toBeUndefined();
+        expect(playCard(G, context(), {cardId: "vq-036", asEvent: true, target: "retrieve:vq-020"})).toBe(INVALID_MOVE);
 
         expect(G.discard).toContain("vq-020");
         expect(G.powers.england.cards).not.toContain("vq-020");
+        expect(G.powers.england.cards).toContain("vq-036");
+    });
+
+    it("retrieves a canceled card (Card FAQ #36)", () => {
+        const G = prepare();
+        // The card was played as an event and then canceled by Catherine's
+        // Flying Squadron, so rule 6.2 bars it — except for the Virgin Queen.
+        G.playedThisTurn = {england: ["vq-020"]};
+        G.cancelledThisTurn = {england: ["vq-020"]};
+
+        expect(playCard(G, context(), {cardId: "vq-036", asEvent: true, target: "retrieve:vq-020"})).toBeUndefined();
+
+        expect(G.powers.england.cards).toContain("vq-020");
+        expect(G.discard).not.toContain("vq-020");
     });
 
     it("keeps retrieve:<cardId> as the keep-in-hand form", () => {
@@ -78,12 +95,15 @@ describe("Virgin Queen retrieve-and-play option (card #36)", () => {
         const G = prepare();
         G.discard = ["vq-021"];
 
+        // Naming a card that is not in the pile leaves the event with no legal
+        // use, so the play is rejected before the hand changes.
         expect(playCard(G, context(), {
             cardId: "vq-036", asEvent: true, target: "retrieve:vq-020:play:papacy",
-        })).toBeUndefined();
+        })).toBe(INVALID_MOVE);
 
         expect(G.discard).toEqual(["vq-021"]);
         expect(G.powers.england.cards).not.toContain("vq-020");
+        expect(G.powers.england.cards).toContain("vq-036");
     });
 
     it("leaves an unplayable card in the discard pile", () => {
