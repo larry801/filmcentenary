@@ -19,7 +19,17 @@ import {POWERS} from "../types";
 import {SPACES, spaceLabel} from "../constant/spaces";
 import {POWER_DEFS} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
-import {allied, atWar, effectiveKeyType, flashpointController, isPower, refreshPowerProjection} from "../engine/rules";
+import {
+  allied,
+  atWar,
+  effectiveKeyType,
+  flashpointController,
+  hasLiveRebelArmy,
+  hasPacificationMarker,
+  isPower,
+  landUnitsIn,
+  refreshPowerProjection,
+} from "../engine/rules";
 import {matchedAuCitizenshipCount} from "../engine/nationality";
 import {hasTruce} from "../engine/limitedWar";
 import {resolveCard, resolveCardDecision} from "../engine/effects";
@@ -503,6 +513,82 @@ const boxerRebellionEffect: EffectDescriber = (G, _viewer, locale) => {
 };
 
 /**
+ * A031: the chit goes to Afghanistan, one EF dies, and the marker holder pays for
+ * it. The gate already guarantees a player holds a control or influence marker.
+ */
+const graveyardOfEmpiresEffect: EffectDescriber = (G, _viewer, locale) => {
+  const lines: SituationLine[] = [{
+    key: "chit",
+    text: bi(locale,
+      "Afghanistan — place the Graveyard of Empires chit (pacifying it needs 12+).",
+      "阿富汗 — 放置帝国坟场标记（绥靖需掷 12+）。"),
+  }];
+  const ef = landUnitsIn(G, "afghanistan").find((unit) => unit.kind === "expeditionary");
+  if (ef !== undefined) {
+    lines.push({
+      key: "ef",
+      text: bi(locale,
+        `Eliminate the ${controlLabel(ieStringsFor(locale), ef.owner, locale)} expeditionary force in Afghanistan.`,
+        `消灭${controlLabel(ieStringsFor(locale), ef.owner, locale)}在阿富汗的远征军。`),
+    });
+  }
+  // Control outranks bare influence, exactly as the handler reads it.
+  const state = G.spaces.afghanistan;
+  const holder = isPower(state.control) ? state.control : isPower(state.influence) ? state.influence : null;
+  if (holder !== null) {
+    const marker = state.control === holder
+      ? bi(locale, "control marker", "控制标记")
+      : bi(locale, "influence marker", "影响标记");
+    lines.push({
+      key: "holder",
+      text: bi(locale,
+        `${POWER_DEFS[holder].name} — −1 card marker, then its ${marker} is removed (keys are recomputed).`,
+        `${POWER_DEFS[holder].nameZh} — −1 抽牌标记，随后移除其${marker}（重算关键区）。`),
+    });
+  }
+  return lines;
+};
+
+/**
+ * A033: the Indian Stability marker flips and the Sepoy takes India's keys and
+ * its +1 card until the rebel is destroyed.
+ */
+const sepoyMutinyEffect: EffectDescriber = (G, _viewer, locale) => {
+  const t = ieStringsFor(locale);
+  const alreadyUnstable = G.powers.UK.indiaStable === false;
+  const lines: SituationLine[] = [{
+    key: "stability",
+    text: alreadyUnstable
+      ? bi(locale, "The Indian Stability marker is already unstable: it stays there.", "印度稳定标记已在不稳定面：保持不动。")
+      : bi(locale, "The UK flips the Indian Stability marker to its unstable side.", "英国将印度稳定标记翻到不稳定面。"),
+  }, {
+    key: "rebel",
+    text: hasLiveRebelArmy(G, "india")
+      ? bi(locale,
+        "India — the War of Independence marker is reset to 0 and another Sepoy rebel army is placed.",
+        "印度 — 独立战争标记重置为 0，并再放置 1 个印度叛军军团。")
+      : bi(locale, "India — a 0 War of Independence marker and 1 Sepoy rebel army are placed.", "印度 — 放置 0 独立战争标记与 1 个印度叛军军团。"),
+  }];
+  // 21.1: a rebel-held space cannot be controlled, so the Crown Jewel's two
+  // colonial keys and the stable-India card stop counting.
+  if (G.spaces.india.control === "UK" && !hasLiveRebelArmy(G, "india")) {
+    const keys = 2 - Number(hasPacificationMarker(G, "india"));
+    const parts: string[] = [];
+    if (keys > 0) parts.push(`−${keys} ${t.colonialKeys}`);
+    if (G.powers.UK.indiaStable !== false) parts.push(bi(locale, "−1 card while India is unstable", "稳定印度每回合 −1 抽牌"));
+    if (parts.length > 0) {
+      lines.push({
+        key: "keys",
+        text: bi(locale,
+          `The UK loses, until the Sepoy is destroyed: ${parts.join(", ")}.`,
+          `在叛军被消灭前英国失去：${parts.join("、")}。`),
+      });
+    }
+  }
+  return lines;
+};
+
+/**
  * The autoplay cards the inspector can describe. A card absent here gets no
  * "what it would do" block: a hand-written describer is the only honest source,
  * since the handler's own result may depend on a die or on hidden information.
@@ -510,6 +596,8 @@ const boxerRebellionEffect: EffectDescriber = (G, _viewer, locale) => {
 const EFFECT_DESCRIBERS: Readonly<Record<string, EffectDescriber>> = {
   "IE-A016": liberalReformsEffect,
   "IE-A028": seaPowerEffect,
+  "IE-A031": graveyardOfEmpiresEffect,
+  "IE-A033": sepoyMutinyEffect,
   "IE-A035": sickManEffect,
   "IE-A050": reforms1860sEffect,
   "IE-A094": boxerRebellionEffect,

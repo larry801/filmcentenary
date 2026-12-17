@@ -395,6 +395,59 @@ describe("cardEffectPreview", () => {
     expect(lines).toContain("Ottomans — industry");
   });
 
+  test("A031 names the chit, the EF it kills and the marker holder it charges", () => {
+    const G = fresh();
+    G.spaces.afghanistan.control = null;
+    G.spaces.afghanistan.influence = "UK";
+    placeUnit(G, "AU", "expeditionary", "afghanistan", 1);
+    const situation = cardEffectPreview(G, cardById("IE-A031"), "GE", "en");
+    const lines = text(situation!);
+
+    expect(lines).toContain("Graveyard of Empires chit");
+    expect(lines).toContain("Eliminate the Austria-Hungary expeditionary force");
+    expect(lines).toContain("United Kingdom — −1 card marker");
+    expect(lines).toContain("influence marker");
+  });
+
+  test("A031 charges a controlling power's control marker before bare influence", () => {
+    const G = fresh();
+    G.spaces.afghanistan.control = "UK";
+    G.spaces.afghanistan.influence = "RU";
+    const lines = text(cardEffectPreview(G, cardById("IE-A031"), "GE", "en")!);
+
+    expect(lines).toContain("United Kingdom — −1 card marker, then its control marker is removed");
+    expect(lines).not.toContain("Russia — −1 card marker");
+  });
+
+  test("A031 with no player marker in Afghanistan has no preview", () => {
+    const G = fresh();
+    G.spaces.afghanistan.control = null;
+    G.spaces.afghanistan.influence = null;
+    expect(cardEffectPreview(G, cardById("IE-A031"), "GE", "en")).toBeNull();
+  });
+
+  test("A033 prints the flip, the rebel, and the keys the UK loses meanwhile", () => {
+    const situation = cardEffectPreview(fresh(), cardById("IE-A033"), "GE", "en");
+    const lines = text(situation!);
+
+    expect(lines).toContain("flips the Indian Stability marker");
+    expect(lines).toContain("0 War of Independence marker");
+    expect(lines).toContain("−2 Colonial keys");
+    expect(lines).toContain("−1 card while India is unstable");
+  });
+
+  test("A033 stays quiet about keys India has already lost", () => {
+    const G = fresh();
+    // India already unstable with a live Sepoy: nothing more to take.
+    G.powers.UK.indiaStable = false;
+    placeUnit(G, "REBEL:Sepoy", "rebelArmy", "india", 2);
+    const lines = text(cardEffectPreview(G, cardById("IE-A033"), "GE", "en")!);
+
+    expect(lines).toContain("already unstable");
+    expect(lines).toContain("another Sepoy rebel army");
+    expect(lines).not.toContain("Colonial keys");
+  });
+
   test("A050 lists the printed roll branches instead of a chosen face", () => {
     const situation = cardEffectPreview(fresh(), cardById("IE-A050"), "GE", "en");
     const lines = text(situation!);
@@ -448,7 +501,7 @@ describe("cardEffectPreview", () => {
     const G = fresh();
     addReserve(G, "FR", 2);
     const before = JSON.stringify(G);
-    for (const id of ["IE-A016", "IE-A028", "IE-A035", "IE-A050", "IE-A094"]) {
+    for (const id of ["IE-A016", "IE-A028", "IE-A031", "IE-A033", "IE-A035", "IE-A050", "IE-A094"]) {
       cardEffectPreview(G, cardById(id), "GE", "en");
     }
     expect(JSON.stringify(G)).toBe(before);
