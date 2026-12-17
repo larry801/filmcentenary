@@ -448,6 +448,56 @@ describe("cardEffectPreview", () => {
     expect(lines).not.toContain("Colonial keys");
   });
 
+  test("A027 says what each recipient's industrialization slot will do", () => {
+    const G = fresh();
+    G.powers.OT.autoIndustry = true;
+    const lines = text(cardEffectPreview(G, cardById("IE-A027"), "GE", "en")!);
+
+    expect(lines).toContain("Ottoman Empire — it is already on the auto-industrialisation chit");
+    expect(lines).toContain("Russia — the end phase industrializes automatically for it.");
+  });
+
+  test("A027 names the card a recipient's slot gives up", () => {
+    const G = fresh();
+    G.powers.RU.industryCard = "IE-A021";
+    const lines = text(cardEffectPreview(G, cardById("IE-A027"), "GE", "en")!);
+
+    // A021 is a normal action card, so 12.13 sends it to the discard, not a home slot.
+    expect(lines).toContain("Russia — the end phase industrializes");
+    expect(lines).toContain("goes back to the discard");
+  });
+
+  test("A068 prints both branches, including the trade half the target block omits", () => {
+    const G = fresh();
+    G.spaces.mexico.diplomacy = "FR";
+    placeUnit(G, "FR", "expeditionary", "mexico", 1);
+    placeUnit(G, "Mexico", "minorArmy", "mexico", 2);
+    const lines = text(cardEffectPreview(G, cardById("IE-A068"), "GE", "en")!);
+
+    expect(lines).toContain("American Trade — draw 1 card and gain a +1 card marker.");
+    expect(lines).toContain("the United States takes control");
+    expect(lines).toContain("diplomacy markers removed: France");
+    expect(lines).toContain("1 player unit is displaced (France)");
+    expect(lines).toContain("then take 3 CP of actions");
+    // A minor's own army is not displaced by the printed card.
+    expect(lines).not.toContain("Mexico)");
+  });
+
+  test("A027 survives a stale industrialisation card id", () => {
+    const G = fresh();
+    // A save from an older build can name a card this one does not know; the
+    // preview must describe the slot, not throw.
+    G.powers.RU.industryCard = "IE-NOT-A-CARD" as never;
+    expect(() => cardEffectPreview(G, cardById("IE-A027"), "GE", "en")).not.toThrow();
+    expect(text(cardEffectPreview(G, cardById("IE-A027"), "GE", "en")!)).toContain("Russia —");
+  });
+
+  test("A068 has no preview while the American Civil War rules it out", () => {
+    const G = fresh();
+    G.persistent.acw = true;
+    expect(cardEffectPreview(G, cardById("IE-A068"), "GE", "en")).toBeNull();
+  });
+
   test("A050 lists the printed roll branches instead of a chosen face", () => {
     const situation = cardEffectPreview(fresh(), cardById("IE-A050"), "GE", "en");
     const lines = text(situation!);
@@ -501,7 +551,7 @@ describe("cardEffectPreview", () => {
     const G = fresh();
     addReserve(G, "FR", 2);
     const before = JSON.stringify(G);
-    for (const id of ["IE-A016", "IE-A028", "IE-A031", "IE-A033", "IE-A035", "IE-A050", "IE-A094"]) {
+    for (const id of ["IE-A016", "IE-A027", "IE-A028", "IE-A031", "IE-A033", "IE-A035", "IE-A050", "IE-A068", "IE-A094"]) {
       cardEffectPreview(G, cardById(id), "GE", "en");
     }
     expect(JSON.stringify(G)).toBe(before);
