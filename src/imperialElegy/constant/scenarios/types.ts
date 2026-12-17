@@ -201,6 +201,20 @@ export interface ScenarioDef {
   offMapControlMarkers?: {key: string; power: Power; name: string; nameZh: string}[];
   powerProjection: Record<Power, number>;
   removedCards: string[];
+  /**
+   * Removed cards whose *effects* the scenario treats as already in force.  A
+   * card in `removedCards` is gone from the game, so a live predicate that keys
+   * off "was this played" would read the scenario as if the event never
+   * happened; these flags seed that state at setup.  1870/1880 remove The Dual
+   * Monarchy (AU starts with Hungarian citizenship) and 1880 also removes Meiji
+   * Restoration (Japan stands on the board with 1 army and 1 squadron, 3.4.6).
+   */
+  historicalEvents?: {
+    /** A047: AU-8 Kaiserreich and A048 Multicultural Empire become playable. */
+    dualMonarchy?: boolean;
+    /** A072: Japan is in play (12.5.3 diplomacy, 3.4.6, A096). */
+    meiji?: boolean;
+  };
   /** 20.3 End Phase Build Box roster. */
   buildBox: string[];
   truces?: ScenarioTruce[];

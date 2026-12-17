@@ -267,6 +267,10 @@ export const S1880_SCENARIO: ScenarioDef = {
     "Zulus",
     "Paris Commune",
   ],
+  // The Dual Monarchy is the 1867 Compromise and "Japan: 1 army, 1 squadron" is on
+  // the board, so both removed cards are history: AU-8/A048 stay playable and Japan
+  // takes diplomacy markers (3.4.6, A096).
+  historicalEvents: {dualMonarchy: true, meiji: true},
   // "End Phase Build Box: Egypt and Bosnia"
   buildBox: ["Egypt", "Bosnia"],
   // GE "1 turn FR Truce" and FR "1 turn GE Truce" are one truce; so are RU's

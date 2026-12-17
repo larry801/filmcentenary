@@ -83,6 +83,7 @@ p. 4，4 回合（3–6）。WTT 1；苏伊士运河已通航；意大利已统�
    日志 `francoPrussianConcession` 记录实际生效项（含 `geOpeningDrawn`/`frOpeningReturned`）。
 7. **IMP**：`independentMinorMarkers` 记录 Egypt/Great Sand Sea/Sinai。
 8. **梅特涅遗产（33.4）**：1870 的首回合为第 3 回合，AU 在该回合外交阶段结束时按规则 33.4 获得两个小国盟友（`engine/scenario.ts#isScenarioFirstTurn`）。
+9. **移除牌的既成效果**（`historicalEvents`）：印刷 Citizenship: Hungarians 即 1867 年奥匈妥协，因此虽移除 A047，`historicalEvents.dualMonarchy` 在 setup 写入 `persistent.dualMonarchyPlayed`，AU-8「帝国」（"Playable after The Dual Monarchy"）与 A048「多元帝国」的授予选项保持可用。
 
 ### 3.3 1880（`s1880`）
 
@@ -94,7 +95,8 @@ p. 5，4 回合（4–7）。WTT 1；GE 已统一；同盟轨 GE = committed TA�
 - `extraPrepCards: {OT: 1}`：每个准备阶段 OT 多抽 1 张；
 - 印刷停战：GE–FR、RU–OT 各 1 回合（`truces`），`truceRivals` 阻止宣战/参战，20.7 每回合递减；
 - FR 为第三共和国（`government: "thirdRepublic"`）：移除牌表把巴黎公社与 1860 年代改革视为既成事实，且第二帝国会给 FR 多 1 点大战预算；
-- 梅特涅遗产（33.4）：1880 的首回合为第 4 回合，AU 在该回合外交阶段结束时获得两个小国盟友。
+- 梅特涅遗产（33.4）：1880 的首回合为第 4 回合，AU 在该回合外交阶段结束时获得两个小国盟友；
+- **移除牌的既成效果**：`historicalEvents: {dualMonarchy: true, meiji: true}`。元君国同上；印刷 "Japan: 1 army, 1 squadron" 已在板上，因此移除 A072 后 setup 仍写 `persistent.meiji`，日本按 3.4.6 可放外交标记、A096「太阳帝国」可打（`japanInPlay`，`engine/foreignAffairs.ts`）。
 
 ### 3.4 No GW（`noGw`）
 

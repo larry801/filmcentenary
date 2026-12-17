@@ -35,7 +35,9 @@ import {truceRivals} from "./engine/limitedWar";
 import {applyAuSerbiaClause, applyOttomanWinterJoin, auSerbiaBattleOrStability, blocksUkAmphibiousPort, ottomanJoinsTaInWinter, ukNoAmphibiousGermanPorts} from "./engine/scenario";
 import {PENDING_KINDS} from "./types";
 import {IE_SCENARIOS, parseNoGw, parseScenarioId} from "./configuration";
-import {openSetupDecisions, resolvePending} from "./moves";
+import {openSetupDecisions, playCard, resolvePending} from "./moves";
+import {eventPlayability} from "./engine/playability";
+import {diplomacyPlacementProblem, japanInPlay} from "./engine/foreignAffairs";
 import {placeUnit} from "./engine/effects";
 import {cardsToDraw} from "./engine/rules";
 import {ImperialElegyGameDef} from "./game";
@@ -129,6 +131,63 @@ test.each(SCENARIO_IDS)("%s only removes cards that really exist", (id) => {
   );
   // A typo would silently leave the card in the deck.
   expect(missing).toEqual([]);
+});
+
+test.each(SCENARIO_IDS)("%s only treats printed history as removed-card effects", (id) => {
+  // `historicalEvents` must name a card this scenario really removes, and only the
+  // two removed events that carry live state have a flag to seed.
+  const def = SCENARIOS[id];
+  const events = def.historicalEvents ?? {};
+  if (events.dualMonarchy === true) {
+    expect(def.removedCards).toContain("The Dual Monarchy");
+  }
+  if (events.meiji === true) {
+    expect(def.removedCards).toContain("Meiji Restoration");
+  }
+});
+
+test("1870 and 1880 keep the Dual Monarchy's effects live after its card is removed", () => {
+  for (const id of ["s1870", "s1880"] as const) {
+    const G = setupScenario(id);
+    // A047 itself is gone...
+    expect(G.removed).toContain("IE-A047");
+    expect(G.powers.AU.hand).not.toContain("IE-A047");
+    // ...but the 1867 Compromise stands: the state its event would have set.
+    expect(G.persistent.dualMonarchyPlayed).toBe(true);
+    // AU-8 Kaiserreich's printed "Playable after The Dual Monarchy" is met.
+    expect(eventPlayability(G, "AU", "IE-H-AU-8").ok).toBe(true);
+  }
+});
+
+test("1880 brings Japan into play with the removed Meiji Restoration", () => {
+  const G = setupScenario("s1880");
+  expect(G.removed).toContain("IE-A072");
+  // "Japan: 1 army, 1 squadron" is printed on the board, so 3.4.6 is in force:
+  // Japan takes diplomacy markers and A096 Empire of the Sun opens.
+  expect(japanInPlay(G)).toBe(true);
+  expect(diplomacyPlacementProblem(G, "japan", "GE")).toBeNull();
+  expect(eventPlayability(G, "FR", "IE-A096").ok).toBe(true);
+});
+
+test.each(["campaign", "s1870"] as const)("%s leaves Japan out of play before Meiji Restoration", (id) => {
+  const G = setupScenario(id);
+  expect(japanInPlay(G)).toBe(false);
+  expect(diplomacyPlacementProblem(G, "japan", "GE")).toBe("japan-not-in-play");
+});
+
+test("A048 Multicultural Empire resolves its grant in 1870, not just the stability loss", () => {
+  const G = setupScenario("s1870");
+  G.phase = "action";
+  G.activePower = "AU";
+  G.cpRemaining = 0;
+  G.pending = null;
+  G.powers.AU.rights = ["Czechs"];
+  G.powers.AU.hand = ["IE-A048"];
+  // Seat order is GE, UK, FR, AU, … (4.3), so AU is seat 3.
+  const auCtx = {...ctxOf(), playerID: "3"} as Ctx;
+  expect(playCard(G, auCtx, "IE-A048", "event")).toBeUndefined();
+  expect(G.pending?.kind).toBe("eventChoice");
+  expect(G.pending?.options.map((option) => option.id)).toEqual(["rights", "citizenship", "stability"]);
 });
 
 test.each(SCENARIO_IDS)("%s sets up through the live game entry point", (id) => {

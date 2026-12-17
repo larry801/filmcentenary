@@ -214,6 +214,17 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   // The Suez and Kiel canals are printed complete by the 1870/1880/GW scenarios; A055 builds Suez.
   if (def.suezComplete === true) G.persistent.suezCanal = true;
   if (def.kielComplete === true) G.persistent.kielCanal = true;
+  // Removed cards whose printed effects the scenario treats as already in force
+  // (`historicalEvents`): seed the same flags their events would have set, so the
+  // live predicates that gate AU-8/A048/Japan read history rather than "unplayed".
+  if (def.historicalEvents?.dualMonarchy === true) {
+    G.persistent.dualMonarchy = true;
+    G.persistent.dualMonarchyPlayed = true;
+  }
+  if (def.historicalEvents?.meiji === true) {
+    G.persistent.meiji = true;
+    G.flags.meiji = true;
+  }
   // Independently printing minor powers ("IMP marker") start independent;
   // `applyIndependentMinorMarkers` records it on the spaces as well as the minor.
   for (const minor of def.independentMinors ?? []) {
