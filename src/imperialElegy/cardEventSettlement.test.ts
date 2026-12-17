@@ -107,7 +107,10 @@ describe("RU-9 Russo-Turkish Wars — the bot declares the war the card funds", 
     expect(move.move).toBe("declareWar");
     const [target, aim, objectives, cp] = move.args as [unknown, unknown, unknown, unknown];
     expect(target).toBe("OT");
-    expect(aim).toBe("liberation");
+    // B2's RU war-aim row: "roll a die: (1-3) war of conquest, (4-6) liberation."
+    // RU can only declare through its home cards, so this is where the row lands;
+    // the card itself allows either aim (`aims: ["liberation", "conquest"]`).
+    expect(["liberation", "conquest"]).toContain(aim);
     expect(cp).toBe(3);
 
     expect(declareWar(
