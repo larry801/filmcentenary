@@ -238,6 +238,15 @@
 
 .ie-dock-choice-optional { border-style: dashed; border-color: var(--ie-rule-strong); background: var(--ie-panel-2); }
 
+/* National Goal pick: per-candidate progress hint and held-goals summary. */
+.ie-ng-choice-wrap { display: contents; }
+.ie-ng-progress { display: block; margin-top: 3px; font-size: 0.78rem; line-height: 1.3; padding: 2px 4px; }
+.ie-held-goals { margin-bottom: 6px; }
+.ie-held-goals-summary { cursor: pointer; font-size: 0.82rem; padding: 2px 0; }
+.ie-held-goals-list { list-style: none; margin: 4px 0 0; padding: 0 0 0 4px; display: flex; flex-direction: column; gap: 2px; }
+.ie-held-goals-item { font-size: 0.82rem; line-height: 1.4; }
+.ie-held-goal-id { font-variant-numeric: tabular-nums; opacity: 0.7; }
+
 /* Optional stability discard: the read-only hand preview beside the random
    draw, marking each card as exposed to the draw or protected by its type. */
 .ie-stability-hand {

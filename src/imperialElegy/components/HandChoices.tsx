@@ -31,6 +31,13 @@ export interface HandChoicesProps {
   homeReady?: boolean;
   hand: string[];
   ngChoices: string[];
+  /**
+   * Per-candidate progress strings keyed by goal id, computed from the
+   * live game state; shown below each Goal card face to help the player decide.
+   */
+  ngChoiceMetrics?: Record<string, string>;
+  /** Already-held goals with their current progress label. */
+  heldGoalProgress?: Array<{id: string; progressLabel: string}>;
   doAction: (fn: () => void, describe?: {label: string; reason?: string}) => void;
   moves: Record<string, (...args: any[]) => void>;
 }
@@ -132,7 +139,9 @@ const StabilityHandPreview = ({hand, locale, testIdPrefix}: {
 
 export const HandChoices = (props: HandChoicesProps) => {
   const {
-    viewer, me, locale, t, phase, canPhaseAct, homeReady = true, hand, ngChoices, doAction, moves,
+    viewer, me, locale, t, phase, canPhaseAct, homeReady = true, hand, ngChoices,
+    ngChoiceMetrics, heldGoalProgress,
+    doAction, moves,
   } = props;
   if (viewer === null || me === null) return null;
 
@@ -180,21 +189,51 @@ export const HandChoices = (props: HandChoicesProps) => {
       {showGoals && (
         <div className="ie-dock-choice" data-testid="ie-goal-choice">
           <div className="ie-section-title">{bi(locale, "Draw three National Goals and keep one", "抽三张国家目标并保留一张")}</div>
+          {heldGoalProgress && heldGoalProgress.length > 0 && (
+            <details className="ie-held-goals" data-testid="ie-held-goals">
+              <summary className="ie-muted ie-held-goals-summary">
+                {bi(locale,
+                  `Already held: ${heldGoalProgress.length} Goal${heldGoalProgress.length > 1 ? "s" : ""}`,
+                  `已持有 ${heldGoalProgress.length} 张目标`)}
+              </summary>
+              <ul className="ie-held-goals-list">
+                {heldGoalProgress.map(({id, progressLabel}) => {
+                  const heldGoal = GOALS_BY_ID[id];
+                  return (
+                    <li key={id} className="ie-held-goals-item" data-testid={`ie-held-goal-${id}`}>
+                      <span className="ie-held-goal-id">{id}</span>
+                      {" "}
+                      <span className="ie-held-goal-title">
+                        {heldGoal ? (locale === "zh_CN" ? heldGoal.titleZh : heldGoal.title) : id}
+                      </span>
+                      {" — "}
+                      <span className="ie-ng-progress ie-muted">{progressLabel}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          )}
           <div className="ie-choice-grid">
             {ngChoices.map((id) => {
               const goal = GOALS_BY_ID[id];
+              const progressLabel = ngChoiceMetrics?.[id];
               return goal ? (
-                <CardChoice
-                  key={id}
-                  locale={locale}
-                  face={{goal}}
-                  testId={`ie-ng-card-${id}`}
-                  actions={[{
-                    label: bi(locale, "Keep this Goal", "保留此目标"),
-                    testId: `ie-choose-goal-${id}`,
-                    onChoose: () => doAction(() => moves.chooseGoal(id), {label: `${bi(locale, "Keep this Goal", "保留此目标")}: ${locale === "zh_CN" ? goal.titleZh : goal.title}`}),
-                  }]}
-                />
+                <div key={id} className="ie-ng-choice-wrap">
+                  <CardChoice
+                    locale={locale}
+                    face={{goal}}
+                    testId={`ie-ng-card-${id}`}
+                    actions={[{
+                      label: bi(locale, "Keep this Goal", "保留此目标"),
+                      testId: `ie-choose-goal-${id}`,
+                      onChoose: () => doAction(() => moves.chooseGoal(id), {label: `${bi(locale, "Keep this Goal", "保留此目标")}: ${locale === "zh_CN" ? goal.titleZh : goal.title}`}),
+                    }]}
+                  />
+                  {progressLabel && (
+                    <div className="ie-ng-progress ie-muted" data-testid={`ie-ng-progress-${id}`}>{progressLabel}</div>
+                  )}
+                </div>
               ) : (
                 <button key={id} className="ie-btn secondary" onClick={() => doAction(() => moves.chooseGoal(id), {label: `${bi(locale, "Keep this Goal", "保留此目标")}: ${id}`})}>
                   {id}
