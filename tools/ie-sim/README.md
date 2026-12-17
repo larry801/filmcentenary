@@ -74,4 +74,4 @@ node tools/ie-sim/batch-report.js /tmp/ie-batch/shard-*.json
 - **结构不变量**：每个动作后运行 `harness.ts#checkInvariants`——每张牌仅一个物理副本、单位恰在一个空间、稳定度/人力/工业不为负、待决选项非空，以及 `src/…/testing/invariants/` 的 A 组（计数器池、关键区重算、堆叠、要塞、CP 链、同盟上限、JSON 往返）。廉价检查每步执行，完整集合在阶段边界和每 25 步执行。
 - **完成性**：对局必须到达结果，而不是步数上限。
 
-自走棋发现的回归由 `src/imperialElegy/selfPlayRegression.test.ts` 锁定；当前已知问题与限制见 `../../docs/imperial-elegy/IMPLEMENTATION_STATUS.md`。
+自走棋发现的回归由 `src/imperialElegy/selfPlayRegression.test.ts` 锁定；当前已知问题与限制见 `../../docs/imperial-elegy/RULES.md`。

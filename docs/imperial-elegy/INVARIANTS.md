@@ -72,7 +72,7 @@ npx jest --testPathPatterns "tools/ie-sim/determinism" \
 - `A03`/`A05` 不报告 `space === null` 且不在任何后备列表中的计数片（引擎这样保存已消灭或预置计数片），也不断言非玩家池（意大利、美国、小国）。
 - `A08` 保持 warn：5.5.3 的步数损失由 `C` 检查；最响的情况是两个叛军进入已有两军的奥斯曼本土空间（4/2），在拥有者行动轮前不移动。
 - `A09` 不断言 12.12 的三要塞上限：上限约束 `buildFort`，但卡牌效果也可放置要塞。
-- `A11` 保持 warn：无字段区分第六个小国盟友来自勘误 13.4.5 还是绕过 `canGainMinorAlly` 的路径。
+- `A11` 保持 warn：无字段区分第六个小国盟友来自勘误 13.4.5 还是绕过五盟友上限的路径。
 - `A15` 不断言 `war`/`battle`/`gw` 互斥（单独面对非玩家小国的战斗无需 `G.war`；大战战斗有 `G.gw` 无 `G.war`；WTT 5 危机可在战争中开启 GW），也不要求战斗单位 id 仍存活（战损在战斗结束前移除计数片）；只有陆战目标检查海军框。
 
 ## B — 印刷规则状态（已实现子集）
@@ -103,10 +103,10 @@ npx jest --testPathPatterns "tools/ie-sim/determinism" \
 - `B07` 接受 15.4.2 的非玩家守方 id 并绑定 `minorTarget`，但不检查目标数量是否匹配战争目标。
 - `B18` 直接读取存储的 `maxIndustry`（`maxIndustryOf` 会钳制，无法报告坏值）；`addReserve` 按整 2 步计数片建模，步骤授予数量的规则建模不在本检查内。
 - `B02` 不断言本土牌不进入牌堆/弃牌堆（`A01` 把 `homeCards` 视为区域外永久池）。
-- `B23` 不检查进行中战争的 status 与阶段匹配（`wartimeBegin` 保留 `alliance`/`maneuver`/`victory`）；`B25` 不要求 `victory` 必有 victor（`surrender` 后尚有出站决策，`applyVictoryOutcome` 下一步分类）。
+- `B23` 不检查进行中战争的 status 与阶段匹配；`B25` 不要求 `victory` 必有 victor（`surrender` 后尚有出站决策）。
 - `B26` 只检查选项名；非主要方上限需要 `treatyTargets` 与败方一致。`B27` 不断言 `te ∪ ta === belligerents`（30.1 一次性移除被消灭方，旧存档可能某交战方不在任何同盟）。
 - `B29` 不要求顺序是 `neutrals` 子集（`joinNeutralAlliance` 会过滤新加入的中立方）。
-- `B30` 只要求存在性单向子集：设置可放置无叛乱记录的叛军，耗尽池可留下无军队的记录，记录的 `minor` 不总等于单位拥有者。
+- `B30` 只要求存在性单向子集：设置可放置无叛乱记录的叛军，耗尽池可留下无军队的记录。
 
 ## C 组 — 状态转移（已实现子集）
 
@@ -122,29 +122,29 @@ npx jest --testPathPatterns "tools/ie-sim/determinism" \
 | C06 | 3.7 / 13.3 / 20.10 | error | 世界紧张只在有日志、决策变更或结束阶段步骤时变化，单动作最多 2 步；爆发设为 5 跳过 |
 | C07 | 4.7 / 12.11 / 12.12 / 13.x / 15.3 / 30.x | error | 空间控制只在有日志、决策变更或结束阶段步骤时变化；不检查新控制者是否实际占有 |
 | C08 | 8.0 / 8.2 / 8.6 | error | 同盟指示物单动作最多移两格（8.6 双移为印刷上限）；不判断移动路径是否合法 |
-| C09 | pending | error | 一个动作最多关闭一个决策（打开多个正常；同时丢失两个意味着有决策未经所有者回答被解析或丢弃） |
+| C09 | pending | error | 一个动作最多关闭一个决策（打开多个正常） |
 | C10 | 5.x / 12.3 / 12.15 / 15.2 / 27.x | error | 两状态都存在且改变空间的单位须有日志条目、决策变更或结束阶段步骤；不判断距离与网络 |
 | C11 | pending | warn | 状态未变化时所有决策 id 保持不变 |
 | C12 | 2.2 / 25.5 / 33.5 | error | `powers[*].vp` 仅在有日志、决策变更或结束阶段步骤时变化，`G.scores` 只在有解释的动作中出现 |
 
-**C 组已知边界**：`C01` 看不到正常返回却修改了 `G` 的拒绝（boardgame.io 只回滚 `INVALID_MOVE`）；`C03` 视决策变更为解释（解析内的授予对调用方不可见）；`C09` 只证明“关闭”这一半。
+**C 组已知边界**：`C01` 看不到正常返回却修改了 `G` 的拒绝（boardgame.io 只回滚 `INVALID_MOVE`）；`C03` 视决策变更为解释；`C09` 只证明“关闭”这一半。
 
 **C delta 规则**：
 
-- `C06`：`G.wtt` 单动作 −2..+2 并钳制到 `0..worldTensionMax`；上升来自 13.3 征服宣战（+1 `warDeclared`）与事件（+1 `wttMax`，两张牌同一动作可 +2）；下降来自 20.10（−1，以推进步骤为证）、A067/World's Fair（−1/−2，`worldsFairResolved`）与事件（−1 `cardPlayed`）。达到 5 不必打开危机掷骰；四处直接赋值（爆发 `G.wtt = 5`、国际会议与 GW 设置 `G.wtt = 4`）由 `A06`/`E05` 负责。
-- `C07`：新控制者不必占有空间（`treatyApplied`、`auctionCardsRevealed`、`gwColonialTransfer`），更强的占领/条约建模属于 `B` 组；级联按空间分别报告。
-- `C08`：五格轨道上最多两格（8.2/8.3 一格，8.6 仅差值 10+ 两格）；使 `G.gw.active` 为真的动作与拒绝动作跳过；路径合法性属于 `A12`。
-- `C10`：只证明无静默变化；距离是规则模型（12.15 无限、12.3 NMP 预算、15.2 行军/铁路、27.x 大战机动、5.7 位移、16.x/17.x 再部署），放置形态由 `A03`/`A08` 检查。
-- `C12`：合法写入包括解析内的 `vp += delta`（事件、A110 临时 −1 与退还、33.5 第二罗马 +2、25.5 爆发目标得分）与仅 `finishGame`/`finishScenario` 中的 `G.scores`；`scoreGame` 算术由 `E06` 固定。
+- `C06`：`G.wtt` 单动作 −2..+2 并钳制到 `0..worldTensionMax`；上升来自 13.3 征服宣战与事件（两张牌同一动作可 +2）；下降来自 20.10、A067/World's Fair 与事件。达到 5 不必打开危机掷骰；四处直接赋值由 `A06`/`E05` 负责。
+- `C07`：新控制者不必占有空间（`treatyApplied`、`auctionCardsRevealed`、`gwColonialTransfer`）；级联按空间分别报告。
+- `C08`：五格轨道上最多两格（8.2/8.3 一格，8.6 仅差值 10+ 两格）；使 `G.gw.active` 为真的动作与拒绝动作跳过。
+- `C10`：只证明无静默变化；距离是规则模型（12.15、12.3、15.2、27.x、5.7、16.x/17.x），放置形态由 `A03`/`A08` 检查。
+- `C12`：合法写入包括解析内的 `vp += delta`（事件、A110、33.5 第二罗马 +2、25.5 爆发目标得分）与仅 `finishGame`/`finishScenario` 中的 `G.scores`；`scoreGame` 算术由 `E06` 固定。
 
 ## D 组 — 协议（已实现子集）
 
 - **D 确定性**：`tools/ie-sim/determinism.test.ts` 将同一种子通过 reducer 跑两次，在固定步间隔比较 `testing/hash.ts` 的 FNV-1a 摘要，并用第二个种子作阴性对照；大战路径单独一对。
-- **D01 验证器一致性**：`src/…/validatorAgreement.test.ts` 成对测试纯门控与对应 move——每张行动/本土牌 × `event`/`cp` 模式 × 六席位（`eventPlayability`/`cpPlayability` 与 `playCard` 必须一致，强制事件的 CP 打出即其事件）；每张响应牌 × 六席位（`responseCardEligibility`/`playResponseCard` 及已用行动轮）；每张 `IE-GW-*` × 两种模式 × 六席位（GW 回合 0、1）；阶段门控（recruit、constructFleet、placeInfluence、placeDiplomacy、minorAlliance、buildFort、placeMpit 在行动阶段可用，在 `wartime`/`gwManeuver` 被 `phaseActionProblem` 拒绝时同样被拒）。它证明门控与 move 一致，不证明门控建模了印刷规则；直接调用 move 的“未变化”不含 `card*NotPlayable` 日志行（`C01` 负责 reducer 回滚）。
-- **D02 不泄露**：`tools/ie-sim/views.test.ts` 对六模式、一种子、每 10 步的状态为各席位与观战者裁剪，要求不出现其他席位 `hand`、`goals`、`goalDeck`、`gwCard` 的牌 id，也不出现 `deck`、`gw.discard` 或隐藏顺序（日志除外）。按规则公开而排除：`homeCards`/`selectedHomeCard`（10.4）、`revealedGoals`（33.1）、25.5 已公开结算的 `outbreakGoalScores`、`industryCard`（12.13）、`cpChain`（12.14）、已结算 `negotiation.shown`、`gw.impulse.cardId`、共享 `crisisIncitingCard` 戳。未结算的所持 NG 与补抽日志中的所抽/所留/放回 id 仍对对手隐藏。`delayedCards` id 隐藏，视图以 `delayedCardCounts` 代替（`privacy.test.ts` 固定）。观战裁剪日志提到某牌 id 不算泄露（`privacy.ts` 遮蔽未公开打出的牌）；反向方向也被断言。
-- **D03 视图可玩性**：同一套件要求所有者的裁剪视图（经 `ensureStateDefaults`）对 `eventPlayability`、`cpPlayability`、`responseCardEligibility`、`gwCardProblem` 与七类阶段门控回答与主状态一致（六种视图 × 六模式）。
-- **D04 随机调用审计**：`src/…/engineDeterminism.test.ts` 扫描 reducer 可达模块（`engine/`、`moves.ts`、`game.ts`、`configuration.ts` 及两个共享 helper）中的 `Math.random(`、`Date.now(`、`performance.now(`、无参 `new Date()` 与 `crypto.*`，失败时报告文件、行与原因；注释与测试剥离，`new Date(value)` 允许。
-- **harness 底层属性**：`tools/ie-sim/saveMigration.test.ts` 逐个删除文档化的可选字段并继续游玩；`tools/ie-sim/batch.test.ts` 报告未覆盖的 move/阶段（非门禁），崩溃、卡死或未完成对局失败；`tools/ie-sim/fullGame.test.ts` 与 `scenarios.test.ts` 要求每个印刷剧本到达最后回合或战争序列结束，且普查不因步数上限提前停止。
+- **D01 验证器一致性**：`validatorAgreement.test.ts` 成对测试纯门控与对应 move——每张行动/本土牌 × `event`/`cp` 模式 × 六席位（强制事件的 CP 打出即其事件）；每张响应牌 × 六席位（含已用行动轮）；每张 `IE-GW-*` × 两种模式 × 六席位；阶段门控（recruit、constructFleet、placeInfluence、placeDiplomacy、minorAlliance、buildFort、placeMpit 在行动阶段可用，在 `wartime`/`gwManeuver` 被 `phaseActionProblem` 拒绝时同样被拒）。它证明门控与 move 一致，不证明门控建模了印刷规则。
+- **D02 不泄露**：`tools/ie-sim/views.test.ts` 对六模式、一种子、每 10 步的状态为各席位与观战者裁剪，要求不出现其他席位的 `hand`、`goals`、`goalDeck`、`gwCard`、`deck`、`gw.discard` 或隐藏顺序（日志除外）。按规则公开而排除：`homeCards`/`selectedHomeCard`、`revealedGoals`、25.5 已公开结算的 `outbreakGoalScores`、`industryCard`、`cpChain`、已结算 `negotiation.shown`、`gw.impulse.cardId`、共享 `crisisIncitingCard` 戳。`delayedCards` id 隐藏，视图以 `delayedCardCounts` 代替。
+- **D03 视图可玩性**：同一套件要求所有者的裁剪视图对 `eventPlayability`、`cpPlayability`、`responseCardEligibility`、`gwCardProblem` 与七类阶段门控回答与主状态一致（六种视图 × 六模式）。
+- **D04 随机调用审计**：`engineDeterminism.test.ts` 扫描 reducer 可达模块中的 `Math.random(`、`Date.now(`、`performance.now(`、无参 `new Date()` 与 `crypto.*`，失败时报告文件、行与原因；注释与测试剥离。
+- **harness 底层属性**：`saveMigration.test.ts` 逐个删除文档化的可选字段并继续游玩；`batch.test.ts` 报告未覆盖的 move/阶段（非门禁）；`fullGame.test.ts` 与 `scenarios.test.ts` 要求每个印刷剧本到达最后回合或战争序列结束，且普查不因步数上限提前停止。
 
 ## E 组 — 终局（已实现）
 
@@ -154,7 +154,7 @@ npx jest --testPathPatterns "tools/ie-sim/determinism" \
 | --- | --- | --- |
 | E01 | 2.2 / 2.3 | 结果只列玩家强国，且有非空原因 |
 | E02 | 30.1 | 被消灭强国不持有决定席位，进行中对局中也不是行动方——除印刷窗口：行动轮中被消灭的席位保留 `activePower` 用一次 pass 结束其 GW 槽 |
-| E03 | 2.2.1 / 2.2.2 | 每个记录获胜者都有记录分数（教学无获胜者结果豁免）；不比较获胜者是否最高分（2.2.2 的大战加成与架空 GW 页允许获胜者低于中立） |
+| E03 | 2.2.1 / 2.2.2 | 每个记录获胜者都有记录分数（教学无获胜者结果豁免）；不比较获胜者是否最高分 |
 | E04 | 2.2 / 2.3 / 12.0 | 结束的对局不保留开放决策、挂起决策、开放战斗或未花 CP；对 GW 牌故意不检查 |
 | E05 | 2.2.1–2.2.4 | 写入结果的阶段与原因族匹配：`endOfTurn<N>` 与教学无 VP 要求 `end`；`noGw:*` 要求 `end`；`greatWar:*`/`gwTurnLimit:*` 要求 `gameOver`；`tutorialNoVp` 还要求无获胜者；`autoVictory:*` 不声明阶段 |
 | E06 | 2.2.1 | 公开记分板 `G.scores` 与结果记录的分数逐强国一致（旧存档无分数行则豁免） |
@@ -164,7 +164,7 @@ npx jest --testPathPatterns "tools/ie-sim/determinism" \
 ## 已编目但未实现
 
 - **B**：十年发牌及卡标记（10.1–10.3）、每行动轮一张牌（12.0）、常备/后备上限（7.2/7.3/12.2）、宣战 WTT 门控（12.17.1）、停战到期（13.5）、领土转移（13.1–13.3）、各结束阶段步骤除游标外的义务（20.2–20.12）、21.x 叛乱的*控制*记账、意大利（22.x）、危机修正（23.2–23.4）、GW 爆发（25.x）、GW 行动轮（27.1–27.5）、殖民地战争（29.2）、投降与消灭（30.1/30.2）、机器人合法性（34.x）——多数是解析断言，需要 `C` delta。
-- **C**：无。**D**：`D01`–`D04` 已覆盖卡牌/阶段门控与协议属性，剩下的是非卡牌 move 的每个 helper 配对。**E**：原列表已清空；仍可增加 2.2.1/2.2.2 的规则模型（印刷平局与中立读法因剧本而异）。
+- **C**：无。**D**：`D01`–`D04` 已覆盖卡牌/阶段门控与协议属性，剩下的是非卡牌 move 的每个 helper 配对。**E**：原列表已清空；仍可增加 2.2.1/2.2.2 的规则模型。
 
 ## 基线棘轮
 

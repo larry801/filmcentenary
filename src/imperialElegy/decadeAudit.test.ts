@@ -5,7 +5,7 @@
  * the playbook (turn 1 = 1850s … turn 7 = 1910s, what `decadeForTurn` returns).
  * The `Decade` union covers both, so it includes the label-only 1860s/1910s. The
  * tests pin the turn→label mapping, the printed band counts and the fact that
- * widening the labels moved no card. See docs/imperial-elegy/RULES_COVERAGE.md.
+ * widening the labels moved no card. See docs/imperial-elegy/CARDS.md §5 item 6.
  */
 
 import fs from "fs";

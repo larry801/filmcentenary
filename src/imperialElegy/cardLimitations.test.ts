@@ -1,5 +1,5 @@
 /**
- * Regression suite for the three card-event limitations in `CARD_EVENTS.md` §6:
+ * Regression suite for the three card-event limitations in `CARDS.md` §3:
  * the EC / elite-colonial-EF combat bonus (A078/A080/A091), GW-01's strict
  * neutrality marker, and A100's second WTT increase reaching Macedonia.
  */

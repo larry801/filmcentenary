@@ -1,7 +1,7 @@
 /**
  * The printed continent names ("EUROPE", "NORTH AMERICA", …) are decorative
  * lettering on the paper board, but players still read them at fit zoom, so they
- * are held to the visual contract (VISUAL_SYSTEM.md §4.5, rule 4): paper text takes
+ * are held to the visual contract (UI.md §3, rule 4): paper text takes
  * an `--ie-ink*` token, and large text stays at or above 3:1 on the paper.
  *
  * The old rendering was `fill="#a5926f" opacity={0.64}`, which composited to

@@ -6,7 +6,7 @@
  *   node scripts/check-ie-contrast.mjs --table  # also print the matrix
  *
  * Values are computed from `design/tokens.json`, never typed by hand.
- * Contract: docs/imperial-elegy/VISUAL_SYSTEM.md §4.5, §14.1.
+ * Contract: docs/imperial-elegy/UI.md §3.
  */
 import {readFileSync, readdirSync} from "node:fs";
 import {dirname, join, resolve} from "node:path";
@@ -101,7 +101,7 @@ check("move-ink-on-dark on panel-2", c["move-ink-on-dark"], c["panel-2"], 4.5);
 check("paper on overprint (danger label)", c.paper, c.overprint, 4.5);
 
 // The 3D table's felt: target and selection rings carry their own light palette
-// (TABLE_3D.md).
+// (UI.md §6.3).
 for (const ring of ["felt-move", "felt-attack", "felt-rail", "felt-choice", "felt-pending", "felt-selection"]) {
   check(`${ring} on felt`, c[ring], c.felt, 3);
 }

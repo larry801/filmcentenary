@@ -1,5 +1,5 @@
 /**
- * `?` opens the rules reference (`VISUAL_SYSTEM.md` §6, `UI_CHECKLIST.md`).
+ * `?` opens the rules reference (`UI.md` §5).
  *
  * The predicate is pure so the key matrix (layout shift, form control, IME
  * composition, already-handled event) is testable without a DOM.

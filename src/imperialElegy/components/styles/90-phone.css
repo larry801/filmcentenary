@@ -78,7 +78,7 @@
   .ie-inspector { width: 100%; border-left: 0; padding: 10px; }
   /* The sticky header bleeds by the panel's own padding, which is 10 px here. */
   .ie-inspector-header { margin: -10px -10px 0; padding: 10px; }
-  /* A fingertip-sized way out, per VISUAL_SYSTEM §10.9. */
+  /* A fingertip-sized way out, per UI.md §4 (phone). */
   .ie-inspector-close { width: 44px; height: 44px; }
   .ie-card-more-actions { width: 100%; }
   /* Six seats in one 40 px row: the P-number, the printed power name and the
@@ -782,7 +782,7 @@
 
 /* Fingertip targets inside the sheet: a 32-36 px button keeps its printed size
    and gets a hit area 6 px larger on each side (44 px), which is the phone
-   contract in VISUAL_SYSTEM §10.6.  The rows inside the sheet are 8 px apart,
+   contract in UI.md §4 (phone).  The rows inside the sheet are 8 px apart,
    so the 4 px horizontal overlap always resolves to the nearer control. */
 @media (max-width: 767px) {
   .ie-mobile-dock .ie-btn,

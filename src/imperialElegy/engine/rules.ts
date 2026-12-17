@@ -46,7 +46,7 @@ export const die = (ctx: Ctx, sides: number): number => requireRandom(ctx).Die(s
 
 // Home-card war declarations (errata 12.17)
 
-/** GE home card #1 — the Bismarck event (see `CORRECTIONS.md`). */
+/** GE home card #1 — the Bismarck event (see `CARDS.md` §5). */
 export const BISMARCK_HOME_CARD: CardId = "IE-H-GE-1";
 /** FR home card #6 — "Aux Armes, Citoyens!". */
 export const AUX_ARMES_HOME_CARD: CardId = "IE-H-FR-6";

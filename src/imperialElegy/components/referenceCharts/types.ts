@@ -1,6 +1,6 @@
 /**
  * The text of the eleven printed reference charts, in both UI languages: each chart
- * (PNG art, see `docs/imperial-elegy/ASSETS.md`) is transcribed as structured
+ * (PNG art, see `docs/imperial-elegy/README.md`) is transcribed as structured
  * bilingual data and rendered by `ChartText`, with the art still authoritative.
  */
 

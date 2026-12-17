@@ -62,7 +62,7 @@ test("beginTurnDecade reports the entering cards without mutating G", () => {
   // 1860s is a playbook label only: no card is printed with that entry band.
   expect(turn2.entering).toHaveLength(0);
 
-  // Printed card bands, per docs/imperial-elegy/CORRECTIONS.md §5.
+  // Printed card bands, per docs/imperial-elegy/CARDS.md §5 item 6.
   expect(beginTurnDecade(G, 3)).toMatchObject({decade: "1870s"});
   expect(beginTurnDecade(G, 3).entering).toHaveLength(11);
   expect(beginTurnDecade(G, 4).entering).toHaveLength(10);

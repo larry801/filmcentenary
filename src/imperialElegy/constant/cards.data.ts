@@ -107,7 +107,7 @@ const choosePlayerLoss: Effect = {
  * its event.  Cards printing no box, or a blank one, are absent: no automatic
  * play.  Card 21 (National Railroad) prints the five lit cells for GE, UK, FR,
  * AU and RU with OT blank; Wilhelm II #82 prints no BOT BOX at all.  Both faces
- * were verified from supplemental original scans; see CORRECTIONS.md §8.
+ * were verified from supplemental original scans; see CARDS.md §5 item 9.
  */
 export const BOT_BOX: Record<number, Power[]> = {
   18: ["GE", "UK", "FR", "AU", "RU", "OT"],

@@ -1,0 +1,206 @@
+# Imperial Elegy — 规则覆盖与实现状态
+
+对照 `IE_rule.pdf`（含 2026-03-20 勘误）与 `IE_playbook.pdf` 的现状。逐卡记录见 [`CARDS.md`](CARDS.md)，界面与验收见 [`UI.md`](UI.md)，不变量见 [`INVARIANTS.md`](INVARIANTS.md)。
+
+状态标签：**已实现**（类型化状态、带校验的 move/effect、确定性结算并有测试）、**部分实现**（覆盖印刷规则一部分或做了简化）、**自动默认**（规则要求选择而引擎确定性代选）、**未实现**（无实战路径）。
+
+## 章节矩阵
+
+| 规则 | 状态 | 要点 |
+| --- | --- | --- |
+| 1–4 基本概念 | 已实现 | 席位顺序、阶段、骰子与半 FP 取整、行动轮每轮一牌；4.2 计数片表（六列强 + 24 非玩家行）拦截全部创建路径，表外六行保持 `null`。 |
+| 5 单位、堆叠、LoC | 已实现 | 类型化单位与上限、5.5.3 超堆叠、5.6 补给两个时点与位移、5.1.3–5.1.6 独自精英清除；无补给点/消耗经济。 |
+| 6–7 面板与轨道 | 已实现 | 稳定/人力/工业/关键区/预备/公民权等轨道与表格；英国殖民关键区 7；39 条国民特性条目全部 live。 |
+| 8 同盟与 MPIT | 已实现 | 同盟框、宣战位移、8.1.2 成员禁宣战、8.2–8.6 全流程；Aux Armes 双中立按 Triple Entente 优先默认。 |
+| 9–12 卡牌与行动阶段 | 已实现 | 100/12/10/49 卡牌数据；年代牌堆；外交与谈判；行动、平定、要塞、对外事务门禁、响应/战斗窗口、CP 链、工业化。 |
+| 信息保密 | 已实现 | `redactForView` 隐藏对手手牌/目标/牌堆/秘密标志/待决；公开日志白名单；热座/单人一步撤回。 |
+| 13–17 有限战争 | 已实现 | 宣战校验、预算、盟友同意与拒绝处罚、停战阻断、先手、机动/部署/战时移动、多盟友条约分配、投降、白和平、复员。 |
+| 18–19 战斗 | 已实现 | CRT/BDRM、支援、精锐、损失、EC/EF、要塞、战壕/机枪、全部海战规则、19.10 两栖、19.1 拦截、19.2 避战、联合海军。 |
+| 20 结束阶段 | 已实现 | 印刷 12 步顺序及每步玩家选择；未决定时保留首张目标。 |
+| 21–23 叛军、意大利/波兰、危机 | 已实现 | 叛军/WoI、意大利小国表与统一、波兰 22.5、完整危机表与归咎事件、23.5 中立加入。 |
+| 24–32 大战 | 已实现 | 爆发、同盟、目标、国家意志、顺序/奖励槽、规划/机动/冬季、封锁、殖民战争、29.3 中立加入、投降与失守。 |
+| 33 国民特性 | 已实现 | `characteristicsCoverage` 39 条全部 live；失败的 Unstable Situation 把 −1 卡牌标记并入总数；TSRR 是移动额度。 |
+| 34 机器人、剧本 | 已实现 | 印刷剧本全部可玩；规则 34 机器人引擎、BOT BOX、随机插件；任意席位可设机器人并中途交出/收回。 |
+
+## 已接入的引擎模块
+
+| 模块 | 作用 | 接线 |
+| --- | --- | --- |
+| `engine/limitedWar.ts` | 战争目的校验、预算、盟友同意/拒绝、先手、胜负分类、条约校验、复员与免费行动 | `moves.ts`、`treatyChoice.ts` |
+| `engine/treatyChoice.ts` | 条约选项/空间生成、受益人/击出展开、待决选择与应用 | `moves.ts` |
+| `engine/greatWarFlow.ts` | GW 规划发牌/刷新、正面战斗牌、CP 转移、奖励/盟友行动轮、机动、冬季、战壕、封锁、29.1–29.3 | `game.ts`、`moves.ts`、`privacy.ts` |
+| `engine/crisisTable.ts` | 印刷 23.0–23.5 表数据与结算 | `greatWar.ts#crisisRoll` |
+| `engine/characteristics.ts` | 国民特性：稳定、抽牌、DRM、支援、征兵上限、公民权、AU/FR/RU/OT 特别行动 | `rules.ts`、`combat.ts`、`deck.ts`、`effects.ts`、`moves.ts` |
+| `engine/nationality.ts` | 主体/少数民族与 AU 公民权匹配 | `rules.ts`、`victory.ts`、`effects.ts` |
+| `engine/combatCards.ts` | 数据驱动战斗牌、模式、GW-03/04 生命周期 | `combat.ts`、`moves.ts`、`effects.ts` |
+| `engine/privacy.ts` | `redactForView` 脱敏 | `game.ts#playerView` |
+| `engine/economy.ts` | 年代/回合映射、CP 链、工业/预备辅助、结束阶段顺序 | `game.ts`、`moves.ts`、`board.tsx` |
+| `engine/playability.ts` | 事件可打性判定 | `moves.ts`、`board.tsx` |
+| `engine/counters.ts` | 4.2 海军上限与计数片池拦截 | `moves.ts`、`greatWarFlow.ts` |
+| `engine/poland.ts` | 22.5 波兰独立/控制/上限/补给/预备 | `endPhase.ts`、`limitedWar.ts`、`moves.ts` |
+| `engine/alliance.ts` | 同盟框、三人上限、位移 | 20.9、事件、29.3 |
+| `engine/endPhase.ts` | 20.1/20.3/20.4/20.5/20.8/20.9 的类型化步骤 | `beginEndPhase`、`resolveEnd` |
+| `engine/navalMovement.ts` | 12.3 海军移动点、苏伊士/达达尼尔、港口进出 | `navalMove`、复员海军移动 |
+
+`engine/greatWar.ts` 保留一次性大战规则（危机编排、爆发、意大利、关键区失守辅助、胜利），回合循环在 `greatWarFlow.ts`。
+
+## 1–4 基本概念
+
+席位顺序（GE、UK、FR、AU、RU、OT）、行动方、列强、控制、标记、战争/和平/大战状态、骰子与半 FP 取整（4.1/4.1.1）、回合与行动轮（4.5）、每行动轮一张牌（12.0，`impulseAlreadyUsed`）均为 **已实现**。
+
+4.2 计数片上限 **已实现**：`engine/counters.ts` 转录六列强与 24 行非玩家表，拦截征兵、建 EF、建舰队、小国建造、大战抽兵与波兰征兵；海军上限 2/2（A092 为 4/4；GE 大陆聚焦在统一前保持 2/2）。UK 的 “Join Your Country's Army!” 免费陆军按 British 5 / Indian 4 / CW 1 分池检查。表外六行（Tuscany、Papal States、Egypt、Morocco、Korea、Mexico）保持 `null`，不臆造上限。
+
+## 5 单位、堆叠、交通线
+
+- 军队（两步）、预备军、EC/EF/精英殖民 EF、Zouave、分舰队、无畏舰均为类型化单位；堆叠上限主地图（含北非）3、子图与所有奥斯曼家乡 2、港口 4 海军；5.5.3 超堆叠在行动轮开始损失一步并限制防守 FP。
+- 5.6 补给：`hasLoc`/`isSupplySource`/`brokenLoc` 经友方或占领空间做 BFS，补给源为受控家乡关键区。5.6.2 在行动轮开始扣一步、−1 BDRM、无支援（2/3 项在每次战斗/支援窗口实时判断，1 项在本方下一行动轮开始只扣一次）；5.6.3 平时断交军队移往最近友方 LoC；只有军队检查 LoC。地图上不存在补给点/消耗经济。
+- 5.7 事件位移：陆军去最近友方 LoC 空间，舰船去相邻海军盒，无去处则消灭（`effects.ts#displaceUnitToFriendlyLoc` 等、`rules.ts#sweepOrphanedMinorUnits`）。
+- 5.1.3–5.1.6 独自留下的 EC、精英殖民 EF、Zouave 在战斗结束与行动轮边界被清除（`eliminateAloneEliteUnits`），剧本开局与 A78 放置豁免；5.3.2/18.6.3 EF 损失耦合（`eliminateCoupledEfs`）；5.1.2 预备军无额外移动条款。33.2.2 英国快速部署的“在友方港口结束移动”由 `planNavalTransport` 强制。
+
+## 6–7 面板与轨道
+
+稳定、人力、工业、领土/殖民/阿拉伯关键区、预备框、光之城、公民权、印度稳定、TSRR、圣战均有类型化状态与显示；表格转录于 `constant/powers.ts`。数据修正：英国殖民关键区起始 **7**（非 9）；英国次级人力轨道按印刷框；补四处港口↔海军盒海路；埃及为独立小国（`minorHome: "Egypt"`）。`engine/characteristicsCoverage.ts` 记录 39 条印刷条目，全部 `live`。
+
+## 8 同盟与 MPIT
+
+- 同盟框、承诺/结盟状态、宣战位移、卡牌位移、8.1 中立框限制与 UK/Aux Armes 例外、Status Quo/均势路径、8.1.2 同盟成员不可宣战（`declarationDefenders`；小国战争封锁扫描该小国全部受控空间的外交/同盟标记）、8.2 宣战位移（双中立由防守方选，默认在机动开始时确定）、8.3/16.2 苛刻条款、8.4 三人上限经唯一 `shiftAlliance` 强制（仅 8.2 强制防守方位移例外）、8.5/8.6 MPIT 与同盟结算、8.6 结算（每正向标记 d6+影响力，≥10 移两格，平局按回合顺序，意大利重掷）均为 **已实现**。
+- A015/A111 完整流程：合法相邻位移、行动轮开始中立锁定、结算后条件性 WTT +1（同盟玩家数多于中立或三人同盟；仅 +1，排除意大利）。
+- 解释：Aux Armes 双中立默认按 Triple Entente 优先（无提示）；宣战与 14.2 路径会询问。MPIT 矩阵是 Influence 页上的行动（`MpitPanel.tsx`）。
+
+## 9–12 卡牌与行动阶段
+
+- 数据：行动牌 100（13–112），本土牌 12，大战牌 10，国家目标 49（战役 48）；类型 57 事件/23 强制/12 响应/7 战斗/1 强制响应；CP 24×1/53×2/18×3/5×4。A021/A082/NG-22 由补充原始扫描核对并发布（见 [`CARDS.md`](CARDS.md)）。
+- 牌堆/准备：印刷年代带 58/11/10/8/13；洗牌、抽牌、可选随机弃牌换 +1 稳定；首轮按 `cardsToDraw` 公式；回合 1–7 标签 1850s–1910s，1860s/1910s 为空标签带，每回合新增 58/0/11/10/8/13/0（`prepBegin` 调用 `beginTurnDecade` 并推进 `G.decade`）。
+- 外交（11.0/11.1）：本土牌选择、梅特涅遗产（剧本首回合）、谈判桌（`showCard`/`hideCard` 仅展示；11.1 随机转交由 `proposeDeal`/`respondDeal`/`counterDeal`/`settleDeals` 在阶段关闭时按席位顺序抽取，排除本土牌；见 [`UI.md`](UI.md) 谈判桌）。
+- 行动：CP/事件、强制事件、征兵、建舰队、海军移动、影响力/外交、小国同盟、建/移 EF、平定、要塞、工业化、CP 链、再部署、宣战与陆战均已接入；12.10 EF 目的地校验；12.1 新要塞须在受控/占领的欧洲空间且陆军在场，等级等于花费 CP（1 或 2），可 1 CP 升级至多 2 级；12.16 平时仅可打叛军，战时防守方须为敌国或宣战造成的交战非玩家。
+- 12.2 预备军征募按花费步骤执行：优先补员已有减员预备军，否则按 1/2 CP 新建 1/2 步。12.11 平定完整：`pacificationProblem` 要求影响力/控制标记、陆军在场、无叛军，并且每空间每行动轮一次；A65 标记模式在掷骰前窗口使用；进入未受控空间的陆军放置 0 标记（海军基地 2），随最后陆军移除；阿尔及利亚 Pac 0 与西非影响力转化各立即恢复一个关键区。
+- 15.2/27.5 行动清单由 `engine/phaseActions.ts` 强制：有限战争机动或大战开始后拒绝平时行动；第三共和国 12.7 授权在战时仍可用。13.4.4 进攻中国（勘误）：清军满编放入目标关键区，协助方获得 +1 卡牌标记。12.4 整备（`refitNavalUnit`：1 CP、友方港口、非大战）与建造地点由同一门禁校验。
+- 对外事务标记（4.8/12.5–12.9）统一由 `engine/foreignAffairs.ts` 判定。12.5.3 只能放小国空间；外交无需 LoC；12.5.1 影响力须为未受控陆地且可经盟友小国追踪 LoC；12.6 移除限制仅影响影响力；12.9 任何玩家可翻转盟友标记且保留原主；12.9.1 海军优势港口翻转费用 3 CP。12.8 的盟约是一枚实体标记：13.4.2/realignment 为便于判定在受控空间都写 `ally`，地图由 `allyMarkerHere` 只在同名空间画一次。13.4.2 求援同样受 4.2.1 五小国上限约束（超限玩家不再被询问；勘误 13.4.5 的 Bismarck 越限分支不经求援）。
+- 响应卡窗口：行动轮开始、有限战争机动轮开始、战时同盟步骤（A063/A064）、大战机动轮开始；`responseWindowFor` 与 `responseCardEligibility` 强制 `warOnly`/`gwOnly` 与各卡触发（A44/A89/A109 需记录的战败/稳定下降；A67 需 WTT 5 且在开放危机内；A65 在平定掷骰前；A105 的 WTT 上升回合内可响应但 CP 模式关闭）。
+- 战斗牌窗口：支援声明后、掷骰前，攻方再守方；掷骰后有 GW-05/GW-06 窗口。数据驱动全部 7 张行动战斗牌与 GW-03–06；A061 的 +2 与无地雷合并，A066 选择无地雷或任一方 +1；A058 降两级要塞并可提前结束战斗；A059 仅攻方、对敌陆军一步损失，最后一步为战斗级决定性胜利；A062 选择不能支援的空间并剥离已承诺支援；A043 需德国 EC、可从弃牌堆打出；附加抽牌入 `battle.extraDraws`，在 `finishBattle` 抽取。GW-05 掷骰后重掷一次；GW-03/04 面向下摆在对手面前，规划时翻开，永不重新发牌。
+- 9.1.1.1 随机弃牌统一排除本回合已选的本土牌；A040 记住本回合打出的本土牌并返回另一张；A052 走 4.2.1 五小国上限；A013/A014 排除本土改用 `isHomeSpace`（含 `homeOverride`）。
+- 存牌（12.0）：英国可存 2 张，其余 1 张（含响应/战斗牌）；成功出牌重置连续停牌。所有牌都可作 CP 打出，唯一限制是 A105 冲动统治者（手牌 ≤3）。免费殖民 CP（A088/UK-3）由 `spendColonialCp` 优先扣减。
+- CP 链（12.14）：最多 2 张；链上的强制事件立即结算；之后须再出一张牌供 CP（`useCpChain`），单次行动上限 4 CP，供牌不计入两张；牌面朝上留到行动阶段结束弃掉，CP 不结转。链上牌不可用于工业化。
+- 工业化：卡牌 + 结束阶段掷骰（d6 + CP + DRM ≥5，RU/OT ≥6）；本土牌可作工业牌并在掷骰后归位；槽位中的强制事件仍触发但不产生 CP（12.13）。12.13.1 奥斯曼不能使用本国牌，只能由 OT-11 现代化或依席位顺序由其他列强赠牌。
+- 卡牌目标：Second Opium War、Rebellions in China、Berlin Conference、Urabi Revolt、Moroccan Crisis（暗拍：顺序面朝下出价、d6+CP、埃及 +2、英国援助、平局重掷、至少两牌 WTT +1）、Naval Arms Race、High Seas Fleet、Empire of the Sun、The Balkan Wars、Submarines、Political Pressure、Exhaustion、Nicholas II、The Young Turks 均有校验选择；印刷 “OR” 卡（A045 A048 A051 A052 A068 A073 A107 A109、GW-01、AU-7）开出真实选择；A48/A95/A112 询问哪个民族获得权利/公民权。详见 [`CARDS.md`](CARDS.md)。
+- 信息保密：`playerView` 调用 `engine/privacy.ts#redactForView`；秘密 move 标记 `redact: true`；框架撤销关闭。热座/单人经 `engine/undo.ts` 提供一步撤回（快照在插件状态，不在 `G`，跳过机器人 move）。各席位只看到自己的手牌、目标、目标牌堆、GW 牌与秘密标志；牌名日志参数对非持有者隐藏，除非规则公开打出；`PUBLIC_POWER_FLAGS` 为公开标志白名单。
+
+## 13–17 有限战争
+
+- 宣战校验（目的/目标在花 CP 前）、战争预算（卡 CP + 工业）、13.7/14.0 战争预算牌只排除强制事件、13.7 防守方一张牌、盟友调用（需被邀方私下同意，拒绝按 14.0 处罚且不能二次调用，停战伙伴不能加入）、先手、行军/铁路/海军/陆战/部署预备、投降、条约选择、停战与复员均已接入。
+- 4.4、14.3、15.0：攻方启动机动，参战方按先手顺序轮流行动。每轮可用 1 CP 执行一项行动，行动后交棒会中断连续停牌。同一行军、铁路或海军行动可分批移动，每个单位限动一次。参战且有玩家指挥的意大利排在每圈最后，整场共用 2 CP，独立停牌。全员连续停牌或主战国首都失守时进入胜利步骤。
+- 细节：`declareWar` 使用 `validateWarAim`；征服施加 WTT/稳定惩罚；4.9.3 玩家行动致 WTT 5 可触发危机；12.17.1 在 WTT≥3 时禁止新宣战。`startWarManeuver` 计算先手（卡 CP、GE 运动战破平、工业、席位兜底），A063 把该交战方提前。`deployReserves`（15.2.3）：1 CP、半数工业向上取整（1–3）、须有仅陆地的 LoC；A063 首次免费并多一支预备军（上限三）。15.2.6 陆战相邻由 `checkLandBattle`（`not-adjacent`）强制，同格仅 12.16 叛军与 28.1.2 战壕例外。15.2.4/15.2.5（`engine/wartimeMovement.ts`）：行军一步或两格清晰连接，遇敌军/敌方要塞/中立领土停止；铁路走友方路径并消耗每支军队一个半工业槽（至少 1）。19.11 在此解析延迟海军工作。
+- 16.2.4/16.2.5 正义防御：荣誉防守方胜利的占领豁免并把家乡归还原主；殖民割让检查失败方首都到受控陆地的连接。Living Rules v1.1：割让后验证平时 LoC，归还家乡恢复实际所有者，少数民族解放为显式空间/民族选择，动态独立家乡可保留。16.2.1 领土割让按印刷夺取声明的全部目标空间（双目标 14.1 声明含两名防御方的空间），只消耗一次条约选项（`bismarckWar` 回归）。
+- 15.5 投降：攻方开出的条件由防守主方接受/拒绝（拒绝保留行动轮）；小国不单独立出提示。
+- 17.1 战后封锁：按印刷把俄国玩家及本次战争中的俄国盟友纳入太平洋 TSRR 门控（`blockade.ts#blockadeTrace(..., "17.1")`）。15.2.5/33.5 允许俄国及其战时盟友使用已完成的铁路。
+- 解释/默认：条约受益方为玩家列强与独立小国；双方都击出时的白和平顺序经提议/应答/还价，兜底按先手；最终先手平局掷骰（`initiativeRollOff`）；A081 中亚征服让一支俄国预备军留在亚洲（按 `region:"asia"` 读取）。
+- 13.4.2 求援（2026-12 排查）：奥斯曼对埃及宣战会触发求援——埃及无玩家盟友时按 13.4.3 表求援，埃及行第一选择是 UK/FR 掷骰，机器人按 PAC「Bots will aid minor powers」必然接受，且达上限的玩家不再作为候选。这是规则本身；宣战面板会提示“第一个接受援助的玩家立即获得该小国结盟，并作为防守主方与你作战”。地图上盟约只画一枚标记（同名空间）。
+
+## 18–19 战斗
+
+- 陆战：CRT、BDRM、支援（18.3.1 支援空间取两个战斗空间邻域并集，两栖仅取守方邻接；18.3.2/18.3.3 逐单位判定半额并只对整格总和向上取整一次；每方至多两空间）、精锐、损失（18.6 主力优先；紫色单位仅当会因此被消灭且同格仍有未减员玩家单位时受保护）、EC/EF 消灭、撤退、18.7.1 推进（主攻至少一支必进，支援不可推进，18.8 跟进使用实际推进单位）、要塞、战壕、机枪（非叛军骰值下限 3）、液压反冲、稳定 DRM、战斗牌与战后抽牌、18.8 后续、小国防守窗口。
+- A078 精锐加成：投入的 EC/精英殖民 EF/Zouave 在战斗牌窗口后 +1，非叛军战斗后消灭该片；大战不适用。小国防守（18.3.2）：有控制玩家的空间由控制者获得防守支援与战斗牌窗口；独立小国自动承诺支援且不开窗口。
+- 海军：海军骰、无畏舰/分舰队 FP（分舰队基础 FP 先合计，对无畏舰只对总和减半时向上取整一次）、防守要塞 FP、受防关键区港口水雷（在战斗牌窗口之后结算，因此 A061/A066 可取消）、战斗牌窗口、19.7–19.9 撤退/占领/港口要塞、GW-06 不可撤退、19.10 两栖、19.1 拦截、19.2 避战、19.5 全部 DRM、19.4/19.6 无畏舰多数损失（水雷与海战两池多数相加并按无畏舰步数封顶）、19.11 被位移海军单位、GW 多盒 NMP、过境拦截、联合海军。
+- 解释/默认：分裂撤退在 512 种合法组合以内直接枚举完整列表，超过时改用逐单位待决选择器（所有合法分配仍可达）；19.8 港口分裂同样处理；只要存在多个合法撤退目的地/分配就打开玩家选择，仅唯一合法目的地时自动结算；19.1 在部分 19.8 移动后仅决定性胜利才保留中断移动（2026-03 勘误）；19.4 水雷撤退选择无条件开放；无法撤退的部队被消灭（19.7）；防守方不能撤入攻方出发盒；无护航运输单独不引发战斗；19.5 海战无相邻支援。
+
+## 20 结束阶段
+
+`beginEndPhase` 按印刷 12 步（`endPhaseOrder`）执行，`resolveEnd` 为确定性驱动，在规则提供选择处暂停：
+
+20.1 每玩家选择一步陆军或保护己方 1–2 级要塞（仅无任何收益时才提供跳过）；20.2 要塞衰减（维护中与印度要塞豁免）；20.3 非玩家建造框（波兰 2，意大利走 22.4 计划）；20.4 海军返回最近友方/影响力港口（平局由所有者选，敌占港口不算友方，满港留海）；20.5 所有者裁减超人力陆军；20.6 工业化；20.7 停战倒计时；20.8 独立战争推进/独立；20.9 同盟结算（平局由玩家选）；20.10 WTT −1；20.11 国家目标抽取（回合 1/3/5，选择归还一张，未决定时保留首张）；20.12 回合/年代推进并在第 7 回合结束。
+
+A026 中国干预在 20.12 顶部、`G.turn` 仍为当前回合时结算（`qingPenalty` 未决）；清军并入空间中已有的叛乱记录，截止时只移除 `REBEL:Qing` 单位。20.3 意大利 `heldBack` 计数片按 22.2/22.3.1/4.2 上限。
+
+## 21–23 叛军、意大利/波兰、危机
+
+- 叛军、逐空间独立战争、控制权剥夺与叛军陆军均已实现；21.1 关键区惩罚与热点判定读取棋盘上存活的叛军单位；21.0 在 WoI 标记下消灭的规则在 `removeUnit`；21.4 先击、13.1.1 友方叛军、21.2 攻方占领均实时。
+- 意大利（`greatWar.ts#italyTable`）：22.1 失去梦想、起义、请愿（永久 +1 标记）、内部意大利战争（4.2 池）、民族主义浪潮、统一掷骰 DRM；22.2 `unifyItaly` 翻面、转化为 `IT`、清标记、移除小国部队、给三军一分舰队并执行 22.4 再部署；22.3.1 王国表 1–2/3–4/5–6/7+ 与意土战争；22.4 `redeployItaly` 用共享计划（罗马先、最多两个边境、分舰队到那不勒斯或皮埃蒙特；上限 5 陆军、额外 2 海军）；22.4 单独防守条款。
+- 波兰（22.5，`engine/poland.ts`）：常备 3、预备 2、上限受控波兰空间 +1、预留框、征兵决定、20.3 两步重建与 TSRR 互动。
+- 危机：`engine/crisisTable.ts` 完整实现印刷 23.0–23.5 表（10 行、6 列结果、巴尔干表、`*`/`**`/`†`/`>6` 脚注）；`crisisRoll` 处理一次国际会议（WTT 回 4，第二次重掷）、特殊结果与归咎事件驱动 25.3 意大利；Powder Keg/Balkan Wars 第 2 步掷出国际会议同样中止爆发、WTT 回 4 并恢复引发牌余下文本；23.5 中立加入按引发事件只拉入目标、威胁/应答方、相关盟友与明确卷入的牌。A067 +2 DRM；被卷入大战的小国同时记入 `gwMinorBelligerents` 与盟友标记。
+- 未决/默认：邻接关系由印刷家乡的陆地连接导出；部分行需引发牌实际提高 WTT 才可达；A100 的第二次 WTT 上升仍可能在其子决定后触发第二次危机。
+
+## 24–32 大战
+
+- 流程（`engine/greatWarFlow.ts`）：`beginGwTurn` 重洗 GW 弃牌（26.0）、发 GW 牌、标记正面战斗牌、重置预算（`max(2, industry)`，FR 第二帝国 +1）与规划标志；`startGwManeuver`/`advanceGwImpulse` 推进顺序与 `"bonus"` 槽；`performGwManeuver` 校验部署、抽兵、整备、行军、铁路、海军、联合海军与陆战（各花 1 预算）；`resolveGwWinter` 处理封锁、殖民战争、29.3 中立加入、消灭、第 5 回合上限与下一规划步。
+- 27.1–27.3：`engine/gwImpulse.ts` 共享单一预算行动判定；卡牌资助一个不同的非陆战即时行动；GE 免费部署独立；结束与停牌区分；精疲力竭在行动轮结束激活。27.7/27.4：行动重置连续停牌历史，拒绝过早冬季，中立玩家只获得事件行动轮并可恢复。27.5.1/27.5.3/27.5.4：整备需 LoC，舰队整备需友方港口，1 CP EC 移动并入有补给的友方陆军。
+- 26.2 规划 CP 转移：仅盟友、1 CP、每个施予者一次、需 LoC。GW 战斗牌来自 `gwCard` 与面前正面牌；正面牌经 `gwFaceupCombat`/`revealGwCombatCard` 公开；GW-03/04 留在面前不重发；GW-05/06 进 `gw.discard`。
+- 25.3 与 GW #2：美国/意大利经 `majorEntryOptions`/`resolveMajorPowerEntry` 入场；25.3 意大利（`engine/italyEntry.ts`）：中立不加入、结盟 4+、承诺自动、被归咎强制加入，25.4 入场稳定为 0 时 +1；32.1 美国离开受墨西哥/加拿大限制。
+- 32.4 大战非玩家宣战（`engine/gwNonPlayerWar.ts`）：行动轮内宣战，反对同盟放置盟友标记，持中立标记者可被询问加入（`gwNonPlayerJoin`）；30.2 小国消灭继承标记。
+- 30.1 首都占领投降：AU/RU/OT 须同时失首都与副首都；占领即时、幂等；槽位变为该同盟奖励行动轮。30.0 关键区失守 −1（RU 焦土吸收第一次）、收复 +1（`applyGwKeyCapture`）。28.1 战壕在 GW 第 1 回合建立，攻击需满编陆军并多付一步，支援减半。
+- 29.1 封锁：从首都到海军盒的 LoC 集合（波罗的海/黑海终点；苏伊士关闭与达达尼尔拒绝生效；每大战年最高工业 −1，下限 3）。17.1/29.1 的 TSRR 共用者印刷差异按各自步骤执行：17.1 门控俄国及其该战争盟友，29.1 只门控俄国玩家本身（`blockadeTrace`/`blockadedAt` 显式接收 `"17.1" | "29.1"`）。29.2 殖民战争：EF/精锐/陆军/海军优势修正、对抗掷骰、损失、领土转移、英俄稳定与奖励 CP，损失/转移/分配为实时待决。
+- 25.5/25.6 爆发选择：25.5 真人补抽每轮只重洗一次并暂扣所抽目标，选择后才把未留目标放回牌堆；牌堆不足 3 张仍打开强制选择并记 `outbreakGoalShortDeck`，空堆记 `outbreakGoalDeckEmpty`；所持 NG 在爆发结算时公开，稳定度修正按计分时点快照（`outbreakStabilityVp`）。25.6 每轨一项、25.6.1 UK EC 选择所在陆军。
+
+## 自动默认与未决解释
+
+- **15.6**：盟友退出战争时，境内参战友军撤离，敌方占领持续至战争结束。退出的玩家陆军集中至首个合法未占本土空间，优先选空地；无合法本土空间时由实际占领首都的玩家选定一个陆地空间。
+- **18.7 / 19.7**：仅当合法撤退分配唯一时自动结算；存在多个合法目的地时打开 `combatRetreat` 玩家选择；组合数超过 512 时逐单位询问。
+- **剧本**：Alternate GW 第 2–5 步均为真实 setup 待决；`applyAltGwUncontrolledSpaces` 与 `placeAltGwInventory` 仅保留为确定性默认/测试后备。历史大战教学的 Fiji 作为离图控制标记状态存在。
+- **2.2.2 / 2.3**（`IE_rule.pdf` 页 6）：最佳调整后队友与最佳中立平局时，同盟与所有并列中立共同获胜；No GW 按同盟总分及自身平局规则。出版方未澄清前维持。
+- **31.0**（页 52）：双方各剩一人且无中立时，1v1 终局不算单方同盟失败，游戏继续至一方被消灭或 GW 回合上限。
+- **机器人 34**：印刷 PAC 未给和谈接受策略，`warPeace`（含和约条款同意）按 34.3 掷骰在可选项间决定。
+- **机器人 25.5 / 34.1**：25.5 的 NG 补抽对机器人取最高印刷 VP 的确定性默认；34.1 机器人是否经历 25.5 抽留属规则未明。
+- **25.5 计分**：现有事件负 VP 已在 `powers.vp` 中计一次；仓库没有独立的 −1 VP 标记或 GE/RU 特性修改 NG 分的印刷来源，故不另造修正项。
+- **33.4 梅特涅遗产**：以 `engine/scenario.ts#isScenarioFirstTurn` 按剧本首回合触发（战役/教学第 1 回合、1870 第 3 回合、1880 第 4 回合）。
+- **所有实战 move 都有棋盘控件**；`openDecision` 在待决期间按 boardgame.io 需要扩大活动席位，规则仍由 `G.activePower` 与 `resolvePending` 席位检查把守。
+
+## 33 国民特性
+
+`engine/characteristicsCoverage.ts` 的 39 条全部 `live`（零 display-only）：
+
+- **GE**：运动战破平与大战先手；统一转化；+1 人力；大陆聚焦平定 2 CP 与统一前 2/2 海军上限；高级参谋部；德意志邦联；关税同盟；铁血！。
+- **UK**：无预备军；平时英国陆军全球上限；伦敦第一军团 +1 DRM；印度卡/DRM；王冠珠宝；可存 2 张；印度陆军受殖民人力限制并在回合/战争结束自动位移；印度要塞豁免；印度独立（33.2.2）；2026-03 勘误；快速部署；加入你的国家军队！；维持现状与 CW 陆军。
+- **FR**：光之城（≥4 关键区 +1 牌）；第二帝国→第三共和国；第二帝国 +1 GW 预算；第三共和国每回合 2 免费同盟 CP；Zouave +1 DRM/平定与重建；拿破仑遗产。
+- **AU**：梅特涅（剧本首回合外交阶段结束时触发）；双重君主制；三项特别行动（改革/扩展公民权/合并各 3 CP）；不稳定局势完整弃牌/标记选择；新出路；大陆强权平定；团结他们；公民民族统一战争与意大利仲裁者；完全公民权移除少数民族；A48/A95/A112 选择民族。
+- **意大利（5.6.1 例外）**：统一后 `IT` 单位按玩家式 LoC 追溯至受控意大利家乡关键区。
+- **RU**：TSRR；无尽空间只作用于战斗空间；农业工业 6；沙皇镇压；第二罗马；焦土；蒸汽车预备上限；总关键区阶梯。
+- **OT**：穷基础设施 2 堆叠上限；地方自治；土耳其/阿拉伯分池与阿拉伯人力、4/2 常备计数片；欧洲化 6 且不能使用本国牌；圣战；A106 两 EC。
+
+## 34 机器人
+
+- 机器人（`engine/bot.ts`）：Priority 1/2 表、BDIT 目标、BMPIT 影响力、战时/GW 优先级、结束阶段偏好、待决自动应答；印刷 BOT BOX 转录 33 张牌；`engine/botRandom.ts` 提供骰子；未列出待决按 34.3 掷骰；任意席位可设机器人并中途交出/收回（`setSeatBot`、`ieBotDriver.ts`）。
+- 已按 B1/B2 PAC 交叉核对并测试：`botReferenceCharts.test.ts` 固定 BDIT 主/子地图逐骰对应，`botBdit.test.ts` 覆盖 BDIT 决策。已实现：小国同盟 2 CP；自动绥靖必成且预留实际费用；Priority 2 roll 1 的 BDIT 子地图影响力与 EF 建造/移动后尝试绥靖；roll 2 的 2 CP 同盟、OT 的 B2 脚注（优先在埃及放外交/结盟）、主地图 BDIT 外交与随后“放置并移除”；同一区域内多个合法目标按 34.3 掷骰；Priority 2 印刷 DRM；BMPIT 单次行动轮单一目标、双骰投意大利；各强国本土牌选择与 B2 战争目标；B2“守方陆军步数领先 ≥4 不进攻”硬门禁；roll 3-4 的子骰；roll 5-6 与 BOT BOX 排除 34.5 的响应/战斗牌和 A105；自动工业化仅用 1/2 CP 牌。
+- 仍为近似：roll 2 的“放置并移除”只按本次行动轮最后一次外交放置移除；B2 的战时/GW 优先级细化（保护受威胁首都、绕行攻防战争目标排序、GW 每减员军团 +1 DRM）按通用距离排序近似；“仅当有 +1 DRM 或更好才进攻”只落地了“守方陆军领先 4 步以上不进攻”（预算 >2 必须行动时仍会进攻，27.1 禁止 pass）。
+
+## 剧本
+
+来源：`IE_playbook.pdf` pp. 3–10。代码：`src/imperialElegy/constant/scenarios/`（数据）、`engine/scenario.ts` 与 `engine/scenarioSetup.ts`（规则）。印刷 **8 个可玩剧本**，另有 Scenario 4 的胜利条件修正。
+
+| id | 印刷剧本 | 回合 | 主要差异 |
+| --- | --- | --- | --- |
+| `campaign` | Scenario 1 — Campaign and Tutorial (p. 3) | 1–7 | 基准剧本，一切默认 |
+| `tutorial1850` | 1850 Tutorial (p. 3) | 1–2 | 不计 VP；不抽 NG |
+| `s1870` | Scenario 2 — 1870 (p. 4) | 3–6 | 普法战争；NG 在 3/5 回合抽；GE 只抽 2 张 |
+| `s1880` | Scenario 3 — 1880 (p. 5) | 4–7 | 柏林会议；OT 每回合多 1 张；NG 在 4/6 回合抽 |
+| `gwTutorial` | Historical Great War (p. 7) | GW 回合 0 | 直接从大战开始；印刷先手顺序 |
+| `altGw1` | Alternate GW 1 (p. 8) | GW 回合 0 | 各国控制列表与建设点 |
+| `altGw2` | Alternate GW 2 — Independent Poland (p. 9) | GW 回合 0 | 独立波兰；波兰与 AU 结盟并向 RU 开战 |
+| `altGw3` | Alternate GW 3 — Colonial War (p. 10) | GW 回合 0 | 殖民地战争阵营 |
+| — | Scenario 4 — No GW (p. 7) | 任意 | `setupData.noGw`：大战爆发则按同盟 VP 决胜 |
+
+唯一开关点是 `engine/scenario.ts` 中的纯函数；`moves.ts`、`game.ts`、`victory.ts` 不直接比较 `G.scenario`（唯一例外是 `scenarioSetup.ts` 的 `hasFrancoPrussianWar`）。分支项：回合窗口（`campaignWindow`/`isFinalTurn`/`finishScenario`）、NG 抽取（`drawsNgsThisTurn`/`ngDrawTurns`/`ngDrawCount`）、开局 NG（`special.startingGoalDraw`）、OT 多抽（`extraPrepCards`）、铁血政策（仅战役）、No-GW 决胜（`noGwVictory`）、GW 起始回合、建设点、AU/塞尔维亚与 OT 冬季加入、UK 两栖限制、印刷停战、IMP 标记、目标牌堆编辑。
+
+- **Campaign / 1850**：所有玩家从中立框开始，WTT 0，电厂投射 UK 8 / FR 3 / RU 3，建造框 Tuscany、Serbia、Bosnia、Bulgaria、Romania；1850 教学只改 `lastTurn: 2` 与 `countVp: false`。
+- **1870**：WTT 1；苏伊士通航；意大利已统一；移除 8 张牌；电厂投射 UK 8、FR 4（Indochina 港口）、RU 3、OT 0、AU 0（存推导值 1，印刷 `AU 0` 为笔误）、GE 0；62 单位、4 要塞；开局抽 3 留 1（GE 抽 2）；AU 目标牌堆编辑（NG-31 换 NG-29/NG-30 之一，经 `scenarioGoalChoice` 待决）。普法战争可选（回合 3 准备前）：FR 经 `francoPrussianConcession` 回答，认输按印刷 6 步逐条执行（GE 取得 Alsace-Lorraine/Bavaria/Saxony 与 +1 卡标记、FR 关键区 8 与 −1 卡标记、同盟轨位移、第 4 回合 FR −1 卡标记、首回合 GE 不选本土牌与双方开局手牌增减、跳过 GE 第一个行动轮），日志记录实际生效项。IMP 标记记 Egypt/Great Sand Sea/Sinai。移除 A047 时以 `historicalEvents.dualMonarchy` 保留既成效果。
+- **1880**：WTT 1；GE 已统一；同盟轨 GE committed TA、FR committed TE；移除 12 张牌；建造框 Egypt/Bosnia；`ngDrawTurns: [4, 6]`；柏林会议把 5 张随机行动牌与 A074 洗匀压顶；OT 每准备阶段多抽 1 张；印刷停战 GE–FR 与 RU–OT 各 1 回合；FR 为第三共和国；`historicalEvents: {dualMonarchy: true, meiji: true}` 保留日本既成效果（`japanInPlay`，A096 可打）。
+- **No GW**：大战未爆发则正常结算；若爆发，总 VP 高的一方获胜，平局则所有玩家都输；若有中立玩家，把最高中立 VP 与同盟间差值比较，中立更高或相等则中立获胜（`noGwVictory`）。
+- **Historical GW**：`beginScenarioGw` 构造 `G.gw`（`turn: 0`，爆发与国家意志已完成，先手顺序 `["GE","RU","AU","FR","bonus","UK"]`，`bonusImpulses: ["OT"]`，TE = FR/UK/RU、TA = GE/AU、OT 中立）；常驻 Machine Guns/Hydraulic Recoil、运河 Suez/Kiel、`ukBonusArmies: 2`、OT 三个 Jihad 标记；三条特殊规则（AU 未攻塞尔维亚失 1 稳定、UK 不得两栖 GE 本土港口、OT 冬季加入 TA）。
+- **Alternate GW 1–3**：共同流程为 Initial Control（`controlOverrides`）→ Build Points（`gwBuildPoint`）→ 未控制关键区（`gwUncontrolledKey`，按 `altGwTurnOrder` 与 LoC，英国每次 2 个）→ Set Manpower（按印刷关键区人力轨道显式设置）→ Placing Units（逐单位 `gwDeployUnit`，遵守港口 4、每空间 2 陆军、每子图 2 海军；选择暂存于私有的 `altGwDeployPicks`，全员完成后由 `placeAltGwInventoryAtPicks` 一次性落位；意大利按 22.4 确定性落位）。胜利为“赢得大战的同盟获胜，其他玩家全负”（`altGwVictoryOnly`）。Scenario 2 的独立波兰与各剧本小国同盟按印刷写入。
+- **已知边界**：GW 教学的 `Fiji` 不在图上，以 `offMapControlMarkers` + `G.persistent.offMapControl:fiji` 记录并在 Great War 面板显示；`Mediterranean` 未指明海域框，裁定放入西地中海（Malta 所在框）；普法战争第 4 回合 −1 卡标记与全局 marker 并存；IMP 标记只在 1870/1880 写入；Alternate GW 秘密部署的池冲突只记 overstack 标志、不丢单位。
+- **新增剧本**：在 `constant/scenarios/` 新建模块并导出 `ScenarioDef`（数量照抄印刷页）→ 在 `ids.ts`/`index.ts` 注册 → 新规则放 `engine/scenario.ts` 纯函数，玩家选择放 `engine/scenarioSetup.ts` 并在 `moves.ts#openSetupDecisions` 排队 → 在 `scenarioData.test.ts` 加断言，长程覆盖放 `tools/ie-sim/scenarios.test.ts` 与 `gwScenarios.test.ts` → 更新本文件及 [`CARDS.md`](CARDS.md)（如涉及卡牌数据）。
+
+## 2026 规则审计修正
+
+已按规则书逐章核验并修复 B–F 批次：18.3 支援空间与半额、15.2.6 相邻门禁、18.6 紫色单位、18.7 推进、19.4/19.6 水雷与无畏舰、19.4 关键区港口水雷、13.7/14.0 预算牌、9.1.1.1 随机弃牌、A040/A052/A013/A014、12.2 预备军、8.1.2 小国封锁、22.1 意大利起义、21.1 叛军热点、23.5 危机拉入、29.2 Zouave、4.1.1 分舰队 FP、33.2 英国陆军分池，回归见 `rulebookAuditFixes.test.ts`；33.4 梅特涅遗产按剧本首回合触发。后续修复 Powder Keg/Balkan Wars 第 2 步掷出国际会议时错误触发大战的问题（按 23.0 与脚注 `*` 中止爆发、WTT 回 4、恢复引发牌余文），见 `crisisFlow.test.ts`。其余收尾：机器人 `warPeace` 按 34.3 掷骰；18.7/19.7 多目的地打开选择；分裂撤退超过 512 种组合逐单位待决；`gwScenarios.test.ts` 与 CI 矩阵覆盖全部 GW 剧本；`noGwOutbreak.test.ts` 覆盖 No GW 三种结局；框架已确认的 A06/A07/A08 来源裁定保留（Mediterranean、31.0、2.2.2/2.3）。
+
+## 命令
+
+```sh
+./node_modules/.bin/jest src/imperialElegy              # IE 单元/集成测试
+./node_modules/.bin/tsc --noEmit
+./node_modules/.bin/tsc -p tsconfig.server.json
+yarn build && yarn build:server
+yarn test                                               # 全仓回归
+python3 scripts/extract-imperial-elegy.py --check       # 资产校验
+```
+
+`yarn test:e2e` 运行浏览器套件；IE 覆盖由 CI 的 `ie-mobile-browser` job 运行，设计门禁为 `yarn ie:tokens:check`、`yarn ie:contrast`、`yarn ie:table:check`。完整流程以 GitHub Actions 为准，本文不记录逐次测试数字。
