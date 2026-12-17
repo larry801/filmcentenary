@@ -99,6 +99,10 @@
 - 覆盖：`components/cardSituation.test.ts`（A020 空间列表与设施、A017 五个席位与公开数值、
   A038 由英国作答、A056 分支、A029 无预览、回应/战斗/大战牌、上限与“另有 N 处”、状态不被改写）、
   `components/CardInspector.test.tsx` 与 `components/HandTray.test.tsx`。
+- **决策框同款**：`PendingPanel`/`DecisionModal` 的正文在提示语下方打印 `ie-pending-situation`
+  （“当前局面”），直接读引擎已给出的选项（空间/势力的 `eventTargetSpace`/`eventTargetPower`、
+  条约 `treatySpace`、`movementDestination`），只对决策者本人显示；两部分共用
+  `components/SituationBlock.tsx`，行文与检查器一致。
 - 详见 [`CARD_EVENTS.md`](CARD_EVENTS.md) 同节与 [`UI_CHECKLIST.md`](UI_CHECKLIST.md) 的检查项。
 
 ## 2026-12 审计收尾
