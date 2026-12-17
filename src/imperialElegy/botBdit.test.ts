@@ -127,7 +127,7 @@ describe("34.3 rolls between equally valid BDIT targets", () => {
   });
 });
 
-describe("34.3 BMPIT: one power, kept for the turn", () => {
+describe("34.3 BMPIT: one power within an impulse", () => {
   test("the same turn and board give the same BMPIT target", () => {
     const G = fresh();
     const first = alliedBmpitTarget(G, "GE");
@@ -138,7 +138,7 @@ describe("34.3 BMPIT: one power, kept for the turn", () => {
     expect(["ta", "neutral", "te"]).toContain(first.track);
   });
 
-  test("a new turn rolls a new row", () => {
+  test("a later impulse rolls a new row", () => {
     const G = fresh();
     const seen = new Set<string>();
     for (let turn = 1; turn <= 12; turn += 1) {

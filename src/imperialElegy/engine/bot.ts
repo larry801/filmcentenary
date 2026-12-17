@@ -165,14 +165,16 @@ const stableDie = (text: string, sides = 6): number => {
 };
 
 /**
- * 34.3 BMPIT: "Bots will always spend all their CP to influence a single power …
- * kept for the turn."  The BMPIT row is rolled once per turn and held, so the
- * second and third CP of one impulse (or of later impulses in the same turn) land
- * on the same power.  Derived from the state instead of stored in `G`: a bot is
- * asked from an immer-frozen client view, so it cannot write the flag itself.
+ * 34.3 BMPIT: "Bots will always spend all their CP to influence a single power."
+ * A bot's CP belong to one impulse (12.0), so the row is rolled once per impulse
+ * and held: the second and third CP of the same impulse land on the same power
+ * instead of being re-rolled after each placement (every `placeMpit` grows the
+ * log, which used to reseed `botRandom`).  Derived from the state rather than
+ * stored in `G`: a bot is asked from an immer-frozen client view, so it cannot
+ * write a flag itself.
  */
 export const alliedBmpitTarget = (G: ImperialElegyState, power: Power): {power: Power; track: MpitTrack} => {
-  const seed = `${G.seed ?? ""}|${G.turn}|${power}`;
+  const seed = `${G.seed ?? ""}|${G.turn}|${G.activePower ?? ""}|${power}`;
   return bmpitTarget(stableDie(`${seed}|col`), stableDie(`${seed}|row`));
 };
 
