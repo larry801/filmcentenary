@@ -2851,9 +2851,6 @@ const resolveCardChain = (
         applyStabilityOrCardChoice(G, ctx, owner, optionId);
         applied = true;
       }
-      // The backfire die is rolled once, when the victim resolves the printed
-      // effect.  Resolving the actor's own backfire choice is the end of the
-      // card, not a second trigger.
       if (applied && stage !== "backfireChoice" && rollBackfire) {
         const roll = die(ctx, 6);
         log(G, owner, "stabilityOrCardBackfire", {roll, target: target ?? null});
@@ -3278,6 +3275,11 @@ const applyAuxArmesWarHalf = (G: ImperialElegyState): void => {
   );
 };
 
+/** Re-validate living minority-nationality targets from the choice-time snapshot. */
+const prospectsForChoice = (G: ImperialElegyState, actor: Power, data: Record<string, unknown>): Power[] =>
+  ((data.eligible as Power[] | undefined) ?? []).filter((p) => p !== actor && !G.powers[p].eliminated &&
+    Object.values(SPACES).some((space) => G.spaces[space.id]?.control === p && minorityNationalitiesFor(G, space.id, p).length > 0));
+
 const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: string, args: Record<string, unknown> = {}, resume: Effect[]): boolean => {
   switch (handler) {
     case "nationalRailroad": {
@@ -3346,8 +3348,8 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "choosePlayerStabilityOrCard": {
-      // A17/A18 choose any player; A56 needs a minority-nationality space and
-      // gives the actor +1 stability.
+      // A17/A18 choose any player; A56 needs a minority-nationality space in
+      // its opponent branch; the other branch grants the actor +1 stability.
       const minorityOnly = args.minorityOnly === true;
       const candidates = POWERS.filter(
         (p) =>
@@ -3359,6 +3361,23 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
               minorityNationalitiesFor(G, space.id, p).length > 0)),
       );
       const actorStability = args.actorStability === true || Number(args.actorStability ?? 0) > 0;
+      if (args.choiceMode === true) {
+        // Rule 9.0 and playbook A056: one of the two choices; the actor's
+        // +1 is exclusive with lowering an opponent or making them discard.
+        openDecision(G, ctx, decision(
+          "eventChoice",
+          actor,
+          "Nationalism: choose one event option",
+          [
+            option("opponent", "Decrease an opponent's stability or force them to discard: choose the target next", undefined, candidates.length > 0, "令控制少数民族的对手稳定 -1 或随机弃牌：下一步选择对手"),
+            option("self", "Gain 1 stability", undefined, true, "自己稳定 +1"),
+          ],
+          {resume, special: "nationalismChoice", owner: actor, stage: "mode", eligible: candidates},
+          undefined,
+          "民族主义：二选一：令控制少数民族的对手稳定 -1 或随机弃牌，或自己稳定 +1",
+        ));
+        return false;
+      }
       if (candidates.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
         if (actorStability) changeStability(G, actor, 1, ctx);
@@ -3788,46 +3807,33 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "multiculturalEmpire": {
-      // "Decrease Austrian stability by 1" is the card's following `stability`
-      // effect (printed last, after the Dual Monarchy grant choice). A85 only
-      // bars granting rights or citizenship; the stability clause still applies.
-      if (auCitizenshipBlocked(G)) return true;
-      // "If The Dual Monarchy has been played choose: (1) Austria grants rights
-      // to one nationality, or (2) attempts citizenship, succeeding on a roll of 4+."
-      if (G.persistent.dualMonarchyPlayed !== true && G.persistent.dualMonarchy !== true) {
-        log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
-        return true;
-      }
-      const rights = auGrantCandidates(G, "rights", false);
-      const citizenship = auGrantCandidates(G, "citizenship", false);
+      // 9.0 / playbook: A48 offers two event choices, never grants both.
+      // With the Dual Monarchy, choosing a grant excludes the AU loss; the
+      // grey option is decreasing AU stability by one without granting rights.
+      const dual = G.persistent.dualMonarchyPlayed === true || G.persistent.dualMonarchy === true;
+      const rights = dual && !auCitizenshipBlocked(G) ? auGrantCandidates(G, "rights", false) : [];
+      const citizenship = dual && !auCitizenshipBlocked(G) ? auGrantCandidates(G, "citizenship", false) : [];
       const modes: AuGrantMode[] = [];
       if (rights.length > 0) modes.push("rights");
       if (citizenship.length > 0) modes.push("citizenship");
       if (modes.length === 0) {
-        log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
+        if (dual) log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
+        changeStability(G, "AU", -1, ctx);
+        log(G, "AU", "multiculturalEmpire", {choice: "stability"});
         return true;
-      }
-      if (modes.length === 1) {
-        const mode = modes[0];
-        const candidates = mode === "rights" ? rights : citizenship;
-        if (candidates.length === 1) {
-          applyAuGrant(G, ctx, mode, candidates[0], false);
-          return true;
-        }
-        openAuNationalityChoice(G, ctx, handler, mode, candidates, resume);
-        return false;
       }
       openDecision(G, ctx, decision(
         "eventChoice",
         "AU",
-        "Multicultural Empire: grant rights or attempt citizenship",
+        "Multicultural Empire: choose one event option (grant, or decrease AU stability by 1)",
         [
-          option("rights", "Grant rights to one nationality", undefined, false, "给予一个民族权利"),
-          option("citizenship", "Attempt citizenship (roll 4+ on one die)", undefined, false, "尝试完整公民权（掷 4+）"),
+          ...(rights.length > 0 ? [option("rights", "Grant rights to one nationality", undefined, false, "给予一个民族权利")] : []),
+          ...(citizenship.length > 0 ? [option("citizenship", "Attempt citizenship (roll 4+ on one die)", undefined, false, "尝试完整公民权（掷 4+）")] : []),
+          option("stability", "Decrease Austrian stability by 1 (no grant)", undefined, false, "奥地利稳定 -1（不授予）"),
         ],
         {resume, special: handler, owner: actor, stage: "mode", required: true},
         undefined,
-        "多元帝国：给予一个民族权利，或尝试授予完整公民权",
+        "多元帝国：二选一：按条件授予权利/尝试公民权，或令奥地利稳定 -1",
       ));
       return false;
     }
@@ -5332,6 +5338,64 @@ export const resolveCardDecision = (
     return;
   }
   const data: EffectContext = {...context, choice: optionId, targetSpace: optData.space as SpaceId | undefined, targetPower: optData.power as Power | undefined};
+  if (special === "nationalismChoice") {
+    const actor = pending.power;
+    const eligible = (context.eligible as Power[] | undefined) ?? [];
+    if (optionId === "self") {
+      closeDecision(G, ctx);
+      changeStability(G, actor, 1, ctx);
+      log(G, actor, "stabilityOrCardGain", {amount: 1});
+      resumeEffects(G, ctx, pending, data);
+      return;
+    }
+    if (optionId !== "opponent") return;
+    const targets = eligible.filter((power) => power !== actor && !G.powers[power].eliminated &&
+      Object.values(SPACES).some((space) => G.spaces[space.id]?.control === power &&
+        minorityNationalitiesFor(G, space.id, power).length > 0));
+    if (targets.length === 0) return;
+    closeDecision(G, ctx);
+    openDecision(G, ctx, decision(
+      "eventTargetPower", actor, "Choose a player controlling a minority-nationality space", powerOptions(targets),
+      {resume: context.resume, special: "stabilityOrCard", stage: "target", owner: actor, choiceMode: true, eligible: targets, required: true},
+    ));
+    return;
+  }
+  if (special === "stabilityOrCard" && context.choiceMode === true) {
+    const actor = pending.power;
+    if (optionId === "self") {
+      closeDecision(G, ctx);
+      changeStability(G, actor, 1, ctx);
+      log(G, actor, "stabilityOrCardGain", {amount: 1});
+      resumeEffects(G, ctx, pending, data);
+      return;
+    }
+    if (optionId !== "opponent") return;
+    closeDecision(G, ctx);
+    const targets = ((context.eligible as Power[] | undefined) ?? []).filter((p) => p !== actor && !G.powers[p].eliminated);
+    if (targets.length === 0) return;
+    openDecision(G, ctx, decision(
+      "eventTargetPower", actor, "Choose a player controlling a minority-nationality space", powerOptions(targets),
+      {resume: context.resume, special: "stabilityOrCard", stage: "target", owner: actor, choiceMode: true, eligible: targets, required: true},
+    ));
+    return;
+  }
+  if (special === "nationalismChoice" && context.stage === "chosen") {
+    const victim = context.target as Power;
+    if (victim && (optionId === "stability" || optionId === "discard")) {
+      closeDecision(G, ctx);
+      const res = randomDiscardCandidates(G, victim);
+      if (optionId === "discard" && res.length > 0) {
+        discardRandomHandCardTriggering(G, victim, "eventDiscard", ctx);
+        log(G, victim, "stabilityOrCard", {choice: "discard"});
+      } else {
+        changeStability(G, victim, -1, ctx);
+        log(G, victim, "stabilityOrCard", {choice: "stability"});
+      }
+      resumeEffects(G, ctx, pending, data);
+      return;
+    }
+    return;
+  }
   if (special === "cityOfLightHome" && context.stage === "drm") {
     // H-FR-5: the pre-roll purchase. `xN` spends N CP for -N DRM; `x0` rolls
     // plainly. CP are charged through the normal spend path, not the raw counter.
@@ -5344,11 +5408,8 @@ export const resolveCardDecision = (
     resumeEffects(G, ctx, pending, data);
     return;
   }
-  if (
-    (special === "grantRightsOrCitizenship" || special === "multiculturalEmpire") &&
-    (context.stage === "mode" || context.stage === "nationality")
-  ) {
-    const automaticCitizenship = special === "grantRightsOrCitizenship";
+  if (special === "grantRightsOrCitizenship" && (context.stage === "mode" || context.stage === "nationality")) {
+    const automaticCitizenship = true;
     if (context.stage === "nationality") {
       const mode: AuGrantMode = context.mode === "citizenship" ? "citizenship" : "rights";
       applyAuGrant(G, ctx, mode, optionId, automaticCitizenship);
@@ -5367,6 +5428,38 @@ export const resolveCardDecision = (
       return;
     }
     closeDecision(G, ctx);
+    resumeEffects(G, ctx, pending, data);
+    return;
+  }
+  if (special === "multiculturalEmpire" && (context.stage === "mode" || context.stage === "nationality")) {
+    if (context.stage === "mode") {
+      if (optionId !== "rights" && optionId !== "citizenship") {
+        closeDecision(G, ctx);
+        changeStability(G, "AU", -1, ctx);
+        log(G, "AU", "multiculturalEmpire", {choice: "stability"});
+        resumeEffects(G, ctx, pending, data);
+        return;
+      }
+      const mode: AuGrantMode = optionId;
+      const candidates = auGrantCandidates(G, mode, false);
+      if (candidates.length === 0) {
+        closeDecision(G, ctx);
+        log(G, "AU", "noLegalTarget", {card: G.resolvingCard});
+        resumeEffects(G, ctx, pending, data);
+        return;
+      }
+      if (candidates.length === 1) {
+        closeDecision(G, ctx);
+        applyAuGrant(G, ctx, mode, candidates[0], false);
+        resumeEffects(G, ctx, pending, data);
+        return;
+      }
+      openAuNationalityChoice(G, ctx, special, mode, candidates, resume);
+      return;
+    }
+    const mode: AuGrantMode = optionId === "citizenship" ? "citizenship" : "rights";
+    closeDecision(G, ctx);
+    applyAuGrant(G, ctx, mode, optionId, false);
     resumeEffects(G, ctx, pending, data);
     return;
   }
@@ -5911,9 +6004,27 @@ export const resolveCardDecision = (
     const target = optionId as Power;
     data.targetPower = target;
     if (special === "stabilityOrCard") {
-      if (discardRandomHandCardTriggering(G, target, "eventDiscard", ctx) === null) {
-        changeStability(G, target, -1, ctx);
+      const owner = (context.owner as Power | undefined) ?? actor;
+      if (!G.powers[target] || target === owner) {
+        closeDecision(G, ctx);
+        resumeEffects(G, ctx, pending, data);
+        return;
       }
+      closeDecision(G, ctx);
+      if (context.choiceMode === true) {
+        openDecision(G, ctx, decision(
+          "eventChoice", target, "Decrease stability by 1 or discard a random card", [
+            option("stability", "Decrease stability by 1", undefined, false, "稳定度 -1"),
+            option("discard", "Discard a random card", undefined, false, "随机弃 1 张牌"),
+          ],
+          {resume: context.resume, special: "nationalismChoice", stage: "chosen", owner: actor, choiceMode: true, target},
+        ));
+        return;
+      }
+      openStabilityOrCardChoice(G, ctx, target, {
+        ...context, target, stage: "choice", owner, rollBackfire: context.rollBackfire === true,
+      });
+      return;
     } else if (special === "foreignInvestment") {
       // The chosen power receives the card as its industrialization card and
       // automatically industrializes in the end phase.

@@ -54,7 +54,7 @@ import {blockadedAt} from "./blockade";
 import {displaceUnitToFriendlyLoc, displaceUnitsNotFriendlyTo, registerPolishIndependence} from "./effects";
 import {liberatedPowerFor, liberationNationalities} from "./nationality";
 import {initialNonPlayerBuildBox} from "./endPhase";
-import {POLAND, isPolandIndependent} from "./poland";
+import {POLAND, isPolandIndependent, polishController} from "./poland";
 import {
   allyAidShift,
   canJoinAlliance,
@@ -2994,27 +2994,34 @@ export const demobilizeWar = (
   const belligerents = new Set(belligerentsOf(war));
   const sideOfUnit = (unit: Unit): WarSideName | null => {
     if (isPower(unit.owner)) return limitedWarSide(war, unit.owner);
-    const controller = minorController(G, unit.owner);
+    const controller = unit.owner === POLAND ? polishController(G) : minorController(G, unit.owner);
     return controller === null ? null : limitedWarSide(war, controller);
   };
-  // Rule 17.0 (errata): "Displace any units that are not in friendly controlled home
-  // spaces [5.7] … also displace units in ally controlled or occupied spaces."  The
-  // unit's own controlled home space is therefore the only place it may stay.
+  // 17.0 (errata) relocates every unit except those in the power's own
+  // controlled home space. Navy in a box is at sea, not in a home space;
+  // navy in a port, including a friendly ally's port, must displace via 5.7.
+  // An involved allied minor may have no player controller with its own turn,
+  // so relocate its port fleet with this war as well.
+  const sideMinors = (side: WarSideName): string[] =>
+    side === "attacker" ? war.attackerMinors : war.defenderMinors;
+  const involvedMinorFleet = (unit: Unit, side: WarSideName | null): boolean =>
+    unit.naval === true && !isPower(unit.owner) && side !== null &&
+    (unit.owner === (war.defender as string) || sideMinors(side).includes(unit.owner));
   for (const [id, unit] of Object.entries(G.units)) {
-    // Naval units are not "in" a home space; 20.4 returns them to port, so 17.0's
-    // territory displacement is read as the land-unit clause it replaces.
-    if (unit.naval === true) continue;
-    if (sideOfUnit(unit) === null) continue;
+    const side = sideOfUnit(unit);
+    const primaryPowerSide = isPower(unit.owner) ? limitedWarSide(war, unit.owner as Power) : side;
+    if (primaryPowerSide === null && !involvedMinorFleet(unit, side)) continue;
     const space = unit.space ?? null;
     if (space === null) continue;
+    // 5.7 relocates land units in ports; sea boxes only hold naval units.
+    if (unit.naval === true && isNavalBox(space)) continue;
     const state = G.spaces[space];
     if (!state) continue;
-    const ownerPower = isPower(unit.owner) ? unit.owner : minorController(G, unit.owner);
-    if (ownerPower === null) continue;
-    const homes = [ownerPower, ...(typeof unit.owner === "string" && !isPower(unit.owner) ? [unit.owner] : [])];
-    const stays = homes.some((home) => isPower(home)
-      ? isHomeSpace(G, space, home) && state.control === home
-      : isHomeSpace(G, space, ownerPower) && state.control === home);
+    const ownerPower = isPower(unit.owner) ? unit.owner : unit.owner === POLAND ? polishController(G) : minorController(G, unit.owner);
+    const homes: (Power | string)[] = ownerPower === null ? [unit.owner] : [ownerPower, ...(isPower(unit.owner) ? [] : [unit.owner])];
+    const stays = isPower(unit.owner)
+      ? homes.some((home) => isHomeSpace(G, space, unit.owner as Power) && state.control === home)
+      : homes.some((home) => home !== POLAND && ownerPower !== null && isHomeSpace(G, space, ownerPower) && state.control === home);
     if (stays) continue;
     displaceUnitToFriendlyLoc(G, id);
   }

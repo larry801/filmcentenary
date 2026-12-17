@@ -157,10 +157,16 @@ const italianPlayerControlledSpaces = (G: ImperialElegyState, player?: Power): S
     })
     .map((space) => space.id);
 
-/** 22.1.4: "Italian keys that are not controlled by a player" (in map order). */
-export const italianUncontrolledKeys = (G: ImperialElegyState): SpaceId[] =>
+/**
+ * 22.1.4: "Italian keys that are not controlled by a player". The selected
+ * minor already controls some keys; taking those again would waste the wave.
+ */
+export const italianUncontrolledKeys = (G: ImperialElegyState, minor: ItalianInternalWarPower): SpaceId[] =>
   italianUnificationSpaceDefs()
-    .filter((space) => !isPower(G.spaces[space.id]?.control))
+    .filter((space) => {
+      const control = G.spaces[space.id]?.control;
+      return control !== minor && !isPower(control);
+    })
     .map((space) => space.id);
 
 /** 22.1.2: one allied Italian minor whose controlling player holds an Italian space. */
@@ -198,6 +204,9 @@ export const applyItalianPetition = (G: ImperialElegyState, choice: ItalianPetit
   return true;
 };
 
+/** Field of a two-stage 22.1.4 decision holding the minor selected in stage one. */
+const NATIONAL_WAVE_MINOR_FIELD = "__minor";
+
 const applyItalianNationalistWave = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -205,13 +214,12 @@ const applyItalianNationalistWave = (
   minor: ItalianInternalWarPower,
   keys: readonly SpaceId[],
 ): void => {
-  // 22.1.4 happens once; the marker is what keeps the interactive choice from
-  // re-opening itself.
-  G.flags.italianNationalistWaveApplied = true;
+  const eligible = new Set(italianUncontrolledKeys(G, minor));
   for (const key of keys) {
-    if (G.spaces[key]) setSpaceControl(G, key, minor);
+    if (eligible.has(key)) setSpaceControl(G, key, minor);
   }
-  log(G, actor, "italyNationalistWave", {minor, keys: keys.join(",")});
+  log(G, actor, "italyNationalistWave", {minor, keys: keys.filter((key) => eligible.has(key)).join(",")});
+  G.pending = null;
   italianUnificationRoll(G, ctx, actor);
 };
 
@@ -226,8 +234,9 @@ const nationalistWaveKeyPairs = (keys: readonly SpaceId[]): [SpaceId, SpaceId][]
 };
 
 /**
- * 22.1.4: choose the minor, then its two Italian keys, then roll — the live path
- * suspends so the active player makes both choices.
+ * 22.1.4: choose the minor, then its two Italian keys, then roll. The active
+ * minor is bound to this decision, not stored in the game: resolving it once
+ * closes it, and a later play of the Italy card starts a new wave.
  */
 export const resolveItalianNationalistWaveChoice = (
   G: ImperialElegyState,
@@ -238,15 +247,11 @@ export const resolveItalianNationalistWaveChoice = (
   const stage = pending.context?.stage;
   if (stage === "minor") {
     if (!isItalianInternalWarPower(choice)) return false;
-    // A second "minor" answer cannot start a second wave either.
-    if (G.flags.italianNationalistWaveApplied === true) {
-      G.pending = null;
-      return true;
-    }
-    const keys = italianUncontrolledKeys(G);
+    const keys = italianUncontrolledKeys(G, choice);
     if (keys.length < 2) {
       // Fewer than the printed two keys: the wave takes what is left, so the
       // decision can never open a pair choice it cannot satisfy.
+      G.pending = null;
       applyItalianNationalistWave(G, ctx, pending.power, choice, keys);
       return true;
     }
@@ -261,36 +266,31 @@ export const resolveItalianNationalistWaveChoice = (
           nationalistWaveKeyPairs(keys).map(([first, second]) => option(
             `${first}|${second}`,
             `${spaceLabel(first, "en")} + ${spaceLabel(second, "en")}`,
-            {stage: "keys", minor: choice},
+            undefined,
             false,
             `${spaceLabel(first, "zh_CN")} + ${spaceLabel(second, "zh_CN")}`,
           )),
-          {stage: "keys", minor: choice},
+          {stage: "keys", [NATIONAL_WAVE_MINOR_FIELD]: choice},
           undefined,
           `${POWER_DEFS[pending.power].nameZh}：选择${minorLabel(choice, "zh_CN")}获得的两个意大利关键区`,
         ),
       );
       return true;
     }
+    G.pending = null;
     applyItalianNationalistWave(G, ctx, pending.power, choice, keys.slice(0, 2));
     return true;
   }
   if (stage === "keys") {
-    // 22.1.4 happens once. If the wave was already applied — by the printed
-    // fallback or an earlier answer — re-answering from an older state would
-    // overwrite the result and, once fewer than two keys are uncontrolled,
-    // re-open this decision forever.
-    if (G.flags.italianNationalistWaveApplied === true) {
-      G.pending = null;
-      return true;
-    }
-    const minor = pending.context?.minor;
+    if (pending.kind !== "italianNationalistWave") return false;
+    const minor = pending.context?.[NATIONAL_WAVE_MINOR_FIELD];
     if (typeof minor !== "string" || !isItalianInternalWarPower(minor)) return false;
     const chosen = choice.split("|").filter((id) => id.length > 0);
-    const uncontrolled = new Set(italianUncontrolledKeys(G));
+    const uncontrolled = new Set(italianUncontrolledKeys(G, minor));
     if (chosen.length === 0 || chosen.length > 2) return false;
     if (chosen.length === 2 && chosen[0] === chosen[1]) return false;
     if (!chosen.every((id) => uncontrolled.has(id as SpaceId))) return false;
+    G.pending = null;
     applyItalianNationalistWave(G, ctx, pending.power, minor, chosen as SpaceId[]);
     return true;
   }
@@ -694,10 +694,9 @@ export const italyTable = (
   recordItalyTableRoll(G, actor, "minor", raw, drm,
     "Nationalist Wave! — the chosen Italian state takes 2 uncontrolled Italian keys, then roll for unification",
     "民族主义浪潮！—— 被选中的意大利国家取得 2 个无玩家控制的意大利关键区，随后进行统一掷骰");
-  // 22.1.4 Nationalist Wave: choose the minor and the two uncontrolled Italian
-  // keys it gains, then roll the unification die. It happens once — a failed roll
-  // must not re-offer a pair choice that can only re-open itself.
-  if (options.interactive === true && G.flags.italianNationalistWaveApplied !== true) {
+  // 22.1.4 Nationalist Wave: every table roll of 6 starts a fresh decision;
+  // its minor and key stages are tracked by that decision, not a permanent flag.
+  if (options.interactive === true) {
     openDecision(
       G,
       ctx,
@@ -719,7 +718,8 @@ export const italyTable = (
     );
     return false;
   }
-  applyItalianNationalistWave(G, ctx, actor, ITALIAN_INTERNAL_WAR_POWERS[0], italianUncontrolledKeys(G).slice(0, 2));
+  const minor = ITALIAN_INTERNAL_WAR_POWERS[0];
+  applyItalianNationalistWave(G, ctx, actor, minor, italianUncontrolledKeys(G, minor).slice(0, 2));
   return true;
 };
 

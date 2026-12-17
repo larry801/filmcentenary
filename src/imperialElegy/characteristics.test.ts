@@ -143,17 +143,18 @@ describe("stabilityLoss", () => {
     expect(duringGw.unstableSituation.effect).toBe("none");
   });
 
-  test("AU Unstable Situation DRM excludes nationalities with full citizenship", () => {
-    // 33.4.1: a nationality with full citizenship "is no longer considered a
-    // minority nationality", so it stops adding the +1 DRM but keeps its rights.
+  test("AU retains the +1 DRM for its nationalities with full citizenship", () => {
+    // 33.4.1: a citizen retains the benefits of having rights; that exemption
+    // does not remove its rights when calculating the Unstable Situation DRM.
     const G = fresh();
     G.powers.AU.stability = 3;
     G.powers.AU.rights = ["Hungarians", "Czechs"];
     G.powers.AU.citizenship = ["Hungarians"];
-    const result = stabilityLoss(G, "AU", -1, {dieRoll: 3});
-    expect(result.unstableSituation.rights).toBe(1);
-    expect(result.unstableSituation.total).toBe(4);
-    expect(result.unstableSituation.passes).toBe(false);
+    const fail = stabilityLoss(G, "AU", -1, {dieRoll: 3});
+    expect(fail.unstableSituation.rights).toBe(2);
+    expect(fail.unstableSituation.total).toBe(5);
+    expect(fail.unstableSituation.passes).toBe(false);
+    expect(stabilityLoss(G, "AU", -1, {dieRoll: 4}).unstableSituation).toMatchObject({total: 6, passes: true});
   });
 
   test("AU Unstable Situation does not trigger on a gain or a clamped non-loss", () => {
