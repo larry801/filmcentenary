@@ -356,12 +356,12 @@ export const TableMap = ({
   React.useEffect(() => {
     const scene = sceneRef.current;
     if (scene === null) return;
-    scene.setState({G, selected, targets});
+    scene.setState({G, selected, targets, locale});
     // Only re-render when a displayed stat actually changed; scene.setState
     // already schedules the canvas frame and diffs layers internally.
     const next = scene.stats();
     setStats(prev => statsEqual(prev, next) ? prev : next);
-  }, [G, selected, targets, art, ready]);
+  }, [G, selected, targets, art, ready, locale]);
 
   // ---------------------------------------------------------------- framing
 

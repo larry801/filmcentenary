@@ -128,6 +128,26 @@ describe("the decision dialog", () => {
     expect(html).not.toContain("对应空间已在地图上高亮。");
   });
 
+  test("a live battle names a non-player defender and its notes in Chinese", () => {
+    const G = {
+      spaces: {},
+      battle: {
+        kind: "land", from: "berlin", to: "saxony", attacker: "GE", defender: "GE",
+        defenderNonPlayer: "Belgium", stage: "roll",
+        attackerDrm: 0, defenderDrm: 0, attackerLosses: 0, defenderLosses: 0,
+        attackDrmTotal: 0, defenceDrmTotal: 0, drmBreakdown: {attacker: [], defender: []},
+        notes: ["minorDefender", "siegeGuns"],
+      },
+    } as never;
+    const html = render({G});
+    expect(html).toContain("比利时");
+    expect(html).not.toContain("Belgium");
+    expect(html).toContain("小国防守");
+    expect(html).toContain("攻城炮");
+    expect(html).not.toContain("minorDefender");
+    expect(html).not.toContain("siegeGuns");
+  });
+
   test("a card option keeps its printed face and its own button", () => {
     const card = CARD_BY_ID["IE-A029"];
     const html = render({

@@ -35,9 +35,14 @@ interface SpaceCounter {
   mark?: string;
 }
 
-const flagCounter = (kind: "control" | "occupied" | "ally", owner: string): SpaceCounter => ({
+const counterCaption = (kind: keyof typeof COUNTER_NAMES, locale: "en" | "zh_CN"): string => {
+  const label = COUNTER_NAMES[kind][locale === "en" ? 0 : 1];
+  return locale === "en" ? label.toUpperCase() : label;
+};
+
+const flagCounter = (kind: "control" | "occupied" | "ally", owner: string, locale: "en" | "zh_CN"): SpaceCounter => ({
   kind, owner, art: isPowerKey(owner) ? FLAGS[owner] : null,
-  caption: COUNTER_NAMES[kind][0].toUpperCase(),
+  caption: counterCaption(kind, locale),
   mark: minorCounterMark(owner) ?? (owner === "United States" ? "US" : owner === "Italy" ? "IT" : owner),
 });
 
@@ -48,28 +53,30 @@ export interface PlacedCounter extends SpaceCounter {
   size: number;
 }
 
-export const spaceCounters = (space: SpaceDef, state: SpaceState, radius: number): PlacedCounter[] => {
+export const spaceCounters = (
+  space: SpaceDef, state: SpaceState, radius: number, locale: "en" | "zh_CN" = "en",
+): PlacedCounter[] => {
   if (space.type === "navalBox") return [];
   const counters: SpaceCounter[] = [];
   const {control, influence, ally, occupiedBy} = state;
   if (control) {
     const art = MINOR_CONTROL.get(control);
-    counters.push(art ? {kind: "control", owner: control, art} : flagCounter("control", control));
+    counters.push(art ? {kind: "control", owner: control, art} : flagCounter("control", control, locale));
   }
   if (influence) counters.push({kind: "influence", owner: influence, art: `${influence}-Influence.png`});
   for (const diplomacy of diplomacyHolders(state)) {
     counters.push({kind: "diplomacy", owner: diplomacy, art: DIPLOMACY[diplomacy]});
   }
-  if (ally) counters.push(flagCounter("ally", ally));
+  if (ally) counters.push(flagCounter("ally", ally, locale));
   if (occupiedBy) counters.push(isPowerKey(occupiedBy)
     ? {kind: "occupied", owner: occupiedBy, art: `${occupiedBy}-Occupied.png`}
-    : flagCounter("occupied", occupiedBy));
+    : flagCounter("occupied", occupiedBy, locale));
   if (state.strictNeutrality) counters.push({kind: "neutral", owner: null, art: "Minor-Power-Srrictly-Neutral.png"});
   if (state.fort) counters.push({
-    kind: "fort", owner: state.fort.power, art: "Fort-0.png", caption: "FORT", mark: String(state.fort.level),
+    kind: "fort", owner: state.fort.power, art: "Fort-0.png", caption: counterCaption("fort", locale), mark: String(state.fort.level),
   });
   if (state.pacificationMarker || (state.pacification ?? 0) > 0) counters.push({
-    kind: "pacification", owner: null, art: null, caption: "PACIFICATION", mark: String(state.pacification ?? 0),
+    kind: "pacification", owner: null, art: null, caption: counterCaption("pacification", locale), mark: String(state.pacification ?? 0),
   });
 
   const columns = Math.min(3, counters.length);

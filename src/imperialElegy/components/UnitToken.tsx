@@ -8,10 +8,9 @@
  */
 import type {JSX} from "react";
 import type {PowerOrMinor, UnitKind} from "../types";
-import {minorLabel} from "../engine/minorLabel";
 import type {OttomanArmyFlavor} from "../engine/ottomanArmy";
 import type {UkArmyVariant} from "../engine/ukArmy";
-import {bi, EXTRA_NON_PLAYER_LABELS, ottomanArmyVariantLabel, ukArmyVariantLabel} from "./boardHelpers";
+import {bi, EXTRA_NON_PLAYER_LABELS, minorPowerName, ottomanArmyVariantLabel, ukArmyVariantLabel} from "./boardHelpers";
 import {AU_NAMES} from "./seatNames";
 import {minorCounterMark, tokenKindOf} from "./stackSummary";
 
@@ -63,10 +62,10 @@ export const counterOwnerName = (locale: "en" | "zh_CN", power: PowerOrMinor, au
     case "Papal States": return bi(locale, power, "教皇国");
     case "Poland": return bi(locale, power, "波兰");
   }
-  if (power.startsWith("REBEL:")) return power.slice(6);
+  if (power.startsWith("REBEL:")) return minorPowerName(locale, power.slice(6));
   const extra = EXTRA_NON_PLAYER_LABELS[power];
   if (extra) return bi(locale, extra.en, extra.zh);
-  return locale === "en" ? power : minorLabel(power, locale);
+  return locale === "en" ? power : minorPowerName(locale, power);
 };
 
 /** Hexagon around the centre of the design box, flat side down. */

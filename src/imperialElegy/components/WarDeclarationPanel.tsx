@@ -13,8 +13,7 @@
  */
 import React from "react";
 import type {ImperialElegyState, Power, SpaceId} from "../types";
-import {SPACES, spaceLabel} from "../constant/spaces";
-import {MINOR_POWER_HOMES} from "../constant/setup";
+import {spaceLabel} from "../constant/spaces";
 import {
   BISMARCK_HOME_CARD,
   JIHAD_HOME_CARD,
@@ -41,7 +40,7 @@ import {
 import {ITALIAN_UNIFICATION_STATES, hasMarkerWithMinor, minorWarInfo, warTargetFromKey, seekingAidSlots, type WarTarget} from "../engine/limitedWar";
 import {ConfirmButton} from "./ConfirmButton";
 import {IEPanel} from "./theme";
-import {bi} from "./boardHelpers";
+import {bi, minorPowerName} from "./boardHelpers";
 import type {ieT} from "./i18n";
 
 /** The war declaration the panel would send; `null` while none is complete. */
@@ -78,10 +77,7 @@ const aimLabel = (aim: WarDeclarationAim, t: ReturnType<typeof ieT>): string =>
   aim === "conquest" ? t.conquest : aim === "liberation" ? t.liberation : t.unification;
 
 /** A non-player target's printed name, reached through its home space. */
-const minorLabel = (minor: string, locale: "en" | "zh_CN"): string => {
-  const home = MINOR_POWER_HOMES[minor];
-  return home !== undefined && SPACES[home] !== undefined ? spaceLabel(home, locale) : minor;
-};
+const minorLabel = (minor: string, locale: "en" | "zh_CN"): string => minorPowerName(locale, minor);
 
 const defenderLabel = (
   entry: WarDeclarationDefender, locale: "en" | "zh_CN", t: ReturnType<typeof ieT>,

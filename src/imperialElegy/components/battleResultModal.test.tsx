@@ -123,6 +123,12 @@ describe("the battle result dialog", () => {
     expect(html).toContain("DRM");
   });
 
+  test("names a non-player defender in Chinese", () => {
+    const html = render({defenderNonPlayer: "Belgium"});
+    expect(html).toContain("比利时");
+    expect(html).not.toContain("Belgium");
+  });
+
   test("does not mount while closed", () => {
     expect(render({}, false)).toBe("");
   });

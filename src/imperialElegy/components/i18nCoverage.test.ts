@@ -1,14 +1,15 @@
 /**
  * The zh_CN board must never print engine-built English: a pending decision's
- * `prompt` resolves via `promptZh`, `PROMPT_ZH` or the English fallback, and a
- * decision's `reasons`/log refusals via `engineReasonText`. Both tables are
- * hand-keyed, so this suite parses the engine sources and fails on a fixed prompt
- * missing from both and on an English refusal left untranslated.
+ * `prompt` resolves via `promptZh`, `PROMPT_ZH` or the English fallback, its
+ * fixed `option` labels via `labelZh`/`OPTION_ZH`, and a decision's
+ * `reasons`/log refusals via `engineReasonText`. These tables are hand-keyed, so
+ * this suite parses the engine sources and fails on a fixed prompt or option
+ * missing a Chinese rendering and on an English refusal left untranslated.
  */
 import fs from "fs";
 import path from "path";
 import * as ts from "typescript";
-import {PROMPT_ZH} from "./boardHelpers";
+import {OPTION_ZH, PROMPT_ZH} from "./boardHelpers";
 import {engineReasonText} from "./reasonText";
 
 const ROOT = path.join(__dirname, "..");
@@ -60,6 +61,30 @@ describe("engine-built English cannot reach the zh_CN board", () => {
       });
     }
     expect(fixed.length).toBeGreaterThan(60);
+    expect(missing).toEqual([]);
+  });
+
+  test("every fixed decision option has a Chinese rendering", () => {
+    const fixed: Array<{file: string; line: number; label: string}> = [];
+    const missing: string[] = [];
+    for (const file of engineSources()) {
+      const source = parse(file);
+      walk(source, (node) => {
+        if (!ts.isCallExpression(node)) return;
+        if (!/(^|\.)option$/.test(node.expression.getText())) return;
+        const labelArg = node.arguments[1];
+        if (labelArg === undefined || !ts.isStringLiteral(labelArg)) return;
+        const label = labelArg.text;
+        fixed.push({file: path.basename(file), line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1, label});
+        // The fifth argument is `labelZh`; `undefined` falls back to OPTION_ZH.
+        const hasZh = node.arguments.length >= 5 && !undefinedLike(node.arguments[4]);
+        if (hasZh) return;
+        if (OPTION_ZH[label] === undefined) {
+          missing.push(`${path.basename(file)}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${label}`);
+        }
+      });
+    }
+    expect(fixed.length).toBeGreaterThan(50);
     expect(missing).toEqual([]);
   });
 

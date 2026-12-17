@@ -81,6 +81,7 @@ export interface TableSceneState {
   G: ImperialElegyState;
   selected: SpaceId | null;
   targets: readonly MapTarget[];
+  locale?: "en" | "zh_CN";
 }
 
 export interface TableSceneOptions {
@@ -421,7 +422,7 @@ export class TableScene {
   }
 
   setState(state: TableSceneState): void {
-    if (this.state?.G.spaces !== state.G.spaces) this.syncSpaceCounters(state);
+    if (this.state?.G.spaces !== state.G.spaces || this.state?.locale !== state.locale) this.syncSpaceCounters(state);
     this.state = state;
     this.syncControls(state);
     this.syncTargets(state);
@@ -976,7 +977,7 @@ export class TableScene {
   }
 
   private syncSpaceCounters(state: TableSceneState): void {
-    const counters = tableSpaceCounters(state.G);
+    const counters = tableSpaceCounters(state.G, state.locale);
     const signature = JSON.stringify(counters);
     if (signature === this.spaceCounterSignature) return;
     this.spaceCounterSignature = signature;

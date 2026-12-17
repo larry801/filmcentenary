@@ -8,7 +8,7 @@ import type {BattleLossRecord, BattleReport} from "../types";
 import {spaceLabel} from "../constant/spaces";
 import {unitKindLabel} from "../engine/unitKind";
 import {Modal} from "./Modal";
-import {bi, isPowerKey} from "./boardHelpers";
+import {bi, isPowerKey, minorPowerName} from "./boardHelpers";
 import {seatPowerName} from "./seatNames";
 import {ieT} from "./i18n";
 import {BattleDrmList} from "./BattleDrmList";
@@ -63,7 +63,7 @@ const BattleSide = ({side, report, locale, t}: {
   const power = side === "attacker"
     ? report.attacker
     : report.defenderNonPlayer ?? report.defender;
-  const powerLabel = (t.seats as Record<string, string>)[power] ?? String(power);
+  const powerLabel = isPowerKey(power) ? t.seats[power] : minorPowerName(locale, power);
   const losses = side === "attacker" ? report.attackerLosses : report.defenderLosses;
   const units = side === "attacker" ? report.attackerUnits : report.defenderUnits;
   const dreadnoughts = units.filter((unit) => unit.kind === "dreadnought").length;
@@ -107,7 +107,7 @@ export const BattleResultBody = ({report, locale, t, auFormed}: {
   const seatName = (power: string): string =>
     isPowerKey(power)
       ? seatPowerName(t, power, locale, auFormed)
-      : (t.seats as Record<string, string>)[power] ?? power;
+      : minorPowerName(locale, power);
   const winnerLabel = seatName(winner);
   const hasDice = report.attackerRoll !== undefined || report.defenderRoll !== undefined;
   const notes: string[] = [];

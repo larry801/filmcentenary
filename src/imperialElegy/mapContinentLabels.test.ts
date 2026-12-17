@@ -52,6 +52,13 @@ describe("printed continent names", () => {
     expect(group).not.toMatch(/\b(?:fill-?)?[oO]pacity=/);
   });
 
+  it("prints the Chinese names when the board locale is zh_CN", () => {
+    expect(source).toContain('locale === "zh_CN" ? continent.nameZh : continent.name');
+    for (const nameZh of ["欧洲", "俄罗斯", "亚洲", "非洲", "土耳其", "波斯", "北美洲"]) {
+      expect(source).toContain(`nameZh: "${nameZh}"`);
+    }
+  });
+
   it("stays at or above 3:1 on the land fill it is printed over", () => {
     const land = "#ebdfc6"; // the `<path d={region.d}>` land fill in map.tsx
     const match = /fill="var\(--ie-([\w-]+)\)"/.exec(continentGroup());

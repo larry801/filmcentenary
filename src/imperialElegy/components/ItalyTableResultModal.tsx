@@ -7,7 +7,7 @@
 import React from "react";
 import type {ItalyTableReport} from "../types";
 import {Modal} from "./Modal";
-import {bi} from "./boardHelpers";
+import {bi, isPowerKey, minorPowerName} from "./boardHelpers";
 import {ieT} from "./i18n";
 
 export interface ItalyTableResultModalProps {
@@ -42,7 +42,7 @@ export const ItalyTableResultModal = ({report, open, locale, t, onClose}: ItalyT
     {report !== null && (
       <div className="ie-italy-table" data-testid="ie-italy-table">
         <header className="ie-italy-table-head">
-          <div className="ie-italy-table-seat">{(t.seats as Record<string, string>)[report.power] ?? report.power}</div>
+          <div className="ie-italy-table-seat">{isPowerKey(report.power) ? t.seats[report.power] : minorPowerName(locale, report.power)}</div>
           <div className="ie-italy-table-result" data-testid="ie-italy-table-result">
             {locale === "zh_CN" ? report.resultZh : report.resultEn}
           </div>

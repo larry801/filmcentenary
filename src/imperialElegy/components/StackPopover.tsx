@@ -24,7 +24,7 @@ import {SPACES, neighboursOf, spaceLabel} from "../constant/spaces";
 import {effectiveKeyType, hasLoc} from "../engine/rules";
 import {diplomacyHolders} from "../engine/foreignAffairs";
 import {counterOwnerName} from "./UnitToken";
-import {bi, controlLabel, ottomanArmyVariantLabel, ukArmyVariantLabel} from "./boardHelpers";
+import {bi, controlLabel, minorPowerName, ottomanArmyVariantLabel, spaceTypeLabel, ukArmyVariantLabel} from "./boardHelpers";
 import {spaceFlashpointNames} from "./flashpointHints";
 import type {ieT} from "./i18n";
 import {spaceFacts, type SpaceFacts} from "./spaceFacts";
@@ -65,20 +65,6 @@ const kindName = (locale: "en" | "zh_CN", kind: UnitKind): string => {
     case "squadron": return bi(locale, "Squadron", "舰队");
     case "dreadnought": return bi(locale, "Dreadnought", "无畏舰");
     default: return bi(locale, "Unit", "单位");
-  }
-};
-
-/** The printed kinds of space, as the card names them. */
-const spaceTypeName = (locale: "en" | "zh_CN", type: string): string => {
-  switch (type) {
-    case "capital": return bi(locale, "Capital", "首都");
-    case "subcapital": return bi(locale, "Sub-capital", "次都");
-    case "key": return bi(locale, "Key", "关键区");
-    case "home": return bi(locale, "Home space", "本土");
-    case "navalBase": return bi(locale, "Naval base", "海军基地");
-    case "navalBox": return bi(locale, "Naval box", "海域");
-    case "territory": return bi(locale, "Territory", "属地");
-    default: return type;
   }
 };
 
@@ -212,7 +198,7 @@ const SpaceCardBody = ({
   // A rebellion names the minor in revolt and the marker's step, as the Orders
   // drawer's space page does — but with its printed name, not the raw id.
   const rebellion = state.rebellion
-    ? `${controlLabel(t, state.rebellion.minor, locale)} (${state.rebellion.step})`
+    ? `${minorPowerName(locale, state.rebellion.minor)} (${state.rebellion.step})`
     : null;
   // A spectator gets no supply line: 5.6 is a question about a seat's army.
   const supply = viewer === null ? null : hasLoc(G, viewer, space);
@@ -222,7 +208,7 @@ const SpaceCardBody = ({
       <div className="ie-space-tooltip-head">
         <span className="ie-space-tooltip-name">{spaceLabel(space, locale)}</span>
         <span className="ie-space-tooltip-type" data-testid={testId === undefined ? undefined : `${testId}-type`}>
-          {spaceTypeName(locale, def.type)}
+          {spaceTypeLabel(locale, def.type)}
           {keyType !== undefined && ` · ${keyType === "colonial" ? labels.keyTypeColonial : labels.keyTypeTerritorial}`}
         </span>
       </div>

@@ -8,7 +8,7 @@
 import React from "react";
 import type {CityOfLightReport} from "../types";
 import {Modal} from "./Modal";
-import {bi} from "./boardHelpers";
+import {bi, isPowerKey, minorPowerName} from "./boardHelpers";
 import {ieT} from "./i18n";
 
 export interface CityOfLightResultModalProps {
@@ -48,7 +48,7 @@ const CityOfLightResultBody = ({report, locale, t}: {
   locale: "en" | "zh_CN";
   t: ReturnType<typeof ieT>;
 }) => {
-  const seatName = (t.seats as Record<string, string>)[report.power] ?? report.power;
+  const seatName = isPowerKey(report.power) ? t.seats[report.power] : minorPowerName(locale, report.power);
   // The point cannot exceed the printed six, so a true `gained` may not have
   // moved the counter; say so instead of claiming a point that was not added.
   const atCap = report.gained && report.points === report.pointsBefore;
