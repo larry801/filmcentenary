@@ -15,6 +15,7 @@ import {
   chooseSupport,
   nextTrenchStatus,
   supportCandidates,
+  setTrenchBattleMarker,
 } from "./engine/combat";
 import {COMBAT_CARD_BY_ID, applyCombatCardToBattle} from "./engine/combatCards";
 import {beginGwTurn, performGwManeuver} from "./engine/greatWarFlow";
@@ -87,7 +88,10 @@ const gw = (turn: number): {G: ImperialElegyState; ctx: Ctx} => {
 
 const finishSupportWindows = (G: ImperialElegyState, ctx: Ctx): void => {
   let guard = 0;
-  while (G.pending?.kind === "combatSupport" && guard++ < 6) chooseSupport(G, ctx, "done");
+  while (G.pending?.kind === "combatSupport" && guard++ < 6) {
+    G.pending = null;
+    chooseSupport(G, ctx, "done");
+  }
 };
 
 // --- 28.1 creation ---------------------------------------------------------
@@ -214,25 +218,24 @@ describe("28.1.1 trench battle marker", () => {
     expect(G.gw!.trenches.saxony).toBe("defender");
   });
 
-  test("28.1.5 a side vacating the space removes the marker and the other side occupies", () => {
-    const {G, ctx} = gw(1);
+  test("28.1.5 eliminates an advantaged attacker's last army and lifts the marker", () => {
+    const {G} = gw(1);
     clearLand(G, "berlin");
     clearLand(G, "saxony");
-    // 28.1.2: a marker space is only attacked from inside it, so both sides start in Saxony.
-    placeUnit(G, "GE", "army", "saxony", 2);
-    placeUnit(G, "FR", "army", "saxony", 2);
-    G.spaces.saxony.trench = {status: "attacker", turn: 1};
-    G.gw!.trenches.saxony = "attacker";
-    const losingCtx = makeCtx([1, 6]);
-    const battle = beginLandBattle(G, losingCtx, "GE", "saxony", "saxony")!;
-    finishSupportWindows(G, losingCtx);
+    const attacker = placeUnit(G, "GE", "army", "saxony", 2);
+    const defender = placeUnit(G, "FR", "army", "saxony", 2);
+    setTrenchBattleMarker(G, "saxony", "attacker", 1);
+    const battleCtx = makeCtx([1, 6]);
+    const battle = beginLandBattle(G, battleCtx, "GE", "saxony", "saxony")!;
+    expect(battle).not.toBeNull();
+    finishSupportWindows(G, battleCtx);
     expect(G.battle).toBeNull();
-    // The attack failed and was wiped out; the defender holds the space.
-    expect(landUnitsIn(G, "saxony").filter((u) => u.owner === "FR").length).toBeGreaterThan(0);
-    // Only the defender remains, so 28.1.5 lifts the marker; the survivor occupies.
+    // 28.1.5 lifts the marker; the surviving defender occupies it.
+    expect(G.units[attacker.id]).toBeUndefined();
+    expect(G.units[defender.id]?.space).toBe("saxony");
     expect(G.spaces.saxony.trench).toBeFalsy();
-    expect(G.spaces.saxony.occupiedBy).toBe("FR");
     expect(G.gw!.trenches.saxony).toBeUndefined();
+    expect(G.spaces.saxony.occupiedBy).toBe("FR");
   });
 
   test("GW-03/GW-04 still cancel the trench and its extra loss", () => {

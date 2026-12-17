@@ -1256,6 +1256,9 @@ export const beginGwTurn = (G: ImperialElegyState, ctx: Ctx): GwBeginResult => {
   // Only cards lying in front of a player are faceup combat cards (26.1).  Held GW cards (including GW-05) are not marked faceup; a holder may have both GW-03 and GW-04.
   Object.assign(faceupCombat, faceupFromInFront(G));
   G.flags[FACEUP_COMBAT_FLAG] = serializeFaceupCombat(faceupCombat);
+  // The Italy card is one-shot per play, not per game: once the wave's own
+  // decision (or the previous card resolution) closes, restore it to the pool.
+  delete G.flags.italianNationalistWaveApplied;
 
   // 33.2 Rapid Deployment: a UK that joins while neutral gets the grant when the next planning step opens (the outbreak grants it if the UK starts at war).
   if (gw.belligerents.includes("UK")) grantRapidDeployment(G, "gw");

@@ -194,6 +194,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   stabilityOrCard: {key: "stabilityOrCard", power: "FR", args: {choice: "discard"}},
   stabilityOrCardBackfire: {key: "stabilityOrCardBackfire", power: "GE", args: {roll: 1, target: "FR"}},
   stabilityOrCardGain: {key: "stabilityOrCardGain", power: "GE", args: {amount: 1}},
+  multiculturalEmpire: {key: "multiculturalEmpire", power: "AU", args: {choice: "stability"}},
   gwDraftSecond: {key: "gwDraftSecond", power: "GE", args: {space: "pomerania", first: "berlin", unit: "u1"}},
   gwDraftSecondForfeited: {key: "gwDraftSecondForfeited", power: "GE", args: {space: "berlin", reason: "noSpace"}},
   gwCombatCardFaceup: {key: "gwCombatCardFaceup", power: "GE", args: {card: CARD_ID}},

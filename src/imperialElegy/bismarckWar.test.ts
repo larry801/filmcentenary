@@ -371,6 +371,51 @@ describe("Otto von Bismarck's war of unification", () => {
     expect(G.war!.forbidPlayerJoins).toBe(true);
   });
 
+  test("a won two-power war cedes both named defenders' objectives in one pick (16.2.1)", () => {
+    // Reported as "帝国挽歌俾斯麦宣战2个目标胜利之后只能割让一个": 16.2.1 cedes
+    // *the* targeted spaces, so one pick must take France's and Austria's.
+    const G = bismarckImpulse();
+    // Austria holds Saxony (German nationality), so it is a legal pair objective.
+    G.spaces.saxony.control = "AU";
+    G.spaces.saxony.ally = null;
+    playBismarck(G);
+    expect(declareWar(G, makeCtx([], seat("GE")), "FR", "unification",
+      ["alsace-lorraine", "saxony"], 3, {secondTarget: "AU"})).toBeUndefined();
+    expect(G.war!.coDefenders).toEqual(["AU"]);
+    closeDefenderSetup(G);
+    expect(startWarManeuver(G, makeCtx([], seat("GE")))).toBeUndefined();
+    // 16.1.1: the primary defender concedes, so the attacker wins a major victory.
+    expect(surrender(G, makeCtx([], seat("FR")))).toBeUndefined();
+    let guard = 0;
+    while ((G.war !== null || G.pending !== null) && guard++ < 20) {
+      if (G.pending?.kind === "treatyOption") {
+        expect(G.pending.options.map((option) => option.id)).toContain("territorialCession");
+        // No per-defender duplicate: one cession covers both named powers.
+        expect(G.pending.options.filter((option) => option.id.startsWith("territorialCession"))).toHaveLength(1);
+        expect(resolvePending(G, makeCtx([], seat(G.pending.power)), "territorialCession")).toBeUndefined();
+        // Both spaces change hands without a follow-up `treatySpace` choice.
+        expect(G.spaces["alsace-lorraine"].control).toBe("GE");
+        expect(G.spaces.saxony.control).toBe("GE");
+        continue;
+      }
+      if (G.pending !== null) {
+        expect(resolvePending(G, makeCtx([], seat(G.pending.power)), "done")).toBeUndefined();
+        continue;
+      }
+      const power = G.activePower;
+      G.war!.budgets[power] = Math.min(G.war!.budgets[power] ?? 0, 2);
+      expect(passWarMove(G, makeCtx([], seat(power)))).toBeUndefined();
+    }
+    expect(G.pending).toBeNull();
+    expect(G.war).toBeNull();
+    expect(G.wars[0]?.treaties).toContain("territorialCession");
+    // The errata cap: one option was imposed on the co-defender too, so no
+    // second option against Austria may follow in this war.
+    expect(G.wars[0]?.treatyTargets).toEqual([
+      {option: "territorialCession", target: "FR", targets: ["AU"]},
+    ]);
+  });
+
   test("the second power must be different from the first", () => {
     const G = bismarckImpulse();
     playBismarck(G);

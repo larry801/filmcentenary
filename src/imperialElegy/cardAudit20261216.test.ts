@@ -101,13 +101,16 @@ describe("AU Unstable Situation during card resolutions (33.4)", () => {
     G.deck = G.deck.filter((id) => id !== "IE-A056");
     const ge = playEvent(G, "IE-A056", "GE", [1]);
 
+    expect(G.pending?.kind).toBe("eventChoice");
+    expect(G.pending?.options.map((o) => o.id)).toEqual(["opponent", "self"]);
+    expect(resolvePending(G, ge, "opponent")).toBeUndefined();
     expect(G.pending?.kind).toBe("eventTargetPower");
     expect(G.pending?.options.map((o) => o.id)).toContain("AU");
+    const au = ctxFor("AU", [1]);
     expect(resolvePending(G, ge, "AU")).toBeUndefined();
     expect(G.pending?.kind).toBe("eventChoice");
     expect(G.pending?.power).toBe("AU");
 
-    const au = ctxFor("AU", [1]);
     expect(resolvePending(G, au, "stability")).toBeUndefined();
     expect(G.pending?.kind).toBe("auUnstable");
     expect(G.pending?.power).toBe("AU");
@@ -121,7 +124,7 @@ describe("AU Unstable Situation during card resolutions (33.4)", () => {
     expect(G.discard).toContain("IE-A056");
   });
 
-  test("A048 resolves the Dual Monarchy grant before decreasing AU stability", () => {
+  test("A048 only grants rights when the Dual Monarchy option is taken, without the -1 stability cost", () => {
     const G = fresh();
     for (const power of POWERS) G.powers[power].hand = [];
     G.persistent.dualMonarchyPlayed = true;
@@ -135,10 +138,9 @@ describe("AU Unstable Situation during card resolutions (33.4)", () => {
     const au = ctxFor("AU", [1, 1, 1]);
     expect(playCard(G, au, "IE-A048", "event")).toBeUndefined();
 
-    // Printed order: choose rights/citizenship first; stability is lost last.
     expect(G.pending?.kind).toBe("eventChoice");
     expect(G.pending?.power).toBe("AU");
-    expect(G.pending?.options.map((o) => o.id)).toEqual(["rights", "citizenship"]);
+    expect(G.pending?.options.map((o) => o.id)).toEqual(["rights", "citizenship", "stability"]);
     expect(G.powers.AU.stability).toBe(4);
 
     expect(resolvePending(G, au, "rights")).toBeUndefined();
@@ -148,14 +150,33 @@ describe("AU Unstable Situation during card resolutions (33.4)", () => {
     const before = G.powers.AU.rights.length;
     expect(resolvePending(G, au, "Italians")).toBeUndefined();
     expect(G.powers.AU.rights.length).toBe(before + 1);
-    expect(G.pending?.kind).toBe("auUnstable");
-    expect(G.powers.AU.stability).toBe(3);
+    expect(G.powers.AU.stability).toBe(4);
+    expect(G.pending).toBeNull();
+    expect(G.powers.AU.hand).toEqual(["IE-A018"]);
+    expect(G.discard).toContain("IE-A048");
+  });
 
+  test("A048 the grey option lowers AU stability without granting any nationality rights", () => {
+    const G = fresh();
+    for (const power of POWERS) G.powers[power].hand = [];
+    G.persistent.dualMonarchyPlayed = true;
+    G.powers.AU.stability = 4;
+    G.powers.AU.rights = ["Czechs"];
+    G.powers.AU.hand = ["IE-A018", "IE-A048"];
+    G.deck = G.deck.filter((id) => id !== "IE-A018" && id !== "IE-A048");
+    beginAction(G, "AU");
+    const au = ctxFor("AU", [1]);
+    expect(playCard(G, au, "IE-A048", "event")).toBeUndefined();
+    expect(resolvePending(G, au, "stability")).toBeUndefined();
+    // The selected alternative is claiming a choice on the card: the engine
+    // immediately applies the -1 stability effect and opens AU's Unstable
+    // Situation check, not an extra "rights" grant.
+    expect(G.powers.AU.stability).toBe(3);
+    expect(G.pending?.kind).toBe("auUnstable");
+    expect(G.powers.AU.rights).toEqual(["Czechs"]);
     expect(resolvePending(G, au, "discard")).toBeUndefined();
     expect(G.pending).toBeNull();
-    expect(G.powers.AU.hand).toEqual([]);
-    expect(G.discard).toContain("IE-A018");
-    expect(G.discard).toContain("IE-A048");
+    expect(G.powers.AU.stability).toBe(3);
   });
 
   test("Unstable Situation's discarded mandatory event triggers (9.1.4)", () => {
@@ -436,8 +457,11 @@ describe("card audit round 2026-12-16: remaining event defects", () => {
     G.powers.GE.hand = ["IE-A056"];
     beginAction(G, "GE");
     expect(playCard(G, ctxFor("GE"), "IE-A056", "event")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventChoice");
+    expect(G.pending?.options.map((o) => o.id)).toEqual(["opponent", "self"]);
+    expect(resolvePending(G, ctxFor("GE"), "self")).toBeUndefined();
     expect(G.pending).toBeNull();
     expect(G.powers.GE.stability).toBe(3);
-    expect(G.log.some((entry) => entry.key === "noLegalTarget")).toBe(true);
+    expect(G.log.some((entry) => entry.key === "noLegalTarget")).toBe(false);
   });
 });

@@ -16,7 +16,7 @@ import {placeUnit, removeUnit} from "./engine/effects";
 import {landUnitsIn} from "./engine/rules";
 import {planNavalTransport} from "./engine/navalMovement";
 import {navalTransport} from "./moves";
-import {beginLandBattle, chooseSupport, setTrenchBattleMarker} from "./engine/combat";
+import {beginLandBattle, chooseSupport, finishBattle, setTrenchBattleMarker} from "./engine/combat";
 import {beginGwTurn, performGwManeuver} from "./engine/greatWarFlow";
 import {landBattle, resolvePending} from "./moves";
 
@@ -84,7 +84,10 @@ const gw = (turn: number): {G: ImperialElegyState; ctx: Ctx} => {
 
 const finishSupportWindows = (G: ImperialElegyState, ctx: Ctx): void => {
   let guard = 0;
-  while (G.pending?.kind === "combatSupport" && guard++ < 6) chooseSupport(G, ctx, "done");
+  while (G.pending?.kind === "combatSupport" && guard++ < 6) {
+    G.pending = null;
+    chooseSupport(G, ctx, "done");
+  }
 };
 
 const maneuverFixture = (): {G: ImperialElegyState; ctx: Ctx} => {
@@ -136,9 +139,10 @@ describe("28.1.2 trench battle space initiation", () => {
     expect(battle).not.toBeNull();
     expect(battle!.from).toBe("saxony");
     expect(battle!.to).toBe("saxony");
-    // With no support window the battle auto-resolves in `beginLandBattle` and the defender is pushed out.
-    expect(landUnitsIn(G, "saxony").filter((unit) => unit.owner === "FR")).toHaveLength(0);
     finishSupportWindows(G, ctx);
+    expect(G.battle).toBeNull();
+    expect(landUnitsIn(G, "saxony").filter((unit) => unit.owner === "FR")).toHaveLength(1);
+    expect(G.gw!.trenches.saxony).toBeUndefined();
   });
 
   test("normally the marker space cannot be attacked from outside even with a full-strength army", () => {
@@ -158,44 +162,90 @@ describe("28.1.2 trench battle space initiation", () => {
 // 28.1.1 / 28.1.5 same-space battles and marker removal
 
 describe("28.1.1 same-space trench battles", () => {
-  test("a winning attacker forces the defender out, lifts the marker and occupies", () => {
+  test("a winning attacker does not expel the defender while the trench battle is Deadlocked", () => {
     const {G, ctx} = gw(1);
-    for (const space of ["saxony", "berlin", "champagne", "bavaria", "hanover"]) clearLand(G, space);
-    placeUnit(G, "GE", "army", "saxony", 2);
+    clearLand(G, "saxony");
+    clearLand(G, "bavaria");
+    placeUnit(G, "GE", "army", "saxony", 1);
     placeUnit(G, "FR", "army", "saxony", 2);
-    placeUnit(G, "FR", "army", "saxony", 2);
+    placeUnit(G, "FR", "army", "bavaria", 2);
     setTrenchBattleMarker(G, "saxony", "deadlock", 1);
-    const battleCtx = makeCtx([6, 1]);
-    const battle = beginLandBattle(G, battleCtx, "GE", "saxony", "saxony")!;
-    expect(battle).not.toBeNull();
-    finishSupportWindows(G, battleCtx);
+    G.battle = {
+      kind: "land", attacker: "GE", defender: "FR", from: "saxony", to: "saxony",
+      mainAttack: landUnitsIn(G, "saxony").filter((u) => u.owner === "GE").map((u) => u.id),
+      mainDefense: landUnitsIn(G, "saxony").filter((u) => u.owner === "FR").map((u) => u.id),
+      forceOwners: {attacker: ["GE"], defender: ["FR"]},
+      supportAttack: [], supportDefense: [], stage: "roll", supportSide: "attacker",
+      attackerDrm: 0, defenderDrm: 0, attackerLosses: 0, defenderLosses: 0,
+      decisive: false, winner: "attacker", trench: true, notes: [],
+    };
+    finishBattle(G, ctx);
     expect(G.battle).toBeNull();
-    expect(landUnitsIn(G, "saxony").filter((unit) => unit.owner === "FR")).toHaveLength(0);
-    expect(landUnitsIn(G, "saxony").filter((unit) => unit.owner === "GE").length).toBeGreaterThan(0);
-    expect(G.spaces.saxony.trench).toBeFalsy();
-    expect(G.spaces.saxony.occupiedBy).toBe("GE");
+    expect(landUnitsIn(G, "saxony").filter((unit) => unit.owner === "FR")).toHaveLength(1);
+    expect(G.gw!.trenches.saxony).toBe("attacker");
+    expect(G.spaces.saxony.trench?.status).toBe("attacker");
   });
 
-  test("a winning defender forces the attacker out and lifts the marker", () => {
+  test("the advancing Attacker advantage expels the defender and ends the trench battle", () => {
     const {G, ctx} = gw(1);
     for (const space of ["saxony", "berlin", "champagne", "bavaria", "hanover"]) clearLand(G, space);
-    placeUnit(G, "GE", "army", "saxony", 2);
-    placeUnit(G, "GE", "army", "saxony", 2);
-    placeUnit(G, "FR", "army", "saxony", 2);
-    placeUnit(G, "FR", "army", "saxony", 2);
-    setTrenchBattleMarker(G, "saxony", "deadlock", 1);
-    const battleCtx = makeCtx([1, 6]);
-    const battle = beginLandBattle(G, battleCtx, "GE", "saxony", "saxony")!;
+    const attacker = placeUnit(G, "GE", "army", "saxony", 2);
+    const defender = placeUnit(G, "FR", "army", "saxony", 2);
+    setTrenchBattleMarker(G, "saxony", "attacker", 1);
+    const battleCtx = makeCtx([6, 1]);
+    const battle = beginLandBattle(G, battleCtx, "GE", "saxony", "saxony");
     expect(battle).not.toBeNull();
     finishSupportWindows(G, battleCtx);
-    // 28.1.1: the defeated attacker chooses among legal retreats; the first keeps this test on the marker lifecycle.
     if (G.pending?.kind === "combatRetreat") {
+      expect(G.pending.power).toBe("FR");
       expect(resolvePending(G, battleCtx, G.pending.options[0].id)).toBeUndefined();
     }
     expect(G.battle).toBeNull();
-    expect(landUnitsIn(G, "saxony").filter((unit) => unit.owner === "GE")).toHaveLength(0);
-    expect(landUnitsIn(G, "saxony").filter((unit) => unit.owner === "FR").length).toBeGreaterThan(0);
+    expect(G.gw!.trenches.saxony).toBeUndefined();
     expect(G.spaces.saxony.trench).toBeFalsy();
+    expect(G.units[attacker.id]?.space).toBe("saxony");
+    expect(G.units[defender.id]).toBeUndefined();
+  });
+
+  test("a winning defender does not expel the attacker in a Deadlock", () => {
+    const {G, ctx} = gw(1);
+    clearLand(G, "saxony");
+    clearLand(G, "bavaria");
+    const attackers = [placeUnit(G, "GE", "army", "saxony", 2), placeUnit(G, "GE", "army", "saxony", 2)];
+    const defender = placeUnit(G, "FR", "army", "saxony", 2);
+    placeUnit(G, "FR", "army", "bavaria", 2);
+    setTrenchBattleMarker(G, "saxony", "deadlock", 1);
+    G.battle = {
+      kind: "land", attacker: "GE", defender: "FR", from: "saxony", to: "saxony",
+      mainAttack: attackers.map((u) => u.id), mainDefense: [defender.id],
+      forceOwners: {attacker: ["GE"], defender: ["FR"]},
+      supportAttack: [], supportDefense: [], stage: "roll", supportSide: "attacker",
+      attackerDrm: 0, defenderDrm: 0, attackerLosses: 0, defenderLosses: 0,
+      decisive: false, winner: "defender", trench: true, notes: [],
+    };
+    finishBattle(G, ctx);
+    expect(G.battle).toBeNull();
+    for (const unit of attackers) expect(G.units[unit.id]?.space).toBe("saxony");
+    expect(G.units[defender.id]?.space).toBe("saxony");
+    expect(G.spaces.saxony.trench?.status).toBe("defender");
+    expect(G.gw!.trenches.saxony).toBe("defender");
+  });
+
+  test("the defending advantage expels the attacker and ends the trench battle", () => {
+    const {G, ctx} = gw(1);
+    for (const space of ["saxony", "berlin", "champagne", "bavaria", "hanover"]) clearLand(G, space);
+    const attacker = placeUnit(G, "GE", "army", "saxony", 2);
+    const defender = placeUnit(G, "FR", "army", "saxony", 2);
+    setTrenchBattleMarker(G, "saxony", "defender", 1);
+    const battleCtx = makeCtx([1, 6]);
+    const battle = beginLandBattle(G, battleCtx, "GE", "saxony", "saxony");
+    expect(battle).not.toBeNull();
+    finishSupportWindows(G, battleCtx);
+    expect(G.battle).toBeNull();
+    expect(G.units[attacker.id]).toBeUndefined();
+    expect(G.units[defender.id]?.space).toBe("saxony");
+    expect(G.spaces.saxony.trench).toBeFalsy();
+    expect(G.gw!.trenches.saxony).toBeUndefined();
     expect(G.spaces.saxony.occupiedBy).toBe("FR");
   });
 });

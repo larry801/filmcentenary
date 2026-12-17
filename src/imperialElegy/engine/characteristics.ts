@@ -210,9 +210,9 @@ export const stabilityLoss = (
 
   // AU Unstable Situation (33.4): no effect during the GW, and only on a real loss.
   const unstableApplies = power === "AU" && appliedDelta < 0 && !gw;
-  // 33.4.1: a nationality with full citizenship "is no longer considered a minority
-  // nationality", so a citizen does not add the 33.4 +1 DRM on top of its rights.
-  const rights = p.rights.filter((nationality) => !p.citizenship.includes(nationality)).length;
+  // 33.4.1: a citizen "retains the benefits of having rights". The +1 per rights
+  // nationality stays; full citizenship only removes minority targeting/exemptions.
+  const rights = p.rights.length;
   const dieRoll = typeof ctx.dieRoll === "number" ? ctx.dieRoll : null;
   const total = dieRoll === null ? null : dieRoll + rights;
   const passes = total === null ? null : total >= 6;
