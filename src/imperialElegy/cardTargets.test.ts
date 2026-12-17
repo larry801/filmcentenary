@@ -30,6 +30,26 @@ const optionIds = (G: ReturnType<typeof fresh>): string[] =>
 const unitByOwner = (G: ReturnType<typeof fresh>, space: string, owner: string) =>
   G.spaces[space].units.map((id) => G.units[id]).find((u) => u.owner === owner);
 
+test("an event with no eligible space records that it had no effect", () => {
+  // 9.0's printed "it is possible that there are no eligible spaces, in which
+  // case this event has no effect": A020 with no minor alliance on the board.
+  const G = fresh();
+  for (const id of Object.keys(SPACES)) G.spaces[id].ally = null;
+  playEvent(G, "IE-A020", "GE");
+
+  expect(G.pending).toBeNull();
+  expect(G.log.some((entry) => entry.key === "noLegalTarget" && entry.power === "GE")).toBe(true);
+});
+
+test("Colonial Conflict records its printed no-effect case", () => {
+  // No player-controlled colonial space yet: 13/14 print "no eligible spaces".
+  const G = fresh();
+  playEvent(G, "IE-A013", "GE");
+
+  expect(G.pending).toBeNull();
+  expect(G.log.some((entry) => entry.key === "noLegalTarget" && entry.power === "GE")).toBe(true);
+});
+
 test("Diplomatic Incident offers every minor alliance and removes the chosen one", () => {
   const G = fresh();
   G.spaces["qajar-persia"].ally = "RU";

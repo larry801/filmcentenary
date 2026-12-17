@@ -173,6 +173,17 @@ describe("cardSituation", () => {
     expect(cardSituation(fresh(), cardById("IE-A029"), "GE", "zh_CN")).toBeNull();
   });
 
+  test("a handler with no eligible space says so instead of vanishing", () => {
+    // No minor carries an alliance marker at setup, so A020's candidate list is
+    // empty: the engine logs it and the inspector prints the "no effect" line.
+    const G = fresh();
+    for (const id of Object.keys(G.spaces)) G.spaces[id].ally = null;
+    const situation = cardSituation(G, cardById("IE-A020"), "GE", "en");
+    expect(situation).not.toBeNull();
+    expect(situation!.noTarget).toBe(true);
+    expect(situation!.groups).toHaveLength(0);
+  });
+
   test("the decision's own options print the same lines as the inspector", () => {
     const G = fresh();
     G.spaces.tripoli.ally = "OT";

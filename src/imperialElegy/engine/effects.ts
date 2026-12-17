@@ -1097,7 +1097,14 @@ const openSpecialSpace = (
   promptZh?: string,
   decisionPower: Power = actor,
 ): boolean => {
-  if (spaces.length === 0) return true;
+  if (spaces.length === 0) {
+    // An empty list means the printed "possible that there are no eligible
+    // spaces, in which case this event has no effect" case. Every such handler
+    // records it the same way, so the log (and the card inspector's
+    // "no effect" line) can say so instead of the card silently doing nothing.
+    log(G, actor, "noLegalTarget", {card: G.resolvingCard});
+    return true;
+  }
   openDecision(G, ctx, decision(
     "eventTargetSpace",
     decisionPower,
@@ -3372,7 +3379,12 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
           if (hasPacificationMarker(G, id)) return false;
           return true;
         });
-      if (candidates.length === 0) return true;
+      if (candidates.length === 0) {
+        // Printed: "it is possible that there are no eligible spaces for this
+        // event, in which case this event has no effect." Say so in the log.
+        log(G, actor, "noLegalTarget", {card: G.resolvingCard});
+        return true;
+      }
       openDecision(G, ctx, decision("eventTargetSpace", actor, "Choose a colonial space", candidates.map((id) => option(id, spaceLabel(id, "en"), undefined, false, spaceLabel(id, "zh_CN"))), {resume, special: handler}));
       return false;
     }
