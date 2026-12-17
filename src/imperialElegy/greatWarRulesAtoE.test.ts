@@ -268,4 +268,18 @@ describe("E. 17.0 displaces fleets in ports, not fleets at sea", () => {
     expect(G.spaces.bavaria.units).not.toContain(fleet.id);
     expect(G.units[homeFleet.id]?.space).toBe("berlin");
   });
+
+  test("a minor fleet remains in its own controlled home port", () => {
+    const G = setupImperialElegy(makeCtx());
+    G.phase = "wartime";
+    const war = createWarState(G, "GE", "FR", "conquest", ["alsace-lorraine"], 2);
+    G.war = war;
+    G.spaces.rome.units = [];
+    G.spaces.rome.control = "Papal States";
+    G.spaces.rome.ally = "GE";
+    const fleet = placeUnit(G, "Papal States", "squadron", "rome", 1);
+    const moved = demobilizeWar(G, war, makeCtx());
+    expect(moved.ok).toBe(true);
+    expect(G.units[fleet.id]?.space).toBe("rome");
+  });
 });

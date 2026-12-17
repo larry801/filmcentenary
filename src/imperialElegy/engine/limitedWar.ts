@@ -3018,11 +3018,20 @@ export const demobilizeWar = (
     const state = G.spaces[space];
     if (!state) continue;
     const ownerPower = isPower(unit.owner) ? unit.owner : unit.owner === POLAND ? polishController(G) : minorController(G, unit.owner);
-    const homes: (Power | string)[] = ownerPower === null ? [unit.owner] : [ownerPower, ...(isPower(unit.owner) ? [] : [unit.owner])];
-    const stays = isPower(unit.owner)
-      ? homes.some((home) => isHomeSpace(G, space, unit.owner as Power) && state.control === home)
-      : homes.some((home) => home !== POLAND && ownerPower !== null && isHomeSpace(G, space, ownerPower) && state.control === home);
-    if (stays) continue;
+    // 17.0 passes over the navy at sea. Ports follow 5.7 to the nearest friendly
+    // LoC, except a power's own or an ally-minor's own controlled home port.
+    const inUnknownPort = !isPower(unit.owner) && minorController(G, unit.owner) === null;
+    const controlsHome = ownerPower !== null && state.control === ownerPower;
+    const minorHome = !isPower(unit.owner)
+      && (SPACES[space]?.minorHome === unit.owner || MINOR_POWER_HOMES[unit.owner] === space)
+      && state.control === unit.owner;
+    // Keep a power's own land force in an ally-minor home it controls; its
+    // fleet follows 5.7. A minor's own fleet is safe only in its own home.
+    const inAllyHomePort = !minorHome && controlsHome && ownerPower !== null && isHomeSpace(G, space, ownerPower);
+    const inOwnHome = isPower(unit.owner)
+      ? controlsHome && (isHomeSpace(G, space, unit.owner) || (unit.naval !== true && inAllyHomePort))
+      : minorHome || (inUnknownPort && ownerPower !== null && isHomeSpace(G, space, ownerPower) && controlsHome);
+    if (inOwnHome) continue;
     displaceUnitToFriendlyLoc(G, id);
   }
   war.status = "done";
