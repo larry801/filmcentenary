@@ -102,10 +102,29 @@ describe("random prep discard notice", () => {
     expect(notice.body).toContain(cardDisplayNameById("IE-A018", "zh_CN"));
   });
 
+  test("event and crisis random discards each get a notice naming their cause", () => {
+    const cases: Array<[string, string, string]> = [
+      ["eventDiscard", "Random discard", "随机弃牌"],
+      ["empireOfTheSun", "Empire of the Sun: random discard", "日出之国：随机弃牌"],
+      ["polishRevolt", "Polish Revolt: random discard", "波兰起义：随机弃牌"],
+      ["revolution1905", "Revolution of 1905: random discard", "1905 年革命：随机弃牌"],
+      ["economicPanic", "Economic Panic: random discard", "经济恐慌：随机弃牌"],
+      ["nationalism", "Nationalism: random discard", "民族主义：随机弃牌"],
+      ["nationalistUprising", "Nationalist uprising: random discard", "民族起义：随机弃牌"],
+      ["auUnstableDiscard", "Unstable Situation: random discard", "动荡局势：随机弃牌"],
+    ];
+    for (const [key, en, zh] of cases) {
+      const entry = ENTRY({key});
+      expect(randomDiscardNotice(entry, "en")?.title).toBe(en);
+      expect(randomDiscardNotice(entry, "zh_CN")?.title).toBe(zh);
+      expect(randomDiscardNotice(entry, "zh_CN")?.body).toContain(cardDisplayNameById("IE-A018", "zh_CN"));
+    }
+  });
+
   test("a hidden, empty or non-discard entry produces no notice", () => {
     expect(randomDiscardNotice(ENTRY({args: {card: "hidden"}}), "zh_CN")).toBeNull();
     expect(randomDiscardNotice(ENTRY({args: {}}), "zh_CN")).toBeNull();
-    expect(randomDiscardNotice(ENTRY({key: "eventDiscard"}), "zh_CN")).toBeNull();
+    expect(randomDiscardNotice(ENTRY({key: "cardPlayed"}), "zh_CN")).toBeNull();
   });
 
   test("only the newest visible entry of the seat above the watermark is picked", () => {
@@ -135,6 +154,21 @@ describe("random prep discard notice", () => {
     expect(toast).toEqual({
       title: "随机弃牌换取 +1 稳定",
       body: `你弃掉了：${cardDisplayNameById("IE-A019", "zh_CN")}`,
+      tone: "info",
+    });
+  });
+
+  test("an event's random discard toasts the seat whose card was discarded", () => {
+    const old = ENTRY({id: 5, key: "cardPlayed"});
+    expect(render({log: [old], viewer: "FR", locale: "zh_CN"})).toBeNull();
+    const toast = render({
+      log: [old, ENTRY({id: 6, key: "economicPanic", power: "FR", args: {card: "IE-A020"}})],
+      viewer: "FR",
+      locale: "zh_CN",
+    });
+    expect(toast).toEqual({
+      title: "经济恐慌：随机弃牌",
+      body: `你弃掉了：${cardDisplayNameById("IE-A020", "zh_CN")}`,
       tone: "info",
     });
   });
