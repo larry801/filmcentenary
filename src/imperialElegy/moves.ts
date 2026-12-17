@@ -140,9 +140,12 @@ import {
 import {minorLabel} from "./engine/minorLabel";
 import {unitKindLabel} from "./engine/unitKind";
 import {
+  addDiplomacyMarker,
+  clearDiplomacyMarkers,
   diplomacyPlacementProblem,
   influencePlacementProblem,
   minorAllianceProblem,
+  removeDiplomacyMarker,
   removeAllianceCost,
   removeMarkerProblem,
   removeMinorAllianceProblem,
@@ -2215,9 +2218,9 @@ export const placeDiplomacy = (G: ImperialElegyState, ctx: Ctx, space: SpaceId):
   if (power === INVALID_MOVE) return INVALID_MOVE;
   if (G.powers[power].flags.alreadyInfluenced) return INVALID_MOVE;
   // 12.5.3 with 4.6.2's minor-power definition (Meiji, Qing, ACW); 5.6's LoC applies only to influence.
-  if (diplomacyPlacementProblem(G, space) !== null) return INVALID_MOVE;
+  if (diplomacyPlacementProblem(G, space, power) !== null) return INVALID_MOVE;
   const state = G.spaces[space];
-  state.diplomacy = power;
+  addDiplomacyMarker(state, power);
   G.powers[power].flags.alreadyInfluenced = true;
   log(G, power, "diplomacyPlaced", {space});
   // 33.1.1: a diplomacy marker counts as control for German unification, so
@@ -2239,7 +2242,7 @@ export const removeInfluence = (G: ImperialElegyState, ctx: Ctx, space: SpaceId)
   if (removeMarkerProblem(G, power, space) !== null) return INVALID_MOVE;
   const state = G.spaces[space];
   if (state.influence === power) state.influence = null;
-  if (state.diplomacy === power) state.diplomacy = null;
+  removeDiplomacyMarker(state, power);
   if (removingInfluence) G.powers[power].flags.alreadyRemovedInfluence = true;
   return undefined;
 };
@@ -2258,7 +2261,7 @@ export const minorAlliance = (G: ImperialElegyState, ctx: Ctx, space: SpaceId): 
   if (minorAllianceProblem(G, power, space) !== null) return INVALID_MOVE;
   const state = G.spaces[space];
   state.ally = power;
-  state.diplomacy = null;
+  clearDiplomacyMarkers(state);
   log(G, power, "minorAlliance", {space});
   // 3.3.1: allied-minor naval units count toward Power Projection.
   recomputeTracks(G);
@@ -2287,6 +2290,7 @@ export const removeMinorAlliance = (G: ImperialElegyState, ctx: Ctx, space: Spac
   const state = G.spaces[space];
   const previous = state.ally;
   state.ally = null;
+  clearDiplomacyMarkers(state);
   state.diplomacy = previous;
   log(G, power, "minorAllianceRemoved", {space, previous, cost});
   return undefined;
@@ -2470,7 +2474,7 @@ export const auAction = (
     setSpaceControl(G, decision.space, "AU");
     state.homeOverride = "AU";
     state.ally = null;
-    state.diplomacy = null;
+    clearDiplomacyMarkers(state);
     if (decision.minor !== null) {
       for (const id of Object.keys(G.units)) {
         if (G.units[id].owner === decision.minor) removeUnit(G, id);

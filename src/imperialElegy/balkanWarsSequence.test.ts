@@ -104,6 +104,59 @@ test("a first-increase conference does not suppress the card's second printed in
   expect(G.log.filter((entry) => entry.key === "wttMax")).toHaveLength(2);
 });
 
+test("a first-increase conference keeps the resumed independence decision with the original actor", () => {
+  const G = fresh(4);
+  const {ctx} = scripted([6, 6]);
+  playCard(G, ctx, "IE-A100", "event");
+  expect(G.pending?.kind).toBe("crisis");
+  expect(G.pending?.power).toBe("GE");
+  expect(G.wtt).toBe(5);
+  // The conference suspends the card. The original actor must keep the card's
+  // choices even if another power is active when it resumes.
+  G.activePower = "AU";
+  expect(resolvePending(G, ctx, "roll")).toBeUndefined();
+  expect(G.persistent.conferenceUsed).toBe(true);
+  expect(G.wtt).toBe(4);
+  expect(G.pending?.kind).toBe("eventTargetSpace");
+  expect(G.pending?.context?.stage).toBe("independence");
+  expect(G.pending?.power).toBe("GE");
+  expect(resolvePending(G, ctx, "serbia")).toBeUndefined();
+  expect(G.pending?.power).toBe("GE");
+  expect(resolvePending(G, ctx, "bulgaria")).toBeUndefined();
+  expect(G.spaces.serbia.control).toBe("Serbia");
+  expect(G.spaces.bulgaria.control).toBe("Bulgaria");
+  // The second printed increase still lands and opens its own crisis, which
+  // also belongs to the actor; its Powder Keg row cannot end in a fresh
+  // conference, so the award path is covered by the second-increase test below.
+  expect(G.wtt).toBe(5);
+  expect(G.pending?.kind).toBe("crisis");
+  expect(G.pending?.power).toBe("GE");
+});
+
+test("a second-increase conference keeps the independence and Macedonia decisions with the original actor", () => {
+  const G = fresh(3);
+  const {ctx} = scripted([6, 6]);
+  playCard(G, ctx, "IE-A100", "event");
+  expect(G.pending?.kind).toBe("eventTargetSpace");
+  expect(G.pending?.power).toBe("GE");
+  G.activePower = "AU";
+  expect(resolvePending(G, ctx, "serbia")).toBeUndefined();
+  expect(G.pending?.power).toBe("GE");
+  expect(resolvePending(G, ctx, "bulgaria")).toBeUndefined();
+  expect(G.wtt).toBe(5);
+  expect(G.pending?.kind).toBe("crisis");
+  expect(G.pending?.power).toBe("GE");
+  expect(resolvePending(G, ctx, "roll")).toBeUndefined();
+  expect(G.persistent.conferenceUsed).toBe(true);
+  expect(G.wtt).toBe(4);
+  expect(G.pending?.kind).toBe("eventChoice");
+  expect(G.pending?.context?.stage).toBe("award");
+  expect(G.pending?.power).toBe("GE");
+  expect(resolvePending(G, ctx, "greece")).toBeUndefined();
+  expect(G.spaces.macedonia.control).toBe("Greece");
+  expect(G.pending).toBeNull();
+});
+
 test("the low-roll losses precede the crisis and the award stays suspended", () => {
   const G = fresh();
   const rebel = placeUnit(G, "REBEL:Serbia", "rebelArmy", "serbia", 2);

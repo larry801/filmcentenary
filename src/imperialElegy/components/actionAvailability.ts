@@ -816,7 +816,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       reason: influenceEnabled ? undefined : influenceReason ?? spendReason(ACTION_COSTS.influence),
       run: () => doAction(() => moves.placeInfluence(space)),
     });
-    const diplomacyProblem = diplomacyPlacementProblem(G, space);
+    const diplomacyProblem = diplomacyPlacementProblem(G, space, viewer);
     const diplomacyReason = influenced ? bi(locale, "You already influenced this impulse.", "本行动轮已使用影响。")
       : diplomacyProblem === null ? null
         : foreignAffairsText(diplomacyProblem, locale);

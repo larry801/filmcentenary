@@ -1,4 +1,5 @@
 import type {Power, SpaceDef, SpaceId, SpaceState} from "../types";
+import {diplomacyHolders} from "../engine/foreignAffairs";
 import {isPowerKey} from "./boardHelpers";
 import {minorCounterMark} from "./stackSummary";
 
@@ -50,13 +51,15 @@ export interface PlacedCounter extends SpaceCounter {
 export const spaceCounters = (space: SpaceDef, state: SpaceState, radius: number): PlacedCounter[] => {
   if (space.type === "navalBox") return [];
   const counters: SpaceCounter[] = [];
-  const {control, influence, diplomacy, ally, occupiedBy} = state;
+  const {control, influence, ally, occupiedBy} = state;
   if (control) {
     const art = MINOR_CONTROL.get(control);
     counters.push(art ? {kind: "control", owner: control, art} : flagCounter("control", control));
   }
   if (influence) counters.push({kind: "influence", owner: influence, art: `${influence}-Influence.png`});
-  if (diplomacy) counters.push({kind: "diplomacy", owner: diplomacy, art: DIPLOMACY[diplomacy]});
+  for (const diplomacy of diplomacyHolders(state)) {
+    counters.push({kind: "diplomacy", owner: diplomacy, art: DIPLOMACY[diplomacy]});
+  }
   if (ally) counters.push(flagCounter("ally", ally));
   if (occupiedBy) counters.push(isPowerKey(occupiedBy)
     ? {kind: "occupied", owner: occupiedBy, art: `${occupiedBy}-Occupied.png`}

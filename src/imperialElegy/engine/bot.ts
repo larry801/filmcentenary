@@ -394,9 +394,9 @@ const influenceTarget = (G: ImperialElegyState, power: Power, region: BditRegion
 };
 
 /** A space 12.5.3 allows a diplomacy marker in (a minor-controlled one, not 12.5.1's uncontrolled land). */
-const diplomacyTarget = (G: ImperialElegyState, region: BditRegion): SpaceId | null => {
+const diplomacyTarget = (G: ImperialElegyState, power: Power, region: BditRegion): SpaceId | null => {
   for (const id of spacesInBditRegion(region)) {
-    if (diplomacyPlacementProblem(G, id) !== null) continue;
+    if (diplomacyPlacementProblem(G, id, power) !== null) continue;
     return id;
   }
   return null;
@@ -995,7 +995,7 @@ const priorityTwo = (
     }
     // Diplomacy placement on the main map per the BDIT Main Map block (1 CP).
     if (G.cpRemaining >= 1 && !p.flags.alreadyInfluenced && mainRegion !== null) {
-      const dipTarget = diplomacyTarget(G, mainRegion);
+      const dipTarget = diplomacyTarget(G, power, mainRegion);
       if (dipTarget !== null) {
         return {move: "placeDiplomacy", args: [dipTarget]};
       }
